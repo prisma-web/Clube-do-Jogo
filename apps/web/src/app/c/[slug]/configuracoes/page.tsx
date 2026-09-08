@@ -14,6 +14,9 @@ export default function ClubSettings() {
   const [invites, setInvites] = useState(true);
   const [message, setMessage] = useState("");
   const [url, setUrl] = useState("");
+  const [inviteEmail, setInviteEmail] = useState("");
+  const [inviteUses, setInviteUses] = useState(1);
+  const [inviteDays, setInviteDays] = useState(7);
   const [busy, setBusy] = useState(false);
   const [custom, setCustom] = useState(false);
   const [timezone, setTimezone] = useState("America/Fortaleza");
@@ -166,6 +169,47 @@ export default function ClubSettings() {
           </button>
         )}
       </form>
+      <section className="space-y-3 border-t border-white/10 pt-6">
+        <h2 className="text-xl font-bold">Convidar amigos</h2>
+        <label className="block">
+          E-mail permitido (opcional)
+          <input
+            type="email"
+            maxLength={254}
+            value={inviteEmail}
+            onChange={(e) => setInviteEmail(e.target.value)}
+            className="mt-2 block w-full rounded-lg border border-white/20 bg-white/5 p-3"
+          />
+        </label>
+        <div className="grid grid-cols-2 gap-4">
+          <label>
+            Quantidade de usos
+            <input
+              type="number"
+              min={1}
+              max={50}
+              value={inviteUses}
+              onChange={(e) => setInviteUses(Number(e.target.value))}
+              className="mt-2 block w-full rounded-lg border border-white/20 bg-white/5 p-3"
+            />
+          </label>
+          <label>
+            Validade em dias
+            <input
+              type="number"
+              min={1}
+              max={30}
+              value={inviteDays}
+              onChange={(e) => setInviteDays(Number(e.target.value))}
+              className="mt-2 block w-full rounded-lg border border-white/20 bg-white/5 p-3"
+            />
+          </label>
+        </div>
+        <p className="text-sm text-zinc-400">
+          O limite de membros do clube continua valendo. Compartilhe o link
+          apenas com quem deseja convidar.
+        </p>
+      </section>
       <button
         disabled={busy || (!admin && !invites)}
         className="rounded-xl border border-white/20 px-5 py-3"
@@ -174,6 +218,12 @@ export default function ClubSettings() {
           try {
             const r = await fetch(`/api/clubs/${club.id}/invites`, {
               method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                email: inviteEmail.trim() || undefined,
+                maxUses: inviteUses,
+                expiresDays: inviteDays,
+              }),
             });
             const data = await r.json();
             if (!r.ok) throw new Error(data.error);

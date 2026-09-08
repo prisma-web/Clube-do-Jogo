@@ -4,6 +4,39 @@ name: Clube do Jogo
 description: Local development environment for Clube do Jogo.
 
 environments:
+  smoke:
+    label: Build de produção somente local
+    mode: development
+    components:
+      web:
+        label: PWA e offline no build compilado
+        adapter: command
+        command: [node, infra/smoke-server.mjs]
+        cwd: .
+        match:
+          cwd: .
+          commandIncludes: [infra/smoke-server.mjs]
+        ports:
+          - host: 127.0.0.1
+            port: 43123
+        health:
+          - type: http
+            url: http://127.0.0.1:43123/api/health
+  catalog:
+    label: Pesquisa local do catálogo (usa a conta CLI)
+    mode: development
+    components:
+      worker:
+        label: Fila de pesquisa e revisão
+        adapter: command
+        command: [node, --experimental-strip-types, apps/catalog-worker/src/daemon.ts]
+        cwd: .
+        env:
+          CATALOG_DATABASE_URL: postgresql://clube_local:local-development-only@127.0.0.1:55482/catalog
+          CATALOG_MODEL: gpt-5.6-sol
+        match:
+          cwd: .
+          commandIncludes: [apps/catalog-worker/src/daemon.ts]
   auth:
     label: Supabase local para homologação
     mode: development

@@ -11,6 +11,8 @@ export function ClubPlanPanel() {
     max_votes_per_member: number;
     members: number;
     end: string | null;
+    in_grace?: boolean;
+    grace_until?: string;
   } | null>(null);
   useEffect(() => {
     if (!id) return;
@@ -56,6 +58,13 @@ export function ClubPlanPanel() {
         <p className="mt-2 text-sm text-zinc-400">
           Premium {state.premium ? "até" : "encerrado em"}{" "}
           {new Date(state.end).toLocaleDateString("pt-BR")}
+        </p>
+      )}
+      {state.in_grace && state.grace_until && (
+        <p className="mt-3 text-sm text-amber-200">
+          Período de tolerância até{" "}
+          {new Date(state.grace_until).toLocaleDateString("pt-BR")}. Renove para
+          manter os limites ampliados.
         </p>
       )}
       {state.members > state.max_members && (

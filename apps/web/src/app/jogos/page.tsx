@@ -1,4 +1,5 @@
 "use client";
+import { gamePlatformIds } from "@/lib/catalog-taxonomy";
 import { useClub } from "@/components/club-provider";
 import { CatalogPending } from "@/components/catalog-pending";
 
@@ -33,7 +34,7 @@ const sources: Array<{
   { value: "popular", label: "Populares", Icon: Flame },
   { value: "rated", label: "Melhores notas", Icon: Star },
   { value: "recent", label: "Lançamentos", Icon: Sparkles },
-  { value: "anticipated", label: "Em breve", Icon: CalendarClock },
+  { value: "anticipated", label: "Anos futuros", Icon: CalendarClock },
 ];
 
 const genres = [
@@ -83,7 +84,7 @@ function demoDiscover(
     );
   if (platform)
     games = games.filter((game) =>
-      (game.platform_ids || []).includes(Number(platform)),
+      gamePlatformIds(game).includes(Number(platform)),
     );
   if (year) games = games.filter((game) => game.release_year === Number(year));
   if (source === "rated" || source === "popular")
@@ -257,17 +258,15 @@ export default function AllGamesPage() {
       apply,
       rollback,
       () =>
-        supabase
-          .from("votes")
-          .upsert(
-            {
-              user_id: user!.id,
-              game_id: item.game.id,
-              vote_month: voteMonth,
-              choice: "would_play",
-            },
-            { onConflict: "user_id,game_id,vote_month" },
-          ),
+        supabase.from("votes").upsert(
+          {
+            user_id: user!.id,
+            game_id: item.game.id,
+            vote_month: voteMonth,
+            choice: "would_play",
+          },
+          { onConflict: "user_id,game_id,vote_month" },
+        ),
     );
     if (saved) notify("Adicionado ao ranking como Jogaria");
   }

@@ -1,68 +1,74 @@
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 export async function GET() {
-  const db = await createClient();
+  const session = await createClient();
   const {
     data: { user },
-  } = await db.auth.getUser();
-  if (!user)
-    return Response.json({ error: "Não autorizado." }, { status: 401 });
+  } = await session.auth.getUser();
+  if (!user || (await session.rpc("session_assured")).data !== true)
+    return Response.json(
+      { error: "Entre novamente para exportar seus dados." },
+      { status: 401 },
+    );
+  const db = createAdminClient();
+  if (!db)
+    return Response.json(
+      { error: "Exportação indisponível." },
+      { status: 503 },
+    );
   const result: Record<string, unknown> = {
     exportedAt: new Date().toISOString(),
     account: { id: user.id, email: user.email },
+    scope:
+      "Dados da conta no servidor. Anotações exclusivamente locais precisam ser exportadas no dispositivo.",
   };
-  for (const table of [
-    "backlogs",
-    "favorite_games",
-    "completed_games",
-    "game_progress",
-    "user_platforms",
-    "game_notes",
-    "account_preferences",
-    "club_memberships",
-    "votes",
-    "club_comments",
-    "comment_reactions",
-    "cycle_note_snapshots",
-    "cycle_progress_snapshots",
-    "user_reward_grants",
-    "user_blocks",
-  ]) {
+  const tables: [string, string, string][] = [
+    ["profiles", "id", "id"],
+    ["backlogs", "user_id", "id"],
+    ["favorite_games", "user_id", "id"],
+    ["completed_games", "user_id", "id"],
+    ["game_progress", "user_id", "id"],
+    ["user_platforms", "user_id", "id"],
+    ["game_notes", "user_id", "id"],
+    ["account_preferences", "user_id", "user_id"],
+    ["club_memberships", "user_id", "club_id"],
+    ["votes", "user_id", "id"],
+    ["club_comments", "user_id", "id"],
+    ["comment_reactions", "user_id", "id"],
+    ["cycle_note_snapshots", "user_id", "id"],
+    ["cycle_progress_snapshots", "user_id", "id"],
+    ["user_reward_grants", "user_id", "id"],
+    ["user_blocks", "user_id", "blocked_user_id"],
+    ["club_reports", "reporter_id", "id"],
+    ["checkout_orders", "buyer_id", "id"],
+    ["account_deletion_requests", "user_id", "user_id"],
+  ];
+  let size = 0;
+  for (const [table, column, sort] of tables) {
     const rows: unknown[] = [];
-    for (let from = 0; ; from += 500) {
-      const { data, error } = await db
-        .from(table)
-        .select("*")
-        .eq("user_id", user.id)
-        .range(from, from + 499);
+    for (let from = 0; ; from += 10) {
+      // Deliberate server-side access: export the subject's own records even after leaving a club.
+      // No caller-controlled table, column or user identity is accepted.
+      let query = db.from(table).select("*").eq(column, user.id);
+      if (table === "cycle_note_snapshots")
+        query = query.order("club_id").order("cycle_month").order("note_id");
+      else query = query.order(sort);
+      const { data, error } = await query.range(from, from + 9);
       if (error)
         return Response.json(
           { error: "Não foi possível completar a exportação." },
           { status: 503 },
         );
-      rows.push(...data);
-      if (data.length < 500) break;
-      if (rows.length > 100000)
+      size += Buffer.byteLength(JSON.stringify(data));
+      if (size > 20_000_000 || from >= 100000)
         return Response.json(
           { error: "Exportação extensa: solicite uma exportação assistida." },
           { status: 413 },
         );
+      rows.push(...data);
+      if (data.length < 10) break;
     }
     result[table] = rows;
-  }
-  for (const [table, column] of [
-    ["club_reports", "reporter_id"],
-    ["checkout_orders", "buyer_id"],
-  ] as const) {
-    const { data, error } = await db
-      .from(table)
-      .select("*")
-      .eq(column, user.id);
-    if (error)
-      return Response.json(
-        { error: "Não foi possível completar a exportação." },
-        { status: 503 },
-      );
-    result[table] = data;
   }
   return Response.json(result, {
     headers: {

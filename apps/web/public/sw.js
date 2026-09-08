@@ -8,7 +8,7 @@ self.addEventListener('install', event => {
 self.addEventListener('activate', event => {
   event.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(key => key !== CACHE_NAME).map(key => caches.delete(key))))
+      .then(keys => Promise.all(keys.filter(key => key.startsWith('clube-do-jogo-') && key !== CACHE_NAME).map(key => caches.delete(key))))
       .then(() => self.clients.claim()),
   );
 });
@@ -25,12 +25,18 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  if (['script', 'style', 'image', 'font'].includes(request.destination)) {
+  const publicAsset = url.pathname.startsWith('/_next/static/') || /^\/(icons|themes|patterns)\//.test(url.pathname) || ['/game-placeholder.svg','/reward-unlock.svg'].includes(url.pathname);
+  if (publicAsset && ['script', 'style', 'image', 'font'].includes(request.destination)) {
     event.respondWith(
       caches.match(request).then(cached => cached || fetch(request).then(response => {
         if (response.ok) {
           const copy = response.clone();
-          void caches.open(CACHE_NAME).then(cache => cache.put(request, copy));
+          event.waitUntil(caches.open(CACHE_NAME).then(async cache => {
+            await cache.put(request, copy);
+            const keys=await cache.keys();
+            const removable=keys.filter(key=>!APP_SHELL.includes(new URL(key.url).pathname));
+            await Promise.all(removable.slice(0,Math.max(0,keys.length-128)).map(key=>cache.delete(key)));
+          }));
         }
         return response;
       })),

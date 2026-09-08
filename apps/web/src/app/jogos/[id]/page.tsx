@@ -1,4 +1,5 @@
 "use client";
+import { platformId } from "@/lib/catalog-taxonomy";
 import { useClub } from "@/components/club-provider";
 
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -347,19 +348,17 @@ export default function GamePage() {
       return;
     }
     const request = choice
-      ? supabase
-          .from("votes")
-          .upsert(
-            {
-              user_id: user!.id,
-              game_id: game.id,
-              vote_month: voteMonth,
-              choice,
-              reason: choice === "would_not_play" ? reason : null,
-              reason_text: choice === "would_not_play" ? reasonText : null,
-            },
-            { onConflict: "user_id,game_id,vote_month" },
-          )
+      ? supabase.from("votes").upsert(
+          {
+            user_id: user!.id,
+            game_id: game.id,
+            vote_month: voteMonth,
+            choice,
+            reason: choice === "would_not_play" ? reason : null,
+            reason_text: choice === "would_not_play" ? reasonText : null,
+          },
+          { onConflict: "user_id,game_id,vote_month" },
+        )
       : supabase
           .from("votes")
           .delete()
@@ -455,7 +454,7 @@ export default function GamePage() {
   const orderedPlatforms = (game.platforms || [])
     .map((name, index) => ({
       name,
-      platformId: game.platform_ids?.[index] ?? -1,
+      platformId: platformId(name) ?? game.platform_ids?.[index] ?? -1,
       index,
     }))
     .sort(

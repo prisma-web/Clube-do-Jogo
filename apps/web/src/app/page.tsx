@@ -41,6 +41,62 @@ export default function Home() {
           </Link>
         </div>
       </section>
+      <section className="space-y-5 border-t border-white/10 py-10">
+        <h2 className="text-2xl font-bold">Antes de criar seu clube</h2>
+        <div className="space-y-3">
+          <details className="rounded-xl border border-white/10 p-4">
+            <summary className="cursor-pointer font-semibold">
+              Preciso entrar em um clube para organizar meus jogos?
+            </summary>
+            <p className="mt-3 text-zinc-400">
+              Não. Sua biblioteca pessoal funciona sozinha. Participar de clubes
+              acrescenta ciclos, votações e conversas com cada grupo.
+            </p>
+          </details>
+          <details className="rounded-xl border border-white/10 p-4">
+            <summary className="cursor-pointer font-semibold">
+              Meus amigos veem minhas anotações?
+            </summary>
+            <p className="mt-3 text-zinc-400">
+              Anotações são privadas. A biblioteca também começa privada;
+              compartilhar seus jogos com colegas é uma preferência separada da
+              conta.
+            </p>
+          </details>
+          <details className="rounded-xl border border-white/10 p-4">
+            <summary className="cursor-pointer font-semibold">
+              O que acontece quando o premium termina?
+            </summary>
+            <p className="mt-3 text-zinc-400">
+              Ninguém é expulso automaticamente e os dados permanecem. Novas
+              ações passam a respeitar os limites vigentes após a tolerância
+              configurada. As condições comerciais finais serão publicadas antes
+              de habilitar compras.
+            </p>
+          </details>
+          <details className="rounded-xl border border-white/10 p-4">
+            <summary className="cursor-pointer font-semibold">
+              Um tema comprado depende de premium?
+            </summary>
+            <p className="mt-3 text-zinc-400">
+              Não. O tema é uma licença do clube e permanece mesmo se o
+              comprador sair. Administradores escolhem o tema ativo, e cada
+              membro pode preferir seu próprio visual.
+            </p>
+          </details>
+          <details className="rounded-xl border border-white/10 p-4">
+            <summary className="cursor-pointer font-semibold">
+              Por que alguns jogos estão sem capa ou informações?
+            </summary>
+            <p className="mt-3 text-zinc-400">
+              O catálogo próprio cresce com pesquisa, revisão e cuidado com
+              direitos de uso. Solicitamos apenas jogos de uma lista aprovada; a
+              pesquisa pode aguardar o próximo período em que o gerador estiver
+              online.
+            </p>
+          </details>
+        </div>
+      </section>
       <section className="grid gap-8 border-t border-white/10 py-10 sm:grid-cols-3">
         <div>
           <h2 className="font-bold">Uma conta, vários clubes</h2>

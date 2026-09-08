@@ -1,5 +1,8 @@
 import { database } from "./db.ts";
-import { validateCandidate } from "../../../packages/catalog-core/src/index.ts";
+import {
+  validateCandidate,
+  isApprovedReview,
+} from "../../../packages/catalog-core/src/index.ts";
 import { approvedHosts } from "../../../packages/catalog-sources/src/index.ts";
 const db = database();
 const client = await db.connect();
@@ -15,11 +18,25 @@ try {
   if (candidate.payload.game.id !== candidate.game_id)
     throw new Error("Candidate identity mismatch");
   const errors = validateCandidate(candidate.payload, approvedHosts);
-  if (
-    errors.length ||
-    candidate.review?.approved !== true ||
-    candidate.review?.issues?.length
-  )
+  const media = [
+    candidate.payload.game.image_url,
+    ...candidate.payload.game.screenshot_urls,
+    candidate.payload.game.trailer_url,
+  ].filter(Boolean);
+  for (const url of media) {
+    const base = process.env.CATALOG_MEDIA_PUBLIC_URL?.replace(/\/$/, "");
+    if (!base || !url.startsWith(`${base}/`))
+      throw Error("Media must use the configured owned origin");
+    const key = url.slice(base.length + 1);
+    const {
+      rows: [manifest],
+    } = await client.query(
+      "SELECT * FROM media_manifests WHERE object_key=$1 AND game_id=$2 AND status='active' AND rights_url IS NOT NULL AND attribution IS NOT NULL",
+      [key, candidate.game_id],
+    );
+    if (!manifest) throw Error("Media has no active rights manifest");
+  }
+  if (errors.length || !isApprovedReview(candidate.review))
     throw new Error("Candidate requires corrections or human review");
   const {
     rows: [previous],

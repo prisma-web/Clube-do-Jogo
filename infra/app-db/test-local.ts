@@ -1,4 +1,5 @@
 import pg from "pg";
+import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 const db = new pg.Client({
   connectionString:
@@ -13,9 +14,10 @@ try {
  DO $$ BEGIN CREATE ROLE service_role NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
  CREATE TABLE IF NOT EXISTS auth.users(id uuid PRIMARY KEY,email text,raw_user_meta_data jsonb NOT NULL DEFAULT '{}');
  CREATE TABLE IF NOT EXISTS auth.mfa_factors(user_id uuid,status text);
+ CREATE TABLE IF NOT EXISTS auth.sessions(id uuid PRIMARY KEY,user_id uuid,created_at timestamptz DEFAULT now(),updated_at timestamptz DEFAULT now(),not_after timestamptz,user_agent text);
  CREATE OR REPLACE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$ SELECT nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
  CREATE OR REPLACE FUNCTION auth.role() RETURNS text LANGUAGE sql STABLE AS $$ SELECT 'authenticated'::text $$;
- CREATE OR REPLACE FUNCTION auth.jwt() RETURNS jsonb LANGUAGE sql STABLE AS $$ SELECT jsonb_build_object('email',current_setting('request.jwt.claim.email',true)) $$;
+ CREATE OR REPLACE FUNCTION auth.jwt() RETURNS jsonb LANGUAGE sql STABLE AS $$ SELECT jsonb_build_object('email',current_setting('request.jwt.claim.email',true),'session_id',auth.uid()) $$;
  CREATE PUBLICATION supabase_realtime;
  GRANT USAGE ON SCHEMA public,auth TO authenticated;`);
   const files = [
@@ -42,6 +44,9 @@ try {
   }
   await db.query(
     "INSERT INTO auth.users(id,email) VALUES('10000000-0000-4000-8000-000000000001','one@local.test'),('10000000-0000-4000-8000-000000000002','two@local.test')",
+  );
+  await db.query(
+    "INSERT INTO auth.sessions(id,user_id) SELECT id,id FROM auth.users",
   );
   await db.query(
     "GRANT SELECT,INSERT,UPDATE,DELETE ON ALL TABLES IN SCHEMA public TO authenticated; GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public,auth TO authenticated",
@@ -126,8 +131,121 @@ try {
   ]);
   if (refunded.status !== "refunded")
     throw new Error("Late payment restored refund");
+  const buyer = "10000000-0000-4000-8000-000000000002";
+  await db.query(
+    "INSERT INTO club_memberships(club_id,user_id) VALUES($1,$2)",
+    [club.id, buyer],
+  );
+  const {
+    rows: [gift],
+  } = await db.query(
+    "INSERT INTO checkout_orders(club_id,buyer_id,product,theme_id,amount_cents) VALUES($1,$2,'theme','deluxe',300) RETURNING id",
+    [club.id, buyer],
+  );
+  assert.equal(
+    (
+      await db.query("SELECT * FROM club_theme_licenses WHERE club_id=$1", [
+        club.id,
+      ])
+    ).rowCount,
+    0,
+  );
+  await denied("SELECT fulfill_order('wrong-amount',$1,'paid',299)", [gift.id]);
+  await db.query("SELECT fulfill_order('gift-paid',$1,'paid',300)", [gift.id]);
+  await db.query(
+    "UPDATE club_memberships SET status='left' WHERE club_id=$1 AND user_id=$2",
+    [club.id, buyer],
+  );
+  assert.equal(
+    (
+      await db.query(
+        "SELECT * FROM club_theme_licenses WHERE club_id=$1 AND revoked_at IS NULL",
+        [club.id],
+      )
+    ).rowCount,
+    1,
+  );
+  await db.query(
+    "UPDATE club_settings SET active_theme='deluxe' WHERE club_id=$1",
+    [club.id],
+  );
+  await db.query("SELECT fulfill_order('gift-disputed',$1,'disputed',300)", [
+    gift.id,
+  ]);
+  assert.equal(
+    (
+      await db.query(
+        "SELECT active_theme FROM club_settings WHERE club_id=$1",
+        [club.id],
+      )
+    ).rows[0].active_theme,
+    "original",
+  );
+  const {
+    rows: [extended],
+  } = await db.query(
+    "INSERT INTO checkout_orders(club_id,buyer_id,product,months,amount_cents) VALUES($1,$2,'premium',1,1000) RETURNING id",
+    [club.id, buyer],
+  );
+  await db.query("SELECT fulfill_order('extension-paid',$1,'paid',1000)", [
+    extended.id,
+  ]);
+  const initialEnd = (
+    await db.query("SELECT ends_at FROM club_boosts WHERE order_id=$1", [
+      extended.id,
+    ])
+  ).rows[0].ends_at;
+  const {
+    rows: [second],
+  } = await db.query(
+    "INSERT INTO checkout_orders(club_id,buyer_id,product,months,amount_cents) VALUES($1,$2,'premium',3,2500) RETURNING id",
+    [club.id, buyer],
+  );
+  await db.query("SELECT fulfill_order('extension-second',$1,'paid',2500)", [
+    second.id,
+  ]);
+  assert.equal(
+    (
+      await db.query("SELECT starts_at FROM club_boosts WHERE order_id=$1", [
+        second.id,
+      ])
+    ).rows[0].starts_at.toISOString(),
+    initialEnd.toISOString(),
+  );
+  await db.query(
+    "SELECT set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true)",
+  );
+  assert.equal(
+    (await db.query("SELECT club_capabilities($1) AS c", [club.id])).rows[0].c
+      .max_votes_per_member,
+    10,
+  );
+  await db.query(
+    "UPDATE club_boosts SET starts_at=now()-interval '2 months',ends_at=now()-interval '1 day' WHERE club_id=$1 AND revoked_at IS NULL",
+    [club.id],
+  );
+  await db.query("UPDATE platform_settings SET premium_grace_days=7");
+  const grace = (await db.query("SELECT club_capabilities($1) AS c", [club.id]))
+    .rows[0].c;
+  assert.equal(grace.in_grace, true);
+  assert.equal(grace.max_members, 50);
+  await db.query("UPDATE platform_settings SET premium_grace_days=0");
+  assert.equal(
+    (await db.query("SELECT club_capabilities($1) AS c", [club.id])).rows[0].c
+      .max_votes_per_member,
+    3,
+  );
+  assert.equal(
+    (
+      await db.query(
+        "SELECT count(*)::int AS n FROM club_memberships WHERE club_id=$1",
+        [club.id],
+      )
+    ).rows[0].n,
+    2,
+  );
   console.log(
-    "PASS: migrations, club creation, cross-club RLS, catalog write denial, retired global admin, webhook idempotency and refund ordering",
+    "PASS: migrations, RLS, catalog write denial, webhook idempotency/refund ordering, R$3 gifts surviving buyer departure, disputes, premium extension and configurable grace",
   );
 } finally {
   await db.query("ROLLBACK");

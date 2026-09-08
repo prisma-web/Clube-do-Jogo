@@ -74,7 +74,7 @@ export function UserMenu({ desktop = false }: { desktop?: boolean }) {
             className="danger-action flex cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-bold text-red-300 outline-none data-[highlighted]:bg-red-500/10"
           >
             <LogOut className="size-4" />
-            Deslogar
+            Sair da conta
           </DropdownMenu.Item>
         </DropdownMenu.Content>
       </DropdownMenu.Portal>

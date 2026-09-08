@@ -4069,3 +4069,10 @@ iframe {
   .discover-card-menu,
   .rating-stars { transition: none !important; }
 }
+
+/* Account and navigation labels must remain readable across light/dark variants. */
+:root[data-theme='deluxe'] .theme-sidebar .text-zinc-600 { color: #b3ad97; }
+:root[data-theme='retro-tech'] .theme-sidebar .text-zinc-600 { color: #5c544b; }
+:root[data-theme='peaceful-island'] .theme-sidebar :is(.text-zinc-600, nav a) { color: #466358 !important; }
+:root[data-theme='peaceful-island'] .theme-sidebar nav a[aria-current='page'] { color: #135c52 !important; }
+:root[data-theme='peaceful-island'] button.bg-violet-600:not(:disabled) { color: #123f37 !important; }

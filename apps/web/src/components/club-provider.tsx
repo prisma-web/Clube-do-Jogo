@@ -15,8 +15,17 @@ const ClubContext = createContext<{
   clubs: Club[];
   loading: boolean;
   error: string | null;
+  accountId: string | null;
   refresh: () => void;
-}>({ clubId: null, club: null, clubs: [], loading: false, error:null, refresh: () => {} });
+}>({
+  clubId: null,
+  club: null,
+  clubs: [],
+  loading: false,
+  error: null,
+  accountId: null,
+  refresh: () => {},
+});
 export function ClubProvider({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const slug = pathname.match(/^\/c\/([^/]+)/)?.[1];
@@ -34,63 +43,80 @@ export function ClubProvider({ children }: { children: React.ReactNode }) {
       : [],
   );
   const [loading, setLoading] = useState(!demo);
-  const [error,setError]=useState<string|null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [accountId, setAccountId] = useState<string | null>(
+    demo ? "demo-user" : null,
+  );
   const [revision, setRevision] = useState(0);
   useEffect(() => {
     if (demo) return;
     let active = true;
-    let generation=0;
+    let generation = 0;
     const supabase = createClient();
     const load = async () => {
-      const current=++generation;
-      try{
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (!user) {
-        if (active&&current===generation) {
-          setClubs([]);
+      const current = ++generation;
+      try {
+        const {
+          data: { user },
+        } = await supabase.auth.getUser();
+        if (!user) {
+          if (active && current === generation) {
+            setClubs([]);
+            setAccountId(null);
+            setLoading(false);
+          }
+          return;
+        }
+        const { data, error } = await supabase
+          .from("club_memberships")
+          .select("role,clubs(id,name,slug)")
+          .eq("user_id", user.id)
+          .eq("status", "active");
+        const { data: settings } = await supabase
+          .from("club_settings")
+          .select("club_id,timezone");
+        if (error) throw error;
+        if (active && current === generation) {
+          setError(null);
+          setAccountId(user.id);
+          setClubs(
+            error
+              ? []
+              : (data || [])
+                  .filter((row) => row.clubs)
+                  .map((row) => {
+                    const club = {
+                      ...row.clubs,
+                      role: row.role,
+                    } as unknown as Club;
+                    return {
+                      ...club,
+                      timezone: settings?.find((s) => s.club_id === club.id)
+                        ?.timezone,
+                    };
+                  }),
+          );
           setLoading(false);
         }
-        return;
+      } catch {
+        if (active && current === generation) {
+          setClubs([]);
+          setError("Não foi possível carregar seus clubes. Tente novamente.");
+          setLoading(false);
+        }
       }
-      const { data, error } = await supabase
-        .from("club_memberships")
-        .select("role,clubs(id,name,slug)")
-        .eq("user_id", user.id)
-        .eq("status", "active");
-      const { data: settings } = await supabase
-        .from("club_settings")
-        .select("club_id,timezone");
-      if(error)throw error;
-      if (active&&current===generation) {
-        setError(null);
-        setClubs(
-          error
-            ? []
-            : (data || [])
-                .filter((row) => row.clubs)
-                .map((row) => {
-                  const club = {
-                    ...row.clubs,
-                    role: row.role,
-                  } as unknown as Club;
-                  return {
-                    ...club,
-                    timezone: settings?.find((s) => s.club_id === club.id)
-                      ?.timezone,
-                  };
-                }),
-        );
-        setLoading(false);
-      }
-      }catch{if(active&&current===generation){setClubs([]);setError('Não foi possível carregar seus clubes. Tente novamente.');setLoading(false);}}
     };
     void load();
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((event) => {
-      if(event==='SIGNED_OUT'){generation++;setClubs([]);setError(null);setLoading(false);}
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      setAccountId(session?.user.id || null);
+      if (event === "SIGNED_OUT") {
+        generation++;
+        setClubs([]);
+        setError(null);
+        setLoading(false);
+      }
       setTimeout(() => void load(), 0);
     });
     const channel = supabase
@@ -116,6 +142,7 @@ export function ClubProvider({ children }: { children: React.ReactNode }) {
         clubs,
         loading,
         error,
+        accountId,
         refresh: () => setRevision((r) => r + 1),
       }}
     >

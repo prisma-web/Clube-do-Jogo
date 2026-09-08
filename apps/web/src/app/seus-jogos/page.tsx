@@ -1,4 +1,5 @@
 "use client";
+import { gamePlatformIds } from "@/lib/catalog-taxonomy";
 import { useClub } from "@/components/club-provider";
 
 import { useMemo, useState } from "react";
@@ -172,8 +173,7 @@ function YourGamesPanel() {
         return false;
       if (
         playableOnly &&
-        item.game.platform_ids?.length &&
-        !item.game.platform_ids.some((id) => ownedPlatformIds.has(id))
+        !gamePlatformIds(item.game).some((id) => ownedPlatformIds.has(id))
       )
         return false;
       if (
@@ -356,17 +356,15 @@ function YourGamesPanel() {
         () => query.setData(next),
         () => query.setData(data),
         () =>
-          supabase
-            .from("game_progress")
-            .upsert(
-              {
-                user_id: user!.id,
-                game_id: item.game.id,
-                ...progress,
-                updated_at: now,
-              },
-              { onConflict: "user_id,game_id" },
-            ),
+          supabase.from("game_progress").upsert(
+            {
+              user_id: user!.id,
+              game_id: item.game.id,
+              ...progress,
+              updated_at: now,
+            },
+            { onConflict: "user_id,game_id" },
+          ),
       );
   }
 
@@ -476,18 +474,16 @@ function YourGamesPanel() {
         () => query.setData(next),
         () => query.setData(data),
         () =>
-          supabase
-            .from("user_platforms")
-            .upsert(
-              {
-                user_id: user!.id,
-                igdb_platform_id: platform.igdb_platform_id,
-                name: platform.name,
-                abbreviation: platform.abbreviation ?? null,
-                logo_url: platform.logo_url ?? null,
-              },
-              { onConflict: "user_id,igdb_platform_id" },
-            ),
+          supabase.from("user_platforms").upsert(
+            {
+              user_id: user!.id,
+              igdb_platform_id: platform.igdb_platform_id,
+              name: platform.name,
+              abbreviation: platform.abbreviation ?? null,
+              logo_url: platform.logo_url ?? null,
+            },
+            { onConflict: "user_id,igdb_platform_id" },
+          ),
       );
   }
 

@@ -1,6 +1,7 @@
 import "server-only";
 import pg from "pg";
 import type { CatalogClient, CatalogGame } from "@clube/catalog-contracts";
+import { genrePatterns, platformCatalog } from "./catalog-taxonomy";
 let pool: pg.Pool | undefined;
 export function catalogDatabase() {
   if (!process.env.CATALOG_DATABASE_URL) throw new Error("Catalog unavailable");
@@ -21,9 +22,11 @@ export const catalog: CatalogClient = {
           : "i.priority DESC";
     const { rows } = await catalogDatabase().query(
       `SELECT p.payload FROM published_games p JOIN catalog_index i ON i.id=p.id
-   WHERE (i.title ILIKE $1 OR EXISTS(SELECT 1 FROM unnest(i.aliases) a WHERE a ILIKE $1))
-   AND ($4::text IS NULL OR EXISTS(SELECT 1 FROM jsonb_array_elements_text(p.payload->'genres') g WHERE g ILIKE $4))
-   AND ($5::text IS NULL OR EXISTS(SELECT 1 FROM jsonb_array_elements_text(p.payload->'platforms') g WHERE g ILIKE $5))
+   WHERE (i.title ILIKE $1 OR EXISTS(SELECT 1 FROM unnest(i.aliases) a WHERE a ILIKE $1)
+     OR EXISTS(SELECT 1 FROM external_game_ids e WHERE e.game_id=i.id
+       AND (e.external_id=$8 OR e.provider||':'||e.external_id=$8)))
+   AND ($4::text[] IS NULL OR EXISTS(SELECT 1 FROM jsonb_array_elements_text(p.payload->'genres') g WHERE g ILIKE ANY($4)))
+   AND ($5::text[] IS NULL OR EXISTS(SELECT 1 FROM jsonb_array_elements_text(p.payload->'platforms') g WHERE g ILIKE ANY($5)))
    AND ($6::int IS NULL OR (p.payload->>'release_year')::int=$6)
    AND ($7::boolean=false OR (p.payload->>'release_year')::int>extract(year FROM now()))
    ORDER BY ${sort},p.id LIMIT $2 OFFSET $3`,
@@ -31,10 +34,16 @@ export const catalog: CatalogClient = {
         `%${query.replace(/[\\%_]/g, "\\$&")}%`,
         Math.floor(Math.min(40, Math.max(1, options.limit || 24))),
         Math.floor(Math.max(0, options.offset || 0)),
-        options.genre ? `%${options.genre}%` : null,
-        options.platform ? `%${options.platform}%` : null,
+        options.genre
+          ? genrePatterns(options.genre).map((g) => `%${g}%`)
+          : null,
+        options.platform
+          ? platformCatalog.find((p) => p.name === options.platform)
+              ?.aliases || [options.platform]
+          : null,
         options.year || null,
         options.sort === "anticipated",
+        query.trim(),
       ],
     );
     return rows.map((row) => row.payload as CatalogGame);
@@ -59,7 +68,7 @@ export const catalog: CatalogClient = {
       [id],
     );
     await db.query(
-      "UPDATE catalog_index SET demand=demand+1,priority=priority+1 WHERE id=$1",
+      "UPDATE catalog_index SET demand=LEAST(demand+1,1000000) WHERE id=$1",
       [id],
     );
     return "queued";

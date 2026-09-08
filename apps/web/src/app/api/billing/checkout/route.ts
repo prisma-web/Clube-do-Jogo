@@ -109,6 +109,68 @@ export async function POST(request: Request) {
       { error: "Esta compra já foi processada. Consulte seu histórico." },
       { status: 409 },
     );
+  if (
+    existing &&
+    !existing.provider_session &&
+    Date.parse(existing.created_at) < Date.now() - 23 * 3600000
+  )
+    return Response.json(
+      {
+        error:
+          "Esta compra precisa de conciliação antes de uma nova tentativa. Guarde o identificador no histórico.",
+      },
+      { status: 409 },
+    );
+  if (existing?.provider_session) {
+    try {
+      const response = await fetch(
+        `https://api.stripe.com/v1/checkout/sessions/${encodeURIComponent(existing.provider_session)}`,
+        {
+          headers: { Authorization: `Bearer ${secret}` },
+          signal: AbortSignal.timeout(15000),
+        },
+      );
+      if (!response.ok) throw new Error("provider_unavailable");
+      const session = await response.json();
+      if (
+        session.metadata?.order_id !== existing.id ||
+        session.amount_total !== existing.amount_cents ||
+        session.currency !== "brl"
+      )
+        throw new Error("session_mismatch");
+      if (session.status === "expired") {
+        await admin
+          .from("checkout_orders")
+          .update({ status: "expired" })
+          .eq("id", existing.id)
+          .eq("status", "pending");
+        return Response.json(
+          { error: "A sessão expirou. Inicie uma nova compra." },
+          { status: 409 },
+        );
+      }
+      if (session.status !== "open")
+        return Response.json(
+          {
+            error:
+              "Pagamento em processamento. Aguarde a atualização do histórico.",
+          },
+          { status: 409 },
+        );
+      const target = new URL(session.url);
+      if (
+        target.protocol !== "https:" ||
+        target.hostname !== "checkout.stripe.com"
+      )
+        throw new Error("session_url");
+      return Response.json({ url: target.href });
+    } catch {
+      return Response.json(
+        { error: "Não foi possível recuperar a sessão. Tente novamente." },
+        { status: 503 },
+      );
+    }
+  }
   const created = existing
     ? { data: existing, error: null }
     : await admin.from("checkout_orders").insert(values).select("id").single();

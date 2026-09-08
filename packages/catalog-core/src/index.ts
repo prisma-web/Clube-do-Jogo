@@ -46,6 +46,35 @@ const transitions: Record<JobState, JobState[]> = {
 export function canTransition(from: JobState, to: JobState) {
   return transitions[from].includes(to);
 }
+export function isApprovedReview(value: unknown): boolean {
+  if (!value || typeof value !== "object") return false;
+  const review = value as {
+    approved?: unknown;
+    issues?: unknown;
+    checkedUrls?: unknown;
+  };
+  return (
+    review.approved === true &&
+    Array.isArray(review.issues) &&
+    review.issues.length === 0 &&
+    Array.isArray(review.checkedUrls) &&
+    review.checkedUrls.length > 0 &&
+    review.checkedUrls.length <= 100 &&
+    review.checkedUrls.every((item) => {
+      try {
+        const url = new URL(item);
+        return (
+          typeof item === "string" &&
+          url.protocol === "https:" &&
+          !url.username &&
+          !url.password
+        );
+      } catch {
+        return false;
+      }
+    })
+  );
+}
 export function validateCandidate(
   candidate: CatalogCandidate,
   allowedHosts: string[],

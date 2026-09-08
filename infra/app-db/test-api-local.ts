@@ -135,19 +135,15 @@ const nextKey = new Date(`${first.data.month}-01T00:00:00Z`);
 nextKey.setUTCMonth(nextKey.getUTCMonth() + 1);
 const voteMonth = nextKey.toISOString().slice(0, 7);
 const votes = await Promise.all(
-  gameIds
-    .slice(1)
-    .map((game_id) =>
-      member
-        .from("votes")
-        .insert({
-          club_id: clubId,
-          user_id: ids[1],
-          game_id,
-          vote_month: voteMonth,
-          choice: "would_play",
-        }),
-    ),
+  gameIds.slice(1).map((game_id) =>
+    member.from("votes").insert({
+      club_id: clubId,
+      user_id: ids[1],
+      game_id,
+      vote_month: voteMonth,
+      choice: "would_play",
+    }),
+  ),
 );
 assert.equal(
   votes.filter((v) => !v.error).length,
@@ -337,4 +333,24 @@ console.log(
   "PASS: real Auth/PostgREST, multi-user RLS, invitation races, vote races, private/shared library, cycle snapshots/undo/redo, removal, owner invariants",
 );
 console.log(`Local fixtures retained for inspection: ${clubId}`);
+const savedSession = (await owner.auth.getSession()).data.session!;
+const listed = await owner.rpc("list_own_sessions");
+assert.ifError(listed.error);
+assert.ok(listed.data.some((s: { current: boolean }) => s.current));
+assert.ifError((await owner.auth.signOut()).error);
+const revokedResponse = await fetch(
+  `${url}/rest/v1/clubs?id=eq.${clubId}&select=id`,
+  {
+    headers: {
+      apikey: env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+      Authorization: `Bearer ${savedSession.access_token}`,
+    },
+  },
+);
+assert.deepEqual(
+  await revokedResponse.json(),
+  [],
+  "A signed but revoked JWT must not retain RLS access",
+);
+console.log("PASS: session listing and immediate revoked-JWT denial");
 await Promise.all(users.map((c) => c.auth.signOut()));

@@ -70,9 +70,17 @@ try {
         [job.club_id, comment?.user_id || null, job.id],
       );
       const payload = JSON.stringify({
-        title: comment ? "Nova conversa no seu clube" : "Novo ciclo do clube",
+        title:
+          job.payload.type === "premium_expiry"
+            ? "O premium do clube está perto do fim"
+            : comment
+              ? "Nova conversa no seu clube"
+              : "Novo ciclo do clube",
         body: "Abra o clube para acompanhar.",
-        url: `/c/${club.slug}/jogo-do-mes${comment ? "?section=timeline" : ""}`,
+        url:
+          job.payload.type === "premium_expiry"
+            ? `/c/${club.slug}/loja`
+            : `/c/${club.slug}/jogo-do-mes${comment ? "?section=timeline" : ""}`,
         tag: job.event_key,
       });
       for (const sub of subscriptions) {

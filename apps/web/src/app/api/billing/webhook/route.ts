@@ -21,6 +21,16 @@ export async function POST(request: Request) {
   } catch {
     return Response.json({ error: "Invalid event" }, { status: 400 });
   }
+  if (
+    !event ||
+    typeof event !== "object" ||
+    typeof event.id !== "string" ||
+    !/^evt_[A-Za-z0-9_]{1,250}$/.test(event.id) ||
+    typeof event.type !== "string" ||
+    !event.data?.object ||
+    typeof event.data.object !== "object"
+  )
+    return Response.json({ error: "Invalid event" }, { status: 400 });
   const object = event.data?.object;
   let state: string | undefined;
   let amount = object?.amount_total ?? object?.amount;
@@ -61,6 +71,13 @@ export async function POST(request: Request) {
     );
   if (!orderId)
     return Response.json({ error: "Order metadata missing" }, { status: 400 });
+  if (
+    typeof orderId !== "string" ||
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+      orderId,
+    )
+  )
+    return Response.json({ error: "Invalid order metadata" }, { status: 400 });
   const { error } = await admin.rpc("fulfill_order", {
     event_id: event.id,
     target_order: orderId,

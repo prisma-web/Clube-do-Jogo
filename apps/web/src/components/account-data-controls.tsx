@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useApp } from "./app-provider";
+import { exportLocalNotes } from "@/lib/local-notes";
 export function AccountDataControls() {
   const { user, isDemo } = useApp();
   const [message, setMessage] = useState("");
@@ -65,6 +66,42 @@ export function AccountDataControls() {
       <a href="/api/account/export" className="block text-violet-300">
         Baixar meus dados
       </a>
+      <button
+        disabled={busy || !user}
+        className="rounded-lg border border-white/20 px-4 py-3"
+        onClick={async () => {
+          setBusy(true);
+          try {
+            const notes = await exportLocalNotes(user!.id);
+            const href = URL.createObjectURL(
+              new Blob(
+                [
+                  JSON.stringify(
+                    { exportedAt: new Date().toISOString(), notes },
+                    null,
+                    2,
+                  ),
+                ],
+                { type: "application/json" },
+              ),
+            );
+            const link = document.createElement("a");
+            link.href = href;
+            link.download = "anotacoes-deste-dispositivo.json";
+            link.click();
+            setTimeout(() => URL.revokeObjectURL(href), 1000);
+            setMessage(`${notes.length} anotações locais exportadas.`);
+          } catch {
+            setMessage(
+              "Não foi possível exportar as anotações deste dispositivo.",
+            );
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        Exportar anotações deste dispositivo
+      </button>
       {!!blocked.length && (
         <div>
           <h3 className="font-bold">Pessoas bloqueadas</h3>

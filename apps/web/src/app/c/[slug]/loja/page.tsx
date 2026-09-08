@@ -3,10 +3,14 @@ import { useEffect, useRef, useState } from "react";
 import { ClubPlanPanel } from "@/components/club-plan-panel";
 import { useClub } from "@/components/club-provider";
 import { themes } from "@/lib/themes";
+import { PurchaseHistory } from "@/components/purchase-history";
+import { createClient } from "@/lib/supabase/client";
 export default function Shop() {
   const { club } = useClub();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [owned, setOwned] = useState<string[]>([]);
+  const [enabled, setEnabled] = useState(false);
   const requests = useRef<Record<string, string>>({});
   const [offers, setOffers] = useState<
     { months: number; priceCents: number }[]
@@ -15,11 +19,34 @@ export default function Shop() {
     void fetch("/api/billing/products")
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
-        if (data) setOffers(data.premium);
+        if (data) {
+          setOffers(data.premium);
+          setEnabled(data.enabled);
+        }
       })
       .catch(() => {});
   }, []);
-  async function checkout(product: string, themeId?: string, months?: number) {
+  useEffect(() => {
+    if (!club) return;
+    let active = true;
+    void createClient()
+      .from("club_theme_licenses")
+      .select("theme_id")
+      .eq("club_id", club.id)
+      .is("revoked_at", null)
+      .then(({ data }) => {
+        if (active) setOwned((data || []).map((t) => t.theme_id));
+      });
+    return () => {
+      active = false;
+    };
+  }, [club]);
+  async function checkout(
+    product: string,
+    themeId?: string,
+    months?: number,
+    requestId?: string,
+  ) {
     setBusy(true);
     try {
       const r = await fetch("/api/billing/checkout", {
@@ -30,8 +57,10 @@ export default function Shop() {
           product,
           themeId,
           months,
-          requestId: (requests.current[`${product}:${themeId || months}`] ||=
-            crypto.randomUUID()),
+          requestId:
+            requestId ||
+            (requests.current[`${product}:${themeId || months}`] ||=
+              crypto.randomUUID()),
         }),
       });
       const data = await r.json();
@@ -76,11 +105,15 @@ export default function Shop() {
               <h2 className="font-bold">{theme.name}</h2>
               <p className="my-3">R$ 3,00 · para este clube</p>
               <button
-                disabled={busy}
+                disabled={busy || owned.includes(theme.id) || !enabled}
                 className="rounded-lg bg-violet-600 px-4 py-3"
                 onClick={() => void checkout("theme", theme.id)}
               >
-                Presentear clube
+                {owned.includes(theme.id)
+                  ? "O clube já possui"
+                  : enabled
+                    ? "Presentear clube"
+                    : "Compras ainda indisponíveis"}
               </button>
             </article>
           ))}
@@ -114,6 +147,20 @@ export default function Shop() {
           </p>
         )}
       </section>
+      {club && (
+        <PurchaseHistory
+          clubId={club.id}
+          onResume={(order) => {
+            if (!busy)
+              void checkout(
+                order.product,
+                order.theme_id || undefined,
+                order.months || undefined,
+                order.id,
+              );
+          }}
+        />
+      )}
       <p role="status">{message}</p>
     </div>
   );

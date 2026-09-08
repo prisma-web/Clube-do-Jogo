@@ -3,6 +3,11 @@ import { createClient } from "@/lib/supabase/server";
 import { catalog } from "@/lib/catalog";
 import { projectCatalogGames } from "@/lib/catalog-projection";
 import type { DiscoverItem, DiscoverSource, Game } from "@/lib/types";
+import {
+  gamePlatformIds,
+  genrePatterns,
+  platformCatalog,
+} from "@/lib/catalog-taxonomy";
 
 const catalogSources = new Set<DiscoverSource>([
   "popular",
@@ -46,12 +51,14 @@ function matchesFilters(
     if (
       expected &&
       !(game.genres || []).some((value) =>
-        value.toLocaleLowerCase("en-US").includes(expected),
+        genrePatterns(expected).some((g) =>
+          value.toLocaleLowerCase("en-US").includes(g),
+        ),
       )
     )
       return false;
   }
-  if (platform && !(game.platform_ids || []).includes(platform)) return false;
+  if (platform && !gamePlatformIds(game).includes(platform)) return false;
   if (year && game.release_year !== year) return false;
   return true;
 }
@@ -81,18 +88,14 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
 
     if (catalogSources.has(source)) {
-      const platformNames: Record<number, string> = {
-        6: "Windows",
-        167: "PlayStation 5",
-        169: "Xbox Series",
-        130: "Nintendo Switch",
-      };
       const external = await catalog.search(query, {
         sort: source,
         offset,
         limit,
         genre: genre ? genreNames.get(genre) : undefined,
-        platform: platform ? platformNames[platform] : undefined,
+        platform: platform
+          ? platformCatalog.find((p) => p.id === platform)?.name
+          : undefined,
         year,
       });
       const games = await projectCatalogGames(external);
@@ -207,7 +210,7 @@ export async function GET(request: Request) {
       .select("created_at, user_id, games (*)")
       .eq("club_id", clubId)
       .order("created_at", { ascending: false })
-      .limit(300);
+      .limit(500);
     if (month) votesQuery = votesQuery.eq("vote_month", month);
     const { data: votes, error } = await votesQuery;
     if (error) throw error;

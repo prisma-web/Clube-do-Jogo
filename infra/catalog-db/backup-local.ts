@@ -54,6 +54,7 @@ const tables = [
   "catalog_versions",
   "media_manifests",
   "catalog_suggestions",
+  "catalog_audit_events",
 ];
 async function counts(client: pg.Client) {
   const result: Record<string, string> = {};

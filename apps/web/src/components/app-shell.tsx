@@ -245,16 +245,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     const warmApp = () => {
       if (cancelled) return;
       [...navigation.map((item) => item.href), "/configuracoes"].forEach(
-        (route) => router.prefetch(route),
+        (route) =>
+          router.prefetch(
+            ["/jogo-do-mes", "/ranking", "/jogos", "/configuracoes"].includes(
+              route,
+            ) && club
+              ? `/c/${club.slug}${route}`
+              : route,
+          ),
       );
       const supabase = createClient(clubId);
       void prefetchStaleQuery(
-        `profile-games:${user.id}`,
+        `${user.id}:${clubId}:profile-games:${user.id}`,
         () => fetchProfileWithGames(supabase, user.id, isDemo),
         120_000,
       ).catch(() => undefined);
       void prefetchStaleQuery(
-        `ranking:${selectedMonth}:${isHistorical}:${user.id}:${clubRevision}`,
+        `${user.id}:${clubId}:ranking:${selectedMonth}:${isHistorical}:${user.id}:${clubRevision}`,
         () =>
           fetchRankingData(
             supabase,
@@ -266,7 +273,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         60_000,
       ).catch(() => undefined);
       void prefetchStaleQuery(
-        `game-of-month:${selectedMonth}:${clubRevision}`,
+        `${user.id}:${clubId}:game-of-month:${selectedMonth}:${clubRevision}`,
         () =>
           isDemo
             ? Promise.resolve(
@@ -302,6 +309,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     selectedMonth,
     user,
     clubId,
+    club,
   ]);
 
   if (
@@ -453,6 +461,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <Link
             href={club ? `/c/${club.slug}/jogo-do-mes` : "/meus-jogos"}
             className="flex min-w-0 items-center gap-2.5"
+            aria-label={club ? `Abrir ${club.name}` : "Abrir sua biblioteca"}
             scroll={false}
           >
             <span className="theme-logo grid size-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-violet-500 to-fuchsia-600 shadow-lg shadow-violet-950/50">

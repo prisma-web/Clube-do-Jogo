@@ -20,9 +20,10 @@ export async function GET(
   const { data } = await admin
     .from("club_invites")
     .select(
-      "club_id,invited_by,expires_at,revoked_at,uses,max_uses,clubs(name)",
+      "club_id,invited_by,expires_at,revoked_at,uses,max_uses,clubs!inner(name)",
     )
     .eq("token_hash", digest)
+    .is("clubs.archived_at", null)
     .maybeSingle();
   if (
     !data ||

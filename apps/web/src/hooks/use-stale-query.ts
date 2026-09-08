@@ -6,6 +6,11 @@ import { useClub } from "@/components/club-provider";
 type CacheEntry = { data: unknown; updatedAt: number };
 const cache = new Map<string, CacheEntry>();
 const inflight = new Map<string, Promise<unknown>>();
+function storeCache(key: string, data: unknown) {
+  cache.delete(key);
+  cache.set(key, { data, updatedAt: Date.now() });
+  while (cache.size > 200) cache.delete(cache.keys().next().value!);
+}
 let generation = 0;
 export function clearQueryCache() {
   generation++;
@@ -29,11 +34,10 @@ export async function prefetchStaleQuery<T>(
   }
   try {
     const data = await request;
-    if (startedGeneration === generation)
-      cache.set(key, { data, updatedAt: Date.now() });
+    if (startedGeneration === generation) storeCache(key, data);
     return data;
   } finally {
-    inflight.delete(key);
+    if (inflight.get(key) === request) inflight.delete(key);
   }
 }
 
@@ -44,8 +48,8 @@ export function useStaleQuery<T>(
   options: { staleTime?: number } = {},
 ) {
   const staleTime = options.staleTime ?? 30_000;
-  const { clubId } = useClub();
-  const key = `${clubId || "personal"}:${rawKey}`;
+  const { clubId, accountId } = useClub();
+  const key = `${accountId || "anonymous"}:${clubId || "personal"}:${rawKey}`;
   const cached = cache.get(key);
   const [data, setData] = useState<T | undefined>(
     cached?.data as T | undefined,
@@ -110,7 +114,7 @@ export function useStaleQuery<T>(
 
   const setQueryData = useCallback(
     (next: T) => {
-      cache.set(key, { data: next, updatedAt: Date.now() });
+      storeCache(key, next);
       setData(next);
     },
     [key],

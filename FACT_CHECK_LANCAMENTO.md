@@ -28,6 +28,11 @@ Estes defaults não encerram as pendências comerciais e de política listadas a
 Os checkboxes deste documento não são automaticamente concluídos pela existência de código. O registro
 de implementação distingue testes executados, integrações preparadas e homologação ainda necessária.
 
+Checkpoint local de 08/09: 100 fichas básicas pesquisadas/revisadas/publicadas, com proveniência;
+sem mídia licenciada, duração ou nota agregada. PostgreSQL separado, restore nativo e transporte
+JSONL gzip v2 verificados; armazenamento S3 preparado e testado com fixture local, não contratado.
+Os checks marcados abaixo referem-se somente à homologação local indicada no registro de implementação.
+
 </details>
 
 ## 1. Objetivo do produto
@@ -579,7 +584,7 @@ dezenas de GB de metadados online.
 
 ### Backlog pessoal
 
-- [ ] Backlog é idêntico ao alternar entre clubes.
+- [x] Backlog é idêntico ao alternar entre clubes.
 - [ ] Adicionar ao backlog em qualquer tela aparece em “Meus Jogos” global.
 - [ ] Votar/indicar não altera backlog automaticamente.
 - [ ] Fonte “Amigos” não consulta usuários de fora do clube atual.
@@ -587,7 +592,7 @@ dezenas de GB de metadados online.
 
 ### Limites e premium
 
-- [ ] Duas entradas simultâneas não ultrapassam o limite gratuito/premium.
+- [x] Duas entradas simultâneas não ultrapassam o limite gratuito/premium.
 - [ ] Duas indicações simultâneas não ultrapassam 3/10.
 - [ ] Admin não configura valor acima do entitlement vigente.
 - [ ] Compra premium duplicada por retry de webhook é aplicada uma única vez.
@@ -597,8 +602,8 @@ dezenas de GB de metadados online.
 
 ### Temas
 
-- [ ] Compra de R$ 3 concede licença ao clube correto apenas após webhook.
-- [ ] Tema permanece após saída do comprador.
+- [ ] Compra de R$ 3 concede licença ao clube correto apenas após webhook (concessão SQL testada; homologação HTTP/provedor pendente).
+- [x] Tema permanece após saída do comprador.
 - [ ] Admin ativa tema; membro pode desativá-lo localmente.
 - [ ] Reembolso/chargeback revoga licença conforme política.
 - [ ] IDs antigos migram sem perder tema/recompensa existente.
@@ -625,7 +630,7 @@ dezenas de GB de metadados online.
 - [ ] O app sobe e executa os fluxos críticos sem variável, credencial ou disponibilidade da IGDB.
 - [ ] Usuário não consegue executar pesquisa/agente para texto ou URL fora do `catalog_index`.
 - [ ] Buscas concorrentes pelo mesmo jogo geram um job e apenas aumentam sua prioridade/demanda.
-- [ ] Interrupção do worker libera o lease e o job volta à fila sem duplicar publicação.
+- [ ] Interrupção do worker libera o lease e o job volta à fila sem duplicar publicação (SIGTERM/retry verificados; crash abrupto/publicação concorrente ainda pendentes).
 - [ ] Agente só grava evidências/candidatos; não altera `published_games`, clubes ou dados pessoais.
 - [ ] Revisão independente detecta conflito de identidade, lançamento, plataforma e fonte.
 - [ ] Campo publicado mantém proveniência, confiança, prompt/modelo e versão anterior auditáveis.
@@ -634,7 +639,7 @@ dezenas de GB de metadados online.
 - [ ] Upload só apaga o temporário local após confirmar tamanho/hash do objeto remoto.
 - [ ] Teto de disco local pausa coleta antes de esgotar a máquina.
 - [ ] Falha de R2/S3 ou Postgres preserva job/artefato e permite retry idempotente.
-- [ ] `pg_dump` e export JSONL/Parquet restauram o catálogo em Postgres limpo.
+- [x] `pg_dump` e export JSONL/Parquet restauram o catálogo em Postgres limpo (JSONL gzip; Parquet não adotado).
 - [ ] Cópia de objetos por cliente S3-compatible preserva manifestos e hashes.
 - [ ] Busca por título, alias, external ID e lançamento atende a meta de latência sob carga.
 - [ ] Remoção/takedown invalida CDN/cache e mantém trilha de auditoria sem exibir o arquivo.

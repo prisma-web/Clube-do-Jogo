@@ -86,7 +86,7 @@ export function NotesChat({
         const local = await loadNotes(user!.id, game.id);
         if (isDemo) return local;
         if (local.length) {
-          await supabase.from("game_notes").upsert(
+          const uploaded = await supabase.from("game_notes").upsert(
             local.map((note) => ({
               id: note.id,
               user_id: note.userId,
@@ -96,8 +96,12 @@ export function NotesChat({
               created_at: note.createdAt,
               updated_at: note.updatedAt,
             })),
-            { onConflict: "id" },
+            { onConflict: "id", ignoreDuplicates: true },
           );
+          if (uploaded.error && alive)
+            setImageError(
+              "Algumas anotações locais aguardam sincronização. A cópia deste dispositivo foi preservada.",
+            );
         }
         const { data, error } = await supabase
           .from("game_notes")
@@ -106,7 +110,7 @@ export function NotesChat({
           .eq("game_id", game.id)
           .order("created_at");
         if (error) throw error;
-        return (data || []).map(
+        const remote = (data || []).map(
           (note) =>
             ({
               id: note.id,
@@ -118,6 +122,13 @@ export function NotesChat({
               updatedAt: note.updated_at,
             }) satisfies LocalNote,
         );
+        // Existing server records win; an unsuccessful import never hides local-only notes.
+        return [
+          ...remote,
+          ...local.filter(
+            (note) => !remote.some((saved) => saved.id === note.id),
+          ),
+        ].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
       })()
         .catch(async () => (snapshotMonth ? [] : loadNotes(user!.id, game.id)))
         .then((items) => {
@@ -180,20 +191,18 @@ export function NotesChat({
       () =>
         isDemo
           ? saveNote(noteToSave)
-          : supabase
-              .from("game_notes")
-              .upsert(
-                {
-                  id: noteToSave.id,
-                  user_id: noteToSave.userId,
-                  game_id: noteToSave.gameId,
-                  body: noteToSave.body,
-                  image_data_url: noteToSave.imageDataUrl || null,
-                  created_at: noteToSave.createdAt,
-                  updated_at: noteToSave.updatedAt,
-                },
-                { onConflict: "id" },
-              ),
+          : supabase.from("game_notes").upsert(
+              {
+                id: noteToSave.id,
+                user_id: noteToSave.userId,
+                game_id: noteToSave.gameId,
+                body: noteToSave.body,
+                image_data_url: noteToSave.imageDataUrl || null,
+                created_at: noteToSave.createdAt,
+                updated_at: noteToSave.updatedAt,
+              },
+              { onConflict: "id" },
+            ),
     );
     if (!saved) {
       setBody(previousBody);

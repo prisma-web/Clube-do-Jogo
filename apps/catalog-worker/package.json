@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "worker": "node --experimental-strip-types src/cli.ts",
+    "daemon": "node --experimental-strip-types src/daemon.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

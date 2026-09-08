@@ -43,6 +43,16 @@ export async function proxy(request: NextRequest) {
     } = await db.auth.getUser();
     if (!user)
       return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
+    const { data: assured, error: sessionError } =
+      await db.rpc("session_assured");
+    if (sessionError || !assured)
+      return NextResponse.json(
+        {
+          error:
+            "Sua sessão expirou ou precisa de verificação. Entre novamente.",
+        },
+        { status: 403 },
+      );
     const { data: aal, error } =
       await db.auth.mfa.getAuthenticatorAssuranceLevel();
     if (error || (aal?.nextLevel === "aal2" && aal.currentLevel !== "aal2"))
@@ -69,13 +79,18 @@ export async function proxy(request: NextRequest) {
     } = await db.auth.getUser();
     if (user && path !== "/verificar" && !path.startsWith("/auth/")) {
       const { data } = await db.auth.mfa.getAuthenticatorAssuranceLevel();
-      if (data?.nextLevel === "aal2" && data.currentLevel !== "aal2")
-        return NextResponse.redirect(
+      if (data?.nextLevel === "aal2" && data.currentLevel !== "aal2") {
+        const redirect = NextResponse.redirect(
           new URL(
             `/verificar?next=${encodeURIComponent(path + request.nextUrl.search)}`,
             request.url,
           ),
         );
+        response.cookies
+          .getAll()
+          .forEach((cookie) => redirect.cookies.set(cookie));
+        return redirect;
+      }
     }
   }
   return response;

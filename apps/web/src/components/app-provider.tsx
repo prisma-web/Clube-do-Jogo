@@ -149,9 +149,13 @@ function getOperationError(result: unknown): Error | null {
 }
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
-  const { clubId } = useClub();
+  const { clubId, accountId } = useClub();
   return (
-    <ScopedAppProvider key={clubId || "personal"}>{children}</ScopedAppProvider>
+    <ScopedAppProvider
+      key={`${accountId || "anonymous"}:${clubId || "personal"}`}
+    >
+      {children}
+    </ScopedAppProvider>
   );
 }
 function ScopedAppProvider({ children }: { children: React.ReactNode }) {
@@ -483,6 +487,7 @@ function ScopedAppProvider({ children }: { children: React.ReactNode }) {
               if (alive) setAuthLoading(false);
             });
         } else {
+          clearQueryCache();
           setProfile(null);
           setRewardGrants([]);
           setRole("member");

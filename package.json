@@ -15,6 +15,10 @@
     "worker": "npm run worker --workspace @clube/catalog-worker --",
     "test:db": "node --experimental-strip-types infra/app-db/test-local.ts",
     "test:api": "node --experimental-strip-types infra/app-db/test-api-local.ts",
+    "test:e2e": "playwright test",
+    "test:load": "node --experimental-strip-types infra/app-db/test-load-local.ts",
+    "test:worker": "node --experimental-strip-types infra/catalog-db/test-worker-local.ts",
+    "test:portability": "node --experimental-strip-types infra/catalog-db/test-portability-local.ts",
     "db:local": "node --experimental-strip-types infra/app-db/bootstrap-local.ts",
     "catalog:publish": "node --experimental-strip-types apps/catalog-worker/src/publish-approved.ts"
   },
@@ -25,6 +29,8 @@
   },
   "type": "module",
   "devDependencies": {
+    "@axe-core/playwright": "^4.13.0",
+    "@playwright/test": "^1.63.0",
     "prettier": "^3.6.2"
   }
 }
