@@ -7,10 +7,35 @@ Esta branch é local. Produção exige reconciliação de migrations, backup res
 - `npm ci`, `npm test`, `npm run typecheck`, `npm run lint`, `npm run build`.
 - `harbor start clube-do-jogo/local`: web em 43122 e PostgreSQL isolado em 55482.
 - Catálogo: `CATALOG_DATABASE_URL=... npm run worker -- migrate`, depois `seed`, `run 1`, `status`.
+- Curadoria operada localmente: `npm run catalog:index -- add "Título" 50`,
+  `npm run catalog:index -- prioritize UUID 50 80` (prioridade manual e popularidade 0–100) e
+  `npm run catalog:index -- refresh UUID`. O refresh não remove a ficha publicada e recusa lease
+  ativo. A fila combina prioridade manual, demanda logarítmica e popularidade; notas/datas só
+  devem orientar curadoria quando verificadas, sem inventar métricas para o piloto.
+- Limite de capacidade da conta CLI gera exit code 75 e pausa o daemon pesquisador por 30 minutos;
+  não percorre a fila inteira tentando chamadas enquanto a capacidade está esgotada.
+- Credenciais de produção separadas: conexão web membro de `catalog_app` (leitura + demanda),
+  pesquisador de `catalog_researcher` (jobs/candidatos), publicador de `catalog_publisher` (fichas,
+  versões e estado da publicação), operador com permissões administrativas separadas para curadoria
+  e mídia. `SET ROLE` local limita cada pool, mas não substitui logins não-superuser no deploy.
 - `node --experimental-strip-types infra/app-db/test-local.ts` reconstrói schema legado em transação,
   aplica as novas migrations e testa RLS/comércio. O rollback final preserva o banco local de catálogo.
 - `apps/catalog-worker/src/publish.ts <candidateId>` publica somente candidato aprovado, com
   credencial exclusiva do publicador. Research não recebe essa credencial.
+- `npm run test:worker`, `test:portability` e `test:media`: recuperação do worker, transporte
+  integral e ciclo de mídia com fixtures locais. `test:media` exige Auth local já inicializado.
+- `npm run test:billing`: webhook HTTP em 43122 com o segredo **exclusivamente local**
+  `whsec_local_fixture_not_a_provider_credential` em `apps/web/.env.local`; não usa Stripe real.
+- `npm run test:e2e`: Chromium local (`/usr/bin/google-chrome`), web dev em 43122 e build smoke
+  em 43123. Use Harbor para iniciar/parar esses ambientes; compile antes de iniciar smoke.
+- `npm run test:load`: fixtures de 50 membros e clubes independentes; preserva dados de teste.
+- `CATALOG_DATABASE_URL=... node --experimental-strip-types apps/catalog-worker/src/metrics.ts --check`
+  emite JSON e exit code 2 para disco temporário <2 GB, fila pendente >24h ou >20 revisões humanas.
+  São limiares locais de desenvolvimento, não SLOs aprovados. Conectar a um monitor externo no deploy.
+- `harbor start clube-do-jogo/catalog` mantém pesquisador e publicador em processos separados;
+  consome capacidade da conta CLI apenas quando há pesquisa. Aprovações válidas são publicadas
+  automaticamente pelo segundo processo; reprovações permanecem retidas. SIGTERM libera
+  lease; crash abrupto é recuperável após expiração do lease de 15 minutos.
 - Vercel: configurar Root Directory `apps/web`, instalar dependências do workspace e manter acesso
   aos pacotes da raiz. Não vincular esta branch à produção antes da homologação.
 
@@ -27,6 +52,37 @@ Esta branch é local. Produção exige reconciliação de migrations, backup res
 7. Coletar métricas de latência, erros, fila/idade dos jobs, revisão humana, disco temporário,
    crescimento do banco e storage. `/api/health` expõe estado mínimo sem segredos.
 
+`portable-snapshot.ts export|import FILE.jsonl.gz` transporta o catálogo completo com representação
+PostgreSQL preservada; importa apenas em tabelas vazias. Snapshot inicial em `data/catalog/`.
+`copy-media.ts` usa origem `CATALOG_S3_*` e destino `TARGET_S3_*`, verifica hashes, mantém chaves e
+nunca remove a origem. Provedores reais, rede e custos ainda precisam de homologação.
+
+`ingest-media.ts FILE RIGHTS_MANIFEST.json` exige identidade permitida, hash no object key, MIME
+real, licença permitida, URL da base de uso e atribuição. Um manifest não comprova sozinho direitos:
+o operador deve verificá-los. Arquivo local só é removido após upload/hash e commit do manifesto.
+
+`takedown.ts OBJECT_KEY REASON` apenas mostra preview; `--apply` retira referências versionadas,
+atualiza a projeção no app via `APP_DATABASE_URL`, remove o objeto e invalida CDN. Declare
+`CATALOG_CDN_MODE=none` somente sem CDN; caso contrário, configure webhook HTTPS autenticado com
+`CATALOG_CDN_PURGE_URL`/`CATALOG_CDN_PURGE_TOKEN`. O receptor aceita `{urls:[...]}` e só deve responder
+2xx após concluir a invalidação. É um contrato de integração, não um adapter Cloudflare já homologado.
+Falhas deixam auditoria e permitem repetir o mesmo comando; uma retirada ativa impede novo upload
+ou publicação daquele objeto. Downloads já salvos por terceiros não podem ser revogados.
+
+Workers de manutenção/notificações usam credenciais próprias, nunca as do pesquisador. Execute
+`apps/operations-worker/src/maintenance.ts` periodicamente para avisos de expiração e métricas da
+outbox; o envio requer VAPID real. Configurar agenda e alertas externos faz parte do deploy.
+
+`apps/operations-worker/src/metrics.ts --check` mostra contagens diárias agregadas e retorna exit
+code 2 se há reembolsos parciais aguardando revisão em `billing_manual_reviews`. Não guarde PII nos
+contadores. A fila financeira só deve ser resolvida por operador após a política aprovada; seu
+recebimento não revoga automaticamente uma licença nem representa reembolso enviado ao provedor.
+
+O Auth local exige confirmação de e-mail e troca segura de senha; e-mails são interceptados em
+`http://127.0.0.1:54384`. O CLI Supabase instalado publica portas em todas as interfaces: execute
+apenas em máquina/rede de desenvolvimento confiável, sem túnel ou exposição pública. O web server e
+o PostgreSQL do catálogo usam loopback. Não copie chaves locais compartilhadas para produção.
+
 </details>
 
 <details><summary>Fontes técnicas consultadas</summary>
@@ -36,5 +92,7 @@ Esta branch é local. Produção exige reconciliação de migrations, backup res
 - [Codex não interativo](https://developers.openai.com/codex/noninteractive/), junto ao `codex exec --help`
   instalado. O executor usa CLI autenticado, sem API key, com ambiente restrito e sandbox read-only.
 - Documentação instalada do Next 16.2.12: route handlers, dynamic routes e proxy.
+- [Mailpit para testes de integração](https://mailpit.axllent.org/docs/integration/): leitura das
+  mensagens locais de confirmação, recuperação e reautenticação sem envio a destinatários externos.
 
 </details>
