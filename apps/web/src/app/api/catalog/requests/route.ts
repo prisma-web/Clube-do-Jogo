@@ -1,0 +1,36 @@
+import { catalog, catalogDatabase } from "@/lib/catalog";
+import { uuidPattern } from "@clube/catalog-contracts";
+export async function GET(request: Request) {
+  const q = new URL(request.url).searchParams.get("q")?.trim() || "";
+  if (q.length < 2 || q.length > 120) return Response.json([]);
+  try {
+    const { rows } = await catalogDatabase().query(
+      `SELECT i.id,i.title,coalesce(j.state,'queued') state FROM catalog_index i LEFT JOIN catalog_jobs j ON j.game_id=i.id LEFT JOIN published_games p ON p.id=i.id WHERE p.id IS NULL AND (i.title ILIKE $1 OR EXISTS(SELECT 1 FROM unnest(i.aliases) a WHERE a ILIKE $1)) ORDER BY i.priority DESC LIMIT 10`,
+      [`%${q.replace(/[\\%_]/g, "\\$&")}%`],
+    );
+    return Response.json(rows, { headers: { "Cache-Control": "no-store" } });
+  } catch {
+    return Response.json({ error: "Catálogo indisponível." }, { status: 503 });
+  }
+}
+export async function POST(request: Request) {
+  let id;
+  try {
+    ({ id } = await request.json());
+  } catch {
+    return Response.json({ error: "Pedido inválido." }, { status: 400 });
+  }
+  if (typeof id !== "string" || !uuidPattern.test(id))
+    return Response.json({ error: "Jogo inválido." }, { status: 400 });
+  try {
+    const state = await catalog.request(id);
+    return Response.json(
+      { state },
+      {
+        status: state === "not_allowed" ? 404 : state === "queued" ? 202 : 200,
+      },
+    );
+  } catch {
+    return Response.json({ error: "Fila indisponível." }, { status: 503 });
+  }
+}

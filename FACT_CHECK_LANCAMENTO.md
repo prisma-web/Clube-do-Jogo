@@ -3,10 +3,32 @@
 > Documento temporário de implementação, teste e verificação. Não substitui a
 > documentação definitiva de arquitetura, produto, privacidade ou operação.
 
-- Atualizado em: 2026-08-15
-- Estado: requisitos consolidados; decisões pendentes estão explicitamente marcadas
+- Atualizado em: 2026-09-08
+- Estado: implementação local em andamento na branch `feat/public-platform-monorepo`; evidências e pendências em `IMPLEMENTACAO_LANCAMENTO.md`
 - Regra de uso: nenhum item pendente pode ser tratado como decisão implícita
 - Regra de dados: o Supabase existente é produção e todos os dados atuais devem ser preservados
+
+<details><summary>Autorização posterior e execução local</summary>
+
+O usuário autorizou implementar todos os marcos localmente, converter o monorepo, escolher os 100
+jogos iniciais e desligar a IGDB nesta versão. O baseline foi commitado como `ac07edf` antes das
+mudanças. Entradas necessárias do responsável ficam para a entrega final; isso não converte preços,
+contratos, políticas ou recursos cloud pendentes em decisões aprovadas.
+
+Nesta branch, o cutover local foi antecipado por essa autorização: não existe adapter IGDB ativo nem
+shadow mode contra o provedor externo. A preservação de identidades legadas usa mapeamento explícito
+entre UUID do catálogo e `games.id`, sem unir jogos apenas pelo título. Reconciliação de produção,
+direitos sobre mídia legada e observação de tráfego após deploy continuam obrigatórias.
+
+Defaults reversíveis de desenvolvimento: 10 membros gratuitos incluindo o criador; ciclos de 30 dias,
+faixa 7–90 dias, transição manual e fuso configurável; biblioteca privada; membros podem convidar salvo
+restrição do admin. Preço premium e cobranças reais continuam desativados até decisão/configuração.
+Estes defaults não encerram as pendências comerciais e de política listadas abaixo.
+
+Os checkboxes deste documento não são automaticamente concluídos pela existência de código. O registro
+de implementação distingue testes executados, integrações preparadas e homologação ainda necessária.
+
+</details>
 
 ## 1. Objetivo do produto
 

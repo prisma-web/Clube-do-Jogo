@@ -4,20 +4,44 @@ name: Clube do Jogo
 description: Local development environment for Clube do Jogo.
 
 environments:
+  auth:
+    label: Supabase local para homologação
+    mode: development
+    components:
+      supabase:
+        label: Auth e API locais
+        adapter: command
+        command: [node, infra/local-supabase/service.mjs]
+        cwd: .
+        match:
+          cwd: .
+          commandIncludes: [infra/local-supabase/service.mjs]
+        links:
+          - label: API local
+            url: http://127.0.0.1:54381
   local:
     label: Local development
     mode: development
     components:
+      database:
+        label: PostgreSQL local isolado
+        adapter: docker-compose
+        files: [compose.yaml]
+        services: [database]
+        project: clube-public-local
+        ports:
+          - host: 127.0.0.1
+            port: 55482
       web:
         label: Next.js web app
         adapter: command
-        command: [npm, run, dev, --, --webpack, --hostname, 127.0.0.1, --port, "43122"]
+        command: [npm, run, dev, --workspace, "@clube/web", --, --webpack, --hostname, 127.0.0.1, --port, "43122"]
         cwd: .
         env:
           NEXT_PUBLIC_AUTO_OPEN_PRODUCT_UPDATE: "false"
           NEXT_PUBLIC_SHOW_COSMIC_BACKGROUND_VIEW: "false"
         match:
-          cwd: .
+          cwd: apps/web
           commandIncludes: [next-server]
         ports:
           - host: 127.0.0.1
