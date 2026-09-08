@@ -1,0 +1,690 @@
+# Fact-check de produtização e lançamento
+
+> Documento temporário de implementação, teste e verificação. Não substitui a
+> documentação definitiva de arquitetura, produto, privacidade ou operação.
+
+- Atualizado em: 2026-08-15
+- Estado: requisitos consolidados; decisões pendentes estão explicitamente marcadas
+- Regra de uso: nenhum item pendente pode ser tratado como decisão implícita
+- Regra de dados: o Supabase existente é produção e todos os dados atuais devem ser preservados
+
+## 1. Objetivo do produto
+
+O Clube do Jogo deve deixar de ser um único clube privado e se tornar um produto público
+mobile-first/PWA em que uma conta pode:
+
+1. Criar, entrar, sair e alternar entre vários clubes.
+2. Participar dos ciclos, indicações, votações e conversas de cada clube.
+3. Manter uma biblioteca pessoal de jogos que não pertence a nenhum clube.
+4. Comprar benefícios ou temas para presentear um clube do qual participa.
+
+Existem dois contextos que nunca devem ser confundidos:
+
+- **Conta pessoal:** backlog, favoritos, jogos em andamento/finalizados, avaliações,
+  plataformas e anotações privadas.
+- **Clube atual:** membros, cargos, convites, ciclos, indicações/votos, ranking,
+  comentários, configurações, premium e tema da sala.
+
+O backlog pessoal é global à conta. Trocar de clube não troca, duplica, esconde nem
+reclassifica o backlog do usuário.
+
+## 2. Decisões de produto confirmadas
+
+### 2.1 Clubes e membros
+
+- Uma conta pode estar em vários clubes e alternar entre eles.
+- Usuários podem criar clubes próprios e convidar outras pessoas.
+- O clube atual deve aparecer claramente no header/app bar/sidebar.
+- Links compartilháveis e notificações devem identificar explicitamente o clube.
+- O limite gratuito será maior que 5; a escolha final entre **8 ou 10 membros** está pendente.
+- Clube premium comporta até **50 membros**.
+- O criador deve contar no limite de membros; confirmar junto da escolha 8/10 antes de implementar.
+- Papéis do clube: `owner`, `admin` e `member`.
+- Administração interna da plataforma não pode reutilizar o papel de admin de clube.
+- Recursos essenciais de segurança e moderação não podem depender de premium.
+
+### 2.2 Votação e ciclos
+
+- Gratuito: cada membro pode indicar/votar em até **3 jogos por votação**.
+- Premium: o teto sobe para **10 jogos por pessoa**.
+- Admins configuram o limite efetivo dentro do teto permitido pelo clube.
+- Admins podem configurar duração/cadência do ciclo e outros detalhes operacionais.
+- A duração padrão deve preservar a proposta “um jogo por mês”.
+- A faixa exata de durações personalizadas e a transição automática/manual estão pendentes.
+- Limites precisam ser aplicados no servidor/banco de forma transacional, não apenas na UI.
+
+### 2.3 Premium do clube
+
+- Qualquer membro pode pagar premium para um clube do qual participa.
+- O benefício pertence ao clube e beneficia todos os membros.
+- Direção inicial: compra pré-paga por período fixo, em vez de assinatura recorrente complexa.
+- Durações candidatas: 1, 3, 6 e 12 meses; confirmar catálogo final.
+- Uma nova compra estende o período premium já existente.
+- Na primeira versão, o benefício não é transferível para outro clube.
+- Se o comprador sair, o premium continua no clube até o fim do período adquirido.
+- O vencimento nunca pode apagar dados ou expulsar pessoas automaticamente.
+- Deve haver aviso antecipado e período de tolerância; duração e comportamento final estão pendentes.
+- Benefícios confirmados:
+  - até 50 membros;
+  - teto de 10 jogos por pessoa na votação;
+  - configurações ampliadas de ciclo/votação;
+  - ausência de anúncios, caso anúncios sejam introduzidos no futuro.
+- Preço do premium continua pendente. Valores discutidos anteriormente eram hipóteses, não decisão.
+- AdSense não entra no lançamento inicial. Pode ser reavaliado depois de existir escala e uma
+  política adequada de privacidade/consentimento.
+
+### 2.4 Loja de temas
+
+- O nome da funcionalidade é **Loja de temas**, não marketplace.
+- Os temas são produtos próprios/curados; criadores externos, repasses e uploads de CSS não
+  fazem parte do escopo inicial.
+- Cada tema custa **R$ 3,00**.
+- A licença comprada pertence permanentemente ao clube escolhido, não ao comprador.
+- Qualquer membro pode presentear um clube do qual participa.
+- Se o comprador sair, o tema permanece no clube.
+- Admins escolhem o tema ativo do clube.
+- Cada membro pode desativar o tema do clube e usar sua preferência pessoal por acessibilidade
+  ou gosto.
+- Aplicar um tema comprado não deve exigir premium além da própria compra do tema.
+- Reembolso/chargeback precisa retirar ou invalidar a licença de forma auditável; política final
+  de reembolso ainda deve ser definida.
+
+Renomes confirmados:
+
+| ID/referência atual | Nome público novo |
+|---|---|
+| `zelda` / Zelda Deluxe | **Deluxe** |
+| `nier` / NieR: Automata | **Retro Tech** |
+| `crossing` / Animal Crossing | **Ilha Pacífica** |
+| `ori` / Floresta de Nibel | **Bosque Luminoso** |
+
+O trabalho não termina no nome:
+
+- remover símbolos, padrões, imagens, textos e nomes de arquivos ligados a franquias;
+- substituir a Triforce e demais elementos reconhecíveis por arte original;
+- ajustar a paleta quando necessário para reduzir associação visual direta;
+- atualizar recompensas, screenshots promocionais, CSS, assets e metadados;
+- migrar IDs persistidos com aliases temporários para não quebrar `localStorage` nem grants atuais;
+- preservar a personalidade de cada tema sem sugerir afiliação com as franquias anteriores.
+
+### 2.5 Catálogo de jogos
+
+- Usuários autenticados não podem inserir/alterar diretamente o catálogo global de `games`.
+- Busca e atualização de metadados passam por endpoints controlados no servidor.
+- Uma interface refinada de curadoria/correção do catálogo pode ser criada posteriormente.
+- A IGDB é somente uma ponte temporária para a versão atual. Não será exigida parceria comercial nem
+  haverá dependência dela na arquitetura-alvo.
+- Toda fonte de dados deve ficar atrás de uma abstração de provedor; nenhuma funcionalidade nova pode
+  depender de endpoint, schema, disponibilidade, mídia ou ID exclusivo da IGDB.
+- O identificador de domínio de cada jogo deve ser um UUID nosso. IDs da IGDB e de outras fontes são
+  aliases externos opcionais em uma tabela de mapeamento, nunca chaves primárias ou estrangeiras do app.
+- Jogos já relacionados a votos, ciclos, backlogs e anotações mantêm o UUID interno durante a troca de
+  fonte; substituir o provedor não pode quebrar relações nem criar jogos duplicados.
+- O catálogo próprio deve ser construído com fontes e licenças autorizadas. A transição não autoriza
+  copiar em massa a IGDB ou republicar dados/mídias além do que os termos vigentes permitirem.
+
+### 2.6 Imagens das anotações
+
+- Não migrar imagens de anotações para Supabase Storage nesta etapa.
+- Intenção expressa: continuar com armazenamento local por enquanto.
+- **Pendência de confirmação:** hoje, contas autenticadas sincronizam `image_data_url` em base64
+  para `game_notes` no Postgres. Antes da implementação, confirmar se “local” significa:
+  1. imagens somente no IndexedDB/local do dispositivo; ou
+  2. manter exatamente o comportamento atual, incluindo base64 sincronizado no Postgres.
+- Até essa decisão, não ampliar o uso de base64 nem criar nova migração para Storage.
+
+## 3. Navegação e separação de contexto
+
+Estrutura-alvo:
+
+```text
+/                         site público/marketing
+/entrar                   login e cadastro
+/recuperar-senha          recuperação de conta
+/convite/[token]          visualizar e aceitar convite
+/clubes                   criar, entrar e alternar clubes
+/c/[slug]/jogo-do-mes     clube selecionado
+/c/[slug]/ranking
+/c/[slug]/jogos
+/c/[slug]/configuracoes
+/conta                    conta e preferências globais
+/meus-jogos               biblioteca pessoal global
+```
+
+Requisitos de UX:
+
+- Desktop: seletor de clube no topo da sidebar.
+- Mobile: nome/ícone do clube no app bar, com acesso rápido ao switcher.
+- O seletor de ciclo é contextual ao clube e não deve competir com o switcher.
+- Primeiro clube: onboarding em tela completa.
+- Criação adicional: pode usar dialog/fluxo curto dentro do app.
+- Convite mostra clube, remetente e membros antes da aceitação.
+- Após login/confirmação, o usuário retorna ao convite original.
+- Estado, caches e query keys devem conter `clubId`; trocar clube não pode reaproveitar dados
+  visuais do clube anterior.
+- Push e links compartilhados devem abrir `/c/[slug]/...` no clube correto.
+
+Separação do backlog:
+
+- “Meus Jogos” deve permanecer acessível fora de qualquer clube e comunicar “Sua biblioteca”.
+- Adicionar/remover jogo do backlog é uma ação pessoal.
+- Indicar/votar em jogo é uma ação do clube e não adiciona automaticamente ao backlog.
+- A fonte “Amigos” dentro de um clube considera somente membros daquele clube e somente os dados
+  pessoais que a política de visibilidade permitir.
+- Uma pessoa presente em dois clubes não pode expor em A a atividade privada ou pertencente a B.
+
+## 4. Modelo de dados mínimo
+
+### 4.1 Globais/pessoais
+
+- `profiles`: perfil público mínimo; e-mail não deve ser campo publicamente legível.
+- `games`: catálogo global, escrito apenas por backend/curadoria.
+- `backlogs`, `favorite_games`, `game_progress`, `user_platforms`, `game_notes`: por usuário,
+  independentes de clube.
+
+### 4.2 Por clube
+
+- `clubs`
+- `club_memberships` (`club_id`, `user_id`, `role`, status e timestamps)
+- `club_invites` (token com hash, expiração, revogação, usos e e-mail opcional)
+- `club_settings`
+- `club_cycles` com UUID próprio; mês deixa de ser chave primária global
+- `club_votes`/indicações com `club_id` e `cycle_id`
+- `club_comments` e `comment_reactions` com `club_id` e `cycle_id`
+- snapshots e eventos administrativos por clube/ciclo
+- `club_audit_events`
+
+### 4.3 Comércio e direitos
+
+- `billing_customers`
+- `purchases`/`checkout_orders`
+- `billing_webhook_events` para idempotência
+- `club_boosts` ou grants premium com início, fim, comprador, origem e status
+- `club_entitlements` com limites efetivos calculados
+- `theme_catalog`
+- `club_theme_licenses`
+- `club_theme_settings`
+
+A aplicação deve consultar capabilities/entitlements (`max_members`, `max_votes_per_member`,
+`ads_disabled` etc.), e não espalhar verificações `plan === 'premium'` pelo frontend.
+
+## 5. Isolamento, autorização e segurança
+
+Regras obrigatórias de RLS:
+
+- membro só lê dados dos clubes em que possui membership ativa;
+- membro removido perde acesso imediatamente;
+- admin de um clube não administra outro;
+- owner é o único que transfere propriedade, exclui clube ou controla ações sensíveis de billing;
+- dados pessoais continuam acessíveis ao proprietário, sem depender de membership;
+- service role só é usada no servidor e toda consulta administrativa recebe e valida `club_id`;
+- políticas antigas baseadas apenas em `auth.role() = 'authenticated'` devem ser substituídas.
+
+Limites e operações concorrentes devem usar RPC/transação/lock:
+
+- entrada do último membro permitido;
+- última indicação permitida;
+- fechamento/troca de ciclo;
+- extensão do premium;
+- processamento duplicado de webhook;
+- compra concorrente do mesmo tema.
+
+Problemas atuais que precisam ser eliminados:
+
+- leitura global de perfis, e-mails, votos, progresso, favoritos e backlogs;
+- papel `admin` global em `user_roles`;
+- `club_months.month` como chave global;
+- escrita de `games` por qualquer autenticado;
+- push de comentário enviado para todas as assinaturas da plataforma;
+- queries e caches sem `club_id`;
+- falta de rate limit nos endpoints de busca, convite, comentário e push.
+
+## 6. Autenticação e contas
+
+- Definir domínio canônico de produção em `NEXT_PUBLIC_SITE_URL`.
+- Configurar `Site URL`, allowlist de redirect e templates no Supabase.
+- Produção nunca pode cair silenciosamente para localhost.
+- Permitir login com Google e Discord, mantendo e-mail/senha como fallback.
+- Implementar recuperação e troca de senha/e-mail.
+- Implementar página real de erro do callback.
+- Preservar `next`/convite em login, cadastro e confirmação.
+- Usar CAPTCHA/Turnstile e revisar rate limits do Supabase Auth.
+- Usar SMTP e remetente próprios.
+- Exigir/recomendar MFA para owners/admins e suportar recuperação segura.
+- Permitir listar/revogar sessões, exportar dados e excluir conta.
+- Aplicar política de senha superior ao mínimo atual de 6 caracteres.
+- Não mostrar erros internos/brutos do provedor para o usuário.
+
+## 7. Cobrança e fulfillment
+
+- Checkout deve ser criado no servidor para usuário autenticado.
+- O servidor valida que o comprador é membro do clube escolhido.
+- `user_id`, `club_id`, produto e order ID devem ser vinculados de forma verificável.
+- A página de sucesso nunca concede premium ou tema.
+- Somente webhook assinado e idempotente concede/revoga benefícios.
+- Tratar pagamento aprovado, pendente, falho, expirado, reembolsado e contestado.
+- Nunca armazenar dados de cartão.
+- Registrar auditoria de compra, grant, extensão, reembolso e chargeback.
+- Tema custa R$ 3,00; taxa do processador e imposto precisam ser considerados antes do lançamento.
+- Avaliar se compra avulsa de R$ 3,00 é economicamente viável após taxa fixa/percentual do meio de
+  pagamento; bundles de créditos podem ser usados se necessário, sem mudar o preço nominal do tema.
+
+## 8. Provedor de dados de jogos — fatos verificados
+
+Verificado em 2026-08-15. Preços e termos podem mudar e devem ser reconfirmados antes do contrato.
+
+| Provedor | Uso comercial e preço publicado | Adequação/risco |
+|---|---|---|
+| **IGDB** | O FAQ oficial declara a API gratuita para projetos comerciais e não comerciais. Uso comercial exige registrar parceria em `partner@igdb.com` e atribuição visível. | Provedor transitório já usado pelo app, não fundação nem seed obrigatória do catálogo próprio. Não buscar parceria como requisito do produto: o lançamento comercial deve conseguir operar sem requests, credenciais, IDs ou mídias obrigatórias da IGDB. Enquanto ainda estiver em uso, respeitar os termos aplicáveis à fase atual. |
+| **RAWG** | A página anuncia Business por **US$ 149/mês**, até 50 mil requests. O cartão Free diz “não comercial”, enquanto os termos de 2021 e outra seção da própria página dizem que pequenos projetos comerciais podem usar até 20 mil requests/mês. | Boa API auxiliar, mas a contradição contratual, a proibição de redistribuição, a ausência de autorização clara para espelhamento permanente e o disclaimer de que a RAWG não é dona das imagens/dados impedem usá-la como fundação sem confirmação escrita. Download em massa aparece no Enterprise. |
+| **MobyGames** | Bronze comercial publicado por **US$ 99,99/mês**, 1 request/s, com atribuição obrigatória e cache em servidor permitido. | Alternativa comercial clara, mas não permite competir, reempacotar ou revender os dados. Os termos públicos do site proíbem grounding de LLM sem autorização escrita; o contrato da API teria de autorizar expressamente nosso uso. |
+| **Wikidata + Wikimedia Commons + curadoria própria** | Dados estruturados do Wikidata são CC0. Cada imagem do Commons possui licença e atribuição próprias. Sem assinatura de API. | Menor custo financeiro, maior custo de engenharia/curadoria e cobertura inferior para capas, screenshots, trailers, notas e duração. Pode servir como fallback, não como substituto equivalente imediato. |
+| **Giant Bomb** | API de jogos está indisponível atualmente; histórico/termos são voltados a uso não comercial salvo permissão escrita. | Não é alternativa implementável agora. |
+
+Fontes oficiais:
+
+- IGDB: <https://api-docs.igdb.com/> e <https://www.igdb.com/contact>
+- RAWG: <https://rawg.io/apidocs> e <https://rawg.io/tos_api>
+- MobyGames: <https://www.mobygames.com/api/subscribe/> e
+  <https://www.mobygames.com/info/terms/>
+- Giant Bomb: <https://giantbomb.com/api>
+- Wikidata: <https://www.wikidata.org/wiki/Wikidata:Licensing>
+- Wikimedia Commons: <https://commons.wikimedia.org/wiki/Commons:Reusing_content_outside_Wikimedia>
+
+Direção recomendada:
+
+1. Continuar usando a IGDB somente durante a transição da versão privada atual, atrás de um adapter.
+2. Construir o catálogo canônico próprio sem usar a IGDB como dependência ou seed obrigatória.
+3. Manter RAWG e MobyGames somente como conectores opcionais, condicionados a termos escritos; nenhum
+   provedor externo pode ser requisito para o funcionamento normal do produto.
+4. Concluir a substituição da IGDB antes de depender de monetização ou marketing aberto. Se o uso
+   temporário deixar de ser compatível com os termos da fase vigente, desativá-lo imediatamente.
+5. Tratar Postgres, object storage, curadoria e proveniência como infraestrutura permanente do produto,
+   independentemente de quais fontes auxiliares existam no futuro.
+
+### 8.1 Estratégia de substituição da IGDB
+
+Contrato de compatibilidade obrigatório:
+
+- o app web consulta um `CatalogClient` nosso e recebe o schema canônico de `catalog-contracts`;
+- adapters de fonte somente coletam/normalizam candidatos e nunca vazam tipos próprios para a UI,
+  ranking, backlog, votos ou ciclos;
+- `external_game_ids` relaciona o UUID interno a `provider`, `external_id` e URL, com unicidade por
+  provedor; o `igdb_id` atual vira compatibilidade legada nullable e depois pode ser removido;
+- capas e demais mídias são referenciadas por um manifesto nosso com origem, licença e fallback;
+- segredos, limites, erros e indisponibilidade da IGDB ficam confinados ao adapter transitório.
+
+Transição sem quebra de dados:
+
+1. **Encapsular:** inventariar todas as chamadas, campos, URLs de imagem e IDs da IGDB; impedir novas
+   dependências e encaminhar o uso atual pelo `CatalogClient`.
+2. **Mapear:** atribuir/preservar UUIDs internos, popular aliases externos e resolver duplicidades sem
+   alterar as FKs dos dados pessoais ou dos clubes.
+3. **Comparar:** executar o catálogo próprio em shadow mode, registrando diferenças de identidade,
+   campos, cobertura, busca e mídia sem mudar o que o usuário recebe.
+4. **Inverter:** tornar o catálogo próprio primário. Um fallback temporário para a IGDB só pode existir
+   atrás de feature flag/kill switch, com telemetria e sem criar nova dependência persistente.
+5. **Desligar:** remover o fallback, credenciais e requests de runtime. Preservar IDs externos apenas
+   para deduplicação, proveniência ou reconciliação autorizada.
+
+Critérios para considerar a IGDB substituída:
+
+- nenhuma rota, tela, job crítico ou deploy exige credencial ou disponibilidade da IGDB;
+- nenhuma tabela de produto usa `igdb_id` como identidade de domínio;
+- jogos históricos continuam ligados corretamente a votos, ciclos, backlogs, notas e progresso;
+- busca, detalhes e mídia possuem cobertura/qualidade mínima aprovada no piloto e no shadow mode;
+- teste automatizado falha se código de runtime tentar acessar a IGDB depois do desligamento;
+- telemetria confirma zero requests à IGDB durante a janela de observação definida para o lançamento.
+
+### 8.2 Gerador local do catálogo — intenção confirmada
+
+O catálogo será alimentado por outro aplicativo/processo dentro do mesmo produto, executado
+localmente na máquina do responsável pelo projeto:
+
+- usar o **Codex CLI autenticado na conta ChatGPT Pro 20x**, e não a API paga da OpenAI;
+- operar como sessões/prompts locais automatizados, equivalentes a pesquisas iniciadas manualmente;
+- usar Luna para triagem/extração, Terra para preenchimento comum e Sol para conflitos, identidade
+  difícil e revisão adversarial, conforme disponibilidade real dos modelos;
+- respeitar as janelas e limites semanais do plano e pausar a fila com backpressure quando necessário;
+- não prometer geração instantânea se a máquina estiver desligada, sem conexão ou sem limite disponível;
+- não expor o CLI diretamente à internet nem transformar texto livre do usuário em prompt/comando;
+- receber somente um ID canônico pertencente à lista permitida e um pacote de fontes/regras controlado;
+- nunca possuir acesso amplo de escrita ao catálogo publicado ou ao restante do banco de produção.
+
+O custo por token da API OpenAI não se aplica a este desenho inicial. Os custos diretos são o plano
+Pro já contratado, máquina/energia, provedores de dados que venham a ser pagos, banco, object storage
+e eventual revisão humana. Deve existir uma abstração do executor para permitir trocar o CLI por outro
+mecanismo no futuro sem reescrever o pipeline.
+
+Estados mínimos dos jobs:
+
+- `queued`, `researching`, `candidate_ready`, `reviewing`, `manual_review`, `published`,
+  `retryable_failure` e `rejected`;
+- um job ativo por jogo e tipo de tarefa; buscas repetidas apenas aumentam demanda/prioridade;
+- retry com backoff, limite de tentativas e registro do erro;
+- heartbeat/lease para recuperar jobs abandonados quando o worker local for interrompido.
+
+Fluxo obrigatório:
+
+```text
+índice permitido -> fila -> coleta de evidências -> candidato -> validações determinísticas
+-> revisão independente -> revisão humana quando necessária -> publicação versionada
+```
+
+O agente grava somente evidências, candidatos e pareceres. Uma rotina separada, restrita e auditável
+publica registros aprovados. Cada campo relevante registra fonte, URL, data de coleta, base de uso,
+confiança, divergências e versão do prompt/agente.
+
+### 8.3 Índice permitido e geração sob demanda
+
+Separar:
+
+- `catalog_index`: lista ampla de jogos canônicos conhecidos, ainda que sem ficha completa;
+- `published_games`: jogos revisados e disponíveis no aplicativo.
+
+Prioridade combina demanda real no produto, popularidade, lançamento recente/futuro, cobertura
+incompleta, defasagem e prioridade manual. Popularidade/nota de um provedor não deve virar uma verdade
+única sem fonte, data, plataforma e quantidade de avaliações.
+
+Quando o usuário pesquisa:
+
+1. consultar `published_games`;
+2. se ausente, resolver apenas contra `catalog_index`;
+3. se existir no índice, criar/promover um job idempotente e mostrar “catalogando”;
+4. se estiver fora do índice, criar no máximo uma sugestão rate-limited para moderação, sem executar IA;
+5. nunca navegar para uma URL fornecida pelo usuário nem passar texto público diretamente ao shell.
+
+Pode existir publicação progressiva: ficha básica licenciada primeiro e enriquecimento/revisão depois.
+
+### 8.4 Projeto separado e monorepo
+
+O gerador possui dependências, permissões, ciclo de execução e risco operacional diferentes do app web.
+Faz sentido tratá-lo como aplicativo separado dentro de um **monorepo**, preservando um único histórico,
+contratos compartilhados e mudanças atômicas.
+
+Estrutura-alvo indicativa, mantendo npm workspaces para não trocar o gerenciador sem necessidade:
+
+```text
+apps/
+  web/                 # aplicação atual
+  catalog-worker/      # worker local/Codex CLI, sem endpoint público
+packages/
+  catalog-contracts/   # schemas, tipos, estados e eventos compartilhados
+  catalog-core/        # identidade, merge, prioridade e validações puras
+  catalog-sources/     # fontes autorizadas e adapter IGDB somente durante a transição
+infra/
+  app-db/              # migrations do produto social
+  catalog-db/          # migrations e operações do catálogo
+```
+
+Não fazer a movimentação mecânica do app enquanto houver outra refatoração grande em andamento.
+Converter para workspaces em uma mudança isolada, preservando deploy da Vercel, scripts, paths,
+Harbor, CI e histórico de migrations.
+
+### 8.5 Armazenamento: banco consultável e arquivos
+
+“Supabase ou S3” não são substitutos diretos:
+
+- **PostgreSQL:** identidades, aliases, lançamentos, relações, fontes, direitos, jobs, candidatos,
+  versões publicadas e manifestos de mídia; é a fonte consultável e transacional.
+- **Object storage S3-compatible:** capas/screenshots cuja licença permita armazenamento, artefatos
+  temporários, exports, dumps e backups; arquivos nunca devem virar base64/bytea no Postgres.
+- **Vídeos:** armazenar apenas IDs/URLs e usar embed oficial; não baixar/re-hospedar vídeos do YouTube.
+
+Direção recomendada:
+
+1. Um projeto **Supabase/Postgres separado para o catálogo**, preferencialmente na mesma região do app,
+   reduz o risco de imports/agentes afetarem dados de clubes e permite escalar/migrar independentemente.
+2. **Cloudflare R2 Standard** para mídia pública e artefatos privados, em buckets separados. É
+   S3-compatible, custa US$ 0,015/GB-mês, inclui 10 GB e não cobra egress para a internet.
+3. Backups lógicos do Postgres e snapshots portáveis em um bucket/conta separado; Backblaze B2 é uma
+   opção econômica para backup/arquivo, não uma dependência obrigatória inicial.
+4. Supabase Storage é aceitável para começar se a simplicidade operacional valer mais: Pro inclui
+   100 GB, cobra cerca de US$ 0,0213/GB adicional e oferece endpoint S3-compatible. Para mídia pública
+   em escala, R2 evita a cobrança de egress após a franquia do Supabase.
+
+O worker não deve acumular grandes batches na máquina. Usar diretório temporário com teto configurado,
+fazer upload por jogo ou microbatch, verificar hash/tamanho no destino e somente então remover a cópia
+local. Falha de upload mantém o job recuperável e nunca marca o artefato como persistido.
+
+Portabilidade obrigatória:
+
+- PostgreSQL comum, migrations SQL e extensões amplamente disponíveis;
+- IDs UUID próprios e tabela de IDs externos; nenhum ID de provedor é chave de domínio;
+- `pg_dump`/restore testado e exports periódicos em JSONL/Parquet comprimido;
+- object keys estáveis, manifestos com SHA-256, tamanho, MIME, origem, direitos e status de remoção;
+- acesso a arquivos por interface S3 e configuração de endpoint, sem SDK exclusivo do provedor;
+- índice de busca derivado/reconstruível; Postgres continua sendo a fonte de verdade.
+
+Postgres com índices B-tree, GIN/full-text e trigram é suficiente para o catálogo inicial e centenas de
+milhares de jogos. Meilisearch/Typesense/serviço dedicado só deve entrar se métricas mostrarem que
+autocomplete/fuzzy search não atende; esse índice nunca será a única cópia dos dados.
+
+### 8.6 Estimativa de escala e custo de infraestrutura
+
+Estimativas de capacidade, não compromissos: dependem de quantidade/resolução de mídia e número de
+fontes/evidências preservadas.
+
+| Catálogo | Metadados + índices Postgres | Uma capa de 300–600 KB | Cinco screenshots de 500 KB–1 MB |
+|---|---:|---:|---:|
+| 10 mil jogos | 0,5–1,5 GB | 3–6 GB | 25–50 GB |
+| 100 mil jogos | 5–15 GB | 30–60 GB | 250–500 GB |
+| 500 mil jogos | 25–75 GB | 150–300 GB | 1,25–2,5 TB |
+
+Conclusão: metadados não são o desafio de espaço; mídias e tráfego dominam o custo. Não armazenar cinco
+screenshots para todo jogo por padrão. Priorizar capa e mídia de jogos demandados e respeitar a licença.
+
+Preços publicados em 2026-08-15, antes de impostos/câmbio:
+
+| Serviço | Preço relevante | Leitura prática |
+|---|---|---|
+| Supabase Pro | US$ 25/mês; 8 GB de disco por projeto, depois US$ 0,125/GB; 100 GB de arquivos, depois ~US$ 0,0213/GB; 250 GB de egress e 250 GB cached, depois US$ 0,09/US$ 0,03 por GB | Se a organização já estiver Pro, um segundo projeto Micro adiciona aproximadamente US$ 10/mês; 50 GB de Postgres adicionariam cerca de US$ 5,25 além dos 8 GB. |
+| Cloudflare R2 Standard | US$ 0,015/GB-mês; 10 GB, 1 milhão de writes e 10 milhões de reads incluídos; egress gratuito | Aproximadamente US$ 7,35/mês para 500 GB ou US$ 14,85 para 1 TB, antes de operações excedentes. Recomendado para mídia pública. |
+| Backblaze B2 | US$ 0,00695/GB-mês após 10 GB; egress gratuito até 3x a média armazenada | Aproximadamente US$ 6,88/mês para 1 TB. Bom para backup/arquivo; avaliar CDN/latência antes de usar como origem pública. |
+| DigitalOcean Spaces | US$ 5/mês com 250 GiB e 1 TiB de saída; depois US$ 0,02/GiB armazenado e US$ 0,01/GiB transferido | Alternativa simples e S3-compatible: cerca de US$ 20/mês para 1 TiB armazenado, com 1 TiB de saída incluída. |
+| Neon Launch | US$ 0,106/CU-h e US$ 0,35/GB-mês | Bom para carga intermitente/scale-to-zero, mas armazenamento relacional custa mais e o catálogo público tende a ser consultado continuamente. |
+| DigitalOcean Managed Postgres | a partir de ~US$ 15,15/mês com 1 GiB RAM e 10 GiB; storage cresce em blocos e planos maiores | PostgreSQL portável, mas o projeto Supabase separado tende a integrar melhor e custar menos incrementalmente. |
+
+Fontes de preço/portabilidade:
+
+- Supabase: <https://supabase.com/pricing>,
+  <https://supabase.com/docs/guides/platform/billing-on-supabase> e
+  <https://supabase.com/docs/guides/storage/s3/compatibility>
+- Cloudflare R2: <https://developers.cloudflare.com/r2/pricing/> e
+  <https://developers.cloudflare.com/r2/get-started/s3/>
+- Backblaze B2: <https://www.backblaze.com/cloud-storage/pricing>
+- DigitalOcean: <https://www.digitalocean.com/pricing/spaces-object-storage> e
+  <https://www.digitalocean.com/pricing/managed-databases>
+- Neon: <https://neon.com/pricing>
+
+Comparação econômica: a arquitetura-alvo é **catálogo/curadoria próprios + Postgres + object storage
+S3-compatible**, sem custo ou acordo da IGDB no modelo operacional. A IGDB reduz lacunas apenas durante
+a transição atual e não entra na conta de viabilidade de longo prazo. RAWG Business (US$ 149/mês) ou
+MobyGames Bronze (US$ 99,99/mês) ainda exigiriam banco/cache/mídia e custariam mais que a infraestrutura
+inicial estimada. O maior custo do catálogo próprio será engenharia, direitos e curadoria, não manter
+dezenas de GB de metadados online.
+
+## 9. Migração segura da produção
+
+- Não resetar, truncar, recriar ou reseedar o banco de produção.
+- O histórico remoto reconhece atualmente apenas a migration `20260801150000`; os scripts SQL
+  soltos precisam ser reconciliados com o schema real antes de qualquer alteração.
+- Criar ambiente de staging separado com dados sintéticos.
+- Fazer backup/estabelecer recuperação antes de migrations de risco.
+- Criar o clube legado “Clube do Jogo” e memberships para todos os usuários atuais.
+- Converter admins globais atuais em owner/admin somente desse clube legado.
+- Fazer mudanças aditivas, backfill verificável e constraints inicialmente `NOT VALID` quando útil.
+- Como ciclos usam mês como PK e várias FKs dependem disso, preferir tabela nova com UUID ou migração
+  em etapas; não trocar a PK diretamente sem mapear todas as referências.
+- Manter compatibilidade temporária ou forçar atualização segura dos clientes PWA antes de remover
+  estruturas antigas.
+- Validar contagens, memberships, votos, comentários, snapshots, recompensas e anotações depois de
+  cada etapa.
+- Remover estruturas antigas somente em migration posterior e após janela de observação.
+
+## 10. Operação, privacidade e marketing
+
+- Site público com proposta clara, screenshots reais, criação de clube, pricing, FAQ e suporte.
+- Funil mínimo: visita → conta → clube criado/aceito → convite → primeiro voto → primeiro ciclo → compra.
+- Analytics não deve capturar texto de comentários/anotações nem outros conteúdos privados.
+- Implementar logs estruturados, error tracking, métricas, alertas e health checks.
+- Fila/outbox para push e tarefas assíncronas; envio restrito aos membros e preferências do clube.
+- Paginação e índices iniciados por `club_id` para listas e timelines.
+- Corrigir cache do service worker para não servir estado antigo após logout/troca de usuário/clube.
+- Adicionar CSP, HSTS, Referrer-Policy, Permissions-Policy e demais headers adequados.
+- Corrigir vulnerabilidades de dependências; a auditoria atual reporta vulnerabilidade alta transitiva
+  em `nanoid` via PostCSS/Tailwind.
+- Criar política de privacidade, termos de uso, termos de compra/reembolso, diretrizes da comunidade,
+  canal LGPD e processo de incidente.
+- Definir idade mínima/política para menores antes de marketing aberto.
+- Implementar remover, banir, denunciar, bloquear, revogar convite e trilha de auditoria.
+- Resolver autorização comercial do catálogo e propriedade intelectual dos temas antes de cobrar.
+- Monitorar tamanho/fila/idade dos jobs do catálogo, taxa de sucesso, custo de storage/egress,
+  espaço temporário local, divergências por fonte e tempo até publicação.
+- Definir retenção e remoção de evidências/mídias, processo de takedown e revalidação de fontes.
+
+## 11. Testes de aceitação obrigatórios
+
+### Multi-clube e dados
+
+- [ ] Usuário cria dois clubes e alterna sem recarregar dados do clube anterior.
+- [ ] Link direto abre o clube correto ou solicita acesso sem vazar conteúdo.
+- [ ] Usuário de A não lê votos, membros, comentários, ciclos ou configurações de B.
+- [ ] Usuário membro de A e B vê somente o contexto selecionado.
+- [ ] Remoção de membership revoga leitura, realtime, push e ações imediatamente.
+- [ ] Admin de A não executa RPC administrativa em B.
+- [ ] Owner não pode deixar clube órfão sem transferir propriedade ou excluir conscientemente.
+
+### Backlog pessoal
+
+- [ ] Backlog é idêntico ao alternar entre clubes.
+- [ ] Adicionar ao backlog em qualquer tela aparece em “Meus Jogos” global.
+- [ ] Votar/indicar não altera backlog automaticamente.
+- [ ] Fonte “Amigos” não consulta usuários de fora do clube atual.
+- [ ] Preferências de visibilidade pessoal são respeitadas.
+
+### Limites e premium
+
+- [ ] Duas entradas simultâneas não ultrapassam o limite gratuito/premium.
+- [ ] Duas indicações simultâneas não ultrapassam 3/10.
+- [ ] Admin não configura valor acima do entitlement vigente.
+- [ ] Compra premium duplicada por retry de webhook é aplicada uma única vez.
+- [ ] Compra adicional estende a data corretamente.
+- [ ] Vencimento não apaga dados nem expulsa membros.
+- [ ] Estado excedente após vencimento segue a regra de tolerância ainda a definir.
+
+### Temas
+
+- [ ] Compra de R$ 3 concede licença ao clube correto apenas após webhook.
+- [ ] Tema permanece após saída do comprador.
+- [ ] Admin ativa tema; membro pode desativá-lo localmente.
+- [ ] Reembolso/chargeback revoga licença conforme política.
+- [ ] IDs antigos migram sem perder tema/recompensa existente.
+- [ ] Não restam nomes, símbolos, arquivos ou artes explícitas das franquias removidas.
+- [ ] Contraste, foco, movimento reduzido e legibilidade são validados em todos os temas.
+
+### Autenticação e convites
+
+- [ ] Confirmação, recuperação e OAuth nunca redirecionam produção para localhost.
+- [ ] Convite sobrevive a login, cadastro e confirmação de e-mail.
+- [ ] Token expirado/revogado/usado não concede membership.
+- [ ] Aceitação concorrente respeita limite de membros.
+- [ ] CAPTCHA, rate limits e mensagens de erro funcionam sem revelar informação sensível.
+- [ ] Exclusão/exportação de conta preserva obrigações legais e remove/anônimiza o que for aplicável.
+
+### Catálogo, worker e armazenamento
+
+- [ ] Nenhuma feature nova consome tipos, IDs ou endpoints da IGDB fora do adapter transitório.
+- [ ] O mesmo contrato de catálogo funciona com adapter fake/local, catálogo próprio e IGDB transitória.
+- [ ] Migração de um jogo identificado pela IGDB para UUID interno preserva votos, ciclos, backlog,
+  notas, favoritos e progresso sem duplicação.
+- [ ] Shadow mode compara identidade, cobertura, busca e mídia sem alterar a resposta do usuário.
+- [ ] Depois do cutover, teste de rede bloqueia/falha diante de qualquer request de runtime à IGDB.
+- [ ] O app sobe e executa os fluxos críticos sem variável, credencial ou disponibilidade da IGDB.
+- [ ] Usuário não consegue executar pesquisa/agente para texto ou URL fora do `catalog_index`.
+- [ ] Buscas concorrentes pelo mesmo jogo geram um job e apenas aumentam sua prioridade/demanda.
+- [ ] Interrupção do worker libera o lease e o job volta à fila sem duplicar publicação.
+- [ ] Agente só grava evidências/candidatos; não altera `published_games`, clubes ou dados pessoais.
+- [ ] Revisão independente detecta conflito de identidade, lançamento, plataforma e fonte.
+- [ ] Campo publicado mantém proveniência, confiança, prompt/modelo e versão anterior auditáveis.
+- [ ] Registro fora do limiar vai para revisão humana e nunca é aprovado silenciosamente.
+- [ ] Mídia sem base de uso registrada não é armazenada nem publicada.
+- [ ] Upload só apaga o temporário local após confirmar tamanho/hash do objeto remoto.
+- [ ] Teto de disco local pausa coleta antes de esgotar a máquina.
+- [ ] Falha de R2/S3 ou Postgres preserva job/artefato e permite retry idempotente.
+- [ ] `pg_dump` e export JSONL/Parquet restauram o catálogo em Postgres limpo.
+- [ ] Cópia de objetos por cliente S3-compatible preserva manifestos e hashes.
+- [ ] Busca por título, alias, external ID e lançamento atende a meta de latência sob carga.
+- [ ] Remoção/takedown invalida CDN/cache e mantém trilha de auditoria sem exibir o arquivo.
+
+### Produção e regressão
+
+- [ ] Lint, typecheck e build passam em CI.
+- [ ] Testes unitários cobrem ranking, ciclos, entitlements e datas/timezones.
+- [ ] Testes de integração cobrem a matriz completa de RLS.
+- [ ] E2E cobre onboarding, convite, switcher, compra, reembolso e expiração.
+- [ ] Testes de carga cobrem 50 membros ativos e muitos clubes independentes.
+- [ ] Migração é testada sobre cópia/snapshot representativo sem perda de contagens.
+- [ ] PWA é testada em atualização, offline, logout e troca de conta.
+
+## 12. Plano de implementação por marcos
+
+O catálogo e o produto social podem avançar em paralelo depois da fundação do monorepo. Alterações no
+banco de produção continuam sequenciais, incrementais e com um responsável de integração. Cada marco
+só termina quando seu critério de saída possui evidência em código, teste, migration, log ou documento
+de decisão; “implementado” sem verificação não encerra o marco.
+
+```text
+M0 -> M1 -> M2 -> M3 -> M4 -> M7
+       \-> M5 -> M6 ------/  \-> M8 -> M9 -> M10
+```
+
+| Marco | Entregas | Critério de saída |
+|---|---|---|
+| **M0 — decisões e baseline** | Resolver as pendências que alteram schema/contrato; inventariar uso da IGDB, schema remoto, migrations, dados e fluxos atuais; criar staging e recuperação verificável. | Decisões registradas, inventário completo, backup restaurado em ambiente seguro e nenhuma migration destrutiva pendente. |
+| **M1 — monorepo e contratos** | Converter para npm workspaces em mudança isolada; preservar deploy, Harbor e CI; criar `catalog-contracts`, `catalog-core`, `catalog-sources` e `CatalogClient`. | App atual mantém comportamento e build; chamadas da IGDB estão localizadas atrás do adapter; testes de contrato rodam com adapter fake. |
+| **M2 — infraestrutura do catálogo** | Schema próprio em Postgres separado, UUIDs, aliases externos, índice permitido, jobs, evidências, candidatos, versões, manifestos, RLS/permissões e storage S3-compatible de piloto. | Migration aditiva revisada, restore testado, worker sem acesso aos dados sociais/pessoais e publicação restrita a rotina auditável. |
+| **M3 — piloto de 100 jogos** | Executar amostra representativa com o Codex CLI local, fontes autorizadas, revisão adversarial e microbatches; medir qualidade, cobertura, licenças, custo, disco e tempo. | Limiares mensuráveis aprovados; erros e divergências catalogados; nenhuma mídia sem direito registrado; capacidade/custo real atualiza a estimativa. |
+| **M4 — substituição em shadow mode** | Mapear catálogo legado para UUIDs, deduplicar, comparar busca/detalhes/mídia do catálogo próprio contra a experiência atual e corrigir lacunas. | FKs históricas preservadas, critérios da seção 8.1 atendidos no shadow mode e rollback/kill switch testados. |
+| **M5 — fundação multi-clube** | Criar clubes, memberships, papéis, convites, settings, ciclos UUID e entidades escopadas; migrar o clube atual por etapas e refazer RLS. | Matriz de autorização passa; contagens pré/pós-migração conferem; nenhum dado de um clube vaza para outro; rollback/recuperação documentado. |
+| **M6 — produto, conta e contexto** | Rotas por clube, switcher, onboarding, header/app bar, convites através do auth, backlog pessoal global, configurações, moderação, caches por `clubId` e correções da PWA. | E2E cobre dois clubes e dois usuários, convite completo, troca sem estado residual e backlog idêntico fora/dentro de qualquer clube. |
+| **M7 — cutover do catálogo próprio** | Tornar catálogo próprio primário, ativar geração sob demanda restrita, observar fallback e então desligar IGDB, segredos e requests. | Zero requests na janela definida, app opera sem IGDB, cobertura/SLO aprovados, restore e cópia S3 testados. Este marco precede monetização dependente do catálogo. |
+| **M8 — segurança, comércio e identidade** | Auth endurecido, headers, rate limits, logs/alertas, LGPD, termos, premium pré-pago, Loja de temas, webhooks idempotentes e remoção de referências a franquias. | Revisão de segurança e IP concluída; matriz de entitlements/reembolsos passa; temas custam R$ 3 e nenhuma concessão depende da página de sucesso. |
+| **M9 — beta controlado** | Importar/convidar grupos limitados, suporte, analytics sem conteúdo privado, carga, incidentes simulados e acompanhamento de funil/custos. | Sem falhas críticas abertas; SLOs e capacidade sustentados; feedback confirma compreensão entre clube e backlog pessoal. |
+| **M10 — marketing aberto** | Site público, pricing, FAQ, materiais visuais, suporte, monitoramento e processo de lançamento. Ads continuam fora ou em experimento posterior separado. | Todas as pendências bloqueadoras decididas, checklist aplicável passando e plano de rollback/incident response exercitado. |
+
+Ordem imediata de trabalho:
+
+1. Fechar M0, especialmente limites/preços, semântica das imagens locais, fontes permitidas e deadline
+   de desligamento da IGDB.
+2. Executar M1 isoladamente; não misturar a movimentação para monorepo com migrations multi-clube.
+3. Abrir M2/M3 e M5 em trilhas paralelas somente após os contratos compartilhados estabilizarem.
+4. Não criar recursos cloud pagos antes de validar o piloto, exceto o mínimo reversível necessário
+   para medir restore, upload, latência e custo.
+5. Não iniciar checkout/marketing aberto antes de M7 e das decisões legais, financeiras e de IP de M8.
+
+## 13. Pendências que bloqueiam especificação final
+
+- [ ] Definir limite gratuito: 8 ou 10 membros.
+- [ ] Confirmar que o criador conta no limite.
+- [ ] Definir preço e períodos finais do premium.
+- [ ] Definir tolerância e comportamento de clubes acima do limite após vencimento.
+- [ ] Definir faixa de duração dos ciclos, automação e timezone configurável.
+- [ ] Esclarecer armazenamento “local” das imagens de anotações versus sincronização base64 atual.
+- [ ] Definir a data/gate de desligamento da IGDB e a janela de telemetria com zero requests exigida
+  antes do lançamento comercial; parceria com a IGDB não faz parte do plano.
+- [ ] Inventariar exatamente quais registros e mídias atuais vieram da IGDB e definir o que pode ser
+  preservado, substituído ou removido na migração conforme os termos aplicáveis.
+- [ ] Definir fontes permitidas, precedência, campos obrigatórios e limiares de revisão humana.
+- [ ] Confirmar projeto Supabase separado para catálogo e Cloudflare R2 como storage primário após o
+  piloto de 100 jogos; não criar/aplicar recursos cloud antes dessa confirmação.
+- [ ] Definir quantidade/resolução de capas e screenshots por faixa de demanda e política de retenção.
+- [ ] Definir tamanho máximo do scratch local e do microbatch do worker.
+- [ ] Definir SLO da geração sob demanda sem prometer resposta imediata quando o worker estiver offline.
+- [ ] Escolher processador e confirmar viabilidade financeira de pagamentos de R$ 3.
+- [ ] Definir política de reembolso de temas e premium.
+- [ ] Definir quem pode convidar: qualquer membro, apenas admins ou configuração por clube.
+- [ ] Definir visibilidade padrão da biblioteca pessoal para colegas do clube.
+
+O produto só está pronto para marketing aberto quando todos os itens desta seção tiverem decisão
+explícita e todos os testes aplicáveis da seção anterior estiverem passando.
