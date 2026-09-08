@@ -88,6 +88,7 @@ test("rich media provenance rejects IGDB and RAWG even outside public projection
       {
         role: "cover",
         sourceUrl: "https://images.igdb.com/igdb/image/upload/cover.jpg",
+        previewUrl: "https://media.rawg.io/media/example.jpg",
         sourceProvider: "IGDB",
         official: false,
         independenceBasis: "Claimed independent",
@@ -117,6 +118,7 @@ test("rich media provenance rejects IGDB and RAWG even outside public projection
   };
   const errors = validateCandidate(c, hosts, now);
   assert.ok(errors.includes("non_independent_media_source"));
+  assert.ok(errors.includes("invalid_media_preview_url"));
   assert.ok(errors.includes("invalid_video_candidate_url"));
 });
 test("malformed model output cannot be published", () => {

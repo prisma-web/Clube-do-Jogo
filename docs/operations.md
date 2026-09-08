@@ -39,7 +39,7 @@ Esta branch é local. Produção exige reconciliação de migrations, backup res
   consome capacidade da conta CLI apenas quando há pesquisa. Aprovações válidas são publicadas
   automaticamente pelo segundo processo; reprovações permanecem retidas. SIGTERM libera
   lease; crash abrupto é recuperável após expiração do lease de 15 minutos.
-- O executor padrão é `gpt-5.6-sol`/`high`, sempre explícito. Pode ser alterado com `CATALOG_MODEL` e
+- O executor padrão é `gpt-5.6-luna`/`high`, sempre explícito. Pode ser alterado com `CATALOG_MODEL` e
   `CATALOG_REASONING_EFFORT`; a configuração efetiva e cada execução aparecem em “Agente e fontes”.
   Cada sessão é efêmera, read-only, sem shell, com timeout de dez minutos, scratch em `/tmp` e ambiente
   reduzido que não inclui DSNs/chaves do app. Consulte [o piloto](catalog-pilot.md) antes de processar.

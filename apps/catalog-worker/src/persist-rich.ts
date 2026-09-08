@@ -140,13 +140,14 @@ export async function persistRichCandidate(
 
   for (const [index, media] of details.mediaCandidates.entries())
     await client.query(
-      `INSERT INTO media_assets(game_id,role,source_url,source_provider,official,independence_basis,rights_status,rights_url,license,attribution,width,height,spoiler,sort_order,state)
-    VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,'candidate')
-    ON CONFLICT(game_id,source_url) DO UPDATE SET role=EXCLUDED.role,source_provider=EXCLUDED.source_provider,official=EXCLUDED.official,independence_basis=EXCLUDED.independence_basis,rights_status=EXCLUDED.rights_status,rights_url=EXCLUDED.rights_url,license=EXCLUDED.license,attribution=EXCLUDED.attribution,width=EXCLUDED.width,height=EXCLUDED.height,spoiler=EXCLUDED.spoiler,sort_order=EXCLUDED.sort_order`,
+      `INSERT INTO media_assets(game_id,role,source_url,preview_url,source_provider,official,independence_basis,rights_status,rights_url,license,attribution,width,height,spoiler,sort_order,state)
+    VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,'candidate')
+    ON CONFLICT(game_id,source_url) DO UPDATE SET role=EXCLUDED.role,preview_url=EXCLUDED.preview_url,source_provider=EXCLUDED.source_provider,official=EXCLUDED.official,independence_basis=EXCLUDED.independence_basis,rights_status=EXCLUDED.rights_status,rights_url=EXCLUDED.rights_url,license=EXCLUDED.license,attribution=EXCLUDED.attribution,width=EXCLUDED.width,height=EXCLUDED.height,spoiler=EXCLUDED.spoiler,sort_order=EXCLUDED.sort_order`,
       [
         gameId,
         media.role,
         media.sourceUrl,
+        media.previewUrl,
         media.sourceProvider,
         media.official,
         media.independenceBasis,

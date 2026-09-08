@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { createHash, randomUUID } from "node:crypto";
 import { spawn } from "node:child_process";
-import { mkdtemp, writeFile, stat } from "node:fs/promises";
+import { mkdtemp, writeFile, stat, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import pg from "pg";
@@ -70,6 +70,7 @@ async function run(file: string, args: string[]) {
     );
   });
 }
+let directory: string | undefined;
 try {
   await run("cli", ["migrate"]);
   const id = randomUUID(),
@@ -85,7 +86,7 @@ try {
       [id],
     )
   ).rows[0].id;
-  const directory = await mkdtemp(join(tmpdir(), "clube-media-test-"));
+  directory = await mkdtemp(join(tmpdir(), "clube-media-test-"));
   const file = join(directory, "original.png"),
     manifestFile = join(directory, "rights.json");
   const bytes = Buffer.from(
@@ -136,7 +137,7 @@ try {
   }));
   const candidate = (
     await db.query(
-      "INSERT INTO catalog_candidates(job_id,payload,review) VALUES($1,$2,$3) RETURNING id",
+      "INSERT INTO catalog_candidates(job_id,payload,review,human_decision,human_decided_at,human_decided_by) VALUES($1,$2,$3,'approved',now(),'local-media-test') RETURNING id",
       [
         job,
         JSON.stringify({
@@ -225,6 +226,8 @@ try {
 } finally {
   await app.end();
   await db.end();
+  await admin.query(`DROP DATABASE "${name}" WITH (FORCE)`);
   await admin.end();
+  if (directory) await rm(directory, { recursive: true, force: true });
   await new Promise<void>((r) => server.close(() => r()));
 }

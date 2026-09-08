@@ -2,7 +2,7 @@ export const page = `<!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Catalog Studio</title><link rel="stylesheet" href="/studio.css"></head>
 <body><a class="skip" href="#main">Pular para o conteúdo</a><div class="shell">
-<aside><div class="brand"><span>CDJ</span><strong>Catalog Studio</strong></div><nav aria-label="Principal">
+<aside class="app-sidebar"><div class="brand"><span>CDJ</span><strong>Catalog Studio</strong></div><nav aria-label="Principal">
 <button data-view="overview" aria-current="page">Visão geral</button><button data-view="catalog">Catálogo</button><button data-view="queue">Fila e revisão</button><button data-view="agent">Agente e fontes</button></nav>
 <div class="session"><label for="token">Token local</label><input id="token" type="password" autocomplete="current-password"><button id="connect">Conectar</button><small id="auth-state">Desconectado</small></div></aside>
 <main id="main" tabindex="-1"><header><div><p class="eyebrow">Operação interna</p><h1 id="title">Visão geral</h1></div><button id="refresh" class="secondary">Atualizar</button></header><div id="notice" role="status" aria-live="polite"></div><section id="content" aria-busy="false"><div class="empty">Conecte-se para carregar o catálogo.</div></section></main>

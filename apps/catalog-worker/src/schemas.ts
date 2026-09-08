@@ -241,6 +241,7 @@ export const researchOutputSchema = {
                 required: [
                   "role",
                   "sourceUrl",
+                  "previewUrl",
                   "sourceProvider",
                   "official",
                   "independenceBasis",
@@ -266,6 +267,7 @@ export const researchOutputSchema = {
                     ],
                   },
                   sourceUrl: { type: "string" },
+                  previewUrl: nullableString,
                   sourceProvider: { type: "string" },
                   official: { type: "boolean" },
                   independenceBasis: { type: "string" },

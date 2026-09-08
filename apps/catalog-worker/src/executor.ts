@@ -51,7 +51,7 @@ export class CodexExecutor implements Executor {
       throw new Error("Invalid CATALOG_REASONING_EFFORT");
     this.config = {
       provider: "codex_cli",
-      model: process.env.CATALOG_MODEL || "gpt-5.6-sol",
+      model: process.env.CATALOG_MODEL || "gpt-5.6-luna",
       reasoningEffort: effort,
       cliVersion:
         spawnSync("codex", ["--version"], {

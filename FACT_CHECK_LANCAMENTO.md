@@ -323,6 +323,8 @@ Verificado em 2026-08-15. Preços e termos podem mudar e devem ser reconfirmados
 | **RAWG** | A página anuncia Business por **US$ 149/mês**, até 50 mil requests. O cartão Free diz “não comercial”, enquanto os termos de 2021 e outra seção da própria página dizem que pequenos projetos comerciais podem usar até 20 mil requests/mês. | Boa API auxiliar, mas a contradição contratual, a proibição de redistribuição, a ausência de autorização clara para espelhamento permanente e o disclaimer de que a RAWG não é dona das imagens/dados impedem usá-la como fundação sem confirmação escrita. Download em massa aparece no Enterprise. |
 | **MobyGames** | Bronze comercial publicado por **US$ 99,99/mês**, 1 request/s, com atribuição obrigatória e cache em servidor permitido. | Alternativa comercial clara, mas não permite competir, reempacotar ou revender os dados. Os termos públicos do site proíbem grounding de LLM sem autorização escrita; o contrato da API teria de autorizar expressamente nosso uso. |
 | **Wikidata + Wikimedia Commons + curadoria própria** | Dados estruturados do Wikidata são CC0. Cada imagem do Commons possui licença e atribuição próprias. Sem assinatura de API. | Menor custo financeiro, maior custo de engenharia/curadoria e cobertura inferior para capas, screenshots, trailers, notas e duração. Pode servir como fallback, não como substituto equivalente imediato. |
+| **Openverse** | API de busca de mídia Creative Commons/domínio público, sem custo publicado para o uso inicial. A própria documentação alerta que não garante a precisão da licença. | Boa descoberta adicional de imagens, inclusive itens vindos de Flickr e Commons. Cada resultado continua exigindo conferência na página original; não publicar só porque apareceu no índice. |
+| **Sites oficiais e presskits** | Desenvolvedores e publishers frequentemente oferecem imagens e pacotes de mídia; os direitos variam por titular e por pacote. Games Press permite uso comercial de materiais sob condições gerais, mas não garante que todo item esteja liberado e manda conferir restrições específicas/créditos. | Melhor fonte para mídia representativa e independente de agregadores. Sem licença explícita, manter `needs_permission`; não interpretar “oficial” ou “press” como autorização universal. |
 | **Giant Bomb** | API de jogos está indisponível atualmente; histórico/termos são voltados a uso não comercial salvo permissão escrita. | Não é alternativa implementável agora. |
 
 Fontes oficiais:
@@ -334,6 +336,10 @@ Fontes oficiais:
 - Giant Bomb: <https://giantbomb.com/api>
 - Wikidata: <https://www.wikidata.org/wiki/Wikidata:Licensing>
 - Wikimedia Commons: <https://commons.wikimedia.org/wiki/Commons:Reusing_content_outside_Wikimedia>
+- Openverse: <https://docs.openverse.org/_preview/4859/api/reference/made_with_ov.html>
+- Games Press: <https://www.gamespress.com/en-GB/Site/TermsAndConditions>
+- Flickr API/atribuição: <https://www.flickr.com/services/developer/api/> e
+  <https://www.flickr.com/services/developer/attributions/>
 
 Direção recomendada:
 
@@ -388,7 +394,7 @@ localmente na máquina do responsável pelo projeto:
 
 - usar o **Codex CLI autenticado localmente na conta/plano do responsável**, e não uma API key paga;
 - operar como sessões/prompts locais automatizados, equivalentes a pesquisas iniciadas manualmente;
-- configuração inicial única e auditável: `gpt-5.6-sol`, effort `high`, tanto para pesquisa quanto
+- configuração inicial única e auditável: `gpt-5.6-luna`, effort `high`, tanto para pesquisa quanto
   para revisão adversarial; modelo e effort continuam configuráveis sem alterar o pipeline;
 - respeitar as janelas e limites semanais do plano e pausar a fila com backpressure quando necessário;
 - não prometer geração instantânea se a máquina estiver desligada, sem conexão ou sem limite disponível;
@@ -448,14 +454,20 @@ possível garantir pixels diferentes quando a mesma arte oficial existe legalmen
 garantia objetiva é não descobrir nem copiar via IGDB/RAWG e manter proveniência própria verificável.
 Vídeo é apenas ID/URL para embed oficial, nunca arquivo re-hospedado.
 
-Fontes iniciais: Wikidata, Wikipedia em inglês/português, Wikimedia Commons por arquivo e YouTube para
-embeds oficiais. Site oficial não implica licença para redistribuir imagem. Novos hosts só entram por
-política explícita; IGDB/RAWG e seus CDNs permanecem bloqueados.
+Fontes iniciais: Wikidata, Wikipedia em inglês/português, Wikimedia Commons por arquivo, Openverse,
+sites oficiais previamente aprovados e YouTube para embeds oficiais. Openverse agrega obras abertas,
+mas seus próprios avisos exigem conferir a licença na origem. Sites oficiais e presskits ajudam a
+descobrir material legítimo, porém não implicam licença de redistribuição: sem termos específicos, a
+mídia continua `needs_permission`. Games Press pode ser usado como descoberta condicional, respeitando
+os termos de cada material. Flickr foi avaliado, mas não habilitado no piloto porque exige API key e
+não acrescenta garantia além da conferência individual de licença. Novos hosts só entram por política
+explícita; IGDB/RAWG e seus CDNs permanecem bloqueados.
 
 O **Catalog Studio** interno precisa mostrar catálogo, fila, prioridades, coortes, cobertura, erros,
 revisões humanas, fontes, execuções por dia, entradas no backlog, modelo, effort, versão do prompt/CLI,
 tokens quando informados e duração. Deve permitir adicionar identidade, priorizar/enfileirar, pausar ou
-retomar workers, inspecionar/editar um novo candidato e aprovar/rejeitar. Alteração manual cria versão
+retomar workers, inspecionar capa/galeria/vídeo diretamente, ler a ficha em formato editorial sem
+depender de JSON, editar um novo candidato no modo avançado e aprovar/rejeitar. Alteração manual cria versão
 de candidato auditável; não sobrescreve silenciosamente o publicado. A interface é loopback/local por
 default, usa papéis separados e precisa de autenticação/proxy robustos antes de qualquer exposição.
 

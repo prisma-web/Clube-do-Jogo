@@ -3,6 +3,8 @@ export const approvedHosts = [
   "en.wikipedia.org",
   "pt.wikipedia.org",
   "commons.wikimedia.org",
+  "api.openverse.org",
+  "openverse.org",
   "www.youtube.com",
   "youtu.be",
 ];

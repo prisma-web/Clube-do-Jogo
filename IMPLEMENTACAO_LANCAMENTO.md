@@ -25,6 +25,13 @@ operações externas ficam para a entrega final. Nenhuma operação sobre produ�
   nenhuma duração inventada. O parecer automático foi limpo após oito URLs; publicação aguarda decisão
   humana. Os outros nove permanecem em fila. Três falhas preliminares de JSON Schema foram preservadas
   em `agent_runs`; não chegaram à inferência e orientaram o contrato final.
+- O padrão para as próximas execuções mudou para `gpt-5.6-luna`/`high`; o histórico de Hades continua
+  corretamente atribuído a `gpt-5.6-sol`/`high`. O Studio agora possui ficha editorial legível, preview
+  autenticado de imagens sem persistência local, galeria, trailer, inspector de decisão e JSON avançado.
+  Openverse e sites oficiais do coorte foram adicionados como fontes condicionais; licença por ativo
+  continua obrigatória e nenhum dos nove jobs foi iniciado. A integração trata falha de fonte como
+  não bloqueante; na checagem local de 08/09/2026, o endpoint do Openverse não respondeu em 20 s,
+  enquanto as fontes Wikimedia permaneceram operacionais.
 - Produto: clubes/convites/papéis, biblioteca pessoal separada, configurações, licenças de temas,
   premium pré-pago, moderação, bloqueio, solicitações de exclusão e exportação implementados localmente.
 - Segurança: grants explícitos, RLS por clube e privacidade pessoal; RPCs globais antigas revogadas;

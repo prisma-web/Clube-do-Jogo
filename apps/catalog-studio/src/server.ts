@@ -5,9 +5,12 @@ import {
 } from "node:http";
 import { randomUUID, timingSafeEqual } from "node:crypto";
 import { spawnSync } from "node:child_process";
+import { lookup } from "node:dns/promises";
+import { isIP } from "node:net";
 import pg from "pg";
 import { page, css, js } from "./ui.ts";
 import { reviewJs } from "./review-ui.ts";
+import { studioCss } from "./studio-design.ts";
 import { researchPromptVersion } from "../../catalog-worker/src/prompts.ts";
 
 type Role = "viewer" | "curator" | "reviewer" | "publisher" | "operator";
@@ -54,6 +57,114 @@ const codexCliVersion =
     ),
   }).stdout.trim() || "unknown";
 
+const previewLimit = 12 * 1024 * 1024;
+const previewTypes = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/gif",
+]);
+
+function isPrivateAddress(address: string) {
+  const normalized = address.toLowerCase().replace(/^::ffff:/, "");
+  if (isIP(normalized) === 4) {
+    const [a, b] = normalized.split(".").map(Number);
+    return (
+      a === 10 ||
+      a === 127 ||
+      a === 0 ||
+      (a === 169 && b === 254) ||
+      (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && b === 168)
+    );
+  }
+  return (
+    normalized === "::1" ||
+    normalized === "::" ||
+    /^f[cd]/.test(normalized) ||
+    /^fe[89ab]/.test(normalized)
+  );
+}
+
+async function assertPublicHttps(value: string) {
+  const url = new URL(value);
+  if (
+    url.protocol !== "https:" ||
+    url.username ||
+    url.password ||
+    value.length > 3000
+  )
+    throw new Error("URL de preview inválida");
+  const addresses = await lookup(url.hostname, { all: true });
+  if (!addresses.length || addresses.some((item) => isPrivateAddress(item.address)))
+    throw new Error("Destino de preview não público");
+  return url;
+}
+
+async function fetchWithSafeRedirects(value: string) {
+  let url = await assertPublicHttps(value);
+  for (let redirect = 0; redirect < 4; redirect++) {
+    const response = await fetch(url, {
+      redirect: "manual",
+      signal: AbortSignal.timeout(15_000),
+      headers: {
+        accept: "image/avif,image/webp,image/png,image/jpeg,image/gif",
+        "user-agent": "ClubeDoJogoCatalogStudio/0.1 (editorial preview)",
+      },
+    });
+    if ([301, 302, 303, 307, 308].includes(response.status)) {
+      const location = response.headers.get("location");
+      if (!location) throw new Error("Redirect de preview inválido");
+      url = await assertPublicHttps(new URL(location, url).href);
+      continue;
+    }
+    if (!response.ok) throw new Error(`Preview remoto HTTP ${response.status}`);
+    const type = (response.headers.get("content-type") || "")
+      .split(";")[0]
+      .trim()
+      .toLowerCase();
+    const declaredSize = Number(response.headers.get("content-length") || 0);
+    if (!previewTypes.has(type)) throw new Error("Formato de preview não permitido");
+    if (declaredSize > previewLimit) throw new Error("Preview excede 12 MB");
+    const bytes = Buffer.from(await response.arrayBuffer());
+    if (bytes.length > previewLimit) throw new Error("Preview excede 12 MB");
+    return { bytes, type };
+  }
+  throw new Error("Muitos redirects no preview");
+}
+
+async function resolveWikimediaPreview(value: string) {
+  const source = await assertPublicHttps(value);
+  if (
+    !["commons.wikimedia.org", "en.wikipedia.org", "pt.wikipedia.org"].includes(
+      source.hostname,
+    ) ||
+    !source.pathname.startsWith("/wiki/File:")
+  )
+    return source.href;
+  const title = decodeURIComponent(source.pathname.slice("/wiki/".length));
+  const query = new URLSearchParams({
+    action: "query",
+    prop: "imageinfo",
+    titles: title,
+    iiprop: "url|mime",
+    iiurlwidth: "1200",
+    format: "json",
+    formatversion: "2",
+  });
+  const response = await fetch(`https://${source.hostname}/w/api.php?${query}`, {
+    signal: AbortSignal.timeout(12_000),
+    headers: { "user-agent": "ClubeDoJogoCatalogStudio/0.1" },
+  });
+  if (!response.ok) throw new Error("Não foi possível resolver a mídia");
+  const raw = await response.text();
+  if (raw.length > 1_000_000) throw new Error("Metadados de mídia excessivos");
+  const info = JSON.parse(raw).query?.pages?.[0]?.imageinfo?.[0];
+  const resolved = info?.thumburl || info?.url;
+  if (!resolved) throw new Error("Arquivo sem preview disponível");
+  return String(resolved);
+}
+
 function json(res: ServerResponse, status: number, body: unknown) {
   const value = JSON.stringify(body);
   res.writeHead(status, {
@@ -71,7 +182,7 @@ function text(res: ServerResponse, status: number, body: string, type: string) {
     "cache-control": "no-store",
     "x-content-type-options": "nosniff",
     "content-security-policy":
-      "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:; frame-src https://www.youtube.com; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
+      "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' blob: data:; frame-src https://www.youtube.com; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
   });
   res.end(body);
 }
@@ -131,6 +242,48 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL) {
   if (!role) return;
   if (req.method !== "GET" && !sameOrigin(req)) {
     json(res, 403, { error: "Origem inválida" });
+    return;
+  }
+  const previewMatch = url.pathname.match(
+    /^\/api\/games\/([0-9a-f-]+)\/media-preview\/(\d+)$/i,
+  );
+  if (req.method === "GET" && previewMatch && isUuid(previewMatch[1])) {
+    const index = Number(previewMatch[2]);
+    if (!Number.isInteger(index) || index < 0 || index > 11) {
+      json(res, 400, { error: "Índice de mídia inválido" });
+      return;
+    }
+    const candidate = await pool.query(
+      `SELECT c.payload->'game'->'details'->'mediaCandidates'->($2::int) item
+       FROM catalog_candidates c JOIN catalog_jobs j ON j.id=c.job_id
+       WHERE j.game_id=$1 ORDER BY c.created_at DESC LIMIT 1`,
+      [previewMatch[1], index],
+    );
+    let item = candidate.rows[0]?.item;
+    if (!item) {
+      const stored = await pool.query(
+        "SELECT source_url,preview_url FROM media_assets WHERE game_id=$1 ORDER BY sort_order,created_at OFFSET $2 LIMIT 1",
+        [previewMatch[1], index],
+      );
+      item = stored.rows[0];
+    }
+    const source = item?.previewUrl || item?.preview_url || item?.sourceUrl || item?.source_url;
+    if (!source) {
+      json(res, 404, { error: "Mídia sem preview" });
+      return;
+    }
+    const resolved = item?.previewUrl || item?.preview_url
+      ? String(source)
+      : await resolveWikimediaPreview(String(source));
+    const preview = await fetchWithSafeRedirects(resolved);
+    res.writeHead(200, {
+      "content-type": preview.type,
+      "content-length": preview.bytes.length,
+      "cache-control": "private, max-age=300",
+      "x-content-type-options": "nosniff",
+      "content-security-policy": "default-src 'none'",
+    });
+    res.end(preview.bytes);
     return;
   }
   if (req.method === "GET" && url.pathname === "/api/overview") {
@@ -202,7 +355,7 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL) {
     json(res, 200, {
       config: {
         provider: "codex_cli",
-        model: process.env.CATALOG_MODEL || "gpt-5.6-sol",
+        model: process.env.CATALOG_MODEL || "gpt-5.6-luna",
         reasoningEffort: process.env.CATALOG_REASONING_EFFORT || "high",
         promptVersion: researchPromptVersion,
         cliVersion: codexCliVersion,
@@ -297,19 +450,29 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL) {
             (item: {
               role: string;
               sourceUrl: string;
+              previewUrl?: string | null;
               sourceProvider: string;
               rightsStatus: string;
               independenceBasis: string;
               rightsUrl: string | null;
               license: string | null;
+              width?: number | null;
+              height?: number | null;
+              official?: boolean;
+              spoiler?: boolean;
             }) => ({
               role: item.role,
               source_url: item.sourceUrl,
+              preview_url: item.previewUrl || null,
               source_provider: item.sourceProvider,
               rights_status: item.rightsStatus,
               independence_basis: item.independenceBasis,
               rights_url: item.rightsUrl,
               license: item.license,
+              width: item.width || null,
+              height: item.height || null,
+              official: Boolean(item.official),
+              spoiler: Boolean(item.spoiler),
               state: "candidate",
             }),
           ),
@@ -558,7 +721,7 @@ const server = createServer(async (req, res) => {
       text(
         res,
         200,
-        `${css}\naside{overflow:auto;scrollbar-gutter:stable}`,
+        `${css}\n.app-sidebar{overflow:auto;scrollbar-gutter:stable}\n${studioCss}`,
         "text/css",
       );
       return;

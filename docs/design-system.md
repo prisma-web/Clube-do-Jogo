@@ -25,9 +25,29 @@ pessoal mantém seu próprio contexto. A mudança não redefine a identidade vis
   rolar horizontalmente sem alargar a página e controles preservam alvo mínimo de 38 px.
 - A visão geral começa por cobertura/fila; detalhes mostram ficha e proveniência antes das ações.
   Aprovar/rejeitar só aparece depois de abrir a ficha, para reduzir decisões sem inspeção.
+- A ficha editorial dá prioridade ao conteúdo do jogo: capa e descrição no início, dados agrupados por
+  assunto e abas para ficha, mídia, fontes e JSON avançado. Mídia candidata usa geometria reservada,
+  preview remoto autenticado e sempre mantém estado de direitos e link para a origem visíveis.
+- Em desktop, conteúdo e decisão formam um workspace com inspector lateral; em telas estreitas, o
+  contexto da decisão antecede a ficha e a mídia passa a uma coluna. A fila continua densa para
+  comparação, sem transportar a composição de cards da ficha para tabelas operacionais.
 - Labels persistentes, foco visível, skip link, `aria-live`, `aria-busy`, contraste e redução responsiva
   são requisitos. Cor nunca é o único indicador de estado.
 - HTML/CSS/JS são servidos pelo aplicativo Node interno, sem dependência runtime nova e sem imagens,
   fontes remotas ou layout influenciado por conteúdo do catálogo.
+
+</details>
+
+<details><summary>Referências da revisão editorial</summary>
+
+- [Circle — moderação](https://mobbin.com/screens/431f986a-ed6a-4356-b35c-feb4c02b5883):
+  decisão aparece junto ao conteúdo inspecionado, não na listagem abstrata.
+- [ClassDojo — revisão de mídia](https://mobbin.com/screens/8767e826-c7af-478c-a797-8a02b71f4006):
+  mídia ocupa a área principal enquanto contexto e aprovação permanecem num inspector adjacente.
+- [Reddit — fila de moderação](https://mobbin.com/screens/c20fd251-fbfe-471b-b3a4-c0175cf1ada4):
+  a fila usa densidade e ações diretas, distinta da tela de detalhe.
+
+As referências sustentam hierarquia e composição observadas nas imagens; não comprovam
+responsividade, acessibilidade ou eficácia do fluxo do Clube do Jogo.
 
 </details>

@@ -83,6 +83,8 @@ export interface MediaCandidate {
     | "key_art"
     | "fallback";
   sourceUrl: string;
+  /** Direct remote image used only by the quarantined editorial preview. */
+  previewUrl: string | null;
   sourceProvider: string;
   official: boolean;
   independenceBasis: string;

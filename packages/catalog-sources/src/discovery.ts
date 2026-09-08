@@ -92,6 +92,34 @@ const endpoints = [
       });
     },
   },
+  {
+    host: "api.openverse.org",
+    build(title: string) {
+      const query = new URLSearchParams({
+        q: `${title} video game`,
+        page_size: "8",
+        mature: "false",
+        license_type: "commercial",
+      });
+      return `https://api.openverse.org/v1/images/?${query}`;
+    },
+    select(value: any) {
+      return (value.results || []).map((item: any) => ({
+        id: String(item.id || "").slice(0, 100),
+        title: String(item.title || "").slice(0, 300),
+        creator: String(item.creator || "").slice(0, 300),
+        provider: String(item.provider || "").slice(0, 100),
+        source: String(item.source || "").slice(0, 100),
+        license: String(item.license || "").slice(0, 100),
+        licenseVersion: String(item.license_version || "").slice(0, 30),
+        licenseUrl: String(item.license_url || "").slice(0, 1000),
+        sourceUrl: String(item.foreign_landing_url || "").slice(0, 2000),
+        previewUrl: String(item.thumbnail || item.url || "").slice(0, 2000),
+        width: Number(item.width) || null,
+        height: Number(item.height) || null,
+      }));
+    },
+  },
 ] as const;
 
 export function buildDiscoveryRequests(title: string) {
@@ -119,7 +147,9 @@ export async function discoverCatalogSources(
         };
       try {
         const response = await fetch(request.url, {
-          signal: AbortSignal.timeout(15_000),
+          signal: AbortSignal.timeout(
+            request.host === "api.openverse.org" ? 10_000 : 15_000,
+          ),
           headers: {
             accept: "application/json",
             "user-agent": "ClubeDoJogoCatalog/0.1 (local editorial pilot)",

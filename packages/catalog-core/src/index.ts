@@ -237,6 +237,24 @@ export function validateCandidate(
       } catch {
         errors.push("invalid_media_candidate_url");
       }
+      if (media.previewUrl) {
+        try {
+          const preview = new URL(media.previewUrl);
+          if (
+            preview.protocol !== "https:" ||
+            preview.username ||
+            preview.password ||
+            blockedCatalogHosts.some(
+              (host) =>
+                preview.hostname === host ||
+                preview.hostname.endsWith(`.${host}`),
+            )
+          )
+            errors.push("invalid_media_preview_url");
+        } catch {
+          errors.push("invalid_media_preview_url");
+        }
+      }
       if (!media.independenceBasis?.trim())
         errors.push("missing_independence_basis");
       if (/\b(?:igdb|rawg)\b/i.test(media.sourceProvider))

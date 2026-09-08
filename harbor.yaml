@@ -55,7 +55,7 @@ environments:
         cwd: .
         env:
           CATALOG_DATABASE_URL: postgresql://clube_local:local-development-only@127.0.0.1:55482/catalog
-          CATALOG_MODEL: gpt-5.6-sol
+          CATALOG_MODEL: gpt-5.6-luna
           CATALOG_REASONING_EFFORT: high
           CATALOG_COHORT: enrichment-v1
         match:
@@ -138,7 +138,7 @@ environments:
           CATALOG_DATABASE_URL: postgresql://clube_local:local-development-only@127.0.0.1:55482/catalog
           CATALOG_STUDIO_LOCAL: "true"
           CATALOG_STUDIO_TOKENS: '{"local-catalog-operator":"operator"}'
-          CATALOG_MODEL: gpt-5.6-sol
+          CATALOG_MODEL: gpt-5.6-luna
           CATALOG_REASONING_EFFORT: high
           CATALOG_COHORT: enrichment-v1
         match:
