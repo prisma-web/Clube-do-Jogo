@@ -7,6 +7,9 @@ import { randomUUID, timingSafeEqual } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
+import { readFile } from "node:fs/promises";
+import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import pg from "pg";
 import { page, css, js } from "./ui.ts";
 import { reviewJs } from "./review-ui.ts";
@@ -22,6 +25,7 @@ const levels: Record<Role, number> = {
   operator: 4,
 };
 const local = process.env.CATALOG_STUDIO_LOCAL === "true";
+const workspaceRoot = resolve(fileURLToPath(import.meta.url), "../../../..");
 const tokenConfig: Record<string, Role> = process.env.CATALOG_STUDIO_TOKENS
   ? JSON.parse(process.env.CATALOG_STUDIO_TOKENS)
   : local
@@ -96,7 +100,10 @@ async function assertPublicHttps(value: string) {
   )
     throw new Error("URL de preview inválida");
   const addresses = await lookup(url.hostname, { all: true });
-  if (!addresses.length || addresses.some((item) => isPrivateAddress(item.address)))
+  if (
+    !addresses.length ||
+    addresses.some((item) => isPrivateAddress(item.address))
+  )
     throw new Error("Destino de preview não público");
   return url;
 }
@@ -124,7 +131,8 @@ async function fetchWithSafeRedirects(value: string) {
       .trim()
       .toLowerCase();
     const declaredSize = Number(response.headers.get("content-length") || 0);
-    if (!previewTypes.has(type)) throw new Error("Formato de preview não permitido");
+    if (!previewTypes.has(type))
+      throw new Error("Formato de preview não permitido");
     if (declaredSize > previewLimit) throw new Error("Preview excede 12 MB");
     const bytes = Buffer.from(await response.arrayBuffer());
     if (bytes.length > previewLimit) throw new Error("Preview excede 12 MB");
@@ -152,10 +160,13 @@ async function resolveWikimediaPreview(value: string) {
     format: "json",
     formatversion: "2",
   });
-  const response = await fetch(`https://${source.hostname}/w/api.php?${query}`, {
-    signal: AbortSignal.timeout(12_000),
-    headers: { "user-agent": "ClubeDoJogoCatalogStudio/0.1" },
-  });
+  const response = await fetch(
+    `https://${source.hostname}/w/api.php?${query}`,
+    {
+      signal: AbortSignal.timeout(12_000),
+      headers: { "user-agent": "ClubeDoJogoCatalogStudio/0.1" },
+    },
+  );
   if (!response.ok) throw new Error("Não foi possível resolver a mídia");
   const raw = await response.text();
   if (raw.length > 1_000_000) throw new Error("Metadados de mídia excessivos");
@@ -267,14 +278,19 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL) {
       );
       item = stored.rows[0];
     }
-    const source = item?.previewUrl || item?.preview_url || item?.sourceUrl || item?.source_url;
+    const source =
+      item?.previewUrl ||
+      item?.preview_url ||
+      item?.sourceUrl ||
+      item?.source_url;
     if (!source) {
       json(res, 404, { error: "Mídia sem preview" });
       return;
     }
-    const resolved = item?.previewUrl || item?.preview_url
-      ? String(source)
-      : await resolveWikimediaPreview(String(source));
+    const resolved =
+      item?.previewUrl || item?.preview_url
+        ? String(source)
+        : await resolveWikimediaPreview(String(source));
     const preview = await fetchWithSafeRedirects(resolved);
     res.writeHead(200, {
       "content-type": preview.type,
@@ -298,7 +314,7 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL) {
           [cohort],
         ),
         pool.query(
-          `SELECT count(*) FILTER(WHERE er.game_id IS NOT NULL)::int enriched,count(*) FILTER(WHERE cover)::int cover,count(*) FILTER(WHERE gallery>=5)::int gallery,count(*) FILTER(WHERE video)::int video,count(*) FILTER(WHERE duration)::int duration,count(*) FILTER(WHERE er.game_id IS NOT NULL AND cover AND gallery>=5 AND (video OR gallery>0) AND duration)::int complete FROM catalog_cohort_games cg LEFT JOIN catalog_editorial_records er ON er.game_id=cg.game_id CROSS JOIN LATERAL(SELECT EXISTS(SELECT 1 FROM media_assets m WHERE m.game_id=cg.game_id AND m.role='cover' AND m.state IN('approved','published') AND m.rights_status='allowed') cover,(SELECT count(*) FROM media_assets m WHERE m.game_id=cg.game_id AND m.role='gameplay' AND m.state IN('approved','published') AND m.rights_status='allowed') gallery,EXISTS(SELECT 1 FROM video_embeds v WHERE v.game_id=cg.game_id AND v.embeddable AND v.state IN('approved','published')) video,EXISTS(SELECT 1 FROM duration_estimates d WHERE d.game_id=cg.game_id) duration)x WHERE cg.cohort_id=$1 AND cg.enabled`,
+          `SELECT count(*) FILTER(WHERE er.game_id IS NOT NULL)::int enriched,count(*) FILTER(WHERE representative_image)::int cover,0::int gallery,count(*) FILTER(WHERE video)::int video,count(*) FILTER(WHERE duration)::int duration,count(*) FILTER(WHERE er.game_id IS NOT NULL AND representative_image AND duration)::int complete FROM catalog_cohort_games cg LEFT JOIN catalog_editorial_records er ON er.game_id=cg.game_id CROSS JOIN LATERAL(SELECT EXISTS(SELECT 1 FROM media_assets m WHERE m.game_id=cg.game_id AND m.role IN('cover','key_art','fallback') AND m.state IN('approved','published') AND m.rights_status='allowed') representative_image,EXISTS(SELECT 1 FROM video_embeds v WHERE v.game_id=cg.game_id AND v.embeddable AND v.state IN('approved','published')) video,EXISTS(SELECT 1 FROM duration_estimates d WHERE d.game_id=cg.game_id) duration)x WHERE cg.cohort_id=$1 AND cg.enabled`,
           [cohort],
         ),
         pool.query(
@@ -727,11 +743,82 @@ const server = createServer(async (req, res) => {
       return;
     }
     if (url.pathname === "/studio.js") {
-      text(res, 200, js, "text/javascript");
+      text(
+        res,
+        200,
+        js
+          .replace(
+            "com ficha, capa aprovada, galeria e vídeo/fallback resolvidos.",
+            "com ficha, imagem representativa aprovada e duração registrada.",
+          )
+          .replace(
+            "Capa '+h(d.coverage.cover)+' · 5 gameplay '+h(d.coverage.gallery)+' · vídeo ",
+            "Imagem representativa '+h(d.coverage.cover)+' · vídeo ",
+          ),
+        "text/javascript",
+      );
       return;
     }
     if (url.pathname === "/studio-review.js") {
-      text(res, 200, reviewJs, "text/javascript");
+      text(
+        res,
+        200,
+        reviewJs.replace(
+          "item.role==='cover'||item.role==='fallback'",
+          "item.role==='cover'||item.role==='key_art'||item.role==='fallback'",
+        ),
+        "text/javascript",
+      );
+      return;
+    }
+    if (url.pathname === "/cover-pilot.html" && local) {
+      const html = await readFile(
+        resolve(workspaceRoot, ".local/cover-report/index.html"),
+        "utf8",
+      );
+      res.setHeader("Cache-Control", "no-store");
+      text(res, 200, html, "text/html; charset=utf-8");
+      return;
+    }
+    const coverPreview = url.pathname.match(/^\/cover-preview\/(\d+)$/);
+    if (coverPreview && local) {
+      const index = Number(coverPreview[1]);
+      const checkpoint = JSON.parse(
+        await readFile(
+          resolve(workspaceRoot, ".local/cover-pilot/results.json"),
+          "utf8",
+        ),
+      );
+      const source =
+        checkpoint.results?.[index]?.selection?.selected?.previewUrl;
+      if (!source) {
+        text(res, 404, "Preview não encontrado", "text/plain");
+        return;
+      }
+      const preview = await fetchWithSafeRedirects(source);
+      res.writeHead(200, {
+        "content-type": preview.type,
+        "content-length": preview.bytes.length,
+        "cache-control": "private, max-age=3600",
+        "x-content-type-options": "nosniff",
+      });
+      res.end(preview.bytes);
+      return;
+    }
+    const comparison = url.pathname.match(
+      /^\/media-comparison\/(index|portable|generic|refined|commons|permissive)\.html$/,
+    );
+    if (comparison && local) {
+      const html = await readFile(
+        resolve(
+          workspaceRoot,
+          ".local/media-comparison",
+          `${comparison[1]}.html`,
+        ),
+        "utf8",
+      );
+      res.setHeader("Cache-Control", "no-store");
+      text(res, 200, html, "text/html; charset=utf-8");
       return;
     }
     if (url.pathname === "/health/ready") {

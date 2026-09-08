@@ -1,5 +1,29 @@
 # Piloto de enriquecimento do catálogo
 
+Experimento posterior sem LLM: [resultados de mídia de 08/09/2026](catalog-media-experiment.md).
+Esse probe é independente do worker descrito abaixo; não o executa nem publica seus resultados.
+
+Coletor Commons-first reutilizável: `packages/catalog-sources/src/commons.ts`. Executar
+`node --experimental-strip-types scripts/catalog-commons-pilot.mjs` para o coorte de dez previamente
+registrado no probe. Usa Wikidata P18/P154/P373, categorias/subcategorias relevantes e busca Commons,
+metadados/licença por arquivo e deduplicação SHA-1; alvo de uma imagem representativa: capa, depois
+arte com nome/logo, depois logo isolado.
+Espaça chamadas, interrompe o lote em HTTP 429 e retoma do checkpoint. Uma consulta limitada com
+`truncated=true` não esgota a fonte; resultado vazio não comprova inexistência de imagens.
+O coletor apenas descobre candidatos: papel editorial, licença reportada e identidade/edição ainda
+precisam ser conferidos. Resultados ficam em `.local/cover-pilot/results.json`, fora do catálogo
+publicado. Integração desse caminho sem LLM ao Studio/publicador ainda está pendente. Os prompts do
+worker foram alinhados ao alvo de uma imagem e Commons-first sem iniciar nenhum agente. A galeria foi
+adiada e não faz parte dos gates desta fase.
+
+Rodada cover-only de 08/09/2026: Commons resolveu 9/10 jogos — uma capa e oito logos/wordmarks.
+O adaptador secundário resolveu Baldur's Gate 3 com a capa Steam 1200×1800 usando apenas o ID P1733
+verificado no Wikidata, totalizando 10/10. Ela permanece com direitos `unresolved`, sem publicação
+automática. O coletor aceita SVG com preview rasterizado, exige sinais do
+título do jogo no arquivo/descrição para impedir falsos positivos e encerra cedo quando os claims
+diretos já resolvem o alvo. A inspeção visual está em `http://127.0.0.1:43124/cover-pilot.html` com o
+Studio local ativo; as imagens passam por proxy seguro e não são salvas no repositório.
+
 O piloto testa dez jogos antes de liberar os outros 90. Pesquisa e revisão usam sessões efêmeras do
 Codex CLI autenticado nesta máquina; não há API key nem cobrança da API integrada ao worker. O padrão
 é `gpt-5.6-luna` com reasoning effort `high`, registrado junto de versão do prompt/CLI, duração e uso de
@@ -42,7 +66,7 @@ automático foi aprovado. A decisão humana não foi tomada. Os nove jogos segui
 - Coletar fatos duráveis e ricos; deixar desconhecido como `null`/`[]`, sem adivinhar.
 - Excluir reviews, preços, notícias, popularidade atual e rating agregado do piloto.
 - Duração só entra como estimativa atribuída, por estilo, edição/plataforma, data e confiança.
-- Propor capa, até cinco imagens de gameplay e um vídeo representativo. Proposta não é aprovação:
+- Propor uma capa ou, na ausência, arte com nome/logo ou logo isolado, além de um vídeo representativo. Não coletar galeria nesta fase. Proposta não é aprovação:
   mídia fica em quarentena com origem independente e direitos até revisão humana.
 - Manter `image_url`, `screenshot_urls` e `trailer_url` públicos vazios até ingestão licenciada.
 
@@ -71,7 +95,7 @@ token de desenvolvimento `local-catalog-operator`. A dashboard permite:
 - pesquisar/adicionar identidades, editar prioridade e reenfileirar;
 - pausar/retomar pesquisa e publicação;
 - inspecionar candidato, evidências, mídia/direitos e execuções;
-- revisar a ficha em formato editorial, com capa, galeria remota, vídeo e campos legíveis; o JSON fica
+- revisar a ficha em formato editorial, com imagem representativa, vídeo e campos legíveis; o JSON fica
   numa aba avançada e não é necessário para a decisão comum;
 - salvar correção como novo candidato auditável e aprovar/rejeitar;
 - ver modelo, effort, versões do prompt/CLI, duração/tokens e políticas de fontes.

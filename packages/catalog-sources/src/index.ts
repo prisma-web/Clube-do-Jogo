@@ -8,6 +8,11 @@ export const approvedHosts = [
   "www.youtube.com",
   "youtu.be",
 ];
+export {
+  discoverCommonsMedia,
+  classifyCommonsImage,
+  type CommonsImage,
+} from "./commons.ts";
 export const blockedCatalogHosts = [
   "api.igdb.com",
   "images.igdb.com",
@@ -36,3 +41,7 @@ export {
   discoverCatalogSources,
   type SourceFetchResult,
 } from "./discovery.ts";
+export {
+  discoverSteamCover,
+  type StorefrontCoverCandidate,
+} from "./storefront.ts";

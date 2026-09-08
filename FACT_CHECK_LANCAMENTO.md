@@ -123,12 +123,12 @@ reclassifica o backlog do usuário.
 
 Renomes confirmados:
 
-| ID/referência atual | Nome público novo |
-|---|---|
-| `zelda` / Zelda Deluxe | **Deluxe** |
-| `nier` / NieR: Automata | **Retro Tech** |
-| `crossing` / Animal Crossing | **Ilha Pacífica** |
-| `ori` / Floresta de Nibel | **Bosque Luminoso** |
+| ID/referência atual          | Nome público novo   |
+| ---------------------------- | ------------------- |
+| `zelda` / Zelda Deluxe       | **Deluxe**          |
+| `nier` / NieR: Automata      | **Retro Tech**      |
+| `crossing` / Animal Crossing | **Ilha Pacífica**   |
+| `ori` / Floresta de Nibel    | **Bosque Luminoso** |
 
 O trabalho não termina no nome:
 
@@ -317,15 +317,15 @@ Problemas atuais que precisam ser eliminados:
 
 Verificado em 2026-08-15. Preços e termos podem mudar e devem ser reconfirmados antes do contrato.
 
-| Provedor | Uso comercial e preço publicado | Adequação/risco |
-|---|---|---|
-| **IGDB** | O FAQ oficial declara a API gratuita para projetos comerciais e não comerciais. Uso comercial exige registrar parceria em `partner@igdb.com` e atribuição visível. | Provedor transitório já usado pelo app, não fundação nem seed obrigatória do catálogo próprio. Não buscar parceria como requisito do produto: o lançamento comercial deve conseguir operar sem requests, credenciais, IDs ou mídias obrigatórias da IGDB. Enquanto ainda estiver em uso, respeitar os termos aplicáveis à fase atual. |
-| **RAWG** | A página anuncia Business por **US$ 149/mês**, até 50 mil requests. O cartão Free diz “não comercial”, enquanto os termos de 2021 e outra seção da própria página dizem que pequenos projetos comerciais podem usar até 20 mil requests/mês. | Boa API auxiliar, mas a contradição contratual, a proibição de redistribuição, a ausência de autorização clara para espelhamento permanente e o disclaimer de que a RAWG não é dona das imagens/dados impedem usá-la como fundação sem confirmação escrita. Download em massa aparece no Enterprise. |
-| **MobyGames** | Bronze comercial publicado por **US$ 99,99/mês**, 1 request/s, com atribuição obrigatória e cache em servidor permitido. | Alternativa comercial clara, mas não permite competir, reempacotar ou revender os dados. Os termos públicos do site proíbem grounding de LLM sem autorização escrita; o contrato da API teria de autorizar expressamente nosso uso. |
-| **Wikidata + Wikimedia Commons + curadoria própria** | Dados estruturados do Wikidata são CC0. Cada imagem do Commons possui licença e atribuição próprias. Sem assinatura de API. | Menor custo financeiro, maior custo de engenharia/curadoria e cobertura inferior para capas, screenshots, trailers, notas e duração. Pode servir como fallback, não como substituto equivalente imediato. |
-| **Openverse** | API de busca de mídia Creative Commons/domínio público, sem custo publicado para o uso inicial. A própria documentação alerta que não garante a precisão da licença. | Boa descoberta adicional de imagens, inclusive itens vindos de Flickr e Commons. Cada resultado continua exigindo conferência na página original; não publicar só porque apareceu no índice. |
-| **Sites oficiais e presskits** | Desenvolvedores e publishers frequentemente oferecem imagens e pacotes de mídia; os direitos variam por titular e por pacote. Games Press permite uso comercial de materiais sob condições gerais, mas não garante que todo item esteja liberado e manda conferir restrições específicas/créditos. | Melhor fonte para mídia representativa e independente de agregadores. Sem licença explícita, manter `needs_permission`; não interpretar “oficial” ou “press” como autorização universal. |
-| **Giant Bomb** | API de jogos está indisponível atualmente; histórico/termos são voltados a uso não comercial salvo permissão escrita. | Não é alternativa implementável agora. |
+| Provedor                                             | Uso comercial e preço publicado                                                                                                                                                                                                                                                                    | Adequação/risco                                                                                                                                                                                                                                                                                                                       |
+| ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **IGDB**                                             | O FAQ oficial declara a API gratuita para projetos comerciais e não comerciais. Uso comercial exige registrar parceria em `partner@igdb.com` e atribuição visível.                                                                                                                                 | Provedor transitório já usado pelo app, não fundação nem seed obrigatória do catálogo próprio. Não buscar parceria como requisito do produto: o lançamento comercial deve conseguir operar sem requests, credenciais, IDs ou mídias obrigatórias da IGDB. Enquanto ainda estiver em uso, respeitar os termos aplicáveis à fase atual. |
+| **RAWG**                                             | A página anuncia Business por **US$ 149/mês**, até 50 mil requests. O cartão Free diz “não comercial”, enquanto os termos de 2021 e outra seção da própria página dizem que pequenos projetos comerciais podem usar até 20 mil requests/mês.                                                       | Boa API auxiliar, mas a contradição contratual, a proibição de redistribuição, a ausência de autorização clara para espelhamento permanente e o disclaimer de que a RAWG não é dona das imagens/dados impedem usá-la como fundação sem confirmação escrita. Download em massa aparece no Enterprise.                                  |
+| **MobyGames**                                        | Bronze comercial publicado por **US$ 99,99/mês**, 1 request/s, com atribuição obrigatória e cache em servidor permitido.                                                                                                                                                                           | Alternativa comercial clara, mas não permite competir, reempacotar ou revender os dados. Os termos públicos do site proíbem grounding de LLM sem autorização escrita; o contrato da API teria de autorizar expressamente nosso uso.                                                                                                   |
+| **Wikidata + Wikimedia Commons + curadoria própria** | Dados estruturados do Wikidata são CC0. Cada imagem do Commons possui licença e atribuição próprias. Sem assinatura de API.                                                                                                                                                                        | Menor custo financeiro, maior custo de engenharia/curadoria e cobertura inferior para capas, screenshots, trailers, notas e duração. Pode servir como fallback, não como substituto equivalente imediato.                                                                                                                             |
+| **Openverse**                                        | API de busca de mídia Creative Commons/domínio público, sem custo publicado para o uso inicial. A própria documentação alerta que não garante a precisão da licença.                                                                                                                               | Boa descoberta adicional de imagens, inclusive itens vindos de Flickr e Commons. Cada resultado continua exigindo conferência na página original; não publicar só porque apareceu no índice.                                                                                                                                          |
+| **Sites oficiais e presskits**                       | Desenvolvedores e publishers frequentemente oferecem imagens e pacotes de mídia; os direitos variam por titular e por pacote. Games Press permite uso comercial de materiais sob condições gerais, mas não garante que todo item esteja liberado e manda conferir restrições específicas/créditos. | Melhor fonte para mídia representativa e independente de agregadores. Sem licença explícita, manter `needs_permission`; não interpretar “oficial” ou “press” como autorização universal.                                                                                                                                              |
+| **Giant Bomb**                                       | API de jogos está indisponível atualmente; histórico/termos são voltados a uso não comercial salvo permissão escrita.                                                                                                                                                                              | Não é alternativa implementável agora.                                                                                                                                                                                                                                                                                                |
 
 Fontes oficiais:
 
@@ -428,6 +428,30 @@ confiança, divergências e versão do prompt/agente.
 
 ### 8.2.1 Piloto rico, mídia independente e dashboard
 
+**Direção atualizada:** priorizar criação e manutenção programáticas. O usuário não quer LLM
+permanente: no máximo revisão/refino na adição, e dispensável se coletores determinísticos bastarem.
+Separar índice amplo Y (identidades conhecidas) e subconjunto completo X; consulta de Y pode disparar
+enriquecimento programático deduplicado. Atualizar fatos importados por campo/proveniência sem
+sobrescrever correções humanas ou texto editorial; ausência de dado não significa `false`.
+Jogos pré-lançamento podem atualizar também descrição por fonte programática apropriada. Manutenção
+não deve chamar o executor LLM. Isso é direção aprovada, não funcionalidade já integralmente entregue.
+
+Teste local em dez jogos, sem LLM e sem publicação, registrado em
+[experimento de mídia](docs/catalog-media-experiment.md): Celeste forneceu capa e seis screenshots
+Full HD com licença aberta verificável; outros jogos ainda têm lacunas de seleção, cobertura ou
+direitos. Reprodução dos trailers no aplicativo permanece pendente. Não extrapolar para 95% de
+automação nem liberar os outros 90 com base somente neste resultado. Prévias privadas limitadas
+foram baixadas para inspeção neste experimento; isso não autoriza ingestão/publicação das pendentes.
+
+Novo piloto cover-only de 08/09/2026, também sem LLM e sem publicação: encontrou **1 capa e 8
+logos/wordmarks em 10 jogos** pelo Wikidata/Wikimedia Commons. Celeste recebeu capa; Hades,
+Minecraft, Half-Life 2, Elden Ring, Ocarina of Time, Persona 5, NieR: Automata e Balatro receberam
+fallback de marca. A camada secundária resolveu Baldur's Gate 3 com a capa padronizada da Steam por
+seu ID P1733 verificado no Wikidata, completando 10/10; esse candidato permanece `unresolved` e não
+pode ser publicado automaticamente. A seleção Commons exige que
+título/descrição do arquivo corresponda ao jogo, aceita SVG com preview rasterizado e encerra cedo
+quando P18/P154 já basta. Isso demonstra boa cobertura de identidade visual, não de capas.
+
 Antes de enriquecer os outros 90 jogos, executar um coorte fixo de dez: **Hades, Celeste, Minecraft,
 Half-Life 2, Baldur's Gate 3, Elden Ring, The Legend of Zelda: Ocarina of Time, Persona 5 Royal,
 NieR: Automata e Balatro**. A primeira ficha real funciona como canário; os nove restantes só devem
@@ -440,8 +464,10 @@ Dados duráveis desejados, mesmo sem uso imediato na UI social:
   quantidade/modo de jogadores;
 - classificações etárias, idiomas, acessibilidade, crossplay/cross-save, requisitos, sites e lojas;
 - descrição editorial original em pt-BR e estimativas de duração por estilo, sempre com fonte/data;
-- uma capa; fallback de key art com título somente se não houver capa; alvo de cinco imagens distintas,
-  preferencialmente de gameplay, aceitando menos somente quando não houver opções lícitas; um trailer oficial embeddable, depois lançamento/gameplay oficial;
+- uma única imagem representativa: capa oficial; se ela não existir ou não for localizada, arte oficial
+  com nome/logo do jogo; em último caso, logo/wordmark isolado; sem nenhum candidato adequado, a UI
+  usa placeholder tipográfico. A galeria foi explicitamente adiada e não é requisito de coleta,
+  validação ou publicação nesta fase; um trailer oficial embeddable, depois lançamento/gameplay oficial;
   sem vídeo verificável, a UI futura usa uma imagem já aprovada como fallback.
 
 Não guardar reviews, notas editoriais, preços, contagem atual de jogadores, notícias ou outros dados
@@ -454,6 +480,20 @@ possível garantir pixels diferentes quando a mesma arte oficial existe legalmen
 garantia objetiva é não descobrir nem copiar via IGDB/RAWG e manter proveniência própria verificável.
 Vídeo é apenas ID/URL para embed oficial, nunca arquivo re-hospedado.
 
+Compressão/redimensionamento da imagem representativa são permitidos quando necessários, preservando qualidade visual,
+proporção e condições da licença. Medir bytes antes/depois; não ampliar imagens pequenas nem remover
+marcas obrigatórias. Isso reduz armazenamento/tráfego, mas não concede direitos de uso. Atualização
+Os testes anteriores de galeria permanecem apenas como registro histórico e não definem o produto atual.
+
+**Fonte de mídia prioritária decidida pelo usuário:** Wikimedia Commons. Quando houver material
+suficiente do jogo e licença aplicável, usar essa origem, sem procurar alternativas desnecessárias.
+Se faltar material, o usuário autoriza investigar outras fontes, inclusive as sem proibição explícita;
+essa preferência de descoberta não deve ser registrada como licença expressa concedida pelo titular.
+Manter estados separados para licença aberta reportada, direitos não esclarecidos e publicação.
+Fontes oficiais em bulk só valem quando houver estrutura/API/coletores viáveis; não pressupor um
+scraper universal para sites individuais. Coletores devem respeitar limites de requisição, salvar
+checkpoint e distinguir cobertura insuficiente de erro/limitação da fonte.
+
 Fontes iniciais: Wikidata, Wikipedia em inglês/português, Wikimedia Commons por arquivo, Openverse,
 sites oficiais previamente aprovados e YouTube para embeds oficiais. Openverse agrega obras abertas,
 mas seus próprios avisos exigem conferir a licença na origem. Sites oficiais e presskits ajudam a
@@ -463,10 +503,15 @@ os termos de cada material. Flickr foi avaliado, mas não habilitado no piloto p
 não acrescenta garantia além da conferência individual de licença. Novos hosts só entram por política
 explícita; IGDB/RAWG e seus CDNs permanecem bloqueados.
 
+Para elevar a proporção de capas, a próxima camada programática deve partir de IDs externos
+verificados no Wikidata e usar adaptadores específicos de lojas/fontes oficiais. Ela só roda quando
+Commons não fornece capa; correspondência por título solto não é suficiente. Termos e proveniência
+de cada adaptador continuam registrados separadamente.
+
 O **Catalog Studio** interno precisa mostrar catálogo, fila, prioridades, coortes, cobertura, erros,
 revisões humanas, fontes, execuções por dia, entradas no backlog, modelo, effort, versão do prompt/CLI,
 tokens quando informados e duração. Deve permitir adicionar identidade, priorizar/enfileirar, pausar ou
-retomar workers, inspecionar capa/galeria/vídeo diretamente, ler a ficha em formato editorial sem
+retomar workers, inspecionar imagem representativa e vídeo diretamente, ler a ficha em formato editorial sem
 depender de JSON, editar um novo candidato no modo avançado e aprovar/rejeitar. Alteração manual cria versão
 de candidato auditável; não sobrescreve silenciosamente o publicado. A interface é loopback/local por
 default, usa papéis separados e precisa de autenticação/proxy robustos antes de qualquer exposição.
@@ -561,11 +606,11 @@ autocomplete/fuzzy search não atende; esse índice nunca será a única cópia 
 Estimativas de capacidade, não compromissos: dependem de quantidade/resolução de mídia e número de
 fontes/evidências preservadas.
 
-| Catálogo | Metadados + índices Postgres | Uma capa de 300–600 KB | Cinco screenshots de 500 KB–1 MB |
-|---|---:|---:|---:|
-| 10 mil jogos | 0,5–1,5 GB | 3–6 GB | 25–50 GB |
-| 100 mil jogos | 5–15 GB | 30–60 GB | 250–500 GB |
-| 500 mil jogos | 25–75 GB | 150–300 GB | 1,25–2,5 TB |
+| Catálogo      | Metadados + índices Postgres | Uma capa de 300–600 KB | Cinco screenshots de 500 KB–1 MB |
+| ------------- | ---------------------------: | ---------------------: | -------------------------------: |
+| 10 mil jogos  |                   0,5–1,5 GB |                 3–6 GB |                         25–50 GB |
+| 100 mil jogos |                      5–15 GB |               30–60 GB |                       250–500 GB |
+| 500 mil jogos |                     25–75 GB |             150–300 GB |                      1,25–2,5 TB |
 
 Conclusão: metadados não são o desafio de espaço; mídias e tráfego dominam o custo. Cinco imagens por
 jogo continuam como meta de completude, mas os bytes podem ser adquiridos progressivamente, priorizando
@@ -573,14 +618,14 @@ jogos demandados. Nunca reduzir direitos/licença para preencher a meta nem acum
 
 Preços publicados em 2026-08-15, antes de impostos/câmbio:
 
-| Serviço | Preço relevante | Leitura prática |
-|---|---|---|
-| Supabase Pro | US$ 25/mês; 8 GB de disco por projeto, depois US$ 0,125/GB; 100 GB de arquivos, depois ~US$ 0,0213/GB; 250 GB de egress e 250 GB cached, depois US$ 0,09/US$ 0,03 por GB | Se a organização já estiver Pro, um segundo projeto Micro adiciona aproximadamente US$ 10/mês; 50 GB de Postgres adicionariam cerca de US$ 5,25 além dos 8 GB. |
-| Cloudflare R2 Standard | US$ 0,015/GB-mês; 10 GB, 1 milhão de writes e 10 milhões de reads incluídos; egress gratuito | Aproximadamente US$ 7,35/mês para 500 GB ou US$ 14,85 para 1 TB, antes de operações excedentes. Recomendado para mídia pública. |
-| Backblaze B2 | US$ 0,00695/GB-mês após 10 GB; egress gratuito até 3x a média armazenada | Aproximadamente US$ 6,88/mês para 1 TB. Bom para backup/arquivo; avaliar CDN/latência antes de usar como origem pública. |
-| DigitalOcean Spaces | US$ 5/mês com 250 GiB e 1 TiB de saída; depois US$ 0,02/GiB armazenado e US$ 0,01/GiB transferido | Alternativa simples e S3-compatible: cerca de US$ 20/mês para 1 TiB armazenado, com 1 TiB de saída incluída. |
-| Neon Launch | US$ 0,106/CU-h e US$ 0,35/GB-mês | Bom para carga intermitente/scale-to-zero, mas armazenamento relacional custa mais e o catálogo público tende a ser consultado continuamente. |
-| DigitalOcean Managed Postgres | a partir de ~US$ 15,15/mês com 1 GiB RAM e 10 GiB; storage cresce em blocos e planos maiores | PostgreSQL portável, mas o projeto Supabase separado tende a integrar melhor e custar menos incrementalmente. |
+| Serviço                       | Preço relevante                                                                                                                                                          | Leitura prática                                                                                                                                                |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Supabase Pro                  | US$ 25/mês; 8 GB de disco por projeto, depois US$ 0,125/GB; 100 GB de arquivos, depois ~US$ 0,0213/GB; 250 GB de egress e 250 GB cached, depois US$ 0,09/US$ 0,03 por GB | Se a organização já estiver Pro, um segundo projeto Micro adiciona aproximadamente US$ 10/mês; 50 GB de Postgres adicionariam cerca de US$ 5,25 além dos 8 GB. |
+| Cloudflare R2 Standard        | US$ 0,015/GB-mês; 10 GB, 1 milhão de writes e 10 milhões de reads incluídos; egress gratuito                                                                             | Aproximadamente US$ 7,35/mês para 500 GB ou US$ 14,85 para 1 TB, antes de operações excedentes. Recomendado para mídia pública.                                |
+| Backblaze B2                  | US$ 0,00695/GB-mês após 10 GB; egress gratuito até 3x a média armazenada                                                                                                 | Aproximadamente US$ 6,88/mês para 1 TB. Bom para backup/arquivo; avaliar CDN/latência antes de usar como origem pública.                                       |
+| DigitalOcean Spaces           | US$ 5/mês com 250 GiB e 1 TiB de saída; depois US$ 0,02/GiB armazenado e US$ 0,01/GiB transferido                                                                        | Alternativa simples e S3-compatible: cerca de US$ 20/mês para 1 TiB armazenado, com 1 TiB de saída incluída.                                                   |
+| Neon Launch                   | US$ 0,106/CU-h e US$ 0,35/GB-mês                                                                                                                                         | Bom para carga intermitente/scale-to-zero, mas armazenamento relacional custa mais e o catálogo público tende a ser consultado continuamente.                  |
+| DigitalOcean Managed Postgres | a partir de ~US$ 15,15/mês com 1 GiB RAM e 10 GiB; storage cresce em blocos e planos maiores                                                                             | PostgreSQL portável, mas o projeto Supabase separado tende a integrar melhor e custar menos incrementalmente.                                                  |
 
 Fontes de preço/portabilidade:
 
@@ -700,7 +745,7 @@ dezenas de GB de metadados online.
 - [ ] Nenhuma feature nova consome tipos, IDs ou endpoints da IGDB fora do adapter transitório.
 - [ ] O mesmo contrato de catálogo funciona com adapter fake/local, catálogo próprio e IGDB transitória.
 - [ ] Migração de um jogo identificado pela IGDB para UUID interno preserva votos, ciclos, backlog,
-  notas, favoritos e progresso sem duplicação.
+      notas, favoritos e progresso sem duplicação.
 - [ ] Shadow mode compara identidade, cobertura, busca e mídia sem alterar a resposta do usuário.
 - [ ] Depois do cutover, teste de rede bloqueia/falha diante de qualquer request de runtime à IGDB.
 - [x] O app sobe e executa os fluxos críticos sem variável, credencial ou disponibilidade da IGDB.
@@ -744,19 +789,19 @@ M0 -> M1 -> M2 -> M3 -> M4 -> M7
        \-> M5 -> M6 ------/  \-> M8 -> M9 -> M10
 ```
 
-| Marco | Entregas | Critério de saída |
-|---|---|---|
-| **M0 — decisões e baseline** | Resolver as pendências que alteram schema/contrato; inventariar uso da IGDB, schema remoto, migrations, dados e fluxos atuais; criar staging e recuperação verificável. | Decisões registradas, inventário completo, backup restaurado em ambiente seguro e nenhuma migration destrutiva pendente. |
-| **M1 — monorepo e contratos** | Converter para npm workspaces em mudança isolada; preservar deploy, Harbor e CI; criar `catalog-contracts`, `catalog-core`, `catalog-sources` e `CatalogClient`. | App atual mantém comportamento e build; chamadas da IGDB estão localizadas atrás do adapter; testes de contrato rodam com adapter fake. |
-| **M2 — infraestrutura do catálogo** | Schema próprio em Postgres separado, UUIDs, aliases externos, índice permitido, jobs, evidências, candidatos, versões, manifestos, RLS/permissões e storage S3-compatible de piloto. | Migration aditiva revisada, restore testado, worker sem acesso aos dados sociais/pessoais e publicação restrita a rotina auditável. |
-| **M3 — piloto de 100 jogos** | Executar amostra representativa com o Codex CLI local, fontes autorizadas, revisão adversarial e microbatches; medir qualidade, cobertura, licenças, custo, disco e tempo. | Limiares mensuráveis aprovados; erros e divergências catalogados; nenhuma mídia sem direito registrado; capacidade/custo real atualiza a estimativa. |
-| **M4 — substituição em shadow mode** | Mapear catálogo legado para UUIDs, deduplicar, comparar busca/detalhes/mídia do catálogo próprio contra a experiência atual e corrigir lacunas. | FKs históricas preservadas, critérios da seção 8.1 atendidos no shadow mode e rollback/kill switch testados. |
-| **M5 — fundação multi-clube** | Criar clubes, memberships, papéis, convites, settings, ciclos UUID e entidades escopadas; migrar o clube atual por etapas e refazer RLS. | Matriz de autorização passa; contagens pré/pós-migração conferem; nenhum dado de um clube vaza para outro; rollback/recuperação documentado. |
-| **M6 — produto, conta e contexto** | Rotas por clube, switcher, onboarding, header/app bar, convites através do auth, backlog pessoal global, configurações, moderação, caches por `clubId` e correções da PWA. | E2E cobre dois clubes e dois usuários, convite completo, troca sem estado residual e backlog idêntico fora/dentro de qualquer clube. |
-| **M7 — cutover do catálogo próprio** | Tornar catálogo próprio primário, ativar geração sob demanda restrita, observar fallback e então desligar IGDB, segredos e requests. | Zero requests na janela definida, app opera sem IGDB, cobertura/SLO aprovados, restore e cópia S3 testados. Este marco precede monetização dependente do catálogo. |
-| **M8 — segurança, comércio e identidade** | Auth endurecido, headers, rate limits, logs/alertas, LGPD, termos, premium pré-pago, Loja de temas, webhooks idempotentes e remoção de referências a franquias. | Revisão de segurança e IP concluída; matriz de entitlements/reembolsos passa; temas custam R$ 3 e nenhuma concessão depende da página de sucesso. |
-| **M9 — beta controlado** | Importar/convidar grupos limitados, suporte, analytics sem conteúdo privado, carga, incidentes simulados e acompanhamento de funil/custos. | Sem falhas críticas abertas; SLOs e capacidade sustentados; feedback confirma compreensão entre clube e backlog pessoal. |
-| **M10 — marketing aberto** | Site público, pricing, FAQ, materiais visuais, suporte, monitoramento e processo de lançamento. Ads continuam fora ou em experimento posterior separado. | Todas as pendências bloqueadoras decididas, checklist aplicável passando e plano de rollback/incident response exercitado. |
+| Marco                                     | Entregas                                                                                                                                                                             | Critério de saída                                                                                                                                                  |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **M0 — decisões e baseline**              | Resolver as pendências que alteram schema/contrato; inventariar uso da IGDB, schema remoto, migrations, dados e fluxos atuais; criar staging e recuperação verificável.              | Decisões registradas, inventário completo, backup restaurado em ambiente seguro e nenhuma migration destrutiva pendente.                                           |
+| **M1 — monorepo e contratos**             | Converter para npm workspaces em mudança isolada; preservar deploy, Harbor e CI; criar `catalog-contracts`, `catalog-core`, `catalog-sources` e `CatalogClient`.                     | App atual mantém comportamento e build; chamadas da IGDB estão localizadas atrás do adapter; testes de contrato rodam com adapter fake.                            |
+| **M2 — infraestrutura do catálogo**       | Schema próprio em Postgres separado, UUIDs, aliases externos, índice permitido, jobs, evidências, candidatos, versões, manifestos, RLS/permissões e storage S3-compatible de piloto. | Migration aditiva revisada, restore testado, worker sem acesso aos dados sociais/pessoais e publicação restrita a rotina auditável.                                |
+| **M3 — piloto de 100 jogos**              | Executar amostra representativa com o Codex CLI local, fontes autorizadas, revisão adversarial e microbatches; medir qualidade, cobertura, licenças, custo, disco e tempo.           | Limiares mensuráveis aprovados; erros e divergências catalogados; nenhuma mídia sem direito registrado; capacidade/custo real atualiza a estimativa.               |
+| **M4 — substituição em shadow mode**      | Mapear catálogo legado para UUIDs, deduplicar, comparar busca/detalhes/mídia do catálogo próprio contra a experiência atual e corrigir lacunas.                                      | FKs históricas preservadas, critérios da seção 8.1 atendidos no shadow mode e rollback/kill switch testados.                                                       |
+| **M5 — fundação multi-clube**             | Criar clubes, memberships, papéis, convites, settings, ciclos UUID e entidades escopadas; migrar o clube atual por etapas e refazer RLS.                                             | Matriz de autorização passa; contagens pré/pós-migração conferem; nenhum dado de um clube vaza para outro; rollback/recuperação documentado.                       |
+| **M6 — produto, conta e contexto**        | Rotas por clube, switcher, onboarding, header/app bar, convites através do auth, backlog pessoal global, configurações, moderação, caches por `clubId` e correções da PWA.           | E2E cobre dois clubes e dois usuários, convite completo, troca sem estado residual e backlog idêntico fora/dentro de qualquer clube.                               |
+| **M7 — cutover do catálogo próprio**      | Tornar catálogo próprio primário, ativar geração sob demanda restrita, observar fallback e então desligar IGDB, segredos e requests.                                                 | Zero requests na janela definida, app opera sem IGDB, cobertura/SLO aprovados, restore e cópia S3 testados. Este marco precede monetização dependente do catálogo. |
+| **M8 — segurança, comércio e identidade** | Auth endurecido, headers, rate limits, logs/alertas, LGPD, termos, premium pré-pago, Loja de temas, webhooks idempotentes e remoção de referências a franquias.                      | Revisão de segurança e IP concluída; matriz de entitlements/reembolsos passa; temas custam R$ 3 e nenhuma concessão depende da página de sucesso.                  |
+| **M9 — beta controlado**                  | Importar/convidar grupos limitados, suporte, analytics sem conteúdo privado, carga, incidentes simulados e acompanhamento de funil/custos.                                           | Sem falhas críticas abertas; SLOs e capacidade sustentados; feedback confirma compreensão entre clube e backlog pessoal.                                           |
+| **M10 — marketing aberto**                | Site público, pricing, FAQ, materiais visuais, suporte, monitoramento e processo de lançamento. Ads continuam fora ou em experimento posterior separado.                             | Todas as pendências bloqueadoras decididas, checklist aplicável passando e plano de rollback/incident response exercitado.                                         |
 
 Ordem imediata de trabalho:
 
@@ -779,12 +824,12 @@ Ordem imediata de trabalho:
 - [ ] Definir faixa de duração dos ciclos, automação e timezone configurável.
 - [ ] Esclarecer armazenamento “local” das imagens de anotações versus sincronização base64 atual.
 - [ ] Definir a data/gate de desligamento da IGDB e a janela de telemetria com zero requests exigida
-  antes do lançamento comercial; parceria com a IGDB não faz parte do plano.
+      antes do lançamento comercial; parceria com a IGDB não faz parte do plano.
 - [ ] Inventariar exatamente quais registros e mídias atuais vieram da IGDB e definir o que pode ser
-  preservado, substituído ou removido na migração conforme os termos aplicáveis.
+      preservado, substituído ou removido na migração conforme os termos aplicáveis.
 - [ ] Definir fontes permitidas, precedência, campos obrigatórios e limiares de revisão humana.
 - [ ] Confirmar projeto Supabase separado para catálogo e Cloudflare R2 como storage primário após o
-  piloto de 100 jogos; não criar/aplicar recursos cloud antes dessa confirmação.
+      piloto de 100 jogos; não criar/aplicar recursos cloud antes dessa confirmação.
 - [ ] Definir quantidade/resolução de capas e screenshots por faixa de demanda e política de retenção.
 - [ ] Definir tamanho máximo do scratch local e do microbatch do worker.
 - [ ] Definir SLO da geração sob demanda sem prometer resposta imediata quando o worker estiver offline.
