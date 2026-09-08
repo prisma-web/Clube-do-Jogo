@@ -3,7 +3,7 @@ import {
   validateCandidate,
   isApprovedReview,
 } from "../../../packages/catalog-core/src/index.ts";
-import { approvedHosts } from "../../../packages/catalog-sources/src/index.ts";
+import { persistRichCandidate } from "./persist-rich.ts";
 const db = database("publisher");
 const client = await db.connect();
 try {
@@ -11,13 +11,14 @@ try {
   const {
     rows: [candidate],
   } = await client.query(
-    `SELECT c.*,j.game_id FROM catalog_candidates c JOIN catalog_jobs j ON j.id=c.job_id WHERE c.id=$1 AND j.state='manual_review' AND NOT EXISTS(SELECT 1 FROM catalog_candidates newer WHERE newer.job_id=c.job_id AND newer.created_at>c.created_at) FOR UPDATE OF j`,
+    `SELECT c.*,j.game_id FROM catalog_candidates c JOIN catalog_jobs j ON j.id=c.job_id WHERE c.id=$1 AND j.state='manual_review' AND c.human_decision='approved' AND NOT EXISTS(SELECT 1 FROM catalog_candidates newer WHERE newer.job_id=c.job_id AND newer.created_at>c.created_at) FOR UPDATE OF j`,
     [process.argv[2]],
   );
   if (!candidate) throw new Error("Candidate not ready");
   if (candidate.payload.game.id !== candidate.game_id)
     throw new Error("Candidate identity mismatch");
-  const errors = validateCandidate(candidate.payload, approvedHosts);
+  const allowedHosts = (await client.query("SELECT host FROM source_policies WHERE enabled AND access_mode<>'blocked'")).rows.map((row) => row.host as string);
+  const errors = validateCandidate(candidate.payload, allowedHosts);
   const media = [
     candidate.payload.game.image_url,
     ...candidate.payload.game.screenshot_urls,
@@ -48,7 +49,9 @@ try {
     [candidate.game_id],
   );
   const revision = (previous?.revision || 0) + 1;
-  const payload = { ...candidate.payload.game, revision };
+  await persistRichCandidate(client, candidate.id, candidate.payload, revision);
+  const publicDetails = candidate.payload.game.details ? { ...candidate.payload.game.details, mediaCandidates: [], videoCandidates: [] } : undefined;
+  const payload = { ...candidate.payload.game, ...(publicDetails ? { details: publicDetails } : {}), revision };
   await client.query("UPDATE catalog_index SET aliases=$2 WHERE id=$1", [
     candidate.game_id,
     payload.aliases,
@@ -63,6 +66,7 @@ try {
       candidate.id,
     ],
   );
+  await client.query("INSERT INTO catalog_events(kind,game_id,actor,payload) VALUES('published',$1,'catalog_publisher',$2)", [candidate.game_id, JSON.stringify({ revision, candidateId: candidate.id })]);
   await client.query(
     "INSERT INTO published_games(id,payload,revision) VALUES($1,$2,$3) ON CONFLICT(id) DO UPDATE SET payload=EXCLUDED.payload,revision=EXCLUDED.revision,published_at=now()",
     [candidate.game_id, JSON.stringify(payload), revision],

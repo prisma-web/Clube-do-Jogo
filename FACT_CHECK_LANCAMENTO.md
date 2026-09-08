@@ -31,6 +31,9 @@ de implementação distingue testes executados, integrações preparadas e homol
 Checkpoint local de 08/09: 100 fichas básicas pesquisadas/revisadas/publicadas, com proveniência;
 sem mídia licenciada, duração ou nota agregada. PostgreSQL separado, restore nativo e transporte
 JSONL gzip v2 verificados; armazenamento S3 preparado e testado com fixture local, não contratado.
+O enriquecimento v4 foi validado com Hades: 23 afirmações, três mídias candidatas independentes e um
+trailer, revisão adversarial limpa após oito URLs verificadas e decisão humana ainda pendente. Dois
+arquivos não livres estão corretamente como `needs_permission`; nenhum byte de mídia foi baixado.
 Os checks marcados abaixo referem-se somente à homologação local indicada no registro de implementação.
 
 </details>
@@ -334,9 +337,10 @@ Fontes oficiais:
 
 Direção recomendada:
 
-1. Continuar usando a IGDB somente durante a transição da versão privada atual, atrás de um adapter.
-2. Construir o catálogo canônico próprio sem usar a IGDB como dependência ou seed obrigatória.
-3. Manter RAWG e MobyGames somente como conectores opcionais, condicionados a termos escritos; nenhum
+1. Não pesquisar, copiar, comparar, citar ou obter mídia da IGDB/RAWG no gerador próprio; hosts e CDNs
+   conhecidos ficam em denylist testada. O runtime desta branch já não chama a IGDB.
+2. Construir o catálogo canônico próprio apenas com fontes aprovadas e proveniência por campo/arquivo.
+3. Manter MobyGames somente como conector opcional futuro, condicionado a autorização escrita; nenhum
    provedor externo pode ser requisito para o funcionamento normal do produto.
 4. Concluir a substituição da IGDB antes de depender de monetização ou marketing aberto. Se o uso
    temporário deixar de ser compatível com os termos da fase vigente, desativá-lo imediatamente.
@@ -382,10 +386,10 @@ Critérios para considerar a IGDB substituída:
 O catálogo será alimentado por outro aplicativo/processo dentro do mesmo produto, executado
 localmente na máquina do responsável pelo projeto:
 
-- usar o **Codex CLI autenticado na conta ChatGPT Pro 20x**, e não a API paga da OpenAI;
+- usar o **Codex CLI autenticado localmente na conta/plano do responsável**, e não uma API key paga;
 - operar como sessões/prompts locais automatizados, equivalentes a pesquisas iniciadas manualmente;
-- usar Luna para triagem/extração, Terra para preenchimento comum e Sol para conflitos, identidade
-  difícil e revisão adversarial, conforme disponibilidade real dos modelos;
+- configuração inicial única e auditável: `gpt-5.6-sol`, effort `high`, tanto para pesquisa quanto
+  para revisão adversarial; modelo e effort continuam configuráveis sem alterar o pipeline;
 - respeitar as janelas e limites semanais do plano e pausar a fila com backpressure quando necessário;
 - não prometer geração instantânea se a máquina estiver desligada, sem conexão ou sem limite disponível;
 - não expor o CLI diretamente à internet nem transformar texto livre do usuário em prompt/comando;
@@ -415,6 +419,45 @@ Fluxo obrigatório:
 O agente grava somente evidências, candidatos e pareceres. Uma rotina separada, restrita e auditável
 publica registros aprovados. Cada campo relevante registra fonte, URL, data de coleta, base de uso,
 confiança, divergências e versão do prompt/agente.
+
+### 8.2.1 Piloto rico, mídia independente e dashboard
+
+Antes de enriquecer os outros 90 jogos, executar um coorte fixo de dez: **Hades, Celeste, Minecraft,
+Half-Life 2, Baldur's Gate 3, Elden Ring, The Legend of Zelda: Ocarina of Time, Persona 5 Royal,
+NieR: Automata e Balatro**. A primeira ficha real funciona como canário; os nove restantes só devem
+ser processados após inspeção do formato, proveniência e qualidade na dashboard.
+
+Dados duráveis desejados, mesmo sem uso imediato na UI social:
+
+- nomes/localizações, tipo e relações entre edições, DLCs, remakes, remasters e coleções;
+- lançamentos por plataforma/região, empresas e papéis, gêneros, temas, modos, perspectiva e
+  quantidade/modo de jogadores;
+- classificações etárias, idiomas, acessibilidade, crossplay/cross-save, requisitos, sites e lojas;
+- descrição editorial original em pt-BR e estimativas de duração por estilo, sempre com fonte/data;
+- uma capa; fallback de key art com título somente se não houver capa; alvo de cinco imagens distintas,
+  preferencialmente de gameplay, aceitando menos somente quando não houver opções lícitas; um trailer oficial embeddable, depois lançamento/gameplay oficial;
+  sem vídeo verificável, a UI futura usa uma imagem já aprovada como fallback.
+
+Não guardar reviews, notas editoriais, preços, contagem atual de jogadores, notícias ou outros dados
+perecíveis como verdade canônica. Rating agregado também fica vazio neste piloto.
+
+Mídia segue uma quarentena: o agente só propõe URLs. Cada candidato registra origem independente,
+base dessa independência, titular/licença, URL dos direitos, atribuição, dimensões e estado. Nada entra
+nos campos públicos, é baixado ou enviado à cloud antes de revisão humana e ingestão com hash. Não é
+possível garantir pixels diferentes quando a mesma arte oficial existe legalmente em outra fonte; a
+garantia objetiva é não descobrir nem copiar via IGDB/RAWG e manter proveniência própria verificável.
+Vídeo é apenas ID/URL para embed oficial, nunca arquivo re-hospedado.
+
+Fontes iniciais: Wikidata, Wikipedia em inglês/português, Wikimedia Commons por arquivo e YouTube para
+embeds oficiais. Site oficial não implica licença para redistribuir imagem. Novos hosts só entram por
+política explícita; IGDB/RAWG e seus CDNs permanecem bloqueados.
+
+O **Catalog Studio** interno precisa mostrar catálogo, fila, prioridades, coortes, cobertura, erros,
+revisões humanas, fontes, execuções por dia, entradas no backlog, modelo, effort, versão do prompt/CLI,
+tokens quando informados e duração. Deve permitir adicionar identidade, priorizar/enfileirar, pausar ou
+retomar workers, inspecionar/editar um novo candidato e aprovar/rejeitar. Alteração manual cria versão
+de candidato auditável; não sobrescreve silenciosamente o publicado. A interface é loopback/local por
+default, usa papéis separados e precisa de autenticação/proxy robustos antes de qualquer exposição.
 
 ### 8.3 Índice permitido e geração sob demanda
 
@@ -449,18 +492,18 @@ Estrutura-alvo indicativa, mantendo npm workspaces para não trocar o gerenciado
 apps/
   web/                 # aplicação atual
   catalog-worker/      # worker local/Codex CLI, sem endpoint público
+  catalog-studio/      # dashboard interna de operação e revisão
 packages/
   catalog-contracts/   # schemas, tipos, estados e eventos compartilhados
   catalog-core/        # identidade, merge, prioridade e validações puras
-  catalog-sources/     # fontes autorizadas e adapter IGDB somente durante a transição
+  catalog-sources/     # políticas de fontes autorizadas e hosts explicitamente bloqueados
 infra/
   app-db/              # migrations do produto social
   catalog-db/          # migrations e operações do catálogo
 ```
 
-Não fazer a movimentação mecânica do app enquanto houver outra refatoração grande em andamento.
-Converter para workspaces em uma mudança isolada, preservando deploy da Vercel, scripts, paths,
-Harbor, CI e histórico de migrations.
+A conversão para workspaces foi executada como mudança isolada, preservando deploy da Vercel,
+scripts, paths, Harbor, CI e histórico de migrations.
 
 ### 8.5 Armazenamento: banco consultável e arquivos
 
@@ -512,8 +555,9 @@ fontes/evidências preservadas.
 | 100 mil jogos | 5–15 GB | 30–60 GB | 250–500 GB |
 | 500 mil jogos | 25–75 GB | 150–300 GB | 1,25–2,5 TB |
 
-Conclusão: metadados não são o desafio de espaço; mídias e tráfego dominam o custo. Não armazenar cinco
-screenshots para todo jogo por padrão. Priorizar capa e mídia de jogos demandados e respeitar a licença.
+Conclusão: metadados não são o desafio de espaço; mídias e tráfego dominam o custo. Cinco imagens por
+jogo continuam como meta de completude, mas os bytes podem ser adquiridos progressivamente, priorizando
+jogos demandados. Nunca reduzir direitos/licença para preencher a meta nem acumular o lote localmente.
 
 Preços publicados em 2026-08-15, antes de impostos/câmbio:
 

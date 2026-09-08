@@ -61,6 +61,64 @@ test("media requires a specific allowed license and secure URL", () => {
   assert.ok(validateCandidate(c, hosts, now).includes("unlicensed_media"));
   assert.ok(validateCandidate(c, hosts, now).includes("invalid_media_url"));
 });
+test("rich media provenance rejects IGDB and RAWG even outside public projections", () => {
+  const c = candidate();
+  c.game.details = {
+    schemaVersion: 4,
+    gameType: "main_game",
+    names: [],
+    releases: [],
+    companies: [],
+    relations: [],
+    themes: [],
+    gameModes: [],
+    perspectives: [],
+    playerModes: [],
+    ageRatings: [],
+    officialWebsites: [],
+    stores: [],
+    originalLanguages: [],
+    supportedLanguages: [],
+    accessibility: [],
+    crossplay: [],
+    crossSave: [],
+    systemRequirements: [],
+    durationEstimates: [],
+    mediaCandidates: [
+      {
+        role: "cover",
+        sourceUrl: "https://images.igdb.com/igdb/image/upload/cover.jpg",
+        sourceProvider: "IGDB",
+        official: false,
+        independenceBasis: "Claimed independent",
+        rightsStatus: "unreviewed",
+        rightsUrl: null,
+        license: null,
+        attribution: null,
+        width: null,
+        height: null,
+        spoiler: false,
+      },
+    ],
+    videoCandidates: [
+      {
+        provider: "other",
+        externalId: "rawg-video",
+        sourceUrl: "https://media.rawg.io/video.mp4",
+        channelName: null,
+        channelId: null,
+        kind: "representative",
+        official: false,
+        embeddable: false,
+        language: null,
+        lastVerifiedAt: null,
+      },
+    ],
+  };
+  const errors = validateCandidate(c, hosts, now);
+  assert.ok(errors.includes("non_independent_media_source"));
+  assert.ok(errors.includes("invalid_video_candidate_url"));
+});
 test("malformed model output cannot be published", () => {
   const c = candidate();
   c.game.platforms = null as never;

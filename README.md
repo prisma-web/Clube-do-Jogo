@@ -7,6 +7,7 @@ Esta versão usa catálogo próprio em PostgreSQL. IGDB não é chamada pelo run
 
 - `apps/web`: Next.js, conta, clubes, biblioteca e loja.
 - `apps/catalog-worker`: pesquisa por Codex CLI local, revisão e publicação separada.
+- `apps/catalog-studio`: dashboard interna de catálogo, fila, proveniência e agente.
 - `apps/operations-worker`: entrega de notificações com outbox/retries.
 - `packages/catalog-*`: contratos, validação e fontes permitidas.
 - `packages/product-core`: regras de produto testáveis.
@@ -20,8 +21,8 @@ harbor start clube-do-jogo/auth
 npm run db:local
 ```
 
-A web fica em `http://127.0.0.1:43122`, Auth/API local em `54381`, banco do app em `54382`
-e catálogo em `55482`. Copie `.env.example` para `apps/web/.env.local` e use exclusivamente as
+A web fica em `http://127.0.0.1:43122`, Auth/API local em `54381`, banco do app em `54382`,
+catálogo em `55482` e Studio em `43124`. Copie `.env.example` para `apps/web/.env.local` e use exclusivamente as
 credenciais do Supabase **local**. Sem Supabase, a web oferece dados fictícios de demonstração.
 O bootstrap é intencionalmente fixado nas portas locais e não executa recompensas históricas
 específicas de participantes de produção.
@@ -52,16 +53,20 @@ Com `CATALOG_DATABASE_URL` configurada para o catálogo local:
 ```bash
 npm run worker -- migrate
 npm run worker -- seed
+npm run worker -- pilot
 npm run worker -- run 1
+npm run worker -- recheck UUID
 npm run worker -- status
 npm run catalog:publish
 node --experimental-strip-types infra/catalog-db/backup-local.ts
 ```
 
-`seed` registra 100 identidades permitidas, não inventa fichas. `run` usa login existente do Codex
+`seed` registra 100 identidades permitidas, não inventa fichas. `pilot` prepara o coorte rico de dez;
+`run` usa login existente do Codex
 CLI, sem API key. Candidatos precisam de evidência, limiar de confiança e revisão independente.
 `catalog:publish` só aceita a revisão mais recente aprovada. Modelos podem discordar ou errar;
 lacunas continuam vazias. Mídia requer manifesto de direitos e verificação dos bytes no storage.
+Veja [o piloto rico](docs/catalog-pilot.md) e revise o primeiro canário no Studio antes dos demais.
 
 O piloto de 100 fichas básicas já está preservado em `data/catalog/pilot-20260908.jsonl.gz`;
 consulte o README dessa pasta antes de restaurar. `catalog:index` adiciona/prioriza identidades e

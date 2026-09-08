@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { mkdir } from "node:fs/promises";
+import { mkdir, rm } from "node:fs/promises";
 import { resolve } from "node:path";
 import pg from "pg";
 const base = "postgresql://clube_local:local-development-only@127.0.0.1:55482/";
@@ -62,6 +62,22 @@ try {
     "media_manifests",
     "catalog_audit_events",
     "catalog_suggestions",
+    "catalog_cohorts",
+    "catalog_cohort_games",
+    "catalog_editorial_records",
+    "game_names",
+    "game_releases",
+    "catalog_companies",
+    "game_company_roles",
+    "game_relations",
+    "game_classifications",
+    "duration_estimates",
+    "field_assertions",
+    "media_assets",
+    "video_embeds",
+    "source_fetches",
+    "agent_runs",
+    "catalog_events",
   ];
   const counts: Record<string, number> = {};
   for (const table of tables) {
@@ -97,5 +113,7 @@ try {
   );
 } finally {
   await target?.end();
+  await source.query(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`);
   await source.end();
+  await rm(file, { force: true });
 }

@@ -15,6 +15,16 @@ operações externas ficam para a entrega final. Nenhuma operação sobre produ�
   correção, 100 aprovados). Todos têm descrição e ano; três não têm plataformas confirmadas. Nenhum
   tem capa, screenshots, vídeo, nota agregada ou duração verificados: esses campos permanecem vazios.
   Pesquisa/revisão por IA não equivale a auditoria humana nem garante ausência de erros.
+- Enriquecimento v4: schema relacional rico, proveniência por campo, candidatos de mídia/direitos,
+  vídeos embeddable, execuções do agente e métricas foram adicionados por migrations locais aditivas.
+  O coorte fixo de dez está separado dos outros 90. `Catalog Studio` em loopback oferece catálogo,
+  fila, prioridade, controle dos workers, revisão/edição humana, cobertura, fontes e modelo/effort/CLI.
+  IGDB e RAWG estão bloqueados também como origem de mídia; nada é baixado na etapa de pesquisa.
+  Hades foi o canário real: pesquisa e revisão adversarial executadas com `gpt-5.6-sol`/`high`, 23
+  evidências, três mídias candidatas (duas `needs_permission`, uma Commons permitida), um trailer e
+  nenhuma duração inventada. O parecer automático foi limpo após oito URLs; publicação aguarda decisão
+  humana. Os outros nove permanecem em fila. Três falhas preliminares de JSON Schema foram preservadas
+  em `agent_runs`; não chegaram à inferência e orientaram o contrato final.
 - Produto: clubes/convites/papéis, biblioteca pessoal separada, configurações, licenças de temas,
   premium pré-pago, moderação, bloqueio, solicitações de exclusão e exportação implementados localmente.
 - Segurança: grants explícitos, RLS por clube e privacidade pessoal; RPCs globais antigas revogadas;
@@ -29,10 +39,14 @@ operações externas ficam para a entrega final. Nenhuma operação sobre produ�
   100 publicados e 100 versões; payloads publicados/evidências comparados. Export JSONL gzip v2
   restaurado em banco vazio, com comparação de todos os valores das nove tabelas e recusa de
   sobrescrever destino não vazio. O teste detectou e corrigiu perda de microssegundos no formato v1.
+  O snapshot portátil v3 agora inclui também coortes, execuções, coletas, eventos e todas as tabelas
+  ricas; restauração local comparou integralmente 26 tabelas e se autolimpou.
 - Catálogo local: 10.484.759 bytes em 04:13 UTC, sem mídia; não extrapolar esse custo fixo de um banco
   pequeno como preço por jogo em escala. Candidatos coletados entre 01:57 e 04:11 UTC; não foi
   medida a cobrança/capacidade efetiva da conta CLI. Nenhuma compra de capacidade foi realizada.
-- Checkpoint de testes: 22 testes de regras/contratos, typecheck e lint passaram; SQL cobre presentes de R$ 3,
+- Checkpoint do enriquecimento: 25 testes de regras/contratos e typecheck passaram; o teste isolado
+  do worker também passou após o crash, incluindo limpeza do banco efêmero e zero requests reais.
+  A suíte SQL existente cobre presentes de R$ 3,
   saída do comprador, chargeback, extensão premium e tolerância configurável. API real local
   verificou revogação imediata de JWT após logout consultando o registro de sessões.
 - E2E funcional passou com dois clubes, convite através do login, backlog pessoal invariável,

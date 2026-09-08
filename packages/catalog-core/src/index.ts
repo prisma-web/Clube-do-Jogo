@@ -3,6 +3,7 @@ import type {
   JobState,
 } from "../../catalog-contracts/src/index.ts";
 import { uuidPattern } from "../../catalog-contracts/src/index.ts";
+import { blockedCatalogHosts } from "../../catalog-sources/src/index.ts";
 
 export function normalizeTitle(value: string) {
   return value
@@ -193,5 +194,86 @@ export function validateCandidate(
     (!Number.isFinite(game.duration_hours) || game.duration_hours < 0)
   )
     errors.push("invalid_duration");
+  const details = game.details;
+  if (details) {
+    if (details.schemaVersion !== 4) errors.push("invalid_rich_schema");
+    const boundedArrays = [
+      details.names,
+      details.releases,
+      details.companies,
+      details.relations,
+      details.themes,
+      details.gameModes,
+      details.perspectives,
+      details.playerModes,
+      details.ageRatings,
+      details.officialWebsites,
+      details.stores,
+      details.originalLanguages,
+      details.supportedLanguages,
+      details.accessibility,
+      details.crossplay,
+      details.crossSave,
+      details.systemRequirements,
+      details.durationEstimates,
+      details.mediaCandidates,
+      details.videoCandidates,
+    ];
+    if (
+      boundedArrays.some((value) => !Array.isArray(value) || value.length > 200)
+    )
+      errors.push("invalid_rich_arrays");
+    for (const media of details.mediaCandidates || []) {
+      try {
+        const source = new URL(media.sourceUrl);
+        if (
+          source.protocol !== "https:" ||
+          blockedCatalogHosts.some(
+            (host) =>
+              source.hostname === host || source.hostname.endsWith(`.${host}`),
+          )
+        )
+          errors.push("non_independent_media_source");
+      } catch {
+        errors.push("invalid_media_candidate_url");
+      }
+      if (!media.independenceBasis?.trim())
+        errors.push("missing_independence_basis");
+      if (/\b(?:igdb|rawg)\b/i.test(media.sourceProvider))
+        errors.push("non_independent_media_source");
+      if (
+        media.rightsStatus === "allowed" &&
+        (!media.rightsUrl || !media.license)
+      )
+        errors.push("incomplete_media_rights");
+    }
+    for (const duration of details.durationEstimates || []) {
+      if (
+        !Number.isFinite(duration.hours) ||
+        duration.hours < 0 ||
+        duration.confidence < 0 ||
+        duration.confidence > 1 ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(duration.asOf)
+      )
+        errors.push("invalid_duration_estimate");
+    }
+    for (const video of details.videoCandidates || []) {
+      try {
+        const source = new URL(video.sourceUrl);
+        if (
+          source.protocol !== "https:" ||
+          source.username ||
+          source.password ||
+          blockedCatalogHosts.some(
+            (host) =>
+              source.hostname === host || source.hostname.endsWith(`.${host}`),
+          )
+        )
+          errors.push("invalid_video_candidate_url");
+      } catch {
+        errors.push("invalid_video_candidate_url");
+      }
+    }
+  }
   return [...new Set(errors)];
 }

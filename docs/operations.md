@@ -5,8 +5,11 @@ Esta branch é local. Produção exige reconciliação de migrations, backup res
 <details><summary>Ambiente e comandos</summary>
 
 - `npm ci`, `npm test`, `npm run typecheck`, `npm run lint`, `npm run build`.
-- `harbor start clube-do-jogo/local`: web em 43122 e PostgreSQL isolado em 55482.
-- Catálogo: `CATALOG_DATABASE_URL=... npm run worker -- migrate`, depois `seed`, `run 1`, `status`.
+- `harbor start clube-do-jogo/local`: web em 43122, PostgreSQL isolado em 55482 e Catalog Studio
+  interno em 43124. Token estritamente local: `local-catalog-operator`.
+- Catálogo: `CATALOG_DATABASE_URL=... npm run worker -- migrate`, depois `seed`, `pilot`, `run 1`,
+  `status`. `pilot` limita o enriquecimento ao coorte de dez; não habilite
+  `CATALOG_ALLOW_FULL_CATALOG=true` no piloto.
 - Curadoria operada localmente: `npm run catalog:index -- add "Título" 50`,
   `npm run catalog:index -- prioritize UUID 50 80` (prioridade manual e popularidade 0–100) e
   `npm run catalog:index -- refresh UUID`. O refresh não remove a ficha publicada e recusa lease
@@ -36,6 +39,13 @@ Esta branch é local. Produção exige reconciliação de migrations, backup res
   consome capacidade da conta CLI apenas quando há pesquisa. Aprovações válidas são publicadas
   automaticamente pelo segundo processo; reprovações permanecem retidas. SIGTERM libera
   lease; crash abrupto é recuperável após expiração do lease de 15 minutos.
+- O executor padrão é `gpt-5.6-sol`/`high`, sempre explícito. Pode ser alterado com `CATALOG_MODEL` e
+  `CATALOG_REASONING_EFFORT`; a configuração efetiva e cada execução aparecem em “Agente e fontes”.
+  Cada sessão é efêmera, read-only, sem shell, com timeout de dez minutos, scratch em `/tmp` e ambiente
+  reduzido que não inclui DSNs/chaves do app. Consulte [o piloto](catalog-pilot.md) antes de processar.
+- `npm run worker -- recheck UUID` cria um novo candidato auditável a partir do mais recente e repete
+  somente validação/revisão adversarial. Use após corrigir um campo controlado ou rascunho; não altera
+  o candidato anterior nem concede aprovação humana.
 - Vercel: configurar Root Directory `apps/web`, instalar dependências do workspace e manter acesso
   aos pacotes da raiz. Não vincular esta branch à produção antes da homologação.
 

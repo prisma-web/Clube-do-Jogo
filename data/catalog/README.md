@@ -12,6 +12,10 @@ registros antigos como evidência da limitação; não use seus modelos/datas de
 custo ou prometer reprodutibilidade. A configuração usada nos comandos não é uma atestação do
 modelo efetivamente servido pelo provedor.
 
+Este arquivo v2 antecede o schema de enriquecimento v4 e não contém o canário Hades executado depois.
+Novos exports usam o formato portátil v3 e incluem coortes, execuções, coletas e tabelas ricas; v1/v2
+continuam importáveis. O estado vivo local nunca deve ser confundido com este checkpoint básico.
+
 <details><summary>Restaurar e verificar</summary>
 
 Prepare um PostgreSQL **vazio e separado**; configure `CATALOG_DATABASE_URL` explicitamente.
@@ -29,6 +33,6 @@ solicitantes: devem ser privados, não adicionados ao repositório sem revisão.
 
 `npm run test:portability` exporta/restaura em outro banco local e compara todos os valores. Os
 timestamps mantêm microssegundos; o formato v1 anterior permanece importável, mas não recupera
-precisão que já tenha sido perdida em arquivos antigos.
+precisão que já tenha sido perdida em arquivos antigos. O teste atual cobre o formato v3 e 26 tabelas.
 
 </details>

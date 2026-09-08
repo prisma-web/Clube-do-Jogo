@@ -4,7 +4,7 @@ import { database } from "./db.ts";
 const db = database("publisher");
 try {
   const { rows } = await db.query(
-    `SELECT c.id FROM catalog_jobs j CROSS JOIN LATERAL(SELECT id,review FROM catalog_candidates WHERE job_id=j.id ORDER BY created_at DESC LIMIT 1)c WHERE j.state='manual_review' AND c.review->>'approved'='true'`,
+    `SELECT c.id FROM catalog_jobs j CROSS JOIN LATERAL(SELECT id,review,human_decision FROM catalog_candidates WHERE job_id=j.id ORDER BY created_at DESC LIMIT 1)c WHERE j.state='manual_review' AND c.review->>'approved'='true' AND c.human_decision='approved' AND NOT EXISTS(SELECT 1 FROM worker_controls WHERE worker='publisher' AND paused)`,
   );
   let published = 0;
   let held = 0;

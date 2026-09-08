@@ -14,6 +14,7 @@ await db.connect();
 const env = {
   ...process.env,
   CATALOG_DATABASE_URL: base + name,
+  CATALOG_ALLOW_FULL_CATALOG: "true",
   APP_DATABASE_URL: "must-not-reach-child",
   SUPABASE_SERVICE_ROLE_KEY: "must-not-reach-child",
   PATH: resolve("tests/fixtures/catalog-cli") + ":" + process.env.PATH,
@@ -149,5 +150,6 @@ try {
   );
 } finally {
   await db.end();
+  await admin.query(`DROP DATABASE "${name}" WITH (FORCE)`);
   await admin.end();
 }

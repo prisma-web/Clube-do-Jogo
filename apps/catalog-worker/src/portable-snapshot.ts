@@ -14,6 +14,22 @@ const tables = [
   "media_manifests",
   "catalog_audit_events",
   "catalog_suggestions",
+  "catalog_cohorts",
+  "catalog_cohort_games",
+  "catalog_editorial_records",
+  "game_names",
+  "game_releases",
+  "catalog_companies",
+  "game_company_roles",
+  "game_relations",
+  "game_classifications",
+  "duration_estimates",
+  "field_assertions",
+  "media_assets",
+  "video_embeds",
+  "source_fetches",
+  "agent_runs",
+  "catalog_events",
 ] as const;
 const [command, file] = process.argv.slice(2);
 if (!file || !["export", "import"].includes(command))
@@ -24,7 +40,7 @@ try {
   await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ");
   if (command === "export") {
     async function* records() {
-      yield JSON.stringify({ format: "clube-catalog", version: 2 }) + "\n";
+      yield JSON.stringify({ format: "clube-catalog", version: 3 }) + "\n";
       for (const table of tables) {
         await client.query(
           `DECLARE snapshot_rows NO SCROLL CURSOR FOR SELECT to_jsonb(t)::text AS record FROM ${table} t`,
@@ -70,7 +86,7 @@ try {
       if (!header) {
         if (
           record.format !== "clube-catalog" ||
-          ![1, 2].includes(record.version)
+          ![1, 2, 3].includes(record.version)
         )
           throw Error("Unsupported snapshot");
         version = record.version;
@@ -81,7 +97,7 @@ try {
       if (index < lastTable || index < 0)
         throw Error("Invalid snapshot table/order");
       lastTable = index;
-      const row = version === 2 ? record.rowJson : JSON.stringify(record.row);
+      const row = version >= 2 ? record.rowJson : JSON.stringify(record.row);
       if (typeof row !== "string" || !row.trimStart().startsWith("{"))
         throw Error("Invalid snapshot record");
       await client.query(

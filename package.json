@@ -23,7 +23,8 @@
     "test:billing": "node --experimental-strip-types infra/app-db/test-billing-http-local.ts",
     "db:local": "node --experimental-strip-types infra/app-db/bootstrap-local.ts",
     "catalog:publish": "node --experimental-strip-types apps/catalog-worker/src/publish-approved.ts",
-    "catalog:index": "node --experimental-strip-types apps/catalog-worker/src/index-admin.ts"
+    "catalog:index": "node --experimental-strip-types apps/catalog-worker/src/index-admin.ts",
+    "catalog:studio": "npm run dev --workspace @clube/catalog-studio"
   },
   "overrides": {
     "postcss": "^8.5.20",

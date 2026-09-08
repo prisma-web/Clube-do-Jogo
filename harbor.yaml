@@ -29,7 +29,13 @@ environments:
       publisher:
         label: Publicação de candidatos aprovados (sem pesquisa)
         adapter: command
-        command: [node, --experimental-strip-types, apps/catalog-worker/src/daemon.ts, publish]
+        command:
+          [
+            node,
+            --experimental-strip-types,
+            apps/catalog-worker/src/daemon.ts,
+            publish,
+          ]
         cwd: .
         env:
           CATALOG_DATABASE_URL: postgresql://clube_local:local-development-only@127.0.0.1:55482/catalog
@@ -39,11 +45,19 @@ environments:
       worker:
         label: Fila de pesquisa e revisão
         adapter: command
-        command: [node, --experimental-strip-types, apps/catalog-worker/src/daemon.ts, research]
+        command:
+          [
+            node,
+            --experimental-strip-types,
+            apps/catalog-worker/src/daemon.ts,
+            research,
+          ]
         cwd: .
         env:
           CATALOG_DATABASE_URL: postgresql://clube_local:local-development-only@127.0.0.1:55482/catalog
           CATALOG_MODEL: gpt-5.6-sol
+          CATALOG_REASONING_EFFORT: high
+          CATALOG_COHORT: enrichment-v1
         match:
           cwd: .
           commandIncludes: [apps/catalog-worker/src/daemon.ts, research]
@@ -81,7 +95,20 @@ environments:
       web:
         label: Next.js web app
         adapter: command
-        command: [npm, run, dev, --workspace, "@clube/web", --, --webpack, --hostname, 127.0.0.1, --port, "43122"]
+        command:
+          [
+            npm,
+            run,
+            dev,
+            --workspace,
+            "@clube/web",
+            --,
+            --webpack,
+            --hostname,
+            127.0.0.1,
+            --port,
+            "43122",
+          ]
         cwd: .
         env:
           NEXT_PUBLIC_AUTO_OPEN_PRODUCT_UPDATE: "false"
@@ -101,3 +128,28 @@ environments:
         links:
           - label: Clube do Jogo
             url: http://127.0.0.1:43122/
+      studio:
+        label: Catalog Studio interno
+        adapter: command
+        required: false
+        command: [npm, run, dev, --workspace, "@clube/catalog-studio"]
+        cwd: .
+        env:
+          CATALOG_DATABASE_URL: postgresql://clube_local:local-development-only@127.0.0.1:55482/catalog
+          CATALOG_STUDIO_LOCAL: "true"
+          CATALOG_STUDIO_TOKENS: '{"local-catalog-operator":"operator"}'
+          CATALOG_MODEL: gpt-5.6-sol
+          CATALOG_REASONING_EFFORT: high
+          CATALOG_COHORT: enrichment-v1
+        match:
+          cwd: .
+          commandIncludes: [apps/catalog-studio/src/server.ts]
+        ports:
+          - host: 127.0.0.1
+            port: 43124
+        health:
+          - type: http
+            url: http://127.0.0.1:43124/health/ready
+        links:
+          - label: Catalog Studio
+            url: http://127.0.0.1:43124/

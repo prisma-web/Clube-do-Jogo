@@ -16,3 +16,18 @@ pessoal mantém seu próprio contexto. A mudança não redefine a identidade vis
   uma auditoria completa de todos os temas e tamanhos.
 
 </details>
+
+<details><summary>Catalog Studio interno</summary>
+
+- Interface operacional independente dos temas dos clubes: fundo neutro escuro, densidade de dados
+  alta, acento verde-água e estados sempre acompanhados por texto.
+- Sidebar fixa com scroll próprio; em telas estreitas vira cabeçalho de fluxo normal. Tabelas podem
+  rolar horizontalmente sem alargar a página e controles preservam alvo mínimo de 38 px.
+- A visão geral começa por cobertura/fila; detalhes mostram ficha e proveniência antes das ações.
+  Aprovar/rejeitar só aparece depois de abrir a ficha, para reduzir decisões sem inspeção.
+- Labels persistentes, foco visível, skip link, `aria-live`, `aria-busy`, contraste e redução responsiva
+  são requisitos. Cor nunca é o único indicador de estado.
+- HTML/CSS/JS são servidos pelo aplicativo Node interno, sem dependência runtime nova e sem imagens,
+  fontes remotas ou layout influenciado por conteúdo do catálogo.
+
+</details>

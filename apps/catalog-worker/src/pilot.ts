@@ -102,6 +102,18 @@ const titles = [
   "Sid Meier’s Civilization VI",
   "Age of Empires II: Definitive Edition",
 ];
+export const enrichmentPilotTitles = [
+  "Hades",
+  "Celeste",
+  "Minecraft",
+  "Half-Life 2",
+  "Baldur’s Gate 3",
+  "Elden Ring",
+  "The Legend of Zelda: Ocarina of Time",
+  "Persona 5 Royal",
+  "NieR: Automata",
+  "Balatro",
+] as const;
 export const pilot = titles.map((title, index) => {
   const hex = createHash("sha256")
     .update(`clube:catalog:pilot:v1:${title}`)

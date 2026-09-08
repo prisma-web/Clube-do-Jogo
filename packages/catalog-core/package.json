@@ -5,6 +5,7 @@
   "type": "module",
   "exports": "./src/index.ts",
   "dependencies": {
-    "@clube/catalog-contracts": "*"
+    "@clube/catalog-contracts": "*",
+    "@clube/catalog-sources": "*"
   }
 }
