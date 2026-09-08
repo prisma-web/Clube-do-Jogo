@@ -3,6 +3,8 @@ import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 export default function Security() {
   const [password, setPassword] = useState("");
+  const [nonce, setNonce] = useState("");
+  const [needsReauthentication, setNeedsReauthentication] = useState(false);
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -55,6 +57,18 @@ export default function Security() {
     setBusy(true);
     try {
       const { error } = await action();
+      if (
+        error &&
+        typeof error === "object" &&
+        "code" in error &&
+        error.code === "reauthentication_needed"
+      ) {
+        setNeedsReauthentication(true);
+        setMessage(
+          "Por segurança, solicite o código enviado ao seu e-mail e confirme a alteração.",
+        );
+        return;
+      }
       if (!error) {
         setRevision((v) => v + 1);
         setTotp(null);
@@ -77,10 +91,18 @@ export default function Security() {
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          void perform(
-            () => db.auth.updateUser({ password }),
-            "Senha alterada.",
-          );
+          void perform(async () => {
+            const result = await db.auth.updateUser({
+              password,
+              ...(nonce ? { nonce } : {}),
+            });
+            if (!result.error) {
+              setPassword("");
+              setNonce("");
+              setNeedsReauthentication(false);
+            }
+            return result;
+          }, "Senha alterada.");
         }}
         className="space-y-3"
       >
@@ -96,6 +118,35 @@ export default function Security() {
             className="mt-2 block w-full rounded-lg bg-white/5 p-3"
           />
         </label>
+        {needsReauthentication && (
+          <div className="space-y-3">
+            <button
+              type="button"
+              disabled={busy}
+              className="rounded-lg border border-white/20 px-4 py-3"
+              onClick={() =>
+                void perform(
+                  () => db.auth.reauthenticate(),
+                  "Código enviado para o contato confirmado da conta.",
+                )
+              }
+            >
+              Enviar código de segurança
+            </button>
+            <label className="block">
+              Código de segurança
+              <input
+                required
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                pattern="[0-9]{6,10}"
+                value={nonce}
+                onChange={(event) => setNonce(event.target.value)}
+                className="mt-2 block w-full rounded-lg bg-white/5 p-3"
+              />
+            </label>
+          </div>
+        )}
         <button disabled={busy} className="rounded-lg bg-violet-600 px-4 py-3">
           Alterar senha
         </button>

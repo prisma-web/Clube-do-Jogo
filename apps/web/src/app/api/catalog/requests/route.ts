@@ -1,6 +1,26 @@
 import { catalog, catalogDatabase } from "@/lib/catalog";
 import { uuidPattern } from "@clube/catalog-contracts";
 export async function GET(request: Request) {
+  const id = new URL(request.url).searchParams.get("id");
+  if (id) {
+    if (!uuidPattern.test(id))
+      return Response.json({ error: "Jogo inválido." }, { status: 400 });
+    try {
+      const { rows } = await catalogDatabase().query(
+        "SELECT i.id,i.title,CASE WHEN p.id IS NOT NULL THEN 'published' ELSE coalesce(j.state,'queued') END AS state FROM catalog_index i LEFT JOIN catalog_jobs j ON j.game_id=i.id LEFT JOIN published_games p ON p.id=i.id WHERE i.id=$1",
+        [id],
+      );
+      return Response.json(rows[0] || { error: "Jogo não permitido." }, {
+        status: rows.length ? 200 : 404,
+        headers: { "Cache-Control": "no-store" },
+      });
+    } catch {
+      return Response.json(
+        { error: "Catálogo indisponível." },
+        { status: 503 },
+      );
+    }
+  }
   const q = new URL(request.url).searchParams.get("q")?.trim() || "";
   if (q.length < 2 || q.length > 120) return Response.json([]);
   try {

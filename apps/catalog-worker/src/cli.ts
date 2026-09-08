@@ -53,6 +53,24 @@ try {
         "utf8",
       ),
     );
+    await db.query(
+      await readFile(
+        new URL(
+          "../../../infra/catalog-db/005_app_permissions.sql",
+          import.meta.url,
+        ),
+        "utf8",
+      ),
+    );
+    await db.query(
+      await readFile(
+        new URL(
+          "../../../infra/catalog-db/006_publisher_permissions.sql",
+          import.meta.url,
+        ),
+        "utf8",
+      ),
+    );
   } else if (command === "seed") {
     if (pilot.length !== 100)
       throw new Error(`Expected 100 games, received ${pilot.length}`);
@@ -85,7 +103,7 @@ try {
     SELECT j.id FROM catalog_jobs j JOIN catalog_index i ON i.id=j.game_id
     WHERE ((j.state IN ('queued','retryable_failure') AND j.available_at<=now()) OR
       (j.state IN ('researching','candidate_ready','reviewing') AND j.lease_until<now())) AND j.attempts<5
-    ORDER BY i.priority + ln(1+i.demand)*20 DESC,j.available_at,j.id FOR UPDATE OF j SKIP LOCKED LIMIT 1)
+    ORDER BY i.priority + ln(1+i.demand)*20 + greatest(0,least(100,i.popularity))/5 DESC,j.available_at,j.id FOR UPDATE OF j SKIP LOCKED LIMIT 1)
     UPDATE catalog_jobs SET state='researching', attempts=attempts+1, lease_owner=$1,
       lease_until=now()+interval '15 minutes' FROM next WHERE catalog_jobs.id=next.id RETURNING catalog_jobs.*`,
         [owner],
@@ -181,6 +199,7 @@ try {
             error: message,
           }),
         );
+        if (message === "capacity_exhausted") process.exitCode = 75;
         if (message === "capacity_exhausted" || shutdown.signal.aborted) break;
       } finally {
         clearInterval(heartbeat);

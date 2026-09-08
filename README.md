@@ -34,6 +34,11 @@ específicas de participantes de produção.
 npm test
 npm run test:db
 npm run test:api
+npm run test:worker
+npm run test:media
+npm run test:portability
+npm run test:billing
+npm run test:e2e
 npm run typecheck
 npm run lint
 npm run build
@@ -57,6 +62,11 @@ node --experimental-strip-types infra/catalog-db/backup-local.ts
 CLI, sem API key. Candidatos precisam de evidência, limiar de confiança e revisão independente.
 `catalog:publish` só aceita a revisão mais recente aprovada. Modelos podem discordar ou errar;
 lacunas continuam vazias. Mídia requer manifesto de direitos e verificação dos bytes no storage.
+
+O piloto de 100 fichas básicas já está preservado em `data/catalog/pilot-20260908.jsonl.gz`;
+consulte o README dessa pasta antes de restaurar. `catalog:index` adiciona/prioriza identidades e
+solicita atualização sem remover fichas existentes. Os testes adicionais exigem os ambientes locais
+descritos em [operação](docs/operations.md); o teste de e-mail usa somente o Mailpit local.
 
 O ranking padrão é `Jogaria = +1`, `Não = -1`, com empates densos. A fórmula anterior permanece
 isolada em `apps/web/src/lib/ranking.ts`, ativável por `NEXT_PUBLIC_RANKING_FORMULA=legacy`.

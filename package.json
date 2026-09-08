@@ -19,8 +19,11 @@
     "test:load": "node --experimental-strip-types infra/app-db/test-load-local.ts",
     "test:worker": "node --experimental-strip-types infra/catalog-db/test-worker-local.ts",
     "test:portability": "node --experimental-strip-types infra/catalog-db/test-portability-local.ts",
+    "test:media": "node --experimental-strip-types infra/catalog-db/test-media-local.ts",
+    "test:billing": "node --experimental-strip-types infra/app-db/test-billing-http-local.ts",
     "db:local": "node --experimental-strip-types infra/app-db/bootstrap-local.ts",
-    "catalog:publish": "node --experimental-strip-types apps/catalog-worker/src/publish-approved.ts"
+    "catalog:publish": "node --experimental-strip-types apps/catalog-worker/src/publish-approved.ts",
+    "catalog:index": "node --experimental-strip-types apps/catalog-worker/src/index-admin.ts"
   },
   "overrides": {
     "postcss": "^8.5.20",

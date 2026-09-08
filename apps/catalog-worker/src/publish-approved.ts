@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { database } from "./db.ts";
-const db = database();
+const db = database("publisher");
 try {
   const { rows } = await db.query(
     `SELECT c.id FROM catalog_jobs j CROSS JOIN LATERAL(SELECT id,review FROM catalog_candidates WHERE job_id=j.id ORDER BY created_at DESC LIMIT 1)c WHERE j.state='manual_review' AND c.review->>'approved'='true'`,

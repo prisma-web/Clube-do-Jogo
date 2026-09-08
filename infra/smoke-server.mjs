@@ -12,7 +12,11 @@ const child = spawn(
   ],
   { stdio: "inherit", shell: false },
 );
-const stop = () => child.kill("SIGTERM");
+let stopping = false;
+const stop = () => {
+  stopping = true;
+  child.kill("SIGTERM");
+};
 process.once("SIGTERM", stop);
 process.once("SIGINT", stop);
 child.once("error", () => {
@@ -21,5 +25,5 @@ child.once("error", () => {
 child.once("close", (code) => {
   process.removeListener("SIGTERM", stop);
   process.removeListener("SIGINT", stop);
-  process.exitCode = code ?? 0;
+  process.exitCode = stopping ? 0 : (code ?? 0);
 });

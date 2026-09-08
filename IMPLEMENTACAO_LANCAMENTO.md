@@ -32,21 +32,92 @@ operações externas ficam para a entrega final. Nenhuma operação sobre produ�
 - Catálogo local: 10.484.759 bytes em 04:13 UTC, sem mídia; não extrapolar esse custo fixo de um banco
   pequeno como preço por jogo em escala. Candidatos coletados entre 01:57 e 04:11 UTC; não foi
   medida a cobrança/capacidade efetiva da conta CLI. Nenhuma compra de capacidade foi realizada.
-- Checkpoint de testes: 19 unitários, typecheck e lint passaram; SQL cobre presentes de R$ 3,
+- Checkpoint de testes: 22 testes de regras/contratos, typecheck e lint passaram; SQL cobre presentes de R$ 3,
   saída do comprador, chargeback, extensão premium e tolerância configurável. API real local
   verificou revogação imediata de JWT após logout consultando o registro de sessões.
 - E2E funcional passou com dois clubes, convite através do login, backlog pessoal invariável,
   exportação própria e troca de conta no mesmo navegador sem dados residuais. Validação de seis
   temas em 375/1280 px e Axe passou na tela de clubes; isso não homologa todas as telas.
 - Carga sintética local: entrada concorrente respeitou 10/50 membros; 50 leituras simultâneas
-  tiveram p50 507 ms, p95 799 ms e máximo 824 ms; dez clubes independentes permaneceram isolados.
+  tiveram p50 341 ms, p95 480 ms e máximo 494 ms na rodada mais recente; dez clubes independentes permaneceram isolados.
   Não é teste de capacidade de produção nem SLO contratado.
 - Worker interrompido por SIGTERM libera lease para retry imediato; credencial de pesquisa não
   lê/publica fichas nem mídia. Teste usa CLI inerte e banco novo, sem request ao provedor.
 - Transporte S3 testado no protocolo HTTP com assinatura e hashes entre dois buckets de fixture;
   homologação entre provedores cloud reais ainda não ocorreu.
+- Teste completo de mídia local passou: upload com hash, publicação, preview sem mutação, retirada,
+  retry sem versões duplicadas, atualização da projeção legada preservando seu backlog e recusa de
+  reupload. CDN tem contrato de webhook preparado, ainda sem provedor real homologado.
+- Webhook HTTP local passou com assinatura, adulteração recusada, duplicidade concorrente,
+  reembolso e recompra. Evento tardio de compra antiga não desativa licença nova. Stripe real,
+  checkout externo e regras de reembolso parcial continuam sujeitos à homologação/política.
+- Piloto portátil preservado também em `data/catalog/pilot-20260908.jsonl.gz` (131 KB), sem
+  dados pessoais. Não confundir snapshot de código com backup operacional contínuo.
+- Auditoria do piloto encontrou metadados de execução autodeclarados nas primeiras rodadas:
+  126/133 candidatos e 95/100 fichas publicadas declaram `gpt-5`/`GPT-5`, sem confirmação do
+  controlador. O worker foi corrigido para registrar modelo configurado/ingestão real. Os registros
+  históricos foram preservados e rotulados no README do snapshot; não fundamentam custos ou
+  reprodutibilidade. Isso não equivale a correção retroativa nem auditoria humana de todas as fichas.
 - Nada aplicado no projeto Supabase vinculado/live; nenhum pagamento, push ou deploy externo acionado.
-- Estado geral: implementação e homologação locais em andamento, NÃO conclusão do plano inteiro.
+- E2E adicional passou com confirmação de e-mail preservando `next`, recuperação em navegador
+  desautenticado, troca de senha, exigência de nonce em sessão com 25h e login com a nova senha.
+  Mensagens ficam no Mailpit local. OAuth externo e CAPTCHA real não foram homologados.
+- Ciclos foram verificados nas duas transições de horário de verão de Nova York: sete dias de
+  calendário correspondem a 167/169 horas, sem alterar artificialmente a hora local de término.
+- Métricas diárias agregadas contam contas, clubes, entradas, votos e compras, sem IDs/IPs/conteúdo.
+  Não são usuários únicos ou funil por coorte. Consultas operacionais e alertas não têm dashboard cloud.
+- Reembolso parcial assinado entra em fila privada idempotente de revisão, sem revogar o presente
+  inteiro por inferência. A política e a resolução operacional final continuam pendentes.
+- Pesquisa e publicação têm daemons/roles separados sob Harbor; aprovação limpa pode chegar ao
+  aplicativo sem execução manual por lote. O publicador não pesquisa e o pesquisador não publica.
+  Credenciais dedicadas não-superuser e agenda/uptime fora desta máquina ainda exigem deploy.
+- A busca acompanha o estado do jogo solicitado e atualiza resultados após publicação, sem
+  reenviar o job automaticamente em falhas de rede. Atualizações ficam suspensas na aba oculta.
+- Estado geral: entrega local consolidada; NÃO é conclusão do plano inteiro nem liberação para
+  marketing. As entradas e homologações externas abaixo continuam bloqueadoras do lançamento.
+- Verificação final: cinco E2E passaram juntos; build compilado, lint/typecheck, testes SQL/API,
+  worker, mídia, portabilidade e webhook HTTP passaram. Auditoria npm de dependências de produção:
+  zero vulnerabilidades reportadas nesta execução. CI foi configurado, não executado no GitHub.
+
+</details>
+
+<details><summary>Entradas necessárias do responsável para liberar os pontos externos</summary>
+
+1. **Regras comerciais:** confirmar 10 membros gratuitos incluindo o criador (ou 8), preço premium,
+   períodos de 1/3/6/12 meses, duração da tolerância e ações permitidas quando o clube excede limites.
+   Temas permanecem na decisão já aprovada: R$ 3 por licença do clube. Aprovar reembolso integral,
+   parcial e chargeback; a integração preparada usa Stripe, ainda sem homologação real.
+2. **Regras de uso:** confirmar ciclos de 30 dias por padrão, faixa 7–90, transição manual/fuso,
+   quem pode convidar e biblioteca privada por padrão. Confirmar se “imagens locais” proíbe a
+   sincronização base64 legada ou apenas adia Supabase Storage. Nenhuma imagem foi migrada para cloud.
+3. **Infraestrutura:** escolher região/host do app, PostgreSQL do catálogo separado e storage
+   S3-compatible, orçamento e limites. Supabase + R2 continua uma direção, não uma contratação.
+   Criar logins restritos, buckets separados público/privado, retenção/backup externo, restauração
+   em staging, monitoramento e agenda dos workers. Revalidar preços antes de contratar.
+4. **Conta e comunicação:** domínio canônico HTTPS, SMTP/transacional, URLs permitidas de callback,
+   credenciais Google/Discord, CAPTCHA e VAPID. Configurar tudo em staging e homologar; o callback
+   local foi testado, mas isso não comprova configuração de serviços externos.
+5. **Catálogo/mídia:** aprovar fontes e precedência, campos mínimos, confiança/encaminhamento humano,
+   política de atualização, limites de disco/microbatch e SLO enquanto o worker estiver offline.
+   Providenciar/verificar base de uso de capas/screenshots/vídeos, atribuição e canal de takedown.
+   O piloto tem lacunas explícitas e metadados de execução legados não verificados; não prometer
+   equivalência de cobertura ou SLA com IGDB/RAWG. A rotina de curadoria permite adicionar IDs à
+   lista, priorizar e atualizar sem abrir pesquisas arbitrárias ao público.
+6. **Privacidade e responsabilidade:** identificar responsável/canal de suporte, público/faixa
+   etária, retenção, exclusão/anônimização, obrigações financeiras e textos finais de termos e
+   privacidade. O app registra solicitação de exclusão e exporta dados; exclusão irreversível não
+   será executada sem política aprovada. As páginas legais atuais são minutas.
+7. **Produção existente:** autorizar uma etapa separada para inventário remoto, backup restaurado,
+   reconciliação de migrations/IDs/mídias antigas, escolha do owner legado e ensaio sobre cópia
+   representativa. Só depois aplicar migrações progressivas, comparar contagens e liberar tráfego.
+   Não restaurar o piloto sobre o banco social nem executar os bootstraps locais no projeto live.
+8. **Beta e lançamento:** disponibilizar grupos reais para homologação, aprovar SLO/cobertura e
+   experiência visual, configurar suporte/alertas, exercitar incidentes e rollback em staging e
+   aprovar materiais de marketing. AdSense continua fora do lançamento inicial.
+
+Nenhum desses itens autoriza automaticamente contratar serviços, enviar mensagens externas, cobrar,
+alterar produção ou publicar a branch. Recebidas as decisões/configurações, a continuação é:
+staging → homologação de integrações/recuperação → migração reconciliada → beta → lançamento.
 
 </details>
 

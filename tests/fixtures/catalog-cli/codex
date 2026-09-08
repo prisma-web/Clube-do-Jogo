@@ -2,5 +2,6 @@
 // Deliberately inert CLI boundary fixture: never contacts a model/provider.
 if (process.env.CATALOG_DATABASE_URL || process.env.APP_DATABASE_URL || process.env.SUPABASE_SERVICE_ROLE_KEY) process.exit(9);
 process.stdin.resume();
+let prompt='';process.stdin.on('data',chunk=>prompt+=chunk);process.stdin.on('end',()=>{if(prompt.includes('Capacity boundary fixture')){process.stderr.write('quota exceeded');process.exit(1);}});
 process.once('SIGTERM', () => process.exit(0));
 setTimeout(() => process.exit(8), 60_000);

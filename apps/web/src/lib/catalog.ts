@@ -7,6 +7,7 @@ export function catalogDatabase() {
   if (!process.env.CATALOG_DATABASE_URL) throw new Error("Catalog unavailable");
   return (pool ||= new pg.Pool({
     connectionString: process.env.CATALOG_DATABASE_URL,
+    options: "-c role=catalog_app",
     max: 4,
     connectionTimeoutMillis: 5000,
     statement_timeout: 5000,

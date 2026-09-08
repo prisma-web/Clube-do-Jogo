@@ -273,7 +273,9 @@ export default function AllGamesPage() {
 
   return (
     <div className="mx-auto max-w-5xl animate-fade-in">
-      {!isDemo && <CatalogPending query={search} />}
+      {!isDemo && (
+        <CatalogPending query={search} onPublished={catalog.refresh} />
+      )}
       <div className="mb-5 flex items-center justify-between gap-3">
         <h1 className="text-2xl font-black tracking-tight sm:text-3xl">
           Todos os jogos

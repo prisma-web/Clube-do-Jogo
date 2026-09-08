@@ -4,7 +4,7 @@ import {
   isApprovedReview,
 } from "../../../packages/catalog-core/src/index.ts";
 import { approvedHosts } from "../../../packages/catalog-sources/src/index.ts";
-const db = database();
+const db = database("publisher");
 const client = await db.connect();
 try {
   await client.query("BEGIN");
@@ -28,6 +28,9 @@ try {
     if (!base || !url.startsWith(`${base}/`))
       throw Error("Media must use the configured owned origin");
     const key = url.slice(base.length + 1);
+    await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [
+      key,
+    ]);
     const {
       rows: [manifest],
     } = await client.query(

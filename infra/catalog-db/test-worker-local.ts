@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
 import { spawn } from "node:child_process";
 import { resolve } from "node:path";
 import pg from "pg";
@@ -19,12 +18,12 @@ const env = {
   SUPABASE_SERVICE_ROLE_KEY: "must-not-reach-child",
   PATH: resolve("tests/fixtures/catalog-cli") + ":" + process.env.PATH,
 };
-const run = (args: string[]) => {
+const run = (args: string[], script: "cli" | "index-admin" = "cli") => {
   const child = spawn(
     process.execPath,
     [
       "--experimental-strip-types",
-      resolve("apps/catalog-worker/src/cli.ts"),
+      resolve(`apps/catalog-worker/src/${script}.ts`),
       ...args,
     ],
     { env, stdio: ["ignore", "pipe", "pipe"] },
@@ -42,17 +41,46 @@ const run = (args: string[]) => {
 };
 try {
   assert.equal((await run(["migrate"]).done).code, 0);
-  const id = randomUUID();
-  await db.query("INSERT INTO catalog_index(id,title) VALUES($1,$2)", [
-    id,
-    "Worker boundary fixture",
-  ]);
-  await db.query("INSERT INTO catalog_jobs(game_id) VALUES($1)", [id]);
+  assert.equal(
+    (await run(["add", "Worker boundary fixture", "50"], "index-admin").done)
+      .code,
+    0,
+  );
+  assert.notEqual(
+    (await run(["add", "Worker boundary fixture"], "index-admin").done).code,
+    0,
+  );
+  const id = (await db.query("SELECT id FROM catalog_index")).rows[0].id;
+  assert.equal(
+    (await run(["prioritize", id, "80", "60"], "index-admin").done).code,
+    0,
+  );
+  assert.equal(
+    Number(
+      (await db.query("SELECT popularity FROM catalog_index WHERE id=$1", [id]))
+        .rows[0].popularity,
+    ),
+    60,
+  );
   await db.query("SET ROLE catalog_researcher");
   for (const sql of [
     "SELECT * FROM published_games",
     "INSERT INTO catalog_index(id,title) VALUES(gen_random_uuid(),'forbidden')",
     "SELECT * FROM media_manifests",
+  ])
+    await assert.rejects(db.query(sql), { code: "42501" });
+  await db.query("RESET ROLE");
+  await db.query("SET ROLE catalog_app");
+  await db.query("SELECT payload FROM published_games");
+  await db.query("UPDATE catalog_index SET demand=demand+1 WHERE id=$1", [id]);
+  await db.query(
+    "INSERT INTO catalog_jobs(game_id) VALUES($1) ON CONFLICT(game_id) DO NOTHING",
+    [id],
+  );
+  for (const sql of [
+    "SELECT * FROM catalog_candidates",
+    "UPDATE catalog_index SET priority=999",
+    "UPDATE published_games SET revision=999",
   ])
     await assert.rejects(db.query(sql), { code: "42501" });
   await db.query("RESET ROLE");
@@ -72,6 +100,11 @@ try {
     await new Promise((r) => setTimeout(r, 50));
   }
   assert.ok(leased, "Worker must claim before interruption");
+  assert.notEqual(
+    (await run(["refresh", id], "index-admin").done).code,
+    0,
+    "Operator must not take over a live lease",
+  );
   worker.child.kill("SIGTERM");
   const result = await worker.done;
   assert.equal(result.code, 0, result.output);
@@ -87,6 +120,24 @@ try {
     0,
   );
   assert.ok(new Date(job.available_at).getTime() <= Date.now());
+  assert.equal((await run(["refresh", id], "index-admin").done).code, 0);
+  assert.equal(
+    (await db.query("SELECT state FROM catalog_jobs WHERE game_id=$1", [id]))
+      .rows[0].state,
+    "queued",
+  );
+  assert.equal(
+    (
+      await run(["add", "Capacity boundary fixture", "1000"], "index-admin")
+        .done
+    ).code,
+    0,
+  );
+  assert.equal(
+    (await run(["run", "1"]).done).code,
+    75,
+    "Capacity exhaustion must signal daemon-wide backoff",
+  );
   console.log(
     JSON.stringify({
       event: "worker_recovery_verified",

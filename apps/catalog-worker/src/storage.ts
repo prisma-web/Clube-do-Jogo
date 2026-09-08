@@ -49,6 +49,8 @@ export function s3Storage(
           Key: key,
           Body: body,
           ContentType: mime,
+          // Revalidate at origin; long-lived immutable caches obstruct rights takedowns.
+          CacheControl: "public, max-age=0, must-revalidate",
           Metadata: metadata,
         }),
         { abortSignal: AbortSignal.timeout(60000) },

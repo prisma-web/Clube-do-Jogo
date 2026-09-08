@@ -181,6 +181,28 @@ try {
     ).rows[0].active_theme,
     "original",
   );
+  await db.query(
+    "UPDATE club_settings SET timezone='America/New_York',cycle_days=7 WHERE club_id=$1",
+    [club.id],
+  );
+  for (const [month, start, hours] of [
+    ["2026-03", "2026-03-07T12:00:00-05:00", 167],
+    ["2026-10", "2026-10-31T12:00:00-04:00", 169],
+  ] as const) {
+    const scheduled = await db.query(
+      "INSERT INTO club_cycles(club_id,month,status,started_at) VALUES($1,$2,'closed',$3) RETURNING extract(epoch FROM ends_at-started_at)/3600 AS hours",
+      [club.id, month, start],
+    );
+    assert.equal(
+      Number(scheduled.rows[0].hours),
+      hours,
+      "Cycle uses calendar days in the configured timezone across DST",
+    );
+  }
+  await db.query(
+    "UPDATE club_settings SET timezone='America/Fortaleza',cycle_days=30 WHERE club_id=$1",
+    [club.id],
+  );
   const {
     rows: [extended],
   } = await db.query(
@@ -247,6 +269,17 @@ try {
   console.log(
     "PASS: migrations, RLS, catalog write denial, webhook idempotency/refund ordering, R$3 gifts surviving buyer departure, disputes, premium extension and configurable grace",
   );
+  assert.ok(
+    Number(
+      (
+        await db.query(
+          "SELECT count FROM product_daily_metrics WHERE event='club_created'",
+        )
+      ).rows[0]?.count,
+    ) > 0,
+  );
+  await db.query("SET LOCAL ROLE authenticated");
+  await denied("SELECT * FROM product_daily_metrics");
 } finally {
   await db.query("ROLLBACK");
   await db.end();

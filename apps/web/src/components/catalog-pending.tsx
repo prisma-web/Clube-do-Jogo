@@ -1,11 +1,59 @@
 "use client";
 import { useEffect, useState } from "react";
-export function CatalogPending({ query }: { query: string }) {
+export function CatalogPending({
+  query,
+  onPublished,
+}: {
+  query: string;
+  onPublished: () => unknown;
+}) {
   const [items, setItems] = useState<
     { id: string; title: string; state: string }[]
   >([]);
   const [busy, setBusy] = useState("");
   const [message, setMessage] = useState("");
+  const [requested, setRequested] = useState<{
+    id: string;
+    query: string;
+  } | null>(null);
+  const [loadedQuery, setLoadedQuery] = useState("");
+  useEffect(() => {
+    if (!requested || requested.query !== query) return;
+    const abort = new AbortController();
+    async function poll() {
+      if (document.visibilityState === "hidden") return;
+      try {
+        const response = await fetch(
+          `/api/catalog/requests?id=${requested!.id}`,
+          { signal: abort.signal },
+        );
+        if (!response.ok) return;
+        const result = await response.json();
+        if (abort.signal.aborted) return;
+        if (result.state === "published") {
+          setMessage("Ficha publicada. A busca foi atualizada.");
+          setRequested(null);
+          setItems((previous) =>
+            previous.filter((item) => item.id !== result.id),
+          );
+          void onPublished();
+        } else if (result.state === "manual_review")
+          setMessage("A ficha está em revisão antes de ser publicada.");
+        else if (["researching", "reviewing"].includes(result.state))
+          setMessage(
+            "Pesquisa e revisão em andamento. Você pode continuar usando o app.",
+          );
+      } catch {
+        /* Offline or unmount: preserve the server-side job; never resubmit automatically. */
+      }
+    }
+    void poll();
+    const timer = setInterval(() => void poll(), 15000);
+    return () => {
+      abort.abort();
+      clearInterval(timer);
+    };
+  }, [requested, query, onPublished]);
   useEffect(() => {
     const abort = new AbortController();
     if (query.length >= 2)
@@ -13,11 +61,16 @@ export function CatalogPending({ query }: { query: string }) {
         signal: abort.signal,
       })
         .then((r) => (r.ok ? r.json() : []))
-        .then(setItems)
+        .then((data) => {
+          if (!abort.signal.aborted) {
+            setItems(data);
+            setLoadedQuery(query);
+          }
+        })
         .catch(() => {});
     return () => abort.abort();
   }, [query]);
-  if (query.length < 2 || !items.length) return null;
+  if (query.length < 2 || loadedQuery !== query || !items.length) return null;
   return (
     <section className="my-6 rounded-xl border border-white/15 p-4">
       <h2 className="font-bold">Ainda em catalogação</h2>
@@ -40,6 +93,7 @@ export function CatalogPending({ query }: { query: string }) {
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({ id: item.id }),
                   });
+                  if (r.ok) setRequested({ id: item.id, query });
                   setMessage(
                     r.ok
                       ? "Solicitação registrada. O processamento continua em segundo plano."

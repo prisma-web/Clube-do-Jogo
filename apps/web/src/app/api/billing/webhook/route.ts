@@ -78,6 +78,46 @@ export async function POST(request: Request) {
     )
   )
     return Response.json({ error: "Invalid order metadata" }, { status: 400 });
+  if (
+    event.type === "charge.refunded" &&
+    (object.refunded !== true || object.amount_refunded !== amount)
+  ) {
+    if (
+      !Number.isSafeInteger(object.amount_refunded) ||
+      object.amount_refunded <= 0 ||
+      object.amount_refunded > amount
+    )
+      return Response.json({ error: "Invalid refund amount" }, { status: 400 });
+    const { data: order, error: orderError } = await admin
+      .from("checkout_orders")
+      .select("amount_cents")
+      .eq("id", orderId)
+      .single();
+    if (orderError)
+      return Response.json({ error: "Order unavailable" }, { status: 503 });
+    if (order.amount_cents !== amount)
+      return Response.json({ error: "Order amount mismatch" }, { status: 400 });
+    // A partial refund is not permission to revoke the entire gift; policy requires operator review.
+    const { error } = await admin.from("billing_manual_reviews").upsert(
+      {
+        event_id: event.id,
+        order_id: orderId,
+        reason: "partial_refund",
+        payload: {
+          amount_cents: amount,
+          refunded_cents: object.amount_refunded,
+          currency: "brl",
+        },
+      },
+      { onConflict: "event_id", ignoreDuplicates: true },
+    );
+    return Response.json(
+      error
+        ? { error: "Review queue unavailable" }
+        : { received: true, manualReview: true },
+      { status: error ? 503 : 200 },
+    );
+  }
   const { error } = await admin.rpc("fulfill_order", {
     event_id: event.id,
     target_order: orderId,

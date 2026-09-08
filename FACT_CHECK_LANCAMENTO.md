@@ -4,7 +4,7 @@
 > documentação definitiva de arquitetura, produto, privacidade ou operação.
 
 - Atualizado em: 2026-09-08
-- Estado: implementação local em andamento na branch `feat/public-platform-monorepo`; evidências e pendências em `IMPLEMENTACAO_LANCAMENTO.md`
+- Estado: entrega local consolidada na branch `feat/public-platform-monorepo`; lançamento/homologações externas pendentes, detalhados em `IMPLEMENTACAO_LANCAMENTO.md`
 - Regra de uso: nenhum item pendente pode ser tratado como decisão implícita
 - Regra de dados: o Supabase existente é produção e todos os dados atuais devem ser preservados
 
@@ -35,7 +35,7 @@ Os checks marcados abaixo referem-se somente à homologação local indicada no 
 
 </details>
 
-## 1. Objetivo do produto
+<details><summary>1. Objetivo do produto</summary>
 
 O Clube do Jogo deve deixar de ser um único clube privado e se tornar um produto público
 mobile-first/PWA em que uma conta pode:
@@ -55,7 +55,9 @@ Existem dois contextos que nunca devem ser confundidos:
 O backlog pessoal é global à conta. Trocar de clube não troca, duplica, esconde nem
 reclassifica o backlog do usuário.
 
-## 2. Decisões de produto confirmadas
+</details>
+
+<details><summary>2. Decisões de produto confirmadas</summary>
 
 ### 2.1 Clubes e membros
 
@@ -160,7 +162,9 @@ O trabalho não termina no nome:
   2. manter exatamente o comportamento atual, incluindo base64 sincronizado no Postgres.
 - Até essa decisão, não ampliar o uso de base64 nem criar nova migração para Storage.
 
-## 3. Navegação e separação de contexto
+</details>
+
+<details><summary>3. Navegação e separação de contexto</summary>
 
 Estrutura-alvo:
 
@@ -200,7 +204,9 @@ Separação do backlog:
   pessoais que a política de visibilidade permitir.
 - Uma pessoa presente em dois clubes não pode expor em A a atividade privada ou pertencente a B.
 
-## 4. Modelo de dados mínimo
+</details>
+
+<details><summary>4. Modelo de dados mínimo</summary>
 
 ### 4.1 Globais/pessoais
 
@@ -235,7 +241,9 @@ Separação do backlog:
 A aplicação deve consultar capabilities/entitlements (`max_members`, `max_votes_per_member`,
 `ads_disabled` etc.), e não espalhar verificações `plan === 'premium'` pelo frontend.
 
-## 5. Isolamento, autorização e segurança
+</details>
+
+<details><summary>5. Isolamento, autorização e segurança</summary>
 
 Regras obrigatórias de RLS:
 
@@ -266,7 +274,9 @@ Problemas atuais que precisam ser eliminados:
 - queries e caches sem `club_id`;
 - falta de rate limit nos endpoints de busca, convite, comentário e push.
 
-## 6. Autenticação e contas
+</details>
+
+<details><summary>6. Autenticação e contas</summary>
 
 - Definir domínio canônico de produção em `NEXT_PUBLIC_SITE_URL`.
 - Configurar `Site URL`, allowlist de redirect e templates no Supabase.
@@ -282,7 +292,9 @@ Problemas atuais que precisam ser eliminados:
 - Aplicar política de senha superior ao mínimo atual de 6 caracteres.
 - Não mostrar erros internos/brutos do provedor para o usuário.
 
-## 7. Cobrança e fulfillment
+</details>
+
+<details><summary>7. Cobrança e fulfillment</summary>
 
 - Checkout deve ser criado no servidor para usuário autenticado.
 - O servidor valida que o comprador é membro do clube escolhido.
@@ -296,7 +308,9 @@ Problemas atuais que precisam ser eliminados:
 - Avaliar se compra avulsa de R$ 3,00 é economicamente viável após taxa fixa/percentual do meio de
   pagamento; bundles de créditos podem ser usados se necessário, sem mudar o preço nominal do tema.
 
-## 8. Provedor de dados de jogos — fatos verificados
+</details>
+
+<details><summary>8. Provedor de dados de jogos — fatos verificados</summary>
 
 Verificado em 2026-08-15. Preços e termos podem mudar e devem ser reconfirmados antes do contrato.
 
@@ -531,7 +545,9 @@ MobyGames Bronze (US$ 99,99/mês) ainda exigiriam banco/cache/mídia e custariam
 inicial estimada. O maior custo do catálogo próprio será engenharia, direitos e curadoria, não manter
 dezenas de GB de metadados online.
 
-## 9. Migração segura da produção
+</details>
+
+<details><summary>9. Migração segura da produção</summary>
 
 - Não resetar, truncar, recriar ou reseedar o banco de produção.
 - O histórico remoto reconhece atualmente apenas a migration `20260801150000`; os scripts SQL
@@ -549,7 +565,9 @@ dezenas de GB de metadados online.
   cada etapa.
 - Remover estruturas antigas somente em migration posterior e após janela de observação.
 
-## 10. Operação, privacidade e marketing
+</details>
+
+<details><summary>10. Operação, privacidade e marketing</summary>
 
 - Site público com proposta clara, screenshots reais, criação de clube, pricing, FAQ e suporte.
 - Funil mínimo: visita → conta → clube criado/aceito → convite → primeiro voto → primeiro ciclo → compra.
@@ -570,17 +588,19 @@ dezenas de GB de metadados online.
   espaço temporário local, divergências por fonte e tempo até publicação.
 - Definir retenção e remoção de evidências/mídias, processo de takedown e revalidação de fontes.
 
-## 11. Testes de aceitação obrigatórios
+</details>
+
+<details><summary>11. Testes de aceitação obrigatórios</summary>
 
 ### Multi-clube e dados
 
-- [ ] Usuário cria dois clubes e alterna sem recarregar dados do clube anterior.
+- [x] Usuário cria dois clubes e alterna sem recarregar dados do clube anterior.
 - [ ] Link direto abre o clube correto ou solicita acesso sem vazar conteúdo.
 - [ ] Usuário de A não lê votos, membros, comentários, ciclos ou configurações de B.
 - [ ] Usuário membro de A e B vê somente o contexto selecionado.
 - [ ] Remoção de membership revoga leitura, realtime, push e ações imediatamente.
-- [ ] Admin de A não executa RPC administrativa em B.
-- [ ] Owner não pode deixar clube órfão sem transferir propriedade ou excluir conscientemente.
+- [x] Admin de A não executa RPC administrativa em B.
+- [x] Owner não pode deixar clube órfão sem transferir propriedade ou excluir conscientemente.
 
 ### Backlog pessoal
 
@@ -593,7 +613,7 @@ dezenas de GB de metadados online.
 ### Limites e premium
 
 - [x] Duas entradas simultâneas não ultrapassam o limite gratuito/premium.
-- [ ] Duas indicações simultâneas não ultrapassam 3/10.
+- [x] Duas indicações simultâneas não ultrapassam 3/10.
 - [ ] Admin não configura valor acima do entitlement vigente.
 - [ ] Compra premium duplicada por retry de webhook é aplicada uma única vez.
 - [ ] Compra adicional estende a data corretamente.
@@ -602,7 +622,7 @@ dezenas de GB de metadados online.
 
 ### Temas
 
-- [ ] Compra de R$ 3 concede licença ao clube correto apenas após webhook (concessão SQL testada; homologação HTTP/provedor pendente).
+- [x] Compra de R$ 3 concede licença ao clube correto apenas após webhook (SQL e HTTP assinado locais; provedor real ainda pendente).
 - [x] Tema permanece após saída do comprador.
 - [ ] Admin ativa tema; membro pode desativá-lo localmente.
 - [ ] Reembolso/chargeback revoga licença conforme política.
@@ -627,7 +647,7 @@ dezenas de GB de metadados online.
   notas, favoritos e progresso sem duplicação.
 - [ ] Shadow mode compara identidade, cobertura, busca e mídia sem alterar a resposta do usuário.
 - [ ] Depois do cutover, teste de rede bloqueia/falha diante de qualquer request de runtime à IGDB.
-- [ ] O app sobe e executa os fluxos críticos sem variável, credencial ou disponibilidade da IGDB.
+- [x] O app sobe e executa os fluxos críticos sem variável, credencial ou disponibilidade da IGDB.
 - [ ] Usuário não consegue executar pesquisa/agente para texto ou URL fora do `catalog_index`.
 - [ ] Buscas concorrentes pelo mesmo jogo geram um job e apenas aumentam sua prioridade/demanda.
 - [ ] Interrupção do worker libera o lease e o job volta à fila sem duplicar publicação (SIGTERM/retry verificados; crash abrupto/publicação concorrente ainda pendentes).
@@ -636,7 +656,7 @@ dezenas de GB de metadados online.
 - [ ] Campo publicado mantém proveniência, confiança, prompt/modelo e versão anterior auditáveis.
 - [ ] Registro fora do limiar vai para revisão humana e nunca é aprovado silenciosamente.
 - [ ] Mídia sem base de uso registrada não é armazenada nem publicada.
-- [ ] Upload só apaga o temporário local após confirmar tamanho/hash do objeto remoto.
+- [x] Upload só apaga o temporário local após confirmar tamanho/hash do objeto remoto.
 - [ ] Teto de disco local pausa coleta antes de esgotar a máquina.
 - [ ] Falha de R2/S3 ou Postgres preserva job/artefato e permite retry idempotente.
 - [x] `pg_dump` e export JSONL/Parquet restauram o catálogo em Postgres limpo (JSONL gzip; Parquet não adotado).
@@ -647,14 +667,16 @@ dezenas de GB de metadados online.
 ### Produção e regressão
 
 - [ ] Lint, typecheck e build passam em CI.
-- [ ] Testes unitários cobrem ranking, ciclos, entitlements e datas/timezones.
+- [x] Testes cobrem ranking/entitlements por unidade e ciclos/datas/timezones por integração SQL.
 - [ ] Testes de integração cobrem a matriz completa de RLS.
 - [ ] E2E cobre onboarding, convite, switcher, compra, reembolso e expiração.
 - [ ] Testes de carga cobrem 50 membros ativos e muitos clubes independentes.
 - [ ] Migração é testada sobre cópia/snapshot representativo sem perda de contagens.
 - [ ] PWA é testada em atualização, offline, logout e troca de conta.
 
-## 12. Plano de implementação por marcos
+</details>
+
+<details><summary>12. Plano de implementação por marcos</summary>
 
 O catálogo e o produto social podem avançar em paralelo depois da fundação do monorepo. Alterações no
 banco de produção continuam sequenciais, incrementais e com um responsável de integração. Cada marco
@@ -690,7 +712,9 @@ Ordem imediata de trabalho:
    para medir restore, upload, latência e custo.
 5. Não iniciar checkout/marketing aberto antes de M7 e das decisões legais, financeiras e de IP de M8.
 
-## 13. Pendências que bloqueiam especificação final
+</details>
+
+<details><summary>13. Pendências que bloqueiam especificação final</summary>
 
 - [ ] Definir limite gratuito: 8 ou 10 membros.
 - [ ] Confirmar que o criador conta no limite.
@@ -712,6 +736,8 @@ Ordem imediata de trabalho:
 - [ ] Definir política de reembolso de temas e premium.
 - [ ] Definir quem pode convidar: qualquer membro, apenas admins ou configuração por clube.
 - [ ] Definir visibilidade padrão da biblioteca pessoal para colegas do clube.
+
+</details>
 
 O produto só está pronto para marketing aberto quando todos os itens desta seção tiverem decisão
 explícita e todos os testes aplicáveis da seção anterior estiverem passando.

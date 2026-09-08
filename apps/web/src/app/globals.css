@@ -534,7 +534,7 @@ body,
 :root[data-theme='deluxe'] .game-month-cover { border: 1px solid rgb(223 193 111 / 36%) !important; box-shadow: 0 20px 42px rgb(0 0 0 / 65%) !important; }
 :root[data-theme='deluxe'] .danger-action { border-color: rgb(166 78 86 / 45%) !important; background: #251315 !important; color: #e9aab0 !important; }
 
-/* NieR: flat modular HUD, hard offsets, technical marks and almost no ornamental chrome. */
+/* Retro Tech: flat modular HUD, hard offsets, technical marks and minimal ornament. */
 :root[data-theme='retro-tech'] main :where(article, section[class*='border']) {
   border: 0 !important;
   border-radius: 0 !important;

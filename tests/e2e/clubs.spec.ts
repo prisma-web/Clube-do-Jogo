@@ -91,6 +91,20 @@ test("two clubs, invitation through login and personal backlog without IGDB", as
     .select("id")
     .eq("slug", slugs[0])
     .single();
+  await page.goto(`/c/${slugs[0]}/jogos/${game.id}`);
+  await page
+    .getByRole("button", { name: "Gerenciar jogo do clube", exact: true })
+    .click();
+  await page.getByRole("button", { name: /Definir jogo do ciclo/ }).click();
+  await page.getByRole("button", { name: "Confirmar", exact: true }).click();
+  await page.getByRole("button", { name: "Concluir", exact: true }).click();
+  const { data: activeCycle } = await admin
+    .from("club_cycles")
+    .select("game_id")
+    .eq("club_id", club!.id)
+    .eq("status", "active")
+    .single();
+  expect(activeCycle?.game_id).toBe(game.id);
   const invite = await page.evaluate(
     (id) =>
       fetch(`/api/clubs/${id}/invites`, { method: "POST" }).then((r) =>
@@ -107,10 +121,26 @@ test("two clubs, invitation through login and personal backlog without IGDB", as
   await expect(guestPage).toHaveURL(/\/convite\//);
   await guestPage.getByRole("button", { name: "Aceitar convite" }).click();
   await expect(guestPage).toHaveURL(new RegExp(`/c/${slugs[0]}/jogo-do-mes`));
+  await expect(
+    guestPage.getByRole("button", {
+      name: "Gerenciar jogo do clube",
+      exact: true,
+    }),
+  ).toHaveCount(0);
   await guestPage.goto(`/c/${slugs[1]}/jogo-do-mes`);
   await expect(
     guestPage.getByRole("heading", { name: "Clube indisponível" }),
   ).toBeVisible();
+  await guestPage.goto(`/c/${slugs[0]}/jogo-do-mes`);
+  const removed = await admin
+    .from("club_memberships")
+    .update({ status: "removed" })
+    .eq("club_id", club!.id)
+    .eq("user_id", guest.id);
+  if (removed.error) throw removed.error;
+  await expect(
+    guestPage.getByRole("heading", { name: "Clube indisponível" }),
+  ).toBeVisible({ timeout: 20000 });
   await context.close();
   const exported = await page.evaluate(() =>
     fetch("/api/account/export").then(async (r) => ({
@@ -195,4 +225,61 @@ test("all theme layouts and accessibility on mobile and desktop", async ({
     contentType: "application/json",
   });
   expect(failures).toEqual([]);
+});
+
+test("pending catalog request polls publication and refreshes discovery without resubmitting", async ({
+  page,
+}) => {
+  const owner = await account("e2e-catalog");
+  await page.goto("/entrar");
+  await login(page, owner.email);
+  await expect(page).toHaveURL(/\/clubes$/);
+  const games = await page.evaluate(() =>
+    fetch("/api/search?q=Hades").then((r) => r.json()),
+  );
+  const game = games[0];
+  expect(game.id).toBeTruthy();
+  let published = false,
+    polls = 0,
+    requests = 0;
+  await page.route("**/api/discover?**", async (route) =>
+    published
+      ? route.continue()
+      : route.fulfill({ json: { items: [], hasMore: false } }),
+  );
+  await page.route("**/api/catalog/requests**", async (route) => {
+    const request = route.request(),
+      url = new URL(request.url());
+    if (request.method() === "POST") {
+      requests++;
+      expect(request.postDataJSON()).toEqual({ id: game.id });
+      await route.fulfill({ status: 202, json: { state: "queued" } });
+    } else if (url.searchParams.has("id")) {
+      polls++;
+      published = polls >= 2;
+      await route.fulfill({
+        json: {
+          id: game.id,
+          title: game.title,
+          state: published ? "published" : "researching",
+        },
+      });
+    } else
+      await route.fulfill({
+        json: [{ id: game.id, title: game.title, state: "queued" }],
+      });
+  });
+  await page.goto("/jogos");
+  await page
+    .getByPlaceholder("Buscar jogos, gêneros ou plataformas")
+    .fill("Hades");
+  await page.getByRole("button", { name: "Solicitar", exact: true }).click();
+  await expect.poll(() => polls, { timeout: 40000 }).toBeGreaterThanOrEqual(2);
+  await expect(
+    page.getByRole("heading", { name: "Ainda em catalogação" }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByText(game.title, { exact: true }).first(),
+  ).toBeVisible();
+  expect(requests).toBe(1);
 });

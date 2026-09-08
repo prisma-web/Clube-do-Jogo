@@ -1,5 +1,5 @@
 import pg from "pg";
-export function database(researcher = false) {
+export function database(mode: boolean | "publisher" = false) {
   const connectionString = process.env.CATALOG_DATABASE_URL;
   if (!connectionString) throw new Error("CATALOG_DATABASE_URL is required");
   return new pg.Pool({
@@ -7,6 +7,10 @@ export function database(researcher = false) {
     max: 3,
     connectionTimeoutMillis: 5000,
     statement_timeout: 30000,
-    ...(researcher ? { options: "-c role=catalog_researcher" } : {}),
+    ...(mode
+      ? {
+          options: `-c role=${mode === "publisher" ? "catalog_publisher" : "catalog_researcher"}`,
+        }
+      : {}),
   });
 }

@@ -1,4 +1,5 @@
 "use client";
+import { clubParticipantIds } from "@/lib/club-participants";
 import { platformId } from "@/lib/catalog-taxonomy";
 import { useClub } from "@/components/club-provider";
 
@@ -108,6 +109,11 @@ export default function GamePage() {
           favorite: item.game.id === "hollow-knight",
         };
       }
+      const participantIds = await clubParticipantIds(
+        supabase,
+        clubId,
+        user!.id,
+      );
       const [
         { data: votes, error: votesError },
         { data: completed, error: completedError },
@@ -124,6 +130,7 @@ export default function GamePage() {
         supabase
           .from("game_progress")
           .select("user_id")
+          .in("user_id", participantIds)
           .eq("game_id", params.id)
           .eq("status", "finished"),
         supabase

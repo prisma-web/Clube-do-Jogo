@@ -6,13 +6,14 @@ export function GameCover({
   className,
   ...props
 }: ImgHTMLAttributes<HTMLImageElement>) {
-  const [failed, setFailed] = useState(false);
+  const [failedSource, setFailedSource] =
+    useState<ImgHTMLAttributes<HTMLImageElement>["src"]>();
   const title = (alt || "Jogo").replace(/^Capa de /, "");
   const hue = [...title].reduce(
     (sum, c) => (sum * 31 + c.charCodeAt(0)) % 360,
     0,
   );
-  if (!src || src === "/game-placeholder.svg" || failed)
+  if (!src || src === "/game-placeholder.svg" || failedSource === src)
     return (
       <div
         role="img"
@@ -42,7 +43,7 @@ export function GameCover({
       src={src}
       alt={alt}
       className={className}
-      onError={() => setFailed(true)}
+      onError={() => setFailedSource(src)}
     />
   );
 }

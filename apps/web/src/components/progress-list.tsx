@@ -1,4 +1,5 @@
 "use client";
+import { clubParticipantIds } from "@/lib/club-participants";
 import { useClub } from "@/components/club-provider";
 
 import { useMemo, useState } from "react";
@@ -108,12 +109,25 @@ export function ProgressList({
         if (error) throw error;
         return (data || []) as unknown as GameProgress[];
       }
+      const participantIds = await clubParticipantIds(
+        supabase,
+        clubId,
+        user!.id,
+      );
       const [
         { data: profiles, error: profilesError },
         { data: progress, error: progressError },
       ] = await Promise.all([
-        supabase.from("profiles").select("id, name, avatar_url").order("name"),
-        supabase.from("game_progress").select("*").eq("game_id", game.id),
+        supabase
+          .from("profiles")
+          .select("id, name, avatar_url")
+          .in("id", participantIds)
+          .order("name"),
+        supabase
+          .from("game_progress")
+          .select("*")
+          .eq("game_id", game.id)
+          .in("user_id", participantIds),
       ]);
       if (profilesError) throw profilesError;
       if (progressError) throw progressError;
@@ -175,22 +189,20 @@ export function ProgressList({
         () => query.setData(nextProgress),
         () => query.setData(progress),
         () =>
-          supabase
-            .from("game_progress")
-            .upsert(
-              {
-                user_id: user!.id,
-                game_id: game.id,
-                status: next.status,
-                rating: next.rating,
-                rating_mode: next.rating_mode,
-                rating_details: next.rating_details,
-                started_at: next.started_at,
-                finished_at: next.finished_at,
-                updated_at: now,
-              },
-              { onConflict: "user_id,game_id" },
-            ),
+          supabase.from("game_progress").upsert(
+            {
+              user_id: user!.id,
+              game_id: game.id,
+              status: next.status,
+              rating: next.rating,
+              rating_mode: next.rating_mode,
+              rating_details: next.rating_details,
+              started_at: next.started_at,
+              finished_at: next.finished_at,
+              updated_at: now,
+            },
+            { onConflict: "user_id,game_id" },
+          ),
       );
   }
 

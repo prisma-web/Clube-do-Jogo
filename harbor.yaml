@@ -26,17 +26,27 @@ environments:
     label: Pesquisa local do catálogo (usa a conta CLI)
     mode: development
     components:
+      publisher:
+        label: Publicação de candidatos aprovados (sem pesquisa)
+        adapter: command
+        command: [node, --experimental-strip-types, apps/catalog-worker/src/daemon.ts, publish]
+        cwd: .
+        env:
+          CATALOG_DATABASE_URL: postgresql://clube_local:local-development-only@127.0.0.1:55482/catalog
+        match:
+          cwd: .
+          commandIncludes: [apps/catalog-worker/src/daemon.ts, publish]
       worker:
         label: Fila de pesquisa e revisão
         adapter: command
-        command: [node, --experimental-strip-types, apps/catalog-worker/src/daemon.ts]
+        command: [node, --experimental-strip-types, apps/catalog-worker/src/daemon.ts, research]
         cwd: .
         env:
           CATALOG_DATABASE_URL: postgresql://clube_local:local-development-only@127.0.0.1:55482/catalog
           CATALOG_MODEL: gpt-5.6-sol
         match:
           cwd: .
-          commandIncludes: [apps/catalog-worker/src/daemon.ts]
+          commandIncludes: [apps/catalog-worker/src/daemon.ts, research]
   auth:
     label: Supabase local para homologação
     mode: development
@@ -49,6 +59,9 @@ environments:
         match:
           cwd: .
           commandIncludes: [infra/local-supabase/service.mjs]
+        health:
+          - type: http
+            url: http://127.0.0.1:54381/auth/v1/health
         links:
           - label: API local
             url: http://127.0.0.1:54381
