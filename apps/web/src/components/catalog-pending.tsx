@@ -96,7 +96,7 @@ export function CatalogPending({
                   if (r.ok) setRequested({ id: item.id, query });
                   setMessage(
                     r.ok
-                      ? "Solicitação registrada. O processamento continua em segundo plano."
+                      ? "Solicitação registrada na fila. Você pode continuar usando o app."
                       : "Não foi possível solicitar agora.",
                   );
                 } catch {

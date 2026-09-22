@@ -1,7 +1,35 @@
 import { catalog, catalogDatabase } from "@/lib/catalog";
 import { uuidPattern } from "@clube/catalog-contracts";
+import { createFileCatalogRequests } from "@/lib/file-catalog";
+import { localCatalogDirectory } from "@/lib/local-catalog";
+const localRequests = createFileCatalogRequests(localCatalogDirectory());
 export async function GET(request: Request) {
   const id = new URL(request.url).searchParams.get("id");
+  if (
+    process.env.NODE_ENV === "development" &&
+    process.env.CATALOG_SOURCE === "local-file"
+  ) {
+    if (id && !uuidPattern.test(id))
+      return Response.json({ error: "Jogo inválido." }, { status: 400 });
+    try {
+      const rows = await localRequests({
+        id: id || undefined,
+        query: new URL(request.url).searchParams.get("q") || "",
+      });
+      return Response.json(
+        id ? rows[0] || { error: "Jogo não permitido." } : rows,
+        {
+          status: id && !rows.length ? 404 : 200,
+          headers: { "Cache-Control": "private, no-store" },
+        },
+      );
+    } catch {
+      return Response.json(
+        { error: "Catálogo indisponível." },
+        { status: 503 },
+      );
+    }
+  }
   if (id) {
     if (!uuidPattern.test(id))
       return Response.json({ error: "Jogo inválido." }, { status: 400 });

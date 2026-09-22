@@ -1,5 +1,11 @@
 # Piloto de enriquecimento do catálogo
 
+**Rodada atual — 22/09/2026:** [MVP local de 100 jogos integrado ao Clube do Jogo](catalog-local-mvp.md).
+O novo coletor é programático, sem novas chamadas de LLM; importa identidades/textos básicos do
+snapshot anterior e pode reaproveitar mídias dos pilotos com proveniência. Testa capa, nome, sinopse
+e plataformas no tema padrão, sem galeria. Os fluxos de enriquecimento por LLM e Commons-first
+registrados abaixo são históricos/alternativos e não são iniciados pelo ambiente `mvp`.
+
 Experimento posterior sem LLM: [resultados de mídia de 08/09/2026](catalog-media-experiment.md).
 Esse probe é independente do worker descrito abaixo; não o executa nem publica seus resultados.
 

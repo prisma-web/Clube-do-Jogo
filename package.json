@@ -24,7 +24,13 @@
     "db:local": "node --experimental-strip-types infra/app-db/bootstrap-local.ts",
     "catalog:publish": "node --experimental-strip-types apps/catalog-worker/src/publish-approved.ts",
     "catalog:index": "node --experimental-strip-types apps/catalog-worker/src/index-admin.ts",
-    "catalog:studio": "npm run dev --workspace @clube/catalog-studio"
+    "catalog:studio": "npm run dev --workspace @clube/catalog-studio",
+    "catalog:mvp": "node --max-old-space-size=256 scripts/catalog-mvp/build.mjs",
+    "test:catalog-mvp": "node --test scripts/catalog-mvp/*.test.mjs scripts/catalog-pilot/model.test.mjs apps/web/src/components/catalog-mvp/types.test.mjs scripts/file-catalog.test.mjs scripts/game-resolution.test.mjs scripts/catalog-priority/rank.test.mjs scripts/catalog-taxonomy.test.mjs",
+    "catalog:priority-pool": "node --max-old-space-size=256 scripts/catalog-priority/build.mjs",
+    "catalog:batch": "node --max-old-space-size=256 scripts/catalog-mvp/batch.mjs",
+    "test:catalog-fullstack": "node --max-old-space-size=256 scripts/catalog-mvp/verify-fullstack.mjs",
+    "test:catalog-mvp:browser": "node --max-old-space-size=256 scripts/catalog-mvp/verify.mjs"
   },
   "overrides": {
     "postcss": "^8.5.20",

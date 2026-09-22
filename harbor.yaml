@@ -4,6 +4,67 @@ name: Clube do Jogo
 description: Local development environment for Clube do Jogo.
 
 environments:
+  fullstack:
+    label: Clube real · catálogo próprio e Supabase local
+    mode: development
+    components:
+      web:
+        label: Clube do Jogo · integração local
+        adapter: command
+        command: [node, infra/fullstack-local.mjs]
+        cwd: .
+        match:
+          cwd: .
+          commandIncludes: [infra/fullstack-local.mjs]
+        ports:
+          - host: 127.0.0.1
+            port: 43122
+        health:
+          - type: http
+            url: http://127.0.0.1:43122/api/health
+            timeoutMs: 10000
+        links:
+          - label: Entrar no clube local
+            url: http://127.0.0.1:43122/entrar
+  mvp:
+    label: Catálogo MVP — somente local, sem Docker ou LLM
+    mode: development
+    components:
+      web:
+        label: Clube do Jogo · 100 jogos
+        adapter: command
+        command:
+          [
+            node,
+            --max-old-space-size=1536,
+            ../../node_modules/next/dist/bin/next,
+            dev,
+            --webpack,
+            --hostname,
+            127.0.0.1,
+            --port,
+            "43125",
+          ]
+        cwd: apps/web
+        env:
+          LOCAL_CATALOG_MVP: "true"
+          CATALOG_LOCAL_DIR: ../../.local/catalog-mvp
+          NEXT_TELEMETRY_DISABLED: "1"
+          NEXT_PUBLIC_AUTO_OPEN_PRODUCT_UPDATE: "false"
+          NEXT_PUBLIC_SHOW_COSMIC_BACKGROUND_VIEW: "false"
+        match:
+          cwd: apps/web
+          commandIncludes: [next, "43125"]
+        ports:
+          - host: 127.0.0.1
+            port: 43125
+        health:
+          - type: http
+            url: http://127.0.0.1:43125/api/local-catalog
+            timeoutMs: 10000
+        links:
+          - label: Catálogo local
+            url: http://127.0.0.1:43125/jogos
   smoke:
     label: Build de produção somente local
     mode: development
@@ -93,7 +154,7 @@ environments:
           - host: 127.0.0.1
             port: 55482
       web:
-        label: Next.js web app
+        label: Next.js · adapter Postgres (alternativo)
         adapter: command
         command:
           [
@@ -107,27 +168,28 @@ environments:
             --hostname,
             127.0.0.1,
             --port,
-            "43122",
+            "43126",
           ]
         cwd: .
         env:
+          NEXT_PUBLIC_SITE_URL: http://127.0.0.1:43126
           NEXT_PUBLIC_AUTO_OPEN_PRODUCT_UPDATE: "false"
           NEXT_PUBLIC_SHOW_COSMIC_BACKGROUND_VIEW: "false"
         match:
-          cwd: apps/web
-          commandIncludes: [next-server]
+          cwd: .
+          commandIncludes: [npm, "43126"]
         ports:
           - host: 127.0.0.1
-            port: 43122
+            port: 43126
         health:
           - type: http
-            url: http://127.0.0.1:43122/
+            url: http://127.0.0.1:43126/
             timeoutMs: 5000
             bodyIncludes: Clube do Jogo
             followRedirects: true
         links:
           - label: Clube do Jogo
-            url: http://127.0.0.1:43122/
+            url: http://127.0.0.1:43126/
       studio:
         label: Catalog Studio interno
         adapter: command

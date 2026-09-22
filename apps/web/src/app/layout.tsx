@@ -55,6 +55,12 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const localMvp =
+    process.env.NODE_ENV === "development" &&
+    process.env.LOCAL_CATALOG_MVP === "true";
+  const forceDefaultTheme =
+    process.env.NODE_ENV === "development" &&
+    process.env.NEXT_PUBLIC_FORCE_DEFAULT_THEME === "true";
   return (
     <html
       lang="pt-BR"
@@ -63,19 +69,25 @@ export default function RootLayout({
       className={`${geistSans.variable} ${geistMono.variable} ${nunito.variable} h-full antialiased`}
     >
       <body className="min-h-full bg-[var(--background)] text-zinc-50 font-sans">
-        <script
-          id="theme-init"
-          suppressHydrationWarning
-          dangerouslySetInnerHTML={{
-            __html: `try{var t=localStorage.getItem('clube-do-jogo:theme');var c=${JSON.stringify(themeBootColors)};if(c[t]){document.documentElement.dataset.theme=t;var m=document.querySelector('meta[name="theme-color"]');if(m)m.content=c[t]}if(localStorage.getItem('clube-do-jogo:reduce-motion')==='true')document.documentElement.dataset.reduceMotion='true'}catch(e){}`,
-          }}
-        />
-        <ClubProvider>
-          <AppProvider>
-            <AppShell>{children}</AppShell>
-            <PwaRegistration />
-          </AppProvider>
-        </ClubProvider>
+        {!localMvp && (
+          <script
+            id="theme-init"
+            suppressHydrationWarning
+            dangerouslySetInnerHTML={{
+              __html: `try{var t=${forceDefaultTheme ? "'original'" : "localStorage.getItem('clube-do-jogo:theme')"};var c=${JSON.stringify(themeBootColors)};if(c[t]){document.documentElement.dataset.theme=t;var m=document.querySelector('meta[name="theme-color"]');if(m)m.content=c[t]}if(localStorage.getItem('clube-do-jogo:reduce-motion')==='true')document.documentElement.dataset.reduceMotion='true'}catch(e){}`,
+            }}
+          />
+        )}
+        {localMvp ? (
+          children
+        ) : (
+          <ClubProvider>
+            <AppProvider>
+              <AppShell>{children}</AppShell>
+              <PwaRegistration />
+            </AppProvider>
+          </ClubProvider>
+        )}
       </body>
     </html>
   );

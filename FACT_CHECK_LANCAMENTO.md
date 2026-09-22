@@ -3,7 +3,7 @@
 > Documento temporário de implementação, teste e verificação. Não substitui a
 > documentação definitiva de arquitetura, produto, privacidade ou operação.
 
-- Atualizado em: 2026-09-08
+- Atualizado em: 2026-09-22
 - Estado: entrega local consolidada na branch `feat/public-platform-monorepo`; lançamento/homologações externas pendentes, detalhados em `IMPLEMENTACAO_LANCAMENTO.md`
 - Regra de uso: nenhum item pendente pode ser tratado como decisão implícita
 - Regra de dados: o Supabase existente é produção e todos os dados atuais devem ser preservados
@@ -27,6 +27,35 @@ Estes defaults não encerram as pendências comerciais e de política listadas a
 
 Os checkboxes deste documento não são automaticamente concluídos pela existência de código. O registro
 de implementação distingue testes executados, integrações preparadas e homologação ainda necessária.
+
+Primeira rodada de 22/09: [MVP local de 100 jogos](docs/catalog-local-mvp.md) integrado às URLs do Clube do Jogo,
+com tema padrão e mínimo de nome, capa/arte, sinopse e plataformas. O novo coletor não chama LLM;
+preserva os UUIDs e textos básicos anteriormente pesquisados/revisados, além da proveniência dos
+pilotos de mídia importados. Completude não representa aprovação editorial ou autorização comercial.
+A experiência usa snapshot/capas locais e estado pessoal/clube separado no navegador, sem alterar
+produção. Os downgrades, operação, limites por fonte e próximos passos estão no documento vinculado;
+esta integração leve não homologa login, membros, votação ou os demais fluxos sociais reais.
+
+Ampliação autorizada posteriormente: formar uma diretriz de 10 mil jogos conhecidos, priorizando
+clássicos, popularidade atual e lançamentos/anúncios famosos, com variedade Steam/não-Steam e retrô,
+e executar enriquecimento de 1.000 para teste na UI real. O índice de 10 mil foi gerado e versionado,
+usando sitelinks e atenção recente na Wikipedia como heurísticas declaradas — não ranking universal
+comprovado. O lote dos 1.000 foi executado: **986 completos e 14 em revisão**, sem jobs aguardando
+coleta, no fechamento de 22/09. Cem fichas anteriores foram preservadas e 900 adicionadas; totais
+posteriores devem ser lidos do status, não presumidos pela seleção. Galeria permanece adiada; quatro campos mínimos
+continuam nome, capa/arte, sinopse e plataformas, com trailer opcional e sem manutenção contínua por LLM.
+
+O ambiente `fullstack` 43122 usa agora login, RLS, clubes e biblioteca pessoal reais no Supabase
+isolado 54381/54382, com adapter de arquivos para o catálogo. O E2E confirmou login, ficha direta,
+backlog persistido, ciclo/voto e isolamento entre dois clubes; tema original e pagamentos desligados.
+Na rodada final, Fruit Ninja recém-coletado também foi projetado pela API real sem reiniciar o app.
+Auditoria de imagens: 989 WebP decodificáveis (~24 MB), nenhum hash repetido; 111 trailers candidatos,
+sem teste de reprodução generalizado. Foram 42 testes determinísticos aprovados. O coletor automático
+não chamou LLM; revisões assistidas e os dados herdados do piloto são distinguidos dessa medição.
+Produção não foi migrada. Redirects de QIDs foram reconciliados preservando os 100 UUIDs originais;
+homônimos não são deduplicados por nome. A migration que permite títulos iguais foi aplicada só
+localmente. [Operação, limitações e downgrades](docs/catalog-local-mvp.md) registram o que falta antes
+de promover essa integração, inclusive direitos de mídia, catálogo Studio e atualização agendada.
 
 Checkpoint local de 08/09: 100 fichas básicas pesquisadas/revisadas/publicadas, com proveniência;
 sem mídia licenciada, duração ou nota agregada. PostgreSQL separado, restore nativo e transporte

@@ -4,9 +4,14 @@ export function GameCover({
   src,
   alt,
   className,
+  onLoad,
+  onError,
+  style,
   ...props
 }: ImgHTMLAttributes<HTMLImageElement>) {
   const [failedSource, setFailedSource] =
+    useState<ImgHTMLAttributes<HTMLImageElement>["src"]>();
+  const [landscapeSource, setLandscapeSource] =
     useState<ImgHTMLAttributes<HTMLImageElement>["src"]>();
   const title = (alt || "Jogo").replace(/^Capa de /, "");
   const hue = [...title].reduce(
@@ -43,7 +48,27 @@ export function GameCover({
       src={src}
       alt={alt}
       className={className}
-      onError={() => setFailedSource(src)}
+      loading={props.loading || "lazy"}
+      decoding={props.decoding || "async"}
+      style={{
+        ...style,
+        ...(landscapeSource === src
+          ? {
+              objectFit: "contain",
+              background: `hsl(${hue} 14% 10%)`,
+            }
+          : {}),
+      }}
+      onLoad={(event) => {
+        const image = event.currentTarget;
+        if (image.naturalWidth > image.naturalHeight * 1.1)
+          setLandscapeSource(src);
+        onLoad?.(event);
+      }}
+      onError={(event) => {
+        setFailedSource(src);
+        onError?.(event);
+      }}
     />
   );
 }

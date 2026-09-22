@@ -36,6 +36,9 @@ const sources: Array<{
   { value: "recent", label: "Lançamentos", Icon: Sparkles },
   { value: "anticipated", label: "Anos futuros", Icon: CalendarClock },
 ];
+const localCatalogPreview =
+  process.env.NODE_ENV === "development" &&
+  process.env.NEXT_PUBLIC_LOCAL_CATALOG_FULLSTACK === "true";
 
 const genres = [
   ["", "Todos"],
@@ -116,10 +119,12 @@ export default function AllGamesPage() {
   const { clubId } = useClub();
   const supabase = useMemo(() => createClient(clubId), [clubId]);
   const { user, isDemo, selectedMonth, runOptimistic, notify } = useApp();
-  const [source, setSource] = usePersistentState<DiscoverSource>(
+  const [savedSource, setSource] = usePersistentState<DiscoverSource>(
     "discover:source:v2",
     "popular",
   );
+  const source =
+    localCatalogPreview && savedSource === "rated" ? "popular" : savedSource;
   const [draftSearch, setDraftSearch] = useState("");
   const search = useDebouncedValue(draftSearch.trim(), 350);
   const [genre, setGenre] = usePersistentState("discover:genre", "");
@@ -362,17 +367,19 @@ export default function AllGamesPage() {
       </div>
       <div className="-mx-4 mt-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:-mx-8 sm:px-8 [&::-webkit-scrollbar]:hidden">
         <div className="flex w-max gap-2">
-          {sources.map(({ value, label, Icon }) => (
-            <button
-              key={value}
-              onClick={() => setSource(value)}
-              data-selected={source === value}
-              className="library-filter-chip inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-[11px] font-bold"
-            >
-              <Icon className="size-3.5" />
-              {label}
-            </button>
-          ))}
+          {sources
+            .filter((item) => !localCatalogPreview || item.value !== "rated")
+            .map(({ value, label, Icon }) => (
+              <button
+                key={value}
+                onClick={() => setSource(value)}
+                data-selected={source === value}
+                className="library-filter-chip inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-[11px] font-bold"
+              >
+                <Icon className="size-3.5" />
+                {label}
+              </button>
+            ))}
         </div>
       </div>
       <div className="my-5 flex items-center justify-between">

@@ -1,0 +1,295 @@
+import {
+  readFile,
+  stat,
+  mkdir,
+  writeFile,
+  link,
+  unlink,
+} from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { resolve } from "node:path";
+import type { CatalogClient, CatalogGame } from "@clube/catalog-contracts";
+
+type RecordValue = Record<string, unknown>;
+export interface FileCatalogSnapshot {
+  schema: number;
+  games: Array<RecordValue & { id: string }>;
+  stats: RecordValue;
+  jobs?: Array<{ id: string; status?: string }>;
+}
+export const fileCatalogId = (id: string) =>
+  /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(id);
+const normalize = (value: string) =>
+  value
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLowerCase();
+const strings = (value: unknown): string[] =>
+  Array.isArray(value)
+    ? value.filter((v): v is string => typeof v === "string")
+    : [];
+const numberOrNull = (value: unknown) =>
+  typeof value === "number" && Number.isFinite(value) ? value : null;
+
+/** One atomic worker snapshot; cache by file identity, not forever or per browser. */
+export function createSnapshotReader(directory: string) {
+  let cache: { signature: string; value: FileCatalogSnapshot } | undefined;
+  let pending: Promise<FileCatalogSnapshot> | undefined;
+  const load = async () => {
+    const path = resolve(directory, "catalog.json");
+    const info = await stat(path);
+    if (info.size > 32_000_000)
+      throw new Error("Catalog snapshot exceeds local bound");
+    const signature = `${info.ino}:${info.mtimeMs}:${info.size}`;
+    if (cache?.signature === signature) return cache.value;
+    const value = JSON.parse(
+      await readFile(path, "utf8"),
+    ) as FileCatalogSnapshot;
+    if (
+      value.schema !== 1 ||
+      !Array.isArray(value.games) ||
+      value.games.length > 10000 ||
+      !value.stats ||
+      typeof value.stats !== "object" ||
+      value.games.some(
+        (g) => !g || typeof g !== "object" || !fileCatalogId(g.id),
+      ) ||
+      new Set(value.games.map((g) => g.id)).size !== value.games.length
+    )
+      throw new Error("Invalid local catalog snapshot");
+    cache = { signature, value };
+    return value;
+  };
+  // A cold grid must not parse the same large snapshot once for every cover.
+  return () => {
+    pending ||= load().finally(() => {
+      pending = undefined;
+    });
+    return pending;
+  };
+}
+
+function projectRecord(
+  record: FileCatalogSnapshot["games"][number],
+): CatalogGame | null {
+  // Filling the four minimum fields is not equivalent to accepting a pending review.
+  if (
+    record.readiness !== "ready" ||
+    typeof record.title !== "string" ||
+    !record.title.trim() ||
+    typeof record.description !== "string" ||
+    !record.description.trim() ||
+    !strings(record.platforms).length ||
+    typeof record.image_url !== "string" ||
+    !record.image_url
+  )
+    return null;
+  return {
+    id: record.id,
+    title: record.title,
+    aliases: strings(record.aliases),
+    description: record.description,
+    release_year: numberOrNull(record.release_year),
+    duration_hours: numberOrNull(record.duration_hours),
+    average_rating: numberOrNull(record.average_rating),
+    genres: strings(record.genres),
+    platforms: strings(record.platforms),
+    // Never return collection evidence, acquisition candidates, or filesystem paths.
+    image_url: `/api/local-catalog/${record.id}/cover?v=${Number(record.revision) || 1}`,
+    screenshot_urls: [],
+    trailer_url:
+      typeof record.trailer_url === "string" &&
+      /^https:\/\/(?:www\.)?(?:youtube\.com\/watch\?v=|youtu\.be\/)[\w-]{11}(?:[?&].*)?$/.test(
+        record.trailer_url,
+      )
+        ? record.trailer_url
+        : null,
+    revision:
+      Number.isInteger(record.revision) && Number(record.revision) > 0
+        ? Number(record.revision)
+        : 1,
+  };
+}
+
+interface FileCatalogOptions {
+  genreAliases?: (genre: string) => string[];
+  platformAliases?: (platform: string) => string[];
+  now?: () => Date;
+}
+
+interface PriorityIdentity {
+  id: string;
+  title: string;
+  aliases?: string[];
+  qid?: string;
+}
+async function readPriorityRows(
+  directory: string,
+): Promise<PriorityIdentity[]> {
+  try {
+    const path = resolve(directory, "priority-index.json");
+    if ((await stat(path)).size > 16_000_000)
+      throw new Error("Priority index too large");
+    const index = JSON.parse(await readFile(path, "utf8"));
+    const rows = Array.isArray(index) ? index : index.games;
+    if (
+      !Array.isArray(rows) ||
+      rows.length > 10000 ||
+      rows.some((row) => !row || !fileCatalogId(row.id))
+    )
+      throw new Error("Invalid priority index");
+    return rows;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
+    throw error;
+  }
+}
+
+/** Existing pending-catalog UI contract; no collector launch or external calls. */
+export function createFileCatalogRequests(directory: string) {
+  const read = createSnapshotReader(directory);
+  return async ({ id, query = "" }: { id?: string; query?: string }) => {
+    const snapshot = await read();
+    const published = new Set(
+      snapshot.games.filter(projectRecord).map((game) => game.id),
+    );
+    const games = new Map(snapshot.games.map((game) => [game.id, game]));
+    const jobs = new Map(
+      (snapshot.jobs || []).map((job) => [job.id, job.status]),
+    );
+    const state = (gameId: string) => {
+      if (published.has(gameId)) return "published";
+      if (games.get(gameId)?.readiness === "review") return "manual_review";
+      if (jobs.get(gameId) === "collecting") return "researching";
+      if (jobs.get(gameId) === "retry") return "retryable_failure";
+      return "queued";
+    };
+    const rows = await readPriorityRows(directory);
+    if (id) {
+      if (!fileCatalogId(id)) return [];
+      const row = rows.find((game) => game.id === id) || games.get(id);
+      return row ? [{ id, title: String(row.title), state: state(id) }] : [];
+    }
+    const term = normalize(query.trim());
+    if (term.length < 2 || term.length > 120) return [];
+    return rows
+      .filter(
+        (game) =>
+          !published.has(game.id) &&
+          [game.title || "", ...strings(game.aliases), game.qid || ""].some(
+            (value) => normalize(value).includes(term),
+          ),
+      )
+      .slice(0, 10)
+      .map((game) => ({
+        id: game.id,
+        title: game.title,
+        state: state(game.id),
+      }));
+  };
+}
+
+/** Local source adapter only. The web's normal authentication/projection/RLS remain in place. */
+export function createFileCatalog(
+  directory: string,
+  options: FileCatalogOptions = {},
+): CatalogClient {
+  const read = createSnapshotReader(directory);
+  const published = async () =>
+    (await read()).games.flatMap((record, position) => {
+      const game = projectRecord(record);
+      return game ? [{ game, record, position }] : [];
+    });
+  const indexContains = async (id: string) => {
+    if ((await read()).games.some((game) => game.id === id)) return true;
+    return (await readPriorityRows(directory)).some((row) => row.id === id);
+  };
+  return {
+    async search(query, search = {}) {
+      const term = normalize(query.trim());
+      const genre = search.genre
+        ? (options.genreAliases?.(search.genre) || [search.genre]).map(
+            normalize,
+          )
+        : [];
+      const platforms = search.platform
+        ? (options.platformAliases?.(search.platform) || [search.platform]).map(
+            normalize,
+          )
+        : [];
+      const year = (options.now?.() || new Date()).getUTCFullYear();
+      const rows = (await published()).filter(
+        ({ game, record }) =>
+          (!term ||
+            [game.title, ...game.aliases, String(record.qid || "")].some(
+              (name) => normalize(name).includes(term),
+            )) &&
+          (!genre.length ||
+            game.genres.some((g) =>
+              genre.some((name) => normalize(g).includes(name)),
+            )) &&
+          (!platforms.length ||
+            game.platforms.some((p) => platforms.includes(normalize(p)))) &&
+          (!search.year || game.release_year === search.year) &&
+          (search.sort !== "anticipated" ||
+            (game.release_year !== null && game.release_year > year)),
+      );
+      rows.sort((a, b) => {
+        if (search.sort === "rated") {
+          const difference =
+            (b.game.average_rating ?? -Infinity) -
+            (a.game.average_rating ?? -Infinity);
+          if (!Number.isNaN(difference) && difference) return difference;
+        }
+        if (search.sort === "recent") {
+          const difference =
+            (b.game.release_year ?? 0) - (a.game.release_year ?? 0);
+          if (difference) return difference;
+        }
+        return (
+          (numberOrNull(b.record.priority) ?? 0) -
+            (numberOrNull(a.record.priority) ?? 0) || a.position - b.position
+        );
+      });
+      const offset = Math.max(0, Math.floor(search.offset || 0));
+      const limit = Math.min(40, Math.max(1, Math.floor(search.limit || 24)));
+      return rows.slice(offset, offset + limit).map(({ game }) => game);
+    },
+    async get(id) {
+      if (!fileCatalogId(id)) return null;
+      return (
+        (await published()).find(({ game }) => game.id === id)?.game || null
+      );
+    },
+    async request(id) {
+      if (!fileCatalogId(id)) return "not_allowed";
+      if ((await published()).some(({ game }) => game.id === id))
+        return "published";
+      if (!(await indexContains(id))) return "not_allowed";
+      // Independent idempotent outbox: never race the collector by rewriting catalog.json.
+      const requests = resolve(directory, "requests");
+      await mkdir(requests, { recursive: true });
+      const temporary = resolve(requests, `.${id}.${randomUUID()}.tmp`);
+      try {
+        await writeFile(
+          temporary,
+          JSON.stringify({
+            schema: 1,
+            gameId: id,
+            requestedAt: new Date().toISOString(),
+          }),
+          { flag: "wx", mode: 0o600 },
+        );
+        // The final path becomes visible only after the complete record has been written.
+        await link(temporary, resolve(requests, `${id}.json`));
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+      } finally {
+        await unlink(temporary).catch((error: NodeJS.ErrnoException) => {
+          if (error.code !== "ENOENT") throw error;
+        });
+      }
+      return "queued";
+    },
+  };
+}

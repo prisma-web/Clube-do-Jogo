@@ -4,8 +4,27 @@ As telas da versão pública reutilizam os tokens de `apps/web/src/app/globals.c
 Radix existentes e a tipografia da aplicação. Rotas de clubes expõem o nome do clube; a biblioteca
 pessoal mantém seu próprio contexto. A mudança não redefine a identidade visual dos temas.
 
+<details><summary>Superfície local do catálogo MVP</summary>
+
+O ambiente `clube-do-jogo/mvp` usa somente o tema original e uma composição editorial: grade de
+pôsteres, ficha com capa/sinopse/plataformas antes das ações e fontes/datas sob disclosure. Biblioteca
+pessoal e escolha do clube possuem contextos e armazenamento independentes. Artes horizontais
+preservam conteúdo e logo, com fundo desfocado; não são recortadas para simular uma capa vertical.
+O player externo só é montado após ação explícita. Não há notas, membros ou estatísticas fictícias.
+
+A referência visual consultada foi a
+[ficha do Letterboxd](https://mobbin.com/screens/64fa6acf-3fc9-4593-a011-1fd3d5f33996).
+Os limites deste modo local e sua relação com os fluxos normais estão em
+[Catálogo local — MVP](catalog-local-mvp.md). Ele não redefine o shell de produção.
+
+</details>
+
 <details><summary>Convenções compartilhadas</summary>
 
+- `GameCover` preserva a geometria do card e mostra artes horizontais inteiras
+  (`contain`, fundo sólido discreto), sem duplicar downloads ou aplicar blur.
+  Retratos mantêm o enquadramento existente; imagens são lazy/async por padrão.
+  Na ficha, ausência de trailer usa a capa inteira; uma única capa não simula galeria.
 - Formulários de conta/configuração usam largura máxima legível, labels persistentes e feedback
   de erro/sucesso. Ações pendentes bloqueiam envio duplicado.
 - Desktop usa seletor de clubes na sidebar; mobile oferece acesso a clubes no app bar.

@@ -1,4 +1,7 @@
-// Numeric aliases preserve existing personal platform selections. No provider is consulted.
+// Existing numeric IDs preserve personal selections. New IDs >= 1_000_000 belong
+// to this catalog, NOT IGDB. `igdb_platform_id` is a historical storage/API field.
+// Never renumber persisted IDs or derive identity from list order.
+export const LOCAL_PLATFORM_ID_BASE = 1_000_000;
 export const platformCatalog = [
   {
     id: 6,
@@ -27,6 +30,11 @@ export const platformCatalog = [
       "Xbox Series X/S",
       "Xbox Series X|S",
       "Xbox Series X and Series S",
+      "Xbox Series X e Series S",
+      "Xbox Series X e S",
+      "Xbox Series X and S",
+      "Xbox Series X",
+      "Xbox Series S",
     ],
   },
   {
@@ -69,7 +77,13 @@ export const platformCatalog = [
     id: 19,
     name: "Super Nintendo",
     abbreviation: "SNES",
-    aliases: ["Super Nintendo Entertainment System", "Super Nintendo", "SNES"],
+    aliases: [
+      "Super Nintendo Entertainment System",
+      "Super Nintendo",
+      "SNES",
+      "Super Famicom",
+      "Nintendo Super Famicom",
+    ],
   },
   { id: 4, name: "Nintendo 64", abbreviation: "N64", aliases: ["Nintendo 64"] },
   {
@@ -85,10 +99,150 @@ export const platformCatalog = [
     abbreviation: "3DS",
     aliases: ["Nintendo 3DS"],
   },
+  {
+    id: 1_000_001,
+    idNamespace: "catalog",
+    name: "Nintendo Switch 2",
+    abbreviation: "Switch 2",
+    aliases: ["Nintendo Switch 2", "Switch 2", "NS2"],
+  },
+  {
+    id: 1_000_002,
+    idNamespace: "catalog",
+    name: "Nintendo Entertainment System",
+    abbreviation: "NES",
+    aliases: [
+      "Nintendo Entertainment System",
+      "NES",
+      "Famicom",
+      "Family Computer",
+      "Nintendo Famicom",
+      "Nintendinho",
+    ],
+  },
+  {
+    id: 1_000_003,
+    idNamespace: "catalog",
+    name: "Game Boy",
+    abbreviation: "GB",
+    aliases: ["Game Boy", "GameBoy", "Nintendo Game Boy", "GB"],
+  },
+  {
+    id: 1_000_004,
+    idNamespace: "catalog",
+    name: "Game Boy Color",
+    abbreviation: "GBC",
+    aliases: [
+      "Game Boy Color",
+      "GameBoy Color",
+      "Nintendo Game Boy Color",
+      "GBC",
+    ],
+  },
+  {
+    id: 1_000_005,
+    idNamespace: "catalog",
+    name: "Game Boy Advance",
+    abbreviation: "GBA",
+    aliases: [
+      "Game Boy Advance",
+      "GameBoy Advance",
+      "Nintendo Game Boy Advance",
+      "GBA",
+    ],
+  },
+  {
+    id: 1_000_006,
+    idNamespace: "catalog",
+    name: "Mega Drive",
+    abbreviation: "MD",
+    aliases: [
+      "Mega Drive",
+      "Sega Mega Drive",
+      "MegaDrive",
+      "Sega Genesis",
+      "Genesis",
+      "Sega Mega Drive/Genesis",
+    ],
+  },
+  {
+    id: 1_000_007,
+    idNamespace: "catalog",
+    name: "Dreamcast",
+    abbreviation: "DC",
+    aliases: ["Dreamcast", "Sega Dreamcast", "DC"],
+  },
+  {
+    id: 1_000_008,
+    idNamespace: "catalog",
+    name: "PlayStation Portable",
+    abbreviation: "PSP",
+    aliases: ["PlayStation Portable", "Sony PlayStation Portable", "PSP"],
+  },
+  {
+    id: 1_000_009,
+    idNamespace: "catalog",
+    name: "PlayStation Vita",
+    abbreviation: "Vita",
+    aliases: ["PlayStation Vita", "PS Vita", "PSVita", "Vita"],
+  },
+  {
+    id: 1_000_010,
+    idNamespace: "catalog",
+    name: "Xbox",
+    abbreviation: "Xbox",
+    aliases: ["Xbox", "Microsoft Xbox", "Original Xbox", "Xbox original"],
+  },
+  {
+    id: 1_000_011,
+    idNamespace: "catalog",
+    name: "Sega Saturn",
+    abbreviation: "Saturn",
+    aliases: ["Sega Saturn", "Saturn"],
+  },
+  {
+    id: 1_000_012,
+    idNamespace: "catalog",
+    name: "Master System",
+    abbreviation: "SMS",
+    aliases: [
+      "Master System",
+      "Sega Master System",
+      "Sega Master System/Mark III",
+      "Sega Mark III",
+      "SMS",
+    ],
+  },
+  {
+    id: 1_000_013,
+    idNamespace: "catalog",
+    name: "Game Gear",
+    abbreviation: "GG",
+    aliases: ["Game Gear", "Sega Game Gear", "GG"],
+  },
+  {
+    id: 1_000_014,
+    idNamespace: "catalog",
+    name: "New Nintendo 3DS",
+    abbreviation: "New 3DS",
+    aliases: ["New Nintendo 3DS", "New 3DS"],
+  },
 ];
+export function normalizePlatformName(name: string) {
+  return name
+    .replace(/[®™]/g, "")
+    .normalize("NFKD")
+    .replace(/\p{Diacritic}/gu, "")
+    .trim()
+    .replace(/\s+/g, " ")
+    .toLowerCase();
+}
 export function platformId(name: string) {
+  const normalized = normalizePlatformName(name);
   return platformCatalog.find((p) =>
-    p.aliases.some((a) => a.toLowerCase() === name.toLowerCase()),
+    [p.name, p.abbreviation, ...p.aliases].some(
+      (a) => normalizePlatformName(a) === normalized,
+    ),
   )?.id;
 }
 export function gamePlatformIds(game: {

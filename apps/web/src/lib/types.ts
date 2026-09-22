@@ -52,6 +52,7 @@ export interface AdminUser extends Profile {
 }
 
 export interface Game {
+  catalog_credits?: Array<{ field: "Sinopse" | "Imagem"; url: string; label: string; license?: string }>;
   id: string;
   igdb_id?: number | null;
   title: string;

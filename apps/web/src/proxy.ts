@@ -2,6 +2,58 @@ import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { rateLimit } from "@/lib/rate-limit";
 export async function proxy(request: NextRequest) {
+  if (
+    process.env.NODE_ENV === "development" &&
+    process.env.LOCAL_CATALOG_MVP === "true"
+  ) {
+    if (
+      !/^(localhost|127\.0\.0\.1|\[::1\])(?::\d{1,5})?$/.test(
+        request.headers.get("host") || "",
+      )
+    )
+      return new NextResponse(null, { status: 404 });
+    if (!["127.0.0.1", "localhost", "[::1]"].includes(request.nextUrl.hostname))
+      return new NextResponse(null, { status: 404 });
+    if (!["GET", "HEAD", "OPTIONS"].includes(request.method))
+      return NextResponse.json(
+        { error: "Este teste usa apenas dados locais no navegador." },
+        { status: 405 },
+      );
+    const path = request.nextUrl.pathname;
+    if (path.startsWith("/api/")) {
+      if (
+        path === "/api/local-catalog" ||
+        path.startsWith("/api/local-catalog/")
+      )
+        return NextResponse.next();
+      return NextResponse.json(
+        { error: "API desabilitada no MVP local." },
+        { status: 404 },
+      );
+    }
+    const destinations: Record<string, string> = {
+      "/": "catalog",
+      "/jogos": "catalog",
+      "/seus-jogos": "library",
+      "/meus-jogos": "library",
+      "/c/clube-do-jogo/jogo-do-mes": "club",
+    };
+    const detail = /^\/jogos\/([a-f0-9-]{36})$/i.exec(path);
+    const destination =
+      destinations[path] || (detail ? `game/${detail[1]}` : null);
+    if (destination) {
+      const url = request.nextUrl.clone();
+      url.pathname = `/mvp/${destination}`;
+      return NextResponse.rewrite(url);
+    }
+    if (
+      path.startsWith("/mvp/") ||
+      path.startsWith("/_next/") ||
+      /\.(png|ico|svg|webmanifest|css|woff2)$/.test(path)
+    )
+      return NextResponse.next();
+    return NextResponse.redirect(new URL("/jogos", request.url));
+  }
   let response = NextResponse.next({ request });
   const db = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL || "https://placeholder.supabase.co",
@@ -67,7 +119,19 @@ export async function proxy(request: NextRequest) {
         : path.includes("push")
           ? "push"
           : "catalog";
-    if (!(await rateLimit(db, bucket)))
+    // Cached local artwork is not a catalog search. Authentication/session assurance
+    // above still apply; only this exact development-only GET avoids the search quota.
+    const localCover =
+      process.env.NODE_ENV === "development" &&
+      process.env.CATALOG_SOURCE === "local-file" &&
+      request.method === "GET" &&
+      /^(localhost|127\.0\.0\.1|\[::1\])(?::\d{1,5})?$/.test(
+        request.headers.get("host") || "",
+      ) &&
+      /^\/api\/local-catalog\/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\/cover$/i.test(
+        path,
+      );
+    if (!localCover && !(await rateLimit(db, bucket)))
       return NextResponse.json(
         { error: "Muitas solicitações. Tente novamente em um minuto." },
         { status: 429, headers: { "Retry-After": "60" } },
@@ -97,6 +161,7 @@ export async function proxy(request: NextRequest) {
 }
 export const config = {
   matcher: [
+    "/api/:path*",
     "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|webp|js|json|html)$).*)",
   ],
 };

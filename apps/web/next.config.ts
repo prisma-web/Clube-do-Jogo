@@ -5,6 +5,14 @@ const authOrigin = new URL(
 const authSocket = authOrigin.replace(/^http/, "ws");
 
 const nextConfig: NextConfig = {
+  experimental: {
+    webpackMemoryOptimizations:
+      process.env.LOCAL_CATALOG_MVP === "true" ||
+      process.env.LOCAL_LOW_MEMORY === "true",
+  },
+  ...(process.env.LOCAL_CATALOG_MVP === "true"
+    ? { devIndicators: false as const }
+    : {}),
   async headers() {
     return [
       {
@@ -31,7 +39,12 @@ const nextConfig: NextConfig = {
   },
   // Keep the long-running local preview isolated while preserving Next's
   // standard production output, which Vercel expects at `.next`.
-  distDir: process.env.NODE_ENV === "development" ? ".next-dev" : ".next",
+  distDir:
+    process.env.NODE_ENV === "development"
+      ? process.env.LOCAL_CATALOG_MVP === "true"
+        ? ".next-mvp"
+        : ".next-dev"
+      : ".next",
 };
 
 export default nextConfig;

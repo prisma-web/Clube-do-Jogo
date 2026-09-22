@@ -260,6 +260,8 @@ export default function GamePage() {
   useEffect(() => {
     if (
       isDemo ||
+      (process.env.NODE_ENV === "development" &&
+        process.env.NEXT_PUBLIC_LOCAL_CATALOG_FULLSTACK === "true") ||
       !game ||
       ((game.screenshot_urls?.length || 0) >= 3 &&
         game.genres?.length &&
@@ -630,13 +632,15 @@ export default function GamePage() {
         </section>
       )}
 
-      <section className="game-detail-surface game-detail-gallery game-detail-gallery-bleed overflow-hidden border-y border-white/8 bg-white/[.035] py-4 sm:py-6">
-        <div className="mb-4 flex items-center gap-2 px-4 sm:px-8">
-          <ImageIcon className="size-4 text-zinc-400" />
-          <h2 className="text-base font-black tracking-tight">Galeria</h2>
-        </div>
-        <GameGallery title={game.title} images={galleryImages} />
-      </section>
+      {galleryImages.length > 1 && (
+        <section className="game-detail-surface game-detail-gallery game-detail-gallery-bleed overflow-hidden border-y border-white/8 bg-white/[.035] py-4 sm:py-6">
+          <div className="mb-4 flex items-center gap-2 px-4 sm:px-8">
+            <ImageIcon className="size-4 text-zinc-400" />
+            <h2 className="text-base font-black tracking-tight">Galeria</h2>
+          </div>
+          <GameGallery title={game.title} images={galleryImages} />
+        </section>
+      )}
     </div>
   );
 
@@ -650,7 +654,7 @@ export default function GamePage() {
             <img
               src={game.image_url}
               alt={`Capa de ${game.title}`}
-              className="size-full object-cover"
+              className="size-full object-contain"
             />
           </div>
         )}
@@ -720,6 +724,37 @@ export default function GamePage() {
             </button>
           )}
           {!isPreview && <ClubGameAdminDialog game={game} className="mt-5" />}
+          {!!game.catalog_credits?.length && (
+            <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-zinc-400">
+              {game.catalog_credits.map((credit) => (
+                <span key={credit.field}>
+                  {credit.field}:{" "}
+                  <a
+                    href={credit.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="underline underline-offset-2"
+                  >
+                    {credit.label}
+                  </a>
+                  {credit.license && (
+                    <>
+                      {" "}
+                      · colaboradores da Wikipédia,{" "}
+                      <a
+                        href="https://creativecommons.org/licenses/by-sa/4.0/"
+                        target="_blank"
+                        rel="noreferrer"
+                        className="underline underline-offset-2"
+                      >
+                        {credit.license}
+                      </a>
+                    </>
+                  )}
+                </span>
+              ))}
+            </p>
+          )}
         </section>
 
         {!isPreview ? (

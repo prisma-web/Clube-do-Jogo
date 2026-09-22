@@ -2,6 +2,8 @@ import "server-only";
 import pg from "pg";
 import type { CatalogClient, CatalogGame } from "@clube/catalog-contracts";
 import { genrePatterns, platformCatalog } from "./catalog-taxonomy";
+import { createFileCatalog } from "./file-catalog";
+import { localCatalogDirectory } from "./local-catalog";
 let pool: pg.Pool | undefined;
 export function catalogDatabase() {
   if (!process.env.CATALOG_DATABASE_URL) throw new Error("Catalog unavailable");
@@ -13,7 +15,7 @@ export function catalogDatabase() {
     statement_timeout: 5000,
   }));
 }
-export const catalog: CatalogClient = {
+const postgresCatalog: CatalogClient = {
   async search(query, options = {}) {
     const sort =
       options.sort === "rated"
@@ -75,3 +77,13 @@ export const catalog: CatalogClient = {
     return "queued";
   },
 };
+// Source selection does not enable the simplified MVP UI or bypass product authentication.
+export const catalog: CatalogClient =
+  process.env.NODE_ENV === "development" &&
+  process.env.CATALOG_SOURCE === "local-file"
+    ? createFileCatalog(localCatalogDirectory(), {
+        genreAliases: genrePatterns,
+        platformAliases: (name) =>
+          platformCatalog.find((p) => p.name === name)?.aliases || [name],
+      })
+    : postgresCatalog;

@@ -188,8 +188,11 @@ function ScopedAppProvider({ children }: { children: React.ReactNode }) {
   );
   const [clubRevision, setClubRevision] = useState(0);
   const [theme, setThemeState] = useState<ThemeId>(DEFAULT_THEME);
+  const forceDefaultTheme =
+    process.env.NODE_ENV === "development" &&
+    process.env.NEXT_PUBLIC_FORCE_DEFAULT_THEME === "true";
   useEffect(() => {
-    if (!clubId || isDemo) return;
+    if (!clubId || isDemo || forceDefaultTheme) return;
     let active = true;
     const apply = async () => {
       const {
@@ -212,7 +215,7 @@ function ScopedAppProvider({ children }: { children: React.ReactNode }) {
         preferences?.use_club_theme === false
           ? resolveTheme(localStorage.getItem(THEME_STORAGE_KEY))
           : resolveTheme(settings?.active_theme || null);
-      if (active && chosen) {
+      if (active && chosen && !forceDefaultTheme) {
         setThemeState(chosen);
         document.documentElement.dataset.theme = chosen;
       }
@@ -238,7 +241,7 @@ function ScopedAppProvider({ children }: { children: React.ReactNode }) {
       window.removeEventListener("club-theme-updated", refreshTheme);
       void supabase.removeChannel(channel);
     };
-  }, [clubId, isDemo, supabase]);
+  }, [clubId, isDemo, supabase, forceDefaultTheme]);
   const [rewardGrants, setRewardGrants] = useState<RewardGrant[]>([]);
   const [operations, setOperations] = useState<{ id: string; label: string }[]>(
     [],
@@ -418,10 +421,11 @@ function ScopedAppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
+    if (forceDefaultTheme) return;
     const stored = resolveTheme(window.localStorage.getItem(THEME_STORAGE_KEY));
     if (isThemeId(stored)) queueMicrotask(() => setThemeState(stored));
     else if (stored) window.localStorage.removeItem(THEME_STORAGE_KEY);
-  }, []);
+  }, [forceDefaultTheme]);
 
   useEffect(() => {
     if (!isDemo) return;
@@ -781,17 +785,21 @@ function ScopedAppProvider({ children }: { children: React.ReactNode }) {
     [fetchClubState, isDemo, runOptimistic, supabase],
   );
 
-  const setTheme = useCallback((value: ThemeId) => {
-    setThemeState(value);
-    document.documentElement.dataset.theme = value;
-    window.localStorage.setItem(THEME_STORAGE_KEY, value);
-    const color = getComputedStyle(document.documentElement)
-      .getPropertyValue("--background")
-      .trim();
-    document
-      .querySelector('meta[name="theme-color"]')
-      ?.setAttribute("content", color);
-  }, []);
+  const setTheme = useCallback(
+    (value: ThemeId) => {
+      if (forceDefaultTheme) return;
+      setThemeState(value);
+      document.documentElement.dataset.theme = value;
+      window.localStorage.setItem(THEME_STORAGE_KEY, value);
+      const color = getComputedStyle(document.documentElement)
+        .getPropertyValue("--background")
+        .trim();
+      document
+        .querySelector('meta[name="theme-color"]')
+        ?.setAttribute("content", color);
+    },
+    [forceDefaultTheme],
+  );
 
   const acknowledgeReward = useCallback(
     async (grantId: string) => {

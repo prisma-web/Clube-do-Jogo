@@ -270,6 +270,17 @@ export async function fetchGame(
 ): Promise<Game | null> {
   if (isDemo)
     return demoGames.find((game) => game.id === gameId) || demoGames[0];
+  if (
+    process.env.NODE_ENV === "development" &&
+    process.env.NEXT_PUBLIC_LOCAL_CATALOG_FULLSTACK === "true"
+  ) {
+    const response = await fetch(`/api/games/${encodeURIComponent(gameId)}`, {
+      cache: "no-store",
+    });
+    if (response.status === 404) return null;
+    if (!response.ok) throw new Error("Jogo temporariamente indisponível.");
+    return response.json() as Promise<Game>;
+  }
   const { data, error } = await supabase
     .from("games")
     .select("*")
