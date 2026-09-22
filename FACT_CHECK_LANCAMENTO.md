@@ -57,6 +57,38 @@ homônimos não são deduplicados por nome. A migration que permite títulos igu
 localmente. [Operação, limitações e downgrades](docs/catalog-local-mvp.md) registram o que falta antes
 de promover essa integração, inclusive direitos de mídia, catálogo Studio e atualização agendada.
 
+Checkpoint estável solicitado em 22/09: commit `b5f33a5`, tag local anotada `v0-stable`, sem push.
+O snapshot ignorado pelo Git foi arquivado separadamente; localização/hash constam na
+[pesquisa de refino de mídia](docs/catalog-media-refinement.md). Os probes posteriores não alteraram
+o catálogo aprovado. O usuário aceita a v0 e pede mais fidelidade em capas verticais e trailers:
+preferir arte oficial limpa; box frontal com marca do console é fallback aceitável. Nomes, sinopses
+e metadados atuais estão satisfatórios. Nota e duração poderão vir dos próprios usuários futuramente,
+sem obrigatoriedade de coleta externa agora. Após autorização, primeiro passe e comando seletivo
+`refine` compartilham a política de mídia; o lote local de 12 jogos alterou seis capas e adicionou
+o trailer de Arceus, com 50 requisições/6,98 MB e zero chamadas de LLM no coletor. Os mil registros
+preservaram metadados/sinopses e jobs; versões aumentaram só nos seis jogos alterados. Cinquenta
+testes determinísticos passaram. Não houve refino dos mil nem implantação do índice de canais
+YouTube, que ainda requer chave/homologação. [Operação atual](docs/catalog-local-mvp.md).
+Galeria continua adiada; reprodução e direitos de mídia são validações separadas da extração.
+
+Benchmark autorizado em seguida: mais **250 refinos** concluídos em **14 min 20 s**, 775 requisições,
+~60 MB recebidos, ~59,6 MB de crescimento em disco e pico de RAM do worker ~311 MB (monitor medido
+separadamente, ~104 MB). Foram obtidas 124 capas verticais; cinco trailers foram selecionados e um
+falso positivo de skins de LoL foi retirado, deixando **quatro trailers adicionais**. Filtro e teste
+de regressão corrigidos. Dados não relacionados a mídia e jobs preservados nos mil registros.
+Restam 715 elegíveis não tentados; estimativa linear ~41 min, não benchmark executado desses 715.
+A medição e sua correção de qualidade estão detalhadas na [operação local](docs/catalog-local-mvp.md).
+
+Autorização seguinte: executar o refino restante para inspeção no ambiente local. A contagem efetiva
+foi confirmada em 715 elegíveis (e não 750 novas tentativas), mantendo jogos já adequados/tentados.
+O usuário condiciona tornar essa estratégia o novo padrão à sua aprovação após testar: execução
+local não equivale a promoção de release, nova tag estável ou homologação de produção.
+
+Execução adicional pausada em 22/09 por limite de uso do provedor: 125 jogos concluídos e um parcial,
+69 capas alteradas e dois trailers adicionados; restam 590 elegíveis. Uma pausa anterior por memória
+foi retomada em lotes de 50. Dados não relacionados à mídia/jobs preservados; worker encerrado.
+Estado e retomada: [handoff do refino](docs/HANDOFF_REFINO_2026-09-22.md).
+
 Checkpoint local de 08/09: 100 fichas básicas pesquisadas/revisadas/publicadas, com proveniência;
 sem mídia licenciada, duração ou nota agregada. PostgreSQL separado, restore nativo e transporte
 JSONL gzip v2 verificados; armazenamento S3 preparado e testado com fixture local, não contratado.

@@ -115,3 +115,72 @@ test("seed is local, preserves 100 UUIDs, is non-destructive and refresh skips n
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test("refinement uses cached identity without changing collection jobs or metadata", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "clube-media-fixture-"));
+  const run = (...args) =>
+    spawnSync(
+      process.execPath,
+      ["--max-old-space-size=128", "scripts/catalog-mvp/build.mjs", ...args],
+      {
+        env: { ...process.env, CATALOG_LOCAL_DIR: dir },
+        encoding: "utf8",
+        timeout: 10000,
+      },
+    );
+  try {
+    assert.equal(run("seed").status, 0);
+    const before = JSON.parse(
+      await readFile(join(dir, "catalog.json"), "utf8"),
+    );
+    const game = before.games[0];
+    await mkdir(join(dir, "cache/entities"), { recursive: true });
+    await writeFile(
+      join(dir, "cache/entities", `${game.qid}.json`),
+      JSON.stringify({ id: game.qid, claims: {} }),
+    );
+    const result = run("refine", "--id", game.id, "--limit", "1");
+    assert.equal(result.status, 0, result.stderr);
+    const after = JSON.parse(await readFile(join(dir, "catalog.json"), "utf8"));
+    assert.deepEqual(after.jobs, before.jobs);
+    assert.equal(after.requests, 0);
+    for (const field of [
+      "id",
+      "title",
+      "description",
+      "platforms",
+      "releases",
+      "revision",
+      "image_url",
+      "trailer_url",
+    ])
+      assert.deepEqual(after.games[0][field], game[field], field);
+    assert.equal(after.games[0].provenance.mediaRefinement.version, 1);
+    after.games[0].trailer_url = "https://www.youtube.com/watch?v=abcdefghijk";
+    after.games[0].provenance.trailer = { title: "Cosmetic trailer" };
+    await writeFile(join(dir, "catalog.json"), JSON.stringify(after));
+    const rejected = run(
+      "refine",
+      "--id",
+      game.id,
+      "--limit",
+      "1",
+      "--reject-trailer",
+      "Cosmetic-only video",
+    );
+    assert.equal(rejected.status, 0, rejected.stderr);
+    const checked = JSON.parse(
+      await readFile(join(dir, "catalog.json"), "utf8"),
+    );
+    assert.equal(checked.games[0].trailer_url, null);
+    assert.equal(
+      checked.games[0].provenance.rejectedTrailers.at(-1).reason,
+      "Cosmetic-only video",
+    );
+    assert.ok(checked.games[0].revision > after.games[0].revision);
+    assert.deepEqual(checked.jobs, before.jobs);
+    assert.equal(checked.games[0].description, game.description);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

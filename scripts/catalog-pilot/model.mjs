@@ -19,6 +19,21 @@ export const clean = (s) =>
     .replace(/&amp;/g, "&")
     .replace(/&nbsp;/g, " ")
     .replace(
+      /&(eacute|Eacute|aacute|iacute|oacute|uacute|ntilde|ouml|uuml);/g,
+      (_, name) =>
+        ({
+          eacute: "é",
+          Eacute: "É",
+          aacute: "á",
+          iacute: "í",
+          oacute: "ó",
+          uacute: "ú",
+          ntilde: "ñ",
+          ouml: "ö",
+          uuml: "ü",
+        })[name],
+    )
+    .replace(
       /&(mdash|ndash|lsquo|rsquo|ldquo|rdquo|hellip|trade|reg|copy);/g,
       (_, name) =>
         ({
@@ -65,7 +80,7 @@ export function videoIds(html) {
     ...new Set(
       [
         ...input.matchAll(
-          /(?:youtube(?:-nocookie)?\.com\/(?:embed\/|watch\?v=)|youtu\.be\/|(?:data-youtube-id|data-video-id|youtubeId|youtube_id)["']?\s*[:=]\s*["'])([\w-]{11})/gi,
+          /(?:youtube(?:-nocookie)?\.com\/(?:embed\/|watch\?v=)|youtu\.be\/|(?:data-youtube-id|data-video-id|data-video|youtubeId|youtube_id)["']?\s*[:=]\s*["'])([\w-]{11})(?![\w-])/gi,
         ),
       ].map((m) => m[1]),
     ),

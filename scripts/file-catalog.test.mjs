@@ -175,3 +175,42 @@ test("atomic replacement invalidates snapshots; duplicate identities are rejecte
   await rename(temporary, join(directory, "catalog.json"));
   await assert.rejects(read, /Invalid local catalog/);
 });
+
+test("media refinement becomes visible through the same client without changing game identity", async () => {
+  const original = game(1, { trailer_url: null });
+  const { directory, client } = await fixture([original]);
+  const before = await client.get(original.id);
+  assert.equal(before.trailer_url, null);
+  const temporary = join(directory, "refined.json");
+  await writeFile(
+    temporary,
+    JSON.stringify({
+      schema: 1,
+      stats: {},
+      games: [
+        {
+          ...original,
+          revision: 2,
+          image_url: "/refined-portrait.webp",
+          trailer_url: "https://www.youtube.com/watch?v=eyxGvVBlSDQ",
+          provenance: { cover: { source: "https://official.example/game" } },
+        },
+      ],
+    }),
+  );
+  await rename(temporary, join(directory, "catalog.json"));
+  const after = await client.get(original.id);
+  assert.equal(after.id, before.id);
+  assert.equal(after.title, before.title);
+  assert.equal(after.description, before.description);
+  assert.deepEqual(after.platforms, before.platforms);
+  assert.equal(after.revision, 2);
+  assert.match(after.image_url, /\/cover\?v=2$/);
+  assert.notEqual(after.image_url, before.image_url);
+  assert.equal(
+    after.trailer_url,
+    "https://www.youtube.com/watch?v=eyxGvVBlSDQ",
+  );
+  assert.equal("provenance" in after, false);
+  assert.deepEqual((await client.search("Game 1"))[0], after);
+});

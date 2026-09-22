@@ -16,15 +16,10 @@ import { gunzipSync } from "node:zlib";
 import { resolve, dirname, basename } from "node:path";
 import { fileURLToPath } from "node:url";
 import { lookup } from "node:dns/promises";
+import { createHash } from "node:crypto";
 import sharp from "sharp";
-import {
-  values,
-  clean,
-  meta,
-  videoIds,
-  videoScore,
-  qualifierIds,
-} from "../catalog-pilot/model.mjs";
+import { improveMedia, needsRefinement, pageIdentity } from "./media.mjs";
+import { values, clean, meta, qualifierIds } from "../catalog-pilot/model.mjs";
 import {
   sourceUrl,
   privateAddress,
@@ -55,6 +50,7 @@ if (
     "reconcile",
     "collect",
     "refresh",
+    "refine",
     "schedule",
     "status",
   ].includes(command) ||
@@ -171,6 +167,8 @@ function addIndexed(row) {
   return game;
 }
 try {
+  // Re-read under the lock; cleanup still runs if another writer left invalid data.
+  state = await readJson(path, null);
   if (command === "seed") {
     if (state)
       throw new Error("Catalog already exists; seed never overwrites it");
@@ -343,9 +341,9 @@ try {
   if (arg("--id") && !state.jobs.some((j) => j.id === arg("--id")))
     throw new Error("ID is not in the catalog allowlist");
   if (arg("--reject-trailer")) {
-    if (command !== "collect" || !arg("--id"))
+    if (!["collect", "refine"].includes(command) || !arg("--id"))
       throw new Error(
-        "--reject-trailer requires collect --id UUID and a reason",
+        "--reject-trailer requires collect/refine --id UUID and a reason",
       );
     const g = state.games.find((g) => g.id === arg("--id"));
     if (g.trailer_url) {
@@ -541,6 +539,31 @@ try {
       return { bytes: Buffer.concat(chunks), url: u.href };
     }
     const json = async (url) => JSON.parse((await get(url)).bytes.toString());
+    const mediaCache = resolve(dir, "cache/media");
+    await mkdir(mediaCache, { recursive: true });
+    const mediaGet = async (url, cap = 4_000_000) => {
+      // Cache discovery pages/JSON for one day, not original full-resolution images.
+      // Failed responses never poison the cache; fetch retains SSRF/cooldown guards.
+      const key = createHash("sha256")
+        .update(sourceUrl(url).href)
+        .digest("hex");
+      const file = resolve(mediaCache, key + ".json");
+      if (cap <= 4_000_000) {
+        const cached = await readJson(file, null);
+        if (cached && Date.now() - cached.at < 86400000) {
+          const bytes = Buffer.from(cached.body, "base64");
+          if (bytes.length <= cap) return { bytes, url: cached.url };
+        }
+      }
+      const result = await get(url, cap);
+      if (cap <= 4_000_000)
+        await atomic(file, {
+          at: Date.now(),
+          url: result.url,
+          body: result.bytes.toString("base64"),
+        });
+      return result;
+    };
     const api = (ids, props = "claims|labels|sitelinks") =>
       "https://www.wikidata.org/w/api.php?" +
       new URLSearchParams({
@@ -615,17 +638,21 @@ try {
       .filter(
         (j) =>
           (!arg("--id") || j.id === arg("--id")) &&
-          (command === "refresh"
-            ? Date.parse(j.nextMetadataAt || "") <= Date.now()
-            : j.status === "queued" ||
-              (j.status === "retry" &&
-                Date.parse(j.nextAttemptAt || "") <= Date.now())),
+          (command === "refine"
+            ? needsRefinement(state.games.find((g) => g.id === j.id))
+            : command === "refresh"
+              ? Date.parse(j.nextMetadataAt || "") <= Date.now()
+              : j.status === "queued" ||
+                (j.status === "retry" &&
+                  Date.parse(j.nextAttemptAt || "") <= Date.now())),
       )
       .sort((a, b) => b.priority - a.priority)
       .slice(0, limit);
     if (arg("--id") && command === "refresh")
       jobs = state.jobs.filter((j) => j.id === arg("--id"));
     if (arg("--id") && command === "collect")
+      jobs = state.jobs.filter((j) => j.id === arg("--id"));
+    if (arg("--id") && command === "refine")
       jobs = state.jobs.filter((j) => j.id === arg("--id"));
     const selected = jobs.map((j) => state.games.find((g) => g.id === j.id));
     const es = await entities(
@@ -647,12 +674,15 @@ try {
         }),
       ),
     ];
-    const labels = await entities(
-      ids,
-      "labels",
-      resolve(dir, "cache/labels.json"),
-      command === "refresh",
-    );
+    const labels =
+      command === "refine"
+        ? {}
+        : await entities(
+            ids,
+            "labels",
+            resolve(dir, "cache/labels.json"),
+            command === "refresh",
+          );
     const label = (id) =>
       labels[id]?.labels?.pt?.value ||
       labels[id]?.labels?.en?.value ||
@@ -660,6 +690,16 @@ try {
       id;
     for (const job of jobs) {
       if (stopping) break;
+      const memory = await readFile("/proc/meminfo", "utf8").catch(() => "");
+      const available = /MemAvailable:\s+(\d+)/.exec(memory);
+      const freeDisk = await statfs(dir);
+      if (
+        (available && Number(available[1]) * 1024 < 1_000_000_000) ||
+        freeDisk.bavail * freeDisk.bsize < 1_000_000_000
+      )
+        throw new Error(
+          "Paused: less than 1GB memory/disk headroom; rerun to resume",
+        );
       const g = state.games.find((g) => g.id === job.id),
         e = es[g.qid];
       const projected = () =>
@@ -677,19 +717,65 @@ try {
       const before = projected();
       const issueCount = g.issues.length;
       deadline = Date.now() + 90000;
-      job.attempts++;
-      job.startedAt = new Date().toISOString();
-      job.status = "collecting";
+      if (command !== "refine") {
+        job.attempts++;
+        job.startedAt = new Date().toISOString();
+        job.status = "collecting";
+      }
       await save();
       try {
         if (!e || e.missing !== undefined)
           throw new Error("Missing Wikidata identity");
-        Object.assign(g, metadataPatch(g, e, label));
+        if (command !== "refine") Object.assign(g, metadataPatch(g, e, label));
         if (command !== "refresh") {
-          const covers = [],
-            videos = values(e, "P1651")
-              .filter((id) => /^[\w-]{11}$/.test(id))
-              .map((id) => ({ id, source: g.provenance.wikidata }));
+          const requestsBefore = state.requests,
+            bytesBefore = state.bytes;
+          const media = await improveMedia(g, e, {
+            get: mediaGet,
+            publishCover: async (candidate, bytes) => {
+              if (g.image_url) {
+                const file = `${g.id}.before-${Date.now()}.webp`;
+                await copyFile(
+                  resolve(dir, "covers", g.id + ".webp"),
+                  resolve(dir, "covers", file),
+                );
+                (g.provenance.coverHistory ||= []).push({
+                  ...g.provenance.cover,
+                  file,
+                  revision: g.revision,
+                  replacedAt: new Date().toISOString(),
+                });
+              }
+              await atomic(resolve(dir, "covers", g.id + ".webp"), bytes);
+              g.image_url = `/api/local-catalog/${g.id}/cover`;
+              g.provenance.cover = candidate;
+            },
+          });
+          g.provenance.mediaRefinement = {
+            ...media,
+            networkRequests: state.requests - requestsBefore,
+            bytes: state.bytes - bytesBefore,
+          };
+          g.issues.push(...media.issues);
+          if (command === "refine") {
+            // Media-only refinement must not change metadata schedules or collection jobs.
+            g.readiness = readiness(g);
+            if (projected() !== before)
+              g.revision = (Number(g.revision) || 1) + 1;
+            g.issues = [...new Set(g.issues)].slice(-20);
+            await save();
+            console.log(
+              JSON.stringify({
+                title: g.title,
+                refinement: media,
+                revision: g.revision,
+              }),
+            );
+            continue;
+          }
+        }
+        if (command === "collect") {
+          const covers = [];
           const appids = [...new Set(values(e, "P1733"))];
           if ((!g.image_url || !g.description) && appids.length === 1) {
             try {
@@ -751,15 +837,17 @@ try {
           for (const official of [...new Set(officials)].slice(0, 2)) {
             if (g.image_url && g.trailer_url && g.description) break;
             try {
-              const beforeCandidates = covers.length + videos.length;
+              const beforeCandidates = covers.length;
               const beforeDescription = g.description;
               const r = await get(official.replace(/^http:/, "https:")),
                 html = r.bytes.toString(),
                 img = meta(html, "og:image");
-              const pageTitle = clean(
-                meta(html, "og:title") ||
-                  /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1],
-              );
+              const pageTitle =
+                pageIdentity(html, g) ||
+                clean(
+                  meta(html, "og:title") ||
+                    /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1],
+                );
               g.provenance.officialPageTitle = pageTitle;
               // An OG image alone can be a publisher logo or a different game.
               if (
@@ -778,10 +866,6 @@ try {
               else if (img)
                 g.issues.push(
                   "Arte oficial não selecionada: título da página ou revisão anterior incompatível",
-                );
-              if (officialPageMatches(g.title, pageTitle, g.aliases))
-                videos.push(
-                  ...videoIds(html).map((id) => ({ id, source: r.url })),
                 );
               const synopsis = clean(
                 meta(html, "og:description") || meta(html, "description"),
@@ -805,7 +889,7 @@ try {
                 };
               }
               if (
-                covers.length + videos.length > beforeCandidates ||
+                covers.length > beforeCandidates ||
                 g.description !== beforeDescription
               )
                 break;
@@ -944,39 +1028,6 @@ try {
               g.issues.push(err.message);
             }
           }
-          if (!g.trailer_url)
-            for (const candidate of [
-              ...new Map(videos.map((v) => [v.id, v])).values(),
-            ].slice(0, 2)) {
-              try {
-                const url = `https://www.youtube.com/watch?v=${candidate.id}`;
-                if (
-                  (g.provenance.rejectedTrailers || []).some(
-                    (old) => old.url === url,
-                  )
-                )
-                  continue;
-                const data = await json(
-                    `https://www.youtube.com/oembed?url=${encodeURIComponent(url)}&format=json`,
-                  ),
-                  score = videoScore(data.title, {
-                    match: g.title.replace(/\s*\(\d{4}\)$/, ""),
-                  });
-                if (score.score > 0) {
-                  g.trailer_url = url;
-                  g.provenance.trailer = {
-                    ...candidate,
-                    title: data.title,
-                    channel: data.author_name,
-                    review: "candidate",
-                    playbackTested: false,
-                  };
-                  break;
-                }
-              } catch (err) {
-                g.issues.push(err.message);
-              }
-            }
         }
         const transient = g.issues
           .slice(issueCount)
@@ -999,11 +1050,17 @@ try {
         job.finishedAt = new Date().toISOString();
         job.lastError = null;
       } catch (err) {
-        job.status = "retry";
-        job.lastError = err.message;
-        job.nextAttemptAt = new Date(
-          Date.now() + Math.min(86400000, 60000 * 2 ** job.attempts),
-        ).toISOString();
+        if (command === "refine") {
+          g.issues = [
+            ...new Set([...g.issues, `Media refinement: ${err.message}`]),
+          ].slice(-20);
+        } else {
+          job.status = "retry";
+          job.lastError = err.message;
+          job.nextAttemptAt = new Date(
+            Date.now() + Math.min(86400000, 60000 * 2 ** job.attempts),
+          ).toISOString();
+        }
       }
       if (projected() !== before) g.revision = (Number(g.revision) || 1) + 1;
       await save();

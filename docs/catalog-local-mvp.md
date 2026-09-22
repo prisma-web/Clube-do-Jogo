@@ -9,6 +9,124 @@ imagem, sinopse e plataformas entram na busca principal; consulte
 `npm run catalog:mvp -- status` para a quantidade efetivamente preenchida. Galeria permanece adiada.
 Produção não foi acessada nem migrada; pagamentos estão desligados e o tema original é forçado.
 
+<details><summary>Benchmark posterior: mais 250 refinos, custo e resultado — 22/09</summary>
+
+Executado a pedido do usuário para decidir se o refino é viável em escala. Foram os **250 próximos
+elegíveis por prioridade**, entre 965 elegíveis no início; não uma amostra aleatória nem uma nova
+coleta do zero. Os 12 da rodada anterior não foram repetidos. Wikidata/identidades já estavam em
+cache; novas páginas de mídia foram consultadas conforme necessário. Um worker serial, heap 256 MB,
+sem LLM, browser, API paga ou serviço adicional; produção não foi acessada.
+
+| Medida | Resultado |
+| --- | --- |
+| Tempo de parede | 859,98 s — **14 min 20 s** |
+| CPU efetiva do worker | 58,44 s (44,45 s usuário + 13,99 s sistema), média de **6,8% de um núcleo** |
+| Pico de RAM do worker | 303.280 KiB — **310,6 MB / 296,2 MiB** |
+| Monitor de medição | ~104 MB de pico observado em amostra separada; não incluído no pico do worker |
+| Memória disponível mínima da máquina durante amostragem | 5,60 GB; nenhuma pausa por recursos |
+| Requisições | **775**, incluindo redirects |
+| Corpos de respostas recebidos | **59.963.383 bytes (~60 MB)**; não captura de tráfego TLS/comprimido no fio |
+| Crescimento do diretório do catálogo | **59.593.614 bytes (~59,6 MB)**, incluindo cache, capas e histórico; exclui artefatos do próprio benchmark |
+| Capas verticais obtidas | **124**, entre 176 jogos da seleção sem capa vertical; 113 Steam e 11 Wikipedia |
+| Trailers | Cinco candidatos selecionados; **quatro mantidos** após checagem dos títulos/contexto |
+
+O total de capas verticais passou de 378 para 502. Os trailers passaram de 112 para **116 após a
+correção**. O quinto candidato era um trailer de skins de League of Legends: foi retirado, preservado
+em `rejectedTrailers` e o filtro passou a rejeitar skins/cosméticos/passe de batalha, com regressão.
+`refine --id UUID --reject-trailer "motivo"` permite essa correção sem atualizar metadados. A correção
+usou cache e não adicionou requisições/bytes aos contadores. Trailers mantidos: Skyrim (versão Switch),
+Subway Surfers, Fire Emblem: Three Houses e Pokémon Pokopia. **Não houve teste de reprodução nem
+revisão visual individual de todas as 124 capas nesta rodada.**
+
+O benchmark bruto registra cinco candidatos e 117 trailers antes da correção, intencionalmente não
+reescrito. Evidências: `.local/catalog-mvp/benchmarks/2026-09-22T17-30-13.058Z/`, com `before.json`,
+`progress.json`, `resource-usage.json` e `report.json`. Comparação final dos mil jogos, também após
+a correção: IDs, nomes, aliases, sinopses, plataformas, gêneros, lançamentos, nota/duração e jobs de
+coleta preservados. As alterações de mídia aumentaram revisões; arquivos anteriores continuam no
+histórico. O ambiente fullstack/auth permaneceu saudável e o worker encerrou.
+
+165 jogos tiveram alguma ocorrência de fonte, mesmo quando outra fonte trouxe melhoria: 121
+ocorrências de identidade incompatível, 37 de rede/timeout/cooldown, 28 HTTP 403/404, oito DNS, sete
+fontes recusadas pela política e um excesso de redirects. Isso não significa 165 fichas quebradas;
+as mídias antigas foram preservadas diante de falhas. A prioridade baixa `nice=10` foi confirmada
+durante a execução; o launcher foi ajustado para garantir herança da prioridade antes do fork nas
+próximas medições. O início da medição ocorreu antes dessa correção de prioridade.
+
+**Conclusão:** computacionalmente leve e viável em segundo plano. O ganho é forte para capas, mas
+o refino atual resolveu só quatro das 223 lacunas de trailer do lote. A próxima melhoria de trailers
+é de descoberta/classificação, não aumento de CPU ou LLM recorrente.
+
+Extrapolação linear, não promessa: mil refinos semelhantes levariam **~57 min**, ~240 MB recebidos e
+~238 MB adicionais em disco. Restaram 715 elegíveis não tentados nesta versão: **~41 min**, ~171 MB
+recebidos e ~170 MB adicionais, se o perfil das fontes for semelhante. Preferir três lotes
+250/250/215 para manter o mesmo perfil de memória/checkpoint medido; não executar todos novamente
+depois de cada atualização. Fontes, caches e composição dos lotes podem mudar esses números.
+
+Repetir a medição sobre o próximo lote elegível:
+
+```sh
+npm run catalog:refine-benchmark -- 250
+```
+
+O comando altera a mídia do catálogo local, guarda snapshot anterior, mede CPU/RAM/disco/rede,
+gera relatório único, preserva o lock do worker e envia parada graciosa se a memória disponível
+cair abaixo de 1,5 GB ou o disco livre abaixo de 1 GB. Um resultado parcial não é marcado completo.
+
+</details>
+
+<details><summary>Refino de mídia aplicado após a v0 estável — 22/09</summary>
+
+O primeiro passe agora compartilha uma política de mídia com o comando seletivo `refine`.
+Consulta o asset vertical atual da Steam (não uma URL antiga deduzida), compara títulos de página
+além do slogan OG, extrai `data-video`, prioriza candidatos pelo contexto e evita rebaixar capas
+verticais já aceitas. Wikipedia e páginas oficiais específicas são alternativas de inspeção local;
+direitos de publicação comercial continuam independentes da qualidade visual.
+
+Aplicamos o refino a **12 jogos existentes**: seis ganharam capas verticais (Arceus, TOTK, Metroid
+Dread, God of War 2018, Hades II e Bloodborne); Arceus também ganhou trailer. Os demais foram
+preservados. Foram **50 requisições / 6.982.217 bytes**, sem chamada de LLM no coletor. Esse lote não
+refez os mil jogos. Odyssey e Astro's Playroom ainda não ganharam arte vertical.
+
+Verificação contra o checkpoint da tag `v0-stable`: os mil IDs, nomes, sinopses, plataformas, gêneros,
+lançamentos, notas/duração e jobs de coleta foram preservados; somente seis revisões de conteúdo
+aumentaram. A operação guarda capas antigas em `covers/<UUID>.before-<timestamp>.webp` e sua
+proveniência em `coverHistory`; publica o snapshot atomicamente e aumenta `revision`. A API e a
+URL `?v=revision` permitem ver o resultado sem restart. Um rollback posterior deve republicar
+conteúdo antigo **com revisão nova maior**, pois a projeção não aceita revisão regressiva.
+
+```sh
+# Um lote limitado de lacunas ainda não tentadas nesta versão do refino:
+npm run catalog:mvp -- refine --limit 10
+
+# Reavaliação explícita de um jogo conhecido (preserva mídia boa):
+npm run catalog:mvp -- refine --id 6f6faf0b-63b3-5686-aa84-0ac21269a754 --limit 1
+```
+
+Limites: um jogo por vez, teto de 18 operações de mídia por jogo (redirects podem aumentar o número
+real de requisições), três páginas oficiais, dois candidatos a box, três validações oEmbed,
+deadline de 90 s compartilhado com a coleta. Cache de descoberta por 24 h; imagens originais não
+são duplicadas nele. Sem nova varredura automática de lacunas já tentadas, salvo erro após 24 h ou
+nova versão do refino; `--id` permite tentativa explícita. A seleção automática não chama fontes
+quando capa vertical e trailer já existem. O worker pausa se restar menos de 1 GB de memória/disco.
+
+Não foi implementado o índice de canais da API YouTube: ainda exige chave e homologação. O trailer
+novo de Arceus é a apresentação de evoluções finais, não uma promessa de melhor overview. O refino
+preserva trailers existentes; encontrar um ID/oEmbed não garante reprodução. A documentação
+completa de evidências e ressalvas está em [Refino de mídia](catalog-media-refinement.md).
+
+Testes determinísticos após integração: **50 passaram**. O script `scripts/verify-local-media.mjs`
+faz a verificação dedicada da UI/API sem votar nem alterar backlog; não confundir com o E2E social
+anterior, que manipula fixtures de dados pessoais.
+
+O probe de navegador passou para Arceus, TOTK e Hades II: API serviu exatamente os bytes locais,
+capas verticais revision 2 apareceram na busca, fichas receberam embeds dos IDs esperados, sem
+erros de página nem mudanças em backlog/votos (fingerprint antes/depois). Relatório e seis imagens:
+`.local/catalog-media-refinement/verification/2026-09-22T17-23-41.996Z/`. Um browser/página, já
+fechado; nenhum serviço novo. Reprodução não foi homologada: streams de vídeo foram bloqueados
+para limitar tráfego; o iframe aparecer corretamente não comprova playback.
+
+</details>
+
 <details><summary>Resultado e custo observado do lote de mil</summary>
 
 - Foram preservados os 100 jogos anteriores e processados mais 900. O conjunto coincide com os
