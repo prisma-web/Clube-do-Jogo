@@ -89,6 +89,12 @@ Execução adicional pausada em 22/09 por limite de uso do provedor: 125 jogos c
 foi retomada em lotes de 50. Dados não relacionados à mídia/jobs preservados; worker encerrado.
 Estado e retomada: [handoff do refino](docs/HANDOFF_REFINO_2026-09-22.md).
 
+Pedido subsequente: ampliar o catálogo local de 1.000 para 2.000 jogos, usando o próximo recorte de
+mil identidades distintas do índice de 10 mil, depois de concluir os 590 refinos pendentes. A coleta
+dos novos mil deve usar a política nova de mídia no primeiro passe e refinar lacunas; trailers novos
+exigem revisão de contexto. Execução agendada para a recuperação do orçamento do provedor; nenhum
+worker foi iniciado durante a janela em 2%. Isso não altera a tag estável nem aprova o novo padrão.
+
 Checkpoint local de 08/09: 100 fichas básicas pesquisadas/revisadas/publicadas, com proveniência;
 sem mídia licenciada, duração ou nota agregada. PostgreSQL separado, restore nativo e transporte
 JSONL gzip v2 verificados; armazenamento S3 preparado e testado com fixture local, não contratado.

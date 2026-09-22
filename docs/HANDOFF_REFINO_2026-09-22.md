@@ -4,6 +4,17 @@ O usuário autorizou refinar o restante do catálogo local; a promoção a novo 
 aprovação dele depois de testar. **Restam 590 elegíveis**, incluindo um jogo interrompido. Worker
 e sequência de lotes foram encerrados graciosamente por limite de uso do provedor; sem lock ativo.
 
+Pedido posterior: adicionar **mais 1.000 jogos**. Interpretação operacional registrada no chat:
+terminar os 590 refinos do primeiro conjunto e ampliar de 1.000 para 2.000 identidades usando as
+posições 1.001–2.000 do índice existente. O índice tem 10.000 registros; o próximo recorte contém
+1.000 QIDs distintos. Coletar esses novos mil com a política nova de mídia já integrada, depois
+refinar suas lacunas, revisar trailers e deixar a UI local disponível. A estratégia continua
+experimental até aprovação do usuário; não mover a tag `v0-stable`.
+
+Uma continuação automática substituiu o agendamento antigo: `agent-schedule:035a3bb9-e947-4496-85e7-e3282fb6a7e5`,
+condicionada a Codex Primary ≥20%, com novas continuações abaixo de 5%. O orçamento estava em 2%
+na checagem de 22/09 às 19:14 (America/Fortaleza), portanto nenhum novo worker foi iniciado.
+
 <details><summary>Estado e evidências</summary>
 
 - Branch `feat/public-platform-monorepo`. A tag `v0-stable` permanece no baseline `b5f33a5`.
