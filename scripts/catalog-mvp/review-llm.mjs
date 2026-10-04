@@ -26,18 +26,27 @@ export const decisionSchema = object({
   }) },
 });
 
-export function normalizeResult(result, games, execution) {
+export function normalizeResult(result, games, execution, { quarantineInvalidCandidates = false } = {}) {
   if (result.schema !== 1 || !Array.isArray(result.decisions) || result.decisions.length !== games.length)
     throw new Error("llm_must_review_entire_batch");
   if (new Set(result.decisions.map((d) => d.gameId)).size !== games.length) throw new Error("duplicate_llm_decisions");
   const byId = new Map(games.map((g) => [g.id, g]));
-  return { schema: 1, execution, decisions: result.decisions.map((d) => {
+  const rejectedDecisions = [];
+  const decisions = result.decisions.flatMap((d) => {
     const proposals = Object.fromEntries(Object.entries(d.proposals || {}).filter(([, v]) => v !== null));
     if (!proposals.gallery?.length) delete proposals.galleryMode;
-    return validateDecision({ ...d, proposals,
+    try { return [validateDecision({ ...d, proposals,
       reviewer: { kind: "llm", name: "Codex CLI", model: execution.model, effort: execution.effort, executionId: execution.id },
-    }, byId.get(d.gameId));
-  }) };
+    }, byId.get(d.gameId))]; }
+    catch (error) {
+      // Never rewrite a model's approval or weaken URL rules. Isolate the entire bad decision;
+      // identity/fingerprint/schema failures still invalidate the complete batch.
+      if (!quarantineInvalidCandidates || !/^invalid_(cover|gallery|trailer)_candidate$/.test(error.message)) throw error;
+      rejectedDecisions.push({ gameId: d.gameId, reason: error.message });
+      return [];
+    }
+  });
+  return { schema: 1, execution, decisions, rejectedDecisions };
 }
 
 export function codexArgs({ model, effort, runDir, imagePaths }) {
@@ -133,15 +142,17 @@ export async function main(args = process.argv.slice(2)) {
   const editionInstructions = "\nCompatibilidade: port do MESMO jogo com visuais essencialmente iguais é aceitável, identificando a plataforma. Apenas remake/edição visualmente diferente deve ser separado. Data recente de entrada na Steam não transforma um jogo original em remake; Resident Evil 2 original pode chegar à Steam décadas depois. Baseie dúvidas em diferenças visíveis/evidências concretas, não em datas isoladas. Não marque acervo third-party ou um port normal como defeito de qualidade. Se status=proposed, deve haver ao menos uma URL NOVA em proposals. Se apenas confirmou conteúdo atual, use approved/dismissed com proposals vazias; se falta mídia que você não encontrou, use incomplete.";
   const fallbackInstructions = "\nSe a busca web retornar vazia/throttled, tente links diretos de press kit/mídia vinculados no site oficial conhecido. Não repita buscas que continuam indisponíveis. Registre a limitação de ferramenta como search_unavailable/no_candidate; isso não demonstra que o trailer ou as imagens não existam. Complete a inspeção visual do material anexado mesmo quando a pesquisa estiver indisponível.";
   const partialInstructions = "\nSTATUS E GANHOS PARCIAIS: se encontrou QUALQUER proposta útil de mídia nova, devolva status=proposed, mesmo quando outra lacuna continua. Exemplo: trailer novo + galeria com quatro imagens => proposed com trailer; descreva a quinta imagem faltante na note. Não use incomplete quando proposals contém algo aplicável, pois esse estado não autoriza aplicação. incomplete só quando não há nova proposta utilizável; proposed exige pelo menos uma. Para URL de trailer descoberta, use normalmente proposed: o worker buscará metadados e confirmará a identidade. approved com trailer só quando confirmou o título EXATO retornado pelo YouTube, incluindo sufixos de plataforma, pontuação e canal se estiverem no título; não abrevie nem invente um título exato. Se há previousReview, trate-o como pista falível e reavalie suas propostas à luz destas regras, preservando boas URLs verificáveis. Lacunas de galeria não invalidam uma proposta independente de trailer.";
+  const transportInstructions = "\nContrato técnico: propostas exigem URL e source HTTPS. O trailer do catálogo deve ser YouTube, não arquivo MP4/M4V nem player de outro provedor. Uma fonte HTTP ou vídeo incompatível pode ser citado como pista na nota, mas não em proposals. Nunca invente a variante HTTPS de uma URL. Se não confirmou o título real do YouTube, use title vazio apenas com status proposed; o worker verificará a identidade. Uma proposta inválida rejeita a decisão daquele jogo, não autoriza aplicação nem conta como revisão concluída.";
+  const finalPrompt = prompt + galleryInstructions + researchInstructions + editionInstructions + fallbackInstructions + partialInstructions + transportInstructions;
   await writeFile(join(runDir, "schema.json"), JSON.stringify(decisionSchema));
-  await writeFile(join(runDir, "prompt.txt"), prompt + galleryInstructions + researchInstructions + editionInstructions + fallbackInstructions + partialInstructions);
+  await writeFile(join(runDir, "prompt.txt"), finalPrompt);
   await writeFile(join(runDir, "execution.json"), JSON.stringify(execution, null, 2));
   try {
-    const telemetry = await execute(codexArgs({ model: values.model, effort: values.effort, runDir, imagePaths }), prompt + galleryInstructions + researchInstructions + editionInstructions + fallbackInstructions + partialInstructions, timeout * 60_000);
+    const telemetry = await execute(codexArgs({ model: values.model, effort: values.effort, runDir, imagePaths }), finalPrompt, timeout * 60_000);
     const resultPath = join(runDir, "raw-result.json");
     if ((await stat(resultPath)).size > 2_000_000) throw new Error("result_exceeds_2mb");
     const result = JSON.parse(await readFile(resultPath, "utf8"));
-    const validated = normalizeResult(result, games, execution);
+    const validated = normalizeResult(result, games, execution, { quarantineInvalidCandidates: true });
     const current = JSON.parse(await readFile(join(dir, "catalog.json"), "utf8"));
     const currentById = new Map(current.games.map((g) => [g.id, g]));
     for (const decision of validated.decisions) validateDecision(decision, currentById.get(decision.gameId));
@@ -149,10 +160,12 @@ export async function main(args = process.argv.slice(2)) {
     const output = join(runDir, "decisions.json");
     await writeFile(output, JSON.stringify(validated, null, 2));
     // Single immutable sidecar; no snapshot mutation, worker ingestion is a separate step.
-    await writeFile(join(dir, "review", `decisions-${Date.now()}-${id}.json`), JSON.stringify(validated, null, 2), { flag: "wx" });
-    const uninspectedIds = validated.decisions.filter((decision) => !hasVisualReview(decision)).map((decision) => decision.gameId);
+    if (validated.decisions.length)
+      await writeFile(join(dir, "review", `decisions-${Date.now()}-${id}.json`), JSON.stringify(validated, null, 2), { flag: "wx" });
+    const reviewedIds = new Set(validated.decisions.filter(hasVisualReview).map((d) => d.gameId));
+    const uninspectedIds = games.filter((game) => !reviewedIds.has(game.id)).map((game) => game.id);
     console.log(JSON.stringify({ output, execution, recorded: validated.decisions.length,
-      visuallyReviewed: validated.decisions.length - uninspectedIds.length, uninspectedIds, applied: 0 }));
+      visuallyReviewed: reviewedIds.size, uninspectedIds, rejectedDecisions: validated.rejectedDecisions, applied: 0 }));
   } catch (error) {
     Object.assign(execution, { status: "failed", finishedAt: new Date().toISOString(), error: error.message });
     throw error;

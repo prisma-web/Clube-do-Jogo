@@ -30,10 +30,10 @@ const games = original.map((item) => {
   return game;
 });
 const recoveredAt = new Date().toISOString();
-const payload = normalizeResult(raw, games, { ...execution, status: "revalidated", originalStatus: execution.status, revalidatedAt: recoveredAt });
+const payload = normalizeResult(raw, games, { ...execution, status: "revalidated", originalStatus: execution.status, revalidatedAt: recoveredAt }, { quarantineInvalidCandidates: true });
 payload.recovery = { from: run, at: recoveredAt, newLlmCall: false, originalError: execution.error || null };
-if (values.execute) {
+if (values.execute && payload.decisions.length) {
   const path = join(dir, "review", `decisions-${Date.now()}-recovered-${randomUUID()}.json`);
   await writeFile(path, JSON.stringify(payload, null, 2), { flag: "wx" });
-  console.log(JSON.stringify({ path, recovered: payload.decisions.length, applied: 0, newLlmCalls: 0 }));
-} else console.log(JSON.stringify({ dryRun: true, valid: payload.decisions.length, newLlmCalls: 0 }));
+  console.log(JSON.stringify({ path, recovered: payload.decisions.length, rejectedDecisions: payload.rejectedDecisions, applied: 0, newLlmCalls: 0 }));
+} else console.log(JSON.stringify({ dryRun: !values.execute, valid: payload.decisions.length, rejectedDecisions: payload.rejectedDecisions, newLlmCalls: 0 }));

@@ -112,7 +112,7 @@ export async function main(args = process.argv.slice(2)) {
         state.visuallyReviewed += result.visuallyReviewed || 0;
         for (const id of result.uninspectedIds || []) deferred.add(id);
         state.results.push({ ids: batch.map((g) => g.id), recorded: result.recorded, visuallyReviewed: result.visuallyReviewed || 0,
-          uninspectedIds: result.uninspectedIds || [], output: result.output, executionId: result.execution?.id });
+          uninspectedIds: result.uninspectedIds || [], rejectedDecisions: result.rejectedDecisions || [], output: result.output, executionId: result.execution?.id });
         console.log(JSON.stringify({ processed: state.processed, visuallyReviewed: state.visuallyReviewed, completedBatches: state.completedBatches, activeGames: reserved.size - batch.length }));
       } catch (error) {
         state.errors.push({ ids: batch.map((g) => g.id), input, error: error.message });

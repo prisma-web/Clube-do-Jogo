@@ -166,3 +166,22 @@ test("web call telemetry does not double-count start and completion events", () 
   observeToolEvent({ type: "item.completed", item: { id: "reasoning", type: "reasoning" } }, seen);
   assert.equal(seen.size, 2);
 });
+test("invalid media candidate quarantines only its decision, never identity or stale failures", () => {
+  const good = game(), bad = { ...game(), id: "other-game" };
+  const execution = { id: "actual", model: "luna", effort: "high" };
+  const candidate = { url: "http://example.com/trailer.m4v", source: "https://example.com/game", title: "Trailer", note: "HTTP not allowed" };
+  const raw = { schema: 1, decisions: [decision(good), decision(bad, { status: "proposed", proposals: { trailer: candidate } })] };
+  assert.throws(() => normalizeResult(raw, [good, bad], execution), /invalid_trailer_candidate/);
+  const options = { quarantineInvalidCandidates: true };
+  const result = normalizeResult(raw, [good, bad], execution, options);
+  assert.equal(result.decisions.length, 1);
+  assert.equal(result.decisions[0].gameId, good.id);
+  assert.deepEqual(result.rejectedDecisions, [{ gameId: bad.id, reason: "invalid_trailer_candidate" }]);
+  assert.equal(raw.decisions[1].proposals.trailer.url, candidate.url);
+  const allBad = normalizeResult({ schema: 1, decisions: [raw.decisions[1]] }, [bad], execution, options);
+  assert.equal(allBad.decisions.length, 0);
+  raw.decisions[1].fingerprint = "stale";
+  assert.throws(() => normalizeResult(raw, [good, bad], execution, options), /stale_or_unknown/);
+  raw.decisions[1].gameId = "not-in-batch";
+  assert.throws(() => normalizeResult(raw, [good, bad], execution, options), /stale_or_unknown/);
+});

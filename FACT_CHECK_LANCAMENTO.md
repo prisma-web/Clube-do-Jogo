@@ -171,6 +171,16 @@ mídia. Os demais resultados preservaram a mídia existente. Não confundir deci
 de mídia nem aprovação com reprodução confirmada. Há histórico de 20 decisões, não 20 jogos únicos
 visualmente concluídos. O rollout e a inspeção do restante ainda não estão concluídos.
 
+Supervisão de 04/10, 20:05: 1.193 ready, 1.210 preenchidas e 81 tentadas V3 no snapshot das 19:53;
+87 galerias com cinco imagens e 166 URLs de trailer. O coletor havia parado por falta de margem de
+recursos; com 3,2 GB de disco livres na retomada, voltou pelo Harbor sem reduzir guardas. Outro lote
+LLM parou por propor vídeo HTTP para Left 4 Dead 2. Nove decisões válidas desse resultado foram
+recuperadas, mantendo a decisão inválida rejeitada e pendente. O runner agora isola esse erro de
+candidato por jogo, preservando os demais e o resultado bruto. 87 testes passaram. Inspeção visual
+adicional da amostra Portal 2, Half-Life, Half-Life 2, Left 4 Dead 2, Counter-Strike 2 e Team Fortress 2
+mostrou capas/galerias coerentes; Team Fortress 2 tem cenas de cenários semelhantes. Os novos resultados
+LLM ainda aguardam aplicação após o rollout; estes números não significam conclusão do acervo.
+
 O cache legado de páginas foi compactado com verificação byte a byte, recuperando aproximadamente
 128 MB; apenas cópias regeneráveis equivalentes foram removidas, e os mesmos dados permanecem nos
 arquivos gzip. Coleta/refino e CLI mantêm margem mínima de 1 GB em disco e controles de memória.
