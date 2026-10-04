@@ -181,6 +181,13 @@ adicional da amostra Portal 2, Half-Life, Half-Life 2, Left 4 Dead 2, Counter-St
 mostrou capas/galerias coerentes; Team Fortress 2 tem cenas de cenários semelhantes. Os novos resultados
 LLM ainda aguardam aplicação após o rollout; estes números não significam conclusão do acervo.
 
+Pendências concretas vistas nas amostras posteriores: Prey (2017) inclui Xbox 360 nos metadados, sinalizado
+pelo revisor como incompatível com a edição; verificar a origem antes de corrigir. Max Payne tem capa
+do original, mas as três screenshots são da adaptação Game Boy Advance, visualmente diferente da versão
+principal de PC/consoles. A inspeção adicional do coordenador confirmou essa diferença. O LLM registrou
+`incomplete`, sem aprovar substituição não vista; é necessário um refino focal com inspeção das novas
+imagens e aplicação validada. Não contabilizar essas pendências como resolvidas apenas pela revisão.
+
 O cache legado de páginas foi compactado com verificação byte a byte, recuperando aproximadamente
 128 MB; apenas cópias regeneráveis equivalentes foram removidas, e os mesmos dados permanecem nos
 arquivos gzip. Coleta/refino e CLI mantêm margem mínima de 1 GB em disco e controles de memória.
