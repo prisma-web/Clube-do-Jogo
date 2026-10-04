@@ -70,11 +70,12 @@ function publicHttps(value) {
   } catch { return false; }
 }
 
-function validateCandidate(candidate, type) {
+function validateCandidate(candidate, type, allowUnknownTitle = false) {
   if (!candidate || typeof candidate !== "object" || !publicHttps(candidate.url) || !publicHttps(candidate.source))
     throw new Error(`invalid_${type}_candidate`);
   if (typeof candidate.note !== "string" || !candidate.note.trim()) throw new Error(`missing_${type}_rationale`);
-  if (type === "trailer" && !candidate.title?.trim()) throw new Error("missing_trailer_title");
+  if (type === "trailer" && (typeof candidate.title !== "string" || (!allowUnknownTitle && !candidate.title.trim())))
+    throw new Error("missing_trailer_title");
 }
 
 export function validateDecision(decision, game) {
@@ -97,7 +98,9 @@ export function validateDecision(decision, game) {
     throw new Error("unsupported_proposal_field");
   if (proposals.galleryMode && !["append", "replace"].includes(proposals.galleryMode)) throw new Error("invalid_gallery_mode");
   if (proposals.cover) validateCandidate(proposals.cover, "cover");
-  if (proposals.trailer) validateCandidate(proposals.trailer, "trailer");
+  // A proposed URL can be discovered before its title is known. The applicator
+  // must still fetch the actual oEmbed title and validate game/edition identity.
+  if (proposals.trailer) validateCandidate(proposals.trailer, "trailer", decision.status === "proposed");
   if (proposals.gallery) {
     if (!Array.isArray(proposals.gallery) || proposals.gallery.length > 5 ||
         new Set(proposals.gallery.map((c) => c.url)).size !== proposals.gallery.length)

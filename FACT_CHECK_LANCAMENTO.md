@@ -157,6 +157,20 @@ inexistência. Na base principal a primeira revisão encontrou candidatos novos 
 Paper Mario: The Origami King; URLs e canais foram confirmados por oEmbed, mas aplicação e reprodução
 são etapas separadas. Os comandos retomáveis estão em `scripts/catalog-mvp/REVIEW.md`.
 
+Checkpoint de 04/10, 19:47 (Fortaleza): 2.000 identidades, 1.185 ready, 1.200 preenchidas e 50 tentadas
+no refino automático V3. Os executores anteriores tinham encerrado apesar do checkpoint `running`;
+foram retomados como ambientes persistentes Harbor `catalog-rollout` e `catalog-review`, sem duplicar
+workers. A recuperação de um resultado bruto validou dez decisões sem nova chamada LLM; títulos de
+trailer desconhecidos são aceitos apenas em `proposed`, com identidade ainda checada pelo título real
+obtido via oEmbed. Testes de identidade, regressão e recuperação passaram (86 testes no total).
+
+Dezoito decisões mais recentes foram processadas antes da retomada: os trailers de Sonic Colors e
+Paper Mario foram aplicados. As cinco imagens propostas de Minecraft deram timeout; o trailer proposto
+de Portal 2 foi rejeitado por identidade insuficiente. Nenhuma dessas duas propostas falhas alterou
+mídia. Os demais resultados preservaram a mídia existente. Não confundir decisão processada com ganho
+de mídia nem aprovação com reprodução confirmada. Há histórico de 20 decisões, não 20 jogos únicos
+visualmente concluídos. O rollout e a inspeção do restante ainda não estão concluídos.
+
 O cache legado de páginas foi compactado com verificação byte a byte, recuperando aproximadamente
 128 MB; apenas cópias regeneráveis equivalentes foram removidas, e os mesmos dados permanecem nos
 arquivos gzip. Coleta/refino e CLI mantêm margem mínima de 1 GB em disco e controles de memória.

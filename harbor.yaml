@@ -4,6 +4,33 @@ name: Clube do Jogo
 description: Local development environment for Clube do Jogo.
 
 environments:
+  catalog-rollout:
+    label: Catálogo local · coleta e refino até 1500 fichas
+    mode: development
+    components:
+      worker:
+        label: Lote serial retomável · sem LLM
+        adapter: command
+        command: [node, --max-old-space-size=256, scripts/catalog-mvp/refine-batch.mjs, --target-ready, "1500", --execute]
+        cwd: .
+        match:
+          cwd: .
+          commandIncludes: [scripts/catalog-mvp/refine-batch.mjs]
+  catalog-review:
+    label: Catálogo local · Refino LLM pela conta Codex
+    mode: development
+    components:
+      reviewer:
+        label: Revisão visual · Luna high · dois lotes
+        adapter: command
+        command: [node, --max-old-space-size=256, scripts/catalog-mvp/review-batch.mjs, --limit, "10000", --target-media-version, "3", --concurrency, "2", --execute]
+        cwd: .
+        env:
+          CATALOG_MODEL: gpt-5.6-luna
+          CATALOG_REASONING_EFFORT: high
+        match:
+          cwd: .
+          commandIncludes: [scripts/catalog-mvp/review-batch.mjs]
   fullstack:
     label: Clube real · catálogo próprio e Supabase local
     mode: development

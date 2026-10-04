@@ -34,6 +34,8 @@ Esse controlador alterna coleta de até dez jogos com refino de até vinte jogos
 
 A versão automática 3 consulta candidatos de trailer em acervos mesmo quando já encontrou cinco screenshots na Steam. Isso corrige uma interrupção prematura da busca: galeria completa não implica trailer encontrado. As imagens existentes continuam preservadas quando não precisam de alteração.
 
+Para lotes que precisam sobreviver ao encerramento do turno, use os ambientes Harbor `clube-do-jogo/catalog-rollout` e `clube-do-jogo/catalog-review`, após `status`, `inspect` e `plan start`. Eles executam os comandos acima com heap de 256 MB; o segundo fixa Luna/high e concorrência 2. Não inicie também os comandos manuais: são alternativas para o mesmo executor. Os ambientes não têm autostart nem reinício automático. Confira checkpoint **e PID vivo**, pois um checkpoint `running` pode sobreviver a um processo interrompido. Retome o revisor se ele drenar antes da coleta terminar. Locks só são recuperados após confirmar PID morto.
+
 Após concluir o rollout, aplique os resultados revisados pelo worker:
 
 ```sh
@@ -42,7 +44,9 @@ node scripts/catalog-mvp/apply-review-batch.mjs --limit 10000 --execute
 node scripts/catalog-mvp/review.mjs audit --populated --limit 10000
 ```
 
-O aplicador seleciona a decisão mais recente por jogo, rejeita fingerprints obsoletos antes de mutar, respeita o lock do worker e recusa execução durante rollout. `review/apply-state.json` registra resultados; entradas idênticas já aplicadas são idempotentes e tentativas falhas não repetem indefinidamente. Cada URL nova passa por download/identidade/decodificação antes de entrar no catálogo. Trailer `proposed` pode conter um título hipotético: o aplicador consulta oEmbed e valida a identidade pelo título real; `approved` exige também correspondência com o título revisado. Isso não equivale a comprovar reprodução.
+O aplicador seleciona a decisão mais recente por jogo, rejeita fingerprints obsoletos antes de mutar, respeita o lock do worker e recusa execução durante rollout. `review/apply-state.json` registra resultados; entradas idênticas já aplicadas são idempotentes e tentativas falhas não repetem indefinidamente. Cada URL nova passa por download/identidade/decodificação antes de entrar no catálogo. Trailer `proposed` pode conter título aproximado ou `title: ""` quando desconhecido: o aplicador consulta oEmbed e valida a identidade pelo título real; `approved` exige título preenchido e também correspondência com o título revisado. Isso não equivale a comprovar reprodução.
+
+Se um resultado bruto existente foi rejeitado por um validador posteriormente corrigido, `node scripts/catalog-mvp/recover-review.mjs --run CAMINHO_DO_RUN` revalida sem nova chamada LLM. Com `--execute`, grava outro sidecar imutável, sem aplicar mídia. Exige execução CLI registrada, identidades originais do manifest e fingerprints ainda atuais; preserva o erro original e a proveniência da recuperação. Não use para reaproveitar revisões obsoletas.
 
 Contact sheets mostram até seis jogos por página, cada um com capa e cinco screenshots locais. O manifest associa posição, UUID, fingerprint e disponibilidade dos arquivos. Gerar uma imagem não constitui revisão visual; isso só é registrado depois que uma pessoa ou LLM efetivamente a inspeciona.
 

@@ -62,6 +62,16 @@ test("trailer uses current oEmbed identity without claiming playback verificatio
   assert.equal(result.trailerChanged, true); assert.equal(game.trailer_url, "https://www.youtube.com/watch?v=abcdefghijk");
   assert.equal(game.provenance.trailer.playbackTested, false);
 });
+test("unknown proposed title is resolved live but cannot admit a different game", async () => {
+  for (const title of ["Hades - Launch Trailer", "Hades II - Launch Trailer"]) {
+    const game = makeGame(), trailer = { ...candidate, url: "https://youtu.be/abcdefghijk", title: "" };
+    const result = await applyReviewDecision(game, review(game, { proposals: { trailer } }), {
+      get: async () => ({ bytes: Buffer.from(JSON.stringify({ title, author_name: "Supergiant Games" })) }),
+    });
+    assert.equal(result.trailerChanged, title === "Hades - Launch Trailer");
+    if (result.trailerChanged) { assert.equal(game.provenance.trailer.proposedTitle, ""); assert.equal(game.provenance.trailer.actualTitle, title); }
+  }
+});
 test("proposed generic trailer title may be confirmed by live identity; approved title stays strict", async () => {
   for (const status of ["proposed", "approved"]) {
     const game = { ...makeGame(), title: "Bloodborne" };

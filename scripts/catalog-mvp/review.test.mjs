@@ -54,6 +54,12 @@ test("proposals cannot smuggle arbitrary game changes or unsafe asset URLs", () 
   assert.throws(() => validateDecision(decision(g, { status: "dismissed", proposals: { cover: candidate } }), g), /dismissal/);
   assert.equal(validateDecision(decision(g, { proposals: { cover: candidate } }), g).proposals.cover.url, candidate.url);
 });
+test("unknown trailer title is allowed only as a proposal, never as an approval", () => {
+  const g = game(), trailer = { url: "https://www.youtube.com/watch?v=abcdefghijk", source: "https://example.com/game", note: "Official iframe; exact title not yet confirmed", title: "" };
+  assert.equal(validateDecision(decision(g, { status: "proposed", proposals: { trailer } }), g).proposals.trailer.title, "");
+  assert.throws(() => validateDecision(decision(g, { status: "approved", proposals: { trailer } }), g), /missing_trailer_title/);
+  assert.throws(() => validateDecision(decision(g, { status: "proposed", proposals: { trailer: { ...trailer, title: undefined } } }), g), /missing_trailer_title/);
+});
 test("populated filtering precedes limit; settled media is required before batch reservation", () => {
   const g = game(), other = { ...game(), id: "other", provenance: { mediaRefinement: { version: 2 } } };
   g.provenance.mediaRefinement = { version: 1 };
