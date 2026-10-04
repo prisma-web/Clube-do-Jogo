@@ -3,6 +3,10 @@ import { spawn } from "node:child_process";
 import { readFile, appendFile, statfs, readdir } from "node:fs/promises";
 import { resolve } from "node:path";
 const dir = resolve(process.env.CATALOG_LOCAL_DIR || ".local/catalog-mvp");
+const targetIndex = process.argv.indexOf("--target-ready");
+const targetReady = targetIndex < 0 ? Infinity : Number(process.argv[targetIndex + 1]);
+if (!(targetReady === Infinity || (Number.isInteger(targetReady) && targetReady > 0)))
+  throw new Error("--target-ready must be a positive integer");
 let stopping = false,
   child;
 let failures = 0;
@@ -15,6 +19,11 @@ while (!stopping) {
   const state = JSON.parse(
     await readFile(resolve(dir, "catalog.json"), "utf8"),
   );
+  const ready = state.games.filter((game) => game.readiness === "ready").length;
+  if (ready >= targetReady) {
+    console.log(JSON.stringify({ targetReached: true, ready, targetReady }));
+    break;
+  }
   const pending = state.jobs.filter(
     (j) =>
       j.status === "queued" ||
@@ -56,9 +65,9 @@ while (!stopping) {
   const available =
     Number(/MemAvailable:\s+(\d+)/.exec(memory)?.[1] || 0) * 1024;
   const disk = await statfs(dir);
-  if (available < 1_000_000_000 || disk.bavail * disk.bsize < 1_000_000_000)
+  if (available < 1_500_000_000 || disk.bavail * disk.bsize < 1_000_000_000)
     throw new Error(
-      "Paused: less than 1GB memory/disk headroom; rerun to resume",
+      "Paused: less than 1.5GB memory or 1GB disk headroom; rerun to resume",
     );
   console.log(
     JSON.stringify({
@@ -75,7 +84,7 @@ while (!stopping) {
         "scripts/catalog-mvp/build.mjs",
         "collect",
         "--limit",
-        "10",
+        String(Math.min(10, targetReady - ready)),
       ],
       {
         stdio: ["ignore", "pipe", "pipe"],

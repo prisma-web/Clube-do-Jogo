@@ -1,6 +1,8 @@
 // Shared first-pass and selective-refinement policy. All I/O is supplied by the
 // locked worker, so retries, source cooldowns and the local-only boundary agree.
 import sharp from "sharp";
+import { discoverGallery } from "./gallery.mjs";
+import { acceptGallery, GALLERY_TARGET } from "./gallery-assets.mjs";
 import {
   values,
   clean,
@@ -17,7 +19,7 @@ import {
   wikipediaImageUsable,
 } from "./policy.mjs";
 
-export const MEDIA_VERSION = 1;
+export const MEDIA_VERSION = 3;
 const supplements = {
   // Source discovered during assisted research; no hardcoded image/video IDs.
   Q105688771: [
@@ -108,8 +110,19 @@ export function pageVideos(html, source) {
     return { id, source, official: true, contextScore };
   });
 }
+export function videoProbeCandidates(videos, limit = 6) {
+  const ranked = rankedVideos(videos), seenSources = new Set(), first = [], rest = [];
+  for (const candidate of ranked) {
+    const key = candidate.source || "unknown";
+    if (seenSources.has(key)) rest.push(candidate);
+    else { seenSources.add(key); first.push(candidate); }
+  }
+  return [...first, ...rest].slice(0, limit);
+}
 export function needsRefinement(game, now = Date.now()) {
-  if (game.trailer_url && portrait(game.provenance.cover)) return false;
+  if (!game.image_url && !game.description) return false;
+  const galleryComplete = !Array.isArray(game.screenshot_urls) || game.screenshot_urls.length >= GALLERY_TARGET;
+  if (game.trailer_url && portrait(game.provenance.cover) && galleryComplete) return false;
   const last = game.provenance.mediaRefinement;
   if (!last || last.version < MEDIA_VERSION) return true;
   // A local resource pause is not a failed source. Resume the interrupted game;
@@ -143,7 +156,7 @@ export function trailerScore(data, game, candidate) {
       // Reject unknown subtitle continuations (e.g. God of War Ragnarök).
       // This deliberately prefers a missing trailer over silently selecting a sequel.
       (!suffix ||
-        /^ (?:official|launch|release|reveal|announcement|announcing|gameplay|story|cinematic|cinema|teaser|trailer|overview|final|new|e3|state|nintendo|playstation|xbox|pc|switch|ps[345]|hd|4k|60fps)\b/.test(
+        /^ (?:official|launch|release|reveal|debut|announcement|announcing|gameplay|story|cinematic|cinema|teaser|trailer|overview|final|new|e3|state|nintendo|playstation|xbox|pc|switch|ps[345]|hd|4k|60fps)\b/.test(
           suffix,
         ))
     );
@@ -176,7 +189,7 @@ export async function improveMedia(game, entity, io) {
     trailerChanged: false,
   };
   const get = async (...args) => {
-    if (report.requests >= 18) throw Error("Media request budget reached");
+    if (report.requests >= 26) throw Error("Media request budget reached");
     report.requests++;
     return io.get(...args);
   };
@@ -336,9 +349,23 @@ export async function improveMedia(game, entity, io) {
           review: "candidate-rights-pending",
         });
     });
+  if (io.publishScreenshot && ((game.screenshot_urls || []).length < GALLERY_TARGET || !game.trailer_url)) {
+    await attempt(async () => {
+      const discovery = await discoverGallery(game, entity, { get }, { maxRequests: 8, seekTrailer: !game.trailer_url });
+      videos.push(...discovery.videoCandidates);
+      report.issues.push(...discovery.issues);
+      const gallery = await acceptGallery(game, discovery.candidates, { get, publishScreenshot: io.publishScreenshot });
+      report.galleryAdded = gallery.added;
+      report.galleryDuplicates = gallery.duplicates;
+      report.issues.push(...gallery.issues);
+      report.galleryCount = game.screenshot_urls.length;
+    });
+  }
   if (!game.trailer_url) {
     const accepted = [];
-    for (const candidate of rankedVideos(videos).slice(0, 3))
+    // Official pages often list short feature clips before the actual trailer.
+    // Six bounded metadata probes avoid dropping the latter after three rejects.
+    for (const candidate of videoProbeCandidates(videos))
       await attempt(async () => {
         const url = `https://www.youtube.com/watch?v=${candidate.id}`;
         if (

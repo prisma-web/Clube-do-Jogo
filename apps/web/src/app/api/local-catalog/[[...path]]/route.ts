@@ -1,6 +1,11 @@
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import {
+  fileCatalogScreenshotHash,
+  fileCatalogScreenshots,
+  readFileCatalogScreenshot,
+} from "@/lib/file-catalog";
+import {
   localCatalogEnabled,
   localCatalogDirectory,
   localGameId,
@@ -24,16 +29,17 @@ export async function GET(
   )
     return new Response(null, { status: 404 });
   const parts = (await params).path || [];
+  const cover = parts.length === 2 && parts[1] === "cover";
+  const screenshot =
+    parts.length === 3 &&
+    parts[1] === "screenshots" &&
+    fileCatalogScreenshotHash(parts[2]);
   // The real app uses its authenticated search/discover APIs, not this internal
   // acquisition report. Only the legacy isolated MVP UI needs the raw snapshot.
-  if (
-    process.env.LOCAL_CATALOG_MVP !== "true" &&
-    !(parts.length === 2 && parts[1] === "cover")
-  )
+  if (process.env.LOCAL_CATALOG_MVP !== "true" && !cover && !screenshot)
     return new Response(null, { status: 404 });
   if (
-    parts.length > 2 ||
-    (parts.length === 2 && parts[1] !== "cover") ||
+    (parts.length > 1 && !cover && !screenshot) ||
     (parts[0] && !localGameId(parts[0]))
   )
     return new Response(null, { status: 404 });
@@ -45,6 +51,7 @@ export async function GET(
       image_url: game.image_url
         ? `/api/local-catalog/${game.id}/cover?v=${encodeURIComponent(String(stats.updatedAt))}`
         : null,
+      screenshot_urls: fileCatalogScreenshots(game),
     });
     if (!parts.length)
       return Response.json(
@@ -57,18 +64,28 @@ export async function GET(
       return Response.json(present(game), {
         headers: { "Cache-Control": "no-store" },
       });
-    if (!game.image_url) return new Response(null, { status: 404 });
-    const image = await readFile(
-      resolve(localCatalogDirectory(), "covers", game.id + ".webp"),
-    );
+    if (cover && !game.image_url) return new Response(null, { status: 404 });
+    const image = screenshot
+      ? await readFileCatalogScreenshot(localCatalogDirectory(), game, parts[2])
+      : await readFile(
+          resolve(localCatalogDirectory(), "covers", game.id + ".webp"),
+        );
+    if (!image) return new Response(null, { status: 404 });
     return new Response(image, {
       headers: {
         "Content-Type": "image/webp",
-        "Cache-Control": "private, max-age=3600",
+        "Cache-Control": screenshot
+          ? "private, max-age=31536000, immutable"
+          : "private, max-age=3600",
         "X-Content-Type-Options": "nosniff",
       },
     });
   } catch (error) {
+    if (
+      (error as NodeJS.ErrnoException).code === "ENOENT" &&
+      (cover || screenshot)
+    )
+      return new Response(null, { status: 404 });
     console.error(
       "Local catalog unavailable:",
       error instanceof Error ? error.message : "unknown error",

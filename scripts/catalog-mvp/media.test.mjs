@@ -7,10 +7,32 @@ import {
   pageIdentity,
   trailerScore,
   rankedVideos,
+  videoProbeCandidates,
   improveMedia,
   needsRefinement,
 } from "./media.mjs";
 import { videoIds } from "../catalog-pilot/model.mjs";
+
+test("one official page cannot exhaust all probes before an independent archive candidate", () => {
+  const official = Array.from({ length: 12 }, (_, i) => ({ id: String(i), source: "https://nintendo.com/game", official: true }));
+  const archive = { id: "archive", source: "https://thegamesdb.net/game.php?id=1", official: false };
+  assert.deepEqual(videoProbeCandidates([...official, archive]).slice(0, 2).map(v => v.id), ["0", "archive"]);
+  assert.equal(videoProbeCandidates([...official, archive]).length, 6);
+});
+
+test("feature clips do not hide the fourth valid trailer; metadata probes remain bounded", async () => {
+  const ids = Array.from({ length: 9 }, (_, i) => `abcdefghij${i}`);
+  const game = { title: "Game", image_url: "/cover", provenance: { cover: { width: 600, height: 900 }, wikidata: "https://www.wikidata.org/wiki/Q1" } };
+  const entity = { claims: { P1651: ids.map(value => ({ mainsnak: { datavalue: { value } } })) } };
+  let probes = 0;
+  await improveMedia(game, entity, { get: async (url) => {
+    probes++;
+    const id = new URL(new URL(url).searchParams.get("url")).searchParams.get("v");
+    return { url, bytes: Buffer.from(JSON.stringify({ title: id === ids[3] ? "Game - Launch Trailer" : "Game - Weapons", author_name: "Publisher" })) };
+  } });
+  assert.equal(probes, 6);
+  assert.equal(game.trailer_url, `https://www.youtube.com/watch?v=${ids[3]}`);
+});
 
 test("prefers portrait once, never downgrades accepted vertical art", () => {
   assert.ok(

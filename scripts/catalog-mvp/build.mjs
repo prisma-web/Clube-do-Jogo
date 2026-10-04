@@ -12,7 +12,7 @@ import {
   statfs,
   readdir,
 } from "node:fs/promises";
-import { gunzipSync } from "node:zlib";
+import { gunzipSync, gzipSync } from "node:zlib";
 import { resolve, dirname, basename } from "node:path";
 import { fileURLToPath } from "node:url";
 import { lookup } from "node:dns/promises";
@@ -43,6 +43,7 @@ const arg = (name) => {
   return i < 0 ? undefined : process.argv[i + 1];
 };
 const limit = Number(arg("--limit") || 100);
+const maximumLimit = command === "expand" ? 10_000 : 1_000;
 if (
   ![
     "seed",
@@ -51,12 +52,13 @@ if (
     "collect",
     "refresh",
     "refine",
+    "apply-review",
     "schedule",
     "status",
   ].includes(command) ||
   !Number.isInteger(limit) ||
   limit < 1 ||
-  limit > 1000
+  limit > maximumLimit
 )
   throw new Error("Invalid command/limit");
 await mkdir(resolve(dir, "covers"), { recursive: true });
@@ -402,8 +404,9 @@ try {
       await save();
     }
   }
-  for (const job of state.jobs)
-    if (job.status === "collecting") job.status = "queued";
+  if (!["refine", "apply-review"].includes(command))
+    for (const job of state.jobs)
+      if (job.status === "collecting") job.status = "queued";
   const imported = arg("--import-pilot");
   if (imported) {
     const source = resolve(imported),
@@ -487,7 +490,7 @@ try {
       const delay =
         host.endsWith("wikidata.org") || host.endsWith("wikipedia.org")
           ? 1400
-          : 1100;
+          : cap === 8_000_000 ? 250 : 1100;
       const start = Math.max(
         Date.now(),
         (last.get(host) || 0) + delay,
@@ -549,7 +552,9 @@ try {
         .digest("hex");
       const file = resolve(mediaCache, key + ".json");
       if (cap <= 4_000_000) {
-        const cached = await readJson(file, null);
+        let cached;
+        try { cached = JSON.parse(gunzipSync(await readFile(file + ".gz")).toString()); }
+        catch (error) { if (error.code !== "ENOENT") throw error; cached = await readJson(file, null); }
         if (cached && Date.now() - cached.at < 86400000) {
           const bytes = Buffer.from(cached.body, "base64");
           if (bytes.length <= cap) return { bytes, url: cached.url };
@@ -557,11 +562,11 @@ try {
       }
       const result = await get(url, cap);
       if (cap <= 4_000_000)
-        await atomic(file, {
+        await atomic(file + ".gz", gzipSync(JSON.stringify({
           at: Date.now(),
           url: result.url,
           body: result.bytes.toString("base64"),
-        });
+        })));
       return result;
     };
     const api = (ids, props = "claims|labels|sitelinks") =>
@@ -634,11 +639,20 @@ try {
       }
       return cached;
     }
+    const reviewInput = command === "apply-review"
+      ? await readJson(resolve(arg("--input") || "missing-review-input.json"), null)
+      : null;
+    const reviewModule = command === "apply-review" ? await import("./review-apply.mjs") : null;
+    const validatedReviews = reviewModule ? reviewModule.validateReviewBatch(reviewInput, state.games) : [];
+    const reviewDecisions = new Map(validatedReviews
+      .filter((decision) => !reviewModule.alreadyApplied(state.games.find((g) => g.id === decision.gameId), decision))
+      .map((decision) => [decision.gameId, decision]));
+    const mediaOnly = command === "refine" || command === "apply-review";
     let jobs = state.jobs
       .filter(
         (j) =>
           (!arg("--id") || j.id === arg("--id")) &&
-          (command === "refine"
+          (command === "apply-review" ? reviewDecisions.has(j.id) : command === "refine"
             ? needsRefinement(state.games.find((g) => g.id === j.id))
             : command === "refresh"
               ? Date.parse(j.nextMetadataAt || "") <= Date.now()
@@ -655,13 +669,13 @@ try {
     if (arg("--id") && command === "refine")
       jobs = state.jobs.filter((j) => j.id === arg("--id"));
     const selected = jobs.map((j) => state.games.find((g) => g.id === j.id));
-    const es = await entities(
+    const es = command === "apply-review" ? {} : await entities(
       selected.map((g) => g.qid),
       "claims|labels|sitelinks",
       resolve(dir, "cache/entities.json"),
       command === "refresh",
     );
-    const ids = [
+    const ids = mediaOnly ? [] : [
       ...new Set(
         selected.flatMap((g) => {
           const e = es[g.qid];
@@ -675,7 +689,7 @@ try {
       ),
     ];
     const labels =
-      command === "refine"
+      mediaOnly
         ? {}
         : await entities(
             ids,
@@ -712,26 +726,33 @@ try {
           g.release_year,
           g.image_url,
           g.trailer_url,
+          g.screenshot_urls,
           g.provenance.cover?.url,
         ]);
       const before = projected();
       const issueCount = g.issues.length;
       deadline = Date.now() + 90000;
-      if (command !== "refine") {
+      if (!mediaOnly) {
         job.attempts++;
         job.startedAt = new Date().toISOString();
         job.status = "collecting";
       }
       await save();
       try {
-        if (!e || e.missing !== undefined)
+        if (command !== "apply-review" && (!e || e.missing !== undefined))
           throw new Error("Missing Wikidata identity");
-        if (command !== "refine") Object.assign(g, metadataPatch(g, e, label));
+        if (!mediaOnly) Object.assign(g, metadataPatch(g, e, label));
         if (command !== "refresh") {
           const requestsBefore = state.requests,
             bytesBefore = state.bytes;
-          const media = await improveMedia(g, e, {
+          const mediaIO = {
             get: mediaGet,
+            publishScreenshot: async (candidate, bytes) => {
+              const folder = resolve(dir, "screenshots", g.id);
+              await mkdir(folder, { recursive: true });
+              await atomic(resolve(folder, candidate.sha256 + ".webp"), bytes);
+              return `/api/local-catalog/${g.id}/screenshots/${candidate.sha256}`;
+            },
             publishCover: async (candidate, bytes) => {
               if (g.image_url) {
                 const file = `${g.id}.before-${Date.now()}.webp`;
@@ -750,14 +771,17 @@ try {
               g.image_url = `/api/local-catalog/${g.id}/cover`;
               g.provenance.cover = candidate;
             },
-          });
-          g.provenance.mediaRefinement = {
+          };
+          const media = command === "apply-review"
+            ? await reviewModule.applyReviewDecision(g, reviewDecisions.get(g.id), mediaIO)
+            : await improveMedia(g, e, mediaIO);
+          if (command !== "apply-review") g.provenance.mediaRefinement = {
             ...media,
             networkRequests: state.requests - requestsBefore,
             bytes: state.bytes - bytesBefore,
           };
           g.issues.push(...media.issues);
-          if (command === "refine") {
+          if (mediaOnly) {
             // Media-only refinement must not change metadata schedules or collection jobs.
             g.readiness = readiness(g);
             if (projected() !== before)
@@ -1050,7 +1074,7 @@ try {
         job.finishedAt = new Date().toISOString();
         job.lastError = null;
       } catch (err) {
-        if (command === "refine") {
+        if (mediaOnly) {
           g.issues = [
             ...new Set([...g.issues, `Media refinement: ${err.message}`]),
           ].slice(-20);

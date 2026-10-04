@@ -3,7 +3,7 @@
 > Documento temporário de implementação, teste e verificação. Não substitui a
 > documentação definitiva de arquitetura, produto, privacidade ou operação.
 
-- Atualizado em: 2026-09-22
+- Atualizado em: 2026-10-04
 - Estado: entrega local consolidada na branch `feat/public-platform-monorepo`; lançamento/homologações externas pendentes, detalhados em `IMPLEMENTACAO_LANCAMENTO.md`
 - Regra de uso: nenhum item pendente pode ser tratado como decisão implícita
 - Regra de dados: o Supabase existente é produção e todos os dados atuais devem ser preservados
@@ -42,7 +42,7 @@ e executar enriquecimento de 1.000 para teste na UI real. O índice de 10 mil fo
 usando sitelinks e atenção recente na Wikipedia como heurísticas declaradas — não ranking universal
 comprovado. O lote dos 1.000 foi executado: **986 completos e 14 em revisão**, sem jobs aguardando
 coleta, no fechamento de 22/09. Cem fichas anteriores foram preservadas e 900 adicionadas; totais
-posteriores devem ser lidos do status, não presumidos pela seleção. Galeria permanece adiada; quatro campos mínimos
+posteriores devem ser lidos do status, não presumidos pela seleção. Naquela rodada, a galeria ficou adiada; quatro campos mínimos
 continuam nome, capa/arte, sinopse e plataformas, com trailer opcional e sem manutenção contínua por LLM.
 
 O ambiente `fullstack` 43122 usa agora login, RLS, clubes e biblioteca pessoal reais no Supabase
@@ -69,7 +69,7 @@ o trailer de Arceus, com 50 requisições/6,98 MB e zero chamadas de LLM no cole
 preservaram metadados/sinopses e jobs; versões aumentaram só nos seis jogos alterados. Cinquenta
 testes determinísticos passaram. Não houve refino dos mil nem implantação do índice de canais
 YouTube, que ainda requer chave/homologação. [Operação atual](docs/catalog-local-mvp.md).
-Galeria continua adiada; reprodução e direitos de mídia são validações separadas da extração.
+Naquela rodada, a galeria continuou adiada; reprodução e direitos de mídia são validações separadas da extração.
 
 Benchmark autorizado em seguida: mais **250 refinos** concluídos em **14 min 20 s**, 775 requisições,
 ~60 MB recebidos, ~59,6 MB de crescimento em disco e pico de RAM do worker ~311 MB (monitor medido
@@ -102,6 +102,54 @@ O enriquecimento v4 foi validado com Hades: 23 afirmações, três mídias candi
 trailer, revisão adversarial limpa após oito URLs verificadas e decisão humana ainda pendente. Dois
 arquivos não livres estão corretamente como `needs_permission`; nenhum byte de mídia foi baixado.
 Os checks marcados abaixo referem-se somente à homologação local indicada no registro de implementação.
+
+</details>
+
+<details><summary>Atualização de 04/10: galeria, refino automático e Refino LLM</summary>
+
+O usuário retomou a galeria: quer capa e cinco imagens distintas do jogo, com trailer quando existir.
+Jogos modernos/Steam e jogos de outros consoles ou retrô devem receber estratégias próprias; ausência
+de trailer histórico não autoriza inventar um vídeo. Priorizar coleta e refino programáticos. A terceira
+passagem se chama **Refino LLM**, é adicional e seletiva; manutenção recorrente continua sem LLM.
+Nesta rodada o usuário autorizou executar também essa terceira passagem nos jogos marcados após
+inspeção, usar subagentes/revisão adversarial e recursos Codex disponíveis até 23h segundo seu relato, preservando a
+restrição de baixo consumo de recursos locais.
+
+Objetivo corrente: pelo menos 1.500 fichas utilizáveis e refino do acervo coletado. Já existem 2.000
+identidades admitidas pelo pedido anterior; não excluir as restantes para simular um catálogo de 1.500.
+Identidade listada, ficha com os quatro campos mínimos e mídia refinada são contagens diferentes.
+O rollout desta rodada ainda está em execução; não registrar todos os jogos como coletados, vistos ou
+revisados por LLM apenas porque o código ou a fila existem.
+
+Implementado localmente:
+
+- Primeiro passe e `refine` compartilham descoberta de mídia. Galerias vêm de Steam, páginas oficiais
+  Nintendo/Pokémon e acervos TheGamesDB/LaunchBox, com verificações de jogo, plataforma e ano nos
+  acervos. A seleção mantém candidatos adicionais para substituir falhas e duplicatas; publicação
+  aceita até cinco imagens, com WebP, limite de dimensões, hash e deduplicação visual aproximada.
+- I/O reutiliza limites de bytes, tempo e requisições, cooldown, bloqueios de rede privada e checkpoints.
+  Imagens ficam em `screenshots/{UUID}/{SHA256}.webp`, com proveniência independente de IGDB/RAWG.
+  O endpoint local só entrega arquivos associados à ficha. O adapter e a projeção SQL preservam UUIDs;
+  alterações de mídia incrementam revisão. Galeria aparece nas fichas fullstack e simplificada.
+- Auditoria, lotes e decisões ficam em sidecars `review/`. Motivo para revisão não significa execução
+  de IA. Decisões registram modelo, effort, execução, evidência, nota e inspeção visual realmente feita.
+  `apply-review` valida o fingerprint da ficha e os candidatos, baixa/comprime mídia pelo I/O guardado
+  e registra resultados; proposta registrada não equivale a alteração aplicada. Substituir galeria exige
+  aprovação e evidência visual específica, e só troca a seleção se todos os candidatos forem válidos.
+- `/mvp/review` oferece leitura de auditoria, filtros, galeria n/5, etapas, notas, decisões e execução do
+  Refino LLM. Funciona somente em desenvolvimento/host local, com `LOCAL_CATALOG_MVP=true` ou
+  `CATALOG_SOURCE=local-file`; não substitui o Catalog Studio PostgreSQL nem inicia agentes pela UI.
+
+Smoke fullstack local executado com Hades (Steam) e MediEvil (acervo retrô): cinco imagens por ficha
+servidas pela API, diálogo de galeria e navegação, layout móvel sem overflow e `/mvp/review` funcionando,
+sem erros de runtime no cliente. Foi usado um navegador/uma página; players externos ficaram fora do teste.
+O proxy preserva autenticação/sessão, mas não cobra quota de busca para arquivos de mídia locais.
+
+Ainda pendentes nesta rodada: concluir coleta até a meta, medir o refino do lote, inspecionar os resultados
+do acervo e executar/aplicar as revisões LLM selecionadas. Provas de reprodução
+de trailers e cobertura de cinco imagens por jogo precisam ser medidas, não presumidas. O índice de
+canais oficiais YouTube e fontes autenticadas adicionais não foram entregues por esta integração.
+Produção, publicação externa e a tag `v0-stable` não são promovidas automaticamente pelo rollout local.
 
 </details>
 
@@ -531,10 +579,11 @@ Dados duráveis desejados, mesmo sem uso imediato na UI social:
   quantidade/modo de jogadores;
 - classificações etárias, idiomas, acessibilidade, crossplay/cross-save, requisitos, sites e lojas;
 - descrição editorial original em pt-BR e estimativas de duração por estilo, sempre com fonte/data;
-- uma única imagem representativa: capa oficial; se ela não existir ou não for localizada, arte oficial
+- uma imagem representativa: capa oficial; se ela não existir ou não for localizada, arte oficial
   com nome/logo do jogo; em último caso, logo/wordmark isolado; sem nenhum candidato adequado, a UI
-  usa placeholder tipográfico. A galeria foi explicitamente adiada e não é requisito de coleta,
-  validação ou publicação nesta fase; um trailer oficial embeddable, depois lançamento/gameplay oficial;
+  usa placeholder tipográfico. A galeria adiada nos pilotos foi retomada em 04/10, com meta de cinco
+  imagens distintas, sem completar a quantidade com duplicatas ou outra edição; um trailer oficial
+  embeddable, depois lançamento/gameplay oficial;
   sem vídeo verificável, a UI futura usa uma imagem já aprovada como fallback.
 
 Não guardar reviews, notas editoriais, preços, contagem atual de jogadores, notícias ou outros dados
@@ -550,7 +599,8 @@ Vídeo é apenas ID/URL para embed oficial, nunca arquivo re-hospedado.
 Compressão/redimensionamento da imagem representativa são permitidos quando necessários, preservando qualidade visual,
 proporção e condições da licença. Medir bytes antes/depois; não ampliar imagens pequenas nem remover
 marcas obrigatórias. Isso reduz armazenamento/tráfego, mas não concede direitos de uso. Atualização
-Os testes anteriores de galeria permanecem apenas como registro histórico e não definem o produto atual.
+Os testes antigos de galeria permanecem como histórico; a retomada atual e seu estado de implantação
+estão registrados na atualização de 04/10 acima.
 
 **Fonte de mídia prioritária decidida pelo usuário:** Wikimedia Commons. Quando houver material
 suficiente do jogo e licença aplicável, usar essa origem, sem procurar alternativas desnecessárias.

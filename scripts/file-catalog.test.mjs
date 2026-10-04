@@ -6,6 +6,8 @@ import {
   readFile,
   readdir,
   rename,
+  mkdir,
+  symlink,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -13,6 +15,8 @@ import {
   createFileCatalog,
   createSnapshotReader,
   createFileCatalogRequests,
+  fileCatalogScreenshots,
+  readFileCatalogScreenshot,
 } from "../apps/web/src/lib/file-catalog.ts";
 
 test("concurrent cold readers share one parsed snapshot and failed loads recover", async () => {
@@ -94,6 +98,62 @@ test("only minimum-ready entries project, with no private evidence or invented s
   assert.equal("provenance" in rows[0], false);
   assert.match(rows[0].image_url, /\/cover\?v=1$/);
   assert.equal(await client.get(id(2)), null);
+});
+
+test("gallery projection accepts five unique owned assets, never source URLs or another game's files", async () => {
+  const hash = (n) => String(n).padStart(64, "0");
+  const url = (n, gameId = id(1)) =>
+    `/api/local-catalog/${gameId}/screenshots/${hash(n)}`;
+  const expected = Array.from({ length: 5 }, (_, i) => url(i + 1));
+  const row = game(1, {
+    screenshot_urls: [
+      "https://source.example/private.jpg",
+      "file:///private/screenshot.webp",
+      url(1, id(2)),
+      `/api/local-catalog/${id(1)}/screenshots/../../catalog.json`,
+      url(1),
+      url(1),
+      ...expected.slice(1),
+      url(6),
+      `${url(7)}?debug=1`,
+    ],
+  });
+  assert.deepEqual(fileCatalogScreenshots(row), expected);
+  const { client } = await fixture([row]);
+  assert.deepEqual((await client.get(id(1))).screenshot_urls, expected);
+});
+
+test("local gallery files must be listed, bounded, and contained in their own directory", async () => {
+  const hash = "a".repeat(64);
+  const second = "b".repeat(64);
+  const urls = [hash, second].map(
+    (value) => `/api/local-catalog/${id(1)}/screenshots/${value}`,
+  );
+  const row = game(1, { screenshot_urls: urls });
+  const { directory } = await fixture([row]);
+  const images = join(directory, "screenshots", id(1));
+  await mkdir(images, { recursive: true });
+  await writeFile(join(images, `${hash}.webp`), "image-fixture");
+  assert.equal(
+    (await readFileCatalogScreenshot(directory, row, hash)).toString(),
+    "image-fixture",
+  );
+  assert.equal(
+    await readFileCatalogScreenshot(directory, row, "c".repeat(64)),
+    null,
+  );
+  assert.equal(
+    await readFileCatalogScreenshot(directory, row, "../../catalog.json"),
+    null,
+  );
+  assert.equal(await readFileCatalogScreenshot(directory, row, second), null);
+  await symlink(
+    join(directory, "catalog.json"),
+    join(images, `${second}.webp`),
+  );
+  assert.equal(await readFileCatalogScreenshot(directory, row, second), null);
+  await writeFile(join(images, `${hash}.webp`), Buffer.alloc(2_000_001));
+  assert.equal(await readFileCatalogScreenshot(directory, row, hash), null);
 });
 
 test("accent-folded aliases, real priority, pagination and source filters", async () => {
@@ -178,6 +238,9 @@ test("atomic replacement invalidates snapshots; duplicate identities are rejecte
 
 test("media refinement becomes visible through the same client without changing game identity", async () => {
   const original = game(1, { trailer_url: null });
+  const screenshots = [
+    `/api/local-catalog/${original.id}/screenshots/${"d".repeat(64)}`,
+  ];
   const { directory, client } = await fixture([original]);
   const before = await client.get(original.id);
   assert.equal(before.trailer_url, null);
@@ -193,6 +256,7 @@ test("media refinement becomes visible through the same client without changing 
           revision: 2,
           image_url: "/refined-portrait.webp",
           trailer_url: "https://www.youtube.com/watch?v=eyxGvVBlSDQ",
+          screenshot_urls: screenshots,
           provenance: { cover: { source: "https://official.example/game" } },
         },
       ],
@@ -212,5 +276,6 @@ test("media refinement becomes visible through the same client without changing 
     "https://www.youtube.com/watch?v=eyxGvVBlSDQ",
   );
   assert.equal("provenance" in after, false);
+  assert.deepEqual(after.screenshot_urls, screenshots);
   assert.deepEqual((await client.search("Game 1"))[0], after);
 });

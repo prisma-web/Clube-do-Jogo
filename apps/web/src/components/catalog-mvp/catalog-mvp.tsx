@@ -176,6 +176,31 @@ function GameDetails({
                 </a>
               )}
             </section>
+            {Boolean(game.screenshot_urls?.length) && (
+              <section className={styles.mediaSection} aria-label="Galeria">
+                <h2>Galeria</h2>
+                <div className={styles.gallery}>
+                  {game.screenshot_urls.map((url, index) => (
+                    <a
+                      key={url}
+                      href={url}
+                      target="_blank"
+                      rel="noreferrer"
+                      aria-label={`Ampliar imagem ${index + 1} de ${game.title} em nova aba`}
+                    >
+                      <img
+                        src={url}
+                        alt={`Imagem ${index + 1} de ${game.title}`}
+                        loading="lazy"
+                        decoding="async"
+                        width={1280}
+                        height={960}
+                      />
+                    </a>
+                  ))}
+                </div>
+              </section>
+            )}
             <details className={styles.sources}>
               <summary>Fontes e lançamentos</summary>
               {Boolean(game.releases?.length) && (
@@ -428,6 +453,9 @@ export function CatalogMvp({ view, gameId }: { view: View; gameId?: string }) {
           Clube do Jogo<span>CATÁLOGO LOCAL · V0</span>
         </Link>
         <nav aria-label="Navegação principal">
+          <Link href="/mvp/review" prefetch={false}>
+            Refino LLM
+          </Link>
           <Link
             href="/jogos"
             prefetch={false}

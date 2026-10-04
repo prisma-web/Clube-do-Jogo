@@ -5,6 +5,7 @@ import {
   writeFile,
   link,
   unlink,
+  realpath,
 } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
@@ -19,6 +20,8 @@ export interface FileCatalogSnapshot {
 }
 export const fileCatalogId = (id: string) =>
   /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(id);
+export const fileCatalogScreenshotHash = (hash: string) =>
+  /^[a-f0-9]{64}$/.test(hash);
 const normalize = (value: string) =>
   value
     .normalize("NFD")
@@ -30,6 +33,53 @@ const strings = (value: unknown): string[] =>
     : [];
 const numberOrNull = (value: unknown) =>
   typeof value === "number" && Number.isFinite(value) ? value : null;
+
+/** Local gallery URLs are owned by one game, never arbitrary remote URLs or paths. */
+export function fileCatalogScreenshots(
+  record: FileCatalogSnapshot["games"][number],
+) {
+  if (!fileCatalogId(record.id)) return [];
+  const prefix = `/api/local-catalog/${record.id}/screenshots/`;
+  return [
+    ...new Set(
+      strings(record.screenshot_urls).filter(
+        (url) =>
+          url.startsWith(prefix) &&
+          fileCatalogScreenshotHash(url.slice(prefix.length)),
+      ),
+    ),
+  ].slice(0, 5);
+}
+
+export async function readFileCatalogScreenshot(
+  directory: string,
+  record: FileCatalogSnapshot["games"][number],
+  hash: string,
+) {
+  if (
+    !fileCatalogScreenshotHash(hash) ||
+    !fileCatalogScreenshots(record).includes(
+      `/api/local-catalog/${record.id}/screenshots/${hash}`,
+    )
+  )
+    return null;
+  try {
+    const root = await realpath(directory);
+    const expected = resolve(root, "screenshots", record.id, `${hash}.webp`);
+    if ((await realpath(expected)) !== expected) return null;
+    const info = await stat(expected);
+    if (!info.isFile() || info.size > 2_000_000) return null;
+    return await readFile(expected);
+  } catch (error) {
+    if (
+      ["ENOENT", "ENOTDIR"].includes(
+        (error as NodeJS.ErrnoException).code || "",
+      )
+    )
+      return null;
+    throw error;
+  }
+}
 
 /** One atomic worker snapshot; cache by file identity, not forever or per browser. */
 export function createSnapshotReader(directory: string) {
@@ -96,7 +146,7 @@ function projectRecord(
     platforms: strings(record.platforms),
     // Never return collection evidence, acquisition candidates, or filesystem paths.
     image_url: `/api/local-catalog/${record.id}/cover?v=${Number(record.revision) || 1}`,
-    screenshot_urls: [],
+    screenshot_urls: fileCatalogScreenshots(record),
     trailer_url:
       typeof record.trailer_url === "string" &&
       /^https:\/\/(?:www\.)?(?:youtube\.com\/watch\?v=|youtu\.be\/)[\w-]{11}(?:[?&].*)?$/.test(

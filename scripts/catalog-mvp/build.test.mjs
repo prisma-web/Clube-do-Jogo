@@ -74,6 +74,16 @@ test("seed is local, preserves 100 UUIDs, is non-destructive and refresh skips n
     await writeFile(join(dir, "priority-index.json"), JSON.stringify(index));
     assert.equal(run("expand", "--limit", "101").status, 0);
     assert.equal(run("expand", "--limit", "101").status, 0);
+    assert.equal(
+      run("expand", "--limit", "2000").status,
+      0,
+      "expand may select beyond the first thousand when the index grows",
+    );
+    assert.equal(
+      run("collect", "--limit", "1001").status,
+      1,
+      "network work remains bounded per invocation",
+    );
     const expanded = JSON.parse(
       await readFile(join(dir, "catalog.json"), "utf8"),
     );
@@ -134,6 +144,10 @@ test("refinement uses cached identity without changing collection jobs or metada
       await readFile(join(dir, "catalog.json"), "utf8"),
     );
     const game = before.games[0];
+    // No release evidence means archive discovery must not guess an edition.
+    game.release_year = null;
+    game.releases = [];
+    await writeFile(join(dir, "catalog.json"), JSON.stringify(before));
     await mkdir(join(dir, "cache/entities"), { recursive: true });
     await writeFile(
       join(dir, "cache/entities", `${game.qid}.json`),
@@ -155,7 +169,7 @@ test("refinement uses cached identity without changing collection jobs or metada
       "trailer_url",
     ])
       assert.deepEqual(after.games[0][field], game[field], field);
-    assert.equal(after.games[0].provenance.mediaRefinement.version, 1);
+    assert.equal(after.games[0].provenance.mediaRefinement.version, 3);
     after.games[0].trailer_url = "https://www.youtube.com/watch?v=abcdefghijk";
     after.games[0].provenance.trailer = { title: "Cosmetic trailer" };
     await writeFile(join(dir, "catalog.json"), JSON.stringify(after));

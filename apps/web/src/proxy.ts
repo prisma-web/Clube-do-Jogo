@@ -121,17 +121,17 @@ export async function proxy(request: NextRequest) {
           : "catalog";
     // Cached local artwork is not a catalog search. Authentication/session assurance
     // above still apply; only this exact development-only GET avoids the search quota.
-    const localCover =
+    const localMedia =
       process.env.NODE_ENV === "development" &&
       process.env.CATALOG_SOURCE === "local-file" &&
       request.method === "GET" &&
       /^(localhost|127\.0\.0\.1|\[::1\])(?::\d{1,5})?$/.test(
         request.headers.get("host") || "",
       ) &&
-      /^\/api\/local-catalog\/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\/cover$/i.test(
+      /^\/api\/local-catalog\/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\/(?:cover|screenshots\/[a-f0-9]{64})$/i.test(
         path,
       );
-    if (!localCover && !(await rateLimit(db, bucket)))
+    if (!localMedia && !(await rateLimit(db, bucket)))
       return NextResponse.json(
         { error: "Muitas solicitações. Tente novamente em um minuto." },
         { status: 429, headers: { "Retry-After": "60" } },
