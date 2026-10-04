@@ -5,7 +5,7 @@ import { resolve, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { randomUUID } from "node:crypto";
 import { parseArgs } from "node:util";
-import { contactSheets, reviewFingerprint, validateDecision } from "./review.mjs";
+import { contactSheets, reviewFingerprint, validateDecision, hasVisualReview } from "./review.mjs";
 
 const object = (properties) => ({ type: "object", additionalProperties: false, properties, required: Object.keys(properties) });
 const str = { type: "string" };
@@ -132,11 +132,12 @@ export async function main(args = process.argv.slice(2)) {
   const researchInstructions = "\nPesquisa de enriquecimento: para CADA jogo sem trailer, execute pesquisa dirigida por `<nome exato> official launch trailer <publisher/developer>` e `site:youtube.com/watch <nome exato> trailer`, tentando também canal oficial do publisher ou site de mídia do jogo. Visitar apenas a homepage não basta. Para galeria incompleta, procure URLs diretas de screenshots nas fontes oficiais, Steam, TheGamesDB ou LaunchBox da plataforma/edição exata. Use cerca de 3 pesquisas dirigidas por lacuna antes de registrar incomplete. Dados atuais são o ponto de partida, não o teto: precisamos encontrar mídia nova nos jogos faltantes. Somente boas evidências permitem approved; resultados plausíveis ainda não validados podem ser proposed com a limitação explicitada. Direitos/licenciamento não são objeto desta revisão: avalie identidade/edição/qualidade, sem trocar uma capa correta só por vir de acervo não oficial. Uma descoberta marcada official=false não prova que o canal do YouTube seja não oficial. Não acrescente alertas jurídicos genéricos nem os use como motivo de ausência de mídia. IGDB/RAWG continuam proibidos. Todos os jogos devem receber decisão, mas dedique pesquisa apenas aos que têm lacunas; os completos precisam só da inspeção visual.";
   const editionInstructions = "\nCompatibilidade: port do MESMO jogo com visuais essencialmente iguais é aceitável, identificando a plataforma. Apenas remake/edição visualmente diferente deve ser separado. Data recente de entrada na Steam não transforma um jogo original em remake; Resident Evil 2 original pode chegar à Steam décadas depois. Baseie dúvidas em diferenças visíveis/evidências concretas, não em datas isoladas. Não marque acervo third-party ou um port normal como defeito de qualidade. Se status=proposed, deve haver ao menos uma URL NOVA em proposals. Se apenas confirmou conteúdo atual, use approved/dismissed com proposals vazias; se falta mídia que você não encontrou, use incomplete.";
   const fallbackInstructions = "\nSe a busca web retornar vazia/throttled, tente links diretos de press kit/mídia vinculados no site oficial conhecido. Não repita buscas que continuam indisponíveis. Registre a limitação de ferramenta como search_unavailable/no_candidate; isso não demonstra que o trailer ou as imagens não existam. Complete a inspeção visual do material anexado mesmo quando a pesquisa estiver indisponível.";
+  const partialInstructions = "\nSTATUS E GANHOS PARCIAIS: se encontrou QUALQUER proposta útil de mídia nova, devolva status=proposed, mesmo quando outra lacuna continua. Exemplo: trailer novo + galeria com quatro imagens => proposed com trailer; descreva a quinta imagem faltante na note. Não use incomplete quando proposals contém algo aplicável, pois esse estado não autoriza aplicação. incomplete só quando não há nova proposta utilizável; proposed exige pelo menos uma. Para URL de trailer descoberta, use normalmente proposed: o worker buscará metadados e confirmará a identidade. approved com trailer só quando confirmou o título EXATO retornado pelo YouTube, incluindo sufixos de plataforma, pontuação e canal se estiverem no título; não abrevie nem invente um título exato. Se há previousReview, trate-o como pista falível e reavalie suas propostas à luz destas regras, preservando boas URLs verificáveis. Lacunas de galeria não invalidam uma proposta independente de trailer.";
   await writeFile(join(runDir, "schema.json"), JSON.stringify(decisionSchema));
-  await writeFile(join(runDir, "prompt.txt"), prompt + galleryInstructions + researchInstructions + editionInstructions + fallbackInstructions);
+  await writeFile(join(runDir, "prompt.txt"), prompt + galleryInstructions + researchInstructions + editionInstructions + fallbackInstructions + partialInstructions);
   await writeFile(join(runDir, "execution.json"), JSON.stringify(execution, null, 2));
   try {
-    const telemetry = await execute(codexArgs({ model: values.model, effort: values.effort, runDir, imagePaths }), prompt + galleryInstructions + researchInstructions + editionInstructions + fallbackInstructions, timeout * 60_000);
+    const telemetry = await execute(codexArgs({ model: values.model, effort: values.effort, runDir, imagePaths }), prompt + galleryInstructions + researchInstructions + editionInstructions + fallbackInstructions + partialInstructions, timeout * 60_000);
     const resultPath = join(runDir, "raw-result.json");
     if ((await stat(resultPath)).size > 2_000_000) throw new Error("result_exceeds_2mb");
     const result = JSON.parse(await readFile(resultPath, "utf8"));
@@ -149,7 +150,9 @@ export async function main(args = process.argv.slice(2)) {
     await writeFile(output, JSON.stringify(validated, null, 2));
     // Single immutable sidecar; no snapshot mutation, worker ingestion is a separate step.
     await writeFile(join(dir, "review", `decisions-${Date.now()}-${id}.json`), JSON.stringify(validated, null, 2), { flag: "wx" });
-    console.log(JSON.stringify({ output, execution, recorded: validated.decisions.length, applied: 0 }));
+    const uninspectedIds = validated.decisions.filter((decision) => !hasVisualReview(decision)).map((decision) => decision.gameId);
+    console.log(JSON.stringify({ output, execution, recorded: validated.decisions.length,
+      visuallyReviewed: validated.decisions.length - uninspectedIds.length, uninspectedIds, applied: 0 }));
   } catch (error) {
     Object.assign(execution, { status: "failed", finishedAt: new Date().toISOString(), error: error.message });
     throw error;

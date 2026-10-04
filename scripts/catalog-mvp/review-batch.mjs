@@ -14,6 +14,9 @@ export function reserveBatch(games, reserved, deferred, count) {
   return selected;
 }
 
+export const idleWorkerDisposition = (stopping, reservedCount, childCount) =>
+  !stopping && (reservedCount > 0 || childCount > 0) ? "wait" : "stop";
+
 async function acquireLock(path) {
   let handle;
   try { handle = await open(path, "wx"); }
@@ -69,7 +72,7 @@ export async function main(args = process.argv.slice(2)) {
   const loadPending = async () => {
     const catalog = JSON.parse(await readFile(join(dir, "catalog.json"), "utf8"));
     const games = selectReviewGames(catalog, { populated: true, targetMediaVersion, limit });
-    return pendingReviewGames(games, await readReviewRecords(reviewDir), { all: true });
+    return pendingReviewGames(games, await readReviewRecords(reviewDir), { all: true, requireVisual: true });
   };
   const initial = await loadPending();
   if (!values.execute) { console.log(JSON.stringify({ execute: false, pending: initial.length, limit, count, concurrency, targetMediaVersion, model: values.model, effort: values.effort })); return; }
@@ -79,7 +82,7 @@ export async function main(args = process.argv.slice(2)) {
   const reserved = new Set(), deferred = new Set(), children = new Set();
   const state = { schema: 1, id: randomUUID(), startedAt: new Date().toISOString(), status: "running", model: values.model,
     effort: values.effort, targetMediaVersion, concurrency, limit, processed: 0, completedBatches: 0, launchedBatches: 0,
-    results: [], errors: [], initiallyPending: initial.length };
+    results: [], errors: [], initiallyPending: initial.length, requireVisual: true, visuallyReviewed: 0 };
   const checkpoint = async () => {
     const path = join(reviewDir, "batch-checkpoint.json"), temp = `${path}.${randomUUID()}.tmp`;
     await writeFile(temp, JSON.stringify({ ...state, activeIds: [...reserved], deferredIds: [...deferred], updatedAt: new Date().toISOString() }, null, 2));
@@ -93,17 +96,24 @@ export async function main(args = process.argv.slice(2)) {
       const pending = await loadPending();
       if (stopping || state.launchedBatches >= maxBatches) break;
       const batch = reserveBatch(pending, reserved, deferred, count);
-      if (!batch.length) break;
+      if (!batch.length) {
+        if (idleWorkerDisposition(stopping, reserved.size, children.size) === "stop") break;
+        await new Promise((accept) => setTimeout(accept, 2000));
+        continue;
+      }
       state.launchedBatches++;
       const input = join(reviewDir, `batch-${Date.now()}-${randomUUID()}.json`);
-      await checkpoint();
       try {
+        await checkpoint();
         await reviewMain(["export", "--dir", dir, "--limit", "10000", "--populated", "--target-media-version", String(targetMediaVersion),
-          "--all", "--count", String(count), "--output", input, ...batch.flatMap((g) => ["--id", g.id])]);
+          "--all", "--require-visual", "--count", String(count), "--output", input, ...batch.flatMap((g) => ["--id", g.id])]);
         const result = await runChild(["--dir", dir, "--input", input, "--model", values.model, "--effort", values.effort, "--execute"], children);
         state.processed += result.recorded; state.completedBatches++;
-        state.results.push({ ids: batch.map((g) => g.id), recorded: result.recorded, output: result.output, executionId: result.execution?.id });
-        console.log(JSON.stringify({ processed: state.processed, completedBatches: state.completedBatches, activeGames: reserved.size - batch.length }));
+        state.visuallyReviewed += result.visuallyReviewed || 0;
+        for (const id of result.uninspectedIds || []) deferred.add(id);
+        state.results.push({ ids: batch.map((g) => g.id), recorded: result.recorded, visuallyReviewed: result.visuallyReviewed || 0,
+          uninspectedIds: result.uninspectedIds || [], output: result.output, executionId: result.execution?.id });
+        console.log(JSON.stringify({ processed: state.processed, visuallyReviewed: state.visuallyReviewed, completedBatches: state.completedBatches, activeGames: reserved.size - batch.length }));
       } catch (error) {
         state.errors.push({ ids: batch.map((g) => g.id), input, error: error.message });
         for (const game of batch) deferred.add(game.id);

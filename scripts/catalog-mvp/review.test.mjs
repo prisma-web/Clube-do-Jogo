@@ -4,9 +4,9 @@ import { mkdtemp, readFile, writeFile, mkdir, readdir, rm } from "node:fs/promis
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import sharp from "sharp";
-import { auditGame, reviewFingerprint, validateDecision, main, contactSheets, selectReviewGames, pendingReviewGames } from "./review.mjs";
+import { auditGame, reviewFingerprint, validateDecision, main, contactSheets, selectReviewGames, pendingReviewGames, hasVisualReview } from "./review.mjs";
 import { codexArgs, normalizeResult, observeToolEvent } from "./review-llm.mjs";
-import { reserveBatch } from "./review-batch.mjs";
+import { reserveBatch, idleWorkerDisposition } from "./review-batch.mjs";
 
 const game = () => ({ id: "97431c5e-19e9-53c7-ac5f-a44d485530c8", qid: "Q59756366", title: "Hades", revision: 1,
   description: "Game description", platforms: ["Windows"], image_url: "/cover", screenshot_urls: [], trailer_url: null,
@@ -66,6 +66,30 @@ test("populated filtering precedes limit; settled media is required before batch
   assert.equal(reserveBatch([g, other], reservations, new Set(), 1)[0].id, g.id);
   assert.equal(reserveBatch([g, other], reservations, new Set(), 1)[0].id, other.id);
   assert.equal(reserveBatch([g, other], reservations, new Set(), 1).length, 0);
+});
+test("idle worker remains available while the other slot is reserved or running", () => {
+  assert.equal(idleWorkerDisposition(false, 8, 0), "wait");
+  assert.equal(idleWorkerDisposition(false, 0, 1), "wait");
+  assert.equal(idleWorkerDisposition(false, 0, 0), "stop");
+  assert.equal(idleWorkerDisposition(true, 8, 1), "stop");
+  const reserved = new Set(), first = game();
+  reserveBatch([first], reserved, new Set(), 10);
+  assert.equal(reserveBatch([first], reserved, new Set(), 10).length, 0);
+  assert.equal(idleWorkerDisposition(false, reserved.size, 1), "wait");
+  // More games become eligible while the first child is still running.
+  const next = { ...game(), id: "next" };
+  assert.deepEqual(reserveBatch([first, next], reserved, new Set(), 10).map((g) => g.id), ["next"]);
+});
+test("required visual inspection is not satisfied by a source-only review or an unsupported flag", () => {
+  const g = game(), reviewed = decision(g);
+  assert.equal(pendingReviewGames([g], [reviewed], { all: true }).length, 0);
+  assert.equal(pendingReviewGames([g], [reviewed], { all: true, requireVisual: true }).length, 1);
+  reviewed.visualInspected = true;
+  assert.equal(hasVisualReview(reviewed), false);
+  assert.equal(pendingReviewGames([g], [reviewed], { all: true, requireVisual: true }).length, 1);
+  reviewed.evidence.push({ kind: "visual", source: "/actual-sheet.webp", note: "Cover and gallery inspected" });
+  assert.equal(hasVisualReview(reviewed), true);
+  assert.equal(pendingReviewGames([g], [reviewed], { all: true, requireVisual: true }).length, 0);
 });
 test("gallery replacement needs visual evidence for each proposed image and approval", () => {
   const g = game(), candidate = { url: "https://example.com/shot.webp", source: "https://example.com/game", note: "Correct edition" };

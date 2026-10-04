@@ -136,14 +136,17 @@ export function selectReviewGames(catalog, { limit = 1500, populated = false, ta
     .slice(0, limit).filter((g) => !ids || ids.includes(g.id));
 }
 
-export function pendingReviewGames(games, past, { all = false, retryIncomplete = false, forceReview = false } = {}) {
+export const hasVisualReview = (decision) => decision?.visualInspected === true &&
+  decision.evidence?.some((entry) => entry.kind === "visual" && entry.source?.trim() && entry.note?.trim()) === true;
+
+export function pendingReviewGames(games, past, { all = false, retryIncomplete = false, forceReview = false, requireVisual = false } = {}) {
   const latest = new Map(past.map((d) => [d.gameId, d]));
   return games.filter((g) => {
     const item = auditGame(g), decision = latest.get(g.id);
     const applied = g.provenance?.llmRefinement;
     const matchesApplied = decision && applied?.inputFingerprint === decision.fingerprint && applied.outputFingerprint === item.fingerprint;
     return (all || item.reasons.some((r) => r !== "trailer_playback_unverified")) &&
-      (forceReview || !decision || (decision.fingerprint !== item.fingerprint && !matchesApplied) ||
+      (forceReview || !decision || (requireVisual && !hasVisualReview(decision)) || (decision.fingerprint !== item.fingerprint && !matchesApplied) ||
         (retryIncomplete && ["proposed", "incomplete"].includes(decision.status)));
   });
 }
@@ -199,6 +202,7 @@ export async function main(args = process.argv.slice(2)) {
     all: { type: "boolean", default: false },
     "retry-incomplete": { type: "boolean", default: false },
     "force-review": { type: "boolean", default: false },
+    "require-visual": { type: "boolean", default: false },
     populated: { type: "boolean", default: false },
     "target-media-version": { type: "string", default: "0" },
   } });
@@ -246,14 +250,15 @@ export async function main(args = process.argv.slice(2)) {
     await atomicJson(path, { schema: REVIEW_SCHEMA, createdAt: new Date().toISOString(), summary, items });
     console.log(JSON.stringify({ path, ...summary })); return;
   }
-  const pending = new Set(pendingReviewGames(selected, past, { all: values.all, retryIncomplete: values["retry-incomplete"], forceReview: values["force-review"] }).map((g) => g.id));
+  const pending = new Set(pendingReviewGames(selected, past, { all: values.all, retryIncomplete: values["retry-incomplete"], forceReview: values["force-review"], requireVisual: values["require-visual"] }).map((g) => g.id));
   const queue = items.filter((i) => pending.has(i.id)).slice(0, count);
   const byId = new Map(selected.map((g) => [g.id, g]));
   const path = resolve(values.output || join(reviewDir, `batch-${Date.now()}-${randomUUID()}.json`));
-  await writeFile(path, JSON.stringify({ schema: REVIEW_SCHEMA, createdAt: new Date().toISOString(), mode: "Refino LLM", llmExecuted: false,
+  await writeFile(path, JSON.stringify({ schema: REVIEW_SCHEMA, createdAt: new Date().toISOString(), mode: "Refino LLM", llmExecuted: false, requireVisual: values["require-visual"],
     instructions: "Review identity, edition and media. Inspect actual images where possible. Cite evidence. Never use IGDB, RAWG or their CDNs, including to discover media. Never present fanart as official art. Never invent URLs or claim playback/visual inspection you did not perform. Missing historical trailers may remain incomplete. Return schema=1 and decisions; never edit catalog.json. Proposals require worker download, validation and explicit application.",
     games: queue.map((item) => ({ ...item, current: reviewSnapshot(byId.get(item.id)),
       researchContext: { developers: byId.get(item.id).developers || [], publishers: byId.get(item.id).publishers || [] },
+      previousReview: latest.get(item.id) || null,
       localCoverPath: join(dir, "covers", `${item.id}.webp`) })),
   }, null, 2), { flag: "wx" });
   console.log(JSON.stringify({ path, games: queue.length, llmExecuted: false }));

@@ -21,6 +21,8 @@ node scripts/catalog-mvp/review-batch.mjs --limit 10000 --target-media-version 3
 
 Para reavaliar decisões já concluídas após melhorar o prompt, use export `--force-review --id UUID` explicitamente. Isso preserva o histórico anterior. Aplicações registradas em `provenance.llmRefinement` com fingerprint de saída igual ao conteúdo atual não entram novamente na fila apenas porque o patch mudou a mídia.
 
+O lote exige revisão visual (`--require-visual` no export): uma decisão baseada somente em fontes não satisfaz essa etapa. É necessário `visualInspected: true` acompanhado de evidência visual. `processed` conta decisões registradas; `visuallyReviewed` conta inspeções declaradas com evidência. Se uma execução não inspecionar algum jogo, ele fica explicitamente pendente/deferido, sem repetir no mesmo processo. Com dois slots, o slot ocioso espera dois segundos enquanto o outro mantém jogos reservados/execução ativa, permitindo absorver jogos que o rollout termine nesse intervalo. Ambos encerram quando não há elegíveis nem trabalho reservado/ativo.
+
 Para concluir a coleta e o refino automático antes/durante o Refino LLM:
 
 ```sh
@@ -65,6 +67,8 @@ Uma revisão importada tem esta forma:
 ```
 
 Estados: `proposed` candidato ainda pendente de validação; `approved` recomendação revisada; `incomplete` pesquisa/revisão insuficiente; `dismissed` correção desnecessária. Evidências são `source`, `visual` ou `playback`. Propostas aceitam somente `cover`, `gallery` (até cinco únicas) e `trailer`. Cada candidato exige `url`, `source`, `note`; trailer também `title`. URLs propostas são HTTPS, mas o worker ainda deve executar suas defesas DNS/SSRF, decodificação, deduplicação e confirmação de identidade antes de aplicá-las.
+
+Uma melhoria parcial também é `proposed`: encontrar trailer quando ainda falta a quinta screenshot não exige `incomplete`. Pendências remanescentes ficam na nota. URL de trailer descoberta normalmente fica proposta para o worker confirmar título/identidade; `approved` exige título exato confirmado. O prompt orienta essa distinção, mas o aplicador continua ignorando propostas de decisões `incomplete` até serem revisadas, sem reinterpretar aprovação. Novas exportações incluem `previousReview` como pista falível para reavaliar decisões anteriores sem perder URLs já descobertas.
 
 `galleryMode` é `append` por padrão; `replace` só passa com `approved`, inspeção visual e 1–5 candidatos, cada um sustentado por evidência visual que cite exatamente sua URL ou página de origem. A aplicação deve preservar histórico e só trocar a galeria depois de validar o lote inteiro. IGDB, RAWG e seus CDNs são proibidos no prompt e rejeitados nos URLs de propostas; fanart não pode ser apresentada como material oficial.
 

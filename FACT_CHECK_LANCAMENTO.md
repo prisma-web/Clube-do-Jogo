@@ -145,6 +145,22 @@ servidas pela API, diálogo de galeria e navegação, layout móvel sem overflow
 sem erros de runtime no cliente. Foi usado um navegador/uma página; players externos ficaram fora do teste.
 O proxy preserva autenticação/sessão, mas não cobra quota de busca para arquivos de mídia locais.
 
+Piloto isolado de 20 jogos após os ajustes: 20 capas, 17 galerias com cinco imagens e 18 URLs de
+trailer identificadas, sem comprovar reprodução. Bloodborne ficou com três imagens, Shadow of the
+Colossus com três e Sonic Adventure com duas. O refino automático V3 busca trailers em acervos mesmo
+após completar a galeria Steam e distribui até seis verificações oEmbed entre fontes; encontrou trailers
+de Hollow Knight, Bloodborne e Breath of the Wild que antes escapavam da seleção.
+
+O Refino LLM foi efetivamente executado por Codex CLI, conta local, `gpt-5.6-luna`/`high`, sem chave de
+API paga. A busca web apresentou consultas vazias/bloqueadas; isso fica como limitação, não prova de
+inexistência. Na base principal a primeira revisão encontrou candidatos novos para Sonic Colors e
+Paper Mario: The Origami King; URLs e canais foram confirmados por oEmbed, mas aplicação e reprodução
+são etapas separadas. Os comandos retomáveis estão em `scripts/catalog-mvp/REVIEW.md`.
+
+O cache legado de páginas foi compactado com verificação byte a byte, recuperando aproximadamente
+128 MB; apenas cópias regeneráveis equivalentes foram removidas, e os mesmos dados permanecem nos
+arquivos gzip. Coleta/refino e CLI mantêm margem mínima de 1 GB em disco e controles de memória.
+
 Ainda pendentes nesta rodada: concluir coleta até a meta, medir o refino do lote, inspecionar os resultados
 do acervo e executar/aplicar as revisões LLM selecionadas. Provas de reprodução
 de trailers e cobertura de cinco imagens por jogo precisam ser medidas, não presumidas. O índice de
