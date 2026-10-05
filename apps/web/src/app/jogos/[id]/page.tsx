@@ -661,7 +661,7 @@ export default function GamePage() {
                 src={game.image_url}
                 alt=""
                 decoding="async"
-                className="size-full object-cover blur-xl"
+                className="size-full object-cover blur-[6px]"
                 onError={(event) => {
                   event.currentTarget.style.visibility = "hidden";
                 }}

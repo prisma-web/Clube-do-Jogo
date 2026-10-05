@@ -25,7 +25,7 @@ Os limites deste modo local e sua relação com os fluxos normais estão em
   (`contain`, fundo sólido discreto), sem duplicar downloads ou aplicar blur.
   Retratos mantêm o enquadramento existente; imagens são lazy/async por padrão.
   Na ficha, ausência de trailer usa a capa inteira. Para retratos, uma duplicata decorativa
-  ampliada/desfocada com camada preta a 55% preenche as laterais, sem cortar a capa principal.
+  ampliada com blur leve de 6 px e camada preta a 55% preenche as laterais, sem cortar a capa principal.
   O destaque reserva a proporção do vídeo e respeita a altura mobile; uma única capa não simula
   galeria. Artes horizontais continuam inteiras, sem substituição automática por screenshots.
 - Formulários de conta/configuração usam largura máxima legível, labels persistentes e feedback

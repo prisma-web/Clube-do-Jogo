@@ -6,6 +6,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { parseArgs } from "node:util";
 import { spawn } from "node:child_process";
 import { alreadyApplied, validateReviewBatch } from "./review-apply.mjs";
+import { readCohort, inCohort } from "./cohort.mjs";
 
 export const reviewApplicationKey = (decision) => createHash("sha256").update(JSON.stringify(decision)).digest("hex");
 
@@ -88,6 +89,7 @@ export async function main(args = process.argv.slice(2)) {
     dir: { type: "string", default: process.env.CATALOG_LOCAL_DIR || ".local/catalog-mvp" },
     execute: { type: "boolean", default: false }, limit: { type: "string", default: "1500" },
     "batch-size": { type: "string", default: "10" },
+    "ids-file": { type: "string" },
   } });
   const limit = Number(values.limit), size = Number(values["batch-size"]);
   if (!Number.isInteger(limit) || limit < 1 || limit > 10000 || !Number.isInteger(size) || size < 1 || size > 10)
@@ -96,7 +98,9 @@ export async function main(args = process.argv.slice(2)) {
   const { records, rejectedFiles } = await loadRecords(reviewDir);
   const state = await readJson(checkpoint, { schema: 1, attempts: {} });
   const catalog = await readJson(join(dir, "catalog.json"));
-  const initial = selectReviewApplications(records, catalog.games, state.attempts, limit);
+  const ids = await readCohort(values["ids-file"], catalog.games);
+  const scopedRecords = ids ? records.filter(record => ids.has(record.decision?.gameId)) : records;
+  const initial = selectReviewApplications(scopedRecords, inCohort(catalog.games, ids), state.attempts, limit);
   const summary = { dryRun: !values.execute, selected: initial.selected.length, alreadyApplied: initial.skippedApplied.length,
     attemptedPreviously: initial.skippedAttempted.length, stale: initial.stale, rejected: initial.rejected, rejectedFiles };
   console.log(JSON.stringify(summary));
@@ -115,7 +119,8 @@ export async function main(args = process.argv.slice(2)) {
       if (await workerBusy(dir)) throw Error("catalog_worker_busy: checkpoint retained");
       const current = await readJson(join(dir, "catalog.json"));
       const group = initial.selected.slice(index, index + size);
-      const fresh = selectReviewApplications(group.map((item) => ({ decision: item.decision, source: item.source })), current.games, {}, limit);
+      const freshIds = await readCohort(values["ids-file"], current.games);
+      const fresh = selectReviewApplications(group.map((item) => ({ decision: item.decision, source: item.source })), inCohort(current.games, freshIds), {}, limit);
       const byId = new Map(group.map((item) => [item.gameId, item]));
       for (const rejected of [...fresh.stale, ...fresh.rejected]) {
         const original = byId.get(rejected.gameId);

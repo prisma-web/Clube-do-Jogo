@@ -4,6 +4,18 @@ name: Clube do Jogo
 description: Local development environment for Clube do Jogo.
 
 environments:
+  catalog-cohort:
+    label: Catálogo local · 649 jogos por plataforma
+    mode: development
+    components:
+      worker:
+        label: Coleta → V3 → Refino LLM visual → aplicação · serial
+        adapter: command
+        command: [node, --max-old-space-size=256, scripts/catalog-mvp/platform-cohort.mjs, --execute]
+        cwd: .
+        match:
+          cwd: .
+          commandIncludes: [scripts/catalog-mvp/platform-cohort.mjs, --execute]
   catalog-rollout:
     label: Catálogo local · coleta e refino até 1500 fichas
     mode: development

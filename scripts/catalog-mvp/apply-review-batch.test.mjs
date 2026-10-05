@@ -53,3 +53,20 @@ test("default CLI is read-only and reports malformed sidecars", async () => {
     assert.equal(await readFile(join(dir, "catalog.json"), "utf8"), body);
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
+
+test("closed cohort ignores other games' decisions and rejects changed identity", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "catalog-cohort-apply-test-"));
+  try {
+    const g = game(), other = { ...game(), id: "00000000-0000-4000-8000-000000000001", qid: "Q1" };
+    await writeFile(join(dir, "catalog.json"), JSON.stringify({ games: [other, g] }));
+    await mkdir(join(dir, "review"));
+    await writeFile(join(dir, "review", "decisions-1-valid.json"), JSON.stringify({ schema: 1, decisions: [decision(other), decision(g)] }));
+    const manifest = join(dir, "cohort.json");
+    await writeFile(manifest, JSON.stringify({ schema: 1, games: [g] }));
+    const report = await main(["--dir", dir, "--ids-file", manifest, "--limit", "1"]);
+    assert.equal(report.selected, 1);
+    assert.equal(report.rejected.length, 0);
+    await writeFile(manifest, JSON.stringify({ schema: 1, games: [{ ...g, qid: "Q99" }] }));
+    await assert.rejects(main(["--dir", dir, "--ids-file", manifest]), /changed_cohort_identity/);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});

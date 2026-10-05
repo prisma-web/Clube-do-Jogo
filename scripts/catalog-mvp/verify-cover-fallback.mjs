@@ -35,11 +35,18 @@ try {
   await page.getByLabel("Senha", { exact: true }).fill("Catalogo-local-2026!");
   await page.getByRole("button", { name: "Entrar", exact: true }).click();
   await page.waitForURL(`${base}/jogos`, { timeout: 90000 });
-  const pending = games.find(game => game.provenance?.platformCoverage && !game.description);
+  const pending = games.findLast(game => game.provenance?.platformCoverage && !game.description);
   if (pending) {
-    const response = await page.request.get(`${base}/api/catalog/requests?id=${pending.id}`);
+    const response = await page.request.get(`${base}/api/catalog/requests?id=${pending.id}`, { timeout: 90000 });
     assert.equal(response.status(), 200, "expanded priority index remains readable by the real API");
-    assert.equal((await response.json()).state, "queued", "new identities are not presented as ready");
+    const body = await response.json();
+    if (body.state === "published") {
+      // The active collector may finish a game between the initial snapshot and this request.
+      const live = JSON.parse(await readFile(`${directory}/catalog.json`, "utf8"));
+      assert.equal(live.games.find(game => game.id === pending.id)?.readiness, "ready");
+    } else {
+      assert.ok(["queued", "researching", "retryable_failure", "manual_review"].includes(body.state), `unexpected state: ${body.state}`);
+    }
     console.log(JSON.stringify({ queuedIdentityVisible: pending.title }));
   }
   for (const [name, game, width, height] of [
@@ -59,7 +66,7 @@ try {
     assert.ok(await cover.evaluate(image => image.naturalWidth > 0));
     assert.equal(await cover.evaluate(image => getComputedStyle(image).objectFit), "contain");
     const background = hero.locator('[aria-hidden="true"] img');
-    assert.match(await background.evaluate(image => getComputedStyle(image).filter), /blur/);
+    assert.equal(await background.evaluate(image => getComputedStyle(image).filter), "blur(6px)");
     assert.equal(await hero.locator(".game-detail-cover-shade").evaluate(element => getComputedStyle(element).backgroundColor), "rgba(0, 0, 0, 0.55)", "theme must preserve the requested black overlay");
     const box = await hero.boundingBox();
     const foreground = await cover.boundingBox();
@@ -84,6 +91,10 @@ try {
   assert.equal(await page.locator(".game-detail-cover-fallback").count(), 0);
   assert.deepEqual(errors, []);
   console.log(JSON.stringify({ ok: true, trailerPreserved: trailer.title, externalPlaybackTested: false }));
+} catch (error) {
+  // Playwright request diagnostics can contain local session cookies; never print that trace.
+  console.error(`${error.name}: ${error.message.split("\n")[0]}`);
+  process.exitCode = 1;
 } finally {
   await browser.close();
 }

@@ -7,6 +7,7 @@ import { randomUUID } from "node:crypto";
 import { parseArgs } from "node:util";
 import { main as reviewMain, selectReviewGames, pendingReviewGames, readReviewRecords } from "./review.mjs";
 import { MEDIA_VERSION } from "./media.mjs";
+import { readCohort, inCohort } from "./cohort.mjs";
 
 export function reserveBatch(games, reserved, deferred, count) {
   const selected = games.filter((game) => !reserved.has(game.id) && !deferred.has(game.id)).slice(0, count);
@@ -62,6 +63,7 @@ export async function main(args = process.argv.slice(2)) {
     model: { type: "string", default: process.env.CATALOG_MODEL || "gpt-5.6-luna" },
     effort: { type: "string", default: process.env.CATALOG_REASONING_EFFORT || "high" },
     execute: { type: "boolean", default: false }, "max-batches": { type: "string", default: "200" },
+    "ids-file": { type: "string" },
   } });
   const limit = Number(values.limit), count = Number(values.count), concurrency = Number(values.concurrency),
     targetMediaVersion = Number(values["target-media-version"]), maxBatches = Number(values["max-batches"]);
@@ -71,7 +73,8 @@ export async function main(args = process.argv.slice(2)) {
   const dir = resolve(values.dir), reviewDir = join(dir, "review");
   const loadPending = async () => {
     const catalog = JSON.parse(await readFile(join(dir, "catalog.json"), "utf8"));
-    const games = selectReviewGames(catalog, { populated: true, targetMediaVersion, limit });
+    const ids = await readCohort(values["ids-file"], catalog.games);
+    const games = selectReviewGames({ ...catalog, games: inCohort(catalog.games, ids) }, { populated: true, targetMediaVersion, limit });
     return pendingReviewGames(games, await readReviewRecords(reviewDir), { all: true, requireVisual: true });
   };
   const initial = await loadPending();

@@ -2,6 +2,34 @@
 
 O refino automático continua no worker. Este fluxo adicional registra auditoria, revisão visual e propostas em `.local/catalog-mvp/review/`, sem alterar `catalog.json`. Só o worker deve baixar, validar e aplicar mídia sob seu lock. `approved` significa recomendação revisada, não aplicação.
 
+<details><summary>Lote fechado dos 649 novos jogos por plataforma</summary>
+
+`platform-cohort.mjs --prepare` congela uma única vez os 649 UUIDs/QIDs que estavam
+`index-only` no relatório original `platform-coverage.json`. O manifest é
+`.local/catalog-mvp/platform-cohort-649.json`; não deve ser recriado a partir de um relatório atualizado.
+Sem `--execute`, o comando apenas informa o plano. O executor persistente é Harbor
+`clube-do-jogo/catalog-cohort`; não rodar junto de `catalog-rollout` ou `catalog-review`.
+
+O coordenador coleta/refina serialmente até dez jogos, executa Refino LLM visual com
+`gpt-5.6-luna`, `high`, concorrência 1 pela conta Codex CLI, e aplica decisões validadas
+antes do próximo microbatch. Não usa API paga. Mantém heap 256 MB dos workers e guardas
+de 1 GB de disco e 1,5 GB de RAM. O checkpoint `platform-cohort-state.json` registra fase,
+ID atual, tentativas e erros. Falhas de recursos/modelo/cota interrompem com estado preservado;
+retomada deve ser feita pelo Harbor após diagnóstico, nunca com um mutador duplicado.
+
+`review-batch.mjs` e `apply-review-batch.mjs` aceitam `--ids-file CAMINHO` com
+`{schema:1,games:[{id,qid}]}`. Filtram antes do limite e conferem identidade contra o catálogo;
+decisões da fila antiga não são aplicadas por esse lote. Preservam as mesmas validações de
+fingerprint, evidência visual, URL e identidade. Aplicação ocorre sem coletor simultâneo.
+
+`processed` significa término das passagens, não garantia de mídia completa ou de 649 fichas
+ready. A supervisão deve auditar readiness, decisões obsoletas/rejeitadas, candidatos que falharam
+na aplicação e lacunas. `partial` preserva jogos sem conteúdo ou sem revisão; tentativas de refino
+registradas não se repetem automaticamente. `incomplete` continua sendo limitação documentada,
+nunca correção fictícia. Retries de coleta respeitam o horário gravado e podem exigir nova retomada.
+
+</details>
+
 <details><summary>Uso e contrato</summary>
 
 ```sh

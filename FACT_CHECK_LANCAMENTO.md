@@ -8,6 +8,36 @@
 - Regra de uso: nenhum item pendente pode ser tratado como decisão implícita
 - Regra de dados: o Supabase existente é produção e todos os dados atuais devem ser preservados
 
+<details><summary>04/10/2026 — autorização do lote fechado de 649 e blur mais leve</summary>
+
+Após a pausa abaixo, o usuário autorizou buscar os 649 jogos recém-admitidos, tentar refino
+automático V3 e executar revisão visual/Refino LLM. Não autorizou uma retomada indiscriminada
+do lote anterior. A seleção existente abrange 1.303 identidades distintas em 24 grupos; 649 é
+somente o incremento, não toda a curadoria. Nesta execução não se ampliou novamente a lista:
+priorizou-se concluir os títulos já selecionados. Os 109 antigos não ready mantêm prioridade,
+mas não pertencem ao novo lote fechado.
+
+O manifest imutável `.local/catalog-mvp/platform-cohort-649.json` vincula UUID/QID; o novo
+ambiente Harbor `catalog-cohort` executa coleta, V3, revisão visual Luna high e aplicação
+validada em microbatches seriais. `catalog-rollout` e `catalog-review` anteriores permanecem
+parados. Nenhuma mudança em produção/dados sociais. Ver operação e limitações em
+[`scripts/catalog-mvp/REVIEW.md`](scripts/catalog-mvp/REVIEW.md); execução iniciada não equivale
+a 649 fichas concluídas. Resultados devem ser aferidos no checkpoint/auditoria local.
+
+O fundo decorativo da capa sem trailer passa de blur 24 px para 6 px, preservando a capa
+inteira, o preenchimento lateral e o preto a 55%, conforme correção visual do usuário.
+Verificação: 26 testes unitários relevantes passaram (25 iniciais e um novo de isolamento do
+lote); smoke de navegador passou em retrato desktop/mobile estreito/altura limitada, arte
+horizontal, capa ausente e preservação do player de Hades. Inspeção visual da captura mobile
+confirmou fundo menos desfocado; reprodução externa do trailer não foi testada.
+
+Início confirmado pelo Harbor às 23:20 de 04/10, unidade `harbor-a0a6ed904e2f90df.service`.
+Primeiro checkpoint observado: 7/649 ready com tentativa V3, 642 ainda sem conteúdo;
+total global 1.442 ready. Revisão LLM do novo lote ainda pendente nesse snapshot. Não é
+contagem final nem promessa de conclusão sem limitações das fontes.
+
+</details>
+
 <details><summary>04/10/2026 — pausa solicitada e nova prioridade de cobertura</summary>
 
 O usuário considerou o resultado atual suficiente e pediu para parar a expansão/refino anterior.

@@ -1,0 +1,30 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { validateCohort, inCohort } from "./cohort.mjs";
+import { cohortPlan } from "./platform-cohort.mjs";
+const id = n => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const games = [1, 2, 3].map(n => ({ id: id(n), qid: `Q${n}`, title: `Game ${n}`, provenance: {} }));
+const manifest = { schema: 1, games: [games[0], games[1]] };
+test("cohort validates frozen UUID/QID identity and excludes unrelated entries", () => {
+  const ids = validateCohort(manifest, games);
+  assert.equal(ids.size, 2);
+  assert.deepEqual(inCohort(games, ids), games.slice(0, 2));
+  assert.throws(() => validateCohort({ ...manifest, games: [games[0], games[0]] }, games), /duplicate/);
+  assert.throws(() => validateCohort(manifest, [{ ...games[0], qid: "Q99" }, games[1]]), /changed/);
+  assert.throws(() => validateCohort({ schema: 1, games: [] }, games), /invalid_cohort/);
+});
+test("closed rollout respects retry cooldown, V3 and previous attempts", () => {
+  const ids = validateCohort(manifest, games);
+  const catalog = { games: structuredClone(games), jobs: games.map(g => ({ id: g.id, status: "queued" })) };
+  assert.deepEqual(cohortPlan(catalog, ids).collect, [id(1), id(2)]);
+  catalog.jobs[0] = { id: id(1), status: "retry", nextAttemptAt: new Date(2000).toISOString() };
+  assert.deepEqual(cohortPlan(catalog, ids, {}, 1000).collect, [id(2)]);
+  catalog.games[1].description = "Collected synopsis";
+  assert.deepEqual(cohortPlan(catalog, ids, {}, 1000).refine, [id(2)]);
+  assert.deepEqual(cohortPlan(catalog, ids, { [id(2)]: { refined: true } }).refine, []);
+  catalog.games[1].provenance.mediaRefinement = { version: 3 };
+  assert.equal(cohortPlan(catalog, ids).v3, 1);
+  assert.deepEqual(cohortPlan(catalog, ids).refine, []);
+  catalog.games[1].provenance.mediaRefinement.issues = ["Stopped"];
+  assert.deepEqual(cohortPlan(catalog, ids).refine, [id(2)]);
+});
