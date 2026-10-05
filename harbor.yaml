@@ -9,9 +9,9 @@ environments:
     mode: development
     components:
       worker:
-        label: Coleta → V3 → Refino LLM visual → aplicação · serial
+        label: Coleta → V3 · sem LLM · até 05/10 06h Fortaleza
         adapter: command
-        command: [node, --max-old-space-size=256, scripts/catalog-mvp/platform-cohort.mjs, --execute]
+        command: [node, --max-old-space-size=256, scripts/catalog-mvp/platform-cohort.mjs, --no-llm, --stop-at, "2026-10-05T06:00:00-03:00", --execute]
         cwd: .
         match:
           cwd: .

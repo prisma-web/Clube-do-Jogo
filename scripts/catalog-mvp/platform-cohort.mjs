@@ -16,6 +16,12 @@ const atomic = async (path, value) => {
   const tmp = `${path}.${process.pid}.tmp`;
   await writeFile(tmp, JSON.stringify(value, null, 2)); await rename(tmp, path);
 };
+export function executionPolicy(values, now = Date.now()) {
+  const deadline = values["stop-at"] ? Date.parse(values["stop-at"]) : null;
+  if (deadline !== null && (!Number.isFinite(deadline) || deadline - now > 2_147_483_647))
+    throw Error("invalid_stop_at: use an ISO date within 24 days");
+  return { noLlm: Boolean(values["no-llm"]), deadline, expired: deadline !== null && deadline <= now };
+}
 export function cohortPlan(catalog, ids, attempts = {}, now = Date.now()) {
   const games = inCohort(catalog.games, ids), jobs = new Map(catalog.jobs.map(job => [job.id, job]));
   const populated = game => Boolean(game.image_url || game.description?.trim());
@@ -45,7 +51,10 @@ async function idle(dir) {
 }
 export async function main(args = process.argv.slice(2)) {
   const { values } = parseArgs({ args, options: { dir: { type: "string", default: ".local/catalog-mvp" },
-    prepare: { type: "boolean" }, execute: { type: "boolean" } } });
+    prepare: { type: "boolean" }, execute: { type: "boolean" },
+    "no-llm": { type: "boolean" }, "stop-at": { type: "string" } } });
+  const policy = executionPolicy(values);
+  if (policy.expired) { console.log(JSON.stringify({ status: "deadline_reached", stopAt: values["stop-at"] })); return; }
   const dir = resolve(values.dir), manifest = join(dir, "platform-cohort-649.json"), checkpoint = join(dir, "platform-cohort-state.json");
   if (values.prepare) {
     const coverage = await json(join(dir, "platform-coverage.json"));
@@ -72,13 +81,19 @@ export async function main(args = process.argv.slice(2)) {
   }
   await lock.writeFile(String(process.pid)); await lock.close();
   const state = { schema: 1, startedAt: new Date().toISOString(), status: "running", manifest,
-    model: "gpt-5.6-luna", effort: "high", attempts: previous.attempts || {}, errors: [], cycles: 0 };
+    model: policy.noLlm ? null : "gpt-5.6-luna", effort: policy.noLlm ? null : "high",
+    noLlm: policy.noLlm, stopAt: values["stop-at"] || null, attempts: previous.attempts || {}, errors: [], cycles: 0 };
   let stopping = false, child;
   const stop = () => { stopping = true; child?.kill("SIGTERM"); };
   process.once("SIGTERM", stop); process.once("SIGINT", stop);
+  const deadlineTimer = policy.deadline === null ? null : setTimeout(() => {
+    state.stopReason = "deadline_reached"; stop();
+  }, Math.max(0, policy.deadline - Date.now()));
   const save = async () => { state.updatedAt = new Date().toISOString(); await atomic(checkpoint, state); };
   const run = async (script, argv) => {
+    if (policy.deadline !== null && Date.now() >= policy.deadline) { state.stopReason = "deadline_reached"; stop(); }
     if (stopping) return;
+    if (policy.noLlm && script !== "build") throw Error("llm_disabled_for_this_execution");
     await guard(dir); await idle(dir);
     state.phase = script; await save();
     await new Promise((accept, reject) => {
@@ -89,6 +104,7 @@ export async function main(args = process.argv.slice(2)) {
     });
   };
   const review = async () => {
+    if (policy.noLlm) return;
     await run("review-batch", ["--dir", dir, "--limit", "10000", "--ids-file", manifest, "--target-media-version", "3",
       "--concurrency", "1", "--model", state.model, "--effort", state.effort, "--execute"]);
     await run("apply-review-batch", ["--dir", dir, "--limit", "10000", "--ids-file", manifest, "--execute"]);
@@ -123,9 +139,10 @@ export async function main(args = process.argv.slice(2)) {
     state.progress = cohortPlan(current, ids, state.attempts);
     const games = inCohort(current.games, ids).filter(g => g.image_url || g.description);
     state.unreviewed = pendingReviewGames(games, await readReviewRecords(join(dir, "review")), { all: true, requireVisual: true }).map(g => g.id);
-    state.status = stopping ? "interrupted" : state.progress.empty.length || state.progress.v3 < ids.size || state.unreviewed.length ? "partial" : "processed";
+    state.status = stopping ? (state.stopReason || "interrupted") : state.progress.empty.length || state.progress.v3 < ids.size || (!policy.noLlm && state.unreviewed.length) ? "partial" : policy.noLlm ? "automatic_processed" : "processed";
   } catch (error) { state.status = "interrupted"; state.errors.push(error.message); throw error; }
   finally {
+    clearTimeout(deadlineTimer);
     state.finishedAt = new Date().toISOString(); await save();
     process.off("SIGTERM", stop); process.off("SIGINT", stop); await unlink(lockPath);
     console.log(JSON.stringify({ checkpoint, status: state.status, progress: state.progress, errors: state.errors }));

@@ -8,6 +8,21 @@
 - Regra de uso: nenhum item pendente pode ser tratado como decisão implícita
 - Regra de dados: o Supabase existente é produção e todos os dados atuais devem ser preservados
 
+<details><summary>04/10/2026 — modo noturno sem LLM, substitui supervisão anterior</summary>
+
+Usuário pediu suspender LLMs e prompts de supervisão para preservar sua cota. Continuação
+agendada para 23:55 cancelada; executor anterior interrompido pelo Harbor, dados preservados.
+O lote dos 649 continua exclusivamente com coleta e refino automático V3, serial, guardas
+de 1 GB disco/1,5 GB RAM. `--no-llm` impede revisão/aplicação LLM; `--stop-at
+2026-10-05T06:00:00-03:00` encerra ao atingir 6h de Fortaleza em 05/10, ou antes se drenar
+o trabalho elegível. Falhas de recursos/fontes podem deixar pendências no checkpoint.
+Revisões já existentes permanecem guardadas, sem serem declaradas concluídas ou reaplicadas.
+Não agendar novos prompts nem retomar LLM automaticamente após renovação de limites.
+Testes cobrem modo sem LLM preservando revisão pendente, recusa de prazo inválido e saída
+imediata após prazo expirado; não se simulou a passagem real da noite.
+
+</details>
+
 <details><summary>04/10/2026 — autorização do lote fechado de 649 e blur mais leve</summary>
 
 Após a pausa abaixo, o usuário autorizou buscar os 649 jogos recém-admitidos, tentar refino

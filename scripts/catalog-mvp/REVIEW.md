@@ -4,6 +4,14 @@ O refino automático continua no worker. Este fluxo adicional registra auditoria
 
 <details><summary>Lote fechado dos 649 novos jogos por plataforma</summary>
 
+**Modo noturno autorizado em 04/10:** Harbor usa `--no-llm --stop-at
+2026-10-05T06:00:00-03:00`. Executa somente coleta e refino automático V3; não inicia
+revisão LLM nem aplicação de propostas LLM. Para ao drenar o trabalho elegível ou atingir
+o horário absoluto, sinalizando o worker para encerrar e salvar seu estado. Reiniciar após
+esse prazo não inicia trabalho. Não há supervisão por prompts agendados. `automatic_processed`
+não afirma revisão visual: `unreviewed` conserva os IDs pendentes. Erros de recursos continuam
+interrompendo com checkpoint. O fluxo completo abaixo só volta com nova autorização explícita.
+
 `platform-cohort.mjs --prepare` congela uma única vez os 649 UUIDs/QIDs que estavam
 `index-only` no relatório original `platform-coverage.json`. O manifest é
 `.local/catalog-mvp/platform-cohort-649.json`; não deve ser recriado a partir de um relatório atualizado.
