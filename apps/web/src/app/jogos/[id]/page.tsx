@@ -42,6 +42,7 @@ import { useStaleQuery } from "@/hooks/use-stale-query";
 import { useApp } from "@/components/app-provider";
 import { Skeleton } from "@/components/ui/skeleton";
 import { GameGallery } from "@/components/game-gallery";
+import { GameCover } from "@/components/game-cover";
 import { RatingDisplay } from "@/components/rating-slider";
 import { GameActionButton } from "@/components/game-action-button";
 import { FloatingTrailer } from "@/components/floating-trailer";
@@ -650,11 +651,31 @@ export default function GamePage() {
         {trailer ? (
           <FloatingTrailer src={trailer} title={`Trailer de ${game.title}`} />
         ) : (
-          <div className="aspect-video">
-            <img
+          <div className="game-detail-cover-fallback relative isolate aspect-video max-h-[34dvh] w-full overflow-hidden sm:max-h-none">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -inset-[10%]"
+            >
+              <img
+                key={game.image_url}
+                src={game.image_url}
+                alt=""
+                decoding="async"
+                className="size-full object-cover blur-xl"
+                onError={(event) => {
+                  event.currentTarget.style.visibility = "hidden";
+                }}
+              />
+            </div>
+            <div
+              aria-hidden="true"
+              className="game-detail-cover-shade pointer-events-none absolute inset-0 bg-[rgb(0_0_0/0.55)]"
+            />
+            <GameCover
               src={game.image_url}
               alt={`Capa de ${game.title}`}
-              className="size-full object-contain"
+              loading="eager"
+              className="relative size-full object-contain"
             />
           </div>
         )}

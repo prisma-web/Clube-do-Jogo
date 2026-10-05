@@ -1,5 +1,29 @@
 # Fila inicial de 10 mil jogos
 
+<details><summary>Cobertura histórica por plataforma</summary>
+
+A seleção adicional está em `platform-selection.mjs`; a lista legível e contagens estão em
+[`docs/catalog-platform-coverage.md`](../../docs/catalog-platform-coverage.md).
+Não substitui o seed histórico de 10 mil: acrescenta identidades ausentes e prioriza a fronteira de aquisição.
+
+- `node scripts/catalog-priority/platform-queue.mjs --summary`: simulação local, sem rede.
+- `node scripts/catalog-priority/resolve-platform-identities.mjs`: resolve somente identidades pendentes;
+  API serial, lotes40, intervalo3,5s, timeout25s, limite8MB/resposta. Interrompe429/503 e preserva checkpoint.
+  Antes de retomar, respeitar `Retry-After` exibido. Não baixa mídia nem usa LLM.
+- `node scripts/catalog-priority/platform-queue.mjs --execute --write-doc --summary`: admite identidades
+  e ajusta prioridades em round-robin; exige worker.lock livre, cria backup e não inicia coletor.
+  Execute **com os workers parados**. Ready e jobs concluídos permanecem intactos.
+- `node --test scripts/catalog-priority/platform-queue.test.mjs`: identidade, preservação, ordenação,
+  idempotência e rejeição de séries/franquias.
+
+`platform-identities.json` preserva evidências de API e pendências (não é uma lista aprovada de mídia).
+O relatório `.local/catalog-mvp/platform-coverage.json` registra o snapshot da última admissão.
+Não confunda uma identidade `collected` com uma ficha preenchida: novas identidades entram vazias/queued.
+Se reconstruir o índice histórico com `build.mjs`, reaplique a seleção curada com `platform-queue.mjs`
+antes de retomar a coleta: o construtor original ainda produz somente seu corte de 10 mil.
+
+</details>
+
 `node --max-old-space-size=256 scripts/catalog-priority/build.mjs` coleta identidades leves e sinais
 verificáveis para orientar aquisição, sem imagens, claims completos, agente ou API de LLM.
 Execute da raiz do repositório. Requer o catálogo inicial em `CATALOG_LOCAL_DIR` ou `.local/catalog-mvp`.

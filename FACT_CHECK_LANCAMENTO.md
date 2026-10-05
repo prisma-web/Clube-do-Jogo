@@ -8,6 +8,49 @@
 - Regra de uso: nenhum item pendente pode ser tratado como decisão implícita
 - Regra de dados: o Supabase existente é produção e todos os dados atuais devem ser preservados
 
+<details><summary>04/10/2026 — pausa solicitada e nova prioridade de cobertura</summary>
+
+O usuário considerou o resultado atual suficiente e pediu para parar a expansão/refino anterior.
+Os ambientes Harbor `catalog-rollout` e `catalog-review` estão parados, sem PIDs; a continuação
+automática anterior foi cancelada. Isso substitui a ordem anterior de perseguir 1.500 ready até
+conclusão, mas não transforma trabalho pendente em concluído. Fullstack/auth continuam disponíveis
+em `http://127.0.0.1:43122`, sem alterações em produção ou dados sociais.
+
+Snapshot após a parada: 2.000 identidades, 1.435 ready, 1.454 fichas com imagem ou descrição,
+806 tentativas V3, 481 jogos com cinco imagens e 415 com URL de trailer. URL não comprova playback;
+revisões/propostas ainda não aplicadas e problemas registrados abaixo permanecem pendentes.
+
+Novo pedido: sem vídeo, mostrar a capa inteira e, para retratos, preencher as laterais com uma
+duplicata ampliada/desfocada sob preto a 55%. Implementado na ficha real e verificado com um navegador
+serial: Chrono Trigger vertical em desktop/mobile, Super Mario World horizontal, imagem indisponível
+simulada apenas no navegador e preservação do player de Hades (sem testar reprodução externa).
+`scripts/catalog-mvp/verify-cover-fallback.mjs` registra a verificação; decoração não participa da
+árvore acessível e não altera a galeria. A UI usa a capa existente, não inventa arte horizontal.
+
+A base `.local/catalog-mvp` está no SSD interno NVMe (`/dev/nvme0n1p2`), não no externo
+`/mnt/SSD500`. Medição antes da nova fila: 667 MiB, incluindo 275 MiB de cache, 199 MiB de
+screenshots, 69 MiB de capas, 75 MiB de benchmarks e 29 MiB de revisão; `catalog.json` ocupa
+9,4 MiB. Backups do catálogo: 70 MiB; piloto de galeria: 16 MiB. Não houve transferência ou limpeza.
+
+A nova seleção de principais títulos por console/PC serve para admitir e priorizar identidades
+para uma coleta futura, não autoriza retomar coleta ou Refino LLM. A seleção precisa distinguir
+ready, enfileirado, presente apenas no índice e identidade ainda não resolvida. Popularidade/vendas
+e impacto cultural são critérios de curadoria, não uma promessa de censo de todos os jogos Nintendo.
+
+Aplicação da [seleção por plataforma](docs/catalog-platform-coverage.md): 1.440 referências em
+24 grupos, 1.303 identidades distintas resolvidas e 14 referências ainda aguardando desambiguação.
+545 identidades selecionadas já estavam ready; 649 novas foram admitidas e 109 existentes não ready
+entram na frente de aquisição, alternando plataformas. Total local após admissão: 2.649 identidades,
+mantendo 1.435 ready; índice agora com 10.324, sem perder os 10.000 originais. Todos os 2.000 registros
+anteriores foram preservados, inclusive seus conteúdos/mídias; apenas prioridades de aquisição
+pendentes podem mudar. Backup anterior em `.local/catalog-mvp/platform-coverage-backups/`.
+O leitor do índice aceita até 20.000 identidades, mantendo teto de 16 MB; o snapshot preenchido
+continua limitado a 10.000 registros/32 MB. Os 19 testes de índice/fila/projeção passaram. A pasta
+do catálogo passou a aproximadamente 680 MiB, incluindo o novo backup. Coleta e Refino LLM continuam
+parados: admissão na fila não publica ficha vazia nem executa enriquecimento.
+
+</details>
+
 <details><summary>Autorização posterior e execução local</summary>
 
 O usuário autorizou implementar todos os marcos localmente, converter o monorepo, escolher os 100

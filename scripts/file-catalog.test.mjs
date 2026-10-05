@@ -8,6 +8,7 @@ import {
   rename,
   mkdir,
   symlink,
+  rm,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -81,6 +82,22 @@ async function fixture(games) {
   );
   return { directory, client: createFileCatalog(directory) };
 }
+
+test("curated identities can extend the 10k seed while retaining a bounded allowlist", async (t) => {
+  const { directory, client } = await fixture([game(1)]);
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const rows = Array.from({ length: 20_000 }, (_, i) => ({ id: id(i + 1), title: `Game ${i + 1}` }));
+  const path = join(directory, "priority-index.json");
+  await writeFile(path, JSON.stringify({ schema: 1, games: rows }));
+  const requests = createFileCatalogRequests(directory);
+  assert.equal((await requests({ id: id(20_000) }))[0].state, "queued");
+  assert.equal(await client.request(id(20_000)), "queued");
+  assert.equal(await client.request(id(20_001)), "not_allowed");
+  assert.equal((await client.search("")).length, 1, "admission does not publish blank cards");
+  rows.push({ id: id(20_001), title: "Beyond the bound" });
+  await writeFile(path, JSON.stringify({ schema: 1, games: rows }));
+  await assert.rejects(requests({ id: id(20_001) }), /Invalid priority index/);
+});
 
 test("only minimum-ready entries project, with no private evidence or invented scores", async () => {
   const { client } = await fixture([

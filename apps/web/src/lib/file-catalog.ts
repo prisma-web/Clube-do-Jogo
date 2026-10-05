@@ -184,7 +184,9 @@ async function readPriorityRows(
     const rows = Array.isArray(index) ? index : index.games;
     if (
       !Array.isArray(rows) ||
-      rows.length > 10000 ||
+      // The original 10k shortlist is a seed, not a cap that excludes curated additions.
+      // Keep an explicit ceiling and the 16MB byte guard; populated snapshots stay capped at 10k.
+      rows.length > 20_000 ||
       rows.some((row) => !row || !fileCatalogId(row.id))
     )
       throw new Error("Invalid priority index");
