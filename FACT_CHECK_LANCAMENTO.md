@@ -24,6 +24,21 @@ parados. Nenhuma mudança em produção/dados sociais. Ver operação e limitaç
 [`scripts/catalog-mvp/REVIEW.md`](scripts/catalog-mvp/REVIEW.md); execução iniciada não equivale
 a 649 fichas concluídas. Resultados devem ser aferidos no checkpoint/auditoria local.
 
+Supervisão 04/10 às 23:38: 30/649 ready e V3; 20 decisões passaram pelo aplicador,
+19 permaneciam como revisão visual válida do conteúdo atual. Uncharted 2 teve candidato
+de trailer rejeitado por identidade e voltou à revisão por fingerprint alterado; não está
+resolvido. Terceiro microbatch em revisão, executor saudável, sem erro de coordenação.
+Ganhos aplicados: trailers de Liberty City Stories, Vice City Stories e Super Mario 64 DS;
+cinco imagens de Demon's Souls (remake PS5), uma de Counter-Strike e três de Zelda NES.
+Inspeção visual adicional da folha local `review/sheets-1791167952309/covers-001.webp`
+confirmou correspondência aparente dessas três galerias: Zelda inclui tela de título e
+game over, não apenas gameplay. Counter-Strike permanece com uma imagem; uma segunda URL
+deu 404. Chinatown Wars teve duas imagens rejeitadas por resolução. São pendências, não
+correções concluídas. Reprodução externa dos trailers continua sem teste.
+Recursos: aproximadamente 15 GiB livres em disco e 8 GiB RAM disponível; guardas mantidas.
+Cota Codex consultada às 23:37: 15% restante na janela de sete dias; execução mantém
+Luna high/conta CLI e deve preservar checkpoint se houver indisponibilidade de cota.
+
 O fundo decorativo da capa sem trailer passa de blur 24 px para 6 px, preservando a capa
 inteira, o preenchimento lateral e o preto a 55%, conforme correção visual do usuário.
 Verificação: 26 testes unitários relevantes passaram (25 iniciais e um novo de isolamento do
