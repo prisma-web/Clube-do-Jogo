@@ -78,7 +78,11 @@ export function UndoConfirmSheet({ target, onClose, onUndone }: {
           </Pressable>
         ) : null}
 
-        {undoChange.isError ? (
+        {preview.blocked ? (
+          <Text style={styles.error} accessibilityRole="alert">
+            Os membros já participaram deste ciclo. Para preservar a conversa e os votos, ele não pode ser desfeito.
+          </Text>
+        ) : undoChange.isError ? (
           <Text style={styles.error} accessibilityRole="alert">{undoChange.error.message}</Text>
         ) : null}
 
@@ -88,7 +92,7 @@ export function UndoConfirmSheet({ target, onClose, onUndone }: {
             label="Desfazer"
             variant="danger"
             loading={undoChange.isPending}
-            disabled={willDelete && !confirmDeletion}
+            disabled={preview.blocked === true || (willDelete && !confirmDeletion)}
             accessibilityLabel="Confirmar desfazer decisão de ciclo"
             style={styles.actionButton}
             onPress={() => undoChange.mutate(

@@ -1,0 +1,71 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { DataError, withDataErrors } from './errors';
+
+export type ClubRole = 'owner' | 'admin' | 'member';
+
+/** One of the account's active club memberships. */
+export interface ClubMembership {
+  id: string;
+  name: string;
+  slug: string;
+  role: ClubRole;
+  joinedAt: string;
+}
+
+function isClubRole(value: unknown): value is ClubRole {
+  return value === 'owner' || value === 'admin' || value === 'member';
+}
+
+export function isClubManager(role: ClubRole | null | undefined): boolean {
+  return role === 'owner' || role === 'admin';
+}
+
+function membershipFromRow(value: unknown): ClubMembership | null {
+  if (!value || typeof value !== 'object') return null;
+  const row = value as Record<string, unknown>;
+  const club = Array.isArray(row.clubs) ? row.clubs[0] : row.clubs;
+  if (!club || typeof club !== 'object') return null;
+  const { id, name, slug } = club as Record<string, unknown>;
+  if (typeof id !== 'string' || typeof name !== 'string' || typeof slug !== 'string') return null;
+  if (!isClubRole(row.role) || typeof row.joined_at !== 'string') return null;
+  return { id, name, slug, role: row.role, joinedAt: row.joined_at };
+}
+
+/** Most recently joined first, the order used to pick a default club. */
+export function sortMemberships(memberships: readonly ClubMembership[]): ClubMembership[] {
+  return [...memberships].sort((left, right) =>
+    right.joinedAt.localeCompare(left.joinedAt) || left.name.localeCompare(right.name, 'pt-BR') || left.id.localeCompare(right.id));
+}
+
+/**
+ * The account's active memberships in clubs that are not archived. Archived clubs are hidden by the
+ * `clubs` RLS policy (club_role requires `archived_at IS NULL`), so their embed comes back null.
+ */
+export async function readClubMemberships(supabase: SupabaseClient | null, userId: string): Promise<ClubMembership[]> {
+  if (!supabase) throw new DataError('ler clubes', 'Configure o Supabase para acessar seus clubes.');
+  return withDataErrors('ler clubes', 'Não foi possível carregar seus clubes.', async () => {
+    const { data, error } = await supabase
+      .from('club_memberships')
+      .select('role, joined_at, clubs!inner(id, name, slug, archived_at)')
+      .eq('user_id', userId)
+      .eq('status', 'active')
+      .is('clubs.archived_at', null);
+    if (error) throw error;
+    return sortMemberships((data || []).map(membershipFromRow).filter((row): row is ClubMembership => Boolean(row)));
+  });
+}
+
+/** The stored choice while it is still an active membership, otherwise the most recently joined club. */
+export function chooseActiveClub(memberships: readonly ClubMembership[], storedClubId: string | null | undefined): ClubMembership | null {
+  if (storedClubId) {
+    const stored = memberships.find(club => club.id === storedClubId);
+    if (stored) return stored;
+  }
+  return sortMemberships(memberships)[0] || null;
+}
+
+/** Resolves a `/c/<slug>/...` link's club among the account's memberships. */
+export function findClubBySlug(memberships: readonly ClubMembership[], slug: string | null | undefined): ClubMembership | null {
+  if (!slug) return null;
+  return memberships.find(club => club.slug === slug) || null;
+}

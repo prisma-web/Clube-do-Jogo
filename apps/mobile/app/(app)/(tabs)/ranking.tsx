@@ -16,6 +16,7 @@ import { formatMonth, formatShortDate, shiftMonth } from '@/lib/format';
 import { getRankingFormula } from '@/platform/config';
 import { useClubGameAdminAction } from '@/features/admin';
 import { useApp } from '@/state/app-provider';
+import { NoClubState } from '@/features/clubs';
 import { useBacklog, useRanking, useVote } from '@/state/queries';
 import { usePersistentState } from '@/hooks/use-persistent-state';
 import { themedStyles, useThemeColors, radii, spacing, typography } from '@/theme';
@@ -61,7 +62,21 @@ function AnimatedPoints({ value, style, unitStyle }: { value: number; style: obj
   );
 }
 
+/** Club screen: without an active club there is no cycle to show (personal tabs still work). */
 export default function RankingScreen() {
+  const { clubId, isDemo } = useApp();
+  if (!clubId && !isDemo) {
+    return (
+      <Screen>
+        <AppHeader title="Ranking" />
+        <NoClubState />
+      </Screen>
+    );
+  }
+  return <RankingContent />;
+}
+
+function RankingContent() {
   const colors = useThemeColors();
   const styles = useStyles();
   const router = useRouter();

@@ -37,9 +37,10 @@ test('demo votes are mutable in memory and preserve the displayed month boundary
   assert.equal(cleared?.choiceCounts.would_play, item.choiceCounts.would_play);
 });
 
-test('real vote writes delete before insert and shifts the visible month by one', async () => {
-  const calls: Array<[string, unknown?]> = [];
-  let inserted: unknown;
+const clubId = '00000000-0000-4000-8000-0000000000c1';
+
+function recordingVotesClient() {
+  const calls: Array<[string, unknown?, unknown?]> = [];
   const makeQuery = () => {
     const query = {
       delete() {
@@ -50,9 +51,8 @@ test('real vote writes delete before insert and shifts the visible month by one'
         calls.push([column, value]);
         return query;
       },
-      insert(values: unknown) {
-        inserted = values;
-        calls.push(['insert']);
+      upsert(values: unknown, options: unknown) {
+        calls.push(['upsert', values, options]);
         return Promise.resolve({ data: null, error: null });
       },
       then(resolve: (value: { data: never[]; error: null }) => unknown) {
@@ -68,7 +68,12 @@ test('real vote writes delete before insert and shifts the visible month by one'
       return makeQuery();
     },
   } as unknown as SupabaseClient;
-  const client = createDataClient({ supabase });
+  return { calls, supabase };
+}
+
+test('real votes upsert one row per club, member, game and shifted vote month', async () => {
+  const { calls, supabase } = recordingVotesClient();
+  const client = createDataClient({ supabase, clubId });
 
   await client.setVote({
     userId,
@@ -78,23 +83,46 @@ test('real vote writes delete before insert and shifts the visible month by one'
     choice: 'would_not_play',
   });
 
-  assert.deepEqual(calls.slice(0, 5), [
+  assert.deepEqual(calls, [
+    ['from', 'votes'],
+    ['upsert', {
+      club_id: clubId,
+      user_id: userId,
+      game_id: demoGames[1].id,
+      vote_month: '2027-01',
+      choice: 'would_not_play',
+      reason: null,
+      reason_text: null,
+    }, { onConflict: 'club_id,user_id,game_id,vote_month' }],
+  ]);
+});
+
+test('removing a real vote deletes only the club row', async () => {
+  const { calls, supabase } = recordingVotesClient();
+  const client = createDataClient({ supabase, clubId });
+
+  await client.setVote({ userId, isDemo: false, month: '2026-12', gameId: demoGames[1].id, choice: null });
+
+  assert.deepEqual(calls, [
     ['from', 'votes'],
     ['delete'],
+    ['club_id', clubId],
     ['user_id', userId],
     ['game_id', demoGames[1].id],
     ['vote_month', '2027-01'],
   ]);
-  assert.deepEqual(calls[5], ['from', 'votes']);
-  assert.deepEqual(calls[6], ['insert']);
-  assert.deepEqual(inserted, {
-    user_id: userId,
-    game_id: demoGames[1].id,
-    vote_month: '2027-01',
-    choice: 'would_not_play',
-    reason: null,
-    reason_text: null,
-  });
+});
+
+test('club data needs an active club before touching the server', async () => {
+  const { calls, supabase } = recordingVotesClient();
+  const client = createDataClient({ supabase });
+  await assert.rejects(
+    client.setVote({ userId, isDemo: false, month: '2026-12', gameId: demoGames[1].id, choice: 'would_play' }),
+    (error: unknown) => error instanceof DataError && /Escolha um clube/.test(error.message),
+  );
+  await assert.rejects(client.readCycles(false), /Escolha um clube/);
+  await assert.rejects(client.readRanking({ userId, isDemo: false, month: '2026-12' }), /Escolha um clube/);
+  assert.deepEqual(calls, []);
 });
 
 test('demo mutations keep the selected ranking formula', async () => {

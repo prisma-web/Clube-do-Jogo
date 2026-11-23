@@ -2,6 +2,8 @@ export * from './api';
 export * from './comments';
 export * from './admin';
 export * from './client';
+export * from './club-scope';
+export * from './clubs';
 export * from './demo';
 export * from './errors';
 export * from './media';

@@ -30,6 +30,8 @@ import type {
   VoteReason,
 } from '@clube-do-jogo/domain';
 import { readApiJson, type ApiTransport } from './api';
+import { CLUB_REQUIRED_MESSAGE } from './club-scope';
+import { isClubManager, type ClubRole } from './clubs';
 import { DemoStore, type DemoVote } from './demo';
 import { DataError, requireValue, withDataErrors } from './errors';
 import type { GameMediaQuery } from './media';
@@ -43,6 +45,8 @@ import type {
 } from './profiles';
 
 const voteChoices: VoteChoice[] = ['would_play', 'would_not_play'];
+/** `votes_club_user_game_month_key`. */
+export const VOTE_CONFLICT_KEY = 'club_id,user_id,game_id,vote_month';
 const ratingCriteria: RatingCriterion[] = ['graphics', 'gameplay', 'story', 'music', 'fun'];
 
 export interface DataScope {
@@ -141,7 +145,10 @@ export interface CycleState {
 
 export interface SessionProfile {
   profile: Profile | null;
+  /** Owner or admin of the client's club. */
   isAdmin: boolean;
+  /** Role in the client's club; null without a club (or outside it). */
+  clubRole: ClubRole | null;
 }
 
 export interface DataClientOptions {
@@ -149,7 +156,17 @@ export interface DataClientOptions {
   api?: ApiTransport | null;
   demo?: DemoStore;
   rankingFormula?: RankingFormula;
+  /**
+   * Club whose votes, cycles, comments and history this client reads and writes. Personal data
+   * (library, progress, notes, platforms, profiles) stays account-wide. Pair it with a client from
+   * `createClubScopedClient` so RLS-protected club tables are always pinned to this club.
+   */
+  clubId?: string | null;
 }
+
+/** Profile columns readable by members (email and timestamps are column-restricted). */
+export const PUBLIC_PROFILE_COLUMNS = 'id, name, avatar_url, avatar_crop, bio, created_at';
+const CYCLE_COLUMNS = 'id, month, game_id, status, started_at, ends_at, closed_at, selected_by';
 
 type RawVote = {
   game_id: string;
@@ -508,6 +525,7 @@ function libraryFromRows(
 export class DataClient {
   readonly demo: DemoStore;
   readonly rankingFormula: RankingFormula;
+  readonly clubId: string | null;
   private readonly supabase: SupabaseClient | null;
   private readonly api: ApiTransport | null;
 
@@ -516,6 +534,22 @@ export class DataClient {
     this.api = options.api || null;
     this.demo = options.demo || new DemoStore();
     this.rankingFormula = options.rankingFormula || 'preference';
+    this.clubId = options.clubId || null;
+  }
+
+  private requireClub(operation: string): string {
+    if (!this.clubId) throw new DataError(operation, CLUB_REQUIRED_MESSAGE);
+    return this.clubId;
+  }
+
+  /** Active members of the client's club (RLS lets members read each other's memberships). */
+  private async clubMemberIds(client: SupabaseClient, clubId: string): Promise<string[]> {
+    const { data, error } = await client.from('club_memberships')
+      .select('user_id')
+      .eq('club_id', clubId)
+      .eq('status', 'active');
+    if (error) throw error;
+    return ((data || []) as Array<{ user_id: string }>).map(row => row.user_id);
   }
 
   private client(operation: string) {
@@ -548,9 +582,11 @@ export class DataClient {
       return { cycles, months: cycles.map(cycle => cycle.month), activeMonth: cycles.find(cycle => cycle.status === 'active')?.month || '' };
     }
     return withDataErrors('ler ciclos', 'Não foi possível carregar os ciclos do clube.', async () => {
+      const clubId = this.requireClub('ler ciclos');
       const { data, error } = await this.client('ler ciclos')
-        .from('club_months')
-        .select('month, game_id, status, started_at, closed_at, selected_by, game:games (*)')
+        .from('club_cycles')
+        .select(`${CYCLE_COLUMNS}, game:games (*)`)
+        .eq('club_id', clubId)
         .order('month', { ascending: false });
       if (error) throw error;
       const cycles = (data || []) as unknown as ClubCycle[];
@@ -560,21 +596,42 @@ export class DataClient {
   }
 
   async readSessionProfile(userId: string, isDemo: boolean): Promise<SessionProfile> {
-    if (isDemo) return { profile: this.demo.readProfile(userId), isAdmin: this.demo.readRole(userId) === 'admin' };
+    if (isDemo) {
+      const isAdmin = this.demo.readRole(userId) === 'admin';
+      return { profile: this.demo.readProfile(userId), isAdmin, clubRole: isAdmin ? 'admin' : 'member' };
+    }
     return withDataErrors('ler perfil', 'Não foi possível carregar o perfil da conta.', async () => {
       const client = this.client('ler perfil');
-      const [{ data: profile, error: profileError }, { data: role, error: roleError }] = await Promise.all([
-        client.from('profiles').select('*').eq('id', userId).maybeSingle(),
-        client.from('user_roles').select('role').eq('user_id', userId).maybeSingle(),
+      const [{ data: profile, error: profileError }, membership, session] = await Promise.all([
+        client.from('profiles').select(PUBLIC_PROFILE_COLUMNS).eq('id', userId).maybeSingle(),
+        this.clubId
+          ? client.from('club_memberships').select('role').eq('club_id', this.clubId).eq('user_id', userId).eq('status', 'active').maybeSingle()
+          : Promise.resolve({ data: null, error: null }),
+        client.auth.getSession(),
       ]);
       if (profileError) throw profileError;
-      if (roleError) throw roleError;
-      return { profile: profile as Profile | null, isAdmin: role?.role === 'admin' };
+      if (membership.error) throw membership.error;
+      const role = (membership.data as { role?: unknown } | null)?.role;
+      const clubRole: ClubRole | null = role === 'owner' || role === 'admin' || role === 'member' ? role : null;
+      // Email is not a public profile column; only the signed-in account sees its own.
+      const sessionUser = session.data.session?.user;
+      const withEmail = profile && sessionUser?.id === userId && sessionUser.email
+        ? { ...(profile as Profile), email: sessionUser.email }
+        : profile as Profile | null;
+      return { profile: withEmail, isAdmin: isClubManager(clubRole), clubRole };
     });
   }
 
   async readProfile(profileId: string, isDemo: boolean): Promise<Profile | null> {
-    return (await this.readSessionProfile(profileId, isDemo)).profile;
+    if (isDemo) return this.demo.readProfile(profileId);
+    return withDataErrors('ler perfil', 'Não foi possível carregar o perfil.', async () => {
+      const { data, error } = await this.client('ler perfil').from('profiles')
+        .select(PUBLIC_PROFILE_COLUMNS)
+        .eq('id', profileId)
+        .maybeSingle();
+      if (error) throw error;
+      return data as Profile | null;
+    });
   }
 
   async updateProfile(input: ProfileUpdateInput): Promise<Profile> {
@@ -582,10 +639,11 @@ export class DataClient {
     if (input.isDemo) return this.demo.updateProfile(input.userId, patch);
     return withDataErrors('atualizar perfil', 'Não foi possível atualizar seu perfil.', async () => {
       const client = await this.authenticatedClient('atualizar perfil', input.userId);
+      // Members may update only name, bio and avatar columns (updated_at is not granted).
       const { data, error } = await client.from('profiles')
-        .update({ ...patch, updated_at: new Date().toISOString() })
+        .update(patch)
         .eq('id', input.userId)
-        .select('*')
+        .select(PUBLIC_PROFILE_COLUMNS)
         .single();
       if (error) throw error;
       return data as Profile;
@@ -596,9 +654,11 @@ export class DataClient {
     if (input.isDemo) return this.demo.readRanking(input.userId, this.rankingFormula);
     return withDataErrors('ler ranking', 'Não foi possível carregar o ranking.', async () => {
       const client = this.client('ler ranking');
+      const clubId = this.requireClub('ler ranking');
       if (input.historical) {
         const { data, error } = await client.from('ranking_snapshots')
           .select('*, games (*)')
+          .eq('club_id', clubId)
           .eq('voting_month', input.month)
           .order('position');
         if (error) throw error;
@@ -630,13 +690,18 @@ export class DataClient {
       const voteMonth = shiftMonth(input.month, 1);
       const { data: rawVotes, error: votesError } = await client.from('votes')
         .select('game_id, user_id, choice, reason, reason_text, created_at')
+        .eq('club_id', clubId)
         .eq('vote_month', voteMonth);
       if (votesError) throw votesError;
       const votes = ((rawVotes || []) as RawVote[]).filter(vote => isVoteChoice(vote.choice));
       const gameIds = Array.from(new Set(votes.map(vote => vote.game_id)));
       if (!gameIds.length) return [];
+      const memberIds = await this.clubMemberIds(client, clubId);
       const [{ data: completed, error: completedError }, { data: games, error: gamesError }, { data: backlog, error: backlogError }] = await Promise.all([
-        client.from('game_progress').select('game_id, user_id').eq('status', 'finished').in('game_id', gameIds),
+        // Completions count only the club's members (RLS further hides private libraries).
+        memberIds.length
+          ? client.from('game_progress').select('game_id, user_id').eq('status', 'finished').in('game_id', gameIds).in('user_id', memberIds)
+          : Promise.resolve({ data: [], error: null }),
         client.from('games').select('*').in('id', gameIds),
         client.from('backlogs').select('game_id').eq('user_id', input.userId).in('game_id', gameIds),
       ]);
@@ -704,8 +769,10 @@ export class DataClient {
       return cycle ? this.demo.readGame(cycle.game_id) : null;
     }
     return withDataErrors('ler jogo do mês', 'Não foi possível carregar o jogo do mês.', async () => {
-      const { data, error } = await this.client('ler jogo do mês').from('club_months')
+      const clubId = this.requireClub('ler jogo do mês');
+      const { data, error } = await this.client('ler jogo do mês').from('club_cycles')
         .select('game_id, games (*)')
+        .eq('club_id', clubId)
         .eq('month', input.month)
         .maybeSingle();
       if (error) throw error;
@@ -782,12 +849,13 @@ export class DataClient {
     return withDataErrors('ler biblioteca', 'Não foi possível carregar a biblioteca.', async () => {
       const client = this.client('ler biblioteca');
       const [{ data: profile, error: profileError }, { data: backlog, error: backlogError }, { data: progress, error: progressError }, { data: favorites, error: favoritesError }, votesResponse, platforms] = await Promise.all([
-        client.from('profiles').select('*').eq('id', input.profileId).maybeSingle(),
+        client.from('profiles').select(PUBLIC_PROFILE_COLUMNS).eq('id', input.profileId).maybeSingle(),
         client.from('backlogs').select('created_at, games (*)').eq('user_id', input.profileId).order('created_at', { ascending: false }),
         client.from('game_progress').select('id, user_id, game_id, status, rating, rating_mode, rating_details, started_at, finished_at, updated_at, games (*)').eq('user_id', input.profileId).order('updated_at', { ascending: false }),
         client.from('favorite_games').select('created_at, games (*)').eq('user_id', input.profileId).order('created_at', { ascending: false }),
-        input.voteMonth
-          ? client.from('votes').select('game_id, user_id').eq('vote_month', input.voteMonth)
+        // Ranking membership is club data: without a club, the library has no ranking marks.
+        input.voteMonth && this.clubId
+          ? client.from('votes').select('game_id, user_id').eq('club_id', this.clubId).eq('vote_month', input.voteMonth)
           : Promise.resolve({ data: [], error: null }),
         this.readUserPlatforms(input.profileId, false),
       ]);
@@ -813,16 +881,20 @@ export class DataClient {
       const client = this.client('ler progresso');
       if (input.historical) {
         if (!input.month) throw new DataError('ler progresso', 'O mês histórico não foi informado.');
+        const clubId = this.requireClub('ler progresso');
         const { data, error } = await client.from('cycle_progress_snapshots')
           .select('*, profile:profiles!cycle_progress_snapshots_user_id_fkey (id, name, avatar_url, avatar_crop)')
+          .eq('club_id', clubId)
           .eq('cycle_month', input.month)
           .eq('game_id', input.gameId);
         if (error) throw error;
         return (data || []) as unknown as GameProgress[];
       }
+      // The club's members (or just the account without a club); personal progress stays account-wide.
+      const memberIds = this.clubId ? await this.clubMemberIds(client, this.clubId) : [input.userId];
       const [{ data: profiles, error: profilesError }, { data: progress, error: progressError }] = await Promise.all([
-        client.from('profiles').select('id, name, avatar_url, avatar_crop').order('name'),
-        client.from('game_progress').select('*').eq('game_id', input.gameId),
+        client.from('profiles').select('id, name, avatar_url, avatar_crop').in('id', memberIds).order('name'),
+        client.from('game_progress').select('*').eq('game_id', input.gameId).in('user_id', memberIds),
       ]);
       if (profilesError) throw profilesError;
       if (progressError) throw progressError;
@@ -863,6 +935,8 @@ export class DataClient {
       if (filters.platform !== undefined) params.set('platform', String(filters.platform));
       if (filters.year !== undefined) params.set('year', String(filters.year));
       if (filters.month?.trim()) params.set('month', filters.month.trim());
+      // Club sources (members' games, the vote pool) need the club; catalog sources ignore it.
+      if (this.clubId) params.set('club_id', this.clubId);
       const payload = await readApiJson<unknown>(this.transport('explorar jogos'), `/api/discover?${params.toString()}`, { method: 'GET' });
       return discoveryPageFromPayload(payload);
     });
@@ -891,28 +965,28 @@ export class DataClient {
       return;
     }
     await withDataErrors('salvar voto', 'Não foi possível salvar seu voto.', async () => {
+      const clubId = this.requireClub('salvar voto');
       const client = await this.authenticatedClient('salvar voto', input.userId);
       if (!input.choice) {
         const { error } = await client.from('votes').delete()
+          .eq('club_id', clubId)
           .eq('user_id', input.userId)
           .eq('game_id', input.gameId)
           .eq('vote_month', voteMonth);
         if (error) throw error;
         return;
       }
-      const { error: deleteError } = await client.from('votes').delete()
-        .eq('user_id', input.userId)
-        .eq('game_id', input.gameId)
-        .eq('vote_month', voteMonth);
-      if (deleteError) throw deleteError;
-      const { error } = await client.from('votes').insert({
+      // One row per club, member, game and vote month; changing a vote keeps the row (and when
+      // the game entered the pool) instead of deleting it first.
+      const { error } = await client.from('votes').upsert({
+        club_id: clubId,
         user_id: input.userId,
         game_id: input.gameId,
         vote_month: voteMonth,
         choice: input.choice,
         reason: input.reason || null,
         reason_text: input.reasonText?.trim() || null,
-      });
+      }, { onConflict: VOTE_CONFLICT_KEY });
       if (error) throw error;
     });
   }

@@ -28,7 +28,7 @@ export function VotingDeckGate() {
   const router = useRouter();
   const colors = useThemeColors();
   const styles = useStyles();
-  const { isHistorical, selectedMonth } = useApp();
+  const { clubId, isDemo, isHistorical, selectedMonth } = useApp();
   const ranking = useRanking();
   const vote = useVote();
   const [closed, setClosed] = useState(false);
@@ -53,13 +53,13 @@ export function VotingDeckGate() {
   }, [ranking.refetch]);
 
   useEffect(() => {
-    if (!card) return;
+    if (!card || isDemo || !clubId) return;
     const transport = createMobileApiTransport(getMobileSupabaseClient());
     const report = (action: 'opened' | 'closed') => {
       void transport.request('/api/push/voting-threshold', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action, voteMonth: shiftMonth(selectedMonth, 1) }),
+        body: JSON.stringify({ clubId, action, voteMonth: shiftMonth(selectedMonth, 1) }),
       }).catch(() => {});
     };
     report('opened');
@@ -67,7 +67,7 @@ export function VotingDeckGate() {
       if (state !== 'active') report('closed');
     });
     return () => subscription.remove();
-  }, [card, selectedMonth]);
+  }, [card, clubId, isDemo, selectedMonth]);
 
   const resetPosition = () => {
     Animated.spring(translateX, { toValue: 0, useNativeDriver: true, friction: 7 }).start();

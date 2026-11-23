@@ -45,7 +45,7 @@ export interface RewardsClientOptions {
 type Row = Record<string, unknown>;
 type Cycle = NonNullable<RewardGrant['reward']['cycle']>;
 
-const REWARD_SELECT = 'id, reward_id, granted_at, seen_at, reward:club_rewards(id, club_month, code, kind, name, description, theme_id, image_url, eligibility, cycle:club_months(month, game:games(title, image_url)))';
+const REWARD_SELECT = 'id, reward_id, granted_at, seen_at, reward:club_rewards(id, club_month, code, kind, name, description, theme_id, image_url, eligibility, cycle:club_cycles(month, game:games(title, image_url)))';
 // The previous demo cycle, so the demo reward never falls out of the rolling demo window.
 const DEMO_REWARD_MONTH = demoMonths[1];
 const DEMO_REWARD_ID = 'demo-ori-reward';

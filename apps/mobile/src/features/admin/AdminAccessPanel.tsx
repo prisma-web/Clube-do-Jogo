@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
-import type { AdminUser, AppRole } from '@clube-do-jogo/domain';
+import type { AppRole } from '@clube-do-jogo/domain';
+import type { ClubAdminUser } from '@clube-do-jogo/data';
 import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/Button';
 import { Sheet } from '@/components/Sheet';
@@ -12,10 +13,10 @@ import { themedStyles, useThemeColors, radii, spacing, typography } from '@/them
 export function AdminAccessPanel() {
   const colors = useThemeColors();
   const styles = useStyles();
-  const { userId } = useApp();
+  const { userId, clubRole } = useApp();
   const usersQuery = useAdminUsers();
   const [search, setSearch] = useState('');
-  const [target, setTarget] = useState<AdminUser | null>(null);
+  const [target, setTarget] = useState<ClubAdminUser | null>(null);
 
   if (usersQuery.isLoading) return <LoadingState label="Carregando usuários…" />;
   if (usersQuery.isError) {
@@ -24,6 +25,10 @@ export function AdminAccessPanel() {
 
   const users = usersQuery.data || [];
   const adminCount = users.filter(user => user.role === 'admin').length;
+  // Club roles are the owner's call (manage_club_member); the owner's own role never changes here.
+  const lockLabel = (user: ClubAdminUser) => user.clubRole === 'owner'
+    ? 'Dono'
+    : clubRole !== 'owner' ? 'Só o dono' : null;
   const normalizedSearch = search.trim().toLocaleLowerCase('pt-BR');
   const visibleUsers = normalizedSearch
     ? users.filter(user => `${user.name || ''} ${user.email || ''}`.toLocaleLowerCase('pt-BR').includes(normalizedSearch))
@@ -55,7 +60,7 @@ export function AdminAccessPanel() {
               key={user.id}
               user={user}
               isSelf={user.id === userId}
-              lastAdmin={user.role === 'admin' && adminCount === 1}
+              lockLabel={lockLabel(user)}
               onPress={() => setTarget(user)}
             />
           ))}
@@ -65,23 +70,26 @@ export function AdminAccessPanel() {
       <RoleChangeSheet
         key={target?.id || 'closed'}
         target={target}
-        lastAdmin={Boolean(target && target.role === 'admin' && adminCount === 1)}
+        locked={Boolean(target && lockLabel(target))}
         onClose={() => setTarget(null)}
       />
     </View>
   );
 }
 
-function UserRow({ user, isSelf, lastAdmin, onPress }: {
-  user: AdminUser;
+function UserRow({ user, isSelf, lockLabel, onPress }: {
+  user: ClubAdminUser;
   isSelf: boolean;
-  lastAdmin: boolean;
+  lockLabel: string | null;
   onPress: () => void;
 }) {
   const styles = useStyles();
   const promote = user.role !== 'admin';
-  const label = lastAdmin
-    ? `${user.name || 'Membro'} é o último administrador`
+  const locked = Boolean(lockLabel);
+  const label = lockLabel
+    ? user.clubRole === 'owner'
+      ? `${user.name || 'Membro'} é o dono do clube`
+      : 'Somente o dono do clube altera cargos'
     : promote
       ? `Tornar ${user.name || 'membro'} administrador`
       : `Remover cargo de administrador de ${user.name || 'membro'}`;
@@ -96,25 +104,25 @@ function UserRow({ user, isSelf, lastAdmin, onPress }: {
         <Text style={styles.userEmail} numberOfLines={1}>{user.email || 'Sem email público'}</Text>
       </View>
       <Pressable
-        disabled={lastAdmin}
+        disabled={locked}
         onPress={onPress}
         accessibilityRole="button"
         accessibilityLabel={label}
-        accessibilityState={{ disabled: lastAdmin }}
+        accessibilityState={{ disabled: locked }}
         testID={`admin-user-role-${user.id}`}
-        style={[styles.roleButton, promote ? styles.roleButtonPromote : styles.roleButtonDemote, lastAdmin && styles.roleButtonDisabled]}
+        style={[styles.roleButton, promote ? styles.roleButtonPromote : styles.roleButtonDemote, locked && styles.roleButtonDisabled]}
       >
         <Text style={[styles.roleButtonLabel, promote ? styles.roleButtonLabelPromote : styles.roleButtonLabelDemote]}>
-          {lastAdmin ? 'Último admin' : promote ? 'Tornar admin' : 'Remover admin'}
+          {lockLabel ?? (promote ? 'Tornar admin' : 'Remover admin')}
         </Text>
       </Pressable>
     </View>
   );
 }
 
-function RoleChangeSheet({ target, lastAdmin, onClose }: {
-  target: AdminUser | null;
-  lastAdmin: boolean;
+function RoleChangeSheet({ target, locked, onClose }: {
+  target: ClubAdminUser | null;
+  locked: boolean;
   onClose: () => void;
 }) {
   const styles = useStyles();
@@ -139,12 +147,12 @@ function RoleChangeSheet({ target, lastAdmin, onClose }: {
 
         <Text style={styles.sheetDescription}>
           {nextRole === 'admin'
-            ? 'Essa pessoa poderá definir jogos, encerrar ciclos e gerenciar os cargos de todos os usuários.'
-            : 'Essa pessoa perderá acesso à administração e não poderá mais alterar jogos ou cargos.'}
+            ? 'Essa pessoa poderá definir os jogos e encerrar ciclos deste clube.'
+            : 'Essa pessoa perderá acesso à administração deste clube.'}
         </Text>
 
-        {lastAdmin ? (
-          <Text style={styles.sheetError} accessibilityRole="alert">O sistema precisa manter pelo menos um administrador.</Text>
+        {locked ? (
+          <Text style={styles.sheetError} accessibilityRole="alert">Somente o dono do clube altera cargos, e o cargo do dono não muda aqui.</Text>
         ) : setRole.isError ? (
           <Text style={styles.sheetError} accessibilityRole="alert">{setRole.error.message}</Text>
         ) : null}
@@ -155,7 +163,7 @@ function RoleChangeSheet({ target, lastAdmin, onClose }: {
             label="Confirmar alteração"
             variant={nextRole === 'admin' ? 'primary' : 'danger'}
             loading={setRole.isPending}
-            disabled={lastAdmin}
+            disabled={locked}
             accessibilityLabel="Confirmar alteração de cargo"
             style={styles.sheetActionButton}
             onPress={() => setRole.mutate({ targetUserId: target.id, role: nextRole }, {

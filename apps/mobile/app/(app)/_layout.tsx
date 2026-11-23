@@ -9,7 +9,7 @@ import { APP_STACK_ANCHOR } from '@/lib/nav-intent';
 export const unstable_settings = { anchor: APP_STACK_ANCHOR };
 
 export default function AppGroupLayout() {
-  const { userId } = useApp();
+  const { userId, clubId } = useApp();
   const theme = useNativeTheme();
   const scenic = theme.scene !== 'none';
 
@@ -31,7 +31,7 @@ export default function AppGroupLayout() {
         <Stack.Screen name="configuracoes" options={{ title: 'Configurações' }} />
       </Stack>
       <RewardsGate key={userId ?? 'anonymous'} />
-      <VotingDeckGate key={`voting-deck-${userId ?? 'anonymous'}`} />
+      <VotingDeckGate key={`voting-deck-${userId ?? 'anonymous'}:${clubId ?? 'none'}`} />
       <ProductUpdateGate key={`product-update-${userId ?? 'anonymous'}`} />
     </>
   );

@@ -31,21 +31,21 @@ import { useAppInternal } from './app-provider';
 // Best-effort push, mirroring src/app/ranking/page.tsx's `notifyRankingLeader`
 // (same `/api/push/ranking-leader` route and payload shape). The vote is already
 // saved by the time this runs, so a push failure must never surface as a failed vote.
-function notifyRankingLeaderPush(voteMonth: string, previousLeaderId: string | null, leaderId: string | null) {
+function notifyRankingLeaderPush(clubId: string, voteMonth: string, previousLeaderId: string | null, leaderId: string | null) {
   const transport = createMobileApiTransport(getMobileSupabaseClient());
   void transport.request('/api/push/ranking-leader', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ voteMonth, previousLeaderId, leaderId }),
+    body: JSON.stringify({ clubId, voteMonth, previousLeaderId, leaderId }),
   }).catch(() => {});
 }
 
-function notifyVotingThreshold(voteMonth: string, gameId: string) {
+function notifyVotingThreshold(clubId: string, voteMonth: string, gameId: string) {
   const transport = createMobileApiTransport(getMobileSupabaseClient());
   void transport.request('/api/push/voting-threshold', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ action: 'vote-saved', voteMonth, gameId }),
+    body: JSON.stringify({ clubId, action: 'vote-saved', voteMonth, gameId }),
   }).catch(() => {});
 }
 
@@ -63,6 +63,11 @@ type FavoriteVariables = { gameId: string; favorite: boolean };
 function requireUser(userId: string | null) {
   if (!userId) throw new Error('Entre na sua conta para continuar.');
   return userId;
+}
+
+/** Club data (cycles, ranking, votes) exists only inside a club; the demo has its own. */
+function hasClub(context: ReturnType<typeof useAppInternal>) {
+  return context.isDemo || Boolean(context.clubId);
 }
 
 function requireLive(isHistorical: boolean) {
@@ -150,7 +155,7 @@ export function useRanking(): UseQueryResult<RankingItem[], Error> {
   const userId = context.userId;
   return useQuery<RankingItem[], Error>({
     queryKey: rankingKey(context),
-    enabled: context.ready && Boolean(userId),
+    enabled: context.ready && Boolean(userId) && hasClub(context),
     queryFn: () => context.dataClient.readRanking({
       userId: requireUser(userId),
       isDemo: context.isDemo,
@@ -166,7 +171,7 @@ export function useGameOfMonth(month?: string): UseQueryResult<Game | null, Erro
   const selectedMonth = month || context.selectedMonth;
   return useQuery<Game | null, Error>({
     queryKey: ['game-of-month', context.sessionEpoch, userId, selectedMonth, context.isDemo],
-    enabled: context.ready && Boolean(userId),
+    enabled: context.ready && Boolean(userId) && hasClub(context),
     queryFn: () => context.dataClient.readGameOfMonth({
       userId: requireUser(userId),
       isDemo: context.isDemo,
@@ -250,11 +255,11 @@ export function useVote(): UseMutationResult<void, Error, VoteVariables> {
       };
     },
     onSuccess: (_data, input, mutationContext) => {
-      if (!context.isSessionCurrent(epoch) || !mutationContext || context.isDemo) return;
-      if (input.choice) notifyVotingThreshold(shiftMonth(context.selectedMonth, 1), input.gameId);
+      if (!context.isSessionCurrent(epoch) || !mutationContext || context.isDemo || !context.clubId) return;
+      if (input.choice) notifyVotingThreshold(context.clubId, shiftMonth(context.selectedMonth, 1), input.gameId);
       const { previousLeaderId, nextLeaderId } = mutationContext;
       if (previousLeaderId === nextLeaderId) return;
-      notifyRankingLeaderPush(shiftMonth(context.selectedMonth, 1), previousLeaderId, nextLeaderId);
+      notifyRankingLeaderPush(context.clubId, shiftMonth(context.selectedMonth, 1), previousLeaderId, nextLeaderId);
     },
     onError: (_error, _input, rollback) => {
       if (context.isSessionCurrent(epoch) && rollback?.previous) context.queryClient.setQueryData(rollback.queryKey, rollback.previous);

@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import {
   notificationResponseKey,
   parsePushDestination,
+  pushDestinationClubSlug,
   PushNavigationCoordinator,
   PushResponseInbox,
   resolvePushDestination,
@@ -29,6 +30,26 @@ test('accepts only known internal destinations and preserves timeline intent', (
     '/jogo-do-mes?section=timeline&next=evil', '/perfil/member/extra', '/ranking#fragment',
     '/jogos/%2e%2e/ranking', '/jogos\\..\\ranking',
   ]) assert.equal(parsePushDestination(malicious), null);
+});
+
+test('club notification links (/c/<slug>/...) open the same screens and name their club', () => {
+  assert.deepEqual(parsePushDestination('/c/clube-do-jogo/jogo-do-mes?section=timeline'), {
+    pathname: '/(app)/(tabs)/jogo-do-mes', params: { section: 'timeline' },
+  });
+  assert.deepEqual(parsePushDestination('/c/retro-local/ranking'), { pathname: '/(app)/(tabs)/ranking' });
+  assert.deepEqual(parsePushDestination('/c/retro-local'), { pathname: '/(app)/(tabs)/jogo-do-mes' });
+  assert.deepEqual(parsePushDestination('/c/retro-local/jogos/game-1'), {
+    pathname: '/(app)/jogos/[id]', params: { id: 'game-1' },
+  });
+  assert.equal(pushDestinationClubSlug('/c/retro-local/ranking'), 'retro-local');
+  assert.equal(pushDestinationClubSlug('/perfil'), null);
+  for (const malformed of [
+    '/c/', '/c/ab/ranking', '/c/Retro/ranking', '/c/retro-local?x=1', '/c/retro-local/c/other/ranking',
+    '/c/retro-local/ranking?next=https://evil.test', '//c/retro-local/ranking', '/c/retro-local/../ranking',
+  ]) {
+    assert.equal(parsePushDestination(malformed), null, malformed);
+    assert.equal(pushDestinationClubSlug(malformed), null, malformed);
+  }
 });
 
 test('removed game/profile destinations fall back to a recoverable home route', async () => {

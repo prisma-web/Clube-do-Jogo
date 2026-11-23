@@ -24,7 +24,7 @@ import {
   type NotesClient,
   type NoteDeleteInput,
 } from '@clube-do-jogo/data';
-import { createMobileApiTransport, getMobileSupabaseClient, nativeStorage } from '@/platform';
+import { createMobileApiTransport, getMobileClubSupabaseClient, getMobileSupabaseClient, nativeStorage } from '@/platform';
 import { useAppInternal } from './app-provider';
 import {
   clearConflict,
@@ -128,8 +128,10 @@ type NoteMutationContext = {
 
 let demoCommentsClient: CommentsClient | undefined;
 let demoNotesClient: NotesClient | undefined;
-let liveCommentsClient: CommentsClient | undefined;
-let liveNotesClient: NotesClient | undefined;
+// Live clients per club: the discussion is the club's; notes stay personal but their cycle
+// snapshots were frozen by one club.
+const liveCommentsClients = new Map<string, CommentsClient>();
+const liveNotesClients = new Map<string, NotesClient>();
 
 const draftWrites = new Map<string, Promise<void>>();
 
@@ -144,22 +146,32 @@ function enqueueDraftWrite(key: string, operation: () => Promise<void>) {
   return next;
 }
 
-function getCommentsClient(isDemo: boolean): CommentsClient {
+function getCommentsClient(isDemo: boolean, clubId: string | null): CommentsClient {
   if (isDemo) {
     demoCommentsClient ||= createCommentsClient({ demo: true });
     return demoCommentsClient;
   }
-  liveCommentsClient ||= createCommentsClient({ supabase: getMobileSupabaseClient() });
-  return liveCommentsClient;
+  const key = clubId || '';
+  let client = liveCommentsClients.get(key);
+  if (!client) {
+    client = createCommentsClient({ supabase: getMobileClubSupabaseClient(clubId), clubId });
+    liveCommentsClients.set(key, client);
+  }
+  return client;
 }
 
-function getNotesClient(isDemo: boolean): NotesClient {
+function getNotesClient(isDemo: boolean, clubId: string | null): NotesClient {
   if (isDemo) {
     demoNotesClient ||= createNotesClient({ demo: true });
     return demoNotesClient;
   }
-  liveNotesClient ||= createNotesClient({ supabase: getMobileSupabaseClient() });
-  return liveNotesClient;
+  const key = clubId || '';
+  let client = liveNotesClients.get(key);
+  if (!client) {
+    client = createNotesClient({ supabase: getMobileClubSupabaseClient(clubId), clubId });
+    liveNotesClients.set(key, client);
+  }
+  return client;
 }
 
 function requireUser(userId: string | null) {
@@ -326,7 +338,7 @@ export function useComments(gameId: string, month?: string): UseQueryResult<Club
   const context = useAppInternal();
   const clubMonth = monthFor(context, month);
   const key = React.useMemo(() => commentKey(context, gameId, clubMonth), [context, gameId, clubMonth]);
-  const client = getCommentsClient(context.isDemo);
+  const client = getCommentsClient(context.isDemo, context.clubId);
   const epoch = context.sessionEpoch;
 
   React.useEffect(() => {
@@ -349,7 +361,7 @@ export function useComments(gameId: string, month?: string): UseQueryResult<Club
 
   return useQuery<ClubComment[], Error>({
     queryKey: key,
-    enabled: context.ready && Boolean(context.userId) && Boolean(gameId) && Boolean(clubMonth),
+    enabled: context.ready && Boolean(context.userId) && Boolean(gameId) && Boolean(clubMonth) && (context.isDemo || Boolean(context.clubId)),
     queryFn: () => client.read({
       userId: requireUser(context.userId),
       isDemo: context.isDemo,
@@ -362,7 +374,7 @@ export function useComments(gameId: string, month?: string): UseQueryResult<Club
 export function useCreateComment(): UseMutationResult<ClubComment, Error, CommentVariables, CommentMutationContext> {
   const context = useAppInternal();
   const epoch = context.sessionEpoch;
-  const client = getCommentsClient(context.isDemo);
+  const client = getCommentsClient(context.isDemo, context.clubId);
   return useMutation<ClubComment, Error, CommentVariables, CommentMutationContext>({
     mutationFn: input => {
       if (!context.isSessionCurrent(epoch)) throw new Error('Sua sessão mudou. Tente novamente.');
@@ -410,7 +422,7 @@ export function useCreateComment(): UseMutationResult<ClubComment, Error, Commen
 export function useUpdateComment(): UseMutationResult<ClubComment, Error, CommentUpdateVariables, CommentMutationContext> {
   const context = useAppInternal();
   const epoch = context.sessionEpoch;
-  const client = getCommentsClient(context.isDemo);
+  const client = getCommentsClient(context.isDemo, context.clubId);
   return useMutation<ClubComment, Error, CommentUpdateVariables, CommentMutationContext>({
     mutationFn: input => {
       if (!context.isSessionCurrent(epoch)) throw new Error('Sua sessão mudou. Tente novamente.');
@@ -444,7 +456,7 @@ export function useUpdateComment(): UseMutationResult<ClubComment, Error, Commen
 export function useDeleteComment(): UseMutationResult<void, Error, CommentDeleteVariables, CommentMutationContext> {
   const context = useAppInternal();
   const epoch = context.sessionEpoch;
-  const client = getCommentsClient(context.isDemo);
+  const client = getCommentsClient(context.isDemo, context.clubId);
   return useMutation<void, Error, CommentDeleteVariables, CommentMutationContext>({
     mutationFn: input => {
       if (!context.isSessionCurrent(epoch)) throw new Error('Sua sessão mudou. Tente novamente.');
@@ -474,7 +486,7 @@ export function useDeleteComment(): UseMutationResult<void, Error, CommentDelete
 export function useSetCommentReaction(): UseMutationResult<void, Error, ReactionVariables, CommentMutationContext> {
   const context = useAppInternal();
   const epoch = context.sessionEpoch;
-  const client = getCommentsClient(context.isDemo);
+  const client = getCommentsClient(context.isDemo, context.clubId);
   return useMutation<void, Error, ReactionVariables, CommentMutationContext>({
     mutationFn: input => {
       if (!context.isSessionCurrent(epoch)) throw new Error('Sua sessão mudou. Tente novamente.');
@@ -510,7 +522,7 @@ export function useNotes(gameId: string, options?: { snapshotMonth?: string | nu
   const context = useAppInternal();
   const snapshotMonth = snapshotFor(context, options);
   const key = React.useMemo(() => notesKey(context, gameId, snapshotMonth), [context, gameId, snapshotMonth]);
-  const client = getNotesClient(context.isDemo);
+  const client = getNotesClient(context.isDemo, context.clubId);
   return useQuery<LocalNote[], Error>({
     queryKey: key,
     enabled: context.ready && Boolean(context.userId) && Boolean(gameId),
@@ -526,7 +538,7 @@ export function useNotes(gameId: string, options?: { snapshotMonth?: string | nu
 export function useDeleteNote(): UseMutationResult<void, Error, NoteDeleteVariables, NoteMutationContext> {
   const context = useAppInternal();
   const epoch = context.sessionEpoch;
-  const client = getNotesClient(context.isDemo);
+  const client = getNotesClient(context.isDemo, context.clubId);
   return useMutation<void, Error, NoteDeleteVariables, NoteMutationContext>({
     mutationFn: input => {
       if (!context.isSessionCurrent(epoch)) throw new Error('Sua sessão mudou. Tente novamente.');
@@ -667,7 +679,7 @@ export function useNotesPendingQueue(gameId: string): NotesPendingQueueState {
   const context = useAppInternal();
   const userId = context.userId;
   const epoch = context.sessionEpoch;
-  const client = getNotesClient(context.isDemo);
+  const client = getNotesClient(context.isDemo, context.clubId);
   const key = userId && gameId ? pendingNotesKey(userId, gameId) : null;
 
   const [queue, setQueue] = React.useState<PendingNotesQueue>(createQueue);

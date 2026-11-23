@@ -7,6 +7,7 @@ import {
 } from '@tanstack/react-query';
 import {
   createAdminDataClient,
+  type ClubAdminUser,
   type AdminRoleChangeResult,
   type ClubGameChangeMode,
   type ClubGameChangePreview,
@@ -14,8 +15,8 @@ import {
   type ClubGameUndoPreview,
   type ClubGameUndoResult,
 } from '@clube-do-jogo/data';
-import type { AdminUser, AppRole, Game } from '@clube-do-jogo/domain';
-import { getMobileSupabaseClient } from '@/platform';
+import type { AppRole, Game } from '@clube-do-jogo/domain';
+import { createMobileApiTransport, getMobileClubSupabaseClient, getMobileSupabaseClient } from '@/platform';
 import { useAppInternal } from './app-provider';
 
 export type AdminRoleVariables = {
@@ -53,11 +54,25 @@ function requireUser(userId: string | null): string {
 function useAdminDataClient() {
   const context = useAppInternal();
   const client = useMemo(() => createAdminDataClient({
-    supabase: getMobileSupabaseClient(),
+    supabase: getMobileClubSupabaseClient(context.clubId),
+    clubId: context.clubId,
     demo: context.dataClient.demo,
     demoScope: String(context.sessionEpoch),
-  }), [context.dataClient.demo, context.sessionEpoch]);
+  }), [context.clubId, context.dataClient.demo, context.sessionEpoch]);
   return { client, context };
+}
+
+// Best-effort native notices, mirroring the web's setClubGame (`/api/push/club-game` and, when a
+// cycle closes, `/api/push/rewards`). The decision is already saved when these run.
+function notifyClubGameChange(clubId: string, gameId: string, month: string, closedMonth: string | null) {
+  const transport = createMobileApiTransport(getMobileSupabaseClient());
+  const post = (path: string, body: Record<string, string>) => void transport.request(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  }).catch(() => {});
+  post('/api/push/club-game', { clubId, gameId, month });
+  if (closedMonth) post('/api/push/rewards', { clubId, clubMonth: closedMonth });
 }
 
 function scope(context: ReturnType<typeof useAppInternal>) {
@@ -95,10 +110,10 @@ async function invalidateCycleQueries(context: ReturnType<typeof useAppInternal>
   ].map(prefix => context.queryClient.invalidateQueries({ queryKey: [prefix, epoch] })));
 }
 
-export function useAdminUsers(): UseQueryResult<AdminUser[], Error> {
+export function useAdminUsers(): UseQueryResult<ClubAdminUser[], Error> {
   const { client, context } = useAdminDataClient();
   const userId = context.userId;
-  return useQuery<AdminUser[], Error>({
+  return useQuery<ClubAdminUser[], Error>({
     queryKey: ['admin-users', context.sessionEpoch, userId, context.isDemo],
     enabled: context.ready && Boolean(userId) && context.isAdmin,
     queryFn: () => client.readAdminUsers({ userId: requireUser(userId), isDemo: context.isDemo }),
@@ -155,7 +170,13 @@ export function useSetClubGame(): UseMutationResult<ClubGameChangeResult, Error,
       requireCurrentSession(context, epoch);
       return client.setClubGame({ ...scope(context), ...input });
     },
-    onSuccess: result => invalidateCycleQueries(context, epoch, result.month),
+    onSuccess: (result, input) => {
+      if (!context.isDemo && context.clubId && result.outcome === 'applied' && context.isSessionCurrent(epoch)) {
+        const closedMonth = input.preview.mode === 'next' ? input.preview.activeCycle?.month || null : null;
+        notifyClubGameChange(context.clubId, result.gameId, result.month, closedMonth);
+      }
+      return invalidateCycleQueries(context, epoch, result.month);
+    },
   });
 }
 

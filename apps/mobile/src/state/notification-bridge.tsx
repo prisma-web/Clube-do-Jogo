@@ -9,7 +9,13 @@ import {
   type PushController,
   type PushNotificationsSnapshot,
 } from '@/platform/push-controller';
-import { PushNavigationCoordinator, resolvePushDestination } from '@/platform/push-navigation';
+import { findClubBySlug } from '@clube-do-jogo/data';
+import { DEFAULT_APP_ROUTE } from '@/lib/nav-intent';
+import {
+  PushNavigationCoordinator,
+  pushDestinationClubSlug,
+  resolvePushDestination,
+} from '@/platform/push-navigation';
 import { useAppInternal } from './app-provider';
 import { registerPushSignOutHandler } from './push-session';
 
@@ -21,7 +27,7 @@ export type PushNotificationsValue = PushNotificationsSnapshot & {
 const PushNotificationsContext = React.createContext<PushNotificationsValue | null>(null);
 
 export function NotificationBridge({ children }: { children: React.ReactNode }): React.ReactElement {
-  const { ready, userId, isDemo, sessionEpoch, dataClient } = useAppInternal();
+  const { ready, userId, isDemo, sessionEpoch, dataClient, clubs, clubId, selectClub } = useAppInternal();
   const router = useRouter();
   const adapter = useMemo(() => createExpoNotificationsAdapter(), []);
   const controller = useMemo<PushController>(() => {
@@ -80,6 +86,22 @@ export function NotificationBridge({ children }: { children: React.ReactNode }):
     if (!navigation.updateBoundary(currentBoundaryRef.current)) return;
     const resolution = navigation.beginResolution();
     if (!resolution || !userId) return;
+    const clubSlug = pushDestinationClubSlug(resolution.response.data.url);
+    if (clubSlug) {
+      const club = findClubBySlug(clubs, clubSlug);
+      if (!club) {
+        // Not (or no longer) a member of that club: open the app without its content.
+        if (navigation.consume(resolution, currentBoundaryRef.current)) router.push(DEFAULT_APP_ROUTE);
+        return;
+      }
+      if (club.id !== clubId) {
+        // Switching clubs starts a new session epoch; this effect then resolves the same tap again.
+        void selectClub(club.id).catch(() => {
+          if (navigation.consume(resolution, currentBoundaryRef.current)) router.push(DEFAULT_APP_ROUTE);
+        });
+        return;
+      }
+    }
     void resolvePushDestination(resolution.response.data.url, {
       game: async id => Boolean(await dataClient.readGame({ userId, isDemo: false, gameId: id })),
       profile: async id => Boolean(await dataClient.readProfile(id, false)),
@@ -88,9 +110,9 @@ export function NotificationBridge({ children }: { children: React.ReactNode }):
       router.push(intent);
     }).catch(() => {
       if (!navigation.consume(resolution, currentBoundaryRef.current)) return;
-      router.push('/(app)/(tabs)/jogo-do-mes');
+      router.push(DEFAULT_APP_ROUTE);
     });
-  }, [dataClient, isDemo, navigation, ready, responseVersion, router, sessionEpoch, userId]);
+  }, [clubId, clubs, dataClient, isDemo, navigation, ready, responseVersion, router, selectClub, sessionEpoch, userId]);
 
   const requestPermission = useCallback(
     () => isDemo ? Promise.resolve() : controller.requestPermission(),

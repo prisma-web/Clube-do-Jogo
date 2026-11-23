@@ -16,6 +16,7 @@ import { EmptyState, ErrorState, LoadingState } from '@/components/StateViews';
 import { Timeline } from '@/features/timeline/Timeline';
 import { PrivateNotes } from '@/features/notes/PrivateNotes';
 import { useApp } from '@/state/app-provider';
+import { NoClubState } from '@/features/clubs';
 import { useGameOfMonth, useProgress, useSetProgress } from '@/state/queries';
 import { useSetRating } from '@/state/library-queries';
 import { formatMonth, formatShortDate } from '@/lib/format';
@@ -32,7 +33,21 @@ const tabs: { key: GameOfMonthTab; label: string; icon: keyof typeof Ionicons.gl
   { key: 'notes', label: 'Notas', icon: 'create-outline' },
 ];
 
+/** Club screen: without an active club there is no cycle to show (personal tabs still work). */
 export default function GameOfMonthScreen() {
+  const { clubId, isDemo } = useApp();
+  if (!clubId && !isDemo) {
+    return (
+      <Screen>
+        <AppHeader title="Jogo do mês" />
+        <NoClubState />
+      </Screen>
+    );
+  }
+  return <GameOfMonthContent />;
+}
+
+function GameOfMonthContent() {
   const colors = useThemeColors();
   const styles = useStyles();
   const router = useRouter();

@@ -11,16 +11,19 @@ import {
 type QueryResult = { data: unknown; error: Error | null };
 type RpcCall = { name: string; args: Record<string, unknown> | undefined };
 type GameQueryOptions = { ilike: Record<string, string>; limit: number | undefined; order: string[] };
-type EventRow = {
+type ClubRole = 'owner' | 'admin' | 'member';
+type CycleSnapshot = { id: string; month: string; game_id: string };
+/** A `club_cycle_changes` row: before/after snapshots of the club's active cycle. */
+type ChangeRow = {
   id: string;
-  cycle_month: string;
-  action: 'created' | 'game_changed' | 'closed';
-  previous_game_id: string | null;
-  game_id: string;
+  club_id: string;
+  before_cycle: CycleSnapshot | null;
+  after_cycle: CycleSnapshot;
   created_at: string;
   reverted_at: string | null;
-  redo_invalidated_at: string | null;
 };
+
+const CLUB = '00000000-0000-4000-8000-0000000000c1';
 
 class FakeQuery implements PromiseLike<QueryResult> {
   private readonly filters = new Map<string, unknown>();
@@ -39,6 +42,11 @@ class FakeQuery implements PromiseLike<QueryResult> {
 
   eq(column: string, value: unknown) {
     this.filters.set(column, value);
+    return this;
+  }
+
+  in(column: string, values: unknown[]) {
+    this.filters.set(`${column}:in`, values);
     return this;
   }
 
@@ -89,20 +97,23 @@ function unescapeIlike(value: string): string {
 
 class FakeAdminBackend {
   userId = 'admin-a';
-  admin = true;
   profiles = [
-    { id: 'admin-a', name: 'Ada', email: 'ada@example.com', avatar_url: null },
-    { id: 'member-b', name: 'Bia', email: 'bia@example.com', avatar_url: null },
+    { id: 'admin-a', name: 'Ada', avatar_url: null },
+    { id: 'member-b', name: 'Bia', avatar_url: null },
+    { id: 'outsider-c', name: 'Caio', avatar_url: null },
   ];
-  roles = new Map<string, 'admin' | 'member'>([['admin-a', 'admin'], ['member-b', 'member']]);
-  active: { month: string; game_id: string; updated_at: string } | null = {
+  /** Active memberships of CLUB; outsider-c belongs to another club only. */
+  roles = new Map<string, ClubRole>([['admin-a', 'owner'], ['member-b', 'member']]);
+  active: { id: string; month: string; game_id: string; started_at: string } | null = {
+    id: 'cycle-2026-09',
     month: '2026-09',
     game_id: 'game-old',
-    updated_at: '2026-09-01T00:00:00.000Z',
+    started_at: '2026-09-01T00:00:00.000Z',
   };
-  events: EventRow[] = [];
+  changes: ChangeRow[] = [];
   undoPreview: ClubGameUndoPreview | null = null;
   calls: RpcCall[] = [];
+  clubFilters: unknown[] = [];
   gameQueries: GameQueryOptions[] = [];
   games = [
     { id: 'hades', title: 'Hades', duration_hours: 22, image_url: 'hades.jpg', description: 'Hades' },
@@ -130,15 +141,24 @@ class FakeAdminBackend {
     } as unknown as SupabaseClient;
   }
 
+  set admin(value: boolean) {
+    this.roles.set('admin-a', value ? 'owner' : 'member');
+  }
+
   query(table: string, filters: Map<string, unknown>, single: boolean, options: GameQueryOptions = { ilike: {}, limit: undefined, order: [] }): QueryResult {
-    if (table === 'profiles') return { data: this.profiles, error: null };
-    if (table === 'user_roles') {
+    if (['club_memberships', 'club_cycles', 'club_cycle_changes'].includes(table)) this.clubFilters.push(filters.get('club_id'));
+    if (table === 'profiles') {
+      const ids = filters.get('id:in') as string[] | undefined;
+      return { data: this.profiles.filter(profile => !ids || ids.includes(profile.id)), error: null };
+    }
+    if (table === 'club_memberships') {
+      if (filters.get('club_id') !== CLUB) return { data: single ? null : [], error: null };
       const target = filters.get('user_id');
-      if (single) return { data: typeof target === 'string' ? { role: this.roles.get(target) } : null, error: null };
+      if (single) return { data: typeof target === 'string' && this.roles.has(target) ? { role: this.roles.get(target) } : null, error: null };
       return { data: [...this.roles].map(([user_id, role]) => ({ user_id, role })), error: null };
     }
-    if (table === 'club_months') return { data: this.active, error: null };
-    if (table === 'club_cycle_events') return { data: this.events, error: null };
+    if (table === 'club_cycles') return { data: filters.get('club_id') === CLUB ? this.active : null, error: null };
+    if (table === 'club_cycle_changes') return { data: filters.get('club_id') === CLUB ? this.changes : [], error: null };
     if (table === 'games') {
       this.gameQueries.push(options);
       let games = [...this.games];
@@ -156,11 +176,10 @@ class FakeAdminBackend {
   async rpc(name: string, args?: Record<string, unknown>): Promise<QueryResult> {
     this.calls.push({ name, args });
     if (this.rpcOverride) return this.rpcOverride(name, args);
-    if (name === 'is_admin') return { data: this.admin, error: null };
-    if (name === 'set_user_role') return { data: null, error: new Error('O sistema precisa manter pelo menos um administrador') };
-    if (name === 'get_club_game_undo_preview') return { data: this.undoPreview, error: null };
-    if (name === 'undo_club_game_change') return { data: null, error: new Error('undo não configurado') };
-    if (name === 'redo_club_game_change') return { data: null, error: new Error('O prazo para refazer esta decisão expirou') };
+    if (name === 'manage_club_member') return { data: null, error: new Error('Action not permitted') };
+    if (name === 'scoped_cycle_undo_preview') return { data: this.undoPreview, error: null };
+    if (name === 'scoped_cycle_undo') return { data: null, error: new Error('undo não configurado') };
+    if (name === 'scoped_cycle_redo') return { data: null, error: new Error('Redo expired or superseded') };
     throw new Error(`RPC inesperado ${name}`);
   }
 }
@@ -170,34 +189,39 @@ function preview(overrides: Partial<ClubGameUndoPreview> = {}): ClubGameUndoPrev
     event_id: 'event-1',
     cycle_month: '2026-10',
     action: 'created',
-    comments: 2,
-    reactions: 3,
-    votes: 4,
-    ranking_rows: 5,
-    progress_snapshots: 6,
-    note_snapshots: 7,
-    reward_grants: 8,
+    comments: 0,
+    reactions: 0,
+    votes: 0,
+    ranking_rows: 0,
+    progress_snapshots: 0,
+    note_snapshots: 0,
+    reward_grants: 0,
+    blocked: false,
     ...overrides,
   };
 }
 
-function event(overrides: Partial<EventRow> = {}): EventRow {
+/** A change that opened `month` with `game` after the previous month's cycle. */
+function change(overrides: Partial<ChangeRow> & { month?: string; game?: string } = {}): ChangeRow {
+  const { month = '2026-10', game = 'game-new', ...rest } = overrides;
   return {
     id: 'event-1',
-    cycle_month: '2026-10',
-    action: 'created',
-    previous_game_id: null,
-    game_id: 'game-new',
+    club_id: CLUB,
+    before_cycle: { id: 'cycle-2026-09', month: '2026-09', game_id: 'game-old' },
+    after_cycle: { id: `cycle-${month}`, month, game_id: game },
     created_at: '2026-09-10T10:00:00.000Z',
     reverted_at: null,
-    redo_invalidated_at: null,
-    ...overrides,
+    ...rest,
   };
+}
+
+function adminClient(backend: FakeAdminBackend, options: { now?: () => Date } = {}) {
+  return createAdminDataClient({ supabase: backend.client, clubId: CLUB, ...options });
 }
 
 test('catálogo administrativo busca jogos persistidos, ordena, limita e trata curingas literalmente', async () => {
   const backend = new FakeAdminBackend();
-  const client = createAdminDataClient({ supabase: backend.client });
+  const client = adminClient(backend);
 
   assert.deepEqual((await client.readGameOptions({ userId: 'admin-a', isDemo: false, search: 'hades' })).map(game => game.id), ['hades']);
   assert.deepEqual(backend.gameQueries.at(-1), { ilike: { title: '%hades%' }, limit: 25, order: ['title', 'id'] });
@@ -214,13 +238,22 @@ test('catálogo administrativo busca jogos persistidos, ordena, limita e trata c
   assert.deepEqual(await client.readGameOptions({ userId: 'admin-a', isDemo: false, search: 'does-not-exist' }), []);
 });
 
-test('catálogo administrativo preserva o guard de administrador antes da consulta', async () => {
+test('catálogo administrativo preserva o guard de administrador do clube antes da consulta', async () => {
   const backend = new FakeAdminBackend();
   backend.admin = false;
-  const client = createAdminDataClient({ supabase: backend.client });
+  const client = adminClient(backend);
 
   await assert.rejects(client.readGameOptions({ userId: 'admin-a', isDemo: false, search: 'hades' }), /Somente administradores/);
   assert.equal(backend.gameQueries.length, 0);
+  assert.deepEqual(backend.clubFilters, [CLUB]);
+});
+
+test('administração ao vivo exige um clube ativo e nunca usa papéis globais', async () => {
+  const backend = new FakeAdminBackend();
+  const client = createAdminDataClient({ supabase: backend.client });
+  await assert.rejects(client.readAdminUsers({ userId: 'admin-a', isDemo: false }), /Escolha um clube/);
+  await assert.rejects(client.previewClubGameChange({ userId: 'admin-a', isDemo: false, gameId: 'hades', mode: 'next' }), /Escolha um clube/);
+  assert.deepEqual(backend.calls, []);
 });
 
 test('catálogo administrativo em demo usa o DemoStore e respeita o guard local', async () => {
@@ -231,52 +264,50 @@ test('catálogo administrativo em demo usa o DemoStore e respeita o guard local'
   await assert.rejects(client.readGameOptions({ userId: 'bia', isDemo: true, search: 'hades' }), /Somente administradores/);
 });
 
-test('lista administrativa exige papel real e combina perfis com papéis', async () => {
+test('lista administrativa exige cargo no clube e mostra só os membros do clube', async () => {
   const backend = new FakeAdminBackend();
-  const client = createAdminDataClient({ supabase: backend.client });
+  const client = adminClient(backend);
   backend.admin = false;
   await assert.rejects(client.readAdminUsers({ userId: 'admin-a', isDemo: false }), /Somente administradores/);
   await assert.rejects(client.setUserRole({
     userId: 'admin-a',
     isDemo: false,
     targetUserId: 'member-b',
-    role: 'member',
+    role: 'admin',
   }), /Somente administradores/);
 
   backend.admin = true;
   assert.deepEqual(await client.readAdminUsers({ userId: 'admin-a', isDemo: false }), [
-    { id: 'admin-a', name: 'Ada', email: 'ada@example.com', avatar_url: null, role: 'admin' },
-    { id: 'member-b', name: 'Bia', email: 'bia@example.com', avatar_url: null, role: 'member' },
+    { id: 'admin-a', name: 'Ada', avatar_url: null, role: 'admin', clubRole: 'owner' },
+    { id: 'member-b', name: 'Bia', avatar_url: null, role: 'member', clubRole: 'member' },
   ]);
 });
 
-test('alteração de papel preserva o RPC e a proteção do último admin', async () => {
+test('cargos mudam só pelo dono, via manage_club_member, e o cargo do dono não muda', async () => {
   const backend = new FakeAdminBackend();
-  const client = createAdminDataClient({ supabase: backend.client });
+  const client = adminClient(backend);
 
-  await assert.rejects(client.setUserRole({
-    userId: 'admin-a',
-    isDemo: false,
-    targetUserId: 'admin-a',
-    role: 'member',
-  }), /O sistema precisa manter pelo menos um administrador/);
+  await assert.rejects(client.setUserRole({ userId: 'admin-a', isDemo: false, targetUserId: 'admin-a', role: 'member' }), /dono do clube/);
+  await assert.rejects(client.setUserRole({ userId: 'admin-a', isDemo: false, targetUserId: 'member-b', role: 'admin' }), /Somente administradores do clube/);
+  assert.deepEqual(backend.calls, [{
+    name: 'manage_club_member',
+    args: { target_club: CLUB, target_user: 'member-b', action: 'admin' },
+  }]);
 
-  assert.deepEqual(backend.calls.at(-1), {
-    name: 'set_user_role',
-    args: { target_user_id: 'admin-a', new_role: 'member' },
-  });
-  assert.equal(backend.roles.get('admin-a'), 'admin');
+  backend.roles.set('admin-a', 'admin');
+  backend.roles.set('member-c', 'member');
+  await assert.rejects(client.setUserRole({ userId: 'admin-a', isDemo: false, targetUserId: 'member-c', role: 'admin' }), /Somente o dono/);
+  assert.equal(backend.calls.length, 1);
 });
 
 test('papel aplicado com resposta perdida é reconciliado sem repetir o RPC', async () => {
   const backend = new FakeAdminBackend();
   backend.rpcOverride = async (name, args) => {
-    if (name === 'is_admin') return { data: true, error: null };
-    if (name !== 'set_user_role') throw new Error(`RPC inesperado ${name}`);
-    backend.roles.set(String(args?.target_user_id), args?.new_role === 'admin' ? 'admin' : 'member');
+    if (name !== 'manage_club_member') throw new Error(`RPC inesperado ${name}`);
+    backend.roles.set(String(args?.target_user), args?.action === 'admin' ? 'admin' : 'member');
     return { data: null, error: new Error('resposta perdida') };
   };
-  const client = createAdminDataClient({ supabase: backend.client });
+  const client = adminClient(backend);
   const input = { userId: 'admin-a', isDemo: false, targetUserId: 'member-b', role: 'admin' as const };
 
   assert.deepEqual(await client.setUserRole(input), {
@@ -289,73 +320,99 @@ test('papel aplicado com resposta perdida é reconciliado sem repetir o RPC', as
     role: 'admin',
     outcome: 'reconciled',
   });
-  assert.equal(backend.calls.filter(call => call.name === 'set_user_role').length, 1);
+  assert.equal(backend.calls.filter(call => call.name === 'manage_club_member').length, 1);
 });
 
 test('prévia de undo alterada por outra sessão bloqueia a confirmação', async () => {
   const backend = new FakeAdminBackend();
-  backend.events = [event()];
+  backend.changes = [change()];
   backend.undoPreview = preview();
-  const client = createAdminDataClient({ supabase: backend.client });
+  const client = adminClient(backend);
   const shown = await client.previewClubGameUndo({ userId: 'admin-a', isDemo: false, eventId: 'event-1' });
   assert.deepEqual(shown, preview());
-  assert.deepEqual(backend.calls.find(call => call.name === 'get_club_game_undo_preview'), {
-    name: 'get_club_game_undo_preview',
+  assert.deepEqual(backend.calls.find(call => call.name === 'scoped_cycle_undo_preview'), {
+    name: 'scoped_cycle_undo_preview',
     args: { change_event_id: 'event-1' },
   });
 
-  backend.undoPreview = preview({ comments: 9 });
+  backend.undoPreview = preview({ comments: 9, blocked: true });
   await assert.rejects(client.undoClubGameChange({
     userId: 'admin-a',
     isDemo: false,
     preview: shown as ClubGameUndoPreview,
     forceDelete: true,
   }), /A prévia mudou/);
-  assert.equal(backend.calls.filter(call => call.name === 'undo_club_game_change').length, 0);
+  assert.equal(backend.calls.filter(call => call.name === 'scoped_cycle_undo').length, 0);
+});
+
+test('undo recusado pelo servidor (participação dos membros) não chama o RPC', async () => {
+  const backend = new FakeAdminBackend();
+  backend.changes = [change()];
+  backend.undoPreview = preview({ comments: 2, blocked: true });
+  const client = adminClient(backend);
+  const shown = await client.previewClubGameUndo({ userId: 'admin-a', isDemo: false, eventId: 'event-1' });
+  assert.equal(shown?.blocked, true);
+  await assert.rejects(client.undoClubGameChange({
+    userId: 'admin-a',
+    isDemo: false,
+    preview: shown as ClubGameUndoPreview,
+    forceDelete: true,
+  }), /participação dos membros/);
+  assert.equal(backend.calls.filter(call => call.name === 'scoped_cycle_undo').length, 0);
 });
 
 test('chamadas concorrentes de avanço compartilham uma única transação', async () => {
   const backend = new FakeAdminBackend();
   let release: ((value: QueryResult) => void) | undefined;
   backend.rpcOverride = async name => {
-    if (name === 'is_admin') return { data: true, error: null };
-    if (name !== 'set_club_game') throw new Error(`RPC inesperado ${name}`);
+    if (name !== 'set_scoped_club_game') throw new Error(`RPC inesperado ${name}`);
     return new Promise<QueryResult>(resolve => {
       release = value => {
-        backend.active = { month: '2026-10', game_id: 'game-new', updated_at: '2026-09-10T10:00:00.000Z' };
-        backend.events = [event()];
+        backend.active = { id: 'cycle-2026-10', month: '2026-10', game_id: 'game-new', started_at: '2026-09-10T10:00:00.000Z' };
+        backend.changes = [change()];
         resolve(value);
       };
     });
   };
-  const client = createAdminDataClient({ supabase: backend.client });
+  const client = adminClient(backend);
   const changePreview = await client.previewClubGameChange({ userId: 'admin-a', isDemo: false, gameId: 'game-new', mode: 'next' });
+  assert.equal(changePreview.targetMonth, '2026-10');
   const input = { userId: 'admin-a', isDemo: false, preview: changePreview };
   const first = client.setClubGame(input);
   const second = client.setClubGame(input);
   await new Promise(resolve => setImmediate(resolve));
-  assert.equal(backend.calls.filter(call => call.name === 'set_club_game').length, 1);
-  assert.deepEqual(backend.calls.find(call => call.name === 'set_club_game'), {
-    name: 'set_club_game',
-    args: { selected_game_id: 'game-new', mode: 'next' },
+  assert.equal(backend.calls.filter(call => call.name === 'set_scoped_club_game').length, 1);
+  assert.deepEqual(backend.calls.find(call => call.name === 'set_scoped_club_game'), {
+    name: 'set_scoped_club_game',
+    args: { target_club: CLUB, selected_game_id: 'game-new', mode: 'next' },
   });
-  release?.({ data: { month: '2026-10', game_id: 'game-new', status: 'active', undo_event_id: 'event-1' }, error: null });
+  release?.({ data: { month: '2026-10', undo_event_id: 'event-1', cycle_id: 'cycle-2026-10' }, error: null });
   assert.deepEqual(await Promise.all([first, second]), [
     { month: '2026-10', gameId: 'game-new', status: 'active', undoEventId: 'event-1', outcome: 'applied' },
     { month: '2026-10', gameId: 'game-new', status: 'active', undoEventId: 'event-1', outcome: 'applied' },
   ]);
 });
 
+test('primeiro ciclo de um clube abre no mês atual em qualquer modo', async () => {
+  const backend = new FakeAdminBackend();
+  backend.active = null;
+  const client = adminClient(backend, { now: () => new Date('2026-11-20T12:00:00.000Z') });
+  for (const mode of ['current', 'next'] as const) {
+    const changePreview = await client.previewClubGameChange({ userId: 'admin-a', isDemo: false, gameId: 'hades', mode });
+    assert.equal(changePreview.targetMonth, '2026-11');
+    assert.equal(changePreview.activeCycle, null);
+  }
+});
+
 test('resposta perdida de avanço é reconciliada antes de uma repetição', async () => {
   const backend = new FakeAdminBackend();
   backend.rpcOverride = async (name) => {
-    if (name === 'is_admin') return { data: true, error: null };
-    if (name !== 'set_club_game') throw new Error(`RPC inesperado ${name}`);
-    backend.active = { month: '2026-10', game_id: 'game-new', updated_at: '2026-09-10T10:00:00.000Z' };
-    backend.events = [event()];
+    if (name !== 'set_scoped_club_game') throw new Error(`RPC inesperado ${name}`);
+    backend.active = { id: 'cycle-2026-10', month: '2026-10', game_id: 'game-new', started_at: '2026-09-10T10:00:00.000Z' };
+    backend.changes = [change()];
     return { data: null, error: new Error('resposta perdida') };
   };
-  const client = createAdminDataClient({ supabase: backend.client });
+  const client = adminClient(backend);
   const changePreview = await client.previewClubGameChange({ userId: 'admin-a', isDemo: false, gameId: 'game-new', mode: 'next' });
   const input = { userId: 'admin-a', isDemo: false, preview: changePreview };
 
@@ -373,36 +430,66 @@ test('resposta perdida de avanço é reconciliada antes de uma repetição', asy
     undoEventId: 'event-1',
     outcome: 'reconciled',
   });
-  assert.equal(backend.calls.filter(call => call.name === 'set_club_game').length, 1);
+  assert.equal(backend.calls.filter(call => call.name === 'set_scoped_club_game').length, 1);
 });
 
 test('baseline de ciclo divergente exige uma nova prévia', async () => {
   const backend = new FakeAdminBackend();
-  const client = createAdminDataClient({ supabase: backend.client });
+  const client = adminClient(backend);
   const changePreview = await client.previewClubGameChange({ userId: 'admin-a', isDemo: false, gameId: 'game-new', mode: 'next' });
-  backend.active = { ...backend.active as NonNullable<typeof backend.active>, game_id: 'game-other', updated_at: '2026-09-10T09:00:00.000Z' };
+  backend.active = { ...backend.active as NonNullable<typeof backend.active>, game_id: 'game-other' };
 
   await assert.rejects(client.setClubGame({ userId: 'admin-a', isDemo: false, preview: changePreview }), /O ciclo mudou desde a prévia/);
-  assert.equal(backend.calls.filter(call => call.name === 'set_club_game').length, 0);
+  assert.equal(backend.calls.filter(call => call.name === 'set_scoped_club_game').length, 0);
+});
+
+test('undo aplicado informa o ciclo restaurado e a próxima decisão desfazível', async () => {
+  const backend = new FakeAdminBackend();
+  backend.active = { id: 'cycle-2026-10', month: '2026-10', game_id: 'game-new', started_at: '2026-09-10T10:00:00.000Z' };
+  backend.changes = [
+    change(),
+    change({ id: 'event-previous', month: '2026-09', game: 'game-old', before_cycle: null, created_at: '2026-09-01T10:00:00.000Z' }),
+  ];
+  backend.undoPreview = preview();
+  backend.rpcOverride = async (name) => {
+    if (name === 'scoped_cycle_undo_preview') return { data: backend.undoPreview, error: null };
+    if (name !== 'scoped_cycle_undo') throw new Error(`RPC inesperado ${name}`);
+    backend.changes[0].reverted_at = '2026-09-10T12:00:00.000Z';
+    backend.active = { id: 'cycle-2026-09', month: '2026-09', game_id: 'game-old', started_at: '2026-09-01T00:00:00.000Z' };
+    return { data: { redo_event_id: 'event-1', redo_expires_at: '2026-09-10T12:05:00.000Z' }, error: null };
+  };
+  const client = adminClient(backend);
+
+  assert.deepEqual(await client.undoClubGameChange({ userId: 'admin-a', isDemo: false, preview: preview(), forceDelete: true }), {
+    status: 'active',
+    month: '2026-09',
+    redoEventId: 'event-1',
+    previousUndoEventId: 'event-previous',
+    redoExpiresAt: '2026-09-10T12:05:00.000Z',
+    outcome: 'applied',
+  });
+  assert.deepEqual(backend.calls.find(call => call.name === 'scoped_cycle_undo'), {
+    name: 'scoped_cycle_undo',
+    args: { change_event_id: 'event-1', force_delete: true },
+  });
 });
 
 test('resposta perdida de undo é reconciliada pelo evento e ciclo atuais', async () => {
   const backend = new FakeAdminBackend();
-  backend.active = { month: '2026-10', game_id: 'game-new', updated_at: '2026-09-10T10:00:00.000Z' };
-  backend.events = [
-    event(),
-    event({ id: 'event-previous', cycle_month: '2026-09', game_id: 'game-old', created_at: '2026-09-01T10:00:00.000Z' }),
+  backend.active = { id: 'cycle-2026-10', month: '2026-10', game_id: 'game-new', started_at: '2026-09-10T10:00:00.000Z' };
+  backend.changes = [
+    change(),
+    change({ id: 'event-previous', month: '2026-09', game: 'game-old', before_cycle: null, created_at: '2026-09-01T10:00:00.000Z' }),
   ];
   backend.undoPreview = preview();
   backend.rpcOverride = async (name) => {
-    if (name === 'is_admin') return { data: true, error: null };
-    if (name === 'get_club_game_undo_preview') return { data: backend.undoPreview, error: null };
-    if (name !== 'undo_club_game_change') throw new Error(`RPC inesperado ${name}`);
-    backend.events[0].reverted_at = '2026-09-10T12:00:00.000Z';
-    backend.active = { month: '2026-09', game_id: 'game-old', updated_at: '2026-09-10T12:00:00.000Z' };
+    if (name === 'scoped_cycle_undo_preview') return { data: backend.undoPreview, error: null };
+    if (name !== 'scoped_cycle_undo') throw new Error(`RPC inesperado ${name}`);
+    backend.changes[0].reverted_at = '2026-09-10T12:00:00.000Z';
+    backend.active = { id: 'cycle-2026-09', month: '2026-09', game_id: 'game-old', started_at: '2026-09-01T00:00:00.000Z' };
     return { data: null, error: new Error('resposta perdida') };
   };
-  const client = createAdminDataClient({ supabase: backend.client });
+  const client = adminClient(backend);
 
   assert.deepEqual(await client.undoClubGameChange({
     userId: 'admin-a',
@@ -417,25 +504,22 @@ test('resposta perdida de undo é reconciliada pelo evento e ciclo atuais', asyn
     redoExpiresAt: '2026-09-10T12:05:00.000Z',
     outcome: 'reconciled',
   });
-  assert.equal(backend.calls.filter(call => call.name === 'undo_club_game_change').length, 1);
-  assert.deepEqual(backend.calls.find(call => call.name === 'undo_club_game_change'), {
-    name: 'undo_club_game_change',
-    args: { change_event_id: 'event-1', force_delete: true },
-  });
+  assert.equal(backend.calls.filter(call => call.name === 'scoped_cycle_undo').length, 1);
 });
 
 test('resposta perdida de redo recupera o novo evento de undo', async () => {
   const backend = new FakeAdminBackend();
-  backend.events = [event({ reverted_at: '2026-09-10T12:00:00.000Z' })];
+  backend.active = { id: 'cycle-2026-09', month: '2026-09', game_id: 'game-old', started_at: '2026-09-01T00:00:00.000Z' };
+  backend.changes = [change({ reverted_at: '2026-09-10T12:00:00.000Z' })];
   backend.rpcOverride = async (name) => {
-    if (name === 'is_admin') return { data: true, error: null };
-    if (name !== 'redo_club_game_change') throw new Error(`RPC inesperado ${name}`);
-    backend.events[0].redo_invalidated_at = '2026-09-10T12:01:00.000Z';
-    backend.events.unshift(event({ id: 'event-2', created_at: '2026-09-10T12:01:00.000Z' }));
-    backend.active = { month: '2026-10', game_id: 'game-new', updated_at: '2026-09-10T12:01:00.000Z' };
+    if (name !== 'scoped_cycle_redo') throw new Error(`RPC inesperado ${name}`);
+    // scoped_cycle_redo clears the original's reverted_at and records the change again.
+    backend.changes[0].reverted_at = null;
+    backend.changes.unshift(change({ id: 'event-2', created_at: '2026-09-10T12:01:00.000Z' }));
+    backend.active = { id: 'cycle-2026-10', month: '2026-10', game_id: 'game-new', started_at: '2026-09-10T12:01:00.000Z' };
     return { data: null, error: new Error('resposta perdida') };
   };
-  const client = createAdminDataClient({ supabase: backend.client });
+  const client = adminClient(backend);
 
   assert.deepEqual(await client.redoClubGameChange({ userId: 'admin-a', isDemo: false, eventId: 'event-1' }), {
     month: '2026-10',
@@ -444,17 +528,37 @@ test('resposta perdida de redo recupera o novo evento de undo', async () => {
     undoEventId: 'event-2',
     outcome: 'reconciled',
   });
-  assert.equal(backend.calls.filter(call => call.name === 'redo_club_game_change').length, 1);
+  assert.equal(backend.calls.filter(call => call.name === 'scoped_cycle_redo').length, 1);
+  // A repeated tap after the lost response reconciles without another RPC.
+  assert.equal((await client.redoClubGameChange({ userId: 'admin-a', isDemo: false, eventId: 'event-1' })).undoEventId, 'event-2');
+  assert.equal(backend.calls.filter(call => call.name === 'scoped_cycle_redo').length, 1);
+});
+
+test('redo aplicado devolve o jogo da decisão e o novo evento de undo', async () => {
+  const backend = new FakeAdminBackend();
+  backend.changes = [change({ reverted_at: '2026-09-10T12:00:00.000Z' })];
+  backend.rpcOverride = async (name) => {
+    if (name !== 'scoped_cycle_redo') throw new Error(`RPC inesperado ${name}`);
+    return { data: { month: '2026-10', undo_event_id: 'event-2', cycle_id: 'cycle-2026-10' }, error: null };
+  };
+  const client = adminClient(backend);
+  assert.deepEqual(await client.redoClubGameChange({ userId: 'admin-a', isDemo: false, eventId: 'event-1' }), {
+    month: '2026-10',
+    gameId: 'game-new',
+    status: 'active',
+    undoEventId: 'event-2',
+    outcome: 'applied',
+  });
 });
 
 test('janela de redo continua sob autoridade do RPC', async () => {
   const backend = new FakeAdminBackend();
-  backend.events = [event({ reverted_at: '2020-01-01T00:00:00.000Z' })];
-  const client = createAdminDataClient({ supabase: backend.client, now: () => new Date('2030-01-01T00:00:00.000Z') });
+  backend.changes = [change({ reverted_at: '2020-01-01T00:00:00.000Z' })];
+  const client = adminClient(backend, { now: () => new Date('2030-01-01T00:00:00.000Z') });
 
   await assert.rejects(client.redoClubGameChange({ userId: 'admin-a', isDemo: false, eventId: 'event-1' }), /O prazo para refazer esta decisão expirou/);
-  assert.deepEqual(backend.calls.find(call => call.name === 'redo_club_game_change'), {
-    name: 'redo_club_game_change',
+  assert.deepEqual(backend.calls.find(call => call.name === 'scoped_cycle_redo'), {
+    name: 'scoped_cycle_redo',
     args: { change_event_id: 'event-1' },
   });
 });
