@@ -102,7 +102,7 @@ export function ProgressList({
         const { data, error } = await supabase
           .from("cycle_progress_snapshots")
           .select(
-            "*, profile:profiles!cycle_progress_snapshots_user_id_fkey (id, name, avatar_url)",
+            "*, profile:profiles!cycle_progress_snapshots_user_id_fkey (id, name, avatar_url, avatar_crop)",
           )
           .eq("cycle_month", snapshotMonth)
           .eq("game_id", game.id);
@@ -120,7 +120,7 @@ export function ProgressList({
       ] = await Promise.all([
         supabase
           .from("profiles")
-          .select("id, name, avatar_url")
+          .select("id, name, avatar_url, avatar_crop")
           .in("id", participantIds)
           .order("name"),
         supabase
@@ -431,6 +431,7 @@ export function ProgressList({
                 >
                   <Avatar
                     src={item.profile?.avatar_url}
+                    crop={item.profile?.avatar_crop}
                     name={item.profile?.name}
                     className="size-10"
                   />

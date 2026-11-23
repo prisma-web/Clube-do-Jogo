@@ -18,6 +18,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { apiFetch } from "@/lib/api-client";
 import { demoComments, demoProfiles } from "@/lib/demo-data";
 import type { ClubComment, CommentReaction, Game, Profile } from "@/lib/types";
 import { formatDateTime } from "@/lib/utils";
@@ -95,7 +96,7 @@ export function Timeline({ game }: { game: Game }) {
       const { data: profiles, error: profilesError } = userIds.length
         ? await supabase
             .from("profiles")
-            .select("id, name, avatar_url")
+            .select("id, name, avatar_url, avatar_crop")
             .in("id", userIds)
         : { data: [], error: null };
       if (profilesError) throw profilesError;
@@ -236,7 +237,7 @@ export function Timeline({ game }: { game: Game }) {
       if (saved) {
         await query.refresh();
         if (savedCommentId) {
-          void fetch("/api/push/comment", {
+          void apiFetch("/api/push/comment", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ commentId: savedCommentId }),
@@ -435,6 +436,7 @@ export function Timeline({ game }: { game: Game }) {
       >
         <Avatar
           src={comment.profile?.avatar_url}
+          crop={comment.profile?.avatar_crop}
           name={comment.profile?.name}
           className={`comment-avatar ${nested ? "size-8" : "size-9"}`}
         />
@@ -526,6 +528,7 @@ export function Timeline({ game }: { game: Game }) {
             <div className="flex items-start gap-3">
               <Avatar
                 src={profile?.avatar_url}
+                crop={profile?.avatar_crop}
                 name={profile?.name}
                 className="comment-avatar size-9"
               />
@@ -707,6 +710,7 @@ export function Timeline({ game }: { game: Game }) {
                   >
                     <Avatar
                       src={person.avatar_url}
+                      crop={person.avatar_crop}
                       name={person.name}
                       className="size-10"
                     />

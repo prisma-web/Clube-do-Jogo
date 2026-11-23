@@ -10,6 +10,64 @@ import { safeNext } from "@/lib/redirects";
 import Link from "@/components/app-link";
 import { Captcha } from "./captcha";
 
+const authMessagesByCode = new Map([
+  ["invalid_credentials", "E-mail ou senha incorretos."],
+  [
+    "email_not_confirmed",
+    "Confirme seu e-mail pelo link que enviamos antes de entrar.",
+  ],
+  ["user_already_exists", "Este e-mail já está cadastrado."],
+  ["email_exists", "Este e-mail já está cadastrado."],
+  ["weak_password", "A senha precisa ser mais forte."],
+  ["captcha_failed", "Confirme a verificação de segurança e tente novamente."],
+  [
+    "over_request_rate_limit",
+    "Muitas tentativas seguidas. Espere um minuto e tente de novo.",
+  ],
+  [
+    "over_email_send_rate_limit",
+    "Muitas tentativas seguidas. Espere um minuto e tente de novo.",
+  ],
+]);
+
+const authMessagesByProse: Array<[RegExp, string]> = [
+  [/invalid login|invalid credentials/i, "E-mail ou senha incorretos."],
+  [
+    /email not confirmed|not confirmed/i,
+    "Confirme seu e-mail pelo link que enviamos antes de entrar.",
+  ],
+  [/already registered|user already/i, "Este e-mail já está cadastrado."],
+  [/captcha/i, "Confirme a verificação de segurança e tente novamente."],
+  [
+    /rate limit|too many requests/i,
+    "Muitas tentativas seguidas. Espere um minuto e tente de novo.",
+  ],
+  [
+    /network|failed to fetch|connect/i,
+    "Não foi possível conectar. Tente novamente.",
+  ],
+];
+
+function errorField(error: unknown, name: string) {
+  if (!error || typeof error !== "object" || !(name in error)) return "";
+  const value = (error as Record<string, unknown>)[name];
+  return typeof value === "string" ? value : "";
+}
+
+/** Keys on Supabase's stable error code, keeping the prose match for older response shapes. */
+function authMessage(error: unknown, fallback: string) {
+  const mapped = authMessagesByCode.get(
+    errorField(error, "code") || errorField(error, "error_code"),
+  );
+  if (mapped) return mapped;
+  const message = errorField(error, "message");
+  if (/password/i.test(message) && /short|weak|length/i.test(message))
+    return "A senha precisa ser mais forte.";
+  for (const [pattern, sentence] of authMessagesByProse)
+    if (pattern.test(message)) return sentence;
+  return fallback;
+}
+
 export function AuthScreen({ loading = false }: { loading?: boolean }) {
   const supabase = createClient();
   const { runOperation } = useApp();
@@ -71,9 +129,12 @@ export function AuthScreen({ loading = false }: { loading?: boolean }) {
           "Cadastro feito! Abra o link que enviamos para o seu e-mail.",
         );
       }
-    } catch {
+    } catch (authError) {
       setError(
-        "Não foi possível autenticar. Confira seus dados e tente novamente.",
+        authMessage(
+          authError,
+          "Não foi possível autenticar. Confira seus dados e tente novamente.",
+        ),
       );
     } finally {
       setSubmitting(false);
@@ -118,8 +179,9 @@ export function AuthScreen({ loading = false }: { loading?: boolean }) {
               <Mail className="absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-zinc-600" />
               <input
                 type="email"
+                name="email"
                 aria-label="E-mail"
-                autoComplete="email"
+                autoComplete="username"
                 required
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
@@ -131,6 +193,7 @@ export function AuthScreen({ loading = false }: { loading?: boolean }) {
               <LockKeyhole className="absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-zinc-600" />
               <input
                 type="password"
+                name="password"
                 aria-label="Senha"
                 autoComplete={
                   mode === "signup" ? "new-password" : "current-password"

@@ -5,6 +5,7 @@ const authOrigin = new URL(
 const authSocket = authOrigin.replace(/^http/, "ws");
 
 const nextConfig: NextConfig = {
+  transpilePackages: ["@clube-do-jogo/domain", "@clube-do-jogo/data"],
   experimental: {
     webpackMemoryOptimizations:
       process.env.LOCAL_CATALOG_MVP === "true" ||

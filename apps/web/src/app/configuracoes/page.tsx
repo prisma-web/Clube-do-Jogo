@@ -19,6 +19,7 @@ import { formatMonth } from "@/lib/utils";
 import { useUrlTab } from "@/hooks/use-url-state";
 import { useRatingScale } from "@/hooks/use-rating-scale";
 import { openCurrentProductUpdate } from "@/components/product-update-dialog";
+import { GameCover } from "@/components/game-cover";
 
 const baseTabs = [
   { value: "preferences", label: "Preferências", Icon: SlidersHorizontal },
@@ -98,11 +99,13 @@ export default function SettingsPage() {
           >
             <SettingCard title="Clube">
               <div className="flex items-center gap-3">
-                <img
-                  src={activeCycle?.game?.image_url}
-                  alt=""
-                  className="h-20 w-14 rounded-xl object-cover"
-                />
+                {activeCycle?.game ? (
+                  <GameCover
+                    src={activeCycle.game.image_url ?? undefined}
+                    alt={`Capa de ${activeCycle.game.title}`}
+                    className="h-20 w-14 shrink-0 rounded-xl object-cover"
+                  />
+                ) : null}
                 <div className="min-w-0 flex-1">
                   <span className="text-[10px] font-black uppercase tracking-wider text-zinc-600">
                     {activeCycle

@@ -20,7 +20,7 @@ export function FavoriteGameCard({ game }: { game: Game }) {
         className="favorite-game-cover poster-card-cover relative block aspect-[264/374] overflow-hidden bg-zinc-900"
       >
         <GameCover
-          src={game.image_url}
+          src={game.image_url ?? undefined}
           alt={`Capa de ${game.title}`}
           className="size-full object-cover transition duration-500 group-hover:scale-[1.035]"
         />

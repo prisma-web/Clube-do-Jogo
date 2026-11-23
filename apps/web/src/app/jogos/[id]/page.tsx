@@ -42,6 +42,7 @@ import { useStaleQuery } from "@/hooks/use-stale-query";
 import { useApp } from "@/components/app-provider";
 import { Skeleton } from "@/components/ui/skeleton";
 import { GameGallery } from "@/components/game-gallery";
+import { GameMugshots } from "@/components/game-mugshots";
 import { GameCover } from "@/components/game-cover";
 import { RatingDisplay } from "@/components/rating-slider";
 import { GameActionButton } from "@/components/game-action-button";
@@ -159,7 +160,7 @@ export default function GamePage() {
       if (ids.length) {
         const response = await supabase
           .from("profiles")
-          .select("id, name, avatar_url")
+          .select("id, name, avatar_url, avatar_crop")
           .in("id", ids);
         if (response.error) throw response.error;
         profiles = response.data as Profile[];
@@ -447,7 +448,11 @@ export default function GamePage() {
   const trailer = youtubeEmbedUrl(game.trailer_url);
   const screenshots = game.screenshot_urls || [];
   const galleryImages = Array.from(
-    new Set([game.image_url, ...screenshots].filter(Boolean)),
+    new Set(
+      [game.image_url, ...screenshots].filter((url): url is string =>
+        Boolean(url),
+      ),
+    ),
   );
   const choiceCounts = {
     would_play: people.choiceProfiles.would_play.length,
@@ -642,6 +647,8 @@ export default function GamePage() {
           <GameGallery title={game.title} images={galleryImages} />
         </section>
       )}
+
+      {!isPreview && <GameMugshots gameId={game.id} title={game.title} />}
     </div>
   );
 
@@ -652,27 +659,29 @@ export default function GamePage() {
           <FloatingTrailer src={trailer} title={`Trailer de ${game.title}`} />
         ) : (
           <div className="game-detail-cover-fallback relative isolate aspect-video max-h-[34dvh] w-full overflow-hidden sm:max-h-none">
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute -inset-[10%]"
-            >
-              <img
-                key={game.image_url}
-                src={game.image_url}
-                alt=""
-                decoding="async"
-                className="size-full object-cover blur-[6px]"
-                onError={(event) => {
-                  event.currentTarget.style.visibility = "hidden";
-                }}
-              />
-            </div>
+            {game.image_url ? (
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute -inset-[10%]"
+              >
+                <img
+                  key={game.image_url}
+                  src={game.image_url}
+                  alt=""
+                  decoding="async"
+                  className="size-full object-cover blur-[6px]"
+                  onError={(event) => {
+                    event.currentTarget.style.visibility = "hidden";
+                  }}
+                />
+              </div>
+            ) : null}
             <div
               aria-hidden="true"
               className="game-detail-cover-shade pointer-events-none absolute inset-0 bg-[rgb(0_0_0/0.55)]"
             />
             <GameCover
-              src={game.image_url}
+              src={game.image_url ?? undefined}
               alt={`Capa de ${game.title}`}
               loading="eager"
               className="relative size-full object-contain"

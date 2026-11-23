@@ -43,3 +43,7 @@ export function getBrowserSiteUrl() {
     process.env.NODE_ENV === "production",
   );
 }
+
+export function getAuthRedirectUrl() {
+  return `${getBrowserSiteUrl()}/auth/callback`;
+}

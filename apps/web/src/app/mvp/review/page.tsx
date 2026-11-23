@@ -1,6 +1,7 @@
 import { readFile, stat } from "node:fs/promises";
 import { resolve } from "node:path";
 import { headers } from "next/headers";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { fileCatalogId } from "@/lib/file-catalog";
 import {
@@ -131,9 +132,9 @@ export default async function LocalReviewPage({
         </a>
         <nav aria-label="Navegação do catálogo">
           <a href={catalogHref}>Catálogo</a>
-          <a href="/mvp/review" aria-current="page">
+          <Link href="/mvp/review" aria-current="page">
             Refino LLM
-          </a>
+          </Link>
         </nav>
       </header>
       <main className={styles.main} id="review-content">

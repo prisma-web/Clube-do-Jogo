@@ -12,7 +12,7 @@ export function GameDialogPreview({
   return (
     <div className="game-dialog-preview flex min-w-0 items-center gap-3 border-b border-white/8 bg-white/[0.025] px-5 py-4">
       <GameCover
-        src={game.image_url}
+        src={game.image_url ?? undefined}
         alt={`Capa de ${game.title}`}
         className="h-20 w-15 shrink-0 rounded-xl object-cover shadow-lg"
       />

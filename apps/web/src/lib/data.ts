@@ -75,7 +75,7 @@ export async function fetchRankingData(
     if (participantIds.length) {
       const response = await supabase
         .from("profiles")
-        .select("id, name, avatar_url")
+        .select("id, name, avatar_url, avatar_crop")
         .in("id", participantIds);
       if (response.error) throw response.error;
       profiles = response.data as Profile[];
@@ -186,7 +186,7 @@ export async function fetchRankingData(
   if (participantIds.length) {
     const response = await supabase
       .from("profiles")
-      .select("id, name, avatar_url")
+      .select("id, name, avatar_url, avatar_crop")
       .in("id", participantIds);
     if (response.error) throw response.error;
     profiles = response.data as Profile[];
@@ -407,7 +407,7 @@ export async function fetchProfileWithGames(
   ] = await Promise.all([
     supabase
       .from("profiles")
-      .select("id,name,avatar_url,bio,created_at")
+      .select("id,name,avatar_url,avatar_crop,bio,created_at")
       .eq("id", profileId)
       .maybeSingle(),
     supabase

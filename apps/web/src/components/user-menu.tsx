@@ -18,6 +18,7 @@ export function UserMenu({ desktop = false }: { desktop?: boolean }) {
           >
             <Avatar
               src={profile?.avatar_url}
+              crop={profile?.avatar_crop}
               name={profile?.name}
               className="size-10 shrink-0"
             />
@@ -34,6 +35,7 @@ export function UserMenu({ desktop = false }: { desktop?: boolean }) {
           <button aria-label="Abrir menu da conta">
             <Avatar
               src={profile?.avatar_url}
+              crop={profile?.avatar_crop}
               name={profile?.name}
               className="size-9"
             />

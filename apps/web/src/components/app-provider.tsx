@@ -14,6 +14,7 @@ import type { User } from "@supabase/supabase-js";
 import { AnimatePresence, motion } from "motion/react";
 import { CheckCircle2, CircleAlert, LoaderCircle, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { apiFetch } from "@/lib/api-client";
 import {
   demoGames,
   demoMonths,
@@ -58,6 +59,11 @@ interface AppContextValue {
   setTheme: (theme: ThemeId) => void;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
+  updateProfile: (
+    patch: Partial<
+      Pick<Profile, "name" | "bio" | "avatar_url" | "avatar_crop">
+    >,
+  ) => Promise<boolean>;
   refreshClubState: () => Promise<void>;
   setClubGame: (
     game: Game,
@@ -342,7 +348,7 @@ function ScopedAppProvider({ children }: { children: React.ReactNode }) {
       const [{ data }, { data: roleData }] = await Promise.all([
         supabase
           .from("profiles")
-          .select("id,name,avatar_url,bio,created_at")
+          .select("id,name,avatar_url,avatar_crop,bio,created_at")
           .eq("id", userId)
           .maybeSingle(),
         Promise.resolve({
@@ -353,6 +359,33 @@ function ScopedAppProvider({ children }: { children: React.ReactNode }) {
       setRole(roleData?.role === "admin" ? "admin" : "member");
     },
     [supabase, club],
+  );
+
+  const updateProfile = useCallback(
+    async (
+      patch: Partial<
+        Pick<Profile, "name" | "bio" | "avatar_url" | "avatar_crop">
+      >,
+    ) => {
+      if (!user || !profile) return false;
+      const previous = profile;
+      const next = { ...profile, ...patch };
+      if (isDemo) {
+        setProfile(next);
+        return true;
+      }
+      return runOptimistic(
+        "Atualizando perfil…",
+        () => setProfile(next),
+        () => setProfile(previous),
+        () =>
+          supabase
+            .from("profiles")
+            .update({ ...patch, updated_at: new Date().toISOString() })
+            .eq("id", user.id),
+      );
+    },
+    [isDemo, profile, runOptimistic, supabase, user],
   );
 
   const fetchRewards = useCallback(
@@ -640,7 +673,21 @@ function ScopedAppProvider({ children }: { children: React.ReactNode }) {
           return result;
         },
       );
-      if (succeeded) await fetchClubState();
+      if (succeeded) {
+        await fetchClubState();
+        void apiFetch("/api/push/club-game", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ clubId, gameId: game.id, month: targetMonth }),
+        });
+        if (mode === "next" && active?.month) {
+          void apiFetch("/api/push/rewards", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ clubId, clubMonth: active.month }),
+          });
+        }
+      }
       return { succeeded, undoEventId: rpcUndoEventId };
     },
     [
@@ -887,6 +934,7 @@ function ScopedAppProvider({ children }: { children: React.ReactNode }) {
       refreshProfile: async () => {
         if (user) await fetchProfile(user.id);
       },
+      updateProfile,
     }),
     [
       authLoading,
@@ -912,6 +960,7 @@ function ScopedAppProvider({ children }: { children: React.ReactNode }) {
       theme,
       undoClubGameChange,
       unlockedThemeIds,
+      updateProfile,
       user,
     ],
   );

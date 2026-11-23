@@ -4,6 +4,7 @@ import { useClub } from "@/components/club-provider";
 import { useMemo } from "react";
 import Link from "@/components/app-link";
 import * as Tabs from "@radix-ui/react-tabs";
+import { gameCoverUrl } from "@clube-do-jogo/domain";
 import {
   CalendarClock,
   Crown,
@@ -76,7 +77,7 @@ export default function GameOfMonthPage() {
           aria-hidden="true"
         >
           <img
-            src={game.image_url}
+            src={gameCoverUrl(game.image_url)}
             alt=""
             className="size-full object-cover opacity-100 blur-sm brightness-[.64] saturate-[1.5]"
           />
@@ -100,7 +101,7 @@ export default function GameOfMonthPage() {
           >
             <div className="game-month-cover mx-auto aspect-[3/4] overflow-hidden rounded-2xl border border-white/15 bg-zinc-900 shadow-2xl shadow-black/70 transition duration-300 group-hover:-translate-y-1">
               <img
-                src={game.image_url}
+                src={gameCoverUrl(game.image_url)}
                 alt={`Capa de ${game.title}`}
                 className="size-full object-cover"
               />

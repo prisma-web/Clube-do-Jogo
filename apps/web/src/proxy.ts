@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { rateLimit } from "@/lib/rate-limit";
+import { createBearerClient } from "@/lib/supabase/bearer";
 export async function proxy(request: NextRequest) {
   if (
     process.env.NODE_ENV === "development" &&
@@ -55,22 +56,30 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(new URL("/jogos", request.url));
   }
   let response = NextResponse.next({ request });
-  const db = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL || "https://placeholder.supabase.co",
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "placeholder-key",
-    {
-      cookies: {
-        getAll: () => request.cookies.getAll(),
-        setAll(values) {
-          values.forEach(({ name, value }) => request.cookies.set(name, value));
-          response = NextResponse.next({ request });
-          values.forEach(({ name, value, options }) =>
-            response.cookies.set(name, value, options),
-          );
-        },
-      },
-    },
-  );
+  const supabaseUrl =
+    process.env.NEXT_PUBLIC_SUPABASE_URL || "https://placeholder.supabase.co";
+  const supabaseKey =
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "placeholder-key";
+  // Native clients authenticate API calls with the Supabase access token instead of cookies.
+  const authorization = request.headers.get("authorization");
+  const db =
+    authorization?.startsWith("Bearer ") &&
+    request.nextUrl.pathname.startsWith("/api/")
+      ? createBearerClient(supabaseUrl, supabaseKey, authorization)
+      : createServerClient(supabaseUrl, supabaseKey, {
+          cookies: {
+            getAll: () => request.cookies.getAll(),
+            setAll(values) {
+              values.forEach(({ name, value }) =>
+                request.cookies.set(name, value),
+              );
+              response = NextResponse.next({ request });
+              values.forEach(({ name, value, options }) =>
+                response.cookies.set(name, value, options),
+              );
+            },
+          },
+        });
   if (["/ranking", "/jogo-do-mes", "/admin"].includes(request.nextUrl.pathname))
     return NextResponse.redirect(new URL("/clubes", request.url));
   if (
@@ -88,6 +97,8 @@ export async function proxy(request: NextRequest) {
     isApi &&
     path !== "/api/health" &&
     path !== "/api/billing/webhook" &&
+    // The push worker is called by the scheduler and checks CRON_SECRET itself.
+    path !== "/api/push/worker" &&
     !(path.startsWith("/api/invites/") && request.method === "GET")
   ) {
     const {
@@ -105,8 +116,11 @@ export async function proxy(request: NextRequest) {
         },
         { status: 403 },
       );
-    const { data: aal, error } =
-      await db.auth.mfa.getAuthenticatorAssuranceLevel();
+    // session_assured already enforces aal2 for accounts with a verified factor; the
+    // client-side check below needs a cookie session, which bearer callers do not have.
+    const { data: aal, error } = authorization?.startsWith("Bearer ")
+      ? { data: null, error: null }
+      : await db.auth.mfa.getAuthenticatorAssuranceLevel();
     if (error || (aal?.nextLevel === "aal2" && aal.currentLevel !== "aal2"))
       return NextResponse.json(
         { error: "Verifique seu autenticador." },

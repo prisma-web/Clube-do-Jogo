@@ -29,6 +29,7 @@ import { CosmicBackdrop } from "./cosmic-backdrop";
 import { CosmicInteractionSounds } from "./cosmic-interaction-sounds";
 import { useClub } from "./club-provider";
 import { ClubSwitcher } from "./club-switcher";
+import { QuickVotingDeck } from "./quick-voting-deck";
 
 const navigation: Array<{
   href: string;
@@ -350,6 +351,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <CosmicBackdrop />
       <CosmicAmbienceController />
       <CosmicInteractionSounds />
+      <QuickVotingDeck />
       <div
         className="theme-pattern pointer-events-none fixed inset-0 z-0"
         aria-hidden="true"

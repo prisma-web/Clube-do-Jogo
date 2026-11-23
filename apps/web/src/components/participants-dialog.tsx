@@ -34,6 +34,7 @@ function PeopleList({ people, empty }: { people: Profile[]; empty: string }) {
         >
           <Avatar
             src={person.avatar_url}
+            crop={person.avatar_crop}
             name={person.name}
             className="participant-person-avatar size-11"
           />

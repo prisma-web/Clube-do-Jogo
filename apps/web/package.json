@@ -11,6 +11,8 @@
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1127.0",
+    "@clube-do-jogo/data": "0.1.0",
+    "@clube-do-jogo/domain": "0.1.0",
     "@clube/catalog-contracts": "*",
     "@formkit/auto-animate": "^0.10.0",
     "@radix-ui/react-dialog": "^1.1.20",

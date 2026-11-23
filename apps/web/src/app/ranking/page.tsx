@@ -21,7 +21,9 @@ import {
   ThumbsUp,
   Trophy,
 } from "lucide-react";
+import { gameCoverUrl } from "@clube-do-jogo/domain";
 import { createClient } from "@/lib/supabase/client";
+import { apiFetch } from "@/lib/api-client";
 import { fetchRankingData } from "@/lib/data";
 import {
   ACTIVE_RANKING_FORMULA,
@@ -130,6 +132,10 @@ function PreferenceButtons({
       })}
     </div>
   );
+}
+
+function leaderOf(items: readonly RankingItem[]) {
+  return [...items].sort(compareRankingItems)[0]?.game.id || null;
 }
 
 function emptyChoiceProfiles(): Record<VoteChoice, VoteParticipant[]> {
@@ -265,6 +271,25 @@ export default function RankingPage() {
   }, [filteredRanking, rankingPlacements, rankingView]);
   const visibleGroups = showAll ? rankingGroups : rankingGroups.slice(0, 10);
 
+  function notifyRankingLeader(
+    previousLeaderId: string | null,
+    leaderId: string | null,
+  ) {
+    void apiFetch("/api/push/ranking-leader", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ clubId, voteMonth, previousLeaderId, leaderId }),
+    }).catch(() => {});
+  }
+
+  function notifyVotingThreshold(gameId: string) {
+    void apiFetch("/api/push/voting-threshold", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ clubId, action: "vote-saved", voteMonth, gameId }),
+    }).catch(() => {});
+  }
+
   function changedItem(
     item: RankingItem,
     choice: VoteChoice | null,
@@ -338,31 +363,35 @@ export default function RankingPage() {
       return;
     }
     const request = choice
-      ? supabase
-          .from("votes")
-          .upsert(
-            {
-              user_id: user!.id,
-              game_id: item.game.id,
-              vote_month: voteMonth,
-              choice,
-              reason: choice === "would_not_play" ? reason : null,
-              reason_text: choice === "would_not_play" ? reasonText : null,
-            },
-            { onConflict: "user_id,game_id,vote_month" },
-          )
+      ? supabase.from("votes").upsert(
+          {
+            user_id: user!.id,
+            game_id: item.game.id,
+            vote_month: voteMonth,
+            choice,
+            reason: choice === "would_not_play" ? reason : null,
+            reason_text: choice === "would_not_play" ? reasonText : null,
+          },
+          { onConflict: "user_id,game_id,vote_month" },
+        )
       : supabase
           .from("votes")
           .delete()
           .eq("user_id", user!.id)
           .eq("game_id", item.game.id)
           .eq("vote_month", voteMonth);
-    await runOptimistic(
+    const saved = await runOptimistic(
       choice ? "Salvando escolha…" : "Removendo escolha…",
       () => rankingQuery.setData(next),
       () => rankingQuery.setData(previous),
       () => request,
     );
+    if (saved) {
+      notifyRankingLeader(leaderOf(previous), leaderOf(next));
+      // Only a new vote can add a game to the pool. A changed vote keeps its
+      // created_at, so the route would still see this user as the first voter.
+      if (choice && !item.myChoice) notifyVotingThreshold(item.game.id);
+    }
   }
 
   async function searchGames(event: React.FormEvent) {
@@ -382,7 +411,7 @@ export default function RankingPage() {
       return;
     }
     try {
-      const response = await fetch(
+      const response = await apiFetch(
         `/api/search?q=${encodeURIComponent(searchQuery)}`,
       );
       const payload = await response.json();
@@ -453,25 +482,27 @@ export default function RankingPage() {
       rankingQuery.setData(next);
       return;
     }
-    await runOptimistic(
+    const saved = await runOptimistic(
       "Salvando escolha…",
       () => rankingQuery.setData(next),
       () => rankingQuery.setData(ranking),
       () =>
-        supabase
-          .from("votes")
-          .upsert(
-            {
-              user_id: user!.id,
-              game_id: game.id,
-              vote_month: voteMonth,
-              choice,
-              reason: choice === "would_not_play" ? reason : null,
-              reason_text: choice === "would_not_play" ? reasonText : null,
-            },
-            { onConflict: "user_id,game_id,vote_month" },
-          ),
+        supabase.from("votes").upsert(
+          {
+            user_id: user!.id,
+            game_id: game.id,
+            vote_month: voteMonth,
+            choice,
+            reason: choice === "would_not_play" ? reason : null,
+            reason_text: choice === "would_not_play" ? reasonText : null,
+          },
+          { onConflict: "user_id,game_id,vote_month" },
+        ),
     );
+    if (saved) {
+      notifyRankingLeader(leaderOf(ranking), leaderOf(next));
+      notifyVotingThreshold(game.id);
+    }
   }
 
   function choose(item: RankingItem, choice: VoteChoice) {
@@ -590,7 +621,7 @@ export default function RankingPage() {
                       >
                         <div className="mb-3 flex min-w-0 items-center gap-3">
                           <img
-                            src={game.image_url}
+                            src={gameCoverUrl(game.image_url)}
                             alt=""
                             className="h-16 w-12 shrink-0 rounded-lg object-cover"
                           />
@@ -767,7 +798,7 @@ export default function RankingPage() {
                         className="h-[112px] w-[82px] shrink-0 overflow-hidden rounded-xl bg-zinc-900"
                       >
                         <img
-                          src={item.game.image_url}
+                          src={gameCoverUrl(item.game.image_url)}
                           alt={`Capa de ${item.game.title}`}
                           className="size-full object-cover"
                         />

@@ -43,7 +43,7 @@ export function DiscoverGameCard({
       <div className="discover-poster poster-card-cover relative aspect-[264/374] overflow-hidden bg-zinc-900">
         <Link href={`/jogos/${game.id}`} className="block size-full">
           <GameCover
-            src={game.image_url}
+            src={game.image_url ?? undefined}
             alt={`Capa de ${game.title}`}
             className="size-full object-cover transition duration-500 group-hover:scale-[1.035]"
           />

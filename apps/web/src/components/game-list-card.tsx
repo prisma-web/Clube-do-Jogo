@@ -21,7 +21,7 @@ export function GameListCard({
         className="relative h-[92px] w-[69px] shrink-0 overflow-hidden rounded-xl bg-zinc-900"
       >
         <GameCover
-          src={game.image_url}
+          src={game.image_url ?? undefined}
           alt={`Capa de ${game.title}`}
           className="size-full object-cover transition duration-300 group-hover:scale-105"
         />

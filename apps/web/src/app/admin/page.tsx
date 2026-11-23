@@ -39,7 +39,7 @@ export default function AdminAccessPanel() {
       ] = await Promise.all([
         supabase
           .from("profiles")
-          .select("id, name, email, avatar_url, bio, created_at")
+          .select("id, name, email, avatar_url, avatar_crop, bio, created_at")
           .order("name"),
         supabase.from("user_roles").select("user_id, role"),
       ]);
@@ -156,6 +156,7 @@ export default function AdminAccessPanel() {
               >
                 <Avatar
                   src={person.avatar_url}
+                  crop={person.avatar_crop}
                   name={person.name}
                   className="size-11"
                 />
@@ -226,6 +227,7 @@ export default function AdminAccessPanel() {
               <div className="flex items-center gap-3 rounded-2xl border border-white/8 bg-white/[0.03] p-3">
                 <Avatar
                   src={target.avatar_url}
+                  crop={target.avatar_crop}
                   name={target.name}
                   className="size-11"
                 />

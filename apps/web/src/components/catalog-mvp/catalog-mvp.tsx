@@ -356,10 +356,12 @@ export function CatalogMvp({ view, gameId }: { view: View; gameId?: string }) {
   const state = useLocalLibrary();
   const [games, setGames] = useState<LocalGame[]>([]);
   const [stats, setStats] = useState<CollectionStats | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
-  const [query, setQuery] = useState("");
+  // Each request is identified by its inputs; loading/error are derived from the last settled one,
+  // so starting a new request needs no synchronous state reset inside the effect.
+  const requestKey = `${view}:${gameId ?? ""}:${attempt}`;
+  const [settled, setSettled] = useState<{ key: string; error: string } | null>(null);
+    const [query, setQuery] = useState("");
   const [platform, setPlatform] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [visible, setVisible] = useState(24);
@@ -368,8 +370,8 @@ export function CatalogMvp({ view, gameId }: { view: View; gameId?: string }) {
   useEffect(() => {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 20_000);
-    setLoading(true);
-    setError("");
+    let cancelled = false;
+    let failure = "";
     const endpoint =
       view === "game"
         ? `/api/local-catalog/${encodeURIComponent(gameId || "")}`
@@ -393,25 +395,25 @@ export function CatalogMvp({ view, gameId }: { view: View; gameId?: string }) {
       })
       .catch((reason: unknown) => {
         if (!controller.signal.aborted)
-          setError(
+          failure =
             reason instanceof Error
               ? reason.message
-              : "Não foi possível abrir o catálogo.",
-          );
+              : "Não foi possível abrir o catálogo.";
         else if (!cancelled)
-          setError("A consulta demorou mais que o esperado. Tente novamente.");
+          failure = "A consulta demorou mais que o esperado. Tente novamente.";
       })
       .finally(() => {
         clearTimeout(timeout);
-        if (!cancelled) setLoading(false);
+        if (!cancelled) setSettled({ key: requestKey, error: failure });
       });
-    let cancelled = false;
     return () => {
       cancelled = true;
       clearTimeout(timeout);
       controller.abort();
     };
-  }, [view, gameId, attempt]);
+  }, [view, gameId, requestKey]);
+  const loading = settled?.key !== requestKey;
+  const error = loading ? "" : (settled?.error ?? "");
 
   const platforms = useMemo(
     () =>

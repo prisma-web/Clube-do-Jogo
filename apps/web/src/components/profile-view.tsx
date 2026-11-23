@@ -37,7 +37,7 @@ export function ProfileView({
 }) {
   const { clubId } = useClub();
   const supabase = useMemo(() => createClient(clubId), [clubId]);
-  const { isDemo, refreshProfile, runOptimistic } = useApp();
+  const { isDemo, refreshProfile, updateProfile } = useApp();
   const query = useStaleQuery(
     `profile-games:${profileId}`,
     () => fetchProfileWithGames(supabase, profileId, isDemo),
@@ -84,23 +84,21 @@ export function ProfileView({
   async function saveProfile() {
     if (!data?.profile) return;
     setSaving(true);
+    const avatarUrl = avatar.trim() || null;
     const patch = {
       name: name.trim() || data.profile.name || "Membro",
       bio: bio.trim() || null,
-      avatar_url: avatar.trim() || null,
-      updated_at: new Date().toISOString(),
+      avatar_url: avatarUrl,
+      // A new image starts centered; the saved framing only applies to the image it was made for.
+      avatar_crop:
+        avatarUrl === data.profile.avatar_url
+          ? (data.profile.avatar_crop ?? null)
+          : null,
     };
     const next = { ...data, profile: { ...data.profile, ...patch } };
-    let saved = true;
-    if (isDemo) query.setData(next);
-    else
-      saved = await runOptimistic(
-        "Atualizando perfil…",
-        () => query.setData(next),
-        () => query.setData(data),
-        () => supabase.from("profiles").update(patch).eq("id", profileId),
-      );
+    const saved = await updateProfile(patch);
     if (saved) {
+      query.setData(next);
       await refreshProfile();
       editDialog.close();
     }
@@ -179,6 +177,11 @@ export function ProfileView({
                   <div className="flex items-center gap-3">
                     <Avatar
                       src={avatar || null}
+                      crop={
+                        avatar.trim() === person.avatar_url
+                          ? person.avatar_crop
+                          : null
+                      }
                       name={name}
                       className="size-12 shrink-0"
                     />
@@ -218,6 +221,7 @@ export function ProfileView({
         <div className="profile-avatar-wrap relative mx-auto w-fit p-2">
           <Avatar
             src={person.avatar_url}
+            crop={person.avatar_crop}
             name={person.name}
             className="size-24 border-2 border-violet-400/25 text-xl shadow-xl"
           />

@@ -175,7 +175,7 @@ para limitar tráfego; o iframe aparecer corretamente não comprova playback.
   Método, evidências e seed: [fila de 10 mil](../scripts/catalog-priority/README.md).
 - GTA V e God of War (2018) tinham QIDs redirecionados: foram canonicalizados mantendo os UUIDs
   originais, com evidência e arquivo de duplicata em `mergedGames`. Jogos homônimos/remakes
-  continuam separados. A migration `20260922010000_game_title_identity.sql` remove somente a
+  continuam separados. A migration `20261125010000_game_title_identity.sql` remove somente a
   unicidade de título, mantendo linhas, UUIDs e FKs; aplicada apenas no banco local.
 - Sinopses novas vêm da loja, página oficial correspondente ou extrato da Wikipedia. Proveniência
   e licença declarada são preservadas; a ficha local exibe créditos quando disponíveis. Imagens

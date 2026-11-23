@@ -115,6 +115,41 @@ function demoDiscover(
   return games.map((game) => ({ game }));
 }
 
+type DiscoverPage = { items: DiscoverItem[]; hasMore: boolean };
+
+/** Tells the member why discovery failed instead of a parser error or a generic sentence. */
+async function readDiscoverPage(
+  params: URLSearchParams,
+  fallback: string,
+): Promise<DiscoverPage> {
+  let response: Response;
+  try {
+    response = await fetch(`/api/discover?${params}`);
+  } catch {
+    throw new Error(
+      "Não foi possível conectar. Verifique sua internet e tente novamente.",
+    );
+  }
+  let payload: unknown = null;
+  try {
+    payload = await response.json();
+  } catch {
+    payload = null;
+  }
+  if (response.status === 401)
+    throw new Error("Sua sessão expirou. Entre novamente para continuar.");
+  if (!response.ok) {
+    const reason =
+      payload && typeof payload === "object" && "error" in payload
+        ? (payload as { error?: unknown }).error
+        : null;
+    throw new Error(typeof reason === "string" && reason ? reason : fallback);
+  }
+  if (!payload || typeof payload !== "object" || !("items" in payload))
+    throw new Error(fallback);
+  return payload as DiscoverPage;
+}
+
 export default function AllGamesPage() {
   const { clubId } = useClub();
   const supabase = useMemo(() => createClient(clubId), [clubId]);
@@ -156,11 +191,7 @@ export default function AllGamesPage() {
       limit: "24",
       club_id: clubId || "",
     });
-    const response = await fetch(`/api/discover?${params}`);
-    const payload = await response.json();
-    if (!response.ok)
-      throw new Error(payload.error || "Não foi possível carregar os jogos.");
-    return payload as { items: DiscoverItem[]; hasMore: boolean };
+    return readDiscoverPage(params, "Não foi possível carregar os jogos.");
   });
   const library = useStaleQuery(
     `discover-library:${user?.id}:${voteMonth}`,
@@ -205,12 +236,10 @@ export default function AllGamesPage() {
         offset: String(items.length),
         club_id: clubId || "",
       });
-      const response = await fetch(`/api/discover?${params}`);
-      const payload = await response.json();
-      if (!response.ok)
-        throw new Error(
-          payload.error || "Não foi possível carregar mais jogos.",
-        );
+      const payload = await readDiscoverPage(
+        params,
+        "Não foi possível carregar mais jogos.",
+      );
       setPagination({
         key: queryKey,
         items: [...extra, ...payload.items],

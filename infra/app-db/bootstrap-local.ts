@@ -26,6 +26,10 @@ try {
     "migration_preferences_favorites.sql",
     "migration_rewards.sql",
     "migration_push_notifications.sql",
+    // Applied by hand in production alongside the master-era supabase migrations.
+    "migration_push_notification_events.sql",
+    "migration_avatar_crop.sql",
+    "migration_user_platforms_visibility.sql",
   ];
   const migrations = (
     await readdir(new URL("../../supabase/migrations/", import.meta.url))
