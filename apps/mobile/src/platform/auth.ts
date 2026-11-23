@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { assuranceFromLevels } from '@clube-do-jogo/data';
 
 export type AuthCallbackClient = { auth: Pick<SupabaseClient['auth'], 'exchangeCodeForSession'> };
 export type AuthSignOutClient = { auth: Pick<SupabaseClient['auth'], 'signOut'> };
@@ -83,6 +84,5 @@ export type AssuranceClient = { auth: { mfa: Pick<SupabaseClient['auth']['mfa'],
 export async function mobileSessionAssured(client: AssuranceClient | null): Promise<boolean> {
   if (!client) return false;
   const { data, error } = await client.auth.mfa.getAuthenticatorAssuranceLevel();
-  if (error || !data?.currentLevel) return false;
-  return data.nextLevel !== 'aal2' || data.currentLevel === 'aal2';
+  return !error && assuranceFromLevels(data) === 'assured';
 }

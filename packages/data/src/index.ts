@@ -7,6 +7,7 @@ export * from './clubs';
 export * from './demo';
 export * from './errors';
 export * from './media';
+export * from './mfa';
 export * from './notes';
 export * from './profiles';
 export * from './rewards';

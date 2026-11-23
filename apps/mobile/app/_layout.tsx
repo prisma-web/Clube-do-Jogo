@@ -19,6 +19,7 @@ import {
   decideRootNavigation,
   DEFAULT_APP_ROUTE,
   AUTHENTICATED_INTENT_NAVIGATION_OPTIONS,
+  MFA_ROUTE,
   peekNavIntent,
 } from '@/lib/nav-intent';
 import { ThemeBackdrop, ThemeSceneProvider } from '@/features/themes';
@@ -43,7 +44,8 @@ export default function RootLayout() {
 }
 
 function RootNavigator() {
-  const { ready, userId } = useApp();
+  const { ready, userId, mfaChallenge } = useApp();
+  const mfaPending = Boolean(mfaChallenge);
   const theme = useNativeTheme();
   const router = useRouter();
   const pathname = usePathname();
@@ -56,16 +58,20 @@ function RootNavigator() {
       settledUserId: settledUserId.current,
       pathname,
       pendingIntent: peekNavIntent(),
+      mfaPending,
     });
-    if (ready) settledUserId.current = userId;
+    // A session waiting on the code is not settled: once verified it opens the intent or home.
+    if (ready && !mfaPending) settledUserId.current = userId;
     if (action.type === 'clear-intent') clearNavIntent();
     else if (action.type === 'open-intent') {
       consumeNavIntent();
       router.replace(action.intent, AUTHENTICATED_INTENT_NAVIGATION_OPTIONS);
     } else if (action.type === 'open-home') {
       router.replace(DEFAULT_APP_ROUTE);
+    } else if (action.type === 'open-verify') {
+      router.replace(MFA_ROUTE);
     }
-  }, [pathname, ready, router, userId]);
+  }, [mfaPending, pathname, ready, router, userId]);
 
   const scenic = theme.scene !== 'none';
   const navigationTheme = useMemo(() => {
@@ -97,8 +103,11 @@ function RootNavigator() {
         >
           <Stack.Screen name="index" />
           <Stack.Screen name="auth/callback" />
-          <Stack.Protected guard={ready && !userId}>
+          <Stack.Protected guard={ready && !userId && !mfaPending}>
             <Stack.Screen name="(auth)" />
+          </Stack.Protected>
+          <Stack.Protected guard={ready && mfaPending}>
+            <Stack.Screen name="verificar" options={{ gestureEnabled: false }} />
           </Stack.Protected>
           <Stack.Protected guard={ready && Boolean(userId)}>
             <Stack.Screen name="(app)" />

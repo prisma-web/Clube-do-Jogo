@@ -27,7 +27,11 @@ export type PushNotificationsValue = PushNotificationsSnapshot & {
 const PushNotificationsContext = React.createContext<PushNotificationsValue | null>(null);
 
 export function NotificationBridge({ children }: { children: React.ReactNode }): React.ReactElement {
-  const { ready, userId, isDemo, sessionEpoch, dataClient, clubs, clubId, selectClub } = useAppInternal();
+  const { ready, userId, mfaChallenge, isDemo, sessionEpoch, dataClient, clubs, clubId, selectClub } = useAppInternal();
+  // While the two-step code is due the account is not loaded (userId is null): a tapped
+  // notification waits for it as for a session still loading, instead of being dropped.
+  const boundaryReady = ready && !mfaChallenge;
+  const boundaryUserId = userId ?? mfaChallenge?.userId ?? null;
   const router = useRouter();
   const adapter = useMemo(() => createExpoNotificationsAdapter(), []);
   const controller = useMemo<PushController>(() => {
@@ -42,11 +46,11 @@ export function NotificationBridge({ children }: { children: React.ReactNode }):
   const navigation = useMemo(() => new PushNavigationCoordinator(), []);
   const snapshot = useSyncExternalStore(controller.subscribe, controller.getSnapshot, controller.getSnapshot);
   const [responseVersion, responseCaptured] = React.useReducer(value => value + 1, 0);
-  const currentBoundaryRef = useRef({ ready, userId, epoch: sessionEpoch, isDemo });
+  const currentBoundaryRef = useRef({ ready: boundaryReady, userId: boundaryUserId, epoch: sessionEpoch, isDemo });
 
   useLayoutEffect(() => {
-    currentBoundaryRef.current = { ready, userId, epoch: sessionEpoch, isDemo };
-  }, [isDemo, ready, sessionEpoch, userId]);
+    currentBoundaryRef.current = { ready: boundaryReady, userId: boundaryUserId, epoch: sessionEpoch, isDemo };
+  }, [boundaryReady, boundaryUserId, isDemo, sessionEpoch]);
 
   useEffect(() => {
     let disposed = false;
@@ -113,7 +117,7 @@ export function NotificationBridge({ children }: { children: React.ReactNode }):
       if (!navigation.consume(resolution, currentBoundaryRef.current)) return;
       router.push(DEFAULT_APP_ROUTE);
     });
-  }, [clubId, clubs, dataClient, isDemo, navigation, ready, responseVersion, router, selectClub, sessionEpoch, userId]);
+  }, [boundaryReady, boundaryUserId, clubId, clubs, dataClient, isDemo, navigation, responseVersion, router, selectClub, sessionEpoch, userId]);
 
   const requestPermission = useCallback(
     () => isDemo ? Promise.resolve() : controller.requestPermission(),

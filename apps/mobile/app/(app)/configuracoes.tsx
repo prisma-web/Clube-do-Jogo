@@ -10,6 +10,7 @@ import { AppearanceSettings } from '@/features/settings';
 import { ReceivedRewards } from '@/features/rewards';
 import { NotificationSettings } from '@/features/notifications';
 import { ClubSwitcher } from '@/features/clubs';
+import { TwoFactorSettings } from '@/features/security';
 
 export default function SettingsScreen() {
   const { profile, userId, isDemo, isAdmin, clubId, signOut } = useApp();
@@ -44,6 +45,8 @@ export default function SettingsScreen() {
       <AppearanceSettings />
 
       <NotificationSettings />
+
+      <TwoFactorSettings />
 
       <ReceivedRewards />
 

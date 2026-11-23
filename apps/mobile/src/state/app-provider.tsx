@@ -9,6 +9,7 @@ import {
   chooseActiveClub,
   createDataClient,
   readClubMemberships,
+  readSessionAssurance,
   type ClubMembership,
   type ClubRole,
   type CycleState,
@@ -25,15 +26,23 @@ import {
   nativeStorage,
   signOutCurrentDevice,
 } from '@/platform';
-import { createInitialSessionGate, shouldHydrateAuthSession } from './auth-lifecycle';
+import { createInitialSessionGate, shouldHydrateAuthSession, type AuthSessionSnapshot } from './auth-lifecycle';
 import { clearPushSession, preparePushSignOut } from './push-session';
 import { publishIdentity } from './identity-scope';
 import { authMessage } from './auth-messages';
 import { activeClubStorageKey, resolveCycleSelection, selectedMonthStorageKey } from './club-session';
 
+/** A password-only session of an account with a verified factor: the code is due before anything loads. */
+export interface MfaChallenge {
+  userId: string;
+  email: string | null;
+}
+
 interface SessionState {
   ready: boolean;
+  /** Null until the session is assured: while the two-step code is due, `mfaChallenge` holds the account. */
   userId: string | null;
+  mfaChallenge: MfaChallenge | null;
   profile: Profile | null;
   isDemo: boolean;
   /** Owner or admin of the active club. */
@@ -64,17 +73,28 @@ interface AppContextValue extends SessionState {
   signOut(): Promise<void>;
   enterDemo(): Promise<void>;
   refresh(options?: { selectedMonth?: string }): Promise<void>;
+  /** Re-reads the stored session (after the two-step code): an assured one loads the account. */
+  recheckSession(): void;
 }
 
 const NO_CYCLES: CycleState = { cycles: [], months: [], activeMonth: '' };
 
 const AppContext = React.createContext<AppContextValue | null>(null);
 
+function authSnapshot(state: SessionState): AuthSessionSnapshot {
+  return { ready: state.ready, userId: state.userId, isDemo: state.isDemo, mfaUserId: state.mfaChallenge?.userId ?? null };
+}
+
+function mfaChallengeOf(session: Session): MfaChallenge {
+  return { userId: session.user.id, email: session.user.email ?? null };
+}
+
 function initialState(): SessionState {
   const month = monthKey();
   return {
     ready: false,
     userId: null,
+    mfaChallenge: null,
     profile: null,
     isDemo: false,
     isAdmin: false,
@@ -120,6 +140,7 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
   const sessionEpochRef = useRef(0);
   const generationRef = useRef(0);
   const stateRef = useRef(state);
+  const recheckRef = useRef<() => void>(() => undefined);
   const supabase = getMobileSupabaseClient();
   stateRef.current = state;
 
@@ -184,8 +205,13 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
     }
     const stopRefresh = bindSupabaseAppState(supabase);
     let mounted = true;
+    let hydrateRequest = 0;
     const hydrate = async (session: Session | null) => {
-      if (!shouldHydrateAuthSession(session?.user.id || null, stateRef.current)) return;
+      const request = ++hydrateRequest;
+      // Read before anything loads: an account with a verified factor needs aal2 (session_assured()).
+      const mfaPending = session ? (await readSessionAssurance(supabase, session)) === 'mfa-required' : false;
+      if (!mounted || request !== hydrateRequest) return;
+      if (!shouldHydrateAuthSession(session?.user.id || null, authSnapshot(stateRef.current), mfaPending)) return;
       const generation = ++generationRef.current;
       void queryClient.cancelQueries();
       queryClient.clear();
@@ -200,10 +226,21 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
         }));
         return;
       }
+      if (mfaPending) {
+        // Nothing of the account loads (clubs, push, rewards): userId stays null until the code.
+        if (mounted) setState(current => ({
+          ...initialState(),
+          ready: true,
+          selectedMonth: current.selectedMonth,
+          mfaChallenge: mfaChallengeOf(session),
+        }));
+        return;
+      }
       if (mounted) setState(current => ({
         ...current,
         ready: false,
         userId: session.user.id,
+        mfaChallenge: null,
         profile: null,
         isDemo: false,
         isAdmin: false,
@@ -218,6 +255,7 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
         setState({
           ready: true,
           userId: session.user.id,
+          mfaChallenge: null,
           isDemo: false,
           error: null,
           ...loaded,
@@ -235,6 +273,11 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
         pendingHydration = null;
         void hydrate(session);
       }, 0);
+    };
+    recheckRef.current = () => {
+      void supabase.auth.getSession()
+        .then(({ data, error }) => { if (!error) scheduleHydrate(data.session); })
+        .catch(() => undefined);
     };
     const listener = supabase.auth.onAuthStateChange((_event, session) => {
       initialSessionGate.observeAuthEvent();
@@ -256,6 +299,7 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
       if (pendingHydration !== null) clearTimeout(pendingHydration);
       generationRef.current += 1;
       listener.data.subscription.unsubscribe();
+      recheckRef.current = () => undefined;
       stopRefresh();
     };
   }, [loadClubSession, queryClient, supabase]);
@@ -362,6 +406,7 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
     setState({
       ready: true,
       userId: 'demo-user',
+      mfaChallenge: null,
       profile,
       isDemo: true,
       isAdmin: true,
@@ -408,6 +453,15 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
       resetSessionBoundary();
       return;
     }
+    if (stateRef.current.mfaChallenge) return;
+    if ((await readSessionAssurance(supabase, data.session)) === 'mfa-required') {
+      // A factor was verified elsewhere since this session started: the code is due here too.
+      const session = data.session;
+      generationRef.current += 1;
+      bumpSessionEpoch();
+      setState(current => ({ ...initialState(), ready: true, selectedMonth: current.selectedMonth, mfaChallenge: mfaChallengeOf(session) }));
+      return;
+    }
     const generation = generationRef.current;
     const refreshedUserId = data.session.user.id;
     const currentClubId = stateRef.current.clubId;
@@ -429,6 +483,7 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
   }, [bumpSessionEpoch, dataClientFor, loadClubSession, resetSessionBoundary, supabase]);
 
   const isSessionCurrent = useCallback((epoch: number) => sessionEpochRef.current === epoch, []);
+  const recheckSession = useCallback(() => recheckRef.current(), []);
 
   const value = useMemo<AppContextValue>(() => ({
     ...state,
@@ -445,7 +500,8 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
     signOut,
     enterDemo,
     refresh,
-  }), [dataClient, enterDemo, isSessionCurrent, queryClient, refresh, selectClub, sessionEpoch, setSelectedMonth, signIn, signOut, signUp, state]);
+    recheckSession,
+  }), [dataClient, enterDemo, isSessionCurrent, queryClient, recheckSession, refresh, selectClub, sessionEpoch, setSelectedMonth, signIn, signOut, signUp, state]);
 
   return (
     <QueryClientProvider client={queryClient}>
