@@ -22,6 +22,7 @@ DECLARE
   delivery_status TEXT;
   first_worker_id UUID := gen_random_uuid();
   second_worker_id UUID := gen_random_uuid();
+  fixture_session_id UUID;
 BEGIN
   SELECT id INTO owner_id
   FROM auth.users
@@ -31,6 +32,11 @@ BEGIN
   END IF;
   PERFORM set_config('request.jwt.claim.sub', owner_id::TEXT, TRUE);
   PERFORM set_config('request.jwt.claim.role', 'authenticated', TRUE);
+  -- Registration requires an assured session (live auth.sessions row, aal2 when MFA is on).
+  fixture_session_id := gen_random_uuid();
+  INSERT INTO auth.sessions(id, user_id) VALUES (fixture_session_id, owner_id);
+  PERFORM set_config('request.jwt.claims', jsonb_build_object(
+    'sub', owner_id, 'role', 'authenticated', 'session_id', fixture_session_id, 'aal', 'aal2')::TEXT, TRUE);
 
   PERFORM public.register_native_push_installation(
     'sql-rotation-installation',

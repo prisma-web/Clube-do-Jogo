@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
-import { rateLimit } from "@/lib/rate-limit";
-import { createBearerClient } from "@/lib/supabase/bearer";
+import { apiGate } from "@/lib/rate-limit";
+import { bearerToken, createBearerClient } from "@/lib/supabase/bearer";
 export async function proxy(request: NextRequest) {
   if (
     process.env.NODE_ENV === "development" &&
@@ -60,39 +60,41 @@ export async function proxy(request: NextRequest) {
     process.env.NEXT_PUBLIC_SUPABASE_URL || "https://placeholder.supabase.co";
   const supabaseKey =
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "placeholder-key";
-  // Native clients authenticate API calls with the Supabase access token instead of cookies.
+  const path = request.nextUrl.pathname;
+  const isApi = path.startsWith("/api/");
+  // Native clients authenticate API calls with the Supabase access token instead of
+  // cookies. Same rule as lib/supabase/server.ts: any Authorization header selects the
+  // bearer identity (scheme case-insensitive) and never falls back to the cookie session.
   const authorization = request.headers.get("authorization");
-  const db =
-    authorization?.startsWith("Bearer ") &&
-    request.nextUrl.pathname.startsWith("/api/")
-      ? createBearerClient(supabaseUrl, supabaseKey, authorization)
-      : createServerClient(supabaseUrl, supabaseKey, {
-          cookies: {
-            getAll: () => request.cookies.getAll(),
-            setAll(values) {
-              values.forEach(({ name, value }) =>
-                request.cookies.set(name, value),
-              );
-              response = NextResponse.next({ request });
-              values.forEach(({ name, value, options }) =>
-                response.cookies.set(name, value, options),
-              );
-            },
+  const token = bearerToken(authorization);
+  const useBearer = isApi && authorization !== null;
+  const db = useBearer
+    ? createBearerClient(supabaseUrl, supabaseKey, authorization)
+    : createServerClient(supabaseUrl, supabaseKey, {
+        cookies: {
+          getAll: () => request.cookies.getAll(),
+          setAll(values) {
+            values.forEach(({ name, value }) =>
+              request.cookies.set(name, value),
+            );
+            response = NextResponse.next({ request });
+            values.forEach(({ name, value, options }) =>
+              response.cookies.set(name, value, options),
+            );
           },
-        });
-  if (["/ranking", "/jogo-do-mes", "/admin"].includes(request.nextUrl.pathname))
+        },
+      });
+  if (["/ranking", "/jogo-do-mes", "/admin"].includes(path))
     return NextResponse.redirect(new URL("/clubes", request.url));
   if (
     !["GET", "HEAD", "OPTIONS"].includes(request.method) &&
-    request.nextUrl.pathname !== "/api/billing/webhook"
+    path !== "/api/billing/webhook"
   ) {
     const origin = request.headers.get("origin");
     const site = process.env.NEXT_PUBLIC_SITE_URL;
     if (origin && origin !== request.nextUrl.origin && origin !== site)
       return NextResponse.json({ error: "Origem inválida." }, { status: 403 });
   }
-  const path = request.nextUrl.pathname;
-  const isApi = path.startsWith("/api/");
   if (
     isApi &&
     path !== "/api/health" &&
@@ -101,31 +103,28 @@ export async function proxy(request: NextRequest) {
     path !== "/api/push/worker" &&
     !(path.startsWith("/api/invites/") && request.method === "GET")
   ) {
-    const {
-      data: { user },
-    } = await db.auth.getUser();
-    if (!user)
-      return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
-    const { data: assured, error: sessionError } =
-      await db.rpc("session_assured");
-    if (sessionError || !assured)
-      return NextResponse.json(
-        {
-          error:
-            "Sua sessão expirou ou precisa de verificação. Entre novamente.",
-        },
-        { status: 403 },
-      );
-    // session_assured already enforces aal2 for accounts with a verified factor; the
-    // client-side check below needs a cookie session, which bearer callers do not have.
-    const { data: aal, error } = authorization?.startsWith("Bearer ")
-      ? { data: null, error: null }
-      : await db.auth.mfa.getAuthenticatorAssuranceLevel();
-    if (error || (aal?.nextLevel === "aal2" && aal.currentLevel !== "aal2"))
-      return NextResponse.json(
-        { error: "Verifique seu autenticador." },
-        { status: 403 },
-      );
+    const unauthorized = () =>
+      NextResponse.json({ error: "Não autorizado." }, { status: 401 });
+    // A header that is present but not "Bearer <token>" is rejected, never ignored.
+    if (useBearer && !token) return unauthorized();
+    // 1) Authenticity, locally. getClaims() verifies the JWT signature against the
+    //    project's JWKS (cached per process for 10 min) and checks `exp`, with no Auth
+    //    server round trip. PRODUCTION PREREQUISITE: the Supabase project must sign
+    //    tokens with an asymmetric key (ES256/RS256, Dashboard > Auth > JWT signing
+    //    keys). With the legacy HS256 secret, getClaims() falls back to GET /auth/v1/user
+    //    on every call: still correct, just one round trip slower (as before).
+    //    For cookie sessions it also refreshes an expired access token first.
+    const { data: verified, error: claimsError } = await db.auth.getClaims(
+      token ?? undefined,
+    );
+    if (claimsError || !verified?.claims?.sub) return unauthorized();
+    // 2) Revocation, MFA and rate limit in ONE database call. api_gate runs
+    //    session_assured() (the session row still exists and is not past not_after, and
+    //    the token is aal2 when the account has a verified factor; this replaces the
+    //    revocation check getUser() used to provide) and consume_request_limit(bucket).
+    //    It is evaluated from the database, so it covers bearer and cookie callers alike.
+    //    Every query the handler makes is still filtered by the restrictive
+    //    session_assurance RLS policy.
     const bucket = path.includes("billing")
       ? "checkout"
       : path.includes("invites")
@@ -134,7 +133,7 @@ export async function proxy(request: NextRequest) {
           ? "push"
           : "catalog";
     // Cached local artwork is not a catalog search. Authentication/session assurance
-    // above still apply; only this exact development-only GET avoids the search quota.
+    // still apply; only this exact development-only GET avoids the search quota.
     const localMedia =
       process.env.NODE_ENV === "development" &&
       process.env.CATALOG_SOURCE === "local-file" &&
@@ -145,17 +144,31 @@ export async function proxy(request: NextRequest) {
       /^\/api\/local-catalog\/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\/(?:cover|screenshots\/[a-f0-9]{64})$/i.test(
         path,
       );
-    if (!localMedia && !(await rateLimit(db, bucket)))
+    const gate = await apiGate(db, localMedia ? null : bucket);
+    if (gate === "unauthenticated") return unauthorized();
+    if (gate === "unassured")
+      return NextResponse.json(
+        {
+          error:
+            "Sua sessão expirou ou precisa de verificação. Entre novamente.",
+        },
+        { status: 403 },
+      );
+    if (gate === "limited")
       return NextResponse.json(
         { error: "Muitas solicitações. Tente novamente em um minuto." },
         { status: 429, headers: { "Retry-After": "60" } },
       );
   }
-  if (!isApi && process.env.NEXT_PUBLIC_SUPABASE_URL) {
-    const {
-      data: { user },
-    } = await db.auth.getUser();
-    if (user && path !== "/verificar" && !path.startsWith("/auth/")) {
+  if (!isApi && process.env.NEXT_PUBLIC_SUPABASE_URL && authorization === null) {
+    // Pages, RSC navigations and prefetches: only the /verificar redirect is decided
+    // here, without network calls (JWT verified locally; factors read from the cookie
+    // session as auth-js does). Data stays protected by RLS (session_assured()).
+    const { data: verified } = await db.auth.getClaims();
+    if (verified?.claims?.sub && path !== "/verificar" && !path.startsWith("/auth/")) {
+      // The token was just verified, so reading the factor list from the cookie session
+      // is intended; silence auth-js's per-request "insecure getSession" warning.
+      (db.auth as unknown as { suppressGetSessionWarning: boolean }).suppressGetSessionWarning = true;
       const { data } = await db.auth.mfa.getAuthenticatorAssuranceLevel();
       if (data?.nextLevel === "aal2" && data.currentLevel !== "aal2") {
         const redirect = NextResponse.redirect(
@@ -176,6 +189,7 @@ export async function proxy(request: NextRequest) {
 export const config = {
   matcher: [
     "/api/:path*",
-    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|webp|js|json|html)$).*)",
+    // Static files never need the session: icons, manifest, service worker, offline page.
+    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|avif|ico|js|json|html|webmanifest|txt|xml|woff2?)$).*)",
   ],
 };
