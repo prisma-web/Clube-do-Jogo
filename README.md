@@ -95,8 +95,7 @@ reembolsos, OAuth/SMTP/CAPTCHA, domínio e infraestrutura somente após homologa
 temas de R$ 3 ao clube; grants dependem do webhook, nunca da página de sucesso. Não há AdSense
 no lançamento inicial.
 
-Veja [operação](docs/operations.md), [fact-check temporário](FACT_CHECK_LANCAMENTO.md) e
-[estado da implementação](IMPLEMENTACAO_LANCAMENTO.md). O material legal é uma minuta,
+Veja [operação](docs/operations.md). O material legal é uma minuta,
 não autorização para lançamento público.
 
 </details>
