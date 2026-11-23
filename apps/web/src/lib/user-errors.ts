@@ -156,7 +156,7 @@ export async function readJsonResponse<T>(
     );
   if (response.status === 429)
     throw new UserFacingError(
-      "Muitas buscas em pouco tempo. Aguarde um instante e tente novamente.",
+      "Muitas solicitações em pouco tempo. Aguarde um instante e tente novamente.",
     );
   if (!response.ok) {
     const reason =

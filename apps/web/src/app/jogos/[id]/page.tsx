@@ -113,7 +113,7 @@ export default function GamePage() {
   );
   const mediaRequested = useRef(new Set<string>());
   const peopleQuery = useStaleQuery<GamePeople>(
-    `game-people:${params.id}:${voteMonth}:${clubRevision}`,
+    `game-people:${params.id}:${voteMonth}`,
     async () => {
       if (isDemo) {
         const { demoRanking } = await import("@/lib/demo-data");
@@ -251,6 +251,7 @@ export default function GamePage() {
       };
     },
     Boolean(user),
+    { revision: clubRevision },
   );
   const game = gameQuery.data;
   const people = peopleQuery.data || {
