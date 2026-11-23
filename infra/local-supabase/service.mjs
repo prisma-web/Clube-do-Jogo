@@ -34,11 +34,13 @@ await run([
   "--exclude",
   "studio,imgproxy,storage-api,edge-runtime,logflare,vector,supavisor,postgres-meta",
 ]);
-// Bring the schema to the current migrations and make sure the review account exists.
-// Both steps are idempotent and only ever touch the local stack.
+// Bring the schema to the current migrations, make sure the review account exists and fill
+// the review clubs (accounts, cycles, votes, comments, libraries; see seed-review-data.mjs).
+// Every step is idempotent and only ever touches the local stack.
 for (const script of [
   ["--experimental-strip-types", "infra/app-db/bootstrap-local.ts"],
   ["infra/app-db/seed-catalog-preview.mjs"],
+  ["infra/app-db/seed-review-data.mjs"],
 ]) {
   await new Promise((done, fail) => {
     const child = spawn(process.execPath, script, { stdio: "inherit" });

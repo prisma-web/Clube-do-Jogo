@@ -47,14 +47,14 @@ async function fetchProfilesById(
   );
 }
 
+// Cleared for the rest of the page session once PostgREST answers that `club_ranking` does
+// not exist (web deployed before the migration), so each ranking read costs one request.
+let clubRankingRpcAvailable = true;
+
 /**
- * Ranking of a club cycle, aggregated on the client from row-level reads.
- *
- * Live month: 2 sequential round trips. (1) votes + the club's active member ids, in
- * parallel; (2) games, completions (scoped to club members), my backlog and every needed
- * profile, in parallel. Closed month: (1) snapshot rows; (2) profiles + my backlog.
- * A single SQL function (`club_ranking`) could return this in one round trip; see the
- * technical-sweep notes.
+ * Ranking of a club cycle. One round trip through the `club_ranking` SQL function
+ * (supabase/migrations/20261126090000_club_ranking.sql); while that function is not deployed
+ * yet, the previous multi-query path. Both return the same items (tests/sql/club-ranking.test.ts).
  */
 export async function fetchRankingData(
   supabase: SupabaseClient,
@@ -65,6 +65,146 @@ export async function fetchRankingData(
   clubId: string | null = null,
 ): Promise<RankingItem[]> {
   if (isDemo) return (await import("./demo-data")).demoRanking();
+  if (clubId && clubRankingRpcAvailable) {
+    const items = await fetchRankingFromRpc(supabase, votingMonth, userId, clubId);
+    if (items) return items;
+    clubRankingRpcAvailable = false;
+  }
+  return fetchRankingFromTables(
+    supabase,
+    votingMonth,
+    userId,
+    historical,
+    clubId,
+  );
+}
+
+function withoutReason(participant: VoteParticipant): Profile {
+  const profile = { ...participant };
+  delete profile.reason;
+  delete profile.reasonText;
+  return profile;
+}
+
+type RankingRpcProfile = VoteParticipant;
+interface RankingRpcItem {
+  game: Omit<Game, "description">;
+  added_at: string;
+  would_play: RankingRpcProfile[];
+  would_not_play: RankingRpcProfile[];
+  would_play_count: number;
+  would_not_play_count: number;
+  points: number;
+  completed_by: Profile[];
+  completed_count: number;
+  completed_by_me: boolean;
+  my_choice: VoteChoice | null;
+  in_backlog: boolean;
+  // Live month only.
+  my_reason?: VoteReason | null;
+  my_reason_text?: string | null;
+  // Closed month only (frozen when the cycle closed).
+  voters?: Profile[];
+  vote_count?: number;
+  playtime_points?: number;
+  rating_multiplier?: number;
+  legacy_total_points?: number;
+}
+
+/**
+ * `club_ranking` decides live vs. snapshot from the club's active cycle (the same rule as
+ * the app's `isHistorical`). Returns null when the function is not deployed (PGRST202).
+ */
+export async function fetchRankingFromRpc(
+  supabase: SupabaseClient,
+  votingMonth: string,
+  userId: string,
+  clubId: string,
+): Promise<RankingItem[] | null> {
+  const { data, error } = await supabase.rpc("club_ranking", {
+    target_club: clubId,
+    vote_month: shiftMonth(votingMonth, 1),
+  });
+  if (error?.code === "PGRST202") return null;
+  if (error) throw error;
+  const result = data as { mode: "live" | "snapshot"; items: RankingRpcItem[] };
+  return result.items
+    .map((row): RankingItem => {
+      // Card columns only; the game page loads the long text and media itself.
+      const game = { description: "", ...row.game } as Game;
+      const choiceCounts: Record<VoteChoice, number> = {
+        would_play: row.would_play_count,
+        would_not_play: row.would_not_play_count,
+      };
+      const choiceProfiles: Record<VoteChoice, VoteParticipant[]> = {
+        would_play: row.would_play,
+        would_not_play: row.would_not_play,
+      };
+      const common = {
+        game,
+        choiceCounts,
+        choiceProfiles,
+        myChoice: row.my_choice,
+        completedCount: row.completed_count,
+        completedBy: row.completed_by,
+        votedByMe: row.my_choice !== null,
+        completedByMe: row.completed_by_me,
+        inBacklog: row.in_backlog,
+      };
+      if (result.mode === "snapshot") {
+        const legacyTotalPoints = Number(row.legacy_total_points);
+        return {
+          ...common,
+          addedAt: row.added_at || `${votingMonth}-01T00:00:00.000Z`,
+          votesCount: Number(row.vote_count),
+          voters: row.voters || [],
+          playtimePoints: Number(row.playtime_points),
+          ratingMultiplier: Number(row.rating_multiplier),
+          totalPoints:
+            ACTIVE_RANKING_FORMULA === "legacy"
+              ? legacyTotalPoints
+              : row.points,
+          legacyTotalPoints,
+        };
+      }
+      const votesCount = row.would_play.length + row.would_not_play.length;
+      const legacyTotalPoints = legacyRankingScore(
+        game,
+        votesCount,
+        row.completed_count,
+      );
+      return {
+        ...common,
+        addedAt: row.added_at,
+        myReason: row.my_reason || null,
+        myReasonText: row.my_reason_text || null,
+        votesCount,
+        voters: [...row.would_play, ...row.would_not_play].map(withoutReason),
+        playtimePoints: legacyPlaytimePoints(Number(game.duration_hours)),
+        ratingMultiplier: Number(game.average_rating ?? 50) / 100,
+        totalPoints:
+          ACTIVE_RANKING_FORMULA === "legacy" ? legacyTotalPoints : row.points,
+        legacyTotalPoints,
+      };
+    })
+    .sort(compareRankingItems);
+}
+
+/**
+ * Previous path, aggregated on the client from row-level reads (fallback while the
+ * `club_ranking` migration is not deployed).
+ *
+ * Live month: 2 sequential round trips. (1) votes + the club's active member ids, in
+ * parallel; (2) games, completions (scoped to club members), my backlog and every needed
+ * profile, in parallel. Closed month: (1) snapshot rows; (2) profiles + my backlog.
+ */
+export async function fetchRankingFromTables(
+  supabase: SupabaseClient,
+  votingMonth: string,
+  userId: string,
+  historical = false,
+  clubId: string | null = null,
+): Promise<RankingItem[]> {
   const voteMonth = shiftMonth(votingMonth, 1);
 
   if (historical) {
