@@ -39,9 +39,16 @@ export default function MemberProfileScreen() {
 
   const data = profileQuery.data;
   if (!data?.profile) {
+    // Profiles are readable only by the account itself and by co-members of an active club, so a
+    // missing row usually means "not shared with you", not an error.
     return (
       <Screen edges={[]}>
-        <EmptyState icon="person-outline" title="Perfil não encontrado" description="Esse membro pode não existir mais." />
+        <AppHeader title="Perfil" />
+        <EmptyState
+          icon="lock-closed-outline"
+          title="Perfil indisponível"
+          description="Você vê o perfil de quem participa de um clube com você. Esse membro pode ter saído dos seus clubes, ou a conta pode não existir mais."
+        />
       </Screen>
     );
   }

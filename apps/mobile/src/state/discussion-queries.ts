@@ -14,6 +14,7 @@ import type { ClubComment, LocalNote, Profile } from '@clube-do-jogo/domain';
 import {
   createCommentsClient,
   createNotesClient,
+  isNoteImageRejection,
   NotesConflictError,
   type CommentDeleteInput,
   type CommentInput,
@@ -34,6 +35,8 @@ import {
   enqueue as enqueueNote,
   markAttempt,
   markConflict,
+  markRejected,
+  withoutImage,
   parseQueue,
   serializeQueue,
   type NoteConflictsByNoteId,
@@ -669,6 +672,10 @@ export interface NotesPendingQueueState {
   submitUpdate(note: LocalNote, expectedUpdatedAt: string): void;
   resolveUseRemote(noteId: string): void;
   resolveKeepAsNew(noteId: string): void;
+  /** For a note the server refused for its image: send it again without the image. */
+  retryWithoutImage(noteId: string): void;
+  /** Drops a note that was never saved on the server. */
+  discardPending(noteId: string): void;
 }
 
 // One slot per note id (`notes-queue.ts`), not the single (userId, gameId)
@@ -734,7 +741,7 @@ export function useNotesPendingQueue(gameId: string): NotesPendingQueueState {
   const flushOne = React.useCallback(async (noteId: string) => {
     if (!context.isSessionCurrent(epoch) || flushingRef.current.has(noteId) || conflictsRef.current.has(noteId)) return;
     const entry = queueRef.current.get(noteId);
-    if (!entry) return;
+    if (!entry || entry.rejectedReason) return;
     flushingRef.current.add(noteId);
     try {
       const resolvedUserId = requireUser(context.userId);
@@ -754,7 +761,11 @@ export function useNotesPendingQueue(gameId: string): NotesPendingQueueState {
           ? { kind: 'changed', local: entry.note, remote: error.remote }
           : { kind: 'deleted', local: entry.note }));
       }
-      applyQueue(markAttempt(queueRef.current, noteId, error instanceof Error ? error.message : 'Não foi possível enviar a anotação.'));
+      const message = error instanceof Error ? error.message : 'Não foi possível enviar a anotação.';
+      // Retrying cannot fix a refused image: keep the note, stop sending it, let the user decide.
+      applyQueue(isNoteImageRejection(error)
+        ? markRejected(queueRef.current, noteId, message)
+        : markAttempt(queueRef.current, noteId, message));
     } finally {
       flushingRef.current.delete(noteId);
     }
@@ -805,6 +816,19 @@ export function useNotesPendingQueue(gameId: string): NotesPendingQueueState {
     void flushOne(fresh.note.id);
   }, [applyConflicts, applyQueue, flushOne]);
 
+  const retryWithoutImage = React.useCallback((noteId: string) => {
+    const entry = queueRef.current.get(noteId);
+    const next = entry ? withoutImage(entry) : null;
+    if (!next) return;
+    applyQueue(enqueueNote(queueRef.current, next));
+    void flushOne(noteId);
+  }, [applyQueue, flushOne]);
+
+  const discardPending = React.useCallback((noteId: string) => {
+    applyQueue(dequeueNote(queueRef.current, noteId));
+    applyConflicts(clearConflict(conflictsRef.current, noteId));
+  }, [applyConflicts, applyQueue]);
+
   return {
     queue,
     conflicts,
@@ -814,5 +838,7 @@ export function useNotesPendingQueue(gameId: string): NotesPendingQueueState {
     submitUpdate,
     resolveUseRemote,
     resolveKeepAsNew,
+    retryWithoutImage,
+    discardPending,
   };
 }

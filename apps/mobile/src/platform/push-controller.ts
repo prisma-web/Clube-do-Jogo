@@ -1,5 +1,5 @@
 import type { NativeStorage } from './storage';
-import type { NativePushApi } from './push-api';
+import { isPushSessionRefusal, type NativePushApi } from './push-api';
 
 const INSTALLATION_KEY = '@clube-do-jogo/push/installation-id';
 const BINDING_KEY = '@clube-do-jogo/push/binding';
@@ -17,6 +17,8 @@ export type PushNotificationsSnapshot = {
   status: PushPermissionState;
   registered: boolean;
   remoteUnlinkPending: boolean;
+  /** Permission granted, but the session is not assured (MFA pending or revoked): not linked, no error. */
+  sessionUnassured: boolean;
   error: string | null;
 };
 
@@ -41,7 +43,7 @@ export interface PushController {
   requestPermission(): Promise<void>;
   retry(): Promise<void>;
   reconcile(): Promise<void>;
-  prepareSignOut(): Promise<{ unlinked: boolean; reason?: 'offline' | 'timeout' | 'stale' }>;
+  prepareSignOut(): Promise<{ unlinked: boolean; reason?: 'offline' | 'timeout' | 'stale' | 'unassured' }>;
   clearSession(): void;
 }
 
@@ -104,9 +106,15 @@ export function createPushController(options: {
   storage: NativeStorage;
   createInstallationId?: () => string;
   unlinkTimeoutMs?: number;
+  /**
+   * Whether the current session may link or unlink this device: the server requires
+   * session_assured() (aal2 when the account has a verified MFA factor). Checked locally first so
+   * a session that is not assured never calls the routes; omitted means always assured.
+   */
+  sessionAssured?: () => Promise<boolean>;
 }): PushController {
   let snapshot: PushNotificationsSnapshot = {
-    status: 'unavailable', registered: false, remoteUnlinkPending: false, error: null,
+    status: 'unavailable', registered: false, remoteUnlinkPending: false, sessionUnassured: false, error: null,
   };
   let session: PushSession | null = null;
   let confirmedBinding: Binding | null = null;
@@ -148,6 +156,13 @@ export function createPushController(options: {
         publish({ status: 'enabled', registered: false, error: null });
         return;
       }
+      // Not assured yet (MFA still to verify) or no longer valid: stay quiet and unlinked; the
+      // next reconcile (foreground, token change, new session) tries again.
+      if (!(await assured())) {
+        publish({ status: 'enabled', registered: false, sessionUnassured: true, error: null }, expected);
+        return;
+      }
+      if (!sameSession(expected, session)) return;
       publish({ status: 'enabling', error: null }, expected);
       const [id, token] = await Promise.all([installationId(), suppliedToken ?? options.adapter.getToken()]);
       if (token.projectId !== available.projectId || token.platform !== available.platform) {
@@ -160,12 +175,24 @@ export function createPushController(options: {
       await options.storage.setItem(BINDING_KEY, JSON.stringify(binding));
       if (!sameSession(expected, session)) return;
       confirmedBinding = binding;
-      publish({ status: 'enabled', registered: true, remoteUnlinkPending: false, error: null }, expected);
+      publish({ status: 'enabled', registered: true, remoteUnlinkPending: false, sessionUnassured: false, error: null }, expected);
     } catch (error) {
+      if (isPushSessionRefusal(error)) {
+        publish({ status: 'enabled', registered: false, sessionUnassured: true, error: null }, expected);
+        return;
+      }
       publish({ status: 'error', registered: false, error: errorMessage(error) }, expected);
     }
   };
   const reconcile = () => enqueue(() => reconcileNow(session));
+  const assured = async () => {
+    if (!options.sessionAssured) return true;
+    try {
+      return await options.sessionAssured();
+    } catch {
+      return false;
+    }
+  };
 
   return {
     getSnapshot: () => snapshot,
@@ -209,7 +236,7 @@ export function createPushController(options: {
     setSession(next) {
       if (!sameSession(next, session)) {
         session = next;
-        publish({ registered: false, remoteUnlinkPending: false, error: null });
+        publish({ registered: false, remoteUnlinkPending: false, sessionUnassured: false, error: null });
       }
       return reconcile();
     },
@@ -251,6 +278,8 @@ export function createPushController(options: {
         }
         const binding = confirmedBinding;
         if (!binding) return { unlinked: false, reason: 'stale' as const };
+        // The server would refuse it (403); do not spend the sign-out budget on it.
+        if (!(await assured())) return { unlinked: false, reason: 'unassured' as const };
         try {
           const result = await timeout(options.api.unlink({
               installationId: binding.installationId,
@@ -265,6 +294,7 @@ export function createPushController(options: {
             ? { unlinked: true }
             : { unlinked: false, reason: 'stale' as const };
         } catch (error) {
+          if (isPushSessionRefusal(error)) return { unlinked: false, reason: 'unassured' as const };
           publish({ remoteUnlinkPending: true }, expected);
           return { unlinked: false, reason: error instanceof PushTimeoutError ? 'timeout' as const : 'offline' as const };
         }
@@ -279,7 +309,7 @@ export function createPushController(options: {
     clearSession() {
       session = null;
       confirmedBinding = null;
-      publish({ registered: false, remoteUnlinkPending: false, error: null });
+      publish({ registered: false, remoteUnlinkPending: false, sessionUnassured: false, error: null });
     },
   };
 }

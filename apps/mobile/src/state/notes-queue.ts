@@ -11,6 +11,10 @@ export interface PendingLocalNote {
   generation: number;
   lastAttemptAt?: string;
   lastError?: string;
+  // Set when the server refused the note for a reason a retry cannot fix (its image is invalid,
+  // too large or over the account quota). The entry stays, with what the user wrote, but is no
+  // longer sent automatically until the user changes or discards it.
+  rejectedReason?: string;
 }
 
 // Discriminated by `kind` so a `deleted` conflict cannot carry a `remote`
@@ -53,6 +57,22 @@ export function markAttempt(queue: PendingNotesQueue, noteId: string, lastError?
   const next = new Map(queue);
   next.set(noteId, { ...current, generation: current.generation + 1, lastAttemptAt: new Date().toISOString(), lastError });
   return next;
+}
+
+export function markRejected(queue: PendingNotesQueue, noteId: string, reason: string): PendingNotesQueue {
+  const current = queue.get(noteId);
+  if (!current) return queue;
+  const next = new Map(queue);
+  next.set(noteId, { ...current, generation: current.generation + 1, lastAttemptAt: new Date().toISOString(), lastError: reason, rejectedReason: reason });
+  return next;
+}
+
+/** A refused note kept for the user, sent again without its image (the cause of every refusal). */
+export function withoutImage(entry: PendingLocalNote): PendingLocalNote | null {
+  if (!entry.note.body.trim()) return null;
+  const { rejectedReason: _rejected, ...rest } = entry;
+  const { imageDataUrl: _image, ...note } = entry.note;
+  return { ...rest, note, generation: entry.generation + 1, lastError: undefined };
 }
 
 export function markConflict(conflicts: NoteConflictsByNoteId, noteId: string, conflict: NoteConflict): NoteConflictsByNoteId {
@@ -114,6 +134,7 @@ function recoverPendingLocalNote(value: unknown): PendingLocalNote | null {
     generation: typeof entry.generation === 'number' ? entry.generation : 0,
     lastAttemptAt: typeof entry.lastAttemptAt === 'string' ? entry.lastAttemptAt : undefined,
     lastError: typeof entry.lastError === 'string' ? entry.lastError : undefined,
+    ...(typeof entry.rejectedReason === 'string' ? { rejectedReason: entry.rejectedReason } : {}),
   };
 }
 

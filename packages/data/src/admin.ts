@@ -6,7 +6,7 @@ import { PUBLIC_PROFILE_COLUMNS } from './client';
 import { CLUB_REQUIRED_MESSAGE } from './club-scope';
 import type { ClubRole } from './clubs';
 import { DemoStore } from './demo';
-import { DataError, withDataErrors } from './errors';
+import { DataError, describeServerError, withDataErrors } from './errors';
 
 export interface AdminScope {
   userId: string;
@@ -202,6 +202,8 @@ const SERVER_MESSAGES: Array<[RegExp, string]> = [
 ];
 
 function rpcError(operation: string, fallback: string, value: unknown): DataError {
+  const described = describeServerError(value);
+  if (described) return new DataError(operation, described.message, value, described.code);
   const message = value && typeof value === 'object' && 'message' in value
     ? String((value as { message: unknown }).message)
     : '';

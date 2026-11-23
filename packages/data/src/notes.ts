@@ -2,7 +2,25 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { LocalNote } from '@clube-do-jogo/domain';
 import type { DataScope } from './client';
 import { CLUB_REQUIRED_MESSAGE } from './club-scope';
-import { DataError, withDataErrors } from './errors';
+import { DataError, SERVER_RULE_MESSAGES, withDataErrors } from './errors';
+
+/**
+ * guard_personal_payload (20261126040000_payload_limits.sql) refuses a note image whose data URL
+ * is above 1 500 000 characters, or that is not a PNG/JPEG/WebP/GIF base64 data URL, and keeps
+ * an account's note images within 50 MB. Clients re-encode to stay under the target, with margin.
+ */
+export const NOTE_IMAGE_MAX_DATA_URL_LENGTH = 1_500_000;
+export const NOTE_IMAGE_TARGET_DATA_URL_LENGTH = 1_400_000;
+export const NOTE_IMAGE_QUOTA_BYTES = 50_000_000;
+export const NOTE_IMAGE_DATA_URL_PATTERN = /^data:image\/(png|jpeg|webp|gif);base64,/;
+
+/** The server rule a new note image would break, or null when it is accepted. */
+export function noteImageRejection(dataUrl: string | undefined): 'note_image_invalid' | 'note_image_too_large' | null {
+  if (!dataUrl) return null;
+  if (!NOTE_IMAGE_DATA_URL_PATTERN.test(dataUrl)) return 'note_image_invalid';
+  if (dataUrl.length > NOTE_IMAGE_MAX_DATA_URL_LENGTH) return 'note_image_too_large';
+  return null;
+}
 
 export interface NotesQuery extends DataScope {
   gameId: string;
@@ -229,6 +247,10 @@ export function createNotesClient(options: { supabase?: SupabaseClient | null; d
     validateScope({ ...input, gameId: input.note?.gameId || '' }, 'criar anotação');
     requireLive(input.historical, 'criar anotação');
     validateNote(input.note, input.userId, input.note?.gameId || '', 'criar anotação');
+    // Only new images are checked (the server checks only a changed image too, so editing the
+    // text of an older note that carries a larger image keeps working).
+    const imageRejection = noteImageRejection(input.note.imageDataUrl);
+    if (imageRejection) throw new DataError('criar anotação', SERVER_RULE_MESSAGES[imageRejection], undefined, imageRejection);
     if (demo) return demoStore!.create(input);
     if (!options.supabase) throw new DataError('criar anotação', 'Configure o Supabase para acessar suas anotações.');
     return withDataErrors('criar anotação', 'Não foi possível criar a anotação.', async () => {

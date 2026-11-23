@@ -333,7 +333,8 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
       return;
     }
     const pushResult = await preparePushSignOut().catch(() => ({ unlinked: false, reason: 'offline' as const }));
-    if (!pushResult.unlinked && pushResult.reason !== 'stale') {
+    // 'unassured': the session cannot unlink (MFA pending or revoked); the server refuses it too.
+    if (!pushResult.unlinked && pushResult.reason !== 'stale' && pushResult.reason !== 'unassured') {
       console.warn(`Push remoto não desassociado durante logout (${pushResult.reason}).`);
     }
     try {

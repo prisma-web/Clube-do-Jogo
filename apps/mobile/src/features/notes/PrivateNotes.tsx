@@ -12,8 +12,9 @@ import { createNativeNoteId, mergePendingIntoList, useDeleteNote, useNoteDraft, 
 import { themedStyles, useThemeColors, radii, spacing, typography } from '@/theme';
 import { formatDate, formatShortDate, formatTime, type LocalNote } from '@clube-do-jogo/domain';
 import { shouldShowDateSeparator } from './date-grouping';
+import { planNoteImage, settleNoteImage } from './note-image';
+import { useNoteImageEncoder } from './NoteImageEncoder';
 
-const MAX_IMAGE_BYTES = 4_000_000;
 // Mirrors the web's bounded chat panel (src/components/notes-chat.tsx `h-[min(56dvh,560px)]`),
 // scaled to the device viewport instead of a CSS viewport unit.
 const LIST_MAX_HEIGHT = Math.min(Dimensions.get('window').height * 0.56, 560);
@@ -35,6 +36,7 @@ function NotesEditor({ gameId, snapshotMonth }: PrivateNotesProps) {
   const deleteNote = useDeleteNote();
   const draftState = useNoteDraft(gameId);
   const pendingQueue = useNotesPendingQueue(gameId);
+  const imageEncoder = useNoteImageEncoder();
 
   const [imageError, setImageError] = useState('');
   const [picking, setPicking] = useState(false);
@@ -55,6 +57,7 @@ function NotesEditor({ gameId, snapshotMonth }: PrivateNotesProps) {
   const editing = draft.target?.kind === 'edit' ? draft.target : null;
   const busy = draftState.loading || pendingQueue.loading;
   const conflictEntries = Array.from(pendingQueue.conflicts.entries());
+  const rejectedEntries = Array.from(pendingQueue.queue.values()).filter(entry => entry.rejectedReason);
 
   function beginEdit(note: LocalNote) {
     setActionsTarget(null);
@@ -98,16 +101,14 @@ function NotesEditor({ gameId, snapshotMonth }: PrivateNotesProps) {
         quality: 0.8,
       });
       if (result.canceled || !result.assets?.length) return;
-      const asset = result.assets[0];
-      if ((asset.fileSize || 0) > MAX_IMAGE_BYTES || (asset.base64?.length || 0) * 0.75 > MAX_IMAGE_BYTES) {
-        setImageError('Escolha uma imagem de até 4 MB.');
+      // Stored images are at most 1600 px and ~1 MB of data URL (note-image.ts).
+      const planned = planNoteImage(result.assets[0]);
+      const plan = planned.kind === 'encode' ? settleNoteImage(planned, await imageEncoder.encode(planned.source)) : planned;
+      if (plan.kind === 'error') {
+        setImageError(plan.message);
         return;
       }
-      if (!asset.base64) {
-        setImageError('Não foi possível carregar a imagem selecionada.');
-        return;
-      }
-      const dataUrl = `data:${asset.mimeType || 'image/jpeg'};base64,${asset.base64}`;
+      const dataUrl = plan.dataUrl;
       draftState.setDraft(current => ({ ...current, imageDataUrl: dataUrl, updatedAt: new Date().toISOString() }));
     } catch {
       setImageError('Não foi possível abrir as fotos. Tente novamente.');
@@ -184,7 +185,8 @@ function NotesEditor({ gameId, snapshotMonth }: PrivateNotesProps) {
                   >
                     {note.body ? <Text style={styles.bubbleText}>{note.body}</Text> : null}
                     <View style={styles.bubbleFooter}>
-                      {pendingIds.has(note.id) ? <Text style={styles.bubbleMeta}>enviando… · </Text>
+                      {pendingIds.get(note.id)?.rejectedReason ? <Text style={[styles.bubbleMeta, styles.bubbleMetaError]}>não enviada · </Text>
+                        : pendingIds.has(note.id) ? <Text style={styles.bubbleMeta}>enviando… · </Text>
                         : note.updatedAt !== note.createdAt ? <Text style={styles.bubbleMeta}>editada · </Text> : null}
                       <Text style={styles.bubbleMeta}>{formatTime(note.createdAt)}</Text>
                     </View>
@@ -222,7 +224,8 @@ function NotesEditor({ gameId, snapshotMonth }: PrivateNotesProps) {
               onPress={() => void pickImage()}
               disabled={picking || busy}
               accessibilityRole="button"
-              accessibilityLabel="Anexar imagem"
+              accessibilityLabel={picking ? 'Preparando imagem' : 'Anexar imagem'}
+              accessibilityState={{ busy: picking, disabled: picking || busy }}
               style={styles.imageButton}
             >
               <Ionicons name="image-outline" size={18} color={colors.zinc400} />
@@ -248,6 +251,16 @@ function NotesEditor({ gameId, snapshotMonth }: PrivateNotesProps) {
               <Ionicons name="send" size={16} color={colors.white} />
             </Pressable>
           </View>
+          {rejectedEntries.map(entry => (
+            <View key={entry.note.id} style={styles.actionsBody}>
+              <Text style={styles.formError}>{`Anotação não enviada: ${entry.rejectedReason}`}</Text>
+              {entry.note.body ? <Text style={styles.bubbleText} numberOfLines={3}>{entry.note.body}</Text> : null}
+              {entry.note.body.trim() ? (
+                <Button label="Enviar sem a imagem" variant="secondary" onPress={() => pendingQueue.retryWithoutImage(entry.note.id)} />
+              ) : null}
+              <Button label="Descartar" variant="danger" onPress={() => pendingQueue.discardPending(entry.note.id)} />
+            </View>
+          ))}
           {conflictEntries.map(([noteId, conflict]) => (
             <View key={noteId} style={styles.actionsBody}>
               <Text style={styles.formError}>
@@ -289,6 +302,8 @@ function NotesEditor({ gameId, snapshotMonth }: PrivateNotesProps) {
           </View>
         </View>
       </Sheet>
+
+      {imageEncoder.encoder}
 
       {galleryIndex !== null ? <ImageGalleryModal
         key={`note-gallery-${galleryIndex}`}
@@ -346,6 +361,7 @@ const useStyles = themedStyles(colors => ({
   bubbleText: { ...typography.body, color: colors.foreground, paddingHorizontal: spacing.md, paddingTop: spacing.sm },
   bubbleFooter: { flexDirection: 'row', justifyContent: 'flex-end', paddingHorizontal: spacing.md, paddingVertical: spacing.xs },
   bubbleMeta: { fontSize: 9, color: 'rgba(196,181,253,0.6)', fontWeight: '700' },
+  bubbleMetaError: { color: colors.red300 },
   composerCard: {
     gap: spacing.sm,
     borderRadius: radii.xl,

@@ -24,13 +24,33 @@ export interface NativePushApi {
   ): Promise<{ unlinked: boolean }>;
 }
 
+/** An HTTP refusal of the push routes; `status` lets the controller tell a session problem apart. */
+export class NativePushApiError extends Error {
+  readonly status: number;
+
+  constructor(status: number, message: string) {
+    super(message);
+    this.name = 'NativePushApiError';
+    this.status = status;
+  }
+}
+
+/**
+ * 401 (no valid session) and 403 (session revoked, or not yet aal2 on an account with MFA:
+ * register/unlink_native_push_installation require session_assured()) are not failures the
+ * member can fix from the notifications screen.
+ */
+export function isPushSessionRefusal(error: unknown): boolean {
+  return error instanceof NativePushApiError && (error.status === 401 || error.status === 403);
+}
+
 async function readJson(response: Response): Promise<Record<string, unknown>> {
   const value = await response.json().catch(() => null);
   if (!response.ok) {
     const message = value && typeof value === 'object' && typeof (value as { error?: unknown }).error === 'string'
       ? (value as { error: string }).error
       : 'Não foi possível atualizar as notificações.';
-    throw new Error(message);
+    throw new NativePushApiError(response.status, message);
   }
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     throw new Error('O servidor retornou uma resposta inválida para notificações.');

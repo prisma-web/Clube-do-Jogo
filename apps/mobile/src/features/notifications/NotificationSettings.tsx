@@ -8,7 +8,7 @@ import { themedStyles, useThemeColors, radii, spacing, typography } from '@/them
 export function NotificationSettings() {
   const colors = useThemeColors();
   const styles = useStyles();
-  const { status, registered, remoteUnlinkPending, error, requestPermission, retry } = usePushNotifications();
+  const { status, registered, remoteUnlinkPending, sessionUnassured, error, requestPermission, retry } = usePushNotifications();
   const [settingsError, setSettingsError] = useState('');
 
   const openSystemSettings = useCallback(() => {
@@ -59,7 +59,9 @@ export function NotificationSettings() {
         <Text style={styles.description}>
           {registered
             ? 'Notificações ativas. O registro deste aparelho foi confirmado pelo servidor.'
-            : 'Permissão concedida. Confirmando o registro deste aparelho no servidor…'}
+            : sessionUnassured
+              ? 'Permissão concedida. Este aparelho passa a receber avisos depois que sua sessão for confirmada, inclusive a verificação em duas etapas, se sua conta usa uma. Se isso não acontecer, saia e entre novamente.'
+              : 'Permissão concedida. Confirmando o registro deste aparelho no servidor…'}
         </Text>
       ) : null}
 

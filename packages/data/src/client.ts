@@ -33,8 +33,15 @@ import { readApiJson, type ApiTransport } from './api';
 import { CLUB_REQUIRED_MESSAGE } from './club-scope';
 import { isClubManager, type ClubRole } from './clubs';
 import { DemoStore, type DemoVote } from './demo';
-import { DataError, requireValue, withDataErrors } from './errors';
+import { CONSTRAINT_MESSAGES, DataError, requireValue, withDataErrors } from './errors';
 import type { GameMediaQuery } from './media';
+import {
+  PLATFORM_ABBREVIATION_MAX_LENGTH,
+  PLATFORM_NAME_MAX_LENGTH,
+  PROFILE_BIO_MAX_LENGTH,
+  PROFILE_NAME_MAX_LENGTH,
+  isStoredImageUrl,
+} from './profiles';
 import type {
   PlatformSearchQuery,
   ProfilePatch,
@@ -44,6 +51,7 @@ import type {
   UserPlatformRemoval,
 } from './profiles';
 
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const voteChoices: VoteChoice[] = ['would_play', 'would_not_play'];
 /** `votes_club_user_game_month_key`. */
 export const VOTE_CONFLICT_KEY = 'club_id,user_id,game_id,vote_month';
@@ -296,6 +304,16 @@ function normalizeProfilePatch(patch: ProfilePatch): ProfilePatch {
   if (patch.name !== undefined) normalized.name = normalizeProfileText(patch.name, 'O nome');
   if (patch.bio !== undefined) normalized.bio = normalizeProfileText(patch.bio, 'A descrição');
   if (patch.avatar_url !== undefined) normalized.avatar_url = normalizeProfileText(patch.avatar_url, 'A URL do avatar');
+  // Same limits as the profiles CHECK constraints, refused before the round trip.
+  if (normalized.name && normalized.name.length > PROFILE_NAME_MAX_LENGTH) {
+    throw new DataError('atualizar perfil', CONSTRAINT_MESSAGES.profiles_name_length, undefined, 'profiles_name_length');
+  }
+  if (normalized.bio && normalized.bio.length > PROFILE_BIO_MAX_LENGTH) {
+    throw new DataError('atualizar perfil', CONSTRAINT_MESSAGES.profiles_bio_length, undefined, 'profiles_bio_length');
+  }
+  if (normalized.avatar_url && !isStoredImageUrl(normalized.avatar_url)) {
+    throw new DataError('atualizar perfil', CONSTRAINT_MESSAGES.profiles_avatar_url_valid, undefined, 'profiles_avatar_url_valid');
+  }
   if (patch.avatar_crop !== undefined) {
     if (patch.avatar_crop !== null && (typeof patch.avatar_crop !== 'object' || Array.isArray(patch.avatar_crop))) {
       throw new DataError('atualizar perfil', 'O enquadramento do avatar é inválido.');
@@ -320,12 +338,20 @@ function normalizePlatformInput(platform: UserPlatformInput): UserPlatformInput 
     if (typeof value !== 'string') throw new DataError('salvar console', 'Os dados do console são inválidos.');
     return value.trim() || null;
   };
-  return {
+  const normalized = {
     igdb_platform_id: platform.igdb_platform_id,
     name: platform.name.trim(),
     abbreviation: optionalText(platform.abbreviation),
     logo_url: optionalText(platform.logo_url),
   };
+  // user_platforms_fields_valid: an over-long abbreviation or a non-https logo is dropped
+  // (they are decoration from the catalog); an over-long name is refused.
+  if (normalized.name.length > PLATFORM_NAME_MAX_LENGTH) {
+    throw new DataError('salvar console', CONSTRAINT_MESSAGES.user_platforms_fields_valid, undefined, 'user_platforms_fields_valid');
+  }
+  if (normalized.abbreviation && normalized.abbreviation.length > PLATFORM_ABBREVIATION_MAX_LENGTH) normalized.abbreviation = null;
+  if (normalized.logo_url && !isStoredImageUrl(normalized.logo_url)) normalized.logo_url = null;
+  return normalized;
 }
 
 function platformItemsFromPayload(payload: unknown): UserPlatform[] {
@@ -624,6 +650,8 @@ export class DataClient {
 
   async readProfile(profileId: string, isDemo: boolean): Promise<Profile | null> {
     if (isDemo) return this.demo.readProfile(profileId);
+    // A malformed id (old or hand-typed link) is "no such profile", not a database error.
+    if (!UUID_PATTERN.test(profileId)) return null;
     return withDataErrors('ler perfil', 'Não foi possível carregar o perfil.', async () => {
       const { data, error } = await this.client('ler perfil').from('profiles')
         .select(PUBLIC_PROFILE_COLUMNS)
@@ -846,6 +874,9 @@ export class DataClient {
 
   async readLibrary(input: LibraryQuery): Promise<ProfileWithGames> {
     if (input.isDemo) return this.demo.readLibrary(input.profileId);
+    // Profiles outside the member's clubs come back as a null profile with an empty library (RLS);
+    // a malformed id gets the same answer instead of a database error.
+    if (!UUID_PATTERN.test(input.profileId)) return libraryFromRows(null, [], [], [], [], []);
     return withDataErrors('ler biblioteca', 'Não foi possível carregar a biblioteca.', async () => {
       const client = this.client('ler biblioteca');
       const [{ data: profile, error: profileError }, { data: backlog, error: backlogError }, { data: progress, error: progressError }, { data: favorites, error: favoritesError }, votesResponse, platforms] = await Promise.all([

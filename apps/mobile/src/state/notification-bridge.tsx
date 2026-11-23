@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { useRouter } from 'expo-router';
-import { createMobileApiTransport, getMobileSupabaseClient, nativeStorage } from '@/platform';
+import { createMobileApiTransport, getMobileSupabaseClient, mobileSessionAssured, nativeStorage } from '@/platform';
 import { createExpoNotificationsAdapter } from '@/platform/notifications';
 import { createNativePushApi } from '@/platform/push-api';
 import {
@@ -36,6 +36,7 @@ export function NotificationBridge({ children }: { children: React.ReactNode }):
       adapter,
       api: createNativePushApi(createMobileApiTransport(client)),
       storage: nativeStorage,
+      sessionAssured: () => mobileSessionAssured(client),
     });
   }, [adapter]);
   const navigation = useMemo(() => new PushNavigationCoordinator(), []);
@@ -120,7 +121,7 @@ export function NotificationBridge({ children }: { children: React.ReactNode }):
   );
   const retry = useCallback(() => controller.retry(), [controller]);
   const value = useMemo<PushNotificationsValue>(() => ({
-    ...(isDemo ? { status: 'unavailable' as const, registered: false, remoteUnlinkPending: false, error: null } : snapshot),
+    ...(isDemo ? { status: 'unavailable' as const, registered: false, remoteUnlinkPending: false, sessionUnassured: false, error: null } : snapshot),
     requestPermission,
     retry,
   }), [isDemo, requestPermission, retry, snapshot]);

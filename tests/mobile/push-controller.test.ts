@@ -6,7 +6,8 @@ import {
   type PushPermission,
   type PushToken,
 } from '../../apps/mobile/src/platform/push-controller';
-import { createNativePushApi, type NativePushApi, type NativePushRegistrationInput } from '../../apps/mobile/src/platform/push-api';
+import { NativePushApiError, createNativePushApi, type NativePushApi, type NativePushRegistrationInput } from '../../apps/mobile/src/platform/push-api';
+import { mobileSessionAssured } from '../../apps/mobile/src/platform/auth';
 import type { NativeStorage } from '../../apps/mobile/src/platform/storage';
 
 class Deferred<T> {
@@ -76,7 +77,7 @@ class FakeApi implements NativePushApi {
   }
 }
 
-function createFixture() {
+function createFixture(options: { sessionAssured?: () => Promise<boolean> } = {}) {
   const adapter = new FakeAdapter();
   const api = new FakeApi();
   const storage = new MemoryStorage();
@@ -86,6 +87,7 @@ function createFixture() {
     storage,
     createInstallationId: () => '11111111-1111-4111-8111-111111111111',
     unlinkTimeoutMs: 20,
+    sessionAssured: options.sessionAssured,
   });
   return { adapter, api, storage, controller };
 }
@@ -105,7 +107,7 @@ test('mount and login never prompt; explicit action grants and confirms one serv
   assert.equal(adapter.requested, 1);
   assert.equal(api.registrations.length, 1);
   assert.deepEqual(controller.getSnapshot(), {
-    status: 'enabled', registered: true, remoteUnlinkPending: false, error: null,
+    status: 'enabled', registered: true, remoteUnlinkPending: false, sessionUnassured: false, error: null,
   });
 });
 
@@ -116,7 +118,7 @@ test('missing project configuration stays unavailable without a technical error 
   await controller.setSession({ userId: 'account-a', epoch: 1 });
   await controller.requestPermission();
   assert.deepEqual(controller.getSnapshot(), {
-    status: 'unavailable', registered: false, remoteUnlinkPending: false, error: null,
+    status: 'unavailable', registered: false, remoteUnlinkPending: false, sessionUnassured: false, error: null,
   });
   assert.equal(adapter.requested, 0);
   assert.equal(api.registrations.length, 0);
@@ -274,4 +276,83 @@ test('HTTP adapter sends installation identity without a client-controlled user 
   assert.equal(requests[0].init?.method, 'POST');
   assert.equal(requests[1].init?.method, 'DELETE');
   assert.equal('userId' in JSON.parse(String(requests[0].init?.body)), false);
+});
+
+test('a session that is not assured (MFA pending) never calls the route and shows no error', async () => {
+  let assured = false;
+  const { adapter, api, controller } = createFixture({ sessionAssured: async () => assured });
+  adapter.permission = 'granted';
+  await controller.start();
+  await controller.setSession({ userId: 'account-a', epoch: 1 });
+  await controller.retry();
+  await controller.reconcile();
+  assert.equal(api.registrations.length, 0);
+  assert.equal(adapter.tokenReads, 0);
+  assert.deepEqual(controller.getSnapshot(), {
+    status: 'enabled', registered: false, remoteUnlinkPending: false, sessionUnassured: true, error: null,
+  });
+
+  // Once the session is assured, the next reconcile (foreground, token change) links the device.
+  assured = true;
+  await controller.reconcile();
+  assert.equal(api.registrations.length, 1);
+  assert.deepEqual(controller.getSnapshot(), {
+    status: 'enabled', registered: true, remoteUnlinkPending: false, sessionUnassured: false, error: null,
+  });
+});
+
+test('a 401/403 refusal of the session is quiet; other failures still surface', async () => {
+  const { adapter, api, controller } = createFixture();
+  adapter.permission = 'granted';
+  api.registerImpl = async () => { throw new NativePushApiError(403, 'Sua sessão expirou ou precisa de verificação. Entre novamente.'); };
+  await controller.start();
+  await controller.setSession({ userId: 'account-a', epoch: 1 });
+  assert.equal(controller.getSnapshot().status, 'enabled');
+  assert.equal(controller.getSnapshot().error, null);
+  assert.equal(controller.getSnapshot().sessionUnassured, true);
+
+  api.registerImpl = async () => { throw new NativePushApiError(500, 'Nao foi possivel registrar esta instalacao.'); };
+  await controller.retry();
+  assert.equal(controller.getSnapshot().status, 'error');
+});
+
+test('sign-out unlinks while the session is valid; an unassured session skips the call without a pending warning', async () => {
+  let assured = true;
+  const { adapter, api, controller } = createFixture({ sessionAssured: async () => assured });
+  adapter.permission = 'granted';
+  await controller.start();
+  await controller.setSession({ userId: 'account-a', epoch: 1 });
+  assert.equal(controller.getSnapshot().registered, true);
+
+  assured = false;
+  assert.deepEqual(await controller.prepareSignOut(), { unlinked: false, reason: 'unassured' });
+  assert.equal(api.unlinks.length, 0);
+  assert.equal(controller.getSnapshot().remoteUnlinkPending, false);
+
+  assured = true;
+  api.unlinkImpl = async () => { throw new NativePushApiError(403, 'Sua sessão expirou ou precisa de verificação. Entre novamente.'); };
+  assert.deepEqual(await controller.prepareSignOut(), { unlinked: false, reason: 'unassured' });
+  assert.equal(controller.getSnapshot().remoteUnlinkPending, false);
+
+  api.unlinkImpl = async () => ({ unlinked: true });
+  assert.deepEqual(await controller.prepareSignOut(), { unlinked: true });
+});
+
+test('HTTP adapter keeps the status of a refusal', async () => {
+  const api = createNativePushApi({ request: async () => new Response(JSON.stringify({ error: 'Sua sessão expirou ou precisa de verificação. Entre novamente.' }), { status: 403 }) });
+  const failure = await api.register({ installationId: 'install-1234', expoPushToken: 'ExpoPushToken[abcdefghijkl]', projectId: 'p', platform: 'ios' }).then(() => null, (error: unknown) => error);
+  assert.ok(failure instanceof NativePushApiError);
+  assert.equal(failure.status, 403);
+});
+
+test('local assurance mirrors session_assured(): aal2 is required only when the account has a verified factor', async () => {
+  const client = (data: { currentLevel: string | null; nextLevel: string | null } | null, error: Error | null = null) => ({
+    auth: { mfa: { getAuthenticatorAssuranceLevel: async () => ({ data, error }) } },
+  }) as unknown as Parameters<typeof mobileSessionAssured>[0];
+  assert.equal(await mobileSessionAssured(client({ currentLevel: 'aal1', nextLevel: 'aal1' })), true);
+  assert.equal(await mobileSessionAssured(client({ currentLevel: 'aal1', nextLevel: 'aal2' })), false);
+  assert.equal(await mobileSessionAssured(client({ currentLevel: 'aal2', nextLevel: 'aal2' })), true);
+  assert.equal(await mobileSessionAssured(client({ currentLevel: null, nextLevel: null })), false);
+  assert.equal(await mobileSessionAssured(client(null, new Error('offline'))), false);
+  assert.equal(await mobileSessionAssured(null), false);
 });
