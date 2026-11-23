@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getRequestClaims } from "@/lib/supabase/server";
 import {
   findIGDBGameIdByTitle,
   getGameMugshotsByIGDBId,
@@ -12,10 +12,8 @@ export async function GET(
 ) {
   const { id } = await params;
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user)
+  const claims = await getRequestClaims(supabase);
+  if (!claims)
     return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
 
   const { data: game, error } = await supabase

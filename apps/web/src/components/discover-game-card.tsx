@@ -19,12 +19,15 @@ export function DiscoverGameCard({
   item,
   inMyGames,
   inRanking,
+  canVote,
   onAddToMyGames,
   onAddToRanking,
 }: {
   item: DiscoverItem;
   inMyGames: boolean;
   inRanking: boolean;
+  /** False when the club has no open cycle (or a past month is selected). */
+  canVote: boolean;
   onAddToMyGames: () => void;
   onAddToRanking: () => void;
 }) {
@@ -116,16 +119,20 @@ export function DiscoverGameCard({
             </DropdownMenu.Item>
             {clubId && (
               <DropdownMenu.Item
-                disabled={inRanking}
+                disabled={inRanking || !canVote}
                 onSelect={onAddToRanking}
-                className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-xs font-bold outline-none data-[disabled]:text-emerald-300 data-[highlighted]:bg-white/8"
+                className={`flex items-center gap-2 rounded-lg px-3 py-2.5 text-xs font-bold outline-none data-[highlighted]:bg-white/8 ${inRanking ? "data-[disabled]:text-emerald-300" : "data-[disabled]:text-zinc-500"}`}
               >
                 {inRanking ? (
                   <Check className="size-3.5" />
                 ) : (
                   <Trophy className="size-3.5" />
                 )}
-                {inRanking ? "No ranking deste mês" : "Jogaria no ranking"}
+                {inRanking
+                  ? "No ranking deste mês"
+                  : canVote
+                    ? "Jogaria no ranking"
+                    : "Votação fechada"}
               </DropdownMenu.Item>
             )}
           </DropdownMenu.Content>

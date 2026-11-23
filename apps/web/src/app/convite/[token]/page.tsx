@@ -4,6 +4,7 @@ import Link from "@/components/app-link";
 import { useRouter } from "next/navigation";
 import { useApp } from "@/components/app-provider";
 import { useClub } from "@/components/club-provider";
+import { readJsonResponse } from "@/lib/user-errors";
 export default function Invite({
   params,
 }: {
@@ -22,16 +23,21 @@ export default function Invite({
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     let alive = true;
-    void fetch(`/api/invites/${token}`)
-      .then(async (r) => {
-        const value = await r.json();
-        if (alive) {
-          if (r.ok) setInfo(value);
-          else setError(value.error);
-        }
+    void readJsonResponse<{
+      club: { name: string };
+      sender: string;
+      memberCount: number;
+    }>(fetch(`/api/invites/${token}`), "Não foi possível abrir o convite.")
+      .then((value) => {
+        if (alive) setInfo(value);
       })
-      .catch(() => {
-        if (alive) setError("Não foi possível abrir o convite.");
+      .catch((e: unknown) => {
+        if (alive)
+          setError(
+            e instanceof Error
+              ? e.message
+              : "Não foi possível abrir o convite.",
+          );
       });
     return () => {
       alive = false;
@@ -64,11 +70,11 @@ export default function Invite({
             onClick={async () => {
               setBusy(true);
               try {
-                const r = await fetch(`/api/invites/${token}`, {
-                  method: "POST",
-                });
-                const data = await r.json();
-                if (!r.ok) throw new Error(data.error);
+                setError("");
+                const data = await readJsonResponse<{ slug: string }>(
+                  fetch(`/api/invites/${token}`, { method: "POST" }),
+                  "Não foi possível aceitar o convite. Tente novamente.",
+                );
                 refresh();
                 router.push(`/c/${data.slug}/jogo-do-mes`);
               } catch (e) {

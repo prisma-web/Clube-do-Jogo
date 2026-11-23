@@ -4,6 +4,7 @@ import { platformId } from "@/lib/catalog-taxonomy";
 import { useClub } from "@/components/club-provider";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { useParams, useSearchParams } from "next/navigation";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import * as Tabs from "@radix-ui/react-tabs";
@@ -23,7 +24,6 @@ import {
   Trash2,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import { demoRanking } from "@/lib/demo-data";
 import { fetchGame, fetchUserPlatforms } from "@/lib/data";
 import type {
   Profile,
@@ -48,11 +48,29 @@ import { RatingDisplay } from "@/components/rating-slider";
 import { GameActionButton } from "@/components/game-action-button";
 import { FloatingTrailer } from "@/components/floating-trailer";
 import { ClubGameAdminDialog } from "@/components/club-game-admin-dialog";
-import { ProgressList } from "@/components/progress-list";
-import { NotesChat } from "@/components/notes-chat";
 import { PreferenceParticipantsDialog } from "@/components/preference-participants-dialog";
 import { VoteReasonDialog } from "@/components/vote-reason-dialog";
 import { useUrlTab } from "@/hooks/use-url-state";
+import { userErrorMessage } from "@/lib/user-errors";
+
+function TabSkeleton() {
+  return (
+    <div className="space-y-3">
+      <Skeleton className="h-28 w-full rounded-2xl" />
+      <Skeleton className="h-40 w-full rounded-2xl" />
+    </div>
+  );
+}
+
+// Secondary tabs: their code (and react-virtuoso) loads only when opened.
+const ProgressList = dynamic(
+  () => import("@/components/progress-list").then((mod) => mod.ProgressList),
+  { loading: TabSkeleton },
+);
+const NotesChat = dynamic(
+  () => import("@/components/notes-chat").then((mod) => mod.NotesChat),
+  { loading: TabSkeleton },
+);
 
 interface GamePeople {
   voters: Profile[];
@@ -83,9 +101,12 @@ export default function GamePage() {
     isDemo,
     selectedMonth,
     isHistorical,
+    activeCycle,
     runOptimistic,
     clubRevision,
   } = useApp();
+  // Votes go to the open cycle only; the database refuses them otherwise.
+  const canVote = Boolean(clubId && activeCycle) && !isHistorical;
   const voteMonth = shiftMonth(selectedMonth, 1);
   const gameQuery = useStaleQuery(`game:${params.id}`, () =>
     fetchGame(supabase, params.id, isDemo),
@@ -95,6 +116,7 @@ export default function GamePage() {
     `game-people:${params.id}:${voteMonth}:${clubRevision}`,
     async () => {
       if (isDemo) {
+        const { demoRanking } = await import("@/lib/demo-data");
         const item =
           demoRanking().find((row) => row.game.id === params.id) ||
           demoRanking()[0];
@@ -282,15 +304,20 @@ export default function GamePage() {
       .catch(() => undefined);
   }, [game, gameQuery, isDemo]);
 
+  // Optimistic changes touch one field each, so undoing one never reverts another that
+  // succeeded meanwhile (or a refresh that arrived in between).
+  function patchPeople(patch: Partial<GamePeople>) {
+    peopleQuery.setData((current) => ({ ...(current || people), ...patch }));
+  }
+
   async function addToBacklog() {
     if (!game || people.inBacklog) return;
-    const next = { ...people, inBacklog: true };
-    if (isDemo) peopleQuery.setData(next);
+    if (isDemo) patchPeople({ inBacklog: true });
     else
       await runOptimistic(
         "Adicionando a Meus Jogos…",
-        () => peopleQuery.setData(next),
-        () => peopleQuery.setData(people),
+        () => patchPeople({ inBacklog: true }),
+        () => patchPeople({ inBacklog: false }),
         () =>
           supabase
             .from("backlogs")
@@ -303,13 +330,12 @@ export default function GamePage() {
 
   async function removeFromBacklog() {
     if (!game || !people.inBacklog) return;
-    const next = { ...people, inBacklog: false };
-    if (isDemo) peopleQuery.setData(next);
+    if (isDemo) patchPeople({ inBacklog: false });
     else
       await runOptimistic(
         "Removendo de Meus Jogos…",
-        () => peopleQuery.setData(next),
-        () => peopleQuery.setData(people),
+        () => patchPeople({ inBacklog: false }),
+        () => patchPeople({ inBacklog: true }),
         () =>
           supabase
             .from("backlogs")
@@ -324,7 +350,7 @@ export default function GamePage() {
     reason?: VoteReason | null,
     reasonText?: string | null,
   ) {
-    if (!game || isHistorical || !clubId) return;
+    if (!game || !canVote) return;
     const mine: VoteParticipant = {
       id: user!.id,
       name: "Você",
@@ -345,8 +371,15 @@ export default function GamePage() {
       ...choiceProfiles.would_play,
       ...choiceProfiles.would_not_play,
     ];
-    const next = {
-      ...people,
+    const previousVote: Partial<GamePeople> = {
+      myChoice: people.myChoice,
+      myReason: people.myReason,
+      myReasonText: people.myReasonText,
+      votedByMe: people.votedByMe,
+      choiceProfiles: people.choiceProfiles,
+      voters: people.voters,
+    };
+    const next: Partial<GamePeople> = {
       myChoice: choice,
       myReason: choice === "would_not_play" ? reason : null,
       myReasonText: choice === "would_not_play" ? reasonText : null,
@@ -355,7 +388,7 @@ export default function GamePage() {
       voters,
     };
     if (isDemo) {
-      peopleQuery.setData(next);
+      patchPeople(next);
       return;
     }
     const request = choice
@@ -378,8 +411,8 @@ export default function GamePage() {
           .eq("vote_month", voteMonth);
     await runOptimistic(
       choice ? "Salvando escolha…" : "Removendo escolha…",
-      () => peopleQuery.setData(next),
-      () => peopleQuery.setData(people),
+      () => patchPeople(next),
+      () => patchPeople(previousVote),
       () => request,
     );
   }
@@ -387,9 +420,8 @@ export default function GamePage() {
   async function toggleFavorite() {
     if (!game) return;
     const favorite = !people.favorite;
-    const next = { ...people, favorite };
     if (isDemo) {
-      peopleQuery.setData(next);
+      patchPeople({ favorite });
       return;
     }
     const request = favorite
@@ -406,8 +438,8 @@ export default function GamePage() {
           .eq("game_id", game.id);
     await runOptimistic(
       favorite ? "Adicionando aos favoritos…" : "Removendo dos favoritos…",
-      () => peopleQuery.setData(next),
-      () => peopleQuery.setData(people),
+      () => patchPeople({ favorite }),
+      () => patchPeople({ favorite: !favorite }),
       () => request,
     );
   }
@@ -433,6 +465,31 @@ export default function GamePage() {
         <Skeleton className="-mx-4 aspect-video rounded-none sm:mx-0 sm:rounded-2xl" />
         <Skeleton className="h-10 w-4/5" />
         <Skeleton className="h-24 w-full" />
+      </div>
+    );
+  if (!game && gameQuery.error)
+    return (
+      <div className="grid min-h-[60dvh] place-items-center text-center">
+        <div>
+          <Gamepad2 className="mx-auto size-9 text-zinc-700" />
+          <h1 className="mt-3 text-lg font-black">
+            Não foi possível carregar o jogo
+          </h1>
+          <p className="mt-1 text-sm text-zinc-500">
+            {userErrorMessage(
+              gameQuery.error,
+              "Verifique sua conexão e tente novamente.",
+            )}
+          </p>
+          <button
+            type="button"
+            onClick={() => void gameQuery.refresh()}
+            disabled={gameQuery.isRefreshing}
+            className="mt-4 rounded-xl bg-white/10 px-4 py-2 text-xs font-bold text-zinc-200 transition hover:bg-white/15 disabled:opacity-50"
+          >
+            {gameQuery.isRefreshing ? "Tentando…" : "Tentar novamente"}
+          </button>
+        </div>
       </div>
     );
   if (!game)
@@ -568,7 +625,10 @@ export default function GamePage() {
               {preferenceOptions.map((option) => (
                 <button
                   key={option.value}
-                  disabled={isHistorical}
+                  disabled={!canVote}
+                  title={
+                    canVote ? undefined : "A votação deste ciclo não está aberta."
+                  }
                   data-choice={option.value}
                   data-selected={people.myChoice === option.value}
                   onClick={() =>

@@ -1,11 +1,12 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useClub } from "@/components/club-provider";
 import { useApp } from "@/components/app-provider";
 import { createClient } from "@/lib/supabase/client";
 import Link from "@/components/app-link";
 import { themes } from "@/lib/themes";
 import { ClubOperations } from "@/components/club-operations";
+import { readJsonResponse } from "@/lib/user-errors";
 export default function ClubSettings() {
   const { club } = useClub();
   const { isDemo } = useApp();
@@ -22,13 +23,18 @@ export default function ClubSettings() {
   const [timezone, setTimezone] = useState("America/Fortaleza");
   const [owned, setOwned] = useState<string[]>(["original"]);
   const [activeTheme, setActiveTheme] = useState("original");
+  const [inviteRevision, setInviteRevision] = useState(0);
+  // Settings are loaded once per club; an edit in progress is never overwritten by a
+  // background reload (tab focus, membership changes).
+  const dirty = useRef(false);
+  const clubId = club?.id;
   useEffect(() => {
-    if (!club || isDemo) return;
+    if (!clubId || isDemo) return;
     let alive = true;
     void createClient()
       .from("club_theme_licenses")
       .select("theme_id")
-      .eq("club_id", club.id)
+      .eq("club_id", clubId)
       .is("revoked_at", null)
       .then(({ data }) => {
         if (alive)
@@ -37,17 +43,19 @@ export default function ClubSettings() {
     return () => {
       alive = false;
     };
-  }, [club, isDemo]);
+  }, [clubId, isDemo]);
   useEffect(() => {
-    if (!club || isDemo) return;
+    if (!clubId || isDemo) return;
     let active = true;
     void createClient()
       .from("club_settings")
       .select("*")
-      .eq("club_id", club.id)
+      .eq("club_id", clubId)
       .single()
-      .then(({ data }) => {
-        if (active && data) {
+      .then(({ data, error }) => {
+        if (active && error)
+          setMessage("Não foi possível carregar as configurações do clube.");
+        if (active && data && !dirty.current) {
           setVotes(data.vote_limit);
           setDays(data.cycle_days);
           setInvites(data.member_invites);
@@ -59,7 +67,7 @@ export default function ClubSettings() {
     return () => {
       active = false;
     };
-  }, [club, isDemo]);
+  }, [clubId, isDemo]);
   if (!club) return null;
   const admin = club.role !== "member";
   return (
@@ -67,6 +75,9 @@ export default function ClubSettings() {
       <h1 className="text-2xl font-bold">{club.name}</h1>
       <form
         className="space-y-5"
+        onChange={() => {
+          dirty.current = true;
+        }}
         onSubmit={async (e) => {
           e.preventDefault();
           setBusy(true);
@@ -86,6 +97,7 @@ export default function ClubSettings() {
             setMessage(
               error ? "Não foi possível salvar." : "Configurações salvas.",
             );
+            if (!error) dirty.current = false;
           } catch (e) {
             setMessage(e instanceof Error ? e.message : "Tente novamente.");
           } finally {
@@ -216,18 +228,21 @@ export default function ClubSettings() {
         onClick={async () => {
           setBusy(true);
           try {
-            const r = await fetch(`/api/clubs/${club.id}/invites`, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                email: inviteEmail.trim() || undefined,
-                maxUses: inviteUses,
-                expiresDays: inviteDays,
+            setMessage("");
+            const data = await readJsonResponse<{ url: string }>(
+              fetch(`/api/clubs/${club.id}/invites`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  email: inviteEmail.trim() || undefined,
+                  maxUses: inviteUses,
+                  expiresDays: inviteDays,
+                }),
               }),
-            });
-            const data = await r.json();
-            if (!r.ok) throw new Error(data.error);
+              "Não foi possível criar o convite. Tente novamente.",
+            );
             setUrl(data.url);
+            setInviteRevision((value) => value + 1);
           } catch (e) {
             setMessage(e instanceof Error ? e.message : "Tente novamente.");
           } finally {
@@ -298,7 +313,7 @@ export default function ClubSettings() {
       <Link href={`/c/${club.slug}/membros`} className="block text-violet-300">
         Membros e moderação
       </Link>
-      <ClubOperations />
+      <ClubOperations revision={inviteRevision} />
     </div>
   );
 }

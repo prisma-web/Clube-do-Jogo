@@ -1,14 +1,42 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Gamepad2, Mail, LockKeyhole } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { getBrowserSiteUrl } from "@/lib/site-url";
 import { Skeleton } from "./ui/skeleton";
-import { useApp } from "./app-provider";
-import { safeNext } from "@/lib/redirects";
+import { loginReturnPath } from "@/lib/redirects";
 import Link from "@/components/app-link";
 import { Captcha } from "./captcha";
+import { useHydrated } from "@/hooks/use-hydrated";
+
+const OAUTH_PROVIDERS = [
+  { id: "google", label: "Entrar com Google" },
+  { id: "discord", label: "Entrar com Discord" },
+] as const;
+type OAuthProvider = (typeof OAUTH_PROVIDERS)[number]["id"];
+
+let enabledProvidersRequest: Promise<OAuthProvider[]> | undefined;
+/** Only offers providers enabled in Supabase Auth; a disabled one ends on a raw JSON error page. */
+function loadEnabledProviders() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!url || !key) return Promise.resolve([]);
+  enabledProvidersRequest ||= fetch(`${url}/auth/v1/settings`, {
+    headers: { apikey: key },
+  })
+    .then((response) => (response.ok ? response.json() : null))
+    .then((settings: { external?: Record<string, boolean> } | null) =>
+      OAUTH_PROVIDERS.map(({ id }) => id).filter(
+        (id) => settings?.external?.[id] === true,
+      ),
+    )
+    .catch(() => {
+      enabledProvidersRequest = undefined;
+      return [];
+    });
+  return enabledProvidersRequest;
+}
 
 const authMessagesByCode = new Map([
   ["invalid_credentials", "E-mail ou senha incorretos."],
@@ -70,7 +98,7 @@ function authMessage(error: unknown, fallback: string) {
 
 export function AuthScreen({ loading = false }: { loading?: boolean }) {
   const supabase = createClient();
-  const { runOperation } = useApp();
+  const hydrated = useHydrated();
   const [mode, setMode] = useState<"login" | "signup">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -79,6 +107,18 @@ export function AuthScreen({ loading = false }: { loading?: boolean }) {
   const [message, setMessage] = useState("");
   const [captchaToken, setCaptchaToken] = useState("");
   const [captchaReset, setCaptchaReset] = useState(0);
+  const [providers, setProviders] = useState<OAuthProvider[]>([]);
+  const [unconfirmedEmail, setUnconfirmedEmail] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    void loadEnabledProviders().then((enabled) => {
+      if (active) setProviders(enabled);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   if (loading) {
     return (
@@ -92,44 +132,56 @@ export function AuthScreen({ loading = false }: { loading?: boolean }) {
     );
   }
 
+  const captchaPending = Boolean(
+    process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY && !captchaToken,
+  );
+
+  function resetCaptcha() {
+    setCaptchaToken("");
+    setCaptchaReset((value) => value + 1);
+  }
+
+  /** Callback URL for e-mail links and OAuth, carrying the page the sign-in started from. */
+  function callbackUrl() {
+    return `${getBrowserSiteUrl()}/auth/callback?next=${encodeURIComponent(loginReturnPath(window.location))}`;
+  }
+
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     setSubmitting(true);
     setError("");
     setMessage("");
+    setUnconfirmedEmail("");
     try {
       if (mode === "login") {
-        const { error: authError } = await runOperation(
-          "Entrando na conta…",
-          () =>
-            supabase.auth.signInWithPassword({
-              email,
-              password,
-              options: { captchaToken },
-            }),
-        );
+        const { error: authError } = await supabase.auth.signInWithPassword({
+          email,
+          password,
+          options: { captchaToken },
+        });
         if (authError) throw authError;
-        window.location.assign(
-          safeNext(new URLSearchParams(window.location.search).get("next")),
-        );
+        window.location.assign(loginReturnPath(window.location));
       } else {
-        const { error: authError } = await runOperation("Criando conta…", () =>
-          supabase.auth.signUp({
-            email,
-            password,
-            options: {
-              captchaToken,
-              data: { name: email.split("@")[0] },
-              emailRedirectTo: `${getBrowserSiteUrl()}/auth/callback?next=${encodeURIComponent(safeNext(new URLSearchParams(window.location.search).get("next")))}`,
-            },
-          }),
-        );
+        const { error: authError } = await supabase.auth.signUp({
+          email,
+          password,
+          options: {
+            captchaToken,
+            data: { name: email.split("@")[0] },
+            emailRedirectTo: callbackUrl(),
+          },
+        });
         if (authError) throw authError;
         setMessage(
           "Cadastro feito! Abra o link que enviamos para o seu e-mail.",
         );
       }
     } catch (authError) {
+      if (
+        errorField(authError, "code") === "email_not_confirmed" ||
+        /not confirmed/i.test(errorField(authError, "message"))
+      )
+        setUnconfirmedEmail(email);
       setError(
         authMessage(
           authError,
@@ -138,8 +190,32 @@ export function AuthScreen({ loading = false }: { loading?: boolean }) {
       );
     } finally {
       setSubmitting(false);
-      setCaptchaToken("");
-      setCaptchaReset((value) => value + 1);
+      resetCaptcha();
+    }
+  }
+
+  async function resendConfirmation() {
+    setSubmitting(true);
+    setError("");
+    try {
+      const { error: resendError } = await supabase.auth.resend({
+        type: "signup",
+        email: unconfirmedEmail,
+        options: { captchaToken, emailRedirectTo: callbackUrl() },
+      });
+      if (resendError) throw resendError;
+      setUnconfirmedEmail("");
+      setMessage("Enviamos um novo link de confirmação para o seu e-mail.");
+    } catch (resendError) {
+      setError(
+        authMessage(
+          resendError,
+          "Não foi possível reenviar agora. Tente novamente em alguns minutos.",
+        ),
+      );
+    } finally {
+      setSubmitting(false);
+      resetCaptcha();
     }
   }
 
@@ -172,9 +248,21 @@ export function AuthScreen({ loading = false }: { loading?: boolean }) {
               className={`mt-4 rounded-xl border px-3 py-2.5 text-xs ${error ? "border-red-500/20 bg-red-500/10 text-red-300" : "border-emerald-500/20 bg-emerald-500/10 text-emerald-300"}`}
             >
               {error || message}
+              {unconfirmedEmail && (
+                <button
+                  type="button"
+                  disabled={submitting || captchaPending}
+                  onClick={() => void resendConfirmation()}
+                  className="mt-1.5 block font-bold text-red-200 underline underline-offset-2 disabled:opacity-50"
+                >
+                  Reenviar link de confirmação
+                </button>
+              )}
             </div>
           )}
-          <form onSubmit={submit} className="mt-5 space-y-3">
+          {/* method="post": a native submit (before hydration, or by a password manager) must
+              never put the credentials in the URL, history or server logs. */}
+          <form method="post" onSubmit={submit} className="mt-5 space-y-3">
             <label className="relative block">
               <Mail className="absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-zinc-600" />
               <input
@@ -208,12 +296,8 @@ export function AuthScreen({ loading = false }: { loading?: boolean }) {
             </label>
             <Captcha onToken={setCaptchaToken} resetKey={captchaReset} />
             <button
-              disabled={
-                submitting ||
-                Boolean(
-                  process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY && !captchaToken,
-                )
-              }
+              type="submit"
+              disabled={!hydrated || submitting || captchaPending}
               className="h-12 w-full whitespace-nowrap rounded-xl bg-violet-600 px-4 text-sm font-extrabold transition hover:bg-violet-500 active:scale-[.98] disabled:opacity-50"
             >
               {submitting
@@ -229,41 +313,43 @@ export function AuthScreen({ loading = false }: { loading?: boolean }) {
           >
             Esqueci minha senha
           </Link>
-          <div className="mt-4 flex gap-3">
-            {(["google", "discord"] as const).map((provider) => (
-              <button
-                type="button"
-                key={provider}
-                disabled={submitting}
-                className="rounded-lg border border-white/20 px-4 py-3 capitalize"
-                onClick={async () => {
-                  setSubmitting(true);
-                  const next = safeNext(
-                    new URLSearchParams(window.location.search).get("next"),
-                  );
-                  const { error } = await supabase.auth.signInWithOAuth({
-                    provider,
-                    options: {
-                      redirectTo: `${getBrowserSiteUrl()}/auth/callback?next=${encodeURIComponent(next)}`,
-                    },
-                  });
-                  if (error) {
-                    setError(
-                      "Este login está indisponível. Use e-mail e senha.",
-                    );
-                    setSubmitting(false);
-                  }
-                }}
-              >
-                {provider}
-              </button>
-            ))}
-          </div>
+          {providers.length > 0 && (
+            <div className="mt-4 flex flex-wrap gap-3">
+              {OAUTH_PROVIDERS.filter(({ id }) => providers.includes(id)).map(
+                ({ id, label }) => (
+                  <button
+                    type="button"
+                    key={id}
+                    disabled={submitting}
+                    className="rounded-lg border border-white/20 px-4 py-3"
+                    onClick={async () => {
+                      setSubmitting(true);
+                      setError("");
+                      const { error } = await supabase.auth.signInWithOAuth({
+                        provider: id,
+                        options: { redirectTo: callbackUrl() },
+                      });
+                      if (error) {
+                        setError(
+                          "Este login está indisponível. Use e-mail e senha.",
+                        );
+                        setSubmitting(false);
+                      }
+                    }}
+                  >
+                    {label}
+                  </button>
+                ),
+              )}
+            </div>
+          )}
           <button
+            type="button"
             onClick={() => {
               setMode(mode === "login" ? "signup" : "login");
               setError("");
               setMessage("");
+              setUnconfirmedEmail("");
             }}
             className="mt-4 w-full whitespace-nowrap py-2 text-xs font-bold text-violet-400 hover:text-violet-300"
           >

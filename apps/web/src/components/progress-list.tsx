@@ -13,7 +13,6 @@ import {
   PlayCircle,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import { demoProgress, demoProfiles } from "@/lib/demo-data";
 import type {
   Game,
   GameProgress,
@@ -24,7 +23,12 @@ import type {
   RatingMode,
 } from "@/lib/types";
 import { formatFinishedCount, formatShortDate } from "@/lib/utils";
-import { transitionProgress } from "@/lib/progress";
+import {
+  ProgressChangedError,
+  saveProgressTransition,
+  transitionProgress,
+} from "@/lib/progress";
+import { userErrorMessage } from "@/lib/user-errors";
 import { useStaleQuery } from "@/hooks/use-stale-query";
 import { useApp } from "./app-provider";
 import { Avatar } from "./ui/avatar";
@@ -79,6 +83,9 @@ function detailsAverage(details: RatingDetails) {
   return values.reduce((total, value) => total + value, 0) / values.length;
 }
 
+/** A member's row; `stored` is false for members who have no game_progress row yet. */
+type ProgressRow = GameProgress & { stored: boolean };
+
 export function ProgressList({
   game,
   snapshotMonth,
@@ -88,16 +95,22 @@ export function ProgressList({
 }) {
   const { clubId } = useClub();
   const supabase = useMemo(() => createClient(clubId), [clubId]);
-  const { user, isDemo, runOptimistic, notify } = useApp();
+  const { user, profile, isDemo, runOptimistic, notify } = useApp();
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [pendingStatus, setPendingStatus] = useState<ProgressStatus | null>(
     null,
   );
-  const query = useStaleQuery<GameProgress[]>(
+  const query = useStaleQuery<ProgressRow[]>(
     `progress:${game.id}:${snapshotMonth || "latest"}`,
     async () => {
-      if (isDemo)
-        return demoProgress.map((item) => ({ ...item, game_id: game.id }));
+      if (isDemo) {
+        const { demoProgress } = await import("@/lib/demo-data");
+        return demoProgress.map((item) => ({
+          ...item,
+          game_id: game.id,
+          stored: true,
+        }));
+      }
       if (snapshotMonth) {
         const { data, error } = await supabase
           .from("cycle_progress_snapshots")
@@ -107,7 +120,10 @@ export function ProgressList({
           .eq("cycle_month", snapshotMonth)
           .eq("game_id", game.id);
         if (error) throw error;
-        return (data || []) as unknown as GameProgress[];
+        return ((data || []) as unknown as GameProgress[]).map((item) => ({
+          ...item,
+          stored: true,
+        }));
       }
       const participantIds = await clubParticipantIds(
         supabase,
@@ -147,10 +163,14 @@ export function ProgressList({
         started_at: progressMap.get(profile.id)?.started_at || null,
         finished_at: progressMap.get(profile.id)?.finished_at || null,
         profile,
+        stored: progressMap.has(profile.id),
       }));
     },
   );
   const progress = query.data || [];
+  // Until the member's own row is known, a status change would be built from nothing and erase
+  // the stored rating and dates; the controls stay disabled while loading or after a failure.
+  const ready = Boolean(query.data);
   const [progressParent] = useAutoAnimate<HTMLDivElement>({
     duration: 160,
     easing: "cubic-bezier(.22, 1, .36, 1)",
@@ -162,48 +182,60 @@ export function ProgressList({
       ratedProgress.length
     : null;
 
+  function replaceMine(row: ProgressRow) {
+    query.setData((current) => {
+      const rows = current || [];
+      return rows.some((item) => item.user_id === row.user_id)
+        ? rows.map((item) => (item.user_id === row.user_id ? row : item))
+        : [row, ...rows];
+    });
+  }
+
   async function updateStatus(status: ProgressStatus) {
-    if (snapshotMonth) return;
-    const existing = progress.find((item) => item.user_id === user!.id);
+    if (snapshotMonth || !query.data) return;
+    const existing = query.data.find((item) => item.user_id === user!.id);
+    const stored = existing?.stored ? existing : null;
     const now = new Date().toISOString();
-    const values = transitionProgress(existing, status, now);
-    const next: GameProgress = existing
-      ? {
-          ...existing,
-          ...values,
-        }
+    const values = transitionProgress(stored, status, now);
+    const next: ProgressRow = existing
+      ? { ...existing, ...values, stored: true }
       : {
           id: crypto.randomUUID(),
           user_id: user!.id,
           game_id: game.id,
           ...values,
-          profile: demoProfiles[0],
+          profile: profile ?? undefined,
+          stored: true,
         };
-    const nextProgress = progress.some((item) => item.user_id === user!.id)
-      ? progress.map((item) => (item.user_id === user!.id ? next : item))
-      : [next, ...progress];
-    if (isDemo) query.setData(nextProgress);
-    else
-      await runOptimistic(
-        "Atualizando progresso…",
-        () => query.setData(nextProgress),
-        () => query.setData(progress),
-        () =>
-          supabase.from("game_progress").upsert(
-            {
-              user_id: user!.id,
-              game_id: game.id,
-              status: next.status,
-              rating: next.rating,
-              rating_mode: next.rating_mode,
-              rating_details: next.rating_details,
-              started_at: next.started_at,
-              finished_at: next.finished_at,
-              updated_at: now,
-            },
-            { onConflict: "user_id,game_id" },
-          ),
-      );
+    if (isDemo) {
+      replaceMine(next);
+      return;
+    }
+    let changedElsewhere = false;
+    await runOptimistic(
+      "Atualizando progresso…",
+      () => replaceMine(next),
+      () => {
+        if (existing) replaceMine(existing);
+        else
+          query.setData((current) =>
+            (current || []).filter((item) => item.user_id !== user!.id),
+          );
+      },
+      () =>
+        saveProgressTransition(supabase, {
+          userId: user!.id,
+          gameId: game.id,
+          previous: stored,
+          next: values,
+          now,
+        }).catch((error) => {
+          changedElsewhere = error instanceof ProgressChangedError;
+          throw error;
+        }),
+    );
+    // After the rollback (a refresh started before it would be discarded as stale).
+    if (changedElsewhere) void query.refresh();
   }
 
   async function saveRating(
@@ -211,21 +243,31 @@ export function ProgressList({
     mode: RatingMode,
     details: RatingDetails | null,
   ) {
-    if (snapshotMonth) return;
-    const next = progress.map((item) =>
-      item.user_id === user!.id
-        ? { ...item, rating, rating_mode: mode, rating_details: details }
-        : item,
-    );
+    if (snapshotMonth || !mine) return;
+    const previous = mine;
+    const next = {
+      ...previous,
+      rating,
+      rating_mode: mode,
+      rating_details: details,
+    };
     if (isDemo) {
-      query.setData(next);
+      replaceMine(next);
       notify("Nota atualizada");
       return;
     }
     const saved = await runOptimistic(
       "Salvando nota…",
-      () => query.setData(next),
-      () => query.setData(progress),
+      () => replaceMine(next),
+      () =>
+        query.setData((current) =>
+          (current || []).map((item) =>
+            // Undo only if nothing newer replaced this optimistic value meanwhile.
+            item.user_id === previous.user_id && item.rating === rating
+              ? previous
+              : item,
+          ),
+        ),
       () =>
         supabase
           .from("game_progress")
@@ -280,13 +322,35 @@ export function ProgressList({
             </span>
           )}
         </div>
+        {query.error && !query.data && (
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-red-400/15 bg-red-500/5 px-3 py-2.5 text-xs text-red-200">
+            <span>
+              {userErrorMessage(
+                query.error,
+                "Não foi possível carregar seu progresso.",
+              )}
+            </span>
+            <button
+              type="button"
+              onClick={() => void query.refresh()}
+              className="rounded-full bg-white/10 px-3 py-1.5 text-[11px] font-bold text-zinc-200 transition hover:bg-white/15"
+            >
+              Tentar novamente
+            </button>
+          </div>
+        )}
         <div className="mt-4 grid grid-cols-3 gap-2">
           {(Object.keys(statusMeta) as ProgressStatus[]).map((status) => {
             const MetaIcon = statusMeta[status].icon;
             return (
               <button
                 key={status}
-                disabled={Boolean(snapshotMonth) || mine?.status === status}
+                disabled={
+                  Boolean(snapshotMonth) ||
+                  !ready ||
+                  (mine?.status || "not_started") === status
+                }
+                aria-busy={!ready && !query.error}
                 data-selected={mine?.status === status}
                 onClick={() => setPendingStatus(status)}
                 className={`progress-status-option flex min-w-0 flex-col items-center justify-center gap-1.5 rounded-xl border px-1 py-3 text-[10px] font-bold transition disabled:cursor-default ${mine?.status === status ? "border-violet-400/35 bg-violet-500/15 text-violet-200" : "border-white/8 bg-white/[0.025] text-zinc-500 enabled:hover:bg-white/5"}`}
@@ -419,6 +483,10 @@ export function ProgressList({
         </div>
         {query.isInitialLoading ? (
           <ListSkeleton count={4} />
+        ) : query.error && !query.data ? (
+          <p className="py-6 text-center text-xs text-zinc-500">
+            O progresso do clube aparecerá quando a conexão voltar.
+          </p>
         ) : (
           <div ref={progressParent} className="space-y-2">
             {progress.map((item) => {
@@ -485,7 +553,7 @@ export function ProgressList({
         currentStatus={mine?.status || "not_started"}
         targetStatus={pendingStatus || "not_started"}
         onConfirm={() => {
-          if (pendingStatus) void updateStatus(pendingStatus);
+          if (pendingStatus && ready) void updateStatus(pendingStatus);
           setPendingStatus(null);
         }}
       />

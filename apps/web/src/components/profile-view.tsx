@@ -28,6 +28,22 @@ import { PlatformCard } from "./platform-card";
 import { ListSkeleton, Skeleton } from "./ui/skeleton";
 import { useUrlDialog, useUrlTab } from "@/hooks/use-url-state";
 
+const NAME_MAX = 80;
+const BIO_MAX = 500;
+const AVATAR_URL_MAX = 2048;
+
+/** A typed avatar must be an absolute https image URL; anything else would never render. */
+function avatarUrlProblem(value: string) {
+  if (!value) return "";
+  if (value.length > AVATAR_URL_MAX) return "Esse link de imagem é longo demais.";
+  try {
+    if (!/\s/.test(value) && new URL(value).protocol === "https:") return "";
+  } catch {
+    // handled below
+  }
+  return "Use um link de imagem que comece com https://.";
+}
+
 export function ProfileView({
   profileId,
   own = false,
@@ -48,6 +64,8 @@ export function ProfileView({
   const [bio, setBio] = useState("");
   const [avatar, setAvatar] = useState("");
   const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState("");
+  const [brokenAvatar, setBrokenAvatar] = useState<string | null>(null);
   const [backlogParent] = useAutoAnimate<HTMLDivElement>({
     duration: 160,
     easing: "cubic-bezier(.22, 1, .36, 1)",
@@ -79,15 +97,31 @@ export function ProfileView({
     setName(data.profile.name || "");
     setBio(data.profile.bio || "");
     setAvatar(data.profile.avatar_url || "");
+    setFormError("");
   }, [data?.profile, editDialog.open]);
 
-  async function saveProfile() {
+  const typedAvatar = avatar.trim();
+  // The saved avatar may be a gallery image (same-origin path); only a changed URL is re-validated.
+  const avatarChanged = typedAvatar !== (data?.profile?.avatar_url || "");
+  const avatarProblem = avatarChanged ? avatarUrlProblem(typedAvatar) : "";
+  const avatarBroken = Boolean(typedAvatar) && brokenAvatar === typedAvatar;
+
+  async function saveProfile(event: React.FormEvent) {
+    event.preventDefault();
     if (!data?.profile) return;
+    const trimmedName = name.trim();
+    if (!trimmedName) {
+      setFormError("Informe um nome.");
+      return;
+    }
+    // The avatar field already explains its own problem next to it.
+    if (avatarProblem || (avatarChanged && avatarBroken)) return;
+    setFormError("");
     setSaving(true);
-    const avatarUrl = avatar.trim() || null;
+    const avatarUrl = typedAvatar || null;
     const patch = {
-      name: name.trim() || data.profile.name || "Membro",
-      bio: bio.trim() || null,
+      name: trimmedName.slice(0, NAME_MAX),
+      bio: bio.trim().slice(0, BIO_MAX) || null,
       avatar_url: avatarUrl,
       // A new image starts centered; the saved framing only applies to the image it was made for.
       avatar_crop:
@@ -119,9 +153,33 @@ export function ProfileView({
   if (!data?.profile)
     return (
       <div className="grid min-h-[60dvh] place-items-center text-center">
-        <div>
+        <div className="max-w-xs">
           <UserRound className="mx-auto size-9 text-zinc-700" />
-          <h1 className="mt-3 text-lg font-black">Perfil não encontrado</h1>
+          {query.error && !data ? (
+            <>
+              <h1 className="mt-3 text-lg font-black">
+                Não foi possível carregar o perfil
+              </h1>
+              <p className="mt-1.5 text-sm text-zinc-500">
+                Confira sua conexão e tente de novo.
+              </p>
+              <button
+                type="button"
+                onClick={() => void query.refresh()}
+                className="mt-4 rounded-xl border border-white/10 px-4 py-2 text-xs font-bold text-zinc-300 hover:bg-white/5"
+              >
+                Tentar de novo
+              </button>
+            </>
+          ) : (
+            <>
+              {/* Profiles are visible only to the person and to members of a club they share. */}
+              <h1 className="mt-3 text-lg font-black">Perfil não disponível</h1>
+              <p className="mt-1.5 text-sm text-zinc-500">
+                Você vê o perfil de quem participa de um clube com você.
+              </p>
+            </>
+          )}
         </div>
       </div>
     );
@@ -148,23 +206,36 @@ export function ProfileView({
               </button>
             </DialogTrigger>
             <DialogContent title="Editar perfil">
-              <div className="space-y-4 p-5">
+              <form
+                noValidate
+                onSubmit={(event) => void saveProfile(event)}
+                className="space-y-4 p-5"
+              >
                 <label className="block">
                   <span className="mb-1.5 block text-[10px] font-black uppercase tracking-wider text-zinc-500">
                     Nome
                   </span>
                   <input
                     value={name}
-                    onChange={(event) => setName(event.target.value)}
+                    maxLength={NAME_MAX}
+                    autoComplete="nickname"
+                    onChange={(event) => {
+                      setName(event.target.value);
+                      setFormError("");
+                    }}
                     className="h-11 w-full rounded-xl border border-white/10 bg-black/25 px-3 text-sm outline-none focus:border-violet-500"
                   />
                 </label>
                 <label className="block">
-                  <span className="mb-1.5 block text-[10px] font-black uppercase tracking-wider text-zinc-500">
+                  <span className="mb-1.5 flex items-baseline justify-between text-[10px] font-black uppercase tracking-wider text-zinc-500">
                     Sobre você
+                    <span className="font-bold normal-case tracking-normal text-zinc-600">
+                      {bio.length}/{BIO_MAX}
+                    </span>
                   </span>
                   <textarea
                     value={bio}
+                    maxLength={BIO_MAX}
                     onChange={(event) => setBio(event.target.value)}
                     rows={3}
                     className="w-full resize-none rounded-xl border border-white/10 bg-black/25 px-3 py-3 text-sm outline-none focus:border-violet-500"
@@ -176,20 +247,27 @@ export function ProfileView({
                   </span>
                   <div className="flex items-center gap-3">
                     <Avatar
-                      src={avatar || null}
+                      src={avatarProblem ? null : typedAvatar || null}
                       crop={
-                        avatar.trim() === person.avatar_url
+                        typedAvatar === person.avatar_url
                           ? person.avatar_crop
                           : null
                       }
                       name={name}
+                      onImageError={setBrokenAvatar}
                       className="size-12 shrink-0"
                     />
                     <label className="relative min-w-0 flex-1">
                       <input
                         type="url"
+                        inputMode="url"
                         value={avatar}
-                        onChange={(event) => setAvatar(event.target.value)}
+                        maxLength={AVATAR_URL_MAX}
+                        aria-invalid={Boolean(avatarProblem || avatarBroken)}
+                        onChange={(event) => {
+                          setAvatar(event.target.value);
+                          setFormError("");
+                        }}
                         placeholder="https://…"
                         className="h-11 w-full rounded-xl border border-white/10 bg-black/25 px-3 pr-10 text-sm outline-none focus:border-violet-500"
                       />
@@ -205,16 +283,27 @@ export function ProfileView({
                       )}
                     </label>
                   </div>
+                  {(avatarProblem || (avatarChanged && avatarBroken)) && (
+                    <p className="mt-1.5 text-xs text-red-300">
+                      {avatarProblem ||
+                        "Não foi possível exibir essa imagem. Use outro link ou escolha uma imagem na página de um jogo."}
+                    </p>
+                  )}
                 </div>
+                {formError && (
+                  <p role="alert" className="text-xs text-red-300">
+                    {formError}
+                  </p>
+                )}
                 <button
+                  type="submit"
                   disabled={saving}
-                  onClick={() => void saveProfile()}
                   className="inline-flex h-11 w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-violet-600 px-4 text-sm font-extrabold disabled:opacity-50"
                 >
                   <Save className="size-4" />
                   {saving ? "Salvando…" : "Salvar alterações"}
                 </button>
-              </div>
+              </form>
             </DialogContent>
           </Dialog>
         )}
@@ -227,10 +316,10 @@ export function ProfileView({
           />
         </div>
         <h1 className="mt-4 text-2xl font-black tracking-tight">
-          {person.name || "Membro do clube"}
+          {person.name?.trim() || "Membro do clube"}
         </h1>
         {person.bio && (
-          <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-zinc-400">
+          <p className="mx-auto mt-2 max-w-md break-words text-sm leading-relaxed text-zinc-400">
             {person.bio}
           </p>
         )}

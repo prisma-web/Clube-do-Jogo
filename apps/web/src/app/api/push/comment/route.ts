@@ -8,12 +8,12 @@ import {
   isNativePushConfigured,
 } from "@/lib/push";
 import { enqueueNativePushNotification } from "@/lib/push-native";
+import { requestUserId } from "@/lib/request-user";
 
 export async function POST(request: Request) {
   const db = await createClient();
-  const {
-    data: { user },
-  } = await db.auth.getUser();
+  const userId = await requestUserId(db);
+  const user = userId ? { id: userId } : null;
   if (!user)
     return Response.json({ error: "Não autorizado." }, { status: 401 });
   let id;

@@ -58,25 +58,47 @@ const postgresCatalog: CatalogClient = {
     );
     return rows[0]?.payload || null;
   },
-  async request(id) {
-    const db = catalogDatabase();
-    const { rows } = await db.query(
-      "SELECT id,EXISTS(SELECT 1 FROM published_games p WHERE p.id=i.id) AS published FROM catalog_index i WHERE id=$1",
-      [id],
-    );
-    if (!rows.length) return "not_allowed";
-    if (rows[0].published) return "published";
-    await db.query(
-      `INSERT INTO catalog_jobs(game_id) VALUES($1) ON CONFLICT(game_id) DO NOTHING`,
-      [id],
-    );
+  request: (id) => requestPostgresCatalogGame(id),
+};
+
+/**
+ * Queues a pending game and raises its demand once per member: repeated requests by the same
+ * person (or a script at the rate limit) no longer push a game ahead of others. Uses
+ * `catalog_demand` (infra/catalog-db/011_catalog_demand.sql); until that table exists the
+ * previous behaviour (one demand point per request) is kept.
+ */
+async function requestPostgresCatalogGame(id: string, requester?: string) {
+  const db = catalogDatabase();
+  const { rows } = await db.query(
+    "SELECT id,EXISTS(SELECT 1 FROM published_games p WHERE p.id=i.id) AS published FROM catalog_index i WHERE id=$1",
+    [id],
+  );
+  if (!rows.length) return "not_allowed" as const;
+  if (rows[0].published) return "published" as const;
+  await db.query(
+    `INSERT INTO catalog_jobs(game_id) VALUES($1) ON CONFLICT(game_id) DO NOTHING`,
+    [id],
+  );
+  let firstRequest = true;
+  if (requester) {
+    try {
+      const inserted = await db.query(
+        "INSERT INTO catalog_demand(game_id,requester) VALUES($1,$2) ON CONFLICT DO NOTHING RETURNING 1",
+        [id, requester],
+      );
+      firstRequest = Boolean(inserted.rowCount);
+    } catch (error) {
+      if ((error as { code?: string }).code !== "42P01") throw error;
+    }
+  }
+  if (firstRequest)
     await db.query(
       "UPDATE catalog_index SET demand=LEAST(demand+1,1000000) WHERE id=$1",
       [id],
     );
-    return "queued";
-  },
-};
+  return "queued" as const;
+}
+
 // Source selection does not enable the simplified MVP UI or bypass product authentication.
 export const catalog: CatalogClient =
   process.env.NODE_ENV === "development" &&
@@ -87,3 +109,10 @@ export const catalog: CatalogClient =
           platformCatalog.find((p) => p.name === name)?.aliases || [name],
       })
     : postgresCatalog;
+
+/** Request route entry point: per-member demand in the shared catalog, idempotent file outbox locally. */
+export function requestCatalogGame(id: string, requester: string) {
+  return catalog === postgresCatalog
+    ? requestPostgresCatalogGame(id, requester)
+    : catalog.request(id);
+}

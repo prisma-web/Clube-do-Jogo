@@ -243,6 +243,22 @@ otp_expiry = 3600
 # admin_email = "admin@email.com"
 # sender_name = "Admin"
 
+# Links verify a token hash on the app's /auth/confirm route (supabase.auth.verifyOtp), so they work
+# in any browser or device. The default {{ .ConfirmationURL }} uses PKCE, whose code verifier lives
+# only in the browser that asked for the e-mail. Production must use the same templates
+# (Dashboard > Authentication > Email Templates). Changes here apply after `supabase stop && start`.
+[auth.email.template.confirmation]
+subject = "Confirme seu cadastro no Clube do Jogo"
+content_path = "./supabase/templates/confirmation.html"
+
+[auth.email.template.recovery]
+subject = "Recupere sua senha do Clube do Jogo"
+content_path = "./supabase/templates/recovery.html"
+
+[auth.email.template.email_change]
+subject = "Confirme a troca de e-mail no Clube do Jogo"
+content_path = "./supabase/templates/email_change.html"
+
 # Uncomment to customize email template
 # [auth.email.template.invite]
 # subject = "You have been invited"

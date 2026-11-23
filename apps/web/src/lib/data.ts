@@ -1,5 +1,4 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { demoGames, demoProfiles, demoRanking } from "./demo-data";
 import type {
   Game,
   LibraryGame,
@@ -28,14 +27,44 @@ function fallbackProfile(id: string): Profile {
   return { id, name: "Membro", avatar_url: null };
 }
 
+type RankingProfile = Pick<
+  Profile,
+  "id" | "name" | "avatar_url" | "avatar_crop"
+>;
+
+async function fetchProfilesById(
+  supabase: SupabaseClient,
+  ids: readonly string[],
+): Promise<Map<string, RankingProfile>> {
+  if (!ids.length) return new Map();
+  const { data, error } = await supabase
+    .from("profiles")
+    .select("id, name, avatar_url, avatar_crop")
+    .in("id", ids);
+  if (error) throw error;
+  return new Map(
+    ((data || []) as RankingProfile[]).map((profile) => [profile.id, profile]),
+  );
+}
+
+/**
+ * Ranking of a club cycle, aggregated on the client from row-level reads.
+ *
+ * Live month: 2 sequential round trips. (1) votes + the club's active member ids, in
+ * parallel; (2) games, completions (scoped to club members), my backlog and every needed
+ * profile, in parallel. Closed month: (1) snapshot rows; (2) profiles + my backlog.
+ * A single SQL function (`club_ranking`) could return this in one round trip; see the
+ * technical-sweep notes.
+ */
 export async function fetchRankingData(
   supabase: SupabaseClient,
   votingMonth: string,
   userId: string,
   isDemo: boolean,
   historical = false,
+  clubId: string | null = null,
 ): Promise<RankingItem[]> {
-  if (isDemo) return demoRanking();
+  if (isDemo) return (await import("./demo-data")).demoRanking();
   const voteMonth = shiftMonth(votingMonth, 1);
 
   if (historical) {
@@ -62,6 +91,7 @@ export async function fetchRankingData(
       would_not_play_user_ids?: string[];
       games: Game;
     }>;
+    if (!snapshotRows.length) return [];
     const participantIds = Array.from(
       new Set(
         snapshotRows.flatMap((row) => [
@@ -71,27 +101,19 @@ export async function fetchRankingData(
         ]),
       ),
     );
-    let profiles: Profile[] = [];
-    if (participantIds.length) {
-      const response = await supabase
-        .from("profiles")
-        .select("id, name, avatar_url, avatar_crop")
-        .in("id", participantIds);
-      if (response.error) throw response.error;
-      profiles = response.data as Profile[];
-    }
-    const profileMap = new Map(
-      profiles.map((profile) => [profile.id, profile]),
-    );
     const gameIds = snapshotRows.map((row) => row.game_id);
-    const { data: backlog } = gameIds.length
-      ? await supabase
-          .from("backlogs")
-          .select("game_id")
-          .eq("user_id", userId)
-          .in("game_id", gameIds)
-      : { data: [] as Array<{ game_id: string }> };
-    const backlogIds = new Set((backlog || []).map((item) => item.game_id));
+    const [profileMap, backlogResponse] = await Promise.all([
+      fetchProfilesById(supabase, participantIds),
+      supabase
+        .from("backlogs")
+        .select("game_id")
+        .eq("user_id", userId)
+        .in("game_id", gameIds),
+    ]);
+    if (backlogResponse.error) throw backlogResponse.error;
+    const backlogIds = new Set(
+      (backlogResponse.data || []).map((item) => item.game_id),
+    );
     return snapshotRows
       .map((row) => {
         const choiceIds: Record<VoteChoice, string[]> = {
@@ -145,53 +167,61 @@ export async function fetchRankingData(
       .sort(compareRankingItems);
   }
 
-  const { data: rawVotes, error: votesError } = await supabase
-    .from("votes")
-    .select("game_id, user_id, choice, reason, reason_text, created_at")
-    .eq("vote_month", voteMonth);
-  if (votesError) throw votesError;
-  const votes = (rawVotes || []).filter(
+  const [votesResponse, members] = await Promise.all([
+    supabase
+      .from("votes")
+      .select("game_id, user_id, choice, reason, reason_text, created_at")
+      .eq("vote_month", voteMonth),
+    clubId
+      ? supabase
+          .from("club_memberships")
+          .select("user_id")
+          .eq("club_id", clubId)
+          .eq("status", "active")
+      : Promise.resolve({ data: null, error: null }),
+  ]);
+  if (votesResponse.error) throw votesResponse.error;
+  if (members.error) throw members.error;
+  const votes = (votesResponse.data || []).filter(
     (vote) => vote.choice === "would_play" || vote.choice === "would_not_play",
   );
   const gameIds = Array.from(new Set(votes.map((vote) => vote.game_id)));
   if (!gameIds.length) return [];
+  // Completions count only people in this club (a shared library can span clubs).
+  const memberIds = members.data
+    ? (members.data as Array<{ user_id: string }>).map((row) => row.user_id)
+    : null;
+  let completedQuery = supabase
+    .from("game_progress")
+    .select("game_id, user_id")
+    .eq("status", "finished")
+    .in("game_id", gameIds);
+  if (memberIds) completedQuery = completedQuery.in("user_id", memberIds);
   const [
     { data: completed, error: completedError },
     { data: games, error: gamesError },
     { data: backlog, error: backlogError },
+    profileMap,
   ] = await Promise.all([
-    supabase
-      .from("game_progress")
-      .select("game_id, user_id")
-      .eq("status", "finished")
-      .in("game_id", gameIds),
+    completedQuery,
     supabase.from("games").select("*").in("id", gameIds),
     supabase
       .from("backlogs")
       .select("game_id")
       .eq("user_id", userId)
       .in("game_id", gameIds),
+    // Voters plus every club member (who may appear as having finished a game).
+    fetchProfilesById(
+      supabase,
+      Array.from(
+        new Set([...votes.map((vote) => vote.user_id), ...(memberIds || [])]),
+      ),
+    ),
   ]);
   if (completedError) throw completedError;
   if (gamesError) throw gamesError;
   if (backlogError) throw backlogError;
   const backlogIds = new Set((backlog || []).map((item) => item.game_id));
-  const participantIds = Array.from(
-    new Set([
-      ...(votes || []).map((vote) => vote.user_id),
-      ...(completed || []).map((item) => item.user_id),
-    ]),
-  );
-  let profiles: Profile[] = [];
-  if (participantIds.length) {
-    const response = await supabase
-      .from("profiles")
-      .select("id, name, avatar_url, avatar_crop")
-      .in("id", participantIds);
-    if (response.error) throw response.error;
-    profiles = response.data as Profile[];
-  }
-  const profileMap = new Map(profiles.map((profile) => [profile.id, profile]));
   return ((games || []) as Game[])
     .map((game) => {
       const gameVotes = votes.filter((vote) => vote.game_id === game.id);
@@ -263,13 +293,20 @@ export async function fetchRankingData(
     .sort(compareRankingItems);
 }
 
+/** "Jogaria" votes the member has used in the cycle that the ranking is showing. */
+export function usedWouldPlayVotes(items: readonly RankingItem[]) {
+  return items.filter((item) => item.myChoice === "would_play").length;
+}
+
 export async function fetchGame(
   supabase: SupabaseClient,
   gameId: string,
   isDemo: boolean,
 ): Promise<Game | null> {
-  if (isDemo)
+  if (isDemo) {
+    const { demoGames } = await import("./demo-data");
     return demoGames.find((game) => game.id === gameId) || demoGames[0];
+  }
   if (
     process.env.NODE_ENV === "development" &&
     process.env.NEXT_PUBLIC_LOCAL_CATALOG_FULLSTACK === "true"
@@ -295,7 +332,7 @@ export async function fetchGameOfMonth(
   month: string,
   isDemo: boolean,
 ): Promise<Game | null> {
-  if (isDemo) return demoGames[0];
+  if (isDemo) return (await import("./demo-data")).demoGames[0];
   const { data, error } = await supabase
     .from("club_cycles")
     .select("game_id, games (*)")
@@ -333,6 +370,13 @@ export async function fetchUserPlatforms(
   return (data || []) as UserPlatform[];
 }
 
+/**
+ * Game columns the library screens (Meus Jogos, profile, discover filters) render. Long text
+ * and media lists (description, screenshots, trailer) are loaded by the game page itself.
+ */
+const LIBRARY_GAME_COLUMNS =
+  "id, igdb_id, title, duration_hours, average_rating, release_year, image_url, genres, platforms, platform_ids";
+
 export async function fetchProfileWithGames(
   supabase: SupabaseClient,
   profileId: string,
@@ -340,6 +384,8 @@ export async function fetchProfileWithGames(
   voteMonth?: string,
 ): Promise<ProfileWithGames> {
   if (isDemo) {
+    const { demoGames, demoProfiles, demoRanking } =
+      await import("./demo-data");
     const ranking = demoRanking();
     const backlog = demoGames.slice(1, 6);
     const completed = demoGames.slice(6, 10);
@@ -356,40 +402,38 @@ export async function fetchProfileWithGames(
       backlog,
       completed,
       favorites,
-      library: libraryGames.map(
-        (game, index): LibraryGame => ({
-          game,
-          inBacklog: backlog.some((item) => item.id === game.id),
-          favorite: favorites.some((item) => item.id === game.id),
-          progress: completed.some((item) => item.id === game.id)
+      library: libraryGames.map((game, index): LibraryGame => ({
+        game,
+        inBacklog: backlog.some((item) => item.id === game.id),
+        favorite: favorites.some((item) => item.id === game.id),
+        progress: completed.some((item) => item.id === game.id)
+          ? {
+              status: "finished",
+              rating: 8.5,
+              rating_mode: "simple",
+              rating_details: null,
+              started_at: new Date(
+                Date.now() - (index + 12) * 86400000,
+              ).toISOString(),
+              finished_at: new Date(
+                Date.now() - (index + 2) * 86400000,
+              ).toISOString(),
+            }
+          : backlog.some((item) => item.id === game.id) && index % 3 === 0
             ? {
-                status: "finished",
-                rating: 8.5,
+                status: "started",
+                rating: null,
                 rating_mode: "simple",
                 rating_details: null,
                 started_at: new Date(
-                  Date.now() - (index + 12) * 86400000,
+                  Date.now() - (index + 4) * 86400000,
                 ).toISOString(),
-                finished_at: new Date(
-                  Date.now() - (index + 2) * 86400000,
-                ).toISOString(),
+                finished_at: null,
               }
-            : backlog.some((item) => item.id === game.id) && index % 3 === 0
-              ? {
-                  status: "started",
-                  rating: null,
-                  rating_mode: "simple",
-                  rating_details: null,
-                  started_at: new Date(
-                    Date.now() - (index + 4) * 86400000,
-                  ).toISOString(),
-                  finished_at: null,
-                }
-              : null,
-          addedAt: new Date(Date.now() - index * 86400000).toISOString(),
-          updatedAt: new Date(Date.now() - index * 3600000).toISOString(),
-        }),
-      ),
+            : null,
+        addedAt: new Date(Date.now() - index * 86400000).toISOString(),
+        updatedAt: new Date(Date.now() - index * 3600000).toISOString(),
+      })),
       votedGameIds: ranking
         .filter((item) => item.votedByMe)
         .map((item) => item.game.id),
@@ -412,19 +456,19 @@ export async function fetchProfileWithGames(
       .maybeSingle(),
     supabase
       .from("backlogs")
-      .select("created_at, games (*)")
+      .select(`created_at, games (${LIBRARY_GAME_COLUMNS})`)
       .eq("user_id", profileId)
       .order("created_at", { ascending: false }),
     supabase
       .from("game_progress")
       .select(
-        "status, rating, rating_mode, rating_details, started_at, finished_at, updated_at, games (*)",
+        `status, rating, rating_mode, rating_details, started_at, finished_at, updated_at, games (${LIBRARY_GAME_COLUMNS})`,
       )
       .eq("user_id", profileId)
       .order("updated_at", { ascending: false }),
     supabase
       .from("favorite_games")
-      .select("created_at, games (*)")
+      .select(`created_at, games (${LIBRARY_GAME_COLUMNS})`)
       .eq("user_id", profileId)
       .order("created_at", { ascending: false }),
     voteMonth
@@ -440,6 +484,17 @@ export async function fetchProfileWithGames(
   if (progressError) throw progressError;
   if (favoritesError) throw favoritesError;
   if (votesResponse.error) throw votesResponse.error;
+  // Rows carry LIBRARY_GAME_COLUMNS only; keep the Game shape (description is not loaded).
+  for (const row of [
+    ...(backlog || []),
+    ...(progress || []),
+    ...(favorites || []),
+  ])
+    if (row.games)
+      (row as { games: unknown }).games = {
+        description: "",
+        ...(row.games as object),
+      };
   const votes = votesResponse.data || [];
   const backlogGames = (backlog || []).map(
     (item) => item.games,

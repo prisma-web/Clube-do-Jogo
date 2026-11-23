@@ -1,4 +1,4 @@
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getRequestClaims } from "@/lib/supabase/server";
 import { catalog } from "@/lib/catalog";
 import { uuidPattern } from "@clube/catalog-contracts";
 export async function POST(
@@ -9,10 +9,8 @@ export async function POST(
   if (!uuidPattern.test(id))
     return Response.json({ error: "Jogo inválido." }, { status: 400 });
   const db = await createClient();
-  const {
-    data: { user },
-  } = await db.auth.getUser();
-  if (!user)
+  const claims = await getRequestClaims(db);
+  if (!claims)
     return Response.json({ error: "Não autorizado." }, { status: 401 });
   try {
     const { data: link } = await db

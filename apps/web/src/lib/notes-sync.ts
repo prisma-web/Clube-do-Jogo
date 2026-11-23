@@ -1,9 +1,12 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { LocalNote } from "./types";
+import { isNetworkError, userErrorMessage } from "./user-errors";
 import {
+  forgetLocalNote,
   getNoteSyncMetadata,
   loadNotes,
   loadNoteSyncMetadata,
+  pruneLocalNotes,
   saveNote,
   saveNoteSyncMetadata,
   type NoteConflictKind,
@@ -24,6 +27,8 @@ export interface NotesLocalStore {
     noteId: string,
   ): Promise<NoteSyncMetadata | undefined>;
   saveMetadata(metadata: NoteSyncMetadata): Promise<void>;
+  /** Removes the note and its metadata (a deletion the user made and the server confirmed). */
+  forget(userId: string, noteId: string): Promise<void>;
 }
 
 export interface NotesRemoteStore {
@@ -123,6 +128,7 @@ const indexedDbNotesStore: NotesLocalStore = {
     loadNoteSyncMetadata(context.userId, context.gameId),
   getMetadata: getNoteSyncMetadata,
   saveMetadata: saveNoteSyncMetadata,
+  forget: forgetLocalNote,
 };
 
 function normalizedTimestamp(value: string) {
@@ -696,12 +702,16 @@ export async function syncNotes(
   return buildResult(results);
 }
 
+/** The server copy changed after this device last saw it; a new sync presents the conflict. */
 export class StaleNoteConflictError extends Error {
+  readonly noteId: string;
+
   constructor(noteId: string) {
     super(
-      `A anotação ${noteId} mudou depois que o conflito foi exibido. Sincronize novamente.`,
+      "A anotação mudou depois que as versões foram exibidas. Revise as versões atualizadas.",
     );
     this.name = "StaleNoteConflictError";
+    this.noteId = noteId;
   }
 }
 
@@ -720,7 +730,7 @@ export async function resolveNoteConflict(
   ]);
   const local = localNotes.find((note) => note.id === noteId);
   if (!local || metadata?.state !== "conflict" || !metadata.conflict) {
-    throw new Error(`Não existe conflito pendente para a anotação ${noteId}.`);
+    throw new Error("Este conflito já foi resolvido. Atualize as anotações.");
   }
   assertScope(local, context);
   if (currentRemote) assertScope(currentRemote, context);
@@ -774,54 +784,140 @@ export async function resolveNoteConflict(
   }
 
   if (resolution !== "use-local")
-    throw new Error(`Resolução inválida para a anotação ${noteId}.`);
+    throw new Error("Escolha uma das opções exibidas para resolver o conflito.");
   const updated = await stores.remote.update(local, currentRemote.updatedAt);
   if (!updated) throw new StaleNoteConflictError(noteId);
   await markConfirmed(localStore, local, updated, now);
   return local;
 }
 
-export async function rememberConfirmedNote(
+export type NoteWriteResult =
+  /** The server confirmed exactly this version. */
+  | { status: "synced" }
+  /** Kept on this device and marked pending; the next sync sends it. */
+  | { status: "pending"; error: string }
+  /** The server copy changed meanwhile; a new sync presents both versions. */
+  | { status: "conflict" };
+
+/**
+ * Saves a note the user just created or edited: first on this device (pending), then on the
+ * server. A new note is inserted; a note the server confirmed before is updated only if the server
+ * still holds that confirmed version (compare-and-set), so a change made on another device becomes
+ * a conflict instead of being overwritten. Network failures keep the note pending locally. A
+ * permanent refusal (`NotesWriteError` "rejected") restores the previous local state and is thrown.
+ */
+export async function writeNote(
+  context: NotesSyncContext,
   note: LocalNote,
-  confirmedRemote: LocalNote,
-  localStore: NotesLocalStore = indexedDbNotesStore,
-  now = new Date().toISOString(),
-) {
-  if (!notesMatch(note, confirmedRemote)) {
-    throw new Error(
-      `O servidor não confirmou integralmente a anotação ${note.id}.`,
-    );
+  previous: LocalNote | undefined,
+  stores: NotesSyncStores,
+): Promise<NoteWriteResult> {
+  assertScope(note, context);
+  const localStore = stores.local || indexedDbNotesStore;
+  const now = (stores.now || (() => new Date().toISOString()))();
+  let metadata: NoteSyncMetadata | undefined;
+  let staged = false;
+  try {
+    metadata = await localStore.getMetadata(context.userId, note.id);
+    await localStore.saveNote(note);
+    await markPending(localStore, note, metadata, now);
+    staged = true;
+  } catch {
+    // Without a local copy the write still goes to the server; failures then reach the caller.
   }
-  await localStore.saveNote(note);
-  await markConfirmed(localStore, note, confirmedRemote, now);
+
+  const confirm = async (remote: LocalNote): Promise<NoteWriteResult> => {
+    assertScope(remote, context);
+    if (!notesMatch(note, remote))
+      throw new Error("O servidor não confirmou integralmente a anotação.");
+    if (staged) await markConfirmed(localStore, note, remote, now);
+    return { status: "synced" };
+  };
+
+  // Compare against the version the server last confirmed, not the one on screen: an edit made
+  // offline is still unknown to the server.
+  const expectedRemoteUpdatedAt = staged
+    ? metadata?.baselineHash
+      ? metadata.baselineUpdatedAt
+      : undefined
+    : previous?.updatedAt;
+
+  try {
+    if (expectedRemoteUpdatedAt) {
+      const updated = await stores.remote.update(note, expectedRemoteUpdatedAt);
+      return updated ? await confirm(updated) : { status: "conflict" };
+    }
+    try {
+      return await confirm(await stores.remote.insert(note));
+    } catch (insertError) {
+      // Offline: checking whether the insert landed would fail too (after retries); the note
+      // stays pending and the next sync reconciles a response that was lost.
+      if (insertError instanceof NotesWriteError || isNetworkError(insertError))
+        throw insertError;
+      let found: LocalNote | null;
+      try {
+        found = await stores.remote.get(context, note.id);
+      } catch {
+        throw insertError;
+      }
+      if (!found) throw insertError;
+      assertScope(found, context);
+      return notesMatch(note, found)
+        ? await confirm(found)
+        : { status: "conflict" };
+    }
+  } catch (error) {
+    if (
+      error instanceof NotesWriteError &&
+      error.kind === "rejected" &&
+      staged
+    ) {
+      try {
+        if (previous) {
+          await localStore.saveNote(previous);
+          if (metadata) await localStore.saveMetadata(metadata);
+        } else await localStore.forget(context.userId, note.id);
+      } catch {}
+    }
+    if (!staged || (error instanceof NotesWriteError && error.kind === "rejected"))
+      throw error;
+    const message = errorMessage(error);
+    try {
+      await markPending(localStore, note, metadata, now, message);
+    } catch {}
+    return { status: "pending", error: message };
+  }
 }
 
-export async function rememberConfirmedDeletion(
+/** After the server confirmed a deletion the user made, removes the note from this device too. */
+export async function forgetDeletedNote(
   context: NotesSyncContext,
   noteId: string,
   localStore: NotesLocalStore = indexedDbNotesStore,
-  now = new Date().toISOString(),
 ) {
-  const [notes, previous] = await Promise.all([
-    localStore.listNotes(context),
-    localStore.getMetadata(context.userId, noteId),
-  ]);
-  const local = notes.find((note) => note.id === noteId);
-  if (!local) return;
-  await localStore.saveMetadata({
-    ...previous,
-    noteId,
-    userId: context.userId,
-    gameId: context.gameId,
-    state: "accepted-remote-deletion",
-    localHash: noteFingerprint(local),
-    baselineHash: previous?.baselineHash || noteFingerprint(local),
-    baselineUpdatedAt: previous?.baselineUpdatedAt || local.updatedAt,
-    attemptedAt: now,
-    confirmedAt: now,
-    lastError: undefined,
-    conflict: undefined,
-  });
+  await localStore.forget(context.userId, noteId);
+}
+
+/**
+ * Sign-out cleanup: removes the user's local copies that the server already holds unchanged.
+ * Unsynced notes (pending, failed, in conflict, or never confirmed) stay so nothing is lost, as do
+ * copies whose remote deletion the user accepted. Returns how many unsynced notes remain.
+ */
+export async function clearSyncedLocalNotes(
+  userId: string,
+): Promise<{ removed: number; unsynced: number }> {
+  const { removed, kept } = await pruneLocalNotes(
+    userId,
+    (note, metadata) =>
+      metadata?.state === "synced" &&
+      metadata.localHash === noteFingerprint(note),
+  );
+  return {
+    removed,
+    unsynced: kept.filter(
+      (metadata) => metadata?.state !== "accepted-remote-deletion",
+    ).length,
+  };
 }
 
 interface GameNoteRow {
@@ -865,30 +961,67 @@ interface SupabaseErrorLike {
 
 // Messages raised by guard_personal_payload (supabase/migrations/20261124220000_personal_payload_limits.sql).
 const RATE_LIMIT_PATTERN = /too many changes/i;
-const IMAGE_REJECTED_PATTERN = /image of up to 4 MB/i;
+// Older deployments raised the English sentence; current ones raise stable keys
+// (supabase/migrations/20261126040000_payload_limits.sql).
+const IMAGE_REJECTED_PATTERN = /image of up to 4 MB|note_image_invalid/i;
+const IMAGE_TOO_LARGE_PATTERN = /note_image_too_large/i;
+const IMAGE_QUOTA_PATTERN = /note_image_quota_exceeded/i;
+// CHECK (char_length(body) <= 10000) on game_notes.
+const BODY_LIMIT_PATTERN = /game_notes_body_check/i;
+const EMPTY_NOTE_PATTERN = /game_notes_check/i;
+export const NOTE_BODY_MAX_LENGTH = 10_000;
+
+const WRITE_MESSAGES = {
+  rateLimited:
+    "Muitas alterações de anotações em pouco tempo. Aguarde um minuto e tente novamente.",
+  image: "Use uma imagem PNG, JPEG, WebP ou GIF.",
+  imageTooLarge: "A imagem ficou grande demais. Escolha outra imagem.",
+  imageQuota:
+    "Suas anotações já usam o limite de 50 MB em imagens. Exclua imagens antigas para anexar novas.",
+  bodyLimit: "A anotação pode ter até 10.000 caracteres.",
+  empty: "Escreva um texto ou anexe uma imagem.",
+  rejected: "O servidor recusou esta anotação. Revise o texto e a imagem.",
+};
+const MEMBER_MESSAGES = new Set(Object.values(WRITE_MESSAGES));
+
+/**
+ * Sync results keep raw failure text (fetch, PostgREST, IndexedDB) for diagnosis; this turns it
+ * into something a member can read. Refusals written for members pass through unchanged.
+ */
+export function memberNoteSyncMessage(message: string | undefined) {
+  if (!message) return undefined;
+  if (MEMBER_MESSAGES.has(message)) return message;
+  return userErrorMessage(
+    { message },
+    "Não foi possível sincronizar agora. Tente novamente em instantes.",
+  );
+}
 
 /** Maps deliberate server refusals of a note write to `NotesWriteError`; other errors are returned as-is. */
 export function classifyNotesWriteError(error: SupabaseErrorLike): Error {
   const message = error.message || "";
   if (RATE_LIMIT_PATTERN.test(message)) {
-    return new NotesWriteError(
-      "rate-limited",
-      "Muitas alterações de anotações em pouco tempo. Aguarde um minuto e tente novamente.",
-    );
+    return new NotesWriteError("rate-limited", WRITE_MESSAGES.rateLimited);
   }
   if (IMAGE_REJECTED_PATTERN.test(message)) {
-    return new NotesWriteError(
-      "rejected",
-      "O servidor recusou a imagem da anotação. Use PNG, JPEG, WebP ou GIF de até 4 MB.",
-    );
+    return new NotesWriteError("rejected", WRITE_MESSAGES.image);
+  }
+  if (IMAGE_TOO_LARGE_PATTERN.test(message)) {
+    return new NotesWriteError("rejected", WRITE_MESSAGES.imageTooLarge);
+  }
+  if (IMAGE_QUOTA_PATTERN.test(message)) {
+    return new NotesWriteError("rejected", WRITE_MESSAGES.imageQuota);
+  }
+  if (BODY_LIMIT_PATTERN.test(message)) {
+    return new NotesWriteError("rejected", WRITE_MESSAGES.bodyLimit);
+  }
+  if (EMPTY_NOTE_PATTERN.test(message)) {
+    return new NotesWriteError("rejected", WRITE_MESSAGES.empty);
   }
   // Data exceptions (22xxx) and integrity violations (23xxx) are deterministic for the same
   // payload; 23505 is excluded because a duplicate id is reconciled by re-reading the row.
   if (error.code && /^2[23]/.test(error.code) && error.code !== "23505") {
-    return new NotesWriteError(
-      "rejected",
-      `O servidor recusou a anotação: ${message || error.code}`,
-    );
+    return new NotesWriteError("rejected", WRITE_MESSAGES.rejected);
   }
   return new Error(message || "Falha do Supabase ao sincronizar anotação.");
 }
@@ -904,28 +1037,100 @@ function throwIfSupabaseWriteError(error: SupabaseErrorLike | null) {
   if (error) throw classifyNotesWriteError(error);
 }
 
+const NOTE_LIST_COLUMNS = "id,user_id,game_id,body,created_at,updated_at";
+const FULL_ROWS_CHUNK = 40;
+
+type GameNoteSummaryRow = Omit<GameNoteRow, "image_data_url">;
+
+/**
+ * Local notes whose image can stand in for the server's: the copy is unchanged since the server
+ * confirmed it, so the server row with the same `updated_at` (the notes' version token, set by
+ * every write on web and mobile) carries the same image.
+ */
+async function confirmedLocalNotes(
+  localStore: NotesLocalStore,
+  context: NotesSyncContext,
+) {
+  try {
+    const [notes, metadata] = await Promise.all([
+      localStore.listNotes(context),
+      localStore.listMetadata(context),
+    ]);
+    const metadataById = new Map(metadata.map((item) => [item.noteId, item]));
+    return new Map(
+      notes.flatMap((note) => {
+        const record = metadataById.get(note.id);
+        return record?.state === "synced" &&
+          record.baselineHash &&
+          record.localHash === noteFingerprint(note)
+          ? [[note.id, { note, baselineHash: record.baselineHash }] as const]
+          : [];
+      }),
+    );
+  } catch {
+    return new Map<string, { note: LocalNote; baselineHash: string }>();
+  }
+}
+
 export function createSupabaseNotesRemote(
   supabase: SupabaseClient,
+  localStore: NotesLocalStore = indexedDbNotesStore,
 ): NotesRemoteStore {
   return {
+    /**
+     * Lists the notes without their image payloads (base64, up to ~5 MB each) and downloads full
+     * rows only for notes this device has not confirmed at that exact version.
+     */
     async list(context) {
-      const rows: GameNoteRow[] = [];
+      const rows: GameNoteSummaryRow[] = [];
       const pageSize = 500;
       for (let start = 0; ; start += pageSize) {
         const { data, error } = await supabase
           .from("game_notes")
-          .select("*")
+          .select(NOTE_LIST_COLUMNS)
           .eq("user_id", context.userId)
           .eq("game_id", context.gameId)
           .order("created_at")
           .order("id")
           .range(start, start + pageSize - 1);
         throwIfSupabaseError(error);
-        const page = (data || []) as GameNoteRow[];
+        const page = (data || []) as GameNoteSummaryRow[];
         rows.push(...page);
         if (page.length < pageSize) break;
       }
-      return rows.map(fromGameNoteRow);
+      const confirmed = await confirmedLocalNotes(localStore, context);
+      const notes = new Map<string, LocalNote>();
+      const missing: string[] = [];
+      for (const row of rows) {
+        const local = confirmed.get(row.id);
+        if (local) {
+          const candidate = fromGameNoteRow({
+            ...row,
+            image_data_url: local.note.imageDataUrl || null,
+          });
+          if (noteFingerprint(candidate) === local.baselineHash) {
+            notes.set(row.id, candidate);
+            continue;
+          }
+        }
+        missing.push(row.id);
+      }
+      for (let start = 0; start < missing.length; start += FULL_ROWS_CHUNK) {
+        const { data, error } = await supabase
+          .from("game_notes")
+          .select("*")
+          .eq("user_id", context.userId)
+          .eq("game_id", context.gameId)
+          .in("id", missing.slice(start, start + FULL_ROWS_CHUNK));
+        throwIfSupabaseError(error);
+        for (const row of (data || []) as GameNoteRow[])
+          notes.set(row.id, fromGameNoteRow(row));
+      }
+      // A note deleted between the two reads is simply absent, as if listed a moment later.
+      return rows.flatMap((row) => {
+        const note = notes.get(row.id);
+        return note ? [note] : [];
+      });
     },
     async get(context, noteId) {
       const { data, error } = await supabase

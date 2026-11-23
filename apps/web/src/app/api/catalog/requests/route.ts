@@ -1,4 +1,5 @@
-import { catalog, catalogDatabase } from "@/lib/catalog";
+import { catalogDatabase, requestCatalogGame } from "@/lib/catalog";
+import { createClient, getRequestClaims } from "@/lib/supabase/server";
 import { uuidPattern } from "@clube/catalog-contracts";
 import { createFileCatalogRequests } from "@/lib/file-catalog";
 import { localCatalogDirectory } from "@/lib/local-catalog";
@@ -70,8 +71,11 @@ export async function POST(request: Request) {
   }
   if (typeof id !== "string" || !uuidPattern.test(id))
     return Response.json({ error: "Jogo inválido." }, { status: 400 });
+  const claims = await getRequestClaims(await createClient());
+  if (!claims)
+    return Response.json({ error: "Não autorizado." }, { status: 401 });
   try {
-    const state = await catalog.request(id);
+    const state = await requestCatalogGame(id, claims.sub);
     return Response.json(
       { state },
       {

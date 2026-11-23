@@ -2,6 +2,7 @@
 import { useClub } from "@/components/club-provider";
 
 import { useMemo } from "react";
+import dynamic from "next/dynamic";
 import Link from "@/components/app-link";
 import * as Tabs from "@radix-ui/react-tabs";
 import { gameCoverUrl } from "@clube-do-jogo/domain";
@@ -18,24 +19,41 @@ import { formatCycle } from "@/lib/utils";
 import { useStaleQuery } from "@/hooks/use-stale-query";
 import { useApp } from "@/components/app-provider";
 import { Timeline } from "@/components/timeline";
-import { ProgressList } from "@/components/progress-list";
-import { NotesChat } from "@/components/notes-chat";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useUrlTab } from "@/hooks/use-url-state";
 
+const tabFallback = () => <Skeleton className="h-64 w-full rounded-3xl" />;
+// Progress and notes (react-virtuoso) are not on the default tab: load them on demand.
+const ProgressList = dynamic(
+  () => import("@/components/progress-list").then((mod) => mod.ProgressList),
+  { loading: tabFallback },
+);
+const NotesChat = dynamic(
+  () => import("@/components/notes-chat").then((mod) => mod.NotesChat),
+  { loading: tabFallback },
+);
+
 export default function GameOfMonthPage() {
-  const { clubId } = useClub();
+  const { clubId, club } = useClub();
   const supabase = useMemo(() => createClient(clubId), [clubId]);
-  const { selectedMonth, isHistorical, isDemo, clubRevision, cycles } =
+  const { selectedMonth, isHistorical, isDemo, isAdmin, clubRevision, cycles } =
     useApp();
-  const { data: game, isInitialLoading } = useStaleQuery(
-    `game-of-month:${selectedMonth}:${clubRevision}`,
+  const noCycleYet = Boolean(clubId) && cycles.length === 0;
+  const {
+    data: game,
+    isInitialLoading,
+    error,
+    refresh,
+  } = useStaleQuery(
+    `game-of-month:${selectedMonth}`,
     () =>
       isDemo
         ? Promise.resolve(
             cycles.find((item) => item.month === selectedMonth)?.game || null,
           )
         : fetchGameOfMonth(supabase, selectedMonth, false),
+    !noCycleYet,
+    { revision: clubRevision },
   );
   const [activeTab, setActiveTab] = useUrlTab(
     "section",
@@ -53,16 +71,66 @@ export default function GameOfMonthPage() {
       </div>
     );
 
+  if (error && game === undefined)
+    return (
+      <div
+        role="alert"
+        className="mx-auto grid min-h-[65dvh] max-w-xl place-items-center text-center"
+      >
+        <div>
+          <CalendarClock className="mx-auto size-10 text-zinc-700" />
+          <h1 className="mt-4 text-xl font-black">
+            Não foi possível carregar o jogo do ciclo
+          </h1>
+          <button
+            type="button"
+            onClick={() => void refresh()}
+            className="mt-4 h-10 rounded-xl border border-white/10 px-4 text-xs font-bold"
+          >
+            Tentar novamente
+          </button>
+        </div>
+      </div>
+    );
+
   if (!game)
     return (
       <div className="mx-auto grid min-h-[65dvh] max-w-xl place-items-center text-center">
         <div>
           <CalendarClock className="mx-auto size-10 text-zinc-700" />
-          <h1 className="mt-4 text-xl font-black">Jogo ainda não definido</h1>
+          <h1 className="mt-4 text-xl font-black">
+            {noCycleYet && isAdmin
+              ? "Escolha o primeiro jogo do clube"
+              : noCycleYet
+                ? "O clube ainda não começou"
+                : "Jogo ainda não definido"}
+          </h1>
           <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-zinc-500">
-            Um administrador ainda não definiu o jogo de{" "}
-            {formatCycle(cycles, selectedMonth)}.
+            {noCycleYet && isAdmin ? (
+              <>
+                Abra um jogo no catálogo e toque em “Gerenciar jogo do clube”
+                para iniciar o primeiro ciclo.
+              </>
+            ) : noCycleYet ? (
+              <>
+                Quando um administrador escolher o primeiro jogo, ele aparece
+                aqui.
+              </>
+            ) : (
+              <>
+                Um administrador ainda não definiu o jogo de{" "}
+                {formatCycle(cycles, selectedMonth)}.
+              </>
+            )}
           </p>
+          {noCycleYet && isAdmin && club && (
+            <Link
+              href={`/c/${club.slug}/jogos`}
+              className="mt-5 inline-flex h-10 items-center justify-center rounded-xl bg-violet-600 px-4 text-xs font-extrabold"
+            >
+              Abrir catálogo
+            </Link>
+          )}
         </div>
       </div>
     );

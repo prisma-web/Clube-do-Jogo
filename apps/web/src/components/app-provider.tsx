@@ -9,18 +9,14 @@ import {
   useRef,
   useState,
 } from "react";
+import { usePathname } from "next/navigation";
 import { clearQueryCache } from "@/hooks/use-stale-query";
 import type { User } from "@supabase/supabase-js";
 import { AnimatePresence, motion } from "motion/react";
 import { CheckCircle2, CircleAlert, LoaderCircle, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { subscribeChannel } from "@/lib/realtime";
 import { apiFetch } from "@/lib/api-client";
-import {
-  demoGames,
-  demoMonths,
-  demoProfiles,
-  demoProgress,
-} from "@/lib/demo-data";
 import type {
   AppRole,
   ClubCycle,
@@ -36,26 +32,18 @@ import {
   THEME_STORAGE_KEY,
   type ThemeId,
 } from "@/lib/themes";
+import { clubErrorMessage } from "@/lib/club-errors";
+import { releaseBrowserPush } from "@/lib/push-client";
 import { RewardCelebration } from "./reward-celebration";
 import { ProductUpdateDialog } from "./product-update-dialog";
 import { useClub } from "./club-provider";
 
-interface AppContextValue {
+interface AccountContextValue {
   user: User | { id: string; email?: string } | null;
   profile: Profile | null;
-  authLoading: boolean;
   isDemo: boolean;
-  role: AppRole;
-  isAdmin: boolean;
-  selectedMonth: string;
-  availableMonths: string[];
-  cycles: ClubCycle[];
-  activeCycle: ClubCycle | null;
-  clubRevision: number;
-  isHistorical: boolean;
   theme: ThemeId;
   unlockedThemeIds: ThemeId[];
-  setSelectedMonth: (month: string) => void;
   setTheme: (theme: ThemeId) => void;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
@@ -64,6 +52,41 @@ interface AppContextValue {
       Pick<Profile, "name" | "bio" | "avatar_url" | "avatar_crop">
     >,
   ) => Promise<boolean>;
+  runOperation: <T>(
+    label: string,
+    operation: () => PromiseLike<T>,
+  ) => Promise<T>;
+  runOptimistic: (
+    label: string,
+    apply: () => void,
+    rollback: () => void,
+    operation: () => PromiseLike<unknown>,
+  ) => Promise<boolean>;
+  notify: (message: string) => void;
+  /** Shows an error toast with a member-friendly Portuguese message. */
+  showError: (error: unknown) => void;
+  /** The local session was read (the user may still be null: signed out). */
+  sessionKnown: boolean;
+}
+
+interface AppContextValue extends AccountContextValue {
+  /**
+   * True until the session is known and, inside a club, until the club's cycles are loaded.
+   * Pages render only after this, so they never see a placeholder month.
+   */
+  authLoading: boolean;
+  role: AppRole;
+  isAdmin: boolean;
+  selectedMonth: string;
+  availableMonths: string[];
+  cycles: ClubCycle[];
+  activeCycle: ClubCycle | null;
+  /** Bumped only when the club's cycles actually change (e.g. an admin starts a new cycle). */
+  clubRevision: number;
+  isHistorical: boolean;
+  /** How many "Jogaria" votes a member may cast per cycle in this club (null = unknown). */
+  voteLimit: number | null;
+  setSelectedMonth: (month: string) => void;
   refreshClubState: () => Promise<void>;
   setClubGame: (
     game: Game,
@@ -77,17 +100,6 @@ interface AppContextValue {
   redoClubGameChange: (
     eventId: string,
   ) => Promise<{ succeeded: boolean; undoEventId?: string }>;
-  runOperation: <T>(
-    label: string,
-    operation: () => PromiseLike<T>,
-  ) => Promise<T>;
-  runOptimistic: (
-    label: string,
-    apply: () => void,
-    rollback: () => void,
-    operation: () => PromiseLike<unknown>,
-  ) => Promise<boolean>;
-  notify: (message: string) => void;
 }
 
 export interface ClubUndoPreview {
@@ -111,12 +123,22 @@ interface ClubUndoResult {
   redoExpiresAt?: string;
 }
 
+const AccountContext = createContext<AccountContextValue | null>(null);
 const AppContext = createContext<AppContextValue | null>(null);
-const MONTH_STORAGE_KEY = "clube-do-jogo:selected-month";
+const MONTH_STORAGE_PREFIX = "clube-do-jogo:selected-month:";
 const DEMO_REWARD_STORAGE_KEY = "clube-do-jogo:demo-reward-seen:ori";
 const ORI_REWARD_MONTH = "2026-07";
+const isDemoEnvironment =
+  !process.env.NEXT_PUBLIC_SUPABASE_URL ||
+  !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
-function demoRewardGrant(seen: boolean, cycle: ClubCycle): RewardGrant {
+const loadDemoData = () => import("@/lib/demo-data");
+
+function demoRewardGrant(
+  seen: boolean,
+  cycle: ClubCycle,
+  fallback: Pick<Game, "title" | "image_url">,
+): RewardGrant {
   return {
     id: "demo-ori-reward",
     reward_id: "demo-ori-theme",
@@ -135,150 +157,91 @@ function demoRewardGrant(seen: boolean, cycle: ClubCycle): RewardGrant {
       cycle: {
         month: ORI_REWARD_MONTH,
         game: {
-          title: cycle.game?.title || demoGames[0].title,
-          image_url: cycle.game?.image_url || demoGames[0].image_url,
+          title: cycle.game?.title || fallback.title,
+          image_url: cycle.game?.image_url || fallback.image_url,
         },
       },
     },
   };
 }
 
-function getOperationError(result: unknown): Error | null {
+/** Supabase calls resolve with `{ error }`; keep the original object (code, hint, details). */
+function getOperationError(result: unknown): unknown {
   if (!result || typeof result !== "object" || !("error" in result))
     return null;
-  const error = (result as { error?: unknown }).error;
-  if (!error) return null;
-  if (error instanceof Error) return error;
-  if (typeof error === "object" && error && "message" in error)
-    return new Error(String(error.message));
-  return new Error(String(error));
+  return (result as { error?: unknown }).error || null;
+}
+
+function readStoredMonth(clubId: string) {
+  try {
+    const raw = window.localStorage.getItem(MONTH_STORAGE_PREFIX + clubId);
+    if (!raw) return null;
+    const value = JSON.parse(raw) as { month?: unknown; activeMonth?: unknown };
+    return typeof value.month === "string"
+      ? {
+          month: value.month,
+          activeMonth:
+            typeof value.activeMonth === "string" ? value.activeMonth : null,
+        }
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredMonth(
+  clubId: string,
+  month: string,
+  activeMonth: string | null,
+) {
+  try {
+    if (month === activeMonth)
+      window.localStorage.removeItem(MONTH_STORAGE_PREFIX + clubId);
+    else
+      window.localStorage.setItem(
+        MONTH_STORAGE_PREFIX + clubId,
+        JSON.stringify({ month, activeMonth }),
+      );
+  } catch {
+    // Private mode or blocked storage: the choice simply is not remembered.
+  }
+}
+
+function cyclesSignature(cycles: readonly ClubCycle[]) {
+  return cycles
+    .map(
+      (cycle) =>
+        `${cycle.id || ""}:${cycle.month}:${cycle.status}:${cycle.game_id}`,
+    )
+    .join("|");
 }
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
-  const { clubId, accountId } = useClub();
-  return (
-    <ScopedAppProvider
-      key={`${accountId || "anonymous"}:${clubId || "personal"}`}
-    >
-      {children}
-    </ScopedAppProvider>
-  );
-}
-function ScopedAppProvider({ children }: { children: React.ReactNode }) {
-  const { clubId, club } = useClub();
-  const isDemo =
-    !process.env.NEXT_PUBLIC_SUPABASE_URL ||
-    !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const { clubId } = useClub();
+  const pathname = usePathname();
+  const isDemo = isDemoEnvironment;
   const supabase = useMemo(() => createClient(clubId), [clubId]);
-  const [user, setUser] = useState<AppContextValue["user"]>(
+  const [user, setUser] = useState<AccountContextValue["user"]>(
     isDemo ? { id: "demo-user", email: "artur@clubedojogo.com" } : null,
   );
-  const [profile, setProfile] = useState<Profile | null>(
-    isDemo ? demoProfiles[0] : null,
-  );
-  const [authLoading, setAuthLoading] = useState(!isDemo);
-  const [selectedMonth, setSelectedMonthState] = useState(monthKey());
-  const [availableMonths, setAvailableMonths] = useState<string[]>(
-    isDemo ? demoMonths : [monthKey()],
-  );
-  const [role, setRole] = useState<AppRole>(isDemo ? "admin" : "member");
-  const [cycles, setCycles] = useState<ClubCycle[]>(
-    isDemo
-      ? demoMonths.map((month, index) => ({
-          month,
-          game_id: "hades",
-          status: index === 0 ? "active" : "closed",
-          game: demoGames[0],
-        }))
-      : [],
-  );
-  const [clubRevision, setClubRevision] = useState(0);
+  const [sessionKnown, setSessionKnown] = useState(isDemo);
+  const [profile, setProfile] = useState<Profile | null>(null);
   const [theme, setThemeState] = useState<ThemeId>(DEFAULT_THEME);
-  const forceDefaultTheme =
-    process.env.NODE_ENV === "development" &&
-    process.env.NEXT_PUBLIC_FORCE_DEFAULT_THEME === "true";
-  useEffect(() => {
-    if (!clubId || isDemo || forceDefaultTheme) return;
-    let active = true;
-    const apply = async () => {
-      const {
-        data: { user: account },
-      } = await supabase.auth.getUser();
-      if (!account) return;
-      const [{ data: settings }, { data: preferences }] = await Promise.all([
-        supabase
-          .from("club_settings")
-          .select("active_theme")
-          .eq("club_id", clubId)
-          .maybeSingle(),
-        supabase
-          .from("account_preferences")
-          .select("use_club_theme")
-          .eq("user_id", account.id)
-          .maybeSingle(),
-      ]);
-      const chosen =
-        preferences?.use_club_theme === false
-          ? resolveTheme(localStorage.getItem(THEME_STORAGE_KEY))
-          : resolveTheme(settings?.active_theme || null);
-      if (active && chosen && !forceDefaultTheme) {
-        setThemeState(chosen);
-        document.documentElement.dataset.theme = chosen;
-      }
-    };
-    const refreshTheme = () => void apply();
-    window.addEventListener("club-theme-updated", refreshTheme);
-    const channel = supabase
-      .channel(`club-theme:${clubId}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "UPDATE",
-          schema: "public",
-          table: "club_settings",
-          filter: `club_id=eq.${clubId}`,
-        },
-        refreshTheme,
-      )
-      .subscribe();
-    void apply();
-    return () => {
-      active = false;
-      window.removeEventListener("club-theme-updated", refreshTheme);
-      void supabase.removeChannel(channel);
-    };
-  }, [clubId, isDemo, supabase, forceDefaultTheme]);
   const [rewardGrants, setRewardGrants] = useState<RewardGrant[]>([]);
   const [operations, setOperations] = useState<{ id: string; label: string }[]>(
     [],
   );
   const [toasts, setToasts] = useState<{ id: string; message: string }[]>([]);
   const [notices, setNotices] = useState<{ id: string; message: string }[]>([]);
-  const demoClubUndos = useRef(
-    new Map<
-      string,
-      {
-        beforeCycles: ClubCycle[];
-        beforeMonth: string;
-        afterCycles: ClubCycle[];
-        afterMonth: string;
-        previousEventId?: string;
-        revertedAt?: number;
-      }
-    >(),
-  );
-  const demoLatestClubEvent = useRef<string | undefined>(undefined);
+  const userId = user?.id || null;
+  const forceDefaultTheme =
+    process.env.NODE_ENV === "development" &&
+    process.env.NEXT_PUBLIC_FORCE_DEFAULT_THEME === "true";
 
   const showError = useCallback((value: unknown) => {
     const id = crypto.randomUUID();
-    const detail =
-      value instanceof Error
-        ? value.message
-        : "Não foi possível concluir a ação.";
-    const message =
-      detail && detail !== "Não foi possível concluir a ação."
-        ? `Não foi possível concluir a ação. ${detail}`
-        : detail;
+    const message = clubErrorMessage(value);
+    console.error("[clube-do-jogo]", value);
     setToasts((current) => [...current, { id, message }]);
     window.setTimeout(
       () => setToasts((current) => current.filter((item) => item.id !== id)),
@@ -343,23 +306,160 @@ function ScopedAppProvider({ children }: { children: React.ReactNode }) {
     [showError],
   );
 
-  const fetchProfile = useCallback(
-    async (userId: string) => {
-      const [{ data }, { data: roleData }] = await Promise.all([
-        supabase
-          .from("profiles")
-          .select("id,name,avatar_url,avatar_crop,bio,created_at")
-          .eq("id", userId)
-          .maybeSingle(),
-        Promise.resolve({
-          data: { role: club?.role === "owner" ? "admin" : club?.role },
-        }),
-      ]);
-      if (data) setProfile(data as Profile);
-      setRole(roleData?.role === "admin" ? "admin" : "member");
+  // Account-level data: fetched once per signed-in user, not per club or per auth event.
+  const fetchProfile = useCallback(async (id: string) => {
+    const { data, error } = await createClient()
+      .from("profiles")
+      .select("id,name,avatar_url,avatar_crop,bio,created_at")
+      .eq("id", id)
+      .maybeSingle();
+    if (error) throw error;
+    if (data) setProfile(data as Profile);
+  }, []);
+
+  const fetchRewards = useCallback(
+    async (id: string) => {
+      if (isDemo) return;
+      const { data, error } = await createClient()
+        .from("user_reward_grants")
+        .select(
+          "id, reward_id, granted_at, seen_at, reward:club_rewards(id, club_month, code, kind, name, description, theme_id, image_url, cycle:club_cycles(month, game:games(title, image_url)))",
+        )
+        .eq("user_id", id)
+        .order("granted_at", { ascending: false });
+      if (error) throw error;
+      setRewardGrants((data || []) as unknown as RewardGrant[]);
     },
-    [supabase, club],
+    [isDemo],
   );
+
+  useEffect(() => {
+    if (!isDemo) return;
+    let alive = true;
+    void loadDemoData().then(({ demoProfiles }) => {
+      if (alive) setProfile((current) => current || demoProfiles[0]);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [isDemo]);
+
+  // Session: INITIAL_SESSION delivers the stored session (no network). SIGNED_IN on every tab
+  // focus and the hourly TOKEN_REFRESHED keep the same user and must not refetch anything.
+  useEffect(() => {
+    if (isDemo) return;
+    const { data: listener } = createClient().auth.onAuthStateChange(
+      (event, session) => {
+        const next = session?.user ?? null;
+        setSessionKnown(true);
+        setUser((current) => {
+          if (!next) return null;
+          if (current?.id === next.id && event !== "USER_UPDATED")
+            return current;
+          return next;
+        });
+        if (!next) {
+          clearQueryCache();
+          setProfile(null);
+          setRewardGrants([]);
+        }
+      },
+    );
+    return () => listener.subscription.unsubscribe();
+  }, [isDemo]);
+
+  useEffect(() => {
+    if (isDemo || !userId) return;
+    let alive = true;
+    // Deferred so Supabase calls never run inside the auth callback's lock.
+    const timer = window.setTimeout(() => {
+      void Promise.all([fetchProfile(userId), fetchRewards(userId)]).catch(
+        (error) => {
+          if (alive) showError(error);
+        },
+      );
+    }, 0);
+    return () => {
+      alive = false;
+      window.clearTimeout(timer);
+    };
+  }, [fetchProfile, fetchRewards, isDemo, showError, userId]);
+
+  useEffect(() => {
+    if (isDemo || !userId) return;
+    const client = createClient();
+    const unsubscribe = subscribeChannel(client, () =>
+      client.channel(`reward-grants:${userId}`).on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "user_reward_grants",
+          filter: `user_id=eq.${userId}`,
+        },
+        () => {
+          void fetchRewards(userId).catch(() => undefined);
+        },
+      ),
+    );
+    return () => {
+      unsubscribe();
+    };
+  }, [fetchRewards, isDemo, userId]);
+
+  useEffect(() => {
+    if (!clubId || isDemo || forceDefaultTheme || !userId) return;
+    let active = true;
+    const apply = async () => {
+      const [{ data: settings }, { data: preferences }] = await Promise.all([
+        supabase
+          .from("club_settings")
+          .select("active_theme")
+          .eq("club_id", clubId)
+          .maybeSingle(),
+        supabase
+          .from("account_preferences")
+          .select("use_club_theme")
+          .eq("user_id", userId)
+          .maybeSingle(),
+      ]);
+      const chosen =
+        preferences?.use_club_theme === false
+          ? resolveTheme(localStorage.getItem(THEME_STORAGE_KEY))
+          : resolveTheme(settings?.active_theme || null);
+      if (active && chosen && !forceDefaultTheme) {
+        setThemeState(chosen);
+        document.documentElement.dataset.theme = chosen;
+      }
+    };
+    const refreshTheme = () => void apply().catch(() => undefined);
+    window.addEventListener("club-theme-updated", refreshTheme);
+    const unsubscribe = subscribeChannel(supabase, () =>
+      supabase.channel(`club-theme:${clubId}`).on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "club_settings",
+          filter: `club_id=eq.${clubId}`,
+        },
+        refreshTheme,
+      ),
+    );
+    refreshTheme();
+    return () => {
+      active = false;
+      window.removeEventListener("club-theme-updated", refreshTheme);
+      unsubscribe();
+    };
+  }, [clubId, isDemo, supabase, forceDefaultTheme, userId]);
+
+  useEffect(() => {
+    if (forceDefaultTheme) return;
+    const stored = resolveTheme(window.localStorage.getItem(THEME_STORAGE_KEY));
+    if (isThemeId(stored)) queueMicrotask(() => setThemeState(stored));
+    else if (stored) window.localStorage.removeItem(THEME_STORAGE_KEY);
+  }, [forceDefaultTheme]);
 
   const updateProfile = useCallback(
     async (
@@ -374,462 +474,15 @@ function ScopedAppProvider({ children }: { children: React.ReactNode }) {
         setProfile(next);
         return true;
       }
+      // updated_at belongs to the database (trigger); members may only send these columns.
       return runOptimistic(
         "Atualizando perfil…",
         () => setProfile(next),
         () => setProfile(previous),
-        () =>
-          supabase
-            .from("profiles")
-            .update({ ...patch, updated_at: new Date().toISOString() })
-            .eq("id", user.id),
+        () => createClient().from("profiles").update(patch).eq("id", user.id),
       );
     },
-    [isDemo, profile, runOptimistic, supabase, user],
-  );
-
-  const fetchRewards = useCallback(
-    async (userId: string) => {
-      if (isDemo) return;
-      const { data, error } = await supabase
-        .from("user_reward_grants")
-        .select(
-          "id, reward_id, granted_at, seen_at, reward:club_rewards(id, club_month, code, kind, name, description, theme_id, image_url, cycle:club_cycles(month, game:games(title, image_url)))",
-        )
-        .eq("user_id", userId)
-        .order("granted_at", { ascending: false });
-      if (error) throw error;
-      setRewardGrants((data || []) as unknown as RewardGrant[]);
-    },
-    [isDemo, supabase],
-  );
-
-  const fetchClubState = useCallback(async () => {
-    if (isDemo || !clubId) return;
-    const { data, error } = await supabase
-      .from("club_cycles")
-      .select(
-        "id, month, game_id, status, started_at, ends_at, closed_at, selected_by, game:games (*)",
-      )
-      .order("month", { ascending: false });
-    if (error) throw error;
-    const nextCycles = (data || []) as unknown as ClubCycle[];
-    const active = nextCycles.find((item) => item.status === "active") || null;
-    const months = nextCycles.map((item) => item.month);
-    setCycles(nextCycles);
-    setAvailableMonths(months.length ? months : [monthKey()]);
-    setSelectedMonthState((current) =>
-      months.includes(current)
-        ? current
-        : active?.month || months[0] || monthKey(),
-    );
-    setClubRevision((current) => current + 1);
-  }, [isDemo, supabase, clubId]);
-
-  useEffect(() => {
-    if (isDemo || !clubId) return;
-    const channel = supabase
-      .channel(`cycles:${clubId}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "club_cycles",
-          filter: `club_id=eq.${clubId}`,
-        },
-        () => void fetchClubState().catch(() => {}),
-      )
-      .subscribe();
-    return () => {
-      void supabase.removeChannel(channel);
-    };
-  }, [clubId, isDemo, supabase, fetchClubState]);
-
-  useEffect(() => {
-    const stored = window.localStorage.getItem(MONTH_STORAGE_KEY);
-    if (stored && /^\d{4}-\d{2}$/.test(stored)) {
-      queueMicrotask(() => setSelectedMonthState(stored));
-    }
-  }, []);
-
-  useEffect(() => {
-    if (forceDefaultTheme) return;
-    const stored = resolveTheme(window.localStorage.getItem(THEME_STORAGE_KEY));
-    if (isThemeId(stored)) queueMicrotask(() => setThemeState(stored));
-    else if (stored) window.localStorage.removeItem(THEME_STORAGE_KEY);
-  }, [forceDefaultTheme]);
-
-  useEffect(() => {
-    if (!isDemo) return;
-    const rewardCycle = cycles.find(
-      (cycle) => cycle.month === ORI_REWARD_MONTH,
-    );
-    const eligible =
-      rewardCycle?.status === "closed" &&
-      demoProgress.some(
-        (progress) =>
-          progress.user_id === user?.id &&
-          progress.game_id === rewardCycle.game_id &&
-          progress.status === "finished",
-      );
-    if (!eligible) {
-      queueMicrotask(() => setRewardGrants([]));
-      return;
-    }
-    const seen =
-      window.sessionStorage.getItem(DEMO_REWARD_STORAGE_KEY) === "true";
-    queueMicrotask(() => setRewardGrants([demoRewardGrant(seen, rewardCycle)]));
-  }, [cycles, isDemo, user?.id]);
-
-  useEffect(() => {
-    if (isDemo) return;
-    let alive = true;
-    void supabase.auth
-      .getSession()
-      .then(({ data }) => {
-        if (!alive) return;
-        setUser(data.session?.user ?? null);
-        if (data.session?.user) {
-          void Promise.all([
-            fetchProfile(data.session.user.id),
-            fetchClubState(),
-            fetchRewards(data.session.user.id),
-          ])
-            .catch(showError)
-            .finally(() => {
-              if (alive) setAuthLoading(false);
-            });
-        } else {
-          setAuthLoading(false);
-        }
-      })
-      .catch((error) => {
-        if (alive) {
-          showError(error);
-          setAuthLoading(false);
-        }
-      });
-    const { data: listener } = supabase.auth.onAuthStateChange(
-      (_event, session) => {
-        setUser(session?.user ?? null);
-        if (session?.user) {
-          void Promise.all([
-            fetchProfile(session.user.id),
-            fetchClubState(),
-            fetchRewards(session.user.id),
-          ])
-            .catch(showError)
-            .finally(() => {
-              if (alive) setAuthLoading(false);
-            });
-        } else {
-          clearQueryCache();
-          setProfile(null);
-          setRewardGrants([]);
-          setRole("member");
-          setAuthLoading(false);
-        }
-      },
-    );
-    return () => {
-      alive = false;
-      listener.subscription.unsubscribe();
-    };
-  }, [fetchClubState, fetchProfile, fetchRewards, isDemo, supabase, showError]);
-
-  useEffect(() => {
-    if (isDemo || !user) return;
-    const channel = supabase
-      .channel(`reward-grants:${user.id}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "INSERT",
-          schema: "public",
-          table: "user_reward_grants",
-          filter: `user_id=eq.${user.id}`,
-        },
-        () => {
-          void fetchRewards(user.id);
-        },
-      )
-      .subscribe();
-    return () => {
-      void supabase.removeChannel(channel);
-    };
-  }, [fetchRewards, isDemo, supabase, user]);
-
-  const setSelectedMonth = useCallback(
-    (value: string) => {
-      if (!availableMonths.includes(value)) return;
-      setSelectedMonthState(value);
-      window.localStorage.setItem(MONTH_STORAGE_KEY, value);
-    },
-    [availableMonths],
-  );
-
-  const setClubGame = useCallback(
-    async (game: Game, mode: "current" | "next") => {
-      const previousCycles = cycles;
-      const previousMonth = selectedMonth;
-      const active = cycles.find((item) => item.status === "active") || null;
-      const targetMonth =
-        mode === "next"
-          ? shiftMonth(active?.month || monthKey(), 1)
-          : active?.month || monthKey();
-      const optimisticCycles =
-        mode === "next" && active
-          ? [
-              {
-                month: targetMonth,
-                game_id: game.id,
-                status: "active" as const,
-                started_at: new Date().toISOString(),
-                game,
-              },
-              ...cycles.map((item) =>
-                item.status === "active"
-                  ? {
-                      ...item,
-                      status: "closed" as const,
-                      closed_at: new Date().toISOString(),
-                    }
-                  : item,
-              ),
-            ]
-          : active
-            ? cycles.map((item) =>
-                item.status === "active"
-                  ? { ...item, game_id: game.id, game }
-                  : item,
-              )
-            : [
-                {
-                  month: targetMonth,
-                  game_id: game.id,
-                  status: "active" as const,
-                  started_at: new Date().toISOString(),
-                  game,
-                },
-                ...cycles,
-              ];
-      const apply = () => {
-        setCycles(optimisticCycles);
-        setAvailableMonths(
-          optimisticCycles
-            .map((item) => item.month)
-            .sort()
-            .reverse(),
-        );
-        setSelectedMonthState(targetMonth);
-        window.localStorage.setItem(MONTH_STORAGE_KEY, targetMonth);
-        setClubRevision((current) => current + 1);
-      };
-      const rollback = () => {
-        setCycles(previousCycles);
-        setAvailableMonths(
-          previousCycles
-            .map((item) => item.month)
-            .sort()
-            .reverse(),
-        );
-        setSelectedMonthState(previousMonth);
-        window.localStorage.setItem(MONTH_STORAGE_KEY, previousMonth);
-        setClubRevision((current) => current + 1);
-      };
-      if (isDemo) {
-        for (const [eventId, undo] of demoClubUndos.current)
-          if (undo.revertedAt) demoClubUndos.current.delete(eventId);
-        const undoEventId = `demo-cycle-${crypto.randomUUID()}`;
-        demoClubUndos.current.set(undoEventId, {
-          beforeCycles: previousCycles,
-          beforeMonth: previousMonth,
-          afterCycles: optimisticCycles,
-          afterMonth: targetMonth,
-          previousEventId: demoLatestClubEvent.current,
-        });
-        demoLatestClubEvent.current = undoEventId;
-        apply();
-        return { succeeded: true, undoEventId };
-      }
-      let rpcUndoEventId: string | undefined;
-      const succeeded = await runOptimistic(
-        mode === "next"
-          ? "Iniciando novo ciclo…"
-          : active
-            ? "Trocando jogo do ciclo…"
-            : "Criando ciclo…",
-        apply,
-        rollback,
-        async () => {
-          const result = await supabase.rpc("set_scoped_club_game", {
-            target_club: clubId,
-            selected_game_id: game.id,
-            mode,
-          });
-          rpcUndoEventId = (result.data as { undo_event_id?: string } | null)
-            ?.undo_event_id;
-          return result;
-        },
-      );
-      if (succeeded) {
-        await fetchClubState();
-        void apiFetch("/api/push/club-game", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ clubId, gameId: game.id, month: targetMonth }),
-        });
-        if (mode === "next" && active?.month) {
-          void apiFetch("/api/push/rewards", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ clubId, clubMonth: active.month }),
-          });
-        }
-      }
-      return { succeeded, undoEventId: rpcUndoEventId };
-    },
-    [
-      cycles,
-      fetchClubState,
-      isDemo,
-      runOptimistic,
-      selectedMonth,
-      supabase,
-      clubId,
-    ],
-  );
-
-  const previewClubGameUndo = useCallback(
-    async (eventId: string): Promise<ClubUndoPreview | null> => {
-      if (isDemo) {
-        const undo = demoClubUndos.current.get(eventId);
-        return undo
-          ? {
-              event_id: eventId,
-              cycle_month: undo.afterMonth,
-              action: "created",
-              comments: 0,
-              reactions: 0,
-              votes: 0,
-              ranking_rows: 0,
-              progress_snapshots: 0,
-              note_snapshots: 0,
-              reward_grants: 0,
-            }
-          : null;
-      }
-      const result = await supabase.rpc("scoped_cycle_undo_preview", {
-        change_event_id: eventId,
-      });
-      const error = getOperationError(result);
-      if (error) {
-        showError(error);
-        return null;
-      }
-      return result.data as ClubUndoPreview | null;
-    },
-    [isDemo, showError, supabase],
-  );
-
-  const undoClubGameChange = useCallback(
-    async (eventId: string, forceDelete = false): Promise<ClubUndoResult> => {
-      const demoUndo = demoClubUndos.current.get(eventId);
-      if (isDemo && demoUndo) {
-        setCycles(demoUndo.beforeCycles);
-        setAvailableMonths(
-          demoUndo.beforeCycles
-            .map((item) => item.month)
-            .sort()
-            .reverse(),
-        );
-        setSelectedMonthState(demoUndo.beforeMonth);
-        window.localStorage.setItem(MONTH_STORAGE_KEY, demoUndo.beforeMonth);
-        setClubRevision((current) => current + 1);
-        demoUndo.revertedAt = Date.now();
-        demoLatestClubEvent.current = demoUndo.previousEventId;
-        return {
-          succeeded: true,
-          redoEventId: eventId,
-          previousUndoEventId: demoUndo.previousEventId,
-          redoExpiresAt: new Date(Date.now() + 5 * 60_000).toISOString(),
-        };
-      }
-      let rpcRedoEventId: string | undefined;
-      let rpcPreviousUndoEventId: string | undefined;
-      let rpcRedoExpiresAt: string | undefined;
-      const succeeded = await runOptimistic(
-        "Revertendo decisão do ciclo…",
-        () => undefined,
-        () => undefined,
-        async () => {
-          const result = await supabase.rpc("scoped_cycle_undo", {
-            change_event_id: eventId,
-            force_delete: forceDelete,
-          });
-          const data = result.data as {
-            redo_event_id?: string;
-            previous_undo_event_id?: string;
-            redo_expires_at?: string;
-          } | null;
-          rpcRedoEventId = data?.redo_event_id;
-          rpcPreviousUndoEventId = data?.previous_undo_event_id;
-          rpcRedoExpiresAt = data?.redo_expires_at;
-          return result;
-        },
-      );
-      if (succeeded) await fetchClubState();
-      return {
-        succeeded,
-        redoEventId: rpcRedoEventId,
-        previousUndoEventId: rpcPreviousUndoEventId,
-        redoExpiresAt: rpcRedoExpiresAt,
-      };
-    },
-    [fetchClubState, isDemo, runOptimistic, supabase],
-  );
-
-  const redoClubGameChange = useCallback(
-    async (eventId: string) => {
-      const demoUndo = demoClubUndos.current.get(eventId);
-      if (
-        isDemo &&
-        demoUndo?.revertedAt &&
-        Date.now() - demoUndo.revertedAt <= 5 * 60_000
-      ) {
-        setCycles(demoUndo.afterCycles);
-        setAvailableMonths(
-          demoUndo.afterCycles
-            .map((item) => item.month)
-            .sort()
-            .reverse(),
-        );
-        setSelectedMonthState(demoUndo.afterMonth);
-        window.localStorage.setItem(MONTH_STORAGE_KEY, demoUndo.afterMonth);
-        setClubRevision((current) => current + 1);
-        delete demoUndo.revertedAt;
-        demoLatestClubEvent.current = eventId;
-        return { succeeded: true, undoEventId: eventId };
-      }
-      let undoEventId: string | undefined;
-      const succeeded = await runOptimistic(
-        "Refazendo decisão do ciclo…",
-        () => undefined,
-        () => undefined,
-        async () => {
-          const result = await supabase.rpc("scoped_cycle_redo", {
-            change_event_id: eventId,
-          });
-          undoEventId = (result.data as { undo_event_id?: string } | null)
-            ?.undo_event_id;
-          return result;
-        },
-      );
-      if (succeeded) await fetchClubState();
-      return { succeeded, undoEventId };
-    },
-    [fetchClubState, isDemo, runOptimistic, supabase],
+    [isDemo, profile, runOptimistic, user],
   );
 
   const setTheme = useCallback(
@@ -861,7 +514,7 @@ function ScopedAppProvider({ children }: { children: React.ReactNode }) {
         );
         return;
       }
-      const result = await supabase.rpc("acknowledge_reward_grant", {
+      const result = await createClient().rpc("acknowledge_reward_grant", {
         target_grant_id: grantId,
       });
       const error = getOperationError(result);
@@ -877,14 +530,35 @@ function ScopedAppProvider({ children }: { children: React.ReactNode }) {
         ),
       );
     },
-    [isDemo, showError, supabase],
+    [isDemo, showError],
   );
 
   const signOut = useCallback(async () => {
+    if (!isDemo && userId) {
+      // Notes already on the server are removed from this device; unsent ones stay here.
+      const notes = await import("@/lib/notes-sync")
+        .then(({ clearSyncedLocalNotes }) => clearSyncedLocalNotes(userId))
+        .catch(() => null);
+      if (notes?.unsynced)
+        notify(
+          notes.unsynced === 1
+            ? "1 anotação ainda não enviada continua salva neste aparelho até ser sincronizada."
+            : `${notes.unsynced} anotações ainda não enviadas continuam salvas neste aparelho até serem sincronizadas.`,
+        );
+    }
     clearQueryCache();
     if (!isDemo)
-      await runOperation("Saindo da conta…", () => supabase.auth.signOut());
-  }, [isDemo, runOperation, supabase]);
+      await runOperation("Saindo da conta…", async () => {
+        // Every sign-out path stops this browser's web push while the session can still
+        // delete the server row (idempotent; never throws).
+        await releaseBrowserPush();
+        return createClient().auth.signOut();
+      });
+  }, [isDemo, notify, runOperation, userId]);
+
+  const refreshProfile = useCallback(async () => {
+    if (userId && !isDemo) await fetchProfile(userId);
+  }, [fetchProfile, isDemo, userId]);
 
   const unlockedThemeIds = useMemo(() => {
     const ids = rewardGrants
@@ -901,64 +575,35 @@ function ScopedAppProvider({ children }: { children: React.ReactNode }) {
   }, [isDemo, rewardGrants]);
   const pendingReward = rewardGrants.find((grant) => !grant.seen_at) || null;
 
-  const value = useMemo<AppContextValue>(
+  const account = useMemo<AccountContextValue>(
     () => ({
       user,
       profile,
-      authLoading,
       isDemo,
-      role,
-      isAdmin: role === "admin",
-      selectedMonth,
-      availableMonths,
-      cycles,
-      activeCycle: cycles.find((item) => item.status === "active") || null,
-      clubRevision,
-      isHistorical:
-        Boolean(clubId) &&
-        selectedMonth !==
-          cycles.find((item) => item.status === "active")?.month,
       theme,
       unlockedThemeIds,
-      setSelectedMonth,
       setTheme,
       signOut,
+      refreshProfile,
+      updateProfile,
       runOperation,
       runOptimistic,
       notify,
-      setClubGame,
-      previewClubGameUndo,
-      undoClubGameChange,
-      redoClubGameChange,
-      refreshClubState: fetchClubState,
-      refreshProfile: async () => {
-        if (user) await fetchProfile(user.id);
-      },
-      updateProfile,
+      showError,
+      sessionKnown,
     }),
     [
-      authLoading,
-      availableMonths,
-      clubId,
-      clubRevision,
-      cycles,
-      fetchClubState,
-      fetchProfile,
       isDemo,
       notify,
-      previewClubGameUndo,
       profile,
-      redoClubGameChange,
-      role,
+      refreshProfile,
       runOperation,
       runOptimistic,
-      selectedMonth,
-      setClubGame,
-      setSelectedMonth,
+      sessionKnown,
       setTheme,
+      showError,
       signOut,
       theme,
-      undoClubGameChange,
       unlockedThemeIds,
       updateProfile,
       user,
@@ -968,9 +613,17 @@ function ScopedAppProvider({ children }: { children: React.ReactNode }) {
   const currentOperation = operations.at(-1);
 
   return (
-    <AppContext.Provider value={value}>
-      {children}
-      {user && !authLoading && <ProductUpdateDialog />}
+    <AccountContext.Provider value={account}>
+      {/* Club state (and the page tree) restarts when the club changes; account data stays. */}
+      <ClubStateProvider
+        key={`${userId || "anonymous"}:${clubId || "personal"}`}
+        setRewardGrants={setRewardGrants}
+      >
+        {children}
+      </ClubStateProvider>
+      {user && sessionKnown && pathname !== "/verificar" && (
+        <ProductUpdateDialog />
+      )}
       {clubId && pendingReward && (
         <RewardCelebration
           key={pendingReward.id}
@@ -1050,8 +703,490 @@ function ScopedAppProvider({ children }: { children: React.ReactNode }) {
           ))}
         </AnimatePresence>
       </div>
-    </AppContext.Provider>
+    </AccountContext.Provider>
   );
+}
+
+function ClubStateProvider({
+  children,
+  setRewardGrants,
+}: {
+  children: React.ReactNode;
+  setRewardGrants: React.Dispatch<React.SetStateAction<RewardGrant[]>>;
+}) {
+  const account = useContext(AccountContext)!;
+  const { user, isDemo, runOptimistic, showError, sessionKnown } = account;
+  const { clubId, club, loading: clubsLoading } = useClub();
+  const pathname = usePathname();
+  const supabase = useMemo(() => createClient(clubId), [clubId]);
+  const userId = user?.id || null;
+  const [cycles, setCycles] = useState<ClubCycle[]>([]);
+  const [clubLoaded, setClubLoaded] = useState(!clubId);
+  const [selectedMonth, setSelectedMonthState] = useState<string | null>(null);
+  const [clubRevision, setClubRevision] = useState(0);
+  const [voteLimit, setVoteLimit] = useState<number | null>(null);
+  const signature = useRef<string | null>(null);
+  const selectedRef = useRef<string | null>(null);
+  const activeMonthRef = useRef<string | null>(null);
+  const demoClubUndos = useRef(
+    new Map<
+      string,
+      {
+        beforeCycles: ClubCycle[];
+        beforeMonth: string;
+        afterCycles: ClubCycle[];
+        afterMonth: string;
+        previousEventId?: string;
+        revertedAt?: number;
+      }
+    >(),
+  );
+  const demoLatestClubEvent = useRef<string | undefined>(undefined);
+
+  const applyCycles = useCallback(
+    (nextCycles: ClubCycle[]) => {
+      if (!clubId) return;
+      const active =
+        nextCycles.find((item) => item.status === "active") || null;
+      const months = nextCycles.map((item) => item.month);
+      const previousActive = activeMonthRef.current;
+      const current = selectedRef.current;
+      let nextMonth: string;
+      if (current && months.includes(current) && current !== previousActive) {
+        // An explicitly chosen past cycle stays selected.
+        nextMonth = current;
+      } else if (current === null) {
+        // First load: a stored choice counts only while the same cycle is still active,
+        // otherwise everyone opens the club on the open cycle.
+        const stored = readStoredMonth(clubId);
+        nextMonth =
+          stored &&
+          months.includes(stored.month) &&
+          stored.activeMonth === (active?.month ?? null)
+            ? stored.month
+            : active?.month || months[0] || monthKey();
+      } else {
+        // The member was on the open cycle (or on one that no longer exists): follow the
+        // club to its current cycle, e.g. after an admin starts the next one.
+        nextMonth = active?.month || months[0] || monthKey();
+      }
+      const nextSignature = cyclesSignature(nextCycles);
+      if (signature.current !== null && signature.current !== nextSignature)
+        setClubRevision((value) => value + 1);
+      signature.current = nextSignature;
+      activeMonthRef.current = active?.month || null;
+      selectedRef.current = nextMonth;
+      setCycles(nextCycles);
+      setSelectedMonthState(nextMonth);
+    },
+    [clubId],
+  );
+
+  const fetchClubState = useCallback(async () => {
+    if (!clubId) return;
+    if (isDemo) {
+      const { demoGames, demoMonths } = await loadDemoData();
+      applyCycles(
+        demoMonths.map((month, index) => ({
+          month,
+          game_id: "hades",
+          status: index === 0 ? ("active" as const) : ("closed" as const),
+          game: demoGames[0],
+        })),
+      );
+      setVoteLimit(3);
+      return;
+    }
+    const [cyclesResponse, capabilitiesResponse] = await Promise.all([
+      supabase
+        .from("club_cycles")
+        .select(
+          "id, month, game_id, status, started_at, ends_at, closed_at, selected_by, game:games (*)",
+        )
+        .order("month", { ascending: false }),
+      supabase.rpc("club_capabilities", { target_club: clubId }),
+    ]);
+    if (cyclesResponse.error) throw cyclesResponse.error;
+    applyCycles((cyclesResponse.data || []) as unknown as ClubCycle[]);
+    const limit = Number(
+      (capabilitiesResponse.data as { max_votes_per_member?: unknown } | null)
+        ?.max_votes_per_member,
+    );
+    setVoteLimit(Number.isFinite(limit) && limit > 0 ? limit : null);
+  }, [applyCycles, clubId, isDemo, supabase]);
+
+  useEffect(() => {
+    if (!clubId || !userId) return;
+    let alive = true;
+    void Promise.resolve()
+      .then(fetchClubState)
+      .catch((error) => {
+        if (alive) showError(error);
+      })
+      .finally(() => {
+        if (alive) setClubLoaded(true);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [clubId, fetchClubState, showError, userId]);
+
+  useEffect(() => {
+    if (isDemo || !clubId || !userId) return;
+    const unsubscribe = subscribeChannel(supabase, () =>
+      supabase.channel(`cycles:${clubId}`).on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "club_cycles",
+          filter: `club_id=eq.${clubId}`,
+        },
+        () => void fetchClubState().catch(() => {}),
+      ),
+    );
+    return () => {
+      unsubscribe();
+    };
+  }, [clubId, isDemo, supabase, fetchClubState, userId]);
+
+  useEffect(() => {
+    if (!isDemo || !userId) return;
+    const rewardCycle = cycles.find(
+      (cycle) => cycle.month === ORI_REWARD_MONTH,
+    );
+    if (rewardCycle?.status !== "closed") return;
+    let alive = true;
+    void loadDemoData().then(({ demoGames, demoProgress }) => {
+      if (!alive) return;
+      const eligible = demoProgress.some(
+        (progress) =>
+          progress.user_id === userId &&
+          progress.game_id === rewardCycle.game_id &&
+          progress.status === "finished",
+      );
+      const seen =
+        window.sessionStorage.getItem(DEMO_REWARD_STORAGE_KEY) === "true";
+      setRewardGrants(
+        eligible ? [demoRewardGrant(seen, rewardCycle, demoGames[0])] : [],
+      );
+    });
+    return () => {
+      alive = false;
+    };
+  }, [cycles, isDemo, setRewardGrants, userId]);
+
+  const activeCycle = cycles.find((item) => item.status === "active") || null;
+  const month = selectedMonth || activeCycle?.month || monthKey();
+  const availableMonths = useMemo(
+    () => (cycles.length ? cycles.map((item) => item.month) : [month]),
+    [cycles, month],
+  );
+
+  const setSelectedMonth = useCallback(
+    (value: string) => {
+      if (!clubId || !cycles.some((item) => item.month === value)) return;
+      selectedRef.current = value;
+      setSelectedMonthState(value);
+      writeStoredMonth(clubId, value, activeMonthRef.current);
+    },
+    [clubId, cycles],
+  );
+
+  const setClubGame = useCallback(
+    async (game: Game, mode: "current" | "next") => {
+      const previousCycles = cycles;
+      const previousMonth = month;
+      const active = cycles.find((item) => item.status === "active") || null;
+      const targetMonth =
+        mode === "next"
+          ? shiftMonth(active?.month || monthKey(), 1)
+          : active?.month || monthKey();
+      const optimisticCycles =
+        mode === "next" && active
+          ? [
+              {
+                month: targetMonth,
+                game_id: game.id,
+                status: "active" as const,
+                started_at: new Date().toISOString(),
+                game,
+              },
+              ...cycles.map((item) =>
+                item.status === "active"
+                  ? {
+                      ...item,
+                      status: "closed" as const,
+                      closed_at: new Date().toISOString(),
+                    }
+                  : item,
+              ),
+            ]
+          : active
+            ? cycles.map((item) =>
+                item.status === "active"
+                  ? { ...item, game_id: game.id, game }
+                  : item,
+              )
+            : [
+                {
+                  month: targetMonth,
+                  game_id: game.id,
+                  status: "active" as const,
+                  started_at: new Date().toISOString(),
+                  game,
+                },
+                ...cycles,
+              ];
+      const show = (nextCycles: ClubCycle[], nextMonth: string) => {
+        setCycles(nextCycles);
+        selectedRef.current = nextMonth;
+        activeMonthRef.current =
+          nextCycles.find((item) => item.status === "active")?.month || null;
+        setSelectedMonthState(nextMonth);
+        if (clubId) writeStoredMonth(clubId, nextMonth, activeMonthRef.current);
+        setClubRevision((current) => current + 1);
+      };
+      const apply = () => show(optimisticCycles, targetMonth);
+      const rollback = () => show(previousCycles, previousMonth);
+      if (isDemo) {
+        for (const [eventId, undo] of demoClubUndos.current)
+          if (undo.revertedAt) demoClubUndos.current.delete(eventId);
+        const undoEventId = `demo-cycle-${crypto.randomUUID()}`;
+        demoClubUndos.current.set(undoEventId, {
+          beforeCycles: previousCycles,
+          beforeMonth: previousMonth,
+          afterCycles: optimisticCycles,
+          afterMonth: targetMonth,
+          previousEventId: demoLatestClubEvent.current,
+        });
+        demoLatestClubEvent.current = undoEventId;
+        apply();
+        return { succeeded: true, undoEventId };
+      }
+      let rpcUndoEventId: string | undefined;
+      const succeeded = await runOptimistic(
+        mode === "next"
+          ? "Iniciando novo ciclo…"
+          : active
+            ? "Trocando jogo do ciclo…"
+            : "Criando ciclo…",
+        apply,
+        rollback,
+        async () => {
+          const result = await supabase.rpc("set_scoped_club_game", {
+            target_club: clubId,
+            selected_game_id: game.id,
+            mode,
+          });
+          rpcUndoEventId = (result.data as { undo_event_id?: string } | null)
+            ?.undo_event_id;
+          return result;
+        },
+      );
+      if (succeeded) {
+        await fetchClubState().catch(showError);
+        void apiFetch("/api/push/club-game", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ clubId, gameId: game.id, month: targetMonth }),
+        }).catch(() => undefined);
+        if (mode === "next" && active?.month) {
+          void apiFetch("/api/push/rewards", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ clubId, clubMonth: active.month }),
+          }).catch(() => undefined);
+        }
+      }
+      return { succeeded, undoEventId: rpcUndoEventId };
+    },
+    [
+      clubId,
+      cycles,
+      fetchClubState,
+      isDemo,
+      month,
+      runOptimistic,
+      showError,
+      supabase,
+    ],
+  );
+
+  const previewClubGameUndo = useCallback(
+    async (eventId: string): Promise<ClubUndoPreview | null> => {
+      if (isDemo) {
+        const undo = demoClubUndos.current.get(eventId);
+        return undo
+          ? {
+              event_id: eventId,
+              cycle_month: undo.afterMonth,
+              action: "created",
+              comments: 0,
+              reactions: 0,
+              votes: 0,
+              ranking_rows: 0,
+              progress_snapshots: 0,
+              note_snapshots: 0,
+              reward_grants: 0,
+            }
+          : null;
+      }
+      const result = await supabase.rpc("scoped_cycle_undo_preview", {
+        change_event_id: eventId,
+      });
+      const error = getOperationError(result);
+      if (error) {
+        showError(error);
+        return null;
+      }
+      return result.data as ClubUndoPreview | null;
+    },
+    [isDemo, showError, supabase],
+  );
+
+  const restoreDemo = useCallback(
+    (nextCycles: ClubCycle[], nextMonth: string) => {
+      setCycles(nextCycles);
+      selectedRef.current = nextMonth;
+      activeMonthRef.current =
+        nextCycles.find((item) => item.status === "active")?.month || null;
+      setSelectedMonthState(nextMonth);
+      setClubRevision((current) => current + 1);
+    },
+    [],
+  );
+
+  const undoClubGameChange = useCallback(
+    async (eventId: string, forceDelete = false): Promise<ClubUndoResult> => {
+      const demoUndo = demoClubUndos.current.get(eventId);
+      if (isDemo && demoUndo) {
+        restoreDemo(demoUndo.beforeCycles, demoUndo.beforeMonth);
+        demoUndo.revertedAt = Date.now();
+        demoLatestClubEvent.current = demoUndo.previousEventId;
+        return {
+          succeeded: true,
+          redoEventId: eventId,
+          previousUndoEventId: demoUndo.previousEventId,
+          redoExpiresAt: new Date(Date.now() + 5 * 60_000).toISOString(),
+        };
+      }
+      let rpcRedoEventId: string | undefined;
+      let rpcPreviousUndoEventId: string | undefined;
+      let rpcRedoExpiresAt: string | undefined;
+      const succeeded = await runOptimistic(
+        "Revertendo decisão do ciclo…",
+        () => undefined,
+        () => undefined,
+        async () => {
+          const result = await supabase.rpc("scoped_cycle_undo", {
+            change_event_id: eventId,
+            force_delete: forceDelete,
+          });
+          const data = result.data as {
+            redo_event_id?: string;
+            previous_undo_event_id?: string;
+            redo_expires_at?: string;
+          } | null;
+          rpcRedoEventId = data?.redo_event_id;
+          rpcPreviousUndoEventId = data?.previous_undo_event_id;
+          rpcRedoExpiresAt = data?.redo_expires_at;
+          return result;
+        },
+      );
+      if (succeeded) await fetchClubState().catch(showError);
+      return {
+        succeeded,
+        redoEventId: rpcRedoEventId,
+        previousUndoEventId: rpcPreviousUndoEventId,
+        redoExpiresAt: rpcRedoExpiresAt,
+      };
+    },
+    [fetchClubState, isDemo, restoreDemo, runOptimistic, showError, supabase],
+  );
+
+  const redoClubGameChange = useCallback(
+    async (eventId: string) => {
+      const demoUndo = demoClubUndos.current.get(eventId);
+      if (
+        isDemo &&
+        demoUndo?.revertedAt &&
+        Date.now() - demoUndo.revertedAt <= 5 * 60_000
+      ) {
+        restoreDemo(demoUndo.afterCycles, demoUndo.afterMonth);
+        delete demoUndo.revertedAt;
+        demoLatestClubEvent.current = eventId;
+        return { succeeded: true, undoEventId: eventId };
+      }
+      let undoEventId: string | undefined;
+      const succeeded = await runOptimistic(
+        "Refazendo decisão do ciclo…",
+        () => undefined,
+        () => undefined,
+        async () => {
+          const result = await supabase.rpc("scoped_cycle_redo", {
+            change_event_id: eventId,
+          });
+          undoEventId = (result.data as { undo_event_id?: string } | null)
+            ?.undo_event_id;
+          return result;
+        },
+      );
+      if (succeeded) await fetchClubState().catch(showError);
+      return { succeeded, undoEventId };
+    },
+    [fetchClubState, isDemo, restoreDemo, runOptimistic, showError, supabase],
+  );
+
+  const role: AppRole =
+    club?.role === "owner" || club?.role === "admin" ? "admin" : "member";
+  const isClubRoute = pathname.startsWith("/c/");
+  const authLoading =
+    !sessionKnown ||
+    (Boolean(user) &&
+      ((isClubRoute && clubsLoading) || (Boolean(clubId) && !clubLoaded)));
+
+  const value = useMemo<AppContextValue>(
+    () => ({
+      ...account,
+      authLoading,
+      role,
+      isAdmin: role === "admin",
+      selectedMonth: month,
+      availableMonths,
+      cycles,
+      activeCycle,
+      clubRevision,
+      isHistorical: Boolean(clubId) && month !== activeCycle?.month,
+      voteLimit,
+      setSelectedMonth,
+      refreshClubState: fetchClubState,
+      setClubGame,
+      previewClubGameUndo,
+      undoClubGameChange,
+      redoClubGameChange,
+    }),
+    [
+      account,
+      activeCycle,
+      authLoading,
+      availableMonths,
+      clubId,
+      clubRevision,
+      cycles,
+      fetchClubState,
+      month,
+      previewClubGameUndo,
+      redoClubGameChange,
+      role,
+      setClubGame,
+      setSelectedMonth,
+      undoClubGameChange,
+      voteLimit,
+    ],
+  );
+
+  return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }
 
 export function useApp() {

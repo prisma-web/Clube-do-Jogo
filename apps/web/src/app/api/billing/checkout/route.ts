@@ -1,13 +1,13 @@
 import { createClient } from "@/lib/supabase/server";
+import { requestUserId } from "@/lib/request-user";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getServerSiteUrl } from "@/lib/site-url";
 import { uuidPattern } from "@clube/catalog-contracts";
 export async function POST(request: Request) {
   const db = await createClient();
-  const {
-    data: { user },
-  } = await db.auth.getUser();
-  if (!user)
+  // The proxy already verified the token and ran api_gate (session_assured, MFA, rate limit).
+  const userId = await requestUserId(db);
+  if (!userId)
     return Response.json({ error: "Não autorizado." }, { status: 401 });
   const secret = process.env.STRIPE_SECRET_KEY;
   const admin = createAdminClient();
@@ -37,7 +37,7 @@ export async function POST(request: Request) {
     .from("club_memberships")
     .select("club_id")
     .eq("club_id", body.clubId || "")
-    .eq("user_id", user.id)
+    .eq("user_id", userId)
     .eq("status", "active")
     .maybeSingle();
   if (!member)
@@ -85,7 +85,7 @@ export async function POST(request: Request) {
   const values = {
     id: body.requestId,
     club_id: member.club_id,
-    buyer_id: user.id,
+    buyer_id: userId,
     product: body.product,
     theme_id: body.product === "theme" ? body.themeId : null,
     months: body.product === "premium" ? body.months : null,

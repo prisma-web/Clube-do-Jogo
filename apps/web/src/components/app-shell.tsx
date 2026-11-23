@@ -18,12 +18,8 @@ import { MonthSelector } from "./month-selector";
 import { UserMenu } from "./user-menu";
 import { cn } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/client";
-import {
-  fetchGameOfMonth,
-  fetchProfileWithGames,
-  fetchRankingData,
-} from "@/lib/data";
-import { prefetchStaleQuery } from "@/hooks/use-stale-query";
+import { fetchGameOfMonth, fetchRankingData } from "@/lib/data";
+import { prefetchStaleQuery, queryKey } from "@/hooks/use-stale-query";
 import { CosmicAmbienceController } from "./cosmic-ambience-controller";
 import { CosmicBackdrop } from "./cosmic-backdrop";
 import { CosmicInteractionSounds } from "./cosmic-interaction-sounds";
@@ -188,7 +184,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     isDemo,
     selectedMonth,
     isHistorical,
-    clubRevision,
     cycles,
     theme,
   } = useApp();
@@ -240,8 +235,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     };
   }, [backgroundOnly]);
 
+  // Warm the two club screens a member opens most. The personal library is not prefetched:
+  // it can be large and many members never open it from a club screen.
+  const hasCycles = cycles.length > 0;
   useEffect(() => {
-    if (!user || !clubId) return;
+    if (!user || !clubId || authLoading) return;
     let cancelled = false;
     const warmApp = () => {
       if (cancelled) return;
@@ -255,14 +253,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               : route,
           ),
       );
+      if (!hasCycles) return;
       const supabase = createClient(clubId);
       void prefetchStaleQuery(
-        `${user.id}:${clubId}:profile-games:${user.id}`,
-        () => fetchProfileWithGames(supabase, user.id, isDemo),
-        120_000,
-      ).catch(() => undefined);
-      void prefetchStaleQuery(
-        `${user.id}:${clubId}:ranking:${selectedMonth}:${isHistorical}:${user.id}:${clubRevision}`,
+        queryKey(
+          user.id,
+          clubId,
+          `ranking:${selectedMonth}:${isHistorical}:${user.id}`,
+        ),
         () =>
           fetchRankingData(
             supabase,
@@ -270,18 +268,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             user.id,
             isDemo,
             isHistorical,
+            clubId,
           ),
         60_000,
       ).catch(() => undefined);
       void prefetchStaleQuery(
-        `${user.id}:${clubId}:game-of-month:${selectedMonth}:${clubRevision}`,
-        () =>
-          isDemo
-            ? Promise.resolve(
-                cycles.find((item) => item.month === selectedMonth)?.game ||
-                  null,
-              )
-            : fetchGameOfMonth(supabase, selectedMonth, false),
+        queryKey(user.id, clubId, `game-of-month:${selectedMonth}`),
+        () => fetchGameOfMonth(supabase, selectedMonth, isDemo),
         60_000,
       ).catch(() => undefined);
     };
@@ -302,8 +295,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       else window.clearTimeout(idleId);
     };
   }, [
-    clubRevision,
-    cycles,
+    authLoading,
+    hasCycles,
     isDemo,
     isHistorical,
     router,
@@ -318,6 +311,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     pathname === "/entrar" ||
     pathname.startsWith("/auth/") ||
     pathname === "/recuperar-senha" ||
+    // MFA step (aal1 session): no app navigation until the second factor is verified.
+    pathname === "/verificar" ||
     pathname.startsWith("/convite/") ||
     pathname.startsWith("/legal/")
   )

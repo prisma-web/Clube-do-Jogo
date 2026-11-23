@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getRequestClaims } from "@/lib/supabase/server";
 import { catalog } from "@/lib/catalog";
 import { projectCatalogGames } from "@/lib/catalog-projection";
 import type { DiscoverItem, DiscoverSource, Game } from "@/lib/types";
@@ -81,10 +81,8 @@ export async function GET(request: Request) {
   );
   try {
     const supabase = await createClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    if (!user)
+    const claims = await getRequestClaims(supabase);
+    if (!claims)
       return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
 
     if (catalogSources.has(source)) {
@@ -107,61 +105,54 @@ export async function GET(request: Request) {
 
     const clubId = searchParams.get("club_id");
     if (!clubId) return NextResponse.json({ items: [], hasMore: false });
-    const { data: membership } = await supabase
-      .from("club_memberships")
-      .select("club_id")
-      .eq("club_id", clubId)
-      .eq("user_id", user.id)
-      .eq("status", "active")
-      .maybeSingle();
-    if (!membership)
-      return NextResponse.json(
-        { error: "Clube indisponível." },
-        { status: 403 },
-      );
+    const userId = claims.sub;
     if (source === "friends") {
-      const { data: members } = await supabase
+      // One read gives both the member list and the proof that the caller is a member.
+      const { data: members, error: membersError } = await supabase
         .from("club_memberships")
         .select("user_id")
         .eq("club_id", clubId)
         .eq("status", "active");
-      const memberIds = (members || []).map((m) => m.user_id);
+      if (membersError) throw membersError;
+      const memberIds = (members || []).map((m) => m.user_id as string);
+      if (!memberIds.includes(userId))
+        return NextResponse.json(
+          { error: "Clube indisponível." },
+          { status: 403 },
+        );
+      const otherIds = memberIds.filter((id) => id !== userId);
+      if (!otherIds.length)
+        return NextResponse.json({ items: [], hasMore: false });
       const [
         { data: backlog, error: backlogError },
         { data: favorites, error: favoritesError },
+        { data: profiles, error: profilesError },
       ] = await Promise.all([
         supabase
           .from("backlogs")
           .select("created_at, user_id, games (*)")
-          .in("user_id", memberIds)
-          .neq("user_id", user.id)
+          .in("user_id", otherIds)
           .order("created_at", { ascending: false })
           .limit(300),
         supabase
           .from("favorite_games")
           .select("created_at, user_id, games (*)")
-          .in("user_id", memberIds)
-          .neq("user_id", user.id)
+          .in("user_id", otherIds)
           .order("created_at", { ascending: false })
           .limit(300),
+        supabase.from("profiles").select("id, name").in("id", otherIds),
       ]);
       if (backlogError) throw backlogError;
       if (favoritesError) throw favoritesError;
+      if (profilesError) throw profilesError;
       const rows = [
         ...(backlog || []),
         ...(favorites || []),
       ] as unknown as Array<{
         created_at: string;
         user_id: string;
-        games: Game;
+        games: Game | null;
       }>;
-      const profileIds = Array.from(new Set(rows.map((row) => row.user_id)));
-      const { data: profiles } = profileIds.length
-        ? await supabase
-            .from("profiles")
-            .select("id, name")
-            .in("id", profileIds)
-        : { data: [] };
       const names = new Map(
         (profiles || []).map((profile) => [
           profile.id,
@@ -173,6 +164,7 @@ export async function GET(request: Request) {
         { game: Game; userIds: Set<string>; addedAt: string }
       >();
       rows.forEach((row) => {
+        if (!row.games) return;
         const current = grouped.get(row.games.id) || {
           game: row.games,
           userIds: new Set<string>(),
@@ -212,7 +204,24 @@ export async function GET(request: Request) {
       .order("created_at", { ascending: false })
       .limit(500);
     if (month) votesQuery = votesQuery.eq("vote_month", month);
-    const { data: votes, error } = await votesQuery;
+    // The membership check and the votes read are independent: run them together.
+    const [{ data: membership, error: membershipError }, { data: votes, error }] =
+      await Promise.all([
+        supabase
+          .from("club_memberships")
+          .select("club_id")
+          .eq("club_id", clubId)
+          .eq("user_id", userId)
+          .eq("status", "active")
+          .maybeSingle(),
+        votesQuery,
+      ]);
+    if (membershipError) throw membershipError;
+    if (!membership)
+      return NextResponse.json(
+        { error: "Clube indisponível." },
+        { status: 403 },
+      );
     if (error) throw error;
     const rows = (votes || []) as unknown as Array<{
       created_at: string;

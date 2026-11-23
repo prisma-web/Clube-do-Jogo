@@ -4,7 +4,12 @@ import { useRouter } from "next/navigation";
 import { useClub } from "./club-provider";
 import { createClient } from "@/lib/supabase/client";
 import Link from "./app-link";
-export function ClubOperations() {
+/** `revision` changes when the page creates an invite, so the list shows it right away. */
+export function ClubOperations({
+  revision: externalRevision = 0,
+}: {
+  revision?: number;
+}) {
   const { club, refresh } = useClub();
   const router = useRouter();
   const [items, setItems] = useState<
@@ -39,7 +44,7 @@ export function ClubOperations() {
     return () => {
       alive = false;
     };
-  }, [clubId, admin, revision]);
+  }, [clubId, admin, revision, externalRevision]);
   if (!club) return null;
   return (
     <section className="space-y-4 border-t border-white/10 pt-6">

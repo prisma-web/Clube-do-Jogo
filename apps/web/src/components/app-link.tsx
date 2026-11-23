@@ -1,7 +1,7 @@
 "use client";
 import NextLink from "next/link";
 import type { ComponentProps } from "react";
-import { useClub } from "./club-provider";
+import { useClub } from "./club-context";
 /** Preserve the selected club when existing game cards open details. Personal links stay global. */
 export default function AppLink({
   href,

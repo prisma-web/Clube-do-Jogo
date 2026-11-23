@@ -9,14 +9,14 @@ import {
   isPushConfigured,
   resolvePushClub,
 } from "@/lib/push";
+import { databaseErrorResponse, requestUserId } from "@/lib/request-user";
 
 type RequestBody = { clubId?: unknown; clubMonth?: unknown };
 
 export async function POST(request: Request) {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const userId = await requestUserId(supabase);
+  const user = userId ? { id: userId } : null;
   if (!user)
     return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
 
@@ -42,9 +42,9 @@ export async function POST(request: Request) {
     .eq("club_id", club.id)
     .eq("club_month", clubMonth);
   if (rewardsError)
-    return NextResponse.json(
-      { error: "Não foi possível carregar recompensas." },
-      { status: 500 },
+    return databaseErrorResponse(
+      rewardsError,
+      "Não foi possível carregar recompensas.",
     );
   const rewardIds = (rewards || []).map((reward) => reward.id as string);
   if (!rewardIds.length) return NextResponse.json({ sent: 0 });
@@ -53,9 +53,9 @@ export async function POST(request: Request) {
     .select("id, user_id")
     .in("reward_id", rewardIds);
   if (grantsError)
-    return NextResponse.json(
-      { error: "Não foi possível carregar recompensas distribuídas." },
-      { status: 500 },
+    return databaseErrorResponse(
+      grantsError,
+      "Não foi possível carregar recompensas distribuídas.",
     );
 
   let sent = 0;

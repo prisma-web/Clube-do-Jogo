@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getServerSiteUrl } from "@/lib/site-url";
 import { uuidPattern } from "@clube/catalog-contracts";
+import { databaseErrorResponse, requestUserId } from "@/lib/request-user";
 export async function POST(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
@@ -39,9 +40,8 @@ export async function POST(
       { status: 400 },
     );
   const db = await createClient();
-  const {
-    data: { user },
-  } = await db.auth.getUser();
+  const userId = await requestUserId(db);
+  const user = userId ? { id: userId } : null;
   if (!user)
     return Response.json({ error: "Não autorizado." }, { status: 401 });
   const { data: member } = await db
@@ -74,10 +74,7 @@ export async function POST(
     email: options.email?.trim().toLowerCase() || null,
   });
   if (error)
-    return Response.json(
-      { error: "Não foi possível criar o convite." },
-      { status: 500 },
-    );
+    return databaseErrorResponse(error, "Não foi possível criar o convite.");
   return Response.json(
     {
       url: `${getServerSiteUrl(new URL(request.url).origin)}/convite/${token}`,

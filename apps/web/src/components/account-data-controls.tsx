@@ -3,6 +3,68 @@ import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useApp } from "./app-provider";
 import { exportLocalNotes } from "@/lib/local-notes";
+import { apiFetch } from "@/lib/api-client";
+
+function downloadBlob(blob: Blob, filename: string) {
+  const href = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = href;
+  link.download = filename;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(href), 1000);
+}
+
+/**
+ * Downloads the server-side account export. Fetched instead of linked: a plain link replaced the
+ * whole app (and an installed PWA has no back button) with raw JSON whenever the export failed.
+ */
+export function ExportAccountDataButton({
+  label,
+  onMessage,
+}: {
+  label: string;
+  onMessage: (message: string) => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <button
+      type="button"
+      disabled={busy}
+      className="block text-violet-300 disabled:opacity-50"
+      onClick={async () => {
+        setBusy(true);
+        onMessage("Preparando seus dados…");
+        try {
+          const response = await apiFetch("/api/account/export", {
+            cache: "no-store",
+          });
+          if (!response.ok) {
+            const body = (await response.json().catch(() => null)) as {
+              error?: unknown;
+            } | null;
+            onMessage(
+              typeof body?.error === "string"
+                ? body.error
+                : "Não foi possível exportar seus dados. Tente novamente.",
+            );
+            return;
+          }
+          downloadBlob(await response.blob(), "meus-dados.json");
+          onMessage("Exportação baixada.");
+        } catch {
+          onMessage(
+            "Não foi possível conectar. Confira sua internet e tente novamente.",
+          );
+        } finally {
+          setBusy(false);
+        }
+      }}
+    >
+      {busy ? "Exportando…" : label}
+    </button>
+  );
+}
+
 export function AccountDataControls() {
   const { user, isDemo } = useApp();
   const [message, setMessage] = useState("");
@@ -12,32 +74,46 @@ export function AccountDataControls() {
   );
   const [revision, setRevision] = useState(0);
   const [push, setPush] = useState(true);
+  // The push toggle stays disabled until the stored preference is known, so a slow or failed load
+  // cannot be mistaken for "enabled" and written back.
+  const [pushLoaded, setPushLoaded] = useState(false);
   useEffect(() => {
     if (!user || isDemo) return;
     let alive = true;
     const db = createClient();
     void (async () => {
-      const { data } = await db
-        .from("user_blocks")
-        .select("blocked_user_id")
-        .eq("user_id", user.id);
-      const { data: people } = await db
-        .from("profiles")
-        .select("id,name")
-        .in(
-          "id",
-          (data || []).map((x) => x.blocked_user_id),
-        );
-      const { data: p } = await db
-        .from("account_preferences")
-        .select("push_enabled")
-        .eq("user_id", user.id)
-        .maybeSingle();
-      if (alive) {
-        setBlocked(people || []);
+      const [{ data: p, error: preferenceError }, { data }] = await Promise.all(
+        [
+          db
+            .from("account_preferences")
+            .select("push_enabled")
+            .eq("user_id", user.id)
+            .maybeSingle(),
+          db
+            .from("user_blocks")
+            .select("blocked_user_id")
+            .eq("user_id", user.id),
+        ],
+      );
+      if (alive && !preferenceError) {
         setPush(p?.push_enabled ?? true);
+        setPushLoaded(true);
       }
-    })();
+      const ids = (data || []).map((x) => x.blocked_user_id);
+      const { data: people } = ids.length
+        ? await db.from("profiles").select("id,name").in("id", ids)
+        : { data: [] };
+      if (alive)
+        setBlocked(
+          ids.map(
+            (id) =>
+              (people || []).find((person) => person.id === id) || {
+                id,
+                name: null,
+              },
+          ),
+        );
+    })().catch(() => undefined);
     return () => {
       alive = false;
     };
@@ -48,7 +124,7 @@ export function AccountDataControls() {
       <label className="flex gap-3">
         <input
           type="checkbox"
-          disabled={busy || isDemo}
+          disabled={busy || isDemo || !pushLoaded}
           checked={push}
           onChange={async (e) => {
             const next = e.target.checked;
@@ -63,9 +139,10 @@ export function AccountDataControls() {
         />
         Receber notificações dos meus clubes
       </label>
-      <a href="/api/account/export" className="block text-violet-300">
-        Baixar meus dados
-      </a>
+      <ExportAccountDataButton
+        label="Baixar meus dados"
+        onMessage={setMessage}
+      />
       <button
         disabled={busy || !user}
         className="rounded-lg border border-white/20 px-4 py-3"

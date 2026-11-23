@@ -24,7 +24,8 @@ import {
 import { gameCoverUrl } from "@clube-do-jogo/domain";
 import { createClient } from "@/lib/supabase/client";
 import { apiFetch } from "@/lib/api-client";
-import { fetchRankingData } from "@/lib/data";
+import { fetchRankingData, usedWouldPlayVotes } from "@/lib/data";
+import { readJsonResponse } from "@/lib/user-errors";
 import {
   ACTIVE_RANKING_FORMULA,
   compareRankingItems,
@@ -99,11 +100,14 @@ function AnimatedPoints({ value }: { value: number }) {
 function PreferenceButtons({
   value,
   disabled,
+  wouldPlayBlocked = false,
   onChange,
   compact = false,
 }: {
   value: VoteChoice | null;
   disabled?: boolean;
+  /** The member has no "Jogaria" vote left (they can still pick "Não"). */
+  wouldPlayBlocked?: boolean;
   onChange: (choice: VoteChoice) => void;
   compact?: boolean;
 }) {
@@ -113,11 +117,18 @@ function PreferenceButtons({
     >
       {preferenceOptions.map((option) => {
         const active = value === option.value;
+        const blocked =
+          option.value === "would_play" && wouldPlayBlocked && !active;
         return (
           <button
             key={option.value}
             type="button"
-            disabled={disabled}
+            disabled={disabled || blocked}
+            title={
+              blocked
+                ? "Você já usou todos os seus votos “Jogaria” neste ciclo."
+                : undefined
+            }
             data-choice={option.value}
             data-selected={active}
             aria-label={option.label}
@@ -165,7 +176,7 @@ function friendlyDay(value: string) {
 }
 
 export default function RankingPage() {
-  const { clubId } = useClub();
+  const { clubId, club } = useClub();
   const supabase = useMemo(() => createClient(clubId), [clubId]);
   const {
     user,
@@ -176,6 +187,8 @@ export default function RankingPage() {
     isHistorical,
     runOptimistic,
     clubRevision,
+    cycles,
+    voteLimit,
   } = useApp();
   const voteMonth = shiftMonth(selectedMonth, 1);
   const [showAll, setShowAll] = useState(false);
@@ -196,13 +209,25 @@ export default function RankingPage() {
     duration: 160,
     easing: "cubic-bezier(.22, 1, .36, 1)",
   });
+  const noCycleYet = Boolean(clubId) && cycles.length === 0;
   const rankingQuery = useStaleQuery(
-    `ranking:${selectedMonth}:${isHistorical}:${user?.id}:${clubRevision}`,
+    `ranking:${selectedMonth}:${isHistorical}:${user?.id}`,
     () =>
-      fetchRankingData(supabase, selectedMonth, user!.id, isDemo, isHistorical),
-    Boolean(user),
+      fetchRankingData(
+        supabase,
+        selectedMonth,
+        user!.id,
+        isDemo,
+        isHistorical,
+        clubId,
+      ),
+    Boolean(user) && !noCycleYet,
+    { revision: clubRevision },
   );
   const ranking = useMemo(() => rankingQuery.data || [], [rankingQuery.data]);
+  const usedVotes = usedWouldPlayVotes(ranking);
+  const wouldPlayBlocked =
+    !isHistorical && voteLimit !== null && usedVotes >= voteLimit;
   const voteDialog = useUrlDialog("vote-game");
   const rankingPlacements = useMemo(() => {
     const placements = new Map<string, number>();
@@ -350,16 +375,28 @@ export default function RankingPage() {
   ) {
     if (isHistorical) return;
     const previous = ranking;
-    const next = ranking
-      .map((row) =>
-        row.game.id === item.game.id
-          ? changedItem(row, choice, reason, reasonText)
-          : row,
-      )
-      .filter((row) => row.votesCount > 0)
-      .sort(compareRankingItems);
+    const previousRow = ranking.find((row) => row.game.id === item.game.id);
+    // Functional, per-game updates: a concurrent change to another game is never undone.
+    const applyChange = (current: RankingItem[] | undefined) =>
+      (current || [])
+        .map((row) =>
+          row.game.id === item.game.id
+            ? changedItem(row, choice, reason, reasonText)
+            : row,
+        )
+        .filter((row) => row.votesCount > 0)
+        .sort(compareRankingItems);
+    const revertChange = (current: RankingItem[] | undefined) => {
+      const others = (current || []).filter(
+        (row) => row.game.id !== item.game.id,
+      );
+      return (previousRow ? [...others, previousRow] : others).sort(
+        compareRankingItems,
+      );
+    };
+    const next = applyChange(ranking);
     if (isDemo) {
-      rankingQuery.setData(next);
+      rankingQuery.setData(applyChange);
       return;
     }
     const request = choice
@@ -382,8 +419,8 @@ export default function RankingPage() {
           .eq("vote_month", voteMonth);
     const saved = await runOptimistic(
       choice ? "Salvando escolha…" : "Removendo escolha…",
-      () => rankingQuery.setData(next),
-      () => rankingQuery.setData(previous),
+      () => rankingQuery.setData(applyChange),
+      () => rankingQuery.setData(revertChange),
       () => request,
     );
     if (saved) {
@@ -411,13 +448,12 @@ export default function RankingPage() {
       return;
     }
     try {
-      const response = await apiFetch(
-        `/api/search?q=${encodeURIComponent(searchQuery)}`,
+      setResults(
+        await readJsonResponse<Game[]>(
+          apiFetch(`/api/search?q=${encodeURIComponent(searchQuery)}`),
+          "Não foi possível buscar jogos. Tente novamente.",
+        ),
       );
-      const payload = await response.json();
-      if (!response.ok)
-        throw new Error(payload.error || "Não foi possível buscar jogos.");
-      setResults(payload);
     } catch (value) {
       setSearchError(
         value instanceof Error
@@ -478,14 +514,20 @@ export default function RankingPage() {
       inBacklog: false,
     };
     const next = [...ranking, item].sort(compareRankingItems);
+    const addItem = (current: RankingItem[] | undefined) =>
+      [...(current || []).filter((row) => row.game.id !== game.id), item].sort(
+        compareRankingItems,
+      );
+    const removeItem = (current: RankingItem[] | undefined) =>
+      (current || []).filter((row) => row.game.id !== game.id);
     if (isDemo) {
-      rankingQuery.setData(next);
+      rankingQuery.setData(addItem);
       return;
     }
     const saved = await runOptimistic(
       "Salvando escolha…",
-      () => rankingQuery.setData(next),
-      () => rankingQuery.setData(ranking),
+      () => rankingQuery.setData(addItem),
+      () => rankingQuery.setData(removeItem),
       () =>
         supabase.from("votes").upsert(
           {
@@ -531,15 +573,17 @@ export default function RankingPage() {
 
   async function addToMyGames(item: RankingItem) {
     if (item.inBacklog || isHistorical) return;
-    const next = ranking.map((row) =>
-      row.game.id === item.game.id ? { ...row, inBacklog: true } : row,
-    );
-    if (isDemo) rankingQuery.setData(next);
+    const setInBacklog =
+      (inBacklog: boolean) => (current: RankingItem[] | undefined) =>
+        (current || []).map((row) =>
+          row.game.id === item.game.id ? { ...row, inBacklog } : row,
+        );
+    if (isDemo) rankingQuery.setData(setInBacklog(true));
     else
       await runOptimistic(
         "Adicionando a Meus Jogos…",
-        () => rankingQuery.setData(next),
-        () => rankingQuery.setData(ranking),
+        () => rankingQuery.setData(setInBacklog(true)),
+        () => rankingQuery.setData(setInBacklog(false)),
         () =>
           supabase
             .from("backlogs")
@@ -558,9 +602,13 @@ export default function RankingPage() {
       />
       <section className="mb-6 flex min-w-0 items-end justify-between gap-4">
         <h1 className="min-w-0 text-2xl font-black tracking-tight sm:text-3xl">
-          {isHistorical ? "Votação encerrada" : "Votação para o próximo ciclo"}
+          {noCycleYet
+            ? "Votação do clube"
+            : isHistorical
+              ? "Votação encerrada"
+              : "Votação para o próximo ciclo"}
         </h1>
-        {!isHistorical && (
+        {!isHistorical && !noCycleYet && (
           <Dialog
             open={voteDialog.open}
             onOpenChange={(open) =>
@@ -640,6 +688,7 @@ export default function RankingPage() {
                         <PreferenceButtons
                           compact
                           value={existing?.myChoice || null}
+                          wouldPlayBlocked={wouldPlayBlocked}
                           onChange={(choice) => chooseSearch(game, choice)}
                         />
                       </article>
@@ -656,10 +705,21 @@ export default function RankingPage() {
         )}
       </section>
 
-      {isHistorical && (
+      {isHistorical && !noCycleYet && (
         <div className="mb-5 rounded-2xl border border-amber-500/15 bg-amber-500/7 px-4 py-3 text-xs text-amber-200/80">
           Resultado preservado do ciclo encerrado.
         </div>
+      )}
+      {!isHistorical && voteLimit !== null && (
+        <p
+          className={`mb-4 text-xs font-semibold ${wouldPlayBlocked ? "text-amber-200/90" : "text-zinc-500"}`}
+          role="status"
+        >
+          {Math.min(usedVotes, voteLimit)} de {voteLimit} votos “Jogaria” usados
+          neste ciclo.
+          {wouldPlayBlocked &&
+            " Remova um “Jogaria” para votar em outro jogo. “Não” continua disponível."}
+        </p>
       )}
       {!!ranking.length && (
         <div className="mb-5 space-y-3">
@@ -696,8 +756,50 @@ export default function RankingPage() {
           </div>
         </div>
       )}
-      {rankingQuery.isInitialLoading ? (
+      {noCycleYet ? (
+        <div className="grid min-h-64 place-items-center rounded-3xl border border-dashed border-white/10 p-8 text-center">
+          <div className="max-w-sm">
+            <Trophy className="mx-auto size-8 text-zinc-700" />
+            <h2 className="mt-3 text-sm font-bold text-zinc-300">
+              {isAdmin
+                ? "Escolha o primeiro jogo do clube"
+                : "O clube ainda não começou o primeiro ciclo"}
+            </h2>
+            <p className="mt-2 text-xs leading-relaxed text-zinc-500">
+              {isAdmin
+                ? "Abra um jogo no catálogo e toque em “Gerenciar jogo do clube” para iniciar o primeiro ciclo. A votação abre logo depois."
+                : "Quando um administrador escolher o primeiro jogo, a votação abre aqui."}
+            </p>
+            {isAdmin && club && (
+              <Link
+                href={`/c/${club.slug}/jogos`}
+                className="mt-4 inline-flex h-10 items-center justify-center rounded-xl bg-violet-600 px-4 text-xs font-extrabold"
+              >
+                Abrir catálogo
+              </Link>
+            )}
+          </div>
+        </div>
+      ) : rankingQuery.isInitialLoading ? (
         <ListSkeleton count={6} />
+      ) : rankingQuery.error && !ranking.length ? (
+        <div
+          role="alert"
+          className="grid min-h-52 place-items-center rounded-3xl border border-dashed border-white/10 p-8 text-center"
+        >
+          <div>
+            <h2 className="text-sm font-bold text-zinc-300">
+              Não foi possível carregar o ranking
+            </h2>
+            <button
+              type="button"
+              onClick={() => void rankingQuery.refresh()}
+              className="mt-3 h-10 rounded-xl border border-white/10 px-4 text-xs font-bold"
+            >
+              Tentar novamente
+            </button>
+          </div>
+        </div>
       ) : !ranking.length ? (
         <div className="grid min-h-64 place-items-center rounded-3xl border border-dashed border-white/10 p-8 text-center">
           <div>
@@ -861,6 +963,7 @@ export default function RankingPage() {
                       <PreferenceButtons
                         value={item.myChoice}
                         disabled={isHistorical}
+                        wouldPlayBlocked={wouldPlayBlocked}
                         onChange={(choice) => choose(item, choice)}
                       />
                     </div>

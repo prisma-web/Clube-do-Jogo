@@ -5,6 +5,7 @@ import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { LogOut, Settings, UserRound } from "lucide-react";
 import { useApp } from "./app-provider";
 import { Avatar } from "./ui/avatar";
+import { releaseBrowserPush } from "@/lib/push-client";
 
 export function UserMenu({ desktop = false }: { desktop?: boolean }) {
   const { profile, isAdmin, signOut } = useApp();
@@ -72,7 +73,8 @@ export function UserMenu({ desktop = false }: { desktop?: boolean }) {
           </DropdownMenu.Item>
           <DropdownMenu.Separator className="h-px bg-white/8" />
           <DropdownMenu.Item
-            onSelect={() => void signOut()}
+            // Release this browser's push subscription while the session can still delete it.
+            onSelect={() => void releaseBrowserPush().then(signOut)}
             className="danger-action flex cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-bold text-red-300 outline-none data-[highlighted]:bg-red-500/10"
           >
             <LogOut className="size-4" />

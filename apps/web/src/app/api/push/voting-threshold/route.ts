@@ -6,6 +6,7 @@ import {
   dispatchClubPushNotification,
   resolvePushClub,
 } from "@/lib/push";
+import { databaseErrorResponse, requestUserId } from "@/lib/request-user";
 
 type RequestBody = {
   clubId?: unknown;
@@ -24,9 +25,8 @@ function validMonth(value: unknown): value is string {
 
 export async function POST(request: Request) {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const userId = await requestUserId(supabase);
+  const user = userId ? { id: userId } : null;
   if (!user)
     return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
 
@@ -54,9 +54,9 @@ export async function POST(request: Request) {
       target_vote_month: voteMonth,
     });
     if (error)
-      return NextResponse.json(
-        { error: "Não foi possível atualizar o aviso." },
-        { status: 500 },
+      return databaseErrorResponse(
+        error,
+        "Não foi possível atualizar o aviso.",
       );
     return NextResponse.json({ changed: Boolean(data) });
   }
@@ -78,9 +78,9 @@ export async function POST(request: Request) {
     .order("created_at", { ascending: true })
     .limit(1);
   if (votesError)
-    return NextResponse.json(
-      { error: "Não foi possível validar o jogo." },
-      { status: 500 },
+    return databaseErrorResponse(
+      votesError,
+      "Não foi possível validar o jogo.",
     );
   if (!votes?.length || votes[0].user_id !== user.id)
     return NextResponse.json({ sent: 0, changed: false });
@@ -94,9 +94,9 @@ export async function POST(request: Request) {
     },
   );
   if (recipientsError)
-    return NextResponse.json(
-      { error: "Não foi possível registrar os avisos." },
-      { status: 500 },
+    return databaseErrorResponse(
+      recipientsError,
+      "Não foi possível registrar os avisos.",
     );
 
   const thresholdRecipients = (recipients || []) as ThresholdRecipient[];

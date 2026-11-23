@@ -1,6 +1,7 @@
 'use client';
 
 import { apiFetch } from '@/lib/api-client';
+import { browserPushSubscription, ownsPushSubscription } from '@/lib/push-client';
 
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Bell, BellRing } from 'lucide-react';
@@ -30,18 +31,30 @@ export function PushNotificationButton({ className = '' }: { className?: string 
 
   useEffect(() => {
     if (!isConfigured || !supported) return;
-    void navigator.serviceWorker.getRegistration()
-      .then(registration => {
-        if (Notification.permission === 'denied') {
-          setState('blocked');
-          return null;
-        }
-        return registration?.pushManager.getSubscription() || null;
-      })
-      .then(subscription => {
-        if (Notification.permission !== 'denied') setState(subscription ? 'enabled' : 'inactive');
-      })
-      .catch(() => setState('inactive'));
+    let active = true;
+    void (async () => {
+      if (Notification.permission === 'denied') {
+        setState('blocked');
+        return;
+      }
+      const subscription = await browserPushSubscription();
+      if (!subscription) {
+        if (active) setState('inactive');
+        return;
+      }
+      // The browser subscription survives sign-outs: it may still belong to the previous account.
+      const owned = await ownsPushSubscription(subscription.endpoint);
+      if (owned === false) {
+        // Unsubscribing invalidates the endpoint, so the other account stops getting notices here.
+        await subscription.unsubscribe().catch(() => false);
+      }
+      if (active) setState(owned ? 'enabled' : 'inactive');
+    })().catch(() => {
+      if (active) setState('inactive');
+    });
+    return () => {
+      active = false;
+    };
   }, [isConfigured, supported]);
 
   async function enablePush() {
@@ -62,24 +75,24 @@ export function PushNotificationButton({ className = '' }: { className?: string 
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(subscription.toJSON()),
       });
-      if (!response.ok) throw new Error('Nao foi possivel salvar a inscricao.');
+      if (!response.ok) throw new Error('Não foi possível salvar a inscrição.');
       setState('enabled');
     } catch (error) {
-      console.error('Erro ao ativar notificacoes:', error);
+      console.error('Erro ao ativar notificações:', error);
       setState('error');
     }
   }
 
   const enabled = state === 'enabled';
   const label = enabled
-    ? 'Notificacoes ativadas'
+    ? 'Notificações ativadas'
     : state === 'blocked'
-      ? 'Notificacoes bloqueadas no navegador'
+      ? 'Notificações bloqueadas no navegador'
       : state === 'unavailable'
-        ? 'Notificacoes indisponiveis'
+        ? 'Notificações indisponíveis'
         : state === 'error'
-          ? 'Tentar ativar notificacoes novamente'
-          : 'Ativar notificacoes';
+          ? 'Tentar ativar notificações novamente'
+          : 'Ativar notificações';
 
   if (!isConfigured || lacksBrowserSupport || state === 'unavailable') return null;
 

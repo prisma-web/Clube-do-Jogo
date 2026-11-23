@@ -1,15 +1,15 @@
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getRequestClaims } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 export async function GET() {
-  const session = await createClient();
-  const {
-    data: { user },
-  } = await session.auth.getUser();
-  if (!user || (await session.rpc("session_assured")).data !== true)
+  // The proxy already verified the token and ran api_gate (session_assured, MFA, rate limit);
+  // the claims (verified locally) give the id and e-mail without an Auth round trip.
+  const claims = await getRequestClaims(await createClient());
+  if (!claims)
     return Response.json(
       { error: "Entre novamente para exportar seus dados." },
       { status: 401 },
     );
+  const user = { id: claims.sub, email: claims.email };
   const db = createAdminClient();
   if (!db)
     return Response.json(

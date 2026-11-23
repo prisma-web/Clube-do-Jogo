@@ -111,26 +111,45 @@ export async function loadNotes(
   }
 }
 
+/** Every note of the user on this device, except copies whose deletion the user already accepted. */
 export async function exportLocalNotes(userId: string): Promise<LocalNote[]> {
   const database = await openDatabase();
   return new Promise((resolve, reject) => {
     const notes: LocalNote[] = [];
+    const hidden = new Set<string>();
     let bytes = 0;
-    const transaction = database.transaction(NOTES_STORE, "readonly");
-    const request = transaction.objectStore(NOTES_STORE).openCursor();
-    request.onsuccess = () => {
-      const cursor = request.result;
-      if (!cursor) return;
-      const note = cursor.value as LocalNote;
-      if (note.userId === userId) {
-        bytes += JSON.stringify(note).length;
-        if (bytes > 20_000_000) {
-          transaction.abort();
-          return;
-        }
-        notes.push(note);
+    const transaction = database.transaction(
+      [NOTES_STORE, SYNC_STORE],
+      "readonly",
+    );
+    const metadataRequest = transaction.objectStore(SYNC_STORE).openCursor();
+    metadataRequest.onsuccess = () => {
+      const cursor = metadataRequest.result;
+      if (cursor) {
+        const metadata = cursor.value as StoredNoteSyncMetadata;
+        if (
+          metadata.userId === userId &&
+          metadata.state === "accepted-remote-deletion"
+        )
+          hidden.add(metadata.noteId);
+        cursor.continue();
+        return;
       }
-      cursor.continue();
+      const request = transaction.objectStore(NOTES_STORE).openCursor();
+      request.onsuccess = () => {
+        const noteCursor = request.result;
+        if (!noteCursor) return;
+        const note = noteCursor.value as LocalNote;
+        if (note.userId === userId && !hidden.has(note.id)) {
+          bytes += JSON.stringify(note).length;
+          if (bytes > 20_000_000) {
+            transaction.abort();
+            return;
+          }
+          notes.push(note);
+        }
+        noteCursor.continue();
+      };
     };
     transaction.oncomplete = () => {
       database.close();
@@ -164,6 +183,82 @@ export async function deleteNote(id: string): Promise<void> {
     const transaction = database.transaction(NOTES_STORE, "readwrite");
     transaction.objectStore(NOTES_STORE).delete(id);
     await transactionDone(transaction);
+  } finally {
+    database.close();
+  }
+}
+
+/** Removes a note of this user and its sync metadata in one transaction. */
+export async function forgetLocalNote(
+  userId: string,
+  noteId: string,
+): Promise<void> {
+  const database = await openDatabase();
+  try {
+    const transaction = database.transaction(
+      [NOTES_STORE, SYNC_STORE],
+      "readwrite",
+    );
+    const notes = transaction.objectStore(NOTES_STORE);
+    const request = notes.get(noteId);
+    request.onsuccess = () => {
+      const note = request.result as LocalNote | undefined;
+      if (note?.userId === userId) notes.delete(noteId);
+    };
+    transaction.objectStore(SYNC_STORE).delete(metadataKey(userId, noteId));
+    await transactionDone(transaction);
+  } finally {
+    database.close();
+  }
+}
+
+/**
+ * Deletes the user's notes (and their metadata) for which `shouldRemove` returns true and reports
+ * the metadata of the notes that stayed, in a single transaction.
+ */
+export async function pruneLocalNotes(
+  userId: string,
+  shouldRemove: (note: LocalNote, metadata?: NoteSyncMetadata) => boolean,
+): Promise<{ removed: number; kept: Array<NoteSyncMetadata | undefined> }> {
+  const database = await openDatabase();
+  try {
+    const transaction = database.transaction(
+      [NOTES_STORE, SYNC_STORE],
+      "readwrite",
+    );
+    const syncStore = transaction.objectStore(SYNC_STORE);
+    const metadataById = new Map<string, NoteSyncMetadata>();
+    const kept: Array<NoteSyncMetadata | undefined> = [];
+    let removed = 0;
+    const metadataRequest = syncStore.openCursor();
+    metadataRequest.onsuccess = () => {
+      const cursor = metadataRequest.result;
+      if (cursor) {
+        const { key, ...metadata } = cursor.value as StoredNoteSyncMetadata;
+        void key;
+        if (metadata.userId === userId)
+          metadataById.set(metadata.noteId, metadata);
+        cursor.continue();
+        return;
+      }
+      const request = transaction.objectStore(NOTES_STORE).openCursor();
+      request.onsuccess = () => {
+        const noteCursor = request.result;
+        if (!noteCursor) return;
+        const note = noteCursor.value as LocalNote;
+        if (note.userId === userId) {
+          const metadata = metadataById.get(note.id);
+          if (shouldRemove(note, metadata)) {
+            noteCursor.delete();
+            syncStore.delete(metadataKey(userId, note.id));
+            removed += 1;
+          } else kept.push(metadata);
+        }
+        noteCursor.continue();
+      };
+    };
+    await transactionDone(transaction);
+    return { removed, kept };
   } finally {
     database.close();
   }

@@ -15,6 +15,7 @@ import {
   voteChoices,
 } from "@/lib/ranking";
 import type { Game, VoteChoice } from "@/lib/types";
+import { databaseErrorResponse, requestUserId } from "@/lib/request-user";
 
 type RequestBody = {
   clubId?: unknown;
@@ -25,9 +26,8 @@ type RequestBody = {
 
 export async function POST(request: Request) {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const userId = await requestUserId(supabase);
+  const user = userId ? { id: userId } : null;
   if (!user)
     return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
 
@@ -65,9 +65,9 @@ export async function POST(request: Request) {
     .eq("club_id", club.id)
     .eq("vote_month", voteMonth);
   if (votesError)
-    return NextResponse.json(
-      { error: "Não foi possível carregar os votos." },
-      { status: 500 },
+    return databaseErrorResponse(
+      votesError,
+      "Não foi possível carregar os votos.",
     );
   const votes = (rawVotes || []).filter((vote) =>
     voteChoices.includes(vote.choice as VoteChoice),
@@ -106,9 +106,9 @@ export async function POST(request: Request) {
           .in("user_id", memberIds)
       : { data: [] as Array<{ game_id: string }>, error: null };
   if (gamesError || membersError || completedError)
-    return NextResponse.json(
-      { error: "Não foi possível calcular o ranking." },
-      { status: 500 },
+    return databaseErrorResponse(
+      gamesError || membersError || completedError,
+      "Não foi possível calcular o ranking.",
     );
 
   const leader = ((games || []) as Game[])
@@ -149,9 +149,9 @@ export async function POST(request: Request) {
     },
   );
   if (stateError)
-    return NextResponse.json(
-      { error: "Não foi possível registrar a liderança." },
-      { status: 500 },
+    return databaseErrorResponse(
+      stateError,
+      "Não foi possível registrar a liderança.",
     );
   const notification = {
     clubId: club.id,

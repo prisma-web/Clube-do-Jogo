@@ -1,10 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono, Nunito } from "next/font/google";
-import { AppProvider } from "@/components/app-provider";
-import { AppShell } from "@/components/app-shell";
+import { AppFrame } from "@/components/app-frame";
 import { PwaRegistration } from "@/components/pwa-registration";
 import { themes } from "@/lib/themes";
-import { ClubProvider } from "@/components/club-provider";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -12,14 +10,19 @@ const geistSans = Geist({
   subsets: ["latin"],
 });
 
+// Geist Mono and Nunito are used only by optional themes (retro-tech, peaceful-island,
+// cosmic-campfire): they still load when such a theme is active, but are not preloaded with
+// high priority on every page.
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
   subsets: ["latin"],
+  preload: false,
 });
 
 const nunito = Nunito({
   variable: "--font-nunito",
   subsets: ["latin"],
+  preload: false,
 });
 
 const themeBootColors = Object.fromEntries(
@@ -81,12 +84,10 @@ export default function RootLayout({
         {localMvp ? (
           children
         ) : (
-          <ClubProvider>
-            <AppProvider>
-              <AppShell>{children}</AppShell>
-              <PwaRegistration />
-            </AppProvider>
-          </ClubProvider>
+          <>
+            <AppFrame>{children}</AppFrame>
+            <PwaRegistration />
+          </>
         )}
       </body>
     </html>

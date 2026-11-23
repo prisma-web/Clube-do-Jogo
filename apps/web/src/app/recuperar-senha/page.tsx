@@ -3,6 +3,7 @@ import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { getBrowserSiteUrl } from "@/lib/site-url";
 import { Captcha } from "@/components/captcha";
+import { useHydrated } from "@/hooks/use-hydrated";
 
 export default function Recovery() {
   const [email, setEmail] = useState("");
@@ -10,6 +11,7 @@ export default function Recovery() {
   const [busy, setBusy] = useState(false);
   const [token, setToken] = useState("");
   const [reset, setReset] = useState(0);
+  const hydrated = useHydrated();
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     setBusy(true);
@@ -33,7 +35,7 @@ export default function Recovery() {
   return (
     <main className="mx-auto max-w-md p-8">
       <h1 className="text-2xl font-bold">Recuperar senha</h1>
-      <form className="mt-6 space-y-4" onSubmit={submit}>
+      <form method="post" className="mt-6 space-y-4" onSubmit={submit}>
         <label className="block">
           E-mail
           <input
@@ -47,7 +49,9 @@ export default function Recovery() {
         </label>
         <Captcha onToken={setToken} resetKey={reset} />
         <button
+          type="submit"
           disabled={
+            !hydrated ||
             busy ||
             Boolean(process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY && !token)
           }

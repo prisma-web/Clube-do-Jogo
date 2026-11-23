@@ -2,7 +2,10 @@
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { safeNext } from "@/lib/redirects";
+import { releaseBrowserPush } from "@/lib/push-client";
+import { useHydrated } from "@/hooks/use-hydrated";
 export default function Verify() {
+  const hydrated = useHydrated();
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -11,6 +14,7 @@ export default function Verify() {
       <h1 className="text-2xl font-bold">Confirme sua identidade</h1>
       <p>Digite o código do seu aplicativo autenticador.</p>
       <form
+        method="post"
         className="space-y-4"
         onSubmit={async (e) => {
           e.preventDefault();
@@ -49,13 +53,19 @@ export default function Verify() {
             onChange={(e) => setCode(e.target.value)}
           />
         </label>
-        <button disabled={busy} className="rounded-lg bg-violet-600 px-4 py-3">
+        <button
+          type="submit"
+          disabled={!hydrated || busy}
+          className="rounded-lg bg-violet-600 px-4 py-3"
+        >
           Verificar
         </button>
       </form>
       <p role="alert">{error}</p>
       <button
+        type="button"
         onClick={async () => {
+          await releaseBrowserPush();
           await createClient().auth.signOut();
           location.assign("/entrar");
         }}

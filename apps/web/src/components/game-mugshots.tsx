@@ -7,7 +7,11 @@ import { useStaleQuery } from "@/hooks/use-stale-query";
 import { useUrlDialog } from "@/hooks/use-url-state";
 import type { AvatarCrop, GameMugshot as Mugshot } from "@/lib/types";
 import { useApp } from "./app-provider";
-import { ImageGalleryDialog } from "./game-gallery";
+import {
+  AVATAR_UNAVAILABLE_MESSAGE,
+  avatarUrlFor,
+  ImageGalleryDialog,
+} from "./game-gallery";
 import {
   AvatarCropEditor,
   DEFAULT_AVATAR_SELECTION_CROP,
@@ -48,17 +52,30 @@ export function GameMugshots({
       ? requestedIndex
       : 0;
 
+  function isCurrentAvatar(mugshot: Mugshot) {
+    return (
+      Boolean(profile?.avatar_url) &&
+      profile?.avatar_url === avatarUrlFor(mugshot.image_url)
+    );
+  }
+
   function cropFor(mugshot: Mugshot): AvatarCrop {
-    return profile?.avatar_url === mugshot.image_url
-      ? normalizeAvatarCrop(profile.avatar_crop)
+    return isCurrentAvatar(mugshot)
+      ? normalizeAvatarCrop(profile!.avatar_crop)
       : DEFAULT_AVATAR_SELECTION_CROP;
   }
 
   async function chooseAvatar(mugshot: Mugshot, avatarCrop: AvatarCrop) {
     if (updatingUrl) return;
+    const avatarUrl = avatarUrlFor(mugshot.image_url);
+    if (!avatarUrl) {
+      setCropTarget(null);
+      notify(AVATAR_UNAVAILABLE_MESSAGE);
+      return;
+    }
     setUpdatingUrl(mugshot.image_url);
     const saved = await updateProfile({
-      avatar_url: mugshot.image_url,
+      avatar_url: avatarUrl,
       avatar_crop: normalizeAvatarCrop(avatarCrop),
     });
     setUpdatingUrl(null);
@@ -88,7 +105,7 @@ export function GameMugshots({
       ) : (
         <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-6">
           {mugshots.map((mugshot, index) => {
-            const selected = profile?.avatar_url === mugshot.image_url;
+            const selected = isCurrentAvatar(mugshot);
             const updating = updatingUrl === mugshot.image_url;
             return (
               <article
@@ -115,7 +132,11 @@ export function GameMugshots({
                 <button
                   type="button"
                   disabled={updating}
-                  onClick={() => setCropTarget(mugshot)}
+                  onClick={() =>
+                    avatarUrlFor(mugshot.image_url)
+                      ? setCropTarget(mugshot)
+                      : notify(AVATAR_UNAVAILABLE_MESSAGE)
+                  }
                   aria-label={
                     selected
                       ? `Ajustar o avatar ${mugshot.name}`

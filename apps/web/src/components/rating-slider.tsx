@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Star } from 'lucide-react';
 import { ratingForScale, useRatingScale, type RatingScale } from '@/hooks/use-rating-scale';
 import { ratingFromScale } from '@clube-do-jogo/domain';
@@ -35,19 +35,38 @@ export function RatingSlider({ value, onCommit, disabled = false, label }: {
   label: string;
 }) {
   const [scale] = useRatingScale();
-  return <RatingSliderControl key={`${scale}:${value}`} initialValue={value} scale={scale} onCommit={onCommit} disabled={disabled} label={label} />;
+  // Keyed on the scale only: remounting on every value change would drop keyboard focus.
+  return <RatingSliderControl key={scale} value={value} scale={scale} onCommit={onCommit} disabled={disabled} label={label} />;
 }
 
-function RatingSliderControl({ initialValue, scale, onCommit, disabled, label }: {
-  initialValue: number;
+// Arrow keys change the draft immediately; the value is saved once the member pauses (or leaves).
+const KEYBOARD_COMMIT_DELAY_MS = 700;
+
+function RatingSliderControl({ value, scale, onCommit, disabled, label }: {
+  value: number;
   scale: RatingScale;
   onCommit: (value: number) => void;
   disabled: boolean;
   label: string;
 }) {
-  const [draft, setDraft] = useState(initialValue);
+  const [draft, setDraft] = useState(value);
   const [hover, setHover] = useState<number | null>(null);
-  const lastCommitted = useRef(initialValue);
+  const [interacting, setInteracting] = useState(false);
+  const lastCommitted = useRef(value);
+  const keyboardTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [syncedValue, setSyncedValue] = useState(value);
+  // A new value from outside (saved elsewhere, rolled back) replaces the draft unless the
+  // member is in the middle of changing it.
+  if (value !== syncedValue && !interacting) {
+    setSyncedValue(value);
+    setDraft(value);
+  }
+  useEffect(() => {
+    lastCommitted.current = value;
+  }, [value]);
+  useEffect(() => () => {
+    if (keyboardTimer.current) clearTimeout(keyboardTimer.current);
+  }, []);
   const preview = hover ?? draft;
   const shown = ratingForScale(preview, scale);
   const max = scale;
@@ -60,9 +79,18 @@ function RatingSliderControl({ initialValue, scale, onCommit, disabled, label }:
   }
 
   function commit(next: number) {
+    if (keyboardTimer.current) clearTimeout(keyboardTimer.current);
+    keyboardTimer.current = null;
+    setInteracting(false);
     if (disabled || next === lastCommitted.current) return;
     lastCommitted.current = next;
     onCommit(next);
+  }
+
+  function scheduleKeyboardCommit(next: number) {
+    setInteracting(true);
+    if (keyboardTimer.current) clearTimeout(keyboardTimer.current);
+    keyboardTimer.current = setTimeout(() => commit(next), KEYBOARD_COMMIT_DELAY_MS);
   }
 
   const input = <input
@@ -75,13 +103,13 @@ function RatingSliderControl({ initialValue, scale, onCommit, disabled, label }:
     aria-label={label}
     aria-valuetext={`${format(shown)} de ${scale}`}
     onChange={event => setDraft(ratingFromScale(Number(event.target.value), scale))}
-    onPointerDown={event => { const next = pointerValue(event); event.currentTarget.setPointerCapture(event.pointerId); setHover(null); setDraft(next); }}
+    onPointerDown={event => { const next = pointerValue(event); event.currentTarget.setPointerCapture(event.pointerId); setInteracting(true); setHover(null); setDraft(next); }}
     onPointerMove={event => { if (disabled) return; const next = pointerValue(event); if (event.buttons === 1) setDraft(next); else setHover(next); }}
     onPointerUp={event => { const next = pointerValue(event); setDraft(next); setHover(null); commit(next); }}
-    onPointerCancel={() => setHover(null)}
+    onPointerCancel={() => { setHover(null); setInteracting(false); }}
     onPointerLeave={() => setHover(null)}
     onBlur={event => { setHover(null); commit(ratingFromScale(Number(event.currentTarget.value), scale)); }}
-    onKeyUp={event => commit(ratingFromScale(Number(event.currentTarget.value), scale))}
+    onKeyUp={event => scheduleKeyboardCommit(ratingFromScale(Number(event.currentTarget.value), scale))}
   />;
 
   if (scale === 5) return <div className="rating-control mx-auto flex w-full max-w-[15rem] items-center gap-3"><div className="relative w-44 shrink-0 py-1"><FiveStars value={shown} /><span className="rating-hit-area absolute inset-0 [&>input]:size-full [&>input]:cursor-ew-resize [&>input]:opacity-0">{input}</span></div><output className="w-9 shrink-0 text-right text-base font-black tabular-nums text-amber-300">{format(shown)}</output></div>;

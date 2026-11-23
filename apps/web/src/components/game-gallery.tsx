@@ -160,6 +160,22 @@ export function ImageGalleryDialog({ title, images, open, onOpenChange, activeIn
   );
 }
 
+export const AVATAR_UNAVAILABLE_MESSAGE = 'Não é possível usar esta imagem como avatar aqui.';
+
+/**
+ * The address to store as a profile avatar, or null when the image cannot be one. Profiles only
+ * accept https or protocol-relative URLs (profiles_avatar_url_valid, at most 2048 characters);
+ * local catalog media is served from a relative path, usable only on an https origin.
+ */
+export function avatarUrlFor(url: string): string | null {
+  let absolute = url.trim();
+  if (absolute.startsWith('/') && !absolute.startsWith('//')) {
+    if (typeof window === 'undefined' || window.location.protocol !== 'https:') return null;
+    absolute = new URL(absolute, window.location.origin).toString();
+  }
+  return /^(https:)?\/\/\S+$/.test(absolute) && absolute.length <= 2048 ? absolute : null;
+}
+
 export function GameGallery({ title, images }: { title: string; images: string[] }) {
   const gallery = useUrlDialog('gallery', { source: 'game-media' });
   const carouselRef = useRef<HTMLDivElement>(null);
@@ -180,11 +196,22 @@ export function GameGallery({ title, images }: { title: string; images: string[]
     carousel.scrollBy({ left: (direction === 'next' ? 1 : -1) * carousel.clientWidth * .82, behavior: 'smooth' });
   };
 
-  const cropFor = (url: string) => profile?.avatar_url === url ? normalizeAvatarCrop(profile.avatar_crop) : DEFAULT_AVATAR_SELECTION_CROP;
+  const isCurrentAvatar = (url: string) => Boolean(profile?.avatar_url) && profile?.avatar_url === avatarUrlFor(url);
+  const cropFor = (url: string) => isCurrentAvatar(url) ? normalizeAvatarCrop(profile!.avatar_crop) : DEFAULT_AVATAR_SELECTION_CROP;
+  const chooseAvatarTarget = (url: string) => {
+    if (avatarUrlFor(url)) setAvatarTarget(url);
+    else notify(AVATAR_UNAVAILABLE_MESSAGE);
+  };
   const saveAvatar = async (crop: ReturnType<typeof normalizeAvatarCrop>) => {
     if (!avatarTarget || updatingAvatar) return;
+    const avatarUrl = avatarUrlFor(avatarTarget);
+    if (!avatarUrl) {
+      setAvatarTarget(null);
+      notify(AVATAR_UNAVAILABLE_MESSAGE);
+      return;
+    }
     setUpdatingAvatar(true);
-    const saved = await updateProfile({ avatar_url: avatarTarget, avatar_crop: normalizeAvatarCrop(crop) });
+    const saved = await updateProfile({ avatar_url: avatarUrl, avatar_crop: normalizeAvatarCrop(crop) });
     setUpdatingAvatar(false);
     if (saved) {
       setAvatarTarget(null);
@@ -197,12 +224,12 @@ export function GameGallery({ title, images }: { title: string; images: string[]
       <div className="relative">
         <div ref={carouselRef} className="game-gallery-carousel flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-smooth px-4 pb-2 [scroll-padding-inline:1rem] [scrollbar-width:none] sm:px-8 sm:[scroll-padding-inline:2rem] [&::-webkit-scrollbar]:hidden">
           {images.map((url, index) => {
-            const selected = profile?.avatar_url === url;
+            const selected = isCurrentAvatar(url);
             return <div key={`${url}-${index}`} className={`game-media-card group relative shrink-0 snap-start overflow-hidden rounded-2xl border border-white/8 bg-zinc-900 ${images.length === 1 ? 'aspect-video w-[calc(100%-2rem)] sm:w-[calc(100%-4rem)]' : 'aspect-[4/3] w-[84%] sm:w-[62%]'}`}>
               <button type="button" onClick={() => show(index)} aria-label={`Abrir imagem ${index + 1} da galeria`} className="absolute inset-0 cursor-zoom-in">
               <img src={url} alt={`Cena ${index + 1} de ${title}`} className="size-full object-cover transition duration-300 group-hover:scale-105" />
               </button>
-              <button type="button" disabled={updatingAvatar} onClick={() => setAvatarTarget(url)} aria-label={selected ? 'Ajustar enquadramento do avatar atual' : 'Usar imagem como avatar'} title={selected ? 'Ajustar enquadramento' : 'Usar como avatar'} className={`absolute right-3 top-3 grid size-9 place-items-center rounded-full border shadow-lg transition disabled:cursor-default ${selected ? 'border-emerald-300/40 bg-emerald-500 text-white' : 'border-white/15 bg-black/65 text-white hover:bg-violet-600'}`}>
+              <button type="button" disabled={updatingAvatar} onClick={() => chooseAvatarTarget(url)} aria-label={selected ? 'Ajustar enquadramento do avatar atual' : 'Usar imagem como avatar'} title={selected ? 'Ajustar enquadramento' : 'Usar como avatar'} className={`absolute right-3 top-3 grid size-9 place-items-center rounded-full border shadow-lg transition disabled:cursor-default ${selected ? 'border-emerald-300/40 bg-emerald-500 text-white' : 'border-white/15 bg-black/65 text-white hover:bg-violet-600'}`}>
                 {selected ? <Check className="size-4" /> : <UserRound className="size-4" />}
               </button>
             </div>;

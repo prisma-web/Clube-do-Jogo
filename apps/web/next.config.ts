@@ -4,6 +4,57 @@ const authOrigin = new URL(
 ).origin;
 const authSocket = authOrigin.replace(/^http/, "ws");
 
+function originOf(value: string | undefined) {
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" ? url.origin : null;
+  } catch {
+    return null;
+  }
+}
+
+// Every image host the app renders, and nothing user-controlled beyond them: avatars and platform
+// logos are free-text URLs, so a wildcard such as *.r2.dev would let any member point one at a
+// bucket they own and log the IP of everyone who views it.
+const imageSources = [
+  "'self'",
+  "data:",
+  "blob:",
+  // Character mugshots (lib/igdb-characters.ts) and IGDB covers/screenshots of imported games.
+  "https://images.igdb.com",
+  // Fallback cover (packages/domain/src/game-cover.ts).
+  "https://images.unsplash.com",
+  // Avatars that OAuth sign-up copies into profiles.avatar_url.
+  "https://lh3.googleusercontent.com",
+  "https://cdn.discordapp.com",
+  "https://avatars.githubusercontent.com",
+  // Published catalog media (apps/catalog-worker requires this origin for every media URL).
+  originOf(process.env.CATALOG_MEDIA_PUBLIC_URL),
+  // Demo mode runs without Supabase and shows the sample avatars and screenshots.
+  ...(process.env.NEXT_PUBLIC_SUPABASE_URL
+    ? []
+    : ["https://i.pravatar.cc", "https://images.ctfassets.net"]),
+].filter(Boolean);
+
+const contentSecurityPolicy = [
+  "default-src 'self'",
+  // 'unsafe-inline': Next's inline RSC payload scripts and the theme-init script (app/layout.tsx).
+  `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""} https://challenges.cloudflare.com`,
+  "style-src 'self' 'unsafe-inline'",
+  `img-src ${imageSources.join(" ")}`,
+  "font-src 'self'",
+  `connect-src 'self' ${authOrigin} ${authSocket}`,
+  "frame-src https://www.youtube.com https://www.youtube-nocookie.com https://challenges.cloudflare.com",
+  "media-src 'self' blob:",
+  "worker-src 'self'",
+  "manifest-src 'self'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+].join("; ");
+
 const nextConfig: NextConfig = {
   transpilePackages: ["@clube-do-jogo/domain", "@clube-do-jogo/data"],
   experimental: {
@@ -30,10 +81,7 @@ const nextConfig: NextConfig = {
             key: "Strict-Transport-Security",
             value: "max-age=31536000; includeSubDomains",
           },
-          {
-            key: "Content-Security-Policy",
-            value: `default-src 'self'; script-src 'self' 'unsafe-inline' ${process.env.NODE_ENV === "development" ? "'unsafe-eval'" : ""} https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://images.unsplash.com https://avatars.githubusercontent.com https://cdn.discordapp.com https://lh3.googleusercontent.com https://*.r2.dev; font-src 'self'; connect-src 'self' ${authOrigin} ${authSocket}; frame-src https://www.youtube.com https://www.youtube-nocookie.com https://challenges.cloudflare.com; media-src 'self' blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'`,
-          },
+          { key: "Content-Security-Policy", value: contentSecurityPolicy },
         ],
       },
     ];

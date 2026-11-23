@@ -14,9 +14,9 @@ import {
   Star,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import { demoGames, demoProfiles } from "@/lib/demo-data";
 import { fetchProfileWithGames } from "@/lib/data";
 import { shiftMonth } from "@/lib/utils";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import type { DiscoverItem, DiscoverSource } from "@/lib/types";
 import { useStaleQuery } from "@/hooks/use-stale-query";
 import { useApp } from "@/components/app-provider";
@@ -25,6 +25,11 @@ import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { ListSkeleton } from "@/components/ui/skeleton";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { usePersistentState } from "@/hooks/use-persistent-state";
+import {
+  readJsonResponse,
+  UserFacingError,
+  userErrorMessage,
+} from "@/lib/user-errors";
 
 const sources: Array<{
   value: DiscoverSource;
@@ -58,13 +63,14 @@ const platforms = [
   ["130", "Nintendo Switch"],
 ];
 
-function demoDiscover(
+async function demoDiscover(
   source: DiscoverSource,
   query: string,
   genre: string,
   platform: string,
   year: string,
-): DiscoverItem[] {
+): Promise<DiscoverItem[]> {
+  const { demoGames, demoProfiles } = await import("@/lib/demo-data");
   let games = [...demoGames];
   const normalized = query.toLocaleLowerCase("pt-BR");
   if (normalized)
@@ -122,38 +128,61 @@ async function readDiscoverPage(
   params: URLSearchParams,
   fallback: string,
 ): Promise<DiscoverPage> {
-  let response: Response;
-  try {
-    response = await fetch(`/api/discover?${params}`);
-  } catch {
-    throw new Error(
-      "Não foi possível conectar. Verifique sua internet e tente novamente.",
-    );
-  }
-  let payload: unknown = null;
-  try {
-    payload = await response.json();
-  } catch {
-    payload = null;
-  }
-  if (response.status === 401)
-    throw new Error("Sua sessão expirou. Entre novamente para continuar.");
-  if (!response.ok) {
-    const reason =
-      payload && typeof payload === "object" && "error" in payload
-        ? (payload as { error?: unknown }).error
-        : null;
-    throw new Error(typeof reason === "string" && reason ? reason : fallback);
-  }
-  if (!payload || typeof payload !== "object" || !("items" in payload))
-    throw new Error(fallback);
-  return payload as DiscoverPage;
+  const payload = await readJsonResponse<DiscoverPage>(
+    fetch(`/api/discover?${params}`),
+    fallback,
+  );
+  if (!payload || typeof payload !== "object" || !Array.isArray(payload.items))
+    throw new UserFacingError(fallback);
+  return payload;
 }
+
+interface LibraryIds {
+  myGameIds: string[];
+  rankingGameIds: string[];
+}
+
+/**
+ * The catalog only marks which games are already in Meus Jogos or in this month's ranking, so
+ * it reads ids, not the whole library with full game rows.
+ */
+async function fetchLibraryIds(
+  supabase: SupabaseClient,
+  userId: string,
+  voteMonth: string | null,
+): Promise<LibraryIds> {
+  const [backlog, votes] = await Promise.all([
+    supabase.from("backlogs").select("game_id").eq("user_id", userId),
+    voteMonth
+      ? supabase.from("votes").select("game_id").eq("vote_month", voteMonth)
+      : Promise.resolve({ data: [] as Array<{ game_id: string }>, error: null }),
+  ]);
+  if (backlog.error) throw backlog.error;
+  if (votes.error) throw votes.error;
+  return {
+    myGameIds: (backlog.data || []).map((row) => row.game_id as string),
+    rankingGameIds: Array.from(
+      new Set((votes.data || []).map((row) => row.game_id as string)),
+    ),
+  };
+}
+
+const YEAR_PATTERN = /^\d{4}$/;
 
 export default function AllGamesPage() {
   const { clubId } = useClub();
   const supabase = useMemo(() => createClient(clubId), [clubId]);
-  const { user, isDemo, selectedMonth, runOptimistic, notify } = useApp();
+  const {
+    user,
+    isDemo,
+    selectedMonth,
+    activeCycle,
+    isHistorical,
+    runOptimistic,
+    notify,
+  } = useApp();
+  // "Jogaria no ranking" writes a vote: only while this club's cycle is open.
+  const canVote = Boolean(clubId && activeCycle) && !isHistorical;
   const [savedSource, setSource] = usePersistentState<DiscoverSource>(
     "discover:source:v2",
     "popular",
@@ -165,20 +194,24 @@ export default function AllGamesPage() {
   const [genre, setGenre] = usePersistentState("discover:genre", "");
   const [platform, setPlatform] = usePersistentState("discover:platform", "");
   const [year, setYear] = usePersistentState("discover:year", "");
+  // One request per finished year, not per keystroke ("2", "20", "202"…).
+  const debouncedYear = useDebouncedValue(year.trim(), 450);
+  const yearFilter = YEAR_PATTERN.test(debouncedYear) ? debouncedYear : "";
   const [pagination, setPagination] = useState<{
     key: string;
     items: DiscoverItem[];
     hasMore: boolean;
   }>({ key: "", items: [], hasMore: false });
   const [loadingMore, setLoadingMore] = useState(false);
+  const [loadMoreError, setLoadMoreError] = useState({ key: "", message: "" });
   const [localLibrary, setLocalLibrary] = useState<string[]>([]);
   const [localRanking, setLocalRanking] = useState<string[]>([]);
   const voteMonth = shiftMonth(selectedMonth, 1);
-  const queryKey = `${source}:${search}:${genre}:${platform}:${year}:${voteMonth}`;
+  const queryKey = `${source}:${search}:${genre}:${platform}:${yearFilter}:${voteMonth}`;
   const catalog = useStaleQuery(`discover:${queryKey}`, async () => {
     if (isDemo)
       return {
-        items: demoDiscover(source, search, genre, platform, year),
+        items: await demoDiscover(source, search, genre, platform, yearFilter),
         hasMore: false,
       };
     const params = new URLSearchParams({
@@ -186,22 +219,24 @@ export default function AllGamesPage() {
       q: search,
       genre,
       platform,
-      year,
+      year: yearFilter,
       month: voteMonth,
       limit: "24",
       club_id: clubId || "",
     });
     return readDiscoverPage(params, "Não foi possível carregar os jogos.");
   });
-  const library = useStaleQuery(
-    `discover-library:${user?.id}:${voteMonth}`,
+  const library = useStaleQuery<LibraryIds>(
+    `discover-library-ids:${user?.id}:${voteMonth}`,
     () =>
-      fetchProfileWithGames(
-        supabase,
-        user!.id,
-        isDemo,
-        clubId ? voteMonth : undefined,
-      ),
+      isDemo
+        ? fetchProfileWithGames(supabase, user!.id, true).then((demo) => ({
+            myGameIds: demo.library
+              .filter((item) => item.inBacklog)
+              .map((item) => item.game.id),
+            rankingGameIds: demo.rankingGameIds,
+          }))
+        : fetchLibraryIds(supabase, user!.id, clubId ? voteMonth : null),
     Boolean(user),
   );
   const extra = pagination.key === queryKey ? pagination.items : [];
@@ -211,9 +246,7 @@ export default function AllGamesPage() {
       ? pagination.hasMore
       : Boolean(catalog.data?.hasMore);
   const myGameIds = new Set([
-    ...(library.data?.library
-      .filter((item) => item.inBacklog)
-      .map((item) => item.game.id) || []),
+    ...(library.data?.myGameIds || []),
     ...localLibrary,
   ]);
   const rankingIds = new Set([
@@ -224,13 +257,14 @@ export default function AllGamesPage() {
   async function loadMore() {
     if (isDemo || loadingMore || !hasMore) return;
     setLoadingMore(true);
+    setLoadMoreError({ key: "", message: "" });
     try {
       const params = new URLSearchParams({
         source,
         q: search,
         genre,
         platform,
-        year,
+        year: yearFilter,
         month: voteMonth,
         limit: "24",
         offset: String(items.length),
@@ -245,6 +279,11 @@ export default function AllGamesPage() {
         items: [...extra, ...payload.items],
         hasMore: payload.hasMore,
       });
+    } catch (error) {
+      setLoadMoreError({
+        key: queryKey,
+        message: userErrorMessage(error, "Não foi possível carregar mais jogos."),
+      });
     } finally {
       setLoadingMore(false);
     }
@@ -252,10 +291,10 @@ export default function AllGamesPage() {
 
   async function addToMyGames(item: DiscoverItem) {
     if (myGameIds.has(item.game.id)) return;
-    const previous = localLibrary;
-    const next = [...previous, item.game.id];
-    const apply = () => setLocalLibrary(next);
-    const rollback = () => setLocalLibrary(previous);
+    const id = item.game.id;
+    const apply = () => setLocalLibrary((current) => [...current, id]);
+    const rollback = () =>
+      setLocalLibrary((current) => current.filter((value) => value !== id));
     if (isDemo) {
       apply();
       notify("Adicionado a Meus Jogos");
@@ -277,11 +316,11 @@ export default function AllGamesPage() {
   }
 
   async function addToRanking(item: DiscoverItem) {
-    if (rankingIds.has(item.game.id)) return;
-    const previous = localRanking;
-    const next = [...previous, item.game.id];
-    const apply = () => setLocalRanking(next);
-    const rollback = () => setLocalRanking(previous);
+    if (rankingIds.has(item.game.id) || !canVote) return;
+    const id = item.game.id;
+    const apply = () => setLocalRanking((current) => [...current, id]);
+    const rollback = () =>
+      setLocalRanking((current) => current.filter((value) => value !== id));
     if (isDemo) {
       apply();
       notify("Adicionado ao ranking como Jogaria");
@@ -424,9 +463,24 @@ export default function AllGamesPage() {
       </div>
       {catalog.isInitialLoading ? (
         <ListSkeleton count={8} />
-      ) : catalog.error ? (
+      ) : catalog.error && !catalog.data ? (
         <div className="grid min-h-60 place-items-center rounded-3xl border border-dashed border-red-400/15 p-8 text-center text-sm text-red-200">
-          {catalog.error.message}
+          <div>
+            <p>
+              {userErrorMessage(
+                catalog.error,
+                "Não foi possível carregar os jogos.",
+              )}
+            </p>
+            <button
+              type="button"
+              onClick={() => void catalog.refresh()}
+              disabled={catalog.isRefreshing}
+              className="mt-4 rounded-xl bg-white/10 px-4 py-2 text-xs font-bold text-zinc-200 transition hover:bg-white/15 disabled:opacity-50"
+            >
+              {catalog.isRefreshing ? "Tentando…" : "Tentar novamente"}
+            </button>
+          </div>
         </div>
       ) : items.length ? (
         <>
@@ -437,11 +491,20 @@ export default function AllGamesPage() {
                 item={item}
                 inMyGames={myGameIds.has(item.game.id)}
                 inRanking={rankingIds.has(item.game.id)}
+                canVote={canVote}
                 onAddToMyGames={() => void addToMyGames(item)}
                 onAddToRanking={() => void addToRanking(item)}
               />
             ))}
           </div>
+          {loadMoreError.key === queryKey && loadMoreError.message && (
+            <p
+              role="alert"
+              className="mt-6 text-center text-xs font-bold text-red-300"
+            >
+              {loadMoreError.message}
+            </p>
+          )}
           {hasMore && (
             <button
               disabled={loadingMore}

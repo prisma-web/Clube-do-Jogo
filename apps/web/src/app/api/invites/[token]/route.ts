@@ -1,6 +1,20 @@
 import { createHash } from "node:crypto";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { requestUserId } from "@/lib/request-user";
+function acceptErrorMessage(message: string) {
+  if (/email mismatch/i.test(message))
+    return "Este convite foi enviado para outro e-mail. Entre com a conta convidada.";
+  if (/membership blocked/i.test(message))
+    return "Sua participação neste clube foi bloqueada por um administrador.";
+  if (/member limit/i.test(message))
+    return "O clube atingiu o limite de membros. Peça a um administrador para liberar uma vaga.";
+  if (/expired|invalid invite/i.test(message))
+    return "Este convite expirou ou foi revogado. Peça um novo link.";
+  if (/unavailable club/i.test(message))
+    return "Este clube não está mais disponível.";
+  return "Não foi possível entrar. O convite pode ter expirado ou o clube atingiu o limite.";
+}
 function hash(token: string) {
   return /^[A-Za-z0-9_-]{43}$/.test(token)
     ? createHash("sha256").update(token).digest("hex")
@@ -65,9 +79,8 @@ export async function POST(
   if (!digest)
     return Response.json({ error: "Convite inválido." }, { status: 400 });
   const db = await createClient();
-  const {
-    data: { user },
-  } = await db.auth.getUser();
+  const userId = await requestUserId(db);
+  const user = userId ? { id: userId } : null;
   if (!user)
     return Response.json({ error: "Entre na sua conta." }, { status: 401 });
   const { data: id, error } = await db.rpc("accept_club_invite", {
@@ -75,11 +88,10 @@ export async function POST(
   });
   if (error)
     return Response.json(
+      { error: acceptErrorMessage(error.message) },
       {
-        error:
-          "Não foi possível entrar. O convite pode ter expirado ou o clube atingiu o limite.",
+        status: 409,
       },
-      { status: 409 },
     );
   const { data: club } = await db
     .from("clubs")

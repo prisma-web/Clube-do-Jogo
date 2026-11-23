@@ -1,11 +1,14 @@
 "use client";
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { useClub } from "@/components/club-provider";
 import { useApp } from "@/components/app-provider";
 import { createClient } from "@/lib/supabase/client";
 export default function Members() {
   const { club, refresh } = useClub();
   const { user } = useApp();
+  const router = useRouter();
+  const clubId = club?.id;
   const [members, setMembers] = useState<
     { user_id: string; role: string; name: string }[]
   >([]);
@@ -13,15 +16,19 @@ export default function Members() {
   const [busy, setBusy] = useState(false);
   const [revision, setRevision] = useState(0);
   useEffect(() => {
-    if (!club) return;
+    if (!clubId) return;
     let alive = true;
     const db = createClient();
     void (async () => {
-      const { data } = await db
+      const { data, error } = await db
         .from("club_memberships")
         .select("user_id,role")
-        .eq("club_id", club.id)
+        .eq("club_id", clubId)
         .eq("status", "active");
+      if (error) {
+        if (alive) setMessage("Não foi possível carregar os membros.");
+        return;
+      }
       const { data: profiles } = await db
         .from("profiles")
         .select("id,name")
@@ -40,14 +47,21 @@ export default function Members() {
     return () => {
       alive = false;
     };
-  }, [club, revision]);
+  }, [clubId, revision]);
   async function act(target: string, action: string) {
     setBusy(true);
     const { error } = await createClient().rpc("manage_club_member", {
-      target_club: club?.id,
+      target_club: clubId,
       target_user: target,
       action,
     });
+    if (!error && action === "leave") {
+      // The member is no longer in this club: go to the club list instead of the
+      // "Clube indisponível" screen.
+      refresh();
+      router.replace("/clubes");
+      return;
+    }
     setMessage(
       error ? "Não foi possível concluir esta ação." : "Membro atualizado.",
     );
@@ -101,6 +115,7 @@ export default function Members() {
               )}
               {club?.role !== "member" &&
                 member.role !== "owner" &&
+                (member.role === "member" || club?.role === "owner") &&
                 member.user_id !== user?.id && (
                   <>
                     <button

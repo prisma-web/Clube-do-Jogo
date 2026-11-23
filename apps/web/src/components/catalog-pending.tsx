@@ -11,6 +11,10 @@ export function CatalogPending({
     { id: string; title: string; state: string }[]
   >([]);
   const [busy, setBusy] = useState("");
+  // A member's request counts once; the button stays done instead of inviting repeats.
+  const [requestedIds, setRequestedIds] = useState<Set<string>>(
+    () => new Set(),
+  );
   const [message, setMessage] = useState("");
   const [requested, setRequested] = useState<{
     id: string;
@@ -83,8 +87,8 @@ export function CatalogPending({
           <li key={item.id} className="flex items-center justify-between gap-3">
             <span>{item.title}</span>
             <button
-              disabled={!!busy}
-              className="rounded border border-white/20 px-3 py-2"
+              disabled={!!busy || requestedIds.has(item.id)}
+              className="rounded border border-white/20 px-3 py-2 disabled:opacity-60"
               onClick={async () => {
                 setBusy(item.id);
                 try {
@@ -93,11 +97,18 @@ export function CatalogPending({
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({ id: item.id }),
                   });
-                  if (r.ok) setRequested({ id: item.id, query });
+                  if (r.ok) {
+                    setRequested({ id: item.id, query });
+                    setRequestedIds((current) => new Set(current).add(item.id));
+                  }
                   setMessage(
                     r.ok
                       ? "Solicitação registrada na fila. Você pode continuar usando o app."
-                      : "Não foi possível solicitar agora.",
+                      : r.status === 429
+                        ? "Muitas solicitações em pouco tempo. Tente novamente em um minuto."
+                        : r.status === 401 || r.status === 403
+                          ? "Sua sessão expirou. Entre novamente para solicitar."
+                          : "Não foi possível solicitar agora.",
                   );
                 } catch {
                   setMessage("Sem conexão. Tente novamente.");
@@ -106,7 +117,7 @@ export function CatalogPending({
                 }
               }}
             >
-              Solicitar
+              {requestedIds.has(item.id) ? "Solicitado" : "Solicitar"}
             </button>
           </li>
         ))}

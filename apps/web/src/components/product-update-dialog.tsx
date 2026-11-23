@@ -13,8 +13,31 @@ import {
   type ProductUpdateArtwork,
   type ProductUpdateImage,
 } from '@/lib/product-updates';
-import { demoGames } from '@/lib/demo-data';
 import { cn } from '@/lib/utils';
+
+// Sample posters for the illustration (kept here so the dialog does not pull in demo data).
+const posterGames = [
+  { title: 'Hades', image_url: '/game-placeholder.svg', average_rating: 93 },
+  { title: 'Hollow Knight', image_url: '/game-placeholder.svg', average_rating: 91 },
+  { title: 'Outer Wilds', image_url: '/game-placeholder.svg', average_rating: 92 },
+  { title: 'Celeste', image_url: '/game-placeholder.svg', average_rating: 91 },
+] as const;
+
+function rememberSeen(storageKey: string) {
+  try {
+    window.localStorage.setItem(storageKey, 'true');
+  } catch {
+    // Private mode / blocked storage: the dialog may show again next time.
+  }
+}
+
+function alreadySeen(storageKey: string) {
+  try {
+    return window.localStorage.getItem(storageKey) === 'true';
+  } catch {
+    return false;
+  }
+}
 
 const AUTO_OPEN_PRODUCT_UPDATE = process.env.NEXT_PUBLIC_AUTO_OPEN_PRODUCT_UPDATE !== 'false';
 
@@ -46,7 +69,7 @@ export function ProductUpdateDialog({ update = currentProductUpdate }: { update?
         setStepIndex(initialStep);
         setOpen(true);
       });
-    } else if (AUTO_OPEN_PRODUCT_UPDATE && window.localStorage.getItem(storageKey) !== 'true') {
+    } else if (AUTO_OPEN_PRODUCT_UPDATE && !alreadySeen(storageKey)) {
       queueMicrotask(showUpdate);
     }
     const handleOpen = (event: Event) => {
@@ -65,13 +88,19 @@ export function ProductUpdateDialog({ update = currentProductUpdate }: { update?
     });
   }, [open, update.steps]);
 
+  // Closing the dialog in any way (X, Esc, overlay, last step) counts as seen; Settings ›
+  // "Ver novamente" still reopens it through the event.
+  const changeOpen = useCallback((next: boolean) => {
+    if (!next) rememberSeen(storageKey);
+    setOpen(next);
+  }, [storageKey]);
+
   function finishUpdate() {
-    window.localStorage.setItem(storageKey, 'true');
-    setOpen(false);
+    changeOpen(false);
   }
 
   return (
-    <Dialog.Root open={open} onOpenChange={setOpen}>
+    <Dialog.Root open={open} onOpenChange={changeOpen}>
       <Dialog.Portal>
         <Dialog.Overlay className="update-notes-overlay animated-overlay fixed inset-0 z-[380] bg-black/80 backdrop-blur-md" />
         <Dialog.Content className="update-notes-dialog fixed left-1/2 top-1/2 z-[381] flex max-h-[min(92dvh,820px)] w-[calc(100%-1rem)] max-w-4xl -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[30px] border border-white/10 bg-zinc-950 shadow-[0_32px_100px_rgba(0,0,0,.72)] outline-none sm:w-[calc(100%-2rem)]">
@@ -165,8 +194,8 @@ function UpdateSnapshot({ image }: { image: ProductUpdateImage }) {
   );
 }
 
-function MiniPoster({ index }: { index: number }) {
-  const game = demoGames[index];
+function MiniPoster({ index }: { index: 0 | 1 | 2 | 3 }) {
+  const game = posterGames[index];
   return (
     <div className="relative aspect-[3/4] overflow-hidden rounded-xl border border-white/10 bg-zinc-900 shadow-xl shadow-black/40">
       <img src={game.image_url ?? "/game-placeholder.svg"} alt="" className="size-full object-cover" />
@@ -205,11 +234,11 @@ function UpdateArtwork({ artwork }: { artwork: ProductUpdateArtwork }) {
       <div className="relative w-full max-w-[350px]">
         <motion.div initial={{ opacity: 0, rotate: -4, x: -18 }} animate={{ opacity: 1, rotate: -4, x: 0 }} className="absolute -left-1 top-4 w-[58%] rounded-2xl border border-white/10 bg-zinc-950/90 p-3 shadow-2xl shadow-black/70">
           <div className="mb-2 flex items-center gap-1.5 text-[9px] font-black text-violet-200"><Trophy className="size-3" />Ranking</div>
-          <div className="grid grid-cols-2 gap-2"><MiniPoster index={1} /><MiniPoster index={3} /></div>
+          <div className="grid grid-cols-2 gap-2"><MiniPoster index={1} /><MiniPoster index={2} /></div>
         </motion.div>
         <motion.div initial={{ opacity: 0, rotate: 4, x: 18 }} animate={{ opacity: 1, rotate: 4, x: 0 }} className="ml-auto mt-12 w-[62%] rounded-2xl border border-violet-400/20 bg-zinc-950/95 p-3 shadow-2xl shadow-violet-950/40">
           <div className="mb-2 flex items-center gap-1.5 text-[9px] font-black text-violet-200"><Compass className="size-3" />Explorar</div>
-          <div className="grid grid-cols-2 gap-2"><MiniPoster index={0} /><MiniPoster index={4} /></div>
+          <div className="grid grid-cols-2 gap-2"><MiniPoster index={0} /><MiniPoster index={3} /></div>
         </motion.div>
         <span className="absolute -right-1 -top-1 inline-flex items-center gap-1.5 rounded-full border border-fuchsia-400/25 bg-fuchsia-500/15 px-3 py-1.5 text-[9px] font-black tracking-[.12em] text-fuchsia-200 shadow-lg shadow-fuchsia-950/40"><Sparkles className="size-3" />V1.1</span>
       </div>

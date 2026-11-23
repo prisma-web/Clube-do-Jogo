@@ -1,11 +1,9 @@
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getRequestClaims } from "@/lib/supabase/server";
 import { platformCatalog as platforms } from "@/lib/catalog-taxonomy";
 export async function GET(request: Request) {
   const db = await createClient();
-  const {
-    data: { user },
-  } = await db.auth.getUser();
-  if (!user)
+  const claims = await getRequestClaims(db);
+  if (!claims)
     return Response.json({ error: "Não autorizado." }, { status: 401 });
   const q = (new URL(request.url).searchParams.get("q") || "").toLowerCase();
   return Response.json(

@@ -1,0 +1,4 @@
+<h2>Confirme a troca de e-mail</h2>
+<p>Pediram para trocar o e-mail da sua conta do Clube do Jogo de {{ .Email }} para {{ .NewEmail }}. Toque no link abaixo para confirmar:</p>
+<p><a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email_change&next={{ .RedirectTo }}">Confirmar a troca de e-mail</a></p>
+<p>A troca só vale depois da confirmação nos dois endereços. Se você não pediu esta alteração, ignore esta mensagem e troque sua senha.</p>

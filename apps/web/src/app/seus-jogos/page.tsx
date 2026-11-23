@@ -2,7 +2,7 @@
 import { gamePlatformIds } from "@/lib/catalog-taxonomy";
 import { useClub } from "@/components/club-provider";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { useAutoAnimate } from "@formkit/auto-animate/react";
 import {
@@ -24,7 +24,12 @@ import {
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { fetchProfileWithGames } from "@/lib/data";
-import { transitionProgress } from "@/lib/progress";
+import {
+  ProgressChangedError,
+  saveProgressTransition,
+  transitionProgress,
+} from "@/lib/progress";
+import { readJsonResponse, userErrorMessage } from "@/lib/user-errors";
 import type {
   Game,
   LibraryGame,
@@ -136,10 +141,14 @@ function YourGamesPanel() {
   const [searching, setSearching] = useState(false);
   const [results, setResults] = useState<Game[]>([]);
   const [searchError, setSearchError] = useState("");
+  const [searchedTerm, setSearchedTerm] = useState("");
+  const searchRequest = useRef(0);
   const [platformQuery, setPlatformQuery] = useState("");
   const [platformSearching, setPlatformSearching] = useState(false);
   const [platformResults, setPlatformResults] = useState<UserPlatform[]>([]);
   const [platformError, setPlatformError] = useState("");
+  const [platformSearchedTerm, setPlatformSearchedTerm] = useState("");
+  const platformRequest = useRef(0);
   const [progressTarget, setProgressTarget] = useState<{
     item: LibraryGame;
     status: ProgressStatus;
@@ -235,6 +244,29 @@ function YourGamesPanel() {
         .filter((group) => group.items.length)
     : [{ status: null, items: visible }];
 
+  // Each optimistic change touches one row (or console); undoing it restores only that entry,
+  // so a failure never reverts another change that succeeded meanwhile.
+  function setRow(gameId: string, row: LibraryGame | null) {
+    query.setData((current) => {
+      if (!current) return current as unknown as ProfileWithGames;
+      const exists = current.library.some((item) => item.game.id === gameId);
+      const library = !row
+        ? current.library.filter((item) => item.game.id !== gameId)
+        : exists
+          ? current.library.map((item) => (item.game.id === gameId ? row : item))
+          : [row, ...current.library];
+      return rebuild(current, library);
+    });
+  }
+
+  function setPlatforms(change: (platforms: UserPlatform[]) => UserPlatform[]) {
+    query.setData((current) =>
+      current
+        ? { ...current, platforms: change(current.platforms) }
+        : (current as unknown as ProfileWithGames),
+    );
+  }
+
   async function addToMyGames(game: Game) {
     if (
       !data ||
@@ -252,16 +284,12 @@ function YourGamesPanel() {
           addedAt: new Date().toISOString(),
           updatedAt: new Date().toISOString(),
         };
-    const library = existing
-      ? data.library.map((item) => (item.game.id === game.id ? entry : item))
-      : [entry, ...data.library];
-    const next = rebuild(data, library);
-    if (isDemo) query.setData(next);
+    if (isDemo) setRow(game.id, entry);
     else
       await runOptimistic(
         "Adicionando a Meus Jogos…",
-        () => query.setData(next),
-        () => query.setData(data),
+        () => setRow(game.id, entry),
+        () => setRow(game.id, existing ?? null),
         () =>
           supabase
             .from("backlogs")
@@ -279,20 +307,14 @@ function YourGamesPanel() {
       inBacklog: false,
       updatedAt: new Date().toISOString(),
     };
-    const library =
-      item.favorite || item.progress
-        ? data.library.map((row) =>
-            row.game.id === item.game.id ? changed : row,
-          )
-        : data.library.filter((row) => row.game.id !== item.game.id);
-    const next = rebuild(data, library);
+    const next = item.favorite || item.progress ? changed : null;
     setRemoveTarget(null);
-    if (isDemo) query.setData(next);
+    if (isDemo) setRow(item.game.id, next);
     else
       await runOptimistic(
         "Removendo de Meus Jogos…",
-        () => query.setData(next),
-        () => query.setData(data),
+        () => setRow(item.game.id, next),
+        () => setRow(item.game.id, item),
         () =>
           supabase
             .from("backlogs")
@@ -305,20 +327,13 @@ function YourGamesPanel() {
   async function toggleFavorite(item: LibraryGame) {
     if (!data) return;
     const favorite = !item.favorite;
-    const next = rebuild(
-      data,
-      data.library.map((row) =>
-        row.game.id === item.game.id
-          ? { ...row, favorite, updatedAt: new Date().toISOString() }
-          : row,
-      ),
-    );
-    if (isDemo) query.setData(next);
+    const next = { ...item, favorite, updatedAt: new Date().toISOString() };
+    if (isDemo) setRow(item.game.id, next);
     else
       await runOptimistic(
         favorite ? "Adicionando aos favoritos…" : "Removendo dos favoritos…",
-        () => query.setData(next),
-        () => query.setData(data),
+        () => setRow(item.game.id, next),
+        () => setRow(item.game.id, item),
         () =>
           favorite
             ? supabase
@@ -340,116 +355,111 @@ function YourGamesPanel() {
     const { item, status } = progressTarget;
     const now = new Date().toISOString();
     const progress = transitionProgress(item.progress, status, now);
-    const next = rebuild(
-      data,
-      data.library.map((row) =>
-        row.game.id === item.game.id
-          ? { ...row, progress, updatedAt: now }
-          : row,
-      ),
-    );
+    const next = { ...item, progress, updatedAt: now };
+    let changedElsewhere = false;
     setProgressTarget(null);
-    if (isDemo) query.setData(next);
+    if (isDemo) setRow(item.game.id, next);
     else
       await runOptimistic(
         "Atualizando progresso…",
-        () => query.setData(next),
-        () => query.setData(data),
+        () => setRow(item.game.id, next),
+        () => setRow(item.game.id, item),
         () =>
-          supabase.from("game_progress").upsert(
-            {
-              user_id: user!.id,
-              game_id: item.game.id,
-              ...progress,
-              updated_at: now,
-            },
-            { onConflict: "user_id,game_id" },
-          ),
+          saveProgressTransition(supabase, {
+            userId: user!.id,
+            gameId: item.game.id,
+            previous: item.progress,
+            next: progress,
+            now,
+          }).catch((error) => {
+            changedElsewhere = error instanceof ProgressChangedError;
+            throw error;
+          }),
       );
+    // After the rollback (a refresh started before it would be discarded as stale).
+    if (changedElsewhere) void query.refresh();
   }
 
   async function searchGames(event: React.FormEvent) {
     event.preventDefault();
-    if (!searchQuery.trim()) return;
+    const term = searchQuery.trim();
+    if (!term || searching) return;
+    const request = ++searchRequest.current;
     setSearching(true);
     setSearchError("");
-    if (isDemo) {
-      const { demoGames } = await import("@/lib/demo-data");
-      const normalized = searchQuery.toLocaleLowerCase("pt-BR");
-      setResults(
-        demoGames.filter((game) =>
-          game.title.toLocaleLowerCase("pt-BR").includes(normalized),
-        ),
-      );
-      setSearching(false);
-      return;
-    }
     try {
-      const response = await fetch(
-        `/api/search?q=${encodeURIComponent(searchQuery)}`,
-      );
-      const payload = await response.json();
-      if (!response.ok) throw new Error(payload.error);
-      setResults(payload);
+      const found = isDemo
+        ? (await import("@/lib/demo-data")).demoGames.filter((game) =>
+            game.title
+              .toLocaleLowerCase("pt-BR")
+              .includes(term.toLocaleLowerCase("pt-BR")),
+          )
+        : await readJsonResponse<Game[]>(
+            fetch(`/api/search?q=${encodeURIComponent(term)}`),
+            "Não foi possível buscar jogos agora. Tente novamente.",
+          );
+      if (request !== searchRequest.current) return;
+      setResults(Array.isArray(found) ? found : []);
+      setSearchedTerm(term);
     } catch (value) {
+      if (request !== searchRequest.current) return;
+      setResults([]);
       setSearchError(
-        value instanceof Error
-          ? value.message
-          : "Não foi possível buscar jogos.",
+        userErrorMessage(value, "Não foi possível buscar jogos agora."),
       );
     } finally {
-      setSearching(false);
+      if (request === searchRequest.current) setSearching(false);
     }
   }
 
   async function searchPlatforms(event: React.FormEvent) {
     event.preventDefault();
-    if (!platformQuery.trim()) return;
+    const term = platformQuery.trim();
+    if (!term || platformSearching) return;
+    const request = ++platformRequest.current;
     setPlatformSearching(true);
     setPlatformError("");
-    if (isDemo) {
-      const available: UserPlatform[] = [
-        {
-          igdb_platform_id: 130,
-          name: "Nintendo Switch",
-          abbreviation: "Switch",
-        },
-        {
-          igdb_platform_id: 6,
-          name: "PC (Microsoft Windows)",
-          abbreviation: "PC",
-        },
-        { igdb_platform_id: 167, name: "PlayStation 5", abbreviation: "PS5" },
-        {
-          igdb_platform_id: 169,
-          name: "Xbox Series X|S",
-          abbreviation: "Xbox",
-        },
-      ];
-      const normalized = platformQuery.toLocaleLowerCase("pt-BR");
-      setPlatformResults(
-        available.filter((platform) =>
-          platform.name.toLocaleLowerCase("pt-BR").includes(normalized),
-        ),
-      );
-      setPlatformSearching(false);
-      return;
-    }
     try {
-      const response = await fetch(
-        `/api/platforms/search?q=${encodeURIComponent(platformQuery)}`,
-      );
-      const payload = await response.json();
-      if (!response.ok) throw new Error(payload.error);
-      setPlatformResults(payload);
+      let found: UserPlatform[];
+      if (isDemo) {
+        const available: UserPlatform[] = [
+          {
+            igdb_platform_id: 130,
+            name: "Nintendo Switch",
+            abbreviation: "Switch",
+          },
+          {
+            igdb_platform_id: 6,
+            name: "PC (Microsoft Windows)",
+            abbreviation: "PC",
+          },
+          { igdb_platform_id: 167, name: "PlayStation 5", abbreviation: "PS5" },
+          {
+            igdb_platform_id: 169,
+            name: "Xbox Series X|S",
+            abbreviation: "Xbox",
+          },
+        ];
+        const normalized = term.toLocaleLowerCase("pt-BR");
+        found = available.filter((platform) =>
+          platform.name.toLocaleLowerCase("pt-BR").includes(normalized),
+        );
+      } else
+        found = await readJsonResponse<UserPlatform[]>(
+          fetch(`/api/platforms/search?q=${encodeURIComponent(term)}`),
+          "Não foi possível buscar consoles agora. Tente novamente.",
+        );
+      if (request !== platformRequest.current) return;
+      setPlatformResults(Array.isArray(found) ? found : []);
+      setPlatformSearchedTerm(term);
     } catch (value) {
+      if (request !== platformRequest.current) return;
+      setPlatformResults([]);
       setPlatformError(
-        value instanceof Error
-          ? value.message
-          : "Não foi possível buscar consoles.",
+        userErrorMessage(value, "Não foi possível buscar consoles agora."),
       );
     } finally {
-      setPlatformSearching(false);
+      if (request === platformRequest.current) setPlatformSearching(false);
     }
   }
 
@@ -461,18 +471,27 @@ function YourGamesPanel() {
       )
     )
       return;
-    const next = {
-      ...data,
-      platforms: [...data.platforms, platform].sort((a, b) =>
-        a.name.localeCompare(b.name, "pt-BR"),
-      ),
-    };
-    if (isDemo) query.setData(next);
+    const add = () =>
+      setPlatforms((platforms) =>
+        [
+          ...platforms.filter(
+            (item) => item.igdb_platform_id !== platform.igdb_platform_id,
+          ),
+          platform,
+        ].sort((a, b) => a.name.localeCompare(b.name, "pt-BR")),
+      );
+    const undo = () =>
+      setPlatforms((platforms) =>
+        platforms.filter(
+          (item) => item.igdb_platform_id !== platform.igdb_platform_id,
+        ),
+      );
+    if (isDemo) add();
     else
       await runOptimistic(
         "Adicionando console…",
-        () => query.setData(next),
-        () => query.setData(data),
+        add,
+        undo,
         () =>
           supabase.from("user_platforms").upsert(
             {
@@ -489,18 +508,27 @@ function YourGamesPanel() {
 
   async function removePlatform(platform: UserPlatform) {
     if (!data) return;
-    const next = {
-      ...data,
-      platforms: data.platforms.filter(
-        (item) => item.igdb_platform_id !== platform.igdb_platform_id,
-      ),
-    };
-    if (isDemo) query.setData(next);
+    const remove = () =>
+      setPlatforms((platforms) =>
+        platforms.filter(
+          (item) => item.igdb_platform_id !== platform.igdb_platform_id,
+        ),
+      );
+    const undo = () =>
+      setPlatforms((platforms) =>
+        [
+          ...platforms.filter(
+            (item) => item.igdb_platform_id !== platform.igdb_platform_id,
+          ),
+          platform,
+        ].sort((a, b) => a.name.localeCompare(b.name, "pt-BR")),
+      );
+    if (isDemo) remove();
     else
       await runOptimistic(
         "Removendo console…",
-        () => query.setData(next),
-        () => query.setData(data),
+        remove,
+        undo,
         () =>
           supabase
             .from("user_platforms")
@@ -542,7 +570,10 @@ function YourGamesPanel() {
                   placeholder="Buscar console"
                   className="h-11 min-w-0 flex-1 rounded-xl border border-white/10 bg-black/25 px-3 text-sm outline-none"
                 />
-                <button className="h-11 rounded-xl bg-violet-600 px-4 text-xs font-bold">
+                <button
+                  disabled={platformSearching || !platformQuery.trim()}
+                  className="h-11 rounded-xl bg-violet-600 px-4 text-xs font-bold disabled:opacity-50"
+                >
                   Buscar
                 </button>
               </form>
@@ -568,14 +599,21 @@ function YourGamesPanel() {
                   <Skeleton className="h-16 w-full" />
                 ) : platformError ? (
                   <p className="text-sm text-red-300">{platformError}</p>
+                ) : platformSearchedTerm && !platformResults.length ? (
+                  <p className="text-sm text-zinc-500">
+                    Nenhum console encontrado para “{platformSearchedTerm}”.
+                  </p>
                 ) : (
                   platformResults.map((platform) => (
                     <button
                       key={platform.igdb_platform_id}
-                      disabled={data?.platforms.some(
-                        (item) =>
-                          item.igdb_platform_id === platform.igdb_platform_id,
-                      )}
+                      disabled={
+                        !data ||
+                        data.platforms.some(
+                          (item) =>
+                            item.igdb_platform_id === platform.igdb_platform_id,
+                        )
+                      }
                       onClick={() => void addPlatform(platform)}
                       className="flex w-full items-center justify-between rounded-xl bg-white/[.035] p-3 text-left text-sm font-bold disabled:text-emerald-400"
                     >
@@ -611,15 +649,29 @@ function YourGamesPanel() {
                   placeholder="Nome do jogo"
                   className="h-11 min-w-0 flex-1 rounded-xl border border-white/10 bg-black/25 px-3 text-sm outline-none"
                 />
-                <button className="h-11 rounded-xl bg-violet-600 px-4 text-xs font-bold">
+                <button
+                  disabled={searching || !searchQuery.trim()}
+                  className="h-11 rounded-xl bg-violet-600 px-4 text-xs font-bold disabled:opacity-50"
+                >
                   Buscar
                 </button>
               </form>
               <div className="max-h-[60dvh] space-y-2 overflow-y-auto p-4">
+                {!data && (
+                  <p className="text-xs text-zinc-500">
+                    {query.error
+                      ? "Sua biblioteca não carregou. Feche esta janela e tente novamente."
+                      : "Carregando sua biblioteca…"}
+                  </p>
+                )}
                 {searching ? (
                   <ListSkeleton count={3} />
                 ) : searchError ? (
                   <p className="text-sm text-red-300">{searchError}</p>
+                ) : searchedTerm && !results.length ? (
+                  <p className="text-sm text-zinc-500">
+                    Nenhum jogo encontrado para “{searchedTerm}”.
+                  </p>
                 ) : (
                   results.map((game) => {
                     const added = data?.library.some(
@@ -631,7 +683,7 @@ function YourGamesPanel() {
                         game={game}
                         action={
                           <button
-                            disabled={added}
+                            disabled={added || !data}
                             onClick={() => void addToMyGames(game)}
                             className="rounded-lg bg-violet-500/15 px-3 py-2 text-[10px] font-bold text-violet-300 disabled:text-emerald-300"
                           >
@@ -748,6 +800,28 @@ function YourGamesPanel() {
 
       {query.isInitialLoading ? (
         <ListSkeleton count={6} />
+      ) : query.error && !data ? (
+        <div className="grid min-h-60 place-items-center rounded-3xl border border-dashed border-red-400/15 p-8 text-center">
+          <div>
+            <p className="text-sm font-bold text-zinc-300">
+              Não foi possível carregar seus jogos.
+            </p>
+            <p className="mt-1 text-xs text-zinc-500">
+              {userErrorMessage(
+                query.error,
+                "Sua biblioteca continua salva. Tente novamente.",
+              )}
+            </p>
+            <button
+              type="button"
+              onClick={() => void query.refresh()}
+              disabled={query.isRefreshing}
+              className="mt-4 rounded-xl bg-white/10 px-4 py-2 text-xs font-bold text-zinc-200 transition hover:bg-white/15 disabled:opacity-50"
+            >
+              {query.isRefreshing ? "Tentando…" : "Tentar novamente"}
+            </button>
+          </div>
+        </div>
       ) : visible.length ? (
         <div ref={listParent} className="space-y-5">
           {groups.map((group) => (

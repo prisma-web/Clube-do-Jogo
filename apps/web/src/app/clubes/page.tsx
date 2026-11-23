@@ -5,8 +5,22 @@ import { useRouter } from "next/navigation";
 import { useClub } from "@/components/club-provider";
 import { useApp } from "@/components/app-provider";
 import { createClient } from "@/lib/supabase/client";
+import { clubErrorMessage } from "@/lib/club-errors";
+
+/** URL slug: ASCII letters and digits from the name, or a neutral base for other scripts. */
+function clubSlug(name: string) {
+  const base = name
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "")
+    .slice(0, 45)
+    .replace(/-$/, "");
+  return `${base.length >= 3 ? base : "clube"}-${crypto.randomUUID().slice(0, 8)}`;
+}
 export default function ClubsPage() {
-  const { clubs, refresh,error:loadError,loading } = useClub();
+  const { clubs, refresh, error: loadError, loading } = useClub();
   const { isDemo } = useApp();
   const router = useRouter();
   const [name, setName] = useState("");
@@ -14,6 +28,11 @@ export default function ClubsPage() {
   const [error, setError] = useState("");
   async function create(e: React.FormEvent) {
     e.preventDefault();
+    const clubName = name.trim().replace(/\s+/g, " ");
+    if (clubName.length < 2) {
+      setError("O nome do clube precisa ter pelo menos 2 caracteres.");
+      return;
+    }
     setBusy(true);
     setError("");
     try {
@@ -21,22 +40,17 @@ export default function ClubsPage() {
         throw new Error(
           "Configure o ambiente de autenticação local para criar clubes.",
         );
-      const slug =
-        name
-          .normalize("NFD")
-          .replace(/[\u0300-\u036f]/g, "")
-          .toLowerCase()
-          .replace(/[^a-z0-9]+/g, "-")
-          .replace(/^-|-$/g, "")
-          .slice(0, 45) +
-        "-" +
-        crypto.randomUUID().slice(0, 8);
       const { data, error } = await createClient().rpc("create_club", {
-        club_name: name,
-        club_slug: slug,
+        club_name: clubName,
+        club_slug: clubSlug(clubName),
       });
       if (error)
-        throw new Error("Não foi possível criar o clube. Tente novamente.");
+        throw new Error(
+          clubErrorMessage(
+            error,
+            "Não foi possível criar o clube. Tente novamente.",
+          ),
+        );
       refresh();
       router.push(`/c/${data.slug}/jogo-do-mes`);
     } catch (e) {
@@ -51,9 +65,28 @@ export default function ClubsPage() {
       <p className="mt-2 text-zinc-400">
         Jogue com grupos diferentes. Sua biblioteca continua sendo sua.
       </p>
-      {loading&&<p role="status" className="mt-4">Carregando clubes…</p>}
-      {loadError&&<div role="alert" className="mt-4"><p>{loadError}</p><button onClick={refresh} className="mt-2 rounded-lg border border-white/20 px-4 py-3">Tentar novamente</button></div>}
-      {!loading&&!loadError&&!clubs.length&&<p className="mt-6">Crie seu primeiro clube abaixo ou abra o convite de um amigo. Você também pode usar Meus Jogos sem entrar em um clube.</p>}
+      {loading && (
+        <p role="status" className="mt-4">
+          Carregando clubes…
+        </p>
+      )}
+      {loadError && (
+        <div role="alert" className="mt-4">
+          <p>{loadError}</p>
+          <button
+            onClick={refresh}
+            className="mt-2 rounded-lg border border-white/20 px-4 py-3"
+          >
+            Tentar novamente
+          </button>
+        </div>
+      )}
+      {!loading && !loadError && !clubs.length && (
+        <p className="mt-6">
+          Crie seu primeiro clube abaixo ou abra o convite de um amigo. Você
+          também pode usar Meus Jogos sem entrar em um clube.
+        </p>
+      )}
       <ul className="mt-8 divide-y divide-white/10">
         {clubs.map((club) => (
           <li

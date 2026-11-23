@@ -9,6 +9,7 @@ import {
   isClubManager,
   resolvePushClub,
 } from "@/lib/push";
+import { requestUserId } from "@/lib/request-user";
 
 type RequestBody = { clubId?: unknown; gameId?: unknown; month?: unknown };
 
@@ -20,9 +21,8 @@ type RequestBody = { clubId?: unknown; gameId?: unknown; month?: unknown };
  */
 export async function POST(request: Request) {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const userId = await requestUserId(supabase);
+  const user = userId ? { id: userId } : null;
   if (!user)
     return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
 

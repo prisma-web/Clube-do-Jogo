@@ -6,9 +6,11 @@ import type { NoteSyncMetadata } from '../../apps/web/src/lib/local-notes';
 import {
   NotesWriteError,
   classifyNotesWriteError,
+  forgetDeletedNote,
   noteFingerprint,
   resolveNoteConflict,
   syncNotes,
+  writeNote,
   type NotesLocalStore,
   type NotesRemoteStore,
   type NotesSyncContext,
@@ -61,6 +63,11 @@ class MemoryLocalStore implements NotesLocalStore {
   async saveMetadata(metadata: NoteSyncMetadata) {
     this.metadata.set(`${metadata.userId}:${metadata.noteId}`, copy(metadata));
   }
+
+  async forget(userId: string, noteId: string) {
+    this.notes.delete(`${userId}:${noteId}`);
+    this.metadata.delete(`${userId}:${noteId}`);
+  }
 }
 
 class MemoryRemoteStore implements NotesRemoteStore {
@@ -72,6 +79,7 @@ class MemoryRemoteStore implements NotesRemoteStore {
   writeError?: NotesWriteError;
   writesBeforeError = Infinity;
   failList = false;
+  failWrites?: Error;
 
   constructor(notes: LocalNote[] = []) {
     for (const note of notes) this.notes.set(note.id, copy(note));
@@ -98,6 +106,7 @@ class MemoryRemoteStore implements NotesRemoteStore {
   }
 
   private guardWrite() {
+    if (this.failWrites) throw this.failWrites;
     if (!this.writeError) return;
     if (this.writesBeforeError > 0) {
       this.writesBeforeError -= 1;
@@ -375,6 +384,13 @@ test('classifica recusas do guard_personal_payload', () => {
   expect((image as NotesWriteError).kind).toBe('rejected');
   expect(classifyNotesWriteError({ code: '23505', message: 'duplicate key' })).not.toBeInstanceOf(NotesWriteError);
   expect(classifyNotesWriteError({ code: '42501', message: 'row-level security' })).not.toBeInstanceOf(NotesWriteError);
+  const tooLong = classifyNotesWriteError({
+    code: '23514',
+    message: 'new row for relation "game_notes" violates check constraint "game_notes_body_check"',
+  });
+  expect(tooLong).toBeInstanceOf(NotesWriteError);
+  expect(tooLong.message).toBe('A anotação pode ter até 10.000 caracteres.');
+  expect(classifyNotesWriteError({ code: '22001', message: 'value too long for type' }).message).not.toMatch(/value too long/);
 });
 
 test('para de escrever após o limite de taxa e deixa o restante pendente', async () => {
@@ -418,4 +434,161 @@ test('não reenvia uma versão recusada até a nota mudar ou o usuário pedir', 
   const manual = await syncNotes(context, { local, remote, now: fixedNow }, { retryRejected: true });
   expect(manual.summary.synced).toBe(1);
   expect(remote.insertCalls.get(note.id)).toBe(2);
+});
+
+test('grava nota nova localmente antes do servidor e a mantém pendente quando a rede falha', async () => {
+  const local = new MemoryLocalStore();
+  const remote = new MemoryRemoteStore();
+  const note = makeNote('offline-write', { imageDataUrl: 'data:image/png;base64,b2ZmbGluZQ==' });
+  remote.failWrites = new Error('Failed to fetch');
+
+  const offline = await writeNote(context, note, undefined, { local, remote, now: fixedNow });
+
+  expect(offline).toEqual({ status: 'pending', error: 'Failed to fetch' });
+  expect(await local.listNotes(context)).toEqual([note]);
+  expect((await local.getMetadata(context.userId, note.id))?.state).toBe('pending');
+  expect(remote.notes.size).toBe(0);
+
+  remote.failWrites = undefined;
+  const online = await syncNotes(context, { local, remote, now: fixedNow });
+  expect(online.summary).toMatchObject({ synced: 1, pending: 0, errors: 0 });
+  expect(remote.notes.get(note.id)).toEqual(note);
+});
+
+test('edição usa compare-and-set contra a versão confirmada e vira conflito se o servidor mudou', async () => {
+  const baseline = makeNote('cas-edit');
+  const local = new MemoryLocalStore([baseline]);
+  const remote = new MemoryRemoteStore([baseline]);
+  await syncNotes(context, { local, remote, now: fixedNow });
+
+  const edit = { ...baseline, body: 'editada aqui', updatedAt: '2026-09-11T10:00:00.000Z' };
+  expect(await writeNote(context, edit, baseline, { local, remote, now: fixedNow })).toEqual({ status: 'synced' });
+  expect(remote.notes.get(baseline.id)).toEqual(edit);
+  expect((await local.getMetadata(context.userId, baseline.id))?.baselineHash).toBe(noteFingerprint(edit));
+
+  const elsewhere = { ...edit, body: 'editada no celular', updatedAt: '2026-09-12T10:00:00.000Z' };
+  remote.notes.set(baseline.id, elsewhere);
+  const mine = { ...edit, body: 'editada de novo aqui', updatedAt: '2026-09-13T10:00:00.000Z' };
+  expect(await writeNote(context, mine, edit, { local, remote, now: fixedNow })).toEqual({ status: 'conflict' });
+  expect(remote.notes.get(baseline.id)).toEqual(elsewhere);
+  expect((await local.listNotes(context))[0]).toEqual(mine);
+
+  const review = await syncNotes(context, { local, remote, now: fixedNow });
+  expect(review.conflicts[0]).toMatchObject({ kind: 'both-changed', local: mine, remote: elsewhere });
+});
+
+test('edição offline de nota pendente é enviada como inserção, não como update', async () => {
+  const local = new MemoryLocalStore();
+  const remote = new MemoryRemoteStore();
+  const draft = makeNote('offline-then-edit');
+  remote.failWrites = new Error('Failed to fetch');
+  await writeNote(context, draft, undefined, { local, remote, now: fixedNow });
+  remote.failWrites = undefined;
+
+  const edited = { ...draft, body: 'corrigida', updatedAt: '2026-09-02T10:00:00.000Z' };
+  expect(await writeNote(context, edited, draft, { local, remote, now: fixedNow })).toEqual({ status: 'synced' });
+  expect(remote.updateCalls.get(draft.id)).toBeUndefined();
+  expect(remote.notes.get(draft.id)).toEqual(edited);
+});
+
+test('recusa permanente desfaz a gravação local e é repassada', async () => {
+  const baseline = makeNote('rejected-write');
+  const local = new MemoryLocalStore([baseline]);
+  const remote = new MemoryRemoteStore([baseline]);
+  await syncNotes(context, { local, remote, now: fixedNow });
+  const before = await local.getMetadata(context.userId, baseline.id);
+  remote.writeError = new NotesWriteError('rejected', 'longa demais');
+  remote.writesBeforeError = 0;
+
+  const edit = { ...baseline, body: 'x'.repeat(20), updatedAt: '2026-09-11T10:00:00.000Z' };
+  await expect(writeNote(context, edit, baseline, { local, remote, now: fixedNow })).rejects.toThrow('longa demais');
+  expect(await local.listNotes(context)).toEqual([baseline]);
+  expect(await local.getMetadata(context.userId, baseline.id)).toEqual(before);
+
+  const fresh = makeNote('rejected-new');
+  await expect(writeNote(context, fresh, undefined, { local, remote, now: fixedNow })).rejects.toThrow('longa demais');
+  expect((await local.listNotes(context)).map(note => note.id)).toEqual([baseline.id]);
+  expect(await local.getMetadata(context.userId, fresh.id)).toBeUndefined();
+});
+
+test('exclusão confirmada pelo usuário remove a nota e os metadados deste dispositivo', async () => {
+  const note = makeNote('deleted-here', { body: 'segredo' });
+  const local = new MemoryLocalStore([note]);
+  const remote = new MemoryRemoteStore([note]);
+  await syncNotes(context, { local, remote, now: fixedNow });
+  remote.notes.delete(note.id);
+
+  await forgetDeletedNote(context, note.id, local);
+
+  expect(await local.listNotes(context)).toEqual([]);
+  expect(await local.getMetadata(context.userId, note.id)).toBeUndefined();
+  const next = await syncNotes(context, { local, remote, now: fixedNow });
+  expect(next.summary.total).toBe(0);
+});
+
+test('IndexedDB: exportação omite exclusões aceitas; esquecer e limpar removem nota e metadados juntos', async ({ page }) => {
+  await page.route('http://notes.test/', route => route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>notes</title>' }));
+  await page.goto('http://notes.test/');
+  const bundle = await build({
+    entryPoints: [path.resolve(process.cwd(), 'apps/web/src/lib/local-notes.ts')],
+    bundle: true,
+    platform: 'browser',
+    format: 'iife',
+    globalName: 'LocalNotesTest',
+    write: false,
+  });
+  await page.addScriptTag({ content: bundle.outputFiles[0].text });
+  const notes = {
+    kept: makeNote('kept'),
+    accepted: makeNote('accepted-deletion'),
+    forgotten: makeNote('forgotten'),
+    synced: makeNote('synced'),
+    pending: makeNote('pending'),
+    other: makeNote('other-user', { userId: 'user-b' }),
+  };
+
+  const result = await page.evaluate(async ({ notes, userId }) => {
+    type Api = {
+      saveNote(note: LocalNote): Promise<void>;
+      saveNoteSyncMetadata(metadata: NoteSyncMetadata): Promise<void>;
+      exportLocalNotes(userId: string): Promise<LocalNote[]>;
+      forgetLocalNote(userId: string, noteId: string): Promise<void>;
+      getNoteSyncMetadata(userId: string, noteId: string): Promise<NoteSyncMetadata | undefined>;
+      pruneLocalNotes(userId: string, shouldRemove: (note: LocalNote, metadata?: NoteSyncMetadata) => boolean): Promise<{ removed: number; kept: Array<NoteSyncMetadata | undefined> }>;
+      loadNotes(userId: string, gameId: string): Promise<LocalNote[]>;
+    };
+    const api = (globalThis as unknown as { LocalNotesTest: Api }).LocalNotesTest;
+    await new Promise<void>((resolve, reject) => {
+      const request = indexedDB.deleteDatabase('clube-do-jogo-local');
+      request.onsuccess = () => resolve();
+      request.onerror = () => reject(request.error);
+    });
+    for (const note of Object.values(notes)) await api.saveNote(note);
+    const meta = (note: LocalNote, state: NoteSyncMetadata['state']) =>
+      api.saveNoteSyncMetadata({ noteId: note.id, userId: note.userId, gameId: note.gameId, state });
+    await meta(notes.accepted, 'accepted-remote-deletion');
+    await meta(notes.forgotten, 'synced');
+    await meta(notes.synced, 'synced');
+    await meta(notes.pending, 'pending');
+    await meta(notes.other, 'synced');
+
+    const exported = (await api.exportLocalNotes(userId)).map(note => note.id).sort();
+    await api.forgetLocalNote(userId, notes.forgotten.id);
+    await api.forgetLocalNote(userId, notes.other.id);
+    const forgottenMetadata = await api.getNoteSyncMetadata(userId, notes.forgotten.id);
+    const pruned = await api.pruneLocalNotes(userId, (_note, metadata) => metadata?.state === 'synced');
+    return {
+      exported,
+      forgottenMetadata: forgottenMetadata ?? null,
+      pruned: { removed: pruned.removed, kept: pruned.kept.map(item => item?.state ?? 'none').sort() },
+      remaining: (await api.loadNotes(userId, notes.kept.gameId)).map(note => note.id).sort(),
+      otherUser: (await api.loadNotes('user-b', notes.other.gameId)).map(note => note.id),
+    };
+  }, { notes, userId: context.userId });
+
+  expect(result.exported).toEqual(['forgotten', 'kept', 'pending', 'synced']);
+  expect(result.forgottenMetadata).toBeNull();
+  expect(result.pruned).toEqual({ removed: 1, kept: ['accepted-remote-deletion', 'none', 'pending'] });
+  expect(result.remaining).toEqual(['accepted-deletion', 'kept', 'pending']);
+  expect(result.otherUser).toEqual(['other-user']);
 });
