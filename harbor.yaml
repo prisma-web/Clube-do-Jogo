@@ -53,6 +53,9 @@ environments:
           - type: http
             url: http://127.0.0.1:54381/auth/v1/health
             timeoutMs: 5000
+        links:
+          - label: Caixa de e-mails local (Mailpit)
+            url: http://127.0.0.1:54384
       web:
         label: Clube do Jogo · Next.js
         adapter: command

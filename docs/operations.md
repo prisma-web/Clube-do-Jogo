@@ -106,3 +106,27 @@ o PostgreSQL do catálogo usam loopback. Não copie chaves locais compartilhadas
   mensagens locais de confirmação, recuperação e reautenticação sem envio a destinatários externos.
 
 </details>
+
+## Autenticação por e-mail (Supabase de produção)
+
+Sintoma conhecido: ao criar conta, o link do e-mail leva a `localhost`, ou o e-mail nunca chega.
+Três configurações no painel do Supabase resolvem — todas em **Authentication**:
+
+1. **URL Configuration → Site URL**: a origem pública do app (ex.: `https://<dominio>`), nunca
+   `http://localhost:3000`. É o destino usado quando o redirect pedido não é permitido e é o
+   `{{ .SiteURL }}` dos modelos de e-mail.
+2. **URL Configuration → Redirect URLs**: `https://<dominio>/auth/callback**` e
+   `https://<dominio>/auth/confirm**` (e as URLs de preview, se houver). Sem isso o Supabase
+   ignora o `emailRedirectTo` do app e cai na Site URL.
+3. **SMTP Settings**: um provedor próprio (Resend, Postmark, SES…). O SMTP embutido do Supabase só
+   entrega para membros da equipe do projeto e tem limite de poucos e-mails por hora; para os
+   demais endereços o cadastro diz "enviamos um link", mas nada chega.
+4. **Email Templates**: use os modelos de `infra/local-supabase/supabase/templates/` (links
+   `{{ .SiteURL }}/auth/confirm?token_hash=…`), que funcionam quando o link é aberto em outro
+   aparelho ou navegador.
+
+O app também exige `NEXT_PUBLIC_SITE_URL` HTTPS público no build de produção e recusa origens
+locais (`lib/site-url.ts`). Quando o e-mail já tem conta, a tela de cadastro agora orienta a
+entrar ou recuperar a senha em vez de dizer que enviou um link (o Supabase não envia nada nesse
+caso). No ambiente local, cadastros entram direto e os demais e-mails ficam no Mailpit
+(`http://127.0.0.1:54384`).

@@ -162,7 +162,7 @@ export function AuthScreen({ loading = false }: { loading?: boolean }) {
         if (authError) throw authError;
         window.location.assign(loginReturnPath(window.location));
       } else {
-        const { error: authError } = await supabase.auth.signUp({
+        const { data, error: authError } = await supabase.auth.signUp({
           email,
           password,
           options: {
@@ -172,8 +172,23 @@ export function AuthScreen({ loading = false }: { loading?: boolean }) {
           },
         });
         if (authError) throw authError;
+        // Projects without e-mail confirmation return a session right away: go straight in.
+        if (data.session) {
+          window.location.assign(loginReturnPath(window.location));
+          return;
+        }
+        // For an address that already has an account, Supabase answers with a user that has
+        // no identities and sends no e-mail (it does not reveal which addresses exist).
+        if (data.user && data.user.identities?.length === 0) {
+          setMode("login");
+          setMessage(
+            "Este e-mail já tem uma conta. Entre com sua senha ou use “Esqueci minha senha”.",
+          );
+          return;
+        }
+        setUnconfirmedEmail(email);
         setMessage(
-          "Cadastro feito! Abra o link que enviamos para o seu e-mail.",
+          `Enviamos um link de confirmação para ${email}. Abra-o neste ou em outro aparelho para ativar sua conta.`,
         );
       }
     } catch (authError) {
@@ -253,7 +268,7 @@ export function AuthScreen({ loading = false }: { loading?: boolean }) {
                   type="button"
                   disabled={submitting || captchaPending}
                   onClick={() => void resendConfirmation()}
-                  className="mt-1.5 block font-bold text-red-200 underline underline-offset-2 disabled:opacity-50"
+                  className="mt-1.5 block font-bold text-current underline underline-offset-2 disabled:opacity-50"
                 >
                   Reenviar link de confirmação
                 </button>
