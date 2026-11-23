@@ -11,6 +11,7 @@ import {
   hostOf,
   percent,
   portrait,
+  synopsisCoverage,
   type Decision,
   type RawGame,
   type StudioRow,
@@ -332,9 +333,15 @@ export async function dashboardData() {
     { key: "synopsis", label: "Sinopse", value: count(rows, (r) => r.language !== "none"), gap: "missing_synopsis" },
     {
       key: "ptbr",
-      label: "Sinopse em pt-BR (heurística)",
+      label: "App exibe sinopse em pt-BR",
       value: count(rows, (r) => r.language === "pt"),
       gap: "synopsis_not_ptbr",
+    },
+    {
+      key: "en",
+      label: "Sinopse em inglês (qualquer estado)",
+      value: count(rows, (r) => r.synopses.en !== null && r.synopses.en !== "rejected"),
+      gap: "synopsis_en_missing",
     },
     { key: "screenshots", label: "5 screenshots", value: count(rows, (r) => r.galleryCount >= 5), gap: "gallery_below_five" },
     { key: "trailer", label: "Trailer", value: count(rows, (r) => r.hasTrailer), gap: "missing_trailer" },
@@ -389,6 +396,7 @@ export async function dashboardData() {
         ),
       ),
     },
+    synopses: synopsisCoverage(games),
     pilots: await readPilots(),
   };
 }

@@ -119,16 +119,48 @@ export function createSnapshotReader(directory: string) {
   };
 }
 
+const plainRecord = (value: unknown): value is RecordValue =>
+  Boolean(value) && typeof value === "object" && !Array.isArray(value);
+const synopsisText = (entry: unknown) =>
+  plainRecord(entry) && typeof entry.text === "string" && entry.text.trim()
+    ? entry.text
+    : "";
+
+/**
+ * Synopsis the app shows. Same rule as scripts/catalog-mvp/synopses.mjs displaySynopsis:
+ * the pt-BR text once a reviewer approved it, otherwise the original-language text the
+ * collector took from its source (unless rejected). Snapshots without `synopses` keep
+ * showing `description` unchanged.
+ */
+export function fileCatalogDescription(
+  record: FileCatalogSnapshot["games"][number],
+): string {
+  const synopses = record.synopses;
+  if (!plainRecord(synopses) || !plainRecord(synopses.languages))
+    return typeof record.description === "string" ? record.description : "";
+  const languages = synopses.languages;
+  const pt = languages["pt-BR"];
+  if (plainRecord(pt) && pt.status === "approved" && synopsisText(pt))
+    return synopsisText(pt);
+  const original =
+    synopses.original === "pt-BR" || synopses.original === "en"
+      ? languages[synopses.original]
+      : undefined;
+  return plainRecord(original) && original.status !== "rejected"
+    ? synopsisText(original)
+    : "";
+}
+
 function projectRecord(
   record: FileCatalogSnapshot["games"][number],
 ): CatalogGame | null {
+  const description = fileCatalogDescription(record);
   // Filling the four minimum fields is not equivalent to accepting a pending review.
   if (
     record.readiness !== "ready" ||
     typeof record.title !== "string" ||
     !record.title.trim() ||
-    typeof record.description !== "string" ||
-    !record.description.trim() ||
+    !description.trim() ||
     !strings(record.platforms).length ||
     typeof record.image_url !== "string" ||
     !record.image_url
@@ -138,7 +170,7 @@ function projectRecord(
     id: record.id,
     title: record.title,
     aliases: strings(record.aliases),
-    description: record.description,
+    description,
     release_year: numberOrNull(record.release_year),
     duration_hours: numberOrNull(record.duration_hours),
     average_rating: numberOrNull(record.average_rating),

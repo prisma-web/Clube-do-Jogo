@@ -80,10 +80,27 @@ function Marks({ row }: { row: StudioRow }) {
     <span className={styles.marks}>
       <span
         className={tone(row.language === "pt")}
-        title="Idioma da sinopse (heurística)"
+        title="Idioma da sinopse exibida no app"
       >
         Sinopse {languageLabels[row.language]}
       </span>
+      {row.synopses["pt-BR"] === "draft" && (
+        <span className={tone(false)} title="Sinopse pt-BR gerada aguardando revisão">
+          pt-BR rascunho
+        </span>
+      )}
+      {row.language !== "none" && (
+        <span
+          className={tone(row.synopses.en !== null && row.synopses.en !== "rejected")}
+          title="Sinopse em inglês"
+        >
+          {row.synopses.en === null || row.synopses.en === "rejected"
+            ? "Sem EN"
+            : row.synopses.en === "draft"
+              ? "EN rascunho"
+              : "EN"}
+        </span>
+      )}
       <span className={tone(row.galleryCount >= 5)} title="Screenshots">
         {row.galleryCount}/5
       </span>

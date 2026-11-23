@@ -76,7 +76,7 @@ environments:
           - label: Entrar no clube local
             url: http://127.0.0.1:43122/entrar
   mvp:
-    label: Catálogo · Estúdio local — painel, filtros e revisão por jogo (somente leitura, sem LLM)
+    label: Catálogo · Estúdio local — painel, filtros, revisão por jogo e aprovação de sinopses
     mode: development
     components:
       web:

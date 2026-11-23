@@ -33,6 +33,12 @@ import {
   wikipediaArticleMatches,
   wikipediaImageUsable,
 } from "./policy.mjs";
+import {
+  migrateGame,
+  setCollectedSynopsis,
+  rejectCollectedSynopsis,
+  sourceSynopsisText,
+} from "./synopses.mjs";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const dir = resolve(
   process.env.CATALOG_LOCAL_DIR || resolve(root, ".local/catalog-mvp"),
@@ -111,6 +117,8 @@ process.on("SIGTERM", () => {
 sharp.concurrency(1);
 sharp.cache(false);
 async function save() {
+  // Bilingual synopses: any game that gained a legacy description is migrated (idempotent).
+  for (const g of state.games) migrateGame(g);
   state.stats = {
     total: state.games.length,
     ready: state.games.filter((g) => g.readiness === "ready").length,
@@ -393,11 +401,12 @@ try {
     if (g.description) {
       (g.provenance.rejectedSynopses ||= []).push({
         ...g.provenance.synopsis,
-        text: g.description,
+        text: sourceSynopsisText(g),
         reason: arg("--reject-synopsis"),
         rejectedAt: new Date().toISOString(),
       });
-      g.description = null;
+      // The entry stays in g.synopses with status "rejected"; description becomes "".
+      rejectCollectedSynopsis(g, arg("--reject-synopsis"));
       g.revision = (Number(g.revision) || 1) + 1;
       delete g.provenance.synopsis;
       g.readiness = readiness(g);
@@ -451,10 +460,7 @@ try {
           importedFrom: source,
         };
       }
-      if (p.synopsis?.text) {
-        g.description = p.synopsis.text;
-        g.provenance.synopsis = p.synopsis;
-      }
+      if (p.synopsis?.text) setCollectedSynopsis(g, p.synopsis.text, p.synopsis);
       if (p.trailer?.url) {
         g.trailer_url = p.trailer.url;
         g.provenance.trailer = {
@@ -835,11 +841,10 @@ try {
                   (s) => s.source === source,
                 )
               ) {
-                g.description = clean(data.short_description);
-                g.provenance.synopsis = {
+                setCollectedSynopsis(g, clean(data.short_description), {
                   source,
                   method: "Descrição curta da loja Steam, sem reescrita",
-                };
+                });
               }
             } catch (err) {
               g.issues.push(err.message);
@@ -906,11 +911,10 @@ try {
                   (s) => s.source === r.url,
                 )
               ) {
-                g.description = synopsis;
-                g.provenance.synopsis = {
+                setCollectedSynopsis(g, synopsis, {
                   source: r.url,
                   method: "Resumo da página oficial; sem reescrita",
-                };
+                });
               }
               if (
                 covers.length > beforeCandidates ||
@@ -1003,14 +1007,13 @@ try {
                   (s) => s.source === article,
                 )
               ) {
-                g.description = clean(page.extract).slice(0, 3500);
-                g.provenance.synopsis = {
+                setCollectedSynopsis(g, clean(page.extract).slice(0, 3500), {
                   source: article,
                   method: "Extrato introdutório da Wikipédia; sem reescrita",
                   license: "CC BY-SA 4.0",
                   attribution: "Wikipedia contributors",
                   history: article + "?action=history",
-                };
+                });
               }
               if (
                 !g.image_url &&

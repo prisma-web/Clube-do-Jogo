@@ -51,6 +51,47 @@ export type LlmApplication = {
   issues?: string[];
   reviewer?: Reviewer;
 };
+export type SynopsisLanguageCode = "pt-BR" | "en";
+export const SYNOPSIS_LANGUAGES: SynopsisLanguageCode[] = ["pt-BR", "en"];
+/** One language of `game.synopses` (scripts/catalog-mvp/synopses.mjs documents the model). */
+export type SynopsisEntry = {
+  text?: string;
+  language?: SynopsisLanguageCode;
+  kind?: "verbatim_extract" | "original_rewrite";
+  status?: "draft" | "approved" | "rejected";
+  approvedBy?: string;
+  source?: {
+    url?: string;
+    license?: string;
+    attribution?: string;
+    history?: string;
+    method?: string;
+  };
+  basedOn?: { language?: string; textSha256?: string };
+  llm?: {
+    provider?: string;
+    model?: string;
+    effort?: string;
+    runId?: string | null;
+    generatedAt?: string | null;
+    confidence?: string;
+    notes?: string;
+    words?: number;
+    trigramOverlap?: number;
+    flags?: string[];
+  };
+  detection?: { method?: string; result?: string; confidence?: string };
+  edited?: boolean;
+  editCheck?: { words?: number; trigramOverlap?: number };
+  review?: { by?: string; at?: string; note?: string };
+  createdAt?: string;
+  updatedAt?: string;
+};
+export type Synopses = {
+  schema?: number;
+  original?: SynopsisLanguageCode;
+  languages?: Partial<Record<SynopsisLanguageCode, SynopsisEntry>>;
+};
 export type RawGame = Json & {
   id: string;
   qid?: string;
@@ -69,6 +110,7 @@ export type RawGame = Json & {
   revision?: number;
   priority?: number;
   issues?: string[];
+  synopses?: Synopses;
   provenance?: Json & {
     wikidata?: string;
     cover?: CoverProvenance;
@@ -136,7 +178,9 @@ export const gapLabels: Record<string, string> = {
   trailer_identity_review: "Conferir jogo do trailer",
   trailer_playback_unverified: "Reprodução não testada",
   missing_synopsis: "Sem sinopse",
-  synopsis_not_ptbr: "Sinopse fora do pt-BR",
+  synopsis_not_ptbr: "App sem sinopse em pt-BR",
+  synopsis_ptbr_draft: "pt-BR aguardando revisão",
+  synopsis_en_missing: "Sem sinopse em inglês",
   missing_year: "Sem ano",
   missing_platforms: "Sem plataformas",
   missing_genres: "Sem gêneros",
@@ -150,6 +194,8 @@ export const filterGaps = [
   "missing_trailer",
   "missing_synopsis",
   "synopsis_not_ptbr",
+  "synopsis_ptbr_draft",
+  "synopsis_en_missing",
   "missing_year",
   "identity_or_edition_issue",
   "trailer_identity_review",
@@ -169,6 +215,53 @@ export const normalizeText = (text: string) =>
     .replace(/[̀-ͯ]/g, "")
     .toLocaleLowerCase("pt-BR");
 
+const plain = (value: unknown): value is Json =>
+  Boolean(value) && typeof value === "object" && !Array.isArray(value);
+const filled = (text: unknown): text is string =>
+  typeof text === "string" && text.trim().length > 0;
+const synopsisEntry = (game: RawGame, language: SynopsisLanguageCode) => {
+  const entry = game.synopses?.languages?.[language];
+  return plain(entry) ? entry : null;
+};
+const originalLanguage = (game: RawGame) =>
+  game.synopses?.original === "pt-BR" || game.synopses?.original === "en"
+    ? game.synopses.original
+    : null;
+export type DisplayedSynopsis = {
+  language: SynopsisLanguageCode | null;
+  text: string;
+  reason: "legacy" | "approved_pt_br" | "original" | "none";
+};
+/** Mirrors scripts/catalog-mvp/synopses.mjs displaySynopsis (approved pt-BR, else the original). */
+export function displaySynopsis(game: RawGame): DisplayedSynopsis {
+  if (!plain(game.synopses) || !plain(game.synopses.languages))
+    return {
+      language: null,
+      text: typeof game.description === "string" ? game.description : "",
+      reason: "legacy",
+    };
+  const pt = synopsisEntry(game, "pt-BR");
+  if (pt?.status === "approved" && filled(pt.text))
+    return {
+      language: "pt-BR",
+      text: pt.text,
+      reason: originalLanguage(game) === "pt-BR" ? "original" : "approved_pt_br",
+    };
+  const original = originalLanguage(game);
+  const entry = original && synopsisEntry(game, original);
+  if (entry && entry.status !== "rejected" && filled(entry.text))
+    return { language: original, text: entry.text, reason: "original" };
+  return { language: null, text: "", reason: "none" };
+}
+/** Mirrors synopses.mjs sourceSynopsisText: the collected original covered by review fingerprints. */
+export function sourceSynopsisText(game: RawGame) {
+  const original = originalLanguage(game);
+  const entry = original && synopsisEntry(game, original);
+  if (!entry) return game.description || "";
+  return entry.status === "rejected" ? "" : entry.text || "";
+}
+export { synopsisEntry, originalLanguage };
+
 /** Mirrors scripts/catalog-mvp/review.mjs reviewSnapshot/reviewFingerprint exactly. */
 export function reviewFingerprint(game: RawGame) {
   const snapshot = {
@@ -178,7 +271,7 @@ export function reviewFingerprint(game: RawGame) {
     aliases: game.aliases || [],
     platforms: game.platforms || [],
     releaseYear: game.release_year,
-    description: game.description || "",
+    description: sourceSynopsisText(game),
     cover: game.image_url || null,
     gallery: game.screenshot_urls || [],
     trailer: game.trailer_url || null,
@@ -223,8 +316,15 @@ export function synopsisLanguage(text: string | undefined): SynopsisLanguage {
 export const portrait = (cover?: CoverProvenance | null) =>
   Number(cover?.height) > Number(cover?.width) * 1.15;
 
+/** Language of the text the app shows: from `synopses` when present, else the heuristic. */
+export function displayedLanguage(game: RawGame): SynopsisLanguage {
+  const shown = displaySynopsis(game);
+  if (shown.reason === "legacy") return synopsisLanguage(shown.text);
+  return shown.language === "pt-BR" ? "pt" : shown.language === "en" ? "en" : "none";
+}
+
 /** Same reasons as review.mjs auditGame, minus the trailer-title scoring (merged from audit.json). */
-export function gameGaps(game: RawGame, language = synopsisLanguage(game.description)) {
+export function gameGaps(game: RawGame, language = displayedLanguage(game)) {
   const gaps: string[] = [];
   const cover = game.provenance?.cover;
   const trailer = game.provenance?.trailer;
@@ -245,6 +345,9 @@ export function gameGaps(game: RawGame, language = synopsisLanguage(game.descrip
   }
   if (language === "none") gaps.push("missing_synopsis");
   else if (language !== "pt") gaps.push("synopsis_not_ptbr");
+  if (synopsisEntry(game, "pt-BR")?.status === "draft") gaps.push("synopsis_ptbr_draft");
+  if (language !== "none" && game.synopses && !synopsisEntry(game, "en"))
+    gaps.push("synopsis_en_missing");
   if (!game.release_year) gaps.push("missing_year");
   if (!strings(game.platforms).length) gaps.push("missing_platforms");
   if (!strings(game.genres).length) gaps.push("missing_genres");
@@ -328,6 +431,8 @@ export type StudioRow = {
   hasCover: boolean;
   hasTrailer: boolean;
   language: SynopsisLanguage;
+  /** Status per language in `synopses` ("original" for the collected text), null when absent. */
+  synopses: Record<SynopsisLanguageCode, string | null>;
   gaps: string[];
   llm: DecisionState | null;
   revision: number;
@@ -341,8 +446,15 @@ export function buildRow(
   auditReasons: string[] = [],
 ): StudioRow {
   const fingerprint = reviewFingerprint(game);
-  const language = synopsisLanguage(game.description);
+  const language = displayedLanguage(game);
   const gaps = gameGaps(game, language);
+  const original = originalLanguage(game);
+  const status = (code: SynopsisLanguageCode) =>
+    code === original
+      ? synopsisEntry(game, code)?.status === "rejected"
+        ? "rejected"
+        : "original"
+      : synopsisEntry(game, code)?.status || null;
   for (const reason of auditReasons)
     if (reason === "trailer_identity_review" && !gaps.includes(reason))
       gaps.push(reason);
@@ -363,6 +475,7 @@ export function buildRow(
     hasCover: Boolean(game.image_url),
     hasTrailer: Boolean(game.trailer_url),
     language,
+    synopses: { "pt-BR": status("pt-BR"), en: status("en") },
     gaps,
     llm: decisionState(game, history, fingerprint),
     revision: Number(game.revision || 0),
@@ -436,6 +549,66 @@ export function filterHref(
     if (value && !(key === "page" && value === 1)) query.set(key, String(value));
   const text = query.toString();
   return text ? `${base}?${text}` : base;
+}
+
+export type LanguageCoverage = {
+  total: number;
+  collected: number;
+  approvedRewrite: number;
+  draft: number;
+  rejected: number;
+  missing: number;
+  flagged: number;
+};
+/** Mirrors scripts/catalog-mvp/synopses.mjs coverage() (per-language counts for the dashboard). */
+export function synopsisCoverage(games: RawGame[]) {
+  const blank = (): LanguageCoverage => ({
+    total: 0,
+    collected: 0,
+    approvedRewrite: 0,
+    draft: 0,
+    rejected: 0,
+    missing: 0,
+    flagged: 0,
+  });
+  const result = {
+    games: games.length,
+    withSynopsis: 0,
+    legacy: 0,
+    display: { "pt-BR": 0, en: 0, none: 0 } as Record<SynopsisLanguageCode | "none", number>,
+    original: { "pt-BR": 0, en: 0 } as Record<SynopsisLanguageCode, number>,
+    lowConfidenceDetection: 0,
+    languages: { "pt-BR": blank(), en: blank() } as Record<SynopsisLanguageCode, LanguageCoverage>,
+  };
+  for (const game of games) {
+    const display = displaySynopsis(game);
+    if (!plain(game.synopses)) {
+      if (filled(game.description)) result.legacy++;
+      result.display.none += filled(game.description) ? 0 : 1;
+      continue;
+    }
+    result.withSynopsis++;
+    result.display[display.language || "none"]++;
+    const original = originalLanguage(game);
+    if (original) result.original[original]++;
+    if (original && synopsisEntry(game, original)?.detection?.confidence === "low")
+      result.lowConfidenceDetection++;
+    for (const language of SYNOPSIS_LANGUAGES) {
+      const entry = synopsisEntry(game, language);
+      const bucket = result.languages[language];
+      if (!entry) {
+        bucket.missing++;
+        continue;
+      }
+      bucket.total++;
+      if (language === original)
+        bucket[entry.status === "rejected" ? "rejected" : "collected"]++;
+      else if (entry.status === "approved") bucket.approvedRewrite++;
+      else if (entry.status === "draft" || entry.status === "rejected") bucket[entry.status]++;
+      if (entry.llm?.flags?.length && entry.status === "draft") bucket.flagged++;
+    }
+  }
+  return result;
 }
 
 export const percent = (part: number, total: number) =>

@@ -15,7 +15,11 @@ export async function proxy(request: NextRequest) {
       return new NextResponse(null, { status: 404 });
     if (!["127.0.0.1", "localhost", "[::1]"].includes(request.nextUrl.hostname))
       return new NextResponse(null, { status: 404 });
-    if (!["GET", "HEAD", "OPTIONS"].includes(request.method))
+    // The studio's only write: synopsis review, re-checked (same-origin JSON) by the route.
+    const synopsisReview =
+      request.method === "POST" &&
+      /^\/api\/local-catalog\/[a-f0-9-]{36}\/synopsis$/i.test(request.nextUrl.pathname);
+    if (!synopsisReview && !["GET", "HEAD", "OPTIONS"].includes(request.method))
       return NextResponse.json(
         { error: "Este teste usa apenas dados locais no navegador." },
         { status: 405 },

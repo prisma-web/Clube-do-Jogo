@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import styles from "./studio.module.css";
@@ -5,18 +6,25 @@ import { readPilots, readStudio } from "./studio-data";
 import {
   contactSheetUrl,
   decisionLabels,
+  displaySynopsis,
   filterHref,
   filterRows,
   gapLabels,
   hostOf,
   minorGaps,
+  originalLanguage,
   portableSource,
+  SYNOPSIS_LANGUAGES,
+  synopsisEntry,
   type Candidate,
   type Decision,
   type LlmApplication,
   type RawGame,
   type StudioFilters as Filters,
+  type SynopsisLanguageCode,
 } from "./studio-model";
+import { SynopsisActions } from "./studio-synopsis-actions";
+import type { PilotOutput } from "./studio-data";
 import { gameHref, PAGE_SIZE } from "./studio-games";
 import {
   DecisionBadge,
@@ -28,12 +36,211 @@ import {
 } from "./studio-shell";
 import { safeSource, youtubeId } from "./types";
 
-const languageNames = {
-  pt: "português (heurística)",
-  en: "inglês (heurística)",
-  other: "idioma indefinido (heurística)",
-  none: "sem sinopse",
-} as const;
+const languageTitles: Record<SynopsisLanguageCode, string> = {
+  "pt-BR": "Português (Brasil)",
+  en: "English",
+};
+const statusLabels: Record<string, [string, string]> = {
+  approved: ["Aprovada", styles.good],
+  draft: ["Rascunho", styles.warn],
+  rejected: ["Rejeitada", styles.bad],
+};
+const approvers: Record<string, string> = {
+  collector: "política do coletor (sem revisão humana)",
+  "catalog-pilot-review": "revisão adversarial do piloto de 08/09",
+  studio: "Estúdio",
+  cli: "linha de comando",
+};
+const flagLabels: Record<string, string> = {
+  high_overlap: "Sobreposição alta com a fonte",
+  length_out_of_range: "Tamanho fora de 40–140 palavras",
+  language_mismatch: "Idioma não confere",
+  low_confidence: "Modelo com baixa confiança",
+};
+const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
+
+/** Both languages side by side, with provenance and the review actions for generated texts. */
+function Synopses({ game, pilots }: { game: RawGame; pilots: PilotOutput[] }) {
+  const shown = displaySynopsis(game);
+  const original = originalLanguage(game);
+  const pilotRewrites = pilots.filter((pilot) => pilot.synopses.has(game.id));
+  return (
+    <section className={styles.card} aria-labelledby="synopses-title">
+      <div className={styles.cardHead}>
+        <h2 id="synopses-title">Sinopses</h2>
+        <span>
+          App exibe:{" "}
+          {shown.language
+            ? `${languageTitles[shown.language]}${shown.reason === "approved_pt_br" ? " (pt-BR aprovada)" : " (original)"}`
+            : shown.reason === "legacy"
+              ? "descrição sem idioma registrado"
+              : "nenhuma"}
+        </span>
+      </div>
+      {shown.reason === "legacy" ? (
+        <p className={styles.synopsis}>{game.description?.trim() || "Sem sinopse."}</p>
+      ) : (
+        <div className={styles.bilingual}>
+          {SYNOPSIS_LANGUAGES.map((language) => {
+            const entry = synopsisEntry(game, language);
+            const isOriginal = language === original;
+            const isShown = shown.language === language;
+            const reference = original ? synopsisEntry(game, original) : null;
+            const referenceChanged =
+              !isOriginal &&
+              Boolean(entry?.basedOn?.textSha256) &&
+              entry?.basedOn?.textSha256 !== sha256(reference?.text || "");
+            const [label, tone] = statusLabels[entry?.status || ""] || ["—", ""];
+            return (
+              <article
+                key={language}
+                className={`${styles.language} ${isShown ? styles.languageShown : ""}`}
+                lang={language}
+                aria-label={languageTitles[language]}
+              >
+                <div className={styles.cardHead}>
+                  <h3>{languageTitles[language]}</h3>
+                  <span className={styles.chips}>
+                    {isShown && <span className={`${styles.badge} ${styles.info}`}>Exibida no app</span>}
+                    {entry && (
+                      <span className={`${styles.badge} ${tone}`}>
+                        {isOriginal && entry.status !== "rejected" ? "Original" : label}
+                      </span>
+                    )}
+                  </span>
+                </div>
+                {entry?.text ? (
+                  <p className={styles.synopsis}>{entry.text}</p>
+                ) : (
+                  <p className={styles.muted} lang="pt-BR">
+                    Sem texto neste idioma.
+                    {original
+                      ? " Gere um rascunho com synopsis-i18n.mjs generate."
+                      : ""}
+                  </p>
+                )}
+                {entry && (
+                  <dl className={styles.provenance} lang="pt-BR">
+                    <dt>Tipo</dt>
+                    <dd>
+                      {entry.kind === "original_rewrite" ? "Reescrita original" : "Extrato literal da fonte"}
+                      {entry.edited ? " · editada no Estúdio" : ""}
+                    </dd>
+                    <dt>Fonte</dt>
+                    <dd>
+                      <External url={entry.source?.url} />
+                      {entry.source?.license ? ` · ${entry.source.license}` : " · licença não registrada"}
+                      {entry.source?.attribution ? ` · ${entry.source.attribution}` : ""}
+                    </dd>
+                    {entry.source?.method && (
+                      <>
+                        <dt>Método</dt>
+                        <dd>{entry.source.method}</dd>
+                      </>
+                    )}
+                    {entry.basedOn && (
+                      <>
+                        <dt>Base</dt>
+                        <dd>
+                          texto em {entry.basedOn.language}
+                          {referenceChanged ? " · a referência mudou depois" : " · referência atual"}
+                        </dd>
+                      </>
+                    )}
+                    {entry.llm && (
+                      <>
+                        <dt>Modelo</dt>
+                        <dd>
+                          {[entry.llm.provider, entry.llm.model, entry.llm.effort && `effort ${entry.llm.effort}`]
+                            .filter(Boolean)
+                            .join(" · ")}
+                          {entry.llm.runId ? (
+                            <>
+                              {" "}
+                              · <code>{entry.llm.runId}</code>
+                            </>
+                          ) : null}
+                          {entry.llm.generatedAt ? ` · ${formatDate(entry.llm.generatedAt)}` : ""}
+                        </dd>
+                        {entry.llm.confidence && (
+                          <>
+                            <dt>Confiança</dt>
+                            <dd>
+                              {entry.llm.confidence}
+                              {typeof entry.llm.words === "number" ? ` · ${entry.llm.words} palavras` : ""}
+                              {typeof entry.llm.trigramOverlap === "number"
+                                ? ` · sobreposição com a fonte ${Math.round(entry.llm.trigramOverlap * 100)}%`
+                                : ""}
+                            </dd>
+                          </>
+                        )}
+                        {entry.llm.notes && (
+                          <>
+                            <dt>Notas</dt>
+                            <dd>{entry.llm.notes}</dd>
+                          </>
+                        )}
+                      </>
+                    )}
+                    {entry.detection && (
+                      <>
+                        <dt>Idioma</dt>
+                        <dd>
+                          heurística ({entry.detection.result})
+                          {entry.detection.confidence === "low" ? " · baixa confiança, conferir" : ""}
+                        </dd>
+                      </>
+                    )}
+                    <dt>Revisão</dt>
+                    <dd>
+                      {entry.status === "approved"
+                        ? `aprovada por ${approvers[entry.approvedBy || ""] || entry.approvedBy || "—"}`
+                        : label.toLowerCase()}
+                      {entry.review?.at ? ` · ${formatDate(entry.review.at)}` : ""}
+                      {entry.review?.note ? ` · “${entry.review.note}”` : ""}
+                    </dd>
+                  </dl>
+                )}
+                {Boolean(entry?.llm?.flags?.length) && (
+                  <div className={styles.chips} lang="pt-BR">
+                    {entry!.llm!.flags!.map((flag) => (
+                      <span key={flag} className={`${styles.badge} ${styles.warn}`}>
+                        {flagLabels[flag] || flag}
+                      </span>
+                    ))}
+                  </div>
+                )}
+                {entry && !isOriginal && entry.kind === "original_rewrite" && (
+                  <SynopsisActions
+                    gameId={game.id}
+                    language={language}
+                    status={entry.status || "draft"}
+                    text={entry.text || ""}
+                    updatedAt={entry.updatedAt || ""}
+                  />
+                )}
+              </article>
+            );
+          })}
+        </div>
+      )}
+      {pilotRewrites.length > 0 && (
+        <details className={styles.details}>
+          <summary>Reescritas do piloto ({pilotRewrites.length}) · referência, fora do catálogo</summary>
+          {pilotRewrites.map((pilot) => {
+            const synopsis = pilot.synopses.get(game.id)!;
+            return (
+              <div key={pilot.label} className={styles.compare}>
+                <span className={`${styles.badge} ${styles.info}`}>Reescrita pt-BR · {pilot.label}</span>
+                <p className={styles.synopsis}>{synopsis.text}</p>
+              </div>
+            );
+          })}
+        </details>
+      )}
+    </section>
+  );
+}
 
 function External({ url, children }: { url?: string; children?: React.ReactNode }) {
   const safe = safeSource(url);
@@ -336,39 +543,10 @@ export async function StudioGame({ id, filters }: { id: string; filters: Filters
         </div>
       </header>
 
+      <Synopses game={game} pilots={pilotEntries} />
+
       <div className={styles.columns}>
         <div className={styles.compare}>
-          <section className={styles.card}>
-            <div className={styles.cardHead}>
-              <h2>Sinopse</h2>
-              <span>{languageNames[row.language]}</span>
-            </div>
-            {game.description?.trim() ? (
-              <p className={styles.synopsis}>{game.description}</p>
-            ) : (
-              <p className={styles.muted}>Sem sinopse.</p>
-            )}
-            <p className={`${styles.small} ${styles.muted}`}>
-              {p.synopsis?.method || "Método não registrado"} · fonte{" "}
-              <External url={p.synopsis?.source} />
-              {p.synopsis?.license ? ` · ${p.synopsis.license}` : " · licença não registrada"}
-            </p>
-            {pilotEntries
-              .filter((pilot) => pilot.synopses.has(id))
-              .map((pilot) => {
-                const synopsis = pilot.synopses.get(id)!;
-                return (
-                  <div key={pilot.label} className={styles.compare}>
-                    <span className={`${styles.badge} ${styles.info}`}>
-                      Reescrita pt-BR · {pilot.label}
-                    </span>
-                    <p className={styles.synopsis}>{synopsis.text}</p>
-                    {synopsis.note && <p className={`${styles.small} ${styles.muted}`}>{synopsis.note}</p>}
-                  </div>
-                );
-              })}
-          </section>
-
           <section className={styles.card}>
             <h2>Capa e trailer</h2>
             <dl className={styles.facts}>

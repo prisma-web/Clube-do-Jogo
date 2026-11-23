@@ -6,17 +6,20 @@ import { createHash, randomUUID } from "node:crypto";
 import { parseArgs } from "node:util";
 import { portrait, trailerScore } from "./media.mjs";
 import { toStoredPath } from "./paths.mjs";
+import { sourceSynopsisText } from "./synopses.mjs";
 
 export const REVIEW_SCHEMA = 1;
 const uuid = /^[a-f\d]{8}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{12}$/i;
 const statuses = new Set(["proposed", "approved", "incomplete", "dismissed"]);
 const digest = (data) => createHash("sha256").update(JSON.stringify(data)).digest("hex");
 
+/** `description` is the collected original synopsis (equal to the legacy field before the bilingual
+ * migration), so approving or editing a pt-BR rewrite never makes a media review stale. */
 export function reviewSnapshot(game) {
   return {
     id: game.id, qid: game.qid, title: game.title, aliases: game.aliases || [],
     platforms: game.platforms || [], releaseYear: game.release_year,
-    description: game.description || "", cover: game.image_url || null,
+    description: sourceSynopsisText(game), cover: game.image_url || null,
     gallery: game.screenshot_urls || [], trailer: game.trailer_url || null,
     identityIssues: (game.issues || []).filter((issue) => /identity|edition|ambig|mismatch/i.test(String(issue))),
     provenance: {

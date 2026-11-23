@@ -1,3 +1,4 @@
+import { spawn } from "node:child_process";
 import { readFile, realpath, stat } from "node:fs/promises";
 import { resolve, sep } from "node:path";
 import {
@@ -27,21 +28,119 @@ async function readContactSheet(run: string, file: string) {
   return readFile(expected);
 }
 
+const localHost = /^(localhost|127\.0\.0\.1|\[::1\])(?::\d{1,5})?$/;
+const localRequest = (request: Request) =>
+  localHost.test(request.headers.get("host") || "") &&
+  localCatalogEnabled() &&
+  ["127.0.0.1", "localhost", "[::1]"].includes(new URL(request.url).hostname);
+
+/** The single writer for synopsis reviews: same lock, atomic write and audit as the CLI. */
+function runSynopsisReview(payload: Record<string, unknown>) {
+  const script = resolve(
+    process.env.CATALOG_SCRIPTS_DIR || resolve(process.cwd(), "../../scripts/catalog-mvp"),
+    "synopsis-i18n.mjs",
+  );
+  return new Promise<{ code: number | null; stdout: string }>((accept, reject) => {
+    const child = spawn(
+      process.execPath,
+      ["--max-old-space-size=512", script, "review", "--stdin", "--actor", "studio", "--dir", localCatalogDirectory()],
+      {
+        stdio: ["pipe", "pipe", "pipe"],
+        // Explicit allowlist: no Supabase or other app secrets reach the child.
+        env: { NODE_ENV: process.env.NODE_ENV, PATH: process.env.PATH || "", HOME: process.env.HOME || "" },
+      },
+    );
+    let stdout = "";
+    const timer = setTimeout(() => child.kill("SIGTERM"), 30_000);
+    child.stdout.on("data", (chunk) => {
+      stdout = (stdout + chunk).slice(-200_000);
+    });
+    child.stderr.on("data", () => {});
+    child.on("error", (error) => {
+      clearTimeout(timer);
+      reject(error);
+    });
+    child.on("close", (code) => {
+      clearTimeout(timer);
+      accept({ code, stdout });
+    });
+    child.stdin.end(JSON.stringify(payload));
+  });
+}
+
+/**
+ * POST /api/local-catalog/<id>/synopsis { language, action: approve|reject|edit, text?, note?, expected? }
+ * Local studio only: localhost, LOCAL_CATALOG_MVP, same-origin JSON (a cross-site form cannot send it).
+ */
+export async function POST(
+  request: Request,
+  { params }: { params: Promise<{ path?: string[] }> },
+) {
+  if (!localRequest(request) || process.env.LOCAL_CATALOG_MVP !== "true")
+    return new Response(null, { status: 404 });
+  const parts = (await params).path || [];
+  if (parts.length !== 2 || parts[1] !== "synopsis" || !localGameId(parts[0]))
+    return new Response(null, { status: 404 });
+  const origin = request.headers.get("origin");
+  const site = request.headers.get("sec-fetch-site");
+  const originHost = (() => {
+    try {
+      return origin ? new URL(origin).host : null;
+    } catch {
+      return "invalid";
+    }
+  })();
+  if (
+    (origin && originHost !== request.headers.get("host")) ||
+    (site && site !== "same-origin") ||
+    !(request.headers.get("content-type") || "").startsWith("application/json")
+  )
+    return Response.json({ ok: false, error: "forbidden" }, { status: 403 });
+  const raw = await request.text();
+  if (raw.length > 16_000)
+    return Response.json({ ok: false, error: "payload_too_large" }, { status: 413 });
+  let body: Record<string, unknown>;
+  try {
+    body = JSON.parse(raw);
+  } catch {
+    return Response.json({ ok: false, error: "invalid_json" }, { status: 400 });
+  }
+  const pick = (key: string) =>
+    typeof body[key] === "string" ? (body[key] as string) : undefined;
+  try {
+    const { code, stdout } = await runSynopsisReview({
+      id: parts[0].toLowerCase(),
+      language: pick("language"),
+      action: pick("action"),
+      text: pick("text"),
+      note: pick("note"),
+      expected: pick("expected"),
+    });
+    const result = JSON.parse(stdout.trim().split("\n").at(-1) || "{}") as {
+      ok?: boolean;
+      status?: number;
+      error?: string;
+    };
+    if (code === 0 && result.ok)
+      return Response.json(result, { headers: { "Cache-Control": "no-store" } });
+    return Response.json(
+      { ok: false, error: result.error || "review_failed" },
+      { status: result.status || 500 },
+    );
+  } catch (error) {
+    console.error(
+      "Synopsis review failed:",
+      error instanceof Error ? error.message : "unknown error",
+    );
+    return Response.json({ ok: false, error: "review_failed" }, { status: 500 });
+  }
+}
+
 export async function GET(
   request: Request,
   { params }: { params: Promise<{ path?: string[] }> },
 ) {
-  if (
-    !/^(localhost|127\.0\.0\.1|\[::1\])(?::\d{1,5})?$/.test(
-      request.headers.get("host") || "",
-    )
-  )
-    return new Response(null, { status: 404 });
-  if (
-    !localCatalogEnabled() ||
-    !["127.0.0.1", "localhost", "[::1]"].includes(new URL(request.url).hostname)
-  )
-    return new Response(null, { status: 404 });
+  if (!localRequest(request)) return new Response(null, { status: 404 });
   const parts = (await params).path || [];
   const sheet = parts.length === 3 && parts[0] === "review-sheet";
   const cover = parts.length === 2 && parts[1] === "cover";

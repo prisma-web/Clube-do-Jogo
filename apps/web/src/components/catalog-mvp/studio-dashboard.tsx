@@ -5,6 +5,7 @@ import {
   decisionLabels,
   filterHref,
   percent,
+  type synopsisCoverage,
 } from "./studio-model";
 import {
   DecisionBadge,
@@ -36,6 +37,73 @@ const jobLabels: Record<string, string> = {
   review: "Revisão",
   retry: "Nova tentativa",
 };
+
+function SynopsisCoverage({ data }: { data: ReturnType<typeof synopsisCoverage> }) {
+  const withText = data.withSynopsis;
+  const rows = [
+    { language: "pt-BR", label: "Português (Brasil)", value: data.languages["pt-BR"], draftGap: "synopsis_ptbr_draft", missingGap: "synopsis_not_ptbr" },
+    { language: "en", label: "English", value: data.languages.en, draftGap: "", missingGap: "synopsis_en_missing" },
+  ] as const;
+  return (
+    <section className={`${styles.card} ${styles.wide}`} aria-labelledby="synopsis-coverage">
+      <div className={styles.cardHead}>
+        <h2 id="synopsis-coverage">Sinopses por idioma</h2>
+        <span>
+          {formatNumber(withText)} fichas com sinopse · app exibe pt-BR em{" "}
+          {formatNumber(data.display["pt-BR"])} ({percent(data.display["pt-BR"], withText)}%)
+        </span>
+      </div>
+      <div className={styles.scroll}>
+        <table className={`${styles.table} ${styles.coverageTable}`}>
+          <thead>
+            <tr>
+              <th>Idioma</th>
+              <th>Com texto</th>
+              <th>Original coletado</th>
+              <th>Reescrita aprovada</th>
+              <th>Rascunho</th>
+              <th>Rejeitada</th>
+              <th>Falta</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr key={row.language}>
+                <td>{row.label}</td>
+                <td>
+                  {formatNumber(row.value.collected + row.value.approvedRewrite + row.value.draft)} ·{" "}
+                  {percent(row.value.collected + row.value.approvedRewrite + row.value.draft, withText)}%
+                </td>
+                <td>{formatNumber(row.value.collected)}</td>
+                <td>{formatNumber(row.value.approvedRewrite)}</td>
+                <td>
+                  {row.draftGap && row.value.draft ? (
+                    <Link href={filterHref({ gap: row.draftGap })}>{formatNumber(row.value.draft)}</Link>
+                  ) : (
+                    formatNumber(row.value.draft)
+                  )}
+                  {row.value.flagged ? ` (${formatNumber(row.value.flagged)} com alerta)` : ""}
+                </td>
+                <td>{formatNumber(row.value.rejected)}</td>
+                <td>
+                  <Link href={filterHref({ gap: row.missingGap })}>{formatNumber(row.value.missing)}</Link>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className={`${styles.small} ${styles.muted}`}>
+        O app mostra a pt-BR só depois de aprovada; até lá mostra o texto original
+        coletado. Rascunhos e textos em inglês gerados nunca aparecem no app.
+        {data.lowConfidenceDetection
+          ? ` ${formatNumber(data.lowConfidenceDetection)} originais têm idioma de baixa confiança.`
+          : ""}
+        {data.legacy ? ` ${formatNumber(data.legacy)} fichas ainda sem migração.` : ""}
+      </p>
+    </section>
+  );
+}
 
 function Stack({ parts }: { parts: { value: number; color: string }[] }) {
   const total = parts.reduce((sum, part) => sum + part.value, 0);
@@ -97,8 +165,9 @@ export async function StudioDashboard() {
       <div className={styles.pageTitle}>
         <h1>Visão geral</h1>
         <p className={styles.small}>
-          Leitura direta de <code>.local/catalog-mvp</code>. Nada aqui altera o
-          catálogo.
+          Leitura direta de <code>.local/catalog-mvp</code>. A única escrita é a
+          revisão de sinopses geradas, na ficha do jogo, com trilha em{" "}
+          <code>synopses/audit.jsonl</code>.
         </p>
       </div>
 
@@ -243,11 +312,14 @@ export async function StudioDashboard() {
             ))}
           </div>
           <p className={`${styles.small} ${styles.muted}`}>
-            Idioma da sinopse por heurística de palavras frequentes; trate como
-            estimativa. “Pronto” significa apenas campos mínimos preenchidos,
-            não aprovação editorial nem direitos de imagem resolvidos.
+            O idioma do texto coletado foi decidido por heurística de palavras
+            frequentes na migração; os casos de baixa confiança estão marcados na
+            ficha. “Pronto” significa apenas campos mínimos preenchidos, não
+            aprovação editorial nem direitos de imagem resolvidos.
           </p>
         </section>
+
+        <SynopsisCoverage data={data.synopses} />
 
         {(
           [

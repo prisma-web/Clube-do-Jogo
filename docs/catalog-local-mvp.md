@@ -70,8 +70,13 @@ node scripts/catalog-mvp/pilot.mjs compare  --check-urls
 **Estúdio local.** `/mvp` (Harbor `mvp`, porta 43125) foi substituído por "Catálogo · Estúdio local":
 visão geral do pipeline, lista filtrável e paginada, e ficha por jogo com lacunas, fontes, créditos,
 contact sheet da evidência e decisões LLM (incluindo as do piloto, via `CATALOG_PILOT_DIR`) lado a lado
-com os dados atuais. É somente leitura e só responde em localhost. `npm run test:catalog-mvp:browser`
+com os dados atuais. Só responde em localhost; a única escrita é a revisão de sinopses geradas
+(aprovar, rejeitar, editar), com trilha em `synopses/audit.jsonl`. `npm run test:catalog-mvp:browser`
 verifica o Estúdio com o ambiente `mvp` ativo.
+
+**Sinopses bilíngues.** Desde 23/11/2026 cada ficha guarda a sinopse em pt-BR e em inglês lado a lado,
+com proveniência e status por idioma; o app exibe a pt-BR só depois de aprovada e, até lá, o texto
+original coletado. Modelo, regra de exibição, migração, geração e revisão: `docs/catalog-synopses.md`.
 
 </details>
 
