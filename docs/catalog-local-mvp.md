@@ -9,6 +9,72 @@ imagem, sinopse e plataformas entram na busca principal; consulte
 `npm run catalog:mvp -- status` para a quantidade efetivamente preenchida. Galeria permanece adiada.
 Produção não foi acessada nem migrada; pagamentos estão desligados e o tema original é forçado.
 
+<details open><summary>Retomada em 23/11/2026: caminhos portáveis, Refino LLM com Claude, piloto de modelos e Estúdio local</summary>
+
+**Segurança dos dados.** Antes de qualquer alteração foi gerado
+`.local/catalog-checkpoints/pre-portable-paths-20261123-160806.tar.gz` (423 MB; `catalog-mvp/` sem `cache/`).
+O cache, os checkpoints e os backups que só existiam no notebook foram copiados para esta máquina.
+
+**Caminhos portáveis.** Estado, manifests e sidecars de revisão guardavam caminhos absolutos do
+notebook. Agora todo caminho dentro da pasta de dados é gravado relativo a ela (`scripts/catalog-mvp/paths.mjs`);
+a leitura aceita os absolutos antigos. Digests de decisão (`llmRefinementHistory[].decisionDigest`) e chaves
+de `review/apply-state.json` passaram a ser calculados sobre a forma portável. `migrate-portable-paths.mjs`
+(dry-run por padrão, `--execute`, idempotente, recusa rodar com lock de executor) converteu uma vez
+323 arquivos e 2.961 caminhos, recalculou 97 digests e 49 chaves. Verificação antes/depois: fingerprints
+de revisão inalterados; `review.mjs audit`, `apply-review-batch` (689 selecionáveis, 41 já aplicados,
+6 tentados) e `review-batch` (716 pendentes) idênticos ao código anterior; segunda execução sem mudanças.
+Ficam como foram gravados: saídas brutas do modelo (`raw-result.json`, `prompt.txt`), `batch.log`,
+backups e mensagens de erro. `provenance.importedFrom`/`importedPilot` apontam para pastas externas
+(`Outputs/`) e são apenas rótulos históricos.
+
+**Refino LLM sem Codex.** `review-llm.mjs`, `review-batch.mjs` e `platform-cohort.mjs` aceitam
+`--provider claude|anthropic-api|codex` (padrão `claude`) e `--model` (`opus`, `sonnet`, `haiku` ou ID
+completo). Contrato, isolamento e telemetria em `scripts/catalog-mvp/REVIEW.md`. O provedor
+`anthropic-api` está implementado e testado com `fetch` simulado; ainda não há chave nesta máquina.
+Harbor `catalog-review` usa `claude`, `claude-opus-5-5`, effort `high`, concorrência 1 e teto de
+US$ 3 por lote. Os ambientes `catalog`/`local` (trilha Postgres) continuam presos ao Codex.
+
+**Limitação desta máquina.** O DNS local resolve `youtube.com`/`youtu.be` para `::`. A validação oEmbed
+de trailers do coletor e de `apply-review` falha aqui, e o `WebFetch` do Claude Code também não abre o
+YouTube. Aplicar trailers exige rede sem esse bloqueio (ou o provedor `anthropic-api`, cujo `web_fetch`
+roda no servidor).
+
+**Piloto (23/11, 10 jogos já revisados pela Luna, sem aplicação).** Saída em
+`.local/catalog-mvp/pilot/2026-11-23/` (`comparison.md`, `comparison.json`, um diretório por modelo).
+Revisão cega (`--blind`, sem `previousReview`), effort `high`, um lote de 10 por modelo:
+
+| Modelo | Válidas | Concorda com Luna | Trailers propostos / passam no validador | Tempo | Tokens entrada (cache) / saída | Custo de lista |
+|---|---|---|---|---|---|---|
+| Haiku 5.5 | 10/10 | 5 | 7 / 3 (2 vídeos inexistentes) | 326 s | 1,76 M (1,00 M) / 95 k | US$ 0,42 |
+| Sonnet 5.5 | 10/10 | 6 | 7 / 4 | 339 s | 0,99 M (0,72 M) / 60 k | US$ 1,30 |
+| Opus 5.5 | 10/10 | 5 | 7 / 4 | 215 s | 0,67 M (0,46 M) / 37 k | US$ 1,75 |
+| Luna (04/10) | – | – | 4 / 3 | ~266 s | – | plano ChatGPT |
+
+Os três modelos Claude acharam trailers para os 3 jogos que a Luna deixou `incomplete`. A maior parte
+das divergências é `proposed` contra `incomplete`/`approved`, seguindo a regra de ganho parcial do
+prompt. Dois falsos negativos do validador `trailerScore`: "Fatal Frame 2" contra "II" e o sufixo
+"(Trailer 7)". O Haiku declarou inspeção visual de imagens remotas que não podia abrir. Opus e Sonnet
+registraram essa limitação.
+
+Reescrita pt-BR da sinopse (`pilot.mjs synopsis`, sem ferramentas): 10/10 em português, 45–72 palavras,
+sobreposição de trigramas com a fonte de 0–19%, confiança baixa marcada quando a referência é fraca.
+Custo: Sonnet US$ 0,046 e Haiku US$ 0,009 por 10 jogos. O passo também recupera o ano de lançamento a
+partir do texto de referência.
+
+```sh
+node scripts/catalog-mvp/pilot.mjs review   --ids-file IDS.json --label opus --model opus --budget-usd 5 --execute
+node scripts/catalog-mvp/pilot.mjs synopsis --ids-file IDS.json --label synopsis-sonnet --model sonnet --execute
+node scripts/catalog-mvp/pilot.mjs compare  --check-urls
+```
+
+**Estúdio local.** `/mvp` (Harbor `mvp`, porta 43125) foi substituído por "Catálogo · Estúdio local":
+visão geral do pipeline, lista filtrável e paginada, e ficha por jogo com lacunas, fontes, créditos,
+contact sheet da evidência e decisões LLM (incluindo as do piloto, via `CATALOG_PILOT_DIR`) lado a lado
+com os dados atuais. É somente leitura e só responde em localhost. `npm run test:catalog-mvp:browser`
+verifica o Estúdio com o ambiente `mvp` ativo.
+
+</details>
+
 <details><summary>Benchmark posterior: mais 250 refinos, custo e resultado — 22/09</summary>
 
 Executado a pedido do usuário para decidir se o refino é viável em escala. Foram os **250 próximos

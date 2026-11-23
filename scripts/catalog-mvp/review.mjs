@@ -5,6 +5,7 @@ import { pathToFileURL } from "node:url";
 import { createHash, randomUUID } from "node:crypto";
 import { parseArgs } from "node:util";
 import { portrait, trailerScore } from "./media.mjs";
+import { toStoredPath } from "./paths.mjs";
 
 export const REVIEW_SCHEMA = 1;
 const uuid = /^[a-f\d]{8}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{12}$/i;
@@ -262,7 +263,7 @@ export async function main(args = process.argv.slice(2)) {
     games: queue.map((item) => ({ ...item, current: reviewSnapshot(byId.get(item.id)),
       researchContext: { developers: byId.get(item.id).developers || [], publishers: byId.get(item.id).publishers || [] },
       previousReview: latest.get(item.id) || null,
-      localCoverPath: join(dir, "covers", `${item.id}.webp`) })),
+      localCoverPath: `covers/${item.id}.webp` })),
   }, null, 2), { flag: "wx" });
   console.log(JSON.stringify({ path, games: queue.length, llmExecuted: false }));
 }

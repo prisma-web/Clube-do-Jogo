@@ -8,6 +8,8 @@ import { parseArgs } from "node:util";
 import { main as reviewMain, selectReviewGames, pendingReviewGames, readReviewRecords } from "./review.mjs";
 import { MEDIA_VERSION } from "./media.mjs";
 import { readCohort, inCohort } from "./cohort.mjs";
+import { DEFAULT_PROVIDER, providerConfig } from "./llm-providers.mjs";
+import { toStoredPath } from "./paths.mjs";
 
 export function reserveBatch(games, reserved, deferred, count) {
   const selected = games.filter((game) => !reserved.has(game.id) && !deferred.has(game.id)).slice(0, count);
@@ -60,7 +62,10 @@ export async function main(args = process.argv.slice(2)) {
     dir: { type: "string", default: process.env.CATALOG_LOCAL_DIR || ".local/catalog-mvp" },
     limit: { type: "string", default: "1500" }, count: { type: "string", default: "10" },
     concurrency: { type: "string", default: "1" }, "target-media-version": { type: "string", default: String(MEDIA_VERSION) },
-    model: { type: "string", default: process.env.CATALOG_MODEL || "gpt-5.6-luna" },
+    provider: { type: "string", default: process.env.CATALOG_LLM_PROVIDER || DEFAULT_PROVIDER },
+    model: { type: "string", default: process.env.CATALOG_MODEL },
+    "budget-usd": { type: "string", default: process.env.CATALOG_LLM_BUDGET_USD },
+    "timeout-minutes": { type: "string", default: "15" },
     effort: { type: "string", default: process.env.CATALOG_REASONING_EFFORT || "high" },
     execute: { type: "boolean", default: false }, "max-batches": { type: "string", default: "200" },
     "ids-file": { type: "string" },
@@ -70,6 +75,7 @@ export async function main(args = process.argv.slice(2)) {
   if (!Number.isInteger(limit) || limit < 1 || limit > 10000 || !Number.isInteger(count) || count < 1 || count > 10 ||
       ![1, 2].includes(concurrency) || !Number.isInteger(targetMediaVersion) || targetMediaVersion < 1 ||
       !Number.isInteger(maxBatches) || maxBatches < 1 || maxBatches > 1000) throw new Error("invalid_batch_limits");
+  const llm = providerConfig({ provider: values.provider, model: values.model, effort: values.effort });
   const dir = resolve(values.dir), reviewDir = join(dir, "review");
   const loadPending = async () => {
     const catalog = JSON.parse(await readFile(join(dir, "catalog.json"), "utf8"));
@@ -78,13 +84,13 @@ export async function main(args = process.argv.slice(2)) {
     return pendingReviewGames(games, await readReviewRecords(reviewDir), { all: true, requireVisual: true });
   };
   const initial = await loadPending();
-  if (!values.execute) { console.log(JSON.stringify({ execute: false, pending: initial.length, limit, count, concurrency, targetMediaVersion, model: values.model, effort: values.effort })); return; }
+  if (!values.execute) { console.log(JSON.stringify({ execute: false, pending: initial.length, limit, count, concurrency, targetMediaVersion, provider: values.provider, model: llm.model, effort: llm.effort, paidApi: llm.paidApi })); return; }
   await mkdir(reviewDir, { recursive: true });
   const lock = join(reviewDir, "batch.lock");
   await acquireLock(lock);
   const reserved = new Set(), deferred = new Set(), children = new Set();
-  const state = { schema: 1, id: randomUUID(), startedAt: new Date().toISOString(), status: "running", model: values.model,
-    effort: values.effort, targetMediaVersion, concurrency, limit, processed: 0, completedBatches: 0, launchedBatches: 0,
+  const state = { schema: 1, id: randomUUID(), startedAt: new Date().toISOString(), status: "running", provider: values.provider, model: llm.model,
+    effort: llm.effort, targetMediaVersion, concurrency, limit, processed: 0, completedBatches: 0, launchedBatches: 0,
     results: [], errors: [], initiallyPending: initial.length, requireVisual: true, visuallyReviewed: 0 };
   const checkpoint = async () => {
     const path = join(reviewDir, "batch-checkpoint.json"), temp = `${path}.${randomUUID()}.tmp`;
@@ -110,15 +116,16 @@ export async function main(args = process.argv.slice(2)) {
         await checkpoint();
         await reviewMain(["export", "--dir", dir, "--limit", "10000", "--populated", "--target-media-version", String(targetMediaVersion),
           "--all", "--require-visual", "--count", String(count), "--output", input, ...batch.flatMap((g) => ["--id", g.id])]);
-        const result = await runChild(["--dir", dir, "--input", input, "--model", values.model, "--effort", values.effort, "--execute"], children);
+        const result = await runChild(["--dir", dir, "--input", input, "--provider", values.provider, "--model", llm.model, "--effort", llm.effort,
+          "--timeout-minutes", values["timeout-minutes"], ...(values["budget-usd"] ? ["--budget-usd", values["budget-usd"]] : []), "--execute"], children);
         state.processed += result.recorded; state.completedBatches++;
         state.visuallyReviewed += result.visuallyReviewed || 0;
         for (const id of result.uninspectedIds || []) deferred.add(id);
         state.results.push({ ids: batch.map((g) => g.id), recorded: result.recorded, visuallyReviewed: result.visuallyReviewed || 0,
-          uninspectedIds: result.uninspectedIds || [], rejectedDecisions: result.rejectedDecisions || [], output: result.output, executionId: result.execution?.id });
+          uninspectedIds: result.uninspectedIds || [], rejectedDecisions: result.rejectedDecisions || [], output: toStoredPath(result.output, dir), executionId: result.execution?.id });
         console.log(JSON.stringify({ processed: state.processed, visuallyReviewed: state.visuallyReviewed, completedBatches: state.completedBatches, activeGames: reserved.size - batch.length }));
       } catch (error) {
-        state.errors.push({ ids: batch.map((g) => g.id), input, error: error.message });
+        state.errors.push({ ids: batch.map((g) => g.id), input: toStoredPath(input, dir), error: error.message });
         for (const game of batch) deferred.add(game.id);
         // Stale snapshots can be reviewed after collection settles; quota/model/resource errors stop new work.
         if (!/stale_batch|stale_or_unknown_game/.test(error.message)) stopping = true;
@@ -138,7 +145,7 @@ export async function main(args = process.argv.slice(2)) {
     state.finishedAt = new Date().toISOString();
     await checkpoint();
     await reviewMain(["audit", "--dir", dir, "--limit", String(limit), "--populated"]);
-    console.log(JSON.stringify({ checkpoint: join(reviewDir, "batch-checkpoint.json"), status: state.status, processed: state.processed, remaining: state.remaining, errors: state.errors.length }));
+    console.log(JSON.stringify({ checkpoint: "review/batch-checkpoint.json", status: state.status, processed: state.processed, remaining: state.remaining, errors: state.errors.length }));
     if (state.errors.length) process.exitCode = 1;
   } finally {
     process.off("SIGINT", stop); process.off("SIGTERM", stop);

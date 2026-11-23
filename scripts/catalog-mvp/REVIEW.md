@@ -18,8 +18,9 @@ interrompendo com checkpoint. O fluxo completo abaixo só volta com nova autoriz
 Sem `--execute`, o comando apenas informa o plano. O executor persistente é Harbor
 `clube-do-jogo/catalog-cohort`; não rodar junto de `catalog-rollout` ou `catalog-review`.
 
-O coordenador coleta/refina serialmente até dez jogos, executa Refino LLM visual com
-`gpt-5.6-luna`, `high`, concorrência 1 pela conta Codex CLI, e aplica decisões validadas
+O coordenador coleta/refina serialmente até dez jogos, executa Refino LLM visual com o provedor
+escolhido (`--provider`/`--model`; em 04/10 foi `gpt-5.6-luna`, `high`, pela conta Codex CLI),
+concorrência 1, e aplica decisões validadas
 antes do próximo microbatch. Não usa API paga. Mantém heap 256 MB dos workers e guardas
 de 1 GB de disco e 1,5 GB de RAM. O checkpoint `platform-cohort-state.json` registra fase,
 ID atual, tentativas e erros. Falhas de recursos/modelo/cota interrompem com estado preservado;
@@ -45,7 +46,7 @@ node scripts/catalog-mvp/review.mjs audit --limit 1500
 node scripts/catalog-mvp/review.mjs sheets --limit 1500
 node scripts/catalog-mvp/review.mjs export --limit 1500 --count 10
 node scripts/catalog-mvp/review-llm.mjs --input CAMINHO_DO_BATCH
-node scripts/catalog-mvp/review-llm.mjs --input CAMINHO_DO_BATCH --execute
+node scripts/catalog-mvp/review-llm.mjs --input CAMINHO_DO_BATCH --provider claude --model sonnet --execute
 node scripts/catalog-mvp/review.mjs import --input REVISOES_EXTERNAS.json
 node scripts/catalog-mvp/review-batch.mjs --limit 10000 --target-media-version 3
 node scripts/catalog-mvp/review-batch.mjs --limit 10000 --target-media-version 3 --execute
@@ -70,7 +71,7 @@ Esse controlador alterna coleta de até dez jogos com refino de até vinte jogos
 
 A versão automática 3 consulta candidatos de trailer em acervos mesmo quando já encontrou cinco screenshots na Steam. Isso corrige uma interrupção prematura da busca: galeria completa não implica trailer encontrado. As imagens existentes continuam preservadas quando não precisam de alteração.
 
-Para lotes que precisam sobreviver ao encerramento do turno, use os ambientes Harbor `clube-do-jogo/catalog-rollout` e `clube-do-jogo/catalog-review`, após `status`, `inspect` e `plan start`. Eles executam os comandos acima com heap de 256 MB; o segundo fixa Luna/high e concorrência 2. Não inicie também os comandos manuais: são alternativas para o mesmo executor. Os ambientes não têm autostart nem reinício automático. Confira checkpoint **e PID vivo**, pois um checkpoint `running` pode sobreviver a um processo interrompido. Retome o revisor se ele drenar antes da coleta terminar. Locks só são recuperados após confirmar PID morto.
+Para lotes que precisam sobreviver ao encerramento do turno, use os ambientes Harbor `clube-do-jogo/catalog-rollout` e `clube-do-jogo/catalog-review`, após `status`, `inspect` e `plan start`. Eles executam os comandos acima com heap de 256 MB; o segundo usa o provedor `claude` com `claude-opus-5-5`/high, concorrência 1 e teto de US$ 3 por lote (até 04/10 era Luna/high pela conta Codex, concorrência 2). Não inicie também os comandos manuais: são alternativas para o mesmo executor. Os ambientes não têm autostart nem reinício automático. Confira checkpoint **e PID vivo**, pois um checkpoint `running` pode sobreviver a um processo interrompido. Retome o revisor se ele drenar antes da coleta terminar. Locks só são recuperados após confirmar PID morto.
 
 Após concluir o rollout, aplique os resultados revisados pelo worker:
 
@@ -118,18 +119,38 @@ As decisões preservam fingerprint dos campos revisados. Alterações concorrent
 
 </details>
 
-<details><summary>Execução local, modelo e limites</summary>
+<details><summary>Provedores, modelo e limites (atualizado 23/11/2026)</summary>
 
-O runner só executa com `--execute`, por Codex CLI usando a conta local. Não envia chave de API e não inicia daemon. O padrão preservado do executor existente é `gpt-5.6-luna`, effort `high`; pode ser substituído explicitamente por `--model`/`--effort` ou `CATALOG_MODEL`/`CATALOG_REASONING_EFFORT`. A disponibilidade desse nome depende da instalação/conta; falha é registrada sem troca silenciosa de modelo.
+O runner só chama um modelo com `--execute`. `--provider` (ou `CATALOG_LLM_PROVIDER`) escolhe o executor;
+`--model`/`CATALOG_MODEL` aceita o ID completo ou os apelidos `opus`, `sonnet`, `haiku`
+(`claude-opus-5-5`, `claude-sonnet-5-5`, `claude-haiku-5-5`); `--effort` vai de `low` a `max` (padrão `high`).
+Não há troca silenciosa de modelo: falha de cota/capacidade (`capacity_exhausted`) interrompe o lote.
 
-Cada execução aceita 1–10 jogos, gera contact sheets com capa/galeria, fornece fontes e pendências, habilita pesquisa web, desliga shell e exige JSON estruturado. O ambiente é read-only e efêmero; autenticação usa a configuração local de conta, sem herdar variáveis de API. Uma chamada por vez, timeout padrão de dez minutos (máximo trinta), mínimo de 1,5 GB RAM disponível e 1 GB em disco. Logs limitados e imagens comprimidas reduzem consumo.
+| Provedor | Como executa | Credencial | Custo registrado |
+|---|---|---|---|
+| `claude` (padrão) | Claude Code headless: `claude -p --safe-mode --output-format json --json-schema …`, ferramentas só `Read`, `WebSearch`, `WebFetch` (`WebFetch` bloqueado para igdb.com/rawg.io), `--permission-mode dontAsk`, sem sessão persistida, cwd = pasta do run. As contact sheets não são anexadas: o prompt dá o caminho absoluto para `Read` e pede citação pelo caminho relativo. `--budget-usd` vira `--max-budget-usd`. | Conta Claude local (o ambiente filho recebe só PATH/HOME/LANG/TMPDIR/config; nunca `ANTHROPIC_API_KEY`). | `total_cost_usd` informado pelo Claude Code (preço de lista; numa assinatura é nocional e o limite real é a cota do plano). |
+| `anthropic-api` | Messages API via `fetch` com streaming SSE: imagens base64, `output_config.format` com o mesmo JSON schema, `effort`, ferramentas de servidor `web_search`/`web_fetch` (`_20260209`; Haiku usa as variantes básicas) com `blocked_domains` IGDB/RAWG, retomada de `pause_turn`, `fallbacks: "default"` em Opus/Sonnet. `anthropic-version: 2026-10-21`. | `ANTHROPIC_API_KEY` (falha explícita se ausente). | Estimado por preço de lista a partir de `usage` (+ US$ 10/mil buscas). |
+| `codex` (legado) | `codex exec` com a conta ChatGPT, como em 04/10. Mantido só para reprodutibilidade; o plano não está mais disponível. | Conta Codex. | Não informado. |
 
-`review/runs/TIMESTAMP-UUID/` guarda prompt, schema, imagens, resultado bruto, decisões validadas e `execution.json` com modelo, effort, horários, status, uso retornado pela CLI e erro, se houver. O runner injeta a identidade real da execução; não aceita que o modelo invente o modelo/effort usados. Não permite perder, duplicar ou substituir identidades do lote. Consultas web indisponíveis ou casos sem fontes devem ser declarados como limitação; nenhuma cobertura de galeria/trailer é fabricada.
+Cada execução aceita 1–10 jogos, gera contact sheets, exige JSON estruturado e é validada por
+`normalizeResult`/`validateDecision` independentemente do provedor. `review/runs/TIMESTAMP-UUID/`
+guarda `prompt.txt`, `schema.json`, contact sheets, `raw-result.json` (saída bruta), `decisions.json`
+e `execution.json` com provedor, modelo, effort, horários, uso normalizado (`inputTokens`,
+`cachedInputTokens`, `outputTokens`), `webToolCalls`, `costUsd`/`costBasis` e erro. O revisor gravado é
+`Claude Code`, `Anthropic API` ou `Codex CLI`, com o ID real da execução. Mínimos de 1,5 GB de RAM e
+1 GB de disco; timeout padrão 10 min (máx. 30; `review-batch` usa 15).
 
-O prompt prioriza inspeção visual sem pesquisa adicional para fichas já completas; só pesquisa lacunas e suspeitas concretas. Pede buscas dirigidas por título/publisher e links diretos de press kit quando a busca falha, aceita ports do mesmo jogo com visuais compatíveis e não confunde data recente de entrada na Steam com remake. Fonte de acervo não torna uma capa correta inadequada. Ausência de resultado de busca não prova ausência de trailer; o estado correto é `incomplete/no_candidate`, com a limitação registrada. O teste de quatro jogos em 04/10/2026 encontrou um novo candidato de trailer de Bloodborne, mas não completou as galerias faltantes; resultados não devem ser promovidos como cobertura universal. Houve buscas vazias e fetch de YouTube limitado nesta sessão.
+`--pilot-dir PASTA` grava o run dentro dessa pasta e **não** cria sidecar em `review/`: serve para
+comparar modelos sem afetar a fila nem a aplicação. `--blind` remove `previousReview` do prompt.
+`pilot.mjs` automatiza o piloto (`review`, `synopsis`, `compare --check-urls`); ver
+`docs/catalog-local-mvp.md`.
 
-Execuções novas registram `webToolCalls` por IDs distintos dos itens de ferramenta nos eventos JSON da CLI. `toolCountMethod` explicita que formatos de evento não reconhecidos podem subcontar. O contador não estava habilitado nos primeiros pilotos. Tokens informados pela CLI incluem contexto repetido/cached; acompanhe input, cached e output separados ao avaliar custo do plano.
-
-Esse registro comprova que houve uma execução e preserva suas afirmações. Não substitui a validação programática de URLs, a revisão adversarial ou a reprodução real de um vídeo.
+**Caminhos portáveis.** Todos os caminhos gravados dentro da pasta de dados são relativos a ela
+(`review/runs/…/contact-sheets/covers-001.webp`, `covers/<id>.webp`, `platform-cohort-649.json`).
+Digests de decisão e chaves de `apply-state.json` são calculados sobre a forma portável das
+evidências, de modo que arquivos antigos com caminhos absolutos de outra máquina continuam
+reconhecidos. `migrate-portable-paths.mjs [--execute]` converteu os arquivos existentes uma vez
+(idempotente; recusa rodar com qualquer lock de executor). Saídas brutas do modelo (`raw-result.json`,
+`prompt.txt`), logs e backups ficam como foram gravados.
 
 </details>

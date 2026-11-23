@@ -1,44 +1,4 @@
-import type { CatalogGame } from "@clube/catalog-contracts";
-
-export type LocalGame = CatalogGame & {
-  provenance: {
-    wikidata?: string;
-    cover?: {
-      source: string;
-      url: string;
-      kind: string;
-      width: number;
-      height: number;
-      review: string;
-    };
-    synopsis?: { source: string; method: string };
-    metadataCheckedAt?: string;
-  };
-  releases?: {
-    display: string;
-    event: string;
-    platform: string;
-    region: string;
-  }[];
-  readiness: "ready" | "review" | "collected";
-  issues: string[];
-};
-export type CollectionStats = {
-  total: number;
-  ready: number;
-  review: number;
-  collected: number;
-  requests: number;
-  bytes: number;
-  updatedAt: string;
-};
-export type LibraryStatus = "want" | "playing" | "finished";
-export type PersonalLibrary = Record<string, LibraryStatus>;
-export const statusLabels: Record<LibraryStatus, string> = {
-  want: "Quero jogar",
-  playing: "Jogando",
-  finished: "Concluído",
-};
+// Small helpers shared by the local catalog studio views.
 export const normalizeSearch = (text: string) =>
   text
     .normalize("NFD")

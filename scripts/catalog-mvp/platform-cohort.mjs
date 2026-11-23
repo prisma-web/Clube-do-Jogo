@@ -7,6 +7,8 @@ import { parseArgs } from "node:util";
 import { readCohort, inCohort } from "./cohort.mjs";
 import { MEDIA_VERSION } from "./media.mjs";
 import { pendingReviewGames, readReviewRecords } from "./review.mjs";
+import { DEFAULT_PROVIDER, providerConfig } from "./llm-providers.mjs";
+import { toStoredPath } from "./paths.mjs";
 
 const json = async (path, fallback) => readFile(path, "utf8").then(JSON.parse).catch(error => {
   if (error.code === "ENOENT" && fallback !== undefined) return fallback;
@@ -52,7 +54,9 @@ async function idle(dir) {
 export async function main(args = process.argv.slice(2)) {
   const { values } = parseArgs({ args, options: { dir: { type: "string", default: ".local/catalog-mvp" },
     prepare: { type: "boolean" }, execute: { type: "boolean" },
-    "no-llm": { type: "boolean" }, "stop-at": { type: "string" } } });
+    "no-llm": { type: "boolean" }, "stop-at": { type: "string" },
+    provider: { type: "string", default: process.env.CATALOG_LLM_PROVIDER || DEFAULT_PROVIDER },
+    model: { type: "string", default: process.env.CATALOG_MODEL }, effort: { type: "string", default: "high" } } });
   const policy = executionPolicy(values);
   if (policy.expired) { console.log(JSON.stringify({ status: "deadline_reached", stopAt: values["stop-at"] })); return; }
   const dir = resolve(values.dir), manifest = join(dir, "platform-cohort-649.json"), checkpoint = join(dir, "platform-cohort-state.json");
@@ -61,7 +65,7 @@ export async function main(args = process.argv.slice(2)) {
     const entries = [...new Map(coverage.platforms.flatMap(p => p.entries.filter(e => e.status === "index-only")).map(e => [e.id, { id: e.id, qid: e.qid }])).values()];
     if (entries.length !== 649) throw Error("expected_original_649_admissions; preserve original coverage report");
     await mkdir(dir, { recursive: true });
-    await writeFile(manifest, JSON.stringify({ schema: 1, createdAt: new Date().toISOString(), source: coverage.backup,
+    await writeFile(manifest, JSON.stringify({ schema: 1, createdAt: new Date().toISOString(), source: toStoredPath(coverage.backup, dir),
       games: entries }, null, 2), { flag: "wx" });
   }
   const initial = await json(join(dir, "catalog.json")), ids = await readCohort(manifest, initial.games);
@@ -80,8 +84,9 @@ export async function main(args = process.argv.slice(2)) {
     await unlink(lockPath); lock = await open(lockPath, "wx");
   }
   await lock.writeFile(String(process.pid)); await lock.close();
-  const state = { schema: 1, startedAt: new Date().toISOString(), status: "running", manifest,
-    model: policy.noLlm ? null : "gpt-5.6-luna", effort: policy.noLlm ? null : "high",
+  const llm = policy.noLlm ? null : providerConfig({ provider: values.provider, model: values.model, effort: values.effort });
+  const state = { schema: 1, startedAt: new Date().toISOString(), status: "running", manifest: toStoredPath(manifest, dir),
+    provider: llm ? values.provider : null, model: llm?.model ?? null, effort: llm?.effort ?? null,
     noLlm: policy.noLlm, stopAt: values["stop-at"] || null, attempts: previous.attempts || {}, errors: [], cycles: 0 };
   let stopping = false, child;
   const stop = () => { stopping = true; child?.kill("SIGTERM"); };
@@ -106,7 +111,7 @@ export async function main(args = process.argv.slice(2)) {
   const review = async () => {
     if (policy.noLlm) return;
     await run("review-batch", ["--dir", dir, "--limit", "10000", "--ids-file", manifest, "--target-media-version", "3",
-      "--concurrency", "1", "--model", state.model, "--effort", state.effort, "--execute"]);
+      "--concurrency", "1", "--provider", state.provider, "--model", state.model, "--effort", state.effort, "--execute"]);
     await run("apply-review-batch", ["--dir", dir, "--limit", "10000", "--ids-file", manifest, "--execute"]);
   };
   const attemptedThisRun = new Set();
@@ -145,7 +150,7 @@ export async function main(args = process.argv.slice(2)) {
     clearTimeout(deadlineTimer);
     state.finishedAt = new Date().toISOString(); await save();
     process.off("SIGTERM", stop); process.off("SIGINT", stop); await unlink(lockPath);
-    console.log(JSON.stringify({ checkpoint, status: state.status, progress: state.progress, errors: state.errors }));
+    console.log(JSON.stringify({ checkpoint: toStoredPath(checkpoint, dir), status: state.status, progress: state.progress, errors: state.errors }));
   }
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href)

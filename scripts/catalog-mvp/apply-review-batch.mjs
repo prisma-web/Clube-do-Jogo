@@ -7,8 +7,14 @@ import { parseArgs } from "node:util";
 import { spawn } from "node:child_process";
 import { alreadyApplied, validateReviewBatch } from "./review-apply.mjs";
 import { readCohort, inCohort } from "./cohort.mjs";
+import { portableDecision, toStoredPath } from "./paths.mjs";
 
-export const reviewApplicationKey = (decision) => createHash("sha256").update(JSON.stringify(decision)).digest("hex");
+const rawApplicationKey = (decision) => createHash("sha256").update(JSON.stringify(decision)).digest("hex");
+/** Machine-independent key: legacy absolute evidence paths hash like their relative form. */
+export const reviewApplicationKey = (decision) => rawApplicationKey(portableDecision(decision));
+export const legacyReviewApplicationKey = rawApplicationKey;
+/** Attempt recorded under the portable key, or under the pre-portable key of an unmigrated state. */
+const previousAttempt = (attempts, decision) => attempts[reviewApplicationKey(decision)] || attempts[rawApplicationKey(decision)];
 
 /** records arrive oldest first; a newer stale/invalid review never revives an older one. */
 export function selectReviewApplications(records, games, attempts = {}, limit = 1500) {
@@ -21,8 +27,9 @@ export function selectReviewApplications(records, games, attempts = {}, limit = 
     if (!game) { report.rejected.push({ ...item, reason: "unknown_or_outside_scope" }); continue; }
     if (alreadyApplied(game, decision)) { report.skippedApplied.push(item); continue; }
     // Failed work is deliberately not retried by restarting this command.
-    if (attempts[item.key] && attempts[item.key].status !== "pending") {
-      report.skippedAttempted.push({ ...item, previous: attempts[item.key].status }); continue;
+    const previous = previousAttempt(attempts, decision);
+    if (previous && previous.status !== "pending") {
+      report.skippedAttempted.push({ ...item, previous: previous.status }); continue;
     }
     try {
       const [validated] = validateReviewBatch({ schema: 1, decisions: [decision] }, [game]);
@@ -54,7 +61,7 @@ async function loadRecords(reviewDir) {
       if (payload.schema !== 1 || !Array.isArray(payload.decisions) || !payload.decisions.length || payload.decisions.length > 1000 ||
           payload.decisions.some((d) => !d?.gameId) || new Set(payload.decisions.map((d) => d.gameId)).size !== payload.decisions.length)
         throw Error("invalid_or_duplicate_sidecar_decisions");
-      records.push(...payload.decisions.map((decision) => ({ decision, source: path })));
+      records.push(...payload.decisions.map((decision) => ({ decision, source: `review/${file}` })));
     } catch (error) { rejectedFiles.push({ source: path, reason: error.message }); }
   }
   return { records, rejectedFiles };
@@ -129,7 +136,7 @@ export async function main(args = process.argv.slice(2)) {
       if (!fresh.selected.length) { await atomicJson(checkpoint, state); continue; }
       const batchPath = join(reviewDir, `apply-input-${Date.now()}-${randomUUID()}.json`);
       await writeFile(batchPath, JSON.stringify({ schema: 1, decisions: fresh.selected.map((item) => item.decision) }), { flag: "wx" });
-      for (const item of fresh.selected) state.attempts[byId.get(item.gameId).key] = { status: "pending", at: new Date().toISOString(), batchPath };
+      for (const item of fresh.selected) state.attempts[byId.get(item.gameId).key] = { status: "pending", at: new Date().toISOString(), batchPath: toStoredPath(batchPath, dir) };
       await atomicJson(checkpoint, state);
       const code = await new Promise((accept, reject) => {
         child = spawn(process.execPath, ["--max-old-space-size=256", "scripts/catalog-mvp/build.mjs", "apply-review", "--input", batchPath, "--limit", String(size)],
@@ -141,7 +148,7 @@ export async function main(args = process.argv.slice(2)) {
       for (const item of fresh.selected) {
         const game = afterById.get(item.gameId), done = alreadyApplied(game, item.decision);
         state.attempts[byId.get(item.gameId).key] = { status: done ? "completed" : "failed", at: new Date().toISOString(),
-          gameId: item.gameId, batchPath, workerExitCode: code, issues: game?.provenance?.llmRefinement?.issues || game?.issues || [] };
+          gameId: item.gameId, batchPath: toStoredPath(batchPath, dir), workerExitCode: code, issues: game?.provenance?.llmRefinement?.issues || game?.issues || [] };
       }
       await atomicJson(checkpoint, state);
       if (code !== 0) throw Error(`apply_worker_exit_${code}: checkpoint retained; failed inputs are not retried automatically`);

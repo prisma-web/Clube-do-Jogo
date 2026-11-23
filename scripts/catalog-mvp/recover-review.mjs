@@ -5,6 +5,8 @@ import { randomUUID } from "node:crypto";
 import { parseArgs } from "node:util";
 import { normalizeResult } from "./review-llm.mjs";
 import { reviewFingerprint } from "./review.mjs";
+import { REVIEWER_NAMES } from "./llm-providers.mjs";
+import { toStoredPath } from "./paths.mjs";
 
 const { values } = parseArgs({ options: {
   dir: { type: "string", default: ".local/catalog-mvp" },
@@ -16,7 +18,7 @@ const run = await realpath(resolve(values.run));
 if (!run.startsWith(runs + sep)) throw Error("run_must_belong_to_catalog");
 const json = async (path) => JSON.parse(await readFile(path, "utf8"));
 const execution = await json(join(run, "execution.json")), raw = await json(join(run, "raw-result.json"));
-if (execution.provider !== "codex_cli" || !execution.id || !execution.model || !execution.effort || !execution.startedAt)
+if (!REVIEWER_NAMES[execution.provider] || !execution.id || !execution.model || !execution.effort || !execution.startedAt)
   throw Error("existing_cli_execution_required");
 const catalog = await json(join(dir, "catalog.json"));
 const manifest = await json(join(run, "contact-sheets/manifest.json"));
@@ -30,8 +32,8 @@ const games = original.map((item) => {
   return game;
 });
 const recoveredAt = new Date().toISOString();
-const payload = normalizeResult(raw, games, { ...execution, status: "revalidated", originalStatus: execution.status, revalidatedAt: recoveredAt }, { quarantineInvalidCandidates: true });
-payload.recovery = { from: run, at: recoveredAt, newLlmCall: false, originalError: execution.error || null };
+const payload = normalizeResult(raw, games, { ...execution, status: "revalidated", originalStatus: execution.status, revalidatedAt: recoveredAt }, { quarantineInvalidCandidates: true, dir });
+payload.recovery = { from: toStoredPath(run, dir), at: recoveredAt, newLlmCall: false, originalError: execution.error || null };
 if (values.execute && payload.decisions.length) {
   const path = join(dir, "review", `decisions-${Date.now()}-recovered-${randomUUID()}.json`);
   await writeFile(path, JSON.stringify(payload, null, 2), { flag: "wx" });

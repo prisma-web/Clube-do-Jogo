@@ -4,6 +4,7 @@ import { pathToFileURL } from "node:url";
 import { selection } from "./platform-selection.mjs";
 import { identity } from "./rank.mjs";
 import { admissibleIdentity } from "./identity-policy.mjs";
+import { toStoredPath } from "../catalog-mvp/paths.mjs";
 
 export const normalize = (s) => s.normalize("NFKD").replace(/\p{M}/gu, "")
   .replaceAll("&", "and").replace(/[^a-z0-9]/gi, "").toLowerCase();
@@ -147,7 +148,7 @@ async function main() {
       // Each write is atomic; repeating after interruption repairs cross-file ordering idempotently.
       await atomic(resolve(dir, "priority-index.json"), result.index);
       await atomic(resolve(dir, "catalog.json"), result.catalog);
-      await atomic(resolve(dir, "platform-coverage.json"), { ...report, appliedAt: new Date().toISOString(), backup });
+      await atomic(resolve(dir, "platform-coverage.json"), { ...report, appliedAt: new Date().toISOString(), backup: toStoredPath(backup, dir) });
     }
     if (process.argv.includes("--write-doc")) {
       await mkdir(resolve("docs"), { recursive: true });

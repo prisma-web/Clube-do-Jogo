@@ -6,20 +6,26 @@ import { validateDecision, reviewFingerprint, REVIEW_SCHEMA } from "./review.mjs
 import { acceptGallery } from "./gallery-assets.mjs";
 import { trailerScore } from "./media.mjs";
 import { normalize } from "../catalog-pilot/model.mjs";
+import { portableDecision } from "./paths.mjs";
 
-const decisionDigest = (d) => createHash("sha256").update(JSON.stringify({
+const rawDecisionDigest = (d) => createHash("sha256").update(JSON.stringify({
   gameId: d.gameId, fingerprint: d.fingerprint, status: d.status, note: d.note,
   visualInspected: d.visualInspected === true, reviewer: d.reviewer,
   evidence: d.evidence, proposals: d.proposals || {},
 })).digest("hex");
+/** Machine-independent: evidence paths are hashed in their data-dir-relative form. */
+export const decisionDigest = (d) => rawDecisionDigest(portableDecision(d));
+/** Digests a decision may carry in catalog provenance; the raw form predates portable paths. */
+export const decisionDigests = (d) => [...new Set([decisionDigest(d), rawDecisionDigest(d)])];
+export { rawDecisionDigest as legacyDecisionDigest };
 
 export function alreadyApplied(game, decision) {
   if (!game || decision?.gameId !== game.id) return false;
-  const current = reviewFingerprint(game), digest = decisionDigest(decision);
+  const current = reviewFingerprint(game), digests = decisionDigests(decision);
   return (game.provenance?.llmRefinementHistory || []).some((entry) =>
     entry.inputFingerprint === decision.fingerprint && entry.outputFingerprint === current &&
     entry.reviewer?.executionId === decision.reviewer?.executionId &&
-    entry.decisionDigest === digest && !entry.issues?.length);
+    digests.includes(entry.decisionDigest) && !entry.issues?.length);
 }
 
 // Validate the entire batch before the worker makes even the first media change.
@@ -70,7 +76,7 @@ const provenance = (candidate, decision, at) => ({
  * publishScreenshot returns its local URL. get must enforce DNS/redirect safety. */
 export async function applyReviewDecision(game, input, io) {
   if (alreadyApplied(game, input)) return {
-    ...game.provenance.llmRefinementHistory.findLast((entry) => entry.decisionDigest === decisionDigest(input)),
+    ...game.provenance.llmRefinementHistory.findLast((entry) => decisionDigests(input).includes(entry.decisionDigest)),
     changed: false, applied: false, alreadyApplied: true, coverChanged: false, galleryAdded: 0,
     galleryReplaced: false, trailerChanged: false,
   };
@@ -78,7 +84,7 @@ export async function applyReviewDecision(game, input, io) {
   const report = { at: new Date().toISOString(), inputFingerprint: decision.fingerprint,
     decisionDigest: decisionDigest(decision),
     status: decision.status, reviewer: { ...decision.reviewer }, visualInspected: decision.visualInspected === true,
-    evidence: decision.evidence, note: decision.note, coverChanged: false, galleryAdded: 0,
+    evidence: portableDecision(decision).evidence, note: decision.note, coverChanged: false, galleryAdded: 0,
     galleryReplaced: false, trailerChanged: false, applied: false, changed: false, issues: [] };
   game.provenance ||= {};
   const attempt = async (fn) => { try { await fn(); } catch (error) { report.issues.push(error.message); } };
