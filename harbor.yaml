@@ -4,18 +4,6 @@ name: Clube do Jogo
 description: Local development environment for Clube do Jogo.
 
 environments:
-  catalog-cohort:
-    label: Catálogo local · 649 jogos por plataforma
-    mode: development
-    components:
-      worker:
-        label: Coleta → V3 · sem LLM · até 05/10 06h Fortaleza
-        adapter: command
-        command: [node, --max-old-space-size=256, scripts/catalog-mvp/platform-cohort.mjs, --no-llm, --stop-at, "2026-10-05T06:00:00-03:00", --execute]
-        cwd: .
-        match:
-          cwd: .
-          commandIncludes: [scripts/catalog-mvp/platform-cohort.mjs, --execute]
   catalog-rollout:
     label: Catálogo local · coleta e refino até 1500 fichas
     mode: development
@@ -44,14 +32,31 @@ environments:
           cwd: .
           commandIncludes: [scripts/catalog-mvp/review-batch.mjs]
   fullstack:
-    label: Clube real · catálogo próprio e Supabase local
+    label: Clube do Jogo · app completo local
+    description: App web com Supabase local (migrations + conta de revisão) e catálogo local. Ambiente de revisão.
     mode: development
     components:
+      database:
+        label: Supabase local · migrations e dados de revisão
+        adapter: command
+        command: [node, infra/local-supabase/service.mjs]
+        cwd: .
+        match:
+          cwd: .
+          commandIncludes: [infra/local-supabase/service.mjs]
+        ports:
+          - host: 127.0.0.1
+            port: 54381
+        health:
+          - type: http
+            url: http://127.0.0.1:54381/auth/v1/health
+            timeoutMs: 5000
       web:
-        label: Clube do Jogo · integração local
+        label: Clube do Jogo · Next.js
         adapter: command
         command: [node, infra/fullstack-local.mjs]
         cwd: .
+        dependsOn: [database]
         match:
           cwd: .
           commandIncludes: [infra/fullstack-local.mjs]
@@ -161,24 +166,6 @@ environments:
         match:
           cwd: .
           commandIncludes: [apps/catalog-worker/src/daemon.ts, research]
-  auth:
-    label: Supabase local para homologação
-    mode: development
-    components:
-      supabase:
-        label: Auth e API locais
-        adapter: command
-        command: [node, infra/local-supabase/service.mjs]
-        cwd: .
-        match:
-          cwd: .
-          commandIncludes: [infra/local-supabase/service.mjs]
-        health:
-          - type: http
-            url: http://127.0.0.1:54381/auth/v1/health
-        links:
-          - label: API local
-            url: http://127.0.0.1:54381
   local:
     label: Local development
     mode: development

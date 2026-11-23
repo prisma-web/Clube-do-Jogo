@@ -34,6 +34,21 @@ await run([
   "--exclude",
   "studio,imgproxy,storage-api,edge-runtime,logflare,vector,supavisor,postgres-meta",
 ]);
+// Bring the schema to the current migrations and make sure the review account exists.
+// Both steps are idempotent and only ever touch the local stack.
+for (const script of [
+  ["--experimental-strip-types", "infra/app-db/bootstrap-local.ts"],
+  ["infra/app-db/seed-catalog-preview.mjs"],
+]) {
+  await new Promise((done, fail) => {
+    const child = spawn(process.execPath, script, { stdio: "inherit" });
+    child.once("error", fail);
+    child.once("exit", (code) =>
+      code === 0 ? done() : fail(new Error(`${script.at(-1)} exited ${code}`)),
+    );
+  });
+}
+console.log("Local Supabase ready.");
 const keepAlive = setInterval(() => {}, 30000);
 async function stop() {
   clearInterval(keepAlive);
