@@ -25,10 +25,11 @@
   --bg-3: #212129;
   --bg-raised: #1c1c23;
   --label: #f5f5f7;
-  --accent: #8b5cf6;
-  --accent-2: #d946ef;
-  --accent-fg: #ffffff;
-  --accent-text: #c4b5fd;
+  /* Verde-limão de sinal: o acento da marca. Escuro como texto sobre ele (15:1) e legível como texto sobre os
+     fundos (14:1). `light-dark()` deixa pronta a variante de fundo claro, onde o limão não lê como texto. */
+  --accent: #c6f432;
+  --accent-fg: #0a0a0e;
+  --accent-text: light-dark(#4a6b00, #c6f432);
   --font-body: var(--font-geist-sans), -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
   --theme-font-display: var(--font-body);
   --display-tracking: -0.022em;
@@ -140,7 +141,6 @@
   --color-fill-4: var(--fill-4);
   --color-separator: var(--separator);
   --color-accent: var(--accent);
-  --color-accent-2: var(--accent-2);
   --color-accent-solid: var(--accent-solid);
   --color-accent-hover: var(--accent-hover);
   --color-accent-fg: var(--accent-fg);

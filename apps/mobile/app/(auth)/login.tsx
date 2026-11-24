@@ -58,7 +58,7 @@ export default function LoginScreen() {
       <Screen edges={['top', 'bottom']} contentContainerStyle={styles.content}>
         <View style={styles.brand}>
           <View style={styles.logo}>
-            <Ionicons name="game-controller" size={30} color={colors.white} />
+            <Ionicons name="game-controller" size={30} color={colors.primaryOn} />
           </View>
           <Text style={styles.brandTitle}>Clube do Jogo</Text>
           <Text style={styles.brandSubtitle}>Um jogo por mês. Muitas histórias para compartilhar.</Text>

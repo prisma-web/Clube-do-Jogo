@@ -117,7 +117,7 @@ export default function VerifyScreen() {
       <Screen edges={['top', 'bottom']} contentContainerStyle={styles.content}>
         <View style={styles.brand}>
           <View style={styles.logo}>
-            <Ionicons name="shield-checkmark" size={30} color={colors.white} />
+            <Ionicons name="shield-checkmark" size={30} color={colors.primaryOn} />
           </View>
           <Text style={styles.title} accessibilityRole="header">Confirme sua identidade</Text>
           <Text style={styles.subtitle}>Digite o código de seis dígitos do seu aplicativo autenticador.</Text>

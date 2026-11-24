@@ -152,7 +152,7 @@ function Discussion({ gameId, clubMonth }: TimelineProps) {
               onPress={() => post(null)}
               disabled={!body.trim() || createComment.isPending}
               loading={createComment.isPending}
-              icon={<Ionicons name="send" size={14} color={colors.white} />}
+              icon={<Ionicons name="send" size={14} color={colors.primaryOn} />}
               style={styles.composerButton}
             />
           </View>
@@ -230,7 +230,7 @@ function Discussion({ gameId, clubMonth }: TimelineProps) {
                         accessibilityLabel="Enviar resposta"
                         style={[styles.replySend, (!replyBody.trim() || createComment.isPending) && styles.replySendDisabled]}
                       >
-                        <Ionicons name="send" size={14} color={colors.white} />
+                        <Ionicons name="send" size={14} color={colors.primaryOn} />
                       </Pressable>
                     </View>
                   ) : null}

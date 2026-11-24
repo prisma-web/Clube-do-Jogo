@@ -117,7 +117,7 @@ export function RewardCelebration({ grant, onClose }: { grant: RewardGrant; onCl
                 testID="reward-use-theme"
               >
                 {acknowledge.isPending ? (
-                  <ActivityIndicator size="small" color={colors.white} />
+                  <ActivityIndicator size="small" color={colors.primaryOn} />
                 ) : (
                   <Text style={styles.primaryLabel}>Usar tema agora</Text>
                 )}
@@ -268,7 +268,7 @@ const useStyles = themedStyles(colors => ({
     justifyContent: 'center',
     backgroundColor: colors.violet600,
   },
-  primaryLabel: { ...typography.small, fontWeight: '800', color: colors.white },
+  primaryLabel: { ...typography.small, fontWeight: '800', color: colors.primaryOn },
   secondary: {
     height: 46,
     borderRadius: radii.md,

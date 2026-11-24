@@ -10,9 +10,9 @@ test('emojiKeyboardTheme maps the dark original palette onto every keyboard slot
     skinTonesContainer: 'rgba(255,255,255,0.035)',
     category: {
       icon: '#71717a',
-      iconActive: '#ffffff',
+      iconActive: '#0a0a0e',
       container: 'rgba(255,255,255,0.025)',
-      containerActive: '#8b5cf6',
+      containerActive: '#b8e824',
     },
     search: {
       background: 'rgba(255,255,255,0.025)',

@@ -176,7 +176,7 @@ export default function YourGamesScreen() {
                     accessibilityLabel="Adicionar"
                     style={styles.addPill}
                   >
-                    <Ionicons name="add" size={16} color={colors.white} />
+                    <Ionicons name="add" size={16} color={colors.primaryOn} />
                     <Text style={styles.addPillLabel}>Adicionar</Text>
                   </Pressable>
                 </View>
@@ -361,7 +361,7 @@ const useStyles = themedStyles(colors => ({
     borderRadius: radii.lg,
     backgroundColor: colors.violet600,
   },
-  addPillLabel: { fontSize: 11, fontWeight: '800', color: colors.white },
+  addPillLabel: { fontSize: 11, fontWeight: '800', color: colors.primaryOn },
   sectionHeader: { ...typography.tiny, fontWeight: '900', textTransform: 'uppercase', letterSpacing: 1, color: colors.zinc500, marginBottom: spacing.sm, marginTop: spacing.sm },
   searchField: {
     flexDirection: 'row',

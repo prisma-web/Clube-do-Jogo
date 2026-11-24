@@ -263,7 +263,7 @@ const useStyles = themedStyles(colors => ({
     justifyContent: 'center',
     paddingHorizontal: 3,
   },
-  filterBadgeText: { fontSize: 9, fontWeight: '900', color: colors.white },
+  filterBadgeText: { fontSize: 9, fontWeight: '900', color: colors.primaryOn },
   chipsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginBottom: spacing.md },
   count: { ...typography.tiny, color: colors.zinc600, marginBottom: spacing.md },
   addButton: {

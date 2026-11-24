@@ -65,11 +65,12 @@ const original: ThemeColors = {
   hairline: 'rgba(255,255,255,0.08)',
   hairlineSoft: 'rgba(255,255,255,0.07)',
 
-  violet300: '#c4b5fd',
-  violet400: '#a78bfa',
-  violet500: '#8b5cf6',
-  violet600: '#7c3aed',
-  fuchsia600: '#c026d3',
+  // The accent slots keep their historical names; in Clube Neon they hold the signal lime (same as the web).
+  violet300: '#d8f86e',
+  violet400: '#c6f432',
+  violet500: '#b8e824',
+  violet600: '#aad81a',
+  fuchsia600: '#8fb814',
 
   zinc300: '#d4d4d8',
   zinc400: '#a1a1aa',
@@ -98,12 +99,12 @@ const original: ThemeColors = {
 
   pink400: '#f472b6',
 
-  supportVote: '#8b5cf6',
+  supportVote: '#c6f432',
   supportCompleted: '#10b981',
   supportBacklog: '#38bdf8',
   supportDanger: '#ef4444',
 
-  primaryOn: '#ffffff',
+  primaryOn: '#0a0a0e',
   white: '#ffffff',
   black: '#000000',
 };

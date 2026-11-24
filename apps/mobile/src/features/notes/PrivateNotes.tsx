@@ -248,7 +248,7 @@ function NotesEditor({ gameId, snapshotMonth }: PrivateNotesProps) {
               accessibilityLabel="Salvar anotação"
               style={[styles.sendButton, (!draft.body.trim() && !draft.imageDataUrl) && styles.sendButtonDisabled]}
             >
-              <Ionicons name="send" size={16} color={colors.white} />
+              <Ionicons name="send" size={16} color={colors.primaryOn} />
             </Pressable>
           </View>
           {rejectedEntries.map(entry => (

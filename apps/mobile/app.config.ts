@@ -66,9 +66,9 @@ const config: ExpoConfig = {
     './plugins/withUISceneLifecycle',
     ['expo-build-properties', { android: { usesCleartextTraffic: localHttp } }],
     ['expo-audio', { microphonePermission: false, recordAudioAndroid: false, enableBackgroundPlayback: false, enableBackgroundRecording: false }],
-    ['expo-notifications', { defaultChannel: 'default', color: '#8b5cf6', enableBackgroundRemoteNotifications: false }],
+    ['expo-notifications', { defaultChannel: 'default', color: '#c6f432', enableBackgroundRemoteNotifications: false }],
     ['expo-image-picker', { photosPermission: 'Escolha imagens para suas anotações privadas.', cameraPermission: false, microphonePermission: false }],
-    ['expo-splash-screen', { backgroundColor: '#0c0a13', image: './assets/icon.png' }],
+    ['expo-splash-screen', { backgroundColor: '#0a0a0e', image: './assets/icon.png' }],
   ],
   experiments: { typedRoutes: true },
 };
