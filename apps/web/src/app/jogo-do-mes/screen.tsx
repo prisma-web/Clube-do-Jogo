@@ -125,7 +125,7 @@ export function GameOfMonthScreen() {
         {cover && (
           <div
             aria-hidden
-            className="pointer-events-none absolute -inset-x-4 -top-6 bottom-0 -z-10 overflow-hidden [mask-image:linear-gradient(to_bottom,#000_20%,transparent)] sm:-inset-x-8"
+            className="pointer-events-none absolute -inset-x-4 -top-6 bottom-0 -z-10 overflow-hidden [mask-image:radial-gradient(90%_100%_at_50%_0%,#000_20%,transparent_78%)] sm:-inset-x-16"
           >
             <img src={cover} alt="" className="size-full scale-125 object-cover opacity-35 blur-3xl saturate-150" />
           </div>
