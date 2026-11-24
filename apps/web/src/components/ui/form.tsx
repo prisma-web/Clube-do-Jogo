@@ -143,6 +143,44 @@ export function Stepper({
   );
 }
 
+/** Número digitável para o lado direito de uma `ListRow` (faixas largas, onde o stepper seria lento). */
+export function RowNumber({
+  value,
+  onChange,
+  min,
+  max,
+  label,
+  suffix,
+  disabled,
+}: {
+  value: number;
+  onChange: (value: number) => void;
+  min: number;
+  max: number;
+  label: string;
+  suffix?: string;
+  disabled?: boolean;
+}) {
+  return (
+    <span className="inline-flex items-center gap-2 text-body text-label-2">
+      <input
+        type="number"
+        inputMode="numeric"
+        aria-label={label}
+        min={min}
+        max={max}
+        required
+        disabled={disabled}
+        value={Number.isFinite(value) ? value : ""}
+        onChange={(event) => onChange(event.target.valueAsNumber)}
+        onBlur={() => onChange(Math.min(max, Math.max(min, Math.round(Number.isFinite(value) ? value : min))))}
+        className="tabular h-9 w-16 rounded-control bg-fill-3 px-2 text-right text-body text-label outline-none transition-shadow [appearance:textfield] focus-visible:shadow-[0_0_0_2px_var(--accent)] disabled:opacity-50 [&::-webkit-inner-spin-button]:appearance-none"
+      />
+      {suffix}
+    </span>
+  );
+}
+
 const noticeTones = {
   info: { Icon: Info, color: "var(--blue)" },
   success: { Icon: CheckCircle2, color: "var(--green)" },

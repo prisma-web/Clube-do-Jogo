@@ -1,217 +1,327 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { useClub } from "@/components/club-provider";
+import { CloudOff, Ellipsis } from "lucide-react";
+import Link from "@/components/app-link";
+import { useClub, type Club } from "@/components/club-provider";
 import { useApp } from "@/components/app-provider";
 import { createClient } from "@/lib/supabase/client";
+import { useStaleQuery } from "@/hooks/use-stale-query";
+import type { AvatarCrop } from "@/lib/types";
+import { Avatar } from "@/components/ui/avatar";
+import { Button, IconButton } from "@/components/ui/button";
+import { Confirm } from "@/components/ui/confirm";
+import { EmptyState } from "@/components/ui/empty-state";
+import { ListRow, ListSection } from "@/components/ui/list";
+import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
+import { Page, PageHeader } from "@/components/ui/page";
+import { DelayedSkeleton, Skeleton } from "@/components/ui/skeleton";
+import { useToast } from "@/components/ui/toast";
+
+type Member = {
+  user_id: string;
+  role: Club["role"];
+  status: "active" | "banned";
+  name: string;
+  avatar_url: string | null;
+  avatar_crop: AvatarCrop | null;
+};
+type Action = "admin" | "member" | "transfer" | "removed" | "banned" | "unban" | "leave";
+
+const roleLabel: Record<Club["role"], string> = { owner: "Dono", admin: "Administrador", member: "Membro" };
+
+const confirmations: Partial<
+  Record<Action, { title: (name: string) => string; message: string; confirm: string; destructive?: boolean }>
+> = {
+  transfer: {
+    title: (name) => `Transferir o clube para ${name}?`,
+    message: "Essa pessoa passa a ser a dona do clube e você vira administrador.",
+    confirm: "Transferir",
+  },
+  removed: {
+    title: (name) => `Remover ${name} do clube?`,
+    message: "A pessoa sai do clube, mas pode voltar com um novo convite.",
+    confirm: "Remover",
+    destructive: true,
+  },
+  banned: {
+    title: (name) => `Banir ${name}?`,
+    message: "A pessoa sai do clube e não consegue voltar até o banimento ser removido.",
+    confirm: "Banir",
+    destructive: true,
+  },
+  unban: {
+    title: (name) => `Remover o banimento de ${name}?`,
+    message: "A pessoa não volta sozinha: ela poderá entrar de novo com um convite.",
+    confirm: "Remover banimento",
+  },
+  leave: {
+    title: () => "Sair deste clube?",
+    message: "Sua biblioteca pessoal é preservada. Para voltar, você precisa de um novo convite.",
+    confirm: "Sair",
+    destructive: true,
+  },
+};
+
+function MembersSkeleton() {
+  return (
+    <div className="card divide-y divide-separator overflow-hidden" aria-label="Carregando membros">
+      {Array.from({ length: 5 }).map((_, index) => (
+        <div key={index} className="flex h-[3.75rem] items-center gap-3 px-4">
+          <Skeleton className="size-10 rounded-full" />
+          <div className="flex-1 space-y-2">
+            <Skeleton className="h-4 w-2/5" />
+            <Skeleton className="h-3 w-1/4" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export default function Members() {
   const { club, refresh } = useClub();
-  const { user } = useApp();
+  const { user, showError } = useApp();
   const router = useRouter();
+  const toast = useToast();
   const clubId = club?.id;
-  const [members, setMembers] = useState<
-    { user_id: string; role: string; name: string }[]
-  >([]);
-  const [banned, setBanned] = useState<
-    { user_id: string; role: string; name: string }[]
-  >([]);
   const manager = club?.role === "owner" || club?.role === "admin";
-  const [message, setMessage] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [revision, setRevision] = useState(0);
-  useEffect(() => {
-    if (!clubId) return;
-    let alive = true;
-    const db = createClient();
-    void (async () => {
+  const [pending, setPending] = useState<{ member: Member; action: Action } | null>(null);
+  const query = useStaleQuery<Member[]>(
+    `club-members:${manager}`,
+    async () => {
+      const db = createClient();
       // Owners and admins also see who is banned, to lift the ban.
       const { data, error } = await db
         .from("club_memberships")
         .select("user_id,role,status")
-        .eq("club_id", clubId)
+        .eq("club_id", clubId!)
         .in("status", manager ? ["active", "banned"] : ["active"]);
-      if (error) {
-        if (alive) setMessage("Não foi possível carregar os membros.");
-        return;
-      }
+      if (error) throw error;
       const { data: profiles } = await db
         .from("profiles")
-        .select("id,name")
+        .select("id,name,avatar_url,avatar_crop")
         .in(
           "id",
           (data || []).map((m) => m.user_id),
         );
-      const named = (status: string) =>
-        (data || [])
-          .filter((m) => m.status === status)
-          .map((m) => ({
-            user_id: m.user_id,
-            role: m.role,
-            name: profiles?.find((p) => p.id === m.user_id)?.name || "Membro",
-          }));
-      if (alive) {
-        setMembers(named("active"));
-        setBanned(named("banned"));
-      }
-    })();
-    return () => {
-      alive = false;
-    };
-  }, [clubId, manager, revision]);
-  async function act(target: string, action: string) {
-    setBusy(true);
+      const order: Record<string, number> = { owner: 0, admin: 1, member: 2 };
+      return (data || [])
+        .map((m) => {
+          const profile = profiles?.find((p) => p.id === m.user_id);
+          return {
+            user_id: m.user_id as string,
+            role: m.role as Club["role"],
+            status: m.status as Member["status"],
+            name: profile?.name || "Membro",
+            avatar_url: profile?.avatar_url ?? null,
+            avatar_crop: (profile?.avatar_crop ?? null) as AvatarCrop | null,
+          };
+        })
+        .sort((a, b) => order[a.role] - order[b.role] || a.name.localeCompare(b.name, "pt-BR"));
+    },
+    Boolean(clubId),
+  );
+  if (!club) return null;
+  const people = query.data || [];
+  const members = people.filter((person) => person.status === "active");
+  const banned = people.filter((person) => person.status === "banned");
+
+  async function act(member: Member, action: Action, announce = true) {
     const { error } = await createClient().rpc("manage_club_member", {
       target_club: clubId,
-      target_user: target,
+      target_user: member.user_id,
       action,
     });
-    if (!error && action === "leave") {
+    if (error) {
+      showError(new Error("Não foi possível concluir esta ação."));
+      return;
+    }
+    if (action === "leave") {
       // The member is no longer in this club: go to the club list instead of the
       // "Clube indisponível" screen.
       refresh();
       router.replace("/clubes");
       return;
     }
-    setMessage(
-      error
-        ? "Não foi possível concluir esta ação."
-        : action === "unban"
-          ? "Banimento removido. A pessoa pode voltar ao clube com um novo convite."
-          : "Membro atualizado.",
+    // Update the cached list in place (no reload flash), then confirm in the background.
+    query.setData((current) =>
+      (current || [])
+        .map((person) => {
+          if (person.user_id !== member.user_id) {
+            return action === "transfer" && person.user_id === user?.id ? { ...person, role: "admin" as const } : person;
+          }
+          if (action === "admin" || action === "member") return { ...person, role: action };
+          if (action === "transfer") return { ...person, role: "owner" as const };
+          if (action === "banned") return { ...person, status: "banned" as const, role: "member" as const };
+          return person;
+        })
+        .filter((person) => !(person.user_id === member.user_id && (action === "removed" || action === "unban"))),
     );
-    if (!error) {
-      setRevision((r) => r + 1);
-      refresh();
-    }
-    setBusy(false);
+    refresh();
+    void query.refresh();
+    if (!announce) return;
+    if (action === "admin" || action === "member")
+      toast.show({
+        message: action === "admin" ? `${member.name} agora é administrador` : `${member.name} voltou a ser membro`,
+        undo: () => void act({ ...member, role: action }, action === "admin" ? "member" : "admin", false),
+      });
+    else
+      toast.show({
+        message:
+          action === "unban"
+            ? "Banimento removido. A pessoa pode voltar com um novo convite."
+            : action === "transfer"
+              ? `${member.name} agora é quem cuida do clube`
+              : action === "banned"
+                ? `${member.name} foi banido do clube`
+                : `${member.name} saiu do clube`,
+      });
   }
+
+  const request = (member: Member, action: Action) =>
+    confirmations[action] ? setPending({ member, action }) : void act(member, action);
+  const confirmation = pending ? confirmations[pending.action] : null;
+  const me = members.find((member) => member.user_id === user?.id);
+
   return (
-    <div className="mx-auto max-w-2xl">
-      <h1 className="text-2xl font-bold">Membros de {club?.name}</h1>
-      <ul className="mt-6 divide-y divide-white/10">
-        {members.map((member) => (
-          <li
-            key={member.user_id}
-            className="flex flex-wrap items-center justify-between gap-3 py-4"
-          >
-            <div>
-              <strong>{member.name}</strong>
-              <span className="ml-2 text-sm text-zinc-400">{member.role}</span>
+    <Page width="sm">
+      <PageHeader
+        back={`/c/${club.slug}/jogo-do-mes`}
+        title="Membros"
+        subtitle={
+          query.data
+            ? `${members.length} ${members.length === 1 ? "pessoa" : "pessoas"} em ${club.name}`
+            : club.name
+        }
+      />
+
+      <div className="min-h-[40dvh] space-y-6">
+        {query.status === "error" ? (
+          <EmptyState
+            icon={<CloudOff />}
+            title="Não foi possível carregar os membros"
+            action={
+              <Button variant="tinted" onClick={() => void query.refresh()}>
+                Tentar novamente
+              </Button>
+            }
+          />
+        ) : (
+          <DelayedSkeleton loading={query.status === "loading"} fallback={<MembersSkeleton />}>
+            <div className="card overflow-hidden">
+              <ul className="divide-y divide-separator">
+                {members.map((member) => {
+                  const self = member.user_id === user?.id;
+                  const canPromote = club.role === "owner" && member.role !== "owner";
+                  const canRemove =
+                    club.role !== "member" &&
+                    member.role !== "owner" &&
+                    (member.role === "member" || club.role === "owner") &&
+                    !self;
+                  return (
+                    <li key={member.user_id} className="flex min-h-[3.75rem] items-center">
+                      <Link
+                        href={`/perfil/${member.user_id}`}
+                        className="flex min-h-[3.75rem] min-w-0 flex-1 items-center gap-3 pl-4 pr-2 transition-colors hover:bg-fill-4 active:bg-fill-3"
+                      >
+                        <Avatar src={member.avatar_url} crop={member.avatar_crop} name={member.name} />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-body text-label">
+                            {member.name}
+                            {self && <span className="text-label-2"> (você)</span>}
+                          </span>
+                          <span className="block text-subhead text-label-2">{roleLabel[member.role]}</span>
+                        </span>
+                      </Link>
+                      {(canPromote || canRemove) && (
+                        <Menu>
+                          <MenuTrigger asChild>
+                            <IconButton label={`Ações para ${member.name}`} variant="plain" className="mr-1">
+                              <Ellipsis />
+                            </IconButton>
+                          </MenuTrigger>
+                          <MenuContent>
+                            {canPromote && (
+                              <>
+                                <MenuItem
+                                  onSelect={() => request(member, member.role === "admin" ? "member" : "admin")}
+                                >
+                                  {member.role === "admin" ? "Tornar membro" : "Tornar administrador"}
+                                </MenuItem>
+                                <MenuItem onSelect={() => request(member, "transfer")}>
+                                  Transferir propriedade
+                                </MenuItem>
+                              </>
+                            )}
+                            {canPromote && canRemove && <MenuSeparator />}
+                            {canRemove && (
+                              <>
+                                <MenuItem destructive onSelect={() => request(member, "removed")}>
+                                  Remover do clube
+                                </MenuItem>
+                                <MenuItem destructive onSelect={() => request(member, "banned")}>
+                                  Banir
+                                </MenuItem>
+                              </>
+                            )}
+                          </MenuContent>
+                        </Menu>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
             </div>
-            <div className="flex flex-wrap gap-3">
-              {club?.role === "owner" && member.role !== "owner" && (
-                <>
-                  <button
-                    disabled={busy}
-                    onClick={() =>
-                      void act(
-                        member.user_id,
-                        member.role === "admin" ? "member" : "admin",
+
+            {manager && banned.length > 0 && (
+              <ListSection
+                title="Banidos"
+                footer="Remover o banimento não devolve a pessoa ao clube: ela poderá entrar de novo com um convite."
+              >
+                {banned.map((member) => (
+                  <ListRow
+                    key={member.user_id}
+                    leading={
+                      <Avatar src={member.avatar_url} crop={member.avatar_crop} name={member.name} className="my-2.5 size-10" />
+                    }
+                    title={member.name}
+                    subtitle="Banido"
+                    trailing={
+                      (club.role === "owner" || member.role === "member") && (
+                        <Button variant="gray" size="sm" onClick={() => request(member, "unban")}>
+                          Desbanir
+                        </Button>
                       )
                     }
-                  >
-                    {member.role === "admin" ? "Tornar membro" : "Tornar admin"}
-                  </button>
-                  <button
-                    disabled={busy}
-                    onClick={() => {
-                      if (
-                        window.confirm(
-                          `Transferir a propriedade do clube para ${member.name}?`,
-                        )
-                      )
-                        void act(member.user_id, "transfer");
-                    }}
-                  >
-                    Transferir propriedade
-                  </button>
-                </>
-              )}
-              {club?.role !== "member" &&
-                member.role !== "owner" &&
-                (member.role === "member" || club?.role === "owner") &&
-                member.user_id !== user?.id && (
-                  <>
-                    <button
-                      disabled={busy}
-                      className="text-red-300"
-                      onClick={() => {
-                        if (window.confirm(`Remover ${member.name} do clube?`))
-                          void act(member.user_id, "removed");
-                      }}
-                    >
-                      Remover
-                    </button>
-                    <button
-                      disabled={busy}
-                      className="text-red-300"
-                      onClick={() => {
-                        if (window.confirm(`Banir ${member.name} do clube?`))
-                          void act(member.user_id, "banned");
-                      }}
-                    >
-                      Banir
-                    </button>
-                  </>
-                )}
-            </div>
-          </li>
-        ))}
-      </ul>
-      {manager && banned.length > 0 && (
-        <section className="mt-10">
-          <h2 className="text-lg font-bold">Banidos</h2>
-          <p className="mt-1 text-sm text-zinc-400">
-            Remover o banimento não devolve a pessoa ao clube: ela poderá
-            entrar de novo com um convite.
-          </p>
-          <ul className="mt-3 divide-y divide-white/10">
-            {banned.map((member) => (
-              <li
-                key={member.user_id}
-                className="flex flex-wrap items-center justify-between gap-3 py-4"
-              >
-                <div>
-                  <strong>{member.name}</strong>
-                  <span className="ml-2 text-sm text-zinc-400">banido</span>
-                </div>
-                {(club?.role === "owner" || member.role === "member") && (
-                  <button
-                    disabled={busy}
-                    onClick={() => {
-                      if (
-                        window.confirm(
-                          `Remover o banimento de ${member.name}?`,
-                        )
-                      )
-                        void act(member.user_id, "unban");
-                    }}
-                  >
-                    Remover banimento
-                  </button>
-                )}
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-      {club?.role !== "owner" && (
-        <button
-          disabled={busy}
-          className="mt-6 rounded border border-white/20 px-4 py-3"
-          onClick={() => {
-            if (
-              window.confirm(
-                "Sair deste clube? Sua biblioteca pessoal será preservada.",
-              )
-            )
-              void act(user!.id, "leave");
-          }}
-        >
-          Sair do clube
-        </button>
-      )}
-      <p role="status">{message}</p>
-    </div>
+                  />
+                ))}
+              </ListSection>
+            )}
+
+            {club.role !== "owner" && me && (
+              <ListSection>
+                <ListRow
+                  title={<span className="tone-negative tone-text">Sair do clube</span>}
+                  onClick={() => request(me, "leave")}
+                />
+              </ListSection>
+            )}
+          </DelayedSkeleton>
+        )}
+      </div>
+
+      <Confirm
+        open={Boolean(pending)}
+        onOpenChange={(open) => !open && setPending(null)}
+        title={confirmation && pending ? confirmation.title(pending.member.name) : ""}
+        message={confirmation?.message}
+        confirmLabel={confirmation?.confirm}
+        destructive={confirmation?.destructive}
+        onConfirm={async () => {
+          if (pending) await act(pending.member, pending.action);
+        }}
+      />
+    </Page>
   );
 }

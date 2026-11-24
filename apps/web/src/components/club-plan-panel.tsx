@@ -1,78 +1,78 @@
 "use client";
-import { useEffect, useState } from "react";
 import { useClub } from "./club-provider";
 import { createClient } from "@/lib/supabase/client";
+import { useStaleQuery } from "@/hooks/use-stale-query";
+import { Notice } from "./ui/form";
+import { Skeleton } from "./ui/skeleton";
+
+type Plan = {
+  premium: boolean;
+  max_members: number;
+  max_votes_per_member: number;
+  members: number;
+  end: string | null;
+  in_grace?: boolean;
+  grace_until?: string;
+};
+
+/** O plano do clube: gratuito ou premium, ocupação e limites. Reserva a altura enquanto carrega. */
 export function ClubPlanPanel() {
   const { club } = useClub();
   const id = club?.id;
-  const [state, setState] = useState<{
-    premium: boolean;
-    max_members: number;
-    max_votes_per_member: number;
-    members: number;
-    end: string | null;
-    in_grace?: boolean;
-    grace_until?: string;
-  } | null>(null);
-  useEffect(() => {
-    if (!id) return;
-    let alive = true;
-    const db = createClient();
-    void Promise.all([
-      db.rpc("club_capabilities", { target_club: id }),
-      db
-        .from("club_memberships")
-        .select("user_id", { count: "exact", head: true })
-        .eq("club_id", id)
-        .eq("status", "active"),
-      db
-        .from("club_boosts")
-        .select("ends_at")
-        .eq("club_id", id)
-        .is("revoked_at", null)
-        .order("ends_at", { ascending: false })
-        .limit(1),
-    ]).then(([cap, members, boost]) => {
-      if (alive && !cap.error)
-        setState({
-          ...cap.data,
-          members: members.count || 0,
-          end: boost.data?.[0]?.ends_at || null,
-        });
-    });
-    return () => {
-      alive = false;
-    };
-  }, [id]);
-  if (!state) return null;
+  const query = useStaleQuery<Plan>(
+    "club-plan",
+    async () => {
+      const db = createClient();
+      const [cap, members, boost] = await Promise.all([
+        db.rpc("club_capabilities", { target_club: id }),
+        db.from("club_memberships").select("user_id", { count: "exact", head: true }).eq("club_id", id!).eq("status", "active"),
+        db.from("club_boosts").select("ends_at").eq("club_id", id!).is("revoked_at", null).order("ends_at", { ascending: false }).limit(1),
+      ]);
+      if (cap.error) throw cap.error;
+      return { ...cap.data, members: members.count || 0, end: boost.data?.[0]?.ends_at || null } as Plan;
+    },
+    Boolean(id),
+  );
+  const state = query.data;
+  if (!state) return query.status === "error" ? null : <Skeleton className="h-[5.75rem] w-full rounded-card" />;
+  const usage = Math.min(1, state.members / Math.max(1, state.max_members));
   return (
-    <section className="rounded-xl border border-white/15 p-5">
-      <h2 className="font-bold">
-        {state.premium ? "Clube premium" : "Clube gratuito"}
-      </h2>
-      <p className="mt-2 text-sm">
-        {state.members}/{state.max_members} membros · até{" "}
-        {state.max_votes_per_member} jogos por pessoa na votação
-      </p>
-      {state.end && (
-        <p className="mt-2 text-sm text-zinc-400">
-          Premium {state.premium ? "até" : "encerrado em"}{" "}
-          {new Date(state.end).toLocaleDateString("pt-BR")}
+    <section className="space-y-3">
+      <div className="card p-4">
+        <div className="flex items-baseline justify-between gap-3">
+          <h2 className="text-headline text-label">{state.premium ? "Clube premium" : "Clube gratuito"}</h2>
+          {state.end && (
+            <span className="text-footnote text-label-2">
+              Premium {state.premium ? "até" : "encerrado em"} {new Date(state.end).toLocaleDateString("pt-BR")}
+            </span>
+          )}
+        </div>
+        <p className="mt-1 text-subhead text-label-2">
+          <span className="tabular">
+            {state.members} de {state.max_members}
+          </span>{" "}
+          membros · até {state.max_votes_per_member} jogos por pessoa na votação
         </p>
-      )}
+        <div
+          role="meter"
+          aria-label="Vagas ocupadas"
+          aria-valuemin={0}
+          aria-valuemax={state.max_members}
+          aria-valuenow={state.members}
+          className="mt-3 h-1.5 overflow-hidden rounded-full bg-fill-2"
+        >
+          <div className="h-full rounded-full bg-accent" style={{ width: `${usage * 100}%` }} />
+        </div>
+      </div>
       {state.in_grace && state.grace_until && (
-        <p className="mt-3 text-sm text-amber-200">
-          Período de tolerância até{" "}
-          {new Date(state.grace_until).toLocaleDateString("pt-BR")}. Renove para
-          manter os limites ampliados.
-        </p>
+        <Notice tone="warning" title="Período de tolerância">
+          Até {new Date(state.grace_until).toLocaleDateString("pt-BR")}. Renove para manter os limites ampliados.
+        </Notice>
       )}
       {state.members > state.max_members && (
-        <p className="mt-3 text-sm text-amber-200">
-          O clube está acima do limite atual. Ninguém será removido, mas novos
-          convites não podem ser aceitos até liberar espaço ou renovar o
-          premium.
-        </p>
+        <Notice tone="warning" title="Clube acima do limite">
+          Ninguém será removido, mas novos convites não podem ser aceitos até liberar espaço ou renovar o premium.
+        </Notice>
       )}
     </section>
   );

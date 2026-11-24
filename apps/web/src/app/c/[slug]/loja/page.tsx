@@ -5,6 +5,9 @@ import { useClub } from "@/components/club-provider";
 import { themes } from "@/lib/themes";
 import { PurchaseHistory } from "@/components/purchase-history";
 import { createClient } from "@/lib/supabase/client";
+import { Button } from "@/components/ui/button";
+import { Notice } from "@/components/ui/form";
+import { Page, PageHeader, SectionHeader } from "@/components/ui/page";
 export default function Shop() {
   const { club } = useClub();
   const [busy, setBusy] = useState(false);
@@ -48,6 +51,7 @@ export default function Shop() {
     requestId?: string,
   ) {
     setBusy(true);
+    setMessage("");
     try {
       const r = await fetch("/api/billing/checkout", {
         method: "POST",
@@ -72,96 +76,90 @@ export default function Shop() {
       setBusy(false);
     }
   }
+  if (!club) return null;
+  const currency = (cents: number) => (cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
   return (
-    <div className="space-y-8">
+    <Page width="md">
+      <PageHeader
+        back={`/c/${club.slug}/configuracoes`}
+        title="Loja do clube"
+        subtitle={`Um presente para ${club.name}. O que você compra fica no clube, mesmo se você sair.`}
+      />
       <ClubPlanPanel />
-      <div>
-        <h1 className="text-3xl font-bold">Loja de temas</h1>
-        <p className="mt-2 text-zinc-400">
-          Um presente para {club?.name}. O tema permanece no clube mesmo se você
-          sair.
-        </p>
-      </div>
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {themes
-          .filter((t) => t.id !== "original")
-          .map((theme) => (
-            <article
-              key={theme.id}
-              className="rounded-xl border border-white/10 p-5"
-            >
-              <div
-                className="mb-5 flex h-16 overflow-hidden rounded-lg"
-                aria-hidden="true"
-              >
-                {theme.colors.map((color) => (
+      {!enabled && (
+        <Notice tone="info" title="Compras ainda indisponíveis">
+          Os pagamentos serão liberados depois do beta. Você já pode conhecer os temas.
+        </Notice>
+      )}
+      {message && <Notice tone="error">{message}</Notice>}
+
+      <section>
+        <SectionHeader title="Temas" />
+        <ul className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {themes
+            .filter((t) => t.id !== "original")
+            .map((theme) => {
+              const has = owned.includes(theme.id);
+              return (
+                <li key={theme.id} className="card flex min-w-0 items-center gap-3 p-3">
                   <span
-                    key={color}
-                    style={{ background: color }}
-                    className="flex-1"
-                  />
-                ))}
-              </div>
-              <h2 className="font-bold">{theme.name}</h2>
-              <p className="my-3">R$ 3,00 · para este clube</p>
-              <button
-                disabled={busy || owned.includes(theme.id) || !enabled}
-                className="rounded-lg bg-violet-600 px-4 py-3"
-                onClick={() => void checkout("theme", theme.id)}
-              >
-                {owned.includes(theme.id)
-                  ? "O clube já possui"
-                  : enabled
-                    ? "Presentear clube"
-                    : "Compras ainda indisponíveis"}
-              </button>
-            </article>
-          ))}
-      </div>
-      <section className="border-t border-white/10 pt-6">
-        <h2 className="text-xl font-bold">Premium para o clube</h2>
-        <p className="my-3 text-zinc-400">
-          Até 50 membros e até 10 jogos por pessoa na votação. O período
-          comprado soma ao premium existente.
+                    aria-hidden
+                    className="flex h-14 w-20 shrink-0 overflow-hidden rounded-[calc(var(--r-card)-8px)] shadow-[inset_0_0_0_0.5px_var(--separator)]"
+                  >
+                    {theme.colors.map((color) => (
+                      <span key={color} style={{ background: color }} className="flex-1" />
+                    ))}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <h3 className="truncate text-headline text-label">{theme.name}</h3>
+                    <p className="text-footnote text-label-2">{has ? "O clube já tem" : "R$ 3,00 · para este clube"}</p>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant={has ? "gray" : "tinted"}
+                    disabled={busy || has || !enabled}
+                    onClick={() => void checkout("theme", theme.id)}
+                    aria-label={has ? `${theme.name}: o clube já possui` : `Presentear o clube com ${theme.name}`}
+                  >
+                    {has ? "Adquirido" : "Presentear"}
+                  </Button>
+                </li>
+              );
+            })}
+        </ul>
+      </section>
+
+      <section>
+        <SectionHeader title="Premium para o clube" />
+        <p className="text-subhead text-label-2">
+          Até 50 membros e até 10 jogos por pessoa na votação. O período comprado soma ao premium existente.
         </p>
         {offers.length ? (
-          <div className="flex flex-wrap gap-3">
+          <div className="mt-3 flex flex-wrap gap-2">
             {offers.map((o) => (
-              <button
+              <Button
                 key={o.months}
-                disabled={busy}
-                className="rounded border border-white/20 px-4 py-3"
+                variant="tinted"
+                disabled={busy || !enabled}
                 onClick={() => void checkout("premium", undefined, o.months)}
               >
-                {o.months} meses ·{" "}
-                {(o.priceCents / 100).toLocaleString("pt-BR", {
-                  style: "currency",
-                  currency: "BRL",
-                })}
-              </button>
+                {o.months} meses · {currency(o.priceCents)}
+              </Button>
             ))}
           </div>
         ) : (
-          <p>
+          <p className="mt-2 text-subhead text-label-2">
             Preço em definição. Disponível após a configuração de pagamentos.
           </p>
         )}
       </section>
-      {club && (
-        <PurchaseHistory
-          clubId={club.id}
-          onResume={(order) => {
-            if (!busy)
-              void checkout(
-                order.product,
-                order.theme_id || undefined,
-                order.months || undefined,
-                order.id,
-              );
-          }}
-        />
-      )}
-      <p role="status">{message}</p>
-    </div>
+
+      <PurchaseHistory
+        clubId={club.id}
+        onResume={(order) => {
+          if (!busy) void checkout(order.product, order.theme_id || undefined, order.months || undefined, order.id);
+        }}
+      />
+    </Page>
   );
 }

@@ -1,7 +1,12 @@
 "use client";
-import { useEffect, useState } from "react";
+import { RefreshCw } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { useStaleQuery } from "@/hooks/use-stale-query";
+import { themes } from "@/lib/themes";
 import { useApp } from "./app-provider";
+import { Button, IconButton } from "./ui/button";
+import { SectionHeader } from "./ui/page";
+
 type Purchase = {
   id: string;
   product: string;
@@ -19,80 +24,92 @@ const labels: Record<string, string> = {
   refunded: "Reembolsado",
   disputed: "Em disputa",
 };
-export function PurchaseHistory({
-  clubId,
-  onResume,
-}: {
-  clubId: string;
-  onResume: (order: Purchase) => void;
-}) {
+const tones: Record<string, string> = {
+  pending: "tone-warning",
+  paid: "tone-positive",
+  failed: "tone-negative",
+  disputed: "tone-negative",
+};
+
+export function PurchaseHistory({ clubId, onResume }: { clubId: string; onResume: (order: Purchase) => void }) {
   const { user } = useApp();
-  const [orders, setOrders] = useState<Purchase[]>([]);
-  const [error, setError] = useState("");
-  const [revision, setRevision] = useState(0);
-  useEffect(() => {
-    if (!user) return;
-    let active = true;
-    void createClient()
-      .from("checkout_orders")
-      .select("id,product,theme_id,months,amount_cents,status,created_at")
-      .eq("club_id", clubId)
-      .eq("buyer_id", user.id)
-      .order("created_at", { ascending: false })
-      .limit(50)
-      .then(({ data, error }) => {
-        if (active) {
-          setOrders(data || []);
-          setError(error ? "Não foi possível consultar suas compras." : "");
-        }
-      });
-    return () => {
-      active = false;
-    };
-  }, [clubId, user, revision]);
+  const query = useStaleQuery<Purchase[]>(
+    `purchases:${clubId}`,
+    async () => {
+      const { data, error } = await createClient()
+        .from("checkout_orders")
+        .select("id,product,theme_id,months,amount_cents,status,created_at")
+        .eq("club_id", clubId)
+        .eq("buyer_id", user!.id)
+        .order("created_at", { ascending: false })
+        .limit(50);
+      if (error) throw error;
+      return (data || []) as Purchase[];
+    },
+    Boolean(user),
+  );
+  const orders = query.data;
   return (
-    <section className="space-y-3 border-t border-white/10 pt-6">
-      <div className="flex items-center justify-between gap-4">
-        <h2 className="text-xl font-bold">Suas compras neste clube</h2>
-        <button
-          onClick={() => setRevision((v) => v + 1)}
-          className="rounded-lg border border-white/20 px-4 py-3"
-        >
-          Atualizar
-        </button>
-      </div>
-      <p className="text-sm text-zinc-400">
-        O retorno do checkout não concede benefícios. Aguarde a confirmação do
-        pagamento.
+    <section>
+      <SectionHeader
+        title="Suas compras neste clube"
+        action={
+          <IconButton
+            label="Atualizar compras"
+            size="sm"
+            variant="plain"
+            disabled={query.isRefreshing}
+            onClick={() => void query.refresh()}
+          >
+            <RefreshCw className={query.isRefreshing ? "animate-spin" : undefined} />
+          </IconButton>
+        }
+      />
+      <p className="text-footnote text-label-2">
+        O retorno do checkout não concede benefícios. Aguarde a confirmação do pagamento.
       </p>
-      {error && <p role="alert">{error}</p>}
-      {!orders.length && !error && <p>Nenhuma compra registrada.</p>}
-      <ul className="divide-y divide-white/10">
-        {orders.map((order) => (
-          <li key={order.id} className="space-y-2 py-4">
-            <p>
-              {order.product === "theme"
-                ? `Tema ${order.theme_id}`
-                : `Premium · ${order.months} meses`}{" "}
-              ·{" "}
-              {(order.amount_cents / 100).toLocaleString("pt-BR", {
-                style: "currency",
-                currency: "BRL",
-              })}
-            </p>
-            <p>{labels[order.status] || order.status}</p>
-            <p className="break-all text-xs text-zinc-400">Pedido {order.id}</p>
-            {order.status === "pending" && (
-              <button
-                onClick={() => onResume(order)}
-                className="rounded-lg border border-white/20 px-4 py-3"
-              >
-                Retomar pagamento
-              </button>
-            )}
-          </li>
-        ))}
-      </ul>
+      <div className="mt-3 min-h-11">
+        {query.status === "error" ? (
+          <p role="alert" className="text-subhead text-label-2">
+            Não foi possível consultar suas compras.
+          </p>
+        ) : orders && !orders.length ? (
+          <p className="text-subhead text-label-2">Nenhuma compra registrada.</p>
+        ) : orders ? (
+          <div className="card overflow-hidden">
+            <ul className="divide-y divide-separator">
+              {orders.map((order) => (
+                <li key={order.id} className="px-4 py-3">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <span className="min-w-0 truncate text-body text-label">
+                      {order.product === "theme"
+                        ? `Tema ${themes.find((theme) => theme.id === order.theme_id)?.name || order.theme_id}`
+                        : `Premium · ${order.months} meses`}
+                    </span>
+                    <span className="tabular shrink-0 text-body text-label-2">
+                      {(order.amount_cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
+                    </span>
+                  </div>
+                  <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <span className={`${tones[order.status] || ""} ${tones[order.status] ? "tone-text" : "text-label-2"} text-subhead font-medium`}>
+                      {labels[order.status] || order.status}
+                    </span>
+                    <span className="text-footnote text-label-2">
+                      {new Date(order.created_at).toLocaleDateString("pt-BR")}
+                    </span>
+                  </div>
+                  <p className="mt-1 break-all text-caption text-label-3">Pedido {order.id}</p>
+                  {order.status === "pending" && (
+                    <Button variant="tinted" size="sm" className="mt-2" onClick={() => onResume(order)}>
+                      Retomar pagamento
+                    </Button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+      </div>
     </section>
   );
 }
