@@ -13,7 +13,7 @@ export const themes = [
   { id: "original", name: "Clube Neon", colors: ["#8b5cf6", "#d946ef", "#16161c"], background: "#0a0a0e", availability: "public" },
   { id: "deluxe", name: "Deluxe", colors: ["#d3b563", "#5274a6", "#070807"], background: "#070807", availability: "public" },
   { id: "retro-tech", name: "Retro Tech", colors: ["#4b413d", "#6f5148", "#c7c1aa"], background: "#c7c1aa", availability: "public" },
-  { id: "peaceful-island", name: "Ilha Pacífica", colors: ["#58b6a6", "#77b96a", "#fff6d8"], background: "#d8edce", availability: "reward" },
+  { id: "peaceful-island", name: "Ilha Pacífica", colors: ["#1f8a7c", "#f3c74f", "#fffbee"], background: "#cfe8c2", availability: "reward" },
   { id: "luminous-grove", name: "Bosque Luminoso", colors: ["#ddfbff", "#55ddf4", "#071a35"], background: "#030a16", availability: "reward" },
   { id: "cosmic-campfire", name: "Fogueira Cósmica", colors: ["#f0a35a", "#77c9d4", "#071522"], background: "#010205", availability: "reward" },
 ] as const satisfies readonly ThemeDefinitionShape[];

@@ -1,146 +1,164 @@
-/* Ilha Pacífica — papel quente, pastéis próximos e formas arredondadas. */
+/* Ilha Pacífica — vida tranquila numa ilha: gramado com folhinhas, cadernetas creme, etiquetas em cápsula,
+   tinta marrom de lápis, acentos verde-água e sol. Tudo arredondado e "fofo": sombras curtas e chapadas embaixo
+   das peças (como botões de brinquedo), nada de brilho nem vidro. */
 :root[data-theme='peaceful-island'] {
   color-scheme: light;
   /* Sementes semânticas (tokens.css deriva o resto). */
-  --bg: #d8edce;
-  --bg-2: #fff8df;
-  --bg-3: #f6edcf;
-  --bg-raised: #fffaf0;
-  /* Tinta e acento um tom abaixo dos pastéis originais (#3f5f56 / #3d998d): texto branco sobre o acento passava
-     só 3,4:1 e nem 90 % da tinta passava sobre o verde do fundo. */
-  --label: #2c4740;
-  --accent: #2d8176;
-  --accent-2: #75b94e;
+  --bg: #cfe8c2;
+  --bg-2: #fffbee;
+  --bg-3: #f6eed6;
+  --bg-raised: #fffdf5;
+  --label: #4a3a28;
+  --accent: #1f8a7c;
+  --accent-2: #f3c74f;
   --accent-fg: #ffffff;
-  --accent-text: #1a5a52;
-  --label-2: color-mix(in srgb, var(--label) 88%, transparent);
-  --label-3: color-mix(in srgb, var(--label) 79%, transparent);
+  --accent-text: #0f5950;
+  /* Papel claro: rótulos secundários sobem até passar 4,5:1 no gramado e no creme. */
+  --label-2: color-mix(in srgb, var(--label) 84%, transparent);
+  --label-3: color-mix(in srgb, var(--label) 78%, transparent);
+  /* Branco sobre o verde-água: o fundo dos controles preenchidos desce um tom (5,4:1). */
+  --accent-solid: #18786b;
+  --accent-hover: #136a5f;
+  --accent-soft: color-mix(in srgb, var(--accent) 16%, transparent);
+  /* Fills e separadores em areia (derivados da tinta marrom ficavam acinzentados). */
+  --fill: rgb(150 118 70 / 20%);
+  --fill-2: rgb(150 118 70 / 16%);
+  --fill-3: rgb(150 118 70 / 12%);
+  --fill-4: rgb(150 118 70 / 8%);
+  --separator: rgb(140 108 64 / 20%);
   --font-body: var(--font-nunito), ui-rounded, 'Arial Rounded MT Bold', sans-serif;
-  --display-tracking: -0.01em;
+  --theme-font-display: var(--font-fredoka), var(--font-nunito), ui-rounded, sans-serif;
+  --display-tracking: 0;
   --r-control: 16px;
   --r-card: 26px;
-  --r-sheet: 30px;
+  --r-sheet: 32px;
 }
 
 /* Efeitos do tema: variáveis de material (padrão, luz ambiente, sombra) e os acabamentos próprios dele. */
 :root[data-theme='peaceful-island'] {
+  /* "Sombra de brinquedo": um degrau chapado embaixo da peça mais uma sombra curta e macia. */
+  --island-step: 0 3px 0 rgb(142 112 66 / 16%);
+  --theme-shadow: var(--island-step), 0 12px 22px -12px rgb(62 96 52 / 28%);
+  --theme-pattern: url('/patterns/peaceful-island-meadow.svg');
+  --theme-pattern-size: 112px 112px;
+  --theme-pattern-opacity: 1;
   --theme-ambient: none;
-  --theme-pattern: url('/patterns/peaceful-island-leaves.svg');
-  --theme-pattern-size: 220px 200px;
-  --theme-pattern-opacity: .9;
-  --theme-shadow: 0 5px 0 -2px rgb(79 132 103 / 17%), 0 11px 20px rgb(68 112 88 / 6%);
+  --card-shadow: var(--theme-shadow);
+  /* Navegação: placas creme opacas, sem vidro (o HUD é chapado e não custa desfoque). */
+  --glass-bg: var(--bg-raised);
+  --glass-bg-strong: var(--bg-raised);
+  --glass-edge: rgb(255 255 255 / 90%);
+  --glass-blur: none;
+  --glass-highlight: inset 0 0 0 0 transparent;
+  --glass-shadow: 0 4px 0 rgb(142 112 66 / 16%), 0 14px 28px -12px rgb(62 96 52 / 30%);
+  --glass-shadow-lg: 0 5px 0 rgb(142 112 66 / 16%), 0 22px 44px -16px rgb(62 96 52 / 34%);
+  --scrim: rgb(60 74 40 / 28%);
 }
 :root[data-theme='peaceful-island'] :where(.rounded-\[30px\], .rounded-\[32px\], .rounded-\[28px\]) { border-radius: 26px !important; }
-:root[data-theme='peaceful-island'] :where(button, a, section, article) { transition-duration: 190ms; }
+:root[data-theme='peaceful-island'] :where(h1, h2, h3, .font-display) { font-family: var(--theme-font-display); font-weight: 600; }
+
+/* Cadernetas: cartões creme com degrau embaixo. Seções antigas com borda viram o mesmo cartão. */
+:root[data-theme='peaceful-island'] .card { background: var(--bg-2); }
 :root[data-theme='peaceful-island'] main :where(article, section[class*='border']) {
-  background: #fff9e8 !important;
-}
-:root[data-theme='peaceful-island'] main :where(article, section[class*='border']) {
-  border-color: rgb(125 154 116 / 16%) !important;
-  background-color: #fffaf0 !important;
-  background-image: radial-gradient(circle at 12px 12px, rgb(114 156 116 / 6%) 1.2px, transparent 1.4px);
-  background-size: 22px 22px;
+  border-color: rgb(140 108 64 / 14%) !important;
+  background-color: var(--bg-2) !important;
   box-shadow: var(--theme-shadow) !important;
-}
-:root[data-theme='peaceful-island'] .theme-logo {
-  background: repeating-linear-gradient(135deg, #69c9bb 0 9px, #76d0c3 9px 18px);
-  color: #215b53;
-  box-shadow: 0 5px 0 rgb(88 139 93 / 10%);
-}
-:root[data-theme='peaceful-island'] body { font-family: var(--font-nunito), ui-rounded, 'Arial Rounded MT Bold', sans-serif; }
-:root[data-theme='peaceful-island'] main :where(article, section[class*='border']),
-:root[data-theme='peaceful-island'] :where(.game-list-card) {
-  background-color: #fffaf0 !important;
-  background-image: radial-gradient(circle at 10px 10px, rgb(105 151 108 / 6%) 1.05px, transparent 1.2px) !important;
-  background-size: 20px 20px !important;
-}
-:root[data-theme='peaceful-island'] :where(main) :where([class*='border']) {
-  border-color: transparent !important;
-}
-:root[data-theme='peaceful-island'] :where(.game-list-card, .game-dialog-preview) {
-  border: 0 !important;
-  box-shadow: 0 5px 14px rgb(78 112 83 / 6%) !important;
-}
-:root[data-theme='peaceful-island'] :where(.game-list-card, .game-dialog-preview) {
-  background-color: #fffaf0 !important;
-  background-image: none !important;
-  background-size: 20px 20px !important;
-}
-:root[data-theme='peaceful-island'] .theme-logo,
-:root[data-theme='peaceful-island'] .game-list-card { border: 0 !important; }
-:root[data-theme='peaceful-island'] .theme-logo {
-  box-shadow: 0 5px 0 -1px rgb(81 58 39 / 20%), 0 8px 12px rgb(81 58 39 / 10%) !important;
-}
-:root[data-theme='peaceful-island'] .theme-logo { border: 0 !important; }
-:root[data-theme='peaceful-island'] :is(input, textarea) {
-  border: 0 !important;
-  box-shadow: none !important;
-}
-:root[data-theme='peaceful-island'] :is(input, textarea):focus-visible { outline: 2px solid #a45d41; outline-offset: 2px; }
-:root[data-theme='peaceful-island'] :is(.game-list-card) {
-  box-shadow: 0 5px 0 -2px rgb(104 77 54 / 13%), 0 10px 15px rgb(104 77 54 / 5%) !important;
-}
-:root[data-theme='peaceful-island'] :is(.game-list-card > a) {
-  box-shadow: 0 5px 0 -1px rgb(93 64 45 / 18%), 0 9px 13px rgb(93 64 45 / 8%) !important;
-}
-:root[data-theme='peaceful-island'] :is(.game-list-card, .game-dialog-preview) {
-  border: 0 !important;
-  background-color: #f7eccf !important;
-  background-image: none !important;
-  box-shadow: var(--theme-shadow) !important;
-}
-:root[data-theme='peaceful-island'] .theme-pattern { display: block; }
-:root[data-theme='peaceful-island'] :is(.game-list-card, .game-dialog-preview) {
-  background-color: #fff8df !important;
-  color: #3f5f56;
-  box-shadow: var(--theme-shadow) !important;
-}
-:root[data-theme='peaceful-island'] :is(input, textarea) {
-  background-color: #f2ebd0 !important;
-  color: #3f6258 !important;
-}
-:root[data-theme='peaceful-island'] :is(input, textarea)::placeholder { color: #82938a !important; }
-:root[data-theme='peaceful-island'] :is(input, textarea):focus-visible { outline-color: #55ad9e; }
-:root[data-theme='peaceful-island'] :is(.game-list-card) {
-  box-shadow: 0 5px 0 -2px rgb(79 132 103 / 17%), 0 11px 20px rgb(68 112 88 / 6%) !important;
 }
 :root[data-theme='peaceful-island'] :is(.favorite-game-card, .discover-game-card, .platform-card) {
-  border: 3px solid #fff7dc !important;
-  border-radius: 25px !important;
-  background: #fff9e8 !important;
-  color: #465f54 !important;
-  box-shadow: 0 6px 0 rgb(95 132 83 / 9%), 0 15px 30px rgb(69 105 77 / 9%) !important;
+  border: 3px solid #fffdf5 !important;
+  border-radius: 24px !important;
+  background: var(--bg-2) !important;
+  color: var(--label) !important;
+  box-shadow: var(--theme-shadow) !important;
 }
-:root[data-theme='peaceful-island'] :is(.favorite-game-card a, .discover-game-card a) { color: #465f54 !important; }
+:root[data-theme='peaceful-island'] :is(.favorite-game-card a, .discover-game-card a) { color: var(--label) !important; }
 
-/* Herói do ciclo: cartão-postal da ilha — moldura creme grossa, selo listrado de toldo, capa com borda de foto. */
-:root[data-theme='peaceful-island'] .cycle-hero {
-  border: 4px solid #fff9e3;
-  border-radius: 34px;
-  background: #f8f4df;
-  box-shadow: 0 8px 0 rgb(95 139 91 / 10%), 0 22px 44px rgb(69 105 77 / 14%);
+/* Etiquetas de seção ("Próximo encontro", títulos de lista): plaquinha em cápsula, em vez de versalete. */
+:root[data-theme='peaceful-island'] :is(.card > div:first-child > h2.uppercase, section > div:first-child > h2.uppercase) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.75rem;
+  padding: 0 0.8rem;
+  border-radius: 999px;
+  background: #fbe9b0;
+  color: #5a4317;
+  font-family: var(--theme-font-display);
+  font-size: 0.875rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  box-shadow: 0 2px 0 rgb(164 126 40 / 22%);
 }
-:root[data-theme='peaceful-island'] .cycle-hero-backdrop img { opacity: 0.34; filter: blur(12px) brightness(1.45) saturate(0.7); }
+
+/* Botões: pílulas de brinquedo com degrau; o degrau some quando a peça é apertada. */
+:root[data-theme='peaceful-island'] .ui-button-filled { box-shadow: 0 3px 0 #0f5a50; }
+:root[data-theme='peaceful-island'] .ui-button-filled:active { box-shadow: 0 1px 0 #0f5a50; transform: translateY(2px); }
+
+/* Logo: folha verde-água. */
+:root[data-theme='peaceful-island'] .theme-logo {
+  border-radius: 46% 54% 50% 50% / 56% 44% 56% 44% !important;
+  background: #2a9a8b !important;
+  color: #ffffff;
+  box-shadow: 0 3px 0 #17695e;
+}
+
+/* HUD: barra superior creme com costura pontilhada; tab bar e sidebar como placas de bolso. */
+:root[data-theme='peaceful-island'] .shell-topbar {
+  background: var(--bg-2);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: 0 3px 0 rgb(142 112 66 / 10%);
+}
+:root[data-theme='peaceful-island'] .shell-topbar::after {
+  position: absolute;
+  inset: auto 16px 5px;
+  border-bottom: 2px dashed rgb(160 128 80 / 24%);
+  content: '';
+  pointer-events: none;
+}
+:root[data-theme='peaceful-island'] :is(.shell-tabbar, .shell-sidebar) { border: 3px solid #ffffff; }
+:root[data-theme='peaceful-island'] .shell-tabbar a { font-family: var(--theme-font-display); font-size: 11px; font-weight: 500; }
+/* Aba ativa: bolha de sol sob o ícone. */
+:root[data-theme='peaceful-island'] .shell-tabbar span.pointer-events-none.absolute {
+  background: #fbe9b0;
+  box-shadow: inset 0 -2px 0 rgb(164 126 40 / 20%);
+}
+:root[data-theme='peaceful-island'] .shell-tabbar a[aria-current='page'] { color: #5a4317; }
+:root[data-theme='peaceful-island'] .shell-tabbar-fade {
+  background: linear-gradient(to top, var(--bg) 25%, color-mix(in srgb, var(--bg) 0%, transparent));
+}
+
+/* Herói do ciclo: cartão-postal da ilha — moldura branca grossa, etiqueta de sol meio torta, capa com borda de
+   foto. A arte fica bem clara atrás do creme: o texto marrom lê sempre sobre papel. */
+:root[data-theme='peaceful-island'] .cycle-hero {
+  border: 4px solid #ffffff;
+  border-radius: 34px;
+  background: var(--bg-2);
+  box-shadow: 0 5px 0 rgb(142 112 66 / 16%), 0 22px 40px -18px rgb(62 96 52 / 34%);
+}
+:root[data-theme='peaceful-island'] .cycle-hero-backdrop img { opacity: 0.4; filter: blur(8px) saturate(0.9); }
 :root[data-theme='peaceful-island'] .cycle-hero-shade {
   background:
-    radial-gradient(circle at 12px 12px, rgb(114 156 116 / 7%) 1.2px, transparent 1.4px) 0 0 / 22px 22px,
-    linear-gradient(180deg, rgb(255 250 232 / 45%), rgb(255 250 232 / 86%) 62%, #fffaf0 100%);
+    linear-gradient(180deg, rgb(255 251 238 / 62%), rgb(255 251 238 / 88%) 58%, #fffbee 100%);
 }
 :root[data-theme='peaceful-island'] .cycle-hero-chip {
-  border: 2px solid #fff9df;
-  background: repeating-linear-gradient(135deg, #f2d77e 0 10px, #f7df90 10px 20px);
-  color: #5e4818;
-  letter-spacing: 0.1em;
-  box-shadow: 0 4px 0 rgb(105 92 55 / 12%);
+  border: 2px solid #ffffff;
+  background: #f6d46a;
+  color: #4f3a10;
+  font-family: var(--theme-font-display);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  box-shadow: 0 3px 0 rgb(164 126 40 / 30%);
+  transform: rotate(-2deg);
 }
-:root[data-theme='peaceful-island'] .cycle-hero-crown { color: #6f5014; fill: rgb(111 80 20 / 16%); }
+:root[data-theme='peaceful-island'] .cycle-hero-crown { color: #4f3a10; fill: rgb(79 58 16 / 16%); }
 :root[data-theme='peaceful-island'] .cycle-hero-cover {
-  border: 5px solid #fffaf0;
+  border: 5px solid #ffffff;
   border-radius: 20px;
-  box-shadow: 0 8px 0 rgb(75 117 80 / 10%), 0 18px 34px rgb(65 94 72 / 18%);
+  box-shadow: 0 4px 0 rgb(142 112 66 / 16%), 0 16px 30px -12px rgb(62 96 52 / 36%);
 }
-:root[data-theme='peaceful-island'] .cycle-hero-cover-link:hover .cycle-hero-cover { transform: translateY(-4px) rotate(-1deg); }
-:root[data-theme='peaceful-island'] .cycle-hero-title { text-shadow: none; }
+:root[data-theme='peaceful-island'] .cycle-hero-title { font-weight: 600; text-shadow: none; }
 :root[data-theme='peaceful-island'] .cycle-hero-description { text-shadow: none; }
-:root[data-theme='peaceful-island'] .cycle-hero-timing { background: rgb(255 249 227 / 80%); }
-:root[data-theme='peaceful-island'] .cycle-hero-member { box-shadow: 0 0 0 2px #fff9e8, 0 0 0 4px var(--ring); }
+:root[data-theme='peaceful-island'] .cycle-hero-timing { background: #ffffff; box-shadow: 0 2px 0 rgb(142 112 66 / 14%); }
+:root[data-theme='peaceful-island'] .cycle-hero-member { box-shadow: 0 0 0 2px #fffbee, 0 0 0 4px var(--ring); }

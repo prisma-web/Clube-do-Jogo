@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono, Nunito } from "next/font/google";
+import { Fredoka, Geist, Geist_Mono, Nunito } from "next/font/google";
 import { AppFrame } from "@/components/app-frame";
 import { PwaRegistration } from "@/components/pwa-registration";
 import { ScrollRestoration } from "@/lib/scroll-restoration-client";
@@ -13,7 +13,7 @@ const geistSans = Geist({
 
 // next/font gera um fallback local com `size-adjust` para cada fonte, então a troca da fonte
 // de sistema para a web font não desloca o layout (docs/design-system.md › Anti-piscada).
-// Geist Mono and Nunito are used only by optional themes (retro-tech, peaceful-island,
+// Geist Mono, Nunito and Fredoka are used only by optional themes (retro-tech, peaceful-island,
 // cosmic-campfire): they still load when such a theme is active, but are not preloaded with
 // high priority on every page.
 const geistMono = Geist_Mono({
@@ -25,6 +25,14 @@ const geistMono = Geist_Mono({
 const nunito = Nunito({
   variable: "--font-nunito",
   subsets: ["latin"],
+  preload: false,
+});
+
+// Ilha Pacífica's display face (titles, tags, tab labels).
+const fredoka = Fredoka({
+  variable: "--font-fredoka",
+  subsets: ["latin"],
+  weight: ["500", "600"],
   preload: false,
 });
 
@@ -72,7 +80,7 @@ export default function RootLayout({
       lang="pt-BR"
       data-theme="original"
       suppressHydrationWarning
-      className={`${geistSans.variable} ${geistMono.variable} ${nunito.variable} h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} ${nunito.variable} ${fredoka.variable} h-full antialiased`}
     >
       <body className="min-h-full bg-bg font-sans text-label">
         {!localMvp && (
