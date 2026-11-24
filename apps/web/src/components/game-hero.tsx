@@ -49,6 +49,8 @@ export function GameHero({
         <div className="mx-auto w-full max-w-[calc(52dvh*16/9)]">
           <FloatingTrailer src={`${trailer}&autoplay=1`} title={`Trailer de ${title}`} />
         </div>
+        {/* Sobre o vídeo os botões cobririam os controles do player: descem para uma faixa logo abaixo. */}
+        {overlay && <div className="flex items-start justify-between gap-2 bg-bg px-3 pb-1 pt-2 sm:px-8 min-[900px]:px-4">{overlay}</div>}
       </div>
     );
 
