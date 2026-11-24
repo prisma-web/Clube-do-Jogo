@@ -123,10 +123,6 @@
 :root[data-theme='luminous-grove'] .cycle-hero {
   box-shadow: 0 0 0 1px rgb(64 201 227 / 22%), 0 18px 55px rgb(0 5 13 / 50%);
 }
-:root[data-theme='luminous-grove'] .cycle-hero-backdrop img { filter: blur(10px) saturate(1.2) hue-rotate(-8deg) brightness(0.45); }
-:root[data-theme='luminous-grove'] .cycle-hero-shade {
-  background: linear-gradient(180deg, rgb(7 27 48 / 52%), rgb(7 27 48 / 94%));
-}
 :root[data-theme='luminous-grove'] .cycle-hero-chip {
   border: 1px solid rgb(183 243 251 / 45%);
   background: rgb(64 201 227 / 20%);

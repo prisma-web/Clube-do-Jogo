@@ -70,7 +70,6 @@
   content: '';
   pointer-events: none;
 }
-:root[data-theme='deluxe'] .cycle-hero-backdrop img { filter: blur(10px) saturate(0.85) sepia(0.25) brightness(0.42); }
 :root[data-theme='deluxe'] .cycle-hero-chip {
   border: 1px solid rgb(255 236 170 / 55%);
   border-radius: 4px;

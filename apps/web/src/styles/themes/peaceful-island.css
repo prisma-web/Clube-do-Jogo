@@ -135,7 +135,8 @@
   background: var(--bg-2);
   box-shadow: 0 5px 0 rgb(142 112 66 / 16%), 0 22px 40px -18px rgb(62 96 52 / 34%);
 }
-:root[data-theme='peaceful-island'] .cycle-hero-backdrop img { opacity: 0.4; filter: blur(8px) saturate(0.9); }
+:root[data-theme='peaceful-island'] .cycle-hero-backdrop img { opacity: 0.4; filter: saturate(0.85) blur(3px); }
+:root[data-theme='peaceful-island'] .cycle-hero-backdrop::after { display: none; }
 :root[data-theme='peaceful-island'] .cycle-hero-shade {
   background:
     linear-gradient(180deg, rgb(255 251 238 / 62%), rgb(255 251 238 / 88%) 58%, #fffbee 100%);
@@ -160,4 +161,4 @@
 :root[data-theme='peaceful-island'] .cycle-hero-title { font-weight: 600; text-shadow: none; }
 :root[data-theme='peaceful-island'] .cycle-hero-description { text-shadow: none; }
 :root[data-theme='peaceful-island'] .cycle-hero-timing { background: #ffffff; box-shadow: 0 2px 0 rgb(142 112 66 / 14%); }
-:root[data-theme='peaceful-island'] .cycle-hero-member { box-shadow: 0 0 0 2px #fffbee, 0 0 0 4px var(--ring); }
+:root[data-theme='peaceful-island'] .cycle-hero-member { box-shadow: 0 0 0 2px #fffbee; }

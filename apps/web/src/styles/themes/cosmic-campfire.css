@@ -547,12 +547,6 @@
   content: '';
   pointer-events: none;
 }
-:root[data-theme='cosmic-campfire'] .cycle-hero-backdrop img { filter: blur(10px) saturate(1.25) brightness(0.42); }
-:root[data-theme='cosmic-campfire'] .cycle-hero-shade {
-  background:
-    radial-gradient(120% 85% at 50% 10%, transparent 0%, rgb(11 17 23 / 34%) 52%, rgb(11 17 23 / 90%) 100%),
-    rgb(11 17 23 / 46%);
-}
 :root[data-theme='cosmic-campfire'] .cycle-hero-chip {
   border: 1px solid rgb(255 214 160 / 55%);
   border-radius: 999px;

@@ -7,7 +7,7 @@ import { SectionLink } from "@/components/section-link";
 import { GameStatusMenu } from "@/components/diary/game-status-menu";
 import { LogGameSheet } from "@/components/diary/log-game-sheet";
 import { personal, useDiary } from "@/components/diary/scope";
-import { progressMeta, progressSummary, type ClassProgressRow } from "@/components/progress-list";
+import { progressMeta, type ClassProgressRow } from "@/components/progress-list";
 import { Avatar } from "@/components/ui/avatar";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { useStaleQuery } from "@/hooks/use-stale-query";
@@ -32,39 +32,56 @@ function cycleTiming(cycle: ClubCycle, past: boolean) {
   return "Encerrando";
 }
 
-/** The class on the cover: each member's avatar with a ring for where their diary is on the game. */
-function MemberStrip({ rows, href, max = 7 }: { rows: readonly ClassProgressRow[]; href?: string; max?: number }) {
-  const shown = rows.slice(0, max);
-  const rest = rows.length - shown.length;
-  const summary = progressSummary(rows) || "Ninguém começou ainda";
+const groupOrder = ["finished", "started", "not_started"] as const;
+const groupLabel: Record<ClassProgressRow["status"], (count: number) => string> = {
+  finished: (count) => (count === 1 ? "finalizou" : "finalizaram"),
+  started: () => "jogando",
+  not_started: (count) => (count === 1 ? "não começou" : "não começaram"),
+};
+
+/**
+ * The class on the game, grouped by where each diary is: finished, playing, not started. Each group is a
+ * small stack of avatars over a dot in the state's colour and a count ("2 finalizaram"), so the split reads
+ * at a glance and the faces say who.
+ */
+function MemberStrip({ rows, href, max = 4 }: { rows: readonly ClassProgressRow[]; href?: string; max?: number }) {
   const label = `Progresso do clube: ${rows
     .map((row) => `${row.profile.name || "Membro"}, ${progressMeta[row.status].label.toLowerCase()}`)
     .join("; ")}`;
-  const content = (
-    <>
-      <span aria-hidden className="flex items-center gap-1.5">
-        {shown.map((row) => (
-          <span key={row.user_id} className="cycle-hero-member" data-status={row.status}>
-            <Avatar
-              src={row.profile.avatar_url}
-              crop={row.profile.avatar_crop}
-              name={row.profile.name}
-              className="size-8 text-[10px]"
-            />
-          </span>
-        ))}
-        {rest > 0 && (
-          <span className="cycle-hero-member tabular inline-flex size-8 items-center justify-center rounded-full bg-fill-2 text-caption2 font-semibold text-label-2">
-            +{rest}
-          </span>
-        )}
+  const groups = groupOrder
+    .map((status) => ({ status, rows: rows.filter((row) => row.status === status) }))
+    .filter((group) => group.rows.length > 0);
+  const content = groups.map(({ status, rows: members }) => {
+    const shown = members.slice(0, max);
+    const rest = members.length - shown.length;
+    return (
+      <span key={status} aria-hidden className="cycle-hero-group" data-status={status}>
+        <span className="flex items-center -space-x-2">
+          {shown.map((row) => (
+            <span key={row.user_id} className="cycle-hero-member">
+              <Avatar
+                src={row.profile.avatar_url}
+                crop={row.profile.avatar_crop}
+                name={row.profile.name}
+                className="size-8 text-[10px]"
+              />
+            </span>
+          ))}
+          {rest > 0 && (
+            <span className="cycle-hero-member tabular inline-flex size-8 items-center justify-center rounded-full bg-fill-2 text-caption2 font-semibold text-label-2">
+              +{rest}
+            </span>
+          )}
+        </span>
+        <span className="flex items-center gap-1.5 whitespace-nowrap text-footnote text-label-2">
+          <span className="cycle-hero-dot" />
+          <span className="tabular font-semibold text-label">{members.length}</span>
+          {groupLabel[status](members.length)}
+        </span>
       </span>
-      <span aria-hidden className="truncate text-footnote font-medium text-label-2">
-        {summary}
-      </span>
-    </>
-  );
-  const className = "flex min-h-11 min-w-0 flex-wrap items-center justify-center gap-x-3 gap-y-1.5 sm:justify-start";
+    );
+  });
+  const className = "flex min-h-11 min-w-0 flex-wrap items-start justify-center gap-x-6 gap-y-3 sm:justify-start";
   const linkClass = cn(className, "rounded-button transition-opacity hover:opacity-85");
   // A section of this page ("#progresso") scrolls to it on every tap; anything else navigates.
   return href?.startsWith("#") ? (
@@ -199,7 +216,7 @@ export function CycleHero({
             </p>
           )}
           {/* The strip keeps its height while the class loads: nothing below moves when it arrives. */}
-          <div className="mt-3 min-h-11 w-full">
+          <div className="mt-4 min-h-14 w-full">
             {rows && rows.length > 0 && <MemberStrip rows={rows} href={progressHref} />}
           </div>
           {actions && <div className="mt-4 w-full">{actions}</div>}
