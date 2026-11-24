@@ -80,6 +80,12 @@ export function formatEventDate(value: string | Date, now = new Date()) {
   return `${clean(weekdayFormat.format(date))}, ${day} · ${formatClock(date)}`;
 }
 
+/** "sáb · 19:30", for rows that already show the day in a calendar tile. */
+export function formatWeekdayTime(value: string | Date) {
+  const date = new Date(value);
+  return `${clean(weekdayFormat.format(date))} · ${formatClock(date)}`;
+}
+
 /** "sábado, 30 de novembro às 19:30" */
 export function formatEventDateLong(value: string | Date, now = new Date()) {
   const date = new Date(value);
