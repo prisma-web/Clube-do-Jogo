@@ -321,9 +321,9 @@ export function Composer({
           ))}
         </ul>
       )}
-      <div className="glass-strong rounded-[calc(var(--r-control)+12px)] p-1.5">
+      <div className="glass-strong rounded-[calc(min(var(--r-field),22px)+6px)] p-1.5">
         {chip && (
-          <div className="mb-1.5 flex min-h-11 items-center gap-2.5 rounded-control bg-fill-4 py-1 pl-3 pr-1">
+          <div className="mb-1.5 flex min-h-11 items-center gap-2.5 rounded-[min(var(--r-field),16px)] bg-fill-4 py-1 pl-3 pr-1">
             <span className="shrink-0 text-accent-text [&_svg]:size-4">{chip.icon}</span>
             <span className="min-w-0 flex-1">
               <span className="block truncate text-footnote font-medium text-accent-text">{chip.title}</span>

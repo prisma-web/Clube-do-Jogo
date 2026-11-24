@@ -354,7 +354,7 @@ export function Conversation({
                   <Fragment key={items[0].id}>
                     {newDay && (
                       <li className="my-3 flex justify-center first:mt-0">
-                        <span className="rounded-full bg-fill-3 px-3 py-1 text-caption font-medium text-label-2">
+                        <span className="rounded-button bg-fill-3 px-3 py-1 text-caption font-medium text-label-2">
                           {formatDayHeading(items[0].created_at, new Date(now))}
                         </span>
                       </li>
@@ -396,7 +396,7 @@ export function Conversation({
                     setUnseen(0);
                     window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "smooth" });
                   }}
-                  className="glass-strong pointer-events-auto inline-flex min-h-11 items-center gap-1.5 rounded-full px-4 text-subhead font-semibold text-accent-text"
+                  className="glass-strong pointer-events-auto inline-flex min-h-11 items-center gap-1.5 rounded-button px-4 text-subhead font-semibold text-accent-text"
                 >
                   {unseen === 1 ? "Nova mensagem" : `${unseen} novas mensagens`}
                   <ArrowDown aria-hidden className="size-4" strokeWidth={2.4} />

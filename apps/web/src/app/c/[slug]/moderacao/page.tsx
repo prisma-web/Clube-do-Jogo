@@ -190,8 +190,8 @@ export default function Moderation() {
                       <span
                         className={
                           report.resolved_at
-                            ? "tone-positive tone-soft tone-text rounded-full px-2.5 py-0.5 text-footnote font-medium"
-                            : "tone-warning tone-soft tone-text rounded-full px-2.5 py-0.5 text-footnote font-medium"
+                            ? "tone-positive tone-soft tone-text rounded-button px-2.5 py-0.5 text-footnote font-medium"
+                            : "tone-warning tone-soft tone-text rounded-button px-2.5 py-0.5 text-footnote font-medium"
                         }
                       >
                         {report.resolved_at ? "Resolvida" : "Aberta"}

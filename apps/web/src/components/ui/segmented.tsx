@@ -31,7 +31,7 @@ export function Segmented<T extends string>({
     <div
       role="radiogroup"
       aria-label={label}
-      className={cn("relative inline-flex rounded-full bg-fill-3 p-0.5", className)}
+      className={cn("relative inline-flex rounded-button bg-fill-3 p-0.5", className)}
       onKeyDown={(event) => {
         if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
         const index = options.findIndex((option) => option.value === value);
@@ -44,7 +44,7 @@ export function Segmented<T extends string>({
       <SlidingIndicator
         watch={value}
         find={(root) => root.querySelector('[aria-checked="true"]')}
-        className="rounded-full bg-[light-dark(#fff,var(--fill))] shadow-[0_3px_8px_rgb(0_0_0/0.12),0_1px_1px_rgb(0_0_0/0.04)]"
+        className="rounded-[max(0px,calc(var(--r-button)-2px))] bg-[light-dark(#fff,var(--fill))] shadow-[0_3px_8px_rgb(0_0_0/0.12),0_1px_1px_rgb(0_0_0/0.04)]"
       />
       {options.map((option) => {
         const selected = option.value === value;
@@ -59,7 +59,7 @@ export function Segmented<T extends string>({
             tabIndex={selected ? 0 : -1}
             onClick={() => onChange(option.value)}
             className={cn(
-              "relative z-10 flex min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3.5 transition-colors duration-150",
+              "relative z-10 flex min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-[max(0px,calc(var(--r-button)-2px))] px-3.5 transition-colors duration-150",
               size === "sm" ? "hit h-7 text-footnote" : "h-9 text-subhead coarse:h-10",
               selected ? "font-semibold text-label" : "text-label-2 hover:text-label",
             )}

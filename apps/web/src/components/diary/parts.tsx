@@ -73,7 +73,7 @@ export function ReviewText({ text, masked, clamp, className }: { text: string; m
         <button
           type="button"
           onClick={() => setRevealed(true)}
-          className="hit h-9 shrink-0 rounded-full px-3 text-subhead font-medium text-accent-text transition-colors hover:bg-fill-4"
+          className="hit h-9 shrink-0 rounded-button px-3 text-subhead font-medium text-accent-text transition-colors hover:bg-fill-4"
         >
           Mostrar
         </button>

@@ -48,7 +48,7 @@ function CycleSkeleton() {
           <Skeleton className="h-10 w-full max-w-md" />
         </div>
       </div>
-      <Skeleton className="h-10 w-full rounded-full" />
+      <Skeleton className="h-10 w-full rounded-button" />
       <Skeleton className="h-64 w-full rounded-card" />
     </div>
   );

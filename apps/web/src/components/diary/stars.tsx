@@ -147,7 +147,7 @@ export function StarRatingInput({
         type="button"
         onClick={() => onChange(null)}
         disabled={!value}
-        className="hit ml-auto h-8 shrink-0 rounded-full px-3 text-subhead text-accent-text transition-colors hover:bg-fill-4 disabled:invisible"
+        className="hit ml-auto h-8 shrink-0 rounded-button px-3 text-subhead text-accent-text transition-colors hover:bg-fill-4 disabled:invisible"
       >
         Limpar
       </button>

@@ -236,7 +236,7 @@ export const MessageBubble = memo(function MessageBubble({
               aria-label={`${reaction.emoji} ${reaction.count} ${reaction.count === 1 ? "reação" : "reações"}${reaction.mine ? ", você reagiu" : ""}`}
               onClick={() => actions.onReact(message, reaction.emoji)}
               className={cn(
-                "hit inline-flex h-7 items-center gap-1 rounded-full px-2 text-footnote tabular transition-colors press:scale-[0.94]",
+                "hit inline-flex h-7 items-center gap-1 rounded-button px-2 text-footnote tabular transition-colors press:scale-[0.94]",
                 reaction.mine
                   ? "bg-accent-soft font-semibold text-accent-text shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--accent)_55%,transparent)]"
                   : "bg-fill-3 text-label-2 hover:bg-fill-2",

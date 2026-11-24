@@ -17,6 +17,8 @@
   --r-control: 8px;
   --r-card: 14px;
   --r-sheet: 18px;
+  /* Edição de colecionador: placas com canto discreto, nunca cápsulas. */
+  --r-button: 8px;
 }
 
 /* Efeitos do tema: variáveis de material (padrão, luz ambiente, sombra) e os acabamentos próprios dele. */

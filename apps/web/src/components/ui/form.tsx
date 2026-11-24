@@ -13,7 +13,7 @@ export const Select = forwardRef<
   const selectId = id || autoId;
   return (
     <div className={cn("min-w-0", containerClassName)}>
-      <label htmlFor={selectId} className="mb-1.5 block px-1 text-footnote font-medium text-label-2">
+      <label htmlFor={selectId} className="mb-1.5 block px-4 text-footnote font-medium text-label-2">
         {label}
       </label>
       <div className="relative">
@@ -21,7 +21,7 @@ export const Select = forwardRef<
           ref={ref}
           id={selectId}
           className={cn(
-            "h-11 w-full appearance-none rounded-control bg-fill-3 pl-3.5 pr-10 text-body text-label outline-none transition-shadow focus-visible:shadow-[0_0_0_2px_var(--accent)] disabled:opacity-50",
+            "h-11 w-full appearance-none rounded-field bg-fill-3 pl-4 pr-10 text-body text-label outline-none transition-shadow focus-visible:shadow-[0_0_0_2px_var(--accent)] disabled:opacity-50",
             className,
           )}
           {...props}
@@ -30,7 +30,7 @@ export const Select = forwardRef<
         </select>
         <ChevronsUpDown aria-hidden className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-label-3" />
       </div>
-      {hint && <p className="mt-1.5 px-1 text-footnote text-label-3">{hint}</p>}
+      {hint && <p className="mt-1.5 px-4 text-footnote text-label-3">{hint}</p>}
     </div>
   );
 });
@@ -68,7 +68,7 @@ export const TextArea = forwardRef<
   const areaId = id || autoId;
   return (
     <div className={cn("min-w-0", containerClassName)}>
-      <label htmlFor={areaId} className="mb-1.5 block px-1 text-footnote font-medium text-label-2">
+      <label htmlFor={areaId} className="mb-1.5 block px-4 text-footnote font-medium text-label-2">
         {label}
       </label>
       <textarea
@@ -76,13 +76,13 @@ export const TextArea = forwardRef<
         id={areaId}
         aria-describedby={hint ? `${areaId}-hint` : undefined}
         className={cn(
-          "block min-h-28 w-full resize-y rounded-control bg-fill-3 px-3.5 py-2.5 text-body text-label outline-none transition-shadow placeholder:text-label-3 focus-visible:shadow-[0_0_0_2px_var(--accent)]",
+          "block min-h-28 w-full resize-y rounded-[min(var(--r-field),1.25rem)] bg-fill-3 px-4 py-2.5 text-body text-label outline-none transition-shadow placeholder:text-label-3 focus-visible:shadow-[0_0_0_2px_var(--accent)]",
           className,
         )}
         {...props}
       />
       {hint && (
-        <p id={`${areaId}-hint`} className="mt-1.5 px-1 text-footnote text-label-3">
+        <p id={`${areaId}-hint`} className="mt-1.5 px-4 text-footnote text-label-3">
           {hint}
         </p>
       )}
@@ -118,7 +118,7 @@ export function Stepper({
         {value}
         {suffix}
       </output>
-      <span className={cn("inline-flex overflow-hidden rounded-full bg-fill-3", disabled && "opacity-50")}>
+      <span className={cn("inline-flex overflow-hidden rounded-button bg-fill-3", disabled && "opacity-50")}>
         <button
           type="button"
           className={cn("hit", button)}
@@ -174,7 +174,7 @@ export function RowNumber({
         value={Number.isFinite(value) ? value : ""}
         onChange={(event) => onChange(event.target.valueAsNumber)}
         onBlur={() => onChange(Math.min(max, Math.max(min, Math.round(Number.isFinite(value) ? value : min))))}
-        className="tabular h-9 w-16 rounded-control bg-fill-3 px-2 text-right text-body text-label outline-none transition-shadow [appearance:textfield] focus-visible:shadow-[0_0_0_2px_var(--accent)] disabled:opacity-50 [&::-webkit-inner-spin-button]:appearance-none"
+        className="tabular h-9 w-16 rounded-field bg-fill-3 px-2 text-right text-body text-label outline-none transition-shadow [appearance:textfield] focus-visible:shadow-[0_0_0_2px_var(--accent)] disabled:opacity-50 [&::-webkit-inner-spin-button]:appearance-none"
       />
       {suffix}
     </span>

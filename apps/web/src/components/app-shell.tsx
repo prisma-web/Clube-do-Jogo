@@ -334,13 +334,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </div>
 
       {/* Desktop: sidebar flutuante de vidro. */}
-      <aside className="shell-sidebar glass fixed bottom-3 left-3 top-3 z-50 hidden w-[var(--sidebar-w)] flex-col overflow-hidden rounded-[26px] min-[900px]:flex">
+      <aside className="shell-sidebar glass fixed bottom-3 left-3 top-3 z-50 hidden w-[var(--sidebar-w)] flex-col overflow-hidden rounded-[calc(var(--r-control)+12px)] min-[900px]:flex">
         <NextLink
           href={lastClub ? clubHomeHref(lastClub.slug) : "/clubes"}
           scroll={false}
           className="flex h-16 shrink-0 items-center gap-2.5 px-5"
         >
-          <span className="theme-logo grid size-8 shrink-0 place-items-center rounded-[10px] bg-[linear-gradient(135deg,var(--accent),var(--accent-2))] text-accent-fg">
+          <span className="theme-logo grid size-8 shrink-0 place-items-center rounded-[calc(var(--r-control)-2px)] bg-[linear-gradient(135deg,var(--accent),var(--accent-2))] text-accent-fg">
             <Gamepad2 className="size-[18px]" />
           </span>
           <strong className="font-display truncate text-headline">Clube do Jogo</strong>
@@ -361,7 +361,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <SlidingIndicator
               watch={pathname}
               find={(root) => root.querySelector<HTMLElement>("[data-nav-active='true']")}
-              className="rounded-[12px] bg-accent-soft"
+              className="rounded-control bg-accent-soft"
             />
             {clubsLoading && clubs.length === 0 ? (
               <div className="space-y-1 py-0.5" aria-label="Carregando clubes">
@@ -383,7 +383,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       aria-current={current && !clubSub ? "page" : undefined}
                       data-nav-active={current && !clubSub}
                       className={cn(
-                        "relative flex h-11 items-center gap-3 rounded-[12px] px-2 text-subhead transition-colors hover:bg-fill-4",
+                        "relative flex h-11 items-center gap-3 rounded-control px-2 text-subhead transition-colors hover:bg-fill-4",
                         current ? "font-semibold text-label" : "text-label-2",
                       )}
                     >
@@ -406,7 +406,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                             aria-current={clubSub === sub ? "page" : undefined}
                             data-nav-active={clubSub === sub}
                             className={cn(
-                              "relative flex h-10 items-center gap-2.5 rounded-[12px] px-2 text-subhead transition-colors hover:bg-fill-4",
+                              "relative flex h-10 items-center gap-2.5 rounded-control px-2 text-subhead transition-colors hover:bg-fill-4",
                               clubSub === sub ? "font-semibold text-label" : "text-label-2",
                             )}
                           >
@@ -426,7 +426,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <NextLink
                 href="/clubes"
                 data-nav-active={pathname === "/clubes"}
-                className="relative flex h-11 items-center gap-3 rounded-[12px] px-2 text-subhead text-label-2 hover:bg-fill-4"
+                className="relative flex h-11 items-center gap-3 rounded-control px-2 text-subhead text-label-2 hover:bg-fill-4"
               >
                 <UsersRound className="size-5" /> Encontrar um clube
               </NextLink>
@@ -443,7 +443,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   aria-current={active ? "page" : undefined}
                   data-nav-active={active}
                   className={cn(
-                    "relative flex h-11 items-center gap-3 rounded-[12px] px-2.5 text-subhead transition-colors hover:bg-fill-4",
+                    "relative flex h-11 items-center gap-3 rounded-control px-2.5 text-subhead transition-colors hover:bg-fill-4",
                     active ? "font-semibold text-accent-text" : "text-label-2",
                   )}
                 >
@@ -523,13 +523,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <div className="shell-tabbar-fade pointer-events-none fixed inset-x-0 bottom-0 z-40 h-[calc(var(--tabbar-h)+env(safe-area-inset-bottom)+2.5rem)] min-[900px]:hidden" aria-hidden />
       <nav
         aria-label="Navegação principal"
-        className="shell-tabbar glass fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-50 mx-auto h-[var(--tabbar-h)] max-w-md rounded-full p-1 min-[900px]:hidden"
+        className="shell-tabbar glass fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-50 mx-auto h-[var(--tabbar-h)] max-w-md rounded-button p-1 min-[900px]:hidden"
       >
         <div className="relative grid h-full grid-cols-5">
           <SlidingIndicator
             watch={section}
             find={(root) => root.querySelector<HTMLElement>("[aria-current='page']")}
-            className="rounded-full bg-fill-3"
+            className="rounded-[max(0px,calc(var(--r-button)-4px))] bg-fill-3"
           />
           {links.map((item) => {
             const active = section === item.id;
@@ -541,7 +541,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 scroll={false}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "relative z-10 flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-full text-[10px] font-medium leading-3 transition-colors",
+                  "relative z-10 flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-[max(0px,calc(var(--r-button)-4px))] text-[10px] font-medium leading-3 transition-colors",
                   active ? "text-accent-text" : "text-label-2",
                 )}
               >

@@ -37,7 +37,7 @@ function ListSkeleton() {
         <Skeleton className="h-5 w-2/5" />
         <Skeleton className="h-5 w-4/5" />
       </div>
-      <Skeleton className="h-11 w-56 rounded-full" />
+      <Skeleton className="h-11 w-56 rounded-button" />
       <div className="card divide-y divide-separator overflow-hidden">
         {[0, 1, 2, 3, 4].map((index) => (
           <div key={index} className="flex min-h-[5.25rem] items-center gap-3 px-4 py-2.5">

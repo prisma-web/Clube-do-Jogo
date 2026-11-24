@@ -12,7 +12,7 @@ function ClubSkeleton() {
     <div className="mx-auto min-h-[70dvh] w-full max-w-2xl space-y-6" aria-label="Abrindo clube">
       <Skeleton className="h-9 w-2/3" />
       <Skeleton className="h-64 w-full rounded-card" />
-      <Skeleton className="h-11 w-full rounded-full" />
+      <Skeleton className="h-11 w-full rounded-button" />
       <Skeleton className="h-40 w-full rounded-card" />
     </div>
   );

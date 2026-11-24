@@ -99,7 +99,7 @@ function PreferenceButtons({
             aria-pressed={active}
             onClick={() => onChange(option.value)}
             className={cn(
-              "flex h-10 min-w-0 items-center justify-center gap-1.5 rounded-full px-3 text-subhead transition-colors duration-150 press:scale-[0.97] coarse:h-11",
+              "flex h-10 min-w-0 items-center justify-center gap-1.5 rounded-button px-3 text-subhead transition-colors duration-150 press:scale-[0.97] coarse:h-11",
               option.tone,
               active ? "tone-soft tone-text font-semibold" : "bg-fill-3 text-label-2 hover:bg-fill-2 hover:text-label",
               blocked && "opacity-40",
@@ -147,7 +147,7 @@ function RankingSkeleton() {
               <Skeleton className="h-3 w-1/3" />
             </div>
           </div>
-          <Skeleton className="h-10 w-full rounded-full coarse:h-11" />
+          <Skeleton className="h-10 w-full rounded-button coarse:h-11" />
         </div>
       ))}
     </div>

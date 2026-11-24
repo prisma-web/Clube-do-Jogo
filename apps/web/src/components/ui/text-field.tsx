@@ -23,7 +23,7 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function T
   const describedBy = error ? `${inputId}-error` : hint ? `${inputId}-hint` : undefined;
   return (
     <div className={cn("min-w-0", containerClassName)}>
-      <label htmlFor={inputId} className="mb-1.5 block px-1 text-footnote font-medium text-label-2">
+      <label htmlFor={inputId} className="mb-1.5 block px-4 text-footnote font-medium text-label-2">
         {label}
       </label>
       <div className="relative">
@@ -33,7 +33,7 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function T
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy}
           className={cn(
-            "h-11 w-full rounded-control bg-fill-3 px-3.5 text-body text-label outline-none transition-shadow placeholder:text-label-3",
+            "h-11 w-full rounded-field bg-fill-3 px-4 text-body text-label outline-none transition-shadow placeholder:text-label-3",
             "focus-visible:shadow-[0_0_0_2px_var(--accent)] aria-invalid:shadow-[0_0_0_1.5px_var(--red)]",
             trailing && "pr-11",
             className,
@@ -43,11 +43,11 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function T
         {trailing && <span className="absolute inset-y-0 right-1 flex items-center">{trailing}</span>}
       </div>
       {error ? (
-        <p id={`${inputId}-error`} className="mt-1.5 px-1 text-footnote text-sys-red">
+        <p id={`${inputId}-error`} className="mt-1.5 px-4 text-footnote text-sys-red">
           {error}
         </p>
       ) : hint ? (
-        <p id={`${inputId}-hint`} className="mt-1.5 px-1 text-footnote text-label-3">
+        <p id={`${inputId}-hint`} className="mt-1.5 px-4 text-footnote text-label-3">
           {hint}
         </p>
       ) : null}

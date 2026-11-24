@@ -42,7 +42,7 @@ export const FollowButton = personal(function FollowButton({
   const graph = useFollowGraph();
   if (!me || userId === me) return null;
   const width = size === "sm" ? "w-[6.5rem]" : "w-[8.25rem]";
-  if (!graph.data) return <Skeleton className={cn("shrink-0 rounded-full", size === "sm" ? "h-8" : "h-11", width, className)} />;
+  if (!graph.data) return <Skeleton className={cn("shrink-0 rounded-button", size === "sm" ? "h-8" : "h-11", width, className)} />;
   const following = graph.data.following.includes(userId);
   const followsMe = graph.data.followers.includes(userId);
   const person = name || "esta pessoa";

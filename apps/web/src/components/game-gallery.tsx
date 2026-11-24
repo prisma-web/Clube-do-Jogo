@@ -145,9 +145,9 @@ export function ImageGalleryDialog({ title, images, open, onOpenChange, activeIn
             </>}
             <Dialog.Close aria-label="Fechar galeria" className="media-control grid size-11 place-items-center rounded-full transition-transform press:scale-90 absolute right-1 top-1 sm:right-3 sm:top-3"><X className="size-5" /></Dialog.Close>
           </div>
-          <div className="media-control flex min-h-11 max-w-full items-center gap-1 rounded-full p-0.5">
+          <div className="media-control flex min-h-11 max-w-full items-center gap-1 rounded-button p-0.5">
             <button type="button" onClick={() => changeZoom(zoom - .5)} disabled={zoom <= 1} aria-label="Reduzir zoom" className="grid size-10 place-items-center rounded-full disabled:opacity-40"><ZoomOut className="size-5" /></button>
-            <button type="button" onClick={() => { setZoom(1); setPan({ x: 0, y: 0 }); }} disabled={zoom === 1} aria-label="Restaurar zoom" className="tabular grid h-10 min-w-14 place-items-center rounded-full px-2 text-footnote font-medium">{Math.round(zoom * 100)}%</button>
+            <button type="button" onClick={() => { setZoom(1); setPan({ x: 0, y: 0 }); }} disabled={zoom === 1} aria-label="Restaurar zoom" className="tabular grid h-10 min-w-14 place-items-center rounded-button px-2 text-footnote font-medium">{Math.round(zoom * 100)}%</button>
             <button type="button" onClick={() => changeZoom(zoom + .5)} disabled={zoom >= 3} aria-label="Ampliar zoom" className="grid size-10 place-items-center rounded-full disabled:opacity-40"><ZoomIn className="size-5" /></button>
             {zoom > 1 && <span className="hidden pl-2 pr-4 text-footnote sm:block">Arraste para explorar</span>}
           </div>

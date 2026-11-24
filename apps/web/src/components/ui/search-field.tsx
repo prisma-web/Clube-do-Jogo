@@ -26,7 +26,7 @@ export const SearchField = forwardRef<
         value={value}
         onChange={(event) => onValueChange(event.target.value)}
         className={cn(
-          "h-11 w-full appearance-none rounded-control bg-fill-3 pl-10 pr-10 text-body text-label outline-none transition-shadow placeholder:text-label-3 focus-visible:shadow-[0_0_0_2px_var(--accent)] [&::-webkit-search-cancel-button]:hidden",
+          "h-11 w-full appearance-none rounded-field bg-fill-3 pl-10 pr-10 text-body text-label outline-none transition-shadow placeholder:text-label-3 focus-visible:shadow-[0_0_0_2px_var(--accent)] [&::-webkit-search-cancel-button]:hidden",
           className,
         )}
         {...props}

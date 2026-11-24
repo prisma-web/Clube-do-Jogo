@@ -51,7 +51,7 @@ function formatAverage(average: number) {
   return (average / 2).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 }
 
-const textAction = "hit inline-flex min-h-8 items-center rounded-full px-1 text-subhead font-medium text-accent-text";
+const textAction = "hit inline-flex min-h-8 items-center rounded-button px-1 text-subhead font-medium text-accent-text";
 
 function Stat({ value, label, icon }: { value: React.ReactNode; label: string; icon?: React.ReactNode }) {
   return (

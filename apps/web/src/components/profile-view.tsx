@@ -327,7 +327,7 @@ export function ProfileSkeleton() {
           <Skeleton className="h-4 w-36" />
         </div>
       </div>
-      <Skeleton className="h-8 w-full rounded-full" />
+      <Skeleton className="h-8 w-full rounded-button" />
       <PosterGrid>
         <PosterGridSkeleton count={6} />
       </PosterGrid>

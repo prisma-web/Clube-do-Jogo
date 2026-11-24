@@ -219,7 +219,7 @@ function ShelvesTab({ onLog }: { onLog: (game: DiaryGame) => void }) {
             <button
               type="button"
               aria-label={`Ordenar: ${shelfSorts.find(([value]) => value === sort)?.[1]}`}
-              className="hit -ml-1 inline-flex h-9 min-w-0 items-center gap-1.5 rounded-full px-1 text-subhead text-label-2 transition-colors hover:text-label"
+              className="hit -ml-1 inline-flex h-9 min-w-0 items-center gap-1.5 rounded-button px-1 text-subhead text-label-2 transition-colors hover:text-label"
             >
               <ArrowUpDown aria-hidden className="size-4 shrink-0" />
               <span className="truncate">{shelfSorts.find(([value]) => value === sort)?.[1]}</span>

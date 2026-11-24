@@ -157,7 +157,7 @@ function LogForm({
             aria-pressed={liked}
             onClick={() => setLiked((value) => !value)}
             className={cn(
-              "hit inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-subhead transition-colors duration-150 press:scale-[0.96]",
+              "hit inline-flex h-9 items-center gap-1.5 rounded-button px-3.5 text-subhead transition-colors duration-150 press:scale-[0.96]",
               liked ? "bg-[color-mix(in_srgb,var(--pink)_16%,transparent)] font-semibold text-label" : "bg-fill-3 text-label-2 hover:text-label",
             )}
           >
@@ -181,7 +181,7 @@ function LogForm({
               value={playedOn}
               max={todayISO()}
               onChange={(event) => setPlayedOn(event.target.value)}
-              className="h-9 rounded-control bg-fill-3 px-2.5 text-body text-label outline-none focus-visible:shadow-[0_0_0_2px_var(--accent)]"
+              className="h-9 rounded-field bg-fill-3 px-3 text-body text-label outline-none focus-visible:shadow-[0_0_0_2px_var(--accent)]"
             />
           }
         />

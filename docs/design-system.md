@@ -11,7 +11,7 @@ produto em [product-direction.md](product-direction.md) §1, §2 e §7. Código:
   Sheets são opacas (fundo agrupado).
 - **Hierarquia por cor de texto**: `label` → `label-2` → `label-3` → `label-4`. Semibold só em valores primários.
 - **Alvos de toque ≥ 44 pt.** Controles compactos usam `.hit` (amplia a área no toque). Com `pointer: coarse`,
-  a fonte base sobe para 17 px. Botões em cápsula, raios concêntricos.
+  a fonte base sobe para 17 px. Botões e campos com o mesmo contorno (cápsula no padrão), raios concêntricos.
 - **Cor nunca é o único sinal**: estados e permissões têm texto. Nada de cores literais em código novo; use
   tokens.
 
@@ -32,6 +32,7 @@ seguem o `color-scheme` do tema.
 | Tipo | `large-title` 32 · `title1` 26 · `title2` 21 · `title3` 18 · `headline` 16 semibold · `body` 16 · `callout` 15 · `subhead` 14 · `footnote` 13 · `caption` 12 · `caption2` 11 | `text-title1`, `text-subhead`, …; `font-display` |
 | Fontes | `--font-body`, `--theme-font-display`, `--display-tracking` | `font-sans`, `font-display` |
 | Raios | `--r-control`, `--r-card`, `--r-sheet` (por tema; os nomes padrão do Tailwind ficam intactos) | `rounded-control`, `rounded-card`, `rounded-sheet` |
+| Forma dos controles | `--r-button` (botões, chips, segmented, switch, tab bar) e `--r-field` (campos; igual a `--r-button`). Cápsula por padrão; Deluxe 8 px, Retro Tech 2 px. Peça interna = raio externo − espaçamento; texto de várias linhas usa `min(var(--r-field), 1.25rem)` | `rounded-button`, `rounded-field` |
 | Molas | `--spring-smooth/snappy/bouncy/fast/quick/snappy-fast` (`linear()`) + `-dur` | `ease-smooth`, `ease-spring`, `ease-fast` |
 | Shell | `--tabbar-h` (64 px), `--sidebar-w` (248 px) | |
 

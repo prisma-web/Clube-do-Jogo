@@ -735,7 +735,7 @@ function ScopedNotesChat({ game, snapshotMonth }: NotesChatProps) {
                 type="button"
                 onClick={manualResync}
                 disabled={syncing}
-                className="hit rounded-full bg-fill-3 px-3 py-1 text-label transition-colors hover:bg-fill-2 disabled:opacity-40"
+                className="hit rounded-button bg-fill-3 px-3 py-1 text-label transition-colors hover:bg-fill-2 disabled:opacity-40"
               >
                 {syncing ? "Sincronizando…" : "Sincronizar novamente"}
               </button>
@@ -815,7 +815,7 @@ function ScopedNotesChat({ game, snapshotMonth }: NotesChatProps) {
                     type="button"
                     disabled={resolvingId === conflict.noteId}
                     onClick={() => void resolveConflict(conflict, resolution)}
-                    className="hit min-h-9 rounded-full bg-fill-3 px-3.5 text-subhead text-label transition-colors hover:bg-fill-2 disabled:opacity-40"
+                    className="hit min-h-9 rounded-button bg-fill-3 px-3.5 text-subhead text-label transition-colors hover:bg-fill-2 disabled:opacity-40"
                   >
                     {resolvingId === conflict.noteId
                       ? "Aplicando…"
@@ -857,7 +857,7 @@ function ScopedNotesChat({ game, snapshotMonth }: NotesChatProps) {
                 <div className="px-3">
                   {showDate && (
                     <div className="my-4 text-center">
-                      <span className="rounded-full bg-fill-3 px-3 py-1 text-caption text-label-2">
+                      <span className="rounded-button bg-fill-3 px-3 py-1 text-caption text-label-2">
                         {formatDate(note.createdAt)}
                       </span>
                     </div>
@@ -1046,7 +1046,7 @@ function ScopedNotesChat({ game, snapshotMonth }: NotesChatProps) {
             <div className="flex items-end gap-2">
               <label
                 aria-label={imageDataUrl ? "Trocar imagem" : "Anexar imagem"}
-                className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full bg-fill-3 text-label-2 transition-colors hover:bg-fill-2 hover:text-label"
+                className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-button bg-fill-3 text-label-2 transition-colors hover:bg-fill-2 hover:text-label"
               >
                 <ImagePlus className="size-5" />
                 <input
@@ -1073,7 +1073,7 @@ function ScopedNotesChat({ game, snapshotMonth }: NotesChatProps) {
                 rows={1}
                 placeholder="Anote uma ideia…"
                 aria-label="Nova anotação"
-                className="max-h-28 min-h-11 min-w-0 flex-1 resize-none rounded-[22px] bg-fill-3 px-4 py-2.5 text-body text-label outline-none placeholder:text-label-3 focus-visible:shadow-[0_0_0_2px_var(--accent)]"
+                className="max-h-28 min-h-11 min-w-0 flex-1 resize-none rounded-[min(var(--r-field),22px)] bg-fill-3 px-4 py-2.5 text-body text-label outline-none placeholder:text-label-3 focus-visible:shadow-[0_0_0_2px_var(--accent)]"
               />
               <button
                 aria-label="Salvar anotação"

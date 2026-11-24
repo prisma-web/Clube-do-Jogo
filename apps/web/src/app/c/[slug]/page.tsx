@@ -60,7 +60,7 @@ function HubCard({
         {href && (
           <Link
             href={href}
-            className="inline-flex min-h-11 items-center gap-0.5 rounded-full px-2 text-subhead font-medium text-accent-text hover:bg-fill-4"
+            className="inline-flex min-h-11 items-center gap-0.5 rounded-button px-2 text-subhead font-medium text-accent-text hover:bg-fill-4"
           >
             {hrefLabel}
             <ChevronRight aria-hidden className="size-4" />

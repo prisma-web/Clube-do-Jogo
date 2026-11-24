@@ -21,6 +21,8 @@
   --r-control: 2px;
   --r-card: 2px;
   --r-sheet: 4px;
+  /* HUD: botões e campos são placas retas, como o resto. */
+  --r-button: 2px;
 }
 
 /* Efeitos do tema: variáveis de material (padrão, luz ambiente, sombra) e os acabamentos próprios dele. */

@@ -602,7 +602,7 @@ export default function GamePage() {
                     : void setPreference(active ? null : option.value)
                 }
                 className={cn(
-                  "flex h-11 min-w-0 items-center justify-center gap-1.5 rounded-full px-3 text-subhead transition-colors duration-150 press:scale-[0.97] disabled:pointer-events-none",
+                  "flex h-11 min-w-0 items-center justify-center gap-1.5 rounded-button px-3 text-subhead transition-colors duration-150 press:scale-[0.97] disabled:pointer-events-none",
                   option.tone,
                   active ? "tone-soft tone-text font-semibold" : "bg-fill-3 text-label-2 hover:bg-fill-2 hover:text-label",
                 )}
@@ -682,7 +682,7 @@ export default function GamePage() {
 
         {!isPreview && (
           <div className="mt-5 flex min-h-11 gap-2">
-            <Button onClick={() => setLogOpen(true)} className="flex-1 sm:flex-none">
+            <Button onClick={() => setLogOpen(true)} className="min-w-0 flex-1 shrink px-4 sm:flex-none">
               <NotebookPen aria-hidden />
               Registrar
             </Button>

@@ -42,7 +42,7 @@ export function BackLink({ fallbackHref, label = "Voltar" }: { fallbackHref: str
     <button
       type="button"
       onClick={back}
-      className="-ml-2 inline-flex min-h-11 items-center gap-0.5 rounded-full pl-1 pr-3 text-body text-accent-text transition-colors hover:bg-fill-4"
+      className="-ml-2 inline-flex min-h-11 items-center gap-0.5 rounded-button pl-1 pr-3 text-body text-accent-text transition-colors hover:bg-fill-4"
     >
       <ChevronLeft aria-hidden className="size-5" strokeWidth={2.4} />
       {label}

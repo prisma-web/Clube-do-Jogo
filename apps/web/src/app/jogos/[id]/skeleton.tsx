@@ -14,12 +14,12 @@ export function GameSkeleton() {
           </div>
         </div>
         <div className="mt-5 flex gap-2">
-          <Skeleton className="h-11 flex-1 rounded-full sm:w-36 sm:flex-none" />
-          <Skeleton className="h-11 w-[9.75rem] rounded-full" />
-          <Skeleton className="size-11 rounded-full" />
+          <Skeleton className="h-11 flex-1 rounded-button sm:w-36 sm:flex-none" />
+          <Skeleton className="h-11 w-[9.75rem] rounded-button" />
+          <Skeleton className="size-11 rounded-button" />
         </div>
         <Skeleton className="mt-5 h-[5.5rem] w-full" />
-        <Skeleton className="mt-6 h-10 w-full rounded-full" />
+        <Skeleton className="mt-6 h-10 w-full rounded-button" />
       </div>
     </div>
   );

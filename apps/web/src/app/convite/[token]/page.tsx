@@ -33,7 +33,7 @@ function PreviewSkeleton({ visible }: { visible: boolean }) {
       <Skeleton className="size-20 rounded-[30%]" />
       <Skeleton className="mt-5 h-4 w-44" />
       <Skeleton className="mt-2 h-8 w-56" />
-      <Skeleton className="mt-4 h-8 w-40 rounded-full" />
+      <Skeleton className="mt-4 h-8 w-40 rounded-button" />
       <Skeleton className="mt-5 h-5 w-48" />
       <Skeleton className="mt-2 h-4 w-28" />
     </div>

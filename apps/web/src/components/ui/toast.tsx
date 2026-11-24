@@ -100,7 +100,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
               <button
                 type="button"
                 onClick={runAction}
-                className="h-9 shrink-0 rounded-full bg-accent-soft px-4 text-subhead font-semibold text-accent-text transition-colors hover:bg-fill-3"
+                className="h-9 shrink-0 rounded-button bg-accent-soft px-4 text-subhead font-semibold text-accent-text transition-colors hover:bg-fill-3"
               >
                 {actionLabel}
               </button>

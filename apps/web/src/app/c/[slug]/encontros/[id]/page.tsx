@@ -75,7 +75,7 @@ function MeetingSkeleton() {
         <Skeleton className="h-8 w-2/3" />
         <Skeleton className="h-6 w-40 rounded-full" />
       </div>
-      <Skeleton className="h-10 w-full rounded-full" />
+      <Skeleton className="h-10 w-full rounded-button" />
       <Skeleton className="h-32 w-full rounded-card" />
       <Skeleton className="h-40 w-full rounded-card" />
     </div>
@@ -542,7 +542,7 @@ function InfoRow({
           href={link.href}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full px-2 text-subhead font-medium text-accent-text hover:bg-fill-4"
+          className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-button px-2 text-subhead font-medium text-accent-text hover:bg-fill-4"
         >
           {link.label}
           <ExternalLink aria-hidden className="size-4" />
@@ -588,7 +588,7 @@ function OptionList({
           <button
             type="button"
             onClick={onSuggest}
-            className="hit -my-2 inline-flex min-h-8 items-center gap-1 rounded-full px-2 text-subhead font-medium text-accent-text hover:bg-fill-4"
+            className="hit -my-2 inline-flex min-h-8 items-center gap-1 rounded-button px-2 text-subhead font-medium text-accent-text hover:bg-fill-4"
           >
             <Plus aria-hidden className="size-4" />
             {suggestLabel}
@@ -638,7 +638,7 @@ function OptionList({
               aria-pressed={option.mine}
               onClick={() => onVote(option)}
               className={cn(
-                "inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full px-4 text-subhead transition-[background-color,color,transform] duration-150 press:scale-[0.96] disabled:pointer-events-none disabled:opacity-40",
+                "inline-flex h-11 shrink-0 items-center gap-1.5 rounded-button px-4 text-subhead transition-[background-color,color,transform] duration-150 press:scale-[0.96] disabled:pointer-events-none disabled:opacity-40",
                 option.mine
                   ? "bg-accent-soft font-semibold text-accent-text shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--accent)_55%,transparent)]"
                   : "bg-fill-3 text-label hover:bg-fill-2",

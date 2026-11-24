@@ -19,7 +19,7 @@ export function MonthSelector() {
         // Enquanto os ciclos do clube carregam, o botão guarda o lugar sem mostrar um mês provisório.
         disabled={authLoading}
         className={cn(
-          "inline-flex h-10 max-w-full items-center gap-1.5 whitespace-nowrap rounded-full bg-fill-3 pl-3.5 pr-2.5 text-subhead text-label outline-none transition-colors hover:bg-fill-2 data-[state=open]:bg-fill-2 coarse:h-11",
+          "inline-flex h-10 max-w-full items-center gap-1.5 whitespace-nowrap rounded-button bg-fill-3 pl-3.5 pr-2.5 text-subhead text-label outline-none transition-colors hover:bg-fill-2 data-[state=open]:bg-fill-2 coarse:h-11",
           authLoading && "invisible",
         )}
       >

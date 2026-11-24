@@ -35,6 +35,11 @@
   --r-control: 12px;
   --r-card: 18px;
   --r-sheet: 28px;
+  /* Forma dos controles de uma linha: botões, campos, segmented, chips, switch e tab bar. Botão e campo da
+     mesma altura têm sempre o mesmo contorno (cápsula aqui; temas de cantos retos usam um raio pequeno).
+     Peças internas são concêntricas: raio de dentro = raio de fora − o espaçamento entre elas. */
+  --r-button: 999px;
+  --r-field: var(--r-button);
 
   /* ── Hierarquia de rótulos (iOS: 60 / 30 / 18%, um pouco mais fortes para legibilidade) ──
      Calibrada para fundo escuro. Temas de papel claro sobem label-2 e label-3 no próprio arquivo até passar
@@ -195,6 +200,8 @@
   --radius-control: var(--r-control);
   --radius-card: var(--r-card);
   --radius-sheet: var(--r-sheet);
+  --radius-button: var(--r-button);
+  --radius-field: var(--r-field);
 
   --ease-smooth: var(--spring-smooth);
   --ease-spring: var(--spring-snappy);
