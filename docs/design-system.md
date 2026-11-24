@@ -27,7 +27,7 @@ seguem o `color-scheme` do tema.
 | Fills | `--fill` … `--fill-4` (17/13/9/6% da tinta) | `bg-fill` … `bg-fill-4` |
 | Separador | `--separator` | `border-separator`, `divide-separator`, `.hairline-t/-b` |
 | Sistema | `--red-solid` (fundo com texto branco em AA), `--red --orange --yellow --green --mint --teal --blue --indigo --purple --pink --gray` | `text-sys-red`, `bg-sys-green`, … |
-| Acento | `--accent`, `--accent-2` (secundário), `--accent-fg` (texto sobre acento), `--accent-text` (acento legível sobre cartão), `--accent-soft` (18%), `--accent-solid` (fundo de controle preenchido, AA com `--accent-fg`), `--accent-hover` | `bg-accent`, `bg-accent-solid`, `text-accent-text`, `bg-accent-soft`, … |
+| Acento | `--accent`, `--accent-fg` (texto sobre acento), `--accent-text` (acento legível sobre cartão), `--accent-soft` (18%), `--accent-solid` (fundo de controle preenchido, AA com `--accent-fg`), `--accent-hover` | `bg-accent`, `bg-accent-solid`, `text-accent-text`, `bg-accent-soft`, … |
 | Vidro | `--glass-bg`, `--glass-bg-strong`, `--glass-edge`, `--glass-highlight`, `--glass-shadow(-lg)`, `--glass-blur`, `--scrim` | `.glass`, `.glass-strong` |
 | Tipo | `large-title` 32 · `title1` 26 · `title2` 21 · `title3` 18 · `headline` 16 semibold · `body` 16 · `callout` 15 · `subhead` 14 · `footnote` 13 · `caption` 12 · `caption2` 11 | `text-title1`, `text-subhead`, …; `font-display` |
 | Fontes | `--font-body`, `--theme-font-display`, `--display-tracking` | `font-sans`, `font-display` |
@@ -41,7 +41,7 @@ Não há mais ponte legada (paleta Tailwind remapeada, `--surface`, `--hairline`
 `--theme-ambient` e `--theme-shadow` são o material do fundo de cada tema.
 
 **Contraste (AA):** temas de papel claro sobem `--label-2`/`--label-3` no próprio bloco de sementes; um tema
-cujo acento não segura 4,5:1 com `--accent-fg` aprofunda só `--accent-solid` (Clube Neon, Ilha Pacífica). Um
+cujo acento não segura 4,5:1 com `--accent-fg` aprofunda só `--accent-solid` (Ilha Pacífica). Um
 tema escuro de fundo muito saturado também pode subir rótulos, fills e separador (Bosque Luminoso: campos,
 chips e trilhos sumiam no azul-marinho). Vermelho em texto
 usa `tone-negative tone-text`, nunca `text-sys-red` sobre papel claro; branco sobre vermelho usa
@@ -55,7 +55,7 @@ Cada arquivo tem: (1) bloco de sementes (inclui os ajustes de contraste), (2) va
 
 | Tema | Esquema | Identidade |
 |---|---|---|
-| Clube Neon (`original`, padrão) | escuro | preto profundo, violeta elétrico com brilho fúcsia, grade sutil, vidro limpo. Sementes em `:root`. |
+| Clube Neon (`original`, padrão) | escuro | preto profundo, verde-limão de sinal chapado (a cor da marca), grade neutra sutil, vidro limpo. Sementes em `:root`. |
 | Deluxe | escuro | preto de colecionador, ouro, serifa Georgia nos títulos, raios contidos, treliça art déco contínua (losangos com estrela) no fundo. |
 | Retro Tech | claro | papel técnico, Geist Mono, raios de 2 px, sombras duras, caixa alta no conteúdo. |
 | Ilha Pacífica | claro | vida tranquila numa ilha: gramado com folhinhas, cadernetas creme com "degrau" chapado embaixo (sem vidro nem brilho), tinta marrom, verde-água e sol, Fredoka nos títulos, etiquetas de seção em cápsula, tab bar e sidebar como placas creme com bolha de sol na aba ativa. Original: nenhum nome, logo, personagem ou asset de franquia. |
@@ -73,7 +73,38 @@ Cósmica, Bosque Luminoso). A cena da Fogueira só é montada nesse tema; Reduzi
 
 **Herói do ciclo:** a capa não se mexe no hover (no toque o hover gruda); com ponteiro fino só acende um anel.
 O fundo é a capa com desfoque curto (~10 px) sob um véu uniforme do `--bg-2` mais o escurecimento das bordas:
-a leitura vem do véu, não do desfoque.
+a leitura vem do véu, não do desfoque. O destaque vem da arte, do selo com coroa e do título grande: sem halo
+colorido em volta do cartão nem brilho na capa, em nenhum tema.
+
+### Cor da marca
+
+O acento do Clube Neon, e a cor da marca (ladrilho `BrandMark`, ícones do app, `theme-color` das notificações
+no Android), é um **verde-limão de sinal**, `#c6f432`, usado chapado.
+
+- Escolhido entre vermelhão de fliperama (`#ff5533`), limão e âmbar de sinal (`#ffb224`), comparados nas
+  telas reais. O vermelhão se confundia com o vermelho de curtir, excluir e do badge de não lidos; o âmbar, com
+  as estrelas da nota, o selo dourado do jogo do ciclo e o ouro do Deluxe. O limão não colide com nenhum tom
+  semântico (o verde de "finalizou" é mais azulado), dá 15:1 com texto escuro e 14:1 como texto sobre os fundos,
+  e combina com o nome "Neon" sem precisar de brilho.
+- Tokens: `--accent` `#c6f432`; `--accent-fg` `#0a0a0e` (15,4:1); `--accent-text` `#c6f432` no escuro e
+  `#4a6b00` em fundo claro (6,2:1 sobre branco), via `light-dark()`; `--accent-solid` = o próprio acento;
+  `--accent-soft` 18%. Não existe `--accent-2`: a marca tem uma cor só.
+- App Expo: os slots `violet300…600` do `original` em `apps/mobile/src/theme/palette.ts` guardam a escala do
+  limão (os nomes ficaram por histórico) e `primaryOn` é escuro; conteúdo sobre o acento usa `primaryOn`,
+  nunca `white`.
+
+### Degradês
+
+Degradê só quando faz um trabalho, como a Apple usa:
+
+- **Pode:** véu sobre imagem para o texto ler (capa, banner, arte do clube); máscara que esmaece borda de
+  rolagem ou de imagem; o "pano de fundo" da página do jogo dissolvendo na página; sombreado tonal sutil de um
+  matiz só num material (o ouro do selo Deluxe, os cartões do Bosque); brilho tirado da própria arte (a faixa
+  de capas desfocadas dos favoritos); ilustração de cena (fogo, planetas, céu da Fogueira) e texturas
+  (scanlines do Retro Tech).
+- **Não pode:** bolha de luz radial decorativa atrás de conteúdo; preenchimento de dois matizes
+  (acento → secundário) em botão, selo, ladrilho ou trilho; texto em degradê; fundo "aurora" de várias
+  paradas; halo colorido (`box-shadow` com o acento) em botão, cartão ou capa.
 
 ## Primitives (`components/ui`)
 
