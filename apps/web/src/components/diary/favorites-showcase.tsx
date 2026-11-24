@@ -13,13 +13,15 @@ import { gameHref } from "./parts";
 const coverRadius = "rounded-[calc(var(--r-card)-4px)]";
 /** Lifted off the page: a soft long shadow plus a tight contact shadow. */
 const coverDepth = "shadow-[0_14px_28px_-12px_rgb(0_0_0/0.55),0_2px_6px_rgb(0_0_0/0.18)]";
-const grid = "grid grid-cols-4 gap-2.5 sm:gap-4";
+/** Phone: a shelf of big covers that scrolls sideways. From `sm` up: the four in one row. */
+const shelf =
+  "no-scrollbar -mx-4 -my-3 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 py-3 sm:mx-0 sm:my-0 sm:grid sm:grid-cols-4 sm:gap-5 sm:overflow-visible sm:p-0";
+const slot = "w-[38vw] max-w-[10.5rem] shrink-0 snap-start min-w-0 sm:w-auto sm:max-w-none";
 
 /**
- * The four profile favorites as the profile's showcase: large covers lifted off the page with the
- * title and year under each, over a soft glow made from the covers themselves (blurred, faded at the
- * edges, so it reads in light and dark themes alike and bleeds to the screen edges on phones).
- * Your own empty slots open the editor; someone else's stay as quiet placeholders.
+ * The four profile favorites, the first thing under the name: big covers lifted off the page with
+ * the title and year under each. Your own empty slots open the editor; someone else's profile shows
+ * only the favorites they picked.
  */
 export function FavoritesShowcase({
   entries,
@@ -33,40 +35,16 @@ export function FavoritesShowcase({
   /** The header action ("Editar"), only on your own profile. */
   editAction?: React.ReactNode;
 }) {
-  // One glow column per slot, so an empty slot stays clear.
-  const covers = Array.from({ length: FAVORITE_SLOTS }, (_, index) => entries[index]?.game.image_url?.trim() || null);
+  const slots = mine ? FAVORITE_SLOTS : Math.min(FAVORITE_SLOTS, entries.length);
   return (
     <section aria-label="Jogos favoritos">
       <SectionHeader title="Favoritos" action={editAction} />
-      <div className="relative isolate mt-3">
-        {covers.some(Boolean) && (
-          // The glow stays behind the covers and fades out before the titles, so they keep their
-          // contrast on the light themes too.
-          <div
-            aria-hidden
-            className="pointer-events-none absolute -inset-x-4 -top-10 bottom-14 -z-10 flex overflow-hidden opacity-70 [mask-image:linear-gradient(to_bottom,transparent,#000_30%,#000_62%,transparent)] sm:-inset-x-8 sm:[mask-composite:intersect] sm:[mask-image:linear-gradient(to_bottom,transparent,#000_30%,#000_62%,transparent),linear-gradient(to_right,transparent,#000_15%,#000_85%,transparent)]"
-          >
-            {covers.map((url, index) =>
-              url ? (
-                <img
-                  key={index}
-                  src={url}
-                  alt=""
-                  loading="lazy"
-                  decoding="async"
-                  className="h-full min-w-0 flex-1 scale-125 object-cover blur-[40px] saturate-[1.8]"
-                />
-              ) : (
-                <span key={index} className="flex-1" />
-              ),
-            )}
-          </div>
-        )}
-        <ul className={grid}>
-          {Array.from({ length: FAVORITE_SLOTS }).map((_, index) => {
+      <div className="mt-3">
+        <ul className={shelf}>
+          {Array.from({ length: slots }).map((_, index) => {
             const entry = entries[index];
             return (
-              <li key={entry?.game.id || `slot-${index}`} className="min-w-0">
+              <li key={entry?.game.id || `slot-${index}`} className={slot}>
                 {entry ? (
                   <Link
                     href={gameHref(entry.game.id)}
@@ -81,16 +59,16 @@ export function FavoritesShowcase({
                         coverDepth,
                       )}
                     />
-                    <span className="mt-2 line-clamp-2 text-caption font-medium leading-tight text-label [overflow-wrap:anywhere] sm:text-footnote">
+                    <span className="mt-2 line-clamp-2 text-footnote font-medium leading-tight text-label [overflow-wrap:anywhere] sm:text-subhead">
                       {entry.game.title}
                     </span>
                     {entry.game.release_year && (
-                      <span className="tabular mt-0.5 block text-caption2 text-label-2 sm:text-caption">
+                      <span className="tabular mt-0.5 block text-caption text-label-2 sm:text-footnote">
                         {entry.game.release_year}
                       </span>
                     )}
                   </Link>
-                ) : mine ? (
+                ) : (
                   <button
                     type="button"
                     onClick={onEdit}
@@ -102,8 +80,6 @@ export function FavoritesShowcase({
                   >
                     <Plus aria-hidden className="size-6" />
                   </button>
-                ) : (
-                  <span aria-hidden className={cn("block aspect-[3/4] w-full bg-fill-4", coverRadius)} />
                 )}
               </li>
             );
@@ -119,9 +95,9 @@ export function FavoritesShowcaseSkeleton() {
   return (
     <section aria-busy="true" aria-label="Carregando favoritos">
       <Skeleton className="h-8 w-28" />
-      <div className={cn(grid, "mt-3")}>
+      <div className={cn(shelf, "mt-3 overflow-hidden sm:mt-3")}>
         {Array.from({ length: FAVORITE_SLOTS }).map((_, index) => (
-          <div key={index}>
+          <div key={index} className={slot}>
             <Skeleton className={cn("aspect-[3/4] w-full", coverRadius)} />
             <Skeleton className="mt-2 h-3.5 w-4/5" />
           </div>

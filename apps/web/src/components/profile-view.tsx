@@ -23,6 +23,7 @@ import { FavoriteGameCard } from "./favorite-game-card";
 import { PlatformCard } from "./platform-card";
 import { FollowButton } from "./diary/follow-button";
 import { ProfileDiarySections } from "./diary/profile-diary-sections";
+import { ProfileHero } from "./diary/profile-hero";
 import { useUrlDialog } from "@/hooks/use-url-state";
 import { useTabParam } from "./ui/use-tab-param";
 
@@ -158,45 +159,51 @@ export function ProfileView({
   } as const;
   return (
     <div className="mx-auto w-full max-w-3xl space-y-6">
-      {!own && <BackLink fallbackHref="/perfil" />}
-      <header className="flex flex-col items-center gap-4 pt-2 text-center sm:flex-row sm:items-center sm:gap-6 sm:text-left">
-        <Avatar
-          src={person.avatar_url}
-          crop={person.avatar_crop}
-          name={person.name}
-          className="size-24 text-title2 sm:size-28"
-        />
-        <div className="min-w-0 flex-1">
-          <h1 className="font-display text-title1 text-label [overflow-wrap:anywhere] sm:text-large-title">
-            {displayName}
-          </h1>
-          {person.bio && (
-            <p className="mx-auto mt-1 max-w-md text-subhead text-label-2 [overflow-wrap:anywhere] sm:mx-0">
-              {person.bio}
-            </p>
-          )}
-          {person.created_at && (
-            <p className="mt-1.5 text-footnote text-label-2">No clube desde {formatDate(person.created_at)}</p>
-          )}
-          {!own && (
-            <div className="mt-4 flex min-h-11 justify-center sm:justify-start">
-              <FollowButton userId={profileId} name={person.name} />
-            </div>
-          )}
-          {own && (
-            <div className="mt-4 flex flex-wrap justify-center gap-2 sm:justify-start">
-              <Button variant="gray" onClick={() => editDialog.show()}>
-                <Pencil aria-hidden />
-                Editar perfil
-              </Button>
-              <ButtonLink variant="gray" href="/conta">
-                <Settings2 aria-hidden />
-                Ajustes
-              </ButtonLink>
-            </div>
-          )}
-        </div>
-      </header>
+      <ProfileHero profileId={profileId} own={own}>
+        {!own && (
+          <div className="mb-4">
+            <BackLink fallbackHref="/perfil" />
+          </div>
+        )}
+        <header className="flex flex-col items-center gap-4 pt-2 text-center sm:flex-row sm:items-center sm:gap-6 sm:text-left">
+          <Avatar
+            src={person.avatar_url}
+            crop={person.avatar_crop}
+            name={person.name}
+            className="size-24 text-title2 sm:size-28"
+          />
+          <div className="min-w-0 flex-1">
+            <h1 className="font-display text-title1 text-label [overflow-wrap:anywhere] sm:text-large-title">
+              {displayName}
+            </h1>
+            {person.bio && (
+              <p className="mx-auto mt-1 max-w-md text-subhead text-label-2 [overflow-wrap:anywhere] sm:mx-0">
+                {person.bio}
+              </p>
+            )}
+            {person.created_at && (
+              <p className="mt-1.5 text-footnote text-label-2">No clube desde {formatDate(person.created_at)}</p>
+            )}
+            {!own && (
+              <div className="mt-4 flex min-h-11 justify-center sm:justify-start">
+                <FollowButton userId={profileId} name={person.name} />
+              </div>
+            )}
+            {own && (
+              <div className="mt-4 flex flex-wrap justify-center gap-2 sm:justify-start">
+                <Button variant="gray" onClick={() => editDialog.show()}>
+                  <Pencil aria-hidden />
+                  Editar perfil
+                </Button>
+                <ButtonLink variant="gray" href="/conta">
+                  <Settings2 aria-hidden />
+                  Ajustes
+                </ButtonLink>
+              </div>
+            )}
+          </div>
+        </header>
+      </ProfileHero>
 
       <ProfileDiarySections profileId={profileId} own={own} />
 

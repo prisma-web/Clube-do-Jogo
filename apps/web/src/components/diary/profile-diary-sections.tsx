@@ -1,8 +1,7 @@
 "use client";
 
-import { useState } from "react";
 import { BookOpen, Star } from "lucide-react";
-import { FAVORITE_SLOTS, formatStarsNumber, loadedTail, ratingDistribution, type ProfileStats } from "@clube-do-jogo/domain";
+import { formatStarsNumber, loadedTail, ratingDistribution, type ProfileStats } from "@clube-do-jogo/domain";
 import Link from "@/components/app-link";
 import { useStaleQuery } from "@/hooks/use-stale-query";
 import { ButtonLink } from "@/components/ui/button";
@@ -17,8 +16,6 @@ import {
   type DiaryPage,
 } from "@/lib/diary";
 import { cn } from "@/lib/utils";
-import { FavoritesEditor, useFavorites } from "./favorites-editor";
-import { FavoritesShowcase, FavoritesShowcaseSkeleton } from "./favorites-showcase";
 import { ListCard, ListCardSkeleton, ListGrid, useLists } from "./lists";
 import { LogDetailSheet, useLogDetailUrl } from "./log-detail-sheet";
 import { DiaryRow } from "./parts";
@@ -120,58 +117,36 @@ function SectionSkeleton({ className }: { className?: string }) {
 }
 
 /**
- * The diary part of a profile, in Letterboxd's order: four favorites, numbers, recent diary, lists
- * and the rating histogram. Shows only what the reader may see (the database filters by visibility).
- * `own` adds the actions of your own profile (edit favorites, open the full diary).
+ * The diary part of a profile, below the favorites (ProfileHero), in Letterboxd's order: numbers,
+ * recent diary, lists and the rating histogram. Shows only what the reader may see (the database
+ * filters by visibility). `own` adds the actions of your own profile (open the full diary).
  *
  * The sections have different heights from person to person, so they enter strictly top-down: a
  * section is drawn only when everything above it is known, with one skeleton at the frontier.
- * Nothing already on screen ever moves (the four requests still run in parallel).
+ * Nothing already on screen ever moves (the three requests still run in parallel).
  */
 export const ProfileDiarySections = personal(function ProfileDiarySections({ profileId, own }: { profileId: string; own?: boolean }) {
   const { userId } = useDiary();
   const mine = own ?? profileId === userId;
   const stats = useProfileStats(profileId);
-  const favorites = useFavorites(profileId);
   const diary = useDiaryLogs(profileId);
   const lists = useLists(profileId);
-  const [editingFavorites, setEditingFavorites] = useState(false);
   const detail = useLogDetailUrl(diary.data?.entries);
 
   if (stats.data && !stats.data.visible) return null;
   const numbers = stats.data?.visible ? stats.data : null;
-  const highlights = (favorites.data || []).filter((entry) => entry.position).slice(0, FAVORITE_SLOTS);
   const recent = (diary.data?.entries || []).slice(0, 5);
   const shownLists = (lists.data || []).slice(0, 4);
   const year = new Date().getFullYear();
   // A failed request counts as settled (its section is simply left out), so the rest still shows.
   const settled = (query: { data: unknown; status: string }) => query.data !== undefined || query.status === "error";
-  const pending = [favorites, stats, diary, lists].findIndex((query) => !settled(query));
-  const frontier = pending === -1 ? 4 : pending;
+  const pending = [stats, diary, lists].findIndex((query) => !settled(query));
+  const frontier = pending === -1 ? 3 : pending;
 
   return (
     <div className="space-y-8">
-      {frontier === 0 ? (
-        <FavoritesShowcaseSkeleton />
-      ) : (
-        (mine || highlights.length > 0) && (
-          <FavoritesShowcase
-            entries={highlights}
-            mine={mine}
-            onEdit={() => setEditingFavorites(true)}
-            editAction={
-              mine && (
-                <button type="button" className={textAction} onClick={() => setEditingFavorites(true)}>
-                  Editar
-                </button>
-              )
-            }
-          />
-        )
-      )}
-
-      {frontier === 1 && <SectionSkeleton className="h-[7.25rem]" />}
-      {frontier > 1 && numbers && (
+      {frontier === 0 && <SectionSkeleton className="h-[7.25rem]" />}
+      {frontier > 0 && numbers && (
         <section aria-label="Números do diário" className="card">
           <dl className="grid grid-cols-3 divide-x divide-separator">
             <Stat value={numbers.games_this_year} label={`Jogos ${year}`} />
@@ -189,8 +164,8 @@ export const ProfileDiarySections = personal(function ProfileDiarySections({ pro
         </section>
       )}
 
-      {frontier === 2 && <SectionSkeleton className="h-[21rem]" />}
-      {frontier > 2 && diary.data && (
+      {frontier === 1 && <SectionSkeleton className="h-[21rem]" />}
+      {frontier > 1 && diary.data && (
         <section aria-label="Diário recente">
           <SectionHeader
             title="Diário recente"
@@ -229,12 +204,12 @@ export const ProfileDiarySections = personal(function ProfileDiarySections({ pro
         </section>
       )}
 
-      {frontier === 3 && (
+      {frontier === 2 && (
         <ListGrid>
           <ListCardSkeleton />
         </ListGrid>
       )}
-      {frontier > 3 && lists.data && (mine || shownLists.length > 0) && (
+      {frontier > 2 && lists.data && (mine || shownLists.length > 0) && (
         <section aria-label="Listas">
           <SectionHeader
             title="Listas"
@@ -270,7 +245,7 @@ export const ProfileDiarySections = personal(function ProfileDiarySections({ pro
         </section>
       )}
 
-      {frontier > 3 && numbers && (
+      {frontier > 2 && numbers && (
         <section aria-label="Distribuição de notas">
           <SectionHeader title="Notas" />
           <div className="mt-2">
@@ -279,7 +254,6 @@ export const ProfileDiarySections = personal(function ProfileDiarySections({ pro
         </section>
       )}
 
-      {mine && <FavoritesEditor open={editingFavorites} onOpenChange={setEditingFavorites} />}
       <LogDetailSheet entry={detail.entry} onClose={detail.close} />
     </div>
   );
