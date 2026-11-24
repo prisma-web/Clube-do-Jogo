@@ -78,20 +78,23 @@ colorido em volta do cartão nem brilho na capa, em nenhum tema.
 
 ### Cor da marca
 
-O acento do Clube Neon, e a cor da marca (ladrilho `BrandMark`, ícones do app, `theme-color` das notificações
-no Android), é um **verde-limão de sinal**, `#c6f432`, usado chapado.
+O acento do Clube Neon, e a cor da marca (ladrilho `BrandMark`, ícones do app, cor das notificações no
+Android), é um **ciano elétrico**, `#18e0ff`, usado chapado: HUD de jogo, fliperama, fósforo de CRT.
 
-- Escolhido entre vermelhão de fliperama (`#ff5533`), limão e âmbar de sinal (`#ffb224`), comparados nas
-  telas reais. O vermelhão se confundia com o vermelho de curtir, excluir e do badge de não lidos; o âmbar, com
-  as estrelas da nota, o selo dourado do jogo do ciclo e o ouro do Deluxe. O limão não colide com nenhum tom
-  semântico (o verde de "finalizou" é mais azulado), dá 15:1 com texto escuro e 14:1 como texto sobre os fundos,
-  e combina com o nome "Neon" sem precisar de brilho.
-- Tokens: `--accent` `#c6f432`; `--accent-fg` `#0a0a0e` (15,4:1); `--accent-text` `#c6f432` no escuro e
-  `#4a6b00` em fundo claro (6,2:1 sobre branco), via `light-dark()`; `--accent-solid` = o próprio acento;
-  `--accent-soft` 18%. Não existe `--accent-2`: a marca tem uma cor só.
+- Escolhido em duas rodadas, comparando nas telas reais. Rodada 1: vermelhão, âmbar e limão (o limão ganhou,
+  mas leu como app de academia). Rodada 2: ciano, magenta de fliperama (`#ff2e88`), azul de controle
+  (`#2f7bff`) e vermelho-laranja de sinal (`#ff5a1f`). O magenta encosta no rosa do ♥ e na família roxa que a
+  troca quis deixar; o azul é o azul genérico de SaaS; o vermelho-laranja se confunde com excluir e com o badge
+  de não lidos. O ciano é o que mais lê como videogame e tecnologia, e cabe no nome "Neon".
+- Para o ciano não se confundir com estado, "Jogando" e o tom `info` passaram de `--teal` para `--blue`. O
+  Bosque Luminoso também é ciano, mas mais fechado e menos saturado (`#40c9e3`), sobre azul-noite, serifa e
+  floresta; o Neon é o ciano puro sobre preto neutro.
+- Tokens: `--accent` `#18e0ff`; `--accent-fg` `#0a0a0e` (12,4:1); `--accent-text` `#18e0ff` no escuro
+  (10–11:1 nos fundos) e `#006b85` em fundo claro (6,1:1 sobre branco), via `light-dark()`; `--accent-solid` =
+  o próprio acento; `--accent-soft` 18%. Não existe `--accent-2`: a marca tem uma cor só.
 - App Expo: os slots `violet300…600` do `original` em `apps/mobile/src/theme/palette.ts` guardam a escala do
-  limão (os nomes ficaram por histórico) e `primaryOn` é escuro; conteúdo sobre o acento usa `primaryOn`,
-  nunca `white`.
+  ciano (os nomes ficaram por histórico) e `primaryOn` é escuro; conteúdo sobre o acento usa `primaryOn`,
+  nunca `white`. "Comecei" (`sky400`) é azul, pelo mesmo motivo da web.
 
 ### Degradês
 

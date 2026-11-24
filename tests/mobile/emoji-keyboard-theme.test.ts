@@ -12,7 +12,7 @@ test('emojiKeyboardTheme maps the dark original palette onto every keyboard slot
       icon: '#71717a',
       iconActive: '#0a0a0e',
       container: 'rgba(255,255,255,0.025)',
-      containerActive: '#b8e824',
+      containerActive: '#10d0f0',
     },
     search: {
       background: 'rgba(255,255,255,0.025)',
