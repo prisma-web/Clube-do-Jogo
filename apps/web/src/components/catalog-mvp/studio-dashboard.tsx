@@ -18,6 +18,7 @@ const readinessMeta = {
   ready: { label: "Pronto (mínimo completo)", color: "var(--good)" },
   review: { label: "Em revisão (parcial)", color: "var(--warn)" },
   collected: { label: "Vazio (só identidade)", color: "var(--muted)" },
+  legacy: { label: "Legado (só referências de produção)", color: "var(--line)" },
 } as const;
 const mediaColors: Record<number, string> = {
   3: "var(--accent)",

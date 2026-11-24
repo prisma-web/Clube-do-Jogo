@@ -72,6 +72,7 @@ const readinessLabels: Record<string, string> = {
   ready: "Pronto",
   review: "Revisão",
   collected: "Vazio",
+  legacy: "Legado",
 };
 export function ReadinessBadge({ value }: { value: string }) {
   const tone =

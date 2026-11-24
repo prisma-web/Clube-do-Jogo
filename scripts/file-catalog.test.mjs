@@ -317,3 +317,19 @@ test('search ranks by relevance first: "Port" finds Portal and Portal 2 before m
   // Without a query the chosen order (priority) is unchanged.
   assert.equal((await client.search(""))[0].title, "Metal Gear Solid: Portable Ops");
 });
+
+test("legacy records resolve by id but stay out of search", async (t) => {
+  const { directory, client } = await fixture([
+    game(1),
+    game(2, { title: "Rolla", readiness: "legacy", qid: null, image_url: null, platforms: [], description: "" }),
+    game(3, { title: "Rolla Review", readiness: "review" }),
+  ]);
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  assert.deepEqual((await client.search("rolla")).map((g) => g.id), []);
+  assert.deepEqual((await client.search("")).map((g) => g.id), [id(1)]);
+  const legacy = await client.get(id(2));
+  assert.equal(legacy?.title, "Rolla");
+  assert.equal(legacy?.image_url, null);
+  assert.equal(await client.get(id(3)), null, "a pending review is still not published");
+  assert.equal(await client.request(id(2)), "published");
+});

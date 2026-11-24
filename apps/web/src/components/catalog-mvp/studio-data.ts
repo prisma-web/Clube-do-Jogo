@@ -402,7 +402,7 @@ export async function dashboardData() {
     indexSize: await priorityIndexSize(),
     stats: snapshot.stats as Record<string, unknown>,
     auditCreatedAt: studio.audit?.createdAt || "",
-    readiness: (["ready", "review", "collected"] as const).map(
+    readiness: (["ready", "review", "collected", "legacy"] as const).map(
       (state) => [state, count(rows, (row) => row.readiness === state)] as const,
     ),
     jobs,

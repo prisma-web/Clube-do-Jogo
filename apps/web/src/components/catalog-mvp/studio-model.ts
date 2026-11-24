@@ -642,7 +642,7 @@ export function parseFilters(
   const page = Number(pick(params.page));
   return {
     q: pick(params.q),
-    readiness: pick(params.readiness, ["ready", "review", "collected"]),
+    readiness: pick(params.readiness, ["ready", "review", "collected", "legacy"]),
     llm: pick(params.llm, llmFilters),
     gap: pick(params.gap, Object.keys(gapLabels)),
     media: pick(params.media, ["0", "1", "2", "3"]),

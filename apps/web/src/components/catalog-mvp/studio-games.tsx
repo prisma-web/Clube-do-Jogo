@@ -34,6 +34,7 @@ export function filterFields(filters: Filters): FilterField[] {
         ["ready", "Pronto"],
         ["review", "Revisão"],
         ["collected", "Vazio"],
+        ["legacy", "Legado"],
       ],
     },
     {

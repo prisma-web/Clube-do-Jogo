@@ -231,24 +231,37 @@ export function fileCatalogDescription(
     : "";
 }
 
+/**
+ * Legacy records keep games production referenced that the collector cannot make ready
+ * (scripts/catalog-mvp/legacy-reconcile.mjs). They resolve by id, so votes, backlogs and
+ * GOTY entries keep their game, but never appear in search or discovery.
+ */
+const legacyRecord = (record: FileCatalogSnapshot["games"][number]) =>
+  record.readiness === "legacy" &&
+  typeof record.title === "string" &&
+  Boolean(record.title.trim());
+
 function projectRecord(
   record: FileCatalogSnapshot["games"][number],
+  { legacy = false }: { legacy?: boolean } = {},
 ): CatalogGame | null {
   const description = fileCatalogDescription(record);
+  const asLegacy = legacy && legacyRecord(record);
   // Filling the four minimum fields is not equivalent to accepting a pending review.
   if (
-    record.readiness !== "ready" ||
+    !asLegacy &&
+    (record.readiness !== "ready" ||
     typeof record.title !== "string" ||
     !record.title.trim() ||
     !description.trim() ||
     !strings(record.platforms).length ||
     typeof record.image_url !== "string" ||
-    !record.image_url
+    !record.image_url)
   )
     return null;
   return {
     id: record.id,
-    title: record.title,
+    title: String(record.title),
     aliases: strings(record.aliases),
     description,
     release_year: numberOrNull(record.release_year),
@@ -257,7 +270,10 @@ function projectRecord(
     genres: strings(record.genres),
     platforms: strings(record.platforms),
     // Never return collection evidence, acquisition candidates, or filesystem paths.
-    image_url: fileCatalogCoverUrl(record, Number(record.revision) || 1),
+    image_url:
+      typeof record.image_url === "string" && record.image_url
+        ? fileCatalogCoverUrl(record, Number(record.revision) || 1)
+        : null,
     screenshot_urls: fileCatalogScreenshots(record),
     trailer_url:
       typeof record.trailer_url === "string" &&
@@ -315,7 +331,7 @@ export function createFileCatalogRequests(directory: string) {
   return async ({ id, query = "" }: { id?: string; query?: string }) => {
     const snapshot = await read();
     const published = new Set(
-      snapshot.games.filter(projectRecord).map((game) => game.id),
+      snapshot.games.filter((game) => projectRecord(game)).map((game) => game.id),
     );
     const games = new Map(snapshot.games.map((game) => [game.id, game]));
     const jobs = new Map(
@@ -364,6 +380,12 @@ export function createFileCatalog(
       const game = projectRecord(record);
       return game ? [{ game, record, position }] : [];
     });
+  // By id: published records and legacy records (references from production).
+  const resolveById = async (id: string) => {
+    if (!fileCatalogId(id)) return null;
+    const record = (await read()).games.find((game) => game.id === id);
+    return record ? projectRecord(record, { legacy: true }) : null;
+  };
   const indexContains = async (id: string) => {
     if ((await read()).games.some((game) => game.id === id)) return true;
     return (await readPriorityRows(directory)).some((row) => row.id === id);
@@ -426,16 +448,10 @@ export function createFileCatalog(
       const limit = Math.min(40, Math.max(1, Math.floor(search.limit || 24)));
       return rows.slice(offset, offset + limit).map(({ game }) => game);
     },
-    async get(id) {
-      if (!fileCatalogId(id)) return null;
-      return (
-        (await published()).find(({ game }) => game.id === id)?.game || null
-      );
-    },
+    get: resolveById,
     async request(id) {
       if (!fileCatalogId(id)) return "not_allowed";
-      if ((await published()).some(({ game }) => game.id === id))
-        return "published";
+      if (await resolveById(id)) return "published";
       if (!(await indexContains(id))) return "not_allowed";
       // Independent idempotent outbox: never race the collector by rewriting catalog.json.
       const requests = resolve(directory, "requests");
