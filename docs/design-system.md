@@ -189,6 +189,7 @@ capa nítida é o botão "Ampliar capa" (abre só ela); a Galeria mostra só cap
 | `components/meetings` | encontros: `useMeetings`, folhas de criar/editar e as peças (`DateTile`, `RsvpButtons`, pílulas de estado). |
 | `components/conversation` | conversa do clube, do ciclo e do encontro: `Conversation`, `MessageBubble`, `Composer`, `useThread`. |
 | `components/notifications` | central de notificações da aba Atividade. |
+| `components/goty` | GOTY de um clube (docs/goty.md): `GotyScreen` (Bolão e Seu GOTY), `GotyClubCard` (cartão da página do clube), `GotyPickerSheet` e `NomineeArt` (capa do indicado ou, sem capa, ícone do tipo e nome sobre o fill). Sem dourado próprio: usa os tokens do tema. |
 
 ### Imagem do clube
 
@@ -251,6 +252,7 @@ capa nítida é o botão "Ampliar capa" (abre só ela); a Galeria mostra só cap
   Perfil não o leem, links para `/jogos/<id>` nunca ganham o prefixo do clube (`AppLink`) e o tema do clube
   ("Usar o tema do clube") só se aplica em rotas `/c/*`: fora delas volta o tema da pessoa.
 - A votação rápida (baralho) só abre na página de votação do clube, nunca por cima da página do clube.
+- **Votar é responder:** "Não · Neutro · Jogaria" (`components/vote-choice-options.ts`). Neutro vale zero e não tem cor própria; ele também é guardado, então o jogo sai do baralho rápido em qualquer aparelho. Só "Não" pede motivo.
 - **Voltar é exato** (`lib/scroll-restoration.ts`, montado no layout raiz): cada entrada do histórico guarda a
   rolagem da janela (id em `history.state`, posições em sessionStorage); voltar/avançar reaplica a posição
   quando a rota renderizou e a página tem altura, para se a pessoa rolar ou tocar e desiste em 3 s. Para a

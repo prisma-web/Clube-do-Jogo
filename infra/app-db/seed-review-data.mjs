@@ -750,6 +750,40 @@ try {
     summary.push(`${slug}: ${MEETINGS.length} meetings (scheduled, planning, proposal, done, cancelled) with polls, RSVPs and conversations; ${NOTIFICATIONS.length} notifications`);
     summary.push(`diary: ${logs} new logs, lists and follows for ${Object.keys(DIARY).length} people`);
   }
+  // GOTY 2026 belongs to the legacy club (docs/goty.md). Ana (admin), Bruno and Carla join it so the
+  // Bolão and Seu GOTY can be reviewed; the other accounts stay outside and must not see it.
+  const LEGACY_CLUB = "00000000-0000-4000-8000-000000000001";
+  if ((await q("SELECT 1 FROM goty_events WHERE edition_year = 2026 AND club_id = $1", [LEGACY_CLUB]).catch(() => ({ rowCount: 0 }))).rowCount) {
+    for (const [key, role] of [["ana", "admin"], ["bruno", "member"], ["carla", "member"]])
+      await q(
+        "INSERT INTO club_memberships(club_id, user_id, role, status) VALUES ($1, $2, $3, 'active') ON CONFLICT (club_id, user_id) DO NOTHING",
+        [LEGACY_CLUB, user(key), role],
+      );
+    const guesses = {
+      bruno: ["game-of-the-year:grand-theft-auto-vi", "best-game-direction:grand-theft-auto-vi", "best-narrative:control-resonant", "best-art-direction:phantom-blade-zero"],
+      carla: ["game-of-the-year:control-resonant", "best-narrative:the-blood-of-dawnwalker", "best-score-and-music:mixtape"],
+    };
+    for (const [key, list] of Object.entries(guesses))
+      for (const id of list)
+        await q(
+          `INSERT INTO goty_bolao_votes(edition_year, user_id, category_id, nominee_id) VALUES (2026, $1, $2, $3)
+           ON CONFLICT (edition_year, user_id, category_id) DO NOTHING`,
+          [user(key), `tga2026:${id.split(":")[0]}`, `tga2026:${id}`],
+        );
+    await q("INSERT INTO goty_bolao_submissions(edition_year, user_id, confirmed_at) VALUES (2026, $1, now()) ON CONFLICT DO NOTHING", [user("bruno")]);
+    const picks = {
+      bruno: [["meu-goty", "Grand Theft Auto VI"], ["melhor-trilha-sonora", "Mixtape"], ["maior-surpresa", "Control Resonant"]],
+      carla: [["meu-goty", "Control Resonant"], ["melhor-narrativa", "The Blood of Dawnwalker"]],
+    };
+    for (const [key, list] of Object.entries(picks))
+      for (const [category, title] of list)
+        await q(
+          `INSERT INTO goty_personal_picks(edition_year, user_id, category_id, game_title, game_release_year) VALUES (2026, $1, $2, $3, 2026)
+           ON CONFLICT (edition_year, user_id, category_id) DO NOTHING`,
+          [user(key), `personal2026:${category}`, title],
+        );
+    summary.push("goty 2026: legacy club with ana (admin), bruno and carla; guesses and Seu GOTY picks");
+  }
   await q("COMMIT");
   console.log("Review data ready (local only):");
   for (const line of summary) console.log(`  ${line}`);
