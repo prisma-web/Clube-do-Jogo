@@ -275,6 +275,13 @@ function MeetingContent({ detail, query }: { detail: ClubMeetingDetail; query: R
                 : "Aguardando um administrador aprovar. Enquanto isso, dá para sugerir datas e lugares."}
             </Notice>
           )}
+          {meeting.status === "planning" && (
+            <Notice tone="info" title="Em planejamento">
+              {can("decide")
+                ? "Sugira datas e lugares e veja quem pode. Quando quiser, decida a data e o lugar."
+                : "Sugira datas e lugares e marque as que você pode. Um administrador decide a data."}
+            </Notice>
+          )}
           {meeting.status === "cancelled" && (
             <Notice tone="error" title="Encontro cancelado">
               {meeting.cancel_reason || "Nenhum motivo foi informado."}
@@ -328,26 +335,33 @@ function MeetingContent({ detail, query }: { detail: ClubMeetingDetail; query: R
                 <p className="mt-0.5 text-subhead text-label-2">{countsLine(detail.counts)}</p>
               </div>
               <RsvpButtons value={detail.my_rsvp?.status ?? null} onChange={(status) => void choose(status)} />
-              {detail.my_rsvp && (
-                <div className="flex min-h-11 items-center gap-2">
-                  <p className="min-w-0 flex-1 text-subhead text-label-2 [overflow-wrap:anywhere]">
-                    {detail.my_rsvp.reason ? `“${detail.my_rsvp.reason}”` : "Sem justificativa."}
-                  </p>
-                  <Button variant="plain" size="sm" onClick={() => setReasonFor(detail.my_rsvp!.status)}>
-                    {detail.my_rsvp.reason ? "Editar" : "Justificar"}
-                  </Button>
-                  <Button
-                    variant="plain"
-                    size="sm"
-                    onClick={async () => {
-                      const previous = detail.my_rsvp;
-                      if (await query.saveRsvp(null, null, previous)) announce(null, previous);
-                    }}
-                  >
-                    Limpar
-                  </Button>
-                </div>
-              )}
+              {/* Always there (a hint before answering), so answering does not move the page. */}
+              <div className="flex min-h-11 items-center gap-2">
+                <p className="min-w-0 flex-1 text-subhead text-label-2 [overflow-wrap:anywhere]">
+                  {!detail.my_rsvp
+                    ? "Responda para o clube se organizar."
+                    : detail.my_rsvp.reason
+                      ? `“${detail.my_rsvp.reason}”`
+                      : "Sem justificativa."}
+                </p>
+                {detail.my_rsvp && (
+                  <>
+                    <Button variant="plain" size="sm" onClick={() => setReasonFor(detail.my_rsvp!.status)}>
+                      {detail.my_rsvp.reason ? "Editar" : "Justificar"}
+                    </Button>
+                    <Button
+                      variant="plain"
+                      size="sm"
+                      onClick={async () => {
+                        const previous = detail.my_rsvp;
+                        if (await query.saveRsvp(null, null, previous)) announce(null, previous);
+                      }}
+                    >
+                      Limpar
+                    </Button>
+                  </>
+                )}
+              </div>
             </section>
           )}
 
@@ -592,11 +606,8 @@ function OptionList({
         return (
           <li key={option.id} className="flex min-h-16 items-center gap-2 py-2 pl-4 pr-2">
             <div className="min-w-0 flex-1">
-              <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-body text-label">
-                <span className="min-w-0 [overflow-wrap:anywhere]">
-                  {option.kind === "time" ? formatEventDate(option.starts_at!) : option.location_name}
-                </span>
-                {leading && <Pill tone="accent">Mais votada</Pill>}
+              <p className="text-body text-label [overflow-wrap:anywhere]">
+                {option.kind === "time" ? formatEventDate(option.starts_at!) : option.location_name}
               </p>
               <div className="mt-1 flex min-h-7 flex-wrap items-center gap-x-2 gap-y-1 text-subhead text-label-2">
                 {voters.length > 0 && <AvatarStack people={voters} max={5} size="size-7" />}
@@ -607,6 +618,7 @@ function OptionList({
                       ? "1 pode"
                       : `${option.votes} podem`}
                 </span>
+                {leading && <span className="whitespace-nowrap font-medium text-accent-text">· Mais votada</span>}
                 {option.location_url && (
                   <a
                     href={option.location_url}
