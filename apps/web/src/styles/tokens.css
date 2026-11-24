@@ -41,11 +41,11 @@
   --r-button: 999px;
   --r-field: var(--r-button);
 
-  /* ── Hierarquia de rótulos (iOS: 60 / 30 / 18%, um pouco mais fortes para legibilidade) ──
-     Calibrada para fundo escuro. Temas de papel claro sobem label-2 e label-3 no próprio arquivo até passar
+  /* ── Hierarquia de rótulos (iOS: 60 / 30 / 18%, bem mais fortes para legibilidade) ──
+     Calibrada para fundo escuro: o rótulo terciário em 56 % passa 4,5:1 também sobre os campos (fill-3). Temas de papel claro sobem label-2 e label-3 no próprio arquivo até passar
      4,5:1 no fundo e nos cartões; label-4 é só para enfeite (chevrons, trilhos). */
   --label-2: color-mix(in srgb, var(--label) 70%, transparent);
-  --label-3: color-mix(in srgb, var(--label) 50%, transparent);
+  --label-3: color-mix(in srgb, var(--label) 56%, transparent);
   --label-4: color-mix(in srgb, var(--label) 26%, transparent);
 
   /* ── Fills (controles cinza, trilhos, fundos de campo) ── */

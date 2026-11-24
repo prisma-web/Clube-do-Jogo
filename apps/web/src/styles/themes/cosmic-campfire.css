@@ -572,7 +572,7 @@
 }
 
 :root[data-theme='cosmic-campfire'] .shell-topbar {
-  background: color-mix(in srgb, var(--bg) 94%, transparent);
+  background: var(--bg);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }

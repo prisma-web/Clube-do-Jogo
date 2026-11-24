@@ -10,8 +10,6 @@
   --accent-2: #5274a6;
   --accent-fg: #171006;
   --accent-text: #ead58e;
-  /* O rótulo terciário (rodapés de lista) em 50 % ficava em 4,48:1 sobre o preto do tema. */
-  --label-3: color-mix(in srgb, var(--label) 56%, transparent);
   --theme-font-display: Georgia, 'Times New Roman', serif;
   --display-tracking: 0.005em;
   --r-control: 8px;

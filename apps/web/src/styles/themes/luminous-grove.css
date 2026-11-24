@@ -10,6 +10,14 @@
   --accent-2: #958bea;
   --accent-fg: #03111e;
   --accent-text: #b7f3fb;
+  /* Noite azul: rótulos secundários, fills e separadores um pouco mais fortes que o padrão, senão campos, chips
+     e trilhos somem sobre o azul-marinho e a floresta. */
+  --label-2: color-mix(in srgb, var(--label) 76%, transparent);
+  --fill: color-mix(in srgb, var(--label) 21%, transparent);
+  --fill-2: color-mix(in srgb, var(--label) 16%, transparent);
+  --fill-3: color-mix(in srgb, var(--label) 12%, transparent);
+  --fill-4: color-mix(in srgb, var(--label) 8%, transparent);
+  --separator: color-mix(in srgb, var(--label) 17%, transparent);
   --theme-font-display: 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
   --display-tracking: 0;
   --r-control: 14px;
@@ -150,7 +158,7 @@
 :root[data-theme='luminous-grove'] .cycle-hero-title { font-weight: 700; text-shadow: 0 0 24px rgb(64 201 227 / 30%), 0 2px 14px rgb(3 10 22 / 80%); }
 
 :root[data-theme='luminous-grove'] .shell-topbar {
-  background: color-mix(in srgb, var(--bg) 94%, transparent);
+  background: var(--bg);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
