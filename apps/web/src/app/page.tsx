@@ -1,7 +1,8 @@
 import Link from "next/link";
-import { ChevronDown, Library, Palette, UsersRound } from "lucide-react";
+import { Library, Palette, UsersRound } from "lucide-react";
 import { BrandMark } from "@/components/ui/auth-frame";
 import { ButtonLink } from "@/components/ui/button";
+import { Disclosure } from "@/components/ui/disclosure";
 
 const questions: [string, string][] = [
   [
@@ -96,13 +97,15 @@ export default function Home() {
         <h2 className="font-display text-title1 text-label">Antes de criar seu clube</h2>
         <div className="card mt-5 divide-y divide-separator overflow-hidden">
           {questions.map(([question, answer]) => (
-            <details key={question} className="group">
-              <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 px-4 py-3 text-body text-label transition-colors hover:bg-fill-4 [&::-webkit-details-marker]:hidden">
-                <span className="min-w-0 flex-1">{question}</span>
-                <ChevronDown aria-hidden className="size-5 shrink-0 text-label-3 transition-transform duration-200 group-open:rotate-180" />
-              </summary>
-              <p className="px-4 pb-4 text-subhead text-label-2">{answer}</p>
-            </details>
+            <Disclosure
+              key={question}
+              summary={question}
+              triggerClassName="min-h-14 px-4 py-3 text-body text-label transition-colors hover:bg-fill-4"
+              chevronClassName="text-[1.1rem]"
+              contentClassName="px-4 pb-4 text-subhead text-label-2"
+            >
+              <p>{answer}</p>
+            </Disclosure>
           ))}
         </div>
       </section>
