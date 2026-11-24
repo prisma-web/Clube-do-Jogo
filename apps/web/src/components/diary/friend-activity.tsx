@@ -190,7 +190,9 @@ export const FriendActivity = personal(function FriendActivity() {
     }
   }
 
-  if (!feed.data)
+  // Suggestions sit above the feed: with an empty feed, wait for them so nothing is pushed down later.
+  const suggestionsPending = wanted && suggestions.data === undefined && suggestions.status !== "error";
+  if (!feed.data || suggestionsPending)
     return feed.status === "error" ? (
       <EmptyState
         compact

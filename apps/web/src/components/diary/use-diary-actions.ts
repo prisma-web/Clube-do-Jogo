@@ -46,6 +46,7 @@ import {
   type LogInput,
   type ShelfEntry,
 } from "@/lib/diary";
+import { setQueryData } from "@/hooks/use-stale-query";
 import { patchQuery, refreshQuery, useDiary } from "./scope";
 
 type Quiet = { quiet?: boolean };
@@ -80,7 +81,7 @@ function renumber(items: readonly ListEntry[]): ListEntry[] {
  * server so nothing typed is lost; those functions throw and the form shows the message.
  */
 export function useDiaryActions() {
-  const { supabase, userId, isDemo, cacheKey } = useDiary();
+  const { supabase, userId, isDemo, cacheKey, me: myCard } = useDiary();
   const { show } = useToast();
 
   return useMemo(() => {
@@ -312,6 +313,8 @@ export function useDiaryActions() {
         ? { id: crypto.randomUUID(), owner_id: me, ...input, created_at: now, updated_at: now }
         : await createList(supabase, input);
       await patchLists((lists) => [{ ...list, item_count: 0, covers: [] }, ...lists]);
+      // The new list opens right away: its (empty) detail is known without a request.
+      setQueryData<ListDetail | null>(cacheKey(diaryKeys.list(list.id)), { list, owner: myCard, items: [] });
       refreshStats();
       return list;
     }
@@ -434,5 +437,5 @@ export function useDiaryActions() {
       setListItemNote,
       setListOrder,
     };
-  }, [cacheKey, isDemo, show, supabase, userId]);
+  }, [cacheKey, isDemo, myCard, show, supabase, userId]);
 }

@@ -172,14 +172,19 @@ function sortShelf(entries: readonly ShelfEntry[], sort: ShelfSort) {
   return sorted;
 }
 
-function ShelvesTab({ onLog }: { onLog: (game: DiaryGame) => void }) {
+/** Every game with a status, for the shelves. */
+function useShelves() {
   const { supabase, userId, isDemo } = useDiary();
-  const actions = useDiaryActions();
-  const shelvesQuery = useStaleQuery<ShelfEntry[]>(
+  return useStaleQuery<ShelfEntry[]>(
     diaryKeys.shelves(userId || ""),
     () => (isDemo ? Promise.resolve([]) : fetchShelves(supabase, userId!)),
     Boolean(userId),
   );
+}
+
+function ShelvesTab({ onLog }: { onLog: (game: DiaryGame) => void }) {
+  const actions = useDiaryActions();
+  const shelvesQuery = useShelves();
   const platforms = useMyPlatforms();
   const [stored, setStored] = usePersistentState<string>("diary:shelf", "");
   const [sort, setSort] = usePersistentState<ShelfSort>("diary:shelf-sort", "recent");
@@ -285,14 +290,17 @@ function ShelvesTab({ onLog }: { onLog: (game: DiaryGame) => void }) {
         }
       </QueryState>
 
-      <ListSection className="max-w-3xl pt-4" footer="Seus consoles viram sugestões de plataforma ao registrar um jogo.">
-        <ListRow
-          title="Meus consoles"
-          trailing={<span className="max-w-[45vw] truncate sm:max-w-xs">{platforms.data ? consoleNames.join(", ") || "Nenhum" : ""}</span>}
-          chevron
-          onClick={() => setConsolesOpen(true)}
-        />
-      </ListSection>
+      {/* Below a grid of unknown height: it only enters once the grid is there, so it never moves. */}
+      {shelvesQuery.data && (
+        <ListSection className="max-w-3xl pt-4" footer="Seus consoles viram sugestões de plataforma ao registrar um jogo.">
+          <ListRow
+            title="Meus consoles"
+            trailing={<span className="max-w-[45vw] truncate sm:max-w-xs">{platforms.data ? consoleNames.join(", ") || "Nenhum" : ""}</span>}
+            chevron
+            onClick={() => setConsolesOpen(true)}
+          />
+        </ListSection>
+      )}
 
       <Sheet open={adding} onOpenChange={setAdding} title={`Adicionar a ${GAME_STATUS_LABELS[shelf]}`}>
         <GamePicker
@@ -478,6 +486,11 @@ function Screen() {
   const { userId } = useDiary();
   const [tab, setTab] = useUrlTab<Tab>("aba", TABS, "diario");
   const stats = useProfileStats(userId);
+  // The four segments load together, so switching between them never waits (not even the first time).
+  useDiaryLogs(userId);
+  useShelves();
+  useLists(userId);
+  useFavorites(userId);
   const [logOpen, setLogOpen] = useState(false);
   const [logGame, setLogGame] = useState<DiaryGame | null>(null);
   const numbers = stats.data?.visible ? stats.data : null;

@@ -114,6 +114,10 @@ function SectionSkeleton({ className }: { className?: string }) {
  * The diary part of a profile, in Letterboxd's order: four favorites, numbers, recent diary, lists
  * and the rating histogram. Shows only what the reader may see (the database filters by visibility).
  * `own` adds the actions of your own profile (edit favorites, open the full diary).
+ *
+ * The sections have different heights from person to person, so they enter strictly top-down: a
+ * section is drawn only when everything above it is known, with one skeleton at the frontier.
+ * Nothing already on screen ever moves (the four requests still run in parallel).
  */
 export const ProfileDiarySections = personal(function ProfileDiarySections({ profileId, own }: { profileId: string; own?: boolean }) {
   const { userId } = useDiary();
@@ -131,114 +135,130 @@ export const ProfileDiarySections = personal(function ProfileDiarySections({ pro
   const recent = (diary.data?.entries || []).slice(0, 5);
   const shownLists = (lists.data || []).slice(0, 4);
   const year = new Date().getFullYear();
+  // A failed request counts as settled (its section is simply left out), so the rest still shows.
+  const settled = (query: { data: unknown; status: string }) => query.data !== undefined || query.status === "error";
+  const pending = [favorites, stats, diary, lists].findIndex((query) => !settled(query));
+  const frontier = pending === -1 ? 4 : pending;
 
   return (
     <div className="space-y-8">
-      {(mine || !favorites.data || highlights.length > 0) && (
-        <section aria-label="Jogos favoritos">
-          <SectionHeader
-            title="Favoritos"
-            action={
-              mine && (
-                <button type="button" className={textAction} onClick={() => setEditingFavorites(true)}>
-                  Editar
-                </button>
-              )
-            }
-          />
-          <ul className="mt-2 grid grid-cols-4 gap-2 sm:gap-3">
-            {Array.from({ length: FAVORITE_SLOTS }).map((_, index) => {
-              const entry = highlights[index];
-              return (
-                <li key={entry?.game.id || index} className="min-w-0">
-                  {entry ? (
-                    <Link href={gameHref(entry.game.id)} className="block rounded-[calc(var(--r-card)-4px)]" title={entry.game.title}>
-                      <Poster src={entry.game.image_url} title={entry.game.title} className="w-full press:scale-[0.97]" />
-                    </Link>
-                  ) : !favorites.data ? (
-                    <Skeleton className="aspect-[3/4] w-full rounded-[calc(var(--r-card)-4px)]" />
-                  ) : mine ? (
-                    <button
-                      type="button"
-                      onClick={() => setEditingFavorites(true)}
-                      aria-label="Escolher um favorito"
-                      className="grid aspect-[3/4] w-full place-items-center rounded-[calc(var(--r-card)-4px)] bg-fill-4 text-label-3 shadow-[inset_0_0_0_1px_var(--separator)] transition-colors hover:bg-fill-3 hover:text-label-2"
-                    >
-                      <Plus aria-hidden className="size-6" />
-                    </button>
-                  ) : (
-                    <span aria-hidden className="block aspect-[3/4] w-full rounded-[calc(var(--r-card)-4px)] bg-fill-4" />
-                  )}
-                </li>
-              );
-            })}
-          </ul>
+      {frontier === 0 ? (
+        <section aria-busy="true" aria-label="Carregando favoritos">
+          <Skeleton className="h-8 w-28" />
+          <div className="mt-2 grid grid-cols-4 gap-2 sm:gap-3">
+            {Array.from({ length: FAVORITE_SLOTS }).map((_, index) => (
+              <Skeleton key={index} className="aspect-[3/4] w-full rounded-[calc(var(--r-card)-4px)]" />
+            ))}
+          </div>
+        </section>
+      ) : (
+        (mine || highlights.length > 0) && (
+          <section aria-label="Jogos favoritos">
+            <SectionHeader
+              title="Favoritos"
+              action={
+                mine && (
+                  <button type="button" className={textAction} onClick={() => setEditingFavorites(true)}>
+                    Editar
+                  </button>
+                )
+              }
+            />
+            <ul className="mt-2 grid grid-cols-4 gap-2 sm:gap-3">
+              {Array.from({ length: FAVORITE_SLOTS }).map((_, index) => {
+                const entry = highlights[index];
+                return (
+                  <li key={entry?.game.id || index} className="min-w-0">
+                    {entry ? (
+                      <Link href={gameHref(entry.game.id)} className="block rounded-[calc(var(--r-card)-4px)]" title={entry.game.title}>
+                        <Poster src={entry.game.image_url} title={entry.game.title} className="w-full press:scale-[0.97]" />
+                      </Link>
+                    ) : mine ? (
+                      <button
+                        type="button"
+                        onClick={() => setEditingFavorites(true)}
+                        aria-label="Escolher um favorito"
+                        className="grid aspect-[3/4] w-full place-items-center rounded-[calc(var(--r-card)-4px)] bg-fill-4 text-label-3 shadow-[inset_0_0_0_1px_var(--separator)] transition-colors hover:bg-fill-3 hover:text-label-2"
+                      >
+                        <Plus aria-hidden className="size-6" />
+                      </button>
+                    ) : (
+                      <span aria-hidden className="block aspect-[3/4] w-full rounded-[calc(var(--r-card)-4px)] bg-fill-4" />
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        )
+      )}
+
+      {frontier === 1 && <SectionSkeleton className="h-[7.25rem]" />}
+      {frontier > 1 && numbers && (
+        <section aria-label="Números do diário" className="card">
+          <dl className="grid grid-cols-3 divide-x divide-separator">
+            <Stat value={numbers.games_this_year} label={`Jogos em ${year}`} />
+            <Stat value={numbers.finished} label="Zerados" />
+            <Stat
+              value={numbers.average_rating ? formatAverage(numbers.average_rating) : "–"}
+              label="Nota média"
+              icon={numbers.average_rating ? <Star aria-hidden className="size-4 fill-current text-accent-text" strokeWidth={0} /> : undefined}
+            />
+          </dl>
+          <p className="tabular hairline-t px-4 py-2.5 text-center text-footnote text-label-2">
+            {numbers.followers} {numbers.followers === 1 ? "seguidor" : "seguidores"} · {numbers.following} seguindo · {numbers.logs}{" "}
+            {numbers.logs === 1 ? "registro" : "registros"} · {numbers.reviews} {numbers.reviews === 1 ? "resenha" : "resenhas"}
+          </p>
         </section>
       )}
 
-      <section aria-label="Números do diário">
-        {numbers ? (
-          <div className="card">
-            <dl className="grid grid-cols-3 divide-x divide-separator">
-              <Stat value={numbers.games_this_year} label={`Jogos em ${year}`} />
-              <Stat value={numbers.finished} label="Zerados" />
-              <Stat
-                value={numbers.average_rating ? formatAverage(numbers.average_rating) : "–"}
-                label="Nota média"
-                icon={numbers.average_rating ? <Star aria-hidden className="size-4 fill-current text-accent-text" strokeWidth={0} /> : undefined}
-              />
-            </dl>
-            <p className="tabular hairline-t px-4 py-2.5 text-center text-footnote text-label-2">
-              {numbers.followers} {numbers.followers === 1 ? "seguidor" : "seguidores"} · {numbers.following} seguindo · {numbers.logs}{" "}
-              {numbers.logs === 1 ? "registro" : "registros"} · {numbers.reviews} {numbers.reviews === 1 ? "resenha" : "resenhas"}
-            </p>
+      {frontier === 2 && <SectionSkeleton className="h-[21rem]" />}
+      {frontier > 2 && diary.data && (
+        <section aria-label="Diário recente">
+          <SectionHeader
+            title="Diário recente"
+            action={
+              mine && (
+                <Link href="/diario" className={textAction}>
+                  Ver tudo
+                </Link>
+              )
+            }
+          />
+          <div className="mt-2">
+            {recent.length > 0 ? (
+              <ul className="card divide-y divide-separator overflow-hidden">
+                {recent.map((entry) => (
+                  <DiaryRow key={entry.id} entry={entry} onOpen={() => setOpened(entry)} />
+                ))}
+              </ul>
+            ) : (
+              <div className="card">
+                <EmptyState
+                  compact
+                  icon={<BookOpen />}
+                  title={mine ? "Seu diário está vazio" : "Nenhum registro por aqui"}
+                  message={mine ? "Registre o que você jogou para montar seu diário." : "Esta pessoa ainda não tem registros que você possa ver."}
+                  action={
+                    mine && (
+                      <ButtonLink href="/diario" variant="tinted" size="sm">
+                        Abrir o diário
+                      </ButtonLink>
+                    )
+                  }
+                />
+              </div>
+            )}
           </div>
-        ) : (
-          <SectionSkeleton className="h-[7.5rem]" />
-        )}
-      </section>
+        </section>
+      )}
 
-      <section aria-label="Diário recente">
-        <SectionHeader
-          title="Diário recente"
-          action={
-            mine && (
-              <Link href="/diario" className={textAction}>
-                Ver tudo
-              </Link>
-            )
-          }
-        />
-        <div className="mt-2">
-          {!diary.data ? (
-            <SectionSkeleton className="h-[17rem]" />
-          ) : recent.length > 0 ? (
-            <ul className="card divide-y divide-separator overflow-hidden">
-              {recent.map((entry) => (
-                <DiaryRow key={entry.id} entry={entry} onOpen={() => setOpened(entry)} />
-              ))}
-            </ul>
-          ) : (
-            <div className="card">
-              <EmptyState
-                compact
-                icon={<BookOpen />}
-                title={mine ? "Seu diário está vazio" : "Nenhum registro por aqui"}
-                message={mine ? "Registre o que você jogou para montar seu diário." : "Esta pessoa ainda não tem registros que você possa ver."}
-                action={
-                  mine && (
-                    <ButtonLink href="/diario" variant="tinted" size="sm">
-                      Abrir o diário
-                    </ButtonLink>
-                  )
-                }
-              />
-            </div>
-          )}
-        </div>
-      </section>
-
-      {(mine || !lists.data || shownLists.length > 0) && (
+      {frontier === 3 && (
+        <ListGrid>
+          <ListCardSkeleton />
+        </ListGrid>
+      )}
+      {frontier > 3 && lists.data && (mine || shownLists.length > 0) && (
         <section aria-label="Listas">
           <SectionHeader
             title="Listas"
@@ -251,12 +271,7 @@ export const ProfileDiarySections = personal(function ProfileDiarySections({ pro
             }
           />
           <div className="mt-2">
-            {!lists.data ? (
-              <ListGrid>
-                <ListCardSkeleton />
-                <ListCardSkeleton />
-              </ListGrid>
-            ) : shownLists.length > 0 ? (
+            {shownLists.length > 0 ? (
               <ListGrid>
                 {shownLists.map((list) => (
                   <ListCard key={list.id} list={list} />
@@ -280,16 +295,14 @@ export const ProfileDiarySections = personal(function ProfileDiarySections({ pro
         </section>
       )}
 
-      <section aria-label="Distribuição de notas">
-        <SectionHeader title="Notas" />
-        <div className="mt-2">
-          {numbers ? (
+      {frontier > 3 && numbers && (
+        <section aria-label="Distribuição de notas">
+          <SectionHeader title="Notas" />
+          <div className="mt-2">
             <RatingHistogram distribution={numbers.rating_distribution} average={numbers.average_rating} />
-          ) : (
-            <SectionSkeleton className="h-[11.5rem]" />
-          )}
-        </div>
-      </section>
+          </div>
+        </section>
+      )}
 
       {mine && <FavoritesEditor open={editingFavorites} onOpenChange={setEditingFavorites} />}
       <LogDetailSheet entry={opened} onClose={() => setOpened(null)} />

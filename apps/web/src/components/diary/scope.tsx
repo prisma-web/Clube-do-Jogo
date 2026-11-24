@@ -34,13 +34,23 @@ export function personal<P extends object>(Component: React.ComponentType<P>) {
 
 /** The signed-in account, the account-scoped Supabase client and the full cache key of a diary query. */
 export function useDiary() {
-  const { user, isDemo } = useApp();
+  const { user, profile, isDemo } = useApp();
   const { accountId } = useClub();
   const supabase = useMemo(() => createClient(), []);
   const userId = user?.id ?? null;
+  const name = profile?.name || null;
+  const avatarUrl = profile?.avatar_url || null;
+  const avatarCrop = profile?.avatar_crop || null;
   return useMemo(
-    () => ({ supabase, userId, isDemo, cacheKey: (rawKey: string) => queryKey(accountId, null, rawKey) }),
-    [accountId, isDemo, supabase, userId],
+    () => ({
+      supabase,
+      userId,
+      isDemo,
+      /** The signed-in person as a card (for rows written before the server answers). */
+      me: userId ? { id: userId, name: name || "Você", avatar_url: avatarUrl, avatar_crop: avatarCrop } : null,
+      cacheKey: (rawKey: string) => queryKey(accountId, null, rawKey),
+    }),
+    [accountId, avatarCrop, avatarUrl, isDemo, name, supabase, userId],
   );
 }
 
