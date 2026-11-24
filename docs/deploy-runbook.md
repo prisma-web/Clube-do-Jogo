@@ -29,8 +29,9 @@ ainda: em 23/11/2026 não havia acesso ao Supabase nem à Vercel. Siga na ordem 
       `supabase db dump --linked -f prod-schema.sql`,
       `supabase db dump --linked --data-only -f prod-data.sql`,
       ou `pg_dump -Fc "$PROD_DB_URL" > prod-<data>.dump`.
-- [ ] Restaure o dump num banco **local isolado** e confira as contagens: `profiles`, `votes`,
-      `club_comments`, `game_progress`, `games`, `favorite_games`, `push_subscriptions`. Um backup
+- [ ] Restaure o dump num banco **local isolado** e confira as contagens: `profiles`, `votes` (e quantos
+      com `choice = 'neutral'`), `club_comments`, `game_progress`, `games`, `favorite_games`,
+      `push_subscriptions`, `goty_bolao_votes`, `goty_bolao_submissions`, `goty_personal_picks`. Um backup
       que nunca foi restaurado não conta.
 - [ ] Anote as contagens de produção, para comparar depois.
 
@@ -42,19 +43,39 @@ Produção recebeu SQL de dois jeitos:
   nesta branch ficam em `infra/app-db/legacy/`. Estes três também foram aplicados à mão:
   `migration_push_notification_events.sql`, `migration_avatar_crop.sql` e
   `migration_user_platforms_visibility.sql`.
-- **Migrações do Supabase:** `20260801150000_rating_scale_preferences.sql`,
-  `20260829160000_cosmic_campfire_reward.sql` e `20260829164500_reward_eligibility.sql`.
+- **Migrações do Supabase (seis):** `20260801150000_rating_scale_preferences.sql`,
+  `20260829160000_cosmic_campfire_reward.sql`, `20260829164500_reward_eligibility.sql` e, vindas da
+  `master` (PRs #3–#8, aplicadas em 23/11/2026), `20261123120000_votes_update_policy.sql`,
+  `20261123180000_goty_2026_experience.sql` (GOTY 2026, Bolão no ar) e
+  `20261123200000_neutral_vote_choice.sql` ("Neutro" guardado em `votes.choice`). Esses três arquivos
+  são histórico: ficam idênticos aos da `master`, nunca editados.
 
 Passos:
 
 - [ ] `supabase link --project-ref <ref>` e depois `supabase migration list`. Confirme que o remoto
-      tem exatamente as três acima.
+      tem exatamente as seis acima.
 - [ ] Compare o schema real com o esperado. Gere um diff entre o dump do passo 1 e um banco local
-      montado com `infra/app-db/legacy/*` mais as três migrações. Qualquer diferença (coluna que falta,
-      arquivo legado que não foi aplicado) precisa ser entendida **antes** de seguir.
-- [ ] As migrações pendentes são todas de `supabase/migrations/` com nome posterior a
-      `20260829164500`, em ordem de nome:
-  - `20261124*`: base multi-clube, endurecimento, notificações e catálogo;
+      montado com `infra/app-db/legacy/*` mais as seis migrações, na ordem em que produção as recebeu.
+      Qualquer diferença (coluna que falta, arquivo legado que não foi aplicado) precisa ser entendida
+      **antes** de seguir.
+- [ ] **Dois arquivos antigos fora do histórico:** `20260910143000_native_push_delivery.sql` e
+      `20261027090000_vote_threshold_notifications.sql` não estão entre as seis, e o nome deles é
+      anterior ao da última migração remota (`20261123200000`). O `supabase db push` recusa arquivos
+      assim sem `--include-all`. No diff do passo anterior, veja se os objetos deles já existem
+      (`native_push_installations`, `native_push_deliveries`, `native_push_attempts`,
+      `vote_threshold_notification_states` e as funções de limiar de votos):
+  - se existem e batem com os arquivos (aplicados à mão), marque-os como aplicados:
+    `supabase migration repair --status applied 20260910143000 20261027090000`;
+  - se não existem, eles entram no push com `--include-all`. O de push nativo **não** é reexecutável
+    (`CREATE POLICY` sem `IF EXISTS`), então nunca rode com os objetos já presentes.
+  Ensaiado em 24/11/2026: com dados no formato de produção, os dois rodam limpos depois dos arquivos
+  da `master` e antes do resto.
+- [ ] As migrações pendentes são, além desses dois, todas de `supabase/migrations/` com nome posterior a
+      `20261123200000`, em ordem de nome:
+  - `20261124*`: base multi-clube, endurecimento, notificações e catálogo. O backfill de `cycle_id`
+    (`20261124090000`) desliga, só durante os seus `UPDATE`, os gatilhos de membro
+    (`enforce_club_vote`, `guard_club_comment`, `reaction_scope`); antes da correção ele falhava com
+    "Membership required" em qualquer banco com votos;
   - `20261125*`: identidade de títulos e push por clube;
   - `20261126*`: desempenho de RLS, `api_gate`, limites de payload, privacidade de perfil, ranking em
     RPC e desbanimento;
@@ -99,7 +120,7 @@ Passos:
     de publicar o web desta versão:** o diário lê `games.custom_club_id` e falha sem a coluna, e
     `20261130060000` depende dela. Confira depois: `select count(*) from games where custom_club_id is
     not null` é 0 e `select count(*) from pg_trigger where tgname = 'guard_custom_game_reference'` é o
-    número de tabelas com FK para `games` (18 hoje).
+    número de tabelas com FK para `games` (20 hoje, contando `goty_nominees` e `goty_personal_picks`).
   - `20261130060000_public_profiles.sql`: **perfis públicos** (decisão de produto de 24/11/2026). Só
     políticas e grants novos e funções substituídas; nenhum dado alterado. **O que passa a ficar visível
     em produção:**
@@ -135,6 +156,14 @@ Passos:
     `select has_function_privilege('anon', 'public.consume_anonymous_request_limit(text, text)', 'execute')`
     é `false`, e um `GET /api/discover?source=popular` sem cookie responde 200. Rotacionar o service role
     key só zera os contadores. Os limites ficam no corpo da função (mudar = nova migração).
+  - `20261130080000_goty_neutral_multi_club.sql`: **GOTY e Neutro com clubes** (`docs/goty.md`).
+    `goty_events.club_id` (NOT NULL), preenchido com o clube legado: o GOTY 2026 passa a ser só dos
+    membros ativos dele (hoje qualquer conta logada lê tudo). Políticas das sete tabelas `goty_*`
+    trocadas (mesmos nomes), apuração por `is_admin` ou dono/admin do clube, grants explícitos,
+    `session_assurance`, gatilho que barra jogo personalizado no GOTY. `club_ranking` devolve os
+    neutros e `freeze_scoped_cycle` grava `neutral_count`/`neutral_user_ids` e o placar legado sem os
+    neutros. Nenhum voto, palpite ou escolha alterado. Aplique antes de publicar o web desta versão
+    (a tela do GOTY lê `goty_events.club_id`).
 - [ ] Leia cada migração pendente procurando `DROP`, `TRUNCATE`, `DELETE`, `ALTER ... TYPE` e
       `SET NOT NULL`. Todas foram escritas para ser aditivas e idempotentes, com backfill para o
       clube legado `00000000-0000-4000-8000-000000000001`, que recebe todos os dados anteriores ao
@@ -148,6 +177,14 @@ Passos:
   - as contagens do passo 1 continuam iguais ou maiores;
   - `select count(*) from club_memberships where club_id = '00000000-0000-4000-8000-000000000001'`
     é igual ao número de perfis ativos.
+  - O GOTY continua inteiro e é do clube legado: `select club_id from goty_events` é
+    `00000000-0000-4000-8000-000000000001`; as contagens `goty_*` do passo 1 são as mesmas; e todo
+    participante é membro: `select count(*) from (select user_id from goty_bolao_votes union select
+    user_id from goty_bolao_submissions union select user_id from goty_personal_picks) p where not exists
+    (select 1 from club_memberships m where m.user_id = p.user_id and m.club_id =
+    '00000000-0000-4000-8000-000000000001' and m.status = 'active')` é 0. Se não for, entenda antes de
+    abrir o app: essa pessoa perderia o acesso aos próprios palpites.
+  - Os votos neutros continuam: a contagem de `choice = 'neutral'` do passo 1 é a mesma.
   - O backfill do diário bateu. `game_statuses` deve ter uma linha por par (pessoa, jogo) vindo de
     `backlogs` (`want`), `completed_games` e `game_progress`; compare as contagens.
   - Existe um schema `private` (helpers internos como `blocked_pair_ids`). Ele **não** deve entrar
@@ -265,7 +302,11 @@ responder um número (≈ 0,4), não um erro.
 - [ ] Cadastro com um e-mail já existente: a tela orienta a entrar ou recuperar a senha.
 - [ ] Recuperar a senha, entrar, ativar o TOTP e sair/entrar pedindo o código.
 - [ ] Os membros antigos veem o clube legado com os meses passados, o ranking e os comentários.
-- [ ] Votar, comentar, reagir, criar um convite com código e entrar com outro usuário.
+- [ ] Votar (inclusive "Neutro", que tira o jogo da votação rápida), comentar, reagir, criar um convite
+      com código e entrar com outro usuário.
+- [ ] GOTY: um membro antigo abre o clube legado, vê o cartão "GOTY 2026" e, em `/c/<slug>/goty`, os
+      próprios palpites e escolhas e o ranking; `/goty-2026` leva para lá. Uma conta nova fora do clube
+      vai para `/clubes` e não vê o GOTY.
 - [ ] Criar um encontro, sugerir datas, decidir e responder o RSVP. As notificações aparecem em
       Atividade e chegam por push.
 - [ ] Clubes: a tela `/clubes` mostra cada clube num cartão com a arte; nos ajustes de um clube (admin),
