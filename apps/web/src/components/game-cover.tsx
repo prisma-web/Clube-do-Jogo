@@ -24,9 +24,9 @@ type Source = ImgHTMLAttributes<HTMLImageElement>["src"];
  * A game's cover in whatever frame the caller sizes with `className`.
  *
  * - Portrait art fills the frame as before.
- * - Landscape or square art is shown whole and sharp, never masked or blurred; the bands
- *   above and below continue its top and bottom edge rows, so the logo is never cropped and
- *   the frame still reads as one picture.
+ * - Landscape or square art is shown whole and sharp, never masked or blurred. Behind it sits an
+ *   enlarged, blurred and dimmed copy; right at its top and bottom edges a short mirrored sliver
+ *   of the art dissolves into that copy, so the cover seems to continue for a moment and fade.
  * - A paired release ("Ruby and Sapphire") is a pack of slanted edition covers.
  * - No source, or a failed download, shows the titled placeholder.
  */
@@ -120,7 +120,7 @@ export function GameCover({
       alt={alt}
       className={
         contained
-          ? "relative h-auto max-h-full w-full object-contain"
+          ? "block h-auto w-full object-contain"
           : className
       }
       loading={props.loading || "lazy"}
@@ -137,24 +137,37 @@ export function GameCover({
     />
   );
   if (!contained) return image;
-  // The empty bands above and below continue the art: each shows the cover's own edge row
-  // stretched to fill it (a CSS background, so no extra download), softened and dimmed a little
-  // so the sharp cover reads as the picture and the bands as its surroundings.
-  const band = "pointer-events-none absolute inset-x-0 h-1/2 blur-[3px] brightness-[0.82]";
-  const edge = { backgroundImage: `url("${String(src).replace(/"/g, "%22")}")`, backgroundSize: "100% 6000%" } as const;
+  const art = { backgroundImage: `url("${String(src).replace(/"/g, "%22")}")`, backgroundSize: "100% auto" } as const;
+  // A sliver of the art's own edge, mirrored across it, softened and faded out: the cover continues
+  // for a few pixels and dissolves. CSS backgrounds of the image already loaded, so nothing new to fetch.
+  const sliver = "pointer-events-none absolute inset-x-0 h-3 -scale-y-100 blur-[1.5px] sm:h-4";
   return (
     <div
       data-cover="contained"
       className={`relative isolate flex items-center justify-center overflow-hidden bg-bg-3 ${className || ""}`}
       style={style}
     >
-      <span aria-hidden="true" className={`${band} top-0`} style={{ ...edge, backgroundPosition: "50% 0%" }} />
-      <span aria-hidden="true" className={`${band} bottom-0`} style={{ ...edge, backgroundPosition: "50% 100%" }} />
-      <span
+      <img
+        src={src}
+        alt=""
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_bottom,rgb(0_0_0_/_0.2),transparent_30%,transparent_70%,rgb(0_0_0_/_0.24))]"
+        loading={props.loading || "lazy"}
+        decoding="async"
+        className="pointer-events-none absolute inset-0 size-full scale-[1.35] object-cover blur-[12px] brightness-[0.62] saturate-[1.1]"
       />
-      {image}
+      <span className="relative block w-full">
+        <span
+          aria-hidden="true"
+          className={`${sliver} bottom-full [mask-image:linear-gradient(to_bottom,#000,transparent)]`}
+          style={{ ...art, backgroundPosition: "50% 0%" }}
+        />
+        {image}
+        <span
+          aria-hidden="true"
+          className={`${sliver} top-full [mask-image:linear-gradient(to_top,#000,transparent)]`}
+          style={{ ...art, backgroundPosition: "50% 100%" }}
+        />
+      </span>
     </div>
   );
 }
