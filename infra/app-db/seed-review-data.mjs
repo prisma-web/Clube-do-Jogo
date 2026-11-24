@@ -5,6 +5,10 @@
 // Creates 8 accounts, 3 clubs with roles, past closed cycles (game of the month, ranking
 // snapshots, comments), an open cycle with votes/reasons, comments with replies and
 // reactions, libraries (progress, ratings, backlog, favorites, notes) and a pending invite.
+// Phase 2 (docs/product-direction.md): meetings in every state with suggestions, "posso" votes
+// and RSVPs with reasons, meeting conversations with mentions and reactions, read and unread
+// notifications, invites with a short code / without expiry, and the personal diary (logs,
+// statuses, ordered favorites, lists and follows).
 // Games come from the local catalog snapshot through the same projection the app uses
 // (lib/file-catalog.ts -> project_catalog_game, service role).
 //
@@ -199,6 +203,146 @@ const NOTES = [
   ["carla", "disco", "A gravata fala. Eu deveria me preocupar?"],
   ["diego", "fusion", "Itens perdidos: setor 3 (PYR), 2 tanques de míssil depois do elevador."],
 ];
+
+// ---------------------------------------------------------------- phase 2 (catalogo-local)
+// Meetings. `in` = days from today (kept in the future on every run), `on` = fixed past date.
+// options: [key, kind, days from today (time) or [name, url] (place), suggester, "who said posso"]
+// rsvps: "person:status[:reason]"   messages: [key, author, minutes ago, body, parentKey?, reactions, flag?]
+const MEETINGS = [
+  {
+    key: "scheduled", status: "scheduled", by: "ana", mode: "in_person", in: 6, at: "22:30",
+    place: ["Café Passeio", "https://www.openstreetmap.org/?mlat=-3.7275&mlon=-38.5270#map=17/-3.7275/-38.5270"],
+    notes: "Mesa reservada no fundo. Quem terminou o jogo senta longe de quem não terminou. 😄",
+    options: [
+      ["t1", "time", 6, "ana", "ana catalogo bruno carla"], ["t2", "time", 7, "bruno", "bruno diego"],
+      ["p1", "place", ["Café Passeio", "https://www.openstreetmap.org/?mlat=-3.7275&mlon=-38.5270#map=17/-3.7275/-38.5270"], "ana", "ana catalogo carla elisa"],
+      ["p2", "place", ["Casa do Bruno", null], "bruno", "bruno"],
+    ],
+    rsvps: ["ana:going", "catalogo:going", "bruno:going:Levo o baralho de cartas do jogo.", "carla:maybe:Depende do plantão de sábado.",
+      "diego:not_going:Viagem a trabalho, volto só na segunda."],
+    messages: [
+      ["m1", "ana", 2880, "Encontro marcado! Quem puder, chega às 19h30 para pegar a mesa grande.", null, "catalogo:👍 bruno:🔥"],
+      ["m2", "bruno", 2700, "Eu levo o baralho. @[Carla Mendes](carla), você consegue vir depois do plantão?", "m1", "carla:❤️"],
+      ["m3", "carla", 2640, "Vou tentar! Se eu atrasar, guardem um lugar.", "m2", null],
+      ["m4", "catalogo", 1500, "@[Elisa Nogueira](elisa) faltou você responder. Você vai?", null, "ana:👍"],
+      ["m5", "diego", 1400, "Não vou conseguir desta vez, mas quero o resumo depois.", null, "catalogo:😢", "edited"],
+      ["m6", "bruno", 1300, "(mensagem apagada)", null, null, "deleted"],
+    ],
+  },
+  {
+    key: "planning", status: "planning", by: "catalogo", mode: "online", title: "Maratona de fim de ano",
+    notes: "Uma noite inteira jogando juntos no Discord. Votem nos dias em que vocês podem.",
+    options: [
+      ["t1", "time", 18, "catalogo", "catalogo ana bruno elisa"], ["t2", "time", 19, "ana", "ana carla"], ["t3", "time", 25, "diego", "diego catalogo"],
+      ["p1", "place", ["Discord do clube", "https://discord.com/channels/@me"], "catalogo", "catalogo ana bruno diego elisa"],
+      ["p2", "place", ["Gather Town", "https://app.gather.town/"], "elisa", "elisa carla"],
+    ],
+    rsvps: [],
+    messages: [
+      ["m1", "catalogo", 600, "Abri a enquete da maratona. Sugiram outras datas se nenhuma servir.", null, "ana:👍 elisa:🎮"],
+      ["m2", "elisa", 540, "Posso no dia 18 se for depois das 20h.", "m1", null],
+    ],
+  },
+  {
+    key: "proposed", status: "proposed", by: "bruno", mode: "in_person", title: "Campeonato de Mario Kart",
+    notes: "Proposta: um torneio rápido antes do próximo ciclo. Levo o console.",
+    options: [["t1", "time", 12, "bruno", "bruno"], ["p1", "place", ["Casa do Bruno", null], "bruno", "bruno"]],
+    rsvps: [], messages: [],
+  },
+  {
+    key: "done", status: "done", by: "catalogo", mode: "online", on: "2026-10-25T22:00:00Z", cycle: "2026-10",
+    place: ["Discord do clube", "https://discord.com/channels/@me"], notes: "Conversa com spoilers liberados sobre o final.",
+    options: [],
+    rsvps: ["catalogo:going", "ana:going", "bruno:going:Terminei ontem, preciso falar sobre isso.", "carla:going", "elisa:maybe", "diego:not_going:Ainda não terminei."],
+    messages: [["m1", "bruno", 43000, "Foi ótimo! Melhor discussão que já tivemos.", null, "ana:❤️ carla:❤️ catalogo:🔥"]],
+  },
+  {
+    key: "cancelled", status: "cancelled", by: "ana", mode: "in_person", title: "Piquenique do clube", on: "2026-11-08T18:00:00Z",
+    place: ["Parque do Cocó", null], cancel: "Previsão de chuva forte.", options: [], rsvps: ["catalogo:going", "bruno:maybe"], messages: [],
+  },
+];
+
+// Notifications: [key, recipient, kind, actor, hours ago, read?, meetingKey/extra]
+const NOTIFICATIONS = [
+  ["n1", "catalogo", "meeting_scheduled", "ana", 48, true, "scheduled"],
+  ["n2", "catalogo", "message_reply", "bruno", 45, true, "scheduled:m2"],
+  ["n3", "catalogo", "invite_accepted", "elisa", 30, true, null],
+  ["n4", "catalogo", "meeting_proposed", "bruno", 20, false, "proposed"],
+  ["n5", "catalogo", "message_mention", "ana", 6, false, "planning:m1"],
+  ["n6", "catalogo", "meeting_rsvp_reminder", null, 3, false, "scheduled"],
+  ["n7", "catalogo", "cycle_started", "ana", 500, true, null],
+  ["n8", "ana", "meeting_proposed", "bruno", 20, false, "proposed"],
+  ["n9", "ana", "meeting_created", "catalogo", 10, true, "planning"],
+  ["n10", "carla", "message_mention", "bruno", 45, false, "scheduled:m2"],
+  ["n11", "carla", "meeting_scheduled", "ana", 48, true, "scheduled"],
+  ["n12", "elisa", "message_mention", "catalogo", 25, false, "scheduled:m4"],
+  ["n13", "elisa", "meeting_rsvp_reminder", null, 3, false, "scheduled"],
+  ["n14", "bruno", "meeting_cancelled", "ana", 380, true, "cancelled"],
+  ["n15", "diego", "meeting_scheduled", "ana", 48, false, "scheduled"],
+];
+
+// Invites of catalogo-local: [key, creator, code, expires (interval or null = never), max uses, uses, state]
+const INVITES = [
+  ["code", "catalogo", "K7QXM2PA", "7 days", 10, 3, "active"],
+  ["forever", "ana", null, null, null, 12, "active"],
+  ["member", "bruno", "D4T3R0NN", "12 hours", 5, 0, "active"],
+  ["expired", "ana", "EXP1RED0", "-2 days", 25, 4, "expired"],
+  ["revoked", "catalogo", "REV0KED0", "7 days", 50, 1, "revoked"],
+];
+
+// Diary. Logs: "game:date:rating(half stars 1-10 or -):status(or -):visibility[:flags]" (flags: l liked, r replay, s spoiler)
+const DIARY = {
+  catalogo: {
+    logs: ["outer:2026-10-28:10:finished:public:l", "hollow:2026-09-27:9:finished:public:l", "hades:2026-08-30:9:finished:public", "disco:2026-11-12:-:playing:public",
+      "sotn:2026-10-20:9:completed:followers:lr", "celeste:2026-07-14:8:finished:public", "undertale:2026-06-20:9:finished:followers:s", "fusion:2026-11-05:-:playing:private"],
+    reviews: { outer: "Um jogo que só pode ser jogado uma vez. Guardo cada descoberta.", sotn: "Rejoguei até os 200,6%. O castelo invertido continua genial.", undertale: "O final verdadeiro muda tudo o que você achava do Flowey." },
+    platform: { outer: "PC", sotn: "PlayStation", disco: "Steam Deck" },
+    statuses: "elden:paused cyberpunk:abandoned",
+    lists: [
+      { key: "metroidvanias", title: "Metroidvanias essenciais", description: "Do clássico ao moderno, na ordem em que eu recomendaria.", ranked: true, visibility: "public",
+        items: [["hollow", "O melhor mapa do gênero."], ["sotn", "Onde tudo começou para mim."], ["supermetroid", null], ["fusion", "Mais linear, mais tenso."], ["deadcells", "Entra pela movimentação."]] },
+      { key: "clube", title: "Já passaram pelo clube", description: null, ranked: false, visibility: "followers",
+        items: [["hades", null], ["hollow", null], ["outer", "O favorito do clube até agora."], ["disco", null]] },
+    ],
+    follows: "ana bruno carla diego",
+  },
+  ana: {
+    logs: ["hollow:2026-09-25:10:completed:public:l", "celeste:2026-07-02:10:finished:public:l", "undertale:2026-10-30:10:finished:public:l", "outer:2026-10-26:9:finished:followers",
+      "obra:2026-11-09:9:finished:public", "hades:2026-08-22:9:finished:public", "disco:2026-11-15:-:playing:followers"],
+    reviews: { hollow: "112% e ainda quero mais. Obrigada, Team Cherry.", obra: "Façam anotações em papel. É outro jogo assim." },
+    platform: { celeste: "Nintendo Switch" },
+    statuses: "stardew:paused",
+    lists: [{ key: "fim-de-semana", title: "Para zerar num fim de semana", description: "Curtos, fechados e sem enrolação.", ranked: false, visibility: "public",
+      items: [["celeste", null], ["limbo", "Duas horas, uma tarde."], ["portal2", null], ["papers", "Glória a Arstotzka."], ["obra", null]] }],
+    follows: "catalogo carla elisa",
+  },
+  bruno: {
+    logs: ["elden:2026-06-18:10:completed:public:l", "hollow:2026-09-29:10:completed:public:lr", "outer:2026-10-27:10:finished:public:ls", "portal2:2026-07-08:9:finished:public", "hades:2026-08-25:8:finished:followers"],
+    reviews: { outer: "O final: sentar em volta da fogueira e deixar o universo acabar. Chorei.", elden: "Platina feita. Malenia levou 61 tentativas." },
+    platform: { elden: "PlayStation 5" }, statuses: "bg3:playing", lists: [], follows: "catalogo diego",
+  },
+  carla: {
+    logs: ["disco:2026-11-14:10:finished:public:l", "witcher:2026-05-30:10:finished:public:l", "outer:2026-10-13:10:finished:followers:l", "undertale:2026-10-22:9:finished:public", "hades:2026-08-19:8:finished:private"],
+    reviews: { disco: "Nunca um jogo me fez rir e doer tanto na mesma conversa.", witcher: "A Baronesa Sanguinária ainda é a melhor missão de RPG que já joguei." },
+    platform: {}, statuses: "celeste:paused",
+    lists: [{ key: "vergonhas", title: "Vergonhas do backlog", description: "Um dia eu jogo.", ranked: false, visibility: "private", items: [["bg3", null], ["celeste", null], ["papers", null]] }],
+    follows: "ana catalogo",
+  },
+  diego: {
+    logs: ["sotn:2026-10-18:10:finished:public:l", "ff9:2026-09-26:10:finished:public:l", "fusion:2026-11-10:9:finished:public", "sekiro:2026-07-21:9:finished:followers", "hollow:2026-09-20:9:finished:public"],
+    reviews: { ff9: "Joguei no PS1 original. Vivi sempre será o coração desse jogo." }, platform: { ff9: "PlayStation", fusion: "Game Boy Advance" },
+    statuses: "", lists: [], follows: "catalogo",
+  },
+  elisa: {
+    logs: ["stardew:2026-06-11:9:finished:public:l", "outer:2026-10-21:9:finished:public", "hollow:2026-09-18:8:finished:followers"],
+    reviews: { stardew: "Trezentas horas no Steam Deck, quase todas no ônibus." }, platform: { stardew: "Steam Deck" }, statuses: "", lists: [], follows: "ana",
+  },
+  fabio: {
+    logs: ["supermetroid:2026-05-12:10:completed:public:lr", "fusion:2026-11-06:10:finished:public:l", "obra:2026-11-14:10:finished:public"],
+    reviews: { supermetroid: "Any% em 52 minutos. Ainda longe do meu objetivo." }, platform: {}, statuses: "", lists: [], follows: "catalogo ana",
+  },
+  gabi: { logs: ["chrono:2026-08-03:9:finished:private"], reviews: {}, platform: {}, statuses: "", lists: [], follows: "" },
+};
 
 // ---------------------------------------------------------------- auth accounts
 const admin = createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } });
@@ -409,6 +553,202 @@ try {
       [sid(`report:${club.slug}`), clubId, user(Object.keys(club.members).find((k) => club.members[k] === "member")),
         "Comentário com spoiler do final fora das respostas. Podem esconder?"],
     );
+  }
+
+  // ---------------------------------------------------------------- phase 2
+  const phase2Ready = (await q("SELECT to_regclass('public.club_meetings') IS NOT NULL AND to_regclass('public.game_logs') IS NOT NULL AS ready")).rows[0].ready;
+  if (phase2Ready) {
+    const slug = "catalogo-local";
+    const clubRow = (await q("SELECT id, name FROM clubs WHERE slug=$1", [slug])).rows[0];
+    const clubId = clubRow.id;
+    const cycleRows = (await q("SELECT id, month, status, game_id FROM club_cycles WHERE club_id=$1", [clubId])).rows;
+    const activeCycle = cycleRows.find((row) => row.status === "active") || null;
+    const personName = (key) => PEOPLE[key].name;
+    const withMentions = (body) => body.replace(/@\[([^\]]+)\]\((\w+)\)/g, (_, name, key) => `@[${name}](${user(key)})`);
+    const mentionedIn = (body) => [...body.matchAll(/@\[[^\]]+\]\((\w+)\)/g)].map((match) => user(match[1]));
+    const plain = (body) => body.replace(/@\[([^\]]+)\]\(\w+\)/g, "@$1");
+    const today = new Date(new Date().toISOString().slice(0, 10) + "T00:00:00Z").getTime();
+    const daysAhead = (days, time = "22:30") => new Date(today + days * 86400000 + (Number(time.slice(0, 2)) * 60 + Number(time.slice(3))) * 60000).toISOString();
+    const ago = (minutes) => new Date(Date.now() - minutes * 60000).toISOString();
+    const meetingId = (key) => sid(`meeting:${slug}:${key}`);
+    const meetingLabel = (m) => {
+      const cycle = m.cycle ? cycleRows.find((row) => row.month === m.cycle) : activeCycle;
+      const gameKey = Object.keys(gameIds).find((key) => gameIds[key] === cycle?.game_id);
+      return m.title || (gameKey ? `Encontro de ${GAMES[gameKey]}` : "Encontro do clube");
+    };
+
+    // Meetings, polls, RSVPs and conversations are written as the RPCs would leave them; the
+    // notification triggers stay off so the inbox below is exactly what this file describes.
+    await q("SET LOCAL session_replication_role = replica");
+    for (const m of MEETINGS) {
+      const id = meetingId(m.key);
+      const startsAt = m.on || (m.in ? daysAhead(m.in, m.at) : null);
+      const createdAt = m.on ? new Date(Date.parse(m.on) - 10 * 86400000).toISOString() : ago(m.status === "scheduled" ? 4320 : m.status === "planning" ? 720 : 1200);
+      const decided = ["scheduled", "done"].includes(m.status) || (m.status === "cancelled" && startsAt);
+      const cycleId = m.cycle ? cycleRows.find((row) => row.month === m.cycle)?.id || null : activeCycle?.id || null;
+      const saved = await q(
+        `INSERT INTO club_meetings(id, club_id, cycle_id, title, status, mode, starts_at, location_name, location_url, notes, created_by,
+           decided_by, decided_at, cancelled_at, cancel_reason, completed_at, created_at, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $17)
+         ON CONFLICT (id) DO UPDATE SET starts_at = EXCLUDED.starts_at, updated_at = now()
+           WHERE club_meetings.status = 'scheduled' AND EXCLUDED.status = 'scheduled' AND club_meetings.starts_at < now()`,
+        [id, clubId, cycleId, m.title || null, m.status, m.mode, startsAt, m.place?.[0] || null, m.place?.[1] || null, m.notes || null, user(m.by),
+          decided ? user(m.by) : null, decided ? new Date(Date.parse(createdAt) + 86400000).toISOString() : null,
+          m.status === "cancelled" ? new Date(Date.parse(startsAt) - 86400000).toISOString() : null, m.cancel || null,
+          m.status === "done" ? new Date(Date.parse(startsAt) + 3 * 3600000).toISOString() : null, createdAt],
+      );
+      for (const [key, kind, value, by, voters] of m.options) {
+        const optionId = sid(`meeting-option:${slug}:${m.key}:${key}`);
+        await q(
+          `INSERT INTO club_meeting_options(id, meeting_id, club_id, kind, starts_at, location_name, location_url, proposed_by, created_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+           ON CONFLICT (id) DO UPDATE SET starts_at = EXCLUDED.starts_at
+             WHERE club_meeting_options.kind = 'time' AND club_meeting_options.starts_at < now()
+               AND EXISTS (SELECT 1 FROM club_meetings x WHERE x.id = club_meeting_options.meeting_id AND x.status IN ('proposed', 'planning'))`,
+          [optionId, id, clubId, kind, kind === "time" ? daysAhead(value) : null, kind === "place" ? value[0] : null, kind === "place" ? value[1] : null, user(by),
+            new Date(Date.parse(createdAt) + 3600000).toISOString()],
+        );
+        for (const who of voters.split(" "))
+          await q(
+            `INSERT INTO club_meeting_option_votes(id, option_id, meeting_id, club_id, user_id, created_at) VALUES ($1, $2, $3, $4, $5, $6)
+             ON CONFLICT DO NOTHING`,
+            [sid(`meeting-vote:${optionId}:${who}`), optionId, id, clubId, user(who), new Date(Date.parse(createdAt) + 7200000).toISOString()],
+          );
+      }
+      for (const entry of m.rsvps) {
+        const [who, status, ...reason] = entry.split(":");
+        await q(
+          `INSERT INTO club_meeting_rsvps(id, meeting_id, club_id, user_id, status, reason, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $7)
+           ON CONFLICT DO NOTHING`,
+          [sid(`meeting-rsvp:${id}:${who}`), id, clubId, user(who), status, reason.join(":") || null, new Date(Date.parse(createdAt) + 2 * 86400000).toISOString()],
+        );
+      }
+      for (const [key, author, minutes, body, parent, reactions, flag] of m.messages) {
+        const messageId = sid(`meeting-message:${id}:${key}`);
+        const sentAt = ago(minutes);
+        await q(
+          `INSERT INTO club_messages(id, club_id, thread_kind, thread_id, parent_id, user_id, body, mentioned_user_ids, edited_at, deleted_at, created_at)
+           VALUES ($1, $2, 'meeting', $3, $4, $5, $6, $7, $8, $9, $10) ON CONFLICT (id) DO NOTHING`,
+          [messageId, clubId, id, parent ? sid(`meeting-message:${id}:${parent}`) : null, user(author), flag === "deleted" ? "" : withMentions(body),
+            flag === "deleted" ? [] : mentionedIn(body), flag === "edited" ? new Date(Date.parse(sentAt) + 300000).toISOString() : null,
+            flag === "deleted" ? new Date(Date.parse(sentAt) + 600000).toISOString() : null, sentAt],
+        );
+        for (const reaction of reactions ? reactions.split(" ") : []) {
+          const [who, emoji] = reaction.split(":");
+          await q(
+            `INSERT INTO club_message_reactions(id, message_id, club_id, user_id, emoji, created_at) VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT DO NOTHING`,
+            [sid(`meeting-reaction:${messageId}:${who}:${emoji}`), messageId, clubId, user(who), emoji, new Date(Date.parse(sentAt) + 60000).toISOString()],
+          );
+        }
+      }
+      // The reminder schedule the triggers would have produced (also after a refreshed date).
+      if (m.status === "scheduled") {
+        if (saved.rowCount) await q("DELETE FROM meeting_reminders WHERE meeting_id=$1", [id]);
+        await q("SELECT refresh_meeting_reminders($1)", [id]);
+      }
+    }
+
+    // Inbox: a fixed set per person, some already read.
+    const messageOf = (ref) => {
+      const [meetingKey, messageKey] = ref.split(":");
+      const m = MEETINGS.find((item) => item.key === meetingKey);
+      return { m, message: m.messages.find((item) => item[0] === messageKey), id: sid(`meeting-message:${meetingId(meetingKey)}:${messageKey}`) };
+    };
+    for (const [key, recipient, kind, actor, hours, read, ref] of NOTIFICATIONS) {
+      const base = { club_name: clubRow.name, club_slug: slug, actor_name: actor ? personName(actor) : null };
+      let payload = base;
+      let href = `/c/${slug}`;
+      if (kind.startsWith("meeting_")) {
+        const m = MEETINGS.find((item) => item.key === ref);
+        const row = (await q("SELECT status, starts_at, mode, location_name FROM club_meetings WHERE id=$1", [meetingId(ref)])).rows[0];
+        payload = { ...base, meeting_id: meetingId(ref), title: meetingLabel(m), ...row,
+          ...(kind === "meeting_rsvp_reminder" ? { reminder: "rsvp_7d" } : {}), ...(kind === "meeting_cancelled" ? { reason: m.cancel || null } : {}) };
+        href = `/c/${slug}/encontros/${meetingId(ref)}`;
+      } else if (kind.startsWith("message_")) {
+        const { m, message, id } = messageOf(ref);
+        payload = { ...base, thread_kind: "meeting", thread_id: meetingId(m.key), meeting_id: meetingId(m.key), message_id: id,
+          parent_id: message[4] ? sid(`meeting-message:${meetingId(m.key)}:${message[4]}`) : null, preview: plain(message[3]).slice(0, 140), title: meetingLabel(m) };
+        href = `/c/${slug}/encontros/${meetingId(m.key)}`;
+      } else if (kind === "invite_accepted") {
+        payload = { ...base, invite_id: sid(`invite:${slug}:code`) };
+        href = `/c/${slug}/membros`;
+      } else if (kind === "cycle_started" && activeCycle) {
+        const gameKey = Object.keys(gameIds).find((item) => gameIds[item] === activeCycle.game_id);
+        payload = { ...base, cycle_id: activeCycle.id, month: activeCycle.month, game_id: activeCycle.game_id, game_title: gameKey ? GAMES[gameKey] : null };
+        href = `/c/${slug}/jogo-do-mes`;
+      }
+      const createdAt = ago(hours * 60);
+      await q(
+        `INSERT INTO user_notifications(id, user_id, club_id, kind, actor_id, payload, href, dedupe_key, read_at, created_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) ON CONFLICT DO NOTHING`,
+        [sid(`notification:${key}`), user(recipient), clubId, kind, actor ? user(actor) : null, payload, href, `seed:${key}`,
+          read ? new Date(Date.parse(createdAt) + 3600000).toISOString() : null, createdAt],
+      );
+    }
+    await q("SET LOCAL session_replication_role = origin");
+
+    // Invites: link + short code, a link that never expires, and inactive ones for the admin list.
+    const inviteLines = [];
+    for (const [key, creator, code, expires, maxUses, uses, state] of INVITES) {
+      const token = createHash("sha256").update(`clube-review-invite:${slug}:${key}`).digest("base64url");
+      await q(
+        `INSERT INTO club_invites(id, club_id, token_hash, code_hash, invited_by, expires_at, max_uses, uses, revoked_at, created_at)
+         VALUES ($1, $2, $3, $4, $5, CASE WHEN $6::text IS NULL THEN NULL ELSE now() + $6::interval END, $7, $8,
+                 CASE WHEN $9 = 'revoked' THEN now() - interval '1 day' END, now() - interval '3 days')
+         ON CONFLICT (id) DO UPDATE SET expires_at = greatest(club_invites.expires_at, EXCLUDED.expires_at)
+           WHERE $9 = 'active' AND club_invites.expires_at IS NOT NULL`,
+        [sid(`invite:${slug}:${key}`), clubId, createHash("sha256").update(token).digest("hex"), code ? createHash("sha256").update(code).digest("hex") : null,
+          user(creator), expires, maxUses, uses, state],
+      );
+      if (state === "active")
+        inviteLines.push(`${slug}: invite by ${creator}${code ? ` · code ${code.slice(0, 4)}-${code.slice(4)}` : ""} · ${expires ? `expires in ${expires}` : "never expires"}` +
+          ` · ${maxUses ?? "unlimited"} uses → http://127.0.0.1:43122/convite/${token}`);
+    }
+    summary.push(...inviteLines);
+
+    // Diary: logs (which also set the game's status), extra statuses, ordered favorites, lists, follows.
+    let logs = 0;
+    for (const [key, diary] of Object.entries(DIARY)) {
+      for (const entry of diary.logs) {
+        const [g, date, rating, status, visibility, flags = ""] = entry.split(":");
+        const inserted = await q(
+          `INSERT INTO game_logs(id, user_id, game_id, played_on, status_after, rating, liked, review, spoiler, platform, replay, visibility, created_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) ON CONFLICT (id) DO NOTHING`,
+          [sid(`log:${key}:${g}:${date}`), user(key), game(g), date, status === "-" ? null : status, rating === "-" ? null : Number(rating), flags.includes("l"),
+            diary.reviews[g] || null, flags.includes("s"), diary.platform[g] || null, flags.includes("r"), visibility, `${date}T21:00:00Z`],
+        );
+        logs += inserted.rowCount;
+      }
+      for (const entry of diary.statuses ? diary.statuses.split(" ") : []) {
+        const [g, status] = entry.split(":");
+        await q("INSERT INTO game_statuses(user_id, game_id, status) VALUES ($1, $2, $3) ON CONFLICT (user_id, game_id) DO NOTHING", [user(key), game(g), status]);
+      }
+      // The first favorites (oldest first) become the profile's ordered highlights, once.
+      await q(
+        `UPDATE favorite_games f SET position = t.n
+         FROM (SELECT id, row_number() OVER (ORDER BY created_at, id) AS n FROM favorite_games WHERE user_id = $1) t
+         WHERE f.id = t.id AND t.n <= 4 AND NOT EXISTS (SELECT 1 FROM favorite_games x WHERE x.user_id = $1 AND x.position IS NOT NULL)`,
+        [user(key)],
+      );
+      for (const [index, list] of diary.lists.entries()) {
+        const listId = sid(`list:${key}:${list.key}`);
+        const created = await q(
+          `INSERT INTO game_lists(id, owner_id, title, description, ranked, visibility, created_at) VALUES ($1, $2, $3, $4, $5, $6, now() - make_interval(days => $7))
+           ON CONFLICT (id) DO NOTHING`,
+          [listId, user(key), list.title, list.description, list.ranked, list.visibility, 9 - index * 4],
+        );
+        if (!created.rowCount) continue;
+        for (const [position, [g, note]] of list.items.entries())
+          await q("INSERT INTO game_list_items(list_id, game_id, position, note) VALUES ($1, $2, $3, $4) ON CONFLICT (list_id, game_id) DO NOTHING", [listId, game(g), position + 1, note]);
+      }
+      for (const [index, followed] of (diary.follows ? diary.follows.split(" ") : []).entries())
+        await q(
+          "INSERT INTO user_follows(follower_id, followee_id, created_at) VALUES ($1, $2, now() - make_interval(days => $3)) ON CONFLICT DO NOTHING",
+          [user(key), user(followed), 20 - index * 3],
+        );
+    }
+    summary.push(`${slug}: ${MEETINGS.length} meetings (scheduled, planning, proposal, done, cancelled) with polls, RSVPs and conversations; ${NOTIFICATIONS.length} notifications`);
+    summary.push(`diary: ${logs} new logs, lists and follows for ${Object.keys(DIARY).length} people`);
   }
   await q("COMMIT");
   console.log("Review data ready (local only):");
