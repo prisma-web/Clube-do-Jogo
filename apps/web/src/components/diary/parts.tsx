@@ -68,7 +68,7 @@ export function ReviewText({ text, masked, clamp, className }: { text: string; m
       <div className={cn("flex min-h-11 items-center justify-between gap-3 rounded-control bg-fill-4 pl-3 pr-1", className)}>
         <span className="inline-flex min-w-0 items-center gap-2 text-subhead text-label-2">
           <EyeOff aria-hidden className="size-4 shrink-0" />
-          <span className="truncate">Esta resenha contém spoilers</span>
+          <span className="truncate">Contém spoilers</span>
         </span>
         <button
           type="button"

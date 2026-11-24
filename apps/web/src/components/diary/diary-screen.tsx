@@ -195,26 +195,31 @@ function ShelvesTab({ onLog }: { onLog: (game: DiaryGame) => void }) {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-2">
-        <ChipRow label="Prateleira" exclusive className="min-w-0 flex-1">
-          {GAME_STATUSES.map((status) => {
-            const Icon = statusIcons[status];
-            return (
-              <Chip key={status} role="radio" selected={status === shelf} onClick={() => setStored(status)}>
-                <Icon aria-hidden />
-                {GAME_STATUS_LABELS[status]}
-                <span className="tabular min-w-[1ch] text-footnote opacity-80">{shelvesQuery.data ? shelves[status].length : ""}</span>
-              </Chip>
-            );
-          })}
-        </ChipRow>
+      <ChipRow label="Prateleira" exclusive>
+        {GAME_STATUSES.map((status) => {
+          const Icon = statusIcons[status];
+          return (
+            <Chip key={status} role="radio" selected={status === shelf} onClick={() => setStored(status)}>
+              <Icon aria-hidden />
+              {GAME_STATUS_LABELS[status]}
+              <span className="tabular min-w-[1ch] text-footnote opacity-80">{shelvesQuery.data ? shelves[status].length : ""}</span>
+            </Chip>
+          );
+        })}
+      </ChipRow>
+      <div className="flex min-h-11 items-center justify-between gap-3">
         <Menu>
           <MenuTrigger asChild>
-            <IconButton label="Ordenar prateleira" size="sm">
-              <ArrowUpDown />
-            </IconButton>
+            <button
+              type="button"
+              aria-label={`Ordenar: ${shelfSorts.find(([value]) => value === sort)?.[1]}`}
+              className="hit -ml-1 inline-flex h-9 min-w-0 items-center gap-1.5 rounded-full px-1 text-subhead text-label-2 transition-colors hover:text-label"
+            >
+              <ArrowUpDown aria-hidden className="size-4 shrink-0" />
+              <span className="truncate">{shelfSorts.find(([value]) => value === sort)?.[1]}</span>
+            </button>
           </MenuTrigger>
-          <MenuContent>
+          <MenuContent align="start">
             <MenuLabel>Ordenar por</MenuLabel>
             {shelfSorts.map(([value, label]) => (
               <MenuItem key={value} onSelect={() => setSort(value)} icon={value === sort ? <Check className="text-accent-text" /> : undefined}>
@@ -224,9 +229,10 @@ function ShelvesTab({ onLog }: { onLog: (game: DiaryGame) => void }) {
             ))}
           </MenuContent>
         </Menu>
-        <IconButton label={`Adicionar jogo a ${GAME_STATUS_LABELS[shelf]}`} size="sm" variant="tinted" onClick={() => setAdding(true)}>
-          <Plus />
-        </IconButton>
+        <Button variant="tinted" size="sm" onClick={() => setAdding(true)}>
+          <Plus aria-hidden />
+          Adicionar
+        </Button>
       </div>
 
       <QueryState query={shelvesQuery} skeleton={<PosterGrid><PosterGridSkeleton count={8} /></PosterGrid>}>

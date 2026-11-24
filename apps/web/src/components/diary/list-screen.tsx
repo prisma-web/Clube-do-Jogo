@@ -2,7 +2,7 @@
 
 import { useId, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowDown, ArrowUp, ArrowUpDown, Ellipsis, ListOrdered, ListX, Pencil, Plus, Share2, StickyNote, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, Check, Ellipsis, ListOrdered, ListX, Pencil, Plus, Share2, StickyNote, Trash2 } from "lucide-react";
 import { LIST_ITEM_NOTE_MAX_LENGTH } from "@clube-do-jogo/domain";
 import Link from "@/components/app-link";
 import { useStaleQuery } from "@/hooks/use-stale-query";
@@ -145,10 +145,11 @@ function Detail({ detail }: { detail: ListDetail }) {
       <header className="min-w-0">
         <div className="flex min-w-0 items-start justify-between gap-3">
           <h1 className="font-display min-w-0 text-title1 text-label [overflow-wrap:anywhere] sm:text-large-title">{list.title}</h1>
-          {own && !draft && (
+          {own && (
             <Menu>
               <MenuTrigger asChild>
-                <IconButton label="Opções da lista">
+                {/* Stays in place (disabled) while reordering, so the title does not reflow. */}
+                <IconButton label="Opções da lista" disabled={Boolean(draft)}>
                   <Ellipsis />
                 </IconButton>
               </MenuTrigger>
@@ -189,10 +190,12 @@ function Detail({ detail }: { detail: ListDetail }) {
       </header>
 
       {/* One toolbar row of fixed height: entering or leaving "Reordenar" swaps the buttons, nothing moves. */}
-      <div className="flex min-h-11 flex-wrap items-center gap-2">
+      <div className="flex h-11 items-center gap-2">
         {draft ? (
           <>
-            <p className="min-w-0 flex-1 text-subhead text-label-2">Use as setas para mudar a ordem.</p>
+            <p className="sr-only" role="status">
+              Reordenando: use as setas de cada jogo para mudar a ordem e toque em Concluir.
+            </p>
             <Button variant="gray" onClick={() => setDraft(null)}>
               Cancelar
             </Button>
@@ -202,7 +205,8 @@ function Detail({ detail }: { detail: ListDetail }) {
                 setDraft(null);
               }}
             >
-              Concluir
+              <Check aria-hidden />
+              Concluir ordem
             </Button>
           </>
         ) : own ? (

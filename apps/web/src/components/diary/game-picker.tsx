@@ -11,6 +11,7 @@ import { SearchField } from "@/components/ui/search-field";
 import { Skeleton } from "@/components/ui/skeleton";
 import { diaryKeys, fetchShelves, type DiaryGame } from "@/lib/diary";
 import { readJsonResponse, userErrorMessage } from "@/lib/user-errors";
+import { cn } from "@/lib/utils";
 import { useDiary } from "./scope";
 
 type Search = { term: string; games: DiaryGame[]; error?: string };
@@ -24,9 +25,13 @@ function Rows({ games, taken, onPick }: { games: readonly DiaryGame[]; taken?: R
           <li key={game.id}>
             <button
               type="button"
-              disabled={used}
-              onClick={() => onPick(game)}
-              className="flex min-h-[3.75rem] w-full items-center gap-3 px-4 py-2 text-left transition-colors duration-100 hover:bg-fill-4 active:bg-fill-3 disabled:pointer-events-none"
+              // Not `disabled`: a row just picked keeps the focus instead of dropping it to the page.
+              aria-disabled={used || undefined}
+              onClick={() => !used && onPick(game)}
+              className={cn(
+                "flex min-h-[3.75rem] w-full items-center gap-3 px-4 py-2 text-left transition-colors duration-100",
+                used ? "cursor-default" : "hover:bg-fill-4 active:bg-fill-3",
+              )}
             >
               <Poster src={game.image_url} title={game.title} thumb className="w-9" />
               <span className="min-w-0 flex-1">

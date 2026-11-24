@@ -142,7 +142,12 @@ function LogForm({
         )}
       </div>
 
-      {error && <Notice tone="error">{error}</Notice>}
+      {error && (
+        // The form scrolls: bring the message into view wherever the person was.
+        <div ref={(node) => node?.scrollIntoView({ block: "nearest", behavior: "smooth" })}>
+          <Notice tone="error">{error}</Notice>
+        </div>
+      )}
 
       <section className="card px-4 py-3">
         <div className="flex items-center justify-between gap-3">

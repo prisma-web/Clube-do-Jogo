@@ -455,6 +455,12 @@ export async function fetchPersonCard(supabase: SupabaseClient, userId: string):
 // ---------------------------------------------------------------- writes
 // Each write resolves or throws the backend error (read it with `diaryErrorMessage`).
 
+/** Exactly the columns a person may write on a log (a row read with its game carries more). */
+function logFields(log: LogInput): LogInput {
+  const { played_on, status_after, rating, liked, review, spoiler, platform, replay, visibility } = log;
+  return { played_on, status_after, rating, liked, review, spoiler, platform, replay, visibility };
+}
+
 async function done(request: PromiseLike<{ error: unknown }>) {
   const { error } = await request;
   if (error) fail(error);
@@ -462,12 +468,12 @@ async function done(request: PromiseLike<{ error: unknown }>) {
 
 /** Inserts a log. `id` and `created_at` come from the client so the optimistic row is the stored one. */
 export function insertLog(supabase: SupabaseClient, log: Omit<GameLog, "updated_at">) {
-  const { id, user_id, game_id, created_at, ...fields } = log;
-  return done(supabase.from("game_logs").insert({ id, user_id, game_id, created_at, ...fields }));
+  const { id, user_id, game_id, created_at } = log;
+  return done(supabase.from("game_logs").insert({ id, user_id, game_id, created_at, ...logFields(log) }));
 }
 
 export function updateLog(supabase: SupabaseClient, logId: string, input: LogInput) {
-  return done(supabase.from("game_logs").update(input).eq("id", logId));
+  return done(supabase.from("game_logs").update(logFields(input)).eq("id", logId));
 }
 
 export function deleteLog(supabase: SupabaseClient, logId: string) {

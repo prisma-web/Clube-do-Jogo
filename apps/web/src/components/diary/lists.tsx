@@ -150,7 +150,12 @@ function ListForm({
 
   return (
     <form id={formId} onSubmit={submit} className="space-y-5">
-      {error && <Notice tone="error">{error}</Notice>}
+      {error && (
+        // The form scrolls: bring the message into view wherever the person was.
+        <div ref={(node) => node?.scrollIntoView({ block: "nearest", behavior: "smooth" })}>
+          <Notice tone="error">{error}</Notice>
+        </div>
+      )}
       <TextField
         label="Título"
         value={title}
