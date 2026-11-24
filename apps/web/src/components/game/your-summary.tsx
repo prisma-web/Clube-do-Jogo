@@ -70,11 +70,8 @@ export function YourSummary({
         href={notesHref(game.id)}
         leading={<NotebookText aria-hidden className="size-5" />}
         title="Anotações"
-        trailing={
-          <span className="tabular min-w-[1ch]">
-            {notes === undefined ? "" : notes ? notes : "Escrever"}
-          </span>
-        }
+        // Only the count: a word here squeezed the title to "Anot…" in the desktop side column.
+        trailing={notes ? <span className="tabular">{notes}</span> : undefined}
       />
     </ListSection>
   );

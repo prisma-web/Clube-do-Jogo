@@ -116,15 +116,21 @@ export function GameHero({
             onError={() => setFailed(shot)}
           />
         ) : art ? (
-          <img
-            src={art}
-            alt=""
-            aria-hidden
-            decoding="async"
-            fetchPriority="high"
-            className="absolute inset-0 size-full scale-125 object-cover blur-[22px] saturate-[1.2] brightness-[0.8]"
-            onError={() => setFailed(art)}
-          />
+          <>
+            {/* A soft blur, not a heavy one: the art must still read as the game's art. A heavy blur over
+                a wide band looked like an image that never finished loading. The cover is cropped from its
+                upper part, where box art usually has the characters, and darkened for the buttons. */}
+            <img
+              src={art}
+              alt=""
+              aria-hidden
+              decoding="async"
+              fetchPriority="high"
+              className="absolute inset-0 size-full scale-[1.08] object-cover object-[50%_28%] blur-[5px] min-[900px]:blur-[9px] brightness-[0.62] saturate-[1.08]"
+              onError={() => setFailed(art)}
+            />
+            <div aria-hidden className="absolute inset-0 bg-[linear-gradient(to_bottom,rgb(0_0_0/0.35),transparent_40%)]" />
+          </>
         ) : null}
       </div>
       {(leading || trailing) && (
