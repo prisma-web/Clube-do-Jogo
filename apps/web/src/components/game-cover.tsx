@@ -21,6 +21,17 @@ type GameCoverProps = ImgHTMLAttributes<HTMLImageElement> & {
 type Source = ImgHTMLAttributes<HTMLImageElement>["src"];
 
 /**
+ * An eased fade for the mirrored edge slivers of wide art. The sliver is flipped (scaleY(-1)), so in
+ * its own box the art's edge is at the top for the sliver above the cover and at the bottom for the one
+ * below; the mask starts opaque there and thins out progressively.
+ */
+const EASED_FADE = "#000 0%, rgb(0 0 0 / 0.82) 14%, rgb(0 0 0 / 0.6) 32%, rgb(0 0 0 / 0.36) 52%, rgb(0 0 0 / 0.16) 72%, rgb(0 0 0 / 0.05) 88%, transparent 100%";
+function fade(below: boolean) {
+  const mask = `linear-gradient(${below ? "to top" : "to bottom"}, ${EASED_FADE})`;
+  return { maskImage: mask, WebkitMaskImage: mask };
+}
+
+/**
  * A game's cover in whatever frame the caller sizes with `className`.
  *
  * - Portrait art fills the frame as before.
@@ -120,7 +131,7 @@ export function GameCover({
       alt={alt}
       className={
         contained
-          ? "block h-auto w-full object-contain"
+          ? "relative z-[1] block h-auto w-full object-contain"
           : className
       }
       loading={props.loading || "lazy"}
@@ -138,9 +149,13 @@ export function GameCover({
   );
   if (!contained) return image;
   const art = { backgroundImage: `url("${String(src).replace(/"/g, "%22")}")`, backgroundSize: "100% auto" } as const;
-  // A sliver of the art's own edge, mirrored across it, softened and faded out: the cover continues
-  // for a few pixels and dissolves. CSS backgrounds of the image already loaded, so nothing new to fetch.
-  const sliver = "pointer-events-none absolute inset-x-0 h-3 -scale-y-100 blur-[1.5px] sm:h-4";
+  // The art's own edge, mirrored across it, keeps going for a while and dissolves into the blurred
+  // copy behind: a short, nearly sharp sliver right at the edge over a longer, softer and dimmer one,
+  // both faded on an eased curve so no band or hard line shows. They start 6px under the cover, which
+  // sits on top, so the soft rim a blur leaves at its own edge never shows as a seam. CSS backgrounds of the image already
+  // loaded, so nothing new to fetch.
+  const near = "pointer-events-none absolute inset-x-0 h-[calc(22%+6px)] -scale-y-100 blur-[1px]";
+  const far = "pointer-events-none absolute inset-x-0 h-[calc(75%+6px)] -scale-y-100 blur-[4px] brightness-[0.9]";
   return (
     <div
       data-cover="contained"
@@ -156,17 +171,11 @@ export function GameCover({
         className="pointer-events-none absolute inset-0 size-full scale-[1.35] object-cover blur-[12px] brightness-[0.62] saturate-[1.1]"
       />
       <span className="relative block w-full">
-        <span
-          aria-hidden="true"
-          className={`${sliver} bottom-full [mask-image:linear-gradient(to_bottom,#000,transparent)]`}
-          style={{ ...art, backgroundPosition: "50% 0%" }}
-        />
+        <span aria-hidden="true" className={`${far} bottom-[calc(100%-6px)]`} style={{ ...art, ...fade(false), backgroundPosition: "50% 0%" }} />
+        <span aria-hidden="true" className={`${near} bottom-[calc(100%-6px)]`} style={{ ...art, ...fade(false), backgroundPosition: "50% 0%" }} />
         {image}
-        <span
-          aria-hidden="true"
-          className={`${sliver} top-full [mask-image:linear-gradient(to_top,#000,transparent)]`}
-          style={{ ...art, backgroundPosition: "50% 100%" }}
-        />
+        <span aria-hidden="true" className={`${far} top-[calc(100%-6px)]`} style={{ ...art, ...fade(true), backgroundPosition: "50% 100%" }} />
+        <span aria-hidden="true" className={`${near} top-[calc(100%-6px)]`} style={{ ...art, ...fade(true), backgroundPosition: "50% 100%" }} />
       </span>
     </div>
   );
