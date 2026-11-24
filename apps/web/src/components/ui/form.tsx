@@ -21,7 +21,7 @@ export const TextArea = forwardRef<
         id={areaId}
         aria-describedby={hint ? `${areaId}-hint` : undefined}
         className={cn(
-          "block min-h-28 w-full resize-y rounded-[min(var(--r-field),1.25rem)] bg-fill-3 px-4 py-2.5 text-body text-label outline-none transition-shadow placeholder:text-label-3 focus-visible:shadow-[0_0_0_2px_var(--accent)]",
+          "block min-h-28 w-full resize-y rounded-[min(var(--r-field),1.25rem)] bg-fill-3 px-4 py-2.5 text-body text-label outline-none transition-shadow placeholder:text-label-3 focus-visible:shadow-[inset_0_0_0_2px_var(--accent)]",
           className,
         )}
         {...props}
@@ -119,7 +119,7 @@ export function RowNumber({
         value={Number.isFinite(value) ? value : ""}
         onChange={(event) => onChange(event.target.valueAsNumber)}
         onBlur={() => onChange(Math.min(max, Math.max(min, Math.round(Number.isFinite(value) ? value : min))))}
-        className="tabular h-9 w-16 rounded-field bg-fill-3 px-2 text-right text-body text-label outline-none transition-shadow [appearance:textfield] focus-visible:shadow-[0_0_0_2px_var(--accent)] disabled:opacity-50 [&::-webkit-inner-spin-button]:appearance-none"
+        className="tabular h-9 w-16 rounded-field bg-fill-3 px-2 text-right text-body text-label outline-none transition-shadow [appearance:textfield] focus-visible:shadow-[inset_0_0_0_2px_var(--accent)] disabled:opacity-50 [&::-webkit-inner-spin-button]:appearance-none"
       />
       {suffix}
     </span>
