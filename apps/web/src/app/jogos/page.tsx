@@ -4,7 +4,7 @@ import { useClub } from "@/components/club-provider";
 import { GameMarksProvider } from "@/components/game/game-wheel";
 import { CatalogPending } from "@/components/catalog-pending";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CalendarClock, CloudOff, Flame, Search, SlidersHorizontal, Sparkles, Star, X } from "lucide-react";
 import { shiftMonth } from "@/lib/utils";
 import type { DiscoverItem, DiscoverSource } from "@/lib/types";
@@ -164,7 +164,23 @@ export default function AllGamesPage() {
   const source =
     localCatalogPreview && savedSource === "rated" ? "popular" : savedSource;
   // The search lives in the URL (?q=), so Back from a game returns to the same results.
-  const urlSearch = useUrlParams().get("q") || "";
+  const params = useUrlParams();
+  const urlSearch = params.get("q") || "";
+  // Links from the Explorar tab's hold list: ?ordem= picks the order, ?buscar=1 focuses the search, ?filtros=1
+  // opens the filters. Each is applied once and leaves the URL.
+  const searchInput = useRef<HTMLInputElement>(null);
+  const linkOrder = params.get("ordem");
+  const linkSearch = params.get("buscar");
+  const linkFilters = params.get("filtros");
+  useEffect(() => {
+    if (!linkOrder && !linkSearch && !linkFilters) return;
+    queueMicrotask(() => {
+      if (sources.some((item) => item.value === linkOrder)) setSource(linkOrder as DiscoverSource);
+      if (linkFilters) setFiltersOpen(true);
+      if (linkSearch) searchInput.current?.focus();
+      replaceUrlParams({ ordem: null, buscar: null, filtros: null });
+    });
+  }, [linkFilters, linkOrder, linkSearch, setSource]);
   const [typedSearch, setDraftSearch] = useState<string | null>(null);
   const draftSearch = typedSearch ?? urlSearch;
   const search = useDebouncedValue(draftSearch.trim(), 350);
@@ -260,6 +276,7 @@ export default function AllGamesPage() {
       <div className="space-y-3">
         <div className="flex items-center gap-2">
           <SearchField
+            ref={searchInput}
             label="Buscar jogos"
             placeholder="Buscar jogos, gêneros ou plataformas"
             value={draftSearch}
@@ -318,7 +335,7 @@ export default function AllGamesPage() {
             loading
             fallback={
               <PosterGrid>
-                <PosterGridSkeleton titleLines={2} trailing />
+                <PosterGridSkeleton titleLines={2} trailing surface="card" />
               </PosterGrid>
             }
           />

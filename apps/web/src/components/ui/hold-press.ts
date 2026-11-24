@@ -51,11 +51,16 @@ export function vibrate(ms: number) {
   }
 }
 
-/** Swallows the click a touch synthesizes after a pick: one click, within a short window. */
-export function swallowNextClick() {
+/**
+ * Swallows the click a touch synthesizes after a pick: one click, within a short window and, when `at` is given,
+ * only near where the finger lifted (a quick tap on a menu row elsewhere is a real click).
+ */
+export function swallowNextClick(at?: { x: number; y: number }) {
   const handler = (event: Event) => {
     window.removeEventListener("click", handler, true);
     window.clearTimeout(timer);
+    const click = event as globalThis.MouseEvent;
+    if (at && Math.hypot(click.clientX - at.x, click.clientY - at.y) > 24) return;
     event.preventDefault();
     event.stopPropagation();
   };
@@ -240,7 +245,7 @@ export function useHoldPress(handlers: HoldHandlers, { key = "menu" }: HoldPress
       end();
       // A plain tap (or a swipe): the element's own click does what it always did.
       if (!p.open) return;
-      swallowNextClick();
+      swallowNextClick({ x: event.clientX, y: event.clientY });
       api.current.release(p.slid);
     },
     onPointerCancel(event: PointerEvent<HTMLElement>) {

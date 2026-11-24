@@ -41,7 +41,7 @@ import { Skeleton } from "./ui/skeleton";
 import { holdTriggerClass } from "./ui/hold-press";
 import { HoldListLayer } from "./ui/hold-list";
 import { HoldWheelLayer } from "./ui/hold-wheel";
-import { useTabMenus, useTabRetap } from "./tab-menus";
+import { useTabMenuSpecs, useTabMenus, useTabRetap } from "./tab-menus";
 
 // The Registrar / Lista sheets a game's quick menu opens: loaded after the shell, they are only needed after a hold.
 const GameSheetsLayer = dynamic(() => import("./game/game-wheel").then((module) => module.GameSheetsLayer), { ssr: false });
@@ -185,7 +185,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const badges = useNotificationBadges(accountId);
   const section = sectionOf(pathname);
   const links = useMemo(() => sectionLinks(lastClub), [lastClub]);
-  const tabMenus = useTabMenus(clubs, club || lastClub);
+  // Each section's shortcuts: held on a phone tab, right-clicked (or the menu key) on a sidebar item.
+  const menuSpecs = useTabMenuSpecs({ clubs, current: club || lastClub, userId: user?.id ?? null, unread: badges.total });
+  const tabMenus = useTabMenus(menuSpecs, "ArrowUp");
+  const sideMenus = useTabMenus(menuSpecs, "menu");
   const retap = useTabRetap();
   useModalCloseFallback();
 
@@ -436,10 +439,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   key={item.id}
                   href={item.href}
                   scroll={false}
+                  {...sideMenus[item.id]}
                   onClick={(event) => retap(event, item.href, active)}
+                  draggable={false}
+                  aria-keyshortcuts="Shift+F10"
                   aria-current={active ? "page" : undefined}
                   data-nav-active={active}
                   className={cn(
+                    holdTriggerClass,
                     "relative flex h-11 items-center gap-3 rounded-control px-2.5 text-subhead transition-colors hover:bg-fill-4",
                     active ? "font-semibold text-accent-text" : "text-label-2",
                   )}
@@ -511,8 +518,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {links.map((item) => {
             const active = section === item.id;
             const Icon = item.icon;
-            // Hold: the tab's shortcuts as a list (Clube → the clubs, Diário → Registrar and its sections).
-            const menu = item.id === "clube" || item.id === "diario" ? tabMenus[item.id] : null;
+            // Hold: the section's shortcuts as a list (components/tab-menus.tsx).
+            const menu = tabMenus[item.id];
             return (
               <NextLink
                 key={item.id}
@@ -520,11 +527,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 scroll={false}
                 {...menu}
                 onClick={(event) => retap(event, item.href, active)}
-                draggable={menu ? false : undefined}
-                aria-keyshortcuts={menu ? "ArrowUp" : undefined}
+                draggable={false}
+                aria-keyshortcuts="ArrowUp"
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  menu && holdTriggerClass,
+                  holdTriggerClass,
                   "relative z-10 flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-[max(0px,calc(var(--r-button)-4px))] text-[10px] font-medium leading-3 transition-colors",
                   active ? "text-accent-text" : "text-label-2",
                 )}

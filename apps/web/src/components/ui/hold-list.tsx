@@ -7,12 +7,12 @@
  * end row), so it works the same at a screen edge, where a wheel has no room to slide. A shortcut, never the only
  * way: the element's tap still does what it always did.
  *
- * - **Hold, slide, release** (touch): opens above the finger (above the tab bar for a tab), centred on it and
- *   clamped inside the screen; nothing is lit until the finger slides; release on a row picks it, release well
+ * - **Hold, slide, release** (touch): opens above the finger (above the tab bar for a tab), centred on it; only
+ *   when that would overflow does it move (sideways to stay inside, below when there is no room above); nothing is lit until the finger slides; release on a row picks it, release well
  *   away from the list cancels. A hold released without sliding leaves the list open as a menu (tap a row; tap
  *   outside to cancel). The press rules (scrolling never opens it) are `useHoldPress` (ui/hold-press.ts).
- * - **Right-click, the menu key / Shift+F10, a "…" button**: opens as a context menu at the pointer or under the
- *   element. Keys: ↑ ↓ Home End, Enter, 1–9, ← / Backspace (back a step), Esc.
+ * - **Right-click, the menu key / Shift+F10, a "…" button**: opens as a menu centred above the click or the
+ *   element, the same way. Keys: ↑ ↓ Home End, Enter, 1–9, ← / Backspace (back a step), Esc.
  * - **Short by design**: at most `MAX_ROWS` rows show (the finger never travels far); more rows scroll, and while
  *   dragging, holding the finger at the list's top or bottom edge scrolls it.
  * - **Steps**: a pick's `next(menu)` swaps the rows in place (the list keeps its spot) and adds a "Voltar" row on
@@ -39,24 +39,20 @@ const TITLE = 30;
 const PAD = 6;
 const WIDTH = 256;
 const MARGIN = 8;
-/** Between the finger (or the tab) and the list. */
-const GAP = 14;
+/** Between the press (finger, click, tab, button) and the list. */
+const GAP = 10;
 /** A finger this far above or below the list still lights its nearest end row; further away = none. */
 const SLOP_Y = 36;
 /** Dragging inside this band at the rows' top or bottom edge scrolls a long list. */
 const EDGE = 30;
 const BACK = "__back";
 
-type Placement = "above" | "menu";
-
 interface ListRequest {
   /** The steps: the last one shows. */
   stack: QuickMenu[];
   mode: "drag" | "tap";
-  /** What it opens from (viewport px; a point is a zero-size box). */
+  /** What it opens from (viewport px; a point is a zero-size box): the list is centred on it, above it. */
   anchor: { left: number; top: number; right: number; bottom: number };
-  /** `above`: centred above the anchor (a hold); `menu`: under it, like a context menu (flips when it must). */
-  placement: Placement;
   returnFocus?: HTMLElement | null;
   /** Opened from the keyboard: the first row is lit. */
   keyboard?: boolean;
@@ -80,24 +76,21 @@ function heightOf(rows: number) {
   return TITLE + Math.min(rows, MAX_ROWS) * ROW + 2 * PAD + (rows > MAX_ROWS ? ROW / 2 : 0);
 }
 
-/** Where the list goes, inside the screen. */
+/**
+ * Where the list goes: centred on the press (the finger, the click, the tab or button), opening upward. Only when
+ * that would leave the screen does it move: sideways just enough to stay inside, below the press when there is
+ * no room above.
+ */
 function boxOf(req: ListRequest, rows: number) {
   const vw = window.innerWidth;
   const vh = window.innerHeight;
   const width = Math.min(WIDTH, vw - 2 * MARGIN);
   const height = Math.min(heightOf(rows), vh - 2 * MARGIN);
   const { anchor } = req;
-  const clampX = (x: number) => Math.max(MARGIN, Math.min(vw - MARGIN - width, x));
-  if (req.placement === "above") {
-    const left = clampX((anchor.left + anchor.right) / 2 - width / 2);
-    const fitsAbove = anchor.top - GAP - height >= MARGIN;
-    const top = fitsAbove ? anchor.top - GAP - height : Math.min(vh - MARGIN - height, anchor.bottom + GAP);
-    return { left, top, width, height, origin: fitsAbove ? "bottom" : "top" };
-  }
-  const left = anchor.left + width <= vw - MARGIN ? anchor.left : clampX(anchor.right - width);
-  const fitsBelow = anchor.bottom + 4 + height <= vh - MARGIN;
-  const top = fitsBelow ? anchor.bottom + 4 : Math.max(MARGIN, anchor.top - 4 - height);
-  return { left: clampX(left), top, width, height, origin: fitsBelow ? "top" : "bottom" };
+  const left = Math.max(MARGIN, Math.min(vw - MARGIN - width, (anchor.left + anchor.right) / 2 - width / 2));
+  const fitsAbove = anchor.top - GAP - height >= MARGIN;
+  const top = fitsAbove ? anchor.top - GAP - height : Math.max(MARGIN, Math.min(vh - MARGIN - height, anchor.bottom + GAP));
+  return { left, top, width, height, origin: fitsAbove ? "bottom" : "top" };
 }
 
 // ───────────────────────── store ─────────────────────────
@@ -148,14 +141,13 @@ export const holdList = {
     finger = null;
     set({ req: { ...rest, stack: [menu] }, seq: state.seq + 1, hl: req.keyboard ? 0 : null, picked: false });
   },
-  /** Opens as a menu under an element (a "…" button) or at a point. */
+  /** Opens as a menu over an element (a "…" button) or at a point, centred on it. */
   openFrom(menu: QuickMenu, from: HTMLElement | { x: number; y: number }, options: { keyboard?: boolean } = {}) {
     const anchor =
       from instanceof HTMLElement ? from.getBoundingClientRect() : { left: from.x, right: from.x, top: from.y, bottom: from.y };
     holdList.open({
       menu,
       mode: "tap",
-      placement: "menu",
       anchor: { left: anchor.left, right: anchor.right, top: anchor.top, bottom: anchor.bottom },
       returnFocus: from instanceof HTMLElement ? from : null,
       keyboard: options.keyboard,
@@ -255,7 +247,6 @@ export function openListFor(
   holdList.open({
     menu,
     mode: via === "hold" ? "drag" : "tap",
-    placement: via === "hold" ? "above" : "menu",
     anchor: box,
     returnFocus: via === "hold" ? null : el,
     keyboard: via === "key",
