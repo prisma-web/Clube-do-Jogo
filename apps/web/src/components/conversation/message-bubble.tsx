@@ -135,7 +135,7 @@ export const MessageBubble = memo(function MessageBubble({
                   event.stopPropagation();
                   actions.onJump(message.parent!.id);
                 }}
-                className="mb-1.5 block w-full min-w-0 rounded-[8px] bg-fill-4 py-1 pl-2.5 pr-2 text-left shadow-[inset_3px_0_0_var(--accent)]"
+                className="mb-1.5 block w-full min-w-0 whitespace-normal rounded-[8px] bg-fill-4 py-1 pl-2.5 pr-2 text-left shadow-[inset_3px_0_0_var(--accent)]"
               >
                 <span className="block truncate text-footnote font-medium text-accent-text">
                   {message.parent.user_id === myId ? "Você" : message.parent.name}

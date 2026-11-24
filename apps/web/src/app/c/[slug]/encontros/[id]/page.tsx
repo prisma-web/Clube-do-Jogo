@@ -667,7 +667,7 @@ function Attendance({ detail, myId }: { detail: ClubMeetingDetail; myId: string 
     );
   if (!rows.length) return null;
   return (
-    <ListSection title="Presença" footer={closed ? undefined : countsLine(detail.counts)}>
+    <ListSection title="Presença">
       {rows.map(({ member, rsvp }) => (
         <li key={member.id} className="flex min-h-[3.25rem] items-center gap-3 px-4 py-2">
           <Avatar src={member.avatar_url} crop={member.avatar_crop} name={member.name} className="size-9 text-[11px]" />
