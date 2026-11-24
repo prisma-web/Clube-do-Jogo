@@ -946,7 +946,7 @@ function ScopedNotesChat({ game, snapshotMonth }: NotesChatProps) {
                                     return event.preventDefault();
                                   void remove(note.id);
                                 }}
-                                className="flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-control px-3 text-body text-sys-red outline-none data-[highlighted]:bg-fill-3"
+                                className="flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-control px-3 text-body tone-negative tone-text outline-none data-[highlighted]:bg-fill-3"
                               >
                                 Excluir
                                 <Trash2 className="size-[1.15em]" />

@@ -43,9 +43,9 @@ export function MenuItem({
   ...props
 }: React.ComponentProps<typeof DropdownMenu.Item> & { destructive?: boolean; icon?: React.ReactNode }) {
   return (
-    <DropdownMenu.Item className={cn(itemClass, destructive && "text-sys-red", className)} {...props}>
+    <DropdownMenu.Item className={cn(itemClass, destructive && "tone-negative tone-text", className)} {...props}>
       <span className="min-w-0 flex-1 truncate">{children}</span>
-      {icon && <span className={cn("shrink-0", destructive ? "text-sys-red" : "text-label-2")}>{icon}</span>}
+      {icon && <span className={cn("shrink-0", !destructive && "text-label-2")}>{icon}</span>}
     </DropdownMenu.Item>
   );
 }
