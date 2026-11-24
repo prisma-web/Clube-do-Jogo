@@ -109,6 +109,15 @@ html:root[data-theme='peaceful-island'] {
   --accent-text: #1a5a52;
 }
 
+/* Clube Neon: texto branco sobre o violeta do acento dá 4,2:1. Os controles preenchidos usam o mesmo violeta um
+   tom mais fundo (5,3:1; 4,7:1 no hover); o acento do tema não muda. */
+:root:is(:not([data-theme]), [data-theme='original']) .ui-button-filled {
+  background-color: color-mix(in oklab, var(--accent) 86%, var(--bg));
+}
+:root:is(:not([data-theme]), [data-theme='original']) .ui-button-filled:hover {
+  background-color: color-mix(in oklab, var(--accent) 94%, var(--bg));
+}
+
 /* ── 2. Ponte legada ── */
 
 /* Troca de tema: o fundo dissolve em vez de piscar. */
