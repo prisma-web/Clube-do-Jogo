@@ -44,7 +44,7 @@ export default function CyclePage() {
     if (open) router.replace(base);
   }, [base, open, router]);
 
-  if (open) return <div className="min-h-[70dvh]" />;
+  if (open) return <div className="min-h-[70svh]" />;
   if (!cycle || !game)
     return (
       <Page>

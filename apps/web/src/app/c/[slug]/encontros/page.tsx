@@ -98,7 +98,7 @@ export default function MeetingsPage() {
   return (
     <Page>
       <PageHeader title="Encontros" back={base} backLabel={club!.name} trailing={create} />
-      <div className="min-h-[50dvh]">
+      <div className="min-h-[50svh]">
         <QueryState
           query={meetings}
           skeleton={<MeetingsSkeleton />}

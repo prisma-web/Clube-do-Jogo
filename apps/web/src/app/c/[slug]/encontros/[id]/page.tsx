@@ -255,7 +255,7 @@ function MeetingContent({ detail, query }: { detail: ClubMeetingDetail; query: R
           placeholder="Mensagem sobre o encontro"
         />
       ) : (
-        <div className="min-h-[50dvh] space-y-6">
+        <div className="min-h-[50svh] space-y-6">
           {meeting.status === "proposed" && (
             <Notice
               tone="info"

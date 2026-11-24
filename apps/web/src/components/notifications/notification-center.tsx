@@ -176,7 +176,7 @@ export function NotificationCenter() {
           Marcar todas como lidas
         </Button>
       </div>
-      <div className="min-h-[50dvh]">
+      <div className="min-h-[50svh]">
         <QueryState
           query={query}
           skeleton={<NotificationsSkeleton />}

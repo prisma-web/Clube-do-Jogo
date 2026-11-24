@@ -317,7 +317,7 @@ export function Conversation({
         </div>
       )}
 
-      <div className="min-h-[45dvh]">
+      <div className="min-h-[45svh]">
         {!state ? (
           thread.status === "error" ? (
             <EmptyState

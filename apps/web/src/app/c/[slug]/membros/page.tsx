@@ -196,7 +196,7 @@ export default function Members() {
         }
       />
 
-      <div className="min-h-[40dvh] space-y-6">
+      <div className="min-h-[40svh] space-y-6">
         {query.status === "error" ? (
           <EmptyState
             icon={<CloudOff />}

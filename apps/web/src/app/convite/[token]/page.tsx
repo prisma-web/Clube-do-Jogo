@@ -86,7 +86,7 @@ export default function InvitePage({ params }: { params: Promise<{ token: string
 
   const blocked = preview ? inviteBlockText(preview) : null;
   return (
-    <main className="relative isolate flex min-h-dvh flex-col items-center justify-center overflow-hidden bg-bg px-5 py-[max(2rem,env(safe-area-inset-top))] text-label">
+    <main className="relative isolate flex min-h-svh flex-col items-center justify-center overflow-hidden bg-bg px-5 py-[max(2rem,env(safe-area-inset-top))] text-label">
       <div className="w-full max-w-sm">
         <div className="card min-h-[26rem] px-5 py-7">
           {preview ? (

@@ -9,7 +9,7 @@ import { DelayedSkeleton, Skeleton } from "@/components/ui/skeleton";
 /** Reserva a altura da tela do clube enquanto a lista de clubes chega (só na primeira visita da aba). */
 function ClubSkeleton() {
   return (
-    <div className="mx-auto min-h-[70dvh] w-full max-w-2xl space-y-6" aria-label="Abrindo clube">
+    <div className="mx-auto min-h-[70svh] w-full max-w-2xl space-y-6" aria-label="Abrindo clube">
       <Skeleton className="h-9 w-2/3" />
       <Skeleton className="h-64 w-full rounded-card" />
       <Skeleton className="h-11 w-full rounded-button" />

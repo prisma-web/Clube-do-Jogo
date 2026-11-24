@@ -333,7 +333,7 @@ export default function AllGamesPage() {
         )}
       </div>
 
-      <div className="min-h-[60dvh]">
+      <div className="min-h-[60svh]">
         {catalog.status === "error" && (catalog.isPlaceholder || !catalog.data) ? (
           <EmptyState
             icon={<CloudOff />}

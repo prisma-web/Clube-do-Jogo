@@ -122,7 +122,7 @@ export default function InvitesPage() {
           Peça a um administrador um convite, ou que libere convites de membros nas configurações.
         </Notice>
       )}
-      <div className="min-h-[40dvh]">
+      <div className="min-h-[40svh]">
         <QueryState
           query={invites}
           skeleton={<InvitesSkeleton />}

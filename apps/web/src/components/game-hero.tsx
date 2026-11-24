@@ -62,7 +62,7 @@ export function GameHero({
   if (stage === "playing" && trailer)
     return (
       <div className="game-hero -mx-4 -mt-3 bg-[rgb(0_0_0)] sm:-mx-8 min-[900px]:mx-0 min-[900px]:mt-0 min-[900px]:overflow-hidden min-[900px]:rounded-card">
-        <div className="mx-auto w-full max-w-[calc(52dvh*16/9)]">
+        <div className="mx-auto w-full max-w-[calc(52svh*16/9)]">
           <FloatingTrailer
             src={`${trailer}&autoplay=1`}
             title={`Trailer de ${title}`}
@@ -94,7 +94,7 @@ export function GameHero({
     <div className="game-hero relative -mx-4 -mt-3 sm:-mx-8 min-[900px]:mx-0 min-[900px]:mt-0">
       <div
         className={cn(
-          "relative isolate aspect-video max-h-[44dvh] w-full overflow-hidden min-[900px]:max-h-[46dvh] min-[900px]:rounded-t-card",
+          "relative isolate aspect-video max-h-[44svh] w-full overflow-hidden min-[900px]:max-h-[46svh] min-[900px]:rounded-t-card",
           "[mask-image:linear-gradient(to_bottom,#000_55%,transparent)]",
         )}
         style={

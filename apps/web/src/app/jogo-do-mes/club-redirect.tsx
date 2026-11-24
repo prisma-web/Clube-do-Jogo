@@ -22,5 +22,5 @@ export function ClubRedirect({ to }: { to: "jogo-do-mes" | "ranking" | "membros"
     else if (to === "jogo-do-mes") router.replace(legacyCyclePath(slug, new URLSearchParams(window.location.search)));
     else router.replace(`/c/${slug}/${to}`);
   }, [router, slug, to]);
-  return <div className="min-h-[60dvh]" role="status" aria-label="Abrindo o clube" />;
+  return <div className="min-h-[60svh]" role="status" aria-label="Abrindo o clube" />;
 }

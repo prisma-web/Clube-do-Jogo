@@ -823,7 +823,7 @@ export function RankingScreen() {
         </div>
       )}
 
-      <div className="min-h-[50dvh]">
+      <div className="min-h-[50svh]">
         {noCycleYet ? (
           <EmptyState
             icon={<Trophy />}

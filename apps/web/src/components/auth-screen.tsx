@@ -130,7 +130,7 @@ export function AuthScreen({ loading = false }: { loading?: boolean }) {
       <main
         role="status"
         aria-label="Abrindo o Clube do Jogo"
-        className="grid min-h-dvh place-items-center bg-bg"
+        className="grid min-h-svh place-items-center bg-bg"
       >
         <BrandMark className="ui-skeleton size-16 rounded-[22%]" />
       </main>

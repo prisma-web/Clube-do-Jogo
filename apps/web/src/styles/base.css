@@ -24,7 +24,7 @@
   }
   body {
     min-width: 280px;
-    min-height: 100dvh;
+    min-height: 100svh;
     overflow-x: clip;
     background: var(--bg);
     color: var(--label);

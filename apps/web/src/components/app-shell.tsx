@@ -296,7 +296,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   if (backgroundOnly && theme === "cosmic-campfire") {
     return (
-      <div className="theme-shell cosmic-background-only relative isolate min-h-dvh overflow-hidden">
+      <div className="theme-shell cosmic-background-only relative isolate min-h-svh overflow-hidden">
         <CosmicBackdrop />
         <CosmicAmbienceController />
         <CosmicInteractionSounds />
@@ -316,7 +316,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const clubSub = pathname.match(/^\/c\/[^/]+\/([^/]+)/)?.[1];
 
   return (
-    <div className="theme-shell relative isolate min-h-dvh text-label">
+    <div className="theme-shell relative isolate min-h-svh text-label">
       <CosmicBackdrop />
       <CosmicAmbienceController />
       <CosmicInteractionSounds />
@@ -488,7 +488,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </header>
 
       <main className="shell-main relative z-10 mx-auto w-full max-w-5xl px-4 pb-[calc(var(--tabbar-h)+env(safe-area-inset-bottom)+2rem)] pt-3 sm:px-8 min-[900px]:ml-[calc(var(--sidebar-w)+0.75rem)] min-[900px]:w-[calc(100%-var(--sidebar-w)-0.75rem)] min-[900px]:max-w-none min-[900px]:px-10 min-[900px]:pb-12 min-[900px]:pt-8 min-[1400px]:px-14">
-        {authLoading ? <div aria-busy="true" className="min-h-[70dvh]" /> : children}
+        {authLoading ? <div aria-busy="true" className="min-h-[70svh]" /> : children}
       </main>
 
       {SHOW_COSMIC_BACKGROUND_VIEW && theme === "cosmic-campfire" && (

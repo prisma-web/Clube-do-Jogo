@@ -35,7 +35,7 @@ export default function AtividadePage() {
           { value: "amigos", label: "Amigos" },
         ]}
       />
-      <div className="min-h-[60dvh]">{tab === "notificacoes" ? <NotificationCenter /> : <FriendActivity />}</div>
+      <div className="min-h-[60svh]">{tab === "notificacoes" ? <NotificationCenter /> : <FriendActivity />}</div>
     </div>
   );
 }
