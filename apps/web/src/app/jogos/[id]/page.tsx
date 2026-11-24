@@ -9,7 +9,6 @@ import {
   Crown,
   Ellipsis,
   Gamepad2,
-  Heart,
   ListPlus,
   NotebookPen,
   Share2,
@@ -39,7 +38,7 @@ import { GameCover } from "@/components/game-cover";
 import { RatingDisplay } from "@/components/rating-slider";
 import { GameHero, overMediaButton } from "@/components/game-hero";
 import { ClubGameAdminDialog, clubGameDialogId } from "@/components/club-game-admin-dialog";
-import { Button } from "@/components/ui/button";
+import { Button, buttonClass } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SectionHeader, useAppBack } from "@/components/ui/page";
 import { Menu, MenuContent, MenuItem, MenuLabel, MenuTrigger } from "@/components/ui/menu";
@@ -49,7 +48,7 @@ import { GameStatusMenu } from "@/components/diary/game-status-menu";
 import { LogDetailSheet } from "@/components/diary/log-detail-sheet";
 import { LogGameSheet } from "@/components/diary/log-game-sheet";
 import { personal, useDiary } from "@/components/diary/scope";
-import { heartColor } from "@/components/diary/stars";
+import { LikeButton, heartColor } from "@/components/ui/like";
 import { useDiaryActions } from "@/components/diary/use-diary-actions";
 import { AddToListSheet } from "@/components/game/add-to-list-sheet";
 import { ClubRelations } from "@/components/game/club-relations";
@@ -345,18 +344,19 @@ function GamePage() {
               Registrar
             </Button>
             <GameStatusMenu game={diaryGame} className="w-full min-w-0 min-[900px]:col-span-2" />
-            <Button
-              variant="gray"
+            <LikeButton
+              liked={favorite}
+              onLikedChange={(next) => void toggleFavorite(next)}
               aria-label={favorite ? "Remover dos favoritos" : "Adicionar aos favoritos"}
               title={favorite ? "Remover dos favoritos" : "Adicionar aos favoritos"}
-              aria-pressed={favorite}
               disabled={favoriteQuery.data === undefined && favoriteQuery.status !== "error"}
-              onClick={() => void toggleFavorite()}
-              className={cn("w-11 px-0 min-[900px]:w-auto min-[900px]:px-3", favorite && heartColor)}
+              className={buttonClass({
+                variant: "gray",
+                className: cn("w-11 px-0 min-[900px]:w-auto min-[900px]:px-3", favorite && heartColor),
+              })}
             >
-              <Heart aria-hidden className={cn("transition-transform duration-200", favorite && "scale-110 fill-current")} />
               <span className="hidden text-subhead min-[900px]:inline">Favorito</span>
-            </Button>
+            </LikeButton>
             <Button
               variant="gray"
               aria-label="Adicionar a uma lista"
