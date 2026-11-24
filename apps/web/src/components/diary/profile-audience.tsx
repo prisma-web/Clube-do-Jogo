@@ -39,7 +39,7 @@ export const AUDIENCES: ReadonlyArray<{ audience: ProfileAudience; label: string
   },
   {
     audience: { follower: false, member: true },
-    label: "Alguém dos seus clubes",
+    label: "Alguém do clube",
     hint: "Está num clube seu e não segue você: vê o que é público e, se você abriu, sua biblioteca.",
   },
   {
@@ -49,7 +49,7 @@ export const AUDIENCES: ReadonlyArray<{ audience: ProfileAudience; label: string
   },
   {
     audience: { follower: true, member: true },
-    label: "Um seguidor dos seus clubes",
+    label: "Seguidor do clube",
     hint: "Segue você e está num clube seu: vê tudo que não é privado.",
   },
 ];

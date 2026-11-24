@@ -40,18 +40,21 @@ export function ProfilePreviewBanner({
   const current = AUDIENCES.find((entry) => audienceCode(entry.audience) === audienceCode(audience)) ?? AUDIENCES[0];
   const closed = library.data === "private";
   return (
-    <div role="region" aria-label="Visualização como visitante" className="rounded-card bg-fill-3 px-4 py-3">
+    <div role="region" aria-label="Visualização como visitante" className="rounded-card bg-fill-3 px-3.5 py-3">
       <div className="flex min-h-11 items-center gap-2">
         <Eye aria-hidden className="size-4 shrink-0 text-label-2" />
-        <span className="shrink-0 text-subhead text-label-2">Vendo como</span>
+        <span className="min-w-0 truncate text-subhead text-label-2">
+          <span className="sm:hidden">Como</span>
+          <span className="max-sm:hidden">Vendo como</span>
+        </span>
         <Menu>
           <MenuTrigger asChild>
             <button
               type="button"
               aria-label={`Visitante: ${current.label}. Trocar`}
-              className="hit inline-flex min-h-9 min-w-0 items-center gap-1 rounded-button px-1.5 text-subhead font-semibold text-accent-text hover:bg-fill-4"
+              className="hit inline-flex min-h-9 shrink-0 items-center gap-1 whitespace-nowrap rounded-button px-1 text-subhead font-semibold text-accent-text hover:bg-fill-4"
             >
-              <span className="truncate">{current.label}</span>
+              <span>{current.label}</span>
               <ChevronDown aria-hidden className="size-4 shrink-0" />
             </button>
           </MenuTrigger>
@@ -72,7 +75,7 @@ export function ProfilePreviewBanner({
             })}
           </MenuContent>
         </Menu>
-        <button type="button" onClick={onLeave} className="hit ml-auto shrink-0 rounded-button px-2 text-subhead font-semibold text-accent-text">
+        <button type="button" onClick={onLeave} className="hit ml-auto shrink-0 rounded-button px-1 text-subhead font-semibold text-accent-text">
           Sair
         </button>
       </div>

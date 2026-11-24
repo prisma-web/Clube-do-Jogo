@@ -56,7 +56,8 @@ function Header({ profileId, title, person }: { profileId: string; title: string
             {person.id === userId ? "Você" : person.name}
           </PersonLink>
         ) : person === undefined ? (
-          <Skeleton className="inline-block h-4 w-32 align-middle" />
+          // Inside the header's <p>: a span, not the block Skeleton.
+          <span aria-hidden className="ui-skeleton inline-block h-4 w-32 rounded-control bg-fill-3 align-middle" />
         ) : null
       }
     />
