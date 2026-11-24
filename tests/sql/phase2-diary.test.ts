@@ -44,8 +44,10 @@ step('log visibility: public for everyone signed in, followers for followers, pr
   assert.deepEqual(await visibleLogs('H'), ['followers', 'public'], 'a follower also sees followers-only');
   assert.equal(await call('unfollow_user($1)', [w.U.H]), false);
   assert.deepEqual(await visibleLogs('H'), ['public']);
+  // Signed out (20261130060000_public_profiles.sql): the public log only, and no write.
   await as(null);
-  assert.match((await attempt('SELECT 1 FROM game_logs')).error?.message || '', /permission denied/);
+  assert.deepEqual(await visibleLogs('H'), ['public'], 'without a session: public only');
+  assert.match((await attempt("INSERT INTO game_logs(user_id, game_id, visibility) VALUES ($1, $2, 'public')", [w.U.H, G0])).error?.message || '', /permission denied/);
   // Writes: only as yourself, only your own rows.
   await as('C');
   assert.match((await attempt("INSERT INTO game_logs(user_id, game_id, visibility) VALUES ($1, $2, 'public')", [w.U.H, G0])).error?.message || '', /row-level security/);
@@ -73,21 +75,16 @@ step('log limits: half-star rating 1-10, review 5,000, no future dates', async (
 step('follows: only towards a visible profile, never yourself, removed by a block', async () => {
   await as('C');
   assert.equal(await failure('follow_user($1)', [w.U.C]), 'follow_invalid');
-  assert.equal(await failure('follow_user($1)', [w.U.F]), 'follow_not_allowed', 'F shares no club and has nothing public');
-  assert.equal(await failure('follow_user($1)', [w.id(999)]), 'follow_not_allowed', 'unknown id: same answer, nothing to enumerate');
+  assert.equal(await failure('follow_user($1)', [w.id(999)]), 'follow_not_allowed', 'unknown id');
   assert.equal(await call('follow_user($1)', [w.U.D]), true, 'a club co-member');
   assert.equal(await call('follow_user($1)', [w.U.D]), true, 'idempotent');
   assert.deepEqual(await rows('SELECT follower_id, followee_id FROM user_follows'), [{ follower_id: w.U.C, followee_id: w.U.D }]);
   await as('B');
   assert.deepEqual(await rows('SELECT 1 FROM user_follows'), [], 'the follow graph of others is not readable');
   assert.match((await attempt('INSERT INTO user_follows(follower_id, followee_id) VALUES ($1, $2)', [w.U.B, w.U.F])).error?.message || '', /permission denied/);
-  // F follows back once C is visible to F (C now follows... no: F sees C only if C has public content).
+  // Profiles are public (20261130060000_public_profiles.sql): anyone can follow anyone not blocked.
   await as('F');
-  assert.equal(await failure('follow_user($1)', [w.U.C]), 'follow_not_allowed');
-  await as('C');
-  await log(G0, 'public');
-  await as('F');
-  assert.equal(await call('follow_user($1)', [w.U.C]), true, 'an author with public content can be followed');
+  assert.equal(await call('follow_user($1)', [w.U.C]), true, 'no club in common, nothing public: still followable');
   await as('C');
   assert.equal(await call('follow_user($1)', [w.U.F]), true, 'and a follower can be followed back');
   assert.equal(await call('remove_follower($1)', [w.U.F]), true);
@@ -343,9 +340,14 @@ step('profile_stats: numbers over what the viewer may see', async () => {
   await db.query('SELECT follow_user($1)', [w.U.D]);
   const follower = await call<Record<string, any>>('profile_stats($1)', [w.U.D]);
   assert.deepEqual([follower.is_following, follower.follows_me, follower.logs, Number(follower.average_rating), follower.followers, follower.following], [true, false, 2, 7, 1, 0]);
-  await as('F');
-  assert.deepEqual(await call('profile_stats($1)', [w.U.G]), { user_id: w.U.G, visible: false }, 'no shared club, no follow, nothing public');
-  assert.equal(await call('follow_counts($1)', [w.U.G]), null);
+  // Public profiles: numbers for anyone, signed in or not, over the public rows only.
+  for (const reader of ['F', null] as const) {
+    await as(reader);
+    const anyone = await call<Record<string, any>>('profile_stats($1)', [w.U.D]);
+    assert.deepEqual([anyone.visible, anyone.logs, anyone.finished, anyone.lists, anyone.followers], [true, 1, 1, 1, 1], `${reader ?? 'anon'}: public only`);
+  }
+  assert.deepEqual(await call('profile_stats($1)', [w.id(999)]), { user_id: w.id(999), visible: false }, 'unknown id');
+  assert.equal(await call('follow_counts($1)', [w.id(999)]), null);
 });
 
 step('limits: 100 lists per account, 500 games per list', async () => {

@@ -96,7 +96,9 @@ step('visibility: members of the club see a custom game, nobody else does; catal
   for (const key of ['E', 'F', 'G', 'H'] as const) assert.equal(await visible(key, game.id), false, key);
   for (const key of ['A', 'E', 'F', 'H'] as const) assert.equal(await visible(key, G0), true, `catalog for ${key}`);
   await as(null);
-  assert.match(String((await attempt('SELECT 1 FROM games WHERE id = $1', [game.id])).error?.message), /permission denied/, 'anon reads no games at all');
+  // Signed out reads the catalog (20261130060000_public_profiles.sql), never a club custom game.
+  assert.deepEqual((await attempt('SELECT 1 FROM games WHERE id = $1', [game.id])).rows, [], 'anon reads no custom game');
+  assert.equal((await attempt('SELECT 1 FROM games WHERE id = $1', [G0])).rows.length, 1, 'anon reads the catalog');
   await asRoot();
   await db.query('UPDATE clubs SET archived_at = now() WHERE id = $1', [w.CLUB]);
   assert.equal(await visible('C', game.id), false, 'an archived club hides its games');

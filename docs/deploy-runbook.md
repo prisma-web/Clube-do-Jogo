@@ -88,6 +88,30 @@ Passos:
     (seguidores/seguindo de um perfil, nomeando só quem o leitor pode ver). Sem ela o perfil abre
     normalmente, mas a prévia de visitante e as páginas de seguidores mostram erro: aplique antes de
     publicar o web.
+  - `20261130060000_public_profiles.sql`: **perfis públicos** (decisão de produto de 24/11/2026). Só
+    políticas e grants novos e funções substituídas; nenhum dado alterado. **O que passa a ficar visível
+    em produção:**
+    - `profiles`: nome, avatar, recorte do avatar, bio e data de criação de **toda conta**, para
+      qualquer pessoa (logada ou não) que tenha o id da conta, via `public_profile(id)`. Hoje só
+      membros de um clube em comum veem. A tabela continua fechada (sem política para `anon` nem
+      leitura ampla), então as contas não podem ser listadas; e-mail e cargos continuam privados.
+    - `games`: jogos do catálogo (`custom_club_id IS NULL`) legíveis sem login, só colunas de
+      catálogo (não `winner_month`). Jogos personalizados de clube continuam só para membros.
+    - `favorite_games`: só as linhas com `position` (destaques) ou escolhidas para o fundo. Posições e
+      fundo são da fase 2/4 (ainda não em produção), então nenhum favorito existente fica visível;
+      favoritos comuns seguem a regra da biblioteca.
+    - `game_logs`, `game_lists`, `game_list_items`, `user_follows` e `profiles.backdrop_*` são novos
+      (fase 2/4): registros e listas públicos (e os itens de listas públicas) ficam legíveis sem login;
+      seguidores/seguindo são públicos (`profile_follows`).
+    - Sem mudança: biblioteca (`backlogs`, `game_progress`, `completed_games`, `user_platforms`,
+      `game_statuses`), todas as tabelas de clube, `user_roles`, `account_preferences`, e-mail.
+    Também: `can_view_profile` vira "a conta existe" (qualquer um pode seguir quem não bloqueou),
+    `profile_stats`/`follow_counts`/`profile_follows` aceitam chamada sem login, e a prévia de
+    visitante perde a dimensão de clube (`profile_preview_*` com um argumento; as versões de dois
+    argumentos de `20261130030000` são removidas, nunca foram usadas em produção). Confira depois:
+    `select policyname from pg_policies where policyname in ('favorites_read_profile',
+    'logs_read_anon', 'lists_read_anon', 'list_items_read_anon', 'games_read_catalog_anon')` devolve as
+    cinco. Aplique antes de publicar o web desta versão.
 - [ ] Leia cada migração pendente procurando `DROP`, `TRUNCATE`, `DELETE`, `ALTER ... TYPE` e
       `SET NOT NULL`. Todas foram escritas para ser aditivas e idempotentes, com backfill para o
       clube legado `00000000-0000-4000-8000-000000000001`, que recebe todos os dados anteriores ao
