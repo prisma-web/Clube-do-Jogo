@@ -3,6 +3,7 @@ import { useApp } from '@/state/app-provider';
 import { RewardsGate } from '@/features/rewards';
 import { ProductUpdateGate } from '@/features/product-updates';
 import { GameActionsProvider } from '@/features/diary/GameActions';
+import { AppUpdateGate } from '@/features/app-update';
 import { useNativeTheme } from '@/theme';
 import { APP_STACK_ANCHOR } from '@/lib/nav-intent';
 
@@ -38,6 +39,7 @@ export default function AppGroupLayout() {
       </Stack>
       <RewardsGate key={userId ?? 'anonymous'} />
       <ProductUpdateGate key={`product-update-${userId ?? 'anonymous'}`} />
+      <AppUpdateGate />
     </GameActionsProvider>
   );
 }

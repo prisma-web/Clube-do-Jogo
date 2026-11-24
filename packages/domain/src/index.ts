@@ -12,6 +12,8 @@ export * from './cover-tone';
 export * from './backdrop-tones';
 export * from './avatar';
 export * from './product-updates';
+export * from './goty';
+export * from './goty-data-2026';
 export { DEFAULT_THEME, getSelectableThemes, isThemeId, legacyThemeAliases, resolveTheme, themes, THEME_STORAGE_KEY } from './themes';
 export type { ThemeAvailability, ThemeDefinition, ThemeId } from './themes';
 export { isRewardEligibility, themeIdFromReward, unlockedThemeIds } from './rewards';
