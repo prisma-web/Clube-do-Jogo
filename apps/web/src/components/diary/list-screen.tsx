@@ -298,7 +298,8 @@ function Detail({ detail }: { detail: ListDetail }) {
       )}
 
       <Sheet open={adding} onOpenChange={setAdding} title="Adicionar à lista" description={list.title}>
-        <GamePicker taken={taken} onPick={(game) => void actions.addListItem(list, game)} />
+        {/* The sheet stays open to add several games; the row itself confirms ("Já está"), so no toast covers the results. */}
+        <GamePicker taken={taken} onPick={(game) => void actions.addListItem(list, game, { quiet: true })} />
       </Sheet>
       <ListEditorSheet open={editing} onOpenChange={setEditing} list={list} />
       <NoteSheet entry={noteFor} onClose={() => setNoteFor(null)} onSave={(entry, note) => void actions.setListItemNote(list, entry, note)} />

@@ -84,12 +84,13 @@ function ActivityCard({ item, viewerId }: { item: FriendActivityItem; viewerId: 
               {log.status_after && <span className="text-footnote text-label-2">{GAME_STATUS_LABELS[log.status_after]}</span>}
               {log.platform && <span className="truncate text-footnote text-label-2">{log.platform}</span>}
             </span>
-            {log.review && <ReviewText text={log.review} masked={log.spoiler && item.user.id !== viewerId} clamp className="mt-2" />}
           </div>
           <Link href={gameHref(game.id)} aria-hidden tabIndex={-1} className="shrink-0 self-start">
             <Poster src={game.image_url} title={game.title} thumb className="w-14" />
           </Link>
         </div>
+        {/* Under the cover, on the full width of the card: room for the text and for the spoiler mask. */}
+        {log.review && <ReviewText text={log.review} masked={log.spoiler && item.user.id !== viewerId} clamp className="mt-2.5" />}
       </div>
     </li>
   );

@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Gamepad2, Pencil, RotateCcw, Trash2 } from "lucide-react";
 import { GAME_STATUS_LABELS, formatStarsNumber } from "@clube-do-jogo/domain";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Poster } from "@/components/ui/poster";
 import { Sheet } from "@/components/ui/sheet";
+import { useToast } from "@/components/ui/toast";
 import { formatDay, type DiaryEntry } from "@/lib/diary";
 import { LogGameSheet } from "./log-game-sheet";
 import { ReviewText, VisibilityTag, gameHref } from "./parts";
@@ -31,7 +32,13 @@ export const LogDetailSheet = personal(function LogDetailSheet({
 }) {
   const { userId } = useDiary();
   const actions = useDiaryActions();
+  const { dismiss } = useToast();
   const [editing, setEditing] = useState<DiaryEntry | null>(null);
+  // A toast still on screen (e.g. "Registrado · Desfazer") would sit over this sheet's actions on the phone.
+  const openId = entry?.id;
+  useEffect(() => {
+    if (openId) dismiss();
+  }, [dismiss, openId]);
   // Keeps the last entry on screen while the sheet animates out.
   const [last, setLast] = useState(entry);
   if (entry && entry !== last) setLast(entry);
