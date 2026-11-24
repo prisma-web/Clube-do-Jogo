@@ -88,8 +88,6 @@ export async function proxy(request: NextRequest) {
           },
         },
       });
-  if (["/ranking", "/jogo-do-mes", "/admin"].includes(path))
-    return NextResponse.redirect(new URL("/clubes", request.url));
   if (
     !["GET", "HEAD", "OPTIONS"].includes(request.method) &&
     path !== "/api/billing/webhook"

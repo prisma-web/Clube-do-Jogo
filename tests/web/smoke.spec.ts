@@ -28,11 +28,10 @@ test('opens the demo club and its ranking', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Votação', exact: true })).toBeVisible();
 });
 
-test('legacy top-level club routes leave the old screens', async ({ page }) => {
-  // The proxy sends hard navigations to the club list; in-app navigations go to the current club.
+test('legacy top-level club routes open the current club', async ({ page }) => {
+  // The client redirect sends them to the last club used (or the first one); without a club, to /clubes.
   await page.goto('/jogo-do-mes');
-  await expect(page).toHaveURL(/\/clubes$/);
-  await expect(page.getByRole('heading', { name: 'Clubes', exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/\/c\/clube-do-jogo\/jogo-do-mes$/);
   await page.goto('/ranking');
-  await expect(page).toHaveURL(/\/clubes$/);
+  await expect(page).toHaveURL(/\/c\/clube-do-jogo\/ranking$/);
 });
