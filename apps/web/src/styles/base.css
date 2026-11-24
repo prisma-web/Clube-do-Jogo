@@ -91,13 +91,11 @@
   }
 }
 
-/* Feedback de pressão: só no toque o controle encolhe (o mouse só muda o realce). O realce só aparece com o dedo
-   parado (como as células do iOS), então um toque rápido nunca pisca. */
-@media (pointer: coarse) {
-  :where(button:not(:disabled), a[href], [role="button"]:not([aria-disabled="true"])):active {
-    transform: scale(0.97);
-  }
-}
+/* Feedback de pressão: só no toque, e só controles compactos encolhem, pela variante `press:` com transição (Button,
+   IconButton, Chip, capas). Não há regra global de encolher: no Android o `:active` entra assim que o dedo encosta,
+   também quando o dedo vai rolar, e uma linha de lista ou um cartão largo que encolhe sem transição faz a tela
+   parecer pular a cada toque. Linhas só realçam. O realce só aparece com o dedo parado (como as células do iOS),
+   então um toque rápido nunca pisca. */
 :active {
   transition-delay: 100ms;
 }
