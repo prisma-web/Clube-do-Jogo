@@ -15,6 +15,13 @@ const TONES = {
 } as const;
 
 /**
+ * Ink for text over a tone tint: the label color with a share of the tone. Light themes take less of the
+ * tone (system colors are too light to read on paper), dark themes more; both stay AA at caption size.
+ */
+const TONE_INK =
+  "light-dark(color-mix(in srgb, var(--tone) 22%, var(--label)), color-mix(in srgb, var(--tone) 52%, var(--label)))";
+
+/**
  * A small state label. The text is the label ink tinted with the tone (never the raw system color), so it
  * stays AA on cards in every theme; the state is always written out, the color only supports it.
  */
@@ -29,10 +36,10 @@ export function Pill({
 }) {
   return (
     <span
-      style={{ "--tone": TONES[tone] } as React.CSSProperties}
+      style={{ "--tone": TONES[tone], color: TONE_INK } as React.CSSProperties}
       className={cn(
         "inline-flex h-6 shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-caption font-semibold [&_svg]:size-3.5",
-        "bg-[color-mix(in_srgb,var(--tone)_18%,transparent)] text-[color-mix(in_srgb,var(--tone)_52%,var(--label))]",
+        "bg-[color-mix(in_srgb,var(--tone)_18%,transparent)]",
         className,
       )}
     >
@@ -140,12 +147,14 @@ export function RsvpButtons({
             disabled={disabled}
             aria-pressed={selected}
             onClick={() => onChange(status)}
-            style={{ "--tone": TONES[RSVP_TONE[status]] } as React.CSSProperties}
+            style={
+              { "--tone": TONES[RSVP_TONE[status]], ...(selected ? { color: TONE_INK } : null) } as React.CSSProperties
+            }
             className={cn(
               "inline-flex min-w-0 flex-auto items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2.5 font-medium transition-[background-color,color,transform] duration-150 press:scale-[0.96] disabled:pointer-events-none disabled:opacity-40 [&_svg]:size-4 [&_svg]:shrink-0",
               size === "sm" ? "h-11 text-subhead" : "h-12 text-body",
               selected
-                ? "bg-[color-mix(in_srgb,var(--tone)_24%,transparent)] font-semibold text-[color-mix(in_srgb,var(--tone)_52%,var(--label))] shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--tone)_60%,transparent)]"
+                ? "bg-[color-mix(in_srgb,var(--tone)_24%,transparent)] font-semibold shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--tone)_60%,transparent)]"
                 : "bg-fill-3 text-label hover:bg-fill-2",
             )}
           >

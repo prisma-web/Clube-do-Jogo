@@ -142,7 +142,7 @@ export const MessageBubble = memo(function MessageBubble({
                 <span className="block truncate text-footnote font-medium text-accent-text">
                   {message.parent.user_id === myId ? "Você" : message.parent.name}
                 </span>
-                <span className="line-clamp-2 text-footnote text-label-2 [overflow-wrap:anywhere]">
+                <span className="line-clamp-2 text-footnote text-label [overflow-wrap:anywhere]">
                   {message.parent.deleted ? "Mensagem apagada" : message.parent.preview}
                 </span>
               </a>
