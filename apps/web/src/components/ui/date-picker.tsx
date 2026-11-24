@@ -290,7 +290,7 @@ export function DatePicker({
           disabled={disabled}
           aria-label={`${label}: ${value ? longFormat.format(fromISODate(value)!) : "escolher data"}`}
           className={cn(
-            "tabular inline-flex items-center gap-2 rounded-field bg-fill-3 text-body text-label outline-none transition-[background-color,box-shadow] hover:bg-fill-2 focus-visible:shadow-[0_0_0_2px_var(--accent)] disabled:opacity-50 aria-expanded:bg-fill-2",
+            "tabular inline-flex items-center gap-2 rounded-field bg-fill-3 text-body text-label outline-none transition-[background-color,box-shadow] hover:bg-fill-2 focus-visible:shadow-[inset_0_0_0_2px_var(--accent)] disabled:opacity-50 aria-expanded:bg-fill-2",
             variant === "row" ? "h-9 px-3" : "h-11 w-full px-4 text-left",
             className,
           )}
@@ -385,7 +385,7 @@ export function DateTimeField({
   }, [composed, day, min, minutes, required, time]);
 
   const hintId = hint ? `${baseId}-hint` : undefined;
-  const control = "h-11 rounded-field bg-fill-3 text-body text-label outline-none transition-[background-color,box-shadow] focus-visible:shadow-[0_0_0_2px_var(--accent)]";
+  const control = "h-11 rounded-field bg-fill-3 text-body text-label outline-none transition-[background-color,box-shadow] focus-visible:shadow-[inset_0_0_0_2px_var(--accent)]";
   return (
     <div className="min-w-0">
       <p id={`${baseId}-label`} className="mb-1.5 block px-4 text-footnote font-medium text-label-2">
