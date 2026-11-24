@@ -21,13 +21,13 @@ type GameCoverProps = ImgHTMLAttributes<HTMLImageElement> & {
 type Source = ImgHTMLAttributes<HTMLImageElement>["src"];
 
 /**
- * An eased fade for the mirrored edge slivers of wide art. The sliver is flipped (scaleY(-1)), so in
- * its own box the art's edge is at the top for the sliver above the cover and at the bottom for the one
- * below; the mask starts opaque there and thins out progressively.
+ * Wide art stands on a polished surface: mirrored copies below (the floor) and above (the glass),
+ * each fading away from the cover on an eased curve. A flipped box keeps the art's edge on its own
+ * side next to the cover; the mask (drawn before the flip) is strongest on that side.
  */
-const EASED_FADE = "#000 0%, rgb(0 0 0 / 0.82) 14%, rgb(0 0 0 / 0.6) 32%, rgb(0 0 0 / 0.36) 52%, rgb(0 0 0 / 0.16) 72%, rgb(0 0 0 / 0.05) 88%, transparent 100%";
-function fade(below: boolean) {
-  const mask = `linear-gradient(${below ? "to top" : "to bottom"}, ${EASED_FADE})`;
+function reflection(strength: number, reach: number, floor: boolean) {
+  const a = (k: number) => `rgb(0 0 0 / ${(strength * k).toFixed(3)})`;
+  const mask = `linear-gradient(${floor ? "to top" : "to bottom"}, ${a(1)} 0%, ${a(0.62)} ${reach * 0.22}%, ${a(0.32)} ${reach * 0.5}%, ${a(0.1)} ${reach * 0.78}%, transparent ${reach}%)`;
   return { maskImage: mask, WebkitMaskImage: mask };
 }
 
@@ -35,9 +35,10 @@ function fade(below: boolean) {
  * A game's cover in whatever frame the caller sizes with `className`.
  *
  * - Portrait art fills the frame as before.
- * - Landscape or square art is shown whole and sharp, never masked or blurred. Behind it sits an
- *   enlarged, blurred and dimmed copy; right at its top and bottom edges a short mirrored sliver
- *   of the art dissolves into that copy, so the cover seems to continue for a moment and fade.
+ * - Landscape or square art is shown whole and sharp, standing on a polished surface: its reflection
+ *   below (and a fainter one above, like glass) loses focus and fades with distance, over a dark
+ *   glossy slot in the theme's surface color. A contact shadow and lit edges make it read as a box
+ *   standing on glass.
  * - A paired release ("Ruby and Sapphire") is a pack of slanted edition covers.
  * - No source, or a failed download, shows the titled placeholder.
  */
@@ -149,33 +150,58 @@ export function GameCover({
   );
   if (!contained) return image;
   const art = { backgroundImage: `url("${String(src).replace(/"/g, "%22")}")`, backgroundSize: "100% auto" } as const;
-  // The art's own edge, mirrored across it, keeps going for a while and dissolves into the blurred
-  // copy behind: a short, nearly sharp sliver right at the edge over a longer, softer and dimmer one,
-  // both faded on an eased curve so no band or hard line shows. They start 6px under the cover, which
-  // sits on top, so the soft rim a blur leaves at its own edge never shows as a seam. CSS backgrounds of the image already
-  // loaded, so nothing new to fetch.
-  const near = "pointer-events-none absolute inset-x-0 h-[calc(22%+6px)] -scale-y-100 blur-[1px]";
-  const far = "pointer-events-none absolute inset-x-0 h-[calc(75%+6px)] -scale-y-100 blur-[4px] brightness-[0.9]";
+  // Flipped copies of the art (CSS backgrounds of the image already loaded: nothing new to fetch).
+  // Below, the floor: a crisp reflection near the cover over a softer one that reaches further, so
+  // focus falls off with distance. Above, a fainter one, like glass. Slightly cooler and dimmer than
+  // the art, as reflections are.
+  const copy = "pointer-events-none absolute inset-x-0 h-full -scale-y-100 saturate-[0.7] brightness-[0.85]";
   return (
     <div
       data-cover="contained"
-      className={`relative isolate flex items-center justify-center overflow-hidden bg-bg-3 ${className || ""}`}
-      style={style}
+      className={`relative isolate flex items-center justify-center overflow-hidden ${className || ""}`}
+      style={{
+        background:
+          "radial-gradient(120% 60% at 50% 50%, color-mix(in srgb, var(--bg-3) 70%, rgb(255 255 255 / 0.06)), color-mix(in srgb, var(--bg-3) 55%, rgb(0 0 0)) 100%)",
+        ...style,
+      }}
     >
+      {/* A breath of the art's own color in the slot, so very wide art doesn't float in a void. */}
       <img
-        src={src}
-        alt=""
-        aria-hidden="true"
-        loading={props.loading || "lazy"}
-        decoding="async"
-        className="pointer-events-none absolute inset-0 size-full scale-[1.35] object-cover blur-[12px] brightness-[0.62] saturate-[1.1]"
-      />
+          src={src}
+          alt=""
+          aria-hidden="true"
+          loading={props.loading || "lazy"}
+          decoding="async"
+          className="pointer-events-none absolute inset-0 size-full scale-[1.35] object-cover opacity-20 blur-[16px]"
+        />
       <span className="relative block w-full">
-        <span aria-hidden="true" className={`${far} bottom-[calc(100%-6px)]`} style={{ ...art, ...fade(false), backgroundPosition: "50% 0%" }} />
-        <span aria-hidden="true" className={`${near} bottom-[calc(100%-6px)]`} style={{ ...art, ...fade(false), backgroundPosition: "50% 0%" }} />
+        <span
+          aria-hidden="true"
+          className={`${copy} bottom-full blur-[2.5px]`}
+          style={{ ...art, ...reflection(0.32, 70, false), backgroundPosition: "50% 0%" }}
+        />
         {image}
-        <span aria-hidden="true" className={`${far} top-[calc(100%-6px)]`} style={{ ...art, ...fade(true), backgroundPosition: "50% 100%" }} />
-        <span aria-hidden="true" className={`${near} top-[calc(100%-6px)]`} style={{ ...art, ...fade(true), backgroundPosition: "50% 100%" }} />
+        <span
+          aria-hidden="true"
+          className={`${copy} top-[calc(100%+2px)] blur-[5px]`}
+          style={{ ...art, ...reflection(0.42, 95, true), backgroundPosition: "50% 100%" }}
+        />
+        <span
+          aria-hidden="true"
+          className={`${copy} top-[calc(100%+2px)] blur-[0.6px]`}
+          style={{ ...art, ...reflection(0.6, 40, true), backgroundPosition: "50% 100%" }}
+        />
+        {/* Where the box meets the glass: a tight contact shadow under its edge over a wider, softer
+            occlusion spreading on the floor, so the reflection starts just below a dark seam. */}
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-[-4%] top-full z-[1] h-[22%] bg-[radial-gradient(50%_22%_at_50%_0%,rgb(0_0_0/0.6),transparent),radial-gradient(56%_100%_at_50%_0%,rgb(0_0_0/0.32),transparent)]"
+        />
+        {/* The box's own edges: a light top edge, faint side shades, a darker foot. */}
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-[2] shadow-[inset_0_1px_0_rgb(255_255_255/0.4),inset_1px_0_0_rgb(255_255_255/0.1),inset_-1px_0_0_rgb(0_0_0/0.28),inset_0_-1px_0_rgb(0_0_0/0.35)] bg-[linear-gradient(to_bottom,rgb(255_255_255/0.08),transparent_18%)]"
+        />
       </span>
     </div>
   );
