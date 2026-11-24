@@ -420,7 +420,7 @@ export default function AllGamesPage() {
       </div>
 
       <div className="min-h-[60dvh]">
-        {catalog.status === "error" && !catalog.data ? (
+        {catalog.status === "error" && (catalog.isPlaceholder || !catalog.data) ? (
           <EmptyState
             icon={<CloudOff />}
             title="Não foi possível carregar os jogos"
@@ -431,7 +431,8 @@ export default function AllGamesPage() {
               </Button>
             }
           />
-        ) : catalog.data === undefined ? (
+        ) : catalog.data === undefined || (catalog.isPlaceholder && !items.length) ? (
+          // Sem resposta ainda (ou só o "vazio" da busca anterior): carregando, nunca "nenhum jogo".
           <DelayedSkeleton
             loading
             fallback={
