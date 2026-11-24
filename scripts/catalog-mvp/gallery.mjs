@@ -15,7 +15,9 @@ const platformKey = (s) => {
     "super nintendo": "snes", "mega drive": "genesis", "genesis mega drive": "genesis",
     "playstation portable": "psp" })[key] || key;
 };
-const titleKey = (s) => normalize(s).replace(/ \d{4}$/, "");
+// Only a parenthesized year is a disambiguator ("Resident Evil 2 (2019)"). A bare trailing
+// year is part of the name: "Pro Evolution Soccer 2013" is not "Pro Evolution Soccer 2012".
+const titleKey = (s) => normalize(String(s || "").replace(/\s*\(\d{4}\)\s*$/, ""));
 
 function exactTitle(game, title) {
   const explicitYear = /\((\d{4})\)\s*$/.exec(String(title || ""))?.[1];

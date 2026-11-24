@@ -19,17 +19,22 @@ export async function applyStaged(dir, { execute = false, ids } = {}) {
     const trailers = (await readJson(resolve(dir, STAGED_TRAILERS), { games: {} })).games;
     const editions = (await readJson(resolve(dir, STAGED_EDITIONS), { games: {} })).games;
     const at = new Date().toISOString();
-    const report = { command: "apply", execute, covers: 0, trailers: 0, bundles: 0, becameReady: 0, skipped: {} };
+    const report = { command: "apply", execute, covers: 0, trailers: 0, bundles: 0, rejections: 0, becameReady: 0, skipped: {} };
     const skip = (reason) => { report.skipped[reason] = (report.skipped[reason] || 0) + 1; };
     const touched = [];
     for (const game of state.games) {
       if (ids?.length && !ids.includes(game.id)) continue;
       game.provenance ||= {};
-      let changed = false;
+      let changed = false, noted = false;
       const wasReady = game.readiness === "ready";
 
       if (editions[game.id] && await applyEditions(dir, game, editions[game.id], { execute, at })) { report.bundles++; changed = true; }
 
+      // Visual-check rejections become permanent: the collector skips these URLs too.
+      for (const rejection of covers[game.id]?.rejected || []) {
+        const known = (game.provenance.rejectedCovers ||= []);
+        if (!known.some((old) => old.url === rejection.url)) { known.push(rejection); report.rejections++; noted = true; }
+      }
       const cover = covers[game.id]?.candidate;
       if (cover) {
         const staged = resolve(dir, cover.file), target = resolve(dir, "covers", `${game.id}.webp`);
@@ -67,6 +72,7 @@ export async function applyStaged(dir, { execute = false, ids } = {}) {
         }
       }
 
+      if (noted && !changed) touched.push(game.id); // provenance only: no new revision
       if (!changed) continue;
       game.revision = (Number(game.revision) || 1) + 1;
       game.readiness = readiness(game);

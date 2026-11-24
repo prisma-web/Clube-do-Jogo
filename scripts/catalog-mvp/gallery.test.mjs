@@ -119,3 +119,10 @@ test("unvalidated official feature clips do not suppress independent archive tra
   assert.equal(result.candidates.length, 5);
   assert.ok(result.candidates.every((image) => image.kind === "Screenshot Steam"));
 });
+
+test("annual series: a bare trailing year is part of the title", () => {
+  const pes = { title: "Pro Evolution Soccer 2013", platforms: ["Xbox 360"], release_year: 2012, aliases: [] };
+  const html = `<a href="./game.php?id=7"><p>Pro Evolution Soccer 2012</p><p class="text-muted">Microsoft Xbox 360</p><p>2011-09-27</p></a>
+    <a href="./game.php?id=8"><p>Pro Evolution Soccer 2013</p><p class="text-muted">Microsoft Xbox 360</p><p>2012-09-20</p></a>`;
+  assert.deepEqual(archiveSearch(html, pes, "tgdb").map((match) => match.id), ["8"]);
+});

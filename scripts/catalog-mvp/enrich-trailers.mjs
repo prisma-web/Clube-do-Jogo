@@ -33,6 +33,10 @@ export async function reviewedProposals(dir) {
       if (decision?.gameId && id) proposals.set(decision.gameId, { id, source: `review/${file}`, reviewer: decision.reviewer?.model || decision.reviewer?.name || "" });
     }
   }
+  // Bounded LLM search (trailer-llm.mjs): newer than the review sidecars.
+  const searched = (await readJson(resolve(dir, "enrich/trailer-proposals.json"), { games: {} })).games;
+  for (const [gameId, entry] of Object.entries(searched))
+    if (entry?.id) proposals.set(gameId, { id: entry.id, source: entry.run, reviewer: entry.reviewer || "" });
   return proposals;
 }
 
@@ -42,10 +46,13 @@ export async function discoverTrailers(dir, { limit = Infinity, ids, retry = fal
   const staged = await readJson(stagedPath, { schema: 1, games: {} });
   await mkdir(resolve(dir, "enrich"), { recursive: true });
   const net = fetcher(dir);
+  const proposed = await reviewedProposals(dir);
+  // A game is probed once, and again when a reviewed proposal arrives that was not tried yet.
+  const fresh = (game) => !staged.games[game.id] ||
+    (proposed.has(game.id) && !staged.games[game.id].tried.some((entry) => entry.id === proposed.get(game.id).id));
   const targets = state.games.filter((game) =>
     (!ids?.length || ids.includes(game.id)) && !game.trailer_url && (game.description || game.image_url) &&
-    (retry || !staged.games[game.id])).slice(0, limit);
-  const proposed = await reviewedProposals(dir);
+    (retry || fresh(game))).slice(0, limit);
   let dirty = 0;
   const checkpoint = async (force = false) => { if (force || !(++dirty % 25)) await atomic(stagedPath, staged); };
 

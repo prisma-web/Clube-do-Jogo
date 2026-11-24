@@ -21,7 +21,7 @@ import {
 export const STAGED_COVERS = "enrich/covers.json";
 const WIKIS = ["pt", "es", "it", "fr", "ja", "de", "ru", "ko", "zh", "fi", "sv", "pl", "nl", "tr", "ca", "uk", "cs", "hu"];
 const NOT_A_COVER = /logo|icon|wordmark|symbol|screenshot|screen[ _-]?shot|title[ _-]?screen|gameplay|cabinet|arcade[ _-]?machine|photo|map|banner|\.svg$/i;
-const COVER_HINT = /cover|box|capa|caratula|car%C3%A1tula|portada|copertina|jaquette|couverture|packshot|flyer|poster|cartel|boxart|front/i;
+const COVER_HINT = /cover|box|capa|caratula|car%C3%A1tula|portada|copertina|jaquette|couverture|packshot|flyer|poster|cartel|boxart/i;
 
 /** Steam appid: one non-deprecated Wikidata claim, else the store identity the collector verified. */
 export function steamAppId(game, entity) {
@@ -42,6 +42,10 @@ export function wikipediaCover(page, language) {
   const name = String(page?.pageimage || "");
   if (!image?.source || !portrait(image) || NOT_A_COVER.test(name)) return null;
   if (image.width < 240 || image.height < 320) return null;
+  // Box art is non-free, so a Wikipedia keeps it as a local upload. A lead image hosted on
+  // Commons is a free photo or screenshot (a cosplayer, a handheld, the developer's office)
+  // unless its file name says it is a cover.
+  if (/\/wikipedia\/commons\//.test(image.source) && !COVER_HINT.test(name)) return null;
   return {
     // Thumbnails keep huge scans within the download cap; small originals are used as they are.
     url: image.width > 1200 && page.thumbnail?.source ? page.thumbnail.source : image.source,
@@ -77,7 +81,8 @@ export async function discoverCovers(dir, { limit = Infinity, ids, retry = false
   for (const game of targets) entities.set(game.id, await loadEntity(dir, game.qid));
   for (const game of targets)
     staged.games[game.id] = { title: game.title, qid: game.qid, at: new Date().toISOString(),
-      currentUrl: game.provenance?.cover?.url ?? null, currentOrientation: coverOrientation(game), tried: [] };
+      currentUrl: game.provenance?.cover?.url ?? null, currentOrientation: coverOrientation(game), tried: [],
+      ...(staged.games[game.id]?.rejected ? { rejected: staged.games[game.id].rejected } : {}) };
   const pending = () => targets.filter((game) => !staged.games[game.id].candidate);
   const note = (game, source, outcome) => staged.games[game.id].tried.push({ source, outcome });
   let dirty = 0;
@@ -88,7 +93,8 @@ export async function discoverCovers(dir, { limit = Infinity, ids, retry = false
 
   /** Download, decode and stage one candidate. Returns true when accepted. */
   async function consider(game, candidate) {
-    const rejected = (game.provenance?.rejectedCovers || []).some((old) => old.url === candidate.url);
+    // Rejections recorded on the game, plus the ones a visual check left on the staged entry.
+    const rejected = [...(game.provenance?.rejectedCovers || []), ...(staged.games[game.id].rejected || [])].some((old) => old.url === candidate.url);
     if (rejected || candidate.url === game.provenance?.cover?.url) { note(game, candidate.kind, "already-rejected-or-current"); return false; }
     try {
       const response = await net.get(candidate.url, { cap: 8_000_000, ttlDays: 0 });
@@ -218,4 +224,20 @@ export async function gogProduct(net, slug) {
     boxArt: data._links?.boxArtImage?.href || null,
     videos: (data._embedded?.videos || []).filter((video) => video.provider === "youtube" && /^[\w-]{11}$/.test(video.videoId || "")).map((video) => video.videoId),
   };
+}
+
+/**
+ * Visual check verdict: drop the staged candidate of a game and remember why. `apply` copies
+ * the rejection to `provenance.rejectedCovers`, so no later pass selects that URL again.
+ */
+export async function rejectStagedCover(dir, gameId, reason) {
+  const stagedPath = resolve(dir, STAGED_COVERS);
+  const staged = await readJson(stagedPath, { schema: 1, games: {} });
+  const entry = staged.games[gameId];
+  if (!entry?.candidate) return false;
+  (entry.rejected ||= []).push({ url: entry.candidate.url, source: entry.candidate.source, kind: entry.candidate.kind, reason, at: new Date().toISOString() });
+  entry.tried.push({ source: entry.candidate.kind, outcome: `rejected:${reason}` });
+  delete entry.candidate;
+  await atomic(stagedPath, staged);
+  return true;
 }

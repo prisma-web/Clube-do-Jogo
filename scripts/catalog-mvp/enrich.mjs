@@ -4,6 +4,7 @@
 //   years             fill release_year from stored release rows (offline)
 //   covers            find portrait covers for landscape/missing ones (Steam, GOG, Wikipedias, archives)
 //   trailers          find and validate YouTube trailers (Wikidata, GOG, archives, pending proposals)
+//   reject-cover      drop a staged cover after a visual check (--id UUID --label "reason")
 //   editions          paired releases (Wikidata) → one staged box art per edition
 //   apply             publish the staged covers/trailers/editions into catalog.json
 //
@@ -85,9 +86,10 @@ export async function main(args = process.argv.slice(2)) {
     limit: { type: "string" },
     id: { type: "string", multiple: true },
     label: { type: "string" },
+    retry: { type: "boolean", default: false },
   } });
   const dir = resolve(values.dir), command = positionals[0] || "measure";
-  const options = { execute: values.execute, limit: values.limit ? Number(values.limit) : Infinity, ids: values.id, label: values.label };
+  const options = { execute: values.execute, limit: values.limit ? Number(values.limit) : Infinity, ids: values.id, label: values.label, retry: values.retry };
   let report;
   if (command === "measure") {
     report = await measure(dir);
@@ -98,6 +100,13 @@ export async function main(args = process.argv.slice(2)) {
   } else if (command === "years") report = await years(dir, options);
   else if (command === "covers") report = await (await import("./enrich-covers.mjs")).discoverCovers(dir, options);
   else if (command === "trailers") report = await (await import("./enrich-trailers.mjs")).discoverTrailers(dir, options);
+  else if (command === "reject-cover") {
+    // enrich.mjs reject-cover --id UUID --label "motivo": verdict of a visual check.
+    const { rejectStagedCover } = await import("./enrich-covers.mjs");
+    if (!values.id?.length || !values.label) throw new Error("reject-cover needs --id and --label <reason>");
+    report = { command, reason: values.label, rejected: [] };
+    for (const id of values.id) if (await rejectStagedCover(dir, id, values.label)) report.rejected.push(id);
+  }
   else if (command === "editions") report = await (await import("./editions.mjs")).discoverEditions(dir, options);
   else if (command === "apply") report = await (await import("./enrich-apply.mjs")).applyStaged(dir, options);
   else throw new Error(`invalid_command:${command}`);
