@@ -18,11 +18,13 @@ export async function GET(
 
   const { data: game, error } = await supabase
     .from("games")
-    .select("igdb_id, title")
+    .select("igdb_id, title, custom_club_id")
     .eq("id", id)
     .maybeSingle();
   if (error || !game)
     return NextResponse.json({ error: "Jogo não encontrado." }, { status: 404 });
+  // A club custom game's title is private to the club: never send it to IGDB.
+  if (game.custom_club_id) return NextResponse.json({ mugshots: [] });
   if (!isIGDBConfigured()) return NextResponse.json({ mugshots: [] });
 
   try {

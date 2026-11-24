@@ -23,7 +23,7 @@ import { userErrorMessage } from "./user-errors";
 // ---------------------------------------------------------------- shapes
 
 /** The game columns a diary row, poster or picker needs. */
-export const DIARY_GAME_COLUMNS = "id,title,image_url,release_year,platforms";
+export const DIARY_GAME_COLUMNS = "id,title,image_url,release_year,platforms,custom_club_id";
 
 export interface DiaryGame {
   id: string;
@@ -31,6 +31,8 @@ export interface DiaryGame {
   image_url: string | null;
   release_year?: number | null;
   platforms?: string[] | null;
+  /** A club custom game (docs/custom-games.md): its club. */
+  custom_club_id?: string | null;
 }
 
 /** A log with its game: one line of the diary. */

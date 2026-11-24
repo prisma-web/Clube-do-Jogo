@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useParams, useSearchParams } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import {
   CheckCircle2,
   ChevronLeft,
@@ -11,7 +11,9 @@ import {
   Gamepad2,
   ListPlus,
   NotebookPen,
+  Pencil,
   Share2,
+  Trash2,
 } from "lucide-react";
 import { genreLabels, platformLabel } from "@clube-do-jogo/domain";
 import { platformId } from "@/lib/catalog-taxonomy";
@@ -38,6 +40,10 @@ import { GameCover } from "@/components/game-cover";
 import { RatingDisplay } from "@/components/rating-slider";
 import { GameHero, overMediaButton } from "@/components/game-hero";
 import { ClubGameAdminDialog, clubGameDialogId } from "@/components/club-game-admin-dialog";
+import { CustomGameBadge } from "@/components/custom-game/custom-game-badge";
+import { CustomGameSheet } from "@/components/custom-game/custom-game-sheet";
+import { Confirm } from "@/components/ui/confirm";
+import { deleteCustomGame } from "@/lib/custom-games";
 import { Button, buttonClass } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SectionHeader, useAppBack } from "@/components/ui/page";
@@ -119,6 +125,7 @@ function GamePage() {
   const isPreview = searchParams.get("preview") === "1";
   const { supabase, userId, isDemo } = useDiary();
   const { clubs } = useClub();
+  const router = useRouter();
   const goBack = useAppBack("/jogos");
   const toast = useToast();
   const diary = useDiaryActions();
@@ -166,7 +173,27 @@ function GamePage() {
     [game],
   );
   const ownedPlatformIds = new Set((platformsQuery.data || []).map((platform) => platform.igdb_platform_id));
-  const adminClubs = clubs.filter((club) => club.role === "owner" || club.role === "admin");
+  // A club custom game can only be the game of its own club.
+  const adminClubs = clubs.filter(
+    (club) =>
+      (club.role === "owner" || club.role === "admin") &&
+      (!game?.custom_club_id || club.id === game.custom_club_id),
+  );
+  const customClub = game?.custom_club_id ? clubs.find((club) => club.id === game.custom_club_id) : undefined;
+  // The creator (still a member) or an admin of its club edits a custom game; a merged one is history.
+  const canEditCustom = Boolean(
+    game?.custom_club_id &&
+      !game.merged_into &&
+      customClub &&
+      (game.created_by === userId || customClub.role === "owner" || customClub.role === "admin"),
+  );
+  const [customEditOpen, setCustomEditOpen] = useState(false);
+  const [customDeleteOpen, setCustomDeleteOpen] = useState(false);
+
+  // A custom game the catalog replaced: everything moved to the official game, so open that one.
+  useEffect(() => {
+    if (game?.merged_into) router.replace(`/jogos/${encodeURIComponent(game.merged_into)}`);
+  }, [game?.merged_into, router]);
   const [descriptionExpanded, setDescriptionExpanded] = useState(false);
   const [logOpen, setLogOpen] = useState(false);
   const [listOpen, setListOpen] = useState(false);
@@ -177,6 +204,7 @@ function GamePage() {
       isDemo ||
       (process.env.NODE_ENV === "development" && process.env.NEXT_PUBLIC_LOCAL_CATALOG_FULLSTACK === "true") ||
       !game ||
+      game.custom_club_id ||
       ((game.screenshot_urls?.length || 0) >= 3 &&
         game.genres?.length &&
         game.platforms?.length &&
@@ -285,7 +313,7 @@ function GamePage() {
             <button type="button" aria-label="Compartilhar jogo" onClick={() => void shareGame()} className={overMediaButton}>
               <Share2 aria-hidden />
             </button>
-            {personalUi && adminClubs.length > 0 && (
+            {personalUi && (adminClubs.length > 0 || canEditCustom) && (
               <Menu>
                 <MenuTrigger asChild>
                   <button type="button" aria-label="Mais ações" className={overMediaButton}>
@@ -293,7 +321,17 @@ function GamePage() {
                   </button>
                 </MenuTrigger>
                 <MenuContent align="end">
-                  <MenuLabel>Definir como jogo do clube</MenuLabel>
+                  {canEditCustom && (
+                    <>
+                      <MenuItem icon={<Pencil />} onSelect={() => setCustomEditOpen(true)}>
+                        Editar jogo personalizado
+                      </MenuItem>
+                      <MenuItem icon={<Trash2 />} destructive onSelect={() => setCustomDeleteOpen(true)}>
+                        Excluir jogo personalizado
+                      </MenuItem>
+                    </>
+                  )}
+                  {adminClubs.length > 0 && <MenuLabel>Definir como jogo do clube</MenuLabel>}
                   {adminClubs.map((club) => (
                     <AdminClubItem key={club.id} club={club} gameId={game.id} />
                   ))}
@@ -324,6 +362,7 @@ function GamePage() {
             <h1 className="font-display text-title2 text-label [overflow-wrap:anywhere] sm:text-title1 min-[900px]:text-large-title">
               {game.title}
             </h1>
+            <CustomGameBadge game={game} className="mt-1.5" />
             <p className="mt-1 flex min-h-5 flex-wrap items-center gap-x-2 text-subhead text-label-2">
               {facts.length > 0 && <span className="tabular">{facts.join(" · ")}</span>}
               {ratingValue !== null && (
@@ -479,7 +518,7 @@ function GamePage() {
             </section>
           )}
 
-          {!isPreview && <GameMugshots gameId={game.id} title={game.title} />}
+          {!isPreview && !game.custom_club_id && <GameMugshots gameId={game.id} title={game.title} />}
 
           {personalUi && <ClubRelations relations={relationsQuery.data || []} />}
         </div>
@@ -487,6 +526,34 @@ function GamePage() {
 
       {personalUi &&
         adminClubs.map((club) => <ClubGameAdminDialog key={club.id} game={game} club={club} variant="none" />)}
+      {canEditCustom && customClub && (
+        <>
+          <CustomGameSheet
+            open={customEditOpen}
+            onOpenChange={setCustomEditOpen}
+            clubs={[customClub]}
+            game={game}
+            onSaved={(saved) => gameQuery.setData(saved)}
+          />
+          <Confirm
+            open={customDeleteOpen}
+            onOpenChange={setCustomDeleteOpen}
+            title="Excluir jogo personalizado?"
+            message="Só dá para excluir um jogo que ainda não foi usado no clube (votos, ciclo ou diário)."
+            confirmLabel="Excluir"
+            destructive
+            onConfirm={async () => {
+              try {
+                await deleteCustomGame(supabase, game.id);
+                toast.show({ message: `${game.title} foi excluído` });
+                goBack();
+              } catch (error) {
+                toast.show({ message: userErrorMessage(error, "Não foi possível excluir o jogo.") });
+              }
+            }}
+          />
+        </>
+      )}
       {personalUi && (
         <>
           <LogGameSheet open={logOpen} onOpenChange={setLogOpen} game={diaryGame} />

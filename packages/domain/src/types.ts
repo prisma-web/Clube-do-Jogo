@@ -56,6 +56,12 @@ export interface Game {
   genres?: string[] | null;
   platforms?: string[] | null;
   platform_ids?: number[] | null;
+  /** A club custom game: the club that owns it (only its members see it). Null for catalog games. */
+  custom_club_id?: string | null;
+  /** Who added the custom game. */
+  created_by?: string | null;
+  /** Set when the custom game was replaced by this catalog game (every reference moved there). */
+  merged_into?: string | null;
 }
 
 export interface GameMugshot {

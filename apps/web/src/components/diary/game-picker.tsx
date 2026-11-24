@@ -1,14 +1,19 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, SearchX } from "lucide-react";
+import { Check, Plus, SearchX } from "lucide-react";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useDelayedFlag } from "@/hooks/use-delayed-flag";
 import { useStaleQuery } from "@/hooks/use-stale-query";
+import { useClub } from "@/components/club-provider";
+import { CustomGameBadge } from "@/components/custom-game/custom-game-badge";
+import { CustomGameSheet } from "@/components/custom-game/custom-game-sheet";
+import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Poster } from "@/components/ui/poster";
 import { SearchField } from "@/components/ui/search-field";
 import { Skeleton } from "@/components/ui/skeleton";
+import { searchCustomGames, withCustomGames } from "@/lib/custom-games";
 import { diaryKeys, fetchShelves, type DiaryGame } from "@/lib/diary";
 import { readJsonResponse, userErrorMessage } from "@/lib/user-errors";
 import { cn } from "@/lib/utils";
@@ -36,7 +41,11 @@ function Rows({ games, taken, onPick }: { games: readonly DiaryGame[]; taken?: R
               <Poster src={game.image_url} title={game.title} thumb className="w-9" />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-body text-label">{game.title}</span>
-                <span className="block h-[1.125rem] text-footnote text-label-2">{game.release_year || ""}</span>
+                {game.custom_club_id ? (
+                  <CustomGameBadge game={game} className="mt-0.5" />
+                ) : (
+                  <span className="block h-[1.125rem] text-footnote text-label-2">{game.release_year || ""}</span>
+                )}
               </span>
               {used && (
                 <span className="inline-flex shrink-0 items-center gap-1 text-footnote text-label-2">
@@ -87,6 +96,8 @@ export function GamePicker({
   autoFocus?: boolean;
 }) {
   const { supabase, userId, isDemo } = useDiary();
+  const { clubs } = useClub();
+  const [customOpen, setCustomOpen] = useState(false);
   const [term, setTerm] = useState("");
   const debounced = useDebouncedValue(term.trim(), 300);
   const [search, setSearch] = useState<Search | null>(null);
@@ -107,7 +118,11 @@ export function GamePicker({
       ? import("@/lib/demo-data").then(({ demoGames }) =>
           demoGames.filter((game) => game.title.toLocaleLowerCase("pt-BR").includes(debounced.toLocaleLowerCase("pt-BR"))),
         )
-      : readJsonResponse<DiaryGame[]>(fetch(`/api/search?q=${encodeURIComponent(debounced)}`), "Não foi possível buscar jogos agora.");
+      : Promise.all([
+          // Custom games of the person's clubs come first; a failure there never hides the catalog.
+          searchCustomGames(supabase, debounced).catch(() => []),
+          readJsonResponse<DiaryGame[]>(fetch(`/api/search?q=${encodeURIComponent(debounced)}`), "Não foi possível buscar jogos agora."),
+        ]).then(([custom, catalog]) => withCustomGames<DiaryGame>(custom, Array.isArray(catalog) ? catalog : []));
     found
       .then((games) => {
         if (id === request.current) setSearch({ term: debounced, games: Array.isArray(games) ? games : [] });
@@ -115,7 +130,8 @@ export function GamePicker({
       .catch((error) => {
         if (id === request.current) setSearch({ term: debounced, games: [], error: userErrorMessage(error, "Não foi possível buscar jogos agora.") });
       });
-  }, [debounced, isDemo]);
+  }, [debounced, isDemo, supabase]);
+  const canAddCustom = !isDemo && clubs.length > 0 && active && Boolean(search) && !waiting && !search?.error;
 
   return (
     <div className="space-y-4">
@@ -152,7 +168,28 @@ export function GamePicker({
         ) : showSkeleton ? (
           <RowsSkeleton />
         ) : null}
+        {canAddCustom && (
+          <div className="mt-4 text-center">
+            {Boolean(search?.games.length) && <p className="mb-2 text-footnote text-label-2">Não achou o jogo?</p>}
+            <Button
+              block
+              variant={search?.games.length ? "gray" : "tinted"}
+              className="h-auto min-h-11 whitespace-normal py-2.5"
+              onClick={() => setCustomOpen(true)}
+            >
+              <Plus aria-hidden className="size-4" />
+              Adicionar jogo personalizado ao clube
+            </Button>
+          </div>
+        )}
       </div>
+      <CustomGameSheet
+        open={customOpen}
+        onOpenChange={setCustomOpen}
+        clubs={clubs}
+        initialTitle={debounced}
+        onSaved={(game) => onPick({ ...game, image_url: game.image_url ?? null })}
+      />
     </div>
   );
 }

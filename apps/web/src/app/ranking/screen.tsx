@@ -24,6 +24,9 @@ import { useApp } from "@/components/app-provider";
 import { PreferenceParticipantsDialog } from "@/components/preference-participants-dialog";
 import { useUrlDialog } from "@/hooks/use-url-state";
 import { ClubGameAdminDialog } from "@/components/club-game-admin-dialog";
+import { CustomGameBadge } from "@/components/custom-game/custom-game-badge";
+import { CustomGameSheet } from "@/components/custom-game/custom-game-sheet";
+import { searchCustomGames, withCustomGames } from "@/lib/custom-games";
 import { VoteReasonDialog } from "@/components/vote-reason-dialog";
 import { usePersistentState } from "@/hooks/use-persistent-state";
 import { Button, ButtonLink, IconButton } from "@/components/ui/button";
@@ -161,8 +164,11 @@ function RankingRow({
   wouldPlayBlocked,
   onChoose,
   onAddToMyGames,
+  customClubId,
 }: {
   item: RankingItem;
+  /** The club, when this is one of its custom games (the ranking rows carry no custom marker). */
+  customClubId?: string | null;
   /** Colocação no ranking; `null` na visão por data. */
   placement: number | null;
   historical: boolean;
@@ -187,6 +193,7 @@ function RankingRow({
           <Link href={`/jogos/${item.game.id}`} className="line-clamp-2 text-headline text-label [overflow-wrap:anywhere]">
             {item.game.title}
           </Link>
+          {customClubId && <CustomGameBadge compact game={{ custom_club_id: customClubId }} className="mt-1" />}
           <PreferenceParticipantsDialog id={item.game.id} profiles={item.choiceProfiles}>
             {(openAt) => (
               <button
@@ -307,6 +314,11 @@ export function RankingScreen() {
   const [searching, setSearching] = useState(false);
   const [results, setResults] = useState<Game[]>([]);
   const [searchError, setSearchError] = useState("");
+  // The query of the last finished search (offers a custom game when nothing matched it).
+  const [searchedQuery, setSearchedQuery] = useState("");
+  const [customSheetOpen, setCustomSheetOpen] = useState(false);
+  // This club's custom games, to mark them in the ranking.
+  const [customIds, setCustomIds] = useState<ReadonlySet<string>>(() => new Set());
   const [reasonTarget, setReasonTarget] = useState<{
     item?: RankingItem;
     game?: Game;
@@ -315,6 +327,21 @@ export function RankingScreen() {
     duration: 220,
     easing: "cubic-bezier(.22, 1, .36, 1)",
   });
+
+  useEffect(() => {
+    if (!clubId || isDemo) return;
+    let alive = true;
+    void supabase
+      .from("games")
+      .select("id")
+      .eq("custom_club_id", clubId)
+      .then(({ data }) => {
+        if (alive && data) setCustomIds(new Set(data.map((row: { id: string }) => row.id)));
+      });
+    return () => {
+      alive = false;
+    };
+  }, [clubId, clubRevision, isDemo, supabase]);
 
   const noCycleYet = Boolean(clubId) && cycles.length === 0;
   const rankingQuery = useStaleQuery(
@@ -574,12 +601,16 @@ export function RankingScreen() {
       return;
     }
     try {
-      setResults(
-        await readJsonResponse<Game[]>(
+      // The club's own custom games come first; a failure there never hides the catalog.
+      const [custom, catalog] = await Promise.all([
+        clubId ? searchCustomGames(supabase, searchQuery, [clubId]).catch(() => []) : Promise.resolve([]),
+        readJsonResponse<Game[]>(
           apiFetch(`/api/search?q=${encodeURIComponent(searchQuery)}`),
           "Não foi possível buscar jogos. Tente novamente.",
         ),
-      );
+      ]);
+      setResults(withCustomGames(custom, catalog));
+      setSearchedQuery(searchQuery.trim());
     } catch (value) {
       setSearchError(
         value instanceof Error
@@ -892,6 +923,7 @@ export function RankingScreen() {
                             wouldPlayBlocked={wouldPlayBlocked}
                             onChoose={(choice) => choose(item, choice)}
                             onAddToMyGames={() => void addToMyGames(item)}
+                            customClubId={customIds.has(item.game.id) ? clubId : null}
                           />
                         ))}
                       </ul>
@@ -952,6 +984,7 @@ export function RankingScreen() {
                         <Poster thumb src={game.image_url} title={game.title} className="w-12" />
                         <div className="min-w-0">
                           <div className="line-clamp-2 text-headline text-label">{game.title}</div>
+                          <CustomGameBadge compact game={game} className="mt-1" />
                           {(game.release_year || game.duration_hours) && (
                             <div className="mt-0.5 text-footnote text-label-2">
                               {[game.release_year, game.duration_hours ? `${game.duration_hours} h` : null]
@@ -976,12 +1009,41 @@ export function RankingScreen() {
             <EmptyState
               compact
               icon={<Search />}
-              title="Busque pelo nome do jogo"
-              message="Seu voto coloca o jogo na votação do clube."
+              title={searchedQuery ? "Nenhum jogo encontrado" : "Busque pelo nome do jogo"}
+              message={
+                searchedQuery
+                  ? "O catálogo ainda não tem este jogo. Adicione-o só para o clube."
+                  : "Seu voto coloca o jogo na votação do clube."
+              }
             />
+          )}
+          {searchedQuery && !searching && !isDemo && club && (
+            <div className="mt-4 text-center">
+              {results.length > 0 && <p className="mb-2 text-footnote text-label-2">Não achou o jogo?</p>}
+              <Button
+                block
+                variant={results.length ? "gray" : "filled"}
+                className="h-auto min-h-11 whitespace-normal py-2.5"
+                onClick={() => setCustomSheetOpen(true)}
+              >
+                <Plus aria-hidden className="size-4" />
+                Adicionar jogo personalizado ao clube
+              </Button>
+            </div>
           )}
         </div>
       </Sheet>
+
+      <CustomGameSheet
+        open={customSheetOpen}
+        onOpenChange={setCustomSheetOpen}
+        clubs={club ? [club] : []}
+        initialTitle={searchedQuery}
+        onSaved={(game) => {
+          setCustomIds((current) => new Set([...current, game.id]));
+          setResults((current) => withCustomGames([game], current));
+        }}
+      />
 
       <VoteReasonDialog
         open={Boolean(reasonTarget)}

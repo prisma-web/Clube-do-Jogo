@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Clock, Crown, NotebookPen, NotebookText } from "lucide-react";
 import Link from "@/components/app-link";
 import { SectionLink } from "@/components/section-link";
+import { CustomGameBadge } from "@/components/custom-game/custom-game-badge";
 import { GameStatusMenu } from "@/components/diary/game-status-menu";
 import { LogGameSheet } from "@/components/diary/log-game-sheet";
 import { personal, useDiary } from "@/components/diary/scope";
@@ -190,6 +191,7 @@ export function CycleHero({
               {game.title}
             </Link>
           </Heading>
+          <CustomGameBadge game={game} className="mt-2" />
           {game.description && (
             <p className="cycle-hero-description mt-2 line-clamp-2 max-w-lg text-subhead text-label-2">
               {game.description}
