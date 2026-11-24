@@ -7,12 +7,29 @@ import { Button, ButtonLink } from "@/components/ui/button";
 import { Poster } from "@/components/ui/poster";
 import { Sheet } from "@/components/ui/sheet";
 import { useToast } from "@/components/ui/toast";
+import { replaceUrlParams, useUrlDialog } from "@/hooks/use-url-state";
 import { formatDay, type DiaryEntry } from "@/lib/diary";
 import { LogGameSheet } from "./log-game-sheet";
 import { ReviewText, VisibilityTag, gameHref } from "./parts";
 import { personal, useDiary } from "./scope";
 import { LikedMark, Stars } from "./stars";
 import { useDiaryActions } from "./use-diary-actions";
+
+/**
+ * The entry sheet as URL state (`?modal=registro&item=<entry id>`), so Back from "Ver o jogo"
+ * reopens it. The entry is looked up in `entries` (the cached diary); once they are loaded, an id
+ * that is not there (deleted, or on a page not loaded since a reload) closes the sheet quietly.
+ */
+export function useLogDetailUrl(entries: readonly DiaryEntry[] | undefined) {
+  const dialog = useUrlDialog("registro");
+  const id = dialog.open ? dialog.getParam("item") : null;
+  const entry = (id && entries?.find((candidate) => candidate.id === id)) || null;
+  const missing = Boolean(id && entries && !entry);
+  useEffect(() => {
+    if (missing) replaceUrlParams({ modal: null, item: null });
+  }, [missing]);
+  return { entry, show: (next: DiaryEntry) => dialog.show({ item: next.id }), close: dialog.close };
+}
 
 /**
  * One diary entry in full: the session's date, rating, ♥, status, platform and review. Your own entry

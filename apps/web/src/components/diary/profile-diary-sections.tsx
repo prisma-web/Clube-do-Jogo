@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { BookOpen, Plus, Star } from "lucide-react";
-import { FAVORITE_SLOTS, formatStarsNumber, ratingDistribution, type ProfileStats } from "@clube-do-jogo/domain";
+import { FAVORITE_SLOTS, formatStarsNumber, loadedTail, ratingDistribution, type ProfileStats } from "@clube-do-jogo/domain";
 import Link from "@/components/app-link";
 import { useStaleQuery } from "@/hooks/use-stale-query";
 import { ButtonLink } from "@/components/ui/button";
@@ -15,13 +15,12 @@ import {
   diaryKeys,
   fetchDiaryPage,
   fetchProfileStats,
-  type DiaryEntry,
   type DiaryPage,
 } from "@/lib/diary";
 import { cn } from "@/lib/utils";
 import { FavoritesEditor, useFavorites } from "./favorites-editor";
 import { ListCard, ListCardSkeleton, ListGrid, useLists } from "./lists";
-import { LogDetailSheet } from "./log-detail-sheet";
+import { LogDetailSheet, useLogDetailUrl } from "./log-detail-sheet";
 import { DiaryRow, gameHref } from "./parts";
 import { personal, useDiary } from "./scope";
 
@@ -35,14 +34,24 @@ export function useProfileStats(profileId: string | null) {
   );
 }
 
-/** The first page of a person's diary (their own, or what the reader may see of someone else's). */
+/** A refreshed first page keeps the older entries loaded with "Mostrar mais antigos". */
+function keepOlderEntries(fresh: DiaryPage, current: DiaryPage | undefined): DiaryPage {
+  if (!current || !fresh.hasMore) return fresh;
+  const tail = loadedTail(fresh.entries, current.entries, (entry) => entry.id);
+  return tail.length ? { entries: [...fresh.entries, ...tail], hasMore: current.hasMore } : fresh;
+}
+
+/**
+ * A person's diary (their own, or what the reader may see of someone else's): the first page plus
+ * the older pages loaded on this visit, which stay cached so Back finds the same rows.
+ */
 export function useDiaryLogs(profileId: string | null) {
   const { supabase, isDemo } = useDiary();
   return useStaleQuery<DiaryPage>(
     diaryKeys.logs(profileId || ""),
     () => (isDemo ? Promise.resolve({ entries: [], hasMore: false }) : fetchDiaryPage(supabase, profileId!, { limit: DIARY_PAGE_SIZE })),
     Boolean(profileId),
-    { isEmpty: (page) => page.entries.length === 0 },
+    { isEmpty: (page) => page.entries.length === 0, merge: keepOlderEntries },
   );
 }
 
@@ -127,7 +136,7 @@ export const ProfileDiarySections = personal(function ProfileDiarySections({ pro
   const diary = useDiaryLogs(profileId);
   const lists = useLists(profileId);
   const [editingFavorites, setEditingFavorites] = useState(false);
-  const [opened, setOpened] = useState<DiaryEntry | null>(null);
+  const detail = useLogDetailUrl(diary.data?.entries);
 
   if (stats.data && !stats.data.visible) return null;
   const numbers = stats.data?.visible ? stats.data : null;
@@ -229,7 +238,7 @@ export const ProfileDiarySections = personal(function ProfileDiarySections({ pro
             {recent.length > 0 ? (
               <ul className="card divide-y divide-separator overflow-hidden">
                 {recent.map((entry) => (
-                  <DiaryRow key={entry.id} entry={entry} onOpen={() => setOpened(entry)} />
+                  <DiaryRow key={entry.id} entry={entry} onOpen={() => detail.show(entry)} />
                 ))}
               </ul>
             ) : (
@@ -305,7 +314,7 @@ export const ProfileDiarySections = personal(function ProfileDiarySections({ pro
       )}
 
       {mine && <FavoritesEditor open={editingFavorites} onOpenChange={setEditingFavorites} />}
-      <LogDetailSheet entry={opened} onClose={() => setOpened(null)} />
+      <LogDetailSheet entry={detail.entry} onClose={detail.close} />
     </div>
   );
 });

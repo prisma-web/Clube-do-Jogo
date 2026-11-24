@@ -29,7 +29,6 @@ import {
   groupByMonth,
   listPath,
   shelvesByStatus,
-  type DiaryEntry,
   type DiaryGame,
   type ShelfEntry,
 } from "@/lib/diary";
@@ -38,7 +37,7 @@ import { FavoritesEditor, useFavorites } from "./favorites-editor";
 import { GamePicker } from "./game-picker";
 import { GameStatusMenu, statusIcons } from "./game-status-menu";
 import { ListCard, ListCardSkeleton, ListEditorSheet, ListGrid, useLists } from "./lists";
-import { LogDetailSheet } from "./log-detail-sheet";
+import { LogDetailSheet, useLogDetailUrl } from "./log-detail-sheet";
 import { LogGameSheet } from "./log-game-sheet";
 import { DiaryRow, gameHref } from "./parts";
 import { PlatformsSheet, useMyPlatforms } from "./platforms-sheet";
@@ -86,7 +85,7 @@ function DiaryTab({ onLog }: { onLog: () => void }) {
   const { supabase, userId } = useDiary();
   const { show } = useToast();
   const diary = useDiaryLogs(userId);
-  const [opened, setOpened] = useState<DiaryEntry | null>(null);
+  const detail = useLogDetailUrl(diary.data?.entries);
   const [loadingMore, setLoadingMore] = useState(false);
 
   async function loadMore() {
@@ -136,7 +135,7 @@ function DiaryTab({ onLog }: { onLog: () => void }) {
                 </div>
                 <ul className="card divide-y divide-separator overflow-hidden">
                   {month.entries.map((entry) => (
-                    <DiaryRow key={entry.id} entry={entry} onOpen={() => setOpened(entry)} />
+                    <DiaryRow key={entry.id} entry={entry} onOpen={() => detail.show(entry)} />
                   ))}
                 </ul>
               </section>
@@ -151,7 +150,7 @@ function DiaryTab({ onLog }: { onLog: () => void }) {
           </div>
         )}
       </QueryState>
-      <LogDetailSheet entry={opened} onClose={() => setOpened(null)} />
+      <LogDetailSheet entry={detail.entry} onClose={detail.close} />
     </div>
   );
 }

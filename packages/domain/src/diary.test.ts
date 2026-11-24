@@ -3,7 +3,7 @@ import test from 'node:test';
 import {
   cleanLogCriteria, logCriteriaAverage,
   favoriteSlots, formatStars, formatStarsNumber, GAME_STATUS_LABELS, GAME_STATUSES, isDiaryVisibility, isFinishedStatus, isGameStatus,
-  isLogRating, logRatingFromTenPoint, ratingDistribution, ratingToStars, shouldHideReview, starParts, starsToRating, statusFromProgress,
+  isLogRating, loadedTail, logRatingFromTenPoint, ratingDistribution, ratingToStars, shouldHideReview, starParts, starsToRating, statusFromProgress,
 } from './diary';
 
 test('half-star rating: stored 1-10, shown as 0.5-5 stars', () => {
@@ -62,4 +62,16 @@ test('criteria ratings: only rated criteria are kept; the average is a half-star
   assert.equal(logCriteriaAverage({ graphics: 7, fun: 10 }), 9, '8.5 rounds to 4.5 stars');
   assert.equal(logCriteriaAverage({ story: 1, music: 2 }), 2);
   assert.equal(logCriteriaAverage({}), null);
+});
+
+test('loadedTail keeps the older pages after a refreshed first page, without gaps or repeats', () => {
+  const key = (row: string) => row;
+  assert.deepEqual(loadedTail(['a', 'b'], ['a', 'b', 'c', 'd'], key), ['c', 'd']);
+  // A new row on top pushes "b" past the first page: the tail starts after the fresh page's last row.
+  assert.deepEqual(loadedTail(['n', 'a'], ['a', 'b', 'c', 'd'], key), ['b', 'c', 'd']);
+  // A deleted row pulls "c" into the first page: it is not repeated.
+  assert.deepEqual(loadedTail(['a', 'c'], ['a', 'b', 'c', 'd'], key), ['d']);
+  assert.deepEqual(loadedTail(['x', 'y'], ['a', 'b', 'c'], key), [], 'no anchor: drop the tail');
+  assert.deepEqual(loadedTail(['a', 'b'], ['a', 'b'], key), []);
+  assert.deepEqual(loadedTail([], ['a', 'b'], key), []);
 });

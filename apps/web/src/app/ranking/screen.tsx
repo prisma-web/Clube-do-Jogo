@@ -187,7 +187,7 @@ function RankingRow({
           <Link href={`/jogos/${item.game.id}`} className="line-clamp-2 text-headline text-label [overflow-wrap:anywhere]">
             {item.game.title}
           </Link>
-          <PreferenceParticipantsDialog profiles={item.choiceProfiles}>
+          <PreferenceParticipantsDialog id={item.game.id} profiles={item.choiceProfiles}>
             {(openAt) => (
               <button
                 type="button"

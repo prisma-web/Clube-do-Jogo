@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { ListOrdered, UserRoundPlus, UsersRound } from "lucide-react";
-import { GAME_STATUS_LABELS, type FollowSuggestion, type FriendActivityItem, type FriendActivityPage } from "@clube-do-jogo/domain";
+import { GAME_STATUS_LABELS, loadedTail, type FollowSuggestion, type FriendActivityItem, type FriendActivityPage } from "@clube-do-jogo/domain";
 import Link from "@/components/app-link";
 import { useStaleQuery } from "@/hooks/use-stale-query";
 import { Avatar } from "@/components/ui/avatar";
@@ -24,6 +24,18 @@ import { FollowButton } from "./follow-button";
 import { CoverStrip } from "./lists";
 import { LogMarks, ReviewText, gameHref, profileHref } from "./parts";
 import { personal, useDiary } from "./scope";
+
+const activityKey = (item: FriendActivityItem) => `${item.kind}:${item.id}`;
+
+/**
+ * A refreshed first page keeps the older pages loaded with "Carregar mais", stitched after the
+ * fresh page's last row (dropped when that row is gone, so there is never a gap).
+ */
+function keepOlderActivity(fresh: FriendActivityPage, current: FriendActivityPage | undefined): FriendActivityPage {
+  if (!current || !fresh.next_before) return fresh;
+  const tail = loadedTail(fresh.items, current.items, activityKey);
+  return tail.length ? { ...fresh, items: [...fresh.items, ...tail], next_before: current.next_before } : fresh;
+}
 
 function Byline({ item, verb }: { item: FriendActivityItem; verb: string }) {
   return (
@@ -151,16 +163,12 @@ export const FriendActivity = personal(function FriendActivity() {
     diaryKeys.friends,
     () => (isDemo ? Promise.resolve({ items: [], following_count: 0, next_before: null }) : fetchFriendActivity(supabase)),
     Boolean(userId),
-    { isEmpty: (page) => page.items.length === 0 },
+    { isEmpty: (page) => page.items.length === 0, merge: keepOlderActivity },
   );
-  // Older pages loaded on this visit. They hang from the first page's cursor: when the first page
-  // changes (someone followed, a refresh), they are dropped instead of leaving a gap.
-  const [older, setOlder] = useState<{ anchor: string | null; items: FriendActivityItem[]; next: string | null } | null>(null);
+  // Older pages live in the cached feed too, so Back from a game or a profile finds the same rows.
   const [loadingMore, setLoadingMore] = useState(false);
-  const anchor = feed.data?.next_before ?? null;
-  const tail = older && older.anchor === anchor ? older : null;
-  const items = [...(feed.data?.items || []), ...(tail?.items || [])];
-  const nextBefore = tail ? tail.next : anchor;
+  const items = feed.data?.items || [];
+  const nextBefore = feed.data?.next_before ?? null;
 
   // Suggestions show when there is nothing in the feed, and stay for the rest of the visit so
   // the rows under the finger do not disappear when the feed fills in.
@@ -178,11 +186,10 @@ export const FriendActivity = personal(function FriendActivity() {
     setLoadingMore(true);
     try {
       const page = await fetchFriendActivity(supabase, nextBefore);
-      const seen = new Set(items.map((item) => `${item.kind}:${item.id}`));
-      setOlder({
-        anchor,
-        items: [...(tail?.items || []), ...page.items.filter((item) => !seen.has(`${item.kind}:${item.id}`))],
-        next: page.next_before,
+      feed.setData((current) => {
+        if (!current) return page;
+        const seen = new Set(current.items.map(activityKey));
+        return { ...current, items: [...current.items, ...page.items.filter((item) => !seen.has(activityKey(item)))], next_before: page.next_before };
       });
     } catch (error) {
       show({ message: diaryErrorMessage(error, "Não foi possível carregar mais atividade."), tone: "error" });
@@ -217,7 +224,7 @@ export const FriendActivity = personal(function FriendActivity() {
         <>
           <ul className="card divide-y divide-separator overflow-hidden">
             {items.map((item) => (
-              <ActivityCard key={`${item.kind}:${item.id}`} item={item} viewerId={userId} />
+              <ActivityCard key={activityKey(item)} item={item} viewerId={userId} />
             ))}
           </ul>
           {nextBefore && (

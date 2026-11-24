@@ -269,3 +269,18 @@ export function favoriteSlots<T extends { position: number | null }>(favorites: 
   }
   return slots;
 }
+
+/**
+ * The rows loaded with "mostrar mais" that a refreshed first page does not cover: the cached rows
+ * after the last row of the fresh page, minus any the fresh page already has. Empty when the fresh
+ * page is everything there is, or when its last row is no longer among the cached rows (the list
+ * changed too much to stitch without a gap).
+ */
+export function loadedTail<T>(fresh: readonly T[], current: readonly T[], keyOf: (row: T) => string): T[] {
+  if (!fresh.length || current.length <= fresh.length) return [];
+  const lastKey = keyOf(fresh[fresh.length - 1]);
+  const at = current.findIndex((row) => keyOf(row) === lastKey);
+  if (at < 0) return [];
+  const known = new Set(fresh.map(keyOf));
+  return current.slice(at + 1).filter((row) => !known.has(keyOf(row)));
+}

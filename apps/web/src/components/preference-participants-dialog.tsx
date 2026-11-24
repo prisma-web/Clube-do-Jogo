@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
 import { ThumbsDown, ThumbsUp } from "lucide-react";
+import { replaceUrlParams, useUrlDialog } from "@/hooks/use-url-state";
 import type { VoteChoice, VoteParticipant } from "@/lib/types";
 import { Avatar } from "./ui/avatar";
 import { EmptyState } from "./ui/empty-state";
@@ -39,26 +39,34 @@ function People({ people, showReason = false }: { people: VoteParticipant[]; sho
   );
 }
 
-/** Quem escolheu "Jogaria" e quem escolheu "Não" (com o motivo). Abre na aba pedida por `openAt`. */
+const isChoice = (value: string | null): value is VoteChoice => choices.some((choice) => choice.value === value);
+
+/**
+ * Quem escolheu "Jogaria" e quem escolheu "Não" (com o motivo). Abre na aba pedida por `openAt`.
+ * Vive na URL (`?modal=escolhas&item=<id>&modalTab=<escolha>`): voltar de um perfil reabre na mesma
+ * aba. `id` distingue os diálogos da mesma tela (o id do jogo, numa lista de jogos).
+ */
 export function PreferenceParticipantsDialog({
+  id,
   profiles,
   children,
   initialTab = "would_play",
 }: {
+  id: string;
   profiles: Record<VoteChoice, VoteParticipant[]>;
   children: (openAt: (choice: VoteChoice) => void) => React.ReactNode;
   initialTab?: VoteChoice;
 }) {
-  const [open, setOpen] = useState(false);
-  const [active, setActive] = useState<VoteChoice>(initialTab);
-  const openAt = (choice: VoteChoice) => {
-    setActive(choice);
-    setOpen(true);
-  };
+  const dialog = useUrlDialog("escolhas", { item: id });
+  const tab = dialog.getParam("modalTab");
+  const active = isChoice(tab) ? tab : initialTab;
+  const openAt = (choice: VoteChoice) => dialog.show({ modalTab: choice });
+  // Switching tabs rewrites the entry: Back closes the sheet instead of walking through the tabs.
+  const setActive = (choice: VoteChoice) => replaceUrlParams({ modalTab: choice });
   return (
     <>
       {children(openAt)}
-      <Sheet open={open} onOpenChange={setOpen} title="Escolhas do clube">
+      <Sheet open={dialog.open} onOpenChange={(open) => (open ? dialog.show({ modalTab: active }) : dialog.close())} title="Escolhas do clube">
         <div className="space-y-4 pt-1">
           <Segmented
             label="Escolha"
