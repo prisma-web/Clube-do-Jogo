@@ -6,6 +6,7 @@ import { browserPushSubscription, ownsPushSubscription } from '@/lib/push-client
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Bell, BellRing } from 'lucide-react';
 import { useApp } from './app-provider';
+import { Button } from './ui/button';
 
 type PushState = 'checking' | 'inactive' | 'enabled' | 'blocked' | 'unavailable' | 'error';
 
@@ -84,21 +85,26 @@ export function PushNotificationButton({ className = '' }: { className?: string 
   }
 
   const enabled = state === 'enabled';
-  const label = enabled
-    ? 'Notificações ativadas'
-    : state === 'blocked'
-      ? 'Notificações bloqueadas no navegador'
-      : state === 'unavailable'
-        ? 'Notificações indisponíveis'
-        : state === 'error'
-          ? 'Tentar ativar notificações novamente'
-          : 'Ativar notificações';
-
-  if (!isConfigured || lacksBrowserSupport || state === 'unavailable') return null;
-
+  if (!isConfigured || lacksBrowserSupport || state === 'unavailable')
+    return <span className="text-subhead text-label-2">Indisponível</span>;
+  if (state === 'blocked') return <span className="text-subhead text-label-2" title="Libere as notificações nas configurações do navegador">Bloqueadas</span>;
+  if (enabled)
+    return (
+      <span className={`inline-flex items-center gap-1.5 text-subhead text-label-2 ${className}`}>
+        <BellRing aria-hidden className="size-4 text-accent-text" />
+        Ativadas
+      </span>
+    );
   return (
-    <button type="button" onClick={() => void enablePush()} disabled={state === 'checking' || state === 'blocked'} aria-label={label} title={label} className={`grid size-9 place-items-center rounded-xl border transition disabled:cursor-not-allowed disabled:opacity-55 ${enabled ? 'border-violet-400/35 bg-violet-500/15 text-violet-300' : 'border-white/[0.08] bg-white/[0.035] text-zinc-400 hover:bg-white/[0.08] hover:text-zinc-100'} ${className}`}>
-      {enabled ? <BellRing className="size-4" /> : <Bell className="size-4" />}
-    </button>
+    <Button
+      size="sm"
+      variant="tinted"
+      className={className}
+      disabled={state === 'checking'}
+      onClick={() => void enablePush()}
+    >
+      <Bell aria-hidden />
+      {state === 'error' ? 'Tentar de novo' : 'Ativar'}
+    </Button>
   );
 }
