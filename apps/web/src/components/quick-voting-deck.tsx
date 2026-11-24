@@ -6,9 +6,10 @@ import { usePathname } from "next/navigation";
 import Link from "./app-link";
 import { motion } from "motion/react";
 import { Minus, ThumbsDown, ThumbsUp, X } from "lucide-react";
-import type { RankingItem, VoteChoice } from "@/lib/types";
+import type { VoteChoice } from "@/lib/types";
 import { createClient } from "@/lib/supabase/client";
 import { fetchRankingData, usedWouldPlayVotes } from "@/lib/data";
+import { pendingGames } from "@/lib/quick-voting";
 import { isVoteLimitError } from "@/lib/club-errors";
 import { useStaleQuery } from "@/hooks/use-stale-query";
 import { useApp } from "./app-provider";
@@ -21,23 +22,13 @@ import { useQuietOptimistic } from "./ui/optimistic";
 import { Poster } from "./ui/poster";
 import { cn } from "@/lib/utils";
 
-const CARD_LIMIT = 8;
 const SWIPE_THRESHOLD = 90;
 /** Coming back to the app after this long refreshes the deck's ranking data. */
 const STALE_AFTER_HIDDEN_MS = 60_000;
 
-function newestUnvotedGames(items: readonly RankingItem[]) {
-  return [...items]
-    .filter((item) => !item.votedByMe)
-    .sort((left, right) => right.addedAt.localeCompare(left.addedAt))
-    .slice(0, CARD_LIMIT);
-}
-
-function readIds(storage: "local" | "session", key: string): string[] {
+function readIds(key: string): string[] {
   try {
-    const raw = (
-      storage === "local" ? window.localStorage : window.sessionStorage
-    ).getItem(key);
+    const raw = window.sessionStorage.getItem(key);
     const value = raw ? (JSON.parse(raw) as unknown) : [];
     return Array.isArray(value)
       ? value.filter((item): item is string => typeof item === "string")
@@ -47,12 +38,9 @@ function readIds(storage: "local" | "session", key: string): string[] {
   }
 }
 
-function writeIds(storage: "local" | "session", key: string, ids: string[]) {
+function writeIds(key: string, ids: string[]) {
   try {
-    (storage === "local" ? window.localStorage : window.sessionStorage).setItem(
-      key,
-      JSON.stringify(ids.slice(-200)),
-    );
+    window.sessionStorage.setItem(key, JSON.stringify(ids.slice(-200)));
   } catch {
     // Storage unavailable (private mode): the deck just asks again next time.
   }
@@ -80,16 +68,16 @@ export function QuickVotingDeck() {
   const optimistic = useQuietOptimistic();
   const voteMonth = shiftMonth(selectedMonth, 1);
   const dismissedKey = `quick-deck-dismissed:${clubId}:${voteMonth}`;
-  const neutralKey = `quick-deck-neutral:${clubId}:${voteMonth}`;
+  // Games answered in this visit: hidden until the ranking refresh reports the stored vote
+  // ("Neutro" is stored too, so an answered game never comes back).
   const [reviewedGameIds, setReviewedGameIds] = useState<ReadonlySet<string>>(
     () => new Set(),
   );
-  // Games the member already dismissed (close button) or answered "Neutro" for this vote
-  // month. Read once per club/month; the deck reopens only for games added after that.
+  // Games the member already dismissed (close button) in this session for this vote month. Read
+  // once per club/month; the deck reopens only for games added after that.
   const [hiddenIds, setHiddenIds] = useState<{
     key: string;
     dismissed: ReadonlySet<string>;
-    neutral: ReadonlySet<string>;
   } | null>(null);
   // "Jogaria" votes saved from the deck that the cached ranking may not include yet.
   const [deckWouldPlay, setDeckWouldPlay] = useState<ReadonlySet<string>>(
@@ -116,13 +104,9 @@ export function QuickVotingDeck() {
   useEffect(() => {
     if (!enabled) return;
     queueMicrotask(() =>
-      setHiddenIds({
-        key: dismissedKey,
-        dismissed: new Set(readIds("session", dismissedKey)),
-        neutral: new Set(readIds("local", neutralKey)),
-      }),
+      setHiddenIds({ key: dismissedKey, dismissed: new Set(readIds(dismissedKey)) }),
     );
-  }, [dismissedKey, enabled, neutralKey]);
+  }, [dismissedKey, enabled]);
 
   const hidden = hiddenIds?.key === dismissedKey ? hiddenIds : null;
   // Jogos em que a pessoa já votou nesta visita. Tirar o voto no ranking é uma decisão dela: o baralho não
@@ -141,18 +125,14 @@ export function QuickVotingDeck() {
       }),
     );
   }, [dismissedKey, rankingQuery.data]);
-  const candidates = useMemo(
-    () =>
-      newestUnvotedGames(rankingQuery.data || []).filter(
-        (item) =>
-          !hidden?.neutral.has(item.game.id) &&
-          !(votedOnce.key === dismissedKey && votedOnce.ids.has(item.game.id)),
-      ),
-    [dismissedKey, hidden, rankingQuery.data, votedOnce],
-  );
+  // The newest unanswered games (answered in this visit or before it: never asked again).
   const cards = useMemo(
-    () => candidates.filter((item) => !reviewedGameIds.has(item.game.id)),
-    [candidates, reviewedGameIds],
+    () =>
+      pendingGames(rankingQuery.data || [], [
+        ...reviewedGameIds,
+        ...(votedOnce.key === dismissedKey ? votedOnce.ids : []),
+      ]),
+    [dismissedKey, rankingQuery.data, reviewedGameIds, votedOnce],
   );
   // Closed earlier in this session: stay closed unless a game was added since then.
   const dismissed =
@@ -235,12 +215,8 @@ export function QuickVotingDeck() {
       ...(hidden ? Array.from(hidden.dismissed) : []),
       ...cards.map((item) => item.game.id),
     ];
-    writeIds("session", dismissedKey, ids);
-    setHiddenIds({
-      key: dismissedKey,
-      dismissed: new Set(ids),
-      neutral: hidden?.neutral || new Set(),
-    });
+    writeIds(dismissedKey, ids);
+    setHiddenIds({ key: dismissedKey, dismissed: new Set(ids) });
   }
 
   // Esc e o Voltar do Android fecham o baralho antes de navegar.
@@ -259,21 +235,10 @@ export function QuickVotingDeck() {
       return next;
     });
 
-  function choose(choice: VoteChoice | null) {
+  function choose(choice: VoteChoice) {
     if (choice === "would_play" && wouldPlayBlocked) return;
     const gameId = current.game.id;
     review(gameId);
-    if (!choice) {
-      // "Neutro" stores nothing on the server; remember it so the card is not asked again.
-      const neutral = [...(hidden ? Array.from(hidden.neutral) : []), gameId];
-      writeIds("local", neutralKey, neutral);
-      setHiddenIds({
-        key: dismissedKey,
-        dismissed: hidden?.dismissed || new Set(),
-        neutral: new Set(neutral),
-      });
-      return;
-    }
     if (isDemo) return;
     let limitReached = false;
     void optimistic(
@@ -383,7 +348,7 @@ export function QuickVotingDeck() {
             tone="tone-negative"
             onClick={() => choose("would_not_play")}
           />
-          <VoteButton label="Neutro" icon={<Minus aria-hidden className="size-5" />} onClick={() => choose(null)} />
+          <VoteButton label="Neutro" icon={<Minus aria-hidden className="size-5" />} onClick={() => choose("neutral")} />
           <VoteButton
             label="Jogaria"
             icon={<ThumbsUp aria-hidden className="size-5" />}
