@@ -17,7 +17,7 @@ import { Page } from "@/components/ui/page";
 import { Poster } from "@/components/ui/poster";
 import { Segmented } from "@/components/ui/segmented";
 import { DelayedSkeleton, Skeleton } from "@/components/ui/skeleton";
-import { useUrlTab } from "@/hooks/use-url-state";
+import { useTabParam } from "@/components/ui/use-tab-param";
 
 const tabFallback = () => <Skeleton className="h-64 w-full rounded-card" />;
 // Progress and notes (react-virtuoso) are not on the default tab: load them on demand.
@@ -69,7 +69,7 @@ export function GameOfMonthScreen() {
     { revision: clubRevision },
   );
   const game = query.data;
-  const [activeTab, setActiveTab] = useUrlTab("section", ["timeline", "progress", "notes"] as const, "timeline");
+  const [activeTab, setActiveTab] = useTabParam("section", ["timeline", "progress", "notes"] as const, "timeline");
 
   if (query.status === "error")
     return (

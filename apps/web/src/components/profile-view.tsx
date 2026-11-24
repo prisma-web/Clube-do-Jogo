@@ -21,7 +21,8 @@ import { DelayedSkeleton, Skeleton } from "./ui/skeleton";
 import { TextField } from "./ui/text-field";
 import { FavoriteGameCard } from "./favorite-game-card";
 import { PlatformCard } from "./platform-card";
-import { useUrlDialog, useUrlTab } from "@/hooks/use-url-state";
+import { useUrlDialog } from "@/hooks/use-url-state";
+import { useTabParam } from "./ui/use-tab-param";
 
 const NAME_MAX = 80;
 const BIO_MAX = 500;
@@ -63,7 +64,7 @@ export function ProfileView({
   const [brokenAvatar, setBrokenAvatar] = useState<string | null>(null);
   const data = query.data;
   const editDialog = useUrlDialog("edit-profile", { item: profileId });
-  const [activeTab, setActiveTab] = useUrlTab(
+  const [activeTab, setActiveTab] = useTabParam(
     "list",
     ["favorites", "backlog", "completed", "platforms"] as const,
     "favorites",

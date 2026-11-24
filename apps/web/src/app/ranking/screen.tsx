@@ -755,31 +755,28 @@ export function RankingScreen() {
       )}
 
       {!isHistorical && voteLimit !== null && !noCycleYet && (
-        <div role="status">
-          {wouldPlayBlocked ? (
-            <Notice tone="warning" title={`Você usou seus ${voteLimit} votos “Jogaria”`}>
-              Remova um “Jogaria” para votar em outro jogo. “Não” continua disponível.
-            </Notice>
-          ) : (
-            <p className="flex items-center gap-2.5 text-subhead text-label-2">
-              <span aria-hidden className="flex gap-1">
-                {Array.from({ length: Math.min(voteLimit, 10) }).map((_, index) => (
-                  <span
-                    key={index}
-                    className={cn(
-                      "size-2 rounded-full",
-                      index < usedVotes ? "tone-positive bg-[var(--tone)]" : "bg-fill",
-                    )}
-                  />
-                ))}
-              </span>
-              {Math.min(usedVotes, voteLimit)} de {voteLimit} votos “Jogaria” usados
-            </p>
-          )}
+        // Duas linhas de altura fixa: nada pula quando os votos chegam nem quando o limite é atingido.
+        <div role="status" className={cn("min-h-[2.375rem]", !rankingQuery.data && "invisible")}>
+          <p className="flex items-center gap-2.5 text-subhead text-label">
+            <span aria-hidden className="flex gap-1">
+              {Array.from({ length: Math.min(voteLimit, 10) }).map((_, index) => (
+                <span
+                  key={index}
+                  className={cn("size-2 rounded-full", index < usedVotes ? "tone-positive bg-[var(--tone)]" : "bg-fill")}
+                />
+              ))}
+            </span>
+            {Math.min(usedVotes, voteLimit)} de {voteLimit} votos “Jogaria” usados
+          </p>
+          <p className={cn("truncate text-footnote", wouldPlayBlocked ? "tone-warning tone-text font-medium" : "text-label-2")}>
+            {wouldPlayBlocked
+              ? "Remova um “Jogaria” para votar em outro jogo."
+              : "“Não” não gasta voto."}
+          </p>
         </div>
       )}
 
-      {ranking.length > 0 && (
+      {!noCycleYet && !(rankingQuery.data && !ranking.length) && (
         <div className="space-y-3">
           <SearchField
             label="Buscar no ranking"

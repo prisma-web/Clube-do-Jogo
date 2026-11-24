@@ -323,6 +323,27 @@ export function ProgressList({
     ({ key }) => myDetails[key] !== null,
   ).length;
 
+  // Sem dados ainda: a geometria inteira fica reservada. Montar o cartão antes faria a lista do clube pular
+  // quando a área da nota aparecesse.
+  if (query.data === undefined && query.status !== "error")
+    return (
+      <DelayedSkeleton
+        loading
+        fallback={
+          <div className="space-y-6" aria-label="Carregando progresso">
+            <Skeleton className="h-[6.5rem] w-full rounded-card" />
+            <div className="card divide-y divide-separator overflow-hidden">
+              {Array.from({ length: 4 }).map((_, index) => (
+                <div key={index} className="flex h-[3.75rem] items-center gap-3 px-4">
+                  <Skeleton className="size-10 rounded-full" />
+                  <Skeleton className="h-4 w-2/5" />
+                </div>
+              ))}
+            </div>
+          </div>
+        }
+      />
+    );
   const locked = Boolean(snapshotMonth) || !ready;
   const finishedCount = progress.filter((item) => item.status === "finished").length;
   return (

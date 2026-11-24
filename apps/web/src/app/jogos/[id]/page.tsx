@@ -42,7 +42,7 @@ import { Segmented } from "@/components/ui/segmented";
 import { DelayedSkeleton, Skeleton } from "@/components/ui/skeleton";
 import { useQuietOptimistic } from "@/components/ui/optimistic";
 import { useToast } from "@/components/ui/toast";
-import { useUrlTab } from "@/hooks/use-url-state";
+import { useTabParam } from "@/components/ui/use-tab-param";
 import { userErrorMessage } from "@/lib/user-errors";
 import { GameSkeleton } from "./skeleton";
 
@@ -276,7 +276,7 @@ export default function GamePage() {
   );
   const [descriptionExpanded, setDescriptionExpanded] = useState(false);
   const [reasonOpen, setReasonOpen] = useState(false);
-  const [activeTab, setActiveTab] = useUrlTab(
+  const [activeTab, setActiveTab] = useTabParam(
     "section",
     ["overview", "progress", "notes"] as const,
     "overview",
