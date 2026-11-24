@@ -94,7 +94,7 @@ export default function ClubPage() {
           game={game}
           cycle={activeCycle}
           rows={rows}
-          progressHref="#turma"
+          progressHref="#progresso"
           actions={
             <CycleActions
               game={game}
@@ -128,15 +128,15 @@ export default function ClubPage() {
         </section>
       )}
 
-      {/* Phone: one column in reading order (encontro, conversa, votação, turma, mais). Desktop: the
+      {/* Phone: one column in reading order (encontro, conversa, votação, progresso, mais). Desktop: the
           conversation and the class on the wide column, the shorter cards beside them. */}
       <div className="flex flex-col gap-6 min-[900px]:grid min-[900px]:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] min-[900px]:items-start min-[900px]:gap-5">
         <div className="contents min-[900px]:flex min-[900px]:flex-col min-[900px]:gap-5">
           <ConversationCard base={base} thread={thread} open={Boolean(activeCycle)} className="order-2 min-[900px]:order-none" />
           {game && (
             <ClubCard
-              id="turma"
-              label="Progresso da turma"
+              id="progresso"
+              label="Progresso do clube"
               className="order-4 min-h-[12rem] min-[900px]:order-none"
             >
               <ProgressSummaryLine rows={rows} />

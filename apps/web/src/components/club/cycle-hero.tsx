@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Clock, Crown, NotebookPen, NotebookText } from "lucide-react";
 import Link from "@/components/app-link";
+import { SectionLink } from "@/components/section-link";
 import { GameStatusMenu } from "@/components/diary/game-status-menu";
 import { LogGameSheet } from "@/components/diary/log-game-sheet";
 import { personal, useDiary } from "@/components/diary/scope";
@@ -36,7 +37,7 @@ function MemberStrip({ rows, href, max = 7 }: { rows: readonly ClassProgressRow[
   const shown = rows.slice(0, max);
   const rest = rows.length - shown.length;
   const summary = progressSummary(rows) || "Ninguém começou ainda";
-  const label = `Progresso da turma: ${rows
+  const label = `Progresso do clube: ${rows
     .map((row) => `${row.profile.name || "Membro"}, ${progressMeta[row.status].label.toLowerCase()}`)
     .join("; ")}`;
   const content = (
@@ -64,8 +65,14 @@ function MemberStrip({ rows, href, max = 7 }: { rows: readonly ClassProgressRow[
     </>
   );
   const className = "flex min-h-11 min-w-0 flex-wrap items-center justify-center gap-x-3 gap-y-1.5 sm:justify-start";
-  return href ? (
-    <Link href={href} aria-label={label} className={cn(className, "rounded-button transition-opacity hover:opacity-85")}>
+  const linkClass = cn(className, "rounded-button transition-opacity hover:opacity-85");
+  // A section of this page ("#progresso") scrolls to it on every tap; anything else navigates.
+  return href?.startsWith("#") ? (
+    <SectionLink section={href.slice(1)} aria-label={label} className={linkClass}>
+      {content}
+    </SectionLink>
+  ) : href ? (
+    <Link href={href} aria-label={label} className={linkClass}>
       {content}
     </Link>
   ) : (
