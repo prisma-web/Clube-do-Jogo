@@ -1,0 +1,176 @@
+# Roteiro de deploy para produção
+
+Passo a passo para levar esta branch (`refactor/technical-sweep`, com a fase 1, a fase 2 e o catálogo)
+para produção. Foi escrito para quem chega sem contexto, pessoa ou agente. Nada daqui foi executado
+ainda: em 23/11/2026 não havia acesso ao Supabase nem à Vercel. Siga na ordem e marque cada item.
+
+**Produção hoje:**
+- Web: Vercel, `https://clube-do-jogo-coral.vercel.app`. É provisório; um domínio próprio virá depois.
+  Ao trocar, repita os itens marcados com 🌐.
+- Banco e auth: um projeto Supabase **com dados reais**. Leia `AGENTS.md` (Production data safety)
+  antes de tudo.
+
+## 0. Pré-requisitos
+
+- [ ] Acesso ao painel do Supabase (dono ou admin) e um `SUPABASE_ACCESS_TOKEN` para o CLI.
+- [ ] Acesso ao projeto na Vercel.
+- [ ] A branch homologada localmente:
+  - `npm ci`, `npm run typecheck`, `npm run lint`, `npm test`, `npm run test:routes`,
+    `npm run test:mobile`, `npm run build`;
+  - os testes SQL de `tests/sql/` contra o stack local.
+- [ ] Um serviço de e-mail transacional escolhido. Recomendado: **Resend**. É preciso criar a conta,
+  verificar o domínio de envio e gerar as credenciais SMTP.
+
+## 1. Backup (obrigatório antes de qualquer migração)
+
+- [ ] Confira no painel (**Database → Backups**) que existe um backup diário recente. Se o plano
+      permitir, ligue o PITR.
+- [ ] Faça um dump próprio e guarde-o fora do repositório:
+      `supabase db dump --linked -f prod-schema.sql`,
+      `supabase db dump --linked --data-only -f prod-data.sql`,
+      ou `pg_dump -Fc "$PROD_DB_URL" > prod-<data>.dump`.
+- [ ] Restaure o dump num banco **local isolado** e confira as contagens: `profiles`, `votes`,
+      `club_comments`, `game_progress`, `games`, `favorite_games`, `push_subscriptions`. Um backup
+      que nunca foi restaurado não conta.
+- [ ] Anote as contagens de produção, para comparar depois.
+
+## 2. Reconciliar o histórico de migrações
+
+Produção recebeu SQL de dois jeitos:
+
+- **Arquivos aplicados à mão** no SQL editor. Na `master` eram `schema.sql` e `migration_*.sql` na raiz;
+  nesta branch ficam em `infra/app-db/legacy/`. Estes três também foram aplicados à mão:
+  `migration_push_notification_events.sql`, `migration_avatar_crop.sql` e
+  `migration_user_platforms_visibility.sql`.
+- **Migrações do Supabase:** `20260801150000_rating_scale_preferences.sql`,
+  `20260829160000_cosmic_campfire_reward.sql` e `20260829164500_reward_eligibility.sql`.
+
+Passos:
+
+- [ ] `supabase link --project-ref <ref>` e depois `supabase migration list`. Confirme que o remoto
+      tem exatamente as três acima.
+- [ ] Compare o schema real com o esperado. Gere um diff entre o dump do passo 1 e um banco local
+      montado com `infra/app-db/legacy/*` mais as três migrações. Qualquer diferença (coluna que falta,
+      arquivo legado que não foi aplicado) precisa ser entendida **antes** de seguir.
+- [ ] As migrações pendentes são todas de `supabase/migrations/` com nome posterior a
+      `20260829164500`, em ordem de nome:
+  - `20261124*`: base multi-clube, endurecimento, notificações e catálogo;
+  - `20261125*`: identidade de títulos e push por clube;
+  - `20261126*`: desempenho de RLS, `api_gate`, limites de payload, privacidade de perfil, ranking em
+    RPC e desbanimento;
+  - `20261127*` (fase 2): convites com código, encontros, conversa, notificações in-app, diário,
+    listas e seguidores.
+- [ ] Leia cada migração pendente procurando `DROP`, `TRUNCATE`, `DELETE`, `ALTER ... TYPE` e
+      `SET NOT NULL`. Todas foram escritas para ser aditivas e idempotentes, com backfill para o
+      clube legado `00000000-0000-4000-8000-000000000001`, que recebe todos os dados anteriores ao
+      multi-clube. Confirme mesmo assim.
+- [ ] Ensaie: aplique todas as pendentes **na cópia restaurada** do passo 1 e rode os testes SQL e o
+      app local apontando para essa cópia.
+- [ ] Aplique em produção: `supabase db push --linked`. Ele mostra a lista antes de aplicar; confira.
+      **Nunca** use `supabase db reset`.
+- [ ] Verifique:
+  - `supabase migration list` está alinhado;
+  - as contagens do passo 1 continuam iguais ou maiores;
+  - `select count(*) from club_memberships where club_id = '00000000-0000-4000-8000-000000000001'`
+    é igual ao número de perfis ativos.
+
+## 3. Painel do Supabase
+
+**Authentication → URL Configuration**
+- [ ] 🌐 Site URL: `https://clube-do-jogo-coral.vercel.app`.
+- [ ] 🌐 Redirect URLs:
+  - `https://clube-do-jogo-coral.vercel.app/auth/callback**`
+  - `https://clube-do-jogo-coral.vercel.app/auth/confirm**`
+  - para previews da Vercel, `https://*-<time>.vercel.app/auth/**`.
+
+**Authentication → Sign In / Providers → Email**
+- [ ] "Confirm email" **ligado**. Localmente ele fica desligado de propósito.
+
+**Authentication → SMTP Settings**
+- [ ] SMTP próprio, por exemplo o Resend: `smtp.resend.com`, porta 465, usuário `resend`, senha = API
+      key do Resend, remetente `no-reply@<domínio verificado>`. Sem isso o Supabase só entrega
+      e-mails para membros da equipe do projeto. Era esse o "falso envio" no cadastro.
+- [ ] Ajuste o rate limit de e-mails (Authentication → Rate Limits) para o volume esperado.
+
+**Authentication → Email Templates**
+- [ ] Copie os modelos de `infra/local-supabase/supabase/templates/`: confirmação, recuperação,
+      convite, magic link, troca de e-mail e reautenticação. Eles usam
+      `{{ .SiteURL }}/auth/confirm?token_hash=…`, o que permite abrir o link em outro aparelho.
+
+**Authentication → Multi-Factor**
+- [ ] TOTP **habilitado**: web e app já têm cadastro e verificação.
+
+**Project Settings → JWT Keys**
+- [ ] Migre para **chaves assimétricas** (ECC P-256). O proxy verifica o JWT localmente com
+      `getClaims()`, o que levou o middleware de ~80 ms para ~16 ms. Com a chave simétrica antiga
+      ainda funciona, mas cada requisição consulta o Auth.
+- [ ] Depois de migrar, confirme que o login continua funcionando e que as sessões antigas são
+      renovadas.
+
+**Database → Publications**
+- [ ] As migrações já adicionam as tabelas ao `supabase_realtime`. Confira se `votes`,
+      `club_comments`, `comment_reactions` e as tabelas novas da fase 2 aparecem.
+
+## 4. Vercel
+
+**Variáveis de ambiente (Production):**
+- [ ] 🌐 `NEXT_PUBLIC_SITE_URL=https://clube-do-jogo-coral.vercel.app`. É obrigatória: o build
+      recusa origens locais.
+- [ ] `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` e `SUPABASE_SERVICE_ROLE_KEY`
+      (só servidor).
+- [ ] Push web: `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`,
+      `VAPID_SUBJECT` (`mailto:` ou a URL do site).
+- [ ] Push nativo (app Expo): `EXPO_ACCESS_TOKEN` e `EXPO_PROJECT_ID`.
+- [ ] `CRON_SECRET`: um segredo forte. O worker de push (`/api/push/worker`) exige
+      `Authorization: Bearer <CRON_SECRET>`.
+- [ ] Captcha: `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, com o segredo correspondente configurado no
+      Supabase (Authentication → Attack Protection).
+- [ ] Retratos de personagens: `IGDB_CLIENT_ID` e `IGDB_CLIENT_SECRET`.
+- [ ] Cobrança, se for ligada: `BILLING_ENABLED`, `STRIPE_SECRET_KEY` e `STRIPE_WEBHOOK_SECRET`.
+- [ ] Mídia do catálogo: `CATALOG_MEDIA_PUBLIC_URL` (origem pública das imagens; entra no CSP).
+- [ ] **Não** definir as variáveis que são só locais: `LOCAL_CATALOG_MVP`,
+      `NEXT_PUBLIC_LOCAL_CATALOG_FULLSTACK`, `CATALOG_SOURCE=local-file`, `CATALOG_LOCAL_DIR`,
+      `CATALOG_PILOT_DIR`, `CATALOG_SCRIPTS_DIR`, `LOCAL_LOW_MEMORY`.
+
+**Projeto:**
+- [ ] Root Directory `apps/web`, com a instalação no workspace inteiro (`npm ci` na raiz) para que os
+      pacotes `@clube-do-jogo/*` resolvam.
+
+**Agendamentos:**
+- [ ] Configure o worker de push (`/api/push/worker`) para rodar a cada 1–5 minutos com o header
+      `Authorization: Bearer $CRON_SECRET`. Ele entrega a outbox e, na fase 2, os lembretes de
+      encontros. Use um Vercel Cron (`vercel.json` com `crons`; a Vercel envia o `CRON_SECRET`
+      sozinha) ou um agendador externo.
+
+## 5. Catálogo em produção (versão B, decisão pendente)
+
+Localmente o catálogo vem de um arquivo (`CATALOG_SOURCE=local-file`, Estúdio em `/mvp`). Para
+produção ainda é preciso decidir:
+
+- como publicar: projetar o arquivo nas tabelas `games`/`catalog_*` por uma migração de dados, ou
+  usar o banco de catálogo separado;
+- onde hospedar as imagens comprimidas (Supabase Storage ou R2), definindo
+  `CATALOG_MEDIA_PUBLIC_URL`;
+- a política de licença das imagens.
+
+Veja `docs/catalog-local-mvp.md` e `docs/catalog-synopses.md`. Enquanto isso não for decidido, a
+produção segue com o catálogo atual.
+
+## 6. Depois do deploy
+
+- [ ] Cadastro com um e-mail novo e real: o e-mail chega, o link abre `https://<domínio>/auth/confirm…`
+      e o usuário entra logado. Abra o link também em outro aparelho.
+- [ ] Cadastro com um e-mail já existente: a tela orienta a entrar ou recuperar a senha.
+- [ ] Recuperar a senha, entrar, ativar o TOTP e sair/entrar pedindo o código.
+- [ ] Os membros antigos veem o clube legado com os meses passados, o ranking e os comentários.
+- [ ] Votar, comentar, reagir, criar um convite com código e entrar com outro usuário.
+- [ ] Criar um encontro, sugerir datas, decidir e responder o RSVP. As notificações aparecem em
+      Atividade e chegam por push.
+- [ ] `/api/health` responde, e os logs da Vercel não mostram erros 5xx.
+- [ ] Compare as contagens do passo 1.
+
+## 7. App mobile (Expo)
+
+- [ ] Configure o EAS com `EXPO_PUBLIC_SUPABASE_URL` e `EXPO_PUBLIC_SUPABASE_ANON_KEY` de produção e
+      o deep link do domínio. Veja `docs/mobile-release.md`.
+- [ ] 🌐 Associated domains / App Links para o domínio definitivo, quando ele existir.

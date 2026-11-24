@@ -16,3 +16,9 @@ The Supabase project is a live production database with real data that must be p
 - Never run `supabase db reset`, destructive SQL or broad data cleanup against the linked project.
 - Take a backup (or establish another recoverable path) before any migration with data risk.
 - After applying migrations, verify migration history, critical table counts and affected flows.
+
+## Deploying
+
+Production changes (Supabase dashboard, migrations on the linked project, Vercel settings) are
+collected in `docs/deploy-runbook.md`. Follow it in order when deploying, and add to it any new
+step that only production needs.
