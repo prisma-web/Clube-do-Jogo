@@ -60,6 +60,8 @@ Passos:
     RPC e desbanimento;
   - `20261127*` (fase 2): convites com código, encontros, conversa, notificações in-app, diário,
     listas e seguidores.
+  - `20261128*` (fase 3): notas por critério no registro (`game_logs.rating_details`), projeção do
+    diário no progresso do clube (gatilhos) e `game_club_relations`.
 - [ ] Leia cada migração pendente procurando `DROP`, `TRUNCATE`, `DELETE`, `ALTER ... TYPE` e
       `SET NOT NULL`. Todas foram escritas para ser aditivas e idempotentes, com backfill para o
       clube legado `00000000-0000-4000-8000-000000000001`, que recebe todos os dados anteriores ao
