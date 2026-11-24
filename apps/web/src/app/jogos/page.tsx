@@ -354,7 +354,7 @@ export default function AllGamesPage() {
                 <DiscoverListSkeleton />
               ) : (
                 <PosterGrid layout="browse">
-                  <PosterGridSkeleton titleLines={2} trailing surface="card" />
+                  <PosterGridSkeleton titleLines={2} />
                 </PosterGrid>
               )
             }

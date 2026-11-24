@@ -10,11 +10,10 @@ import { statusIcons } from "./diary/game-status-menu";
 import { useGameWheel } from "./game/game-wheel";
 import { holdTriggerClass } from "./ui/hold-press";
 import { Poster } from "./ui/poster";
-import { PosterCard } from "./ui/poster-card";
 
 /**
- * Jogo no Explorar: um cartão do tema com a capa e, presos a ela, o título em até duas linhas e uma linha de apoio
- * (ano · nota · quem do clube jogou); todos da mesma altura.
+ * Jogo no Explorar: a capa como um objeto e, logo abaixo, o título em até duas linhas e uma linha de apoio
+ * (ano · nota · quem do clube jogou) sem espaço morto entre eles.
  * Segurar a capa (toque) abre a Roda do jogo: Registrar, Status, Favorito, Lista e Votação. O botão direito, a
  * tecla de menu e o "…" discreto no fim da linha abrem as mesmas ações em lista (no mouse o "…" só aparece no
  * hover/foco).
@@ -90,20 +89,45 @@ function useDiscoverGame(item: DiscoverItem) {
   return { game, wheel, statusMark, meta, more };
 }
 
+const coverRadius = "rounded-[clamp(0px,calc(var(--r-card)-6px),12px)]";
+
+/**
+ * The Explorar grid card: the cover as an object lifted off the page (theme radius, a soft shadow
+ * under it), and right under it the title in up to two lines followed at once by the meta line, so a
+ * one-line title leaves no gap; rows simply take the height of their longest caption. The "…" sits
+ * at the caption's top right (placed from the card's width, a container query, so it lines up in
+ * every row whatever the title length).
+ */
 export function DiscoverGameCard({ item }: { item: DiscoverItem }) {
   const { game, wheel, statusMark, meta, more } = useDiscoverGame(item);
+  const badge = statusMark("md");
   return (
-    <PosterCard
-      href={`/jogos/${game.id}`}
-      title={game.title}
-      src={game.image_url}
-      titleLines={2}
-      surface="card"
-      linkProps={{ ...wheel.trigger, "aria-keyshortcuts": "Shift+F10" }}
-      badge={statusMark("md")}
-      meta={meta}
-      trailing={more("hit -mr-1 size-6")}
-    />
+    <li className="@container group relative min-w-0">
+      <Link
+        href={`/jogos/${game.id}`}
+        draggable={false}
+        {...wheel.trigger}
+        aria-keyshortcuts="Shift+F10"
+        className={cn(holdTriggerClass, "block outline-offset-4", coverRadius)}
+      >
+        <Poster
+          src={game.image_url}
+          title={game.title}
+          className={cn(
+            "aspect-[264/374] w-full shadow-[0_10px_22px_-12px_rgb(0_0_0/0.7),inset_0_0_0_0.5px_var(--separator)] transition-transform duration-200 press:scale-[0.97] [@media(hover:hover)]:motion-safe:group-hover:-translate-y-0.5",
+            coverRadius,
+          )}
+        />
+        <span className="block pr-7 pt-2">
+          <span className="line-clamp-2 text-footnote font-semibold leading-tight text-label [overflow-wrap:anywhere]">
+            {game.title}
+          </span>
+          <span className="mt-0.5 flex min-w-0 items-center gap-1 text-caption text-label-2">{meta}</span>
+        </span>
+      </Link>
+      <span className="absolute right-0 top-[calc(141.667cqw+0.375rem)]">{more("hit size-6")}</span>
+      {badge && <div className="pointer-events-none absolute right-1.5 top-1.5">{badge}</div>}
+    </li>
   );
 }
 
