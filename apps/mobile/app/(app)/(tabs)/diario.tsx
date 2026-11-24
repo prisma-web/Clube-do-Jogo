@@ -196,6 +196,7 @@ function Shelves() {
 
 function Lists() {
   const styles = useStyles();
+  const router = useRouter();
   const lists = useLists();
   if (lists.isLoading) return <LoadingState label="Carregando listas…" />;
   if (lists.isError) return <ErrorState message={lists.error.message} onRetry={() => void lists.refetch()} />;
@@ -208,7 +209,11 @@ function Lists() {
       refreshing={lists.isRefetching}
       onRefresh={() => void lists.refetch()}
       renderItem={({ item }) => (
-        <View style={styles.listCard}>
+        <Pressable
+          onPress={() => router.push({ pathname: '/(app)/listas/[id]', params: { id: item.id } })}
+          accessibilityRole="button"
+          style={({ pressed }) => [styles.listCard, pressed && styles.pressed]}
+        >
           <View style={styles.listCovers}>
             {item.covers.slice(0, 5).map((game, index) => (
               <Image key={game.id} source={{ uri: gameCoverUrl(game.image_url) }} style={[styles.listCover, { marginLeft: index ? -18 : 0, zIndex: 5 - index }]} contentFit="cover" />
@@ -216,7 +221,7 @@ function Lists() {
           </View>
           <Text style={styles.entryTitle} numberOfLines={1}>{item.title}</Text>
           <Text style={styles.muted}>{countGames(item.item_count)}</Text>
-        </View>
+        </Pressable>
       )}
     />
   );

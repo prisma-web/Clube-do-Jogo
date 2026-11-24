@@ -26,6 +26,11 @@ function dynamicIntent(pathname: string): PushNavIntent | null {
     const id = safeDecode(notes[1]);
     return id ? { pathname: '/(app)/anotacoes/[id]', params: { id } } : null;
   }
+  const list = pathname.match(/^\/listas\/([^/]+)$/);
+  if (list) {
+    const id = safeDecode(list[1]);
+    return id ? { pathname: '/(app)/listas/[id]', params: { id } } : null;
+  }
   const match = pathname.match(/^\/(jogos|perfil)\/([^/]+)$/);
   if (!match) return null;
   let id: string;

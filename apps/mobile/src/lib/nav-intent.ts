@@ -14,6 +14,7 @@ export type PushNavIntent = NavIntent
   | { pathname: '/(app)/clube/conversa' }
   | { pathname: '/(app)/clube/ciclos/[month]'; params: { month: string } }
   | { pathname: '/(app)/anotacoes/[id]'; params: { id: string } }
+  | { pathname: '/(app)/listas/[id]'; params: { id: string } }
   | { pathname: '/(app)/(tabs)/perfil' }
   | { pathname: '/(app)/(tabs)/diario' }
   | { pathname: '/(app)/(tabs)/atividade' };

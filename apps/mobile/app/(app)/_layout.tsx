@@ -28,6 +28,7 @@ export default function AppGroupLayout() {
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="jogos/[id]" options={{ headerShown: false }} />
         <Stack.Screen name="anotacoes/[id]" options={{ title: 'Anotações' }} />
+        <Stack.Screen name="listas/[id]" options={{ title: 'Lista' }} />
         <Stack.Screen name="perfil/[id]" options={{ title: 'Perfil' }} />
         <Stack.Screen name="configuracoes" options={{ title: 'Ajustes' }} />
         <Stack.Screen name="clube/votacao" options={{ title: 'Votação' }} />

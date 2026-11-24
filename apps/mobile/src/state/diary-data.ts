@@ -321,3 +321,31 @@ export async function fetchProfileShowcase(supabase: SupabaseClient, userId: str
 export function saveFollow(supabase: SupabaseClient, userId: string, follow: boolean) {
   return done(supabase.rpc(follow ? 'follow_user' : 'unfollow_user', { target_user: userId }));
 }
+
+export interface ListDetail {
+  list: GameList;
+  owner: { id: string; name: string; avatar_url: string | null } | null;
+  items: Array<{ game: DiaryGame; position: number; note: string | null }>;
+}
+
+/** A list with its games in order, or null when it does not exist or the reader may not see it. */
+export async function fetchListDetail(supabase: SupabaseClient, listId: string): Promise<ListDetail | null> {
+  const { data, error } = await supabase
+    .from('game_lists')
+    .select(`*, items:game_list_items(position,note,game:games(${DIARY_GAME_COLUMNS}))`)
+    .eq('id', listId)
+    .maybeSingle();
+  if (error?.code === '22P02') return null;
+  if (error) fail(error);
+  if (!data) return null;
+  const { items, ...list } = data as unknown as GameList & { items: Array<GameRow & { position: number; note: string | null }> };
+  const owner = await supabase.from('profiles').select('id,name,avatar_url').eq('id', list.owner_id).maybeSingle();
+  return {
+    list,
+    owner: owner.data ? { ...owner.data, name: owner.data.name || 'Membro' } : null,
+    items: (items || [])
+      .filter(item => item.game)
+      .sort((a, b) => a.position - b.position)
+      .map(item => ({ game: item.game!, position: item.position, note: item.note })),
+  };
+}

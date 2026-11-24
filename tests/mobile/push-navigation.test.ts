@@ -25,6 +25,7 @@ test('accepts only known internal destinations; the old cycle conversation opens
   assert.deepEqual(parsePushDestination('/atividade'), { pathname: '/(app)/(tabs)/atividade' });
   assert.deepEqual(parsePushDestination('/jogos/game-1/anotacoes'), { pathname: '/(app)/anotacoes/[id]', params: { id: 'game-1' } });
   assert.equal(parsePushDestination('/jogos/%2F/anotacoes'), null);
+  assert.deepEqual(parsePushDestination('/listas/list-1'), { pathname: '/(app)/listas/[id]', params: { id: 'list-1' } });
   assert.deepEqual(parsePushDestination('/jogos/game%2F42'), {
     pathname: '/(app)/jogos/[id]', params: { id: 'game/42' },
   });

@@ -21,6 +21,7 @@ import {
   fetchGameDiary,
   fetchGameNotesCount,
   fetchIsFavorite,
+  fetchListDetail,
   fetchListMemberships,
   fetchLists,
   fetchNotifications,
@@ -40,13 +41,14 @@ import {
   type FavoriteEntry,
   type GameClubRelation,
   type GameDiary,
+  type ListDetail,
   type ListSummary,
   type LogInput,
   type ProfileShowcase,
   type ShelfEntry,
 } from './diary-data';
 
-export type { DiaryEntry, DiaryGame, FavoriteEntry, GameClubRelation, GameDiary, ListSummary, LogInput, ShelfEntry };
+export type { DiaryEntry, DiaryGame, FavoriteEntry, GameClubRelation, GameDiary, ListDetail, ListSummary, LogInput, ShelfEntry };
 
 type Context = ReturnType<typeof useAppInternal>;
 
@@ -336,5 +338,14 @@ export function useFollow() {
   return useMutation<void, Error, { userId: string; follow: boolean }>({
     mutationFn: ({ userId, follow }) => saveFollow(account(), userId, follow),
     onSettled: () => void context.queryClient.invalidateQueries({ queryKey: [DIARY] }),
+  });
+}
+
+export function useListDetail(listId: string) {
+  const context = useAppInternal();
+  return useQuery<ListDetail | null, Error>({
+    queryKey: diaryKey(context, 'list', listId),
+    enabled: live(context) && Boolean(listId),
+    queryFn: () => fetchListDetail(account(), listId),
   });
 }
