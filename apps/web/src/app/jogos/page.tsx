@@ -5,13 +5,13 @@ import { GameMarksProvider } from "@/components/game/game-wheel";
 import { CatalogPending } from "@/components/catalog-pending";
 
 import { useEffect, useRef, useState } from "react";
-import { CalendarClock, CloudOff, Flame, Search, SlidersHorizontal, Sparkles, Star, X } from "lucide-react";
+import { CalendarClock, CloudOff, Flame, LayoutGrid, List, Search, SlidersHorizontal, Sparkles, Star, X } from "lucide-react";
 import { shiftMonth } from "@/lib/utils";
 import type { DiscoverItem, DiscoverSource } from "@/lib/types";
 import { useStaleQuery } from "@/hooks/use-stale-query";
 import { replaceUrlParams, useUrlParams } from "@/hooks/use-url-state";
 import { useApp } from "@/components/app-provider";
-import { DiscoverGameCard } from "@/components/discover-game-card";
+import { DiscoverGameCard, DiscoverGameRow } from "@/components/discover-game-card";
 import { Badge } from "@/components/ui/badge";
 import { Button, IconButton } from "@/components/ui/button";
 import { Chip, ChipRow } from "@/components/ui/chip";
@@ -22,11 +22,13 @@ import { PosterGrid } from "@/components/ui/poster";
 import { PosterGridSkeleton } from "@/components/ui/poster-card";
 import { SearchField } from "@/components/ui/search-field";
 import { Sheet } from "@/components/ui/sheet";
-import { DelayedSkeleton } from "@/components/ui/skeleton";
+import { DelayedSkeleton, Skeleton } from "@/components/ui/skeleton";
+import { Segmented } from "@/components/ui/segmented";
 import { TextField } from "@/components/ui/text-field";
 import { cn } from "@/lib/utils";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { usePersistentState } from "@/hooks/use-persistent-state";
+import { useExploreView } from "@/hooks/use-explore-view";
 import {
   readJsonResponse,
   UserFacingError,
@@ -157,6 +159,7 @@ export default function AllGamesPage() {
   const { clubId } = useClub();
   const { isDemo, selectedMonth } = useApp();
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [view, setView] = useExploreView();
   const [savedSource, setSource] = usePersistentState<DiscoverSource>(
     "discover:source:v2",
     "popular",
@@ -295,16 +298,29 @@ export default function AllGamesPage() {
             />
           </span>
         </div>
-        <ChipRow label="Ordenar por" exclusive>
-          {sources
-            .filter((item) => !localCatalogPreview || item.value !== "rated")
-            .map(({ value, label, Icon }) => (
-              <Chip key={value} role="radio" selected={source === value} onClick={() => setSource(value)}>
-                <Icon aria-hidden />
-                {label}
-              </Chip>
-            ))}
-        </ChipRow>
+        <div className="flex items-center gap-2">
+          <ChipRow label="Ordenar por" exclusive className="min-w-0 flex-1 mr-0 sm:mr-0">
+            {sources
+              .filter((item) => !localCatalogPreview || item.value !== "rated")
+              .map(({ value, label, Icon }) => (
+                <Chip key={value} role="radio" selected={source === value} onClick={() => setSource(value)}>
+                  <Icon aria-hidden />
+                  {label}
+                </Chip>
+              ))}
+          </ChipRow>
+          <Segmented
+            label="Ver como"
+            size="sm"
+            value={view}
+            onChange={setView}
+            className="shrink-0"
+            options={[
+              { value: "grid", label: <LayoutGrid aria-hidden className="size-4" />, ariaLabel: "Grade" },
+              { value: "list", label: <List aria-hidden className="size-4" />, ariaLabel: "Lista" },
+            ]}
+          />
+        </div>
         {activeFilters.length > 0 && (
           <ChipRow label="Filtros ativos">
             {activeFilters.map((filter) => (
@@ -334,19 +350,36 @@ export default function AllGamesPage() {
           <DelayedSkeleton
             loading
             fallback={
-              <PosterGrid layout="browse">
-                <PosterGridSkeleton titleLines={2} trailing surface="card" />
-              </PosterGrid>
+              view === "list" ? (
+                <DiscoverListSkeleton />
+              ) : (
+                <PosterGrid layout="browse">
+                  <PosterGridSkeleton titleLines={2} trailing surface="card" />
+                </PosterGrid>
+              )
             }
           />
         ) : items.length ? (
           <>
             <GameMarksProvider>
-              <PosterGrid layout="browse" className={cn("transition-opacity duration-200", catalog.isPlaceholder && "opacity-50")}>
-                {items.map((item) => (
-                  <DiscoverGameCard key={item.game.id} item={item} />
-                ))}
-              </PosterGrid>
+              {view === "list" ? (
+                <ul
+                  className={cn(
+                    "card divide-y divide-separator overflow-hidden transition-opacity duration-200",
+                    catalog.isPlaceholder && "opacity-50",
+                  )}
+                >
+                  {items.map((item) => (
+                    <DiscoverGameRow key={item.game.id} item={item} />
+                  ))}
+                </ul>
+              ) : (
+                <PosterGrid layout="browse" className={cn("transition-opacity duration-200", catalog.isPlaceholder && "opacity-50")}>
+                  {items.map((item) => (
+                    <DiscoverGameCard key={item.game.id} item={item} />
+                  ))}
+                </PosterGrid>
+              )}
             </GameMarksProvider>
             {loadMoreMessage && (
               <p role="alert" className="tone-negative tone-text mt-6 text-center text-subhead">
@@ -419,5 +452,22 @@ export default function AllGamesPage() {
         </div>
       </Sheet>
     </Page>
+  );
+}
+
+/** Same geometry as `DiscoverGameRow`, so the list does not jump when the games arrive. */
+function DiscoverListSkeleton() {
+  return (
+    <ul aria-hidden className="card divide-y divide-separator overflow-hidden">
+      {Array.from({ length: 10 }).map((_, index) => (
+        <li key={index} className="flex h-[5.25rem] items-center gap-3 py-2 pl-4 pr-12">
+          <Skeleton className="aspect-[3/4] w-12 shrink-0 rounded-[8px]" />
+          <span className="flex-1 space-y-2">
+            <Skeleton className="h-4 w-3/4" />
+            <Skeleton className="h-3 w-1/3" />
+          </span>
+        </li>
+      ))}
+    </ul>
   );
 }
