@@ -169,7 +169,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const { clubId, club, clubs, loading: clubsLoading, accountId } = useClub();
   const pathname = usePathname();
   const router = useRouter();
-  const { user, authLoading, isDemo, selectedMonth, isHistorical, cycles, theme } = useApp();
+  const { user, authLoading, sessionKnown, isDemo, selectedMonth, isHistorical, cycles, theme } = useApp();
   const [backgroundOnly, setBackgroundOnly] = useState(false);
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const lastClub = useLastClub(club, clubs);
@@ -276,7 +276,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     pathname.startsWith("/legal/")
   )
     return <>{children}</>;
-  if (authLoading || !user) return <AuthScreen loading={authLoading} />;
+  // Só a abertura do app (sessão ainda desconhecida) ou a falta de sessão trocam o shell pela tela de entrada.
+  // Enquanto o estado de um clube carrega (ex.: ir de Perfil para a aba Clube), o shell continua montado e só o
+  // conteúdo espera: trocar tudo pela tela de abertura fazia a tela inteira piscar a cada troca de aba.
+  if (!sessionKnown || !user) return <AuthScreen loading={!sessionKnown} />;
 
   if (backgroundOnly && theme === "cosmic-campfire") {
     return (
@@ -489,7 +492,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </header>
 
       <main className="shell-main relative z-10 mx-auto w-full max-w-5xl px-4 pb-[calc(var(--tabbar-h)+env(safe-area-inset-bottom)+2rem)] pt-3 sm:px-8 min-[900px]:ml-[calc(var(--sidebar-w)+0.75rem)] min-[900px]:w-[calc(100%-var(--sidebar-w)-0.75rem)] min-[900px]:max-w-none min-[900px]:px-10 min-[900px]:pb-12 min-[900px]:pt-8 min-[1400px]:px-14">
-        {children}
+        {authLoading ? <div aria-busy="true" className="min-h-[70dvh]" /> : children}
       </main>
 
       {SHOW_COSMIC_BACKGROUND_VIEW && theme === "cosmic-campfire" && (
