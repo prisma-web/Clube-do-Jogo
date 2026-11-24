@@ -506,10 +506,19 @@ function Screen() {
       <header className="flex items-center justify-between gap-3">
         <div className="min-w-0">
           <h1 className="font-display hidden text-large-title text-label min-[900px]:block">Diário</h1>
-          <p className="tabular h-5 truncate text-subhead text-label-2">
-            {numbers
-              ? `${numbers.games_this_year} ${numbers.games_this_year === 1 ? "jogo" : "jogos"} em ${year} · ${numbers.finished} ${numbers.finished === 1 ? "zerado" : "zerados"}`
-              : ""}
+          {/* Two short lines of fixed height: they fit beside the button in every theme's font and never move it. */}
+          <p className="tabular h-10 text-subhead text-label-2 min-[900px]:h-5">
+            {numbers && (
+              <>
+                <span className="block truncate min-[900px]:inline">
+                  {numbers.games_this_year} {numbers.games_this_year === 1 ? "jogo" : "jogos"} em {year}
+                </span>
+                <span aria-hidden className="hidden min-[900px]:inline"> · </span>
+                <span className="block truncate min-[900px]:inline">
+                  {numbers.finished} {numbers.finished === 1 ? "zerado" : "zerados"}
+                </span>
+              </>
+            )}
           </p>
         </div>
         <Button onClick={() => openLog()}>
@@ -517,7 +526,7 @@ function Screen() {
           Registrar
         </Button>
       </header>
-      <Segmented label="Seções do diário" value={tab} onChange={setTab} options={tabOptions} className="flex sm:inline-flex" />
+      <Segmented label="Seções do diário" value={tab} onChange={setTab} options={tabOptions} className="flex sm:max-w-md" />
       {tab === "diario" && <DiaryTab onLog={() => openLog()} />}
       {tab === "jogos" && <ShelvesTab onLog={openLog} />}
       {tab === "listas" && <ListsTab />}

@@ -130,7 +130,7 @@ function LogForm({
         <div className="min-w-0 flex-1">
           <p className="truncate text-headline text-label">{game.title}</p>
           <p className="h-[1.125rem] truncate text-footnote text-label-2">
-            {[game.release_year, sessions ? `${sessions} ${sessions === 1 ? "registro anterior" : "registros anteriores"}` : null]
+            {[game.release_year, sessions ? `${sessions}× no diário` : null]
               .filter(Boolean)
               .join(" · ")}
           </p>
