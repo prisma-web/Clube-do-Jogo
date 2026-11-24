@@ -1,19 +1,16 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { Check, Copy, Flag, Share2, ShoppingBag, UserPlus, UsersRound } from "lucide-react";
+import { Check, Flag, ShoppingBag, UserPlus, UsersRound } from "lucide-react";
 import { useClub } from "@/components/club-provider";
 import { useApp } from "@/components/app-provider";
 import { createClient } from "@/lib/supabase/client";
 import { themes } from "@/lib/themes";
-import { ArchiveClub, ClubInvites } from "@/components/club-operations";
-import { readJsonResponse } from "@/lib/user-errors";
-import { Button, IconButton } from "@/components/ui/button";
+import { ArchiveClub } from "@/components/club-operations";
+import { Button } from "@/components/ui/button";
 import { Notice, RowNumber, RowSelect, Stepper } from "@/components/ui/form";
 import { ListRow, ListSection } from "@/components/ui/list";
 import { Page, PageHeader } from "@/components/ui/page";
-import { Sheet } from "@/components/ui/sheet";
 import { Switch } from "@/components/ui/switch";
-import { TextField } from "@/components/ui/text-field";
 import { useToast } from "@/components/ui/toast";
 
 const TIMEZONES = [
@@ -40,13 +37,6 @@ export default function ClubSettings() {
   const [busy, setBusy] = useState(false);
   const [owned, setOwned] = useState<string[]>(["original"]);
   const [activeTheme, setActiveTheme] = useState("original");
-  const [inviteOpen, setInviteOpen] = useState(false);
-  const [inviteEmail, setInviteEmail] = useState("");
-  const [inviteUses, setInviteUses] = useState(1);
-  const [inviteDays, setInviteDays] = useState(7);
-  const [inviteUrl, setInviteUrl] = useState("");
-  const [inviteError, setInviteError] = useState("");
-  const [inviteRevision, setInviteRevision] = useState(0);
   // Settings are loaded once per club; an edit in progress is never overwritten by a
   // background reload (tab focus, membership changes).
   const dirty = useRef(false);
@@ -158,34 +148,7 @@ export default function ClubSettings() {
     });
   }
 
-  async function createInvite(event: React.FormEvent) {
-    event.preventDefault();
-    setBusy(true);
-    setInviteError("");
-    try {
-      const data = await readJsonResponse<{ url: string }>(
-        fetch(`/api/clubs/${club!.id}/invites`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            email: inviteEmail.trim() || undefined,
-            maxUses: inviteUses,
-            expiresDays: inviteDays,
-          }),
-        }),
-        "Não foi possível criar o convite. Tente novamente.",
-      );
-      setInviteUrl(data.url);
-      setInviteRevision((value) => value + 1);
-    } catch (e) {
-      setInviteError(e instanceof Error ? e.message : "Tente novamente.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
   const canInvite = admin || form.invites;
-  const canShare = typeof navigator !== "undefined" && "share" in navigator;
 
   return (
     <Page width="sm">
@@ -285,16 +248,8 @@ export default function ClubSettings() {
         <ListRow
           leading={<UserPlus className="size-5 text-accent-text" />}
           title={<span className={canInvite ? "text-accent-text" : "text-label-3"}>Criar convite</span>}
-          subtitle={admin ? "E ver ou revogar os convites recentes" : undefined}
-          onClick={
-            canInvite
-              ? () => {
-                  setInviteUrl("");
-                  setInviteError("");
-                  setInviteOpen(true);
-                }
-              : undefined
-          }
+          subtitle={admin ? "E ver ou revogar os convites do clube" : undefined}
+          href={canInvite ? `/c/${club.slug}/convites` : undefined}
         />
       </ListSection>
 
@@ -334,96 +289,6 @@ export default function ClubSettings() {
       </ListSection>
 
       <ArchiveClub />
-
-      <Sheet open={inviteOpen} onOpenChange={setInviteOpen} title="Convidar para o clube">
-        {inviteUrl ? (
-          <div className="space-y-4 pt-1">
-            <Notice tone="success" title="Convite criado">
-              Compartilhe o link só com quem você quer convidar.
-            </Notice>
-            <TextField
-              label="Link de convite"
-              readOnly
-              value={inviteUrl}
-              onFocus={(event) => event.target.select()}
-              trailing={
-                <IconButton
-                  label="Copiar link"
-                  size="sm"
-                  variant="plain"
-                  onClick={() =>
-                    void navigator.clipboard
-                      ?.writeText(inviteUrl)
-                      .then(() => toast.show({ message: "Link copiado" }))
-                      .catch(() => toast.show({ message: "Copie o link manualmente", tone: "error" }))
-                  }
-                >
-                  <Copy />
-                </IconButton>
-              }
-            />
-            <div className="grid grid-cols-2 gap-3">
-              <Button variant="gray" onClick={() => setInviteUrl("")}>
-                Criar outro
-              </Button>
-              {canShare ? (
-                <Button
-                  onClick={() =>
-                    void navigator
-                      .share({ title: `Convite para ${club.name}`, url: inviteUrl })
-                      .catch(() => undefined)
-                  }
-                >
-                  <Share2 aria-hidden />
-                  Compartilhar
-                </Button>
-              ) : (
-                <Button onClick={() => setInviteOpen(false)}>Concluir</Button>
-              )}
-            </div>
-          </div>
-        ) : (
-          <form onSubmit={createInvite} className="space-y-4 pt-1">
-            <TextField
-              label="E-mail permitido (opcional)"
-              type="email"
-              inputMode="email"
-              autoCapitalize="none"
-              maxLength={254}
-              value={inviteEmail}
-              onChange={(event) => setInviteEmail(event.target.value)}
-              hint="Em branco, qualquer pessoa com o link pode entrar."
-            />
-            <ListSection>
-              <ListRow
-                title="Usos"
-                trailing={<RowNumber label="Quantidade de usos" min={1} max={50} value={inviteUses} onChange={setInviteUses} />}
-              />
-              <ListRow
-                title="Validade"
-                trailing={
-                  <Stepper
-                    label="Validade em dias"
-                    min={1}
-                    max={30}
-                    suffix={inviteDays === 1 ? " dia" : " dias"}
-                    value={inviteDays}
-                    onChange={setInviteDays}
-                  />
-                }
-              />
-            </ListSection>
-            {inviteError && <Notice tone="error">{inviteError}</Notice>}
-            <Button type="submit" block size="lg" loading={busy}>
-              Criar convite
-            </Button>
-          </form>
-        )}
-        {/* A lista fica na sheet: na página ela chegava depois e empurrava as seções de baixo. */}
-        <div className="mt-6">
-          <ClubInvites revision={inviteRevision} />
-        </div>
-      </Sheet>
     </Page>
   );
 }
