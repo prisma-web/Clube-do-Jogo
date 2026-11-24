@@ -113,7 +113,9 @@ export function useThread(kind: ThreadKind, threadId: string | null) {
       return mergeLatestPage(known.current.key === key ? known.current.data : undefined, page);
     },
     Boolean(threadId),
-    { isEmpty: (state) => state.messages.length === 0 },
+    // Always revalidated on mount: the cache shows at once, and anything that arrived while no screen was
+    // listening comes with the first reload.
+    { staleTime: 0, isEmpty: (state) => state.messages.length === 0 },
   );
   const { data: state, setData } = query;
   useEffect(() => {

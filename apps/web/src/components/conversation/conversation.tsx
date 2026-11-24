@@ -347,34 +347,37 @@ export function Conversation({
                 </Button>
               </div>
             )}
-            <ol>
-              {groups.map(({ items, newDay }) => (
-                <Fragment key={items[0].id}>
-                  {newDay && (
-                    <li className="my-3 flex justify-center first:mt-0">
-                      <span className="rounded-full bg-fill-3 px-3 py-1 text-caption font-medium text-label-2">
-                        {formatDayHeading(items[0].created_at, new Date(now))}
-                      </span>
-                    </li>
-                  )}
-                  {items.map((message, index) => (
-                    <MessageBubble
-                      key={message.id}
-                      message={message}
-                      myId={myId}
-                      first={index === 0}
-                      last={index === items.length - 1}
-                      canWrite={canWrite}
-                      canDelete={message.user_id === myId || isAdmin}
-                      menuOpen={menuFor === message.id}
-                      highlighted={highlighted === message.id}
-                      now={now}
-                      actions={actions}
-                    />
-                  ))}
-                </Fragment>
-              ))}
-            </ol>
+            {/* A log: screen readers announce messages as they arrive, not the whole history. */}
+            <div role="log" aria-label="Mensagens" aria-relevant="additions">
+              <ol>
+                {groups.map(({ items, newDay }) => (
+                  <Fragment key={items[0].id}>
+                    {newDay && (
+                      <li className="my-3 flex justify-center first:mt-0">
+                        <span className="rounded-full bg-fill-3 px-3 py-1 text-caption font-medium text-label-2">
+                          {formatDayHeading(items[0].created_at, new Date(now))}
+                        </span>
+                      </li>
+                    )}
+                    {items.map((message, index) => (
+                      <MessageBubble
+                        key={message.id}
+                        message={message}
+                        myId={myId}
+                        first={index === 0}
+                        last={index === items.length - 1}
+                        canWrite={canWrite}
+                        canDelete={message.user_id === myId || isAdmin}
+                        menuOpen={menuFor === message.id}
+                        highlighted={highlighted === message.id}
+                        now={now}
+                        actions={actions}
+                      />
+                    ))}
+                  </Fragment>
+                ))}
+              </ol>
+            </div>
           </>
         )}
       </div>
