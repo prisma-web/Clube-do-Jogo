@@ -118,6 +118,10 @@ step('a block hides logs and lists in both directions, even public ones', async 
   await as('H');
   assert.deepEqual(await visibleLogs('C'), [], 'the blocked person stops seeing the blocker');
   assert.deepEqual(await visibleLogs('H'), ['public'], 'own rows are untouched');
+  // Nothing tells H who blocked them: not the table, and the helper is not an API function.
+  assert.deepEqual(await rows('SELECT 1 FROM user_blocks'), []);
+  assert.deepEqual(await rows("SELECT to_regprocedure('public.blocked_pair_ids()') AS exposed"), [{ exposed: null }]);
+  assert.deepEqual((await rows<{ ids: string[] }>('SELECT private.blocked_pair_ids() AS ids'))[0].ids, [w.U.C], 'policies can still use it');
 });
 
 step('profiles: co-members as before, plus people you follow, your followers and public authors', async () => {

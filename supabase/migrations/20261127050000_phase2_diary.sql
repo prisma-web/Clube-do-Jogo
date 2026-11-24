@@ -134,8 +134,13 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
                       OR (b.user_id = f.followee_id AND b.blocked_user_id = f.follower_id));
 $$;
 
--- Everyone the caller blocked or was blocked by.
-CREATE OR REPLACE FUNCTION public.blocked_pair_ids() RETURNS uuid[]
+-- Everyone the caller blocked or was blocked by. It names the people who blocked the caller,
+-- which user_blocks never shows them, so it lives in a schema the API does not expose: RLS
+-- policies and the functions below can call it, a client cannot (no /rpc/blocked_pair_ids).
+CREATE SCHEMA IF NOT EXISTS private;
+REVOKE ALL ON SCHEMA private FROM PUBLIC;
+GRANT USAGE ON SCHEMA private TO authenticated, service_role;
+CREATE OR REPLACE FUNCTION private.blocked_pair_ids() RETURNS uuid[]
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
  SELECT coalesce(array_agg(DISTINCT x.id), '{}'::uuid[]) FROM (
   SELECT b.blocked_user_id AS id FROM user_blocks b WHERE b.user_id = auth.uid()
@@ -150,7 +155,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
   SELECT f.followee_id AS id FROM user_follows f WHERE f.follower_id = auth.uid()
   UNION ALL
   SELECT f.follower_id FROM user_follows f WHERE f.followee_id = auth.uid()) x
- WHERE session_assured() AND NOT (x.id = ANY (blocked_pair_ids()));
+ WHERE session_assured() AND NOT (x.id = ANY (private.blocked_pair_ids()));
 $$;
 
 -- Whether the caller may see target's profile: self, a club co-member, a follow in either
@@ -160,7 +165,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
  SELECT session_assured() AND target_user IS NOT NULL AND (
   target_user = auth.uid()
   OR target_user = ANY (visible_profile_ids())
-  OR (NOT (target_user = ANY (blocked_pair_ids())) AND (
+  OR (NOT (target_user = ANY (private.blocked_pair_ids())) AND (
        target_user = ANY (social_profile_ids())
        OR EXISTS (SELECT 1 FROM game_logs l WHERE l.user_id = target_user AND l.visibility = 'public')
        OR EXISTS (SELECT 1 FROM game_lists g WHERE g.owner_id = target_user AND g.visibility = 'public'))));
@@ -187,7 +192,7 @@ GRANT SELECT ON public.user_follows TO authenticated;
 DROP POLICY IF EXISTS logs_read ON public.game_logs;
 CREATE POLICY logs_read ON public.game_logs FOR SELECT TO authenticated USING (
   user_id = (SELECT auth.uid())
-  OR (NOT (user_id = ANY ((SELECT public.blocked_pair_ids())::uuid[]))
+  OR (NOT (user_id = ANY ((SELECT private.blocked_pair_ids())::uuid[]))
       AND (visibility = 'public'
         OR (visibility = 'followers' AND user_id = ANY ((SELECT public.my_followee_ids())::uuid[])))));
 DROP POLICY IF EXISTS logs_insert ON public.game_logs;
@@ -218,7 +223,7 @@ GRANT UPDATE (user_id, game_id, status) ON public.game_statuses TO authenticated
 DROP POLICY IF EXISTS lists_read ON public.game_lists;
 CREATE POLICY lists_read ON public.game_lists FOR SELECT TO authenticated USING (
   owner_id = (SELECT auth.uid())
-  OR (NOT (owner_id = ANY ((SELECT public.blocked_pair_ids())::uuid[]))
+  OR (NOT (owner_id = ANY ((SELECT private.blocked_pair_ids())::uuid[]))
       AND (visibility = 'public'
         OR (visibility = 'followers' AND owner_id = ANY ((SELECT public.my_followee_ids())::uuid[])))));
 DROP POLICY IF EXISTS lists_insert ON public.game_lists;
@@ -251,7 +256,7 @@ GRANT UPDATE (note) ON public.game_list_items TO authenticated;
 DROP POLICY IF EXISTS profiles_read_social ON public.profiles;
 CREATE POLICY profiles_read_social ON public.profiles FOR SELECT TO authenticated USING (
   id = ANY ((SELECT public.social_profile_ids())::uuid[])
-  OR (NOT (id = ANY ((SELECT public.blocked_pair_ids())::uuid[]))
+  OR (NOT (id = ANY ((SELECT private.blocked_pair_ids())::uuid[]))
       AND (EXISTS (SELECT 1 FROM public.game_logs l WHERE l.user_id = profiles.id AND l.visibility = 'public')
         OR EXISTS (SELECT 1 FROM public.game_lists g WHERE g.owner_id = profiles.id AND g.visibility = 'public'))));
 
@@ -492,7 +497,7 @@ BEGIN
  IF NOT consume_request_limit('social') THEN
   RAISE EXCEPTION 'rate_limited' USING ERRCODE = 'P0001', HINT = 'Muitas ações em pouco tempo. Aguarde um minuto.';
  END IF;
- IF NOT can_view_profile(target_user) OR target_user = ANY (blocked_pair_ids()) THEN
+ IF NOT can_view_profile(target_user) OR target_user = ANY (private.blocked_pair_ids()) THEN
   RAISE EXCEPTION 'follow_not_allowed' USING ERRCODE = 'P0001', HINT = 'Este perfil não está disponível.';
  END IF;
  PERFORM pg_advisory_xact_lock(hashtextextended('user_follows:' || me::text, 0));
@@ -568,7 +573,7 @@ LANGUAGE sql STABLE SECURITY INVOKER SET search_path = public AS $$
   FROM club_memberships m JOIN clubs c ON c.id = m.club_id
   WHERE m.club_id = ANY ((SELECT public.my_club_ids())::uuid[]) AND m.status = 'active' AND m.user_id <> auth.uid()
     AND NOT (m.user_id = ANY ((SELECT public.my_followee_ids())::uuid[]))
-    AND NOT (m.user_id = ANY ((SELECT public.blocked_pair_ids())::uuid[]))
+    AND NOT (m.user_id = ANY ((SELECT private.blocked_pair_ids())::uuid[]))
     AND NOT EXISTS (SELECT 1 FROM user_follows f WHERE f.follower_id = auth.uid() AND f.followee_id = m.user_id)
   GROUP BY m.user_id
   ORDER BY follows_me DESC, shared DESC, m.user_id
@@ -619,12 +624,14 @@ BEGIN
    'sync_status_from_library()', 'sync_library_from_status()', 'apply_log_status()'] LOOP
   EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC, anon, authenticated', f);
  END LOOP;
- FOREACH f IN ARRAY ARRAY['my_followee_ids()', 'blocked_pair_ids()', 'social_profile_ids()', 'can_view_profile(uuid)',
+ FOREACH f IN ARRAY ARRAY['my_followee_ids()', 'social_profile_ids()', 'can_view_profile(uuid)',
    'set_favorite_games(uuid[])', 'reorder_game_list(uuid, uuid[])', 'follow_user(uuid)', 'unfollow_user(uuid)', 'remove_follower(uuid)',
    'friend_activity(timestamptz, integer)', 'follow_suggestions(integer)', 'follow_counts(uuid)', 'profile_stats(uuid)'] LOOP
   EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC, anon', f);
   EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO authenticated, service_role', f);
  END LOOP;
 END $$;
+REVOKE ALL ON FUNCTION private.blocked_pair_ids() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION private.blocked_pair_ids() TO authenticated, service_role;
 
 COMMIT;
