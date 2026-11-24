@@ -7,6 +7,7 @@ import Link from "@/components/app-link";
 import { ratingForScale, useRatingScale } from "@/hooks/use-rating-scale";
 import { cn } from "@/lib/utils";
 import { statusIcons } from "./diary/game-status-menu";
+import { useDiary } from "./diary/scope";
 import { useGameWheel } from "./game/game-wheel";
 import { holdTriggerClass } from "./ui/hold-press";
 import { Poster } from "./ui/poster";
@@ -32,6 +33,10 @@ function useDiscoverGame(item: DiscoverItem) {
     platforms: game.platforms ?? null,
   };
   const wheel = useGameWheel(diaryGame);
+  // Signed out (a public Explorar) there is nothing to do from a card: no wheel, no "…"; the game page
+  // offers "Entrar para registrar".
+  const signedIn = Boolean(useDiary().userId);
+  const trigger = signedIn ? { ...wheel.trigger, "aria-keyshortcuts": "Shift+F10" } : {};
   const status = wheel.status;
   const StatusIcon = status ? statusIcons[status] : null;
   const rating =
@@ -72,21 +77,22 @@ function useDiscoverGame(item: DiscoverItem) {
       )}
     </>
   );
-  const more = (className: string) => (
-    <button
-      type="button"
-      aria-label={`Ações rápidas de ${game.title}`}
-      aria-haspopup="menu"
-      onClick={(event) => wheel.openFrom(event.currentTarget)}
-      className={cn(
-        "grid place-items-center rounded-full text-label-3 outline-none transition-[color,background-color,opacity] duration-150 hover:bg-fill-3 hover:text-label focus-visible:bg-fill-3 focus-visible:text-label focus-visible:opacity-100 press:scale-90 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-focus-within:opacity-100",
-        className,
-      )}
-    >
-      <Ellipsis aria-hidden className="size-4" />
-    </button>
-  );
-  return { game, wheel, statusMark, meta, more };
+  const more = (className: string) =>
+    signedIn && (
+      <button
+        type="button"
+        aria-label={`Ações rápidas de ${game.title}`}
+        aria-haspopup="menu"
+        onClick={(event) => wheel.openFrom(event.currentTarget)}
+        className={cn(
+          "grid place-items-center rounded-full text-label-3 outline-none transition-[color,background-color,opacity] duration-150 hover:bg-fill-3 hover:text-label focus-visible:bg-fill-3 focus-visible:text-label focus-visible:opacity-100 press:scale-90 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-focus-within:opacity-100",
+          className,
+        )}
+      >
+        <Ellipsis aria-hidden className="size-4" />
+      </button>
+    );
+  return { game, trigger, statusMark, meta, more };
 }
 
 const coverRadius = "rounded-[clamp(0px,calc(var(--r-card)-6px),12px)]";
@@ -99,15 +105,14 @@ const coverRadius = "rounded-[clamp(0px,calc(var(--r-card)-6px),12px)]";
  * every row whatever the title length).
  */
 export function DiscoverGameCard({ item }: { item: DiscoverItem }) {
-  const { game, wheel, statusMark, meta, more } = useDiscoverGame(item);
+  const { game, trigger, statusMark, meta, more } = useDiscoverGame(item);
   const badge = statusMark("md");
   return (
     <li className="@container group relative min-w-0">
       <Link
         href={`/jogos/${game.id}`}
         draggable={false}
-        {...wheel.trigger}
-        aria-keyshortcuts="Shift+F10"
+        {...trigger}
         className={cn(holdTriggerClass, "block outline-offset-4", coverRadius)}
       >
         <Poster
@@ -137,15 +142,14 @@ export function DiscoverGameCard({ item }: { item: DiscoverItem }) {
  * posição de rolagem volta exata.
  */
 export function DiscoverGameRow({ item }: { item: DiscoverItem }) {
-  const { game, wheel, statusMark, meta, more } = useDiscoverGame(item);
+  const { game, trigger, statusMark, meta, more } = useDiscoverGame(item);
   const mark = statusMark("sm");
   return (
     <li className="group relative flex items-center">
       <Link
         href={`/jogos/${game.id}`}
         draggable={false}
-        {...wheel.trigger}
-        aria-keyshortcuts="Shift+F10"
+        {...trigger}
         className={cn(
           holdTriggerClass,
           "flex h-[5.25rem] min-w-0 flex-1 items-center gap-3 py-2 pl-4 pr-12 outline-offset-[-2px] transition-colors duration-100 hover:bg-fill-4 active:bg-fill-3",

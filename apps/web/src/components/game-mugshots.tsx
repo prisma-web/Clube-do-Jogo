@@ -27,7 +27,9 @@ export function GameMugshots({
   gameId: string;
   title: string;
 }) {
-  const { isDemo, profile, updateProfile, notify } = useApp();
+  const { isDemo, user, profile, updateProfile, notify } = useApp();
+  // Signed out the portraits are only to look at: choosing an avatar needs an account.
+  const canChoose = Boolean(user);
   const [updatingUrl, setUpdatingUrl] = useState<string | null>(null);
   const [cropTarget, setCropTarget] = useState<Mugshot | null>(null);
   const gallery = useUrlDialog("gallery", {
@@ -92,7 +94,7 @@ export function GameMugshots({
   return (
     <section>
       <SectionHeader title="Personagens" />
-      <p className="text-footnote text-label-2">Toque no ícone de um retrato para usá-lo como avatar.</p>
+      {canChoose && <p className="text-footnote text-label-2">Toque no ícone de um retrato para usá-lo como avatar.</p>}
       <DelayedSkeleton
         loading={query.status === "loading"}
         fallback={
@@ -124,18 +126,20 @@ export function GameMugshots({
                   />
                 </button>
                 <span className="mt-1.5 block truncate text-footnote text-label">{mugshot.name}</span>
-                <button
-                  type="button"
-                  disabled={updating}
-                  onClick={() =>
-                    avatarUrlFor(mugshot.image_url) ? setCropTarget(mugshot) : notify(AVATAR_UNAVAILABLE_MESSAGE)
-                  }
-                  aria-label={selected ? `Ajustar o avatar ${mugshot.name}` : `Usar ${mugshot.name} como avatar`}
-                  title={selected ? "Ajustar enquadramento" : "Usar como avatar"}
-                  className={`hit absolute right-1.5 top-1.5 grid size-8 place-items-center rounded-full transition-transform press:scale-90 disabled:opacity-40 ${selected ? "bg-accent text-accent-fg" : "glass text-label"}`}
-                >
-                  {selected ? <Check className="size-4" /> : <UserRound className="size-4" />}
-                </button>
+                {canChoose && (
+                  <button
+                    type="button"
+                    disabled={updating}
+                    onClick={() =>
+                      avatarUrlFor(mugshot.image_url) ? setCropTarget(mugshot) : notify(AVATAR_UNAVAILABLE_MESSAGE)
+                    }
+                    aria-label={selected ? `Ajustar o avatar ${mugshot.name}` : `Usar ${mugshot.name} como avatar`}
+                    title={selected ? "Ajustar enquadramento" : "Usar como avatar"}
+                    className={`hit absolute right-1.5 top-1.5 grid size-8 place-items-center rounded-full transition-transform press:scale-90 disabled:opacity-40 ${selected ? "bg-accent text-accent-fg" : "glass text-label"}`}
+                  >
+                    {selected ? <Check className="size-4" /> : <UserRound className="size-4" />}
+                  </button>
+                )}
               </li>
             );
           })}

@@ -30,7 +30,7 @@ export function avatarUrlFor(url: string): string | null {
 
 export function GameGallery({ title, images }: { title: string; images: string[] }) {
   const gallery = useUrlDialog('gallery', { source: 'game-media' });
-  const { profile, updateProfile, notify } = useApp();
+  const { user, profile, updateProfile, notify } = useApp();
   const [avatarTarget, setAvatarTarget] = useState<string | null>(null);
   const [updatingAvatar, setUpdatingAvatar] = useState(false);
   const requestedIndex = Number(gallery.getParam('image') || 0);
@@ -79,9 +79,10 @@ export function GameGallery({ title, images }: { title: string; images: string[]
             <button type="button" onClick={() => show(index)} aria-label={`Abrir imagem ${index + 1} da galeria`} className="absolute inset-0 cursor-zoom-in">
             <img src={url} alt={`Cena ${index + 1} de ${title}`} loading="lazy" decoding="async" className="size-full object-cover" />
             </button>
-            <button type="button" disabled={updatingAvatar} onClick={() => chooseAvatarTarget(url)} aria-label={selected ? 'Ajustar enquadramento do avatar atual' : 'Usar imagem como avatar'} title={selected ? 'Ajustar enquadramento' : 'Usar como avatar'} className={`hit absolute right-2.5 top-2.5 grid size-9 place-items-center rounded-full transition-transform press:scale-90 disabled:opacity-40 ${selected ? 'bg-accent text-accent-fg' : 'glass text-label'}`}>
+            {/* Signed out the gallery is only to look at: an avatar needs an account. */}
+            {user && <button type="button" disabled={updatingAvatar} onClick={() => chooseAvatarTarget(url)} aria-label={selected ? 'Ajustar enquadramento do avatar atual' : 'Usar imagem como avatar'} title={selected ? 'Ajustar enquadramento' : 'Usar como avatar'} className={`hit absolute right-2.5 top-2.5 grid size-9 place-items-center rounded-full transition-transform press:scale-90 disabled:opacity-40 ${selected ? 'bg-accent text-accent-fg' : 'glass text-label'}`}>
               {selected ? <Check className="size-4" /> : <UserRound className="size-4" />}
-            </button>
+            </button>}
           </div>;
         })}
       </HorizontalScroller>

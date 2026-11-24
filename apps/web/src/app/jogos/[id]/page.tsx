@@ -10,6 +10,7 @@ import {
   Ellipsis,
   Gamepad2,
   ListPlus,
+  LogIn,
   NotebookPen,
   Pencil,
   Share2,
@@ -44,7 +45,8 @@ import { CustomGameBadge } from "@/components/custom-game/custom-game-badge";
 import { CustomGameSheet } from "@/components/custom-game/custom-game-sheet";
 import { Confirm } from "@/components/ui/confirm";
 import { deleteCustomGame } from "@/lib/custom-games";
-import { Button, buttonClass } from "@/components/ui/button";
+import { Button, ButtonLink, buttonClass } from "@/components/ui/button";
+import { useSignInHref } from "@/components/public-chrome";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SectionHeader, useAppBack } from "@/components/ui/page";
 import { Menu, MenuContent, MenuItem, MenuLabel, MenuTrigger } from "@/components/ui/menu";
@@ -130,8 +132,9 @@ function GamePage() {
   const toast = useToast();
   const diary = useDiaryActions();
   const signedIn = Boolean(userId);
+  const signIn = useSignInHref();
 
-  const gameQuery = useStaleQuery(`game:${params.id}`, () => fetchGame(supabase, params.id, isDemo));
+  const gameQuery = useStaleQuery(`game:${params.id}`, () => fetchGame(supabase, params.id, isDemo, { signedIn }));
   const mineQuery = useStaleQuery<GameDiary>(
     diaryKeys.game(params.id),
     () => (isDemo ? Promise.resolve({ status: null, logs: [] }) : fetchGameDiary(supabase, userId!, params.id)),
@@ -202,6 +205,8 @@ function GamePage() {
   useEffect(() => {
     if (
       isDemo ||
+      // Completing the media queues catalog work: a member's request, not a visitor's.
+      !signedIn ||
       (process.env.NODE_ENV === "development" && process.env.NEXT_PUBLIC_LOCAL_CATALOG_FULLSTACK === "true") ||
       !game ||
       game.custom_club_id ||
@@ -219,7 +224,7 @@ function GamePage() {
         if (updated?.id === game.id && updated.title) gameQuery.setData(updated);
       })
       .catch(() => undefined);
-  }, [game, gameQuery, isDemo]);
+  }, [game, gameQuery, isDemo, signedIn]);
 
   const favorite = favoriteQuery.data ?? false;
   async function toggleFavorite(next = !favorite, announce = true) {
@@ -406,6 +411,19 @@ function GamePage() {
               <ListPlus aria-hidden />
               <span className="hidden text-subhead min-[900px]:inline">Lista</span>
             </Button>
+          </div>
+        )}
+
+        {/* Sem conta: ler é aberto, fazer pede a conta. Um só convite no lugar das ações, que volta para esta ficha. */}
+        {!signedIn && (
+          <div className="mt-5 min-[900px]:mt-4 min-[900px]:self-start min-[900px]:[grid-area:actions]">
+            <ButtonLink href={signIn} block>
+              <LogIn aria-hidden />
+              Entrar para registrar
+            </ButtonLink>
+            <p className="mt-2 text-center text-footnote text-label-2">
+              Com uma conta você registra, avalia, favorita e monta listas.
+            </p>
           </div>
         )}
 

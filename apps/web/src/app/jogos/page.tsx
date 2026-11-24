@@ -157,7 +157,7 @@ function keepLoadedPages(fresh: DiscoverPage, current: DiscoverPage | undefined)
 
 export default function AllGamesPage() {
   const { clubId } = useClub();
-  const { isDemo, selectedMonth } = useApp();
+  const { isDemo, selectedMonth, user } = useApp();
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [view, setView] = useExploreView();
   const [savedSource, setSource] = usePersistentState<DiscoverSource>(
@@ -419,7 +419,8 @@ export default function AllGamesPage() {
         )}
       </div>
 
-      {!isDemo && <CatalogPending query={search} onPublished={catalog.refresh} />}
+      {/* Asking for a game the catalog lacks is a member's request. */}
+      {!isDemo && user && <CatalogPending query={search} onPublished={catalog.refresh} />}
 
       <Sheet open={filtersOpen} onOpenChange={setFiltersOpen} title="Filtros">
         <div className="space-y-4 pt-1">

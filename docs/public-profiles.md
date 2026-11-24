@@ -28,9 +28,19 @@ Bloqueios continuam escondendo os registros e as listas de cada lado e impedem s
 - A prévia "Ver como os outros veem" usa `profile_preview_*`, que leem só as próprias linhas e aplicam a mesma
   regra do RLS para a audiência escolhida (Qualquer pessoa ou Um seguidor).
 - Testes: `tests/sql/profile-audience.test.ts` (sem conta, estranho, seguidor, membro e dono).
+- O catálogo sem conta passa pela API só em leituras `GET` (`lib/public-catalog.ts`: `/api/discover` nas
+  ordens do catálogo, `/api/search`, `/api/platforms/search`, `/api/games/<id>` e os personagens). O proxy
+  as limita por endereço, no banco (`consume_anonymous_request_limit`, só o service role chama: 60 por minuto
+  por IPv4 ou /64 IPv6, guardado como HMAC, e 1200 por minuto para todos sem conta juntos;
+  `supabase/migrations/20261130070000_anonymous_catalog_limits.sql`). As respostas sem conta levam só as
+  colunas de catálogo (`CATALOG_GAME_COLUMNS`), as mesmas que `anon` lê; amigos, votação do clube, o pedido
+  de jogo ao catálogo e `/api/games/<id>/media` continuam pedindo conta.
 
 ## No app
 
 - Sem conta, perfis, subpáginas do perfil, listas, Explorar e páginas de jogo abrem em `PublicChrome`;
   clubes, diário, anotações e conta pedem entrada. Ações (seguir, registrar, listas) levam a
   `/entrar?next=<página>` e voltam.
+- Na ficha do jogo sem conta, Registrar, ♥ e lista viram um só "Entrar para registrar"; não há resumo, notas
+  nem "Nos seus clubes", e as imagens da galeria e dos personagens não oferecem "usar como avatar". No
+  Explorar sem conta os cartões só abrem a ficha (sem a roda nem o "…") e não há pedido de jogo ao catálogo.

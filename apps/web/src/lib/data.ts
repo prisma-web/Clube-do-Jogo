@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { CATALOG_GAME_COLUMNS } from "./public-catalog";
 import type {
   Game,
   LibraryGame,
@@ -438,10 +439,12 @@ export function usedWouldPlayVotes(items: readonly RankingItem[]) {
   return items.filter((item) => item.myChoice === "would_play").length;
 }
 
+/** `signedIn: false` reads the catalog columns only (all the anon role may select; see lib/public-catalog.ts). */
 export async function fetchGame(
   supabase: SupabaseClient,
   gameId: string,
   isDemo: boolean,
+  { signedIn = true }: { signedIn?: boolean } = {},
 ): Promise<Game | null> {
   if (isDemo) {
     const { demoGames } = await import("./demo-data");
@@ -460,7 +463,7 @@ export async function fetchGame(
   }
   const { data, error } = await supabase
     .from("games")
-    .select("*")
+    .select(signedIn ? "*" : CATALOG_GAME_COLUMNS)
     .eq("id", gameId)
     .maybeSingle();
   if (error) throw error;
