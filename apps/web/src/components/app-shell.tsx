@@ -496,7 +496,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               ]}
               className="flex min-w-0 flex-1"
             />
-            <div className="min-w-0 max-w-[55%] shrink-0">
+            <div className="min-w-0 max-w-[40%] shrink-0">
               <MonthSelector />
             </div>
           </div>
