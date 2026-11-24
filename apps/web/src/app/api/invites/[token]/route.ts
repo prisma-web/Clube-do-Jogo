@@ -39,11 +39,12 @@ export async function GET(
     .eq("token_hash", digest)
     .is("clubs.archived_at", null)
     .maybeSingle();
+  // expires_at null = never expires, max_uses null = unlimited (20261127020000_phase2_invites.sql).
   if (
     !data ||
     data.revoked_at ||
-    Date.parse(data.expires_at) <= Date.now() ||
-    data.uses >= data.max_uses
+    (data.expires_at !== null && Date.parse(data.expires_at) <= Date.now()) ||
+    (data.max_uses !== null && data.uses >= data.max_uses)
   )
     return Response.json(
       { error: "Convite expirado ou revogado." },
