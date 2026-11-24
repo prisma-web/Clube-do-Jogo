@@ -7,6 +7,7 @@ import {
   Check,
   ChevronDown,
   Clock3,
+  CloudOff,
   ImagePlus,
   Pencil,
   Send,
@@ -43,7 +44,11 @@ import {
 import { formatDate, formatTime } from "@/lib/utils";
 import { useApp } from "./app-provider";
 import { useClub } from "./club-provider";
-import { Skeleton } from "./ui/skeleton";
+import { Button } from "./ui/button";
+import { EmptyState } from "./ui/empty-state";
+import { useQuietOptimistic } from "./ui/optimistic";
+import { DelayedSkeleton, Skeleton } from "./ui/skeleton";
+import { useToast } from "./ui/toast";
 import { ImageGalleryDialog } from "./game-gallery";
 import { useUrlDialog } from "@/hooks/use-url-state";
 import { createClient } from "@/lib/supabase/client";
@@ -184,7 +189,10 @@ function ScopedNotesChat({ game, snapshotMonth }: NotesChatProps) {
     () => createSupabaseNotesRemote(supabase),
     [supabase],
   );
-  const { user, isDemo, runOptimistic, notify } = useApp();
+  const { user, isDemo } = useApp();
+  const toast = useToast();
+  const optimistic = useQuietOptimistic();
+  const notify = (message: string) => toast.show({ message });
   const userId = user!.id;
   const [notes, setNotes] = useState<LocalNote[]>([]);
   const [syncResult, setSyncResult] = useState<NotesSyncResult>();
@@ -418,8 +426,7 @@ function ScopedNotesChat({ game, snapshotMonth }: NotesChatProps) {
     setEditingId(null);
     savingRef.current.set(noteToSave.id, noteToSave);
     let outcome = { status: "synced" } as NoteWriteResult;
-    const saved = await runOptimistic(
-      existing ? "Salvando anotação…" : "Criando anotação…",
+    const saved = await optimistic(
       () => setNotes((current) => upsertNote(current, noteToSave)),
       () =>
         setNotes((current) =>
@@ -524,8 +531,7 @@ function ScopedNotesChat({ game, snapshotMonth }: NotesChatProps) {
     const context = { userId, gameId: game.id };
     deletingRef.current.add(id);
     let changedElsewhere = false;
-    await runOptimistic(
-      "Excluindo anotação…",
+    await optimistic(
       () => setNotes((current) => current.filter((item) => item.id !== id)),
       () => setNotes((current) => upsertNote(current, deleting)),
       async () => {
@@ -618,28 +624,32 @@ function ScopedNotesChat({ game, snapshotMonth }: NotesChatProps) {
     }
   }
 
-  if (loading)
-    return (
-      <div className="space-y-3 p-4">
-        <Skeleton className="h-16 w-3/4" />
-        <Skeleton className="ml-auto h-24 w-4/5" />
-        <Skeleton className="h-20 w-2/3" />
-      </div>
-    );
   if (loadError)
     return (
-      <div className="grid min-h-60 place-items-center rounded-3xl border border-white/8 bg-[#0c0c0f] p-8 text-center">
-        <div>
-          <p className="text-sm font-bold text-zinc-300">{loadError}</p>
-          <button
-            type="button"
-            onClick={() => setReloadToken((value) => value + 1)}
-            className="mt-4 rounded-full bg-white/10 px-4 py-2 text-xs font-bold text-zinc-200 transition hover:bg-white/15"
-          >
+      <EmptyState
+        compact
+        className="card max-w-none px-6"
+        icon={<CloudOff />}
+        title={loadError}
+        action={
+          <Button variant="tinted" size="sm" onClick={() => setReloadToken((value) => value + 1)}>
             Tentar novamente
-          </button>
-        </div>
-      </div>
+          </Button>
+        }
+      />
+    );
+  if (loading)
+    return (
+      <DelayedSkeleton
+        loading
+        fallback={
+          <div className="card h-[min(56dvh,560px)] min-h-80 space-y-3 p-4">
+            <Skeleton className="ml-auto h-16 w-3/4" />
+            <Skeleton className="ml-auto h-24 w-4/5" />
+            <Skeleton className="ml-auto h-20 w-2/3" />
+          </div>
+        }
+      />
     );
   const conflicts = syncResult?.conflicts || [];
   const unsentIds = new Set([
@@ -678,22 +688,22 @@ function ScopedNotesChat({ game, snapshotMonth }: NotesChatProps) {
       : 0;
 
   return (
-    <div className="notes-panel overflow-hidden rounded-3xl border border-white/8 bg-[radial-gradient(circle_at_20%_0%,rgba(124,58,237,.08),transparent_45%),#0c0c0f]">
+    <div className="card overflow-hidden">
       <div
-        className="border-b border-white/8 px-4 py-3"
+        className="px-4 py-3 hairline-b"
         data-note-sync-conflicts={syncResult?.summary.conflicts || 0}
         data-note-sync-errors={
           (syncResult?.summary.errors || 0) + Number(localCacheError)
         }
       >
         <div className="flex items-center justify-between gap-3">
-          <h2 className="text-sm font-extrabold">Minhas anotações</h2>
+          <h2 className="text-headline text-label">Minhas anotações</h2>
           {!isDemo &&
             !snapshotMonth &&
             (syncResult?.summary.conflicts ||
               syncResult?.summary.errors ||
               localCacheError) && (
-              <span className="text-[10px] font-bold text-amber-300">
+              <span className="text-caption font-medium tone-warning tone-text">
                 {(syncResult?.summary.conflicts || 0) > 0
                   ? `${syncResult!.summary.conflicts} conflito(s)`
                   : "Falha ao sincronizar"}
@@ -701,17 +711,17 @@ function ScopedNotesChat({ game, snapshotMonth }: NotesChatProps) {
             )}
         </div>
         {showSyncBar ? (
-          <div className="mt-2 flex flex-wrap items-center gap-2 text-[10px] font-bold text-zinc-500">
+          <div className="mt-2 flex flex-wrap items-center gap-2 text-caption font-medium text-label-2">
             {syncResult && (
               <span>{syncResult.summary.synced} sincronizada(s)</span>
             )}
             {pendingCount > 0 && (
-              <span className="text-amber-300">
+              <span className="tone-warning tone-text">
                 {pendingCount} pendente(s)
               </span>
             )}
             {((syncResult?.summary.errors || 0) > 0 || localCacheError) && (
-              <span className="text-red-300">
+              <span className="tone-negative tone-text">
                 Falha na sincronização
                 {retryCount > 0 ? ` · tentativa ${retryCount}` : ""}
               </span>
@@ -725,13 +735,13 @@ function ScopedNotesChat({ game, snapshotMonth }: NotesChatProps) {
                 type="button"
                 onClick={manualResync}
                 disabled={syncing}
-                className="rounded-full bg-white/10 px-2 py-1 text-zinc-300 transition hover:bg-white/15 disabled:opacity-50"
+                className="hit rounded-full bg-fill-3 px-3 py-1 text-label transition-colors hover:bg-fill-2 disabled:opacity-40"
               >
                 {syncing ? "Sincronizando…" : "Sincronizar novamente"}
               </button>
             )}
             {syncMessage && (
-              <span className="basis-full font-medium text-zinc-400">
+              <span className="basis-full font-medium text-label-2">
                 {syncMessage}
               </span>
             )}
@@ -739,8 +749,8 @@ function ScopedNotesChat({ game, snapshotMonth }: NotesChatProps) {
         ) : null}
       </div>
       {!isDemo && !snapshotMonth && conflicts.length > 0 && (
-        <div className="space-y-3 border-b border-white/8 bg-amber-500/5 p-4">
-          <p className="text-xs font-bold text-amber-200">
+        <div className="tone-warning space-y-3 bg-[color-mix(in_srgb,var(--tone)_8%,transparent)] p-4 hairline-b">
+          <p className="text-footnote font-medium tone-warning tone-text">
             {conflicts.length}{" "}
             {conflicts.length === 1 ? "anotação precisa" : "anotações precisam"}{" "}
             de revisão
@@ -748,30 +758,30 @@ function ScopedNotesChat({ game, snapshotMonth }: NotesChatProps) {
           {conflicts.map((conflict) => (
             <div
               key={conflict.noteId}
-              className="rounded-2xl border border-amber-400/20 bg-black/30 p-3"
+              className="rounded-card border border-separator bg-fill-4 p-3"
             >
               <div className="grid gap-2 sm:grid-cols-2">
-                <div className="rounded-xl border border-white/10 bg-white/5 p-2">
-                  <p className="text-[10px] font-bold uppercase text-zinc-500">
+                <div className="rounded-control border border-separator bg-fill-3 p-2">
+                  <p className="text-caption font-medium text-label-2">
                     Sua versão
                   </p>
                   {conflict.local.imageDataUrl && (
                     <img
                       src={conflict.local.imageDataUrl}
                       alt="Imagem da sua versão"
-                      className="mt-1 h-20 w-full rounded-lg object-cover"
+                      className="mt-1 h-20 w-full rounded-[8px] object-cover"
                     />
                   )}
-                  <p className="mt-1 whitespace-pre-wrap break-words text-xs text-zinc-300">
+                  <p className="mt-1 whitespace-pre-wrap break-words text-footnote text-label">
                     {conflict.local.body || "(sem texto)"}
                   </p>
-                  <p className="mt-1 text-[10px] text-zinc-600">
+                  <p className="mt-1 text-caption text-label-3">
                     {formatDate(conflict.local.updatedAt)} ·{" "}
                     {formatTime(conflict.local.updatedAt)}
                   </p>
                 </div>
-                <div className="rounded-xl border border-white/10 bg-white/5 p-2">
-                  <p className="text-[10px] font-bold uppercase text-zinc-500">
+                <div className="rounded-control border border-separator bg-fill-3 p-2">
+                  <p className="text-caption font-medium text-label-2">
                     Versão do servidor
                   </p>
                   {conflict.remote ? (
@@ -780,19 +790,19 @@ function ScopedNotesChat({ game, snapshotMonth }: NotesChatProps) {
                         <img
                           src={conflict.remote.imageDataUrl}
                           alt="Imagem da versão do servidor"
-                          className="mt-1 h-20 w-full rounded-lg object-cover"
+                          className="mt-1 h-20 w-full rounded-[8px] object-cover"
                         />
                       )}
-                      <p className="mt-1 whitespace-pre-wrap break-words text-xs text-zinc-300">
+                      <p className="mt-1 whitespace-pre-wrap break-words text-footnote text-label">
                         {conflict.remote.body || "(sem texto)"}
                       </p>
-                      <p className="mt-1 text-[10px] text-zinc-600">
+                      <p className="mt-1 text-caption text-label-3">
                         {formatDate(conflict.remote.updatedAt)} ·{" "}
                         {formatTime(conflict.remote.updatedAt)}
                       </p>
                     </>
                   ) : (
-                    <p className="mt-1 text-xs text-zinc-500">
+                    <p className="mt-1 text-footnote text-label-2">
                       Removida no servidor.
                     </p>
                   )}
@@ -805,7 +815,7 @@ function ScopedNotesChat({ game, snapshotMonth }: NotesChatProps) {
                     type="button"
                     disabled={resolvingId === conflict.noteId}
                     onClick={() => void resolveConflict(conflict, resolution)}
-                    className="rounded-full bg-white/10 px-3 py-1.5 text-[11px] font-bold text-zinc-200 transition hover:bg-white/15 disabled:opacity-50"
+                    className="hit min-h-9 rounded-full bg-fill-3 px-3.5 text-subhead text-label transition-colors hover:bg-fill-2 disabled:opacity-40"
                   >
                     {resolvingId === conflict.noteId
                       ? "Aplicando…"
@@ -814,7 +824,7 @@ function ScopedNotesChat({ game, snapshotMonth }: NotesChatProps) {
                 ))}
               </div>
               {conflictErrors[conflict.noteId] && (
-                <p className="mt-2 text-[10px] font-bold text-red-300">
+                <p className="mt-2 text-caption font-medium tone-negative tone-text">
                   {conflictErrors[conflict.noteId]}
                 </p>
               )}
@@ -824,21 +834,16 @@ function ScopedNotesChat({ game, snapshotMonth }: NotesChatProps) {
       )}
       <div className="h-[min(56dvh,560px)] min-h-80">
         {notes.length === 0 ? (
-          <div className="grid h-full place-items-center px-8 text-center">
-            <div>
-              <Pencil className="mx-auto size-7 text-zinc-700" />
-              <p className="mt-3 text-sm font-bold text-zinc-400">
-                {snapshotMonth
-                  ? "Nenhuma anotação neste ciclo"
-                  : "Guarde ideias para a reunião"}
-              </p>
-              <p className="mt-1 text-xs leading-relaxed text-zinc-600">
-                {snapshotMonth
-                  ? "Não havia anotações registradas quando o ciclo foi encerrado."
-                  : "Registre detalhes, teorias e momentos do jogo conforme avança."}
-              </p>
-            </div>
-          </div>
+          <EmptyState
+            className="h-full justify-center px-6"
+            icon={<Pencil />}
+            title={snapshotMonth ? "Nenhuma anotação neste ciclo" : "Guarde ideias para a reunião"}
+            message={
+              snapshotMonth
+                ? "Não havia anotações registradas quando o ciclo foi encerrado."
+                : "Registre detalhes, teorias e momentos do jogo conforme avança. Só você vê."
+            }
+          />
         ) : (
           <Virtuoso
             ref={virtuosoRef}
@@ -852,7 +857,7 @@ function ScopedNotesChat({ game, snapshotMonth }: NotesChatProps) {
                 <div className="px-3">
                   {showDate && (
                     <div className="my-4 text-center">
-                      <span className="rounded-full border border-white/8 bg-zinc-900 px-3 py-1 text-[10px] font-bold text-zinc-500">
+                      <span className="rounded-full bg-fill-3 px-3 py-1 text-caption text-label-2">
                         {formatDate(note.createdAt)}
                       </span>
                     </div>
@@ -894,7 +899,7 @@ function ScopedNotesChat({ game, snapshotMonth }: NotesChatProps) {
                       }}
                       onPointerCancel={clearHold}
                       onPointerLeave={clearHold}
-                      className="notes-message relative min-w-36 max-w-[88%] overflow-hidden rounded-2xl rounded-br-md border border-violet-400/15 bg-violet-600/18 shadow-sm"
+                      className="relative min-w-36 max-w-[88%] overflow-hidden rounded-[20px] rounded-br-[6px] bg-accent-soft"
                     >
                       {!snapshotMonth && (
                         <DropdownMenu.Root
@@ -910,9 +915,9 @@ function ScopedNotesChat({ game, snapshotMonth }: NotesChatProps) {
                               clearHold();
                             }}
                             aria-label="Opções da anotação"
-                            className="absolute right-2 top-2 z-10 grid size-7 place-items-center rounded-full text-white/55 transition hover:text-white"
+                            className="hit absolute right-1.5 top-1.5 z-10 grid size-7 place-items-center rounded-full text-label-2 transition-colors hover:bg-fill-3 hover:text-label"
                           >
-                            <ChevronDown className="size-3.5" />
+                            <ChevronDown className="size-4" />
                           </DropdownMenu.Trigger>
                           <DropdownMenu.Portal>
                             <DropdownMenu.Content
@@ -921,7 +926,7 @@ function ScopedNotesChat({ game, snapshotMonth }: NotesChatProps) {
                                 if (longPressOpened.current)
                                   event.preventDefault();
                               }}
-                              className="app-popup animated-popup z-[100] min-w-36 rounded-xl border border-white/10 bg-zinc-900 p-1 shadow-xl"
+                              className="ui-pop glass-strong z-[220] min-w-44 overflow-hidden rounded-[calc(var(--r-control)+4px)] p-1 text-label outline-none"
                             >
                               <DropdownMenu.Item
                                 onSelect={(event) => {
@@ -930,10 +935,10 @@ function ScopedNotesChat({ game, snapshotMonth }: NotesChatProps) {
                                     return event.preventDefault();
                                   beginEdit(note);
                                 }}
-                                className="flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-xs font-bold text-zinc-300 outline-none data-[highlighted]:bg-white/8"
+                                className="flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-control px-3 text-body text-label outline-none data-[highlighted]:bg-fill-3"
                               >
-                                <Pencil className="size-3.5" />
                                 Editar
+                                <Pencil className="size-[1.15em] text-label-2" />
                               </DropdownMenu.Item>
                               <DropdownMenu.Item
                                 onSelect={(event) => {
@@ -941,10 +946,10 @@ function ScopedNotesChat({ game, snapshotMonth }: NotesChatProps) {
                                     return event.preventDefault();
                                   void remove(note.id);
                                 }}
-                                className="flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-xs font-bold text-red-300 outline-none data-[highlighted]:bg-red-500/10"
+                                className="flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-control px-3 text-body text-sys-red outline-none data-[highlighted]:bg-fill-3"
                               >
-                                <Trash2 className="size-3.5" />
                                 Excluir
+                                <Trash2 className="size-[1.15em]" />
                               </DropdownMenu.Item>
                             </DropdownMenu.Content>
                           </DropdownMenu.Portal>
@@ -971,17 +976,17 @@ function ScopedNotesChat({ game, snapshotMonth }: NotesChatProps) {
                       )}
                       {(note.body || !note.imageDataUrl) && (
                         <p
-                          className={`whitespace-pre-wrap break-words pb-2 pl-3 pt-4 text-sm leading-relaxed text-zinc-100 ${snapshotMonth ? "pr-3" : "pr-12"}`}
+                          className={`whitespace-pre-wrap break-words pb-2 pl-3 pt-4 text-subhead leading-relaxed text-label ${snapshotMonth ? "pr-3" : "pr-12"}`}
                         >
                           {note.body}
                         </p>
                       )}
-                      <div className="flex items-center justify-end gap-1 px-3 pb-2 text-[9px] text-violet-200/45">
+                      <div className="flex items-center justify-end gap-1 px-3 pb-2 text-caption text-accent-text">
                         {note.updatedAt !== note.createdAt && "editada · "}
                         {formatTime(note.createdAt)}
                         {!isDemo && !snapshotMonth && unsentIds.has(note.id) ? (
                           <Clock3
-                            className="size-3 text-amber-300/80"
+                            className="size-3 tone-warning tone-text"
                             aria-label="Aguardando envio"
                           />
                         ) : (
@@ -997,27 +1002,28 @@ function ScopedNotesChat({ game, snapshotMonth }: NotesChatProps) {
         )}
       </div>
       {!snapshotMonth && (
-        <div className="border-t border-white/8 bg-black/20 p-3 pb-[max(.75rem,env(safe-area-inset-bottom))]">
+        <div className="p-3 hairline-t">
           <>
             {editingId && (
-              <div className="mb-2 flex items-center justify-between rounded-xl bg-violet-500/10 px-3 py-2 text-[11px] text-violet-300">
+              <div className="mb-2 flex items-center justify-between rounded-control bg-accent-soft px-3 py-2 text-footnote text-accent-text">
                 <span className="truncate">Editando anotação</span>
                 <button
+                  type="button"
                   aria-label="Cancelar edição"
                   onClick={cancelEdit}
-                  className="grid size-6 place-items-center"
+                  className="hit grid size-7 place-items-center rounded-full"
                 >
-                  <X className="size-3.5" />
+                  <X className="size-4" />
                 </button>
               </div>
             )}
             {imageError && (
-              <div className="mb-2 text-[10px] font-bold text-red-300">
+              <div className="mb-2 text-caption font-medium tone-negative tone-text">
                 {imageError}
               </div>
             )}
             {preparingImage && (
-              <div className="mb-2 text-[10px] font-bold text-zinc-400">
+              <div className="mb-2 text-caption font-medium text-label-2">
                 Preparando imagem…
               </div>
             )}
@@ -1026,23 +1032,24 @@ function ScopedNotesChat({ game, snapshotMonth }: NotesChatProps) {
                 <img
                   src={imageDataUrl}
                   alt="Prévia"
-                  className="h-20 max-w-40 rounded-xl object-cover"
+                  className="h-20 max-w-40 rounded-control object-cover"
                 />
                 <button
+                  type="button"
                   aria-label="Remover imagem"
                   onClick={() => setImageDataUrl(undefined)}
-                  className="absolute -right-2 -top-2 grid size-6 place-items-center rounded-full bg-zinc-100 text-zinc-950"
+                  className="hit glass absolute -right-2 -top-2 grid size-7 place-items-center rounded-full text-label"
                 >
-                  <X className="size-3" />
+                  <X className="size-3.5" />
                 </button>
               </div>
             )}
             <div className="flex items-end gap-2">
               <label
                 aria-label={imageDataUrl ? "Trocar imagem" : "Anexar imagem"}
-                className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full bg-white/5 text-zinc-400 transition hover:bg-white/10"
+                className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full bg-fill-3 text-label-2 transition-colors hover:bg-fill-2 hover:text-label"
               >
-                <ImagePlus className="size-4" />
+                <ImagePlus className="size-5" />
                 <input
                   type="file"
                   accept={ACCEPTED_IMAGE_TYPES.join(",")}
@@ -1066,20 +1073,22 @@ function ScopedNotesChat({ game, snapshotMonth }: NotesChatProps) {
                 }}
                 rows={1}
                 placeholder="Anote uma ideia…"
-                className="max-h-28 min-h-11 min-w-0 flex-1 resize-none rounded-[20px] border border-white/10 bg-white/5 px-4 py-3 text-sm outline-none placeholder:text-zinc-600 focus:border-violet-500"
+                aria-label="Nova anotação"
+                className="max-h-28 min-h-11 min-w-0 flex-1 resize-none rounded-[22px] bg-fill-3 px-4 py-2.5 text-body text-label outline-none placeholder:text-label-3 focus-visible:shadow-[0_0_0_2px_var(--accent)]"
               />
               <button
                 aria-label="Salvar anotação"
                 onClick={() => void submit()}
                 disabled={(!body.trim() && !imageDataUrl) || preparingImage}
-                className="grid size-11 shrink-0 place-items-center rounded-full bg-violet-600 text-white transition active:scale-90 disabled:bg-zinc-800 disabled:text-zinc-600"
+                type="button"
+                className="ui-button-filled grid size-11 shrink-0 place-items-center rounded-full bg-accent text-accent-fg transition-[transform,opacity] press:scale-[0.92] disabled:opacity-40"
               >
-                <Send className="size-4" />
+                <Send className="size-5" />
               </button>
             </div>
             {body.length >= BODY_COUNTER_FROM && (
               <div
-                className={`mt-1 text-right text-[10px] font-bold ${body.length >= NOTE_BODY_MAX_LENGTH ? "text-red-300" : "text-zinc-500"}`}
+                className={`mt-1 text-right text-caption font-medium ${body.length >= NOTE_BODY_MAX_LENGTH ? "tone-negative tone-text" : "text-label-2"}`}
               >
                 {body.length.toLocaleString("pt-BR")} /{" "}
                 {NOTE_BODY_MAX_LENGTH.toLocaleString("pt-BR")}

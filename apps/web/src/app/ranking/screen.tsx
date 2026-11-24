@@ -36,6 +36,7 @@ import { SearchField } from "@/components/ui/search-field";
 import { Segmented } from "@/components/ui/segmented";
 import { Sheet } from "@/components/ui/sheet";
 import { DelayedSkeleton, Skeleton } from "@/components/ui/skeleton";
+import { useQuietOptimistic } from "@/components/ui/optimistic";
 import { useToast } from "@/components/ui/toast";
 
 const preferenceOptions = [
@@ -284,7 +285,6 @@ export function RankingScreen() {
     isAdmin,
     selectedMonth,
     isHistorical,
-    showError,
     clubRevision,
     cycles,
     voteLimit,
@@ -292,6 +292,7 @@ export function RankingScreen() {
   const voteMonth = shiftMonth(selectedMonth, 1);
   const [limit, setLimit] = useState(PAGE_SIZE);
   const toast = useToast();
+  const optimistic = useQuietOptimistic();
   const [rankingSearch, setRankingSearch] = useState("");
   const [rankingView, setRankingView] = usePersistentState<RankingView>(
     "ranking:view",
@@ -310,23 +311,6 @@ export function RankingScreen() {
     easing: "cubic-bezier(.22, 1, .36, 1)",
   });
 
-  /** Otimista e silencioso: aplica na hora; só reverte e avisa se o servidor recusar. */
-  async function optimistic(
-    apply: () => void,
-    rollback: () => void,
-    operation: () => PromiseLike<{ error: unknown }>,
-  ) {
-    apply();
-    try {
-      const { error } = await operation();
-      if (error) throw error;
-      return true;
-    } catch (error) {
-      rollback();
-      showError(error);
-      return false;
-    }
-  }
   const noCycleYet = Boolean(clubId) && cycles.length === 0;
   const rankingQuery = useStaleQuery(
     `ranking:${selectedMonth}:${isHistorical}:${user?.id}`,

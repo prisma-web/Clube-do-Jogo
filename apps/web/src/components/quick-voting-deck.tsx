@@ -4,7 +4,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "./app-link";
 import { motion } from "motion/react";
 import { Minus, ThumbsDown, ThumbsUp, X } from "lucide-react";
-import { gameCoverUrl } from "@clube-do-jogo/domain";
 import type { RankingItem, VoteChoice } from "@/lib/types";
 import { createClient } from "@/lib/supabase/client";
 import { fetchRankingData, usedWouldPlayVotes } from "@/lib/data";
@@ -14,6 +13,11 @@ import { useApp } from "./app-provider";
 import { useClub } from "./club-provider";
 import { shiftMonth } from "@/lib/utils";
 import { apiFetch } from "@/lib/api-client";
+import { useCloseRequest } from "@/hooks/use-close-request";
+import { IconButton } from "./ui/button";
+import { useQuietOptimistic } from "./ui/optimistic";
+import { Poster } from "./ui/poster";
+import { cn } from "@/lib/utils";
 
 const CARD_LIMIT = 8;
 const SWIPE_THRESHOLD = 90;
@@ -62,9 +66,9 @@ export function QuickVotingDeck() {
     selectedMonth,
     isHistorical,
     clubRevision,
-    runOptimistic,
     voteLimit,
   } = useApp();
+  const optimistic = useQuietOptimistic();
   const voteMonth = shiftMonth(selectedMonth, 1);
   const dismissedKey = `quick-deck-dismissed:${clubId}:${voteMonth}`;
   const neutralKey = `quick-deck-neutral:${clubId}:${voteMonth}`;
@@ -196,18 +200,6 @@ export function QuickVotingDeck() {
     return () => window.removeEventListener("pagehide", closeSession);
   }, [clubId, deckVisible, isDemo, voteMonth]);
 
-  if (!clubId || !card || isHistorical) return null;
-  const current = card;
-
-  const review = (gameId: string) =>
-    setReviewedGameIds((current) => new Set([...current, gameId]));
-  const restore = (gameId: string) =>
-    setReviewedGameIds((current) => {
-      const next = new Set(current);
-      next.delete(gameId);
-      return next;
-    });
-
   function close() {
     const ids = [
       ...(hidden ? Array.from(hidden.dismissed) : []),
@@ -220,6 +212,22 @@ export function QuickVotingDeck() {
       neutral: hidden?.neutral || new Set(),
     });
   }
+
+  // Esc e o Voltar do Android fecham o baralho antes de navegar.
+  const visible = Boolean(clubId && card && !isHistorical);
+  useCloseRequest(visible, close);
+
+  if (!clubId || !card || isHistorical) return null;
+  const current = card;
+
+  const review = (gameId: string) =>
+    setReviewedGameIds((current) => new Set([...current, gameId]));
+  const restore = (gameId: string) =>
+    setReviewedGameIds((current) => {
+      const next = new Set(current);
+      next.delete(gameId);
+      return next;
+    });
 
   function choose(choice: VoteChoice | null) {
     if (choice === "would_play" && wouldPlayBlocked) return;
@@ -238,8 +246,7 @@ export function QuickVotingDeck() {
     }
     if (isDemo) return;
     let limitReached = false;
-    void runOptimistic(
-      "Salvando escolha…",
+    void optimistic(
       () => {
         if (choice === "would_play")
           setDeckWouldPlay((current) => new Set([...current, gameId]));
@@ -276,109 +283,90 @@ export function QuickVotingDeck() {
   const position = reviewedGameIds.size + 1;
   const total = reviewedGameIds.size + cards.length;
 
+  const facts = [card.game.release_year, card.game.duration_hours ? `${card.game.duration_hours} h` : null].filter(
+    Boolean,
+  );
   return (
     <div
-      className="fixed inset-0 z-[300] grid place-items-center bg-black/75 p-4 backdrop-blur-sm"
+      className="ui-scrim fixed inset-0 z-[300] flex items-end justify-center bg-[var(--scrim)] sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="quick-voting-title"
+      data-state="open"
+      onPointerDown={(event) => {
+        if (event.target === event.currentTarget) close();
+      }}
     >
-      <section className="relative w-full max-w-sm rounded-[28px] border border-white/10 bg-zinc-950 p-5 shadow-[0_28px_90px_rgba(0,0,0,.66)] sm:p-6">
-        <button
-          type="button"
-          onClick={close}
-          aria-label="Fechar votação rápida"
-          className="absolute right-3 top-3 z-20 grid size-9 place-items-center rounded-full bg-white/5 text-zinc-400 transition hover:bg-white/10 hover:text-white active:scale-95"
-        >
-          <X className="size-4" />
-        </button>
-        <p className="text-[10px] font-black uppercase tracking-[.18em] text-violet-300">
-          Votação rápida
-        </p>
-        <h2
-          id="quick-voting-title"
-          className="mt-1 pr-10 text-xl font-black tracking-tight text-zinc-50"
-        >
-          Qual jogo você quer no clube?
-        </h2>
-        <p className="mt-1.5 text-xs leading-relaxed text-zinc-400">
-          Deslize para votar ou toque na capa para saber mais.
-        </p>
+      <section
+        data-state="open"
+        className="ui-sheet relative w-full max-w-sm rounded-t-sheet bg-bg px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-3 text-label shadow-[var(--glass-shadow-lg)] sm:rounded-sheet sm:pt-5"
+      >
+        <div aria-hidden className="mx-auto mb-2 h-1.5 w-9 rounded-full bg-fill sm:hidden" />
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h2 id="quick-voting-title" className="text-headline text-label">
+              Votação rápida
+            </h2>
+            <p className="text-subhead text-label-2">Qual jogo você quer no clube?</p>
+          </div>
+          <IconButton label="Fechar votação rápida" size="sm" onClick={close}>
+            <X />
+          </IconButton>
+        </div>
 
-        <motion.article
+        <motion.div
           key={card.game.id}
           drag="x"
           dragConstraints={{ left: 0, right: 0 }}
           dragElastic={0.84}
           onDragEnd={(_event, info) => {
             if (info.offset.x >= SWIPE_THRESHOLD) choose("would_play");
-            else if (info.offset.x <= -SWIPE_THRESHOLD)
-              choose("would_not_play");
+            else if (info.offset.x <= -SWIPE_THRESHOLD) choose("would_not_play");
           }}
-          className="mt-5 touch-pan-y overflow-hidden rounded-2xl border border-white/10 bg-white/[.035] shadow-xl shadow-black/30"
+          className="card mt-4 flex touch-pan-y items-center gap-4 p-3"
         >
-          <Link
-            href={`/jogos/${card.game.id}`}
-            onClick={close}
-            className="group relative block aspect-[16/10] overflow-hidden bg-zinc-900"
-          >
-            <img
-              src={gameCoverUrl(card.game.image_url)}
-              alt={`Capa de ${card.game.title}`}
-              className="size-full object-cover transition duration-300 group-hover:scale-[1.03]"
-            />
-            <span className="absolute bottom-2 right-2 rounded-full bg-black/70 px-2.5 py-1 text-[10px] font-extrabold text-white">
-              Toque para saber mais
-            </span>
+          <Link href={`/jogos/${card.game.id}`} onClick={close} className="shrink-0" aria-label={`Abrir ${card.game.title}`}>
+            <Poster eager src={card.game.image_url} title={card.game.title} className="w-28" />
           </Link>
-          <div className="p-4">
-            <h3 className="text-lg font-black text-zinc-100">
+          <div className="min-w-0 flex-1">
+            <h3 className="font-display line-clamp-3 text-title3 text-label [overflow-wrap:anywhere]">
               {card.game.title}
             </h3>
-            <p className="mt-1 text-xs font-semibold text-zinc-500">
-              {[
-                card.game.release_year,
-                card.game.duration_hours
-                  ? `${card.game.duration_hours} h`
-                  : null,
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-            </p>
+            {facts.length > 0 && <p className="tabular mt-1 text-subhead text-label-2">{facts.join(" · ")}</p>}
+            <Link
+              href={`/jogos/${card.game.id}`}
+              onClick={close}
+              className="mt-1 inline-flex min-h-11 items-center text-subhead font-medium text-accent-text"
+            >
+              Saber mais
+            </Link>
           </div>
-        </motion.article>
+        </motion.div>
 
         <div className="mt-4 grid grid-cols-3 gap-2">
           <VoteButton
             label="Não"
-            icon={<ThumbsDown className="size-4" />}
-            tone="text-red-300"
+            icon={<ThumbsDown aria-hidden className="size-5" />}
+            tone="tone-negative"
             onClick={() => choose("would_not_play")}
           />
-          <VoteButton
-            label="Neutro"
-            icon={<Minus className="size-4" />}
-            tone="text-zinc-300"
-            onClick={() => choose(null)}
-          />
+          <VoteButton label="Neutro" icon={<Minus aria-hidden className="size-5" />} onClick={() => choose(null)} />
           <VoteButton
             label="Jogaria"
-            icon={<ThumbsUp className="size-4" />}
-            tone="text-emerald-300"
+            icon={<ThumbsUp aria-hidden className="size-5" />}
+            tone="tone-positive"
             disabled={wouldPlayBlocked}
             onClick={() => choose("would_play")}
           />
         </div>
-        {voteLimit !== null && (
-          <p
-            className={`mt-3 text-center text-[11px] font-semibold ${wouldPlayBlocked ? "text-amber-200/90" : "text-zinc-500"}`}
-          >
-            {wouldPlayBlocked
-              ? `Você já usou seus ${voteLimit} votos “Jogaria” neste ciclo. Remova um no ranking para escolher outro jogo.`
+        <p className="mt-3 min-h-[1.125rem] text-center text-footnote text-label-2">
+          {voteLimit === null
+            ? "Deslize o cartão ou toque para votar."
+            : wouldPlayBlocked
+              ? `Você já usou seus ${voteLimit} votos “Jogaria”. Remova um no ranking para escolher outro jogo.`
               : `${Math.min(usedVotes, voteLimit)} de ${voteLimit} votos “Jogaria” usados`}
-          </p>
-        )}
-        <p className="mt-4 text-center text-[10px] font-black uppercase tracking-[.16em] text-zinc-600">
+        </p>
+        <p className="tabular mt-1 text-center text-caption text-label-3" aria-label={`Jogo ${position} de ${total}`}>
           {position} de {total}
         </p>
       </section>
@@ -395,7 +383,7 @@ function VoteButton({
 }: {
   label: string;
   icon: React.ReactNode;
-  tone: string;
+  tone?: string;
   disabled?: boolean;
   onClick(): void;
 }) {
@@ -404,7 +392,10 @@ function VoteButton({
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className={`flex h-14 flex-col items-center justify-center gap-1 rounded-xl border border-white/10 bg-white/[.035] text-[10px] font-black transition hover:bg-white/[.08] active:scale-[.97] disabled:cursor-not-allowed disabled:opacity-40 ${tone}`}
+      className={cn(
+        "flex h-14 flex-col items-center justify-center gap-0.5 rounded-card text-footnote font-medium transition-colors press:scale-[0.96] disabled:pointer-events-none disabled:opacity-40",
+        tone ? `${tone} tone-soft tone-text` : "bg-fill-3 text-label-2 hover:bg-fill-2",
+      )}
     >
       {icon}
       <span>{label}</span>

@@ -40,6 +40,7 @@ import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { BackLink, SectionHeader } from "@/components/ui/page";
 import { Segmented } from "@/components/ui/segmented";
 import { DelayedSkeleton, Skeleton } from "@/components/ui/skeleton";
+import { useQuietOptimistic } from "@/components/ui/optimistic";
 import { useToast } from "@/components/ui/toast";
 import { useUrlTab } from "@/hooks/use-url-state";
 import { userErrorMessage } from "@/lib/user-errors";
@@ -100,10 +101,10 @@ export default function GamePage() {
     selectedMonth,
     isHistorical,
     activeCycle,
-    showError,
     clubRevision,
   } = useApp();
   const toast = useToast();
+  const optimistic = useQuietOptimistic();
   // Votes go to the open cycle only; the database refuses them otherwise.
   const canVote = Boolean(clubId && activeCycle) && !isHistorical;
   const voteMonth = shiftMonth(selectedMonth, 1);
@@ -310,23 +311,6 @@ export default function GamePage() {
     peopleQuery.setData((current) => ({ ...(current || people), ...patch }));
   }
 
-  /** Otimista e silencioso: aplica na hora; só reverte e avisa se o servidor recusar. */
-  async function optimistic(
-    apply: () => void,
-    rollback: () => void,
-    operation: () => PromiseLike<{ error: unknown }>,
-  ) {
-    apply();
-    try {
-      const { error } = await operation();
-      if (error) throw error;
-      return true;
-    } catch (error) {
-      rollback();
-      showError(error);
-      return false;
-    }
-  }
 
   async function setInBacklog(inBacklog: boolean, announce = true) {
     if (!game) return;

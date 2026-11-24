@@ -25,6 +25,7 @@ import { SearchField } from "@/components/ui/search-field";
 import { Sheet } from "@/components/ui/sheet";
 import { DelayedSkeleton } from "@/components/ui/skeleton";
 import { TextField } from "@/components/ui/text-field";
+import { useQuietOptimistic } from "@/components/ui/optimistic";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
@@ -182,9 +183,9 @@ export default function AllGamesPage() {
     selectedMonth,
     activeCycle,
     isHistorical,
-    showError,
   } = useApp();
   const toast = useToast();
+  const optimistic = useQuietOptimistic();
   const [filtersOpen, setFiltersOpen] = useState(false);
   // "Jogaria no ranking" writes a vote: only while this club's cycle is open.
   const canVote = Boolean(clubId && activeCycle) && !isHistorical;
@@ -300,23 +301,6 @@ export default function AllGamesPage() {
     }
   }
 
-  /** Otimista e silencioso: aplica na hora; só reverte e avisa se o servidor recusar. */
-  async function optimistic(
-    apply: () => void,
-    rollback: () => void,
-    operation: () => PromiseLike<{ error: unknown }>,
-  ) {
-    apply();
-    try {
-      const { error } = await operation();
-      if (error) throw error;
-      return true;
-    } catch (error) {
-      rollback();
-      showError(error);
-      return false;
-    }
-  }
 
   async function addToMyGames(item: DiscoverItem) {
     if (myGameIds.has(item.game.id)) return;
