@@ -99,6 +99,15 @@ const nextConfig: NextConfig = {
         ? ".next-mvp"
         : ".next-dev"
       : ".next"),
+  // A local preview opened from another device (e.g. a phone over Tailscale) needs its host listed,
+  // or `next dev` blocks its dev-only requests. Comma-separated hosts; unset everywhere else.
+  ...(process.env.NEXT_ALLOWED_DEV_ORIGINS
+    ? {
+        allowedDevOrigins: process.env.NEXT_ALLOWED_DEV_ORIGINS.split(",").map((host) => host.trim()),
+        // The dev badge sits over the phone tab bar.
+        devIndicators: false as const,
+      }
+    : {}),
 };
 
 export default nextConfig;

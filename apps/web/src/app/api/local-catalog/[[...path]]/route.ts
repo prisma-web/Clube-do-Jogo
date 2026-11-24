@@ -37,6 +37,18 @@ const localRequest = (request: Request) =>
   localCatalogEnabled() &&
   ["127.0.0.1", "localhost", "[::1]"].includes(new URL(request.url).hostname);
 
+/**
+ * A dev preview opened from another of the developer's devices (a phone over Tailscale) may read
+ * images only: covers and screenshots. Its host must be listed in NEXT_ALLOWED_DEV_ORIGINS, the same
+ * list `next dev` uses; writes and the studio's JSON stay localhost-only.
+ */
+const devPreviewImageRequest = (request: Request) => {
+  if (process.env.NODE_ENV !== "development" || !localCatalogEnabled()) return false;
+  const hosts = (process.env.NEXT_ALLOWED_DEV_ORIGINS || "").split(",").map((host) => host.trim()).filter(Boolean);
+  // `next dev` reports request.url on localhost; the Host header carries the device's address.
+  return hosts.includes((request.headers.get("host") || "").replace(/:\d{1,5}$/, ""));
+};
+
 /** The single writer for synopsis reviews: same lock, atomic write and audit as the CLI. */
 function runSynopsisReview(payload: Record<string, unknown>) {
   const script = resolve(
@@ -143,7 +155,8 @@ export async function GET(
   request: Request,
   { params }: { params: Promise<{ path?: string[] }> },
 ) {
-  if (!localRequest(request)) return new Response(null, { status: 404 });
+  const local = localRequest(request);
+  if (!local && !devPreviewImageRequest(request)) return new Response(null, { status: 404 });
   const parts = (await params).path || [];
   const sheet = parts.length === 3 && parts[0] === "review-sheet";
   const cover = parts.length === 2 && parts[1] === "cover";
@@ -151,6 +164,7 @@ export async function GET(
     parts.length === 3 &&
     parts[1] === "screenshots" &&
     fileCatalogScreenshotHash(parts[2]);
+  if (!local && !cover && !screenshot) return new Response(null, { status: 404 });
   // One edition cover of a paired release: /<id>/cover?edition=<hash | position>.
   // It shares the cover path so the proxy rules for covers apply unchanged.
   const editionKey = cover ? new URL(request.url).searchParams.get("edition") : null;
