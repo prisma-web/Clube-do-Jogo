@@ -33,17 +33,24 @@ type Props = {
 /** Space between slides while swiping. */
 const GAP = 24;
 const MAX_ZOOM = 4;
+/** Margin around the image from 640 px up (room for the arrows and the thumbnail strip). */
+const FRAME_MARGIN = 72;
 const DOUBLE_TAP_ZOOM = 2.5;
 const DOUBLE_TAP_MS = 280;
 const fly = { type: 'spring', visualDuration: 0.34, bounce: 0.08 } as const;
 const settle = { type: 'spring', visualDuration: 0.3, bounce: 0 } as const;
 
 export function ImageViewer(props: Props) {
-  // Stays mounted after `open` turns false, while the image flies back to its thumbnail.
-  const [mounted, setMounted] = useState(props.open);
-  if (props.open && !mounted) setMounted(true);
-  if (!mounted || !props.images.length) return null;
-  return <Viewer {...props} onExited={() => setMounted(false)} />;
+  // Stays mounted after `open` turns false, while the image flies back to its thumbnail. Each opening is a new
+  // session (a tap during the closing flight starts a fresh viewer instead of reviving the closing one).
+  const [session, setSession] = useState<number | null>(props.open ? 1 : null);
+  const [wasOpen, setWasOpen] = useState(props.open);
+  if (props.open !== wasOpen) {
+    setWasOpen(props.open);
+    if (props.open) setSession(current => (current ?? 0) + 1);
+  }
+  if (session === null || !props.images.length) return null;
+  return <Viewer key={session} {...props} onExited={() => setSession(current => (current === session ? null : current))} />;
 }
 
 type Geometry = { x: number; y: number; scale: number; clipX: number; clipY: number; radius: number; fade: boolean };
@@ -54,7 +61,7 @@ function Viewer({ title, images, open, onOpenChange, activeIndex, onActiveIndexC
   const clampIndex = (value: number) => Math.max(0, Math.min(last, value));
   const [index, setIndex] = useState(() => clampIndex(activeIndex));
   const [chrome, setChrome] = useState(true);
-  const [size, setSize] = useState({ w: 0, h: 0 });
+  const [size, setSize] = useState({ w: 0, h: 0, pad: 0 });
   const reduced = useMemo(() => prefersReducedMotion(), []);
 
   // The stage is a state, not only a ref: Radix mounts the portal after the first commit.
@@ -102,7 +109,8 @@ function Viewer({ title, images, open, onOpenChange, activeIndex, onActiveIndexC
   useLayoutEffect(() => {
     if (!stage) return;
     const measure = () => {
-      const next = { w: stage.clientWidth, h: stage.clientHeight };
+      // Phones: edge to edge, the controls float over the image. Wider: a margin keeps it clear of them.
+      const next = { w: stage.clientWidth, h: stage.clientHeight, pad: stage.clientWidth >= 640 ? FRAME_MARGIN : 0 };
       sizeRef.current = next;
       setSize(next);
     };
@@ -168,6 +176,8 @@ function Viewer({ title, images, open, onOpenChange, activeIndex, onActiveIndexC
   const reported = useRef(index);
   useEffect(() => {
     const next = clampIndex(activeIndex);
+    // Closing drops `image` from the URL: the closing flight keeps the image it had.
+    if (!open) return;
     if (next !== reported.current) {
       reported.current = next;
       indexRef.current = next;
@@ -176,7 +186,7 @@ function Viewer({ title, images, open, onOpenChange, activeIndex, onActiveIndexC
       resetZoom(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeIndex]);
+  }, [activeIndex, open]);
 
   /** Shows image `index + direction` now, keeping what is on screen in place (the track shifts by one slide). */
   const commit = useCallback((direction: number) => {
@@ -509,7 +519,7 @@ function Viewer({ title, images, open, onOpenChange, activeIndex, onActiveIndexC
               {slides.map(i => {
                 const active = i === index;
                 return (
-                  <div key={i} className="absolute inset-0 flex items-center justify-center" style={{ transform: `translateX(${(i - index) * step}px)` }} aria-hidden={!active}>
+                  <div key={i} className="absolute inset-0 flex items-center justify-center" style={{ transform: `translateX(${(i - index) * step}px)`, padding: size.pad }} aria-hidden={!active}>
                     {active ? (
                       <motion.div className="relative flex size-full items-center justify-center" style={{ x: slideX, y: slideY, scale: slideScale, opacity: slideOpacity }}>
                         {/* Behind the image: seen only while it loads (after a beat, so cached images never flash it). */}
@@ -649,12 +659,12 @@ function revealThumbnail(url: string) {
  * Where the shown image starts (opening) or ends (closing): over its thumbnail, cropped like it (cover), with its
  * corners. Without a visible thumbnail it fades and shrinks a little in place.
  */
-function geometryFor(url: string, stage: { w: number; h: number }, zoomed = false): Geometry {
+function geometryFor(url: string, stage: { w: number; h: number; pad: number }, zoomed = false): Geometry {
   const fallback: Geometry = { ...AT_REST, scale: 0.92, fade: true };
   const thumb = zoomed ? null : findThumbnail(url);
   if (!thumb || !thumb.naturalWidth || !stage.w) return fallback;
   const rect = thumb.getBoundingClientRect();
-  const k = Math.min(1, stage.w / thumb.naturalWidth, stage.h / thumb.naturalHeight);
+  const k = Math.min(1, (stage.w - 2 * stage.pad) / thumb.naturalWidth, (stage.h - 2 * stage.pad) / thumb.naturalHeight);
   const width = thumb.naturalWidth * k;
   const height = thumb.naturalHeight * k;
   const scale = Math.max(rect.width / width, rect.height / height);

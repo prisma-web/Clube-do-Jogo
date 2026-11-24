@@ -108,6 +108,9 @@ página daquele ciclo.
 - Listas paginadas (Explorar, diário) mantêm em cache as páginas já carregadas, para a restauração achar o
   conteúdo.
 - Diálogos e sheets que vivem na URL (`?modal=`) reabrem ao voltar.
+- O Voltar do celular fecha primeiro a camada do topo (menu, sheet, alerta, roda, galeria) e só depois navega;
+  trocar de imagem ou de passo dentro de uma camada não cria passos de Voltar (design-system.md › Shell e
+  navegação).
 - O seletor de clube fica só no topo da aba Clube.
 
 ## Fora deste passo
