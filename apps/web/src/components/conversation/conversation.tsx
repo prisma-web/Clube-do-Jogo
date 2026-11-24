@@ -14,6 +14,7 @@ import { Menu, MenuContent, MenuItem, MenuLabel, MenuTrigger } from "@/component
 import { Sheet } from "@/components/ui/sheet";
 import { DelayedSkeleton, Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
+import { useBottomAnchor, useKeyboardInset } from "@/hooks/use-keyboard-inset";
 import { useStaleQuery } from "@/hooks/use-stale-query";
 import { CLUB_MEMBERS_KEY, fetchClubMembers, type ClubMember } from "@/lib/club-members";
 import { previewText, type ThreadKind, type ThreadMessage } from "@/lib/conversation";
@@ -232,10 +233,14 @@ export function Conversation({
     }
   }, [messages, myId, startAtEnd]);
 
-  // The field grew (more lines, a reply chip): someone at the end stays at the end.
+  // The field grew (more lines, a reply chip) or the keyboard covers more of the page (iOS): someone at the end
+  // stays at the end.
+  const keyboard = useKeyboardInset();
   useLayoutEffect(() => {
     if (pinned.current && tracker.current) scrollToEnd();
-  }, [dockHeight]);
+  }, [dockHeight, keyboard]);
+  // The keyboard opened or closed (Android: the page itself got shorter or taller), or the phone turned.
+  useBottomAnchor(() => pinned.current && Boolean(tracker.current), scrollToEnd);
 
   const jumpTo = useCallback(
     (id: string) => {
@@ -387,8 +392,14 @@ export function Conversation({
 
       {canWrite ? (
         <>
-          {/* Reserves the space the pinned field covers at the end of the list. */}
-          <div aria-hidden style={{ height: dockHeight ? dockHeight + 12 : 76 }} />
+          {/* Reserves the space the pinned field covers at the end of the list. While typing the tab bar is
+              gone and the field drops onto the keyboard: the page's room for the tab bar goes too, so the
+              latest message stays right above the field. */}
+          <div
+            aria-hidden
+            style={{ height: (dockHeight ? dockHeight + 12 : 76) + keyboard }}
+            className="max-[900px]:[html[data-typing]_&]:-mb-[calc(var(--tabbar-h)+env(safe-area-inset-bottom)+1.25rem)]"
+          />
           <ComposerDock anchor={section} onHeight={setDockHeight}>
             {unseen > 0 && (
               <div className="pointer-events-none absolute inset-x-0 bottom-full mb-2 flex justify-center">

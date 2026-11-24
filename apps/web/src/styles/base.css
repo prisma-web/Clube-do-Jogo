@@ -5,6 +5,9 @@
     box-sizing: border-box;
   }
   html {
+    /* 1svh que o teclado não encolhe (Android encolhe a viewport com ele): mídia do topo e vitrines medidas pela
+       tela mantêm o tamanho enquanto se digita numa sheet por cima delas. */
+    --svh: calc(1svh + var(--keyboard-shrink, 0px) / 100);
     min-width: 280px;
     overflow-x: clip;
     background: var(--bg);
@@ -21,6 +24,10 @@
   }
   body[data-scroll-locked] {
     margin-right: 0 !important;
+  }
+  /* Um campo trazido de volta à vista pelo teclado (hooks/use-keyboard-inset.ts) não fica colado na borda. */
+  :is(input, textarea, [contenteditable="true"]) {
+    scroll-margin-block: 0.75rem;
   }
   body {
     min-width: 280px;

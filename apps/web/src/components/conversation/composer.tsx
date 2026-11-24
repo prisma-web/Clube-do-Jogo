@@ -24,7 +24,8 @@ const drafts = new Map<string, { text: string; picked: MentionPerson[] }>();
 
 /**
  * Pins its children to the bottom of the screen, above the tab bar on phones, aligned with `anchor` (the
- * conversation column). It is rendered in the body: inside the page it would sit under the tab bar's
+ * conversation column). With the keyboard up it sits right on it: on Android the page itself ends at the
+ * keyboard; on iOS the dock lifts itself by `useKeyboardInset()`. It is rendered in the body: inside the page it would sit under the tab bar's
  * scroll-edge fade and move with the page's push transition. Reports its height so the list can reserve
  * the same space at its end.
  */
@@ -87,8 +88,9 @@ export function ComposerDock({
       style={{ left: box.left, width: box.width, ...(keyboard ? { bottom: keyboard + 8 } : null) }}
       className={cn(
         "fixed z-[45] text-label",
-        // Phones: above the floating tab bar; with the keyboard up the tab bar hides, so the bar drops.
-        "bottom-[calc(var(--tabbar-h)+max(0.75rem,env(safe-area-inset-bottom))+0.5rem)] coarse:focus-within:bottom-2",
+        // Phones: above the floating tab bar; while typing the tab bar hides (`data-typing`, set only while the
+        // keyboard is up), so the field drops right onto the keyboard.
+        "bottom-[calc(var(--tabbar-h)+max(0.75rem,env(safe-area-inset-bottom))+0.5rem)] [html[data-typing]_&]:bottom-2",
         "min-[900px]:bottom-4",
       )}
     >

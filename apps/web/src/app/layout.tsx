@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Fredoka, Geist, Geist_Mono, Nunito } from "next/font/google";
 import { AppFrame } from "@/components/app-frame";
 import { PwaRegistration } from "@/components/pwa-registration";
-import { KeyboardInsetVariable } from "@/hooks/use-keyboard-inset";
+import { KeyboardState } from "@/hooks/use-keyboard-inset";
 import { ScrollRestoration } from "@/lib/scroll-restoration-client";
 import { themes } from "@/lib/themes";
 import "./globals.css";
@@ -63,6 +63,9 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   themeColor: "#0a0a0e",
   colorScheme: "dark light",
+  // Android: the on-screen keyboard shrinks the page (not only the visual viewport), so fixed layers, sheets and
+  // composers end right above it, as in a native app. iOS ignores it (hooks/use-keyboard-inset.ts covers it).
+  interactiveWidget: "resizes-content",
 };
 
 export default function RootLayout({
@@ -102,7 +105,7 @@ export default function RootLayout({
           </>
         )}
         <ScrollRestoration />
-        <KeyboardInsetVariable />
+        <KeyboardState />
       </body>
     </html>
   );

@@ -29,11 +29,16 @@
   background: linear-gradient(to top, var(--bg) 30%, color-mix(in srgb, var(--bg) 60%, transparent) 65%, transparent);
 }
 
-/* Teclado na tela: a tab bar não sobe junto com ele. */
-@media (pointer: coarse) {
-  html:has(:is(input, textarea, [contenteditable="true"]):focus) :is(.shell-tabbar, .shell-tabbar-fade) {
-    display: none;
-  }
+/* Teclado na tela (hooks/use-keyboard-inset.ts): no Android ele encolhe a página, e o que é fixo embaixo subiria
+   junto. Como no iOS, o teclado ocupa a base da tela: a tab bar, a borda dela e o botão de ver o fundo saem
+   enquanto se digita (`data-typing`, posto por um listener de foco: um `:has(:focus)` refazia o estilo da página
+   inteira a cada mudança do DOM). */
+html[data-typing] :is(.shell-tabbar, .shell-tabbar-fade, .cosmic-background-view) {
+  display: none;
+}
+/* Fundos fixos de tela cheia não reescalam acima do teclado: estendem-se por baixo dele até a altura de antes. */
+:is(.theme-pattern, .theme-ambient, .theme-effects, .hearth-scene, .spaceflight-scene) {
+  bottom: calc(-1 * var(--keyboard-shrink, 0px));
 }
 
 @media (prefers-reduced-transparency: reduce) {

@@ -7,7 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 export function GameSkeleton() {
   return (
     <div aria-label="Carregando o jogo">
-      <Skeleton className="-mx-4 -mt-3 aspect-video max-h-[44svh] w-auto rounded-none [mask-image:linear-gradient(to_bottom,#000_55%,transparent)] sm:-mx-8 min-[900px]:mx-0 min-[900px]:mt-0 min-[900px]:max-h-[46svh] min-[900px]:rounded-t-card" />
+      <Skeleton className="-mx-4 -mt-3 aspect-video max-h-[calc(44*var(--svh))] w-auto rounded-none [mask-image:linear-gradient(to_bottom,#000_55%,transparent)] sm:-mx-8 min-[900px]:mx-0 min-[900px]:mt-0 min-[900px]:max-h-[calc(46*var(--svh))] min-[900px]:rounded-t-card" />
       <div className="relative mx-auto max-w-3xl min-[900px]:grid min-[900px]:max-w-5xl min-[900px]:grid-cols-[13.5rem_minmax(0,1fr)] min-[900px]:grid-rows-[auto_auto_auto_auto_1fr] min-[900px]:gap-x-10 min-[900px]:px-4 min-[900px]:[grid-template-areas:'poster_title'_'poster_main'_'actions_main'_'summary_main'_'._main']">
         <div className="relative -mt-16 flex items-end gap-4 sm:-mt-20 min-[900px]:contents">
           <Skeleton className="aspect-[2/3] w-[6.5rem] shrink-0 rounded-[calc(var(--r-card)-4px)] sm:w-32 min-[900px]:relative min-[900px]:-mt-32 min-[900px]:!w-full min-[900px]:[grid-area:poster]" />

@@ -13,6 +13,7 @@ import { useAppBack } from "@/components/ui/page";
 import { Poster } from "@/components/ui/poster";
 import { DelayedSkeleton, Skeleton } from "@/components/ui/skeleton";
 import { NotesTimelineSkeleton } from "./skeleton";
+import { useBottomAnchor, useKeyboardInset } from "@/hooks/use-keyboard-inset";
 import { useStaleQuery } from "@/hooks/use-stale-query";
 import { useUrlDialog } from "@/hooks/use-url-state";
 import { fetchGame } from "@/lib/data";
@@ -178,10 +179,14 @@ function Journal({ gameId }: { gameId: string }) {
       if (pinned.current) scrollToEnd();
     });
   }, [notes]);
-  // The field grew (more lines, an image): someone at the end stays at the end.
+  // The field grew (more lines, an image) or the keyboard covers more of the page (iOS): someone at the end
+  // stays at the end.
+  const keyboard = useKeyboardInset();
   useLayoutEffect(() => {
     if (pinned.current && opened.current) scrollToEnd();
-  }, [dockHeight]);
+  }, [dockHeight, keyboard]);
+  // The keyboard opened or closed (Android: the page itself got shorter or taller), or the phone turned.
+  useBottomAnchor(() => pinned.current && opened.current, scrollToEnd);
 
   const { save, userId } = state;
   const submit = useCallback(
@@ -248,8 +253,14 @@ function Journal({ gameId }: { gameId: string }) {
           )}
         </DelayedSkeleton>
       )}
-      {/* Reserves the space the pinned field covers at the end of the page. */}
-      <div aria-hidden style={{ height: dockHeight ? dockHeight : 64 }} />
+      {/* Reserves the space the pinned field covers at the end of the page. While typing the tab bar is gone
+          and the field drops onto the keyboard: the page's room for the tab bar goes too, so the latest entry
+          stays right above the field. */}
+      <div
+        aria-hidden
+        style={{ height: (dockHeight ? dockHeight : 64) + keyboard }}
+        className="max-[900px]:[html[data-typing]_&]:-mb-[calc(var(--tabbar-h)+env(safe-area-inset-bottom)+0.75rem)]"
+      />
       <ComposerDock anchor={column} onHeight={setDockHeight}>
         <NoteComposer
           draftKey={`clube-do-jogo:note-draft:${userId}:${gameId}`}

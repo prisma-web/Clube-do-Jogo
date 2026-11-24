@@ -18,11 +18,11 @@ const coverDepth = "shadow-[0_16px_30px_-12px_rgb(0_0_0/0.6),0_2px_6px_rgb(0_0_0
  * overlapping a little when they don't fit side by side; from `sm` up they have room to spread.
  */
 const cardWidth: Record<number, string> = {
-  1: "[--card:min(36vw,16svh,10rem)] sm:[--card:12.5rem]",
-  2: "[--card:min(34vw,16svh,9.5rem)] sm:[--card:11.5rem]",
-  3: "[--card:min(31vw,16.5svh,8.75rem)] sm:[--card:10.5rem]",
-  4: "[--card:min(27vw,16.5svh,8rem)] sm:[--card:9.75rem]",
-  5: "[--card:min(24vw,16.5svh,7.25rem)] sm:[--card:8.75rem]",
+  1: "[--card:min(36vw,calc(16*var(--svh)),10rem)] sm:[--card:12.5rem]",
+  2: "[--card:min(34vw,calc(16*var(--svh)),9.5rem)] sm:[--card:11.5rem]",
+  3: "[--card:min(31vw,calc(16.5*var(--svh)),8.75rem)] sm:[--card:10.5rem]",
+  4: "[--card:min(27vw,calc(16.5*var(--svh)),8rem)] sm:[--card:9.75rem]",
+  5: "[--card:min(24vw,calc(16.5*var(--svh)),7.25rem)] sm:[--card:8.75rem]",
 };
 
 /** Fan geometry of card `index` of `count`: tilt away from the middle, outer cards a little lower. */

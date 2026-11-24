@@ -338,16 +338,34 @@ mas não é otimizado.
   na altura disponível (`--radix-*-content-available-height`) e rolam por dentro. O calendário perde o
   respiro entre semanas em telas com menos de 820 px de altura, para abrir inteiro numa sheet. A lista de
   atalhos e a roda calculam a própria posição (ver Menus por segurar).
-- **Teclado na tela.** O Chrome no Android e o Safari só encolhem a *visual viewport*: uma camada
-  `fixed; bottom: 0` ficaria embaixo do teclado. `KeyboardInsetVariable` (no layout raiz,
-  `hooks/use-keyboard-inset.ts`) publica `--keyboard-inset` e `--visible-height` enquanto o teclado está
-  aberto; a `Sheet` sobe e encolhe por eles e o campo focado volta à vista. O compositor da conversa usa o
-  mesmo `useKeyboardInset()`; a tab bar some enquanto um campo tem foco. Não usamos
-  `interactive-widget=resizes-content` (iOS ignora, e redimensionar a página inteira faz o conteúdo
-  pular sob a sheet). Campos têm fonte ≥ 16 px (`text-body`), então focar nunca dá zoom.
-- **Unidades de viewport.** No fluxo da página (alturas mínimas, a mídia do topo da ficha do jogo) usa-se
-  `svh`: a barra de endereço que some ao rolar não muda a altura de nada e o conteúdo não pula. Camadas
-  fixas (sheets, diálogos, popovers) usam `dvh`, que acompanha a área visível.
+- **Teclado na tela** (o mesmo modelo do Time Tracker). O viewport pede `interactive-widget=resizes-content`
+  (`app/layout.tsx`): no Android o teclado encolhe a página inteira, então camadas `fixed; bottom: 0`, `dvh` e
+  a própria página terminam logo acima dele, e o Chrome traz o campo focado à vista. O iOS ignora a opção e só
+  encolhe a *visual viewport*; para ele, `KeyboardState` (no layout raiz, `hooks/use-keyboard-inset.ts`; a
+  lógica pura em `lib/keyboard.ts`) publica `--keyboard-inset` e `--visible-height` (a `Sheet` sobe e cabe
+  neles) e `useKeyboardInset()` (o compositor sobe por ele). Regras:
+  - **A tab bar sai enquanto se digita.** `html[data-typing]` esconde a tab bar, a borda dela e o botão de ver
+    o fundo (Cosmic). Liga com o foco num campo de texto numa tela de toque, antes de o teclado terminar de
+    subir, e desliga quando o foco sai ou quando o teclado some com o foco mantido (o Voltar do Android);
+    tocar no campo de novo traz o teclado e esconde a barra outra vez. Data, hora nativa, checkbox e afins não
+    contam. Nada de `:has(:focus)` (refazia o estilo da página a cada mudança do DOM).
+  - **Compositores** (conversa, anotações: `ComposerDock`) descem para 8 px acima do teclado e o espaçador do
+    fim da página devolve o espaço da tab bar: a última mensagem ou anotação fica logo acima do campo.
+    `useBottomAnchor` mantém a borda de baixo quando a altura muda (teclado, rotação, começar ou parar de
+    digitar): quem está no fim continua no fim; quem rolou para cima continua vendo a mesma última linha.
+  - **Sheets** terminam acima do teclado e encolhem para `92dvh` do que sobra; a ação principal fica no
+    cabeçalho (`trailing`), sempre à vista, e o campo focado volta à vista dentro da área que rola, com 12 px
+    de folga (`scroll-margin-block` dos campos). Ação principal nunca só no pé de uma sheet com campo.
+  - **Nada reescala atrás.** Com `resizes-content` todas as unidades de viewport (`svh`, `lvh`, `dvh`)
+    encolhem com o teclado. Fundos fixos de tela cheia estendem-se por baixo dele (`--keyboard-shrink`) e
+    mídia medida pela tela no fluxo usa `--svh`, o 1svh que o teclado não encolhe (mídia da ficha do jogo,
+    vitrine de favoritos): `max-h-[calc(44*var(--svh))]`. Alturas mínimas de página continuam em `svh`.
+  - **Rotação e troca de app.** Girar com o teclado aberto mantém o estado (a barra continua fora); voltar de
+    outro app relê a viewport (`pageshow`, `visibilitychange`), e o campo focado volta à vista depois de girar.
+  - Campos têm fonte ≥ 16 px (`text-body`), então focar nunca dá zoom.
+- **Unidades de viewport.** No fluxo da página (alturas mínimas) usa-se `svh`: a barra de endereço que some ao
+  rolar não muda a altura de nada e o conteúdo não pula; mídia e vitrines medidas pela tela usam `var(--svh)`
+  (acima). Camadas fixas (sheets, diálogos, popovers) usam `dvh`, que acompanha a área visível.
 - **Toque não mexe no layout.** Não há encolhimento global no `:active`: no Android ele entra quando o dedo
   encosta, inclusive para rolar, e linhas e cartões largos pareciam pular. Só controles compactos encolhem
   (`press:`, com transição e o atraso de 100 ms do `:active`); linhas só realçam.

@@ -32,7 +32,8 @@
   background: #010205;
 }
 :root[data-theme='cosmic-campfire'] .theme-ambient {
-  height: 100lvh;
+  /* + o que o teclado encolheu (Android): o degradê não se espreme acima dele. */
+  height: calc(100lvh + var(--keyboard-shrink, 0px));
   mask-image: none;
   -webkit-mask-image: none;
 }
@@ -40,7 +41,7 @@
   position: fixed;
   inset: 0 0 auto 0;
   z-index: -1;
-  height: 46lvh;
+  height: calc(0.46 * (100lvh + var(--keyboard-shrink, 0px)));
   background: linear-gradient(180deg, rgb(3 9 16 / 22%), transparent);
   content: '';
   pointer-events: none;
