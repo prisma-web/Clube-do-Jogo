@@ -21,8 +21,18 @@ import {
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { fetchGame, fetchUserPlatforms } from "@/lib/data";
-import type { Profile, UserPlatform, VoteChoice, VoteParticipant, VoteReason } from "@/lib/types";
-import { ACTIVE_RANKING_FORMULA, legacyRankingScore, preferenceRankingScore } from "@/lib/ranking";
+import type {
+  Profile,
+  UserPlatform,
+  VoteChoice,
+  VoteParticipant,
+  VoteReason,
+} from "@/lib/types";
+import {
+  ACTIVE_RANKING_FORMULA,
+  legacyRankingScore,
+  preferenceRankingScore,
+} from "@/lib/ranking";
 import { cn, shiftMonth, youtubeEmbedUrl } from "@/lib/utils";
 import { useStaleQuery } from "@/hooks/use-stale-query";
 import { useApp } from "@/components/app-provider";
@@ -83,8 +93,18 @@ interface GamePeople {
 }
 
 const preferenceOptions = [
-  { value: "would_not_play", label: "Não", tone: "tone-negative", Icon: ThumbsDown },
-  { value: "would_play", label: "Jogaria", tone: "tone-positive", Icon: ThumbsUp },
+  {
+    value: "would_not_play",
+    label: "Não",
+    tone: "tone-negative",
+    Icon: ThumbsDown,
+  },
+  {
+    value: "would_play",
+    label: "Jogaria",
+    tone: "tone-positive",
+    Icon: ThumbsUp,
+  },
 ] as const;
 
 const tabs = [
@@ -95,7 +115,9 @@ const tabs = [
 
 /** Rótulos do Wikidata vêm como "jogo eletrônico de ação-aventura": fica só o gênero. */
 function genreLabel(genre: string) {
-  const label = genre.replace(/^jogos? eletr[oô]nicos? (?:de |do |da )?/i, "").trim() || genre;
+  const label =
+    genre.replace(/^jogos? eletr[oô]nicos? (?:de |do |da )?/i, "").trim() ||
+    genre;
   return label.charAt(0).toUpperCase() + label.slice(1);
 }
 
@@ -329,7 +351,6 @@ export default function GamePage() {
     peopleQuery.setData((current) => ({ ...(current || people), ...patch }));
   }
 
-
   async function setPreference(
     choice: VoteChoice | null,
     reason?: VoteReason | null,
@@ -404,11 +425,15 @@ export default function GamePage() {
   async function toggleFavorite(favorite = !people.favorite, announce = true) {
     if (!game) return;
     patchPeople({ favorite });
-    const saved = await diary.setFavorite(diaryGame!, favorite, { quiet: true });
+    const saved = await diary.setFavorite(diaryGame!, favorite, {
+      quiet: true,
+    });
     if (!saved) return patchPeople({ favorite: !favorite });
     if (announce)
       toast.show({
-        message: favorite ? "Adicionado aos favoritos" : "Removido dos favoritos",
+        message: favorite
+          ? "Adicionado aos favoritos"
+          : "Removido dos favoritos",
         undo: () => void toggleFavorite(!favorite, false),
       });
   }
@@ -420,7 +445,8 @@ export default function GamePage() {
       text: `Veja ${game.title} no Clube do Jogo`,
       url: window.location.href,
     };
-    if (navigator.share) await navigator.share(shareData).catch(() => undefined);
+    if (navigator.share)
+      await navigator.share(shareData).catch(() => undefined);
     else
       await navigator.clipboard
         ?.writeText(window.location.href)
@@ -433,16 +459,25 @@ export default function GamePage() {
       <EmptyState
         icon={<CloudOff />}
         title="Não foi possível carregar o jogo"
-        message={userErrorMessage(gameQuery.error, "Verifique sua conexão e tente novamente.")}
+        message={userErrorMessage(
+          gameQuery.error,
+          "Verifique sua conexão e tente novamente.",
+        )}
         action={
-          <Button variant="tinted" loading={gameQuery.isRefreshing} onClick={() => void gameQuery.refresh()}>
+          <Button
+            variant="tinted"
+            loading={gameQuery.isRefreshing}
+            onClick={() => void gameQuery.refresh()}
+          >
             Tentar novamente
           </Button>
         }
       />
     );
-  if (game === undefined) return <DelayedSkeleton loading fallback={<GameSkeleton />} />;
-  if (!game) return <EmptyState icon={<Gamepad2 />} title="Jogo não encontrado" />;
+  if (game === undefined)
+    return <DelayedSkeleton loading fallback={<GameSkeleton />} />;
+  if (!game)
+    return <EmptyState icon={<Gamepad2 />} title="Jogo não encontrado" />;
 
   const trailer = youtubeEmbedUrl(game.trailer_url);
   const screenshots = game.screenshot_urls || [];
@@ -478,15 +513,30 @@ export default function GamePage() {
         first.index - second.index,
     );
 
-  const facts = [game.release_year, game.duration_hours ? `${game.duration_hours} h` : null].filter(Boolean);
+  const facts = [
+    game.release_year,
+    game.duration_hours ? `${game.duration_hours} h` : null,
+  ].filter(Boolean);
   // Enquanto meus dados do jogo não chegam, as ações reservam o espaço: nada de "Adicionar" virar "Em Meus Jogos".
-  const peopleReady = peopleQuery.data !== undefined || peopleQuery.status === "error";
+  const peopleReady =
+    peopleQuery.data !== undefined || peopleQuery.status === "error";
 
   const information: Array<{ label: string; value: React.ReactNode }> = [];
-  if (game.release_year) information.push({ label: "Lançamento", value: <span className="tabular">{game.release_year}</span> });
+  if (game.release_year)
+    information.push({
+      label: "Lançamento",
+      value: <span className="tabular">{game.release_year}</span>,
+    });
   if (game.duration_hours)
-    information.push({ label: "Duração", value: <span className="tabular">cerca de {game.duration_hours} h</span> });
-  if (game.genres?.length) information.push({ label: game.genres.length === 1 ? "Gênero" : "Gêneros", value: game.genres.map(genreLabel).join(", ") });
+    information.push({
+      label: "Duração",
+      value: <span className="tabular">cerca de {game.duration_hours} h</span>,
+    });
+  if (game.genres?.length)
+    information.push({
+      label: game.genres.length === 1 ? "Gênero" : "Gêneros",
+      value: game.genres.map(genreLabel).join(", "),
+    });
   if (orderedPlatforms.length)
     information.push({
       label: orderedPlatforms.length === 1 ? "Plataforma" : "Plataformas",
@@ -495,8 +545,16 @@ export default function GamePage() {
           {orderedPlatforms.map((platform) => {
             const owned = ownedPlatformIds.has(platform.platformId);
             return (
-              <li key={platform.name} className={cn("inline-flex items-center gap-1.5", owned && "tone-positive tone-text font-medium")}>
-                {owned && <CheckCircle2 aria-hidden className="size-4 shrink-0" />}
+              <li
+                key={platform.name}
+                className={cn(
+                  "inline-flex items-center gap-1.5",
+                  owned && "tone-positive tone-text font-medium",
+                )}
+              >
+                {owned && (
+                  <CheckCircle2 aria-hidden className="size-4 shrink-0" />
+                )}
                 {platform.name}
                 {owned && <span className="sr-only"> (você tem)</span>}
               </li>
@@ -524,9 +582,14 @@ export default function GamePage() {
           <SectionHeader title="Informações" />
           <dl className="card mt-2 divide-y divide-separator overflow-hidden">
             {information.map((row) => (
-              <div key={row.label} className="flex min-h-11 items-start justify-between gap-6 px-4 py-2.5">
+              <div
+                key={row.label}
+                className="flex min-h-11 items-start justify-between gap-6 px-4 py-2.5"
+              >
                 <dt className="shrink-0 text-body text-label-2">{row.label}</dt>
-                <dd className="min-w-0 text-right text-body text-label [overflow-wrap:anywhere]">{row.value}</dd>
+                <dd className="min-w-0 text-right text-body text-label [overflow-wrap:anywhere]">
+                  {row.value}
+                </dd>
               </div>
             ))}
           </dl>
@@ -535,7 +598,12 @@ export default function GamePage() {
               {game.catalog_credits.map((credit) => (
                 <span key={credit.field}>
                   {credit.field}:{" "}
-                  <a href={credit.url} target="_blank" rel="noreferrer" className="underline underline-offset-2">
+                  <a
+                    href={credit.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="underline underline-offset-2"
+                  >
                     {credit.label}
                   </a>
                   {credit.license && (
@@ -563,14 +631,21 @@ export default function GamePage() {
 
   const clubVote = !isPreview && clubId && (
     <section className="card p-4">
-      <DelayedSkeleton loading={!peopleReady} fallback={<Skeleton className="h-[6.25rem] w-full coarse:h-[6.5rem]" />}>
+      <DelayedSkeleton
+        loading={!peopleReady}
+        fallback={<Skeleton className="h-[6.25rem] w-full coarse:h-[6.5rem]" />}
+      >
         <div className="flex items-baseline justify-between gap-3">
           <h2 className="text-subhead text-label-2">Na votação do clube</h2>
           <PreferenceParticipantsDialog profiles={people.choiceProfiles}>
             {(openAt) => (
               <button
                 type="button"
-                onClick={() => openAt(choiceCounts.would_play ? "would_play" : "would_not_play")}
+                onClick={() =>
+                  openAt(
+                    choiceCounts.would_play ? "would_play" : "would_not_play",
+                  )
+                }
                 className="hit text-subhead font-medium text-accent-text"
               >
                 Ver quem votou
@@ -593,7 +668,9 @@ export default function GamePage() {
                 key={option.value}
                 type="button"
                 disabled={!canVote}
-                title={canVote ? undefined : "A votação deste ciclo não está aberta."}
+                title={
+                  canVote ? undefined : "A votação deste ciclo não está aberta."
+                }
                 aria-pressed={active}
                 aria-label={`${option.label}: ${count} ${count === 1 ? "voto" : "votos"}`}
                 onClick={() =>
@@ -604,7 +681,9 @@ export default function GamePage() {
                 className={cn(
                   "flex h-11 min-w-0 items-center justify-center gap-1.5 rounded-button px-3 text-subhead transition-colors duration-150 press:scale-[0.97] disabled:pointer-events-none",
                   option.tone,
-                  active ? "tone-soft tone-text font-semibold" : "bg-fill-3 text-label-2 hover:bg-fill-2 hover:text-label",
+                  active
+                    ? "tone-soft tone-text font-semibold"
+                    : "bg-fill-3 text-label-2 hover:bg-fill-2 hover:text-label",
                 )}
               >
                 <option.Icon aria-hidden className="size-4 shrink-0" />
@@ -614,7 +693,11 @@ export default function GamePage() {
             );
           })}
         </div>
-        {!canVote && <p className="mt-2 text-footnote text-label-2">A votação deste ciclo não está aberta.</p>}
+        {!canVote && (
+          <p className="mt-2 text-footnote text-label-2">
+            A votação deste ciclo não está aberta.
+          </p>
+        )}
       </DelayedSkeleton>
     </section>
   );
@@ -628,22 +711,39 @@ export default function GamePage() {
         trailer={trailer}
         overlay={
           <>
-            <button type="button" aria-label="Voltar" onClick={goBack} className={overMediaButton}>
+            <button
+              type="button"
+              aria-label="Voltar"
+              onClick={goBack}
+              className={overMediaButton}
+            >
               <ChevronLeft aria-hidden strokeWidth={2.4} />
             </button>
             <div className="flex gap-2">
-              <button type="button" aria-label="Compartilhar jogo" onClick={() => void shareGame()} className={overMediaButton}>
+              <button
+                type="button"
+                aria-label="Compartilhar jogo"
+                onClick={() => void shareGame()}
+                className={overMediaButton}
+              >
                 <Share2 aria-hidden />
               </button>
               {!isPreview && isAdmin && (
                 <Menu>
                   <MenuTrigger asChild>
-                    <button type="button" aria-label="Mais ações" className={overMediaButton}>
+                    <button
+                      type="button"
+                      aria-label="Mais ações"
+                      className={overMediaButton}
+                    >
                       <Ellipsis aria-hidden />
                     </button>
                   </MenuTrigger>
                   <MenuContent>
-                    <MenuItem icon={<Crown />} onSelect={() => clubGameDialog.show()}>
+                    <MenuItem
+                      icon={<Crown />}
+                      onSelect={() => clubGameDialog.show()}
+                    >
                       Gerenciar jogo do clube
                     </MenuItem>
                   </MenuContent>
@@ -654,9 +754,11 @@ export default function GamePage() {
         }
       />
 
-      <div className="relative mx-auto max-w-3xl">
-        <header className="relative -mt-16 flex items-end gap-4 sm:-mt-20 min-[900px]:-mt-28 min-[900px]:gap-6">
-          <div className="w-[6.5rem] shrink-0 overflow-hidden rounded-[calc(var(--r-card)-4px)] shadow-[0_10px_30px_rgb(0_0_0/0.45)] ring-1 ring-[rgb(255_255_255/0.08)] sm:w-32 min-[900px]:w-44">
+      {/* Celular: capa ao lado do título e tudo em uma coluna. Desktop (como a ficha de filme do Letterboxd):
+          capa e ações numa coluna à esquerda; título, sinopse, votação e abas à direita. */}
+      <div className="relative mx-auto max-w-3xl min-[900px]:grid min-[900px]:max-w-5xl min-[900px]:grid-cols-[13.5rem_minmax(0,1fr)] min-[900px]:gap-x-10 min-[900px]:px-4 min-[900px]:grid-rows-[auto_auto_auto_1fr] min-[900px]:[grid-template-areas:'poster_title'_'poster_main'_'actions_main'_'._main']">
+        <header className="relative -mt-16 flex items-end gap-4 sm:-mt-20 min-[900px]:contents">
+          <div className="w-[6.5rem] shrink-0 self-start overflow-hidden rounded-[calc(var(--r-card)-4px)] shadow-[0_10px_30px_rgb(0_0_0/0.45)] ring-1 ring-[rgb(255_255_255/0.08)] sm:w-32 min-[900px]:relative min-[900px]:-mt-32 min-[900px]:!w-full min-[900px]:[grid-area:poster]">
             <GameCover
               src={game.image_url ?? undefined}
               alt={`Capa de ${game.title}`}
@@ -664,12 +766,14 @@ export default function GamePage() {
               className="aspect-[2/3] w-full object-cover"
             />
           </div>
-          <div className="min-w-0 flex-1 pb-0.5">
+          <div className="min-w-0 flex-1 pb-0.5 min-[900px]:self-end min-[900px]:pb-0 min-[900px]:[grid-area:title]">
             <h1 className="font-display text-title2 text-label [overflow-wrap:anywhere] sm:text-title1 min-[900px]:text-large-title">
               {game.title}
             </h1>
             <p className="mt-1 flex min-h-5 flex-wrap items-center gap-x-2 text-subhead text-label-2">
-              {facts.length > 0 && <span className="tabular">{facts.join(" · ")}</span>}
+              {facts.length > 0 && (
+                <span className="tabular">{facts.join(" · ")}</span>
+              )}
               {ratingValue !== null && (
                 <>
                   {facts.length > 0 && <span aria-hidden>·</span>}
@@ -681,69 +785,91 @@ export default function GamePage() {
         </header>
 
         {!isPreview && (
-          <div className="mt-5 flex min-h-11 gap-2">
-            <Button onClick={() => setLogOpen(true)} className="min-w-0 flex-1 shrink px-4 sm:flex-none">
+          <div className="mt-5 flex min-h-11 gap-2 min-[900px]:mt-4 min-[900px]:flex-wrap min-[900px]:self-start min-[900px]:[grid-area:actions]">
+            <Button
+              onClick={() => setLogOpen(true)}
+              className="min-w-0 flex-1 shrink px-4 sm:flex-none min-[900px]:!basis-full"
+            >
               <NotebookPen aria-hidden />
               Registrar
             </Button>
             <GameStatusMenu game={diaryGame!} />
             <IconButton
-              label={people.favorite ? "Remover dos favoritos" : "Adicionar aos favoritos"}
+              label={
+                people.favorite
+                  ? "Remover dos favoritos"
+                  : "Adicionar aos favoritos"
+              }
               aria-pressed={people.favorite}
               disabled={!peopleReady}
               onClick={() => void toggleFavorite()}
-              className={cn(people.favorite && "text-sys-pink hover:text-sys-pink")}
+              className={cn(
+                people.favorite && "text-sys-pink hover:text-sys-pink",
+              )}
             >
-              <Heart className={cn("transition-transform duration-200", people.favorite && "scale-110 fill-current")} />
+              <Heart
+                className={cn(
+                  "transition-transform duration-200",
+                  people.favorite && "scale-110 fill-current",
+                )}
+              />
             </IconButton>
           </div>
         )}
 
-        <div className="mt-5">
-          <p
-            className={cn(
-              "max-w-2xl text-body text-label-2 [overflow-wrap:anywhere]",
-              !descriptionExpanded && "line-clamp-4",
-            )}
-          >
-            {game.description || "Sem descrição disponível."}
-          </p>
-          {game.description && game.description.length > 220 && (
-            <button
-              type="button"
-              aria-expanded={descriptionExpanded}
-              onClick={() => setDescriptionExpanded((value) => !value)}
-              className="hit mt-1 text-subhead font-medium text-accent-text"
+        <div className="mt-5 min-w-0 min-[900px]:mt-4 min-[900px]:[grid-area:main]">
+          <div>
+            <p
+              className={cn(
+                "max-w-2xl text-body text-label-2 [overflow-wrap:anywhere]",
+                !descriptionExpanded && "line-clamp-4",
+              )}
             >
-              {descriptionExpanded ? "menos" : "mais"}
-            </button>
-          )}
-        </div>
+              {game.description || "Sem descrição disponível."}
+            </p>
+            {game.description && game.description.length > 220 && (
+              <button
+                type="button"
+                aria-expanded={descriptionExpanded}
+                onClick={() => setDescriptionExpanded((value) => !value)}
+                className="hit mt-1 text-subhead font-medium text-accent-text"
+              >
+                {descriptionExpanded ? "menos" : "mais"}
+              </button>
+            )}
+          </div>
 
-        <div className="mt-6 space-y-6">
-          {clubVote}
-          {!isPreview ? (
-            <>
-              <Segmented
-                label="Seções do jogo"
-                value={activeTab}
-                onChange={setActiveTab}
-                options={tabs}
-                className="flex w-full"
-              />
-              <div className="min-h-[40dvh]">
-                {activeTab === "overview" && overviewContent}
-                {activeTab === "progress" && <ProgressList game={game} />}
-                {activeTab === "notes" && <NotesChat game={game} />}
-              </div>
-            </>
-          ) : (
-            overviewContent
-          )}
+          <div className="mt-6 space-y-6">
+            {clubVote}
+            {!isPreview ? (
+              <>
+                <Segmented
+                  label="Seções do jogo"
+                  value={activeTab}
+                  onChange={setActiveTab}
+                  options={tabs}
+                  className="flex w-full"
+                />
+                <div className="min-h-[40dvh]">
+                  {activeTab === "overview" && overviewContent}
+                  {activeTab === "progress" && <ProgressList game={game} />}
+                  {activeTab === "notes" && <NotesChat game={game} />}
+                </div>
+              </>
+            ) : (
+              overviewContent
+            )}
+          </div>
         </div>
       </div>
       {!isPreview && <ClubGameAdminDialog game={game} variant="none" />}
-      {!isPreview && <LogGameSheet open={logOpen} onOpenChange={setLogOpen} game={diaryGame} />}
+      {!isPreview && (
+        <LogGameSheet
+          open={logOpen}
+          onOpenChange={setLogOpen}
+          game={diaryGame}
+        />
+      )}
       <VoteReasonDialog
         open={reasonOpen}
         initialReason={people.myReason}
