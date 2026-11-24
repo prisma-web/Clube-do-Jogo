@@ -13,12 +13,10 @@
   --accent-solid: color-mix(in oklab, var(--accent) 86%, var(--bg));
   --accent-hover: color-mix(in oklab, var(--accent) 94%, var(--bg));
 }
-/* Neon: o acento ganha um brilho discreto nos controles preenchidos. */
+/* Neon: o acento ganha um brilho discreto nos controles preenchidos, curto o bastante para não velar o que está
+   ao lado (o halo fica a ~10 px do botão). */
 :root:is(:not([data-theme]), [data-theme='original']) .ui-button-filled {
-  box-shadow: 0 6px 22px -6px color-mix(in srgb, var(--accent) 70%, transparent), inset 0 0.5px 0 rgb(255 255 255 / 0.25);
-}
-:root[data-theme='original'] main :where(article, .game-list-card) {
-  backdrop-filter: blur(3px);
+  box-shadow: 0 4px 14px -5px color-mix(in srgb, var(--accent) 55%, transparent), inset 0 0.5px 0 rgb(255 255 255 / 0.25);
 }
 
 /* Herói do ciclo: vidro de vitrine com halo violeta, como o letreiro do clube. */
@@ -31,8 +29,9 @@
 :root:is(:not([data-theme]), [data-theme='original']) .cycle-hero-shade {
   background:
     radial-gradient(70% 55% at 85% 0%, color-mix(in srgb, var(--accent-2) 16%, transparent), transparent 70%),
-    radial-gradient(120% 85% at 50% 12%, transparent 0%, color-mix(in srgb, var(--bg-2) 40%, transparent) 52%, color-mix(in srgb, var(--bg-2) 92%, transparent) 100%),
-    linear-gradient(90deg, color-mix(in srgb, var(--bg-2) 35%, transparent), transparent 35% 65%, color-mix(in srgb, var(--bg-2) 35%, transparent));
+    radial-gradient(120% 85% at 50% 12%, transparent 0%, color-mix(in srgb, var(--bg-2) 30%, transparent) 50%, color-mix(in srgb, var(--bg-2) 88%, transparent) 100%),
+    linear-gradient(90deg, color-mix(in srgb, var(--bg-2) 30%, transparent), transparent 35% 65%, color-mix(in srgb, var(--bg-2) 30%, transparent)),
+    color-mix(in srgb, var(--bg-2) 46%, transparent);
 }
 :root:is(:not([data-theme]), [data-theme='original']) .cycle-hero-cover {
   box-shadow: 0 26px 50px -14px rgb(0 0 0 / 75%), 0 0 0 1px rgb(196 181 253 / 22%), 0 0 42px -8px color-mix(in srgb, var(--accent) 60%, transparent);

@@ -25,7 +25,9 @@
 
 /* Herói do ciclo (components/club/cycle-hero.tsx): a capa desfocada ocupa o cartão, selo dourado com coroa,
    capa grande e título grande. A tinta é sempre a do tema (`--label`): o véu puxa a capa para o fundo do
-   cartão, escuro nos temas escuros e papel nos claros. Cada tema dá o acabamento em styles/themes. */
+   cartão, escuro nos temas escuros e papel nos claros. O desfoque é curto (a arte continua reconhecível) e o véu
+   é que garante a leitura: uma camada uniforme mais o escurecimento das bordas. Cada tema dá o acabamento em
+   styles/themes. */
 .cycle-hero {
   position: relative;
   isolation: isolate;
@@ -34,13 +36,12 @@
   background: var(--bg-2);
   box-shadow: var(--theme-shadow, 0 20px 60px rgb(0 0 0 / 28%)), inset 0 0 0 0.5px var(--separator);
 }
-.cycle-hero-backdrop { position: absolute; inset: -12%; z-index: -2; pointer-events: none; }
+.cycle-hero-backdrop { position: absolute; inset: -6%; z-index: -2; pointer-events: none; }
 .cycle-hero-backdrop img {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  filter: blur(22px) saturate(1.5) brightness(0.62);
-  transform: scale(1.08);
+  filter: blur(10px) saturate(1.35) brightness(0.5);
 }
 .cycle-hero-shade {
   position: absolute;
@@ -48,8 +49,9 @@
   z-index: -1;
   pointer-events: none;
   background:
-    radial-gradient(120% 85% at 50% 12%, transparent 0%, color-mix(in srgb, var(--bg-2) 38%, transparent) 52%, color-mix(in srgb, var(--bg-2) 90%, transparent) 100%),
-    linear-gradient(90deg, color-mix(in srgb, var(--bg-2) 35%, transparent), transparent 35% 65%, color-mix(in srgb, var(--bg-2) 35%, transparent));
+    radial-gradient(120% 85% at 50% 12%, transparent 0%, color-mix(in srgb, var(--bg-2) 30%, transparent) 50%, color-mix(in srgb, var(--bg-2) 86%, transparent) 100%),
+    linear-gradient(90deg, color-mix(in srgb, var(--bg-2) 30%, transparent), transparent 35% 65%, color-mix(in srgb, var(--bg-2) 30%, transparent)),
+    color-mix(in srgb, var(--bg-2) 46%, transparent);
 }
 .cycle-hero-chip {
   position: relative;
@@ -72,9 +74,12 @@
 .cycle-hero-cover {
   border-radius: calc(var(--r-card) - 4px);
   box-shadow: 0 26px 50px -14px rgb(0 0 0 / 72%), 0 0 0 1px color-mix(in srgb, var(--label) 16%, transparent);
-  transition: transform 300ms var(--ease-smooth, ease);
 }
-.cycle-hero-cover-link:hover .cycle-hero-cover { transform: translateY(-4px); }
+/* A capa não se move: no toque o hover "grudava" e a capa saltava. Com mouse, só o anel acende. */
+@media (hover: hover) and (pointer: fine) {
+  .cycle-hero-cover { transition: outline-color 160ms ease-out; outline: 2px solid transparent; outline-offset: 3px; }
+  .cycle-hero-cover-link:hover .cycle-hero-cover { outline-color: color-mix(in srgb, var(--accent) 55%, transparent); }
+}
 .cycle-hero-title {
   font-size: clamp(1.875rem, 1.35rem + 2.2vw, 3.25rem);
   font-weight: 800;
@@ -89,7 +94,7 @@
 .cycle-hero-member[data-status='started'] { --ring: var(--teal); }
 .cycle-hero-member[data-status='finished'] { --ring: var(--green); box-shadow: 0 0 0 2px var(--bg-2), 0 0 0 4px var(--ring); }
 .cycle-hero-member[data-status='not_started'] > * { opacity: 0.72; }
-.cycle-hero[data-past] .cycle-hero-backdrop img { filter: blur(22px) saturate(0.9) brightness(0.55); }
+.cycle-hero[data-past] .cycle-hero-backdrop img { filter: blur(10px) saturate(0.9) brightness(0.45); }
 
 /* Visualizador de mídia (galeria ampliada): palco escuro em qualquer tema, como o Fotos do iOS. Os controles
    são claros sobre o palco; não dependem das cores do tema. */

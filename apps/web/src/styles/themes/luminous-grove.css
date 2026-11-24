@@ -123,7 +123,7 @@
 :root[data-theme='luminous-grove'] .cycle-hero {
   box-shadow: 0 0 0 1px rgb(64 201 227 / 22%), 0 26px 70px -24px rgb(64 201 227 / 42%), 0 18px 55px rgb(0 5 13 / 50%);
 }
-:root[data-theme='luminous-grove'] .cycle-hero-backdrop img { filter: blur(24px) saturate(1.2) hue-rotate(-8deg) brightness(0.55); }
+:root[data-theme='luminous-grove'] .cycle-hero-backdrop img { filter: blur(10px) saturate(1.2) hue-rotate(-8deg) brightness(0.45); }
 :root[data-theme='luminous-grove'] .cycle-hero-shade {
   background:
     radial-gradient(2px 2px at 14% 22%, rgb(191 247 255 / 85%), transparent 100%),
@@ -131,7 +131,7 @@
     radial-gradient(1.5px 1.5px at 72% 64%, rgb(201 194 255 / 75%), transparent 100%),
     radial-gradient(1.5px 1.5px at 24% 76%, rgb(191 247 255 / 60%), transparent 100%),
     radial-gradient(60% 50% at 50% 0%, rgb(76 215 240 / 16%), transparent 70%),
-    linear-gradient(180deg, rgb(7 27 48 / 30%), rgb(7 27 48 / 92%));
+    linear-gradient(180deg, rgb(7 27 48 / 52%), rgb(7 27 48 / 94%));
 }
 :root[data-theme='luminous-grove'] .cycle-hero-chip {
   border: 1px solid rgb(183 243 251 / 45%);

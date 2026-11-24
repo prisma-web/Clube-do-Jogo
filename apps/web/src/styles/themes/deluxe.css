@@ -24,17 +24,15 @@
 /* Efeitos do tema: variáveis de material (padrão, luz ambiente, sombra) e os acabamentos próprios dele. */
 :root[data-theme='deluxe'] {
   --theme-shadow: 0 18px 46px rgb(0 0 0 / 42%);
-  --theme-pattern: url('/patterns/deluxe-compass.svg');
-  --theme-pattern-size: 184px 168px;
-  --theme-pattern-opacity: .86;
+  /* Treliça art déco contínua: as diagonais atravessam o ladrilho e se encontram em losangos com estrela de
+     quatro pontas, então o padrão é uma malha só (sem marcas soltas). O ladrilho é usado no tamanho nativo. */
+  --theme-pattern: url('/patterns/deluxe-lattice.svg');
+  --theme-pattern-size: 120px 120px;
+  --theme-pattern-opacity: 1;
   --theme-ambient: linear-gradient(180deg, rgb(197 160 64 / 6%), transparent 22%);
 }
 :root[data-theme='deluxe'] :where(.rounded-\[30px\], .rounded-\[32px\], .rounded-\[28px\]) { border-radius: 14px !important; }
 :root[data-theme='deluxe'] :where(h1, h2) { font-family: Georgia, 'Times New Roman', serif; letter-spacing: .01em; }
-:root[data-theme='deluxe'] main :where(article, section[class*='border']) {
-  background-color: #111310 !important;
-  background-image: linear-gradient(145deg, rgb(255 241 190 / 2.5%), transparent 45%, rgb(0 0 0 / 12%));
-}
 :root[data-theme='deluxe'] main :where(article, section[class*='border']) {
   border-color: rgb(211 181 99 / 18%) !important;
   background: #10120f !important;
@@ -47,21 +45,21 @@
   box-shadow: none;
 }
 :root[data-theme='deluxe'] .game-list-card { background: #11130f !important; }
+/* Filete de ouro no topo do cartão, como a etiqueta de uma caixa de colecionador. */
 :root[data-theme='deluxe'] .game-list-card::before {
   position: absolute;
   top: -1px;
-  left: 56px;
+  left: 18px;
   width: 24px;
   height: 1px;
   background: #d6b866;
   content: '';
   pointer-events: none;
 }
-:root[data-theme='deluxe'] .game-list-card::before { left: 18px; }
 :root[data-theme='deluxe'] :is(.favorite-game-card, .discover-game-card, .platform-card) {
   border-color: rgb(211 181 99 / 22%) !important;
   border-radius: 12px !important;
-  background: linear-gradient(145deg, #151711, #0d0f0c) !important;
+  background: #12140f !important;
   box-shadow: 0 16px 35px rgb(0 0 0 / 38%) !important;
 }
 
@@ -75,11 +73,11 @@
   content: '';
   pointer-events: none;
 }
-:root[data-theme='deluxe'] .cycle-hero-backdrop img { filter: blur(24px) saturate(0.85) sepia(0.25) brightness(0.5); }
+:root[data-theme='deluxe'] .cycle-hero-backdrop img { filter: blur(10px) saturate(0.85) sepia(0.25) brightness(0.42); }
 :root[data-theme='deluxe'] .cycle-hero-chip {
   border: 1px solid rgb(255 236 170 / 55%);
   border-radius: 4px;
-  background: linear-gradient(135deg, #f5e2a0 0%, #d3ad55 38%, #a37b2c 70%, #e2c36f 100%);
+  background: linear-gradient(180deg, #e6c878, #c9a24a);
   color: #171006;
   letter-spacing: 0.2em;
   box-shadow: 0 6px 16px rgb(0 0 0 / 45%), inset 0 1px 0 rgb(255 255 255 / 55%), inset 0 -1px 0 rgb(80 55 10 / 45%);
