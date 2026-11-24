@@ -88,16 +88,16 @@ A aba Clube vira **uma página rolável** do clube ativo. Sem o segmented Iníci
 
 1. **Herói do ciclo** (o destaque do app, com o sabor antigo de volta): capa desfocada ocupando o cartão,
    selo com coroa "Jogo do ciclo · Novembro", capa grande, título grande, "faltam 6 dias", faixa de
-   avatares da turma com o estado de cada um (anel por status), e o seu botão de progresso (status +
+   avatares dos membros com o estado de cada um (anel por status), e o seu botão de progresso (status +
    Registrar). Cada tema dá o seu acabamento ao herói (como o antigo `.game-month-*`).
 2. **Próximo encontro** (como hoje).
 3. **Conversa:** últimas mensagens e um campo "Escrever…" que abre a página da conversa.
 4. **Votação do próximo jogo:** seus votos restantes, top 3, "Votar" → página Votação (ex-Ranking).
-5. **Progresso da turma:** cada membro com status e nota, só leitura (vem do diário de cada um).
+5. **Progresso do clube:** cada membro com status e nota, só leitura (vem do diário de cada um).
 6. **Mais:** Ciclos anteriores, Membros, Convites, Ajustes do clube (lista com chevrons).
 
 Páginas próprias (push, com URL): Conversa, Votação, Encontros, **Ciclos anteriores** (lista) e a página de
-um ciclo (herói daquele ciclo, progresso final da turma, conversa arquivada, anotações compartilhadas).
+um ciclo (herói daquele ciclo, progresso final do clube, conversa arquivada, anotações compartilhadas).
 `/c/<slug>/jogo-do-mes` deixa de ser a tela com abas: sem mês, vai para a página do clube; com mês, para a
 página daquele ciclo.
 

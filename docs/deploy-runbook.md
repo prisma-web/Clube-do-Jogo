@@ -62,6 +62,11 @@ Passos:
     listas e seguidores.
   - `20261128*` (fase 3): notas por critério no registro (`game_logs.rating_details`), projeção do
     diário no progresso do clube (gatilhos) e `game_club_relations`.
+  - `20261129010000_phase4_club_pictures.sql` (fase 4): `club_settings.art` e
+    `picture_updated_at`, tabela `club_pictures` (foto do clube como data URL, escrita só por
+    `set_club_picture`) e `my_club_cards()` para a tela Clubes. Aditiva, sem backfill. **Aplique antes
+    de publicar o web desta fase:** a lista de clubes lê `club_settings(art, picture_updated_at)` e falha
+    inteira sem essas colunas.
 - [ ] Leia cada migração pendente procurando `DROP`, `TRUNCATE`, `DELETE`, `ALTER ... TYPE` e
       `SET NOT NULL`. Todas foram escritas para ser aditivas e idempotentes, com backfill para o
       clube legado `00000000-0000-4000-8000-000000000001`, que recebe todos os dados anteriores ao
@@ -173,6 +178,9 @@ produção segue com o catálogo atual.
 - [ ] Votar, comentar, reagir, criar um convite com código e entrar com outro usuário.
 - [ ] Criar um encontro, sugerir datas, decidir e responder o RSVP. As notificações aparecem em
       Atividade e chegam por push.
+- [ ] Clubes: a tela `/clubes` mostra cada clube num cartão com a arte; nos ajustes de um clube (admin),
+      "Enviar foto" troca o banner e "Remover foto" volta para a arte. Não há bucket do Storage a criar:
+      a foto fica no banco (`club_pictures`).
 - [ ] `/api/health` responde, e os logs da Vercel não mostram erros 5xx.
 - [ ] Compare as contagens do passo 1.
 

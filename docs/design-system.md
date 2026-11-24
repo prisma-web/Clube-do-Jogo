@@ -109,10 +109,33 @@ o botão "Fechar…" deles (ex.: votação rápida).
 | Pasta | O que tem |
 |---|---|
 | `components/diary` | diário pessoal: `LogGameSheet` (registrar), `GameStatusMenu` (status do jogo), `FollowButton`, `ProfileDiarySections`, listas, favoritos e atividade de amigos. Tudo dentro de `PersonalScope` (cache da conta, não do clube); escritas em `useDiaryActions()`. |
-| `components/club` | `ClubMark` (monograma), `JoinClubSheet`, `CreateClubSheet`, `useOpenNewClub`, convite (`InviteSheet`, `InvitePreview`). |
+| `components/club` | `ClubMark` (ladrilho com a foto ou a arte do clube e as iniciais; só nome → monograma no acento), `ClubCover` / `ClubArtwork` / `useClubPicture` (imagem do clube, ver abaixo), `ClubShowcaseCard` (cartão grande da tela Clubes), `ClubPictureSettings` (foto e "Escolher arte" nos ajustes), `JoinClubSheet`, `CreateClubSheet`, `useOpenNewClub`, convite (`InviteSheet`, `InvitePreview`). |
 | `components/meetings` | encontros: `useMeetings`, folhas de criar/editar e as peças (`DateTile`, `RsvpButtons`, pílulas de estado). |
 | `components/conversation` | conversa do clube, do ciclo e do encontro: `Conversation`, `MessageBubble`, `Composer`, `useThread`. |
 | `components/notifications` | central de notificações da aba Atividade. |
+
+### Imagem do clube
+
+- Cada clube tem uma **foto** (enviada por admin nos ajustes; `club_pictures`, data URL reencodada como
+  as imagens das anotações, até 1280 px) ou, sem foto, uma das **10 artes** originais de
+  `components/club/club-art.tsx` (SVG inline, sem filtros nem imagens, motivo no centro para recortes
+  quadrados). A arte é a escolhida por um admin (`club_settings.art`) ou, sem escolha, sorteada pelo id do
+  clube: a mesma para todos os membros. `clubArt(club)` e `hasClubPicture(club)` (`lib/club-art.ts`) dizem
+  qual mostrar; o `Club` do `useClub()` já traz `art` e `pictureVersion`.
+- A foto é baixada uma vez por clube e versão (`useClubPicture`, cache do módulo); a arte aparece enquanto
+  ela carrega.
+- As artes e as fotos têm cores próprias, como uma imagem: **texto sobre elas é branco sobre véu escuro em
+  todos os temas** (gradiente preto embaixo, pílulas `bg-black/45`). Fora disso, nada de cor literal.
+- Tela Clubes: um cartão grande por clube (banner com papel, nome, membros e avatares; jogo do ciclo com
+  "faltam N dias" e "1 zerou · 5 jogando"; engrenagem no canto para os ajustes), dados de
+  `my_club_cards()` num pedido só. A tela continua existindo com um clube só: é onde ficam "Entrar com
+  código" e "Criar clube" (o "+" da sidebar leva para lá) e é o destino depois de entrar.
+- Em outras superfícies a imagem é discreta: `ClubMark` (seletor de clubes, sidebar).
+
+### Palavras
+
+- O grupo é o **clube**; as pessoas são **membros** ou **jogadores**. Não usar "turma" (infantiliza).
+  Ex.: "Progresso do clube", âncora `#progresso`.
 
 ## Shell e navegação
 
@@ -139,6 +162,10 @@ o botão "Fechar…" deles (ex.: votação rápida).
   voltar usam `useUrlDialog` (`?modal=`). Links para fora de um diálogo navegam com push normal: a entrada
   anterior guarda o `?modal=` e o diálogo reabre. O "‹ Voltar" do app (`useAppBack`) só volta no histórico em
   entradas alcançadas dentro do app; na entrada em que o app abriu, vai para a rota de reserva.
+- **Links para uma seção da mesma página** usam `SectionLink` (`components/section-link.tsx`) ou
+  `scrollToSection(id)`: rolam suavemente (pulo direto com Reduzir movimento), funcionam de novo depois de a
+  pessoa rolar para longe (o hash não mudar não impede), trocam o hash sem empilhar histórico e param abaixo
+  da barra do topo pelo `scroll-margin-top` da seção (`scroll-mt-24`). Pelo teclado o foco vai para a seção.
 - O último clube usado é lembrado (`useLastClub`). Trocar de clube é navegação no cliente; o `ClubProvider`
   continua montado. Badges: `useNotificationBadges` (RPC `unread_notification_count()` + `user_notifications`;
   falha em silêncio se não existirem).
