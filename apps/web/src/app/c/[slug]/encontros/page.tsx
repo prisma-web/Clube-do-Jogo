@@ -105,11 +105,7 @@ export default function MeetingsPage() {
             <EmptyState
               icon={<CalendarDays />}
               title="Nenhum encontro ainda"
-              message={
-                isAdmin
-                  ? "Crie um encontro e deixe o clube sugerir datas e lugares."
-                  : "Proponha um encontro: um administrador aprova e o clube vota nas datas."
-              }
+              message={isAdmin ? undefined : "Um administrador aprova a proposta e o clube vota nas datas."}
               action={
                 <Button onClick={() => setCreateOpen(true)}>{isAdmin ? "Novo encontro" : "Propor encontro"}</Button>
               }

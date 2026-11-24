@@ -43,7 +43,6 @@ export default function Recovery() {
   return (
     <AuthFrame
       title="Recuperar senha"
-      subtitle="Enviamos um link para você criar uma senha nova."
       footer={
         <ButtonLink href="/entrar" variant="plain">
           Voltar para entrar

@@ -113,7 +113,6 @@ function DiaryTab({ onLog }: { onLog: () => void }) {
           <EmptyState
             icon={<NotebookPen />}
             title="Seu diário está vazio"
-            message="Registre o que você jogou: a data, uma nota, se curtiu e, se quiser, uma resenha."
             action={
               <Button onClick={onLog}>
                 <Plus aria-hidden />
@@ -347,7 +346,6 @@ function ListsTab() {
           <EmptyState
             icon={<LayoutList />}
             title="Nenhuma lista ainda"
-            message="Junte jogos por tema: os melhores do ano, o que jogar no fim de semana, um top 10 ranqueado."
             action={
               <Button onClick={() => setCreating(true)}>
                 <Plus aria-hidden />
@@ -394,7 +392,6 @@ function FavoritesTab() {
             </Button>
           }
         />
-        <p className="mt-0.5 text-subhead text-label-2">Os quatro jogos de destaque, na ordem que você escolher.</p>
         <ul className="mt-3 grid grid-cols-4 gap-2 sm:gap-3">
           {Array.from({ length: FAVORITE_SLOTS }).map((_, index) => {
             const entry = highlights[index];
@@ -461,7 +458,7 @@ function FavoritesTab() {
               ))}
             </PosterGrid>
           ) : (
-            <EmptyState compact icon={<Heart />} title="Sem outros favoritos" message="Marque com ♥ os jogos que você mais gosta, quantos quiser." />
+            <EmptyState compact icon={<Heart />} title="Sem outros favoritos" message="Marque com ♥ os jogos que você mais gosta." />
           )}
         </div>
       </section>

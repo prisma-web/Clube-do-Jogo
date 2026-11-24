@@ -83,7 +83,7 @@ export default function Shop() {
       <PageHeader
         back={`/c/${club.slug}/configuracoes`}
         title="Loja do clube"
-        subtitle={`Um presente para ${club.name}. O que você compra fica no clube, mesmo se você sair.`}
+        subtitle={`O que você compra fica em ${club.name}, mesmo se você sair.`}
       />
       <ClubPlanPanel />
       {!enabled && (

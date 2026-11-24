@@ -57,7 +57,7 @@ export const PlatformsSheet = personal(function PlatformsSheet({ open, onOpenCha
   }
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange} title="Meus consoles" description="Onde você joga">
+    <Sheet open={open} onOpenChange={onOpenChange} title="Meus consoles">
       <div className="space-y-4">
         <SearchField value={filter} onValueChange={setFilter} label="Filtrar consoles" placeholder="Filtrar" />
         <ul className="card min-h-[22rem] divide-y divide-separator overflow-hidden">

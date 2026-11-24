@@ -59,7 +59,7 @@ function ClubsPage() {
 
   return (
     <Page width="sm">
-      <PageHeader title="Clubes" subtitle="Jogue com grupos diferentes. Sua biblioteca continua sendo sua." />
+      <PageHeader title="Clubes" />
 
       <section aria-label="Seus clubes" className="min-h-[7.5rem]">
         {loadError && !clubs.length ? (

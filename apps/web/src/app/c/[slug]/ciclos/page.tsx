@@ -40,7 +40,7 @@ export default function PastCyclesPage() {
         <EmptyState
           icon={<History />}
           title="Nenhum ciclo encerrado"
-          message="Quando o ciclo atual terminar, ele fica guardado aqui: o jogo, o progresso final da turma, a conversa e as suas anotações."
+          message="Cada ciclo encerrado fica aqui, com o jogo, a conversa e as suas anotações."
         />
       )}
     </Page>

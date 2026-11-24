@@ -240,11 +240,7 @@ export const FriendActivity = personal(function FriendActivity() {
           compact
           icon={following ? <UsersRound /> : <UserRoundPlus />}
           title={following ? "Nada novo por enquanto" : "Siga pessoas para ver o que elas jogam"}
-          message={
-            following
-              ? "Quando quem você segue registrar um jogo ou criar uma lista, aparece aqui."
-              : "Seguir é de mão única, como no Letterboxd: registros, notas, resenhas e listas de quem você segue aparecem aqui."
-          }
+          message={following ? undefined : "Registros, resenhas e listas de quem você segue aparecem aqui."}
         />
       )}
     </div>

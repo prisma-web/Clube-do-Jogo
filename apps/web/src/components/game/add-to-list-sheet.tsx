@@ -84,7 +84,6 @@ export const AddToListSheet = personal(function AddToListSheet({
                 compact
                 icon={<ListPlus />}
                 title="Você ainda não tem listas"
-                message="Crie uma para juntar jogos por tema, ranking ou o que quiser."
               />
             ) : (
               <ListSection title="Suas listas">

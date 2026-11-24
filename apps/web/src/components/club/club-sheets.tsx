@@ -238,7 +238,6 @@ export function CreateClubSheet({ open, onOpenChange }: { open: boolean; onOpenC
       open={open}
       onOpenChange={onOpenChange}
       title="Criar clube"
-      description="Você vira o dono e convida quem quiser."
     >
       <form onSubmit={create} className="space-y-5 pt-1">
         <TextField

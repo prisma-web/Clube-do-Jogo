@@ -113,7 +113,6 @@ export default function InvitesPage() {
     <Page>
       <PageHeader
         title="Convites"
-        subtitle="Um link ou um código curto para entrar no clube."
         back={base}
         backLabel={club!.name}
         trailing={create}
@@ -132,11 +131,6 @@ export default function InvitesPage() {
             <EmptyState
               icon={<UserPlus />}
               title="Nenhum convite ativo"
-              message={
-                isAdmin
-                  ? "Crie um convite e mande o link ou o código para quem você quer no clube."
-                  : "Os convites que você criar aparecem aqui."
-              }
               action={canInvite ? <Button onClick={() => setCreateOpen(true)}>Criar convite</Button> : undefined}
             />
           }

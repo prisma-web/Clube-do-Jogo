@@ -335,7 +335,6 @@ export function QuickVotingDeck() {
             <h2 id="quick-voting-title" className="text-headline text-label">
               Votação rápida
             </h2>
-            <p className="text-subhead text-label-2">Qual jogo você quer no clube?</p>
           </div>
           <IconButton label="Fechar votação rápida" size="sm" onClick={close}>
             <X />

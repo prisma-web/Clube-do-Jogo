@@ -56,7 +56,7 @@ function Editor({ initial, others, onSave }: { initial: DiaryGame[]; others: Dia
 
   return (
     <div className="space-y-4">
-      <p className="px-1 text-subhead text-label-2">Os quatro jogos que aparecem no topo do seu perfil, na ordem que você escolher.</p>
+      <p className="px-1 text-subhead text-label-2">Aparecem no topo do seu perfil, nesta ordem.</p>
       <ol className="card divide-y divide-separator overflow-hidden">
         {Array.from({ length: FAVORITE_SLOTS }).map((_, index) => {
           const game = draft[index];

@@ -254,14 +254,6 @@ export function AuthScreen({ loading = false }: { loading?: boolean }) {
           <span className="hidden min-[900px]:inline">{signup ? "Crie sua conta" : "Boas-vindas de volta"}</span>
         </>
       }
-      subtitle={
-        <>
-          <span className="min-[900px]:hidden">Um jogo por ciclo. Muitas histórias para compartilhar.</span>
-          <span className="hidden min-[900px]:inline">
-            {signup ? "Para votar, registrar jogos e participar dos clubes." : "Entre para continuar de onde parou."}
-          </span>
-        </>
-      }
       footer={
         <p className="text-footnote text-label-3">
           Ao continuar você aceita os{" "}

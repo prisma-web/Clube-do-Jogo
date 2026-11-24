@@ -215,7 +215,6 @@ export const ProfileDiarySections = personal(function ProfileDiarySections({ pro
                   compact
                   icon={<BookOpen />}
                   title={mine ? "Seu diário está vazio" : "Nenhum registro por aqui"}
-                  message={mine ? "Registre o que você jogou para montar seu diário." : "Esta pessoa ainda não tem registros que você possa ver."}
                   action={
                     mine && (
                       <ButtonLink href="/diario" variant="tinted" size="sm">
@@ -259,7 +258,6 @@ export const ProfileDiarySections = personal(function ProfileDiarySections({ pro
                 <EmptyState
                   compact
                   title="Nenhuma lista ainda"
-                  message="Junte jogos por tema, ranqueados ou não."
                   action={
                     <ButtonLink href="/diario?aba=listas" variant="tinted" size="sm">
                       Criar uma lista

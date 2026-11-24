@@ -35,7 +35,7 @@ function Showcase() {
         <BrandMark className="size-10 rounded-[calc(var(--r-control)-1px)]" />
         <span className="font-display text-title3 text-label">Clube do Jogo</span>
       </div>
-      <div className="max-w-md">
+      <div className="my-auto max-w-md">
         <p className="font-display text-[2.75rem] font-bold leading-[1.05] tracking-[var(--display-tracking)] text-label">
           Um jogo por ciclo.
           <br />
@@ -55,7 +55,6 @@ function Showcase() {
           ))}
         </ul>
       </div>
-      <p className="text-footnote text-label-3">Feito para grupos de amigos que jogam juntos.</p>
     </aside>
   );
 }

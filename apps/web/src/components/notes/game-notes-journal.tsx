@@ -243,7 +243,7 @@ function Journal({ gameId }: { gameId: string }) {
             <EmptyState
               icon={<NotebookPen />}
               title={game ? `Seu diário de ${game.title}` : "Seu diário deste jogo"}
-              message="Teorias, pistas, momentos marcantes e capturas de tela, conforme você joga. Só você vê; nada aqui pertence a um clube."
+              message="Só você vê estas anotações; elas não vão para nenhum clube."
             />
           )}
         </DelayedSkeleton>
