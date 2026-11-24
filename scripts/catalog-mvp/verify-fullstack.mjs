@@ -85,57 +85,24 @@ try {
     timeout: 90000,
   });
   await page.getByRole("heading", { name: "Pong", exact: true }).waitFor();
-  const add = page.getByRole("button", {
-    name: "Adicionar a Meus Jogos",
-    exact: true,
-  });
-  if (await add.count()) await add.click();
-  await page
-    .getByRole("button", { name: "Opções de Meus Jogos", exact: true })
-    .waitFor();
+  // Personal status from the game page (phase 3: catalog first). "Quero jogar" is the backlog.
+  const status = page.getByRole("button", { name: /^(Definir status do jogo|Status: .*)/ });
+  await status.waitFor();
+  if ((await status.getAttribute("aria-label")) !== "Status: Quero jogar. Alterar") {
+    await status.click();
+    await page.getByRole("menuitem", { name: "Quero jogar" }).click();
+  }
   await page.reload({ waitUntil: "networkidle" });
-  await page
-    .getByRole("button", { name: "Opções de Meus Jogos", exact: true })
-    .waitFor();
+  await page.getByRole("button", { name: "Status: Quero jogar. Alterar", exact: true }).waitFor();
   await page.screenshot({ path: out + "/fullstack-game-desktop.png" });
+  // The club address of a game leads to the one game page.
   await page.goto(base + "/c/catalogo-local/jogos/" + game.id, {
     waitUntil: "networkidle",
     timeout: 90000,
   });
-  const vote = page.locator('.preference-picker [data-choice="would_play"]');
-  await vote.waitFor();
-  if (await vote.isDisabled()) {
-    await page
-      .getByRole("button", { name: "Gerenciar jogo do clube", exact: true })
-      .click();
-    await page.getByRole("button", { name: /Definir jogo do ciclo/ }).click();
-    await page
-      .getByRole("button", { name: /Confirmar/ })
-      .last()
-      .click();
-    await page.getByRole("heading", { name: "Decisão aplicada" }).waitFor();
-    await page.keyboard.press("Escape");
-  }
-  if ((await vote.getAttribute("data-selected")) !== "true") await vote.click();
-  await page.waitForFunction(
-    () =>
-      document
-        .querySelector('.preference-picker [data-choice="would_play"]')
-        ?.getAttribute("data-selected") === "true",
-  );
-  await page.goto(base + "/c/retro-local/jogos/" + game.id, {
-    waitUntil: "networkidle",
-  });
-  await page
-    .getByRole("button", { name: "Opções de Meus Jogos", exact: true })
-    .waitFor();
-  assert.equal(
-    await page
-      .locator('.preference-picker [data-choice="would_play"]')
-      .getAttribute("data-selected"),
-    "false",
-    "votes belong to one club, backlog is personal",
-  );
+  await page.waitForURL(base + "/jogos/" + game.id);
+  await page.getByRole("heading", { name: "Pong", exact: true }).waitFor();
+  assert.equal(await page.getByRole("tab").count(), 0, "no tabs on the game page");
   await page.goto(base + "/seus-jogos", { waitUntil: "networkidle" });
   await page.getByText("Pong", { exact: true }).first().waitFor();
   for (const width of [375, 320]) {
@@ -164,14 +131,6 @@ try {
       ["catalogo@local.test", game.id],
     );
     assert.equal(rows.rowCount, 1, "backlog persisted in local PostgreSQL");
-    const votes = await db.query(
-      "SELECT c.slug FROM votes v JOIN clubs c ON c.id=v.club_id JOIN auth.users u ON u.id=v.user_id WHERE u.email=$1 AND v.game_id=$2",
-      ["catalogo@local.test", game.id],
-    );
-    assert.deepEqual(
-      votes.rows.map((r) => r.slug),
-      ["catalogo-local"],
-    );
   } finally {
     await db.end();
   }
@@ -182,7 +141,7 @@ try {
       fullstack: "passed",
       directDetail: true,
       personalBacklog: "postgres",
-      clubVoteIsolation: true,
+      clubRouteRedirect: true,
       responsive: [375, 320],
       errors,
     }),

@@ -88,13 +88,16 @@ test("two clubs, invitation through login and personal backlog without IGDB", as
   }
   const { data: club } = await admin
     .from("clubs")
-    .select("id")
+    .select("id, name")
     .eq("slug", slugs[0])
     .single();
+  // The game page belongs to no club: the club address redirects, and "⋯" lists the clubs the
+  // person administers.
   await page.goto(`/c/${slugs[0]}/jogos/${game.id}`);
+  await expect(page).toHaveURL(new RegExp(`/jogos/${game.id}$`));
   await page.getByRole("button", { name: "Mais ações", exact: true }).click();
   await page
-    .getByRole("menuitem", { name: "Gerenciar jogo do clube", exact: true })
+    .getByRole("menuitem", { name: club!.name, exact: true })
     .click();
   await page.getByRole("button", { name: /Definir jogo do ciclo/ }).click();
   await page.getByRole("button", { name: "Confirmar", exact: true }).click();
