@@ -1,10 +1,11 @@
 import { View, type StyleProp, type ViewStyle } from 'react-native';
 
 /**
- * A vertical fade into `color`, drawn as thin bands (the app has no gradient module, and adding a native
- * one would need a new build). `from` and `to` are the opacities at the top and the bottom.
+ * A vertical fade into `color` (the app has no gradient module, and adding a native one would need a new
+ * build). Each step is a layer from its own top down to the bottom, so the layers never leave gaps or
+ * overlapping seams; their opacities are chosen so the stack reaches the eased target at every step.
  */
-export function Fade({ color, height, from = 0, to = 1, steps = 14, style }: {
+export function Fade({ color, height, from = 0, to = 1, steps = 16, style }: {
   color: string;
   height: number;
   from?: number;
@@ -13,14 +14,22 @@ export function Fade({ color, height, from = 0, to = 1, steps = 14, style }: {
   style?: StyleProp<ViewStyle>;
 }) {
   const band = height / steps;
+  // Ease in: the fade gathers near the bottom, and the last fifth is fully covered.
+  const target = (index: number) => {
+    const t = (index + 1) / steps;
+    return Math.max(0, Math.min(0.999, from + (to - from) * Math.min(1, t * t * 1.4)));
+  };
   return (
     <View pointerEvents="none" style={[{ position: 'absolute', left: 0, right: 0, bottom: 0, height }, style]}>
       {Array.from({ length: steps }, (_, index) => {
-        const t = (index + 0.5) / steps;
-        // Ease in: the fade gathers near the bottom, like a CSS gradient with a soft start;
-        // the last fifth is fully covered, so the band ends seamlessly in the colour.
-        const opacity = from + (to - from) * Math.min(1, t * t * 1.4);
-        return <View key={index} style={{ position: 'absolute', left: 0, right: 0, top: index * band, height: band + 0.5, backgroundColor: color, opacity }} />;
+        const previous = index ? target(index - 1) : 0;
+        const opacity = 1 - (1 - target(index)) / (1 - previous);
+        return (
+          <View
+            key={index}
+            style={{ position: 'absolute', left: 0, right: 0, bottom: 0, top: Math.round(index * band), backgroundColor: color, opacity }}
+          />
+        );
       })}
     </View>
   );

@@ -43,9 +43,11 @@ function dayLabel(value: string) {
  * Status after the session, half stars, ♥, review, optional per-criterion stars, date, platform, replay and
  * visibility. The club progress is a projection of this in the database, not a second form.
  */
-export function LogGameSheet({ visible, game, entry, onClose, onSaved }: {
+export function LogGameSheet({ visible, game, entry, formKey, onClose, onSaved }: {
   visible: boolean;
   game: DiaryGame | null;
+  /** Changes on every opening, so each one starts a fresh form. */
+  formKey?: number;
   /** The log being edited; a new session when absent. */
   entry?: GameLog | null;
   onClose: () => void;
@@ -53,7 +55,7 @@ export function LogGameSheet({ visible, game, entry, onClose, onSaved }: {
 }) {
   return (
     <Sheet visible={visible && Boolean(game)} title={entry ? 'Editar registro' : 'Registrar'} onClose={onClose} avoidKeyboard>
-      {game ? <LogForm key={`${game.id}:${entry?.id ?? 'new'}`} game={game} entry={entry} onDone={() => { onSaved?.(); onClose(); }} /> : null}
+      {game ? <LogForm key={`${game.id}:${entry?.id ?? 'new'}:${formKey ?? 0}`} game={game} entry={entry} onDone={() => { onSaved?.(); onClose(); }} /> : null}
     </Sheet>
   );
 }

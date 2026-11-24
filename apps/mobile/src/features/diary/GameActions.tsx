@@ -31,7 +31,7 @@ interface GameActions {
 const GameActionsContext = createContext<GameActions | null>(null);
 
 type Layer =
-  | { kind: 'log'; game: DiaryGame; entry?: GameLog | null }
+  | { kind: 'log'; game: DiaryGame; entry?: GameLog | null; opened: number }
   | { kind: 'status'; game: DiaryGame }
   | { kind: 'list'; game: DiaryGame }
   | { kind: 'menu'; game: DiaryGame };
@@ -60,7 +60,7 @@ export function GameActionsProvider({ children }: { children: ReactNode }) {
     switching.current = setTimeout(() => setLayer(next), 320);
   }, [setLayer]);
   const value = useMemo<GameActions>(() => ({
-    openLog: (game, entry) => open({ kind: 'log', game, entry }),
+    openLog: (game, entry) => open({ kind: 'log', game, entry, opened: Date.now() }),
     openStatus: game => open({ kind: 'status', game }),
     openList: game => open({ kind: 'list', game }),
     openMenu: game => {
@@ -69,13 +69,18 @@ export function GameActionsProvider({ children }: { children: ReactNode }) {
     },
   }), [open]);
 
+  // The form stays on screen while its sheet slides away.
+  const lastLog = useRef<Extract<Layer, { kind: 'log' }> | null>(null);
+  if (layer?.kind === 'log') lastLog.current = layer;
+
   return (
     <GameActionsContext.Provider value={value}>
       {children}
       <LogGameSheet
         visible={layer?.kind === 'log'}
-        game={layer?.kind === 'log' ? layer.game : null}
-        entry={layer?.kind === 'log' ? layer.entry : null}
+        game={lastLog.current?.game ?? null}
+        entry={lastLog.current?.entry ?? null}
+        formKey={lastLog.current?.opened}
         onClose={close}
       />
       {layer?.kind === 'status' ? <StatusSheet game={layer.game} onClose={close} /> : null}
