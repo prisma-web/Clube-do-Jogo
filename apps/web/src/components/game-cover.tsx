@@ -1,5 +1,34 @@
 "use client";
 import { useState, type ImgHTMLAttributes } from "react";
+import {
+  MAX_EDITIONS,
+  MIN_EDITIONS,
+  editionCoverUrls,
+  parseLocalCover,
+  shouldContain,
+} from "@/lib/catalog-cover";
+import { GameCoverPack } from "./game-cover-pack";
+
+export type GameCoverEdition = { title: string; cover: string };
+
+type GameCoverProps = ImgHTMLAttributes<HTMLImageElement> & {
+  /**
+   * Edition covers of a paired release (two to five). Optional: local catalog covers
+   * already announce their editions in the URL, so plain `src` usages need nothing new.
+   */
+  editions?: readonly GameCoverEdition[] | null;
+};
+type Source = ImgHTMLAttributes<HTMLImageElement>["src"];
+
+/**
+ * A game's cover in whatever frame the caller sizes with `className`.
+ *
+ * - Portrait art fills the frame as before.
+ * - Landscape or square art is shown whole over an enlarged, blurred, darkened copy of
+ *   itself with a soft vignette, so the logo is never cropped.
+ * - A paired release ("Ruby and Sapphire") is a pack of slanted edition covers.
+ * - No source, or a failed download, shows the titled placeholder.
+ */
 export function GameCover({
   src,
   alt,
@@ -7,17 +36,42 @@ export function GameCover({
   onLoad,
   onError,
   style,
+  editions,
   ...props
-}: ImgHTMLAttributes<HTMLImageElement>) {
-  const [failedSource, setFailedSource] =
-    useState<ImgHTMLAttributes<HTMLImageElement>["src"]>();
-  const [landscapeSource, setLandscapeSource] =
-    useState<ImgHTMLAttributes<HTMLImageElement>["src"]>();
+}: GameCoverProps) {
+  const [failedSource, setFailedSource] = useState<Source>();
+  const [containedSource, setContainedSource] = useState<Source>();
+  const [failedPack, setFailedPack] = useState<string>();
   const title = (alt || "Jogo").replace(/^Capa de /, "");
   const hue = [...title].reduce(
     (sum, c) => (sum * 31 + c.charCodeAt(0)) % 360,
     0,
   );
+  const hints = parseLocalCover(src);
+  const listed = (editions || [])
+    .filter((edition) => edition?.cover && edition?.title)
+    .slice(0, MAX_EDITIONS)
+    .map((edition) => edition.cover);
+  const pack =
+    listed.length >= MIN_EDITIONS
+      ? listed
+      : hints?.editions
+        ? editionCoverUrls(hints)
+        : [];
+  const packKey = pack.join("|");
+  if (pack.length >= MIN_EDITIONS && failedPack !== packKey)
+    return (
+      <GameCoverPack
+        covers={pack}
+        label={alt || `Capas das edições de ${title}`}
+        className={className}
+        style={style}
+        loading={props.loading}
+        decoding={props.decoding}
+        fetchPriority={props.fetchPriority}
+        onFail={() => setFailedPack(packKey)}
+      />
+    );
   if (!src || src === "/game-placeholder.svg" || failedSource === src)
     return (
       <div
@@ -42,27 +96,33 @@ export function GameCover({
         </span>
       </div>
     );
-  return (
+  // A caller that already asks for `object-contain` frames the art itself (game page hero).
+  const callerContains = /(?:^|\s)object-contain(?:\s|$)/.test(className || "");
+  const contained =
+    !callerContains && (hints?.contain || containedSource === src);
+  const measure = (image: HTMLImageElement) => {
+    if (
+      !callerContains &&
+      containedSource !== src &&
+      shouldContain(image.naturalWidth, image.naturalHeight)
+    )
+      setContainedSource(src);
+  };
+  const image = (
     <img
       {...props}
+      // An image the browser finished before hydration never fires onLoad.
+      ref={(node) => {
+        if (node?.complete && node.naturalWidth) measure(node);
+      }}
       src={src}
       alt={alt}
-      className={className}
+      className={contained ? "relative size-full object-contain" : className}
       loading={props.loading || "lazy"}
       decoding={props.decoding || "async"}
-      style={{
-        ...style,
-        ...(landscapeSource === src
-          ? {
-              objectFit: "contain",
-              background: `hsl(${hue} 14% 10%)`,
-            }
-          : {}),
-      }}
+      style={contained ? undefined : style}
       onLoad={(event) => {
-        const image = event.currentTarget;
-        if (image.naturalWidth > image.naturalHeight * 1.1)
-          setLandscapeSource(src);
+        measure(event.currentTarget);
         onLoad?.(event);
       }}
       onError={(event) => {
@@ -70,5 +130,27 @@ export function GameCover({
         onError?.(event);
       }}
     />
+  );
+  if (!contained) return image;
+  return (
+    <div
+      data-cover="contained"
+      className={`relative isolate overflow-hidden bg-zinc-950 ${className || ""}`}
+      style={style}
+    >
+      <img
+        src={src}
+        alt=""
+        aria-hidden="true"
+        loading={props.loading || "lazy"}
+        decoding="async"
+        className="pointer-events-none absolute inset-0 size-full scale-[1.35] object-cover opacity-70 blur-lg saturate-150"
+      />
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgb(0_0_0_/_0.25)_35%,rgb(0_0_0_/_0.7)_100%)]"
+      />
+      {image}
+    </div>
   );
 }

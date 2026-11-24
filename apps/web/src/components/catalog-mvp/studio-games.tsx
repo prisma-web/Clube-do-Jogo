@@ -1,9 +1,11 @@
 import Link from "next/link";
 import styles from "./studio.module.css";
+import { GameCover } from "@/components/game-cover";
 import { readStudio } from "./studio-data";
 import {
   decisionLabels,
   filterGaps,
+  coverShapeLabels,
   filterHref,
   filterRows,
   gapLabels,
@@ -66,6 +68,35 @@ export function filterFields(filters: Filters): FilterField[] {
         ["0", "Sem refino"],
       ],
     },
+    {
+      name: "cover",
+      label: "Orientação da capa",
+      value: filters.cover,
+      options: [
+        ["horizontal", "Capa horizontal"],
+        ["without-vertical", "Sem capa vertical"],
+        ["square", "Capa quadrada"],
+        ["vertical", "Capa vertical"],
+      ],
+    },
+    {
+      name: "trailer",
+      label: "Trailer",
+      value: filters.trailer,
+      options: [["present", "Com trailer"], ["missing", "Sem trailer"]],
+    },
+    {
+      name: "bundle",
+      label: "Edições",
+      value: filters.bundle,
+      options: [["yes", "Pacote de edições"], ["no", "Edição única"]],
+    },
+    {
+      name: "compression",
+      label: "Compressão",
+      value: filters.compression,
+      options: [["compressed", "Capa com registro"], ["pending", "Capa sem registro"]],
+    },
   ];
 }
 
@@ -107,6 +138,25 @@ function Marks({ row }: { row: StudioRow }) {
       <span className={tone(row.hasTrailer)}>
         {row.hasTrailer ? "Trailer" : "Sem trailer"}
       </span>
+      {row.editionCount >= 2 ? (
+        <span className={tone(true)} title="Lançamento em par: uma ficha, uma capa por edição">
+          {row.editionCount} edições
+        </span>
+      ) : (
+        row.hasCover && (
+          <span
+            className={tone(row.coverOrientation === "vertical")}
+            title="Formato da capa guardada"
+          >
+            {coverShapeLabels[row.coverOrientation]}
+          </span>
+        )
+      )}
+      {row.hasCover && !row.compressed && (
+        <span className={tone(false)} title="A passada de mídia ainda não mediu esta capa">
+          Compressão sem registro
+        </span>
+      )}
       <span className={tone(row.year !== null)}>{row.year ?? "Sem ano"}</span>
     </span>
   );
@@ -143,17 +193,9 @@ export async function StudioGames({ filters }: { filters: Filters }) {
           return (
             <div className={styles.row} role="listitem" key={row.id}>
               <Link href={href} aria-hidden tabIndex={-1}>
-                {row.hasCover ? (
-                   
-                  <img
-                    className={styles.thumb}
-                    src={`/api/local-catalog/${row.id}/cover?v=${row.revision}`}
-                    alt=""
-                    width={44}
-                    height={58}
-                    loading="lazy"
-                    decoding="async"
-                  />
+{row.hasCover ? (
+                  // Same component and hints as the app: packs and contained art show here too.
+                  <GameCover className={styles.thumb} src={row.coverSrc} alt="" />
                 ) : (
                   <span className={styles.thumbEmpty} />
                 )}

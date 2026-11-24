@@ -10,7 +10,6 @@ import {
   DECISION_STATUSES,
   hostOf,
   percent,
-  portrait,
   synopsisCoverage,
   type Decision,
   type RawGame,
@@ -322,13 +321,43 @@ export async function dashboardData() {
     runs: decisions.runs,
   };
   const total = rows.length;
-  const coverage = [
+  type CoverageItem = { key: string; label: string; value: number; gap: string; filter?: Record<string, string> };
+  const coverageItems: CoverageItem[] = [
     { key: "cover", label: "Capa", value: count(rows, (r) => r.hasCover), gap: "missing_cover" },
     {
       key: "portrait",
       label: "Capa vertical",
-      value: count(games, (g) => Boolean(g.image_url) && portrait(g.provenance?.cover)),
-      gap: "nonportrait_cover",
+      value: count(rows, (r) => r.coverOrientation === "vertical"),
+      gap: "",
+      filter: { cover: "vertical" },
+    },
+    {
+      key: "bundle",
+      label: "Pacote de edições (lançamento em par)",
+      value: count(rows, (r) => r.editionCount >= 2),
+      gap: "",
+      filter: { bundle: "yes" },
+    },
+    {
+      key: "square",
+      label: "Capa quadrada (caixa original)",
+      value: count(rows, (r) => r.coverOrientation === "square" && r.editionCount < 2),
+      gap: "",
+      filter: { cover: "square" },
+    },
+    {
+      key: "landscape",
+      label: "Capa horizontal",
+      value: count(rows, (r) => r.coverOrientation === "horizontal" && r.editionCount < 2),
+      gap: "",
+      filter: { cover: "horizontal" },
+    },
+    {
+      key: "coverMeasured",
+      label: "Capa medida pela passada de mídia",
+      value: count(rows, (r) => r.compressed),
+      gap: "",
+      filter: { compression: "pending" },
     },
     { key: "synopsis", label: "Sinopse", value: count(rows, (r) => r.language !== "none"), gap: "missing_synopsis" },
     {
@@ -365,7 +394,8 @@ export async function dashboardData() {
       value: count(games, (g) => Boolean(g.provenance?.cover?.license)),
       gap: "",
     },
-  ].map((item) => ({ ...item, percent: percent(item.value, total) }));
+  ];
+  const coverage = coverageItems.map((item) => ({ ...item, percent: percent(item.value, total) }));
   const jobs = tally([...studio.jobs.values()], 8);
   return {
     total,

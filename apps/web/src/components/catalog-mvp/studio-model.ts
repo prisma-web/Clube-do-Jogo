@@ -13,6 +13,44 @@ export type CoverProvenance = {
   license?: string;
   attribution?: string;
   credit?: string;
+  /** Size of the stored WebP (the source size is `width`×`height`). */
+  storedWidth?: number;
+  storedHeight?: number;
+  orientation?: string;
+  bytes?: number;
+  compression?: MediaCompression;
+};
+export type MediaCompression = {
+  format?: string;
+  quality?: number;
+  maxWidth?: number;
+  maxHeight?: number;
+  /** "kept": already within the limits, bytes untouched; "resized": scaled down once. */
+  status?: string;
+  at?: string;
+};
+export type StoredFile = {
+  width?: number;
+  height?: number;
+  bytes?: number;
+  orientation?: string;
+  compression?: MediaCompression;
+};
+/** App-facing edition of a paired release: a title and a local cover URL. */
+export type Edition = { title?: string; cover?: string };
+export type EditionProvenance = {
+  qid?: string;
+  title?: string;
+  url?: string;
+  source?: string;
+  kind?: string;
+  review?: string;
+  archiveTitle?: string;
+  width?: number;
+  height?: number;
+  bytes?: number;
+  sha256?: string;
+  localUrl?: string;
 };
 export type GalleryProvenance = {
   url?: string;
@@ -24,15 +62,22 @@ export type GalleryProvenance = {
   localUrl?: string;
   license?: string;
   reviewer?: { model?: string };
+  compression?: MediaCompression;
 };
 export type TrailerProvenance = {
   url?: string;
   source?: string;
   discoverySource?: string;
   kind?: string;
+  method?: string;
   title?: string;
   channel?: string;
   official?: boolean;
+  score?: number;
+  oembed?: boolean;
+  /** "noembed.com" when youtube.com was unreachable from the collecting machine. */
+  oembedVia?: string;
+  reviewedBy?: string;
   playbackTested?: boolean;
   titleConfirmMethod?: string;
   reviewer?: { model?: string };
@@ -106,6 +151,7 @@ export type RawGame = Json & {
   image_url?: string | null;
   screenshot_urls?: string[];
   trailer_url?: string | null;
+  editions?: Edition[];
   readiness?: string;
   revision?: number;
   priority?: number;
@@ -123,6 +169,13 @@ export type RawGame = Json & {
       attribution?: string;
     };
     mediaRefinement?: { version?: number; at?: string; issues?: string[] };
+    releaseYear?: string;
+    releaseYearDerived?: { year?: number; previous?: number | null; basis?: string; at?: string };
+    editions?: EditionProvenance[];
+    editionsMissing?: string[];
+    /** Stored cover file as measured by optimize-media.mjs (outside the review fingerprint). */
+    coverFile?: StoredFile;
+    galleryFiles?: Record<string, StoredFile>;
     llmRefinement?: LlmApplication;
     llmRefinementHistory?: LlmApplication[];
   };
@@ -270,7 +323,12 @@ export function reviewFingerprint(game: RawGame) {
     title: game.title,
     aliases: game.aliases || [],
     platforms: game.platforms || [],
-    releaseYear: game.release_year,
+    // Same rule as review.mjs reviewedYear: a year derived from rows already on the record.
+    releaseYear:
+      game.provenance?.releaseYearDerived &&
+      game.provenance.releaseYearDerived.year === game.release_year
+        ? (game.provenance.releaseYearDerived.previous ?? null)
+        : game.release_year,
     description: sourceSynopsisText(game),
     cover: game.image_url || null,
     gallery: game.screenshot_urls || [],
@@ -315,6 +373,69 @@ export function synopsisLanguage(text: string | undefined): SynopsisLanguage {
 
 export const portrait = (cover?: CoverProvenance | null) =>
   Number(cover?.height) > Number(cover?.width) * 1.15;
+
+export type CoverShape = "vertical" | "horizontal" | "square" | "unknown" | "missing";
+export const coverShapeLabels: Record<CoverShape, string> = {
+  vertical: "Capa vertical",
+  horizontal: "Capa horizontal",
+  square: "Capa quadrada",
+  unknown: "Capa sem dimensões",
+  missing: "Sem capa",
+};
+/** Shape of the stored cover (15% tolerance either way counts as square). */
+/** Size of the stored cover: the measured file, else what the encoder or the source recorded. */
+export function storedCover(game: RawGame): StoredFile {
+  const cover = game.provenance?.cover, file = game.provenance?.coverFile;
+  return {
+    width: Number(file?.width || cover?.storedWidth || cover?.width) || undefined,
+    height: Number(file?.height || cover?.storedHeight || cover?.height) || undefined,
+    bytes: file?.bytes || cover?.bytes,
+    compression: file?.compression || cover?.compression,
+  };
+}
+export function coverShape(game: RawGame): CoverShape {
+  if (!game.image_url) return "missing";
+  const { width = 0, height = 0 } = storedCover(game);
+  if (!(width > 0 && height > 0)) return "unknown";
+  if (height > width * 1.15) return "vertical";
+  return width > height * 1.15 ? "horizontal" : "square";
+}
+/** Editions the app accepts: local, content-addressed covers of this game, two to five. */
+export function editionList(game: RawGame) {
+  const prefix = `/api/local-catalog/${game.id}/cover?edition=`;
+  const list = (Array.isArray(game.editions) ? game.editions : []).flatMap((edition) => {
+    const title = typeof edition?.title === "string" ? edition.title.trim() : "";
+    const cover = typeof edition?.cover === "string" ? edition.cover : "";
+    const hash = cover.startsWith(prefix) ? cover.slice(prefix.length) : "";
+    return title && /^[a-f0-9]{64}$/.test(hash) ? [{ title, cover, hash }] : [];
+  });
+  return list.length >= 2 ? list.slice(0, 5) : [];
+}
+/** Cover URL with the hints GameCover reads (same rule as file-catalog.ts fileCatalogCoverUrl). */
+export function coverSrc(game: RawGame, version: string | number) {
+  const query = new URLSearchParams({ v: String(version) });
+  const editions = editionList(game).length;
+  const { width = 0, height = 0 } = storedCover(game);
+  if (editions) query.set("editions", String(editions));
+  else if (width > 0 && height > 0 && width / height > 0.82) query.set("fit", "contain");
+  return `/api/local-catalog/${game.id}/cover?${query}`;
+}
+/** Text for a compression record, or the fact that the media pass has not measured the file. */
+export function compressionLabel(compression: MediaCompression | undefined) {
+  if (compression?.format !== "webp") return "sem registro de compressão";
+  const limit = compression.maxHeight
+    ? `${compression.maxWidth ?? "—"}×${compression.maxHeight}`
+    : `${compression.maxWidth ?? "—"} de largura`;
+  const how =
+    compression.status === "kept"
+      ? "já dentro do limite, bytes preservados"
+      : compression.status === "resized"
+        ? "reduzida uma vez"
+        : compression.status === "oversize"
+          ? "acima do limite"
+          : "codificada na coleta";
+  return `WebP · qualidade ${compression.quality ?? "—"} · limite ${limit} · ${how}`;
+}
 
 /** Language of the text the app shows: from `synopses` when present, else the heuristic. */
 export function displayedLanguage(game: RawGame): SynopsisLanguage {
@@ -430,6 +551,12 @@ export type StudioRow = {
   galleryCount: number;
   hasCover: boolean;
   hasTrailer: boolean;
+  coverOrientation: CoverShape;
+  /** Cover URL with layout hints, ready for GameCover. */
+  coverSrc: string;
+  editionCount: number;
+  /** The cover has a compression record (encoded by the worker or measured by the media pass). */
+  compressed: boolean;
   language: SynopsisLanguage;
   /** Status per language in `synopses` ("original" for the collected text), null when absent. */
   synopses: Record<SynopsisLanguageCode, string | null>;
@@ -474,6 +601,10 @@ export function buildRow(
     galleryCount: new Set(strings(game.screenshot_urls)).size,
     hasCover: Boolean(game.image_url),
     hasTrailer: Boolean(game.trailer_url),
+    coverOrientation: coverShape(game),
+    coverSrc: coverSrc(game, Number(game.revision || 0)),
+    editionCount: editionList(game).length,
+    compressed: storedCover(game).compression?.format === "webp",
     language,
     synopses: { "pt-BR": status("pt-BR"), en: status("en") },
     gaps,
@@ -488,6 +619,10 @@ export type StudioFilters = {
   llm: string;
   gap: string;
   media: string;
+  cover: string;
+  trailer: string;
+  bundle: string;
+  compression: string;
   page: number;
 };
 const pick = (value: string | string[] | undefined, allowed?: readonly string[]) => {
@@ -511,6 +646,10 @@ export function parseFilters(
     llm: pick(params.llm, llmFilters),
     gap: pick(params.gap, Object.keys(gapLabels)),
     media: pick(params.media, ["0", "1", "2", "3"]),
+    cover: pick(params.cover, ["vertical", "horizontal", "square", "without-vertical"]),
+    trailer: pick(params.trailer, ["present", "missing"]),
+    bundle: pick(params.bundle, ["yes", "no"]),
+    compression: pick(params.compression, ["compressed", "pending"]),
     page: Number.isInteger(page) && page > 0 ? page : 1,
   };
 }
@@ -522,6 +661,15 @@ export function filterRows(rows: StudioRow[], filters: StudioFilters) {
       return false;
     if (filters.readiness && row.readiness !== filters.readiness) return false;
     if (filters.media && row.mediaVersion !== Number(filters.media)) return false;
+    if (["vertical", "horizontal", "square"].includes(filters.cover) && row.coverOrientation !== filters.cover) return false;
+    // A paired release shows its edition covers; it is not waiting for a vertical one.
+    if (filters.cover === "without-vertical" && (row.coverOrientation === "vertical" || row.editionCount >= 2)) return false;
+    if (filters.trailer === "present" && !row.hasTrailer) return false;
+    if (filters.trailer === "missing" && row.hasTrailer) return false;
+    if (filters.bundle === "yes" && row.editionCount < 2) return false;
+    if (filters.bundle === "no" && row.editionCount >= 2) return false;
+    if (filters.compression === "compressed" && !row.compressed) return false;
+    if (filters.compression === "pending" && row.compressed) return false;
     if (filters.gap && !row.gaps.includes(filters.gap)) return false;
     switch (filters.llm) {
       case "":

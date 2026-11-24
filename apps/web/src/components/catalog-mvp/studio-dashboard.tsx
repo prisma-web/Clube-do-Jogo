@@ -297,8 +297,8 @@ export async function StudioDashboard() {
           <div className={styles.bars}>
             {data.coverage.map((item) => (
               <div className={styles.bar} key={item.key}>
-                {item.gap ? (
-                  <Link href={filterHref({ gap: item.gap })}>{item.label}</Link>
+                {item.gap || item.filter ? (
+                  <Link href={filterHref(item.filter || { gap: item.gap })}>{item.label}</Link>
                 ) : (
                   <span>{item.label}</span>
                 )}

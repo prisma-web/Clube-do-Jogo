@@ -3,9 +3,14 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import styles from "./studio.module.css";
 import { readPilots, readStudio } from "./studio-data";
+import { GameCover } from "@/components/game-cover";
 import {
+  compressionLabel,
   contactSheetUrl,
+  coverShape,
+  coverShapeLabels,
   decisionLabels,
+  editionList,
   displaySynopsis,
   filterHref,
   filterRows,
@@ -14,6 +19,7 @@ import {
   minorGaps,
   originalLanguage,
   portableSource,
+  storedCover,
   SYNOPSIS_LANGUAGES,
   synopsisEntry,
   type Candidate,
@@ -452,6 +458,13 @@ export async function StudioGame({ id, filters }: { id: string; filters: Filters
   });
   const p = game.provenance || {};
   const trailerId = youtubeId(game.trailer_url);
+  const editions = editionList(game);
+  const shape = coverShape(game);
+  const gallery = p.gallery || [];
+  const stored = storedCover(game);
+  const galleryFiles = Object.values(p.galleryFiles || {});
+  // Local review sidecars are cited by path; only web sources become links.
+  const trailerSource = [p.trailer?.discoverySource, p.trailer?.source].find((source) => /^https:\/\//.test(source || ""));
   const gaps = row.gaps.filter((gap) => !minorGaps.has(gap));
   const galleryByUrl = new Map((p.gallery || []).map((entry) => [entry.localUrl, entry]));
   const screenshots = [...new Set(game.screenshot_urls || [])].filter((url) =>
@@ -485,11 +498,12 @@ export async function StudioGame({ id, filters }: { id: string; filters: Filters
 
       <header className={styles.gameHeader}>
         {game.image_url ? (
-           
-          <img
-            className={styles.cover}
-            src={`/api/local-catalog/${id}/cover?v=${row.revision}`}
+          // Rendered by the app's own component, in the app's 3:4 card frame.
+          <GameCover
+            className={`${styles.cover} ${styles.coverFrame}`}
+            src={row.coverSrc}
             alt={`Capa de ${row.title}`}
+            loading="eager"
           />
         ) : (
           <div className={styles.coverEmpty}>Sem capa</div>
@@ -518,6 +532,12 @@ export async function StudioGame({ id, filters }: { id: string; filters: Filters
             <dd>{game.genres?.join(", ") || "—"}</dd>
             <dt>Ano</dt>
             <dd>{game.release_year ?? "—"}</dd>
+            {editions.length >= 2 && (
+              <>
+                <dt>Edições</dt>
+                <dd>{editions.map((edition) => edition.title).join(" · ")}</dd>
+              </>
+            )}
             {Boolean(game.developers?.length) && (
               <>
                 <dt>Desenvolvimento</dt>
@@ -555,16 +575,40 @@ export async function StudioGame({ id, filters }: { id: string; filters: Filters
                 {game.image_url ? (
                   <>
                     {p.cover?.kind || "—"} · <External url={p.cover?.source} /> ·{" "}
-                    {p.cover?.width ? `${p.cover.width}×${p.cover.height}` : "dimensões desconhecidas"}
+                    {p.cover?.width ? `origem ${p.cover.width}×${p.cover.height}` : "dimensões desconhecidas"}
+                    {stored.width ? ` · guardada ${stored.width}×${stored.height}` : ""}
+                    {stored.bytes ? ` · ${formatNumber(Math.round(stored.bytes / 1024))} KB` : ""}
                   </>
                 ) : (
                   "Sem capa"
                 )}
               </dd>
+              <dt>Orientação</dt>
+              <dd>
+                <Link href={filterHref({ cover: shape === "missing" || shape === "unknown" ? "without-vertical" : shape })}>
+                  {coverShapeLabels[shape]}
+                </Link>
+                {editions.length >= 2
+                  ? " · o app mostra o pacote de edições"
+                  : shape === "horizontal" || shape === "square"
+                    ? " · o app mostra a arte inteira sobre uma cópia desfocada"
+                    : ""}
+              </dd>
               <dt>Direitos</dt>
               <dd>
                 {p.cover?.license || "licença não registrada"}
                 {p.cover?.review ? ` · ${p.cover.review}` : ""}
+              </dd>
+              <dt>Compressão</dt>
+              <dd>
+                {game.image_url ? compressionLabel(stored.compression) : "—"}
+                {gallery.length
+                  ? ` · galeria: ${galleryFiles.length} de ${gallery.length} imagens medidas${
+                      galleryFiles.length
+                        ? `, ${galleryFiles.filter((file) => file.compression?.status === "oversize").length} acima de 1280 px`
+                        : ""
+                    }`
+                  : ""}
               </dd>
               <dt>Trailer</dt>
               <dd>
@@ -573,13 +617,47 @@ export async function StudioGame({ id, filters }: { id: string; filters: Filters
                     <External url={game.trailer_url}>{p.trailer?.title || game.trailer_url}</External>
                     {p.trailer?.channel ? ` · ${p.trailer.channel}` : ""}
                     {p.trailer?.kind ? ` · ${p.trailer.kind}` : ""}
+                    {p.trailer?.reviewedBy ? ` · proposto por ${p.trailer.reviewedBy}` : ""}
+                    {p.trailer?.score ? ` · nota do validador ${p.trailer.score}` : ""}
+                    {p.trailer?.oembedVia ? ` · título conferido via ${p.trailer.oembedVia}` : ""}
                     {p.trailer?.playbackTested ? " · reprodução testada" : " · reprodução não testada"}
+                    {trailerSource ? (
+                      <>
+                        {" · achado em "}
+                        <External url={trailerSource} />
+                      </>
+                    ) : null}
                   </>
                 ) : (
                   "Sem trailer"
                 )}
               </dd>
             </dl>
+            {editions.length >= 2 && (
+              <div className={styles.editions} aria-label="Edições desta ficha">
+                {editions.map((edition) => {
+                  const source = (p.editions || []).find((entry) => entry.sha256 === edition.hash);
+                  return (
+                    <figure key={edition.hash}>
+                      <img src={edition.cover} alt={`Capa de ${edition.title}`} loading="lazy" decoding="async" />
+                      <figcaption>
+                        <strong>{edition.title}</strong>
+                        <span>
+                          {source?.kind || "origem não registrada"}
+                          {source?.width ? ` · ${source.width}×${source.height}` : ""}
+                        </span>
+                        {source?.source ? <External url={source.source} /> : null}
+                      </figcaption>
+                    </figure>
+                  );
+                })}
+                {Boolean(p.editionsMissing?.length) && (
+                  <p className={`${styles.small} ${styles.muted}`}>
+                    Sem capa encontrada: {p.editionsMissing!.join(", ")}.
+                  </p>
+                )}
+              </div>
+            )}
             {trailerId && (
               <details className={styles.details}>
                 <summary>Assistir aqui</summary>

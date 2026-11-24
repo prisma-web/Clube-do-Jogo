@@ -81,6 +81,85 @@ export async function readFileCatalogScreenshot(
   }
 }
 
+export interface FileCatalogEdition {
+  title: string;
+  /** Local URL: /api/local-catalog/<game>/cover?edition=<sha256>. */
+  cover: string;
+  hash: string;
+}
+/**
+ * Edition covers of a paired release ("Pokémon Ruby and Sapphire" is one entry).
+ * Only local, content-addressed covers of this game count; fewer than two is no bundle.
+ */
+export function fileCatalogEditions(
+  record: FileCatalogSnapshot["games"][number],
+): FileCatalogEdition[] {
+  if (!fileCatalogId(record.id) || !Array.isArray(record.editions)) return [];
+  const prefix = `/api/local-catalog/${record.id}/cover?edition=`;
+  const editions = (record.editions as unknown[]).flatMap((entry) => {
+    if (!entry || typeof entry !== "object") return [];
+    const { title, cover } = entry as { title?: unknown; cover?: unknown };
+    if (typeof title !== "string" || !title.trim() || typeof cover !== "string")
+      return [];
+    const hash = cover.startsWith(prefix) ? cover.slice(prefix.length) : "";
+    return fileCatalogScreenshotHash(hash) ? [{ title, cover, hash }] : [];
+  });
+  return editions.length >= 2 ? editions.slice(0, 5) : [];
+}
+
+/** `key` is the edition's hash or its position in `editions` (GameCover uses positions). */
+export async function readFileCatalogEdition(
+  directory: string,
+  record: FileCatalogSnapshot["games"][number],
+  key: string,
+) {
+  const editions = fileCatalogEditions(record);
+  const edition = /^[0-4]$/.test(key)
+    ? editions[Number(key)]
+    : editions.find((entry) => entry.hash === key);
+  if (!edition) return null;
+  try {
+    const root = await realpath(directory);
+    const expected = resolve(root, "editions", record.id, `${edition.hash}.webp`);
+    if ((await realpath(expected)) !== expected) return null;
+    const info = await stat(expected);
+    if (!info.isFile() || info.size > 2_000_000) return null;
+    return await readFile(expected);
+  } catch (error) {
+    if (
+      ["ENOENT", "ENOTDIR"].includes(
+        (error as NodeJS.ErrnoException).code || "",
+      )
+    )
+      return null;
+    throw error;
+  }
+}
+
+/**
+ * Cover URL with the presentation hints GameCover reads (see lib/catalog-cover.ts):
+ * `editions=N` for a paired release, `fit=contain` for landscape or square art.
+ * Consumers that ignore the query still get the main cover.
+ */
+export function fileCatalogCoverUrl(
+  record: FileCatalogSnapshot["games"][number],
+  version: string | number,
+) {
+  const query = new URLSearchParams({ v: String(version) });
+  const editions = fileCatalogEditions(record).length;
+  type Size = { width?: number; height?: number; storedWidth?: number; storedHeight?: number };
+  const provenance = record.provenance as { cover?: Size; coverFile?: Size } | undefined;
+  // The measured file first, then the size recorded at encoding, then the source size.
+  const cover = provenance?.cover, file = provenance?.coverFile;
+  const width = Number(file?.width || cover?.storedWidth || cover?.width);
+  const height = Number(file?.height || cover?.storedHeight || cover?.height);
+  if (editions) query.set("editions", String(editions));
+  // Same threshold as shouldContain(): wider than ~5:6 would lose its logo to the crop.
+  else if (width > 0 && height > 0 && width / height > 0.82)
+    query.set("fit", "contain");
+  return `/api/local-catalog/${record.id}/cover?${query}`;
+}
+
 /** One atomic worker snapshot; cache by file identity, not forever or per browser. */
 export function createSnapshotReader(directory: string) {
   let cache: { signature: string; value: FileCatalogSnapshot } | undefined;
@@ -177,7 +256,7 @@ function projectRecord(
     genres: strings(record.genres),
     platforms: strings(record.platforms),
     // Never return collection evidence, acquisition candidates, or filesystem paths.
-    image_url: `/api/local-catalog/${record.id}/cover?v=${Number(record.revision) || 1}`,
+    image_url: fileCatalogCoverUrl(record, Number(record.revision) || 1),
     screenshot_urls: fileCatalogScreenshots(record),
     trailer_url:
       typeof record.trailer_url === "string" &&

@@ -75,7 +75,7 @@ test("decision state reports stale and applied like review.mjs audit", () => {
 
 test("filters are whitelisted and combine", () => {
   const filters = parseFilters({ q: "sonic", llm: "evil", gap: "missing_trailer", page: "-3" });
-  assert.deepEqual(filters, { q: "sonic", readiness: "", llm: "", gap: "missing_trailer", media: "", page: 1 });
+  assert.deepEqual(filters, { q: "sonic", readiness: "", llm: "", gap: "missing_trailer", media: "", cover: "", trailer: "", bundle: "", compression: "", page: 1 });
   const rows = [buildRow(game(), 0, "ready", undefined), buildRow(game({ id: "00000000-0000-0000-0000-000000000000", title: "Hades", trailer_url: "https://www.youtube.com/watch?v=abcdefghijk" }), 1, "ready", undefined)];
   assert.deepEqual(filterRows(rows, filters).map((row) => row.title), ["Sonic Colors"]);
   assert.deepEqual(filterRows(rows, { ...filters, q: "", gap: "", llm: "none" }).length, 2);

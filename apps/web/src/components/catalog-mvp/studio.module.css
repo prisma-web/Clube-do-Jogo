@@ -534,6 +534,78 @@
   background: var(--neutral-soft);
   display: block;
 }
+/* The app's card frame: the cover component decides crop, pack or contained art. */
+.coverFrame {
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+  flex: none;
+}
+.editions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 12px;
+}
+.editions figure {
+  margin: 0;
+  width: 132px;
+  display: grid;
+  gap: 6px;
+  font-size: 12px;
+}
+.editions img {
+  width: 132px;
+  height: 132px;
+  object-fit: contain;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: var(--neutral-soft);
+}
+.editions figcaption {
+  display: grid;
+  gap: 2px;
+}
+.editions p {
+  flex-basis: 100%;
+  margin: 0;
+}
+.labGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 16px;
+}
+.labItem {
+  display: grid;
+  gap: 6px;
+  font-size: 12px;
+  align-content: start;
+}
+.labFrame {
+  aspect-ratio: 3 / 4;
+  width: 100%;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #111;
+}
+.labThumbs {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+}
+.labThumb {
+  width: 69px;
+  height: 92px;
+  border-radius: 10px;
+  overflow: hidden;
+  flex: none;
+}
+.labThumbWide {
+  width: 56px;
+  height: 80px;
+  border-radius: 10px;
+  overflow: hidden;
+  flex: none;
+}
 .coverEmpty {
   width: 140px;
   height: 186px;

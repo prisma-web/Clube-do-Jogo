@@ -2,8 +2,11 @@ import { spawn } from "node:child_process";
 import { readFile, realpath, stat } from "node:fs/promises";
 import { resolve, sep } from "node:path";
 import {
+  fileCatalogCoverUrl,
+  fileCatalogEditions,
   fileCatalogScreenshotHash,
   fileCatalogScreenshots,
+  readFileCatalogEdition,
   readFileCatalogScreenshot,
 } from "@/lib/file-catalog";
 import {
@@ -148,6 +151,12 @@ export async function GET(
     parts.length === 3 &&
     parts[1] === "screenshots" &&
     fileCatalogScreenshotHash(parts[2]);
+  // One edition cover of a paired release: /<id>/cover?edition=<hash | position>.
+  // It shares the cover path so the proxy rules for covers apply unchanged.
+  const editionKey = cover ? new URL(request.url).searchParams.get("edition") : null;
+  if (editionKey !== null && !fileCatalogScreenshotHash(editionKey) && !/^[0-4]$/.test(editionKey))
+    return new Response(null, { status: 404 });
+  const edition = editionKey !== null;
   // The real app uses its authenticated search/discover APIs, not this internal
   // acquisition report. Only the isolated studio needs snapshot JSON and sheets.
   if (process.env.LOCAL_CATALOG_MVP !== "true" && !cover && !screenshot)
@@ -189,23 +198,28 @@ export async function GET(
           ...game,
           // A new snapshot must not leave a replaced image stuck in browser cache.
           image_url: game.image_url
-            ? `/api/local-catalog/${game.id}/cover?v=${encodeURIComponent(String(stats.updatedAt))}`
+            ? fileCatalogCoverUrl(game, String(stats.updatedAt))
             : null,
+          editions: fileCatalogEditions(game).map(({ title, cover }) => ({ title, cover })),
           screenshot_urls: fileCatalogScreenshots(game),
         },
         { headers: { "Cache-Control": "no-store" } },
       );
-    if (cover && !game.image_url) return new Response(null, { status: 404 });
+    if (cover && !edition && !game.image_url) return new Response(null, { status: 404 });
     const image = screenshot
       ? await readFileCatalogScreenshot(localCatalogDirectory(), game, parts[2])
-      : await readFile(
-          resolve(localCatalogDirectory(), "covers", game.id + ".webp"),
-        );
+      : edition
+        ? await readFileCatalogEdition(localCatalogDirectory(), game, editionKey!)
+        : await readFile(
+            resolve(localCatalogDirectory(), "covers", game.id + ".webp"),
+          );
     if (!image) return new Response(null, { status: 404 });
+    // Hash-addressed files never change; a position can point at another edition later.
+    const immutable = screenshot || (edition && editionKey!.length === 64);
     return new Response(image, {
       headers: {
         "Content-Type": "image/webp",
-        "Cache-Control": screenshot
+        "Cache-Control": immutable
           ? "private, max-age=31536000, immutable"
           : "private, max-age=3600",
         "X-Content-Type-Options": "nosniff",
