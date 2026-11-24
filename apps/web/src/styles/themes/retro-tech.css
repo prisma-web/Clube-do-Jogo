@@ -46,7 +46,6 @@
 :root[data-theme='retro-tech'] .theme-logo { border: 0; border-radius: 0 !important; background: #4b413d; color: #d8d2bc; box-shadow: 3px 3px 0 rgb(75 65 61 / 20%); }
 :root[data-theme='retro-tech'] .game-list-card { position: relative; border: 0 !important; border-left: 4px solid #4b413d !important; background: #d8d2bc !important; }
 :root[data-theme='retro-tech'] .game-list-card::before { position: absolute; top: 8px; right: 42px; width: 28px; height: 3px; background: repeating-linear-gradient(90deg, #4b413d 0 3px, transparent 3px 6px); opacity: .45; content: ''; }
-:root[data-theme='retro-tech'] .rating-control { --rating-accent: #6f5148; }
 :root[data-theme='retro-tech'] :is(.favorite-game-card, .discover-game-card, .platform-card) {
   border: 0 !important;
   border-left: 4px solid #4b413d !important;
@@ -57,9 +56,47 @@
 }
 :root[data-theme='retro-tech'] :is(.favorite-game-card a, .discover-game-card a) { color: #332d2a !important; }
 
-
 /* Navegação e primitives novas mantêm caixa normal (o HUD em caixa alta fica nos componentes de conteúdo). */
 :root[data-theme='retro-tech'] :is(.shell-topbar, .shell-tabbar, .shell-sidebar, [role='radiogroup'], .ui-toast, [role='alertdialog']) :is(button, a) {
   text-transform: none;
   letter-spacing: normal;
 }
+
+/* Herói do ciclo: ficha técnica impressa — placa reta, sombra dura, capa em moldura de papel, selo de chapa. */
+:root[data-theme='retro-tech'] .cycle-hero {
+  border-radius: 2px;
+  background: #d8d2bc;
+  box-shadow: 6px 6px 0 rgb(75 65 61 / 20%);
+}
+:root[data-theme='retro-tech'] .cycle-hero::after {
+  position: absolute;
+  inset: 9px;
+  border: 1px solid rgb(75 65 61 / 26%);
+  content: '';
+  pointer-events: none;
+}
+:root[data-theme='retro-tech'] .cycle-hero-backdrop img { opacity: 0.24; filter: blur(9px) grayscale(1) brightness(1.3) contrast(0.85); }
+:root[data-theme='retro-tech'] .cycle-hero-shade {
+  background:
+    repeating-linear-gradient(0deg, rgb(75 65 61 / 5%) 0 1px, transparent 1px 4px),
+    linear-gradient(180deg, rgb(216 210 188 / 55%), rgb(216 210 188 / 92%));
+}
+:root[data-theme='retro-tech'] .cycle-hero-chip {
+  border: 0;
+  border-radius: 0;
+  background: #4b413d;
+  color: #e3deca;
+  letter-spacing: 0.12em;
+  box-shadow: 3px 3px 0 rgb(75 65 61 / 22%);
+}
+:root[data-theme='retro-tech'] .cycle-hero-crown { color: #e3deca; fill: none; }
+:root[data-theme='retro-tech'] .cycle-hero-cover {
+  border: 4px solid #e3deca;
+  border-radius: 0;
+  box-shadow: 6px 6px 0 rgb(75 65 61 / 26%);
+  filter: grayscale(0.2) sepia(0.1);
+}
+:root[data-theme='retro-tech'] .cycle-hero-title { font-weight: 700; text-transform: uppercase; letter-spacing: -0.02em; text-shadow: none; }
+:root[data-theme='retro-tech'] .cycle-hero-description { text-shadow: none; }
+:root[data-theme='retro-tech'] .cycle-hero-timing { border-radius: 0; background: rgb(75 65 61 / 10%); box-shadow: inset 0 0 0 1px rgb(75 65 61 / 30%); }
+:root[data-theme='retro-tech'] .cycle-hero-member { box-shadow: 0 0 0 2px #d8d2bc, 0 0 0 3.5px var(--ring); }

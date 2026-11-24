@@ -614,3 +614,32 @@
   94% { opacity: 0; transform: translate3d(42px, 42px, 0) rotate(43deg) scaleX(1.35); }
 }
 
+/* Herói do ciclo: noite de observação — brasa subindo do pé do cartão, linha de sinal ciano, selo de fogo. */
+:root[data-theme='cosmic-campfire'] .cycle-hero {
+  box-shadow: 0 0 0 1px rgb(224 187 138 / 18%), 0 28px 70px -26px rgb(239 161 90 / 40%), 0 20px 60px rgb(0 4 10 / 55%);
+}
+:root[data-theme='cosmic-campfire'] .cycle-hero::after {
+  position: absolute;
+  inset: 0 18% auto;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgb(119 201 212 / 70%), transparent);
+  content: '';
+  pointer-events: none;
+}
+:root[data-theme='cosmic-campfire'] .cycle-hero-backdrop img { filter: blur(24px) saturate(1.25) brightness(0.5); }
+:root[data-theme='cosmic-campfire'] .cycle-hero-shade {
+  background:
+    radial-gradient(75% 45% at 50% 105%, rgb(239 161 90 / 30%), transparent 70%),
+    radial-gradient(120% 85% at 50% 10%, transparent 0%, rgb(11 17 23 / 42%) 52%, rgb(11 17 23 / 92%) 100%);
+}
+:root[data-theme='cosmic-campfire'] .cycle-hero-chip {
+  border: 1px solid rgb(255 214 160 / 55%);
+  border-radius: 999px;
+  background: linear-gradient(135deg, #f8cf98 0%, #efa15a 48%, #b4532a 100%);
+  color: #1c1007;
+  box-shadow: 0 6px 18px rgb(239 161 90 / 30%), inset 0 1px 0 rgb(255 255 255 / 45%);
+}
+:root[data-theme='cosmic-campfire'] .cycle-hero-crown { color: #1c1007; fill: rgb(28 16 7 / 18%); }
+:root[data-theme='cosmic-campfire'] .cycle-hero-cover {
+  box-shadow: 0 26px 50px -12px rgb(0 4 10 / 80%), 0 0 0 1px rgb(245 196 141 / 28%), 0 18px 46px -14px rgb(239 161 90 / 50%);
+}

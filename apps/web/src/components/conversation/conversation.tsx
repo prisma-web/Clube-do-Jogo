@@ -141,6 +141,7 @@ export function Conversation({
   members: membersProp,
   emptyMessage = "Seja a primeira pessoa a comentar.",
   placeholder,
+  autoFocus = false,
 }: {
   kind: ThreadKind;
   threadId: string | null;
@@ -154,6 +155,8 @@ export function Conversation({
   members?: readonly Candidate[];
   emptyMessage?: string;
   placeholder?: string;
+  /** The field takes the focus on arrival (the club page's "Escrever…" leads here to type). */
+  autoFocus?: boolean;
 }) {
   const { clubId } = useClub();
   const { isAdmin, isDemo } = useApp();
@@ -175,7 +178,7 @@ export function Conversation({
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const [replyTo, setReplyTo] = useState<ThreadMessage | null>(null);
   const [editing, setEditing] = useState<ThreadMessage | null>(null);
-  const [focusSignal, setFocusSignal] = useState(0);
+  const [focusSignal, setFocusSignal] = useState(autoFocus ? 1 : 0);
   const [deleteTarget, setDeleteTarget] = useState<ThreadMessage | null>(null);
   const [reactionTarget, setReactionTarget] = useState<ThreadMessage | null>(null);
   const [highlighted, setHighlighted] = useState<string | null>(null);

@@ -75,6 +75,3 @@ export function initials(name?: string | null) {
     .toUpperCase();
 }
 
-export function formatFinishedCount(count: number) {
-  return `${count} ${count === 1 ? "Finalizou" : "Finalizaram"}`;
-}

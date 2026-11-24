@@ -21,3 +21,19 @@
   backdrop-filter: blur(3px);
 }
 
+/* Herói do ciclo: vidro de vitrine com halo violeta, como o letreiro do clube. */
+:root:is(:not([data-theme]), [data-theme='original']) .cycle-hero {
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--accent) 28%, transparent),
+    0 30px 80px -28px color-mix(in srgb, var(--accent) 65%, transparent),
+    0 18px 50px rgb(0 0 0 / 35%);
+}
+:root:is(:not([data-theme]), [data-theme='original']) .cycle-hero-shade {
+  background:
+    radial-gradient(70% 55% at 85% 0%, color-mix(in srgb, var(--accent-2) 16%, transparent), transparent 70%),
+    radial-gradient(120% 85% at 50% 12%, transparent 0%, color-mix(in srgb, var(--bg-2) 40%, transparent) 52%, color-mix(in srgb, var(--bg-2) 92%, transparent) 100%),
+    linear-gradient(90deg, color-mix(in srgb, var(--bg-2) 35%, transparent), transparent 35% 65%, color-mix(in srgb, var(--bg-2) 35%, transparent));
+}
+:root:is(:not([data-theme]), [data-theme='original']) .cycle-hero-cover {
+  box-shadow: 0 26px 50px -14px rgb(0 0 0 / 75%), 0 0 0 1px rgb(196 181 253 / 22%), 0 0 42px -8px color-mix(in srgb, var(--accent) 60%, transparent);
+}

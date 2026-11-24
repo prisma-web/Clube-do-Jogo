@@ -106,7 +106,6 @@
     background-position: center bottom;
   }
 }
-:root[data-theme='luminous-grove'] .rating-control { --rating-accent: #bff7ff; }
 :root[data-theme='luminous-grove'] :is(.favorite-game-card, .discover-game-card, .platform-card) {
   border-color: rgb(137 224 240 / 15%) !important;
   border-radius: 24px 17px 25px 18px / 18px 25px 17px 24px !important;
@@ -120,3 +119,28 @@
   76% { opacity: .9; transform: translate3d(var(--light-drift), -38px, 0) scale(1.18); }
 }
 
+/* Herói do ciclo: clareira à noite — halo ciano, vaga-lumes no véu, selo de luz espiritual. */
+:root[data-theme='luminous-grove'] .cycle-hero {
+  box-shadow: 0 0 0 1px rgb(64 201 227 / 22%), 0 26px 70px -24px rgb(64 201 227 / 42%), 0 18px 55px rgb(0 5 13 / 50%);
+}
+:root[data-theme='luminous-grove'] .cycle-hero-backdrop img { filter: blur(24px) saturate(1.2) hue-rotate(-8deg) brightness(0.55); }
+:root[data-theme='luminous-grove'] .cycle-hero-shade {
+  background:
+    radial-gradient(2px 2px at 14% 22%, rgb(191 247 255 / 85%), transparent 100%),
+    radial-gradient(2px 2px at 82% 16%, rgb(191 247 255 / 70%), transparent 100%),
+    radial-gradient(1.5px 1.5px at 72% 64%, rgb(201 194 255 / 75%), transparent 100%),
+    radial-gradient(1.5px 1.5px at 24% 76%, rgb(191 247 255 / 60%), transparent 100%),
+    radial-gradient(60% 50% at 50% 0%, rgb(76 215 240 / 16%), transparent 70%),
+    linear-gradient(180deg, rgb(7 27 48 / 30%), rgb(7 27 48 / 92%));
+}
+:root[data-theme='luminous-grove'] .cycle-hero-chip {
+  border: 1px solid rgb(183 243 251 / 45%);
+  background: linear-gradient(145deg, rgb(64 201 227 / 26%), rgb(149 139 234 / 24%));
+  color: #d9fbff;
+  box-shadow: 0 0 18px rgb(64 201 227 / 28%), inset 0 1px 0 rgb(255 255 255 / 25%);
+}
+:root[data-theme='luminous-grove'] .cycle-hero-crown { color: #bff7ff; fill: rgb(191 247 255 / 25%); }
+:root[data-theme='luminous-grove'] .cycle-hero-cover {
+  box-shadow: 0 24px 48px -12px rgb(0 5 13 / 80%), 0 0 0 1px rgb(183 243 251 / 28%), 0 0 40px -4px rgb(64 201 227 / 32%);
+}
+:root[data-theme='luminous-grove'] .cycle-hero-title { font-weight: 700; text-shadow: 0 0 24px rgb(64 201 227 / 30%), 0 2px 14px rgb(3 10 22 / 80%); }

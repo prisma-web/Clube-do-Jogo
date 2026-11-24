@@ -104,7 +104,6 @@
 :root[data-theme='peaceful-island'] :is(.game-list-card) {
   box-shadow: 0 5px 0 -2px rgb(79 132 103 / 17%), 0 11px 20px rgb(68 112 88 / 6%) !important;
 }
-:root[data-theme='peaceful-island'] .rating-control { --rating-accent: #b67827; }
 :root[data-theme='peaceful-island'] :is(.favorite-game-card, .discover-game-card, .platform-card) {
   border: 3px solid #fff7dc !important;
   border-radius: 25px !important;
@@ -114,3 +113,34 @@
 }
 :root[data-theme='peaceful-island'] :is(.favorite-game-card a, .discover-game-card a) { color: #465f54 !important; }
 
+/* Herói do ciclo: cartão-postal da ilha — moldura creme grossa, selo listrado de toldo, capa com borda de foto. */
+:root[data-theme='peaceful-island'] .cycle-hero {
+  border: 4px solid #fff9e3;
+  border-radius: 34px;
+  background: #f8f4df;
+  box-shadow: 0 8px 0 rgb(95 139 91 / 10%), 0 22px 44px rgb(69 105 77 / 14%);
+}
+:root[data-theme='peaceful-island'] .cycle-hero-backdrop img { opacity: 0.34; filter: blur(12px) brightness(1.45) saturate(0.7); }
+:root[data-theme='peaceful-island'] .cycle-hero-shade {
+  background:
+    radial-gradient(circle at 12px 12px, rgb(114 156 116 / 7%) 1.2px, transparent 1.4px) 0 0 / 22px 22px,
+    linear-gradient(180deg, rgb(255 250 232 / 45%), rgb(255 250 232 / 86%) 62%, #fffaf0 100%);
+}
+:root[data-theme='peaceful-island'] .cycle-hero-chip {
+  border: 2px solid #fff9df;
+  background: repeating-linear-gradient(135deg, #f2d77e 0 10px, #f7df90 10px 20px);
+  color: #5e4818;
+  letter-spacing: 0.1em;
+  box-shadow: 0 4px 0 rgb(105 92 55 / 12%);
+}
+:root[data-theme='peaceful-island'] .cycle-hero-crown { color: #6f5014; fill: rgb(111 80 20 / 16%); }
+:root[data-theme='peaceful-island'] .cycle-hero-cover {
+  border: 5px solid #fffaf0;
+  border-radius: 20px;
+  box-shadow: 0 8px 0 rgb(75 117 80 / 10%), 0 18px 34px rgb(65 94 72 / 18%);
+}
+:root[data-theme='peaceful-island'] .cycle-hero-cover-link:hover .cycle-hero-cover { transform: translateY(-4px) rotate(-1deg); }
+:root[data-theme='peaceful-island'] .cycle-hero-title { text-shadow: none; }
+:root[data-theme='peaceful-island'] .cycle-hero-description { text-shadow: none; }
+:root[data-theme='peaceful-island'] .cycle-hero-timing { background: rgb(255 249 227 / 80%); }
+:root[data-theme='peaceful-island'] .cycle-hero-member { box-shadow: 0 0 0 2px #fff9e8, 0 0 0 4px var(--ring); }

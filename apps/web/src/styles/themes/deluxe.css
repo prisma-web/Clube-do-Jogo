@@ -58,7 +58,6 @@
   pointer-events: none;
 }
 :root[data-theme='deluxe'] .game-list-card::before { left: 18px; }
-:root[data-theme='deluxe'] .rating-control { --rating-accent: #d6b866; }
 :root[data-theme='deluxe'] :is(.favorite-game-card, .discover-game-card, .platform-card) {
   border-color: rgb(211 181 99 / 22%) !important;
   border-radius: 12px !important;
@@ -66,3 +65,28 @@
   box-shadow: 0 16px 35px rgb(0 0 0 / 38%) !important;
 }
 
+/* Herói do ciclo: estojo de colecionador — filete de ouro por dentro, selo de ouro maciço, capa emoldurada. */
+:root[data-theme='deluxe'] .cycle-hero { box-shadow: 0 22px 60px rgb(0 0 0 / 55%), 0 0 0 1px rgb(211 181 99 / 22%); }
+:root[data-theme='deluxe'] .cycle-hero::after {
+  position: absolute;
+  inset: 8px;
+  border: 1px solid rgb(214 184 102 / 30%);
+  border-radius: 12px;
+  content: '';
+  pointer-events: none;
+}
+:root[data-theme='deluxe'] .cycle-hero-backdrop img { filter: blur(24px) saturate(0.85) sepia(0.25) brightness(0.5); }
+:root[data-theme='deluxe'] .cycle-hero-chip {
+  border: 1px solid rgb(255 236 170 / 55%);
+  border-radius: 4px;
+  background: linear-gradient(135deg, #f5e2a0 0%, #d3ad55 38%, #a37b2c 70%, #e2c36f 100%);
+  color: #171006;
+  letter-spacing: 0.2em;
+  box-shadow: 0 6px 16px rgb(0 0 0 / 45%), inset 0 1px 0 rgb(255 255 255 / 55%), inset 0 -1px 0 rgb(80 55 10 / 45%);
+}
+:root[data-theme='deluxe'] .cycle-hero-crown { color: #171006; fill: rgb(23 16 6 / 22%); }
+:root[data-theme='deluxe'] .cycle-hero-cover {
+  border-radius: 6px;
+  box-shadow: 0 24px 48px -12px rgb(0 0 0 / 80%), 0 0 0 1px rgb(229 201 119 / 50%), 0 0 0 5px rgb(7 9 8 / 55%);
+}
+:root[data-theme='deluxe'] .cycle-hero-title { font-weight: 700; letter-spacing: 0.005em; }
