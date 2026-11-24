@@ -80,6 +80,12 @@
 }
 .media-thumb-active { box-shadow: 0 0 0 2px rgb(255 255 255 / 0.92); }
 
+/* Setas do carrossel: só onde há ponteiro com hover (no toque, o gesto de arrastar já serve). */
+.hover-only-grid { display: none; }
+@media (hover: hover) {
+  .hover-only-grid { display: grid; }
+}
+
 /* ── Contraste AA em papel claro ──
    Os rótulos derivados de tokens.css (70 % e 50 % da tinta) foram calibrados para fundo escuro; sobre os fundos
    claros de Retro Tech e Ilha Pacífica ficam em 3,8:1 e 2,5:1. Aqui eles sobem até passar 4,5:1 no fundo e nos

@@ -236,8 +236,8 @@ export function GameGallery({ title, images }: { title: string; images: string[]
           })}
         </div>
         {images.length > 1 && <>
-          <button type="button" onClick={() => moveCarousel('previous')} aria-label="Imagem anterior" title="Imagem anterior" className="glass absolute left-6 top-1/2 hidden size-10 -translate-y-1/2 place-items-center rounded-full text-label sm:left-10 [@media(hover:hover)]:grid"><ChevronLeft className="size-5" /></button>
-          <button type="button" onClick={() => moveCarousel('next')} aria-label="Próxima imagem" title="Próxima imagem" className="glass absolute right-6 top-1/2 hidden size-10 -translate-y-1/2 place-items-center rounded-full text-label sm:right-10 [@media(hover:hover)]:grid"><ChevronRight className="size-5" /></button>
+          <button type="button" onClick={() => moveCarousel('previous')} aria-label="Imagem anterior" title="Imagem anterior" className="glass hover-only-grid absolute left-6 top-1/2 size-10 -translate-y-1/2 place-items-center rounded-full text-label sm:left-10"><ChevronLeft className="size-5" /></button>
+          <button type="button" onClick={() => moveCarousel('next')} aria-label="Próxima imagem" title="Próxima imagem" className="glass hover-only-grid absolute right-6 top-1/2 size-10 -translate-y-1/2 place-items-center rounded-full text-label sm:right-10"><ChevronRight className="size-5" /></button>
         </>}
       </div>
 

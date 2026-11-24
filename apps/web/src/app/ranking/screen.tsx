@@ -306,7 +306,7 @@ export function RankingScreen() {
     item?: RankingItem;
     game?: Game;
   } | null>(null);
-  const [rankingParent] = useAutoAnimate<HTMLUListElement>({
+  const [rankingParent, enableListAnimation] = useAutoAnimate<HTMLUListElement>({
     duration: 220,
     easing: "cubic-bezier(.22, 1, .36, 1)",
   });
@@ -726,6 +726,17 @@ export function RankingScreen() {
 
   const loading = !noCycleYet && rankingQuery.data === undefined && rankingQuery.status === "loading";
   const stale = rankingQuery.isPlaceholder;
+  // A animação da lista é para a reordenação por voto. Enquanto outro ciclo carrega ela fica desligada, para a
+  // lista nova entrar de uma vez (sem as linhas antigas saindo e as novas surgindo do nada).
+  useEffect(() => {
+    if (stale) {
+      enableListAnimation(false);
+      return;
+    }
+    // Religa só depois que a lista nova já está no DOM (o observador da animação roda após este efeito).
+    const timer = window.setTimeout(() => enableListAnimation(true), 300);
+    return () => window.clearTimeout(timer);
+  }, [enableListAnimation, stale]);
   const cycleLabel = formatCycle(cycles, selectedMonth);
   return (
     <Page>
