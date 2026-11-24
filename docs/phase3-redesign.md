@@ -113,6 +113,19 @@ página daquele ciclo.
   navegação).
 - O seletor de clube fica só no topo da aba Clube.
 
+## 6. Perfil de outras pessoas (estilo Letterboxd)
+
+- `/perfil/<id>`: fundo e vitrine exatamente como a pessoa montou (mesmo tom, intensidade, enquadramento e
+  jogos), favoritos, números (seguidores e seguindo levam às listas de pessoas), **Jogando agora** (status da
+  biblioteca quando o leitor pode vê-la; senão, o último registro visível de cada jogo), **Resenhas
+  recentes**, diário recente, listas, notas e a biblioteca. Subpáginas: `/diario`, `/listas`,
+  `/seguidores`, `/seguindo` (cada pessoa com Seguir). Tudo vem filtrado pelo banco.
+- Seguidores/seguindo (`profile_follows`) nomeiam só quem o leitor já pode ver; os demais aparecem como
+  "E mais N pessoas cujos perfis você não vê".
+- **Ver como os outros veem**: o seu perfil no formato do perfil de outra pessoa, sem nada extra. A barra
+  escolhe o visitante entre os quatro casos que as regras distinguem: Qualquer pessoa (padrão), Alguém do
+  clube, Um seguidor, Seguidor do clube. Os números da prévia são os que esse visitante recebe.
+
 ## Fora deste passo
 
 Explorar, Perfil e a barra superior ficam para depois desta rodada, com o mesmo princípio (catálogo

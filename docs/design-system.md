@@ -184,7 +184,7 @@ capa nítida é o botão "Ampliar capa" (abre só ela); a Galeria mostra só cap
 
 | Pasta | O que tem |
 |---|---|
-| `components/diary` | diário pessoal: `LogGameSheet` (registrar), `GameStatusMenu` (status do jogo), `FollowButton`, `ProfileDiarySections`, listas, favoritos e atividade de amigos. Tudo dentro de `PersonalScope` (cache da conta, não do clube); escritas em `useDiaryActions()`. |
+| `components/diary` | diário pessoal: `LogGameSheet` (registrar), `GameStatusMenu` (status do jogo), `FollowButton`, `ProfileDiarySections`, `ProfileHero`, páginas do perfil (`profile-pages`: diário, listas, seguidores e seguindo de alguém), audiência da prévia de visitante (`profile-audience`), listas, favoritos e atividade de amigos. Tudo dentro de `PersonalScope` (cache da conta, não do clube); escritas em `useDiaryActions()`. |
 | `components/club` | `ClubMark` (ladrilho com a foto ou a arte do clube e as iniciais; só nome → monograma no acento), `ClubCover` / `ClubArtwork` / `useClubPicture` (imagem do clube, ver abaixo), `ClubShowcaseCard` (cartão grande da tela Clubes), `ClubPictureSettings` (foto e "Escolher arte" nos ajustes), `JoinClubSheet`, `CreateClubSheet`, `useOpenNewClub`, convite (`InviteSheet`, `InvitePreview`). |
 | `components/meetings` | encontros: `useMeetings`, folhas de criar/editar e as peças (`DateTile`, `RsvpButtons`, pílulas de estado). |
 | `components/conversation` | conversa do clube, do ciclo e do encontro: `Conversation`, `MessageBubble`, `Composer`, `useThread`. |
@@ -208,6 +208,20 @@ capa nítida é o botão "Ampliar capa" (abre só ela); a Galeria mostra só cap
   `my_club_cards()` num pedido só. A tela continua existindo com um clube só: é onde ficam "Entrar com
   código" e "Criar clube" (o "+" da sidebar leva para lá) e é o destino depois de entrar.
 - Em outras superfícies a imagem é discreta: `ClubMark` (seletor de clubes, sidebar).
+
+### Pessoas
+
+- Onde um nome ou um rosto aparece, ele leva ao perfil: `PersonLink` (nome) e `PersonAvatar` (avatar), em
+  `components/person-link.tsx`. O próprio id vai para `/perfil`; o nome acessível é "Perfil de <nome>".
+  Avatar ao lado do nome com o mesmo destino: `PersonAvatar decorative` (um só ponto no Tab e no leitor).
+  Pilhas de rostos fora de outro link: `PersonAvatarStack`. Os links param o clique (a bolha da conversa não
+  abre o menu), mas não os eventos de ponteiro (segurar e deslizar continuam). Nunca dentro de outro link ou
+  botão: aí só o destino da linha (ex.: a pilha do herói do ciclo leva ao progresso, onde cada linha leva ao
+  perfil).
+- O perfil de outra pessoa mostra só o que o leitor pode ver (RLS); a biblioteca fechada diz "Biblioteca
+  privada", não "vazio". "Ver como os outros veem" (`?visao=visitante&como=`) é o próprio perfil desenhado
+  como o de outra pessoa, com os dados pedidos ao servidor para a audiência escolhida (`profile_preview_*`),
+  nunca filtrados no cliente.
 
 ### Palavras
 
