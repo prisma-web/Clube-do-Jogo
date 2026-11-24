@@ -88,7 +88,8 @@ Tema novo = um bloco de sementes; efeitos são opcionais.
 | `Chip`, `ChipRow` | filtro ou etiqueta em cápsula (`selected`, `onClick`); `ChipRow` rola na horizontal sem quebrar. |
 | `Menu`, `MenuTrigger`, `MenuContent`, `MenuItem`, `MenuLabel`, `MenuSeparator` | menu pull-down de vidro, itens de 44 pt. `MenuItem`: `icon`, `destructive`, `onSelect` ou `href` (link). |
 | `SearchField` | campo de busca com lupa e limpar; `value`, `onValueChange`, `label`. |
-| `Poster`, `PosterGrid`, `PosterCard`, `PosterGridSkeleton` | capas 3:4 com espaço reservado; grade responsiva; cartão com título, linha de apoio e ação no canto. |
+| `Poster`, `PosterGrid`, `PosterCard`, `PosterGridSkeleton` | capas 3:4 com espaço reservado; grade responsiva (3 colunas no celular, ~150 px no desktop); cartão com título (`titleLines` 1 ou 2), linha de apoio (`meta`, `trailing`), marca no canto (`badge`), controle no canto (`overlay`) e `linkProps` (gatilhos da Roda). Capa da grade com raio de no máximo 8 px (segue o tema abaixo disso). |
+| `HoldWheel` (`ui/hold-wheel.tsx`) | **Roda**: menu radial de atalhos. `useHoldWheel(spec, { anchor, mouse, key })` dá os props do gatilho (+ `holdWheelTriggerClass`); `holdWheel.openAt(spec, x, y)` abre como menu (botão "…", segundo passo); `<HoldWheelLayer />` fica no shell. `spec`: `title`, `hub`, `items` (`label`, `short`, `hint`, `icon`, `active`), `shape` half · full, `onPick(key, at)`. Ver Shell › Roda. |
 | `AuthFrame`, `BrandMark` | moldura das telas sem shell (entrar, verificar, convite): marca, título, conteúdo e rodapé. |
 
 **Voltar e Esc** fecham a camada do topo antes de navegar: `useCloseRequest(active, onClose)`
@@ -166,6 +167,25 @@ o botão "Fechar…" deles (ex.: votação rápida).
   `scrollToSection(id)`: rolam suavemente (pulo direto com Reduzir movimento), funcionam de novo depois de a
   pessoa rolar para longe (o hash não mudar não impede), trocam o hash sem empilhar histórico e param abaixo
   da barra do topo pelo `scroll-margin-top` da seção (`scroll-mt-24`). Pelo teclado o foco vai para a seção.
+- **Tocar de novo na aba em que se está** (tab bar e sidebar, `useTabRetap` em `components/tab-wheels.tsx`),
+  como no iOS: na página raiz da aba, rola suavemente até o topo (para a pessoa ver que é a mesma página;
+  pulo direto com Reduzir movimento); mais fundo na aba, volta para a raiz, já no topo.
+- **Roda** (`HoldWheel`, adaptada do Time Tracker): atalho, nunca o único caminho; o toque continua fazendo o
+  que sempre fez. Segurar 350 ms abre (vibração curta onde há `navigator.vibrate`); deslizar e soltar escolhe
+  pela direção; soltar sem deslizar deixa aberta como menu. Rolar nunca abre: dedo que se move antes do tempo,
+  toque com a página ainda rolando ou dedo já em movimento quando ela abre cancelam. No mouse, botão direito; no
+  teclado, a tecla de menu ou Shift+F10 num cartão e ↑ numa aba; dentro dela ← → (↑ ↓ na roda inteira),
+  Enter, 1–9 e Esc. Voltar e Esc fecham (`useBackDismiss`). Reduzir movimento: só dissolve.
+  - **Abas (semirroda, só no celular):** Clube → os clubes da pessoa (com um clube só, as páginas dele:
+    Clube, Votação, Encontros, Conversa, Ciclos); Diário → Registrar e as quatro seções. As outras abas não têm
+    roda (Explorar tem os chips na própria página; Atividade é uma lista; Perfil tem o menu da conta). A
+    sidebar já lista tudo: sem rodas no desktop.
+  - **Capas de jogo (roda inteira, Explorar e prateleiras do Diário):** Registrar · Status (→ os seis
+    status, + Remover) · Favorito · Lista · Votação ("Jogaria" no ciclo aberto; com mais de um clube com
+    votação aberta, um segundo passo escolhe o clube). `useGameWheel(game)` e `GameMarksProvider` em
+    `components/game/game-wheel.tsx`; as sheets de Registrar e Lista ficam no `GameSheetsLayer` do shell.
+    No Explorar a capa mostra o status da pessoa no canto e o "…" discreto no fim da linha de apoio abre a
+    mesma roda (no mouse ele só aparece no hover ou com foco).
 - O último clube usado é lembrado (`useLastClub`). Trocar de clube é navegação no cliente; o `ClubProvider`
   continua montado. Badges: `useNotificationBadges` (RPC `unread_notification_count()` + `user_notifications`;
   falha em silêncio se não existirem).
