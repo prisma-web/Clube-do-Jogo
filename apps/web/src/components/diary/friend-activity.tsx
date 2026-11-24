@@ -40,11 +40,15 @@ function keepOlderActivity(fresh: FriendActivityPage, current: FriendActivityPag
 function Byline({ item, verb }: { item: FriendActivityItem; verb: string }) {
   return (
     <p className="flex min-w-0 items-baseline gap-1.5 text-subhead text-label-2">
-      <Link href={profileHref(item.user.id)} className="truncate font-semibold text-label">
-        {item.user.name}
-      </Link>
-      <span className="shrink-0">{verb}</span>
-      <time dateTime={item.created_at} className="tabular ml-auto shrink-0 text-footnote text-label-2">
+      {/* Name and verb wrap as one sentence: on a 360 px phone a truncated name next to "criou uma lista" kept
+          only "Ana Ri…". */}
+      <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+        <Link href={profileHref(item.user.id)} className="font-semibold text-label">
+          {item.user.name}
+        </Link>{" "}
+        {verb}
+      </span>
+      <time dateTime={item.created_at} className="tabular shrink-0 text-footnote text-label-2">
         {formatAgo(item.created_at)}
       </time>
     </p>

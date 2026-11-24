@@ -80,8 +80,10 @@ export default function MeetingsPage() {
         <span className="min-w-0 flex-1">
           <span className="line-clamp-2 text-body text-label [overflow-wrap:anywhere]">{meeting.label}</span>
           <span className="mt-0.5 block truncate text-subhead text-label-2">{meetingSummaryLine(meeting, true)}</span>
+          {/* Phones: the pills go under the text, which then gets the row's whole width. */}
+          <span className="mt-1.5 flex flex-wrap items-center gap-1.5 min-[440px]:hidden">{trailing}</span>
         </span>
-        <span className="flex shrink-0 flex-col items-end gap-1">{trailing}</span>
+        <span className="hidden shrink-0 flex-col items-end gap-1 min-[440px]:flex">{trailing}</span>
         <ChevronRight aria-hidden className="size-4 shrink-0 text-label-4" />
       </Link>
     </li>
