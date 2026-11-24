@@ -10,7 +10,7 @@ export const GAME_STATUS_LABELS: Record<GameStatus, string> = {
   want: 'Quero jogar',
   playing: 'Jogando',
   paused: 'Pausado',
-  finished: 'Zerado',
+  finished: 'Finalizado',
   completed: '100%',
   abandoned: 'Abandonado',
 };
@@ -29,7 +29,7 @@ export function isDiaryVisibility(value: unknown): value is DiaryVisibility {
   return value === 'public' || value === 'followers' || value === 'private';
 }
 
-/** "Zerado" and "100%" both count as finished in stats. */
+/** "Finalizado" and "100%" both count as finished in stats. */
 export function isFinishedStatus(status: GameStatus | null | undefined): boolean {
   return status === 'finished' || status === 'completed';
 }

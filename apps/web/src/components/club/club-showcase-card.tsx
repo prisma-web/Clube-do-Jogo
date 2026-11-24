@@ -58,7 +58,7 @@ function CycleLine({ summary }: { summary: ClubCardSummary | undefined }) {
   // The same wording as the club page's progress line.
   const progress =
     [
-      summary.finished > 0 && `${summary.finished} ${summary.finished === 1 ? "zerou" : "zeraram"}`,
+      summary.finished > 0 && `${summary.finished} ${summary.finished === 1 ? "finalizou" : "finalizaram"}`,
       summary.playing > 0 && `${summary.playing} jogando`,
     ]
       .filter(Boolean)

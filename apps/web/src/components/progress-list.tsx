@@ -23,7 +23,7 @@ import { DelayedSkeleton, Skeleton } from "./ui/skeleton";
 export const progressMeta: Record<ProgressStatus, { label: string; icon: typeof Circle; tone: string | null }> = {
   not_started: { label: "Não começou", icon: Circle, tone: null },
   started: { label: "Jogando", icon: PlayCircle, tone: "tone-info" },
-  finished: { label: "Zerou", icon: CheckCircle2, tone: "tone-positive" },
+  finished: { label: "Finalizou", icon: CheckCircle2, tone: "tone-positive" },
 };
 
 /** One member of the class with what their diary says about the cycle's game. */
@@ -115,13 +115,13 @@ export function useClassProgress(gameId: string | null | undefined, snapshotMont
   );
 }
 
-/** "2 zeraram · 3 jogando" (or null when nobody started). */
+/** "2 finalizaram · 3 jogando" (or null when nobody started). */
 export function progressSummary(rows: readonly ClassProgressRow[]) {
   const finished = rows.filter((row) => row.status === "finished").length;
   const started = rows.filter((row) => row.status === "started").length;
   if (!finished && !started) return null;
   return [
-    finished && `${finished} ${finished === 1 ? "zerou" : "zeraram"}`,
+    finished && `${finished} ${finished === 1 ? "finalizou" : "finalizaram"}`,
     started && `${started} jogando`,
   ]
     .filter(Boolean)

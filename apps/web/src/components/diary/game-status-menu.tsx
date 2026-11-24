@@ -20,7 +20,7 @@ export const statusIcons: Record<GameStatus, typeof Bookmark> = {
 };
 
 /**
- * The person's status for one game (Quero jogar, Jogando, Pausado, Zerado, 100%, Abandonado) as a
+ * The person's status for one game (Quero jogar, Jogando, Pausado, Finalizado, 100%, Abandonado) as a
  * pull-down menu. The change is optimistic and the toast offers "Desfazer".
  *
  * - Default: a button that names the current status (game page, next to "Registrar").

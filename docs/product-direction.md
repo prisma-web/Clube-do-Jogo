@@ -129,8 +129,8 @@ em gestos):
   - plataforma;
   - "rejogando".
   Cada registro vira uma entrada no diário.
-- **Status por jogo:** Quero jogar, Jogando, Pausado, Zerado, 100%, Abandonado. O backlog atual vira
-  "Quero jogar" e os concluídos viram "Zerado". O progresso do jogo do ciclo continua existindo e
+- **Status por jogo:** Quero jogar, Jogando, Pausado, Finalizado, 100%, Abandonado. O backlog atual vira
+  "Quero jogar" e os concluídos viram "Finalizado". O progresso do jogo do ciclo continua existindo e
   alimenta o status.
 - **Favoritos:** os quatro jogos de destaque no perfil, com ordem escolhida pela pessoa.
 - **Listas:** título, descrição, ranqueada ou não, e visibilidade (pública, seguidores ou privada).
@@ -138,7 +138,7 @@ em gestos):
 - **Seguir pessoas:** seguir é unilateral, como no Letterboxd. A atividade de quem você segue
   (registros, notas, resenhas, listas novas) aparece em Atividade → Amigos. Há sugestões de quem seguir
   a partir dos clubes em comum.
-- **Perfil:** cabeçalho (avatar, nome, bio), 4 favoritos, estatísticas (jogos no ano, zerados, nota
+- **Perfil:** cabeçalho (avatar, nome, bio), 4 favoritos, estatísticas (jogos no ano, finalizados, nota
   média), diário recente, listas e um gráfico de distribuição de notas.
 - **Privacidade:** visibilidade por registro e por lista. O perfil mostra a quem não é seguidor só o que
   é público.

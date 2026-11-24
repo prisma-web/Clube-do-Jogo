@@ -39,7 +39,7 @@ test('rating distribution for the profile chart', () => {
 });
 
 test('statuses, visibility and what the cycle progress feeds', () => {
-  assert.deepEqual(GAME_STATUSES.map(s => GAME_STATUS_LABELS[s]), ['Quero jogar', 'Jogando', 'Pausado', 'Zerado', '100%', 'Abandonado']);
+  assert.deepEqual(GAME_STATUSES.map(s => GAME_STATUS_LABELS[s]), ['Quero jogar', 'Jogando', 'Pausado', 'Finalizado', '100%', 'Abandonado']);
   assert.deepEqual([isGameStatus('paused'), isGameStatus('started'), isDiaryVisibility('followers'), isDiaryVisibility('club_members')], [true, false, true, false]);
   assert.deepEqual(GAME_STATUSES.map(isFinishedStatus), [false, false, false, true, true, false]);
   assert.deepEqual([statusFromProgress('not_started'), statusFromProgress('started'), statusFromProgress('finished')], [null, 'playing', 'finished']);

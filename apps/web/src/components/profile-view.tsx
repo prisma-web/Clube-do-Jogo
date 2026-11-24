@@ -154,7 +154,7 @@ export function ProfileView({
   const displayName = person.name?.trim() || "Membro do clube";
   const lists = {
     backlog: { games: data.backlog, empty: "Nenhum jogo na biblioteca", icon: <Library /> },
-    completed: { games: data.completed, empty: "Nenhum jogo zerado", icon: <Trophy /> },
+    completed: { games: data.completed, empty: "Nenhum jogo finalizado", icon: <Trophy /> },
   } as const;
   return (
     <div className="mx-auto w-full max-w-3xl space-y-6">
@@ -208,7 +208,7 @@ export function ProfileView({
         className="flex w-full"
         options={[
           { value: "backlog", label: "Jogos" },
-          { value: "completed", label: "Zerados" },
+          { value: "completed", label: "Finalizados" },
           { value: "platforms", label: "Consoles" },
         ]}
       />

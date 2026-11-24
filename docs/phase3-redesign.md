@@ -68,7 +68,7 @@ informações → personagens → nos seus clubes.
   nota, o banco atualiza `game_progress` das linhas de ciclos **ativos** em que aquele jogo é o jogo do
   ciclo de um clube da pessoa: `playing`/`paused` → `started`, `finished`/`completed` → `finished`,
   nota → `rating` (+ `rating_details`). Usa a mesma guarda `clube.sync_origin` dos gatilhos da fase 2,
-  para não entrar em ciclo com `sync_status_from_library`. Assim snapshots, "1 zerou · 5 jogando" e a lista
+  para não entrar em ciclo com `sync_status_from_library`. Assim snapshots, "1 finalizou · 5 jogando" e a lista
   de progresso do clube continuam funcionando sem mudança.
 
 ## 3. Anotações (página própria do jogo)

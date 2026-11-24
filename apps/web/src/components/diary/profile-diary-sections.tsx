@@ -175,7 +175,7 @@ export const ProfileDiarySections = personal(function ProfileDiarySections({ pro
         <section aria-label="Números do diário" className="card">
           <dl className="grid grid-cols-3 divide-x divide-separator">
             <Stat value={numbers.games_this_year} label={`Jogos ${year}`} />
-            <Stat value={numbers.finished} label="Zerados" />
+            <Stat value={numbers.finished} label="Finalizados" />
             <Stat
               value={numbers.average_rating ? formatAverage(numbers.average_rating) : "–"}
               label="Nota média"

@@ -140,7 +140,7 @@ capa nítida é o botão "Ampliar capa" (abre só ela); a Galeria mostra só cap
 - As artes e as fotos têm cores próprias, como uma imagem: **texto sobre elas é branco sobre véu escuro em
   todos os temas** (gradiente preto embaixo, pílulas `bg-black/45`). Fora disso, nada de cor literal.
 - Tela Clubes: um cartão grande por clube (banner com papel, nome, membros e avatares; jogo do ciclo com
-  "faltam N dias" e "1 zerou · 5 jogando"; engrenagem no canto para os ajustes), dados de
+  "faltam N dias" e "1 finalizou · 5 jogando"; engrenagem no canto para os ajustes), dados de
   `my_club_cards()` num pedido só. A tela continua existindo com um clube só: é onde ficam "Entrar com
   código" e "Criar clube" (o "+" da sidebar leva para lá) e é o destino depois de entrar.
 - Em outras superfícies a imagem é discreta: `ClubMark` (seletor de clubes, sidebar).

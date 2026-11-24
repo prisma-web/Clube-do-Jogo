@@ -522,7 +522,7 @@ function Screen() {
                 </span>
                 <span aria-hidden className="hidden min-[900px]:inline"> · </span>
                 <span className="block truncate min-[900px]:inline">
-                  {numbers.finished} {numbers.finished === 1 ? "zerado" : "zerados"}
+                  {numbers.finished} {numbers.finished === 1 ? "finalizado" : "finalizados"}
                 </span>
               </>
             )}
