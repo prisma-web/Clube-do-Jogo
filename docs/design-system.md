@@ -85,7 +85,8 @@ Tema novo = um bloco de sementes; efeitos são opcionais.
 | `Page`, `PageHeader`, `SectionHeader`, `BackLink` | moldura da tela: `Page width` sm · md · lg · full; cabeçalho com `title`, `subtitle`, ação; título de seção com ação à direita; `BackLink fallbackHref` volta no histórico ou cai no destino. |
 | `Select`, `RowSelect`, `RowNumber`, `Stepper`, `TextArea` | formulário: select nativo estilizado; `RowSelect`/`RowNumber` são os controles à direita de um `ListRow`; `Stepper` − / + com `min`, `max`; `TextArea` com `label`, `hint`, `error`. |
 | `Notice` | aviso em linha: `tone`, `title` e `action` opcionais; o ícone leva a cor, o texto fica em rótulo (AA). Erros de formulário ficam aqui, não em toast. |
-| `Chip`, `ChipRow` | filtro ou etiqueta em cápsula (`selected`, `onClick`); `ChipRow` rola na horizontal sem quebrar. |
+| `Chip`, `ChipRow` | filtro ou etiqueta em cápsula (`selected`, `onClick`); `ChipRow` rola na horizontal sem quebrar (é um `HorizontalScroller`). |
+| `HorizontalScroller` (`ui/horizontal-scroller.tsx`) | toda fila que rola na horizontal: `label` (vira região focável), `scrollerClassName` (gap, padding, snap), `arrowSize` sm · md, `fade`, `step`, `previousLabel`/`nextLabel`; `useFinePointer()` e `FINE_POINTER_QUERY`. Ver Rolagem horizontal. |
 | `Menu`, `MenuTrigger`, `MenuContent`, `MenuItem`, `MenuLabel`, `MenuSeparator` | menu pull-down de vidro, itens de 44 pt. `MenuItem`: `icon`, `destructive`, `onSelect` ou `href` (link). |
 | `SearchField` | campo de busca com lupa e limpar; `value`, `onValueChange`, `label`. |
 | `Poster`, `PosterGrid`, `PosterCard`, `PosterGridSkeleton` | capas 3:4 com espaço reservado; grade responsiva (3 colunas no celular, ~150 px no desktop); cartão com título (`titleLines` 1 ou 2), linha de apoio (`meta`, `trailing`), marca no canto (`badge`), controle no canto (`overlay`) e `linkProps` (gatilhos da Roda). Capa da grade com raio de no máximo 8 px (segue o tema abaixo disso). |
@@ -212,6 +213,47 @@ setas só com hover, faixa de miniaturas a partir de 640 px. Movimento reduzido:
 - O último clube usado é lembrado (`useLastClub`). Trocar de clube é navegação no cliente; o `ClubProvider`
   continua montado. Badges: `useNotificationBadges` (RPC `unread_notification_count()` + `user_notifications`;
   falha em silêncio se não existirem).
+
+## Rolagem horizontal
+
+Toda fila que rola de lado (chips, carrossel de imagens, faixas) usa `HorizontalScroller`; nada de
+`overflow-x-auto` solto em tela nova. A regra segue o modo de apontar, não o tipo de aparelho:
+
+| Entrada | Media feature | Comportamento |
+|---|---|---|
+| Toque | `(pointer: coarse)`, sem mouse | só o gesto de deslizar (momento e snap nativos). Sem setas, sem barra de rolagem. |
+| Mouse ou trackpad | `(any-hover: hover) and (any-pointer: fine)` | o mesmo gesto/trackpad e Shift + roda, mais setas anterior/próximo que avançam ~85 % da largura visível e somem nas pontas. |
+| Ambos | — | esmaecimento na borda só do lado que tem mais conteúdo, crescendo com a distância rolada; com setas, a faixa sob o botão fica limpa antes do esmaecimento. Barra de rolagem sempre oculta. |
+
+- **Por que media features e não user agent.** O que decide se a seta ajuda é haver um ponteiro preciso, não
+  "ser celular": notebook com tela de toque tem trackpad (setas), tablet com mouse conectado passa a ter setas
+  na hora, celular nunca. `any-pointer`/`any-hover` olham todos os dispositivos de entrada; `pointer` só o
+  principal, que num notebook com toque pode ser o dedo. User agent não informa nada disso e mente com
+  frequência.
+- **CSS primeiro.** As setas aparecem por variante de media query
+  (`[@media(any-hover:hover)_and_(any-pointer:fine)]:grid`), então o HTML do servidor já sai certo: sem
+  diferença de hidratação, sem salto de layout. O JS só mede a posição (quais setas e esmaecimentos valem).
+  `useFinePointer()` existe para quando o JS precisa saber; no servidor devolve `false` (toque primeiro).
+- **Barra oculta.** No toque ninguém usa a barra; com mouse, as setas, o esmaecimento e o item cortado já
+  indicam que há mais, e uma barra sob uma fila de chips é ruído.
+- **Setas.** Vidro, contorno `rounded-button` (segue o tema), `sm` 32 px para chips e `md` 40 px para mídia;
+  distância da borda por `[--hs-arrow-inset:…]` no `className`. Somem (opacidade 0, sem clique) na ponta
+  correspondente. Rolagem suave, instantânea com movimento reduzido (sistema ou `html[data-reduce-motion]`).
+- **Teclado e leitores de tela.** Com `label`, a fila vira `region` focável e o navegador a rola com ← →; use
+  quando os itens não são focáveis ou para nomear um carrossel. Com itens focáveis (chips), Tab percorre e
+  o foco traz o item para a vista. As setas são atalho de mouse (`tabIndex=-1`). O anel de foco é desenhado
+  no contorno da fila, porque a máscara de esmaecimento o cortaria.
+- **Gestos do sistema.** `overscroll-behavior-x: contain` impede que chegar à ponta dispare o "voltar" do
+  trackpad. RTL funciona (lados lógicos, ícones espelhados).
+- **Fora do padrão:** o visualizador de imagens em tela cheia (paginação própria) e tabelas de dados largas
+  (a barra fica, é conteúdo bidimensional). O app nativo (`apps/mobile`) já usa `ScrollView horizontal` com
+  `showsHorizontalScrollIndicator={false}`: só gesto, nada a mudar.
+
+Usos: `ChipRow` (Explorar, Diário › Jogos, convite, sugestões de plataforma em Registrar) e a galeria do jogo.
+
+Para levar a outro projeto React + Tailwind v4: copie `ui/horizontal-scroller.tsx` (depende só de React,
+lucide-react e `cn`) e troque o que o comentário do topo lista (import do `cn`, aparência das setas, rótulos
+padrão, preferência de movimento reduzido).
 
 ## Movimento
 
