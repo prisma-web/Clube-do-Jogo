@@ -105,7 +105,16 @@ export function useUrlDialog(id: string, match: Record<string, string> = {}) {
     replaceUrl(Object.fromEntries(OVERLAY_KEYS.map(key => [key, null])));
   }, []);
 
-  const setParam = useCallback((key: string, value: string | number | null) => {
+  /**
+   * Changes a parameter of the open dialog (the image shown, a step, a tab). Moving inside an overlay replaces
+   * the entry, so Back closes the overlay instead of replaying every image or step seen in it; `push` is for a
+   * step Back should really return to (rare).
+   */
+  const setParam = useCallback((key: string, value: string | number | null, options: { push?: boolean } = {}) => {
+    if (!options.push) {
+      replaceUrl({ [key]: value });
+      return;
+    }
     const state = window.history.state as OverlayHistoryState | null;
     pushUrl({ [key]: value }, state?.__clubeOverlayId ? {
       __clubeOverlayId: state.__clubeOverlayId,

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Image from 'next/image';
 import * as Dialog from '@radix-ui/react-dialog';
+import { useBackDismiss } from '@/hooks/use-back-dismiss';
 import { AnimatePresence, motion } from 'motion/react';
 import { CheckCircle2, Compass, Gamepad2, Library, Sparkles, Trophy, X } from 'lucide-react';
 import {
@@ -87,6 +88,8 @@ export function ProductUpdateDialog({ update = currentProductUpdate }: { update?
     if (!next) rememberSeen(storageKey);
     setOpen(next);
   }, [storageKey]);
+
+  useBackDismiss(open, () => changeOpen(false));
 
   function finishUpdate() {
     changeOpen(false);

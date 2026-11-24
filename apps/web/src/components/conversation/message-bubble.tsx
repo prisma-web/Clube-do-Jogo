@@ -5,6 +5,7 @@ import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { Copy, CornerUpLeft, Ellipsis, Pencil, SmilePlus, Trash2 } from "lucide-react";
 import { parseMentions } from "@clube-do-jogo/domain/mentions";
 import { Avatar } from "@/components/ui/avatar";
+import { useBackDismiss } from "@/hooks/use-back-dismiss";
 import { MenuContent, MenuItem, MenuSeparator } from "@/components/ui/menu";
 import { isPendingMessage, type ThreadMessage } from "@/lib/conversation";
 import { formatMessageTime } from "@/lib/when";
@@ -82,6 +83,7 @@ export const MessageBubble = memo(function MessageBubble({
   const deleted = Boolean(message.deleted_at);
   const interactive = !pending && !deleted;
   const time = formatMessageTime(message.created_at, new Date(now));
+  useBackDismiss(menuOpen && interactive, () => actions.onMenuChange(null));
 
   return (
     <li

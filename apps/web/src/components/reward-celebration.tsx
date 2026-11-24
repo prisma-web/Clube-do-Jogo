@@ -6,6 +6,7 @@ import { Check, Gift, X } from 'lucide-react';
 import type { RewardGrant } from '@/lib/types';
 import { formatMonth } from '@/lib/utils';
 import { isThemeId } from '@/lib/themes';
+import { useBackDismiss } from '@/hooks/use-back-dismiss';
 import { Button, IconButton } from './ui/button';
 
 const confetti = [
@@ -32,6 +33,7 @@ export function RewardCelebration({
   const gameTitle = grant.reward.cycle?.game?.title || 'o jogo do clube';
   const canUseTheme = grant.reward.kind === 'theme' && isThemeId(grant.reward.theme_id);
   const imageUrl = grant.reward.image_url || '/reward-unlock.svg';
+  useBackDismiss(true, () => void onAcknowledge());
 
   return (
     <DialogPrimitive.Root open onOpenChange={open => {
