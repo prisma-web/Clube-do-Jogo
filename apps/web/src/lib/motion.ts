@@ -24,6 +24,8 @@ export const motionTokens = {
   bouncy: spring(0.5, 0.3),
   /** Dispensar: mais rápido e sem bounce. */
   fast: spring(0.35, 0),
+  /** Disclosure (acordeão) abrindo/fechando: ~300 ms, sem bounce, como o DisclosureGroup do SwiftUI. */
+  disclosure: spring(0.35, 0),
   /** Cross-fades e popovers de ponteiro. */
   quick: spring(0.25, 0),
   /** Segmented control e polegar do switch. Quase sem bounce: seleção é resposta, não brincadeira. */

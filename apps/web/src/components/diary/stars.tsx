@@ -3,15 +3,13 @@
 import { useRef } from "react";
 import { Heart, Star, X } from "lucide-react";
 import { LOG_RATING_MAX, formatStarsNumber, starParts } from "@clube-do-jogo/domain";
+import { heartColor } from "@/components/ui/like";
 import { cn } from "@/lib/utils";
 
 const sizes = { sm: "size-3.5", md: "size-[1.125rem]", lg: "size-7" } as const;
 
-/**
- * The ♥ color: the system pink pulled 30% toward the label ink, so the mark keeps at least 3:1 against
- * the card in the light themes too (plain pink is 2:1 on Retro Tech's paper).
- */
-export const heartColor = "text-[color-mix(in_srgb,var(--pink)_70%,var(--label))]";
+/** The ♥ color lives with the like primitive (`ui/like.tsx`). */
+export { heartColor };
 
 function StarGlyph({ fill, outlined, className }: { fill: "full" | "half" | "empty"; outlined?: boolean; className?: string }) {
   return (
