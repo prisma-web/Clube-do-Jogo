@@ -72,9 +72,19 @@ num `filter`. Sobre cena animada, navegação e cartões são quase opacos, sem 
 Cósmica, Bosque Luminoso). A cena da Fogueira só é montada nesse tema; Reduzir movimento para tudo.
 
 **Herói do ciclo:** a capa não se mexe no hover (no toque o hover gruda); com ponteiro fino só acende um anel.
-O fundo é a capa com desfoque curto (~10 px) sob um véu uniforme do `--bg-2` mais o escurecimento das bordas:
-a leitura vem do véu, não do desfoque. O destaque vem da arte, do selo com coroa e do título grande: sem halo
-colorido em volta do cartão nem brilho na capa, em nenhum tema.
+O fundo é a capa tratada como impressão, não como desfoque: ampliada (1,6×), em escala de cinza, com contraste
+de cinema e só 5 px de desfoque, multiplicada por um monotom no tom do tema (`--hero-tone`, o acento misturado
+ao `--bg-2`: ciano no Neon, ouro no Deluxe, brasa na Fogueira). A leitura vem do véu: vinheta nas bordas e o
+`--bg-2` quase sólido onde fica o texto (embaixo no celular, à direita no desktop). Temas claros (Retro Tech,
+Ilha Pacífica) não usam o monotom: a capa clara e pouco desfocada fica sob o véu de papel. O destaque vem da
+arte, do selo com coroa e do título grande: sem halo colorido em volta do cartão nem brilho na capa, em nenhum
+tema. A turma aparece em grupos por situação (finalizou · jogando · não começou): uma pilha de até 4 avatares
+sobre um ponto na cor da situação (verde, azul, cinza) e a contagem; o toque leva ao Progresso do clube.
+
+**Página do jogo, ações:** "Registrar" é a única ação cheia, na mesma linha do ♥ e do "adicionar a lista"
+(redondos; no desktop, duas metades com rótulo embaixo dele). Logo abaixo, um cartão de resumo com ícones
+alinhados: Status (linha de pop-up `GameStatusMenu row`: "Status ··· Pausado ⇅", ou "Definir"), o último
+registro (data, "Último registro", estrelas e ♥) e Anotações · N. O status não se repete em outro lugar.
 
 ### Cor da marca
 
