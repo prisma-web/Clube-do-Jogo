@@ -296,3 +296,24 @@ test("media refinement becomes visible through the same client without changing 
   assert.deepEqual(after.screenshot_urls, screenshots);
   assert.deepEqual((await client.search("Game 1"))[0], after);
 });
+
+test('search ranks by relevance first: "Port" finds Portal and Portal 2 before more popular partial matches', async (t) => {
+  const titles = [
+    ["Metal Gear Solid: Portable Ops", 19837],
+    ["Nintendo Switch Sports", 18945],
+    ["Transport Tycoon Deluxe", 18740],
+    ["Portal", 9992],
+    ["Portal 2", 9991],
+    ["Wii Sports", 9848],
+  ];
+  const { directory, client } = await fixture(
+    titles.map(([title, priority], index) => game(index + 1, { title, priority })),
+  );
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const found = (await client.search("Port")).map((g) => g.title);
+  assert.deepEqual(found.slice(0, 3), ["Portal", "Portal 2", "Metal Gear Solid: Portable Ops"]);
+  assert.deepEqual((await client.search("portal")).map((g) => g.title).slice(0, 2), ["Portal", "Portal 2"]);
+  assert.deepEqual((await client.search("portla")).map((g) => g.title).slice(0, 2), ["Portal", "Portal 2"]);
+  // Without a query the chosen order (priority) is unchanged.
+  assert.equal((await client.search(""))[0].title, "Metal Gear Solid: Portable Ops");
+});

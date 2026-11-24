@@ -1,6 +1,7 @@
 import "server-only";
 import pg from "pg";
 import type { CatalogClient, CatalogGame } from "@clube/catalog-contracts";
+import { catalogRankSql, normalizeSearch } from "@clube-do-jogo/domain/search";
 import { genrePatterns, platformCatalog } from "./catalog-taxonomy";
 import { createFileCatalog } from "./file-catalog";
 import { localCatalogDirectory } from "./local-catalog";
@@ -15,8 +16,12 @@ export function catalogDatabase() {
     statement_timeout: 5000,
   }));
 }
+/** Relevance of a catalog row to the query ($9 normalized query, $10 its words): docs in domain/search.ts. */
+const RANK_SQL = catalogRankSql("i.title", "i.aliases", "$9::text", "$10");
+
 const postgresCatalog: CatalogClient = {
   async search(query, options = {}) {
+    const normalized = normalizeSearch(query);
     const sort =
       options.sort === "rated"
         ? "(p.payload->>'average_rating')::numeric DESC NULLS LAST"
@@ -25,14 +30,15 @@ const postgresCatalog: CatalogClient = {
           : "i.priority DESC";
     const { rows } = await catalogDatabase().query(
       `SELECT p.payload FROM published_games p JOIN catalog_index i ON i.id=p.id
-   WHERE (i.title ILIKE $1 OR EXISTS(SELECT 1 FROM unnest(i.aliases) a WHERE a ILIKE $1)
-     OR EXISTS(SELECT 1 FROM external_game_ids e WHERE e.game_id=i.id
-       AND (e.external_id=$8 OR e.provider||':'||e.external_id=$8)))
+   CROSS JOIN LATERAL (SELECT CASE WHEN $9::text='' THEN 0 ELSE ${RANK_SQL} END AS rank,
+     EXISTS(SELECT 1 FROM external_game_ids e WHERE e.game_id=i.id
+       AND (e.external_id=$8 OR e.provider||':'||e.external_id=$8)) AS external) r
+   WHERE (r.rank IS NOT NULL OR r.external OR i.title ILIKE $1 OR EXISTS(SELECT 1 FROM unnest(i.aliases) a WHERE a ILIKE $1))
    AND ($4::text[] IS NULL OR EXISTS(SELECT 1 FROM jsonb_array_elements_text(p.payload->'genres') g WHERE g ILIKE ANY($4)))
    AND ($5::text[] IS NULL OR EXISTS(SELECT 1 FROM jsonb_array_elements_text(p.payload->'platforms') g WHERE g ILIKE ANY($5)))
    AND ($6::int IS NULL OR (p.payload->>'release_year')::int=$6)
    AND ($7::boolean=false OR (p.payload->>'release_year')::int>extract(year FROM now()))
-   ORDER BY ${sort},p.id LIMIT $2 OFFSET $3`,
+   ORDER BY CASE WHEN r.external THEN 0 ELSE COALESCE(r.rank,3) END,${sort},p.id LIMIT $2 OFFSET $3`,
       [
         `%${query.replace(/[\\%_]/g, "\\$&")}%`,
         Math.floor(Math.min(40, Math.max(1, options.limit || 24))),
@@ -47,6 +53,8 @@ const postgresCatalog: CatalogClient = {
         options.year || null,
         options.sort === "anticipated",
         query.trim(),
+        normalized,
+        normalized ? normalized.split(" ") : [],
       ],
     );
     return rows.map((row) => row.payload as CatalogGame);

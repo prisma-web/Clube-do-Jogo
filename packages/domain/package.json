@@ -20,6 +20,7 @@
     "./mentions": "./src/mentions.ts",
     "./notifications": "./src/notifications.ts",
     "./diary": "./src/diary.ts",
+    "./search": "./src/search.ts",
     "./stable-errors": "./src/stable-errors.ts"
   }
 }

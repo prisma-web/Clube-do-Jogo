@@ -172,6 +172,13 @@ produção ainda é preciso decidir:
 Veja `docs/catalog-local-mvp.md` e `docs/catalog-synopses.md`. Enquanto isso não for decidido, a
 produção segue com o catálogo atual.
 
+**Busca por relevância (sem migração).** A busca do banco de catálogo (`lib/catalog.ts`) ordena por
+relevância (título exato, começo do título, começo de palavra, trecho, iniciais, erro de digitação) antes
+da ordem escolhida; a regra está em `packages/domain/src/search.ts`. Ela usa `strict_word_similarity` do
+`pg_trgm`, que `infra/catalog-db/001_catalog.sql` já cria (Postgres ≥ 11). Antes do deploy, confira no
+banco de catálogo, com o papel `catalog_app`: `SELECT strict_word_similarity('portla', 'portal');` deve
+responder um número (≈ 0,4), não um erro.
+
 ## 6. Depois do deploy
 
 - [ ] Cadastro com um e-mail novo e real: o e-mail chega, o link abre `https://<domínio>/auth/confirm…`

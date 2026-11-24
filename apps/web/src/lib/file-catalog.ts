@@ -10,6 +10,7 @@ import {
 import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
 import type { CatalogClient, CatalogGame } from "@clube/catalog-contracts";
+import { searchRank } from "@clube-do-jogo/domain/search";
 
 type RecordValue = Record<string, unknown>;
 export interface FileCatalogSnapshot {
@@ -381,12 +382,17 @@ export function createFileCatalog(
           )
         : [];
       const year = (options.now?.() || new Date()).getUTCFullYear();
+      // Relevance first (@clube-do-jogo/domain/search: exact, prefix, word start, substring, typo), then the chosen order.
+      const ranks = new Map<string, number>();
       const rows = (await published()).filter(
         ({ game, record }) =>
           (!term ||
-            [game.title, ...game.aliases, String(record.qid || "")].some(
-              (name) => normalize(name).includes(term),
-            )) &&
+            (() => {
+              const qid = String(record.qid || "");
+              const rank = qid && normalize(qid) === term ? 0 : searchRank(query, [game.title, ...game.aliases]);
+              if (rank !== null) ranks.set(game.id, rank);
+              return rank !== null;
+            })()) &&
           (!genre.length ||
             game.genres.some((g) =>
               genre.some((name) => normalize(g).includes(name)),
@@ -398,6 +404,8 @@ export function createFileCatalog(
             (game.release_year !== null && game.release_year > year)),
       );
       rows.sort((a, b) => {
+        const relevance = (ranks.get(a.game.id) ?? 0) - (ranks.get(b.game.id) ?? 0);
+        if (relevance) return relevance;
         if (search.sort === "rated") {
           const difference =
             (b.game.average_rating ?? -Infinity) -
