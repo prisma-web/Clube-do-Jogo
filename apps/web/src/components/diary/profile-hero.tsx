@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { ChevronLeft, Ellipsis, Eye, Heart, Palette, Pencil, Share2 } from "lucide-react";
-import { backdropFraming, backdropGames, backdropTone, FAVORITE_SLOTS } from "@clube-do-jogo/domain";
+import { backdropFraming, backdropGames, backdropIntensity, backdropTone, FAVORITE_SLOTS } from "@clube-do-jogo/domain";
 import { overMediaButton } from "@/components/game-hero";
 import { IconButton } from "@/components/ui/button";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
@@ -151,7 +151,11 @@ export const ProfileHero = personal(function ProfileHero({
               panels={panels}
               seed={profileId}
               tone={backdropTone(showcase.data?.tone)}
-              className="inset-0 min-[900px]:rounded-t-card"
+              intensity={backdropIntensity(showcase.data?.intensity)}
+              // Reaches below the band to just above the name (the avatar is centered on the band's
+              // bottom edge: 88px on phones, 112px from sm up); the dissolve curves up around the
+              // avatar's upper half, so the name and bio never sit on the art.
+              className="inset-x-0 top-0 h-[calc(100%+3rem)] [--dissolve-rx:230px] [--dissolve-ry:94px] sm:h-[calc(100%+4rem)] sm:[--dissolve-rx:250px] sm:[--dissolve-ry:123px] min-[900px]:rounded-t-card"
             />
           )}
           <div className="absolute inset-x-0 top-0 flex items-start justify-between p-3 sm:px-8 min-[900px]:px-4">

@@ -9,9 +9,11 @@ export interface ProfileShowcase {
   tone: string | null;
   /** Per game id, how its cover sits in its panel; missing games use the automatic framing. */
   framing: Record<string, BackdropFraming> | null;
+  /** 0–100, how strongly the covers take the tone; null is the default. */
+  intensity: number | null;
 }
 
-export const DEFAULT_SHOWCASE: ProfileShowcase = { gameIds: null, tone: null, framing: null };
+export const DEFAULT_SHOWCASE: ProfileShowcase = { gameIds: null, tone: null, framing: null, intensity: null };
 
 export const showcaseKey = (userId: string) => `profile:showcase:${userId}`;
 
@@ -20,21 +22,22 @@ export const showcaseKey = (userId: string) => `profile:showcase:${userId}`;
  * the columns yet (deploy before migration) only loses the customization, never the profile.
  */
 export async function fetchProfileShowcase(supabase: SupabaseClient, userId: string): Promise<ProfileShowcase> {
-  const { data, error } = await supabase
-    .from("profiles")
-    .select("backdrop_game_ids,backdrop_tone,backdrop_framing")
-    .eq("id", userId)
-    .maybeSingle();
+  const read = (columns: string) => supabase.from("profiles").select(columns).eq("id", userId).maybeSingle();
+  let { data, error } = await read("backdrop_game_ids,backdrop_tone,backdrop_framing,backdrop_intensity");
+  // A database still without the intensity column (20261129040000) keeps the rest.
+  if (error) ({ data, error } = await read("backdrop_game_ids,backdrop_tone,backdrop_framing"));
   if (error || !data) return DEFAULT_SHOWCASE;
-  const row = data as {
+  const row = data as unknown as {
     backdrop_game_ids: string[] | null;
     backdrop_tone: string | null;
     backdrop_framing: Record<string, BackdropFraming> | null;
+    backdrop_intensity?: number | null;
   };
   return {
     gameIds: row.backdrop_game_ids?.length ? row.backdrop_game_ids : null,
     tone: row.backdrop_tone,
     framing: row.backdrop_framing && typeof row.backdrop_framing === "object" ? row.backdrop_framing : null,
+    intensity: typeof row.backdrop_intensity === "number" ? row.backdrop_intensity : null,
   };
 }
 
@@ -45,6 +48,7 @@ export async function saveProfileShowcase(supabase: SupabaseClient, userId: stri
       backdrop_game_ids: showcase.gameIds?.length ? showcase.gameIds.slice(0, 5) : null,
       backdrop_tone: showcase.tone,
       backdrop_framing: showcase.framing,
+      backdrop_intensity: showcase.intensity,
     })
     .eq("id", userId);
   if (error) throw error;

@@ -1,6 +1,6 @@
 "use client";
 
-import { DEFAULT_FRAMING, type BackdropFraming, type BackdropTone, type CoverTone } from "@clube-do-jogo/domain";
+import { DEFAULT_BACKDROP_INTENSITY, DEFAULT_FRAMING, type BackdropFraming, type BackdropTone, type CoverTone } from "@clube-do-jogo/domain";
 import { useCoverTones } from "@/lib/cover-tone";
 import { cn } from "@/lib/utils";
 
@@ -9,19 +9,24 @@ const GRAIN =
   "url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.5 0 0 0 0 0.5 0 0 0 0 0.5 0 0 0 0.9 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>\")";
 
 /**
- * The bottom dissolve is curved, not a straight line: it rises behind the avatar in the middle and
- * reaches lower at both sides, so the art seems to flow around the identity below it. A straight
- * fade (the sides) intersected with an ellipse cut out at the bottom center.
+ * The bottom dissolve is curved, not a straight line: the backdrop is gone by its bottom edge at
+ * both sides (the caller makes that edge sit just above the name) and, toward the middle, by an
+ * ellipse that rises to the avatar's vertical middle and hugs its upper half, so nothing of the art
+ * is ever behind the name or the bio. Each edge starts fading about 50px before it. The ellipse's
+ * radii come from the caller (`--dissolve-rx`, `--dissolve-ry`): the art is transparent inside the
+ * inner 52% of it and fully there at its rim.
  */
 const DISSOLVE_LAYERS = [
-  "linear-gradient(to bottom, #000 50%, transparent 100%)",
-  "radial-gradient(ellipse 46% 78% at 50% 100%, transparent 18%, #000 100%)",
+  "linear-gradient(to bottom, #000 calc(100% - 52px), transparent 100%)",
+  "radial-gradient(var(--dissolve-rx, 230px) var(--dissolve-ry, 94px) at 50% 100%, transparent 52%, rgb(0 0 0 / 0.5) 76%, #000 100%)",
+  // Soft side edges, so the part that reaches below the banner never ends on a straight line.
+  "linear-gradient(to right, transparent, #000 5%, #000 95%, transparent)",
 ].join(", ");
 const DISSOLVE: React.CSSProperties = {
   maskImage: DISSOLVE_LAYERS,
   maskComposite: "intersect",
   WebkitMaskImage: DISSOLVE_LAYERS,
-  WebkitMaskComposite: "source-in",
+  WebkitMaskComposite: "source-in, source-in",
 };
 
 /** Every cover is brought to about this luminance, so no slice outshines the others. */
@@ -85,6 +90,7 @@ export function ProfileBackdrop({
   panels,
   seed,
   tone,
+  intensity = DEFAULT_BACKDROP_INTENSITY,
   className,
 }: {
   panels: readonly BackdropPanel[];
@@ -92,6 +98,8 @@ export function ProfileBackdrop({
   seed: string;
   /** The one color of every panel (profiles.backdrop_tone). */
   tone: BackdropTone;
+  /** 0 (covers stay gray) to 100 (fully tinted): the opacity of the tone over the gray covers. */
+  intensity?: number;
   className?: string;
 }) {
   const covers = panels.map((panel) => panel.url);
@@ -148,8 +156,8 @@ export function ProfileBackdrop({
                     transform: `scale(${(1.1 * framing.zoom).toFixed(3)})`,
                   }}
                 />
-                {tone.saturation > 0 || tone.key === "accent" ? (
-                  <span className="absolute inset-0 opacity-90 mix-blend-color" style={{ background: color }} />
+                {(tone.saturation > 0 || tone.key === "accent") && intensity > 0 ? (
+                  <span className="absolute inset-0 mix-blend-color" style={{ background: color, opacity: intensity / 100 }} />
                 ) : null}
                 {/* Lifted, cool shadows: nothing in the panel gets darker than a deep teal. */}
                 <span className="absolute inset-0 bg-[hsl(198_50%_9%)] mix-blend-lighten" />

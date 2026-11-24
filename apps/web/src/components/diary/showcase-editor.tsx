@@ -7,6 +7,8 @@ import {
   backdropFraming,
   backdropGames,
   backdropTone,
+  backdropIntensity,
+  DEFAULT_BACKDROP_INTENSITY,
   DEFAULT_BACKDROP_TONE,
   DEFAULT_FRAMING,
   FRAMING_ZOOM_MAX,
@@ -136,6 +138,7 @@ function Editor({
 }) {
   const [games, setGames] = useState(() => backdropGames(initial.gameIds, favorites, highlights));
   const [tone, setTone] = useState(backdropTone(initial.tone).key);
+  const [intensity, setIntensity] = useState(backdropIntensity(initial.intensity));
   const [framing, setFraming] = useState<Record<string, BackdropFraming>>(() =>
     Object.fromEntries(favorites.map((game) => [game.id, backdropFraming(initial.framing, game.id)])),
   );
@@ -165,6 +168,7 @@ function Editor({
       await onSave({
         gameIds: same ? null : games.map((game) => game.id),
         tone: tone === DEFAULT_BACKDROP_TONE ? null : tone,
+        intensity: intensity === DEFAULT_BACKDROP_INTENSITY ? null : intensity,
         framing: framingToStore(
           framing,
           games.map((game) => game.id),
@@ -178,9 +182,16 @@ function Editor({
 
   return (
     <div className="space-y-6 pb-2">
-      <div className="relative -mx-1 h-32 overflow-hidden rounded-card bg-bg-2">
+      {/* Stays in view while the person scrolls to the colors and the intensity below. */}
+      <div className="sticky top-0 z-10 -mx-1 h-32 overflow-hidden rounded-card bg-bg-2 shadow-[0_8px_20px_-12px_rgb(0_0_0/0.6)]">
         {panels.length ? (
-          <ProfileBackdrop panels={panels} seed={seed} tone={backdropTone(tone)} className="inset-0" />
+          <ProfileBackdrop
+            panels={panels}
+            seed={seed}
+            tone={backdropTone(tone)}
+            intensity={intensity}
+            className="inset-0"
+          />
         ) : (
           <p className="grid h-full place-items-center px-6 text-center text-subhead text-label-2">
             Escolha jogos para o fundo.
@@ -312,6 +323,25 @@ function Editor({
             );
           })}
         </div>
+        <label className="mt-4 block px-1">
+          <span className="flex items-baseline justify-between px-3 text-footnote text-label-2">
+            <span>Intensidade da cor</span>
+            <span className="tabular">{intensity}%</span>
+          </span>
+          <input
+            type="range"
+            min={0}
+            max={100}
+            step={5}
+            value={intensity}
+            onChange={(event) => setIntensity(Number(event.target.value))}
+            className="mt-1.5 block w-full accent-[var(--accent)]"
+          />
+          <span aria-hidden className="flex justify-between px-1 text-caption text-label-3">
+            <span>Cinza</span>
+            <span>Forte</span>
+          </span>
+        </label>
       </section>
 
       {error && <Notice tone="error">{error}</Notice>}
