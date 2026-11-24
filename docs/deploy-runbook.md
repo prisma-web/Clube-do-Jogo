@@ -81,6 +81,13 @@ Passos:
     `game_club_relations()` passam a devolver também `started_at`/`ends_at` do ciclo, para nomeá-lo pela
     duração ("Jogo de novembro", "Jogo da semana", "Jogo da vez"). Só `CREATE OR REPLACE` das mesmas
     funções, com os mesmos grants. Sem ela os ciclos aparecem como mensais ("Jogo de <mês>").
+  - `20261130030000_profile_audience.sql`: perfil visto pelos outros. Só funções novas, sem mudar
+    política nem dados: `audience_sees_diary`, `profile_preview_access`, `profile_preview_logs`,
+    `profile_preview_lists` e `profile_preview_stats` (o "Ver como os outros veem" pede ao servidor só
+    as próprias linhas, filtradas pela regra do RLS para a audiência escolhida) e `profile_follows`
+    (seguidores/seguindo de um perfil, nomeando só quem o leitor pode ver). Sem ela o perfil abre
+    normalmente, mas a prévia de visitante e as páginas de seguidores mostram erro: aplique antes de
+    publicar o web.
 - [ ] Leia cada migração pendente procurando `DROP`, `TRUNCATE`, `DELETE`, `ALTER ... TYPE` e
       `SET NOT NULL`. Todas foram escritas para ser aditivas e idempotentes, com backfill para o
       clube legado `00000000-0000-4000-8000-000000000001`, que recebe todos os dados anteriores ao
