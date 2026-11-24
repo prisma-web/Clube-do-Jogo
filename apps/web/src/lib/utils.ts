@@ -1,5 +1,5 @@
 import { clsx, type ClassValue } from "clsx";
-import { twMerge } from "tailwind-merge";
+import { extendTailwindMerge } from "tailwind-merge";
 import { formatMonth, formatShortDate } from "@clube-do-jogo/domain";
 import type { ClubCycle } from "./types";
 
@@ -13,6 +13,30 @@ export {
   monthKey,
   shiftMonth,
 } from '@clube-do-jogo/domain';
+
+// tailwind-merge has to know the design-system tokens (styles/tokens.css): without them it takes
+// `text-headline` for a text color and drops `text-accent-fg` next to it (unreadable filled buttons
+// in the light themes), and it does not see `rounded-card` as a radius.
+const twMerge = extendTailwindMerge({
+  extend: {
+    theme: {
+      text: [
+        "large-title",
+        "title1",
+        "title2",
+        "title3",
+        "headline",
+        "body",
+        "callout",
+        "subhead",
+        "footnote",
+        "caption",
+        "caption2",
+      ],
+      radius: ["control", "card", "sheet"],
+    },
+  },
+});
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
