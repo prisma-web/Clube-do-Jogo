@@ -9,7 +9,7 @@ export function clubHomeHref(slug: string) {
 /** A seção (aba) de uma rota. Rotas de clube contam como Clube, exceto o catálogo do clube (Explorar). */
 export function sectionOf(pathname: string): Section | null {
   if (/^\/c\/[^/]+\/jogos(\/|$)/.test(pathname) || /^\/jogos(\/|$)/.test(pathname)) return "explorar";
-  if (pathname.startsWith("/c/") || pathname === "/clubes" || pathname === "/jogo-do-mes" || pathname === "/ranking")
+  if (pathname.startsWith("/c/") || pathname === "/clubes" || pathname === "/jogo-do-mes" || pathname === "/ranking" || pathname === "/goty-2026")
     return "clube";
   if (
     pathname === "/diario" ||

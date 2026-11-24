@@ -7,6 +7,7 @@ import { useApp } from "@/components/app-provider";
 import { useClub } from "@/components/club-provider";
 import { ClubMark } from "@/components/club/club-mark";
 import { ClubCard, ConversationCard, NextMeetingCard, VotingCard } from "@/components/club/club-cards";
+import { GotyClubCard } from "@/components/goty/goty-club-card";
 import { CycleActions, CycleHero } from "@/components/club/cycle-hero";
 import { useThread } from "@/components/conversation/use-thread";
 import { MeetingCreateSheet } from "@/components/meetings/meeting-sheets";
@@ -164,6 +165,7 @@ export default function ClubPage() {
             month={month}
             className="order-3 min-[900px]:order-none"
           />
+          <GotyClubCard base={base} className="order-3 min-[900px]:order-none" />
           <ListSection title="Mais" className="order-5 min-[900px]:order-none">
             <ListRow
               leading={<History className="size-5" />}
