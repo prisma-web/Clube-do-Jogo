@@ -137,8 +137,10 @@ export const MessageBubble = memo(function MessageBubble({
                   event.stopPropagation();
                   actions.onJump(message.parent!.id);
                 }}
-                className="mb-1.5 block w-full min-w-0 whitespace-normal rounded-[8px] bg-fill-4 py-1 pl-2.5 pr-2 text-left shadow-[inset_3px_0_0_var(--accent)]"
+                // The accent bar is a straight strip (as in WhatsApp), not a shadow that bends with the corners.
+                className="relative mb-1.5 block w-full min-w-0 overflow-hidden whitespace-normal rounded-[6px] bg-fill-4 py-1 pl-3 pr-2 text-left"
               >
+                <span aria-hidden className="absolute inset-y-0 left-0 w-[3px] bg-accent" />
                 <span className="block truncate text-footnote font-medium text-accent-text">
                   {message.parent.user_id === myId ? "Você" : message.parent.name}
                 </span>

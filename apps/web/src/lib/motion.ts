@@ -26,13 +26,16 @@ export const motionTokens = {
   fast: spring(0.35, 0),
   /** Cross-fades e popovers de ponteiro. */
   quick: spring(0.25, 0),
-  /** Segmented control e polegar do switch. */
-  snappyFast: spring(0.3, 0.15),
+  /** Segmented control e polegar do switch. Quase sem bounce: seleção é resposta, não brincadeira. */
+  snappyFast: spring(0.3, 0.05),
 } satisfies Record<string, Transition>;
 
-/** A borda que lidera o movimento do indicador (tab bar, segmented) e a que segue, mais macia. */
-export const indicatorLead: Transition = { type: "spring", visualDuration: 0.26, bounce: 0.2 };
-export const indicatorTrail: Transition = { type: "spring", visualDuration: 0.4, bounce: 0.12 };
+/**
+ * A borda que lidera o movimento do indicador (tab bar, segmented) e a que segue um pouco depois.
+ * Sem bounce e com pouca diferença entre as duas: o indicador estica de leve e assenta, sem quicar.
+ */
+export const indicatorLead: Transition = { type: "spring", visualDuration: 0.28, bounce: 0 };
+export const indicatorTrail: Transition = { type: "spring", visualDuration: 0.34, bounce: 0 };
 
 /** Movimento reduzido: preferência do sistema ou a do app (`<html data-reduce-motion="true">`). */
 export function prefersReducedMotion() {
