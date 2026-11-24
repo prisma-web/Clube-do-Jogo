@@ -298,16 +298,25 @@
   animation: ui-fade-out 150ms ease-out forwards;
 }
 
-/* Skeleton: pulso lento de opacidade (só compositor). Parado com movimento reduzido. */
+/* Skeleton: invisível nos primeiros 300 ms (respostas rápidas nunca o mostram; o espaço fica reservado), depois
+   surge e pulsa devagar (só opacidade). Vale para todo skeleton, inclusive os das telas antigas.
+   O mínimo de 400 ms visível é garantido por <DelayedSkeleton> / useDelayedFlag. */
+@keyframes ui-skeleton-in {
+  from { opacity: 0; }
+}
 @keyframes ui-skeleton-pulse {
   50% { opacity: 0.55; }
 }
 .ui-skeleton {
-  animation: ui-skeleton-pulse 1.6s ease-in-out infinite;
+  animation: ui-skeleton-in 160ms ease-out 300ms both, ui-skeleton-pulse 1.6s ease-in-out 460ms infinite;
+}
+[aria-busy="true"] .ui-skeleton {
+  animation: ui-skeleton-pulse 1.6s ease-in-out infinite; /* DelayedSkeleton já esperou. */
 }
 @media (prefers-reduced-motion: reduce) {
-  .ui-skeleton { animation: none; }
+  .ui-skeleton { animation: ui-skeleton-in 160ms ease-out 300ms both; }
+  [aria-busy="true"] .ui-skeleton { animation: none; }
 }
 :root[data-reduce-motion="true"] .ui-skeleton {
-  animation: none;
+  animation: ui-skeleton-in 160ms ease-out 300ms both;
 }

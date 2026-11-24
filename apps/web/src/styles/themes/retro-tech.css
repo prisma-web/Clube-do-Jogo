@@ -82,8 +82,6 @@
   background: #d8d2bc !important;
   box-shadow: 5px 5px 0 rgb(75 65 61 / 16%) !important;
 }
-:root[data-theme='retro-tech'] .theme-header,
-:root[data-theme='retro-tech'] .theme-nav { border-color: rgb(75 65 61 / 25%) !important; backdrop-filter: none; }
 :root[data-theme='retro-tech'] .theme-logo { border: 0; border-radius: 0 !important; background: #4b413d; color: #d8d2bc; box-shadow: 3px 3px 0 rgb(75 65 61 / 20%); }
 :root[data-theme='retro-tech'] .ranking-card,
 :root[data-theme='retro-tech'] .game-list-card { position: relative; border: 0 !important; border-left: 4px solid #4b413d !important; background: #d8d2bc !important; }
@@ -310,5 +308,10 @@
 :root[data-theme='retro-tech'] .platform-card-icon { border-radius: 0 !important; background: #4b413d; color: #e3deca; }
 :root[data-theme='retro-tech'] .ranking-placement-line { background: repeating-linear-gradient(90deg, #4b413d 0 18px, transparent 18px 24px); }
 :root[data-theme='retro-tech'] .ranking-placement-cards { border-color: #4b413d; }
-:root[data-theme='retro-tech'] .theme-sidebar .text-zinc-600 { color: #5c544b; }
 
+
+/* Navegação e primitives novas mantêm caixa normal (o HUD em caixa alta fica nos componentes de conteúdo). */
+:root[data-theme='retro-tech'] :is(.shell-topbar, .shell-tabbar, .shell-sidebar, [role='radiogroup'], .ui-toast, [role='alertdialog']) :is(button, a) {
+  text-transform: none;
+  letter-spacing: normal;
+}

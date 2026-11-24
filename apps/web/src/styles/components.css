@@ -1,14 +1,9 @@
 /* CSS legado dos componentes existentes. Código novo usa tokens (tokens.css) e as primitives de components/ui. */
 .theme-shell { background: var(--background); }
-.theme-header { background: var(--theme-header); }
-.theme-nav { background: var(--theme-nav); box-shadow: 0 -12px 40px rgb(0 0 0 / 20%); }
-.theme-sidebar { box-shadow: 12px 0 40px rgb(0 0 0 / 16%); }
 .theme-ambient { background: var(--theme-ambient); }
 .theme-pattern { background-image: var(--theme-pattern); background-size: var(--theme-pattern-size); background-repeat: repeat; opacity: var(--theme-pattern-opacity); }
 body,
-.theme-shell,
-.theme-header,
-.theme-nav { transition: background-color 220ms var(--ease-snappy), color 180ms var(--ease-snappy), border-color 180ms var(--ease-snappy); }
+.theme-shell { transition: background-color 220ms var(--ease-snappy), color 180ms var(--ease-snappy), border-color 180ms var(--ease-snappy); }
 @media (min-width: 960px) {
   .theme-ambient {
     mask-image: linear-gradient(to bottom, #000 0%, #000 58%, transparent 100%);

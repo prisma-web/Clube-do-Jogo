@@ -72,8 +72,6 @@
 :root[data-theme='peaceful-island'] main :where(article, section[class*='border']) {
   background: #fff9e8 !important;
 }
-:root[data-theme='peaceful-island'] .theme-header,
-:root[data-theme='peaceful-island'] .theme-nav,
 :root[data-theme='peaceful-island'] .app-tabs { backdrop-filter: none; }
 :root[data-theme='peaceful-island'] .ranking-card {
   box-shadow: 0 7px 0 rgb(101 126 78 / 10%), 0 13px 25px rgb(69 98 73 / 10%) !important;
@@ -94,7 +92,6 @@
 :root[data-theme='peaceful-island'] .game-action-backlog[data-active='true'] { background: repeating-linear-gradient(135deg, #078d84 0 7px, #09a79c 7px 14px) !important; border-color: #06766f !important; }
 :root[data-theme='peaceful-island'] .theme-settings { padding: 18px; border: 3px solid #fff5d0; border-radius: 32px; background: #fff9e8 !important; box-shadow: var(--theme-shadow); }
 :root[data-theme='peaceful-island'] .game-month-hero { border-radius: 38px !important; }
-:root[data-theme='peaceful-island'] .theme-nav [aria-current='page'] { color: var(--color-violet-600) !important; }
 :root[data-theme='peaceful-island'] button.bg-violet-600:disabled { color: #665c49 !important; }
 :root[data-theme='peaceful-island'] main :where(article, section[class*='border']) {
   border-color: rgb(125 154 116 / 16%) !important;
@@ -219,8 +216,6 @@
 :root[data-theme='peaceful-island'] .game-month-chip svg { fill-opacity: .14; }
 :root[data-theme='peaceful-island'] .game-month-hero,
 :root[data-theme='peaceful-island'] .game-month-cover { box-shadow: 0 6px 16px rgb(72 105 75 / 8%) !important; }
-:root[data-theme='peaceful-island'] .theme-header,
-:root[data-theme='peaceful-island'] .theme-nav { border-color: transparent !important; box-shadow: none; }
 :root[data-theme='peaceful-island'] .theme-logo,
 :root[data-theme='peaceful-island'] .ranking-medal,
 :root[data-theme='peaceful-island'] .ranking-medal-number,
@@ -359,9 +354,6 @@
 }
 :root[data-theme='peaceful-island'] .gallery-toolbar button:not(:disabled):hover { background: rgb(255 255 255 / 14%) !important; }
 :root[data-theme='peaceful-island'] .gallery-toolbar button:disabled { color: rgb(255 255 255 / 44%) !important; }
-:root[data-theme='peaceful-island'] :is(.theme-header, .theme-nav) {
-  border: 0 !important;
-}
 :root[data-theme='peaceful-island'] :is(.ranking-card, .game-list-card, .profile-hero, .theme-settings, .game-detail-hero, .participation-card, .comment-card, .comment-composer, .notes-panel, .game-dialog-preview, .app-dialog, .app-popup, .thread-reply) {
   border: 0 !important;
   background-color: #f7eccf !important;
@@ -480,11 +472,6 @@
   border: 0 !important;
   box-shadow: 0 6px 0 -2px rgb(93 64 45 / 24%), 0 12px 18px rgb(93 64 45 / 8%) !important;
 }
-:root[data-theme='peaceful-island'] :is(.theme-header, .theme-nav) {
-  background: var(--theme-header) !important;
-  box-shadow: 0 5px 0 -2px rgb(79 132 103 / 12%) !important;
-}
-:root[data-theme='peaceful-island'] .theme-nav { background: var(--theme-nav) !important; }
 :root[data-theme='peaceful-island'] :is(.ranking-card, .game-list-card, .profile-hero, .theme-settings, .game-detail-hero, .participation-card, .comment-card, .comment-composer, .notes-panel, .game-dialog-preview, .app-dialog, .app-popup, .thread-reply, .progress-status-card) {
   background-color: #fff8df !important;
   color: #3f5f56;
@@ -753,7 +740,5 @@
 :root[data-theme='peaceful-island'] .platform-card-icon img { filter: brightness(0); opacity: .58; }
 :root[data-theme='peaceful-island'] .ranking-placement-line { background: linear-gradient(90deg, #87aa7c, transparent); }
 :root[data-theme='peaceful-island'] .ranking-placement-cards { border-color: #c9e6c2; }
-:root[data-theme='peaceful-island'] .theme-sidebar :is(.text-zinc-600, nav a) { color: #466358 !important; }
-:root[data-theme='peaceful-island'] .theme-sidebar nav a[aria-current='page'] { color: #135c52 !important; }
 :root[data-theme='peaceful-island'] button.bg-violet-600:not(:disabled) { color: #123f37 !important; }
 
