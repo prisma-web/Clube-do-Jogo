@@ -281,6 +281,15 @@ export default function Security() {
         </Button>
       </form>
 
+      <ListSection>
+        <ListRow
+          leading={<Download className="size-5" />}
+          title="Exportar meus dados"
+          trailing={accountExport.busy ? <span className="text-subhead">Preparando…</span> : undefined}
+          onClick={() => void accountExport.run()}
+        />
+      </ListSection>
+
       <ListSection
         title="Verificação em duas etapas"
         footer="Recomendado para donos e administradores. Guarde uma cópia segura do autenticador: perder todos os fatores pode impedir o acesso."
@@ -392,43 +401,30 @@ export default function Security() {
         </form>
       )}
 
-      {sessions.length > 0 && (
-        <ListSection
-          title="Sessões da conta"
-          action={
-            sessions.length > 4 && (
-              <button
-                type="button"
-                className="hit text-footnote font-medium text-accent-text"
-                onClick={() => setShowAllSessions((value) => !value)}
-              >
+      {/* As seções que chegam do servidor (autenticadores, sessões) ficam por último: nada estático pula. */}
+      <ListSection title="Sessões da conta">
+        {shownSessions.map((session) => (
+          <ListRow
+            key={session.id}
+            leading={<MonitorSmartphone className="size-5" />}
+            title={deviceLabel(session.user_agent)}
+            subtitle={`Iniciada em ${sessionDate.format(new Date(session.created_at))}`}
+            trailing={session.current ? <span className="text-subhead text-accent-text">Esta sessão</span> : undefined}
+          />
+        ))}
+        {sessions.length > 4 && (
+          <ListRow
+            title={
+              <span className="text-accent-text">
                 {showAllSessions ? "Mostrar menos" : `Ver todas (${sessions.length})`}
-              </button>
-            )
-          }
-        >
-          {shownSessions.map((session) => (
-            <ListRow
-              key={session.id}
-              leading={<MonitorSmartphone className="size-5" />}
-              title={deviceLabel(session.user_agent)}
-              subtitle={`Iniciada em ${sessionDate.format(new Date(session.created_at))}`}
-              trailing={session.current ? <span className="text-subhead text-accent-text">Esta sessão</span> : undefined}
-            />
-          ))}
-        </ListSection>
-      )}
-
-      <ListSection>
+              </span>
+            }
+            onClick={() => setShowAllSessions((value) => !value)}
+          />
+        )}
         <ListRow
           title={<span className="tone-negative tone-text">Encerrar outras sessões</span>}
           onClick={busy ? undefined : () => setEndingSessions(true)}
-        />
-        <ListRow
-          leading={<Download className="size-5" />}
-          title="Exportar meus dados"
-          trailing={accountExport.busy ? <span className="text-subhead">Preparando…</span> : undefined}
-          onClick={() => void accountExport.run()}
         />
       </ListSection>
 

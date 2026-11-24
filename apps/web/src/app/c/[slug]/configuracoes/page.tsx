@@ -285,6 +285,7 @@ export default function ClubSettings() {
         <ListRow
           leading={<UserPlus className="size-5 text-accent-text" />}
           title={<span className={canInvite ? "text-accent-text" : "text-label-3"}>Criar convite</span>}
+          subtitle={admin ? "E ver ou revogar os convites recentes" : undefined}
           onClick={
             canInvite
               ? () => {
@@ -296,8 +297,6 @@ export default function ClubSettings() {
           }
         />
       </ListSection>
-
-      <ClubInvites revision={inviteRevision} />
 
       {admin && (
         <ListSection title="Tema do clube" footer="Cada membro pode preferir o próprio tema nos ajustes da conta.">
@@ -420,6 +419,10 @@ export default function ClubSettings() {
             </Button>
           </form>
         )}
+        {/* A lista fica na sheet: na página ela chegava depois e empurrava as seções de baixo. */}
+        <div className="mt-6">
+          <ClubInvites revision={inviteRevision} />
+        </div>
       </Sheet>
     </Page>
   );
