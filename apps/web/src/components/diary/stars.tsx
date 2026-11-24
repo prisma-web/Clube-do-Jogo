@@ -1,0 +1,145 @@
+"use client";
+
+import { useRef } from "react";
+import { Heart, Star } from "lucide-react";
+import { LOG_RATING_MAX, formatStarsNumber, starParts } from "@clube-do-jogo/domain";
+import { cn } from "@/lib/utils";
+
+const sizes = { sm: "size-3.5", md: "size-[1.125rem]", lg: "size-7" } as const;
+
+function StarGlyph({ fill, className }: { fill: "full" | "half" | "empty"; className?: string }) {
+  return (
+    <span className={cn("relative inline-block shrink-0", className)}>
+      <Star aria-hidden className="size-full fill-current text-fill" strokeWidth={0} />
+      {fill !== "empty" && (
+        <Star
+          aria-hidden
+          className="absolute inset-0 size-full fill-current text-accent-text"
+          strokeWidth={0}
+          style={fill === "half" ? { clipPath: "inset(0 50% 0 0)" } : undefined}
+        />
+      )}
+    </span>
+  );
+}
+
+/** "3,5 de 5 estrelas" */
+export function starsLabel(rating: number | null | undefined): string {
+  return rating ? `${formatStarsNumber(rating)} de 5 estrelas` : "Sem nota";
+}
+
+/**
+ * A half-star rating, read-only. `compact` draws only the earned stars (diary lines, poster captions);
+ * otherwise the five positions are always drawn, so the width never changes.
+ */
+export function Stars({
+  rating,
+  size = "md",
+  compact,
+  className,
+}: {
+  /** Half stars, 1–10 (`game_logs.rating`). */
+  rating: number | null | undefined;
+  size?: keyof typeof sizes;
+  compact?: boolean;
+  className?: string;
+}) {
+  const { full, half, empty } = starParts(rating);
+  if (compact && !rating) return null;
+  return (
+    <span role="img" aria-label={starsLabel(rating)} className={cn("inline-flex items-center gap-px", className)}>
+      {Array.from({ length: full }).map((_, index) => (
+        <StarGlyph key={`f${index}`} fill="full" className={sizes[size]} />
+      ))}
+      {half && <StarGlyph fill="half" className={sizes[size]} />}
+      {!compact && Array.from({ length: empty }).map((_, index) => <StarGlyph key={`e${index}`} fill="empty" className={sizes[size]} />)}
+    </span>
+  );
+}
+
+/** The ♥ of a liked log (read-only mark). */
+export function LikedMark({ className }: { className?: string }) {
+  return (
+    <span role="img" aria-label="Curtiu" className={cn("inline-flex text-sys-pink", className)}>
+      <Heart aria-hidden className="size-3.5 fill-current" strokeWidth={0} />
+    </span>
+  );
+}
+
+/**
+ * Half-star input. Each star is a 44 pt target: the left half gives the half star, the right half the
+ * full one, and dragging across changes the value. It is one slider for assistive tech and the
+ * keyboard (←/→ change half a star, Home/End jump, Backspace clears); "Limpar" clears by touch.
+ */
+export function StarRatingInput({
+  value,
+  onChange,
+  label = "Nota",
+}: {
+  value: number | null;
+  onChange: (value: number | null) => void;
+  label?: string;
+}) {
+  const track = useRef<HTMLDivElement>(null);
+  const { full, half } = starParts(value);
+
+  const fromPointer = (clientX: number) => {
+    const box = track.current?.getBoundingClientRect();
+    if (!box) return;
+    const ratio = (clientX - box.left) / box.width;
+    onChange(Math.min(LOG_RATING_MAX, Math.max(1, Math.ceil(ratio * LOG_RATING_MAX))));
+  };
+
+  return (
+    <div className="flex min-w-0 items-center gap-2">
+      <div
+        ref={track}
+        role="slider"
+        tabIndex={0}
+        aria-label={label}
+        aria-valuemin={0}
+        aria-valuemax={5}
+        aria-valuenow={(value || 0) / 2}
+        aria-valuetext={starsLabel(value)}
+        className="flex h-11 shrink-0 cursor-pointer touch-pan-y select-none items-center rounded-control outline-none focus-visible:shadow-[0_0_0_2px_var(--accent)]"
+        onPointerDown={(event) => {
+          event.currentTarget.setPointerCapture(event.pointerId);
+          fromPointer(event.clientX);
+        }}
+        onPointerMove={(event) => {
+          if (event.currentTarget.hasPointerCapture(event.pointerId)) fromPointer(event.clientX);
+        }}
+        onKeyDown={(event) => {
+          const current = value || 0;
+          const next =
+            event.key === "ArrowRight" || event.key === "ArrowUp"
+              ? current + 1
+              : event.key === "ArrowLeft" || event.key === "ArrowDown"
+                ? current - 1
+                : event.key === "Home" || event.key === "Backspace" || event.key === "Delete"
+                  ? 0
+                  : event.key === "End"
+                    ? LOG_RATING_MAX
+                    : null;
+          if (next === null) return;
+          event.preventDefault();
+          onChange(next <= 0 ? null : Math.min(LOG_RATING_MAX, next));
+        }}
+      >
+        {Array.from({ length: 5 }).map((_, index) => (
+          <span key={index} className="grid size-11 place-items-center">
+            <StarGlyph fill={index < full ? "full" : index === full && half ? "half" : "empty"} className="size-8" />
+          </span>
+        ))}
+      </div>
+      <button
+        type="button"
+        onClick={() => onChange(null)}
+        disabled={!value}
+        className="hit ml-auto h-8 shrink-0 rounded-full px-3 text-subhead text-accent-text transition-colors hover:bg-fill-4 disabled:invisible"
+      >
+        Limpar
+      </button>
+    </div>
+  );
+}

@@ -1,0 +1,516 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import {
+  GAME_STATUSES,
+  stableError,
+  type DiaryVisibility,
+  type FollowSuggestion,
+  type FriendActivityPage,
+  type GameList,
+  type GameLog,
+  type GameStatus,
+  type PersonCard,
+  type ProfileStats,
+} from "@clube-do-jogo/domain";
+import { userErrorMessage } from "./user-errors";
+
+/**
+ * Personal diary data (docs/phase2-backend-contract.md › 5. Diário): reads, writes and the pure
+ * helpers the diary screens share. Everything here is account-scoped: use the account client
+ * (`createClient()` without a club), never a club-scoped one.
+ */
+
+// ---------------------------------------------------------------- shapes
+
+/** The game columns a diary row, poster or picker needs. */
+export const DIARY_GAME_COLUMNS = "id,title,image_url,release_year,platforms";
+
+export interface DiaryGame {
+  id: string;
+  title: string;
+  image_url: string | null;
+  release_year?: number | null;
+  platforms?: string[] | null;
+}
+
+/** A log with its game: one line of the diary. */
+export interface DiaryEntry extends GameLog {
+  game: DiaryGame;
+}
+
+export interface DiaryPage {
+  entries: DiaryEntry[];
+  hasMore: boolean;
+}
+
+/** A game on a status shelf, with the person's latest rating and like for the poster line. */
+export interface ShelfEntry {
+  game: DiaryGame;
+  status: GameStatus;
+  updated_at: string;
+  rating: number | null;
+  liked: boolean;
+}
+
+export interface FavoriteEntry {
+  game: DiaryGame;
+  /** 1–4 for a profile highlight, null for a plain favorite. */
+  position: number | null;
+  created_at: string;
+}
+
+export interface ListSummary extends GameList {
+  item_count: number;
+  /** The first five games, in list order. */
+  covers: DiaryGame[];
+}
+
+export interface ListEntry {
+  game: DiaryGame;
+  position: number;
+  note: string | null;
+}
+
+export interface ListDetail {
+  list: GameList;
+  owner: PersonCard | null;
+  items: ListEntry[];
+}
+
+/** What the signed-in person has for one game: its status and their logs (newest first). */
+export interface GameDiary {
+  status: GameStatus | null;
+  logs: GameLog[];
+}
+
+export interface FollowGraph {
+  /** Ids the signed-in person follows. */
+  following: string[];
+  /** Ids that follow the signed-in person. */
+  followers: string[];
+}
+
+/** The fields of the "Registrar" form. */
+export interface LogInput {
+  played_on: string;
+  status_after: GameStatus | null;
+  rating: number | null;
+  liked: boolean;
+  review: string | null;
+  spoiler: boolean;
+  platform: string | null;
+  replay: boolean;
+  visibility: DiaryVisibility;
+}
+
+export interface ListInput {
+  title: string;
+  description: string | null;
+  ranked: boolean;
+  visibility: DiaryVisibility;
+}
+
+export const DIARY_PAGE_SIZE = 50;
+export const FRIEND_PAGE_SIZE = 20;
+
+/** Cache keys (useStaleQuery raw keys). One place, so every screen reads and patches the same entry. */
+export const diaryKeys = {
+  logs: (userId: string) => `diary:logs:${userId}`,
+  shelves: (userId: string) => `diary:shelves:${userId}`,
+  favorites: (userId: string) => `diary:favorites:${userId}`,
+  lists: (userId: string) => `diary:lists:${userId}`,
+  list: (listId: string) => `diary:list:${listId}`,
+  stats: (userId: string) => `diary:stats:${userId}`,
+  game: (gameId: string) => `diary:game:${gameId}`,
+  follows: "diary:follows",
+  friends: "diary:friends",
+  suggestions: "diary:suggestions",
+  visibility: "diary:visibility",
+  platforms: "diary:platforms",
+} as const;
+
+// ---------------------------------------------------------------- errors
+
+/** Stable backend keys (P0001 `message`) in Portuguese. Unknown keys fall back to the backend's `hint`. */
+export const DIARY_ERROR_TEXT: Record<string, string> = {
+  log_date_future: "A data do registro não pode estar no futuro.",
+  favorites_limit: "Escolha até quatro jogos diferentes para o destaque.",
+  game_not_found: "Este jogo não está mais no catálogo.",
+  list_limit_reached: "Você chegou ao limite de 100 listas.",
+  list_item_limit_reached: "Uma lista aceita até 500 jogos.",
+  list_reorder_mismatch: "A lista mudou em outro lugar. Confira a ordem e tente de novo.",
+  list_item_duplicate: "Este jogo já está na lista.",
+  follow_invalid: "Não é possível seguir a própria conta.",
+  follow_not_allowed: "Este perfil não está disponível para seguir.",
+  follow_limit_reached: "Você chegou ao limite de 1.000 pessoas seguidas.",
+  rate_limited: "Muitas alterações em pouco tempo. Aguarde um minuto e tente de novo.",
+  forbidden: "Você não tem permissão para fazer isso.",
+};
+
+/** The stable key of a diary error (`null` for network failures and unexpected errors). */
+export function diaryErrorKey(error: unknown): string | null {
+  const row = error as { code?: string; message?: string; details?: string } | null;
+  if (row?.code === "23505" && /game_list_items/.test(`${row.message} ${row.details}`)) return "list_item_duplicate";
+  return stableError(row)?.key ?? null;
+}
+
+/** A short Portuguese message for any error raised by a diary read or write. */
+export function diaryErrorMessage(error: unknown, fallback = "Não foi possível concluir. Tente de novo."): string {
+  const key = diaryErrorKey(error);
+  if (key && DIARY_ERROR_TEXT[key]) return DIARY_ERROR_TEXT[key];
+  const stable = stableError(error as Parameters<typeof stableError>[0]);
+  return stable?.text || userErrorMessage(error, fallback);
+}
+
+// ---------------------------------------------------------------- pure helpers
+
+/** Today in the device's time zone, as YYYY-MM-DD (what `<input type="date">` and `played_on` use). */
+export function todayISO(now = new Date()): string {
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return `${now.getFullYear()}-${month}-${day}`;
+}
+
+/** A `played_on` date as a local Date (a bare `new Date("2026-11-12")` is UTC and shifts the day). */
+export function parseDay(value: string): Date {
+  const [year, month, day] = value.split("-").map(Number);
+  return new Date(year, (month || 1) - 1, day || 1);
+}
+
+const monthFormat = new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric" });
+const weekdayFormat = new Intl.DateTimeFormat("pt-BR", { weekday: "short" });
+const fullDayFormat = new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "long", year: "numeric" });
+const shortDayFormat = new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "short" });
+
+/** "12 de novembro de 2026" */
+export function formatDay(value: string): string {
+  return fullDayFormat.format(parseDay(value));
+}
+
+/** "12 de nov." */
+export function formatShortDay(value: string): string {
+  return shortDayFormat.format(parseDay(value));
+}
+
+/** `{ day: "12", weekday: "qui" }` for the diary's day column. */
+export function dayParts(value: string): { day: string; weekday: string } {
+  const date = parseDay(value);
+  return { day: String(date.getDate()), weekday: weekdayFormat.format(date).replace(".", "") };
+}
+
+export interface DiaryMonth {
+  /** YYYY-MM */
+  key: string;
+  /** "novembro de 2026" */
+  label: string;
+  entries: DiaryEntry[];
+}
+
+/** Entries (already newest first) grouped by the month they were played in. */
+export function groupByMonth(entries: readonly DiaryEntry[]): DiaryMonth[] {
+  const months: DiaryMonth[] = [];
+  for (const entry of entries) {
+    const key = entry.played_on.slice(0, 7);
+    const last = months[months.length - 1];
+    if (last?.key === key) last.entries.push(entry);
+    else months.push({ key, label: monthFormat.format(parseDay(`${key}-01`)), entries: [entry] });
+  }
+  return months;
+}
+
+/** Diary order: day played, then when it was written, both newest first. */
+export function compareEntries(a: Pick<GameLog, "played_on" | "created_at">, b: Pick<GameLog, "played_on" | "created_at">): number {
+  return b.played_on.localeCompare(a.played_on) || b.created_at.localeCompare(a.created_at);
+}
+
+/** Adds or replaces an entry, keeping diary order. */
+export function upsertEntry<T extends GameLog>(entries: readonly T[], entry: T): T[] {
+  return [...entries.filter((item) => item.id !== entry.id), entry].sort(compareEntries);
+}
+
+/**
+ * Whether a log with `status_after` would set the game's status: the database applies it unless a
+ * later session of the same game already carries a status (trigger `apply_log_status`).
+ */
+export function logSetsStatus(log: Pick<GameLog, "id" | "played_on" | "created_at" | "status_after">, others: readonly GameLog[]): boolean {
+  if (!log.status_after) return false;
+  return !others.some((other) => other.id !== log.id && other.status_after && compareEntries(other, log) < 0);
+}
+
+/** Shelves in the product's order, each with its games (newest change first). */
+export function shelvesByStatus(entries: readonly ShelfEntry[]): Record<GameStatus, ShelfEntry[]> {
+  const shelves = Object.fromEntries(GAME_STATUSES.map((status) => [status, [] as ShelfEntry[]])) as Record<GameStatus, ShelfEntry[]>;
+  for (const entry of entries) shelves[entry.status]?.push(entry);
+  return shelves;
+}
+
+/** The four profile highlights in order, then the other favorites (newest first). */
+export function sortFavorites(entries: readonly FavoriteEntry[]): FavoriteEntry[] {
+  return [...entries].sort((a, b) => {
+    if (a.position && b.position) return a.position - b.position;
+    if (a.position) return -1;
+    if (b.position) return 1;
+    return b.created_at.localeCompare(a.created_at);
+  });
+}
+
+/** The public address of a list (shareable when the list is public). */
+export function listPath(listId: string): string {
+  return `/listas/${listId}`;
+}
+
+/** "5 jogos" / "1 jogo" */
+export function countGames(count: number): string {
+  return `${count} ${count === 1 ? "jogo" : "jogos"}`;
+}
+
+// ---------------------------------------------------------------- reads
+
+function fail(error: unknown): never {
+  throw error;
+}
+
+type GameRow = { game: DiaryGame | null };
+
+/** One page of a person's diary. Other people's rows are already filtered by RLS (visibility). */
+export async function fetchDiaryPage(
+  supabase: SupabaseClient,
+  userId: string,
+  { offset = 0, limit = DIARY_PAGE_SIZE }: { offset?: number; limit?: number } = {},
+): Promise<DiaryPage> {
+  const { data, error } = await supabase
+    .from("game_logs")
+    .select(`*, game:games(${DIARY_GAME_COLUMNS})`)
+    .eq("user_id", userId)
+    .order("played_on", { ascending: false })
+    .order("created_at", { ascending: false })
+    .range(offset, offset + limit);
+  if (error) fail(error);
+  const rows = ((data || []) as unknown as DiaryEntry[]).filter((row) => row.game);
+  return { entries: rows.slice(0, limit), hasMore: rows.length > limit };
+}
+
+/** Every status of a person, with the latest rating and like of each game. */
+export async function fetchShelves(supabase: SupabaseClient, userId: string): Promise<ShelfEntry[]> {
+  const [statuses, ratings] = await Promise.all([
+    supabase
+      .from("game_statuses")
+      .select(`status,updated_at,game:games(${DIARY_GAME_COLUMNS})`)
+      .eq("user_id", userId)
+      .order("updated_at", { ascending: false })
+      .limit(2000),
+    supabase
+      .from("game_logs")
+      .select("game_id,rating,liked,played_on,created_at")
+      .eq("user_id", userId)
+      .order("played_on", { ascending: false })
+      .order("created_at", { ascending: false })
+      .limit(2000),
+  ]);
+  if (statuses.error) fail(statuses.error);
+  if (ratings.error) fail(ratings.error);
+  const marks = new Map<string, { rating: number | null; liked: boolean }>();
+  for (const row of (ratings.data || []) as Array<{ game_id: string; rating: number | null; liked: boolean }>) {
+    const mark = marks.get(row.game_id);
+    if (!mark) marks.set(row.game_id, { rating: row.rating, liked: row.liked });
+    else {
+      mark.rating ??= row.rating;
+      mark.liked ||= row.liked;
+    }
+  }
+  return ((statuses.data || []) as unknown as Array<GameRow & { status: GameStatus; updated_at: string }>)
+    .filter((row) => row.game)
+    .map((row) => ({
+      game: row.game!,
+      status: row.status,
+      updated_at: row.updated_at,
+      rating: marks.get(row.game!.id)?.rating ?? null,
+      liked: marks.get(row.game!.id)?.liked ?? false,
+    }));
+}
+
+export async function fetchFavorites(supabase: SupabaseClient, userId: string): Promise<FavoriteEntry[]> {
+  const { data, error } = await supabase
+    .from("favorite_games")
+    .select(`position,created_at,game:games(${DIARY_GAME_COLUMNS})`)
+    .eq("user_id", userId)
+    .limit(500);
+  if (error) fail(error);
+  return sortFavorites(((data || []) as unknown as Array<GameRow & Omit<FavoriteEntry, "game">>).filter((row) => row.game) as FavoriteEntry[]);
+}
+
+/** A person's lists the reader may see, most recently changed first. */
+export async function fetchLists(supabase: SupabaseClient, ownerId: string): Promise<ListSummary[]> {
+  const { data, error } = await supabase
+    .from("game_lists")
+    .select(`*, items:game_list_items(position,game:games(${DIARY_GAME_COLUMNS}))`)
+    .eq("owner_id", ownerId)
+    .order("updated_at", { ascending: false });
+  if (error) fail(error);
+  return ((data || []) as unknown as Array<GameList & { items: Array<GameRow & { position: number }> }>).map(({ items, ...list }) => {
+    const ordered = (items || []).filter((item) => item.game).sort((a, b) => a.position - b.position);
+    return { ...list, item_count: ordered.length, covers: ordered.slice(0, 5).map((item) => item.game!) };
+  });
+}
+
+/** A list with its games in order, or null when it does not exist or the reader may not see it. */
+export async function fetchListDetail(supabase: SupabaseClient, listId: string): Promise<ListDetail | null> {
+  const { data, error } = await supabase
+    .from("game_lists")
+    .select(`*, items:game_list_items(position,note,game:games(${DIARY_GAME_COLUMNS}))`)
+    .eq("id", listId)
+    .maybeSingle();
+  // A malformed id is "not found" too (22P02: invalid uuid).
+  if (error?.code === "22P02") return null;
+  if (error) fail(error);
+  if (!data) return null;
+  const { items, ...list } = data as unknown as GameList & { items: Array<GameRow & { position: number; note: string | null }> };
+  const owner = await supabase.from("profiles").select("id,name,avatar_url,avatar_crop").eq("id", list.owner_id).maybeSingle();
+  return {
+    list,
+    owner: owner.data ? ({ ...owner.data, name: owner.data.name || "Membro" } as PersonCard) : null,
+    items: (items || [])
+      .filter((item) => item.game)
+      .sort((a, b) => a.position - b.position)
+      .map((item) => ({ game: item.game!, position: item.position, note: item.note })),
+  };
+}
+
+export async function fetchProfileStats(supabase: SupabaseClient, userId: string): Promise<ProfileStats> {
+  const { data, error } = await supabase.rpc("profile_stats", { target_user: userId });
+  if (error) fail(error);
+  return data as ProfileStats;
+}
+
+export async function fetchGameDiary(supabase: SupabaseClient, userId: string, gameId: string): Promise<GameDiary> {
+  const [status, logs] = await Promise.all([
+    supabase.from("game_statuses").select("status").eq("user_id", userId).eq("game_id", gameId).maybeSingle(),
+    supabase
+      .from("game_logs")
+      .select("*")
+      .eq("user_id", userId)
+      .eq("game_id", gameId)
+      .order("played_on", { ascending: false })
+      .order("created_at", { ascending: false })
+      .limit(100),
+  ]);
+  if (status.error) fail(status.error);
+  if (logs.error) fail(logs.error);
+  return { status: (status.data?.status as GameStatus | undefined) ?? null, logs: (logs.data || []) as GameLog[] };
+}
+
+export async function fetchFollowGraph(supabase: SupabaseClient, userId: string): Promise<FollowGraph> {
+  const { data, error } = await supabase.from("user_follows").select("follower_id,followee_id").limit(4000);
+  if (error) fail(error);
+  const rows = (data || []) as Array<{ follower_id: string; followee_id: string }>;
+  return {
+    following: rows.filter((row) => row.follower_id === userId).map((row) => row.followee_id),
+    followers: rows.filter((row) => row.followee_id === userId).map((row) => row.follower_id),
+  };
+}
+
+export async function fetchFriendActivity(supabase: SupabaseClient, before: string | null = null): Promise<FriendActivityPage> {
+  const { data, error } = await supabase.rpc("friend_activity", { before, page_size: FRIEND_PAGE_SIZE });
+  if (error) fail(error);
+  const page = (data || {}) as Partial<FriendActivityPage>;
+  return { items: page.items || [], following_count: page.following_count || 0, next_before: page.next_before || null };
+}
+
+export async function fetchFollowSuggestions(supabase: SupabaseClient): Promise<FollowSuggestion[]> {
+  const { data, error } = await supabase.rpc("follow_suggestions", { max_results: 12 });
+  if (error) fail(error);
+  return (data || []) as FollowSuggestion[];
+}
+
+/** The visibility the forms preselect (`account_preferences.diary_visibility`, "followers" by default). */
+export async function fetchDiaryVisibility(supabase: SupabaseClient, userId: string): Promise<DiaryVisibility> {
+  const { data, error } = await supabase.from("account_preferences").select("diary_visibility").eq("user_id", userId).maybeSingle();
+  if (error) fail(error);
+  return (data?.diary_visibility as DiaryVisibility | undefined) || "followers";
+}
+
+/** A profile card by id (name and avatar), or null when the reader may not see it. */
+export async function fetchPersonCard(supabase: SupabaseClient, userId: string): Promise<PersonCard | null> {
+  const { data, error } = await supabase.from("profiles").select("id,name,avatar_url,avatar_crop").eq("id", userId).maybeSingle();
+  if (error) fail(error);
+  return data ? ({ ...data, name: data.name || "Membro" } as PersonCard) : null;
+}
+
+// ---------------------------------------------------------------- writes
+// Each write resolves or throws the backend error (read it with `diaryErrorMessage`).
+
+async function done(request: PromiseLike<{ error: unknown }>) {
+  const { error } = await request;
+  if (error) fail(error);
+}
+
+/** Inserts a log. `id` and `created_at` come from the client so the optimistic row is the stored one. */
+export function insertLog(supabase: SupabaseClient, log: Omit<GameLog, "updated_at">) {
+  const { id, user_id, game_id, created_at, ...fields } = log;
+  return done(supabase.from("game_logs").insert({ id, user_id, game_id, created_at, ...fields }));
+}
+
+export function updateLog(supabase: SupabaseClient, logId: string, input: LogInput) {
+  return done(supabase.from("game_logs").update(input).eq("id", logId));
+}
+
+export function deleteLog(supabase: SupabaseClient, logId: string) {
+  return done(supabase.from("game_logs").delete().eq("id", logId));
+}
+
+/** Sets a game's status, or clears it with `null`. */
+export function saveStatus(supabase: SupabaseClient, userId: string, gameId: string, status: GameStatus | null) {
+  return done(
+    status
+      ? supabase.from("game_statuses").upsert({ user_id: userId, game_id: gameId, status }, { onConflict: "user_id,game_id" })
+      : supabase.from("game_statuses").delete().eq("user_id", userId).eq("game_id", gameId),
+  );
+}
+
+/** The profile's highlights, in order (up to four; `[]` clears them). */
+export function saveFavoriteHighlights(supabase: SupabaseClient, gameIds: string[]) {
+  return done(supabase.rpc("set_favorite_games", { game_ids: gameIds }));
+}
+
+export function saveFavorite(supabase: SupabaseClient, userId: string, gameId: string, favorite: boolean) {
+  return done(
+    favorite
+      ? supabase.from("favorite_games").upsert({ user_id: userId, game_id: gameId }, { onConflict: "user_id,game_id" })
+      : supabase.from("favorite_games").delete().eq("user_id", userId).eq("game_id", gameId),
+  );
+}
+
+export async function createList(supabase: SupabaseClient, input: ListInput): Promise<GameList> {
+  const { data, error } = await supabase.from("game_lists").insert(input).select("*").single();
+  if (error) fail(error);
+  return data as GameList;
+}
+
+export function updateList(supabase: SupabaseClient, listId: string, input: ListInput) {
+  return done(supabase.from("game_lists").update(input).eq("id", listId));
+}
+
+export function deleteList(supabase: SupabaseClient, listId: string) {
+  return done(supabase.from("game_lists").delete().eq("id", listId));
+}
+
+/** Adds a game at the end of a list, or at `position` (used to undo a removal). */
+export function insertListItem(supabase: SupabaseClient, listId: string, gameId: string, extra: { position?: number; note?: string | null } = {}) {
+  return done(supabase.from("game_list_items").insert({ list_id: listId, game_id: gameId, ...extra }));
+}
+
+export function deleteListItem(supabase: SupabaseClient, listId: string, gameId: string) {
+  return done(supabase.from("game_list_items").delete().eq("list_id", listId).eq("game_id", gameId));
+}
+
+export function saveListItemNote(supabase: SupabaseClient, listId: string, gameId: string, note: string | null) {
+  return done(supabase.from("game_list_items").update({ note }).eq("list_id", listId).eq("game_id", gameId));
+}
+
+/** Every game of the list, in the new order. */
+export function reorderList(supabase: SupabaseClient, listId: string, gameIds: string[]) {
+  return done(supabase.rpc("reorder_game_list", { target_list: listId, game_ids: gameIds }));
+}
+
+export function saveFollow(supabase: SupabaseClient, userId: string, follow: boolean) {
+  return done(supabase.rpc(follow ? "follow_user" : "unfollow_user", { target_user: userId }));
+}
