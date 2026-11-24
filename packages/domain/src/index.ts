@@ -7,6 +7,7 @@ export * from './library';
 export * from './demo';
 export * from './game-cover';
 export * from './game-facts';
+export * from './cover-tone';
 export * from './avatar';
 export * from './product-updates';
 export { DEFAULT_THEME, getSelectableThemes, isThemeId, legacyThemeAliases, resolveTheme, themes, THEME_STORAGE_KEY } from './themes';
