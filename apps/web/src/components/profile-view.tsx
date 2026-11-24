@@ -158,50 +158,52 @@ export function ProfileView({
     completed: { games: data.completed, empty: "Nenhum jogo finalizado", icon: <Trophy /> },
   } as const;
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-6">
+    <div className="mx-auto w-full max-w-3xl space-y-4 sm:space-y-6">
       <ProfileHero profileId={profileId} own={own}>
         {!own && (
-          <div className="mb-4">
+          <div className="mb-2 sm:mb-4">
             <BackLink fallbackHref="/perfil" />
           </div>
         )}
-        <header className="flex flex-col items-center gap-4 pt-2 text-center sm:flex-row sm:items-center sm:gap-6 sm:text-left">
+        {/* Phone: avatar beside the name and the actions under both, so the favorites and the
+            numbers fit on the first screen. From sm up the avatar grows and the actions sit under the name. */}
+        <header className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-3 sm:gap-x-6 sm:gap-y-4">
           <Avatar
             src={person.avatar_url}
             crop={person.avatar_crop}
             name={person.name}
-            className="size-24 text-title2 sm:size-28"
+            className="size-[4.5rem] text-title3 sm:row-span-2 sm:size-28 sm:text-title2"
           />
-          <div className="min-w-0 flex-1">
-            <h1 className="font-display text-title1 text-label [overflow-wrap:anywhere] sm:text-large-title">
+          <div className="min-w-0 sm:self-end">
+            <h1 className="font-display text-title2 text-label [overflow-wrap:anywhere] sm:text-large-title">
               {displayName}
             </h1>
             {person.bio && (
-              <p className="mx-auto mt-1 max-w-md text-subhead text-label-2 [overflow-wrap:anywhere] sm:mx-0">
+              <p className="mt-0.5 max-w-md text-subhead text-label-2 [overflow-wrap:anywhere] max-sm:line-clamp-3">
                 {person.bio}
               </p>
             )}
             {person.created_at && (
-              <p className="mt-1.5 text-footnote text-label-2">No clube desde {formatDate(person.created_at)}</p>
-            )}
-            {!own && (
-              <div className="mt-4 flex min-h-11 justify-center sm:justify-start">
-                <FollowButton userId={profileId} name={person.name} />
-              </div>
-            )}
-            {own && (
-              <div className="mt-4 flex flex-wrap justify-center gap-2 sm:justify-start">
-                <Button variant="gray" onClick={() => editDialog.show()}>
-                  <Pencil aria-hidden />
-                  Editar perfil
-                </Button>
-                <ButtonLink variant="gray" href="/conta">
-                  <Settings2 aria-hidden />
-                  Ajustes
-                </ButtonLink>
-              </div>
+              <p className="mt-1 text-footnote text-label-2">No clube desde {formatDate(person.created_at)}</p>
             )}
           </div>
+          {!own && (
+            <div className="col-span-2 flex min-h-11 sm:col-span-1 sm:col-start-2 sm:self-start">
+              <FollowButton userId={profileId} name={person.name} />
+            </div>
+          )}
+          {own && (
+            <div className="col-span-2 flex gap-2 sm:col-span-1 sm:col-start-2 sm:self-start">
+              <Button variant="gray" onClick={() => editDialog.show()} className="max-sm:flex-1">
+                <Pencil aria-hidden />
+                Editar perfil
+              </Button>
+              <ButtonLink variant="gray" href="/conta" className="max-sm:flex-1">
+                <Settings2 aria-hidden />
+                Ajustes
+              </ButtonLink>
+            </div>
+          )}
         </header>
       </ProfileHero>
 
@@ -326,10 +328,10 @@ function ListCount({ count, one, many }: { count: number; one: string; many: str
 export function ProfileSkeleton() {
   return (
     <div className="mx-auto w-full max-w-3xl space-y-6" aria-label="Carregando perfil">
-      <div className="flex flex-col items-center gap-4 pt-2 sm:flex-row sm:gap-6">
-        <Skeleton className="size-24 rounded-full sm:size-28" />
-        <div className="flex w-full flex-1 flex-col items-center gap-2.5 sm:items-start">
-          <Skeleton className="h-8 w-52" />
+      <div className="flex items-center gap-4 pt-2 sm:gap-6">
+        <Skeleton className="size-[4.5rem] shrink-0 rounded-full sm:size-28" />
+        <div className="flex min-w-0 flex-1 flex-col gap-2.5">
+          <Skeleton className="h-7 w-44 max-w-full sm:h-8 sm:w-52" />
           <Skeleton className="h-4 w-64 max-w-full" />
           <Skeleton className="h-4 w-36" />
         </div>

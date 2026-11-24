@@ -38,14 +38,15 @@ export const ProfileHero = personal(function ProfileHero({
   const backdrop = covers.length > 0;
 
   return (
-    <div className="relative isolate space-y-6">
+    <div className="relative isolate space-y-4 sm:space-y-6">
       {backdrop && (
         <ProfileBackdrop
           covers={covers}
-          className="-inset-x-4 -top-3 bottom-[42%] -z-10 sm:-inset-x-8 min-[900px]:inset-x-0 min-[900px]:-top-2 min-[900px]:rounded-card"
+          seed={profileId}
+          className="-inset-x-4 -top-3 bottom-[8%] -z-10 sm:-inset-x-8 min-[900px]:inset-x-0 min-[900px]:-top-2 min-[900px]:rounded-t-card"
         />
       )}
-      <div className={cn(backdrop && "pt-6 sm:pt-10 min-[900px]:px-8")}>{children}</div>
+      <div className={cn(backdrop && "pt-3 sm:pt-10 min-[900px]:px-8")}>{children}</div>
       {loading ? (
         <FavoritesShowcaseSkeleton />
       ) : (

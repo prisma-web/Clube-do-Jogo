@@ -12,16 +12,43 @@ import { gameHref } from "./parts";
 
 const coverRadius = "rounded-[calc(var(--r-card)-4px)]";
 /** Lifted off the page: a soft long shadow plus a tight contact shadow. */
-const coverDepth = "shadow-[0_14px_28px_-12px_rgb(0_0_0/0.55),0_2px_6px_rgb(0_0_0/0.18)]";
-/** Phone: a shelf of big covers that scrolls sideways. From `sm` up: the four in one row. */
-const shelf =
-  "no-scrollbar -mx-4 -my-3 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 py-3 sm:mx-0 sm:my-0 sm:grid sm:grid-cols-4 sm:gap-5 sm:overflow-visible sm:p-0";
-const slot = "w-[38vw] max-w-[10.5rem] shrink-0 snap-start min-w-0 sm:w-auto sm:max-w-none";
+const coverDepth = "shadow-[0_16px_30px_-12px_rgb(0_0_0/0.6),0_2px_6px_rgb(0_0_0/0.22)]";
 
 /**
- * The four profile favorites, the first thing under the name: big covers lifted off the page with
- * the title and year under each. Your own empty slots open the editor; someone else's profile shows
- * only the favorites they picked.
+ * Card width by how many cards are on the table. Phone widths follow the screen so every card is
+ * visible at once (they overlap a little when four don't fit side by side); from `sm` up they have
+ * room to spread.
+ */
+const cardWidth: Record<number, string> = {
+  1: "[--card:min(46vw,11rem)] sm:[--card:13rem]",
+  2: "[--card:min(40vw,10.5rem)] sm:[--card:12rem]",
+  3: "[--card:min(31vw,9rem)] sm:[--card:11rem]",
+  4: "[--card:min(28vw,8.25rem)] sm:[--card:10.5rem]",
+};
+
+/** Fan geometry of card `index` of `count`: tilt away from the middle, outer cards a little lower. */
+function fan(index: number, count: number) {
+  const offset = index - (count - 1) / 2;
+  const tilt = count === 1 ? -2 : offset * (count === 2 ? 3 : 2.5);
+  return {
+    "--tilt": tilt,
+    "--drop": offset * offset * 4,
+    // Overlap only as much as needed to fit the row, never more than a normal gap apart.
+    marginLeft: index ? `min(var(--gap), calc((100% - ${count} * var(--card)) / ${count - 1}))` : undefined,
+  } as React.CSSProperties;
+}
+
+/** The fan is gentler where the cards have room (`--lean`). */
+const row = "mt-2 flex justify-center px-1.5 pb-3 pt-1 sm:px-0 [--gap:0.75rem] [--lean:1] sm:justify-start sm:[--gap:1.25rem] sm:[--lean:0.5]";
+const card =
+  "relative w-[var(--card)] shrink-0 origin-bottom [transform:translateY(calc(var(--drop)*var(--lean)*1px))_rotate(calc(var(--tilt)*var(--lean)*1deg))] transition-transform duration-200 hover:z-10 hover:[transform:translateY(-6px)] focus-within:z-10 focus-within:[transform:translateY(-6px)] motion-reduce:transition-none";
+
+/**
+ * The profile favorites as a showcase right under the name: the covers laid out like a hand of
+ * cards, all visible at once without scrolling, sized by how many there are (one big card, a pair,
+ * a fan of three or four). With one or two the title and year sit under each card; with three or
+ * four on a phone the covers speak for themselves (the title is the link's name), and from `sm`
+ * up every card has its title. Your own profile gets one "+" card while a slot is free.
  */
 export function FavoritesShowcase({
   entries,
@@ -35,71 +62,76 @@ export function FavoritesShowcase({
   /** The header action ("Editar"), only on your own profile. */
   editAction?: React.ReactNode;
 }) {
-  const slots = mine ? FAVORITE_SLOTS : Math.min(FAVORITE_SLOTS, entries.length);
+  const shown = entries.slice(0, FAVORITE_SLOTS);
+  const adding = mine && shown.length < FAVORITE_SLOTS;
+  const count = shown.length + (adding ? 1 : 0);
+  if (!count) return null;
+  const titled = count <= 2;
   return (
     <section aria-label="Jogos favoritos">
       <SectionHeader title="Favoritos" action={editAction} />
-      <div className="mt-3">
-        <ul className={shelf}>
-          {Array.from({ length: slots }).map((_, index) => {
-            const entry = entries[index];
-            return (
-              <li key={entry?.game.id || `slot-${index}`} className={slot}>
-                {entry ? (
-                  <Link
-                    href={gameHref(entry.game.id)}
-                    className={cn("group block", coverRadius)}
-                    title={entry.game.title}
-                  >
-                    <Poster
-                      src={entry.game.image_url}
-                      title={entry.game.title}
-                      className={cn(
-                        "w-full ring-1 ring-[rgb(255_255_255/0.08)] transition-transform duration-200 group-hover:-translate-y-1 press:scale-[0.97]",
-                        coverDepth,
-                      )}
-                    />
-                    <span className="mt-2 line-clamp-2 text-footnote font-medium leading-tight text-label [overflow-wrap:anywhere] sm:text-subhead">
-                      {entry.game.title}
-                    </span>
-                    {entry.game.release_year && (
-                      <span className="tabular mt-0.5 block text-caption text-label-2 sm:text-footnote">
-                        {entry.game.release_year}
-                      </span>
-                    )}
-                  </Link>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={onEdit}
-                    aria-label="Escolher um favorito"
-                    className={cn(
-                      "grid aspect-[3/4] w-full place-items-center bg-fill-4 text-label-2 shadow-[inset_0_0_0_1.5px_var(--separator)] transition-colors hover:bg-fill-3 hover:text-label",
-                      coverRadius,
-                    )}
-                  >
-                    <Plus aria-hidden className="size-6" />
-                  </button>
+      <ul className={cn(row, cardWidth[count])}>
+        {shown.map((entry, index) => (
+          <li key={entry.game.id} className={card} style={fan(index, count)}>
+            <Link
+              href={gameHref(entry.game.id)}
+              className={cn("block", coverRadius)}
+              title={entry.game.title}
+              aria-label={entry.game.title}
+            >
+              <Poster
+                src={entry.game.image_url}
+                title={entry.game.title}
+                className={cn("w-full ring-1 ring-[rgb(255_255_255/0.1)] press:scale-[0.97]", coverDepth)}
+              />
+              <span
+                className={cn(
+                  "mt-2 block text-center sm:text-left",
+                  !titled && "max-sm:sr-only",
                 )}
-              </li>
-            );
-          })}
-        </ul>
-      </div>
+              >
+                <span className="line-clamp-2 text-footnote font-medium leading-tight text-label [overflow-wrap:anywhere] sm:text-subhead">
+                  {entry.game.title}
+                </span>
+                {entry.game.release_year && (
+                  <span className="tabular mt-0.5 block text-caption text-label-2 sm:text-footnote">
+                    {entry.game.release_year}
+                  </span>
+                )}
+              </span>
+            </Link>
+          </li>
+        ))}
+        {adding && (
+          <li className={card} style={fan(count - 1, count)}>
+            <button
+              type="button"
+              onClick={onEdit}
+              aria-label="Escolher um favorito"
+              className={cn(
+                "grid aspect-[3/4] w-full place-items-center content-center gap-1.5 bg-[color-mix(in_srgb,var(--bg)_72%,transparent)] text-label-2 shadow-[inset_0_0_0_1.5px_var(--separator)] transition-colors hover:bg-fill-3 hover:text-label",
+                coverRadius,
+              )}
+            >
+              <Plus aria-hidden className="size-6" />
+              <span className="text-footnote font-medium">{shown.length ? "Escolher" : "Escolher favoritos"}</span>
+            </button>
+          </li>
+        )}
+      </ul>
     </section>
   );
 }
 
-/** The showcase's geometry while the favorites load. */
+/** The showcase's geometry while the favorites load: a hand of four. */
 export function FavoritesShowcaseSkeleton() {
   return (
     <section aria-busy="true" aria-label="Carregando favoritos">
       <Skeleton className="h-8 w-28" />
-      <div className={cn(shelf, "mt-3 overflow-hidden sm:mt-3")}>
+      <div className={cn(row, cardWidth[4])}>
         {Array.from({ length: FAVORITE_SLOTS }).map((_, index) => (
-          <div key={index} className={slot}>
+          <div key={index} className={card} style={fan(index, FAVORITE_SLOTS)}>
             <Skeleton className={cn("aspect-[3/4] w-full", coverRadius)} />
-            <Skeleton className="mt-2 h-3.5 w-4/5" />
           </div>
         ))}
       </div>
