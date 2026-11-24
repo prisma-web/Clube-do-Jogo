@@ -10,6 +10,7 @@ import {
   sortMeetingOptions,
 } from "@clube-do-jogo/domain/meetings";
 import { Button } from "@/components/ui/button";
+import { DateTimeField } from "@/components/ui/date-picker";
 import { Notice, TextArea } from "@/components/ui/form";
 import { ListRow, ListSection } from "@/components/ui/list";
 import { Segmented } from "@/components/ui/segmented";
@@ -36,40 +37,15 @@ const MODE_OPTIONS = [
   { value: "online", label: MEETING_MODE_LABELS.online },
 ] as const;
 
-/** Earliest value of the date fields: now, to the minute. */
-const minDate = () => toLocalInputValue(new Date());
-
 function placeLabels(mode: MeetingMode) {
   return mode === "online"
     ? { name: "Onde (opcional)", namePlaceholder: "Discord do clube", url: "Link da chamada (opcional)" }
     : { name: "Lugar (opcional)", namePlaceholder: "Café, casa de alguém…", url: "Link do mapa (opcional)" };
 }
 
-function DateField({
-  label,
-  value,
-  onChange,
-  hint,
-  required,
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  hint?: React.ReactNode;
-  required?: boolean;
-}) {
-  return (
-    <TextField
-      label={label}
-      type="datetime-local"
-      value={value}
-      min={minDate()}
-      required={required}
-      onChange={(event) => onChange(event.target.value)}
-      hint={hint}
-      className="tabular [color-scheme:inherit]"
-    />
-  );
+/** Date and time of a meeting: never in the past (the earliest value is now, to the minute). */
+function DateField(props: Omit<React.ComponentProps<typeof DateTimeField>, "min">) {
+  return <DateTimeField {...props} min={toLocalInputValue(new Date())} />;
 }
 
 function PlaceFields({
