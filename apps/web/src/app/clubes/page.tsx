@@ -1,40 +1,23 @@
 "use client";
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ChevronRight, CloudOff, Settings2 } from "lucide-react";
-import { maskInviteCodeInput, parseInviteInput, type RedeemedClubInvite } from "@clube-do-jogo/domain/invites";
+import { ChevronRight, CloudOff, KeyRound, Plus, Settings2 } from "lucide-react";
 import Link from "@/components/app-link";
 import { useClub, type Club } from "@/components/club-provider";
 import { ClubMark } from "@/components/club-switcher";
-import { useApp } from "@/components/app-provider";
-import { createClient } from "@/lib/supabase/client";
-import { clubErrorMessage } from "@/lib/club-errors";
+import { CreateClubSheet, JoinClubSheet } from "@/components/club/club-sheets";
+import { clubHomeHref } from "@/lib/sections";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Notice } from "@/components/ui/form";
+import { ListRow, ListSection } from "@/components/ui/list";
 import { Page, PageHeader } from "@/components/ui/page";
 import { DelayedSkeleton, Skeleton } from "@/components/ui/skeleton";
-import { TextField } from "@/components/ui/text-field";
-import { useToast } from "@/components/ui/toast";
 
 const roleLabel: Record<Club["role"], string> = {
   owner: "Dono",
   admin: "Administrador",
   member: "Membro",
 };
-
-/** URL slug: ASCII letters and digits from the name, or a neutral base for other scripts. */
-function clubSlug(name: string) {
-  const base = name
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "")
-    .slice(0, 45)
-    .replace(/-$/, "");
-  return `${base.length >= 3 ? base : "clube"}-${crypto.randomUUID().slice(0, 8)}`;
-}
 
 function ClubListSkeleton() {
   return (
@@ -63,73 +46,15 @@ export default function ClubsRoute() {
 
 function ClubsPage() {
   const { clubs, refresh, error: loadError, loading } = useClub();
-  const { isDemo } = useApp();
   const router = useRouter();
-  const toast = useToast();
   const wantsCode = useSearchParams().get("entrar") === "codigo";
-  const codeField = useRef<HTMLInputElement>(null);
-  const [name, setName] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [code, setCode] = useState("");
-  const [joining, setJoining] = useState(false);
-  const [joinError, setJoinError] = useState("");
+  // "Entrar com código" (links antigos com ?entrar=codigo) já abre a folha.
+  const [flow, setFlow] = useState<"join" | "create" | null>(wantsCode ? "join" : null);
 
-  // "Entrar com código" (seletor de clubes): leva o foco direto ao campo.
-  useEffect(() => {
-    if (wantsCode) codeField.current?.focus();
-  }, [wantsCode]);
-
-  async function create(e: React.FormEvent) {
-    e.preventDefault();
-    const clubName = name.trim().replace(/\s+/g, " ");
-    if (clubName.length < 2) {
-      setError("O nome do clube precisa ter pelo menos 2 caracteres.");
-      return;
-    }
-    setBusy(true);
-    setError("");
-    try {
-      if (isDemo) throw new Error("Configure o ambiente de autenticação local para criar clubes.");
-      const { data, error } = await createClient().rpc("create_club", {
-        club_name: clubName,
-        club_slug: clubSlug(clubName),
-      });
-      if (error) throw new Error(clubErrorMessage(error, "Não foi possível criar o clube. Tente novamente."));
-      refresh();
-      router.push(`/c/${data.slug}/jogo-do-mes`);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Não foi possível criar.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function join(e: React.FormEvent) {
-    e.preventDefault();
-    const input = parseInviteInput(code);
-    if (!input) {
-      setJoinError("Confira o código: são 8 letras e números, como K7QX-M2PA.");
-      return;
-    }
-    setJoining(true);
-    setJoinError("");
-    try {
-      if (isDemo) throw new Error("Configure o ambiente de autenticação local para entrar em clubes.");
-      const { data, error } = await createClient().rpc("redeem_club_invite", { token_or_code: input.value });
-      if (error) throw new Error(clubErrorMessage(error, "Não foi possível usar este código. Tente novamente."));
-      const joined = data as RedeemedClubInvite | null;
-      if (!joined) throw new Error("Convite não encontrado. Confira o código com quem convidou.");
-      refresh();
-      toast.show({
-        message: joined.already_member ? `Você já participa de ${joined.name}` : `Você entrou em ${joined.name}`,
-      });
-      router.push(`/c/${joined.slug}/jogo-do-mes`);
-    } catch (e) {
-      setJoinError(e instanceof Error ? e.message : "Não foi possível entrar.");
-    } finally {
-      setJoining(false);
-    }
+  function closeFlow(open: boolean) {
+    if (open) return;
+    setFlow(null);
+    if (wantsCode) router.replace("/clubes", { scroll: false });
   }
 
   return (
@@ -156,7 +81,7 @@ function ClubsPage() {
                   {clubs.map((club) => (
                     <li key={club.id} className="flex min-h-[3.75rem] items-center">
                       <Link
-                        href={`/c/${club.slug}/jogo-do-mes`}
+                        href={clubHomeHref(club.slug)}
                         className="flex min-h-[3.75rem] min-w-0 flex-1 items-center gap-3 pl-4 pr-2 transition-colors hover:bg-fill-4 active:bg-fill-3"
                       >
                         <ClubMark club={club} />
@@ -191,46 +116,25 @@ function ClubsPage() {
         )}
       </section>
 
-      <form onSubmit={join} className="card space-y-3 p-4">
-        <div>
-          <h2 className="text-headline text-label">Entrar com código</h2>
-          <p className="mt-0.5 text-subhead text-label-2">Peça o código de 8 caracteres a quem convidou.</p>
-        </div>
-        <TextField
-          ref={codeField}
-          label="Código do convite"
-          value={code}
-          onChange={(event) => setCode(maskInviteCodeInput(event.target.value))}
-          placeholder="K7QX-M2PA"
-          autoCapitalize="characters"
-          autoCorrect="off"
-          spellCheck={false}
-          className="tabular tracking-[0.12em]"
-          error={joinError || undefined}
+      <ListSection>
+        <ListRow
+          leading={<KeyRound aria-hidden className="size-5" />}
+          title="Entrar com código"
+          subtitle="O código de 8 caracteres de quem convidou"
+          chevron
+          onClick={() => setFlow("join")}
         />
-        <Button type="submit" variant="tinted" block loading={joining} disabled={!code.trim()}>
-          Entrar no clube
-        </Button>
-      </form>
+        <ListRow
+          leading={<Plus aria-hidden className="size-5" />}
+          title="Criar clube"
+          subtitle="Você vira o dono e convida quem quiser"
+          chevron
+          onClick={() => setFlow("create")}
+        />
+      </ListSection>
 
-      <form onSubmit={create} className="card space-y-3 p-4">
-        <div>
-          <h2 className="text-headline text-label">Criar clube</h2>
-          <p className="mt-0.5 text-subhead text-label-2">Você vira o dono e convida quem quiser.</p>
-        </div>
-        <TextField
-          label="Nome do clube"
-          required
-          minLength={2}
-          maxLength={80}
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-        />
-        <Button type="submit" block loading={busy}>
-          Criar clube
-        </Button>
-        {error && <Notice tone="error">{error}</Notice>}
-      </form>
+      <JoinClubSheet open={flow === "join"} onOpenChange={closeFlow} />
+      <CreateClubSheet open={flow === "create"} onOpenChange={closeFlow} />
     </Page>
   );
 }

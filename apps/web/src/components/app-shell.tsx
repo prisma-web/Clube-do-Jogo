@@ -11,6 +11,7 @@ import {
   Gamepad2,
   Plus,
   Telescope,
+  CalendarDays,
   Trophy,
   UserRound,
   UsersRound,
@@ -32,7 +33,7 @@ import { CosmicInteractionSounds } from "./cosmic-interaction-sounds";
 import { useClub, type Club } from "./club-provider";
 import { ClubMark, ClubSwitcherSheet } from "./club-switcher";
 import { QuickVotingDeck } from "./quick-voting-deck";
-import { sectionOf } from "@/lib/sections";
+import { clubHomeHref, sectionOf } from "@/lib/sections";
 import { SlidingIndicator } from "./ui/indicator";
 import { Badge } from "./ui/badge";
 import { TitleMenu } from "./ui/title-menu";
@@ -45,7 +46,7 @@ function sectionLinks(club: Club | null) {
       id: "clube" as const,
       label: "Clube",
       icon: UsersRound,
-      href: club ? `/c/${club.slug}/jogo-do-mes` : "/clubes",
+      href: club ? clubHomeHref(club.slug) : "/clubes",
     },
     {
       id: "explorar" as const,
@@ -335,7 +336,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Desktop: sidebar flutuante de vidro. */}
       <aside className="shell-sidebar glass fixed bottom-3 left-3 top-3 z-50 hidden w-[var(--sidebar-w)] flex-col overflow-hidden rounded-[26px] min-[900px]:flex">
         <NextLink
-          href={lastClub ? `/c/${lastClub.slug}/jogo-do-mes` : "/clubes"}
+          href={lastClub ? clubHomeHref(lastClub.slug) : "/clubes"}
           scroll={false}
           className="flex h-16 shrink-0 items-center gap-2.5 px-5"
         >
@@ -377,10 +378,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 return (
                   <div key={item.id}>
                     <NextLink
-                      href={`/c/${item.slug}/jogo-do-mes`}
+                      href={clubHomeHref(item.slug)}
                       scroll={false}
-                      aria-current={current && clubSub === "jogo-do-mes" ? "page" : undefined}
-                      data-nav-active={current && clubSub === "jogo-do-mes"}
+                      aria-current={current && !clubSub ? "page" : undefined}
+                      data-nav-active={current && !clubSub}
                       className={cn(
                         "relative flex h-11 items-center gap-3 rounded-[12px] px-2 text-subhead transition-colors hover:bg-fill-4",
                         current ? "font-semibold text-label" : "text-label-2",
@@ -392,18 +393,26 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     </NextLink>
                     {current && (
                       <div className="mb-1 ml-[1.375rem] border-l border-separator pl-3">
-                        <NextLink
-                          href={`/c/${item.slug}/ranking`}
-                          scroll={false}
-                          aria-current={clubSub === "ranking" ? "page" : undefined}
-                          data-nav-active={clubSub === "ranking"}
-                          className={cn(
-                            "relative flex h-10 items-center gap-2.5 rounded-[12px] px-2 text-subhead transition-colors hover:bg-fill-4",
-                            clubSub === "ranking" ? "font-semibold text-label" : "text-label-2",
-                          )}
-                        >
-                          <Trophy className="size-4" /> Ranking
-                        </NextLink>
+                        {(
+                          [
+                            { sub: "jogo-do-mes", label: "Ciclo", icon: CalendarDays },
+                            { sub: "ranking", label: "Ranking", icon: Trophy },
+                          ] as const
+                        ).map(({ sub, label, icon: SubIcon }) => (
+                          <NextLink
+                            key={sub}
+                            href={`/c/${item.slug}/${sub}`}
+                            scroll={false}
+                            aria-current={clubSub === sub ? "page" : undefined}
+                            data-nav-active={clubSub === sub}
+                            className={cn(
+                              "relative flex h-10 items-center gap-2.5 rounded-[12px] px-2 text-subhead transition-colors hover:bg-fill-4",
+                              clubSub === sub ? "font-semibold text-label" : "text-label-2",
+                            )}
+                          >
+                            <SubIcon className="size-4" /> {label}
+                          </NextLink>
+                        ))}
                         <div className="py-1.5">
                           <MonthSelector />
                         </div>
@@ -472,13 +481,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
           <UserMenu />
         </div>
-        {clubRoute && club && (clubSub === "jogo-do-mes" || clubSub === "ranking") && (
+        {clubRoute && club && (!clubSub || clubSub === "jogo-do-mes" || clubSub === "ranking") && (
           <div className="flex items-center gap-2 px-4 pb-2">
             <Segmented
               label="Seção do clube"
-              value={clubSub}
-              onChange={(value) => router.push(`/c/${club.slug}/${value}`, { scroll: false })}
+              value={clubSub ?? "inicio"}
+              onChange={(value) =>
+                router.push(value === "inicio" ? clubHomeHref(club.slug) : `/c/${club.slug}/${value}`, { scroll: false })
+              }
               options={[
+                { value: "inicio", label: "Início" },
                 { value: "jogo-do-mes", label: "Ciclo" },
                 { value: "ranking", label: "Ranking" },
               ]}
