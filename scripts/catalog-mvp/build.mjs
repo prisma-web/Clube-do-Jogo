@@ -16,9 +16,11 @@ import { gunzipSync, gzipSync } from "node:zlib";
 import { resolve, dirname, basename } from "node:path";
 import { fileURLToPath } from "node:url";
 import { lookup } from "node:dns/promises";
+import { setDefaultResultOrder } from "node:dns";
 import { createHash } from "node:crypto";
 import sharp from "sharp";
-import { improveMedia, needsRefinement, pageIdentity } from "./media.mjs";
+import { encodeCover, improveMedia, needsRefinement, pageIdentity } from "./media.mjs";
+import { YOUTUBE_HOST, blockedHere, parseProxyOembed, proxyOembedUrl } from "./youtube.mjs";
 import { values, clean, meta, qualifierIds } from "../catalog-pilot/model.mjs";
 import {
   sourceUrl,
@@ -40,6 +42,9 @@ import {
   sourceSynopsisText,
 } from "./synopses.mjs";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+// Some hosts have an unusable IPv6 answer for YouTube: prefer IPv4. Where YouTube is
+// blocked outright (0.0.0.0 and ::), oEmbed goes through noembed.com, see youtube.mjs.
+setDefaultResultOrder("ipv4first");
 const dir = resolve(
   process.env.CATALOG_LOCAL_DIR || resolve(root, ".local/catalog-mvp"),
 );
@@ -490,7 +495,17 @@ try {
       if (stopping) throw new Error("Stopped");
       const u = sourceUrl(raw),
         host = u.hostname;
-      const addresses = await lookup(host, { all: true });
+      const youtube = YOUTUBE_HOST.test(host);
+      const addresses = await lookup(host, { all: true, ...(youtube ? { family: 4 } : {}) });
+      if (youtube && blockedHere(addresses)) {
+        const proxy = proxyOembedUrl(u.href);
+        if (!proxy) throw new Error(`${host}: blocked on this machine`);
+        const proxied = await get(proxy, cap, redirects);
+        return {
+          bytes: Buffer.from(JSON.stringify(parseProxyOembed(proxied.bytes))),
+          url: u.href,
+        };
+      }
       if (!addresses.length || addresses.some((a) => privateAddress(a.address)))
         throw new Error("Non-public address blocked");
       const delay =
@@ -753,12 +768,15 @@ try {
             bytesBefore = state.bytes;
           const mediaIO = {
             get: mediaGet,
+            // CATALOG_SKIP_GALLERY=1: bulk collection of new identities fills the four
+            // minimum fields first; `refine` adds the gallery later.
+            ...(process.env.CATALOG_SKIP_GALLERY === "1" && command === "collect" ? {} : {
             publishScreenshot: async (candidate, bytes) => {
               const folder = resolve(dir, "screenshots", g.id);
               await mkdir(folder, { recursive: true });
               await atomic(resolve(folder, candidate.sha256 + ".webp"), bytes);
               return `/api/local-catalog/${g.id}/screenshots/${candidate.sha256}`;
-            },
+            } }),
             publishCover: async (candidate, bytes) => {
               if (g.image_url) {
                 const file = `${g.id}.before-${Date.now()}.webp`;
@@ -940,22 +958,14 @@ try {
                   d = await decoder.metadata();
                 if (Math.min(d.width || 0, d.height || 0) < 200)
                   throw new Error(`Image too small: ${d.width}x${d.height}`);
-                const image = await decoder
-                  .rotate()
-                  .resize({
-                    width: 720,
-                    height: 900,
-                    fit: "inside",
-                    withoutEnlargement: true,
-                  })
-                  .webp({ quality: 82 })
-                  .toBuffer();
+                const { bytes: image, stored } = await encodeCover(decoder);
                 await atomic(resolve(dir, "covers", g.id + ".webp"), image);
                 g.image_url = `/api/local-catalog/${g.id}/cover`;
                 g.provenance.cover = {
                   ...candidate,
                   width: d.width,
                   height: d.height,
+                  ...stored,
                   bytes: image.length,
                 };
                 break;
@@ -1029,16 +1039,7 @@ try {
                   throw new Error(
                     `Wikipedia image too small: ${m.width}x${m.height}`,
                   );
-                const image = await d
-                  .rotate()
-                  .resize({
-                    width: 720,
-                    height: 900,
-                    fit: "inside",
-                    withoutEnlargement: true,
-                  })
-                  .webp({ quality: 82 })
-                  .toBuffer();
+                const { bytes: image, stored } = await encodeCover(d);
                 await atomic(resolve(dir, "covers", g.id + ".webp"), image);
                 g.image_url = `/api/local-catalog/${g.id}/cover`;
                 g.provenance.cover = {
@@ -1048,6 +1049,7 @@ try {
                   review: "candidate-rights-pending",
                   width: m.width,
                   height: m.height,
+                  ...stored,
                   bytes: image.length,
                 };
               }

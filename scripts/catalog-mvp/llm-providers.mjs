@@ -2,17 +2,23 @@
 // (prompt + contact-sheet images + JSON schema) and returns the structured output plus
 // normalized telemetry. No provider may mutate the catalog; validation stays in review.mjs.
 //
-//   claude         Claude Code headless (`claude -p`), local Claude account; Read/WebSearch/WebFetch.
-//   anthropic-api  Messages API with ANTHROPIC_API_KEY; server web_search/web_fetch, vision, JSON schema.
-//   codex          Legacy Codex CLI (`codex exec`, ChatGPT account). Kept for reproducibility only.
+//   codex          Codex CLI (`codex exec`), local ChatGPT subscription. Default; gpt-6-luna, effort high.
+//   auto           Codex first; Claude Code only when Codex is missing or out of quota. `model` is
+//                  the Codex model, `fallbackModel` (CATALOG_FALLBACK_MODEL) the Claude one.
+//   claude         Claude Code headless (`claude -p`), local Claude subscription.
+//   anthropic-api  Messages API with ANTHROPIC_API_KEY. Paid: only when named explicitly, never by `auto`.
 import { spawn } from "node:child_process";
 import { readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 
-export const PROVIDERS = ["claude", "anthropic-api", "codex"];
-export const DEFAULT_PROVIDER = "claude";
-export const MODEL_ALIASES = { opus: "claude-opus-5-5", sonnet: "claude-sonnet-5-5", haiku: "claude-haiku-5-5" };
-const DEFAULT_MODELS = { claude: "claude-opus-5-5", "anthropic-api": "claude-opus-5-5", codex: "gpt-5.6-luna" };
+export const PROVIDERS = ["codex", "auto", "claude", "anthropic-api"];
+export const DEFAULT_PROVIDER = "codex";
+export const MODEL_ALIASES = { fable: "claude-fable-5-2", opus: "claude-opus-5-5", sonnet: "claude-sonnet-5-5", haiku: "claude-haiku-5-5" };
+/** Claude model `auto` falls back to: Fable has its own weekly window on the subscription. */
+export const DEFAULT_FALLBACK_MODEL = "claude-fable-5-2";
+const claudeModel = (model) => Boolean(MODEL_ALIASES[model]) || /^claude-/.test(String(model || ""));
+const CODEX_PROVIDERS = ["codex", "auto"];
+const DEFAULT_MODELS = { claude: "claude-opus-5-5", "anthropic-api": "claude-opus-5-5", codex: "gpt-6-luna", auto: "gpt-6-luna" };
 const EXECUTION_PROVIDER = { claude: "claude_code", "anthropic-api": "anthropic_api", codex: "codex_cli" };
 export const REVIEWER_NAMES = { claude_code: "Claude Code", anthropic_api: "Anthropic API", codex_cli: "Codex CLI" };
 export const BLOCKED_DOMAINS = ["igdb.com", "rawg.io"];
@@ -28,15 +34,30 @@ export const WEB_SEARCH_USD = 10 / 1000;
 
 export function resolveModel(provider, model) {
   if (!PROVIDERS.includes(provider)) throw new Error(`invalid_provider:${provider}`);
+  if (CODEX_PROVIDERS.includes(provider)) {
+    // A Claude name is never sent to Codex. `auto` keeps it for the fallback instead.
+    if (claudeModel(model)) {
+      if (provider === "codex") throw new Error(`model_provider_mismatch:${model} is a Claude model; use --provider claude or auto`);
+      return DEFAULT_MODELS.auto;
+    }
+    return model || DEFAULT_MODELS[provider];
+  }
+  if (model && !claudeModel(model)) throw new Error(`model_provider_mismatch:${model} is not a Claude model; use --provider codex`);
   const chosen = model || DEFAULT_MODELS[provider];
-  return provider === "codex" ? chosen : MODEL_ALIASES[chosen] || chosen;
+  return MODEL_ALIASES[chosen] || chosen;
+}
+/** Claude model used when `auto` falls back: an explicit Claude `model`, the override, or Fable. */
+export function resolveFallbackModel(model, override = process.env.CATALOG_FALLBACK_MODEL) {
+  const chosen = claudeModel(model) ? model : override || DEFAULT_FALLBACK_MODEL;
+  return MODEL_ALIASES[chosen] || chosen;
 }
 
 /** Configuration recorded in execution.json; `provider` keeps the historical naming. */
 export function providerConfig({ provider = DEFAULT_PROVIDER, model, effort = "high" } = {}) {
   if (!PROVIDERS.includes(provider)) throw new Error(`invalid_provider:${provider}`);
   if (!EFFORTS.has(effort)) throw new Error("invalid_effort");
-  return { provider: EXECUTION_PROVIDER[provider], providerOption: provider, model: resolveModel(provider, model), effort,
+  return { provider: provider === "auto" ? EXECUTION_PROVIDER.codex : EXECUTION_PROVIDER[provider], providerOption: provider, model: resolveModel(provider, model), effort,
+    ...(provider === "auto" ? { fallbackModel: resolveFallbackModel(model) } : {}),
     paidApi: provider === "anthropic-api" };
 }
 
@@ -75,7 +96,7 @@ function run(command, args, { input, cwd, env, timeoutMs, onStdout }) {
 
 const capacity = (text) => /usage limit|rate.?limit|quota|\b429\b|overloaded/i.test(text);
 
-// ---------------------------------------------------------------- codex (legacy)
+// ---------------------------------------------------------------- codex
 
 export function codexArgs({ model, effort, runDir, imagePaths }) {
   return ["exec", "--model", model, "--config", `model_reasoning_effort=${JSON.stringify(effort)}`,
@@ -290,7 +311,17 @@ export async function runAnthropicApi({ prompt, system, schema, images = [], mod
  * tools: [] runs without web/file tools (e.g. text rewriting); default is the review tool set. */
 export async function executeReview(provider, options) {
   if (provider === "codex") return runCodex(options);
-  if (provider === "claude") return runClaude(options);
-  if (provider === "anthropic-api") return runAnthropicApi(options);
+  if (provider === "auto") {
+    try { return { ...(await runCodex(options)), provider: "codex_cli", model: options.model }; }
+    catch (error) {
+      // Only quota/availability falls back; a rejected schema or a bad prompt is a real error.
+      if (!capacity(error.message || "") && error.code !== "ENOENT") throw error;
+      const fallback = { ...options, model: options.fallbackModel || resolveFallbackModel() };
+      return { ...(await runClaude(fallback)), provider: "claude_code", model: fallback.model,
+        fallbackFrom: "codex_cli", fallbackReason: error.message };
+    }
+  }
+  if (provider === "claude") return { ...(await runClaude(options)), provider: "claude_code", model: options.model };
+  if (provider === "anthropic-api") return { ...(await runAnthropicApi(options)), provider: "anthropic_api", model: options.model };
   throw new Error(`invalid_provider:${provider}`);
 }

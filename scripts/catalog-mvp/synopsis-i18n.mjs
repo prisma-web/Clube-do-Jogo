@@ -4,7 +4,7 @@
 //   synopsis-i18n.mjs status
 //   synopsis-i18n.mjs migrate  [--execute --checkpoint <tarball>]          legacy description -> synopses
 //   synopsis-i18n.mjs generate [--language pt-BR|en|both] [--limit 10] [--ids-file f]
-//                              [--provider claude] [--model sonnet] [--batch-size 5] [--budget-usd 1] [--execute]
+//                              [--provider codex|auto|claude] [--model M] [--batch-size 5] [--budget-usd 1] [--execute]
 //   synopsis-i18n.mjs review   --id <uuid> --language pt-BR --action approve|reject|edit [--text t] [--note n]
 //                              [--expected <updatedAt>] [--stdin] [--actor cli|studio]
 //
@@ -192,7 +192,8 @@ async function generate(values, dir, execute = executeReview) {
   if (!Number.isInteger(limit) || limit < 1 || limit > 500) throw new Error("--limit must be 1..500");
   if (!Number.isInteger(size) || size < 1 || size > 10) throw new Error("--batch-size must be 1..10");
   if (!(budget > 0) || budget > 50) throw new Error("--budget-usd must be > 0 and <= 50");
-  const config = providerConfig({ provider: values.provider, model: values.model, effort: values.effort });
+  // Text rewriting needs no frontier model: Sonnet on Claude (also the `auto` fallback), the default on Codex.
+  const config = providerConfig({ provider: values.provider, model: values.model || (values.provider === "codex" ? undefined : "sonnet"), effort: values.effort });
   const statePath = join(dir, "synopses", "state.json");
   const state = await readJson(statePath, { schema: 1, ledger: { runs: 0, games: 0, costUsd: 0 }, failed: {} });
   const ids = values["ids-file"] ? new Set((await readJson(resolve(values["ids-file"]))).map((entry) => typeof entry === "string" ? entry : entry.id)) : null;
@@ -235,7 +236,7 @@ async function generate(values, dir, execute = executeReview) {
       let output, telemetry;
       try {
         ({ output, telemetry } = await execute(values.provider, { prompt, system: SYSTEM[batch.language], schema: generationSchema,
-          images: [], tools: [], runDir: batchDir, dataDir: dir, model: config.model, effort: config.effort,
+          images: [], tools: [], runDir: batchDir, dataDir: dir, model: config.model, fallbackModel: config.fallbackModel, effort: config.effort,
           timeoutMs: Number(values["timeout-minutes"]) * 60_000, budgetUsd: remaining }));
       } catch (error) {
         record.error = error.message.slice(0, 1500);
@@ -332,7 +333,7 @@ export async function main(args = process.argv.slice(2), { execute } = {}) {
     execute: { type: "boolean", default: false }, checkpoint: { type: "string" },
     language: { type: "string", default: "both" }, limit: { type: "string", default: "10" },
     "ids-file": { type: "string" }, "batch-size": { type: "string", default: "5" },
-    provider: { type: "string", default: DEFAULT_PROVIDER }, model: { type: "string", default: "sonnet" },
+    provider: { type: "string", default: process.env.CATALOG_LLM_PROVIDER || DEFAULT_PROVIDER }, model: { type: "string" },
     effort: { type: "string", default: "medium" }, "timeout-minutes": { type: "string", default: "10" },
     "budget-usd": { type: "string", default: "1" }, "include-rejected": { type: "boolean", default: false },
     "all-readiness": { type: "boolean", default: false }, "retry-failed": { type: "boolean", default: false },

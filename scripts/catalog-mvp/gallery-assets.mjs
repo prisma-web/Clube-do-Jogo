@@ -26,7 +26,7 @@ export async function acceptGallery(game, candidates, io) {
         throw Error("Screenshot too small");
       // Tiny grayscale samples catch the same screenshot at different sizes/encodings.
       const fingerprint = (await decoder.clone().rotate().resize(8, 4, { fit: "fill" }).removeAlpha().greyscale().raw().toBuffer()).toString("hex");
-      const bytes = await decoder.rotate().resize({ width: 1280, height: 960, fit: "inside", withoutEnlargement: true }).webp({ quality: 74 }).toBuffer();
+      const bytes = await decoder.rotate().resize({ width: 1280, height: 960, fit: "inside", withoutEnlargement: true }).webp({ quality: 80 }).toBuffer();
       const sha256 = digest(bytes);
       if (game.provenance.gallery.some((old) => old.sha256 === sha256 || similarFingerprint(old.perceptualHash, fingerprint))) {
         report.duplicates++;

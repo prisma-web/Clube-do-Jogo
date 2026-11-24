@@ -9,9 +9,9 @@ import {
   meta,
   attributes,
   videoIds,
-  videoScore,
   normalize,
 } from "../catalog-pilot/model.mjs";
+import { trailerMatch } from "./trailer-match.mjs";
 import {
   compatibleTitle,
   officialPageMatches,
@@ -28,6 +28,41 @@ const supplements = {
   ],
 };
 export const portrait = (c) => Number(c?.height) > Number(c?.width) * 1.15;
+export const orientation = (c) =>
+  !(Number(c?.width) > 0 && Number(c?.height) > 0)
+    ? "unknown"
+    : portrait(c)
+      ? "vertical"
+      : Number(c.width) > Number(c.height) * 1.15
+        ? "horizontal"
+        : "square";
+/** Single cover encoding for every writer: inside 600×900, WebP quality 80. */
+export const COVER_ENCODING = { format: "webp", quality: 80, maxWidth: 600, maxHeight: 900 };
+export async function encodeCover(input) {
+  const decoder = Buffer.isBuffer(input)
+    ? sharp(input, { limitInputPixels: 24_000_000 })
+    : input;
+  const bytes = await decoder
+    .rotate()
+    .resize({
+      width: COVER_ENCODING.maxWidth,
+      height: COVER_ENCODING.maxHeight,
+      fit: "inside",
+      withoutEnlargement: true,
+    })
+    .webp({ quality: COVER_ENCODING.quality })
+    .toBuffer();
+  const stored = await sharp(bytes).metadata();
+  return {
+    bytes,
+    stored: {
+      storedWidth: stored.width,
+      storedHeight: stored.height,
+      orientation: orientation(stored),
+      compression: { ...COVER_ENCODING, at: new Date().toISOString() },
+    },
+  };
+}
 export function betterCover(current, next) {
   if (!(next.width > 0 && next.height > 0)) return false;
   if (!current) return true;
@@ -65,6 +100,20 @@ export function steamCover(item, game, appid) {
     review: "automatic-current-store",
     assetRole: "library_capsule",
     manifestModifiedAt: item.assets.last_modified,
+  };
+}
+/**
+ * Key-less library capsule at its conventional path. It can lag behind the store
+ * manifest (stale Early Access art), so it is only the fallback after `steamCover`.
+ */
+export function steamPortraitCover(appid) {
+  if (!/^\d+$/.test(String(appid))) return null;
+  return {
+    url: `https://shared.cloudflare.steamstatic.com/store_item_assets/steam/apps/${appid}/library_600x900_2x.jpg`,
+    source: `https://store.steampowered.com/app/${appid}/`,
+    kind: "Capa vertical de biblioteca Steam",
+    review: "automatic-public-steam-capsule",
+    assetRole: "library_600x900_2x",
   };
 }
 export function pageIdentity(html, game) {
@@ -131,48 +180,26 @@ export function needsRefinement(game, now = Date.now()) {
   // Missing assets are not a reason to hammer the same sources on every run.
   return last.issues?.length > 0 && Date.parse(last.at) + 86400000 <= now;
 }
-export function trailerScore(data, game, candidate) {
+export function trailerScore(data, game, candidate = {}) {
+  const year = /\((\d{4})\)$/.exec(game.title)?.[1];
   const names = [game.title, ...(game.aliases || [])].map((n) =>
     n.replace(/\s*\(\d{4}\)$/, ""),
   );
-  const title = normalize(data.title);
-  const rejected =
-    /soundtrack|documentary|behind the scenes|making of|review|reaction|walkthrough|unboxing|music video|expansion|\bdlc\b|update|\bskins\b|\bcosmetics?\b|battle pass|passe de batalha/.test(
-      title,
-    );
-  if (rejected) return 0;
-  // A numbered sequel must not pass because it contains the original title.
-  const matches = names.filter((n) => {
-    const name = normalize(n),
-      at = title.indexOf(name);
-    if (!name || at < 0 || (at && title[at - 1] !== " ")) return false;
-    let suffix = title.slice(at + name.length);
-    const year = /\((\d{4})\)$/.exec(game.title)?.[1];
-    if (year && suffix.startsWith(` ${year} `))
-      suffix = suffix.slice(year.length + 1);
-    return (
-      (!suffix || suffix.startsWith(" ")) &&
-      !/^ (?:\d+|ii|iii|iv|remake|remastered)\b/.test(suffix) &&
-      // Reject unknown subtitle continuations (e.g. God of War Ragnarök).
-      // This deliberately prefers a missing trailer over silently selecting a sequel.
-      (!suffix ||
-        /^ (?:official|launch|release|reveal|debut|announcement|announcing|gameplay|story|cinematic|cinema|teaser|trailer|overview|final|new|e3|state|nintendo|playstation|xbox|pc|switch|ps[345]|hd|4k|60fps)\b/.test(
-          suffix,
-        ))
-    );
+  const score = trailerMatch(data.title, names, {
+    year,
+    releaseYear: Number.isInteger(game.release_year) ? game.release_year : undefined,
+    official: Boolean(candidate?.official),
   });
-  if (!matches.length) return 0;
-  const normal = Math.max(
-    ...matches.map((match) => videoScore(data.title, { match }).score),
-  );
-  if (normal) return normal;
+  if (score) return score;
   // Narrow fallback: verified game page + known official Pokémon channel.
   // Allows its Arceus evolution presentation, not arbitrary title matches.
   if (
-    candidate.official &&
+    candidate?.official &&
     /^(?:the official pokemon youtube channel|pokemon official youtube channel|pokemon)$/.test(
       normalize(data.author_name),
-    )
+    ) &&
+    names.some((name) => normalize(data.title).includes(normalize(name))) &&
+    !/soundtrack|\bdlc\b|update|expansion/.test(normalize(data.title))
   )
     return 40;
   return 0;
@@ -218,7 +245,7 @@ export async function improveMedia(game, entity, io) {
         m = await decoder.metadata();
       if (!wikipediaImageUsable(m.width, m.height, c.url))
         throw Error(`Media too small: ${m.width}x${m.height}`);
-      const candidate = { ...c, width: m.width, height: m.height };
+      const candidate = { ...c, width: m.width, height: m.height, orientation: orientation(m) };
       report.candidates.push(candidate);
       // A horizontal fallback stays in the legacy first pass. Refinement only upgrades.
       if (
@@ -226,19 +253,11 @@ export async function improveMedia(game, entity, io) {
         !betterCover(game.image_url ? game.provenance.cover : null, candidate)
       )
         return;
-      const bytes = await decoder
-        .rotate()
-        .resize({
-          width: 720,
-          height: 900,
-          fit: "inside",
-          withoutEnlargement: true,
-        })
-        .webp({ quality: 82 })
-        .toBuffer();
+      const { bytes, stored } = await encodeCover(decoder);
       await io.publishCover(
         {
           ...candidate,
+          ...stored,
           bytes: bytes.length,
           refinedAt: report.at,
           mediaVersion: MEDIA_VERSION,
@@ -248,9 +267,13 @@ export async function improveMedia(game, entity, io) {
       report.coverChanged = true;
     });
   const appids = [...new Set(values(entity, "P1733"))];
-  if (wantCover && appids.length === 1 && /^\d+$/.test(appids[0]))
+  if (wantCover && appids.length === 1 && /^\d+$/.test(appids[0])) {
+    const id = appids[0];
+    // The store manifest names the current, name-checked capsule. The conventional
+    // path is the fallback when the manifest is unavailable or lists no capsule.
+    // false: the store names another game for this appid; never fall back then.
+    let identity = null;
     await attempt(async () => {
-      const id = appids[0];
       const url =
         "https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=" +
         encodeURIComponent(
@@ -261,13 +284,15 @@ export async function improveMedia(game, entity, io) {
           }),
         );
       const data = await json(url);
-      const candidate = steamCover(
-        data.response?.store_items?.find((g) => g.appid === Number(id)),
-        game,
-        id,
-      );
+      const item = data.response?.store_items?.find((g) => g.appid === Number(id));
+      if (item?.success === 1 && item.name)
+        identity = compatibleTitle(game.title, item.name, game.aliases);
+      const candidate = steamCover(item, game, id);
       if (candidate) await consider(candidate);
     });
+    if (!report.coverChanged && identity !== false)
+      await consider(steamPortraitCover(id));
+  }
   const videos = values(entity, "P1651")
     .filter((id) => /^[\w-]{11}$/.test(id))
     .map((id) => ({ id, source: game.provenance.wikidata }));

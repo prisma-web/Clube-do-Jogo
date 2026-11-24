@@ -167,7 +167,7 @@ test("generate: dry run by default, drafts only, budget cap, resumable, failures
     const plan = await quiet(() => main(["generate", "--dir", dir], { execute }));
     assert.deepEqual([plan.dryRun, plan.selected, plan.byLanguage, calls.length], [true, 3, { "pt-BR": 2, en: 1 }, 0]);
     const before = await readFile(join(dir, "catalog.json"), "utf8");
-    const result = await quiet(() => main(["generate", "--dir", dir, "--execute", "--model", "sonnet", "--budget-usd", "0.015"], { execute }));
+    const result = await quiet(() => main(["generate", "--dir", dir, "--execute", "--provider", "claude", "--model", "sonnet", "--budget-usd", "0.015"], { execute }));
     assert.equal(calls.length, 2, "second batch still within budget");
     assert.deepEqual(calls.map((call) => [call.options.tools, call.options.model, call.options.images]), [[[], "claude-sonnet-5-5", []], [[], "claude-sonnet-5-5", []]]);
     assert.equal(calls[1].options.budgetUsd, 0.005);

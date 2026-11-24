@@ -17,17 +17,17 @@ environments:
           cwd: .
           commandIncludes: [scripts/catalog-mvp/refine-batch.mjs]
   catalog-review:
-    label: Catálogo local · Refino LLM pelo Claude Code
+    label: Catálogo local · Refino LLM pelo Codex
     mode: development
     components:
       reviewer:
-        label: Revisão visual · Claude Code headless · até 30 jogos por execução
+        label: Revisão visual · Codex CLI · até 30 jogos por execução
         adapter: command
         command: [node, --max-old-space-size=256, scripts/catalog-mvp/review-batch.mjs, --limit, "30", --target-media-version, "3", --concurrency, "1", --execute]
         cwd: .
         env:
-          CATALOG_LLM_PROVIDER: claude
-          CATALOG_MODEL: claude-opus-5-5
+          CATALOG_LLM_PROVIDER: codex
+          CATALOG_MODEL: gpt-6-luna
           CATALOG_REASONING_EFFORT: high
           CATALOG_LLM_BUDGET_USD: "3"
         match:

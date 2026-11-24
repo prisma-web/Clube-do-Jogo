@@ -119,18 +119,30 @@ As decisões preservam fingerprint dos campos revisados. Alterações concorrent
 
 </details>
 
-<details><summary>Provedores, modelo e limites (atualizado 23/11/2026)</summary>
+<details><summary>Provedores, modelo e limites (atualizado 24/11/2026)</summary>
 
-O runner só chama um modelo com `--execute`. `--provider` (ou `CATALOG_LLM_PROVIDER`) escolhe o executor;
-`--model`/`CATALOG_MODEL` aceita o ID completo ou os apelidos `opus`, `sonnet`, `haiku`
-(`claude-opus-5-5`, `claude-sonnet-5-5`, `claude-haiku-5-5`); `--effort` vai de `low` a `max` (padrão `high`).
-Não há troca silenciosa de modelo: falha de cota/capacidade (`capacity_exhausted`) interrompe o lote.
+O runner só chama um modelo com `--execute`. `--provider` (ou `CATALOG_LLM_PROVIDER`) escolhe o executor:
+
+- `codex` é o padrão do trabalho em lote: `gpt-6-luna`, effort `high`, pela assinatura ChatGPT.
+- `auto` tenta o Codex e só recorre ao Claude Code quando o Codex está sem cota ou não está
+  instalado. Erro de schema, prompt ou validação não aciona o fallback. O modelo do fallback é
+  `claude-fable-5-2` (janela semanal própria na assinatura); troque com `CATALOG_FALLBACK_MODEL`
+  ou passando um modelo Claude em `--model`. `execution.json` registra o provedor que de fato
+  respondeu, `fallbackFrom` e `fallbackReason`.
+- `claude` roda só o Claude Code. `--model` aceita o ID completo ou os apelidos `fable`, `opus`,
+  `sonnet`, `haiku` (`claude-fable-5-2`, `claude-opus-5-5`, `claude-sonnet-5-5`, `claude-haiku-5-5`).
+- `anthropic-api` é API paga por chave: só roda quando escolhido pelo nome, nunca pelo `auto`.
+
+Um nome de modelo Claude nunca é enviado ao Codex, nem o contrário (`model_provider_mismatch`).
+`--effort` vai de `low` a `max` (padrão `high`). Falha de cota/capacidade (`capacity_exhausted`)
+fora do `auto` interrompe o lote.
 
 | Provedor | Como executa | Credencial | Custo registrado |
 |---|---|---|---|
-| `claude` (padrão) | Claude Code headless: `claude -p --safe-mode --output-format json --json-schema …`, ferramentas só `Read`, `WebSearch`, `WebFetch` (`WebFetch` bloqueado para igdb.com/rawg.io), `--permission-mode dontAsk`, sem sessão persistida, cwd = pasta do run. As contact sheets não são anexadas: o prompt dá o caminho absoluto para `Read` e pede citação pelo caminho relativo. `--budget-usd` vira `--max-budget-usd`. | Conta Claude local (o ambiente filho recebe só PATH/HOME/LANG/TMPDIR/config; nunca `ANTHROPIC_API_KEY`). | `total_cost_usd` informado pelo Claude Code (preço de lista; numa assinatura é nocional e o limite real é a cota do plano). |
+| `claude` | Claude Code headless: `claude -p --safe-mode --output-format json --json-schema …`, ferramentas só `Read`, `WebSearch`, `WebFetch` (`WebFetch` bloqueado para igdb.com/rawg.io), `--permission-mode dontAsk`, sem sessão persistida, cwd = pasta do run. As contact sheets não são anexadas: o prompt dá o caminho absoluto para `Read` e pede citação pelo caminho relativo. `--budget-usd` vira `--max-budget-usd`. | Conta Claude local (o ambiente filho recebe só PATH/HOME/LANG/TMPDIR/config; nunca `ANTHROPIC_API_KEY`). | `total_cost_usd` informado pelo Claude Code (preço de lista; numa assinatura é nocional e o limite real é a cota do plano). |
 | `anthropic-api` | Messages API via `fetch` com streaming SSE: imagens base64, `output_config.format` com o mesmo JSON schema, `effort`, ferramentas de servidor `web_search`/`web_fetch` (`_20260209`; Haiku usa as variantes básicas) com `blocked_domains` IGDB/RAWG, retomada de `pause_turn`, `fallbacks: "default"` em Opus/Sonnet. `anthropic-version: 2026-10-21`. | `ANTHROPIC_API_KEY` (falha explícita se ausente). | Estimado por preço de lista a partir de `usage` (+ US$ 10/mil buscas). |
-| `codex` (legado) | `codex exec` com a conta ChatGPT, como em 04/10. Mantido só para reprodutibilidade; o plano não está mais disponível. | Conta Codex. | Não informado. |
+| `codex` (padrão) | `codex exec` com a conta ChatGPT, somente leitura, busca web ao vivo, schema de saída e imagens anexadas. Cota esgotada até 05/12/2026. | Conta Codex. | Não informado (plano). |
+| `auto` | `codex`; em falta de cota ou de binário, `claude` com o modelo de fallback. | As duas contas locais. | O do provedor que respondeu. |
 
 Cada execução aceita 1–10 jogos, gera contact sheets, exige JSON estruturado e é validada por
 `normalizeResult`/`validateDecision` independentemente do provedor. `review/runs/TIMESTAMP-UUID/`

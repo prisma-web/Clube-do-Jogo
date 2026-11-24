@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { claudeArgs, parseClaudeResult, providerConfig, resolveModel, runAnthropicApi, messagesRequest,
+import { claudeArgs, parseClaudeResult, providerConfig, resolveFallbackModel, resolveModel, runAnthropicApi, messagesRequest,
   readMessageStream, estimateCost, BLOCKED_DOMAINS } from "./llm-providers.mjs";
 import { normalizeResult, reviewPrompt } from "./review-llm.mjs";
 import { reviewFingerprint } from "./review.mjs";
@@ -32,10 +32,22 @@ const message = (content, stopReason, usage = {}) => [
   { type: "message_stop" },
 ];
 
-test("provider config resolves aliases and defaults; codex stays a legacy option", () => {
+test("provider config resolves aliases and defaults; Codex is first-class", () => {
   assert.equal(resolveModel("anthropic-api", "haiku"), "claude-haiku-5-5");
   assert.equal(resolveModel("claude", undefined), "claude-opus-5-5");
-  assert.equal(resolveModel("codex", undefined), "gpt-5.6-luna");
+  assert.equal(resolveModel("codex", undefined), "gpt-6-luna");
+  assert.equal(resolveModel("auto", undefined), "gpt-6-luna");
+  assert.equal(resolveModel("claude", "fable"), "claude-fable-5-2");
+  // A Claude name never reaches Codex: `codex` refuses it, `auto` keeps it for the fallback.
+  assert.throws(() => resolveModel("codex", "sonnet"), /model_provider_mismatch/);
+  assert.throws(() => resolveModel("claude", "gpt-6-luna"), /model_provider_mismatch/);
+  assert.equal(resolveModel("auto", "sonnet"), "gpt-6-luna");
+  assert.equal(resolveFallbackModel("sonnet", undefined), "claude-sonnet-5-5");
+  assert.equal(resolveFallbackModel(undefined, undefined), "claude-fable-5-2");
+  assert.equal(resolveFallbackModel("gpt-6-luna", "opus"), "claude-opus-5-5");
+  assert.deepEqual(providerConfig({ provider: "auto" }),
+    { provider: "codex_cli", providerOption: "auto", model: "gpt-6-luna", effort: "high", fallbackModel: "claude-fable-5-2", paidApi: false });
+  assert.equal(providerConfig({ provider: "codex" }).paidApi, false);
   assert.deepEqual(providerConfig({ provider: "anthropic-api", model: "sonnet", effort: "medium" }),
     { provider: "anthropic_api", providerOption: "anthropic-api", model: "claude-sonnet-5-5", effort: "medium", paidApi: true });
   assert.throws(() => providerConfig({ provider: "openai" }), /invalid_provider/);

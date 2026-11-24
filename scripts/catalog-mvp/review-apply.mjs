@@ -4,7 +4,7 @@ import sharp from "sharp";
 import { createHash } from "node:crypto";
 import { validateDecision, reviewFingerprint, REVIEW_SCHEMA } from "./review.mjs";
 import { acceptGallery } from "./gallery-assets.mjs";
-import { trailerScore } from "./media.mjs";
+import { encodeCover, trailerScore } from "./media.mjs";
 import { normalize } from "../catalog-pilot/model.mjs";
 import { portableDecision } from "./paths.mjs";
 
@@ -98,8 +98,8 @@ export async function applyReviewDecision(game, input, io) {
       const m = await decoder.metadata();
       if (!m.width || !m.height || m.width < 240 || m.height < 320) throw Error("cover: image too small");
       // An explicitly inspected horizontal official image remains a valid fallback.
-      const bytes = await decoder.rotate().resize({ width: 720, height: 900, fit: "inside", withoutEnlargement: true }).webp({ quality: 82 }).toBuffer();
-      await io.publishCover({ ...provenance(candidate, decision, report.at), width: m.width, height: m.height, bytes: bytes.length }, bytes);
+      const { bytes, stored } = await encodeCover(decoder);
+      await io.publishCover({ ...provenance(candidate, decision, report.at), width: m.width, height: m.height, ...stored, bytes: bytes.length }, bytes);
       report.coverChanged = true;
     });
     if (decision.proposals.gallery?.length) {

@@ -86,6 +86,29 @@ export function fullReleaseYear(releases) {
     .filter(Number.isFinite);
   return years.length ? Math.min(...years) : null;
 }
+const PRE_RELEASE = /acesso antecipado|early access|alfa|alpha|beta|demo|an[uú]ncio|announce/i;
+/**
+ * Year shown on the card. An explicitly qualified full release wins. Otherwise the
+ * earliest publication date (Wikidata P577) that is not a pre-release event: P577 on a
+ * game item is its first publication, and later ports only add later dates.
+ */
+export function releaseYear(releases) {
+  const full = fullReleaseYear(releases);
+  if (full) return { year: full, basis: "full-release" };
+  const years = (releases || [])
+    .filter((r) => r.precision >= 9 && !PRE_RELEASE.test(r.event || ""))
+    .map((r) => Number(/^\+?(\d{4})/.exec(r.date || "")?.[1]))
+    .filter((year) => Number.isInteger(year) && year >= 1950 && year <= 2100);
+  return years.length
+    ? { year: Math.min(...years), basis: "earliest-publication" }
+    : null;
+}
+export const RELEASE_YEAR_BASIS = {
+  "full-release":
+    "Wikidata: evento explicitamente qualificado como lançamento completo",
+  "earliest-publication":
+    "Wikidata: data de publicação (P577) mais antiga, sem qualificador de pré-lançamento",
+};
 export function readiness(game) {
   return game.image_url && game.description?.trim() && game.platforms?.length
     ? "ready"
@@ -197,14 +220,19 @@ export function metadataPatch(
   at = new Date().toISOString(),
 ) {
   const releases = releaseRows(entity, label);
-  const year = fullReleaseYear(releases);
+  const derived = releaseYear(releases);
+  // A full release always wins; the earliest publication date only fills a missing year.
+  const year =
+    derived && (derived.basis === "full-release" || !game.release_year)
+      ? derived.year
+      : null;
   const patch = {
     releases,
     provenance: {
       ...game.provenance,
       metadataCheckedAt: at,
       releaseYear: year
-        ? "Wikidata: evento explicitamente qualificado como lançamento completo"
+        ? RELEASE_YEAR_BASIS[derived.basis]
         : game.provenance.releaseYear ||
           "Ano da ficha básica de 08/09; não deduzido de datas sem contexto",
     },

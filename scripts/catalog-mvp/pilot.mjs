@@ -111,7 +111,7 @@ async function synopsis(values, dir, out) {
   await writeFile(join(runOut, "synopsis-prompt.txt"), prompt);
   const started = new Date().toISOString();
   const { output, telemetry } = await executeReview(values.provider, { prompt, system: SYNOPSIS_SYSTEM, schema: synopsisSchema,
-    images: [], tools: [], runDir: runOut, dataDir: dir, model: config.model, effort: config.effort,
+    images: [], tools: [], runDir: runOut, dataDir: dir, model: config.model, fallbackModel: config.fallbackModel, effort: config.effort,
     timeoutMs: Number(values["timeout-minutes"]) * 60_000, budgetUsd: values["budget-usd"] ? Number(values["budget-usd"]) : null });
   const items = (output.items || []).map((item) => {
     const source = byId.get(item.gameId)?.description || "";

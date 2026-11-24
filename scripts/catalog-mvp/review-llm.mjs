@@ -1,5 +1,5 @@
-// Explicit, bounded Refino LLM review of 1–10 games. Provider: Claude Code headless (default),
-// Anthropic Messages API, or legacy Codex CLI. No catalog mutation and no silent model fallback.
+// Explicit, bounded Refino LLM review of 1–10 games. Codex is the default;
+// `auto` can fall back to Claude Code only on quota or availability failures.
 import { readFile, writeFile, mkdir, stat, statfs } from "node:fs/promises";
 import { resolve, join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -129,14 +129,18 @@ export async function main(args = process.argv.slice(2)) {
   const execution = { ...config, id, startedAt: new Date().toISOString(), status: "running", imagePaths: images.map((i) => i.label),
     ...(pilotDir ? { pilot: true } : {}), ...(values.blind ? { blind: true } : {}), ...(budgetUsd ? { budgetUsd } : {}) };
   const promptBatch = values.blind ? { ...batch, games: batch.games.map(({ previousReview, ...game }) => game) } : batch;
-  const finalPrompt = reviewPrompt(promptBatch, images, { readPaths: values.provider === "claude" ? imagePaths : null });
+  const finalPrompt = reviewPrompt(promptBatch, images, { readPaths: ["claude", "auto"].includes(values.provider) ? imagePaths : null });
   await writeFile(join(runDir, "schema.json"), JSON.stringify(decisionSchema));
   await writeFile(join(runDir, "prompt.txt"), finalPrompt);
   await writeFile(join(runDir, "execution.json"), JSON.stringify(execution, null, 2));
   try {
-    const { output: result, telemetry } = await executeReview(values.provider, { prompt: finalPrompt, system: SYSTEM,
-      schema: decisionSchema, images, runDir, dataDir: dir, model: config.model, effort: config.effort,
+    const outcome = await executeReview(values.provider, { prompt: finalPrompt, system: SYSTEM,
+      schema: decisionSchema, images, runDir, dataDir: dir, model: config.model, fallbackModel: config.fallbackModel, effort: config.effort,
       timeoutMs: timeout * 60_000, budgetUsd });
+    const { output: result, telemetry } = outcome;
+    execution.provider = outcome.provider || execution.provider;
+    execution.model = outcome.model || execution.model;
+    if (outcome.fallbackFrom) Object.assign(execution, { fallbackFrom: outcome.fallbackFrom, fallbackReason: outcome.fallbackReason });
     if (values.provider !== "codex") await writeFile(join(runDir, "raw-result.json"), JSON.stringify(result, null, 2));
     const validated = normalizeResult(result, games, execution, { quarantineInvalidCandidates: true, dir });
     const current = JSON.parse(await readFile(join(dir, "catalog.json"), "utf8"));
