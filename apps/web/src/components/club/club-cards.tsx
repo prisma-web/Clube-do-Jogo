@@ -13,6 +13,7 @@ import {
   meetingSummaryLine,
 } from "@/components/meetings/meeting-bits";
 import type { useMeetings } from "@/components/meetings/use-meetings";
+import { PersonAvatar, PersonLink } from "@/components/person-link";
 import { Avatar } from "@/components/ui/avatar";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Poster } from "@/components/ui/poster";
@@ -187,27 +188,33 @@ export function ConversationCard({
         {messages.length ? (
           <ul>
             {messages.map((message) => (
-              <li key={message.id}>
-                <Link
-                  href={`${base}/conversa`}
-                  className="flex min-h-14 items-start gap-3 px-4 py-2 transition-colors hover:bg-fill-4"
-                >
-                  <Avatar
-                    src={message.author.avatar_url}
-                    crop={message.author.avatar_crop}
-                    name={message.author.name}
-                    className="mt-0.5 size-9 text-[11px]"
-                  />
-                  <span className="min-w-0 flex-1">
-                    <span className="flex items-baseline gap-2">
-                      <span className="truncate text-subhead font-medium text-label">{message.author.name}</span>
-                      <span className="tabular shrink-0 text-caption text-label-2">{formatRelative(message.created_at)}</span>
-                    </span>
-                    <span className="line-clamp-2 text-subhead text-label-2 [overflow-wrap:anywhere]">
-                      {previewText(message.body, 160)}
-                    </span>
+              // The row opens the conversation (its link stretches over the row); the face and the name sit
+              // above that link and open the author's profile.
+              <li
+                key={message.id}
+                className="relative flex min-h-14 items-start gap-3 px-4 py-2 transition-colors hover:bg-fill-4"
+              >
+                <PersonAvatar
+                  person={message.author}
+                  decorative
+                  className="relative z-10 mt-0.5"
+                  avatarClassName="size-9 text-[11px]"
+                />
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-baseline gap-2">
+                    <PersonLink
+                      person={message.author}
+                      className="relative z-10 truncate text-subhead font-medium text-label"
+                    />
+                    <span className="tabular shrink-0 text-caption text-label-2">{formatRelative(message.created_at)}</span>
                   </span>
-                </Link>
+                  <Link
+                    href={`${base}/conversa`}
+                    className="line-clamp-2 text-subhead text-label-2 [overflow-wrap:anywhere] after:absolute after:inset-0 after:content-['']"
+                  >
+                    {previewText(message.body, 160)}
+                  </Link>
+                </span>
               </li>
             ))}
           </ul>
@@ -226,7 +233,11 @@ export function ConversationCard({
       </Lines>
       {open && (
         <div className="mt-auto flex items-center gap-3 px-4 pb-4 pt-2">
-          <Avatar src={profile?.avatar_url} crop={profile?.avatar_crop} name={profile?.name} className="size-9 text-[11px]" />
+          {profile ? (
+            <PersonAvatar person={profile} avatarClassName="size-9 text-[11px]" />
+          ) : (
+            <Avatar className="size-9 text-[11px]" />
+          )}
           <Link
             href={`${base}/conversa?escrever=1`}
             className="flex min-h-11 min-w-0 flex-1 items-center rounded-field bg-fill-3 px-4 text-body text-label-3 transition-colors hover:bg-fill-2"

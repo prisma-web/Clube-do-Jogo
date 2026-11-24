@@ -4,7 +4,7 @@ import { memo } from "react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { Copy, CornerUpLeft, Ellipsis, Pencil, SmilePlus, Trash2 } from "lucide-react";
 import { parseMentions } from "@clube-do-jogo/domain/mentions";
-import { Avatar } from "@/components/ui/avatar";
+import { PersonAvatar, PersonLink } from "@/components/person-link";
 import { useBackDismiss } from "@/hooks/use-back-dismiss";
 import { MenuContent, MenuItem, MenuSeparator } from "@/components/ui/menu";
 import { isPendingMessage, type ThreadMessage } from "@/lib/conversation";
@@ -24,21 +24,22 @@ export interface BubbleActions {
   onJump: (id: string) => void;
 }
 
-/** The body with the mentions the server kept drawn as highlights; the rest is plain text. */
+/** The body with the mentions the server kept drawn as highlights that lead to the profile; the rest is plain text. */
 function Body({ message, myId }: { message: ThreadMessage; myId: string }) {
   return (
     <>
       {parseMentions(message.body, message.mentioned_user_ids).map((segment, index) =>
         segment.type === "mention" && segment.active ? (
-          <span
+          <PersonLink
             key={index}
+            person={{ id: segment.id, name: segment.name }}
             className={cn(
               "rounded-[6px] px-1 py-px font-medium text-accent-text",
               segment.id === myId ? "bg-[color-mix(in_srgb,var(--accent)_34%,transparent)]" : "bg-accent-soft",
             )}
           >
             {segment.text}
-          </span>
+          </PersonLink>
         ) : (
           <span key={index}>{segment.text}</span>
         ),
@@ -93,7 +94,7 @@ export const MessageBubble = memo(function MessageBubble({
     >
       {first && !mine && (
         <p className="mb-1 flex max-w-full items-baseline gap-1.5 pl-[3.25rem] pr-3 text-caption text-label-2">
-          <span className="truncate font-medium text-label">{message.author.name}</span>
+          <PersonLink person={message.author} className="truncate font-medium text-label" />
           <time dateTime={message.created_at} className="shrink-0 tabular">
             {time}
           </time>
@@ -103,12 +104,8 @@ export const MessageBubble = memo(function MessageBubble({
         {!mine && (
           <span className="w-8 shrink-0">
             {last && (
-              <Avatar
-                src={message.author.avatar_url}
-                crop={message.author.avatar_crop}
-                name={message.author.name}
-                className="size-8 text-[11px]"
-              />
+              // The group's name above already leads to the profile: the face is a second, quiet way in.
+              <PersonAvatar person={message.author} decorative avatarClassName="size-8 text-[11px]" />
             )}
           </span>
         )}
