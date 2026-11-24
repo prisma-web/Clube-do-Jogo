@@ -117,6 +117,10 @@ environments:
             url: http://127.0.0.1:43125/mvp/catalog
           - label: Estúdio · jogos revisados por LLM
             url: http://127.0.0.1:43125/mvp/games?llm=reviewed
+          - label: Estúdio · capas no app (vertical, horizontal, pacotes de edições)
+            url: http://127.0.0.1:43125/mvp/covers
+          - label: Estúdio · fichas sem capa vertical
+            url: http://127.0.0.1:43125/mvp/games?cover=without-vertical
   smoke:
     label: Build de produção somente local
     mode: development
