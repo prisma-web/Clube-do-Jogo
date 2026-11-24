@@ -7,7 +7,6 @@
   --bg-raised: #0a2238;
   --label: #e8fbff;
   --accent: #40c9e3;
-  --accent-2: #958bea;
   --accent-fg: #03111e;
   --accent-text: #b7f3fb;
   /* Noite azul: rótulos secundários, fills e separadores um pouco mais fortes que o padrão, senão campos, chips
@@ -31,7 +30,6 @@
   --theme-pattern: none;
   --theme-pattern-size: cover;
   --theme-pattern-opacity: 1;
-  --theme-ambient: radial-gradient(circle at 50% 0%, rgb(76 215 240 / 13%), transparent 54%);
   /* Navegação sem desfoque de fundo: atrás dela a cena se move o tempo todo, e o desfoque seria refeito a cada
      quadro. O vidro fica quase opaco, que no escuro do tema dá o mesmo efeito. */
   --glass-bg: color-mix(in srgb, var(--bg-raised) 93%, transparent);
@@ -49,9 +47,7 @@
   opacity: .96;
 }
 :root[data-theme='luminous-grove'] .theme-ambient {
-  background:
-    radial-gradient(circle at 50% 8%, rgb(164 244 255 / 8%), transparent 28%),
-    linear-gradient(180deg, transparent 50%, rgb(2 10 22 / 48%));
+  background: linear-gradient(180deg, transparent 50%, rgb(2 10 22 / 48%));
 }
 :root[data-theme='luminous-grove'] .theme-effects { display: block; }
 /* Vaga-lumes: oito pontos de luz, cada um uma camada pequena que só move transform e opacity (no compositor).
@@ -65,17 +61,9 @@
 :root[data-theme='luminous-grove'] .theme-light:nth-of-type(n + 9) { display: none; }
 :root[data-theme='luminous-grove'] .theme-light:nth-of-type(3n) { background: #86eaf8; }
 :root[data-theme='luminous-grove'] .theme-logo {
-  border: 1px solid rgb(66 210 235 / 92%);
   border-radius: 48% 52% 46% 54% / 55% 44% 56% 45% !important;
-  background:
-    radial-gradient(circle at 50% 45%, #fff 0 24%, #effeff 36%, #bdf5fb 52%, #62d8e9 72%, #1788aa 100%);
-  color: #147b9d;
-  box-shadow:
-    0 0 0 3px rgb(85 221 244 / 11%),
-    0 0 12px 2px rgb(46 196 226 / 58%),
-    0 0 20px 3px rgb(31 161 207 / 32%),
-    inset 0 1px 2px #fff,
-    inset 0 -4px 9px rgb(13 116 151 / 24%);
+  background: #b7f3fb;
+  color: #0b5f7a;
 }
 :root[data-theme='luminous-grove'] :where(h1, h2) {
   font-family: 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
@@ -131,31 +119,24 @@
   76% { opacity: .9; transform: translate3d(-16px, -38px, 0) scale(1.18); }
 }
 
-/* Herói do ciclo: clareira à noite — halo ciano, vaga-lumes no véu, selo de luz espiritual. */
+/* Herói do ciclo: clareira à noite — moldura ciano fina, véu azul-noite sobre a arte, selo de luz espiritual. */
 :root[data-theme='luminous-grove'] .cycle-hero {
-  box-shadow: 0 0 0 1px rgb(64 201 227 / 22%), 0 26px 70px -24px rgb(64 201 227 / 42%), 0 18px 55px rgb(0 5 13 / 50%);
+  box-shadow: 0 0 0 1px rgb(64 201 227 / 22%), 0 18px 55px rgb(0 5 13 / 50%);
 }
 :root[data-theme='luminous-grove'] .cycle-hero-backdrop img { filter: blur(10px) saturate(1.2) hue-rotate(-8deg) brightness(0.45); }
 :root[data-theme='luminous-grove'] .cycle-hero-shade {
-  background:
-    radial-gradient(2px 2px at 14% 22%, rgb(191 247 255 / 85%), transparent 100%),
-    radial-gradient(2px 2px at 82% 16%, rgb(191 247 255 / 70%), transparent 100%),
-    radial-gradient(1.5px 1.5px at 72% 64%, rgb(201 194 255 / 75%), transparent 100%),
-    radial-gradient(1.5px 1.5px at 24% 76%, rgb(191 247 255 / 60%), transparent 100%),
-    radial-gradient(60% 50% at 50% 0%, rgb(76 215 240 / 16%), transparent 70%),
-    linear-gradient(180deg, rgb(7 27 48 / 52%), rgb(7 27 48 / 94%));
+  background: linear-gradient(180deg, rgb(7 27 48 / 52%), rgb(7 27 48 / 94%));
 }
 :root[data-theme='luminous-grove'] .cycle-hero-chip {
   border: 1px solid rgb(183 243 251 / 45%);
   background: rgb(64 201 227 / 20%);
   color: #d9fbff;
-  box-shadow: 0 0 18px rgb(64 201 227 / 28%), inset 0 1px 0 rgb(255 255 255 / 25%);
 }
 :root[data-theme='luminous-grove'] .cycle-hero-crown { color: #bff7ff; fill: rgb(191 247 255 / 25%); }
 :root[data-theme='luminous-grove'] .cycle-hero-cover {
-  box-shadow: 0 24px 48px -12px rgb(0 5 13 / 80%), 0 0 0 1px rgb(183 243 251 / 28%), 0 0 40px -4px rgb(64 201 227 / 32%);
+  box-shadow: 0 24px 48px -12px rgb(0 5 13 / 80%), 0 0 0 1px rgb(183 243 251 / 28%);
 }
-:root[data-theme='luminous-grove'] .cycle-hero-title { font-weight: 700; text-shadow: 0 0 24px rgb(64 201 227 / 30%), 0 2px 14px rgb(3 10 22 / 80%); }
+:root[data-theme='luminous-grove'] .cycle-hero-title { font-weight: 700; text-shadow: 0 2px 14px rgb(3 10 22 / 80%); }
 
 /* Barra superior opaca: sem desfoque, uma barra translúcida deixaria o texto rolado aparecer por trás. */
 :root[data-theme='luminous-grove'] .shell-topbar {

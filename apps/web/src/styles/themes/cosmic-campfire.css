@@ -7,7 +7,6 @@
   --bg-raised: #0f161d;
   --label: #f3ead9;
   --accent: #efa15a;
-  --accent-2: #77c9d4;
   --accent-fg: #1c1007;
   --accent-text: #f5c48d;
   --separator: rgb(224 187 138 / 16%);
@@ -48,11 +47,10 @@
 }
 :root[data-theme='cosmic-campfire'] .theme-logo {
   position: relative;
-  border: 1px solid rgb(255 208 147 / 40%);
   border-radius: 50% 48% 46% 52% !important;
-  background: radial-gradient(circle at 50% 52%, #f3b16e 0 7%, #c86e31 8% 16%, #302319 17% 22%, #0a1822 23% 56%, #6f4c31 57% 63%, #10171b 64%) !important;
-  color: #ffe4be;
-  box-shadow: 0 0 0 3px rgb(5 13 20 / 70%), 0 0 0 4px rgb(228 164 95 / 18%), 0 8px 22px rgb(0 0 0 / 48%) !important;
+  background: var(--accent) !important;
+  color: var(--accent-fg);
+  box-shadow: none !important;
 }
 :root[data-theme='cosmic-campfire'] .theme-logo::after {
   position: absolute;
@@ -61,7 +59,7 @@
   border-radius: 50%;
   content: '';
 }
-:root[data-theme='cosmic-campfire'] .theme-logo svg { width: 17px; height: 17px; filter: drop-shadow(0 0 5px rgb(241 166 91 / 55%)); }
+:root[data-theme='cosmic-campfire'] .theme-logo svg { width: 17px; height: 17px; }
 :root[data-theme='cosmic-campfire'] :where(h1, h2) {
   font-family: var(--font-nunito), var(--font-geist-sans), sans-serif;
   letter-spacing: -.025em;
@@ -71,9 +69,6 @@
 :root[data-theme='cosmic-campfire'] main :where(article, section[class*='border']) {
   border-color: rgb(228 188 136 / 17%) !important;
   background-color: rgb(5 10 14 / 93%) !important;
-  background-image:
-    linear-gradient(125deg, rgb(238 180 111 / 3.5%), transparent 34%),
-    repeating-linear-gradient(87deg, transparent 0 7px, rgb(255 255 255 / .65%) 7px 8px) !important;
   box-shadow: var(--theme-shadow) !important;
 }
 :root[data-theme='cosmic-campfire'] :where(.game-list-card) {
@@ -88,7 +83,7 @@
   left: 18px;
   width: 33px;
   height: 2px;
-  background: linear-gradient(90deg, #d6813d, #f1b16f 60%, transparent);
+  background: var(--accent);
   content: '';
   pointer-events: none;
 }
@@ -139,7 +134,7 @@
   height: 3px;
   border: 1px solid rgb(225 184 132 / 15%);
   border-radius: 0;
-  background: linear-gradient(90deg, rgb(92 180 190 / 52%), rgb(224 145 75 / 42%));
+  background: rgb(224 145 75 / 42%);
 }
 .cosmic-volume-slider::-webkit-slider-thumb {
   width: 12px;
@@ -155,7 +150,7 @@
   height: 2px;
   border: 1px solid rgb(225 184 132 / 15%);
   border-radius: 0;
-  background: linear-gradient(90deg, rgb(92 180 190 / 52%), rgb(224 145 75 / 42%));
+  background: rgb(224 145 75 / 42%);
 }
 .cosmic-volume-slider::-moz-range-thumb {
   width: 12px;
@@ -540,9 +535,9 @@
   94% { opacity: 0; transform: translate3d(42px, 42px, 0) rotate(43deg) scaleX(1.35); }
 }
 
-/* Herói do ciclo: noite de observação — brasa subindo do pé do cartão, linha de sinal ciano, selo de fogo. */
+/* Herói do ciclo: noite de observação — linha de sinal ciano no topo, véu noturno sobre a arte, selo de fogo. */
 :root[data-theme='cosmic-campfire'] .cycle-hero {
-  box-shadow: 0 0 0 1px rgb(224 187 138 / 18%), 0 28px 70px -26px rgb(239 161 90 / 40%), 0 20px 60px rgb(0 4 10 / 55%);
+  box-shadow: 0 0 0 1px rgb(224 187 138 / 18%), 0 20px 60px rgb(0 4 10 / 55%);
 }
 :root[data-theme='cosmic-campfire'] .cycle-hero::after {
   position: absolute;
@@ -555,20 +550,18 @@
 :root[data-theme='cosmic-campfire'] .cycle-hero-backdrop img { filter: blur(10px) saturate(1.25) brightness(0.42); }
 :root[data-theme='cosmic-campfire'] .cycle-hero-shade {
   background:
-    radial-gradient(75% 45% at 50% 105%, rgb(239 161 90 / 30%), transparent 70%),
     radial-gradient(120% 85% at 50% 10%, transparent 0%, rgb(11 17 23 / 34%) 52%, rgb(11 17 23 / 90%) 100%),
     rgb(11 17 23 / 46%);
 }
 :root[data-theme='cosmic-campfire'] .cycle-hero-chip {
   border: 1px solid rgb(255 214 160 / 55%);
   border-radius: 999px;
-  background: linear-gradient(180deg, #f6bd7c, #e8964c);
+  background: var(--accent);
   color: #1c1007;
-  box-shadow: 0 6px 18px rgb(239 161 90 / 30%), inset 0 1px 0 rgb(255 255 255 / 45%);
 }
 :root[data-theme='cosmic-campfire'] .cycle-hero-crown { color: #1c1007; fill: rgb(28 16 7 / 18%); }
 :root[data-theme='cosmic-campfire'] .cycle-hero-cover {
-  box-shadow: 0 26px 50px -12px rgb(0 4 10 / 80%), 0 0 0 1px rgb(245 196 141 / 28%), 0 18px 46px -14px rgb(239 161 90 / 50%);
+  box-shadow: 0 26px 50px -12px rgb(0 4 10 / 80%), 0 0 0 1px rgb(245 196 141 / 28%);
 }
 
 /* Barra superior opaca: sem desfoque, uma barra translúcida deixaria o texto rolado aparecer por trás. */

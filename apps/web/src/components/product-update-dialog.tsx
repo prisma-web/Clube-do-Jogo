@@ -209,7 +209,7 @@ function UpdateArtwork({ artwork }: { artwork: ProductUpdateArtwork }) {
           { label: 'Novidades', Icon: Sparkles },
         ];
   return (
-    <div className="flex h-full min-h-[216px] items-center justify-center rounded-card bg-[linear-gradient(145deg,var(--accent-soft),transparent_70%)] p-6 shadow-[inset_0_0_0_0.5px_var(--separator)] sm:min-h-[270px] lg:min-h-full">
+    <div className="flex h-full min-h-[216px] items-center justify-center rounded-card bg-fill-4 p-6 shadow-[inset_0_0_0_0.5px_var(--separator)] sm:min-h-[270px] lg:min-h-full">
       <ul className="w-full max-w-xs space-y-3">
         {tiles.map(({ label, Icon }) => (
           <li key={label} className="card flex items-center gap-3 p-3">

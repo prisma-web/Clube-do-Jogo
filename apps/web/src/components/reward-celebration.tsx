@@ -11,13 +11,13 @@ import { Button, IconButton } from './ui/button';
 
 const confetti = [
   { x: '8%', delay: 0, color: 'var(--accent)' },
-  { x: '18%', delay: 0.18, color: 'var(--accent-2)' },
+  { x: '18%', delay: 0.18, color: 'var(--yellow)' },
   { x: '31%', delay: 0.08, color: 'var(--accent)' },
-  { x: '45%', delay: 0.28, color: 'var(--accent-2)' },
+  { x: '45%', delay: 0.28, color: 'var(--yellow)' },
   { x: '59%', delay: 0.12, color: 'var(--accent)' },
-  { x: '72%', delay: 0.34, color: 'var(--accent-2)' },
+  { x: '72%', delay: 0.34, color: 'var(--yellow)' },
   { x: '84%', delay: 0.05, color: 'var(--accent)' },
-  { x: '93%', delay: 0.24, color: 'var(--accent-2)' },
+  { x: '93%', delay: 0.24, color: 'var(--yellow)' },
 ];
 
 export function RewardCelebration({
@@ -67,7 +67,7 @@ export function RewardCelebration({
               initial={{ scale: 0.35, rotate: -14, opacity: 0 }}
               animate={{ scale: 1, rotate: 0, opacity: 1 }}
               transition={{ type: 'spring', stiffness: 260, damping: 18, delay: 0.08 }}
-              className="mx-auto grid size-14 place-items-center rounded-[30%] bg-[linear-gradient(135deg,var(--accent),var(--accent-2))] text-accent-fg shadow-[0_12px_32px_color-mix(in_srgb,var(--accent)_32%,transparent)]"
+              className="mx-auto grid size-14 place-items-center rounded-[30%] bg-accent text-accent-fg"
               aria-hidden="true"
             >
               <Gift className="size-7" />
@@ -85,7 +85,7 @@ export function RewardCelebration({
               initial={{ y: 18, scale: 0.92, opacity: 0 }}
               animate={{ y: 0, scale: 1, opacity: 1 }}
               transition={{ type: 'spring', stiffness: 220, damping: 22, delay: 0.2 }}
-              className="relative mx-auto my-5 grid aspect-[4/3] w-full max-w-[250px] place-items-center overflow-hidden rounded-card bg-[radial-gradient(closest-side,var(--accent-soft),transparent)]"
+              className="relative mx-auto my-5 grid aspect-[4/3] w-full max-w-[250px] place-items-center overflow-hidden rounded-card bg-accent-soft"
             >
               <img src={imageUrl} alt="" className="relative z-10 h-[82%] w-[82%] object-contain" />
             </motion.div>

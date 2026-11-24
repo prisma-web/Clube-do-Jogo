@@ -1,13 +1,13 @@
 import { CalendarDays, Gamepad2, NotebookPen, Vote } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-/** A marca: o quadrado arredondado com o gradiente de acento do tema. */
+/** A marca: o quadrado arredondado no acento chapado do tema (sem degradê nem halo). */
 export function BrandMark({ className = "size-16 rounded-[22%]" }: { className?: string }) {
   return (
     <span
       aria-hidden
       className={cn(
-        "theme-logo inline-grid shrink-0 place-items-center bg-[linear-gradient(135deg,var(--accent),var(--accent-2))] text-accent-fg shadow-[0_12px_32px_color-mix(in_srgb,var(--accent)_32%,transparent)]",
+        "theme-logo inline-grid shrink-0 place-items-center bg-accent text-accent-fg",
         className,
       )}
     >
@@ -22,15 +22,11 @@ const features = [
   { Icon: NotebookPen, title: "Guardem o diário", text: "Notas, resenhas, listas e os quatro favoritos de cada um." },
 ] as const;
 
-/** Painel do desktop: o que é o clube, em três linhas, sobre o padrão e a luz do tema. */
+/** Painel do desktop: o que é o clube, em três linhas, sobre o padrão do tema. */
 function Showcase() {
   return (
     <aside className="relative isolate m-3 hidden overflow-hidden rounded-[calc(var(--r-card)+10px)] bg-bg-2 min-[900px]:flex min-[900px]:flex-col min-[900px]:justify-between min-[900px]:p-12">
       <div aria-hidden className="theme-pattern absolute inset-0 -z-10" />
-      <div
-        aria-hidden
-        className="absolute inset-0 -z-10 bg-[radial-gradient(70%_60%_at_15%_0%,color-mix(in_srgb,var(--accent)_34%,transparent),transparent),radial-gradient(60%_50%_at_100%_100%,color-mix(in_srgb,var(--accent-2)_24%,transparent),transparent)]"
-      />
       <div className="flex items-center gap-3">
         <BrandMark className="size-10 rounded-[calc(var(--r-control)-1px)]" />
         <span className="font-display text-title3 text-label">Clube do Jogo</span>
@@ -79,10 +75,6 @@ export function AuthFrame({
     <main className="relative isolate min-h-dvh overflow-hidden bg-bg text-label min-[900px]:grid min-[900px]:grid-cols-[minmax(0,1.05fr)_minmax(28rem,1fr)]">
       <Showcase />
       <div className="relative flex min-h-dvh flex-col items-center justify-center px-5 py-[max(2.5rem,env(safe-area-inset-top))]">
-        <div
-          aria-hidden
-          className="pointer-events-none absolute left-1/2 top-0 -z-10 h-[30rem] w-[min(48rem,170vw)] -translate-x-1/2 -translate-y-1/3 rounded-full bg-[radial-gradient(closest-side,color-mix(in_srgb,var(--accent)_24%,transparent),transparent)] min-[900px]:hidden"
-        />
         <div className="w-full max-w-sm">
           <div className="mb-8 flex flex-col items-center text-center">
             <BrandMark className="size-[4.5rem] rounded-[22%] min-[900px]:hidden" />

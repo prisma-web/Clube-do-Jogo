@@ -21,7 +21,7 @@ export function ClubMark({
     return (
       <span
         aria-hidden
-        className={`theme-logo inline-grid shrink-0 place-items-center rounded-[30%] bg-[linear-gradient(135deg,var(--accent),var(--accent-2))] font-bold text-accent-fg ${className}`}
+        className={`theme-logo inline-grid shrink-0 place-items-center rounded-[30%] bg-accent font-bold text-accent-fg ${className}`}
       >
         {initials(club.name)}
       </span>

@@ -79,7 +79,6 @@ const atmosphereLights = [
     size: "3px",
     duration: "12s",
     delay: "-4s",
-    drift: "18px",
   },
   {
     left: "15%",
@@ -87,7 +86,6 @@ const atmosphereLights = [
     size: "5px",
     duration: "15s",
     delay: "-9s",
-    drift: "-14px",
   },
   {
     left: "24%",
@@ -95,7 +93,6 @@ const atmosphereLights = [
     size: "2px",
     duration: "11s",
     delay: "-2s",
-    drift: "22px",
   },
   {
     left: "32%",
@@ -103,7 +100,6 @@ const atmosphereLights = [
     size: "3px",
     duration: "14s",
     delay: "-11s",
-    drift: "-18px",
   },
   {
     left: "40%",
@@ -111,7 +107,6 @@ const atmosphereLights = [
     size: "4px",
     duration: "16s",
     delay: "-5s",
-    drift: "14px",
   },
   {
     left: "48%",
@@ -119,7 +114,6 @@ const atmosphereLights = [
     size: "2px",
     duration: "12s",
     delay: "-7s",
-    drift: "-20px",
   },
   {
     left: "56%",
@@ -127,7 +121,6 @@ const atmosphereLights = [
     size: "4px",
     duration: "13s",
     delay: "-1s",
-    drift: "17px",
   },
   {
     left: "63%",
@@ -135,7 +128,6 @@ const atmosphereLights = [
     size: "3px",
     duration: "17s",
     delay: "-13s",
-    drift: "-16px",
   },
   {
     left: "71%",
@@ -143,7 +135,6 @@ const atmosphereLights = [
     size: "2px",
     duration: "10s",
     delay: "-6s",
-    drift: "13px",
   },
   {
     left: "79%",
@@ -151,7 +142,6 @@ const atmosphereLights = [
     size: "5px",
     duration: "15s",
     delay: "-3s",
-    drift: "-22px",
   },
   {
     left: "88%",
@@ -159,7 +149,6 @@ const atmosphereLights = [
     size: "3px",
     duration: "13s",
     delay: "-10s",
-    drift: "16px",
   },
   {
     left: "94%",
@@ -167,7 +156,6 @@ const atmosphereLights = [
     size: "2px",
     duration: "11s",
     delay: "-8s",
-    drift: "-12px",
   },
 ] as const;
 
@@ -338,17 +326,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <i
             key={index}
             className="theme-light absolute rounded-full"
-            style={
-              {
-                left: light.left,
-                top: light.top,
-                width: light.size,
-                height: light.size,
-                animationDuration: light.duration,
-                animationDelay: light.delay,
-                "--light-drift": light.drift,
-              } as React.CSSProperties
-            }
+            style={{
+              left: light.left,
+              top: light.top,
+              width: light.size,
+              height: light.size,
+              animationDuration: light.duration,
+              animationDelay: light.delay,
+            }}
           />
         ))}
       </div>
@@ -360,7 +345,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           scroll={false}
           className="flex h-16 shrink-0 items-center gap-2.5 px-5"
         >
-          <span className="theme-logo grid size-8 shrink-0 place-items-center rounded-[calc(var(--r-control)-2px)] bg-[linear-gradient(135deg,var(--accent),var(--accent-2))] text-accent-fg">
+          <span className="theme-logo grid size-8 shrink-0 place-items-center rounded-[calc(var(--r-control)-2px)] bg-accent text-accent-fg">
             <Gamepad2 className="size-[18px]" />
           </span>
           <strong className="font-display truncate text-headline">Clube do Jogo</strong>

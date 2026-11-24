@@ -87,10 +87,6 @@ export default function InvitePage({ params }: { params: Promise<{ token: string
   const blocked = preview ? inviteBlockText(preview) : null;
   return (
     <main className="relative isolate flex min-h-dvh flex-col items-center justify-center overflow-hidden bg-bg px-5 py-[max(2rem,env(safe-area-inset-top))] text-label">
-      <div
-        aria-hidden
-        className="pointer-events-none absolute left-1/2 top-0 -z-10 h-[28rem] w-[min(48rem,160vw)] -translate-x-1/2 -translate-y-1/3 rounded-full bg-[radial-gradient(closest-side,color-mix(in_srgb,var(--accent)_22%,transparent),transparent)]"
-      />
       <div className="w-full max-w-sm">
         <div className="card min-h-[26rem] px-5 py-7">
           {preview ? (

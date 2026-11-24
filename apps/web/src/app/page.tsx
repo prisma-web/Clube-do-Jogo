@@ -47,10 +47,6 @@ const features = [
 export default function Home() {
   return (
     <main className="relative isolate mx-auto min-h-dvh max-w-5xl overflow-x-clip px-5 pb-10 pt-[max(1rem,env(safe-area-inset-top))] sm:px-8">
-      <div
-        aria-hidden
-        className="pointer-events-none absolute left-1/2 top-0 -z-10 h-[34rem] w-[min(64rem,180vw)] -translate-x-1/2 -translate-y-1/3 rounded-full bg-[radial-gradient(closest-side,color-mix(in_srgb,var(--accent)_20%,transparent),transparent)]"
-      />
       <nav aria-label="Clube do Jogo" className="flex h-14 items-center justify-between gap-3">
         <span className="flex min-w-0 items-center gap-2.5">
           <BrandMark className="size-8 rounded-[10px] shadow-none" />

@@ -62,13 +62,12 @@
   padding: 0.25rem 0.9rem 0.25rem 0.7rem;
   border: 1px solid color-mix(in srgb, var(--yellow) 42%, transparent);
   border-radius: var(--r-button);
-  background: linear-gradient(145deg, color-mix(in srgb, var(--yellow) 30%, transparent), color-mix(in srgb, var(--orange) 24%, rgb(0 0 0 / 30%)));
+  background: color-mix(in srgb, var(--yellow) 18%, rgb(0 0 0 / 55%));
   color: color-mix(in srgb, var(--yellow) 45%, white);
   font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.15em;
   text-transform: uppercase;
-  box-shadow: 0 5px 14px rgb(0 0 0 / 28%), inset 0 1px 0 rgb(255 255 255 / 28%), inset 0 -1px 2px rgb(0 0 0 / 25%);
 }
 .cycle-hero-crown { fill: color-mix(in srgb, var(--yellow) 40%, transparent); }
 .cycle-hero-cover {
