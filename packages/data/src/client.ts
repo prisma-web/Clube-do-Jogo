@@ -203,6 +203,28 @@ type RawSnapshot = {
   games: Game | null;
 };
 
+type RankingRpcItem = {
+  game: Omit<Game, 'description'>;
+  added_at: string;
+  would_play: VoteParticipant[];
+  would_not_play: VoteParticipant[];
+  would_play_count: number;
+  would_not_play_count: number;
+  points: number;
+  completed_by: Profile[];
+  completed_count: number;
+  completed_by_me: boolean;
+  my_choice: VoteChoice | null;
+  in_backlog: boolean;
+  my_reason?: VoteReason | null;
+  my_reason_text?: string | null;
+  voters?: Profile[];
+  vote_count?: number;
+  playtime_points?: number;
+  rating_multiplier?: number;
+  legacy_total_points?: number;
+};
+
 type RawProgress = {
   id: string;
   user_id: string;
@@ -219,6 +241,11 @@ type RawProgress = {
 function fallbackProfile(id: string): Profile {
   return { id, name: 'Membro', avatar_url: null };
 }
+
+// Stop probing until the app restarts after PostgREST says this RPC is unknown. This lets
+// mobile clients roll out before the corresponding database migration without paying an
+// additional failed request for every ranking refresh.
+let clubRankingRpcAvailable = true;
 
 function profileMap(profiles: Profile[]) {
   return new Map(profiles.map(profile => [profile.id, profile]));
@@ -491,6 +518,89 @@ function snapshotRanking(
   }).sort(compareRankingItems);
 }
 
+function withoutReason(participant: VoteParticipant): Profile {
+  const profile = { ...participant };
+  delete profile.reason;
+  delete profile.reasonText;
+  return profile;
+}
+
+/**
+ * Mirrors the web's `fetchRankingFromRpc`: the SQL function chooses between the live cycle and
+ * its frozen snapshot, then returns all card data in one round trip. `null` means PostgREST has
+ * not received the migration yet and the previous table-based implementation must be used.
+ */
+async function rankingFromRpc(
+  client: SupabaseClient,
+  clubId: string,
+  month: string,
+  formula: RankingFormula,
+): Promise<RankingItem[] | null> {
+  const { data, error } = await client.rpc('club_ranking', {
+    target_club: clubId,
+    vote_month: shiftMonth(month, 1),
+  });
+  if (error?.code === 'PGRST202') return null;
+  if (error) throw error;
+
+  const result = data as { mode: 'live' | 'snapshot'; items: RankingRpcItem[] };
+  return (result.items || []).map(row => {
+    // The ranking card deliberately receives the compact game shape. Long text and media are
+    // still loaded by the game screen, just as on web.
+    const game = { description: '', ...row.game } as Game;
+    const choiceCounts: Record<VoteChoice, number> = {
+      would_play: Number(row.would_play_count),
+      would_not_play: Number(row.would_not_play_count),
+    };
+    const choiceProfiles: Record<VoteChoice, VoteParticipant[]> = {
+      would_play: row.would_play || [],
+      would_not_play: row.would_not_play || [],
+    };
+    const common = {
+      game,
+      choiceCounts,
+      choiceProfiles,
+      myChoice: row.my_choice,
+      completedCount: Number(row.completed_count),
+      completedBy: row.completed_by || [],
+      votedByMe: row.my_choice !== null,
+      completedByMe: Boolean(row.completed_by_me),
+      inBacklog: Boolean(row.in_backlog),
+    };
+
+    if (result.mode === 'snapshot') {
+      const legacyTotalPoints = Number(row.legacy_total_points);
+      return {
+        ...common,
+        addedAt: row.added_at || `${month}-01T00:00:00.000Z`,
+        myReason: null,
+        myReasonText: null,
+        votesCount: Number(row.vote_count),
+        voters: row.voters || [],
+        playtimePoints: Number(row.playtime_points),
+        ratingMultiplier: Number(row.rating_multiplier),
+        totalPoints: formula === 'legacy' ? legacyTotalPoints : Number(row.points),
+        legacyTotalPoints,
+      } satisfies RankingItem;
+    }
+
+    const voters = [...choiceProfiles.would_play, ...choiceProfiles.would_not_play].map(withoutReason);
+    const legacyTotalPoints = legacyRankingScore(game, voters.length, Number(row.completed_count));
+    return {
+      ...common,
+      addedAt: row.added_at,
+      myReason: row.my_reason || null,
+      myReasonText: row.my_reason_text || null,
+      votesCount: voters.length,
+      voters,
+      playtimePoints: legacyPlaytimePoints(Number(game.duration_hours)),
+      ratingMultiplier: Number(game.average_rating ?? 50) / 100,
+      totalPoints: formula === 'legacy' ? legacyTotalPoints : Number(row.points),
+      legacyTotalPoints,
+    } satisfies RankingItem;
+  }).sort(compareRankingItems);
+}
+
 function libraryFromRows(
   profile: Profile | null,
   backlogRows: Array<{ created_at: string; games: Game | null }>,
@@ -683,6 +793,11 @@ export class DataClient {
     return withDataErrors('ler ranking', 'Não foi possível carregar o ranking.', async () => {
       const client = this.client('ler ranking');
       const clubId = this.requireClub('ler ranking');
+      if (clubRankingRpcAvailable) {
+        const ranking = await rankingFromRpc(client, clubId, input.month, this.rankingFormula);
+        if (ranking) return ranking;
+        clubRankingRpcAvailable = false;
+      }
       if (input.historical) {
         const { data, error } = await client.from('ranking_snapshots')
           .select('*, games (*)')

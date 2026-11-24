@@ -18,6 +18,8 @@ export type AdminMutationOutcome = 'applied' | 'reconciled';
 /** A club member as seen by the club's managers: `role` is 'admin' for owners and admins. */
 export interface ClubAdminUser extends AdminUser {
   clubRole: ClubRole;
+  /** Omitted for active members to preserve the established public payload shape. */
+  status?: 'banned';
 }
 export type ClubGameChangeMode = 'current' | 'next';
 
@@ -29,6 +31,19 @@ export interface AdminRoleChangeInput extends AdminScope {
 export interface AdminRoleChangeResult {
   targetUserId: string;
   role: AppRole;
+  outcome: AdminMutationOutcome;
+}
+
+export type ClubMemberModerationAction = 'banned' | 'unban';
+
+export interface ModerateClubMemberInput extends AdminScope {
+  targetUserId: string;
+  action: ClubMemberModerationAction;
+}
+
+export interface ClubMemberModerationResult {
+  targetUserId: string;
+  action: ClubMemberModerationAction;
   outcome: AdminMutationOutcome;
 }
 
@@ -485,35 +500,58 @@ export class AdminDataClient {
       const client = await this.authenticatedClient('ler usuários administrativos', scope.userId);
       await this.requireAdmin(client, 'ler usuários administrativos', scope.userId);
       const memberships = await client.from('club_memberships')
-        .select('user_id, role')
+        .select('user_id, role, status')
         .eq('club_id', this.club('ler usuários administrativos'))
-        .eq('status', 'active');
+        .in('status', ['active', 'banned']);
       responseError(memberships);
-      const roleMap = new Map((Array.isArray(memberships.data) ? memberships.data : []).flatMap(value => {
+      const membershipMap = new Map((Array.isArray(memberships.data) ? memberships.data : []).flatMap(value => {
         if (!value || typeof value !== 'object') return [];
         const row = value as Record<string, unknown>;
         const role = row.role === 'owner' || row.role === 'admin' || row.role === 'member' ? row.role : null;
-        return typeof row.user_id === 'string' && role ? [[row.user_id, role] as const] : [];
+        // `status` is always selected in production. Treat an omitted value as active for
+        // compatibility with older mocked clients and cached payloads.
+        const status = row.status === 'banned' ? 'banned' : 'active';
+        return typeof row.user_id === 'string' && role ? [[row.user_id, { role, status }] as const] : [];
       }));
-      if (!roleMap.size) return [];
+      if (!membershipMap.size) return [];
       // Emails are private to each account; managers see public profile columns only.
-      const profiles = await client.from('profiles').select(PUBLIC_PROFILE_COLUMNS).in('id', Array.from(roleMap.keys())).order('name');
+      const profiles = await client.from('profiles').select(PUBLIC_PROFILE_COLUMNS).in('id', Array.from(membershipMap.keys())).order('name');
       responseError(profiles);
       return (Array.isArray(profiles.data) ? profiles.data : []).flatMap(value => {
         if (!value || typeof value !== 'object') return [];
         const row = value as Partial<AdminUser>;
-        const clubRole = typeof row.id === 'string' ? roleMap.get(row.id) : undefined;
-        if (typeof row.id !== 'string' || !clubRole) return [];
+        const membership = typeof row.id === 'string' ? membershipMap.get(row.id) : undefined;
+        if (typeof row.id !== 'string' || !membership) return [];
         return [{
           ...row,
           id: row.id,
           name: row.name ?? null,
           avatar_url: row.avatar_url ?? null,
-          role: clubRole === 'member' ? 'member' : 'admin',
-          clubRole,
+          role: membership.role === 'member' ? 'member' : 'admin',
+          clubRole: membership.role,
+          ...(membership.status === 'banned' ? { status: 'banned' as const } : {}),
         } as ClubAdminUser];
       });
     });
+  }
+
+  async moderateMember(input: ModerateClubMemberInput): Promise<ClubMemberModerationResult> {
+    const operation = input.action === 'unban' ? 'remover banimento' : 'banir membro';
+    if (input.isDemo) {
+      throw new DataError(operation, 'A moderação de membros não está disponível no modo demonstração.');
+    }
+    const owner = this.client(operation);
+    return once(owner, `moderate:${input.userId}:${input.targetUserId}:${input.action}`, () => withDataErrors(operation, 'Não foi possível atualizar o membro.', async () => {
+      const client = await this.authenticatedClient(operation, input.userId);
+      await this.requireAdmin(client, operation, input.userId);
+      const response = await client.rpc('manage_club_member', {
+        target_club: this.club(operation),
+        target_user: input.targetUserId,
+        action: input.action,
+      });
+      if (response.error) throw rpcError(operation, 'Não foi possível atualizar o membro.', response.error);
+      return { targetUserId: input.targetUserId, action: input.action, outcome: 'applied' };
+    }));
   }
 
   async readGameOptions(input: AdminGameOptionsQuery): Promise<Game[]> {

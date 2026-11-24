@@ -9,6 +9,8 @@ import {
   createAdminDataClient,
   type ClubAdminUser,
   type AdminRoleChangeResult,
+  type ClubMemberModerationAction,
+  type ClubMemberModerationResult,
   type ClubGameChangeMode,
   type ClubGameChangePreview,
   type ClubGameChangeResult,
@@ -22,6 +24,11 @@ import { useAppInternal } from './app-provider';
 export type AdminRoleVariables = {
   targetUserId: string;
   role: AppRole;
+};
+
+export type AdminMemberModerationVariables = {
+  targetUserId: string;
+  action: ClubMemberModerationAction;
 };
 
 export type ClubGamePreviewVariables = {
@@ -148,6 +155,18 @@ export function useSetAdminUserRole(): UseMutationResult<AdminRoleChangeResult, 
       return client.setUserRole({ ...scope(context), ...input });
     },
     onSuccess: (_result, input) => invalidateRoleQueries(context, epoch, input.targetUserId === currentUserId),
+  });
+}
+
+export function useModerateAdminMember(): UseMutationResult<ClubMemberModerationResult, Error, AdminMemberModerationVariables> {
+  const { client, context } = useAdminDataClient();
+  const epoch = context.sessionEpoch;
+  return useMutation<ClubMemberModerationResult, Error, AdminMemberModerationVariables>({
+    mutationFn: input => {
+      requireCurrentSession(context, epoch);
+      return client.moderateMember({ ...scope(context), ...input });
+    },
+    onSuccess: () => invalidateRoleQueries(context, epoch, false),
   });
 }
 
