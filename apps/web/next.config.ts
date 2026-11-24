@@ -88,12 +88,15 @@ const nextConfig: NextConfig = {
   },
   // Keep the long-running local preview isolated while preserving Next's
   // standard production output, which Vercel expects at `.next`.
+  // NEXT_DIST_DIR overrides it, so a second server (the smoke tests' own `next dev`, an isolated
+  // `next build`/`next start`) can run in this checkout beside the long-running one.
   distDir:
-    process.env.NODE_ENV === "development"
+    process.env.NEXT_DIST_DIR ||
+    (process.env.NODE_ENV === "development"
       ? process.env.LOCAL_CATALOG_MVP === "true"
         ? ".next-mvp"
         : ".next-dev"
-      : ".next",
+      : ".next"),
 };
 
 export default nextConfig;
