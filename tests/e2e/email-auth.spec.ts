@@ -31,7 +31,7 @@ test("email confirmation and password recovery use the local callback and preser
     password = "local-first-password1!",
     updated = "local-recovered-password1!";
   await page.goto("/entrar?next=%2Fclubes%3Fonboarding%3Dmail");
-  await page.getByRole("button", { name: "Ainda não tenho conta" }).click();
+  await page.getByRole("radio", { name: "Criar conta" }).click();
   await page.getByRole("textbox", { name: "E-mail", exact: true }).fill(email);
   await page.getByLabel("Senha", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Criar conta", exact: true }).click();

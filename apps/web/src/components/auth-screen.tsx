@@ -8,7 +8,8 @@ import { loginReturnPath } from "@/lib/redirects";
 import { Captcha } from "./captcha";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { AuthFrame, BrandMark } from "./ui/auth-frame";
-import { Button, ButtonLink } from "./ui/button";
+import { Button } from "./ui/button";
+import { Segmented } from "./ui/segmented";
 import { Notice } from "./ui/form";
 import { TextField } from "./ui/text-field";
 
@@ -239,10 +240,28 @@ export function AuthScreen({ loading = false }: { loading?: boolean }) {
   }
 
   const signup = mode === "signup";
+  function switchMode(next: "login" | "signup") {
+    setMode(next);
+    setError("");
+    setMessage("");
+    setUnconfirmedEmail("");
+  }
   return (
     <AuthFrame
-      title="Clube do Jogo"
-      subtitle="Um jogo por ciclo. Muitas histórias para compartilhar."
+      title={
+        <>
+          <span className="min-[900px]:hidden">Clube do Jogo</span>
+          <span className="hidden min-[900px]:inline">{signup ? "Crie sua conta" : "Boas-vindas de volta"}</span>
+        </>
+      }
+      subtitle={
+        <>
+          <span className="min-[900px]:hidden">Um jogo por ciclo. Muitas histórias para compartilhar.</span>
+          <span className="hidden min-[900px]:inline">
+            {signup ? "Para votar, registrar jogos e participar dos clubes." : "Entre para continuar de onde parou."}
+          </span>
+        </>
+      }
       footer={
         <p className="text-footnote text-label-3">
           Ao continuar você aceita os{" "}
@@ -257,14 +276,18 @@ export function AuthScreen({ loading = false }: { loading?: boolean }) {
         </p>
       }
     >
-      <h2 className="text-title3 text-label">
-        {signup ? "Criar sua conta" : "Boas-vindas de volta"}
-      </h2>
-      <p className="mt-0.5 text-subhead text-label-2">
-        {signup ? "Para votar, registrar jogos e participar dos clubes." : "Continue de onde você parou."}
-      </p>
+      <Segmented
+        label="Entrar ou criar conta"
+        value={mode}
+        onChange={switchMode}
+        options={[
+          { value: "login", label: "Entrar" },
+          { value: "signup", label: "Criar conta" },
+        ]}
+        className="flex w-full"
+      />
       {(error || message) && (
-        <Notice tone={error ? "error" : "success"} className="mt-4">
+        <Notice tone={error ? "error" : "success"} className="mt-5">
           {error || message}
           {unconfirmedEmail && (
             <button
@@ -280,7 +303,7 @@ export function AuthScreen({ loading = false }: { loading?: boolean }) {
       )}
       {/* method="post": a native submit (before hydration, or by a password manager) must
           never put the credentials in the URL, history or server logs. */}
-      <form method="post" onSubmit={submit} className="mt-4 space-y-4">
+      <form method="post" onSubmit={submit} className="mt-6 space-y-4">
         <TextField
           label="E-mail"
           type="email"
@@ -291,20 +314,31 @@ export function AuthScreen({ loading = false }: { loading?: boolean }) {
           required
           value={email}
           onChange={(event) => setEmail(event.target.value)}
-          placeholder="Seu e-mail"
+          placeholder="voce@exemplo.com"
         />
-        <TextField
-          label="Senha"
-          placeholder="Sua senha"
-          type="password"
-          name="password"
-          autoComplete={signup ? "new-password" : "current-password"}
-          required
-          minLength={signup ? 12 : 1}
-          value={password}
-          onChange={(event) => setPassword(event.target.value)}
-          hint={signup ? "Pelo menos 12 caracteres." : undefined}
-        />
+        <div>
+          <TextField
+            label="Senha"
+            placeholder={signup ? "Pelo menos 12 caracteres" : "Sua senha"}
+            type="password"
+            name="password"
+            autoComplete={signup ? "new-password" : "current-password"}
+            required
+            minLength={signup ? 12 : 1}
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+          />
+          {!signup && (
+            <div className="mt-1 flex justify-end">
+              <Link
+                href="/recuperar-senha"
+                className="hit inline-flex min-h-8 items-center px-4 text-footnote font-medium text-accent-text"
+              >
+                Esqueci minha senha
+              </Link>
+            </div>
+          )}
+        </div>
         <Captcha onToken={setCaptchaToken} resetKey={captchaReset} />
         <Button
           type="submit"
@@ -312,53 +346,42 @@ export function AuthScreen({ loading = false }: { loading?: boolean }) {
           size="lg"
           loading={submitting}
           disabled={!hydrated || captchaPending}
+          className={signup ? "mt-2" : undefined}
         >
           {signup ? "Criar conta" : "Entrar"}
         </Button>
       </form>
-      <div className="mt-2 grid gap-1">
-        <Button
-          variant="plain"
-          block
-          onClick={() => {
-            setMode(signup ? "login" : "signup");
-            setError("");
-            setMessage("");
-            setUnconfirmedEmail("");
-          }}
-        >
-          {signup ? "Já tenho uma conta" : "Ainda não tenho conta"}
-        </Button>
-        {!signup && (
-          <ButtonLink href="/recuperar-senha" variant="plain" block className="font-normal text-label-2">
-            Esqueci minha senha
-          </ButtonLink>
-        )}
-      </div>
       {providers.length > 0 && (
-        <div className="mt-4 space-y-2 pt-4 hairline-t">
-          {OAUTH_PROVIDERS.filter(({ id }) => providers.includes(id)).map(({ id, label }) => (
-            <Button
-              key={id}
-              variant="gray"
-              block
-              disabled={submitting}
-              onClick={async () => {
-                setSubmitting(true);
-                setError("");
-                const { error } = await supabase.auth.signInWithOAuth({
-                  provider: id,
-                  options: { redirectTo: callbackUrl() },
-                });
-                if (error) {
-                  setError("Este login está indisponível. Use e-mail e senha.");
-                  setSubmitting(false);
-                }
-              }}
-            >
-              {label}
-            </Button>
-          ))}
+        <div className="mt-6">
+          <div className="flex items-center gap-3 text-footnote text-label-3">
+            <span className="h-px flex-1 bg-separator" />
+            ou
+            <span className="h-px flex-1 bg-separator" />
+          </div>
+          <div className="mt-4 space-y-2">
+            {OAUTH_PROVIDERS.filter(({ id }) => providers.includes(id)).map(({ id, label }) => (
+              <Button
+                key={id}
+                variant="gray"
+                block
+                disabled={submitting}
+                onClick={async () => {
+                  setSubmitting(true);
+                  setError("");
+                  const { error } = await supabase.auth.signInWithOAuth({
+                    provider: id,
+                    options: { redirectTo: callbackUrl() },
+                  });
+                  if (error) {
+                    setError("Este login está indisponível. Use e-mail e senha.");
+                    setSubmitting(false);
+                  }
+                }}
+              >
+                {label}
+              </Button>
+            ))}
+          </div>
         </div>
       )}
     </AuthFrame>
