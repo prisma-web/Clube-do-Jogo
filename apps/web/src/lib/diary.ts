@@ -114,6 +114,9 @@ export interface GameClubRelation {
   club_slug: string;
   /** The cycle's month (YYYY-MM); for "voting", the month of the cycle whose vote is open. */
   month: string;
+  /** The cycle's dates, which name it ("Jogo de novembro", "Jogo da semana"…). */
+  started_at?: string | null;
+  ends_at?: string | null;
   /** "Jogaria" votes, for "voting". */
   would_play: number | null;
 }

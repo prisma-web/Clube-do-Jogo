@@ -1,6 +1,7 @@
 "use client";
 
 import { Crown, History, ThumbsUp } from "lucide-react";
+import { cycleGameName, cyclePeriod } from "@clube-do-jogo/domain";
 import { ListRow, ListSection } from "@/components/ui/list";
 import { parseDay, type GameClubRelation } from "@/lib/diary";
 
@@ -21,12 +22,14 @@ export function relationHref(relation: GameClubRelation) {
 
 function describe(relation: GameClubRelation) {
   if (relation.kind === "current")
-    return { title: "Jogo do ciclo", detail: shortMonth(relation.month), Icon: Crown };
+    return { title: cycleGameName(relation), detail: "Ciclo atual", Icon: Crown };
   if (relation.kind === "voting") {
     const count = relation.would_play || 0;
     return { title: "Na votação", detail: `${count} ${count === 1 ? "jogaria" : "jogariam"}`, Icon: ThumbsUp };
   }
-  return { title: "Jogo de um ciclo passado", detail: shortMonth(relation.month), Icon: History };
+  // A month-long cycle already says its month in the title; any other length gets it here.
+  const monthly = cyclePeriod(relation.started_at, relation.ends_at) === "month";
+  return { title: cycleGameName(relation, { withYear: true }), detail: monthly ? "Ciclo encerrado" : shortMonth(relation.month), Icon: History };
 }
 
 /**

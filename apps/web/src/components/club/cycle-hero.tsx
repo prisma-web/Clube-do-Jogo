@@ -15,7 +15,7 @@ import { diaryKeys, fetchGameDiary, type DiaryGame, type GameDiary } from "@/lib
 import type { ClubCycle, Game } from "@/lib/types";
 import { dayDistance } from "@/lib/when";
 import { cn, formatMonth, formatShortDate } from "@/lib/utils";
-import type { GameStatus } from "@clube-do-jogo/domain";
+import { cycleGameName, type GameStatus } from "@clube-do-jogo/domain";
 
 /** "Faltam 6 dias", "Termina amanhã", "Termina hoje"; for a closed cycle, its dates. */
 function cycleTiming(cycle: ClubCycle, past: boolean) {
@@ -157,7 +157,7 @@ export function CycleHero({
   const Heading = headingLevel === 1 ? "h1" : "h2";
   const timing = cycleTiming(cycle, past);
   return (
-    <section aria-label={`Jogo do ciclo: ${game.title}`} className="cycle-hero" data-past={past || undefined}>
+    <section aria-label={`${cycleGameName(cycle, { withYear: past })}: ${game.title}`} className="cycle-hero" data-past={past || undefined}>
       {cover && (
         <div aria-hidden className="cycle-hero-backdrop">
           <img src={cover} alt="" />
@@ -181,7 +181,7 @@ export function CycleHero({
         <div className="order-1 flex min-w-0 flex-col items-center sm:order-none sm:items-start sm:self-end">
           <p className="cycle-hero-chip">
             <Crown aria-hidden className="cycle-hero-crown size-4" strokeWidth={1.8} />
-            {past ? `Jogo de ${formatMonth(cycle.month)}` : `Jogo do ciclo · ${formatMonth(cycle.month, { includeYear: false })}`}
+            {cycleGameName(cycle, { withYear: past })}
           </p>
         </div>
         <div className="order-3 flex w-full min-w-0 flex-col items-center sm:order-none sm:items-start sm:self-start">

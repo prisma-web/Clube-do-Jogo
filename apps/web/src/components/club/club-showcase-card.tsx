@@ -1,6 +1,7 @@
 "use client";
 
 import { Settings2 } from "lucide-react";
+import { cycleGameName } from "@clube-do-jogo/domain";
 import Link from "@/components/app-link";
 import type { Club } from "@/components/club-context";
 import { GameCover } from "@/components/game-cover";
@@ -19,6 +20,7 @@ export interface ClubCardSummary {
   people: Array<{ id: string; name: string | null; avatar_url: string | null; avatar_crop?: AvatarCrop | null }>;
   cycle: {
     month: string;
+    started_at?: string | null;
     ends_at: string | null;
     game: { id: string; title: string; image_url: string | null } | null;
   } | null;
@@ -76,7 +78,7 @@ function CycleLine({ summary }: { summary: ClubCardSummary | undefined }) {
         {game ? (
           <>
             <p className="truncate text-caption font-medium uppercase tracking-wide text-label-2">
-              Jogo do ciclo{left ? ` · ${left}` : ""}
+              {cycleGameName(summary.cycle!)}{left ? ` · ${left}` : ""}
             </p>
             <p className="truncate text-headline text-label">{game.title}</p>
             <p className="truncate text-footnote text-label-2">{progress}</p>

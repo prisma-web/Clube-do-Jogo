@@ -73,6 +73,10 @@ Passos:
     `GRANT SELECT/UPDATE` dessas colunas a `authenticated`. Aditiva, sem backfill. Sem ela o perfil
     abre normalmente com o fundo padrão (as colunas são lidas à parte), mas salvar a vitrine ou um
     quinto favorito falha: aplique antes de publicar o web.
+  - `20261129050000_phase4_club_cards_cycle_start.sql` (fase 4): `my_club_cards()` e
+    `game_club_relations()` passam a devolver também `started_at`/`ends_at` do ciclo, para nomeá-lo pela
+    duração ("Jogo de novembro", "Jogo da semana", "Jogo da vez"). Só `CREATE OR REPLACE` das mesmas
+    funções, com os mesmos grants. Sem ela os ciclos aparecem como mensais ("Jogo de <mês>").
 - [ ] Leia cada migração pendente procurando `DROP`, `TRUNCATE`, `DELETE`, `ALTER ... TYPE` e
       `SET NOT NULL`. Todas foram escritas para ser aditivas e idempotentes, com backfill para o
       clube legado `00000000-0000-4000-8000-000000000001`, que recebe todos os dados anteriores ao
