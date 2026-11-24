@@ -1,0 +1,38 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { BACKDROP_TONES, DEFAULT_BACKDROP_TONE, DEFAULT_FRAMING, FRAMING_ZOOM_MAX, backdropFraming, backdropGames, backdropTone, framingToStore } from './backdrop-tones';
+
+test('the palette keys are unique and fit the database check', () => {
+  const keys = BACKDROP_TONES.map((tone) => tone.key);
+  assert.equal(new Set(keys).size, keys.length);
+  for (const key of keys) assert.match(key, /^[a-z][a-z0-9-]{0,23}$/);
+  assert.ok(BACKDROP_TONES.length >= 16);
+  assert.equal(BACKDROP_TONES[0].key, DEFAULT_BACKDROP_TONE);
+});
+
+test('a missing or retired key falls back to the app accent', () => {
+  assert.equal(backdropTone(null).key, 'accent');
+  assert.equal(backdropTone('ultraviolet').key, 'accent');
+  assert.equal(backdropTone('wine').label, 'Vinho');
+});
+
+test('the backdrop shows the chosen favorites in order, or the highlights', () => {
+  const [a, b, c, d] = ['a', 'b', 'c', 'd'].map((id) => ({ id }));
+  assert.deepEqual(backdropGames(['c', 'a'], [a, b, c, d], [a, b]), [c, a]);
+  assert.deepEqual(backdropGames(['gone', 'b'], [a, b, c], [a]), [b], 'no longer a favorite: skipped');
+  assert.deepEqual(backdropGames(['gone'], [a, b], [a, b]), [a, b], 'nothing left: the highlights');
+  assert.deepEqual(backdropGames(null, [a, b], [b]), [b]);
+});
+
+test('framing: stored values are clamped, missing or broken ones fall back to the automatic framing', () => {
+  assert.deepEqual(backdropFraming(null, 'a'), DEFAULT_FRAMING);
+  assert.deepEqual(backdropFraming({ a: { x: 2, y: -1, zoom: 9 } }, 'a'), { x: 1, y: 0, zoom: FRAMING_ZOOM_MAX });
+  assert.deepEqual(backdropFraming({ a: { x: 'left' } }, 'a'), DEFAULT_FRAMING);
+  assert.deepEqual(backdropFraming({ a: 3 }, 'a'), DEFAULT_FRAMING);
+});
+
+test('framing: only games on the backdrop that moved away from the automatic framing are stored', () => {
+  const framing = { a: { x: 0.12345, y: 0.3, zoom: 1.5 }, b: DEFAULT_FRAMING, gone: { x: 0, y: 0, zoom: 2 } };
+  assert.deepEqual(framingToStore(framing, ['a', 'b']), { a: { x: 0.123, y: 0.3, zoom: 1.5 } });
+  assert.equal(framingToStore({ b: DEFAULT_FRAMING }, ['b']), null);
+});

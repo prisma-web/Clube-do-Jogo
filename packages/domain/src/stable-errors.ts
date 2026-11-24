@@ -37,7 +37,7 @@ export const LIMIT_MESSAGES: Record<string, string> = {
   game_lists_title_limit: 'O título da lista precisa ter entre 1 e 120 caracteres.',
   game_lists_description_limit: 'A descrição da lista aceita até 2.000 caracteres.',
   game_list_items_note_limit: 'A nota do item aceita até 500 caracteres.',
-  favorite_games_position_range: 'Os favoritos de destaque são quatro.',
+  favorite_games_position_range: 'Os favoritos de destaque são até cinco.',
 };
 
 const STABLE_KEY = /^[a-z][a-z0-9]*(?:_[a-z0-9]+)+$/;

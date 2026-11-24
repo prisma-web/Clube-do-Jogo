@@ -1,0 +1,90 @@
+// Phase 4 (supabase/migrations/20261129030000_phase4_profile_showcase.sql): five profile favorites
+// and the profile backdrop's settings (which favorites, in what order, and its tone).
+//
+// Local stack only, inside one transaction that is always rolled back:
+//   npx tsx --test tests/sql/phase4-profile-showcase.test.ts
+// PHASE4_REAPPLY=1 re-applies the migration inside that transaction first (it is idempotent).
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { after, before } from 'node:test';
+import { connect, helpers, setup, teardown, world } from './phase2-helpers';
+
+const w = world(9402);
+const db = connect();
+const { as, asRoot, attempt, call, failure, rows, resetLimits, step } = helpers(db, w);
+const [G0, G1, G2, G3] = w.GAMES;
+const G4 = w.id(205);
+
+before(async () => {
+  await setup(db, w);
+  if (process.env.PHASE4_REAPPLY === '1') {
+    const sql = readFileSync(new URL('../../supabase/migrations/20261129030000_phase4_profile_showcase.sql', import.meta.url), 'utf8');
+    await db.query(sql.replace(/^\s*(BEGIN|COMMIT);/gm, ''));
+  }
+  await db.query('INSERT INTO public.games(id, title) VALUES ($1, $2)', [G4, 'Jogo fase 4']);
+});
+after(() => teardown(db));
+
+step('favorites: five highlights fit, a sixth does not', async () => {
+  await as('C');
+  await resetLimits();
+  const five = [G4, G3, G2, G1, G0];
+  assert.deepEqual(
+    await call('set_favorite_games($1)', [five]),
+    five.map((game_id, index) => ({ game_id, position: index + 1 })),
+  );
+  assert.equal(await failure('set_favorite_games($1)', [[...five, w.id(999)]]), 'favorites_limit');
+  await asRoot();
+  assert.match((await attempt('UPDATE favorite_games SET position = 6 WHERE user_id = $1 AND game_id = $2', [w.U.C, G0])).error?.constraint || '', /favorite_games_position_range/);
+});
+
+step('backdrop: the owner sets games and tone; co-members read them; nobody else writes them', async () => {
+  await as('C');
+  const { rows: saved } = await attempt(
+    'UPDATE profiles SET backdrop_game_ids = $2, backdrop_tone = $3 WHERE id = $1 RETURNING backdrop_game_ids, backdrop_tone',
+    [w.U.C, [G2, G0], 'teal'],
+  );
+  assert.deepEqual(saved, [{ backdrop_game_ids: [G2, G0], backdrop_tone: 'teal' }]);
+  await as('D');
+  assert.deepEqual(await rows('SELECT backdrop_game_ids, backdrop_tone FROM profiles WHERE id = $1', [w.U.C]), [
+    { backdrop_game_ids: [G2, G0], backdrop_tone: 'teal' },
+  ], 'a co-member reads it like the name');
+  const { rows: other } = await attempt('UPDATE profiles SET backdrop_tone = $2 WHERE id = $1 RETURNING id', [w.U.C, 'red']);
+  assert.equal(other.length, 0, 'nobody else can change it');
+  await as('F');
+  assert.equal((await rows('SELECT 1 FROM profiles WHERE id = $1', [w.U.C])).length, 0, 'a stranger does not see the profile');
+});
+
+step('backdrop: tone is a palette key and at most five games, no nulls', async () => {
+  await as('C');
+  for (const [value, label] of [['#ff0000', 'a raw color'], ['Red', 'upper case'], ['a'.repeat(30), 'too long']] as const) {
+    const { error } = await attempt('UPDATE profiles SET backdrop_tone = $2 WHERE id = $1', [w.U.C, value]);
+    assert.equal(error?.constraint, 'profiles_backdrop_tone_key', label);
+  }
+  let { error } = await attempt('UPDATE profiles SET backdrop_game_ids = $2 WHERE id = $1', [w.U.C, [G0, G1, G2, G3, G4, w.id(998)]]);
+  assert.equal(error?.constraint, 'profiles_backdrop_games_limit');
+  ({ error } = await attempt('UPDATE profiles SET backdrop_game_ids = ARRAY[$2::uuid, NULL] WHERE id = $1', [w.U.C, G0]));
+  assert.equal(error?.constraint, 'profiles_backdrop_games_limit');
+  const { rows: cleared } = await attempt('UPDATE profiles SET backdrop_game_ids = NULL, backdrop_tone = NULL WHERE id = $1 RETURNING backdrop_tone', [w.U.C]);
+  assert.deepEqual(cleared, [{ backdrop_tone: null }], 'back to the defaults');
+});
+
+step('backdrop: framing is one small object per profile, readable like the rest', async () => {
+  await as('C');
+  const framing = { [G0]: { x: 0.2, y: 0.7, zoom: 1.6 } };
+  const { rows: saved } = await attempt('UPDATE profiles SET backdrop_framing = $2 WHERE id = $1 RETURNING backdrop_framing', [w.U.C, framing]);
+  assert.deepEqual(saved, [{ backdrop_framing: framing }]);
+  await as('D');
+  assert.deepEqual(await rows('SELECT backdrop_framing FROM profiles WHERE id = $1', [w.U.C]), [{ backdrop_framing: framing }]);
+  await as('C');
+  let { error } = await attempt('UPDATE profiles SET backdrop_framing = $2 WHERE id = $1', [w.U.C, JSON.stringify([1, 2])]);
+  assert.equal(error?.constraint, 'profiles_backdrop_framing_shape', 'not an object');
+  ({ error } = await attempt('UPDATE profiles SET backdrop_framing = $2 WHERE id = $1', [w.U.C, { pad: 'x'.repeat(5000) }]));
+  assert.equal(error?.constraint, 'profiles_backdrop_framing_shape', 'too large');
+});
+
+step('backdrop: members cannot touch columns outside their grants', async () => {
+  await as('C');
+  const { error } = await attempt('UPDATE profiles SET updated_at = now() WHERE id = $1', [w.U.C]);
+  assert.equal(error?.code, '42501');
+});

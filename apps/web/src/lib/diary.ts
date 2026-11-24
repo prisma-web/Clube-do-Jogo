@@ -160,7 +160,7 @@ export const diaryKeys = {
 /** Stable backend keys (P0001 `message`) in Portuguese. Unknown keys fall back to the backend's `hint`. */
 export const DIARY_ERROR_TEXT: Record<string, string> = {
   log_date_future: "A data do registro não pode estar no futuro.",
-  favorites_limit: "Escolha até quatro jogos diferentes para o destaque.",
+  favorites_limit: "Escolha até cinco jogos diferentes para o destaque.",
   game_not_found: "Este jogo não está mais no catálogo.",
   list_limit_reached: "Você chegou ao limite de 100 listas.",
   list_item_limit_reached: "Uma lista aceita até 500 jogos.",

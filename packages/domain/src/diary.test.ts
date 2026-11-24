@@ -52,7 +52,7 @@ test('spoilers and the four favorite slots', () => {
   assert.equal(shouldHideReview({ ...review, spoiler: false }, 'bruno'), false);
   assert.equal(shouldHideReview({ ...review, review: null }, 'bruno'), false);
   const slots = favoriteSlots([{ game: 'c', position: 3 }, { game: 'a', position: 1 }, { game: 'legacy', position: null }, { game: 'x', position: 9 }]);
-  assert.deepEqual(slots.map(s => s?.game ?? null), ['a', null, 'c', null]);
+  assert.deepEqual(slots.map(s => s?.game ?? null), ['a', null, 'c', null, null]);
 });
 
 test('criteria ratings: only rated criteria are kept; the average is a half-star hint', () => {

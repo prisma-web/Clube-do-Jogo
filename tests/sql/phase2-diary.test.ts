@@ -230,7 +230,7 @@ step('statuses set in the diary: "want" is the backlog; a log with a status move
   assert.equal((await rows('SELECT 1 FROM game_statuses WHERE user_id = $1', [w.U.C])).length, 0, 'not a co-member');
 });
 
-step('favorites: four ordered highlights; other favorites are kept without a place', async () => {
+step('favorites: ordered highlights (up to five); other favorites are kept without a place', async () => {
   await as('C');
   await db.query('INSERT INTO favorite_games(user_id, game_id) VALUES ($1, $2)', [w.U.C, G3]);
   assert.deepEqual(await call('set_favorite_games($1)', [[G1, G0]]), [{ game_id: G1, position: 1 }, { game_id: G0, position: 2 }]);
@@ -239,11 +239,12 @@ step('favorites: four ordered highlights; other favorites are kept without a pla
   assert.deepEqual(await call('set_favorite_games($1)', [[G3]]), [{ game_id: G3, position: 1 }]);
   assert.equal((await rows('SELECT 1 FROM favorite_games WHERE user_id = $1', [w.U.C])).length, 4, 'nothing was deleted');
   assert.equal(await failure('set_favorite_games($1)', [[G0, G0]]), 'favorites_limit');
-  assert.equal(await failure('set_favorite_games($1)', [[G0, G1, G2, G3, w.id(900)]]), 'favorites_limit');
+  // Up to five since phase 4 (20261129030000_phase4_profile_showcase.sql).
+  assert.equal(await failure('set_favorite_games($1)', [[G0, G1, G2, G3, w.id(900), w.id(901)]]), 'favorites_limit');
   assert.equal(await failure('set_favorite_games($1)', [[w.id(900)]]), 'game_not_found');
   assert.deepEqual(await call('set_favorite_games($1)', [[]]), []);
   await asRoot();
-  assert.match((await attempt('UPDATE favorite_games SET position = 5 WHERE user_id = $1', [w.U.C])).error?.constraint || '', /favorite_games_position_range/);
+  assert.match((await attempt('UPDATE favorite_games SET position = 6 WHERE user_id = $1', [w.U.C])).error?.constraint || '', /favorite_games_position_range/);
 });
 
 step('lists: owner writes, visibility decides who reads, items keep their order', async () => {

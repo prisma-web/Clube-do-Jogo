@@ -67,6 +67,12 @@ Passos:
     `set_club_picture`) e `my_club_cards()` para a tela Clubes. Aditiva, sem backfill. **Aplique antes
     de publicar o web desta fase:** a lista de clubes lê `club_settings(art, picture_updated_at)` e falha
     inteira sem essas colunas.
+  - `20261129030000_phase4_profile_showcase.sql` (fase 4): até cinco favoritos de destaque (a faixa de
+    `favorite_games.position` só se amplia para 1–5; `set_favorite_games` aceita cinco) e as colunas
+    `profiles.backdrop_game_ids`, `backdrop_tone` e `backdrop_framing` (vitrine do perfil), com
+    `GRANT SELECT/UPDATE` dessas colunas a `authenticated`. Aditiva, sem backfill. Sem ela o perfil
+    abre normalmente com o fundo padrão (as colunas são lidas à parte), mas salvar a vitrine ou um
+    quinto favorito falha: aplique antes de publicar o web.
 - [ ] Leia cada migração pendente procurando `DROP`, `TRUNCATE`, `DELETE`, `ALTER ... TYPE` e
       `SET NOT NULL`. Todas foram escritas para ser aditivas e idempotentes, com backfill para o
       clube legado `00000000-0000-4000-8000-000000000001`, que recebe todos os dados anteriores ao
@@ -140,9 +146,10 @@ Passos:
 - [ ] Cobrança, se for ligada: `BILLING_ENABLED`, `STRIPE_SECRET_KEY` e `STRIPE_WEBHOOK_SECRET`.
 - [ ] Mídia do catálogo: `CATALOG_MEDIA_PUBLIC_URL` (origem pública das imagens; entra no CSP).
 - [ ] CORS no bucket de mídia do catálogo: permitir `GET` da origem do app (cabeçalho
-      `Access-Control-Allow-Origin`). O fundo do perfil lê a cor de cada capa favorita num canvas
-      (`apps/web/src/lib/cover-tone.ts`); sem CORS as capas de outra origem aparecem sem a cor
-      própria (só em tons de cinza). Capas do IGDB e da mesma origem já funcionam.
+      `Access-Control-Allow-Origin`). O fundo do perfil lê o brilho de cada capa favorita num canvas
+      (`apps/web/src/lib/cover-tone.ts`) para igualar os painéis; sem CORS as capas de outra origem
+      ficam com um brilho fixo (umas mais claras que outras). Capas do IGDB e da mesma origem já
+      funcionam.
 - [ ] **Não** definir as variáveis que são só locais: `LOCAL_CATALOG_MVP`,
       `NEXT_PUBLIC_LOCAL_CATALOG_FULLSTACK`, `CATALOG_SOURCE=local-file`, `CATALOG_LOCAL_DIR`,
       `CATALOG_PILOT_DIR`, `CATALOG_SCRIPTS_DIR`, `LOCAL_LOW_MEMORY`.

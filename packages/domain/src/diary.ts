@@ -141,7 +141,7 @@ export const LOG_REVIEW_MAX_LENGTH = 5000;
 export const LIST_TITLE_MAX_LENGTH = 120;
 export const LIST_DESCRIPTION_MAX_LENGTH = 2000;
 export const LIST_ITEM_NOTE_MAX_LENGTH = 500;
-export const FAVORITE_SLOTS = 4;
+export const FAVORITE_SLOTS = 5;
 
 export interface GameLog {
   id: string;
@@ -261,7 +261,7 @@ export function shouldHideReview(log: Pick<GameLog, 'spoiler' | 'review' | 'user
   return Boolean(log.review) && log.spoiler && log.user_id !== viewerId;
 }
 
-/** The four profile highlights in order, with empty slots as null. */
+/** The profile highlights (up to five) in order, with empty slots as null. */
 export function favoriteSlots<T extends { position: number | null }>(favorites: readonly T[]): Array<T | null> {
   const slots: Array<T | null> = Array.from({ length: FAVORITE_SLOTS }, () => null);
   for (const favorite of favorites) {
