@@ -1,33 +1,35 @@
 import { test, expect } from "@playwright/test";
 import pg from "pg";
+import { DATABASE_URL, latestMail, testEmail, NAVIGATION } from "./support";
+/** The /auth/confirm link of the latest message Mailpit received for an address. */
 async function localEmailLink(email: string) {
   let link = "";
   await expect
     .poll(
       async () => {
-        const response = await fetch(
-          `http://127.0.0.1:54384/view/latest.html?query=${encodeURIComponent("to:" + email)}`,
-        );
-        if (!response.ok) return false;
-        const html = await response.text();
+        const html = await latestMail(email, "html");
         link =
           html
-            .match(/href="([^"]*\/auth\/v1\/verify[^\"]*)"/)?.[1]
+            .match(/href="([^"]*\/auth\/(?:confirm|v1\/verify)\?[^"]*)"/)?.[1]
             ?.replaceAll("&amp;", "&") || "";
         return Boolean(link);
       },
       { timeout: 30000 },
     )
     .toBe(true);
-  expect(new URL(link).origin).toBe("http://127.0.0.1:54381");
+  // The repo's templates verify a token hash on the app itself (/auth/confirm); a local Supabase that
+  // was not restarted since then still sends Supabase's default /auth/v1/verify link. Both stay local.
+  expect(["http://127.0.0.1:43122", "http://127.0.0.1:54381"]).toContain(
+    new URL(link).origin,
+  );
   return link;
 }
-test("email confirmation and password recovery use the local callback and preserve next", async ({
+test("sign-up keeps next, and password recovery and reauthentication go through the local inbox", async ({
   page,
   browser,
 }) => {
   test.setTimeout(180000);
-  const email = `mail-${Date.now()}@local.test`,
+  const email = testEmail("mail"),
     password = "local-first-password1!",
     updated = "local-recovered-password1!";
   await page.goto("/entrar?next=%2Fclubes%3Fonboarding%3Dmail");
@@ -35,14 +37,11 @@ test("email confirmation and password recovery use the local callback and preser
   await page.getByRole("textbox", { name: "E-mail", exact: true }).fill(email);
   await page.getByLabel("Senha", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Criar conta", exact: true }).click();
-  await expect(
-    page.getByText(
-      "Cadastro feito! Abra o link que enviamos para o seu e-mail.",
-    ),
-  ).toBeVisible();
-  const confirmation = await localEmailLink(email);
-  await page.goto(confirmation);
-  await expect(page).toHaveURL(/\/clubes\?onboarding=mail$/);
+  // The local stack confirms sign-ups right away (enable_confirmations = false in
+  // infra/local-supabase/supabase/config.toml): the new account enters and keeps `next`.
+  await expect(page).toHaveURL(/\/clubes\?onboarding=mail$/, {
+    timeout: 30000,
+  });
   // Recovery starts in a fresh browser session, not an already authenticated account.
   const context = await browser.newContext();
   const recovery = await context.newPage();
@@ -56,18 +55,9 @@ test("email confirmation and password recovery use the local callback and preser
       "Se a conta existir, enviaremos um link de recuperação.",
     ),
   ).toBeVisible();
-  let recoveryLink = "";
-  await expect
-    .poll(
-      async () => {
-        recoveryLink = await localEmailLink(email);
-        return recoveryLink !== confirmation;
-      },
-      { timeout: 30000 },
-    )
-    .toBe(true);
+  const recoveryLink = await localEmailLink(email);
   await recovery.goto(recoveryLink);
-  await expect(recovery).toHaveURL(/\/conta\/seguranca$/);
+  await expect(recovery).toHaveURL(/\/conta\/seguranca$/, NAVIGATION);
   await recovery.getByLabel("Nova senha", { exact: true }).fill(updated);
   await recovery
     .getByRole("button", { name: "Alterar senha", exact: true })
@@ -76,7 +66,7 @@ test("email confirmation and password recovery use the local callback and preser
     recovery.getByText("Senha alterada.", { exact: true }),
   ).toBeVisible();
   const db = new pg.Client({
-    connectionString: "postgresql://postgres:postgres@127.0.0.1:54382/postgres",
+    connectionString: DATABASE_URL,
   });
   await db.connect();
   try {
@@ -99,10 +89,8 @@ test("email confirmation and password recovery use the local callback and preser
   await expect
     .poll(
       async () => {
-        const response = await fetch(
-          `http://127.0.0.1:54384/view/latest.txt?query=${encodeURIComponent("to:" + email)}`,
-        );
-        nonce = (await response.text()).match(/\b([0-9]{6})\b/)?.[1] || "";
+        nonce =
+          (await latestMail(email, "txt")).match(/\b([0-9]{6})\b/)?.[1] || "";
         return Boolean(nonce);
       },
       { timeout: 30000 },
@@ -122,6 +110,6 @@ test("email confirmation and password recovery use the local callback and preser
   await login.getByRole("textbox", { name: "E-mail", exact: true }).fill(email);
   await login.getByLabel("Senha", { exact: true }).fill(finalPassword);
   await login.getByRole("button", { name: "Entrar", exact: true }).click();
-  await expect(login).toHaveURL(/\/clubes$/);
+  await expect(login).toHaveURL(/\/clubes$/, NAVIGATION);
   await fresh.close();
 });

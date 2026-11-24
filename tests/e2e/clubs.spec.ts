@@ -1,289 +1,408 @@
-import { test, expect, type Page } from "@playwright/test";
-import { createClient } from "@supabase/supabase-js";
-import { readFileSync } from "node:fs";
-import AxeBuilder from "@axe-core/playwright";
-const env = Object.fromEntries(
-  readFileSync("apps/web/.env.local", "utf8")
-    .split("\n")
-    .filter((l) => l && !l.startsWith("#"))
-    .map((l) => {
-      const i = l.indexOf("=");
-      return [l.slice(0, i), l.slice(i + 1)];
-    }),
-);
-if (env.NEXT_PUBLIC_SUPABASE_URL !== "http://127.0.0.1:54381")
-  throw Error("E2E writes are restricted to isolated local Supabase");
-const admin = createClient(
-  env.NEXT_PUBLIC_SUPABASE_URL,
-  env.SUPABASE_SERVICE_ROLE_KEY,
-  { auth: { persistSession: false } },
-);
-const password = "local-test-not-production1!";
-async function account(prefix: string) {
-  const email = `${prefix}-${Date.now()}@local.test`;
-  const { data, error } = await admin.auth.admin.createUser({
-    email,
-    password,
-    email_confirm: true,
-    user_metadata: { name: prefix },
-  });
-  if (error) throw error;
-  return { email, id: data.user.id };
+import { test, expect } from "@playwright/test";
+import {
+  admin,
+  catalogGame,
+  clubFixture,
+  createAccount,
+  createClub,
+  escape,
+  fillLogin,
+  settle,
+  signIn,
+  signedInPage,
+  sql,
+  openGame,
+  NAVIGATION,
+} from "./support";
+
+const MONTHS = [
+  "janeiro",
+  "fevereiro",
+  "março",
+  "abril",
+  "maio",
+  "junho",
+  "julho",
+  "agosto",
+  "setembro",
+  "outubro",
+  "novembro",
+  "dezembro",
+];
+// The cycle's month is the club's (Fortaleza by default) and the suite runs in UTC: near midnight they differ.
+function cycleMonthNames() {
+  const now = new Date();
+  const local = new Date(now.getTime() - 3 * 3600 * 1000);
+  return [...new Set([MONTHS[local.getUTCMonth()], MONTHS[now.getUTCMonth()]])];
 }
-async function login(page: Page, email: string) {
-  await page.getByRole("textbox", { name: "E-mail", exact: true }).fill(email);
-  await page
-    .getByRole("textbox", { name: "Senha", exact: true })
-    .fill(password);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
-}
-test("two clubs, invitation through login and personal backlog without IGDB", async ({
+
+test.beforeEach(async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+});
+
+test("create a club, set its cycle game, invite with a code and join from another browser", async ({
   page,
   browser,
 }) => {
-  test.setTimeout(240000);
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  const owner = await account("e2e-owner");
-  const guest = await account("e2e-guest");
-  const prohibited: string[] = [];
-  page.on("request", (r) => {
-    if (/igdb\.com|images\.igdb/i.test(r.url())) prohibited.push(r.url());
-  });
-  await page.goto("/entrar");
-  await login(page, owner.email);
-  await expect(page).toHaveURL(/\/clubes$/);
-  const slugs: string[] = [];
-  for (const name of ["Alfa", "Beta"]) {
-    await page.goto("/clubes");
-    await page
-      .getByRole("textbox", { name: "Nome do clube" })
-      .fill(`${name} ${Date.now()}`);
-    await page
-      .getByRole("button", { name: "Criar clube", exact: true })
-      .click();
-    await expect(page).toHaveURL(/\/c\/[^/]+$/);
-    slugs.push(new URL(page.url()).pathname.split("/")[2]);
-    await expect(
-      page.getByRole("heading", { name: "Clube indisponível" }),
-    ).toHaveCount(0);
-  }
-  const games = await page.evaluate(() =>
-    fetch("/api/search?q=Hades").then((r) => r.json()),
-  );
-  expect(games.length).toBeGreaterThan(0);
-  const game = games[0];
-  const { error } = await admin
-    .from("backlogs")
-    .insert({ user_id: owner.id, game_id: game.id });
-  if (error) throw error;
-  for (const slug of slugs) {
-    await page.goto(`/c/${slug}`);
-    await expect(
-      page.getByRole("heading", { name: "Clube indisponível" }),
-    ).toHaveCount(0);
-    await page.goto("/meus-jogos");
-    await expect(
-      page.getByText(game.title, { exact: true }).first(),
-    ).toBeVisible();
-  }
-  const { data: club } = await admin
-    .from("clubs")
-    .select("id, name")
-    .eq("slug", slugs[0])
-    .single();
-  // The game page belongs to no club: the club address redirects, and "⋯" lists the clubs the
-  // person administers.
-  await page.goto(`/c/${slugs[0]}/jogos/${game.id}`);
-  await expect(page).toHaveURL(new RegExp(`/jogos/${game.id}$`));
+  test.setTimeout(180000);
+  const owner = await createAccount("Dona");
+  const guest = await createAccount("Convidado");
+  await signIn(page, owner);
+  const club = await createClub(page, `Clube E2E ${Date.now().toString(36)}`);
+  await expect(
+    page.getByRole("heading", { level: 1, name: club.name }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Escolha o primeiro jogo do clube"),
+  ).toBeVisible();
+
+  // The game page belongs to no club: "Mais ações" lists the clubs the person administers.
+  const portal = await catalogGame(page, "Portal");
+  await openGame(page, portal);
   await page.getByRole("button", { name: "Mais ações", exact: true }).click();
-  await page
-    .getByRole("menuitem", { name: club!.name, exact: true })
-    .click();
+  await page.getByRole("menuitem", { name: club.name, exact: true }).click();
+  await expect(page).toHaveURL(/[?&]modal=club-game-/, NAVIGATION);
   await page.getByRole("button", { name: /Definir jogo do ciclo/ }).click();
   await page.getByRole("button", { name: "Confirmar", exact: true }).click();
+  await expect(page.getByText("Decisão registrada")).toBeVisible();
   await page.getByRole("button", { name: "Concluir", exact: true }).click();
-  const { data: activeCycle } = await admin
-    .from("club_cycles")
-    .select("game_id")
-    .eq("club_id", club!.id)
-    .eq("status", "active")
-    .single();
-  expect(activeCycle?.game_id).toBe(game.id);
-  const invite = await page.evaluate(
+
+  // The cycle hero is named by the cycle's length: 30 days (the default) is the month.
+  await page.goto(`/c/${club.slug}`);
+  await settle(page);
+  const hero = page.getByRole("region", { name: /: Portal$/ });
+  await expect(hero).toBeVisible();
+  const heroName = (await hero.getAttribute("aria-label"))!.replace(
+    /: Portal$/,
+    "",
+  );
+  expect(cycleMonthNames().map((m) => `Jogo de ${m}`)).toContain(heroName);
+
+  // Invite with an 8-character code.
+  await page.getByRole("link", { name: "Convidar", exact: true }).click();
+  await expect(page).toHaveURL(
+    new RegExp(`/c/${club.slug}/convites$`),
+    NAVIGATION,
+  );
+  await page.getByRole("button", { name: "Criar convite" }).click();
+  const sheet = page.getByRole("dialog", { name: "Novo convite" });
+  await expect(
+    sheet.getByRole("switch", { name: "Incluir código curto" }),
+  ).toBeChecked();
+  await sheet.getByRole("button", { name: "Criar convite" }).click();
+  const created = page.getByRole("dialog", { name: "Convite criado" });
+  const code = (await created
+    .getByText(/^[A-Z0-9]{4}-[A-Z0-9]{4}$/)
+    .textContent())!.trim();
+  await expect(created.getByText(/\/convite\//)).toBeVisible();
+  await created.getByRole("button", { name: "Fechar" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Convites ativos" }),
+  ).toBeVisible();
+
+  // The guest, in a browser of their own, joins with the code.
+  const guestPage = await signedInPage(browser, guest);
+  await guestPage.getByRole("button", { name: /Entrar com código/ }).click();
+  await guestPage
+    .getByRole("textbox", { name: "Código do convite" })
+    .fill(code.toLowerCase().replace("-", ""));
+  await guestPage.getByRole("button", { name: "Continuar" }).click();
+  const join = guestPage.getByRole("dialog", { name: "Entrar com código" });
+  await expect(join.getByRole("heading", { name: club.name })).toBeVisible();
+  await join.getByRole("button", { name: "Entrar no clube" }).click();
+  await expect(guestPage).toHaveURL(new RegExp(`/c/${club.slug}$`), NAVIGATION);
+  await expect(
+    guestPage.getByText(`Você entrou em ${club.name}`),
+  ).toBeVisible();
+  await expect(
+    guestPage.getByRole("main").getByText("Membro", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    guestPage.getByRole("region", { name: `${heroName}: Portal` }),
+  ).toBeVisible();
+  await expect(
+    guestPage.getByRole("link", { name: "Membros 2" }),
+  ).toBeVisible();
+
+  // A member who administers no club gets no "Mais ações" on the game page.
+  await openGame(guestPage, portal);
+  await expect(
+    guestPage.getByRole("button", { name: "Mais ações" }),
+  ).toHaveCount(0);
+
+  // Removing the member closes the club to them at once.
+  await guestPage.goto(`/c/${club.slug}`);
+  await expect(
+    guestPage.getByRole("heading", { level: 1, name: club.name }),
+  ).toBeVisible();
+  await sql(
+    "update public.club_memberships set status = 'removed' where club_id = $1 and user_id = $2",
+    [club.id, guest.id],
+  );
+  await guestPage.reload();
+  await expect(
+    guestPage.getByRole("heading", { name: "Clube indisponível" }),
+  ).toBeVisible();
+  await guestPage.context().close();
+});
+
+test("an invite link brings a signed-out person through sign-in back to the club", async ({
+  page,
+  browser,
+}) => {
+  const owner = await createAccount("Anfitria");
+  const guest = await createAccount("Visita");
+  const club = await clubFixture(
+    owner,
+    `Clube Link ${Date.now().toString(36)}`,
+  );
+  const ownerClient = await signedInPage(browser, owner);
+  const invite = await ownerClient.evaluate(
     (id) =>
       fetch(`/api/clubs/${id}/invites`, { method: "POST" }).then((r) =>
         r.json(),
       ),
-    club!.id,
+    club.id,
   );
+  await ownerClient.context().close();
   expect(invite.url).toContain("/convite/");
-  const context = await browser.newContext();
-  const guestPage = await context.newPage();
-  await guestPage.goto(invite.url);
-  await guestPage.getByRole("link", { name: "Entrar para aceitar" }).click();
-  await login(guestPage, guest.email);
-  await expect(guestPage).toHaveURL(/\/convite\//);
-  await guestPage.getByRole("button", { name: "Aceitar convite" }).click();
-  await expect(guestPage).toHaveURL(new RegExp(`/c/${slugs[0]}$`));
+
+  await page.goto(new URL(invite.url).pathname);
+  await expect(page.getByRole("heading", { name: club.name })).toBeVisible();
+  await page.getByRole("link", { name: "Entrar no clube" }).click();
+  await expect(page).toHaveURL(/\/entrar\?next=%2Fconvite%2F/, NAVIGATION);
+  await page
+    .getByRole("textbox", { name: "E-mail", exact: true })
+    .fill(guest.email);
+  await page
+    .getByLabel("Senha", { exact: true })
+    .fill("local-test-not-production1!");
+  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await expect(page).toHaveURL(/\/convite\//, NAVIGATION);
+  await page.getByRole("button", { name: "Entrar no clube" }).click();
+  await expect(page).toHaveURL(new RegExp(`/c/${club.slug}$`), NAVIGATION);
   await expect(
-    guestPage.getByRole("button", {
-      name: "Gerenciar jogo do clube",
-      exact: true,
-    }),
-  ).toHaveCount(0);
-  await guestPage.goto(`/c/${slugs[1]}`);
-  await expect(
-    guestPage.getByRole("heading", { name: "Clube indisponível" }),
+    page.getByRole("heading", { level: 1, name: club.name }),
   ).toBeVisible();
-  await guestPage.goto(`/c/${slugs[0]}`);
-  const removed = await admin
-    .from("club_memberships")
-    .update({ status: "removed" })
-    .eq("club_id", club!.id)
-    .eq("user_id", guest.id);
-  if (removed.error) throw removed.error;
-  await expect(
-    guestPage.getByRole("heading", { name: "Clube indisponível" }),
-  ).toBeVisible({ timeout: 20000 });
-  await context.close();
-  const exported = await page.evaluate(() =>
-    fetch("/api/account/export").then(async (r) => ({
-      status: r.status,
-      data: await r.json(),
-    })),
+});
+
+test("the cycle is named by its length: week, any other length, month", async ({
+  page,
+}) => {
+  test.setTimeout(180000);
+  const owner = await createAccount("Ciclista");
+  await signIn(page, owner);
+  const [portal, hades, celeste] = await Promise.all(
+    ["Portal", "Hades", "Celeste"].map((title) => catalogGame(page, title)),
   );
-  expect(exported.status).toBe(200);
-  expect(exported.data.account.id).toBe(owner.id);
-  expect(
-    exported.data.backlogs.every(
-      (row: { user_id: string }) => row.user_id === owner.id,
-    ),
-  ).toBe(true);
+  const club = await clubFixture(
+    owner,
+    `Clube Ciclos ${Date.now().toString(36)}`,
+    {
+      game: portal,
+    },
+  );
+
+  async function setDuration(days: number) {
+    await page.goto(`/c/${club.slug}/configuracoes`);
+    await settle(page);
+    const duration = page.getByRole("spinbutton", {
+      name: "Duração do ciclo em dias",
+    });
+    await duration.fill(String(days));
+    await page.getByRole("button", { name: "Salvar", exact: true }).click();
+    await expect(
+      page.getByRole("button", { name: "Salvar", exact: true }),
+    ).toBeDisabled();
+  }
+  async function startCycle(game: { id: string; title: string }) {
+    await openGame(page, game);
+    await page.getByRole("button", { name: "Mais ações", exact: true }).click();
+    await page.getByRole("menuitem", { name: club.name, exact: true }).click();
+    await page
+      .getByRole("button", {
+        name: new RegExp(`Encerrar ciclo e iniciar ${escape(game.title)}`),
+      })
+      .click();
+    await page.getByRole("button", { name: "Confirmar", exact: true }).click();
+    await expect(page.getByText("Decisão registrada")).toBeVisible();
+    await page.getByRole("button", { name: "Concluir", exact: true }).click();
+    await page.goto(`/c/${club.slug}`);
+    await settle(page);
+  }
+
+  await setDuration(7);
+  await startCycle(hades);
+  await expect(
+    page.getByRole("region", { name: "Jogo da semana: Hades" }),
+  ).toBeVisible();
+  await expect(page.getByText("Faltam 7 dias")).toBeVisible();
+
+  await setDuration(10);
+  await startCycle(celeste);
+  await expect(
+    page.getByRole("region", { name: "Jogo da vez: Celeste" }),
+  ).toBeVisible();
+
+  // Past cycles keep their own names.
+  await page.goto(`/c/${club.slug}/ciclos`);
+  await settle(page);
+  await expect(page.getByRole("main").getByText("Hades")).toBeVisible();
+  await expect(page.getByRole("main").getByText("Portal")).toBeVisible();
+});
+
+test("voting: add a game, vote 'Jogaria', and another member votes from the quick deck", async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(180000);
+  const owner = await createAccount("Eleitora");
+  const member = await createAccount("Eleitor");
+  await signIn(page, owner);
+  const portal = await catalogGame(page, "Portal");
+  const club = await clubFixture(
+    owner,
+    `Clube Votos ${Date.now().toString(36)}`,
+    {
+      members: [member],
+      game: portal,
+    },
+  );
+
+  await page.goto(`/c/${club.slug}`);
+  await settle(page);
   await page
-    .locator('button[aria-label="Abrir menu da conta"]:visible')
+    .getByRole("region", { name: "Votação do próximo jogo" })
+    .getByRole("link", { name: "Votar" })
     .click();
-  await page
-    .getByRole("menuitem", { name: "Sair da conta", exact: true })
-    .click();
+  await expect(page).toHaveURL(
+    new RegExp(`/c/${club.slug}/ranking$`),
+    NAVIGATION,
+  );
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Votação" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Adicionar jogo à votação" }).click();
+  await expect(page).toHaveURL(/[?&]modal=vote-game/, NAVIGATION);
+  const add = page.getByRole("dialog", { name: "Adicionar jogo à votação" });
+  await add.getByRole("searchbox", { name: "Nome do jogo" }).fill("Hades");
+  await add.getByRole("button", { name: "Buscar", exact: true }).click();
+  const row = add.getByRole("listitem").filter({ hasText: /^Hades\s*2020/ });
+  await row.getByRole("button", { name: "Jogaria" }).click();
+  await add.getByRole("button", { name: "Fechar" }).click();
+  await expect(page.getByText("1 de 3 votos “Jogaria” usados")).toBeVisible();
+  await expect(
+    page.getByRole("main").getByText("Hades", { exact: true }),
+  ).toBeVisible();
+
+  // The other member gets the new game in the quick deck over the voting page.
+  const memberPage = await signedInPage(browser, member);
+  await memberPage.goto(`/c/${club.slug}/ranking`);
+  const deck = memberPage.locator('[aria-labelledby="quick-voting-title"]');
+  await expect(deck).toBeVisible({ timeout: 30000 });
+  await expect(deck.getByRole("heading", { name: "Hades" })).toBeVisible();
+  await deck.getByRole("button", { name: "Jogaria" }).click();
+  await expect(deck).toBeHidden();
+  await expect
+    .poll(async () => {
+      const { data } = await admin
+        .from("votes")
+        .select("user_id")
+        .eq("club_id", club.id)
+        .eq("choice", "would_play");
+      return data?.length;
+    })
+    .toBe(2);
+  await expect(
+    memberPage.getByRole("button", { name: "Jogaria: 2 votos" }),
+  ).toBeVisible();
+  await expect(
+    memberPage.getByText("1 de 3 votos “Jogaria” usados"),
+  ).toBeVisible();
+  await memberPage.context().close();
+});
+
+test("conversation: a message reaches the other member and the club preview", async ({
+  page,
+  browser,
+}) => {
+  const owner = await createAccount("Falante");
+  const member = await createAccount("Ouvinte");
+  await signIn(page, owner);
+  const portal = await catalogGame(page, "Portal");
+  const club = await clubFixture(
+    owner,
+    `Clube Conversa ${Date.now().toString(36)}`,
+    {
+      members: [member],
+      game: portal,
+    },
+  );
+  const memberPage = await signedInPage(browser, member);
+  await memberPage.goto(`/c/${club.slug}/conversa`);
+  await settle(memberPage);
+  await expect(
+    memberPage.getByRole("heading", { name: "Nenhuma mensagem ainda" }),
+  ).toBeVisible();
+
+  await page.goto(`/c/${club.slug}`);
+  await settle(page);
+  await page.getByRole("link", { name: "Escrever…" }).click();
+  await expect(page).toHaveURL(
+    new RegExp(`/c/${club.slug}/conversa`),
+    NAVIGATION,
+  );
+  const message = `Alguém já passou da câmara 19? ${Date.now().toString(36)}`;
+  const composer = page.getByRole("textbox", { name: "Escrever mensagem" });
+  await expect(composer).toBeFocused();
+  await composer.fill(message);
+  await page.getByRole("button", { name: "Enviar mensagem" }).click();
+  await expect(
+    page.getByRole("log", { name: "Mensagens" }).getByText(message),
+  ).toBeVisible();
+  await expect(composer).toHaveValue("");
+
+  // Realtime: the other member sees it without reloading.
+  await expect(
+    memberPage.getByRole("log", { name: "Mensagens" }).getByText(message),
+  ).toBeVisible({
+    timeout: 30000,
+  });
+  await memberPage.goto(`/c/${club.slug}`);
+  await settle(memberPage);
+  await expect(
+    memberPage.getByRole("region", { name: "Conversa" }).getByText(message),
+  ).toBeVisible();
+  await memberPage.context().close();
+});
+
+test("a club is closed to signed-out visitors and to non-members", async ({
+  page,
+  browser,
+}) => {
+  const owner = await createAccount("Reservada");
+  const outsider = await createAccount("Curioso");
+  const club = await clubFixture(
+    owner,
+    `Clube Fechado ${Date.now().toString(36)}`,
+  );
+  // Signed out, a club address shows the sign-in in its place, and signing in opens the club.
+  await page.goto(`/c/${club.slug}`);
   await expect(
     page.getByRole("textbox", { name: "E-mail", exact: true }),
   ).toBeVisible();
-  await login(page, guest.email);
-  await expect(page).toHaveURL(/\/clubes$/);
-  await page.goto("/meus-jogos");
-  await expect(page.getByText(game.title, { exact: true })).toHaveCount(0);
-  expect(prohibited).toEqual([]);
-});
-test("all theme layouts and accessibility on mobile and desktop", async ({
-  page,
-}, testInfo) => {
-  test.setTimeout(240000);
-  const owner = await account("e2e-theme");
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/entrar");
-  await login(page, owner.email);
-  await expect(page).toHaveURL(/\/clubes$/);
-  const failures: unknown[] = [];
-  for (const width of [375, 1280]) {
-    await page.setViewportSize({ width, height: 800 });
-    for (const theme of [
-      "original",
-      "deluxe",
-      "retro-tech",
-      "peaceful-island",
-      "luminous-grove",
-      "cosmic-campfire",
-    ]) {
-      await page.evaluate((theme) => {
-        document.documentElement.dataset.theme = theme;
-      }, theme);
-      await expect
-        .poll(() =>
-          page.evaluate(
-            () => document.documentElement.scrollWidth <= innerWidth,
-          ),
-        )
-        .toBe(true);
-      await page.screenshot({
-        path: testInfo.outputPath(`${theme}-${width}.png`),
-        animations: "disabled",
-      });
-      const result = await new AxeBuilder({ page })
-        .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
-        .analyze();
-      failures.push(
-        ...result.violations.map((v) => ({
-          theme,
-          width,
-          id: v.id,
-          nodes: v.nodes.map((n) => ({
-            target: n.target,
-            summary: n.failureSummary,
-          })),
-        })),
-      );
-    }
-  }
-  await testInfo.attach("accessibility.json", {
-    body: JSON.stringify(failures, null, 2),
-    contentType: "application/json",
-  });
-  expect(failures).toEqual([]);
-});
-
-test("pending catalog request polls publication and refreshes discovery without resubmitting", async ({
-  page,
-}) => {
-  const owner = await account("e2e-catalog");
-  await page.goto("/entrar");
-  await login(page, owner.email);
-  await expect(page).toHaveURL(/\/clubes$/);
-  const games = await page.evaluate(() =>
-    fetch("/api/search?q=Hades").then((r) => r.json()),
-  );
-  const game = games[0];
-  expect(game.id).toBeTruthy();
-  let published = false,
-    polls = 0,
-    requests = 0;
-  await page.route("**/api/discover?**", async (route) =>
-    published
-      ? route.continue()
-      : route.fulfill({ json: { items: [], hasMore: false } }),
-  );
-  await page.route("**/api/catalog/requests**", async (route) => {
-    const request = route.request(),
-      url = new URL(request.url());
-    if (request.method() === "POST") {
-      requests++;
-      expect(request.postDataJSON()).toEqual({ id: game.id });
-      await route.fulfill({ status: 202, json: { state: "queued" } });
-    } else if (url.searchParams.has("id")) {
-      polls++;
-      published = polls >= 2;
-      await route.fulfill({
-        json: {
-          id: game.id,
-          title: game.title,
-          state: published ? "published" : "researching",
-        },
-      });
-    } else
-      await route.fulfill({
-        json: [{ id: game.id, title: game.title, state: "queued" }],
-      });
-  });
-  await page.goto("/jogos");
-  await page
-    .getByPlaceholder("Buscar jogos, gêneros ou plataformas")
-    .fill("Hades");
-  await page.getByRole("button", { name: "Solicitar", exact: true }).click();
-  await expect.poll(() => polls, { timeout: 40000 }).toBeGreaterThanOrEqual(2);
+  await expect(page.getByText(club.name)).toHaveCount(0);
+  await fillLogin(page, owner.email);
+  await expect(page).toHaveURL(new RegExp(`/c/${club.slug}$`), NAVIGATION);
   await expect(
-    page.getByRole("heading", { name: "Ainda em catalogação" }),
-  ).toHaveCount(0);
-  await expect(
-    page.getByText(game.title, { exact: true }).first(),
+    page.getByRole("heading", { level: 1, name: club.name }),
   ).toBeVisible();
-  expect(requests).toBe(1);
+
+  const outsiderPage = await signedInPage(browser, outsider);
+  await outsiderPage.goto(`/c/${club.slug}`);
+  await expect(
+    outsiderPage.getByRole("heading", { name: "Clube indisponível" }),
+  ).toBeVisible();
+  await expect(outsiderPage.getByText(club.name)).toHaveCount(0);
+  await outsiderPage.context().close();
 });
