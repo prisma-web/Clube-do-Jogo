@@ -2,7 +2,7 @@
 import { useClub } from "@/components/club-provider";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CloudOff, Gamepad2, Heart, Library, Pencil, Settings2, Trophy, UserRound } from "lucide-react";
+import { CloudOff, Gamepad2, Library, Pencil, Settings2, Trophy, UserRound } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { fetchProfileWithGames } from "@/lib/data";
 import { formatDate } from "@/lib/utils";
@@ -21,6 +21,8 @@ import { DelayedSkeleton, Skeleton } from "./ui/skeleton";
 import { TextField } from "./ui/text-field";
 import { FavoriteGameCard } from "./favorite-game-card";
 import { PlatformCard } from "./platform-card";
+import { FollowButton } from "./diary/follow-button";
+import { ProfileDiarySections } from "./diary/profile-diary-sections";
 import { useUrlDialog } from "@/hooks/use-url-state";
 import { useTabParam } from "./ui/use-tab-param";
 
@@ -66,8 +68,8 @@ export function ProfileView({
   const editDialog = useUrlDialog("edit-profile", { item: profileId });
   const [activeTab, setActiveTab] = useTabParam(
     "list",
-    ["favorites", "backlog", "completed", "platforms"] as const,
-    "favorites",
+    ["backlog", "completed", "platforms"] as const,
+    "backlog",
   );
   const initializedEdit = useRef(false);
 
@@ -151,7 +153,6 @@ export function ProfileView({
   const person = data.profile;
   const displayName = person.name?.trim() || "Membro do clube";
   const lists = {
-    favorites: { games: data.favorites, empty: "Nenhum jogo favorito", icon: <Heart /> },
     backlog: { games: data.backlog, empty: "Nenhum jogo na biblioteca", icon: <Library /> },
     completed: { games: data.completed, empty: "Nenhum jogo zerado", icon: <Trophy /> },
   } as const;
@@ -177,6 +178,11 @@ export function ProfileView({
           {person.created_at && (
             <p className="mt-1.5 text-footnote text-label-2">No clube desde {formatDate(person.created_at)}</p>
           )}
+          {!own && (
+            <div className="mt-4 flex min-h-11 justify-center sm:justify-start">
+              <FollowButton userId={profileId} name={person.name} />
+            </div>
+          )}
           {own && (
             <div className="mt-4 flex flex-wrap justify-center gap-2 sm:justify-start">
               <Button variant="gray" onClick={() => editDialog.show()}>
@@ -192,6 +198,8 @@ export function ProfileView({
         </div>
       </header>
 
+      <ProfileDiarySections profileId={profileId} own={own} />
+
       <Segmented
         label="Listas do perfil"
         value={activeTab}
@@ -199,7 +207,6 @@ export function ProfileView({
         size="sm"
         className="flex w-full"
         options={[
-          { value: "favorites", label: "Favoritos" },
           { value: "backlog", label: "Jogos" },
           { value: "completed", label: "Zerados" },
           { value: "platforms", label: "Consoles" },
