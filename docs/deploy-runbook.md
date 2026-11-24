@@ -69,7 +69,8 @@ Passos:
   - se não existem, eles entram no push com `--include-all`. O de push nativo **não** é reexecutável
     (`CREATE POLICY` sem `IF EXISTS`), então nunca rode com os objetos já presentes.
   Ensaiado em 24/11/2026: com dados no formato de produção, os dois rodam limpos depois dos arquivos
-  da `master` e antes do resto.
+  da `master` e antes do resto. Consulta só de leitura à produção em 24/11/2026: nenhuma das quatro
+  tabelas existe, então o caminho esperado é o push com `--include-all` (confirme de novo no dia).
 - [ ] As migrações pendentes são, além desses dois, todas de `supabase/migrations/` com nome posterior a
       `20261123200000`, em ordem de nome:
   - `20261124*`: base multi-clube, endurecimento, notificações e catálogo. O backfill de `cycle_id`
