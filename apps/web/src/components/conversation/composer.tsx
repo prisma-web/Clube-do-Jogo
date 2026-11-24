@@ -191,10 +191,17 @@ export function Composer({
     element.setSelectionRange(element.value.length, element.value.length);
   }, [focusSignal]);
 
+  /** Where the caret goes once the text of a picked mention is in the field. */
+  const pendingCaret = useRef<number | null>(null);
   // Grow with the text, up to about six lines.
   useLayoutEffect(() => {
     const element = field.current;
     if (!element) return;
+    if (pendingCaret.current !== null) {
+      // Set in the same commit as the new text, so the next keystroke lands after the mention.
+      element.setSelectionRange(pendingCaret.current, pendingCaret.current);
+      pendingCaret.current = null;
+    }
     element.style.height = "auto";
     element.style.height = `${Math.min(element.scrollHeight, 148)}px`;
   }, [text]);
@@ -225,10 +232,8 @@ export function Composer({
     );
     setCaret(position);
     setActiveIndex(0);
-    requestAnimationFrame(() => {
-      field.current?.focus({ preventScroll: true });
-      field.current?.setSelectionRange(position, position);
-    });
+    pendingCaret.current = position;
+    field.current?.focus({ preventScroll: true });
   }
 
   const trimmed = text.trim();

@@ -160,7 +160,7 @@ export const MessageBubble = memo(function MessageBubble({
                 aria-label={`Ações da mensagem de ${mine ? "você" : message.author.name}`}
                 className={cn(
                   "grid size-8 shrink-0 place-items-center rounded-full text-label-2 outline-none transition-opacity duration-100 hover:bg-fill-3 hover:text-label focus-visible:bg-fill-3 focus-visible:opacity-100",
-                  "opacity-0 group-hover/bubble:opacity-100 data-[state=open]:opacity-100 coarse:pointer-events-none coarse:w-0",
+                  "opacity-0 group-hover/bubble:opacity-100 data-[state=open]:opacity-100 coarse:pointer-events-none coarse:invisible coarse:w-0",
                 )}
               >
                 <Ellipsis aria-hidden className="size-4" />
