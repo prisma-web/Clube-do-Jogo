@@ -109,6 +109,11 @@ html:root[data-theme='peaceful-island'] {
   --accent-text: #1a5a52;
 }
 
+/* Deluxe: o rótulo terciário (rodapés de lista) ficava em 4,48:1 sobre o preto do tema. */
+html:root[data-theme='deluxe'] {
+  --label-3: color-mix(in srgb, var(--label) 56%, transparent);
+}
+
 /* Clube Neon: texto branco sobre o violeta do acento dá 4,2:1. Os controles preenchidos usam o mesmo violeta um
    tom mais fundo (5,3:1; 4,7:1 no hover); o acento do tema não muda. */
 :root:is(:not([data-theme]), [data-theme='original']) .ui-button-filled {
