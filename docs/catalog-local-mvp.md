@@ -13,6 +13,8 @@ Produção não foi acessada nem migrada; pagamentos estão desligados e o tema 
 > admitidas, 2.207 com capa vertical, 18 pacotes de edições, 2.606 com ano e 1.289 com trailer.
 > Fontes, comandos, política de compressão, bloqueio do YouTube nesta máquina e decisões estão em
 > [Enriquecimento em lote](catalog-enrichment.md). Os números dos blocos abaixo são históricos.
+> A reconciliação com os jogos de produção (mesmo documento) levou o catálogo a 2.754 fichas
+> prontas e 8 de legado.
 
 <details><summary>Retomada em 23/11/2026: caminhos portáveis, Refino LLM com Claude, piloto de modelos e Estúdio local</summary>
 

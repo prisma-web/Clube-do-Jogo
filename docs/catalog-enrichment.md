@@ -246,3 +246,143 @@ URL rejeitada continua rejeitada.
   `GameCover` novo; o arquivo não pertence a este trabalho.
 
 </details>
+
+## Reconciliação com produção (24/11/2026)
+
+Todo jogo que produção referencia precisa existir no CGDB, senão votos, backlogs, notas e GOTY
+perdem o jogo na troca. `scripts/catalog-mvp/legacy-reconcile.mjs` lê uma exportação JSONL da
+tabela `games` de produção (só dados públicos do jogo) e produz a tabela `id de produção → id do
+CGDB`. Produção não foi acessada nesta rodada: a exportação foi feita antes, somente leitura.
+
+| Medida | Resultado |
+|---|---|
+| Jogos referenciados em produção | 297 (jogos com voto 249, backlog 121, progresso 67, GOTY 36, zerado 17, favorito 7, mês 5, nota 4) |
+| GOTY sem jogo em produção | 49 linhas, 46 IGDB ids (3 indicados de atuação usam o id do jogo) |
+| Mapeados antes (título exato) | 161 de 297 |
+| Mapeados agora | 297 de 297 e 46 de 46; nenhum pendente |
+| Identidades novas coletadas | 140 (108 entraram no índice de prioridade, 32 já estavam nele) |
+| Fichas no CGDB | 2.649 → 2.794; prontas 2.617 → 2.754; legado 8 |
+| Mídia nova | 145 capas, 9,07 MB (das quais 8 capas de legado, 136 KB); sem screenshots |
+| Rede do coletor | 869 requisições, 87,9 MB |
+
+<details open><summary>Como cada jogo foi mapeado</summary>
+
+| Método | Jogos | GOTY sem jogo | O que é |
+|---|---:|---:|---|
+| `igdb-id` | 261 | 43 | IGDB id no item Wikidata da ficha (P5794 com qualificador P9043). 156 já estavam no CGDB; 105 jogos e 28 GOTY foram coletados nesta rodada |
+| `title` | 8 | 3 | Mesmo título normalizado, com ano a ±1 ou porte cujas plataformas a ficha já lista |
+| `editorial` | 26 | 0 | Decisão revisada: DLC, pacote, episódio, porte ou entrada IGDB estranha → o jogo real (21); jogo real sem identidade → registro legado (5) |
+| `reviewed` | 1 | 0 | Fortnite: dois itens Wikidata com o mesmo IGDB id |
+| `remaster-entry` | 1 | 0 | Catherine Classic → Catherine (a ficha lista o PC) |
+
+Ordem das evidências no casador (`legacy-match.mjs`): decisão revisada, IGDB id em ficha do CGDB,
+IGDB id no Wikidata (SPARQL `p:P5794/pq:P9043`), título igual, edição de um pacote ("Pokémon X" →
+"Pokémon X and Y"), variante de nome ("Version", "Definitive/Special/… Edition", "Marvel's…"),
+título no índice de prioridade, artigo homônimo da Wikipédia inglesa (identidade conferida no
+Wikidata: jogo com plataforma, ano a ±1, artigo com o mesmo título, sem seguir redirect para o
+original) e, por último, remaster sem identidade própria cuja ficha original lista as plataformas de
+produção. Dois candidatos igualmente bons ficam em revisão; título igual com ano e plataformas
+diferentes ("Frogger" 1997 não é o de 1981, "Metal Gear Solid" 2000 de PC não é o de Game Boy Color)
+não casa. Remaster com identidade própria vira ficha própria: Dark Souls: Remastered, Oblivion
+Remastered, Skyrim Special Edition, Ōkami HD, Katamari Damacy Reroll, Lollipop Chainsaw RePop,
+Saints Row: The Third Remastered, Ori and the Blind Forest: Definitive Edition, The Legend of Zelda:
+Ocarina of Time (2026) e The Sims 2 de DS.
+
+</details>
+
+<details><summary>Mapeamentos editoriais (revisar)</summary>
+
+Estão em `scripts/catalog-mvp/legacy-overrides.json`, por IGDB id, com o motivo. Paulo pediu
+reescrever a história nesses casos: as referências de produção passam para o jogo real.
+
+- DLC, atualização e pacote → jogo base: Injustice (skin Luchador Bane), Call of Duty: WWII (DLC
+  Shadow War), No Man's Sky (Voyagers), Breath of the Wild (pacote com o passe de expansão), The
+  Hellblade Bundle → Hellblade: Senua's Sacrifice, LEGO Harry Potter Collection → Lego Harry Potter:
+  Years 1–4.
+- Par de edições → pacote do CGDB: Pokémon X → Pokémon X and Y; Scarlet and Violet Double Pack →
+  Pokémon Scarlet and Violet.
+- Episódio → jogo inteiro: Dispatch (Episode 1 - Pivot), The Wolf Among Us (Episode 1 - Faith).
+- Porte, HD ou remake dentro de outra ficha: Ico 2012 e Shadow of the Colossus 2012 (HD de PS3) →
+  fichas originais, não a coletânea nem o remake de 2018; Tekken 3 de 2025 (PS4/PS5) → Tekken 3;
+  Saints Row IV: Re-Elected → Saints Row IV; Spyro: Year of the Dragon 2018 → Spyro Reignited Trilogy.
+- Entrada IGDB com nome de jogo famoso: Devil May Cry 2008 (celular) → Devil May Cry (alternativa:
+  Devil May Cry 4); Solitaire 2026 → Solitaire da Microsoft; Crazy Bus 2023 (PS5/Switch) → Crazy Bus
+  de 2004 (alternativa: registro próprio); Minesweeper X → Minesweeper; Habbo Islands (N-Gage) → Habbo;
+  Spyro 2003 (celular) → Spyro: Attack of the Rhynocs (alternativa: Spyro the Dragon).
+- Registro legado (jogo real sem item no Wikidata): Hatsune Miku: Project Diva Mega Mix, Rolla,
+  TBH: Task Bar Hero, VeggieTales: Dance, Dance, Dance, Middle-earth: Shadow of War Mobile (jogo de
+  celular próprio; a intenção de Shadow of War não é clara).
+
+Casos automáticos de confiança baixa, todos portes que a ficha lista: Bayonetta 2014 (Wii U/Switch),
+Metal Gear Solid 2000 (PC), Metroid Prime 2009 (Wii). `mapping.json` traz método, confiança e motivo
+de cada linha; `summary.json` lista tudo o que não é `high`.
+
+</details>
+
+<details><summary>Legado: o que é e por que fica fora da busca</summary>
+
+`readiness: "legacy"` marca uma ficha cujo mínimo depende de dados de produção. Há dois casos:
+
+- **Registro legado** (5): jogo real sem identidade no Wikidata. Id determinístico a partir do IGDB
+  id, `qid: null`, título, ano, plataformas, gêneros e descrição de produção, e
+  `provenance.legacy = { source: "production-export", igdbIds, reason }`.
+- **Ficha preenchida** (3): o coletor admitiu a identidade mas não achou capa (Little Fighter 2, The
+  World's Hardest Game, Midnight Club 3: Dub Edition Remix). Só os campos que faltavam vieram de
+  produção, listados em `provenance.legacy.fields`.
+
+A capa de produção é baixada uma vez, só de `images.igdb.com/igdb/image/upload/…` (o IGDB continua
+recusado como fonte do coletor em `policy.sourceUrl`), passa pelo `encodeCover` e grava
+`provenance.cover = { source: "igdb-legacy", url, … }`; a descrição grava
+`provenance.synopsis.source = "igdb-legacy"`.
+
+**Decisão: legado não aparece na busca nem na descoberta.** Ele existe para que as referências de
+produção continuem resolvendo: `get(id)` do catálogo local devolve a ficha (com ou sem capa), a
+busca e as listas não. `readiness()` (`policy.mjs`) mantém "legacy" enquanto houver capa, sinopse ou
+identidade de produção; quando o coletor ou o refino trocar capa e sinopse por fontes próprias, a
+ficha vira "ready" sozinha. O Estúdio mostra o estado "Legado" no filtro e no painel. Se um registro
+legado ganhar item no Wikidata, ele deve ser mesclado na ficha nova (`mergedGames`) e o mapeamento
+refeito.
+
+</details>
+
+<details><summary>Rodar de novo na hora da troca</summary>
+
+Produção continua mudando. Logo antes da troca, com produção congelada, exporte de novo (mesmos
+campos: `id, title, release_year, igdb_id, rawg_id, winner_month, image_url, screenshot_urls,
+trailer_url, genres, platforms, description, duration_hours, refs`; e, para GOTY sem jogo,
+`igdb_id, title, release_year, image_url, kind`) para `.local/catalog-mvp/legacy/export/` e rode:
+
+```sh
+node scripts/catalog-mvp/legacy-reconcile.mjs match            # offline: o que já casa
+node scripts/catalog-mvp/legacy-reconcile.mjs resolve          # Wikidata (IGDB id) e Wikipédia; --refresh reconsulta os não achados
+node scripts/catalog-mvp/legacy-reconcile.mjs admit --execute  # índice + pedido de coleta
+CATALOG_SKIP_GALLERY=1 npm run catalog:batch                   # coletor, sem galeria
+node scripts/catalog-mvp/legacy-reconcile.mjs legacy --execute # legado e campos que faltaram
+node scripts/catalog-mvp/legacy-reconcile.mjs match            # mapping.json e summary.json finais
+```
+
+Tudo é idempotente: o que já casou não é consultado de novo, pedidos e linhas do índice não se
+repetem, registros legados têm id fixo. `admit` e `legacy` fazem
+`priority-index.json.bak-<data-hora>` e `catalog.json.bak-<data-hora>` antes de escrever e usam o
+`worker.lock`. Jogo novo que não casar aparece em `summary.json` (`unresolved`); a decisão vai para
+`legacy-overrides.json` (`qid` do jogo real, ou `legacy: true`) com o motivo. A troca só segue com
+`unresolved` e `targetsNotReady` vazios.
+
+Saídas em `.local/catalog-mvp/legacy/` (fora do Git): `export/` (entradas), `mapping.json` (chave
+`prod:<uuid>` ou `igdb:<id>` → `cgdbId`, `qid`, método, confiança, motivo), `summary.json`,
+`to-add.json`, `identities.json` (cache das consultas) e `collect.log`.
+
+</details>
+
+<details><summary>O que falta</summary>
+
+- Revisar os mapeamentos editoriais e os três portes de confiança baixa acima.
+- A projeção para Postgres (`project_catalog_game`, banco de catálogo) ainda não conhece "legacy":
+  quando o CGDB for publicado em produção, o legado precisa resolver por id e ficar fora da busca
+  lá também.
+- As 140 fichas novas foram coletadas sem galeria (`build.mjs refine` completa) e sem sinopse
+  pt-BR. Sete estão sem ano (lançamentos anunciados e jogos só com acesso antecipado).
+- O lote retentou dois jobs antigos em espera (Before Crisis: Final Fantasy VII e The Legend of
+  Zelda: Skyward Sword HD); continuam em `retry`.
+
+</details>
