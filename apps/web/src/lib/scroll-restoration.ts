@@ -180,7 +180,16 @@ function wrapPushState() {
       next = { ...(next as Record<string, unknown>) };
       delete (next as Record<string, unknown>)[KEY_FIELD];
     }
-    lastY = 0;
+    // A push on the same page (a dialog in `?modal=`, a tab) keeps the scroll: the new entry starts
+    // where the page is, so Back from a link inside the dialog returns to the same spot. A new page
+    // starts at the top (Next scrolls it there).
+    let samePage = false;
+    try {
+      samePage = url != null && new URL(url, window.location.href).pathname === window.location.pathname;
+    } catch {
+      // An invalid URL makes the original call throw anyway.
+    }
+    lastY = samePage ? window.scrollY : 0;
     return original.call(this, next, unused, url);
   };
 }
