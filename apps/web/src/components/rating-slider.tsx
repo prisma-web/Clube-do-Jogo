@@ -14,7 +14,7 @@ function FiveStars({ value, compact = false }: { value: number; compact?: boolea
   return <span aria-hidden="true" className={`rating-stars inline-grid grid-cols-5 ${compact ? 'w-[4.6rem] gap-0.5' : 'w-44 gap-1.5'}`}>
     {Array.from({ length: 5 }, (_, index) => {
       const fill = Math.max(0, Math.min(100, (rounded - index) * 100));
-      return <span key={index} className="rating-star-empty relative block aspect-square min-w-0"><Star className="size-full" strokeWidth={1.8} /><span className="rating-star-fill pointer-events-none absolute inset-0 overflow-hidden" style={{ clipPath: `inset(0 ${100 - fill}% 0 0)` }}><Star className="size-full fill-current" strokeWidth={1.8} /></span></span>;
+      return <span key={index} className="relative block aspect-square min-w-0 text-label-4"><Star className="size-full" strokeWidth={1.8} /><span className="rating-star pointer-events-none absolute inset-0 overflow-hidden" style={{ clipPath: `inset(0 ${100 - fill}% 0 0)` }}><Star className="size-full fill-current" strokeWidth={1.8} /></span></span>;
     })}
   </span>;
 }
@@ -22,9 +22,9 @@ function FiveStars({ value, compact = false }: { value: number; compact?: boolea
 export function RatingDisplay({ value, className = '' }: { value: number; className?: string }) {
   const [scale] = useRatingScale();
   const shown = ratingForScale(value, scale);
-  return <span className={`game-rating inline-flex min-w-0 items-center gap-1.5 whitespace-nowrap ${className}`} aria-label={`Nota ${format(shown)} de ${scale}`}>
-    {scale === 10 ? <Star aria-hidden="true" className="size-3.5 shrink-0 fill-current" /> : <FiveStars value={shown} compact />}
-    <strong className="tabular-nums">{format(shown)}</strong>
+  return <span className={`inline-flex min-w-0 items-center gap-1 whitespace-nowrap ${className}`} aria-label={`Nota ${format(shown)} de ${scale}`}>
+    {scale === 10 ? <Star aria-hidden="true" className="rating-star size-[1em] shrink-0 fill-current" /> : <FiveStars value={shown} compact />}
+    <strong className="tabular font-semibold">{format(shown)}</strong>
   </span>;
 }
 
@@ -112,11 +112,11 @@ function RatingSliderControl({ value, scale, onCommit, disabled, label }: {
     onKeyUp={event => scheduleKeyboardCommit(ratingFromScale(Number(event.currentTarget.value), scale))}
   />;
 
-  if (scale === 5) return <div className="rating-control mx-auto flex w-full max-w-[15rem] items-center gap-3"><div className="relative w-44 shrink-0 py-1"><FiveStars value={shown} /><span className="rating-hit-area absolute inset-0 [&>input]:size-full [&>input]:cursor-ew-resize [&>input]:opacity-0">{input}</span></div><output className="w-9 shrink-0 text-right text-base font-black tabular-nums text-amber-300">{format(shown)}</output></div>;
+  if (scale === 5) return <div className="rating-control mx-auto flex w-full max-w-[15rem] items-center gap-3"><div className="relative w-44 shrink-0 py-1"><FiveStars value={shown} /><span className="rating-hit-area absolute inset-0 [&>input]:size-full [&>input]:cursor-ew-resize [&>input]:opacity-0">{input}</span></div><output className="tabular w-9 shrink-0 text-right text-headline text-label">{format(shown)}</output></div>;
 
   const percentage = `${shown * 10}%`;
   return <div className="rating-control rating-control-ten min-w-0 flex-1">
-    <div className="mb-2 flex items-end justify-between gap-3"><span className="text-[10px] font-bold text-zinc-600">0</span><output className="rounded-xl border border-amber-400/20 bg-amber-400/10 px-3 py-1 text-lg font-black tabular-nums text-amber-300">{format(shown)}</output><span className="text-[10px] font-bold text-zinc-600">10</span></div>
+    <div className="mb-2 flex items-end justify-between gap-3"><span className="text-caption text-label-3">0</span><output className="tabular inline-flex items-center gap-1 rounded-full bg-fill-3 px-3 py-0.5 text-headline text-label"><Star aria-hidden="true" className="rating-star size-[0.9em] fill-current" />{format(shown)}</output><span className="text-caption text-label-3">10</span></div>
     <div className="rating-range-wrap relative h-8" style={{ '--rating-progress': percentage } as React.CSSProperties}>{input}<div aria-hidden="true" className="rating-ticks pointer-events-none absolute inset-x-1 bottom-0 flex justify-between">{Array.from({ length: 11 }, (_, index) => <i key={index} className="block size-1 rounded-full bg-current" />)}</div></div>
   </div>;
 }

@@ -4,15 +4,7 @@ import { useClub } from "@/components/club-provider";
 import { CatalogPending } from "@/components/catalog-pending";
 
 import { useMemo, useState } from "react";
-import {
-  CalendarClock,
-  Check,
-  Filter,
-  Flame,
-  Search,
-  Sparkles,
-  Star,
-} from "lucide-react";
+import { CalendarClock, CloudOff, Flame, Search, SlidersHorizontal, Sparkles, Star, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { fetchProfileWithGames } from "@/lib/data";
 import { shiftMonth } from "@/lib/utils";
@@ -21,8 +13,20 @@ import type { DiscoverItem, DiscoverSource } from "@/lib/types";
 import { useStaleQuery } from "@/hooks/use-stale-query";
 import { useApp } from "@/components/app-provider";
 import { DiscoverGameCard } from "@/components/discover-game-card";
-import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
-import { ListSkeleton } from "@/components/ui/skeleton";
+import { Badge } from "@/components/ui/badge";
+import { Button, IconButton } from "@/components/ui/button";
+import { Chip, ChipRow } from "@/components/ui/chip";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Select } from "@/components/ui/form";
+import { Page } from "@/components/ui/page";
+import { PosterGrid } from "@/components/ui/poster";
+import { PosterGridSkeleton } from "@/components/ui/poster-card";
+import { SearchField } from "@/components/ui/search-field";
+import { Sheet } from "@/components/ui/sheet";
+import { DelayedSkeleton } from "@/components/ui/skeleton";
+import { TextField } from "@/components/ui/text-field";
+import { useToast } from "@/components/ui/toast";
+import { cn } from "@/lib/utils";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { usePersistentState } from "@/hooks/use-persistent-state";
 import {
@@ -178,9 +182,10 @@ export default function AllGamesPage() {
     selectedMonth,
     activeCycle,
     isHistorical,
-    runOptimistic,
-    notify,
+    showError,
   } = useApp();
+  const toast = useToast();
+  const [filtersOpen, setFiltersOpen] = useState(false);
   // "Jogaria no ranking" writes a vote: only while this club's cycle is open.
   const canVote = Boolean(clubId && activeCycle) && !isHistorical;
   const [savedSource, setSource] = usePersistentState<DiscoverSource>(
@@ -208,24 +213,30 @@ export default function AllGamesPage() {
   const [localRanking, setLocalRanking] = useState<string[]>([]);
   const voteMonth = shiftMonth(selectedMonth, 1);
   const queryKey = `${source}:${search}:${genre}:${platform}:${yearFilter}:${voteMonth}`;
-  const catalog = useStaleQuery(`discover:${queryKey}`, async () => {
-    if (isDemo)
-      return {
-        items: await demoDiscover(source, search, genre, platform, yearFilter),
-        hasMore: false,
-      };
-    const params = new URLSearchParams({
-      source,
-      q: search,
-      genre,
-      platform,
-      year: yearFilter,
-      month: voteMonth,
-      limit: "24",
-      club_id: clubId || "",
-    });
-    return readDiscoverPage(params, "Não foi possível carregar os jogos.");
-  });
+  const catalog = useStaleQuery(
+    `discover:${queryKey}`,
+    async () => {
+      if (isDemo)
+        return {
+          items: await demoDiscover(source, search, genre, platform, yearFilter),
+          hasMore: false,
+        };
+      const params = new URLSearchParams({
+        source,
+        q: search,
+        genre,
+        platform,
+        year: yearFilter,
+        month: voteMonth,
+        limit: "24",
+        club_id: clubId || "",
+      });
+      return readDiscoverPage(params, "Não foi possível carregar os jogos.");
+    },
+    true,
+    // Trocar de filtro ou de busca mantém a grade anterior na tela até a nova chegar (sem skeleton).
+    { keepPrevious: true, isEmpty: (page) => page.items.length === 0 },
+  );
   const library = useStaleQuery<LibraryIds>(
     `discover-library-ids:${user?.id}:${voteMonth}`,
     () =>
@@ -289,237 +300,259 @@ export default function AllGamesPage() {
     }
   }
 
+  /** Otimista e silencioso: aplica na hora; só reverte e avisa se o servidor recusar. */
+  async function optimistic(
+    apply: () => void,
+    rollback: () => void,
+    operation: () => PromiseLike<{ error: unknown }>,
+  ) {
+    apply();
+    try {
+      const { error } = await operation();
+      if (error) throw error;
+      return true;
+    } catch (error) {
+      rollback();
+      showError(error);
+      return false;
+    }
+  }
+
   async function addToMyGames(item: DiscoverItem) {
     if (myGameIds.has(item.game.id)) return;
     const id = item.game.id;
     const apply = () => setLocalLibrary((current) => [...current, id]);
-    const rollback = () =>
-      setLocalLibrary((current) => current.filter((value) => value !== id));
-    if (isDemo) {
-      apply();
-      notify("Adicionado a Meus Jogos");
-      return;
-    }
-    const saved = await runOptimistic(
-      "Adicionando a Meus Jogos…",
-      apply,
-      rollback,
-      () =>
-        supabase
-          .from("backlogs")
-          .upsert(
-            { user_id: user!.id, game_id: item.game.id },
-            { onConflict: "user_id,game_id" },
-          ),
-    );
-    if (saved) notify("Adicionado a Meus Jogos");
+    const rollback = () => setLocalLibrary((current) => current.filter((value) => value !== id));
+    const saved =
+      isDemo
+        ? (apply(), true)
+        : await optimistic(apply, rollback, () =>
+            supabase
+              .from("backlogs")
+              .upsert({ user_id: user!.id, game_id: id }, { onConflict: "user_id,game_id" }),
+          );
+    if (!saved) return;
+    toast.show({
+      message: "Adicionado a Meus Jogos",
+      undo: () => {
+        if (isDemo) return rollback();
+        void optimistic(rollback, apply, () =>
+          supabase.from("backlogs").delete().eq("user_id", user!.id).eq("game_id", id),
+        ).then((undone) => {
+          if (undone) void library.refresh();
+        });
+      },
+    });
   }
 
   async function addToRanking(item: DiscoverItem) {
     if (rankingIds.has(item.game.id) || !canVote) return;
     const id = item.game.id;
     const apply = () => setLocalRanking((current) => [...current, id]);
-    const rollback = () =>
-      setLocalRanking((current) => current.filter((value) => value !== id));
-    if (isDemo) {
-      apply();
-      notify("Adicionado ao ranking como Jogaria");
-      return;
-    }
-    const saved = await runOptimistic(
-      "Adicionando ao ranking…",
-      apply,
-      rollback,
-      () =>
-        supabase.from("votes").upsert(
-          {
-            user_id: user!.id,
-            game_id: item.game.id,
-            vote_month: voteMonth,
-            choice: "would_play",
-          },
-          { onConflict: "user_id,game_id,vote_month" },
-        ),
-    );
-    if (saved) notify("Adicionado ao ranking como Jogaria");
+    const rollback = () => setLocalRanking((current) => current.filter((value) => value !== id));
+    const saved =
+      isDemo
+        ? (apply(), true)
+        : await optimistic(apply, rollback, () =>
+            supabase.from("votes").upsert(
+              { user_id: user!.id, game_id: id, vote_month: voteMonth, choice: "would_play" },
+              { onConflict: "user_id,game_id,vote_month" },
+            ),
+          );
+    if (!saved) return;
+    toast.show({
+      message: "Voto “Jogaria” registrado no ranking",
+      undo: () => {
+        if (isDemo) return rollback();
+        void optimistic(rollback, apply, () =>
+          supabase
+            .from("votes")
+            .delete()
+            .eq("user_id", user!.id)
+            .eq("game_id", id)
+            .eq("vote_month", voteMonth),
+        ).then((undone) => {
+          if (undone) void library.refresh();
+        });
+      },
+    });
   }
 
+  const activeFilters = [
+    genre && { key: "genre", label: genres.find(([value]) => value === genre)?.[1] || "Gênero", clear: () => setGenre("") },
+    platform && {
+      key: "platform",
+      label: platforms.find(([value]) => value === platform)?.[1] || "Plataforma",
+      clear: () => setPlatform(""),
+    },
+    year && { key: "year", label: year, clear: () => setYear("") },
+  ].filter(Boolean) as Array<{ key: string; label: string; clear: () => void }>;
+  const loadMoreMessage = loadMoreError.key === queryKey ? loadMoreError.message : "";
+
   return (
-    <div className="mx-auto max-w-5xl animate-fade-in">
-      {!isDemo && (
-        <CatalogPending query={search} onPublished={catalog.refresh} />
-      )}
-      <div className="mb-5 flex items-center justify-between gap-3">
-        <h1 className="text-2xl font-black tracking-tight sm:text-3xl">
-          Todos os jogos
-        </h1>
-        <Dialog>
-          <DialogTrigger asChild>
-            <button className="inline-flex h-10 items-center gap-2 rounded-xl border border-white/8 bg-white/[.035] px-3 text-[11px] font-bold">
-              <Filter className="size-4" />
-              Filtros
-              {(genre || platform || year) && (
-                <span className="grid size-4 place-items-center rounded-full bg-violet-500 text-[8px] text-white">
-                  {[genre, platform, year].filter(Boolean).length}
-                </span>
-              )}
-            </button>
-          </DialogTrigger>
-          <DialogContent title="Filtros">
-            <div className="grid gap-4 p-4">
-              <label className="text-[10px] font-black uppercase tracking-wider text-zinc-500">
-                Gênero
-                <select
-                  value={genre}
-                  onChange={(event) => setGenre(event.target.value)}
-                  className="mt-1.5 h-11 w-full rounded-xl border border-white/10 bg-zinc-900 px-3 text-sm font-semibold text-zinc-200 outline-none"
-                >
-                  {genres.map(([value, label]) => (
-                    <option key={value} value={value}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="text-[10px] font-black uppercase tracking-wider text-zinc-500">
-                Plataforma
-                <select
-                  value={platform}
-                  onChange={(event) => setPlatform(event.target.value)}
-                  className="mt-1.5 h-11 w-full rounded-xl border border-white/10 bg-zinc-900 px-3 text-sm font-semibold text-zinc-200 outline-none"
-                >
-                  {platforms.map(([value, label]) => (
-                    <option key={value} value={value}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="text-[10px] font-black uppercase tracking-wider text-zinc-500">
-                Ano
-                <input
-                  type="number"
-                  inputMode="numeric"
-                  min="1970"
-                  max="2035"
-                  value={year}
-                  onChange={(event) => setYear(event.target.value)}
-                  placeholder="Todos"
-                  className="mt-1.5 h-11 w-full rounded-xl border border-white/10 bg-zinc-900 px-3 text-sm font-semibold text-zinc-200 outline-none"
+    <Page width="lg">
+      <h1 className="font-display text-large-title text-label max-[899px]:sr-only">Explorar</h1>
+      <div className="space-y-3">
+        <div className="flex items-center gap-2">
+          <SearchField
+            label="Buscar jogos"
+            placeholder="Buscar jogos, gêneros ou plataformas"
+            value={draftSearch}
+            onValueChange={setDraftSearch}
+            containerClassName="flex-1"
+          />
+          <span className="relative">
+            <IconButton label="Filtros" onClick={() => setFiltersOpen(true)} aria-haspopup="dialog">
+              <SlidersHorizontal />
+            </IconButton>
+            <Badge
+              tone="accent"
+              count={activeFilters.length}
+              label={`${activeFilters.length} filtros ativos`}
+              className="pointer-events-none absolute -right-1 -top-1"
+            />
+          </span>
+        </div>
+        <ChipRow label="Ordenar por" exclusive>
+          {sources
+            .filter((item) => !localCatalogPreview || item.value !== "rated")
+            .map(({ value, label, Icon }) => (
+              <Chip key={value} role="radio" selected={source === value} onClick={() => setSource(value)}>
+                <Icon aria-hidden />
+                {label}
+              </Chip>
+            ))}
+        </ChipRow>
+        {activeFilters.length > 0 && (
+          <ChipRow label="Filtros ativos">
+            {activeFilters.map((filter) => (
+              <Chip key={filter.key} selected onClick={filter.clear} aria-label={`Remover filtro ${filter.label}`}>
+                {filter.label}
+                <X aria-hidden />
+              </Chip>
+            ))}
+          </ChipRow>
+        )}
+      </div>
+
+      <div className="min-h-[60dvh]">
+        {catalog.status === "error" && !catalog.data ? (
+          <EmptyState
+            icon={<CloudOff />}
+            title="Não foi possível carregar os jogos"
+            message={userErrorMessage(catalog.error, "Confira sua conexão e tente de novo.")}
+            action={
+              <Button variant="tinted" loading={catalog.isRefreshing} onClick={() => void catalog.refresh()}>
+                Tentar novamente
+              </Button>
+            }
+          />
+        ) : catalog.data === undefined ? (
+          <DelayedSkeleton
+            loading
+            fallback={
+              <PosterGrid>
+                <PosterGridSkeleton />
+              </PosterGrid>
+            }
+          />
+        ) : items.length ? (
+          <>
+            <PosterGrid className={cn("transition-opacity duration-200", catalog.isPlaceholder && "opacity-50")}>
+              {items.map((item) => (
+                <DiscoverGameCard
+                  key={item.game.id}
+                  item={item}
+                  inMyGames={myGameIds.has(item.game.id)}
+                  inRanking={rankingIds.has(item.game.id)}
+                  canVote={canVote}
+                  onAddToMyGames={() => void addToMyGames(item)}
+                  onAddToRanking={() => void addToRanking(item)}
                 />
-              </label>
-              {(genre || platform || year) && (
-                <button
+              ))}
+            </PosterGrid>
+            {loadMoreMessage && (
+              <p role="alert" className="tone-negative tone-text mt-6 text-center text-subhead">
+                {loadMoreMessage}
+              </p>
+            )}
+            {hasMore && !catalog.isPlaceholder && (
+              <Button variant="gray" block className="mt-8" loading={loadingMore} onClick={() => void loadMore()}>
+                Carregar mais
+              </Button>
+            )}
+          </>
+        ) : (
+          <EmptyState
+            icon={<Search />}
+            title="Nenhum jogo encontrado"
+            message={
+              activeFilters.length
+                ? "Tente remover um filtro ou buscar por outro nome."
+                : "Confira o nome ou busque por gênero ou plataforma."
+            }
+            action={
+              activeFilters.length > 0 && (
+                <Button
+                  variant="tinted"
                   onClick={() => {
                     setGenre("");
                     setPlatform("");
                     setYear("");
                   }}
-                  className="h-10 rounded-xl bg-white/5 text-xs font-bold text-zinc-400"
                 >
                   Limpar filtros
-                </button>
-              )}
-            </div>
-          </DialogContent>
-        </Dialog>
-      </div>
-      <div className="relative">
-        <Search className="absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-zinc-600" />
-        <input
-          value={draftSearch}
-          onChange={(event) => setDraftSearch(event.target.value)}
-          placeholder="Buscar jogos, gêneros ou plataformas"
-          className="h-12 w-full rounded-2xl border border-white/8 bg-white/[.035] pl-10 pr-4 text-sm outline-none focus:border-violet-500"
-        />
-      </div>
-      <div className="-mx-4 mt-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:-mx-8 sm:px-8 [&::-webkit-scrollbar]:hidden">
-        <div className="flex w-max gap-2">
-          {sources
-            .filter((item) => !localCatalogPreview || item.value !== "rated")
-            .map(({ value, label, Icon }) => (
-              <button
-                key={value}
-                onClick={() => setSource(value)}
-                data-selected={source === value}
-                className="library-filter-chip inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-[11px] font-bold"
-              >
-                <Icon className="size-3.5" />
-                {label}
-              </button>
-            ))}
-        </div>
-      </div>
-      <div className="my-5 flex items-center justify-between">
-        <span className="text-[10px] font-black uppercase tracking-[.14em] text-zinc-600">
-          {items.length} jogos
-        </span>
-        {(genre || platform || year) && (
-          <span className="inline-flex items-center gap-1 text-[10px] font-bold text-violet-300">
-            <Check className="size-3" />
-            Filtros ativos
-          </span>
+                </Button>
+              )
+            }
+          />
         )}
       </div>
-      {catalog.isInitialLoading ? (
-        <ListSkeleton count={8} />
-      ) : catalog.error && !catalog.data ? (
-        <div className="grid min-h-60 place-items-center rounded-3xl border border-dashed border-red-400/15 p-8 text-center text-sm text-red-200">
-          <div>
-            <p>
-              {userErrorMessage(
-                catalog.error,
-                "Não foi possível carregar os jogos.",
-              )}
-            </p>
-            <button
-              type="button"
-              onClick={() => void catalog.refresh()}
-              disabled={catalog.isRefreshing}
-              className="mt-4 rounded-xl bg-white/10 px-4 py-2 text-xs font-bold text-zinc-200 transition hover:bg-white/15 disabled:opacity-50"
-            >
-              {catalog.isRefreshing ? "Tentando…" : "Tentar novamente"}
-            </button>
-          </div>
-        </div>
-      ) : items.length ? (
-        <>
-          <div className="poster-game-grid discover-grid grid gap-2.5 sm:gap-3">
-            {items.map((item) => (
-              <DiscoverGameCard
-                key={item.game.id}
-                item={item}
-                inMyGames={myGameIds.has(item.game.id)}
-                inRanking={rankingIds.has(item.game.id)}
-                canVote={canVote}
-                onAddToMyGames={() => void addToMyGames(item)}
-                onAddToRanking={() => void addToRanking(item)}
-              />
+
+      {!isDemo && <CatalogPending query={search} onPublished={catalog.refresh} />}
+
+      <Sheet open={filtersOpen} onOpenChange={setFiltersOpen} title="Filtros">
+        <div className="space-y-4 pt-1">
+          <Select label="Gênero" value={genre} onChange={(event) => setGenre(event.target.value)}>
+            {genres.map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
             ))}
+          </Select>
+          <Select label="Plataforma" value={platform} onChange={(event) => setPlatform(event.target.value)}>
+            {platforms.map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </Select>
+          <TextField
+            label="Ano de lançamento"
+            type="number"
+            inputMode="numeric"
+            min="1970"
+            max="2035"
+            value={year}
+            onChange={(event) => setYear(event.target.value)}
+            placeholder="Todos"
+          />
+          <div className="grid grid-cols-2 gap-3 pt-2">
+            <Button
+              variant="gray"
+              disabled={!activeFilters.length}
+              onClick={() => {
+                setGenre("");
+                setPlatform("");
+                setYear("");
+              }}
+            >
+              Limpar
+            </Button>
+            <Button onClick={() => setFiltersOpen(false)}>Ver jogos</Button>
           </div>
-          {loadMoreError.key === queryKey && loadMoreError.message && (
-            <p
-              role="alert"
-              className="mt-6 text-center text-xs font-bold text-red-300"
-            >
-              {loadMoreError.message}
-            </p>
-          )}
-          {hasMore && (
-            <button
-              disabled={loadingMore}
-              onClick={() => void loadMore()}
-              className="mt-8 h-11 w-full rounded-xl border border-white/8 bg-white/[.035] text-xs font-bold disabled:opacity-50"
-            >
-              {loadingMore ? "Carregando…" : "Carregar mais"}
-            </button>
-          )}
-        </>
-      ) : (
-        <div className="grid min-h-60 place-items-center rounded-3xl border border-dashed border-white/10 text-center text-sm text-zinc-500">
-          Nenhum jogo encontrado
         </div>
-      )}
-    </div>
+      </Sheet>
+    </Page>
   );
 }
