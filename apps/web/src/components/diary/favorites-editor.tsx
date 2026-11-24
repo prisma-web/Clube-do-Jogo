@@ -62,7 +62,7 @@ function Editor({ initial, others, onSave }: { initial: DiaryGame[]; others: Dia
           const game = draft[index];
           return (
             <li key={game?.id || `slot-${index}`} className="flex min-h-[4.5rem] items-center gap-3 px-4 py-2">
-              <span aria-hidden className="tabular w-4 shrink-0 text-center text-subhead text-label-3">
+              <span aria-hidden className="tabular w-4 shrink-0 text-center text-subhead text-label-2">
                 {index + 1}
               </span>
               {game ? (
@@ -105,7 +105,7 @@ function Editor({ initial, others, onSave }: { initial: DiaryGame[]; others: Dia
                   Escolher jogo
                 </button>
               ) : (
-                <span className="flex flex-1 items-center gap-3 text-body text-label-3">
+                <span className="flex flex-1 items-center gap-3 text-body text-label-2">
                   <span aria-hidden className="aspect-[3/4] w-10 shrink-0 rounded-[8px] bg-fill-4" />
                   Vazio
                 </span>

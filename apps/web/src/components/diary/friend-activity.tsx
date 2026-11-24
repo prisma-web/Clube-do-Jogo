@@ -32,7 +32,7 @@ function Byline({ item, verb }: { item: FriendActivityItem; verb: string }) {
         {item.user.name}
       </Link>
       <span className="shrink-0">{verb}</span>
-      <time dateTime={item.created_at} className="tabular ml-auto shrink-0 text-footnote text-label-3">
+      <time dateTime={item.created_at} className="tabular ml-auto shrink-0 text-footnote text-label-2">
         {formatAgo(item.created_at)}
       </time>
     </p>
@@ -77,12 +77,12 @@ function ActivityCard({ item, viewerId }: { item: FriendActivityItem; viewerId: 
           <div className="min-w-0 flex-1">
             <Link href={gameHref(game.id)} className="block text-headline text-label [overflow-wrap:anywhere]">
               {game.title}
-              {game.release_year ? <span className="tabular ml-1.5 text-footnote font-normal text-label-3">{game.release_year}</span> : null}
+              {game.release_year ? <span className="tabular ml-1.5 text-footnote font-normal text-label-2">{game.release_year}</span> : null}
             </Link>
             <span className="mt-1 flex min-h-[1.125rem] flex-wrap items-center gap-x-2 gap-y-0.5">
               <LogMarks log={{ ...log, review: null }} />
               {log.status_after && <span className="text-footnote text-label-2">{GAME_STATUS_LABELS[log.status_after]}</span>}
-              {log.platform && <span className="truncate text-footnote text-label-3">{log.platform}</span>}
+              {log.platform && <span className="truncate text-footnote text-label-2">{log.platform}</span>}
             </span>
             {log.review && <ReviewText text={log.review} masked={log.spoiler && item.user.id !== viewerId} clamp className="mt-2" />}
           </div>

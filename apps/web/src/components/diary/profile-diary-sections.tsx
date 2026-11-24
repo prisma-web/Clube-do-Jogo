@@ -178,7 +178,7 @@ export const ProfileDiarySections = personal(function ProfileDiarySections({ pro
                         type="button"
                         onClick={() => setEditingFavorites(true)}
                         aria-label="Escolher um favorito"
-                        className="grid aspect-[3/4] w-full place-items-center rounded-[calc(var(--r-card)-4px)] bg-fill-4 text-label-3 shadow-[inset_0_0_0_1px_var(--separator)] transition-colors hover:bg-fill-3 hover:text-label-2"
+                        className="grid aspect-[3/4] w-full place-items-center rounded-[calc(var(--r-card)-4px)] bg-fill-4 text-label-2 shadow-[inset_0_0_0_1px_var(--separator)] transition-colors hover:bg-fill-3 hover:text-label"
                       >
                         <Plus aria-hidden className="size-6" />
                       </button>

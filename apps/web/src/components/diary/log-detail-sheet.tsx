@@ -55,7 +55,7 @@ export const LogDetailSheet = personal(function LogDetailSheet({
                       <span className="tabular text-subhead text-label-2">{formatStarsNumber(shown.rating)}</span>
                     </>
                   ) : (
-                    <span className="text-subhead text-label-3">Sem nota</span>
+                    <span className="text-subhead text-label-2">Sem nota</span>
                   )}
                   {shown.liked && (
                     <span className="inline-flex items-center gap-1 text-subhead text-label-2">
@@ -81,7 +81,7 @@ export const LogDetailSheet = personal(function LogDetailSheet({
             {shown.review ? (
               <ReviewText key={shown.id} text={shown.review} masked={shown.spoiler && !own} />
             ) : (
-              own && <p className="text-subhead text-label-3">Sem resenha.</p>
+              own && <p className="text-subhead text-label-2">Sem resenha.</p>
             )}
 
             <div className="grid grid-cols-2 gap-2">

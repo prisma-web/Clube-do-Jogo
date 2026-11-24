@@ -33,6 +33,7 @@ import {
   type DiaryGame,
   type ShelfEntry,
 } from "@/lib/diary";
+import { cn } from "@/lib/utils";
 import { FavoritesEditor, useFavorites } from "./favorites-editor";
 import { GamePicker } from "./game-picker";
 import { GameStatusMenu, statusIcons } from "./game-status-menu";
@@ -43,7 +44,7 @@ import { DiaryRow, gameHref } from "./parts";
 import { PlatformsSheet, useMyPlatforms } from "./platforms-sheet";
 import { useDiaryLogs, useProfileStats } from "./profile-diary-sections";
 import { PersonalScope, useDiary } from "./scope";
-import { LikedMark, Stars } from "./stars";
+import { LikedMark, Stars, heartColor } from "./stars";
 import { useDiaryActions } from "./use-diary-actions";
 
 const TABS = ["diario", "jogos", "listas", "favoritos"] as const;
@@ -129,7 +130,7 @@ function DiaryTab({ onLog }: { onLog: () => void }) {
               <section key={month.key} aria-label={month.label}>
                 <div className="mb-1.5 flex items-end justify-between gap-3 px-4">
                   <h2 className="text-footnote font-medium uppercase tracking-wide text-label-2">{month.label}</h2>
-                  <span className="tabular text-footnote text-label-3">
+                  <span className="tabular text-footnote text-label-2">
                     {month.entries.length} {month.entries.length === 1 ? "registro" : "registros"}
                   </span>
                 </div>
@@ -411,7 +412,7 @@ function FavoritesTab() {
                     type="button"
                     onClick={() => setEditing(true)}
                     aria-label={`Escolher o favorito ${index + 1}`}
-                    className="grid aspect-[3/4] w-full place-items-center rounded-[calc(var(--r-card)-4px)] bg-fill-4 text-label-3 shadow-[inset_0_0_0_1px_var(--separator)] transition-colors hover:bg-fill-3 hover:text-label-2"
+                    className="grid aspect-[3/4] w-full place-items-center rounded-[calc(var(--r-card)-4px)] bg-fill-4 text-label-2 shadow-[inset_0_0_0_1px_var(--separator)] transition-colors hover:bg-fill-3 hover:text-label"
                   >
                     <Plus aria-hidden className="size-6" />
                   </button>
@@ -454,7 +455,7 @@ function FavoritesTab() {
                       aria-pressed
                       onClick={() => void actions.setFavorite(entry.game, false)}
                     >
-                      <Heart className="fill-current text-sys-pink" />
+                      <Heart className={cn("fill-current", heartColor)} />
                     </IconButton>
                   }
                 />

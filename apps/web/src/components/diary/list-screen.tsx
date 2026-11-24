@@ -249,7 +249,7 @@ function Detail({ detail }: { detail: ListDetail }) {
                 <span className="min-w-0 flex-1">
                   <span className="flex min-w-0 items-baseline gap-1.5">
                     <span className="truncate text-body text-label">{entry.game.title}</span>
-                    {entry.game.release_year ? <span className="tabular shrink-0 text-footnote text-label-3">{entry.game.release_year}</span> : null}
+                    {entry.game.release_year ? <span className="tabular shrink-0 text-footnote text-label-2">{entry.game.release_year}</span> : null}
                   </span>
                   {entry.note && <span className="mt-0.5 line-clamp-2 text-subhead text-label-2 [overflow-wrap:anywhere]">{entry.note}</span>}
                 </span>

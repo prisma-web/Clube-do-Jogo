@@ -35,7 +35,7 @@ import { GamePicker } from "./game-picker";
 import { VisibilityField } from "./parts";
 import { useMyPlatforms } from "./platforms-sheet";
 import { personal, useDiary } from "./scope";
-import { StarRatingInput } from "./stars";
+import { StarRatingInput, heartColor } from "./stars";
 import { useDiaryActions } from "./use-diary-actions";
 
 const KEEP_STATUS = "keep";
@@ -161,7 +161,7 @@ function LogForm({
               liked ? "bg-[color-mix(in_srgb,var(--pink)_16%,transparent)] font-semibold text-label" : "bg-fill-3 text-label-2 hover:text-label",
             )}
           >
-            <Heart aria-hidden className={cn("size-4", liked ? "fill-current text-sys-pink" : "")} />
+            <Heart aria-hidden className={cn("size-4", liked && "fill-current", liked && heartColor)} />
             {liked ? "Curti" : "Curtir"}
           </button>
         </div>
