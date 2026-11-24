@@ -214,7 +214,7 @@ export default function GameDetailScreen() {
       ) : null}
 
       <View style={styles.metaRow}>
-        <MetaChip icon="time-outline" label={`${game.duration_hours} h`} />
+        {game.duration_hours ? <MetaChip icon="time-outline" label={`${game.duration_hours} h`} /> : null}
         {game.release_year ? <MetaChip icon="calendar-outline" label={String(game.release_year)} /> : null}
         {game.average_rating ? <MetaChip icon="star" label={game.average_rating.toFixed(1)} /> : null}
       </View>

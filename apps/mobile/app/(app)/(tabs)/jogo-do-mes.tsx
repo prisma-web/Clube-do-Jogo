@@ -134,10 +134,12 @@ function GameOfMonthContent() {
             <Image source={{ uri: gameCoverUrl(game.image_url) }} style={styles.cover} contentFit="cover" accessibilityLabel={`Capa de ${game.title}`} />
             <Text style={styles.title}>{game.title}</Text>
             <View style={styles.metaRow}>
-              <View style={styles.metaChip}>
-                <Ionicons name="time-outline" size={13} color={colors.zinc400} />
-                <Text style={styles.metaText}>{game.duration_hours} h</Text>
-              </View>
+              {game.duration_hours ? (
+                <View style={styles.metaChip}>
+                  <Ionicons name="time-outline" size={13} color={colors.zinc400} />
+                  <Text style={styles.metaText}>{game.duration_hours} h</Text>
+                </View>
+              ) : null}
               {game.release_year ? (
                 <View style={styles.metaChip}>
                   <Ionicons name="calendar-outline" size={13} color={colors.zinc400} />

@@ -18,10 +18,12 @@ export function GameListRow({ game, onPress, action, subtitle }: {
       <Image source={{ uri: gameCoverUrl(game.image_url) }} style={styles.cover} contentFit="cover" accessibilityLabel={`Capa de ${game.title}`} />
       <View style={styles.info}>
         <Text style={styles.title} numberOfLines={2}>{game.title}</Text>
-        <View style={styles.metaRow}>
-          <Ionicons name="time-outline" size={12} color={colors.zinc500} />
-          <Text style={styles.metaText}>{game.duration_hours} h</Text>
-        </View>
+        {game.duration_hours ? (
+          <View style={styles.metaRow}>
+            <Ionicons name="time-outline" size={12} color={colors.zinc500} />
+            <Text style={styles.metaText}>{game.duration_hours} h</Text>
+          </View>
+        ) : null}
         {subtitle}
       </View>
     </>

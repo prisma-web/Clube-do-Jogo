@@ -9,8 +9,8 @@ export interface AuthCallbackResult {
 }
 
 async function setupNativeUrlPolyfill() {
-  const { setupURLPolyfill } = await import('react-native-url-polyfill');
-  setupURLPolyfill();
+  const polyfill = await import('./url-polyfill');
+  polyfill.setupNativeUrlPolyfill();
 }
 
 class AuthCallbackError extends Error {}

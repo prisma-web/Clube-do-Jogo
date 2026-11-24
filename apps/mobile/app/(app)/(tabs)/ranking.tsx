@@ -164,6 +164,7 @@ function RankingContent() {
     backlog.mutate({ gameId: item.game.id, inBacklog: true });
   }
 
+  const actionError = vote.error ?? backlog.error;
   const showFilters = ranking.length > 0;
   const searchedEmpty = ranking.length > 0 && filteredRanking.length === 0;
 
@@ -217,11 +218,15 @@ function RankingContent() {
                 <View style={styles.info}>
                   <Text style={styles.title} numberOfLines={2}>{item.game.title}</Text>
                   <View style={styles.metaRow}>
-                    <Ionicons name="time-outline" size={11} color={colors.zinc500} />
-                    <Text style={styles.metaText}>{item.game.duration_hours} h</Text>
+                    {item.game.duration_hours ? (
+                      <>
+                        <Ionicons name="time-outline" size={11} color={colors.zinc500} />
+                        <Text style={styles.metaText}>{item.game.duration_hours} h</Text>
+                      </>
+                    ) : null}
                     {rankingView === 'recent' ? (
                       <>
-                        <Ionicons name="add-circle-outline" size={11} color={colors.zinc500} style={{ marginLeft: spacing.sm }} />
+                        <Ionicons name="add-circle-outline" size={11} color={colors.zinc500} style={item.game.duration_hours ? { marginLeft: spacing.sm } : undefined} />
                         <Text style={styles.metaText}>{formatShortDate(item.addedAt)}</Text>
                       </>
                     ) : null}
@@ -292,9 +297,6 @@ function RankingContent() {
               ) : undefined}
             />
 
-            {vote.isError ? <Text style={styles.formError}>{vote.error?.message}</Text> : null}
-            {backlog.isError ? <Text style={styles.formError}>{backlog.error?.message}</Text> : null}
-
             {showFilters ? (
               <>
                 <View style={styles.searchField}>
@@ -344,6 +346,21 @@ function RankingContent() {
           ) : null
         }
       />
+
+      {/* Fora da lista: quem vota num jogo lá embaixo não vê um erro preso ao cabeçalho. */}
+      {actionError ? (
+        <Pressable
+          onPress={() => { vote.reset(); backlog.reset(); }}
+          accessibilityRole="alert"
+          accessibilityLabel={`${actionError.message} Toque para dispensar.`}
+          style={styles.errorBanner}
+          testID="ranking-error"
+        >
+          <Ionicons name="alert-circle" size={18} color={colors.red300} />
+          <Text style={styles.errorBannerText}>{actionError.message}</Text>
+          <Ionicons name="close" size={16} color={colors.zinc400} />
+        </Pressable>
+      ) : null}
 
       <VoteReasonSheet
         key={reasonToken}
@@ -419,7 +436,21 @@ const useStyles = themedStyles(colors => ({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  formError: { color: colors.red300, fontSize: 11, fontWeight: '600', marginBottom: spacing.md },
+  errorBanner: {
+    position: 'absolute',
+    left: spacing.lg,
+    right: spacing.lg,
+    bottom: spacing.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    padding: spacing.md,
+    borderRadius: radii.md,
+    borderWidth: 1,
+    borderColor: colors.red400,
+    backgroundColor: colors.card,
+  },
+  errorBannerText: { flex: 1, color: colors.red300, fontSize: 12, fontWeight: '600', lineHeight: 17 },
   searchField: {
     flexDirection: 'row',
     alignItems: 'center',

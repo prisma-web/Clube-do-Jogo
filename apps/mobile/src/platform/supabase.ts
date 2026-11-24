@@ -1,6 +1,6 @@
-import { setupURLPolyfill } from 'react-native-url-polyfill';
+import { setupNativeUrlPolyfill } from './url-polyfill';
 
-setupURLPolyfill();
+setupNativeUrlPolyfill();
 
 import { AppState, type AppStateStatus } from 'react-native';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
