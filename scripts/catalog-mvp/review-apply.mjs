@@ -147,7 +147,9 @@ export async function applyReviewDecision(game, input, io) {
       // Proposed titles can be hypotheses from blocked search results. The live
       // oEmbed title still has to pass the game's identity/edition policy below.
       if (decision.status === "approved" && !exactReviewedTitle) throw Error("trailer: reviewed title changed or mismatched");
-      const score = trailerScore(data, game, { official: false });
+      // The reviewer vouched for this exact video; the title policy still bars fan videos,
+      // sequels and other editions (trailer-match.mjs, `reviewed`).
+      const score = trailerScore(data, game, { official: false, reviewed: true });
       if (!score) throw Error("trailer: game or edition identity mismatch");
       if (game.trailer_url) (game.provenance.trailerHistory ||= []).push({ ...game.provenance.trailer, url: game.trailer_url, replacedAt: report.at });
       game.trailer_url = url;

@@ -62,11 +62,33 @@ function presentation(text, official) {
   return 0;
 }
 
+/** "Uncharted 2: Among Thieves" → "Uncharted 2": the numbered short form reviewers' picks often use. */
+function shortName(name) {
+  const head = String(name).split(/:|\s[-\u2013\u2014]\s/)[0];
+  const tokens = words(head);
+  // Only a numbered head names one game; "The Legend of Zelda" names a whole series.
+  return head !== name && tokens.length >= 2 && tokens.some((word) => /^\d+$/.test(word)) ? head : null;
+}
+
 /**
  * Score > 0 when `videoTitle` presents the game. `names` are the title and aliases.
  * `year`, when the catalog title carries one ("God of War (2018)"), may follow the name.
+ * `reviewed`: a reviewer (person or model) already judged the identity of this exact video,
+ * so a named trailer ("Game – Rise, Tarnished | Launch Trailer") and the numbered short
+ * name are accepted too. Fan videos, sequels and other editions stay rejected.
  */
-export function trailerMatch(videoTitle, names, { year, releaseYear, official = false } = {}) {
+export function trailerMatch(videoTitle, names, { year, releaseYear, official = false, reviewed = false } = {}) {
+  if (reviewed) {
+    const strict = match(videoTitle, names, { year, releaseYear, official: true });
+    if (strict) return strict;
+    const short = names.map(shortName).filter(Boolean);
+    return Math.min(45, Math.max(
+      match(videoTitle, names, { year, releaseYear, official: true, named: true }),
+      short.length ? match(videoTitle, short, { year, releaseYear, official: true }) : 0));
+  }
+  return match(videoTitle, names, { year, releaseYear, official });
+}
+function match(videoTitle, names, { year, releaseYear, official = false, named = false } = {}) {
   // A year next to the name must be the game's own ("FIFA 2005" is not "FIFA").
   const ownYear = (word, separated) => YEAR.test(word) &&
     (releaseYear ? Math.abs(Number(word) - releaseYear) <= 1 : separated);
@@ -104,7 +126,7 @@ export function trailerMatch(videoTitle, names, { year, releaseYear, official = 
         if (rest[0].separated) {
           const end = rest.findIndex((t, i) => i > 0 && t.separated);
           const segment = rest.slice(0, end < 0 ? rest.length : end);
-          if (segment.some((t) => PRESENTATION.test(t.word))) best = Math.max(best, Math.min(type, 50));
+          if (named || segment.some((t) => PRESENTATION.test(t.word))) best = Math.max(best, Math.min(type, 50));
         }
       }
     }

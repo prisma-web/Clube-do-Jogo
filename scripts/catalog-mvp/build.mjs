@@ -794,6 +794,7 @@ try {
               await atomic(resolve(dir, "covers", g.id + ".webp"), bytes);
               g.image_url = `/api/local-catalog/${g.id}/cover`;
               g.provenance.cover = candidate;
+              delete g.provenance.coverFile; // optimize-media measured the replaced file
             },
           };
           const media = command === "apply-review"

@@ -109,6 +109,17 @@ export const RELEASE_YEAR_BASIS = {
   "earliest-publication":
     "Wikidata: data de publicação (P577) mais antiga, sem qualificador de pré-lançamento",
 };
+/**
+ * Records that the year was derived from release rows already on the record, and what the
+ * field held before. review.mjs uses it so the derivation does not invalidate media reviews.
+ * A full release is new evidence: it clears the marker.
+ */
+export function markDerivedYear(provenance, derived, previous, at = new Date().toISOString()) {
+  if (derived.basis === "earliest-publication")
+    provenance.releaseYearDerived = { year: derived.year, previous: previous ?? null, basis: derived.basis, at };
+  else delete provenance.releaseYearDerived;
+  return provenance;
+}
 export function readiness(game) {
   return game.image_url && game.description?.trim() && game.platforms?.length
     ? "ready"
@@ -237,7 +248,10 @@ export function metadataPatch(
           "Ano da ficha básica de 08/09; não deduzido de datas sem contexto",
     },
   };
-  if (year) patch.release_year = year;
+  if (year) {
+    patch.release_year = year;
+    if (year !== game.release_year) markDerivedYear(patch.provenance, derived, game.release_year, at);
+  }
   for (const [field, property] of [
     ["platforms", "P400"],
     ["genres", "P136"],

@@ -15,10 +15,19 @@ const digest = (data) => createHash("sha256").update(JSON.stringify(data)).diges
 
 /** `description` is the collected original synopsis (equal to the legacy field before the bilingual
  * migration), so approving or editing a pt-BR rewrite never makes a media review stale. */
+/**
+ * Year as the reviewer saw it. A year later derived from the release rows that were already
+ * part of the record (`provenance.releaseYearDerived`, written by the year policy) is not a
+ * content change: the media review of that game stays valid.
+ */
+export const reviewedYear = (game) => {
+  const derived = game.provenance?.releaseYearDerived;
+  return derived && derived.year === game.release_year ? derived.previous ?? null : game.release_year;
+};
 export function reviewSnapshot(game) {
   return {
     id: game.id, qid: game.qid, title: game.title, aliases: game.aliases || [],
-    platforms: game.platforms || [], releaseYear: game.release_year,
+    platforms: game.platforms || [], releaseYear: reviewedYear(game),
     description: sourceSynopsisText(game), cover: game.image_url || null,
     gallery: game.screenshot_urls || [], trailer: game.trailer_url || null,
     identityIssues: (game.issues || []).filter((issue) => /identity|edition|ambig|mismatch/i.test(String(issue))),

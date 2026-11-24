@@ -189,6 +189,7 @@ export function trailerScore(data, game, candidate = {}) {
     year,
     releaseYear: Number.isInteger(game.release_year) ? game.release_year : undefined,
     official: Boolean(candidate?.official),
+    reviewed: Boolean(candidate?.reviewed),
   });
   if (score) return score;
   // Narrow fallback: verified game page + known official Pokémon channel.

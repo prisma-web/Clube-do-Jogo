@@ -50,3 +50,17 @@ test("official pages may list a launch video without the word trailer", () => {
   ok("Return of the Obra Dinn - Available Now", ["Return of the Obra Dinn"], { official: true });
   no("Return of the Obra Dinn - Available Now", ["Return of the Obra Dinn"]);
 });
+
+test("a reviewed pick may be a named trailer or use the numbered short name", () => {
+  const reviewed = { reviewed: true };
+  no("ELDEN RING – Rise, Tarnished | Official Launch Trailer", ["Elden Ring"]);
+  ok("ELDEN RING – Rise, Tarnished | Official Launch Trailer", ["Elden Ring"], reviewed);
+  ok("UNCHARTED 2 - Cologne Trailer", ["Uncharted 2: Among Thieves"], reviewed);
+  ok("Return of the Obra Dinn - Available Now", ["Return of the Obra Dinn"], reviewed);
+  // Still not a longplay, an intro, a sequel or a remake.
+  no("Longplay of Metroid Prime [Old]", ["Metroid Prime"], reviewed);
+  no("Shenmue II Intro (Dreamcast)", ["Shenmue II"], reviewed);
+  no("Super Mario 64 - N64 Gameplay", ["Super Mario 64"], reviewed);
+  no("Final Fantasy VII Remake - Trailer", ["Final Fantasy VII"], reviewed);
+  no("The Legend of Zelda: The Wind Waker trailer", ["The Legend of Zelda: Ocarina of Time"], reviewed);
+});

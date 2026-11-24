@@ -185,3 +185,20 @@ test("invalid media candidate quarantines only its decision, never identity or s
   raw.decisions[1].gameId = "not-in-batch";
   assert.throws(() => normalizeResult(raw, [good, bad], execution, options), /stale_or_unknown/);
 });
+
+test("a year derived from rows already on the record keeps the media review valid", async () => {
+  const { reviewFingerprint: fingerprint } = await import("./review.mjs");
+  const { markDerivedYear } = await import("./policy.mjs");
+  const before = { id: "g", qid: "Q1", title: "Game", platforms: ["PC"], release_year: null, image_url: "/cover", provenance: {} };
+  const reviewed = fingerprint(before);
+  const after = structuredClone(before);
+  after.release_year = 1998;
+  markDerivedYear(after.provenance, { year: 1998, basis: "earliest-publication" }, null);
+  assert.equal(fingerprint(after), reviewed);
+  // A different year later (new evidence) or a full release is a real change.
+  assert.notEqual(fingerprint({ ...after, release_year: 1999 }), reviewed);
+  markDerivedYear(after.provenance, { year: 1998, basis: "full-release" }, null);
+  assert.notEqual(fingerprint(after), reviewed);
+  // Media changes still make the review stale.
+  assert.notEqual(fingerprint({ ...before, trailer_url: "https://www.youtube.com/watch?v=abcdefghijk" }), reviewed);
+});
