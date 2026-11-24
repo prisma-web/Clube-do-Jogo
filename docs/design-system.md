@@ -294,6 +294,46 @@ capa nítida é o botão "Ampliar capa" (abre só ela); a Galeria mostra só cap
   continua montado. Badges: `useNotificationBadges` (RPC `unread_notification_count()` + `user_notifications`;
   falha em silêncio se não existirem).
 
+## Celulares pequenos
+
+Largura mínima suportada: **360 px** (Android pequeno, 360×740). Referência do dia a dia: Galaxy A54,
+384×832, que com a barra de endereço do Chrome visível fica 384×760. Toda tela é conferida nessas três
+medidas (Playwright com toque e `isMobile`); abaixo de 360 px nada quebra (`min-width: 280px` no `html`),
+mas não é otimizado.
+
+- **Nada rola de lado.** A página nunca tem rolagem horizontal; filas que passam da largura são
+  `HorizontalScroller`.
+- **Texto antes de enfeite.** Numa linha, o nome é o que identifica: palavras no fim da linha ("Adicionar",
+  "Na lista") viram marca (+, ✓) e pílulas de estado descem para baixo do texto abaixo de 440 px (lista de
+  encontros); "nome + verbo" quebra como uma frase em vez de cortar o nome. Placeholders cabem inteiros em
+  360 px (o campo de busca vazio não reserva o espaço do botão de limpar).
+- **Grades de capas.** Cartões com título e linha de apoio (Explorar) ficam em 2 colunas no celular; com 3, o
+  título tinha ~70 px e quase todo nome saía cortado. Prateleiras (capa identifica, título de uma linha)
+  continuam com 3. O Explorar também tem a **vista em lista** (Grade/Lista ao lado das ordens; capa de 48 px,
+  título em duas linhas, a mesma roda e o "…"), preferência do aparelho em localStorage
+  (`hooks/use-explore-view.ts`, lida antes da primeira pintura); a grade é o padrão. As linhas têm altura
+  fixa, então o Voltar devolve a posição exata nas duas vistas.
+- **Camadas flutuantes ficam na tela.** `Menu`, `Popover` (e com eles `Select` e `DatePicker`) usam a colisão
+  do Radix: viram de lado, andam para dentro até 12 px da borda e, se nenhum lado tem altura para tudo, param
+  na altura disponível (`--radix-*-content-available-height`) e rolam por dentro. O calendário perde o
+  respiro entre semanas em telas com menos de 820 px de altura, para abrir inteiro numa sheet. A lista de
+  atalhos e a roda calculam a própria posição (ver Menus por segurar).
+- **Teclado na tela.** O Chrome no Android e o Safari só encolhem a *visual viewport*: uma camada
+  `fixed; bottom: 0` ficaria embaixo do teclado. `KeyboardInsetVariable` (no layout raiz,
+  `hooks/use-keyboard-inset.ts`) publica `--keyboard-inset` e `--visible-height` enquanto o teclado está
+  aberto; a `Sheet` sobe e encolhe por eles e o campo focado volta à vista. O compositor da conversa usa o
+  mesmo `useKeyboardInset()`; a tab bar some enquanto um campo tem foco. Não usamos
+  `interactive-widget=resizes-content` (iOS ignora, e redimensionar a página inteira faz o conteúdo
+  pular sob a sheet). Campos têm fonte ≥ 16 px (`text-body`), então focar nunca dá zoom.
+- **Unidades de viewport.** No fluxo da página (alturas mínimas, a mídia do topo da ficha do jogo) usa-se
+  `svh`: a barra de endereço que some ao rolar não muda a altura de nada e o conteúdo não pula. Camadas
+  fixas (sheets, diálogos, popovers) usam `dvh`, que acompanha a área visível.
+- **Toque não mexe no layout.** Não há encolhimento global no `:active`: no Android ele entra quando o dedo
+  encosta, inclusive para rolar, e linhas e cartões largos pareciam pular. Só controles compactos encolhem
+  (`press:`, com transição e o atraso de 100 ms do `:active`); linhas só realçam.
+- **Fundo travado.** Sheets e diálogos Radix travam a rolagem do fundo sem mudar a posição (conferido: abrir
+  e fechar não move a página).
+
 ## Rolagem horizontal
 
 Toda fila que rola de lado (chips, carrossel de imagens, faixas) usa `HorizontalScroller`; nada de
@@ -346,7 +386,7 @@ Molas Apple em CSS (`--spring-*`) e JS (`motionTokens` em `lib/motion.ts`), mesm
 | Sheet | sobe com `smooth`; sai com `fast` (mais rápido). Desktop: fade + escala 0,94 → 1. |
 | Alerta | zoom de 1,1 com `snappy`; sai com fade. |
 | Toast | `bouncy` ao entrar, `fast` ao sair. |
-| Pressão | só no toque o controle encolhe (`press:`); com mouse muda só o realce. |
+| Pressão | só no toque, e só controles compactos encolhem (`press:`); linhas e cartões largos só realçam; com mouse muda só o realce. |
 | Disclosure | altura + esmaecimento e chevron girando com `disclosure` (~300 ms, sem bounce). |
 | ♥ ligado | recompensa: mola com bounce 0,5 (a única acima do teto de 0,3, porque é comemoração, não transição) + anel e faíscas em ~500 ms. |
 | Reduce Motion | sistema ou preferência do app (`html[data-reduce-motion]`): tudo vira dissolve. |
