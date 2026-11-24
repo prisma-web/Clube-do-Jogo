@@ -55,6 +55,7 @@ import { AddToListSheet } from "@/components/game/add-to-list-sheet";
 import { ClubRelations } from "@/components/game/club-relations";
 import { YourSummary } from "@/components/game/your-summary";
 import { userErrorMessage } from "@/lib/user-errors";
+import { ImageViewer } from "@/components/image-viewer";
 import { GameSkeleton } from "./skeleton";
 
 /** One fact in the Informações card: the label above its value; `wide` takes the whole row. */
@@ -74,6 +75,37 @@ function AdminClubItem({ club, gameId }: { club: Club; gameId: string }) {
     <MenuItem icon={<Crown />} onSelect={() => dialog.show()}>
       {club.name}
     </MenuItem>
+  );
+}
+
+/**
+ * The sharp cover beside the title. With art, it is a button that opens the image viewer on the cover alone
+ * (`?modal=gallery&source=game-cover`, so Back closes it); the gallery below shows only screenshots.
+ */
+function ZoomableCover({ src, title, className, children }: { src: string | null | undefined; title: string; className: string; children: React.ReactNode }) {
+  const viewer = useUrlDialog("gallery", { source: "game-cover" });
+  if (!src || src === "/game-placeholder.svg") return <div className={className}>{children}</div>;
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => viewer.show()}
+        aria-label="Ampliar capa"
+        className={cn("block cursor-zoom-in text-left transition-transform duration-150 press:scale-[0.97]", className)}
+      >
+        {children}
+      </button>
+      <ImageViewer
+        title={`capa de ${title}`}
+        images={[src]}
+        open={viewer.open}
+        onOpenChange={(open) => {
+          if (!open) viewer.close();
+        }}
+        activeIndex={0}
+        onActiveIndexChange={() => {}}
+      />
+    </>
   );
 }
 
@@ -209,8 +241,9 @@ function GamePage() {
   if (!game || !diaryGame) return <EmptyState icon={<Gamepad2 />} title="Jogo não encontrado" />;
 
   const trailer = youtubeEmbedUrl(game.trailer_url);
+  // Screenshots only: the cover opens on its own from the poster beside the title.
   const galleryImages = Array.from(
-    new Set([game.image_url, ...(game.screenshot_urls || [])].filter((url): url is string => Boolean(url))),
+    new Set((game.screenshot_urls || []).filter((url): url is string => Boolean(url) && url !== game.image_url)),
   );
   const ratingValue =
     game.average_rating === null || game.average_rating === undefined
@@ -277,14 +310,18 @@ function GamePage() {
           capa, ações e seu resumo numa coluna à esquerda; título, sinopse e o resto à direita. */}
       <div className="relative mx-auto max-w-3xl min-[900px]:grid min-[900px]:max-w-5xl min-[900px]:grid-cols-[13.5rem_minmax(0,1fr)] min-[900px]:grid-rows-[auto_auto_auto_auto_1fr] min-[900px]:gap-x-10 min-[900px]:px-4 min-[900px]:[grid-template-areas:'poster_title'_'poster_main'_'actions_main'_'summary_main'_'._main']">
         <header className="relative -mt-16 flex items-end gap-4 sm:-mt-20 min-[900px]:contents">
-          <div className="w-[6.5rem] shrink-0 self-start overflow-hidden rounded-[calc(var(--r-card)-4px)] shadow-[0_10px_30px_rgb(0_0_0/0.45)] ring-1 ring-[rgb(255_255_255/0.08)] sm:w-32 min-[900px]:relative min-[900px]:-mt-32 min-[900px]:!w-full min-[900px]:[grid-area:poster]">
+          <ZoomableCover
+            src={game.image_url}
+            title={game.title}
+            className="w-[6.5rem] shrink-0 self-start overflow-hidden rounded-[calc(var(--r-card)-4px)] shadow-[0_10px_30px_rgb(0_0_0/0.45)] ring-1 ring-[rgb(255_255_255/0.08)] sm:w-32 min-[900px]:relative min-[900px]:-mt-32 min-[900px]:!w-full min-[900px]:[grid-area:poster]"
+          >
             <GameCover
               src={game.image_url ?? undefined}
               alt={`Capa de ${game.title}`}
               loading="eager"
               className="aspect-[2/3] w-full object-cover"
             />
-          </div>
+          </ZoomableCover>
           <div className="min-w-0 flex-1 pb-0.5 min-[900px]:self-end min-[900px]:pb-0 min-[900px]:[grid-area:title]">
             <h1 className="font-display text-title2 text-label [overflow-wrap:anywhere] sm:text-title1 min-[900px]:text-large-title">
               {game.title}
@@ -366,7 +403,7 @@ function GamePage() {
             )}
           </div>
 
-          {galleryImages.length > 1 && (
+          {galleryImages.length > 0 && (
             <section>
               <SectionHeader title="Galeria" />
               <div className="-mx-4 mt-2 sm:-mx-8 min-[900px]:-mx-10 min-[1400px]:-mx-14">

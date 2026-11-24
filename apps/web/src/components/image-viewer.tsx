@@ -545,9 +545,13 @@ function Viewer({ title, images, open, onOpenChange, activeIndex, onActiveIndexC
           <motion.div className="pointer-events-none absolute inset-0" style={{ opacity: backdrop }}>
            <div className={cn('absolute inset-0 transition-[opacity,visibility] duration-200', !chrome && 'invisible opacity-0')}>
             <div className="flex items-center justify-between gap-3 px-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
-              <p aria-live="polite" aria-atomic className="media-control rounded-full px-3 py-1.5 text-footnote font-medium tabular-nums">
-                {images.length > 1 ? `${index + 1} / ${images.length}` : <span className="sr-only">Imagem</span>}
-              </p>
+              {images.length > 1 ? (
+                <p aria-live="polite" aria-atomic className="media-control rounded-full px-3 py-1.5 text-footnote font-medium tabular-nums">
+                  {`${index + 1} / ${images.length}`}
+                </p>
+              ) : (
+                <span />
+              )}
               <Dialog.Close
                 data-viewer-control=""
                 aria-label="Fechar galeria"
