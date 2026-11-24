@@ -964,14 +964,13 @@ function ScopedNotesChat({ game, snapshotMonth }: NotesChatProps) {
                           }
                           onPointerDown={(event) => event.stopPropagation()}
                           onPointerUp={(event) => event.stopPropagation()}
-                          className="notes-image group relative block w-full cursor-zoom-in overflow-hidden"
+                          className="group relative block w-full cursor-zoom-in overflow-hidden"
                         >
                           <img
                             src={note.imageDataUrl}
                             alt="Abrir imagem anexada à anotação"
                             className="block aspect-video max-h-72 w-full object-cover transition duration-200 group-hover:scale-[1.02]"
                           />
-                          <span className="notes-image-overlay pointer-events-none absolute inset-0 transition" />
                         </button>
                       )}
                       {(note.body || !note.imageDataUrl) && (
