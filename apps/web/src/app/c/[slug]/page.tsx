@@ -319,22 +319,25 @@ export default function ClubHubPage() {
           <div className="flex flex-1 items-center gap-4 px-4 pb-4">
             {votesLoading ? (
               // The sentence depends on the ranking: until it arrives the space is kept (a skeleton after 300 ms).
-              <div aria-hidden className={cn("min-w-0 flex-1 space-y-2", !votesSkeleton && "invisible")}>
-                <Skeleton className="h-5 w-48 max-w-full" />
-                <Skeleton className="h-4 w-56 max-w-full" />
+              <div aria-hidden className={cn("min-w-0 flex-1", !votesSkeleton && "invisible")}>
+                <div className="text-headline">
+                  <Skeleton className="inline-block h-[0.8lh] w-44 max-w-full align-middle" />
+                </div>
+                <div className="mt-0.5 min-h-[2lh] text-subhead">
+                  <Skeleton className="inline-block h-[0.8lh] w-56 max-w-full align-middle" />
+                </div>
               </div>
             ) : (
               <div className="min-w-0 flex-1">
-                <p className="text-headline text-label">
+                {/* One line for the count and two reserved for the hint: the card keeps its height whatever the font or the answer. */}
+                <p className="truncate text-headline text-label">
                   {!month
                     ? "Abre com o primeiro ciclo"
                     : voteLimit === null || !ranking.data
-                      ? "Vote nos jogos que você jogaria"
-                      : used >= voteLimit
-                        ? "Você usou todos os seus votos"
-                        : `Você tem ${voteLimit - used} de ${voteLimit} ${voteLimit === 1 ? "voto" : "votos"}`}
+                      ? "Vote no próximo jogo"
+                      : `${Math.max(0, voteLimit - used)} de ${voteLimit} ${voteLimit === 1 ? "voto disponível" : "votos disponíveis"}`}
                 </p>
-                <p className="mt-0.5 text-subhead text-label-2">
+                <p className="mt-0.5 line-clamp-2 min-h-[2lh] text-subhead text-label-2">
                   {voteLimit !== null && ranking.data && used >= voteLimit
                     ? "Remova um “Jogaria” no ranking para trocar."
                     : "“Jogaria” vale +1, “Não jogaria” vale −1."}
