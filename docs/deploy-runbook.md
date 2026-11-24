@@ -124,6 +124,17 @@ Passos:
     `select policyname from pg_policies where policyname in ('favorites_read_profile',
     'logs_read_anon', 'lists_read_anon', 'list_items_read_anon', 'games_read_catalog_anon')` devolve as
     cinco. Aplique antes de publicar o web desta versão.
+  - `20261130070000_anonymous_catalog_limits.sql`: **limite do catálogo sem conta.** Tabela nova
+    `anonymous_request_limits` (RLS ligado, sem política nem grant) e a função
+    `consume_anonymous_request_limit(client_key, bucket_name)`, executável **só pelo service role**. O proxy
+    do web a chama, com `SUPABASE_SERVICE_ROLE_KEY`, para cada leitura do catálogo sem conta (Explorar, busca,
+    ficha do jogo): 60 por minuto por endereço (IPv4 ou rede /64 IPv6, guardado como HMAC-SHA256 com o
+    service role key como chave, nunca o IP) e 1200 por minuto para todos sem conta juntos. Aditiva, nenhum
+    dado alterado. Sem ela (ou sem `SUPABASE_SERVICE_ROLE_KEY` no ambiente), o catálogo sem conta responde
+    503 e quem tem conta não é afetado: aplique antes de publicar o web. Confira depois:
+    `select has_function_privilege('anon', 'public.consume_anonymous_request_limit(text, text)', 'execute')`
+    é `false`, e um `GET /api/discover?source=popular` sem cookie responde 200. Rotacionar o service role
+    key só zera os contadores. Os limites ficam no corpo da função (mudar = nova migração).
 - [ ] Leia cada migração pendente procurando `DROP`, `TRUNCATE`, `DELETE`, `ALTER ... TYPE` e
       `SET NOT NULL`. Todas foram escritas para ser aditivas e idempotentes, com backfill para o
       clube legado `00000000-0000-4000-8000-000000000001`, que recebe todos os dados anteriores ao
@@ -253,6 +264,9 @@ responder um número (≈ 0,4), não um erro.
 - [ ] Jogos personalizados: na votação de um clube de teste, buscar um nome que não existe, "Adicionar
       jogo personalizado ao clube" e votar nele; com uma conta fora do clube, `/jogos/<id>` mostra "Jogo
       não encontrado". Apague o jogo de teste (voto removido antes) pelo "⋯" da ficha.
+- [ ] Catálogo sem conta: numa janela anônima, `/jogos` mostra jogos, uma ficha abre com "Entrar para
+      registrar" (o link volta para a ficha depois de entrar) e `/clubes` mostra a tela de entrada. As capas
+      (`image_url`, servidas por `CATALOG_MEDIA_PUBLIC_URL` ou pela IGDB) carregam sem sessão.
 - [ ] `/api/health` responde, e os logs da Vercel não mostram erros 5xx.
 - [ ] Compare as contagens do passo 1.
 
