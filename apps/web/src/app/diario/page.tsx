@@ -1,2 +1,6 @@
-// Diário (Letterboxd de jogos): por enquanto mostra a biblioteca pessoal existente. O agente do diário substitui.
-export { default } from "../seus-jogos/page";
+import { DiaryScreen } from "@/components/diary/diary-screen";
+
+// Diário pessoal (docs/product-direction.md §6): Diário · Jogos · Listas · Favoritos.
+export default function DiaryPage() {
+  return <DiaryScreen />;
+}

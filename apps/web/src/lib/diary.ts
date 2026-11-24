@@ -197,6 +197,23 @@ export function dayParts(value: string): { day: string; weekday: string } {
   return { day: String(date.getDate()), weekday: weekdayFormat.format(date).replace(".", "") };
 }
 
+/** When something was posted, for a feed: "agora", "há 5 min", "há 3 h", "ontem", "há 4 dias", "12 de nov.". */
+export function formatAgo(value: string, now = new Date()): string {
+  const date = new Date(value);
+  const minutes = Math.floor((now.getTime() - date.getTime()) / 60_000);
+  if (minutes < 1) return "agora";
+  if (minutes < 60) return `há ${minutes} min`;
+  const days = Math.round(
+    (new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime() -
+      new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime()) /
+      86_400_000,
+  );
+  if (days === 0) return `há ${Math.floor(minutes / 60)} h`;
+  if (days === 1) return "ontem";
+  if (days < 7) return `há ${days} dias`;
+  return shortDayFormat.format(date);
+}
+
 export interface DiaryMonth {
   /** YYYY-MM */
   key: string;

@@ -19,7 +19,6 @@ import { Poster } from "@/components/ui/poster";
 import { Sheet } from "@/components/ui/sheet";
 import { Switch } from "@/components/ui/switch";
 import { TextField } from "@/components/ui/text-field";
-import { fetchUserPlatforms } from "@/lib/data";
 import {
   diaryErrorMessage,
   diaryKeys,
@@ -34,6 +33,7 @@ import {
 import { cn } from "@/lib/utils";
 import { GamePicker } from "./game-picker";
 import { VisibilityField } from "./parts";
+import { useMyPlatforms } from "./platforms-sheet";
 import { personal, useDiary } from "./scope";
 import { StarRatingInput } from "./stars";
 import { useDiaryActions } from "./use-diary-actions";
@@ -73,9 +73,7 @@ function LogForm({
     Boolean(userId) && !entry,
     { staleTime: 300_000, persist: true },
   );
-  const consoles = useStaleQuery(diaryKeys.platforms, () => fetchUserPlatforms(supabase, userId!, isDemo), Boolean(userId), {
-    staleTime: 300_000,
-  });
+  const consoles = useMyPlatforms();
 
   const [playedOn, setPlayedOn] = useState(entry?.played_on || todayISO());
   // Fields with a default that arrives later (current status, preferred visibility) stay "untouched"
@@ -266,7 +264,12 @@ export const LogGameSheet = personal(function LogGameSheet({
   const formId = useId();
   const [picked, setPicked] = useState<DiaryGame | null>(null);
   const [busy, setBusy] = useState(false);
-  const target = entry?.game || game || picked;
+  const current = entry?.game || game || picked || null;
+  // While the sheet animates out, keep showing what it had (the caller usually clears `entry` on close).
+  const [last, setLast] = useState({ target: current, entry: entry || null });
+  if (open && (last.target !== current || last.entry !== (entry || null))) setLast({ target: current, entry: entry || null });
+  const target = open ? current : last.target;
+  const shownEntry = open ? entry || null : last.entry;
 
   const change = (next: boolean) => {
     if (busy) return;
@@ -278,7 +281,7 @@ export const LogGameSheet = personal(function LogGameSheet({
     <Sheet
       open={open}
       onOpenChange={change}
-      title={entry ? "Editar registro" : target ? "Registrar" : "Registrar um jogo"}
+      title={shownEntry ? "Editar registro" : target ? "Registrar" : "Registrar um jogo"}
       trailing={
         target ? (
           <Button type="submit" form={formId} size="sm" loading={busy}>
@@ -289,11 +292,11 @@ export const LogGameSheet = personal(function LogGameSheet({
     >
       {target ? (
         <LogForm
-          key={entry?.id || target.id}
+          key={shownEntry?.id || target.id}
           formId={formId}
           game={target}
-          entry={entry}
-          onChangeGame={!entry && !game ? () => setPicked(null) : undefined}
+          entry={shownEntry}
+          onChangeGame={!shownEntry && !game ? () => setPicked(null) : undefined}
           onBusy={setBusy}
           onDone={(saved) => {
             setBusy(false);
