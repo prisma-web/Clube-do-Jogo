@@ -142,7 +142,9 @@ Os limites deste modo local e sua relação com os fluxos normais estão em
 <details><summary>Convenções compartilhadas</summary>
 
 - `GameCover` preserva a geometria do card e mostra artes horizontais inteiras
-  (`contain`, fundo sólido discreto), sem duplicar downloads ou aplicar blur.
+  (`contain`), com uma cópia decorativa ampliada, desfocada e escurecida atrás e
+  vinheta discreta; o logo da arte principal nunca é recortado. Entradas com 2–5
+  edições usam capas lado a lado, cortadas em diagonais e separadas por filetes.
   Retratos mantêm o enquadramento existente; imagens são lazy/async por padrão.
   Na ficha, ausência de trailer usa a capa inteira. Para retratos, uma duplicata decorativa
   ampliada com blur leve de 6 px e camada preta a 55% preenche as laterais, sem cortar a capa principal.
