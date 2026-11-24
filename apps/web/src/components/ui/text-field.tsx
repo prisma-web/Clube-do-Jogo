@@ -34,7 +34,7 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function T
           aria-describedby={describedBy}
           className={cn(
             "h-11 w-full rounded-field bg-fill-3 px-4 text-body text-label outline-none transition-shadow placeholder:text-label-3",
-            "focus-visible:shadow-[0_0_0_2px_var(--accent)] aria-invalid:shadow-[0_0_0_1.5px_var(--red)]",
+            "focus-visible:shadow-[inset_0_0_0_2px_var(--accent)] aria-invalid:shadow-[inset_0_0_0_1.5px_var(--red)]",
             trailing && "pr-11",
             className,
           )}

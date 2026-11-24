@@ -4,7 +4,10 @@ import { forwardRef } from "react";
 import { Search, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-/** Campo de busca iOS: lupa à esquerda, fundo em fill, botão de limpar quando há texto. */
+/**
+ * Campo de busca iOS: lupa à esquerda, fundo em fill, botão de limpar quando há texto. O anel de foco é desenhado por
+ * dentro (como no `TextField`): dentro de uma área que rola (uma sheet) um anel por fora era cortado.
+ */
 export const SearchField = forwardRef<
   HTMLInputElement,
   Omit<React.InputHTMLAttributes<HTMLInputElement>, "onChange" | "value"> & {
@@ -26,7 +29,7 @@ export const SearchField = forwardRef<
         value={value}
         onChange={(event) => onValueChange(event.target.value)}
         className={cn(
-          "h-11 w-full appearance-none rounded-field bg-fill-3 pl-10 pr-10 text-body text-label outline-none transition-shadow placeholder:text-label-3 focus-visible:shadow-[0_0_0_2px_var(--accent)] [&::-webkit-search-cancel-button]:hidden",
+          "h-11 w-full appearance-none rounded-field bg-fill-3 pl-10 pr-10 text-body text-label outline-none transition-shadow placeholder:text-label-3 focus-visible:shadow-[inset_0_0_0_2px_var(--accent)] [&::-webkit-search-cancel-button]:hidden",
           className,
         )}
         {...props}
