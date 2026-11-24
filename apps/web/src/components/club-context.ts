@@ -9,6 +9,10 @@ export interface Club {
   slug: string;
   role: "owner" | "admin" | "member";
   timezone?: string;
+  /** The placeholder art an admin picked (`club_settings.art`); see `clubArt` in lib/club-art.ts. */
+  art?: number | null;
+  /** When the club's photo last changed (`club_settings.picture_updated_at`); null = no photo. */
+  pictureVersion?: string | null;
 }
 const ClubContext = createContext<{
   clubId: string | null;

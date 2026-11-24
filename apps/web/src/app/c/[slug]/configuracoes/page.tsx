@@ -6,6 +6,7 @@ import { useApp } from "@/components/app-provider";
 import { createClient } from "@/lib/supabase/client";
 import { themes } from "@/lib/themes";
 import { ArchiveClub } from "@/components/club-operations";
+import { ClubPictureSettings } from "@/components/club/club-picture-settings";
 import { Button } from "@/components/ui/button";
 import { Notice, RowNumber, RowSelect, Stepper } from "@/components/ui/form";
 import { ListRow, ListSection } from "@/components/ui/list";
@@ -167,6 +168,8 @@ export default function ClubSettings() {
 
       {loadFailed && <Notice tone="error">Não foi possível carregar as configurações do clube.</Notice>}
       {!admin && <Notice tone="info">Só administradores alteram as configurações do clube.</Notice>}
+
+      {admin && <ClubPictureSettings club={club} />}
 
       <ListSection
         title="Votação"

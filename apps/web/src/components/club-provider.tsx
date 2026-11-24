@@ -6,13 +6,14 @@ import { subscribeChannel } from "@/lib/realtime";
 import { ClubContext, type Club } from "./club-context";
 export { useClub, type Club } from "./club-context";
 
+type ClubSettingsRow = { timezone?: string; art?: number | null; picture_updated_at?: string | null };
 type MembershipRow = {
   role: Club["role"];
   clubs: {
     id: string;
     name: string;
     slug: string;
-    club_settings?: { timezone?: string } | { timezone?: string }[] | null;
+    club_settings?: ClubSettingsRow | ClubSettingsRow[] | null;
   } | null;
 };
 
@@ -21,15 +22,15 @@ function toClubs(rows: MembershipRow[]): Club[] {
     .filter((row) => row.clubs)
     .map((row) => {
       const settings = row.clubs!.club_settings;
-      const timezone = Array.isArray(settings)
-        ? settings[0]?.timezone
-        : settings?.timezone;
+      const own = Array.isArray(settings) ? settings[0] : settings;
       return {
         id: row.clubs!.id,
         name: row.clubs!.name,
         slug: row.clubs!.slug,
         role: row.role,
-        timezone,
+        timezone: own?.timezone,
+        art: own?.art ?? null,
+        pictureVersion: own?.picture_updated_at ?? null,
       };
     })
     .sort((left, right) => left.name.localeCompare(right.name, "pt-BR"));
@@ -122,10 +123,10 @@ export function ClubProvider({ children }: { children: React.ReactNode }) {
     const supabase = createClient();
     const load = async () => {
       try {
-        // Memberships, clubs and each club's timezone in one request.
+        // Memberships, clubs and each club's timezone, art and picture version in one request.
         const { data, error } = await supabase
           .from("club_memberships")
-          .select("role,clubs(id,name,slug,club_settings(timezone))")
+          .select("role,clubs(id,name,slug,club_settings(timezone,art,picture_updated_at))")
           .eq("user_id", sessionAccountId)
           .eq("status", "active");
         if (error) throw error;

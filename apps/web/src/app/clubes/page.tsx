@@ -1,36 +1,30 @@
 "use client";
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ChevronRight, CloudOff, KeyRound, Plus, Settings2 } from "lucide-react";
-import Link from "@/components/app-link";
-import { useClub, type Club } from "@/components/club-provider";
-import { ClubMark } from "@/components/club-switcher";
+import { CloudOff, KeyRound, Plus } from "lucide-react";
+import { useApp } from "@/components/app-provider";
+import { useClub } from "@/components/club-provider";
 import { CreateClubSheet, JoinClubSheet } from "@/components/club/club-sheets";
-import { clubHomeHref } from "@/lib/sections";
+import {
+  ClubShowcaseCard,
+  ClubShowcaseSkeleton,
+  type ClubCardSummary,
+} from "@/components/club/club-showcase-card";
+import { useStaleQuery } from "@/hooks/use-stale-query";
+import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ListRow, ListSection } from "@/components/ui/list";
 import { Page, PageHeader } from "@/components/ui/page";
-import { DelayedSkeleton, Skeleton } from "@/components/ui/skeleton";
+import { DelayedSkeleton } from "@/components/ui/skeleton";
 
-const roleLabel: Record<Club["role"], string> = {
-  owner: "Dono",
-  admin: "Administrador",
-  member: "Membro",
-};
+const CLUB_CARDS_KEY = "club-cards";
 
 function ClubListSkeleton() {
   return (
-    <div className="card divide-y divide-separator overflow-hidden" aria-label="Carregando clubes">
-      {[0, 1].map((index) => (
-        <div key={index} className="flex h-[3.75rem] items-center gap-3 px-4">
-          <Skeleton className="size-9 rounded-[30%]" />
-          <div className="flex-1 space-y-2">
-            <Skeleton className="h-4 w-1/2" />
-            <Skeleton className="h-3 w-1/4" />
-          </div>
-        </div>
-      ))}
+    <div className="grid gap-4 min-[900px]:grid-cols-2" aria-label="Carregando clubes">
+      <ClubShowcaseSkeleton />
+      <ClubShowcaseSkeleton />
     </div>
   );
 }
@@ -46,6 +40,20 @@ export default function ClubsRoute() {
 
 function ClubsPage() {
   const { clubs, refresh, error: loadError, loading } = useClub();
+  const { isDemo } = useApp();
+  // Member count, the cycle's game and progress of every club in one request.
+  const cards = useStaleQuery<ClubCardSummary[]>(
+    `${CLUB_CARDS_KEY}:${clubs.map((club) => club.id).join(",")}`,
+    async () => {
+      if (isDemo) return [];
+      const { data, error } = await createClient().rpc("my_club_cards");
+      if (error) throw error;
+      return (data || []) as ClubCardSummary[];
+    },
+    clubs.length > 0,
+    { persist: true, keepPrevious: true },
+  );
+  const summaries = new Map((cards.data || []).map((card) => [card.club_id, card]));
   const router = useRouter();
   const wantsCode = useSearchParams().get("entrar") === "codigo";
   // "Entrar com código" (links antigos com ?entrar=codigo) já abre a folha.
@@ -58,7 +66,7 @@ function ClubsPage() {
   }
 
   return (
-    <Page width="sm">
+    <Page width="lg">
       <PageHeader title="Clubes" />
 
       <section aria-label="Seus clubes" className="min-h-[7.5rem]">
@@ -76,33 +84,19 @@ function ClubsPage() {
         ) : (
           <DelayedSkeleton loading={loading} fallback={<ClubListSkeleton />}>
             {clubs.length ? (
-              <div className="card overflow-hidden">
-                <ul className="divide-y divide-separator">
-                  {clubs.map((club) => (
-                    <li key={club.id} className="flex min-h-[3.75rem] items-center">
-                      <Link
-                        href={clubHomeHref(club.slug)}
-                        className="flex min-h-[3.75rem] min-w-0 flex-1 items-center gap-3 pl-4 pr-2 transition-colors hover:bg-fill-4 active:bg-fill-3"
-                      >
-                        <ClubMark club={club} />
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate text-body text-label">{club.name}</span>
-                          <span className="block text-subhead text-label-2">{roleLabel[club.role]}</span>
-                        </span>
-                        <ChevronRight aria-hidden className="size-4 shrink-0 text-label-4" />
-                      </Link>
-                      <Link
-                        href={`/c/${club.slug}/configuracoes`}
-                        aria-label={`Gerenciar ${club.name}`}
-                        title="Gerenciar clube"
-                        className="mr-1.5 grid size-11 shrink-0 place-items-center text-label-2 transition-colors hover:text-label"
-                      >
-                        <Settings2 aria-hidden className="size-5" />
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </div>
+              <ul className="grid gap-4 min-[900px]:grid-cols-2">
+                {clubs.map((club) => (
+                  <li key={club.id}>
+                    <ClubShowcaseCard
+                      club={club}
+                      summary={
+                        // Unknown (demo mode, a failed request, a club joined a moment ago): the banner only.
+                        summaries.get(club.id) || (cards.data || cards.error ? null : undefined)
+                      }
+                    />
+                  </li>
+                ))}
+              </ul>
             ) : (
               <div className="card px-4 py-5">
                 <p className="text-headline text-label">Você ainda não está em um clube</p>
@@ -116,7 +110,8 @@ function ClubsPage() {
         )}
       </section>
 
-      <ListSection>
+      {/* On desktop the actions line up with the first column of cards. */}
+      <ListSection className="min-[900px]:max-w-[calc(50%-0.5rem)]">
         <ListRow
           leading={<KeyRound aria-hidden className="size-5" />}
           title="Entrar com código"

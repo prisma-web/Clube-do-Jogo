@@ -7,7 +7,6 @@ const MAX_SOURCE_IMAGE_BYTES = 25_000_000;
 export const MAX_IMAGE_DATA_URL_LENGTH = 1_400_000;
 // GIFs are stored as they are (re-encoding would drop the animation): base64 adds a third.
 const MAX_GIF_BYTES = 1_000_000;
-const IMAGE_MAX_SIDE = 1600;
 const IMAGE_ENCODINGS: Array<[side: number, quality: number]> = [
   [1600, 0.82],
   [1600, 0.7],
@@ -41,6 +40,20 @@ function readAsDataUrl(file: Blob) {
  */
 export async function prepareNoteImage(file: File): Promise<string> {
   if (file.type === "image/gif") return readAsDataUrl(file);
+  return encodeImage(file, MAX_IMAGE_DATA_URL_LENGTH, IMAGE_ENCODINGS);
+}
+
+/**
+ * Re-encodes an image as a data URL of at most `maxLength` characters when it can: the original
+ * when it already fits (and is no larger than the first encoding's side), else WebP (JPEG where the
+ * browser cannot encode WebP) at each `[longest side, quality]` step until one fits. Returns the
+ * smallest attempt, which the caller checks against its own limit. Also used for club pictures.
+ */
+export async function encodeImage(
+  file: File,
+  maxLength: number,
+  encodings: ReadonlyArray<[side: number, quality: number]>,
+): Promise<string> {
   let bitmap: ImageBitmap;
   try {
     bitmap = await createImageBitmap(file);
@@ -50,11 +63,11 @@ export async function prepareNoteImage(file: File): Promise<string> {
   }
   try {
     const original =
-      file.size * 1.4 < MAX_IMAGE_DATA_URL_LENGTH && Math.max(bitmap.width, bitmap.height) <= IMAGE_MAX_SIDE
+      file.size * 1.4 < maxLength && Math.max(bitmap.width, bitmap.height) <= encodings[0][0]
         ? await readAsDataUrl(file)
         : null;
     let smallest = original;
-    for (const [side, quality] of IMAGE_ENCODINGS) {
+    for (const [side, quality] of encodings) {
       const scale = Math.min(1, side / Math.max(bitmap.width, bitmap.height));
       const width = Math.max(1, Math.round(bitmap.width * scale));
       const height = Math.max(1, Math.round(bitmap.height * scale));
@@ -73,7 +86,7 @@ export async function prepareNoteImage(file: File): Promise<string> {
         encoded = canvas.toDataURL("image/jpeg", quality);
       }
       if (!smallest || encoded.length < smallest.length) smallest = encoded;
-      if (smallest.length <= MAX_IMAGE_DATA_URL_LENGTH) break;
+      if (smallest.length <= maxLength) break;
     }
     return smallest || readAsDataUrl(file);
   } finally {
