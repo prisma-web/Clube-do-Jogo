@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
   ActivityIndicator,
   Animated,
@@ -18,6 +18,7 @@ import { useRanking, useVote } from '@/state/queries';
 import { radii, spacing, themedStyles, typography, useThemeColors } from '@/theme';
 import { createMobileApiTransport, getMobileSupabaseClient } from '@/platform';
 import { shiftMonth } from '@/lib/format';
+import { isProductUpdateBusy, subscribeProductUpdateBusy } from '@/features/product-updates';
 import { recentVotingItems } from './voting-deck';
 
 const swipeThreshold = 88;
@@ -40,7 +41,8 @@ export function VotingDeckGate() {
     [dismissedGameIds, ranking.data],
   );
   const card = cards[0];
-  const visible = !closed && !isHistorical && ranking.isSuccess && Boolean(card);
+  const productUpdateOpen = useSyncExternalStore(subscribeProductUpdateBusy, isProductUpdateBusy, isProductUpdateBusy);
+  const visible = !closed && !productUpdateOpen && !isHistorical && ranking.isSuccess && Boolean(card);
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', state => {

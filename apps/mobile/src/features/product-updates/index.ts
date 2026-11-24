@@ -1,2 +1,2 @@
 export { ProductUpdateGate } from './ProductUpdateGate';
-export { requestProductUpdateReopen } from './product-update-bus';
+export { isProductUpdateBusy, requestProductUpdateReopen, subscribeProductUpdateBusy } from './product-update-bus';
