@@ -92,8 +92,9 @@ test("two clubs, invitation through login and personal backlog without IGDB", as
     .eq("slug", slugs[0])
     .single();
   await page.goto(`/c/${slugs[0]}/jogos/${game.id}`);
+  await page.getByRole("button", { name: "Mais ações", exact: true }).click();
   await page
-    .getByRole("button", { name: "Gerenciar jogo do clube", exact: true })
+    .getByRole("menuitem", { name: "Gerenciar jogo do clube", exact: true })
     .click();
   await page.getByRole("button", { name: /Definir jogo do ciclo/ }).click();
   await page.getByRole("button", { name: "Confirmar", exact: true }).click();

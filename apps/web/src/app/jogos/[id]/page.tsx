@@ -8,7 +8,10 @@ import dynamic from "next/dynamic";
 import { useParams, useSearchParams } from "next/navigation";
 import {
   CheckCircle2,
+  ChevronLeft,
   CloudOff,
+  Crown,
+  Ellipsis,
   Gamepad2,
   Heart,
   NotebookPen,
@@ -27,13 +30,15 @@ import { GameGallery } from "@/components/game-gallery";
 import { GameMugshots } from "@/components/game-mugshots";
 import { GameCover } from "@/components/game-cover";
 import { RatingDisplay } from "@/components/rating-slider";
-import { FloatingTrailer } from "@/components/floating-trailer";
+import { GameHero, overMediaButton } from "@/components/game-hero";
 import { ClubGameAdminDialog } from "@/components/club-game-admin-dialog";
 import { PreferenceParticipantsDialog } from "@/components/preference-participants-dialog";
 import { VoteReasonDialog } from "@/components/vote-reason-dialog";
 import { Button, IconButton } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
-import { BackLink, SectionHeader } from "@/components/ui/page";
+import { SectionHeader, useAppBack } from "@/components/ui/page";
+import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
+import { useUrlDialog } from "@/hooks/use-url-state";
 import { Segmented } from "@/components/ui/segmented";
 import { DelayedSkeleton, Skeleton } from "@/components/ui/skeleton";
 import { useQuietOptimistic } from "@/components/ui/optimistic";
@@ -88,6 +93,12 @@ const tabs = [
   { value: "notes", label: "Anotações" },
 ] as const;
 
+/** Rótulos do Wikidata vêm como "jogo eletrônico de ação-aventura": fica só o gênero. */
+function genreLabel(genre: string) {
+  const label = genre.replace(/^jogos? eletr[oô]nicos? (?:de |do |da )?/i, "").trim() || genre;
+  return label.charAt(0).toUpperCase() + label.slice(1);
+}
+
 export default function GamePage() {
   const params = useParams<{ id: string }>();
   const searchParams = useSearchParams();
@@ -101,7 +112,10 @@ export default function GamePage() {
     isHistorical,
     activeCycle,
     clubRevision,
+    isAdmin,
   } = useApp();
+  const goBack = useAppBack("/jogos");
+  const clubGameDialog = useUrlDialog("club-game", { item: params.id });
   const toast = useToast();
   const optimistic = useQuietOptimistic();
   const diary = useDiaryActions();
@@ -468,108 +482,32 @@ export default function GamePage() {
   // Enquanto meus dados do jogo não chegam, as ações reservam o espaço: nada de "Adicionar" virar "Em Meus Jogos".
   const peopleReady = peopleQuery.data !== undefined || peopleQuery.status === "error";
 
+  const information: Array<{ label: string; value: React.ReactNode }> = [];
+  if (game.release_year) information.push({ label: "Lançamento", value: <span className="tabular">{game.release_year}</span> });
+  if (game.duration_hours)
+    information.push({ label: "Duração", value: <span className="tabular">cerca de {game.duration_hours} h</span> });
+  if (game.genres?.length) information.push({ label: game.genres.length === 1 ? "Gênero" : "Gêneros", value: game.genres.map(genreLabel).join(", ") });
+  if (orderedPlatforms.length)
+    information.push({
+      label: orderedPlatforms.length === 1 ? "Plataforma" : "Plataformas",
+      value: (
+        <ul className="flex flex-col items-end gap-1">
+          {orderedPlatforms.map((platform) => {
+            const owned = ownedPlatformIds.has(platform.platformId);
+            return (
+              <li key={platform.name} className={cn("inline-flex items-center gap-1.5", owned && "tone-positive tone-text font-medium")}>
+                {owned && <CheckCircle2 aria-hidden className="size-4 shrink-0" />}
+                {platform.name}
+                {owned && <span className="sr-only"> (você tem)</span>}
+              </li>
+            );
+          })}
+        </ul>
+      ),
+    });
+
   const overviewContent = (
     <div className="space-y-8">
-      {!isPreview && clubId && (
-        <section className="card p-4">
-          <DelayedSkeleton loading={!peopleReady} fallback={<Skeleton className="h-[6.25rem] w-full coarse:h-[6.5rem]" />}>
-            <div className="flex items-baseline justify-between gap-3">
-              <h2 className="text-subhead text-label-2">Na votação do clube</h2>
-              <PreferenceParticipantsDialog profiles={people.choiceProfiles}>
-                {(openAt) => (
-                  <button
-                    type="button"
-                    onClick={() => openAt(choiceCounts.would_play ? "would_play" : "would_not_play")}
-                    className="hit text-subhead font-medium text-accent-text"
-                  >
-                    Ver quem votou
-                  </button>
-                )}
-              </PreferenceParticipantsDialog>
-            </div>
-            <p className="tabular mt-0.5 text-title1 text-label">
-              {totalPoints.toFixed(ACTIVE_RANKING_FORMULA === "legacy" ? 1 : 0)}
-              <span className="ml-1.5 text-subhead font-normal text-label-2">
-                {Math.abs(totalPoints) === 1 ? "ponto" : "pontos"}
-              </span>
-            </p>
-            <div className="mt-3 grid grid-cols-2 gap-2">
-              {preferenceOptions.map((option) => {
-                const active = people.myChoice === option.value;
-                const count = choiceCounts[option.value];
-                return (
-                  <button
-                    key={option.value}
-                    type="button"
-                    disabled={!canVote}
-                    title={canVote ? undefined : "A votação deste ciclo não está aberta."}
-                    aria-pressed={active}
-                    aria-label={`${option.label}: ${count} ${count === 1 ? "voto" : "votos"}`}
-                    onClick={() =>
-                      option.value === "would_not_play" && !active
-                        ? setReasonOpen(true)
-                        : void setPreference(active ? null : option.value)
-                    }
-                    className={cn(
-                      "flex h-10 min-w-0 items-center justify-center gap-1.5 rounded-full px-3 text-subhead transition-colors duration-150 press:scale-[0.97] disabled:pointer-events-none coarse:h-11",
-                      option.tone,
-                      active ? "tone-soft tone-text font-semibold" : "bg-fill-3 text-label-2 hover:bg-fill-2 hover:text-label",
-                    )}
-                  >
-                    <option.Icon aria-hidden className="size-4 shrink-0" />
-                    <span className="truncate">{option.label}</span>
-                    <span className="tabular opacity-80">{count}</span>
-                  </button>
-                );
-              })}
-            </div>
-            {!canVote && (
-              <p className="mt-2 text-footnote text-label-2">A votação deste ciclo não está aberta.</p>
-            )}
-          </DelayedSkeleton>
-        </section>
-      )}
-
-      {(game.genres?.length || orderedPlatforms.length > 0) && (
-        <section className="grid gap-6 sm:grid-cols-2">
-          {game.genres?.length ? (
-            <div>
-              <SectionHeader title="Gêneros" />
-              <ul className="mt-2 flex flex-wrap gap-2">
-                {game.genres.map((genre) => (
-                  <li key={genre} className="rounded-full bg-fill-3 px-3 py-1.5 text-subhead text-label-2">
-                    {genre}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
-          {orderedPlatforms.length ? (
-            <div>
-              <SectionHeader title="Plataformas" />
-              <ul className="mt-2 flex flex-wrap gap-2">
-                {orderedPlatforms.map((platform) => {
-                  const owned = ownedPlatformIds.has(platform.platformId);
-                  return (
-                    <li
-                      key={platform.name}
-                      className={cn(
-                        "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-subhead",
-                        owned ? "tone-positive tone-soft tone-text font-medium" : "bg-fill-3 text-label-2",
-                      )}
-                    >
-                      {owned && <CheckCircle2 aria-hidden className="size-4 shrink-0" />}
-                      {platform.name}
-                      {owned && <span className="sr-only"> (você tem)</span>}
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          ) : null}
-        </section>
-      )}
-
       {galleryImages.length > 1 && (
         <section>
           <SectionHeader title="Galeria" />
@@ -581,152 +519,230 @@ export default function GamePage() {
 
       {!isPreview && <GameMugshots gameId={game.id} title={game.title} />}
 
-      {!!game.catalog_credits?.length && (
-        <p className="flex flex-wrap gap-x-4 gap-y-1 text-footnote text-label-2">
-          {game.catalog_credits.map((credit) => (
-            <span key={credit.field}>
-              {credit.field}:{" "}
-              <a href={credit.url} target="_blank" rel="noreferrer" className="underline underline-offset-2">
-                {credit.label}
-              </a>
-              {credit.license && (
-                <>
-                  {" "}
-                  · colaboradores da Wikipédia,{" "}
-                  <a
-                    href="https://creativecommons.org/licenses/by-sa/4.0/"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="underline underline-offset-2"
-                  >
-                    {credit.license}
+      {information.length > 0 && (
+        <section>
+          <SectionHeader title="Informações" />
+          <dl className="card mt-2 divide-y divide-separator overflow-hidden">
+            {information.map((row) => (
+              <div key={row.label} className="flex min-h-11 items-start justify-between gap-6 px-4 py-2.5">
+                <dt className="shrink-0 text-body text-label-2">{row.label}</dt>
+                <dd className="min-w-0 text-right text-body text-label [overflow-wrap:anywhere]">{row.value}</dd>
+              </div>
+            ))}
+          </dl>
+          {!!game.catalog_credits?.length && (
+            <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 px-4 text-footnote text-label-3">
+              {game.catalog_credits.map((credit) => (
+                <span key={credit.field}>
+                  {credit.field}:{" "}
+                  <a href={credit.url} target="_blank" rel="noreferrer" className="underline underline-offset-2">
+                    {credit.label}
                   </a>
-                </>
-              )}
-            </span>
-          ))}
-        </p>
+                  {credit.license && (
+                    <>
+                      {" "}
+                      · colaboradores da Wikipédia,{" "}
+                      <a
+                        href="https://creativecommons.org/licenses/by-sa/4.0/"
+                        target="_blank"
+                        rel="noreferrer"
+                        className="underline underline-offset-2"
+                      >
+                        {credit.license}
+                      </a>
+                    </>
+                  )}
+                </span>
+              ))}
+            </p>
+          )}
+        </section>
       )}
     </div>
   );
 
+  const clubVote = !isPreview && clubId && (
+    <section className="card p-4">
+      <DelayedSkeleton loading={!peopleReady} fallback={<Skeleton className="h-[6.25rem] w-full coarse:h-[6.5rem]" />}>
+        <div className="flex items-baseline justify-between gap-3">
+          <h2 className="text-subhead text-label-2">Na votação do clube</h2>
+          <PreferenceParticipantsDialog profiles={people.choiceProfiles}>
+            {(openAt) => (
+              <button
+                type="button"
+                onClick={() => openAt(choiceCounts.would_play ? "would_play" : "would_not_play")}
+                className="hit text-subhead font-medium text-accent-text"
+              >
+                Ver quem votou
+              </button>
+            )}
+          </PreferenceParticipantsDialog>
+        </div>
+        <p className="tabular mt-0.5 text-title1 text-label">
+          {totalPoints.toFixed(ACTIVE_RANKING_FORMULA === "legacy" ? 1 : 0)}
+          <span className="ml-1.5 text-subhead font-normal text-label-2">
+            {Math.abs(totalPoints) === 1 ? "ponto" : "pontos"}
+          </span>
+        </p>
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          {preferenceOptions.map((option) => {
+            const active = people.myChoice === option.value;
+            const count = choiceCounts[option.value];
+            return (
+              <button
+                key={option.value}
+                type="button"
+                disabled={!canVote}
+                title={canVote ? undefined : "A votação deste ciclo não está aberta."}
+                aria-pressed={active}
+                aria-label={`${option.label}: ${count} ${count === 1 ? "voto" : "votos"}`}
+                onClick={() =>
+                  option.value === "would_not_play" && !active
+                    ? setReasonOpen(true)
+                    : void setPreference(active ? null : option.value)
+                }
+                className={cn(
+                  "flex h-11 min-w-0 items-center justify-center gap-1.5 rounded-full px-3 text-subhead transition-colors duration-150 press:scale-[0.97] disabled:pointer-events-none",
+                  option.tone,
+                  active ? "tone-soft tone-text font-semibold" : "bg-fill-3 text-label-2 hover:bg-fill-2 hover:text-label",
+                )}
+              >
+                <option.Icon aria-hidden className="size-4 shrink-0" />
+                <span className="truncate">{option.label}</span>
+                <span className="tabular opacity-80">{count}</span>
+              </button>
+            );
+          })}
+        </div>
+        {!canVote && <p className="mt-2 text-footnote text-label-2">A votação deste ciclo não está aberta.</p>}
+      </DelayedSkeleton>
+    </section>
+  );
+
   return (
     <div className="game-detail-page">
-      {/* Mídia no topo, de borda a borda no celular: trailer ou a capa inteira sobre uma cópia desfocada. */}
-      <div className="-mx-4 -mt-3 overflow-hidden bg-[rgb(0_0_0)] sm:-mx-8 min-[900px]:mx-0 min-[900px]:mt-0 min-[900px]:rounded-card">
-        <div className="mx-auto max-h-[38dvh] max-w-4xl min-[900px]:max-h-[52dvh]">
-          {trailer ? (
-            <FloatingTrailer src={trailer} title={`Trailer de ${game.title}`} />
-          ) : (
-            <div className="relative isolate aspect-video max-h-[38dvh] w-full overflow-hidden min-[900px]:max-h-[52dvh]">
-              {game.image_url ? (
-                <div aria-hidden="true" className="pointer-events-none absolute -inset-[10%]">
-                  <img
-                    key={game.image_url}
-                    src={game.image_url}
-                    alt=""
-                    decoding="async"
-                    className="size-full object-cover blur-[6px]"
-                    onError={(event) => {
-                      event.currentTarget.style.visibility = "hidden";
-                    }}
-                  />
-                </div>
-              ) : null}
-              <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[rgb(0_0_0/0.55)]" />
-              <GameCover
-                src={game.image_url ?? undefined}
-                alt={`Capa de ${game.title}`}
-                loading="eager"
-                className="relative size-full object-contain"
-              />
+      <GameHero
+        title={game.title}
+        cover={game.image_url}
+        backdrop={screenshots[0]}
+        trailer={trailer}
+        overlay={
+          <>
+            <button type="button" aria-label="Voltar" onClick={goBack} className={overMediaButton}>
+              <ChevronLeft aria-hidden strokeWidth={2.4} />
+            </button>
+            <div className="flex gap-2">
+              <button type="button" aria-label="Compartilhar jogo" onClick={() => void shareGame()} className={overMediaButton}>
+                <Share2 aria-hidden />
+              </button>
+              {!isPreview && isAdmin && (
+                <Menu>
+                  <MenuTrigger asChild>
+                    <button type="button" aria-label="Mais ações" className={overMediaButton}>
+                      <Ellipsis aria-hidden />
+                    </button>
+                  </MenuTrigger>
+                  <MenuContent>
+                    <MenuItem icon={<Crown />} onSelect={() => clubGameDialog.show()}>
+                      Gerenciar jogo do clube
+                    </MenuItem>
+                  </MenuContent>
+                </Menu>
+              )}
             </div>
-          )}
-        </div>
-      </div>
+          </>
+        }
+      />
 
-      <div className="mx-auto mt-2 max-w-3xl space-y-6">
-        <header>
-          <BackLink fallbackHref="/jogos" />
-          <div className="flex items-start justify-between gap-3">
-            <h1 className="font-display min-w-0 text-title1 text-label [overflow-wrap:anywhere] sm:text-large-title">
+      <div className="relative mx-auto max-w-3xl">
+        <header className="relative -mt-16 flex items-end gap-4 sm:-mt-20 min-[900px]:-mt-28 min-[900px]:gap-6">
+          <div className="w-[6.5rem] shrink-0 overflow-hidden rounded-[calc(var(--r-card)-4px)] shadow-[0_10px_30px_rgb(0_0_0/0.45)] ring-1 ring-[rgb(255_255_255/0.08)] sm:w-32 min-[900px]:w-44">
+            <GameCover
+              src={game.image_url ?? undefined}
+              alt={`Capa de ${game.title}`}
+              loading="eager"
+              className="aspect-[2/3] w-full object-cover"
+            />
+          </div>
+          <div className="min-w-0 flex-1 pb-0.5">
+            <h1 className="font-display text-title2 text-label [overflow-wrap:anywhere] sm:text-title1 min-[900px]:text-large-title">
               {game.title}
             </h1>
-            <div className="flex shrink-0 gap-2">
-              {!isPreview && (
-                <IconButton
-                  label={people.favorite ? "Remover dos favoritos" : "Adicionar aos favoritos"}
-                  aria-pressed={people.favorite}
-                  disabled={!peopleReady}
-                  onClick={() => void toggleFavorite()}
-                  className={cn(people.favorite && "text-sys-pink hover:text-sys-pink")}
-                >
-                  <Heart className={cn(people.favorite && "fill-current")} />
-                </IconButton>
+            <p className="mt-1 flex min-h-5 flex-wrap items-center gap-x-2 text-subhead text-label-2">
+              {facts.length > 0 && <span className="tabular">{facts.join(" · ")}</span>}
+              {ratingValue !== null && (
+                <>
+                  {facts.length > 0 && <span aria-hidden>·</span>}
+                  <RatingDisplay value={ratingValue} />
+                </>
               )}
-              <IconButton label="Compartilhar jogo" onClick={() => void shareGame()}>
-                <Share2 />
-              </IconButton>
-            </div>
+            </p>
           </div>
-          <p className="mt-1 flex min-h-5 flex-wrap items-center gap-x-2 text-subhead text-label-2">
-            {facts.length > 0 && <span className="tabular">{facts.join(" · ")}</span>}
-            {ratingValue !== null && (
-              <>
-                {facts.length > 0 && <span aria-hidden>·</span>}
-                <RatingDisplay value={ratingValue} />
-              </>
-            )}
-          </p>
+        </header>
+
+        {!isPreview && (
+          <div className="mt-5 flex min-h-11 gap-2">
+            <Button onClick={() => setLogOpen(true)} className="flex-1 sm:flex-none">
+              <NotebookPen aria-hidden />
+              Registrar
+            </Button>
+            <GameStatusMenu game={diaryGame!} />
+            <IconButton
+              label={people.favorite ? "Remover dos favoritos" : "Adicionar aos favoritos"}
+              aria-pressed={people.favorite}
+              disabled={!peopleReady}
+              onClick={() => void toggleFavorite()}
+              className={cn(people.favorite && "text-sys-pink hover:text-sys-pink")}
+            >
+              <Heart className={cn("transition-transform duration-200", people.favorite && "scale-110 fill-current")} />
+            </IconButton>
+          </div>
+        )}
+
+        <div className="mt-5">
           <p
             className={cn(
-              "mt-3 max-w-2xl text-body text-label-2 [overflow-wrap:anywhere]",
-              !descriptionExpanded && "line-clamp-3",
+              "max-w-2xl text-body text-label-2 [overflow-wrap:anywhere]",
+              !descriptionExpanded && "line-clamp-4",
             )}
           >
             {game.description || "Sem descrição disponível."}
           </p>
-          {game.description && game.description.length > 180 && (
+          {game.description && game.description.length > 220 && (
             <button
               type="button"
               aria-expanded={descriptionExpanded}
               onClick={() => setDescriptionExpanded((value) => !value)}
               className="hit mt-1 text-subhead font-medium text-accent-text"
             >
-              {descriptionExpanded ? "Ver menos" : "Ver mais"}
+              {descriptionExpanded ? "menos" : "mais"}
             </button>
           )}
-          {!isPreview && (
-            <div className="mt-4 flex min-h-11 flex-wrap gap-2">
-              <Button onClick={() => setLogOpen(true)}>
-                <NotebookPen aria-hidden />
-                Registrar
-              </Button>
-              <GameStatusMenu game={diaryGame!} />
-              <ClubGameAdminDialog game={game} />
-            </div>
-          )}
-        </header>
+        </div>
 
-        {!isPreview ? (
-          <>
-            <Segmented
-              label="Seções do jogo"
-              value={activeTab}
-              onChange={setActiveTab}
-              options={tabs}
-              className="flex w-full"
-            />
-            <div className="min-h-[40dvh]">
-              {activeTab === "overview" && overviewContent}
-              {activeTab === "progress" && <ProgressList game={game} />}
-              {activeTab === "notes" && <NotesChat game={game} />}
-            </div>
-          </>
-        ) : (
-          overviewContent
-        )}
+        <div className="mt-6 space-y-6">
+          {clubVote}
+          {!isPreview ? (
+            <>
+              <Segmented
+                label="Seções do jogo"
+                value={activeTab}
+                onChange={setActiveTab}
+                options={tabs}
+                className="flex w-full"
+              />
+              <div className="min-h-[40dvh]">
+                {activeTab === "overview" && overviewContent}
+                {activeTab === "progress" && <ProgressList game={game} />}
+                {activeTab === "notes" && <NotesChat game={game} />}
+              </div>
+            </>
+          ) : (
+            overviewContent
+          )}
+        </div>
       </div>
+      {!isPreview && <ClubGameAdminDialog game={game} variant="none" />}
       {!isPreview && <LogGameSheet open={logOpen} onOpenChange={setLogOpen} game={diaryGame} />}
       <VoteReasonDialog
         open={reasonOpen}

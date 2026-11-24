@@ -27,15 +27,21 @@ export function Page({
 }
 
 /** "‹ Voltar" em texto de acento (barra de navegação iOS). Volta no histórico do app ou cai em `fallbackHref`. */
-export function BackLink({ fallbackHref, label = "Voltar" }: { fallbackHref: string; label?: string }) {
+/** Volta pelo histórico do app quando há de onde voltar; senão substitui pela rota de reserva. */
+export function useAppBack(fallbackHref: string) {
   const router = useRouter();
+  return () => {
+    if (window.history.length > 1 && window.history.state?.__clubeHasAppBack) router.back();
+    else router.replace(fallbackHref);
+  };
+}
+
+export function BackLink({ fallbackHref, label = "Voltar" }: { fallbackHref: string; label?: string }) {
+  const back = useAppBack(fallbackHref);
   return (
     <button
       type="button"
-      onClick={() => {
-        if (window.history.length > 1 && window.history.state?.__clubeHasAppBack) router.back();
-        else router.replace(fallbackHref);
-      }}
+      onClick={back}
       className="-ml-2 inline-flex min-h-11 items-center gap-0.5 rounded-full pl-1 pr-3 text-body text-accent-text transition-colors hover:bg-fill-4"
     >
       <ChevronLeft aria-hidden className="size-5" strokeWidth={2.4} />
