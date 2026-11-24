@@ -3,6 +3,7 @@
 import { ThumbsDown, ThumbsUp } from "lucide-react";
 import { replaceUrlParams, useUrlDialog } from "@/hooks/use-url-state";
 import type { VoteChoice, VoteParticipant } from "@/lib/types";
+import { useProfileLink } from "./person-link";
 import { Avatar } from "./ui/avatar";
 import { EmptyState } from "./ui/empty-state";
 import { ListRow, ListSection } from "./ui/list";
@@ -25,17 +26,22 @@ function People({ people, showReason = false }: { people: VoteParticipant[]; sho
   return (
     <ListSection>
       {people.map((person) => (
-        <ListRow
-          key={person.id}
-          href={`/perfil/${person.id}`}
-          leading={<Avatar src={person.avatar_url} crop={person.avatar_crop} name={person.name} className="my-2 size-10" />}
-          title={person.name || "Membro"}
-          subtitle={
-            showReason ? <span className="whitespace-normal [overflow-wrap:anywhere]">{reasonLine(person)}</span> : undefined
-          }
-        />
+        <PersonRow key={person.id} person={person} showReason={showReason} />
       ))}
     </ListSection>
+  );
+}
+
+/** The whole row leads to the person's profile (yours opens `/perfil`). */
+function PersonRow({ person, showReason }: { person: VoteParticipant; showReason: boolean }) {
+  const href = useProfileLink(person.id);
+  return (
+    <ListRow
+      href={href}
+      leading={<Avatar src={person.avatar_url} crop={person.avatar_crop} name={person.name} className="my-2 size-10" />}
+      title={person.name || "Membro"}
+      subtitle={showReason ? <span className="whitespace-normal [overflow-wrap:anywhere]">{reasonLine(person)}</span> : undefined}
+    />
   );
 }
 

@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 import { useStaleQuery } from "@/hooks/use-stale-query";
 import { useApp } from "./app-provider";
 import { Stars } from "./diary/stars";
-import { Avatar } from "./ui/avatar";
+import { PersonAvatar, PersonLink } from "./person-link";
 import { Button } from "./ui/button";
 import { DelayedSkeleton, Skeleton } from "./ui/skeleton";
 
@@ -184,14 +184,13 @@ export function ProgressList({
         const rating = row.rating ? Math.max(1, Math.round(Number(row.rating))) : null;
         return (
           <li key={row.user_id} className="flex min-h-[3.25rem] min-w-0 items-center gap-3 px-4 py-1.5">
-            <Avatar
-              src={row.profile.avatar_url}
-              crop={row.profile.avatar_crop}
-              name={row.profile.name}
-              className="size-9 text-[11px]"
+            <PersonAvatar
+              person={{ ...row.profile, id: row.user_id }}
+              decorative
+              avatarClassName="size-9 text-[11px]"
             />
             <span className="min-w-0 flex-1 truncate text-body text-label">
-              {row.profile.name || "Membro"}
+              <PersonLink person={{ ...row.profile, id: row.user_id }} />
               {row.user_id === user?.id && <span className="text-label-2"> (você)</span>}
             </span>
             <span className="flex shrink-0 flex-col items-end gap-0.5">
