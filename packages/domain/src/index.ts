@@ -12,3 +12,9 @@ export { DEFAULT_THEME, getSelectableThemes, isThemeId, legacyThemeAliases, reso
 export type { ThemeAvailability, ThemeDefinition, ThemeId } from './themes';
 export { isRewardEligibility, themeIdFromReward, unlockedThemeIds } from './rewards';
 export type { RewardEligibility } from './rewards';
+export * from './invites';
+export * from './meetings';
+export * from './mentions';
+export * from './notifications';
+export * from './diary';
+export * from './stable-errors';

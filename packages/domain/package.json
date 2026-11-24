@@ -14,6 +14,12 @@
     "./demo": "./src/demo.ts",
     "./themes": "./src/themes.ts",
     "./rewards": "./src/rewards.ts",
-    "./product-updates": "./src/product-updates.ts"
+    "./product-updates": "./src/product-updates.ts",
+    "./invites": "./src/invites.ts",
+    "./meetings": "./src/meetings.ts",
+    "./mentions": "./src/mentions.ts",
+    "./notifications": "./src/notifications.ts",
+    "./diary": "./src/diary.ts",
+    "./stable-errors": "./src/stable-errors.ts"
   }
 }
