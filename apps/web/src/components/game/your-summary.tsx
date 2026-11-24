@@ -13,9 +13,10 @@ export function notesHref(gameId: string) {
 }
 
 /**
- * "Seu resumo" on the game page: the latest session ("Jogou em 12 de nov." with its stars and ♥,
- * opens the log), the status, and "Anotações · N", which leads to the notes page (and is how the
- * first note gets written, so it is always there).
+ * The personal summary on the game page, a card without a heading right under the actions: the
+ * latest session ("Jogou em 12 de nov." with its stars and ♥, opens the log), the status, and
+ * "Anotações · N", which leads to the notes page (and is how the first note gets written, so it is
+ * always there).
  */
 export function YourSummary({
   game,
@@ -39,7 +40,7 @@ export function YourSummary({
   const statusLine = status ? GAME_STATUS_LABELS[status] : null;
   const sessions = diary.logs.length;
   return (
-    <ListSection title="Seu resumo" className={className}>
+    <ListSection className={className}>
       {latest ? (
         <ListRow
           onClick={() => onOpenLog({ ...latest, game })}

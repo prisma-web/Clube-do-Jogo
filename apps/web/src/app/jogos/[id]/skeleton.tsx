@@ -1,7 +1,7 @@
 import { Skeleton } from "@/components/ui/skeleton";
 
 /**
- * A geometria da ficha (pano de fundo, capa ao lado do título, ações, seu resumo, sinopse), no celular e no
+ * A geometria da ficha (pano de fundo, capa ao lado do título, ações, resumo pessoal, sinopse), no celular e no
  * desktop (capa, ações e resumo numa coluna à esquerda), para o jogo chegar sem salto.
  */
 export function GameSkeleton() {
@@ -22,8 +22,7 @@ export function GameSkeleton() {
           <Skeleton className="h-11 w-11 rounded-button min-[900px]:w-auto" />
           <Skeleton className="h-11 w-11 rounded-button min-[900px]:w-auto" />
         </div>
-        <div className="mt-6 min-[900px]:self-start min-[900px]:[grid-area:summary]">
-          <Skeleton className="mx-4 mb-1.5 h-4 w-24" />
+        <div className="mt-4 min-[900px]:self-start min-[900px]:[grid-area:summary]">
           <Skeleton className="h-11 w-full rounded-card" />
         </div>
         <div className="mt-6 min-[900px]:mt-4 min-[900px]:[grid-area:main]">

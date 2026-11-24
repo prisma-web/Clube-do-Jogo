@@ -14,6 +14,7 @@ import {
   NotebookPen,
   Share2,
 } from "lucide-react";
+import { genreLabels, platformLabel } from "@clube-do-jogo/domain";
 import { platformId } from "@/lib/catalog-taxonomy";
 import { fetchGame, fetchUserPlatforms } from "@/lib/data";
 import type { Game, UserPlatform } from "@/lib/types";
@@ -56,10 +57,14 @@ import { YourSummary } from "@/components/game/your-summary";
 import { userErrorMessage } from "@/lib/user-errors";
 import { GameSkeleton } from "./skeleton";
 
-/** Rótulos do Wikidata vêm como "jogo eletrônico de ação-aventura": fica só o gênero. */
-function genreLabel(genre: string) {
-  const label = genre.replace(/^jogos? eletr[oô]nicos? (?:de |do |da )?/i, "").trim() || genre;
-  return label.charAt(0).toUpperCase() + label.slice(1);
+/** One fact in the Informações card: the label above its value; `wide` takes the whole row. */
+function Fact({ label, wide, children }: { label: string; wide?: boolean; children: React.ReactNode }) {
+  return (
+    <div className={cn("min-w-0", wide && "col-span-2")}>
+      <dt className="text-footnote text-label-2">{label}</dt>
+      <dd className="mt-0.5 text-body text-label [overflow-wrap:anywhere]">{children}</dd>
+    </div>
+  );
 }
 
 /** "⋯" item for one club the person administers: opens the admin dialog for that club. */
@@ -75,7 +80,7 @@ function AdminClubItem({ club, gameId }: { club: Club; gameId: string }) {
 /**
  * Ficha do jogo, catálogo primeiro (docs/phase3-redesign.md §1). Nada aqui lê o clube ativo: as
  * ações e o resumo são do diário da pessoa; as relações com clubes vêm de todos os clubes dela, no fim.
- * Ordem: pano de fundo → capa, título e fatos → ações pessoais → seu resumo → sinopse → galeria →
+ * Ordem: pano de fundo → capa, título e fatos → ações pessoais → resumo pessoal → sinopse → galeria →
  * informações → personagens → nos seus clubes.
  */
 function GamePage() {
@@ -211,46 +216,25 @@ function GamePage() {
     game.average_rating === null || game.average_rating === undefined
       ? null
       : Math.max(0, Math.min(10, game.average_rating / 10));
-  const orderedPlatforms = (game.platforms || [])
-    .map((name, index) => ({ name, platformId: platformId(name) ?? game.platform_ids?.[index] ?? -1, index }))
-    .sort(
-      (first, second) =>
-        Number(ownedPlatformIds.has(second.platformId)) - Number(ownedPlatformIds.has(first.platformId)) ||
-        first.index - second.index,
-    );
+  // Owned platforms first; two catalog names with the same short label ("PC", "Microsoft Windows") show once.
+  const orderedPlatforms = Array.from(
+    (game.platforms || [])
+      .map((name, index) => ({
+        label: platformLabel(name),
+        owned: ownedPlatformIds.has(platformId(name) ?? game.platform_ids?.[index] ?? -1),
+        index,
+      }))
+      .reduce((byLabel, platform) => {
+        const seen = byLabel.get(platform.label);
+        if (!seen) byLabel.set(platform.label, platform);
+        else if (platform.owned) seen.owned = true;
+        return byLabel;
+      }, new Map<string, { label: string; owned: boolean; index: number }>())
+      .values(),
+  ).sort((first, second) => Number(second.owned) - Number(first.owned) || first.index - second.index);
+  const genres = genreLabels(game.genres);
   const facts = [game.release_year, game.duration_hours ? `${game.duration_hours} h` : null].filter(Boolean);
-
-  const information: Array<{ label: string; value: React.ReactNode }> = [];
-  if (game.release_year)
-    information.push({ label: "Lançamento", value: <span className="tabular">{game.release_year}</span> });
-  if (game.duration_hours)
-    information.push({ label: "Duração", value: <span className="tabular">cerca de {game.duration_hours} h</span> });
-  if (game.genres?.length)
-    information.push({
-      label: game.genres.length === 1 ? "Gênero" : "Gêneros",
-      value: game.genres.map(genreLabel).join(", "),
-    });
-  if (orderedPlatforms.length)
-    information.push({
-      label: orderedPlatforms.length === 1 ? "Plataforma" : "Plataformas",
-      value: (
-        <ul className="flex flex-col items-end gap-1">
-          {orderedPlatforms.map((platform) => {
-            const owned = ownedPlatformIds.has(platform.platformId);
-            return (
-              <li
-                key={platform.name}
-                className={cn("inline-flex items-center gap-1.5", owned && "tone-positive tone-text font-medium")}
-              >
-                {owned && <CheckCircle2 aria-hidden className="size-4 shrink-0" />}
-                {platform.name}
-                {owned && <span className="sr-only"> (você tem)</span>}
-              </li>
-            );
-          })}
-        </ul>
-      ),
-    });
+  const hasInformation = Boolean(game.release_year || game.duration_hours || genres.length || orderedPlatforms.length);
 
   const personalUi = signedIn && !isPreview;
 
@@ -356,7 +340,7 @@ function GamePage() {
             notes={notesQuery.data}
             onOpenLog={setOpenedLog}
             onLog={() => setLogOpen(true)}
-            className="mt-6 min-[900px]:mt-6 min-[900px]:self-start min-[900px]:[grid-area:summary]"
+            className="mt-4 min-[900px]:self-start min-[900px]:[grid-area:summary]"
           />
         )}
 
@@ -391,16 +375,44 @@ function GamePage() {
             </section>
           )}
 
-          {information.length > 0 && (
+          {hasInformation && (
             <section>
               <SectionHeader title="Informações" />
-              <dl className="card mt-2 divide-y divide-separator overflow-hidden">
-                {information.map((row) => (
-                  <div key={row.label} className="flex min-h-11 items-start justify-between gap-6 px-4 py-2.5">
-                    <dt className="shrink-0 text-body text-label-2">{row.label}</dt>
-                    <dd className="min-w-0 text-right text-body text-label [overflow-wrap:anywhere]">{row.value}</dd>
-                  </div>
-                ))}
+              <dl className="card mt-2 grid grid-cols-2 gap-x-6 gap-y-4 p-4">
+                {!!game.release_year && (
+                  <Fact label="Lançamento">
+                    <span className="tabular">{game.release_year}</span>
+                  </Fact>
+                )}
+                {!!game.duration_hours && (
+                  <Fact label="Duração">
+                    <span className="tabular">cerca de {game.duration_hours} h</span>
+                  </Fact>
+                )}
+                {genres.length > 0 && (
+                  <Fact label={genres.length === 1 ? "Gênero" : "Gêneros"} wide>
+                    {genres.join(" · ")}
+                  </Fact>
+                )}
+                {orderedPlatforms.length > 0 && (
+                  <Fact label={orderedPlatforms.length === 1 ? "Plataforma" : "Plataformas"} wide>
+                    <ul className="flex flex-wrap gap-1.5 pt-0.5">
+                      {orderedPlatforms.map((platform) => (
+                        <li
+                          key={platform.label}
+                          className={cn(
+                            "inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-subhead",
+                            platform.owned ? "tone-positive tone-soft tone-text font-medium" : "bg-fill-3 text-label",
+                          )}
+                        >
+                          {platform.owned && <CheckCircle2 aria-hidden className="-ml-0.5 size-3.5 shrink-0" />}
+                          {platform.label}
+                          {platform.owned && <span className="sr-only"> (você tem)</span>}
+                        </li>
+                      ))}
+                    </ul>
+                  </Fact>
+                )}
               </dl>
               {!!game.catalog_credits?.length && (
                 <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 px-4 text-footnote text-label-3">
