@@ -21,20 +21,16 @@
 /* Efeitos do tema: variáveis de material (padrão, luz ambiente, sombra) e os acabamentos próprios dele. */
 :root[data-theme='cosmic-campfire'] {
   --theme-shadow: 0 20px 60px rgb(0 4 10 / 48%), inset 0 1px rgb(248 225 190 / 3%);
-  --theme-pattern: url('/themes/cosmic-campfire/observatory-desktop.webp');
-  --theme-pattern-size: cover;
-  --theme-pattern-opacity: .54;
+  /* Navegação sem desfoque de fundo: atrás dela a cena se move o tempo todo, e o desfoque seria refeito a cada
+     quadro. O vidro fica quase opaco, que no escuro do tema dá o mesmo efeito. */
+  --glass-bg: color-mix(in srgb, var(--bg-raised) 93%, transparent);
+  --glass-bg-strong: color-mix(in srgb, var(--bg-raised) 97%, transparent);
+  --glass-blur: none;
   --theme-ambient: linear-gradient(180deg, rgb(0 1 3 / 12%), rgb(0 1 3 / 78%) 76%, #010205 100%);
 }
 :root[data-theme='cosmic-campfire'] body {
   font-family: var(--font-geist-sans), sans-serif;
   background: #010205;
-}
-:root[data-theme='cosmic-campfire'] .theme-pattern {
-  background-position: center bottom;
-  background-repeat: no-repeat;
-  background-attachment: fixed;
-  filter: saturate(.92) contrast(1.04);
 }
 :root[data-theme='cosmic-campfire'] .theme-ambient {
   height: 100dvh;
@@ -66,39 +62,6 @@
   content: '';
 }
 :root[data-theme='cosmic-campfire'] .theme-logo svg { width: 17px; height: 17px; filter: drop-shadow(0 0 5px rgb(241 166 91 / 55%)); }
-:root[data-theme='cosmic-campfire'] .cosmic-orbit-glyph {
-  display: block;
-  position: absolute;
-  top: 8vh;
-  right: -7rem;
-  width: min(34rem, 65vw);
-  aspect-ratio: 1;
-  border: 1px solid rgb(175 164 213 / 15%);
-  border-radius: 50%;
-  box-shadow: inset 0 0 0 54px transparent, inset 0 0 0 55px rgb(118 200 211 / 8%), inset 0 0 0 108px transparent, inset 0 0 0 109px rgb(233 158 86 / 7%);
-  opacity: .7;
-  transform: rotate(-18deg) scaleY(.44);
-  animation: cosmic-orbit-breathe 9s ease-in-out infinite alternate;
-}
-:root[data-theme='cosmic-campfire'] .cosmic-orbit-glyph::after {
-  position: absolute;
-  top: 47%;
-  left: -5px;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: #dc8740;
-  box-shadow: 0 0 18px rgb(220 135 64 / 65%);
-  content: '';
-}
-:root[data-theme='cosmic-campfire'] .theme-light {
-  background: #f3b16c;
-  box-shadow: 0 0 4px 1px rgb(239 152 76 / 58%), 0 0 16px rgb(239 152 76 / 22%);
-  opacity: .62;
-  animation-name: cosmic-ember-drift;
-  animation-timing-function: ease-in-out;
-  animation-iteration-count: infinite;
-}
 :root[data-theme='cosmic-campfire'] :where(h1, h2) {
   font-family: var(--font-nunito), var(--font-geist-sans), sans-serif;
   letter-spacing: -.025em;
@@ -107,12 +70,11 @@
 :root[data-theme='cosmic-campfire'] :where(.uppercase, [class*='tracking-']) { font-family: var(--font-geist-mono), monospace; }
 :root[data-theme='cosmic-campfire'] main :where(article, section[class*='border']) {
   border-color: rgb(228 188 136 / 17%) !important;
-  background-color: rgb(5 10 14 / 88%) !important;
+  background-color: rgb(5 10 14 / 93%) !important;
   background-image:
     linear-gradient(125deg, rgb(238 180 111 / 3.5%), transparent 34%),
     repeating-linear-gradient(87deg, transparent 0 7px, rgb(255 255 255 / .65%) 7px 8px) !important;
   box-shadow: var(--theme-shadow) !important;
-  backdrop-filter: blur(12px);
 }
 :root[data-theme='cosmic-campfire'] :where(.game-list-card) {
   border-radius: 3px !important;
@@ -145,18 +107,7 @@
 :root[data-theme='cosmic-campfire'][data-cosmic-backdrop='spaceflight'] .theme-ambient {
   background: linear-gradient(180deg, rgb(0 0 0 / 3%), rgb(0 0 0 / 38%) 72%, rgb(0 0 0 / 72%));
 }
-@media (max-width: 959px) {
-  :root[data-theme='cosmic-campfire'] {
-    --theme-pattern: url('/themes/cosmic-campfire/observatory-mobile.webp');
-    --theme-pattern-opacity: .45;
-  }
-  :root[data-theme='cosmic-campfire'] .theme-pattern { background-position: center bottom; }
-  :root[data-theme='cosmic-campfire'] main :where(article, section[class*='border']) { backdrop-filter: blur(9px); }
-}
 @media (prefers-reduced-motion: reduce) {
-  :root[data-theme='cosmic-campfire'] .cosmic-orbit-glyph,
-  :root[data-theme='cosmic-campfire'] .theme-light,
-  :root[data-theme='cosmic-campfire'] .hearth-landscape,
   :root[data-theme='cosmic-campfire'] .hearth-passing-planet,
   :root[data-theme='cosmic-campfire'] .hearth-fire-glow,
   :root[data-theme='cosmic-campfire'] .hearth-flame,
@@ -167,9 +118,6 @@
   :root[data-theme='cosmic-campfire'] .spaceflight-distant-moon,
   :root[data-theme='cosmic-campfire'] .spaceflight-streak { animation: none !important; }
 }
-:root[data-theme='cosmic-campfire'][data-reduce-motion='true'] .cosmic-orbit-glyph,
-:root[data-theme='cosmic-campfire'][data-reduce-motion='true'] .theme-light,
-:root[data-theme='cosmic-campfire'][data-reduce-motion='true'] .hearth-landscape,
 :root[data-theme='cosmic-campfire'][data-reduce-motion='true'] .hearth-passing-planet,
 :root[data-theme='cosmic-campfire'][data-reduce-motion='true'] .hearth-fire-glow,
 :root[data-theme='cosmic-campfire'][data-reduce-motion='true'] .hearth-flame,
@@ -179,14 +127,6 @@
 :root[data-theme='cosmic-campfire'][data-reduce-motion='true'] .spaceflight-planet,
 :root[data-theme='cosmic-campfire'][data-reduce-motion='true'] .spaceflight-distant-moon,
 :root[data-theme='cosmic-campfire'][data-reduce-motion='true'] .spaceflight-streak { animation: none !important; }
-@keyframes cosmic-orbit-breathe {
-  from { opacity: .38; transform: rotate(-18deg) scaleY(.44) scale(.98); }
-  to { opacity: .72; transform: rotate(-18deg) scaleY(.44) scale(1.02); }
-}
-@keyframes cosmic-ember-drift {
-  0%, 100% { opacity: .18; transform: translate3d(0, 10px, 0) scale(.8); }
-  45% { opacity: .72; transform: translate3d(var(--light-drift), -16px, 0) scale(1); }
-}
 .cosmic-orbit-glyph { display: none; }
 .cosmic-volume-slider {
   height: 20px;
@@ -256,13 +196,12 @@
   position: absolute;
   inset: 0;
   z-index: 0;
-  background-image: url('/themes/cosmic-campfire/hearth-desktop-v1.webp');
+  /* A paisagem é estática: o ajuste de cor está gravado na imagem (v2), sem filtro nem "respiração" em tela cheia. */
+  background-image: url('/themes/cosmic-campfire/hearth-desktop-v2.webp');
   background-position: center calc(100% - 42px);
   background-repeat: no-repeat;
   background-size: cover;
   opacity: .8;
-  filter: saturate(.82) contrast(1.08);
-  animation: hearth-breathe 18s ease-in-out infinite alternate;
 }
 .hearth-passing-planet {
   position: absolute;
@@ -272,7 +211,7 @@
   background-position: center;
   background-repeat: no-repeat;
   background-size: contain;
-  opacity: .52;
+  opacity: .32;
   will-change: transform;
 }
 .hearth-passing-planet-a {
@@ -280,7 +219,6 @@
   width: clamp(60px, 8vmax, 128px);
   aspect-ratio: 1.16;
   background-image: url('/themes/cosmic-campfire/spaceflight-giant-v3.webp');
-  filter: blur(.7px) brightness(.62) saturate(.78) drop-shadow(-4px -4px 10px rgb(106 201 166 / 11%));
   animation: hearth-planet-a 168s linear -72s infinite;
 }
 .hearth-fire-glow {
@@ -290,8 +228,8 @@
   z-index: 2;
   width: min(74vw, 960px);
   height: 48vh;
-  background: radial-gradient(ellipse at 50% 78%, rgb(236 115 32 / 35%), rgb(174 62 13 / 13%) 35%, transparent 68%);
-  filter: blur(10px);
+  /* O gradiente já é macio: sem desfoque. Só a opacidade pulsa (escala de um brilho tão grande custa caro). */
+  background: radial-gradient(ellipse at 50% 78%, rgb(236 115 32 / 33%), rgb(174 62 13 / 12%) 38%, transparent 70%);
   opacity: .78;
   transform: translateX(50%);
   animation: hearth-glow 2.8s ease-in-out infinite alternate;
@@ -331,7 +269,6 @@
   width: 64px;
   height: 88px;
   background: linear-gradient(180deg, rgb(255 217 116 / 5%), #ef6d23 52%, #8c250d 100%);
-  filter: blur(2px);
   opacity: .8;
   animation: hearth-flame-back 1.16s cubic-bezier(.45, 0, .55, 1) infinite alternate;
 }
@@ -339,14 +276,12 @@
   width: 44px;
   height: 72px;
   background: linear-gradient(180deg, #fff0a1, #ffad3f 38%, #ed5d1c 78%, #9f260e);
-  box-shadow: 0 0 22px rgb(243 97 20 / 48%);
   animation: hearth-flame-main .83s cubic-bezier(.45, 0, .55, 1) infinite alternate;
 }
 .hearth-flame-front {
   width: 24px;
   height: 49px;
   background: linear-gradient(180deg, #fffbd0, #ffd86a 45%, #ff8027 100%);
-  filter: blur(.4px);
   animation: hearth-flame-front .67s cubic-bezier(.45, 0, .55, 1) infinite alternate-reverse;
 }
 .hearth-smoke {
@@ -355,8 +290,7 @@
   bottom: 84px;
   width: 42px;
   height: 88px;
-  background: radial-gradient(ellipse at 55% 78%, rgb(186 188 178 / 11%), transparent 58%);
-  filter: blur(7px);
+  background: radial-gradient(ellipse at 55% 78%, rgb(186 188 178 / 10%), rgb(186 188 178 / 4%) 34%, transparent 62%);
   transform: translateX(50%);
   animation: hearth-smoke 6.4s ease-in-out infinite;
 }
@@ -418,7 +352,7 @@
   aspect-ratio: 1;
   background: url('/themes/cosmic-campfire/spaceflight-rocky-v1.webp') center / contain no-repeat;
   opacity: 1;
-  filter: blur(1.7px) brightness(.34) saturate(.52) contrast(.82) drop-shadow(-2px -2px 6px rgb(126 196 211 / 7%));
+  filter: brightness(.34) saturate(.52) contrast(.82);
   animation: spaceflight-drifting-asteroid-pass 220s linear -116s infinite;
 }
 .spaceflight-drifting-asteroid::after {
@@ -438,7 +372,7 @@
   aspect-ratio: 1;
   background: url('/themes/cosmic-campfire/spaceflight-giant-v3.webp') center / contain no-repeat;
   opacity: 1;
-  filter: blur(1.08px) brightness(.82) saturate(1.18) contrast(.98) drop-shadow(-1.1vmax -.8vmax 2.2vmax rgb(79 205 198 / 13%));
+  filter: brightness(.82) saturate(1.18) contrast(.98);
   animation: spaceflight-giant-pass 220s linear -74s infinite;
 }
 .spaceflight-ocean-giant::before {
@@ -457,7 +391,6 @@
     radial-gradient(ellipse at 43% 91%, rgb(1 2 5 / 92%) 0 18%, transparent 45%),
     radial-gradient(ellipse at 27% 20%, rgb(188 229 215 / 11%) 0 4%, transparent 23%);
   content: '';
-  filter: blur(2.6vmax);
   -webkit-mask: url('/themes/cosmic-campfire/spaceflight-giant-v3.webp') center / contain no-repeat;
   mask: url('/themes/cosmic-campfire/spaceflight-giant-v3.webp') center / contain no-repeat;
 }
@@ -470,7 +403,7 @@
   aspect-ratio: 1;
   background: url('/themes/cosmic-campfire/spaceflight-ringed-body-v3.webp') center / contain no-repeat;
   opacity: 1;
-  filter: blur(1.16px) brightness(.58) saturate(.9) contrast(.92) drop-shadow(-.55vmax -.4vmax 1vmax rgb(139 112 219 / 11%));
+  filter: brightness(.58) saturate(.9) contrast(.92);
   animation: spaceflight-brittle-pass 178s linear -104s infinite;
 }
 .spaceflight-ember-world::after {
@@ -480,7 +413,6 @@
     radial-gradient(ellipse at 22% 16%, transparent 0 11%, rgb(1 2 5 / 16%) 26%, rgb(1 2 5 / 76%) 49%, rgb(1 2 5 / 97%) 68%, #010205 82%),
     radial-gradient(circle at 55% 58%, transparent 0 9%, rgb(37 19 66 / 22%) 15%, transparent 26%);
   content: '';
-  filter: blur(.9px);
   -webkit-mask: url('/themes/cosmic-campfire/spaceflight-ringed-body-v3.webp') center / contain no-repeat;
   mask: url('/themes/cosmic-campfire/spaceflight-ringed-body-v3.webp') center / contain no-repeat;
 }
@@ -492,7 +424,7 @@
   aspect-ratio: 1;
   background: url('/themes/cosmic-campfire/spaceflight-ringed-body-v3.webp') center / contain no-repeat;
   opacity: 1;
-  filter: blur(.7px) brightness(.78) saturate(1.2) contrast(1.02) drop-shadow(-.45vmax -.35vmax 1vmax rgb(255 151 62 / 14%));
+  filter: brightness(.78) saturate(1.2) contrast(1.02);
   animation: spaceflight-twins-pass 118s linear -72s infinite;
 }
 .spaceflight-copper-world::after {
@@ -500,7 +432,6 @@
   inset: 0;
   background: linear-gradient(135deg, transparent 0 27%, rgb(1 2 5 / 12%) 45%, rgb(1 2 5 / 74%) 72%, #010205 100%);
   content: '';
-  filter: blur(.65px);
   -webkit-mask: url('/themes/cosmic-campfire/spaceflight-ringed-body-v3.webp') center / contain no-repeat;
   mask: url('/themes/cosmic-campfire/spaceflight-ringed-body-v3.webp') center / contain no-repeat;
 }
@@ -513,7 +444,7 @@
   aspect-ratio: 1;
   background: url('/themes/cosmic-campfire/spaceflight-rocky-v1.webp') center / contain no-repeat;
   opacity: 1;
-  filter: blur(.52px) brightness(.6) saturate(.62) contrast(.9) drop-shadow(-3px -3px 7px rgb(136 210 213 / 11%));
+  filter: brightness(.6) saturate(.62) contrast(.9);
   animation: spaceflight-quantum-pass 86s linear -25s infinite;
 }
 .spaceflight-distant-moon::after {
@@ -521,7 +452,6 @@
   inset: 0;
   background: radial-gradient(circle at 26% 21%, transparent 0 8%, rgb(1 2 5 / 22%) 24%, rgb(1 2 5 / 82%) 58%, #010205 82%);
   content: '';
-  filter: blur(.45px);
   -webkit-mask: url('/themes/cosmic-campfire/spaceflight-rocky-v1.webp') center / contain no-repeat;
   mask: url('/themes/cosmic-campfire/spaceflight-rocky-v1.webp') center / contain no-repeat;
 }
@@ -544,18 +474,14 @@
     radial-gradient(ellipse at 50% 42%, transparent 24%, rgb(0 0 0 / 28%) 75%, rgb(0 0 0 / 68%)),
     linear-gradient(180deg, rgb(0 0 0 / 8%), transparent 39%, rgb(0 0 0 / 39%));
 }
-@keyframes hearth-breathe {
-  from { opacity: .72; transform: scale(1.002); }
-  to { opacity: .84; transform: scale(1.012); }
-}
 @keyframes hearth-planet-a {
   0%, 16% { transform: translate3d(-24vw, 0, 0); }
   76%, 100% { transform: translate3d(112vw, 0, 0); }
 }
 @keyframes hearth-glow {
-  0% { opacity: .62; transform: translateX(50%) scaleX(.94) scaleY(.92); }
+  0% { opacity: .62; }
   42% { opacity: .86; }
-  100% { opacity: .72; transform: translateX(50%) scaleX(1.05) scaleY(1.03); }
+  100% { opacity: .72; }
 }
 @keyframes hearth-flame-back {
   from { transform: translateX(50%) rotate(-5deg) scale(.92, .88); }
@@ -636,11 +562,17 @@
 :root[data-theme='cosmic-campfire'] .cycle-hero-chip {
   border: 1px solid rgb(255 214 160 / 55%);
   border-radius: 999px;
-  background: linear-gradient(135deg, #f8cf98 0%, #efa15a 48%, #b4532a 100%);
+  background: linear-gradient(180deg, #f6bd7c, #e8964c);
   color: #1c1007;
   box-shadow: 0 6px 18px rgb(239 161 90 / 30%), inset 0 1px 0 rgb(255 255 255 / 45%);
 }
 :root[data-theme='cosmic-campfire'] .cycle-hero-crown { color: #1c1007; fill: rgb(28 16 7 / 18%); }
 :root[data-theme='cosmic-campfire'] .cycle-hero-cover {
   box-shadow: 0 26px 50px -12px rgb(0 4 10 / 80%), 0 0 0 1px rgb(245 196 141 / 28%), 0 18px 46px -14px rgb(239 161 90 / 50%);
+}
+
+:root[data-theme='cosmic-campfire'] .shell-topbar {
+  background: color-mix(in srgb, var(--bg) 94%, transparent);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }

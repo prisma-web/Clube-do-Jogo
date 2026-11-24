@@ -24,11 +24,16 @@
   --theme-pattern-size: cover;
   --theme-pattern-opacity: 1;
   --theme-ambient: radial-gradient(circle at 50% 0%, rgb(76 215 240 / 13%), transparent 54%);
+  /* Navegação sem desfoque de fundo: atrás dela a cena se move o tempo todo, e o desfoque seria refeito a cada
+     quadro. O vidro fica quase opaco, que no escuro do tema dá o mesmo efeito. */
+  --glass-bg: color-mix(in srgb, var(--bg-raised) 93%, transparent);
+  --glass-bg-strong: color-mix(in srgb, var(--bg-raised) 97%, transparent);
+  --glass-blur: none;
 }
 :root[data-theme='luminous-grove'] .theme-pattern {
   background-color: #030a16;
   background-image:
-    linear-gradient(180deg, rgb(1 7 16 / 18%), rgb(1 8 18 / 32%) 54%, rgb(1 8 18 / 56%)),
+    linear-gradient(180deg, rgb(1 7 16 / 34%), rgb(1 8 18 / 46%) 54%, rgb(1 8 18 / 64%)),
     url('/themes/luminous-grove/forest-mobile.webp');
   background-position: center bottom;
   background-repeat: no-repeat;
@@ -41,22 +46,16 @@
     linear-gradient(180deg, transparent 50%, rgb(2 10 22 / 48%));
 }
 :root[data-theme='luminous-grove'] .theme-effects { display: block; }
+/* Vaga-lumes: oito pontos de luz, cada um uma camada pequena que só move transform e opacity (no compositor).
+   Sem mix-blend-mode (obrigava a recompor a tela inteira a cada quadro) e sem var() nos quadros-chave. */
 :root[data-theme='luminous-grove'] .theme-light {
-  --light-drift: 16px;
-  animation: ori-light-drift 13s ease-in-out infinite;
+  animation: grove-firefly 13s ease-in-out infinite;
   background: #e5fdff;
-  box-shadow:
-    0 0 4px 1px rgb(222 251 255 / 88%),
-    0 0 12px 4px rgb(85 221 244 / 48%),
-    0 0 28px 8px rgb(69 182 238 / 16%);
-  mix-blend-mode: screen;
-  will-change: transform, opacity;
+  box-shadow: 0 0 4px 1px rgb(222 251 255 / 80%), 0 0 14px 4px rgb(85 221 244 / 34%);
 }
-:root[data-theme='luminous-grove'] .theme-light:nth-child(3n) { background: #86eaf8; }
-:root[data-theme='luminous-grove'] .theme-light:nth-child(4n) {
-  background: #a99df8;
-  box-shadow: 0 0 5px 1px rgb(169 157 248 / 72%), 0 0 18px 5px rgb(85 221 244 / 25%);
-}
+:root[data-theme='luminous-grove'] .theme-light:nth-of-type(even) { animation-name: grove-firefly-left; }
+:root[data-theme='luminous-grove'] .theme-light:nth-of-type(n + 9) { display: none; }
+:root[data-theme='luminous-grove'] .theme-light:nth-of-type(3n) { background: #86eaf8; }
 :root[data-theme='luminous-grove'] .theme-logo {
   border: 1px solid rgb(66 210 235 / 92%);
   border-radius: 48% 52% 46% 54% / 55% 44% 56% 45% !important;
@@ -79,12 +78,11 @@
 :root[data-theme='luminous-grove'] :where(.game-list-card, .game-dialog-preview) {
   border-color: rgb(151 230 245 / 17%) !important;
   background:
-    linear-gradient(145deg, rgb(13 45 67 / 88%), rgb(3 17 33 / 91%) 58%, rgb(5 25 43 / 88%)) !important;
+    linear-gradient(160deg, rgb(10 37 57 / 95%), rgb(4 19 35 / 96%) 60%) !important;
   box-shadow:
     0 18px 50px rgb(0 5 13 / 35%),
     inset 0 1px rgb(213 250 255 / 8%),
     inset 1px 0 rgb(87 207 232 / 5%) !important;
-  backdrop-filter: blur(15px) saturate(1.08);
 }
 :root[data-theme='luminous-grove'] :where(.game-list-card, .game-dialog-preview) {
   border-radius: 26px 18px 28px 20px / 22px 26px 20px 28px !important;
@@ -101,7 +99,7 @@
 @media (min-width: 720px) {
   :root[data-theme='luminous-grove'] .theme-pattern {
     background-image:
-      linear-gradient(180deg, rgb(1 7 16 / 14%), rgb(1 8 18 / 28%) 55%, rgb(1 8 18 / 52%)),
+      linear-gradient(180deg, rgb(1 7 16 / 30%), rgb(1 8 18 / 42%) 55%, rgb(1 8 18 / 60%)),
       url('/themes/luminous-grove/forest-desktop.webp');
     background-position: center bottom;
   }
@@ -112,11 +110,17 @@
   background: linear-gradient(145deg, rgb(8 35 54 / 94%), rgb(2 15 29 / 94%)) !important;
   box-shadow: 0 18px 45px rgb(0 5 13 / 38%), inset 0 1px rgb(219 251 255 / 5%) !important;
 }
-@keyframes ori-light-drift {
+@keyframes grove-firefly {
   0%, 100% { opacity: .08; transform: translate3d(0, 10px, 0) scale(.72); }
-  22% { opacity: .8; transform: translate3d(var(--light-drift), -8px, 0) scale(1.08); }
+  22% { opacity: .8; transform: translate3d(16px, -8px, 0) scale(1.08); }
   52% { opacity: .28; transform: translate3d(-9px, -24px, 0) scale(.84); }
-  76% { opacity: .9; transform: translate3d(var(--light-drift), -38px, 0) scale(1.18); }
+  76% { opacity: .9; transform: translate3d(14px, -38px, 0) scale(1.18); }
+}
+@keyframes grove-firefly-left {
+  0%, 100% { opacity: .08; transform: translate3d(0, 10px, 0) scale(.72); }
+  22% { opacity: .8; transform: translate3d(-14px, -8px, 0) scale(1.08); }
+  52% { opacity: .28; transform: translate3d(9px, -24px, 0) scale(.84); }
+  76% { opacity: .9; transform: translate3d(-16px, -38px, 0) scale(1.18); }
 }
 
 /* Herói do ciclo: clareira à noite — halo ciano, vaga-lumes no véu, selo de luz espiritual. */
@@ -135,7 +139,7 @@
 }
 :root[data-theme='luminous-grove'] .cycle-hero-chip {
   border: 1px solid rgb(183 243 251 / 45%);
-  background: linear-gradient(145deg, rgb(64 201 227 / 26%), rgb(149 139 234 / 24%));
+  background: rgb(64 201 227 / 20%);
   color: #d9fbff;
   box-shadow: 0 0 18px rgb(64 201 227 / 28%), inset 0 1px 0 rgb(255 255 255 / 25%);
 }
@@ -144,3 +148,9 @@
   box-shadow: 0 24px 48px -12px rgb(0 5 13 / 80%), 0 0 0 1px rgb(183 243 251 / 28%), 0 0 40px -4px rgb(64 201 227 / 32%);
 }
 :root[data-theme='luminous-grove'] .cycle-hero-title { font-weight: 700; text-shadow: 0 0 24px rgb(64 201 227 / 30%), 0 2px 14px rgb(3 10 22 / 80%); }
+
+:root[data-theme='luminous-grove'] .shell-topbar {
+  background: color-mix(in srgb, var(--bg) 94%, transparent);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}

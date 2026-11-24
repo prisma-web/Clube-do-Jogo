@@ -125,7 +125,7 @@ body,
 
 /* Cenas da Fogueira Cósmica no celular (cosmic-hearth-scene.tsx, cosmic-spaceflight.tsx). */
 @media (max-width: 520px) {
-  .hearth-landscape { background-image: url('/themes/cosmic-campfire/hearth-mobile-v1.webp'); background-position: center calc(100% - 58px); opacity: .74; }
+  .hearth-landscape { background-image: url('/themes/cosmic-campfire/hearth-mobile-v2.webp'); background-position: center calc(100% - 58px); opacity: .74; }
   .hearth-fire { bottom: calc(7.4rem + env(safe-area-inset-bottom)); transform: translateX(50%) scale(.82); }
   .hearth-fire-glow { bottom: calc(3.4rem + env(safe-area-inset-bottom)); width: 112vw; height: 37vh; }
   .hearth-passing-planet-a { top: 16%; width: 22vw; }

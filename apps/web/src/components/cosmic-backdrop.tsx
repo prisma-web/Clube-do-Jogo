@@ -2,10 +2,13 @@
 
 import { useEffect, useState } from 'react';
 import { COSMIC_BACKDROP_EVENT, getCosmicBackdrop, type CosmicBackdropMode } from '@/lib/cosmic-backdrop';
+import { useApp } from './app-provider';
 import { CosmicHearthScene } from './cosmic-hearth-scene';
 import { CosmicSpaceflight } from './cosmic-spaceflight';
 
+/** The Fogueira Cósmica scene; nothing is mounted under the other themes (its animations and timers stay off). */
 export function CosmicBackdrop() {
+  const { theme } = useApp();
   const [mode, setMode] = useState<CosmicBackdropMode>('hearth');
 
   useEffect(() => {
@@ -24,5 +27,6 @@ export function CosmicBackdrop() {
     return () => { delete document.documentElement.dataset.cosmicBackdrop; };
   }, [mode]);
 
+  if (theme !== 'cosmic-campfire') return null;
   return mode === 'spaceflight' ? <CosmicSpaceflight /> : <CosmicHearthScene />;
 }
