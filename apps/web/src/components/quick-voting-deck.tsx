@@ -190,8 +190,11 @@ export function QuickVotingDeck() {
       document.removeEventListener("visibilitychange", onVisibilityChange);
   }, [enabled, refreshRanking]);
 
-  // Votes cast here are reflected in the shared ranking once the deck is done.
+  // Votes cast here are reflected in the shared ranking once the deck is done. The last vote usually lands
+  // after the deck has already closed, so a vote saved with the deck closed refreshes by itself (below).
+  const deckOpen = useRef(false);
   useEffect(() => {
+    deckOpen.current = Boolean(card);
     if (card || !pendingRefresh.current) return;
     pendingRefresh.current = false;
     void refreshRanking();
@@ -301,7 +304,10 @@ export function QuickVotingDeck() {
           { onConflict: "user_id,game_id,vote_month" },
         );
         limitReached = isVoteLimitError(result.error);
-        if (!result.error) pendingRefresh.current = true;
+        if (!result.error) {
+          if (deckOpen.current) pendingRefresh.current = true;
+          else void refreshRanking();
+        }
         return result;
       },
     );
