@@ -8,7 +8,8 @@ const env = {
   CATALOG_SOURCE: "local-file",
   CATALOG_LOCAL_DIR: resolve(".local/catalog-mvp"),
   NEXT_PUBLIC_SITE_URL: "http://127.0.0.1:43122",
-  NEXT_PUBLIC_FORCE_DEFAULT_THEME: "true",
+  // Every theme is selectable locally (reward themes included) so they can be reviewed.
+  NEXT_PUBLIC_UNLOCK_ALL_THEMES: "true",
   NEXT_PUBLIC_LOCAL_CATALOG_FULLSTACK: "true",
   NEXT_PUBLIC_AUTO_OPEN_PRODUCT_UPDATE: "false",
   NEXT_PUBLIC_SHOW_COSMIC_BACKGROUND_VIEW: "false",

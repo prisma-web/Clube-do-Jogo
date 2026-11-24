@@ -629,10 +629,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           grant.reward.kind === "theme" && isThemeId(grant.reward.theme_id),
       )
       .map((grant) => grant.reward.theme_id as ThemeId);
-    // Local demo mode exposes unreleased themes for visual review without
-    // changing reward availability for authenticated members.
-    if (isDemo && !ids.includes("peaceful-island")) ids.push("peaceful-island");
-    if (isDemo && !ids.includes("cosmic-campfire")) ids.push("cosmic-campfire");
+    // Local demo mode (and the local full stack, by flag) exposes the reward themes for visual
+    // review without changing reward availability for members anywhere else.
+    const unlockAll =
+      isDemo ||
+      (process.env.NODE_ENV === "development" &&
+        process.env.NEXT_PUBLIC_UNLOCK_ALL_THEMES === "true");
+    if (unlockAll) ids.push("peaceful-island", "luminous-grove", "cosmic-campfire");
     return Array.from(new Set(ids));
   }, [isDemo, rewardGrants]);
   const pendingReward = rewardGrants.find((grant) => !grant.seen_at) || null;
