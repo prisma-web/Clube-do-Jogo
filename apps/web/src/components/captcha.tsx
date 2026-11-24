@@ -65,7 +65,7 @@ export function Captcha({
     <div>
       <div ref={ref} />
       {error && (
-        <p role="alert" className="text-sm text-red-300">
+        <p role="alert" className="tone-negative tone-text text-subhead">
           A verificação não carregou. Recarregue a página para tentar novamente.
         </p>
       )}

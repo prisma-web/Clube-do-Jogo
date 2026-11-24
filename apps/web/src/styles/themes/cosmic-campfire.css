@@ -18,54 +18,13 @@
   --r-sheet: 24px;
 }
 
-/* Efeitos e ponte legada: variáveis de material e a paleta Tailwind remapeada dos componentes antigos. */
+/* Efeitos do tema: variáveis de material (padrão, luz ambiente, sombra) e os acabamentos próprios dele. */
 :root[data-theme='cosmic-campfire'] {
-  --surface-soft: rgb(225 235 232 / 5.5%);
-  --surface-deep: rgb(0 2 5 / 66%);
-  --hairline: rgb(224 187 138 / 18%);
-  --theme-header: rgb(2 5 8 / 91%);
-  --theme-nav: rgb(3 6 9 / 96%);
   --theme-shadow: 0 20px 60px rgb(0 4 10 / 48%), inset 0 1px rgb(248 225 190 / 3%);
   --theme-pattern: url('/themes/cosmic-campfire/observatory-desktop.webp');
   --theme-pattern-size: cover;
   --theme-pattern-opacity: .54;
   --theme-ambient: linear-gradient(180deg, rgb(0 1 3 / 12%), rgb(0 1 3 / 78%) 76%, #010205 100%);
-  --support-vote: #a9a1d7;
-  --support-completed: #69b994;
-  --support-backlog: #74c2d1;
-  --support-danger: #df776a;
-  --color-violet-200: #ffe8c9;
-  --color-violet-300: #f5c48d;
-  --color-violet-400: #efa15a;
-  --color-violet-500: #d9843f;
-  --color-violet-600: #bd682c;
-  --color-violet-700: #82431f;
-  --color-violet-950: #321b10;
-  --color-fuchsia-600: #ce7441;
-  --color-fuchsia-700: #944826;
-  --color-zinc-50: #fff9ef;
-  --color-zinc-100: #f3ead9;
-  --color-zinc-200: #dfd4c1;
-  --color-zinc-300: #c5b8a4;
-  --color-zinc-400: #a99d8c;
-  --color-zinc-500: #857e73;
-  --color-zinc-600: #65625d;
-  --color-zinc-700: #44494a;
-  --color-zinc-800: #28333a;
-  --color-zinc-900: #13232d;
-  --color-zinc-950: #08131d;
-  --color-emerald-300: #9bd3b6;
-  --color-emerald-400: #69b994;
-  --color-emerald-500: #448e70;
-  --color-amber-200: #ffe5bd;
-  --color-amber-300: #f5bd79;
-  --color-amber-400: #e8964b;
-  --color-amber-500: #c97634;
-  --color-sky-200: #b9e6e9;
-  --color-sky-400: #74c2d1;
-  --color-red-300: #f0a092;
-  --color-red-500: #df776a;
-  --color-red-600: #ba514b;
 }
 :root[data-theme='cosmic-campfire'] body {
   font-family: var(--font-geist-sans), sans-serif;
@@ -145,9 +104,8 @@
   letter-spacing: -.025em;
 }
 :root[data-theme='cosmic-campfire'] h1 { text-wrap: balance; text-shadow: 0 2px 18px rgb(0 0 0 / 55%); }
-:root[data-theme='cosmic-campfire'] :where(.text-zinc-500, .text-zinc-600) { letter-spacing: .008em; }
 :root[data-theme='cosmic-campfire'] :where(.uppercase, [class*='tracking-']) { font-family: var(--font-geist-mono), monospace; }
-:root[data-theme='cosmic-campfire'] main :where(article, section[class*='border'], .comment-composer, .notes-panel) {
+:root[data-theme='cosmic-campfire'] main :where(article, section[class*='border']) {
   border-color: rgb(228 188 136 / 17%) !important;
   background-color: rgb(5 10 14 / 88%) !important;
   background-image:
@@ -156,13 +114,13 @@
   box-shadow: var(--theme-shadow) !important;
   backdrop-filter: blur(12px);
 }
-:root[data-theme='cosmic-campfire'] :where(.ranking-card, .game-list-card, .profile-hero, .participation-card, .comment-card, .comment-composer, .notes-panel, .game-detail-surface, .club-progress-card) {
+:root[data-theme='cosmic-campfire'] :where(.game-list-card) {
   border-radius: 3px !important;
 }
-:root[data-theme='cosmic-campfire'] :where(.ranking-card, .game-list-card, .comment-card, .comment-composer) {
+:root[data-theme='cosmic-campfire'] :where(.game-list-card) {
   position: relative;
 }
-:root[data-theme='cosmic-campfire'] :where(.ranking-card, .game-list-card, .comment-card, .comment-composer)::after {
+:root[data-theme='cosmic-campfire'] :where(.game-list-card)::after {
   position: absolute;
   top: -1px;
   left: 18px;
@@ -171,357 +129,6 @@
   background: linear-gradient(90deg, #d6813d, #f1b16f 60%, transparent);
   content: '';
   pointer-events: none;
-}
-:root[data-theme='cosmic-campfire'] .ranking-card[data-rank='1'] {
-  border-color: rgb(237 164 88 / 34%) !important;
-  background-image: radial-gradient(circle at 96% 8%, rgb(232 143 61 / 13%), transparent 25%), linear-gradient(125deg, rgb(238 180 111 / 5%), transparent 44%) !important;
-}
-:root[data-theme='cosmic-campfire'] .ranking-medal {
-  position: relative;
-  isolation: isolate;
-  overflow: visible;
-  border: 1px solid rgb(255 232 190 / 38%) !important;
-  border-radius: 50% !important;
-  background: #131a1e !important;
-  color: #fff8e8 !important;
-  box-shadow: inset -8px -9px 14px rgb(0 0 0 / 55%), inset 4px 3px 8px rgb(255 255 255 / 12%), 0 5px 18px rgb(0 0 0 / 48%) !important;
-}
-:root[data-theme='cosmic-campfire'] .ranking-medal::before {
-  position: absolute;
-  inset: -5px;
-  z-index: -2;
-  border: 1px solid rgb(173 211 215 / 20%);
-  border-radius: 50%;
-  content: '';
-}
-:root[data-theme='cosmic-campfire'] .ranking-planet-surface {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  overflow: hidden;
-  border-radius: inherit;
-}
-:root[data-theme='cosmic-campfire'] .ranking-placement-label {
-  display: inline;
-  min-width: 0;
-  height: auto;
-  border: 0;
-  background: none;
-  color: #fff8e8;
-  font-family: var(--font-geist-mono), monospace;
-  font-size: 11px;
-  font-weight: 900;
-  letter-spacing: .04em;
-  -webkit-text-stroke: 0;
-  paint-order: normal;
-  text-shadow: 0 1px 2px rgb(0 0 0 / 96%), 0 0 3px rgb(0 0 0 / 88%);
-  box-shadow: none;
-}
-:root[data-theme='cosmic-campfire'] .ranking-medal-1 {
-  border-color: rgb(255 202 132 / 54%) !important;
-  background: #170b09 !important;
-  box-shadow: inset -8px -10px 14px rgb(40 7 4 / 68%), inset 3px 2px 7px rgb(255 240 185 / 15%), 0 0 17px rgb(227 118 38 / 20%) !important;
-}
-:root[data-theme='cosmic-campfire'] .ranking-medal-1 .ranking-planet-surface {
-  background:
-    radial-gradient(circle at 68% 33%, transparent 0 6%, rgb(70 24 12 / 66%) 7% 9%, transparent 10%),
-    radial-gradient(ellipse at 34% 64%, rgb(96 31 15 / 72%) 0 8%, transparent 9%),
-    radial-gradient(circle at 26% 24%, rgb(255 239 186 / 62%) 0 2%, transparent 8%),
-    repeating-linear-gradient(164deg, rgb(255 211 148 / 7%) 0 1px, transparent 2px 8px),
-    radial-gradient(circle at 31% 27%, #f6c476, #d97136 35%, #75291b 68%, #16090d 100%);
-  box-shadow: inset -8px -9px 13px rgb(0 0 0 / 48%), inset 2px 2px 3px rgb(255 235 191 / 12%);
-}
-:root[data-theme='cosmic-campfire'] .ranking-medal-2 {
-  border-color: rgb(151 232 227 / 52%) !important;
-  box-shadow: inset -9px -10px 15px rgb(0 24 33 / 68%), inset 4px 3px 8px rgb(225 255 246 / 18%), 0 0 22px rgb(61 192 190 / 22%) !important;
-}
-:root[data-theme='cosmic-campfire'] .ranking-medal-2 .ranking-planet-surface {
-  background:
-    repeating-linear-gradient(9deg, transparent 0 7px, rgb(210 255 235 / 24%) 8px 10px, transparent 11px 17px),
-    radial-gradient(circle at 32% 25%, #adf1d9, #27a7a7 38%, #0f596a 72%, #071f35 100%);
-}
-:root[data-theme='cosmic-campfire'] .ranking-medal-3 {
-  border-color: rgb(176 215 129 / 46%) !important;
-  box-shadow: inset -9px -10px 15px rgb(3 24 19 / 68%), inset 4px 3px 8px rgb(241 255 211 / 16%), 0 0 20px rgb(115 177 92 / 20%) !important;
-}
-:root[data-theme='cosmic-campfire'] .ranking-medal-3 .ranking-planet-surface {
-  background:
-    radial-gradient(ellipse at 68% 63%, rgb(21 62 34 / 90%) 0 13%, transparent 14%),
-    radial-gradient(ellipse at 34% 42%, rgb(37 91 44 / 92%) 0 18%, transparent 19%),
-    radial-gradient(circle at 31% 25%, #b9d581, #528b5c 42%, #28535b 68%, #102838 100%);
-}
-:root[data-theme='cosmic-campfire'] .ranking-position {
-  border-radius: 2px !important;
-  clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
-}
-:root[data-theme='cosmic-campfire'] button.bg-violet-600:not(:disabled) {
-  border-radius: 2px !important;
-  border: 1px solid rgb(255 202 136 / 34%);
-  background: linear-gradient(180deg, #e99b52, #c66f31) !important;
-  color: #241306 !important;
-  box-shadow: inset 0 1px rgb(255 231 197 / 42%), 0 7px 18px rgb(73 29 5 / 28%);
-}
-:root[data-theme='cosmic-campfire'] button.bg-violet-600:not(:disabled):hover { filter: brightness(1.08) saturate(1.04); }
-:root[data-theme='cosmic-campfire'] :where(.game-action, .preference-choice, .library-filter-chip) {
-  border-color: rgb(220 184 137 / 16%) !important;
-  background: rgb(7 19 29 / 68%) !important;
-  box-shadow: inset 0 1px rgb(255 235 206 / 2%);
-}
-:root[data-theme='cosmic-campfire'] .app-tabs [data-state='active'] {
-  border-radius: 0 !important;
-  background: linear-gradient(0deg, rgb(218 130 61 / 19%), rgb(218 130 61 / 4%) 65%, transparent) !important;
-  color: #f3bd83 !important;
-  box-shadow: inset 0 -2px #d7833e, inset 0 -18px 22px -19px rgb(241 153 79 / 92%);
-}
-:root[data-theme='cosmic-campfire'] :where(.app-dialog, .app-popup) {
-  border-color: rgb(231 181 119 / 24%) !important;
-  box-shadow: 0 30px 90px rgb(0 3 9 / 72%), inset 0 1px rgb(255 223 181 / 4%) !important;
-}
-:root[data-theme='cosmic-campfire'] .game-month-hero {
-  border: 1px solid rgb(244 194 129 / 31%) !important;
-  border-radius: 3px !important;
-  background: #04090d !important;
-  box-shadow: 0 30px 85px rgb(0 3 9 / 62%), 0 0 0 5px rgb(5 13 21 / 55%), 0 0 0 6px rgb(227 166 96 / 10%) !important;
-}
-:root[data-theme='cosmic-campfire'] .game-month-hero::after,
-:root[data-theme='cosmic-campfire'] .game-detail-hero::after {
-  position: absolute;
-  inset: 9px;
-  z-index: 1;
-  border: 1px dashed rgb(242 198 143 / 16%);
-  border-radius: 0;
-  content: '';
-  pointer-events: none;
-}
-:root[data-theme='cosmic-campfire'] .game-month-shade {
-  background: radial-gradient(ellipse at 50% 18%, rgb(3 13 22 / 5%), rgb(4 13 20 / 48%) 45%, rgb(3 9 14 / 95%) 100%) !important;
-}
-:root[data-theme='cosmic-campfire'] .game-month-tint { background: rgb(205 101 38 / 8%) !important; mix-blend-mode: color; }
-:root[data-theme='cosmic-campfire'] .game-month-chip {
-  border: 1px solid rgb(255 216 166 / 33%) !important;
-  background: #d98540 !important;
-  color: #251408 !important;
-  font-family: var(--font-geist-mono), monospace;
-  letter-spacing: .07em;
-  box-shadow: 0 7px 18px rgb(0 0 0 / 40%), inset 0 1px rgb(255 234 201 / 38%) !important;
-  border-radius: 2px !important;
-}
-:root[data-theme='cosmic-campfire'] .game-month-cover,
-:root[data-theme='cosmic-campfire'] .game-detail-cover {
-  border-color: rgb(236 195 141 / 30%) !important;
-  box-shadow: 0 17px 38px rgb(0 0 0 / 58%), 0 0 0 4px rgb(5 13 20 / 62%) !important;
-}
-:root[data-theme='cosmic-campfire'] .game-month-title { color: #fff4df !important; text-shadow: 0 2px 22px rgb(0 0 0 / 78%) !important; }
-:root[data-theme='cosmic-campfire'] .game-month-description { color: #c9c0b1 !important; }
-:root[data-theme='cosmic-campfire'] .thread-transmission {
-  cursor: pointer;
-  outline: none;
-  transition:
-    border-color 140ms cubic-bezier(.22, 1, .36, 1),
-    background-color 140ms cubic-bezier(.22, 1, .36, 1),
-    box-shadow 160ms cubic-bezier(.22, 1, .36, 1),
-    color 140ms cubic-bezier(.22, 1, .36, 1);
-}
-:root[data-theme='cosmic-campfire'] .comment-card { padding-top: 2rem; }
-:root[data-theme='cosmic-campfire'] .comment-card::before {
-  position: absolute;
-  top: 9px;
-  left: 17px;
-  color: #79b3ba;
-  font-family: var(--font-geist-mono), monospace;
-  font-size: 8px;
-  font-weight: 700;
-  letter-spacing: .16em;
-  text-transform: uppercase;
-  content: 'transmissão recebida';
-}
-:root[data-theme='cosmic-campfire'] .comment-avatar {
-  border: 1px solid rgb(128 207 215 / 30%) !important;
-  box-shadow: 0 0 0 3px #08151e, 0 0 13px rgb(117 198 208 / 12%);
-}
-:root[data-theme='cosmic-campfire'] .comment-reaction {
-  border-color: rgb(229 177 115 / 17%) !important;
-  background: rgb(7 18 27 / 76%) !important;
-}
-:root[data-theme='cosmic-campfire'] .thread-branch {
-  position: relative;
-  margin-left: 1.65rem !important;
-  padding-left: 2.65rem !important;
-}
-:root[data-theme='cosmic-campfire'] .thread-branch::before {
-  position: absolute;
-  top: -13px;
-  bottom: 22px;
-  left: 5px;
-  width: 33px;
-  border-bottom: 2px solid rgb(185 174 230 / 36%);
-  border-left: 2px solid rgb(185 174 230 / 36%);
-  border-bottom-left-radius: 30px 42px;
-  content: '';
-  filter: drop-shadow(0 0 3px rgb(185 174 230 / 10%));
-  pointer-events: none;
-  transition: border-color 150ms ease-out, filter 150ms ease-out;
-}
-:root[data-theme='cosmic-campfire'] .thread-branch::after {
-  position: absolute;
-  bottom: 10px;
-  left: 27px;
-  width: 17px;
-  height: 17px;
-  border: 2px solid rgb(197 185 223 / 66%);
-  border-right-color: transparent;
-  border-radius: 52% 48% 55% 45%;
-  background: transparent;
-  box-shadow: inset 0 0 5px rgb(185 174 230 / 12%), 0 0 7px rgb(181 168 216 / 18%);
-  content: '';
-  pointer-events: none;
-  transform: rotate(-32deg);
-  transition: border-color 150ms ease-out, box-shadow 150ms ease-out;
-}
-:root[data-theme='cosmic-campfire'] .thread-path {
-  position: relative;
-}
-:root[data-theme='cosmic-campfire'] .thread-path:has(+ .thread-path)::after {
-  position: absolute;
-  top: -10px;
-  bottom: 2px;
-  left: -34px;
-  z-index: 1;
-  width: 2px;
-  border-left: 1.5px solid rgb(185 174 230 / 34%);
-  content: '';
-  filter: drop-shadow(0 0 3px rgb(185 174 230 / 13%));
-  pointer-events: none;
-  transition: border-color 150ms ease-out, filter 150ms ease-out;
-}
-:root[data-theme='cosmic-campfire'] .thread-path::before {
-  position: absolute;
-  top: 17px;
-  left: -20px;
-  width: 20px;
-  height: 24px;
-  border-top: 1.5px solid rgb(185 174 230 / 32%);
-  border-right: 1.5px solid rgb(185 174 230 / 32%);
-  border-radius: 0 20px 0 0;
-  content: '';
-  pointer-events: none;
-  transform: rotate(18deg) skewX(-9deg);
-  transform-origin: top left;
-  transition: border-color 150ms ease-out, filter 150ms ease-out;
-}
-:root[data-theme='cosmic-campfire'] .thread-reply {
-  position: relative;
-  border: 1px solid rgb(177 164 210 / 17%);
-  border-radius: 3px !important;
-  background: rgb(6 12 17 / 86%) !important;
-}
-:root[data-theme='cosmic-campfire'] .thread-reply::before {
-  position: absolute;
-  top: 13px;
-  left: -13px;
-  width: 13px;
-  height: 13px;
-  border: 1.5px solid rgb(185 174 230 / 42%);
-  border-left-color: transparent;
-  border-radius: 50%;
-  content: '';
-  pointer-events: none;
-  transform: rotate(22deg);
-  transition: border-color 150ms ease-out, box-shadow 150ms ease-out;
-}
-:root[data-theme='cosmic-campfire'] .thread-group:has(> .comment-card:hover) > .comment-card,
-:root[data-theme='cosmic-campfire'] .thread-group:has(.thread-path:hover) > .comment-card,
-:root[data-theme='cosmic-campfire'] .thread-group[data-thread-path-active='true'] > .comment-card,
-:root[data-theme='cosmic-campfire'] .thread-transmission:focus-visible,
-:root[data-theme='cosmic-campfire'] .thread-transmission[data-thread-selected='true'] {
-  border-color: rgb(205 193 236 / 48%) !important;
-  background-color: rgb(11 15 24 / 94%) !important;
-  box-shadow: 0 0 0 1px rgb(185 174 230 / 10%), 0 0 22px rgb(185 174 230 / 16%), inset 0 0 18px rgb(185 174 230 / 4%) !important;
-}
-:root[data-theme='cosmic-campfire'] .thread-path:hover .thread-reply,
-:root[data-theme='cosmic-campfire'] .thread-path[data-thread-path-active='true'] .thread-reply {
-  border-color: rgb(205 193 236 / 58%) !important;
-  background-color: rgb(12 15 25 / 96%) !important;
-  box-shadow: 0 0 0 1px rgb(185 174 230 / 12%), 0 0 24px rgb(185 174 230 / 19%), inset 0 0 20px rgb(185 174 230 / 5%) !important;
-}
-:root[data-theme='cosmic-campfire'] .thread-group:has(.thread-path:hover) .thread-branch::before,
-:root[data-theme='cosmic-campfire'] .thread-group[data-thread-path-active='true'] .thread-branch::before,
-:root[data-theme='cosmic-campfire'] .thread-path:hover::before,
-:root[data-theme='cosmic-campfire'] .thread-path[data-thread-path-active='true']::before {
-  border-color: rgb(218 207 246 / 88%);
-  filter: drop-shadow(0 0 5px rgb(185 174 230 / 62%));
-}
-:root[data-theme='cosmic-campfire'] .thread-group:has(.thread-path:hover) .thread-branch::after,
-:root[data-theme='cosmic-campfire'] .thread-group[data-thread-path-active='true'] .thread-branch::after,
-:root[data-theme='cosmic-campfire'] .thread-path:hover .thread-reply::before,
-:root[data-theme='cosmic-campfire'] .thread-path[data-thread-path-active='true'] .thread-reply::before {
-  border-color: #e3daf8;
-  border-right-color: transparent;
-  box-shadow: inset 0 0 6px rgb(185 174 230 / 28%), 0 0 11px rgb(185 174 230 / 62%);
-}
-:root[data-theme='cosmic-campfire'] .thread-branch::before,
-:root[data-theme='cosmic-campfire'] .thread-branch::after,
-:root[data-theme='cosmic-campfire'] .thread-path::before,
-:root[data-theme='cosmic-campfire'] .thread-reply::before {
-  display: none !important;
-  content: none !important;
-}
-:root[data-theme='cosmic-campfire'] .signal-thread-connector {
-  top: -12px;
-  left: -39px;
-  z-index: 2;
-  width: 35px;
-  height: 78px;
-}
-:root[data-theme='cosmic-campfire'] .thread-path:hover .signal-thread-connector {
-  --signal-thread-idle: #efe4ff;
-  --signal-glow-idle: rgb(199 173 250 / 72%);
-  --signal-halo: rgb(226 183 240 / 42%);
-  filter: drop-shadow(0 0 5px rgb(185 174 230 / 52%));
-}
-:root[data-theme='cosmic-campfire'] .thread-path:has(~ .thread-path:hover)::after,
-:root[data-theme='cosmic-campfire'] .thread-path:has(~ .thread-path[data-thread-path-active='true'])::after {
-  border-color: rgb(218 207 246 / 88%);
-  filter: drop-shadow(0 0 5px rgb(185 174 230 / 62%));
-}
-:root[data-theme='cosmic-campfire'] .comment-composer::before {
-  position: absolute;
-  top: 11px;
-  right: 14px;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #77c8d2;
-  box-shadow: 0 0 10px rgb(119 200 210 / 70%);
-  content: '';
-}
-:root[data-theme='cosmic-campfire'] .comment-composer textarea::placeholder { color: #6e7776; }
-:root[data-theme='cosmic-campfire'] .comment-composer:focus-within { border-color: rgb(117 198 208 / 34%) !important; box-shadow: 0 0 0 3px rgb(117 198 208 / 5%), var(--theme-shadow) !important; }
-:root[data-theme='cosmic-campfire'] .notes-panel { background-color: rgb(7 19 29 / 89%) !important; }
-:root[data-theme='cosmic-campfire'] .notes-message {
-  border-color: rgb(117 197 207 / 20%) !important;
-  background: linear-gradient(135deg, rgb(92 169 179 / 15%), rgb(13 34 45 / 90%)) !important;
-  color: #e9e2d5;
-}
-:root[data-theme='cosmic-campfire'] .profile-hero-glow {
-  height: 55%;
-  background: radial-gradient(ellipse at 50% 0%, rgb(227 138 61 / 12%), transparent 70%);
-}
-:root[data-theme='cosmic-campfire'] .theme-option[aria-checked='true'] { border-color: rgb(238 163 88 / 38%) !important; background: linear-gradient(0deg, rgb(216 126 53 / 17%), rgb(216 126 53 / 4%) 70%) !important; box-shadow: inset 0 -2px #da873f, inset 0 -18px 22px -20px rgb(239 147 72 / 90%); }
-:root[data-theme='cosmic-campfire'] :where(.theme-option, .cosmic-sound-setting, .cosmic-backdrop-setting, .game-action, .preference-choice, .library-filter-chip, .notes-panel, .app-dialog, .app-popup) {
-  border-radius: 3px !important;
-}
-:root[data-theme='cosmic-campfire'] .cosmic-backdrop-choice {
-  border-color: rgb(224 185 137 / 16%);
-  border-radius: 2px;
-  background: rgb(8 19 27 / 74%);
-  color: #7e8581;
-}
-:root[data-theme='cosmic-campfire'] .cosmic-backdrop-choice[aria-checked='true'] {
-  border-color: rgb(239 169 98 / 35%);
-  background: linear-gradient(0deg, rgb(219 128 57 / 18%), transparent 78%);
-  color: #f2bd83;
-  box-shadow: inset 0 -2px #dc8843, inset 0 -17px 20px -19px rgb(244 153 75 / 88%);
 }
 :root[data-theme='cosmic-campfire'][data-cosmic-backdrop='hearth'] .hearth-scene {
   display: block;
@@ -538,21 +145,13 @@
 :root[data-theme='cosmic-campfire'][data-cosmic-backdrop='spaceflight'] .theme-ambient {
   background: linear-gradient(180deg, rgb(0 0 0 / 3%), rgb(0 0 0 / 38%) 72%, rgb(0 0 0 / 72%));
 }
-@media (max-width: 520px) {
-  :root[data-theme='cosmic-campfire'] .thread-branch {
-    margin-left: .9rem !important;
-    padding-left: 2rem !important;
-  }
-  :root[data-theme='cosmic-campfire'] .signal-thread-connector { top: -10px; left: -30px; width: 29px; height: 67px; }
-  :root[data-theme='cosmic-campfire'] .thread-path:has(+ .thread-path)::after { top: -8px; bottom: 0; left: -26px; }
-}
 @media (max-width: 959px) {
   :root[data-theme='cosmic-campfire'] {
     --theme-pattern: url('/themes/cosmic-campfire/observatory-mobile.webp');
     --theme-pattern-opacity: .45;
   }
   :root[data-theme='cosmic-campfire'] .theme-pattern { background-position: center bottom; }
-  :root[data-theme='cosmic-campfire'] main :where(article, section[class*='border'], .comment-composer, .notes-panel) { backdrop-filter: blur(9px); }
+  :root[data-theme='cosmic-campfire'] main :where(article, section[class*='border']) { backdrop-filter: blur(9px); }
 }
 @media (prefers-reduced-motion: reduce) {
   :root[data-theme='cosmic-campfire'] .cosmic-orbit-glyph,
@@ -589,11 +188,6 @@
   45% { opacity: .72; transform: translate3d(var(--light-drift), -16px, 0) scale(1); }
 }
 .cosmic-orbit-glyph { display: none; }
-.cosmic-sound-setting,
-.cosmic-backdrop-setting { border-radius: 3px !important; background: rgb(3 8 12 / 82%); }
-.cosmic-sound-icon { background: rgb(113 194 204 / 10%); color: #75c3cc; box-shadow: inset 0 0 0 1px rgb(113 194 204 / 16%); }
-.cosmic-sound-toggle { border-color: rgb(230 181 119 / 22%); background: rgb(11 26 36 / 90%); color: #8aa0a1; }
-.cosmic-sound-toggle[aria-checked='true'] { border-color: rgb(116 201 210 / 36%); background: rgb(54 117 126 / 25%); color: #a9e1e5; box-shadow: 0 0 14px rgb(116 201 210 / 10%); }
 .cosmic-volume-slider {
   height: 20px;
   margin: 0;

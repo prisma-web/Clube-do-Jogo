@@ -30,7 +30,7 @@ export function GameCoverPack({
       role="img"
       aria-label={label}
       data-cover="pack"
-      className={`relative isolate overflow-hidden bg-zinc-950 ${className || ""}`}
+      className={`relative isolate overflow-hidden bg-bg-3 ${className || ""}`}
       style={style}
     >
       {slices.map((slice, index) => (

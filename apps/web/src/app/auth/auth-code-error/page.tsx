@@ -65,7 +65,7 @@ export default function AuthError() {
       <p className="my-4">{problem.detail}</p>
       <div className="flex flex-wrap gap-x-6 gap-y-2">
         {problem.actions.map((action) => (
-          <Link key={action.href} href={action.href} className="text-violet-300">
+          <Link key={action.href} href={action.href} className="text-accent-text">
             {action.label}
           </Link>
         ))}

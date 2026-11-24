@@ -12,39 +12,12 @@
      (5,3:1; 4,7:1 no hover). O acento do tema não muda. */
   --accent-solid: color-mix(in oklab, var(--accent) 86%, var(--bg));
   --accent-hover: color-mix(in oklab, var(--accent) 94%, var(--bg));
-  --support-vote: #8b5cf6;
-  --support-completed: #10b981;
-  --support-backlog: #38bdf8;
-  --support-danger: #ef4444;
 }
 /* Neon: o acento ganha um brilho discreto nos controles preenchidos. */
 :root:is(:not([data-theme]), [data-theme='original']) .ui-button-filled {
   box-shadow: 0 6px 22px -6px color-mix(in srgb, var(--accent) 70%, transparent), inset 0 0.5px 0 rgb(255 255 255 / 0.25);
 }
-:root[data-theme='original'] main :where(article, section[class*='bg-white/'], .game-list-card, .comment-card, .comment-composer, .ranking-participants) {
+:root[data-theme='original'] main :where(article, .game-list-card) {
   backdrop-filter: blur(3px);
-}
-@media (min-width: 960px) {
-  :root:is(:not([data-theme]), [data-theme='original']) .game-detail-actions .game-action {
-    border-color: rgb(255 255 255 / 18%) !important;
-    background: rgb(12 12 16 / 72%) !important;
-    box-shadow: 0 8px 24px rgb(0 0 0 / 18%);
-    backdrop-filter: blur(12px);
-  }
-
-  :root:is(:not([data-theme]), [data-theme='original']) .game-detail-actions .game-action-vote[data-active='true'] {
-    border-color: rgb(167 139 250 / 42%) !important;
-    background: color-mix(in srgb, var(--support-vote) 34%, rgb(12 12 16 / 88%)) !important;
-  }
-
-  :root:is(:not([data-theme]), [data-theme='original']) .game-detail-actions .game-action-completed[data-active='true'] {
-    border-color: rgb(52 211 153 / 38%) !important;
-    background: color-mix(in srgb, var(--support-completed) 30%, rgb(12 12 16 / 88%)) !important;
-  }
-
-  :root:is(:not([data-theme]), [data-theme='original']) .game-detail-actions .game-action-backlog[data-active='true'] {
-    border-color: rgb(125 211 252 / 40%) !important;
-    background: color-mix(in srgb, var(--support-backlog) 30%, rgb(12 12 16 / 88%)) !important;
-  }
 }
 

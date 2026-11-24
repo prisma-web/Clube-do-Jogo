@@ -86,25 +86,13 @@
   --card-shadow: light-dark(0 0.5px 0 rgb(0 0 0 / 0.04), none), light-dark(0 1px 2px rgb(0 0 0 / 0.04), none);
   --scrim: light-dark(rgb(0 0 0 / 0.24), rgb(0 0 0 / 0.55));
 
-  /* ── Pontes para o CSS de componentes legado (não usar em código novo) ── */
+  /* ── Material do tema (fundo do shell: padrão, luz ambiente, sombra dos cartões temáticos) ── */
   --background: var(--bg);
-  --foreground: var(--label);
-  --surface: var(--bg-2);
-  --hairline: var(--separator);
-  --primary-on: var(--accent-fg);
-  --surface-soft: var(--fill-4);
-  --surface-deep: color-mix(in srgb, black 24%, transparent);
-  --theme-header: var(--glass-bg-strong);
-  --theme-nav: var(--glass-bg-strong);
   --theme-shadow: none;
   --theme-pattern: none;
   --theme-pattern-size: auto;
   --theme-pattern-opacity: 0;
   --theme-ambient: none;
-  --support-vote: var(--accent);
-  --support-completed: var(--green);
-  --support-backlog: var(--teal);
-  --support-danger: var(--red);
   --ease-snappy: cubic-bezier(0.22, 1, 0.36, 1);
 
   /* ── Molas (docs/design-system.md › Movimento; espelhadas em lib/motion.ts) ── */

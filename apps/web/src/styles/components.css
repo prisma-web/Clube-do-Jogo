@@ -1,12 +1,8 @@
 /*
- * CSS de componentes. Código novo usa tokens (tokens.css) e as primitives de components/ui; aqui ficam só:
- *  1. helpers que as telas migradas compartilham (tons de estado, nota, visualizador de mídia);
- *  2. a ponte para o que ainda não foi migrado (conversa do ciclo, Diário antigo, menu da conta, seletor de
- *     tema, avisos do AppProvider). Cada regra da ponte diz quem ainda depende dela: ao migrar o último
- *     dependente, apague a regra.
+ * CSS de componentes que os tokens (tokens.css) e as primitives de components/ui não cobrem: tons de estado,
+ * nota, visualizador de mídia, cenas da Fogueira Cósmica e movimento reduzido. Sem ponte legada: componente novo
+ * usa tokens e primitives, não classes globais.
  */
-
-/* ── 1. Helpers das telas migradas ── */
 
 /* ── Tons de estado (voto, progresso, avisos) ──
    `.tone-*` escolhe a cor de sistema; `.tone-text` dá um texto AA sobre cartão em temas claros e escuros (a cor
@@ -86,8 +82,6 @@
   .hover-only-grid { display: grid; }
 }
 
-/* ── 2. Ponte legada ── */
-
 /* Troca de tema: o fundo dissolve em vez de piscar. */
 body,
 .theme-shell { transition: background-color 220ms var(--ease-snappy), color 180ms var(--ease-snappy), border-color 180ms var(--ease-snappy); }
@@ -97,52 +91,6 @@ body,
     -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 58%, transparent 100%);
   }
 }
-
-/* Classes Tailwind literais (branco/preto translúcidos, violeta) remapeadas para tokens.
-   Dependentes: timeline.tsx, app/seus-jogos, user-menu.tsx, theme-selector.tsx, app-provider.tsx (avisos),
-   ui/dialog.tsx, ui/loading-toast.tsx, app-back-button.tsx, app/convite. */
-:root[data-theme] [class*='border-white/'] { border-color: var(--hairline) !important; }
-:root[data-theme] [class*='bg-white/'] { background-color: var(--surface-soft) !important; }
-:root[data-theme] [class*='bg-black/'] { background-color: var(--surface-deep) !important; }
-:root[data-theme] button.bg-violet-600 { color: var(--primary-on); }
-
-/* Dialog legado (ui/dialog.tsx: timeline.tsx, app/seus-jogos) e menus antigos (user-menu.tsx, app/seus-jogos). */
-.app-dialog,
-.app-popup { background-color: var(--surface) !important; border-color: var(--hairline) !important; }
-.app-popup :is([role='menuitem'], [role='menuitemcheckbox'], [role='menuitemradio']) {
-  min-height: 3rem;
-  padding-block: .75rem;
-  touch-action: manipulation;
-}
-.dialog-overlay {
-  background: var(--scrim) !important;
-  backdrop-filter: blur(7px) saturate(.82) !important;
-}
-.animate-fade-in { animation: fade-in 150ms var(--ease-snappy); }
-.animated-popup[data-state='open'] { animation: pop-in 190ms var(--ease-snappy) both; will-change: opacity, transform, filter; }
-.animated-popup[data-state='closed'] { animation: pop-out 130ms cubic-bezier(.4, 0, 1, 1) both; }
-.animated-modal[data-state='open'] { animation: modal-in 230ms var(--ease-snappy) both; will-change: opacity, transform, filter; }
-.animated-modal[data-state='closed'] { animation: modal-out 150ms cubic-bezier(.4, 0, 1, 1) both; }
-.animated-overlay[data-state='open'] { animation: fade-in 150ms var(--ease-snappy) both; }
-.animated-overlay[data-state='closed'] { animation: overlay-out 120ms cubic-bezier(.4, 0, 1, 1); }
-
-/* Diário antigo (app/seus-jogos): chips de filtro e estado do jogo. */
-.library-filter-chip {
-  border-color: var(--hairline);
-  background: var(--surface-soft);
-  color: var(--color-zinc-500);
-}
-.library-filter-chip[data-selected='true'] {
-  border-color: color-mix(in srgb, var(--color-violet-400) 35%, transparent);
-  background: color-mix(in srgb, var(--color-violet-500) 14%, transparent);
-  color: var(--color-violet-300);
-}
-.library-status-started { color: var(--support-backlog); }
-.library-status-finished { color: var(--support-completed); }
-.library-status-not_started { color: var(--color-zinc-500); }
-
-/* Aviso de sucesso do AppProvider (notify). */
-.success-toast { border-color: color-mix(in srgb, var(--support-completed) 30%, transparent) !important; background: color-mix(in srgb, var(--support-completed) 12%, var(--surface)) !important; color: var(--foreground) !important; }
 
 /* Cenas da Fogueira Cósmica no celular (cosmic-hearth-scene.tsx, cosmic-spaceflight.tsx). */
 @media (max-width: 520px) {
@@ -173,33 +121,4 @@ body,
   animation-duration: .01ms !important;
   animation-iteration-count: 1 !important;
   transition-duration: .01ms !important;
-}
-
-@keyframes fade-in {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-@keyframes slide-up {
-  from { opacity: 0; transform: translateY(18px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-@keyframes modal-in {
-  from { opacity: 0; filter: blur(3px); translate: -50% calc(-50% + 30px); scale: .94; }
-  to { opacity: 1; translate: -50% -50%; scale: 1; }
-}
-@keyframes modal-out {
-  from { opacity: 1; translate: -50% -50%; scale: 1; }
-  to { opacity: 0; filter: blur(1px); translate: -50% calc(-50% + 14px); scale: .98; }
-}
-@keyframes overlay-out {
-  from { opacity: 1; }
-  to { opacity: 0; }
-}
-@keyframes pop-in {
-  from { opacity: 0; filter: blur(2px); transform: translateY(-14px) scale(.92); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
-}
-@keyframes pop-out {
-  from { opacity: 1; transform: translateY(0) scale(1); }
-  to { opacity: 0; filter: blur(1px); transform: translateY(-6px) scale(.96); }
 }

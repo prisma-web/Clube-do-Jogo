@@ -135,7 +135,7 @@ export function GameCover({
   return (
     <div
       data-cover="contained"
-      className={`relative isolate overflow-hidden bg-zinc-950 ${className || ""}`}
+      className={`relative isolate overflow-hidden bg-bg-3 ${className || ""}`}
       style={style}
     >
       <img

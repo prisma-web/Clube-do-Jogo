@@ -208,9 +208,6 @@
 @keyframes ui-push-in {
   from { transform: translateX(100%); }
 }
-@keyframes ui-shimmer {
-  to { background-position: -200% 0; }
-}
 
 .ui-pop {
   transform-origin: var(--radix-popover-content-transform-origin, var(--radix-dropdown-menu-content-transform-origin, top));
