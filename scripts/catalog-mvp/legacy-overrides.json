@@ -1,0 +1,194 @@
+{
+ "note": "Decisões revisadas da reconciliação com produção (legacy-reconcile.mjs). Chave: igdb_id do jogo em produção. qid = jogo do CGDB (ou a coletar); legacy = registro legado. method editorial: o jogo de produção é variante, DLC, pacote ou episódio do jogo indicado.",
+ "overrides": [
+  {
+   "igdb_id": "144612",
+   "title": "Ico",
+   "qid": "Q1324448",
+   "method": "editorial",
+   "reason": "Versão HD de PS3 (coletânea Ico & Shadow of the Colossus); a ficha do ICO já lista PS3"
+  },
+  {
+   "igdb_id": "139896",
+   "title": "Shadow of the Colossus",
+   "qid": "Q846051",
+   "method": "editorial",
+   "reason": "Versão HD de PS3 (coletânea); a ficha original lista PS3, o remake de 2018 é outra ficha"
+  },
+  {
+   "igdb_id": "369999",
+   "title": "Tekken 3",
+   "qid": "Q1062106",
+   "method": "editorial",
+   "reason": "Relançamento de 2025 do Tekken 3 de PlayStation para PS4/PS5"
+  },
+  {
+   "igdb_id": "142243",
+   "title": "Spyro: Year of the Dragon",
+   "qid": "Q51525001",
+   "method": "editorial",
+   "reason": "Remake de 2018 incluído na Spyro Reignited Trilogy"
+  },
+  {
+   "igdb_id": "7707",
+   "title": "Saints Row IV: Re-Elected",
+   "qid": "Q13060351",
+   "method": "editorial",
+   "reason": "Remaster com DLCs; a ficha do Saints Row IV já lista PS4, Xbox One e Switch"
+  },
+  {
+   "igdb_id": "2286",
+   "title": "Pokémon X",
+   "qid": "Q2769164",
+   "method": "editorial",
+   "reason": "Uma das edições do par; o CGDB tem o pacote Pokémon X and Y"
+  },
+  {
+   "igdb_id": "203516",
+   "title": "Pokémon Scarlet and Pokémon Violet Double Pack",
+   "qid": "Q111028839",
+   "method": "editorial",
+   "reason": "Pacote das duas edições; o CGDB tem o pacote Pokémon Scarlet and Violet"
+  },
+  {
+   "igdb_id": "237895",
+   "title": "The Legend of Zelda: Breath of the Wild and The Legend of Zelda: Breath of the Wild Expansion Pass Bundle",
+   "qid": "Q17185964",
+   "method": "editorial",
+   "reason": "Jogo base com o passe de expansão"
+  },
+  {
+   "igdb_id": "422929",
+   "title": "Injustice: Gods Among Us - Compat Pack 2: Luchador Bane Skin",
+   "qid": "Q619427",
+   "method": "editorial",
+   "reason": "Skin (DLC) do Injustice: Gods Among Us"
+  },
+  {
+   "igdb_id": "107299",
+   "title": "Call of Duty: WWII - Shadow War",
+   "qid": "Q29577137",
+   "method": "editorial",
+   "reason": "Pacote de DLC 4 do Call of Duty: WWII"
+  },
+  {
+   "igdb_id": "363705",
+   "title": "No Man's Sky: Voyagers",
+   "qid": "Q15297043",
+   "method": "editorial",
+   "reason": "Atualização gratuita do No Man's Sky"
+  },
+  {
+   "igdb_id": "317402",
+   "title": "The Hellblade Bundle",
+   "qid": "Q18185763",
+   "method": "editorial",
+   "reason": "Pacote de Hellblade: Senua's Sacrifice e Senua's Saga: Hellblade II; vai para o primeiro jogo"
+  },
+  {
+   "igdb_id": "315367",
+   "title": "LEGO Harry Potter Collection",
+   "qid": "Q1067207",
+   "method": "editorial",
+   "reason": "Coletânea remasterizada de Years 1–4 e Years 5–7; o CGDB tem Lego Harry Potter: Years 1–4"
+  },
+  {
+   "igdb_id": "376768",
+   "title": "Dispatch: Episode 1 - Pivot",
+   "qid": "Q131436199",
+   "method": "editorial",
+   "reason": "Primeiro episódio do Dispatch; vai para o jogo inteiro"
+  },
+  {
+   "igdb_id": "127107",
+   "title": "The Wolf Among Us: Episode 1 - Faith",
+   "qid": "Q5427938",
+   "method": "editorial",
+   "reason": "Primeiro episódio do The Wolf Among Us; vai para o jogo inteiro"
+  },
+  {
+   "igdb_id": "61225",
+   "title": "Habbo Islands",
+   "qid": "Q743920",
+   "method": "editorial",
+   "reason": "Jogo de N-Gage derivado do Habbo; vai para o Habbo"
+  },
+  {
+   "igdb_id": "87547",
+   "title": "Minesweeper X",
+   "qid": "Q126194",
+   "method": "editorial",
+   "reason": "Clone freeware do Campo Minado; vai para o Minesweeper"
+  },
+  {
+   "igdb_id": "302713",
+   "title": "Devil May Cry",
+   "qid": "Q840889",
+   "method": "editorial",
+   "reason": "Entrada IGDB de um jogo de celular de 2008 com o mesmo nome; vai para o Devil May Cry original (alternativa: Devil May Cry 4, de 2008)"
+  },
+  {
+   "igdb_id": "395638",
+   "title": "Solitaire",
+   "qid": "Q909627",
+   "method": "editorial",
+   "reason": "Entrada IGDB de um Paciência de 2026 para PS4/Switch; vai para o Solitaire clássico da Microsoft"
+  },
+  {
+   "igdb_id": "268477",
+   "title": "Crazy Bus",
+   "qid": "Q77965042",
+   "method": "editorial",
+   "reason": "Entrada IGDB de um jogo de 2023 para PS5/Switch com o mesmo nome; vai para o Crazy Bus de 2004 (alternativa: registro legado próprio)"
+  },
+  {
+   "igdb_id": "318141",
+   "title": "Spyro",
+   "qid": "Q2569809",
+   "method": "editorial",
+   "reason": "Jogo de celular de 2003; vai para o Spyro daquele ano, Spyro: Attack of the Rhynocs (alternativa: Spyro the Dragon)"
+  },
+  {
+   "igdb_id": "1905",
+   "title": "Fortnite",
+   "qid": "Q349375",
+   "method": "reviewed",
+   "reason": "Dois itens do Wikidata com este IGDB id; o item principal do Fortnite"
+  },
+  {
+   "igdb_id": "120278",
+   "title": "Hatsune Miku: Project Diva Mega Mix",
+   "legacy": true,
+   "method": "editorial",
+   "reason": "Jogo real sem item próprio no Wikidata (a Wikipédia redireciona para a série)"
+  },
+  {
+   "igdb_id": "374635",
+   "title": "Rolla",
+   "legacy": true,
+   "method": "editorial",
+   "reason": "Jogo independente de 2026 sem identidade no Wikidata"
+  },
+  {
+   "igdb_id": "372510",
+   "title": "TBH: Task Bar Hero",
+   "legacy": true,
+   "method": "editorial",
+   "reason": "Jogo independente de 2026 sem identidade no Wikidata"
+  },
+  {
+   "igdb_id": "205946",
+   "title": "VeggieTales: Dance, Dance, Dance",
+   "legacy": true,
+   "method": "editorial",
+   "reason": "Jogo de PC de 2006 sem identidade no Wikidata"
+  },
+  {
+   "igdb_id": "52198",
+   "title": "Middle-earth: Shadow of War Mobile",
+   "legacy": true,
+   "method": "editorial",
+   "reason": "Jogo de celular próprio (não o Shadow of War de console); sem identidade no Wikidata"
+  }
+ ]
+}
