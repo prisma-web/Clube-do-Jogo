@@ -7,6 +7,7 @@ import { StudioCovers } from "@/components/catalog-mvp/studio-covers";
 import { StudioDashboard } from "@/components/catalog-mvp/studio-dashboard";
 import { StudioGame } from "@/components/catalog-mvp/studio-game";
 import { StudioGames } from "@/components/catalog-mvp/studio-games";
+import { StudioRequests } from "@/components/catalog-mvp/studio-requests";
 import { Unavailable } from "@/components/catalog-mvp/studio-shell";
 import { parseFilters } from "@/components/catalog-mvp/studio-model";
 
@@ -36,6 +37,7 @@ export default async function CatalogStudioPage({
     if (path.length === 1 && view === "catalog") return await StudioDashboard();
     if (path.length === 1 && view === "games") return await StudioGames({ filters });
     if (path.length === 1 && view === "covers") return await StudioCovers();
+    if (path.length === 1 && view === "requests") return await StudioRequests();
     if (path.length === 2 && view === "game" && fileCatalogId(path[1]))
       return await StudioGame({ id: path[1].toLowerCase(), filters });
   } catch (error) {

@@ -2,7 +2,7 @@ import Link from "next/link";
 import styles from "./studio.module.css";
 import { decisionLabels, type DecisionState } from "./studio-model";
 
-export type Section = "dashboard" | "games" | "llm" | "game" | "covers";
+export type Section = "dashboard" | "games" | "llm" | "game" | "covers" | "requests";
 
 export const formatNumber = (value: number) => value.toLocaleString("pt-BR");
 export function formatDate(value: unknown) {
@@ -49,6 +49,9 @@ export function StudioShell({
             </Link>
             <Link href="/mvp/covers" aria-current={current("covers")}>
               Capas no app
+            </Link>
+            <Link href="/mvp/requests" aria-current={current("requests")}>
+              Pedidos dos clubes
             </Link>
           </nav>
           {updatedAt ? (

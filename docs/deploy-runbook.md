@@ -88,6 +88,18 @@ Passos:
     (seguidores/seguindo de um perfil, nomeando só quem o leitor pode ver). Sem ela o perfil abre
     normalmente, mas a prévia de visitante e as páginas de seguidores mostram erro: aplique antes de
     publicar o web.
+  - `20261130050000_club_custom_games.sql`: **jogos personalizados do clube**
+    (`docs/custom-games.md`). Colunas anuláveis em `games` (`custom_club_id`, `created_by`,
+    `merged_into`, `merged_at`), duas `CHECK` que todas as linhas atuais já cumprem (todas são do
+    catálogo), índices parciais, gatilhos novos (`guard_custom_game_reference` em toda tabela com FK
+    para `games`, `protect_custom_game` em `games`), políticas **restritivas** novas `custom_game_scope`
+    (em `games` e nas tabelas pessoais: nada que era visível some, porque ainda não existe jogo
+    personalizado) e as funções `create/update/delete_custom_game`, `custom_game_suggestions` e
+    `merge_custom_game` (as duas últimas só para o service role). Nenhum dado alterado. **Aplique antes
+    de publicar o web desta versão:** o diário lê `games.custom_club_id` e falha sem a coluna, e
+    `20261130060000` depende dela. Confira depois: `select count(*) from games where custom_club_id is
+    not null` é 0 e `select count(*) from pg_trigger where tgname = 'guard_custom_game_reference'` é o
+    número de tabelas com FK para `games` (18 hoje).
   - `20261130060000_public_profiles.sql`: **perfis públicos** (decisão de produto de 24/11/2026). Só
     políticas e grants novos e funções substituídas; nenhum dado alterado. **O que passa a ficar visível
     em produção:**
@@ -238,6 +250,9 @@ responder um número (≈ 0,4), não um erro.
 - [ ] Clubes: a tela `/clubes` mostra cada clube num cartão com a arte; nos ajustes de um clube (admin),
       "Enviar foto" troca o banner e "Remover foto" volta para a arte. Não há bucket do Storage a criar:
       a foto fica no banco (`club_pictures`).
+- [ ] Jogos personalizados: na votação de um clube de teste, buscar um nome que não existe, "Adicionar
+      jogo personalizado ao clube" e votar nele; com uma conta fora do clube, `/jogos/<id>` mostra "Jogo
+      não encontrado". Apague o jogo de teste (voto removido antes) pelo "⋯" da ficha.
 - [ ] `/api/health` responde, e os logs da Vercel não mostram erros 5xx.
 - [ ] Compare as contagens do passo 1.
 
