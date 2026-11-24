@@ -376,19 +376,12 @@ export function ProgressList({
             label="Meu progresso"
             value={mine?.status || "not_started"}
             onChange={requestStatus}
+            size="sm"
             className="flex w-full"
-            options={(Object.keys(statusMeta) as ProgressStatus[]).map((status) => {
-              const MetaIcon = statusMeta[status].icon;
-              return {
-                value: status,
-                label: (
-                  <>
-                    <MetaIcon aria-hidden className="size-4 shrink-0" />
-                    <span className="truncate">{statusMeta[status].label}</span>
-                  </>
-                ),
-              };
-            })}
+            options={(Object.keys(statusMeta) as ProgressStatus[]).map((status) => ({
+              value: status,
+              label: statusMeta[status].label,
+            }))}
           />
         </fieldset>
         {mine?.status === "finished" && (
@@ -497,10 +490,14 @@ export function ProgressList({
                 {progress.map((item) => {
                   const meta = statusMeta[item.status];
                   const Icon = meta.icon;
-                  const dates = [
-                    item.started_at && `Começou em ${formatShortDate(item.started_at)}`,
-                    item.finished_at && `terminou em ${formatShortDate(item.finished_at)}`,
-                  ].filter(Boolean);
+                  const dates =
+                    item.started_at && item.finished_at
+                      ? `${formatShortDate(item.started_at)} – ${formatShortDate(item.finished_at)}`
+                      : item.started_at
+                        ? `Desde ${formatShortDate(item.started_at)}`
+                        : item.finished_at
+                          ? `Terminou em ${formatShortDate(item.finished_at)}`
+                          : "";
                   return (
                     <li key={item.user_id} className="flex min-h-[3.75rem] min-w-0 items-center gap-3 px-4 py-2">
                       <Avatar
@@ -511,9 +508,7 @@ export function ProgressList({
                       />
                       <div className="min-w-0 flex-1">
                         <span className="block truncate text-body text-label">{item.profile?.name || "Membro"}</span>
-                        {dates.length > 0 && (
-                          <span className="block truncate text-footnote text-label-2">{dates.join(" · ")}</span>
-                        )}
+                        {dates && <span className="tabular block truncate text-footnote text-label-2">{dates}</span>}
                       </div>
                       <div className="flex shrink-0 flex-col items-end gap-0.5">
                         <span className={cn("inline-flex items-center gap-1 text-footnote font-medium", meta.color)}>

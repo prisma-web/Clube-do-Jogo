@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "./app-link";
 import { motion } from "motion/react";
 import { Minus, ThumbsDown, ThumbsUp, X } from "lucide-react";
@@ -304,7 +305,8 @@ export function QuickVotingDeck() {
   const facts = [card.game.release_year, card.game.duration_hours ? `${card.game.duration_hours} h` : null].filter(
     Boolean,
   );
-  return (
+  // No body (fora do contexto de empilhamento do shell), para ficar acima de tudo que flutua na tela.
+  return createPortal(
     <div
       className="ui-scrim fixed inset-0 z-[300] flex items-end justify-center bg-[var(--scrim)] sm:items-center sm:p-4"
       role="dialog"
@@ -388,7 +390,8 @@ export function QuickVotingDeck() {
           {position} de {total}
         </p>
       </section>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
