@@ -11,6 +11,7 @@ import { replaceUrlParams, useUrlDialog } from "@/hooks/use-url-state";
 import { formatDay, type DiaryEntry } from "@/lib/diary";
 import { LogGameSheet } from "./log-game-sheet";
 import { ReviewText, VisibilityTag, gameHref } from "./parts";
+import { useProfileAudience } from "./profile-audience";
 import { personal, useDiary } from "./scope";
 import { LikedMark, Stars } from "./stars";
 import { useDiaryActions } from "./use-diary-actions";
@@ -60,7 +61,8 @@ export const LogDetailSheet = personal(function LogDetailSheet({
   const [last, setLast] = useState(entry);
   if (entry && entry !== last) setLast(entry);
   const shown = entry || last;
-  const own = shown?.user_id === userId;
+  // In "Ver como os outros veem" your own entry reads as a visitor's: no edit, spoilers masked.
+  const own = !useProfileAudience() && shown?.user_id === userId;
 
   return (
     <>

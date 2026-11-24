@@ -21,15 +21,18 @@ import { TextField } from "@/components/ui/text-field";
 import { countGames, diaryErrorMessage, diaryKeys, fetchDiaryVisibility, fetchLists, listPath, type DiaryGame, type ListSummary } from "@/lib/diary";
 import { cn } from "@/lib/utils";
 import { VisibilityField, VisibilityTag } from "./parts";
+import { useAudienceKey, useProfileAudience } from "./profile-audience";
 import { personal, useDiary } from "./scope";
 import { useDiaryActions } from "./use-diary-actions";
 
 /** A person's lists the reader may see. */
 export function useLists(ownerId: string | null) {
   const { supabase, isDemo } = useDiary();
+  const audience = useProfileAudience();
+  const key = useAudienceKey();
   return useStaleQuery<ListSummary[]>(
-    diaryKeys.lists(ownerId || ""),
-    () => (isDemo ? Promise.resolve([]) : fetchLists(supabase, ownerId!)),
+    key(diaryKeys.lists(ownerId || "")),
+    () => (isDemo ? Promise.resolve([]) : fetchLists(supabase, ownerId!, audience)),
     Boolean(ownerId),
     { isEmpty: (lists) => lists.length === 0 },
   );

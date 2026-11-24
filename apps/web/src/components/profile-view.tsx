@@ -2,10 +2,11 @@
 import { useClub } from "@/components/club-provider";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CloudOff, Eye, Gamepad2, Library, Plus, Trophy, UserRound } from "lucide-react";
+import { Check, CloudOff, Gamepad2, Library, Lock, Plus, Trophy, UserRound } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { fetchProfileWithGames } from "@/lib/data";
+import { audienceCode, fetchPreviewAccess, type ProfileAudience } from "@/lib/diary";
 import { useStaleQuery } from "@/hooks/use-stale-query";
 import { useApp } from "./app-provider";
 import { Avatar } from "./ui/avatar";
@@ -23,6 +24,8 @@ import { PlatformCard } from "./platform-card";
 import { FollowButton } from "./diary/follow-button";
 import { ProfileDiarySections } from "./diary/profile-diary-sections";
 import { ProfileHero } from "./diary/profile-hero";
+import { ProfileAudienceProvider, parseAudience, useLibraryAccess } from "./diary/profile-audience";
+import { ProfilePreviewBanner } from "./diary/profile-preview-banner";
 import { useUrlDialog } from "@/hooks/use-url-state";
 import { useTabParam } from "./ui/use-tab-param";
 
@@ -43,22 +46,42 @@ function avatarUrlProblem(value: string) {
   return "Use um link de imagem que comece com https://.";
 }
 
-export function ProfileView({
-  profileId,
-  own = false,
-}: {
-  profileId: string;
-  own?: boolean;
-}) {
+/**
+ * A profile. Someone else's shows what you may see of it; your own (`own`) shows everything and its
+ * editing. "Ver como os outros veem" (`?visao=visitante&como=<audience>`) is your own profile drawn
+ * exactly as another person's, with only what that visitor may see: every query then asks the server
+ * for your rows as that visitor reads them (`ProfileAudienceProvider`).
+ */
+export function ProfileView({ profileId, own = false }: { profileId: string; own?: boolean }) {
+  const searchParams = useSearchParams();
+  const preview = own && searchParams.get("visao") === "visitante";
+  const audience = preview ? parseAudience(searchParams.get("como")) : null;
+  return (
+    <ProfileAudienceProvider audience={audience}>
+      <ProfileScreen profileId={profileId} own={own} audience={audience} />
+    </ProfileAudienceProvider>
+  );
+}
+
+function ProfileScreen({ profileId, own, audience }: { profileId: string; own: boolean; audience: ProfileAudience | null }) {
   const { clubId } = useClub();
   const supabase = useMemo(() => createClient(clubId), [clubId]);
   const { isDemo, refreshProfile, updateProfile } = useApp();
   const query = useStaleQuery(
-    `profile-games:${profileId}`,
-    () => fetchProfileWithGames(supabase, profileId, isDemo),
+    audience ? `profile-games:${profileId}:como:${audienceCode(audience)}` : `profile-games:${profileId}`,
+    async () => {
+      const data = await fetchProfileWithGames(supabase, profileId, isDemo);
+      if (!audience || isDemo) return data;
+      // Your own profile as the imagined visitor gets it: not found at all, or without the library.
+      const access = await fetchPreviewAccess(supabase, audience);
+      if (!access.profile) return { ...data, profile: null };
+      if (!access.library) return { ...data, backlog: [], completed: [], favorites: [], library: [], platforms: [] };
+      return data;
+    },
     true,
     { staleTime: 120_000 },
   );
+  const libraryAccess = useLibraryAccess(profileId);
   const [name, setName] = useState("");
   const [bio, setBio] = useState("");
   const [avatar, setAvatar] = useState("");
@@ -70,9 +93,11 @@ export function ProfileView({
   const router = useRouter();
   const pathname = usePathname();
   // "Ver como os outros veem": your own profile drawn exactly as a visitor's, until "Sair".
-  const searchParams = useSearchParams();
-  const preview = own && searchParams.get("visao") === "visitante";
+  const preview = Boolean(audience);
   const leavePreview = () => router.replace(pathname);
+  const changeAudience = (next: ProfileAudience) =>
+    router.replace(`${pathname}?visao=visitante&como=${audienceCode(next)}`, { scroll: false });
+  const banner = audience && <ProfilePreviewBanner audience={audience} onChange={changeAudience} onLeave={leavePreview} />;
   const [activeTab, setActiveTab] = useTabParam(
     "list",
     ["backlog", "completed", "platforms"] as const,
@@ -150,33 +175,42 @@ export function ProfileView({
       <DelayedSkeleton loading fallback={<ProfileSkeleton />} />
     );
   if (!data.profile)
-    // Profiles are visible only to the person and to members of a club they share.
+    // A profile is found by club co-members, by followers and the people it follows, and by anyone
+    // once it has something public (profiles_read_shared / profiles_read_social).
     return (
-      <EmptyState
-        icon={<UserRound />}
-        title="Perfil não disponível"
-        message="Você vê o perfil de quem participa de um clube com você."
-      />
+      <div className="mx-auto w-full max-w-3xl space-y-4">
+        {banner}
+        <EmptyState
+          icon={<UserRound />}
+          title="Perfil não disponível"
+          message={
+            preview
+              ? "Quem está fora dos seus clubes e não segue você só encontra seu perfil quando você tem um registro ou uma lista pública."
+              : "Você vê o perfil de quem participa de um clube com você, de quem você segue ou de quem publica algo."
+          }
+        />
+      </div>
     );
 
   const person = data.profile;
   const displayName = person.name?.trim() || "Membro do clube";
+  // An empty shelf of someone whose library you may not read is private, not empty.
+  const closed = libraryAccess === false;
   const lists = {
     backlog: { games: data.backlog, empty: "Nenhum jogo na biblioteca", icon: <Library /> },
     completed: { games: data.completed, empty: "Nenhum jogo finalizado", icon: <Trophy /> },
   } as const;
+  const privateShelf = (
+    <EmptyState
+      compact
+      icon={<Lock />}
+      title="Biblioteca privada"
+      message={preview ? "Este visitante não vê sua biblioteca." : `${displayName} não compartilha a biblioteca com você.`}
+    />
+  );
   return (
     <div className="mx-auto w-full max-w-3xl space-y-4 sm:space-y-6">
-      {preview && (
-        <div className="flex min-h-11 items-center justify-center gap-2 rounded-button bg-fill-3 px-4 text-footnote text-label-2">
-          <Eye aria-hidden className="size-4 shrink-0" />
-          <span>Visualizando como os outros veem</span>
-          <span aria-hidden>·</span>
-          <button type="button" onClick={leavePreview} className="hit font-semibold text-accent-text">
-            Sair
-          </button>
-        </div>
-      )}
+      {banner}
       <ProfileHero
         profileId={profileId}
         mine={own && !preview}
@@ -205,17 +239,17 @@ export function ProfileView({
               </div>
             )}
             {preview && (
-              // What a visitor sees here; it does nothing on your own profile.
-              <Button className="mt-3" disabled aria-disabled>
-                <Plus aria-hidden />
-                Seguir
+              // What the visitor sees here (a follower: "Seguindo"); it does nothing on your own profile.
+              <Button className="mt-3 w-[8.25rem] px-0" variant={audience?.follower ? "gray" : "filled"} disabled aria-disabled>
+                {audience?.follower ? <Check aria-hidden /> : <Plus aria-hidden />}
+                {audience?.follower ? "Seguindo" : "Seguir"}
               </Button>
             )}
           </header>
         }
       />
 
-      <ProfileDiarySections profileId={profileId} own={own && !preview} />
+      <ProfileDiarySections profileId={profileId} own={own && !preview} name={displayName} />
 
       <Segmented
         label="Listas do perfil"
@@ -241,6 +275,8 @@ export function ProfileView({
                 ))}
               </ul>
             </>
+          ) : closed ? (
+            privateShelf
           ) : (
             <EmptyState compact icon={<Gamepad2 />} title="Nenhum console adicionado" />
           )
@@ -253,6 +289,8 @@ export function ProfileView({
               ))}
             </PosterGrid>
           </>
+        ) : closed ? (
+          privateShelf
         ) : (
           <EmptyState compact icon={lists[activeTab].icon} title={lists[activeTab].empty} />
         )}

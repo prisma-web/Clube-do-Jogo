@@ -90,6 +90,47 @@ export interface FollowGraph {
   followers: string[];
 }
 
+/**
+ * Who is imagined looking at your profile in "Ver como os outros veem": two facts about that visitor,
+ * the ones the database's visibility rules depend on (supabase/migrations/20261130030000_profile_audience.sql).
+ */
+export interface ProfileAudience {
+  /** Follows you: also sees what you share with followers. */
+  follower: boolean;
+  /** Is in one of your clubs: finds your profile, and your library when it is open to your clubs. */
+  member: boolean;
+}
+
+/** What that visitor reaches: the profile at all, and the library (favorites, statuses, games, consoles). */
+export interface PreviewAccess {
+  profile: boolean;
+  library: boolean;
+}
+
+export type FollowDirection = "followers" | "following";
+
+/** A person of someone's followers or following, as `profile_follows` names them. */
+export interface FollowPerson extends PersonCard {
+  bio: string | null;
+  is_self: boolean;
+  /** The reader follows this person. */
+  i_follow: boolean;
+}
+
+/** `profile_follows`: the people the reader may see, plus how many exist and how many are not named. */
+export interface FollowPeople {
+  people: FollowPerson[];
+  total: number;
+  hidden: number;
+}
+
+/** A game the person is playing now. */
+export interface PlayingEntry {
+  game: DiaryGame;
+  /** When it got this status (or the day of the log that says so). */
+  since: string;
+}
+
 /** The fields of the "Registrar" form. */
 export interface LogInput {
   played_on: string;
@@ -146,6 +187,11 @@ export const diaryKeys = {
   lists: (userId: string) => `diary:lists:${userId}`,
   list: (listId: string) => `diary:list:${listId}`,
   stats: (userId: string) => `diary:stats:${userId}`,
+  playing: (userId: string) => `diary:playing:${userId}`,
+  library: (userId: string) => `diary:library-access:${userId}`,
+  people: (userId: string, direction: FollowDirection) => `diary:people:${direction}:${userId}`,
+  /** The visitor preview of your own profile: one cache entry per audience, apart from your own data. */
+  preview: (audience: ProfileAudience, rawKey: string) => `preview:${audienceCode(audience)}:${rawKey}`,
   game: (gameId: string) => `diary:game:${gameId}`,
   gameNotes: (gameId: string) => `diary:game-notes:${gameId}`,
   gameClubs: (gameId: string) => `diary:game-clubs:${gameId}`,
@@ -300,6 +346,24 @@ export function sortFavorites(entries: readonly FavoriteEntry[]): FavoriteEntry[
   });
 }
 
+/** A short, stable name of an audience for URLs and cache keys. */
+export function audienceCode(audience: ProfileAudience): string {
+  return audience.follower ? (audience.member ? "seguidor-clube" : "seguidor") : audience.member ? "clube" : "publico";
+}
+
+/**
+ * "Jogando agora": the games whose status is Jogando, newest first, when the reader may see the
+ * statuses (the library); otherwise the games whose latest log the reader may see says Jogando.
+ */
+export function playingNow(statuses: readonly PlayingEntry[] | null, entries: readonly DiaryEntry[]): PlayingEntry[] {
+  if (statuses) return [...statuses];
+  const latest = new Map<string, DiaryEntry>();
+  for (const entry of entries) if (entry.status_after && !latest.has(entry.game.id)) latest.set(entry.game.id, entry);
+  return [...latest.values()]
+    .filter((entry) => entry.status_after === "playing")
+    .map((entry) => ({ game: entry.game, since: entry.played_on }));
+}
+
 /** The public address of a list (shareable when the list is public). */
 export function listPath(listId: string): string {
   return `/listas/${listId}`;
@@ -323,11 +387,14 @@ export async function fetchDiaryPage(
   supabase: SupabaseClient,
   userId: string,
   { offset = 0, limit = DIARY_PAGE_SIZE }: { offset?: number; limit?: number } = {},
+  /** Your own diary as this visitor would read it (the server filters by the same rule as RLS). */
+  audience?: ProfileAudience | null,
 ): Promise<DiaryPage> {
-  const { data, error } = await supabase
-    .from("game_logs")
-    .select(`*, game:games(${DIARY_GAME_COLUMNS})`)
-    .eq("user_id", userId)
+  const columns = `*, game:games(${DIARY_GAME_COLUMNS})`;
+  const { data, error } = await (audience
+    ? supabase.rpc("profile_preview_logs", { as_follower: audience.follower }).select(columns)
+    : supabase.from("game_logs").select(columns).eq("user_id", userId)
+  )
     .order("played_on", { ascending: false })
     .order("created_at", { ascending: false })
     .range(offset, offset + limit);
@@ -386,12 +453,12 @@ export async function fetchFavorites(supabase: SupabaseClient, userId: string): 
 }
 
 /** A person's lists the reader may see, most recently changed first. */
-export async function fetchLists(supabase: SupabaseClient, ownerId: string): Promise<ListSummary[]> {
-  const { data, error } = await supabase
-    .from("game_lists")
-    .select(`*, items:game_list_items(position,game:games(${DIARY_GAME_COLUMNS}))`)
-    .eq("owner_id", ownerId)
-    .order("updated_at", { ascending: false });
+export async function fetchLists(supabase: SupabaseClient, ownerId: string, audience?: ProfileAudience | null): Promise<ListSummary[]> {
+  const columns = `*, items:game_list_items(position,game:games(${DIARY_GAME_COLUMNS}))`;
+  const { data, error } = await (audience
+    ? supabase.rpc("profile_preview_lists", { as_follower: audience.follower }).select(columns)
+    : supabase.from("game_lists").select(columns).eq("owner_id", ownerId)
+  ).order("updated_at", { ascending: false });
   if (error) fail(error);
   return ((data || []) as unknown as Array<GameList & { items: Array<GameRow & { position: number }> }>).map(({ items, ...list }) => {
     const ordered = (items || []).filter((item) => item.game).sort((a, b) => a.position - b.position);
@@ -422,10 +489,51 @@ export async function fetchListDetail(supabase: SupabaseClient, listId: string):
   };
 }
 
-export async function fetchProfileStats(supabase: SupabaseClient, userId: string): Promise<ProfileStats> {
-  const { data, error } = await supabase.rpc("profile_stats", { target_user: userId });
+export async function fetchProfileStats(supabase: SupabaseClient, userId: string, audience?: ProfileAudience | null): Promise<ProfileStats> {
+  const { data, error } = audience
+    ? await supabase.rpc("profile_preview_stats", { as_follower: audience.follower, as_member: audience.member })
+    : await supabase.rpc("profile_stats", { target_user: userId });
   if (error) fail(error);
   return data as ProfileStats;
+}
+
+/** What a visitor of this audience reaches of your profile (`profile_preview_access`). */
+export async function fetchPreviewAccess(supabase: SupabaseClient, audience: ProfileAudience): Promise<PreviewAccess> {
+  const { data, error } = await supabase.rpc("profile_preview_access", { as_follower: audience.follower, as_member: audience.member });
+  if (error) fail(error);
+  const access = (data || {}) as Partial<PreviewAccess>;
+  return { profile: Boolean(access.profile), library: Boolean(access.library) };
+}
+
+/** Whether the reader may see the person's library (so an empty shelf can say "private" instead of "empty"). */
+export async function fetchCanReadLibrary(supabase: SupabaseClient, userId: string): Promise<boolean> {
+  const { data, error } = await supabase.rpc("can_read_library", { target_user: userId });
+  if (error) fail(error);
+  return Boolean(data);
+}
+
+/** The games the person is playing now (status Jogando), newest first; empty when the library is not readable. */
+export async function fetchPlayingStatuses(supabase: SupabaseClient, userId: string): Promise<PlayingEntry[]> {
+  const { data, error } = await supabase
+    .from("game_statuses")
+    .select(`updated_at,game:games(${DIARY_GAME_COLUMNS})`)
+    .eq("user_id", userId)
+    .eq("status", "playing")
+    .order("updated_at", { ascending: false })
+    .limit(12);
+  if (error) fail(error);
+  return ((data || []) as unknown as Array<GameRow & { updated_at: string }>)
+    .filter((row) => row.game)
+    .map((row) => ({ game: row.game!, since: row.updated_at }));
+}
+
+/** Someone's followers or following, or null when the reader may not see the profile. */
+export async function fetchFollowPeople(supabase: SupabaseClient, userId: string, direction: FollowDirection): Promise<FollowPeople | null> {
+  const { data, error } = await supabase.rpc("profile_follows", { target_user: userId, direction, max_results: 500 });
+  if (error) fail(error);
+  if (!data) return null;
+  const page = data as Partial<FollowPeople>;
+  return { people: page.people || [], total: page.total || 0, hidden: page.hidden || 0 };
 }
 
 export async function fetchGameDiary(supabase: SupabaseClient, userId: string, gameId: string): Promise<GameDiary> {

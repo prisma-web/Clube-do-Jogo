@@ -7,7 +7,8 @@ import { useStaleQuery } from "@/hooks/use-stale-query";
 import { Button, IconButton } from "@/components/ui/button";
 import { Poster } from "@/components/ui/poster";
 import { Sheet } from "@/components/ui/sheet";
-import { diaryKeys, fetchFavorites, type DiaryGame, type FavoriteEntry } from "@/lib/diary";
+import { diaryKeys, fetchFavorites, fetchPreviewAccess, type DiaryGame, type FavoriteEntry } from "@/lib/diary";
+import { useAudienceKey, useProfileAudience } from "./profile-audience";
 import { GamePicker } from "./game-picker";
 import { personal, useDiary } from "./scope";
 import { useDiaryActions } from "./use-diary-actions";
@@ -15,9 +16,16 @@ import { useDiaryActions } from "./use-diary-actions";
 /** The signed-in person's favorites: the four profile highlights first, then the rest. */
 export function useFavorites(userId: string | null) {
   const { supabase, isDemo } = useDiary();
+  const audience = useProfileAudience();
+  const key = useAudienceKey();
   return useStaleQuery<FavoriteEntry[]>(
-    diaryKeys.favorites(userId || ""),
-    () => (isDemo ? Promise.resolve([]) : fetchFavorites(supabase, userId!)),
+    key(diaryKeys.favorites(userId || "")),
+    async () => {
+      if (isDemo) return [];
+      // Favorites are part of the library: the imagined visitor sees them only when they may read it.
+      if (audience && !(await fetchPreviewAccess(supabase, audience)).library) return [];
+      return fetchFavorites(supabase, userId!);
+    },
     Boolean(userId),
     { isEmpty: (entries) => entries.length === 0 },
   );
