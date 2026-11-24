@@ -5,9 +5,9 @@
  * layer — menu, popover, action sheet, sheet, dialog, image viewer, hold wheel — before anything navigates; Back
  * leaves the page only once nothing is open (Android "predictive back", and Paulo's Time Tracker).
  *
- * Built on the platform's CloseWatcher (Chromium: Chrome and installed PWAs on Android, desktop Chrome/Edge): each
- * open layer holds a watcher and the newest gets the request, so nested layers close one per Back. No history
- * entry is pushed for an ephemeral layer, which keeps the rest of the rules for free:
+ * Built on the platform's CloseWatcher (Chrome and installed PWAs on Android, desktop Chrome/Edge, Firefox from
+ * 149): each open layer holds a watcher and the newest gets the request, so nested layers close one per Back. No
+ * history entry is pushed for an ephemeral layer, which keeps the rest of the rules for free:
  * - closing it with its X, a tap outside or an item leaves no entry behind, so Back is never "spent" twice;
  * - Forward never reopens a menu;
  * - moving inside a layer (next image, a tab in a sheet) never adds steps to Back.
@@ -16,7 +16,7 @@
  * Their `onClose` goes back one entry (consuming the `?modal=` step), so the page entry underneath still reopens
  * the dialog when you return to it.
  *
- * Without CloseWatcher (Safari, Firefox) Back keeps the browser's behaviour (URL dialogs still close on Back,
+ * Without CloseWatcher (Safari, older Firefox) Back keeps the browser's behaviour (URL dialogs still close on Back,
  * ephemeral layers do not) and Esc still closes the top layer through the keyboard fallback below.
  *
  * Radix layers handle Esc themselves and cancel the key, which keeps the watcher from closing a second layer.

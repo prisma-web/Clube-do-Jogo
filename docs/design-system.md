@@ -208,7 +208,7 @@ setas só com hover, faixa de miniaturas a partir de 640 px. Movimento reduzido:
     (`setParam`), nunca empilha: o Voltar fecha a galeria, não volta à imagem anterior;
   - feito com CloseWatcher (Chrome e PWA no Android, Chrome/Edge no desktop): a camada com URL também
     registra o seu, porque o Chrome entrega o Voltar ao CloseWatcher mais novo antes do histórico. Sem
-    CloseWatcher (Safari, Firefox) o Esc continua valendo e o Voltar só fecha os diálogos com URL.
+    CloseWatcher (Safari, Firefox antes da 149) o Esc continua valendo e o Voltar só fecha os diálogos com URL.
 - O último clube usado é lembrado (`useLastClub`). Trocar de clube é navegação no cliente; o `ClubProvider`
   continua montado. Badges: `useNotificationBadges` (RPC `unread_notification_count()` + `user_notifications`;
   falha em silêncio se não existirem).
