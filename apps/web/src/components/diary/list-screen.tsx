@@ -324,11 +324,12 @@ function Detail({ detail }: { detail: ListDetail }) {
 }
 
 function Screen({ listId }: { listId: string }) {
-  const { supabase, userId, isDemo } = useDiary();
+  const { supabase, isDemo } = useDiary();
+  // Public lists are readable signed out too (docs/public-profiles.md).
   const query = useStaleQuery<ListDetail | null>(
     diaryKeys.list(listId),
     () => (isDemo ? Promise.resolve(null) : fetchListDetail(supabase, listId)),
-    Boolean(userId),
+    true,
     { isEmpty: (detail) => detail === null },
   );
   return (
