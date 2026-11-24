@@ -1,10 +1,33 @@
 "use client";
 
+import { useState } from "react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import Link from "@/components/app-link";
+import { useBackDismiss } from "@/hooks/use-back-dismiss";
 import { cn } from "@/lib/utils";
 
-export const Menu = DropdownMenu.Root;
+/**
+ * Open state of a Radix root, controlled or not, that also closes on the phone's Back (and Esc): every menu built
+ * from these closes with Back instead of navigating (hooks/use-back-dismiss.ts).
+ */
+export function useDismissableOpen(props: {
+  open?: boolean;
+  defaultOpen?: boolean;
+  onOpenChange?: (open: boolean) => void;
+}) {
+  const [inner, setInner] = useState(props.defaultOpen ?? false);
+  const open = props.open ?? inner;
+  const onOpenChange = (next: boolean) => {
+    if (props.open === undefined) setInner(next);
+    props.onOpenChange?.(next);
+  };
+  useBackDismiss(open, () => onOpenChange(false));
+  return { open, onOpenChange };
+}
+
+export function Menu(props: React.ComponentProps<typeof DropdownMenu.Root>) {
+  return <DropdownMenu.Root {...props} {...useDismissableOpen(props)} />;
+}
 export const MenuTrigger = DropdownMenu.Trigger;
 
 /** Menu de contexto (vidro, itens de 44 pt). Cresce a partir do botão que o abriu e some mais rápido. */

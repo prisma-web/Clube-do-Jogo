@@ -1,7 +1,7 @@
 "use client";
 
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { useCloseRequest } from "@/hooks/use-close-request";
+import { useBackDismiss } from "@/hooks/use-back-dismiss";
 import { cn } from "@/lib/utils";
 
 /**
@@ -29,7 +29,7 @@ export function Confirm({
   onConfirm: () => void | Promise<unknown>;
   busy?: boolean;
 }) {
-  useCloseRequest(open, () => onOpenChange(false));
+  useBackDismiss(open, () => onOpenChange(false));
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>

@@ -2,7 +2,7 @@
 
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
-import { useCloseRequest } from "@/hooks/use-close-request";
+import { useBackDismiss } from "@/hooks/use-back-dismiss";
 import { cn } from "@/lib/utils";
 import { IconButton } from "./button";
 
@@ -34,7 +34,7 @@ export function Sheet({
   className?: string;
   trigger?: React.ReactNode;
 }) {
-  useCloseRequest(open, () => onOpenChange(false));
+  useBackDismiss(open, () => onOpenChange(false));
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       {trigger && <DialogPrimitive.Trigger asChild>{trigger}</DialogPrimitive.Trigger>}
