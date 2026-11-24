@@ -324,7 +324,8 @@ export function RankingScreen() {
         clubId,
       ),
     Boolean(user) && !noCycleYet,
-    { revision: clubRevision },
+    // Trocar de ciclo mantém a lista anterior (esmaecida e sem toque) até a nova chegar: nada de skeleton.
+    { revision: clubRevision, keepPrevious: true },
   );
   const ranking = useMemo(() => rankingQuery.data || [], [rankingQuery.data]);
   const usedVotes = usedWouldPlayVotes(ranking);
@@ -723,7 +724,8 @@ export function RankingScreen() {
     if (saved) toast.show({ message: "Adicionado a Meus Jogos", undo });
   }
 
-  const loading = !noCycleYet && rankingQuery.status === "loading";
+  const loading = !noCycleYet && rankingQuery.data === undefined && rankingQuery.status === "loading";
+  const stale = rankingQuery.isPlaceholder;
   const cycleLabel = formatCycle(cycles, selectedMonth);
   return (
     <Page>
@@ -756,7 +758,7 @@ export function RankingScreen() {
 
       {!isHistorical && voteLimit !== null && !noCycleYet && (
         // Duas linhas de altura fixa: nada pula quando os votos chegam nem quando o limite é atingido.
-        <div role="status" className={cn("min-h-[2.375rem]", !rankingQuery.data && "invisible")}>
+        <div role="status" className={cn("min-h-[2.375rem]", (!rankingQuery.data || stale) && "invisible")}>
           <p className="flex items-center gap-2.5 text-subhead text-label">
             <span aria-hidden className="flex gap-1">
               {Array.from({ length: Math.min(voteLimit, 10) }).map((_, index) => (
@@ -844,7 +846,10 @@ export function RankingScreen() {
             ) : !filteredRanking.length ? (
               <EmptyState icon={<Search />} title="Nenhum jogo encontrado" message="Confira o nome ou limpe a busca." />
             ) : (
-              <div className="space-y-6">
+              <div
+                aria-busy={stale || undefined}
+                className={cn("space-y-6 transition-opacity duration-200", stale && "pointer-events-none opacity-50")}
+              >
                 {sections.map((section) => (
                   <section key={section.key} className="min-w-0">
                     {section.label && (
