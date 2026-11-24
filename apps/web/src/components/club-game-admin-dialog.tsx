@@ -9,7 +9,6 @@ import { GameDialogPreview } from "./game-dialog-preview";
 import { Button, IconButton } from "./ui/button";
 import { Notice } from "./ui/form";
 import { Sheet } from "./ui/sheet";
-import { cn } from "@/lib/utils";
 
 export function ClubGameAdminDialog({
   game,
@@ -103,13 +102,13 @@ export function ClubGameAdminDialog({
           label={`Definir ${game.title} como jogo do clube`}
           size="sm"
           variant="tinted"
-          className={cn("club-admin-trigger", className)}
+          className={className}
           onClick={() => dialog.show()}
         >
           <Crown />
         </IconButton>
       ) : variant === "button" ? (
-        <Button variant="tinted" className={cn("club-admin-trigger", className)} onClick={() => dialog.show()}>
+        <Button variant="gray" className={className} onClick={() => dialog.show()}>
           <Crown aria-hidden />
           Gerenciar jogo do clube
         </Button>

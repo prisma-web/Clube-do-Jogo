@@ -75,13 +75,19 @@ body,
   color: var(--support-backlog) !important;
 }
 .dialog-overlay {
-  background: radial-gradient(circle at 50% 34%, rgb(12 10 19 / 46%), rgb(5 5 8 / 78%)) !important;
+  background: var(--scrim) !important;
   backdrop-filter: blur(7px) saturate(.82) !important;
 }
-.gallery-overlay {
-  background: radial-gradient(circle at 50% 36%, rgb(4 4 7 / 76%), rgb(0 0 0 / 93%)) !important;
-  backdrop-filter: blur(9px) saturate(.75) !important;
+/* Visualizador de mídia (galeria ampliada): palco escuro em qualquer tema, como o Fotos do iOS. Os controles
+   são claros sobre o palco; não dependem das cores do tema. */
+.media-stage { background: rgb(0 0 0 / 0.92); }
+.media-control {
+  color: rgb(255 255 255 / 0.92);
+  background: rgb(60 60 67 / 0.6);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(180%);
 }
+.media-thumb-active { box-shadow: 0 0 0 2px rgb(255 255 255 / 0.92); }
 .admin-choice { white-space: normal; }
 .admin-choice[data-emphasis='secondary'] { border-color: rgb(255 255 255 / 8%); background: rgb(255 255 255 / 3.5%); color: #d4d4d8; }
 .admin-choice[data-emphasis='secondary'] span span { color: #71717a; }

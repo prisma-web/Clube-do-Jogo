@@ -6,18 +6,14 @@ import { useClub } from "@/components/club-provider";
 import { useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { useParams, useSearchParams } from "next/navigation";
-import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import * as Tabs from "@radix-ui/react-tabs";
 import {
-  CalendarDays,
+  Check,
   CheckCircle2,
-  Clock3,
+  ChevronsUpDown,
+  CloudOff,
   Gamepad2,
   Heart,
-  ImageIcon,
-  LayoutDashboard,
-  ListChecks,
-  NotebookPen,
+  Plus,
   Share2,
   ThumbsDown,
   ThumbsUp,
@@ -25,39 +21,35 @@ import {
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { fetchGame, fetchUserPlatforms } from "@/lib/data";
-import type {
-  Profile,
-  UserPlatform,
-  VoteChoice,
-  VoteParticipant,
-  VoteReason,
-} from "@/lib/types";
-import {
-  ACTIVE_RANKING_FORMULA,
-  legacyRankingScore,
-  preferenceRankingScore,
-} from "@/lib/ranking";
-import { shiftMonth, youtubeEmbedUrl } from "@/lib/utils";
+import type { Profile, UserPlatform, VoteChoice, VoteParticipant, VoteReason } from "@/lib/types";
+import { ACTIVE_RANKING_FORMULA, legacyRankingScore, preferenceRankingScore } from "@/lib/ranking";
+import { cn, shiftMonth, youtubeEmbedUrl } from "@/lib/utils";
 import { useStaleQuery } from "@/hooks/use-stale-query";
 import { useApp } from "@/components/app-provider";
-import { Skeleton } from "@/components/ui/skeleton";
 import { GameGallery } from "@/components/game-gallery";
 import { GameMugshots } from "@/components/game-mugshots";
 import { GameCover } from "@/components/game-cover";
 import { RatingDisplay } from "@/components/rating-slider";
-import { GameActionButton } from "@/components/game-action-button";
 import { FloatingTrailer } from "@/components/floating-trailer";
 import { ClubGameAdminDialog } from "@/components/club-game-admin-dialog";
 import { PreferenceParticipantsDialog } from "@/components/preference-participants-dialog";
 import { VoteReasonDialog } from "@/components/vote-reason-dialog";
+import { Button, IconButton } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
+import { BackLink, SectionHeader } from "@/components/ui/page";
+import { Segmented } from "@/components/ui/segmented";
+import { DelayedSkeleton, Skeleton } from "@/components/ui/skeleton";
+import { useToast } from "@/components/ui/toast";
 import { useUrlTab } from "@/hooks/use-url-state";
 import { userErrorMessage } from "@/lib/user-errors";
+import { GameSkeleton } from "./skeleton";
 
 function TabSkeleton() {
   return (
     <div className="space-y-3">
-      <Skeleton className="h-28 w-full rounded-2xl" />
-      <Skeleton className="h-40 w-full rounded-2xl" />
+      <Skeleton className="h-28 w-full rounded-card" />
+      <Skeleton className="h-40 w-full rounded-card" />
     </div>
   );
 }
@@ -86,8 +78,14 @@ interface GamePeople {
 }
 
 const preferenceOptions = [
-  { value: "would_not_play", label: "Não", Icon: ThumbsDown },
-  { value: "would_play", label: "Jogaria", Icon: ThumbsUp },
+  { value: "would_not_play", label: "Não", tone: "tone-negative", Icon: ThumbsDown },
+  { value: "would_play", label: "Jogaria", tone: "tone-positive", Icon: ThumbsUp },
+] as const;
+
+const tabs = [
+  { value: "overview", label: "Visão geral" },
+  { value: "progress", label: "Progresso" },
+  { value: "notes", label: "Anotações" },
 ] as const;
 
 export default function GamePage() {
@@ -102,9 +100,10 @@ export default function GamePage() {
     selectedMonth,
     isHistorical,
     activeCycle,
-    runOptimistic,
+    showError,
     clubRevision,
   } = useApp();
+  const toast = useToast();
   // Votes go to the open cycle only; the database refuses them otherwise.
   const canVote = Boolean(clubId && activeCycle) && !isHistorical;
   const voteMonth = shiftMonth(selectedMonth, 1);
@@ -311,39 +310,43 @@ export default function GamePage() {
     peopleQuery.setData((current) => ({ ...(current || people), ...patch }));
   }
 
-  async function addToBacklog() {
-    if (!game || people.inBacklog) return;
-    if (isDemo) patchPeople({ inBacklog: true });
-    else
-      await runOptimistic(
-        "Adicionando a Meus Jogos…",
-        () => patchPeople({ inBacklog: true }),
-        () => patchPeople({ inBacklog: false }),
-        () =>
-          supabase
-            .from("backlogs")
-            .upsert(
-              { user_id: user!.id, game_id: game.id },
-              { onConflict: "user_id,game_id" },
-            ),
-      );
+  /** Otimista e silencioso: aplica na hora; só reverte e avisa se o servidor recusar. */
+  async function optimistic(
+    apply: () => void,
+    rollback: () => void,
+    operation: () => PromiseLike<{ error: unknown }>,
+  ) {
+    apply();
+    try {
+      const { error } = await operation();
+      if (error) throw error;
+      return true;
+    } catch (error) {
+      rollback();
+      showError(error);
+      return false;
+    }
   }
 
-  async function removeFromBacklog() {
-    if (!game || !people.inBacklog) return;
-    if (isDemo) patchPeople({ inBacklog: false });
-    else
-      await runOptimistic(
-        "Removendo de Meus Jogos…",
-        () => patchPeople({ inBacklog: false }),
-        () => patchPeople({ inBacklog: true }),
-        () =>
-          supabase
-            .from("backlogs")
-            .delete()
-            .eq("user_id", user!.id)
-            .eq("game_id", game.id),
-      );
+  async function setInBacklog(inBacklog: boolean, announce = true) {
+    if (!game) return;
+    const saved = isDemo
+      ? (patchPeople({ inBacklog }), true)
+      : await optimistic(
+          () => patchPeople({ inBacklog }),
+          () => patchPeople({ inBacklog: !inBacklog }),
+          () =>
+            inBacklog
+              ? supabase
+                  .from("backlogs")
+                  .upsert({ user_id: user!.id, game_id: game.id }, { onConflict: "user_id,game_id" })
+              : supabase.from("backlogs").delete().eq("user_id", user!.id).eq("game_id", game.id),
+        );
+    if (saved && announce)
+      toast.show({
+        message: inBacklog ? "Adicionado a Meus Jogos" : "Removido de Meus Jogos",
+        undo: () => void setInBacklog(!inBacklog, false),
+      });
   }
 
   async function setPreference(
@@ -410,8 +413,7 @@ export default function GamePage() {
           .eq("user_id", user!.id)
           .eq("game_id", game.id)
           .eq("vote_month", voteMonth);
-    await runOptimistic(
-      choice ? "Salvando escolha…" : "Removendo escolha…",
+    await optimistic(
       () => patchPeople(next),
       () => patchPeople(previousVote),
       () => request,
@@ -437,8 +439,7 @@ export default function GamePage() {
           .delete()
           .eq("user_id", user!.id)
           .eq("game_id", game.id);
-    await runOptimistic(
-      favorite ? "Adicionando aos favoritos…" : "Removendo dos favoritos…",
+    await optimistic(
       () => patchPeople({ favorite }),
       () => patchPeople({ favorite: !favorite }),
       () => request,
@@ -452,56 +453,29 @@ export default function GamePage() {
       text: `Veja ${game.title} no Clube do Jogo`,
       url: window.location.href,
     };
-    if (navigator.share)
-      await navigator.share(shareData).catch(() => undefined);
+    if (navigator.share) await navigator.share(shareData).catch(() => undefined);
     else
       await navigator.clipboard
         ?.writeText(window.location.href)
+        .then(() => toast.show({ message: "Link copiado" }))
         .catch(() => undefined);
   }
 
-  if (gameQuery.isInitialLoading)
+  if (!game && gameQuery.status === "error")
     return (
-      <div className="mx-auto max-w-3xl space-y-5">
-        <Skeleton className="-mx-4 aspect-video rounded-none sm:mx-0 sm:rounded-2xl" />
-        <Skeleton className="h-10 w-4/5" />
-        <Skeleton className="h-24 w-full" />
-      </div>
+      <EmptyState
+        icon={<CloudOff />}
+        title="Não foi possível carregar o jogo"
+        message={userErrorMessage(gameQuery.error, "Verifique sua conexão e tente novamente.")}
+        action={
+          <Button variant="tinted" loading={gameQuery.isRefreshing} onClick={() => void gameQuery.refresh()}>
+            Tentar novamente
+          </Button>
+        }
+      />
     );
-  if (!game && gameQuery.error)
-    return (
-      <div className="grid min-h-[60dvh] place-items-center text-center">
-        <div>
-          <Gamepad2 className="mx-auto size-9 text-zinc-700" />
-          <h1 className="mt-3 text-lg font-black">
-            Não foi possível carregar o jogo
-          </h1>
-          <p className="mt-1 text-sm text-zinc-500">
-            {userErrorMessage(
-              gameQuery.error,
-              "Verifique sua conexão e tente novamente.",
-            )}
-          </p>
-          <button
-            type="button"
-            onClick={() => void gameQuery.refresh()}
-            disabled={gameQuery.isRefreshing}
-            className="mt-4 rounded-xl bg-white/10 px-4 py-2 text-xs font-bold text-zinc-200 transition hover:bg-white/15 disabled:opacity-50"
-          >
-            {gameQuery.isRefreshing ? "Tentando…" : "Tentar novamente"}
-          </button>
-        </div>
-      </div>
-    );
-  if (!game)
-    return (
-      <div className="grid min-h-[60dvh] place-items-center text-center">
-        <div>
-          <Gamepad2 className="mx-auto size-9 text-zinc-700" />
-          <h1 className="mt-3 text-lg font-black">Jogo não encontrado</h1>
-        </div>
-      </div>
-    );
+  if (game === undefined) return <DelayedSkeleton loading fallback={<GameSkeleton />} />;
+  if (!game) return <EmptyState icon={<Gamepad2 />} title="Jogo não encontrado" />;
 
   const trailer = youtubeEmbedUrl(game.trailer_url);
   const screenshots = game.screenshot_urls || [];
@@ -537,367 +511,285 @@ export default function GamePage() {
         first.index - second.index,
     );
 
+  const facts = [game.release_year, game.duration_hours ? `${game.duration_hours} h` : null].filter(Boolean);
+  // Enquanto meus dados do jogo não chegam, as ações reservam o espaço: nada de "Adicionar" virar "Em Meus Jogos".
+  const peopleReady = peopleQuery.data !== undefined || peopleQuery.status === "error";
+
   const backlogAction = people.inBacklog ? (
-    <DropdownMenu.Root>
-      <DropdownMenu.Trigger asChild>
-        <GameActionButton
-          kind="backlog"
-          active
-          className="h-10 px-4"
-          aria-label="Opções de Meus Jogos"
-        />
-      </DropdownMenu.Trigger>
-      <DropdownMenu.Portal>
-        <DropdownMenu.Content
-          align="end"
-          sideOffset={8}
-          collisionPadding={12}
-          className="app-popup animated-popup z-[100] min-w-52 rounded-xl border border-white/10 bg-zinc-900 p-1.5 shadow-2xl outline-none"
-        >
-          <DropdownMenu.Item
-            onSelect={() => void removeFromBacklog()}
-            className="danger-action flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2.5 text-xs font-bold text-red-300 outline-none data-[highlighted]:bg-red-500/10"
-          >
-            <Trash2 className="size-3.5" />
-            Remover de Meus Jogos
-          </DropdownMenu.Item>
-        </DropdownMenu.Content>
-      </DropdownMenu.Portal>
-    </DropdownMenu.Root>
+    <Menu>
+      <MenuTrigger asChild>
+        <Button variant="gray" aria-label="Opções de Meus Jogos">
+          <Check aria-hidden />
+          Em Meus Jogos
+          <ChevronsUpDown aria-hidden className="text-label-3" />
+        </Button>
+      </MenuTrigger>
+      <MenuContent align="start">
+        <MenuItem destructive onSelect={() => void setInBacklog(false)} icon={<Trash2 />}>
+          Remover de Meus Jogos
+        </MenuItem>
+      </MenuContent>
+    </Menu>
   ) : (
-    <GameActionButton
-      kind="backlog"
-      active={false}
-      onClick={() => void addToBacklog()}
-      className="h-10 px-4"
-    />
+    <Button variant="tinted" onClick={() => void setInBacklog(true)}>
+      <Plus aria-hidden />
+      Adicionar a Meus Jogos
+    </Button>
   );
 
   const overviewContent = (
-    <div className="space-y-5 sm:space-y-6">
-      {!isPreview && !clubId && <div>{backlogAction}</div>}
+    <div className="space-y-8">
       {!isPreview && clubId && (
-        <div className="grid items-start gap-4 lg:grid-cols-[.72fr_1.28fr]">
-          <section className="game-detail-surface game-detail-score-card rounded-3xl border border-white/8 bg-white/[.035] p-5 sm:p-6">
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <span className="game-detail-eyebrow text-[10px] font-black uppercase tracking-[.16em] text-zinc-600">
-                  Pontuação do clube
-                </span>
-                <div
-                  className="mt-2 text-4xl font-black tracking-[-0.045em] sm:text-5xl"
-                  style={{ color: "var(--support-completed)" }}
-                >
-                  {totalPoints.toFixed(
-                    ACTIVE_RANKING_FORMULA === "legacy" ? 1 : 0,
-                  )}
-                  <span className="ml-2 text-lg font-bold tracking-normal text-zinc-500">
-                    pts
-                  </span>
-                </div>
-              </div>
-              <div className="shrink-0">{backlogAction}</div>
+        <section className="card p-4">
+          <DelayedSkeleton loading={!peopleReady} fallback={<Skeleton className="h-[6.25rem] w-full coarse:h-[6.5rem]" />}>
+            <div className="flex items-baseline justify-between gap-3">
+              <h2 className="text-subhead text-label-2">Na votação do clube</h2>
+              <PreferenceParticipantsDialog profiles={people.choiceProfiles}>
+                {(openAt) => (
+                  <button
+                    type="button"
+                    onClick={() => openAt(choiceCounts.would_play ? "would_play" : "would_not_play")}
+                    className="hit text-subhead font-medium text-accent-text"
+                  >
+                    Ver quem votou
+                  </button>
+                )}
+              </PreferenceParticipantsDialog>
             </div>
-          </section>
-
-          <section className="game-detail-surface game-detail-people-card rounded-3xl border border-white/8 bg-white/[.035] p-4 sm:p-5">
-            <PreferenceParticipantsDialog profiles={people.choiceProfiles}>
-              {(openAt) => (
-                <div className="preference-summary grid w-full grid-cols-2 gap-2">
-                  {preferenceOptions.map((option) => (
-                    <button
-                      type="button"
-                      onClick={() => openAt(option.value)}
-                      key={option.value}
-                      data-choice={option.value}
-                      className="preference-count flex min-w-0 flex-col items-center gap-1 rounded-xl bg-black/20 px-2 py-2.5 text-[10px] font-bold"
-                    >
-                      <option.Icon className="size-4" />
-                      <span>{choiceCounts[option.value]}</span>
-                      <span className="max-w-full truncate">
-                        {option.label}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </PreferenceParticipantsDialog>
-            <div className="preference-picker mt-3 grid grid-cols-2 gap-2">
-              {preferenceOptions.map((option) => (
-                <button
-                  key={option.value}
-                  disabled={!canVote}
-                  title={
-                    canVote ? undefined : "A votação deste ciclo não está aberta."
-                  }
-                  data-choice={option.value}
-                  data-selected={people.myChoice === option.value}
-                  onClick={() =>
-                    option.value === "would_not_play" &&
-                    people.myChoice !== option.value
-                      ? setReasonOpen(true)
-                      : void setPreference(
-                          people.myChoice === option.value
-                            ? null
-                            : option.value,
-                        )
-                  }
-                  className="preference-choice flex h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl border px-2 text-[10px] font-extrabold transition active:scale-[.97]"
-                >
-                  <option.Icon className="size-3.5 shrink-0" />
-                  <span className="truncate">{option.label}</span>
-                </button>
-              ))}
+            <p className="tabular mt-0.5 text-title1 text-label">
+              {totalPoints.toFixed(ACTIVE_RANKING_FORMULA === "legacy" ? 1 : 0)}
+              <span className="ml-1.5 text-subhead font-normal text-label-2">
+                {Math.abs(totalPoints) === 1 ? "ponto" : "pontos"}
+              </span>
+            </p>
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              {preferenceOptions.map((option) => {
+                const active = people.myChoice === option.value;
+                const count = choiceCounts[option.value];
+                return (
+                  <button
+                    key={option.value}
+                    type="button"
+                    disabled={!canVote}
+                    title={canVote ? undefined : "A votação deste ciclo não está aberta."}
+                    aria-pressed={active}
+                    aria-label={`${option.label}: ${count} ${count === 1 ? "voto" : "votos"}`}
+                    onClick={() =>
+                      option.value === "would_not_play" && !active
+                        ? setReasonOpen(true)
+                        : void setPreference(active ? null : option.value)
+                    }
+                    className={cn(
+                      "flex h-10 min-w-0 items-center justify-center gap-1.5 rounded-full px-3 text-subhead transition-colors duration-150 press:scale-[0.97] disabled:pointer-events-none coarse:h-11",
+                      option.tone,
+                      active ? "tone-soft tone-text font-semibold" : "bg-fill-3 text-label-2 hover:bg-fill-2 hover:text-label",
+                    )}
+                  >
+                    <option.Icon aria-hidden className="size-4 shrink-0" />
+                    <span className="truncate">{option.label}</span>
+                    <span className="tabular opacity-80">{count}</span>
+                  </button>
+                );
+              })}
             </div>
-          </section>
-        </div>
+            {!canVote && (
+              <p className="mt-2 text-footnote text-label-2">A votação deste ciclo não está aberta.</p>
+            )}
+          </DelayedSkeleton>
+        </section>
       )}
 
-      {(game.genres?.length || game.platforms?.length) && (
-        <section className="game-detail-surface game-detail-facts rounded-3xl border border-white/8 bg-white/[.035] p-5 sm:p-6">
-          <div className="grid gap-6 sm:grid-cols-2">
-            {game.genres?.length ? (
-              <div>
-                <h2 className="text-base font-black tracking-tight">Gêneros</h2>
-                <div className="mt-3 flex flex-wrap gap-2">
-                  {game.genres.map((genre) => (
-                    <span
-                      key={genre}
-                      className="game-detail-fact-chip rounded-full border border-white/8 bg-white/[.06] px-3 py-2 text-xs font-semibold text-zinc-400"
+      {(game.genres?.length || orderedPlatforms.length > 0) && (
+        <section className="grid gap-6 sm:grid-cols-2">
+          {game.genres?.length ? (
+            <div>
+              <SectionHeader title="Gêneros" />
+              <ul className="mt-2 flex flex-wrap gap-2">
+                {game.genres.map((genre) => (
+                  <li key={genre} className="rounded-full bg-fill-3 px-3 py-1.5 text-subhead text-label-2">
+                    {genre}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+          {orderedPlatforms.length ? (
+            <div>
+              <SectionHeader title="Plataformas" />
+              <ul className="mt-2 flex flex-wrap gap-2">
+                {orderedPlatforms.map((platform) => {
+                  const owned = ownedPlatformIds.has(platform.platformId);
+                  return (
+                    <li
+                      key={platform.name}
+                      className={cn(
+                        "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-subhead",
+                        owned ? "tone-positive tone-soft tone-text font-medium" : "bg-fill-3 text-label-2",
+                      )}
                     >
-                      {genre}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            ) : null}
-            {orderedPlatforms.length ? (
-              <div>
-                <h2 className="text-base font-black tracking-tight">
-                  Plataformas
-                </h2>
-                <div className="mt-3 flex flex-wrap gap-2">
-                  {orderedPlatforms.map((platform) => {
-                    const owned = ownedPlatformIds.has(platform.platformId);
-                    return (
-                      <span
-                        key={platform.name}
-                        data-owned={owned}
-                        className="game-detail-fact-chip inline-flex items-center gap-2 rounded-full border border-white/8 bg-white/[.06] px-3 py-2 text-xs font-semibold text-zinc-400"
-                      >
-                        {owned && (
-                          <CheckCircle2 className="size-3.5 shrink-0" />
-                        )}
-                        {platform.name}
-                      </span>
-                    );
-                  })}
-                </div>
-              </div>
-            ) : null}
-          </div>
+                      {owned && <CheckCircle2 aria-hidden className="size-4 shrink-0" />}
+                      {platform.name}
+                      {owned && <span className="sr-only"> (você tem)</span>}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ) : null}
         </section>
       )}
 
       {galleryImages.length > 1 && (
-        <section className="game-detail-surface game-detail-gallery game-detail-gallery-bleed overflow-hidden border-y border-white/8 bg-white/[.035] py-4 sm:py-6">
-          <div className="mb-4 flex items-center gap-2 px-4 sm:px-8">
-            <ImageIcon className="size-4 text-zinc-400" />
-            <h2 className="text-base font-black tracking-tight">Galeria</h2>
+        <section>
+          <SectionHeader title="Galeria" />
+          <div className="-mx-4 mt-2 sm:-mx-8 min-[900px]:-mx-10 min-[1400px]:-mx-14">
+            <GameGallery title={game.title} images={galleryImages} />
           </div>
-          <GameGallery title={game.title} images={galleryImages} />
         </section>
       )}
 
       {!isPreview && <GameMugshots gameId={game.id} title={game.title} />}
+
+      {!!game.catalog_credits?.length && (
+        <p className="flex flex-wrap gap-x-4 gap-y-1 text-footnote text-label-2">
+          {game.catalog_credits.map((credit) => (
+            <span key={credit.field}>
+              {credit.field}:{" "}
+              <a href={credit.url} target="_blank" rel="noreferrer" className="underline underline-offset-2">
+                {credit.label}
+              </a>
+              {credit.license && (
+                <>
+                  {" "}
+                  · colaboradores da Wikipédia,{" "}
+                  <a
+                    href="https://creativecommons.org/licenses/by-sa/4.0/"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="underline underline-offset-2"
+                  >
+                    {credit.license}
+                  </a>
+                </>
+              )}
+            </span>
+          ))}
+        </p>
+      )}
     </div>
   );
 
   return (
-    <div className="game-detail-page animate-fade-in">
-      <div className="game-detail-trailer-bleed -mx-4 mb-4 max-h-[34dvh] overflow-hidden bg-black sm:-mx-8 sm:mb-6 sm:max-h-none">
-        {trailer ? (
-          <FloatingTrailer src={trailer} title={`Trailer de ${game.title}`} />
-        ) : (
-          <div className="game-detail-cover-fallback relative isolate aspect-video max-h-[34dvh] w-full overflow-hidden sm:max-h-none">
-            {game.image_url ? (
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute -inset-[10%]"
-              >
-                <img
-                  key={game.image_url}
-                  src={game.image_url}
-                  alt=""
-                  decoding="async"
-                  className="size-full object-cover blur-[6px]"
-                  onError={(event) => {
-                    event.currentTarget.style.visibility = "hidden";
-                  }}
-                />
-              </div>
-            ) : null}
-            <div
-              aria-hidden="true"
-              className="game-detail-cover-shade pointer-events-none absolute inset-0 bg-[rgb(0_0_0/0.55)]"
-            />
-            <GameCover
-              src={game.image_url ?? undefined}
-              alt={`Capa de ${game.title}`}
-              loading="eager"
-              className="relative size-full object-contain"
-            />
-          </div>
-        )}
+    <div className="game-detail-page">
+      {/* Mídia no topo, de borda a borda no celular: trailer ou a capa inteira sobre uma cópia desfocada. */}
+      <div className="-mx-4 -mt-3 overflow-hidden bg-[rgb(0_0_0)] sm:-mx-8 min-[900px]:mx-0 min-[900px]:mt-0 min-[900px]:rounded-card">
+        <div className="mx-auto max-h-[38dvh] max-w-4xl min-[900px]:max-h-[52dvh]">
+          {trailer ? (
+            <FloatingTrailer src={trailer} title={`Trailer de ${game.title}`} />
+          ) : (
+            <div className="relative isolate aspect-video max-h-[38dvh] w-full overflow-hidden min-[900px]:max-h-[52dvh]">
+              {game.image_url ? (
+                <div aria-hidden="true" className="pointer-events-none absolute -inset-[10%]">
+                  <img
+                    key={game.image_url}
+                    src={game.image_url}
+                    alt=""
+                    decoding="async"
+                    className="size-full object-cover blur-[6px]"
+                    onError={(event) => {
+                      event.currentTarget.style.visibility = "hidden";
+                    }}
+                  />
+                </div>
+              ) : null}
+              <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[rgb(0_0_0/0.55)]" />
+              <GameCover
+                src={game.image_url ?? undefined}
+                alt={`Capa de ${game.title}`}
+                loading="eager"
+                className="relative size-full object-contain"
+              />
+            </div>
+          )}
+        </div>
       </div>
-      <div className="mx-auto max-w-4xl">
-        <section className="game-detail-summary px-0 pb-6 sm:pb-7">
-          <div className="flex items-start justify-between gap-4">
-            <h1 className="min-w-0 break-words text-3xl font-black leading-[1.02] tracking-[-0.035em] sm:text-5xl">
+
+      <div className="mx-auto mt-2 max-w-3xl space-y-6">
+        <header>
+          <BackLink fallbackHref="/jogos" />
+          <div className="flex items-start justify-between gap-3">
+            <h1 className="font-display min-w-0 text-title1 text-label [overflow-wrap:anywhere] sm:text-large-title">
               {game.title}
             </h1>
             <div className="flex shrink-0 gap-2">
-              <button
-                onClick={() => void toggleFavorite()}
-                aria-label={
-                  people.favorite
-                    ? "Remover dos favoritos"
-                    : "Adicionar aos favoritos"
-                }
-                className={`game-detail-share grid size-10 place-items-center rounded-full border border-white/8 bg-white/[.06] transition ${people.favorite ? "text-pink-400" : "text-zinc-400"}`}
-              >
-                <Heart
-                  className={`size-4 ${people.favorite ? "fill-current" : ""}`}
-                />
-              </button>
-              <button
-                onClick={() => void shareGame()}
-                aria-label="Compartilhar jogo"
-                title="Compartilhar jogo"
-                className="game-detail-share grid size-10 place-items-center rounded-full border border-white/8 bg-white/[.06] text-zinc-400 transition hover:bg-white/[.12] hover:text-white"
-              >
-                <Share2 className="size-4" />
-              </button>
+              {!isPreview && (
+                <IconButton
+                  label={people.favorite ? "Remover dos favoritos" : "Adicionar aos favoritos"}
+                  aria-pressed={people.favorite}
+                  disabled={!peopleReady}
+                  onClick={() => void toggleFavorite()}
+                  className={cn(people.favorite && "text-sys-pink hover:text-sys-pink")}
+                >
+                  <Heart className={cn(people.favorite && "fill-current")} />
+                </IconButton>
+              )}
+              <IconButton label="Compartilhar jogo" onClick={() => void shareGame()}>
+                <Share2 />
+              </IconButton>
             </div>
           </div>
-          <div className="mt-4 flex min-w-0 flex-wrap gap-2 text-xs font-bold text-zinc-400">
-            <span className="game-detail-meta-chip inline-flex items-center gap-2 rounded-full border border-white/8 bg-white/[.06] px-3 py-2">
-              <Clock3 className="size-3.5 text-zinc-500" />
-              {game.duration_hours === null
-                ? "Duração não informada"
-                : `${game.duration_hours} h`}
-            </span>
-            <span className="game-detail-meta-chip inline-flex items-center gap-2 rounded-full border border-white/8 bg-white/[.06] px-3 py-2">
-              {ratingValue === null ? (
-                <span className="text-zinc-500">Sem nota</span>
-              ) : (
-                <RatingDisplay value={ratingValue} className="text-xs" />
-              )}
-            </span>
-            {game.release_year && (
-              <span className="game-detail-meta-chip inline-flex items-center gap-2 rounded-full border border-white/8 bg-white/[.06] px-3 py-2">
-                <CalendarDays className="size-3.5 text-zinc-500" />
-                {game.release_year}
-              </span>
+          <p className="mt-1 flex min-h-5 flex-wrap items-center gap-x-2 text-subhead text-label-2">
+            {facts.length > 0 && <span className="tabular">{facts.join(" · ")}</span>}
+            {ratingValue !== null && (
+              <>
+                {facts.length > 0 && <span aria-hidden>·</span>}
+                <RatingDisplay value={ratingValue} />
+              </>
             )}
-          </div>
+          </p>
           <p
-            className={`game-detail-description mt-3 max-w-2xl text-sm leading-6 text-zinc-400 sm:text-[15px] sm:leading-7 ${descriptionExpanded ? "" : "line-clamp-3"}`}
+            className={cn(
+              "mt-3 max-w-2xl text-body text-label-2 [overflow-wrap:anywhere]",
+              !descriptionExpanded && "line-clamp-3",
+            )}
           >
             {game.description || "Sem descrição disponível."}
           </p>
           {game.description && game.description.length > 180 && (
             <button
+              type="button"
+              aria-expanded={descriptionExpanded}
               onClick={() => setDescriptionExpanded((value) => !value)}
-              className="mt-1 text-[11px] font-extrabold text-violet-300"
+              className="hit mt-1 text-subhead font-medium text-accent-text"
             >
               {descriptionExpanded ? "Ver menos" : "Ver mais"}
             </button>
           )}
-          {!isPreview && <ClubGameAdminDialog game={game} className="mt-5" />}
-          {!!game.catalog_credits?.length && (
-            <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-zinc-400">
-              {game.catalog_credits.map((credit) => (
-                <span key={credit.field}>
-                  {credit.field}:{" "}
-                  <a
-                    href={credit.url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="underline underline-offset-2"
-                  >
-                    {credit.label}
-                  </a>
-                  {credit.license && (
-                    <>
-                      {" "}
-                      · colaboradores da Wikipédia,{" "}
-                      <a
-                        href="https://creativecommons.org/licenses/by-sa/4.0/"
-                        target="_blank"
-                        rel="noreferrer"
-                        className="underline underline-offset-2"
-                      >
-                        {credit.license}
-                      </a>
-                    </>
-                  )}
-                </span>
-              ))}
-            </p>
+          {!isPreview && (
+            <div className="mt-4 flex min-h-11 flex-wrap gap-2">
+              <DelayedSkeleton loading={!peopleReady} fallback={<Skeleton className="h-11 w-56 rounded-full" />}>
+                {backlogAction}
+              </DelayedSkeleton>
+              <ClubGameAdminDialog game={game} />
+            </div>
           )}
-        </section>
+        </header>
 
         {!isPreview ? (
-          <Tabs.Root
-            value={activeTab}
-            onValueChange={(value) => setActiveTab(value as typeof activeTab)}
-          >
-            <Tabs.List
-              aria-label="Seções do jogo"
-              className="app-tabs game-detail-tabs sticky top-[calc(4rem+env(safe-area-inset-top))] z-30 mb-5 grid grid-cols-3 rounded-2xl border border-white/8 bg-[#0c0c0f]/92 p-1.5 shadow-xl backdrop-blur-xl min-[960px]:top-4"
-            >
-              <Tabs.Trigger
-                value="overview"
-                className="flex min-w-0 items-center justify-center gap-1.5 rounded-xl px-2 py-2.5 text-[11px] font-extrabold text-zinc-500 outline-none data-[state=active]:bg-violet-500/15 data-[state=active]:text-violet-300"
-              >
-                <LayoutDashboard className="size-3.5" />
-                <span className="truncate">Visão geral</span>
-              </Tabs.Trigger>
-              <Tabs.Trigger
-                value="progress"
-                className="flex min-w-0 items-center justify-center gap-1.5 rounded-xl px-2 py-2.5 text-[11px] font-extrabold text-zinc-500 outline-none data-[state=active]:bg-emerald-500/10 data-[state=active]:text-emerald-300"
-              >
-                <ListChecks className="size-3.5" />
-                <span className="truncate">Progresso</span>
-              </Tabs.Trigger>
-              <Tabs.Trigger
-                value="notes"
-                className="flex min-w-0 items-center justify-center gap-1.5 rounded-xl px-2 py-2.5 text-[11px] font-extrabold text-zinc-500 outline-none data-[state=active]:bg-violet-500/15 data-[state=active]:text-violet-300"
-              >
-                <NotebookPen className="size-3.5" />
-                <span className="truncate">Anotações</span>
-              </Tabs.Trigger>
-            </Tabs.List>
-            <Tabs.Content
-              value="overview"
-              className="outline-none data-[state=active]:animate-tab-in"
-            >
-              {overviewContent}
-            </Tabs.Content>
-            <Tabs.Content
-              value="progress"
-              className="outline-none data-[state=active]:animate-tab-in"
-            >
-              <ProgressList game={game} />
-            </Tabs.Content>
-            <Tabs.Content
-              value="notes"
-              className="outline-none data-[state=active]:animate-tab-in"
-            >
-              <NotesChat game={game} />
-            </Tabs.Content>
-          </Tabs.Root>
+          <>
+            <Segmented
+              label="Seções do jogo"
+              value={activeTab}
+              onChange={setActiveTab}
+              options={tabs}
+              className="flex w-full"
+            />
+            <div className="min-h-[40dvh]">
+              {activeTab === "overview" && overviewContent}
+              {activeTab === "progress" && <ProgressList game={game} />}
+              {activeTab === "notes" && <NotesChat game={game} />}
+            </div>
+          </>
         ) : (
           overviewContent
         )}

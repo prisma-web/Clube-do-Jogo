@@ -17,6 +17,8 @@ import {
   DEFAULT_AVATAR_SELECTION_CROP,
 } from "./avatar-crop-editor";
 import { normalizeAvatarCrop } from "./ui/avatar";
+import { SectionHeader } from "./ui/page";
+import { DelayedSkeleton, Skeleton } from "./ui/skeleton";
 
 export function GameMugshots({
   gameId,
@@ -85,84 +87,61 @@ export function GameMugshots({
     }
   }
 
-  if (isDemo || (!query.isInitialLoading && !mugshots.length)) return null;
+  if (isDemo || (query.status !== "loading" && !mugshots.length)) return null;
 
   return (
-    <section className="game-detail-surface game-detail-mugshots overflow-hidden rounded-3xl border border-white/8 bg-white/[.035] p-5 sm:p-6">
-      <div className="mb-4 flex items-center gap-2">
-        <UserRound className="size-4 text-zinc-400" />
-        <h2 className="text-base font-black tracking-tight">Mugshots</h2>
-      </div>
-      {query.isInitialLoading ? (
-        <div className="grid grid-cols-3 gap-3 sm:grid-cols-6">
-          {Array.from({ length: 6 }, (_, index) => (
-            <div
-              key={index}
-              className="aspect-square animate-pulse rounded-2xl bg-white/[.06]"
-            />
-          ))}
-        </div>
-      ) : (
-        <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-6">
+    <section>
+      <SectionHeader title="Personagens" />
+      <p className="text-footnote text-label-2">Toque no ícone de um retrato para usá-lo como avatar.</p>
+      <DelayedSkeleton
+        loading={query.status === "loading"}
+        fallback={
+          <div className="mt-3 grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-6">
+            {Array.from({ length: 6 }, (_, index) => (
+              <Skeleton key={index} className="aspect-square rounded-card" />
+            ))}
+          </div>
+        }
+      >
+        <ul className="mt-3 grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-6">
           {mugshots.map((mugshot, index) => {
             const selected = isCurrentAvatar(mugshot);
             const updating = updatingUrl === mugshot.image_url;
             return (
-              <article
-                key={mugshot.id}
-                className="group relative aspect-square overflow-hidden rounded-2xl border border-white/8 bg-black/20"
-              >
+              <li key={mugshot.id} className="relative min-w-0">
                 <button
                   type="button"
                   onClick={() => gallery.show({ image: index })}
                   aria-label={`Ampliar retrato de ${mugshot.name}`}
-                  className="absolute inset-0 cursor-zoom-in"
+                  className="block w-full cursor-zoom-in overflow-hidden rounded-card bg-fill-3"
                 >
                   <img
                     src={mugshot.image_url}
-                    alt={mugshot.name}
-                    className="size-full object-cover transition duration-300 group-hover:scale-105"
+                    alt=""
+                    loading="lazy"
+                    decoding="async"
+                    className="aspect-square w-full object-cover"
                   />
-                  <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 to-transparent px-2 pb-2 pt-8 text-left">
-                    <span className="block truncate text-[10px] font-extrabold text-white">
-                      {mugshot.name}
-                    </span>
-                  </div>
                 </button>
+                <span className="mt-1.5 block truncate text-footnote text-label">{mugshot.name}</span>
                 <button
                   type="button"
                   disabled={updating}
                   onClick={() =>
-                    avatarUrlFor(mugshot.image_url)
-                      ? setCropTarget(mugshot)
-                      : notify(AVATAR_UNAVAILABLE_MESSAGE)
+                    avatarUrlFor(mugshot.image_url) ? setCropTarget(mugshot) : notify(AVATAR_UNAVAILABLE_MESSAGE)
                   }
-                  aria-label={
-                    selected
-                      ? `Ajustar o avatar ${mugshot.name}`
-                      : `Usar ${mugshot.name} como avatar`
-                  }
-                  title={
-                    selected ? "Ajustar enquadramento" : "Usar como avatar"
-                  }
-                  className={`absolute right-2 top-2 grid size-8 place-items-center rounded-full border shadow-lg transition disabled:cursor-default ${selected ? "border-emerald-300/40 bg-emerald-500 text-white" : "border-white/15 bg-black/65 text-white hover:bg-violet-600"}`}
+                  aria-label={selected ? `Ajustar o avatar ${mugshot.name}` : `Usar ${mugshot.name} como avatar`}
+                  title={selected ? "Ajustar enquadramento" : "Usar como avatar"}
+                  className={`hit absolute right-1.5 top-1.5 grid size-8 place-items-center rounded-full transition-transform press:scale-90 disabled:opacity-40 ${selected ? "bg-accent text-accent-fg" : "glass text-label"}`}
                 >
-                  {selected ? (
-                    <Check className="size-4" />
-                  ) : (
-                    <UserRound
-                      className={`size-4 ${updating ? "animate-pulse" : ""}`}
-                    />
-                  )}
+                  {selected ? <Check className="size-4" /> : <UserRound className="size-4" />}
                 </button>
-              </article>
+              </li>
             );
           })}
-        </div>
-      )}
-      <p className="mt-4 text-[10px] font-medium text-zinc-500">
-        Personagens associados a {title} pela IGDB.
-      </p>
+        </ul>
+      </DelayedSkeleton>
+      <p className="mt-3 text-footnote text-label-3">Personagens associados a {title} pela IGDB.</p>
       <ImageGalleryDialog
         title={`Mugshots de ${title}`}
         images={images}
