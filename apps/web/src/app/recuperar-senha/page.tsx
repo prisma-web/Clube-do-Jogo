@@ -4,10 +4,14 @@ import { createClient } from "@/lib/supabase/client";
 import { getBrowserSiteUrl } from "@/lib/site-url";
 import { Captcha } from "@/components/captcha";
 import { useHydrated } from "@/hooks/use-hydrated";
+import { AuthFrame } from "@/components/ui/auth-frame";
+import { Button, ButtonLink } from "@/components/ui/button";
+import { Notice } from "@/components/ui/form";
+import { TextField } from "@/components/ui/text-field";
 
 export default function Recovery() {
   const [email, setEmail] = useState("");
-  const [message, setMessage] = useState("");
+  const [result, setResult] = useState<{ tone: "success" | "error"; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [token, setToken] = useState("");
   const [reset, setReset] = useState(0);
@@ -21,11 +25,15 @@ export default function Recovery() {
         redirectTo: `${getBrowserSiteUrl()}/auth/callback?next=/conta/seguranca`,
       });
       if (error) throw error;
-      setMessage("Se a conta existir, enviaremos um link de recuperação.");
+      setResult({
+        tone: "success",
+        text: "Se a conta existir, enviaremos um link de recuperação.",
+      });
     } catch {
-      setMessage(
-        "Não foi possível enviar agora. Tente novamente em alguns minutos.",
-      );
+      setResult({
+        tone: "error",
+        text: "Não foi possível enviar agora. Tente novamente em alguns minutos.",
+      });
     } finally {
       setBusy(false);
       setToken("");
@@ -33,34 +41,39 @@ export default function Recovery() {
     }
   }
   return (
-    <main className="mx-auto max-w-md p-8">
-      <h1 className="text-2xl font-bold">Recuperar senha</h1>
-      <form method="post" className="mt-6 space-y-4" onSubmit={submit}>
-        <label className="block">
-          E-mail
-          <input
-            type="email"
-            autoComplete="email"
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            className="mt-2 h-12 w-full rounded-lg border border-white/20 bg-white/5 px-3"
-          />
-        </label>
+    <AuthFrame
+      title="Recuperar senha"
+      subtitle="Enviamos um link para você criar uma senha nova."
+      footer={
+        <ButtonLink href="/entrar" variant="plain">
+          Voltar para entrar
+        </ButtonLink>
+      }
+    >
+      <form method="post" className="space-y-4" onSubmit={submit}>
+        <TextField
+          label="E-mail"
+          type="email"
+          autoComplete="email"
+          inputMode="email"
+          autoCapitalize="none"
+          required
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          placeholder="voce@exemplo.com"
+        />
         <Captcha onToken={setToken} resetKey={reset} />
-        <button
+        <Button
           type="submit"
-          disabled={
-            !hydrated ||
-            busy ||
-            Boolean(process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY && !token)
-          }
-          className="rounded-lg bg-violet-600 px-4 py-3 disabled:opacity-50"
+          block
+          size="lg"
+          loading={busy}
+          disabled={!hydrated || Boolean(process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY && !token)}
         >
           Enviar link
-        </button>
-        <p role="status">{message}</p>
+        </Button>
+        {result && <Notice tone={result.tone}>{result.text}</Notice>}
       </form>
-    </main>
+    </AuthFrame>
   );
 }

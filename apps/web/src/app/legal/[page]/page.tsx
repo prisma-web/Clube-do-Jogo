@@ -1,4 +1,7 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ChevronLeft } from "lucide-react";
+import { Notice } from "@/components/ui/form";
 const documents: Record<
   string,
   { title: string; sections: [string, string][] }
@@ -84,18 +87,33 @@ export default async function Legal({
   const document = documents[page];
   if (!document) notFound();
   return (
-    <main className="mx-auto max-w-3xl px-6 py-12">
-      <p className="mb-5 rounded border border-amber-400/30 p-3 text-sm text-amber-200">
-        Minuta de homologação. Identificação e condições finais pendentes; esta
-        versão não está pronta para lançamento público.
-      </p>
-      <h1 className="text-3xl font-bold">{document.title}</h1>
+    <main className="mx-auto min-h-dvh max-w-2xl px-5 pb-16 pt-[max(1rem,env(safe-area-inset-top))] sm:px-8">
+      <nav aria-label="Clube do Jogo" className="flex h-14 items-center justify-between gap-3">
+        <Link href="/" className="-ml-2 inline-flex min-h-11 items-center gap-0.5 rounded-full pl-1 pr-3 text-body text-accent-text transition-colors hover:bg-fill-4">
+          <ChevronLeft aria-hidden className="size-5" strokeWidth={2.4} />
+          Clube do Jogo
+        </Link>
+      </nav>
+      <Notice tone="warning" className="mt-2">
+        Minuta de homologação. Identificação e condições finais pendentes; esta versão não está pronta para
+        lançamento público.
+      </Notice>
+      <h1 className="font-display mt-8 text-large-title text-label">{document.title}</h1>
       {document.sections.map(([title, body]) => (
         <section className="mt-8" key={title}>
-          <h2 className="text-xl font-semibold">{title}</h2>
-          <p className="mt-3 leading-relaxed text-zinc-400">{body}</p>
+          <h2 className="text-title3 text-label">{title}</h2>
+          <p className="mt-2 text-body leading-relaxed text-label-2">{body}</p>
         </section>
       ))}
+      <footer className="mt-12 flex flex-wrap gap-x-5 pt-4 text-footnote text-label-2 hairline-t">
+        {Object.entries(documents)
+          .filter(([key]) => key !== page)
+          .map(([key, other]) => (
+            <Link key={key} href={`/legal/${key}`} className="inline-flex min-h-11 items-center hover:text-label">
+              {other.title}
+            </Link>
+          ))}
+      </footer>
     </main>
   );
 }

@@ -4,6 +4,10 @@ import { createClient } from "@/lib/supabase/client";
 import { safeNext } from "@/lib/redirects";
 import { releaseBrowserPush } from "@/lib/push-client";
 import { useHydrated } from "@/hooks/use-hydrated";
+import { AuthFrame } from "@/components/ui/auth-frame";
+import { Button } from "@/components/ui/button";
+import { Notice, Select } from "@/components/ui/form";
+import { TextField } from "@/components/ui/text-field";
 
 type Factor = { id: string; friendly_name?: string | null };
 
@@ -50,9 +54,22 @@ export default function Verify() {
   }, []);
 
   return (
-    <main className="mx-auto max-w-md space-y-5 p-6">
-      <h1 className="text-2xl font-bold">Confirme sua identidade</h1>
-      <p>Digite o código de seis dígitos do seu aplicativo autenticador.</p>
+    <AuthFrame
+      title="Confirme sua identidade"
+      subtitle="Digite o código de seis dígitos do seu aplicativo autenticador."
+      footer={
+        <Button
+          variant="plain"
+          onClick={async () => {
+            await releaseBrowserPush();
+            await createClient().auth.signOut();
+            location.assign("/entrar");
+          }}
+        >
+          Sair desta conta
+        </Button>
+      }
+    >
       <form
         method="post"
         className="space-y-4"
@@ -79,58 +96,45 @@ export default function Verify() {
         }}
       >
         {factors && factors.length > 1 && (
-          <label className="block">
-            Autenticador
-            <select
-              className="mt-2 block w-full rounded-lg bg-white/10 p-3"
-              value={factorId}
-              onChange={(event) => setFactorId(event.target.value)}
-            >
-              {factors.map((factor, index) => (
-                <option key={factor.id} value={factor.id}>
-                  {factor.friendly_name || `Autenticador ${index + 1}`}
-                </option>
-              ))}
-            </select>
-          </label>
+          <Select
+            label="Autenticador"
+            value={factorId}
+            onChange={(event) => setFactorId(event.target.value)}
+          >
+            {factors.map((factor, index) => (
+              <option key={factor.id} value={factor.id}>
+                {factor.friendly_name || `Autenticador ${index + 1}`}
+              </option>
+            ))}
+          </Select>
         )}
         {factors && factors.length === 0 && !error && (
-          <p>Nenhum autenticador ativo nesta conta. Saia e entre novamente.</p>
+          <Notice tone="warning">
+            Nenhum autenticador ativo nesta conta. Saia e entre novamente.
+          </Notice>
         )}
-        <label className="block">
-          Código de seis dígitos
-          <input
-            className="mt-2 block w-full rounded-lg bg-white/10 p-3 tracking-[0.3em]"
-            required
-            pattern="[0-9]{6}"
-            maxLength={6}
-            autoComplete="one-time-code"
-            inputMode="numeric"
-            value={code}
-            onChange={(event) =>
-              setCode(event.target.value.replace(/\D/g, "").slice(0, 6))
-            }
-          />
-        </label>
-        <button
+        <TextField
+          label="Código de seis dígitos"
+          className="tabular text-center text-title3 tracking-[0.3em]"
+          required
+          pattern="[0-9]{6}"
+          maxLength={6}
+          autoComplete="one-time-code"
+          inputMode="numeric"
+          value={code}
+          onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))}
+        />
+        <Button
           type="submit"
-          disabled={!hydrated || busy || !factorId || code.length !== 6}
-          className="rounded-lg bg-violet-600 px-4 py-3 disabled:opacity-50"
+          block
+          size="lg"
+          loading={busy}
+          disabled={!hydrated || !factorId || code.length !== 6}
         >
-          {busy ? "Verificando…" : "Verificar"}
-        </button>
+          Verificar
+        </Button>
+        {error && <Notice tone="error">{error}</Notice>}
       </form>
-      <p role="alert">{error}</p>
-      <button
-        type="button"
-        onClick={async () => {
-          await releaseBrowserPush();
-          await createClient().auth.signOut();
-          location.assign("/entrar");
-        }}
-      >
-        Sair desta conta
-      </button>
-    </main>
+    </AuthFrame>
   );
 }
