@@ -12,6 +12,8 @@ export interface ToastOptions {
   /** ms; padrão 4 s (6 s com ação). */
   duration?: number;
   tone?: "default" | "error";
+  /** Operação em andamento ("Salvando…"): mostra o indicador e fica até `dismiss(id)` (ou 60 s). */
+  busy?: boolean;
 }
 
 interface ToastItem extends ToastOptions {
@@ -19,8 +21,13 @@ interface ToastItem extends ToastOptions {
   state: "open" | "closed";
 }
 
-const ToastContext = createContext<{ show: (options: ToastOptions) => void; dismiss: () => void }>({
-  show: () => {},
+const ToastContext = createContext<{
+  /** Mostra o toast e devolve o id dele. */
+  show: (options: ToastOptions) => number;
+  /** Fecha o toast atual; com `id`, só se ele ainda for o que está na tela. */
+  dismiss: (id?: number) => void;
+}>({
+  show: () => 0,
   dismiss: () => {},
 });
 
@@ -38,7 +45,8 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   const seq = useRef(0);
   const timer = useRef<number | undefined>(undefined);
 
-  const dismiss = useCallback(() => {
+  const dismiss = useCallback((id?: number) => {
+    if (id !== undefined && id !== seq.current) return;
     window.clearTimeout(timer.current);
     setItem((current) => (current ? { ...current, state: "closed" } : current));
   }, []);
@@ -48,8 +56,9 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       window.clearTimeout(timer.current);
       const id = ++seq.current;
       setItem({ ...options, id, state: "open" });
-      const duration = options.duration ?? (options.undo || options.action ? 6000 : 4000);
-      timer.current = window.setTimeout(dismiss, duration);
+      const duration = options.duration ?? (options.busy ? 60_000 : options.undo || options.action ? 6000 : 4000);
+      timer.current = window.setTimeout(() => dismiss(id), duration);
+      return id;
     },
     [dismiss],
   );
@@ -78,12 +87,15 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
             data-state={item.state}
             onAnimationEnd={() => item.state === "closed" && setItem(null)}
             className={cn(
-              "ui-toast glass-strong pointer-events-auto flex min-h-12 max-w-[min(28rem,100%)] items-center gap-3 rounded-full py-1.5 pl-5 pr-1.5 text-subhead text-label",
+              "ui-toast glass-strong pointer-events-auto flex min-h-12 max-w-[min(28rem,100%)] items-center gap-3 rounded-[24px] py-1.5 pl-5 pr-1.5 text-subhead text-label",
               !actionLabel && "pr-5",
-              item.tone === "error" && "text-sys-red",
+              item.tone === "error" && "tone-negative tone-text",
             )}
           >
-            <span className="min-w-0 truncate">{item.message}</span>
+            {item.busy && (
+              <span aria-hidden className="size-4 shrink-0 animate-spin rounded-full border-2 border-current border-r-transparent text-label-2" />
+            )}
+            <span className={cn("min-w-0", item.tone === "error" ? "line-clamp-3 py-1.5" : "truncate")}>{item.message}</span>
             {actionLabel && (
               <button
                 type="button"

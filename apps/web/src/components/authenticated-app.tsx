@@ -9,11 +9,12 @@ import { ToastProvider } from "./ui/toast";
 export function AuthenticatedApp({ children }: { children: React.ReactNode }) {
   return (
     <ClubProvider>
-      <AppProvider>
-        <ToastProvider>
+      {/* The toast sits above the app state: AppProvider reports errors and "Salvando…" through it. */}
+      <ToastProvider>
+        <AppProvider>
           <AppShell>{children}</AppShell>
-        </ToastProvider>
-      </AppProvider>
+        </AppProvider>
+      </ToastProvider>
     </ClubProvider>
   );
 }

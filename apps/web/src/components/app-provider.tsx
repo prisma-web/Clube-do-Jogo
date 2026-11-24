@@ -12,8 +12,6 @@ import {
 import { usePathname } from "next/navigation";
 import { clearQueryCache } from "@/hooks/use-stale-query";
 import type { User } from "@supabase/supabase-js";
-import { AnimatePresence, motion } from "motion/react";
-import { CheckCircle2, CircleAlert, LoaderCircle, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { subscribeChannel } from "@/lib/realtime";
 import { apiFetch } from "@/lib/api-client";
@@ -37,6 +35,7 @@ import { releaseBrowserPush } from "@/lib/push-client";
 import { RewardCelebration } from "./reward-celebration";
 import { ProductUpdateDialog } from "./product-update-dialog";
 import { useClub } from "./club-provider";
+import { useToast } from "./ui/toast";
 
 interface AccountContextValue {
   user: User | { id: string; email?: string } | null;
@@ -216,6 +215,77 @@ function cyclesSignature(cycles: readonly ClubCycle[]) {
     .join("|");
 }
 
+/**
+ * The cycles of each club the person opened, kept in memory and in sessionStorage (this tab only), the way
+ * club-provider keeps the club list. Coming back to a club (from a personal tab, or after a reload) renders
+ * its cycle at once; the fresh state is fetched in the background and replaces it. Entries carry the account
+ * id and are ignored for any other account; signing out clears them.
+ */
+type ClubStateSnapshot = { accountId: string; cycles: ClubCycle[]; voteLimit: number | null };
+const CLUB_STATE_CACHE_PREFIX = "clube-do-jogo:club-state:";
+const clubStateCache = new Map<string, ClubStateSnapshot | null>();
+
+function readClubState(clubId: string, accountId: string): ClubStateSnapshot | null {
+  let snapshot = clubStateCache.get(clubId);
+  if (snapshot === undefined) {
+    try {
+      const value = JSON.parse(
+        sessionStorage.getItem(CLUB_STATE_CACHE_PREFIX + clubId) || "null",
+      ) as ClubStateSnapshot | null;
+      snapshot = value && typeof value.accountId === "string" && Array.isArray(value.cycles) ? value : null;
+    } catch {
+      snapshot = null;
+    }
+    clubStateCache.set(clubId, snapshot);
+  }
+  return snapshot?.accountId === accountId ? snapshot : null;
+}
+
+function writeClubState(clubId: string, snapshot: ClubStateSnapshot) {
+  clubStateCache.set(clubId, snapshot);
+  try {
+    sessionStorage.setItem(CLUB_STATE_CACHE_PREFIX + clubId, JSON.stringify(snapshot));
+  } catch {
+    // Blocked or full storage: the cycles are simply fetched again after a reload.
+  }
+}
+
+function clearClubStateCache() {
+  clubStateCache.clear();
+  try {
+    for (let index = sessionStorage.length - 1; index >= 0; index--) {
+      const key = sessionStorage.key(index);
+      if (key?.startsWith(CLUB_STATE_CACHE_PREFIX)) sessionStorage.removeItem(key);
+    }
+  } catch {
+    // Nothing to clear.
+  }
+}
+
+/** The month a club opens on, given its cycles and what was selected before (see `applyCycles`). */
+function pickMonth(
+  clubId: string,
+  cycles: readonly ClubCycle[],
+  current: string | null,
+  previousActive: string | null,
+) {
+  const active = cycles.find((item) => item.status === "active") || null;
+  const months = cycles.map((item) => item.month);
+  // An explicitly chosen past cycle stays selected.
+  if (current && months.includes(current) && current !== previousActive) return current;
+  if (current === null) {
+    // First load: a stored choice counts only while the same cycle is still active,
+    // otherwise everyone opens the club on the open cycle.
+    const stored = readStoredMonth(clubId);
+    return stored && months.includes(stored.month) && stored.activeMonth === (active?.month ?? null)
+      ? stored.month
+      : active?.month || months[0] || monthKey();
+  }
+  // The member was on the open cycle (or on one that no longer exists): follow the
+  // club to its current cycle, e.g. after an admin starts the next one.
+  return active?.month || months[0] || monthKey();
+}
+
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const { clubId } = useClub();
   const pathname = usePathname();
@@ -231,32 +301,22 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [operations, setOperations] = useState<{ id: string; label: string }[]>(
     [],
   );
-  const [toasts, setToasts] = useState<{ id: string; message: string }[]>([]);
-  const [notices, setNotices] = useState<{ id: string; message: string }[]>([]);
+  const { show: showToast, dismiss: dismissToast } = useToast();
+  const toast = useMemo(() => ({ show: showToast, dismiss: dismissToast }), [dismissToast, showToast]);
   const userId = user?.id || null;
   const forceDefaultTheme =
     process.env.NODE_ENV === "development" &&
     process.env.NEXT_PUBLIC_FORCE_DEFAULT_THEME === "true";
 
-  const showError = useCallback((value: unknown) => {
-    const id = crypto.randomUUID();
-    const message = clubErrorMessage(value);
-    console.error("[clube-do-jogo]", value);
-    setToasts((current) => [...current, { id, message }]);
-    window.setTimeout(
-      () => setToasts((current) => current.filter((item) => item.id !== id)),
-      5000,
-    );
-  }, []);
+  const showError = useCallback(
+    (value: unknown) => {
+      console.error("[clube-do-jogo]", value);
+      toast.show({ message: clubErrorMessage(value), tone: "error", duration: 5000 });
+    },
+    [toast],
+  );
 
-  const notify = useCallback((message: string) => {
-    const id = crypto.randomUUID();
-    setNotices((current) => [...current, { id, message }]);
-    window.setTimeout(
-      () => setNotices((current) => current.filter((item) => item.id !== id)),
-      2600,
-    );
-  }, []);
+  const notify = useCallback((message: string) => void toast.show({ message, duration: 2600 }), [toast]);
 
   const runOperation = useCallback(
     async function runOperation<T>(
@@ -360,6 +420,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         });
         if (!next) {
           clearQueryCache();
+          clearClubStateCache();
           setProfile(null);
           setRewardGrants([]);
         }
@@ -547,6 +608,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         );
     }
     clearQueryCache();
+    clearClubStateCache();
     if (!isDemo)
       await runOperation("Saindo da conta…", async () => {
         // Every sign-out path stops this browser's web push while the session can still
@@ -610,7 +672,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     ],
   );
 
-  const currentOperation = operations.at(-1);
+  // "Salvando…": one toast while some operation runs. An error shown meanwhile replaces it and stays.
+  const operationLabel = operations.at(-1)?.label;
+  useEffect(() => {
+    if (!operationLabel) return;
+    const id = showToast({ message: operationLabel, busy: true });
+    return () => dismissToast(id);
+  }, [dismissToast, operationLabel, showToast]);
 
   return (
     <AccountContext.Provider value={account}>
@@ -635,74 +703,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           }}
         />
       )}
-      <AnimatePresence mode="wait">
-        {currentOperation && (
-          <motion.div
-            key={currentOperation.id}
-            role="status"
-            aria-live="polite"
-            initial={{ opacity: 0, y: -12, scale: 0.94 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -8, scale: 0.96 }}
-            transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
-            className="pointer-events-none fixed left-1/2 top-[max(0.75rem,env(safe-area-inset-top))] z-[300] flex -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full border border-white/10 bg-[#17171c]/95 px-3.5 py-2 text-xs font-bold text-white shadow-xl shadow-black/35 backdrop-blur-md"
-          >
-            <LoaderCircle className="size-3.5 animate-spin text-violet-300" />
-            {currentOperation.label}
-          </motion.div>
-        )}
-      </AnimatePresence>
-      <div
-        className="pointer-events-none fixed inset-x-3 top-[max(4rem,calc(env(safe-area-inset-top)+4rem))] z-[340] flex flex-col items-center gap-2"
-        aria-live="assertive"
-      >
-        <AnimatePresence initial={false}>
-          {toasts.map((toast) => (
-            <motion.div
-              key={toast.id}
-              role="alert"
-              initial={{ opacity: 0, y: -10, scale: 0.96 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: -6, scale: 0.97 }}
-              className="pointer-events-auto flex w-full max-w-md items-start gap-2.5 rounded-2xl border border-red-400/20 bg-[#211416]/95 px-4 py-3 text-xs font-semibold leading-relaxed text-red-100 shadow-2xl shadow-black/40 backdrop-blur-md"
-            >
-              <CircleAlert className="mt-0.5 size-4 shrink-0 text-red-300" />
-              <span className="min-w-0 flex-1">{toast.message}</span>
-              <button
-                aria-label="Fechar aviso"
-                onClick={() =>
-                  setToasts((current) =>
-                    current.filter((item) => item.id !== toast.id),
-                  )
-                }
-                className="grid size-6 shrink-0 place-items-center rounded-full text-red-200/60 hover:bg-white/10 hover:text-red-100"
-              >
-                <X className="size-3.5" />
-              </button>
-            </motion.div>
-          ))}
-        </AnimatePresence>
-      </div>
-      <div
-        className="pointer-events-none fixed inset-x-3 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-[340] flex flex-col items-center gap-2 min-[960px]:bottom-5"
-        aria-live="polite"
-      >
-        <AnimatePresence initial={false}>
-          {notices.map((notice) => (
-            <motion.div
-              key={notice.id}
-              role="status"
-              initial={{ opacity: 0, y: 10, scale: 0.96 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 6, scale: 0.97 }}
-              className="success-toast flex items-center gap-2 rounded-full border border-emerald-400/20 bg-[#102019]/95 px-4 py-2.5 text-xs font-bold text-emerald-100 shadow-2xl shadow-black/35 backdrop-blur-md"
-            >
-              <CheckCircle2 className="size-4 text-emerald-300" />
-              {notice.message}
-            </motion.div>
-          ))}
-        </AnimatePresence>
-      </div>
     </AccountContext.Provider>
   );
 }
@@ -720,14 +720,22 @@ function ClubStateProvider({
   const pathname = usePathname();
   const supabase = useMemo(() => createClient(clubId), [clubId]);
   const userId = user?.id || null;
-  const [cycles, setCycles] = useState<ClubCycle[]>([]);
-  const [clubLoaded, setClubLoaded] = useState(!clubId);
-  const [selectedMonth, setSelectedMonthState] = useState<string | null>(null);
+  // What this tab already knows about the club (never read while the session is unknown, so the first
+  // client render matches the server's).
+  const [cached] = useState(() => {
+    const snapshot = clubId && userId && !isDemo ? readClubState(clubId, userId) : null;
+    return snapshot && clubId ? { ...snapshot, month: pickMonth(clubId, snapshot.cycles, null, null) } : null;
+  });
+  const [cycles, setCycles] = useState<ClubCycle[]>(cached?.cycles ?? []);
+  const [clubLoaded, setClubLoaded] = useState(!clubId || Boolean(cached));
+  const [selectedMonth, setSelectedMonthState] = useState<string | null>(cached?.month ?? null);
   const [clubRevision, setClubRevision] = useState(0);
-  const [voteLimit, setVoteLimit] = useState<number | null>(null);
-  const signature = useRef<string | null>(null);
-  const selectedRef = useRef<string | null>(null);
-  const activeMonthRef = useRef<string | null>(null);
+  const [voteLimit, setVoteLimit] = useState<number | null>(cached?.voteLimit ?? null);
+  const signature = useRef<string | null>(cached ? cyclesSignature(cached.cycles) : null);
+  const selectedRef = useRef<string | null>(cached?.month ?? null);
+  const activeMonthRef = useRef<string | null>(
+    cached?.cycles.find((item) => item.status === "active")?.month ?? null,
+  );
   const demoClubUndos = useRef(
     new Map<
       string,
@@ -746,30 +754,8 @@ function ClubStateProvider({
   const applyCycles = useCallback(
     (nextCycles: ClubCycle[]) => {
       if (!clubId) return;
-      const active =
-        nextCycles.find((item) => item.status === "active") || null;
-      const months = nextCycles.map((item) => item.month);
-      const previousActive = activeMonthRef.current;
-      const current = selectedRef.current;
-      let nextMonth: string;
-      if (current && months.includes(current) && current !== previousActive) {
-        // An explicitly chosen past cycle stays selected.
-        nextMonth = current;
-      } else if (current === null) {
-        // First load: a stored choice counts only while the same cycle is still active,
-        // otherwise everyone opens the club on the open cycle.
-        const stored = readStoredMonth(clubId);
-        nextMonth =
-          stored &&
-          months.includes(stored.month) &&
-          stored.activeMonth === (active?.month ?? null)
-            ? stored.month
-            : active?.month || months[0] || monthKey();
-      } else {
-        // The member was on the open cycle (or on one that no longer exists): follow the
-        // club to its current cycle, e.g. after an admin starts the next one.
-        nextMonth = active?.month || months[0] || monthKey();
-      }
+      const active = nextCycles.find((item) => item.status === "active") || null;
+      const nextMonth = pickMonth(clubId, nextCycles, selectedRef.current, activeMonthRef.current);
       const nextSignature = cyclesSignature(nextCycles);
       if (signature.current !== null && signature.current !== nextSignature)
         setClubRevision((value) => value + 1);
@@ -807,13 +793,16 @@ function ClubStateProvider({
       supabase.rpc("club_capabilities", { target_club: clubId }),
     ]);
     if (cyclesResponse.error) throw cyclesResponse.error;
-    applyCycles((cyclesResponse.data || []) as unknown as ClubCycle[]);
+    const nextCycles = (cyclesResponse.data || []) as unknown as ClubCycle[];
+    applyCycles(nextCycles);
     const limit = Number(
       (capabilitiesResponse.data as { max_votes_per_member?: unknown } | null)
         ?.max_votes_per_member,
     );
-    setVoteLimit(Number.isFinite(limit) && limit > 0 ? limit : null);
-  }, [applyCycles, clubId, isDemo, supabase]);
+    const nextLimit = Number.isFinite(limit) && limit > 0 ? limit : null;
+    setVoteLimit(nextLimit);
+    if (userId) writeClubState(clubId, { accountId: userId, cycles: nextCycles, voteLimit: nextLimit });
+  }, [applyCycles, clubId, isDemo, supabase, userId]);
 
   useEffect(() => {
     if (!clubId || !userId) return;
