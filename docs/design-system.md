@@ -92,10 +92,19 @@ Tema novo = um bloco de sementes; efeitos são opcionais.
 | `HoldWheel` (`ui/hold-wheel.tsx`) | **Roda**: menu radial de atalhos. `useHoldWheel(spec, { anchor, mouse, key })` dá os props do gatilho (+ `holdWheelTriggerClass`); `holdWheel.openAt(spec, x, y)` abre como menu (botão "…", segundo passo); `<HoldWheelLayer />` fica no shell. `spec`: `title`, `hub`, `items` (`label`, `short`, `hint`, `icon`, `active`), `shape` half · full, `onPick(key, at)`. Ver Shell › Roda. |
 | `AuthFrame`, `BrandMark` | moldura das telas sem shell (entrar, verificar, convite): marca, título, conteúdo e rodapé. |
 
-**Voltar e Esc** fecham a camada do topo antes de navegar: `useCloseRequest(active, onClose)`
-(`hooks/use-close-request.ts`, CloseWatcher + Esc). `Sheet` e `Confirm` já usam. Diálogos próprios antigos
-(`role="dialog"` + `aria-modal`, sem Radix) são cobertos pelo `useModalCloseFallback` do shell, que aciona
-o botão "Fechar…" deles (ex.: votação rápida).
+**Voltar e Esc** fecham a camada do topo antes de navegar: `useBackDismiss(open, onClose)`
+(`hooks/use-back-dismiss.ts`, CloseWatcher + Esc; `useCloseRequest` é o nome antigo). `Menu`, `Sheet`,
+`Confirm`, o visualizador de imagens e a roda já usam; toda camada nova (popover, menu próprio, diálogo Radix
+direto) registra o seu. Diálogos próprios antigos (`role="dialog"` + `aria-modal`, sem Radix) são cobertos
+pelo `useModalCloseFallback` do shell, que aciona o botão "Fechar…" deles (ex.: votação rápida). Regras
+completas em "Shell e navegação › Voltar fecha a camada do topo".
+
+`ImageViewer` (`components/image-viewer.tsx`; `ImageGalleryDialog` em `game-gallery.tsx` é o mesmo): a
+imagem em tela cheia de galeria, personagens e anotações. Abre do miniatura tocado e volta para ele; deslizar
+troca de imagem (com resistência nas pontas); pinça, toque duplo, roda/pinça do trackpad e clique duplo
+ampliam onde se aponta e arrastar move a imagem ampliada; arrastar para baixo ou tocar fora fecha; tocar na
+imagem esconde os controles. Teclado: ← →, + − 0, Esc. Contador "3 / 8" e botão de fechar sempre presentes;
+setas só com hover, faixa de miniaturas a partir de 640 px. Movimento reduzido: só esmaece.
 
 ### Comportamento
 
@@ -120,7 +129,8 @@ o botão "Fechar…" deles (ex.: votação rápida).
 - Cada clube tem uma **foto** (enviada por admin nos ajustes; `club_pictures`, data URL reencodada como
   as imagens das anotações, até 1280 px) ou, sem foto, uma das **10 artes** originais de
   `components/club/club-art.tsx` (SVG inline, sem filtros nem imagens, motivo no centro para recortes
-  quadrados). A arte é a escolhida por um admin (`club_settings.art`) ou, sem escolha, sorteada pelo id do
+  quadrados; campos de cor chapados e formas gráficas, no máximo uma faixa tonal do mesmo matiz, sem roxo
+  nem dependência do acento do tema). A arte é a escolhida por um admin (`club_settings.art`) ou, sem escolha, sorteada pelo id do
   clube: a mesma para todos os membros. `clubArt(club)` e `hasClubPicture(club)` (`lib/club-art.ts`) dizem
   qual mostrar; o `Club` do `useClub()` já traz `art` e `pictureVersion`.
 - A foto é baixada uma vez por clube e versão (`useClubPicture`, cache do módulo); a arte aparece enquanto
@@ -186,6 +196,19 @@ o botão "Fechar…" deles (ex.: votação rápida).
     `components/game/game-wheel.tsx`; as sheets de Registrar e Lista ficam no `GameSheetsLayer` do shell.
     No Explorar a capa mostra o status da pessoa no canto e o "…" discreto no fim da linha de apoio abre a
     mesma roda (no mouse ele só aparece no hover ou com foco).
+- **Voltar fecha a camada do topo** (Android: botão ou gesto; Esc no teclado), como o Time Tracker:
+  - menus, sheets, alertas, a roda, o visualizador de imagens e diálogos fecham um por Voltar, o mais novo
+    primeiro (camadas aninhadas empilham); só sem nada aberto o Voltar navega;
+  - camadas efêmeras (menus, sheets e alertas sem URL) não criam entrada no histórico: fechar pelo X, por
+    fora ou por um item não "gasta" um Voltar, e Avançar nunca reabre um menu;
+  - diálogos com URL (`useUrlDialog`, `?modal=`) criam uma entrada ao abrir; fechar de qualquer jeito
+    (Voltar, X, por fora, arrastar) consome essa entrada, e voltar para a página depois de navegar a partir
+    deles reabre o diálogo;
+  - andar dentro de uma camada (próxima imagem, passo ou aba de um diálogo) substitui a entrada
+    (`setParam`), nunca empilha: o Voltar fecha a galeria, não volta à imagem anterior;
+  - feito com CloseWatcher (Chrome e PWA no Android, Chrome/Edge no desktop): a camada com URL também
+    registra o seu, porque o Chrome entrega o Voltar ao CloseWatcher mais novo antes do histórico. Sem
+    CloseWatcher (Safari, Firefox) o Esc continua valendo e o Voltar só fecha os diálogos com URL.
 - O último clube usado é lembrado (`useLastClub`). Trocar de clube é navegação no cliente; o `ClubProvider`
   continua montado. Badges: `useNotificationBadges` (RPC `unread_notification_count()` + `user_notifications`;
   falha em silêncio se não existirem).
