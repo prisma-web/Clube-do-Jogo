@@ -7,17 +7,14 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { useParams, useSearchParams } from "next/navigation";
 import {
-  Check,
   CheckCircle2,
-  ChevronsUpDown,
   CloudOff,
   Gamepad2,
   Heart,
-  Plus,
+  NotebookPen,
   Share2,
   ThumbsDown,
   ThumbsUp,
-  Trash2,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { fetchGame, fetchUserPlatforms } from "@/lib/data";
@@ -36,12 +33,15 @@ import { PreferenceParticipantsDialog } from "@/components/preference-participan
 import { VoteReasonDialog } from "@/components/vote-reason-dialog";
 import { Button, IconButton } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { BackLink, SectionHeader } from "@/components/ui/page";
 import { Segmented } from "@/components/ui/segmented";
 import { DelayedSkeleton, Skeleton } from "@/components/ui/skeleton";
 import { useQuietOptimistic } from "@/components/ui/optimistic";
 import { useToast } from "@/components/ui/toast";
+import { GameStatusMenu } from "@/components/diary/game-status-menu";
+import { LogGameSheet } from "@/components/diary/log-game-sheet";
+import { useDiaryActions } from "@/components/diary/use-diary-actions";
+import type { DiaryGame } from "@/lib/diary";
 import { useTabParam } from "@/components/ui/use-tab-param";
 import { userErrorMessage } from "@/lib/user-errors";
 import { GameSkeleton } from "./skeleton";
@@ -74,7 +74,6 @@ interface GamePeople {
   myReasonText?: string | null;
   votedByMe: boolean;
   completedByMe: boolean;
-  inBacklog: boolean;
   favorite: boolean;
 }
 
@@ -105,6 +104,7 @@ export default function GamePage() {
   } = useApp();
   const toast = useToast();
   const optimistic = useQuietOptimistic();
+  const diary = useDiaryActions();
   // Votes go to the open cycle only; the database refuses them otherwise.
   const canVote = Boolean(clubId && activeCycle) && !isHistorical;
   const voteMonth = shiftMonth(selectedMonth, 1);
@@ -129,7 +129,6 @@ export default function GamePage() {
           myReasonText: item.myReasonText,
           votedByMe: item.votedByMe,
           completedByMe: item.completedByMe,
-          inBacklog: item.inBacklog,
           favorite: item.game.id === "hollow-knight",
         };
       }
@@ -141,7 +140,6 @@ export default function GamePage() {
       const [
         { data: votes, error: votesError },
         { data: completed, error: completedError },
-        { data: backlog },
         { data: favorite },
       ] = await Promise.all([
         clubId
@@ -157,12 +155,6 @@ export default function GamePage() {
           .in("user_id", participantIds)
           .eq("game_id", params.id)
           .eq("status", "finished"),
-        supabase
-          .from("backlogs")
-          .select("id")
-          .eq("game_id", params.id)
-          .eq("user_id", user!.id)
-          .maybeSingle(),
         supabase
           .from("favorite_games")
           .select("id")
@@ -246,7 +238,6 @@ export default function GamePage() {
         completedByMe: (completed || []).some(
           (item) => item.user_id === user!.id,
         ),
-        inBacklog: Boolean(backlog),
         favorite: Boolean(favorite),
       };
     },
@@ -254,6 +245,19 @@ export default function GamePage() {
     { revision: clubRevision },
   );
   const game = gameQuery.data;
+  const diaryGame = useMemo<DiaryGame | null>(
+    () =>
+      game
+        ? {
+            id: game.id,
+            title: game.title,
+            image_url: game.image_url ?? null,
+            release_year: game.release_year ?? null,
+            platforms: game.platforms ?? null,
+          }
+        : null,
+    [game],
+  );
   const people = peopleQuery.data || {
     voters: [],
     completed: [],
@@ -263,7 +267,6 @@ export default function GamePage() {
     myReasonText: null,
     votedByMe: false,
     completedByMe: false,
-    inBacklog: false,
     favorite: false,
   };
   const platformsQuery = useStaleQuery<UserPlatform[]>(
@@ -276,6 +279,7 @@ export default function GamePage() {
   );
   const [descriptionExpanded, setDescriptionExpanded] = useState(false);
   const [reasonOpen, setReasonOpen] = useState(false);
+  const [logOpen, setLogOpen] = useState(false);
   const [activeTab, setActiveTab] = useTabParam(
     "section",
     ["overview", "progress", "notes"] as const,
@@ -311,27 +315,6 @@ export default function GamePage() {
     peopleQuery.setData((current) => ({ ...(current || people), ...patch }));
   }
 
-
-  async function setInBacklog(inBacklog: boolean, announce = true) {
-    if (!game) return;
-    const saved = isDemo
-      ? (patchPeople({ inBacklog }), true)
-      : await optimistic(
-          () => patchPeople({ inBacklog }),
-          () => patchPeople({ inBacklog: !inBacklog }),
-          () =>
-            inBacklog
-              ? supabase
-                  .from("backlogs")
-                  .upsert({ user_id: user!.id, game_id: game.id }, { onConflict: "user_id,game_id" })
-              : supabase.from("backlogs").delete().eq("user_id", user!.id).eq("game_id", game.id),
-        );
-    if (saved && announce)
-      toast.show({
-        message: inBacklog ? "Adicionado a Meus Jogos" : "Removido de Meus Jogos",
-        undo: () => void setInBacklog(!inBacklog, false),
-      });
-  }
 
   async function setPreference(
     choice: VoteChoice | null,
@@ -404,30 +387,16 @@ export default function GamePage() {
     );
   }
 
-  async function toggleFavorite() {
+  async function toggleFavorite(favorite = !people.favorite, announce = true) {
     if (!game) return;
-    const favorite = !people.favorite;
-    if (isDemo) {
-      patchPeople({ favorite });
-      return;
-    }
-    const request = favorite
-      ? supabase
-          .from("favorite_games")
-          .upsert(
-            { user_id: user!.id, game_id: game.id },
-            { onConflict: "user_id,game_id" },
-          )
-      : supabase
-          .from("favorite_games")
-          .delete()
-          .eq("user_id", user!.id)
-          .eq("game_id", game.id);
-    await optimistic(
-      () => patchPeople({ favorite }),
-      () => patchPeople({ favorite: !favorite }),
-      () => request,
-    );
+    patchPeople({ favorite });
+    const saved = await diary.setFavorite(diaryGame!, favorite, { quiet: true });
+    if (!saved) return patchPeople({ favorite: !favorite });
+    if (announce)
+      toast.show({
+        message: favorite ? "Adicionado aos favoritos" : "Removido dos favoritos",
+        undo: () => void toggleFavorite(!favorite, false),
+      });
   }
 
   async function shareGame() {
@@ -498,28 +467,6 @@ export default function GamePage() {
   const facts = [game.release_year, game.duration_hours ? `${game.duration_hours} h` : null].filter(Boolean);
   // Enquanto meus dados do jogo não chegam, as ações reservam o espaço: nada de "Adicionar" virar "Em Meus Jogos".
   const peopleReady = peopleQuery.data !== undefined || peopleQuery.status === "error";
-
-  const backlogAction = people.inBacklog ? (
-    <Menu>
-      <MenuTrigger asChild>
-        <Button variant="gray" aria-label="Opções de Meus Jogos">
-          <Check aria-hidden />
-          Em Meus Jogos
-          <ChevronsUpDown aria-hidden className="text-label-3" />
-        </Button>
-      </MenuTrigger>
-      <MenuContent align="start">
-        <MenuItem destructive onSelect={() => void setInBacklog(false)} icon={<Trash2 />}>
-          Remover de Meus Jogos
-        </MenuItem>
-      </MenuContent>
-    </Menu>
-  ) : (
-    <Button variant="tinted" onClick={() => void setInBacklog(true)}>
-      <Plus aria-hidden />
-      Adicionar a Meus Jogos
-    </Button>
-  );
 
   const overviewContent = (
     <div className="space-y-8">
@@ -751,9 +698,11 @@ export default function GamePage() {
           )}
           {!isPreview && (
             <div className="mt-4 flex min-h-11 flex-wrap gap-2">
-              <DelayedSkeleton loading={!peopleReady} fallback={<Skeleton className="h-11 w-56 rounded-full" />}>
-                {backlogAction}
-              </DelayedSkeleton>
+              <Button onClick={() => setLogOpen(true)}>
+                <NotebookPen aria-hidden />
+                Registrar
+              </Button>
+              <GameStatusMenu game={diaryGame!} />
               <ClubGameAdminDialog game={game} />
             </div>
           )}
@@ -778,6 +727,7 @@ export default function GamePage() {
           overviewContent
         )}
       </div>
+      {!isPreview && <LogGameSheet open={logOpen} onOpenChange={setLogOpen} game={diaryGame} />}
       <VoteReasonDialog
         open={reasonOpen}
         initialReason={people.myReason}
