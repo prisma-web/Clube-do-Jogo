@@ -3,7 +3,7 @@
 import type { ComponentProps } from "react";
 import Link from "@/components/app-link";
 import { cn } from "@/lib/utils";
-import { holdWheelTriggerClass } from "./hold-wheel";
+import { holdTriggerClass } from "./hold-press";
 import { Poster } from "./poster";
 import { Skeleton } from "./skeleton";
 
@@ -20,7 +20,7 @@ const coverRadius = "rounded-[clamp(0px,calc(var(--r-card)-8px),8px)]";
  * - `overlay`: um controle que flutua no canto da capa (ex.: o menu de status das prateleiras).
  * - `badge`: uma marca sem toque no canto da capa (ex.: o status da pessoa no Explorar).
  * - `trailing`: no fim da linha de apoio (ex.: o "…" que abre a Roda do jogo).
- * - `linkProps`: props extras do link da capa (ex.: os gatilhos da Roda: segurar, botão direito, tecla de menu).
+ * - `linkProps`: props extras do link da capa (ex.: os gatilhos do menu rápido: segurar, botão direito, tecla de menu).
  */
 export function PosterCard({
   href,
@@ -53,7 +53,7 @@ export function PosterCard({
         href={href}
         draggable={linkProps ? false : undefined}
         {...linkProps}
-        className={cn("block rounded-[calc(var(--r-card)-4px)] outline-offset-4", linkProps && holdWheelTriggerClass)}
+        className={cn("block rounded-[calc(var(--r-card)-4px)] outline-offset-4", linkProps && holdTriggerClass)}
       >
         <Poster
           src={src}

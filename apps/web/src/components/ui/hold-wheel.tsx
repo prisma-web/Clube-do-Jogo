@@ -1,84 +1,36 @@
 "use client";
 
 /**
- * Roda (hold wheel): a radial quick menu that opens where a hold happens. A shortcut, never the only way: the
- * element's tap still does what it always did, and everything in a wheel is also reachable elsewhere.
+ * Roda (hold wheel): a radial quick menu, game-style (a weapon wheel). Kept for where a wheel fits: it needs room
+ * around the finger, so it is used only where the hold rarely starts at a screen edge (game covers in a grid).
+ * For bars and edges use `HoldList` (ui/hold-list.tsx), which only needs a vertical slide.
  * Adapted from the hold wheel of Paulo's Time Tracker (HoldWheel.tsx / Roda.tsx) to this design system.
  *
- * Two shapes:
- *  - `half`: a half ring fanning up out of a tab (the phone tab bar: Clube → the person's clubs);
- *  - `full`: a full ring around the finger (a game cover: Registrar, Status, Favorito, Lista, Votação…).
+ * Two shapes (`QuickMenu.shape`): `half`, a half ring fanning up out of a tab; `full`, a full ring around the
+ * finger. The ring is always drawn whole on screen: near an edge its centre moves inward, and the pick is the wedge
+ * NEAREST TO THE FINGER (by angle from the hub, never by direction from where the finger landed), so every option
+ * stays reachable from anywhere. Before the finger slides past `SLIDE_PX` nothing is lit; back on the hub = none.
  *
- * Ways in (`useHoldWheel` wires them to the trigger):
- *  - **drag** (touch): hold 350 ms, slide, let go. The pick is the wedge under the finger or, elsewhere, the
- *    DIRECTION from where the finger touched down (so a flick works even when the ring had to move to stay on
- *    screen). Too short = cancel. A slide that starts before the hold completes is a scroll and opens nothing; a
- *    touch that lands while the page still scrolls only stops it; a finger already moving as the wheel opens closes
- *    it. A hold released without sliding stays open as a menu (tap a wedge; tap outside or the hub to cancel).
- *  - **right-click** (mouse) and the **keyboard** (the menu key or Shift+F10 on a card, ↑ on a tab) open it as a
- *    menu: ← → (↑ ↓) + Enter, digits 1–9, Esc.
- * Back / Esc closes it (`useBackDismiss`). One wheel at a time, in a tiny module store; `<HoldWheelLayer />`
- * (mounted once, by the shell) draws it. A pick can open another wheel in the same place (`onPick`'s `at`):
- * that is how a wedge leads to a second step (Status → the six statuses, Votação → which club).
+ * The press is `useHoldPress` (ui/hold-press.ts): hold, slide, let go; a hold released without sliding stays open
+ * as a menu (tap a wedge; tap outside or the hub to cancel). Keys while open: ← → (↑ ↓ on a full ring), Enter,
+ * 1–9, Esc. Back / Esc closes it (`useBackDismiss`). One wheel at a time, in a tiny module store;
+ * `<HoldWheelLayer />` (mounted once, by the shell) draws it. A pick's `next(menu)` opens a second ring at the hub.
  */
 import { AnimatePresence, motion, useIsPresent, type Variants } from "motion/react";
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useSyncExternalStore,
-  type KeyboardEvent,
-  type MouseEvent,
-  type PointerEvent,
-  type ReactNode,
-} from "react";
+import { useEffect, useRef, useSyncExternalStore, type PointerEvent } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { useBackDismiss } from "@/hooks/use-back-dismiss";
 import { motionTokens, prefersReducedMotion } from "@/lib/motion";
 import { cn } from "@/lib/utils";
+import { centreOf, restoreFocus, swallowNextClick, useHoldPress, vibrate, type HoldPressOptions, type QuickItem, type QuickMenu } from "./hold-press";
 
-export interface WheelItem {
-  key: string;
-  /** Full name: the caption while lit, and the accessible name. */
-  label: string;
-  /** Shorter name drawn inside the wedge (default: the label, truncated). */
-  short?: string;
-  /** Caption after the name while lit (e.g. the current status). */
-  hint?: string;
-  /** A lucide icon element (sized by the wheel) or any small node (a club's mark). */
-  icon: ReactNode;
-  /** The current state (the person's status, a game already in favorites): drawn in the accent. */
-  active?: boolean;
-}
-
-export type WheelShape = "half" | "full";
-
-export interface WheelSpec {
-  /** Caption before a wedge is lit, and the menu's accessible name. */
-  title: string;
-  /** The hub's content before a wedge is lit. */
-  hub: ReactNode;
-  items: WheelItem[];
-  shape?: WheelShape;
-  /** `at`: the hub's centre, where a follow-up wheel can open (with the same element to give focus back to). */
-  onPick: (key: string, at: { x: number; y: number; returnFocus: HTMLElement | null }) => void;
-}
-
-/** Haptics on touch screens only (navigator.vibrate: Android; iOS ignores it). */
-function vibrate(ms: number) {
-  try {
-    if (window.matchMedia("(pointer: coarse)").matches) navigator.vibrate?.(ms);
-  } catch {
-    // Not allowed before a user gesture.
-  }
-}
+export type WheelItem = QuickItem;
+export type WheelSpec = QuickMenu;
 
 // ───────────────────────── geometry ─────────────────────────
 
-/** Below this distance a slide picks nothing (release = cancel in drag mode). */
-const DEAD = 20;
-/** Half ring: a slide this far below the horizon still counts as the edge wedge; further down = cancel. */
+/** Half ring: a finger this far below the horizon still counts as the edge wedge; further down = none. */
 const SLACK = 25;
 const BAND = 64;
 const HUB = 30;
@@ -89,6 +41,8 @@ const PUSH = 6;
 const OUT = 5;
 /** Room kept above the ring for its caption. */
 const CAPTION = 48;
+/** A finger this far outside the ring picks nothing (release = cancel). */
+const REACH = 64;
 
 interface Geo {
   full: boolean;
@@ -104,7 +58,7 @@ interface Geo {
 }
 
 /** The ring for `n` wedges: the mid radius grows so each wedge keeps room for its name, up to the screen's width. */
-function geometry(shape: WheelShape, n: number): Geo {
+function geometry(shape: QuickMenu["shape"], n: number): Geo {
   const full = shape === "full";
   const span = (full ? 360 : 180) / Math.max(1, n);
   const fit = window.innerWidth / 2 - MARGIN - PUSH - 2 - BAND / 2;
@@ -121,13 +75,14 @@ const angleOf = (g: Geo, i: number) => (g.full ? 90 - g.span * i : 180 - g.span 
 
 /** The wedge at angle `a` (degrees, counter-clockwise from →). */
 function indexAt(g: Geo, a: number) {
-  if (g.full) return (((Math.round((90 - a) / g.span) % g.n) + g.n) % g.n);
+  if (g.full) return ((Math.round((90 - a) / g.span) % g.n) + g.n) % g.n;
   return Math.min(g.n - 1, Math.max(0, Math.floor((180 - a) / g.span)));
 }
 
-/** The wedge a direction (dx, dy from the touch-down point) points at; null = cancel. */
-function pickAt(g: Geo, dx: number, dy: number): number | null {
-  if (Math.hypot(dx, dy) < DEAD) return null;
+/** The wedge nearest to a finger at (dx, dy) from the hub; null = on the hub, too far out, or under a half ring. */
+function nearestWedge(g: Geo, dx: number, dy: number): number | null {
+  const d = Math.hypot(dx, dy);
+  if (d < HUB || d > g.R1 + REACH) return null;
   let a = (Math.atan2(-dy, dx) * 180) / Math.PI; // (-180, 180]
   if (!g.full && a < 0) {
     if (a > -SLACK) a = 0;
@@ -137,7 +92,7 @@ function pickAt(g: Geo, dx: number, dy: number): number | null {
   return indexAt(g, a);
 }
 
-/** The wedge under a point (dx, dy from the hub); null = not on the ring. */
+/** A tap on the ring itself (menu mode): the wedge under the point; null = not on the ring. */
 function wedgeAt(g: Geo, dx: number, dy: number): number | null {
   const d = Math.hypot(dx, dy);
   if (d > g.R1 + 8 || d < g.R0 - 4 || (!g.full && dy > 4)) return null;
@@ -158,17 +113,14 @@ function hubOf(g: Geo, x: number, y: number) {
 // ───────────────────────── store ─────────────────────────
 
 interface WheelRequest {
-  spec: WheelSpec;
+  spec: QuickMenu;
   mode: "drag" | "tap";
   /** Where the hub wants to be (viewport px). */
   x: number;
   y: number;
-  /** Drag mode: where the finger touched down (directions are measured from here). */
-  ox: number;
-  oy: number;
   /** Focus goes back here when it closes. */
   returnFocus?: HTMLElement | null;
-  /** Opened from the keyboard: the menu takes focus. */
+  /** Opened from the keyboard: the first wedge is lit. */
   keyboard?: boolean;
 }
 
@@ -191,37 +143,35 @@ const subscribe = (callback: () => void) => {
   return () => void listeners.delete(callback);
 };
 const getState = () => state;
-const getServerState = () => state;
 let committing = 0;
 
-function close(picked: boolean, restoreFocus = true) {
+function close(picked: boolean, giveFocusBack = true) {
   const req = state.req;
   if (!req) return;
   cancelAnimationFrame(committing);
   committing = 0;
   set({ req: null, picked });
   const el = req.returnFocus;
-  if (restoreFocus && el?.isConnected) el.focus({ preventScroll: true });
+  if (giveFocusBack && el?.isConnected) el.focus({ preventScroll: true });
 }
 
 export const holdWheel = {
   isOpen: () => state.req !== null,
-  /** Opens a wheel as a menu at (x, y): for a button ("…") or a follow-up step. */
-  openAt(spec: WheelSpec, x: number, y: number, options: { returnFocus?: HTMLElement | null; keyboard?: boolean } = {}) {
-    holdWheel.open({ spec, mode: "tap", x, y, ox: x, oy: y, ...options });
+  /** Opens a wheel as a menu at (x, y): for a button or a follow-up step. */
+  openAt(spec: QuickMenu, x: number, y: number, options: { returnFocus?: HTMLElement | null; keyboard?: boolean } = {}) {
+    holdWheel.open({ spec, mode: "tap", x, y, ...options });
   },
   open(req: WheelRequest) {
     if (!req.spec.items.length) return;
     set({ req, seq: state.seq + 1, hl: req.keyboard ? 0 : null, picked: false });
-    vibrate(10);
   },
-  /** Drag mode: the finger is at (x, y). */
-  drag(x: number, y: number) {
+  /** Drag mode: the finger is at (x, y); nothing is lit until it slid. */
+  drag(x: number, y: number, slid: boolean) {
     const req = state.req;
-    if (!req) return;
-    const g = geometry(req.spec.shape ?? "half", req.spec.items.length);
+    if (!req || !slid) return;
+    const g = geometry(req.spec.shape, req.spec.items.length);
     const { cx, cy } = hubOf(g, req.x, req.y);
-    holdWheel.highlight(wedgeAt(g, x - cx, y - cy) ?? pickAt(g, x - req.ox, y - req.oy));
+    holdWheel.highlight(nearestWedge(g, x - cx, y - cy));
   },
   highlight(i: number | null) {
     if (i === state.hl) return;
@@ -234,18 +184,14 @@ export const holdWheel = {
     if (!req || committing) return;
     const item = i === null ? undefined : req.spec.items[i];
     if (!item) return close(false);
-    const g = geometry(req.spec.shape ?? "half", req.spec.items.length);
+    const g = geometry(req.spec.shape, req.spec.items.length);
     const { cx, cy } = hubOf(g, req.x, req.y);
     set({ hl: i });
-    // A pick that opens a follow-up wheel hands it the focus to return to.
     close(true, false);
     vibrate(8);
-    req.spec.onPick(item.key, { x: cx, y: cy, returnFocus: req.returnFocus ?? null });
-    // Nothing else took the focus (no follow-up wheel, no sheet): back to the trigger. The leaving menu may still
-    // hold it while it animates out.
-    const active = document.activeElement;
-    const free = !active || active === document.body || Boolean(active.closest(".hold-wheel"));
-    if (!state.req && free && req.returnFocus?.isConnected) req.returnFocus.focus({ preventScroll: true });
+    req.spec.onPick(item.key, (menu) => holdWheel.openAt(menu, cx, cy, { returnFocus: req.returnFocus, keyboard: req.keyboard }));
+    // Nothing else took the focus (no follow-up step, no sheet): back to the trigger.
+    if (!state.req) restoreFocus(req.returnFocus, ".hold-wheel");
   },
   /** Tap mode: light the wedge up (painted once, so the wheel leaves showing the choice), then commit. */
   tapCommit(i: number) {
@@ -257,235 +203,34 @@ export const holdWheel = {
     });
   },
   cancel: () => close(false),
-  /** A hold released without sliding: the wheel stays open, now tapped like a menu. */
-  toTap() {
+  /** The finger lifted: a slide picks the lit wedge; a plain hold leaves the wheel open as a menu. */
+  release(slid: boolean) {
     const req = state.req;
-    if (!req || req.mode === "tap") return;
-    set({ req: { ...req, mode: "tap" }, hl: null });
+    if (!req) return;
+    if (slid) return holdWheel.commit();
+    if (req.mode !== "tap") set({ req: { ...req, mode: "tap" }, hl: null });
   },
 };
 
-// ───────────────────────── trigger ─────────────────────────
-
-/** The hold (iOS Haptic Touch "fast"). */
-const HOLD_MS = 350;
-/** Touch: moving further than this before the hold completes is a swipe / scroll, not a hold. */
-const SLOP = 10;
-/** Touch: a finger already moving this soon after the wheel opened is a swipe that began as the hold completed. */
-const ARM_MS = 120;
-/** Mouse (tabs only): press and flick this far opens the wheel at once, already sliding. */
-const FLICK_PX = 12;
-const SCROLL_QUIET_MS = 140;
-
-/** When something last scrolled: a touch that lands while the page still moves only stops it. */
-let lastScroll = 0;
-let scrollWatch = false;
-function watchScroll() {
-  if (scrollWatch || typeof window === "undefined") return;
-  scrollWatch = true;
-  window.addEventListener("scroll", () => (lastScroll = performance.now()), { capture: true, passive: true });
-}
-
-/** Swallows the click a touch synthesizes after a pick: one click, within a short window. */
-function swallowNextClick() {
-  const handler = (event: Event) => {
-    window.removeEventListener("click", handler, true);
-    window.clearTimeout(timer);
-    event.preventDefault();
-    event.stopPropagation();
-  };
-  window.addEventListener("click", handler, true);
-  const timer = window.setTimeout(() => window.removeEventListener("click", handler, true), 450);
-}
-
-interface Press {
-  id: number;
-  x: number;
-  y: number;
-  at: number;
-  open: boolean;
-  openedAt: number;
-  moved: boolean;
-  /** A swipe / scroll: nothing of ours happens on release. */
-  gesture: boolean;
-  touch: boolean;
-  timer: number;
-  el: HTMLElement;
-}
-
-export interface HoldWheelOptions {
-  /** Where the hub goes: on the element's centre (a tab) or under the finger (a card). Default: element. */
-  anchor?: "element" | "pointer";
-  /** A mouse press-and-flick opens it too (tabs). Cards leave the mouse to clicks, drags and the right-click. */
-  mouse?: boolean;
-  /** Which key opens it from the element: ↑ (a tab, like iOS) or the menu key / Shift+F10 (a card). */
-  key?: "ArrowUp" | "menu";
-}
-
-/** For a trigger element: a hold is never a text selection, a link drag or the system callout. */
-export const holdWheelTriggerClass = "select-none [-webkit-touch-callout:none] [-webkit-user-drag:none]";
-
-const centre = (el: HTMLElement) => {
-  const r = el.getBoundingClientRect();
-  return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
-};
-
-/**
- * Props for a trigger: spread them on the element (a tab's link, a card's link) and give it the
- * `hold-wheel-trigger` class so a hold is never a text selection, a link drag or the system callout. `spec` is
- * read when the wheel opens; null = no wheel (the props then do nothing). The element's own click (the tap) is
- * untouched: only the click a wheel leaves behind is swallowed.
- */
-export function useHoldWheel(
-  spec: () => WheelSpec | null,
-  { anchor = "element", mouse = false, key = "ArrowUp" }: HoldWheelOptions = {},
-) {
-  watchScroll();
-  const specRef = useRef(spec);
-  useEffect(() => {
-    specRef.current = spec;
-  });
-  const press = useRef<Press | null>(null);
-  const node = useRef<HTMLElement | null>(null);
-  // Non-passive (React's touch listeners are passive): once the wheel is open the page doesn't scroll under the slide.
-  const onTouchMove = useCallback((event: TouchEvent) => {
-    if (press.current?.open && event.cancelable) event.preventDefault();
-  }, []);
-  const ref = useCallback(
-    (el: HTMLElement | null) => {
-      node.current?.removeEventListener("touchmove", onTouchMove);
-      node.current = el;
-      el?.addEventListener("touchmove", onTouchMove, { passive: false });
+/** Trigger props for a wheel on an element (spread them, with `holdTriggerClass`). `spec` is read on open. */
+export function useHoldWheel(spec: () => QuickMenu | null, options?: HoldPressOptions & { anchor?: "element" | "pointer" }) {
+  const anchor = options?.anchor ?? "element";
+  return useHoldPress(
+    {
+      isOpen: holdWheel.isOpen,
+      open: ({ via, el, x, y }) => {
+        const menu = spec();
+        if (!menu?.items.length) return false;
+        const at = anchor === "pointer" && via !== "key" ? { x, y } : centreOf(el);
+        holdWheel.open({ spec: menu, mode: via === "hold" ? "drag" : "tap", ...at, returnFocus: via === "hold" ? null : el, keyboard: via === "key" });
+        return true;
+      },
+      drag: holdWheel.drag,
+      release: holdWheel.release,
+      cancel: holdWheel.cancel,
     },
-    [onTouchMove],
+    options,
   );
-
-  const show = (req: Omit<WheelRequest, "spec">) => {
-    const s = specRef.current();
-    if (!s?.items.length) return false;
-    holdWheel.open({ ...req, spec: s });
-    return true;
-  };
-  const openDrag = () => {
-    const p = press.current;
-    if (!p || p.open || p.gesture) return;
-    window.clearTimeout(p.timer);
-    // The page scrolled under the still finger: not a hold.
-    if (lastScroll > p.at) {
-      p.gesture = true;
-      return;
-    }
-    const at = anchor === "pointer" ? { x: p.x, y: p.y } : centre(p.el);
-    if (!show({ mode: "drag", ...at, ox: p.x, oy: p.y, returnFocus: null })) {
-      p.gesture = true;
-      return;
-    }
-    p.open = true;
-    p.openedAt = performance.now();
-  };
-  const end = () => {
-    const p = press.current;
-    if (p) window.clearTimeout(p.timer);
-    press.current = null;
-  };
-
-  // Unmounted mid-drag (layout switched phone → desktop, the card left the grid): no pointerup will come.
-  useEffect(
-    () => () => {
-      if (press.current?.open) holdWheel.cancel();
-      const p = press.current;
-      if (p) window.clearTimeout(p.timer);
-      press.current = null;
-    },
-    [],
-  );
-
-  return {
-    ref,
-    onPointerDown(event: PointerEvent<HTMLElement>) {
-      if (event.button !== 0 || holdWheel.isOpen()) return;
-      const touch = event.pointerType !== "mouse";
-      if (!touch && !mouse) return;
-      const el = event.currentTarget;
-      const now = performance.now();
-      const fling = touch && now - lastScroll < SCROLL_QUIET_MS;
-      press.current = {
-        id: event.pointerId,
-        x: event.clientX,
-        y: event.clientY,
-        at: now,
-        open: false,
-        openedAt: 0,
-        moved: false,
-        gesture: fling,
-        touch,
-        el,
-        timer: fling ? 0 : window.setTimeout(openDrag, HOLD_MS),
-      };
-    },
-    onPointerMove(event: PointerEvent<HTMLElement>) {
-      const p = press.current;
-      if (!p || p.id !== event.pointerId) return;
-      const d = Math.hypot(event.clientX - p.x, event.clientY - p.y);
-      if (p.open && p.touch && d > SLOP && performance.now() - p.openedAt < ARM_MS) {
-        // Already moving as it opened: a swipe that began as the hold completed. The wheel goes, picking nothing.
-        p.open = false;
-        p.gesture = true;
-        holdWheel.cancel();
-        return;
-      }
-      if (d >= DEAD) p.moved = true;
-      if (!p.open && !p.gesture) {
-        if (!p.touch) {
-          if (d > FLICK_PX) openDrag();
-        } else if (d > SLOP) {
-          // A swipe or a scroll: no hold (and the tap's click won't come either).
-          window.clearTimeout(p.timer);
-          p.gesture = true;
-        }
-      }
-      if (p.open) holdWheel.drag(event.clientX, event.clientY);
-    },
-    onPointerUp(event: PointerEvent<HTMLElement>) {
-      const p = press.current;
-      if (!p || p.id !== event.pointerId) return;
-      end();
-      // A plain tap (or a swipe): the element's own click does what it always did.
-      if (!p.open) return;
-      swallowNextClick();
-      if (p.moved) holdWheel.commit();
-      else holdWheel.toTap();
-    },
-    onPointerCancel(event: PointerEvent<HTMLElement>) {
-      const p = press.current;
-      if (!p || p.id !== event.pointerId) return;
-      end();
-      if (p.open) holdWheel.cancel();
-    },
-    /** Touch: a long press must not open the system's link menu. Mouse: the right-click opens the wheel. */
-    onContextMenu(event: MouseEvent<HTMLElement>) {
-      const p = press.current;
-      if (p?.touch || holdWheel.isOpen()) {
-        event.preventDefault();
-        return;
-      }
-      // A touch long-press that landed while the page scrolled: still no system menu over a card.
-      if ((event.nativeEvent as PointerEvent["nativeEvent"]).pointerType === "touch") {
-        event.preventDefault();
-        return;
-      }
-      const at = anchor === "pointer" && event.clientX + event.clientY > 0 ? { x: event.clientX, y: event.clientY } : centre(event.currentTarget);
-      if (show({ mode: "tap", ...at, ox: at.x, oy: at.y, returnFocus: event.currentTarget })) event.preventDefault();
-    },
-    onKeyDown(event: KeyboardEvent<HTMLElement>) {
-      if (event.ctrlKey || event.metaKey || event.altKey) return;
-      const wanted =
-        key === "ArrowUp" ? event.key === "ArrowUp" && !event.shiftKey : event.key === "ContextMenu" || (event.shiftKey && event.key === "F10");
-      if (!wanted) return;
-      const c = centre(event.currentTarget);
-      if (show({ mode: "tap", ...c, ox: c.x, oy: c.y, returnFocus: event.currentTarget, keyboard: true })) event.preventDefault();
-    },
-  };
 }
 
 // ───────────────────────── the wheel ─────────────────────────
@@ -522,7 +267,7 @@ const ringVariants: Variants = {
 
 /** Mount once (the shell does): draws whichever wheel is open. */
 export function HoldWheelLayer() {
-  const s = useSyncExternalStore(subscribe, getState, getServerState);
+  const s = useSyncExternalStore(subscribe, getState, getState);
   useBackDismiss(Boolean(s.req), holdWheel.cancel);
   useEffect(() => {
     if (!s.req) return;
@@ -566,8 +311,7 @@ function Wheel({ req, hl, reduced }: { req: WheelRequest; hl: number | null; red
   const present = useIsPresent();
   const menu = useRef<HTMLDivElement>(null);
   const { spec } = req;
-  const shape = spec.shape ?? "half";
-  const g = geometry(shape, spec.items.length);
+  const g = geometry(spec.shape, spec.items.length);
   const { cx, cy } = hubOf(g, req.x, req.y);
   const tap = req.mode === "tap";
   const lit = hl === null ? null : (spec.items[hl] ?? null);

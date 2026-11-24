@@ -1,12 +1,13 @@
 "use client";
 
 /**
- * The game wheel: hold a game's cover (or right-click it, or press the menu key on it, or tap its "…") and a full
- * Roda opens around the finger with what can be done to the game without opening its page:
+ * The game's quick menu: what can be done to a game without opening its page.
  *
  *   Registrar · Status (→ the six statuses) · Favorito · Lista · Votação (→ which club, when more than one is open)
  *
- * Everything here also exists on the game page; the wheel is the shortcut. `GameMarksProvider` gives the cards the
+ * Holding a cover on touch opens it as the Roda (a full wheel around the finger: a grid cover is rarely at the very
+ * edge, and the wheel's centre moves inward when it is); a right-click, the menu key or the card's "…" open it as a
+ * list (`HoldList`). Everything here also exists on the game page; the menu is the shortcut. `GameMarksProvider` gives the cards the
  * person's status and favorites (from the diary caches, so a change made here or anywhere else shows at once);
  * `GameSheetsLayer` (mounted once by the shell) hosts the Registrar and Lista sheets a wheel opens.
  */
@@ -21,7 +22,9 @@ import { LogGameSheet } from "@/components/diary/log-game-sheet";
 import { patchQuery, personal, useDiary } from "@/components/diary/scope";
 import { useDiaryActions } from "@/components/diary/use-diary-actions";
 import { AddToListSheet } from "@/components/game/add-to-list-sheet";
-import { holdWheel, useHoldWheel, type WheelItem, type WheelSpec } from "@/components/ui/hold-wheel";
+import { holdList } from "@/components/ui/hold-list";
+import type { QuickItem, QuickMenu } from "@/components/ui/hold-press";
+import { useQuickMenu } from "@/components/ui/quick-menu";
 import { useToast } from "@/components/ui/toast";
 import { useStaleQuery } from "@/hooks/use-stale-query";
 import { apiFetch } from "@/lib/api-client";
@@ -111,6 +114,24 @@ export const GameMarksProvider = personal(function GameMarksProvider({ children 
 /** Each club's open cycle month (null = no open cycle), for a minute: the vote month is the month after it. */
 const openCycles = new Map<string, { month: string | null; at: number }>();
 
+/** The clubs with an open vote, once loaded (read synchronously at the pick when it is already known). */
+let openVotes: { at: number; clubs: string; value: Array<{ club: Club; month: string }> } | null = null;
+
+function knownOpenVotes(clubs: Club[]) {
+  const ids = clubs.map((club) => club.id).join();
+  return openVotes && openVotes.clubs === ids && Date.now() - openVotes.at < 60_000 ? openVotes.value : null;
+}
+
+async function loadOpenVotes(clubs: Club[]) {
+  const known = knownOpenVotes(clubs);
+  if (known) return known;
+  const ids = clubs.map((club) => club.id).join();
+  const months = await Promise.all(clubs.map((club) => openCycleMonth(club)));
+  const value = clubs.flatMap((club, index) => (months[index] ? [{ club, month: months[index]! }] : []));
+  openVotes = { at: Date.now(), clubs: ids, value };
+  return value;
+}
+
 async function openCycleMonth(club: Club): Promise<string | null> {
   const cached = openCycles.get(club.id);
   if (cached && Date.now() - cached.at < 60_000) return cached.month;
@@ -156,12 +177,12 @@ export function useGameWheel(game: DiaryGame, { status: known }: { status?: Game
   const status = known !== undefined ? known : (marks?.status.get(game.id) ?? null);
   const favorite = marks?.favorites.has(game.id) ?? false;
 
-  const statusWheel = (current: GameStatus | null): WheelSpec => ({
+  const statusMenu = (current: GameStatus | null): QuickMenu => ({
     shape: "full",
     title: current ? `Status: ${GAME_STATUS_LABELS[current]}` : "Status no seu diário",
     hub: icon(Bookmark),
     items: [
-      ...GAME_STATUSES.map<WheelItem>((option) => ({
+      ...GAME_STATUSES.map<QuickItem>((option) => ({
         key: option,
         label: GAME_STATUS_LABELS[option],
         icon: icon(statusIcons[option]),
@@ -204,39 +225,38 @@ export function useGameWheel(game: DiaryGame, { status: known }: { status?: Game
     });
   }
 
-  async function suggest(at: { x: number; y: number; returnFocus: HTMLElement | null }) {
+  /** "Jogaria" in the open vote: at once with one club, else a step to pick the club. */
+  async function suggest(next: (menu: QuickMenu) => void) {
     if (isDemo) return void toast.show({ message: "A votação fica nos clubes de verdade." });
-    let open: Array<{ club: Club; month: string }>;
-    try {
-      const months = await Promise.all(clubs.map((club) => openCycleMonth(club)));
-      open = clubs.flatMap((club, index) => (months[index] ? [{ club, month: months[index]! }] : []));
-    } catch (error) {
-      return showError(error);
-    }
+    // Known already (loaded when the menu opened): the step opens in place, without waiting.
+    let open = knownOpenVotes(clubs);
+    if (!open)
+      try {
+        open = await loadOpenVotes(clubs);
+      } catch (error) {
+        return showError(error);
+      }
     if (!open.length) return void toast.show({ message: "Nenhum dos seus clubes está com votação aberta." });
     if (open.length === 1) return void vote(open[0].club, open[0].month);
-    holdWheel.openAt(
-      {
-        shape: "full",
-        title: "Jogaria em qual clube?",
-        hub: icon(ThumbsUp),
-        items: open.slice(0, 8).map(({ club }) => ({
-          key: club.id,
-          label: club.name,
-          icon: <ClubMark club={club} className="size-7 text-caption2" />,
-        })),
-        onPick: (key) => {
-          const target = open.find((item) => item.club.id === key);
-          if (target) void vote(target.club, target.month);
-        },
+    next({
+      shape: "full",
+      title: "Jogaria em qual clube?",
+      hub: icon(ThumbsUp),
+      items: open.slice(0, 8).map(({ club }) => ({
+        key: club.id,
+        label: club.name,
+        icon: <ClubMark club={club} className="size-6 text-[0.5625rem]" />,
+      })),
+      onPick: (key) => {
+        const target = open!.find((item) => item.club.id === key);
+        if (target) void vote(target.club, target.month);
       },
-      at.x,
-      at.y,
-      { returnFocus: at.returnFocus },
-    );
+    });
   }
 
-  const spec = (): WheelSpec => {
+  const spec = (): QuickMenu => {
+    // Which clubs have an open vote: usually known before a pick, so "Votação" answers at once.
+    if (clubs.length && !isDemo) void loadOpenVotes(clubs).catch(() => undefined);
     const StatusIcon = status ? statusIcons[status] : Bookmark;
     return {
       shape: "full",
@@ -263,29 +283,28 @@ export function useGameWheel(game: DiaryGame, { status: known }: { status?: Game
           ? [{ key: "vote", label: "Jogaria na votação", short: "Votação", icon: icon(ThumbsUp) }]
           : []),
       ],
-      onPick: (key, at) => {
+      onPick: (key, next) => {
         if (key === "log") openGameSheet("log", game);
         else if (key === "list") openGameSheet("list", game);
-        else if (key === "status") holdWheel.openAt(statusWheel(status), at.x, at.y, { returnFocus: at.returnFocus });
+        else if (key === "status") next(statusMenu(status));
         else if (key === "favorite") {
           const next = !favorite;
           void actions.setFavorite(game, next).then((saved) => {
             if (saved) void patchQuery<boolean>(cacheKey(diaryKeys.favorite(game.id)), () => next);
           });
-        } else if (key === "vote") void suggest(at);
+        } else if (key === "vote") void suggest(next);
       },
     };
   };
 
-  const trigger = useHoldWheel(spec, { anchor: "pointer", key: "menu" });
+  const trigger = useQuickMenu(spec, { hold: "wheel", anchor: "pointer", key: "menu" });
   return {
     /** The person's status for the game (null = none). */
     status,
     trigger,
-    /** Opens the wheel as a menu over the card (the "…" button). */
-    openFrom(button: HTMLElement, anchor?: HTMLElement | null) {
-      const box = (anchor ?? button).getBoundingClientRect();
-      holdWheel.openAt(spec(), box.left + box.width / 2, box.top + box.height / 2, { returnFocus: button });
+    /** Opens the menu as a list under a button (the card's "…"). */
+    openFrom(button: HTMLElement) {
+      holdList.openFrom(spec(), button);
     },
   };
 }
