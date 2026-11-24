@@ -2,17 +2,16 @@
 import { useClub } from "@/components/club-provider";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CloudOff, Gamepad2, Library, Pencil, Settings2, Trophy, UserRound } from "lucide-react";
+import { CloudOff, Eye, Gamepad2, Library, Plus, Trophy, UserRound } from "lucide-react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { fetchProfileWithGames } from "@/lib/data";
-import { formatDate } from "@/lib/utils";
 import { useStaleQuery } from "@/hooks/use-stale-query";
 import { useApp } from "./app-provider";
 import { Avatar } from "./ui/avatar";
-import { Button, ButtonLink } from "./ui/button";
+import { Button } from "./ui/button";
 import { EmptyState } from "./ui/empty-state";
-import { Notice, TextArea } from "./ui/form";
-import { BackLink } from "./ui/page";
+import { Notice } from "./ui/form";
 import { PosterGrid } from "./ui/poster";
 import { PosterGridSkeleton } from "./ui/poster-card";
 import { Segmented } from "./ui/segmented";
@@ -28,7 +27,8 @@ import { useUrlDialog } from "@/hooks/use-url-state";
 import { useTabParam } from "./ui/use-tab-param";
 
 const NAME_MAX = 80;
-const BIO_MAX = 500;
+/** New bios are one short line; longer ones saved before stay as they are until edited. */
+const BIO_MAX = 50;
 const AVATAR_URL_MAX = 2048;
 
 /** A typed avatar must be an absolute https image URL; anything else would never render. */
@@ -67,6 +67,12 @@ export function ProfileView({
   const [brokenAvatar, setBrokenAvatar] = useState<string | null>(null);
   const data = query.data;
   const editDialog = useUrlDialog("edit-profile", { item: profileId });
+  const router = useRouter();
+  const pathname = usePathname();
+  // "Ver como os outros veem": your own profile drawn exactly as a visitor's, until "Sair".
+  const searchParams = useSearchParams();
+  const preview = own && searchParams.get("visao") === "visitante";
+  const leavePreview = () => router.replace(pathname);
   const [activeTab, setActiveTab] = useTabParam(
     "list",
     ["backlog", "completed", "platforms"] as const,
@@ -87,6 +93,7 @@ export function ProfileView({
     setFormError("");
   }, [data?.profile, editDialog.open]);
 
+  const savedBio = data?.profile?.bio || "";
   const typedAvatar = avatar.trim();
   // The saved avatar may be a gallery image (same-origin path); only a changed URL is re-validated.
   const avatarChanged = typedAvatar !== (data?.profile?.avatar_url || "");
@@ -101,14 +108,15 @@ export function ProfileView({
       setFormError("Informe um nome.");
       return;
     }
-    // The avatar field already explains its own problem next to it.
+    // The avatar and bio fields already explain their own problems next to them.
     if (avatarProblem || (avatarChanged && avatarBroken)) return;
+    if (bio !== savedBio && bio.trim().length > BIO_MAX) return;
     setFormError("");
     setSaving(true);
     const avatarUrl = typedAvatar || null;
     const patch = {
       name: trimmedName.slice(0, NAME_MAX),
-      bio: bio.trim().slice(0, BIO_MAX) || null,
+      bio: (bio === savedBio ? bio : bio.trim()) || null,
       avatar_url: avatarUrl,
       // A new image starts centered; the saved framing only applies to the image it was made for.
       avatar_crop:
@@ -159,55 +167,55 @@ export function ProfileView({
   } as const;
   return (
     <div className="mx-auto w-full max-w-3xl space-y-4 sm:space-y-6">
-      <ProfileHero profileId={profileId} own={own}>
-        {!own && (
-          <div className="mb-2 sm:mb-4">
-            <BackLink fallbackHref="/perfil" />
-          </div>
-        )}
-        {/* Phone: avatar beside the name and the actions under both, so the favorites and the
-            numbers fit on the first screen. From sm up the avatar grows and the actions sit under the name. */}
-        <header className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-3 sm:gap-x-6 sm:gap-y-4">
-          <Avatar
-            src={person.avatar_url}
-            crop={person.avatar_crop}
-            name={person.name}
-            className="size-[4.5rem] text-title3 sm:row-span-2 sm:size-28 sm:text-title2"
-          />
-          <div className="min-w-0 sm:self-end">
-            <h1 className="font-display text-title2 text-label [overflow-wrap:anywhere] sm:text-large-title">
+      {preview && (
+        <div className="flex min-h-11 items-center justify-center gap-2 rounded-button bg-fill-3 px-4 text-footnote text-label-2">
+          <Eye aria-hidden className="size-4 shrink-0" />
+          <span>Visualizando como os outros veem</span>
+          <span aria-hidden>·</span>
+          <button type="button" onClick={leavePreview} className="hit font-semibold text-accent-text">
+            Sair
+          </button>
+        </div>
+      )}
+      <ProfileHero
+        profileId={profileId}
+        mine={own && !preview}
+        backHref={own ? undefined : "/perfil"}
+        onEditProfile={() => editDialog.show()}
+        onPreview={() => router.push(`${pathname}?visao=visitante`)}
+        identity={
+          <header className="flex flex-col items-center text-center">
+            <Avatar
+              src={person.avatar_url}
+              crop={person.avatar_crop}
+              name={person.name}
+              className="size-[5.5rem] text-title2 ring-4 ring-[var(--bg)] sm:size-28"
+            />
+            <h1 className="font-display mt-2 max-w-full text-title2 text-label [overflow-wrap:anywhere] sm:text-large-title">
               {displayName}
             </h1>
             {person.bio && (
-              <p className="mt-0.5 max-w-md text-subhead text-label-2 [overflow-wrap:anywhere] max-sm:line-clamp-3">
+              <p className="mt-0.5 max-w-md truncate text-subhead text-label-2" title={person.bio}>
                 {person.bio}
               </p>
             )}
-            {person.created_at && (
-              <p className="mt-1 text-footnote text-label-2">No clube desde {formatDate(person.created_at)}</p>
+            {!own && (
+              <div className="mt-3 flex min-h-11 justify-center">
+                <FollowButton userId={profileId} name={person.name} />
+              </div>
             )}
-          </div>
-          {!own && (
-            <div className="col-span-2 flex min-h-11 sm:col-span-1 sm:col-start-2 sm:self-start">
-              <FollowButton userId={profileId} name={person.name} />
-            </div>
-          )}
-          {own && (
-            <div className="col-span-2 flex gap-2 sm:col-span-1 sm:col-start-2 sm:self-start">
-              <Button variant="gray" onClick={() => editDialog.show()} className="max-sm:flex-1">
-                <Pencil aria-hidden />
-                Editar perfil
+            {preview && (
+              // What a visitor sees here; it does nothing on your own profile.
+              <Button className="mt-3" disabled aria-disabled>
+                <Plus aria-hidden />
+                Seguir
               </Button>
-              <ButtonLink variant="gray" href="/conta" className="max-sm:flex-1">
-                <Settings2 aria-hidden />
-                Ajustes
-              </ButtonLink>
-            </div>
-          )}
-        </header>
-      </ProfileHero>
+            )}
+          </header>
+        }
+      />
 
-      <ProfileDiarySections profileId={profileId} own={own} />
+      <ProfileDiarySections profileId={profileId} own={own && !preview} />
 
       <Segmented
         label="Listas do perfil"
@@ -276,14 +284,13 @@ export function ProfileView({
                 setFormError("");
               }}
             />
-            <TextArea
+            <TextField
               label="Sobre você"
               value={bio}
-              maxLength={BIO_MAX}
-              rows={3}
-              className="min-h-24 resize-none"
-              onChange={(event) => setBio(event.target.value)}
+              maxLength={Math.max(BIO_MAX, savedBio.length)}
+              onChange={(event) => setBio(event.target.value.slice(0, Math.max(BIO_MAX, savedBio.length)))}
               hint={`${bio.length}/${BIO_MAX}`}
+              error={bio !== savedBio && bio.trim().length > BIO_MAX ? `Encurte para até ${BIO_MAX} caracteres.` : undefined}
             />
             <TextField
               label="Link do avatar"
@@ -328,13 +335,11 @@ function ListCount({ count, one, many }: { count: number; one: string; many: str
 export function ProfileSkeleton() {
   return (
     <div className="mx-auto w-full max-w-3xl space-y-6" aria-label="Carregando perfil">
-      <div className="flex items-center gap-4 pt-2 sm:gap-6">
-        <Skeleton className="size-[4.5rem] shrink-0 rounded-full sm:size-28" />
-        <div className="flex min-w-0 flex-1 flex-col gap-2.5">
-          <Skeleton className="h-7 w-44 max-w-full sm:h-8 sm:w-52" />
-          <Skeleton className="h-4 w-64 max-w-full" />
-          <Skeleton className="h-4 w-36" />
-        </div>
+      <div className="flex flex-col items-center">
+        <Skeleton className="-mx-4 -mt-3 h-[clamp(8.5rem,21svh,11rem)] w-[calc(100%+2rem)] rounded-none sm:-mx-8 sm:h-56 sm:w-[calc(100%+4rem)] min-[900px]:mx-0 min-[900px]:mt-0 min-[900px]:h-64 min-[900px]:w-full min-[900px]:rounded-t-card" />
+        <Skeleton className="-mt-11 size-[5.5rem] rounded-full ring-4 ring-[var(--bg)] sm:-mt-14 sm:size-28" />
+        <Skeleton className="mt-3 h-7 w-44 sm:h-8 sm:w-52" />
+        <Skeleton className="mt-2 h-4 w-56 max-w-full" />
       </div>
       <Skeleton className="h-8 w-full rounded-button" />
       <PosterGrid>

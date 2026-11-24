@@ -1,0 +1,51 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { BackdropFraming } from "@clube-do-jogo/domain";
+
+/** The profile backdrop's settings (profiles.backdrop_game_ids, profiles.backdrop_tone). */
+export interface ProfileShowcase {
+  /** Favorites shown in the backdrop, in order; null shows the highlights. */
+  gameIds: string[] | null;
+  /** A key of BACKDROP_TONES; null is the app's accent. */
+  tone: string | null;
+  /** Per game id, how its cover sits in its panel; missing games use the automatic framing. */
+  framing: Record<string, BackdropFraming> | null;
+}
+
+export const DEFAULT_SHOWCASE: ProfileShowcase = { gameIds: null, tone: null, framing: null };
+
+export const showcaseKey = (userId: string) => `profile:showcase:${userId}`;
+
+/**
+ * A profile's backdrop settings. Read apart from the profile row so a database that does not have
+ * the columns yet (deploy before migration) only loses the customization, never the profile.
+ */
+export async function fetchProfileShowcase(supabase: SupabaseClient, userId: string): Promise<ProfileShowcase> {
+  const { data, error } = await supabase
+    .from("profiles")
+    .select("backdrop_game_ids,backdrop_tone,backdrop_framing")
+    .eq("id", userId)
+    .maybeSingle();
+  if (error || !data) return DEFAULT_SHOWCASE;
+  const row = data as {
+    backdrop_game_ids: string[] | null;
+    backdrop_tone: string | null;
+    backdrop_framing: Record<string, BackdropFraming> | null;
+  };
+  return {
+    gameIds: row.backdrop_game_ids?.length ? row.backdrop_game_ids : null,
+    tone: row.backdrop_tone,
+    framing: row.backdrop_framing && typeof row.backdrop_framing === "object" ? row.backdrop_framing : null,
+  };
+}
+
+export async function saveProfileShowcase(supabase: SupabaseClient, userId: string, showcase: ProfileShowcase) {
+  const { error } = await supabase
+    .from("profiles")
+    .update({
+      backdrop_game_ids: showcase.gameIds?.length ? showcase.gameIds.slice(0, 5) : null,
+      backdrop_tone: showcase.tone,
+      backdrop_framing: showcase.framing,
+    })
+    .eq("id", userId);
+  if (error) throw error;
+}

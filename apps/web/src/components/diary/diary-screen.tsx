@@ -403,7 +403,7 @@ function FavoritesTab() {
             </Button>
           }
         />
-        <ul className="mt-3 grid grid-cols-4 gap-2 sm:gap-3">
+        <ul className="mt-3 grid grid-cols-5 gap-2 sm:gap-3">
           {Array.from({ length: FAVORITE_SLOTS }).map((_, index) => {
             const entry = highlights[index];
             return (
