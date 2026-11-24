@@ -26,8 +26,8 @@ seguem o `color-scheme` do tema.
 | Rótulos | `--label`, `--label-2` (70%), `--label-3` (50%), `--label-4` (26%) | `text-label` … `text-label-4` |
 | Fills | `--fill` … `--fill-4` (17/13/9/6% da tinta) | `bg-fill` … `bg-fill-4` |
 | Separador | `--separator` | `border-separator`, `divide-separator`, `.hairline-t/-b` |
-| Sistema | `--red --orange --yellow --green --mint --teal --blue --indigo --purple --pink --gray` | `text-sys-red`, `bg-sys-green`, … |
-| Acento | `--accent`, `--accent-2` (secundário), `--accent-fg` (texto sobre acento), `--accent-text` (acento legível sobre cartão), `--accent-soft` (18%), `--accent-hover` | `bg-accent`, `text-accent-text`, `bg-accent-soft`, … |
+| Sistema | `--red-solid` (fundo com texto branco em AA), `--red --orange --yellow --green --mint --teal --blue --indigo --purple --pink --gray` | `text-sys-red`, `bg-sys-green`, … |
+| Acento | `--accent`, `--accent-2` (secundário), `--accent-fg` (texto sobre acento), `--accent-text` (acento legível sobre cartão), `--accent-soft` (18%), `--accent-solid` (fundo de controle preenchido, AA com `--accent-fg`), `--accent-hover` | `bg-accent`, `bg-accent-solid`, `text-accent-text`, `bg-accent-soft`, … |
 | Vidro | `--glass-bg`, `--glass-bg-strong`, `--glass-edge`, `--glass-highlight`, `--glass-shadow(-lg)`, `--glass-blur`, `--scrim` | `.glass`, `.glass-strong` |
 | Tipo | `large-title` 32 · `title1` 26 · `title2` 21 · `title3` 18 · `headline` 16 semibold · `body` 16 · `callout` 15 · `subhead` 14 · `footnote` 13 · `caption` 12 · `caption2` 11 | `text-title1`, `text-subhead`, …; `font-display` |
 | Fontes | `--font-body`, `--theme-font-display`, `--display-tracking` | `font-sans`, `font-display` |
@@ -35,14 +35,20 @@ seguem o `color-scheme` do tema.
 | Molas | `--spring-smooth/snappy/bouncy/fast/quick/snappy-fast` (`linear()`) + `-dur` | `ease-smooth`, `ease-spring`, `ease-fast` |
 | Shell | `--tabbar-h` (64 px), `--sidebar-w` (248 px) | |
 
-Pontes legadas (`--background`, `--surface`, `--hairline`, `--primary-on`, `--theme-*`, paleta Tailwind
-`zinc/violet/…` remapeada por tema) existem só para os componentes antigos. Código novo não as usa.
+Não há mais ponte legada (paleta Tailwind remapeada, `--surface`, `--hairline`): cor literal do Tailwind
+(`zinc-*`, `violet-*`, `white/10`) não é tematizada e não deve entrar em código novo. `--theme-pattern`,
+`--theme-ambient` e `--theme-shadow` são o material do fundo de cada tema.
+
+**Contraste (AA):** temas de papel claro sobem `--label-2`/`--label-3` no próprio bloco de sementes; um tema
+cujo acento não segura 4,5:1 com `--accent-fg` aprofunda só `--accent-solid` (Clube Neon). Vermelho em texto
+usa `tone-negative tone-text`, nunca `text-sys-red` sobre papel claro; branco sobre vermelho usa
+`bg-sys-red-solid`.
 
 ## Temas (`styles/themes/<id>.css`)
 
 Ids e o modelo de disponibilidade (`public` / `reward`) não mudam: estão no banco
 (`packages/domain/src/themes.ts`, onde `background` = `--bg`, usado no boot e no `theme-color`).
-Cada arquivo tem: (1) bloco de sementes, (2) variáveis de efeito e ponte legada, (3) efeitos próprios.
+Cada arquivo tem: (1) bloco de sementes (inclui os ajustes de contraste), (2) variáveis de material, (3) efeitos próprios.
 
 | Tema | Esquema | Identidade |
 |---|---|---|
@@ -66,32 +72,59 @@ Tema novo = um bloco de sementes; efeitos são opcionais.
 | `ListSection`, `ListRow` | inset grouped. Linha: `leading`, `title`, `subtitle`, `trailing`, `href` ou `onClick`, `chevron`, `destructive`, `selected`. |
 | `Sheet` | `open`, `onOpenChange`, `title`, `description`, `trailing`; bottom sheet < 640 px, diálogo centralizado acima. |
 | `Confirm` | alerta HIG: `title`, `message`, `confirmLabel`, `destructive`, `onConfirm`. |
-| `ToastProvider` / `useToast()` | `toast.show({ message, undo })` mostra "Desfazer"; ou `action: { label, onAction }`. Já montado no app autenticado. |
+| `ToastProvider` / `useToast()` | `toast.show({ message, undo })` mostra "Desfazer"; ou `action: { label, onAction }`; `tone: "error"`; `busy` (operação em andamento, fecha com `dismiss(id)`). Fica acima do `AppProvider`: `showError`, `notify` e o "Salvando…" saem por ele. |
 | `EmptyState` | `icon`, `title`, `message`, `action`, `compact`. |
 | `Skeleton`, `ListSkeleton`, `DelayedSkeleton` | ver Anti-piscada. |
 | `QueryState` | renderiza loading / empty / error / pronto a partir de `useStaleQuery`. |
 | `TitleMenu` | título com chevron que abre um seletor (`title`, `eyebrow`, `badge`, `large`). |
-| `Badge` | `count` (some com 0, "99+"), `dot`, `tone`: alert · accent · neutral. |
+| `Badge` | `count` (some com 0, "99+"), `dot`, `tone`: alert (vermelho sólido, AA) · accent · neutral. |
 | `Avatar`, `AvatarStack` | `AvatarStack people max size`. |
 | `TextField` | `label` persistente, `hint`, `error`, `trailing`; 44 pt. |
 | `Switch` | `checked`, `onCheckedChange`, `label`. |
-| `Dialog` (legado) | ainda usado pelas telas antigas; telas novas usam `Sheet`. |
+| `Page`, `PageHeader`, `SectionHeader`, `BackLink` | moldura da tela: `Page width` sm · md · lg · full; cabeçalho com `title`, `subtitle`, ação; título de seção com ação à direita; `BackLink fallbackHref` volta no histórico ou cai no destino. |
+| `Select`, `RowSelect`, `RowNumber`, `Stepper`, `TextArea` | formulário: select nativo estilizado; `RowSelect`/`RowNumber` são os controles à direita de um `ListRow`; `Stepper` − / + com `min`, `max`; `TextArea` com `label`, `hint`, `error`. |
+| `Notice` | aviso em linha: `tone`, `title` e `action` opcionais; o ícone leva a cor, o texto fica em rótulo (AA). Erros de formulário ficam aqui, não em toast. |
+| `Chip`, `ChipRow` | filtro ou etiqueta em cápsula (`selected`, `onClick`); `ChipRow` rola na horizontal sem quebrar. |
+| `Menu`, `MenuTrigger`, `MenuContent`, `MenuItem`, `MenuLabel`, `MenuSeparator` | menu pull-down de vidro, itens de 44 pt. `MenuItem`: `icon`, `destructive`, `onSelect` ou `href` (link). |
+| `SearchField` | campo de busca com lupa e limpar; `value`, `onValueChange`, `label`. |
+| `Poster`, `PosterGrid`, `PosterCard`, `PosterGridSkeleton` | capas 3:4 com espaço reservado; grade responsiva; cartão com título, linha de apoio e ação no canto. |
+| `AuthFrame`, `BrandMark` | moldura das telas sem shell (entrar, verificar, convite): marca, título, conteúdo e rodapé. |
 
 **Voltar e Esc** fecham a camada do topo antes de navegar: `useCloseRequest(active, onClose)`
 (`hooks/use-close-request.ts`, CloseWatcher + Esc). `Sheet` e `Confirm` já usam. Diálogos próprios antigos
 (`role="dialog"` + `aria-modal`, sem Radix) são cobertos pelo `useModalCloseFallback` do shell, que aciona
 o botão "Fechar…" deles (ex.: votação rápida).
 
+### Comportamento
+
+- `useQuietOptimistic()` (`ui/optimistic.ts`): `optimistic(apply, rollback, request)` aplica na hora, desfaz só
+  aquela mudança se o servidor recusar e avisa por toast. Para ações rápidas e reversíveis; formulários esperam.
+- `useTabParam(key, values, fallback)`: a aba de um `Segmented` mora na URL (`?list=…`), sem empilhar histórico.
+- Tons de estado (`styles/components.css`): `tone-positive | negative | warning | info | accent` escolhem a
+  cor; `tone-text` dá o texto AA sobre cartão em qualquer tema e `tone-soft` o fundo suave. Sempre com texto.
+
+### Famílias de componentes
+
+| Pasta | O que tem |
+|---|---|
+| `components/diary` | diário pessoal: `LogGameSheet` (registrar), `GameStatusMenu` (status do jogo), `FollowButton`, `ProfileDiarySections`, listas, favoritos e atividade de amigos. Tudo dentro de `PersonalScope` (cache da conta, não do clube); escritas em `useDiaryActions()`. |
+| `components/club` | `ClubMark` (monograma), `JoinClubSheet`, `CreateClubSheet`, `useOpenNewClub`, convite (`InviteSheet`, `InvitePreview`). |
+| `components/meetings` | encontros: `useMeetings`, folhas de criar/editar e as peças (`DateTile`, `RsvpButtons`, pílulas de estado). |
+| `components/conversation` | conversa do clube, do ciclo e do encontro: `Conversation`, `MessageBubble`, `Composer`, `useThread`. |
+| `components/notifications` | central de notificações da aba Atividade. |
+
 ## Shell e navegação
 
 - **Celular (< 900 px):** barra superior com material do fundo; tab bar flutuante de vidro com Clube,
   Explorar, Diário, Atividade (badge) e Perfil. Na aba Clube o título é um `TitleMenu` que abre a sheet de
-  clubes (clubes com monograma, papel e badge; "Criar clube"; "Entrar com código" → `/clubes?entrar=codigo`).
-  Um `Segmented` alterna Ciclo/Ranking até o hub existir.
-- **Desktop (≥ 900 px):** sidebar flutuante de vidro: "Clubes" (badges e "+"), o clube atual com Ranking e o
+  clubes (clubes com monograma, papel e badge; "Criar clube" e "Entrar com código" abrem folhas).
+  Um `Segmented` alterna Início/Ciclo/Ranking.
+- **Desktop (≥ 900 px):** sidebar flutuante de vidro: "Clubes" (badges e "+"), o clube atual (abre o hub) com Ciclo, Ranking e o
   seletor de ciclo, depois Explorar, Diário, Atividade, Perfil; menu da conta no rodapé.
-- **Rotas:** Clube → `/c/[slug]/jogo-do-mes` · Explorar → `/c/[slug]/jogos` (ou `/jogos` sem clube) ·
-  Diário → `/diario` · Atividade → `/atividade` · Perfil → `/perfil`. Seções em `lib/sections.ts`.
+- **Rotas:** Clube → `/c/[slug]` (hub, `clubHomeHref`) · Explorar → `/c/[slug]/jogos` (ou `/jogos` sem clube) ·
+  Diário → `/diario` · Atividade → `/atividade` · Perfil → `/perfil`. Seções em `lib/sections.ts`
+  (`/listas/*` conta como Diário, `/conta/*` como Perfil). `/ranking`, `/jogo-do-mes` e `/admin` redirecionam no
+  cliente para o último clube.
 - O último clube usado é lembrado (`useLastClub`). Trocar de clube é navegação no cliente; o `ClubProvider`
   continua montado. Badges: `useNotificationBadges` (RPC `unread_notification_count()` + `user_notifications`;
   falha em silêncio se não existirem).
@@ -113,6 +146,8 @@ Molas Apple em CSS (`--spring-*`) e JS (`motionTokens` em `lib/motion.ts`), mesm
 
 ## Anti-piscada
 
+0. **Estado do clube em cache:** a lista de clubes (`club-provider`) e os ciclos de cada clube (`app-provider`)
+   ficam em memória e em sessionStorage, por conta; voltar de uma aba pessoal ao clube renderiza na hora.
 1. **SWR entre navegações:** `useStaleQuery` guarda o cache no módulo (sobrevive à navegação); `persist`
    guarda também em sessionStorage; `keepPrevious` mantém os dados da chave anterior enquanto a nova carrega.
 2. **Estado explícito:** `status` = `loading` · `empty` (com `isEmpty`, só após resposta) · `error` · `ready`.
