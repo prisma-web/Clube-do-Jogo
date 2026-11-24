@@ -1,0 +1,206 @@
+/*
+ * Clube do Jogo — tokens semânticos (Apple HIG). Referência: docs/design-system.md.
+ *
+ * Cada tema (styles/themes/*.css) define só as "sementes": fundos, tinta dos rótulos, acento, fontes, raios e
+ * vidro. Tudo o mais (rótulos 2–4, fills, separador, acento suave, vidro) deriva daqui, então um tema novo é um
+ * bloco curto. `light-dark()` escolhe as cores de sistema pelo `color-scheme` do tema.
+ */
+
+@custom-variant coarse (@media (pointer: coarse));
+/* Feedback de toque: só em telas de toque o controle encolhe; com mouse muda só o realce. */
+@custom-variant press {
+  @media (pointer: coarse) {
+    &:active {
+      @slot;
+    }
+  }
+}
+
+:root {
+  color-scheme: dark;
+
+  /* ── Sementes (Clube Neon; cada tema sobrescreve) ── */
+  --bg: #0a0a0e;
+  --bg-2: #16161c;
+  --bg-3: #212129;
+  --bg-raised: #1c1c23;
+  --label: #f5f5f7;
+  --accent: #8b5cf6;
+  --accent-2: #d946ef;
+  --accent-fg: #ffffff;
+  --accent-text: #c4b5fd;
+  --font-body: var(--font-geist-sans), -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --theme-font-display: var(--font-body);
+  --display-tracking: -0.022em;
+  --r-control: 12px;
+  --r-card: 18px;
+  --r-sheet: 28px;
+
+  /* ── Hierarquia de rótulos (iOS: 60 / 30 / 18%, um pouco mais fortes para legibilidade) ── */
+  --label-2: color-mix(in srgb, var(--label) 70%, transparent);
+  --label-3: color-mix(in srgb, var(--label) 50%, transparent);
+  --label-4: color-mix(in srgb, var(--label) 26%, transparent);
+
+  /* ── Fills (controles cinza, trilhos, fundos de campo) ── */
+  --fill: color-mix(in srgb, var(--label) 17%, transparent);
+  --fill-2: color-mix(in srgb, var(--label) 13%, transparent);
+  --fill-3: color-mix(in srgb, var(--label) 9%, transparent);
+  --fill-4: color-mix(in srgb, var(--label) 6%, transparent);
+  --separator: color-mix(in srgb, var(--label) 13%, transparent);
+
+  /* ── Cores de sistema (valores iOS claro/escuro) ── */
+  --red: light-dark(#ff3b30, #ff453a);
+  --orange: light-dark(#ff9500, #ff9f0a);
+  --yellow: light-dark(#ffcc00, #ffd60a);
+  --green: light-dark(#34c759, #30d158);
+  --mint: light-dark(#00c7be, #63e6e2);
+  --teal: light-dark(#30b0c7, #40c8e0);
+  --blue: light-dark(#007aff, #0a84ff);
+  --indigo: light-dark(#5856d6, #5e5ce6);
+  --purple: light-dark(#af52de, #bf5af2);
+  --pink: light-dark(#ff2d55, #ff375f);
+  --gray: #8e8e93;
+
+  /* ── Acento ── */
+  --accent-hover: color-mix(in oklab, var(--accent) 88%, var(--label));
+  --accent-soft: color-mix(in srgb, var(--accent) 18%, transparent);
+
+  /* ── Vidro (camada de navegação: tab bar, sidebar, sheets, menus, toasts) ── */
+  --glass-bg: color-mix(in srgb, var(--bg-raised) 74%, transparent);
+  --glass-bg-strong: color-mix(in srgb, var(--bg-raised) 90%, transparent);
+  --glass-edge: color-mix(in srgb, var(--label) 9%, transparent);
+  --glass-highlight: inset 0 0.5px 0 light-dark(rgb(255 255 255 / 0.85), rgb(255 255 255 / 0.1)),
+    inset 0 0 0 0.5px light-dark(rgb(255 255 255 / 0.3), rgb(255 255 255 / 0.035));
+  --glass-shadow: 0 8px 32px light-dark(rgb(0 0 0 / 0.08), rgb(0 0 0 / 0.4)),
+    0 1px 3px light-dark(rgb(0 0 0 / 0.06), rgb(0 0 0 / 0.3));
+  --glass-shadow-lg: 0 24px 64px light-dark(rgb(0 0 0 / 0.16), rgb(0 0 0 / 0.55)),
+    0 4px 12px light-dark(rgb(0 0 0 / 0.08), rgb(0 0 0 / 0.35));
+  --glass-blur: blur(28px) saturate(190%);
+  --card-shadow: light-dark(0 0.5px 0 rgb(0 0 0 / 0.04), none), light-dark(0 1px 2px rgb(0 0 0 / 0.04), none);
+  --scrim: light-dark(rgb(0 0 0 / 0.24), rgb(0 0 0 / 0.55));
+
+  /* ── Pontes para o CSS de componentes legado (não usar em código novo) ── */
+  --background: var(--bg);
+  --foreground: var(--label);
+  --surface: var(--bg-2);
+  --hairline: var(--separator);
+  --primary-on: var(--accent-fg);
+  --surface-soft: var(--fill-4);
+  --surface-deep: color-mix(in srgb, black 24%, transparent);
+  --theme-header: var(--glass-bg-strong);
+  --theme-nav: var(--glass-bg-strong);
+  --theme-shadow: none;
+  --theme-pattern: none;
+  --theme-pattern-size: auto;
+  --theme-pattern-opacity: 0;
+  --theme-ambient: none;
+  --support-vote: var(--accent);
+  --support-completed: var(--green);
+  --support-backlog: var(--teal);
+  --support-danger: var(--red);
+  --ease-snappy: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* ── Molas (docs/design-system.md › Movimento; espelhadas em lib/motion.ts) ── */
+  --spring-smooth: linear(0, 0.0198, 0.069, 0.1355, 0.2109, 0.2893, 0.3667, 0.4406, 0.5096, 0.5727, 0.6296, 0.6805, 0.7255, 0.765, 0.7995, 0.8294, 0.8552, 0.8774, 0.8964, 0.9126, 0.9265, 0.9382, 0.9481, 0.9566, 0.9636, 0.9696, 0.9746, 0.9788, 0.9824, 0.9853, 0.9878, 0.9899, 0.9916, 0.993, 0.9942, 0.9952, 0.996, 0.9967, 0.9973, 0.9978, 1);
+  --spring-smooth-dur: 680ms;
+  --spring-snappy: linear(0, 0.0186, 0.0661, 0.1326, 0.2099, 0.2924, 0.3755, 0.4561, 0.5322, 0.6024, 0.666, 0.7226, 0.7724, 0.8156, 0.8525, 0.8839, 0.9101, 0.9317, 0.9495, 0.9637, 0.9751, 0.984, 0.9909, 0.9961, 0.9999, 1.0025, 1.0043, 1.0055, 1.0061, 1.0063, 1.0062, 1.0059, 1.0055, 1.0051, 1.0046, 1.004, 1.0035, 1.003, 1.0026, 1.0022, 1);
+  --spring-snappy-dur: 650ms;
+  --spring-bouncy: linear(0, 0.0236, 0.0844, 0.1696, 0.2685, 0.3731, 0.477, 0.5758, 0.6665, 0.7472, 0.817, 0.8759, 0.9242, 0.9626, 0.9921, 1.0139, 1.0291, 1.0388, 1.0441, 1.0459, 1.0452, 1.0427, 1.039, 1.0345, 1.0297, 1.0249, 1.0203, 1.0161, 1.0123, 1.009, 1.0062, 1.0039, 1.002, 1.0006, 0.9995, 0.9988, 0.9983, 0.998, 0.9979, 0.9979, 1);
+  --spring-bouncy-dur: 730ms;
+  --spring-fast: linear(0, 0.0201, 0.07, 0.1374, 0.2135, 0.2926, 0.3705, 0.4448, 0.514, 0.5772, 0.6341, 0.6849, 0.7297, 0.769, 0.8032, 0.8328, 0.8584, 0.8803, 0.899, 0.915, 0.9286, 0.9401, 0.9498, 0.958, 0.9649, 0.9707, 0.9756, 0.9797, 0.9831, 0.986, 0.9884, 0.9903, 0.992, 0.9934, 0.9945, 0.9955, 0.9962, 0.9969, 0.9974, 0.9979, 1);
+  --spring-fast-dur: 480ms;
+  --spring-quick: var(--spring-smooth);
+  --spring-quick-dur: 340ms;
+  --spring-snappy-fast: var(--spring-snappy);
+  --spring-snappy-fast-dur: 390ms;
+
+  /* Alturas do shell, para conteúdo, toasts e sheets não colidirem com a navegação. */
+  --tabbar-h: 64px;
+  --sidebar-w: 248px;
+}
+
+@theme inline {
+  --font-sans: var(--font-body);
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --font-display: var(--theme-font-display);
+
+  --color-background: var(--bg);
+  --color-foreground: var(--label);
+  --color-bg: var(--bg);
+  --color-bg-2: var(--bg-2);
+  --color-bg-3: var(--bg-3);
+  --color-raised: var(--bg-raised);
+  --color-label: var(--label);
+  --color-label-2: var(--label-2);
+  --color-label-3: var(--label-3);
+  --color-label-4: var(--label-4);
+  --color-fill: var(--fill);
+  --color-fill-2: var(--fill-2);
+  --color-fill-3: var(--fill-3);
+  --color-fill-4: var(--fill-4);
+  --color-separator: var(--separator);
+  --color-accent: var(--accent);
+  --color-accent-2: var(--accent-2);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-fg: var(--accent-fg);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-text: var(--accent-text);
+  --color-sys-red: var(--red);
+  --color-sys-orange: var(--orange);
+  --color-sys-yellow: var(--yellow);
+  --color-sys-green: var(--green);
+  --color-sys-teal: var(--teal);
+  --color-sys-blue: var(--blue);
+  --color-sys-pink: var(--pink);
+  --color-sys-gray: var(--gray);
+
+  /* Estilos de texto Apple (≈ iOS no toque, ajustados para Geist no desktop). */
+  --text-large-title: 2rem;
+  --text-large-title--line-height: 2.5rem;
+  --text-large-title--letter-spacing: -0.024em;
+  --text-large-title--font-weight: 700;
+  --text-title1: 1.625rem;
+  --text-title1--line-height: 2rem;
+  --text-title1--letter-spacing: -0.021em;
+  --text-title1--font-weight: 700;
+  --text-title2: 1.3125rem;
+  --text-title2--line-height: 1.625rem;
+  --text-title2--letter-spacing: -0.018em;
+  --text-title2--font-weight: 700;
+  --text-title3: 1.125rem;
+  --text-title3--line-height: 1.5rem;
+  --text-title3--letter-spacing: -0.014em;
+  --text-title3--font-weight: 600;
+  --text-headline: 1rem;
+  --text-headline--line-height: 1.375rem;
+  --text-headline--letter-spacing: -0.011em;
+  --text-headline--font-weight: 600;
+  --text-body: 1rem;
+  --text-body--line-height: 1.375rem;
+  --text-body--letter-spacing: -0.011em;
+  --text-callout: 0.9375rem;
+  --text-callout--line-height: 1.25rem;
+  --text-callout--letter-spacing: -0.009em;
+  --text-subhead: 0.875rem;
+  --text-subhead--line-height: 1.25rem;
+  --text-subhead--letter-spacing: -0.006em;
+  --text-footnote: 0.8125rem;
+  --text-footnote--line-height: 1.125rem;
+  --text-footnote--letter-spacing: -0.003em;
+  --text-caption: 0.75rem;
+  --text-caption--line-height: 1rem;
+  --text-caption--letter-spacing: 0em;
+  --text-caption2: 0.6875rem;
+  --text-caption2--line-height: 0.8125rem;
+  --text-caption2--letter-spacing: 0.006em;
+
+  /* Raios concêntricos por tema (os nomes padrão do Tailwind continuam intactos). */
+  --radius-control: var(--r-control);
+  --radius-card: var(--r-card);
+  --radius-sheet: var(--r-sheet);
+
+  --ease-smooth: var(--spring-smooth);
+  --ease-spring: var(--spring-snappy);
+  --ease-fast: var(--spring-fast);
+  --ease-apple: cubic-bezier(0.32, 0.72, 0, 1);
+}

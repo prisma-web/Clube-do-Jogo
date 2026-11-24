@@ -1,0 +1,314 @@
+/* Retro Tech — HUD modular claro: papel técnico, monoespaçada e sombras duras. */
+:root[data-theme='retro-tech'] {
+  color-scheme: light;
+  /* Sementes semânticas (tokens.css deriva o resto). */
+  --bg: #c7c1aa;
+  --bg-2: #d8d2bc;
+  --bg-3: #cfc9b2;
+  --bg-raised: #e3deca;
+  --label: #332d2a;
+  --accent: #4b413d;
+  --accent-2: #6f5148;
+  --accent-fg: #f4efdc;
+  --accent-text: #4b413d;
+  --separator: rgb(75 65 61 / 28%);
+  --font-body: var(--font-geist-mono), ui-monospace, monospace;
+  --display-tracking: -0.01em;
+  --r-control: 2px;
+  --r-card: 2px;
+  --r-sheet: 4px;
+}
+
+/* Efeitos e ponte legada: variáveis de material e a paleta Tailwind remapeada dos componentes antigos. */
+:root[data-theme='retro-tech'] {
+  --surface-soft: #d3cdb6;
+  --surface-deep: #bdb6a0;
+  --hairline: rgb(75 65 61 / 28%);
+  --theme-header: rgb(199 193 170 / 96%);
+  --theme-nav: rgb(216 210 188 / 97%);
+  --theme-shadow: 5px 5px 0 rgb(75 65 61 / 16%);
+  --theme-pattern: url('/patterns/retro-tech-grid.svg');
+  --theme-pattern-size: 180px 150px;
+  --theme-pattern-opacity: .78;
+  --theme-ambient: linear-gradient(180deg, rgb(244 239 216 / 38%), transparent 38%);
+  --support-vote: #6f5148;
+  --support-completed: #4f6956;
+  --support-backlog: #59676a;
+  --support-danger: #8f4037;
+  --color-violet-200: #6d5e57;
+  --color-violet-300: #5f514c;
+  --color-violet-400: #4b413d;
+  --color-violet-500: #514641;
+  --color-violet-600: #403733;
+  --color-violet-700: #332c29;
+  --color-violet-950: #211d1b;
+  --color-fuchsia-600: #8a5848;
+  --color-fuchsia-700: #70463a;
+  --color-zinc-50: #332d2a;
+  --color-zinc-100: #3f3733;
+  --color-zinc-200: #4b413d;
+  --color-zinc-300: #594e4a;
+  --color-zinc-400: #5e5550;
+  --color-zinc-500: #574e49;
+  --color-zinc-600: #7c7268;
+  --color-zinc-700: #b0ab98;
+  --color-zinc-800: #c3bda8;
+  --color-zinc-900: #d5cfb8;
+  --color-zinc-950: #e3deca;
+  --color-emerald-300: #55735e;
+  --color-emerald-400: #476450;
+  --color-emerald-500: #3d5745;
+  --color-amber-300: #915b48;
+  --color-amber-200: #5c3d34;
+  --color-amber-400: #7e4e3e;
+  --color-amber-500: #6f4437;
+  --color-sky-200: #625a55;
+  --color-sky-400: #514945;
+  --color-red-300: #87362f;
+  --color-red-500: #a83f35;
+  --color-red-600: #8f332c;
+}
+:root[data-theme='retro-tech'] :where(.rounded-3xl, .rounded-2xl, .rounded-xl, .rounded-\[30px\], .rounded-\[32px\], .rounded-\[28px\]) { border-radius: 2px !important; }
+:root[data-theme='retro-tech'] body { font-family: var(--font-geist-mono), monospace; }
+:root[data-theme='retro-tech'] :where(button, [role='menuitem']) { text-transform: uppercase; letter-spacing: .045em; }
+:root[data-theme='retro-tech'] [role='tab'] { font-size: 10px !important; text-transform: uppercase; letter-spacing: .012em; }
+:root[data-theme='retro-tech'] .theme-option[aria-checked='true'] { box-shadow: inset 4px 0 0 var(--color-violet-400); }
+:root[data-theme='retro-tech'] .ranking-position { border-color: #c9c3ad !important; background: #4b413d !important; color: #e3deca !important; }
+:root[data-theme='retro-tech'] .participant-avatar { color: #4b413d !important; }
+:root[data-theme='retro-tech'] button.bg-violet-600:disabled { color: #4b413d !important; }
+:root[data-theme='retro-tech'] main :where(article, section[class*='border']) {
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: #d8d2bc !important;
+  box-shadow: 5px 5px 0 rgb(75 65 61 / 16%) !important;
+}
+:root[data-theme='retro-tech'] .theme-header,
+:root[data-theme='retro-tech'] .theme-nav { border-color: rgb(75 65 61 / 25%) !important; backdrop-filter: none; }
+:root[data-theme='retro-tech'] .theme-logo { border: 0; border-radius: 0 !important; background: #4b413d; color: #d8d2bc; box-shadow: 3px 3px 0 rgb(75 65 61 / 20%); }
+:root[data-theme='retro-tech'] .ranking-card,
+:root[data-theme='retro-tech'] .game-list-card { position: relative; border: 0 !important; border-left: 4px solid #4b413d !important; background: #d8d2bc !important; }
+:root[data-theme='retro-tech'] .ranking-card::before,
+:root[data-theme='retro-tech'] .game-list-card::before { position: absolute; top: 8px; right: 42px; width: 28px; height: 3px; background: repeating-linear-gradient(90deg, #4b413d 0 3px, transparent 3px 6px); opacity: .45; content: ''; }
+:root[data-theme='retro-tech'] .ranking-card[data-rank='1'] { background: linear-gradient(90deg, rgb(75 65 61 / 8%), #d8d2bc 24%) !important; }
+:root[data-theme='retro-tech'] .ranking-medal { border: 2px solid #c7c1aa !important; border-radius: 0 !important; background: #4b413d !important; color: #ded8c1 !important; box-shadow: 3px 3px 0 rgb(75 65 61 / 18%) !important; }
+:root[data-theme='retro-tech'] .ranking-medal-2 { background: #70665e !important; }
+:root[data-theme='retro-tech'] .ranking-medal-3 { background: #805746 !important; }
+:root[data-theme='retro-tech'] .ranking-medal-number { border-color: #c7c1aa !important; border-radius: 0 !important; background: #d8d2bc !important; color: #4b413d !important; }
+:root[data-theme='retro-tech'] .ranking-position { border-radius: 0 !important; }
+:root[data-theme='retro-tech'] .ranking-participants { border: 0; border-top: 1px solid rgb(75 65 61 / 28%); border-radius: 0 !important; background: #c9c3ad !important; }
+:root[data-theme='retro-tech'] .game-action { border: 1px solid rgb(75 65 61 / 42%) !important; border-radius: 0 !important; background: transparent !important; color: #4b413d !important; box-shadow: none; }
+:root[data-theme='retro-tech'] .game-action:hover { background: rgb(75 65 61 / 7%) !important; }
+:root[data-theme='retro-tech'] .game-action-vote[data-active='true'] { border-color: #6f5148 !important; background: #6f5148 !important; color: #eee8d2 !important; }
+:root[data-theme='retro-tech'] .game-action-completed[data-active='true'] { border-color: #4f6956 !important; background: #4f6956 !important; color: #eef0dd !important; }
+:root[data-theme='retro-tech'] .game-action-backlog[data-active='true'] { border-color: #59676a !important; background: #59676a !important; color: #edf0e5 !important; }
+:root[data-theme='retro-tech'] button.bg-violet-600:not(:disabled) { border: 0; border-radius: 0 !important; background: #4b413d !important; color: #e3deca !important; box-shadow: 3px 3px 0 rgb(75 65 61 / 18%); }
+:root[data-theme='retro-tech'] .app-tabs { border: 0 !important; border-block: 1px solid rgb(75 65 61 / 34%) !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important; }
+:root[data-theme='retro-tech'] .app-tabs [data-state='active'] { border-radius: 0 !important; background: #4b413d !important; color: #e3deca !important; }
+:root[data-theme='retro-tech'] .app-dialog,
+:root[data-theme='retro-tech'] .app-popup { border: 0 !important; border-left: 5px solid #4b413d !important; border-radius: 0 !important; background: #d8d2bc !important; box-shadow: 8px 8px 0 rgb(75 65 61 / 22%), 0 30px 80px rgb(75 65 61 / 18%) !important; }
+:root[data-theme='retro-tech'] .app-dialog-header { border-color: rgb(75 65 61 / 28%); background: #c9c3ad; }
+:root[data-theme='retro-tech'] .theme-settings { position: relative; border: 0; border-left: 5px solid #4b413d; border-radius: 0; background: #d8d2bc !important; box-shadow: 5px 5px 0 rgb(75 65 61 / 15%); }
+:root[data-theme='retro-tech'] .month-popup { padding: 10px !important; }
+:root[data-theme='retro-tech'] .month-popup-item { border-radius: 0 !important; background: #c9c3ad; }
+:root[data-theme='retro-tech'] .month-popup-item[data-selected='true'] { background: #4b413d; color: #e3deca; }
+:root[data-theme='retro-tech'] .notes-panel { border: 0 !important; border-radius: 0 !important; background-color: #d8d2bc !important; background-image: url('/patterns/retro-tech-grid.svg') !important; box-shadow: 5px 5px 0 rgb(75 65 61 / 16%); }
+:root[data-theme='retro-tech'] .game-month-hero { border: 0 !important; border-radius: 0 !important; background: #d8d2bc !important; color: #332d2a; box-shadow: 7px 7px 0 rgb(75 65 61 / 22%) !important; }
+:root[data-theme='retro-tech'] .game-month-hero::after { inset: 9px; border: 1px solid rgb(75 65 61 / 24%); border-radius: 0; }
+:root[data-theme='retro-tech'] .game-month-backdrop img { opacity: .19; filter: blur(9px) grayscale(1) brightness(1.3) contrast(.8); }
+:root[data-theme='retro-tech'] .game-month-shade { background: linear-gradient(180deg, rgb(216 210 188 / 68%), rgb(216 210 188 / 94%)) !important; }
+:root[data-theme='retro-tech'] .game-month-tint { background: transparent !important; }
+:root[data-theme='retro-tech'] .game-month-title { color: #332d2a !important; text-shadow: none !important; }
+:root[data-theme='retro-tech'] .game-month-description { color: #594e4a !important; text-shadow: none !important; }
+:root[data-theme='retro-tech'] .game-month-chip { border: 0 !important; border-radius: 0 !important; background: #4b413d !important; color: #e3deca !important; text-shadow: none; box-shadow: 4px 4px 0 rgb(75 65 61 / 17%) !important; }
+:root[data-theme='retro-tech'] .game-month-chip svg { color: #e3deca; fill: none; }
+:root[data-theme='retro-tech'] .game-month-cover { border: 4px solid #e3deca !important; border-radius: 0 !important; box-shadow: 6px 6px 0 rgb(75 65 61 / 25%) !important; filter: grayscale(.25) sepia(.12); }
+:root[data-theme='retro-tech'] .game-detail-backdrop-image { opacity: .18; filter: blur(8px) grayscale(1) brightness(1.3); }
+:root[data-theme='retro-tech'] .game-detail-shade { background: linear-gradient(180deg, rgb(216 210 188 / 70%), rgb(216 210 188 / 96%)) !important; }
+:root[data-theme='retro-tech'] .game-detail-tint { background: transparent !important; }
+:root[data-theme='retro-tech'] .danger-action { border-color: #8f4037 !important; border-radius: 0 !important; background: rgb(143 64 55 / 10%) !important; color: #7c332d !important; }
+:root[data-theme='retro-tech'] .game-action { padding-inline: 8px !important; font-size: 10px; letter-spacing: .015em !important; }
+:root[data-theme='retro-tech'] :is(.admin-user-card, .admin-entry, .admin-choice) {
+  border: 0 !important;
+  border-left: 4px solid #4b413d !important;
+  border-radius: 0 !important;
+  background: #d8d2bc !important;
+  color: #4b413d !important;
+  box-shadow: 4px 4px 0 rgb(75 65 61 / 14%) !important;
+}
+:root[data-theme='retro-tech'] .admin-choice:hover { background: #c9c3ad !important; }
+:root[data-theme='retro-tech'] .admin-choice :is(strong, span) { color: #4b413d !important; }
+:root[data-theme='retro-tech'] .admin-choice[data-emphasis='primary'] { border-left-color: #8f2424 !important; background: #4b413d !important; }
+:root[data-theme='retro-tech'] .admin-choice[data-emphasis='primary'] :is(strong, span) { color: #e3deca !important; }
+:root[data-theme='retro-tech'] .admin-choice[data-emphasis='primary'] .admin-choice-icon { background: #8f2424 !important; color: #e3deca !important; }
+:root[data-theme='retro-tech'] .admin-choice[data-emphasis='secondary'] { opacity: .82; }
+:root[data-theme='retro-tech'] .club-admin-trigger { border-color: #4b413d !important; border-radius: 0 !important; background: #4b413d !important; color: #e3deca !important; }
+:root[data-theme='retro-tech'] .admin-role-badge { border-radius: 0 !important; background: #c9c3ad !important; color: #4b413d !important; }
+:root[data-theme='retro-tech'] :is(.game-detail-surface, .profile-platforms-surface) {
+  border: 0 !important;
+  border-left: 5px solid #4b413d !important;
+  border-radius: 0 !important;
+  background: #d8d2bc !important;
+  color: #332d2a !important;
+  box-shadow: 5px 5px 0 rgb(75 65 61 / 18%) !important;
+}
+:root[data-theme='retro-tech'] .game-detail-trailer {
+  border: 0 !important;
+  border-left: 5px solid #4b413d !important;
+  border-radius: 0 !important;
+  box-shadow: 7px 7px 0 rgb(75 65 61 / 24%);
+}
+:root[data-theme='retro-tech'] .game-detail-video-divider {
+  height: 5px;
+  background: repeating-linear-gradient(90deg, #4b413d 0 18px, #8a8175 18px 23px, transparent 23px 28px);
+}
+:root[data-theme='retro-tech'] :is(.game-detail-meta-chip, .game-detail-fact-chip, .game-person-chip, .profile-platform-chip) {
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: #c9c3ad !important;
+  color: #4b413d !important;
+}
+:root[data-theme='retro-tech'] .game-detail-fact-chip[data-owned='true'] { border-left: 3px solid #4f6956 !important; background: #bfc1aa !important; color: #405647 !important; }
+:root[data-theme='retro-tech'] .game-participation-group { border: 0 !important; border-top: 1px solid rgb(75 65 61 / 32%) !important; border-radius: 0 !important; background: #c9c3ad !important; }
+:root[data-theme='retro-tech'] .game-detail-people-grid { border-color: rgb(75 65 61 / 32%) !important; }
+:root[data-theme='retro-tech'] :is(.game-detail-section-icon, .admin-entry-icon) { border-radius: 0 !important; background: #4b413d !important; color: #e3deca !important; }
+:root[data-theme='retro-tech'] :is(.game-detail-muted, .game-detail-description, .game-people-empty, .admin-entry-copy) { color: #594e4a !important; }
+:root[data-theme='retro-tech'] .floating-trailer-frame-active { border: 0 !important; border-left: 5px solid #4b413d !important; border-radius: 0 !important; box-shadow: 7px 7px 0 rgb(75 65 61 / 28%); }
+:root[data-theme='retro-tech'] .profile-platform-remove { border-radius: 0 !important; color: #4b413d; }
+:root[data-theme='retro-tech'] .profile-platform-chip :is(svg) { color: #4b413d !important; }
+:root[data-theme='retro-tech'] .reward-overlay {
+  background: rgb(51 45 42 / 72%) !important;
+  backdrop-filter: blur(5px) grayscale(.35) !important;
+}
+:root[data-theme='retro-tech'] .reward-dialog {
+  --reward-accent: #4b413d;
+  --reward-accent-soft: #8a5848;
+  border: 0 !important;
+  border-left: 8px solid #4b413d !important;
+  border-radius: 0 !important;
+  background: #d8d2bc url('/patterns/retro-tech-grid.svg') center / 180px 150px !important;
+  color: #332d2a;
+  box-shadow: 12px 12px 0 rgb(51 45 42 / 32%), 0 34px 90px rgb(51 45 42 / 28%) !important;
+}
+:root[data-theme='retro-tech'] .reward-dialog::before {
+  inset: 10px;
+  border-color: rgb(75 65 61 / 25%);
+  border-radius: 0;
+}
+:root[data-theme='retro-tech'] .reward-rays {
+  background: repeating-linear-gradient(115deg, transparent 0 22px, rgb(75 65 61 / 3%) 22px 23px);
+  mask-image: linear-gradient(#000, transparent 62%);
+}
+:root[data-theme='retro-tech'] .reward-badge {
+  border: 0;
+  border-radius: 0 !important;
+  background: #4b413d;
+  color: #e3deca;
+  box-shadow: 5px 5px 0 rgb(75 65 61 / 18%);
+}
+:root[data-theme='retro-tech'] .reward-eyebrow,
+:root[data-theme='retro-tech'] .reward-title,
+:root[data-theme='retro-tech'] .reward-name { color: #332d2a; }
+:root[data-theme='retro-tech'] .reward-description,
+:root[data-theme='retro-tech'] .reward-copy { color: #594e4a; }
+:root[data-theme='retro-tech'] .reward-art {
+  border: 1px solid rgb(75 65 61 / 30%);
+  border-radius: 0 !important;
+  background: rgb(201 195 173 / 78%);
+  box-shadow: 5px 5px 0 rgb(75 65 61 / 13%);
+  filter: sepia(.12) saturate(.7);
+}
+:root[data-theme='retro-tech'] .reward-card { border: 0 !important; border-radius: 0 !important; background: #c9c3ad !important; }
+:root[data-theme='retro-tech'] .reward-check { border-radius: 0 !important; background: #4b413d; color: #e3deca; }
+:root[data-theme='retro-tech'] .reward-primary { border-radius: 0 !important; background: #4b413d !important; color: #e3deca !important; box-shadow: 4px 4px 0 rgb(75 65 61 / 18%); }
+:root[data-theme='retro-tech'] .reward-secondary,
+:root[data-theme='retro-tech'] .reward-close { border-radius: 0 !important; background: rgb(75 65 61 / 8%) !important; color: #4b413d; }
+:root[data-theme='retro-tech'] .profile-hero-action {
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: #4b413d !important;
+  color: #e3deca !important;
+  box-shadow: 3px 3px 0 rgb(75 65 61 / 18%);
+}
+:root[data-theme='retro-tech'] .profile-hero-action:hover { background: #5a4e48 !important; }
+:root[data-theme='retro-tech'] .profile-stat {
+  border: 0;
+  border-radius: 0 !important;
+  background: #c9c3ad !important;
+  color: #4b413d !important;
+}
+:root[data-theme='retro-tech'] .profile-since { color: #6c625c !important; }
+:root[data-theme='retro-tech'] .game-rating { color: #6f5148 !important; }
+:root[data-theme='retro-tech'] .app-tabs [value='platforms'][data-state='active'] { background: #59676a !important; color: #edf0e5 !important; }
+:root[data-theme='retro-tech'] .participants-people-list { gap: 1px; background: #bdb7a3; }
+:root[data-theme='retro-tech'] .participant-person {
+  min-height: 68px;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: #d8d2bc !important;
+  box-shadow: none;
+}
+:root[data-theme='retro-tech'] .participant-person::after {
+  position: absolute;
+  right: 48px;
+  bottom: 10px;
+  width: 22px;
+  height: 2px;
+  background: repeating-linear-gradient(90deg, #4b413d 0 3px, transparent 3px 6px);
+  opacity: .28;
+  content: '';
+}
+:root[data-theme='retro-tech'] .participant-person:hover {
+  transform: translateX(3px);
+  background: #cec8b2 !important;
+}
+:root[data-theme='retro-tech'] .participant-person-avatar {
+  border: 2px solid #4b413d !important;
+  border-radius: 0 !important;
+  filter: sepia(.18) saturate(.72);
+  box-shadow: 3px 3px 0 rgb(75 65 61 / 18%);
+}
+:root[data-theme='retro-tech'] .participant-person-name { color: #332d2a !important; }
+:root[data-theme='retro-tech'] .participant-person-copy { color: #6c625c !important; }
+:root[data-theme='retro-tech'] .participant-person-action {
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: #4b413d !important;
+  color: #e3deca !important;
+}
+:root[data-theme='retro-tech'] :where(.preference-choice, .library-filter-chip, .club-progress-card, .progress-person) { border-radius: 0 !important; }
+:root[data-theme='retro-tech'] .preference-choice[data-selected='true'],
+:root[data-theme='retro-tech'] .library-filter-chip[data-selected='true'] { border-color: #4b413d !important; background: #4b413d !important; color: #e3deca !important; }
+:root[data-theme='retro-tech'] .ranking-card[data-my-choice='unavailable'] { border-style: solid; border-left-style: dashed !important; }
+:root[data-theme='retro-tech'] .update-notes-dialog {
+  border: 0 !important;
+  border-left: 6px solid #4b413d !important;
+  border-radius: 0 !important;
+  background: #d8d2bc !important;
+  box-shadow: 8px 8px 0 rgb(75 65 61 / 24%) !important;
+}
+:root[data-theme='retro-tech'] :is(.update-notes-header, .update-notes-footer, .update-notes-copy) { background: #d8d2bc; }
+:root[data-theme='retro-tech'] .update-notes-visual-wrap { background: #bdb6a0; }
+:root[data-theme='retro-tech'] .update-visual {
+  border-color: rgb(75 65 61 / 30%) !important;
+  border-radius: 0 !important;
+  background: #c9c3ad !important;
+  color: #332d2a;
+  box-shadow: 5px 5px 0 rgb(75 65 61 / 18%) !important;
+}
+:root[data-theme='retro-tech'] .rating-control { --rating-accent: #6f5148; }
+:root[data-theme='retro-tech'] :is(.favorite-game-card, .discover-game-card, .platform-card) {
+  border: 0 !important;
+  border-left: 4px solid #4b413d !important;
+  border-radius: 0 !important;
+  background: #d8d2bc !important;
+  color: #332d2a !important;
+  box-shadow: 5px 5px 0 rgb(75 65 61 / 18%) !important;
+}
+:root[data-theme='retro-tech'] :is(.favorite-game-header, .favorite-game-footer) { background: #c9c3ad; color: #4b413d; }
+:root[data-theme='retro-tech'] :is(.favorite-game-card a, .discover-game-card a) { color: #332d2a !important; }
+:root[data-theme='retro-tech'] .platform-card { --platform-color: #4b413d; }
+:root[data-theme='retro-tech'] .platform-card-icon { border-radius: 0 !important; background: #4b413d; color: #e3deca; }
+:root[data-theme='retro-tech'] .ranking-placement-line { background: repeating-linear-gradient(90deg, #4b413d 0 18px, transparent 18px 24px); }
+:root[data-theme='retro-tech'] .ranking-placement-cards { border-color: #4b413d; }
+:root[data-theme='retro-tech'] .theme-sidebar .text-zinc-600 { color: #5c544b; }
+

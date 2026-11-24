@@ -1,16 +1,19 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import Link from "@/components/app-link";
+import { useEffect, useMemo, useState } from "react";
+import NextLink from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   ArrowLeft,
+  Bell,
+  BookOpen,
   Compass,
   Gamepad2,
-  Library,
+  Plus,
   Telescope,
   Trophy,
   UserRound,
+  UsersRound,
 } from "lucide-react";
 import { useApp } from "./app-provider";
 import { AuthScreen } from "./auth-screen";
@@ -20,30 +23,41 @@ import { cn } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/client";
 import { fetchGameOfMonth, fetchRankingData } from "@/lib/data";
 import { prefetchStaleQuery, queryKey } from "@/hooks/use-stale-query";
+import { useLastClub } from "@/hooks/use-last-club";
+import { useNotificationBadges } from "@/hooks/use-notification-badges";
+import { useModalCloseFallback } from "@/hooks/use-close-request";
 import { CosmicAmbienceController } from "./cosmic-ambience-controller";
 import { CosmicBackdrop } from "./cosmic-backdrop";
 import { CosmicInteractionSounds } from "./cosmic-interaction-sounds";
-import { useClub } from "./club-provider";
-import { ClubSwitcher } from "./club-switcher";
+import { useClub, type Club } from "./club-provider";
+import { ClubMark, ClubSwitcherSheet } from "./club-switcher";
 import { QuickVotingDeck } from "./quick-voting-deck";
+import { sectionOf } from "@/lib/sections";
+import { SlidingIndicator } from "./ui/indicator";
+import { Badge } from "./ui/badge";
+import { TitleMenu } from "./ui/title-menu";
+import { Segmented } from "./ui/segmented";
+import { Skeleton } from "./ui/skeleton";
 
-const navigation: Array<{
-  href: string;
-  label: string;
-  mobileLabel?: string;
-  icon: typeof Gamepad2;
-}> = [
-  { href: "/jogo-do-mes", label: "Jogo do mês", icon: Gamepad2 },
-  { href: "/ranking", label: "Ranking", icon: Trophy },
-  {
-    href: "/jogos",
-    label: "Todos os jogos",
-    mobileLabel: "Explorar",
-    icon: Compass,
-  },
-  { href: "/seus-jogos", label: "Meus Jogos", icon: Library },
-  { href: "/perfil", label: "Perfil", icon: UserRound },
-];
+function sectionLinks(club: Club | null) {
+  return [
+    {
+      id: "clube" as const,
+      label: "Clube",
+      icon: UsersRound,
+      href: club ? `/c/${club.slug}/jogo-do-mes` : "/clubes",
+    },
+    {
+      id: "explorar" as const,
+      label: "Explorar",
+      icon: Compass,
+      href: club ? `/c/${club.slug}/jogos` : "/jogos",
+    },
+    { id: "diario" as const, label: "Diário", icon: BookOpen, href: "/diario" },
+    { id: "atividade" as const, label: "Atividade", icon: Bell, href: "/atividade" },
+    { id: "perfil" as const, label: "Perfil", icon: UserRound, href: "/perfil" },
+  ];
+}
 
 // Mantém o modo de contemplação implementado, mas fora da interface até que
 // decidamos reativá-lo em um build futuro.
@@ -149,75 +163,28 @@ const atmosphereLights = [
   },
 ] as const;
 
-function isNavigationActive(pathname: string, href: string) {
-  return href === "/perfil"
-    ? pathname === "/perfil"
-    : pathname === href || pathname.startsWith(`${href}/`);
-}
+const BARE_ROUTES = ["/", "/entrar", "/recuperar-senha", "/verificar"];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
-  const { clubId, club } = useClub();
-  const personalNavigation: typeof navigation = [
-    { href: "/meus-jogos", label: "Meus Jogos", icon: Library },
-    { href: "/jogos", label: "Explorar", icon: Compass },
-    { href: "/clubes", label: "Clubes", icon: Gamepad2 },
-    { href: "/perfil", label: "Perfil", icon: UserRound },
-    { href: "/conta", label: "Conta", icon: UserRound },
-  ];
-  const scopedNavigation = club
-    ? navigation.map((item) => ({
-        ...item,
-        label: item.href === "/jogo-do-mes" ? "Jogo do ciclo" : item.label,
-        href:
-          item.href === "/seus-jogos"
-            ? "/meus-jogos"
-            : ["/jogo-do-mes", "/ranking", "/jogos"].includes(item.href)
-              ? `/c/${club.slug}${item.href}`
-              : item.href,
-      }))
-    : personalNavigation;
+  const { clubId, club, clubs, loading: clubsLoading, accountId } = useClub();
   const pathname = usePathname();
   const router = useRouter();
-  const {
-    user,
-    authLoading,
-    isDemo,
-    selectedMonth,
-    isHistorical,
-    cycles,
-    theme,
-  } = useApp();
-  const [navVisible, setNavVisible] = useState(true);
+  const { user, authLoading, isDemo, selectedMonth, isHistorical, cycles, theme } = useApp();
   const [backgroundOnly, setBackgroundOnly] = useState(false);
-  const lastScroll = useRef(0);
-  const previousPath = useRef(pathname);
+  const [switcherOpen, setSwitcherOpen] = useState(false);
+  const lastClub = useLastClub(club, clubs);
+  const badges = useNotificationBadges(accountId);
+  const section = sectionOf(pathname);
+  const links = useMemo(() => sectionLinks(lastClub), [lastClub]);
+  useModalCloseFallback();
 
   useEffect(() => {
-    if (previousPath.current !== pathname) {
-      window.history.replaceState(
-        { ...window.history.state, __clubeHasAppBack: true },
-        "",
-        window.location.href,
-      );
-      previousPath.current = pathname;
-    }
+    window.history.replaceState(
+      { ...window.history.state, __clubeHasAppBack: true },
+      "",
+      window.location.href,
+    );
   }, [pathname]);
-
-  useEffect(() => {
-    const onScroll = () => {
-      const current = Math.max(window.scrollY, 0);
-      const delta = current - lastScroll.current;
-      const atPageEnd =
-        current + window.innerHeight >=
-        document.documentElement.scrollHeight - 24;
-      if (current <= 12 || atPageEnd) setNavVisible(true);
-      else if (delta > 7) setNavVisible(false);
-      else if (delta < -7) setNavVisible(true);
-      lastScroll.current = current;
-    };
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
 
   useEffect(() => {
     if (!backgroundOnly) return;
@@ -235,6 +202,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     };
   }, [backgroundOnly]);
 
+
   // Warm the two club screens a member opens most. The personal library is not prefetched:
   // it can be large and many members never open it from a club screen.
   const hasCycles = cycles.length > 0;
@@ -243,16 +211,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     let cancelled = false;
     const warmApp = () => {
       if (cancelled) return;
-      [...navigation.map((item) => item.href), "/configuracoes"].forEach(
-        (route) =>
-          router.prefetch(
-            ["/jogo-do-mes", "/ranking", "/jogos", "/configuracoes"].includes(
-              route,
-            ) && club
-              ? `/c/${club.slug}${route}`
-              : route,
-          ),
-      );
+      [
+        ...sectionLinks(club).map((item) => item.href),
+        ...(club ? [`/c/${club.slug}/ranking`] : []),
+      ].forEach((route) => router.prefetch(route));
       if (!hasCycles) return;
       const supabase = createClient(clubId);
       void prefetchStaleQuery(
@@ -306,25 +268,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     club,
   ]);
 
+
   if (
-    pathname === "/" ||
-    pathname === "/entrar" ||
+    BARE_ROUTES.includes(pathname) ||
     pathname.startsWith("/auth/") ||
-    pathname === "/recuperar-senha" ||
-    // MFA step (aal1 session): no app navigation until the second factor is verified.
-    pathname === "/verificar" ||
     pathname.startsWith("/convite/") ||
     pathname.startsWith("/legal/")
   )
     return <>{children}</>;
   if (authLoading || !user) return <AuthScreen loading={authLoading} />;
 
-  const detailRoute =
-    pathname.startsWith("/jogos/") || pathname.startsWith("/perfil/");
-
   if (backgroundOnly && theme === "cosmic-campfire") {
     return (
-      <div className="theme-shell cosmic-background-only relative isolate min-h-dvh overflow-hidden text-zinc-100">
+      <div className="theme-shell cosmic-background-only relative isolate min-h-dvh overflow-hidden">
         <CosmicBackdrop />
         <CosmicAmbienceController />
         <CosmicInteractionSounds />
@@ -333,7 +289,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           onClick={() => setBackgroundOnly(false)}
           aria-label="Voltar para o aplicativo"
           title="Voltar para o aplicativo"
-          className="cosmic-background-return fixed right-4 top-[max(1rem,env(safe-area-inset-top))] z-50 grid size-10 place-items-center border"
+          className="cosmic-background-return fixed right-4 top-[max(1rem,env(safe-area-inset-top))] z-50 grid size-11 place-items-center border"
         >
           <ArrowLeft className="size-4" />
         </button>
@@ -341,24 +297,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     );
   }
 
+  const clubRoute = pathname.startsWith("/c/") && section === "clube";
+  const clubSub = pathname.match(/^\/c\/[^/]+\/([^/]+)/)?.[1];
+
   return (
-    <div className="theme-shell relative isolate min-h-dvh text-zinc-100">
+    <div className="theme-shell relative isolate min-h-dvh text-label">
       <CosmicBackdrop />
       <CosmicAmbienceController />
       <CosmicInteractionSounds />
       <QuickVotingDeck />
-      <div
-        className="theme-pattern pointer-events-none fixed inset-0 z-0"
-        aria-hidden="true"
-      />
-      <div
-        className="theme-ambient pointer-events-none fixed inset-x-0 top-0 z-0 h-80 min-[960px]:bottom-0 min-[960px]:left-56 min-[960px]:h-auto"
-        aria-hidden="true"
-      />
-      <div
-        className="theme-effects pointer-events-none fixed inset-0 z-20 overflow-hidden"
-        aria-hidden="true"
-      >
+      <div className="theme-pattern pointer-events-none fixed inset-0 z-0" aria-hidden="true" />
+      <div className="theme-ambient pointer-events-none fixed inset-0 z-0" aria-hidden="true" />
+      <div className="theme-effects pointer-events-none fixed inset-0 z-20 overflow-hidden" aria-hidden="true">
         <span className="cosmic-orbit-glyph" />
         {atmosphereLights.map((light, index) => (
           <i
@@ -379,163 +329,225 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         ))}
       </div>
 
-      <aside className="theme-nav theme-sidebar fixed inset-y-0 left-0 z-50 hidden w-56 flex-col border-r border-white/[0.08] min-[960px]:flex">
-        <Link
-          href={club ? `/c/${club.slug}/jogo-do-mes` : "/meus-jogos"}
-          className="flex h-20 items-center gap-3 border-b border-white/[0.08] px-8"
+      {/* Desktop: sidebar flutuante de vidro. */}
+      <aside className="shell-sidebar glass fixed bottom-3 left-3 top-3 z-50 hidden w-[var(--sidebar-w)] flex-col overflow-hidden rounded-[26px] min-[900px]:flex">
+        <NextLink
+          href={lastClub ? `/c/${lastClub.slug}/jogo-do-mes` : "/clubes"}
           scroll={false}
+          className="flex h-16 shrink-0 items-center gap-2.5 px-5"
         >
-          <span className="theme-logo grid size-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-violet-500 to-fuchsia-600 shadow-lg shadow-violet-950/50">
-            <Gamepad2 className="size-5" />
+          <span className="theme-logo grid size-8 shrink-0 place-items-center rounded-[10px] bg-[linear-gradient(135deg,var(--accent),var(--accent-2))] text-accent-fg">
+            <Gamepad2 className="size-[18px]" />
           </span>
-          <span className="min-w-0">
-            <strong className="block truncate text-sm font-black tracking-tight">
-              Clube do Jogo
-            </strong>
-            <span className="mt-0.5 block text-[10px] font-semibold text-zinc-500">
-              Jogando juntos
-            </span>
-          </span>
-        </Link>
-        <div className="cosmic-signal-strip" aria-hidden="true">
-          <span /> canal local · sinal estável
-        </div>
-        <ClubSwitcher />
-
-        {club && (
-          <div className="border-b border-white/[0.08] px-4 py-4">
-            <div className="mb-2 px-1 text-[9px] font-black uppercase tracking-[0.16em] text-zinc-600">
-              Ciclo do clube
-            </div>
-            {club && <MonthSelector />}
+          <strong className="font-display truncate text-headline">Clube do Jogo</strong>
+        </NextLink>
+        <nav aria-label="Navegação principal" className="no-scrollbar min-h-0 flex-1 overflow-y-auto px-3 pb-3">
+          <div className="flex items-center justify-between px-2 pb-1 pt-2">
+            <span className="text-footnote font-semibold text-label-2">Clubes</span>
+            <NextLink
+              href="/clubes"
+              aria-label="Criar ou entrar em um clube"
+              title="Criar ou entrar em um clube"
+              className="hit grid size-7 place-items-center rounded-full text-label-2 transition-colors hover:bg-fill-3 hover:text-label"
+            >
+              <Plus className="size-4" />
+            </NextLink>
           </div>
-        )}
-
-        <nav
-          aria-label="Navegação principal"
-          className="flex flex-1 flex-col gap-1.5 p-3"
-        >
-          {scopedNavigation.map((item) => {
-            const active = isNavigationActive(pathname, item.href);
-            const Icon = item.icon;
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                scroll={false}
-                aria-current={active ? "page" : undefined}
-                className={cn(
-                  "group flex h-12 min-w-0 items-center gap-3 rounded-xl px-3 text-xs font-bold text-zinc-500 transition hover:bg-white/5 hover:text-zinc-200",
-                  active && "bg-violet-500/15 text-violet-300",
-                )}
+          <div className="relative">
+            <SlidingIndicator
+              watch={pathname}
+              find={(root) => root.querySelector<HTMLElement>("[data-nav-active='true']")}
+              className="rounded-[12px] bg-accent-soft"
+            />
+            {clubsLoading && clubs.length === 0 ? (
+              <div className="space-y-1 py-0.5" aria-label="Carregando clubes">
+                {[0, 1].map((index) => (
+                  <div key={index} className="flex h-11 items-center gap-3 px-2">
+                    <Skeleton className="size-7 rounded-[30%]" />
+                    <Skeleton className="h-3.5 flex-1" />
+                  </div>
+                ))}
+              </div>
+            ) : (
+              clubs.map((item) => {
+                const current = item.id === club?.id && section === "clube";
+                return (
+                  <div key={item.id}>
+                    <NextLink
+                      href={`/c/${item.slug}/jogo-do-mes`}
+                      scroll={false}
+                      aria-current={current && clubSub === "jogo-do-mes" ? "page" : undefined}
+                      data-nav-active={current && clubSub === "jogo-do-mes"}
+                      className={cn(
+                        "relative flex h-11 items-center gap-3 rounded-[12px] px-2 text-subhead transition-colors hover:bg-fill-4",
+                        current ? "font-semibold text-label" : "text-label-2",
+                      )}
+                    >
+                      <ClubMark club={item} className="size-7 text-caption2" />
+                      <span className="min-w-0 flex-1 truncate">{item.name}</span>
+                      <Badge count={badges.byClub[item.id]} label={`${badges.byClub[item.id] || 0} não lidas`} />
+                    </NextLink>
+                    {current && (
+                      <div className="mb-1 ml-[1.375rem] border-l border-separator pl-3">
+                        <NextLink
+                          href={`/c/${item.slug}/ranking`}
+                          scroll={false}
+                          aria-current={clubSub === "ranking" ? "page" : undefined}
+                          data-nav-active={clubSub === "ranking"}
+                          className={cn(
+                            "relative flex h-10 items-center gap-2.5 rounded-[12px] px-2 text-subhead transition-colors hover:bg-fill-4",
+                            clubSub === "ranking" ? "font-semibold text-label" : "text-label-2",
+                          )}
+                        >
+                          <Trophy className="size-4" /> Ranking
+                        </NextLink>
+                        <div className="py-1.5">
+                          <MonthSelector />
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })
+            )}
+            {!clubsLoading && clubs.length === 0 && (
+              <NextLink
+                href="/clubes"
+                data-nav-active={pathname === "/clubes"}
+                className="relative flex h-11 items-center gap-3 rounded-[12px] px-2 text-subhead text-label-2 hover:bg-fill-4"
               >
-                <span
+                <UsersRound className="size-5" /> Encontrar um clube
+              </NextLink>
+            )}
+            <div className="my-3 h-px bg-separator" />
+            {links.slice(1).map((item) => {
+              const active = section === item.id;
+              const Icon = item.icon;
+              return (
+                <NextLink
+                  key={item.id}
+                  href={item.href}
+                  scroll={false}
+                  aria-current={active ? "page" : undefined}
+                  data-nav-active={active}
                   className={cn(
-                    "grid size-8 shrink-0 place-items-center rounded-lg transition group-active:scale-90",
-                    active && "bg-violet-500/15",
+                    "relative flex h-11 items-center gap-3 rounded-[12px] px-2.5 text-subhead transition-colors hover:bg-fill-4",
+                    active ? "font-semibold text-accent-text" : "text-label-2",
                   )}
                 >
-                  <Icon
-                    className={cn(
-                      "size-[18px]",
-                      active && "fill-violet-400/15",
-                    )}
-                  />
-                </span>
-                <span className="truncate">{item.label}</span>
-              </Link>
-            );
-          })}
+                  <Icon className="size-5" />
+                  <span className="flex-1">{item.label}</span>
+                  {item.id === "atividade" && (
+                    <Badge count={badges.total} label={`${badges.total} notificações não lidas`} />
+                  )}
+                </NextLink>
+              );
+            })}
+          </div>
         </nav>
-
-        <div className="border-t border-white/[0.08] p-3 pb-[max(.75rem,env(safe-area-inset-bottom))]">
+        <div className="shrink-0 p-2 hairline-t">
           <UserMenu desktop />
         </div>
       </aside>
 
-      <header className="theme-header sticky top-0 z-50 border-b border-white/[0.06] pt-[env(safe-area-inset-top)] backdrop-blur-xl min-[960px]:hidden">
-        <div className="mx-auto flex h-16 w-full max-w-5xl items-center justify-between gap-3 px-4 sm:px-8">
-          <Link
-            href={club ? `/c/${club.slug}/jogo-do-mes` : "/meus-jogos"}
-            className="flex min-w-0 items-center gap-2.5"
-            aria-label={club ? `Abrir ${club.name}` : "Abrir sua biblioteca"}
-            scroll={false}
-          >
-            <span className="theme-logo grid size-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-violet-500 to-fuchsia-600 shadow-lg shadow-violet-950/50">
-              <Gamepad2 className="size-5" />
-            </span>
-            <span className="hidden truncate text-sm font-black tracking-tight min-[360px]:block">
-              {club?.name || "Sua biblioteca"}
-            </span>
-          </Link>
-          <div className="cosmic-mobile-signal" aria-hidden="true">
-            <span /> sinal
+      {/* Celular: barra superior. Na aba Clube o título é um title menu que abre os clubes. */}
+      <header className="shell-topbar sticky top-0 z-40 pt-[env(safe-area-inset-top)] min-[900px]:hidden">
+        <div className="flex h-14 items-center gap-2 px-4">
+          <div className="min-w-0 flex-1">
+            {section === "clube" && (club || lastClub) ? (
+              <TitleMenu
+                title={(club || lastClub)!.name}
+                aria-expanded={switcherOpen}
+                onClick={() => setSwitcherOpen(true)}
+                badge={<Badge dot={Object.keys(badges.byClub).some((id) => id !== (club || lastClub)?.id && badges.byClub[id] > 0)} label="Outros clubes com novidades" />}
+              />
+            ) : (
+              <span className="font-display block truncate text-title3 text-label">
+                {links.find((item) => item.id === section)?.label ?? "Clube do Jogo"}
+              </span>
+            )}
           </div>
-          <div className="flex min-w-0 items-center gap-2">
-            <Link href="/clubes" className="p-2 text-xs">
-              Clubes
-            </Link>
-            {!detailRoute && club && <MonthSelector />}
-            <UserMenu />
-          </div>
+          <UserMenu />
         </div>
+        {clubRoute && club && (clubSub === "jogo-do-mes" || clubSub === "ranking") && (
+          <div className="flex items-center gap-2 px-4 pb-2">
+            <Segmented
+              label="Seção do clube"
+              value={clubSub}
+              onChange={(value) => router.push(`/c/${club.slug}/${value}`, { scroll: false })}
+              options={[
+                { value: "jogo-do-mes", label: "Ciclo" },
+                { value: "ranking", label: "Ranking" },
+              ]}
+              className="flex min-w-0 flex-1"
+            />
+            <div className="min-w-0 max-w-[55%] shrink-0">
+              <MonthSelector />
+            </div>
+          </div>
+        )}
       </header>
-      <main className="relative z-10 mx-auto w-full max-w-5xl px-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-5 sm:px-8 sm:pt-7 min-[960px]:ml-56 min-[960px]:w-[calc(100%-14rem)] min-[960px]:max-w-none min-[960px]:pb-12 min-[960px]:pt-8">
+
+      <main className="shell-main relative z-10 mx-auto w-full max-w-5xl px-4 pb-[calc(var(--tabbar-h)+env(safe-area-inset-bottom)+2rem)] pt-3 sm:px-8 min-[900px]:ml-[calc(var(--sidebar-w)+0.75rem)] min-[900px]:w-[calc(100%-var(--sidebar-w)-0.75rem)] min-[900px]:max-w-none min-[900px]:px-10 min-[900px]:pb-12 min-[900px]:pt-8 min-[1400px]:px-14">
         {children}
       </main>
+
       {SHOW_COSMIC_BACKGROUND_VIEW && theme === "cosmic-campfire" && (
         <button
           type="button"
           onClick={() => setBackgroundOnly(true)}
           aria-label="Apreciar plano de fundo"
           title="Apreciar plano de fundo"
-          className="cosmic-background-view fixed bottom-[calc(5.75rem+env(safe-area-inset-bottom))] right-4 z-40 grid size-10 place-items-center border min-[960px]:bottom-5"
+          className="cosmic-background-view fixed bottom-[calc(var(--tabbar-h)+env(safe-area-inset-bottom)+1.5rem)] right-4 z-40 grid size-11 place-items-center border min-[900px]:bottom-5"
         >
           <Telescope className="size-4" />
         </button>
       )}
+
+      {/* Celular: tab bar flutuante de vidro. Só o indicador se move na troca de aba. */}
+      <div className="shell-tabbar-fade pointer-events-none fixed inset-x-0 bottom-0 z-40 h-[calc(var(--tabbar-h)+env(safe-area-inset-bottom)+2.5rem)] min-[900px]:hidden" aria-hidden />
       <nav
         aria-label="Navegação principal"
-        className={cn(
-          "theme-nav fixed inset-x-0 bottom-0 z-50 mx-auto w-full max-w-2xl border-t border-white/[0.08] pb-[max(.35rem,env(safe-area-inset-bottom))] pt-1.5 backdrop-blur-2xl transition-transform duration-150 ease-[cubic-bezier(.22,1,.36,1)] min-[960px]:hidden",
-          navVisible
-            ? "translate-y-0"
-            : "translate-y-[calc(100%+env(safe-area-inset-bottom))]",
-        )}
+        className="shell-tabbar glass fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-50 mx-auto h-[var(--tabbar-h)] max-w-md rounded-full p-1 min-[900px]:hidden"
       >
-        <div className="grid grid-cols-5">
-          {scopedNavigation.map((item) => {
-            const active = isNavigationActive(pathname, item.href);
+        <div className="relative grid h-full grid-cols-5">
+          <SlidingIndicator
+            watch={section}
+            find={(root) => root.querySelector<HTMLElement>("[aria-current='page']")}
+            className="rounded-full bg-fill-3"
+          />
+          {links.map((item) => {
+            const active = section === item.id;
             const Icon = item.icon;
             return (
-              <Link
-                key={item.href}
+              <NextLink
+                key={item.id}
                 href={item.href}
                 scroll={false}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "group flex min-w-0 flex-col items-center gap-1 px-1 py-1.5 text-[10px] font-semibold text-zinc-500 transition",
-                  active && "text-violet-400",
+                  "relative z-10 flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-full text-[10px] font-medium leading-3 transition-colors",
+                  active ? "text-accent-text" : "text-label-2",
                 )}
               >
-                <span
-                  className={cn(
-                    "grid h-7 w-12 place-items-center rounded-full transition group-active:scale-90",
-                    active && "bg-violet-500/15",
+                <span className="relative">
+                  <Icon className="size-[22px]" strokeWidth={active ? 2.3 : 1.9} />
+                  {item.id === "atividade" && (
+                    <Badge
+                      count={badges.total}
+                      label={`${badges.total} notificações não lidas`}
+                      className="absolute -right-2.5 -top-1.5"
+                    />
                   )}
-                >
-                  <Icon
-                    className={cn("size-5", active && "fill-violet-400/15")}
-                  />
                 </span>
-                <span className="max-w-full truncate whitespace-nowrap">
-                  {item.mobileLabel || item.label}
-                </span>
-              </Link>
+                <span className="max-w-full truncate">{item.label}</span>
+              </NextLink>
             );
           })}
         </div>
       </nav>
+
+      <ClubSwitcherSheet open={switcherOpen} onOpenChange={setSwitcherOpen} badges={badges.byClub} />
     </div>
   );
 }

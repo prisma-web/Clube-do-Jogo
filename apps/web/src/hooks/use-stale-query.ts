@@ -18,8 +18,14 @@ import { useClub } from "@/components/club-provider";
  * - Each `setData` is a mutation: a response from a request that started before the latest
  *   mutation, or that was superseded by a newer request for the same key, is discarded. This
  *   keeps a slow background refresh from overwriting an optimistic vote or comment.
+ * - The cache lives in the module, so it survives navigation: returning to a screen shows its
+ *   data at once and refreshes quietly (docs/design-system.md › Anti-piscada). With `persist`,
+ *   an entry is also kept in sessionStorage and survives a reload of the PWA.
+ * - `status` is explicit: "loading" (nothing to show yet), "empty" (a confirmed empty answer),
+ *   "error" (failed with nothing cached) or "ready". Empty never shows while loading.
  */
 type CacheEntry = { data: unknown; updatedAt: number };
+export type QueryStatus = "loading" | "empty" | "error" | "ready";
 type Request = { promise: Promise<unknown>; seq: number; version: number };
 
 const cache = new Map<string, CacheEntry>();
@@ -29,6 +35,25 @@ const versions = new Map<string, number>();
 /** Sequence number of the newest request started per key. */
 const latestRequest = new Map<string, number>();
 const listeners = new Map<string, Set<() => void>>();
+const PERSIST_PREFIX = "clube-do-jogo:swr:";
+const persisted = new Set<string>();
+
+function readPersisted(key: string): CacheEntry | undefined {
+  try {
+    const raw = sessionStorage.getItem(PERSIST_PREFIX + key);
+    return raw ? (JSON.parse(raw) as CacheEntry) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function writePersisted(key: string, entry: CacheEntry) {
+  try {
+    sessionStorage.setItem(PERSIST_PREFIX + key, JSON.stringify(entry));
+  } catch {
+    // Quota or blocked storage: the in-memory cache still works.
+  }
+}
 let requestSeq = 0;
 let generation = 0;
 
@@ -38,7 +63,9 @@ function emit(key: string) {
 
 function storeCache(key: string, data: unknown) {
   cache.delete(key);
-  cache.set(key, { data, updatedAt: Date.now() });
+  const entry = { data, updatedAt: Date.now() };
+  cache.set(key, entry);
+  if (persisted.has(key)) writePersisted(key, entry);
   for (const oldest of cache.keys()) {
     if (cache.size <= 200) break;
     if (!listeners.get(oldest)?.size) cache.delete(oldest);
@@ -59,6 +86,14 @@ export function clearQueryCache() {
   const keys = Array.from(cache.keys());
   cache.clear();
   inflight.clear();
+  try {
+    for (let index = sessionStorage.length - 1; index >= 0; index--) {
+      const storageKey = sessionStorage.key(index);
+      if (storageKey?.startsWith(PERSIST_PREFIX)) sessionStorage.removeItem(storageKey);
+    }
+  } catch {
+    // Storage unavailable: nothing persisted.
+  }
   versions.clear();
   latestRequest.clear();
   keys.forEach(emit);
@@ -142,11 +177,25 @@ export function useStaleQuery<T>(
     staleTime?: number;
     /** When this value changes, the data is refetched in the background (kept on screen). */
     revision?: unknown;
+    /** Keep the entry in sessionStorage too, so a reload shows it at once (small payloads only). */
+    persist?: boolean;
+    /** While a new key loads (another month, another filter), keep showing the previous key's data. */
+    keepPrevious?: boolean;
+    /** A confirmed answer that counts as empty: `status` becomes "empty" instead of "ready". */
+    isEmpty?: (data: T) => boolean;
   } = {},
 ) {
   const staleTime = options.staleTime ?? 30_000;
   const { clubId, accountId } = useClub();
   const key = queryKey(accountId, clubId, rawKey);
+  if (options.persist && !persisted.has(key)) {
+    persisted.add(key);
+    if (typeof window !== "undefined" && !cache.has(key)) {
+      const stored = readPersisted(key);
+      // Restored entries count as stale: they show at once and refresh in the background.
+      if (stored) cache.set(key, { data: stored.data, updatedAt: 0 });
+    }
+  }
   const entry = useSyncExternalStore(
     useCallback((listener) => subscribe(key, listener), [key]),
     () => cache.get(key),
@@ -216,10 +265,34 @@ export function useStaleQuery<T>(
     void load(true);
   }, [load, revision]);
 
+  // The last data shown (any key), kept with the "adjust state while rendering" pattern.
+  const [previous, setPrevious] = useState<{ data: unknown } | null>(null);
+  if (options.keepPrevious && entry && previous?.data !== entry.data)
+    setPrevious({ data: entry.data });
+
   const error = failure?.key === key ? failure.error : null;
+  const shown =
+    entry !== undefined
+      ? (entry.data as T)
+      : options.keepPrevious && previous
+        ? (previous.data as T)
+        : undefined;
+  const isInitialLoading = enabled && entry === undefined && !error;
+  const isEmptyFn = options.isEmpty;
+  const status: QueryStatus =
+    entry === undefined
+      ? error
+        ? "error"
+        : "loading"
+      : isEmptyFn?.(entry.data as T)
+        ? "empty"
+        : "ready";
   return {
-    data: entry?.data as T | undefined,
-    isInitialLoading: enabled && entry === undefined && !error,
+    data: shown,
+    status,
+    /** Showing the previous key's data while the current one loads. */
+    isPlaceholder: entry === undefined && shown !== undefined,
+    isInitialLoading,
     isRefreshing,
     error,
     refresh,

@@ -1,0 +1,46 @@
+/* Clube Neon (padrão) — preto profundo, violeta elétrico com brilho fúcsia, vidro limpo.
+   As sementes ficam em tokens.css (:root), então o tema vale também antes do script de boot. Aqui ficam os efeitos. */
+:root:is(:not([data-theme]), [data-theme='original']) {
+  --theme-pattern: url('/patterns/original-grid.svg');
+  --theme-pattern-size: 56px 56px;
+  --theme-pattern-opacity: .16;
+  --theme-ambient:
+    radial-gradient(60vmax 38vmax at 12% -10%, rgb(139 92 246 / 18%), transparent 62%),
+    radial-gradient(48vmax 30vmax at 100% 0%, rgb(217 70 239 / 9%), transparent 60%);
+  --glass-edge: rgb(196 181 253 / 12%);
+  --support-vote: #8b5cf6;
+  --support-completed: #10b981;
+  --support-backlog: #38bdf8;
+  --support-danger: #ef4444;
+}
+/* Neon: o acento ganha um brilho discreto nos controles preenchidos. */
+:root:is(:not([data-theme]), [data-theme='original']) .ui-button-filled {
+  box-shadow: 0 6px 22px -6px color-mix(in srgb, var(--accent) 70%, transparent), inset 0 0.5px 0 rgb(255 255 255 / 0.25);
+}
+:root[data-theme='original'] main :where(article, section[class*='bg-white/'], .game-list-card, .comment-card, .comment-composer, .ranking-participants) {
+  backdrop-filter: blur(3px);
+}
+@media (min-width: 960px) {
+  :root:is(:not([data-theme]), [data-theme='original']) .game-detail-actions .game-action {
+    border-color: rgb(255 255 255 / 18%) !important;
+    background: rgb(12 12 16 / 72%) !important;
+    box-shadow: 0 8px 24px rgb(0 0 0 / 18%);
+    backdrop-filter: blur(12px);
+  }
+
+  :root:is(:not([data-theme]), [data-theme='original']) .game-detail-actions .game-action-vote[data-active='true'] {
+    border-color: rgb(167 139 250 / 42%) !important;
+    background: color-mix(in srgb, var(--support-vote) 34%, rgb(12 12 16 / 88%)) !important;
+  }
+
+  :root:is(:not([data-theme]), [data-theme='original']) .game-detail-actions .game-action-completed[data-active='true'] {
+    border-color: rgb(52 211 153 / 38%) !important;
+    background: color-mix(in srgb, var(--support-completed) 30%, rgb(12 12 16 / 88%)) !important;
+  }
+
+  :root:is(:not([data-theme]), [data-theme='original']) .game-detail-actions .game-action-backlog[data-active='true'] {
+    border-color: rgb(125 211 252 / 40%) !important;
+    background: color-mix(in srgb, var(--support-backlog) 30%, rgb(12 12 16 / 88%)) !important;
+  }
+}
+

@@ -10,6 +10,8 @@ const geistSans = Geist({
   subsets: ["latin"],
 });
 
+// next/font gera um fallback local com `size-adjust` para cada fonte, então a troca da fonte
+// de sistema para a web font não desloca o layout (docs/design-system.md › Anti-piscada).
 // Geist Mono and Nunito are used only by optional themes (retro-tech, peaceful-island,
 // cosmic-campfire): they still load when such a theme is active, but are not preloaded with
 // high priority on every page.
@@ -49,7 +51,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#08080a",
+  themeColor: "#0a0a0e",
   colorScheme: "dark light",
 };
 
@@ -71,7 +73,7 @@ export default function RootLayout({
       suppressHydrationWarning
       className={`${geistSans.variable} ${geistMono.variable} ${nunito.variable} h-full antialiased`}
     >
-      <body className="min-h-full bg-[var(--background)] text-zinc-50 font-sans">
+      <body className="min-h-full bg-bg font-sans text-label">
         {!localMvp && (
           <script
             id="theme-init"

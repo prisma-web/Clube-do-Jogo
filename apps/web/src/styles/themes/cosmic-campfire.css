@@ -1,0 +1,1080 @@
+/* Fogueira Cósmica — observatório de campo: fogueira quente contra o cosmos, registros de bordo. */
+:root[data-theme='cosmic-campfire'] {
+  /* Sementes semânticas (tokens.css deriva o resto). */
+  --bg: #010205;
+  --bg-2: #0b1117;
+  --bg-3: #141c24;
+  --bg-raised: #0f161d;
+  --label: #f3ead9;
+  --accent: #efa15a;
+  --accent-2: #77c9d4;
+  --accent-fg: #1c1007;
+  --accent-text: #f5c48d;
+  --separator: rgb(224 187 138 / 16%);
+  --theme-font-display: var(--font-nunito), var(--font-geist-sans), sans-serif;
+  --display-tracking: -0.01em;
+  --r-control: 10px;
+  --r-card: 16px;
+  --r-sheet: 24px;
+}
+
+/* Efeitos e ponte legada: variáveis de material e a paleta Tailwind remapeada dos componentes antigos. */
+:root[data-theme='cosmic-campfire'] {
+  --surface-soft: rgb(225 235 232 / 5.5%);
+  --surface-deep: rgb(0 2 5 / 66%);
+  --hairline: rgb(224 187 138 / 18%);
+  --theme-header: rgb(2 5 8 / 91%);
+  --theme-nav: rgb(3 6 9 / 96%);
+  --theme-shadow: 0 20px 60px rgb(0 4 10 / 48%), inset 0 1px rgb(248 225 190 / 3%);
+  --theme-pattern: url('/themes/cosmic-campfire/observatory-desktop.webp');
+  --theme-pattern-size: cover;
+  --theme-pattern-opacity: .54;
+  --theme-ambient: linear-gradient(180deg, rgb(0 1 3 / 12%), rgb(0 1 3 / 78%) 76%, #010205 100%);
+  --support-vote: #a9a1d7;
+  --support-completed: #69b994;
+  --support-backlog: #74c2d1;
+  --support-danger: #df776a;
+  --color-violet-200: #ffe8c9;
+  --color-violet-300: #f5c48d;
+  --color-violet-400: #efa15a;
+  --color-violet-500: #d9843f;
+  --color-violet-600: #bd682c;
+  --color-violet-700: #82431f;
+  --color-violet-950: #321b10;
+  --color-fuchsia-600: #ce7441;
+  --color-fuchsia-700: #944826;
+  --color-zinc-50: #fff9ef;
+  --color-zinc-100: #f3ead9;
+  --color-zinc-200: #dfd4c1;
+  --color-zinc-300: #c5b8a4;
+  --color-zinc-400: #a99d8c;
+  --color-zinc-500: #857e73;
+  --color-zinc-600: #65625d;
+  --color-zinc-700: #44494a;
+  --color-zinc-800: #28333a;
+  --color-zinc-900: #13232d;
+  --color-zinc-950: #08131d;
+  --color-emerald-300: #9bd3b6;
+  --color-emerald-400: #69b994;
+  --color-emerald-500: #448e70;
+  --color-amber-200: #ffe5bd;
+  --color-amber-300: #f5bd79;
+  --color-amber-400: #e8964b;
+  --color-amber-500: #c97634;
+  --color-sky-200: #b9e6e9;
+  --color-sky-400: #74c2d1;
+  --color-red-300: #f0a092;
+  --color-red-500: #df776a;
+  --color-red-600: #ba514b;
+}
+:root[data-theme='cosmic-campfire'] body {
+  font-family: var(--font-geist-sans), sans-serif;
+  background: #010205;
+}
+:root[data-theme='cosmic-campfire'] .theme-pattern {
+  background-position: center bottom;
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+  filter: saturate(.92) contrast(1.04);
+}
+:root[data-theme='cosmic-campfire'] .theme-ambient {
+  height: 100dvh;
+  mask-image: none;
+  -webkit-mask-image: none;
+}
+:root[data-theme='cosmic-campfire'] main::before {
+  position: fixed;
+  inset: 0 0 auto 0;
+  z-index: -1;
+  height: 46dvh;
+  background: linear-gradient(180deg, rgb(3 9 16 / 22%), transparent);
+  content: '';
+  pointer-events: none;
+}
+:root[data-theme='cosmic-campfire'] :where(.theme-header, .theme-nav, .app-tabs, .app-dialog, .app-popup) {
+  border-color: rgb(230 192 140 / 17%) !important;
+  background-color: rgb(3 7 10 / 93%) !important;
+  background-image:
+    linear-gradient(90deg, rgb(236 163 89 / 4%), transparent 35%),
+    repeating-linear-gradient(0deg, transparent 0 3px, rgb(255 255 255 / 1.1%) 3px 4px) !important;
+  box-shadow: 0 22px 65px rgb(0 5 12 / 40%) !important;
+}
+:root[data-theme='cosmic-campfire'] .theme-sidebar {
+  border-right-color: rgb(233 176 110 / 20%) !important;
+  box-shadow: 12px 0 50px rgb(0 4 10 / 38%) !important;
+}
+:root[data-theme='cosmic-campfire'] :where(.theme-sidebar a, .theme-nav a, .theme-nav a > span, .app-tabs, .app-tabs [role='tab']) {
+  border-radius: 2px !important;
+}
+:root[data-theme='cosmic-campfire'] :where(.theme-sidebar a[aria-current='page'], .theme-nav a[aria-current='page']) {
+  background: linear-gradient(0deg, rgb(224 137 66 / 18%), rgb(224 137 66 / 3%) 68%, transparent) !important;
+  box-shadow: inset 0 -2px #df8b47, inset 0 -18px 20px -18px rgb(238 149 77 / 78%);
+}
+:root[data-theme='cosmic-campfire'] .theme-nav a[aria-current='page'] > span {
+  background: transparent !important;
+}
+:root[data-theme='cosmic-campfire'] .theme-logo {
+  position: relative;
+  border: 1px solid rgb(255 208 147 / 40%);
+  border-radius: 50% 48% 46% 52% !important;
+  background: radial-gradient(circle at 50% 52%, #f3b16e 0 7%, #c86e31 8% 16%, #302319 17% 22%, #0a1822 23% 56%, #6f4c31 57% 63%, #10171b 64%) !important;
+  color: #ffe4be;
+  box-shadow: 0 0 0 3px rgb(5 13 20 / 70%), 0 0 0 4px rgb(228 164 95 / 18%), 0 8px 22px rgb(0 0 0 / 48%) !important;
+}
+:root[data-theme='cosmic-campfire'] .theme-logo::after {
+  position: absolute;
+  inset: -6px;
+  border: 1px dashed rgb(118 201 212 / 32%);
+  border-radius: 50%;
+  content: '';
+}
+:root[data-theme='cosmic-campfire'] .theme-logo svg { width: 17px; height: 17px; filter: drop-shadow(0 0 5px rgb(241 166 91 / 55%)); }
+:root[data-theme='cosmic-campfire'] .cosmic-signal-strip {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: -1px 15px 0;
+  padding: 8px 12px;
+  border-bottom: 1px dashed rgb(179 151 119 / 14%);
+  color: #719ba2;
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+:root[data-theme='cosmic-campfire'] :is(.cosmic-signal-strip, .cosmic-mobile-signal) > span {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #76cad3;
+  box-shadow: 0 0 9px rgb(118 202 211 / 80%);
+}
+:root[data-theme='cosmic-campfire'] .cosmic-mobile-signal {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: #78aeb4;
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 8px;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+:root[data-theme='cosmic-campfire'] .cosmic-orbit-glyph {
+  display: block;
+  position: absolute;
+  top: 8vh;
+  right: -7rem;
+  width: min(34rem, 65vw);
+  aspect-ratio: 1;
+  border: 1px solid rgb(175 164 213 / 15%);
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 54px transparent, inset 0 0 0 55px rgb(118 200 211 / 8%), inset 0 0 0 108px transparent, inset 0 0 0 109px rgb(233 158 86 / 7%);
+  opacity: .7;
+  transform: rotate(-18deg) scaleY(.44);
+  animation: cosmic-orbit-breathe 9s ease-in-out infinite alternate;
+}
+:root[data-theme='cosmic-campfire'] .cosmic-orbit-glyph::after {
+  position: absolute;
+  top: 47%;
+  left: -5px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #dc8740;
+  box-shadow: 0 0 18px rgb(220 135 64 / 65%);
+  content: '';
+}
+:root[data-theme='cosmic-campfire'] .theme-light {
+  background: #f3b16c;
+  box-shadow: 0 0 4px 1px rgb(239 152 76 / 58%), 0 0 16px rgb(239 152 76 / 22%);
+  opacity: .62;
+  animation-name: cosmic-ember-drift;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+:root[data-theme='cosmic-campfire'] :where(h1, h2) {
+  font-family: var(--font-nunito), var(--font-geist-sans), sans-serif;
+  letter-spacing: -.025em;
+}
+:root[data-theme='cosmic-campfire'] h1 { text-wrap: balance; text-shadow: 0 2px 18px rgb(0 0 0 / 55%); }
+:root[data-theme='cosmic-campfire'] :where(.text-zinc-500, .text-zinc-600) { letter-spacing: .008em; }
+:root[data-theme='cosmic-campfire'] :where(.uppercase, [class*='tracking-']) { font-family: var(--font-geist-mono), monospace; }
+:root[data-theme='cosmic-campfire'] main :where(article, section[class*='border'], .comment-composer, .notes-panel) {
+  border-color: rgb(228 188 136 / 17%) !important;
+  background-color: rgb(5 10 14 / 88%) !important;
+  background-image:
+    linear-gradient(125deg, rgb(238 180 111 / 3.5%), transparent 34%),
+    repeating-linear-gradient(87deg, transparent 0 7px, rgb(255 255 255 / .65%) 7px 8px) !important;
+  box-shadow: var(--theme-shadow) !important;
+  backdrop-filter: blur(12px);
+}
+:root[data-theme='cosmic-campfire'] :where(.ranking-card, .game-list-card, .profile-hero, .participation-card, .comment-card, .comment-composer, .notes-panel, .game-detail-surface, .club-progress-card) {
+  border-radius: 3px !important;
+}
+:root[data-theme='cosmic-campfire'] :where(.ranking-card, .game-list-card, .comment-card, .comment-composer) {
+  position: relative;
+}
+:root[data-theme='cosmic-campfire'] :where(.ranking-card, .game-list-card, .comment-card, .comment-composer)::after {
+  position: absolute;
+  top: -1px;
+  left: 18px;
+  width: 33px;
+  height: 2px;
+  background: linear-gradient(90deg, #d6813d, #f1b16f 60%, transparent);
+  content: '';
+  pointer-events: none;
+}
+:root[data-theme='cosmic-campfire'] .ranking-card[data-rank='1'] {
+  border-color: rgb(237 164 88 / 34%) !important;
+  background-image: radial-gradient(circle at 96% 8%, rgb(232 143 61 / 13%), transparent 25%), linear-gradient(125deg, rgb(238 180 111 / 5%), transparent 44%) !important;
+}
+:root[data-theme='cosmic-campfire'] .ranking-medal {
+  position: relative;
+  isolation: isolate;
+  overflow: visible;
+  border: 1px solid rgb(255 232 190 / 38%) !important;
+  border-radius: 50% !important;
+  background: #131a1e !important;
+  color: #fff8e8 !important;
+  box-shadow: inset -8px -9px 14px rgb(0 0 0 / 55%), inset 4px 3px 8px rgb(255 255 255 / 12%), 0 5px 18px rgb(0 0 0 / 48%) !important;
+}
+:root[data-theme='cosmic-campfire'] .ranking-medal::before {
+  position: absolute;
+  inset: -5px;
+  z-index: -2;
+  border: 1px solid rgb(173 211 215 / 20%);
+  border-radius: 50%;
+  content: '';
+}
+:root[data-theme='cosmic-campfire'] .ranking-planet-surface {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  border-radius: inherit;
+}
+:root[data-theme='cosmic-campfire'] .ranking-placement-label {
+  display: inline;
+  min-width: 0;
+  height: auto;
+  border: 0;
+  background: none;
+  color: #fff8e8;
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: .04em;
+  -webkit-text-stroke: 0;
+  paint-order: normal;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 96%), 0 0 3px rgb(0 0 0 / 88%);
+  box-shadow: none;
+}
+:root[data-theme='cosmic-campfire'] .ranking-medal-1 {
+  border-color: rgb(255 202 132 / 54%) !important;
+  background: #170b09 !important;
+  box-shadow: inset -8px -10px 14px rgb(40 7 4 / 68%), inset 3px 2px 7px rgb(255 240 185 / 15%), 0 0 17px rgb(227 118 38 / 20%) !important;
+}
+:root[data-theme='cosmic-campfire'] .ranking-medal-1 .ranking-planet-surface {
+  background:
+    radial-gradient(circle at 68% 33%, transparent 0 6%, rgb(70 24 12 / 66%) 7% 9%, transparent 10%),
+    radial-gradient(ellipse at 34% 64%, rgb(96 31 15 / 72%) 0 8%, transparent 9%),
+    radial-gradient(circle at 26% 24%, rgb(255 239 186 / 62%) 0 2%, transparent 8%),
+    repeating-linear-gradient(164deg, rgb(255 211 148 / 7%) 0 1px, transparent 2px 8px),
+    radial-gradient(circle at 31% 27%, #f6c476, #d97136 35%, #75291b 68%, #16090d 100%);
+  box-shadow: inset -8px -9px 13px rgb(0 0 0 / 48%), inset 2px 2px 3px rgb(255 235 191 / 12%);
+}
+:root[data-theme='cosmic-campfire'] .ranking-medal-2 {
+  border-color: rgb(151 232 227 / 52%) !important;
+  box-shadow: inset -9px -10px 15px rgb(0 24 33 / 68%), inset 4px 3px 8px rgb(225 255 246 / 18%), 0 0 22px rgb(61 192 190 / 22%) !important;
+}
+:root[data-theme='cosmic-campfire'] .ranking-medal-2 .ranking-planet-surface {
+  background:
+    repeating-linear-gradient(9deg, transparent 0 7px, rgb(210 255 235 / 24%) 8px 10px, transparent 11px 17px),
+    radial-gradient(circle at 32% 25%, #adf1d9, #27a7a7 38%, #0f596a 72%, #071f35 100%);
+}
+:root[data-theme='cosmic-campfire'] .ranking-medal-3 {
+  border-color: rgb(176 215 129 / 46%) !important;
+  box-shadow: inset -9px -10px 15px rgb(3 24 19 / 68%), inset 4px 3px 8px rgb(241 255 211 / 16%), 0 0 20px rgb(115 177 92 / 20%) !important;
+}
+:root[data-theme='cosmic-campfire'] .ranking-medal-3 .ranking-planet-surface {
+  background:
+    radial-gradient(ellipse at 68% 63%, rgb(21 62 34 / 90%) 0 13%, transparent 14%),
+    radial-gradient(ellipse at 34% 42%, rgb(37 91 44 / 92%) 0 18%, transparent 19%),
+    radial-gradient(circle at 31% 25%, #b9d581, #528b5c 42%, #28535b 68%, #102838 100%);
+}
+:root[data-theme='cosmic-campfire'] .ranking-position {
+  border-radius: 2px !important;
+  clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+}
+:root[data-theme='cosmic-campfire'] button.bg-violet-600:not(:disabled) {
+  border-radius: 2px !important;
+  border: 1px solid rgb(255 202 136 / 34%);
+  background: linear-gradient(180deg, #e99b52, #c66f31) !important;
+  color: #241306 !important;
+  box-shadow: inset 0 1px rgb(255 231 197 / 42%), 0 7px 18px rgb(73 29 5 / 28%);
+}
+:root[data-theme='cosmic-campfire'] button.bg-violet-600:not(:disabled):hover { filter: brightness(1.08) saturate(1.04); }
+:root[data-theme='cosmic-campfire'] :where(.game-action, .preference-choice, .library-filter-chip) {
+  border-color: rgb(220 184 137 / 16%) !important;
+  background: rgb(7 19 29 / 68%) !important;
+  box-shadow: inset 0 1px rgb(255 235 206 / 2%);
+}
+:root[data-theme='cosmic-campfire'] .app-tabs [data-state='active'] {
+  border-radius: 0 !important;
+  background: linear-gradient(0deg, rgb(218 130 61 / 19%), rgb(218 130 61 / 4%) 65%, transparent) !important;
+  color: #f3bd83 !important;
+  box-shadow: inset 0 -2px #d7833e, inset 0 -18px 22px -19px rgb(241 153 79 / 92%);
+}
+:root[data-theme='cosmic-campfire'] :where(.app-dialog, .app-popup) {
+  border-color: rgb(231 181 119 / 24%) !important;
+  box-shadow: 0 30px 90px rgb(0 3 9 / 72%), inset 0 1px rgb(255 223 181 / 4%) !important;
+}
+:root[data-theme='cosmic-campfire'] .game-month-hero {
+  border: 1px solid rgb(244 194 129 / 31%) !important;
+  border-radius: 3px !important;
+  background: #04090d !important;
+  box-shadow: 0 30px 85px rgb(0 3 9 / 62%), 0 0 0 5px rgb(5 13 21 / 55%), 0 0 0 6px rgb(227 166 96 / 10%) !important;
+}
+:root[data-theme='cosmic-campfire'] .game-month-hero::after,
+:root[data-theme='cosmic-campfire'] .game-detail-hero::after {
+  position: absolute;
+  inset: 9px;
+  z-index: 1;
+  border: 1px dashed rgb(242 198 143 / 16%);
+  border-radius: 0;
+  content: '';
+  pointer-events: none;
+}
+:root[data-theme='cosmic-campfire'] .game-month-shade {
+  background: radial-gradient(ellipse at 50% 18%, rgb(3 13 22 / 5%), rgb(4 13 20 / 48%) 45%, rgb(3 9 14 / 95%) 100%) !important;
+}
+:root[data-theme='cosmic-campfire'] .game-month-tint { background: rgb(205 101 38 / 8%) !important; mix-blend-mode: color; }
+:root[data-theme='cosmic-campfire'] .game-month-chip {
+  border: 1px solid rgb(255 216 166 / 33%) !important;
+  background: #d98540 !important;
+  color: #251408 !important;
+  font-family: var(--font-geist-mono), monospace;
+  letter-spacing: .07em;
+  box-shadow: 0 7px 18px rgb(0 0 0 / 40%), inset 0 1px rgb(255 234 201 / 38%) !important;
+  border-radius: 2px !important;
+}
+:root[data-theme='cosmic-campfire'] .game-month-cover,
+:root[data-theme='cosmic-campfire'] .game-detail-cover {
+  border-color: rgb(236 195 141 / 30%) !important;
+  box-shadow: 0 17px 38px rgb(0 0 0 / 58%), 0 0 0 4px rgb(5 13 20 / 62%) !important;
+}
+:root[data-theme='cosmic-campfire'] .game-month-title { color: #fff4df !important; text-shadow: 0 2px 22px rgb(0 0 0 / 78%) !important; }
+:root[data-theme='cosmic-campfire'] .game-month-description { color: #c9c0b1 !important; }
+:root[data-theme='cosmic-campfire'] .thread-transmission {
+  cursor: pointer;
+  outline: none;
+  transition:
+    border-color 140ms cubic-bezier(.22, 1, .36, 1),
+    background-color 140ms cubic-bezier(.22, 1, .36, 1),
+    box-shadow 160ms cubic-bezier(.22, 1, .36, 1),
+    color 140ms cubic-bezier(.22, 1, .36, 1);
+}
+:root[data-theme='cosmic-campfire'] .comment-card { padding-top: 2rem; }
+:root[data-theme='cosmic-campfire'] .comment-card::before {
+  position: absolute;
+  top: 9px;
+  left: 17px;
+  color: #79b3ba;
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  content: 'transmissão recebida';
+}
+:root[data-theme='cosmic-campfire'] .comment-avatar {
+  border: 1px solid rgb(128 207 215 / 30%) !important;
+  box-shadow: 0 0 0 3px #08151e, 0 0 13px rgb(117 198 208 / 12%);
+}
+:root[data-theme='cosmic-campfire'] .comment-reaction {
+  border-color: rgb(229 177 115 / 17%) !important;
+  background: rgb(7 18 27 / 76%) !important;
+}
+:root[data-theme='cosmic-campfire'] .thread-branch {
+  position: relative;
+  margin-left: 1.65rem !important;
+  padding-left: 2.65rem !important;
+}
+:root[data-theme='cosmic-campfire'] .thread-branch::before {
+  position: absolute;
+  top: -13px;
+  bottom: 22px;
+  left: 5px;
+  width: 33px;
+  border-bottom: 2px solid rgb(185 174 230 / 36%);
+  border-left: 2px solid rgb(185 174 230 / 36%);
+  border-bottom-left-radius: 30px 42px;
+  content: '';
+  filter: drop-shadow(0 0 3px rgb(185 174 230 / 10%));
+  pointer-events: none;
+  transition: border-color 150ms ease-out, filter 150ms ease-out;
+}
+:root[data-theme='cosmic-campfire'] .thread-branch::after {
+  position: absolute;
+  bottom: 10px;
+  left: 27px;
+  width: 17px;
+  height: 17px;
+  border: 2px solid rgb(197 185 223 / 66%);
+  border-right-color: transparent;
+  border-radius: 52% 48% 55% 45%;
+  background: transparent;
+  box-shadow: inset 0 0 5px rgb(185 174 230 / 12%), 0 0 7px rgb(181 168 216 / 18%);
+  content: '';
+  pointer-events: none;
+  transform: rotate(-32deg);
+  transition: border-color 150ms ease-out, box-shadow 150ms ease-out;
+}
+:root[data-theme='cosmic-campfire'] .thread-path {
+  position: relative;
+}
+:root[data-theme='cosmic-campfire'] .thread-path:has(+ .thread-path)::after {
+  position: absolute;
+  top: -10px;
+  bottom: 2px;
+  left: -34px;
+  z-index: 1;
+  width: 2px;
+  border-left: 1.5px solid rgb(185 174 230 / 34%);
+  content: '';
+  filter: drop-shadow(0 0 3px rgb(185 174 230 / 13%));
+  pointer-events: none;
+  transition: border-color 150ms ease-out, filter 150ms ease-out;
+}
+:root[data-theme='cosmic-campfire'] .thread-path::before {
+  position: absolute;
+  top: 17px;
+  left: -20px;
+  width: 20px;
+  height: 24px;
+  border-top: 1.5px solid rgb(185 174 230 / 32%);
+  border-right: 1.5px solid rgb(185 174 230 / 32%);
+  border-radius: 0 20px 0 0;
+  content: '';
+  pointer-events: none;
+  transform: rotate(18deg) skewX(-9deg);
+  transform-origin: top left;
+  transition: border-color 150ms ease-out, filter 150ms ease-out;
+}
+:root[data-theme='cosmic-campfire'] .thread-reply {
+  position: relative;
+  border: 1px solid rgb(177 164 210 / 17%);
+  border-radius: 3px !important;
+  background: rgb(6 12 17 / 86%) !important;
+}
+:root[data-theme='cosmic-campfire'] .thread-reply::before {
+  position: absolute;
+  top: 13px;
+  left: -13px;
+  width: 13px;
+  height: 13px;
+  border: 1.5px solid rgb(185 174 230 / 42%);
+  border-left-color: transparent;
+  border-radius: 50%;
+  content: '';
+  pointer-events: none;
+  transform: rotate(22deg);
+  transition: border-color 150ms ease-out, box-shadow 150ms ease-out;
+}
+:root[data-theme='cosmic-campfire'] .thread-group:has(> .comment-card:hover) > .comment-card,
+:root[data-theme='cosmic-campfire'] .thread-group:has(.thread-path:hover) > .comment-card,
+:root[data-theme='cosmic-campfire'] .thread-group[data-thread-path-active='true'] > .comment-card,
+:root[data-theme='cosmic-campfire'] .thread-transmission:focus-visible,
+:root[data-theme='cosmic-campfire'] .thread-transmission[data-thread-selected='true'] {
+  border-color: rgb(205 193 236 / 48%) !important;
+  background-color: rgb(11 15 24 / 94%) !important;
+  box-shadow: 0 0 0 1px rgb(185 174 230 / 10%), 0 0 22px rgb(185 174 230 / 16%), inset 0 0 18px rgb(185 174 230 / 4%) !important;
+}
+:root[data-theme='cosmic-campfire'] .thread-path:hover .thread-reply,
+:root[data-theme='cosmic-campfire'] .thread-path[data-thread-path-active='true'] .thread-reply {
+  border-color: rgb(205 193 236 / 58%) !important;
+  background-color: rgb(12 15 25 / 96%) !important;
+  box-shadow: 0 0 0 1px rgb(185 174 230 / 12%), 0 0 24px rgb(185 174 230 / 19%), inset 0 0 20px rgb(185 174 230 / 5%) !important;
+}
+:root[data-theme='cosmic-campfire'] .thread-group:has(.thread-path:hover) .thread-branch::before,
+:root[data-theme='cosmic-campfire'] .thread-group[data-thread-path-active='true'] .thread-branch::before,
+:root[data-theme='cosmic-campfire'] .thread-path:hover::before,
+:root[data-theme='cosmic-campfire'] .thread-path[data-thread-path-active='true']::before {
+  border-color: rgb(218 207 246 / 88%);
+  filter: drop-shadow(0 0 5px rgb(185 174 230 / 62%));
+}
+:root[data-theme='cosmic-campfire'] .thread-group:has(.thread-path:hover) .thread-branch::after,
+:root[data-theme='cosmic-campfire'] .thread-group[data-thread-path-active='true'] .thread-branch::after,
+:root[data-theme='cosmic-campfire'] .thread-path:hover .thread-reply::before,
+:root[data-theme='cosmic-campfire'] .thread-path[data-thread-path-active='true'] .thread-reply::before {
+  border-color: #e3daf8;
+  border-right-color: transparent;
+  box-shadow: inset 0 0 6px rgb(185 174 230 / 28%), 0 0 11px rgb(185 174 230 / 62%);
+}
+:root[data-theme='cosmic-campfire'] .thread-branch::before,
+:root[data-theme='cosmic-campfire'] .thread-branch::after,
+:root[data-theme='cosmic-campfire'] .thread-path::before,
+:root[data-theme='cosmic-campfire'] .thread-reply::before {
+  display: none !important;
+  content: none !important;
+}
+:root[data-theme='cosmic-campfire'] .signal-thread-connector {
+  top: -12px;
+  left: -39px;
+  z-index: 2;
+  width: 35px;
+  height: 78px;
+}
+:root[data-theme='cosmic-campfire'] .thread-path:hover .signal-thread-connector {
+  --signal-thread-idle: #efe4ff;
+  --signal-glow-idle: rgb(199 173 250 / 72%);
+  --signal-halo: rgb(226 183 240 / 42%);
+  filter: drop-shadow(0 0 5px rgb(185 174 230 / 52%));
+}
+:root[data-theme='cosmic-campfire'] .thread-path:has(~ .thread-path:hover)::after,
+:root[data-theme='cosmic-campfire'] .thread-path:has(~ .thread-path[data-thread-path-active='true'])::after {
+  border-color: rgb(218 207 246 / 88%);
+  filter: drop-shadow(0 0 5px rgb(185 174 230 / 62%));
+}
+:root[data-theme='cosmic-campfire'] .comment-composer::before {
+  position: absolute;
+  top: 11px;
+  right: 14px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #77c8d2;
+  box-shadow: 0 0 10px rgb(119 200 210 / 70%);
+  content: '';
+}
+:root[data-theme='cosmic-campfire'] .comment-composer textarea::placeholder { color: #6e7776; }
+:root[data-theme='cosmic-campfire'] .comment-composer:focus-within { border-color: rgb(117 198 208 / 34%) !important; box-shadow: 0 0 0 3px rgb(117 198 208 / 5%), var(--theme-shadow) !important; }
+:root[data-theme='cosmic-campfire'] .notes-panel { background-color: rgb(7 19 29 / 89%) !important; }
+:root[data-theme='cosmic-campfire'] .notes-message {
+  border-color: rgb(117 197 207 / 20%) !important;
+  background: linear-gradient(135deg, rgb(92 169 179 / 15%), rgb(13 34 45 / 90%)) !important;
+  color: #e9e2d5;
+}
+:root[data-theme='cosmic-campfire'] .profile-hero-glow {
+  height: 55%;
+  background: radial-gradient(ellipse at 50% 0%, rgb(227 138 61 / 12%), transparent 70%);
+}
+:root[data-theme='cosmic-campfire'] .theme-option[aria-checked='true'] { border-color: rgb(238 163 88 / 38%) !important; background: linear-gradient(0deg, rgb(216 126 53 / 17%), rgb(216 126 53 / 4%) 70%) !important; box-shadow: inset 0 -2px #da873f, inset 0 -18px 22px -20px rgb(239 147 72 / 90%); }
+:root[data-theme='cosmic-campfire'] :where(.theme-option, .cosmic-sound-setting, .cosmic-backdrop-setting, .game-action, .preference-choice, .library-filter-chip, .notes-panel, .app-dialog, .app-popup) {
+  border-radius: 3px !important;
+}
+:root[data-theme='cosmic-campfire'] .cosmic-backdrop-choice {
+  border-color: rgb(224 185 137 / 16%);
+  border-radius: 2px;
+  background: rgb(8 19 27 / 74%);
+  color: #7e8581;
+}
+:root[data-theme='cosmic-campfire'] .cosmic-backdrop-choice[aria-checked='true'] {
+  border-color: rgb(239 169 98 / 35%);
+  background: linear-gradient(0deg, rgb(219 128 57 / 18%), transparent 78%);
+  color: #f2bd83;
+  box-shadow: inset 0 -2px #dc8843, inset 0 -17px 20px -19px rgb(244 153 75 / 88%);
+}
+:root[data-theme='cosmic-campfire'][data-cosmic-backdrop='hearth'] .hearth-scene {
+  display: block;
+  background: #010205;
+}
+:root[data-theme='cosmic-campfire'][data-cosmic-backdrop='hearth'] .theme-ambient {
+  background: linear-gradient(180deg, transparent 42%, rgb(0 0 0 / 16%) 68%, rgb(44 17 3 / 28%));
+}
+:root[data-theme='cosmic-campfire'][data-cosmic-backdrop='spaceflight'] .spaceflight-scene {
+  display: block;
+  background: #010205;
+}
+:root[data-theme='cosmic-campfire'] .theme-pattern { display: none; }
+:root[data-theme='cosmic-campfire'][data-cosmic-backdrop='spaceflight'] .theme-ambient {
+  background: linear-gradient(180deg, rgb(0 0 0 / 3%), rgb(0 0 0 / 38%) 72%, rgb(0 0 0 / 72%));
+}
+@media (max-width: 520px) {
+  :root[data-theme='cosmic-campfire'] .thread-branch {
+    margin-left: .9rem !important;
+    padding-left: 2rem !important;
+  }
+  :root[data-theme='cosmic-campfire'] .signal-thread-connector { top: -10px; left: -30px; width: 29px; height: 67px; }
+  :root[data-theme='cosmic-campfire'] .thread-path:has(+ .thread-path)::after { top: -8px; bottom: 0; left: -26px; }
+}
+@media (max-width: 959px) {
+  :root[data-theme='cosmic-campfire'] {
+    --theme-pattern: url('/themes/cosmic-campfire/observatory-mobile.webp');
+    --theme-pattern-opacity: .45;
+  }
+  :root[data-theme='cosmic-campfire'] .theme-pattern { background-position: center bottom; }
+  :root[data-theme='cosmic-campfire'] main :where(article, section[class*='border'], .comment-composer, .notes-panel) { backdrop-filter: blur(9px); }
+}
+@media (max-width: 430px) {
+  :root[data-theme='cosmic-campfire'] .theme-header > div > a > span:last-child { display: none !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[data-theme='cosmic-campfire'] .cosmic-orbit-glyph,
+  :root[data-theme='cosmic-campfire'] .theme-light,
+  :root[data-theme='cosmic-campfire'] .hearth-landscape,
+  :root[data-theme='cosmic-campfire'] .hearth-passing-planet,
+  :root[data-theme='cosmic-campfire'] .hearth-fire-glow,
+  :root[data-theme='cosmic-campfire'] .hearth-flame,
+  :root[data-theme='cosmic-campfire'] .hearth-smoke,
+  :root[data-theme='cosmic-campfire'] .hearth-ember,
+  :root[data-theme='cosmic-campfire'] .spaceflight-stars,
+  :root[data-theme='cosmic-campfire'] .spaceflight-planet,
+  :root[data-theme='cosmic-campfire'] .spaceflight-distant-moon,
+  :root[data-theme='cosmic-campfire'] .spaceflight-streak { animation: none !important; }
+}
+:root[data-theme='cosmic-campfire'][data-reduce-motion='true'] .cosmic-orbit-glyph,
+:root[data-theme='cosmic-campfire'][data-reduce-motion='true'] .theme-light,
+:root[data-theme='cosmic-campfire'][data-reduce-motion='true'] .hearth-landscape,
+:root[data-theme='cosmic-campfire'][data-reduce-motion='true'] .hearth-passing-planet,
+:root[data-theme='cosmic-campfire'][data-reduce-motion='true'] .hearth-fire-glow,
+:root[data-theme='cosmic-campfire'][data-reduce-motion='true'] .hearth-flame,
+:root[data-theme='cosmic-campfire'][data-reduce-motion='true'] .hearth-smoke,
+:root[data-theme='cosmic-campfire'][data-reduce-motion='true'] .hearth-ember,
+:root[data-theme='cosmic-campfire'][data-reduce-motion='true'] .spaceflight-stars,
+:root[data-theme='cosmic-campfire'][data-reduce-motion='true'] .spaceflight-planet,
+:root[data-theme='cosmic-campfire'][data-reduce-motion='true'] .spaceflight-distant-moon,
+:root[data-theme='cosmic-campfire'][data-reduce-motion='true'] .spaceflight-streak { animation: none !important; }
+@keyframes cosmic-orbit-breathe {
+  from { opacity: .38; transform: rotate(-18deg) scaleY(.44) scale(.98); }
+  to { opacity: .72; transform: rotate(-18deg) scaleY(.44) scale(1.02); }
+}
+@keyframes cosmic-ember-drift {
+  0%, 100% { opacity: .18; transform: translate3d(0, 10px, 0) scale(.8); }
+  45% { opacity: .72; transform: translate3d(var(--light-drift), -16px, 0) scale(1); }
+}
+.cosmic-signal-strip,
+.cosmic-mobile-signal,
+.cosmic-orbit-glyph { display: none; }
+.cosmic-sound-setting,
+.cosmic-backdrop-setting { border-radius: 3px !important; background: rgb(3 8 12 / 82%); }
+.cosmic-sound-icon { background: rgb(113 194 204 / 10%); color: #75c3cc; box-shadow: inset 0 0 0 1px rgb(113 194 204 / 16%); }
+.cosmic-sound-toggle { border-color: rgb(230 181 119 / 22%); background: rgb(11 26 36 / 90%); color: #8aa0a1; }
+.cosmic-sound-toggle[aria-checked='true'] { border-color: rgb(116 201 210 / 36%); background: rgb(54 117 126 / 25%); color: #a9e1e5; box-shadow: 0 0 14px rgb(116 201 210 / 10%); }
+.cosmic-volume-slider {
+  height: 20px;
+  margin: 0;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+.cosmic-volume-slider::-webkit-slider-runnable-track {
+  height: 3px;
+  border: 1px solid rgb(225 184 132 / 15%);
+  border-radius: 0;
+  background: linear-gradient(90deg, rgb(92 180 190 / 52%), rgb(224 145 75 / 42%));
+}
+.cosmic-volume-slider::-webkit-slider-thumb {
+  width: 12px;
+  height: 12px;
+  margin-top: -5px;
+  appearance: none;
+  border: 1px solid rgb(255 210 150 / 58%);
+  border-radius: 50%;
+  background: #d9813f;
+  box-shadow: 0 0 8px rgb(223 128 59 / 24%);
+}
+.cosmic-volume-slider::-moz-range-track {
+  height: 2px;
+  border: 1px solid rgb(225 184 132 / 15%);
+  border-radius: 0;
+  background: linear-gradient(90deg, rgb(92 180 190 / 52%), rgb(224 145 75 / 42%));
+}
+.cosmic-volume-slider::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border: 1px solid rgb(255 210 150 / 58%);
+  border-radius: 50%;
+  background: #d9813f;
+  box-shadow: 0 0 8px rgb(223 128 59 / 24%);
+}
+.cosmic-volume-slider:focus-visible { outline: 2px solid #76c8d1; outline-offset: 3px; }
+.cosmic-background-view,
+.cosmic-background-return {
+  border-color: rgb(229 182 122 / 27%);
+  border-radius: 50%;
+  background: rgb(3 10 15 / 76%);
+  color: #ddb27f;
+  box-shadow: 0 7px 24px rgb(0 0 0 / 48%), inset 0 0 0 1px rgb(119 197 205 / 7%);
+  backdrop-filter: blur(9px);
+  transition: border-color 120ms ease-out, color 120ms ease-out, box-shadow 120ms ease-out, transform 90ms ease-out;
+}
+.cosmic-background-view:hover,
+.cosmic-background-return:hover { border-color: rgb(241 177 104 / 55%); color: #ffe0b7; box-shadow: 0 0 18px rgb(226 139 66 / 18%), inset 0 -10px 17px -14px rgb(238 151 76 / 90%); }
+.cosmic-background-view:active,
+.cosmic-background-return:active { transform: scale(.96); }
+.cosmic-background-view:focus-visible,
+.cosmic-background-return:focus-visible { outline: 2px solid #76c8d1; outline-offset: 3px; }
+:root[data-cosmic-background-only='true'] {
+  overflow: hidden;
+  scrollbar-gutter: auto;
+}
+:root[data-cosmic-background-only='true'] body { overflow: hidden; }
+:root[data-cosmic-background-only='true'] .cosmic-background-only {
+  width: 100vw;
+  height: 100dvh;
+}
+.hearth-scene { display: none; }
+.hearth-landscape {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background-image: url('/themes/cosmic-campfire/hearth-desktop-v1.webp');
+  background-position: center calc(100% - 42px);
+  background-repeat: no-repeat;
+  background-size: cover;
+  opacity: .8;
+  filter: saturate(.82) contrast(1.08);
+  animation: hearth-breathe 18s ease-in-out infinite alternate;
+}
+.hearth-passing-planet {
+  position: absolute;
+  z-index: 1;
+  display: block;
+  left: 0;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: contain;
+  opacity: .52;
+  will-change: transform;
+}
+.hearth-passing-planet-a {
+  top: 12%;
+  width: clamp(60px, 8vmax, 128px);
+  aspect-ratio: 1.16;
+  background-image: url('/themes/cosmic-campfire/spaceflight-giant-v3.webp');
+  filter: blur(.7px) brightness(.62) saturate(.78) drop-shadow(-4px -4px 10px rgb(106 201 166 / 11%));
+  animation: hearth-planet-a 168s linear -72s infinite;
+}
+.hearth-fire-glow {
+  position: absolute;
+  right: 50%;
+  bottom: 0;
+  z-index: 2;
+  width: min(74vw, 960px);
+  height: 48vh;
+  background: radial-gradient(ellipse at 50% 78%, rgb(236 115 32 / 35%), rgb(174 62 13 / 13%) 35%, transparent 68%);
+  filter: blur(10px);
+  opacity: .78;
+  transform: translateX(50%);
+  animation: hearth-glow 2.8s ease-in-out infinite alternate;
+}
+.hearth-fire {
+  position: absolute;
+  right: 50%;
+  bottom: max(6.2vh, 62px);
+  z-index: 3;
+  width: 112px;
+  height: 126px;
+  opacity: .9;
+  transform: translateX(50%);
+}
+.hearth-log {
+  position: absolute;
+  right: 50%;
+  bottom: 4px;
+  width: 84px;
+  height: 13px;
+  border: 1px solid rgb(222 137 72 / 24%);
+  border-radius: 3px;
+  background: linear-gradient(180deg, #4c2718, #1b100d 70%);
+  box-shadow: 0 5px 11px rgb(0 0 0 / 68%), inset 0 2px rgb(246 151 69 / 11%);
+}
+.hearth-log-a { transform: translateX(50%) rotate(17deg); }
+.hearth-log-b { transform: translateX(50%) rotate(-16deg); }
+.hearth-flame {
+  position: absolute;
+  right: 50%;
+  bottom: 13px;
+  display: block;
+  transform-origin: 50% 100%;
+  clip-path: polygon(50% 0, 70% 25%, 88% 47%, 82% 76%, 63% 100%, 33% 96%, 13% 72%, 19% 44%, 36% 27%);
+}
+.hearth-flame-back {
+  width: 64px;
+  height: 88px;
+  background: linear-gradient(180deg, rgb(255 217 116 / 5%), #ef6d23 52%, #8c250d 100%);
+  filter: blur(2px);
+  opacity: .8;
+  animation: hearth-flame-back 1.16s cubic-bezier(.45, 0, .55, 1) infinite alternate;
+}
+.hearth-flame-main {
+  width: 44px;
+  height: 72px;
+  background: linear-gradient(180deg, #fff0a1, #ffad3f 38%, #ed5d1c 78%, #9f260e);
+  box-shadow: 0 0 22px rgb(243 97 20 / 48%);
+  animation: hearth-flame-main .83s cubic-bezier(.45, 0, .55, 1) infinite alternate;
+}
+.hearth-flame-front {
+  width: 24px;
+  height: 49px;
+  background: linear-gradient(180deg, #fffbd0, #ffd86a 45%, #ff8027 100%);
+  filter: blur(.4px);
+  animation: hearth-flame-front .67s cubic-bezier(.45, 0, .55, 1) infinite alternate-reverse;
+}
+.hearth-smoke {
+  position: absolute;
+  right: 50%;
+  bottom: 84px;
+  width: 42px;
+  height: 88px;
+  background: radial-gradient(ellipse at 55% 78%, rgb(186 188 178 / 11%), transparent 58%);
+  filter: blur(7px);
+  transform: translateX(50%);
+  animation: hearth-smoke 6.4s ease-in-out infinite;
+}
+.hearth-ember {
+  position: absolute;
+  right: calc(50% + var(--ember-x));
+  bottom: 65px;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: #ffc469;
+  box-shadow: 0 0 7px rgb(255 119 30 / 88%);
+  opacity: 0;
+  animation: hearth-ember var(--ember-duration) ease-out var(--ember-delay) infinite;
+}
+.hearth-vignette {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  background: radial-gradient(ellipse at 50% 76%, transparent 0 25%, rgb(0 0 0 / 10%) 59%, rgb(0 0 0 / 48%) 100%), linear-gradient(180deg, rgb(0 0 0 / 4%), transparent 54%, rgb(0 0 0 / 15%));
+}
+.spaceflight-scene { display: none; }
+.spaceflight-stars {
+  position: absolute;
+  inset: -14%;
+  background-repeat: repeat;
+  transform-origin: 48% 44%;
+}
+.spaceflight-stars-far {
+  background-image:
+    radial-gradient(circle, rgb(242 239 213 / 82%) 0 1px, transparent 1.4px),
+    radial-gradient(circle, rgb(127 197 205 / 62%) 0 .8px, transparent 1.2px),
+    radial-gradient(circle, rgb(196 181 227 / 48%) 0 .7px, transparent 1.1px);
+  background-position: 7px 11px, 59px 91px, 117px 37px;
+  background-size: 137px 149px, 191px 179px, 227px 211px;
+  opacity: .46;
+  animation: spaceflight-far-drift 170s linear infinite;
+}
+.spaceflight-stars-near {
+  background-image:
+    radial-gradient(ellipse, rgb(255 246 217 / 82%) 0 1px, transparent 1.7px),
+    radial-gradient(ellipse, rgb(126 210 216 / 56%) 0 1.2px, transparent 1.8px);
+  background-position: 31px 23px, 103px 79px;
+  background-size: 239px 263px, 317px 293px;
+  opacity: .54;
+  animation: spaceflight-near-drift 92s linear infinite;
+}
+.spaceflight-planet {
+  position: absolute;
+  display: block;
+  transform-origin: center;
+  will-change: transform;
+}
+.spaceflight-drifting-asteroid {
+  top: 19%;
+  left: 0;
+  z-index: 1;
+  width: clamp(34px, 4.8vmax, 74px);
+  aspect-ratio: 1;
+  background: url('/themes/cosmic-campfire/spaceflight-rocky-v1.webp') center / contain no-repeat;
+  opacity: 1;
+  filter: blur(1.7px) brightness(.34) saturate(.52) contrast(.82) drop-shadow(-2px -2px 6px rgb(126 196 211 / 7%));
+  animation: spaceflight-drifting-asteroid-pass 220s linear -116s infinite;
+}
+.spaceflight-drifting-asteroid::after {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 26% 21%, transparent 0 8%, rgb(1 2 5 / 18%) 24%, rgb(1 2 5 / 78%) 59%, #010205 84%);
+  content: '';
+  -webkit-mask: url('/themes/cosmic-campfire/spaceflight-rocky-v1.webp') center / contain no-repeat;
+  mask: url('/themes/cosmic-campfire/spaceflight-rocky-v1.webp') center / contain no-repeat;
+}
+.spaceflight-ocean-giant {
+  --spaceflight-giant-exit: calc(-45vw - 110%);
+  top: -7vmax;
+  left: 0;
+  z-index: 3;
+  width: min(66vmax, 920px);
+  aspect-ratio: 1;
+  background: url('/themes/cosmic-campfire/spaceflight-giant-v3.webp') center / contain no-repeat;
+  opacity: 1;
+  filter: blur(1.08px) brightness(.82) saturate(1.18) contrast(.98) drop-shadow(-1.1vmax -.8vmax 2.2vmax rgb(79 205 198 / 13%));
+  animation: spaceflight-giant-pass 220s linear -74s infinite;
+}
+.spaceflight-ocean-giant::before {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 19% 14%, transparent 0 9%, rgb(1 2 5 / 12%) 21%, rgb(1 2 5 / 72%) 47%, rgb(1 2 5 / 96%) 66%, #010205 80%);
+  content: '';
+  -webkit-mask: url('/themes/cosmic-campfire/spaceflight-giant-v3.webp') center / contain no-repeat;
+  mask: url('/themes/cosmic-campfire/spaceflight-giant-v3.webp') center / contain no-repeat;
+}
+.spaceflight-ocean-giant::after {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse at 82% 28%, rgb(1 2 5 / 88%) 0 15%, transparent 42%),
+    radial-gradient(ellipse at 43% 91%, rgb(1 2 5 / 92%) 0 18%, transparent 45%),
+    radial-gradient(ellipse at 27% 20%, rgb(188 229 215 / 11%) 0 4%, transparent 23%);
+  content: '';
+  filter: blur(2.6vmax);
+  -webkit-mask: url('/themes/cosmic-campfire/spaceflight-giant-v3.webp') center / contain no-repeat;
+  mask: url('/themes/cosmic-campfire/spaceflight-giant-v3.webp') center / contain no-repeat;
+}
+.spaceflight-ember-world {
+  --spaceflight-brittle-exit: calc(-52vw - 125%);
+  top: 58%;
+  left: 0;
+  z-index: 2;
+  width: clamp(104px, 18vmax, 260px);
+  aspect-ratio: 1;
+  background: url('/themes/cosmic-campfire/spaceflight-ringed-body-v3.webp') center / contain no-repeat;
+  opacity: 1;
+  filter: blur(1.16px) brightness(.58) saturate(.9) contrast(.92) drop-shadow(-.55vmax -.4vmax 1vmax rgb(139 112 219 / 11%));
+  animation: spaceflight-brittle-pass 178s linear -104s infinite;
+}
+.spaceflight-ember-world::after {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse at 22% 16%, transparent 0 11%, rgb(1 2 5 / 16%) 26%, rgb(1 2 5 / 76%) 49%, rgb(1 2 5 / 97%) 68%, #010205 82%),
+    radial-gradient(circle at 55% 58%, transparent 0 9%, rgb(37 19 66 / 22%) 15%, transparent 26%);
+  content: '';
+  filter: blur(.9px);
+  -webkit-mask: url('/themes/cosmic-campfire/spaceflight-ringed-body-v3.webp') center / contain no-repeat;
+  mask: url('/themes/cosmic-campfire/spaceflight-ringed-body-v3.webp') center / contain no-repeat;
+}
+.spaceflight-copper-world {
+  top: 72%;
+  left: 0;
+  z-index: 4;
+  width: clamp(68px, 11vmax, 170px);
+  aspect-ratio: 1;
+  background: url('/themes/cosmic-campfire/spaceflight-ringed-body-v3.webp') center / contain no-repeat;
+  opacity: 1;
+  filter: blur(.7px) brightness(.78) saturate(1.2) contrast(1.02) drop-shadow(-.45vmax -.35vmax 1vmax rgb(255 151 62 / 14%));
+  animation: spaceflight-twins-pass 118s linear -72s infinite;
+}
+.spaceflight-copper-world::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, transparent 0 27%, rgb(1 2 5 / 12%) 45%, rgb(1 2 5 / 74%) 72%, #010205 100%);
+  content: '';
+  filter: blur(.65px);
+  -webkit-mask: url('/themes/cosmic-campfire/spaceflight-ringed-body-v3.webp') center / contain no-repeat;
+  mask: url('/themes/cosmic-campfire/spaceflight-ringed-body-v3.webp') center / contain no-repeat;
+}
+.spaceflight-distant-moon {
+  position: absolute;
+  top: 42%;
+  left: 0;
+  z-index: 5;
+  width: clamp(20px, 3vmax, 46px);
+  aspect-ratio: 1;
+  background: url('/themes/cosmic-campfire/spaceflight-rocky-v1.webp') center / contain no-repeat;
+  opacity: 1;
+  filter: blur(.52px) brightness(.6) saturate(.62) contrast(.9) drop-shadow(-3px -3px 7px rgb(136 210 213 / 11%));
+  animation: spaceflight-quantum-pass 86s linear -25s infinite;
+}
+.spaceflight-distant-moon::after {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 26% 21%, transparent 0 8%, rgb(1 2 5 / 22%) 24%, rgb(1 2 5 / 82%) 58%, #010205 82%);
+  content: '';
+  filter: blur(.45px);
+  -webkit-mask: url('/themes/cosmic-campfire/spaceflight-rocky-v1.webp') center / contain no-repeat;
+  mask: url('/themes/cosmic-campfire/spaceflight-rocky-v1.webp') center / contain no-repeat;
+}
+.spaceflight-streak {
+  position: absolute;
+  width: clamp(26px, 4vw, 70px);
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgb(225 236 219 / 42%), transparent);
+  opacity: 0;
+  transform: rotate(43deg);
+  animation: spaceflight-streak 8s ease-in-out infinite;
+}
+.spaceflight-streak-a { top: 26%; left: 21%; animation-delay: -1s; }
+.spaceflight-streak-b { top: 67%; left: 67%; animation-delay: -4.6s; }
+.spaceflight-streak-c { top: 81%; left: 39%; animation-delay: -6.8s; }
+.spaceflight-vignette {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse at 50% 42%, transparent 24%, rgb(0 0 0 / 28%) 75%, rgb(0 0 0 / 68%)),
+    linear-gradient(180deg, rgb(0 0 0 / 8%), transparent 39%, rgb(0 0 0 / 39%));
+}
+@keyframes hearth-breathe {
+  from { opacity: .72; transform: scale(1.002); }
+  to { opacity: .84; transform: scale(1.012); }
+}
+@keyframes hearth-planet-a {
+  0%, 16% { transform: translate3d(-24vw, 0, 0); }
+  76%, 100% { transform: translate3d(112vw, 0, 0); }
+}
+@keyframes hearth-glow {
+  0% { opacity: .62; transform: translateX(50%) scaleX(.94) scaleY(.92); }
+  42% { opacity: .86; }
+  100% { opacity: .72; transform: translateX(50%) scaleX(1.05) scaleY(1.03); }
+}
+@keyframes hearth-flame-back {
+  from { transform: translateX(50%) rotate(-5deg) scale(.92, .88); }
+  to { transform: translateX(50%) rotate(5deg) scale(1.08, 1.07); }
+}
+@keyframes hearth-flame-main {
+  from { transform: translateX(50%) rotate(3deg) scale(.94, 1.02); }
+  to { transform: translateX(50%) rotate(-4deg) scale(1.05, .91); }
+}
+@keyframes hearth-flame-front {
+  from { transform: translateX(50%) rotate(-4deg) scale(.92, .95); }
+  to { transform: translateX(50%) rotate(5deg) scale(1.06, 1.08); }
+}
+@keyframes hearth-smoke {
+  from { opacity: 0; transform: translate3d(50%, 12px, 0) scale(.7); }
+  34% { opacity: .38; }
+  to { opacity: 0; transform: translate3d(76%, -58px, 0) scale(1.35); }
+}
+@keyframes hearth-ember {
+  0%, 14% { opacity: 0; transform: translate3d(0, 0, 0) scale(.5); }
+  24% { opacity: .9; }
+  76% { opacity: .32; }
+  100% { opacity: 0; transform: translate3d(var(--ember-drift), -96px, 0) scale(.15); }
+}
+@keyframes spaceflight-far-drift {
+  from { transform: translate3d(2%, -1%, 0) scale(1.03); }
+  to { transform: translate3d(-5%, 1%, 0) scale(1.03); }
+}
+@keyframes spaceflight-near-drift {
+  from { transform: translate3d(5%, -2%, 0) scale(1.08); }
+  to { transform: translate3d(-9%, 2%, 0) scale(1.08); }
+}
+@keyframes spaceflight-drifting-asteroid-pass {
+  0%, 18% { transform: translate3d(125vw, 0, 0); }
+  74%, 100% { transform: translate3d(-32vw, 0, 0); }
+}
+@keyframes spaceflight-giant-pass {
+  0%, 18% { transform: translate3d(130vw, 0, 0); }
+  73%, 100% { transform: translate3d(var(--spaceflight-giant-exit), 0, 0); }
+}
+@keyframes spaceflight-brittle-pass {
+  0%, 19% { transform: translate3d(124vw, 0, 0); }
+  74%, 100% { transform: translate3d(var(--spaceflight-brittle-exit), 0, 0); }
+}
+@keyframes spaceflight-twins-pass {
+  0%, 17% { transform: translate3d(122vw, 0, 0); }
+  73%, 100% { transform: translate3d(-38vw, 0, 0); }
+}
+@keyframes spaceflight-quantum-pass {
+  0%, 16% { transform: translate3d(116vw, 0, 0); }
+  72%, 100% { transform: translate3d(-24vw, 0, 0); }
+}
+@keyframes spaceflight-streak {
+  0%, 78%, 100% { opacity: 0; transform: translate3d(-18px, -18px, 0) rotate(43deg) scaleX(.5); }
+  84% { opacity: .55; }
+  94% { opacity: 0; transform: translate3d(42px, 42px, 0) rotate(43deg) scaleX(1.35); }
+}
+

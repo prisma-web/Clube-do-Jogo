@@ -1,0 +1,313 @@
+/* Base de elementos, utilitários de material e movimento. Tokens em tokens.css. */
+
+@layer base {
+  * {
+    box-sizing: border-box;
+  }
+  html {
+    min-width: 280px;
+    overflow-x: clip;
+    background: var(--bg);
+    color: var(--label);
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  /* Barras de rolagem clássicas (desktop) mantêm o espaço: trocar de aba entre telas curtas e longas nunca muda a
+     largura do conteúdo. Com scroll travado por um Radix, o gutter já existe: nada de margem extra. */
+  html {
+    scrollbar-gutter: stable;
+  }
+  body[data-scroll-locked] {
+    margin-right: 0 !important;
+  }
+  body {
+    min-width: 280px;
+    min-height: 100dvh;
+    overflow-x: clip;
+    background: var(--bg);
+    color: var(--label);
+    font-family: var(--font-body);
+    font-size: var(--text-body);
+    line-height: var(--text-body--line-height);
+    letter-spacing: var(--text-body--letter-spacing);
+    overscroll-behavior-x: none;
+  }
+  /* Toque: tipografia ≈ iOS e alvos ≥ 44 pt. */
+  @media (pointer: coarse) {
+    html {
+      font-size: 17px;
+    }
+  }
+  input,
+  textarea,
+  button,
+  select {
+    font: inherit;
+    letter-spacing: inherit;
+    color: inherit;
+  }
+  button,
+  [role="button"] {
+    white-space: nowrap;
+  }
+  :where(
+      button:not(:disabled),
+      a[href],
+      summary,
+      select:not(:disabled),
+      [role="button"],
+      [role="tab"],
+      [role="switch"],
+      [role="option"],
+      [role="menuitem"],
+      [role="menuitemradio"],
+      [role="menuitemcheckbox"]
+    ) {
+    cursor: pointer;
+  }
+  :where(button:disabled, select:disabled, [aria-disabled="true"], [data-disabled]) {
+    cursor: default;
+  }
+  :where(button, a, input, textarea, select) {
+    touch-action: manipulation;
+  }
+  img,
+  video,
+  iframe {
+    max-width: 100%;
+  }
+  ::selection {
+    background: var(--accent-soft);
+  }
+  :focus-visible {
+    outline: 2px solid color-mix(in srgb, var(--accent) 75%, transparent);
+    outline-offset: 2px;
+  }
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--fill) transparent;
+  }
+}
+
+/* Feedback de pressão: só no toque o controle encolhe (o mouse só muda o realce). O realce só aparece com o dedo
+   parado (como as células do iOS), então um toque rápido nunca pisca. */
+@media (pointer: coarse) {
+  :where(button:not(:disabled), a[href], [role="button"]:not([aria-disabled="true"])):active {
+    transform: scale(0.97);
+  }
+}
+:active {
+  transition-delay: 100ms;
+}
+
+@layer utilities {
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+  .font-display {
+    letter-spacing: var(--display-tracking);
+  }
+  /* Vidro: só para a camada de navegação/controles que flutua sobre o conteúdo. */
+  .glass {
+    background: var(--glass-bg);
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+    box-shadow: var(--glass-highlight), var(--glass-shadow);
+    border: 0.5px solid var(--glass-edge);
+  }
+  .glass-strong {
+    background: var(--glass-bg-strong);
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+    box-shadow: var(--glass-highlight), var(--glass-shadow-lg);
+    border: 0.5px solid var(--glass-edge);
+  }
+  /* Conteúdo: cartões opacos (inset grouped). */
+  .card {
+    background: var(--bg-2);
+    box-shadow: var(--card-shadow);
+    border-radius: var(--r-card);
+  }
+  .hairline-b {
+    box-shadow: inset 0 -0.5px 0 var(--separator);
+  }
+  .hairline-t {
+    box-shadow: inset 0 0.5px 0 var(--separator);
+  }
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .line-clamp-2 {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+  /* Toque: amplia a área de controles compactos para ≥ 44 pt sem mudar a aparência. */
+  @media (pointer: coarse) {
+    .hit:not(.absolute):not(.fixed):not(.sticky) {
+      position: relative;
+    }
+    .hit::after {
+      content: "";
+      position: absolute;
+      inset: -8px;
+    }
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .glass,
+  .glass-strong {
+    background: var(--bg-raised);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* ───── Movimento (docs/design-system.md › Movimento) ─────
+   Apresentar com molas suaves; dispensar mais rápido e sem bounce. Reduce Motion: tudo vira dissolve. */
+@keyframes ui-fade-in {
+  from { opacity: 0; }
+}
+@keyframes ui-fade-out {
+  to { opacity: 0; }
+}
+@keyframes ui-pop-in {
+  from { transform: scale(var(--pop-from, 0.97)); }
+}
+@keyframes ui-pop-out {
+  to { opacity: 0; transform: scale(var(--pop-to, 0.98)); }
+}
+@keyframes ui-sheet-in {
+  from { transform: translateY(100%); }
+}
+@keyframes ui-sheet-out {
+  to { transform: translateY(100%); }
+}
+@keyframes ui-dialog-in {
+  from { opacity: 0; transform: scale(0.94); }
+}
+@keyframes ui-dialog-out {
+  to { opacity: 0; transform: scale(0.97); }
+}
+@keyframes ui-alert-in {
+  from { opacity: 0; transform: scale(1.1); }
+}
+@keyframes ui-toast-in {
+  from { opacity: 0; transform: translateY(16px) scale(0.92); }
+}
+@keyframes ui-toast-out {
+  to { opacity: 0; transform: translateY(8px) scale(0.96); }
+}
+@keyframes ui-push-in {
+  from { transform: translateX(100%); }
+}
+@keyframes ui-shimmer {
+  to { background-position: -200% 0; }
+}
+
+.ui-pop {
+  transform-origin: var(--radix-popover-content-transform-origin, var(--radix-dropdown-menu-content-transform-origin, top));
+}
+.ui-pop[data-state="open"] {
+  animation: ui-fade-in 120ms ease-out, ui-pop-in var(--spring-quick-dur) var(--spring-quick);
+}
+.ui-pop[data-state="closed"] {
+  animation: ui-pop-out 150ms ease-out forwards;
+}
+@media (pointer: coarse) {
+  .ui-pop {
+    --pop-from: 0.6;
+    --pop-to: 0.8;
+  }
+  .ui-pop[data-state="open"] {
+    animation: ui-fade-in 140ms ease-out, ui-pop-in var(--spring-snappy-dur) var(--spring-snappy);
+  }
+  .ui-pop[data-state="closed"] {
+    animation: ui-pop-out 220ms var(--spring-fast) forwards;
+  }
+}
+.ui-scrim[data-state="open"] {
+  animation: ui-fade-in 300ms ease-out;
+}
+.ui-scrim[data-state="closed"] {
+  animation: ui-fade-out 220ms ease-out forwards;
+}
+.ui-sheet[data-state="open"] {
+  animation: ui-sheet-in var(--spring-smooth-dur) var(--spring-smooth);
+}
+.ui-sheet[data-state="closed"] {
+  animation: ui-sheet-out 320ms var(--spring-fast) forwards;
+}
+@media (min-width: 640px) {
+  .ui-sheet[data-state="open"] {
+    animation: ui-fade-in 200ms ease-out, ui-dialog-in var(--spring-smooth-dur) var(--spring-smooth);
+  }
+  .ui-sheet[data-state="closed"] {
+    animation: ui-dialog-out 180ms ease-out forwards;
+  }
+}
+.ui-alert[data-state="open"] {
+  animation: ui-fade-in 160ms ease-out, ui-alert-in var(--spring-snappy-dur) var(--spring-snappy);
+}
+.ui-alert[data-state="closed"] {
+  animation: ui-fade-out 150ms ease-out forwards;
+}
+.ui-toast[data-state="open"] {
+  animation: ui-toast-in var(--spring-bouncy-dur) var(--spring-bouncy);
+}
+.ui-toast[data-state="closed"] {
+  animation: ui-toast-out 220ms var(--spring-fast) forwards;
+}
+/* Push lateral (navegação em profundidade, só no celular). */
+@media (max-width: 899px) {
+  .ui-push {
+    animation: ui-push-in 420ms var(--spring-smooth);
+  }
+}
+
+/* Movimento reduzido (sistema ou preferência do app em <html data-reduce-motion>): dissolve no lugar de slide/zoom. */
+@media (prefers-reduced-motion: reduce) {
+  .ui-pop[data-state="open"],
+  .ui-sheet[data-state="open"],
+  .ui-alert[data-state="open"],
+  .ui-toast[data-state="open"] {
+    animation: ui-fade-in 200ms ease-out;
+  }
+  .ui-pop[data-state="closed"],
+  .ui-sheet[data-state="closed"],
+  .ui-alert[data-state="closed"],
+  .ui-toast[data-state="closed"] {
+    animation: ui-fade-out 150ms ease-out forwards;
+  }
+  .ui-push {
+    animation: ui-fade-in 200ms ease-out;
+  }
+}
+:root[data-reduce-motion="true"] :is(.ui-pop, .ui-sheet, .ui-alert, .ui-toast)[data-state="open"],
+:root[data-reduce-motion="true"] .ui-push {
+  animation: ui-fade-in 200ms ease-out;
+}
+:root[data-reduce-motion="true"] :is(.ui-pop, .ui-sheet, .ui-alert, .ui-toast)[data-state="closed"] {
+  animation: ui-fade-out 150ms ease-out forwards;
+}
+
+/* Skeleton: pulso lento de opacidade (só compositor). Parado com movimento reduzido. */
+@keyframes ui-skeleton-pulse {
+  50% { opacity: 0.55; }
+}
+.ui-skeleton {
+  animation: ui-skeleton-pulse 1.6s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ui-skeleton { animation: none; }
+}
+:root[data-reduce-motion="true"] .ui-skeleton {
+  animation: none;
+}
