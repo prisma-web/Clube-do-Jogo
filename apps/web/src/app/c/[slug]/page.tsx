@@ -10,7 +10,7 @@ import { CycleActions, CycleHero } from "@/components/club/cycle-hero";
 import { useThread } from "@/components/conversation/use-thread";
 import { MeetingCreateSheet } from "@/components/meetings/meeting-sheets";
 import { useMeetings } from "@/components/meetings/use-meetings";
-import { ProgressList, progressSummary, useClassProgress, type ClassProgressRow } from "@/components/progress-list";
+import { ProgressList, ProgressSummaryLine, useClassProgress, type ClassProgressRow } from "@/components/progress-list";
 import { ButtonLink } from "@/components/ui/button";
 import { ListRow, ListSection } from "@/components/ui/list";
 import { useToast } from "@/components/ui/toast";
@@ -74,7 +74,6 @@ export default function ClubPage() {
       ? progress.data.map((row) => (row.user_id === user?.id ? { ...row, status: mine } : row))
       : progress.data;
   const pastCycles = cycles.filter((cycle) => cycle.status === "closed").length;
-  const summary = rows ? progressSummary(rows) : null;
 
   return (
     <div className="mx-auto w-full max-w-5xl space-y-6">
@@ -140,9 +139,9 @@ export default function ClubPage() {
               label="Progresso da turma"
               className="order-4 min-h-[12rem] min-[900px]:order-none"
             >
-              {summary && <p className="-mt-1 px-4 pb-2 text-subhead text-label-2">{summary}</p>}
+              <ProgressSummaryLine rows={rows} />
               <div className="pb-1">
-                <ProgressList gameId={game.id} />
+                <ProgressList gameId={game.id} expected={members.data?.length} />
               </div>
             </ClubCard>
           )}

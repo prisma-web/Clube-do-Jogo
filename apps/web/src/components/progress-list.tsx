@@ -128,11 +128,20 @@ export function progressSummary(rows: readonly ClassProgressRow[]) {
     .join(" · ");
 }
 
+/** The one-line count above the list; its line is kept while the class loads. */
+export function ProgressSummaryLine({ rows }: { rows: readonly ClassProgressRow[] | undefined }) {
+  return (
+    <p className="-mt-1 min-h-[1lh] px-4 pb-2 text-subhead text-label-2">
+      {rows ? progressSummary(rows) || "Ninguém começou ainda" : "\u00a0"}
+    </p>
+  );
+}
+
 function ProgressRows({ count }: { count: number }) {
   return (
     <div className="divide-y divide-separator" aria-hidden>
       {Array.from({ length: count }).map((_, index) => (
-        <div key={index} className="flex h-[3.25rem] items-center gap-3 px-4">
+        <div key={index} className="flex h-[calc(3.25rem+1px)] items-center gap-3 px-4">
           <Skeleton className="size-9 rounded-full" />
           <Skeleton className="h-4 w-2/5" />
         </div>
@@ -142,7 +151,16 @@ function ProgressRows({ count }: { count: number }) {
 }
 
 /** Each member with the status and rating their diary gives the cycle's game. Rows of a card. */
-export function ProgressList({ gameId, snapshotMonth }: { gameId: string; snapshotMonth?: string }) {
+export function ProgressList({
+  gameId,
+  snapshotMonth,
+  expected = 3,
+}: {
+  gameId: string;
+  snapshotMonth?: string;
+  /** Rows to reserve while loading (the club's member count, when known), so nothing below moves. */
+  expected?: number;
+}) {
   const { user } = useApp();
   const query = useClassProgress(gameId, snapshotMonth);
   if (query.status === "error" && !query.data)
@@ -154,7 +172,8 @@ export function ProgressList({ gameId, snapshotMonth }: { gameId: string; snapsh
         </Button>
       </div>
     );
-  if (!query.data) return <DelayedSkeleton loading fallback={<ProgressRows count={3} />} />;
+  if (!query.data)
+    return <DelayedSkeleton loading fallback={<ProgressRows count={Math.min(Math.max(expected, 1), 12)} />} />;
   if (!query.data.length)
     return <p className="px-4 pb-4 text-subhead text-label-2">Ninguém registrou este jogo no ciclo.</p>;
   return (
