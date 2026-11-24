@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { CalendarDays, History, Settings2, UserPlus, UsersRound } from "lucide-react";
 import { useApp } from "@/components/app-provider";
 import { useClub } from "@/components/club-provider";
+import { ClubMark } from "@/components/club/club-mark";
 import { ClubCard, ConversationCard, NextMeetingCard, VotingCard } from "@/components/club/club-cards";
 import { CycleActions, CycleHero } from "@/components/club/cycle-hero";
 import { useThread } from "@/components/conversation/use-thread";
@@ -79,9 +80,12 @@ export default function ClubPage() {
     <div className="mx-auto w-full max-w-5xl space-y-6">
       <h1 className="sr-only min-[900px]:hidden">{club!.name}</h1>
       <header className="hidden items-end justify-between gap-3 min-[900px]:flex">
-        <div className="min-w-0">
-          <h1 className="font-display truncate text-large-title text-label">{club!.name}</h1>
-          <p className="mt-1 text-subhead text-label-2">{roleLabel[club!.role]}</p>
+        <div className="flex min-w-0 items-center gap-3.5">
+          <ClubMark club={club!} className="size-14 text-title3" />
+          <div className="min-w-0">
+            <h1 className="font-display truncate text-large-title text-label">{club!.name}</h1>
+            <p className="mt-1 text-subhead text-label-2">{roleLabel[club!.role]}</p>
+          </div>
         </div>
         <ButtonLink href={`${base}/convites`} variant="tinted" size="sm">
           <UserPlus aria-hidden />
