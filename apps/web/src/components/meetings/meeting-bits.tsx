@@ -129,7 +129,7 @@ export function RsvpButtons({
   className?: string;
 }) {
   return (
-    <div role="group" aria-label="Sua presença" className={cn("grid grid-cols-3 gap-2", className)}>
+    <div role="group" aria-label="Sua presença" className={cn("flex gap-2", className)}>
       {(["going", "maybe", "not_going"] as const).map((status) => {
         const selected = value === status;
         const Icon = RSVP_ICON[status];
@@ -142,7 +142,7 @@ export function RsvpButtons({
             onClick={() => onChange(status)}
             style={{ "--tone": TONES[RSVP_TONE[status]] } as React.CSSProperties}
             className={cn(
-              "inline-flex min-w-0 items-center justify-center gap-1.5 rounded-full px-2 font-medium transition-[background-color,color,transform] duration-150 press:scale-[0.96] disabled:pointer-events-none disabled:opacity-40 [&_svg]:size-4 [&_svg]:shrink-0",
+              "inline-flex min-w-0 flex-auto items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2.5 font-medium transition-[background-color,color,transform] duration-150 press:scale-[0.96] disabled:pointer-events-none disabled:opacity-40 [&_svg]:size-4 [&_svg]:shrink-0",
               size === "sm" ? "h-11 text-subhead" : "h-12 text-body",
               selected
                 ? "bg-[color-mix(in_srgb,var(--tone)_24%,transparent)] font-semibold text-[color-mix(in_srgb,var(--tone)_52%,var(--label))] shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--tone)_60%,transparent)]"
@@ -150,7 +150,7 @@ export function RsvpButtons({
             )}
           >
             <Icon aria-hidden strokeWidth={2.4} />
-            <span className="truncate">{RSVP_LABELS[status]}</span>
+            {RSVP_LABELS[status]}
           </button>
         );
       })}

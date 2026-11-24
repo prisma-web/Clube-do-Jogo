@@ -146,11 +146,11 @@ export const MessageBubble = memo(function MessageBubble({
               </button>
             )}
             {deleted ? (
-              <p className="text-callout italic text-label-3">Mensagem apagada</p>
+              <p className="text-callout italic text-label-2">Mensagem apagada</p>
             ) : (
               <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">
                 <Body message={message} myId={myId} />
-                {message.edited_at && <span className="ml-1.5 text-caption text-label-3">editada</span>}
+                {message.edited_at && <span className="ml-1.5 text-caption text-label-2">editada</span>}
               </p>
             )}
           </div>
@@ -245,7 +245,7 @@ export const MessageBubble = memo(function MessageBubble({
         </div>
       )}
       {last && mine && (
-        <p className="mt-1 px-1 text-caption tabular text-label-3">
+        <p className="mt-1 px-1 text-caption tabular text-label-2">
           {pending ? "Enviando…" : <time dateTime={message.created_at}>{time}</time>}
         </p>
       )}

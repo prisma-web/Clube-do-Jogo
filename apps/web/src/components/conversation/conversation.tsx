@@ -117,7 +117,7 @@ export function ThreadMenu({
             {option.label}
           </MenuItem>
         ))}
-        <p className="px-3 pb-2 pt-1 text-caption text-label-3">
+        <p className="px-3 pb-2 pt-1 text-caption text-label-2">
           {custom ? `Padrão do clube: ${LEVEL_LABELS[clubDefault]}.` : "Você está usando o padrão do clube."}
         </p>
       </MenuContent>

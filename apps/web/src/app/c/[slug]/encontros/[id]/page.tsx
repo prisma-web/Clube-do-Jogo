@@ -386,7 +386,7 @@ function MeetingContent({ detail, query }: { detail: ClubMeetingDetail; query: R
                   <Button block onClick={() => setDecideOpen(true)}>
                     Decidir data e lugar
                   </Button>
-                  <p className="px-4 text-center text-footnote text-label-3">
+                  <p className="px-4 text-center text-footnote text-label-2">
                     O encontro fica marcado e todo o clube é avisado.
                   </p>
                 </div>
@@ -681,7 +681,7 @@ function Attendance({ detail, myId }: { detail: ClubMeetingDetail; myId: string 
           {rsvp ? (
             <RsvpPill status={rsvp.status} />
           ) : (
-            <span className="shrink-0 text-subhead text-label-3">Sem resposta</span>
+            <span className="shrink-0 text-subhead text-label-2">Sem resposta</span>
           )}
         </li>
       ))}

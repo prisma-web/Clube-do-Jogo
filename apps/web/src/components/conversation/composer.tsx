@@ -402,7 +402,7 @@ export function Composer({
           </IconButton>
         </div>
         {text.length > MESSAGE_MAX_LENGTH - 400 && (
-          <p className={cn("px-3 pb-1 text-caption tabular", tooLong ? "text-sys-red" : "text-label-3")}>
+          <p className={cn("px-3 pb-1 text-caption tabular", tooLong ? "text-sys-red" : "text-label-2")}>
             {text.length.toLocaleString("pt-BR")} de {MESSAGE_MAX_LENGTH.toLocaleString("pt-BR")} caracteres
           </p>
         )}
