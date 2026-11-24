@@ -103,14 +103,17 @@ export const AddToListSheet = personal(function AddToListSheet({
                       }
                       title={list.title}
                       subtitle={<span className="tabular">{countGames(list.item_count)}</span>}
+                      // A mark, not a word: on a 360 px phone "Adicionar" / "Na lista" left the list's name a
+                      // few letters long. The row's aria-pressed says the state to screen readers.
                       trailing={
                         has ? (
-                          <span className="inline-flex items-center gap-1 text-subhead font-medium text-accent-text">
-                            <Check aria-hidden className="size-4" />
-                            Na lista
+                          <span className="grid size-7 place-items-center rounded-full bg-accent-solid text-accent-fg">
+                            <Check aria-hidden className="size-4" strokeWidth={2.6} />
                           </span>
                         ) : (
-                          <span className="text-subhead text-label-3">Adicionar</span>
+                          <span className="grid size-7 place-items-center rounded-full bg-fill-3 text-label-2">
+                            <Plus aria-hidden className="size-4" strokeWidth={2.4} />
+                          </span>
                         )
                       }
                     />
