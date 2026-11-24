@@ -1,4 +1,5 @@
 // Personal diary: logs, statuses, lists, follows (docs/phase2-backend-contract.md, "Diário").
+import type { RatingCriterion, RatingDetails } from './types';
 
 export type GameStatus = 'want' | 'playing' | 'paused' | 'finished' | 'completed' | 'abandoned';
 export type DiaryVisibility = 'public' | 'followers' | 'private';
@@ -105,6 +106,35 @@ export function ratingDistribution(source: Record<string, number> | ReadonlyArra
   return buckets;
 }
 
+// ---------------------------------------------------------------- per-criterion rating
+// Optional half stars per criterion on a log (game_logs.rating_details), same keys as the club
+// progress' detailed rating. The overall rating stays the person's own; the average is a hint.
+
+export const LOG_CRITERIA: ReadonlyArray<{ key: RatingCriterion; label: string }> = [
+  { key: 'graphics', label: 'Gráficos' },
+  { key: 'gameplay', label: 'Gameplay' },
+  { key: 'story', label: 'História' },
+  { key: 'music', label: 'Música' },
+  { key: 'fun', label: 'Diversão' },
+];
+
+/** Only the rated criteria, in order; null when none is rated (what the log stores). */
+export function cleanLogCriteria(details: RatingDetails | null | undefined): RatingDetails | null {
+  const clean: RatingDetails = {};
+  for (const { key } of LOG_CRITERIA) {
+    const value = details?.[key];
+    if (isLogRating(value)) clean[key] = value;
+  }
+  return Object.keys(clean).length ? clean : null;
+}
+
+/** The average of the rated criteria as a log rating (nearest half star), or null. */
+export function logCriteriaAverage(details: RatingDetails | null | undefined): number | null {
+  const values = Object.values(cleanLogCriteria(details) || {}) as number[];
+  if (!values.length) return null;
+  return Math.min(LOG_RATING_MAX, Math.max(LOG_RATING_MIN, Math.round(values.reduce((sum, value) => sum + value, 0) / values.length)));
+}
+
 // ---------------------------------------------------------------- rows and RPC results
 
 export const LOG_REVIEW_MAX_LENGTH = 5000;
@@ -122,6 +152,8 @@ export interface GameLog {
   status_after: GameStatus | null;
   /** Half stars, 1-10. */
   rating: number | null;
+  /** Optional half stars (1-10) per criterion; absent on rows read before phase 3. */
+  rating_details?: RatingDetails | null;
   liked: boolean;
   review: string | null;
   spoiler: boolean;

@@ -1,14 +1,20 @@
 "use client";
 
 import { useId, useMemo, useState } from "react";
-import { Heart } from "lucide-react";
+import { ChevronDown, Heart } from "lucide-react";
 import {
   GAME_STATUSES,
   GAME_STATUS_LABELS,
+  LOG_CRITERIA,
   LOG_REVIEW_MAX_LENGTH,
+  cleanLogCriteria,
+  formatStarsNumber,
   isGameStatus,
+  logCriteriaAverage,
   type DiaryVisibility,
   type GameStatus,
+  type RatingCriterion,
+  type RatingDetails,
 } from "@clube-do-jogo/domain";
 import { useStaleQuery } from "@/hooks/use-stale-query";
 import { Button } from "@/components/ui/button";
@@ -35,10 +41,83 @@ import { GamePicker } from "./game-picker";
 import { VisibilityField } from "./parts";
 import { useMyPlatforms } from "./platforms-sheet";
 import { personal, useDiary } from "./scope";
-import { StarRatingInput, heartColor } from "./stars";
+import { StarRatingInput, Stars, heartColor } from "./stars";
 import { useDiaryActions } from "./use-diary-actions";
 
 const KEEP_STATUS = "keep";
+
+/**
+ * "Notas por critério": optional, collapsed. Five compact half-star rows that may stay empty; the
+ * overall rating above stays the person's own, the average of the rated criteria is only offered.
+ */
+function CriteriaRatings({
+  idPrefix,
+  details,
+  onChange,
+  rating,
+  onUseAverage,
+}: {
+  idPrefix: string;
+  details: RatingDetails;
+  onChange: (key: RatingCriterion, value: number | null) => void;
+  rating: number | null;
+  onUseAverage: (rating: number) => void;
+}) {
+  const rated = LOG_CRITERIA.filter(({ key }) => details[key]).length;
+  const [open, setOpen] = useState(rated > 0);
+  const average = logCriteriaAverage(details);
+  const bodyId = `${idPrefix}-criteria`;
+  return (
+    <div className="-mx-4 mt-2 border-t border-separator">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={bodyId}
+        onClick={() => setOpen((value) => !value)}
+        className="flex min-h-11 w-full items-center justify-between gap-3 px-4 pt-1 text-left transition-colors hover:bg-fill-4"
+      >
+        <span className="text-body text-label">Notas por critério</span>
+        <span className="inline-flex items-center gap-1.5 text-subhead text-label-2">
+          {rated ? `${rated} de ${LOG_CRITERIA.length}` : "Opcional"}
+          <ChevronDown aria-hidden className={cn("size-4 transition-transform duration-200", open && "rotate-180")} />
+        </span>
+      </button>
+      {open && (
+        <div id={bodyId} className="px-4 pb-1">
+          <ul>
+            {LOG_CRITERIA.map(({ key, label }) => (
+              <li key={key} className="flex min-w-0 items-center gap-2">
+                <span className="min-w-0 flex-1 truncate text-subhead text-label-2">{label}</span>
+                <StarRatingInput compact label={label} value={details[key] ?? null} onChange={(value) => onChange(key, value)} />
+              </li>
+            ))}
+          </ul>
+          <p className="flex min-h-11 flex-wrap items-center gap-x-2 gap-y-1 text-footnote text-label-2">
+            {average ? (
+              <>
+                <span className="inline-flex items-center gap-1.5">
+                  Média dos critérios <Stars rating={average} size="sm" compact />
+                  <span className="tabular">({formatStarsNumber(average)})</span>
+                </span>
+                {average !== rating && (
+                  <button
+                    type="button"
+                    onClick={() => onUseAverage(average)}
+                    className="hit font-medium text-accent-text"
+                  >
+                    Usar como nota
+                  </button>
+                )}
+              </>
+            ) : (
+              "Cada critério é opcional. A nota geral continua sendo a sua."
+            )}
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
 
 /** The status a new session suggests: what the game already has, or "Jogando" for a new or wished game. */
 function suggestedStatus(current: GameStatus | null | undefined): GameStatus {
@@ -83,6 +162,7 @@ function LogForm({
   );
   const [visibilityChoice, setVisibilityChoice] = useState<DiaryVisibility | null>(entry?.visibility ?? null);
   const [rating, setRating] = useState<number | null>(entry?.rating ?? null);
+  const [details, setDetails] = useState<RatingDetails>(entry?.rating_details ?? {});
   const [liked, setLiked] = useState(entry?.liked ?? false);
   const [review, setReview] = useState(entry?.review || "");
   const [spoiler, setSpoiler] = useState(entry?.spoiler ?? false);
@@ -105,6 +185,7 @@ function LogForm({
       played_on: playedOn,
       status_after: status === KEEP_STATUS ? null : status,
       rating,
+      rating_details: cleanLogCriteria(details),
       liked,
       review: review.trim() || null,
       spoiler: Boolean(review.trim()) && spoiler,
@@ -168,6 +249,13 @@ function LogForm({
         <div className="mt-1">
           <StarRatingInput value={rating} onChange={setRating} />
         </div>
+        <CriteriaRatings
+          idPrefix={formId}
+          details={details}
+          onChange={(key, value) => setDetails((current) => ({ ...current, [key]: value }))}
+          rating={rating}
+          onUseAverage={setRating}
+        />
       </section>
 
       <ListSection>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef } from "react";
-import { Heart, Star } from "lucide-react";
+import { Heart, Star, X } from "lucide-react";
 import { LOG_RATING_MAX, formatStarsNumber, starParts } from "@clube-do-jogo/domain";
 import { cn } from "@/lib/utils";
 
@@ -81,15 +81,18 @@ export function LikedMark({ className }: { className?: string }) {
  * Half-star input. Each star is a 44 pt target: the left half gives the half star, the right half the
  * full one, and dragging across changes the value. It is one slider for assistive tech and the
  * keyboard (←/→ change half a star, Home/End jump, Backspace clears); "Limpar" clears by touch.
+ * `compact` (a row of criteria): smaller stars on 40 × 44 targets and a "×" instead of "Limpar".
  */
 export function StarRatingInput({
   value,
   onChange,
   label = "Nota",
+  compact,
 }: {
   value: number | null;
   onChange: (value: number | null) => void;
   label?: string;
+  compact?: boolean;
 }) {
   const track = useRef<HTMLDivElement>(null);
   const { full, half } = starParts(value);
@@ -102,7 +105,7 @@ export function StarRatingInput({
   };
 
   return (
-    <div className="flex min-w-0 items-center gap-2">
+    <div className={cn("flex min-w-0 items-center", compact ? "gap-1" : "gap-2")}>
       <div
         ref={track}
         role="slider"
@@ -138,19 +141,35 @@ export function StarRatingInput({
         }}
       >
         {Array.from({ length: 5 }).map((_, index) => (
-          <span key={index} className="grid size-11 place-items-center">
-            <StarGlyph outlined fill={index < full ? "full" : index === full && half ? "half" : "empty"} className="size-8" />
+          <span key={index} className={cn("grid place-items-center", compact ? "h-11 w-10" : "size-11")}>
+            <StarGlyph
+              outlined
+              fill={index < full ? "full" : index === full && half ? "half" : "empty"}
+              className={compact ? "size-6" : "size-8"}
+            />
           </span>
         ))}
       </div>
-      <button
-        type="button"
-        onClick={() => onChange(null)}
-        disabled={!value}
-        className="hit ml-auto h-8 shrink-0 rounded-button px-3 text-subhead text-accent-text transition-colors hover:bg-fill-4 disabled:invisible"
-      >
-        Limpar
-      </button>
+      {compact ? (
+        <button
+          type="button"
+          aria-label={`Limpar ${label}`}
+          onClick={() => onChange(null)}
+          disabled={!value}
+          className="hit grid size-8 shrink-0 place-items-center rounded-full text-label-3 transition-colors hover:bg-fill-4 hover:text-label disabled:invisible"
+        >
+          <X aria-hidden className="size-4" />
+        </button>
+      ) : (
+        <button
+          type="button"
+          onClick={() => onChange(null)}
+          disabled={!value}
+          className="hit ml-auto h-8 shrink-0 rounded-button px-3 text-subhead text-accent-text transition-colors hover:bg-fill-4 disabled:invisible"
+        >
+          Limpar
+        </button>
+      )}
     </div>
   );
 }

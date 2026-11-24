@@ -10,6 +10,7 @@ import {
   type GameStatus,
   type PersonCard,
   type ProfileStats,
+  type RatingDetails,
 } from "@clube-do-jogo/domain";
 import { userErrorMessage } from "./user-errors";
 
@@ -94,12 +95,34 @@ export interface LogInput {
   played_on: string;
   status_after: GameStatus | null;
   rating: number | null;
+  /** Optional half stars per criterion (only the rated ones; null when none). */
+  rating_details: RatingDetails | null;
   liked: boolean;
   review: string | null;
   spoiler: boolean;
   platform: string | null;
   replay: boolean;
   visibility: DiaryVisibility;
+}
+
+/** One relation of a game with a club of the signed-in person (`game_club_relations`). */
+export interface GameClubRelation {
+  /** current: the active cycle's game · voting: in the open vote · past: a closed cycle's game. */
+  kind: "current" | "voting" | "past";
+  club_id: string;
+  club_name: string;
+  club_slug: string;
+  /** The cycle's month (YYYY-MM); for "voting", the month of the cycle whose vote is open. */
+  month: string;
+  /** "Jogaria" votes, for "voting". */
+  would_play: number | null;
+}
+
+/** The lists of the signed-in person that already have a game, with its place (for undo). */
+export interface ListMembership {
+  list_id: string;
+  position: number;
+  note: string | null;
 }
 
 export interface ListInput {
@@ -121,6 +144,10 @@ export const diaryKeys = {
   list: (listId: string) => `diary:list:${listId}`,
   stats: (userId: string) => `diary:stats:${userId}`,
   game: (gameId: string) => `diary:game:${gameId}`,
+  gameNotes: (gameId: string) => `diary:game-notes:${gameId}`,
+  gameClubs: (gameId: string) => `diary:game-clubs:${gameId}`,
+  gameLists: (gameId: string) => `diary:game-lists:${gameId}`,
+  favorite: (gameId: string) => `diary:favorite:${gameId}`,
   follows: "diary:follows",
   friends: "diary:friends",
   suggestions: "diary:suggestions",
@@ -415,6 +442,42 @@ export async function fetchGameDiary(supabase: SupabaseClient, userId: string, g
   return { status: (status.data?.status as GameStatus | undefined) ?? null, logs: (logs.data || []) as GameLog[] };
 }
 
+/** How many personal notes (game_notes) the person has for a game. */
+export async function fetchGameNotesCount(supabase: SupabaseClient, userId: string, gameId: string): Promise<number> {
+  const { count, error } = await supabase
+    .from("game_notes")
+    .select("id", { count: "exact", head: true })
+    .eq("user_id", userId)
+    .eq("game_id", gameId);
+  if (error) fail(error);
+  return count || 0;
+}
+
+/** Whether the game is one of the person's favorites. */
+export async function fetchIsFavorite(supabase: SupabaseClient, userId: string, gameId: string): Promise<boolean> {
+  const { data, error } = await supabase.from("favorite_games").select("game_id").eq("user_id", userId).eq("game_id", gameId).maybeSingle();
+  if (error) fail(error);
+  return Boolean(data);
+}
+
+/** The game's cycles and open votes in every club of the signed-in person. */
+export async function fetchGameClubRelations(supabase: SupabaseClient, gameId: string): Promise<GameClubRelation[]> {
+  const { data, error } = await supabase.rpc("game_club_relations", { target_game: gameId });
+  if (error) fail(error);
+  return (data || []) as GameClubRelation[];
+}
+
+/** The person's lists that have the game (RLS also returns other people's visible lists: filtered by owner). */
+export async function fetchListMemberships(supabase: SupabaseClient, userId: string, gameId: string): Promise<ListMembership[]> {
+  const { data, error } = await supabase
+    .from("game_list_items")
+    .select("list_id,position,note,list:game_lists!inner(owner_id)")
+    .eq("game_id", gameId)
+    .eq("list.owner_id", userId);
+  if (error) fail(error);
+  return ((data || []) as unknown as ListMembership[]).map(({ list_id, position, note }) => ({ list_id, position, note }));
+}
+
 export async function fetchFollowGraph(supabase: SupabaseClient, userId: string): Promise<FollowGraph> {
   const { data, error } = await supabase.from("user_follows").select("follower_id,followee_id").limit(4000);
   if (error) fail(error);
@@ -456,9 +519,9 @@ export async function fetchPersonCard(supabase: SupabaseClient, userId: string):
 // Each write resolves or throws the backend error (read it with `diaryErrorMessage`).
 
 /** Exactly the columns a person may write on a log (a row read with its game carries more). */
-function logFields(log: LogInput): LogInput {
-  const { played_on, status_after, rating, liked, review, spoiler, platform, replay, visibility } = log;
-  return { played_on, status_after, rating, liked, review, spoiler, platform, replay, visibility };
+function logFields(log: Omit<LogInput, "rating_details"> & { rating_details?: RatingDetails | null }): LogInput {
+  const { played_on, status_after, rating, rating_details, liked, review, spoiler, platform, replay, visibility } = log;
+  return { played_on, status_after, rating, rating_details: rating_details ?? null, liked, review, spoiler, platform, replay, visibility };
 }
 
 async function done(request: PromiseLike<{ error: unknown }>) {

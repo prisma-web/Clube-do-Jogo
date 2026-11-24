@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  cleanLogCriteria, logCriteriaAverage,
   favoriteSlots, formatStars, formatStarsNumber, GAME_STATUS_LABELS, GAME_STATUSES, isDiaryVisibility, isFinishedStatus, isGameStatus,
   isLogRating, logRatingFromTenPoint, ratingDistribution, ratingToStars, shouldHideReview, starParts, starsToRating, statusFromProgress,
 } from './diary';
@@ -52,4 +53,13 @@ test('spoilers and the four favorite slots', () => {
   assert.equal(shouldHideReview({ ...review, review: null }, 'bruno'), false);
   const slots = favoriteSlots([{ game: 'c', position: 3 }, { game: 'a', position: 1 }, { game: 'legacy', position: null }, { game: 'x', position: 9 }]);
   assert.deepEqual(slots.map(s => s?.game ?? null), ['a', null, 'c', null]);
+});
+
+test('criteria ratings: only rated criteria are kept; the average is a half-star hint', () => {
+  assert.equal(cleanLogCriteria(null), null);
+  assert.equal(cleanLogCriteria({ graphics: null, fun: undefined }), null);
+  assert.deepEqual(cleanLogCriteria({ fun: 10, graphics: 7, story: null, music: 11, gameplay: 2.5 }), { graphics: 7, fun: 10 });
+  assert.equal(logCriteriaAverage({ graphics: 7, fun: 10 }), 9, '8.5 rounds to 4.5 stars');
+  assert.equal(logCriteriaAverage({ story: 1, music: 2 }), 2);
+  assert.equal(logCriteriaAverage({}), null);
 });
