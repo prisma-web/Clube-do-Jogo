@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Fredoka, Geist, Geist_Mono, Nunito } from "next/font/google";
 import { AppFrame } from "@/components/app-frame";
 import { PwaRegistration } from "@/components/pwa-registration";
+import { KeyboardInsetVariable } from "@/hooks/use-keyboard-inset";
 import { ScrollRestoration } from "@/lib/scroll-restoration-client";
 import { themes } from "@/lib/themes";
 import "./globals.css";
@@ -101,6 +102,7 @@ export default function RootLayout({
           </>
         )}
         <ScrollRestoration />
+        <KeyboardInsetVariable />
       </body>
     </html>
   );

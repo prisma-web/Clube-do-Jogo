@@ -11,6 +11,7 @@ import {
 } from "@clube-do-jogo/domain/mentions";
 import { Avatar } from "@/components/ui/avatar";
 import { IconButton } from "@/components/ui/button";
+import { useKeyboardInset } from "@/hooks/use-keyboard-inset";
 import { useToast } from "@/components/ui/toast";
 import type { ClubMember } from "@/lib/club-members";
 import { composeBody, decomposeBody, previewText, type MentionPerson, type ThreadMessage } from "@/lib/conversation";
@@ -20,30 +21,6 @@ type Candidate = Pick<ClubMember, "id" | "name" | "avatar_url" | "avatar_crop">;
 
 /** Unsent text per conversation: leaving the screen and coming back keeps what was being typed. */
 const drafts = new Map<string, { text: string; picked: MentionPerson[] }>();
-
-/**
- * Height of the on-screen keyboard over the layout viewport, in px (0 when there is none, or when the
- * browser already shrinks the layout viewport). Lets a fixed bar sit right above the keyboard.
- */
-function useKeyboardInset() {
-  const [inset, setInset] = useState(0);
-  useEffect(() => {
-    const viewport = window.visualViewport;
-    if (!viewport) return;
-    const update = () => {
-      const hidden = document.documentElement.clientHeight - (viewport.offsetTop + viewport.height);
-      setInset(hidden > 80 ? Math.round(hidden) : 0);
-    };
-    update();
-    viewport.addEventListener("resize", update);
-    viewport.addEventListener("scroll", update);
-    return () => {
-      viewport.removeEventListener("resize", update);
-      viewport.removeEventListener("scroll", update);
-    };
-  }, []);
-  return inset;
-}
 
 /**
  * Pins its children to the bottom of the screen, above the tab bar on phones, aligned with `anchor` (the

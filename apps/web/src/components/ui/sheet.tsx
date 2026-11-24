@@ -10,6 +10,7 @@ import { IconButton } from "./button";
  * Sheet: bottom sheet no celular, diálogo centralizado no desktop (≥ 640 px). Radix Dialog por baixo: foco preso,
  * Esc fecha; o Voltar do Android também (CloseWatcher). Entra com mola suave e sai mais rápido.
  * O conteúdo é opaco (fundo agrupado), nunca vidro: formulários não deixam ver o que está atrás.
+ * Com o teclado na tela, a sheet sobe e encolhe para caber acima dele (`--keyboard-inset`, hooks/use-keyboard-inset.ts).
  */
 export function Sheet({
   open,
@@ -43,7 +44,7 @@ export function Sheet({
         <DialogPrimitive.Content
           {...(description ? {} : { "aria-describedby": undefined })}
           className={cn(
-            "ui-sheet fixed inset-x-0 bottom-0 z-[201] flex max-h-[92dvh] flex-col overflow-hidden rounded-t-sheet bg-bg text-label shadow-[var(--glass-shadow-lg)] outline-none",
+            "ui-sheet fixed inset-x-0 bottom-[var(--keyboard-inset,0px)] z-[201] flex max-h-[min(92dvh,calc(var(--visible-height,100dvh)-0.5rem))] flex-col overflow-hidden rounded-t-sheet bg-bg text-label shadow-[var(--glass-shadow-lg)] outline-none",
             "pb-[env(safe-area-inset-bottom)]",
             "sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:max-h-[min(86dvh,760px)] sm:w-[min(560px,calc(100vw-2rem))] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-sheet sm:pb-0",
             className,
