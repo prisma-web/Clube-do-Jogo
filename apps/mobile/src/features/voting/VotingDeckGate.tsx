@@ -12,7 +12,8 @@ import {
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { gameCoverUrl, type VoteChoice } from '@clube-do-jogo/domain';
+import { type VoteChoice } from '@clube-do-jogo/domain';
+import { gameCoverUrl } from '@/lib/media';
 import { useApp } from '@/state/app-provider';
 import { useRanking, useVote } from '@/state/queries';
 import { radii, spacing, themedStyles, typography, useThemeColors } from '@/theme';

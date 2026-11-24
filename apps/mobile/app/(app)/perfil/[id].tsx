@@ -1,16 +1,23 @@
-import { Share, Text, View, Pressable } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useMemo } from 'react';
+import { Pressable, Share, Text, View } from 'react-native';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
+import { parseDay } from '@clube-do-jogo/domain';
+import { gameCoverUrl } from '@/lib/media';
 import { Screen } from '@/components/Screen';
-import { AppHeader } from '@/components/AppHeader';
-import { Avatar } from '@/components/Avatar';
-import { GameListRow } from '@/components/GameListRow';
-import { EmptyState, ErrorState, LoadingState, Section } from '@/components/StateViews';
-import { useApp } from '@/state/app-provider';
-import { useProfile } from '@/state/profile-queries';
+import { EmptyState, ErrorState, LoadingState } from '@/components/StateViews';
+import { Stars } from '@/features/diary/Stars';
+import { ProfileVitrine } from '@/features/profile/ProfileVitrine';
 import { getCanonicalProfileUrl } from '@/features/media/canonical-url';
-import { themedStyles, useThemeColors, radii, spacing, typography } from '@/theme';
+import { useApp } from '@/state/app-provider';
+import { useDiaryLogs, useFollow, useProfileStats } from '@/state/diary-queries';
+import { useProfile } from '@/state/profile-queries';
+import { radii, spacing, themedStyles, typography, useThemeColors } from '@/theme';
 
+const dayFormat = new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'short' });
+
+/** Someone's profile: the vitrine, follow, and the latest sessions of their diary they let you see. */
 export default function MemberProfileScreen() {
   const colors = useThemeColors();
   const styles = useStyles();
@@ -20,40 +27,26 @@ export default function MemberProfileScreen() {
   const { userId } = useApp();
   const isSelf = profileId === userId;
   const profileQuery = useProfile(profileId);
+  const stats = useProfileStats(profileId);
+  const follow = useFollow();
+  const logs = useDiaryLogs(profileId);
+  const recent = useMemo(() => logs.data?.pages[0]?.entries.slice(0, 8) ?? [], [logs.data]);
 
-  if (profileQuery.isLoading) {
-    return (
-      <Screen edges={[]}>
-        <LoadingState label="Carregando perfil…" />
-      </Screen>
-    );
-  }
-
+  if (profileQuery.isLoading) return <Screen edges={[]}><LoadingState label="Carregando perfil…" /></Screen>;
   if (profileQuery.isError) {
+    return <Screen edges={[]}><ErrorState message={profileQuery.error.message} onRetry={() => profileQuery.refetch()} /></Screen>;
+  }
+  const profile = profileQuery.data?.profile;
+  if (!profile) {
     return (
       <Screen edges={[]}>
-        <ErrorState message={profileQuery.error.message} onRetry={() => profileQuery.refetch()} />
+        <EmptyState icon="lock-closed-outline" title="Perfil indisponível" description="Esta conta pode não existir mais ou não estar visível para você." />
       </Screen>
     );
   }
 
-  const data = profileQuery.data;
-  if (!data?.profile) {
-    // Profiles are readable only by the account itself and by co-members of an active club, so a
-    // missing row usually means "not shared with you", not an error.
-    return (
-      <Screen edges={[]}>
-        <AppHeader title="Perfil" />
-        <EmptyState
-          icon="lock-closed-outline"
-          title="Perfil indisponível"
-          description="Você vê o perfil de quem participa de um clube com você. Esse membro pode ter saído dos seus clubes, ou a conta pode não existir mais."
-        />
-      </Screen>
-    );
-  }
-
-  const { profile, favorites, backlog, completed, platforms } = data;
+  const visible = stats.data?.visible ? stats.data : null;
+  const following = visible?.is_following ?? false;
 
   async function shareProfile() {
     const url = getCanonicalProfileUrl(profileId);
@@ -61,154 +54,90 @@ export default function MemberProfileScreen() {
     try {
       await Share.share({ message: url, url });
     } catch {
-      // usuário cancelou o compartilhamento
+      // cancelado
     }
   }
 
   return (
-    <Screen edges={[]} onRefresh={() => profileQuery.refetch()} refreshing={profileQuery.isRefetching}>
-      <AppHeader
-        title="Perfil"
-        right={
-          <Pressable
-            onPress={shareProfile}
-            accessibilityRole="button"
-            accessibilityLabel="Compartilhar perfil"
-            hitSlop={8}
-          >
-            <Ionicons name="share-outline" size={20} color={colors.zinc300} />
-          </Pressable>
-        }
+    <Screen edges={[]} onRefresh={() => { void profileQuery.refetch(); void stats.refetch(); }} refreshing={profileQuery.isRefetching}>
+      <Stack.Screen
+        options={{
+          title: profile.name || 'Perfil',
+          headerRight: () => (
+            <Pressable onPress={() => void shareProfile()} accessibilityRole="button" accessibilityLabel="Compartilhar perfil" hitSlop={8}>
+              <Ionicons name="share-outline" size={20} color={colors.zinc300} />
+            </Pressable>
+          ),
+        }}
       />
-
-      <View style={styles.profileCard}>
-        <Avatar uri={profile.avatar_url} crop={profile.avatar_crop} name={profile.name ?? 'Membro'} size={80} />
-        <Text style={styles.name}>{profile.name ?? 'Membro'}</Text>
-        {profile.bio ? <Text style={styles.bio}>{profile.bio}</Text> : null}
-        {isSelf ? (
+      <ProfileVitrine
+        userId={profileId}
+        name={profile.name}
+        bio={profile.bio}
+        avatarUrl={profile.avatar_url}
+        avatarCrop={profile.avatar_crop}
+        actions={isSelf ? (
+          <Pressable onPress={() => router.navigate('/(app)/(tabs)/perfil')} accessibilityRole="button" style={styles.pill}>
+            <Text style={styles.pillLabel}>Esse é você</Text>
+          </Pressable>
+        ) : visible ? (
           <Pressable
-            onPress={() => router.push('/(app)/(tabs)/perfil')}
+            onPress={() => follow.mutate({ userId: profileId, follow: !following })}
+            disabled={follow.isPending}
             accessibilityRole="button"
-            accessibilityLabel="Ir para o seu perfil"
-            style={styles.selfBadge}
+            accessibilityState={{ selected: following }}
+            style={[styles.pill, !following && styles.pillPrimary]}
           >
-            <Text style={styles.selfBadgeLabel}>Esse é você</Text>
+            <Ionicons name={following ? 'checkmark' : 'person-add-outline'} size={15} color={following ? colors.zinc300 : colors.primaryOn} />
+            <Text style={[styles.pillLabel, !following && styles.pillLabelPrimary]}>{following ? 'Seguindo' : 'Seguir'}</Text>
           </Pressable>
         ) : null}
-      </View>
+      />
+      {follow.error ? <Text style={styles.error}>{follow.error.message}</Text> : null}
 
-      <View style={styles.statsGrid}>
-        <StatCard label="Favoritos" value={favorites.length} icon="heart-outline" />
-        <StatCard label="Na biblioteca" value={backlog.length} icon="library-outline" />
-        <StatCard label="Finalizados" value={completed.length} icon="flag-outline" />
-      </View>
-
-      {platforms.length ? (
-        <Section title="Plataformas">
-          <View style={styles.platformRow}>
-            {platforms.map(platform => (
-              <View key={platform.igdb_platform_id} style={styles.platformChip}>
-                <Ionicons name="game-controller-outline" size={13} color={colors.violet300} />
-                <Text style={styles.platformChipLabel} numberOfLines={1}>{platform.abbreviation || platform.name}</Text>
-              </View>
+      {recent.length ? (
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Diário recente</Text>
+          <View style={styles.card}>
+            {recent.map((entry, index) => (
+              <Pressable
+                key={entry.id}
+                onPress={() => router.push({ pathname: '/(app)/jogos/[id]', params: { id: entry.game.id } })}
+                accessibilityRole="button"
+                style={[styles.row, index > 0 && styles.separated]}
+              >
+                <Image source={{ uri: gameCoverUrl(entry.game.image_url) }} style={styles.thumb} contentFit="cover" />
+                <View style={styles.text}>
+                  <Text style={styles.title} numberOfLines={1}>{entry.game.title}</Text>
+                  <View style={styles.marks}>
+                    <Stars rating={entry.rating} size={11} />
+                    {entry.liked ? <Ionicons name="heart" size={11} color={colors.pink400} /> : null}
+                  </View>
+                </View>
+                <Text style={styles.when}>{dayFormat.format(parseDay(entry.played_on)).replace('.', '')}</Text>
+              </Pressable>
             ))}
           </View>
-        </Section>
+        </View>
       ) : null}
-
-      <Section title="Favoritos">
-        {favorites.length ? (
-          <View style={styles.list}>
-            {favorites.map(game => (
-              <GameListRow
-                key={game.id}
-                game={game}
-                onPress={() => router.push({ pathname: '/(app)/jogos/[id]', params: { id: game.id } })}
-              />
-            ))}
-          </View>
-        ) : (
-          <EmptyState icon="heart-outline" title="Nenhum jogo favoritado ainda." />
-        )}
-      </Section>
-
-      <Section title="Biblioteca">
-        {backlog.length ? (
-          <View style={styles.list}>
-            {backlog.map(game => (
-              <GameListRow
-                key={game.id}
-                game={game}
-                onPress={() => router.push({ pathname: '/(app)/jogos/[id]', params: { id: game.id } })}
-              />
-            ))}
-          </View>
-        ) : (
-          <EmptyState icon="library-outline" title="Nenhum jogo na biblioteca ainda." />
-        )}
-      </Section>
-
-      <Section title="Finalizados">
-        {completed.length ? (
-          <View style={styles.list}>
-            {completed.map(game => (
-              <GameListRow
-                key={game.id}
-                game={game}
-                onPress={() => router.push({ pathname: '/(app)/jogos/[id]', params: { id: game.id } })}
-              />
-            ))}
-          </View>
-        ) : (
-          <EmptyState icon="flag-outline" title="Nenhum jogo finalizado ainda." />
-        )}
-      </Section>
     </Screen>
   );
 }
 
-function StatCard({ label, value, icon }: { label: string; value: number; icon: keyof typeof Ionicons.glyphMap }) {
-  const colors = useThemeColors();
-  const styles = useStyles();
-  return (
-    <View style={styles.statCard}>
-      <Ionicons name={icon} size={18} color={colors.violet300} />
-      <Text style={styles.statValue}>{value}</Text>
-      <Text style={styles.statLabel}>{label}</Text>
-    </View>
-  );
-}
-
 const useStyles = themedStyles(colors => ({
-  profileCard: {
-    alignItems: 'center',
-    gap: spacing.xs,
-    borderRadius: radii.xxl,
-    borderWidth: 1,
-    borderColor: colors.hairline,
-    backgroundColor: colors.surfaceSoft,
-    padding: spacing.lg,
-    marginBottom: spacing.lg,
-  },
-  name: { ...typography.h2, color: colors.foreground, marginTop: spacing.sm },
-  bio: { ...typography.small, color: colors.zinc400, textAlign: 'center', maxWidth: 280 },
-  selfBadge: { marginTop: spacing.xs, borderRadius: radii.full, borderWidth: 1, borderColor: 'rgba(139,92,246,0.3)', backgroundColor: 'rgba(139,92,246,0.12)', paddingHorizontal: spacing.sm, paddingVertical: 4 },
-  selfBadgeLabel: { fontSize: 10, fontWeight: '800', color: colors.violet300, textTransform: 'uppercase' },
-  statsGrid: { flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.lg },
-  statCard: {
-    flex: 1,
-    alignItems: 'center',
-    gap: 4,
-    borderRadius: radii.xl,
-    borderWidth: 1,
-    borderColor: colors.hairline,
-    backgroundColor: colors.surfaceSofter,
-    paddingVertical: spacing.lg,
-  },
-  statValue: { fontSize: 20, fontWeight: '900', color: colors.foreground },
-  statLabel: { fontSize: 10, fontWeight: '700', color: colors.zinc500, textAlign: 'center' },
-  platformRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
-  platformChip: { flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: radii.full, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.surfaceSofter, paddingHorizontal: spacing.sm, paddingVertical: 6 },
-  platformChipLabel: { fontSize: 11, fontWeight: '800', color: colors.zinc300 },
-  list: { gap: spacing.sm },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 38, paddingHorizontal: spacing.lg, borderRadius: radii.full, backgroundColor: colors.surfaceSoft, borderWidth: 1, borderColor: colors.hairline },
+  pillPrimary: { backgroundColor: colors.violet500, borderColor: colors.violet500 },
+  pillLabel: { fontSize: 14, fontWeight: '700', color: colors.foreground },
+  pillLabelPrimary: { color: colors.primaryOn },
+  error: { color: colors.red300, fontSize: 13, marginTop: spacing.sm },
+  section: { gap: spacing.sm, marginTop: spacing.xl },
+  sectionTitle: { ...typography.h3, fontSize: 18, color: colors.foreground },
+  card: { borderRadius: radii.xl, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.surfaceSofter, paddingHorizontal: spacing.md },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm },
+  separated: { borderTopWidth: 1, borderTopColor: colors.hairline },
+  thumb: { width: 36, aspectRatio: 3 / 4, borderRadius: radii.sm, backgroundColor: colors.zinc900 },
+  text: { flex: 1, minWidth: 0, gap: 2 },
+  title: { fontSize: 15, fontWeight: '600', color: colors.foreground },
+  marks: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, minHeight: 12 },
+  when: { fontSize: 12, color: colors.zinc500 },
 }));

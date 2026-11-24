@@ -19,7 +19,7 @@ import { MFA_MESSAGES } from '../../packages/data/src/mfa';
 afterEach(() => clearNavIntent());
 
 test('a session waiting on the code goes to the challenge from anywhere, and stays there', () => {
-  for (const pathname of ['/', '/login', '/auth/callback', '/jogo-do-mes']) {
+  for (const pathname of ['/', '/login', '/auth/callback', '/clube']) {
     assert.deepEqual(decideRootNavigation({
       ready: true, userId: null, settledUserId: undefined, pathname, pendingIntent: null, mfaPending: true,
     }), { type: 'open-verify' }, pathname);

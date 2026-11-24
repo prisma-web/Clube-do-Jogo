@@ -2,16 +2,21 @@ export type NavIntent =
   | { pathname: '/(app)/jogos/[id]'; params: { id: string } }
   | { pathname: '/(app)/perfil/[id]'; params: { id: string } };
 
-export const DEFAULT_APP_ROUTE = '/(app)/(tabs)/jogo-do-mes' as const;
+export const DEFAULT_APP_ROUTE = '/(app)/(tabs)/clube' as const;
 /** The two-step challenge; its pathname is the route href. */
 export const MFA_ROUTE = '/verificar' as const;
 export const APP_STACK_ANCHOR = '(tabs)' as const;
 export const AUTHENTICATED_INTENT_NAVIGATION_OPTIONS = { withAnchor: true } as const;
 
 export type PushNavIntent = NavIntent
-  | { pathname: typeof DEFAULT_APP_ROUTE; params?: { section: 'timeline' } }
-  | { pathname: '/(app)/(tabs)/ranking' }
-  | { pathname: '/(app)/(tabs)/perfil' };
+  | { pathname: typeof DEFAULT_APP_ROUTE }
+  | { pathname: '/(app)/clube/votacao' }
+  | { pathname: '/(app)/clube/conversa' }
+  | { pathname: '/(app)/clube/ciclos/[month]'; params: { month: string } }
+  | { pathname: '/(app)/anotacoes/[id]'; params: { id: string } }
+  | { pathname: '/(app)/(tabs)/perfil' }
+  | { pathname: '/(app)/(tabs)/diario' }
+  | { pathname: '/(app)/(tabs)/atividade' };
 
 export type RootNavigationAction =
   | { type: 'none' }

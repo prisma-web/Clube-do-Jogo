@@ -90,7 +90,7 @@ export default function AuthCallbackScreen() {
           <Button
             label={returnLabel}
             variant="secondary"
-            onPress={() => router.replace(ready && userId ? '/(app)/(tabs)/jogo-do-mes' : '/(auth)/login')}
+            onPress={() => router.replace(ready && userId ? DEFAULT_APP_ROUTE : '/(auth)/login')}
             accessibilityLabel={returnLabel}
           />
         </>

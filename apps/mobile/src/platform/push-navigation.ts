@@ -3,12 +3,29 @@ import type { NativeNotificationResponse } from './push-controller';
 
 const DEFAULT_ACTION = 'expo.modules.notifications.actions.DEFAULT';
 
+function safeDecode(value: string): string | null {
+  let id: string;
+  try {
+    id = decodeURIComponent(value);
+  } catch {
+    return null;
+  }
+  return id && !/[\u0000-\u001f\u007f/]/.test(id) && id !== '..' && id !== '.' ? id : null;
+}
+
 export type PushDestinationExists = {
   game(id: string): Promise<boolean>;
   profile(id: string): Promise<boolean>;
 };
 
 function dynamicIntent(pathname: string): PushNavIntent | null {
+  const cycle = pathname.match(/^\/ciclos\/(\d{4}-\d{2})$/);
+  if (cycle) return { pathname: '/(app)/clube/ciclos/[month]', params: { month: cycle[1] } };
+  const notes = pathname.match(/^\/jogos\/([^/]+)\/anotacoes$/);
+  if (notes) {
+    const id = safeDecode(notes[1]);
+    return id ? { pathname: '/(app)/anotacoes/[id]', params: { id } } : null;
+  }
   const match = pathname.match(/^\/(jogos|perfil)\/([^/]+)$/);
   if (!match) return null;
   let id: string;
@@ -34,7 +51,7 @@ export function splitClubLink(rawUrl: string): { clubSlug: string | null; path: 
   if (!rawUrl.startsWith('/c/')) return { clubSlug: null, path: rawUrl };
   const match = rawUrl.match(CLUB_LINK);
   if (!match) return null;
-  return { clubSlug: match[1], path: match[2] || '/jogo-do-mes' };
+  return { clubSlug: match[1], path: match[2] || '/' };
 }
 
 /** The club a notification belongs to, when its link is club-scoped and valid. */
@@ -55,15 +72,18 @@ function parseAppPath(rawUrl: string): PushNavIntent | null {
   const queryAt = rawUrl.indexOf('?');
   const pathname = queryAt === -1 ? rawUrl : rawUrl.slice(0, queryAt);
   const search = queryAt === -1 ? '' : rawUrl.slice(queryAt);
+  // The old cycle screen: its conversation tab is now the club's conversation page.
   if (pathname === '/jogo-do-mes') {
     if (!search) return { pathname: DEFAULT_APP_ROUTE };
-    return search === '?section=timeline'
-      ? { pathname: DEFAULT_APP_ROUTE, params: { section: 'timeline' } }
-      : null;
+    return search === '?section=timeline' ? { pathname: '/(app)/clube/conversa' } : null;
   }
   if (search) return null;
-  if (pathname === '/ranking') return { pathname: '/(app)/(tabs)/ranking' };
+  if (pathname === '/' || pathname === '/clube') return { pathname: DEFAULT_APP_ROUTE };
+  if (pathname === '/ranking') return { pathname: '/(app)/clube/votacao' };
+  if (pathname === '/conversa') return { pathname: '/(app)/clube/conversa' };
   if (pathname === '/perfil') return { pathname: '/(app)/(tabs)/perfil' };
+  if (pathname === '/diario') return { pathname: '/(app)/(tabs)/diario' };
+  if (pathname === '/atividade') return { pathname: '/(app)/(tabs)/atividade' };
   return dynamicIntent(pathname);
 }
 

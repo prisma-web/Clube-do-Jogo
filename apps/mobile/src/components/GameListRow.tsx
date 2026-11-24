@@ -3,11 +3,14 @@ import { Pressable, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { radii, spacing, themedStyles, typography, useThemeColors } from '@/theme';
-import { gameCoverUrl, type Game } from '@clube-do-jogo/domain';
+import { type Game } from '@clube-do-jogo/domain';
+import { gameCoverUrl } from '@/lib/media';
 
-export function GameListRow({ game, onPress, action, subtitle }: {
-  game: Game;
+export function GameListRow({ game, onPress, onLongPress, action, subtitle }: {
+  game: Pick<Game, 'id' | 'title' | 'image_url'> & Partial<Pick<Game, 'duration_hours'>>;
   onPress?: () => void;
+  /** A shortcut menu (Registrar, Status, …); never the only way to its actions. */
+  onLongPress?: () => void;
   action?: ReactNode;
   subtitle?: ReactNode;
 }) {
@@ -43,6 +46,8 @@ export function GameListRow({ game, onPress, action, subtitle }: {
       <View style={styles.row}>
         <Pressable
           onPress={onPress}
+          onLongPress={onLongPress}
+          delayLongPress={350}
           accessibilityRole="button"
           accessibilityLabel={`Ver detalhes de ${game.title}`}
           style={({ pressed }) => [styles.detailsPressable, pressed && styles.pressed]}

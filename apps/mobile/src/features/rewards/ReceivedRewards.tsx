@@ -42,7 +42,7 @@ export function ReceivedRewards({ title = 'Recompensas recebidas' }: { title?: s
 
       {!grants.isPending && !grants.isError && (grants.data?.length ?? 0) === 0 ? (
         <Text style={styles.empty}>
-          Nenhuma recompensa por enquanto. Termine o jogo do mês para receber a próxima.
+          Nenhuma recompensa por enquanto. Finalize o jogo do ciclo para receber a próxima.
         </Text>
       ) : null}
 

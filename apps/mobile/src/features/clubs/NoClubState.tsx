@@ -28,7 +28,7 @@ export function NoClubState() {
       <Ionicons name="people-outline" size={32} color={colors.violet300} />
       <Text style={styles.title}>Você ainda não participa de um clube</Text>
       <Text style={styles.description}>
-        Para votar e acompanhar o jogo do mês, entre em um clube pelo convite que recebeu ou crie o seu no site do Clube do Jogo.
+        Para votar e acompanhar o jogo do ciclo, entre em um clube pelo convite que recebeu ou crie o seu no site do Clube do Jogo.
         Sua biblioteca e seu perfil continuam disponíveis aqui.
       </Text>
       {site ? (

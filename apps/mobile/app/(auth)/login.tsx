@@ -61,7 +61,7 @@ export default function LoginScreen() {
             <Ionicons name="game-controller" size={30} color={colors.primaryOn} />
           </View>
           <Text style={styles.brandTitle}>Clube do Jogo</Text>
-          <Text style={styles.brandSubtitle}>Um jogo por mês. Muitas histórias para compartilhar.</Text>
+          <Text style={styles.brandSubtitle}>Um jogo por ciclo. Muitas histórias para compartilhar.</Text>
         </View>
 
         <View style={styles.card}>

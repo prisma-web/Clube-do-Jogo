@@ -1,169 +1,145 @@
-import { PrivateNotes } from '@/features/notes/PrivateNotes';
 import { useMemo, useState } from 'react';
-import { Pressable, Share, Text, View } from 'react-native';
+import { ActionSheetIOS, Alert, Platform, Pressable, RefreshControl, ScrollView, Share, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
-import { useLocalSearchParams } from 'expo-router';
-import { Screen } from '@/components/Screen';
-import { AppHeader } from '@/components/AppHeader';
-import { Button } from '@/components/Button';
-import { StatusPill, useStatusMeta } from '@/components/StatusPill';
-import { PreferenceButtons } from '@/components/PreferenceButtons';
-import { VoteReasonSheet, voteReasonLabel } from '@/components/VoteReasonSheet';
-import { RatingSheet } from '@/components/RatingSheet';
-import { RatingValue } from '@/components/RatingValue';
-import { EmptyState, ErrorState, LoadingState } from '@/components/StateViews';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import {
+  cycleGameName,
+  formatMonth,
+  genreLabels,
+  parseDay,
+  platformLabel,
+  type AvatarCrop,
+  type GameMugshot,
+} from '@clube-do-jogo/domain';
+import { gameCoverUrl, mediaUrl } from '@/lib/media';
+import { ErrorState, EmptyState, LoadingState } from '@/components/StateViews';
+import { Fade } from '@/components/Fade';
 import { useApp } from '@/state/app-provider';
-import { useBacklog, useFavorite, useGame, useLibrary, useProgress, useRanking, useSetProgress, useVote } from '@/state/queries';
-import { useSetRating } from '@/state/library-queries';
+import { useGame, useLibrary } from '@/state/queries';
 import { useGameMedia, useGameMugshots, useUpdateProfile } from '@/state/profile-queries';
+import {
+  useGameClubRelations,
+  useGameDiary,
+  useGameNotesCount,
+  useIsFavorite,
+  useSetFavorite,
+  type GameClubRelation,
+} from '@/state/diary-queries';
 import { ScreenshotsCarousel } from '@/features/media/ScreenshotsCarousel';
 import { ImageGalleryModal } from '@/features/media/ImageGalleryModal';
 import { MugshotsGrid } from '@/features/media/MugshotsGrid';
 import { TrailerModal } from '@/features/media/TrailerModal';
+import { youtubeVideoId } from '@/features/media/youtube';
 import { AvatarCropEditor, DEFAULT_AVATAR_SELECTION_CROP } from '@/features/profile/AvatarCropEditor';
 import { useClubGameAdminAction } from '@/features/admin';
-import { VoteParticipantsSheet } from '@/components/VoteParticipantsSheet';
 import { getCanonicalGameUrl } from '@/features/media/canonical-url';
-import { getRankingFormula } from '@/platform/config';
-import { themedStyles, useThemeColors, radii, spacing, typography } from '@/theme';
-import { gameCoverUrl, type AvatarCrop, type GameMugshot, type ProgressStatus, type RatingDetails, type RatingMode, type VoteChoice, type VoteReason } from '@clube-do-jogo/domain';
+import { useGameActions } from '@/features/diary/GameActions';
+import { Stars } from '@/features/diary/Stars';
+import { gameStatusMeta } from '@/features/diary/status-meta';
+import { radii, spacing, themedStyles, typography, useNativeTheme, useThemeColors } from '@/theme';
 
-const rankingFormula = getRankingFormula();
-const DESCRIPTION_EXPAND_THRESHOLD = 180;
+const DESCRIPTION_EXPAND_THRESHOLD = 220;
+const BACKDROP_HEIGHT = 220;
+const dayFormat = new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'short' });
 
-const statusOrder: ProgressStatus[] = ['not_started', 'started', 'finished'];
-
+/**
+ * The game as a catalog page (docs/phase3-redesign.md › 1): backdrop, cover with title and facts, personal
+ * actions, your summary, synopsis, gallery, information, characters and, last, the game in your clubs. It
+ * never reads the active club: club relations come from every club of the person.
+ */
 export default function GameDetailScreen() {
   const colors = useThemeColors();
+  const theme = useNativeTheme();
   const styles = useStyles();
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
   const gameId = String(id);
-  const statusMeta = useStatusMeta();
-  const { userId, isAdmin, isHistorical, isDemo } = useApp();
+  const { isAdmin, isDemo, club, clubId, selectClub } = useApp();
   const clubGameAdmin = useClubGameAdminAction();
+  const actions = useGameActions();
 
   const gameQuery = useGame(gameId);
   const mediaQuery = useGameMedia(gameId);
   const libraryQuery = useLibrary();
-  const rankingQuery = useRanking();
-  const progressQuery = useProgress(gameId);
   const mugshotsQuery = useGameMugshots(gameId);
-
-  const backlog = useBacklog();
-  const favorite = useFavorite();
-  const vote = useVote();
-  const setProgress = useSetProgress();
-  const setRating = useSetRating();
+  const diary = useGameDiary(gameId);
+  const notes = useGameNotesCount(gameId);
+  const favorite = useIsFavorite(gameId);
+  const setFavorite = useSetFavorite();
+  const relations = useGameClubRelations(gameId);
   const updateProfile = useUpdateProfile();
 
-  const [reasonOpen, setReasonOpen] = useState(false);
-  const [reasonToken, setReasonToken] = useState(0);
-  const [ratingOpen, setRatingOpen] = useState(false);
-  const [ratingToken, setRatingToken] = useState(0);
   const [galleryIndex, setGalleryIndex] = useState<number | null>(null);
   const [trailerOpen, setTrailerOpen] = useState(false);
+  const [thumbFailed, setThumbFailed] = useState(false);
   const [avatarSource, setAvatarSource] = useState<{ url: string; name: string } | null>(null);
   const [descriptionExpanded, setDescriptionExpanded] = useState(false);
-  const [participantsChoice, setParticipantsChoice] = useState<VoteChoice | null>(null);
 
   const game = mediaQuery.data ?? gameQuery.data ?? null;
-  const libraryEntry = useMemo(
-    () => (libraryQuery.data?.library ?? []).find(item => item.game.id === gameId) ?? null,
-    [libraryQuery.data, gameId],
-  );
-  const rankingEntry = useMemo(
-    () => (rankingQuery.data ?? []).find(item => item.game.id === gameId) ?? null,
-    [rankingQuery.data, gameId],
-  );
-  const progress = progressQuery.data ?? [];
-  const mine = progress.find(item => item.user_id === userId) ?? null;
-  const ratedProgress = progress.filter(item => item.rating !== null);
-  const clubAverage = ratedProgress.length
-    ? ratedProgress.reduce((total, item) => total + Number(item.rating), 0) / ratedProgress.length
-    : null;
-
-  const inBacklog = libraryEntry?.inBacklog ?? false;
-  const isFavorite = libraryEntry?.favorite ?? false;
-  const myChoice = rankingEntry?.myChoice ?? null;
-  const totalPoints = rankingEntry?.totalPoints ?? 0;
   const ownedPlatformIds = useMemo(
     () => new Set((libraryQuery.data?.platforms ?? []).map(platform => platform.igdb_platform_id)),
     [libraryQuery.data],
   );
-  const orderedPlatforms = useMemo(() => (game?.platforms ?? [])
-    .map((name, index) => ({ name, platformId: game?.platform_ids?.[index] ?? -1, index }))
-    .sort((first, second) =>
-      Number(ownedPlatformIds.has(second.platformId)) - Number(ownedPlatformIds.has(first.platformId))
-      || first.index - second.index,
-    ), [game?.platforms, game?.platform_ids, ownedPlatformIds]);
+  const platforms = useMemo(() => {
+    const byLabel = new Map<string, { label: string; owned: boolean; index: number }>();
+    (game?.platforms ?? []).forEach((name, index) => {
+      const label = platformLabel(name);
+      const owned = ownedPlatformIds.has(game?.platform_ids?.[index] ?? -1);
+      const seen = byLabel.get(label);
+      if (!seen) byLabel.set(label, { label, owned, index });
+      else if (owned) seen.owned = true;
+    });
+    return [...byLabel.values()].sort((a, b) => Number(b.owned) - Number(a.owned) || a.index - b.index);
+  }, [game?.platforms, game?.platform_ids, ownedPlatformIds]);
 
-  function choose(choice: VoteChoice) {
-    if (isHistorical) return;
-    if (choice === 'would_not_play') {
-      if (myChoice === 'would_not_play') {
-        vote.mutate({ gameId, choice: null });
-        return;
-      }
-      setReasonToken(token => token + 1);
-      setReasonOpen(true);
-      return;
-    }
-    vote.mutate({ gameId, choice: myChoice === choice ? null : choice });
-  }
-
-  function confirmReason(reason: VoteReason, reasonText: string | null) {
-    setReasonOpen(false);
-    vote.mutate({ gameId, choice: 'would_not_play', reason, reasonText: reasonText ?? undefined });
-  }
-
-  function updateStatus(status: ProgressStatus) {
-    if (isHistorical || mine?.status === status) return;
-    setProgress.mutate({ gameId, status });
-  }
-
-  function openRating() {
-    setRatingToken(token => token + 1);
-    setRatingOpen(true);
-  }
-
-  function saveRating(input: { rating: number; ratingMode: RatingMode; ratingDetails: RatingDetails | null }) {
-    setRating.mutate({ gameId, ...input }, { onSuccess: () => setRatingOpen(false) });
-  }
-
-  function removeRating() {
-    setRating.mutate({ gameId, rating: null, ratingMode: 'simple', ratingDetails: null }, { onSuccess: () => setRatingOpen(false) });
-  }
+  const goBack = () => (router.canGoBack() ? router.back() : router.replace('/(app)/(tabs)/jogos'));
+  const overlay = (
+    <View style={[styles.overMedia, { top: insets.top + spacing.sm }]} pointerEvents="box-none">
+      <Pressable onPress={goBack} style={styles.roundButton} accessibilityRole="button" accessibilityLabel="Voltar" hitSlop={6}>
+        <Ionicons name="chevron-back" size={22} color="#fff" />
+      </Pressable>
+    </View>
+  );
 
   if (gameQuery.isLoading) {
-    return (
-      <Screen edges={[]}>
-        <LoadingState label="Carregando jogo…" />
-      </Screen>
-    );
+    return <View style={[styles.page, { paddingTop: insets.top + 64 }]}>{overlay}<LoadingState label="Carregando jogo…" /></View>;
   }
-
   if (gameQuery.isError) {
     return (
-      <Screen edges={[]}>
+      <View style={[styles.page, styles.padded, { paddingTop: insets.top + 64 }]}>
+        {overlay}
         <ErrorState message={gameQuery.error.message} onRetry={() => gameQuery.refetch()} />
-      </Screen>
+      </View>
     );
   }
-
   if (!game) {
     return (
-      <Screen edges={[]}>
+      <View style={[styles.page, styles.padded, { paddingTop: insets.top + 64 }]}>
+        {overlay}
         <EmptyState icon="alert-circle-outline" title="Jogo não encontrado" description="Esse jogo pode ter sido removido." />
-      </Screen>
+      </View>
     );
   }
 
-  const mutationError = backlog.error || favorite.error || vote.error || setProgress.error;
-  const hasCover = Boolean(game.image_url);
-  const galleryImages = [game.image_url, ...(game.screenshot_urls ?? [])].filter((url): url is string => Boolean(url));
+  const diaryGame = { id: game.id, title: game.title, image_url: game.image_url, release_year: game.release_year, platforms: game.platforms };
+  const videoId = youtubeVideoId(game.trailer_url);
+  const thumbnail = videoId && !thumbFailed ? `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg` : null;
+  const galleryImages = Array.from(new Set((game.screenshot_urls ?? []).filter((url): url is string => Boolean(url) && url !== game.image_url)))
+    .map(url => mediaUrl(url)!);
   const mugshots = mugshotsQuery.data ?? [];
-  const allGalleryImages = [...galleryImages, ...mugshots.map(mugshot => mugshot.image_url)];
+  const allImages = [...(game.image_url ? [gameCoverUrl(game.image_url)] : []), ...galleryImages, ...mugshots.map(mugshot => mugshot.image_url)];
+  const coverOffset = game.image_url ? 1 : 0;
+  const genres = genreLabels(game.genres);
+  const rating = game.average_rating ? Math.max(0, Math.min(10, game.average_rating / 10)) : null;
+  const facts = [game.release_year, game.duration_hours ? `${game.duration_hours} h` : null].filter(Boolean).join(' · ');
+  const status = diary.data?.status ?? null;
+  const lastLog = diary.data?.logs[0] ?? null;
+  const statusMeta = gameStatusMeta(colors);
+  const isFavorite = favorite.data ?? false;
+  const hasInformation = Boolean(game.release_year || game.duration_hours || genres.length || platforms.length);
 
   async function shareGame() {
     const url = getCanonicalGameUrl(gameId);
@@ -171,378 +147,382 @@ export default function GameDetailScreen() {
     try {
       await Share.share({ message: `${game!.title} — ${url}`, url });
     } catch {
-      // usuário cancelou o compartilhamento
+      // cancelado
     }
   }
 
-  function chooseAvatarFromScreenshot(url: string) {
-    setAvatarSource({ url, name: game!.title });
+  function openMore() {
+    const label = `Definir como jogo do clube${club ? ` · ${club.name}` : ''}`;
+    if (Platform.OS === 'ios') {
+      ActionSheetIOS.showActionSheetWithOptions({ options: [label, 'Cancelar'], cancelButtonIndex: 1 }, index => {
+        if (index === 0) clubGameAdmin.openFor(game!);
+      });
+    } else {
+      Alert.alert(game!.title, undefined, [
+        { text: 'Cancelar', style: 'cancel' },
+        { text: label, onPress: () => clubGameAdmin.openFor(game!) },
+      ]);
+    }
   }
 
-  function chooseAvatarFromMugshot(mugshot: GameMugshot) {
-    setAvatarSource({ url: mugshot.image_url, name: mugshot.name });
-  }
-
-  function saveAvatarCrop(crop: AvatarCrop) {
-    if (!avatarSource) return;
-    updateProfile.mutate(
-      { avatar_url: avatarSource.url, avatar_crop: crop },
-      { onSuccess: () => setAvatarSource(null) },
-    );
+  async function openRelation(relation: GameClubRelation) {
+    if (relation.club_id !== clubId) {
+      try {
+        await selectClub(relation.club_id);
+      } catch (error) {
+        Alert.alert('Não foi possível abrir o clube', error instanceof Error ? error.message : undefined);
+        return;
+      }
+    }
+    if (relation.kind === 'current') router.navigate('/(app)/(tabs)/clube');
+    else if (relation.kind === 'voting') router.push('/(app)/clube/votacao');
+    else router.push({ pathname: '/(app)/clube/ciclos/[month]', params: { month: relation.month } });
   }
 
   return (
-    <Screen edges={[]} onRefresh={() => gameQuery.refetch()} refreshing={gameQuery.isRefetching}>
-      <AppHeader
-        title={game.title}
-        right={
-          <Pressable onPress={shareGame} accessibilityRole="button" accessibilityLabel="Compartilhar jogo" hitSlop={8}>
-            <Ionicons name="share-outline" size={20} color={colors.zinc300} />
-          </Pressable>
-        }
-      />
-
-      <Pressable onPress={hasCover ? () => setGalleryIndex(0) : undefined} disabled={!hasCover} accessibilityRole={hasCover ? 'button' : 'image'} accessibilityLabel={hasCover ? `Ampliar capa de ${game.title}` : `Capa de ${game.title}`}>
-        <Image source={{ uri: gameCoverUrl(game.image_url) }} style={styles.cover} contentFit="cover" accessibilityLabel={`Capa de ${game.title}`} />
-      </Pressable>
-
-      {game.trailer_url ? (
-        <Pressable onPress={() => setTrailerOpen(true)} accessibilityRole="button" accessibilityLabel={`Assistir trailer de ${game.title}`} style={styles.trailerButton}>
-          <Ionicons name="play-circle" size={18} color={colors.violet300} />
-          <Text style={styles.trailerButtonLabel}>Assistir trailer</Text>
-        </Pressable>
-      ) : null}
-
-      <View style={styles.metaRow}>
-        {game.duration_hours ? <MetaChip icon="time-outline" label={`${game.duration_hours} h`} /> : null}
-        {game.release_year ? <MetaChip icon="calendar-outline" label={String(game.release_year)} /> : null}
-        {game.average_rating ? <MetaChip icon="star" label={game.average_rating.toFixed(1)} /> : null}
-      </View>
-
-      {game.genres?.length ? (
-        <View style={styles.tagsRow}>
-          {game.genres.map(genre => (
-            <View key={genre} style={styles.tag}>
-              <Text style={styles.tagText}>{genre}</Text>
-            </View>
-          ))}
+    <View style={styles.page}>
+      <ScrollView
+        contentContainerStyle={{ paddingBottom: insets.bottom + spacing.xxxl * 2 }}
+        refreshControl={<RefreshControl refreshing={gameQuery.isRefetching} onRefresh={() => { void gameQuery.refetch(); void diary.refetch(); }} tintColor={colors.violet400} progressViewOffset={insets.top} />}
+      >
+        {/* Backdrop: the trailer's thumbnail (tap to play) or the cover, blurred, across the band. */}
+        <View style={styles.backdrop}>
+          {thumbnail ? (
+            <Pressable onPress={() => setTrailerOpen(true)} accessibilityRole="button" accessibilityLabel={`Assistir trailer de ${game.title}`} style={styles.fill}>
+              <Image source={{ uri: thumbnail }} style={styles.fill} contentFit="cover" onError={() => setThumbFailed(true)} />
+              <View style={styles.trailerPill}>
+                <Ionicons name="play" size={14} color="#fff" />
+                <Text style={styles.trailerLabel}>Trailer</Text>
+              </View>
+            </Pressable>
+          ) : game.image_url ? (
+            <Image source={{ uri: gameCoverUrl(game.image_url) }} style={[styles.fill, styles.blurred]} contentFit="cover" blurRadius={24} />
+          ) : null}
+          <Fade color={theme.colors.background} height={BACKDROP_HEIGHT * 0.7} to={1} />
         </View>
-      ) : null}
 
-      {orderedPlatforms.length ? (
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>Plataformas</Text>
-          <View style={styles.tagsRow}>
-            {orderedPlatforms.map(platform => {
-              const owned = ownedPlatformIds.has(platform.platformId);
-              return (
-                <View key={platform.name} style={[styles.platformChip, owned && styles.platformChipOwned]}>
-                  {owned ? <Ionicons name="checkmark-circle" size={13} color={colors.emerald400} /> : null}
-                  <Text style={[styles.tagText, owned && styles.platformChipOwnedText]}>{platform.name}</Text>
-                </View>
-              );
-            })}
+        <View style={styles.headerRow}>
+          <Pressable
+            onPress={game.image_url ? () => setGalleryIndex(0) : undefined}
+            disabled={!game.image_url}
+            accessibilityRole={game.image_url ? 'button' : 'image'}
+            accessibilityLabel={`Capa de ${game.title}`}
+            style={styles.coverWrap}
+          >
+            <Image source={{ uri: gameCoverUrl(game.image_url) }} style={styles.cover} contentFit="cover" />
+          </Pressable>
+          <View style={styles.titleBlock}>
+            <Text style={styles.title} accessibilityRole="header">{game.title}</Text>
+            {facts || rating !== null ? (
+              <View style={styles.factsRow}>
+                {facts ? <Text style={styles.facts}>{facts}</Text> : null}
+                {rating !== null ? (
+                  <View style={styles.ratingFact} accessibilityLabel={`Nota da crítica ${rating.toFixed(1)} de 10`}>
+                    <Ionicons name="star" size={12} color={colors.amber400} />
+                    <Text style={styles.facts}>{rating.toLocaleString('pt-BR', { maximumFractionDigits: 1, minimumFractionDigits: 1 })}</Text>
+                  </View>
+                ) : null}
+              </View>
+            ) : null}
           </View>
         </View>
-      ) : null}
 
-      <Text style={styles.description} numberOfLines={descriptionExpanded ? undefined : 3}>{game.description}</Text>
-      {game.description && game.description.length > DESCRIPTION_EXPAND_THRESHOLD ? (
-        <Pressable onPress={() => setDescriptionExpanded(value => !value)} accessibilityRole="button" style={styles.descriptionToggle}>
-          <Text style={styles.descriptionToggleLabel}>{descriptionExpanded ? 'Ver menos' : 'Ver mais'}</Text>
-        </Pressable>
-      ) : null}
+        <View style={styles.content}>
+          {/* Registrar is the one filled action; ♥ and list are round beside it. */}
+          <View style={styles.actions}>
+            <Pressable
+              onPress={() => actions.openLog(diaryGame)}
+              accessibilityRole="button"
+              style={({ pressed }) => [styles.primary, pressed && styles.pressed]}
+            >
+              <Ionicons name="create-outline" size={18} color={colors.primaryOn} />
+              <Text style={styles.primaryLabel}>Registrar</Text>
+            </Pressable>
+            <Pressable
+              onPress={() => setFavorite.mutate({ gameId, favorite: !isFavorite })}
+              disabled={favorite.data === undefined && !isDemo}
+              accessibilityRole="button"
+              accessibilityLabel={isFavorite ? 'Remover dos favoritos' : 'Adicionar aos favoritos'}
+              accessibilityState={{ selected: isFavorite }}
+              style={({ pressed }) => [styles.round, pressed && styles.pressed]}
+            >
+              <Ionicons name={isFavorite ? 'heart' : 'heart-outline'} size={20} color={isFavorite ? colors.pink400 : colors.zinc300} />
+            </Pressable>
+            <Pressable
+              onPress={() => actions.openList(diaryGame)}
+              accessibilityRole="button"
+              accessibilityLabel="Adicionar a uma lista"
+              style={({ pressed }) => [styles.round, pressed && styles.pressed]}
+            >
+              <Ionicons name="list" size={20} color={colors.zinc300} />
+            </Pressable>
+          </View>
 
-      <View style={styles.actionsRow}>
-        <Button
-          label={inBacklog ? 'Remover de Meus Jogos' : 'Adicionar a Meus Jogos'}
-          variant={inBacklog ? 'secondary' : 'primary'}
-          icon={<Ionicons name={inBacklog ? 'checkmark' : 'add'} size={16} color={inBacklog ? colors.zinc300 : colors.white} />}
-          loading={backlog.isPending}
-          onPress={() => backlog.mutate({ gameId, inBacklog: !inBacklog })}
-          style={styles.actionButton}
-        />
-        <Button
-          label={isFavorite ? 'Favorito' : 'Favoritar'}
-          variant="ghost"
-          icon={<Ionicons name={isFavorite ? 'heart' : 'heart-outline'} size={16} color={colors.violet300} />}
-          loading={favorite.isPending}
-          onPress={() => favorite.mutate({ gameId, favorite: !isFavorite })}
-          style={styles.actionButton}
-        />
-      </View>
-
-      {isAdmin ? (
-        <Button
-          label="Gerenciar jogo do clube"
-          variant="secondary"
-          icon={<Ionicons name="ribbon-outline" size={16} color={colors.amber400} />}
-          onPress={() => clubGameAdmin.openFor(game)}
-          style={styles.adminButton}
-          accessibilityLabel={`Gerenciar ${game.title} como jogo do clube`}
-        />
-      ) : null}
-
-      {mediaQuery.error && (
-        <ErrorState message={mediaQuery.error.message} onRetry={() => void mediaQuery.refetch()} />
-      )}
-
-      {game.screenshot_urls?.length ? (
-        <View style={styles.gallery}>
-          <ScreenshotsCarousel
-            title={game.title}
-            images={game.screenshot_urls}
-            avatarUrl={undefined}
-            updatingAvatarUrl={updateProfile.isPending ? avatarSource?.url : null}
-            onOpen={index => setGalleryIndex((hasCover ? 1 : 0) + index)}
-            onChooseAvatar={chooseAvatarFromScreenshot}
-          />
-        </View>
-      ) : null}
-
-      {!isDemo ? (
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>Personagens</Text>
-          {mugshotsQuery.error ? (
-            <ErrorState message={mugshotsQuery.error.message} onRetry={() => void mugshotsQuery.refetch()} />
-          ) : <MugshotsGrid
-            mugshots={mugshots}
-            isLoading={mugshotsQuery.isLoading}
-            updatingAvatarUrl={updateProfile.isPending ? avatarSource?.url : null}
-            title={game.title}
-            onOpen={index => setGalleryIndex(galleryImages.length + index)}
-            onChooseAvatar={chooseAvatarFromMugshot}
-          />}
-        </View>
-      ) : null}
-
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>Pontuação do clube</Text>
-        <Text style={styles.scoreValue}>{totalPoints.toFixed(rankingFormula === 'legacy' ? 1 : 0)}<Text style={styles.scoreUnit}> pts</Text></Text>
-      </View>
-
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>Sua preferência</Text>
-        <View style={styles.countsRow}>
-          <Pressable
-            onPress={() => setParticipantsChoice('would_play')}
-            accessibilityRole="button"
-            accessibilityLabel="Ver quem escolheu Jogaria"
-            style={styles.countChip}
-          >
-            <Ionicons name="thumbs-up" size={13} color={colors.emerald400} />
-            <Text style={styles.countText}>{rankingEntry?.choiceCounts.would_play ?? 0}</Text>
-          </Pressable>
-          <Pressable
-            onPress={() => setParticipantsChoice('would_not_play')}
-            accessibilityRole="button"
-            accessibilityLabel="Ver quem escolheu Não jogaria"
-            style={styles.countChip}
-          >
-            <Ionicons name="thumbs-down" size={13} color={colors.red400} />
-            <Text style={styles.countText}>{rankingEntry?.choiceCounts.would_not_play ?? 0}</Text>
-          </Pressable>
-        </View>
-        {myChoice === 'would_not_play' && rankingEntry?.myReason ? (
-          <Text style={styles.myReason}>Meu motivo: {voteReasonLabel(rankingEntry.myReason)}</Text>
-        ) : null}
-        <PreferenceButtons value={myChoice} disabled={isHistorical || vote.isPending} onChange={choose} />
-      </View>
-
-      <View style={styles.card}>
-        <View style={styles.cardHeaderRow}>
-          <Text style={styles.cardTitle}>Meu progresso</Text>
-          {mine ? <StatusPill status={mine.status} /> : null}
-        </View>
-        <View style={styles.statusRow}>
-          {statusOrder.map(status => {
-            const meta = statusMeta[status];
-            const active = (mine?.status ?? 'not_started') === status;
-            return (
-              <Button
-                key={status}
-                label={meta.label}
-                icon={<Ionicons name={meta.icon} size={16} color={active ? colors.white : colors.zinc400} />}
-                variant={active ? 'primary' : 'secondary'}
-                disabled={isHistorical || active}
-                loading={setProgress.isPending}
-                onPress={() => updateStatus(status)}
-                style={styles.statusButton}
+          {/* Your summary: status, the last log and the notes, each one tap away. */}
+          <View style={styles.card}>
+            <SummaryRow
+              icon={status ? statusMeta[status].icon : 'ellipse-outline'}
+              iconColor={status ? statusMeta[status].color : undefined}
+              label="Status"
+              value={status ? statusMeta[status].label : 'Definir'}
+              trailingIcon="chevron-expand"
+              onPress={() => actions.openStatus(diaryGame)}
+            />
+            {lastLog ? (
+              <SummaryRow
+                icon="calendar-outline"
+                label={`Jogou em ${dayFormat.format(parseDay(lastLog.played_on)).replace('.', '')}`}
+                value={lastLog.liked ? '♥' : undefined}
+                extra={<Stars rating={lastLog.rating} size={13} />}
+                onPress={() => actions.openLog(diaryGame, lastLog)}
+                separated
               />
-            );
-          })}
-        </View>
-        {mine?.status === 'finished' ? (
-          <View style={styles.ratingRow}>
-            <View style={styles.ratingInfo}>
-              <Text style={styles.fieldLabel}>Minha nota</Text>
-              {mine.rating !== null ? <RatingValue value={mine.rating} /> : <Text style={styles.emptyMembers}>Sem nota ainda</Text>}
-            </View>
-            <Button
-              label={mine.rating !== null ? 'Editar nota' : 'Avaliar'}
-              variant="secondary"
-              disabled={isHistorical}
-              onPress={openRating}
+            ) : null}
+            <SummaryRow
+              icon="document-text-outline"
+              label="Anotações"
+              value={notes.data ? String(notes.data) : undefined}
+              onPress={() => router.push({ pathname: '/(app)/anotacoes/[id]', params: { id: gameId, title: game.title } })}
+              separated
             />
           </View>
-        ) : null}
-      </View>
 
-      <View style={styles.card}>
-        <View style={styles.cardHeaderRow}>
-          <Text style={styles.cardTitle}>Progresso do clube</Text>
-          {clubAverage !== null ? <RatingValue value={clubAverage} /> : null}
-        </View>
-        {progressQuery.isLoading ? (
-          <LoadingState label="Carregando progresso do clube…" />
-        ) : progressQuery.isError ? (
-          <ErrorState message={progressQuery.error.message} onRetry={() => progressQuery.refetch()} />
-        ) : progress.length ? (
-          <View style={{ gap: spacing.sm }}>
-            {progress.map(item => (
-              <View key={item.user_id} style={styles.memberRow}>
-                <Text style={styles.memberName} numberOfLines={1}>{item.profile?.name || 'Membro'}</Text>
-                <View style={styles.memberMeta}>
-                  {item.rating !== null ? <RatingValue value={item.rating} size={11} /> : null}
-                  <StatusPill status={item.status} />
-                </View>
-              </View>
-            ))}
+          <View>
+            <Text style={styles.description} numberOfLines={descriptionExpanded ? undefined : 4}>
+              {game.description || 'Sem descrição disponível.'}
+            </Text>
+            {game.description && game.description.length > DESCRIPTION_EXPAND_THRESHOLD ? (
+              <Pressable onPress={() => setDescriptionExpanded(value => !value)} accessibilityRole="button" hitSlop={8} style={styles.more}>
+                <Text style={styles.moreLabel}>{descriptionExpanded ? 'menos' : 'mais'}</Text>
+              </Pressable>
+            ) : null}
           </View>
-        ) : (
-          <Text style={styles.emptyMembers}>Ninguém registrou progresso ainda.</Text>
-        )}
+
+          {galleryImages.length ? (
+            <View style={styles.section}>
+              <Text style={styles.sectionTitle}>Galeria</Text>
+              <ScreenshotsCarousel
+                title={game.title}
+                images={galleryImages}
+                updatingAvatarUrl={updateProfile.isPending ? avatarSource?.url : null}
+                onOpen={index => setGalleryIndex(coverOffset + index)}
+                onChooseAvatar={url => setAvatarSource({ url, name: game.title })}
+              />
+            </View>
+          ) : null}
+
+          {hasInformation ? (
+            <View style={styles.section}>
+              <Text style={styles.sectionTitle}>Informações</Text>
+              <View style={[styles.card, styles.facts2]}>
+                {game.release_year ? <Fact label="Lançamento" value={String(game.release_year)} /> : null}
+                {game.duration_hours ? <Fact label="Duração" value={`cerca de ${game.duration_hours} h`} /> : null}
+                {genres.length ? <Fact label={genres.length === 1 ? 'Gênero' : 'Gêneros'} value={genres.join(', ')} wide /> : null}
+                {platforms.length ? (
+                  <View style={styles.factWide}>
+                    <Text style={styles.factLabel}>Plataformas</Text>
+                    <View style={styles.tags}>
+                      {platforms.map(platform => (
+                        <View key={platform.label} style={[styles.tag, platform.owned && styles.tagOwned]}>
+                          {platform.owned ? <Ionicons name="checkmark-circle" size={13} color={colors.emerald400} accessibilityLabel="Você tem" /> : null}
+                          <Text style={[styles.tagText, platform.owned && styles.tagTextOwned]}>{platform.label}</Text>
+                        </View>
+                      ))}
+                    </View>
+                  </View>
+                ) : null}
+              </View>
+            </View>
+          ) : null}
+
+          {!isDemo && (mugshotsQuery.isLoading || mugshots.length || mugshotsQuery.error) ? (
+            <View style={styles.section}>
+              <Text style={styles.sectionTitle}>Personagens</Text>
+              {mugshotsQuery.error ? (
+                <ErrorState message={mugshotsQuery.error.message} onRetry={() => void mugshotsQuery.refetch()} />
+              ) : (
+                <MugshotsGrid
+                  mugshots={mugshots}
+                  isLoading={mugshotsQuery.isLoading}
+                  updatingAvatarUrl={updateProfile.isPending ? avatarSource?.url : null}
+                  title={game.title}
+                  onOpen={index => setGalleryIndex(coverOffset + galleryImages.length + index)}
+                  onChooseAvatar={(mugshot: GameMugshot) => setAvatarSource({ url: mugshot.image_url, name: mugshot.name })}
+                />
+              )}
+            </View>
+          ) : null}
+
+          {relations.data?.length ? (
+            <View style={styles.section}>
+              <Text style={styles.sectionTitle}>Nos seus clubes</Text>
+              <View style={styles.card}>
+                {relations.data.map((relation, index) => (
+                  <SummaryRow
+                    key={`${relation.kind}:${relation.club_id}:${relation.month}`}
+                    icon={relation.kind === 'current' ? 'ribbon-outline' : relation.kind === 'voting' ? 'thumbs-up-outline' : 'time-outline'}
+                    label={relationTitle(relation)}
+                    detail={relationDetail(relation)}
+                    onPress={() => void openRelation(relation)}
+                    separated={index > 0}
+                  />
+                ))}
+              </View>
+            </View>
+          ) : null}
+        </View>
+      </ScrollView>
+
+      <View style={[styles.overMedia, { top: insets.top + spacing.sm }]} pointerEvents="box-none">
+        <Pressable onPress={goBack} style={styles.roundButton} accessibilityRole="button" accessibilityLabel="Voltar" hitSlop={6}>
+          <Ionicons name="chevron-back" size={22} color="#fff" />
+        </Pressable>
+        <View style={styles.overMediaRight}>
+          <Pressable onPress={() => void shareGame()} style={styles.roundButton} accessibilityRole="button" accessibilityLabel="Compartilhar jogo" hitSlop={6}>
+            <Ionicons name="share-outline" size={20} color="#fff" />
+          </Pressable>
+          {isAdmin && !isDemo ? (
+            <Pressable onPress={openMore} style={styles.roundButton} accessibilityRole="button" accessibilityLabel="Mais ações" hitSlop={6}>
+              <Ionicons name="ellipsis-horizontal" size={20} color="#fff" />
+            </Pressable>
+          ) : null}
+        </View>
       </View>
 
-      {mutationError ? <Text style={styles.formError}>{mutationError.message}</Text> : null}
-
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>Minhas anotações</Text>
-        <PrivateNotes gameId={gameId} />
-      </View>
-
-      <VoteReasonSheet
-        key={`vote-reason-${reasonToken}`}
-        visible={reasonOpen}
-        initialReason={rankingEntry?.myReason}
-        initialText={rankingEntry?.myReasonText}
-        onClose={() => setReasonOpen(false)}
-        onConfirm={confirmReason}
-      />
-
-      {participantsChoice ? (
-        <VoteParticipantsSheet
-          visible={participantsChoice !== null}
-          profiles={rankingEntry?.choiceProfiles ?? { would_play: [], would_not_play: [] }}
-          initialChoice={participantsChoice}
-          onClose={() => setParticipantsChoice(null)}
+      {galleryIndex !== null ? (
+        <ImageGalleryModal
+          key={`gallery-${galleryIndex}`}
+          visible
+          title={game.title}
+          images={allImages}
+          activeIndex={galleryIndex}
+          onActiveIndexChange={setGalleryIndex}
+          onClose={() => setGalleryIndex(null)}
         />
       ) : null}
-
-      <RatingSheet
-        key={`rating-${ratingToken}`}
-        visible={ratingOpen}
-        initialRating={mine?.rating ?? null}
-        initialMode={mine?.rating_mode ?? 'simple'}
-        initialDetails={mine?.rating_details}
-        disabled={isHistorical}
-        loading={setRating.isPending}
-        error={setRating.error?.message ?? null}
-        onClose={() => setRatingOpen(false)}
-        onSave={saveRating}
-        onRemove={removeRating}
-      />
-
-      {galleryIndex !== null && <ImageGalleryModal
-        key={`gallery-${galleryIndex}`}
-        visible={galleryIndex !== null}
-        title={game.title}
-        images={allGalleryImages}
-        activeIndex={galleryIndex ?? 0}
-        onActiveIndexChange={setGalleryIndex}
-        onClose={() => setGalleryIndex(null)}
-      />}
-
-      <TrailerModal
-        visible={trailerOpen}
-        url={game.trailer_url}
-        title={game.title}
-        onClose={() => setTrailerOpen(false)}
-      />
-
-      {avatarSource && <AvatarCropEditor
-        key={avatarSource.url}
-        visible={avatarSource !== null}
-        imageUrl={avatarSource?.url ?? null}
-        name={avatarSource?.name ?? ''}
-        crop={DEFAULT_AVATAR_SELECTION_CROP}
-        saving={updateProfile.isPending}
-        onClose={() => setAvatarSource(null)}
-        onSave={saveAvatarCrop}
-      />}
-
+      <TrailerModal visible={trailerOpen} url={game.trailer_url} title={game.title} onClose={() => setTrailerOpen(false)} />
+      {avatarSource ? (
+        <AvatarCropEditor
+          key={avatarSource.url}
+          visible
+          imageUrl={avatarSource.url}
+          name={avatarSource.name}
+          crop={DEFAULT_AVATAR_SELECTION_CROP}
+          saving={updateProfile.isPending}
+          onClose={() => setAvatarSource(null)}
+          onSave={(crop: AvatarCrop) => updateProfile.mutate({ avatar_url: avatarSource.url, avatar_crop: crop }, { onSuccess: () => setAvatarSource(null) })}
+        />
+      ) : null}
       {clubGameAdmin.sheet}
-    </Screen>
+    </View>
   );
 }
 
-function MetaChip({ icon, label }: { icon: keyof typeof Ionicons.glyphMap; label: string }) {
+function relationTitle(relation: GameClubRelation) {
+  if (relation.kind === 'current') return `${cycleGameName(relation)} · ${relation.club_name}`;
+  if (relation.kind === 'voting') return `Na votação · ${relation.club_name}`;
+  return `Jogo de um ciclo passado · ${relation.club_name}`;
+}
+
+function relationDetail(relation: GameClubRelation) {
+  if (relation.kind === 'voting') {
+    const count = relation.would_play ?? 0;
+    return `${count} ${count === 1 ? 'jogaria' : 'jogariam'}`;
+  }
+  return formatMonth(relation.month);
+}
+
+function SummaryRow({ icon, iconColor, label, value, detail, extra, trailingIcon = 'chevron-forward', onPress, separated }: {
+  icon: React.ComponentProps<typeof Ionicons>['name'];
+  iconColor?: string;
+  label: string;
+  value?: string;
+  detail?: string;
+  extra?: React.ReactNode;
+  trailingIcon?: React.ComponentProps<typeof Ionicons>['name'];
+  onPress: () => void;
+  separated?: boolean;
+}) {
   const colors = useThemeColors();
   const styles = useStyles();
   return (
-    <View style={styles.metaChip}>
-      <Ionicons name={icon} size={13} color={colors.zinc400} />
-      <Text style={styles.metaText}>{label}</Text>
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={[label, value, detail].filter(Boolean).join(', ')}
+      style={({ pressed }) => [styles.summaryRow, separated && styles.separated, pressed && styles.pressedRow]}
+    >
+      <Ionicons name={icon} size={18} color={iconColor || colors.zinc400} />
+      <View style={styles.summaryText}>
+        <Text style={styles.summaryLabel} numberOfLines={1}>{label}</Text>
+        {detail ? <Text style={styles.summaryDetail} numberOfLines={1}>{detail}</Text> : null}
+      </View>
+      {extra}
+      {value ? <Text style={styles.summaryValue} numberOfLines={1}>{value}</Text> : null}
+      <Ionicons name={trailingIcon} size={16} color={colors.zinc600} />
+    </Pressable>
+  );
+}
+
+function Fact({ label, value, wide }: { label: string; value: string; wide?: boolean }) {
+  const styles = useStyles();
+  return (
+    <View style={wide ? styles.factWide : styles.fact}>
+      <Text style={styles.factLabel}>{label}</Text>
+      <Text style={styles.factValue}>{value}</Text>
     </View>
   );
 }
 
 const useStyles = themedStyles(colors => ({
-  cover: { width: '100%', aspectRatio: 16 / 9, borderRadius: radii.xl, backgroundColor: colors.zinc900, marginBottom: spacing.md },
-  trailerButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xs, alignSelf: 'flex-start', borderRadius: radii.full, backgroundColor: 'rgba(139,92,246,0.16)', paddingHorizontal: spacing.md, paddingVertical: spacing.xs, marginBottom: spacing.md },
-  trailerButtonLabel: { fontSize: 12, fontWeight: '800', color: colors.violet300 },
-  metaRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginBottom: spacing.md },
-  metaChip: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: spacing.sm, paddingVertical: 6, borderRadius: radii.full, backgroundColor: colors.surfaceDeep },
-  metaText: { fontSize: 11, fontWeight: '700', color: colors.zinc400 },
-  tagsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, marginBottom: spacing.md },
-  tag: { paddingHorizontal: spacing.sm, paddingVertical: 4, borderRadius: radii.full, backgroundColor: 'rgba(139,92,246,0.12)' },
-  tagText: { fontSize: 10, fontWeight: '700', color: colors.violet300 },
-  description: { ...typography.small, color: colors.zinc400, lineHeight: 20, marginBottom: spacing.xs },
-  descriptionToggle: { alignSelf: 'flex-start', marginBottom: spacing.lg },
-  descriptionToggleLabel: { fontSize: 11, fontWeight: '800', color: colors.violet300 },
-  actionsRow: { flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.lg },
-  actionButton: { flex: 1 },
-  adminButton: { marginBottom: spacing.lg },
-  gallery: { marginBottom: spacing.lg },
-  screenshot: { width: 220, height: 124, borderRadius: radii.lg, backgroundColor: colors.zinc900 },
-  card: { borderRadius: radii.xxl, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.surfaceSofter, padding: spacing.lg, gap: spacing.md, marginBottom: spacing.lg },
-  cardHeaderRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  cardTitle: { ...typography.h3, color: colors.foreground },
-  scoreValue: { fontSize: 40, fontWeight: '900', letterSpacing: -1, color: colors.emerald300 },
-  scoreUnit: { fontSize: 14, fontWeight: '700', color: colors.zinc500 },
-  platformChip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: spacing.sm, paddingVertical: 4, borderRadius: radii.full, backgroundColor: 'rgba(139,92,246,0.12)' },
-  platformChipOwned: { backgroundColor: 'rgba(52,211,153,0.14)' },
-  platformChipOwnedText: { color: colors.emerald300 },
-  countsRow: { flexDirection: 'row', gap: spacing.sm },
-  countChip: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 34, borderRadius: radii.md, backgroundColor: colors.surfaceDeep },
-  countText: { fontSize: 11, fontWeight: '800', color: colors.zinc300 },
-  myReason: { fontSize: 11, color: colors.red300, fontWeight: '600' },
-  statusRow: { flexDirection: 'row', gap: spacing.sm },
-  statusButton: { flex: 1 },
-  ratingRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.md,
-    paddingTop: spacing.md,
-    borderTopWidth: 1,
-    borderTopColor: colors.hairline,
+  page: { flex: 1, backgroundColor: colors.background },
+  padded: { paddingHorizontal: spacing.lg },
+  fill: { ...({ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } as const) },
+  blurred: { opacity: 0.75 },
+  backdrop: { height: BACKDROP_HEIGHT, backgroundColor: colors.surface, overflow: 'hidden' },
+  trailerPill: {
+    position: 'absolute', left: spacing.lg, top: 96, flexDirection: 'row', alignItems: 'center', gap: 6,
+    paddingHorizontal: spacing.md, height: 34, borderRadius: radii.full, backgroundColor: 'rgba(0,0,0,0.55)',
   },
-  ratingInfo: { gap: spacing.xs },
-  fieldLabel: { ...typography.small, color: colors.zinc400, fontWeight: '800' },
-  memberRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderRadius: radii.md, backgroundColor: colors.surfaceDeep, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
-  memberName: { ...typography.small, color: colors.zinc300, flex: 1, marginRight: spacing.sm },
-  memberMeta: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  emptyMembers: { ...typography.small, color: colors.zinc600 },
-  formError: { color: colors.red300, fontSize: 11, fontWeight: '600', marginBottom: spacing.lg },
+  trailerLabel: { color: '#fff', fontSize: 13, fontWeight: '800' },
+  overMedia: { position: 'absolute', left: spacing.lg, right: spacing.lg, flexDirection: 'row', justifyContent: 'space-between' },
+  overMediaRight: { flexDirection: 'row', gap: spacing.sm },
+  roundButton: { width: 40, height: 40, borderRadius: radii.full, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.45)' },
+  headerRow: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.lg, paddingHorizontal: spacing.lg, marginTop: -72 },
+  coverWrap: { width: 104, borderRadius: radii.md, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)', backgroundColor: colors.zinc900 },
+  cover: { width: '100%', aspectRatio: 2 / 3 },
+  titleBlock: { flex: 1, minWidth: 0, paddingBottom: 2 },
+  title: { ...typography.h2, fontSize: 22, color: colors.foreground },
+  factsRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm, marginTop: 4 },
+  facts: { fontSize: 14, color: colors.zinc400, fontVariant: ['tabular-nums'] },
+  ratingFact: { flexDirection: 'row', alignItems: 'center', gap: 3 },
+  content: { paddingHorizontal: spacing.lg, paddingTop: spacing.lg, gap: spacing.lg },
+  actions: { flexDirection: 'row', gap: spacing.sm },
+  primary: { flex: 1, height: 46, borderRadius: radii.full, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, backgroundColor: colors.violet500 },
+  primaryLabel: { fontSize: 15, fontWeight: '800', color: colors.primaryOn },
+  round: { width: 46, height: 46, borderRadius: radii.full, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surfaceSoft, borderWidth: 1, borderColor: colors.hairline },
+  pressed: { opacity: 0.8 },
+  card: { borderRadius: radii.xl, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.surfaceSofter, overflow: 'hidden' },
+  summaryRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 50, paddingHorizontal: spacing.md },
+  separated: { borderTopWidth: 1, borderTopColor: colors.hairline },
+  pressedRow: { backgroundColor: colors.surfaceSoft },
+  summaryText: { flex: 1, minWidth: 0 },
+  summaryLabel: { fontSize: 15, color: colors.foreground, fontWeight: '600' },
+  summaryDetail: { fontSize: 12, color: colors.zinc500, marginTop: 1 },
+  summaryValue: { fontSize: 14, color: colors.zinc400, maxWidth: '45%' },
+  description: { fontSize: 15, lineHeight: 22, color: colors.zinc300 },
+  more: { alignSelf: 'flex-start', marginTop: 2 },
+  moreLabel: { fontSize: 14, fontWeight: '700', color: colors.violet300 },
+  section: { gap: spacing.sm },
+  sectionTitle: { ...typography.h3, color: colors.foreground },
+  facts2: { flexDirection: 'row', flexWrap: 'wrap', padding: spacing.md, rowGap: spacing.md },
+  fact: { width: '50%', gap: 2 },
+  factWide: { width: '100%', gap: 4 },
+  factLabel: { fontSize: 12, color: colors.zinc500 },
+  factValue: { fontSize: 14, color: colors.foreground },
+  tags: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
+  tag: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: spacing.sm, paddingVertical: 4, borderRadius: radii.full, backgroundColor: colors.surfaceDeep },
+  tagOwned: { backgroundColor: 'rgba(52,211,153,0.14)' },
+  tagText: { fontSize: 12, fontWeight: '600', color: colors.zinc300 },
+  tagTextOwned: { color: colors.emerald300 },
 }));

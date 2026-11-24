@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { FlatList, Pressable, Text, TextInput, View } from 'react-native';
+import { FlatList, Pressable, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { Screen } from '@/components/Screen';
@@ -8,12 +8,15 @@ import { Chip } from '@/components/Chip';
 import { Sheet } from '@/components/Sheet';
 import { GameListRow } from '@/components/GameListRow';
 import { EmptyState, ErrorState, LoadingState } from '@/components/StateViews';
-import { useBacklog, useLibrary } from '@/state/queries';
+import { useShelves } from '@/state/diary-queries';
+import { useGameActions } from '@/features/diary/GameActions';
+import { GamePoster } from '@/features/diary/GamePoster';
+import { gameStatusMeta } from '@/features/diary/status-meta';
 import { useDiscoveryPages, type DiscoveryFilters } from '@/state/library-queries';
 import { useDebouncedValue } from '@/hooks/use-debounced-value';
 import { usePersistentState } from '@/hooks/use-persistent-state';
 import { themedStyles, useThemeColors, radii, spacing, typography } from '@/theme';
-import type { DiscoverItem, DiscoverSource } from '@clube-do-jogo/domain';
+import type { DiscoverItem, DiscoverSource, GameStatus } from '@clube-do-jogo/domain';
 
 const sources: Array<{ value: DiscoverSource; label: string; icon: keyof typeof Ionicons.glyphMap }> = [
   { value: 'popular', label: 'Populares', icon: 'flame-outline' },
@@ -65,13 +68,18 @@ export default function DiscoverScreen() {
     year,
   }), [search, genre, platform, year]);
 
+  const [view, setView] = usePersistentState<'grid' | 'list'>('clube-do-jogo:mobile:discover-view', 'grid');
   const discoverQuery = useDiscoveryPages(source, filters);
-  const libraryQuery = useLibrary();
-  const backlog = useBacklog();
+  const shelves = useShelves();
+  const actions = useGameActions();
+  const { width } = useWindowDimensions();
+  const cardWidth = (Math.min(width, 640) - spacing.lg * 2 - spacing.md) / 2;
+  const statusMeta = gameStatusMeta(colors);
 
-  const libraryIds = useMemo(
-    () => new Set((libraryQuery.data?.library ?? []).filter(item => item.inBacklog).map(item => item.game.id)),
-    [libraryQuery.data],
+  // The person's status on each game, for the corner of its cover (the catalog never reads a club).
+  const statuses = useMemo(
+    () => new Map<string, GameStatus>((shelves.data ?? []).map(entry => [entry.game.id, entry.status])),
+    [shelves.data],
   );
   const items = useMemo(() => discoverQuery.data?.pages.flatMap(page => page.items) ?? [], [discoverQuery.data]);
   const activeFilterCount = [genre, platform, year].filter(value => value !== null && value !== undefined).length;
@@ -95,24 +103,37 @@ export default function DiscoverScreen() {
   return (
     <Screen scroll={false}>
       <FlatList
+        key={view}
         style={styles.flatList}
         data={items}
+        numColumns={view === 'grid' ? 2 : 1}
+        columnWrapperStyle={view === 'grid' ? styles.gridRow : undefined}
         keyExtractor={(item: DiscoverItem) => item.game.id}
         renderItem={({ item }) => {
-          const inLibrary = libraryIds.has(item.game.id);
+          const status = statuses.get(item.game.id) ?? null;
+          if (view === 'grid') {
+            return (
+              <View style={{ width: cardWidth }}>
+                <GamePoster game={item.game} status={status} caption />
+                {item.game.release_year ? <Text style={styles.year}>{item.game.release_year}</Text> : null}
+              </View>
+            );
+          }
           return (
             <GameListRow
               game={item.game}
               onPress={() => router.push({ pathname: '/(app)/jogos/[id]', params: { id: item.game.id } })}
+              onLongPress={() => actions.openMenu(item.game)}
+              subtitle={status ? <Text style={[styles.statusText, { color: statusMeta[status].color }]}>{statusMeta[status].label}</Text> : null}
               action={
                 <Pressable
-                  disabled={inLibrary || backlog.isPending}
-                  onPress={() => backlog.mutate({ gameId: item.game.id, inBacklog: true })}
+                  onPress={() => actions.openMenu(item.game)}
                   accessibilityRole="button"
-                  accessibilityLabel={inLibrary ? `${item.game.title} já está em Meus Jogos` : `Adicionar ${item.game.title} a Meus Jogos`}
-                  style={[styles.addButton, inLibrary && styles.addButtonDone]}
+                  accessibilityLabel={`Ações de ${item.game.title}`}
+                  hitSlop={8}
+                  style={styles.addButton}
                 >
-                  <Ionicons name={inLibrary ? 'checkmark' : 'add'} size={14} color={inLibrary ? colors.emerald400 : colors.violet300} />
+                  <Ionicons name="ellipsis-horizontal" size={16} color={colors.zinc300} />
                 </Pressable>
               }
             />
@@ -126,7 +147,20 @@ export default function DiscoverScreen() {
         keyboardShouldPersistTaps="handled"
         ListHeaderComponent={
           <View>
-            <AppHeader title="Explorar" subtitle="Descubra jogos para votar ou adicionar" />
+            <AppHeader
+              title="Explorar"
+              right={
+                <Pressable
+                  onPress={() => setView(view === 'grid' ? 'list' : 'grid')}
+                  accessibilityRole="button"
+                  accessibilityLabel={view === 'grid' ? 'Ver em lista' : 'Ver em grade'}
+                  hitSlop={8}
+                  style={styles.filterButton}
+                >
+                  <Ionicons name={view === 'grid' ? 'list' : 'grid-outline'} size={18} color={colors.zinc300} />
+                </Pressable>
+              }
+            />
 
             <View style={styles.searchRow}>
               <View style={styles.searchField}>
@@ -184,7 +218,6 @@ export default function DiscoverScreen() {
         }
       />
 
-      {backlog.isError ? <Text style={styles.formError}>{backlog.error?.message}</Text> : null}
 
       <Sheet visible={filtersOpen} title="Filtros" onClose={() => setFiltersOpen(false)}>
         <View style={styles.filterBody}>
@@ -226,7 +259,10 @@ export default function DiscoverScreen() {
 
 const useStyles = themedStyles(colors => ({
   flatList: { flex: 1 },
-  list: { paddingBottom: spacing.xxxl, gap: spacing.sm },
+  list: { paddingBottom: spacing.xxxl, gap: spacing.md },
+  gridRow: { gap: spacing.md },
+  year: { fontSize: 12, color: colors.zinc500, paddingHorizontal: 2, marginTop: 2 },
+  statusText: { fontSize: 12, fontWeight: '700' },
   searchRow: { flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.md },
   searchField: {
     flex: 1,

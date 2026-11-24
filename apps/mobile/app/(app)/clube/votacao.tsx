@@ -17,6 +17,7 @@ import { getRankingFormula } from '@/platform/config';
 import { useClubGameAdminAction } from '@/features/admin';
 import { useApp } from '@/state/app-provider';
 import { NoClubState } from '@/features/clubs';
+import { VotingDeckGate } from '@/features/voting/VotingDeckGate';
 import { useBacklog, useRanking, useVote } from '@/state/queries';
 import { usePersistentState } from '@/hooks/use-persistent-state';
 import { themedStyles, useThemeColors, radii, spacing, typography } from '@/theme';
@@ -28,7 +29,8 @@ import {
   type RankingGroup,
   type RankingView as RankingViewMode,
 } from '@/features/ranking/ranking-view';
-import { gameCoverUrl, type Game, type RankingItem, type VoteChoice, type VoteReason } from '@clube-do-jogo/domain';
+import { type Game, type RankingItem, type VoteChoice, type VoteReason } from '@clube-do-jogo/domain';
+import { gameCoverUrl } from '@/lib/media';
 
 const rankingViews: Array<{ value: RankingViewMode; label: string; icon: keyof typeof Ionicons.glyphMap }> = [
   { value: 'ranking', label: 'Ranking atual', icon: 'reorder-four-outline' },
@@ -67,8 +69,8 @@ export default function RankingScreen() {
   const { clubId, isDemo } = useApp();
   if (!clubId && !isDemo) {
     return (
-      <Screen>
-        <AppHeader title="Ranking" />
+      <Screen edges={[]}>
+        <AppHeader title="Votação" />
         <NoClubState />
       </Screen>
     );
@@ -80,7 +82,7 @@ function RankingContent() {
   const colors = useThemeColors();
   const styles = useStyles();
   const router = useRouter();
-  const { isAdmin, isHistorical, selectedMonth } = useApp();
+  const { userId, clubId, isAdmin, isHistorical, selectedMonth } = useApp();
   const voteMonth = shiftMonth(selectedMonth, 1);
   const rankingQuery = useRanking();
   const vote = useVote();
@@ -169,7 +171,7 @@ function RankingContent() {
   const searchedEmpty = ranking.length > 0 && filteredRanking.length === 0;
 
   return (
-    <Screen scroll={false}>
+    <Screen scroll={false} edges={[]}>
       <SectionList
         style={styles.flatList}
         sections={sections}
@@ -393,12 +395,12 @@ function RankingContent() {
               disabled={actionsTarget.inBacklog}
               onPress={() => addToLibrary(actionsTarget)}
               accessibilityRole="button"
-              accessibilityLabel={actionsTarget.inBacklog ? 'Já está em Meus Jogos' : 'Adicionar a Meus Jogos'}
+              accessibilityLabel={actionsTarget.inBacklog ? 'Já está em Quero jogar' : 'Marcar como Quero jogar'}
               style={[styles.sheetItem, actionsTarget.inBacklog && styles.sheetItemDisabled]}
             >
               <Ionicons name={actionsTarget.inBacklog ? 'checkmark' : 'library-outline'} size={18} color={actionsTarget.inBacklog ? colors.emerald400 : colors.zinc400} />
               <Text style={[styles.sheetItemLabel, actionsTarget.inBacklog && styles.sheetItemLabelDone]}>
-                {actionsTarget.inBacklog ? 'Já está em Meus Jogos' : 'Adicionar a Meus Jogos'}
+                {actionsTarget.inBacklog ? 'Já está em Quero jogar' : 'Marcar como Quero jogar'}
               </Text>
             </Pressable>
             {isAdmin ? (
@@ -421,6 +423,8 @@ function RankingContent() {
       </Sheet>
 
       {clubGameAdmin.sheet}
+      {/* The quick voting deck opens only here, never over the club page. */}
+      <VotingDeckGate key={`voting-deck-${userId ?? 'anonymous'}:${clubId ?? 'none'}`} />
     </Screen>
   );
 }

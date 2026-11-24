@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AppState, Image, Text, View } from 'react-native';
 import type { ClubGameUndoPreview } from '@clube-do-jogo/data';
-import { gameCoverUrl } from '@clube-do-jogo/domain';
+import { gameCoverUrl } from '@/lib/media';
 import { formatMonth, formatShortDate } from '@/lib/format';
 import { Button } from '@/components/Button';
 import { EmptyState, ErrorState, LoadingState } from '@/components/StateViews';
@@ -52,7 +52,7 @@ export function AdminClubPanel() {
   return (
     <View style={styles.container}>
       <View style={styles.card}>
-        <Text style={styles.cardLabel}>Jogo do mês</Text>
+        <Text style={styles.cardLabel}>Jogo do ciclo</Text>
         {gameOfMonthQuery.isLoading ? (
           <LoadingState label="Carregando ciclo atual…" />
         ) : gameOfMonthQuery.isError ? (

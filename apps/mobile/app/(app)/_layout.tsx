@@ -2,19 +2,19 @@ import { Stack } from 'expo-router';
 import { useApp } from '@/state/app-provider';
 import { RewardsGate } from '@/features/rewards';
 import { ProductUpdateGate } from '@/features/product-updates';
-import { VotingDeckGate } from '@/features/voting/VotingDeckGate';
+import { GameActionsProvider } from '@/features/diary/GameActions';
 import { useNativeTheme } from '@/theme';
 import { APP_STACK_ANCHOR } from '@/lib/nav-intent';
 
 export const unstable_settings = { anchor: APP_STACK_ANCHOR };
 
 export default function AppGroupLayout() {
-  const { userId, clubId } = useApp();
+  const { userId } = useApp();
   const theme = useNativeTheme();
   const scenic = theme.scene !== 'none';
 
   return (
-    <>
+    <GameActionsProvider>
       <Stack
         screenOptions={{
           headerStyle: { backgroundColor: theme.colors.background },
@@ -26,13 +26,17 @@ export default function AppGroupLayout() {
         }}
       >
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="jogos/[id]" options={{ title: 'Jogo' }} />
+        <Stack.Screen name="jogos/[id]" options={{ headerShown: false }} />
+        <Stack.Screen name="anotacoes/[id]" options={{ title: 'Anotações' }} />
         <Stack.Screen name="perfil/[id]" options={{ title: 'Perfil' }} />
-        <Stack.Screen name="configuracoes" options={{ title: 'Configurações' }} />
+        <Stack.Screen name="configuracoes" options={{ title: 'Ajustes' }} />
+        <Stack.Screen name="clube/votacao" options={{ title: 'Votação' }} />
+        <Stack.Screen name="clube/conversa" options={{ title: 'Conversa' }} />
+        <Stack.Screen name="clube/ciclos/index" options={{ title: 'Ciclos anteriores' }} />
+        <Stack.Screen name="clube/ciclos/[month]" options={{ title: 'Ciclo' }} />
       </Stack>
       <RewardsGate key={userId ?? 'anonymous'} />
-      <VotingDeckGate key={`voting-deck-${userId ?? 'anonymous'}:${clubId ?? 'none'}`} />
       <ProductUpdateGate key={`product-update-${userId ?? 'anonymous'}`} />
-    </>
+    </GameActionsProvider>
   );
 }

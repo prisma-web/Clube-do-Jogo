@@ -55,7 +55,7 @@ test('deep link protegido pós-login cria a aba inicial antes do detalhe', () =>
       unstable_settings: { anchor: APP_STACK_ANCHOR },
     },
     './(app)/(tabs)/_layout.tsx': { default: EmptyRoute },
-    './(app)/(tabs)/jogo-do-mes.tsx': { default: EmptyRoute },
+    './(app)/(tabs)/clube.tsx': { default: EmptyRoute },
     './(app)/jogos/[id].tsx': { default: EmptyRoute },
   };
   const context = Object.assign(

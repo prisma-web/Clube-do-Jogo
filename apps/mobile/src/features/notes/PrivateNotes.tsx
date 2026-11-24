@@ -19,20 +19,41 @@ import { useNoteImageEncoder } from './NoteImageEncoder';
 // scaled to the device viewport instead of a CSS viewport unit.
 const LIST_MAX_HEIGHT = Math.min(Dimensions.get('window').height * 0.56, 560);
 
-type PrivateNotesProps = { gameId: string; snapshotMonth?: string };
+/** A period when the game was the cycle's game of one of the person's clubs ("Durante o ciclo de …"). */
+export interface NoteCycleMarker {
+  start: string;
+  end: string | null;
+  label: string;
+}
+
+type PrivateNotesProps = {
+  gameId: string;
+  snapshotMonth?: string;
+  /**
+   * The game's own notes page: the person's notes, never a club snapshot, always writable, filling the
+   * screen. Without it the editor follows the browsed cycle (read-only on a past one), as before.
+   */
+  personal?: boolean;
+  markers?: readonly NoteCycleMarker[];
+};
 
 export function PrivateNotes(props: PrivateNotesProps) {
   const { sessionEpoch, selectedMonth } = useAppInternal();
-  return <NotesEditor key={`${sessionEpoch}:${props.gameId}:${props.snapshotMonth || selectedMonth}`} {...props} />;
+  const scope = props.personal ? 'personal' : props.snapshotMonth || selectedMonth;
+  return <NotesEditor key={`${sessionEpoch}:${props.gameId}:${scope}`} {...props} />;
 }
 
-function NotesEditor({ gameId, snapshotMonth }: PrivateNotesProps) {
+function markerAt(markers: readonly NoteCycleMarker[] | undefined, createdAt: string) {
+  return markers?.find(marker => createdAt >= marker.start && (!marker.end || createdAt <= marker.end)) ?? null;
+}
+
+function NotesEditor({ gameId, snapshotMonth, personal, markers }: PrivateNotesProps) {
   const colors = useThemeColors();
   const styles = useStyles();
   const { isDemo, isHistorical, userId } = useAppInternal();
-  const readOnly = Boolean(snapshotMonth) || isHistorical;
+  const readOnly = Boolean(snapshotMonth) || (!personal && isHistorical);
 
-  const notesQuery = useNotes(gameId, { snapshotMonth });
+  const notesQuery = useNotes(gameId, personal ? { snapshotMonth: null } : { snapshotMonth });
   const deleteNote = useDeleteNote();
   const draftState = useNoteDraft(gameId);
   const pendingQueue = useNotesPendingQueue(gameId);
@@ -135,8 +156,8 @@ function NotesEditor({ gameId, snapshotMonth }: PrivateNotesProps) {
   }
 
   return (
-    <View style={styles.container}>
-      {!readOnly && !isDemo ? (
+    <View style={[styles.container, personal && styles.listFill]}>
+      {!readOnly && !isDemo && !personal ? (
         <View style={styles.syncNotice}>
           <Ionicons name="information-circle-outline" size={14} color={colors.zinc400} />
           <Text style={styles.syncNoticeText}>
@@ -146,21 +167,33 @@ function NotesEditor({ gameId, snapshotMonth }: PrivateNotesProps) {
       ) : null}
 
       {notes.length === 0 ? (
+        <View style={personal ? styles.listFill : undefined}>
         <EmptyState
           icon="create-outline"
-          title={snapshotMonth ? 'Nenhuma anotação neste ciclo' : 'Guarde ideias para a reunião'}
+          title={snapshotMonth ? 'Nenhuma anotação neste ciclo' : personal ? 'Nenhuma anotação ainda' : 'Guarde ideias para a reunião'}
           description={snapshotMonth ? 'Não havia anotações registradas quando o ciclo foi encerrado.' : 'Registre detalhes, teorias e momentos do jogo conforme avança.'}
         />
+        </View>
       ) : (
         <ScrollView
           ref={listRef}
-          style={styles.list}
+          style={personal ? styles.listFill : styles.list}
           contentContainerStyle={styles.listContent}
           nestedScrollEnabled
           onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: false })}
         >
-          {notes.map((note, index) => (
+          {notes.map((note, index) => {
+            const marker = markerAt(markers, note.createdAt);
+            const showMarker = Boolean(marker) && marker !== markerAt(markers, notes[index - 1]?.createdAt ?? '');
+            return (
             <View key={note.id}>
+              {showMarker ? (
+                <View style={styles.cycleMarker} accessibilityRole="header">
+                  <View style={styles.cycleMarkerLine} />
+                  <Text style={styles.cycleMarkerText} numberOfLines={1}>{marker!.label}</Text>
+                  <View style={styles.cycleMarkerLine} />
+                </View>
+              ) : null}
               {shouldShowDateSeparator(notes[index - 1]?.createdAt, note.createdAt) ? (
                 <View style={styles.dateSeparator}>
                   <Text style={styles.dateSeparatorText}>{formatDate(note.createdAt)}</Text>
@@ -194,7 +227,8 @@ function NotesEditor({ gameId, snapshotMonth }: PrivateNotesProps) {
                 </View>
               </View>
             </View>
-          ))}
+            );
+          })}
         </ScrollView>
       )}
 
@@ -332,6 +366,10 @@ const useStyles = themedStyles(colors => ({
   },
   syncNoticeText: { flex: 1, ...typography.small, color: colors.zinc500, lineHeight: 16 },
   list: { maxHeight: LIST_MAX_HEIGHT },
+  listFill: { flex: 1 },
+  cycleMarker: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginVertical: spacing.sm },
+  cycleMarkerLine: { flex: 1, height: 1, backgroundColor: colors.hairline },
+  cycleMarkerText: { fontSize: 11, fontWeight: '800', color: colors.amber300, flexShrink: 1 },
   listContent: { gap: spacing.sm },
   dateSeparator: { alignItems: 'center', marginVertical: spacing.sm },
   dateSeparatorText: {
