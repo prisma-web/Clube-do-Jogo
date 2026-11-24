@@ -1,25 +1,156 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { CalendarPlus2, ChevronRight, Crown, RefreshCw, RotateCcw, Undo2 } from "lucide-react";
 import type { Game } from "@/lib/types";
 import { useUrlDialog } from "@/hooks/use-url-state";
+import { apiFetch } from "@/lib/api-client";
+import { createClient } from "@/lib/supabase/client";
 import { type ClubUndoPreview, useApp } from "./app-provider";
+import type { Club } from "./club-context";
 import { GameDialogPreview } from "./game-dialog-preview";
 import { Button, IconButton } from "./ui/button";
 import { Notice } from "./ui/form";
 import { Sheet } from "./ui/sheet";
 
+type ClubGameOps = Pick<
+  ReturnType<typeof useApp>,
+  "isAdmin" | "setClubGame" | "previewClubGameUndo" | "undoClubGameChange" | "redoClubGameChange"
+> & { activeCycle: { game_id: string | null; game?: { title?: string | null } | null } | null };
+
+const resultError = (result: unknown) =>
+  result && typeof result === "object" && "error" in result ? (result as { error?: unknown }).error || null : null;
+
+/**
+ * The same operations as the active club's (`useApp`), for any club the person administers: the
+ * game page is club-agnostic, so the admin picks the club. Reads that club's active cycle when the
+ * dialog opens; after a change, the app's active club state is refreshed too (it may be the same).
+ */
+function useTargetClubOps(club: Club | null | undefined, open: boolean): ClubGameOps | null {
+  const { runOptimistic, showError, refreshClubState, isDemo } = useApp();
+  const supabase = useMemo(() => (club ? createClient(club.id) : null), [club]);
+  const [activeCycle, setActiveCycle] = useState<ClubGameOps["activeCycle"]>(null);
+  const fetchCycle = useCallback(async () => {
+    if (!supabase) return null;
+    const { data } = await supabase
+      .from("club_cycles")
+      .select("month, game_id, game:games(title)")
+      .eq("status", "active")
+      .maybeSingle();
+    return (data as { month: string; game_id: string | null; game: { title: string | null } | null } | null) || null;
+  }, [supabase]);
+  const loadCycle = useCallback(async () => {
+    const cycle = await fetchCycle();
+    setActiveCycle(cycle);
+    return cycle;
+  }, [fetchCycle]);
+  useEffect(() => {
+    if (!open) return;
+    let alive = true;
+    void fetchCycle().then((cycle) => alive && setActiveCycle(cycle));
+    return () => {
+      alive = false;
+    };
+  }, [fetchCycle, open]);
+
+  return useMemo(() => {
+    if (!club || !supabase || isDemo) return null;
+    const after = () => {
+      void loadCycle();
+      void refreshClubState().catch(() => undefined);
+    };
+    const run = async <T,>(label: string, rpc: string, args: Record<string, unknown>) => {
+      let data: T | null = null;
+      const succeeded = await runOptimistic(label, () => undefined, () => undefined, async () => {
+        const result = await supabase.rpc(rpc, args);
+        data = result.data as T | null;
+        return result;
+      });
+      if (succeeded) after();
+      return { succeeded, data: data as T | null };
+    };
+    return {
+      isAdmin: club.role === "owner" || club.role === "admin",
+      activeCycle,
+      async setClubGame(game, mode) {
+        const current = await loadCycle();
+        const { succeeded, data } = await run<{ undo_event_id?: string }>(
+          mode === "next" ? "Iniciando novo ciclo…" : current ? "Trocando jogo do ciclo…" : "Criando ciclo…",
+          "set_scoped_club_game",
+          { target_club: club.id, selected_game_id: game.id, mode },
+        );
+        if (succeeded) {
+          const month = (await loadCycle())?.month;
+          void apiFetch("/api/push/club-game", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ clubId: club.id, gameId: game.id, month }),
+          }).catch(() => undefined);
+          if (mode === "next" && current?.month)
+            void apiFetch("/api/push/rewards", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ clubId: club.id, clubMonth: current.month }),
+            }).catch(() => undefined);
+        }
+        return { succeeded, undoEventId: data?.undo_event_id };
+      },
+      async previewClubGameUndo(eventId) {
+        const result = await supabase.rpc("scoped_cycle_undo_preview", { change_event_id: eventId });
+        const error = resultError(result);
+        if (error) {
+          showError(error);
+          return null;
+        }
+        return result.data as ClubUndoPreview | null;
+      },
+      async undoClubGameChange(eventId, forceDelete = false) {
+        const { succeeded, data } = await run<{ redo_event_id?: string; previous_undo_event_id?: string; redo_expires_at?: string }>(
+          "Revertendo decisão do ciclo…",
+          "scoped_cycle_undo",
+          { change_event_id: eventId, force_delete: forceDelete },
+        );
+        return {
+          succeeded,
+          redoEventId: data?.redo_event_id,
+          previousUndoEventId: data?.previous_undo_event_id,
+          redoExpiresAt: data?.redo_expires_at,
+        };
+      },
+      async redoClubGameChange(eventId) {
+        const { succeeded, data } = await run<{ undo_event_id?: string }>("Refazendo decisão do ciclo…", "scoped_cycle_redo", {
+          change_event_id: eventId,
+        });
+        return { succeeded, undoEventId: data?.undo_event_id };
+      },
+    };
+  }, [activeCycle, club, isDemo, loadCycle, refreshClubState, runOptimistic, showError, supabase]);
+}
+
+/** The URL dialog id of the admin dialog: one per club when the dialog targets a given club. */
+export function clubGameDialogId(club?: Pick<Club, "slug"> | null) {
+  return club ? `club-game-${club.slug}` : "club-game";
+}
+
 export function ClubGameAdminDialog({
   game,
+  club,
   variant = "button",
   className,
 }: {
   game: Game;
-  /** `none`: sem gatilho próprio (abra com `useUrlDialog("club-game", { item: game.id }).show()`). */
+  /**
+   * The club to change. Without it, the active club (`useApp`). The game page passes it: it is not
+   * tied to a club, so the admin picks one of the clubs they administer.
+   */
+  club?: Club | null;
+  /** `none`: sem gatilho próprio (abra com `useUrlDialog(clubGameDialogId(club), { item: game.id }).show()`). */
   variant?: "button" | "icon" | "none";
   className?: string;
 }) {
+  const app = useApp();
+  const dialog = useUrlDialog(clubGameDialogId(club), { item: game.id });
+  const target = useTargetClubOps(club, dialog.open);
   const {
     isAdmin,
     activeCycle,
@@ -27,8 +158,7 @@ export function ClubGameAdminDialog({
     previewClubGameUndo,
     undoClubGameChange,
     redoClubGameChange,
-  } = useApp();
-  const dialog = useUrlDialog("club-game", { item: game.id });
+  }: ClubGameOps = target || app;
   const [submitting, setSubmitting] = useState(false);
   const [undoPreview, setUndoPreview] = useState<ClubUndoPreview | null>(null);
 
@@ -118,11 +248,12 @@ export function ClubGameAdminDialog({
         onOpenChange={(open) => (open ? dialog.show() : dialog.close())}
         title={dialogTitle}
         description={
-          phase === "choose"
+          (club ? `${club.name} · ` : "") +
+          (phase === "choose"
             ? "Escolha o que deve acontecer com o ciclo."
             : phase === "confirm-undo"
               ? "Revise o que será removido antes de continuar."
-              : "A alteração fica no histórico administrativo."
+              : "A alteração fica no histórico administrativo.")
         }
       >
         <div className="space-y-4 pt-1">
