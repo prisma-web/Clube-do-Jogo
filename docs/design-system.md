@@ -218,10 +218,16 @@ capa nítida é o botão "Ampliar capa" (abre só ela); a Galeria mostra só cap
   abre o menu), mas não os eventos de ponteiro (segurar e deslizar continuam). Nunca dentro de outro link ou
   botão: aí só o destino da linha (ex.: a pilha do herói do ciclo leva ao progresso, onde cada linha leva ao
   perfil).
-- O perfil de outra pessoa mostra só o que o leitor pode ver (RLS); a biblioteca fechada diz "Biblioteca
-  privada", não "vazio". "Ver como os outros veem" (`?visao=visitante&como=`) é o próprio perfil desenhado
+- O perfil é público e é o mesmo para todos, com ou sem conta, sem depender de clube (docs/public-profiles.md):
+  nome, avatar, bio, favoritos de destaque, fundo exatamente como a pessoa montou e os números do que o
+  leitor pode ver. Registros e listas seguem a própria visibilidade (pública, seguidores, privada); a
+  biblioteca (jogos, status, consoles) segue a própria regra e, fechada, diz "Biblioteca privada", não
+  "vazio". "Ver como os outros veem" (`?visao=visitante&como=publico|seguidor`) é o próprio perfil desenhado
   como o de outra pessoa, com os dados pedidos ao servidor para a audiência escolhida (`profile_preview_*`),
   nunca filtrados no cliente.
+- Sem conta, ações levam à entrada e voltam à página: `signInHref(path)` / `useSignInHref()`
+  (`components/public-chrome.tsx`), ex.: o "Seguir" vira um link para `/entrar?next=<página>`. Páginas
+  públicas sem conta (`isPublicBrowsePath`) abrem em `PublicChrome` (marca, Explorar, Entrar), sem tab bar.
 
 ### Palavras
 
