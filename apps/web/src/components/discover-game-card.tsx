@@ -9,7 +9,8 @@ import { useGameWheel } from "./game/game-wheel";
 import { PosterCard } from "./ui/poster-card";
 
 /**
- * Jogo no Explorar: pôster, título em até duas linhas e uma linha de apoio (ano · nota · quem do clube jogou).
+ * Jogo no Explorar: um cartão do tema com a capa e, presos a ela, o título em até duas linhas e uma linha de apoio
+ * (ano · nota · quem do clube jogou); todos da mesma altura.
  * Segurar a capa (toque) abre a Roda do jogo: Registrar, Status, Favorito, Lista e Votação. O botão direito, a
  * tecla de menu e o "…" discreto no fim da linha abrem as mesmas ações em lista (no mouse o "…" só aparece no
  * hover/foco).
@@ -38,6 +39,7 @@ export function DiscoverGameCard({ item }: { item: DiscoverItem }) {
       title={game.title}
       src={game.image_url}
       titleLines={2}
+      surface="card"
       linkProps={{ ...wheel.trigger, "aria-keyshortcuts": "Shift+F10" }}
       badge={
         StatusIcon &&
