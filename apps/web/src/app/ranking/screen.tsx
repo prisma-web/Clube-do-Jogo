@@ -857,7 +857,8 @@ export function RankingScreen() {
                         {section.label}
                       </h2>
                     )}
-                    <div className="card overflow-hidden">
+                    {/* A chave por ciclo troca a lista de uma vez; a animação fica só para a reordenação por voto. */}
+                    <div key={selectedMonth} className="card overflow-hidden">
                       <ul
                         ref={section.key === "ranking" ? rankingParent : undefined}
                         className="divide-y divide-separator"

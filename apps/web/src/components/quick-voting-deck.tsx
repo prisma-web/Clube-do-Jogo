@@ -116,12 +116,30 @@ export function QuickVotingDeck() {
   }, [dismissedKey, enabled, neutralKey]);
 
   const hidden = hiddenIds?.key === dismissedKey ? hiddenIds : null;
+  // Jogos em que a pessoa já votou nesta visita. Tirar o voto no ranking é uma decisão dela: o baralho não
+  // reabre para perguntar de novo sobre esse jogo (só para jogos que entraram depois).
+  const [votedOnce, setVotedOnce] = useState<{ key: string; ids: ReadonlySet<string> }>({
+    key: dismissedKey,
+    ids: new Set(),
+  });
+  useEffect(() => {
+    const voted = (rankingQuery.data || []).filter((item) => item.votedByMe).map((item) => item.game.id);
+    queueMicrotask(() =>
+      setVotedOnce((current) => {
+        const known = current.key === dismissedKey ? current.ids : new Set<string>();
+        if (current.key === dismissedKey && voted.every((id) => known.has(id))) return current;
+        return { key: dismissedKey, ids: new Set([...known, ...voted]) };
+      }),
+    );
+  }, [dismissedKey, rankingQuery.data]);
   const candidates = useMemo(
     () =>
       newestUnvotedGames(rankingQuery.data || []).filter(
-        (item) => !hidden?.neutral.has(item.game.id),
+        (item) =>
+          !hidden?.neutral.has(item.game.id) &&
+          !(votedOnce.key === dismissedKey && votedOnce.ids.has(item.game.id)),
       ),
-    [hidden, rankingQuery.data],
+    [dismissedKey, hidden, rankingQuery.data, votedOnce],
   );
   const cards = useMemo(
     () => candidates.filter((item) => !reviewedGameIds.has(item.game.id)),
