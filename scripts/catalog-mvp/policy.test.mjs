@@ -395,6 +395,14 @@ test("minimum completeness does not require trailers or extra metadata", () => {
   );
   assert.equal(readiness({}), "collected");
 });
+test("records resting on production data stay legacy until real sources replace them", () => {
+  const legacy = { source: "production-export", igdbIds: ["1"] };
+  const full = { image_url: "/a", description: "A game", platforms: ["PC"] };
+  assert.equal(readiness({ ...full, qid: null, provenance: { legacy } }), "legacy");
+  assert.equal(readiness({ ...full, qid: "Q1", provenance: { legacy, cover: { source: "igdb-legacy" } } }), "legacy");
+  assert.equal(readiness({ ...full, qid: "Q1", provenance: { legacy, synopsis: { source: "igdb-legacy" } } }), "legacy");
+  assert.equal(readiness({ ...full, qid: "Q1", provenance: { legacy, cover: { source: "https://en.wikipedia.org/" } } }), "ready");
+});
 test("Steam editions do not silently become unrelated games", () => {
   assert.equal(compatibleTitle("Hades", "Hades II"), false);
   assert.equal(compatibleTitle("Portal", "Portal 2"), false);

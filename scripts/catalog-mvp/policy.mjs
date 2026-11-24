@@ -120,7 +120,16 @@ export function markDerivedYear(provenance, derived, previous, at = new Date().t
   else delete provenance.releaseYearDerived;
   return provenance;
 }
+/**
+ * A record whose minimum fields rest on production data (legacy-reconcile.mjs) is "legacy":
+ * it resolves references by id but is never published in search. A real cover and synopsis
+ * from the collector's sources (replacing the igdb-legacy ones) make it ready again.
+ */
+export const legacyBacked = (game) =>
+  Boolean(game.provenance?.legacy) &&
+  (!game.qid || game.provenance?.cover?.source === "igdb-legacy" || game.provenance?.synopsis?.source === "igdb-legacy");
 export function readiness(game) {
+  if (legacyBacked(game)) return "legacy";
   return game.image_url && game.description?.trim() && game.platforms?.length
     ? "ready"
     : game.description || game.platforms?.length

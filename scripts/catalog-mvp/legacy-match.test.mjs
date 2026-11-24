@@ -135,6 +135,11 @@ test("overrides: editorial mapping, collection target and legacy record", () => 
   assert.equal(matchRow({ title: "Rolla", igdb_id: 374635 }, ctx).status, "legacy");
   const legacy = matchRow({ title: "Anything", igdb_id: "555" }, ctx);
   assert.deepEqual([legacy.cgdbId, legacy.method], [9, "legacy"]);
+  const created = context([game(7, "Rolla", 2026, [], { qid: null, legacyIgdb: ["374635"] })], { overrides: [
+    ["374635", { legacy: true, reason: "Sem identidade" }],
+  ] });
+  const rolla = matchRow({ title: "Rolla", igdb_id: 374635 }, created);
+  assert.deepEqual([rolla.status, rolla.cgdbId, rolla.method], ["matched", 7, "editorial"]);
 });
 
 test("GOTY rows: one per IGDB id, the game title over a performer's name", () => {
@@ -153,4 +158,13 @@ test("legacy ids are stable UUIDs per IGDB id", () => {
   assert.match(a, /^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
   assert.equal(a, legacyId(createHash, 374635));
   assert.notEqual(a, legacyId(createHash, "374636"));
+});
+
+test("legacy covers come only from the IGDB image CDN", async () => {
+  const { legacyCoverUrl } = await import("./legacy-reconcile.mjs");
+  assert.equal(legacyCoverUrl("https://images.igdb.com/igdb/image/upload/t_cover_big/co1lat.jpg").hostname, "images.igdb.com");
+  for (const url of ["http://images.igdb.com/igdb/image/upload/t_cover_big/co1lat.jpg",
+    "https://www.igdb.com/games/rolla", "https://images.igdb.com/../etc/passwd",
+    "https://images.igdb.com.evil.test/igdb/image/upload/t_cover_big/co1lat.jpg"])
+    assert.throws(() => legacyCoverUrl(url), /legacy_cover_url_refused/, url);
 });

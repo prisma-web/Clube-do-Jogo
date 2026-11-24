@@ -182,6 +182,10 @@ export function matchRow(row, ctx) {
   const findQid = (qid) => ctx.cgdb.byQid.get(qid) || ctx.index.byQid.get(qid) || null;
 
   const override = (igdb && ctx.overrides?.get(igdb)) || ctx.overrides?.get(`title:${key}`);
+  const legacy = igdb && ctx.cgdb.byLegacy.get(igdb);
+  if (legacy?.length)
+    return result("matched", legacy[0], override ? override.method || "editorial" : "legacy", override ? "reviewed" : "legacy",
+      override?.reason || "Registro do CGDB com dados de produção para este IGDB id");
   if (override) {
     const method = override.method || "editorial";
     if (override.legacy) return result("legacy", null, method, "reviewed", override.reason, { legacyReason: override.reason });
@@ -190,8 +194,6 @@ export function matchRow(row, ctx) {
     return result("add", { qid: override.qid, title: override.title }, method, "reviewed", override.reason);
   }
   if (igdb) {
-    const legacy = ctx.cgdb.byLegacy.get(igdb);
-    if (legacy?.length) return result("matched", legacy[0], "legacy", "legacy", "Registro legado do CGDB com este IGDB id");
     const byId = ctx.cgdb.byIgdb.get(igdb) || [];
     if (byId.length) {
       // Wikidata sometimes lists one IGDB id on an original and on its remake: title and year decide.

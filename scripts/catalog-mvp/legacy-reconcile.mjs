@@ -8,21 +8,24 @@
 //                      CGDB lacks; cached in <data>/legacy/identities.json [--refresh]
 //   admit [--execute]  known identities → priority index + collection request (requests/<id>.json);
 //                      then run the collector: CATALOG_SKIP_GALLERY=1 npm run catalog:mvp -- collect
-//   legacy [--execute] records for real games the collector cannot make ready (override
-//                      `legacy: true`): production data + the production cover, re-encoded
+//   legacy [--execute] records for real games without identity (override `legacy: true`) and the
+//                      missing fields of mapped games the collector left unready: production data
+//                      and the production cover, re-encoded; readiness "legacy" (not in search)
 //
 // Inputs: --input <prod-referenced-games.jsonl> --goty <prod-unlinked-goty.jsonl>
 // (default <data>/legacy/export/). Decisions reviewed by a person: legacy-overrides.json.
 import { createHash } from "node:crypto";
+import { lookup } from "node:dns/promises";
 import { copyFile, mkdir, readFile, readdir, stat } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import sharp from "sharp";
-import { atomic, fetcher, loadEntity, readJson, values, withWorkerLock } from "./enrich-lib.mjs";
+import { atomic, fetcher, loadEntity, readJson, readiness, values, withWorkerLock } from "./enrich-lib.mjs";
 import { loadState, saveState } from "./enrich.mjs";
 import { encodeCover } from "./media.mjs";
-import { migrateGame } from "./synopses.mjs";
+import { privateAddress } from "./policy.mjs";
+import { migrateGame, setCollectedSynopsis } from "./synopses.mjs";
 import { admissibleIdentity } from "../catalog-priority/identity-policy.mjs";
 import { identity } from "../catalog-priority/rank.mjs";
 import { buildIndex, gotyRows, legacyId, matchRow, summarize, titleKey } from "./legacy-match.mjs";
@@ -78,7 +81,8 @@ export async function loadContext(dir) {
         entity?.sitelinks?.enwiki?.title, ...entityLabels(entity)].filter(Boolean),
       editions: (game.editions || []).map((e) => e.title).filter(Boolean),
       igdb: igdbIds(entity),
-      legacyIgdb: game.provenance?.legacy?.igdbIds || [],
+      // Records without identity are found by the IGDB id they were created for.
+      legacyIgdb: game.qid ? [] : game.provenance?.legacy?.igdbIds || [],
       formerQids: [game.provenance?.identityRedirect?.from, ...(merged.get(game.id) || [])].filter(Boolean),
     });
   }
@@ -158,13 +162,15 @@ export async function match(dir, options = {}) {
 
 const SPARQL = "https://query.wikidata.org/sparql";
 const wbget = (ids) => "https://www.wikidata.org/w/api.php?" + new URLSearchParams({
-  action: "wbgetentities", format: "json", ids: ids.join("|"), props: "claims|labels|sitelinks", languages: "en|pt", sitefilter: "enwiki",
+  action: "wbgetentities", format: "json", ids: ids.join("|"), props: "claims|labels|sitelinks", languages: "en|pt|mul", sitefilter: "enwiki",
 });
 function entityEvidence(entity) {
   const instanceOf = values(entity, "P31").map((v) => v?.id).filter(Boolean);
   const platforms = values(entity, "P400").map((v) => v?.id).filter(Boolean);
   return {
-    title: entity?.labels?.en?.value || entity?.labels?.pt?.value || null,
+    // Many recent items carry only the language-neutral "mul" label.
+    title: entity?.labels?.en?.value || entity?.labels?.mul?.value || entity?.labels?.pt?.value ||
+      (entity?.sitelinks?.enwiki?.title || "").replace(/\s*\((?:\d{4} )?video game\)$/, "") || null,
     enwiki: entity?.sitelinks?.enwiki?.title || null,
     year: earliestYear(entity), instanceOf, platforms, igdb: igdbIds(entity),
     admissible: admissibleIdentity({ instanceOf, platforms }), checkedAt: stamp(),
@@ -267,7 +273,10 @@ export async function admit(dir, options = {}) {
       const entity = item.entity;
       if (!known.has(item.qid)) {
         if (!entity?.admissible) { report.skipped.push(`${item.title} (${item.qid}): identidade não admissível ou não conferida`); continue; }
-        const row = { qid: item.qid, id: identity(item.qid), title: entity.title || item.title, aliases: [],
+        // An editorial target is another game than the production row: never take that row's title.
+        const title = entity.title || (item.method === "editorial" ? null : item.title);
+        if (!title) { report.skipped.push(`${item.qid}: sem rótulo no Wikidata`); continue; }
+        const row = { qid: item.qid, id: identity(item.qid), title, aliases: [],
           signals: { enwikiTitle: entity.enwiki || undefined }, lane: "legacy-reconcile", rank: index.games.length + 1, priority: 0,
           identitySource: `https://www.wikidata.org/wiki/${item.qid}`, identityCheckedAt: entity.checkedAt, legacyReconcile: item.method };
         index.games.push(row);
@@ -309,58 +318,126 @@ export function legacyRecord(id, entry, source, cover) {
     screenshot_urls: [], trailer_url: null, revision: 1, releases: [], issues: [], readiness: "legacy",
     provenance: {
       legacy: { source: "production-export", igdbIds: [String(entry.igdbId)], reason: entry.reason, createdAt: stamp() },
-      ...(source.description ? { synopsis: { source: "igdb-legacy", method: "Descrição do jogo em produção (IGDB), sem reescrita" } } : {}),
+      ...(source.description ? { synopsis: LEGACY_SYNOPSIS } : {}),
       ...(cover ? { cover } : {}),
       releaseYear: "Produção (IGDB)",
     },
   };
 }
 
+const LEGACY_SYNOPSIS = { source: "igdb-legacy", method: "Descrição do jogo em produção (IGDB), sem reescrita" };
+
+/**
+ * IGDB is not a CGDB source (policy.sourceUrl refuses it). The one exception: the cover
+ * production already shows for a legacy record, fetched once from the IGDB image CDN only.
+ */
+export function legacyCoverUrl(raw) {
+  const url = new URL(raw);
+  if (url.protocol !== "https:" || url.hostname !== "images.igdb.com" || url.port || url.username ||
+      !/^\/igdb\/image\/upload\/t_[a-z0-9_]+\/[a-z0-9]+\.(?:jpg|png|webp)$/.test(url.pathname))
+    throw new Error(`legacy_cover_url_refused: ${raw}`);
+  return url;
+}
+async function fetchLegacyCover(raw, cap = 8_000_000) {
+  const url = legacyCoverUrl(raw);
+  const addresses = await lookup(url.hostname, { all: true });
+  if (!addresses.length || addresses.some((a) => privateAddress(a.address))) throw new Error("Non-public address blocked");
+  const response = await fetch(url, { redirect: "error", signal: AbortSignal.timeout(20_000),
+    headers: { "User-Agent": process.env.CATALOG_USER_AGENT || "ClubeCatalogMVP/1.0 (local catalog research)" } });
+  if (!response.ok) throw new Error(`${url.hostname}: HTTP ${response.status}`);
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of response.body) {
+    size += chunk.length;
+    if (size > cap) throw new Error(`Response exceeds ${cap} bytes`);
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks);
+}
+
+/** The production cover, downloaded once and stored through the single cover encoder. */
+async function legacyCover(dir, id, url) {
+  const decoder = sharp(await fetchLegacyCover(url), { limitInputPixels: 24_000_000 });
+  const meta = await decoder.metadata();
+  const { bytes, stored } = await encodeCover(decoder);
+  await atomic(resolve(dir, "covers", `${id}.webp`), bytes);
+  return { source: "igdb-legacy", url, kind: "Capa do jogo em produção (IGDB)", review: "legacy-production",
+    width: meta.width, height: meta.height, ...stored, bytes: bytes.length };
+}
+
+/**
+ * Two cases, both kept out of search and resolvable by id:
+ *  - override `legacy: true` (a real game without a Wikidata identity): a new record;
+ *  - a CGDB game production maps to that the collector left unready (no cover, no synopsis):
+ *    only its missing fields come from production, marked igdb-legacy.
+ */
 export async function createLegacy(dir, options = {}) {
   const run = async () => {
     const { entries } = await match(dir, options);
     const { games, goty } = await inputs(dir, options);
-    const sources = new Map([...games, ...goty].map((g) => [String(g.igdb_id), g]));
-    const wanted = entries.filter((e) => e.status === "legacy" && e.igdbId);
+    // Production shows a placeholder when IGDB has no summary; that is not a synopsis.
+    const sources = new Map([...games, ...goty].map((g) => [String(g.igdb_id),
+      { ...g, description: /^sem descri[cç][aã]o dispon[ií]vel\.?$/i.test(String(g.description || "").trim()) ? "" : g.description }]));
     const state = await loadState(dir);
-    const existing = new Set(state.games.map((g) => g.id));
-    const http = fetcher(dir);
-    const created = [], failed = [];
-    let backupFile = null, coverBytes = 0;
-    for (const entry of [...new Map(wanted.map((e) => [e.igdbId, e])).values()]) {
+    const byId = new Map(state.games.map((g) => [g.id, g]));
+    const report = { execute: Boolean(options.execute), created: [], filled: [], failed: [], coverBytes: 0, backup: null };
+    const backup = async () => {
+      if (report.backup) return;
+      report.backup = resolve(dir, `catalog.json.bak-${compactStamp()}`);
+      await copyFile(resolve(dir, "catalog.json"), report.backup);
+    };
+    const cover = async (id, title, url) => {
+      if (!url) return null;
+      try {
+        const stored = await legacyCover(dir, id, url);
+        report.coverBytes += stored.bytes;
+        return stored;
+      } catch (error) { report.failed.push(`${title}: ${error.message}`); return null; }
+    };
+    const unique = (list) => [...new Map(list.map((e) => [e.igdbId, e])).values()];
+
+    for (const entry of unique(entries.filter((e) => e.status === "legacy" && e.igdbId))) {
       const id = legacyId(createHash, entry.igdbId);
-      if (existing.has(id)) continue;
+      if (byId.has(id)) continue;
+      report.created.push(entry.title);
+      if (!options.execute) continue;
       const source = sources.get(entry.igdbId) || {};
-      if (!options.execute) { created.push(entry.title); continue; }
-      let cover = null;
-      if (source.image_url) {
-        try {
-          const response = await http.get(source.image_url, { cap: 8_000_000, ttlDays: 0 });
-          const decoder = sharp(response.bytes, { limitInputPixels: 24_000_000 });
-          const meta = await decoder.metadata();
-          const { bytes, stored } = await encodeCover(decoder);
-          await atomic(resolve(dir, "covers", `${id}.webp`), bytes);
-          coverBytes += bytes.length;
-          cover = { source: "igdb-legacy", url: source.image_url, kind: "Capa do jogo em produção (IGDB)",
-            review: "legacy-production", width: meta.width, height: meta.height, ...stored, bytes: bytes.length };
-        } catch (error) { failed.push(`${entry.title}: ${error.message}`); }
-      }
-      if (!backupFile) {
-        backupFile = resolve(dir, `catalog.json.bak-${compactStamp()}`);
-        await copyFile(resolve(dir, "catalog.json"), backupFile);
-      }
-      const record = legacyRecord(id, entry, source, cover);
+      await backup();
+      const record = legacyRecord(id, entry, source, await cover(id, entry.title, source.image_url));
       migrateGame(record);
       state.games.push(record);
-      existing.add(id);
-      created.push(entry.title);
+      byId.set(id, record);
     }
-    if (options.execute && backupFile) {
+
+    const unready = entries.filter((e) => e.status === "matched" && e.igdbId && ["review", "collected"].includes(e.readiness));
+    for (const entry of unique(unready)) {
+      const game = byId.get(entry.cgdbId), source = sources.get(entry.igdbId) || {};
+      if (!game || ["ready", "legacy"].includes(game.readiness)) continue;
+      const fields = [!game.image_url && source.image_url && "cover", !game.description?.trim() && source.description && "description",
+        !game.platforms?.length && source.platforms?.length && "platforms", !game.release_year && source.release_year && "release_year"].filter(Boolean);
+      report.filled.push(`${game.title}: ${fields.join(", ") || "nenhum campo"}`);
+      if (!options.execute || !fields.length) continue;
+      await backup();
+      if (fields.includes("cover")) {
+        const stored = await cover(game.id, game.title, source.image_url);
+        if (stored) { game.image_url = `/api/local-catalog/${game.id}/cover`; game.provenance.cover = stored; delete game.provenance.coverFile; }
+      }
+      if (fields.includes("description")) setCollectedSynopsis(game, source.description, LEGACY_SYNOPSIS);
+      if (fields.includes("platforms")) game.platforms = source.platforms;
+      if (fields.includes("release_year")) { game.release_year = source.release_year; game.provenance.releaseYear = "Produção (IGDB)"; }
+      const filled = [...new Set([...(game.provenance.legacy?.fields || []), ...fields])];
+      game.provenance.legacy = { source: "production-export", igdbIds: [entry.igdbId], fields: filled, createdAt: stamp(),
+        reason: "O coletor não completou a ficha; os campos que faltavam vieram de produção" };
+      game.readiness = readiness(game);
+      game.revision = (Number(game.revision) || 1) + 1;
+    }
+
+    if (options.execute && report.backup) {
       state.stats.legacy = state.games.filter((g) => g.readiness === "legacy").length;
       await saveState(dir, state);
       await match(dir, options);
     }
-    return { execute: Boolean(options.execute), created, failed, coverBytes, backup: backupFile };
+    return report;
   };
   return options.execute ? withWorkerLock(dir, run) : run();
 }
