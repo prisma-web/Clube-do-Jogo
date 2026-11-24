@@ -108,9 +108,9 @@ export function CycleHero({ game, cycle, past = false, rows, onPressProgress, ac
         </View>
       ) : null}
       <View style={styles.inner}>
-        <View style={styles.chip}>
-          <MaterialCommunityIcons name="crown" size={15} color={colors.amber300} />
-          <Text style={styles.chipText}>{name}</Text>
+        <View style={[styles.chip, theme.isLight && styles.chipLight]}>
+          <MaterialCommunityIcons name="crown" size={15} color={theme.isLight ? colors.amber400 : colors.amber300} />
+          <Text style={[styles.chipText, theme.isLight && styles.chipTextLight]}>{name}</Text>
         </View>
         <Pressable onPress={openGame} accessibilityRole="button" accessibilityLabel={`Ficha de ${game.title}`} style={styles.coverWrap}>
           {cover ? (
@@ -143,6 +143,9 @@ const useStyles = themedStyles(colors => ({
     borderWidth: 1, borderColor: 'rgba(252,211,77,0.4)', backgroundColor: 'rgba(0,0,0,0.35)',
   },
   chipText: { fontSize: 12, fontWeight: '800', color: colors.amber200, letterSpacing: 0.3 },
+  // Light themes: the chip sits on the paper veil, so it takes the card and the ink.
+  chipLight: { backgroundColor: colors.surface, borderColor: colors.hairline },
+  chipTextLight: { color: colors.foreground },
   coverWrap: { marginTop: spacing.lg, width: 152, borderRadius: radii.lg, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)', backgroundColor: colors.zinc900 },
   cover: { width: '100%', aspectRatio: 3 / 4 },
   coverEmpty: { alignItems: 'center', justifyContent: 'center', padding: spacing.md },

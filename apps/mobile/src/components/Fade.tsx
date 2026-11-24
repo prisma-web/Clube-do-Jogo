@@ -5,7 +5,7 @@ import { View, type StyleProp, type ViewStyle } from 'react-native';
  * build). Each step is a layer from its own top down to the bottom, so the layers never leave gaps or
  * overlapping seams; their opacities are chosen so the stack reaches the eased target at every step.
  */
-export function Fade({ color, height, from = 0, to = 1, steps = 16, style }: {
+export function Fade({ color, height, from = 0, to = 1, steps: requestedSteps, style }: {
   color: string;
   height: number;
   from?: number;
@@ -13,6 +13,8 @@ export function Fade({ color, height, from = 0, to = 1, steps = 16, style }: {
   steps?: number;
   style?: StyleProp<ViewStyle>;
 }) {
+  // About one step every 2 pt: coarser steps read as stripes over a textured cover.
+  const steps = requestedSteps ?? Math.max(8, Math.min(72, Math.ceil(height / 2)));
   const band = height / steps;
   // Ease in: the fade gathers near the bottom, and the last fifth is fully covered.
   const target = (index: number) => {
@@ -27,7 +29,7 @@ export function Fade({ color, height, from = 0, to = 1, steps = 16, style }: {
         return (
           <View
             key={index}
-            style={{ position: 'absolute', left: 0, right: 0, bottom: 0, top: Math.round(index * band), backgroundColor: color, opacity }}
+            style={{ position: 'absolute', left: 0, right: 0, bottom: 0, top: index * band, backgroundColor: color, opacity }}
           />
         );
       })}
