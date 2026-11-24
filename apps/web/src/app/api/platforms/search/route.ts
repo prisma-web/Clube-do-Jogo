@@ -1,10 +1,6 @@
-import { createClient, getRequestClaims } from "@/lib/supabase/server";
 import { platformCatalog as platforms } from "@/lib/catalog-taxonomy";
+// A fixed list: open to everyone (signed out, the proxy limits it per address).
 export async function GET(request: Request) {
-  const db = await createClient();
-  const claims = await getRequestClaims(db);
-  if (!claims)
-    return Response.json({ error: "Não autorizado." }, { status: 401 });
   const q = (new URL(request.url).searchParams.get("q") || "").toLowerCase();
   return Response.json(
     platforms

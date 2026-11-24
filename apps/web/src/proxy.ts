@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
-import { apiGate } from "@/lib/rate-limit";
+import { anonymousGate, apiGate } from "@/lib/rate-limit";
+import { isPublicCatalogApi } from "@/lib/public-catalog";
 import { bearerToken, createBearerClient } from "@/lib/supabase/bearer";
 export async function proxy(request: NextRequest) {
   if (
@@ -109,6 +110,18 @@ export async function proxy(request: NextRequest) {
       NextResponse.json({ error: "Não autorizado." }, { status: 401 });
     // A header that is present but not "Bearer <token>" is rejected, never ignored.
     if (useBearer && !token) return unauthorized();
+    // Cached local artwork is not a catalog search: only this exact development-only GET
+    // avoids the search quota (members) and the per-address quota (signed out).
+    const localMedia =
+      process.env.NODE_ENV === "development" &&
+      process.env.CATALOG_SOURCE === "local-file" &&
+      request.method === "GET" &&
+      /^(localhost|127\.0\.0\.1|\[::1\])(?::\d{1,5})?$/.test(
+        request.headers.get("host") || "",
+      ) &&
+      /^\/api\/local-catalog\/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\/(?:cover|screenshots\/[a-f0-9]{64})$/i.test(
+        path,
+      );
     // 1) Authenticity, locally. getClaims() verifies the JWT signature against the
     //    project's JWKS (cached per process for 10 min) and checks `exp`, with no Auth
     //    server round trip. PRODUCTION PREREQUISITE: the Supabase project must sign
@@ -119,7 +132,25 @@ export async function proxy(request: NextRequest) {
     const { data: verified, error: claimsError } = await db.auth.getClaims(
       token ?? undefined,
     );
-    if (claimsError || !verified?.claims?.sub) return unauthorized();
+    if (claimsError || !verified?.claims?.sub) {
+      // Signed out (no Authorization header and no valid cookie session): reading the catalog is
+      // open to everyone (lib/public-catalog.ts), limited per client address in the database.
+      // The development-only local artwork stays unlimited, as it is for members.
+      if (useBearer || !(localMedia || isPublicCatalogApi(request.method, path))) return unauthorized();
+      if (localMedia) return response;
+      const limit = await anonymousGate(request.headers);
+      if (limit === "limited")
+        return NextResponse.json(
+          { error: "Muitas solicitações. Tente novamente em um minuto." },
+          { status: 429, headers: { "Retry-After": "60" } },
+        );
+      if (limit === "unavailable")
+        return NextResponse.json(
+          { error: "Entre na sua conta para ver o catálogo agora." },
+          { status: 503 },
+        );
+      return response;
+    }
     // 2) Revocation, MFA and rate limit in ONE database call. api_gate runs
     //    session_assured() (the session row still exists and is not past not_after, and
     //    the token is aal2 when the account has a verified factor; this replaces the
@@ -134,18 +165,6 @@ export async function proxy(request: NextRequest) {
         : path.includes("push")
           ? "push"
           : "catalog";
-    // Cached local artwork is not a catalog search. Authentication/session assurance
-    // still apply; only this exact development-only GET avoids the search quota.
-    const localMedia =
-      process.env.NODE_ENV === "development" &&
-      process.env.CATALOG_SOURCE === "local-file" &&
-      request.method === "GET" &&
-      /^(localhost|127\.0\.0\.1|\[::1\])(?::\d{1,5})?$/.test(
-        request.headers.get("host") || "",
-      ) &&
-      /^\/api\/local-catalog\/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\/(?:cover|screenshots\/[a-f0-9]{64})$/i.test(
-        path,
-      );
     const gate = await apiGate(db, localMedia ? null : bucket);
     if (gate === "unauthenticated") return unauthorized();
     if (gate === "unassured")

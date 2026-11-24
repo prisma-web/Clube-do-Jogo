@@ -5,6 +5,8 @@ import { resolveCatalogGame } from "@/lib/game-resolution";
 import { uuidPattern } from "@clube/catalog-contracts";
 import type { Game } from "@/lib/types";
 import { readLocalCatalog } from "@/lib/local-catalog";
+import { CATALOG_GAME_COLUMNS, publicCatalogGame } from "@/lib/public-catalog";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 export async function GET(
   request: Request,
@@ -22,22 +24,28 @@ export async function GET(
   if (!uuidPattern.test(id))
     return Response.json({ error: "Jogo inválido." }, { status: 400 });
   const db = await createClient();
+  // Signed out is allowed (the proxy limits it per address). The anon role reads catalog games only
+  // (catalog columns), so a club custom game is never found; the answer carries catalog columns.
   const claims = await getRequestClaims(db);
-  if (!claims)
-    return Response.json({ error: "Não autorizado." }, { status: 401 });
+  let visible = false;
   try {
     const result = await resolveCatalogGame(id, {
       existing: async (gameId) => {
         const { data, error } = await db
           .from("games")
-          .select("*")
+          .select(claims ? "*" : CATALOG_GAME_COLUMNS)
           .eq("id", gameId)
           .maybeSingle();
         if (error) throw error;
+        visible = Boolean(data);
         return data as Game | null;
       },
       canonicalId: async (gameId) => {
-        const { data, error } = await db
+        // catalog_game_links is members-only: signed out, it is read for a game the caller already
+        // sees (a catalog game) and never for an id the anon role could not read.
+        const reader = claims ? db : visible ? createAdminClient() : null;
+        if (!reader) return null;
+        const { data, error } = await reader
           .from("catalog_game_links")
           .select("catalog_id")
           .eq("game_id", gameId)
@@ -87,7 +95,10 @@ export async function GET(
         /* A temporary source outage must not hide the persisted game. */
       }
       return Response.json(
-        { ...result.game, catalog_credits: credits },
+        {
+          ...(claims ? result.game : publicCatalogGame(result.game)),
+          catalog_credits: credits,
+        },
         {
           headers: {
             "Cache-Control": "private, no-store",

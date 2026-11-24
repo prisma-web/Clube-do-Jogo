@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createClient, getRequestClaims } from "@/lib/supabase/server";
+import { createClient } from "@/lib/supabase/server";
 import {
   findIGDBGameIdByTitle,
   getGameMugshotsByIGDBId,
@@ -12,10 +12,8 @@ export async function GET(
 ) {
   const { id } = await params;
   const supabase = await createClient();
-  const claims = await getRequestClaims(supabase);
-  if (!claims)
-    return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
-
+  // Signed out is allowed (the proxy limits it per address): the anon role reads catalog games
+  // only, so a club custom game is "not found" here.
   const { data: game, error } = await supabase
     .from("games")
     .select("igdb_id, title, custom_club_id")

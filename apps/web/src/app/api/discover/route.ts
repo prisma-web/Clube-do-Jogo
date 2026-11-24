@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient, getRequestClaims } from "@/lib/supabase/server";
 import { catalog } from "@/lib/catalog";
 import { projectCatalogGames } from "@/lib/catalog-projection";
+import { publicCatalogGame } from "@/lib/public-catalog";
 import type { DiscoverItem, DiscoverSource, Game } from "@/lib/types";
 import {
   gamePlatformIds,
@@ -82,7 +83,9 @@ export async function GET(request: Request) {
   try {
     const supabase = await createClient();
     const claims = await getRequestClaims(supabase);
-    if (!claims)
+    // Signed out, only the catalog orders (the proxy limits these per address); the club and
+    // friends sources are members' data.
+    if (!claims && !catalogSources.has(source))
       return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
 
     if (catalogSources.has(source)) {
@@ -96,13 +99,16 @@ export async function GET(request: Request) {
           : undefined,
         year,
       });
-      const games = await projectCatalogGames(external);
+      const projected = await projectCatalogGames(external);
+      const games = claims ? projected : projected.map(publicCatalogGame);
       return NextResponse.json({
         items: games.map((game) => ({ game }) satisfies DiscoverItem),
         hasMore: external.length === limit,
       });
     }
 
+    if (!claims)
+      return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
     const clubId = searchParams.get("club_id");
     if (!clubId) return NextResponse.json({ items: [], hasMore: false });
     const userId = claims.sub;
