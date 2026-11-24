@@ -73,6 +73,10 @@ Passos:
   - as contagens do passo 1 continuam iguais ou maiores;
   - `select count(*) from club_memberships where club_id = '00000000-0000-4000-8000-000000000001'`
     é igual ao número de perfis ativos.
+  - O backfill do diário bateu. `game_statuses` deve ter uma linha por par (pessoa, jogo) vindo de
+    `backlogs` (`want`), `completed_games` e `game_progress`; compare as contagens.
+  - Existe um schema `private` (helpers internos como `blocked_pair_ids`). Ele **não** deve entrar
+    em "Exposed schemas" da API (Project Settings → API).
 
 ## 3. Painel do Supabase
 
@@ -138,8 +142,9 @@ Passos:
 
 **Agendamentos:**
 - [ ] Configure o worker de push (`/api/push/worker`) para rodar a cada 1–5 minutos com o header
-      `Authorization: Bearer $CRON_SECRET`. Ele entrega a outbox e, na fase 2, os lembretes de
-      encontros. Use um Vercel Cron (`vercel.json` com `crons`; a Vercel envia o `CRON_SECRET`
+      `Authorization: Bearer $CRON_SECRET`. Ele entrega a outbox, os pushes por pessoa e os lembretes
+      de encontros. Agende-o **mesmo sem Expo configurado**: sem ele os lembretes não viram
+      notificação in-app. Use um Vercel Cron (`vercel.json` com `crons`; a Vercel envia o `CRON_SECRET`
       sozinha) ou um agendador externo.
 
 ## 5. Catálogo em produção (versão B, decisão pendente)
