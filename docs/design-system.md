@@ -124,7 +124,7 @@ Degradê só quando faz um trabalho, como a Apple usa:
 | `TitleMenu` | título com chevron que abre um seletor (`title`, `eyebrow`, `badge`, `large`). |
 | `Badge` | `count` (some com 0, "99+"), `dot`, `tone`: alert (vermelho sólido, AA) · accent · neutral. |
 | `Avatar`, `AvatarStack` | `AvatarStack people max size`. |
-| `TextField` | `label` persistente, `hint`, `error`, `trailing`; 44 pt. |
+| `TextField` | `label` persistente, `hint`, `error`, `trailing`; 44 pt. Anel de foco por dentro (2 px no acento): numa área que rola, como uma sheet, um anel por fora seria cortado. |
 | `Switch` | `checked`, `onCheckedChange`, `label`. |
 | `Page`, `PageHeader`, `SectionHeader`, `BackLink` | moldura da tela: `Page width` sm · md · lg · full; cabeçalho com `title`, `subtitle`, ação; título de seção com ação à direita; `BackLink fallbackHref` volta no histórico ou cai no destino. |
 | `Select`, `RowSelect` (`ui/select.tsx`) | seletor próprio (nunca `<select>` nativo): `value`, `onValueChange`, `options` (`{ value, label, disabled? }`), `label`. `Select` tem a cara de campo (rótulo persistente, `hint`); `RowSelect` é o valor + setas à direita de um `ListRow`. A lista abre ancorada ao controle no celular e no desktop (pop-up button do iOS), ✓ na opção escolhida. Combobox "select-only" da APG: o foco fica no gatilho (`aria-activedescendant`); ↑ ↓ Home End PageUp PageDown, Enter/Espaço escolhem, digitar pula para a opção (sem acento: "nao" acha "Não alterar"), Esc/Voltar/toque fora fecham. |
@@ -137,8 +137,8 @@ Degradê só quando faz um trabalho, como a Apple usa:
 | `Chip`, `ChipRow` | filtro ou etiqueta em cápsula (`selected`, `onClick`); `ChipRow` rola na horizontal sem quebrar (é um `HorizontalScroller`). |
 | `HorizontalScroller` (`ui/horizontal-scroller.tsx`) | toda fila que rola na horizontal: `label` (vira região focável), `scrollerClassName` (gap, padding, snap), `arrowSize` sm · md, `fade`, `step`, `previousLabel`/`nextLabel`; `useFinePointer()` e `FINE_POINTER_QUERY`. Ver Rolagem horizontal. |
 | `Menu`, `MenuTrigger`, `MenuContent`, `MenuItem`, `MenuLabel`, `MenuSeparator` | menu pull-down de vidro, itens de 44 pt. `MenuItem`: `icon`, `destructive`, `onSelect` ou `href` (link). |
-| `SearchField` | campo de busca com lupa e limpar; `value`, `onValueChange`, `label`. |
-| `Poster`, `PosterGrid`, `PosterCard`, `PosterGridSkeleton` | capas 3:4 com espaço reservado; grade responsiva (3 colunas no celular, ~150 px no desktop); cartão com título (`titleLines` 1 ou 2), linha de apoio (`meta`, `trailing`), marca no canto (`badge`), controle no canto (`overlay`) e `linkProps` (gatilhos do menu rápido). Capa da grade com raio de no máximo 8 px (segue o tema abaixo disso). |
+| `SearchField` | campo de busca com lupa e limpar; `value`, `onValueChange`, `label`; anel de foco por dentro, como o `TextField`. |
+| `Poster`, `PosterGrid`, `PosterCard`, `PosterGridSkeleton` | capas 3:4 com espaço reservado; grade responsiva (3 colunas no celular, ~150 px no desktop); cartão com título (`titleLines` 1 ou 2), linha de apoio (`meta`, `trailing`), marca no canto (`badge`), controle no canto (`overlay`) e `linkProps` (gatilhos do menu rápido). `surface`: `none` (capa e legenda soltas no fundo; capa com raio de no máximo 8 px) ou `card` (o `.card` do tema envolve capa e legenda numa peça só, mesma altura em toda a grade, sobe um pouco no hover; é o do Explorar). |
 | `QuickMenu`, `useHoldPress` (`ui/hold-press.ts`), `useQuickMenu` (`ui/quick-menu.ts`) | menu rápido por segurar: o formato comum (`title`, `items` com `label`, `short`, `hint`, `icon`, `active`; `onPick(key, next)`, em que `next(menu)` abre um segundo passo no mesmo lugar) e o gesto (segurar, deslizar, soltar; botão direito; tecla de menu ou ↑). `useQuickMenu(spec, { hold: "list" \| "wheel", anchor, key })` dá os props do gatilho (+ `holdTriggerClass`): o segurar abre o tipo pedido; botão direito e teclado sempre abrem a lista. Ver Shell › Menus por segurar. |
 | `HoldList` (`ui/hold-list.tsx`) | **Lista de atalhos**, o padrão: lista curta de vidro ao lado do dedo; só a altura do dedo conta. `useHoldList(spec)`, `holdList.openFrom(spec, botão)` (o "…"), `<HoldListLayer />` no shell. |
 | `HoldWheel` (`ui/hold-wheel.tsx`) | **Roda**, o menu radial (cara de videogame): só onde há espaço em volta do dedo. `useHoldWheel(spec, { anchor, key })`, `holdWheel.openAt(spec, x, y)`, `<HoldWheelLayer />` no shell; `shape` half · full, `hub`. |
@@ -239,8 +239,9 @@ capa nítida é o botão "Ampliar capa" (abre só ela); a Galeria mostra só cap
   que se move antes do tempo, toque com a página ainda rolando ou dedo já em movimento quando ele abre cancelam.
   No mouse, botão direito; no teclado, a tecla de menu ou Shift+F10 num cartão e ↑ numa aba. Voltar e Esc fecham
   (`useBackDismiss`). Reduzir movimento: só dissolve. Dois formatos, o mesmo `QuickMenu`:
-  - **Lista (`HoldList`), o padrão.** Abre acima do dedo (acima da tab bar numa aba), centrada nele e sempre
-    dentro da tela; a opção acesa é a da altura do dedo (a posição na horizontal não importa; um pouco acima ou
+  - **Lista (`HoldList`), o padrão.** Abre para cima, centrada onde se segurou ou clicou (o dedo, o clique, a aba,
+    o botão); só se não couber ela se ajusta: anda para o lado o necessário para ficar na tela, ou abre para baixo
+    quando falta espaço em cima. A opção acesa é a da altura do dedo (a posição na horizontal não importa; um pouco acima ou
     abaixo da lista acende a ponta mais próxima), então funciona igual na borda da tela. Linhas de 44 pt, no
     máximo 6 visíveis (o dedo nunca anda muito); mais que isso rola, e segurar o dedo na borda de cima ou de baixo
     rola durante o arraste. A linha acesa fica no acento e cresce um pouco. Um segundo passo troca as linhas no
@@ -249,10 +250,13 @@ capa nítida é o botão "Ampliar capa" (abre só ela); a Galeria mostra só cap
     desenhada inteira na tela: perto da borda o centro vai para dentro, e a fatia acesa é a mais próxima do dedo
     (pelo ângulo a partir do centro, não pela direção do primeiro movimento), então toda opção é alcançável.
     Nada acende antes de o dedo deslizar; voltar ao centro não escolhe nada. Teclas: ← → (↑ ↓ na roda inteira).
-  - **Abas (lista, só no celular):** Clube → os clubes da pessoa (com um clube só, as páginas dele: Clube,
-    Votação, Encontros, Conversa, Ciclos); Diário → Registrar e as quatro seções. As outras abas não têm menu
-    (Explorar tem os chips na própria página; Atividade é uma lista; Perfil tem o menu da conta). A sidebar já
-    lista tudo: sem menus no desktop. A roda não serve aqui: nas abas da ponta não há para onde deslizar.
+  - **Abas (lista; `components/tab-menus.tsx`):** segurar a aba no celular, ou botão direito / tecla de menu no
+    item da sidebar. Clube → os clubes da pessoa (com um clube só, as páginas dele: Clube, Votação, Encontros,
+    Conversa, Ciclos; na sidebar os clubes já estão listados, então lá não há menu); Explorar → Populares,
+    Melhores notas, Lançamentos, Anos futuros, Buscar e Filtros (`/jogos?ordem=`, `?buscar=1`, `?filtros=1`,
+    aplicados uma vez e tirados da URL); Diário → Registrar e as quatro seções (`?aba=`); Atividade →
+    Notificações (com as novas) e Amigos (`?aba=`); Perfil → Seu perfil, Editar perfil, Suas listas, Seus
+    favoritos, Ajustes. A roda não serve aqui: nas abas da ponta não há para onde deslizar.
   - **Capas de jogo (Explorar e prateleiras do Diário):** Registrar · Status (→ os seis status, + Remover) ·
     Favorito · Lista · Votação ("Jogaria" no ciclo aberto; com mais de um clube com votação aberta, um segundo
     passo escolhe o clube). Segurar no toque abre a roda inteira (numa grade a capa raramente está colada na
