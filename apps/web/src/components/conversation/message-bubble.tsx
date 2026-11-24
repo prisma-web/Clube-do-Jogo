@@ -129,9 +129,11 @@ export const MessageBubble = memo(function MessageBubble({
             )}
           >
             {message.parent && !deleted && (
-              <button
-                type="button"
+              // A link to the quoted message in this page (content, so themes do not style it as a control).
+              <a
+                href={`#message-${message.parent.id}`}
                 onClick={(event) => {
+                  event.preventDefault();
                   event.stopPropagation();
                   actions.onJump(message.parent!.id);
                 }}
@@ -143,7 +145,7 @@ export const MessageBubble = memo(function MessageBubble({
                 <span className="line-clamp-2 text-footnote text-label-2 [overflow-wrap:anywhere]">
                   {message.parent.deleted ? "Mensagem apagada" : message.parent.preview}
                 </span>
-              </button>
+              </a>
             )}
             {deleted ? (
               <p className="text-callout italic text-label-2">Mensagem apagada</p>

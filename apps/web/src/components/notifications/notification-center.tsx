@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo } from "react";
-import { useRouter } from "next/navigation";
 import {
   AtSign,
   Bell,
@@ -16,6 +15,7 @@ import {
   Trophy,
   UserPlus,
 } from "lucide-react";
+import Link from "@/components/app-link";
 import { useClub } from "@/components/club-provider";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -97,7 +97,6 @@ function destination(notification: UserNotification) {
  */
 export function NotificationCenter() {
   const { accountId } = useClub();
-  const router = useRouter();
   const toast = useToast();
   const supabase = useMemo(() => createClient(), []);
   const query = useStaleQuery<UserNotification[]>(
@@ -116,17 +115,15 @@ export function NotificationCenter() {
 
   const unread = (query.data || []).filter((notification) => !notification.read_at);
 
-  const open = (notification: UserNotification) => {
-    if (!notification.read_at) {
-      const readAt = new Date().toISOString();
-      setData((current) =>
-        (current || []).map((item) => (item.id === notification.id ? { ...item, read_at: readAt } : item)),
-      );
-      adjustNotificationBadges([{ clubId: notification.club_id, delta: -1 }]);
-      // Not awaited: the navigation does not wait for it, and the badge's real count follows by realtime.
-      void markNotificationsRead(supabase, [notification.id]).catch(() => refreshNotificationBadges());
-    }
-    router.push(destination(notification));
+  const markOpened = (notification: UserNotification) => {
+    if (notification.read_at) return;
+    const readAt = new Date().toISOString();
+    setData((current) =>
+      (current || []).map((item) => (item.id === notification.id ? { ...item, read_at: readAt } : item)),
+    );
+    adjustNotificationBadges([{ clubId: notification.club_id, delta: -1 }]);
+    // Not awaited: the navigation does not wait for it, and the badge's real count follows by realtime.
+    void markNotificationsRead(supabase, [notification.id]).catch(() => refreshNotificationBadges());
   };
 
   const markAll = async () => {
@@ -165,8 +162,8 @@ export function NotificationCenter() {
 
   return (
     <div className="space-y-4">
-      <div className="flex min-h-11 items-center justify-between gap-3 px-1">
-        <p className="tabular text-subhead text-label-2" aria-live="polite">
+      <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 px-1">
+        <p className="tabular whitespace-nowrap text-subhead text-label-2" aria-live="polite">
           {query.data === undefined
             ? " "
             : unread.length === 0
@@ -175,7 +172,7 @@ export function NotificationCenter() {
                 ? "1 não lida"
                 : `${unread.length} não lidas`}
         </p>
-        <Button variant="plain" size="sm" disabled={!unread.length} onClick={() => void markAll()}>
+        <Button variant="plain" size="sm" className="px-2" disabled={!unread.length} onClick={() => void markAll()}>
           Marcar todas como lidas
         </Button>
       </div>
@@ -207,10 +204,11 @@ export function NotificationCenter() {
                         const detail = notificationDetail(notification);
                         return (
                           <li key={notification.id}>
-                            <button
-                              type="button"
-                              onClick={() => open(notification)}
-                              className="flex min-h-[4.5rem] w-full items-center gap-3 whitespace-normal py-2.5 pl-2 pr-4 text-left transition-colors duration-100 hover:bg-fill-4 active:bg-fill-3"
+                            {/* A link (it navigates): opening marks it as read on the way. */}
+                            <Link
+                              href={destination(notification)}
+                              onClick={() => markOpened(notification)}
+                              className="flex min-h-[4.5rem] w-full items-center gap-3 py-2.5 pl-2 pr-4 text-left transition-colors duration-100 hover:bg-fill-4 active:bg-fill-3"
                             >
                               {/* The dot keeps its space when read, so the row does not shift on open. */}
                               <span className="grid w-3 shrink-0 place-items-center">
@@ -248,7 +246,7 @@ export function NotificationCenter() {
                                   ? formatRelative(notification.created_at)
                                   : formatClock(notification.created_at)}
                               </time>
-                            </button>
+                            </Link>
                           </li>
                         );
                       })}
