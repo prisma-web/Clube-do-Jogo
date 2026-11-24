@@ -1,5 +1,10 @@
 # Refino de capas e trailers — pesquisa de 22/09/2026
 
+> **24/11/2026:** as fontes adicionais de capa vertical (cápsula convencional da Steam como
+> fallback, GOG, TheGamesDB, outras Wikipédias), os pacotes de edições, a nova política de título
+> dos trailers e a validação oEmbed com o YouTube bloqueado estão em
+> [Enriquecimento em lote](catalog-enrichment.md). O texto abaixo é a pesquisa original.
+
 É possível melhorar a cobertura sem LLM em cada jogo. A recomendação é corrigir o primeiro passe e reservar um segundo passe limitado para lacunas. Os testes de pesquisa abaixo foram isolados: **não substituíram imagens nem trailers da v0**. Após autorização posterior, essa política foi integrada e aplicada a 12 jogos no ambiente local: seis capas melhoradas e um trailer adicionado. [Resultado operacional atualizado](catalog-local-mvp.md). Encontrar mídia não equivale a autorizar sua publicação comercial.
 
 <details><summary>Checkpoint preservado e escopo</summary>

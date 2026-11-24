@@ -38,9 +38,13 @@ export function trailerPrompt(games) {
   ].join("\n");
 }
 
-/** Ready games without a trailer, in catalog priority order, that were not asked before. */
-export function selectGames(state, ledger, staged, limit) {
-  return state.games.filter((game) => game.readiness === "ready" && !game.trailer_url && !ledger.asked[game.id] && !staged.games[game.id]).slice(0, limit);
+/**
+ * Ready games without a trailer, in catalog priority order, that were not asked before and
+ * that the free passes (`enrich.mjs trailers`) already probed without finding one.
+ */
+export function selectGames(state, ledger, staged, limit, probed = {}) {
+  return state.games.filter((game) => game.readiness === "ready" && !game.trailer_url && !ledger.asked[game.id] &&
+    !staged.games[game.id] && probed[game.id] && !probed[game.id].candidate).slice(0, limit);
 }
 
 export async function main(args = process.argv.slice(2), { execute = executeReview } = {}) {
@@ -59,7 +63,8 @@ export async function main(args = process.argv.slice(2), { execute = executeRevi
   const staged = await readJson(stagedPath, { schema: 1, games: {} });
   const state = await readJson(resolve(dir, "catalog.json"), null);
   const room = Math.max(0, cap - Object.keys(ledger.asked).length);
-  const selected = selectGames(state, ledger, staged, Math.min(limit, room));
+  const probed = (await readJson(resolve(dir, "enrich/trailers.json"), { games: {} })).games;
+  const selected = selectGames(state, ledger, staged, Math.min(limit, room), probed);
   const plan = { execute: values.execute, provider: values.provider, model: config.model, effort: config.effort, selected: selected.length,
     askedSoFar: Object.keys(ledger.asked).length, maxGames: cap, first: selected.slice(0, 5).map((game) => game.title) };
   if (!values.execute || !selected.length) { console.log(JSON.stringify(plan)); return plan; }

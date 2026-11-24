@@ -11,7 +11,7 @@ import {
   videoIds,
   normalize,
 } from "../catalog-pilot/model.mjs";
-import { trailerMatch } from "./trailer-match.mjs";
+import { mentionsGame, trailerMatch } from "./trailer-match.mjs";
 import {
   compatibleTitle,
   officialPageMatches,
@@ -192,6 +192,13 @@ export function trailerScore(data, game, candidate = {}) {
     reviewed: Boolean(candidate?.reviewed),
   });
   if (score) return score;
+  // A reviewed pick on the publisher's own channel may not say "trailer" at all.
+  if (candidate?.reviewed && mentionsGame(data.title, names)) {
+    const channel = normalize(data.author_name);
+    const owners = [...(game.developers || []), ...(game.publishers || []), names[0].split(/[\s:]/)[0]]
+      .map(normalize).filter((owner) => owner.length >= 4);
+    if (/\bofficial\b/.test(channel) || owners.some((owner) => channel.includes(owner))) return 40;
+  }
   // Narrow fallback: verified game page + known official Pokémon channel.
   // Allows its Arceus evolution presentation, not arbitrary title matches.
   if (

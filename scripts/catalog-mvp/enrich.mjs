@@ -5,6 +5,7 @@
 //   covers            find portrait covers for landscape/missing ones (Steam, GOG, Wikipedias, archives)
 //   trailers          find and validate YouTube trailers (Wikidata, GOG, archives, pending proposals)
 //   reject-cover      drop a staged cover after a visual check (--id UUID --label "reason")
+//   reject-trailer    remove a published trailer and remember its URL (--id UUID --label "reason")
 //   editions          paired releases (Wikidata) → one staged box art per edition
 //   apply             publish the staged covers/trailers/editions into catalog.json
 //
@@ -106,6 +107,22 @@ export async function main(args = process.argv.slice(2)) {
     if (!values.id?.length || !values.label) throw new Error("reject-cover needs --id and --label <reason>");
     report = { command, reason: values.label, rejected: [] };
     for (const id of values.id) if (await rejectStagedCover(dir, id, values.label)) report.rejected.push(id);
+  }
+  else if (command === "reject-trailer") {
+    // Same record the collector writes for `refine --id UUID --reject-trailer`, without a new refinement.
+    if (!values.id?.length || !values.label) throw new Error("reject-trailer needs --id and --label <reason>");
+    report = await withWorkerLock(dir, async () => {
+      const state = await loadState(dir), rejected = [];
+      for (const game of state.games.filter((entry) => values.id.includes(entry.id) && entry.trailer_url)) {
+        (game.provenance.rejectedTrailers ||= []).push({ ...game.provenance.trailer, url: game.trailer_url, reason: values.label, rejectedAt: stamp() });
+        game.trailer_url = null;
+        delete game.provenance.trailer;
+        game.revision = (Number(game.revision) || 1) + 1;
+        rejected.push(game.title);
+      }
+      if (rejected.length) await saveState(dir, state);
+      return { command, reason: values.label, rejected };
+    });
   }
   else if (command === "editions") report = await (await import("./editions.mjs")).discoverEditions(dir, options);
   else if (command === "apply") report = await (await import("./enrich-apply.mjs")).applyStaged(dir, options);

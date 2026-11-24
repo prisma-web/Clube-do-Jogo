@@ -49,7 +49,7 @@ export async function discoverTrailers(dir, { limit = Infinity, ids, retry = fal
   const proposed = await reviewedProposals(dir);
   // A game is probed once, and again when a reviewed proposal arrives that was not tried yet.
   const fresh = (game) => !staged.games[game.id] ||
-    (proposed.has(game.id) && !staged.games[game.id].tried.some((entry) => entry.id === proposed.get(game.id).id));
+    (proposed.has(game.id) && !staged.games[game.id].tried.some((entry) => entry.id === proposed.get(game.id).id && entry.reviewed));
   const targets = state.games.filter((game) =>
     (!ids?.length || ids.includes(game.id)) && !game.trailer_url && (game.description || game.image_url) &&
     (retry || fresh(game))).slice(0, limit);
@@ -97,12 +97,13 @@ export async function discoverTrailers(dir, { limit = Infinity, ids, retry = fal
       try {
         const data = await net.json(oembedUrl(candidate.id), { cap: 200_000, ttlDays: 14 });
         const score = trailerScore(data, game, candidate);
-        record.tried.push({ id: candidate.id, source: candidate.source, title: data.title, channel: data.author_name, score });
+        record.tried.push({ id: candidate.id, source: candidate.source, title: data.title, channel: data.author_name, score,
+          ...(candidate.reviewed ? { reviewed: true } : {}) });
         if (score > 0) accepted.push({ id: candidate.id, url: watchUrl(candidate.id), title: data.title, channel: data.author_name,
           channelUrl: data.author_url, score, discoverySource: candidate.source, official: Boolean(candidate.official),
           ...(candidate.reviewed ? { reviewedBy: candidate.reviewer || "Refino LLM" } : {}),
           oembed: true, ...(data.oembedVia ? { oembedVia: data.oembedVia } : {}) });
-      } catch (error) { record.tried.push({ id: candidate.id, source: candidate.source, error: error.message }); }
+      } catch (error) { record.tried.push({ id: candidate.id, source: candidate.source, error: error.message, ...(candidate.reviewed ? { reviewed: true } : {}) }); }
     }
     // A reviewed pick wins over automatic candidates; then score, then official source.
     accepted.sort((a, b) => Number(Boolean(b.reviewedBy)) - Number(Boolean(a.reviewedBy)) || b.score - a.score || Number(b.official) - Number(a.official));

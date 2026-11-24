@@ -9,7 +9,12 @@ imagem, sinopse e plataformas entram na busca principal; consulte
 `npm run catalog:mvp -- status` para a quantidade efetivamente preenchida. Galeria permanece adiada.
 Produção não foi acessada nem migrada; pagamentos estão desligados e o tema original é forçado.
 
-<details open><summary>Retomada em 23/11/2026: caminhos portáveis, Refino LLM com Claude, piloto de modelos e Estúdio local</summary>
+> **Atualização de 24/11/2026.** O catálogo local tem agora **2.617 fichas prontas** de 2.649
+> admitidas, 2.207 com capa vertical, 18 pacotes de edições, 2.606 com ano e 1.289 com trailer.
+> Fontes, comandos, política de compressão, bloqueio do YouTube nesta máquina e decisões estão em
+> [Enriquecimento em lote](catalog-enrichment.md). Os números dos blocos abaixo são históricos.
+
+<details><summary>Retomada em 23/11/2026: caminhos portáveis, Refino LLM com Claude, piloto de modelos e Estúdio local</summary>
 
 **Segurança dos dados.** Antes de qualquer alteração foi gerado
 `.local/catalog-checkpoints/pre-portable-paths-20261123-160806.tar.gz` (423 MB; `catalog-mvp/` sem `cache/`).
@@ -27,17 +32,17 @@ Ficam como foram gravados: saídas brutas do modelo (`raw-result.json`, `prompt.
 backups e mensagens de erro. `provenance.importedFrom`/`importedPilot` apontam para pastas externas
 (`Outputs/`) e são apenas rótulos históricos.
 
-**Refino LLM sem Codex.** `review-llm.mjs`, `review-batch.mjs` e `platform-cohort.mjs` aceitam
-`--provider claude|anthropic-api|codex` (padrão `claude`) e `--model` (`opus`, `sonnet`, `haiku` ou ID
-completo). Contrato, isolamento e telemetria em `scripts/catalog-mvp/REVIEW.md`. O provedor
+**Refino LLM.** `review-llm.mjs`, `review-batch.mjs` e `platform-cohort.mjs` aceitam
+`--provider codex|auto|claude|anthropic-api` (padrão `codex` desde 24/11; `auto` cai para o Claude só
+sem cota) e `--model` (`fable`, `opus`, `sonnet`, `haiku` ou ID completo). Contrato, isolamento e telemetria em `scripts/catalog-mvp/REVIEW.md`. O provedor
 `anthropic-api` está implementado e testado com `fetch` simulado; ainda não há chave nesta máquina.
-Harbor `catalog-review` usa `claude`, `claude-opus-5-5`, effort `high`, concorrência 1 e teto de
-US$ 3 por lote. Os ambientes `catalog`/`local` (trilha Postgres) continuam presos ao Codex.
+Harbor `catalog-review` usa `codex`, `gpt-6-luna`, effort `high`, concorrência 1 e teto de
+US$ 3 por lote (em 23/11 era `claude`/`claude-opus-5-5`). Os ambientes `catalog`/`local` (trilha Postgres) continuam presos ao Codex.
 
-**Limitação desta máquina.** O DNS local resolve `youtube.com`/`youtu.be` para `::`. A validação oEmbed
-de trailers do coletor e de `apply-review` falha aqui, e o `WebFetch` do Claude Code também não abre o
-YouTube. Aplicar trailers exige rede sem esse bloqueio (ou o provedor `anthropic-api`, cujo `web_fetch`
-roda no servidor).
+**Limitação desta máquina.** `/etc/hosts` bloqueia `youtube.com` de propósito (IPv4 e IPv6). Desde
+24/11 a validação oEmbed do coletor e de `apply-review` lê o mesmo documento por `noembed.com` e as
+689 decisões pendentes foram aplicadas; ver [Enriquecimento em lote](catalog-enrichment.md). O
+`WebFetch` do Claude Code continua sem abrir o YouTube aqui.
 
 **Piloto (23/11, 10 jogos já revisados pela Luna, sem aplicação).** Saída em
 `.local/catalog-mvp/pilot/2026-11-23/` (`comparison.md`, `comparison.json`, um diretório por modelo).
