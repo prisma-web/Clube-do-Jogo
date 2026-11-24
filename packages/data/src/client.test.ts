@@ -180,10 +180,12 @@ test('historical demo mutations are rejected as read only', async () => {
   );
 });
 
+// Table-path client: `club_ranking` answers PGRST202, so the ranking is aggregated from rows.
 function tableClient(tables: Record<string, unknown[]>) {
-  const writes: Array<{ table: string; op: string; values?: unknown }> = [];
+  const writes: Array<{ table: string; op: string; values?: unknown; options?: unknown }> = [];
   const supabase = {
     auth: { getUser: async () => ({ data: { user: { id: userId } }, error: null }) },
+    rpc: async () => ({ data: null, error: { code: 'PGRST202', message: 'Function not found' } }),
     from(table: string) {
       const result = { data: tables[table] || [], error: null };
       const query = {
@@ -199,6 +201,10 @@ function tableClient(tables: Record<string, unknown[]>) {
           writes.push({ table, op: 'insert', values });
           return Promise.resolve({ data: null, error: null });
         },
+        upsert(values: unknown, options: unknown) {
+          writes.push({ table, op: 'upsert', values, options });
+          return Promise.resolve({ data: null, error: null });
+        },
         then(resolve: (value: typeof result) => unknown) {
           return Promise.resolve(resolve(result));
         },
@@ -206,7 +212,7 @@ function tableClient(tables: Record<string, unknown[]>) {
       return query;
     },
   } as unknown as SupabaseClient;
-  return { client: createDataClient({ supabase }), writes };
+  return { client: createDataClient({ supabase, clubId }), writes };
 }
 
 const liveGame = { ...demoGames[1], id: 'live-game' };
@@ -297,11 +303,12 @@ test('a neutral vote is stored as a row, not deleted', async () => {
   const { client, writes } = tableClient({});
   await client.setVote({ userId, isDemo: false, month: '2026-11', gameId: liveGame.id, choice: 'neutral', reason: 'other', reasonText: 'sem motivo' });
 
-  const inserted = writes.find(write => write.op === 'insert');
-  assert.deepEqual(inserted, {
+  const stored = writes.find(write => write.table === 'votes');
+  assert.deepEqual(stored, {
     table: 'votes',
-    op: 'insert',
-    values: { user_id: userId, game_id: liveGame.id, vote_month: '2026-12', choice: 'neutral', reason: null, reason_text: null },
+    op: 'upsert',
+    values: { club_id: clubId, user_id: userId, game_id: liveGame.id, vote_month: '2026-12', choice: 'neutral', reason: null, reason_text: null },
+    options: { onConflict: 'club_id,user_id,game_id,vote_month' },
   });
 });
 
