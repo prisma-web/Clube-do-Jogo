@@ -29,6 +29,8 @@ const imageSources = [
   "https://lh3.googleusercontent.com",
   "https://cdn.discordapp.com",
   "https://avatars.githubusercontent.com",
+  // Trailer thumbnails used as the game page backdrop (components/game-hero.tsx).
+  "https://i.ytimg.com",
   // Published catalog media (apps/catalog-worker requires this origin for every media URL).
   originOf(process.env.CATALOG_MEDIA_PUBLIC_URL),
   // Demo mode runs without Supabase and shows the sample avatars and screenshots.
