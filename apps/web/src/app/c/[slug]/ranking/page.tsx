@@ -1,1 +1,1 @@
-export { default } from "../../../ranking/page";
+export { RankingScreen as default } from "../../../ranking/screen";

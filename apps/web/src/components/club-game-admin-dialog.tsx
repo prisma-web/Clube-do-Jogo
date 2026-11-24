@@ -1,21 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import {
-  ArrowLeft,
-  CalendarPlus2,
-  CheckCircle2,
-  Crown,
-  RefreshCw,
-  RotateCcw,
-  Trash2,
-  Undo2,
-} from "lucide-react";
+import { CalendarPlus2, ChevronRight, Crown, RefreshCw, RotateCcw, Undo2 } from "lucide-react";
 import type { Game } from "@/lib/types";
 import { useUrlDialog } from "@/hooks/use-url-state";
 import { type ClubUndoPreview, useApp } from "./app-provider";
 import { GameDialogPreview } from "./game-dialog-preview";
-import { Dialog, DialogContent, DialogTrigger } from "./ui/dialog";
+import { Button, IconButton } from "./ui/button";
+import { Notice } from "./ui/form";
+import { Sheet } from "./ui/sheet";
 import { cn } from "@/lib/utils";
 
 export function ClubGameAdminDialog({
@@ -24,7 +17,8 @@ export function ClubGameAdminDialog({
   className,
 }: {
   game: Game;
-  variant?: "button" | "icon";
+  /** `none`: sem gatilho próprio (abra com `useUrlDialog("club-game", { item: game.id }).show()`). */
+  variant?: "button" | "icon" | "none";
   className?: string;
 }) {
   const {
@@ -103,62 +97,44 @@ export function ClubGameAdminDialog({
             : "Confirmar decisão";
 
   return (
-    <Dialog
-      open={dialog.open}
-      onOpenChange={(open) => (open ? dialog.show() : dialog.close())}
-    >
-      <DialogTrigger asChild>
-        {variant === "icon" ? (
-          <button
-            aria-label={`Definir ${game.title} como jogo do clube`}
-            className={cn(
-              "club-admin-trigger grid size-8 place-items-center rounded-full bg-amber-500/10 text-amber-300 backdrop-blur transition hover:bg-amber-500/20 hover:text-amber-200",
-              className,
-            )}
-          >
-            <Crown className="size-4" />
-          </button>
-        ) : (
-          <button
-            className={cn(
-              "club-admin-trigger inline-flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-amber-400/20 bg-amber-500/10 px-4 text-xs font-extrabold text-amber-200 transition hover:bg-amber-500/15",
-              className,
-            )}
-          >
-            <Crown className="size-4" />
-            Gerenciar jogo do clube
-          </button>
-        )}
-      </DialogTrigger>
-      <DialogContent
+    <>
+      {variant === "icon" ? (
+        <IconButton
+          label={`Definir ${game.title} como jogo do clube`}
+          size="sm"
+          variant="tinted"
+          className={cn("club-admin-trigger", className)}
+          onClick={() => dialog.show()}
+        >
+          <Crown />
+        </IconButton>
+      ) : variant === "button" ? (
+        <Button variant="tinted" className={cn("club-admin-trigger", className)} onClick={() => dialog.show()}>
+          <Crown aria-hidden />
+          Gerenciar jogo do clube
+        </Button>
+      ) : null}
+      <Sheet
+        open={dialog.open}
+        onOpenChange={(open) => (open ? dialog.show() : dialog.close())}
         title={dialogTitle}
         description={
           phase === "choose"
             ? "Escolha o que deve acontecer com o ciclo."
             : phase === "confirm-undo"
               ? "Revise o que será removido antes de continuar."
-              : "A alteração será registrada no histórico administrativo."
+              : "A alteração fica no histórico administrativo."
         }
       >
-        <div className="space-y-3 p-4">
-          {!["confirm-undo", "undone"].includes(phase) && (
-            <GameDialogPreview
-              game={game}
-              message="A escolha será registrada no histórico administrativo."
-            />
-          )}
+        <div className="space-y-4 pt-1">
+          {!["confirm-undo", "undone"].includes(phase) && <GameDialogPreview game={game} />}
 
           {phase === "choose" && (
-            <>
+            <div className="card divide-y divide-separator overflow-hidden">
               <ChoiceButton
                 icon={RefreshCw}
-                emphasis={activeCycle ? "secondary" : "primary"}
                 disabled={isCurrentGame}
-                title={
-                  activeCycle
-                    ? "Trocar jogo do ciclo atual"
-                    : "Definir jogo do ciclo"
-                }
+                title={activeCycle ? "Trocar jogo do ciclo atual" : "Definir jogo do ciclo"}
                 description={
                   isCurrentGame
                     ? "Este já é o jogo do ciclo ativo."
@@ -170,88 +146,65 @@ export function ClubGameAdminDialog({
               />
               <ChoiceButton
                 icon={CalendarPlus2}
-                emphasis={activeCycle ? "primary" : "secondary"}
-                title={
-                  activeCycle
-                    ? `Encerrar ciclo e iniciar ${game.title}`
-                    : "Iniciar ciclo com este jogo"
-                }
+                title={activeCycle ? `Encerrar ciclo e iniciar ${game.title}` : "Iniciar ciclo com este jogo"}
                 description={
-                  activeCycle
-                    ? "Encerra o ciclo atual e inicia o próximo agora."
-                    : "Inicia o ciclo agora."
+                  activeCycle ? "Encerra o ciclo atual e inicia o próximo agora." : "Inicia o ciclo agora."
                 }
                 onClick={() => dialog.setParam("modalTab", "confirm-next")}
               />
-            </>
+            </div>
           )}
 
           {(phase === "confirm-current" || phase === "confirm-next") && (
-            <div className="space-y-4">
-              <div className="admin-confirm-summary rounded-2xl border border-white/8 bg-white/[0.035] p-4 text-xs leading-relaxed text-zinc-300">
+            <>
+              <p className="px-1 text-body text-label-2">
                 {confirmMode === "next" ? (
                   <>
-                    {activeCycle && <>O ciclo atual será encerrado. </>}O
-                    próximo ciclo começa agora com <strong>{game.title}</strong>
-                    .
+                    {activeCycle && <>O ciclo atual será encerrado. </>}O próximo ciclo começa agora com{" "}
+                    <strong className="font-semibold text-label">{game.title}</strong>.
                   </>
                 ) : (
                   <>
-                    O jogo do ciclo será <strong>{game.title}</strong>.
+                    O jogo do ciclo será <strong className="font-semibold text-label">{game.title}</strong>.
                     {currentGameTitle && currentGameTitle !== game.title ? (
                       <>
                         {" "}
-                        <strong>{currentGameTitle}</strong> será substituído.
+                        <strong className="font-semibold text-label">{currentGameTitle}</strong> será substituído.
                       </>
                     ) : null}{" "}
-                    Uma troca só é permitida enquanto o ciclo não tem
-                    comentários.
+                    Uma troca só é permitida enquanto o ciclo não tem comentários.
                   </>
                 )}
-              </div>
-              <div className="flex gap-2">
-                <button
-                  onClick={() => dialog.setParam("modalTab", null)}
-                  className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-white/5 text-xs font-bold text-zinc-300"
-                >
-                  <ArrowLeft className="size-3.5" />
+              </p>
+              <div className="grid grid-cols-2 gap-3">
+                <Button variant="gray" onClick={() => dialog.setParam("modalTab", null)}>
                   Voltar
-                </button>
-                <button
-                  disabled={submitting}
-                  onClick={() => void confirm(confirmMode)}
-                  className="h-11 flex-1 rounded-xl bg-amber-500 text-xs font-extrabold text-zinc-950 disabled:opacity-50"
-                >
-                  {submitting ? "Confirmando…" : "Confirmar"}
-                </button>
+                </Button>
+                <Button loading={submitting} onClick={() => void confirm(confirmMode)}>
+                  Confirmar
+                </Button>
               </div>
-            </div>
+            </>
           )}
 
           {phase === "done" && (
-            <div className="space-y-4">
-              <div className="flex items-start gap-3 rounded-2xl border border-emerald-400/15 bg-emerald-500/[0.06] p-4 text-xs leading-relaxed text-zinc-300">
-                <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-300" />
-                A decisão foi registrada. Você pode desfazê-la e, se necessário,
-                continuar voltando pelos ciclos anteriores.
-              </div>
-              <div className="flex gap-2">
-                <button
-                  onClick={() => dialog.close()}
-                  className="h-11 flex-1 rounded-xl bg-white/5 text-xs font-bold text-zinc-300"
-                >
-                  Concluir
-                </button>
-                <button
-                  disabled={!undoEventId || submitting}
+            <>
+              <Notice tone="success" title="Decisão registrada">
+                Você pode desfazê-la e, se necessário, continuar voltando pelos ciclos anteriores.
+              </Notice>
+              <div className="grid grid-cols-2 gap-3">
+                <Button
+                  variant="gray"
+                  disabled={!undoEventId}
+                  loading={submitting}
                   onClick={() => undoEventId && void beginUndo(undoEventId)}
-                  className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-amber-500 text-xs font-extrabold text-zinc-950 disabled:opacity-50"
                 >
-                  <Undo2 className="size-3.5" />
+                  <Undo2 aria-hidden />
                   Desfazer
-                </button>
+                </Button>
+                <Button onClick={() => dialog.close()}>Concluir</Button>
               </div>
-            </div>
+            </>
           )}
 
           {phase === "confirm-undo" && undoPreview && (
@@ -264,56 +217,49 @@ export function ClubGameAdminDialog({
           )}
 
           {phase === "undone" && (
-            <div className="space-y-4">
-              <div className="flex items-start gap-3 rounded-2xl border border-sky-400/15 bg-sky-500/[0.06] p-4 text-xs leading-relaxed text-zinc-300">
-                <RotateCcw className="mt-0.5 size-4 shrink-0 text-sky-300" />A
-                decisão foi desfeita. Você tem 5 minutos para refazê-la. Uma
-                nova definição manual cancela essa possibilidade.
-              </div>
-              <div className="grid gap-2 sm:grid-cols-2">
-                <button
-                  disabled={!undoEventId || submitting}
-                  onClick={() => void redo()}
-                  className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-white/7 text-xs font-bold text-zinc-200 disabled:opacity-50"
-                >
-                  <RotateCcw className="size-3.5" />
-                  Refazer
-                </button>
-                {previousUndoEventId && (
-                  <button
-                    disabled={submitting}
-                    onClick={() => void beginUndo(previousUndoEventId)}
-                    className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-amber-500 text-xs font-extrabold text-zinc-950 disabled:opacity-50"
-                  >
-                    <Undo2 className="size-3.5" />
-                    Continuar voltando
-                  </button>
-                )}
-                <button
-                  onClick={() => dialog.close()}
-                  className="h-11 rounded-xl bg-white/5 text-xs font-bold text-zinc-300 sm:col-span-2"
-                >
+            <>
+              <Notice tone="info" title="Decisão desfeita">
+                Você tem 5 minutos para refazê-la. Uma nova definição manual cancela essa possibilidade.
+              </Notice>
+              <div className="grid gap-3">
+                <div className="grid grid-cols-2 gap-3">
+                  <Button variant="gray" disabled={!undoEventId || submitting} onClick={() => void redo()}>
+                    <RotateCcw aria-hidden />
+                    Refazer
+                  </Button>
+                  {previousUndoEventId ? (
+                    <Button
+                      variant="gray"
+                      disabled={submitting}
+                      onClick={() => void beginUndo(previousUndoEventId)}
+                    >
+                      <Undo2 aria-hidden />
+                      Continuar voltando
+                    </Button>
+                  ) : (
+                    <span />
+                  )}
+                </div>
+                <Button block onClick={() => dialog.close()}>
                   Concluir
-                </button>
+                </Button>
               </div>
-            </div>
+            </>
           )}
         </div>
-      </DialogContent>
-    </Dialog>
+      </Sheet>
+    </>
   );
 }
 
 function ChoiceButton({
   icon: Icon,
-  emphasis,
   title,
   description,
   disabled,
   onClick,
 }: {
   icon: typeof RefreshCw;
-  emphasis: "primary" | "secondary";
   title: string;
   description: string;
   disabled?: boolean;
@@ -321,20 +267,19 @@ function ChoiceButton({
 }) {
   return (
     <button
-      data-emphasis={emphasis}
+      type="button"
       disabled={disabled}
       onClick={onClick}
-      className="admin-choice flex w-full items-start gap-3 rounded-2xl border p-4 text-left transition disabled:cursor-default disabled:opacity-55"
+      className="flex w-full items-center gap-3 whitespace-normal px-4 py-3 text-left transition-colors hover:bg-fill-4 active:bg-fill-3 disabled:pointer-events-none disabled:opacity-50"
     >
-      <span className="admin-choice-icon grid size-10 shrink-0 place-items-center rounded-xl">
-        <Icon className="size-4" />
+      <span className="grid size-10 shrink-0 place-items-center rounded-full bg-accent-soft text-accent-text">
+        <Icon aria-hidden className="size-5" />
       </span>
       <span className="min-w-0 flex-1">
-        <strong className="block text-sm">{title}</strong>
-        <span className="mt-1 block text-[11px] leading-relaxed">
-          {description}
-        </span>
+        <strong className="block text-body font-semibold text-label">{title}</strong>
+        <span className="mt-0.5 block text-footnote text-label-2">{description}</span>
       </span>
+      <ChevronRight aria-hidden className="size-4 shrink-0 text-label-4" />
     </button>
   );
 }
@@ -352,47 +297,35 @@ function UndoConfirmation({
 }) {
   const removesCycle = preview.action === "created";
   return (
-    <div className="space-y-4">
-      <div className="rounded-2xl border border-red-400/20 bg-red-500/[0.06] p-4">
-        <div className="flex items-start gap-3">
-          <Trash2 className="mt-0.5 size-4 shrink-0 text-red-300" />
-          <div>
-            <strong className="block text-sm text-red-100">
-              {removesCycle
-                ? "O ciclo recém-criado será removido"
-                : "O jogo anterior será restaurado"}
-            </strong>
-            <p className="mt-2 text-sm leading-relaxed text-zinc-300">
-              {removesCycle
-                ? "O ciclo anterior será reaberto e seus retratos históricos e recompensas de encerramento serão recalculados no próximo fechamento. Seu backlog e suas anotações pessoais permanecem."
-                : "Esta troca mantém votos, progresso e anotações pessoais."}
-            </p>
-          </div>
-        </div>
-        {preview.blocked && (
-          <p role="alert" className="mt-3 text-sm text-red-200">
-            Não é possível desfazer: já existem contribuições neste ciclo (
-            {preview.comments} comentários, {preview.reactions} reações,{" "}
-            {preview.votes} votos). Elas não serão apagadas por esta ação.
-          </p>
-        )}
-      </div>
-      <div className="flex gap-2">
-        <button
-          onClick={onBack}
-          className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-white/5 text-xs font-bold text-zinc-300"
-        >
-          <ArrowLeft className="size-3.5" />
+    <>
+      <Notice
+        tone="warning"
+        title={removesCycle ? "O ciclo recém-criado será removido" : "O jogo anterior será restaurado"}
+      >
+        {removesCycle
+          ? "O ciclo anterior será reaberto e seus retratos históricos e recompensas de encerramento serão recalculados no próximo fechamento. Seu backlog e suas anotações pessoais permanecem."
+          : "Esta troca mantém votos, progresso e anotações pessoais."}
+      </Notice>
+      {preview.blocked && (
+        <Notice tone="error" title="Não é possível desfazer">
+          Já existem contribuições neste ciclo ({preview.comments} comentários, {preview.reactions} reações,{" "}
+          {preview.votes} votos). Elas não serão apagadas por esta ação.
+        </Notice>
+      )}
+      <div className="grid grid-cols-2 gap-3">
+        <Button variant="gray" onClick={onBack}>
           Voltar
-        </button>
-        <button
-          disabled={submitting || preview.blocked}
+        </Button>
+        <Button
+          variant="destructive"
+          className="tone-negative tone-text"
+          loading={submitting}
+          disabled={preview.blocked}
           onClick={onConfirm}
-          className="h-11 flex-1 rounded-xl bg-red-600 text-xs font-extrabold text-white disabled:opacity-50"
         >
-          {submitting ? "Desfazendo…" : "Desfazer decisão"}
-        </button>
+          Desfazer decisão
+        </Button>
       </div>
-    </div>
+    </>
   );
 }

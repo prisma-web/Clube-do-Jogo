@@ -1,62 +1,46 @@
 "use client";
 
-import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { CalendarDays, Check, ChevronDown, History } from "lucide-react";
+import { Check, ChevronsUpDown, History } from "lucide-react";
 import { useApp } from "./app-provider";
 import { formatCycle } from "@/lib/utils";
 import { useClub } from "./club-provider";
+import { Menu, MenuContent, MenuItem, MenuLabel, MenuTrigger } from "./ui/menu";
 
+/** Seletor de ciclo: o ciclo aberto e os encerrados (que ficam disponíveis para consulta). */
 export function MonthSelector() {
   const { club } = useClub();
-  const {
-    selectedMonth,
-    availableMonths,
-    setSelectedMonth,
-    isHistorical,
-    activeCycle,
-    cycles,
-  } = useApp();
+  const { selectedMonth, availableMonths, setSelectedMonth, isHistorical, activeCycle, cycles } = useApp();
+  const timezone = club?.timezone || "America/Fortaleza";
   return (
-    <DropdownMenu.Root>
-      <DropdownMenu.Trigger className="month-selector-trigger inline-flex max-w-full items-center gap-2 whitespace-nowrap rounded-full border border-white/10 bg-white/5 px-3 py-2 text-xs font-bold text-zinc-200 outline-none transition hover:bg-white/10 data-[state=open]:bg-white/10">
-        <CalendarDays className="size-3.5 text-violet-400" />
+    <Menu>
+      <MenuTrigger
+        aria-label={`Ciclo: ${formatCycle(cycles, selectedMonth)}${isHistorical ? " (encerrado)" : ""}`}
+        className="inline-flex h-10 max-w-full items-center gap-1.5 whitespace-nowrap rounded-full bg-fill-3 pl-3.5 pr-2.5 text-subhead text-label outline-none transition-colors hover:bg-fill-2 data-[state=open]:bg-fill-2 coarse:h-11"
+      >
+        {isHistorical && <History aria-hidden className="size-4 shrink-0 text-label-2" />}
         <span className="truncate">{formatCycle(cycles, selectedMonth)}</span>
-        {isHistorical && <History className="size-3 text-amber-400" />}
-        <ChevronDown className="size-3.5 text-zinc-500" />
-      </DropdownMenu.Trigger>
-      <DropdownMenu.Portal>
-        <DropdownMenu.Content
-          align="end"
-          sideOffset={8}
-          collisionPadding={12}
-          className="month-popup app-popup animated-popup z-[100] min-w-56 rounded-2xl border border-white/10 bg-zinc-900 p-1.5 shadow-2xl outline-none"
-        >
-          <div className="px-3 py-2 text-[10px] font-black uppercase tracking-[0.18em] text-zinc-500">
-            Ciclos do clube
-          </div>
+        <ChevronsUpDown aria-hidden className="size-4 shrink-0 text-label-3" />
+      </MenuTrigger>
+      <MenuContent className="w-72">
+        <MenuLabel>Ciclos do clube</MenuLabel>
+        <div className="max-h-[50dvh] overflow-y-auto">
           {availableMonths.map((month) => (
-            <DropdownMenu.Item
+            <MenuItem
               key={month}
-              data-selected={month === selectedMonth}
               onSelect={() => setSelectedMonth(month)}
-              className="month-popup-item flex cursor-pointer items-center justify-between rounded-xl px-3 py-2.5 text-sm text-zinc-300 outline-none transition data-[highlighted]:bg-white/8 data-[highlighted]:text-white"
+              icon={month === selectedMonth ? <Check className="text-accent-text" /> : undefined}
             >
-              <span>{formatCycle(cycles, month)}</span>
-              {month === selectedMonth ? (
-                <Check className="size-4 text-violet-400" />
-              ) : month !== activeCycle?.month ? (
-                <History className="size-3.5 text-zinc-600" />
-              ) : null}
-            </DropdownMenu.Item>
+              {formatCycle(cycles, month)}
+              {month === activeCycle?.month && <span className="ml-2 text-footnote text-label-2">aberto</span>}
+            </MenuItem>
           ))}
-          <DropdownMenu.Separator className="my-1 h-px bg-white/8" />
-          <div className="px-3 py-2 text-[11px] leading-relaxed text-zinc-500">
-            {isHistorical
-              ? "Este ciclo está encerrado e permanece disponível para consulta."
-              : `A votação escolhe o próximo jogo.${activeCycle?.ends_at ? ` Encerramento previsto: ${new Intl.DateTimeFormat("pt-BR", { dateStyle: "medium", timeStyle: "short", timeZone: club?.timezone || "America/Fortaleza" }).format(new Date(activeCycle.ends_at))} (${club?.timezone || "America/Fortaleza"}).` : ""}`}
-          </div>
-        </DropdownMenu.Content>
-      </DropdownMenu.Portal>
-    </DropdownMenu.Root>
+        </div>
+        <p className="px-3 pb-2 pt-2 text-footnote text-label-2 hairline-t">
+          {isHistorical
+            ? "Este ciclo está encerrado e permanece disponível para consulta."
+            : `A votação escolhe o próximo jogo.${activeCycle?.ends_at ? ` Encerramento previsto: ${new Intl.DateTimeFormat("pt-BR", { dateStyle: "medium", timeStyle: "short", timeZone: timezone }).format(new Date(activeCycle.ends_at))} (${timezone}).` : ""}`}
+        </p>
+      </MenuContent>
+    </Menu>
   );
 }

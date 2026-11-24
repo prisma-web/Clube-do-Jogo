@@ -354,12 +354,9 @@ body,
 .favorite-game-cover { border-block: 1px solid var(--hairline); }
 .discover-card-menu { transition: transform 160ms ease, background-color 160ms ease; }
 .discover-card-menu:hover { transform: scale(1.06); }
-.rating-control:focus-within .rating-stars { filter: drop-shadow(0 0 7px rgb(251 191 36 / 18%)); }
-.rating-stars { transition: filter 140ms ease; }
-.rating-control { --rating-accent: #fbbf24; }
-.rating-control output { color: var(--rating-accent) !important; }
-.rating-star-empty { color: rgb(251 191 36 / 38%) !important; }
-.rating-star-fill { color: #fbbf24 !important; }
+/* Nota: a estrela usa amarelo em tema escuro e um laranja mais fechado em papel claro; o número carrega o valor. */
+.rating-star { color: light-dark(color-mix(in srgb, var(--orange) 78%, var(--label)), var(--yellow)); }
+.rating-control { --rating-accent: light-dark(color-mix(in srgb, var(--orange) 78%, var(--label)), var(--yellow)); }
 .rating-range-wrap input[type='range'] {
   position: absolute;
   inset: 0 0 auto;
@@ -373,36 +370,34 @@ body,
 }
 .rating-range-wrap input[type='range']::-webkit-slider-runnable-track {
   height: 8px;
-  border: 1px solid color-mix(in srgb, var(--rating-accent) 22%, var(--hairline));
   border-radius: 999px;
-  background: linear-gradient(90deg, var(--rating-accent) var(--rating-progress), var(--surface-soft) var(--rating-progress));
+  background: linear-gradient(90deg, var(--rating-accent) var(--rating-progress), var(--fill-2) var(--rating-progress));
 }
 .rating-range-wrap input[type='range']::-moz-range-track {
   height: 8px;
-  border: 1px solid color-mix(in srgb, var(--rating-accent) 22%, var(--hairline));
   border-radius: 999px;
-  background: linear-gradient(90deg, var(--rating-accent) var(--rating-progress), var(--surface-soft) var(--rating-progress));
+  background: linear-gradient(90deg, var(--rating-accent) var(--rating-progress), var(--fill-2) var(--rating-progress));
 }
 .rating-range-wrap input[type='range']::-webkit-slider-thumb {
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   margin-top: -8px;
   appearance: none;
-  border: 3px solid var(--surface);
+  border: 0;
   border-radius: 50%;
-  background: var(--rating-accent);
-  box-shadow: 0 3px 12px rgb(0 0 0 / 45%);
+  background: light-dark(#fff, var(--label));
+  box-shadow: 0 3px 8px rgb(0 0 0 / 0.2), 0 0 0 0.5px var(--separator);
 }
 .rating-range-wrap input[type='range']::-moz-range-thumb {
-  width: 17px;
-  height: 17px;
-  border: 3px solid var(--surface);
+  width: 24px;
+  height: 24px;
+  border: 0;
   border-radius: 50%;
-  background: var(--rating-accent);
-  box-shadow: 0 3px 12px rgb(0 0 0 / 45%);
+  background: light-dark(#fff, var(--label));
+  box-shadow: 0 3px 8px rgb(0 0 0 / 0.2), 0 0 0 0.5px var(--separator);
 }
-.rating-range-wrap input[type='range']:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--color-violet-400); outline-offset: 2px; }
-.rating-ticks { color: color-mix(in srgb, var(--foreground) 25%, transparent); }
+.rating-range-wrap input[type='range']:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--accent); outline-offset: 2px; }
+.rating-ticks { color: var(--label-4); }
 .success-toast { border-color: color-mix(in srgb, var(--support-completed) 30%, transparent) !important; background: color-mix(in srgb, var(--support-completed) 12%, var(--surface)) !important; color: var(--foreground) !important; }
 .platform-card {
   --platform-color: #60a5fa;
@@ -459,3 +454,19 @@ body,
   to { opacity: 1; transform: translateY(0); }
 }
 
+
+/* ── Tons de estado (voto, progresso, avisos) ──
+   `.tone-*` escolhe a cor de sistema; `.tone-text` dá um texto AA sobre cartão em temas claros e escuros (a cor
+   pura do sistema não passa em papel claro) e `.tone-soft` o fundo suave. O estado sempre tem texto também. */
+.tone-positive { --tone: var(--green); }
+.tone-negative { --tone: var(--red); }
+.tone-warning { --tone: var(--orange); }
+.tone-info { --tone: var(--teal); }
+.tone-accent { --tone: var(--accent); }
+.tone-text {
+  color: light-dark(
+    color-mix(in srgb, var(--tone) 34%, var(--label)),
+    color-mix(in srgb, var(--tone) 82%, var(--label))
+  );
+}
+.tone-soft { background: color-mix(in srgb, var(--tone) 16%, transparent); }
