@@ -16,7 +16,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button, IconButton } from "@/components/ui/button";
 import { Chip, ChipRow } from "@/components/ui/chip";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Select } from "@/components/ui/form";
+import { Select } from "@/components/ui/select";
 import { Page } from "@/components/ui/page";
 import { PosterGrid } from "@/components/ui/poster";
 import { PosterGridSkeleton } from "@/components/ui/poster-card";
@@ -48,21 +48,21 @@ const localCatalogPreview =
   process.env.NEXT_PUBLIC_LOCAL_CATALOG_FULLSTACK === "true";
 
 const genres = [
-  ["", "Todos"],
-  ["12", "RPG"],
-  ["31", "Aventura"],
-  ["32", "Indie"],
-  ["8", "Plataforma"],
-  ["9", "Puzzle"],
-  ["15", "Estratégia"],
-  ["5", "Tiro"],
+  { value: "", label: "Todos" },
+  { value: "12", label: "RPG" },
+  { value: "31", label: "Aventura" },
+  { value: "32", label: "Indie" },
+  { value: "8", label: "Plataforma" },
+  { value: "9", label: "Puzzle" },
+  { value: "15", label: "Estratégia" },
+  { value: "5", label: "Tiro" },
 ];
 const platforms = [
-  ["", "Todas"],
-  ["6", "PC"],
-  ["167", "PlayStation 5"],
-  ["169", "Xbox Series"],
-  ["130", "Nintendo Switch"],
+  { value: "", label: "Todas" },
+  { value: "6", label: "PC" },
+  { value: "167", label: "PlayStation 5" },
+  { value: "169", label: "Xbox Series" },
+  { value: "130", label: "Nintendo Switch" },
 ];
 
 async function demoDiscover(
@@ -88,7 +88,7 @@ async function demoDiscover(
           .toLocaleLowerCase("pt-BR")
           .includes(
             genres
-              .find(([id]) => id === genre)?.[1]
+              .find((option) => option.value === genre)?.label
               .toLocaleLowerCase("pt-BR") || "",
           ),
       ),
@@ -244,10 +244,10 @@ export default function AllGamesPage() {
 
 
   const activeFilters = [
-    genre && { key: "genre", label: genres.find(([value]) => value === genre)?.[1] || "Gênero", clear: () => setGenre("") },
+    genre && { key: "genre", label: genres.find((option) => option.value === genre)?.label || "Gênero", clear: () => setGenre("") },
     platform && {
       key: "platform",
-      label: platforms.find(([value]) => value === platform)?.[1] || "Plataforma",
+      label: platforms.find((option) => option.value === platform)?.label || "Plataforma",
       clear: () => setPlatform(""),
     },
     year && { key: "year", label: year, clear: () => setYear("") },
@@ -373,20 +373,8 @@ export default function AllGamesPage() {
 
       <Sheet open={filtersOpen} onOpenChange={setFiltersOpen} title="Filtros">
         <div className="space-y-4 pt-1">
-          <Select label="Gênero" value={genre} onChange={(event) => setGenre(event.target.value)}>
-            {genres.map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </Select>
-          <Select label="Plataforma" value={platform} onChange={(event) => setPlatform(event.target.value)}>
-            {platforms.map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </Select>
+          <Select label="Gênero" value={genre} options={genres} onValueChange={setGenre} />
+          <Select label="Plataforma" value={platform} options={platforms} onValueChange={setPlatform} />
           <TextField
             label="Ano de lançamento"
             type="number"

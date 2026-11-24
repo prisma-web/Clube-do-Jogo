@@ -1,63 +1,8 @@
 "use client";
 
 import { forwardRef, useId } from "react";
-import { AlertCircle, CheckCircle2, ChevronsUpDown, Info, Minus, Plus, TriangleAlert } from "lucide-react";
+import { AlertCircle, CheckCircle2, Info, Minus, Plus, TriangleAlert } from "lucide-react";
 import { cn } from "@/lib/utils";
-
-/** Seletor nativo com a aparência dos campos (fill, 44 pt). Em linhas de lista use `RowSelect`. */
-export const Select = forwardRef<
-  HTMLSelectElement,
-  React.SelectHTMLAttributes<HTMLSelectElement> & { label: string; hint?: React.ReactNode; containerClassName?: string }
->(function Select({ label, hint, className, containerClassName, id, children, ...props }, ref) {
-  const autoId = useId();
-  const selectId = id || autoId;
-  return (
-    <div className={cn("min-w-0", containerClassName)}>
-      <label htmlFor={selectId} className="mb-1.5 block px-4 text-footnote font-medium text-label-2">
-        {label}
-      </label>
-      <div className="relative">
-        <select
-          ref={ref}
-          id={selectId}
-          className={cn(
-            "h-11 w-full appearance-none rounded-field bg-fill-3 pl-4 pr-10 text-body text-label outline-none transition-shadow focus-visible:shadow-[0_0_0_2px_var(--accent)] disabled:opacity-50",
-            className,
-          )}
-          {...props}
-        >
-          {children}
-        </select>
-        <ChevronsUpDown aria-hidden className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-label-3" />
-      </div>
-      {hint && <p className="mt-1.5 px-4 text-footnote text-label-3">{hint}</p>}
-    </div>
-  );
-});
-
-/** Seletor compacto para o lado direito de uma `ListRow` (valor em rótulo secundário + setas). */
-export function RowSelect({
-  label,
-  className,
-  children,
-  ...props
-}: React.SelectHTMLAttributes<HTMLSelectElement> & { label: string }) {
-  return (
-    <span className="relative inline-flex max-w-[55vw] items-center sm:max-w-64">
-      <select
-        aria-label={label}
-        className={cn(
-          "h-11 min-w-0 max-w-full appearance-none truncate rounded-control bg-transparent pl-2 pr-6 text-right text-body text-label-2 outline-none focus-visible:shadow-[0_0_0_2px_var(--accent)] disabled:opacity-50",
-          className,
-        )}
-        {...props}
-      >
-        {children}
-      </select>
-      <ChevronsUpDown aria-hidden className="pointer-events-none absolute right-0.5 size-4 text-label-3" />
-    </span>
-  );
-}
 
 /** Área de texto com rótulo persistente e contador opcional. */
 export const TextArea = forwardRef<

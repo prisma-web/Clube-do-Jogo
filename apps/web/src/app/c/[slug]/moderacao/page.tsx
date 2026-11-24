@@ -5,7 +5,8 @@ import { useApp } from "@/components/app-provider";
 import { createClient } from "@/lib/supabase/client";
 import { useStaleQuery } from "@/hooks/use-stale-query";
 import { Button } from "@/components/ui/button";
-import { Select, TextArea } from "@/components/ui/form";
+import { TextArea } from "@/components/ui/form";
+import { Select } from "@/components/ui/select";
 import { Page, PageHeader, SectionHeader } from "@/components/ui/page";
 import { DelayedSkeleton, Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
@@ -144,16 +145,17 @@ export default function Moderation() {
           <h2 className="text-headline text-label">Nova denúncia</h2>
           <p className="mt-0.5 text-subhead text-label-2">Só os administradores do clube leem o que você enviar.</p>
         </div>
-        <Select label="Membro relacionado (opcional)" value={target} onChange={(e) => setTarget(e.target.value)}>
-          <option value="">Sem membro específico</option>
-          {(data?.members || [])
-            .filter((m) => m.id !== user?.id)
-            .map((m) => (
-              <option value={m.id} key={m.id}>
-                {m.name || "Membro"}
-              </option>
-            ))}
-        </Select>
+        <Select
+          label="Membro relacionado (opcional)"
+          value={target}
+          onValueChange={setTarget}
+          options={[
+            { value: "", label: "Sem membro específico" },
+            ...(data?.members || [])
+              .filter((m) => m.id !== user?.id)
+              .map((m) => ({ value: m.id, label: m.name || "Membro" })),
+          ]}
+        />
         <TextArea
           label="O que aconteceu?"
           required

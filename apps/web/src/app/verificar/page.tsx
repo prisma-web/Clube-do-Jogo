@@ -6,7 +6,8 @@ import { releaseBrowserPush } from "@/lib/push-client";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { AuthFrame } from "@/components/ui/auth-frame";
 import { Button } from "@/components/ui/button";
-import { Notice, Select } from "@/components/ui/form";
+import { Notice } from "@/components/ui/form";
+import { Select } from "@/components/ui/select";
 import { TextField } from "@/components/ui/text-field";
 
 type Factor = { id: string; friendly_name?: string | null };
@@ -99,14 +100,12 @@ export default function Verify() {
           <Select
             label="Autenticador"
             value={factorId}
-            onChange={(event) => setFactorId(event.target.value)}
-          >
-            {factors.map((factor, index) => (
-              <option key={factor.id} value={factor.id}>
-                {factor.friendly_name || `Autenticador ${index + 1}`}
-              </option>
-            ))}
-          </Select>
+            onValueChange={setFactorId}
+            options={factors.map((factor, index) => ({
+              value: factor.id,
+              label: factor.friendly_name || `Autenticador ${index + 1}`,
+            }))}
+          />
         )}
         {factors && factors.length === 0 && !error && (
           <Notice tone="warning">

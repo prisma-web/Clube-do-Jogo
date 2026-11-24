@@ -8,7 +8,8 @@ import { themes } from "@/lib/themes";
 import { ArchiveClub } from "@/components/club-operations";
 import { ClubPictureSettings } from "@/components/club/club-picture-settings";
 import { Button } from "@/components/ui/button";
-import { Notice, RowNumber, RowSelect, Stepper } from "@/components/ui/form";
+import { Notice, RowNumber, Stepper } from "@/components/ui/form";
+import { RowSelect } from "@/components/ui/select";
 import { ListRow, ListSection } from "@/components/ui/list";
 import { Page, PageHeader } from "@/components/ui/page";
 import { Switch } from "@/components/ui/switch";
@@ -22,6 +23,8 @@ const TIMEZONES = [
   "Europe/Lisbon",
   "UTC",
 ];
+
+const TIMEZONE_OPTIONS = TIMEZONES.map((zone) => ({ value: zone, label: (zone.split("/").pop() || zone).replace("_", " ") }));
 
 type Settings = { votes: number; custom: boolean; days: number; timezone: string; invites: boolean };
 const DEFAULTS: Settings = { votes: 3, custom: false, days: 30, timezone: "America/Fortaleza", invites: true };
@@ -224,14 +227,9 @@ export default function ClubSettings() {
               label="Fuso horário"
               disabled={locked}
               value={form.timezone}
-              onChange={(event) => patch({ timezone: event.target.value })}
-            >
-              {TIMEZONES.map((zone) => (
-                <option key={zone} value={zone}>
-                  {(zone.split("/").pop() || zone).replace("_", " ")}
-                </option>
-              ))}
-            </RowSelect>
+              options={TIMEZONE_OPTIONS}
+              onValueChange={(timezone) => patch({ timezone })}
+            />
           }
         />
       </ListSection>

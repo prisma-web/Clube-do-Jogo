@@ -10,12 +10,18 @@ import { useRatingScale } from "@/hooks/use-rating-scale";
 import { releaseBrowserPush } from "@/lib/push-client";
 import { createClient } from "@/lib/supabase/client";
 import { currentProductUpdate } from "@/lib/product-updates";
-import { Notice, RowSelect } from "@/components/ui/form";
+import { Notice } from "@/components/ui/form";
+import { RowSelect } from "@/components/ui/select";
 import { ListRow, ListSection } from "@/components/ui/list";
 import { Page, PageHeader } from "@/components/ui/page";
 import { Segmented } from "@/components/ui/segmented";
 import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/components/ui/toast";
+
+const LIBRARY_VISIBILITY = [
+  { value: "private", label: "Somente eu" },
+  { value: "club_members", label: "Meus clubes" },
+];
 
 type Preferences = { use_club_theme: boolean; library_visibility: string; push_enabled: boolean };
 const DEFAULT_PREFERENCES: Preferences = {
@@ -198,11 +204,9 @@ export default function AccountSettings() {
               label="Visibilidade da biblioteca"
               disabled={locked}
               value={preferences.library_visibility}
-              onChange={(event) => void update({ library_visibility: event.target.value }, "Visibilidade atualizada")}
-            >
-              <option value="private">Somente eu</option>
-              <option value="club_members">Meus clubes</option>
-            </RowSelect>
+              options={LIBRARY_VISIBILITY}
+              onValueChange={(library_visibility) => void update({ library_visibility }, "Visibilidade atualizada")}
+            />
           }
         />
       </ListSection>
