@@ -11,14 +11,12 @@ import {
   Gamepad2,
   Plus,
   Telescope,
-  CalendarDays,
   Trophy,
   UserRound,
   UsersRound,
 } from "lucide-react";
 import { useApp } from "./app-provider";
 import { AuthScreen } from "./auth-screen";
-import { MonthSelector } from "./month-selector";
 import { UserMenu } from "./user-menu";
 import { cn } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/client";
@@ -27,6 +25,7 @@ import { prefetchStaleQuery, queryKey } from "@/hooks/use-stale-query";
 import { useLastClub } from "@/hooks/use-last-club";
 import { useNotificationBadges } from "@/hooks/use-notification-badges";
 import { useModalCloseFallback } from "@/hooks/use-close-request";
+import { isLandingEntry } from "@/lib/scroll-restoration";
 import { CosmicAmbienceController } from "./cosmic-ambience-controller";
 import { CosmicBackdrop } from "./cosmic-backdrop";
 import { CosmicInteractionSounds } from "./cosmic-interaction-sounds";
@@ -37,7 +36,6 @@ import { clubHomeHref, sectionOf } from "@/lib/sections";
 import { SlidingIndicator } from "./ui/indicator";
 import { Badge } from "./ui/badge";
 import { TitleMenu } from "./ui/title-menu";
-import { Segmented } from "./ui/segmented";
 import { Skeleton } from "./ui/skeleton";
 
 function sectionLinks(club: Club | null) {
@@ -52,7 +50,8 @@ function sectionLinks(club: Club | null) {
       id: "explorar" as const,
       label: "Explorar",
       icon: Compass,
-      href: club ? `/c/${club.slug}/jogos` : "/jogos",
+      // Explorar is personal: it never depends on the club picked in the Clube tab.
+      href: "/jogos",
     },
     { id: "diario" as const, label: "Diário", icon: BookOpen, href: "/diario" },
     { id: "atividade" as const, label: "Atividade", icon: Bell, href: "/atividade" },
@@ -170,7 +169,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const { clubId, club, clubs, loading: clubsLoading, accountId } = useClub();
   const pathname = usePathname();
   const router = useRouter();
-  const { user, authLoading, sessionKnown, isDemo, selectedMonth, isHistorical, cycles, theme } = useApp();
+  const {
+    user,
+    authLoading,
+    sessionKnown,
+    isDemo,
+    selectedMonth: chosenMonth,
+    isHistorical: chosenIsHistorical,
+    activeCycle,
+    cycles,
+    theme,
+  } = useApp();
+  // The club screens show the open cycle (no month selector): warm the same cache entries.
+  const selectedMonth = activeCycle?.month ?? chosenMonth;
+  const isHistorical = activeCycle ? false : chosenIsHistorical;
   const [backgroundOnly, setBackgroundOnly] = useState(false);
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const lastClub = useLastClub(club, clubs);
@@ -179,12 +191,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const links = useMemo(() => sectionLinks(lastClub), [lastClub]);
   useModalCloseFallback();
 
+  // Entries reached inside the app can go back in it; the entry the app was opened on (a shared
+  // link, a fresh tab) cannot, so its "‹ Voltar" falls back to the parent route instead of leaving.
   useEffect(() => {
-    window.history.replaceState(
-      { ...window.history.state, __clubeHasAppBack: true },
-      "",
-      window.location.href,
-    );
+    if (isLandingEntry() || window.history.state?.__clubeHasAppBack) return;
+    window.history.replaceState({ ...window.history.state, __clubeHasAppBack: true }, "");
   }, [pathname]);
 
   useEffect(() => {
@@ -204,7 +215,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, [backgroundOnly]);
 
 
-  // Warm the two club screens a member opens most. The personal library is not prefetched:
+  // Warm the club page and its voting page, the two club screens a member opens most. The personal library is not prefetched:
   // it can be large and many members never open it from a club screen.
   const hasCycles = cycles.length > 0;
   useEffect(() => {
@@ -301,7 +312,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     );
   }
 
-  const clubRoute = pathname.startsWith("/c/") && section === "clube";
   const clubSub = pathname.match(/^\/c\/[^/]+\/([^/]+)/)?.[1];
 
   return (
@@ -393,29 +403,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     </NextLink>
                     {current && (
                       <div className="mb-1 ml-[1.375rem] border-l border-separator pl-3">
-                        {(
-                          [
-                            { sub: "jogo-do-mes", label: "Ciclo", icon: CalendarDays },
-                            { sub: "ranking", label: "Ranking", icon: Trophy },
-                          ] as const
-                        ).map(({ sub, label, icon: SubIcon }) => (
-                          <NextLink
-                            key={sub}
-                            href={`/c/${item.slug}/${sub}`}
-                            scroll={false}
-                            aria-current={clubSub === sub ? "page" : undefined}
-                            data-nav-active={clubSub === sub}
-                            className={cn(
-                              "relative flex h-10 items-center gap-2.5 rounded-control px-2 text-subhead transition-colors hover:bg-fill-4",
-                              clubSub === sub ? "font-semibold text-label" : "text-label-2",
-                            )}
-                          >
-                            <SubIcon className="size-4" /> {label}
-                          </NextLink>
-                        ))}
-                        <div className="py-1.5">
-                          <MonthSelector />
-                        </div>
+                        <NextLink
+                          href={`/c/${item.slug}/ranking`}
+                          scroll={false}
+                          aria-current={clubSub === "ranking" ? "page" : undefined}
+                          data-nav-active={clubSub === "ranking"}
+                          className={cn(
+                            "relative flex h-10 items-center gap-2.5 rounded-control px-2 text-subhead transition-colors hover:bg-fill-4",
+                            clubSub === "ranking" ? "font-semibold text-label" : "text-label-2",
+                          )}
+                        >
+                          <Trophy className="size-4" /> Votação
+                        </NextLink>
                       </div>
                     )}
                   </div>
@@ -481,26 +480,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
           <UserMenu />
         </div>
-        {clubRoute && club && (!clubSub || clubSub === "jogo-do-mes" || clubSub === "ranking") && (
-          <div className="flex items-center gap-2 px-4 pb-2">
-            <Segmented
-              label="Seção do clube"
-              value={clubSub ?? "inicio"}
-              onChange={(value) =>
-                router.push(value === "inicio" ? clubHomeHref(club.slug) : `/c/${club.slug}/${value}`, { scroll: false })
-              }
-              options={[
-                { value: "inicio", label: "Início" },
-                { value: "jogo-do-mes", label: "Ciclo" },
-                { value: "ranking", label: "Ranking" },
-              ]}
-              className="flex min-w-0 flex-1"
-            />
-            <div className="min-w-0 max-w-[40%] shrink-0">
-              <MonthSelector />
-            </div>
-          </div>
-        )}
       </header>
 
       <main className="shell-main relative z-10 mx-auto w-full max-w-5xl px-4 pb-[calc(var(--tabbar-h)+env(safe-area-inset-bottom)+2rem)] pt-3 sm:px-8 min-[900px]:ml-[calc(var(--sidebar-w)+0.75rem)] min-[900px]:w-[calc(100%-var(--sidebar-w)-0.75rem)] min-[900px]:max-w-none min-[900px]:px-10 min-[900px]:pb-12 min-[900px]:pt-8 min-[1400px]:px-14">

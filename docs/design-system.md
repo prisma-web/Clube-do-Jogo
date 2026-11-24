@@ -118,14 +118,27 @@ o botão "Fechar…" deles (ex.: votação rápida).
 
 - **Celular (< 900 px):** barra superior com material do fundo; tab bar flutuante de vidro com Clube,
   Explorar, Diário, Atividade (badge) e Perfil. Na aba Clube o título é um `TitleMenu` que abre a sheet de
-  clubes (clubes com monograma, papel e badge; "Criar clube" e "Entrar com código" abrem folhas).
-  Um `Segmented` alterna Início/Ciclo/Ranking.
-- **Desktop (≥ 900 px):** sidebar flutuante de vidro: "Clubes" (badges e "+"), o clube atual (abre o hub) com Ciclo, Ranking e o
-  seletor de ciclo, depois Explorar, Diário, Atividade, Perfil; menu da conta no rodapé.
-- **Rotas:** Clube → `/c/[slug]` (hub, `clubHomeHref`) · Explorar → `/c/[slug]/jogos` (ou `/jogos` sem clube) ·
-  Diário → `/diario` · Atividade → `/atividade` · Perfil → `/perfil`. Seções em `lib/sections.ts`
-  (`/listas/*` conta como Diário, `/conta/*` como Perfil). `/ranking`, `/jogo-do-mes` e `/admin` redirecionam no
-  cliente para o último clube.
+  clubes (clubes com monograma, papel e badge; "Criar clube" e "Entrar com código" abrem folhas). O clube é uma
+  página só (`/c/[slug]`): sem segmented de seções nem seletor de mês no topo.
+- **Desktop (≥ 900 px):** sidebar flutuante de vidro: "Clubes" (badges e "+"), o clube atual (abre a página do
+  clube) com um único subitem "Votação" (`/c/[slug]/ranking`), depois Explorar, Diário, Atividade, Perfil; menu
+  da conta no rodapé.
+- **Rotas:** Clube → `/c/[slug]` (`clubHomeHref`), ciclos passados em `/c/[slug]/ciclos` e
+  `/c/[slug]/ciclos/<AAAA-MM>` · Explorar → `/jogos` · Diário → `/diario` · Atividade → `/atividade` ·
+  Perfil → `/perfil`. Seções em `lib/sections.ts` (`/listas/*` conta como Diário, `/conta/*` como Perfil).
+  `/ranking`, `/jogo-do-mes` e `/admin` redirecionam no cliente para o último clube.
+- **O clube selecionado só vale na aba Clube.** Ele vem da URL (`/c/[slug]`); Explorar, ficha do jogo, Diário e
+  Perfil não o leem, links para `/jogos/<id>` nunca ganham o prefixo do clube (`AppLink`) e o tema do clube
+  ("Usar o tema do clube") só se aplica em rotas `/c/*`: fora delas volta o tema da pessoa.
+- A votação rápida (baralho) só abre na página de votação do clube, nunca por cima da página do clube.
+- **Voltar é exato** (`lib/scroll-restoration.ts`, montado no layout raiz): cada entrada do histórico guarda a
+  rolagem da janela (id em `history.state`, posições em sessionStorage); voltar/avançar reaplica a posição
+  quando a rota renderizou e a página tem altura, para se a pessoa rolar ou tocar e desiste em 3 s. Para a
+  posição achar o mesmo conteúdo, listas paginadas guardam as páginas carregadas no cache (`useStaleQuery`
+  com `merge`), busca e filtros moram na URL ou em estado persistente, e diálogos que precisam reabrir ao
+  voltar usam `useUrlDialog` (`?modal=`). Links para fora de um diálogo navegam com push normal: a entrada
+  anterior guarda o `?modal=` e o diálogo reabre. O "‹ Voltar" do app (`useAppBack`) só volta no histórico em
+  entradas alcançadas dentro do app; na entrada em que o app abriu, vai para a rota de reserva.
 - O último clube usado é lembrado (`useLastClub`). Trocar de clube é navegação no cliente; o `ClubProvider`
   continua montado. Badges: `useNotificationBadges` (RPC `unread_notification_count()` + `user_notifications`;
   falha em silêncio se não existirem).

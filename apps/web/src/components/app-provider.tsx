@@ -468,6 +468,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     };
   }, [fetchRewards, isDemo, userId]);
 
+  // "Usar o tema do clube" applies only inside club routes (clubId comes from /c/<slug>): outside
+  // them, personal screens show the person's own theme again.
+  useEffect(() => {
+    if (clubId || forceDefaultTheme) return;
+    const personal = resolveTheme(window.localStorage.getItem(THEME_STORAGE_KEY)) || DEFAULT_THEME;
+    if (document.documentElement.dataset.theme === personal) return;
+    queueMicrotask(() => setThemeState(personal));
+    document.documentElement.dataset.theme = personal;
+    const color = getComputedStyle(document.documentElement).getPropertyValue("--background").trim();
+    if (color) document.querySelector('meta[name="theme-color"]')?.setAttribute("content", color);
+  }, [clubId, forceDefaultTheme]);
+
   useEffect(() => {
     if (!clubId || isDemo || forceDefaultTheme || !userId) return;
     let active = true;

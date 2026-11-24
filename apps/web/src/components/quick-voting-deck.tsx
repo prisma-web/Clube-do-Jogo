@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { usePathname } from "next/navigation";
 import Link from "./app-link";
 import { motion } from "motion/react";
 import { Minus, ThumbsDown, ThumbsUp, X } from "lucide-react";
@@ -58,17 +59,24 @@ function writeIds(storage: "local" | "session", key: string, ids: string[]) {
 }
 
 export function QuickVotingDeck() {
-  // Votes belong to a club: the deck only exists inside one (/c/<slug>/...).
-  const { clubId } = useClub();
+  // Votes belong to a club, and the deck only opens on its voting page (/c/<slug>/ranking), never
+  // over the club page or anywhere else.
+  const { clubId: routeClubId } = useClub();
+  const onVotingPage = /^\/c\/[^/]+\/ranking\/?$/.test(usePathname());
+  const clubId = onVotingPage ? routeClubId : null;
   const supabase = useMemo(() => createClient(clubId), [clubId]);
   const {
     user,
     isDemo,
-    selectedMonth,
-    isHistorical,
+    selectedMonth: chosenMonth,
+    isHistorical: chosenIsHistorical,
+    activeCycle,
     clubRevision,
     voteLimit,
   } = useApp();
+  // As on the voting page: the open cycle's vote, whatever month was browsed before.
+  const selectedMonth = activeCycle?.month ?? chosenMonth;
+  const isHistorical = activeCycle ? false : chosenIsHistorical;
   const optimistic = useQuietOptimistic();
   const voteMonth = shiftMonth(selectedMonth, 1);
   const dismissedKey = `quick-deck-dismissed:${clubId}:${voteMonth}`;
