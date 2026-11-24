@@ -278,7 +278,7 @@ export default function AllGamesPage() {
           <SearchField
             ref={searchInput}
             label="Buscar jogos"
-            placeholder="Buscar jogos, gêneros ou plataformas"
+            placeholder="Jogo, gênero ou plataforma"
             value={draftSearch}
             onValueChange={setDraftSearch}
             containerClassName="flex-1"
@@ -334,7 +334,7 @@ export default function AllGamesPage() {
           <DelayedSkeleton
             loading
             fallback={
-              <PosterGrid>
+              <PosterGrid layout="browse">
                 <PosterGridSkeleton titleLines={2} trailing surface="card" />
               </PosterGrid>
             }
@@ -342,7 +342,7 @@ export default function AllGamesPage() {
         ) : items.length ? (
           <>
             <GameMarksProvider>
-              <PosterGrid className={cn("transition-opacity duration-200", catalog.isPlaceholder && "opacity-50")}>
+              <PosterGrid layout="browse" className={cn("transition-opacity duration-200", catalog.isPlaceholder && "opacity-50")}>
                 {items.map((item) => (
                   <DiscoverGameCard key={item.game.id} item={item} />
                 ))}

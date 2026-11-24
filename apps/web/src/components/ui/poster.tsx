@@ -52,12 +52,31 @@ export function Poster({
   );
 }
 
-/** Grade de pôsteres: 3 colunas no celular e mais conforme a largura; o espaçamento segue a grade de 4/8. */
-export function PosterGrid({ className, children }: { className?: string; children: React.ReactNode }) {
+/**
+ * Grade de pôsteres; o espaçamento segue a grade de 4/8.
+ *
+ * - `shelf` (padrão): prateleiras de capas (Diário, perfil), em que a capa identifica o jogo e o título tem uma
+ *   linha: 3 colunas no celular e mais conforme a largura.
+ * - `browse`: cartões com título de duas linhas e linha de apoio (Explorar). Num celular de 360–430 px, 3 colunas
+ *   deixam ~70 px para o nome e quase todo título sai cortado: 2 colunas até 480 px, 3 até 640 px e, daí em diante,
+ *   tantas de ~150 px quantas couberem.
+ */
+export function PosterGrid({
+  className,
+  layout = "shelf",
+  children,
+}: {
+  className?: string;
+  layout?: "shelf" | "browse";
+  children: React.ReactNode;
+}) {
   return (
     <ul
       className={cn(
-        "grid grid-cols-[repeat(auto-fill,minmax(6.25rem,1fr))] gap-x-3 gap-y-5 sm:grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] sm:gap-x-4 sm:gap-y-6",
+        "grid gap-x-3 gap-y-5 sm:grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] sm:gap-x-4 sm:gap-y-6",
+        layout === "browse"
+          ? "grid-cols-2 gap-y-4 min-[480px]:grid-cols-3 sm:grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))]"
+          : "grid-cols-[repeat(auto-fill,minmax(6.25rem,1fr))]",
         className,
       )}
     >
