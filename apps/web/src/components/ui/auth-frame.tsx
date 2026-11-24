@@ -72,9 +72,9 @@ export function AuthFrame({
   footer?: React.ReactNode;
 }) {
   return (
-    <main className="relative isolate min-h-dvh overflow-hidden bg-bg text-label min-[900px]:grid min-[900px]:grid-cols-[minmax(0,1.05fr)_minmax(28rem,1fr)]">
+    <main className="relative isolate min-h-svh overflow-hidden bg-bg text-label min-[900px]:grid min-[900px]:grid-cols-[minmax(0,1.05fr)_minmax(28rem,1fr)]">
       <Showcase />
-      <div className="relative flex min-h-dvh flex-col items-center justify-center px-5 py-[max(2.5rem,env(safe-area-inset-top))]">
+      <div className="relative flex min-h-svh flex-col items-center justify-center px-5 py-[max(2.5rem,env(safe-area-inset-top))]">
         <div className="w-full max-w-sm">
           <div className="mb-8 flex flex-col items-center text-center">
             <BrandMark className="size-[4.5rem] rounded-[22%] min-[900px]:hidden" />

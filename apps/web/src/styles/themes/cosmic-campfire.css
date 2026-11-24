@@ -32,7 +32,7 @@
   background: #010205;
 }
 :root[data-theme='cosmic-campfire'] .theme-ambient {
-  height: 100dvh;
+  height: 100lvh;
   mask-image: none;
   -webkit-mask-image: none;
 }
@@ -40,7 +40,7 @@
   position: fixed;
   inset: 0 0 auto 0;
   z-index: -1;
-  height: 46dvh;
+  height: 46lvh;
   background: linear-gradient(180deg, rgb(3 9 16 / 22%), transparent);
   content: '';
   pointer-events: none;

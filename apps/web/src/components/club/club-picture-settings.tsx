@@ -156,7 +156,7 @@ export function ClubPictureSettings({ club }: { club: Club }) {
         }
       >
         <li className="p-3">
-          <div role="radiogroup" aria-label="Arte do clube" className="grid grid-cols-3 gap-2 min-[600px]:grid-cols-4">
+          <div role="radiogroup" aria-label="Arte do clube" className="grid grid-cols-2 gap-2 min-[400px]:grid-cols-3 min-[600px]:grid-cols-4">
             {[null, ...Array.from({ length: CLUB_ART_COUNT }, (_, index) => index)].map((option) => {
               const selected = option === chosenArt;
               const name = option === null ? "Automática" : CLUB_ARTS[option].name;
