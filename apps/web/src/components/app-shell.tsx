@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { useApp } from "./app-provider";
 import { AuthScreen } from "./auth-screen";
+import { PublicChrome, isPublicBrowsePath } from "./public-chrome";
 import { UserMenu } from "./user-menu";
 import { cn } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/client";
@@ -292,6 +293,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   // Só a abertura do app (sessão ainda desconhecida) ou a falta de sessão trocam o shell pela tela de entrada.
   // Enquanto o estado de um clube carrega (ex.: ir de Perfil para a aba Clube), o shell continua montado e só o
   // conteúdo espera: trocar tudo pela tela de abertura fazia a tela inteira piscar a cada troca de aba.
+  // Profiles, lists and the catalog are readable without an account (docs/public-profiles.md).
+  if (sessionKnown && !user && isPublicBrowsePath(pathname)) return <PublicChrome>{children}</PublicChrome>;
   if (!sessionKnown || !user) return <AuthScreen loading={!sessionKnown} />;
 
   if (backgroundOnly && theme === "cosmic-campfire") {
