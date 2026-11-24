@@ -283,12 +283,17 @@ export function RankingScreen() {
     profile,
     isDemo,
     isAdmin,
-    selectedMonth,
-    isHistorical,
+    selectedMonth: chosenMonth,
+    isHistorical: chosenIsHistorical,
+    activeCycle,
     clubRevision,
     cycles,
     voteLimit,
   } = useApp();
+  // The voting page is the open vote (for the cycle after the active one), whatever cycle was looked at
+  // last; only a club with no open cycle shows the last result.
+  const selectedMonth = activeCycle?.month ?? chosenMonth;
+  const isHistorical = activeCycle ? false : chosenIsHistorical;
   const voteMonth = shiftMonth(selectedMonth, 1);
   const [limit, setLimit] = useState(PAGE_SIZE);
   const toast = useToast();
@@ -742,6 +747,8 @@ export function RankingScreen() {
     <Page>
       <PageHeader
         title="Votação"
+        back={club ? `/c/${club.slug}` : undefined}
+        backLabel={club?.name}
         subtitle={
           noCycleYet
             ? "O clube ainda não começou o primeiro ciclo"
@@ -792,8 +799,8 @@ export function RankingScreen() {
       {!noCycleYet && !(rankingQuery.data && !ranking.length) && (
         <div className="space-y-3">
           <SearchField
-            label="Buscar no ranking"
-            placeholder="Buscar no ranking"
+            label="Buscar na votação"
+            placeholder="Buscar na votação"
             value={rankingSearch}
             onValueChange={(value) => {
               setRankingSearch(value);
