@@ -8,6 +8,7 @@ import { useApp } from "@/components/app-provider";
 import { createClient } from "@/lib/supabase/client";
 import { useStaleQuery } from "@/hooks/use-stale-query";
 import type { AvatarCrop } from "@/lib/types";
+import { PersonAvatar, PersonLink, profilePath } from "@/components/person-link";
 import { Avatar } from "@/components/ui/avatar";
 import { Button, IconButton } from "@/components/ui/button";
 import { Confirm } from "@/components/ui/confirm";
@@ -222,7 +223,7 @@ export default function Members() {
                   return (
                     <li key={member.user_id} className="flex min-h-[3.75rem] items-center">
                       <Link
-                        href={`/perfil/${member.user_id}`}
+                        href={profilePath(member.user_id, user?.id)}
                         className="flex min-h-[3.75rem] min-w-0 flex-1 items-center gap-3 pl-4 pr-2 transition-colors hover:bg-fill-4 active:bg-fill-3"
                       >
                         <Avatar src={member.avatar_url} crop={member.avatar_crop} name={member.name} />
@@ -283,9 +284,14 @@ export default function Members() {
                   <ListRow
                     key={member.user_id}
                     leading={
-                      <Avatar src={member.avatar_url} crop={member.avatar_crop} name={member.name} className="my-2.5 size-10" />
+                      <PersonAvatar
+                        person={{ ...member, id: member.user_id }}
+                        decorative
+                        className="my-2.5"
+                        avatarClassName="size-10"
+                      />
                     }
-                    title={member.name}
+                    title={<PersonLink person={{ ...member, id: member.user_id }} />}
                     subtitle="Banido"
                     trailing={
                       (club.role === "owner" || member.role === "member") && (

@@ -5,7 +5,7 @@ import { Ban, Copy, Ellipsis, Link2, Plus, Share2, UserPlus } from "lucide-react
 import { useApp } from "@/components/app-provider";
 import { useClub } from "@/components/club-provider";
 import { CreateInviteSheet, createdInvites } from "@/components/club/invite-sheet";
-import { Avatar } from "@/components/ui/avatar";
+import { PersonAvatar, PersonLink } from "@/components/person-link";
 import { Button, IconButton } from "@/components/ui/button";
 import { Confirm } from "@/components/ui/confirm";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -144,16 +144,14 @@ export default function InvitesPage() {
                 const secret = createdInvites.get(invite.id);
                 return (
                   <li key={invite.id} className="flex min-h-[4.5rem] items-center gap-3 py-2 pl-4 pr-2">
-                    <Avatar
-                      src={invite.invited_by.avatar_url}
-                      crop={invite.invited_by.avatar_crop}
-                      name={invite.invited_by.name}
-                      className="size-9 text-[11px]"
-                    />
+                    <PersonAvatar person={invite.invited_by} decorative avatarClassName="size-9 text-[11px]" />
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-body text-label">{inviteTitle(invite)}</p>
                       <p className="text-subhead text-label-2 [overflow-wrap:anywhere]">
-                        {invite.invited_by.id === user?.id ? "Você" : invite.invited_by.name} ·{" "}
+                        <PersonLink person={invite.invited_by}>
+                          {invite.invited_by.id === user?.id ? "Você" : undefined}
+                        </PersonLink>{" "}
+                        ·{" "}
                         {formatRelative(invite.created_at)}
                       </p>
                       <p className="tabular text-subhead text-label-2">

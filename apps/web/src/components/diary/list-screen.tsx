@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { ArrowDown, ArrowUp, ArrowUpDown, Check, Ellipsis, ListOrdered, ListX, Pencil, Plus, Share2, StickyNote, Trash2 } from "lucide-react";
 import { LIST_ITEM_NOTE_MAX_LENGTH } from "@clube-do-jogo/domain";
 import Link from "@/components/app-link";
+import { profileLabel, profilePath } from "@/components/person-link";
 import { useStaleQuery } from "@/hooks/use-stale-query";
 import { Avatar } from "@/components/ui/avatar";
 import { Button, ButtonLink, IconButton } from "@/components/ui/button";
@@ -23,7 +24,7 @@ import { cn } from "@/lib/utils";
 import { FollowButton } from "./follow-button";
 import { GamePicker } from "./game-picker";
 import { ListEditorSheet } from "./lists";
-import { VisibilityTag, gameHref, profileHref } from "./parts";
+import { VisibilityTag, gameHref } from "./parts";
 import { PersonalScope, useDiary } from "./scope";
 import { useDiaryActions } from "./use-diary-actions";
 
@@ -172,7 +173,11 @@ function Detail({ detail }: { detail: ListDetail }) {
         </div>
         <div className="mt-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 text-footnote text-label-2">
           {owner && (
-            <Link href={profileHref(owner.id)} className="inline-flex min-w-0 items-center gap-2 text-subhead text-label">
+            <Link
+              href={profilePath(owner.id, userId)}
+              aria-label={own ? undefined : profileLabel(owner.name)}
+              className="inline-flex min-w-0 items-center gap-2 text-subhead text-label"
+            >
               <Avatar src={owner.avatar_url} crop={owner.avatar_crop} name={owner.name} className="size-6 text-[9px]" />
               <span className="truncate">{own ? "Você" : owner.name}</span>
             </Link>
