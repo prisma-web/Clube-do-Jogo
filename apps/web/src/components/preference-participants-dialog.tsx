@@ -1,6 +1,5 @@
 "use client";
 
-import { ThumbsDown, ThumbsUp } from "lucide-react";
 import { replaceUrlParams, useUrlDialog } from "@/hooks/use-url-state";
 import type { VoteChoice, VoteParticipant } from "@/lib/types";
 import { useProfileLink } from "./person-link";
@@ -9,12 +8,10 @@ import { EmptyState } from "./ui/empty-state";
 import { ListRow, ListSection } from "./ui/list";
 import { Segmented } from "./ui/segmented";
 import { Sheet } from "./ui/sheet";
+import { participantChoiceOrder, voteChoiceOption } from "./vote-choice-options";
 import { voteReasonLabel } from "./vote-reason-dialog";
 
-const choices = [
-  { value: "would_play", label: "Jogaria", Icon: ThumbsUp },
-  { value: "would_not_play", label: "Não", Icon: ThumbsDown },
-] as const;
+const choices = participantChoiceOrder.map(voteChoiceOption);
 
 function reasonLine(person: VoteParticipant) {
   if (person.reason === "other" && person.reasonText) return person.reasonText;
@@ -48,7 +45,7 @@ function PersonRow({ person, showReason }: { person: VoteParticipant; showReason
 const isChoice = (value: string | null): value is VoteChoice => choices.some((choice) => choice.value === value);
 
 /**
- * Quem escolheu "Jogaria" e quem escolheu "Não" (com o motivo). Abre na aba pedida por `openAt`.
+ * Quem escolheu "Jogaria", "Neutro" e "Não" (com o motivo). Abre na aba pedida por `openAt`.
  * Vive na URL (`?modal=escolhas&item=<id>&modalTab=<escolha>`): voltar de um perfil reabre na mesma
  * aba. `id` distingue os diálogos da mesma tela (o id do jogo, numa lista de jogos).
  */
@@ -83,7 +80,7 @@ export function PreferenceParticipantsDialog({
               value,
               label: (
                 <>
-                  <Icon aria-hidden className="size-4" />
+                  <Icon aria-hidden className="size-4 max-[400px]:hidden" />
                   {label} · {profiles[value].length}
                 </>
               ),

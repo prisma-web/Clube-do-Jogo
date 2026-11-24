@@ -16,10 +16,12 @@ import type {
 } from "./types";
 import {
   ACTIVE_RANKING_FORMULA,
+  choiceParticipants,
   compareRankingItems,
+  isVoteChoice,
   legacyPlaytimePoints,
-  legacyRankingScore,
   preferenceRankingScore,
+  rankingScore,
   voteChoices,
 } from "./ranking";
 import { shiftMonth } from "./utils";
@@ -92,8 +94,11 @@ interface RankingRpcItem {
   game: Omit<Game, "description">;
   added_at: string;
   would_play: RankingRpcProfile[];
+  /** Absent before 20261130080000_goty_neutral_multi_club: nobody neutral. */
+  neutral?: RankingRpcProfile[];
   would_not_play: RankingRpcProfile[];
   would_play_count: number;
+  neutral_count?: number;
   would_not_play_count: number;
   points: number;
   completed_by: Profile[];
@@ -133,13 +138,15 @@ export async function fetchRankingFromRpc(
     .map((row): RankingItem => {
       // Card columns only; the game page loads the long text and media itself.
       const game = { description: "", ...row.game } as Game;
-      const choiceCounts: Record<VoteChoice, number> = {
-        would_play: row.would_play_count,
-        would_not_play: row.would_not_play_count,
-      };
       const choiceProfiles: Record<VoteChoice, VoteParticipant[]> = {
         would_play: row.would_play,
+        neutral: row.neutral || [],
         would_not_play: row.would_not_play,
+      };
+      const choiceCounts: Record<VoteChoice, number> = {
+        would_play: row.would_play_count,
+        neutral: row.neutral_count ?? choiceProfiles.neutral.length,
+        would_not_play: row.would_not_play_count,
       };
       const common = {
         game,
@@ -168,10 +175,12 @@ export async function fetchRankingFromRpc(
           legacyTotalPoints,
         };
       }
-      const votesCount = row.would_play.length + row.would_not_play.length;
-      const legacyTotalPoints = legacyRankingScore(
+      // Neutral is participation, but stays out of every score.
+      const voters = choiceParticipants(choiceProfiles);
+      const legacyTotalPoints = rankingScore(
+        "legacy",
         game,
-        votesCount,
+        choiceCounts,
         row.completed_count,
       );
       return {
@@ -179,8 +188,8 @@ export async function fetchRankingFromRpc(
         addedAt: row.added_at,
         myReason: row.my_reason || null,
         myReasonText: row.my_reason_text || null,
-        votesCount,
-        voters: [...row.would_play, ...row.would_not_play].map(withoutReason),
+        votesCount: voters.length,
+        voters: voters.map(withoutReason),
         playtimePoints: legacyPlaytimePoints(Number(game.duration_hours)),
         ratingMultiplier: Number(game.average_rating ?? 50) / 100,
         totalPoints:
@@ -227,8 +236,10 @@ export async function fetchRankingFromTables(
       finalized_at?: string;
       legacy_total_points?: number | null;
       would_play_count?: number;
+      neutral_count?: number;
       would_not_play_count?: number;
       would_play_user_ids?: string[];
+      neutral_user_ids?: string[];
       would_not_play_user_ids?: string[];
       games: Game;
     }>;
@@ -237,6 +248,7 @@ export async function fetchRankingFromTables(
       new Set(
         snapshotRows.flatMap((row) => [
           ...(row.would_play_user_ids || row.voter_ids || []),
+          ...(row.neutral_user_ids || []),
           ...(row.would_not_play_user_ids || []),
           ...(row.completed_user_ids || []),
         ]),
@@ -259,10 +271,12 @@ export async function fetchRankingFromTables(
       .map((row) => {
         const choiceIds: Record<VoteChoice, string[]> = {
           would_play: row.would_play_user_ids || row.voter_ids || [],
+          neutral: row.neutral_user_ids || [],
           would_not_play: row.would_not_play_user_ids || [],
         };
         const choiceCounts: Record<VoteChoice, number> = {
           would_play: row.would_play_count ?? choiceIds.would_play.length,
+          neutral: row.neutral_count ?? choiceIds.neutral.length,
           would_not_play:
             row.would_not_play_count ?? choiceIds.would_not_play.length,
         };
@@ -323,8 +337,8 @@ export async function fetchRankingFromTables(
   ]);
   if (votesResponse.error) throw votesResponse.error;
   if (members.error) throw members.error;
-  const votes = (votesResponse.data || []).filter(
-    (vote) => vote.choice === "would_play" || vote.choice === "would_not_play",
+  const votes = (votesResponse.data || []).filter((vote) =>
+    isVoteChoice(vote.choice),
   );
   const gameIds = Array.from(new Set(votes.map((vote) => vote.game_id)));
   if (!gameIds.length) return [];
@@ -387,9 +401,10 @@ export async function fetchRankingFromTables(
       ) as Record<VoteChoice, number>;
       const durationPoints = legacyPlaytimePoints(Number(game.duration_hours));
       const ratingMultiplier = Number(game.average_rating ?? 50) / 100;
-      const legacyTotalPoints = legacyRankingScore(
+      const legacyTotalPoints = rankingScore(
+        "legacy",
         game,
-        gameVotes.length,
+        choiceCounts,
         gameCompleted.length,
       );
       const myVote = gameVotes.find((vote) => vote.user_id === userId);

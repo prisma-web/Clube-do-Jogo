@@ -2,7 +2,13 @@ import type { RankingFormula } from "@clube-do-jogo/domain";
 
 export type { RankingFormula } from "@clube-do-jogo/domain";
 export {
+  applyMyVote,
+  byChoice,
+  choiceParticipants,
   compareRankingItems,
+  countChoices,
+  emptyChoiceProfiles,
+  isVoteChoice,
   legacyPlaytimePoints,
   legacyRankingScore,
   preferenceRankingScore,

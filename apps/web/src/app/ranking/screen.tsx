@@ -5,23 +5,25 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "@/components/app-link";
 import { useAutoAnimate } from "@formkit/auto-animate/react";
 import { motion, useMotionValue, useSpring, useTransform } from "motion/react";
-import { Check, Crown, Ellipsis, History, Library, Plus, Search, ThumbsDown, ThumbsUp, Trophy } from "lucide-react";
+import { Check, Crown, Ellipsis, History, Library, Plus, Search, Trophy } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { apiFetch } from "@/lib/api-client";
 import { fetchRankingData, usedWouldPlayVotes } from "@/lib/data";
 import { readJsonResponse } from "@/lib/user-errors";
 import {
   ACTIVE_RANKING_FORMULA,
+  applyMyVote,
   compareRankingItems,
+  countChoices,
+  emptyChoiceProfiles,
   legacyPlaytimePoints,
-  legacyRankingScore,
-  preferenceRankingScore,
 } from "@/lib/ranking";
 import type { Game, RankingItem, VoteChoice, VoteParticipant, VoteReason } from "@/lib/types";
 import { cn, formatCycle, shiftMonth } from "@/lib/utils";
 import { useStaleQuery } from "@/hooks/use-stale-query";
 import { useApp } from "@/components/app-provider";
 import { PreferenceParticipantsDialog } from "@/components/preference-participants-dialog";
+import { voteChoiceOptions } from "@/components/vote-choice-options";
 import { useUrlDialog } from "@/hooks/use-url-state";
 import { ClubGameAdminDialog } from "@/components/club-game-admin-dialog";
 import { CustomGameBadge } from "@/components/custom-game/custom-game-badge";
@@ -41,11 +43,6 @@ import { Sheet } from "@/components/ui/sheet";
 import { DelayedSkeleton, Skeleton } from "@/components/ui/skeleton";
 import { useQuietOptimistic } from "@/components/ui/optimistic";
 import { useToast } from "@/components/ui/toast";
-
-const preferenceOptions = [
-  { value: "would_not_play", label: "Não", tone: "tone-negative", Icon: ThumbsDown },
-  { value: "would_play", label: "Jogaria", tone: "tone-positive", Icon: ThumbsUp },
-] as const;
 
 type RankingView = "ranking" | "recent";
 const PAGE_SIZE = 20;
@@ -67,8 +64,9 @@ function AnimatedPoints({ value }: { value: number }) {
 }
 
 /**
- * O par "Não" / "Jogaria" de um jogo: cada botão mostra quantas pessoas escolheram e fica marcado
- * (cor + peso + `aria-pressed`) quando é a minha escolha. Tocar de novo desfaz.
+ * "Não" / "Neutro" / "Jogaria" de um jogo: cada botão mostra quantas pessoas escolheram e fica
+ * marcado (cor + peso + `aria-pressed`) quando é a minha escolha. Tocar de novo desfaz. "Neutro"
+ * vale zero pontos e não tem cor própria.
  */
 function PreferenceButtons({
   value,
@@ -87,8 +85,8 @@ function PreferenceButtons({
   className?: string;
 }) {
   return (
-    <div className={cn("grid grid-cols-2 gap-2", className)}>
-      {preferenceOptions.map((option) => {
+    <div className={cn("grid grid-cols-3 gap-2", className)}>
+      {voteChoiceOptions.map((option) => {
         const active = value === option.value;
         const blocked = option.value === "would_play" && wouldPlayBlocked && !active;
         const count = counts?.[option.value];
@@ -102,14 +100,18 @@ function PreferenceButtons({
             aria-pressed={active}
             onClick={() => onChange(option.value)}
             className={cn(
-              "flex h-10 min-w-0 items-center justify-center gap-1.5 rounded-button px-3 text-subhead transition-colors duration-150 press:scale-[0.97] coarse:h-11",
+              "flex h-10 min-w-0 items-center justify-center gap-1 rounded-button px-2 text-subhead transition-colors duration-150 press:scale-[0.97] coarse:h-11",
               option.tone,
-              active ? "tone-soft tone-text font-semibold" : "bg-fill-3 text-label-2 hover:bg-fill-2 hover:text-label",
+              active
+                ? option.tone
+                  ? "tone-soft tone-text font-semibold"
+                  : "bg-fill text-label font-semibold"
+                : "bg-fill-3 text-label-2 hover:bg-fill-2 hover:text-label",
               blocked && "opacity-40",
               disabled && "pointer-events-none",
             )}
           >
-            <option.Icon aria-hidden className={cn("size-4 shrink-0", active && "fill-current/20")} />
+            <option.Icon aria-hidden className={cn("size-4 shrink-0 max-[380px]:hidden", active && "fill-current/20")} />
             <span className="truncate">{option.label}</span>
             {count !== undefined && <span className="tabular opacity-80">{count}</span>}
           </button>
@@ -198,7 +200,15 @@ function RankingRow({
             {(openAt) => (
               <button
                 type="button"
-                onClick={() => openAt(item.choiceCounts.would_play ? "would_play" : "would_not_play")}
+                onClick={() =>
+                  openAt(
+                    item.choiceCounts.would_play
+                      ? "would_play"
+                      : item.choiceCounts.neutral
+                        ? "neutral"
+                        : "would_not_play",
+                  )
+                }
                 aria-label={`${item.totalPoints} pontos, ${item.votesCount} ${item.votesCount === 1 ? "voto" : "votos"}. Ver quem votou`}
                 className="hit mt-0.5 flex max-w-full items-center gap-1 text-footnote text-label-2 transition-colors hover:text-label"
               >
@@ -254,10 +264,6 @@ function RankingRow({
 
 function leaderOf(items: readonly RankingItem[]) {
   return [...items].sort(compareRankingItems)[0]?.game.id || null;
-}
-
-function emptyChoiceProfiles(): Record<VoteChoice, VoteParticipant[]> {
-  return { would_play: [], would_not_play: [] };
 }
 
 function friendlyDay(value: string) {
@@ -437,55 +443,11 @@ export function RankingScreen() {
     }).catch(() => {});
   }
 
-  function changedItem(
-    item: RankingItem,
-    choice: VoteChoice | null,
-    reason?: VoteReason | null,
-    reasonText?: string | null,
-  ): RankingItem {
-    const me: VoteParticipant = {
-      ...(profile || { id: user!.id, name: "Você", avatar_url: null }),
-      reason: choice === "would_not_play" ? reason : null,
-      reasonText: choice === "would_not_play" ? reasonText : null,
-    };
-    const choiceProfiles = Object.fromEntries(
-      preferenceOptions.map((option) => [
-        option.value,
-        item.choiceProfiles[option.value].filter(
-          (person) => person.id !== user!.id,
-        ),
-      ]),
-    ) as Record<VoteChoice, VoteParticipant[]>;
-    if (choice) choiceProfiles[choice] = [...choiceProfiles[choice], me];
-    const choiceCounts = Object.fromEntries(
-      preferenceOptions.map((option) => [
-        option.value,
-        choiceProfiles[option.value].length,
-      ]),
-    ) as Record<VoteChoice, number>;
-    const voters = preferenceOptions.flatMap(
-      (option) => choiceProfiles[option.value],
-    );
-    const legacyTotalPoints = legacyRankingScore(
-      item.game,
-      voters.length,
-      item.completedCount,
-    );
+  function me(reason?: VoteReason | null, reasonText?: string | null): VoteParticipant {
     return {
-      ...item,
-      choiceProfiles,
-      choiceCounts,
-      myChoice: choice,
-      myReason: choice === "would_not_play" ? reason : null,
-      myReasonText: choice === "would_not_play" ? reasonText : null,
-      voters,
-      votesCount: voters.length,
-      votedByMe: choice !== null,
-      legacyTotalPoints,
-      totalPoints:
-        ACTIVE_RANKING_FORMULA === "legacy"
-          ? legacyTotalPoints
-          : preferenceRankingScore(choiceCounts),
+      ...(profile || { id: user!.id, name: "Você", avatar_url: null }),
+      reason: reason ?? null,
+      reasonText: reasonText ?? null,
     };
   }
 
@@ -503,7 +465,7 @@ export function RankingScreen() {
       (current || [])
         .map((row) =>
           row.game.id === item.game.id
-            ? changedItem(row, choice, reason, reasonText)
+            ? applyMyVote(row, me(reason, reasonText), choice, ACTIVE_RANKING_FORMULA)
             : row,
         )
         .filter((row) => row.votesCount > 0)
@@ -633,43 +595,25 @@ export function RankingScreen() {
       await setPreference(existing, choice, reason, reasonText);
       return;
     }
-    const choiceProfiles = emptyChoiceProfiles();
-    choiceProfiles[choice] = [
-      {
-        ...(profile || { id: user!.id, name: "Você", avatar_url: null }),
-        reason: choice === "would_not_play" ? reason : null,
-        reasonText: choice === "would_not_play" ? reasonText : null,
-      },
-    ];
-    const choiceCounts = {
-      would_play: 0,
-      would_not_play: 0,
-      [choice]: 1,
-    } as Record<VoteChoice, number>;
-    const legacyTotalPoints = legacyRankingScore(game, 1, 0);
-    const item: RankingItem = {
+    const unvoted: RankingItem = {
       game,
       addedAt: new Date().toISOString(),
-      choiceCounts,
-      choiceProfiles,
-      myChoice: choice,
-      myReason: reason || null,
-      myReasonText: reasonText || null,
-      votesCount: 1,
+      choiceCounts: countChoices(emptyChoiceProfiles()),
+      choiceProfiles: emptyChoiceProfiles(),
+      myChoice: null,
+      votesCount: 0,
       completedCount: 0,
-      voters: choiceProfiles[choice],
+      voters: [],
       completedBy: [],
       playtimePoints: legacyPlaytimePoints(game.duration_hours),
       ratingMultiplier: Number(game.average_rating ?? 50) / 100,
-      totalPoints:
-        ACTIVE_RANKING_FORMULA === "legacy"
-          ? legacyTotalPoints
-          : preferenceRankingScore(choiceCounts),
-      legacyTotalPoints,
-      votedByMe: true,
+      totalPoints: 0,
+      legacyTotalPoints: 0,
+      votedByMe: false,
       completedByMe: false,
       inBacklog: false,
     };
+    const item = applyMyVote(unvoted, me(reason, reasonText), choice, ACTIVE_RANKING_FORMULA);
     const next = [...ranking, item].sort(compareRankingItems);
     const addItem = (current: RankingItem[] | undefined) =>
       [...(current || []).filter((row) => row.game.id !== game.id), item].sort(

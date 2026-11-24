@@ -9,8 +9,10 @@ import {
   ACTIVE_RANKING_FORMULA,
   compareRankingItems,
   legacyPlaytimePoints,
-  legacyRankingScore,
   preferenceRankingScore,
+  rankingScore,
+  choiceParticipants,
+  countChoices,
 } from "./ranking";
 import { monthKey, shiftMonth } from "./utils";
 
@@ -236,12 +238,24 @@ export function demoRanking(): RankingItem[] {
       const wouldPlay = voters.filter(
         (person) => !wouldNotPlay.some((other) => other.id === person.id),
       );
+      // A few games also have a "Neutro": answered, worth zero points.
+      const neutral =
+        index % 4 === 2
+          ? demoProfiles
+              .slice(-1)
+              .filter(
+                (person) =>
+                  !voters.some((other) => other.id === person.id) &&
+                  !wouldNotPlay.some((other) => other.id === person.id),
+              )
+          : [];
       const completedBy = demoProfiles.slice(
         index % 3,
         (index % 3) + (index % 2),
       );
-      const choiceProfiles = {
+      const choiceProfiles: RankingItem["choiceProfiles"] = {
         would_play: wouldPlay,
+        neutral,
         would_not_play: wouldNotPlay.map((person, reasonIndex) => ({
           ...person,
           reason:
@@ -252,15 +266,13 @@ export function demoRanking(): RankingItem[] {
               : "Não é o tipo de jogo que estou querendo jogar neste mês.",
         })),
       };
-      const choiceCounts = {
-        would_play: wouldPlay.length,
-        would_not_play: wouldNotPlay.length,
-      };
-      const allVoters = [...wouldPlay, ...choiceProfiles.would_not_play];
+      const choiceCounts = countChoices(choiceProfiles);
+      const allVoters = choiceParticipants(choiceProfiles);
       const playtimePoints = legacyPlaytimePoints(game.duration_hours);
-      const legacyTotalPoints = legacyRankingScore(
+      const legacyTotalPoints = rankingScore(
+        "legacy",
         game,
-        allVoters.length,
+        choiceCounts,
         completedBy.length,
       );
       const myChoice = (Object.entries(choiceProfiles).find(([, people]) =>

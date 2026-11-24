@@ -1,9 +1,20 @@
-import { Minus, ThumbsDown, ThumbsUp, type LucideIcon } from 'lucide-react';
-import type { VoteChoice } from '@/lib/types';
+import { Minus, ThumbsDown, ThumbsUp, type LucideIcon } from "lucide-react";
+import type { VoteChoice } from "@/lib/types";
 
-/** Display order of the vote buttons, counts and participant tabs. */
+/**
+ * The three answers, in the order of the vote buttons ("Não · Neutro · Jogaria"). "Neutro" is
+ * an answer worth zero points: the game leaves the member's quick deck and counts as answered,
+ * with no color of its own (`tone` null = neutral fills).
+ */
 export const voteChoiceOptions = [
-  { value: 'would_not_play', label: 'Não', Icon: ThumbsDown },
-  { value: 'neutral', label: 'Neutro', Icon: Minus },
-  { value: 'would_play', label: 'Jogaria', Icon: ThumbsUp },
-] as const satisfies ReadonlyArray<{ value: VoteChoice; label: string; Icon: LucideIcon }>;
+  { value: "would_not_play", label: "Não", tone: "tone-negative", Icon: ThumbsDown },
+  { value: "neutral", label: "Neutro", tone: null, Icon: Minus },
+  { value: "would_play", label: "Jogaria", tone: "tone-positive", Icon: ThumbsUp },
+] as const satisfies ReadonlyArray<{ value: VoteChoice; label: string; tone: string | null; Icon: LucideIcon }>;
+
+/** The participants sheet lists the positive answer first. */
+export const participantChoiceOrder: readonly VoteChoice[] = ["would_play", "neutral", "would_not_play"];
+
+export function voteChoiceOption(choice: VoteChoice) {
+  return voteChoiceOptions.find((option) => option.value === choice)!;
+}
