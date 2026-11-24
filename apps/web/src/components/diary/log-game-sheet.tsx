@@ -1,7 +1,6 @@
 "use client";
 
 import { useId, useMemo, useState } from "react";
-import { ChevronDown, Heart } from "lucide-react";
 import {
   GAME_STATUSES,
   GAME_STATUS_LABELS,
@@ -19,7 +18,11 @@ import {
 import { useStaleQuery } from "@/hooks/use-stale-query";
 import { Button } from "@/components/ui/button";
 import { Chip, ChipRow } from "@/components/ui/chip";
-import { Notice, RowSelect, TextArea } from "@/components/ui/form";
+import { DatePicker } from "@/components/ui/date-picker";
+import { Disclosure } from "@/components/ui/disclosure";
+import { Notice, TextArea } from "@/components/ui/form";
+import { LikeButton } from "@/components/ui/like";
+import { RowSelect } from "@/components/ui/select";
 import { ListRow, ListSection } from "@/components/ui/list";
 import { Poster } from "@/components/ui/poster";
 import { Sheet } from "@/components/ui/sheet";
@@ -41,81 +44,72 @@ import { GamePicker } from "./game-picker";
 import { VisibilityField } from "./parts";
 import { useMyPlatforms } from "./platforms-sheet";
 import { personal, useDiary } from "./scope";
-import { StarRatingInput, Stars, heartColor } from "./stars";
+import { StarRatingInput, Stars } from "./stars";
 import { useDiaryActions } from "./use-diary-actions";
 
 const KEEP_STATUS = "keep";
+const STATUS_OPTIONS = [
+  ...GAME_STATUSES.map((value) => ({ value, label: GAME_STATUS_LABELS[value] })),
+  { value: KEEP_STATUS, label: "Não alterar" },
+];
 
 /**
  * "Notas por critério": optional, collapsed. Five compact half-star rows that may stay empty; the
  * overall rating above stays the person's own, the average of the rated criteria is only offered.
  */
 function CriteriaRatings({
-  idPrefix,
   details,
   onChange,
   rating,
   onUseAverage,
 }: {
-  idPrefix: string;
   details: RatingDetails;
   onChange: (key: RatingCriterion, value: number | null) => void;
   rating: number | null;
   onUseAverage: (rating: number) => void;
 }) {
   const rated = LOG_CRITERIA.filter(({ key }) => details[key]).length;
-  const [open, setOpen] = useState(rated > 0);
   const average = logCriteriaAverage(details);
-  const bodyId = `${idPrefix}-criteria`;
   return (
-    <div className="-mx-4 mt-2 border-t border-separator">
-      <button
-        type="button"
-        aria-expanded={open}
-        aria-controls={bodyId}
-        onClick={() => setOpen((value) => !value)}
-        className="flex min-h-11 w-full items-center justify-between gap-3 px-4 pt-1 text-left transition-colors hover:bg-fill-4"
-      >
-        <span className="text-body text-label">Notas por critério</span>
-        <span className="inline-flex items-center gap-1.5 text-subhead text-label-2">
-          {rated ? `${rated} de ${LOG_CRITERIA.length}` : "Opcional"}
-          <ChevronDown aria-hidden className={cn("size-4 transition-transform duration-200", open && "rotate-180")} />
-        </span>
-      </button>
-      {open && (
-        <div id={bodyId} className="px-4 pb-1">
-          <ul>
-            {LOG_CRITERIA.map(({ key, label }) => (
-              <li key={key} className="flex min-w-0 items-center gap-2">
-                <span className="min-w-0 flex-1 truncate text-subhead text-label-2">{label}</span>
-                <StarRatingInput compact label={label} value={details[key] ?? null} onChange={(value) => onChange(key, value)} />
-              </li>
-            ))}
-          </ul>
-          <p className="flex min-h-11 flex-wrap items-center gap-x-2 gap-y-1 text-footnote text-label-2">
-            {average ? (
-              <>
-                <span className="inline-flex items-center gap-1.5">
-                  Média dos critérios <Stars rating={average} size="sm" compact />
-                  <span className="tabular">({formatStarsNumber(average)})</span>
-                </span>
-                {average !== rating && (
-                  <button
-                    type="button"
-                    onClick={() => onUseAverage(average)}
-                    className="hit font-medium text-accent-text"
-                  >
-                    Usar como nota
-                  </button>
-                )}
-              </>
-            ) : (
-              "Cada critério é opcional. A nota geral continua sendo a sua."
+    <Disclosure
+      className="-mx-4 mt-2 border-t border-separator"
+      triggerClassName="min-h-11 gap-1.5 px-4 pt-1 transition-colors hover:bg-fill-4"
+      chevronClassName="text-label-2"
+      contentClassName="px-4 pb-1"
+      defaultOpen={rated > 0}
+      summary={<span className="text-body text-label">Notas por critério</span>}
+      meta={rated ? `${rated} de ${LOG_CRITERIA.length}` : "Opcional"}
+    >
+      <ul>
+        {LOG_CRITERIA.map(({ key, label }) => (
+          <li key={key} className="flex min-w-0 items-center gap-2">
+            <span className="min-w-0 flex-1 truncate text-subhead text-label-2">{label}</span>
+            <StarRatingInput compact label={label} value={details[key] ?? null} onChange={(value) => onChange(key, value)} />
+          </li>
+        ))}
+      </ul>
+      <p className="flex min-h-11 flex-wrap items-center gap-x-2 gap-y-1 text-footnote text-label-2">
+        {average ? (
+          <>
+            <span className="inline-flex items-center gap-1.5">
+              Média dos critérios <Stars rating={average} size="sm" compact />
+              <span className="tabular">({formatStarsNumber(average)})</span>
+            </span>
+            {average !== rating && (
+              <button
+                type="button"
+                onClick={() => onUseAverage(average)}
+                className="hit font-medium text-accent-text"
+              >
+                Usar como nota
+              </button>
             )}
-          </p>
-        </div>
-      )}
-    </div>
+          </>
+        ) : (
+          "Cada critério é opcional. A nota geral continua sendo a sua."
+        )}
+      </p>
+    </Disclosure>
   );
 }
 
@@ -233,24 +227,22 @@ function LogForm({
       <section className="card px-4 py-3">
         <div className="flex items-center justify-between gap-3">
           <h3 className="text-subhead text-label-2">Nota</h3>
-          <button
-            type="button"
-            aria-pressed={liked}
-            onClick={() => setLiked((value) => !value)}
+          <LikeButton
+            liked={liked}
+            onLikedChange={setLiked}
+            heartClassName="text-[1rem]"
             className={cn(
               "hit inline-flex h-9 items-center gap-1.5 rounded-button px-3.5 text-subhead transition-colors duration-150 press:scale-[0.96]",
               liked ? "bg-[color-mix(in_srgb,var(--pink)_16%,transparent)] font-semibold text-label" : "bg-fill-3 text-label-2 hover:text-label",
             )}
           >
-            <Heart aria-hidden className={cn("size-4", liked && "fill-current", liked && heartColor)} />
             {liked ? "Curti" : "Curtir"}
-          </button>
+          </LikeButton>
         </div>
         <div className="mt-1">
           <StarRatingInput value={rating} onChange={setRating} />
         </div>
         <CriteriaRatings
-          idPrefix={formId}
           details={details}
           onChange={(key, value) => setDetails((current) => ({ ...current, [key]: value }))}
           rating={rating}
@@ -261,17 +253,7 @@ function LogForm({
       <ListSection>
         <ListRow
           title={<label htmlFor={`${formId}-date`}>Jogado em</label>}
-          trailing={
-            <input
-              id={`${formId}-date`}
-              type="date"
-              required
-              value={playedOn}
-              max={todayISO()}
-              onChange={(event) => setPlayedOn(event.target.value)}
-              className="h-9 rounded-field bg-fill-3 px-3 text-body text-label outline-none focus-visible:shadow-[0_0_0_2px_var(--accent)]"
-            />
-          }
+          trailing={<DatePicker id={`${formId}-date`} label="Jogado em" value={playedOn} max={todayISO()} onChange={setPlayedOn} />}
         />
         <ListRow
           title="Status depois"
@@ -279,15 +261,9 @@ function LogForm({
             <RowSelect
               label="Status depois da sessão"
               value={status}
-              onChange={(event) => setStatusChoice(isGameStatus(event.target.value) ? event.target.value : KEEP_STATUS)}
-            >
-              {GAME_STATUSES.map((option) => (
-                <option key={option} value={option}>
-                  {GAME_STATUS_LABELS[option]}
-                </option>
-              ))}
-              <option value={KEEP_STATUS}>Não alterar</option>
-            </RowSelect>
+              options={STATUS_OPTIONS}
+              onValueChange={(next) => setStatusChoice(isGameStatus(next) ? next : KEEP_STATUS)}
+            />
           }
         />
         <ListRow title="Rejogando" trailing={<Switch checked={replay} onCheckedChange={setReplay} label="Rejogando" />} />
