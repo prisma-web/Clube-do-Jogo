@@ -171,7 +171,7 @@ export function CycleHero({
         <div className="order-1 flex min-w-0 flex-col items-center sm:order-none sm:items-start sm:self-end">
           <p className="cycle-hero-chip">
             <Crown aria-hidden className="cycle-hero-crown size-4" strokeWidth={1.8} />
-            {past ? "Ciclo encerrado" : "Jogo do ciclo"} · {formatMonth(cycle.month, { includeYear: past })}
+            {past ? `Jogo de ${formatMonth(cycle.month)}` : `Jogo do ciclo · ${formatMonth(cycle.month, { includeYear: false })}`}
           </p>
         </div>
         <div className="order-3 flex w-full min-w-0 flex-col items-center sm:order-none sm:items-start sm:self-start">

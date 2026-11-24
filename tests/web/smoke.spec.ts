@@ -18,12 +18,14 @@ test('shows the public landing page', async ({ page }) => {
   await expect(page.getByRole('link', { name: 'Entrar', exact: true })).toBeVisible();
 });
 
-test('opens the demo club and its ranking', async ({ page }) => {
+test('opens the demo club page and its voting', async ({ page }) => {
+  // The old cycle screen is now the club page itself.
   await page.goto('/c/clube-do-jogo/jogo-do-mes');
+  await expect(page).toHaveURL(/\/c\/clube-do-jogo$/);
   await expect(page.getByRole('heading', { name: 'Hades' })).toBeVisible();
   await closeQuickVoting(page);
 
-  await page.getByRole('link', { name: 'Ranking' }).first().click();
+  await page.getByRole('link', { name: 'Votar', exact: true }).click();
   await expect(page).toHaveURL(/\/ranking$/);
   await expect(page.getByRole('heading', { name: 'Votação', exact: true })).toBeVisible();
 });
@@ -31,7 +33,7 @@ test('opens the demo club and its ranking', async ({ page }) => {
 test('legacy top-level club routes open the current club', async ({ page }) => {
   // The client redirect sends them to the last club used (or the first one); without a club, to /clubes.
   await page.goto('/jogo-do-mes');
-  await expect(page).toHaveURL(/\/c\/clube-do-jogo\/jogo-do-mes$/);
+  await expect(page).toHaveURL(/\/c\/clube-do-jogo$/);
   await page.goto('/ranking');
   await expect(page).toHaveURL(/\/c\/clube-do-jogo\/ranking$/);
 });

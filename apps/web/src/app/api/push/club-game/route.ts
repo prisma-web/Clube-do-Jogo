@@ -64,7 +64,7 @@ export async function POST(request: Request) {
     message: {
       title: `Novo jogo do mês · ${club.name}`,
       body: `${game?.title || "O novo jogo"} é o jogo de ${formatPushMonth(month)}!`,
-      url: clubPath(club, "/jogo-do-mes"),
+      url: clubPath(club, ""),
       tag: clubEventKey(club.id, `club-game:${month}`),
     },
     sendWeb: false,

@@ -22,7 +22,7 @@ const roleLabel: Record<Club["role"], string> = {
 /** Para onde ir ao trocar de clube: a mesma seção no outro clube, ou o hub dele. */
 export function clubHref(slug: string, pathname: string) {
   const sub = pathname.match(/^\/c\/[^/]+\/([^/]+)/)?.[1];
-  const keep = sub && ["jogo-do-mes", "ranking", "jogos", "membros", "encontros", "conversa"].includes(sub);
+  const keep = sub && ["ciclos", "ranking", "jogos", "membros", "encontros", "conversa"].includes(sub);
   return keep ? `/c/${slug}/${sub}` : clubHomeHref(slug);
 }
 

@@ -153,7 +153,7 @@ export default function ClubSettings() {
   return (
     <Page width="sm">
       <PageHeader
-        back={`/c/${club.slug}/jogo-do-mes`}
+        back={`/c/${club.slug}`}
         title="Ajustes do clube"
         subtitle={club.name}
         trailing={

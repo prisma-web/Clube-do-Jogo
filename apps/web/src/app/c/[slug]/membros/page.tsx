@@ -187,7 +187,7 @@ export default function Members() {
   return (
     <Page width="sm">
       <PageHeader
-        back={`/c/${club.slug}/jogo-do-mes`}
+        back={`/c/${club.slug}`}
         title="Membros"
         subtitle={
           query.data

@@ -61,7 +61,7 @@ test("two clubs, invitation through login and personal backlog without IGDB", as
     await page
       .getByRole("button", { name: "Criar clube", exact: true })
       .click();
-    await expect(page).toHaveURL(/\/c\/[^/]+\/jogo-do-mes/);
+    await expect(page).toHaveURL(/\/c\/[^/]+$/);
     slugs.push(new URL(page.url()).pathname.split("/")[2]);
     await expect(
       page.getByRole("heading", { name: "Clube indisponível" }),
@@ -77,7 +77,7 @@ test("two clubs, invitation through login and personal backlog without IGDB", as
     .insert({ user_id: owner.id, game_id: game.id });
   if (error) throw error;
   for (const slug of slugs) {
-    await page.goto(`/c/${slug}/jogo-do-mes`);
+    await page.goto(`/c/${slug}`);
     await expect(
       page.getByRole("heading", { name: "Clube indisponível" }),
     ).toHaveCount(0);
@@ -121,18 +121,18 @@ test("two clubs, invitation through login and personal backlog without IGDB", as
   await login(guestPage, guest.email);
   await expect(guestPage).toHaveURL(/\/convite\//);
   await guestPage.getByRole("button", { name: "Aceitar convite" }).click();
-  await expect(guestPage).toHaveURL(new RegExp(`/c/${slugs[0]}/jogo-do-mes`));
+  await expect(guestPage).toHaveURL(new RegExp(`/c/${slugs[0]}$`));
   await expect(
     guestPage.getByRole("button", {
       name: "Gerenciar jogo do clube",
       exact: true,
     }),
   ).toHaveCount(0);
-  await guestPage.goto(`/c/${slugs[1]}/jogo-do-mes`);
+  await guestPage.goto(`/c/${slugs[1]}`);
   await expect(
     guestPage.getByRole("heading", { name: "Clube indisponível" }),
   ).toBeVisible();
-  await guestPage.goto(`/c/${slugs[0]}/jogo-do-mes`);
+  await guestPage.goto(`/c/${slugs[0]}`);
   const removed = await admin
     .from("club_memberships")
     .update({ status: "removed" })

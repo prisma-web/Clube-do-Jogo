@@ -78,7 +78,7 @@ export async function POST(request: Request) {
           {
             title: "Nova conversa no seu clube",
             body: "Abra o clube para acompanhar.",
-            url: clubPath(club, "/jogo-do-mes?section=timeline"),
+            url: clubPath(club, "/conversa"),
             tag: clubEventKey(comment.club_id, `comment:${id}`),
           },
           recipients,
