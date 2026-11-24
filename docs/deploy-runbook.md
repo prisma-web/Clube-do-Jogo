@@ -73,6 +73,10 @@ Passos:
     `GRANT SELECT/UPDATE` dessas colunas a `authenticated`. Aditiva, sem backfill. Sem ela o perfil
     abre normalmente com o fundo padrão (as colunas são lidas à parte), mas salvar a vitrine ou um
     quinto favorito falha: aplique antes de publicar o web.
+  - `20261129040000_phase4_backdrop_intensity.sql` (fase 4): `profiles.backdrop_intensity` (0–100,
+    nula = padrão do app) com `GRANT SELECT/UPDATE` a `authenticated`. Aditiva, sem backfill. Sem ela
+    o perfil e a vitrine continuam funcionando (a leitura ignora a coluna), mas salvar a vitrine falha:
+    aplique junto com a anterior.
   - `20261129050000_phase4_club_cards_cycle_start.sql` (fase 4): `my_club_cards()` e
     `game_club_relations()` passam a devolver também `started_at`/`ends_at` do ciclo, para nomeá-lo pela
     duração ("Jogo de novembro", "Jogo da semana", "Jogo da vez"). Só `CREATE OR REPLACE` das mesmas

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { BACKDROP_TONES, DEFAULT_BACKDROP_TONE, DEFAULT_FRAMING, FRAMING_ZOOM_MAX, backdropFraming, backdropGames, backdropTone, framingToStore } from './backdrop-tones';
+import { BACKDROP_TONES, DEFAULT_BACKDROP_INTENSITY, DEFAULT_BACKDROP_TONE, backdropIntensity, DEFAULT_FRAMING, FRAMING_ZOOM_MAX, backdropFraming, backdropGames, backdropTone, framingToStore } from './backdrop-tones';
 
 test('the palette keys are unique and fit the database check', () => {
   const keys = BACKDROP_TONES.map((tone) => tone.key);
@@ -35,4 +35,12 @@ test('framing: only games on the backdrop that moved away from the automatic fra
   const framing = { a: { x: 0.12345, y: 0.3, zoom: 1.5 }, b: DEFAULT_FRAMING, gone: { x: 0, y: 0, zoom: 2 } };
   assert.deepEqual(framingToStore(framing, ['a', 'b']), { a: { x: 0.123, y: 0.3, zoom: 1.5 } });
   assert.equal(framingToStore({ b: DEFAULT_FRAMING }, ['b']), null);
+});
+
+test('intensity: 0 to 100, the default when missing', () => {
+  assert.equal(backdropIntensity(null), DEFAULT_BACKDROP_INTENSITY);
+  assert.equal(backdropIntensity(Number.NaN), DEFAULT_BACKDROP_INTENSITY);
+  assert.equal(backdropIntensity(140), 100);
+  assert.equal(backdropIntensity(-3), 0);
+  assert.equal(backdropIntensity(41.6), 42);
 });

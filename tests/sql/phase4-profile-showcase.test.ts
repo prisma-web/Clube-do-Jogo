@@ -1,9 +1,10 @@
-// Phase 4 (supabase/migrations/20261129030000_phase4_profile_showcase.sql): five profile favorites
-// and the profile backdrop's settings (which favorites, in what order, and its tone).
+// Phase 4 (supabase/migrations/20261129030000_phase4_profile_showcase.sql and
+// 20261129040000_phase4_backdrop_intensity.sql): five profile favorites and the profile backdrop's
+// settings (which favorites, in what order, their framing, its tone and how strong the tint is).
 //
 // Local stack only, inside one transaction that is always rolled back:
 //   npx tsx --test tests/sql/phase4-profile-showcase.test.ts
-// PHASE4_REAPPLY=1 re-applies the migration inside that transaction first (it is idempotent).
+// PHASE4_REAPPLY=1 re-applies the migrations inside that transaction first (they are idempotent).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { after, before } from 'node:test';
@@ -18,8 +19,10 @@ const G4 = w.id(205);
 before(async () => {
   await setup(db, w);
   if (process.env.PHASE4_REAPPLY === '1') {
-    const sql = readFileSync(new URL('../../supabase/migrations/20261129030000_phase4_profile_showcase.sql', import.meta.url), 'utf8');
-    await db.query(sql.replace(/^\s*(BEGIN|COMMIT);/gm, ''));
+    for (const name of ['20261129030000_phase4_profile_showcase.sql', '20261129040000_phase4_backdrop_intensity.sql']) {
+      const sql = readFileSync(new URL(`../../supabase/migrations/${name}`, import.meta.url), 'utf8');
+      await db.query(sql.replace(/^\s*(BEGIN|COMMIT);/gm, ''));
+    }
   }
   await db.query('INSERT INTO public.games(id, title) VALUES ($1, $2)', [G4, 'Jogo fase 4']);
 });
@@ -81,6 +84,21 @@ step('backdrop: framing is one small object per profile, readable like the rest'
   assert.equal(error?.constraint, 'profiles_backdrop_framing_shape', 'not an object');
   ({ error } = await attempt('UPDATE profiles SET backdrop_framing = $2 WHERE id = $1', [w.U.C, { pad: 'x'.repeat(5000) }]));
   assert.equal(error?.constraint, 'profiles_backdrop_framing_shape', 'too large');
+});
+
+step('backdrop: intensity is 0 to 100 or the default, set by the owner only', async () => {
+  await as('C');
+  const { rows: saved } = await attempt('UPDATE profiles SET backdrop_intensity = 35 WHERE id = $1 RETURNING backdrop_intensity', [w.U.C]);
+  assert.deepEqual(saved, [{ backdrop_intensity: 35 }]);
+  for (const value of [-1, 101]) {
+    const { error } = await attempt('UPDATE profiles SET backdrop_intensity = $2 WHERE id = $1', [w.U.C, value]);
+    assert.equal(error?.constraint, 'profiles_backdrop_intensity_range', String(value));
+  }
+  await as('D');
+  assert.deepEqual(await rows('SELECT backdrop_intensity FROM profiles WHERE id = $1', [w.U.C]), [{ backdrop_intensity: 35 }], 'a co-member reads it');
+  assert.equal((await attempt('UPDATE profiles SET backdrop_intensity = 0 WHERE id = $1 RETURNING id', [w.U.C])).rows.length, 0, 'nobody else writes it');
+  await as('C');
+  assert.equal((await attempt('UPDATE profiles SET backdrop_intensity = NULL WHERE id = $1 RETURNING id', [w.U.C])).rows.length, 1, 'back to the default');
 });
 
 step('backdrop: members cannot touch columns outside their grants', async () => {

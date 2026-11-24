@@ -13,6 +13,15 @@ export interface BackdropTone {
 }
 
 export const DEFAULT_BACKDROP_TONE = 'accent';
+/** How strongly the covers take the tone, 0 (gray) to 100 (fully tinted); null in the database. */
+export const DEFAULT_BACKDROP_INTENSITY = 90;
+
+/** A stored intensity, clamped to 0–100 and rounded; the default when missing or invalid. */
+export function backdropIntensity(value: unknown): number {
+  return typeof value === 'number' && Number.isFinite(value)
+    ? Math.round(Math.min(100, Math.max(0, value)))
+    : DEFAULT_BACKDROP_INTENSITY;
+}
 
 const tone = (key: string, label: string, hue: number, saturation: number, depth = 1): BackdropTone => ({
   key,
