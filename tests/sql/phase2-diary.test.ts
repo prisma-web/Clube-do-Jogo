@@ -258,19 +258,21 @@ step('lists: owner writes, visibility decides who reads, items keep their order'
   assert.equal((await attempt('INSERT INTO game_lists(title) VALUES ($1)', ['x'.repeat(121)])).error?.constraint, 'game_lists_title_limit');
   // Readers.
   await as('C');
-  assert.deepEqual([(await rows('SELECT 1 FROM game_lists')).length, (await rows('SELECT 1 FROM game_list_items')).length], [0, 0], 'followers-only, C does not follow');
+  // Scoped to this list: the local database may hold other people's public lists (review seed).
+  const seen = async () => [(await rows('SELECT 1 FROM game_lists WHERE id = $1', [list])).length, (await rows('SELECT 1 FROM game_list_items WHERE list_id = $1', [list])).length];
+  assert.deepEqual(await seen(), [0, 0], 'followers-only, C does not follow');
   assert.equal(await failure('reorder_game_list($1, $2)', [list, [G0, G1, G2]]), 'Action not permitted');
   assert.match((await attempt('INSERT INTO game_list_items(list_id, game_id) VALUES ($1, $2)', [list, G3])).error?.message || '', /row-level security/);
   await as('H');
   await db.query("UPDATE game_lists SET visibility = 'public' WHERE id = $1", [list]);
   await as('C');
-  assert.deepEqual([(await rows('SELECT 1 FROM game_lists')).length, (await rows('SELECT 1 FROM game_list_items')).length], [1, 3]);
-  assert.equal((await rows("UPDATE game_lists SET title = 'Invadida' RETURNING 1")).length, 0);
-  assert.equal((await rows('DELETE FROM game_list_items RETURNING 1')).length, 0);
+  assert.deepEqual(await seen(), [1, 3]);
+  assert.equal((await rows("UPDATE game_lists SET title = 'Invadida' WHERE id = $1 RETURNING 1", [list])).length, 0);
+  assert.equal((await rows('DELETE FROM game_list_items WHERE list_id = $1 RETURNING 1', [list])).length, 0);
   await as('H');
   await db.query("UPDATE game_lists SET visibility = 'private' WHERE id = $1", [list]);
   await as('C');
-  assert.equal((await rows('SELECT 1 FROM game_list_items')).length, 0, 'items follow their list');
+  assert.deepEqual(await seen(), [0, 0], 'items follow their list');
 });
 
 step('friend_activity: what the people I follow logged and listed, newest first, nothing private', async () => {
