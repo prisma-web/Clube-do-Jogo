@@ -8,7 +8,7 @@ import { GameStatusMenu } from "@/components/diary/game-status-menu";
 import { LogGameSheet } from "@/components/diary/log-game-sheet";
 import { personal, useDiary } from "@/components/diary/scope";
 import { progressMeta, type ClassProgressRow } from "@/components/progress-list";
-import { Avatar } from "@/components/ui/avatar";
+import { AvatarStack } from "@/components/ui/avatar";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { useStaleQuery } from "@/hooks/use-stale-query";
 import { diaryKeys, fetchGameDiary, type DiaryGame, type GameDiary } from "@/lib/diary";
@@ -52,27 +52,13 @@ function MemberStrip({ rows, href, max = 4 }: { rows: readonly ClassProgressRow[
     .map((status) => ({ status, rows: rows.filter((row) => row.status === status) }))
     .filter((group) => group.rows.length > 0);
   const content = groups.map(({ status, rows: members }) => {
-    const shown = members.slice(0, max);
-    const rest = members.length - shown.length;
     return (
       <span key={status} aria-hidden className="cycle-hero-group" data-status={status}>
-        <span className="flex items-center -space-x-2">
-          {shown.map((row) => (
-            <span key={row.user_id} className="cycle-hero-member">
-              <Avatar
-                src={row.profile.avatar_url}
-                crop={row.profile.avatar_crop}
-                name={row.profile.name}
-                className="size-8 text-[10px]"
-              />
-            </span>
-          ))}
-          {rest > 0 && (
-            <span className="cycle-hero-member tabular inline-flex size-8 items-center justify-center rounded-full bg-fill-2 text-caption2 font-semibold text-label-2">
-              +{rest}
-            </span>
-          )}
-        </span>
+        <AvatarStack
+          people={members.map((row) => ({ ...row.profile, id: row.user_id }))}
+          max={max}
+          size="size-8"
+        />
         <span className="flex items-center gap-1.5 whitespace-nowrap text-footnote text-label-2">
           <span className="cycle-hero-dot" />
           <span className="tabular font-semibold text-label">{members.length}</span>

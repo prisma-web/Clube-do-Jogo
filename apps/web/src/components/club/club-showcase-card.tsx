@@ -4,7 +4,7 @@ import { Settings2 } from "lucide-react";
 import Link from "@/components/app-link";
 import type { Club } from "@/components/club-context";
 import { GameCover } from "@/components/game-cover";
-import { Avatar } from "@/components/ui/avatar";
+import { AvatarStack } from "@/components/ui/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { clubHomeHref } from "@/lib/sections";
 import type { AvatarCrop } from "@/lib/types";
@@ -127,16 +127,17 @@ export function ClubShowcaseCard({
           <h2 className="font-display truncate text-title1 leading-tight">{club.name}</h2>
           <p className="mt-1 flex min-h-6 items-center gap-2 text-subhead text-white/85">
             {summary && summary.people.length > 0 && (
-              <span aria-hidden className="flex -space-x-1.5">
-                {summary.people.slice(0, 4).map((person) => (
-                  <Avatar
-                    key={person.id}
-                    src={person.avatar_url}
-                    crop={person.avatar_crop}
-                    name={person.name}
-                    className="size-6 bg-[rgb(40_40_48)] text-[9px] text-white/85 shadow-none ring-2 ring-black/40"
-                  />
-                ))}
+              // On the picture: a solid dark ring and fill (the veil is not a theme surface).
+              <span aria-hidden>
+                <AvatarStack
+                  people={summary.people}
+                  max={4}
+                  size="size-6"
+                  ring="rgb(24 24 28)"
+                  fill="rgb(52 52 60)"
+                  avatarClassName="text-[9px] text-white/90 shadow-none"
+                  className="-space-x-1.5"
+                />
               </span>
             )}
             {members === undefined ? "\u00a0" : `${members} ${members === 1 ? "membro" : "membros"}`}

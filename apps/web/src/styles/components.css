@@ -105,14 +105,12 @@
 }
 .cycle-hero-description { text-shadow: 0 1px 10px color-mix(in srgb, var(--bg-2) 80%, transparent); }
 .cycle-hero-timing { background: color-mix(in srgb, var(--bg-2) 55%, transparent); color: var(--label); box-shadow: inset 0 0 0 0.5px var(--separator); }
-/* Turma no herói: grupos por situação (finalizou, jogando, não começou); a pilha de avatares separada pela cor
-   do cartão, o ponto na cor da situação e a contagem ao lado. */
+/* Turma no herói: grupos por situação (finalizou, jogando, não começou); a pilha de avatares (`AvatarStack`,
+   opaca, anel na cor do cartão), o ponto na cor da situação e a contagem ao lado. */
 .cycle-hero-group { display: inline-flex; flex-direction: column; align-items: center; gap: 0.4rem; --dot: var(--label-3); }
 @media (min-width: 640px) { .cycle-hero-group { align-items: flex-start; } }
 .cycle-hero-group[data-status='started'] { --dot: var(--blue); }
 .cycle-hero-group[data-status='finished'] { --dot: var(--green); }
-.cycle-hero-group[data-status='not_started'] .cycle-hero-member > * { opacity: 0.72; }
-.cycle-hero-member { display: inline-flex; border-radius: 999px; box-shadow: 0 0 0 2px var(--bg-2); }
 .cycle-hero-dot { width: 0.5rem; height: 0.5rem; flex-shrink: 0; border-radius: 999px; background: var(--dot); }
 .cycle-hero[data-past] .cycle-hero-backdrop img { filter: grayscale(1) contrast(1.2) brightness(0.6) blur(5px); }
 
