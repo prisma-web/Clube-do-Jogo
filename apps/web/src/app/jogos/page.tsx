@@ -1,14 +1,12 @@
 "use client";
 import { gamePlatformIds } from "@/lib/catalog-taxonomy";
 import { useClub } from "@/components/club-provider";
+import { GameMarksProvider } from "@/components/game/game-wheel";
 import { CatalogPending } from "@/components/catalog-pending";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { CalendarClock, CloudOff, Flame, Search, SlidersHorizontal, Sparkles, Star, X } from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
-import { fetchProfileWithGames } from "@/lib/data";
 import { shiftMonth } from "@/lib/utils";
-import type { SupabaseClient } from "@supabase/supabase-js";
 import type { DiscoverItem, DiscoverSource } from "@/lib/types";
 import { useStaleQuery } from "@/hooks/use-stale-query";
 import { replaceUrlParams, useUrlParams } from "@/hooks/use-url-state";
@@ -26,8 +24,6 @@ import { SearchField } from "@/components/ui/search-field";
 import { Sheet } from "@/components/ui/sheet";
 import { DelayedSkeleton } from "@/components/ui/skeleton";
 import { TextField } from "@/components/ui/text-field";
-import { useQuietOptimistic } from "@/components/ui/optimistic";
-import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { usePersistentState } from "@/hooks/use-persistent-state";
@@ -143,36 +139,6 @@ async function readDiscoverPage(
   return payload;
 }
 
-interface LibraryIds {
-  myGameIds: string[];
-  rankingGameIds: string[];
-}
-
-/**
- * The catalog only marks which games are already in Meus Jogos or in this month's ranking, so
- * it reads ids, not the whole library with full game rows.
- */
-async function fetchLibraryIds(
-  supabase: SupabaseClient,
-  userId: string,
-  voteMonth: string | null,
-): Promise<LibraryIds> {
-  const [backlog, votes] = await Promise.all([
-    supabase.from("backlogs").select("game_id").eq("user_id", userId),
-    voteMonth
-      ? supabase.from("votes").select("game_id").eq("vote_month", voteMonth)
-      : Promise.resolve({ data: [] as Array<{ game_id: string }>, error: null }),
-  ]);
-  if (backlog.error) throw backlog.error;
-  if (votes.error) throw votes.error;
-  return {
-    myGameIds: (backlog.data || []).map((row) => row.game_id as string),
-    rankingGameIds: Array.from(
-      new Set((votes.data || []).map((row) => row.game_id as string)),
-    ),
-  };
-}
-
 const YEAR_PATTERN = /^\d{4}$/;
 
 function appendPage(current: DiscoverPage | undefined, page: DiscoverPage): DiscoverPage {
@@ -189,19 +155,8 @@ function keepLoadedPages(fresh: DiscoverPage, current: DiscoverPage | undefined)
 
 export default function AllGamesPage() {
   const { clubId } = useClub();
-  const supabase = useMemo(() => createClient(clubId), [clubId]);
-  const {
-    user,
-    isDemo,
-    selectedMonth,
-    activeCycle,
-    isHistorical,
-  } = useApp();
-  const toast = useToast();
-  const optimistic = useQuietOptimistic();
+  const { isDemo, selectedMonth } = useApp();
   const [filtersOpen, setFiltersOpen] = useState(false);
-  // "Jogaria no ranking" writes a vote: only while this club's cycle is open.
-  const canVote = Boolean(clubId && activeCycle) && !isHistorical;
   const [savedSource, setSource] = usePersistentState<DiscoverSource>(
     "discover:source:v2",
     "popular",
@@ -224,8 +179,6 @@ export default function AllGamesPage() {
   const yearFilter = YEAR_PATTERN.test(debouncedYear) ? debouncedYear : "";
   const [loadingMore, setLoadingMore] = useState(false);
   const [loadMoreError, setLoadMoreError] = useState({ key: "", message: "" });
-  const [localLibrary, setLocalLibrary] = useState<string[]>([]);
-  const [localRanking, setLocalRanking] = useState<string[]>([]);
   const voteMonth = shiftMonth(selectedMonth, 1);
   const queryKey = `${source}:${search}:${genre}:${platform}:${yearFilter}:${voteMonth}`;
   const catalog = useStaleQuery(
@@ -254,29 +207,8 @@ export default function AllGamesPage() {
     // so Back from a game finds the same grid and the scroll lands on the same card.
     { keepPrevious: true, isEmpty: (page) => page.items.length === 0, merge: keepLoadedPages },
   );
-  const library = useStaleQuery<LibraryIds>(
-    `discover-library-ids:${user?.id}:${voteMonth}`,
-    () =>
-      isDemo
-        ? fetchProfileWithGames(supabase, user!.id, true).then((demo) => ({
-            myGameIds: demo.library
-              .filter((item) => item.inBacklog)
-              .map((item) => item.game.id),
-            rankingGameIds: demo.rankingGameIds,
-          }))
-        : fetchLibraryIds(supabase, user!.id, clubId ? voteMonth : null),
-    Boolean(user),
-  );
   const items = catalog.data?.items || [];
   const hasMore = !catalog.isPlaceholder && Boolean(catalog.data?.hasMore);
-  const myGameIds = new Set([
-    ...(library.data?.myGameIds || []),
-    ...localLibrary,
-  ]);
-  const rankingIds = new Set([
-    ...(library.data?.rankingGameIds || []),
-    ...localRanking,
-  ]);
 
   async function loadMore() {
     if (isDemo || loadingMore || !hasMore) return;
@@ -310,65 +242,6 @@ export default function AllGamesPage() {
   }
 
 
-  async function addToMyGames(item: DiscoverItem) {
-    if (myGameIds.has(item.game.id)) return;
-    const id = item.game.id;
-    const apply = () => setLocalLibrary((current) => [...current, id]);
-    const rollback = () => setLocalLibrary((current) => current.filter((value) => value !== id));
-    const saved =
-      isDemo
-        ? (apply(), true)
-        : await optimistic(apply, rollback, () =>
-            supabase
-              .from("backlogs")
-              .upsert({ user_id: user!.id, game_id: id }, { onConflict: "user_id,game_id" }),
-          );
-    if (!saved) return;
-    toast.show({
-      message: "Adicionado a Meus Jogos",
-      undo: () => {
-        if (isDemo) return rollback();
-        void optimistic(rollback, apply, () =>
-          supabase.from("backlogs").delete().eq("user_id", user!.id).eq("game_id", id),
-        ).then((undone) => {
-          if (undone) void library.refresh();
-        });
-      },
-    });
-  }
-
-  async function addToRanking(item: DiscoverItem) {
-    if (rankingIds.has(item.game.id) || !canVote) return;
-    const id = item.game.id;
-    const apply = () => setLocalRanking((current) => [...current, id]);
-    const rollback = () => setLocalRanking((current) => current.filter((value) => value !== id));
-    const saved =
-      isDemo
-        ? (apply(), true)
-        : await optimistic(apply, rollback, () =>
-            supabase.from("votes").upsert(
-              { user_id: user!.id, game_id: id, vote_month: voteMonth, choice: "would_play" },
-              { onConflict: "user_id,game_id,vote_month" },
-            ),
-          );
-    if (!saved) return;
-    toast.show({
-      message: "Voto “Jogaria” registrado no ranking",
-      undo: () => {
-        if (isDemo) return rollback();
-        void optimistic(rollback, apply, () =>
-          supabase
-            .from("votes")
-            .delete()
-            .eq("user_id", user!.id)
-            .eq("game_id", id)
-            .eq("vote_month", voteMonth),
-        ).then((undone) => {
-          if (undone) void library.refresh();
-        });
-      },
-    });
-  }
 
   const activeFilters = [
     genre && { key: "genre", label: genres.find(([value]) => value === genre)?.[1] || "Gênero", clear: () => setGenre("") },
@@ -445,25 +318,19 @@ export default function AllGamesPage() {
             loading
             fallback={
               <PosterGrid>
-                <PosterGridSkeleton />
+                <PosterGridSkeleton titleLines={2} trailing />
               </PosterGrid>
             }
           />
         ) : items.length ? (
           <>
-            <PosterGrid className={cn("transition-opacity duration-200", catalog.isPlaceholder && "opacity-50")}>
-              {items.map((item) => (
-                <DiscoverGameCard
-                  key={item.game.id}
-                  item={item}
-                  inMyGames={myGameIds.has(item.game.id)}
-                  inRanking={rankingIds.has(item.game.id)}
-                  canVote={canVote}
-                  onAddToMyGames={() => void addToMyGames(item)}
-                  onAddToRanking={() => void addToRanking(item)}
-                />
-              ))}
-            </PosterGrid>
+            <GameMarksProvider>
+              <PosterGrid className={cn("transition-opacity duration-200", catalog.isPlaceholder && "opacity-50")}>
+                {items.map((item) => (
+                  <DiscoverGameCard key={item.game.id} item={item} />
+                ))}
+              </PosterGrid>
+            </GameMarksProvider>
             {loadMoreMessage && (
               <p role="alert" className="tone-negative tone-text mt-6 text-center text-subhead">
                 {loadMoreMessage}

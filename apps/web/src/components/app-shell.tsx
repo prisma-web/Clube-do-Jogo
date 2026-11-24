@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import NextLink from "next/link";
+import dynamic from "next/dynamic";
 import { usePathname, useRouter } from "next/navigation";
 import {
   ArrowLeft,
@@ -37,6 +38,11 @@ import { SlidingIndicator } from "./ui/indicator";
 import { Badge } from "./ui/badge";
 import { TitleMenu } from "./ui/title-menu";
 import { Skeleton } from "./ui/skeleton";
+import { HoldWheelLayer, holdWheelTriggerClass } from "./ui/hold-wheel";
+import { useTabRetap, useTabWheels } from "./tab-wheels";
+
+// The Registrar / Lista sheets a game wheel opens: loaded after the shell, they are only needed after a hold.
+const GameSheetsLayer = dynamic(() => import("./game/game-wheel").then((module) => module.GameSheetsLayer), { ssr: false });
 
 function sectionLinks(club: Club | null) {
   return [
@@ -189,6 +195,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const badges = useNotificationBadges(accountId);
   const section = sectionOf(pathname);
   const links = useMemo(() => sectionLinks(lastClub), [lastClub]);
+  const wheels = useTabWheels(clubs, club || lastClub);
+  const retap = useTabRetap();
   useModalCloseFallback();
 
   // Entries reached inside the app can go back in it; the entry the app was opened on (a shared
@@ -390,6 +398,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     <NextLink
                       href={clubHomeHref(item.slug)}
                       scroll={false}
+                      onClick={(event) => retap(event, clubHomeHref(item.slug), current)}
                       aria-current={current && !clubSub ? "page" : undefined}
                       data-nav-active={current && !clubSub}
                       className={cn(
@@ -406,6 +415,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         <NextLink
                           href={`/c/${item.slug}/ranking`}
                           scroll={false}
+                          onClick={(event) => retap(event, `/c/${item.slug}/ranking`, false)}
                           aria-current={clubSub === "ranking" ? "page" : undefined}
                           data-nav-active={clubSub === "ranking"}
                           className={cn(
@@ -439,6 +449,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   key={item.id}
                   href={item.href}
                   scroll={false}
+                  onClick={(event) => retap(event, item.href, active)}
                   aria-current={active ? "page" : undefined}
                   data-nav-active={active}
                   className={cn(
@@ -513,13 +524,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {links.map((item) => {
             const active = section === item.id;
             const Icon = item.icon;
+            // Hold: the tab's shortcuts (Clube → the clubs, Diário → Registrar and its sections).
+            const wheel = item.id === "clube" || item.id === "diario" ? wheels[item.id] : null;
             return (
               <NextLink
                 key={item.id}
                 href={item.href}
                 scroll={false}
+                {...wheel}
+                onClick={(event) => retap(event, item.href, active)}
+                draggable={wheel ? false : undefined}
+                aria-keyshortcuts={wheel ? "ArrowUp" : undefined}
                 aria-current={active ? "page" : undefined}
                 className={cn(
+                  wheel && holdWheelTriggerClass,
                   "relative z-10 flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-[max(0px,calc(var(--r-button)-4px))] text-[10px] font-medium leading-3 transition-colors",
                   active ? "text-accent-text" : "text-label-2",
                 )}
@@ -542,6 +560,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </nav>
 
       <ClubSwitcherSheet open={switcherOpen} onOpenChange={setSwitcherOpen} badges={badges.byClub} />
+      <HoldWheelLayer />
+      <GameSheetsLayer />
     </div>
   );
 }

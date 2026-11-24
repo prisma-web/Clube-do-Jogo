@@ -33,6 +33,7 @@ import {
   type ShelfEntry,
 } from "@/lib/diary";
 import { cn } from "@/lib/utils";
+import { GameMarksProvider, useGameWheel } from "@/components/game/game-wheel";
 import { FavoritesEditor, useFavorites } from "./favorites-editor";
 import { GamePicker } from "./game-picker";
 import { GameStatusMenu, statusIcons } from "./game-status-menu";
@@ -181,6 +182,37 @@ function useShelves() {
   );
 }
 
+/** A game on a shelf: holding the cover (or right-click, or the menu key) opens the game's Roda. */
+function ShelfCard({ entry, onLog }: { entry: ShelfEntry; onLog: (game: DiaryGame) => void }) {
+  const wheel = useGameWheel(entry.game, { status: entry.status });
+  return (
+    <PosterCard
+      href={gameHref(entry.game.id)}
+      title={entry.game.title}
+      src={entry.game.image_url}
+      linkProps={{ ...wheel.trigger, "aria-keyshortcuts": "Shift+F10" }}
+      meta={
+        <>
+          <Stars rating={entry.rating} size="sm" compact />
+          {entry.liked && <LikedMark />}
+        </>
+      }
+      overlay={
+        <GameStatusMenu
+          compact
+          game={entry.game}
+          status={entry.status}
+          extra={
+            <MenuItem onSelect={() => onLog(entry.game)} icon={<NotebookPen />}>
+              Registrar
+            </MenuItem>
+          }
+        />
+      }
+    />
+  );
+}
+
 function ShelvesTab({ onLog }: { onLog: (game: DiaryGame) => void }) {
   const actions = useDiaryActions();
   const shelvesQuery = useShelves();
@@ -242,34 +274,13 @@ function ShelvesTab({ onLog }: { onLog: (game: DiaryGame) => void }) {
       <QueryState query={shelvesQuery} skeleton={<PosterGrid><PosterGridSkeleton count={8} /></PosterGrid>}>
         {() =>
           games.length > 0 ? (
-            <PosterGrid>
-              {games.map((entry) => (
-                <PosterCard
-                  key={entry.game.id}
-                  href={gameHref(entry.game.id)}
-                  title={entry.game.title}
-                  src={entry.game.image_url}
-                  meta={
-                    <>
-                      <Stars rating={entry.rating} size="sm" compact />
-                      {entry.liked && <LikedMark />}
-                    </>
-                  }
-                  overlay={
-                    <GameStatusMenu
-                      compact
-                      game={entry.game}
-                      status={entry.status}
-                      extra={
-                        <MenuItem onSelect={() => onLog(entry.game)} icon={<NotebookPen />}>
-                          Registrar
-                        </MenuItem>
-                      }
-                    />
-                  }
-                />
-              ))}
-            </PosterGrid>
+            <GameMarksProvider>
+              <PosterGrid>
+                {games.map((entry) => (
+                  <ShelfCard key={entry.game.id} entry={entry} onLog={onLog} />
+                ))}
+              </PosterGrid>
+            </GameMarksProvider>
           ) : (
             <EmptyState
               icon={(() => {
