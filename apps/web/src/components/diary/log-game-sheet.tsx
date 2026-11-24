@@ -18,7 +18,7 @@ import {
 } from "@clube-do-jogo/domain";
 import { useStaleQuery } from "@/hooks/use-stale-query";
 import { Button } from "@/components/ui/button";
-import { Chip } from "@/components/ui/chip";
+import { Chip, ChipRow } from "@/components/ui/chip";
 import { Notice, RowSelect, TextArea } from "@/components/ui/form";
 import { ListRow, ListSection } from "@/components/ui/list";
 import { Poster } from "@/components/ui/poster";
@@ -318,13 +318,13 @@ function LogForm({
           autoComplete="off"
         />
         {platformOptions.length > 0 && (
-          <div role="group" aria-label="Sugestões de plataforma" className="no-scrollbar -mx-4 mt-2 flex gap-2 overflow-x-auto px-4 py-1">
+          <ChipRow label="Sugestões de plataforma" className="mt-2">
             {platformOptions.map((option) => (
               <Chip key={option} selected={platform.trim() === option} onClick={() => setPlatform(platform.trim() === option ? "" : option)}>
                 {option}
               </Chip>
             ))}
-          </div>
+          </ChipRow>
         )}
       </div>
 

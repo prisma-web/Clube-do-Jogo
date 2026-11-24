@@ -1,6 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/utils";
+import { HorizontalScroller } from "./horizontal-scroller";
 
 /**
  * Chip de filtro (cápsula). Selecionado: acento suave + texto de acento; o estado também vai em `aria-pressed`
@@ -30,7 +31,10 @@ export function Chip({
   );
 }
 
-/** Fila de chips que rola na horizontal e sangra até a borda da tela no celular. */
+/**
+ * Fila de chips que rola na horizontal (`HorizontalScroller`) e sangra até a borda da tela no celular: no toque só
+ * o gesto, com mouse aparecem as setas.
+ */
 export function ChipRow({
   label,
   exclusive,
@@ -45,10 +49,15 @@ export function ChipRow({
   children: React.ReactNode;
 }) {
   return (
-    <div className={cn("no-scrollbar -mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0", className)}>
+    <HorizontalScroller
+      arrowSize="sm"
+      fade={24}
+      className={cn("-mx-4 [--hs-arrow-inset:0px] sm:mx-0", className)}
+      scrollerClassName="px-4 sm:px-0"
+    >
       <div role={exclusive ? "radiogroup" : "group"} aria-label={label} className="flex w-max gap-2 py-1">
         {children}
       </div>
-    </div>
+    </HorizontalScroller>
   );
 }
