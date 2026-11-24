@@ -142,7 +142,6 @@ export class GotyDataClient {
         submissionsRes,
         personalCategoriesRes,
         personalPicksRes,
-        profilesRes,
       ] = await Promise.all([
         client.from('goty_events').select('*').eq('edition_year', editionYear).maybeSingle(),
         client.from('goty_categories').select('*').eq('edition_year', editionYear).order('display_order', { ascending: true }),
@@ -151,7 +150,6 @@ export class GotyDataClient {
         client.from('goty_bolao_submissions').select('*').eq('edition_year', editionYear),
         client.from('goty_personal_categories').select('*').eq('edition_year', editionYear).order('display_order', { ascending: true }),
         client.from('goty_personal_picks').select('*').eq('edition_year', editionYear),
-        client.from('profiles').select('id, name, avatar_url, avatar_crop, bio, created_at').order('name', { ascending: true }),
       ]);
 
       responseError(eventRes);
@@ -161,6 +159,18 @@ export class GotyDataClient {
       responseError(submissionsRes);
       responseError(personalCategoriesRes);
       responseError(personalPicksRes);
+
+      // Only the people who took part (all members of the edition's club, readable under RLS).
+      const participantIds = Array.from(new Set([
+        ...((votesRes.data || []) as GotyBolaoVote[]).map(vote => vote.user_id),
+        ...((submissionsRes.data || []) as GotyBolaoSubmission[]).map(item => item.user_id),
+        ...((personalPicksRes.data || []) as GotyPersonalPick[]).map(pick => pick.user_id),
+        scope.userId,
+      ]));
+      const profilesRes = await client
+        .from('profiles')
+        .select('id, name, avatar_url, avatar_crop')
+        .in('id', participantIds);
       responseError(profilesRes);
 
       const event: GotyEventConfig = (eventRes.data as GotyEventConfig | null) || { ...GOTY_2026_DEFAULT_EVENT };
@@ -198,6 +208,21 @@ export class GotyDataClient {
         })),
         profiles: (profilesRes.data || []) as Profile[],
       };
+    });
+  }
+
+  /** The newest GOTY edition of a club (RLS: only its members see it), or null. */
+  async readClubEdition(clubId: string): Promise<GotyEventConfig | null> {
+    return withDataErrors('carregar o GOTY do clube', 'Não foi possível carregar o GOTY do clube.', async () => {
+      const { data, error } = await this.client('carregar o GOTY do clube')
+        .from('goty_events')
+        .select('*')
+        .eq('club_id', clubId)
+        .order('edition_year', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (error) throw error;
+      return (data as GotyEventConfig | null) ?? null;
     });
   }
 

@@ -23,6 +23,8 @@ export type GotyReleaseEligibility =
 
 export interface GotyEventConfig {
   edition_year: number;
+  /** The club whose members take part (20261130080000): GOTY 2026 belongs to the legacy club. */
+  club_id?: string | null;
   title: string;
   subtitle: string;
   status: GotyEventStatus;
@@ -457,6 +459,42 @@ export function evaluate2026ReleaseEligibility(
     label: 'Sem data confirmada',
     reason: 'Sem data efetiva de lançamento comercial registrada.',
   };
+}
+
+/** The catalog (CGDB) fields that decide whether a game counts as a release of `targetYear`. */
+export interface CatalogGotyEligibilityInput {
+  /** First full release of the edition (early access and later ports excluded). */
+  releaseYear: number | null;
+  /** `details.gameType` of the catalog record, when known. */
+  gameType?: 'main_game' | 'dlc' | 'expansion' | 'remake' | 'remaster' | 'edition' | 'bundle' | 'unknown' | null;
+}
+
+/**
+ * Release eligibility from the club's catalog, the source of the Seu GOTY picker: the year is the
+ * edition's first full release, so early access years and ports never count. DLC, alternative
+ * editions and bundles are not games of the year; remakes, remasters and expansions are, with
+ * their own label.
+ */
+export function evaluateCatalogGotyEligibility(
+  input: CatalogGotyEligibilityInput,
+  targetYear = 2026,
+): Pick<ReleaseEligibilityEvaluation, 'eligibility' | 'eligible' | 'effectiveYear' | 'label'> {
+  const year = input.releaseYear ?? null;
+  const kind = input.gameType ?? 'unknown';
+  if (kind === 'dlc' || kind === 'edition' || kind === 'bundle') {
+    const label = kind === 'dlc' ? 'Conteúdo adicional' : kind === 'edition' ? 'Edição alternativa' : 'Coletânea';
+    return { eligibility: 'ineligible', eligible: false, effectiveYear: year, label };
+  }
+  if (year !== targetYear) {
+    return { eligibility: 'ineligible', eligible: false, effectiveYear: year, label: year ? `Lançado em ${year}` : 'Sem data confirmada' };
+  }
+  if (kind === 'remake' || kind === 'remaster') {
+    return { eligibility: 'remake_remaster_2026', eligible: true, effectiveYear: year, label: kind === 'remake' ? `Remake de ${year}` : `Remaster de ${year}` };
+  }
+  if (kind === 'expansion') {
+    return { eligibility: 'standalone_expansion_2026', eligible: true, effectiveYear: year, label: `Expansão de ${year}` };
+  }
+  return { eligibility: 'commercial_2026', eligible: true, effectiveYear: year, label: `Lançamento ${year}` };
 }
 
 export function isBolaoVotingOpen(event: GotyEventConfig, now = new Date()): boolean {
