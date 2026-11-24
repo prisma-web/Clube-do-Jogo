@@ -14,7 +14,10 @@ export function Popover(props: React.ComponentProps<typeof PopoverPrimitive.Root
 export const PopoverTrigger = PopoverPrimitive.Trigger;
 export const PopoverAnchor = PopoverPrimitive.Anchor;
 
-/** Conteúdo de vidro, acima de sheets e diálogos; cresce a partir do controle que o abriu. */
+/**
+ * Conteúdo de vidro, acima de sheets e diálogos; cresce a partir do controle que o abriu. Nunca sai da tela: vira de
+ * lado e anda para dentro (12 px da borda); sem espaço para a altura inteira, para no disponível e rola por dentro.
+ */
 export function PopoverContent({
   className,
   align = "start",
@@ -28,7 +31,7 @@ export function PopoverContent({
         sideOffset={sideOffset}
         collisionPadding={12}
         className={cn(
-          "ui-pop glass-strong z-[220] rounded-[calc(var(--r-control)+4px)] text-label outline-none",
+          "ui-pop glass-strong z-[220] max-h-[var(--radix-popover-content-available-height)] overflow-y-auto overscroll-contain rounded-[calc(var(--r-control)+4px)] text-label outline-none",
           className,
         )}
         {...props}

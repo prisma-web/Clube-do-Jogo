@@ -30,7 +30,11 @@ export function Menu(props: React.ComponentProps<typeof DropdownMenu.Root>) {
 }
 export const MenuTrigger = DropdownMenu.Trigger;
 
-/** Menu de contexto (vidro, itens de 44 pt). Cresce a partir do botão que o abriu e some mais rápido. */
+/**
+ * Menu de contexto (vidro, itens de 44 pt). Cresce a partir do botão que o abriu e some mais rápido. Fica sempre
+ * inteiro na tela: vira de lado, anda para dentro e, se ainda não couber (celular pequeno, botão no meio da tela),
+ * a altura para no espaço disponível e o menu rola por dentro.
+ */
 export function MenuContent({
   className,
   children,
@@ -45,7 +49,7 @@ export function MenuContent({
         sideOffset={sideOffset}
         collisionPadding={12}
         className={cn(
-          "ui-pop glass-strong z-[220] min-w-56 max-w-[min(20rem,calc(100vw-1.5rem))] overflow-hidden rounded-[calc(var(--r-control)+4px)] p-1 text-label outline-none",
+          "ui-pop glass-strong z-[220] max-h-[var(--radix-dropdown-menu-content-available-height)] min-w-56 max-w-[min(20rem,calc(100vw-1.5rem))] overflow-y-auto overscroll-contain rounded-[calc(var(--r-control)+4px)] p-1 text-label outline-none",
           className,
         )}
         {...props}

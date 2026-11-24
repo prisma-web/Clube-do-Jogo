@@ -154,7 +154,7 @@ export function Calendar({
               key={day}
               role="columnheader"
               aria-label={weekdayLong.format(fromISODate(day)!)}
-              className="grid h-7 place-items-center text-caption font-semibold uppercase text-label-3"
+              className="grid h-7 place-items-center text-caption font-semibold uppercase text-label-3 [@media(max-height:820px)]:h-6"
             >
               {weekdayNarrow.format(fromISODate(day)!)}
             </span>
@@ -168,7 +168,7 @@ export function Calendar({
               const isToday = day === today;
               const out = Boolean((min && day < min) || (max && day > max));
               return (
-                <div key={day} role="gridcell" aria-selected={selected} className="grid place-items-center py-0.5">
+                <div key={day} role="gridcell" aria-selected={selected} className="grid place-items-center py-0.5 [@media(max-height:820px)]:py-0">
                   <button
                     type="button"
                     data-day={day}
