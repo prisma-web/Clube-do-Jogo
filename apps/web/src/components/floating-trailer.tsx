@@ -13,6 +13,8 @@ export function FloatingTrailer({ src, title }: { src: string; title: string }) 
   const [playing, setPlaying] = useState(false);
   const [floating, setFloating] = useState(false);
   const [dismissed, setDismissed] = useState(false);
+  // O documento do iframe é branco até o player chegar: fica invisível (palco preto) até carregar.
+  const [loaded, setLoaded] = useState(false);
 
   function sendCommand(func: 'pauseVideo' | 'addEventListener') {
     frameRef.current?.contentWindow?.postMessage(JSON.stringify({
@@ -56,6 +58,7 @@ export function FloatingTrailer({ src, title }: { src: string; title: string }) 
   }, [dismissed, playing, started]);
 
   function handleFrameLoad() {
+    setLoaded(true);
     frameRef.current?.contentWindow?.postMessage(JSON.stringify({ event: 'listening', id: frameId, channel: 'widget' }), '*');
     sendCommand('addEventListener');
   }
@@ -75,7 +78,7 @@ export function FloatingTrailer({ src, title }: { src: string; title: string }) 
   return (
     <div ref={anchorRef} className="relative aspect-video">
       <div className={`overflow-hidden bg-[rgb(0_0_0)] ${floating ? 'fixed left-1/2 top-[calc(3.5rem+env(safe-area-inset-top)+0.75rem)] z-[70] aspect-video w-[min(92vw,380px)] -translate-x-1/2 rounded-card shadow-[var(--glass-shadow-lg)] min-[900px]:left-auto min-[900px]:right-6 min-[900px]:top-6 min-[900px]:translate-x-0' : 'absolute inset-0'}`}>
-        <iframe ref={frameRef} id={frameId} src={src} title={title} onLoad={handleFrameLoad} className="size-full" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen />
+        <iframe ref={frameRef} id={frameId} src={src} title={title} onLoad={handleFrameLoad} className={`size-full transition-opacity duration-300 ${loaded ? 'opacity-100' : 'opacity-0'}`} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen />
         {floating && <div className="absolute right-2 top-2 flex gap-2"><button type="button" onClick={restoreTrailer} aria-label="Voltar ao trailer" title="Voltar ao trailer" className="hit glass grid size-8 place-items-center rounded-full text-label"><Maximize2 className="size-4" /></button><button type="button" onClick={closeTrailer} aria-label="Fechar trailer" title="Fechar trailer" className="hit glass grid size-8 place-items-center rounded-full text-label"><X className="size-4" /></button></div>}
       </div>
     </div>

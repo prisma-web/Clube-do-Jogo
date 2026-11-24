@@ -18,7 +18,7 @@
 .tone-accent { --tone: var(--accent); }
 .tone-text {
   color: light-dark(
-    color-mix(in srgb, var(--tone) 34%, var(--label)),
+    color-mix(in srgb, var(--tone) 26%, var(--label)),
     color-mix(in srgb, var(--tone) 82%, var(--label))
   );
 }
@@ -79,6 +79,29 @@
   backdrop-filter: blur(20px) saturate(180%);
 }
 .media-thumb-active { box-shadow: 0 0 0 2px rgb(255 255 255 / 0.92); }
+
+/* ── Contraste AA em papel claro ──
+   Os rótulos derivados de tokens.css (70 % e 50 % da tinta) foram calibrados para fundo escuro; sobre os fundos
+   claros de Retro Tech e Ilha Pacífica ficam em 3,8:1 e 2,5:1. Aqui eles sobem até passar 4,5:1 no fundo e nos
+   cartões, mantendo a ordem label → label-2 → label-3 (label-4 continua só para enfeite: chevrons, trilhos).
+   A tinta da Ilha Pacífica também escurece um pouco: com #3f5f56 nem 90 % dela passava sobre o verde do fundo.
+   O seletor `html:root[...]` vence o bloco de sementes do tema. Lugar definitivo: tokens.css / o arquivo de
+   cada tema; ao mover para lá, apague este bloco. */
+html:root[data-theme='retro-tech'],
+html:root[data-theme='peaceful-island'] {
+  --label-2: color-mix(in srgb, var(--label) 88%, transparent);
+  --label-3: color-mix(in srgb, var(--label) 79%, transparent);
+}
+/* Retro Tech: o texto de acento é a própria tinta do acento; sobre o acento suave precisa ser mais escuro. */
+html:root[data-theme='retro-tech'] {
+  --accent-text: #38302d;
+}
+/* Ilha Pacífica: tinta e acento um tom abaixo (texto branco sobre o acento passava só 3,4:1). */
+html:root[data-theme='peaceful-island'] {
+  --label: #2c4740;
+  --accent: #2d8176;
+  --accent-text: #1f665d;
+}
 
 /* ── 2. Ponte legada ── */
 
