@@ -241,6 +241,16 @@ produção ainda é preciso decidir:
 Veja `docs/catalog-local-mvp.md` e `docs/catalog-synopses.md`. Enquanto isso não for decidido, a
 produção segue com o catálogo atual.
 
+**Reconciliar os jogos de produção logo antes da troca.** Todo jogo que produção referencia (meses,
+votos, zerados, favoritos, backlogs, progresso, notas, GOTY) precisa existir no CGDB. Com a produção
+congelada para a troca: exporte de novo, somente leitura, os jogos referenciados e os GOTY sem jogo
+(mesmos campos da exportação de 24/11, ver `docs/catalog-enrichment.md`, seção "Reconciliação com
+produção") para `.local/catalog-mvp/legacy/export/` e rode, nesta ordem:
+`legacy-reconcile.mjs resolve`, `admit --execute`, o coletor (`CATALOG_SKIP_GALLERY=1 npm run
+catalog:batch`), `legacy --execute` e `match`. A troca só segue com `summary.json` sem
+`unresolved` e sem `targetsNotReady`; o `mapping.json` resultante é a tabela `id de produção →
+id do CGDB` que a migração de dados usa para regravar as referências.
+
 **Busca por relevância (sem migração).** A busca do banco de catálogo (`lib/catalog.ts`) ordena por
 relevância (título exato, começo do título, começo de palavra, trecho, iniciais, erro de digitação) antes
 da ordem escolhida; a regra está em `packages/domain/src/search.ts`. Ela usa `strict_word_similarity` do
