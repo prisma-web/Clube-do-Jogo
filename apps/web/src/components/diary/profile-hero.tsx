@@ -33,8 +33,9 @@ import { ShowcaseEditor } from "./showcase-editor";
  *    only the part where the backdrop dissolves;
  * 3. the favorites as a hand of cards, before anything else of the diary.
  *
- * Without favorites there is no backdrop and the identity starts the page. Favorites follow the
- * diary's visibility: a profile whose diary the reader may not see shows neither. `mine` is the
+ * Without favorites there is no backdrop and the identity starts the page. The highlights and the
+ * backdrop's favorites follow the profile, not the library: whoever opens the profile sees them
+ * exactly as the person set them (20261130060000_public_profiles.sql). `mine` is the
  * owner looking at their own profile (not "as others see it"): the menu then edits the profile,
  * the favorites and the showcase, and offers the visitor's view.
  */

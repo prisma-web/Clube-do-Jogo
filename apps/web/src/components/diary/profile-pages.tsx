@@ -66,11 +66,7 @@ function Header({ profileId, title, person }: { profileId: string; title: string
 
 function Unavailable() {
   return (
-    <EmptyState
-      icon={<UserRound />}
-      title="Perfil não disponível"
-      message="Você vê o perfil de quem participa de um clube com você, de quem você segue ou de quem publica algo."
-    />
+    <EmptyState icon={<UserRound />} title="Perfil não encontrado" message="Este perfil não existe ou foi removido." />
   );
 }
 

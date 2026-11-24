@@ -93,17 +93,16 @@ export interface FollowGraph {
 }
 
 /**
- * Who is imagined looking at your profile in "Ver como os outros veem": two facts about that visitor,
- * the ones the database's visibility rules depend on (supabase/migrations/20261130030000_profile_audience.sql).
+ * Who is imagined looking at your profile in "Ver como os outros veem": anyone (signed out, or not
+ * following you) or a follower. Profiles are the same for everyone and independent of clubs
+ * (supabase/migrations/20261130060000_public_profiles.sql), so clubs are not an audience.
  */
 export interface ProfileAudience {
   /** Follows you: also sees what you share with followers. */
   follower: boolean;
-  /** Is in one of your clubs: finds your profile, and your library when it is open to your clubs. */
-  member: boolean;
 }
 
-/** What that visitor reaches: the profile at all, and the library (favorites, statuses, games, consoles). */
+/** What that visitor reaches: the profile (always) and the library (never: it is club-only). */
 export interface PreviewAccess {
   profile: boolean;
   library: boolean;
@@ -350,7 +349,7 @@ export function sortFavorites(entries: readonly FavoriteEntry[]): FavoriteEntry[
 
 /** A short, stable name of an audience for URLs and cache keys. */
 export function audienceCode(audience: ProfileAudience): string {
-  return audience.follower ? (audience.member ? "seguidor-clube" : "seguidor") : audience.member ? "clube" : "publico";
+  return audience.follower ? "seguidor" : "publico";
 }
 
 /**
@@ -444,12 +443,17 @@ export async function fetchShelves(supabase: SupabaseClient, userId: string): Pr
     }));
 }
 
-export async function fetchFavorites(supabase: SupabaseClient, userId: string): Promise<FavoriteEntry[]> {
-  const { data, error } = await supabase
-    .from("favorite_games")
-    .select(`position,created_at,game:games(${DIARY_GAME_COLUMNS})`)
-    .eq("user_id", userId)
-    .limit(500);
+/**
+ * A person's favorites the reader may see: all of them with access to the library, otherwise the
+ * profile's showcase (highlights and backdrop favorites), which follows the profile. With `audience`,
+ * your own as that visitor gets them (`profile_preview_favorites`).
+ */
+export async function fetchFavorites(supabase: SupabaseClient, userId: string, audience?: ProfileAudience | null): Promise<FavoriteEntry[]> {
+  const columns = `position,created_at,game:games(${DIARY_GAME_COLUMNS})`;
+  const { data, error } = await (audience
+    ? supabase.rpc("profile_preview_favorites", { as_follower: audience.follower }).select(columns)
+    : supabase.from("favorite_games").select(columns).eq("user_id", userId)
+  ).limit(500);
   if (error) fail(error);
   return sortFavorites(((data || []) as unknown as Array<GameRow & Omit<FavoriteEntry, "game">>).filter((row) => row.game) as FavoriteEntry[]);
 }
@@ -480,10 +484,10 @@ export async function fetchListDetail(supabase: SupabaseClient, listId: string):
   if (error) fail(error);
   if (!data) return null;
   const { items, ...list } = data as unknown as GameList & { items: Array<GameRow & { position: number; note: string | null }> };
-  const owner = await supabase.from("profiles").select("id,name,avatar_url,avatar_crop").eq("id", list.owner_id).maybeSingle();
+  const owner = await fetchPersonCard(supabase, list.owner_id).catch(() => null);
   return {
     list,
-    owner: owner.data ? ({ ...owner.data, name: owner.data.name || "Membro" } as PersonCard) : null,
+    owner,
     items: (items || [])
       .filter((item) => item.game)
       .sort((a, b) => a.position - b.position)
@@ -493,7 +497,7 @@ export async function fetchListDetail(supabase: SupabaseClient, listId: string):
 
 export async function fetchProfileStats(supabase: SupabaseClient, userId: string, audience?: ProfileAudience | null): Promise<ProfileStats> {
   const { data, error } = audience
-    ? await supabase.rpc("profile_preview_stats", { as_follower: audience.follower, as_member: audience.member })
+    ? await supabase.rpc("profile_preview_stats", { as_follower: audience.follower })
     : await supabase.rpc("profile_stats", { target_user: userId });
   if (error) fail(error);
   return data as ProfileStats;
@@ -501,7 +505,7 @@ export async function fetchProfileStats(supabase: SupabaseClient, userId: string
 
 /** What a visitor of this audience reaches of your profile (`profile_preview_access`). */
 export async function fetchPreviewAccess(supabase: SupabaseClient, audience: ProfileAudience): Promise<PreviewAccess> {
-  const { data, error } = await supabase.rpc("profile_preview_access", { as_follower: audience.follower, as_member: audience.member });
+  const { data, error } = await supabase.rpc("profile_preview_access", { as_follower: audience.follower });
   if (error) fail(error);
   const access = (data || {}) as Partial<PreviewAccess>;
   return { profile: Boolean(access.profile), library: Boolean(access.library) };
@@ -621,11 +625,35 @@ export async function fetchDiaryVisibility(supabase: SupabaseClient, userId: str
   return (data?.diary_visibility as DiaryVisibility | undefined) || "followers";
 }
 
-/** A profile card by id (name and avatar), or null when the reader may not see it. */
-export async function fetchPersonCard(supabase: SupabaseClient, userId: string): Promise<PersonCard | null> {
-  const { data, error } = await supabase.from("profiles").select("id,name,avatar_url,avatar_crop").eq("id", userId).maybeSingle();
+/** A profile as anyone sees it (signed in or not): the card and the backdrop's settings. */
+export interface PublicProfile {
+  id: string;
+  name: string | null;
+  avatar_url: string | null;
+  avatar_crop: PersonCard["avatar_crop"];
+  bio: string | null;
+  created_at: string | null;
+  backdrop_game_ids: string[] | null;
+  backdrop_tone: string | null;
+  backdrop_framing: Record<string, unknown> | null;
+  backdrop_intensity: number | null;
+}
+
+/** A profile by id (`public_profile`: public to everyone, read by id only), or null when it does not exist. */
+export async function fetchPublicProfile(supabase: SupabaseClient, userId: string): Promise<PublicProfile | null> {
+  const { data, error } = await supabase.rpc("public_profile", { target_user: userId });
+  // A malformed id is "not found" too (22P02: invalid uuid).
+  if (error?.code === "22P02") return null;
   if (error) fail(error);
-  return data ? ({ ...data, name: data.name || "Membro" } as PersonCard) : null;
+  return (data as PublicProfile | null) ?? null;
+}
+
+/** A profile card by id (name and avatar), or null when there is no such profile. */
+export async function fetchPersonCard(supabase: SupabaseClient, userId: string): Promise<PersonCard | null> {
+  const profile = await fetchPublicProfile(supabase, userId);
+  return profile
+    ? { id: profile.id, name: profile.name || "Membro", avatar_url: profile.avatar_url, avatar_crop: profile.avatar_crop ?? null }
+    : null;
 }
 
 // ---------------------------------------------------------------- writes

@@ -7,7 +7,7 @@ import { useStaleQuery } from "@/hooks/use-stale-query";
 import { Button, IconButton } from "@/components/ui/button";
 import { Poster } from "@/components/ui/poster";
 import { Sheet } from "@/components/ui/sheet";
-import { diaryKeys, fetchFavorites, fetchPreviewAccess, type DiaryGame, type FavoriteEntry } from "@/lib/diary";
+import { diaryKeys, fetchFavorites, type DiaryGame, type FavoriteEntry } from "@/lib/diary";
 import { useAudienceKey, useProfileAudience } from "./profile-audience";
 import { GamePicker } from "./game-picker";
 import { personal, useDiary } from "./scope";
@@ -20,12 +20,7 @@ export function useFavorites(userId: string | null) {
   const key = useAudienceKey();
   return useStaleQuery<FavoriteEntry[]>(
     key(diaryKeys.favorites(userId || "")),
-    async () => {
-      if (isDemo) return [];
-      // Favorites are part of the library: the imagined visitor sees them only when they may read it.
-      if (audience && !(await fetchPreviewAccess(supabase, audience)).library) return [];
-      return fetchFavorites(supabase, userId!);
-    },
+    () => (isDemo ? Promise.resolve([]) : fetchFavorites(supabase, userId!, audience)),
     Boolean(userId),
     { isEmpty: (entries) => entries.length === 0 },
   );

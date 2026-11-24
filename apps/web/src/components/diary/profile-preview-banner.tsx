@@ -23,9 +23,9 @@ function useLibraryVisibility() {
 }
 
 /**
- * The bar over "Ver como os outros veem": who is being imagined (a menu of the four audiences the
- * database's rules tell apart), what that visitor gets, and "Sair". When the library is closed it
- * says why the favorites and the backdrop are missing, with the way to open it.
+ * The bar over "Ver como os outros veem": who is being imagined (anyone, or a follower: the two
+ * audiences a public profile has), what that visitor gets, and "Sair". It also says who sees your
+ * games and statuses (the library, the one part that depends on clubs), with the privacy setting.
  */
 export function ProfilePreviewBanner({
   audience,
@@ -80,18 +80,13 @@ export function ProfilePreviewBanner({
         </button>
       </div>
       <p className="pb-0.5 pl-6 text-footnote text-label-2">{current.hint}</p>
-      {library.data && (closed || !audience.member) && (
+      {library.data && (
+        // Favorites and the backdrop are the profile's (public); the games and statuses are the library's.
         <p className="mt-1.5 pl-6 text-footnote text-label-2">
-          {closed ? (
-            <>
-              Sua biblioteca está como “Somente eu”: favoritos, fundo do perfil e jogos não aparecem para ninguém.{" "}
-              <Link href="/conta" className="font-semibold text-accent-text">
-                Mudar
-              </Link>
-            </>
-          ) : (
-            "Favoritos, fundo do perfil e jogos só aparecem para quem está nos seus clubes."
-          )}
+          {closed ? "Seus jogos e status (biblioteca) não aparecem para ninguém." : "Seus jogos e status (biblioteca) aparecem só para quem está nos seus clubes."}{" "}
+          <Link href="/conta" className="font-semibold text-accent-text">
+            Privacidade
+          </Link>
         </p>
       )}
     </div>

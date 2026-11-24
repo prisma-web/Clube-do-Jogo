@@ -33,24 +33,14 @@ export function useProfileAudience() {
 
 export const AUDIENCES: ReadonlyArray<{ audience: ProfileAudience; label: string; hint: string }> = [
   {
-    audience: { follower: false, member: false },
+    audience: { follower: false },
     label: "Qualquer pessoa",
-    hint: "Alguém fora dos seus clubes que não segue você: vê só o que é público.",
+    hint: "Quem não segue você, com conta ou sem: vê o que é público.",
   },
   {
-    audience: { follower: false, member: true },
-    label: "Alguém do clube",
-    hint: "Está num clube seu e não segue você: vê o que é público e, se você abriu, sua biblioteca.",
-  },
-  {
-    audience: { follower: true, member: false },
+    audience: { follower: true },
     label: "Um seguidor",
-    hint: "Segue você, fora dos seus clubes: vê o que é público e o que é para seguidores.",
-  },
-  {
-    audience: { follower: true, member: true },
-    label: "Seguidor do clube",
-    hint: "Segue você e está num clube seu: vê tudo que não é privado.",
+    hint: "Quem segue você: vê o que é público e o que é para seguidores.",
   },
 ];
 
@@ -77,8 +67,9 @@ export function usePreviewAccess() {
 }
 
 /**
- * Whether the reader sees the person's library (favorites, statuses, games, consoles): yourself
- * always; the imagined visitor as the server says; anyone else by `can_read_library`.
+ * Whether the reader sees the person's library (statuses, games, consoles, plain favorites): yourself
+ * always; the imagined visitor never (it is club-only); signed out never; anyone else by
+ * `can_read_library`.
  */
 export function useLibraryAccess(profileId: string | null) {
   const { supabase, userId, isDemo } = useDiary();
@@ -88,10 +79,12 @@ export function useLibraryAccess(profileId: string | null) {
   const other = useStaleQuery<boolean>(
     diaryKeys.library(profileId || ""),
     () => (isDemo ? Promise.resolve(true) : fetchCanReadLibrary(supabase, profileId!)),
-    Boolean(profileId) && !audience && !mine,
+    Boolean(profileId) && Boolean(userId) && !audience && !mine,
   );
   // A failed check counts as "not readable": the sections that wait for it still show.
   if (mine) return true;
+  // Signed out: the library is for club members only.
+  if (!userId) return false;
   if (audience) return preview.status === "error" ? false : preview.data?.library;
   return other.status === "error" ? false : other.data;
 }

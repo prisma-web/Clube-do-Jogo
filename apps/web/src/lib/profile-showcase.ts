@@ -22,11 +22,20 @@ export const showcaseKey = (userId: string) => `profile:showcase:${userId}`;
  * the columns yet (deploy before migration) only loses the customization, never the profile.
  */
 export async function fetchProfileShowcase(supabase: SupabaseClient, userId: string): Promise<ProfileShowcase> {
+  // Public to everyone, signed in or not (public_profile, 20261130060000_public_profiles.sql).
+  const publicProfile = await supabase.rpc("public_profile", { target_user: userId });
+  if (!publicProfile.error) return showcaseOf(publicProfile.data);
+  // A database without public_profile yet: the profile row, as the reader may see it.
   const read = (columns: string) => supabase.from("profiles").select(columns).eq("id", userId).maybeSingle();
   let { data, error } = await read("backdrop_game_ids,backdrop_tone,backdrop_framing,backdrop_intensity");
   // A database still without the intensity column (20261129040000) keeps the rest.
   if (error) ({ data, error } = await read("backdrop_game_ids,backdrop_tone,backdrop_framing"));
-  if (error || !data) return DEFAULT_SHOWCASE;
+  if (error) return DEFAULT_SHOWCASE;
+  return showcaseOf(data);
+}
+
+function showcaseOf(data: unknown): ProfileShowcase {
+  if (!data) return DEFAULT_SHOWCASE;
   const row = data as unknown as {
     backdrop_game_ids: string[] | null;
     backdrop_tone: string | null;

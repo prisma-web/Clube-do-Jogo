@@ -6,7 +6,8 @@ import { Check, CloudOff, Gamepad2, Library, Lock, Plus, Trophy, UserRound } fro
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { fetchProfileWithGames } from "@/lib/data";
-import { audienceCode, fetchPreviewAccess, type ProfileAudience } from "@/lib/diary";
+import { audienceCode, fetchPublicProfile, type ProfileAudience } from "@/lib/diary";
+import type { ProfileWithGames } from "@/lib/types";
 import { useStaleQuery } from "@/hooks/use-stale-query";
 import { useApp } from "./app-provider";
 import { Avatar } from "./ui/avatar";
@@ -66,17 +67,22 @@ export function ProfileView({ profileId, own = false }: { profileId: string; own
 function ProfileScreen({ profileId, own, audience }: { profileId: string; own: boolean; audience: ProfileAudience | null }) {
   const { clubId } = useClub();
   const supabase = useMemo(() => createClient(clubId), [clubId]);
-  const { isDemo, refreshProfile, updateProfile } = useApp();
+  const { isDemo, user, refreshProfile, updateProfile } = useApp();
+  const signedIn = Boolean(user);
   const query = useStaleQuery(
-    audience ? `profile-games:${profileId}:como:${audienceCode(audience)}` : `profile-games:${profileId}`,
-    async () => {
-      const data = await fetchProfileWithGames(supabase, profileId, isDemo);
-      if (!audience || isDemo) return data;
-      // Your own profile as the imagined visitor gets it: not found at all, or without the library.
-      const access = await fetchPreviewAccess(supabase, audience);
-      if (!access.profile) return { ...data, profile: null };
-      if (!access.library) return { ...data, backlog: [], completed: [], favorites: [], library: [], platforms: [] };
-      return data;
+    audience ? `profile-games:${profileId}:como:${audienceCode(audience)}` : `profile-games:${profileId}:${signedIn ? "in" : "out"}`,
+    async (): Promise<ProfileWithGames> => {
+      if (isDemo) return fetchProfileWithGames(supabase, profileId, isDemo);
+      // The profile is public, the same for everyone (public_profile); the library needs an account
+      // and follows its own setting, and the imagined visitor of the preview never reads it.
+      const [profile, library] = await Promise.all([
+        fetchPublicProfile(supabase, profileId),
+        signedIn && !audience ? fetchProfileWithGames(supabase, profileId, isDemo) : Promise.resolve(null),
+      ]);
+      return {
+        ...(library ?? { backlog: [], completed: [], favorites: [], library: [], platforms: [], votedGameIds: [], rankingGameIds: [] }),
+        profile: profile && { id: profile.id, name: profile.name, avatar_url: profile.avatar_url, avatar_crop: profile.avatar_crop, bio: profile.bio, created_at: profile.created_at },
+      };
     },
     true,
     { staleTime: 120_000 },
@@ -175,21 +181,9 @@ function ProfileScreen({ profileId, own, audience }: { profileId: string; own: b
       <DelayedSkeleton loading fallback={<ProfileSkeleton />} />
     );
   if (!data.profile)
-    // A profile is found by club co-members, by followers and the people it follows, and by anyone
-    // once it has something public (profiles_read_shared / profiles_read_social).
+    // Profiles are public: only an id that is not (or no longer) an account lands here.
     return (
-      <div className="mx-auto w-full max-w-3xl space-y-4">
-        {banner}
-        <EmptyState
-          icon={<UserRound />}
-          title="Perfil não disponível"
-          message={
-            preview
-              ? "Quem está fora dos seus clubes e não segue você só encontra seu perfil quando você tem um registro ou uma lista pública."
-              : "Você vê o perfil de quem participa de um clube com você, de quem você segue ou de quem publica algo."
-          }
-        />
-      </div>
+      <EmptyState icon={<UserRound />} title="Perfil não encontrado" message="Este perfil não existe ou foi removido." />
     );
 
   const person = data.profile;
