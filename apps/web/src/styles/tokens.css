@@ -36,7 +36,9 @@
   --r-card: 18px;
   --r-sheet: 28px;
 
-  /* ── Hierarquia de rótulos (iOS: 60 / 30 / 18%, um pouco mais fortes para legibilidade) ── */
+  /* ── Hierarquia de rótulos (iOS: 60 / 30 / 18%, um pouco mais fortes para legibilidade) ──
+     Calibrada para fundo escuro. Temas de papel claro sobem label-2 e label-3 no próprio arquivo até passar
+     4,5:1 no fundo e nos cartões; label-4 é só para enfeite (chevrons, trilhos). */
   --label-2: color-mix(in srgb, var(--label) 70%, transparent);
   --label-3: color-mix(in srgb, var(--label) 50%, transparent);
   --label-4: color-mix(in srgb, var(--label) 26%, transparent);
@@ -60,9 +62,14 @@
   --purple: light-dark(#af52de, #bf5af2);
   --pink: light-dark(#ff2d55, #ff375f);
   --gray: #8e8e93;
+  /* Vermelho sólido para fundo com texto branco (badge de não-lidos): o vermelho de sistema dá só 3,5:1. */
+  --red-solid: light-dark(#d70015, #d92d20);
 
-  /* ── Acento ── */
-  --accent-hover: color-mix(in oklab, var(--accent) 88%, var(--label));
+  /* ── Acento ──
+     `--accent-solid` é o fundo dos controles preenchidos (texto em `--accent-fg`, AA). Por padrão é o próprio
+     acento; um tema cujo acento não segura 4,5:1 com `--accent-fg` aprofunda só este token. */
+  --accent-solid: var(--accent);
+  --accent-hover: color-mix(in oklab, var(--accent-solid) 88%, var(--label));
   --accent-soft: color-mix(in srgb, var(--accent) 18%, transparent);
 
   /* ── Vidro (camada de navegação: tab bar, sidebar, sheets, menus, toasts) ── */
@@ -141,11 +148,13 @@
   --color-separator: var(--separator);
   --color-accent: var(--accent);
   --color-accent-2: var(--accent-2);
+  --color-accent-solid: var(--accent-solid);
   --color-accent-hover: var(--accent-hover);
   --color-accent-fg: var(--accent-fg);
   --color-accent-soft: var(--accent-soft);
   --color-accent-text: var(--accent-text);
   --color-sys-red: var(--red);
+  --color-sys-red-solid: var(--red-solid);
   --color-sys-orange: var(--orange);
   --color-sys-yellow: var(--yellow);
   --color-sys-green: var(--green);

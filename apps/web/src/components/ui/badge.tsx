@@ -1,7 +1,7 @@
 import { cn } from "@/lib/utils";
 
 /**
- * Badge de contagem (vermelho do sistema, como no iOS) ou ponto. Some com 0. Acima de 99 mostra "99+".
+ * Badge de contagem (vermelho sólido, branco em AA) ou ponto. Some com 0. Acima de 99 mostra "99+".
  * `tone="accent"` para destaques que não são não-lidos; `tone="neutral"` para rótulos discretos.
  */
 export function Badge({
@@ -23,9 +23,9 @@ export function Badge({
   if (!children && !dot && !count) return null;
   const toneClass =
     tone === "alert"
-      ? "bg-sys-red text-white"
+      ? "bg-sys-red-solid text-white"
       : tone === "accent"
-        ? "bg-accent text-accent-fg"
+        ? "bg-accent-solid text-accent-fg"
         : "bg-fill-2 text-label-2";
   if (dot)
     return <span role={label ? "img" : undefined} aria-label={label} className={cn("inline-block size-2.5 rounded-full", toneClass, className)} />;

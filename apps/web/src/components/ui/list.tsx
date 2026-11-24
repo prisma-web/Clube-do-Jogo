@@ -66,7 +66,7 @@ export function ListRow({
     <>
       {leading && <span className="flex shrink-0 items-center text-label-2">{leading}</span>}
       <span className="min-w-0 flex-1 py-2.5">
-        <span className={cn("block truncate text-body", destructive ? "text-sys-red" : "text-label")}>{title}</span>
+        <span className={cn("block truncate text-body", destructive ? "tone-negative tone-text" : "text-label")}>{title}</span>
         {subtitle && <span className="mt-0.5 block truncate text-subhead text-label-2">{subtitle}</span>}
       </span>
       {trailing && <span className="flex shrink-0 items-center gap-2 text-body text-label-2">{trailing}</span>}

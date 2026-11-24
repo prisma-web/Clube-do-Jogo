@@ -8,6 +8,10 @@
     radial-gradient(60vmax 38vmax at 12% -10%, rgb(139 92 246 / 18%), transparent 62%),
     radial-gradient(48vmax 30vmax at 100% 0%, rgb(217 70 239 / 9%), transparent 60%);
   --glass-edge: rgb(196 181 253 / 12%);
+  /* Branco sobre o violeta do acento dá 4,2:1: os controles preenchidos usam o mesmo violeta um tom mais fundo
+     (5,3:1; 4,7:1 no hover). O acento do tema não muda. */
+  --accent-solid: color-mix(in oklab, var(--accent) 86%, var(--bg));
+  --accent-hover: color-mix(in oklab, var(--accent) 94%, var(--bg));
   --support-vote: #8b5cf6;
   --support-completed: #10b981;
   --support-backlog: #38bdf8;

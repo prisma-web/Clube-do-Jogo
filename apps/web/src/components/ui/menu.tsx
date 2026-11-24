@@ -1,6 +1,7 @@
 "use client";
 
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
+import Link from "@/components/app-link";
 import { cn } from "@/lib/utils";
 
 export const Menu = DropdownMenu.Root;
@@ -35,17 +36,33 @@ export function MenuContent({
 const itemClass =
   "flex min-h-11 cursor-pointer select-none items-center gap-3 rounded-control px-3 text-body outline-none data-[disabled]:cursor-default data-[disabled]:text-label-3 data-[highlighted]:bg-fill-3 [&_svg]:size-[1.15em] [&_svg]:shrink-0";
 
+/** Item de menu. Com `href` é um link (navegação); senão, uma ação (`onSelect`). */
 export function MenuItem({
   className,
   destructive,
   icon,
+  href,
   children,
   ...props
-}: React.ComponentProps<typeof DropdownMenu.Item> & { destructive?: boolean; icon?: React.ReactNode }) {
-  return (
-    <DropdownMenu.Item className={cn(itemClass, destructive && "tone-negative tone-text", className)} {...props}>
+}: React.ComponentProps<typeof DropdownMenu.Item> & { destructive?: boolean; icon?: React.ReactNode; href?: string }) {
+  const content = (
+    <>
       <span className="min-w-0 flex-1 truncate">{children}</span>
       {icon && <span className={cn("shrink-0", !destructive && "text-label-2")}>{icon}</span>}
+    </>
+  );
+  const classes = cn(itemClass, destructive && "tone-negative tone-text", className);
+  if (href)
+    return (
+      <DropdownMenu.Item asChild {...props}>
+        <Link href={href} scroll={false} className={classes}>
+          {content}
+        </Link>
+      </DropdownMenu.Item>
+    );
+  return (
+    <DropdownMenu.Item className={classes} {...props}>
+      {content}
     </DropdownMenu.Item>
   );
 }

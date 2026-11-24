@@ -86,43 +86,6 @@
   .hover-only-grid { display: grid; }
 }
 
-/* ── Contraste AA em papel claro ──
-   Os rótulos derivados de tokens.css (70 % e 50 % da tinta) foram calibrados para fundo escuro; sobre os fundos
-   claros de Retro Tech e Ilha Pacífica ficam em 3,8:1 e 2,5:1. Aqui eles sobem até passar 4,5:1 no fundo e nos
-   cartões, mantendo a ordem label → label-2 → label-3 (label-4 continua só para enfeite: chevrons, trilhos).
-   A tinta da Ilha Pacífica também escurece um pouco: com #3f5f56 nem 90 % dela passava sobre o verde do fundo.
-   O seletor `html:root[...]` vence o bloco de sementes do tema. Lugar definitivo: tokens.css / o arquivo de
-   cada tema; ao mover para lá, apague este bloco. */
-html:root[data-theme='retro-tech'],
-html:root[data-theme='peaceful-island'] {
-  --label-2: color-mix(in srgb, var(--label) 88%, transparent);
-  --label-3: color-mix(in srgb, var(--label) 79%, transparent);
-}
-/* Retro Tech: o texto de acento é a própria tinta do acento; sobre o acento suave precisa ser mais escuro. */
-html:root[data-theme='retro-tech'] {
-  --accent-text: #38302d;
-}
-/* Ilha Pacífica: tinta e acento um tom abaixo (texto branco sobre o acento passava só 3,4:1). */
-html:root[data-theme='peaceful-island'] {
-  --label: #2c4740;
-  --accent: #2d8176;
-  --accent-text: #1a5a52;
-}
-
-/* Deluxe: o rótulo terciário (rodapés de lista) ficava em 4,48:1 sobre o preto do tema. */
-html:root[data-theme='deluxe'] {
-  --label-3: color-mix(in srgb, var(--label) 56%, transparent);
-}
-
-/* Clube Neon: texto branco sobre o violeta do acento dá 4,2:1. Os controles preenchidos usam o mesmo violeta um
-   tom mais fundo (5,3:1; 4,7:1 no hover); o acento do tema não muda. */
-:root:is(:not([data-theme]), [data-theme='original']) .ui-button-filled {
-  background-color: color-mix(in oklab, var(--accent) 86%, var(--bg));
-}
-:root:is(:not([data-theme]), [data-theme='original']) .ui-button-filled:hover {
-  background-color: color-mix(in oklab, var(--accent) 94%, var(--bg));
-}
-
 /* ── 2. Ponte legada ── */
 
 /* Troca de tema: o fundo dissolve em vez de piscar. */

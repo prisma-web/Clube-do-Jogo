@@ -1080,7 +1080,7 @@ function ScopedNotesChat({ game, snapshotMonth }: NotesChatProps) {
                 onClick={() => void submit()}
                 disabled={(!body.trim() && !imageDataUrl) || preparingImage}
                 type="button"
-                className="ui-button-filled grid size-11 shrink-0 place-items-center rounded-full bg-accent text-accent-fg transition-[transform,opacity] press:scale-[0.92] disabled:opacity-40"
+                className="ui-button-filled grid size-11 shrink-0 place-items-center rounded-full bg-accent-solid text-accent-fg transition-[transform,opacity] press:scale-[0.92] disabled:opacity-40"
               >
                 <Send className="size-5" />
               </button>
