@@ -89,8 +89,10 @@ Tema novo = um bloco de sementes; efeitos são opcionais.
 | `HorizontalScroller` (`ui/horizontal-scroller.tsx`) | toda fila que rola na horizontal: `label` (vira região focável), `scrollerClassName` (gap, padding, snap), `arrowSize` sm · md, `fade`, `step`, `previousLabel`/`nextLabel`; `useFinePointer()` e `FINE_POINTER_QUERY`. Ver Rolagem horizontal. |
 | `Menu`, `MenuTrigger`, `MenuContent`, `MenuItem`, `MenuLabel`, `MenuSeparator` | menu pull-down de vidro, itens de 44 pt. `MenuItem`: `icon`, `destructive`, `onSelect` ou `href` (link). |
 | `SearchField` | campo de busca com lupa e limpar; `value`, `onValueChange`, `label`. |
-| `Poster`, `PosterGrid`, `PosterCard`, `PosterGridSkeleton` | capas 3:4 com espaço reservado; grade responsiva (3 colunas no celular, ~150 px no desktop); cartão com título (`titleLines` 1 ou 2), linha de apoio (`meta`, `trailing`), marca no canto (`badge`), controle no canto (`overlay`) e `linkProps` (gatilhos da Roda). Capa da grade com raio de no máximo 8 px (segue o tema abaixo disso). |
-| `HoldWheel` (`ui/hold-wheel.tsx`) | **Roda**: menu radial de atalhos. `useHoldWheel(spec, { anchor, mouse, key })` dá os props do gatilho (+ `holdWheelTriggerClass`); `holdWheel.openAt(spec, x, y)` abre como menu (botão "…", segundo passo); `<HoldWheelLayer />` fica no shell. `spec`: `title`, `hub`, `items` (`label`, `short`, `hint`, `icon`, `active`), `shape` half · full, `onPick(key, at)`. Ver Shell › Roda. |
+| `Poster`, `PosterGrid`, `PosterCard`, `PosterGridSkeleton` | capas 3:4 com espaço reservado; grade responsiva (3 colunas no celular, ~150 px no desktop); cartão com título (`titleLines` 1 ou 2), linha de apoio (`meta`, `trailing`), marca no canto (`badge`), controle no canto (`overlay`) e `linkProps` (gatilhos do menu rápido). Capa da grade com raio de no máximo 8 px (segue o tema abaixo disso). |
+| `QuickMenu`, `useHoldPress` (`ui/hold-press.ts`), `useQuickMenu` (`ui/quick-menu.ts`) | menu rápido por segurar: o formato comum (`title`, `items` com `label`, `short`, `hint`, `icon`, `active`; `onPick(key, next)`, em que `next(menu)` abre um segundo passo no mesmo lugar) e o gesto (segurar, deslizar, soltar; botão direito; tecla de menu ou ↑). `useQuickMenu(spec, { hold: "list" \| "wheel", anchor, key })` dá os props do gatilho (+ `holdTriggerClass`): o segurar abre o tipo pedido; botão direito e teclado sempre abrem a lista. Ver Shell › Menus por segurar. |
+| `HoldList` (`ui/hold-list.tsx`) | **Lista de atalhos**, o padrão: lista curta de vidro ao lado do dedo; só a altura do dedo conta. `useHoldList(spec)`, `holdList.openFrom(spec, botão)` (o "…"), `<HoldListLayer />` no shell. |
+| `HoldWheel` (`ui/hold-wheel.tsx`) | **Roda**, o menu radial (cara de videogame): só onde há espaço em volta do dedo. `useHoldWheel(spec, { anchor, key })`, `holdWheel.openAt(spec, x, y)`, `<HoldWheelLayer />` no shell; `shape` half · full, `hub`. |
 | `AuthFrame`, `BrandMark` | moldura das telas sem shell (entrar, verificar, convite): marca, título, conteúdo e rodapé. |
 
 **Voltar e Esc** fecham a camada do topo antes de navegar: `useBackDismiss(open, onClose)`
@@ -179,27 +181,38 @@ capa nítida é o botão "Ampliar capa" (abre só ela); a Galeria mostra só cap
   `scrollToSection(id)`: rolam suavemente (pulo direto com Reduzir movimento), funcionam de novo depois de a
   pessoa rolar para longe (o hash não mudar não impede), trocam o hash sem empilhar histórico e param abaixo
   da barra do topo pelo `scroll-margin-top` da seção (`scroll-mt-24`). Pelo teclado o foco vai para a seção.
-- **Tocar de novo na aba em que se está** (tab bar e sidebar, `useTabRetap` em `components/tab-wheels.tsx`),
+- **Tocar de novo na aba em que se está** (tab bar e sidebar, `useTabRetap` em `components/tab-menus.tsx`),
   como no iOS: na página raiz da aba, rola suavemente até o topo (para a pessoa ver que é a mesma página;
   pulo direto com Reduzir movimento); mais fundo na aba, volta para a raiz, já no topo.
-- **Roda** (`HoldWheel`, adaptada do Time Tracker): atalho, nunca o único caminho; o toque continua fazendo o
-  que sempre fez. Segurar 350 ms abre (vibração curta onde há `navigator.vibrate`); deslizar e soltar escolhe
-  pela direção; soltar sem deslizar deixa aberta como menu. Rolar nunca abre: dedo que se move antes do tempo,
-  toque com a página ainda rolando ou dedo já em movimento quando ela abre cancelam. No mouse, botão direito; no
-  teclado, a tecla de menu ou Shift+F10 num cartão e ↑ numa aba; dentro dela ← → (↑ ↓ na roda inteira),
-  Enter, 1–9 e Esc. Voltar e Esc fecham (`useBackDismiss`). Reduzir movimento: só dissolve.
-  - **Abas (semirroda, só no celular):** Clube → os clubes da pessoa (com um clube só, as páginas dele:
-    Clube, Votação, Encontros, Conversa, Ciclos); Diário → Registrar e as quatro seções. As outras abas não têm
-    roda (Explorar tem os chips na própria página; Atividade é uma lista; Perfil tem o menu da conta). A
-    sidebar já lista tudo: sem rodas no desktop.
-  - **Capas de jogo (roda inteira, Explorar e prateleiras do Diário):** Registrar · Status (→ os seis
-    status, + Remover) · Favorito · Lista · Votação ("Jogaria" no ciclo aberto; com mais de um clube com
-    votação aberta, um segundo passo escolhe o clube). `useGameWheel(game)` e `GameMarksProvider` em
-    `components/game/game-wheel.tsx`; as sheets de Registrar e Lista ficam no `GameSheetsLayer` do shell.
-    No Explorar a capa mostra o status da pessoa no canto e o "…" discreto no fim da linha de apoio abre a
-    mesma roda (no mouse ele só aparece no hover ou com foco).
+- **Menus por segurar** (adaptados da roda do Time Tracker): atalho, nunca o único caminho; o toque continua
+  fazendo o que sempre fez. Segurar 350 ms abre (vibração curta onde há `navigator.vibrate`); deslizar e soltar
+  escolhe; soltar sem deslizar deixa aberto como menu; soltar longe das opções cancela. Rolar nunca abre: dedo
+  que se move antes do tempo, toque com a página ainda rolando ou dedo já em movimento quando ele abre cancelam.
+  No mouse, botão direito; no teclado, a tecla de menu ou Shift+F10 num cartão e ↑ numa aba. Voltar e Esc fecham
+  (`useBackDismiss`). Reduzir movimento: só dissolve. Dois formatos, o mesmo `QuickMenu`:
+  - **Lista (`HoldList`), o padrão.** Abre acima do dedo (acima da tab bar numa aba), centrada nele e sempre
+    dentro da tela; a opção acesa é a da altura do dedo (a posição na horizontal não importa; um pouco acima ou
+    abaixo da lista acende a ponta mais próxima), então funciona igual na borda da tela. Linhas de 44 pt, no
+    máximo 6 visíveis (o dedo nunca anda muito); mais que isso rola, e segurar o dedo na borda de cima ou de baixo
+    rola durante o arraste. A linha acesa fica no acento e cresce um pouco. Um segundo passo troca as linhas no
+    lugar e ganha "Voltar" no topo (← ou Backspace no teclado). Teclas: ↑ ↓, Home, End, Enter, 1–9, Esc.
+  - **Roda (`HoldWheel`), só onde cabe.** Evoca videogame, mas precisa de espaço em volta do dedo. É sempre
+    desenhada inteira na tela: perto da borda o centro vai para dentro, e a fatia acesa é a mais próxima do dedo
+    (pelo ângulo a partir do centro, não pela direção do primeiro movimento), então toda opção é alcançável.
+    Nada acende antes de o dedo deslizar; voltar ao centro não escolhe nada. Teclas: ← → (↑ ↓ na roda inteira).
+  - **Abas (lista, só no celular):** Clube → os clubes da pessoa (com um clube só, as páginas dele: Clube,
+    Votação, Encontros, Conversa, Ciclos); Diário → Registrar e as quatro seções. As outras abas não têm menu
+    (Explorar tem os chips na própria página; Atividade é uma lista; Perfil tem o menu da conta). A sidebar já
+    lista tudo: sem menus no desktop. A roda não serve aqui: nas abas da ponta não há para onde deslizar.
+  - **Capas de jogo (Explorar e prateleiras do Diário):** Registrar · Status (→ os seis status, + Remover) ·
+    Favorito · Lista · Votação ("Jogaria" no ciclo aberto; com mais de um clube com votação aberta, um segundo
+    passo escolhe o clube). Segurar no toque abre a roda inteira (numa grade a capa raramente está colada na
+    borda, e o centro se ajusta quando está); botão direito, teclado e o "…" abrem a lista. `useGameWheel(game)`
+    e `GameMarksProvider` em `components/game/game-wheel.tsx`; as sheets de Registrar e Lista ficam no
+    `GameSheetsLayer` do shell. No Explorar a capa mostra o status da pessoa no canto e o "…" discreto no fim da
+    linha de apoio (no mouse ele só aparece no hover ou com foco).
 - **Voltar fecha a camada do topo** (Android: botão ou gesto; Esc no teclado), como o Time Tracker:
-  - menus, sheets, alertas, a roda, o visualizador de imagens e diálogos fecham um por Voltar, o mais novo
+  - menus, sheets, alertas, a roda e a lista de atalhos, o visualizador de imagens e diálogos fecham um por Voltar, o mais novo
     primeiro (camadas aninhadas empilham); só sem nada aberto o Voltar navega;
   - camadas efêmeras (menus, sheets e alertas sem URL) não criam entrada no histórico: fechar pelo X, por
     fora ou por um item não "gasta" um Voltar, e Avançar nunca reabre um menu;
