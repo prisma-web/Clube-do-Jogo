@@ -191,7 +191,8 @@ export default function AccountSettings() {
 
       <ListSection title="Privacidade" footer="Anotações são sempre privadas.">
         <ListRow
-          title="Quem vê minha biblioteca"
+          title="Biblioteca"
+          subtitle="Quem pode ver seus jogos"
           trailing={
             <RowSelect
               label="Visibilidade da biblioteca"
