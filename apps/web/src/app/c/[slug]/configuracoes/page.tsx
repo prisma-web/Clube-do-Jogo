@@ -262,7 +262,7 @@ export default function ClubSettings() {
             >
               {TIMEZONES.map((zone) => (
                 <option key={zone} value={zone}>
-                  {zone.replace("_", " ")}
+                  {(zone.split("/").pop() || zone).replace("_", " ")}
                 </option>
               ))}
             </RowSelect>

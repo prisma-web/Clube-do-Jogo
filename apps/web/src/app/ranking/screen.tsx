@@ -783,7 +783,7 @@ export function RankingScreen() {
           </p>
           <p className={cn("truncate text-footnote", wouldPlayBlocked ? "tone-warning tone-text font-medium" : "text-label-2")}>
             {wouldPlayBlocked
-              ? "Remova um “Jogaria” para votar em outro jogo."
+              ? "Remova um “Jogaria” para votar em outro."
               : "“Não” não gasta voto."}
           </p>
         </div>
