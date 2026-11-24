@@ -157,8 +157,14 @@
 }
 :root[data-theme='luminous-grove'] .cycle-hero-title { font-weight: 700; text-shadow: 0 0 24px rgb(64 201 227 / 30%), 0 2px 14px rgb(3 10 22 / 80%); }
 
+/* Barra superior opaca: sem desfoque, uma barra translúcida deixaria o texto rolado aparecer por trás. */
 :root[data-theme='luminous-grove'] .shell-topbar {
   background: var(--bg);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
+}
+/* Navegação: a aba ativa é uma clareira de luz ciano. */
+:root[data-theme='luminous-grove'] .shell-tabbar span.pointer-events-none.absolute {
+  background: rgb(64 201 227 / 14%);
+  box-shadow: inset 0 0 0 1px rgb(64 201 227 / 32%);
 }

@@ -571,8 +571,14 @@
   box-shadow: 0 26px 50px -12px rgb(0 4 10 / 80%), 0 0 0 1px rgb(245 196 141 / 28%), 0 18px 46px -14px rgb(239 161 90 / 50%);
 }
 
+/* Barra superior opaca: sem desfoque, uma barra translúcida deixaria o texto rolado aparecer por trás. */
 :root[data-theme='cosmic-campfire'] .shell-topbar {
   background: var(--bg);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
+}
+/* Navegação: a aba ativa tem uma brasa na base. */
+:root[data-theme='cosmic-campfire'] .shell-tabbar span.pointer-events-none.absolute {
+  background: rgb(239 161 90 / 12%);
+  box-shadow: inset 0 -2px 0 rgb(239 161 90 / 75%);
 }

@@ -23,7 +23,7 @@ seguem o `color-scheme` do tema.
 | Grupo | Tokens CSS | Utilitários Tailwind |
 |---|---|---|
 | Fundos | `--bg` (agrupado), `--bg-2` (cartão), `--bg-3` (campo/realce), `--bg-raised` | `bg-bg`, `bg-bg-2`, `bg-bg-3`, `bg-raised` |
-| Rótulos | `--label`, `--label-2` (70%), `--label-3` (50%), `--label-4` (26%) | `text-label` … `text-label-4` |
+| Rótulos | `--label`, `--label-2` (70%), `--label-3` (56%), `--label-4` (26%) | `text-label` … `text-label-4` |
 | Fills | `--fill` … `--fill-4` (17/13/9/6% da tinta) | `bg-fill` … `bg-fill-4` |
 | Separador | `--separator` | `border-separator`, `divide-separator`, `.hairline-t/-b` |
 | Sistema | `--red-solid` (fundo com texto branco em AA), `--red --orange --yellow --green --mint --teal --blue --indigo --purple --pink --gray` | `text-sys-red`, `bg-sys-green`, … |
@@ -41,7 +41,9 @@ Não há mais ponte legada (paleta Tailwind remapeada, `--surface`, `--hairline`
 `--theme-ambient` e `--theme-shadow` são o material do fundo de cada tema.
 
 **Contraste (AA):** temas de papel claro sobem `--label-2`/`--label-3` no próprio bloco de sementes; um tema
-cujo acento não segura 4,5:1 com `--accent-fg` aprofunda só `--accent-solid` (Clube Neon). Vermelho em texto
+cujo acento não segura 4,5:1 com `--accent-fg` aprofunda só `--accent-solid` (Clube Neon, Ilha Pacífica). Um
+tema escuro de fundo muito saturado também pode subir rótulos, fills e separador (Bosque Luminoso: campos,
+chips e trilhos sumiam no azul-marinho). Vermelho em texto
 usa `tone-negative tone-text`, nunca `text-sys-red` sobre papel claro; branco sobre vermelho usa
 `bg-sys-red-solid`.
 
@@ -54,13 +56,24 @@ Cada arquivo tem: (1) bloco de sementes (inclui os ajustes de contraste), (2) va
 | Tema | Esquema | Identidade |
 |---|---|---|
 | Clube Neon (`original`, padrão) | escuro | preto profundo, violeta elétrico com brilho fúcsia, grade sutil, vidro limpo. Sementes em `:root`. |
-| Deluxe | escuro | preto de colecionador, ouro, serifa Georgia nos títulos, raios contidos. |
+| Deluxe | escuro | preto de colecionador, ouro, serifa Georgia nos títulos, raios contidos, treliça art déco contínua (losangos com estrela) no fundo. |
 | Retro Tech | claro | papel técnico, Geist Mono, raios de 2 px, sombras duras, caixa alta no conteúdo. |
-| Ilha Pacífica | claro | papel quente, pastéis, Nunito, raios generosos. |
-| Bosque Luminoso | escuro | noite azul, luz ciano, títulos em Palatino. |
+| Ilha Pacífica | claro | vida tranquila numa ilha: gramado com folhinhas, cadernetas creme com "degrau" chapado embaixo (sem vidro nem brilho), tinta marrom, verde-água e sol, Fredoka nos títulos, etiquetas de seção em cápsula, tab bar e sidebar como placas creme com bolha de sol na aba ativa. Original: nenhum nome, logo, personagem ou asset de franquia. |
+| Bosque Luminoso | escuro | noite azul, floresta pintada, vaga-lumes, luz ciano, títulos em Palatino. |
 | Fogueira Cósmica | escuro | observatório de campo: fogueira laranja contra o cosmos, ciano de sinal, Nunito nos títulos, cenas animadas (`cosmic-*`). Ver [theme-cosmic-campfire.md](theme-cosmic-campfire.md). |
 
 Tema novo = um bloco de sementes; efeitos são opcionais.
+
+**Efeitos que não pesam** (temas animados, sobretudo no PWA): animar só `transform` e `opacity` de poucas camadas
+pequenas, com quadros-chave de valores fixos (`var()` nos quadros tira a animação do compositor); nada de
+`filter: blur`/`drop-shadow`, `mix-blend-mode` ou `backdrop-filter` em camada que se move ou que fica sobre algo
+que se move (o desfoque é refeito a cada quadro). Ajuste de cor de uma imagem fixa vai gravado no arquivo, não
+num `filter`. Sobre cena animada, navegação e cartões são quase opacos, sem desfoque de fundo (Fogueira
+Cósmica, Bosque Luminoso). A cena da Fogueira só é montada nesse tema; Reduzir movimento para tudo.
+
+**Herói do ciclo:** a capa não se mexe no hover (no toque o hover gruda); com ponteiro fino só acende um anel.
+O fundo é a capa com desfoque curto (~10 px) sob um véu uniforme do `--bg-2` mais o escurecimento das bordas:
+a leitura vem do véu, não do desfoque.
 
 ## Primitives (`components/ui`)
 

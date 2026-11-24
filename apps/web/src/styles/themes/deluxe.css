@@ -86,3 +86,10 @@
   box-shadow: 0 24px 48px -12px rgb(0 0 0 / 80%), 0 0 0 1px rgb(229 201 119 / 50%), 0 0 0 5px rgb(7 9 8 / 55%);
 }
 :root[data-theme='deluxe'] .cycle-hero-title { font-weight: 700; letter-spacing: 0.005em; }
+
+/* Navegação: a aba ativa ganha um filete de ouro na base, como a etiqueta do estojo. */
+:root[data-theme='deluxe'] .shell-tabbar span.pointer-events-none.absolute {
+  background: rgb(201 162 74 / 12%);
+  box-shadow: inset 0 -2px 0 #c9a24a;
+}
+:root[data-theme='deluxe'] .shell-topbar { box-shadow: inset 0 -1px 0 rgb(211 181 99 / 22%); }
