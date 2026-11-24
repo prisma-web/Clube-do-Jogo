@@ -34,7 +34,7 @@ export function Poster({
             {title.trim().charAt(0).toUpperCase()}
           </span>
         ) : (
-          <span aria-hidden className="line-clamp-4 px-3 text-center text-subhead font-medium text-label-2 [overflow-wrap:anywhere]">
+          <span aria-hidden className="line-clamp-4 min-w-0 max-w-full px-3 text-center text-subhead font-medium text-label-2 [overflow-wrap:anywhere]">
             {title}
           </span>
         )}
