@@ -34,7 +34,8 @@ import {
   SuggestOptionSheet,
 } from "@/components/meetings/meeting-sheets";
 import { useMeeting } from "@/components/meetings/use-meetings";
-import { Avatar, AvatarStack } from "@/components/ui/avatar";
+import { PersonAvatarStack } from "@/components/person-avatar-stack";
+import { PersonAvatar, PersonLink } from "@/components/person-link";
 import { Button, ButtonLink, IconButton } from "@/components/ui/button";
 import { Confirm } from "@/components/ui/confirm";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -260,7 +261,14 @@ function MeetingContent({ detail, query }: { detail: ClubMeetingDetail; query: R
             <Notice
               tone="info"
               title={
-                proposer ? `Proposta de ${proposer.id === myId ? "você" : proposer.name}` : "Proposta de um membro"
+                proposer ? (
+                  <>
+                    Proposta de{" "}
+                    {proposer.id === myId ? "você" : <PersonLink person={proposer} />}
+                  </>
+                ) : (
+                  "Proposta de um membro"
+                )
               }
               action={
                 can("approve") ? (
@@ -610,7 +618,7 @@ function OptionList({
                 {option.kind === "time" ? formatEventDate(option.starts_at!) : option.location_name}
               </p>
               <div className="mt-1 flex min-h-7 flex-wrap items-center gap-x-2 gap-y-1 text-subhead text-label-2">
-                {voters.length > 0 && <AvatarStack people={voters} max={5} size="size-7" />}
+                {voters.length > 0 && <PersonAvatarStack people={voters} max={5} size="size-7" />}
                 <span className="tabular whitespace-nowrap">
                   {option.votes === 0
                     ? "Ninguém marcou ainda"
@@ -682,10 +690,10 @@ function Attendance({ detail, myId }: { detail: ClubMeetingDetail; myId: string 
     <ListSection title="Presença">
       {rows.map(({ member, rsvp }) => (
         <li key={member.id} className="flex min-h-[3.25rem] items-center gap-3 px-4 py-2">
-          <Avatar src={member.avatar_url} crop={member.avatar_crop} name={member.name} className="size-9 text-[11px]" />
+          <PersonAvatar person={member} decorative avatarClassName="size-9 text-[11px]" />
           <div className="min-w-0 flex-1">
             <p className="truncate text-body text-label">
-              {member.name}
+              <PersonLink person={member} />
               {member.id === myId && <span className="text-label-2"> (você)</span>}
             </p>
             {rsvp?.reason && <p className="text-subhead text-label-2 [overflow-wrap:anywhere]">“{rsvp.reason}”</p>}
