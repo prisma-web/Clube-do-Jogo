@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono, Nunito } from "next/font/google";
 import { AppFrame } from "@/components/app-frame";
 import { PwaRegistration } from "@/components/pwa-registration";
+import { ScrollRestoration } from "@/lib/scroll-restoration-client";
 import { themes } from "@/lib/themes";
 import "./globals.css";
 
@@ -91,6 +92,7 @@ export default function RootLayout({
             <PwaRegistration />
           </>
         )}
+        <ScrollRestoration />
       </body>
     </html>
   );

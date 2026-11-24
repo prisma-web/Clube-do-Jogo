@@ -37,6 +37,8 @@ const latestRequest = new Map<string, number>();
 const listeners = new Map<string, Set<() => void>>();
 const PERSIST_PREFIX = "clube-do-jogo:swr:";
 const persisted = new Set<string>();
+/** Per key: how a refetched answer combines with what is cached (e.g. keep pages loaded with "more"). */
+const mergers = new Map<string, (fresh: unknown, current: unknown) => unknown>();
 
 function readPersisted(key: string): CacheEntry | undefined {
   try {
@@ -148,8 +150,10 @@ export async function prefetchStaleQuery<T>(
       latestRequest.get(key) === request.seq &&
       (versions.get(key) || 0) === request.version;
     if (stillValid) {
-      storeCache(key, data);
-      return data;
+      const merge = mergers.get(key);
+      const value = (merge ? merge(data, cache.get(key)?.data) : data) as T;
+      storeCache(key, value);
+      return value;
     }
     // Superseded by a newer request or by a local mutation: keep what is cached.
     const cached = cache.get(key);
@@ -183,6 +187,11 @@ export function useStaleQuery<T>(
     keepPrevious?: boolean;
     /** A confirmed answer that counts as empty: `status` becomes "empty" instead of "ready". */
     isEmpty?: (data: T) => boolean;
+    /**
+     * Combines a refetched answer with the cached one. Paginated lists use it to keep the pages
+     * loaded with "Mostrar mais" when the first page refreshes, so going back finds the same rows.
+     */
+    merge?: (fresh: T, current: T | undefined) => T;
   } = {},
 ) {
   const staleTime = options.staleTime ?? 30_000;
@@ -196,6 +205,7 @@ export function useStaleQuery<T>(
       if (stored) cache.set(key, { data: stored.data, updatedAt: 0 });
     }
   }
+  if (options.merge) mergers.set(key, options.merge as (fresh: unknown, current: unknown) => unknown);
   const entry = useSyncExternalStore(
     useCallback((listener) => subscribe(key, listener), [key]),
     () => cache.get(key),

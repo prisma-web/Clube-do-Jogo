@@ -46,8 +46,18 @@ function pushUrl(patch: UrlPatch, state: Record<string, unknown> = {}) {
 }
 
 function replaceUrl(patch: UrlPatch) {
-  window.history.replaceState(window.history.state, '', patchUrl(patch));
+  const next = patchUrl(patch);
+  if (next === `${window.location.pathname}${window.location.search}${window.location.hash}`) return;
+  window.history.replaceState(window.history.state, '', next);
   emitUrlChange();
+}
+
+/**
+ * Rewrites query parameters of the current entry (no new history entry). For screen state that
+ * must survive Back (a search typed in Explorar) without adding a step to the history.
+ */
+export function replaceUrlParams(patch: UrlPatch) {
+  replaceUrl(patch);
 }
 
 export function useUrlParams() {

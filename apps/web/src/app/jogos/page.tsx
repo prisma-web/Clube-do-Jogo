@@ -3,7 +3,7 @@ import { gamePlatformIds } from "@/lib/catalog-taxonomy";
 import { useClub } from "@/components/club-provider";
 import { CatalogPending } from "@/components/catalog-pending";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { CalendarClock, CloudOff, Flame, Search, SlidersHorizontal, Sparkles, Star, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { fetchProfileWithGames } from "@/lib/data";
@@ -11,6 +11,7 @@ import { shiftMonth } from "@/lib/utils";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { DiscoverItem, DiscoverSource } from "@/lib/types";
 import { useStaleQuery } from "@/hooks/use-stale-query";
+import { replaceUrlParams, useUrlParams } from "@/hooks/use-url-state";
 import { useApp } from "@/components/app-provider";
 import { DiscoverGameCard } from "@/components/discover-game-card";
 import { Badge } from "@/components/ui/badge";
@@ -174,6 +175,18 @@ async function fetchLibraryIds(
 
 const YEAR_PATTERN = /^\d{4}$/;
 
+function appendPage(current: DiscoverPage | undefined, page: DiscoverPage): DiscoverPage {
+  const items = current?.items || [];
+  const known = new Set(items.map((item) => item.game.id));
+  return { items: [...items, ...page.items.filter((item) => !known.has(item.game.id))], hasMore: page.hasMore };
+}
+
+/** A refreshed first page keeps the rows loaded after it. */
+function keepLoadedPages(fresh: DiscoverPage, current: DiscoverPage | undefined): DiscoverPage {
+  if (!current || current.items.length <= fresh.items.length) return fresh;
+  return appendPage(fresh, { items: current.items.slice(fresh.items.length), hasMore: current.hasMore });
+}
+
 export default function AllGamesPage() {
   const { clubId } = useClub();
   const supabase = useMemo(() => createClient(clubId), [clubId]);
@@ -195,19 +208,20 @@ export default function AllGamesPage() {
   );
   const source =
     localCatalogPreview && savedSource === "rated" ? "popular" : savedSource;
-  const [draftSearch, setDraftSearch] = useState("");
+  // The search lives in the URL (?q=), so Back from a game returns to the same results.
+  const urlSearch = useUrlParams().get("q") || "";
+  const [typedSearch, setDraftSearch] = useState<string | null>(null);
+  const draftSearch = typedSearch ?? urlSearch;
   const search = useDebouncedValue(draftSearch.trim(), 350);
+  useEffect(() => {
+    if (typedSearch !== null) replaceUrlParams({ q: search || null });
+  }, [search, typedSearch]);
   const [genre, setGenre] = usePersistentState("discover:genre", "");
   const [platform, setPlatform] = usePersistentState("discover:platform", "");
   const [year, setYear] = usePersistentState("discover:year", "");
   // One request per finished year, not per keystroke ("2", "20", "202"…).
   const debouncedYear = useDebouncedValue(year.trim(), 450);
   const yearFilter = YEAR_PATTERN.test(debouncedYear) ? debouncedYear : "";
-  const [pagination, setPagination] = useState<{
-    key: string;
-    items: DiscoverItem[];
-    hasMore: boolean;
-  }>({ key: "", items: [], hasMore: false });
   const [loadingMore, setLoadingMore] = useState(false);
   const [loadMoreError, setLoadMoreError] = useState({ key: "", message: "" });
   const [localLibrary, setLocalLibrary] = useState<string[]>([]);
@@ -236,7 +250,9 @@ export default function AllGamesPage() {
     },
     true,
     // Trocar de filtro ou de busca mantém a grade anterior na tela até a nova chegar (sem skeleton).
-    { keepPrevious: true, isEmpty: (page) => page.items.length === 0 },
+    // Pages loaded with "Mostrar mais" stay in the cache (and survive a refresh of the first page),
+    // so Back from a game finds the same grid and the scroll lands on the same card.
+    { keepPrevious: true, isEmpty: (page) => page.items.length === 0, merge: keepLoadedPages },
   );
   const library = useStaleQuery<LibraryIds>(
     `discover-library-ids:${user?.id}:${voteMonth}`,
@@ -251,12 +267,8 @@ export default function AllGamesPage() {
         : fetchLibraryIds(supabase, user!.id, clubId ? voteMonth : null),
     Boolean(user),
   );
-  const extra = pagination.key === queryKey ? pagination.items : [];
-  const items = [...(catalog.data?.items || []), ...extra];
-  const hasMore =
-    pagination.key === queryKey
-      ? pagination.hasMore
-      : Boolean(catalog.data?.hasMore);
+  const items = catalog.data?.items || [];
+  const hasMore = !catalog.isPlaceholder && Boolean(catalog.data?.hasMore);
   const myGameIds = new Set([
     ...(library.data?.myGameIds || []),
     ...localLibrary,
@@ -286,11 +298,7 @@ export default function AllGamesPage() {
         params,
         "Não foi possível carregar mais jogos.",
       );
-      setPagination({
-        key: queryKey,
-        items: [...extra, ...payload.items],
-        hasMore: payload.hasMore,
-      });
+      catalog.setData((current) => appendPage(current, payload));
     } catch (error) {
       setLoadMoreError({
         key: queryKey,
