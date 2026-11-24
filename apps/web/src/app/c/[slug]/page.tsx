@@ -134,6 +134,9 @@ export default function ClubHubPage() {
   const used = ranking.data ? usedWouldPlayVotes(ranking.data) : 0;
   const messages = (thread.state?.messages || []).filter((message) => !message.deleted_at).slice(-3);
 
+  const votesLoading = Boolean(month) && ranking.data === undefined && ranking.status === "loading";
+  const votesSkeleton = useDelayedFlag(votesLoading);
+
   const summary = useMemo(() => {
     if (!members.data || !progress.data) return null;
     const status = new Map(progress.data.map((row) => [row.user_id, row.status]));
@@ -314,27 +317,35 @@ export default function ClubHubPage() {
         {/* Votação aberta + top 3 */}
         <HubCard label="Votação do próximo jogo" href={`${base}/ranking`} hrefLabel="Votar" className="min-h-[7.5rem]">
           <div className="flex flex-1 items-center gap-4 px-4 pb-4">
-            <div className="min-w-0 flex-1">
-              <p className="text-headline text-label">
-                {!month
-                  ? "Abre com o primeiro ciclo"
-                  : voteLimit === null || !ranking.data
-                    ? "Vote nos jogos que você jogaria"
-                    : used >= voteLimit
-                      ? "Você usou todos os seus votos"
-                      : `Você tem ${voteLimit - used} de ${voteLimit} ${voteLimit === 1 ? "voto" : "votos"}`}
-              </p>
-              <p className="mt-0.5 text-subhead text-label-2">
-                {voteLimit !== null && ranking.data && used >= voteLimit
-                  ? "Remova um “Jogaria” no ranking para trocar."
-                  : "“Jogaria” vale +1, “Não jogaria” vale −1."}
-              </p>
-            </div>
+            {votesLoading ? (
+              // The sentence depends on the ranking: until it arrives the space is kept (a skeleton after 300 ms).
+              <div aria-hidden className={cn("min-w-0 flex-1 space-y-2", !votesSkeleton && "invisible")}>
+                <Skeleton className="h-5 w-48 max-w-full" />
+                <Skeleton className="h-4 w-56 max-w-full" />
+              </div>
+            ) : (
+              <div className="min-w-0 flex-1">
+                <p className="text-headline text-label">
+                  {!month
+                    ? "Abre com o primeiro ciclo"
+                    : voteLimit === null || !ranking.data
+                      ? "Vote nos jogos que você jogaria"
+                      : used >= voteLimit
+                        ? "Você usou todos os seus votos"
+                        : `Você tem ${voteLimit - used} de ${voteLimit} ${voteLimit === 1 ? "voto" : "votos"}`}
+                </p>
+                <p className="mt-0.5 text-subhead text-label-2">
+                  {voteLimit !== null && ranking.data && used >= voteLimit
+                    ? "Remova um “Jogaria” no ranking para trocar."
+                    : "“Jogaria” vale +1, “Não jogaria” vale −1."}
+                </p>
+              </div>
+            )}
             {voteLimit !== null && voteLimit <= 10 && (
               <div
                 role="img"
                 aria-label={ranking.data ? `${used} de ${voteLimit} votos usados` : "Votos"}
-                className="flex shrink-0 gap-1.5"
+                className={cn("flex shrink-0 gap-1.5", votesLoading && "invisible")}
               >
                 {Array.from({ length: voteLimit }).map((_, index) => (
                   <span
