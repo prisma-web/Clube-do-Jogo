@@ -1,8 +1,128 @@
-# Fundação visual
+# Design system
 
-As telas da versão pública reutilizam os tokens de `apps/web/src/app/globals.css`, as primitives
-Radix existentes e a tipografia da aplicação. Rotas de clubes expõem o nome do clube; a biblioteca
-pessoal mantém seu próprio contexto. A mudança não redefine a identidade visual dos temas.
+Base: Apple Human Interface Guidelines, adaptado para PWA (Next.js + Tailwind v4 + Radix). Direção de
+produto em [product-direction.md](product-direction.md) §1, §2 e §7. Código: tokens em
+`apps/web/src/styles/`, primitives em `apps/web/src/components/ui/`, molas em `apps/web/src/lib/motion.ts`.
+
+## Princípios
+
+- **Conteúdo primeiro.** Capas, nomes e pessoas dominam. Vidro (`.glass`) só na camada de navegação que
+  flutua: tab bar, sidebar, toasts, alertas. Conteúdo usa cartões opacos inset grouped (`.card`, `ListSection`).
+  Sheets são opacas (fundo agrupado).
+- **Hierarquia por cor de texto**: `label` → `label-2` → `label-3` → `label-4`. Semibold só em valores primários.
+- **Alvos de toque ≥ 44 pt.** Controles compactos usam `.hit` (amplia a área no toque). Com `pointer: coarse`,
+  a fonte base sobe para 17 px. Botões em cápsula, raios concêntricos.
+- **Cor nunca é o único sinal**: estados e permissões têm texto. Nada de cores literais em código novo; use
+  tokens.
+
+## Tokens (`styles/tokens.css`)
+
+Cada tema define só as sementes; o resto deriva por `color-mix`. Cores de sistema usam `light-dark()` e
+seguem o `color-scheme` do tema.
+
+| Grupo | Tokens CSS | Utilitários Tailwind |
+|---|---|---|
+| Fundos | `--bg` (agrupado), `--bg-2` (cartão), `--bg-3` (campo/realce), `--bg-raised` | `bg-bg`, `bg-bg-2`, `bg-bg-3`, `bg-raised` |
+| Rótulos | `--label`, `--label-2` (70%), `--label-3` (50%), `--label-4` (26%) | `text-label` … `text-label-4` |
+| Fills | `--fill` … `--fill-4` (17/13/9/6% da tinta) | `bg-fill` … `bg-fill-4` |
+| Separador | `--separator` | `border-separator`, `divide-separator`, `.hairline-t/-b` |
+| Sistema | `--red --orange --yellow --green --mint --teal --blue --indigo --purple --pink --gray` | `text-sys-red`, `bg-sys-green`, … |
+| Acento | `--accent`, `--accent-2` (secundário), `--accent-fg` (texto sobre acento), `--accent-text` (acento legível sobre cartão), `--accent-soft` (18%), `--accent-hover` | `bg-accent`, `text-accent-text`, `bg-accent-soft`, … |
+| Vidro | `--glass-bg`, `--glass-bg-strong`, `--glass-edge`, `--glass-highlight`, `--glass-shadow(-lg)`, `--glass-blur`, `--scrim` | `.glass`, `.glass-strong` |
+| Tipo | `large-title` 32 · `title1` 26 · `title2` 21 · `title3` 18 · `headline` 16 semibold · `body` 16 · `callout` 15 · `subhead` 14 · `footnote` 13 · `caption` 12 · `caption2` 11 | `text-title1`, `text-subhead`, …; `font-display` |
+| Fontes | `--font-body`, `--theme-font-display`, `--display-tracking` | `font-sans`, `font-display` |
+| Raios | `--r-control`, `--r-card`, `--r-sheet` (por tema; os nomes padrão do Tailwind ficam intactos) | `rounded-control`, `rounded-card`, `rounded-sheet` |
+| Molas | `--spring-smooth/snappy/bouncy/fast/quick/snappy-fast` (`linear()`) + `-dur` | `ease-smooth`, `ease-spring`, `ease-fast` |
+| Shell | `--tabbar-h` (64 px), `--sidebar-w` (248 px) | |
+
+Pontes legadas (`--background`, `--surface`, `--hairline`, `--primary-on`, `--theme-*`, paleta Tailwind
+`zinc/violet/…` remapeada por tema) existem só para os componentes antigos. Código novo não as usa.
+
+## Temas (`styles/themes/<id>.css`)
+
+Ids e o modelo de disponibilidade (`public` / `reward`) não mudam: estão no banco
+(`packages/domain/src/themes.ts`, onde `background` = `--bg`, usado no boot e no `theme-color`).
+Cada arquivo tem: (1) bloco de sementes, (2) variáveis de efeito e ponte legada, (3) efeitos próprios.
+
+| Tema | Esquema | Identidade |
+|---|---|---|
+| Clube Neon (`original`, padrão) | escuro | preto profundo, violeta elétrico com brilho fúcsia, grade sutil, vidro limpo. Sementes em `:root`. |
+| Deluxe | escuro | preto de colecionador, ouro, serifa Georgia nos títulos, raios contidos. |
+| Retro Tech | claro | papel técnico, Geist Mono, raios de 2 px, sombras duras, caixa alta no conteúdo. |
+| Ilha Pacífica | claro | papel quente, pastéis, Nunito, raios generosos. |
+| Bosque Luminoso | escuro | noite azul, luz ciano, títulos em Palatino. |
+| Fogueira Cósmica | escuro | observatório de campo: fogueira laranja contra o cosmos, ciano de sinal, Nunito nos títulos, cenas animadas (`cosmic-*`). Ver [theme-cosmic-campfire.md](theme-cosmic-campfire.md). |
+
+Tema novo = um bloco de sementes; efeitos são opcionais.
+
+## Primitives (`components/ui`)
+
+| Primitive | Uso |
+|---|---|
+| `Button`, `ButtonLink`, `buttonClass()` | `variant`: filled · tinted · gray · plain · destructive · glass; `size`: sm · md (44 pt) · lg; `block`, `loading`. |
+| `IconButton` | só ícone, `label` obrigatório; `size` sm/md (alvo sempre ≥ 44 pt). |
+| `Segmented` | `value`, `onChange`, `options`, `label`; pílula deslizante; setas do teclado. |
+| `SlidingIndicator` | indicador de barras (tab bar, sidebar, segmented): `find(root)`, `watch`. |
+| `ListSection`, `ListRow` | inset grouped. Linha: `leading`, `title`, `subtitle`, `trailing`, `href` ou `onClick`, `chevron`, `destructive`, `selected`. |
+| `Sheet` | `open`, `onOpenChange`, `title`, `description`, `trailing`; bottom sheet < 640 px, diálogo centralizado acima. |
+| `Confirm` | alerta HIG: `title`, `message`, `confirmLabel`, `destructive`, `onConfirm`. |
+| `ToastProvider` / `useToast()` | `toast.show({ message, undo })` mostra "Desfazer"; ou `action: { label, onAction }`. Já montado no app autenticado. |
+| `EmptyState` | `icon`, `title`, `message`, `action`, `compact`. |
+| `Skeleton`, `ListSkeleton`, `DelayedSkeleton` | ver Anti-piscada. |
+| `QueryState` | renderiza loading / empty / error / pronto a partir de `useStaleQuery`. |
+| `TitleMenu` | título com chevron que abre um seletor (`title`, `eyebrow`, `badge`, `large`). |
+| `Badge` | `count` (some com 0, "99+"), `dot`, `tone`: alert · accent · neutral. |
+| `Avatar`, `AvatarStack` | `AvatarStack people max size`. |
+| `TextField` | `label` persistente, `hint`, `error`, `trailing`; 44 pt. |
+| `Switch` | `checked`, `onCheckedChange`, `label`. |
+| `Dialog` (legado) | ainda usado pelas telas antigas; telas novas usam `Sheet`. |
+
+**Voltar e Esc** fecham a camada do topo antes de navegar: `useCloseRequest(active, onClose)`
+(`hooks/use-close-request.ts`, CloseWatcher + Esc). `Sheet` e `Confirm` já usam. Diálogos próprios antigos
+(`role="dialog"` + `aria-modal`, sem Radix) são cobertos pelo `useModalCloseFallback` do shell, que aciona
+o botão "Fechar…" deles (ex.: votação rápida).
+
+## Shell e navegação
+
+- **Celular (< 900 px):** barra superior com material do fundo; tab bar flutuante de vidro com Clube,
+  Explorar, Diário, Atividade (badge) e Perfil. Na aba Clube o título é um `TitleMenu` que abre a sheet de
+  clubes (clubes com monograma, papel e badge; "Criar clube"; "Entrar com código" → `/clubes?entrar=codigo`).
+  Um `Segmented` alterna Ciclo/Ranking até o hub existir.
+- **Desktop (≥ 900 px):** sidebar flutuante de vidro: "Clubes" (badges e "+"), o clube atual com Ranking e o
+  seletor de ciclo, depois Explorar, Diário, Atividade, Perfil; menu da conta no rodapé.
+- **Rotas:** Clube → `/c/[slug]/jogo-do-mes` · Explorar → `/c/[slug]/jogos` (ou `/jogos` sem clube) ·
+  Diário → `/diario` · Atividade → `/atividade` · Perfil → `/perfil`. Seções em `lib/sections.ts`.
+- O último clube usado é lembrado (`useLastClub`). Trocar de clube é navegação no cliente; o `ClubProvider`
+  continua montado. Badges: `useNotificationBadges` (RPC `unread_notification_count()` + `user_notifications`;
+  falha em silêncio se não existirem).
+
+## Movimento
+
+Molas Apple em CSS (`--spring-*`) e JS (`motionTokens` em `lib/motion.ts`), mesmas curvas.
+
+| Cenário | Comportamento |
+|---|---|
+| Troca de aba/seção | conteúdo troca na hora; só o indicador desliza (borda da frente lidera, a de trás segue). |
+| Drill-down (lista → detalhe) | push lateral no celular (`.ui-push`, via `PageTransition`); instantâneo no desktop. |
+| Sheet | sobe com `smooth`; sai com `fast` (mais rápido). Desktop: fade + escala 0,94 → 1. |
+| Alerta | zoom de 1,1 com `snappy`; sai com fade. |
+| Toast | `bouncy` ao entrar, `fast` ao sair. |
+| Pressão | só no toque o controle encolhe (`press:`); com mouse muda só o realce. |
+| Reduce Motion | sistema ou preferência do app (`html[data-reduce-motion]`): tudo vira dissolve. |
+| Reduce Transparency | vidro vira `--bg-raised` opaco. |
+
+## Anti-piscada
+
+1. **SWR entre navegações:** `useStaleQuery` guarda o cache no módulo (sobrevive à navegação); `persist`
+   guarda também em sessionStorage; `keepPrevious` mantém os dados da chave anterior enquanto a nova carrega.
+2. **Estado explícito:** `status` = `loading` · `empty` (com `isEmpty`, só após resposta) · `error` · `ready`.
+   `QueryState` aplica o padrão; vazio nunca aparece carregando.
+3. **Skeleton com atraso:** todo `.ui-skeleton` fica invisível nos primeiros 300 ms (espaço reservado).
+   `DelayedSkeleton`/`useDelayedFlag` também garantem ≥ 400 ms visível.
+4. **Espaço reservado:** capas com `aspect-ratio`, listas com altura mínima, imagens com dimensões;
+   `next/font` gera fallbacks com `size-adjust`; `scrollbar-gutter: stable`.
+5. **Verificação:** screenshots 390×844 e 1440×900 (Clube Neon, Fogueira Cósmica, um tema claro), vídeo
+   (`recordVideo`) com frames a 30 fps nas navegações e CLS por `PerformanceObserver` (meta < 0,02).
 
 <details><summary>Superfície local do catálogo MVP</summary>
 
@@ -30,7 +150,6 @@ Os limites deste modo local e sua relação com os fluxos normais estão em
   galeria. Artes horizontais continuam inteiras, sem substituição automática por screenshots.
 - Formulários de conta/configuração usam largura máxima legível, labels persistentes e feedback
   de erro/sucesso. Ações pendentes bloqueiam envio duplicado.
-- Desktop usa seletor de clubes na sidebar; mobile oferece acesso a clubes no app bar.
 - Cores de tema são decorativas; estados e permissões possuem texto explícito.
 - Elementos originais substituem símbolos de franquias. IDs legados são aliases de migração.
 - Referências locais: shell, telas de biblioteca e diálogos anteriores preservados no baseline
