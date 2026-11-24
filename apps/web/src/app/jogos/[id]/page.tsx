@@ -44,7 +44,6 @@ import { SectionHeader, useAppBack } from "@/components/ui/page";
 import { Menu, MenuContent, MenuItem, MenuLabel, MenuTrigger } from "@/components/ui/menu";
 import { DelayedSkeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
-import { GameStatusMenu } from "@/components/diary/game-status-menu";
 import { LogDetailSheet } from "@/components/diary/log-detail-sheet";
 import { LogGameSheet } from "@/components/diary/log-game-sheet";
 import { personal, useDiary } from "@/components/diary/scope";
@@ -337,13 +336,14 @@ function GamePage() {
           </div>
         </header>
 
+        {/* Ações: "Registrar" é a única ação cheia; ♥ e lista são redondas ao lado dele (no desktop, duas
+            metades com rótulo embaixo dele). O status mora no cartão de resumo, como uma linha de pop-up. */}
         {personalUi && (
           <div className="mt-5 grid grid-cols-[minmax(0,1fr)_auto_auto] gap-2 min-[900px]:mt-4 min-[900px]:grid-cols-2 min-[900px]:self-start min-[900px]:[grid-area:actions]">
-            <Button onClick={() => setLogOpen(true)} className="col-span-3 min-[900px]:col-span-2">
+            <Button onClick={() => setLogOpen(true)} className="min-[900px]:col-span-2">
               <NotebookPen aria-hidden />
               Registrar
             </Button>
-            <GameStatusMenu game={diaryGame} className="w-full min-w-0 min-[900px]:col-span-2" />
             <LikeButton
               liked={favorite}
               onLikedChange={(next) => void toggleFavorite(next)}
@@ -376,8 +376,7 @@ function GamePage() {
             diary={mine || { status: null, logs: [] }}
             notes={notesQuery.data}
             onOpenLog={setOpenedLog}
-            onLog={() => setLogOpen(true)}
-            className="mt-4 min-[900px]:self-start min-[900px]:[grid-area:summary]"
+            className="mt-3 min-[900px]:self-start min-[900px]:[grid-area:summary]"
           />
         )}
 

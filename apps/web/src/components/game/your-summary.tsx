@@ -1,8 +1,7 @@
 "use client";
 
-import { NotebookText } from "lucide-react";
-import { GAME_STATUS_LABELS } from "@clube-do-jogo/domain";
-import { statusIcons } from "@/components/diary/game-status-menu";
+import { CalendarCheck, NotebookText } from "lucide-react";
+import { GameStatusMenu } from "@/components/diary/game-status-menu";
 import { LikedMark, Stars } from "@/components/diary/stars";
 import { ListRow, ListSection } from "@/components/ui/list";
 import { formatShortDay, type DiaryEntry, type DiaryGame, type GameDiary } from "@/lib/diary";
@@ -13,17 +12,16 @@ export function notesHref(gameId: string) {
 }
 
 /**
- * The personal summary on the game page, a card without a heading right under the actions: the
- * latest session ("Jogou em 12 de nov." with its stars and ♥, opens the log), the status, and
- * "Anotações · N", which leads to the notes page (and is how the first note gets written, so it is
- * always there).
+ * The personal summary on the game page, one inset grouped card right under the actions: the status (a
+ * pop-up row: "Status ··· Pausado ⇅", or "Definir" before there is one), the latest session ("12 de nov.",
+ * "Último registro", with its stars and ♥; opens the log) and "Anotações · N", which leads to the notes page (and is
+ * how the first note gets written, so it is always there). Each row has its icon in the same column.
  */
 export function YourSummary({
   game,
   diary,
   notes,
   onOpenLog,
-  onLog,
   className,
 }: {
   game: DiaryGame;
@@ -31,40 +29,32 @@ export function YourSummary({
   /** Notes count; undefined while it loads. */
   notes: number | undefined;
   onOpenLog: (entry: DiaryEntry) => void;
-  onLog: () => void;
   className?: string;
 }) {
   const latest = diary.logs[0];
-  const status = diary.status;
-  const StatusIcon = status ? statusIcons[status] : null;
-  const statusLine = status ? GAME_STATUS_LABELS[status] : null;
   const sessions = diary.logs.length;
   return (
     <ListSection className={className}>
-      {latest ? (
+      <li>
+        <GameStatusMenu game={game} row />
+      </li>
+      {latest && (
         <ListRow
           onClick={() => onOpenLog({ ...latest, game })}
           chevron
-          title={`Jogou em ${formatShortDay(latest.played_on)}`}
-          subtitle={[statusLine, sessions > 1 ? `${sessions} registros` : null].filter(Boolean).join(" · ") || "1 registro"}
+          leading={<CalendarCheck aria-hidden className="size-5" />}
+          // The date leads and the label goes under it: "Jogou em 12 de nov." did not fit the desktop column.
+          title={formatShortDay(latest.played_on)}
+          subtitle={sessions > 1 ? `Último de ${sessions} registros` : "Último registro"}
           trailing={
-            <span className="inline-flex items-center gap-1.5">
-              <Stars rating={latest.rating} size="sm" compact />
-              {latest.liked && <LikedMark />}
-            </span>
+            (latest.rating || latest.liked) && (
+              <span className="inline-flex items-center gap-1.5">
+                <Stars rating={latest.rating} size="sm" compact />
+                {latest.liked && <LikedMark />}
+              </span>
+            )
           }
         />
-      ) : (
-        status &&
-        StatusIcon && (
-          <ListRow
-            onClick={onLog}
-            chevron
-            leading={<StatusIcon aria-hidden className="size-5" />}
-            title={statusLine}
-            subtitle="Nenhum registro ainda"
-          />
-        )
       )}
       <ListRow
         href={notesHref(game.id)}

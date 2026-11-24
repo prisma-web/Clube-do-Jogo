@@ -25,6 +25,7 @@ export const statusIcons: Record<GameStatus, typeof Bookmark> = {
  *
  * - Default: a button that names the current status (game page, next to "Registrar").
  * - `compact`: a round "…" button for the corner of a poster.
+ * - `row`: a list row ("Status ··· Pausado ⇅") for an inset grouped card (the game page's summary).
  * - `status`: pass it when the caller already has it (a shelf); otherwise the menu loads it.
  * - `extra`: more menu items for the same game (e.g. "Registrar"), shown above the statuses.
  */
@@ -32,12 +33,14 @@ export const GameStatusMenu = personal(function GameStatusMenu({
   game,
   status: known,
   compact,
+  row,
   extra,
   className,
 }: {
   game: DiaryGame;
   status?: GameStatus | null;
   compact?: boolean;
+  row?: boolean;
   extra?: React.ReactNode;
   className?: string;
 }) {
@@ -59,6 +62,23 @@ export const GameStatusMenu = personal(function GameStatusMenu({
           <IconButton label={`Status de ${game.title}`} variant="glass" size="sm" className={className}>
             <Ellipsis />
           </IconButton>
+        ) : row ? (
+          <button
+            type="button"
+            disabled={loading}
+            aria-label={status ? `Status: ${GAME_STATUS_LABELS[status]}. Alterar` : "Definir status do jogo"}
+            className={cn(
+              "flex min-h-11 w-full items-center gap-3 px-4 text-left transition-colors duration-100 hover:bg-fill-4 active:bg-fill-3",
+              className,
+            )}
+          >
+            <Icon aria-hidden className="size-5 shrink-0 text-label-2" />
+            <span className="min-w-0 flex-1 truncate py-2.5 text-body text-label">Status</span>
+            <span className={cn("truncate text-body", status ? "text-label-2" : "text-accent-text")}>
+              {loading ? "" : status ? GAME_STATUS_LABELS[status] : "Definir"}
+            </span>
+            <ChevronsUpDown aria-hidden className="size-4 shrink-0 text-label-3" />
+          </button>
         ) : (
           <Button
             variant={status ? "gray" : "tinted"}
@@ -75,7 +95,7 @@ export const GameStatusMenu = personal(function GameStatusMenu({
           </Button>
         )}
       </MenuTrigger>
-      <MenuContent align={compact ? "end" : "start"}>
+      <MenuContent align={compact || row ? "end" : "start"}>
         {extra}
         {extra && <MenuSeparator />}
         <MenuLabel>Status no seu diário</MenuLabel>
