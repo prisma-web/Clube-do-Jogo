@@ -1,14 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { BookOpen, Plus, Star } from "lucide-react";
+import { BookOpen, Star } from "lucide-react";
 import { FAVORITE_SLOTS, formatStarsNumber, loadedTail, ratingDistribution, type ProfileStats } from "@clube-do-jogo/domain";
 import Link from "@/components/app-link";
 import { useStaleQuery } from "@/hooks/use-stale-query";
 import { ButtonLink } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SectionHeader } from "@/components/ui/page";
-import { Poster } from "@/components/ui/poster";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   DIARY_PAGE_SIZE,
@@ -19,9 +18,10 @@ import {
 } from "@/lib/diary";
 import { cn } from "@/lib/utils";
 import { FavoritesEditor, useFavorites } from "./favorites-editor";
+import { FavoritesShowcase, FavoritesShowcaseSkeleton } from "./favorites-showcase";
 import { ListCard, ListCardSkeleton, ListGrid, useLists } from "./lists";
 import { LogDetailSheet, useLogDetailUrl } from "./log-detail-sheet";
-import { DiaryRow, gameHref } from "./parts";
+import { DiaryRow } from "./parts";
 import { personal, useDiary } from "./scope";
 
 /** A person's diary numbers as the reader may see them (`profile_stats`). */
@@ -152,53 +152,21 @@ export const ProfileDiarySections = personal(function ProfileDiarySections({ pro
   return (
     <div className="space-y-8">
       {frontier === 0 ? (
-        <section aria-busy="true" aria-label="Carregando favoritos">
-          <Skeleton className="h-8 w-28" />
-          <div className="mt-2 grid grid-cols-4 gap-2 sm:gap-3">
-            {Array.from({ length: FAVORITE_SLOTS }).map((_, index) => (
-              <Skeleton key={index} className="aspect-[3/4] w-full rounded-[calc(var(--r-card)-4px)]" />
-            ))}
-          </div>
-        </section>
+        <FavoritesShowcaseSkeleton />
       ) : (
         (mine || highlights.length > 0) && (
-          <section aria-label="Jogos favoritos">
-            <SectionHeader
-              title="Favoritos"
-              action={
-                mine && (
-                  <button type="button" className={textAction} onClick={() => setEditingFavorites(true)}>
-                    Editar
-                  </button>
-                )
-              }
-            />
-            <ul className="mt-2 grid grid-cols-4 gap-2 sm:gap-3">
-              {Array.from({ length: FAVORITE_SLOTS }).map((_, index) => {
-                const entry = highlights[index];
-                return (
-                  <li key={entry?.game.id || index} className="min-w-0">
-                    {entry ? (
-                      <Link href={gameHref(entry.game.id)} className="block rounded-[calc(var(--r-card)-4px)]" title={entry.game.title}>
-                        <Poster src={entry.game.image_url} title={entry.game.title} className="w-full press:scale-[0.97]" />
-                      </Link>
-                    ) : mine ? (
-                      <button
-                        type="button"
-                        onClick={() => setEditingFavorites(true)}
-                        aria-label="Escolher um favorito"
-                        className="grid aspect-[3/4] w-full place-items-center rounded-[calc(var(--r-card)-4px)] bg-fill-4 text-label-2 shadow-[inset_0_0_0_1px_var(--separator)] transition-colors hover:bg-fill-3 hover:text-label"
-                      >
-                        <Plus aria-hidden className="size-6" />
-                      </button>
-                    ) : (
-                      <span aria-hidden className="block aspect-[3/4] w-full rounded-[calc(var(--r-card)-4px)] bg-fill-4" />
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
+          <FavoritesShowcase
+            entries={highlights}
+            mine={mine}
+            onEdit={() => setEditingFavorites(true)}
+            editAction={
+              mine && (
+                <button type="button" className={textAction} onClick={() => setEditingFavorites(true)}>
+                  Editar
+                </button>
+              )
+            }
+          />
         )
       )}
 
