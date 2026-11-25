@@ -109,6 +109,15 @@ const alive = (pid) => {
   }
 };
 
+function hasUserSystemd() {
+  try {
+    execFileSync("systemd-run", ["--user", "--scope", "--quiet", "--collect", "true"], { stdio: "ignore" });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 async function stop() {
   const pid = readPid();
   if (!pid || !alive(pid)) {
@@ -150,11 +159,22 @@ async function start() {
   const { env, host, media } = await previewEnvironment();
   mkdirSync(state, { recursive: true });
   const log = openSync(logFile, "a");
-  const child = spawn(
+  const command = [
     process.execPath,
-    ["--max-old-space-size=1536", nextBin, "start", "--hostname", "127.0.0.1", "--port", String(port)],
-    { cwd: web, env, detached: true, stdio: ["ignore", log, log] },
-  );
+    "--max-old-space-size=1536",
+    nextBin,
+    "start",
+    "--hostname",
+    "127.0.0.1",
+    "--port",
+    String(port),
+  ];
+  // Launched from an agent or terminal session, the server would die with that session's cgroup
+  // (the 502 after an agent restarts). A transient systemd user scope outlives it; systemd-run
+  // execs the command, so the pid stays the server's.
+  if (hasUserSystemd())
+    command.unshift("systemd-run", "--user", "--scope", "--quiet", "--collect", `--unit=clube-phone-preview-${Date.now()}`);
+  const child = spawn(command[0], command.slice(1), { cwd: web, env, detached: true, stdio: ["ignore", log, log] });
   closeSync(log);
   writeFileSync(pidFile, String(child.pid));
   child.unref();
