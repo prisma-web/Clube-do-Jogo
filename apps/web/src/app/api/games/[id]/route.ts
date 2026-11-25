@@ -7,16 +7,18 @@ import type { Game } from "@/lib/types";
 import { readLocalCatalog } from "@/lib/local-catalog";
 import { CATALOG_GAME_COLUMNS, publicCatalogGame } from "@/lib/public-catalog";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { localDevelopment, loopbackHostHeader, previewDeviceHost } from "@/lib/local-preview";
 
 export async function GET(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
   if (
-    process.env.NODE_ENV !== "development" ||
+    !localDevelopment() ||
     process.env.CATALOG_SOURCE !== "local-file" ||
-    !/^(localhost|127\.0\.0\.1|\[::1\])(?::\d{1,5})?$/.test(
-      request.headers.get("host") || "",
+    !(
+      loopbackHostHeader(request.headers.get("host")) ||
+      previewDeviceHost(request.headers.get("host"))
     )
   )
     return new Response(null, { status: 404 });

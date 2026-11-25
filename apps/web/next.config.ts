@@ -1,4 +1,14 @@
 import type { NextConfig } from "next";
+import { localPreviewRefusal } from "./src/lib/local-preview";
+
+// A local preview build (lib/local-preview.ts) bakes its client twin into the bundle: refuse to build
+// one anywhere the server-side opt-in would be refused (Vercel, a non-local Supabase).
+const localPreview =
+  process.env.LOCAL_PREVIEW_BUILD === "1" || process.env.NEXT_PUBLIC_LOCAL_PREVIEW_BUILD === "1";
+if (localPreview) {
+  const refusal = localPreviewRefusal(process.env);
+  if (refusal) throw new Error(refusal);
+}
 const authOrigin = new URL(
   process.env.NEXT_PUBLIC_SUPABASE_URL || "https://placeholder.supabase.co",
 ).origin;
@@ -33,6 +43,8 @@ const imageSources = [
   "https://i.ytimg.com",
   // Published catalog media (apps/catalog-worker requires this origin for every media URL).
   originOf(process.env.CATALOG_MEDIA_PUBLIC_URL),
+  // A local preview build may show images from its local Supabase (Storage), over the tailnet.
+  ...(localPreview ? [authOrigin] : []),
   // Demo mode runs without Supabase and shows the sample avatars and screenshots.
   ...(process.env.NEXT_PUBLIC_SUPABASE_URL
     ? []

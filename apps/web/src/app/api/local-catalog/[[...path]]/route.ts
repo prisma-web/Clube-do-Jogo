@@ -15,6 +15,7 @@ import {
   localGameId,
   readLocalCatalog,
 } from "@/lib/local-catalog";
+import { previewDeviceHost } from "@/lib/local-preview";
 import { contactSheetParts } from "@/components/catalog-mvp/studio-model";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -38,16 +39,13 @@ const localRequest = (request: Request) =>
   ["127.0.0.1", "localhost", "[::1]"].includes(new URL(request.url).hostname);
 
 /**
- * A dev preview opened from another of the developer's devices (a phone over Tailscale) may read
- * images only: covers and screenshots. Its host must be listed in NEXT_ALLOWED_DEV_ORIGINS, the same
- * list `next dev` uses; writes and the studio's JSON stay localhost-only.
+ * A dev server or local preview build opened from another of the developer's devices (a phone over
+ * Tailscale) may read images only: covers and screenshots. Its host must be listed in
+ * NEXT_ALLOWED_DEV_ORIGINS (lib/local-preview.ts); writes and the studio's JSON stay localhost-only.
+ * The server reports request.url on localhost; the Host header carries the device's address.
  */
-const devPreviewImageRequest = (request: Request) => {
-  if (process.env.NODE_ENV !== "development" || !localCatalogEnabled()) return false;
-  const hosts = (process.env.NEXT_ALLOWED_DEV_ORIGINS || "").split(",").map((host) => host.trim()).filter(Boolean);
-  // `next dev` reports request.url on localhost; the Host header carries the device's address.
-  return hosts.includes((request.headers.get("host") || "").replace(/:\d{1,5}$/, ""));
-};
+const devPreviewImageRequest = (request: Request) =>
+  localCatalogEnabled() && previewDeviceHost(request.headers.get("host"));
 
 /** The single writer for synopsis reviews: same lock, atomic write and audit as the CLI. */
 function runSynopsisReview(payload: Record<string, unknown>) {

@@ -25,6 +25,7 @@ import {
   voteChoices,
 } from "./ranking";
 import { shiftMonth } from "./utils";
+import { clientLocalDevelopment } from "./local-preview";
 
 function fallbackProfile(id: string): Profile {
   return { id, name: "Membro", avatar_url: null };
@@ -466,7 +467,7 @@ export async function fetchGame(
     return demoGames.find((game) => game.id === gameId) || demoGames[0];
   }
   if (
-    process.env.NODE_ENV === "development" &&
+    clientLocalDevelopment() &&
     process.env.NEXT_PUBLIC_LOCAL_CATALOG_FULLSTACK === "true"
   ) {
     const response = await fetch(`/api/games/${encodeURIComponent(gameId)}`, {

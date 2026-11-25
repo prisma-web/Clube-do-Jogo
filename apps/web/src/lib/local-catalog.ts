@@ -1,9 +1,10 @@
 import "server-only";
 import { resolve } from "node:path";
 import { createSnapshotReader, fileCatalogId } from "./file-catalog";
+import { localDevelopment } from "./local-preview";
 
 export const localCatalogEnabled = () =>
-  process.env.NODE_ENV === "development" &&
+  localDevelopment() &&
   (process.env.LOCAL_CATALOG_MVP === "true" ||
     process.env.CATALOG_SOURCE === "local-file");
 export const localCatalogDirectory = () =>

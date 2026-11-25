@@ -19,6 +19,7 @@ import {
 import { genreLabels, platformLabel } from "@clube-do-jogo/domain";
 import { platformId } from "@/lib/catalog-taxonomy";
 import { fetchGame, fetchUserPlatforms } from "@/lib/data";
+import { clientLocalDevelopment } from "@/lib/local-preview";
 import type { Game, UserPlatform } from "@/lib/types";
 import { cn, youtubeEmbedUrl } from "@/lib/utils";
 import {
@@ -207,7 +208,7 @@ function GamePage() {
       isDemo ||
       // Completing the media queues catalog work: a member's request, not a visitor's.
       !signedIn ||
-      (process.env.NODE_ENV === "development" && process.env.NEXT_PUBLIC_LOCAL_CATALOG_FULLSTACK === "true") ||
+      (clientLocalDevelopment() && process.env.NEXT_PUBLIC_LOCAL_CATALOG_FULLSTACK === "true") ||
       !game ||
       game.custom_club_id ||
       ((game.screenshot_urls?.length || 0) >= 3 &&

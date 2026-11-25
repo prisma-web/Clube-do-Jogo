@@ -51,13 +51,14 @@ import type { QuickItem, QuickMenu } from "./ui/hold-press";
 import { useQuickMenu } from "./ui/quick-menu";
 import { clubHomeHref, type Section } from "@/lib/sections";
 import { prefersReducedMotion } from "@/lib/motion";
+import { clientLocalDevelopment } from "@/lib/local-preview";
 
 /** More than this many clubs: the list scrolls (it shows six rows at a time). */
 const MAX_CLUBS = 12;
 
 /** The local catalog preview has no ratings: no "Melhores notas" (as on the page). */
 const localCatalogPreview =
-  process.env.NODE_ENV === "development" && process.env.NEXT_PUBLIC_LOCAL_CATALOG_FULLSTACK === "true";
+  clientLocalDevelopment() && process.env.NEXT_PUBLIC_LOCAL_CATALOG_FULLSTACK === "true";
 
 const icon = (Icon: typeof BookOpen) => <Icon aria-hidden strokeWidth={2.1} />;
 

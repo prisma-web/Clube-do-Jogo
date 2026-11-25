@@ -3,13 +3,11 @@ import { createClient, getRequestClaims } from "@/lib/supabase/server";
 import { uuidPattern } from "@clube/catalog-contracts";
 import { createFileCatalogRequests } from "@/lib/file-catalog";
 import { localCatalogDirectory } from "@/lib/local-catalog";
+import { localDevelopment } from "@/lib/local-preview";
 const localRequests = createFileCatalogRequests(localCatalogDirectory());
 export async function GET(request: Request) {
   const id = new URL(request.url).searchParams.get("id");
-  if (
-    process.env.NODE_ENV === "development" &&
-    process.env.CATALOG_SOURCE === "local-file"
-  ) {
+  if (localDevelopment() && process.env.CATALOG_SOURCE === "local-file") {
     if (id && !uuidPattern.test(id))
       return Response.json({ error: "Jogo inválido." }, { status: 400 });
     try {

@@ -1,4 +1,5 @@
 import "server-only";
+import { localDevelopment } from "./local-preview";
 import pg from "pg";
 import type { CatalogClient, CatalogGame } from "@clube/catalog-contracts";
 import { catalogRankSql, normalizeSearch } from "@clube-do-jogo/domain/search";
@@ -109,8 +110,7 @@ async function requestPostgresCatalogGame(id: string, requester?: string) {
 
 // Source selection does not enable the simplified MVP UI or bypass product authentication.
 export const catalog: CatalogClient =
-  process.env.NODE_ENV === "development" &&
-  process.env.CATALOG_SOURCE === "local-file"
+  localDevelopment() && process.env.CATALOG_SOURCE === "local-file"
     ? createFileCatalog(localCatalogDirectory(), {
         genreAliases: genrePatterns,
         platformAliases: (name) =>

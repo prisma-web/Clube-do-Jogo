@@ -3,6 +3,7 @@ import { createServerClient } from "@supabase/ssr";
 import { anonymousGate, apiGate } from "@/lib/rate-limit";
 import { isPublicCatalogApi } from "@/lib/public-catalog";
 import { bearerToken, createBearerClient } from "@/lib/supabase/bearer";
+import { localDevelopment, loopbackHostHeader, previewDeviceHost } from "@/lib/local-preview";
 export async function proxy(request: NextRequest) {
   if (
     process.env.NODE_ENV === "development" &&
@@ -110,15 +111,14 @@ export async function proxy(request: NextRequest) {
       NextResponse.json({ error: "Não autorizado." }, { status: 401 });
     // A header that is present but not "Bearer <token>" is rejected, never ignored.
     if (useBearer && !token) return unauthorized();
-    // Cached local artwork is not a catalog search: only this exact development-only GET
-    // avoids the search quota (members) and the per-address quota (signed out).
+    // Cached local artwork is not a catalog search: only this exact development-only GET (also a
+    // local preview build, from the developer's own machine or preview device) avoids the search quota (members) and the per-address quota (signed out).
     const localMedia =
-      process.env.NODE_ENV === "development" &&
+      localDevelopment() &&
       process.env.CATALOG_SOURCE === "local-file" &&
       request.method === "GET" &&
-      /^(localhost|127\.0\.0\.1|\[::1\])(?::\d{1,5})?$/.test(
-        request.headers.get("host") || "",
-      ) &&
+      (loopbackHostHeader(request.headers.get("host")) ||
+        previewDeviceHost(request.headers.get("host"))) &&
       /^\/api\/local-catalog\/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\/(?:cover|screenshots\/[a-f0-9]{64})$/i.test(
         path,
       );

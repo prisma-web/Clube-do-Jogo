@@ -36,6 +36,7 @@ import { RewardCelebration } from "./reward-celebration";
 import { ProductUpdateDialog } from "./product-update-dialog";
 import { useClub } from "./club-provider";
 import { useToast } from "./ui/toast";
+import { clientLocalDevelopment } from "@/lib/local-preview";
 
 interface AccountContextValue {
   user: User | { id: string; email?: string } | null;
@@ -645,7 +646,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     // review without changing reward availability for members anywhere else.
     const unlockAll =
       isDemo ||
-      (process.env.NODE_ENV === "development" &&
+      (clientLocalDevelopment() &&
         process.env.NEXT_PUBLIC_UNLOCK_ALL_THEMES === "true");
     if (unlockAll) ids.push("peaceful-island", "luminous-grove", "cosmic-campfire");
     return Array.from(new Set(ids));

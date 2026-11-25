@@ -29,6 +29,7 @@ import { cn } from "@/lib/utils";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { usePersistentState } from "@/hooks/use-persistent-state";
 import { useExploreView } from "@/hooks/use-explore-view";
+import { clientLocalDevelopment } from "@/lib/local-preview";
 import {
   readJsonResponse,
   UserFacingError,
@@ -46,7 +47,7 @@ const sources: Array<{
   { value: "anticipated", label: "Anos futuros", Icon: CalendarClock },
 ];
 const localCatalogPreview =
-  process.env.NODE_ENV === "development" &&
+  clientLocalDevelopment() &&
   process.env.NEXT_PUBLIC_LOCAL_CATALOG_FULLSTACK === "true";
 
 const genres = [
