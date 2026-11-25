@@ -64,3 +64,13 @@ test('preview device hosts come from NEXT_ALLOWED_DEV_ORIGINS, only while local'
   assert.equal(loopbackHostHeader('devbox.tail1234.ts.net:8450'), false);
   assert.equal(loopbackHostHeader(null), false);
 });
+
+test('the exposed demo host counts only over https, only when configured and never for hosted Supabase', () => {
+  const demo = { ...preview, NEXT_PUBLIC_SUPABASE_URL: 'https://demo.example.net', NEXT_PUBLIC_LOCAL_PREVIEW_HOST: 'demo.example.net' };
+  assert.equal(localPreviewBuild(demo), true);
+  assert.equal(localPreviewBuild({ ...demo, NEXT_PUBLIC_LOCAL_PREVIEW_HOST: undefined }), false);
+  assert.equal(localPreviewBuild({ ...demo, NEXT_PUBLIC_LOCAL_PREVIEW_HOST: 'other.example.net' }), false);
+  assert.equal(localPreviewBuild({ ...demo, NEXT_PUBLIC_SUPABASE_URL: 'http://demo.example.net' }), false);
+  assert.equal(localPreviewBuild({ ...demo, VERCEL: '1' }), false);
+  assert.equal(previewSupabaseUrlAllowed('https://abcdefgh.supabase.co', 'abcdefgh.supabase.co'), false);
+});

@@ -2,13 +2,20 @@ type Env = Record<string, string | undefined>;
 
 const loopbackHosts = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);
 const tailnetHost = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+ts\.net$/i;
+const hostedSupabase = /(?:^|\.)supabase\.(?:co|com|in)$/i;
 
-export function previewSupabaseUrlAllowed(value: string | undefined) {
+export function previewSupabaseUrlAllowed(
+  value: string | undefined,
+  exposedHost: string | undefined = process.env.NEXT_PUBLIC_LOCAL_PREVIEW_HOST,
+) {
   if (!value) return false;
   try {
     const url = new URL(value);
     if (url.username || url.password || !["http:", "https:"].includes(url.protocol)) return false;
-    return loopbackHosts.has(url.hostname) || (url.protocol === "https:" && tailnetHost.test(url.hostname));
+    if (loopbackHosts.has(url.hostname)) return true;
+    if (url.protocol !== "https:" || hostedSupabase.test(url.hostname)) return false;
+    const exposed = (exposedHost || "").trim().toLowerCase();
+    return tailnetHost.test(url.hostname) || (exposed !== "" && url.hostname.toLowerCase() === exposed);
   } catch {
     return false;
   }
@@ -16,8 +23,8 @@ export function previewSupabaseUrlAllowed(value: string | undefined) {
 
 export function localPreviewRefusal(env: Env) {
   if (env.VERCEL || env.VERCEL_ENV) return "LOCAL_PREVIEW_BUILD não pode ser usado na Vercel.";
-  if (!previewSupabaseUrlAllowed(env.NEXT_PUBLIC_SUPABASE_URL))
-    return "LOCAL_PREVIEW_BUILD exige um Supabase local (loopback) ou na tailnet (*.ts.net).";
+  if (!previewSupabaseUrlAllowed(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_LOCAL_PREVIEW_HOST))
+    return "LOCAL_PREVIEW_BUILD exige um Supabase local (loopback), na tailnet (*.ts.net) ou no host de demonstração (NEXT_PUBLIC_LOCAL_PREVIEW_HOST).";
   return null;
 }
 
