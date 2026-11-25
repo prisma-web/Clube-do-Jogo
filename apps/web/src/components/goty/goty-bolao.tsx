@@ -167,6 +167,7 @@ export function GotyBolao({
         return (
           <ListSection
             key={section.id}
+            className="goty-categories"
             title={section.label}
             action={
               <span className="tabular text-footnote text-label-3">
@@ -689,7 +690,7 @@ function InspectSheet({
             <PersonAvatar person={person.profile} decorative avatarClassName="size-10" />
             <PersonLink person={person.profile} className="text-headline text-label" />
           </div>
-          <ListSection>
+          <ListSection className="goty-categories">
             {ordered.map((category) => {
               const pick = category.nominees.find((n) => n.id === picks.get(category.id)) ?? null;
               const winner = category.nominees.find((n) => n.id === category.winner_nominee_id) ?? null;

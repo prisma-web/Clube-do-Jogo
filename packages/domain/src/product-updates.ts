@@ -23,40 +23,33 @@ export function productUpdateStorageKey(updateId: string) {
   return `clube-do-jogo:product-update:${updateId}:completed`;
 }
 export const currentProductUpdate: ProductUpdate = {
-  id: "v2.0-beta",
-  version: "V2.0 BETA",
-  title: "Sua biblioteca. Seus clubes.",
+  id: "v2.0",
+  version: "V2.0",
+  title: "Seus clubes, seu diário, seu perfil.",
   steps: [
     {
-      eyebrow: "VÁRIOS CLUBES",
+      eyebrow: "CLUBES",
       title: "Um espaço para cada grupo",
-      body: "Crie clubes, compartilhe convites e alterne entre grupos. Cada clube tem seus próprios membros, ciclos, votos e conversas.",
-      artwork: "overview",
-    },
-    {
-      eyebrow: "MEUS JOGOS",
-      title: "Sua biblioteca acompanha você",
-      body: "Backlog, favoritos, progresso e anotações são da sua conta, não do clube. A biblioteca é privada por padrão; você pode escolher compartilhá-la com colegas dos seus clubes nas preferências.",
+      body: "Participe de quantos clubes quiser. Cada um tem seus membros, convites, encontros, conversa, votação e o jogo da vez.",
       highlights: [
-        "Votar não adiciona um jogo ao backlog.",
-        "Sair de um clube não apaga seus jogos.",
-        "Meus Jogos funciona mesmo sem participar de um clube.",
+        "Sair de um clube não apaga nada do seu diário.",
+        "O que acontece no clube fica entre os membros.",
       ],
     },
     {
-      eyebrow: "SEU CLUBE",
-      title: "Ciclos e configurações próprios",
-      body: "Administradores escolhem a duração e o fuso dos próximos ciclos, ajustam o limite de indicações dentro do plano e gerenciam convites e membros. Ações administrativas ficam registradas.",
+      eyebrow: "DIÁRIO",
+      title: "Tudo o que você joga, num lugar só",
+      body: "Backlog, jogando, finalizados, favoritos, notas e anotações são da sua conta, não do clube. Cada registro tem a própria privacidade: público, só seguidores ou só você.",
     },
     {
-      eyebrow: "CATÁLOGO PRÓPRIO",
-      title: "Pesquisado, revisado e em evolução",
-      body: "O catálogo está sendo construído com pesquisa e revisão independentes. Alguns jogos ainda não têm capa, duração ou nota; campos desconhecidos não são inventados. Jogos da lista aprovada podem receber prioridade quando solicitados.",
+      eyebrow: "PERFIL",
+      title: "Um perfil para mostrar",
+      body: "Monte a vitrine com as capas que quiser, escolha seus favoritos e siga outras pessoas. Use \"Ver como os outros veem\" para conferir o que aparece para cada público.",
     },
     {
-      eyebrow: "PRESENTES PARA O GRUPO",
-      title: "Temas e premium pertencem ao clube",
-      body: "A Loja de temas oferece a proposta de temas por R$ 3 para o clube inteiro. O premium amplia os limites durante o período adquirido. As compras reais continuam desativadas até a homologação e configuração comercial.",
+      eyebrow: "EXPLORAR",
+      title: "Catálogo próprio",
+      body: "Milhares de jogos com capa, sinopse e plataformas. Não achou um jogo? Peça pelo Explorar, ou crie um jogo só do seu clube direto na votação.",
     },
   ],
 };
