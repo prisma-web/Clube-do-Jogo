@@ -65,8 +65,8 @@ function AnimatedPoints({ value }: { value: number }) {
 
 /**
  * "Não" / "Neutro" / "Jogaria" de um jogo: cada botão mostra quantas pessoas escolheram e fica
- * marcado (cor + peso + `aria-pressed`) quando é a minha escolha. Tocar de novo desfaz. "Neutro"
- * vale zero pontos e não tem cor própria.
+ * marcado (tom + peso + `aria-pressed`) quando é a minha escolha. Tocar de novo desfaz. "Neutro"
+ * vale zero pontos; marcado, fica no cinza do sistema (`tone-neutral`), como as outras no seu tom.
  */
 function PreferenceButtons({
   value,
@@ -102,11 +102,7 @@ function PreferenceButtons({
             className={cn(
               "flex h-10 min-w-0 items-center justify-center gap-1 rounded-button px-2 text-subhead transition-colors duration-150 press:scale-[0.97] coarse:h-11",
               option.tone,
-              active
-                ? option.tone
-                  ? "tone-soft tone-text font-semibold"
-                  : "bg-fill text-label font-semibold"
-                : "bg-fill-3 text-label-2 hover:bg-fill-2 hover:text-label",
+              active ? "tone-soft tone-text font-semibold" : "bg-fill-3 text-label-2 hover:bg-fill-2 hover:text-label",
               blocked && "opacity-40",
               disabled && "pointer-events-none",
             )}

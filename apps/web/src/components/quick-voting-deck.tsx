@@ -348,7 +348,12 @@ export function QuickVotingDeck() {
             tone="tone-negative"
             onClick={() => choose("would_not_play")}
           />
-          <VoteButton label="Neutro" icon={<Minus aria-hidden className="size-5" />} onClick={() => choose("neutral")} />
+          <VoteButton
+            label="Neutro"
+            icon={<Minus aria-hidden className="size-5" />}
+            tone="tone-neutral"
+            onClick={() => choose("neutral")}
+          />
           <VoteButton
             label="Jogaria"
             icon={<ThumbsUp aria-hidden className="size-5" />}
@@ -382,7 +387,7 @@ function VoteButton({
 }: {
   label: string;
   icon: React.ReactNode;
-  tone?: string;
+  tone: string;
   disabled?: boolean;
   onClick(): void;
 }) {
@@ -393,7 +398,8 @@ function VoteButton({
       disabled={disabled}
       className={cn(
         "flex h-14 flex-col items-center justify-center gap-0.5 rounded-card text-footnote font-medium transition-colors press:scale-[0.96] disabled:pointer-events-none disabled:opacity-40",
-        tone ? `${tone} tone-soft tone-text` : "bg-fill-3 text-label-2 hover:bg-fill-2",
+        tone,
+        "tone-soft tone-text",
       )}
     >
       {icon}

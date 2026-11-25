@@ -12,6 +12,8 @@
 .tone-warning { --tone: var(--orange); }
 .tone-info { --tone: var(--blue); }
 .tone-accent { --tone: var(--accent); }
+/* Neutro (voto): o cinza do sistema. A mesma linguagem das outras respostas, sem cor própria. */
+.tone-neutral { --tone: var(--gray); }
 .tone-text {
   color: light-dark(
     color-mix(in srgb, var(--tone) 26%, var(--label)),
