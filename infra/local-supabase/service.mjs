@@ -32,7 +32,9 @@ function run(args) {
 await run([
   "start",
   "--exclude",
-  "studio,imgproxy,storage-api,edge-runtime,logflare,vector,supavisor,postgres-meta",
+  // storage-api stays: its S3 endpoint (/storage/v1/s3) stands in for the R2 media bucket
+  // (docs/media-r2.md).
+  "studio,imgproxy,edge-runtime,logflare,vector,supavisor,postgres-meta",
 ]);
 // Bring the schema to the current migrations, make sure the review account exists and fill
 // the review clubs (accounts, cycles, votes, comments, libraries; see seed-review-data.mjs).

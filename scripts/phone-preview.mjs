@@ -46,11 +46,22 @@ async function previewEnvironment() {
   // Local keys from `supabase status` (never an app .env, which may point at production).
   const { localEnvironment } = await import(resolve(root, "infra/local-supabase/environment.mjs"));
   const host = tailnetHost();
+  // Picture uploads (MEDIA_*) when the local Storage runs: files in its bucket, served to the
+  // phone through the Supabase address on the tailnet. Without it, avatars stay links.
+  let media = {};
+  const storage = await fetch("http://127.0.0.1:54381/storage/v1/status", { signal: AbortSignal.timeout(3000) }).catch(() => null);
+  if (storage?.ok) {
+    const { ensureLocalBucket, localMediaEnv } = await import(resolve(root, "infra/media/local-storage.mjs"));
+    media = localMediaEnv("clubedojogo-public", { publicBase: `https://${host}:${supabaseHttpsPort}` });
+    await ensureLocalBucket(media.MEDIA_PUBLIC_BUCKET);
+  }
   return {
     host,
+    media: Boolean(media.MEDIA_PUBLIC_BUCKET),
     env: {
       ...process.env,
       ...localEnvironment(),
+      ...media,
       NODE_ENV: "production",
       LOCAL_PREVIEW_BUILD: "1",
       NEXT_PUBLIC_LOCAL_PREVIEW_BUILD: "1",
@@ -136,7 +147,7 @@ async function start() {
   if (!existsSync(resolve(web, distDir, "BUILD_ID")))
     throw new Error("Sem build da prévia: rode `node scripts/phone-preview.mjs build`.");
   await stop();
-  const { env, host } = await previewEnvironment();
+  const { env, host, media } = await previewEnvironment();
   mkdirSync(state, { recursive: true });
   const log = openSync(logFile, "a");
   const child = spawn(
@@ -154,6 +165,7 @@ async function start() {
       const response = await fetch(`http://127.0.0.1:${port}/api/health?ready=1`, { signal: AbortSignal.timeout(5000) });
       if (response.ok) {
         console.log(`Prévia no ar: https://${host}:${webHttpsPort} (pid ${child.pid}, log ${logFile}).`);
+        if (!media) console.log("Envio de fotos desligado: o Storage local não está rodando (docs/local-phone-preview.md).");
         return;
       }
     } catch {
