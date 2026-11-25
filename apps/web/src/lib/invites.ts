@@ -12,7 +12,6 @@ import { formatRemaining } from "./when";
 
 export type { ClubInviteListItem, ClubInvitePreview, CreatedClubInvite, RedeemedClubInvite };
 
-/** Cache key of the active invites of the current club. */
 export const INVITES_KEY = "club-invites";
 
 export function listInvites(supabase: DataSupabaseClient, clubId: string) {
@@ -51,7 +50,6 @@ export function revokeInvite(supabase: DataSupabaseClient, inviteId: string) {
   );
 }
 
-/** Null when the link or code does not exist. */
 export function previewInvite(supabase: DataSupabaseClient, tokenOrCode: string) {
   return callRpc<ClubInvitePreview | null>(
     supabase,
@@ -61,7 +59,6 @@ export function previewInvite(supabase: DataSupabaseClient, tokenOrCode: string)
   );
 }
 
-/** Joins the club of an invite. Throws with a clear text when the invite does not exist. */
 export async function redeemInvite(supabase: DataSupabaseClient, tokenOrCode: string) {
   const joined = await callRpc<RedeemedClubInvite | null>(
     supabase,
@@ -77,14 +74,12 @@ export function inviteUrl(path: string) {
   return `${window.location.origin}${path}`;
 }
 
-/** "Expira em 3 dias" · "Não expira" · "Expirado". */
 export function inviteExpiryText(expiresAt: string | null, now = new Date()) {
   if (!expiresAt) return "Não expira";
   const left = formatRemaining(expiresAt, now);
   return left ? `Expira em ${left}` : "Expirado";
 }
 
-/** "3 de 10 usos" · "12 usos" (unlimited) · "Nenhum uso". */
 export function inviteUsesText(uses: number, maxUses: number | null) {
   if (maxUses !== null) return `${uses} de ${maxUses} ${maxUses === 1 ? "uso" : "usos"}`;
   if (!uses) return "Nenhum uso · ilimitado";
@@ -95,7 +90,6 @@ export function expiryOptionLabel(seconds: number | null) {
   return INVITE_EXPIRY_OPTIONS.find((option) => option.seconds === seconds)?.label || "";
 }
 
-/** Copies text; false when the browser refused (no permission, insecure context). */
 export async function copyText(text: string) {
   try {
     await navigator.clipboard.writeText(text);
@@ -122,10 +116,6 @@ export function canShare() {
   return typeof navigator !== "undefined" && typeof navigator.share === "function";
 }
 
-/**
- * Opens the system share sheet. "shared" when it was sent, "cancelled" when the person closed the
- * sheet, "unsupported" when the browser has no Web Share API (the caller then copies the link).
- */
 export async function shareInvite(invite: { url: string; clubName: string; code?: string | null }) {
   if (!canShare()) return "unsupported" as const;
   const text = invite.code

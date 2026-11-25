@@ -1,11 +1,3 @@
-// Pure model of "Pedidos dos clubes": the club custom games the catalog does not have yet
-// (docs/custom-games.md). Imported by the studio page and by `node --test`.
-//
-// Input: club-requests.json, written by `npm run custom-games:export` from the app database
-// (custom_game_suggestions(), one row per normalized title across clubs). Each request is matched
-// against the local catalog (published records) and the priority index (known titles not collected
-// yet) by normalized title or alias: the first is a merge candidate, the second a collection target.
-
 export type ClubRequest = {
   titleKey: string;
   title: string;
@@ -27,13 +19,10 @@ export type RequestMatch = {
   id: string;
   title: string;
   releaseYear: number | null;
-  /** exact: same normalized title or alias; partial: one contains the other. */
   kind: "exact" | "partial";
-  /** catalog: a published record (merge candidate); index: known but not collected yet. */
   source: "catalog" | "index";
 };
 
-/** Lower case, no accents, letters and digits only, single spaces (domain/search.ts normalizeSearch). */
 export function normalizeTitle(value: string) {
   return value
     .normalize("NFD")
@@ -47,7 +36,6 @@ const num = (value: unknown) => (typeof value === "number" && Number.isFinite(va
 const str = (value: unknown) => (typeof value === "string" ? value : "");
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** Reads the export (snake_case rows from SQL); drops malformed rows instead of failing the page. */
 export function parseClubRequests(value: unknown): ClubRequestsFile {
   const root = value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
   const rows = Array.isArray(root.requests) ? root.requests : [];
@@ -78,11 +66,6 @@ export function parseClubRequests(value: unknown): ClubRequestsFile {
   return { exportedAt: str(root.exported_at) || null, requests };
 }
 
-/**
- * Catalog records that may be the requested game, best first: exact title/alias matches, then
- * containment (at least 4 characters, so "Ys" does not match everything); the same release year
- * ranks a candidate higher. Published records come before index-only ones.
- */
 export function matchRequest(
   request: Pick<ClubRequest, "title" | "releaseYear">,
   catalog: readonly CatalogIdentity[],
@@ -112,7 +95,6 @@ export function matchRequest(
     .map(({ id, title, releaseYear, kind, source }) => ({ id, title, releaseYear, kind, source }));
 }
 
-/** The command that replaces the club's custom game with the catalog record (dry run first). */
 export function mergeCommand(customGameId: string, catalogId: string) {
   return `npm run custom-games:merge -- --custom ${customGameId} --official ${catalogId}`;
 }

@@ -11,7 +11,6 @@ const THEMES = [
   "cosmic-campfire",
 ];
 
-// Twelve axe passes (six themes, phone and desktop widths): run it with `--grep @slow` or the whole suite.
 test("every theme fits the phone and desktop widths and passes axe (WCAG 2.1 AA) @slow", async ({
   page,
 }, testInfo) => {

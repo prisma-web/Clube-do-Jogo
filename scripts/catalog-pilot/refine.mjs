@@ -1,5 +1,3 @@
-// Explicit editorial exceptions found in this 20-game experiment, not generic automation.
-// Preserves original data; only writes new media and refinements.json.
 import { readFile, writeFile, access } from "node:fs/promises";
 import { resolve } from "node:path";
 import sharp from "sharp";
@@ -40,7 +38,6 @@ async function get(url) {
   return { bytes: Buffer.concat(parts), url: r.url };
 }
 const g = base.games.find((g) => g.qid === "Q17185964");
-// P12418 has both Wii U and Switch IDs. Explicitly select the confirmed Switch page.
 const page = await get(
   "https://www.nintendo.com/en-gb/Games/Nintendo-Switch-games/The-Legend-of-Zelda-Breath-of-the-Wild-1173609.html",
 );
@@ -113,8 +110,6 @@ if (ranked.length) {
   patch.trailerMode = "assisted-source";
 }
 data.games[g.qid] = patch;
-// The short Steam description advertises an update, not the game. Keep an exact
-// excerpt from about_the_game, selecting its narrative paragraph without paraphrase.
 const steam = JSON.parse(
   (
     await get(

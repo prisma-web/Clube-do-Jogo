@@ -1,44 +1,5 @@
--- Public profiles (product decision, 24 Nov 2026): a profile is the person's own entity, the same
--- for everyone and independent of clubs (like a Discord profile; clubs are like private servers).
--- Anyone, signed in or not, may see a person's profile: name, avatar, bio, the showcase (profile
--- highlights and backdrop) and the numbers of what that reader may see. Diary entries and lists keep
--- their own visibility (public: anyone, signed in or not; followers; private). The library setting
--- (account_preferences.library_visibility) keeps gating the library only. Club data stays members-
--- only, and nothing here tells which clubs a person is in.
---
--- WHAT BECOMES VISIBLE IN PRODUCTION (existing data):
---   * profiles: id, name, avatar_url, avatar_crop, bio, created_at of every account, to anyone who
---     knows the account id (public_profile), signed in or not. Before: only to club co-members. The
---     table itself is NOT opened (no anonymous or broader table policy), so the accounts cannot be
---     listed; e-mail and roles stay private.
---   * games: catalog rows (custom_club_id IS NULL) readable without signing in, catalog columns only
---     (not winner_month, which belongs to the legacy club). Club custom games stay members-only.
---   * favorite_games: rows with a position (highlights) or chosen for the backdrop. Positions and
---     the backdrop are phase 2/4 data (not in production yet), so no existing production favorite
---     becomes visible: plain favorites keep the library rule.
---   * game_logs, game_lists, game_list_items, user_follows, profiles.backdrop_*: phase 2/4 tables
---     and columns, not in production yet. Public logs and lists (and the items of public lists)
---     become readable without signing in; follower and following lists are public.
---   * Unchanged: backlogs, game_progress, completed_games, user_platforms, game_statuses (library),
---     every club table, user_roles, account_preferences, e-mail.
---
--- Functions (all SECURITY INVOKER unless said):
---   can_view_profile(target)        now: the account exists (anyone; blocks still stop follows).
---   public_profile(target)          DEFINER: the public card and backdrop settings, or null.
---   profile_backdrop_game_ids(t)    DEFINER: the backdrop's game ids (for the favorites policy).
---   follow_counts, profile_follows  DEFINER, callable without signing in; profile_follows names
---                                   everyone (hidden is always 0, kept for the client's shape).
---   profile_stats(target)           callable without signing in; counts only what the reader reads
---                                   (RLS); a reader without a session never touches the library.
---   profile_preview_*(as_follower)  the visitor preview drops the club dimension: "anyone" (signed
---                                   out or not following) and "a follower", both outside your clubs
---                                   (no library, no club custom games). The two-argument versions
---                                   from 20261130030000 (never deployed) are dropped.
---
--- Additive and idempotent: policies and grants added, functions replaced; no data change.
 BEGIN;
 
--- ---------------------------------------------------------------- profile
 CREATE OR REPLACE FUNCTION public.can_view_profile(target_user uuid) RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
  SELECT target_user IS NOT NULL AND EXISTS (SELECT 1 FROM profiles p WHERE p.id = target_user);
@@ -58,19 +19,16 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
  SELECT coalesce((SELECT p.backdrop_game_ids FROM profiles p WHERE p.id = owner_id), '{}'::uuid[]);
 $$;
 
--- ---------------------------------------------------------------- catalog games without a session
 GRANT SELECT (id, igdb_id, title, duration_hours, average_rating, release_year, image_url, description, created_at,
   screenshot_urls, trailer_url, genres, platforms, platform_ids, custom_club_id) ON public.games TO anon;
 DROP POLICY IF EXISTS games_read_catalog_anon ON public.games;
 CREATE POLICY games_read_catalog_anon ON public.games FOR SELECT TO anon USING (custom_club_id IS NULL);
 
--- ---------------------------------------------------------------- the showcase follows the profile
 DROP POLICY IF EXISTS favorites_read_profile ON public.favorite_games;
 CREATE POLICY favorites_read_profile ON public.favorite_games FOR SELECT TO anon, authenticated USING (
   position IS NOT NULL OR game_id = ANY (public.profile_backdrop_game_ids(user_id)));
 GRANT SELECT ON public.favorite_games TO anon;
 
--- ---------------------------------------------------------------- public diary rows without a session
 DROP POLICY IF EXISTS logs_read_anon ON public.game_logs;
 CREATE POLICY logs_read_anon ON public.game_logs FOR SELECT TO anon USING (visibility = 'public');
 GRANT SELECT ON public.game_logs TO anon;
@@ -82,8 +40,6 @@ CREATE POLICY list_items_read_anon ON public.game_list_items FOR SELECT TO anon
   USING (EXISTS (SELECT 1 FROM public.game_lists l WHERE l.id = game_list_items.list_id));
 GRANT SELECT ON public.game_list_items TO anon;
 
--- A row about a game the reader cannot see (a club custom game) is hidden, as custom_game_scope
--- does for signed-in readers.
 DO $$
 DECLARE t text;
 BEGIN
@@ -94,7 +50,6 @@ BEGIN
  END LOOP;
 END $$;
 
--- ---------------------------------------------------------------- follows and numbers
 CREATE OR REPLACE FUNCTION public.follow_counts(target_user uuid) RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
  SELECT CASE WHEN can_view_profile(target_user) THEN jsonb_build_object(
@@ -108,8 +63,6 @@ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public AS $$
 DECLARE me uuid := auth.uid(); size integer := greatest(1, least(coalesce(max_results, 200), 1000)); mine uuid[]; result jsonb;
 BEGIN
  IF direction NOT IN ('followers', 'following') THEN RAISE EXCEPTION 'Invalid direction' USING ERRCODE = '22023'; END IF;
- -- Signed out is allowed; a signed-in session must still be assured (session_assured is not
- -- granted to anon, so it is only evaluated with a session).
  IF me IS NOT NULL THEN
   IF NOT session_assured() THEN RAISE EXCEPTION 'Authentication required' USING ERRCODE = '42501'; END IF;
  END IF;
@@ -131,16 +84,11 @@ BEGIN
  RETURN result;
 END $$;
 
--- Over what the reader may read of target_user (RLS): the owner everything, a follower public +
--- followers, anyone else (signed in or not) public only; the library (statuses) only for readers
--- who may see it, never without a session.
 CREATE OR REPLACE FUNCTION public.profile_stats(target_user uuid) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path = public AS $$
 DECLARE me uuid := auth.uid(); follows jsonb := follow_counts(target_user);
  this_year date := date_trunc('year', (now() AT TIME ZONE 'UTC'))::date; result jsonb; statuses uuid[] := '{}'::uuid[];
 BEGIN
- -- Signed out is allowed; a signed-in session must still be assured (session_assured is not
- -- granted to anon, so it is only evaluated with a session).
  IF me IS NOT NULL THEN
   IF NOT session_assured() THEN RAISE EXCEPTION 'Authentication required' USING ERRCODE = '42501'; END IF;
  END IF;
@@ -168,13 +116,10 @@ BEGIN
  RETURN result;
 END $$;
 
--- ---------------------------------------------------------------- the visitor preview, without clubs
 DROP FUNCTION IF EXISTS public.profile_preview_stats(boolean, boolean);
 DROP FUNCTION IF EXISTS public.profile_preview_access(boolean, boolean);
--- (Only ever existed on development databases.)
 DROP FUNCTION IF EXISTS public.profile_preview_favorites(boolean, boolean);
 
--- A visitor always finds the profile now; the library is club-only, so no imagined visitor reads it.
 CREATE OR REPLACE FUNCTION public.profile_preview_access(as_follower boolean DEFAULT false) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path = public AS $$
 BEGIN
@@ -182,7 +127,6 @@ BEGIN
  RETURN jsonb_build_object('profile', true, 'library', false);
 END $$;
 
--- The imagined visitor is outside your clubs: rows about a club custom game are club data.
 CREATE OR REPLACE FUNCTION public.is_catalog_game(target_game uuid) RETURNS boolean
 LANGUAGE sql STABLE SECURITY INVOKER SET search_path = public AS $$
  SELECT EXISTS (SELECT 1 FROM games g WHERE g.id = target_game AND g.custom_club_id IS NULL);
@@ -226,7 +170,6 @@ BEGIN
  RETURN result;
 END $$;
 
--- ---------------------------------------------------------------- grants
 DO $$
 DECLARE f text;
 BEGIN

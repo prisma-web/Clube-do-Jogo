@@ -1,20 +1,4 @@
 #!/usr/bin/env node
-// Publishes the CGDB's media (covers, edition covers, screenshots) to the public media bucket
-// (Cloudflare R2), content-addressed and idempotent:
-//   catalog/covers/<sha256>.webp       game covers and edition covers
-//   catalog/screenshots/<sha256>.webp  screenshots
-// served at CATALOG_MEDIA_PUBLIC_URL (default MEDIA_PUBLIC_URL + "/catalog") with a year-long
-// immutable cache. Every object is HEADed first and only missing ones are uploaded; nothing is
-// ever overwritten or deleted. It also writes <dir>/media-publish/manifest.json: game id → keys,
-// the table a release uses to rewrite /api/local-catalog/... URLs (docs/architecture-options.md §5).
-//
-//   node scripts/catalog-mvp/publish-media.mjs             dry run: hashes, HEADs, reports
-//   node scripts/catalog-mvp/publish-media.mjs --execute   uploads what is missing
-// Options: --dir <catalog dir> (default .local/catalog-mvp), --concurrency <n> (default 8),
-//          --limit <games> (first n games, for trials), --local (the local Supabase Storage bucket
-//          "clubedojogo-public" instead of MEDIA_*; local stack only).
-// Bucket: MEDIA_S3_ENDPOINT, MEDIA_S3_REGION, MEDIA_S3_ACCESS_KEY_ID, MEDIA_S3_SECRET_ACCESS_KEY,
-// MEDIA_PUBLIC_BUCKET, MEDIA_PUBLIC_URL from the environment (never from a .env file).
 import { createHash } from "node:crypto";
 import { mkdir, readFile, rename, stat, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
@@ -34,7 +18,7 @@ const { values: args } = parseArgs({
   },
 });
 const concurrency = Math.max(1, Math.min(32, Number(args.concurrency) || 8));
-const MAX_FILE_BYTES = 2_000_000; // the local catalog route's own cap per image
+const MAX_FILE_BYTES = 2_000_000;
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const sha = /^[0-9a-f]{64}$/i;
 
@@ -51,7 +35,6 @@ if (catalogBase !== `${config.publicUrl}/${CATALOG_MEDIA_PREFIX}`)
   throw new Error(`CATALOG_MEDIA_PUBLIC_URL deve ser ${config.publicUrl}/${CATALOG_MEDIA_PREFIX} (ou ficar vazio) para usar este bucket.`);
 const client = createMediaS3Client(config, { timeoutMs: 60_000 });
 
-/** The local files a game's record points at: its cover, edition covers and screenshots. */
 function mediaFiles(game) {
   if (!uuid.test(game.id || "")) return [];
   const files = [];
@@ -133,7 +116,6 @@ await Promise.all(
 );
 
 const mb = (bytes) => `${(bytes / 1_048_576).toFixed(1)} MB`;
-// Covers shared by several games (or repeated screenshots) count once in the bucket.
 const uniqueKeys = new Set(Object.values(manifest).flatMap((entry) => [entry.cover, ...Object.values(entry.editions || {}), ...Object.values(entry.screenshots || {})].filter(Boolean)));
 console.log(JSON.stringify({
   mode: args.execute ? "execute" : "dry-run",
@@ -148,7 +130,6 @@ console.log(JSON.stringify({
 }, null, 2));
 console.log(`${args.execute ? "Enviados" : "A enviar"}: ${args.execute ? report.uploaded : report.wouldUpload} arquivos (${mb(args.execute ? report.uploadedBytes : report.wouldUploadBytes)}); já no bucket: ${report.present} (${mb(report.presentBytes)}); total ${report.files} arquivos, ${mb(report.bytes)}.`);
 
-// Only uploaded keys are worth recording; a partial run (--limit) adds to the previous manifest.
 if (args.execute && !report.failed) {
   const out = resolve(args.dir, "media-publish", "manifest.json");
   let previous = {};
@@ -156,7 +137,6 @@ if (args.execute && !report.failed) {
     const saved = JSON.parse(await readFile(out, "utf8"));
     if (saved.publicBase === catalogBase && saved.bucket === config.bucket) previous = saved.games || {};
   } catch {
-    /* first run */
   }
   await mkdir(dirname(out), { recursive: true });
   await writeFile(`${out}.tmp`, JSON.stringify({ publicBase: catalogBase, bucket: config.bucket, generatedAt: new Date().toISOString(), games: { ...previous, ...manifest } }));

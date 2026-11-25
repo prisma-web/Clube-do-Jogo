@@ -345,11 +345,6 @@ export async function unlinkNativePushInstallation(
   return Boolean(data);
 }
 
-/**
- * Queues one Expo delivery per active installation of `userIds`. Callers pass an
- * explicit recipient list (the club's eligible members): there is no
- * "everyone" form, so a club event can never reach users outside the club.
- */
 export async function enqueueNativePushNotification(
   admin: DataSupabaseClient,
   eventKey: string,

@@ -1,28 +1,3 @@
-// Bilingual synopses: one entry per language (pt-BR and en), stored side by side on each game
-// as `game.synopses`, each with its own provenance and review status. Nothing here does I/O.
-//
-//   game.synopses = {
-//     schema: 1,
-//     original: "en" | "pt-BR",          // language of the text the collector took from a source
-//     languages: { "pt-BR"?: Entry, en?: Entry },
-//   }
-//   Entry = {
-//     text, language, kind: "verbatim_extract" | "original_rewrite",
-//     status: "draft" | "approved" | "rejected",
-//     approvedBy?: "collector" | "studio" | "cli",   // collector = accepted by the collection policy, not by a person
-//     source: { url, license, attribution, history, method },   // where the text (or, for a rewrite, its facts) came from
-//     basedOn?: { language, textSha256 },                         // rewrite: the reference text it was written from
-//     llm?: { provider, model, effort, runId, generatedAt, confidence, notes, words, trigramOverlap, flags },
-//     detection?: { method, result, confidence },                 // how the language of a collected text was decided
-//     edited?: true, review?: { by, at, note }, createdAt, updatedAt,
-//   }
-//
-// Display rule (the app and the derived `description` field):
-//   1. pt-BR entry with status "approved" and non-empty text  -> pt-BR
-//   2. otherwise the original-language entry, unless it was rejected
-//   3. otherwise no synopsis ("").
-// A pt-BR draft is never shown; an English rewrite is never shown (the original always wins over it).
-// `game.description` is kept equal to the displayed text so every older reader keeps working.
 import { createHash } from "node:crypto";
 
 export const SYNOPSES_SCHEMA = 1;
@@ -34,12 +9,10 @@ export const sha256 = (text) => createHash("sha256").update(String(text ?? "")).
 const nonEmpty = (text) => typeof text === "string" && text.trim().length > 0;
 const plain = (value) => value && typeof value === "object" && !Array.isArray(value);
 
-// Same word lists and thresholds as the studio's synopsisLanguage (studio-model.ts).
 const ptWords = new Set(
   "de que não nao uma um para com os dos das da do em no na nos nas ao aos é seu sua seus suas jogo jogos jogador jogadores você voce pelo pela sobre mais como entre também tambem onde cada mundo".split(" "));
 const enWords = new Set(
   "the and of to is with an game games player players you your its this that for from by was are which their into features world".split(" "));
-/** Stop-word heuristic: "pt" | "en" | "other" | "none". */
 export function heuristicLanguage(text) {
   if (!nonEmpty(text)) return "none";
   let pt = 0, en = 0;
@@ -53,24 +26,19 @@ export function heuristicLanguage(text) {
 }
 const STOP_PT = /\b(o|a|os|as|um|uma|de|do|da|dos|das|em|no|na|nos|nas|que|com|para|por|se|seu|sua|é|são|jogo|jogador)\b/g;
 const STOP_EN = /\b(the|a|an|of|in|on|and|to|is|are|with|for|by|his|her|their|game|player|players)\b/g;
-/** Binary tie-breaker used by the pilot (pilot.mjs looksPortuguese). */
 export const looksPortuguese = (text) => {
   const t = ` ${String(text || "").toLowerCase()} `;
   return (t.match(STOP_PT) || []).length > (t.match(STOP_EN) || []).length;
 };
-/** Language of a collected text. "other" results fall back to diacritics + the binary test, with low confidence. */
 export function detectLanguage(text) {
   const result = heuristicLanguage(text);
   if (result === "none") return null;
   if (result === "pt") return { language: "pt-BR", detection: { method: DETECTION_METHOD, result, confidence: "medium" } };
   if (result === "en") return { language: "en", detection: { method: DETECTION_METHOD, result, confidence: "medium" } };
-  // Short taglines carry few stop words. Only strong Portuguese cues count: anything else is
-  // recorded as "en" so the generator still writes a pt-BR text for it (French, Finnish, ...).
   const portuguese = /[ãõ]/i.test(text) || looksPortuguese(text);
   return { language: portuguese ? "pt-BR" : "en", detection: { method: DETECTION_METHOD, result, confidence: "low" } };
 }
 
-/** Share of the candidate's word trigrams that also occur in the source (0 = fully original). */
 export function trigramOverlap(candidate, source) {
   const grams = (text) => {
     const words = String(text || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").match(/[a-z0-9]+/g) || [];
@@ -91,7 +59,6 @@ const entryOf = (game, language) => {
 export const synopsisEntry = entryOf;
 export const originalLanguage = (game) => LANGUAGES.includes(game?.synopses?.original) ? game.synopses.original : null;
 
-/** What the app shows: { language, text, reason }. Legacy games without `synopses` show `description`. */
 export function displaySynopsis(game) {
   if (!plain(game?.synopses) || !plain(game.synopses.languages))
     return { language: null, text: typeof game?.description === "string" ? game.description : "", reason: "legacy" };
@@ -103,14 +70,12 @@ export function displaySynopsis(game) {
   return { language: null, text: "", reason: "none" };
 }
 
-/** Text the Refino LLM fingerprint covers: the collected original, so approving a pt-BR text never stales a review. */
 export function sourceSynopsisText(game) {
   const original = originalLanguage(game), entry = original && entryOf(game, original);
   if (!entry) return game?.description || "";
   return entry.status === "rejected" ? "" : entry.text || "";
 }
 
-/** Keeps the derived `description` equal to the displayed text. Returns true when it changed. */
 export function syncDescription(game) {
   const { text } = displaySynopsis(game);
   if ((game.description || "") === text) return false;
@@ -126,11 +91,8 @@ function sourceFromProvenance(provenance = {}) {
   return source;
 }
 
-// The 08/09 seed texts were written in pt-BR by the track A research prompt (Codex CLI, gpt-5.6-luna/high)
-// and published after its adversarial review (docs/catalog-pilot.md): rewrites, not source extracts.
 const TRACK_A_SEED = /^Texto do catálogo inicial revisado/;
 
-/** Entry for the text the catalog already shows, accepted by the collection policy. */
 export function collectedEntry(text, provenance, at) {
   const detected = detectLanguage(text);
   if (!detected) return null;
@@ -143,7 +105,6 @@ export function collectedEntry(text, provenance, at) {
   return entry;
 }
 
-/** Idempotent migration of a legacy game: `description` becomes the original-language entry. */
 export function migrateGame(game, at = new Date().toISOString()) {
   if (plain(game.synopses)) return false;
   if (!nonEmpty(game.description)) return false;
@@ -152,7 +113,6 @@ export function migrateGame(game, at = new Date().toISOString()) {
   return true;
 }
 
-/** The collector found a source text: it becomes (or replaces) the original. Returns the replaced entry, if any. */
 export function setCollectedSynopsis(game, text, provenance, at = new Date().toISOString()) {
   game.provenance ||= {};
   game.provenance.synopsis = provenance;
@@ -162,7 +122,6 @@ export function setCollectedSynopsis(game, text, provenance, at = new Date().toI
   game.synopses ||= { schema: SYNOPSES_SCHEMA, original: entry.language, languages: {} };
   const previous = entryOf(game, entry.language), oldOriginal = originalLanguage(game);
   if (previous) (game.synopses.replaced ||= []).push({ ...previous, replacedAt: at });
-  // A rejected original in the other language must not block generating that language later.
   if (oldOriginal && oldOriginal !== entry.language && entryOf(game, oldOriginal)?.status === "rejected") {
     (game.synopses.replaced ||= []).push({ ...entryOf(game, oldOriginal), replacedAt: at });
     delete game.synopses.languages[oldOriginal];
@@ -173,13 +132,11 @@ export function setCollectedSynopsis(game, text, provenance, at = new Date().toI
   return previous;
 }
 
-/** Collector `--reject-synopsis`: the original is kept with status "rejected" (and in rejectedSynopses as before). */
 export function rejectCollectedSynopsis(game, reason, at = new Date().toISOString()) {
   migrateGame(game, at);
   const original = originalLanguage(game), entry = original && entryOf(game, original);
   if (entry) {
     Object.assign(entry, { status: "rejected", review: { by: "collector", at, note: reason }, updatedAt: at });
-    // Rewrites written from the rejected text inherit the problem (e.g. it described another game).
     const hash = sha256(entry.text);
     for (const language of LANGUAGES) {
       const rewrite = entryOf(game, language);
@@ -196,7 +153,6 @@ export class SynopsisActionError extends Error {
   constructor(code, status = 409) { super(code); this.code = code; this.status = status; }
 }
 
-/** Entry written by the generator. Never approved here. */
 export function generatedEntry({ text, language, reference, referenceLanguage, execution, item, at }) {
   const overlap = Number(trigramOverlap(text, reference.text).toFixed(3)), words = wordCount(text);
   const flags = [];
@@ -213,7 +169,6 @@ export function generatedEntry({ text, language, reference, referenceLanguage, e
     createdAt: at, updatedAt: at };
 }
 
-/** Reference for generating `target`: the approved original in the other language. */
 export function referenceFor(game, target) {
   const original = originalLanguage(game);
   if (!original || original === target) return null;
@@ -222,7 +177,6 @@ export function referenceFor(game, target) {
   return { language: original, text: entry.text, source: { ...entry.source } };
 }
 
-/** Whether `target` is missing and can be generated. Drafts and approved texts are never overwritten. */
 export function needsGeneration(game, target, { includeRejected = false } = {}) {
   if (!referenceFor(game, target)) return false;
   const existing = entryOf(game, target);
@@ -230,7 +184,6 @@ export function needsGeneration(game, target, { includeRejected = false } = {}) 
   return includeRejected && existing.status === "rejected" && existing.kind === "original_rewrite";
 }
 
-/** Writes a generated draft unless the reference changed or a text appeared meanwhile. Returns { ok, reason }. */
 export function applyGeneratedDraft(game, entry, { includeRejected = false } = {}) {
   const reference = referenceFor(game, entry.language);
   if (!reference) return { ok: false, reason: "no_reference" };
@@ -242,16 +195,11 @@ export function applyGeneratedDraft(game, entry, { includeRejected = false } = {
   return { ok: true, changedDisplay: syncDescription(game) };
 }
 
-/**
- * Studio/CLI review action on a generated text. action: approve | reject | edit (edit keeps it a draft).
- * `expected` is the entry's updatedAt the reviewer saw (optimistic concurrency). Returns the audit record.
- */
 export function reviewSynopsis(game, { language, action, text, note, expected, actor = "studio" }, at = new Date().toISOString()) {
   if (!LANGUAGES.includes(language)) throw new SynopsisActionError("invalid_language", 400);
   if (!["approve", "reject", "edit"].includes(action)) throw new SynopsisActionError("invalid_action", 400);
   const entry = entryOf(game, language);
   if (!entry) throw new SynopsisActionError("synopsis_not_found", 404);
-  // The original is what the collector shows; it is rejected with `build.mjs collect --reject-synopsis`.
   if (language === originalLanguage(game)) throw new SynopsisActionError("original_text_is_reviewed_by_the_collector");
   if (expected !== undefined && expected !== entry.updatedAt) throw new SynopsisActionError("synopsis_changed_meanwhile");
   const reference = referenceFor(game, language);
@@ -283,7 +231,6 @@ export function reviewSynopsis(game, { language, action, text, note, expected, a
     note: entry.review.note, displayChanged: changedDisplay, revision: game.revision };
 }
 
-/** Per-language coverage counts for the dashboard and `status`. */
 export function coverage(games) {
   const blank = () => ({ total: 0, collected: 0, approvedRewrite: 0, draft: 0, rejected: 0, missing: 0, flagged: 0 });
   const result = { games: games.length, withSynopsis: 0, legacy: 0, display: { "pt-BR": 0, en: 0, none: 0 },

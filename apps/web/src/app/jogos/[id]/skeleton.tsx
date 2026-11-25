@@ -1,9 +1,5 @@
 import { Skeleton } from "@/components/ui/skeleton";
 
-/**
- * A geometria da ficha (pano de fundo, capa ao lado do título, ações, resumo pessoal, sinopse), no celular e no
- * desktop (capa, ações e resumo numa coluna à esquerda), para o jogo chegar sem salto.
- */
 export function GameSkeleton() {
   return (
     <div aria-label="Carregando o jogo">

@@ -5,16 +5,9 @@ import { Maximize2, X } from 'lucide-react';
 
 type YouTubeState = 0 | 1 | 2 | 3 | 5;
 
-/** Without a message from the player this long after the frame loads, YouTube is not answering. */
 const SILENCE_MS = 6000;
-/** A frame that never even loads (blocked network) gives up after this. */
 const LOAD_LIMIT_MS = 15000;
 
-/**
- * The YouTube player (embed with the JS API). `onUnavailable` is called once when the player does
- * not answer (no message within ~6 s of loading, or no load at all) or reports an error (`onError`:
- * removed, private or not embeddable video), so the caller can leave the black stage.
- */
 export function FloatingTrailer({ src, title, onUnavailable }: { src: string; title: string; onUnavailable?: () => void }) {
   const anchorRef = useRef<HTMLDivElement>(null);
   const frameRef = useRef<HTMLIFrameElement>(null);
@@ -23,10 +16,8 @@ export function FloatingTrailer({ src, title, onUnavailable }: { src: string; ti
   const [playing, setPlaying] = useState(false);
   const [floating, setFloating] = useState(false);
   const [dismissed, setDismissed] = useState(false);
-  // O documento do iframe é branco até o player chegar: fica invisível (palco preto) até carregar.
   const [loaded, setLoaded] = useState(false);
   const answered = useRef(false);
-  // Shown once the player itself answers: a blocked or failed frame (a white error page) never shows.
   const [ready, setReady] = useState(false);
   const failRef = useRef(onUnavailable);
   useEffect(() => {

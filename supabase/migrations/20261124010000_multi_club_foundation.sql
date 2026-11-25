@@ -1,4 +1,3 @@
--- Incremental migration. Apply only after remote history/schema reconciliation and backup.
 BEGIN;
 CREATE TABLE IF NOT EXISTS public.clubs (
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), name text NOT NULL CHECK(length(name) BETWEEN 2 AND 80),
@@ -56,7 +55,6 @@ CREATE TABLE IF NOT EXISTS public.account_preferences (
  library_visibility text NOT NULL DEFAULT 'private' CHECK(library_visibility IN ('private','club_members')),
  use_club_theme boolean NOT NULL DEFAULT true, push_enabled boolean NOT NULL DEFAULT true
 );
--- Development default only; final free limit remains a product decision.
 CREATE TABLE IF NOT EXISTS public.platform_settings (
  singleton boolean PRIMARY KEY DEFAULT true CHECK(singleton), free_members integer NOT NULL DEFAULT 10 CHECK(free_members BETWEEN 5 AND 50)
 );
@@ -82,7 +80,6 @@ INSERT INTO public.club_settings(club_id) SELECT id FROM public.clubs ON CONFLIC
 INSERT INTO public.club_memberships(club_id,user_id,role)
  SELECT '00000000-0000-4000-8000-000000000001',p.id,CASE WHEN r.role='admin' THEN 'admin' ELSE 'member' END
  FROM public.profiles p LEFT JOIN public.user_roles r ON r.user_id=p.id ON CONFLICT DO NOTHING;
--- Assign one existing administrator deterministically; never grant ownership to a newly registered user.
 UPDATE public.club_memberships SET role='owner' WHERE club_id='00000000-0000-4000-8000-000000000001'
  AND user_id=(SELECT user_id FROM public.club_memberships WHERE club_id='00000000-0000-4000-8000-000000000001' AND role='admin' ORDER BY joined_at,user_id LIMIT 1)
  AND NOT EXISTS(SELECT 1 FROM public.club_memberships WHERE club_id='00000000-0000-4000-8000-000000000001' AND role='owner');
@@ -146,7 +143,6 @@ BEGIN
  RETURN NEW;
 END $$;
 CREATE TRIGGER enforce_club_vote BEFORE INSERT OR UPDATE ON public.votes FOR EACH ROW EXECUTE FUNCTION public.enforce_club_vote();
--- Replace permissive legacy policies on the affected tables, preserving their rows.
 DO $$ DECLARE p record; t text; BEGIN
  FOREACH t IN ARRAY ARRAY['votes','club_comments','comment_reactions','ranking_snapshots','club_cycle_events','cycle_progress_snapshots','cycle_note_snapshots','club_rewards'] LOOP
   FOR p IN SELECT policyname FROM pg_policies WHERE schemaname='public' AND tablename=t LOOP
@@ -188,7 +184,6 @@ CREATE POLICY preferences_own ON public.account_preferences FOR ALL TO authentic
 CREATE POLICY blocks_own ON public.user_blocks FOR ALL TO authenticated USING(user_id=auth.uid()) WITH CHECK(user_id=auth.uid());
 CREATE POLICY report_create ON public.club_reports FOR INSERT TO authenticated WITH CHECK(reporter_id=auth.uid() AND public.club_role(club_id) IS NOT NULL);
 CREATE POLICY report_read ON public.club_reports FOR SELECT TO authenticated USING(reporter_id=auth.uid() OR public.club_role(club_id) IN ('admin','owner'));
--- Emails remain available only to the account owner through auth; public profile reads use explicit columns.
 REVOKE SELECT ON public.profiles FROM authenticated;
 GRANT SELECT(id,name,avatar_url,bio,created_at) ON public.profiles TO authenticated;
 REVOKE INSERT,UPDATE,DELETE ON public.games FROM authenticated;

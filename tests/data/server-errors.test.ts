@@ -12,7 +12,6 @@ import {
   toDataError,
 } from '@clube-do-jogo/data';
 
-// PostgREST error bodies as the 20261126 migrations raise them (code, message, details, hint).
 const raised = (message: string, extra: { details?: string; hint?: string } = {}) => ({ code: 'P0001', message, details: extra.details ?? null, hint: extra.hint ?? null });
 const checkViolation = (table: string, constraint: string) => ({
   code: '23514',

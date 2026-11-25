@@ -10,7 +10,6 @@ import { reviewFingerprint } from "./review.mjs";
 
 const schema = { type: "object", additionalProperties: false, properties: { ok: { type: "boolean" } }, required: ["ok"] };
 const sse = (events) => new Response(new ReadableStream({ start(controller) {
-  // Split mid-frame to exercise buffering across chunks.
   const text = events.map((event) => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`).join("");
   const encoder = new TextEncoder();
   for (let i = 0; i < text.length; i += 37) controller.enqueue(encoder.encode(text.slice(i, i + 37)));
@@ -38,7 +37,6 @@ test("provider config resolves aliases and defaults; Codex is first-class", () =
   assert.equal(resolveModel("codex", undefined), "gpt-6-luna");
   assert.equal(resolveModel("auto", undefined), "gpt-6-luna");
   assert.equal(resolveModel("claude", "fable"), "claude-fable-5-2");
-  // A Claude name never reaches Codex: `codex` refuses it, `auto` keeps it for the fallback.
   assert.throws(() => resolveModel("codex", "sonnet"), /model_provider_mismatch/);
   assert.throws(() => resolveModel("claude", "gpt-6-luna"), /model_provider_mismatch/);
   assert.equal(resolveModel("auto", "sonnet"), "gpt-6-luna");
@@ -124,7 +122,6 @@ test("anthropic-api provider streams, resumes pause_turn and reports usage/cost 
     assert.equal(calls[0].init.headers["anthropic-version"], "2026-10-21");
     assert.equal(calls[0].body.messages[0].content[0].source.data, Buffer.from("fake-image").toString("base64"));
     assert.equal(calls[0].body.messages[0].content[0].source.media_type, "image/webp");
-    // Resume: same user turn plus the paused assistant turn, with the tool input rebuilt from deltas.
     assert.equal(calls[1].body.messages.length, 2);
     assert.deepEqual(calls[1].body.messages[1].content[0].input, { query: "Portal 2 trailer" });
     assert.equal(result.telemetry.requests, 2);

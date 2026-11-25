@@ -13,7 +13,6 @@ function icon(active: IconName, inactive: IconName) {
   };
 }
 
-/** Clube, Explorar, Diário, Atividade and Perfil, as on the web (docs/design-system.md › Shell e navegação). */
 export default function TabsLayout() {
   const colors = useThemeColors();
   const notifications = useNotifications();

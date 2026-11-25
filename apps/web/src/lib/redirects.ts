@@ -1,13 +1,5 @@
 const PROBE_ORIGIN = "https://clube.invalid";
 
-/**
- * Returns a same-site path that is safe to hand to `location.assign` or to append to the site
- * origin, or `fallback`.
- *
- * The normalised result is checked as well as the input: dot segments such as `/.//evil.com`,
- * `/..//evil.com` or `/%2e//evil.com` normalise to the pathname `//evil.com`, which a browser
- * resolves as a protocol-relative URL on another origin.
- */
 export function safeNext(
   value: string | null | undefined,
   fallback = "/clubes",
@@ -31,11 +23,6 @@ export function safeNext(
 
 const AUTH_RETURN_ROUTES = new Set(["/auth/callback", "/auth/confirm"]);
 
-/**
- * Resolves the destination carried by an e-mail link. Supabase templates pass `{{ .RedirectTo }}`,
- * an absolute URL that is usually our own `/auth/callback?next=…`, while app links pass a plain path.
- * Anything that is not on `siteUrl`, or that only points at the site root, yields `fallback`.
- */
 export function authRedirectTarget(
   value: string | null | undefined,
   siteUrl: string,
@@ -59,10 +46,6 @@ export function authRedirectTarget(
   return url.pathname === "/" ? fallback : path;
 }
 
-/**
- * Where a sign-in started from: the `next` parameter of `/entrar`, or the protected page the login
- * form was rendered on in place of its content.
- */
 export function loginReturnPath(
   location: Pick<Location, "pathname" | "search" | "hash">,
 ) {

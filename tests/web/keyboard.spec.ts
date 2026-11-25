@@ -1,8 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
 
-// Demo mode, a phone: the on-screen keyboard (docs/design-system.md › Celulares pequenos › Teclado na tela).
-// With `interactive-widget=resizes-content`, Android's keyboard shrinks the layout viewport: a smaller viewport is
-// what the page sees when it opens, so resizing the viewport stands in for it here.
 const WIDTH = 384;
 const HEIGHT = 832;
 const KEYBOARD = 330;
@@ -30,11 +27,9 @@ test('the tab bar steps aside while typing and comes back when the keyboard is p
   await expect(tabBar).toBeHidden();
   await expect.poll(() => page.evaluate(() => document.documentElement.style.getPropertyValue('--keyboard-shrink'))).toBe(`${KEYBOARD}px`);
 
-  // Android's Back hides the keyboard and keeps the focus.
   await keyboard(page, false);
   await expect(tabBar).toBeVisible();
   await expect(search).toBeFocused();
-  // Tapping the field again raises it.
   await keyboard(page, true);
   await expect(tabBar).toBeHidden();
 

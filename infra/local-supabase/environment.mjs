@@ -1,7 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
 export function localEnvironment() {
-  // Never load app .env here: it may point at production. Do not log this result.
   const status = JSON.parse(
     execFileSync(
       resolve("node_modules/.bin/supabase"),

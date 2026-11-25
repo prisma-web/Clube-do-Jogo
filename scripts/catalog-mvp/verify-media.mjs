@@ -1,4 +1,3 @@
-// Read-only product smoke: login and catalog projection only; no votes or backlog mutations.
 import assert from "node:assert/strict";
 import { readFile, mkdir, statfs, writeFile } from "node:fs/promises";
 import { chromium } from "playwright";
@@ -23,7 +22,6 @@ const page = await browser.newPage({ viewport: { width: 1365, height: 900 }, red
 page.setDefaultTimeout(60000);
 const errors = [], results = [];
 page.on("pageerror", error => errors.push(error.message));
-// This verifies local media; external players are outside this smoke and consume unnecessary resources.
 await page.route("**/*", route => {
   const url = new URL(route.request().url());
   return [base, "http://127.0.0.1:54381"].includes(url.origin) || !/^https?:$/.test(url.protocol)
@@ -61,7 +59,7 @@ try {
     await dialog.waitFor();
     await dialog.locator(".gallery-viewport img").evaluate(async image => { if (!image.complete) await image.decode(); });
     assert.ok(await dialog.locator(".gallery-viewport img").evaluate(image => image.naturalWidth > 0));
-    await page.waitForTimeout(500); // Existing motion overlays settle after image decode.
+    await page.waitForTimeout(500);
     await page.screenshot({ path: `${output}/media-${index === 0 ? "steam" : "retro"}-desktop.png` });
     await dialog.getByRole("button", { name: "Próxima imagem", exact: true }).click();
     await dialog.getByRole("button", { name: "Fechar galeria", exact: true }).click();

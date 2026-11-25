@@ -84,7 +84,6 @@ try {
         tag: job.event_key,
       });
       for (const sub of subscriptions) {
-        // Re-check membership immediately before delivery, not only when the job was queued.
         if (
           !(
             await db.query(

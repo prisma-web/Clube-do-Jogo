@@ -2,18 +2,11 @@
 
 import { useSyncExternalStore } from "react";
 
-/**
- * How Explorar shows the games: `grid` (cover cards, the default) or `list` (compact rows with a small cover). A
- * device preference, like the theme: kept in localStorage under one key (not per account), so a phone can stay on the
- * list while a desktop keeps the grid. Explorar only renders after the session is known (never from the server's
- * HTML), so the stored value is read before its first paint and the page never flashes from one view to the other.
- */
 export type ExploreView = "grid" | "list";
 
 const KEY = "clube-do-jogo:explorar-view";
 const EVENT = "clube-do-jogo:explorar-view-change";
 
-/** Used only when storage is blocked (private window): the choice lasts until the page reloads. */
 let memory: ExploreView | null = null;
 
 function read(): ExploreView {

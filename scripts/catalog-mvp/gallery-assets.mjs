@@ -10,7 +10,6 @@ export function similarFingerprint(a, b) {
   return left.reduce((sum, pixel, i) => sum + Math.abs(pixel - right[i]), 0) / left.length < 3;
 }
 
-// Encodes one image at a time. Existing accepted images and their order are retained.
 export async function acceptGallery(game, candidates, io) {
   game.screenshot_urls ||= [];
   game.provenance.gallery ||= [];
@@ -24,7 +23,6 @@ export async function acceptGallery(game, candidates, io) {
       const metadata = await decoder.metadata();
       if (!metadata.width || !metadata.height || metadata.width < 240 || metadata.height < 160)
         throw Error("Screenshot too small");
-      // Tiny grayscale samples catch the same screenshot at different sizes/encodings.
       const fingerprint = (await decoder.clone().rotate().resize(8, 4, { fit: "fill" }).removeAlpha().greyscale().raw().toBuffer()).toString("hex");
       const bytes = await decoder.rotate().resize({ width: 1280, height: 960, fit: "inside", withoutEnlargement: true }).webp({ quality: 80 }).toBuffer();
       const sha256 = digest(bytes);

@@ -24,7 +24,6 @@ export interface BubbleActions {
   onJump: (id: string) => void;
 }
 
-/** The body with the mentions the server kept drawn as highlights that lead to the profile; the rest is plain text. */
 function Body({ message, myId }: { message: ThreadMessage; myId: string }) {
   return (
     <>
@@ -48,11 +47,6 @@ function Body({ message, myId }: { message: ThreadMessage; myId: string }) {
   );
 }
 
-/**
- * One message. Messages of the same person in a row form a group: the name and time show on the first, the
- * avatar on the last. The "⋯" beside the bubble (on hover or keyboard focus; on touch, tapping the bubble)
- * opens the actions: quick reactions, reply, copy, edit and delete.
- */
 export const MessageBubble = memo(function MessageBubble({
   message,
   myId,
@@ -67,15 +61,12 @@ export const MessageBubble = memo(function MessageBubble({
 }: {
   message: ThreadMessage;
   myId: string;
-  /** First / last message of its group. */
   first: boolean;
   last: boolean;
-  /** False in a closed cycle: no reply, reaction, edit or delete. */
   canWrite: boolean;
   canDelete: boolean;
   menuOpen: boolean;
   highlighted: boolean;
-  /** Minute tick, so relative times stay current. */
   now: number;
   actions: BubbleActions;
 }) {
@@ -104,7 +95,6 @@ export const MessageBubble = memo(function MessageBubble({
         {!mine && (
           <span className="w-8 shrink-0">
             {last && (
-              // The group's name above already leads to the profile: the face is a second, quiet way in.
               <PersonAvatar person={message.author} decorative avatarClassName="size-8 text-[11px]" />
             )}
           </span>
@@ -116,7 +106,6 @@ export const MessageBubble = memo(function MessageBubble({
           )}
         >
           <div
-            // Touch: the bubble itself opens the actions (the "⋯" is for mouse and keyboard).
             onClick={() => {
               if (interactive && window.matchMedia("(pointer: coarse)").matches) actions.onMenuChange(message.id);
             }}
@@ -128,7 +117,6 @@ export const MessageBubble = memo(function MessageBubble({
             )}
           >
             {message.parent && !deleted && (
-              // A link to the quoted message in this page (content, so themes do not style it as a control).
               <a
                 href={`#message-${message.parent.id}`}
                 onClick={(event) => {
@@ -136,7 +124,6 @@ export const MessageBubble = memo(function MessageBubble({
                   event.stopPropagation();
                   actions.onJump(message.parent!.id);
                 }}
-                // The accent bar is a straight strip (as in WhatsApp), not a shadow that bends with the corners.
                 className="relative mb-1.5 block w-full min-w-0 overflow-hidden whitespace-normal rounded-[6px] bg-fill-4 py-1 pl-3 pr-2 text-left"
               >
                 <span aria-hidden className="absolute inset-y-0 left-0 w-[3px] bg-accent" />

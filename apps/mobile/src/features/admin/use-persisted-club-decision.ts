@@ -12,7 +12,6 @@ type StoredDecision = RecentDecision & { savedAt: number };
 
 const MAX_DECISION_AGE_MS = 24 * 60 * 60 * 1000;
 
-// Undo/redo targets are one club's decisions: never offer them while another club is active.
 function storageKey(userId: string, clubId: string | null): string {
   return clubId ? `@clube-do-jogo/admin-club-decision:${userId}:${clubId}` : `@clube-do-jogo/admin-club-decision:${userId}`;
 }

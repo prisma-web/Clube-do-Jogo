@@ -1,16 +1,3 @@
-// Local media pass: measures every stored cover, edition cover and screenshot, and scales
-// down the ones above the limits. It never downloads and never changes an identity.
-//
-//   covers / edition covers   inside 600×900, WebP quality 80
-//   screenshots               at most 1280 wide (content-addressed: measured, never rewritten)
-//
-// A file already inside its limit keeps its bytes. Re-encoding a lossy WebP at the same size
-// only adds a second generation of artifacts for a few percent, so it is not done. A file
-// above the limit is scaled down once (the resampling hides the extra generation).
-//
-// The measurements go to `provenance.coverFile` and `provenance.galleryFiles`, outside the
-// objects the review fingerprint covers: measuring a file is not a content change.
-// Dry run by default; --execute takes worker.lock and writes catalog.json once.
 import { readFile, readdir, rename, stat, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
@@ -20,7 +7,6 @@ import { COVER_ENCODING, orientation } from "./media.mjs";
 import { withWorkerLock } from "./enrich-lib.mjs";
 
 export const GALLERY_LIMIT = { maxWidth: 1280, maxHeight: 960 };
-/** Quality the collector used before the single encoder existed (covers 82, screenshots 74). */
 const LEGACY_QUALITY = { cover: 82, gallery: 74 };
 
 const atomic = async (path, bytes) => {
@@ -29,10 +15,6 @@ const atomic = async (path, bytes) => {
   await rename(temporary, path);
 };
 
-/**
- * Measure one stored WebP and, when it exceeds the limit, scale it down.
- * Returns the record kept in provenance plus the byte counts of this run.
- */
 export async function optimizeCover(path, { execute, known }) {
   const before = (await stat(path)).size;
   const meta = await sharp(path, { limitInputPixels: 24_000_000 }).metadata();
@@ -84,7 +66,6 @@ export async function main(args = process.argv.slice(2)) {
           const meta = await sharp(path).metadata(), bytes = (await stat(path)).size;
           const oversize = meta.width > GALLERY_LIMIT.maxWidth;
           total.gallery.files++; total.gallery.bytes += bytes; if (oversize) total.gallery.oversize++;
-          // The file name is the hash of its bytes: an oversize screenshot is reported, not rewritten.
           files[hash] = { width: meta.width, height: meta.height, bytes,
             compression: { format: "webp", quality: LEGACY_QUALITY.gallery, ...GALLERY_LIMIT, status: oversize ? "oversize" : "kept" } };
         } catch (error) { total.failures.push({ game: game.id, kind: "screenshot", error: error.message }); }

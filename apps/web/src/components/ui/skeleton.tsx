@@ -3,7 +3,6 @@
 import { useDelayedFlag } from "@/hooks/use-delayed-flag";
 import { cn } from "@/lib/utils";
 
-/** Bloco de carregamento. Reserve o mesmo tamanho do conteúdo final para não haver salto. */
 export function Skeleton({ className }: { className?: string }) {
   return <div aria-hidden="true" className={cn("ui-skeleton rounded-control bg-fill-3", className)} />;
 }
@@ -25,12 +24,6 @@ export function ListSkeleton({ count = 5 }: { count?: number }) {
   );
 }
 
-/**
- * Skeleton com atraso: só aparece depois de 300 ms carregando e, uma vez visível, fica pelo menos 400 ms.
- * Enquanto não aparece, ocupa o mesmo espaço (invisível), então o layout não pula quando o conteúdo chega.
- *
- * `<DelayedSkeleton loading={status === "loading"} fallback={<ListSkeleton />}>{conteúdo}</DelayedSkeleton>`
- */
 export function DelayedSkeleton({
   loading,
   fallback,

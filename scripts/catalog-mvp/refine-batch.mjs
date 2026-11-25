@@ -1,4 +1,3 @@
-// Serial rollout using the existing worker lock. No direct catalog mutation.
 import { spawn } from "node:child_process";
 import { readFile, writeFile, rename, open, unlink, statfs } from "node:fs/promises";
 import { resolve, join, dirname } from "node:path";
@@ -95,9 +94,6 @@ export async function main(args = process.argv.slice(2)) {
       report.cycles++;
       let state = await load(path), plan = planRollout(state, report.attempts, options);
       if (!plan.refine.length && !plan.collect.length) break;
-      // Collection uses ten-game entity batching; media targets are forced one at a
-      // time because build currently only supports one --id. This guarantees no
-      // old version-2 network failures are selected again by needsRefinement().
       if (plan.collect.length) {
         await run("collect", ["--limit", String(plan.collect.length)]);
         report.collectedBatches++; await save();

@@ -23,7 +23,6 @@ import { apiFetch } from "@/lib/api-client";
 
 const fold = (value: string) => value.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().trim();
 
-/** Demo (no Supabase): the curated 2026 list stands in for the catalog. */
 function demoSearch(query: string) {
   const needle = fold(query);
   return GOTY_2026_CURATED_CATALOG.filter((game) => !needle || fold(game.title).includes(needle)).slice(0, 18);
@@ -31,10 +30,6 @@ function demoSearch(query: string) {
 
 type Results = { key: string; items: GotySearchGameResult[]; error: string | null };
 
-/**
- * Choose a game for one Seu GOTY category: the club catalog's 2026 releases by default ("Outros
- * anos" opens every year). With a pick already saved, it can be removed from here.
- */
 export function GotyPickerSheet({
   category,
   current,
@@ -45,7 +40,6 @@ export function GotyPickerSheet({
 }: {
   category: GotyPersonalCategory | null;
   current: GotyPersonalPick | null;
-  /** The pick's cover (from the nominees when the pick has none). */
   currentCover?: string | null;
   onClose: () => void;
   onPick: (game: GotySearchGameResult) => Promise<boolean>;

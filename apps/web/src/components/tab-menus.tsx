@@ -1,22 +1,5 @@
 "use client";
 
-/**
- * The tabs' hold menus (`HoldList`, components/ui/hold-list.tsx) and the tab re-tap. A hold on a tab (phone) or a
- * right-click / the menu key on a sidebar item (desktop) opens the section's shortcuts as a short list above it
- * (slide up, let go on one); a tap still opens the tab as always. A list, not the wheel: the edge tabs leave a
- * wheel no room to slide toward the screen's side. A menu only goes somewhere or opens a sheet, never changes data:
- *  - **Clube**: the person's clubs (switching club in one gesture; the same section in the other club, as the clubs
- *    sheet does). With a single club: that club's pages (Clube, Votação, Encontros, Conversa, Ciclos).
- *  - **Explorar**: the page's orders (`?ordem=`), "Buscar" (`?buscar=1`, focuses the field) and "Filtros"
- *    (`?filtros=1`).
- *  - **Diário**: "Registrar" (the log sheet, from any screen) and the diary's four sections (`?aba=`).
- *  - **Atividade**: Notificações (with the unread count) and Amigos (`?aba=`).
- *  - **Perfil**: the profile, "Editar perfil", Listas, Favoritos and Ajustes.
- * On the desktop sidebar the clubs are already listed one by one: Clube has no menu there.
- *
- * Re-tap (`useTabRetap`), as on iOS: tapping the tab you are on scrolls its root page to the top (smoothly, so it
- * reads as the same page; Reduce Motion: at once); deeper inside the tab it goes back to the tab's root, at the top.
- */
 import { useEffect, useRef } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -53,10 +36,8 @@ import { clubHomeHref, type Section } from "@/lib/sections";
 import { prefersReducedMotion } from "@/lib/motion";
 import { clientLocalDevelopment } from "@/lib/local-preview";
 
-/** More than this many clubs: the list scrolls (it shows six rows at a time). */
 const MAX_CLUBS = 12;
 
-/** The local catalog preview has no ratings: no "Melhores notas" (as on the page). */
 const localCatalogPreview =
   clientLocalDevelopment() && process.env.NEXT_PUBLIC_LOCAL_CATALOG_FULLSTACK === "true";
 
@@ -64,7 +45,6 @@ const icon = (Icon: typeof BookOpen) => <Icon aria-hidden strokeWidth={2.1} />;
 
 type MenuSpecs = Record<Section, () => QuickMenu | null>;
 
-/** What each section's menu holds (read when it opens). */
 export function useTabMenuSpecs({
   clubs,
   current,
@@ -160,10 +140,6 @@ export function useTabMenuSpecs({
   };
 }
 
-/**
- * Trigger props for every section's menu: the phone tab bar opens them with ↑ from the keyboard, the desktop sidebar
- * with the menu key / Shift+F10. (Two sets: a trigger tracks one element.)
- */
 export function useTabMenus(specs: MenuSpecs, key: "ArrowUp" | "menu") {
   const clube = useQuickMenu(specs.clube, { key });
   const explorar = useQuickMenu(specs.explorar, { key });
@@ -173,16 +149,11 @@ export function useTabMenus(specs: MenuSpecs, key: "ArrowUp" | "menu") {
   return { clube, explorar, diario, atividade, perfil } satisfies Record<Section, unknown>;
 }
 
-/**
- * Click handler for a tab or sidebar link: the tab's root page scrolls to the top; a deeper page of the same tab
- * goes to the root, at the top. Other clicks (another tab, modifier keys) navigate as usual.
- */
 export function useTabRetap() {
   const router = useRouter();
   const pathname = usePathname();
   const toTop = useRef<string | null>(null);
 
-  // Arrived at the root from deeper inside the tab: it starts at the top.
   useEffect(() => {
     if (toTop.current !== pathname) return;
     toTop.current = null;

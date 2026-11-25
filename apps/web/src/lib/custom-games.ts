@@ -3,27 +3,15 @@ import type { DataSupabaseClient } from "@clube-do-jogo/data";
 import type { Game } from "./types";
 import { UserFacingError } from "./user-errors";
 
-/**
- * Club custom games (supabase/migrations/20261130050000_club_custom_games.sql, docs/custom-games.md):
- * a game a club adds for itself while the catalog does not have it. It is a `games` row with
- * `custom_club_id` set, so it works wherever a game id does; RLS shows it only to that club.
- */
-
 export interface CustomGameInput {
   title: string;
   year: number | null;
   platform: string | null;
   description: string | null;
-  /**
-   * A data URL (PNG, JPEG or WebP, see `encodeCustomGameCover`). On update: `undefined` keeps the
-   * current cover and `null` removes it.
-   */
   cover?: string | null;
 }
 
-/** create_custom_game refuses covers above 200 000 characters (games_custom_fields); keep a margin. */
 export const CUSTOM_GAME_COVER_MAX = 190_000;
-/** A cover is shown at most ~300 px wide (game page); 2× for sharp screens. */
 export const CUSTOM_GAME_COVER_ENCODINGS: Array<[number, number]> = [
   [720, 0.8],
   [600, 0.75],
@@ -35,7 +23,6 @@ export const CUSTOM_GAME_LIMITS = { title: 120, platform: 60, description: 1000 
 export const isCustomGame = (game: Pick<Game, "custom_club_id"> | null | undefined) =>
   Boolean(game?.custom_club_id);
 
-/** Portuguese text for the named errors of the custom game functions. */
 export function customGameErrorMessage(error: unknown, fallback = "Não foi possível salvar o jogo.") {
   const value = (error && typeof error === "object" ? error : {}) as {
     message?: string;
@@ -88,14 +75,8 @@ export async function deleteCustomGame(supabase: DataSupabaseClient, gameId: str
   if (error) throw new UserFacingError(customGameErrorMessage(error, "Não foi possível excluir o jogo."));
 }
 
-/** `%` and `_` are wildcards in ILIKE; a title search must match them literally. */
 const likePattern = (query: string) => `%${query.trim().replace(/[\\%_]/g, "\\$&")}%`;
 
-/**
- * Custom games whose title contains `query`, live ones only (a merged one now lives in the catalog).
- * With `clubIds`, only those clubs' games; otherwise every custom game the person may see (RLS:
- * their clubs, plus games already in their own diary).
- */
 export async function searchCustomGames(
   supabase: DataSupabaseClient,
   query: string,
@@ -119,7 +100,6 @@ export async function searchCustomGames(
   return (data || []) as Game[];
 }
 
-/** Custom games first, then catalog results that are not already listed. */
 export function withCustomGames<T extends { id: string }>(custom: readonly T[], catalog: readonly T[]): T[] {
   const seen = new Set(custom.map((game) => game.id));
   return [...custom, ...catalog.filter((game) => !seen.has(game.id))];

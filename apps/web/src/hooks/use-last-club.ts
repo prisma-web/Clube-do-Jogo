@@ -23,10 +23,6 @@ function subscribe(listener: () => void) {
   };
 }
 
-/**
- * O último clube usado ("meu clube agora"). Lembra o clube da rota atual e, fora de rotas de clube (Explorar,
- * Diário, Atividade, Perfil), devolve o último visitado, para a aba Clube voltar a ele.
- */
 export function useLastClub(current: Club | null, clubs: Club[]): Club | null {
   const stored = useSyncExternalStore(subscribe, read, () => null);
   useEffect(() => {
@@ -34,7 +30,6 @@ export function useLastClub(current: Club | null, clubs: Club[]): Club | null {
     try {
       localStorage.setItem(KEY, current.slug);
     } catch {
-      // Armazenamento bloqueado: a aba Clube cai no primeiro clube.
     }
     window.dispatchEvent(new Event(EVENT));
   }, [current]);

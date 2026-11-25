@@ -19,10 +19,6 @@ import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import { InvitePreview, inviteBlockText } from "./invite-preview";
 
-/**
- * Opens a club the person has just joined or created. The club list is refreshed first and the navigation
- * waits for the club to be in it (up to 4 s), so the club screen never flashes "clube indisponível".
- */
 export function useOpenNewClub() {
   const { clubs, refresh } = useClub();
   const router = useRouter();
@@ -47,7 +43,6 @@ export function useOpenNewClub() {
   };
 }
 
-/** URL slug: ASCII letters and digits from the name, or a neutral base for other scripts. */
 function clubSlug(name: string) {
   const base = name
     .normalize("NFD")
@@ -60,10 +55,6 @@ function clubSlug(name: string) {
   return `${base.length >= 3 ? base : "clube"}-${crypto.randomUUID().slice(0, 8)}`;
 }
 
-/**
- * "Entrar com código": the person types the 8-character code (or pastes an invite link), sees which club
- * it is and who invited, and only then joins.
- */
 export function JoinClubSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const { isDemo } = useApp();
   const toast = useToast();
@@ -163,7 +154,6 @@ export function JoinClubSheet({ open, onOpenChange }: { open: boolean; onOpenCha
           <TextField
             label="Código do convite"
             value={code}
-            // A pasted link or token is kept as it is; typing a code gets the XXXX-XXXX mask.
             onChange={(event) =>
               setCode(
                 /[/_]|.{12,}/.test(event.target.value)
@@ -190,7 +180,6 @@ export function JoinClubSheet({ open, onOpenChange }: { open: boolean; onOpenCha
   );
 }
 
-/** "Criar clube": name and theme. Whoever creates is the owner; the avatar is the monogram on the theme's accent. */
 export function CreateClubSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const { isDemo, unlockedThemeIds } = useApp();
   const toast = useToast();
@@ -219,7 +208,6 @@ export function CreateClubSheet({ open, onOpenChange }: { open: boolean; onOpenC
       });
       if (failure) throw new Error(clubErrorMessage(failure, "Não foi possível criar o clube. Tente novamente."));
       const created = data as { id: string; slug: string };
-      // The theme is a club setting; if saving it fails the club still exists with the default theme.
       if (theme !== "original")
         await supabase.from("club_settings").update({ active_theme: theme }).eq("club_id", created.id);
       setName("");
@@ -269,7 +257,6 @@ export function CreateClubSheet({ open, onOpenChange }: { open: boolean; onOpenC
                       : "text-label-2 hover:bg-fill-2",
                   )}
                 >
-                  {/* The theme's own colors, as data: the three swatches the theme list defines. */}
                   <span aria-hidden className="flex">
                     {item.colors.map((color, index) => (
                       <span

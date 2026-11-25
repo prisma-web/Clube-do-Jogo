@@ -10,10 +10,6 @@ import { useGameActions } from './GameActions';
 import { Stars } from './Stars';
 import { gameStatusMeta } from './status-meta';
 
-/**
- * A game's cover as a tappable poster: tap opens the game, long press opens its personal menu (Registrar,
- * Status, Favorito, Lista). The status shows in the corner when given; stars and ♥ under it when given.
- */
 export function GamePoster({ game, status, rating, liked, caption, style }: {
   game: DiaryGame;
   status?: GameStatus | null;

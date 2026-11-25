@@ -29,7 +29,6 @@ function ClubListSkeleton() {
   );
 }
 
-// useSearchParams precisa de um limite de Suspense para a página poder ser pré-renderizada.
 export default function ClubsRoute() {
   return (
     <Suspense>
@@ -41,7 +40,6 @@ export default function ClubsRoute() {
 function ClubsPage() {
   const { clubs, refresh, error: loadError, loading } = useClub();
   const { isDemo } = useApp();
-  // Member count, the cycle's game and progress of every club in one request.
   const cards = useStaleQuery<ClubCardSummary[]>(
     `${CLUB_CARDS_KEY}:${clubs.map((club) => club.id).join(",")}`,
     async () => {
@@ -56,7 +54,6 @@ function ClubsPage() {
   const summaries = new Map((cards.data || []).map((card) => [card.club_id, card]));
   const router = useRouter();
   const wantsCode = useSearchParams().get("entrar") === "codigo";
-  // "Entrar com código" (links antigos com ?entrar=codigo) já abre a folha.
   const [flow, setFlow] = useState<"join" | "create" | null>(wantsCode ? "join" : null);
 
   function closeFlow(open: boolean) {
@@ -90,7 +87,6 @@ function ClubsPage() {
                     <ClubShowcaseCard
                       club={club}
                       summary={
-                        // Unknown (demo mode, a failed request, a club joined a moment ago): the banner only.
                         summaries.get(club.id) || (cards.data || cards.error ? null : undefined)
                       }
                     />
@@ -110,7 +106,6 @@ function ClubsPage() {
         )}
       </section>
 
-      {/* On desktop the actions line up with the first column of cards. */}
       <ListSection className="min-[900px]:max-w-[calc(50%-0.5rem)]">
         <ListRow
           leading={<KeyRound aria-hidden className="size-5" />}

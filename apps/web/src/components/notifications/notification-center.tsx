@@ -84,17 +84,12 @@ function NotificationsSkeleton() {
   );
 }
 
-/** Where a notification leads; a message of a meeting opens that meeting's conversation tab. */
 function destination(notification: UserNotification) {
   const href = notificationHref(notification);
   const meetingMessage = notification.kind.startsWith("message_") && notification.payload.thread_kind === "meeting";
   return meetingMessage && !href.includes("?") ? `${href}?aba=conversa` : href;
 }
 
-/**
- * The notification list: grouped by day, unread ones marked with a dot (and a "não lida" label for screen
- * readers). Opening one marks it as read and goes to its destination; "Marcar todas como lidas" can be undone.
- */
 export function NotificationCenter() {
   const { accountId } = useClub();
   const toast = useToast();
@@ -110,7 +105,6 @@ export function NotificationCenter() {
     },
   );
   const { refresh, setData } = query;
-  // The shell already listens to this account's notifications: reuse its signal instead of a second channel.
   useEffect(() => onNotificationsChanged(() => void refresh()), [refresh]);
 
   const unread = (query.data || []).filter((notification) => !notification.read_at);
@@ -122,7 +116,6 @@ export function NotificationCenter() {
       (current || []).map((item) => (item.id === notification.id ? { ...item, read_at: readAt } : item)),
     );
     adjustNotificationBadges([{ clubId: notification.club_id, delta: -1 }]);
-    // Not awaited: the navigation does not wait for it, and the badge's real count follows by realtime.
     void markNotificationsRead(supabase, [notification.id]).catch(() => refreshNotificationBadges());
   };
 
@@ -138,7 +131,6 @@ export function NotificationCenter() {
       adjustNotificationBadges(targets.map((notification) => ({ clubId: notification.club_id, delta: 1 })));
     };
     try {
-      // Without ids the server marks everything, including unread ones older than this page.
       await markNotificationsRead(supabase);
       toast.show({
         message: "Tudo marcado como lido",
@@ -204,13 +196,11 @@ export function NotificationCenter() {
                         const detail = notificationDetail(notification);
                         return (
                           <li key={notification.id}>
-                            {/* A link (it navigates): opening marks it as read on the way. */}
                             <Link
                               href={destination(notification)}
                               onClick={() => markOpened(notification)}
                               className="flex min-h-[4.5rem] w-full items-center gap-3 py-2.5 pl-2 pr-4 text-left transition-colors duration-100 hover:bg-fill-4 active:bg-fill-3"
                             >
-                              {/* The dot keeps its space when read, so the row does not shift on open. */}
                               <span className="grid w-3 shrink-0 place-items-center">
                                 {isUnread && <span className="size-2.5 rounded-full bg-accent" aria-hidden />}
                               </span>

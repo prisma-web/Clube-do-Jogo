@@ -35,10 +35,6 @@ const TABS: Array<{ value: Tab; label: string }> = [
 ];
 const weekday = new Intl.DateTimeFormat('pt-BR', { weekday: 'short' });
 
-/**
- * The personal diary (docs/product-direction.md › 6): the sessions logged, the games by status, lists and
- * favorites. It never reads the active club. "+" registers any game.
- */
 export default function DiaryScreen() {
   const colors = useThemeColors();
   const styles = useStyles();
@@ -249,7 +245,6 @@ function Favorites() {
   );
 }
 
-/** Search the catalog and open "Registrar" for the chosen game. */
 function GamePicker({ onPick }: { onPick: () => void }) {
   const colors = useThemeColors();
   const styles = useStyles();

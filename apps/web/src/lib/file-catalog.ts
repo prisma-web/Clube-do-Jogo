@@ -35,7 +35,6 @@ const strings = (value: unknown): string[] =>
 const numberOrNull = (value: unknown) =>
   typeof value === "number" && Number.isFinite(value) ? value : null;
 
-/** Local gallery URLs are owned by one game, never arbitrary remote URLs or paths. */
 export function fileCatalogScreenshots(
   record: FileCatalogSnapshot["games"][number],
 ) {
@@ -84,14 +83,9 @@ export async function readFileCatalogScreenshot(
 
 export interface FileCatalogEdition {
   title: string;
-  /** Local URL: /api/local-catalog/<game>/cover?edition=<sha256>. */
   cover: string;
   hash: string;
 }
-/**
- * Edition covers of a paired release ("Pokémon Ruby and Sapphire" is one entry).
- * Only local, content-addressed covers of this game count; fewer than two is no bundle.
- */
 export function fileCatalogEditions(
   record: FileCatalogSnapshot["games"][number],
 ): FileCatalogEdition[] {
@@ -108,7 +102,6 @@ export function fileCatalogEditions(
   return editions.length >= 2 ? editions.slice(0, 5) : [];
 }
 
-/** `key` is the edition's hash or its position in `editions` (GameCover uses positions). */
 export async function readFileCatalogEdition(
   directory: string,
   record: FileCatalogSnapshot["games"][number],
@@ -137,11 +130,6 @@ export async function readFileCatalogEdition(
   }
 }
 
-/**
- * Cover URL with the presentation hints GameCover reads (see lib/catalog-cover.ts):
- * `editions=N` for a paired release, `fit=contain` for landscape or square art.
- * Consumers that ignore the query still get the main cover.
- */
 export function fileCatalogCoverUrl(
   record: FileCatalogSnapshot["games"][number],
   version: string | number,
@@ -150,18 +138,15 @@ export function fileCatalogCoverUrl(
   const editions = fileCatalogEditions(record).length;
   type Size = { width?: number; height?: number; storedWidth?: number; storedHeight?: number };
   const provenance = record.provenance as { cover?: Size; coverFile?: Size } | undefined;
-  // The measured file first, then the size recorded at encoding, then the source size.
   const cover = provenance?.cover, file = provenance?.coverFile;
   const width = Number(file?.width || cover?.storedWidth || cover?.width);
   const height = Number(file?.height || cover?.storedHeight || cover?.height);
   if (editions) query.set("editions", String(editions));
-  // Same threshold as shouldContain(): wider than ~5:6 would lose its logo to the crop.
   else if (width > 0 && height > 0 && width / height > 0.82)
     query.set("fit", "contain");
   return `/api/local-catalog/${record.id}/cover?${query}`;
 }
 
-/** One atomic worker snapshot; cache by file identity, not forever or per browser. */
 export function createSnapshotReader(directory: string) {
   let cache: { signature: string; value: FileCatalogSnapshot } | undefined;
   let pending: Promise<FileCatalogSnapshot> | undefined;
@@ -190,7 +175,6 @@ export function createSnapshotReader(directory: string) {
     cache = { signature, value };
     return value;
   };
-  // A cold grid must not parse the same large snapshot once for every cover.
   return () => {
     pending ||= load().finally(() => {
       pending = undefined;
@@ -206,12 +190,6 @@ const synopsisText = (entry: unknown) =>
     ? entry.text
     : "";
 
-/**
- * Synopsis the app shows. Same rule as scripts/catalog-mvp/synopses.mjs displaySynopsis:
- * the pt-BR text once a reviewer approved it, otherwise the original-language text the
- * collector took from its source (unless rejected). Snapshots without `synopses` keep
- * showing `description` unchanged.
- */
 export function fileCatalogDescription(
   record: FileCatalogSnapshot["games"][number],
 ): string {
@@ -231,11 +209,6 @@ export function fileCatalogDescription(
     : "";
 }
 
-/**
- * Legacy records keep games production referenced that the collector cannot make ready
- * (scripts/catalog-mvp/legacy-reconcile.mjs). They resolve by id, so votes, backlogs and
- * GOTY entries keep their game, but never appear in search or discovery.
- */
 const legacyRecord = (record: FileCatalogSnapshot["games"][number]) =>
   record.readiness === "legacy" &&
   typeof record.title === "string" &&
@@ -247,7 +220,6 @@ function projectRecord(
 ): CatalogGame | null {
   const description = fileCatalogDescription(record);
   const asLegacy = legacy && legacyRecord(record);
-  // Filling the four minimum fields is not equivalent to accepting a pending review.
   if (
     !asLegacy &&
     (record.readiness !== "ready" ||
@@ -269,7 +241,6 @@ function projectRecord(
     average_rating: numberOrNull(record.average_rating),
     genres: strings(record.genres),
     platforms: strings(record.platforms),
-    // Never return collection evidence, acquisition candidates, or filesystem paths.
     image_url:
       typeof record.image_url === "string" && record.image_url
         ? fileCatalogCoverUrl(record, Number(record.revision) || 1)
@@ -312,8 +283,6 @@ async function readPriorityRows(
     const rows = Array.isArray(index) ? index : index.games;
     if (
       !Array.isArray(rows) ||
-      // The original 10k shortlist is a seed, not a cap that excludes curated additions.
-      // Keep an explicit ceiling and the 16MB byte guard; populated snapshots stay capped at 10k.
       rows.length > 20_000 ||
       rows.some((row) => !row || !fileCatalogId(row.id))
     )
@@ -325,7 +294,6 @@ async function readPriorityRows(
   }
 }
 
-/** Existing pending-catalog UI contract; no collector launch or external calls. */
 export function createFileCatalogRequests(directory: string) {
   const read = createSnapshotReader(directory);
   return async ({ id, query = "" }: { id?: string; query?: string }) => {
@@ -369,7 +337,6 @@ export function createFileCatalogRequests(directory: string) {
   };
 }
 
-/** Local source adapter only. The web's normal authentication/projection/RLS remain in place. */
 export function createFileCatalog(
   directory: string,
   options: FileCatalogOptions = {},
@@ -380,7 +347,6 @@ export function createFileCatalog(
       const game = projectRecord(record);
       return game ? [{ game, record, position }] : [];
     });
-  // By id: published records and legacy records (references from production).
   const resolveById = async (id: string) => {
     if (!fileCatalogId(id)) return null;
     const record = (await read()).games.find((game) => game.id === id);
@@ -404,7 +370,6 @@ export function createFileCatalog(
           )
         : [];
       const year = (options.now?.() || new Date()).getUTCFullYear();
-      // Relevance first (@clube-do-jogo/domain/search: exact, prefix, word start, substring, typo), then the chosen order.
       const ranks = new Map<string, number>();
       const rows = (await published()).filter(
         ({ game, record }) =>
@@ -453,7 +418,6 @@ export function createFileCatalog(
       if (!fileCatalogId(id)) return "not_allowed";
       if (await resolveById(id)) return "published";
       if (!(await indexContains(id))) return "not_allowed";
-      // Independent idempotent outbox: never race the collector by rewriting catalog.json.
       const requests = resolve(directory, "requests");
       await mkdir(requests, { recursive: true });
       const temporary = resolve(requests, `.${id}.${randomUUID()}.tmp`);
@@ -467,7 +431,6 @@ export function createFileCatalog(
           }),
           { flag: "wx", mode: 0o600 },
         );
-        // The final path becomes visible only after the complete record has been written.
         await link(temporary, resolve(requests, `${id}.json`));
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;

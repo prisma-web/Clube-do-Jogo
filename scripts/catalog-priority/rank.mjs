@@ -11,7 +11,6 @@ export function identity(qid) {
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
 }
 
-/** Acquisition order, not a claim to a universal popularity ranking. */
 export function rankGames(
   records,
   existing = [],
@@ -94,7 +93,6 @@ export function rankGames(
       result.push({ ...g, lane });
     }
   };
-  // Preserve the tested pool, then finish 200 durable anchors before mixed acquisition.
   for (const old of existing) add(byQid.get(canonical(old.qid)), "tested-pool");
   for (const g of historic) {
     if (result.length >= 200) break;

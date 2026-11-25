@@ -5,11 +5,6 @@ import Link from "@/components/app-link";
 import type { Game } from "@/lib/types";
 import { CycleNoteSnapshots } from "./notes/cycle-note-snapshots";
 
-/**
- * Kept for the screens that still embed notes. With `snapshotMonth` it shows the notes saved when that
- * cycle closed (read-only, `CycleNoteSnapshots`); otherwise it points to the game's journal, which lives
- * on its own page (`/jogos/<id>/anotacoes`, `GameNotesJournal`).
- */
 export function NotesChat({ game, snapshotMonth }: { game: Game; snapshotMonth?: string }) {
   if (snapshotMonth) return <CycleNoteSnapshots game={game} month={snapshotMonth} />;
   return (

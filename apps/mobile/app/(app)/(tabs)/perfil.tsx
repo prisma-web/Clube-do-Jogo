@@ -11,7 +11,6 @@ import { useApp } from '@/state/app-provider';
 import { useProfile, useUpdateProfile } from '@/state/profile-queries';
 import { radii, spacing, themedStyles, useThemeColors } from '@/theme';
 
-/** Your profile as others see it (the vitrine), then your account: consoles, settings and sign out. */
 export default function ProfileScreen() {
   const colors = useThemeColors();
   const styles = useStyles();

@@ -1,20 +1,3 @@
-// Rich review data for the LOCAL stack only (http://127.0.0.1:54381 / 127.0.0.1:54382).
-//
-//   node infra/app-db/seed-review-data.mjs        (also run by infra/local-supabase/service.mjs)
-//
-// Creates 8 accounts, 3 clubs with roles, past closed cycles (game of the month, ranking
-// snapshots, comments), an open cycle with votes/reasons, comments with replies and
-// reactions, libraries (progress, ratings, backlog, favorites, notes) and a pending invite.
-// Phase 2 (docs/product-direction.md): meetings in every state with suggestions, "posso" votes
-// and RSVPs with reasons, meeting conversations with mentions and reactions, read and unread
-// notifications, invites with a short code / without expiry, and the personal diary (logs,
-// statuses, ordered favorites, lists and follows).
-// Games come from the local catalog snapshot through the same projection the app uses
-// (lib/file-catalog.ts -> project_catalog_game, service role).
-//
-// Idempotent: fixed ids and ON CONFLICT DO NOTHING; a cycle that already exists is never
-// rewritten, so rerunning keeps whatever the reviewer changed in the app. Clubs whose cycles
-// were not created by this seed get no cycles from it.
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
@@ -47,7 +30,6 @@ const nextMonth = (month) => {
   return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, "0")}`;
 };
 
-// ---------------------------------------------------------------- people
 const PEOPLE = {
   catalogo: { email: "catalogo@local.test", name: "Explorador do catálogo", password: OWNER_PASSWORD, bio: "Dono dos clubes de teste. Joga de tudo um pouco." },
   ana: { email: "ana@local.test", name: "Ana Ribeiro", bio: "Metroidvanias, roguelikes e um bom café." },
@@ -59,7 +41,6 @@ const PEOPLE = {
   gabi: { email: "gabi@local.test", name: "Gabriela Souza", bio: null, privateLibrary: true },
 };
 
-// ---------------------------------------------------------------- games (local catalog titles)
 const GAMES = {
   hades: "Hades", hollow: "Hollow Knight", outer: "Outer Wilds", disco: "Disco Elysium",
   celeste: "Celeste", stardew: "Stardew Valley", bg3: "Baldur’s Gate 3", witcher: "The Witcher 3: Wild Hunt",
@@ -71,8 +52,6 @@ const GAMES = {
   undertale: "Undertale", papers: "Papers, Please", hades2: "Hades II", terraria: "Terraria", limbo: "Limbo",
 };
 
-// ---------------------------------------------------------------- clubs, roles, cycles
-// Votes: "+game" = Jogaria (max 3 per member), "-game:reason[:text]" = Não jogaria.
 const CLUBS = [
   {
     slug: "catalogo-local", name: "Clube do catálogo",
@@ -125,7 +104,6 @@ const CLUBS = [
   },
 ];
 
-// Comments per cycle game: [key, author, day, hour, body, parentKey?, reactions "user:emoji ..."]
 const COMMENTS = {
   "catalogo-local:2026-08": [
     ["c1", "ana", 3, 20, "Começando hoje! Alguém já tem uma build favorita com o arco?", null, "bruno:🔥 diego:👍"],
@@ -186,7 +164,6 @@ const COMMENTS = {
   ],
 };
 
-// Personal libraries: progress "game:status[:rating]", backlog and favorites.
 const LIBRARIES = {
   catalogo: { progress: "hades:finished:9 hollow:finished:9.5 outer:finished:10 disco:started ff9:finished:8.5 sotn:finished:9 fusion:started undertale:finished:9 obra:started celeste:finished:8", backlog: "bg3 portal2 chrono ocarina hades2", favorites: "outer sotn hollow" },
   ana: { progress: "hades:finished:9 hollow:finished:10 outer:finished:9.5 disco:started undertale:finished:10 obra:finished:9 celeste:finished:9.5", backlog: "stardew papers hades2 obra", favorites: "hollow celeste undertale" },
@@ -204,10 +181,6 @@ const NOTES = [
   ["diego", "fusion", "Itens perdidos: setor 3 (PYR), 2 tanques de míssil depois do elevador."],
 ];
 
-// ---------------------------------------------------------------- phase 2 (catalogo-local)
-// Meetings. `in` = days from today (kept in the future on every run), `on` = fixed past date.
-// options: [key, kind, days from today (time) or [name, url] (place), suggester, "who said posso"]
-// rsvps: "person:status[:reason]"   messages: [key, author, minutes ago, body, parentKey?, reactions, flag?]
 const MEETINGS = [
   {
     key: "scheduled", status: "scheduled", by: "ana", mode: "in_person", in: 6, at: "22:30",
@@ -262,7 +235,6 @@ const MEETINGS = [
   },
 ];
 
-// Notifications: [key, recipient, kind, actor, hours ago, read?, meetingKey/extra]
 const NOTIFICATIONS = [
   ["n1", "catalogo", "meeting_scheduled", "ana", 48, true, "scheduled"],
   ["n2", "catalogo", "message_reply", "bruno", 45, true, "scheduled:m2"],
@@ -281,7 +253,6 @@ const NOTIFICATIONS = [
   ["n15", "diego", "meeting_scheduled", "ana", 48, false, "scheduled"],
 ];
 
-// Invites of catalogo-local: [key, creator, code, expires (interval or null = never), max uses, uses, state]
 const INVITES = [
   ["code", "catalogo", "K7QXM2PA", "7 days", 10, 3, "active"],
   ["forever", "ana", null, null, null, 12, "active"],
@@ -290,7 +261,6 @@ const INVITES = [
   ["revoked", "catalogo", "REV0KED0", "7 days", 50, 1, "revoked"],
 ];
 
-// Diary. Logs: "game:date:rating(half stars 1-10 or -):status(or -):visibility[:flags]" (flags: l liked, r replay, s spoiler)
 const DIARY = {
   catalogo: {
     logs: ["outer:2026-10-28:10:finished:public:l", "hollow:2026-09-27:9:finished:public:l", "hades:2026-08-30:9:finished:public", "disco:2026-11-12:-:playing:public",
@@ -344,7 +314,6 @@ const DIARY = {
   gabi: { logs: ["chrono:2026-08-03:9:finished:private"], reviews: {}, platform: {}, statuses: "", lists: [], follows: "" },
 };
 
-// ---------------------------------------------------------------- auth accounts
 const admin = createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } });
 const listed = await admin.auth.admin.listUsers({ perPage: 1000 });
 if (listed.error) throw listed.error;
@@ -363,8 +332,6 @@ for (const [key, person] of Object.entries(PEOPLE)) {
   }
 }
 
-// ---------------------------------------------------------------- games through the app's projection
-// file-catalog.ts is the adapter the web app uses in local-file mode; Node strips its types.
 process.removeAllListeners("warning");
 const { createFileCatalog } = await import("../../apps/web/src/lib/file-catalog.ts");
 const catalog = createFileCatalog(CATALOG_DIR);
@@ -377,7 +344,6 @@ try {
     if (!match) throw new Error(`Local catalog has no ready game titled "${title}".`);
     const projected = await admin.rpc("project_catalog_game", { payload: match });
     if (projected.error?.code === "23505") {
-      // Same rule as lib/catalog-projection.ts: a collision is held for mapping; reuse the link.
       const linked = await db.query("SELECT game_id FROM catalog_game_links WHERE catalog_id=$1", [match.id]);
       if (!linked.rowCount) throw new Error(`Projection of "${title}" needs manual mapping.`);
       gameIds[key] = linked.rows[0].game_id;
@@ -393,7 +359,6 @@ try {
     return gameIds[key];
   };
 
-  // Profiles and library visibility (completions only count for libraries members can read).
   for (const [key, person] of Object.entries(PEOPLE)) {
     await q("UPDATE profiles SET name=$2, bio=$3 WHERE id=$1", [user(key), person.name, person.bio]);
     await q(
@@ -403,7 +368,6 @@ try {
     );
   }
 
-  // Libraries.
   for (const [key, library] of Object.entries(LIBRARIES)) {
     let day = 1;
     for (const entry of library.progress.split(" ")) {
@@ -431,7 +395,6 @@ try {
 
   const summary = [];
   for (const club of CLUBS) {
-    // Club and settings (catalogo-local/retro-local usually come from seed-catalog-preview.mjs).
     const ownerKey = club.owner || "catalogo";
     await q(
       `INSERT INTO clubs(id, name, slug, created_by, created_at) VALUES ($1, $2, $3, $4, '2026-06-01T12:00:00Z')
@@ -460,7 +423,6 @@ try {
         );
     }
 
-    // Cycles: only on clubs whose cycle history is ours (or empty).
     const seededCycleIds = new Set([...club.cycles, club.current].map((c) => sid(`cycle:${club.slug}:${c.month}`)));
     const existing = (await q("SELECT id, month, status FROM club_cycles WHERE club_id=$1", [clubId])).rows;
     if (existing.some((row) => !seededCycleIds.has(row.id))) {
@@ -469,8 +431,6 @@ try {
     }
     const owner = user(ownerKey);
     const insertActivity = async (cycleId, month, gameKey, votes) => {
-      // Votes and comments of closed months cannot go through the live-cycle triggers, so the
-      // rows are written as the app would have written them (cycle_id bound explicitly).
       await q("SET LOCAL session_replication_role = replica");
       const votingMonth = nextMonth(month);
       let minute = 0;
@@ -515,7 +475,6 @@ try {
         [cycleId, clubId, cycle.month, game(cycle.game), at(cycle.month, 1, 12), owner],
       );
       await insertActivity(cycleId, cycle.month, cycle.game, cycle.votes);
-      // The real close path: snapshots of progress, notes and the ranking, then closed.
       await q("SELECT freeze_scoped_cycle($1, $2, $3)", [clubId, cycle.month, nextMonth(cycle.month)]);
       const closedAt = at(nextMonth(cycle.month), 1, 11);
       await q("UPDATE club_cycles SET status='closed', closed_at=$2 WHERE id=$1", [cycleId, closedAt]);
@@ -555,7 +514,6 @@ try {
     );
   }
 
-  // ---------------------------------------------------------------- phase 2
   const phase2Ready = (await q("SELECT to_regclass('public.club_meetings') IS NOT NULL AND to_regclass('public.game_logs') IS NOT NULL AS ready")).rows[0].ready;
   if (phase2Ready) {
     const slug = "catalogo-local";
@@ -577,8 +535,6 @@ try {
       return m.title || (gameKey ? `Encontro de ${GAMES[gameKey]}` : "Encontro do clube");
     };
 
-    // Meetings, polls, RSVPs and conversations are written as the RPCs would leave them; the
-    // notification triggers stay off so the inbox below is exactly what this file describes.
     await q("SET LOCAL session_replication_role = replica");
     for (const m of MEETINGS) {
       const id = meetingId(m.key);
@@ -641,14 +597,12 @@ try {
           );
         }
       }
-      // The reminder schedule the triggers would have produced (also after a refreshed date).
       if (m.status === "scheduled") {
         if (saved.rowCount) await q("DELETE FROM meeting_reminders WHERE meeting_id=$1", [id]);
         await q("SELECT refresh_meeting_reminders($1)", [id]);
       }
     }
 
-    // Inbox: a fixed set per person, some already read.
     const messageOf = (ref) => {
       const [meetingKey, messageKey] = ref.split(":");
       const m = MEETINGS.find((item) => item.key === meetingKey);
@@ -687,7 +641,6 @@ try {
     }
     await q("SET LOCAL session_replication_role = origin");
 
-    // Invites: link + short code, a link that never expires, and inactive ones for the admin list.
     const inviteLines = [];
     for (const [key, creator, code, expires, maxUses, uses, state] of INVITES) {
       const token = createHash("sha256").update(`clube-review-invite:${slug}:${key}`).digest("base64url");
@@ -706,7 +659,6 @@ try {
     }
     summary.push(...inviteLines);
 
-    // Diary: logs (which also set the game's status), extra statuses, ordered favorites, lists, follows.
     let logs = 0;
     for (const [key, diary] of Object.entries(DIARY)) {
       for (const entry of diary.logs) {
@@ -723,7 +675,6 @@ try {
         const [g, status] = entry.split(":");
         await q("INSERT INTO game_statuses(user_id, game_id, status) VALUES ($1, $2, $3) ON CONFLICT (user_id, game_id) DO NOTHING", [user(key), game(g), status]);
       }
-      // The first favorites (oldest first) become the profile's ordered highlights, once.
       await q(
         `UPDATE favorite_games f SET position = t.n
          FROM (SELECT id, row_number() OVER (ORDER BY created_at, id) AS n FROM favorite_games WHERE user_id = $1) t
@@ -750,8 +701,6 @@ try {
     summary.push(`${slug}: ${MEETINGS.length} meetings (scheduled, planning, proposal, done, cancelled) with polls, RSVPs and conversations; ${NOTIFICATIONS.length} notifications`);
     summary.push(`diary: ${logs} new logs, lists and follows for ${Object.keys(DIARY).length} people`);
   }
-  // GOTY 2026 belongs to the legacy club (docs/goty.md). Ana (admin), Bruno and Carla join it so the
-  // Bolão and Seu GOTY can be reviewed; the other accounts stay outside and must not see it.
   const LEGACY_CLUB = "00000000-0000-4000-8000-000000000001";
   if ((await q("SELECT 1 FROM goty_events WHERE edition_year = 2026 AND club_id = $1", [LEGACY_CLUB]).catch(() => ({ rowCount: 0 }))).rowCount) {
     for (const [key, role] of [["ana", "admin"], ["bruno", "member"], ["carla", "member"]])

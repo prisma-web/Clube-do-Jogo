@@ -19,11 +19,6 @@ function downloadBlob(blob: Blob, filename: string) {
   setTimeout(() => URL.revokeObjectURL(href), 1000);
 }
 
-/**
- * Downloads the server-side account export. Fetched instead of linked: a plain link replaced the
- * whole app (and an installed PWA has no back button) with raw JSON whenever the export failed.
- * Returns the action and its busy flag, for a list row or a button.
- */
 export function useAccountExport(onMessage: (message: string, tone?: "error") => void) {
   const [busy, setBusy] = useState(false);
   async function run() {
@@ -52,7 +47,6 @@ export function useAccountExport(onMessage: (message: string, tone?: "error") =>
   return { busy, run };
 }
 
-/** Dados da conta: exportações, pessoas bloqueadas e pedido de exclusão (seções de lista agrupada). */
 export function AccountDataControls() {
   const { user, isDemo } = useApp();
   const toast = useToast();

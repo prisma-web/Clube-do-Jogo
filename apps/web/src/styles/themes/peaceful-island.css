@@ -1,9 +1,5 @@
-/* Ilha Pacífica — vida tranquila numa ilha: gramado com folhinhas, cadernetas creme, etiquetas em cápsula,
-   tinta marrom de lápis, acentos verde-água e sol. Tudo arredondado e "fofo": sombras curtas e chapadas embaixo
-   das peças (como botões de brinquedo), nada de brilho nem vidro. */
 :root[data-theme='peaceful-island'] {
   color-scheme: light;
-  /* Sementes semânticas (tokens.css deriva o resto). */
   --bg: #cfe8c2;
   --bg-2: #fffbee;
   --bg-3: #f6eed6;
@@ -12,14 +8,11 @@
   --accent: #1f8a7c;
   --accent-fg: #ffffff;
   --accent-text: #0f5950;
-  /* Papel claro: rótulos secundários sobem até passar 4,5:1 no gramado e no creme. */
   --label-2: color-mix(in srgb, var(--label) 84%, transparent);
   --label-3: color-mix(in srgb, var(--label) 78%, transparent);
-  /* Branco sobre o verde-água: o fundo dos controles preenchidos desce um tom (5,4:1). */
   --accent-solid: #18786b;
   --accent-hover: #136a5f;
   --accent-soft: color-mix(in srgb, var(--accent) 16%, transparent);
-  /* Fills e separadores em areia (derivados da tinta marrom ficavam acinzentados). */
   --fill: rgb(150 118 70 / 20%);
   --fill-2: rgb(150 118 70 / 16%);
   --fill-3: rgb(150 118 70 / 12%);
@@ -33,9 +26,7 @@
   --r-sheet: 32px;
 }
 
-/* Efeitos do tema: variáveis de material (padrão, luz ambiente, sombra) e os acabamentos próprios dele. */
 :root[data-theme='peaceful-island'] {
-  /* "Sombra de brinquedo": um degrau chapado embaixo da peça mais uma sombra curta e macia. */
   --island-step: 0 3px 0 rgb(142 112 66 / 16%);
   --theme-shadow: var(--island-step), 0 12px 22px -12px rgb(62 96 52 / 28%);
   --theme-pattern: url('/patterns/peaceful-island-meadow.svg');
@@ -43,7 +34,6 @@
   --theme-pattern-opacity: 1;
   --theme-ambient: none;
   --card-shadow: var(--theme-shadow);
-  /* Navegação: placas creme opacas, sem vidro (o HUD é chapado e não custa desfoque). */
   --glass-bg: var(--bg-raised);
   --glass-bg-strong: var(--bg-raised);
   --glass-edge: rgb(255 255 255 / 90%);
@@ -56,7 +46,6 @@
 :root[data-theme='peaceful-island'] :where(.rounded-\[30px\], .rounded-\[32px\], .rounded-\[28px\]) { border-radius: 26px !important; }
 :root[data-theme='peaceful-island'] :where(h1, h2, h3, .font-display) { font-family: var(--theme-font-display); font-weight: 600; }
 
-/* Cadernetas: cartões creme com degrau embaixo. Seções antigas com borda viram o mesmo cartão. */
 :root[data-theme='peaceful-island'] .card { background: var(--bg-2); }
 :root[data-theme='peaceful-island'] main :where(article, section[class*='border']) {
   border-color: rgb(140 108 64 / 14%) !important;
@@ -72,7 +61,6 @@
 }
 :root[data-theme='peaceful-island'] :is(.favorite-game-card a, .discover-game-card a) { color: var(--label) !important; }
 
-/* Etiquetas de seção ("Próximo encontro", títulos de lista): plaquinha em cápsula, em vez de versalete. */
 :root[data-theme='peaceful-island'] :is(.card > div:first-child > h2.uppercase, section > div:first-child > h2.uppercase) {
   display: inline-flex;
   align-items: center;
@@ -89,11 +77,9 @@
   box-shadow: 0 2px 0 rgb(164 126 40 / 22%);
 }
 
-/* Botões: pílulas de brinquedo com degrau; o degrau some quando a peça é apertada. */
 :root[data-theme='peaceful-island'] .ui-button-filled { box-shadow: 0 3px 0 #0f5a50; }
 :root[data-theme='peaceful-island'] .ui-button-filled:active { box-shadow: 0 1px 0 #0f5a50; transform: translateY(2px); }
 
-/* Logo: folha verde-água. */
 :root[data-theme='peaceful-island'] .theme-logo {
   border-radius: 46% 54% 50% 50% / 56% 44% 56% 44% !important;
   background: #2a9a8b !important;
@@ -101,7 +87,6 @@
   box-shadow: 0 3px 0 #17695e;
 }
 
-/* HUD: barra superior creme com costura pontilhada; tab bar e sidebar como placas de bolso. */
 :root[data-theme='peaceful-island'] .shell-topbar {
   background: var(--bg-2);
   -webkit-backdrop-filter: none;
@@ -117,7 +102,6 @@
 }
 :root[data-theme='peaceful-island'] :is(.shell-tabbar, .shell-sidebar) { border: 3px solid #ffffff; }
 :root[data-theme='peaceful-island'] .shell-tabbar a { font-family: var(--theme-font-display); font-size: 11px; font-weight: 500; }
-/* Aba ativa: bolha de sol sob o ícone. */
 :root[data-theme='peaceful-island'] .shell-tabbar span.pointer-events-none.absolute {
   background: #fbe9b0;
   box-shadow: inset 0 -2px 0 rgb(164 126 40 / 20%);
@@ -127,8 +111,6 @@
   background: linear-gradient(to top, var(--bg) 25%, color-mix(in srgb, var(--bg) 0%, transparent));
 }
 
-/* Herói do ciclo: cartão-postal da ilha — moldura branca grossa, etiqueta de sol meio torta, capa com borda de
-   foto. A arte fica bem clara atrás do creme: o texto marrom lê sempre sobre papel. */
 :root[data-theme='peaceful-island'] .cycle-hero {
   border: 4px solid #ffffff;
   border-radius: 34px;

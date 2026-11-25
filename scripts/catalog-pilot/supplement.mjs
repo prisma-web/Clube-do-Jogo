@@ -1,6 +1,3 @@
-// Second bounded pass; preserves initial measurements in results.json.
-// Nintendo fallback is derived from P12418. Other exceptions are explicitly assisted.
-// node scripts/catalog-pilot/supplement.mjs /absolute/collection
 import { readFile, writeFile, access } from "node:fs/promises";
 import { resolve } from "node:path";
 import sharp from "sharp";

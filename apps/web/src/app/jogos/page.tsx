@@ -128,7 +128,6 @@ async function demoDiscover(
 
 type DiscoverPage = { items: DiscoverItem[]; hasMore: boolean };
 
-/** Tells the member why discovery failed instead of a parser error or a generic sentence. */
 async function readDiscoverPage(
   params: URLSearchParams,
   fallback: string,
@@ -150,7 +149,6 @@ function appendPage(current: DiscoverPage | undefined, page: DiscoverPage): Disc
   return { items: [...items, ...page.items.filter((item) => !known.has(item.game.id))], hasMore: page.hasMore };
 }
 
-/** A refreshed first page keeps the rows loaded after it. */
 function keepLoadedPages(fresh: DiscoverPage, current: DiscoverPage | undefined): DiscoverPage {
   if (!current || current.items.length <= fresh.items.length) return fresh;
   return appendPage(fresh, { items: current.items.slice(fresh.items.length), hasMore: current.hasMore });
@@ -167,11 +165,8 @@ export default function AllGamesPage() {
   );
   const source =
     localCatalogPreview && savedSource === "rated" ? "popular" : savedSource;
-  // The search lives in the URL (?q=), so Back from a game returns to the same results.
   const params = useUrlParams();
   const urlSearch = params.get("q") || "";
-  // Links from the Explorar tab's hold list: ?ordem= picks the order, ?buscar=1 focuses the search, ?filtros=1
-  // opens the filters. Each is applied once and leaves the URL.
   const searchInput = useRef<HTMLInputElement>(null);
   const linkOrder = params.get("ordem");
   const linkSearch = params.get("buscar");
@@ -194,7 +189,6 @@ export default function AllGamesPage() {
   const [genre, setGenre] = usePersistentState("discover:genre", "");
   const [platform, setPlatform] = usePersistentState("discover:platform", "");
   const [year, setYear] = usePersistentState("discover:year", "");
-  // One request per finished year, not per keystroke ("2", "20", "202"…).
   const debouncedYear = useDebouncedValue(year.trim(), 450);
   const yearFilter = YEAR_PATTERN.test(debouncedYear) ? debouncedYear : "";
   const [loadingMore, setLoadingMore] = useState(false);
@@ -222,9 +216,6 @@ export default function AllGamesPage() {
       return readDiscoverPage(params, "Não foi possível carregar os jogos.");
     },
     true,
-    // Trocar de filtro ou de busca mantém a grade anterior na tela até a nova chegar (sem skeleton).
-    // Pages loaded with "Mostrar mais" stay in the cache (and survive a refresh of the first page),
-    // so Back from a game finds the same grid and the scroll lands on the same card.
     { keepPrevious: true, isEmpty: (page) => page.items.length === 0, merge: keepLoadedPages },
   );
   const items = catalog.data?.items || [];
@@ -347,7 +338,6 @@ export default function AllGamesPage() {
             }
           />
         ) : catalog.data === undefined || (catalog.isPlaceholder && !items.length) ? (
-          // Sem resposta ainda (ou só o "vazio" da busca anterior): carregando, nunca "nenhum jogo".
           <DelayedSkeleton
             loading
             fallback={
@@ -420,7 +410,6 @@ export default function AllGamesPage() {
         )}
       </div>
 
-      {/* Asking for a game the catalog lacks is a member's request. */}
       {!isDemo && user && <CatalogPending query={search} onPublished={catalog.refresh} />}
 
       <Sheet open={filtersOpen} onOpenChange={setFiltersOpen} title="Filtros">
@@ -457,7 +446,6 @@ export default function AllGamesPage() {
   );
 }
 
-/** Same geometry as `DiscoverGameRow`, so the list does not jump when the games arrive. */
 function DiscoverListSkeleton() {
   return (
     <ul aria-hidden className="card divide-y divide-separator overflow-hidden">

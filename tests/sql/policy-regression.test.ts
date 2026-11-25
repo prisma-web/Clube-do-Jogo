@@ -1,16 +1,3 @@
-// Policy regression for the RLS/payload/privacy migrations of 2026-11-26.
-//
-// Runs against the local stack only (postgresql://…@127.0.0.1:54382, after `npm run db:local`)
-// inside one transaction that is always rolled back, so it never leaves data behind:
-//   npx tsx --test tests/sql/policy-regression.test.ts
-//
-// 1. Equivalence: for every club/library policy rewritten in 20261126010000_rls_club_scope.sql,
-//    the previous predicate (club_role(...)/can_read_library(...), kept below verbatim) and the
-//    live predicate from pg_policies must agree on every candidate row for every scenario user
-//    (owner, admin, member, ex-member, member of an archived club only, stranger, unassured
-//    MFA session, revoked session, global admin).
-// 2. End-to-end RLS reads/writes as `authenticated` with positive and negative cases.
-// 3. Payload limits, profile privacy, vote rules, api_gate and session-assured RPCs.
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import pg from 'pg';
@@ -38,7 +25,6 @@ const scenarios: Scenario[] = [
   { name: 'A with a revoked session', sub: U.A, session: REVOKED_SESSION, aal: 'aal1' },
 ];
 
-// Predicates as they were before 20261126010000 (from pg_policies on the local stack).
 const legacy: Array<{ table: string; policy: string; kind: 'qual' | 'with_check'; expr: string }> = [
   { table: 'votes', policy: 'club_read', kind: 'qual', expr: 'club_role(club_id) IS NOT NULL' },
   { table: 'votes', policy: 'vote_insert', kind: 'with_check', expr: 'user_id = auth.uid() AND club_role(club_id) IS NOT NULL' },
@@ -95,7 +81,6 @@ async function rows<T = Record<string, unknown>>(sql: string, params: unknown[] 
 async function ids(sql: string, params: unknown[] = []) {
   return (await rows<{ v: string }>(sql, params)).map(r => r.v).sort();
 }
-// Runs `sql` in a savepoint and returns the Postgres error (or null), leaving the transaction usable.
 async function attempt(sql: string, params: unknown[] = []) {
   await db.query('SAVEPOINT attempt');
   try {
@@ -112,7 +97,7 @@ async function attempt(sql: string, params: unknown[] = []) {
 before(async () => {
   await db.connect();
   await db.query('BEGIN');
-  await db.query('SET LOCAL session_replication_role = replica'); // seed without triggers
+  await db.query('SET LOCAL session_replication_role = replica');
   const users = Object.entries(U);
   for (const [key, uid] of users) {
     await db.query("INSERT INTO auth.users(id, email, aud, role) VALUES ($1, $2, 'authenticated', 'authenticated')", [uid, `policy-${key.toLowerCase()}@local.test`]);
@@ -147,7 +132,6 @@ before(async () => {
   await db.query('SET LOCAL session_replication_role = origin');
 });
 
-// Each test runs in its own savepoint, rolled back afterwards, so tests stay independent.
 function step(name: string, body: () => Promise<void>) {
   test(name, async () => {
     await db.query('SAVEPOINT step');
@@ -211,15 +195,15 @@ step('club data: members read their clubs only; archived clubs, unassured and re
   const foreignSettings = await rows('UPDATE club_settings SET member_invites = false WHERE club_id = $1 RETURNING 1', [CLUB.A]);
   assert.equal(foreignSettings.length, 0, 'B cannot update club A settings');
 
-  await asScenario('C'); // left club B: sees A plus own B membership row
+  await asScenario('C');
   assert.deepEqual(await ids('SELECT id::text v FROM clubs WHERE id = ANY($1)', [Object.values(CLUB)]), [CLUB.A]);
   assert.equal((await rows('SELECT 1 FROM club_memberships WHERE club_id = ANY($1)', [Object.values(CLUB)])).length, 5);
 
-  await asScenario('D'); // only member of an archived club
+  await asScenario('D');
   assert.equal((await rows('SELECT 1 FROM clubs WHERE id = ANY($1)', [Object.values(CLUB)])).length, 0);
   assert.equal((await rows('SELECT 1 FROM votes WHERE club_id = $1', [CLUB.X])).length, 0);
 
-  await asScenario('E', 'aal1'); // verified TOTP factor but aal1 token
+  await asScenario('E', 'aal1');
   assert.equal((await rows('SELECT 1 FROM club_memberships')).length, 0);
   assert.equal((await rows('SELECT 1 FROM votes WHERE club_id = $1', [CLUB.A])).length, 0);
   await asScenario('E', 'aal2');
@@ -273,7 +257,7 @@ step('payload limits and server-owned profile timestamp', async () => {
   const badAvatar = await attempt("UPDATE profiles SET avatar_url = 'javascript:alert(1)' WHERE id = $1", [U.A]);
   assert.equal(badAvatar?.code, '23514');
   assert.equal(await attempt("UPDATE profiles SET name = 'Policy A2', avatar_url = 'https://images.igdb.com/a.jpg' WHERE id = $1", [U.A]), null);
-  await asPostgres(); // updated_at is not a member-readable column
+  await asPostgres();
   const [profile] = await rows<{ fresh: boolean }>("SELECT updated_at > '2001-01-01' AS fresh FROM profiles WHERE id = $1", [U.A]);
   assert.equal(profile.fresh, true, 'updated_at is set by the trigger');
   await asScenario('A');

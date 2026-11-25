@@ -1,26 +1,9 @@
--- Phase 4: the profile showcase.
---
--- 1. A profile highlights up to five favorites (was four). The position range only widens, so every
---    existing row stays valid; set_favorite_games accepts five.
--- 2. The profile backdrop's settings, chosen by the person:
---    backdrop_game_ids  which favorites the backdrop shows, in order (null: the highlights, in order).
---                       Ids that are no longer favorites are ignored by the app, never an error.
---    backdrop_tone      a key of the app's tone palette ('accent', 'red', 'graphite', ...; null: the
---                       app's accent). A key, not a color, so the palette can be tuned later.
---    backdrop_framing   per game, how its cover sits in its panel: {"<game id>": {"x": 0-1, "y": 0-1,
---                       "zoom": 1-2.5}}. Missing games keep the automatic framing; the app clamps
---                       the values, the database only bounds the shape and size.
---    Readable by whoever may read the profile row (column grants like name and bio); writable only
---    by the owner through the existing own-row update policy.
---
--- Additive and idempotent: no data is rewritten. Stable error: favorites_limit (more than 5).
 BEGIN;
 
 ALTER TABLE public.favorite_games DROP CONSTRAINT IF EXISTS favorite_games_position_range;
 ALTER TABLE public.favorite_games ADD CONSTRAINT favorite_games_position_range
   CHECK (position IS NULL OR position BETWEEN 1 AND 5);
 
--- The profile's five highlights, in order. Other favorites of the account are kept, unplaced.
 CREATE OR REPLACE FUNCTION public.set_favorite_games(game_ids uuid[]) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 DECLARE me uuid := auth.uid(); wanted uuid[] := coalesce(game_ids, '{}'::uuid[]);

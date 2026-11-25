@@ -2,17 +2,11 @@ import { rpcArgsWithNulls } from "@clube-do-jogo/data";
 import { createClient } from "@supabase/supabase-js";
 import type { DataSupabaseClient } from "@clube-do-jogo/data";
 
-// Buckets of consume_request_limit (supabase/migrations/20261127010000_phase2_notifications.sql).
 export type RateLimitBucket = "catalog" | "invite" | "checkout" | "push" | "notes";
 export type ApiGateResult = "ok" | "unauthenticated" | "unassured" | "limited";
 
 const gateResults = new Set<string>(["ok", "unauthenticated", "unassured", "limited"]);
 
-/**
- * Session assurance (live session row, aal2 when the account has a verified factor) and
- * the per-user rate limit in one database round trip: `public.api_gate`. A null bucket
- * checks the session only. Any unexpected error fails closed as "unassured".
- */
 export async function apiGate(
   db: DataSupabaseClient,
   bucket: RateLimitBucket | null,
@@ -20,8 +14,6 @@ export async function apiGate(
   const { data, error } = await db.rpc("api_gate", rpcArgsWithNulls<"api_gate">({ bucket_name: bucket }));
   if (!error && typeof data === "string" && gateResults.has(data))
     return data as ApiGateResult;
-  // Rollout safety: api_gate arrives in migration 20261126030000. Until it is applied,
-  // PostgREST answers PGRST202 (function not found) and the previous two calls are used.
   if (error?.code === "PGRST202") {
     const { data: assured, error: sessionError } =
       await db.rpc("session_assured");
@@ -39,15 +31,8 @@ export async function rateLimit(db: DataSupabaseClient, bucket: RateLimitBucket)
   return !error && data === true;
 }
 
-// ───────────────────────── signed out ─────────────────────────
-
 export type AnonymousGateResult = "ok" | "limited" | "unavailable";
 
-/**
- * The caller's address as the platform saw it. On Vercel `x-real-ip` (and the first hop of
- * `x-forwarded-for`, which Vercel overwrites) is the client; elsewhere these headers are only as
- * trustworthy as the proxy in front. Without one, every caller shares the "unknown" key.
- */
 export function clientAddress(headers: Headers) {
   const raw =
     headers.get("x-real-ip")?.trim() ||
@@ -56,10 +41,6 @@ export function clientAddress(headers: Headers) {
   return limitAddress(raw);
 }
 
-/**
- * The unit a limit counts: an IPv4 address, or the /64 network of an IPv6 address (one machine
- * usually holds a whole /64, so counting single addresses would let it rotate past the limit).
- */
 export function limitAddress(raw: string) {
   const address = raw.replace(/^\[|\](?::\d+)?$/g, "").replace(/%.*$/, "").toLowerCase();
   const mapped = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/.exec(address);
@@ -81,10 +62,6 @@ export function limitAddress(raw: string) {
 const encoder = new TextEncoder();
 let hmacKey: { secret: string; key: Promise<CryptoKey> } | null = null;
 
-/**
- * What the database stores for an address: HMAC-SHA256 under a server secret, 128 bits in hex.
- * The raw address never leaves the server, and the key cannot be reversed by enumerating IPv4.
- */
 export async function anonymousClientKey(address: string, secret: string) {
   if (hmacKey?.secret !== secret)
     hmacKey = {
@@ -97,12 +74,6 @@ export async function anonymousClientKey(address: string, secret: string) {
 
 let serviceClient: { url: string; key: string; client: DataSupabaseClient } | null = null;
 
-/**
- * The per-address limit for signed-out catalog reads: `public.consume_anonymous_request_limit`
- * (60 a minute per address, 1200 a minute for all signed-out callers), held in the database so it
- * works across serverless instances. Only the service role may call it, so nobody can spend another
- * address's quota directly. Without the service role, or on any error, it fails closed.
- */
 export async function anonymousGate(headers: Headers): Promise<AnonymousGateResult> {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;

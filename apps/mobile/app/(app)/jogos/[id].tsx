@@ -44,11 +44,6 @@ const DESCRIPTION_EXPAND_THRESHOLD = 220;
 const BACKDROP_HEIGHT = 220;
 const dayFormat = new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'short' });
 
-/**
- * The game as a catalog page (docs/phase3-redesign.md › 1): backdrop, cover with title and facts, personal
- * actions, your summary, synopsis, gallery, information, characters and, last, the game in your clubs. It
- * never reads the active club: club relations come from every club of the person.
- */
 export default function GameDetailScreen() {
   const colors = useThemeColors();
   const theme = useNativeTheme();
@@ -147,7 +142,6 @@ export default function GameDetailScreen() {
     try {
       await Share.share({ message: `${game!.title} — ${url}`, url });
     } catch {
-      // cancelado
     }
   }
 
@@ -185,7 +179,6 @@ export default function GameDetailScreen() {
         contentContainerStyle={{ paddingBottom: insets.bottom + spacing.xxxl * 2 }}
         refreshControl={<RefreshControl refreshing={gameQuery.isRefetching} onRefresh={() => { void gameQuery.refetch(); void diary.refetch(); }} tintColor={colors.violet400} progressViewOffset={insets.top} />}
       >
-        {/* Backdrop: the trailer's thumbnail (tap to play) or the cover, blurred, across the band. */}
         <View style={styles.backdrop}>
           {thumbnail ? (
             <Pressable onPress={() => setTrailerOpen(true)} accessibilityRole="button" accessibilityLabel={`Assistir trailer de ${game.title}`} style={styles.fill}>
@@ -228,7 +221,6 @@ export default function GameDetailScreen() {
         </View>
 
         <View style={styles.content}>
-          {/* Registrar is the one filled action; ♥ and list are round beside it. */}
           <View style={styles.actions}>
             <Pressable
               onPress={() => actions.openLog(diaryGame)}
@@ -258,7 +250,6 @@ export default function GameDetailScreen() {
             </Pressable>
           </View>
 
-          {/* Your summary: status, the last log and the notes, each one tap away. */}
           <View style={styles.card}>
             <SummaryRow
               icon={status ? statusMeta[status].icon : 'ellipse-outline'}

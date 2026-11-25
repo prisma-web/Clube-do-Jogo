@@ -18,7 +18,6 @@ export interface StorefrontCoverCandidate {
   externalId: string;
 }
 
-/** Discovers a standardized storefront cover from a Wikidata-verified Steam app ID. */
 export async function discoverSteamCover(
   identity: { id: string; title: string },
   fetcher: typeof fetch = fetch,

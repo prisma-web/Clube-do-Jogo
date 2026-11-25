@@ -1,22 +1,3 @@
--- Phase 4: the club's picture and placeholder art, and the cards of the clubs page.
---
--- 1. club_settings.art: the placeholder art an admin picked (an index into the app's art set,
---    apps/web/src/lib/club-art.ts). NULL = chosen automatically from the club id. Named limit
---    (23514): club_settings_art_range. Admins write it through the existing settings_update policy.
--- 2. club_pictures: the photo an admin uploaded, one row per club, stored like note images (a
---    re-encoded image data URL, no Storage bucket). Members read it (RLS); nobody writes it directly:
---    set_club_picture(club, data_url | NULL) is the only write path (admins and owners). Named limit
---    (23514): club_pictures_image_valid (PNG/JPEG/WebP data URL, at most 600 000 characters).
--- 3. club_settings.picture_updated_at: when the picture last changed (NULL = no picture). The club
---    list reads it with the settings, so the app knows whether to fetch the picture and can use it
---    as a cache key. Only set_club_picture changes it (a trigger keeps the old value otherwise).
--- 4. my_club_cards(): one entry per club of the caller for the clubs page: member count, a few
---    member profiles, the active cycle's game and how many members are playing / finished it.
---    SECURITY INVOKER: every row it reads passes the caller's own RLS, so the counts match what the
---    club page shows.
---
--- Additive and idempotent: nullable columns, a new table, functions and a trigger created or
--- replaced. No backfill; existing clubs get their art from their id.
 BEGIN;
 
 ALTER TABLE public.club_settings ADD COLUMN IF NOT EXISTS art smallint;
@@ -46,7 +27,6 @@ REVOKE ALL ON public.club_pictures FROM PUBLIC, anon, authenticated;
 GRANT SELECT ON public.club_pictures TO authenticated;
 GRANT ALL ON public.club_pictures TO service_role;
 
--- picture_updated_at follows club_pictures: a direct settings update keeps the stored value.
 CREATE OR REPLACE FUNCTION public.keep_club_picture_stamp() RETURNS trigger
 LANGUAGE plpgsql SET search_path = public AS $$
 BEGIN
@@ -60,9 +40,6 @@ DROP TRIGGER IF EXISTS club_settings_picture_stamp ON public.club_settings;
 CREATE TRIGGER club_settings_picture_stamp BEFORE UPDATE ON public.club_settings
   FOR EACH ROW EXECUTE FUNCTION public.keep_club_picture_stamp();
 
--- Sets (data URL) or removes (NULL) the club's picture; returns the new picture_updated_at.
--- Errors: club_admin_required (42501), rate_limited (P0001, the image budget of notes),
--- club_pictures_image_valid (23514).
 CREATE OR REPLACE FUNCTION public.set_club_picture(target_club uuid, picture text) RETURNS timestamptz
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 DECLARE stamp timestamptz;
@@ -89,7 +66,6 @@ BEGIN
  RETURN stamp;
 END $$;
 
--- The clubs page: per club of the caller, what its card shows.
 CREATE OR REPLACE FUNCTION public.my_club_cards() RETURNS jsonb
 LANGUAGE sql STABLE SECURITY INVOKER SET search_path = public AS $$
  WITH mine AS (

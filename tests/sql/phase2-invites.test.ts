@@ -1,8 +1,3 @@
-// Phase 2 invites (supabase/migrations/20261127020000_phase2_invites.sql): link token and short
-// code, limits, expiry, bans, member_invites, listing/revoking and the "invite accepted" notice.
-//
-// Local stack only, inside one transaction that is always rolled back:
-//   npx tsx --test tests/sql/phase2-invites.test.ts
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { after, before } from 'node:test';
@@ -85,7 +80,6 @@ step('preview: by token without a session, by code only signed in; shows the inv
   assert.equal(byCode.club.name, 'Clube Fase 2');
   const sloppy = ` ${invite.code!.replace(/0/g, 'o').replace(/1/g, 'l')} `;
   assert.equal((await call<Record<string, any>>('preview_club_invite($1)', [sloppy])).club.name, 'Clube Fase 2', 'O/I/L are read as 0/1');
-  // Unknown invites are NULL, not an error, so wrong guesses stay counted by the rate limit.
   assert.equal(await call('preview_club_invite($1)', ['ZZZZ-ZZZZ']), null);
   assert.equal(await call('preview_club_invite($1)', ['not a code']), null);
   assert.equal(await call('preview_club_invite($1)', ['x'.repeat(43)]), null);
@@ -166,7 +160,6 @@ step('limits: uses, expiry, revocation and the plan member limit', async () => {
   await db.query('SELECT revoke_club_invite($1)', [revoked.id]);
   await as('H');
   assert.equal(await failure('redeem_club_invite($1)', [revoked.token]), 'invite_revoked');
-  // Plan limit: the free plan's member cap is reached.
   await asRoot();
   await db.query('UPDATE platform_settings SET free_members = 5');
   await as('A');

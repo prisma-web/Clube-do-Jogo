@@ -1,4 +1,3 @@
-// Read-only, fixed-cohort experiment. No DB credentials, LLM, or publication path.
 import { mkdir, writeFile, statfs } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { selectImages } from './catalog-media-selection.mjs';
@@ -76,7 +75,6 @@ for (const [name, id, site] of games.filter(g => !process.argv[3] || process.arg
       const role = /screen|gameplay/i.test(evidence) ? 'screenshot_candidate' : /cover|box.?art/i.test(evidence) ? 'cover_candidate' : 'unclassified';
       row.pageImageCandidates.push({url, role, alt:attrs.alt || '', source:page.url, publication:'needs_rights_review'});
     }
-    // Prefer explicit screenshot/cover signals; do not treat arbitrary OG art as a cover.
     row.images.push(...selectImages(row.pageImageCandidates,id));
   } catch(e) { row.errors.push(String(e)); }
   for (const video of row.videos.slice(0,3)) {
@@ -85,7 +83,6 @@ for (const [name, id, site] of games.filter(g => !process.argv[3] || process.arg
       Object.assign(video,{title:data.title, author:data.author_name, authorUrl:data.author_url, oembedAvailable:true, playbackTested:false});
     } catch(e) { video.oembedAvailable=false; video.error=String(e); }
   }
-  // Private visual inspection only; download neither trailers nor full press-kit archives.
   for (const [i,img] of row.images.entries()) {
     try {
       const data = await get(img.url,1_500_000);

@@ -66,18 +66,12 @@ interface AccountContextValue {
     operation: () => PromiseLike<unknown>,
   ) => Promise<boolean>;
   notify: (message: string) => void;
-  /** Shows an error toast with a member-friendly Portuguese message. */
   showError: (error: unknown) => void;
-  /** The local session was read (the user may still be null: signed out). */
   sessionKnown: boolean;
   productUpdate: ProductUpdate | null;
 }
 
 interface AppContextValue extends AccountContextValue {
-  /**
-   * True until the session is known and, inside a club, until the club's cycles are loaded.
-   * Pages render only after this, so they never see a placeholder month.
-   */
   authLoading: boolean;
   role: AppRole;
   isAdmin: boolean;
@@ -85,10 +79,8 @@ interface AppContextValue extends AccountContextValue {
   availableMonths: string[];
   cycles: ClubCycle[];
   activeCycle: ClubCycle | null;
-  /** Bumped only when the club's cycles actually change (e.g. an admin starts a new cycle). */
   clubRevision: number;
   isHistorical: boolean;
-  /** How many "Jogaria" votes a member may cast per cycle in this club (null = unknown). */
   voteLimit: number | null;
   setSelectedMonth: (month: string) => void;
   refreshClubState: () => Promise<void>;
@@ -169,7 +161,6 @@ function demoRewardGrant(
   };
 }
 
-/** Supabase calls resolve with `{ error }`; keep the original object (code, hint, details). */
 function getOperationError(result: unknown): unknown {
   if (!result || typeof result !== "object" || !("error" in result))
     return null;
@@ -207,7 +198,6 @@ function writeStoredMonth(
         JSON.stringify({ month, activeMonth }),
       );
   } catch {
-    // Private mode or blocked storage: the choice simply is not remembered.
   }
 }
 
@@ -220,12 +210,6 @@ function cyclesSignature(cycles: readonly ClubCycle[]) {
     .join("|");
 }
 
-/**
- * The cycles of each club the person opened, kept in memory and in sessionStorage (this tab only), the way
- * club-provider keeps the club list. Coming back to a club (from a personal tab, or after a reload) renders
- * its cycle at once; the fresh state is fetched in the background and replaces it. Entries carry the account
- * id and are ignored for any other account; signing out clears them.
- */
 type ClubStateSnapshot = { accountId: string; cycles: ClubCycle[]; voteLimit: number | null };
 const CLUB_STATE_CACHE_PREFIX = "clube-do-jogo:club-state:";
 const clubStateCache = new Map<string, ClubStateSnapshot | null>();
@@ -251,7 +235,6 @@ function writeClubState(clubId: string, snapshot: ClubStateSnapshot) {
   try {
     sessionStorage.setItem(CLUB_STATE_CACHE_PREFIX + clubId, JSON.stringify(snapshot));
   } catch {
-    // Blocked or full storage: the cycles are simply fetched again after a reload.
   }
 }
 
@@ -263,11 +246,9 @@ function clearClubStateCache() {
       if (key?.startsWith(CLUB_STATE_CACHE_PREFIX)) sessionStorage.removeItem(key);
     }
   } catch {
-    // Nothing to clear.
   }
 }
 
-/** The month a club opens on, given its cycles and what was selected before (see `applyCycles`). */
 function pickMonth(
   clubId: string,
   cycles: readonly ClubCycle[],
@@ -276,18 +257,13 @@ function pickMonth(
 ) {
   const active = cycles.find((item) => item.status === "active") || null;
   const months = cycles.map((item) => item.month);
-  // An explicitly chosen past cycle stays selected.
   if (current && months.includes(current) && current !== previousActive) return current;
   if (current === null) {
-    // First load: a stored choice counts only while the same cycle is still active,
-    // otherwise everyone opens the club on the open cycle.
     const stored = readStoredMonth(clubId);
     return stored && months.includes(stored.month) && stored.activeMonth === (active?.month ?? null)
       ? stored.month
       : active?.month || months[0] || monthKey();
   }
-  // The member was on the open cycle (or on one that no longer exists): follow the
-  // club to its current cycle, e.g. after an admin starts the next one.
   return active?.month || months[0] || monthKey();
 }
 
@@ -383,7 +359,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [showError],
   );
 
-  // Account-level data: fetched once per signed-in user, not per club or per auth event.
   const fetchProfile = useCallback(async (id: string) => {
     const { data, error } = await createClient()
       .from("profiles")
@@ -421,8 +396,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     };
   }, [isDemo]);
 
-  // Session: INITIAL_SESSION delivers the stored session (no network). SIGNED_IN on every tab
-  // focus and the hourly TOKEN_REFRESHED keep the same user and must not refetch anything.
   useEffect(() => {
     if (isDemo) return;
     const { data: listener } = createClient().auth.onAuthStateChange(
@@ -449,7 +422,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (isDemo || !userId) return;
     let alive = true;
-    // Deferred so Supabase calls never run inside the auth callback's lock.
     const timer = window.setTimeout(() => {
       void Promise.all([fetchProfile(userId), fetchRewards(userId)]).catch(
         (error) => {
@@ -485,8 +457,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     };
   }, [fetchRewards, isDemo, userId]);
 
-  // "Usar o tema do clube" applies only inside club routes (clubId comes from /c/<slug>): outside
-  // them, personal screens show the person's own theme again.
   useEffect(() => {
     if (clubId || forceDefaultTheme) return;
     const personal = resolveTheme(window.localStorage.getItem(THEME_STORAGE_KEY)) || DEFAULT_THEME;
@@ -564,7 +534,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setProfile(next);
         return true;
       }
-      // updated_at belongs to the database (trigger); members may only send these columns.
       return runOptimistic(
         "Atualizando perfil…",
         () => setProfile(next),
@@ -625,7 +594,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const signOut = useCallback(async () => {
     if (!isDemo && userId) {
-      // Notes already on the server are removed from this device; unsent ones stay here.
       const notes = await import("@/lib/notes-sync")
         .then(({ clearSyncedLocalNotes }) => clearSyncedLocalNotes(userId))
         .catch(() => null);
@@ -640,8 +608,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     clearClubStateCache();
     if (!isDemo)
       await runOperation("Saindo da conta…", async () => {
-        // Every sign-out path stops this browser's web push while the session can still
-        // delete the server row (idempotent; never throws).
         await releaseBrowserPush();
         return createClient().auth.signOut();
       });
@@ -658,8 +624,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           grant.reward.kind === "theme" && isThemeId(grant.reward.theme_id),
       )
       .map((grant) => grant.reward.theme_id as ThemeId);
-    // Local demo mode (and the local full stack, by flag) exposes the reward themes for visual
-    // review without changing reward availability for members anywhere else.
     const unlockAll =
       isDemo ||
       (clientLocalDevelopment() &&
@@ -706,7 +670,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     ],
   );
 
-  // "Salvando…": one toast while some operation runs. An error shown meanwhile replaces it and stays.
   const operationLabel = operations.at(-1)?.label;
   useEffect(() => {
     if (!operationLabel) return;
@@ -716,7 +679,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <AccountContext.Provider value={account}>
-      {/* Club state (and the page tree) restarts when the club changes; account data stays. */}
       <ClubStateProvider
         key={`${userId || "anonymous"}:${clubId || "personal"}`}
         setRewardGrants={setRewardGrants}
@@ -754,8 +716,6 @@ function ClubStateProvider({
   const pathname = usePathname();
   const supabase = useMemo(() => createClient(clubId), [clubId]);
   const userId = user?.id || null;
-  // What this tab already knows about the club (never read while the session is unknown, so the first
-  // client render matches the server's).
   const [cached] = useState(() => {
     const snapshot = clubId && userId && !isDemo ? readClubState(clubId, userId) : null;
     return snapshot && clubId ? { ...snapshot, month: pickMonth(clubId, snapshot.cycles, null, null) } : null;

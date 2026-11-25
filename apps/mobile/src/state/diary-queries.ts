@@ -52,7 +52,6 @@ export type { DiaryEntry, DiaryGame, FavoriteEntry, GameClubRelation, GameDiary,
 
 type Context = ReturnType<typeof useAppInternal>;
 
-/** Every diary cache starts with this prefix, so a write can refresh all of them at once. */
 const DIARY = 'diary';
 
 function diaryKey(context: Context, ...parts: unknown[]) {
@@ -74,13 +73,10 @@ function me(context: Context) {
   return context.userId;
 }
 
-/** Refreshes every personal cache and, a moment later, the club progress the database projects from the diary. */
 function refreshAfterWrite(queryClient: QueryClient) {
   void queryClient.invalidateQueries({ queryKey: [DIARY] });
   setTimeout(() => void queryClient.invalidateQueries({ queryKey: ['progress'] }), 800);
 }
-
-// ---------------------------------------------------------------- reads
 
 export function useGameDiary(gameId: string | null | undefined) {
   const context = useAppInternal();
@@ -161,7 +157,6 @@ export function useIsFavorite(gameId: string) {
   });
 }
 
-/** The game's cycles and open votes in every club of the person (never only the active one). */
 export function useGameClubRelations(gameId: string) {
   const context = useAppInternal();
   return useQuery<GameClubRelation[], Error>({
@@ -218,13 +213,10 @@ export function useMarkNotificationsRead() {
   });
 }
 
-// ---------------------------------------------------------------- writes
-
 export type SaveLogVariables =
   | { kind: 'create'; game: DiaryGame; input: LogInput }
   | { kind: 'edit'; entry: { id: string; game_id: string }; input: LogInput };
 
-/** Saves a new log or edits one. Errors stay on the mutation (the sheet shows them and keeps the form). */
 export function useSaveLog() {
   const context = useAppInternal();
   return useMutation<void, Error, SaveLogVariables>({
@@ -258,7 +250,6 @@ export function useDeleteLog() {
   });
 }
 
-/** Sets (or clears) a game's status, applied at once and undone if the server refuses it. */
 export function useSetGameStatus() {
   const context = useAppInternal();
   return useMutation<void, Error, { gameId: string; status: GameStatus | null }, { previous?: GameDiary }>({

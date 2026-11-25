@@ -1,7 +1,6 @@
 import { test, expect } from "@playwright/test";
 import pg from "pg";
 import { DATABASE_URL, latestMail, testEmail, NAVIGATION } from "./support";
-/** The /auth/confirm link of the latest message Mailpit received for an address. */
 async function localEmailLink(email: string) {
   let link = "";
   await expect
@@ -17,8 +16,6 @@ async function localEmailLink(email: string) {
       { timeout: 30000 },
     )
     .toBe(true);
-  // The repo's templates verify a token hash on the app itself (/auth/confirm); a local Supabase that
-  // was not restarted since then still sends Supabase's default /auth/v1/verify link. Both stay local.
   expect(["http://127.0.0.1:43122", "http://127.0.0.1:54381"]).toContain(
     new URL(link).origin,
   );
@@ -37,12 +34,9 @@ test("sign-up keeps next, and password recovery and reauthentication go through 
   await page.getByRole("textbox", { name: "E-mail", exact: true }).fill(email);
   await page.getByLabel("Senha", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Criar conta", exact: true }).click();
-  // The local stack confirms sign-ups right away (enable_confirmations = false in
-  // infra/local-supabase/supabase/config.toml): the new account enters and keeps `next`.
   await expect(page).toHaveURL(/\/clubes\?onboarding=mail$/, {
     timeout: 30000,
   });
-  // Recovery starts in a fresh browser session, not an already authenticated account.
   const context = await browser.newContext();
   const recovery = await context.newPage();
   await recovery.goto("/recuperar-senha");

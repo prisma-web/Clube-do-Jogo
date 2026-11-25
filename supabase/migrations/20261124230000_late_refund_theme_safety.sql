@@ -13,7 +13,6 @@ BEGIN
   UPDATE checkout_orders SET status=event_type WHERE id=target_order;
   UPDATE club_theme_licenses SET revoked_at=now() WHERE order_id=target_order;
   UPDATE club_boosts SET revoked_at=now() WHERE order_id=target_order;
-  -- A delayed event for an OLD purchase must not disable a subsequently reacquired theme.
   UPDATE club_settings SET active_theme='original' WHERE club_id=purchase.club_id AND active_theme=purchase.theme_id
    AND NOT EXISTS(SELECT 1 FROM club_theme_licenses l WHERE l.club_id=purchase.club_id AND l.theme_id=purchase.theme_id AND l.revoked_at IS NULL);
  ELSIF event_type='paid' AND purchase.status IN ('pending','failed','expired') THEN

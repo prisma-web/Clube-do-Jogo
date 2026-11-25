@@ -1,5 +1,3 @@
-// A review proposes media; this boundary performs the same guarded download and
-// encoding used by the automatic worker. No metadata or collection jobs change.
 import sharp from "sharp";
 import { createHash } from "node:crypto";
 import { validateDecision, reviewFingerprint, REVIEW_SCHEMA } from "./review.mjs";
@@ -13,9 +11,7 @@ const rawDecisionDigest = (d) => createHash("sha256").update(JSON.stringify({
   visualInspected: d.visualInspected === true, reviewer: d.reviewer,
   evidence: d.evidence, proposals: d.proposals || {},
 })).digest("hex");
-/** Machine-independent: evidence paths are hashed in their data-dir-relative form. */
 export const decisionDigest = (d) => rawDecisionDigest(portableDecision(d));
-/** Digests a decision may carry in catalog provenance; the raw form predates portable paths. */
 export const decisionDigests = (d) => [...new Set([decisionDigest(d), rawDecisionDigest(d)])];
 export { rawDecisionDigest as legacyDecisionDigest };
 
@@ -28,7 +24,6 @@ export function alreadyApplied(game, decision) {
     digests.includes(entry.decisionDigest) && !entry.issues?.length);
 }
 
-// Validate the entire batch before the worker makes even the first media change.
 export function validateReviewBatch(payload, games) {
   if (payload?.schema !== REVIEW_SCHEMA || !Array.isArray(payload.decisions) ||
       payload.decisions.length < 1 || payload.decisions.length > 1000)
@@ -72,8 +67,6 @@ const provenance = (candidate, decision, at) => ({
   reviewFingerprint: decision.fingerprint,
 });
 
-/** Call only inside the catalog worker lock. publishCover updates cover+history;
- * publishScreenshot returns its local URL. get must enforce DNS/redirect safety. */
 export async function applyReviewDecision(game, input, io) {
   if (alreadyApplied(game, input)) return {
     ...game.provenance.llmRefinementHistory.findLast((entry) => decisionDigests(input).includes(entry.decisionDigest)),
@@ -97,7 +90,6 @@ export async function applyReviewDecision(game, input, io) {
       const decoder = sharp(response.bytes, { limitInputPixels: 24_000_000 });
       const m = await decoder.metadata();
       if (!m.width || !m.height || m.width < 240 || m.height < 320) throw Error("cover: image too small");
-      // An explicitly inspected horizontal official image remains a valid fallback.
       const { bytes, stored } = await encodeCover(decoder);
       await io.publishCover({ ...provenance(candidate, decision, report.at), width: m.width, height: m.height, ...stored, bytes: bytes.length }, bytes);
       report.coverChanged = true;
@@ -114,8 +106,6 @@ export async function applyReviewDecision(game, input, io) {
       await attempt(async () => {
         if (replacing && candidates.length !== decision.proposals.gallery.length)
           throw Error("gallery: replacement aborted because some candidates lack evidence");
-        // Encode to the content-addressed store, but expose no new selection until
-        // every proposed replacement passed decoding and deduplication.
         const target = replacing ? { ...game, screenshot_urls: [], provenance: { ...game.provenance, gallery: [] } } : game;
         const result = await acceptGallery(target, candidates, io);
         report.issues.push(...result.issues);
@@ -144,11 +134,7 @@ export async function applyReviewDecision(game, input, io) {
       const response = await io.get(`https://www.youtube.com/oembed?url=${encodeURIComponent(url)}&format=json`, 200_000);
       const data = JSON.parse(response.bytes.toString());
       const exactReviewedTitle = normalize(data.title || "") === normalize(candidate.title);
-      // Proposed titles can be hypotheses from blocked search results. The live
-      // oEmbed title still has to pass the game's identity/edition policy below.
       if (decision.status === "approved" && !exactReviewedTitle) throw Error("trailer: reviewed title changed or mismatched");
-      // The reviewer vouched for this exact video; the title policy still bars fan videos,
-      // sequels and other editions (trailer-match.mjs, `reviewed`).
       const score = trailerScore(data, game, { official: false, reviewed: true });
       if (!score) throw Error("trailer: game or edition identity mismatch");
       if (game.trailer_url) (game.provenance.trailerHistory ||= []).push({ ...game.provenance.trailer, url: game.trailer_url, replacedAt: report.at });

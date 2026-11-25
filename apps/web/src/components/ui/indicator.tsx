@@ -1,12 +1,5 @@
 "use client";
 
-/**
- * Indicador de seleção de uma barra (tab bar, sidebar, segmented). Move-se como no iOS 26: a borda voltada para o
- * movimento lidera numa mola rápida e a outra segue numa mais macia, então a pílula estica até o item novo e se
- * acomoda. Medido com offsetLeft/offsetTop dentro da própria barra (ignora rolagem e transforms).
- *
- * A barra é o elemento pai do indicador e precisa ser `position: relative`.
- */
 import { useLayoutEffect, useRef, useState } from "react";
 import { animate, motion, useMotionValue, useTransform } from "motion/react";
 import { indicatorLead, indicatorTrail, prefersReducedMotion } from "@/lib/motion";
@@ -42,9 +35,7 @@ export function SlidingIndicator({
   watch,
   className,
 }: {
-  /** O item selecionado dentro da barra (null esconde o indicador). */
   find: (root: HTMLElement) => HTMLElement | null;
-  /** Remede (e anima) quando muda: o valor selecionado. */
   watch: unknown;
   className?: string;
 }) {
@@ -94,7 +85,6 @@ export function SlidingIndicator({
       void animate(t, box.t, dy < 0 ? indicatorLead : indicatorTrail);
       void animate(b, box.b, dy > 0 ? indicatorLead : indicatorTrail);
     };
-    // Redimensionar re-posiciona sem animar; a primeira chamada (ao observar) é ignorada.
     const ro = new ResizeObserver(() => {
       const el = findRef.current(root);
       if (!el || !target) return place(false);

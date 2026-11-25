@@ -6,7 +6,6 @@ import { useApp } from './app-provider';
 import { CosmicHearthScene } from './cosmic-hearth-scene';
 import { CosmicSpaceflight } from './cosmic-spaceflight';
 
-/** The Fogueira Cósmica scene; nothing is mounted under the other themes (its animations and timers stay off). */
 export function CosmicBackdrop() {
   const { theme } = useApp();
   const [mode, setMode] = useState<CosmicBackdropMode>('hearth');

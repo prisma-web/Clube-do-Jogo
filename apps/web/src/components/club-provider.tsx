@@ -36,11 +36,6 @@ function toClubs(rows: MembershipRow[]): Club[] {
     .sort((left, right) => left.name.localeCompare(right.name, "pt-BR"));
 }
 
-/**
- * The club list of the last signed-in account, kept in sessionStorage (this tab only) so a reload
- * renders the shell and the club layout at once; the list is then refreshed in the background.
- * The entry carries the account id and is ignored for any other account.
- */
 type ClubsSnapshot = { accountId: string; clubs: Club[] };
 const CLUBS_CACHE_KEY = "clube-do-jogo:clubs";
 let cachedSnapshot: ClubsSnapshot | null | undefined;
@@ -63,7 +58,6 @@ function writeClubsCache(snapshot: ClubsSnapshot | null) {
     if (snapshot) sessionStorage.setItem(CLUBS_CACHE_KEY, JSON.stringify(snapshot));
     else sessionStorage.removeItem(CLUBS_CACHE_KEY);
   } catch {
-    // Blocked storage: the list is simply fetched again on the next reload.
   }
 }
 
@@ -82,7 +76,6 @@ export function ClubProvider({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const slug = pathname.match(/^\/c\/([^/]+)/)?.[1];
   const demo = !process.env.NEXT_PUBLIC_SUPABASE_URL;
-  // Read after hydration (the server snapshot is null), before the first paint.
   const cached = useSyncExternalStore(noSubscription, readClubsCache, () => null);
   const [session, setSession] = useState<{ accountId: string | null } | null>(
     demo ? { accountId: "demo-user" } : null,
@@ -90,11 +83,8 @@ export function ClubProvider({ children }: { children: React.ReactNode }) {
   const [fetched, setFetched] = useState<ClubsSnapshot | null>(null);
   const [failure, setFailure] = useState<{ accountId: string } | null>(null);
   const [revision, setRevision] = useState(0);
-  // Until the session is read, the cached account stands in, so cached queries and the club
-  // layout render at once. The auth event then confirms it or replaces it.
   const accountId = session ? session.accountId : (cached?.accountId ?? null);
 
-  // The signed-in user comes from the local session (no network call); RLS enforces access.
   useEffect(() => {
     if (demo) return;
     const supabase = createClient();
@@ -102,8 +92,6 @@ export function ClubProvider({ children }: { children: React.ReactNode }) {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event, next) => {
       const nextId = event === "SIGNED_OUT" ? null : next?.user.id || null;
-      // TOKEN_REFRESHED and the SIGNED_IN emitted on every tab focus keep the same user:
-      // nothing to reload. Only a different account (or sign-out) changes the club list.
       setSession((current) =>
         current && current.accountId === nextId ? current : { accountId: nextId },
       );
@@ -123,7 +111,6 @@ export function ClubProvider({ children }: { children: React.ReactNode }) {
     const supabase = createClient();
     const load = async () => {
       try {
-        // Memberships, clubs and each club's timezone, art and picture version in one request.
         const { data, error } = await supabase
           .from("club_memberships")
           .select("role,clubs(id,name,slug,club_settings(timezone,art,picture_updated_at))")
@@ -133,8 +120,6 @@ export function ClubProvider({ children }: { children: React.ReactNode }) {
         if (!active) return;
         const next = toClubs((data || []) as unknown as MembershipRow[]);
         setFailure(null);
-        // Keep the same array (and club objects) when nothing changed, so consumers that
-        // depend on `club` do not reload or reset their forms.
         setFetched((current) => {
           const previous =
             current?.accountId === sessionAccountId
@@ -153,8 +138,6 @@ export function ClubProvider({ children }: { children: React.ReactNode }) {
       }
     };
     void load();
-    // Only this user's own memberships matter for the club list (join, leave, role change,
-    // removal). Other members joining the club must not reload it.
     const unsubscribe = subscribeChannel(supabase, () =>
       supabase.channel(`my-club-memberships:${sessionAccountId}`).on(
         "postgres_changes",
@@ -177,7 +160,6 @@ export function ClubProvider({ children }: { children: React.ReactNode }) {
     fetched?.accountId === accountId ? fetched : cached?.accountId === accountId ? cached : null;
   const clubs = demo ? DEMO_CLUBS : accountId && known ? known.clubs : NO_CLUBS;
   const failed = Boolean(accountId && failure?.accountId === accountId);
-  // A failed refresh keeps the cached list on screen; the error shows only with nothing to show.
   const error =
     failed && !known ? "Não foi possível carregar seus clubes. Tente novamente." : null;
   const loading = !demo && !known && !failed && (session ? Boolean(session.accountId) : true);

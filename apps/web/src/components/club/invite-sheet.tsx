@@ -26,19 +26,13 @@ import {
   type CreatedClubInvite,
 } from "@/lib/invites";
 
-/** The link and code of an invite, which exist only in the answer to its creation. */
 export interface InviteSecret {
   url: string;
   code: string | null;
 }
 
-/**
- * Invites created in this session, by id: the server keeps only hashes, so the list can offer "copiar"
- * again only for these (until the page is reloaded).
- */
 export const createdInvites = new Map<string, InviteSecret>();
 
-/** Copy link, copy code and share (Web Share API when the browser has it). */
 export function InviteActions({ secret, clubName }: { secret: InviteSecret; clubName: string }) {
   const toast = useToast();
   const copy = async (text: string, done: string) => {
@@ -77,7 +71,6 @@ export function InviteActions({ secret, clubName }: { secret: InviteSecret; club
   );
 }
 
-/** The invite as it is handed over: the code in large type and the link, both selectable. */
 export function InviteCard({ secret }: { secret: InviteSecret }) {
   return (
     <div className="card overflow-hidden">
@@ -97,10 +90,6 @@ export function InviteCard({ secret }: { secret: InviteSecret }) {
   );
 }
 
-/**
- * New invite, Discord style: how long it lasts, how many times it can be used and whether it also has a
- * short code. After creating, the same sheet shows the link and the code with copy and share.
- */
 export function CreateInviteSheet({
   open,
   onOpenChange,
@@ -122,7 +111,6 @@ export function CreateInviteSheet({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [created, setCreated] = useState<{ invite: CreatedClubInvite; secret: InviteSecret } | null>(null);
-  // Each opening starts a new invite with the defaults.
   const [wasOpen, setWasOpen] = useState(open);
   if (open !== wasOpen) {
     setWasOpen(open);

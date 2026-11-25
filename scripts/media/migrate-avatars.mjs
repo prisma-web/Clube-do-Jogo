@@ -1,22 +1,4 @@
 #!/usr/bin/env node
-// One-off, re-runnable: copies profile pictures that are external links (Google, Discord, GitHub,
-// any https URL someone typed) into the public media bucket, as avatars/<user-id>/<sha256>.webp,
-// and prints the SQL that points each profile at its copy.
-//
-//   node scripts/media/migrate-avatars.mjs              dry run: downloads and compresses, uploads nothing
-//   node scripts/media/migrate-avatars.mjs --execute    uploads, then prints and saves the UPDATEs
-//
-// Each UPDATE only applies while the profile still has the link that was copied
-// (`WHERE id = … AND avatar_url = <old>`), so a person who changed their picture meanwhile keeps it.
-// avatar_crop is kept: the copy keeps the aspect ratio (only scaled down to 512 px), and the crop is
-// stored in percentages. Already copied avatars (MEDIA_PUBLIC_URL/avatars/…) are skipped.
-//
-// Reads profiles with the service role: SUPABASE_URL (or NEXT_PUBLIC_SUPABASE_URL) and
-// SUPABASE_SERVICE_ROLE_KEY; bucket from MEDIA_*. --local uses the local stack and its Storage
-// bucket "clubedojogo-public" instead (never production). Options: --concurrency <n> (default 4),
-// --out <file> (default .local/avatar-migration/updates-<time>.sql),
-// --input <json> ([{ id, avatar_url }] instead of reading profiles; tests),
-// --allow-insecure-sources (http and private addresses as sources; local tests only).
 import { createHash } from "node:crypto";
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
@@ -87,7 +69,6 @@ function privateAddress(address) {
   return a === 10 || a === 127 || a === 0 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) || a >= 224;
 }
 
-/** Downloads an image link: https only, public addresses only, ≤ 3 redirects, ≤ 5 MB, an image type. */
 async function download(link) {
   let url = new URL(link);
   for (let hop = 0; hop <= 3; hop++) {
@@ -119,7 +100,6 @@ async function download(link) {
   throw new Error("redirects");
 }
 
-/** WebP, longest side ≤ 512 px, ≤ 200 KB; aspect ratio kept so avatar_crop (percentages) still fits. */
 async function compress(source) {
   const meta = await sharp(source, { limitInputPixels: 40_000_000 }).metadata();
   if (!["jpeg", "png", "webp", "gif", "avif", "heif", "tiff"].includes(meta.format || "")) throw new Error(`format_${meta.format}`);
@@ -179,7 +159,6 @@ if (!updates.length) {
 } else if (!args.execute) {
   console.error(`Simulação: ${report.wouldCopy} fotos seriam copiadas (${(report.storedBytes / 1024).toFixed(0)} KB). Nada foi enviado; rode com --execute no dia do deploy.`);
 } else {
-  // Sorted (by profile id): the same run gives the same file.
   const sql = ["-- Avatares copiados para o bucket de mídia (scripts/media/migrate-avatars.mjs).", "BEGIN;", ...updates.sort(), "COMMIT;", ""].join("\n");
   const out = resolve(args.out || resolve(root, `.local/avatar-migration/updates-${new Date().toISOString().replace(/[:.]/g, "-")}.sql`));
   await mkdir(dirname(out), { recursive: true });

@@ -15,7 +15,6 @@ export function parseAvatarUrlInput(raw: string): { value: string | null; error:
     new URL(trimmed);
     if (isStoredImageUrl(trimmed)) return { value: trimmed, error: null };
   } catch {
-    // falls through to the message below
   }
   return { value: null, error: 'Informe um endereço https válido para o avatar (ex.: https://exemplo.com/avatar.png).' };
 }

@@ -5,18 +5,12 @@ import { useClub } from "@/components/club-provider";
 import type { Game } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-/**
- * "Personalizado · <Clube>": marks a club custom game (only that club's members see it). Without the
- * club in the person's list (an ex-member's diary), just "Personalizado". Renders nothing for
- * catalog games, so it can sit next to any game title.
- */
 export function CustomGameBadge({
   game,
   compact,
   className,
 }: {
   game: Pick<Game, "custom_club_id"> | null | undefined;
-  /** Just "Personalizado": inside the club's own screens the club goes without saying. */
   compact?: boolean;
   className?: string;
 }) {

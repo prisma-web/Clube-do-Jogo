@@ -29,11 +29,6 @@ import { radii, spacing, themedStyles, typography, useThemeColors } from '@/them
 
 const ROLE_LABELS = { owner: 'Dono', admin: 'Administrador', member: 'Membro' } as const;
 
-/**
- * The club on one scrolling page (docs/phase3-redesign.md › 4): the cycle hero, the next meeting, the
- * conversation, the vote on the next game, the club's progress and the rest of the club. Whatever needs room
- * has its own page (conversation, voting, past cycles); nothing here is a tab.
- */
 export default function ClubScreen() {
   const { clubId, isDemo } = useApp();
   const styles = useStyles();
@@ -57,7 +52,6 @@ function ClubPage() {
   const scrollRef = useRef<ScrollView>(null);
   const progressY = useRef(0);
 
-  // The club page always shows the open cycle: a past cycle or month browsed elsewhere resets here.
   useFocusEffect(useCallback(() => {
     if (selectedMonth !== activeMonth) setSelectedMonth(activeMonth);
   }, [activeMonth, selectedMonth, setSelectedMonth]));
@@ -75,7 +69,6 @@ function ClubPage() {
   const ranking = useRanking();
   const comments = useComments(game?.id ?? '', activeMonth);
 
-  // The member's own state follows their diary at once; the database projects it for everyone else.
   const mine = projectedProgress(diary.data?.status);
   const rows: ProgressRow[] | undefined = useMemo(
     () => progress.data?.map(row => ({

@@ -1,10 +1,3 @@
--- Phase 4: how strongly the profile backdrop is tinted with its tone, chosen by the person.
---
--- profiles.backdrop_intensity  0 (no tint: the covers stay in gray) to 100 (fully tinted); null keeps
---                              the app's default. Readable and writable like the other backdrop_*
---                              columns (20261129030000_phase4_profile_showcase.sql).
---
--- Additive and idempotent: no data is rewritten.
 BEGIN;
 
 ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS backdrop_intensity smallint;

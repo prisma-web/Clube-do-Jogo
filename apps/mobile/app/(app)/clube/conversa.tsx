@@ -4,7 +4,6 @@ import { Timeline } from '@/features/timeline/Timeline';
 import { useApp } from '@/state/app-provider';
 import { useClubCycles } from '@/state/club-queries';
 
-/** The open cycle's conversation, on its own page (from the club page's "Conversa"). */
 export default function ConversationScreen() {
   const { activeMonth } = useApp();
   const cycles = useClubCycles();

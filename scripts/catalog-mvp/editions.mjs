@@ -1,10 +1,3 @@
-// Paired releases ("Pokémon Ruby and Sapphire") stay ONE catalog entry and gain
-// `editions: [{ title, cover }]`, which GameCover renders as a multi-pack.
-//
-// Detection needs no model: Wikidata classes the pair item as "paired versions of a video
-// game" (or the two Pokémon subclasses) and lists each edition under P527 "has part(s)".
-// Each edition's box art comes from the TheGamesDB record with that edition's exact title,
-// on one of the game's platforms, within two years of its release.
 import { createHash } from "node:crypto";
 import { copyFile, mkdir, stat } from "node:fs/promises";
 import { resolve } from "node:path";
@@ -15,28 +8,21 @@ import { tgdbFrontBoxart } from "./enrich-covers.mjs";
 import { atomic, fetcher, gameYear, loadEntity, readJson, values } from "./enrich-lib.mjs";
 
 export const STAGED_EDITIONS = "enrich/editions.json";
-/** Pokémon paired versions, their paired remakes, paired versions of a video game. */
 export const PAIRED_CLASSES = new Set(["Q116774927", "Q116774997", "Q116809654"]);
 const VIDEO_GAME = "Q7889";
 export const MAX_EDITIONS = 5;
 const sha = /^[a-f0-9]{64}$/;
-// Served by the cover route itself (?edition=), so every rule written for covers
-// (proxy allowlist, rate-limit exemption) already applies to edition covers.
 export const editionUrl = (gameId, hash) => `/api/local-catalog/${gameId}/cover?edition=${hash}`;
 
-/** QIDs of the editions of a paired release, or [] when the item is not one. */
 export function pairedParts(entity) {
   if (!values(entity, "P31").some((v) => PAIRED_CLASSES.has(v?.id))) return [];
   return [...new Set(values(entity, "P527").map((v) => v?.id).filter((id) => /^Q\d+$/.test(id || "")))];
 }
-/** Stand-in identity used to match one edition against an archive record. */
 export function editionIdentity(game, title) {
-  // Archives append "Version": "Pokémon Ruby Version", "Pokémon Black Version 2".
   const numbered = /^(.*\S)\s+(\d+)$/.exec(title);
   return { title, aliases: [`${title} Version`, `${title} Edition`, ...(numbered ? [`${numbered[1]} Version ${numbered[2]}`] : [])], platforms: game.platforms || [],
     release_year: gameYear(game), releases: game.releases || [] };
 }
-/** The app-facing list: 2 to 5 editions that all have a local cover. */
 export function validEditionList(editions, gameId) {
   const prefix = `/api/local-catalog/${gameId}/cover?edition=`;
   const list = (Array.isArray(editions) ? editions : []).filter((edition) =>
@@ -59,7 +45,6 @@ export async function discoverEditions(dir, { ids, retry = false } = {}) {
     const parts = pairedParts(await loadEntity(dir, game.qid));
     if (parts.length >= 2) bundles.push({ game, parts });
   }
-  // Labels and classes of every edition item, 50 per request.
   const wanted = [...new Set(bundles.flatMap((bundle) => bundle.parts))];
   const items = {};
   for (let i = 0; i < wanted.length; i += 50) {
@@ -68,10 +53,8 @@ export async function discoverEditions(dir, { ids, retry = false } = {}) {
     if (!data.entities) throw new Error(`Wikidata: ${data.error?.info || "no entities"}`);
     Object.assign(items, data.entities);
   }
-  /** Front box art of every archive record that matches one edition, best region first. */
   async function boxarts(game, title) {
     const identity = editionIdentity(game, title), found = [], notes = [];
-    // The archive search is literal: "Pokémon Black 2" does not find "Pokémon Black Version 2".
     for (const query of [title, ...identity.aliases]) {
       const search = await net.get(`https://thegamesdb.net/search.php?name=${encodeURIComponent(query)}`, { cap: 2_000_000 });
       const matches = archiveSearch(search.bytes.toString(), identity, "tgdb").slice(0, 4);
@@ -107,7 +90,6 @@ export async function discoverEditions(dir, { ids, retry = false } = {}) {
     for (const qid of parts) {
       const item = items[qid];
       const title = item?.labels?.en?.value || item?.labels?.mul?.value || item?.labels?.pt?.value;
-      // DLC and expansion passes are parts too; a part that has its own catalog entry is a separate game.
       if (!title || !values(item, "P31").some((v) => v?.id === VIDEO_GAME) || known.has(qid)) continue;
       const edition = { qid, title, tried: [], options: [] };
       record.editions.push(edition);
@@ -120,8 +102,6 @@ export async function discoverEditions(dir, { ids, retry = false } = {}) {
         }
       } catch (error) { edition.tried.push(`error:${error.message}`); }
     }
-    // Editions of one release share a box format. An outlier (a hardware bundle box, another
-    // region's sleeve) is replaced by the next matching record with the common shape.
     const covered = record.editions.filter((edition) => edition.candidate);
     for (const edition of covered) {
       const others = covered.filter((other) => other !== edition).map((other) => aspect(other.candidate)).sort((a, b) => a - b);
@@ -146,10 +126,6 @@ export async function discoverEditions(dir, { ids, retry = false } = {}) {
     network: net.counters };
 }
 
-/**
- * Publish a staged bundle onto `game` (inside the worker lock). At least two editions need
- * a cover; a later third edition without box art is recorded in `editionsMissing`.
- */
 export async function applyEditions(dir, game, staged, { execute, at }) {
   const ready = (staged.editions || []).filter((edition) => edition.candidate).slice(0, MAX_EDITIONS);
   if (ready.length < 2) return false;

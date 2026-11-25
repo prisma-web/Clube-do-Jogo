@@ -17,8 +17,6 @@ export function subscribeProductUpdateReopen(listener: Listener): () => void {
   return () => listeners.delete(listener);
 }
 
-// Two modals at once fight for the screen (and iOS presents only one), so anything else that
-// opens by itself waits while the update sheet is up or still deciding whether to open.
 let sheetBusy = false;
 const busyListeners = new Set<Listener>();
 

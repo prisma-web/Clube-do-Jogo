@@ -12,11 +12,6 @@ const geistSans = Geist({
   subsets: ["latin"],
 });
 
-// next/font gera um fallback local com `size-adjust` para cada fonte, então a troca da fonte
-// de sistema para a web font não desloca o layout (docs/design-system.md › Anti-piscada).
-// Geist Mono, Nunito and Fredoka are used only by optional themes (retro-tech, peaceful-island,
-// cosmic-campfire): they still load when such a theme is active, but are not preloaded with
-// high priority on every page.
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
   subsets: ["latin"],
@@ -29,7 +24,6 @@ const nunito = Nunito({
   preload: false,
 });
 
-// Ilha Pacífica's display face (titles, tags, tab labels).
 const fredoka = Fredoka({
   variable: "--font-fredoka",
   subsets: ["latin"],
@@ -63,8 +57,6 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   themeColor: "#0a0a0e",
   colorScheme: "dark light",
-  // Android: the on-screen keyboard shrinks the page (not only the visual viewport), so fixed layers, sheets and
-  // composers end right above it, as in a native app. iOS ignores it (hooks/use-keyboard-inset.ts covers it).
   interactiveWidget: "resizes-content",
 };
 

@@ -1,4 +1,3 @@
-// Generates a self-contained, local comparison site from the reproducible pilot artifacts.
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
@@ -155,8 +154,6 @@ for (const row of commons)
       : undefined,
   });
 
-// Product hypothesis requested by the user: Commons first, then prior official-page candidates;
-// known explicit non-commercial/reproduction restrictions remain excluded.
 const explicitlyRestricted = new Set(["Q59756366", "Q193581", "Q49740"]);
 const v4 = [];
 for (const base of generic) {

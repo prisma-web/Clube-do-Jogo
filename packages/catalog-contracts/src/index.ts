@@ -10,7 +10,6 @@ export type JobState =
 export interface Evidence {
   field: string;
   url: string;
-  /** UTC ingestion timestamp recorded by the worker, not a model-supplied source date. */
   collectedAt: string;
   license: string;
   confidence: number;
@@ -21,7 +20,6 @@ export interface CatalogGame {
   title: string;
   aliases: string[];
   description: string;
-  /** First full release of this edition; excludes early access and later ports. */
   release_year: number | null;
   duration_hours: number | null;
   average_rating: number | null;
@@ -30,7 +28,6 @@ export interface CatalogGame {
   image_url: string | null;
   screenshot_urls: string[];
   trailer_url: string | null;
-  /** Durable editorial data. Acquisition candidates and rights review remain internal. */
   details?: RichCatalogDetails;
   revision: number;
 }
@@ -83,7 +80,6 @@ export interface MediaCandidate {
     | "key_art"
     | "fallback";
   sourceUrl: string;
-  /** Direct remote image used only by the quarantined editorial preview. */
   previewUrl: string | null;
   sourceProvider: string;
   official: boolean;

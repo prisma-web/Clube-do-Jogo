@@ -5,12 +5,6 @@ import { readBodyCapped, serverMedia, storePicture } from "@/lib/media";
 
 export const runtime = "nodejs";
 
-/**
- * POST /api/media/avatar, body = the image bytes (WebP, JPEG or PNG, ≤ 200 KB, ≤ 512 px; the
- * editor compresses to WebP first). Stores avatars/<user-id>/<sha256>.<ext> in the media bucket
- * and answers { url }; the profile editor then saves it as avatar_url like a typed link, so
- * avatar_crop keeps working. 404 when the media bucket is not configured.
- */
 export async function POST(request: Request) {
   if (!serverMedia()) return new Response(null, { status: 404 });
   const db = await createClient();

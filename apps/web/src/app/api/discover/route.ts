@@ -83,8 +83,6 @@ export async function GET(request: Request) {
   try {
     const supabase = await createClient();
     const claims = await getRequestClaims(supabase);
-    // Signed out, only the catalog orders (the proxy limits these per address); the club and
-    // friends sources are members' data.
     if (!claims && !catalogSources.has(source))
       return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
 
@@ -113,7 +111,6 @@ export async function GET(request: Request) {
     if (!clubId) return NextResponse.json({ items: [], hasMore: false });
     const userId = claims.sub;
     if (source === "friends") {
-      // One read gives both the member list and the proof that the caller is a member.
       const { data: members, error: membersError } = await supabase
         .from("club_memberships")
         .select("user_id")
@@ -210,7 +207,6 @@ export async function GET(request: Request) {
       .order("created_at", { ascending: false })
       .limit(500);
     if (month) votesQuery = votesQuery.eq("vote_month", month);
-    // The membership check and the votes read are independent: run them together.
     const [{ data: membership, error: membershipError }, { data: votes, error }] =
       await Promise.all([
         supabase

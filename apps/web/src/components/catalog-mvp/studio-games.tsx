@@ -101,7 +101,6 @@ export function filterFields(filters: Filters): FilterField[] {
   ];
 }
 
-/** Game links carry the active filters so the detail view can step through them. */
 export const gameHref = (id: string, filters: Partial<Filters>) =>
   filterHref({ ...filters, page: undefined }, `/mvp/game/${id}`);
 
@@ -195,7 +194,6 @@ export async function StudioGames({ filters }: { filters: Filters }) {
             <div className={styles.row} role="listitem" key={row.id}>
               <Link href={href} aria-hidden tabIndex={-1}>
 {row.hasCover ? (
-                  // Same component and hints as the app: packs and contained art show here too.
                   <GameCover className={styles.thumb} src={row.coverSrc} alt="" />
                 ) : (
                   <span className={styles.thumbEmpty} />

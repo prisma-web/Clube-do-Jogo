@@ -1,9 +1,7 @@
-// Discovery only: the worker owns HTTP safety, caching, image validation and publication.
 import { attributes, clean, meta, normalize, values, videoIds } from "../catalog-pilot/model.mjs";
 import { officialPageMatches } from "./policy.mjs";
 
 export const GALLERY_VERSION = 1;
-// Keep replacements for 404s/near-duplicates; the publisher accepts at most five.
 const LIMIT = 10;
 const TARGET = 5;
 const platformKey = (s) => {
@@ -15,17 +13,13 @@ const platformKey = (s) => {
     "super nintendo": "snes", "mega drive": "genesis", "genesis mega drive": "genesis",
     "playstation portable": "psp" })[key] || key;
 };
-// Only a parenthesized year is a disambiguator ("Resident Evil 2 (2019)"). A bare trailing
-// year is part of the name: "Pro Evolution Soccer 2013" is not "Pro Evolution Soccer 2012".
 const titleKey = (s) => normalize(String(s || "").replace(/\s*\(\d{4}\)\s*$/, ""));
 
 function exactTitle(game, title) {
   const explicitYear = /\((\d{4})\)\s*$/.exec(String(title || ""))?.[1];
   const expectedYear = /\((\d{4})\)\s*$/.exec(game.title)?.[1] || gameYear(game);
-  // Parenthesized years distinguish same-name remakes in Steam and archives.
   if (explicitYear && expectedYear && Number(explicitYear) !== Number(expectedYear)) return false;
   const key = titleKey(title), main = titleKey(game.title);
-  // Short aliases such as “Halo” or “Pokémon Legends” can also identify another game.
   return [game.title, ...(game.aliases || []).filter((a) => titleKey(a).length >= main.length * 0.8)]
     .some((name) => titleKey(name) === key);
 }
@@ -39,7 +33,6 @@ function platformMatches(game, platform) {
 }
 function identityMatches(game, title, platform, year) {
   const expected = gameYear(game);
-  // Date is required on archive sources: a title alone cannot distinguish a remake.
   return exactTitle(game, title) && platformMatches(game, platform) && expected && year
     && Math.abs(expected - year) <= 2;
 }
@@ -71,7 +64,6 @@ function officialIdentity(html, game, source) {
 export function officialGallery(html, game, source) {
   if (!officialIdentity(html, game, source)) return [];
   const host = new URL(source).hostname;
-  // Pokémon shop pages contain preorder outfits/masks, not a representative gallery.
   if (/(^|\.)pokemon\.com$/.test(host) && /\/(?:shop|buy)\/?$/.test(new URL(source).pathname)) return [];
   const plain = html.replaceAll("\\/", "/").replaceAll('\\"', '"');
   const urls = [...plain.matchAll(/["']([^"'<>\s]*(?:06_screenshots\/|assets\/screens\/)[^"'<>\s]+\.(?:jpg|jpeg|png|webp)(?:\?[^"'<>\s]*)?)["']/gi)]
@@ -139,13 +131,10 @@ export function launchboxGallery(html, game, source, platform) {
   return unique(candidates).slice(0, LIMIT);
 }
 
-/** Return candidates, never publish. All network requests use the caller's guarded I/O. */
 export async function discoverGallery(game, entity, io, options = {}) {
   const report = { version: GALLERY_VERSION, candidates: [], videoCandidates: [], issues: [], requests: 0 };
   const maxRequests = options.maxRequests ?? 8;
   let archiveVideoFound = false;
-  // Official product pages also contain feature/DLC clips. Their unvalidated IDs
-  // must not suppress an independent archive search for the actual game trailer.
   const satisfied = () => report.candidates.length >= TARGET && (!options.seekTrailer || archiveVideoFound);
   const get = async (url) => {
     if (report.requests >= maxRequests) throw Error("Gallery request budget reached");
@@ -175,7 +164,6 @@ export async function discoverGallery(game, entity, io, options = {}) {
     await attempt(async () => {
       const r = await get(url.replace(/^http:/, "https:")), html = r.bytes.toString();
       officialVideos(html, r.url);
-      // Follow only a discovered same-origin gameplay link; never guess an asset path.
       if (!satisfied() && /(^|\.)pokemon\.com$/.test(new URL(r.url).hostname)) {
         const links = [...html.matchAll(/<a\b[^>]*>/gi)].map((m) => attributes(m[0]).href).filter(Boolean);
         const gameplay = links.map((u) => https(u, r.url)).find((u) => u && new URL(u).origin === new URL(r.url).origin && /\/gameplay\/?$/.test(new URL(u).pathname) && u !== r.url);
@@ -192,8 +180,6 @@ export async function discoverGallery(game, entity, io, options = {}) {
   await attempt(async () => {
     const result = await get(`https://thegamesdb.net/search.php?name=${encodeURIComponent(game.title.replace(/\s*\(\d{4}\)$/, ""))}`);
     const matches = archiveSearch(result.bytes.toString(), game, "tgdb");
-    // Regional duplicates often have no screenshots; one additional exact record
-    // is useful, while keeping enough budget for the independent fallback.
     for (const match of matches.slice(0, 2)) {
       if (report.requests + 1 > maxRequests) break;
       const page = await get(match.url), parsed = archivePage(page.bytes.toString(), game, page.url, "tgdb", match);

@@ -1,4 +1,3 @@
-// Pure source interpretation, shared by collection, rendering and fixture tests.
 export const values = (entity, property) =>
   (entity?.claims?.[property] || [])
     .filter((c) => c.rank !== "deprecated")

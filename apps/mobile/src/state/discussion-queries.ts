@@ -132,8 +132,6 @@ type NoteMutationContext = {
 
 let demoCommentsClient: CommentsClient | undefined;
 let demoNotesClient: NotesClient | undefined;
-// Live clients per club: the discussion is the club's; notes stay personal but their cycle
-// snapshots were frozen by one club.
 const liveCommentsClients = new Map<string, CommentsClient>();
 const liveNotesClients = new Map<string, NotesClient>();
 

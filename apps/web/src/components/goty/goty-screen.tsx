@@ -32,12 +32,6 @@ type Tab = (typeof TABS)[number];
 
 export type GotyEventPatch = { status?: GotyEventStatus; votingClosesAt?: string | null; personalVotingOpen?: boolean };
 
-/**
- * GOTY of a club (`/c/<slug>/goty`), a special event inside the club: the ceremony hero, then the Bolão
- * (guesses for the official The Game Awards categories, one category at a time, scored once the winners are
- * registered) and Seu GOTY (each member's own shelf and the club's wall). Only members of the club that owns
- * the edition see it (docs/goty.md).
- */
 export function GotyScreen() {
   const { club } = useClub();
   const edition = useGotyEdition();
@@ -97,7 +91,6 @@ function GotyEdition({ event }: { event: GotyEventConfig }) {
     [setData],
   );
 
-  // Empty nominee covers are filled from the club catalog in the background, once per visit.
   const coversTried = useRef(false);
   const hasMissingCovers = Boolean(
     query.data?.categories.some((category) => category.nominees.some((n) => n.game_query && !n.image_url)),

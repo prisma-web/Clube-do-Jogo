@@ -32,13 +32,8 @@ function run(args) {
 await run([
   "start",
   "--exclude",
-  // storage-api stays: its S3 endpoint (/storage/v1/s3) stands in for the R2 media bucket
-  // (docs/media-r2.md).
   "studio,imgproxy,edge-runtime,logflare,vector,supavisor,postgres-meta",
 ]);
-// Bring the schema to the current migrations, make sure the review account exists and fill
-// the review clubs (accounts, cycles, votes, comments, libraries; see seed-review-data.mjs).
-// Every step is idempotent and only ever touches the local stack.
 for (const script of [
   ["--experimental-strip-types", "infra/app-db/bootstrap-local.ts"],
   ["infra/app-db/seed-catalog-preview.mjs"],

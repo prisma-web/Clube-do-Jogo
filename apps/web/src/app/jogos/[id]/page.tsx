@@ -65,7 +65,6 @@ import { userErrorMessage } from "@/lib/user-errors";
 import { ImageViewer } from "@/components/image-viewer";
 import { GameSkeleton } from "./skeleton";
 
-/** One fact in the Informações card: the label above its value; `wide` takes the whole row. */
 function Fact({ label, wide, children }: { label: string; wide?: boolean; children: React.ReactNode }) {
   return (
     <div className={cn("min-w-0", wide && "col-span-2")}>
@@ -75,7 +74,6 @@ function Fact({ label, wide, children }: { label: string; wide?: boolean; childr
   );
 }
 
-/** "⋯" item for one club the person administers: opens the admin dialog for that club. */
 function AdminClubItem({ club, gameId }: { club: Club; gameId: string }) {
   const dialog = useUrlDialog(clubGameDialogId(club), { item: gameId });
   return (
@@ -85,10 +83,6 @@ function AdminClubItem({ club, gameId }: { club: Club; gameId: string }) {
   );
 }
 
-/**
- * The sharp cover beside the title. With art, it is a button that opens the image viewer on the cover alone
- * (`?modal=gallery&source=game-cover`, so Back closes it); the gallery below shows only screenshots.
- */
 function ZoomableCover({ src, title, className, children }: { src: string | null | undefined; title: string; className: string; children: React.ReactNode }) {
   const viewer = useUrlDialog("gallery", { source: "game-cover" });
   if (!src || src === "/game-placeholder.svg") return <div className={className}>{children}</div>;
@@ -116,12 +110,6 @@ function ZoomableCover({ src, title, className, children }: { src: string | null
   );
 }
 
-/**
- * Ficha do jogo, catálogo primeiro (docs/phase3-redesign.md §1). Nada aqui lê o clube ativo: as
- * ações e o resumo são do diário da pessoa; as relações com clubes vêm de todos os clubes dela, no fim.
- * Ordem: pano de fundo → capa, título e fatos → ações pessoais → resumo pessoal → sinopse → galeria →
- * informações → personagens → nos seus clubes.
- */
 function GamePage() {
   const params = useParams<{ id: string }>();
   const searchParams = useSearchParams();
@@ -177,14 +165,12 @@ function GamePage() {
     [game],
   );
   const ownedPlatformIds = new Set((platformsQuery.data || []).map((platform) => platform.igdb_platform_id));
-  // A club custom game can only be the game of its own club.
   const adminClubs = clubs.filter(
     (club) =>
       (club.role === "owner" || club.role === "admin") &&
       (!game?.custom_club_id || club.id === game.custom_club_id),
   );
   const customClub = game?.custom_club_id ? clubs.find((club) => club.id === game.custom_club_id) : undefined;
-  // The creator (still a member) or an admin of its club edits a custom game; a merged one is history.
   const canEditCustom = Boolean(
     game?.custom_club_id &&
       !game.merged_into &&
@@ -194,7 +180,6 @@ function GamePage() {
   const [customEditOpen, setCustomEditOpen] = useState(false);
   const [customDeleteOpen, setCustomDeleteOpen] = useState(false);
 
-  // A custom game the catalog replaced: everything moved to the official game, so open that one.
   useEffect(() => {
     if (game?.merged_into) router.replace(`/jogos/${encodeURIComponent(game.merged_into)}`);
   }, [game?.merged_into, router]);
@@ -206,7 +191,6 @@ function GamePage() {
   useEffect(() => {
     if (
       isDemo ||
-      // Completing the media queues catalog work: a member's request, not a visitor's.
       !signedIn ||
       (clientLocalDevelopment() && process.env.NEXT_PUBLIC_LOCAL_CATALOG_FULLSTACK === "true") ||
       !game ||
@@ -265,15 +249,12 @@ function GamePage() {
         }
       />
     );
-  // The personal summary sits above the synopsis: the page waits for it (usually already cached
-  // by the status menu or the diary) so nothing below jumps when it arrives.
   const mine = mineQuery.data;
   const mineReady = !signedIn || isPreview || mine !== undefined || mineQuery.status === "error";
   if (game === undefined || !mineReady) return <DelayedSkeleton loading fallback={<GameSkeleton />} />;
   if (!game || !diaryGame) return <EmptyState icon={<Gamepad2 />} title="Jogo não encontrado" />;
 
   const trailer = youtubeEmbedUrl(game.trailer_url);
-  // Screenshots only: the cover opens on its own from the poster beside the title.
   const galleryImages = Array.from(
     new Set((game.screenshot_urls || []).filter((url): url is string => Boolean(url) && url !== game.image_url)),
   );
@@ -281,7 +262,6 @@ function GamePage() {
     game.average_rating === null || game.average_rating === undefined
       ? null
       : Math.max(0, Math.min(10, game.average_rating / 10));
-  // Owned platforms first; two catalog names with the same short label ("PC", "Microsoft Windows") show once.
   const orderedPlatforms = Array.from(
     (game.platforms || [])
       .map((name, index) => ({
@@ -348,8 +328,6 @@ function GamePage() {
         }
       />
 
-      {/* Celular: capa ao lado do título e tudo em uma coluna. Desktop (como a ficha de filme do Letterboxd):
-          capa, ações e seu resumo numa coluna à esquerda; título, sinopse e o resto à direita. */}
       <div className="relative mx-auto max-w-3xl min-[900px]:grid min-[900px]:max-w-5xl min-[900px]:grid-cols-[13.5rem_minmax(0,1fr)] min-[900px]:grid-rows-[auto_auto_auto_auto_1fr] min-[900px]:gap-x-10 min-[900px]:px-4 min-[900px]:[grid-template-areas:'poster_title'_'poster_main'_'actions_main'_'summary_main'_'._main']">
         <header className="relative -mt-16 flex items-end gap-4 sm:-mt-20 min-[900px]:contents">
           <ZoomableCover
@@ -381,8 +359,6 @@ function GamePage() {
           </div>
         </header>
 
-        {/* Ações: "Registrar" é a única ação cheia; ♥ e lista são redondas ao lado dele (no desktop, duas
-            metades com rótulo embaixo dele). O status mora no cartão de resumo, como uma linha de pop-up. */}
         {personalUi && (
           <div className="mt-5 grid grid-cols-[minmax(0,1fr)_auto_auto] gap-2 min-[900px]:mt-4 min-[900px]:grid-cols-2 min-[900px]:self-start min-[900px]:[grid-area:actions]">
             <Button onClick={() => setLogOpen(true)} className="min-[900px]:col-span-2">
@@ -415,7 +391,6 @@ function GamePage() {
           </div>
         )}
 
-        {/* Sem conta: ler é aberto, fazer pede a conta. Um só convite no lugar das ações, que volta para esta ficha. */}
         {!signedIn && (
           <div className="mt-5 min-[900px]:mt-4 min-[900px]:self-start min-[900px]:[grid-area:actions]">
             <ButtonLink href={signIn} block>

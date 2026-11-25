@@ -1,5 +1,3 @@
-// Run only against Harbor's existing isolated fullstack fixture. No server start,
-// catalog writes, personal actions, video playback, or production credentials.
 import assert from "node:assert/strict";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
@@ -56,7 +54,6 @@ try {
   await context.route("**/*", async (route) => {
     const request = route.request();
     const url = new URL(request.url());
-    // Loading an iframe is not proof of playback. Do not download video streams.
     if (
       request.resourceType() === "media" ||
       url.hostname.endsWith("googlevideo.com")
@@ -82,7 +79,6 @@ try {
   await page.goto(base + "/entrar?next=%2Fjogos", {
     waitUntil: "domcontentloaded",
   });
-  // Wait for the existing client form to hydrate before submitting it.
   await page.waitForLoadState("networkidle");
   await page.getByLabel("E-mail", { exact: true }).fill("catalogo@local.test");
   await page.getByLabel("Senha", { exact: true }).fill("Catalogo-local-2026!");

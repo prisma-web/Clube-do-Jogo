@@ -12,11 +12,6 @@ import {
   type UserNotification,
 } from '@clube-do-jogo/domain';
 
-/**
- * Personal diary data (docs/phase2-backend-contract.md › Diário; docs/phase3-redesign.md). The same reads
- * and writes as the web's `lib/diary.ts`, on the account client: the diary never reads the active club.
- */
-
 export const DIARY_GAME_COLUMNS = 'id,title,image_url,release_year,platforms';
 export const DIARY_PAGE_SIZE = 40;
 
@@ -74,7 +69,6 @@ export interface LogInput {
   visibility: DiaryVisibility;
 }
 
-/** One relation of a game with a club of the signed-in person (`game_club_relations`). */
 export interface GameClubRelation {
   kind: 'current' | 'voting' | 'past';
   club_id: string;
@@ -97,7 +91,6 @@ const DIARY_ERROR_TEXT: Record<string, string> = {
   forbidden: 'Você não tem permissão para fazer isso.',
 };
 
-/** A short Portuguese message for any error raised by a diary read or write. */
 export function diaryErrorMessage(error: unknown, fallback = 'Não foi possível concluir. Tente de novo.'): string {
   const row = error as { code?: string; message?: string; details?: string } | null;
   if (row?.code === '23505' && /game_list_items/.test(`${row.message} ${row.details}`)) return DIARY_ERROR_TEXT.list_item_duplicate;
@@ -247,8 +240,6 @@ export async function markNotificationsRead(supabase: SupabaseClient, ids?: stri
   await done(supabase.rpc('mark_notifications_read', ids ? { ids } : undefined));
 }
 
-// ---------------------------------------------------------------- writes
-
 function logFields(log: LogInput): LogInput {
   const { played_on, status_after, rating, rating_details, liked, review, spoiler, platform, replay, visibility } = log;
   return { played_on, status_after, rating, rating_details: rating_details ?? null, liked, review, spoiler, platform, replay, visibility };
@@ -297,7 +288,6 @@ export async function createList(supabase: SupabaseClient, title: string, visibi
   return data as GameList;
 }
 
-/** The profile backdrop's settings (profiles.backdrop_*), read-only on the app for now. */
 export interface ProfileShowcase {
   gameIds: string[] | null;
   tone: string | null;
@@ -307,7 +297,6 @@ export interface ProfileShowcase {
 export async function fetchProfileShowcase(supabase: SupabaseClient, userId: string): Promise<ProfileShowcase> {
   const read = (columns: string) => supabase.from('profiles').select(columns).eq('id', userId).maybeSingle();
   let { data, error } = await read('backdrop_game_ids,backdrop_tone,backdrop_intensity');
-  // Before the intensity column exists, read the rest.
   if (error) ({ data, error } = await read('backdrop_game_ids,backdrop_tone'));
   if (error) return { gameIds: null, tone: null, intensity: null };
   const row = (data || {}) as { backdrop_game_ids?: string[] | null; backdrop_tone?: string | null; backdrop_intensity?: number | null };
@@ -328,7 +317,6 @@ export interface ListDetail {
   items: Array<{ game: DiaryGame; position: number; note: string | null }>;
 }
 
-/** A list with its games in order, or null when it does not exist or the reader may not see it. */
 export async function fetchListDetail(supabase: SupabaseClient, listId: string): Promise<ListDetail | null> {
   const { data, error } = await supabase
     .from('game_lists')

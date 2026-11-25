@@ -33,28 +33,19 @@ import { AVATAR_IMAGE, MEDIA_IMAGE_TYPES } from "@/lib/media-image";
 import { mediaUploadsEnabled, uploadPicture } from "@/lib/media-upload";
 
 const NAME_MAX = 80;
-/** New bios are one short line; longer ones saved before stay as they are until edited. */
 const BIO_MAX = 50;
 const AVATAR_URL_MAX = 2048;
 
-/** A typed avatar must be an absolute https image URL; anything else would never render. */
 function avatarUrlProblem(value: string) {
   if (!value) return "";
   if (value.length > AVATAR_URL_MAX) return "Esse link de imagem é longo demais.";
   try {
     if (!/\s/.test(value) && new URL(value).protocol === "https:") return "";
   } catch {
-    // handled below
   }
   return "Use um link de imagem que comece com https://.";
 }
 
-/**
- * A profile. Someone else's shows what you may see of it; your own (`own`) shows everything and its
- * editing. "Ver como os outros veem" (`?visao=visitante&como=<audience>`) is your own profile drawn
- * exactly as another person's, with only what that visitor may see: every query then asks the server
- * for your rows as that visitor reads them (`ProfileAudienceProvider`).
- */
 export function ProfileView({ profileId, own = false }: { profileId: string; own?: boolean }) {
   const searchParams = useSearchParams();
   const preview = own && searchParams.get("visao") === "visitante";
@@ -75,8 +66,6 @@ function ProfileScreen({ profileId, own, audience }: { profileId: string; own: b
     audience ? `profile-games:${profileId}:como:${audienceCode(audience)}` : `profile-games:${profileId}:${signedIn ? "in" : "out"}`,
     async (): Promise<ProfileWithGames> => {
       if (isDemo) return fetchProfileWithGames(supabase, profileId, isDemo);
-      // The profile is public, the same for everyone (public_profile); the library needs an account
-      // and follows its own setting, and the imagined visitor of the preview never reads it.
       const [profile, library] = await Promise.all([
         fetchPublicProfile(supabase, profileId),
         signedIn && !audience ? fetchProfileWithGames(supabase, profileId, isDemo) : Promise.resolve(null),
@@ -94,7 +83,6 @@ function ProfileScreen({ profileId, own, audience }: { profileId: string; own: b
   const [bio, setBio] = useState("");
   const [avatar, setAvatar] = useState("");
   const [saving, setSaving] = useState(false);
-  // "Enviar foto" (media bucket configured): the compressed file becomes the avatar link below.
   const [uploading, setUploading] = useState(false);
   const avatarFile = useRef<HTMLInputElement>(null);
   const [formError, setFormError] = useState("");
@@ -103,7 +91,6 @@ function ProfileScreen({ profileId, own, audience }: { profileId: string; own: b
   const editDialog = useUrlDialog("edit-profile", { item: profileId });
   const router = useRouter();
   const pathname = usePathname();
-  // "Ver como os outros veem": your own profile drawn exactly as a visitor's, until "Sair".
   const preview = Boolean(audience);
   const leavePreview = () => router.replace(pathname);
   const changeAudience = (next: ProfileAudience) =>
@@ -131,7 +118,6 @@ function ProfileScreen({ profileId, own, audience }: { profileId: string; own: b
 
   const savedBio = data?.profile?.bio || "";
   const typedAvatar = avatar.trim();
-  // The saved avatar may be a gallery image (same-origin path); only a changed URL is re-validated.
   const avatarChanged = typedAvatar !== (data?.profile?.avatar_url || "");
   const avatarProblem = avatarChanged ? avatarUrlProblem(typedAvatar) : "";
   const avatarBroken = Boolean(typedAvatar) && brokenAvatar === typedAvatar;
@@ -144,7 +130,6 @@ function ProfileScreen({ profileId, own, audience }: { profileId: string; own: b
       setFormError("Informe um nome.");
       return;
     }
-    // The avatar and bio fields already explain their own problems next to them.
     if (avatarProblem || (avatarChanged && avatarBroken)) return;
     if (bio !== savedBio && bio.trim().length > BIO_MAX) return;
     setFormError("");
@@ -154,7 +139,6 @@ function ProfileScreen({ profileId, own, audience }: { profileId: string; own: b
       name: trimmedName.slice(0, NAME_MAX),
       bio: (bio === savedBio ? bio : bio.trim()) || null,
       avatar_url: avatarUrl,
-      // A new image starts centered; the saved framing only applies to the image it was made for.
       avatar_crop:
         avatarUrl === data.profile.avatar_url
           ? (data.profile.avatar_crop ?? null)
@@ -201,14 +185,12 @@ function ProfileScreen({ profileId, own, audience }: { profileId: string; own: b
       <DelayedSkeleton loading fallback={<ProfileSkeleton />} />
     );
   if (!data.profile)
-    // Profiles are public: only an id that is not (or no longer) an account lands here.
     return (
       <EmptyState icon={<UserRound />} title="Perfil não encontrado" message="Este perfil não existe ou foi removido." />
     );
 
   const person = data.profile;
   const displayName = person.name?.trim() || "Membro do clube";
-  // An empty shelf of someone whose library you may not read is private, not empty.
   const closed = libraryAccess === false;
   const lists = {
     backlog: { games: data.backlog, empty: "Nenhum jogo na biblioteca", icon: <Library /> },
@@ -253,7 +235,6 @@ function ProfileScreen({ profileId, own, audience }: { profileId: string; own: b
               </div>
             )}
             {preview && (
-              // What the visitor sees here (a follower: "Seguindo"); it does nothing on your own profile.
               <Button className="mt-3 w-[8.25rem] px-0" variant={audience?.follower ? "gray" : "filled"} disabled aria-disabled>
                 {audience?.follower ? <Check aria-hidden /> : <Plus aria-hidden />}
                 {audience?.follower ? "Seguindo" : "Seguir"}
@@ -407,7 +388,6 @@ function ListCount({ count, one, many }: { count: number; one: string; many: str
   );
 }
 
-/** A geometria do perfil (avatar, nome, abas, grade), para os dados chegarem sem salto. */
 export function ProfileSkeleton() {
   return (
     <div className="mx-auto w-full max-w-3xl space-y-6" aria-label="Carregando perfil">

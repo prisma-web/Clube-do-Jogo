@@ -92,7 +92,6 @@ export default function Members() {
     `club-members:${manager}`,
     async () => {
       const db = createClient();
-      // Owners and admins also see who is banned, to lift the ban.
       const { data, error } = await db
         .from("club_memberships")
         .select("user_id,role,status")
@@ -139,13 +138,10 @@ export default function Members() {
       return;
     }
     if (action === "leave") {
-      // The member is no longer in this club: go to the club list instead of the
-      // "Clube indisponível" screen.
       refresh();
       router.replace("/clubes");
       return;
     }
-    // Update the cached list in place (no reload flash), then confirm in the background.
     query.setData((current) =>
       (current || [])
         .map((person) => {

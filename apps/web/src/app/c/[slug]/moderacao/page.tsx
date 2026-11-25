@@ -15,7 +15,6 @@ type Report = { id: string; reason: string; resolved_at: string | null; created_
 type AuditEvent = { id: string; action: string; created_at: string };
 type Data = { reports: Report[]; events: AuditEvent[]; members: { id: string; name: string | null }[] };
 
-/** O que cada registro administrativo quer dizer, em português. Códigos novos aparecem como vieram. */
 const actionLabels: Record<string, string> = {
   "member.admin": "Membro promovido a administrador",
   "member.member": "Administrador voltou a ser membro",

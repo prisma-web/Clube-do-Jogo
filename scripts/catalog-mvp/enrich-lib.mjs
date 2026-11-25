@@ -1,6 +1,3 @@
-// Pure helpers and the shared data-dir plumbing of the bulk enrichment passes (enrich.mjs).
-// Nothing here calls a model; network access goes through `fetcher`, which keeps the
-// collector's SSRF guard, a per-host pace and a persistent response cache.
 import { createHash } from "node:crypto";
 import { lookup } from "node:dns/promises";
 import { mkdir, open, readFile, readdir, rename, stat, unlink, writeFile } from "node:fs/promises";
@@ -21,7 +18,6 @@ export const atomic = async (file, data) => {
   await rename(temporary, file);
 };
 
-/** The collector's single-writer lock. Never removes a lock it did not create. */
 export async function withWorkerLock(dir, fn) {
   const lock = resolve(dir, "worker.lock");
   let handle;
@@ -41,11 +37,8 @@ export async function loadEntity(dir, qid) {
   return raw?.entities?.[qid] || raw;
 }
 
-// ------------------------------------------------------------------ measures
-
 export const coverOrientation = (game) => {
   if (!game.image_url) return "missing";
-  // The measured file (optimize-media) first, then the encoder's record, then the source size.
   const cover = game.provenance?.cover || {}, file = game.provenance?.coverFile;
   if (file?.width) return orientation(file);
   return orientation(cover.storedWidth ? { width: cover.storedWidth, height: cover.storedHeight } : cover);
@@ -53,7 +46,6 @@ export const coverOrientation = (game) => {
 export const validEditions = (game) =>
   (Array.isArray(game.editions) ? game.editions : []).filter((e) => e?.title && e?.cover);
 export const isBundle = (game) => validEditions(game).length >= 2;
-/** "Complete" for the app: ready, portrait art (or a bundle of covers), platforms and year. */
 export const complete = (game) =>
   game.readiness === "ready" && (coverOrientation(game) === "vertical" || isBundle(game)) &&
   game.platforms?.length > 0 && Number.isInteger(game.release_year);
@@ -96,9 +88,6 @@ export async function mediaBytes(dir) {
   };
 }
 
-// ------------------------------------------------------------------ years
-
-/** Fill `release_year` from the release rows already stored on the game. Offline. */
 export function fillYear(game) {
   const derived = releaseYear(game.releases || []);
   if (!derived) return false;
@@ -110,7 +99,6 @@ export function fillYear(game) {
   markDerivedYear(game.provenance, derived, previous);
   return true;
 }
-/** Games filled before the marker existed: the earliest-publication basis implies no previous year. */
 export function backfillDerivedYear(game) {
   if (game.provenance?.releaseYearDerived || !Number.isInteger(game.release_year) ||
       game.provenance?.releaseYear !== RELEASE_YEAR_BASIS["earliest-publication"]) return false;
@@ -118,15 +106,11 @@ export function backfillDerivedYear(game) {
   return true;
 }
 
-// ------------------------------------------------------------------ titles
-
 const ROMAN = { ii: 2, iii: 3, iv: 4, vi: 6, vii: 7, viii: 8, ix: 9, xi: 11, xii: 12, xiii: 13, xiv: 14, xv: 15, xvi: 16 };
-/** Normalized title where multi-letter roman numerals and digits compare equal. */
 export const titleKey = (text) =>
   normalize(text).replace(/\b(ii|iii|iv|vi|vii|viii|ix|xi|xii|xiii|xiv|xv|xvi)\b/g, (m) => String(ROMAN[m]));
 export const stripYear = (title) => String(title || "").replace(/\s*\(\d{4}[^)]*\)\s*$/, "").replace(/\s*\((?:video ?game|jogo eletrônico|jogo)\)\s*$/i, "");
 export const gameNames = (game) => [...new Set([game.title, ...(game.aliases || [])].map(stripYear).filter(Boolean))];
-/** Exact title identity (after normalization); aliases much shorter than the title are ignored. */
 export function sameTitle(game, candidate) {
   const key = titleKey(stripYear(candidate)), main = titleKey(stripYear(game.title));
   if (!key) return false;
@@ -136,8 +120,6 @@ export function gameYear(game) {
   if (Number.isInteger(game.release_year)) return game.release_year;
   return releaseYear(game.releases || [])?.year ?? null;
 }
-
-// ------------------------------------------------------------------ network
 
 const UA = process.env.CATALOG_USER_AGENT ||
   "ClubeCatalogMVP/1.0 (https://github.com/prisma-web/Clube-do-Jogo; local catalog research)";
@@ -153,11 +135,6 @@ const PACE = [
 ];
 const pace = (host) => PACE.find(([pattern]) => pattern.test(host))?.[1] ?? 1000;
 
-/**
- * Guarded GET with a per-host pace, three redirects, a byte cap and an on-disk cache.
- * `ttlDays: 0` skips the cache (binary images). Errors are cached for a day as well so
- * a resumed pass does not hammer a source that already answered 404.
- */
 export function fetcher(dir, { counters = { requests: 0, bytes: 0, cacheHits: 0 } } = {}) {
   const cacheDir = resolve(dir, "cache/enrich");
   const next = new Map();
@@ -175,7 +152,6 @@ export function fetcher(dir, { counters = { requests: 0, bytes: 0, cacheHits: 0 
     }
     if (!addresses.length || addresses.some((a) => privateAddress(a.address))) throw new Error("Non-public address blocked");
     if ((cooldown.get(host) || 0) > Date.now() + 120_000) throw new Error(`${host}: cooldown`);
-    // Reserve the slot synchronously so concurrent callers queue behind each other.
     const start = Math.max(Date.now(), next.get(host) || 0, cooldown.get(host) || 0);
     next.set(host, start + pace(host));
     if (start > Date.now()) await wait(start - Date.now());
@@ -228,7 +204,6 @@ export function fetcher(dir, { counters = { requests: 0, bytes: 0, cacheHits: 0 
         await wait(2000 * (attempt + 1));
       }
     }
-    // Definitive answers only (404, identity of the response); transient failures retry next run.
     if (ttlDays > 0 && /HTTP (400|401|403|404|410)|oEmbed/.test(failure.message)) {
       await mkdir(cacheDir, { recursive: true });
       await atomic(file, gzipSync(JSON.stringify({ at: Date.now(), error: failure.message })));
@@ -239,7 +214,6 @@ export function fetcher(dir, { counters = { requests: 0, bytes: 0, cacheHits: 0 
   return { get, json, counters, cacheDir };
 }
 
-/** Run `worker` over `items` with a fixed number of concurrent slots. */
 export async function pool(items, size, worker) {
   let index = 0;
   await Promise.all(Array.from({ length: Math.min(size, items.length) }, async () => {

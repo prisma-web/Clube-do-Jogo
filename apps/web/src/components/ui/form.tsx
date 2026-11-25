@@ -4,7 +4,6 @@ import { forwardRef, useId } from "react";
 import { AlertCircle, CheckCircle2, Info, Minus, Plus, TriangleAlert } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-/** Área de texto com rótulo persistente e contador opcional. */
 export const TextArea = forwardRef<
   HTMLTextAreaElement,
   React.TextareaHTMLAttributes<HTMLTextAreaElement> & { label: string; hint?: React.ReactNode; containerClassName?: string }
@@ -35,7 +34,6 @@ export const TextArea = forwardRef<
   );
 });
 
-/** Stepper iOS (− valor +) para números pequenos dentro de uma linha de lista. */
 export function Stepper({
   value,
   onChange,
@@ -49,7 +47,6 @@ export function Stepper({
   onChange: (value: number) => void;
   min: number;
   max: number;
-  /** Nome do valor para leitores de tela (ex.: "Jogos por pessoa"). */
   label: string;
   disabled?: boolean;
   suffix?: string;
@@ -88,7 +85,6 @@ export function Stepper({
   );
 }
 
-/** Número digitável para o lado direito de uma `ListRow` (faixas largas, onde o stepper seria lento). */
 export function RowNumber({
   value,
   onChange,
@@ -133,10 +129,6 @@ const noticeTones = {
   error: { Icon: AlertCircle, color: "var(--red)" },
 } as const;
 
-/**
- * Aviso em linha (não some sozinho): o ícone carrega a cor do estado e o texto fica em rótulo normal, então o
- * contraste é AA em qualquer tema. Erros usam `role="alert"`; o resto, `role="status"`.
- */
 export function Notice({
   tone = "info",
   title,

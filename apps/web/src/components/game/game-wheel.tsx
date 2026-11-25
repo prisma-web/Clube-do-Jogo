@@ -1,16 +1,5 @@
 "use client";
 
-/**
- * The game's quick menu: what can be done to a game without opening its page.
- *
- *   Registrar · Status (→ the six statuses) · Favorito · Lista · Votação (→ which club, when more than one is open)
- *
- * Holding a cover on touch opens it as the Roda (a full wheel around the finger: a grid cover is rarely at the very
- * edge, and the wheel's centre moves inward when it is); a right-click, the menu key or the card's "…" open it as a
- * list (`HoldList`). Everything here also exists on the game page; the menu is the shortcut. `GameMarksProvider` gives the cards the
- * person's status and favorites (from the diary caches, so a change made here or anywhere else shows at once);
- * `GameSheetsLayer` (mounted once by the shell) hosts the Registrar and Lista sheets a wheel opens.
- */
 import { createContext, useContext, useMemo, useSyncExternalStore } from "react";
 import { Bookmark, Gamepad2, Heart, ListPlus, NotebookPen, ThumbsUp, Trash2 } from "lucide-react";
 import { GAME_STATUSES, GAME_STATUS_LABELS, type GameStatus } from "@clube-do-jogo/domain";
@@ -32,11 +21,8 @@ import { diaryKeys, fetchFavorites, fetchShelves, type DiaryGame, type FavoriteE
 import { createClient } from "@/lib/supabase/client";
 import { shiftMonth } from "@/lib/utils";
 
-// ───────────────────────── sheets ─────────────────────────
-
 type SheetRequest = { kind: "log" | "list"; game: DiaryGame | null; seq: number };
 let sheet: SheetRequest | null = null;
-/** The last game shown, kept while a sheet animates out. */
 let shownGame: DiaryGame | null = null;
 let sheetSeq = 0;
 const sheetListeners = new Set<() => void>();
@@ -47,7 +33,6 @@ const subscribeSheet = (callback: () => void) => {
 };
 const getSheet = () => sheet;
 
-/** Opens "Registrar" (without a game: the sheet asks which) or "Adicionar a uma lista" from anywhere. */
 export function openGameSheet(kind: "log" | "list", game: DiaryGame | null) {
   if (kind === "list" && !game) return;
   shownGame = game;
@@ -61,7 +46,6 @@ function closeGameSheet() {
   emitSheet();
 }
 
-/** Mounted once by the shell: the sheets a wheel opens. */
 export const GameSheetsLayer = personal(function GameSheetsLayer() {
   const request = useSyncExternalStore(subscribeSheet, getSheet, () => null);
   const game = request?.game ?? (request ? null : shownGame);
@@ -76,8 +60,6 @@ export const GameSheetsLayer = personal(function GameSheetsLayer() {
   );
 });
 
-// ───────────────────────── marks ─────────────────────────
-
 interface GameMarks {
   status: ReadonlyMap<string, GameStatus>;
   favorites: ReadonlySet<string>;
@@ -85,7 +67,6 @@ interface GameMarks {
 
 const MarksContext = createContext<GameMarks | null>(null);
 
-/** The person's statuses and favorites for the cards inside (a status badge, the wheel's current state). */
 export const GameMarksProvider = personal(function GameMarksProvider({ children }: { children: React.ReactNode }) {
   const { supabase, userId, isDemo } = useDiary();
   const shelves = useStaleQuery<ShelfEntry[]>(
@@ -109,12 +90,8 @@ export const GameMarksProvider = personal(function GameMarksProvider({ children 
   return <MarksContext.Provider value={value}>{children}</MarksContext.Provider>;
 });
 
-// ───────────────────────── votação ─────────────────────────
-
-/** Each club's open cycle month (null = no open cycle), for a minute: the vote month is the month after it. */
 const openCycles = new Map<string, { month: string | null; at: number }>();
 
-/** The clubs with an open vote, once loaded (read synchronously at the pick when it is already known). */
 let openVotes: { at: number; clubs: string; value: Array<{ club: Club; month: string }> } | null = null;
 
 function knownOpenVotes(clubs: Club[]) {
@@ -148,14 +125,11 @@ async function openCycleMonth(club: Club): Promise<string | null> {
   return month;
 }
 
-// ───────────────────────── the wheel ─────────────────────────
-
 const icon = (Icon: typeof Bookmark, props?: { fill?: boolean }) => (
   <Icon aria-hidden strokeWidth={2.1} className={props?.fill ? "fill-current" : undefined} />
 );
 
 function Hub({ game }: { game: DiaryGame }) {
-  // The cover in the hub says which game the wheel is about.
   return game.image_url ? (
     <img src={game.image_url} alt="" draggable={false} className="size-full object-cover" />
   ) : (
@@ -163,10 +137,6 @@ function Hub({ game }: { game: DiaryGame }) {
   );
 }
 
-/**
- * The wheel for one game: `trigger` goes on the card's link (hold, right-click, menu key), `openFrom(button)` opens
- * it from a "…" button. `status`: pass it when the caller knows it (a shelf); otherwise the marks provider's.
- */
 export function useGameWheel(game: DiaryGame, { status: known }: { status?: GameStatus | null } = {}) {
   const marks = useContext(MarksContext);
   const actions = useDiaryActions();
@@ -225,10 +195,8 @@ export function useGameWheel(game: DiaryGame, { status: known }: { status?: Game
     });
   }
 
-  /** "Jogaria" in the open vote: at once with one club, else a step to pick the club. */
   async function suggest(next: (menu: QuickMenu) => void) {
     if (isDemo) return void toast.show({ message: "A votação fica nos clubes de verdade." });
-    // Known already (loaded when the menu opened): the step opens in place, without waiting.
     let open = knownOpenVotes(clubs);
     if (!open)
       try {
@@ -255,7 +223,6 @@ export function useGameWheel(game: DiaryGame, { status: known }: { status?: Game
   }
 
   const spec = (): QuickMenu => {
-    // Which clubs have an open vote: usually known before a pick, so "Votação" answers at once.
     if (clubs.length && !isDemo) void loadOpenVotes(clubs).catch(() => undefined);
     const StatusIcon = status ? statusIcons[status] : Bookmark;
     return {
@@ -299,10 +266,8 @@ export function useGameWheel(game: DiaryGame, { status: known }: { status?: Game
 
   const trigger = useQuickMenu(spec, { hold: "wheel", anchor: "pointer", key: "menu" });
   return {
-    /** The person's status for the game (null = none). */
     status,
     trigger,
-    /** Opens the menu as a list under a button (the card's "…"). */
     openFrom(button: HTMLElement) {
       holdList.openFrom(spec(), button);
     },

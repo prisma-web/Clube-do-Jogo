@@ -51,15 +51,8 @@ async function fetchProfilesById(
   );
 }
 
-// Cleared for the rest of the page session once PostgREST answers that `club_ranking` does
-// not exist (web deployed before the migration), so each ranking read costs one request.
 let clubRankingRpcAvailable = true;
 
-/**
- * Ranking of a club cycle. One round trip through the `club_ranking` SQL function
- * (supabase/migrations/20261126090000_club_ranking.sql); while that function is not deployed
- * yet, the previous multi-query path. Both return the same items (tests/sql/club-ranking.test.ts).
- */
 export async function fetchRankingData(
   supabase: DataSupabaseClient,
   votingMonth: string,
@@ -95,7 +88,6 @@ interface RankingRpcItem {
   game: Omit<Game, "description">;
   added_at: string;
   would_play: RankingRpcProfile[];
-  /** Absent before 20261130080000_goty_neutral_multi_club: nobody neutral. */
   neutral?: RankingRpcProfile[];
   would_not_play: RankingRpcProfile[];
   would_play_count: number;
@@ -107,10 +99,8 @@ interface RankingRpcItem {
   completed_by_me: boolean;
   my_choice: VoteChoice | null;
   in_backlog: boolean;
-  // Live month only.
   my_reason?: VoteReason | null;
   my_reason_text?: string | null;
-  // Closed month only (frozen when the cycle closed).
   voters?: Profile[];
   vote_count?: number;
   playtime_points?: number;
@@ -118,10 +108,6 @@ interface RankingRpcItem {
   legacy_total_points?: number;
 }
 
-/**
- * `club_ranking` decides live vs. snapshot from the club's active cycle (the same rule as
- * the app's `isHistorical`). Returns null when the function is not deployed (PGRST202).
- */
 export async function fetchRankingFromRpc(
   supabase: DataSupabaseClient,
   votingMonth: string,
@@ -137,7 +123,6 @@ export async function fetchRankingFromRpc(
   const result = data as unknown as { mode: "live" | "snapshot"; items: RankingRpcItem[] };
   return result.items
     .map((row): RankingItem => {
-      // Card columns only; the game page loads the long text and media itself.
       const game = { description: "", ...row.game } as Game;
       const choiceProfiles: Record<VoteChoice, VoteParticipant[]> = {
         would_play: row.would_play,
@@ -176,7 +161,6 @@ export async function fetchRankingFromRpc(
           legacyTotalPoints,
         };
       }
-      // Neutral is participation, but stays out of every score.
       const voters = choiceParticipants(choiceProfiles);
       const legacyTotalPoints = rankingScore(
         "legacy",
@@ -201,14 +185,6 @@ export async function fetchRankingFromRpc(
     .sort(compareRankingItems);
 }
 
-/**
- * Previous path, aggregated on the client from row-level reads (fallback while the
- * `club_ranking` migration is not deployed).
- *
- * Live month: 2 sequential round trips. (1) votes + the club's active member ids, in
- * parallel; (2) games, completions (scoped to club members), my backlog and every needed
- * profile, in parallel. Closed month: (1) snapshot rows; (2) profiles + my backlog.
- */
 export async function fetchRankingFromTables(
   supabase: DataSupabaseClient,
   votingMonth: string,
@@ -343,7 +319,6 @@ export async function fetchRankingFromTables(
   );
   const gameIds = Array.from(new Set(votes.map((vote) => vote.game_id)));
   if (!gameIds.length) return [];
-  // Completions count only people in this club (a shared library can span clubs).
   const memberIds = members.data
     ? (members.data as Array<{ user_id: string }>).map((row) => row.user_id)
     : null;
@@ -366,7 +341,6 @@ export async function fetchRankingFromTables(
       .select("game_id")
       .eq("user_id", userId)
       .in("game_id", gameIds),
-    // Voters plus every club member (who may appear as having finished a game).
     fetchProfilesById(
       supabase,
       Array.from(
@@ -450,12 +424,10 @@ export async function fetchRankingFromTables(
     .sort(compareRankingItems);
 }
 
-/** "Jogaria" votes the member has used in the cycle that the ranking is showing. */
 export function usedWouldPlayVotes(items: readonly RankingItem[]) {
   return items.filter((item) => item.myChoice === "would_play").length;
 }
 
-/** `signedIn: false` reads the catalog columns only (all the anon role may select; see lib/public-catalog.ts). */
 export async function fetchGame(
   supabase: DataSupabaseClient,
   gameId: string,
@@ -529,10 +501,6 @@ export async function fetchUserPlatforms(
   return (data || []) as UserPlatform[];
 }
 
-/**
- * Game columns the library screens (Meus Jogos, profile, discover filters) render. Long text
- * and media lists (description, screenshots, trailer) are loaded by the game page itself.
- */
 const LIBRARY_GAME_COLUMNS =
   "id, igdb_id, title, duration_hours, average_rating, release_year, image_url, genres, platforms, platform_ids";
 
@@ -643,7 +611,6 @@ export async function fetchProfileWithGames(
   if (progressError) throw progressError;
   if (favoritesError) throw favoritesError;
   if (votesResponse.error) throw votesResponse.error;
-  // Rows carry LIBRARY_GAME_COLUMNS only; keep the Game shape (description is not loaded).
   for (const row of [
     ...(backlog || []),
     ...(progress || []),

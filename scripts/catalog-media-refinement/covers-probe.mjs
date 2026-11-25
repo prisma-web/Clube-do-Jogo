@@ -1,4 +1,3 @@
-// Isolated source experiment. Never updates the approved catalog or the app database.
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
 import { createHash } from "node:crypto";
@@ -124,7 +123,6 @@ for (const qid of qids) {
   const ids = [...new Set(values(e, "P1733"))];
   if (ids.length === 1) steamIds.push(Number(ids[0]));
 }
-// Observed public StoreBrowse endpoint, not a promised third-party API contract.
 const manifestUrl =
   "https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=" +
   encodeURIComponent(
@@ -152,7 +150,6 @@ for (const qid of qids) {
   };
   results.push(row);
   try {
-    // This supplemental page was found during assisted research, not discovered by the baseline.
     if (qid === "Q105688771") {
       const r = await get("https://legends.arceus.pokemon.com/en-us/shop/"),
         html = r.bytes.toString();
@@ -263,7 +260,6 @@ for (const qid of qids) {
           ),
         );
     }
-    // Compare the identity-linked article even when the baseline already has horizontal art.
     if (entity.sitelinks?.enwiki?.title) {
       const title = entity.sitelinks.enwiki.title;
       const r = JSON.parse(

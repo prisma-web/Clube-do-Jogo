@@ -9,14 +9,8 @@ import { cn } from "@/lib/utils";
 import { gameHref } from "./parts";
 
 const coverRadius = "rounded-[calc(var(--r-card)-4px)]";
-/** Lifted off the page: a soft long shadow plus a tight contact shadow. */
 const coverDepth = "shadow-[0_16px_30px_-12px_rgb(0_0_0/0.6),0_2px_6px_rgb(0_0_0/0.22)]";
 
-/**
- * Card width by how many cards are in the hand. Phone widths follow the screen (its width, and its
- * height so the numbers card below still fits on the first screen) and every card is visible at once,
- * overlapping a little when they don't fit side by side; from `sm` up they have room to spread.
- */
 const cardWidth: Record<number, string> = {
   1: "[--card:min(36vw,calc(16*var(--svh)),10rem)] sm:[--card:12.5rem]",
   2: "[--card:min(34vw,calc(16*var(--svh)),9.5rem)] sm:[--card:11.5rem]",
@@ -25,31 +19,20 @@ const cardWidth: Record<number, string> = {
   5: "[--card:min(24vw,calc(16.5*var(--svh)),7.25rem)] sm:[--card:8.75rem]",
 };
 
-/** Fan geometry of card `index` of `count`: tilt away from the middle, outer cards a little lower. */
 function fan(index: number, count: number) {
   const offset = index - (count - 1) / 2;
   const tilt = count === 1 ? -2 : offset * (count === 2 ? 3 : count === 5 ? 2.2 : 2.6);
   return {
     "--tilt": tilt,
     "--drop": offset * offset * (count === 5 ? 3 : 4),
-    // Overlap only as much as needed to fit the row, never more than a normal gap apart.
     marginLeft: index ? `min(var(--gap), calc((100% - ${count} * var(--card)) / ${count - 1}))` : undefined,
   } as React.CSSProperties;
 }
 
-/** The fan is gentler where the cards have room (`--lean`). The hand is always centered. */
 const row = "flex justify-center px-1.5 pb-3 pt-1 [--gap:0.75rem] [--lean:1] sm:px-0 sm:[--gap:1.25rem] sm:[--lean:0.5]";
 const card =
   "relative w-[var(--card)] shrink-0 origin-bottom [transform:translateY(calc(var(--drop)*var(--lean)*1px))_rotate(calc(var(--tilt)*var(--lean)*1deg))] transition-transform duration-200 hover:z-10 hover:[transform:translateY(-6px)] focus-within:z-10 focus-within:[transform:translateY(-6px)] motion-reduce:transition-none";
 
-/**
- * The profile favorites as a showcase right under the name, with no heading (the cards speak for
- * themselves): the covers laid out like a hand of cards, centered and all visible at once without
- * scrolling, sized by how many there are (one big card, a pair, a fan of three to five). With one or
- * two the title and year sit under each card; with more on a phone the covers speak for themselves
- * (the title is the link's name), and from `sm` up every card has its title. Your own profile looks
- * the way visitors see it: no empty slots, no "choose" card (editing lives in the profile's menu).
- */
 export function FavoritesShowcase({ entries }: { entries: readonly FavoriteEntry[] }) {
   const shown = entries.slice(0, FAVORITE_SLOTS);
   const count = shown.length;
@@ -89,7 +72,6 @@ export function FavoritesShowcase({ entries }: { entries: readonly FavoriteEntry
   );
 }
 
-/** The showcase's geometry while the favorites load: a hand of four. */
 export function FavoritesShowcaseSkeleton() {
   return (
     <div aria-busy="true" aria-label="Carregando favoritos" className={cn(row, cardWidth[4])}>

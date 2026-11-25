@@ -1,16 +1,6 @@
 import pg from "pg";
 import { DATABASE_URL, MAILPIT_URL } from "./support";
 
-/**
- * Removes every account whose e-mail starts with `prefix` (default: this run's `e2e-<run>-`), the clubs
- * those accounts own, their clubs' custom games and every row that pointed at any of them (a seed member's
- * vote in a test club, a follow, a notification). Local database only.
- *
- * Clubs and several club tables have no ON DELETE CASCADE (production never deletes a club), so the
- * cleanup runs with triggers off (`session_replication_role = replica`) and then walks every foreign key
- * until no row points at a deleted one: deleting the dependent row, or nulling the column for ON DELETE
- * SET NULL. Nothing outside the test data references it, so nothing else is touched.
- */
 export async function removeTestData(prefix: string, olderThanMinutes = 0) {
   if (!/^e2e-[a-z0-9-]*$/.test(prefix))
     throw Error(`Refusing to clean up an unexpected prefix: ${prefix}`);
@@ -38,7 +28,6 @@ export async function removeTestData(prefix: string, olderThanMinutes = 0) {
     await db.query("delete from public.clubs where id = any($1)", [clubIds]);
     await db.query("delete from public.profiles where id = any($1)", [ids]);
     await db.query("delete from auth.users where id = any($1)", [ids]);
-    // Single-column foreign keys in the app and auth schemas.
     const { rows: keys } = await db.query<{
       child: string;
       column: string;
@@ -69,7 +58,6 @@ export async function removeTestData(prefix: string, olderThanMinutes = 0) {
       }
       if (changed === 0) break;
     }
-    // profiles.backdrop_game_ids is an array, not a foreign key.
     await db.query(
       `update public.profiles set backdrop_game_ids = array(
          select g from unnest(backdrop_game_ids) g where exists (select 1 from public.games where id = g))

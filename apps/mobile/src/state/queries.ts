@@ -62,7 +62,6 @@ function requireUser(userId: string | null) {
   return userId;
 }
 
-/** Club data (cycles, ranking, votes) exists only inside a club; the demo has its own. */
 function hasClub(context: ReturnType<typeof useAppInternal>) {
   return context.isDemo || Boolean(context.clubId);
 }

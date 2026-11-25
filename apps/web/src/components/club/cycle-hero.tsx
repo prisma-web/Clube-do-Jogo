@@ -18,7 +18,6 @@ import { dayDistance } from "@/lib/when";
 import { cn, formatMonth, formatShortDate } from "@/lib/utils";
 import { cycleGameName, type GameStatus } from "@clube-do-jogo/domain";
 
-/** "Faltam 6 dias", "Termina amanhã", "Termina hoje"; for a closed cycle, its dates. */
 function cycleTiming(cycle: ClubCycle, past: boolean) {
   if (past) {
     const start = cycle.started_at ? formatShortDate(cycle.started_at) : null;
@@ -40,11 +39,6 @@ const groupLabel: Record<ClassProgressRow["status"], (count: number) => string> 
   not_started: (count) => (count === 1 ? "não começou" : "não começaram"),
 };
 
-/**
- * The class on the game, grouped by where each diary is: finished, playing, not started. Each group is a
- * small stack of avatars over a dot in the state's colour and a count ("2 finalizaram"), so the split reads
- * at a glance and the faces say who.
- */
 function MemberStrip({ rows, href, max = 4 }: { rows: readonly ClassProgressRow[]; href?: string; max?: number }) {
   const label = `Progresso do clube: ${rows
     .map((row) => `${row.profile.name || "Membro"}, ${progressMeta[row.status].label.toLowerCase()}`)
@@ -70,7 +64,6 @@ function MemberStrip({ rows, href, max = 4 }: { rows: readonly ClassProgressRow[
   });
   const className = "flex min-h-11 min-w-0 flex-wrap items-start justify-center gap-x-6 gap-y-3 sm:justify-start";
   const linkClass = cn(className, "rounded-button transition-opacity hover:opacity-85");
-  // A section of this page ("#progresso") scrolls to it on every tap; anything else navigates.
   return href?.startsWith("#") ? (
     <SectionLink section={href.slice(1)} aria-label={label} className={linkClass}>
       {content}
@@ -86,11 +79,6 @@ function MemberStrip({ rows, href, max = 4 }: { rows: readonly ClassProgressRow[
   );
 }
 
-/**
- * The member's own progress on the cycle's game, which lives in their diary: "Registrar" (the diary's log
- * sheet), the status menu and their notes for the game. `onStatus` reports the diary status as it changes
- * (the same cache the menu updates), so the class strip can show it before the database projects it.
- */
 export const CycleActions = personal(function CycleActions({
   game,
   onStatus,
@@ -131,11 +119,6 @@ export const CycleActions = personal(function CycleActions({
   );
 });
 
-/**
- * The game of a cycle as the club's centrepiece: the cover blurred across the card, a crowned chip with the
- * month, a large cover and title, the time left, the class on the game and (open cycle) the member's own
- * progress. Each theme gives it its own finish (`.cycle-hero*` in styles/themes).
- */
 export function CycleHero({
   game,
   cycle,
@@ -148,7 +131,6 @@ export function CycleHero({
   game: Game;
   cycle: ClubCycle;
   past?: boolean;
-  /** The class's progress (the strip is omitted until it is known; its height is reserved). */
   rows?: readonly ClassProgressRow[];
   progressHref?: string;
   actions?: React.ReactNode;
@@ -203,7 +185,6 @@ export function CycleHero({
               {timing}
             </p>
           )}
-          {/* The strip keeps its height while the class loads: nothing below moves when it arrives. */}
           <div className="mt-4 min-h-14 w-full">
             {rows && rows.length > 0 && <MemberStrip rows={rows} href={progressHref} />}
           </div>

@@ -52,7 +52,6 @@ export function nextCheck(game, now = Date.now()) {
       month = Number(match[2]),
       date = Number(match[3]);
     const precision = r.precision ?? (month === 0 ? 9 : date === 0 ? 10 : 11);
-    // These bounds are scheduling uncertainty, not inferred publication dates.
     if (precision === 9)
       return { start: Date.UTC(year, 0, 1), end: Date.UTC(year + 1, 0, 1) - 1 };
     if (precision < 10 || month < 1 || month > 12) return null;
@@ -67,7 +66,6 @@ export function nextCheck(game, now = Date.now()) {
   };
   const dates = (game.releases || []).map(parse).filter(Boolean);
   const day = 86400000;
-  // Dates without event qualifiers are not silently treated as full release dates.
   const future =
     (dates.length > 0 && dates.every((d) => d.start > now)) ||
     game.release_year > new Date(now).getUTCFullYear();
@@ -87,11 +85,6 @@ export function fullReleaseYear(releases) {
   return years.length ? Math.min(...years) : null;
 }
 const PRE_RELEASE = /acesso antecipado|early access|alfa|alpha|beta|demo|an[uú]ncio|announce/i;
-/**
- * Year shown on the card. An explicitly qualified full release wins. Otherwise the
- * earliest publication date (Wikidata P577) that is not a pre-release event: P577 on a
- * game item is its first publication, and later ports only add later dates.
- */
 export function releaseYear(releases) {
   const full = fullReleaseYear(releases);
   if (full) return { year: full, basis: "full-release" };
@@ -109,22 +102,12 @@ export const RELEASE_YEAR_BASIS = {
   "earliest-publication":
     "Wikidata: data de publicação (P577) mais antiga, sem qualificador de pré-lançamento",
 };
-/**
- * Records that the year was derived from release rows already on the record, and what the
- * field held before. review.mjs uses it so the derivation does not invalidate media reviews.
- * A full release is new evidence: it clears the marker.
- */
 export function markDerivedYear(provenance, derived, previous, at = new Date().toISOString()) {
   if (derived.basis === "earliest-publication")
     provenance.releaseYearDerived = { year: derived.year, previous: previous ?? null, basis: derived.basis, at };
   else delete provenance.releaseYearDerived;
   return provenance;
 }
-/**
- * A record whose minimum fields rest on production data (legacy-reconcile.mjs) is "legacy":
- * it resolves references by id but is never published in search. A real cover and synopsis
- * from the collector's sources (replacing the igdb-legacy ones) make it ready again.
- */
 export const legacyBacked = (game) =>
   Boolean(game.provenance?.legacy) &&
   (!game.qid || game.provenance?.cover?.source === "igdb-legacy" || game.provenance?.synopsis?.source === "igdb-legacy");
@@ -151,15 +134,11 @@ export function compatibleTitle(expected, actual, aliases = []) {
 }
 
 export function officialPageMatches(expected, pageTitle, aliases = []) {
-  // A product title followed by publisher/navigation is common. A sequel or
-  // publisher homepage is not evidence for this game's artwork.
   const lead = String(pageTitle || "")
     .split(/\s[|–—]\s|\s-\s/)[0]
     .trim();
   if (compatibleTitle(expected, lead, aliases)) return true;
   const product = normalize(lead).replace(/ official(?: website| site)?$/, "");
-  // Editorial suffixes do not authorize a different edition or sequel. Only
-  // the exact known product name (or an explicit alias) may precede them.
   return (
     product !== normalize(lead) &&
     [expected, ...aliases].some((name) => {
@@ -186,8 +165,6 @@ export function wikipediaArticleMatches(
     return false;
   const linkedQid = page.pageprops?.wikibase_item;
   if (linkedQid !== undefined) return linkedQid === expectedQid;
-  // The requested title came from this entity's sitelink. A redirect can move
-  // to a franchise/collection article, so it additionally needs QID evidence.
   return responseRedirects.length === 0;
 }
 
@@ -198,7 +175,6 @@ export function wikipediaImageUsable(width, height, url) {
   if (width < 300 || height < 64 || width <= height || width / height > 6)
     return false;
   try {
-    // A logo directory or query parameter is not evidence about this image.
     const filename = decodeURIComponent(new URL(url).pathname.split("/").at(-1));
     return /(?:^|[\s_.-])(?:logo|wordmark)(?:[\s_.-]|$)/i.test(filename);
   } catch {
@@ -220,8 +196,6 @@ export function officialSynopsisMatches(
   )
     return false;
   const summary = normalize(text);
-  // Reject a narrow portal-navigation pattern, not words such as "world", "news",
-  // "series" or "games" on their own: these also occur in legitimate game stories.
   const portalIntroduction =
     /^(?:(?:explore|discover) the (?:world|universe) of|(?:explore|descubra) o (?:mundo|universo) de|(?:the )?official (?:site|website) (?:for|of)|(?:o )?(?:site|portal) oficial (?:de|do|da))\b/.test(
       summary,
@@ -241,7 +215,6 @@ export function metadataPatch(
 ) {
   const releases = releaseRows(entity, label);
   const derived = releaseYear(releases);
-  // A full release always wins; the earliest publication date only fills a missing year.
   const year =
     derived && (derived.basis === "full-release" || !game.release_year)
       ? derived.year
@@ -269,6 +242,5 @@ export function metadataPatch(
     const names = values(entity, property).map((v) => label(v.id));
     if (names.length) patch[field] = [...new Set(names)];
   }
-  // No media or synopsis keys: missing source fields cannot erase accepted content.
   return patch;
 }

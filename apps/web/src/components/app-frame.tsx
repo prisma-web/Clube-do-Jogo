@@ -3,16 +3,10 @@
 import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 
-// The authenticated tree (Supabase client, providers, shell, quick-voting deck, reward and
-// product-update dialogs) is a separate chunk, so public pages do not download it.
 const AuthenticatedApp = dynamic(() =>
   import("./authenticated-app").then((mod) => mod.AuthenticatedApp),
 );
 
-/**
- * Public pages that need neither a session nor club data. `/entrar` and `/convite/*` still
- * use the app providers (sign-in operations, accepting an invite), so they stay in the app.
- */
 function isPublicPath(pathname: string) {
   return (
     pathname === "/" ||

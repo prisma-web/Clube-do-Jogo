@@ -1,4 +1,3 @@
-// Explicit live-source test of metadata-only preservation for one allowed game.
 import { readFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { spawn } from "node:child_process";

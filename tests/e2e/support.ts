@@ -3,9 +3,6 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import pg from "pg";
 import { localEnvironment } from "../../infra/local-supabase/environment.mjs";
 
-// Every write in this suite goes to the isolated local Supabase that Harbor runs. The guard in
-// localEnvironment() refuses anything that is not the local stack on 54381. `supabase status` is slow, so
-// the first process (global setup) asks once and the workers it spawns inherit the answer.
 const env: ReturnType<typeof localEnvironment> = process.env
   .CLUBE_E2E_SUPABASE_ENV
   ? JSON.parse(process.env.CLUBE_E2E_SUPABASE_ENV)
@@ -25,7 +22,6 @@ export const admin: SupabaseClient = createClient(
   { auth: { persistSession: false } },
 );
 
-/** Accounts made by the suite: `e2e-<run>-<name>-<n>@local.test`, removed by the global teardown. */
 export const RUN_ID = (process.env.CLUBE_E2E_RUN_ID || "manual")
   .replace(/[^a-z0-9]/gi, "")
   .slice(-10)
@@ -49,16 +45,13 @@ export async function createAccount(name: string): Promise<Account> {
   return { email, id: data.user.id, name };
 }
 
-/** Client navigations wait for the dev server to compile and render the next route. */
 export const NAVIGATION = { timeout: 60000 };
 
 export const BOOT_SPLASH = '[aria-label="Abrindo o Clube do Jogo"]';
-/** The shared dev server compiles routes on first hit: wait for the boot splash to go away. */
 export async function settle(page: Page) {
   await expect(page.locator(BOOT_SPLASH)).toHaveCount(0, { timeout: 60000 });
 }
 
-/** Opens a game page and waits for its title (the page loads its data after the shell). */
 export async function openGame(
   page: Page,
   game: { id: string; title: string },
@@ -72,7 +65,6 @@ export async function openGame(
   });
 }
 
-/** Hides the quick voting deck that opens itself over club screens when there are games to rate. */
 export async function hideQuickVoting(page: Page) {
   await page.addInitScript(() => {
     const style = document.createElement("style");
@@ -90,7 +82,6 @@ export async function fillLogin(page: Page, email: string) {
   await page.getByRole("button", { name: "Entrar", exact: true }).click();
 }
 
-/** Signs in through /entrar and waits for the destination (`/clubes` unless `next` says otherwise). */
 export async function signIn(page: Page, account: Account, next?: string) {
   await page.goto(
     next ? `/entrar?next=${encodeURIComponent(next)}` : "/entrar",
@@ -109,7 +100,6 @@ export async function signIn(page: Page, account: Account, next?: string) {
   else await expect(page).toHaveURL(/\/clubes$/, { timeout: 30000 });
 }
 
-/** A fresh signed-in browser context (its own cookies) for a second person. */
 export async function signedInPage(browser: Browser, account: Account) {
   const context = await browser.newContext();
   const page = await context.newPage();
@@ -122,7 +112,6 @@ export function escape(text: string) {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-/** A catalog game by exact title, through the public search API (projects it into `games`). */
 export async function catalogGame(page: Page, title: string) {
   const response = await page.request.get(
     `/api/search?q=${encodeURIComponent(title)}`,
@@ -134,7 +123,6 @@ export async function catalogGame(page: Page, title: string) {
   return game;
 }
 
-/** Creates a club through the UI from /clubes and returns its slug and id. */
 export async function createClub(page: Page, name: string) {
   await page.goto("/clubes");
   await settle(page);
@@ -158,7 +146,6 @@ export async function createClub(page: Page, name: string) {
   return { slug, id: data.id as string, name };
 }
 
-/** A Supabase client signed in as the account, for setup through the same RPCs the app calls. */
 export async function userClient(account: Account) {
   const client = createClient(SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_ANON_KEY, {
     auth: { persistSession: false, autoRefreshToken: false },
@@ -171,10 +158,6 @@ export async function userClient(account: Account) {
   return client;
 }
 
-/**
- * Setup shortcut (the UI path has its own test in clubs.spec.ts): a club owned by `owner`, other accounts
- * as active members and, with `game`, a cycle started on it.
- */
 export async function clubFixture(
   owner: Account,
   name: string,
@@ -204,7 +187,6 @@ export async function clubFixture(
   return club;
 }
 
-/** Adds an account to a club as an active member through the database (setup shortcut). */
 export async function addMember(clubId: string, userId: string) {
   await sql(
     `insert into public.club_memberships (club_id, user_id, role, status)
@@ -227,7 +209,6 @@ export async function sql<T = Record<string, unknown>>(
   }
 }
 
-/** The latest message Mailpit received for an address (HTML or text body). */
 export async function latestMail(email: string, format: "html" | "txt") {
   const response = await fetch(
     `${MAILPIT_URL}/view/latest.${format}?query=${encodeURIComponent("to:" + email)}`,

@@ -1,4 +1,3 @@
-// Closed cohort: serial collect → V3 → visual LLM review → validated apply.
 import { readFile, writeFile, mkdir, rename, open, unlink, statfs, stat } from "node:fs/promises";
 import { resolve, join } from "node:path";
 import { pathToFileURL } from "node:url";

@@ -10,7 +10,6 @@ import { cn } from "@/lib/utils";
 import { personal, useDiary } from "./scope";
 import { useDiaryActions } from "./use-diary-actions";
 
-/** Who the signed-in person follows and who follows them (one small query, shared by every button). */
 export function useFollowGraph() {
   const { supabase, userId, isDemo } = useDiary();
   return useStaleQuery<FollowGraph>(
@@ -21,11 +20,6 @@ export function useFollowGraph() {
   );
 }
 
-/**
- * Follow / unfollow a person (one-way, like Letterboxd). Optimistic, with "Desfazer" in the toast.
- * Renders nothing for your own account; signed out, it leads to the sign-in. The width is fixed, so "Seguir" ⇄ "Seguindo" never moves
- * the layout, and the same space is reserved while the state loads.
- */
 export const FollowButton = personal(function FollowButton({
   userId,
   name,
@@ -33,7 +27,6 @@ export const FollowButton = personal(function FollowButton({
   className,
 }: {
   userId: string;
-  /** For the toast ("Você segue Ana") and the accessible label. */
   name?: string | null;
   size?: "sm" | "md";
   className?: string;
@@ -43,7 +36,6 @@ export const FollowButton = personal(function FollowButton({
   const graph = useFollowGraph();
   const signIn = useSignInHref();
   const width = size === "sm" ? "w-[6.5rem]" : "w-[8.25rem]";
-  // Signed out: the same button, leading to the sign-in and back here.
   if (!me)
     return (
       <ButtonLink href={signIn} size={size} aria-label={`Entrar para seguir ${name || "esta pessoa"}`} className={cn(width, "px-0", className)}>

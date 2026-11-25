@@ -15,10 +15,8 @@ import { useStaleQuery } from "@/hooks/use-stale-query";
 import { createClient } from "@/lib/supabase/client";
 import { dayDistance, formatClock } from "@/lib/when";
 
-/** GOTY 2026 belongs to the legacy club (supabase/migrations/20261130080000, docs/goty.md). */
 export const GOTY_LEGACY_CLUB_ID = "00000000-0000-4000-8000-000000000001";
 
-/** The official category that the hero, the club card and the ranking single out. */
 export const GOTY_MAIN_CATEGORY = "game-of-the-year";
 
 export function useGotyClient() {
@@ -26,7 +24,6 @@ export function useGotyClient() {
   return useMemo(() => new GotyDataClient(isDemo ? null : createClient()), [isDemo]);
 }
 
-/** The club's GOTY edition (null: the club has none). Members only, under RLS. */
 export function useGotyEdition() {
   const { user, isDemo } = useApp();
   const { clubId } = useClub();
@@ -45,24 +42,20 @@ export function useGotyEdition() {
 const dateTime = new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const longDate = new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "long" });
 
-/** "10 de dez., 20:59" */
 export function formatGotyDeadline(value: string) {
   return dateTime.format(new Date(value));
 }
 
-/** "10 de dezembro" */
 export function formatGotyDay(value: string) {
   return longDate.format(new Date(value));
 }
 
-/** "10 de dezembro, 21:00": the ceremony. */
 export function formatGotyCeremony(value: string) {
   return `${formatGotyDay(value)}, ${formatClock(value)}`;
 }
 
 export type GotyPhase = "upcoming" | "open" | "closed" | "results";
 
-/** Where the Bolão is: not open yet, taking guesses, closed (waiting for the winners) or with results. */
 export function gotyPhase(event: GotyEventConfig, now = new Date()): GotyPhase {
   if (event.status === "results_published") return "results";
   if (isBolaoVotingOpen(event, now)) return "open";
@@ -70,10 +63,6 @@ export function gotyPhase(event: GotyEventConfig, now = new Date()): GotyPhase {
   return "closed";
 }
 
-/**
- * The Bolão's state in a few words, the way the cycle says "Faltam 6 dias": "Palpites fecham em 16 dias",
- * "Palpites fecham hoje, 20:59", "Palpites encerrados", "Resultados publicados".
- */
 export function gotyTiming(event: GotyEventConfig, now = new Date()) {
   const phase = gotyPhase(event, now);
   if (phase === "results") return "Resultados publicados";
@@ -97,7 +86,6 @@ export function sectionLabel(section: GotyCategorySection) {
   return GOTY_SECTIONS.find((item) => item.id === section)?.label ?? "";
 }
 
-/** The categories in the order the overview shows them (by section, then the official order). */
 export function orderedCategories(categories: readonly GotyCategory[]) {
   return GOTY_SECTIONS.flatMap(({ id }) =>
     categories.filter((category) => category.section === id).sort((a, b) => a.display_order - b.display_order),
@@ -106,10 +94,6 @@ export function orderedCategories(categories: readonly GotyCategory[]) {
 
 const titleKey = (title: string) => title.trim().toLocaleLowerCase("pt-BR");
 
-/**
- * Covers the edition already knows, by game id and by title: a Seu GOTY pick saved without a cover (from the
- * curated list) shows the nominee's catalog cover when it is the same game.
- */
 export function coverIndex(categories: readonly GotyCategory[]) {
   const byKey = new Map<string, string>();
   for (const category of categories)

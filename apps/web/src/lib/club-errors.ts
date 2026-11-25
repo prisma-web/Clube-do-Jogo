@@ -4,13 +4,6 @@ import {
   userErrorMessage,
 } from "./user-errors";
 
-/**
- * Member-facing text for errors raised by club flows (votes, comments, reactions, cycle
- * decisions, membership). Database functions follow a contract where `message` is a stable
- * snake_case key and `hint` carries the Portuguese text (supabase/migrations
- * 20261126070000_vote_rules_realtime.sql); older deployments still raise English messages, so
- * both are recognised. Unknown errors get a generic sentence, never the raw text.
- */
 const CLUB_MESSAGES: Array<[RegExp, string]> = [
   [
     /vote[_ ]limit[_ ]reached/i,
@@ -80,14 +73,12 @@ export function clubErrorMessage(
   if (error instanceof UserFacingError) return error.message;
   const message = field(error, "message");
   const hint = field(error, "hint");
-  // New contract: stable key in `message`, Portuguese text in `hint`.
   if (hint && /^[a-z0-9]+(?:_[a-z0-9]+)+$/.test(message)) return hint;
   for (const [pattern, text] of CLUB_MESSAGES)
     if (pattern.test(message)) return text;
   return userErrorMessage(error, fallback);
 }
 
-/** True when the error is the per-cycle vote cap (any deployment version). */
 export function isVoteLimitError(error: unknown) {
   return /vote[_ ]limit[_ ]reached/i.test(field(error, "message"));
 }

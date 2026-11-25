@@ -3,7 +3,6 @@ import { spawn } from "node:child_process";
 import { resolve } from "node:path";
 import pg from "pg";
 
-// Fixed loopback target; this test cannot accidentally use a linked production DSN.
 const base = "postgresql://clube_local:local-development-only@127.0.0.1:55482/";
 const name = `catalog_worker_test_${Date.now()}`;
 const admin = new pg.Client({ connectionString: base + "catalog" });

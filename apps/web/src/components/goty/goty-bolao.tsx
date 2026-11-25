@@ -38,7 +38,6 @@ import {
 
 const fold = (value: string) => value.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLocaleLowerCase("pt-BR");
 
-/** `YYYY-MM-DDTHH:mm` in local time, the value of a DateTimeField. */
 function localInput(iso: string | null) {
   if (!iso) return "";
   const date = new Date(iso);
@@ -65,7 +64,6 @@ function VerdictMark({ value }: { value: Verdict }) {
   );
 }
 
-/** An empty slot: a dashed 3:4 frame the size of the cover it will hold. */
 function EmptySlot({ className }: { className?: string }) {
   return (
     <span
@@ -80,7 +78,6 @@ function EmptySlot({ className }: { className?: string }) {
   );
 }
 
-/** The member's guesses as one map, plus the progress and the leaderboard, shared by the overview and the sheet. */
 export function useBolao(state: GotyFullState, userId: string) {
   const myVotes = useMemo(() => state.bolaoVotes.filter((vote) => vote.user_id === userId), [state.bolaoVotes, userId]);
   const mine = useMemo(() => new Map(myVotes.map((vote) => [vote.category_id, vote.nominee_id])), [myVotes]);
@@ -89,7 +86,6 @@ export function useBolao(state: GotyFullState, userId: string) {
   return { mine, progress, ordered };
 }
 
-/** The next category without a guess after `from` (wrapping), or null. */
 function nextPending(ordered: readonly GotyCategory[], mine: Map<string, string>, from: number) {
   for (let step = 1; step <= ordered.length; step += 1) {
     const category = ordered[(from + step) % ordered.length];
@@ -98,10 +94,6 @@ function nextPending(ordered: readonly GotyCategory[], mine: Map<string, string>
   return null;
 }
 
-/**
- * The Bolão at a glance: the member's progress (continue, confirm), the categories by section with the guess
- * of each, and the club's ranking. A category opens the guess sheet; after the results the ranking comes first.
- */
 export function GotyBolao({
   state,
   userId,
@@ -379,11 +371,6 @@ function CategoryRow({
   );
 }
 
-/**
- * One category at a time, in a sheet (`?modal=palpite&item=<slug>`; moving between categories replaces the
- * entry, so Back closes the sheet). The nominees as covers in three columns, so a category fits a 360 px phone
- * without scrolling. Answering a category for the first time moves on to the next one without a guess.
- */
 export function GotyGuessSheet({
   state,
   userId,
@@ -411,7 +398,6 @@ export function GotyGuessSheet({
     },
     [],
   );
-  // Remember the category so the sheet keeps its content while it slides away.
   const [shown, setShown] = useState<GotyCategory | null>(null);
   if (category && dialog.open && category !== shown) setShown(category);
   const current = dialog.open ? category : shown;
@@ -634,7 +620,6 @@ function Ranking({
   );
 }
 
-/** Position with a discreet medal for the first three (as in the club's voting ranking). */
 function Placement({ value }: { value: number }) {
   return (
     <span
@@ -722,7 +707,6 @@ function InspectSheet({
   );
 }
 
-/** Administrators: the Bolão's state and deadline, Seu GOTY open or closed, covers and the official winners. */
 function Apuracao({
   state,
   announced,

@@ -10,7 +10,6 @@ import { dayKey, formatDayHeading, formatEventDate } from "./when";
 
 export type { NotificationKind, UserNotification };
 
-/** Cache key of the notification list (account-wide: the same on every club). */
 export const NOTIFICATIONS_KEY = "notifications";
 export const NOTIFICATIONS_PAGE = 60;
 
@@ -38,7 +37,6 @@ export function fetchUnreadSummary(supabase: DataSupabaseClient) {
   ).then((summary) => ({ total: Number(summary?.total) || 0, clubs: summary?.clubs || {} }));
 }
 
-/** Marks the given notifications as read, or all of them when `ids` is omitted. Returns how many changed. */
 export function markNotificationsRead(supabase: DataSupabaseClient, ids?: string[]) {
   return callRpc<number>(
     supabase,
@@ -48,7 +46,6 @@ export function markNotificationsRead(supabase: DataSupabaseClient, ids?: string
   );
 }
 
-/** Notifications grouped by calendar day, newest day first. */
 export function groupByDay(notifications: readonly UserNotification[], now = new Date()) {
   const groups: Array<{ key: string; heading: string; items: UserNotification[] }> = [];
   for (const notification of notifications) {
@@ -60,12 +57,10 @@ export function groupByDay(notifications: readonly UserNotification[], now = new
   return groups;
 }
 
-/** The main line of a notification. Unknown kinds (a newer backend) get a neutral sentence. */
 export function notificationTitle(notification: UserNotification) {
   return isNotificationKind(notification.kind) ? notificationText(notification) : "Novidade no clube";
 }
 
-/** The second line: what was said, when the meeting is, or why it was cancelled; then the club. */
 export function notificationDetail(notification: UserNotification) {
   const { payload, kind } = notification;
   const parts: string[] = [];
@@ -82,7 +77,6 @@ export function notificationDetail(notification: UserNotification) {
   return parts.join(" · ");
 }
 
-/** In-app destination. Only same-site paths are followed; anything else falls back to the club or the list. */
 export function notificationHref(notification: UserNotification) {
   const href = notification.href;
   if (typeof href === "string" && href.startsWith("/") && !href.startsWith("//")) return href;

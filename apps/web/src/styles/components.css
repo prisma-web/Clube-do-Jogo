@@ -1,18 +1,8 @@
-/*
- * CSS de componentes que os tokens (tokens.css) e as primitives de components/ui não cobrem: tons de estado,
- * nota, visualizador de mídia, cenas da Fogueira Cósmica e movimento reduzido. Sem ponte legada: componente novo
- * usa tokens e primitives, não classes globais.
- */
-
-/* ── Tons de estado (voto, progresso, avisos) ──
-   `.tone-*` escolhe a cor de sistema; `.tone-text` dá um texto AA sobre cartão em temas claros e escuros (a cor
-   pura do sistema não passa em papel claro) e `.tone-soft` o fundo suave. O estado sempre tem texto também. */
 .tone-positive { --tone: var(--green); }
 .tone-negative { --tone: var(--red); }
 .tone-warning { --tone: var(--orange); }
 .tone-info { --tone: var(--blue); }
 .tone-accent { --tone: var(--accent); }
-/* Neutro (voto): o cinza do sistema. A mesma linguagem das outras respostas, sem cor própria. */
 .tone-neutral { --tone: var(--gray); }
 .tone-text {
   color: light-dark(
@@ -22,15 +12,8 @@
 }
 .tone-soft { background: color-mix(in srgb, var(--tone) 16%, transparent); }
 
-/* Nota: a estrela usa amarelo em tema escuro e um laranja mais fechado em papel claro; o número carrega o valor. */
 .rating-star { color: light-dark(color-mix(in srgb, var(--orange) 78%, var(--label)), var(--yellow)); }
 
-/* Herói do ciclo (components/club/cycle-hero.tsx): a capa ampliada (1,6×) ocupa o cartão, selo dourado com coroa,
-   capa grande e título grande. A tinta é sempre a do tema (`--label`). O fundo é tratado como impressão, não
-   como desfoque: a capa em escala de cinza, contraste de cinema, desfoque curto (5 px: a arte
-   vira textura, sem letreiros legíveis) e um monotom no tom do tema (`--hero-tone`, multiplicado: sombras pretas, luzes no tom).
-   A leitura vem do véu: vinheta nas bordas e, onde fica o texto, o `--bg-2` quase sólido (embaixo no celular,
-   à direita no desktop). Temas claros trocam o monotom por papel (styles/themes). */
 .cycle-hero {
   --hero-tone: color-mix(in oklab, var(--accent) 50%, var(--bg-2));
   position: relative;
@@ -93,7 +76,6 @@
   border-radius: calc(var(--r-card) - 4px);
   box-shadow: 0 26px 50px -14px rgb(0 0 0 / 72%), 0 0 0 1px color-mix(in srgb, var(--label) 16%, transparent);
 }
-/* A capa não se move: no toque o hover "grudava" e a capa saltava. Com mouse, só o anel acende. */
 @media (hover: hover) and (pointer: fine) {
   .cycle-hero-cover { transition: outline-color 160ms ease-out; outline: 2px solid transparent; outline-offset: 3px; }
   .cycle-hero-cover-link:hover .cycle-hero-cover { outline-color: color-mix(in srgb, var(--accent) 55%, transparent); }
@@ -107,8 +89,6 @@
 }
 .cycle-hero-description { text-shadow: 0 1px 10px color-mix(in srgb, var(--bg-2) 80%, transparent); }
 .cycle-hero-timing { background: color-mix(in srgb, var(--bg-2) 55%, transparent); color: var(--label); box-shadow: inset 0 0 0 0.5px var(--separator); }
-/* Turma no herói: grupos por situação (finalizou, jogando, não começou); a pilha de avatares (`AvatarStack`,
-   opaca, anel na cor do cartão), o ponto na cor da situação e a contagem ao lado. */
 .cycle-hero-group { display: inline-flex; flex-direction: column; align-items: center; gap: 0.4rem; --dot: var(--label-3); }
 @media (min-width: 640px) { .cycle-hero-group { align-items: flex-start; } }
 .cycle-hero-group[data-status='started'] { --dot: var(--blue); }
@@ -116,8 +96,6 @@
 .cycle-hero-dot { width: 0.5rem; height: 0.5rem; flex-shrink: 0; border-radius: 999px; background: var(--dot); }
 .cycle-hero[data-past] .cycle-hero-backdrop img { filter: grayscale(1) contrast(1.2) brightness(0.6) blur(5px); }
 
-/* Visualizador de mídia (galeria ampliada): palco escuro em qualquer tema, como o Fotos do iOS. Os controles
-   são claros sobre o palco; não dependem das cores do tema. */
 .media-stage { background: rgb(0 0 0 / 0.92); }
 .media-control {
   color: rgb(255 255 255 / 0.92);
@@ -127,13 +105,11 @@
 }
 .media-thumb-active { box-shadow: 0 0 0 2px rgb(255 255 255 / 0.92); }
 
-/* Setas do carrossel: só onde há ponteiro com hover (no toque, o gesto de arrastar já serve). */
 .hover-only-grid { display: none; }
 @media (hover: hover) {
   .hover-only-grid { display: grid; }
 }
 
-/* Troca de tema: o fundo dissolve em vez de piscar. */
 body,
 .theme-shell { transition: background-color 220ms var(--ease-snappy), color 180ms var(--ease-snappy), border-color 180ms var(--ease-snappy); }
 @media (min-width: 960px) {
@@ -143,7 +119,6 @@ body,
   }
 }
 
-/* Cenas da Fogueira Cósmica no celular (cosmic-hearth-scene.tsx, cosmic-spaceflight.tsx). */
 @media (max-width: 520px) {
   .hearth-landscape { background-image: url('/themes/cosmic-campfire/hearth-mobile-v2.webp'); background-position: center calc(100% - 58px); opacity: .74; }
   .hearth-fire { bottom: calc(7.4rem + env(safe-area-inset-bottom)); transform: translateX(50%) scale(.82); }
@@ -156,7 +131,6 @@ body,
   .spaceflight-distant-moon { top: 34%; left: 0; animation-delay: -82s; }
 }
 
-/* Movimento reduzido (sistema ou preferência do app): nada de animação longa em lugar nenhum. */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     scroll-behavior: auto !important;

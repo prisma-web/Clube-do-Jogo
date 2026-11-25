@@ -42,7 +42,6 @@ export function RewardCelebration({
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="ui-scrim fixed inset-0 z-[320] bg-[var(--scrim)]" />
         <DialogPrimitive.Content className="ui-sheet fixed inset-x-0 bottom-0 z-[321] max-h-[92dvh] overflow-y-auto rounded-t-sheet bg-bg px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-6 text-center text-label shadow-[var(--glass-shadow-lg)] outline-none sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:max-h-[min(92dvh,760px)] sm:w-[min(28rem,calc(100vw-2rem))] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-sheet sm:px-8 sm:pb-7 sm:pt-8">
-          {/* Confete nas duas cores de acento do tema; some com Reduzir movimento (o CSS zera as animações). */}
           <div className="pointer-events-none absolute inset-x-0 top-0 h-44 overflow-hidden motion-reduce:hidden" aria-hidden="true">
             {confetti.map((piece, index) => (
               <motion.span

@@ -1,16 +1,3 @@
-// Bilingual synopses (pt-BR + en) for the local catalog. See synopses.mjs for the data model
-// and the display rule, and docs/catalog-synopses.md for the operating procedure.
-//
-//   synopsis-i18n.mjs status
-//   synopsis-i18n.mjs migrate  [--execute --checkpoint <tarball>]          legacy description -> synopses
-//   synopsis-i18n.mjs generate [--language pt-BR|en|both] [--limit 10] [--ids-file f]
-//                              [--provider codex|auto|claude] [--model M] [--batch-size 5] [--budget-usd 1] [--execute]
-//   synopsis-i18n.mjs review   --id <uuid> --language pt-BR --action approve|reject|edit [--text t] [--note n]
-//                              [--expected <updatedAt>] [--stdin] [--actor cli|studio]
-//
-// Every catalog write happens under <dir>/worker.lock (the collector's lock), re-reads the snapshot,
-// replaces it atomically and appends to <dir>/synopses/audit.jsonl. `generate` writes drafts only;
-// it is a dry run unless --execute, stops at --budget-usd and resumes from what is already stored.
 import { readFile, writeFile, mkdir, rename, open, unlink, appendFile, stat } from "node:fs/promises";
 import { resolve, join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -67,8 +54,6 @@ Games:
 ${JSON.stringify(games, null, 1)}`;
 }
 
-// ------------------------------------------------------------------ storage
-
 async function readJson(path, fallback) {
   try { return JSON.parse(await readFile(path, "utf8")); }
   catch (error) { if (fallback !== undefined && error.code === "ENOENT") return fallback; throw error; }
@@ -79,7 +64,6 @@ async function atomicWrite(path, text) {
   await rename(tmp, path);
 }
 
-/** Runs `mutate(catalog)` under the collector's worker.lock; writes only when it returns a truthy value. */
 export async function withCatalog(dir, mutate) {
   const lockPath = join(dir, "worker.lock");
   let handle;
@@ -93,7 +77,6 @@ export async function withCatalog(dir, mutate) {
     const path = join(dir, "catalog.json");
     const catalog = await readJson(path);
     const result = await mutate(catalog);
-    // Same compact format as build.mjs save().
     if (result) await atomicWrite(path, JSON.stringify(catalog));
     return result;
   } finally {
@@ -107,8 +90,6 @@ export async function appendAudit(dir, records) {
   await mkdir(join(dir, "synopses"), { recursive: true });
   await appendFile(join(dir, "synopses", "audit.jsonl"), records.map((record) => JSON.stringify(record)).join("\n") + "\n");
 }
-
-// ------------------------------------------------------------------ status / migrate
 
 async function status(dir) {
   const catalog = await readJson(join(dir, "catalog.json"));
@@ -158,8 +139,6 @@ async function migrate(values, dir) {
   return report;
 }
 
-// ------------------------------------------------------------------ generate
-
 const ESTIMATED_USD_PER_GAME = { "claude-sonnet-5-5": 0.006, "claude-opus-5-5": 0.012, "claude-haiku-5-5": 0.002 };
 
 export function selectForGeneration(games, { languages, limit, ids, includeRejected = false, readyOnly = true, failed = {} }) {
@@ -192,7 +171,6 @@ async function generate(values, dir, execute = executeReview) {
   if (!Number.isInteger(limit) || limit < 1 || limit > 500) throw new Error("--limit must be 1..500");
   if (!Number.isInteger(size) || size < 1 || size > 10) throw new Error("--batch-size must be 1..10");
   if (!(budget > 0) || budget > 50) throw new Error("--budget-usd must be > 0 and <= 50");
-  // Text rewriting needs no frontier model: Sonnet on Claude (also the `auto` fallback), the default on Codex.
   const config = providerConfig({ provider: values.provider, model: values.model || (values.provider === "codex" ? undefined : "sonnet"), effort: values.effort });
   const statePath = join(dir, "synopses", "state.json");
   const state = await readJson(statePath, { schema: 1, ledger: { runs: 0, games: 0, costUsd: 0 }, failed: {} });
@@ -262,7 +240,6 @@ async function generate(values, dir, execute = executeReview) {
           referenceLanguage: referenceFor(game, batch.language).language, execution, item, at }) });
       }
       const missing = record.gameIds.filter((id) => !entries.some((entry) => entry.gameId === id));
-      // Re-read under the lock: the collector or a reviewer may have changed the game meanwhile.
       const audit = [];
       const applied = await withCatalog(dir, (current) => {
         const games = new Map(current.games.map((game) => [game.id, game]));
@@ -301,8 +278,6 @@ async function generate(values, dir, execute = executeReview) {
   return result;
 }
 
-// ------------------------------------------------------------------ review
-
 async function readStdin() {
   const chunks = [];
   for await (const chunk of process.stdin) { chunks.push(chunk); if (chunks.reduce((n, c) => n + c.length, 0) > 64_000) throw new SynopsisActionError("payload_too_large", 413); }
@@ -324,9 +299,6 @@ export async function review(values, dir) {
   return record;
 }
 
-// ------------------------------------------------------------------ main
-
-/** `execute` is injectable for tests; it defaults to the llm-providers dispatcher. */
 export async function main(args = process.argv.slice(2), { execute } = {}) {
   const { values, positionals } = parseArgs({ args, allowPositionals: true, options: {
     dir: { type: "string", default: process.env.CATALOG_LOCAL_DIR || ".local/catalog-mvp" },

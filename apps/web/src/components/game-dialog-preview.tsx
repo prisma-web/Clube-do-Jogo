@@ -1,7 +1,6 @@
 import { GameCover } from "./game-cover";
 import type { Game } from "@/lib/types";
 
-/** O jogo de que a sheet trata: capa pequena, título e uma linha de contexto. */
 export function GameDialogPreview({ game, message }: { game: Game; message?: string }) {
   return (
     <div className="card flex min-w-0 items-center gap-3 p-3">

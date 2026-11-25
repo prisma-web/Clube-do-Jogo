@@ -25,7 +25,6 @@ export interface ProgressRow {
   profile?: { id?: string; name?: string | null; avatar_url?: string | null; avatar_crop?: unknown } | null;
 }
 
-/** A few overlapping faces. */
 export function AvatarStack({ people, max = 4, size = 30 }: {
   people: ReadonlyArray<{ id: string; name?: string | null; avatar_url?: string | null; avatar_crop?: unknown }>;
   max?: number;
@@ -54,7 +53,6 @@ function statusColor(status: ProgressStatus, colors: ReturnType<typeof useThemeC
   return status === 'finished' ? colors.emerald400 : status === 'started' ? colors.sky400 : colors.zinc500;
 }
 
-/** The club on the game, grouped by state: faces over a dot in the state's colour and a count. */
 function MemberStrip({ rows, onPress }: { rows: readonly ProgressRow[]; onPress?: () => void }) {
   const colors = useThemeColors();
   const styles = useStyles();
@@ -74,11 +72,6 @@ function MemberStrip({ rows, onPress }: { rows: readonly ProgressRow[]; onPress?
   );
 }
 
-/**
- * The game of a cycle as the club's centrepiece (docs/phase3-redesign.md › 4.1): the cover, blurred and
- * tinted in the theme's tone, behind the card; a crowned chip with the cycle's name; a large cover and
- * title; the time left; the club on the game; and, on an open cycle, the member's own actions.
- */
 export function CycleHero({ game, cycle, past = false, rows, onPressProgress, actions }: {
   game: Game;
   cycle: Pick<ClubCycle, 'month' | 'started_at' | 'ends_at' | 'closed_at'>;
@@ -102,7 +95,6 @@ export function CycleHero({ game, cycle, past = false, rows, onPressProgress, ac
         <View style={StyleSheet.absoluteFill} pointerEvents="none">
           <Image source={{ uri: gameCoverUrl(cover) }} style={styles.backdropImage} contentFit="cover" blurRadius={theme.isLight ? 8 : 14} />
           {theme.isLight ? null : <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.violet400, opacity: 0.14 }]} />}
-          {/* The veil: lighter at the top, almost the card colour where the text sits. */}
           <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.card, opacity: theme.isLight ? 0.55 : 0.45 }]} />
           <Fade color={colors.card} height={360} from={0} to={0.92} />
         </View>
@@ -126,7 +118,6 @@ export function CycleHero({ game, cycle, past = false, rows, onPressProgress, ac
             <Text style={styles.timingText}>{timing}</Text>
           </View>
         ) : null}
-        {/* The strip keeps its height while the club loads, so nothing below moves when it arrives. */}
         <View style={styles.stripSlot}>{rows && rows.length ? <MemberStrip rows={rows} onPress={onPressProgress} /> : null}</View>
         {actions ? <View style={styles.actions}>{actions}</View> : null}
       </View>
@@ -143,7 +134,6 @@ const useStyles = themedStyles(colors => ({
     borderWidth: 1, borderColor: 'rgba(252,211,77,0.4)', backgroundColor: 'rgba(0,0,0,0.35)',
   },
   chipText: { fontSize: 12, fontWeight: '800', color: colors.amber200, letterSpacing: 0.3 },
-  // Light themes: the chip sits on the paper veil, so it takes the card and the ink.
   chipLight: { backgroundColor: colors.surface, borderColor: colors.hairline },
   chipTextLight: { color: colors.foreground },
   coverWrap: { marginTop: spacing.lg, width: 152, borderRadius: radii.lg, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)', backgroundColor: colors.zinc900 },

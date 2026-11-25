@@ -96,7 +96,6 @@ export async function POST(request: Request) {
       .eq("status", "active"),
   ]);
   const memberIds = (members || []).map((member) => member.user_id as string);
-  // Completions only weigh in the legacy formula; count this club's members.
   const { data: completed, error: completedError } =
     ACTIVE_RANKING_FORMULA === "legacy" && memberIds.length
       ? await admin
@@ -165,8 +164,6 @@ export async function POST(request: Request) {
     },
   };
   if (!changed) {
-    // A previous call claimed this change but may have failed before queueing
-    // native deliveries; re-enqueueing is idempotent per event key.
     if (previousLeaderId && previousLeaderId !== leader.id) {
       const retry = await dispatchClubPushNotification(admin, {
         ...notification,

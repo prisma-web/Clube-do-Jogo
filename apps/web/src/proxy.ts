@@ -17,7 +17,6 @@ export async function proxy(request: NextRequest) {
       return new NextResponse(null, { status: 404 });
     if (!["127.0.0.1", "localhost", "[::1]"].includes(request.nextUrl.hostname))
       return new NextResponse(null, { status: 404 });
-    // The studio's only write: synopsis review, re-checked (same-origin JSON) by the route.
     const synopsisReview =
       request.method === "POST" &&
       /^\/api\/local-catalog\/[a-f0-9-]{36}\/synopsis$/i.test(request.nextUrl.pathname);
@@ -68,9 +67,6 @@ export async function proxy(request: NextRequest) {
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "placeholder-key";
   const path = request.nextUrl.pathname;
   const isApi = path.startsWith("/api/");
-  // Native clients authenticate API calls with the Supabase access token instead of
-  // cookies. Same rule as lib/supabase/server.ts: any Authorization header selects the
-  // bearer identity (scheme case-insensitive) and never falls back to the cookie session.
   const authorization = request.headers.get("authorization");
   const token = bearerToken(authorization);
   const useBearer = isApi && authorization !== null;
@@ -104,16 +100,12 @@ export async function proxy(request: NextRequest) {
     path !== "/api/health" &&
     !(path === "/api/product-update" && request.method === "GET") &&
     path !== "/api/billing/webhook" &&
-    // The push worker is called by the scheduler and checks CRON_SECRET itself.
     path !== "/api/push/worker" &&
     !(path.startsWith("/api/invites/") && request.method === "GET")
   ) {
     const unauthorized = () =>
       NextResponse.json({ error: "Não autorizado." }, { status: 401 });
-    // A header that is present but not "Bearer <token>" is rejected, never ignored.
     if (useBearer && !token) return unauthorized();
-    // Cached local artwork is not a catalog search: only this exact development-only GET (also a
-    // local preview build, from the developer's own machine or preview device) avoids the search quota (members) and the per-address quota (signed out).
     const localMedia =
       localDevelopment() &&
       process.env.CATALOG_SOURCE === "local-file" &&
@@ -123,20 +115,10 @@ export async function proxy(request: NextRequest) {
       /^\/api\/local-catalog\/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\/(?:cover|screenshots\/[a-f0-9]{64})$/i.test(
         path,
       );
-    // 1) Authenticity, locally. getClaims() verifies the JWT signature against the
-    //    project's JWKS (cached per process for 10 min) and checks `exp`, with no Auth
-    //    server round trip. PRODUCTION PREREQUISITE: the Supabase project must sign
-    //    tokens with an asymmetric key (ES256/RS256, Dashboard > Auth > JWT signing
-    //    keys). With the legacy HS256 secret, getClaims() falls back to GET /auth/v1/user
-    //    on every call: still correct, just one round trip slower (as before).
-    //    For cookie sessions it also refreshes an expired access token first.
     const { data: verified, error: claimsError } = await db.auth.getClaims(
       token ?? undefined,
     );
     if (claimsError || !verified?.claims?.sub) {
-      // Signed out (no Authorization header and no valid cookie session): reading the catalog is
-      // open to everyone (lib/public-catalog.ts), limited per client address in the database.
-      // The development-only local artwork stays unlimited, as it is for members.
       if (useBearer || !(localMedia || isPublicCatalogApi(request.method, path))) return unauthorized();
       if (localMedia) return response;
       const limit = await anonymousGate(request.headers);
@@ -152,16 +134,9 @@ export async function proxy(request: NextRequest) {
         );
       return response;
     }
-    // 2) Revocation, MFA and rate limit in ONE database call. api_gate runs
-    //    session_assured() (the session row still exists and is not past not_after, and
-    //    the token is aal2 when the account has a verified factor; this replaces the
-    //    revocation check getUser() used to provide) and consume_request_limit(bucket).
-    //    It is evaluated from the database, so it covers bearer and cookie callers alike.
-    //    Every query the handler makes is still filtered by the restrictive
-    //    session_assurance RLS policy.
     const bucket = path.includes("billing")
       ? "checkout"
-      : // Picture uploads (/api/media/*, /api/clubs/<id>/picture) share the image budget of notes.
+      :
         path.startsWith("/api/media/") || /^\/api\/clubs\/[^/]+\/picture$/.test(path)
         ? "notes"
       : path.includes("invites")
@@ -186,13 +161,8 @@ export async function proxy(request: NextRequest) {
       );
   }
   if (!isApi && process.env.NEXT_PUBLIC_SUPABASE_URL && authorization === null) {
-    // Pages, RSC navigations and prefetches: only the /verificar redirect is decided
-    // here, without network calls (JWT verified locally; factors read from the cookie
-    // session as auth-js does). Data stays protected by RLS (session_assured()).
     const { data: verified } = await db.auth.getClaims();
     if (verified?.claims?.sub && path !== "/verificar" && !path.startsWith("/auth/")) {
-      // The token was just verified, so reading the factor list from the cookie session
-      // is intended; silence auth-js's per-request "insecure getSession" warning.
       (db.auth as unknown as { suppressGetSessionWarning: boolean }).suppressGetSessionWarning = true;
       const { data } = await db.auth.mfa.getAuthenticatorAssuranceLevel();
       if (data?.nextLevel === "aal2" && data.currentLevel !== "aal2") {
@@ -214,7 +184,6 @@ export async function proxy(request: NextRequest) {
 export const config = {
   matcher: [
     "/api/:path*",
-    // Static files never need the session: icons, manifest, service worker, offline page.
     "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|avif|ico|js|json|html|webmanifest|txt|xml|woff2?)$).*)",
   ],
 };

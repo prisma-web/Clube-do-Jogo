@@ -15,10 +15,8 @@ export interface AdminScope {
 
 export type AdminMutationOutcome = 'applied' | 'reconciled';
 
-/** A club member as seen by the club's managers: `role` is 'admin' for owners and admins. */
 export interface ClubAdminUser extends AdminUser {
   clubRole: ClubRole;
-  /** Omitted for active members to preserve the established public payload shape. */
   status?: 'banned';
 }
 export type ClubGameChangeMode = 'current' | 'next';
@@ -93,7 +91,6 @@ export interface ClubGameUndoPreview {
   progress_snapshots: number;
   note_snapshots: number;
   reward_grants: number;
-  /** Server verdict: undo would discard members' contributions, so it is refused. */
   blocked?: boolean;
 }
 
@@ -121,7 +118,6 @@ export interface RedoClubGameChangeInput extends AdminScope {
 
 export interface AdminDataClientOptions {
   supabase?: DataSupabaseClient | null;
-  /** The club being administered (required for live data). Managers are its owner and admins. */
   clubId?: string | null;
   demo?: DemoStore;
   demoScope?: string;
@@ -207,7 +203,6 @@ function responseError(response: { error: unknown }): void {
   if (response.error) throw response.error;
 }
 
-// Server refusals raised by the scoped cycle functions, in the app's language.
 const SERVER_MESSAGES: Array<[RegExp, string]> = [
   [/Admin required|Owner required|Action not permitted|Membership required/i, 'Somente administradores do clube podem concluir esta ação.'],
   [/Redo expired or superseded/i, 'O prazo para refazer esta decisão expirou.'],
@@ -274,7 +269,6 @@ function parseUndoPreview(value: unknown): ClubGameUndoPreview | null {
 
 type CycleSnapshot = { id?: unknown; month?: unknown; game_id?: unknown };
 
-/** `club_cycle_changes` rows (before/after cycle snapshots) in the shape the reconciliation logic uses. */
 function parseCycleChanges(values: unknown[]): CycleEventRow[] {
   const rows = values.flatMap(value => {
     if (!value || typeof value !== 'object') return [];
@@ -295,7 +289,6 @@ function parseCycleChanges(values: unknown[]): CycleEventRow[] {
       redo_invalidated_at: null as string | null,
     }];
   }).sort((left, right) => right.created_at.localeCompare(left.created_at));
-  // A redo is refused once a newer change landed after the undo; mirror that as an invalidation time.
   for (const row of rows) {
     if (!row.reverted_at) continue;
     const newer = rows.filter(candidate => !candidate.reverted_at && candidate.created_at > (row.reverted_at as string));
@@ -310,7 +303,6 @@ function sameUndoPreview(left: ClubGameUndoPreview, right: ClubGameUndoPreview):
 
 
 
-/** set_scoped_club_game / scoped_cycle_redo return `{ undo_event_id, month, cycle_id }`. */
 function parseScopedChangeResult(value: unknown, gameId: string, operation: string): ClubGameChangeResult {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     throw new DataError(operation, 'O servidor não confirmou a decisão de ciclo.');
@@ -414,7 +406,6 @@ export class AdminDataClient {
     return role === 'owner' || role === 'admin' || role === 'member' ? role : null;
   }
 
-  /** Club owners and admins manage the club; the server functions enforce the same rule. */
   private async requireAdmin(client: DataSupabaseClient, operation: string, userId: string): Promise<ClubRole> {
     let role: ClubRole | null;
     try {
@@ -469,7 +460,6 @@ export class AdminDataClient {
       id: typeof row.id === 'string' ? row.id : undefined,
       month: requiredString(row.month, 'ler ciclo ativo', 'o mês'),
       game_id: requiredString(row.game_id, 'ler ciclo ativo', 'o jogo'),
-      // Cycles have no updated_at; game changes are caught by game_id, restores by month/start.
       updated_at: typeof row.started_at === 'string' ? row.started_at : null,
     };
   }
@@ -508,13 +498,10 @@ export class AdminDataClient {
         if (!value || typeof value !== 'object') return [];
         const row = value as Record<string, unknown>;
         const role = row.role === 'owner' || row.role === 'admin' || row.role === 'member' ? row.role : null;
-        // `status` is always selected in production. Treat an omitted value as active for
-        // compatibility with older mocked clients and cached payloads.
         const status = row.status === 'banned' ? 'banned' : 'active';
         return typeof row.user_id === 'string' && role ? [[row.user_id, { role, status }] as const] : [];
       }));
       if (!membershipMap.size) return [];
-      // Emails are private to each account; managers see public profile columns only.
       const profiles = await client.from('profiles').select(PUBLIC_PROFILE_COLUMNS).in('id', Array.from(membershipMap.keys())).order('name');
       responseError(profiles);
       return (Array.isArray(profiles.data) ? profiles.data : []).flatMap(value => {
@@ -642,7 +629,6 @@ export class AdminDataClient {
         gameId: input.gameId,
         mode: input.mode,
         activeCycle: cycleBaseline(active),
-        // set_scoped_club_game opens the first cycle in the current month whatever the mode.
         targetMonth: active
           ? input.mode === 'next' ? shiftMonth(active.month, 1) : active.month
           : monthKey(this.now()),
@@ -792,7 +778,6 @@ export class AdminDataClient {
     };
   }
 
-  /** Scoped undo: only the club's latest change can be undone, so the next undo target is the newest live change. */
   private liveReconciledUndo(events: CycleEventRow[], active: ActiveCycleRow | null, eventId: string, outcome: AdminMutationOutcome): ClubGameUndoResult | null {
     const event = events.find(candidate => candidate.id === eventId);
     if (!event?.reverted_at) return null;
@@ -899,10 +884,6 @@ export class AdminDataClient {
     return { month: active.month, gameId: active.game_id, status: 'active', undoEventId: currentEvent.id, outcome: 'reconciled' };
   }
 
-  /**
-   * scoped_cycle_redo clears the original change's `reverted_at` and records a new change, which
-   * becomes the undo target. A redo already applied shows exactly that shape.
-   */
   private liveReconciledRedo(events: CycleEventRow[], active: ActiveCycleRow | null, eventId: string): ClubGameChangeResult | null {
     const event = events.find(candidate => candidate.id === eventId);
     if (!event || event.reverted_at || !active) return null;

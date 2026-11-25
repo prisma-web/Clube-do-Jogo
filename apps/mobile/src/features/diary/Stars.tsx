@@ -4,7 +4,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { formatStarsNumber, starParts } from '@clube-do-jogo/domain';
 import { spacing, themedStyles, useThemeColors } from '@/theme';
 
-/** Five stars for a half-star rating (1–10). Nothing for no rating. */
 export function Stars({ rating, size = 13, color }: { rating: number | null | undefined; size?: number; color?: string }) {
   const colors = useThemeColors();
   if (!rating) return null;
@@ -22,10 +21,6 @@ export function Stars({ rating, size = 13, color }: { rating: number | null | un
   );
 }
 
-/**
- * Half-star input: tap a star's left half for ½, its right half for a whole star, or slide the finger
- * across the row. Tapping the current value again clears it. Accessible as an adjustable control.
- */
 export function StarRatingInput({ value, onChange, size = 34, label = 'Nota' }: {
   value: number | null;
   onChange: (value: number | null) => void;

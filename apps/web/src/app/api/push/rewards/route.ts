@@ -74,8 +74,6 @@ export async function POST(request: Request) {
       },
       userIds: [grant.user_id as string],
     };
-    // Web push has no delivery queue: claim it once per grant so repeated
-    // calls never resend. Native deliveries deduplicate on the event key.
     let sendWeb = isPushConfigured();
     if (sendWeb) {
       const claim = await admin.from("push_notification_deliveries").insert({

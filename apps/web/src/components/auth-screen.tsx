@@ -20,7 +20,6 @@ const OAUTH_PROVIDERS = [
 type OAuthProvider = (typeof OAUTH_PROVIDERS)[number]["id"];
 
 let enabledProvidersRequest: Promise<OAuthProvider[]> | undefined;
-/** Only offers providers enabled in Supabase Auth; a disabled one ends on a raw JSON error page. */
 function loadEnabledProviders() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -85,7 +84,6 @@ function errorField(error: unknown, name: string) {
   return typeof value === "string" ? value : "";
 }
 
-/** Keys on Supabase's stable error code, keeping the prose match for older response shapes. */
 function authMessage(error: unknown, fallback: string) {
   const mapped = authMessagesByCode.get(
     errorField(error, "code") || errorField(error, "error_code"),
@@ -123,8 +121,6 @@ export function AuthScreen({ loading = false }: { loading?: boolean }) {
     };
   }, []);
 
-  // Abrindo o app com sessão: só o fundo do tema e, se demorar, a marca (como uma launch screen).
-  // Nada de skeleton do formulário: quem já está dentro nunca vê a tela de entrada piscar.
   if (loading) {
     return (
       <main
@@ -146,7 +142,6 @@ export function AuthScreen({ loading = false }: { loading?: boolean }) {
     setCaptchaReset((value) => value + 1);
   }
 
-  /** Callback URL for e-mail links and OAuth, carrying the page the sign-in started from. */
   function callbackUrl() {
     return `${getBrowserSiteUrl()}/auth/callback?next=${encodeURIComponent(loginReturnPath(window.location))}`;
   }
@@ -177,13 +172,10 @@ export function AuthScreen({ loading = false }: { loading?: boolean }) {
           },
         });
         if (authError) throw authError;
-        // Projects without e-mail confirmation return a session right away: go straight in.
         if (data.session) {
           window.location.assign(loginReturnPath(window.location));
           return;
         }
-        // For an address that already has an account, Supabase answers with a user that has
-        // no identities and sends no e-mail (it does not reveal which addresses exist).
         if (data.user && data.user.identities?.length === 0) {
           setMode("login");
           setMessage(
@@ -293,8 +285,6 @@ export function AuthScreen({ loading = false }: { loading?: boolean }) {
           )}
         </Notice>
       )}
-      {/* method="post": a native submit (before hydration, or by a password manager) must
-          never put the credentials in the URL, history or server logs. */}
       <form method="post" onSubmit={submit} className="mt-6 space-y-4">
         <TextField
           label="E-mail"

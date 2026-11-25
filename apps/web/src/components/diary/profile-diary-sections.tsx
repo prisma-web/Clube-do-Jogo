@@ -28,7 +28,6 @@ import { DiaryRow, LogMarks, ReviewText, gameHref } from "./parts";
 import { useAudienceKey, usePlayingStatuses, useProfileAudience } from "./profile-audience";
 import { personal, useDiary } from "./scope";
 
-/** A person's diary numbers as the reader may see them (`profile_stats`; in the preview, `profile_preview_stats`). */
 export function useProfileStats(profileId: string | null) {
   const { supabase, isDemo } = useDiary();
   const audience = useProfileAudience();
@@ -40,17 +39,12 @@ export function useProfileStats(profileId: string | null) {
   );
 }
 
-/** A refreshed first page keeps the older entries loaded with "Mostrar mais antigos". */
 function keepOlderEntries(fresh: DiaryPage, current: DiaryPage | undefined): DiaryPage {
   if (!current || !fresh.hasMore) return fresh;
   const tail = loadedTail(fresh.entries, current.entries, (entry) => entry.id);
   return tail.length ? { entries: [...fresh.entries, ...tail], hasMore: current.hasMore } : fresh;
 }
 
-/**
- * A person's diary (their own, or what the reader may see of someone else's): the first page plus
- * the older pages loaded on this visit, which stay cached so Back finds the same rows.
- */
 export function useDiaryLogs(profileId: string | null) {
   const { supabase, isDemo } = useDiary();
   const audience = useProfileAudience();
@@ -66,7 +60,6 @@ export function useDiaryLogs(profileId: string | null) {
   );
 }
 
-/** A mean on the stored 1–10 scale as stars with one decimal: 8.6 -> "4,3". */
 function formatAverage(average: number) {
   return (average / 2).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 }
@@ -85,10 +78,6 @@ function Stat({ value, label, icon }: { value: React.ReactNode; label: string; i
   );
 }
 
-/**
- * Distribution of the half-star ratings: ten bars from ½ to 5. One accent hue, the scale labelled at
- * both ends, each bar with its count as a tooltip and the whole chart described for screen readers.
- */
 export function RatingHistogram({ distribution, average }: { distribution: Record<string, number>; average: number | null }) {
   const buckets = ratingDistribution(distribution);
   const total = buckets.reduce((sum, count) => sum + count, 0);
@@ -130,7 +119,6 @@ function SectionSkeleton({ className }: { className?: string }) {
   return <Skeleton className={cn("w-full rounded-card", className)} />;
 }
 
-/** Where a profile's sub-pages live: `/perfil/<id>/seguidores`, `/diario`, `/listas`… */
 export function profileSubPath(profileId: string, page: "seguidores" | "seguindo" | "diario" | "listas") {
   return `/perfil/${encodeURIComponent(profileId)}/${page}`;
 }
@@ -150,7 +138,6 @@ function Count({ value, one, many, href }: { value: number; one: string; many: s
   );
 }
 
-/** "Jogando agora": a row of covers (Letterboxd's "currently watching"), each one the game's page. */
 function PlayingStrip({ entries }: { entries: readonly PlayingEntry[] }) {
   return (
     <section aria-label="Jogando agora">
@@ -177,7 +164,6 @@ function PlayingStrip({ entries }: { entries: readonly PlayingEntry[] }) {
   );
 }
 
-/** The latest reviews the reader may see, each opening the full entry. */
 function RecentReviews({ entries, viewerId, onOpen }: { entries: readonly DiaryEntry[]; viewerId: string | null; onOpen: (entry: DiaryEntry) => void }) {
   const audience = useProfileAudience();
   return (
@@ -201,7 +187,6 @@ function RecentReviews({ entries, viewerId, onOpen }: { entries: readonly DiaryE
             </button>
             <ReviewText
               text={entry.review!}
-              // In the visitor preview your own spoilers are masked, as a visitor gets them.
               masked={audience ? entry.spoiler : shouldHideReview(entry, viewerId)}
               clamp
               className="mt-2.5"
@@ -213,16 +198,6 @@ function RecentReviews({ entries, viewerId, onOpen }: { entries: readonly DiaryE
   );
 }
 
-/**
- * The diary part of a profile, below the favorites (ProfileHero), in Letterboxd's order: numbers,
- * what the person is playing now, recent reviews, recent diary, lists and the rating histogram.
- * Shows only what the reader may see (the database filters by visibility; in "Ver como os outros
- * veem", by the imagined visitor's). `own` adds the actions of your own profile (open the full diary).
- *
- * The sections have different heights from person to person, so they enter strictly top-down: a
- * section is drawn only when everything above it is known, with one skeleton at the frontier.
- * Nothing already on screen ever moves (the requests still run in parallel).
- */
 export const ProfileDiarySections = personal(function ProfileDiarySections({
   profileId,
   own,
@@ -230,7 +205,6 @@ export const ProfileDiarySections = personal(function ProfileDiarySections({
 }: {
   profileId: string;
   own?: boolean;
-  /** The person's name, for the title of their entries' sheet. */
   name?: string | null;
 }) {
   const { userId } = useDiary();
@@ -250,9 +224,7 @@ export const ProfileDiarySections = personal(function ProfileDiarySections({
   const playing = playingNow(statuses.data ?? null, entries).slice(0, 12);
   const shownLists = (lists.data || []).slice(0, 4);
   const year = new Date().getFullYear();
-  // Sub-pages of someone else's profile; none in the preview (it shows one page, as a visitor sees it).
   const pages = !mine && !audience;
-  // A failed request counts as settled (its section is simply left out), so the rest still shows.
   const settled = (query: { data: unknown; status: string }) => query.data !== undefined || query.status === "error";
   const pending = [stats, statuses, diary, lists].findIndex((query) => !settled(query));
   const frontier = pending === -1 ? 4 : pending;

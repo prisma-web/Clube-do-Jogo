@@ -23,7 +23,6 @@ import { Poster } from "./ui/poster";
 import { cn } from "@/lib/utils";
 
 const SWIPE_THRESHOLD = 90;
-/** Coming back to the app after this long refreshes the deck's ranking data. */
 const STALE_AFTER_HIDDEN_MS = 60_000;
 
 function readIds(key: string): string[] {
@@ -42,13 +41,10 @@ function writeIds(key: string, ids: string[]) {
   try {
     window.sessionStorage.setItem(key, JSON.stringify(ids.slice(-200)));
   } catch {
-    // Storage unavailable (private mode): the deck just asks again next time.
   }
 }
 
 export function QuickVotingDeck() {
-  // Votes belong to a club, and the deck only opens on its voting page (/c/<slug>/ranking), never
-  // over the club page or anywhere else.
   const { clubId: routeClubId } = useClub();
   const onVotingPage = /^\/c\/[^/]+\/ranking\/?$/.test(usePathname());
   const clubId = onVotingPage ? routeClubId : null;
@@ -62,31 +58,24 @@ export function QuickVotingDeck() {
     clubRevision,
     voteLimit,
   } = useApp();
-  // As on the voting page: the open cycle's vote, whatever month was browsed before.
   const selectedMonth = activeCycle?.month ?? chosenMonth;
   const isHistorical = activeCycle ? false : chosenIsHistorical;
   const optimistic = useQuietOptimistic();
   const voteMonth = shiftMonth(selectedMonth, 1);
   const dismissedKey = `quick-deck-dismissed:${clubId}:${voteMonth}`;
-  // Games answered in this visit: hidden until the ranking refresh reports the stored vote
-  // ("Neutro" is stored too, so an answered game never comes back).
   const [reviewedGameIds, setReviewedGameIds] = useState<ReadonlySet<string>>(
     () => new Set(),
   );
-  // Games the member already dismissed (close button) in this session for this vote month. Read
-  // once per club/month; the deck reopens only for games added after that.
   const [hiddenIds, setHiddenIds] = useState<{
     key: string;
     dismissed: ReadonlySet<string>;
   } | null>(null);
-  // "Jogaria" votes saved from the deck that the cached ranking may not include yet.
   const [deckWouldPlay, setDeckWouldPlay] = useState<ReadonlySet<string>>(
     () => new Set(),
   );
   const pendingRefresh = useRef(false);
   const enabled = Boolean(user) && Boolean(clubId) && !isHistorical;
   const rankingQuery = useStaleQuery(
-    // Same key as the ranking page: both read and update one cache entry.
     `ranking:${selectedMonth}:${isHistorical}:${user?.id}`,
     () =>
       fetchRankingData(
@@ -109,8 +98,6 @@ export function QuickVotingDeck() {
   }, [dismissedKey, enabled]);
 
   const hidden = hiddenIds?.key === dismissedKey ? hiddenIds : null;
-  // Jogos em que a pessoa já votou nesta visita. Tirar o voto no ranking é uma decisão dela: o baralho não
-  // reabre para perguntar de novo sobre esse jogo (só para jogos que entraram depois).
   const [votedOnce, setVotedOnce] = useState<{ key: string; ids: ReadonlySet<string> }>({
     key: dismissedKey,
     ids: new Set(),
@@ -125,7 +112,6 @@ export function QuickVotingDeck() {
       }),
     );
   }, [dismissedKey, rankingQuery.data]);
-  // The newest unanswered games (answered in this visit or before it: never asked again).
   const cards = useMemo(
     () =>
       pendingGames(rankingQuery.data || [], [
@@ -134,7 +120,6 @@ export function QuickVotingDeck() {
       ]),
     [dismissedKey, rankingQuery.data, reviewedGameIds, votedOnce],
   );
-  // Closed earlier in this session: stay closed unless a game was added since then.
   const dismissed =
     !hidden ||
     (hidden.dismissed.size > 0 &&
@@ -151,7 +136,6 @@ export function QuickVotingDeck() {
     ).length;
   const wouldPlayBlocked = voteLimit !== null && usedVotes >= voteLimit;
 
-  // Returning to the app after a while refreshes the data; it never reopens a closed deck.
   const refreshRanking = rankingQuery.refresh;
   useEffect(() => {
     if (!enabled) return;
@@ -170,8 +154,6 @@ export function QuickVotingDeck() {
       document.removeEventListener("visibilitychange", onVisibilityChange);
   }, [enabled, refreshRanking]);
 
-  // Votes cast here are reflected in the shared ranking once the deck is done. The last vote usually lands
-  // after the deck has already closed, so a vote saved with the deck closed refreshes by itself (below).
   const deckOpen = useRef(false);
   useEffect(() => {
     deckOpen.current = Boolean(card);
@@ -180,7 +162,6 @@ export function QuickVotingDeck() {
     void refreshRanking();
   }, [card, refreshRanking]);
 
-  // One "opened" signal per club and vote month while the deck is showing (not per card).
   const deckVisible = Boolean(cardId);
   useEffect(() => {
     if (!deckVisible || !clubId || isDemo) return;
@@ -219,7 +200,6 @@ export function QuickVotingDeck() {
     setHiddenIds({ key: dismissedKey, dismissed: new Set(ids) });
   }
 
-  // Esc e o Voltar do Android fecham o baralho antes de navegar.
   const visible = Boolean(clubId && card && !isHistorical);
   useCloseRequest(visible, close);
 
@@ -253,7 +233,6 @@ export function QuickVotingDeck() {
             next.delete(gameId);
             return next;
           });
-        // At the vote cap the card is skipped (the toast explains why); otherwise it comes back.
         if (!limitReached) restore(gameId);
       },
       async () => {
@@ -285,7 +264,6 @@ export function QuickVotingDeck() {
   const facts = [card.game.release_year, card.game.duration_hours ? `${card.game.duration_hours} h` : null].filter(
     Boolean,
   );
-  // No body (fora do contexto de empilhamento do shell), para ficar acima de tudo que flutua na tela.
   return createPortal(
     <div
       className="ui-scrim fixed inset-0 z-[300] flex items-end justify-center bg-[var(--scrim)] sm:items-center sm:p-4"

@@ -25,15 +25,6 @@ function withParam(path: string, name: string, value: string) {
   return url.pathname + url.search + url.hash;
 }
 
-/**
- * Completes every e-mail and OAuth link.
- *
- * - `token_hash` + `type` (e-mail templates, see infra/local-supabase/supabase/templates): verified
- *   here with `verifyOtp`, so the link works in any browser or device. The PKCE `code` flow cannot,
- *   because its code verifier lives in a cookie of the browser that asked for the e-mail.
- * - `code`: OAuth, and e-mails still sent with Supabase's default `{{ .ConfirmationURL }}`.
- * - `error_code` / `message`: what Supabase appends when its own verify endpoint redirects here.
- */
 export async function GET(request: Request) {
   const url = new URL(request.url);
   const params = url.searchParams;
@@ -64,7 +55,6 @@ export async function GET(request: Request) {
     if (error) return fail(error.code || "invalid_link");
     if (type === "recovery") return redirect(withParam(next, "senha", "nova"));
     if (type === "email_change")
-      // With double confirmation, the first of the two links verifies without a session.
       return redirect(
         withParam(next, "email", data.session ? "confirmado" : "pendente"),
       );
@@ -85,7 +75,6 @@ export async function GET(request: Request) {
 
   const errorCode = params.get("error_code") || params.get("error");
   if (errorCode) return fail(errorCode);
-  // Supabase's verify endpoint reports the first half of a double e-mail change this way.
   if (params.get("message"))
     return redirect(withParam(next, "email", "pendente"));
   return fail("invalid_link");

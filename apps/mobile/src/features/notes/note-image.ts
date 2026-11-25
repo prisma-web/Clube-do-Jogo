@@ -1,21 +1,8 @@
 import { NOTE_IMAGE_DATA_URL_PATTERN, NOTE_IMAGE_TARGET_DATA_URL_LENGTH } from '@clube-do-jogo/data';
 
-/**
- * Note images live as base64 data URLs in game_notes, and the server refuses data URLs above
- * 1 500 000 characters (20261126040000_payload_limits.sql). Like the web composer
- * (apps/web/src/components/notes-chat.tsx), photos are stored at most 1600 px on the longest
- * side as WebP (JPEG where WebP cannot be encoded), stepping size and quality down until the
- * data URL fits the target; GIFs keep their animation and are stored as they are.
- *
- * The app has no native image encoder, so the re-encoding runs on a canvas inside an invisible
- * WebView (react-native-webview is already linked). NOTE_IMAGE_ENCODER_HTML holds that page; it
- * is a plain string because Hermes cannot stringify compiled functions.
- */
 export const NOTE_IMAGE_TARGET_LENGTH = NOTE_IMAGE_TARGET_DATA_URL_LENGTH;
 export const NOTE_IMAGE_MAX_SIDE = 1600;
-/** Larger originals are refused before being read into memory. */
 export const NOTE_IMAGE_MAX_SOURCE_BYTES = 25_000_000;
-/** GIFs are not re-encoded (it would drop the animation): base64 adds a third. */
 export const NOTE_IMAGE_MAX_GIF_BYTES = 1_000_000;
 export const NOTE_IMAGE_ENCODINGS: ReadonlyArray<readonly [side: number, quality: number]> = [
   [1600, 0.82],
@@ -50,7 +37,6 @@ function mimeOf(image: PickedImage) {
   return mime === 'image/jpg' ? 'image/jpeg' : mime;
 }
 
-/** Decides, from what the picker returned, whether the image can be stored as is or must be re-encoded. */
 export function planNoteImage(image: PickedImage): NoteImagePlan {
   if (!image.base64) return { kind: 'error', message: NOTE_IMAGE_MESSAGES.unreadable };
   const bytes = image.fileSize || Math.floor(image.base64.length * 0.75);
@@ -67,7 +53,6 @@ export function planNoteImage(image: PickedImage): NoteImagePlan {
   return { kind: 'encode', source, fallback: storable ? source : null };
 }
 
-/** The value to store once the encoder answered (or failed): the smallest storable candidate. */
 export function settleNoteImage(plan: Extract<NoteImagePlan, { kind: 'encode' }>, encoded: string | null): Exclude<NoteImagePlan, { kind: 'encode' }> {
   const candidates = [encoded, plan.fallback].filter((value): value is string =>
     Boolean(value) && NOTE_IMAGE_DATA_URL_PATTERN.test(value as string) && (value as string).length <= NOTE_IMAGE_TARGET_LENGTH);
@@ -75,7 +60,6 @@ export function settleNoteImage(plan: Extract<NoteImagePlan, { kind: 'encode' }>
   return candidates[0] ? { kind: 'ready', dataUrl: candidates[0] } : { kind: 'error', message: NOTE_IMAGE_MESSAGES.notReduced };
 }
 
-/** JavaScript injected into the encoder page for one job. */
 export function noteImageEncodeCall(id: string, source: string): string {
   return `window.encodeNoteImage(${JSON.stringify(id)}, ${JSON.stringify(source)});true;`;
 }
@@ -92,7 +76,6 @@ export function parseNoteImageEncoderMessage(raw: string): NoteImageEncoderMessa
       return { type: 'result', id: value.id, dataUrl: typeof value.dataUrl === 'string' ? value.dataUrl : null, error: value.error };
     }
   } catch {
-    // not ours
   }
   return null;
 }

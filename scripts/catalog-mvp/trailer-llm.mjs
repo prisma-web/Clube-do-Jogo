@@ -1,14 +1,3 @@
-// Bounded LLM search for trailers the programmatic passes cannot find (no key-less source
-// lists them). One call covers up to ten games; the model only proposes a YouTube URL per
-// game. Nothing is published here: proposals are staged in <data>/enrich/trailer-proposals.json
-// and `enrich.mjs trailers` confirms each one through oEmbed and the title policy before
-// `enrich.mjs apply` publishes it.
-//
-//   node scripts/catalog-mvp/trailer-llm.mjs --limit 30                      # plan only
-//   node scripts/catalog-mvp/trailer-llm.mjs --limit 30 --provider claude --model fable --execute
-//
-// A ledger caps the total number of games ever sent (--max-games, default 150) and a game is
-// asked once. Provider semantics are those of llm-providers.mjs (codex default, auto, claude).
 import { mkdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
@@ -38,10 +27,6 @@ export function trailerPrompt(games) {
   ].join("\n");
 }
 
-/**
- * Ready games without a trailer, in catalog priority order, that were not asked before and
- * that the free passes (`enrich.mjs trailers`) already probed without finding one.
- */
 export function selectGames(state, ledger, staged, limit, probed = {}) {
   return state.games.filter((game) => game.readiness === "ready" && !game.trailer_url && !ledger.asked[game.id] &&
     !staged.games[game.id] && probed[game.id] && !probed[game.id].candidate).slice(0, limit);
@@ -108,7 +93,6 @@ export async function main(args = process.argv.slice(2), { execute = executeRevi
     await atomic(stagedPath, staged);
     await atomic(ledgerPath, ledger);
     report.batches.push({ runId, status: execution.status, proposed: execution.proposed || 0, error: execution.error });
-    // Quota or a broken CLI: stop instead of burning the remaining batches.
     if (execution.status === "failed") break;
   }
   console.log(JSON.stringify(report));

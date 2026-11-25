@@ -1,21 +1,3 @@
--- RLS performance: evaluate the caller's club and library scope once per statement.
---
--- Before: club policies called club_role(club_id) and library policies called
--- can_read_library(user_id). Both are SECURITY DEFINER (never inlined) and take a row
--- column, so Postgres ran a membership join plus session_assured() for every candidate
--- row. Now each policy compares the row against an array that a scalar sub-select
--- computes once per statement (an InitPlan), with the same access semantics:
---
---   club_role(x) IS NOT NULL                 <=> x = ANY((SELECT my_club_ids()))
---   club_role(x) = ANY('{admin,owner}')      <=> x = ANY((SELECT my_club_ids('{admin,owner}')))
---   club_role(x) = 'owner'                   <=> x = ANY((SELECT my_club_ids('{owner}')))
---   can_read_library(u)                      <=> u = auth.uid() OR u = ANY((SELECT readable_library_user_ids()))
---
--- my_club_ids keeps every condition of club_role (active membership, club not archived,
--- session_assured()). NULL ids compare as NULL, which a policy treats as false, exactly
--- like club_role(NULL). club_role and can_read_library stay unchanged for functions that
--- use them. tests/sql/policy-regression.test.ts proves the old and new predicates agree.
--- Additive: only functions are created and existing policies altered in place.
 BEGIN;
 
 CREATE OR REPLACE FUNCTION public.my_club_ids(roles text[] DEFAULT NULL)
@@ -26,11 +8,6 @@ RETURNS uuid[] LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS 
    AND (roles IS NULL OR m.role = ANY(roles)) AND session_assured();
 $$;
 
--- Same rule as can_read_library(target) for every target other than the caller:
--- target opted into club_members visibility, both are active members of a shared
--- non-archived club, and neither blocked the other.
--- PL/pgSQL so the caller id and club set are plain values when the member query is
--- planned (as one SQL statement, auth.uid() is opaque and the planner looped over clubs).
 CREATE OR REPLACE FUNCTION public.readable_library_user_ids()
 RETURNS uuid[] LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public AS $$
 DECLARE me uuid := auth.uid(); shared uuid[]; result uuid[];
@@ -55,7 +32,6 @@ REVOKE ALL ON FUNCTION public.readable_library_user_ids() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.my_club_ids(text[]) TO authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.readable_library_user_ids() TO authenticated, service_role;
 
--- Member-visible club data.
 ALTER POLICY club_read ON public.votes USING (club_id = ANY ((SELECT public.my_club_ids())::uuid[]));
 ALTER POLICY club_read ON public.comment_reactions USING (club_id = ANY ((SELECT public.my_club_ids())::uuid[]));
 ALTER POLICY club_read ON public.club_comments USING (
@@ -74,7 +50,6 @@ ALTER POLICY club_read ON public.club_cycle_events USING (club_id = ANY ((SELECT
 ALTER POLICY boost_read ON public.club_boosts USING (club_id = ANY ((SELECT public.my_club_ids())::uuid[]));
 ALTER POLICY licenses_read ON public.club_theme_licenses USING (club_id = ANY ((SELECT public.my_club_ids())::uuid[]));
 
--- Manager-only and owner-only reads.
 ALTER POLICY audit_read ON public.club_audit_events
   USING (club_id = ANY ((SELECT public.my_club_ids(ARRAY['admin', 'owner']))::uuid[]));
 ALTER POLICY changes_read ON public.club_cycle_changes
@@ -86,7 +61,6 @@ ALTER POLICY report_read ON public.club_reports USING (
 ALTER POLICY orders_read ON public.checkout_orders USING (
   buyer_id = (SELECT auth.uid()) OR club_id = ANY ((SELECT public.my_club_ids(ARRAY['owner']))::uuid[]));
 
--- Writes (single rows, but kept on the same predicate for consistency).
 ALTER POLICY vote_insert ON public.votes WITH CHECK (
   user_id = (SELECT auth.uid()) AND club_id = ANY ((SELECT public.my_club_ids())::uuid[]));
 ALTER POLICY vote_update ON public.votes
@@ -117,7 +91,6 @@ ALTER POLICY settings_update ON public.club_settings
   USING (club_id = ANY ((SELECT public.my_club_ids(ARRAY['admin', 'owner']))::uuid[]))
   WITH CHECK (club_id = ANY ((SELECT public.my_club_ids(ARRAY['admin', 'owner']))::uuid[]));
 
--- Personal libraries. The caller's own rows short-circuit before the (lazy) InitPlan runs.
 ALTER POLICY personal_read ON public.backlogs USING (
   user_id = (SELECT auth.uid()) OR user_id = ANY ((SELECT public.readable_library_user_ids())::uuid[]));
 ALTER POLICY personal_read ON public.game_progress USING (

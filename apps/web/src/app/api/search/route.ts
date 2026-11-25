@@ -10,7 +10,6 @@ export async function GET(request: Request) {
       { status: 400 },
     );
   const db = await createClient();
-  // Signed out is allowed (the proxy limits it per address): catalog columns only.
   const claims = await getRequestClaims(db);
   try {
     const games = await projectCatalogGames(await catalog.search(q));

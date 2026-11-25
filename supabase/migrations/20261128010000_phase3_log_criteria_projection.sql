@@ -1,26 +1,3 @@
--- Phase 3 (docs/phase3-redesign.md §1, §2): the diary is the only personal input.
---
--- 1. game_logs.rating_details: optional per-criterion half stars of one session. Keys are the
---    criteria of game_progress.rating_details (graphics, gameplay, story, music, fun); each value
---    is null or an integer 1-10 (half stars, like game_logs.rating). Named limit (23514):
---    game_logs_rating_details_shape.
--- 2. Projection to the clubs: game_progress (one row per person and game) is what the club
---    screens, the cycle snapshots and "1 zerou · 5 jogando" read. When the game is the active
---    cycle game of a club the person is an active member of:
---      game_statuses playing/paused      -> game_progress 'started'
---      game_statuses finished/completed  -> game_progress 'finished'
---      a log with a rating (insert/edit) -> rating and rating_details of the latest rated session
---    want/abandoned and removing a status leave game_progress alone. Dates follow
---    transitionProgress (packages/domain/src/progress.ts): started_at is kept once set,
---    finished_at is set when the row becomes finished and cleared when it leaves it.
---    The projection writes game_progress with 'clube.sync_origin' = 'status', so
---    sync_status_from_library does not answer it, and it ignores status changes made under
---    'library' (those came from game_progress or the legacy library in the first place).
--- 3. game_club_relations(game): the game page's "Nos seus clubes": for every club of the caller,
---    the cycles that had the game and the open vote it is in (with its "jogaria" count).
---
--- Additive and idempotent: a nullable column, a constraint that every existing row (all NULL)
--- satisfies, functions and triggers created or replaced. No backfill.
 BEGIN;
 
 ALTER TABLE public.game_logs ADD COLUMN IF NOT EXISTS rating_details jsonb;
@@ -34,10 +11,6 @@ ALTER TABLE public.game_logs ADD CONSTRAINT game_logs_rating_details_shape CHECK
   ));
 GRANT UPDATE (rating_details) ON public.game_logs TO authenticated;
 
--- ---------------------------------------------------------------- projection
--- Writes the person's game_progress row for a game that is the active cycle game of one of
--- their clubs. next_status NULL keeps the status (a new row starts as 'started': a rated
--- session means the game was played); set_rating false keeps rating and details.
 CREATE OR REPLACE FUNCTION public.project_diary_progress(
   target_user uuid, target_game uuid, next_status text, set_rating boolean, next_rating numeric, next_details jsonb
 ) RETURNS void
@@ -92,9 +65,6 @@ DROP TRIGGER IF EXISTS project_status_to_progress ON public.game_statuses;
 CREATE TRIGGER project_status_to_progress AFTER INSERT OR UPDATE OF status ON public.game_statuses
   FOR EACH ROW EXECUTE FUNCTION public.project_status_to_progress();
 
--- The club sees the rating of the latest rated session (by day played, then by when it was
--- written), so editing an older session does not replace a newer rating. Clearing the only
--- rating leaves the club's value as it was.
 CREATE OR REPLACE FUNCTION public.project_log_to_progress() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 DECLARE latest record;
@@ -117,10 +87,6 @@ DROP TRIGGER IF EXISTS project_log_to_progress ON public.game_logs;
 CREATE TRIGGER project_log_to_progress AFTER INSERT OR UPDATE OF rating, rating_details, played_on ON public.game_logs
   FOR EACH ROW EXECUTE FUNCTION public.project_log_to_progress();
 
--- ---------------------------------------------------------------- "Nos seus clubes"
--- One element per relation, RLS applies (invoker): kind 'current' (the active cycle's game),
--- 'voting' (has votes in the active cycle's open vote; would_play counts "Jogaria"), 'past'
--- (the game of a closed cycle). Ordered current, voting, past (newest month first).
 CREATE OR REPLACE FUNCTION public.game_club_relations(target_game uuid) RETURNS jsonb
 LANGUAGE sql STABLE SECURITY INVOKER SET search_path = public AS $$
  WITH mine AS (

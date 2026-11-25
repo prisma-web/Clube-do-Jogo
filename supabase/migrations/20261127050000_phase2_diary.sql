@@ -1,38 +1,3 @@
--- Phase 2 personal diary (docs/product-direction.md §6, §9): logs, per-game status, ordered
--- favorites, lists and one-way follows, in the Letterboxd manner.
---
--- Visibility of a log or a list: 'public' (any signed-in person), 'followers' (people who
--- follow the author) or 'private' (the author). The column default is 'private', so a row
--- written without a choice is never exposed; account_preferences.diary_visibility ('followers'
--- by default) is the choice the UI preselects. Following needs no approval, so an author
--- controls a follower by blocking them: a block removes the follow in both directions, prevents
--- a new one, and hides each side's logs and lists from the other.
---
--- game_statuses (one status per person and game) follows the existing library rule: the owner,
--- and club co-members when the owner opted into 'club_members' (readable_library_user_ids()).
--- Backfill, repeatable (ON CONFLICT DO NOTHING, first source wins): finished progress and
--- completed_games -> 'finished', started progress -> 'playing', backlogs -> 'want'.
--- The legacy tables stay the source the current clients use, so triggers keep both in step:
---   backlogs insert/delete            -> status 'want' created / removed
---   completed_games insert            -> 'finished'
---   game_progress started / finished  -> 'playing' / 'finished'  ("o progresso alimenta o status")
---   a status set to 'want' in the diary creates the backlog row; leaving 'want' in the diary
---   removes it. Changes that came from the legacy tables never write back to them.
---
--- Profiles (reconciling 20261126050000_profile_privacy.sql): profiles_read_shared is untouched.
--- The additional policy profiles_read_social lets a person read the profile row (name, avatar,
--- bio; never the e-mail, which has no column grant) of people they follow, of their followers,
--- and of authors with at least one public log or list. Reaching a profile still requires
--- knowing its id, and follow_user only accepts a target the caller can already see, so the
--- table cannot be enumerated by following.
---
--- Stable errors (ERRCODE P0001): log_date_future, favorites_limit (more than 4), game_not_found,
--- list_limit_reached (100 lists), list_item_limit_reached (500 games in a list),
--- list_reorder_mismatch, follow_invalid (yourself), follow_not_allowed (profile not visible or
--- blocked), follow_limit_reached (1,000), rate_limited.
--- Named limits (23514): game_logs_rating_range, game_logs_review_limit, game_logs_platform_limit,
--- game_lists_title_limit, game_lists_description_limit, game_list_items_note_limit,
--- favorite_games_position_range.
 BEGIN;
 
 ALTER TABLE public.account_preferences ADD COLUMN IF NOT EXISTS diary_visibility text NOT NULL DEFAULT 'followers';
@@ -70,7 +35,6 @@ CREATE TABLE IF NOT EXISTS public.game_logs (
  CONSTRAINT game_logs_platform_limit CHECK (platform IS NULL OR char_length(platform) BETWEEN 1 AND 80),
  CONSTRAINT game_logs_visibility_check CHECK (visibility IN ('public', 'followers', 'private'))
 );
--- Own diary; friends feed (author + recency); a game's public reviews; profile policy probe.
 CREATE INDEX IF NOT EXISTS game_logs_diary ON public.game_logs (user_id, played_on DESC, created_at DESC);
 CREATE INDEX IF NOT EXISTS game_logs_feed ON public.game_logs (user_id, created_at DESC) WHERE visibility <> 'private';
 CREATE INDEX IF NOT EXISTS game_logs_game_public ON public.game_logs (game_id, created_at DESC) WHERE visibility = 'public';
@@ -123,8 +87,6 @@ CREATE TABLE IF NOT EXISTS public.game_list_items (
 );
 CREATE INDEX IF NOT EXISTS game_list_items_game ON public.game_list_items (game_id);
 
--- ---------------------------------------------------------------- statement-level RLS helpers
--- People the caller follows, minus pairs with a block in either direction.
 CREATE OR REPLACE FUNCTION public.my_followee_ids() RETURNS uuid[]
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
  SELECT coalesce(array_agg(f.followee_id), '{}'::uuid[]) FROM user_follows f
@@ -134,9 +96,6 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
                       OR (b.user_id = f.followee_id AND b.blocked_user_id = f.follower_id));
 $$;
 
--- Everyone the caller blocked or was blocked by. It names the people who blocked the caller,
--- which user_blocks never shows them, so it lives in a schema the API does not expose: RLS
--- policies and the functions below can call it, a client cannot (no /rpc/blocked_pair_ids).
 CREATE SCHEMA IF NOT EXISTS private;
 REVOKE ALL ON SCHEMA private FROM PUBLIC;
 GRANT USAGE ON SCHEMA private TO authenticated, service_role;
@@ -148,7 +107,6 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
   SELECT b.user_id FROM user_blocks b WHERE b.blocked_user_id = auth.uid()) x;
 $$;
 
--- People the caller follows plus the caller's followers, minus blocked pairs.
 CREATE OR REPLACE FUNCTION public.social_profile_ids() RETURNS uuid[]
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
  SELECT coalesce(array_agg(DISTINCT x.id), '{}'::uuid[]) FROM (
@@ -158,8 +116,6 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
  WHERE session_assured() AND NOT (x.id = ANY (private.blocked_pair_ids()));
 $$;
 
--- Whether the caller may see target's profile: self, a club co-member, a follow in either
--- direction, or an author with public content (blocked pairs excluded for the last two).
 CREATE OR REPLACE FUNCTION public.can_view_profile(target_user uuid) RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
  SELECT session_assured() AND target_user IS NOT NULL AND (
@@ -171,7 +127,6 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
        OR EXISTS (SELECT 1 FROM game_lists g WHERE g.owner_id = target_user AND g.visibility = 'public'))));
 $$;
 
--- ---------------------------------------------------------------- RLS
 DO $$
 DECLARE t text;
 BEGIN
@@ -216,8 +171,6 @@ CREATE POLICY statuses_update ON public.game_statuses FOR UPDATE TO authenticate
 DROP POLICY IF EXISTS statuses_delete ON public.game_statuses;
 CREATE POLICY statuses_delete ON public.game_statuses FOR DELETE TO authenticated USING (user_id = (SELECT auth.uid()));
 GRANT SELECT, INSERT, DELETE ON public.game_statuses TO authenticated;
--- user_id/game_id are listed because a PostgREST upsert sets every column it receives; the
--- guard trigger refuses any change to them.
 GRANT UPDATE (user_id, game_id, status) ON public.game_statuses TO authenticated;
 
 DROP POLICY IF EXISTS lists_read ON public.game_lists;
@@ -236,7 +189,6 @@ CREATE POLICY lists_delete ON public.game_lists FOR DELETE TO authenticated USIN
 GRANT SELECT, INSERT, DELETE ON public.game_lists TO authenticated;
 GRANT UPDATE (title, description, ranked, visibility) ON public.game_lists TO authenticated;
 
--- Items follow their list: the sub-select runs under the reader's RLS on game_lists.
 DROP POLICY IF EXISTS list_items_read ON public.game_list_items;
 CREATE POLICY list_items_read ON public.game_list_items FOR SELECT TO authenticated
   USING (EXISTS (SELECT 1 FROM public.game_lists l WHERE l.id = game_list_items.list_id));
@@ -260,12 +212,9 @@ CREATE POLICY profiles_read_social ON public.profiles FOR SELECT TO authenticate
       AND (EXISTS (SELECT 1 FROM public.game_logs l WHERE l.user_id = profiles.id AND l.visibility = 'public')
         OR EXISTS (SELECT 1 FROM public.game_lists g WHERE g.owner_id = profiles.id AND g.visibility = 'public'))));
 
--- ---------------------------------------------------------------- guards and bookkeeping
 CREATE OR REPLACE FUNCTION public.guard_diary_write() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 BEGIN
- -- Only the person's own statement counts; rows written by other triggers (status sync) do not,
- -- so the legacy library keeps its own limits.
  IF auth.uid() IS NOT NULL AND pg_trigger_depth() = 1 AND NOT consume_request_limit('diary') THEN
   RAISE EXCEPTION 'rate_limited' USING ERRCODE = 'P0001', HINT = 'Muitas alterações em pouco tempo. Aguarde um minuto.';
  END IF;
@@ -305,7 +254,6 @@ CREATE TRIGGER guard_diary_write BEFORE INSERT OR UPDATE ON public.game_lists FO
 DROP TRIGGER IF EXISTS guard_diary_write ON public.game_statuses;
 CREATE TRIGGER guard_diary_write BEFORE INSERT OR UPDATE ON public.game_statuses FOR EACH ROW EXECUTE FUNCTION public.guard_diary_write();
 
--- New items go to the end of the list unless a position is given; 500 games per list.
 CREATE OR REPLACE FUNCTION public.place_game_list_item() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 DECLARE total integer; last integer;
@@ -337,7 +285,6 @@ DROP TRIGGER IF EXISTS touch_game_list ON public.game_list_items;
 CREATE TRIGGER touch_game_list AFTER INSERT OR UPDATE OR DELETE ON public.game_list_items
   FOR EACH ROW EXECUTE FUNCTION public.touch_game_list();
 
--- A block ends the follow in both directions.
 CREATE OR REPLACE FUNCTION public.unfollow_on_block() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 BEGIN
@@ -349,9 +296,6 @@ END $$;
 DROP TRIGGER IF EXISTS unfollow_on_block ON public.user_blocks;
 CREATE TRIGGER unfollow_on_block AFTER INSERT ON public.user_blocks FOR EACH ROW EXECUTE FUNCTION public.unfollow_on_block();
 
--- ---------------------------------------------------------------- status <-> legacy library
--- 'clube.sync_origin' (transaction-local) marks writes made by these triggers so the opposite
--- direction does not answer them.
 CREATE OR REPLACE FUNCTION public.sync_status_from_library() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 BEGIN
@@ -406,7 +350,6 @@ DROP TRIGGER IF EXISTS sync_library_from_status ON public.game_statuses;
 CREATE TRIGGER sync_library_from_status AFTER INSERT OR UPDATE OF status OR DELETE ON public.game_statuses
   FOR EACH ROW EXECUTE FUNCTION public.sync_library_from_status();
 
--- A log with "status depois da sessão" sets the game's status when it is the latest session.
 CREATE OR REPLACE FUNCTION public.apply_log_status() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 BEGIN
@@ -426,7 +369,6 @@ DROP TRIGGER IF EXISTS apply_log_status ON public.game_logs;
 CREATE TRIGGER apply_log_status AFTER INSERT OR UPDATE OF status_after, played_on ON public.game_logs
   FOR EACH ROW EXECUTE FUNCTION public.apply_log_status();
 
--- Backfill (repeatable). The marker keeps sync_library_from_status from touching backlogs.
 SELECT set_config('clube.sync_origin', 'library', true);
 INSERT INTO public.game_statuses (user_id, game_id, status, created_at, updated_at)
  SELECT p.user_id, p.game_id, 'finished', coalesce(p.finished_at, p.updated_at), coalesce(p.finished_at, p.updated_at)
@@ -444,8 +386,6 @@ INSERT INTO public.game_statuses (user_id, game_id, status, created_at, updated_
  ON CONFLICT (user_id, game_id) DO NOTHING;
 SELECT set_config('clube.sync_origin', '', true);
 
--- ---------------------------------------------------------------- RPCs
--- The profile's four highlights, in order. Other favorites of the account are kept, unplaced.
 CREATE OR REPLACE FUNCTION public.set_favorite_games(game_ids uuid[]) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 DECLARE me uuid := auth.uid(); wanted uuid[] := coalesce(game_ids, '{}'::uuid[]);
@@ -468,7 +408,6 @@ BEGIN
          FROM favorite_games f WHERE f.user_id = me AND f.position IS NOT NULL);
 END $$;
 
--- game_ids: every game of the list, in the new order.
 CREATE OR REPLACE FUNCTION public.reorder_game_list(target_list uuid, game_ids uuid[]) RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 BEGIN
@@ -517,7 +456,6 @@ BEGIN
  RETURN false;
 END $$;
 
--- Removes target_user from the caller's followers (softer than a block).
 CREATE OR REPLACE FUNCTION public.remove_follower(target_user uuid) RETURNS boolean
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 BEGIN
@@ -526,8 +464,6 @@ BEGIN
  RETURN FOUND;
 END $$;
 
--- Atividade -> Amigos: logs and new lists of the people the caller follows that the caller may
--- see (public or followers), newest first. SECURITY INVOKER: visibility is the tables' RLS.
 CREATE OR REPLACE FUNCTION public.friend_activity(before timestamptz DEFAULT NULL, page_size integer DEFAULT 20) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path = public AS $$
 DECLARE size integer := greatest(1, least(coalesce(page_size, 20), 100)); followed uuid[] := my_followee_ids(); items jsonb;
@@ -561,7 +497,6 @@ BEGIN
   'next_before', CASE WHEN jsonb_array_length(items) = size THEN items->(size - 1)->>'created_at' END);
 END $$;
 
--- People from the caller's clubs they do not follow yet, most shared clubs first.
 CREATE OR REPLACE FUNCTION public.follow_suggestions(max_results integer DEFAULT 12) RETURNS jsonb
 LANGUAGE sql STABLE SECURITY INVOKER SET search_path = public AS $$
  SELECT coalesce(jsonb_agg(jsonb_build_object('id', s.user_id, 'name', coalesce(p.name, 'Membro'), 'avatar_url', p.avatar_url,
@@ -588,9 +523,6 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
   'following', (SELECT count(*) FROM user_follows f WHERE f.follower_id = target_user)) END;
 $$;
 
--- Profile numbers over what the caller may see of target_user (RLS): the owner sees all of
--- their own, a follower sees public + followers, anyone else only public. ratings are the
--- stored half-star values (1-10); average_rating is on that scale too.
 CREATE OR REPLACE FUNCTION public.profile_stats(target_user uuid) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path = public AS $$
 DECLARE me uuid := auth.uid(); follows jsonb := follow_counts(target_user);

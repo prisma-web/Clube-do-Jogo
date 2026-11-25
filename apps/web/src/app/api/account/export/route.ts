@@ -2,8 +2,6 @@ import { untypedClient } from "@clube-do-jogo/data";
 import { createClient, getRequestClaims } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 export async function GET() {
-  // The proxy already verified the token and ran api_gate (session_assured, MFA, rate limit);
-  // the claims (verified locally) give the id and e-mail without an Auth round trip.
   const claims = await getRequestClaims(await createClient());
   if (!claims)
     return Response.json(

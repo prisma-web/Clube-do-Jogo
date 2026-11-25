@@ -14,19 +14,12 @@ import {
 } from "@/lib/diary";
 import { useDiary } from "./scope";
 
-/**
- * "Ver como os outros veem" (docs/phase3-redesign.md › Perfil). Inside `ProfileAudienceProvider` the
- * profile's data hooks read your own profile as the chosen visitor would: the server applies the
- * same visibility rule as RLS to your own rows (`profile_preview_*`), so nothing private is fetched,
- * and each audience has its own cache entries, apart from your own data.
- */
 const AudienceContext = createContext<ProfileAudience | null>(null);
 
 export function ProfileAudienceProvider({ audience, children }: { audience: ProfileAudience | null; children: React.ReactNode }) {
   return <AudienceContext.Provider value={audience}>{children}</AudienceContext.Provider>;
 }
 
-/** The visitor being imagined, or null when the profile is read as the signed-in person. */
 export function useProfileAudience() {
   return useContext(AudienceContext);
 }
@@ -44,18 +37,15 @@ export const AUDIENCES: ReadonlyArray<{ audience: ProfileAudience; label: string
   },
 ];
 
-/** `?como=` of the preview; anything else is "Qualquer pessoa". */
 export function parseAudience(value: string | null | undefined): ProfileAudience {
   return AUDIENCES.find((entry) => audienceCode(entry.audience) === value)?.audience ?? AUDIENCES[0].audience;
 }
 
-/** The full cache key of a profile query: your own data, or the preview's entry for the audience. */
 export function useAudienceKey() {
   const audience = useProfileAudience();
   return (rawKey: string) => (audience ? diaryKeys.preview(audience, rawKey) : rawKey);
 }
 
-/** What the imagined visitor reaches (null outside a preview). */
 export function usePreviewAccess() {
   const { supabase, isDemo } = useDiary();
   const audience = useProfileAudience();
@@ -66,11 +56,6 @@ export function usePreviewAccess() {
   );
 }
 
-/**
- * Whether the reader sees the person's library (statuses, games, consoles, plain favorites): yourself
- * always; the imagined visitor never (it is club-only); signed out never; anyone else by
- * `can_read_library`.
- */
 export function useLibraryAccess(profileId: string | null) {
   const { supabase, userId, isDemo } = useDiary();
   const audience = useProfileAudience();
@@ -81,18 +66,12 @@ export function useLibraryAccess(profileId: string | null) {
     () => (isDemo ? Promise.resolve(true) : fetchCanReadLibrary(supabase, profileId!)),
     Boolean(profileId) && Boolean(userId) && !audience && !mine,
   );
-  // A failed check counts as "not readable": the sections that wait for it still show.
   if (mine) return true;
-  // Signed out: the library is for club members only.
   if (!userId) return false;
   if (audience) return preview.status === "error" ? false : preview.data?.library;
   return other.status === "error" ? false : other.data;
 }
 
-/**
- * The games with status Jogando, or null when the reader may not see the statuses (the section
- * then falls back to what the visible logs say).
- */
 export function usePlayingStatuses(profileId: string | null) {
   const { supabase, isDemo } = useDiary();
   const key = useAudienceKey();

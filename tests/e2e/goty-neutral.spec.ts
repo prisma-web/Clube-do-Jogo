@@ -13,8 +13,6 @@ import {
   userClient,
 } from "./support";
 
-// Merged from master (docs/goty.md): "Neutro" is a stored answer, and GOTY 2026 belongs to the
-// legacy club. The legacy club is never cleaned up; only this run's accounts leave it.
 const LEGACY_CLUB = "00000000-0000-4000-8000-000000000001";
 
 test("Neutro from the quick deck is stored, counted, and the game is not asked again", async ({ page, browser }) => {
@@ -44,7 +42,6 @@ test("Neutro from the quick deck is stored, counted, and the game is not asked a
     .toEqual([{ choice: "neutral" }]);
   await expect(memberPage.getByRole("button", { name: "Neutro: 1 voto" })).toBeVisible();
 
-  // Stored on the server: a new visit does not ask again.
   await memberPage.reload(NAVIGATION);
   await settle(memberPage);
   await expect(memberPage.getByRole("button", { name: "Neutro: 1 voto" })).toBeVisible();
@@ -65,7 +62,6 @@ test("GOTY 2026 is for members of the legacy club: they guess, everyone else is 
   await page.goto("/goty-2026", NAVIGATION);
   await expect(page).toHaveURL(new RegExp(`/c/${slug}/goty$`), NAVIGATION);
   await expect(page.getByRole("heading", { level: 1, name: "GOTY 2026" })).toBeVisible();
-  // The hero's line-up opens Jogo do Ano, one category at a time.
   await page.getByRole("button", { name: /Abrir Jogo do Ano/ }).click();
   const sheet = page.getByRole("dialog", { name: "Jogo do Ano" });
   await expect(sheet.getByRole("radio").first()).toBeVisible();
@@ -74,7 +70,6 @@ test("GOTY 2026 is for members of the legacy club: they guess, everyone else is 
     await expect
       .poll(async () => (await admin.from("goty_bolao_votes").select("nominee_id").eq("user_id", insider.id)).data)
       .toEqual([{ nominee_id: "tga2026:game-of-the-year:grand-theft-auto-vi" }]);
-    // A first answer moves on to the next category without a guess.
     await expect(page.getByRole("dialog", { name: "Melhor Direção de Jogo" })).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toHaveCount(0);

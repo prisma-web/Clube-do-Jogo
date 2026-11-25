@@ -4,10 +4,6 @@ import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { useBackDismiss } from "@/hooks/use-back-dismiss";
 import { cn } from "@/lib/utils";
 
-/**
- * Alerta HIG: título, mensagem curta e até duas ações empilhadas lado a lado. Entra com zoom suave a partir de 1,1
- * e sai com fade. A ação destrutiva fica em vermelho; "Cancelar" é sempre a saída segura (Esc / Voltar).
- */
 export function Confirm({
   open,
   onOpenChange,

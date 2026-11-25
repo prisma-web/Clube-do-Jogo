@@ -1,4 +1,3 @@
-/** Commons-first discovery. Candidates are not publication approvals. No LLM or DB access. */
 export interface CommonsImage {
   title: string;
   sourceUrl: string;
@@ -273,7 +272,6 @@ export async function discoverCommonsMedia(
       errors.push(String(e));
     }
   }
-  // Exact phrase is only discovery, not proof of correct edition (e.g. Celeste Classic).
   try {
     add(
       await api("commons.wikimedia.org", {

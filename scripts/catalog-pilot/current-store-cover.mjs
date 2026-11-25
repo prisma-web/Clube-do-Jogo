@@ -1,5 +1,3 @@
-// Explicit review action: fetch the current Steam header when a legacy library
-// asset is stale. Nothing is silently replaced; outputs a separate cover record.
 import { readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import sharp from "sharp";

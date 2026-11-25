@@ -1,9 +1,5 @@
 import { cn } from "@/lib/utils";
 
-/**
- * Badge de contagem (vermelho sólido, branco em AA) ou ponto. Some com 0. Acima de 99 mostra "99+".
- * `tone="accent"` para destaques que não são não-lidos; `tone="neutral"` para rótulos discretos.
- */
 export function Badge({
   count,
   dot,
@@ -16,7 +12,6 @@ export function Badge({
   dot?: boolean;
   tone?: "alert" | "accent" | "neutral";
   className?: string;
-  /** Rótulo acessível (ex.: "3 notificações não lidas"). */
   label?: string;
   children?: React.ReactNode;
 }) {

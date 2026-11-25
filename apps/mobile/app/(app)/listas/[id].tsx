@@ -11,7 +11,6 @@ import { useApp } from '@/state/app-provider';
 import { useListDetail, useToggleListItem } from '@/state/diary-queries';
 import { radii, spacing, themedStyles, typography, useThemeColors } from '@/theme';
 
-/** One list: its games in order (numbered when ranked), each with its note; the owner can take games out. */
 export default function ListScreen() {
   const colors = useThemeColors();
   const styles = useStyles();

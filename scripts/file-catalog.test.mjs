@@ -314,7 +314,6 @@ test('search ranks by relevance first: "Port" finds Portal and Portal 2 before m
   assert.deepEqual(found.slice(0, 3), ["Portal", "Portal 2", "Metal Gear Solid: Portable Ops"]);
   assert.deepEqual((await client.search("portal")).map((g) => g.title).slice(0, 2), ["Portal", "Portal 2"]);
   assert.deepEqual((await client.search("portla")).map((g) => g.title).slice(0, 2), ["Portal", "Portal 2"]);
-  // Without a query the chosen order (priority) is unchanged.
   assert.equal((await client.search(""))[0].title, "Metal Gear Solid: Portable Ops");
 });
 

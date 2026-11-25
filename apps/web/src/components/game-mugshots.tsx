@@ -28,7 +28,6 @@ export function GameMugshots({
   title: string;
 }) {
   const { isDemo, user, profile, updateProfile, notify } = useApp();
-  // Signed out the portraits are only to look at: choosing an avatar needs an account.
   const canChoose = Boolean(user);
   const [updatingUrl, setUpdatingUrl] = useState<string | null>(null);
   const [cropTarget, setCropTarget] = useState<Mugshot | null>(null);

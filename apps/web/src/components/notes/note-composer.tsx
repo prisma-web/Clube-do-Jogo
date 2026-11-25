@@ -34,15 +34,9 @@ function writeDraft(key: string, text: string) {
     if (text) window.localStorage.setItem(key, text);
     else window.localStorage.removeItem(key);
   } catch {
-    // Storage blocked (private mode): the draft lives only while the page is open.
   }
 }
 
-/**
- * The field at the bottom of the journal: text that grows with what is written, an image to attach and
- * the edit chip when an entry is loaded into it. The unsent text survives leaving the page (stored on
- * this device). Enter saves with a keyboard; on touch screens Enter is a line break and the button saves.
- */
 export function NoteComposer({
   draftKey,
   disabled,
@@ -51,11 +45,9 @@ export function NoteComposer({
   onSubmit,
 }: {
   draftKey: string;
-  /** The notes are still loading: writing is allowed, saving waits. */
   disabled?: boolean;
   editing: LocalNote | null;
   onCancelEdit: () => void;
-  /** False when the save was refused: the composer gives the text back. */
   onSubmit: (draft: NoteDraft, editing: LocalNote | null) => Promise<boolean>;
 }) {
   const toast = useToast();
@@ -70,13 +62,11 @@ export function NoteComposer({
     current.current = { body, imageDataUrl };
   });
 
-  // The saved draft comes back after mount (localStorage is not there on the server render).
   useEffect(() => {
     const draft = readDraft(draftKey);
     if (draft) void Promise.resolve().then(() => setBody((value) => value || draft));
   }, [draftKey]);
 
-  // Editing loads the entry into the field; leaving edit mode brings the draft back.
   const [editingId, setEditingId] = useState<string | null>(null);
   if ((editing?.id ?? null) !== editingId) {
     setEditingId(editing?.id ?? null);
@@ -86,7 +76,6 @@ export function NoteComposer({
     setImageDataUrl(editing?.imageDataUrl);
   }
 
-  // An image still being prepared belonged to the previous entry.
   useEffect(() => {
     imagePick.current += 1;
   }, [editingId]);
@@ -102,7 +91,6 @@ export function NoteComposer({
     element?.setSelectionRange(element.value.length, element.value.length);
   }, [editingId]);
 
-  // Grows with the text, up to about a third of the screen.
   useLayoutEffect(() => {
     const element = field.current;
     if (!element) return;
@@ -147,13 +135,11 @@ export function NoteComposer({
     const sent = { body: trimmed, imageDataUrl };
     const sentEditing = editing;
     const previousBody = body;
-    // The field empties at once (the entry is already on screen); a refusal gives it back.
     setBody("");
     setImageDataUrl(undefined);
     setImageError("");
     if (sentEditing) onCancelEdit();
     const saved = await onSubmit(sent, sentEditing);
-    // Only into an empty field: the person may already be writing the next entry.
     if (!saved && !current.current.body && !current.current.imageDataUrl) {
       setBody(previousBody);
       setImageDataUrl(sent.imageDataUrl);
@@ -203,7 +189,6 @@ export function NoteComposer({
             className="sr-only"
             onChange={(event) => {
               void pickImage(event.target.files?.[0]);
-              // Allows picking the same file again after removing it or after an error.
               event.target.value = "";
             }}
           />
@@ -235,7 +220,6 @@ export function NoteComposer({
           label={editing ? "Salvar edição" : "Salvar anotação"}
           variant="filled"
           disabled={!canSave}
-          // The keyboard stays open after saving.
           onPointerDown={(event) => event.preventDefault()}
           onClick={() => void submit()}
         >

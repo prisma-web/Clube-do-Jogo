@@ -39,7 +39,6 @@ export async function GET(
     .eq("token_hash", digest)
     .is("clubs.archived_at", null)
     .maybeSingle();
-  // expires_at null = never expires, max_uses null = unlimited (20261127020000_phase2_invites.sql).
   if (
     !data ||
     data.revoked_at ||

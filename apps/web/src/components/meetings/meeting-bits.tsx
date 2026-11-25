@@ -14,17 +14,9 @@ const TONES = {
   neutral: "var(--gray)",
 } as const;
 
-/**
- * Ink for text over a tone tint: the label color with a share of the tone. Light themes take less of the
- * tone (system colors are too light to read on paper), dark themes more; both stay AA at caption size.
- */
 const TONE_INK =
   "light-dark(color-mix(in srgb, var(--tone) 22%, var(--label)), color-mix(in srgb, var(--tone) 52%, var(--label)))";
 
-/**
- * A small state label. The text is the label ink tinted with the tone (never the raw system color), so it
- * stays AA on cards in every theme; the state is always written out, the color only supports it.
- */
 export function Pill({
   tone = "neutral",
   className,
@@ -60,7 +52,6 @@ export function MeetingStatusPill({ status }: { status: MeetingStatus }) {
   return <Pill tone={STATUS_TONE[status]}>{MEETING_STATUS_LABELS[status]}</Pill>;
 }
 
-/** "Alterado": the date or place of a scheduled meeting changed after the decision. */
 export function ChangedPill({ meeting }: { meeting: Pick<ClubMeeting, "status" | "changed_at"> }) {
   return isMeetingChanged(meeting) ? <Pill tone="orange">Alterado</Pill> : null;
 }
@@ -78,7 +69,6 @@ export function RsvpPill({ status }: { status: RsvpStatus }) {
   );
 }
 
-/** Calendar tile: short month over the day number. Without a date, a dashed tile ("a definir"). */
 export function DateTile({ date, className }: { date: string | null; className?: string }) {
   const tile = date ? calendarTile(date) : null;
   return (
@@ -102,10 +92,6 @@ export function DateTile({ date, className }: { date: string | null; className?:
   );
 }
 
-/**
- * "sáb, 30 de nov · 19:30 · Café Passeio", or what is still open. `short` drops the day and month (a row
- * that already shows the calendar tile): "sáb · 19:30 · Café Passeio".
- */
 export function meetingSummaryLine(
   meeting: Pick<ClubMeeting, "starts_at" | "location_name" | "mode" | "status">,
   short = false,
@@ -118,10 +104,6 @@ export function meetingSummaryLine(
   return parts.join(" · ");
 }
 
-/**
- * The three answers side by side (44 pt or more each). The chosen one is filled with its tone and carries
- * `aria-pressed`; the label is always visible, so color is never the only signal.
- */
 export function RsvpButtons({
   value,
   onChange,

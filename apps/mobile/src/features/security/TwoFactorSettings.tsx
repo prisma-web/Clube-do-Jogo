@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from 'react';
-// Core Clipboard is deprecated but still native in this React Native; no extra native module needed.
 import { ActivityIndicator, Alert, Clipboard, Linking, Pressable, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import {
@@ -21,15 +20,10 @@ import { canSubmitTotp, cooldownSeconds, totpFailure } from './totp-flow';
 
 type Message = { text: string; tone: 'error' | 'success' } | null;
 
-/** Groups the base32 secret in fours so it can be read and typed on another device. */
 function groupedSecret(secret: string) {
   return secret.replace(/(.{4})(?=.)/g, '$1 ');
 }
 
-/**
- * Two-step verification (TOTP), same rules as the web's /conta/seguranca: list, enroll (abandoned
- * setups are removed first, names stay unique), confirm with the first code, remove.
- */
 function clockNow() {
   return Date.now();
 }
@@ -155,7 +149,6 @@ export function TwoFactorSettings() {
 
   const openAuthenticator = () => {
     if (!enrollment) return;
-    // No canOpenURL: iOS would need the scheme declared. A failure means no app handles otpauth://.
     Linking.openURL(enrollment.uri).catch(() => {
       setMessage({ text: 'Nenhum aplicativo autenticador abriu o link. Copie a chave e adicione-a manualmente no aplicativo.', tone: 'error' });
     });

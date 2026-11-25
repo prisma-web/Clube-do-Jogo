@@ -10,7 +10,6 @@ const readLocation = () => window.location.search + window.location.hash;
 const readServerLocation = () => "";
 
 function describe(raw: string): Problem {
-  // Supabase reports link errors in the query (our callback) or in the hash (its own redirects).
   const params = new URLSearchParams(raw.replace(/^\?/, "").replace("#", "&"));
   const reason = params.get("reason") || params.get("error_code") || "";
   const type = params.get("type");

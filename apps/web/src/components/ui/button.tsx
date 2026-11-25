@@ -40,13 +40,10 @@ export function buttonClass({
 type ButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: ButtonVariant;
   size?: ButtonSize;
-  /** Ocupa a largura toda (ações principais em sheets). */
   block?: boolean;
-  /** Mostra um indicador e bloqueia envio duplicado. */
   loading?: boolean;
 };
 
-/** Botão HIG em cápsula. Variantes: filled · tinted · gray · plain · destructive · glass. */
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
   { variant, size, block, loading, className, disabled, children, type = "button", ...props },
   ref,
@@ -68,7 +65,6 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
   );
 });
 
-/** Um link com a aparência de `Button`. */
 export function ButtonLink({
   variant,
   size,
@@ -80,13 +76,11 @@ export function ButtonLink({
 }
 
 type IconButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {
-  /** Rótulo acessível obrigatório (o botão só tem ícone). */
   label: string;
   variant?: "gray" | "plain" | "tinted" | "glass" | "filled";
   size?: "sm" | "md";
 };
 
-/** Botão redondo só com ícone. O alvo de toque é sempre ≥ 44 pt, mesmo no tamanho `sm`. */
 export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(function IconButton(
   { label, variant = "gray", size = "md", className, type = "button", ...props },
   ref,

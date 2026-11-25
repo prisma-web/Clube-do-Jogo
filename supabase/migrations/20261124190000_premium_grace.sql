@@ -1,5 +1,4 @@
 BEGIN;
--- Deployment must set an approved policy. Zero is an explicit development-only default.
 ALTER TABLE public.platform_settings ADD COLUMN premium_grace_days integer NOT NULL DEFAULT 0 CHECK(premium_grace_days BETWEEN 0 AND 30);
 CREATE FUNCTION public.internal_club_plan(target_club uuid) RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public AS $$
 DECLARE paid boolean; grace boolean; expiration timestamptz; grace_days integer; free_limit integer;
@@ -28,7 +27,6 @@ BEGIN
  IF NEW.vote_limit_custom AND NEW.vote_limit>maximum AND (NEW.vote_limit IS DISTINCT FROM OLD.vote_limit OR NEW.vote_limit_custom IS DISTINCT FROM OLD.vote_limit_custom) THEN RAISE EXCEPTION 'Vote limit exceeds plan'; END IF;
  RETURN NEW;
 END $$;
--- Admission uses the same effective entitlement as settings and voting.
 DO $$ DECLARE definition text; BEGIN
  SELECT pg_get_functiondef('public.accept_club_invite(text)'::regprocedure) INTO definition;
  definition=replace(definition,'SELECT CASE WHEN EXISTS(SELECT 1 FROM club_boosts WHERE club_id=invitation.club_id AND revoked_at IS NULL AND starts_at<=now() AND ends_at>now()) THEN 50 ELSE free_members END INTO cap FROM platform_settings;', 'cap=(internal_club_plan(invitation.club_id)->>''max_members'')::integer;');

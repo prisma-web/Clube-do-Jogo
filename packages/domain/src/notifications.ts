@@ -1,6 +1,3 @@
-// In-app notifications (table user_notifications) and the per-thread notification level
-// (docs/phase2-backend-contract.md, "Notificações" and "Conversa").
-
 export type NotificationKind =
   | 'meeting_proposed'
   | 'meeting_created'
@@ -27,7 +24,6 @@ export function isNotificationKind(value: unknown): value is NotificationKind {
   return typeof value === 'string' && (NOTIFICATION_KINDS as readonly string[]).includes(value);
 }
 
-/** A row of user_notifications. `payload` depends on `kind`; every club kind carries club_name and club_slug. */
 export interface UserNotification {
   id: string;
   user_id: string;
@@ -35,7 +31,6 @@ export interface UserNotification {
   kind: NotificationKind;
   actor_id: string | null;
   payload: NotificationPayload;
-  /** In-app destination, always starting with "/". */
   href: string;
   read_at: string | null;
   created_at: string;
@@ -45,35 +40,27 @@ export interface NotificationPayload {
   club_name?: string;
   club_slug?: string;
   actor_name?: string | null;
-  /** Meeting kinds, and messages of a meeting thread. */
   meeting_id?: string;
-  /** Meeting label, or the cycle game for cycle threads. */
   title?: string | null;
   status?: string;
   starts_at?: string | null;
   mode?: string;
   location_name?: string | null;
-  /** meeting_changed: which parts changed. */
   changed?: Array<'time' | 'place' | 'mode'>;
   previous_starts_at?: string | null;
   previous_location_name?: string | null;
-  /** meeting_cancelled */
   reason?: string | null;
   previous_status?: string;
-  /** meeting_rsvp_reminder / meeting_reminder: rsvp_7d, rsvp_3d, rsvp_1d, maybe_2d, going_3h. */
   reminder?: string;
-  /** Message kinds. */
   thread_kind?: 'cycle' | 'meeting';
   thread_id?: string;
   message_id?: string;
   parent_id?: string | null;
   preview?: string;
-  /** cycle_started */
   cycle_id?: string;
   month?: string;
   game_id?: string | null;
   game_title?: string | null;
-  /** invite_accepted */
   invite_id?: string;
   [key: string]: unknown;
 }
@@ -86,7 +73,6 @@ export function notificationGroup(kind: NotificationKind): NotificationGroup {
   return 'club';
 }
 
-/** One line for the Atividade list, built from the payload (the row itself carries no text). */
 export function notificationText(notification: Pick<UserNotification, 'kind' | 'payload'>): string {
   const { payload } = notification;
   const who = payload.actor_name || 'Alguém';
@@ -114,8 +100,6 @@ export function unreadCount(notifications: ReadonlyArray<Pick<UserNotification, 
   return notifications.reduce((total, notification) => total + (notification.read_at ? 0 : 1), 0);
 }
 
-// ---------------------------------------------------------------- thread notification level
-
 export type ThreadKind = 'cycle' | 'meeting';
 export type ThreadNotificationLevel = 'all' | 'replies' | 'mentions' | 'muted';
 export const DEFAULT_THREAD_NOTIFICATION_LEVEL: ThreadNotificationLevel = 'replies';
@@ -131,13 +115,8 @@ export function isThreadNotificationLevel(value: unknown): value is ThreadNotifi
   return value === 'all' || value === 'replies' || value === 'mentions' || value === 'muted';
 }
 
-/** How a message relates to the person who might be notified. */
 export type MessageRelation = 'mention' | 'reply' | 'other';
 
-/**
- * Which notification (if any) a message produces for one person at a given level; the same
- * table as the notify_thread_message trigger. A mention wins over a reply.
- */
 export function messageNotificationKind(
   level: ThreadNotificationLevel,
   relation: MessageRelation,
@@ -148,7 +127,6 @@ export function messageNotificationKind(
   return level === 'all' ? 'message_new' : null;
 }
 
-/** One message as returned by thread_messages / post_thread_message / edit_thread_message. */
 export interface ThreadMessage {
   id: string;
   thread_kind: ThreadKind;
@@ -160,29 +138,21 @@ export interface ThreadMessage {
   mentioned_user_ids: string[];
   created_at: string;
   edited_at: string | null;
-  /** Meeting threads only: a deleted message stays as an empty placeholder. */
   deleted_at: string | null;
   author: { id: string; name: string; avatar_url: string | null; avatar_crop?: { x: number; y: number; zoom: number } | null };
   parent: { id: string; user_id: string; name: string; preview: string; deleted: boolean } | null;
   reactions: Array<{ emoji: string; count: number; mine: boolean; user_ids: string[] }>;
 }
 
-/** `thread_messages` result. `items` are newest first. */
 export interface ThreadMessagesPage {
   items: ThreadMessage[];
-  /** Pass as `before` to load older messages; null when this page reached the start. */
   next_before: string | null;
-  /** Null when the caller cannot read the thread. */
   club_id: string | null;
   notification_level: ThreadNotificationLevel;
   notification_level_custom: boolean;
   club_default_level: ThreadNotificationLevel;
 }
 
-/**
- * Chat grouping: a message joins the previous one's group when it has the same author, is not a
- * reply, and comes within `windowMs` (5 minutes by default). `messages` are oldest first.
- */
 export function groupThreadMessages<T extends Pick<ThreadMessage, 'user_id' | 'created_at' | 'parent_id'>>(
   messages: readonly T[],
   windowMs = 5 * 60_000,

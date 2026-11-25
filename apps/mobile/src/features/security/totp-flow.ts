@@ -1,12 +1,10 @@
 import { MFA_MESSAGES, mfaError } from '@clube-do-jogo/data';
 
-/** GoTrue limits verification attempts per window; waiting a minute is what it asks for. */
 export const TOTP_RATE_LIMIT_COOLDOWN_MS = 60_000;
 
 export interface TotpAttemptState {
   code: string;
   busy: boolean;
-  /** The last code the server refused: typing (or autofilling) it again does not resend it. */
   rejectedCode: string;
   cooldownUntil: number;
   now: number;
@@ -23,11 +21,9 @@ export interface TotpFailure {
   message: string;
   rejectedCode: string;
   cooldownUntil: number;
-  /** A refused code is cleared so the next one can be typed or autofilled at once. */
   clearCode: boolean;
 }
 
-/** What the screen shows and blocks after a failed verification. */
 export function totpFailure(error: unknown, code: string, now: number, fallback: string): TotpFailure {
   const mapped = mfaError(error, fallback);
   switch (mapped.code) {
@@ -38,7 +34,6 @@ export function totpFailure(error: unknown, code: string, now: number, fallback:
     case 'over_request_rate_limit':
       return { message: MFA_MESSAGES.rate_limited, rejectedCode: '', cooldownUntil: now + TOTP_RATE_LIMIT_COOLDOWN_MS, clearCode: false };
     default:
-      // Format, network or session problems: the same code may be retried.
       return { message: mapped.message, rejectedCode: '', cooldownUntil: 0, clearCode: false };
   }
 }

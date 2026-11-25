@@ -1,6 +1,3 @@
-// Publishes what the discovery passes staged under <data>/enrich/. Runs under worker.lock,
-// writes catalog.json once and is idempotent: a staged cover only replaces the cover it was
-// found for, a staged trailer only fills an empty slot, and rejected URLs stay rejected.
 import { copyFile, readFile, stat } from "node:fs/promises";
 import { resolve } from "node:path";
 import { backup, loadState, saveState } from "./enrich.mjs";
@@ -30,7 +27,6 @@ export async function applyStaged(dir, { execute = false, ids } = {}) {
 
       if (editions[game.id] && await applyEditions(dir, game, editions[game.id], { execute, at })) { report.bundles++; changed = true; }
 
-      // Visual-check rejections become permanent: the collector skips these URLs too.
       for (const rejection of covers[game.id]?.rejected || []) {
         const known = (game.provenance.rejectedCovers ||= []);
         if (!known.some((old) => old.url === rejection.url)) { known.push(rejection); report.rejections++; noted = true; }
@@ -55,7 +51,7 @@ export async function applyStaged(dir, { execute = false, ids } = {}) {
           const { file, discoveredAt, ...provenance } = cover;
           game.image_url = `/api/local-catalog/${game.id}/cover`;
           game.provenance.cover = { ...provenance, method: "Descoberta automática em lote (enrich covers)", refinedAt: at };
-          delete game.provenance.coverFile; // measured the replaced file
+          delete game.provenance.coverFile;
           report.covers++; changed = true;
         }
       }
@@ -72,7 +68,7 @@ export async function applyStaged(dir, { execute = false, ids } = {}) {
         }
       }
 
-      if (noted && !changed) touched.push(game.id); // provenance only: no new revision
+      if (noted && !changed) touched.push(game.id);
       if (!changed) continue;
       game.revision = (Number(game.revision) || 1) + 1;
       game.readiness = readiness(game);

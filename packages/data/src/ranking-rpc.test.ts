@@ -85,7 +85,6 @@ test('club_ranking neutral answers: own group, my choice, zero points; older ser
   assert.equal(live?.votedByMe, true);
   assert.equal(live?.votesCount, 2);
   assert.equal(live?.totalPoints, 1);
-  // Legacy score counts only Jogaria/Não: one vote, 3 h-band points, 0.8 rating.
   assert.equal(live?.legacyTotalPoints, 4.8);
 
   const [older] = await createDataClient({ supabase: reply(item({})), clubId })
@@ -94,7 +93,6 @@ test('club_ranking neutral answers: own group, my choice, zero points; older ser
   assert.deepEqual(older?.choiceProfiles.neutral, []);
 });
 
-// Runs last: PGRST202 switches this module to the table path for good.
 test('ranking volta ao caminho anterior somente quando PostgREST ainda não conhece club_ranking', async () => {
   const calls: string[] = [];
   const voteQuery = {

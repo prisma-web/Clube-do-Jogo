@@ -49,7 +49,6 @@ try {
           const { rows } = await client.query(
             "FETCH FORWARD 100 FROM snapshot_rows",
           );
-          // Keep Postgres timestamps/numerics as text: JS Date truncates microseconds.
           for (const row of rows)
             yield JSON.stringify({ table, rowJson: row.record }) + "\n";
           if (rows.length < 100) break;
@@ -63,7 +62,6 @@ try {
       createWriteStream(file, { flags: "wx", mode: 0o600 }),
     );
   } else {
-    // Imports are additive into a prepared EMPTY target, never overwrite an existing catalog.
     for (const table of tables) {
       await client.query(`LOCK TABLE ${table} IN ACCESS EXCLUSIVE MODE`);
       if ((await client.query(`SELECT 1 FROM ${table} LIMIT 1`)).rowCount)
@@ -107,7 +105,6 @@ try {
       count++;
     }
     if (!header) throw Error("Empty snapshot");
-    // A snapshot never revives ownership leases held by processes on the old host.
     await client.query(
       "UPDATE catalog_jobs SET state='queued',lease_owner=NULL,lease_until=NULL,available_at=now() WHERE state IN ('researching','candidate_ready','reviewing')",
     );

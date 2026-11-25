@@ -6,12 +6,6 @@ import { readBodyCapped, serverMedia, storePicture } from "@/lib/media";
 
 export const runtime = "nodejs";
 
-/**
- * POST /api/clubs/<id>/picture, body = the image bytes (WebP, JPEG or PNG within the club picture
- * rules; the settings screen compresses to WebP first). Admins and owners only: stores
- * clubs/<club-id>/<sha256>.<ext> in the media bucket, then set_club_picture_url records it and
- * answers { url, updatedAt }. Removing stays set_club_picture(club, NULL). 404 without the bucket.
- */
 export async function POST(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
@@ -22,7 +16,6 @@ export async function POST(
   const db = await createClient();
   const userId = await requestUserId(db);
   if (!userId) return Response.json({ error: "Não autorizado." }, { status: 401 });
-  // Checked before storing anything, so only admins can add files under clubs/<id>/.
   const { data: member } = await db
     .from("club_memberships")
     .select("role")

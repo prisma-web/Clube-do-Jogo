@@ -1,17 +1,3 @@
-// Bulk, resumable enrichment of the local catalog. No model calls.
-//
-//   measure           coverage and media bytes (read-only)
-//   years             fill release_year from stored release rows (offline)
-//   covers            find portrait covers for landscape/missing ones (Steam, GOG, Wikipedias, archives)
-//   trailers          find and validate YouTube trailers (Wikidata, GOG, archives, pending proposals)
-//   reject-cover      drop a staged cover after a visual check (--id UUID --label "reason")
-//   reject-trailer    remove a published trailer and remember its URL (--id UUID --label "reason")
-//   editions          paired releases (Wikidata) → one staged box art per edition
-//   apply             publish the staged covers/trailers/editions into catalog.json
-//
-// Discovery passes only write under <data>/enrich/ and <data>/cache/enrich/; they can run
-// while the collector works. `years` and `apply` mutate catalog.json and take worker.lock.
-// Every mutating command is a dry run without --execute.
 import { mkdir, readFile, copyFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
@@ -27,7 +13,6 @@ async function loadState(dir) {
   if (state?.schema !== 1 || !Array.isArray(state.games)) throw new Error("invalid_catalog");
   return state;
 }
-/** Same counters the collector maintains, then one atomic write. */
 export async function saveState(dir, state) {
   state.stats = {
     ...state.stats,
@@ -39,7 +24,6 @@ export async function saveState(dir, state) {
   };
   await atomic(resolve(dir, "catalog.json"), JSON.stringify(state));
 }
-/** catalog.json.bak-<yyyymmdd>, written once per day before the first bulk rewrite. */
 export async function backup(dir) {
   const day = stamp().slice(0, 10).replaceAll("-", "");
   const target = resolve(dir, `catalog.json.bak-${day}`);
@@ -102,14 +86,12 @@ export async function main(args = process.argv.slice(2)) {
   else if (command === "covers") report = await (await import("./enrich-covers.mjs")).discoverCovers(dir, options);
   else if (command === "trailers") report = await (await import("./enrich-trailers.mjs")).discoverTrailers(dir, options);
   else if (command === "reject-cover") {
-    // enrich.mjs reject-cover --id UUID --label "motivo": verdict of a visual check.
     const { rejectStagedCover } = await import("./enrich-covers.mjs");
     if (!values.id?.length || !values.label) throw new Error("reject-cover needs --id and --label <reason>");
     report = { command, reason: values.label, rejected: [] };
     for (const id of values.id) if (await rejectStagedCover(dir, id, values.label)) report.rejected.push(id);
   }
   else if (command === "reject-trailer") {
-    // Same record the collector writes for `refine --id UUID --reject-trailer`, without a new refinement.
     if (!values.id?.length || !values.label) throw new Error("reject-trailer needs --id and --label <reason>");
     report = await withWorkerLock(dir, async () => {
       const state = await loadState(dir), rejected = [];

@@ -30,7 +30,6 @@ function Rows({ games, taken, onPick }: { games: readonly DiaryGame[]; taken?: R
           <li key={game.id}>
             <button
               type="button"
-              // Not `disabled`: a row just picked keeps the focus instead of dropping it to the page.
               aria-disabled={used || undefined}
               onClick={() => !used && onPick(game)}
               className={cn(
@@ -77,10 +76,6 @@ function RowsSkeleton() {
   );
 }
 
-/**
- * Chooses a game: search in the catalog, with the person's own games offered before they type.
- * `taken` marks games that cannot be chosen again (already on the list, already a highlight).
- */
 export function GamePicker({
   onPick,
   taken,
@@ -90,7 +85,6 @@ export function GamePicker({
 }: {
   onPick: (game: DiaryGame) => void;
   taken?: ReadonlySet<string>;
-  /** Games offered before a search. Default: the person's shelves, most recent first. */
   suggestions?: readonly DiaryGame[];
   suggestionsTitle?: string;
   autoFocus?: boolean;
@@ -119,7 +113,6 @@ export function GamePicker({
           demoGames.filter((game) => game.title.toLocaleLowerCase("pt-BR").includes(debounced.toLocaleLowerCase("pt-BR"))),
         )
       : Promise.all([
-          // Custom games of the person's clubs come first; a failure there never hides the catalog.
           searchCustomGames(supabase, debounced).catch(() => []),
           readJsonResponse<DiaryGame[]>(fetch(`/api/search?q=${encodeURIComponent(debounced)}`), "Não foi possível buscar jogos agora."),
         ]).then(([custom, catalog]) => withCustomGames<DiaryGame>(custom, Array.isArray(catalog) ? catalog : []));
@@ -144,7 +137,6 @@ export function GamePicker({
         autoComplete="off"
         maxLength={120}
       />
-      {/* The results area keeps a minimum height, so the sheet does not resize while typing. */}
       <div className="min-h-[16rem]">
         {!active ? (
           offered.length > 0 ? (

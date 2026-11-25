@@ -27,10 +27,6 @@ import { personal, useDiary } from "./scope";
 
 const activityKey = (item: FriendActivityItem) => `${item.kind}:${item.id}`;
 
-/**
- * A refreshed first page keeps the older pages loaded with "Carregar mais", stitched after the
- * fresh page's last row (dropped when that row is gone, so there is never a gap).
- */
 function keepOlderActivity(fresh: FriendActivityPage, current: FriendActivityPage | undefined): FriendActivityPage {
   if (!current || !fresh.next_before) return fresh;
   const tail = loadedTail(fresh.items, current.items, activityKey);
@@ -40,8 +36,6 @@ function keepOlderActivity(fresh: FriendActivityPage, current: FriendActivityPag
 function Byline({ item, verb }: { item: FriendActivityItem; verb: string }) {
   return (
     <p className="flex min-w-0 items-baseline gap-1.5 text-subhead text-label-2">
-      {/* Name and verb wrap as one sentence: on a 360 px phone a truncated name next to "criou uma lista" kept
-          only "Ana Ri…". */}
       <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
         <Link href={profileHref(item.user.id)} className="font-semibold text-label">
           {item.user.name}
@@ -105,7 +99,6 @@ function ActivityCard({ item, viewerId }: { item: FriendActivityItem; viewerId: 
             <Poster src={game.image_url} title={game.title} thumb className="w-14" />
           </Link>
         </div>
-        {/* Under the cover, on the full width of the card: room for the text and for the spoiler mask. */}
         {log.review && <ReviewText text={log.review} masked={log.spoiler && item.user.id !== viewerId} clamp className="mt-2.5" />}
       </div>
     </li>
@@ -155,11 +148,6 @@ function Suggestions({ people }: { people: readonly FollowSuggestion[] }) {
   );
 }
 
-/**
- * Atividade › Amigos: what the people you follow logged, rated, reviewed or listed, newest first,
- * paginated with `friend_activity(before, page_size)`. With nothing to show it offers people from
- * your clubs to follow (`follow_suggestions`); following one refreshes the feed in place.
- */
 export const FriendActivity = personal(function FriendActivity() {
   const { supabase, userId, isDemo } = useDiary();
   const { show } = useToast();
@@ -169,13 +157,10 @@ export const FriendActivity = personal(function FriendActivity() {
     Boolean(userId),
     { isEmpty: (page) => page.items.length === 0, merge: keepOlderActivity },
   );
-  // Older pages live in the cached feed too, so Back from a game or a profile finds the same rows.
   const [loadingMore, setLoadingMore] = useState(false);
   const items = feed.data?.items || [];
   const nextBefore = feed.data?.next_before ?? null;
 
-  // Suggestions show when there is nothing in the feed, and stay for the rest of the visit so
-  // the rows under the finger do not disappear when the feed fills in.
   const [wanted, setWanted] = useState(false);
   if (!wanted && feed.status === "empty") setWanted(true);
   const suggestions = useStaleQuery<FollowSuggestion[]>(
@@ -202,7 +187,6 @@ export const FriendActivity = personal(function FriendActivity() {
     }
   }
 
-  // Suggestions sit above the feed: with an empty feed, wait for them so nothing is pushed down later.
   const suggestionsPending = wanted && suggestions.data === undefined && suggestions.status !== "error";
   if (!feed.data || suggestionsPending)
     return feed.status === "error" ? (

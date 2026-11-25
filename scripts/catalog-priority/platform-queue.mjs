@@ -75,7 +75,6 @@ export function applyCoverage(index, catalog, coverage) {
   const jobs = new Map(nextCatalog.jobs.map((j) => [j.id, j]));
   const usedIds = new Set(nextCatalog.games.map((g) => g.id));
   const selected = new Set(coverage.ordered);
-  // Stable round-robin frontier; no loss of the original 10k pool.
   nextIndex.games = [...coverage.ordered.map((qid) => byQid.get(qid)), ...nextIndex.games.filter((g) => !selected.has(g.qid))];
   nextIndex.games.forEach((row, i) => {
     row.previousRank ??= row.rank; row.previousPriority ??= row.priority;
@@ -101,7 +100,6 @@ export function applyCoverage(index, catalog, coverage) {
     } else {
       const job = jobs.get(game.id);
       if (!job) throw new Error(`missing_job:${game.id}`);
-      // Never modify a populated card or its refinement/refresh status merely to change acquisition order.
       if (["queued", "retry"].includes(job.status) && game.readiness !== "ready") {
         game.priority = priority; job.priority = priority;
       }
@@ -145,7 +143,6 @@ async function main() {
       await mkdir(backup, { recursive: true });
       await copyFile(resolve(dir, "catalog.json"), resolve(backup, "catalog.json"));
       await copyFile(resolve(dir, "priority-index.json"), resolve(backup, "priority-index.json"));
-      // Each write is atomic; repeating after interruption repairs cross-file ordering idempotently.
       await atomic(resolve(dir, "priority-index.json"), result.index);
       await atomic(resolve(dir, "catalog.json"), result.catalog);
       await atomic(resolve(dir, "platform-coverage.json"), { ...report, appliedAt: new Date().toISOString(), backup: toStoredPath(backup, dir) });

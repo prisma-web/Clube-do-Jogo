@@ -191,7 +191,6 @@ export class GotyDataClient {
       responseError(personalCategoriesRes);
       responseError(personalPicksRes);
 
-      // Only the people who took part (all members of the edition's club, readable under RLS).
       const participantIds = Array.from(new Set([
         ...((votesRes.data || []) as GotyBolaoVote[]).map(vote => vote.user_id),
         ...((submissionsRes.data || []) as GotyBolaoSubmission[]).map(item => item.user_id),
@@ -242,7 +241,6 @@ export class GotyDataClient {
     });
   }
 
-  /** The newest GOTY edition of a club (RLS: only its members see it), or null. */
   async readClubEdition(clubId: string): Promise<GotyEventConfig | null> {
     return withDataErrors('carregar o GOTY do clube', 'Não foi possível carregar o GOTY do clube.', async () => {
       const { data, error } = await this.client('carregar o GOTY do clube')

@@ -19,11 +19,6 @@ import { buildTimeline } from "./periods";
 
 const NO_NOTES: LocalNote[] = [];
 
-/**
- * The person's notes of a game as they were when a cycle of the open club closed
- * (`cycle_note_snapshots`), read-only. For the club's past-cycle page; the live journal is
- * `/jogos/<id>/anotacoes`.
- */
 export function CycleNoteSnapshots({ game, month }: { game: Pick<Game, "id" | "title">; month: string }) {
   const { user, isDemo } = useApp();
   const { clubId } = useClub();

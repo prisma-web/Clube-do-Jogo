@@ -6,14 +6,6 @@ import { useBackDismiss } from "@/hooks/use-back-dismiss";
 import { cn } from "@/lib/utils";
 import { IconButton } from "./button";
 
-/**
- * Sheet: bottom sheet no celular, diálogo centralizado no desktop (≥ 640 px). Radix Dialog por baixo: foco preso,
- * Esc fecha; o Voltar do Android também (CloseWatcher). Entra com mola suave e sai mais rápido.
- * O conteúdo é opaco (fundo agrupado), nunca vidro: formulários não deixam ver o que está atrás.
- * Com o teclado na tela, a sheet termina logo acima dele e encolhe (no Android a própria viewport encolhe e o `92dvh`
- * acompanha; no iOS ela sobe por `--keyboard-inset` e cabe em `--visible-height`, hooks/use-keyboard-inset.ts). A ação
- * principal fica no cabeçalho (`trailing`), sempre à vista; o campo focado volta à vista dentro da área que rola.
- */
 export function Sheet({
   open,
   onOpenChange,
@@ -29,9 +21,7 @@ export function Sheet({
   onOpenChange: (open: boolean) => void;
   title: string;
   description?: string;
-  /** Título só para leitores de tela (quando o conteúdo já tem um cabeçalho próprio). */
   hideTitle?: boolean;
-  /** Ação no canto direito do cabeçalho (ex.: "Salvar"); o botão de fechar fica à esquerda dela. */
   trailing?: React.ReactNode;
   children: React.ReactNode;
   className?: string;

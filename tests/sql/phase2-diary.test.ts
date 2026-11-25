@@ -1,9 +1,3 @@
-// Phase 2 diary (supabase/migrations/20261127050000_phase2_diary.sql): visibility of logs and
-// lists, follows and blocks, profile privacy, statuses and their sync with the legacy library,
-// favorites, lists, friend_activity, follow_suggestions and profile_stats.
-//
-// Local stack only, inside one transaction that is always rolled back:
-//   npx tsx --test tests/sql/phase2-diary.test.ts
 import assert from 'node:assert/strict';
 import { after, before } from 'node:test';
 import { connect, helpers, setup, teardown, world, type UserKey } from './phase2-helpers';
@@ -44,11 +38,9 @@ step('log visibility: public for everyone signed in, followers for followers, pr
   assert.deepEqual(await visibleLogs('H'), ['followers', 'public'], 'a follower also sees followers-only');
   assert.equal(await call('unfollow_user($1)', [w.U.H]), false);
   assert.deepEqual(await visibleLogs('H'), ['public']);
-  // Signed out (20261130060000_public_profiles.sql): the public log only, and no write.
   await as(null);
   assert.deepEqual(await visibleLogs('H'), ['public'], 'without a session: public only');
   assert.match((await attempt("INSERT INTO game_logs(user_id, game_id, visibility) VALUES ($1, $2, 'public')", [w.U.H, G0])).error?.message || '', /permission denied/);
-  // Writes: only as yourself, only your own rows.
   await as('C');
   assert.match((await attempt("INSERT INTO game_logs(user_id, game_id, visibility) VALUES ($1, $2, 'public')", [w.U.H, G0])).error?.message || '', /row-level security/);
   assert.equal((await rows("UPDATE game_logs SET review = 'vandalismo' WHERE user_id = $1 RETURNING 1", [w.U.H])).length, 0);
@@ -82,7 +74,6 @@ step('follows: only towards a visible profile, never yourself, removed by a bloc
   await as('B');
   assert.deepEqual(await rows('SELECT 1 FROM user_follows'), [], 'the follow graph of others is not readable');
   assert.match((await attempt('INSERT INTO user_follows(follower_id, followee_id) VALUES ($1, $2)', [w.U.B, w.U.F])).error?.message || '', /permission denied/);
-  // Profiles are public (20261130060000_public_profiles.sql): anyone can follow anyone not blocked.
   await as('F');
   assert.equal(await call('follow_user($1)', [w.U.C]), true, 'no club in common, nothing public: still followable');
   await as('C');
@@ -90,7 +81,6 @@ step('follows: only towards a visible profile, never yourself, removed by a bloc
   assert.equal(await call('remove_follower($1)', [w.U.F]), true);
   await as('F');
   assert.equal(await call('follow_user($1)', [w.U.C]), true);
-  // D blocks C: both directions end and cannot be recreated.
   await as('D');
   await db.query('SELECT follow_user($1)', [w.U.C]);
   await db.query('INSERT INTO user_blocks(user_id, blocked_user_id) VALUES ($1, $2)', [w.U.D, w.U.C]);
@@ -115,7 +105,6 @@ step('a block hides logs and lists in both directions, even public ones', async 
   await as('H');
   assert.deepEqual(await visibleLogs('C'), [], 'the blocked person stops seeing the blocker');
   assert.deepEqual(await visibleLogs('H'), ['public'], 'own rows are untouched');
-  // Nothing tells H who blocked them: not the table, and the helper is not an API function.
   assert.deepEqual(await rows('SELECT 1 FROM user_blocks'), []);
   assert.deepEqual(await rows("SELECT to_regprocedure('public.blocked_pair_ids()') AS exposed"), [{ exposed: null }]);
   assert.deepEqual((await rows<{ ids: string[] }>('SELECT private.blocked_pair_ids() AS ids'))[0].ids, [w.U.C], 'policies can still use it');
@@ -145,7 +134,6 @@ step('profiles: co-members as before, plus people you follow, your followers and
   assert.equal(await profileNames(), 'FH', 'still followed, so still readable');
   await db.query('SELECT unfollow_user($1)', [w.U.H]);
   assert.equal(await profileNames(), 'F');
-  // A public list has the same effect as a public log.
   await as('H');
   await db.query("INSERT INTO game_lists(title, visibility) VALUES ('Top', 'public')");
   await as('F');
@@ -153,7 +141,6 @@ step('profiles: co-members as before, plus people you follow, your followers and
 });
 
 step('statuses: backfill sources, and the legacy library keeps them in step', async () => {
-  // Legacy rows written before the migration (triggers off), then the same backfill statements.
   await asRoot();
   await db.query('SET LOCAL session_replication_role = replica');
   await db.query('INSERT INTO backlogs(user_id, game_id) VALUES ($1, $2), ($1, $3)', [w.U.C, G0, G1]);
@@ -175,7 +162,6 @@ step('statuses: backfill sources, and the legacy library keeps them in step', as
   await backfill();
   assert.deepEqual(await all(), { 0: 'want', 1: 'finished', 2: 'abandoned', 3: 'finished' }, 'repeating the backfill changes nothing');
   assert.equal(await inBacklog('C', G1), true, 'the backfill never touched the legacy rows');
-  // The current clients keep writing the legacy tables.
   await as('D');
   await db.query('INSERT INTO backlogs(user_id, game_id) VALUES ($1, $2)', [w.U.D, G0]);
   assert.equal(await status('D', G0), 'want');
@@ -209,14 +195,12 @@ step('statuses set in the diary: "want" is the backlog; a log with a status move
   await log(G0, 'private', { status_after: 'paused', played_on: '2026-11-05' });
   assert.equal(await status('C', G0), 'finished', 'an older session does not override a newer one');
   await as('C');
-  // PostgREST upsert shape: every column in SET.
   await db.query(`INSERT INTO game_statuses(user_id, game_id, status) VALUES ($1, $2, 'completed')
     ON CONFLICT (user_id, game_id) DO UPDATE SET user_id = EXCLUDED.user_id, game_id = EXCLUDED.game_id, status = EXCLUDED.status`, [w.U.C, G0]);
   assert.equal(await status('C', G0), 'completed');
   await as('C');
   assert.match((await attempt("INSERT INTO game_statuses(user_id, game_id, status) VALUES ($1, $2, 'want')", [w.U.D, G1])).error?.message || '', /row-level security/);
   assert.match((await attempt("INSERT INTO game_statuses(game_id, status) VALUES ($1, 'bored')", [G1])).error?.constraint || '', /game_statuses_status_check/);
-  // Read rule = the library rule: private by default, club co-members after opting in.
   await as('D');
   assert.equal((await rows('SELECT 1 FROM game_statuses WHERE user_id = $1', [w.U.C])).length, 0);
   await as('C');
@@ -236,7 +220,6 @@ step('favorites: ordered highlights (up to five); other favorites are kept witho
   assert.deepEqual(await call('set_favorite_games($1)', [[G3]]), [{ game_id: G3, position: 1 }]);
   assert.equal((await rows('SELECT 1 FROM favorite_games WHERE user_id = $1', [w.U.C])).length, 4, 'nothing was deleted');
   assert.equal(await failure('set_favorite_games($1)', [[G0, G0]]), 'favorites_limit');
-  // Up to five since phase 4 (20261129030000_phase4_profile_showcase.sql).
   assert.equal(await failure('set_favorite_games($1)', [[G0, G1, G2, G3, w.id(900), w.id(901)]]), 'favorites_limit');
   assert.equal(await failure('set_favorite_games($1)', [[w.id(900)]]), 'game_not_found');
   assert.deepEqual(await call('set_favorite_games($1)', [[]]), []);
@@ -258,9 +241,7 @@ step('lists: owner writes, visibility decides who reads, items keep their order'
   assert.equal((await attempt('INSERT INTO game_list_items(list_id, game_id, note) VALUES ($1, $2, $3)', [list, G3, 'x'.repeat(501)])).error?.constraint, 'game_list_items_note_limit');
   assert.equal((await attempt("INSERT INTO game_lists(title) VALUES ('   ')")).error?.constraint, 'game_lists_title_limit');
   assert.equal((await attempt('INSERT INTO game_lists(title) VALUES ($1)', ['x'.repeat(121)])).error?.constraint, 'game_lists_title_limit');
-  // Readers.
   await as('C');
-  // Scoped to this list: the local database may hold other people's public lists (review seed).
   const seen = async () => [(await rows('SELECT 1 FROM game_lists WHERE id = $1', [list])).length, (await rows('SELECT 1 FROM game_list_items WHERE list_id = $1', [list])).length];
   assert.deepEqual(await seen(), [0, 0], 'followers-only, C does not follow');
   assert.equal(await failure('reorder_game_list($1, $2)', [list, [G0, G1, G2]]), 'Action not permitted');
@@ -340,7 +321,6 @@ step('profile_stats: numbers over what the viewer may see', async () => {
   await db.query('SELECT follow_user($1)', [w.U.D]);
   const follower = await call<Record<string, any>>('profile_stats($1)', [w.U.D]);
   assert.deepEqual([follower.is_following, follower.follows_me, follower.logs, Number(follower.average_rating), follower.followers, follower.following], [true, false, 2, 7, 1, 0]);
-  // Public profiles: numbers for anyone, signed in or not, over the public rows only.
   for (const reader of ['F', null] as const) {
     await as(reader);
     const anyone = await call<Record<string, any>>('profile_stats($1)', [w.U.D]);

@@ -82,7 +82,6 @@ test("idle worker remains available while the other slot is reserved or running"
   reserveBatch([first], reserved, new Set(), 10);
   assert.equal(reserveBatch([first], reserved, new Set(), 10).length, 0);
   assert.equal(idleWorkerDisposition(false, reserved.size, 1), "wait");
-  // More games become eligible while the first child is still running.
   const next = { ...game(), id: "next" };
   assert.deepEqual(reserveBatch([first, next], reserved, new Set(), 10).map((g) => g.id), ["next"]);
 });
@@ -195,10 +194,8 @@ test("a year derived from rows already on the record keeps the media review vali
   after.release_year = 1998;
   markDerivedYear(after.provenance, { year: 1998, basis: "earliest-publication" }, null);
   assert.equal(fingerprint(after), reviewed);
-  // A different year later (new evidence) or a full release is a real change.
   assert.notEqual(fingerprint({ ...after, release_year: 1999 }), reviewed);
   markDerivedYear(after.provenance, { year: 1998, basis: "full-release" }, null);
   assert.notEqual(fingerprint(after), reviewed);
-  // Media changes still make the review stale.
   assert.notEqual(fingerprint({ ...before, trailer_url: "https://www.youtube.com/watch?v=abcdefghijk" }), reviewed);
 });

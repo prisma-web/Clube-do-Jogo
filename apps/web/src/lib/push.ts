@@ -24,8 +24,6 @@ export type PushClub = {
   role: "owner" | "admin" | "member";
 };
 
-// Same allowlist as /api/push/subscribe and the operations worker: never send
-// with the service role to an endpoint outside the browsers' push services.
 const ALLOWED_PUSH_HOSTS = [
   "android.googleapis.com",
   "fcm.googleapis.com",
@@ -70,15 +68,6 @@ export function isNativePushConfigured() {
   return Boolean(process.env.EXPO_PROJECT_ID);
 }
 
-/**
- * Resolves the club a push request belongs to and proves the caller is an
- * active member, using the caller's own (RLS) client. Archived clubs are hidden
- * by the clubs RLS policy, so they never resolve.
- *
- * `clubId` is optional only for single-club callers (the Expo app predates
- * multi-club): without it, the caller's sole active club is used, and a caller
- * in several clubs must name one.
- */
 export async function resolvePushClub(
   db: DataSupabaseClient,
   userId: string,
@@ -106,16 +95,10 @@ export function isClubManager(club: PushClub) {
   return club.role === "owner" || club.role === "admin";
 }
 
-/** Club-scoped path for links inside notifications (`/ranking` → `/c/<slug>/ranking`). */
 export function clubPath(club: Pick<PushClub, "slug">, path: string) {
   return `/c/${club.slug}${path}`;
 }
 
-/**
- * Active members of the club who may receive this notification: optionally
- * narrowed to `userIds`, never the actor, never members who turned push off,
- * and never members who blocked the actor.
- */
 export async function clubPushRecipients(
   admin: DataSupabaseClient,
   clubId: string,
@@ -158,7 +141,6 @@ export async function clubPushRecipients(
   return ids.filter((id) => !muted.has(id));
 }
 
-/** Web push to the given users' browser subscriptions. */
 export async function sendPushNotification(
   admin: DataSupabaseClient,
   message: PushMessage,
@@ -213,19 +195,10 @@ export async function sendPushNotification(
   };
 }
 
-/**
- * Event keys are global (unique in the delivery tables), so every club event
- * key carries its club.
- */
 export function clubEventKey(clubId: string, key: string) {
   return `club:${clubId}:${key}`;
 }
 
-/**
- * Sends one club notification on both channels: web push now, and native
- * (Expo) push through the durable native delivery queue. Recipients are always
- * resolved from the club's active membership.
- */
 export async function dispatchClubPushNotification(
   admin: DataSupabaseClient,
   {

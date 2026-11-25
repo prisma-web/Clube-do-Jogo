@@ -1,4 +1,3 @@
-// Revalidate an existing CLI result after a validator fix; never reruns the LLM.
 import { readFile, writeFile, realpath } from "node:fs/promises";
 import { resolve, join, sep } from "node:path";
 import { randomUUID } from "node:crypto";

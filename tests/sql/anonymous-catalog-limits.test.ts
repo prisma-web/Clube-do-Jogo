@@ -1,12 +1,3 @@
-// Signed-out catalog reads (supabase/migrations/20261130070000_anonymous_catalog_limits.sql): the
-// per-address limit is callable by the service role only, refuses malformed keys and unknown
-// buckets without writing, counts 60 a minute per key and 1200 a minute for every key together.
-// The catalog itself stays readable by anon (catalog games, catalog columns) and club custom games
-// do not (20261130060000_public_profiles.sql).
-//
-// Local stack only, inside one transaction that is always rolled back:
-//   npx tsx --test tests/sql/anonymous-catalog-limits.test.ts
-// ANON_LIMITS_REAPPLY=1 re-applies the migration inside that transaction first (it is idempotent).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { after, before } from 'node:test';

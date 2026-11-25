@@ -450,7 +450,6 @@ function subscribeRemote(supabase: DataSupabaseClient, clubId: string, input: Co
   };
   channel = supabase
     .channel(`discussion:${clubId}:${input.gameId}:${input.clubMonth}`)
-    // Realtime takes one filter per binding: the club; the game and cycle are checked per event.
     .on('postgres_changes', { event: '*', schema: 'public', table: 'club_comments', filter: `club_id=eq.${clubId}` }, dispatch('club_comments'))
     .on('postgres_changes', { event: '*', schema: 'public', table: 'comment_reactions', filter: `club_id=eq.${clubId}` }, dispatch('comment_reactions'))
     .subscribe(status => {
@@ -467,7 +466,6 @@ function subscribeRemote(supabase: DataSupabaseClient, clubId: string, input: Co
 export interface CommentsClientOptions {
   supabase?: DataSupabaseClient | null;
   demo?: boolean;
-  /** The club whose discussion this client reads and writes (required for live data). */
   clubId?: string | null;
 }
 

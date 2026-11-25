@@ -1,5 +1,3 @@
--- One demand point per member and game: "Solicitar" can no longer be repeated to inflate a
--- game's queue priority (ln(1+demand)*20). Additive; existing demand values are kept.
 BEGIN;
 CREATE TABLE IF NOT EXISTS catalog_demand (
   game_id uuid NOT NULL REFERENCES catalog_index(id) ON DELETE CASCADE,

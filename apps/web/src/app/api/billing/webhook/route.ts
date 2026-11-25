@@ -97,7 +97,6 @@ export async function POST(request: Request) {
       return Response.json({ error: "Order unavailable" }, { status: 503 });
     if (order.amount_cents !== amount)
       return Response.json({ error: "Order amount mismatch" }, { status: 400 });
-    // A partial refund is not permission to revoke the entire gift; policy requires operator review.
     const { error } = await admin.from("billing_manual_reviews").upsert(
       {
         event_id: event.id,

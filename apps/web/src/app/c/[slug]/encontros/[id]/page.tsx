@@ -141,7 +141,6 @@ function MeetingContent({ detail, query }: { detail: ClubMeetingDetail; query: R
   const [removeTarget, setRemoveTarget] = useState<MeetingOption | null>(null);
   const [reasonFor, setReasonFor] = useState<RsvpStatus | null>(null);
   const [approving, setApproving] = useState(false);
-  /** The answer to go back to when "Desfazer" is tapped after the reason sheet closes. */
   const undoTo = useRef<{ previous: ClubMeetingDetail["my_rsvp"]; status: RsvpStatus } | null>(null);
 
   const actions = useMemo(
@@ -158,7 +157,6 @@ function MeetingContent({ detail, query }: { detail: ClubMeetingDetail; query: R
     void refresh();
   };
 
-  // ───── RSVP ─────
   const announce = (status: RsvpStatus | null, previous: ClubMeetingDetail["my_rsvp"]) =>
     toast.show({
       message: status ? `Resposta registrada: ${RSVP_LABELS[status]}` : "Resposta removida",
@@ -343,7 +341,6 @@ function MeetingContent({ detail, query }: { detail: ClubMeetingDetail; query: R
                 <p className="mt-0.5 text-subhead text-label-2">{countsLine(detail.counts)}</p>
               </div>
               <RsvpButtons value={detail.my_rsvp?.status ?? null} onChange={(status) => void choose(status)} />
-              {/* Always there (a hint before answering), so answering does not move the page. */}
               <div className="flex min-h-11 items-center gap-2">
                 <p className="min-w-0 flex-1 text-subhead text-label-2 [overflow-wrap:anywhere]">
                   {!detail.my_rsvp
@@ -560,7 +557,6 @@ function InfoRow({
   );
 }
 
-/** One kind of suggestion as a poll: who can, a "Posso" toggle, and the way to add another. */
 function OptionList({
   title,
   empty,
@@ -652,7 +648,6 @@ function OptionList({
                   : "bg-fill-3 text-label hover:bg-fill-2",
               )}
             >
-              {/* The check keeps its space when off, so the button does not change width. */}
               <Check aria-hidden className={cn("size-4", !option.mine && "opacity-0")} strokeWidth={2.6} />
               Posso
             </button>
@@ -672,7 +667,6 @@ function OptionList({
 
 const ATTENDANCE_ORDER: Array<RsvpStatus | "pending"> = ["going", "maybe", "not_going", "pending"];
 
-/** Everyone in the club with their answer and its reason; unanswered members come last. */
 function Attendance({ detail, myId }: { detail: ClubMeetingDetail; myId: string }) {
   const answers = new Map(detail.rsvps.map((rsvp) => [rsvp.user_id, rsvp]));
   const closed = detail.meeting.status !== "scheduled";

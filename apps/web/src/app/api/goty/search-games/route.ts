@@ -8,11 +8,6 @@ import { catalog } from "@/lib/catalog";
 import { projectCatalogGames } from "@/lib/catalog-projection";
 import { createClient, getRequestClaims } from "@/lib/supabase/server";
 
-// Seu GOTY picker: games from the club catalog (the same source as Explorar and the voting
-// search), 2026 releases unless `includeAllYears`. Every result is projected into public.games
-// so a pick keeps its game id. Without the catalog (unavailable), the curated 2026 list keeps the
-// picker usable; those picks store only the title and cover.
-
 function normalize(value: string) {
   return value.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().trim();
 }

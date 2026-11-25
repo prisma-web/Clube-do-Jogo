@@ -19,16 +19,6 @@ export const statusIcons: Record<GameStatus, typeof Bookmark> = {
   abandoned: CircleSlash,
 };
 
-/**
- * The person's status for one game (Quero jogar, Jogando, Pausado, Finalizado, 100%, Abandonado) as a
- * pull-down menu. The change is optimistic and the toast offers "Desfazer".
- *
- * - Default: a button that names the current status (game page, next to "Registrar").
- * - `compact`: a round "…" button for the corner of a poster.
- * - `row`: a list row ("Status ··· Pausado ⇅") for an inset grouped card (the game page's summary).
- * - `status`: pass it when the caller already has it (a shelf); otherwise the menu loads it.
- * - `extra`: more menu items for the same game (e.g. "Registrar"), shown above the statuses.
- */
 export const GameStatusMenu = personal(function GameStatusMenu({
   game,
   status: known,
@@ -84,7 +74,6 @@ export const GameStatusMenu = personal(function GameStatusMenu({
             variant={status ? "gray" : "tinted"}
             disabled={loading}
             aria-label={status ? `Status: ${GAME_STATUS_LABELS[status]}. Alterar` : "Definir status do jogo"}
-            // Fixed minimum width: the label arriving (or changing) does not move the buttons beside it.
             className={cn("min-w-[9.75rem] justify-between px-4", className)}
           >
             <span className="inline-flex min-w-0 items-center gap-2">

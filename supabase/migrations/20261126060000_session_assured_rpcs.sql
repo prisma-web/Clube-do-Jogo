@@ -1,14 +1,3 @@
--- Definer RPCs callable by members must enforce session assurance like table RLS does
--- (security audit: "Native push registration bypasses MFA").
---
--- register_native_push_installation, unlink_native_push_installation and
--- acknowledge_reward_grant checked only auth.uid(). A password-only (aal1) token of an
--- account with a verified TOTP factor, or a token of a revoked session, could link its own
--- Expo token to the victim and receive the victim's club notifications. Bodies below are
--- the current definitions (20260910143000_native_push_delivery.sql and legacy
--- migration_rewards.sql) with one added guard: session_assured(), raising 42501 like other guards.
--- Rule for future definer RPCs callable by authenticated: start with session_assured()
--- or club_role()/my_club_ids() (which include it).
 BEGIN;
 
 CREATE OR REPLACE FUNCTION public.register_native_push_installation(target_installation_id text, target_expo_push_token text, target_project_id text, target_platform text)

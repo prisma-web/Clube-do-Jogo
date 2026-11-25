@@ -1,4 +1,3 @@
-// Lossless local cache compaction. Catalog, media originals and entity files are untouched.
 import { readFile, writeFile, readdir, lstat, realpath, link, unlink } from "node:fs/promises";
 import { resolve, join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -59,8 +58,6 @@ export async function compactCache(directory, { execute = false } = {}) {
       if (!existing.exists) {
         temp = join(media, `.${name}.${randomUUID()}.tmp`);
         await writeFile(temp, encoded, { flag: "wx", mode: 0o600 });
-        // Hard-link publishes a complete file exclusively; rename would overwrite
-        // a fresh .gz that the concurrent worker may have created meanwhile.
         try { await link(temp, target); }
         catch (error) { if (error.code !== "EEXIST") throw error; }
         await unlink(temp); temp = null;
@@ -70,8 +67,6 @@ export async function compactCache(directory, { execute = false } = {}) {
       if (!existing.matches || !beforeDelete || !sameFile(originalStat, beforeDelete) || !gzipBeforeDelete || !sameFile(existing.stat, gzipBeforeDelete)) {
         report.skipped.push({ name, reason: "cache_changed_before_legacy_removal" }); continue;
       }
-      // Only the verified regenerable legacy cache file is removed. Exact bytes
-      // remain readable from the already-published, roundtrip-checked gzip.
       await unlink(oldPath);
       if (encoded) report.compacted++;
       else report.removedIdenticalLegacy++;

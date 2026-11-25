@@ -1,6 +1,3 @@
-// Existing numeric IDs preserve personal selections. New IDs >= 1_000_000 belong
-// to this catalog, NOT IGDB. `igdb_platform_id` is a historical storage/API field.
-// Never renumber persisted IDs or derive identity from list order.
 export const LOCAL_PLATFORM_ID_BASE = 1_000_000;
 export const platformCatalog = [
   {

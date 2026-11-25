@@ -2,7 +2,6 @@
 
 import { cn } from "@/lib/utils";
 
-/** Switch iOS (51×31): trilho verde do sistema quando ligado, polegar branco que pousa com mola. */
 export function Switch({
   checked,
   onCheckedChange,
@@ -12,7 +11,6 @@ export function Switch({
 }: {
   checked: boolean;
   onCheckedChange: (checked: boolean) => void;
-  /** Rótulo acessível (a linha de lista ao lado costuma ter o texto visível). */
   label: string;
   disabled?: boolean;
   className?: string;

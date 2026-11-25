@@ -1,13 +1,4 @@
-/*
- * Clube do Jogo — tokens semânticos (Apple HIG). Referência: docs/design-system.md.
- *
- * Cada tema (styles/themes/*.css) define só as "sementes": fundos, tinta dos rótulos, acento, fontes, raios e
- * vidro. Tudo o mais (rótulos 2–4, fills, separador, acento suave, vidro) deriva daqui, então um tema novo é um
- * bloco curto. `light-dark()` escolhe as cores de sistema pelo `color-scheme` do tema.
- */
-
 @custom-variant coarse (@media (pointer: coarse));
-/* Feedback de toque: só em telas de toque o controle encolhe; com mouse muda só o realce. */
 @custom-variant press {
   @media (pointer: coarse) {
     &:active {
@@ -19,15 +10,11 @@
 :root {
   color-scheme: dark;
 
-  /* ── Sementes (Clube Neon; cada tema sobrescreve) ── */
   --bg: #0a0a0e;
   --bg-2: #16161c;
   --bg-3: #212129;
   --bg-raised: #1c1c23;
   --label: #f5f5f7;
-  /* Ciano elétrico (HUD, fliperama, CRT): o acento da marca. Escuro como texto sobre ele (12:1) e legível como
-     texto sobre os fundos (10–11:1). `light-dark()` deixa pronta a variante de fundo claro, onde o ciano puro
-     não lê como texto. */
   --accent: #18e0ff;
   --accent-fg: #0a0a0e;
   --accent-text: light-dark(#006b85, #18e0ff);
@@ -37,27 +24,19 @@
   --r-control: 12px;
   --r-card: 18px;
   --r-sheet: 28px;
-  /* Forma dos controles de uma linha: botões, campos, segmented, chips, switch e tab bar. Botão e campo da
-     mesma altura têm sempre o mesmo contorno (cápsula aqui; temas de cantos retos usam um raio pequeno).
-     Peças internas são concêntricas: raio de dentro = raio de fora − o espaçamento entre elas. */
   --r-button: 999px;
   --r-field: var(--r-button);
 
-  /* ── Hierarquia de rótulos (iOS: 60 / 30 / 18%, bem mais fortes para legibilidade) ──
-     Calibrada para fundo escuro: o rótulo terciário em 56 % passa 4,5:1 também sobre os campos (fill-3). Temas de papel claro sobem label-2 e label-3 no próprio arquivo até passar
-     4,5:1 no fundo e nos cartões; label-4 é só para enfeite (chevrons, trilhos). */
   --label-2: color-mix(in srgb, var(--label) 70%, transparent);
   --label-3: color-mix(in srgb, var(--label) 56%, transparent);
   --label-4: color-mix(in srgb, var(--label) 26%, transparent);
 
-  /* ── Fills (controles cinza, trilhos, fundos de campo) ── */
   --fill: color-mix(in srgb, var(--label) 17%, transparent);
   --fill-2: color-mix(in srgb, var(--label) 13%, transparent);
   --fill-3: color-mix(in srgb, var(--label) 9%, transparent);
   --fill-4: color-mix(in srgb, var(--label) 6%, transparent);
   --separator: color-mix(in srgb, var(--label) 13%, transparent);
 
-  /* ── Cores de sistema (valores iOS claro/escuro) ── */
   --red: light-dark(#ff3b30, #ff453a);
   --orange: light-dark(#ff9500, #ff9f0a);
   --yellow: light-dark(#ffcc00, #ffd60a);
@@ -69,17 +48,12 @@
   --purple: light-dark(#af52de, #bf5af2);
   --pink: light-dark(#ff2d55, #ff375f);
   --gray: #8e8e93;
-  /* Vermelho sólido para fundo com texto branco (badge de não-lidos): o vermelho de sistema dá só 3,5:1. */
   --red-solid: light-dark(#d70015, #d92d20);
 
-  /* ── Acento ──
-     `--accent-solid` é o fundo dos controles preenchidos (texto em `--accent-fg`, AA). Por padrão é o próprio
-     acento; um tema cujo acento não segura 4,5:1 com `--accent-fg` aprofunda só este token. */
   --accent-solid: var(--accent);
   --accent-hover: color-mix(in oklab, var(--accent-solid) 88%, var(--label));
   --accent-soft: color-mix(in srgb, var(--accent) 18%, transparent);
 
-  /* ── Vidro (camada de navegação: tab bar, sidebar, sheets, menus, toasts) ── */
   --glass-bg: color-mix(in srgb, var(--bg-raised) 74%, transparent);
   --glass-bg-strong: color-mix(in srgb, var(--bg-raised) 90%, transparent);
   --glass-edge: color-mix(in srgb, var(--label) 9%, transparent);
@@ -93,7 +67,6 @@
   --card-shadow: light-dark(0 0.5px 0 rgb(0 0 0 / 0.04), none), light-dark(0 1px 2px rgb(0 0 0 / 0.04), none);
   --scrim: light-dark(rgb(0 0 0 / 0.24), rgb(0 0 0 / 0.55));
 
-  /* ── Material do tema (fundo do shell: padrão, luz ambiente, sombra dos cartões temáticos) ── */
   --background: var(--bg);
   --theme-shadow: none;
   --theme-pattern: none;
@@ -102,7 +75,6 @@
   --theme-ambient: none;
   --ease-snappy: cubic-bezier(0.22, 1, 0.36, 1);
 
-  /* ── Molas (docs/design-system.md › Movimento; espelhadas em lib/motion.ts) ── */
   --spring-smooth: linear(0, 0.0198, 0.069, 0.1355, 0.2109, 0.2893, 0.3667, 0.4406, 0.5096, 0.5727, 0.6296, 0.6805, 0.7255, 0.765, 0.7995, 0.8294, 0.8552, 0.8774, 0.8964, 0.9126, 0.9265, 0.9382, 0.9481, 0.9566, 0.9636, 0.9696, 0.9746, 0.9788, 0.9824, 0.9853, 0.9878, 0.9899, 0.9916, 0.993, 0.9942, 0.9952, 0.996, 0.9967, 0.9973, 0.9978, 1);
   --spring-smooth-dur: 680ms;
   --spring-snappy: linear(0, 0.0186, 0.0661, 0.1326, 0.2099, 0.2924, 0.3755, 0.4561, 0.5322, 0.6024, 0.666, 0.7226, 0.7724, 0.8156, 0.8525, 0.8839, 0.9101, 0.9317, 0.9495, 0.9637, 0.9751, 0.984, 0.9909, 0.9961, 0.9999, 1.0025, 1.0043, 1.0055, 1.0061, 1.0063, 1.0062, 1.0059, 1.0055, 1.0051, 1.0046, 1.004, 1.0035, 1.003, 1.0026, 1.0022, 1);
@@ -116,7 +88,6 @@
   --spring-snappy-fast: var(--spring-snappy);
   --spring-snappy-fast-dur: 390ms;
 
-  /* Alturas do shell, para conteúdo, toasts e sheets não colidirem com a navegação. */
   --tabbar-h: 64px;
   --sidebar-w: 248px;
 }
@@ -157,7 +128,6 @@
   --color-sys-pink: var(--pink);
   --color-sys-gray: var(--gray);
 
-  /* Estilos de texto Apple (≈ iOS no toque, ajustados para Geist no desktop). */
   --text-large-title: 2rem;
   --text-large-title--line-height: 2.5rem;
   --text-large-title--letter-spacing: -0.024em;
@@ -197,7 +167,6 @@
   --text-caption2--line-height: 0.8125rem;
   --text-caption2--letter-spacing: 0.006em;
 
-  /* Raios concêntricos por tema (os nomes padrão do Tailwind continuam intactos). */
   --radius-control: var(--r-control);
   --radius-card: var(--r-card);
   --radius-sheet: var(--r-sheet);

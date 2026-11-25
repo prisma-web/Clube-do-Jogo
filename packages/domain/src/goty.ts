@@ -23,7 +23,6 @@ export type GotyReleaseEligibility =
 
 export interface GotyEventConfig {
   edition_year: number;
-  /** The club whose members take part (20261130080000): GOTY 2026 belongs to the legacy club. */
   club_id?: string | null;
   title: string;
   subtitle: string;
@@ -458,20 +457,11 @@ export function evaluate2026ReleaseEligibility(
   };
 }
 
-/** The catalog (CGDB) fields that decide whether a game counts as a release of `targetYear`. */
 export interface CatalogGotyEligibilityInput {
-  /** First full release of the edition (early access and later ports excluded). */
   releaseYear: number | null;
-  /** `details.gameType` of the catalog record, when known. */
   gameType?: 'main_game' | 'dlc' | 'expansion' | 'remake' | 'remaster' | 'edition' | 'bundle' | 'unknown' | null;
 }
 
-/**
- * Release eligibility from the club's catalog, the source of the Seu GOTY picker: the year is the
- * edition's first full release, so early access years and ports never count. DLC, alternative
- * editions and bundles are not games of the year; remakes, remasters and expansions are, with
- * their own label.
- */
 export function evaluateCatalogGotyEligibility(
   input: CatalogGotyEligibilityInput,
   targetYear = 2026,

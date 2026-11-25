@@ -6,7 +6,6 @@ import { createMediaS3Client, validMediaKey, type MediaS3Client } from "./media-
 
 let cached: { config: MediaConfig; client: MediaS3Client } | null | undefined;
 
-/** The media bucket, or null when MEDIA_* is not configured (pictures stay URL-based then). */
 export function serverMedia() {
   if (cached !== undefined) return cached;
   const config = mediaConfig();
@@ -19,7 +18,6 @@ export function publicMediaUrl(config: Pick<MediaConfig, "publicUrl">, key: stri
   return `${config.publicUrl}/${key}`;
 }
 
-/** Reads a request body up to `max` bytes; null when it is larger (without reading the rest). */
 export async function readBodyCapped(request: Request, max: number): Promise<Uint8Array | null> {
   const declared = Number(request.headers.get("content-length") || 0);
   if (declared > max) return null;
@@ -46,10 +44,6 @@ export async function readBodyCapped(request: Request, max: number): Promise<Uin
   return body;
 }
 
-/**
- * Checks an uploaded picture and stores it under `<folder>/<owner>/<sha256>.<ext>` (immutable,
- * never overwritten: the same bytes are the same key, so a repeated upload is a HEAD only).
- */
 export async function storePicture(
   folder: "avatars" | "clubs",
   owner: string,

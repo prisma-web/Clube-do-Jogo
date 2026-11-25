@@ -68,7 +68,6 @@ const isDecision = (value: unknown): value is Decision =>
 export const dataDirectory = () => localCatalogDirectory();
 
 let decisionCache: DecisionIndex | undefined;
-/** Sidecars are immutable (`wx`), so the sorted file list is the cache key. */
 export async function readDecisions(): Promise<DecisionIndex> {
   const reviewDir = join(dataDirectory(), "review");
   const names = (
@@ -112,7 +111,6 @@ export async function readDecisions(): Promise<DecisionIndex> {
           typeof execution.costUsd === "number" ? execution.costUsd : null,
       });
     } catch {
-      // A malformed sidecar is skipped here; review.mjs import/audit reports it.
     }
   }
   decisionCache = { signature, byGame, runs, files: names.length };
@@ -163,7 +161,6 @@ async function priorityIndexSize() {
   }
 }
 
-/** Optional pilot outputs: <pilot>/<label>/decisions.json and synopsis.json. */
 let pilotCache: { signature: string; value: PilotOutput[] } | undefined;
 export async function readPilots(): Promise<PilotOutput[]> {
   const root = resolve(
@@ -210,7 +207,6 @@ export async function readPilots(): Promise<PilotOutput[]> {
         if (isDecision(decision)) output.decisions.set(decision.gameId, decision);
       output.meta = { ...record(record(payload).execution) };
     } catch {
-      /* optional */
     }
     try {
       const payload = record(await readJson(join(root, label, "synopsis.json")));
@@ -225,7 +221,6 @@ export async function readPilots(): Promise<PilotOutput[]> {
           });
       }
     } catch {
-      /* optional */
     }
     try {
       output.meta = {
@@ -233,7 +228,6 @@ export async function readPilots(): Promise<PilotOutput[]> {
         ...record(await readJson(join(root, label, "summary.json"))),
       };
     } catch {
-      /* optional */
     }
     if (output.decisions.size || output.synopses.size) value.push(output);
   }
@@ -249,7 +243,6 @@ type Derived = {
   jobs: Map<string, string>;
 };
 let derivedCache: Derived | undefined;
-/** Rows are derived once per catalog snapshot + decision set + audit file. */
 export async function readStudio() {
   const [snapshot, decisions, audit] = await Promise.all([
     readLocalCatalog(),

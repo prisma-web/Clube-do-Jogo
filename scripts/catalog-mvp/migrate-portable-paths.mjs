@@ -1,11 +1,3 @@
-// One-time, idempotent migration: absolute paths from the machine that wrote the data
-// (…/.local/catalog-mvp/…) become data-dir-relative paths. Dry-run by default.
-//
-// Keeps every content hash consistent: decision digests stored in catalog provenance and
-// apply-state attempt keys are recomputed for the portable form of the same decisions, so
-// applied/attempted reviews stay recognised. Review fingerprints do not depend on evidence
-// paths and are verified unchanged. Verbatim model I/O (runs/*/raw-result.json, prompt.txt),
-// logs and backups (benchmarks/, platform-coverage-backups/) are left untouched.
 import { readFile, writeFile, rename, readdir, stat } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -20,7 +12,6 @@ const exists = (path) => stat(path).then(() => true, (error) => { if (error.code
 const list = async (path, pattern) => (await readdir(path).catch((e) => { if (e.code === "ENOENT") return []; throw e; }))
   .filter((name) => pattern.test(name)).sort();
 
-/** Replaces whole-string legacy absolute paths anywhere in a JSON value; counts replacements. */
 export function portableJson(value, counter = { paths: 0 }) {
   if (typeof value === "string") {
     const rel = legacyRelative(value);
@@ -33,7 +24,6 @@ export function portableJson(value, counter = { paths: 0 }) {
   return value;
 }
 
-/** Old→new maps for decision digests and apply keys of every decision known on disk. */
 export function hashMaps(decisions) {
   const digests = new Map(), keys = new Map();
   for (const decision of decisions) {
@@ -45,7 +35,6 @@ export function hashMaps(decisions) {
   return { digests, keys };
 }
 
-/** Rewrites llmRefinement evidence and digests in place; returns counts. */
 export function migrateCatalog(catalog, digests) {
   const counter = { paths: 0 }, stats = { digests: 0 };
   const fix = (entry) => {
@@ -71,7 +60,6 @@ export function migrateApplyState(state, keys) {
   for (const [key, attempt] of Object.entries(state.attempts || {})) {
     const next = keys.get(key) || key;
     if (next !== key) renamed++;
-    // Never let a migrated legacy entry overwrite a newer attempt recorded under the portable key.
     if (!(next in attempts) || next === key) attempts[next] = portableJson(attempt, counter);
   }
   return { state: { ...portableJson(state, counter), attempts }, renamed, paths: counter.paths };
@@ -93,7 +81,6 @@ export async function main(args = process.argv.slice(2)) {
   for (const lock of LOCKS) if (await exists(join(dir, lock))) throw new Error(`executor_lock_present:${lock}`);
   const readJson = async (path) => { const text = await readFile(path, "utf8"); return { text, value: JSON.parse(text) }; };
 
-  // 1. Collect every decision in its current (possibly legacy) form before rewriting anything.
   const sidecars = (await list(reviewDir, /^decisions-.*\.json$/)).map((name) => join(reviewDir, name));
   const applyInputs = (await list(reviewDir, /^apply-input-.*\.json$/)).map((name) => join(reviewDir, name));
   const runDirs = (await list(join(reviewDir, "runs"), /^\d+-/)).map((name) => join(reviewDir, "runs", name));
@@ -107,8 +94,6 @@ export async function main(args = process.argv.slice(2)) {
   const report = { dir, dryRun: !values.execute, decisionsScanned: decisions.length, digestMappings: digests.size,
     keyMappings: keys.size, files: [] };
 
-  // 2. Catalog first (digests), then apply-state (keys), then plain path rewrites. A crash between
-  // steps is safe: re-running recomputes the maps from the still-legacy sidecars.
   const catalogPath = join(dir, "catalog.json");
   if (await exists(catalogPath)) {
     const { text, value: catalog } = await readJson(catalogPath);

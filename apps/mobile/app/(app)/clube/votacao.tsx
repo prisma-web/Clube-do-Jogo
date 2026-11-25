@@ -66,7 +66,6 @@ function AnimatedPoints({ value, style, unitStyle }: { value: number; style: obj
   );
 }
 
-/** Club screen: without an active club there is no cycle to show (personal tabs still work). */
 export default function RankingScreen() {
   const { clubId, isDemo } = useApp();
   if (!clubId && !isDemo) {
@@ -346,7 +345,6 @@ function RankingContent() {
         }
       />
 
-      {/* Fora da lista: quem vota num jogo lá embaixo não vê um erro preso ao cabeçalho. */}
       {actionError ? (
         <Pressable
           onPress={() => { vote.reset(); backlog.reset(); }}
@@ -423,7 +421,6 @@ function RankingContent() {
 
 
       {clubGameAdmin.sheet}
-      {/* The quick voting deck opens only here, never over the club page. */}
       <VotingDeckGate key={`voting-deck-${userId ?? 'anonymous'}:${clubId ?? 'none'}`} />
     </Screen>
   );

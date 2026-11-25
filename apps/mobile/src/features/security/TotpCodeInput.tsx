@@ -3,11 +3,6 @@ import { Platform, TextInput } from 'react-native';
 import { normalizeTotpCode } from '@clube-do-jogo/data';
 import { radii, spacing, themedStyles, useThemeColors } from '@/theme';
 
-/**
- * Six-digit authenticator code. Pasted text keeps only its digits ("123 456" → "123456"), and the
- * system offers the code from an authenticator or password manager: `oneTimeCode` on iOS, the
- * authenticator-app hint on Android.
- */
 export const TotpCodeInput = forwardRef<TextInput, {
   value: string;
   onChange(code: string): void;

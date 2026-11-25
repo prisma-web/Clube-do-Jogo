@@ -1,5 +1,3 @@
--- Additive correction for installations that already created 007 before
--- player modes were separated from structural game modes.
 DO $$
 BEGIN
   ALTER TABLE game_classifications

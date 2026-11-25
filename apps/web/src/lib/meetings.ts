@@ -26,7 +26,6 @@ export type {
 
 type LabelledMeeting = ClubMeeting & { label: string };
 
-/** Cache keys (per club, through `useStaleQuery`). The overview always includes the history. */
 export const MEETINGS_KEY = "meetings";
 export const meetingKey = (id: string) => `meeting:${id}`;
 
@@ -44,7 +43,6 @@ export function fetchMeetings(supabase: DataSupabaseClient, clubId: string) {
   ).then((items) => items || []);
 }
 
-/** Null when the meeting does not exist or the person cannot read it. */
 export function fetchMeeting(supabase: DataSupabaseClient, meetingId: string) {
   return callRpc<ClubMeetingDetail | null>(
     supabase,
@@ -54,7 +52,6 @@ export function fetchMeeting(supabase: DataSupabaseClient, meetingId: string) {
   );
 }
 
-/** The meetings of the overview, split the way the list shows them. */
 export function splitMeetings(meetings: readonly ClubMeetingSummary[]) {
   const upcoming = meetings
     .filter((meeting) => meeting.status === "scheduled")
@@ -68,10 +65,8 @@ export function splitMeetings(meetings: readonly ClubMeetingSummary[]) {
   return { upcoming, planning, past };
 }
 
-/** The meeting the hub highlights: the next scheduled one that has not ended, else one being planned. */
 export function nextMeeting(meetings: readonly ClubMeetingSummary[], now = Date.now()) {
   const { upcoming, planning } = splitMeetings(meetings);
-  // A meeting that started up to 6 hours ago still counts as "now" for the people on their way.
   return (
     upcoming.find((meeting) => Date.parse(meeting.starts_at || "") > now - 6 * 3600_000) ||
     planning.find((meeting) => meeting.status === "planning") ||
@@ -229,8 +224,6 @@ export function setRsvp(
   );
 }
 
-// ───── Optimistic edits of the cached payloads ─────
-
 type Counts = { going: number; maybe: number; not_going: number };
 
 function moveCount<T extends Counts>(counts: T, from: RsvpStatus | null, to: RsvpStatus | null): T {
@@ -240,7 +233,6 @@ function moveCount<T extends Counts>(counts: T, from: RsvpStatus | null, to: Rsv
   return next;
 }
 
-/** The overview with this person's answer to one meeting changed. */
 export function withSummaryRsvp(
   meetings: readonly ClubMeetingSummary[],
   meetingId: string,
@@ -253,7 +245,6 @@ export function withSummaryRsvp(
   );
 }
 
-/** The detail with this person's answer changed (list, counts and "my answer"). */
 export function withDetailRsvp(
   detail: ClubMeetingDetail,
   userId: string,
@@ -273,7 +264,6 @@ export function withDetailRsvp(
   };
 }
 
-/** The detail with this person's "posso" on one suggestion changed. */
 export function withOptionVote(
   detail: ClubMeetingDetail,
   optionId: string,

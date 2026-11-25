@@ -16,11 +16,6 @@ import { personal, useDiary } from "./scope";
 import { LikedMark, Stars } from "./stars";
 import { useDiaryActions } from "./use-diary-actions";
 
-/**
- * The entry sheet as URL state (`?modal=registro&item=<entry id>`), so Back from "Ver o jogo"
- * reopens it. The entry is looked up in `entries` (the cached diary); once they are loaded, an id
- * that is not there (deleted, or on a page not loaded since a reload) closes the sheet quietly.
- */
 export function useLogDetailUrl(entries: readonly DiaryEntry[] | undefined) {
   const dialog = useUrlDialog("registro");
   const id = dialog.open ? dialog.getParam("item") : null;
@@ -32,36 +27,26 @@ export function useLogDetailUrl(entries: readonly DiaryEntry[] | undefined) {
   return { entry, show: (next: DiaryEntry) => dialog.show({ item: next.id }), close: dialog.close };
 }
 
-/**
- * One diary entry in full: the session's date, rating, ♥, status, platform and review. Your own entry
- * can be edited or deleted (the toast offers "Desfazer"); someone else's review marked as spoiler
- * stays masked until you ask.
- */
 export const LogDetailSheet = personal(function LogDetailSheet({
   entry,
   onClose,
   author,
 }: {
-  /** The entry to show; `null` closes the sheet. */
   entry: DiaryEntry | null;
   onClose: () => void;
-  /** Name of the author, for someone else's entry. */
   author?: string | null;
 }) {
   const { userId } = useDiary();
   const actions = useDiaryActions();
   const { dismiss } = useToast();
   const [editing, setEditing] = useState<DiaryEntry | null>(null);
-  // A toast still on screen (e.g. "Registrado · Desfazer") would sit over this sheet's actions on the phone.
   const openId = entry?.id;
   useEffect(() => {
     if (openId) dismiss();
   }, [dismiss, openId]);
-  // Keeps the last entry on screen while the sheet animates out.
   const [last, setLast] = useState(entry);
   if (entry && entry !== last) setLast(entry);
   const shown = entry || last;
-  // In "Ver como os outros veem" your own entry reads as a visitor's: no edit, spoilers masked.
   const own = !useProfileAudience() && shown?.user_id === userId;
 
   return (

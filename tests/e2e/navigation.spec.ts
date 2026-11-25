@@ -8,10 +8,6 @@ import {
   NAVIGATION,
 } from "./support";
 
-// Chrome hands the platform "Back" (Android's button, Esc on desktop) to the newest CloseWatcher, which is how
-// the app closes the top layer before navigating (hooks/use-back-dismiss.ts). Esc is that request here;
-// URL dialogs (`?modal=`) also live in the history, so the browser's own Back and Forward close and reopen them.
-
 test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
 });
@@ -27,7 +23,6 @@ test("Back closes the top layer (sheet, menu, hold menu) before navigating; URL 
   await openGame(page, portal);
   const gameUrl = page.url();
 
-  // A sheet: Back closes it and stays on the page.
   await page.getByRole("button", { name: "Registrar", exact: true }).click();
   const sheet = page.getByRole("dialog", { name: "Registrar" });
   await expect(sheet).toBeVisible();
@@ -35,7 +30,6 @@ test("Back closes the top layer (sheet, menu, hold menu) before navigating; URL 
   await expect(sheet).toBeHidden();
   expect(page.url()).toBe(gameUrl);
 
-  // A menu.
   await page.getByRole("button", { name: "Definir status do jogo" }).click();
   const menu = page.getByRole("menu", { name: "Definir status do jogo" });
   await expect(menu).toBeVisible();
@@ -43,8 +37,6 @@ test("Back closes the top layer (sheet, menu, hold menu) before navigating; URL 
   await expect(menu).toBeHidden();
   expect(page.url()).toBe(gameUrl);
 
-  // A URL dialog (the cover viewer, `?modal=gallery`): Back closes it, Forward reopens it, and coming back
-  // to its page from elsewhere finds it open.
   await page.getByRole("button", { name: "Ampliar capa" }).click();
   await expect(page).toHaveURL(/[?&]modal=gallery/, NAVIGATION);
   const viewer = page
@@ -65,11 +57,9 @@ test("Back closes the top layer (sheet, menu, hold menu) before navigating; URL 
   await page.keyboard.press("Escape");
   await expect(viewer).toBeHidden();
   await expect(page).not.toHaveURL(/modal=/, NAVIGATION);
-  // Closing consumed the dialog's history step: Back now leaves the game page.
   await page.goBack();
   await expect(page).toHaveURL(/\/jogos$/, NAVIGATION);
 
-  // A hold menu (right-click stands in for the long press) on an Explorar card.
   await settle(page);
   await page.getByRole("searchbox", { name: "Buscar jogos" }).fill("Portal");
   const card = page

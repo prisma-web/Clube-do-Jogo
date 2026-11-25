@@ -1,7 +1,4 @@
 BEGIN;
--- Titles are display labels, not identities: original games and remakes can share one.
--- Preserve every game UUID, row and referencing backlog/vote/progress record.
--- Production execution requires the normal reviewed migration/backup procedure.
 CREATE INDEX IF NOT EXISTS games_title_lookup_idx ON public.games(title);
 DO $$
 DECLARE title_column smallint; title_constraint record;

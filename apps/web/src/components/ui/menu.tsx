@@ -6,10 +6,6 @@ import Link from "@/components/app-link";
 import { useBackDismiss } from "@/hooks/use-back-dismiss";
 import { cn } from "@/lib/utils";
 
-/**
- * Open state of a Radix root, controlled or not, that also closes on the phone's Back (and Esc): every menu built
- * from these closes with Back instead of navigating (hooks/use-back-dismiss.ts).
- */
 export function useDismissableOpen(props: {
   open?: boolean;
   defaultOpen?: boolean;
@@ -30,11 +26,6 @@ export function Menu(props: React.ComponentProps<typeof DropdownMenu.Root>) {
 }
 export const MenuTrigger = DropdownMenu.Trigger;
 
-/**
- * Menu de contexto (vidro, itens de 44 pt). Cresce a partir do botão que o abriu e some mais rápido. Fica sempre
- * inteiro na tela: vira de lado, anda para dentro e, se ainda não couber (celular pequeno, botão no meio da tela),
- * a altura para no espaço disponível e o menu rola por dentro.
- */
 export function MenuContent({
   className,
   children,
@@ -63,7 +54,6 @@ export function MenuContent({
 const itemClass =
   "flex min-h-11 cursor-pointer select-none items-center gap-3 rounded-control px-3 text-body outline-none data-[disabled]:cursor-default data-[disabled]:text-label-3 data-[highlighted]:bg-fill-3 [&_svg]:size-[1.15em] [&_svg]:shrink-0";
 
-/** Item de menu. Com `href` é um link (navegação); senão, uma ação (`onSelect`). */
 export function MenuItem({
   className,
   destructive,

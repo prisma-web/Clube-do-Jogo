@@ -1,6 +1,4 @@
-/* Deluxe — edição de colecionador: preto, ouro metálico e serifa gravada. */
 :root[data-theme='deluxe'] {
-  /* Sementes semânticas (tokens.css deriva o resto). */
   --bg: #070807;
   --bg-2: #10120f;
   --bg-3: #1a1c17;
@@ -14,15 +12,11 @@
   --r-control: 8px;
   --r-card: 14px;
   --r-sheet: 18px;
-  /* Edição de colecionador: placas com canto discreto, nunca cápsulas. */
   --r-button: 8px;
 }
 
-/* Efeitos do tema: variáveis de material (padrão, luz ambiente, sombra) e os acabamentos próprios dele. */
 :root[data-theme='deluxe'] {
   --theme-shadow: 0 18px 46px rgb(0 0 0 / 42%);
-  /* Treliça art déco contínua: as diagonais atravessam o ladrilho e se encontram em losangos com estrela de
-     quatro pontas, então o padrão é uma malha só (sem marcas soltas). O ladrilho é usado no tamanho nativo. */
   --theme-pattern: url('/patterns/deluxe-lattice.svg');
   --theme-pattern-size: 120px 120px;
   --theme-pattern-opacity: 1;
@@ -42,7 +36,6 @@
   box-shadow: none;
 }
 :root[data-theme='deluxe'] .game-list-card { background: #11130f !important; }
-/* Filete de ouro no topo do cartão, como a etiqueta de uma caixa de colecionador. */
 :root[data-theme='deluxe'] .game-list-card::before {
   position: absolute;
   top: -1px;
@@ -60,7 +53,6 @@
   box-shadow: 0 16px 35px rgb(0 0 0 / 38%) !important;
 }
 
-/* Herói do ciclo: estojo de colecionador — filete de ouro por dentro, selo de ouro maciço, capa emoldurada. */
 :root[data-theme='deluxe'] .cycle-hero { box-shadow: 0 22px 60px rgb(0 0 0 / 55%), 0 0 0 1px rgb(211 181 99 / 22%); }
 :root[data-theme='deluxe'] .cycle-hero::after {
   position: absolute;
@@ -85,7 +77,6 @@
 }
 :root[data-theme='deluxe'] .cycle-hero-title { font-weight: 700; letter-spacing: 0.005em; }
 
-/* Navegação: a aba ativa ganha um filete de ouro na base, como a etiqueta do estojo. */
 :root[data-theme='deluxe'] .shell-tabbar span.pointer-events-none.absolute {
   background: rgb(201 162 74 / 12%);
   box-shadow: inset 0 -2px 0 #c9a24a;

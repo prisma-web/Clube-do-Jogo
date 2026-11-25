@@ -42,7 +42,6 @@ export function ProductUpdateDialog({ update }: { update: ProductUpdate }) {
   const storageKey = productUpdateStorageKey(update.id);
   const step = update.steps[stepIndex];
   const finalStep = stepIndex === update.steps.length - 1;
-  // Text-first steps (no screenshot) make a narrower dialog on the desktop.
   const withImages = update.steps.some(item => item.image);
 
   const showUpdate = useCallback(() => {
@@ -77,8 +76,6 @@ export function ProductUpdateDialog({ update }: { update: ProductUpdate }) {
     });
   }, [open, update.steps]);
 
-  // Closing the dialog in any way (X, Esc, overlay, last step) counts as seen; Settings ›
-  // "Ver novamente" still reopens it through the event.
   const changeOpen = useCallback((next: boolean) => {
     if (!next) rememberSeen(storageKey);
     setOpen(next);

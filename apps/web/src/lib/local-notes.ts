@@ -27,7 +27,6 @@ export interface NoteSyncMetadata {
   attemptedAt?: string;
   confirmedAt?: string;
   lastError?: string;
-  /** Fingerprint the server rejected permanently (payload limits); not retried until the note changes. */
   rejectedHash?: string;
   conflict?: {
     kind: NoteConflictKind;
@@ -111,7 +110,6 @@ export async function loadNotes(
   }
 }
 
-/** Every note of the user on this device, except copies whose deletion the user already accepted. */
 export async function exportLocalNotes(userId: string): Promise<LocalNote[]> {
   const database = await openDatabase();
   return new Promise((resolve, reject) => {
@@ -188,7 +186,6 @@ export async function deleteNote(id: string): Promise<void> {
   }
 }
 
-/** Removes a note of this user and its sync metadata in one transaction. */
 export async function forgetLocalNote(
   userId: string,
   noteId: string,
@@ -212,10 +209,6 @@ export async function forgetLocalNote(
   }
 }
 
-/**
- * Deletes the user's notes (and their metadata) for which `shouldRemove` returns true and reports
- * the metadata of the notes that stayed, in a single transaction.
- */
 export async function pruneLocalNotes(
   userId: string,
   shouldRemove: (note: LocalNote, metadata?: NoteSyncMetadata) => boolean,

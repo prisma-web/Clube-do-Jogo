@@ -1,17 +1,5 @@
 'use client';
 
-/**
- * Full-screen image viewer (game gallery, mugshots, note images), the way photo apps do it:
- * - opens from the tapped thumbnail and returns to it (or fades, when the thumbnail is off screen);
- * - swipe sideways between images, following the finger, with momentum and resistance at the ends;
- * - pinch, double-tap, mouse wheel / trackpad pinch and double-click zoom where you point; drag pans when zoomed,
- *   with inertia;
- * - swipe down to dismiss (the backdrop fades with the distance); a tap outside the image closes; a tap on the
- *   image hides or shows the controls;
- * - arrows, +/−/0 and Esc on a keyboard; the phone's Back closes it (hooks/use-back-dismiss.ts).
- * Moving between images replaces the URL entry (`setParam`), so Back closes the viewer instead of replaying images.
- * Reduced motion: fades only, no flight or slide animation.
- */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import * as Dialog from '@radix-ui/react-dialog';
@@ -30,10 +18,8 @@ type Props = {
   onActiveIndexChange: (index: number) => void;
 };
 
-/** Space between slides while swiping. */
 const GAP = 24;
 const MAX_ZOOM = 4;
-/** Margin around the image from 640 px up (room for the arrows and the thumbnail strip). */
 const FRAME_MARGIN = 72;
 const DOUBLE_TAP_ZOOM = 2.5;
 const DOUBLE_TAP_MS = 280;
@@ -41,8 +27,6 @@ const fly = { type: 'spring', visualDuration: 0.34, bounce: 0.08 } as const;
 const settle = { type: 'spring', visualDuration: 0.3, bounce: 0 } as const;
 
 export function ImageViewer(props: Props) {
-  // Stays mounted after `open` turns false, while the image flies back to its thumbnail. Each opening is a new
-  // session (a tap during the closing flight starts a fresh viewer instead of reviving the closing one).
   const [session, setSession] = useState<number | null>(props.open ? 1 : null);
   const [wasOpen, setWasOpen] = useState(props.open);
   if (props.open !== wasOpen) {
@@ -64,7 +48,6 @@ function Viewer({ title, images, open, onOpenChange, activeIndex, onActiveIndexC
   const [size, setSize] = useState({ w: 0, h: 0, pad: 0 });
   const reduced = useMemo(() => prefersReducedMotion(), []);
 
-  // The stage is a state, not only a ref: Radix mounts the portal after the first commit.
   const stageRef = useRef<HTMLDivElement | null>(null);
   const [stage, setStage] = useState<HTMLDivElement | null>(null);
   const attachStage = useCallback((node: HTMLDivElement | null) => {
@@ -74,11 +57,8 @@ function Viewer({ title, images, open, onOpenChange, activeIndex, onActiveIndexC
   const contentRef = useRef<HTMLDivElement>(null);
   const activeImage = useRef<HTMLImageElement | null>(null);
   const sizeRef = useRef(size);
-  /** The current index for handlers, set together with the state. */
   const indexRef = useRef(index);
 
-  // Motion: the slide track (swipe), the drag-to-dismiss offset, zoom and pan of the shown image, and `flight`
-  // (0 = at the thumbnail, 1 = full screen) for opening and closing.
   const trackX = useMotionValue(0);
   const dragY = useMotionValue(0);
   const zoom = useMotionValue(1);
@@ -105,11 +85,9 @@ function Viewer({ title, images, open, onOpenChange, activeIndex, onActiveIndexC
     return `inset(${g.clipY * t}px ${g.clipX * t}px round ${(g.radius / g.scale) * t}px)`;
   });
 
-  // ── Size ──
   useLayoutEffect(() => {
     if (!stage) return;
     const measure = () => {
-      // Phones: edge to edge, the controls float over the image. Wider: a margin keeps it clear of them.
       const next = { w: stage.clientWidth, h: stage.clientHeight, pad: stage.clientWidth >= 640 ? FRAME_MARGIN : 0 };
       sizeRef.current = next;
       setSize(next);
@@ -125,7 +103,6 @@ function Viewer({ title, images, open, onOpenChange, activeIndex, onActiveIndexC
     return () => observer.disconnect();
   }, [panX, panY, stage, zoom]);
 
-  // ── Open and close ──
   const closing = !open;
   const exiting = useRef(false);
   const opened = useRef(false);
@@ -135,7 +112,6 @@ function Viewer({ title, images, open, onOpenChange, activeIndex, onActiveIndexC
     from.current = reduced ? { ...AT_REST, fade: true } : geometryFor(images[indexRef.current], sizeRef.current);
     flight.set(0);
     animate(flight, 1, reduced ? { duration: 0.16 } : fly);
-    // Opening only: the viewer mounts once per open.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stage]);
   useEffect(() => {
@@ -143,7 +119,6 @@ function Viewer({ title, images, open, onOpenChange, activeIndex, onActiveIndexC
     exiting.current = true;
     revealThumbnail(images[indexRef.current]);
     const target = reduced ? { ...AT_REST, fade: true } : geometryFor(images[indexRef.current], sizeRef.current, zoom.get() > 1.01);
-    // Start the return from where the image is now (a drag down already moved it).
     from.current = target;
     trackX.stop();
     animate(trackX, 0, settle);
@@ -159,7 +134,6 @@ function Viewer({ title, images, open, onOpenChange, activeIndex, onActiveIndexC
   }, [onOpenChange]);
   useBackDismiss(open, requestClose);
 
-  // ── Index ──
   const resetZoom = useCallback((animated: boolean) => {
     if (animated && !reduced) {
       animate(zoom, 1, settle);
@@ -172,11 +146,9 @@ function Viewer({ title, images, open, onOpenChange, activeIndex, onActiveIndexC
     }
   }, [panX, panY, reduced, zoom]);
 
-  // Follow the URL when it changes from outside (Back to an entry with another image, a deep link).
   const reported = useRef(index);
   useEffect(() => {
     const next = clampIndex(activeIndex);
-    // Closing drops `image` from the URL: the closing flight keeps the image it had.
     if (!open) return;
     if (next !== reported.current) {
       reported.current = next;
@@ -188,7 +160,6 @@ function Viewer({ title, images, open, onOpenChange, activeIndex, onActiveIndexC
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeIndex, open]);
 
-  /** Shows image `index + direction` now, keeping what is on screen in place (the track shifts by one slide). */
   const commit = useCallback((direction: number) => {
     const next = clampIndex(indexRef.current + direction);
     if (next === indexRef.current) return;
@@ -203,7 +174,6 @@ function Viewer({ title, images, open, onOpenChange, activeIndex, onActiveIndexC
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [onActiveIndexChange, panX, panY, trackX, zoom, last]);
 
-  /** Moves to the next/previous image: it becomes current at once (counter, URL) and slides into place. */
   const go = useCallback((direction: number, velocity = 0) => {
     const next = indexRef.current + direction;
     if (next >= 0 && next <= last) commit(direction);
@@ -211,7 +181,6 @@ function Viewer({ title, images, open, onOpenChange, activeIndex, onActiveIndexC
     else animate(trackX, 0, { ...settle, velocity });
   }, [commit, last, reduced, trackX]);
 
-  // Neighbours further away load ahead (the adjacent ones are rendered).
   useEffect(() => {
     for (const offset of [-2, 2]) {
       const url = images[index + offset];
@@ -219,7 +188,6 @@ function Viewer({ title, images, open, onOpenChange, activeIndex, onActiveIndexC
     }
   }, [images, index]);
 
-  // ── Zoom helpers (points are relative to the stage centre) ──
   const bounds = useCallback((scale: number) => {
     const image = activeImage.current;
     const { w, h } = sizeRef.current;
@@ -230,7 +198,6 @@ function Viewer({ title, images, open, onOpenChange, activeIndex, onActiveIndexC
     const rect = stageRef.current!.getBoundingClientRect();
     return { x: clientX - rect.left - rect.width / 2, y: clientY - rect.top - rect.height / 2 };
   }, []);
-  /** Zoom to `scale` keeping the image point under `point` where it is. */
   const zoomAt = useCallback((scale: number, point: { x: number; y: number }, animated: boolean) => {
     const current = zoom.get();
     const target = Math.max(1, Math.min(MAX_ZOOM, scale));
@@ -248,7 +215,6 @@ function Viewer({ title, images, open, onOpenChange, activeIndex, onActiveIndexC
       panY.set(y);
     }
   }, [bounds, panX, panY, reduced, zoom]);
-  /** After a pinch or pan: back inside the zoom range and the image edges. */
   const settleZoom = useCallback((velocity = { x: 0, y: 0 }) => {
     const scale = zoom.get();
     if (scale < 1.02) {
@@ -267,7 +233,6 @@ function Viewer({ title, images, open, onOpenChange, activeIndex, onActiveIndexC
     axis(panY, limit.y, velocity.y * 1000);
   }, [bounds, panX, panY, reduced, resetZoom, zoom]);
 
-  // ── Gestures ──
   const gesture = useRef({
     pointers: new Map<number, { x: number; y: number }>(),
     mode: 'idle' as 'idle' | 'pending' | 'swipe' | 'dismiss' | 'pan' | 'pinch',
@@ -299,7 +264,6 @@ function Viewer({ title, images, open, onOpenChange, activeIndex, onActiveIndexC
       g.moved = false;
       beginSingle(event.clientX, event.clientY);
     } else if (g.pointers.size === 2) {
-      // A second finger: pinch, and whatever the first one started springs back.
       if (trackX.get()) animate(trackX, 0, settle);
       if (dragY.get()) animate(dragY, 0, settle);
       const [a, b] = Array.from(g.pointers.values());
@@ -323,7 +287,6 @@ function Viewer({ title, images, open, onOpenChange, activeIndex, onActiveIndexC
       const [a, b] = Array.from(g.pointers.values());
       const point = toStage((a.x + b.x) / 2, (a.y + b.y) / 2);
       let scale = g.pinch.zoom * (Math.hypot(b.x - a.x, b.y - a.y) / g.pinch.distance);
-      // Past the limits the pinch still gives a little, then springs back on release.
       if (scale < 1) scale = 1 - (1 - scale) * 0.4;
       if (scale > MAX_ZOOM) scale = MAX_ZOOM + (scale - MAX_ZOOM) * 0.3;
       const ratio = scale / g.pinch.zoom;
@@ -370,7 +333,6 @@ function Viewer({ title, images, open, onOpenChange, activeIndex, onActiveIndexC
     g.pointers.delete(event.pointerId);
     if (g.mode === 'pinch') {
       if (g.pointers.size === 1) {
-        // One finger stays: it pans from here.
         const [rest] = Array.from(g.pointers.values());
         g.mode = 'pan';
         beginSingle(rest.x, rest.y);
@@ -385,7 +347,6 @@ function Viewer({ title, images, open, onOpenChange, activeIndex, onActiveIndexC
     g.mode = 'idle';
     const speed = velocity();
     const { w } = sizeRef.current;
-    // A slide still settling when this touch began finishes its way.
     if (mode !== 'swipe' && trackX.get()) animate(trackX, 0, settle);
     if (mode === 'pending') handleTap(event);
     else if (mode === 'pan') settleZoom(speed);
@@ -423,7 +384,6 @@ function Viewer({ title, images, open, onOpenChange, activeIndex, onActiveIndexC
       else zoomAt(DOUBLE_TAP_ZOOM, toStage(point.x, point.y), true);
       return;
     }
-    // A click outside the image closes at once with a mouse; on touch it waits to rule out a double tap.
     if (event.pointerType === 'mouse' && !onImage) {
       requestClose();
       return;
@@ -438,8 +398,6 @@ function Viewer({ title, images, open, onOpenChange, activeIndex, onActiveIndexC
   }
   useEffect(() => () => window.clearTimeout(gesture.current.tapTimer), []);
 
-  // Wheel and trackpad: zoom where the pointer is (a trackpad pinch arrives as a wheel with ctrlKey); a sideways
-  // two-finger swipe moves between images when not zoomed.
   const wheelSwipe = useRef({ sum: 0, lockedUntil: 0 });
   useEffect(() => {
     if (!stage) return;
@@ -468,7 +426,6 @@ function Viewer({ title, images, open, onOpenChange, activeIndex, onActiveIndexC
     return () => stage.removeEventListener('wheel', onWheel);
   }, [go, stage, toStage, zoom, zoomAt]);
 
-  // Keyboard: arrows move, + − 0 zoom (Esc is Radix's).
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.altKey || event.metaKey || event.ctrlKey) return;
@@ -522,7 +479,6 @@ function Viewer({ title, images, open, onOpenChange, activeIndex, onActiveIndexC
                   <div key={i} className="absolute inset-0 flex items-center justify-center" style={{ transform: `translateX(${(i - index) * step}px)`, padding: size.pad }} aria-hidden={!active}>
                     {active ? (
                       <motion.div className="relative flex size-full items-center justify-center" style={{ x: slideX, y: slideY, scale: slideScale, opacity: slideOpacity }}>
-                        {/* Behind the image: seen only while it loads (after a beat, so cached images never flash it). */}
                         <span aria-hidden className="absolute left-1/2 top-1/2 -z-10 size-8 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white/25 border-t-white/80 [animation:spin_0.9s_linear_infinite,ui-fade-in_0.2s_0.4s_both]" />
                         <motion.img
                           ref={activeImage}
@@ -598,7 +554,6 @@ function clamp(value: number, max: number) {
   return Math.max(-max, Math.min(max, value));
 }
 
-/** Past an edge the image follows the finger at a third of the distance. */
 function rubber(value: number, max: number) {
   if (value > max) return max + (value - max) * 0.33;
   if (value < -max) return -max + (value + max) * 0.33;
@@ -611,7 +566,6 @@ function isOnImage(image: HTMLImageElement | null, point: { x: number; y: number
   return point.x >= rect.left && point.x <= rect.right && point.y >= rect.top && point.y <= rect.bottom;
 }
 
-/** The thumbnail on the page that shows `url` (inside a button, mostly visible), for the open/close flight. */
 function findThumbnail(url: string): HTMLImageElement | null {
   let best: { image: HTMLImageElement; score: number } | null = null;
   for (const image of Array.from(document.images)) {
@@ -626,7 +580,6 @@ function findThumbnail(url: string): HTMLImageElement | null {
   return best?.image ?? null;
 }
 
-/** Share of `rect` not clipped by the viewport or by scrolling ancestors (a carousel). */
 function visibleArea(element: Element, rect: DOMRect) {
   let left = Math.max(rect.left, 0);
   let top = Math.max(rect.top, 0);
@@ -645,7 +598,6 @@ function visibleArea(element: Element, rect: DOMRect) {
   return area / Math.max(1, rect.width * rect.height);
 }
 
-/** Before closing on another image than the one opened: scroll its thumbnail into view inside its carousel. */
 function revealThumbnail(url: string) {
   const image = Array.from(document.images).find(item => !item.closest('[data-image-viewer]') && item.getAttribute('src') === url && item.closest('button'));
   if (!image) return;
@@ -659,10 +611,6 @@ function revealThumbnail(url: string) {
   }
 }
 
-/**
- * Where the shown image starts (opening) or ends (closing): over its thumbnail, cropped like it (cover), with its
- * corners. Without a visible thumbnail it fades and shrinks a little in place.
- */
 function geometryFor(url: string, stage: { w: number; h: number; pad: number }, zoomed = false): Geometry {
   const fallback: Geometry = { ...AT_REST, scale: 0.92, fade: true };
   const thumb = zoomed ? null : findThumbnail(url);

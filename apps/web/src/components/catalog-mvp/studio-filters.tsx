@@ -11,7 +11,6 @@ export type FilterField = {
   options: readonly Option[];
 };
 
-/** Plain GET form; selects submit immediately so filtering stays one click. */
 export function StudioFilters({
   query,
   fields,
@@ -20,7 +19,6 @@ export function StudioFilters({
   fields: FilterField[];
 }) {
   const router = useRouter();
-  // Same GET semantics as the plain form, without empty parameters in the URL.
   const submit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const query = new URLSearchParams();

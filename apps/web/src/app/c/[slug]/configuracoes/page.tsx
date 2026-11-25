@@ -34,15 +34,11 @@ export default function ClubSettings() {
   const { isDemo, showError } = useApp();
   const toast = useToast();
   const [form, setForm] = useState<Settings>(DEFAULTS);
-  // What the server holds; until it is known the controls stay disabled, so defaults are never saved
-  // over the club's real settings.
   const [saved, setSaved] = useState<Settings | null>(isDemo ? DEFAULTS : null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [owned, setOwned] = useState<string[]>(["original"]);
   const [activeTheme, setActiveTheme] = useState("original");
-  // Settings are loaded once per club; an edit in progress is never overwritten by a
-  // background reload (tab focus, membership changes).
   const dirty = useRef(false);
   const clubId = club?.id;
 

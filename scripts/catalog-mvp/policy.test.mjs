@@ -346,7 +346,6 @@ test("imprecise publication ranges schedule refresh without inventing dates", ()
         now,
       ),
     );
-  // Marvel 1943's cached value is year-only, not a January release.
   assert.equal(check("+2026-00-00T00:00:00Z", 9), now + 7 * day);
   assert.equal(check("+2026-01-01T00:00:00Z", 9), now + 7 * day);
   assert.equal(check("+2027-00-00T00:00:00Z", 9), now + 3 * day);

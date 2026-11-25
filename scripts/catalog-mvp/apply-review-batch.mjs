@@ -1,4 +1,3 @@
-// Serial post-rollout application. Defaults to a read-only selection report.
 import { readFile, writeFile, mkdir, readdir, stat, statfs, open, unlink, rename } from "node:fs/promises";
 import { resolve, join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -10,13 +9,10 @@ import { readCohort, inCohort } from "./cohort.mjs";
 import { portableDecision, toStoredPath } from "./paths.mjs";
 
 const rawApplicationKey = (decision) => createHash("sha256").update(JSON.stringify(decision)).digest("hex");
-/** Machine-independent key: legacy absolute evidence paths hash like their relative form. */
 export const reviewApplicationKey = (decision) => rawApplicationKey(portableDecision(decision));
 export const legacyReviewApplicationKey = rawApplicationKey;
-/** Attempt recorded under the portable key, or under the pre-portable key of an unmigrated state. */
 const previousAttempt = (attempts, decision) => attempts[reviewApplicationKey(decision)] || attempts[rawApplicationKey(decision)];
 
-/** records arrive oldest first; a newer stale/invalid review never revives an older one. */
 export function selectReviewApplications(records, games, attempts = {}, limit = 1500) {
   const scope = new Map(games.slice(0, limit).map((game) => [game.id, game]));
   const latest = new Map(records.map((record) => [record.decision?.gameId, record]));
@@ -26,7 +22,6 @@ export function selectReviewApplications(records, games, attempts = {}, limit = 
     const item = { gameId: decision?.gameId, source: record.source, key: reviewApplicationKey(decision) };
     if (!game) { report.rejected.push({ ...item, reason: "unknown_or_outside_scope" }); continue; }
     if (alreadyApplied(game, decision)) { report.skippedApplied.push(item); continue; }
-    // Failed work is deliberately not retried by restarting this command.
     const previous = previousAttempt(attempts, decision);
     if (previous && previous.status !== "pending") {
       report.skippedAttempted.push({ ...item, previous: previous.status }); continue;
@@ -119,7 +114,6 @@ export async function main(args = process.argv.slice(2)) {
   const stop = () => { stopping = true; child?.kill("SIGTERM"); };
   process.once("SIGINT", stop); process.once("SIGTERM", stop);
   try {
-    // Never wait or race the rollout. The child also owns the canonical worker lock.
     if (await workerBusy(dir)) throw Error("catalog_worker_busy: finish rollout before applying reviews");
     for (let index = 0; index < initial.selected.length && !stopping; index += size) {
       await headroom(dir);

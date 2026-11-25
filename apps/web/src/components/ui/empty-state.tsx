@@ -1,9 +1,5 @@
 import { cn } from "@/lib/utils";
 
-/**
- * Estado vazio ou de erro: ícone grande em rótulo terciário, título, explicação curta e uma ação.
- * Só aparece com resposta confirmada (nunca enquanto carrega): use com `QueryState` ou `status === "empty"`.
- */
 export function EmptyState({
   icon,
   title,
@@ -17,7 +13,6 @@ export function EmptyState({
   message?: React.ReactNode;
   action?: React.ReactNode;
   className?: string;
-  /** Versão para dentro de cartões (menos altura). */
   compact?: boolean;
 }) {
   return (

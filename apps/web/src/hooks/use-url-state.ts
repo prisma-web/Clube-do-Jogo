@@ -52,10 +52,6 @@ function replaceUrl(patch: UrlPatch) {
   emitUrlChange();
 }
 
-/**
- * Rewrites query parameters of the current entry (no new history entry). For screen state that
- * must survive Back (a search typed in Explorar) without adding a step to the history.
- */
 export function replaceUrlParams(patch: UrlPatch) {
   replaceUrl(patch);
 }
@@ -105,11 +101,6 @@ export function useUrlDialog(id: string, match: Record<string, string> = {}) {
     replaceUrl(Object.fromEntries(OVERLAY_KEYS.map(key => [key, null])));
   }, []);
 
-  /**
-   * Changes a parameter of the open dialog (the image shown, a step, a tab). Moving inside an overlay replaces
-   * the entry, so Back closes the overlay instead of replaying every image or step seen in it; `push` is for a
-   * step Back should really return to (rare).
-   */
   const setParam = useCallback((key: string, value: string | number | null, options: { push?: boolean } = {}) => {
     if (!options.push) {
       replaceUrl({ [key]: value });

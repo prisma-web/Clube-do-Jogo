@@ -26,7 +26,6 @@ import { Composer, ComposerDock } from "./composer";
 import { MessageBubble, type BubbleActions } from "./message-bubble";
 import { LEVEL_LABELS, useThread } from "./use-thread";
 
-// The emoji picker (~80 KB gzip) loads only when someone asks for more reactions.
 const EmojiPicker = dynamic(() => import("emoji-picker-react"), {
   ssr: false,
   loading: () => <Skeleton className="h-[380px] w-full rounded-card" />,
@@ -34,7 +33,6 @@ const EmojiPicker = dynamic(() => import("emoji-picker-react"), {
 
 type Candidate = Pick<ClubMember, "id" | "name" | "avatar_url" | "avatar_crop">;
 
-/** How close to the end of the page still counts as "reading the latest messages". */
 const NEAR_END = 140;
 
 function distanceToEnd() {
@@ -45,7 +43,6 @@ function scrollToEnd() {
   window.scrollTo({ top: document.documentElement.scrollHeight });
 }
 
-/** A value that changes once a minute, so relative times ("há 5 min") stay current. */
 function useMinuteTick() {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -55,7 +52,6 @@ function useMinuteTick() {
   return now;
 }
 
-/** Groups of consecutive messages of one person, each marked when it starts a new calendar day. */
 function groupByAuthorAndDay(messages: readonly ThreadMessage[]) {
   const groups: Array<{ items: ThreadMessage[]; newDay: boolean }> = [];
   let lastDay = "";
@@ -67,7 +63,6 @@ function groupByAuthorAndDay(messages: readonly ThreadMessage[]) {
   return groups;
 }
 
-/** Same geometry as real bubbles, so the conversation arrives without a jump. */
 function ConversationSkeleton() {
   return (
     <div className="space-y-4" aria-label="Carregando a conversa">
@@ -86,7 +81,6 @@ function ConversationSkeleton() {
   );
 }
 
-/** The "…" of a conversation: how much of it notifies this person. */
 export function ThreadMenu({
   level,
   custom,
@@ -126,12 +120,6 @@ export function ThreadMenu({
   );
 }
 
-/**
- * A conversation in the WhatsApp/Instagram style, shared by the cycle and by each meeting: bubbles grouped
- * by author, quoted replies, reactions, edit and delete, `@` mentions and a field pinned to the bottom.
- * The page scrolls (no inner scroll area): new messages are added at the end, so reading above never
- * jumps; "Novas mensagens ↓" appears instead.
- */
 export function Conversation({
   kind,
   threadId,
@@ -148,15 +136,11 @@ export function Conversation({
   threadId: string | null;
   readOnly?: boolean;
   readOnlyNote?: string;
-  /** Opens at the newest message (the full-screen conversation). Sections inside a page start at their top. */
   startAtEnd?: boolean;
-  /** Renders the heading of the conversation around its "…" menu. Default: a "Conversa" row. */
   header?: (menu: React.ReactNode) => React.ReactNode;
-  /** People who can be mentioned, when the screen already has them (a meeting's members). */
   members?: readonly Candidate[];
   emptyMessage?: string;
   placeholder?: string;
-  /** The field takes the focus on arrival (the club page's "Escrever…" leads here to type). */
   autoFocus?: boolean;
 }) {
   const { clubId } = useClub();
@@ -174,7 +158,6 @@ export function Conversation({
   );
   const members = membersProp || membersQuery.data || [];
 
-  // Kept in state (not a ref): the pinned field is placed from it as soon as it is in the page.
   const [section, setSection] = useState<HTMLElement | null>(null);
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const [replyTo, setReplyTo] = useState<ThreadMessage | null>(null);
@@ -186,8 +169,6 @@ export function Conversation({
   const [unseen, setUnseen] = useState(0);
   const [dockHeight, setDockHeight] = useState(0);
 
-  // ───── Scroll: stay at the end only for someone who is at the end ─────
-  /** The person is following the end of the conversation (opened there, scrolled there, or just sent). */
   const pinned = useRef(startAtEnd);
   useEffect(() => {
     const onScroll = () => {
@@ -199,7 +180,6 @@ export function Conversation({
   }, []);
 
   const tracker = useRef<{ ids: Set<string>; firstId: string | null } | null>(null);
-  /** Position of the first loaded message before an older page is added, to keep it where it was. */
   const anchor = useRef<{ id: string; top: number } | null>(null);
   const messages = state?.messages;
   useLayoutEffect(() => {
@@ -209,7 +189,6 @@ export function Conversation({
     if (!previous) {
       if (startAtEnd) {
         scrollToEnd();
-        // The router scrolls to the top of a new page after this effect; go back to the end before painting.
         requestAnimationFrame(() => {
           if (pinned.current) scrollToEnd();
         });
@@ -233,13 +212,10 @@ export function Conversation({
     }
   }, [messages, myId, startAtEnd]);
 
-  // The field grew (more lines, a reply chip) or the keyboard covers more of the page (iOS): someone at the end
-  // stays at the end.
   const keyboard = useKeyboardInset();
   useLayoutEffect(() => {
     if (pinned.current && tracker.current) scrollToEnd();
   }, [dockHeight, keyboard]);
-  // The keyboard opened or closed (Android: the page itself got shorter or taller), or the phone turned.
   useBottomAnchor(() => pinned.current && Boolean(tracker.current), scrollToEnd);
 
   const jumpTo = useCallback(
@@ -355,7 +331,6 @@ export function Conversation({
                 </Button>
               </div>
             )}
-            {/* A log: screen readers announce messages as they arrive, not the whole history. */}
             <div role="log" aria-label="Mensagens" aria-relevant="additions">
               <ol>
                 {groups.map(({ items, newDay }) => (
@@ -392,9 +367,6 @@ export function Conversation({
 
       {canWrite ? (
         <>
-          {/* Reserves the space the pinned field covers at the end of the list. While typing the tab bar is
-              gone and the field drops onto the keyboard: the page's room for the tab bar goes too, so the
-              latest message stays right above the field. */}
           <div
             aria-hidden
             style={{ height: (dockHeight ? dockHeight + 12 : 76) + keyboard }}

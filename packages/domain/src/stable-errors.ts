@@ -1,9 +1,3 @@
-// The database's stable error contract, read from a PostgREST / supabase-js error:
-//   ERRCODE P0001  -> `message` is a stable snake_case key, `hint` the Portuguese text
-//   ERRCODE 23514  -> a named CHECK constraint (text limits), named in `message`/`details`
-//   ERRCODE 42501  -> not signed in, not a member, or not allowed
-// See docs/phase2-backend-contract.md for the keys of each feature.
-
 export interface BackendErrorLike {
   code?: string | null;
   message?: string | null;
@@ -12,14 +6,11 @@ export interface BackendErrorLike {
 }
 
 export interface StableError {
-  /** The stable key (e.g. `meeting_time_past`), a constraint name, or `forbidden`. */
   key: string;
-  /** Portuguese text ready to show. */
   text: string;
   kind: 'rule' | 'limit' | 'forbidden';
 }
 
-/** Text for the named limits of phase 2 (CHECK constraints). */
 export const LIMIT_MESSAGES: Record<string, string> = {
   club_meetings_title_limit: 'O título do encontro aceita até 120 caracteres.',
   club_meetings_notes_limit: 'As observações aceitam até 2.000 caracteres.',
@@ -42,10 +33,6 @@ export const LIMIT_MESSAGES: Record<string, string> = {
 
 const STABLE_KEY = /^[a-z][a-z0-9]*(?:_[a-z0-9]+)+$/;
 
-/**
- * Reads the stable error out of a backend error. Null when the error does not follow the
- * contract (network failure, unexpected database error): show a generic message then.
- */
 export function stableError(error: BackendErrorLike | null | undefined): StableError | null {
   if (!error) return null;
   const message = error.message || '';
@@ -62,10 +49,8 @@ export function stableError(error: BackendErrorLike | null | undefined): StableE
   return null;
 }
 
-/** The stable key only (`null` when the error does not follow the contract). */
 export function stableErrorKey(error: BackendErrorLike | null | undefined): string | null {
   return stableError(error)?.key ?? null;
 }
 
-/** Text for an invite RPC that returned null (unknown link or code). */
 export const INVITE_NOT_FOUND_TEXT = 'Convite não encontrado. Confira o link ou o código.';

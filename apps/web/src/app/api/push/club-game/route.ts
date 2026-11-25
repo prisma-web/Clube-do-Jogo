@@ -13,12 +13,6 @@ import { requestUserId } from "@/lib/request-user";
 
 type RequestBody = { clubId?: unknown; gameId?: unknown; month?: unknown };
 
-/**
- * Native (Expo) notice for a newly selected club game. The web notice for the
- * same change is already queued by `set_scoped_club_game` in the database
- * (`notification_outbox`, type `cycle`, cancelled on undo), so this route only
- * queues native deliveries.
- */
 export async function POST(request: Request) {
   const supabase = await createClient();
   const userId = await requestUserId(supabase);

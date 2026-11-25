@@ -16,18 +16,15 @@ interface SelectCoreProps<T extends string> {
   onValueChange: (value: T) => void;
   options: readonly SelectOption<T>[];
   disabled?: boolean;
-  /** Shown when `value` matches no option. */
   placeholder?: string;
 }
 
-/** Lowercase without accents, for type-ahead ("ja" finds "Jogando", "nao" finds "Não alterar"). */
 const fold = (text: string) =>
   text
     .normalize("NFD")
     .replace(/\p{Diacritic}/gu, "")
     .toLowerCase();
 
-/** Scrolls only the list (never the page or the sheet behind it) so the option is visible. */
 function scrollOption(list: HTMLElement | null, index: number, block: "nearest" | "center") {
   const box = list?.parentElement;
   const node = list?.querySelector<HTMLElement>(`[data-index="${index}"]`);
@@ -38,12 +35,6 @@ function scrollOption(list: HTMLElement | null, index: number, block: "nearest" 
   else if (top + node.offsetHeight > box.scrollTop + box.clientHeight) box.scrollTop = top + node.offsetHeight - box.clientHeight;
 }
 
-/**
- * The select-only combobox of the WAI-ARIA APG: focus stays on the trigger, the open list is pointed at with
- * `aria-activedescendant`. ↑ ↓ Home End PageUp PageDown move, Enter/Space pick, Esc/Back/tap outside close, Tab
- * closes and moves on; typing jumps to the first option that starts with the typed letters (repeating one letter
- * cycles through the options that start with it). Typing on the closed trigger opens the list at the match.
- */
 function useSelect<T extends string>({ value, onValueChange, options, disabled }: SelectCoreProps<T>) {
   const listId = useId();
   const [open, setOpen] = useState(false);
@@ -89,7 +80,6 @@ function useSelect<T extends string>({ value, onValueChange, options, disabled }
     const query = fold(text);
     const repeated = query.length > 1 && [...query].every((char) => char === query[0]);
     const needle = repeated ? query[0] : query;
-    // A new search (or a repeated letter) starts after the current option; a longer prefix stays on it.
     const start = text.length === 1 || repeated ? from + 1 : Math.max(from, 0);
     for (let offset = 0; offset < options.length; offset++) {
       const index = (start + offset) % options.length;
@@ -185,7 +175,6 @@ function useSelect<T extends string>({ value, onValueChange, options, disabled }
       </div>
     ),
     onOpenAutoFocus: (event: Event) => {
-      // Focus stays on the trigger (aria-activedescendant); bring the selected option into view.
       event.preventDefault();
       scrollOption(listRef.current, active, "center");
     },
@@ -206,7 +195,6 @@ function SelectPopup({
     <PopoverContent
       align={align}
       onOpenAutoFocus={state.onOpenAutoFocus}
-      // The trigger toggles on its own; a tap on it is not an "outside" tap.
       onInteractOutside={(event) => {
         const target = event.target as Element | null;
         if (target?.closest?.("[data-select-trigger]")) event.preventDefault();
@@ -221,10 +209,6 @@ function SelectPopup({
   );
 }
 
-/**
- * Seletor com rótulo persistente e a aparência dos campos (fill, 44 pt). A lista abre ancorada ao campo, no
- * celular e no desktop (pop-up button do iOS), com ✓ na opção escolhida. Em linhas de lista use `RowSelect`.
- */
 export function Select<T extends string>({
   label,
   hint,
@@ -270,7 +254,6 @@ export function Select<T extends string>({
   );
 }
 
-/** Seletor compacto para o lado direito de uma `ListRow` (valor em rótulo secundário + setas). */
 export function RowSelect<T extends string>({
   label,
   className,

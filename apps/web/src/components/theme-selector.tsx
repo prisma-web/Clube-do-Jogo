@@ -12,7 +12,6 @@ import { ListRow } from './ui/list';
 import { Segmented } from './ui/segmented';
 import { Switch } from './ui/switch';
 
-/** Escolha do tema (salva neste dispositivo) e, na Fogueira Cósmica, o plano de fundo e os sons. */
 export function ThemeSelector() {
   const { theme, setTheme, unlockedThemeIds } = useApp();
   const selectableThemes = getSelectableThemes(unlockedThemeIds);

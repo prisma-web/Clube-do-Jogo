@@ -13,7 +13,6 @@ import { GamePicker } from "./game-picker";
 import { personal, useDiary } from "./scope";
 import { useDiaryActions } from "./use-diary-actions";
 
-/** The signed-in person's favorites: the four profile highlights first, then the rest. */
 export function useFavorites(userId: string | null) {
   const { supabase, isDemo } = useDiary();
   const audience = useProfileAudience();
@@ -124,10 +123,6 @@ function Editor({ initial, others, onSave }: { initial: DiaryGame[]; others: Dia
   );
 }
 
-/**
- * The profile's four favorites: choose, order with the arrows (no hidden drag gesture) and save.
- * Saving is optimistic and the toast offers "Desfazer".
- */
 export const FavoritesEditor = personal(function FavoritesEditor({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const { userId } = useDiary();
   const actions = useDiaryActions();

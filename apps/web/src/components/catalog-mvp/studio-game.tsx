@@ -65,7 +65,6 @@ const flagLabels: Record<string, string> = {
 };
 const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
 
-/** Both languages side by side, with provenance and the review actions for generated texts. */
 function Synopses({ game, pilots }: { game: RawGame; pilots: PilotOutput[] }) {
   const shown = displaySynopsis(game);
   const original = originalLanguage(game);
@@ -300,7 +299,6 @@ function Evidence({ decision }: { decision: Decision }) {
   );
 }
 
-/** Proposal vs. the current field, row by row. */
 function Comparison({ game, decision }: { game: RawGame; decision: Decision }) {
   const proposals = decision.proposals || {};
   const cover = game.provenance?.cover;
@@ -463,7 +461,6 @@ export async function StudioGame({ id, filters }: { id: string; filters: Filters
   const gallery = p.gallery || [];
   const stored = storedCover(game);
   const galleryFiles = Object.values(p.galleryFiles || {});
-  // Local review sidecars are cited by path; only web sources become links.
   const trailerSource = [p.trailer?.discoverySource, p.trailer?.source].find((source) => /^https:\/\//.test(source || ""));
   const gaps = row.gaps.filter((gap) => !minorGaps.has(gap));
   const galleryByUrl = new Map((p.gallery || []).map((entry) => [entry.localUrl, entry]));
@@ -498,7 +495,6 @@ export async function StudioGame({ id, filters }: { id: string; filters: Filters
 
       <header className={styles.gameHeader}>
         {game.image_url ? (
-          // Rendered by the app's own component, in the app's 3:4 card frame.
           <GameCover
             className={`${styles.cover} ${styles.coverFrame}`}
             src={row.coverSrc}
@@ -749,7 +745,6 @@ export async function StudioGame({ id, filters }: { id: string; filters: Filters
               return (
                 <figure className={styles.shot} key={url}>
                   <a href={url} target="_blank" rel="noreferrer">
-                    { }
                     <img src={url} alt="" loading="lazy" decoding="async" />
                   </a>
                   <span>

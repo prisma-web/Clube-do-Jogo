@@ -5,10 +5,6 @@ import { useRouter } from "next/navigation";
 import { useClub } from "@/components/club-provider";
 import { GOTY_LEGACY_CLUB_ID } from "@/components/goty/use-goty";
 
-/**
- * The address the GOTY 2026 launch shared (`/goty-2026`, `?tab=seu-goty`): it opens the GOTY of the
- * club that owns the edition, for its members; anyone else goes to their clubs.
- */
 export default function Goty2026Redirect() {
   const { clubs, loading } = useClub();
   const router = useRouter();

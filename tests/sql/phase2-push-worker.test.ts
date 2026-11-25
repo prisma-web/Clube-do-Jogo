@@ -1,9 +1,3 @@
-// The phase 2 half of /api/push/worker (apps/web/src/app/api/push/worker/club-notifications.ts):
-// due meeting reminders are claimed, per-person push jobs are sent on the configured channels
-// and closed, failures go back for a retry. The database side of the same RPCs is covered by
-// phase2-meetings.test.ts and phase2-conversation.test.ts; here the RPCs and senders are fakes.
-//
-//   npx tsx --test tests/sql/phase2-push-worker.test.ts
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { runClubNotificationWorker, type ClaimedPushJob } from '../../apps/web/src/app/api/push/worker/club-notifications';

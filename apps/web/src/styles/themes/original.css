@@ -1,6 +1,3 @@
-/* Clube Neon (padrão) — preto profundo, um ciano elétrico e nada mais: o acento é chapado, sem brilho nem
-   degradê. As sementes ficam em tokens.css (:root), então o tema vale também antes do script de boot. Aqui fica só
-   o material: a grade discreta do fundo. */
 :root:is(:not([data-theme]), [data-theme='original']) {
   --theme-pattern: url('/patterns/original-grid.svg');
   --theme-pattern-size: 56px 56px;

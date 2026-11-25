@@ -25,10 +25,6 @@ import {
 import { subscribeChannel } from "@/lib/realtime";
 import { createClient } from "@/lib/supabase/client";
 
-/**
- * Calls `onChange` (debounced) when a meeting of the club changes. Every write RPC (suggestion, "posso",
- * RSVP, decision) touches the meeting row, so this one table is enough; `only` narrows it to one meeting.
- */
 function useMeetingChanges(channel: string, onChange: () => void, only?: string) {
   const { clubId } = useClub();
   const { isDemo } = useApp();
@@ -68,10 +64,6 @@ function useMeetingChanges(channel: string, onChange: () => void, only?: string)
   }, [channel, clubId, isDemo, only]);
 }
 
-/**
- * The club's meetings (open ones and history, one request). Cached per club and kept in the session, so
- * the hub and the list open at once; always revalidated in the background and on live changes.
- */
 export function useMeetings() {
   const { clubId } = useClub();
   const { isDemo } = useApp();
@@ -101,7 +93,6 @@ export function useMeetings() {
     [setData, supabase, toast],
   );
 
-  /** One-tap answer for someone who has not answered yet; "Desfazer" clears it again. */
   const answer = useCallback(
     async (meeting: ClubMeetingSummary, status: RsvpStatus) => {
       const previous = meeting.my_rsvp;
@@ -117,14 +108,12 @@ export function useMeetings() {
   return { ...query, answer };
 }
 
-/** One meeting with its suggestions, answers and members; live while the screen is open. */
 export function useMeeting(meetingId: string) {
   const { clubId } = useClub();
   const { user } = useApp();
   const toast = useToast();
   const supabase = useMemo(() => createClient(clubId), [clubId]);
   const myId = user?.id || "";
-  // `null` is a confirmed "not found" (deleted, or of another club).
   const query = useStaleQuery<ClubMeetingDetail | null>(
     meetingKey(meetingId),
     () => fetchMeeting(supabase, meetingId),
@@ -136,7 +125,6 @@ export function useMeeting(meetingId: string) {
   );
   const { refresh } = query;
   const queryData = query.setData;
-  /** Edits the cached meeting (nothing to edit before it has loaded). */
   const setData = useCallback(
     (update: (detail: ClubMeetingDetail) => ClubMeetingDetail) =>
       queryData((current) => (current ? update(current) : (current ?? null))),
@@ -149,7 +137,6 @@ export function useMeeting(meetingId: string) {
     [toast],
   );
 
-  /** Saves an answer at once. False when it failed (the previous answer is back on screen). */
   const saveRsvp = useCallback(
     async (status: RsvpStatus | null, reason: string | null, previous: ClubMeetingDetail["my_rsvp"]) => {
       setData((current) => withDetailRsvp(current, myId, status, reason));
@@ -165,7 +152,6 @@ export function useMeeting(meetingId: string) {
     [fail, meetingId, myId, setData, supabase],
   );
 
-  /** "Posso" on a suggestion: the tap itself is the undo. */
   const vote = useCallback(
     async (option: MeetingOption) => {
       const available = !option.mine;

@@ -288,7 +288,6 @@ test('notas preservam identidade, imagem e timestamps e leem snapshots sem escre
       image_data_url: null, created_at: note.createdAt, updated_at: note.updatedAt,
     }],
   });
-  // Notes are personal; only their cycle snapshots belong to a club.
   const client = createNotesClient({ supabase: fake.supabase, clubId: CLUB });
   const current = await client.read({ userId: 'member', isDemo: false, gameId: 'game-1' });
   assert.deepEqual(current, [note]);
@@ -365,7 +364,6 @@ function authClient(config: LocalConfig, key: string, scope: string) {
   });
 }
 
-// Pre-multi-club history belongs to the legacy club (20261124010000_multi_club_foundation.sql).
 const LEGACY_CLUB = '00000000-0000-4000-8000-000000000001';
 
 test('RLS mantém notas e snapshots privados durante troca de sessão', { skip: loadLocalConfig() ? false : 'SKIP: defina LOCAL_SUPABASE_TEST_CONFIG para a lane RLS', concurrency: false }, async () => {

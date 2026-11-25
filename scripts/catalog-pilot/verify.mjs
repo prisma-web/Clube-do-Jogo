@@ -1,5 +1,3 @@
-// One installed Chrome instance, offline media, no server or browser download.
-// node scripts/catalog-pilot/verify.mjs /absolute/report.html /absolute/collection
 import assert from "node:assert/strict";
 import { readFile, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -24,7 +22,6 @@ try {
   const p = await browser.newPage();
   const errors = [];
   p.on("pageerror", (e) => errors.push(e.message));
-  // No network needed to validate the deliverable, even when fonts/images fail elsewhere.
   await p.route(/^https?:/, (r) => r.abort());
   await p.goto(pathToFileURL(html).href);
   assert.equal(await p.locator("article").count(), 20);

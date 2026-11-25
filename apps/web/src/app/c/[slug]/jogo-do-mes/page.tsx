@@ -1,7 +1,6 @@
 import { redirect } from "next/navigation";
 import { legacyCyclePath } from "../../../jogo-do-mes/cycle-path";
 
-/** The old cycle screen: without a month it is the club page; with one, that cycle's page. */
 export default async function LegacyClubCycleRoute({
   params,
   searchParams,

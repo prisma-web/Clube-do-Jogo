@@ -42,7 +42,6 @@ CREATE TABLE public.account_deletion_requests(user_id uuid PRIMARY KEY REFERENCE
 ALTER TABLE public.account_deletion_requests ENABLE ROW LEVEL SECURITY;
 CREATE POLICY deletion_own_read ON public.account_deletion_requests FOR SELECT TO authenticated USING(user_id=auth.uid());
 CREATE POLICY deletion_own_request ON public.account_deletion_requests FOR INSERT TO authenticated WITH CHECK(user_id=auth.uid());
--- Keep old note snapshots private; public timelines honor personal blocking.
 DROP POLICY club_read ON public.club_comments;
 CREATE POLICY club_read ON public.club_comments FOR SELECT TO authenticated USING(public.club_role(club_id) IS NOT NULL AND NOT EXISTS(SELECT 1 FROM public.user_blocks b WHERE b.user_id=auth.uid() AND b.blocked_user_id=club_comments.user_id));
 COMMIT;

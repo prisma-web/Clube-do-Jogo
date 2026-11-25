@@ -18,7 +18,6 @@ export const metadata: Metadata = {
 
 const localHost = /^(localhost|127\.0\.0\.1|\[::1\])(?::\d{1,5})?$/;
 
-/** Internal catalog studio: development only, local data only, localhost only. */
 export default async function CatalogStudioPage({
   params,
   searchParams,
@@ -26,8 +25,6 @@ export default async function CatalogStudioPage({
   params: Promise<{ path?: string[] }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  // `next dev` only, never a local preview build: the constant NODE_ENV test also drops the studio
-  // (and its file-system code) from production bundles.
   if (
     process.env.NODE_ENV !== "development" ||
     !localCatalogEnabled() ||
@@ -36,7 +33,6 @@ export default async function CatalogStudioPage({
     notFound();
   const { path = ["catalog"] } = await params;
   const [view] = path;
-  // The pilot's library/club toys were retired; old bookmarks land on the overview.
   if (path.length === 1 && ["library", "club"].includes(view)) redirect("/mvp/catalog");
   const filters = parseFilters(await searchParams);
   try {

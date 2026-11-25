@@ -216,8 +216,6 @@ try {
       "UPDATE catalog_jobs SET state='queued',attempts=0,available_at=now(),lease_owner=null,lease_until=null WHERE state IN ('manual_review','retryable_failure') OR (state IN ('researching','reviewing') AND lease_until<now())",
     );
   } else if (command === "run") {
-    // Every pool connection uses least privilege, even with the local admin DSN.
-    // Production must additionally use a dedicated non-superuser login.
     const executor = new CodexExecutor();
     const allowFullCatalog = process.env.CATALOG_ALLOW_FULL_CATALOG === "true";
     const { rows: sourceRows } = await db.query(
@@ -294,7 +292,6 @@ try {
           researchOutputSchema,
         );
         const candidate = research.output;
-        // These values describe OUR collection execution, not facts a model may invent.
         candidate.model = executor.config.model;
         candidate.promptVersion = researchPromptVersion;
         candidate.executor = executor.config;
@@ -357,7 +354,6 @@ try {
           [saved.id, JSON.stringify(review), owner],
         );
         if (!reviewed.rowCount) throw new Error("lease_lost");
-        // Publication is a separate command/credential; the research process never writes published_games.
         await db.query(
           "UPDATE catalog_jobs SET state='manual_review',lease_owner=null,lease_until=null,updated_at=now() WHERE id=$1 AND lease_owner=$2",
           [job.id, owner],
@@ -430,8 +426,6 @@ try {
       );
       if (!latest) throw new Error("No candidate to recheck");
       const candidate = structuredClone(latest.payload) as CatalogCandidate;
-      // Candidate revision is a valid placeholder. Only the isolated publisher
-      // can read the current published revision and assign the final next value.
       candidate.game.revision = 1;
       candidate.model = executor.config.model;
       candidate.promptVersion = researchPromptVersion;

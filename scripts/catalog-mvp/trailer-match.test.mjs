@@ -9,7 +9,6 @@ test("tokens: roman numerals, acronyms with dots and separators", () => {
   assert.deepEqual(titleTokens("S.T.A.L.K.E.R.: Shadow").map((t) => t.word), ["stalker", "shadow"]);
   assert.deepEqual(titleTokens("Final Fantasy IX – Trailer").map((t) => [t.word, t.separated]),
     [["final", true], ["fantasy", false], ["9", false], ["trailer", true]]);
-  // Single-letter numerals stay letters: "Mega Man X" is not "Mega Man 10".
   assert.deepEqual(titleTokens("Mega Man X").map((t) => t.word), ["mega", "man", "x"]);
 });
 
@@ -62,7 +61,6 @@ test("a reviewed pick may be a named trailer or use the numbered short name", ()
   ok("Fallout - 1 (1997) Game Trailer", ["Fallout"], { releaseYear: 1997 });
   no("Fallout 2 - Trailer", ["Fallout"], reviewed);
   ok("SEGA 3D Classics Series -- Sonic the Hedgehog 2 Official Trailer", ["Sonic the Hedgehog 2"]);
-  // Still not a longplay, an intro, a sequel or a remake.
   no("Longplay of Metroid Prime [Old]", ["Metroid Prime"], reviewed);
   no("Shenmue II Intro (Dreamcast)", ["Shenmue II"], reviewed);
   no("Super Mario 64 - N64 Gameplay", ["Super Mario 64"], reviewed);
@@ -82,7 +80,6 @@ test("reviewed pick without the word trailer needs the publisher's channel", asy
 
 test("real reviewed picks the first policy refused", () => {
   const reviewed = { reviewed: true };
-  // A one-word title is not a "short alias" just because a long alias exists.
   ok("Fable - 2004 Xbox Trailer [High Quality]", ["Fable", "Fable: The Lost Chapters and more"], { releaseYear: 2004 });
   ok("Half-Life 2: Episode 2 - Trailer (720p)", ["Half-Life 2: Episode Two"]);
   ok("Fire Emblem: Shadow Dragon & the Blade of Light - Launch Trailer - Nintendo Switch", ["Fire Emblem: Shadow Dragon and the Blade of Light"]);

@@ -46,13 +46,8 @@ function dynamicIntent(pathname: string): PushNavIntent | null {
     : { pathname: '/(app)/perfil/[id]', params: { id } };
 }
 
-// Same rule as clubs.slug (CHECK slug ~ '^[a-z0-9][a-z0-9-]{2,63}$').
 const CLUB_LINK = /^\/c\/([a-z0-9][a-z0-9-]{2,63})(\/.*)?$/;
 
-/**
- * Club notifications link to `/c/<slug>/<screen>`; account ones (rewards) to `/<screen>`.
- * Returns the club slug (or null) and the app path inside it, or null for a malformed club link.
- */
 export function splitClubLink(rawUrl: string): { clubSlug: string | null; path: string } | null {
   if (!rawUrl.startsWith('/c/')) return { clubSlug: null, path: rawUrl };
   const match = rawUrl.match(CLUB_LINK);
@@ -60,7 +55,6 @@ export function splitClubLink(rawUrl: string): { clubSlug: string | null; path: 
   return { clubSlug: match[1], path: match[2] || '/' };
 }
 
-/** The club a notification belongs to, when its link is club-scoped and valid. */
 export function pushDestinationClubSlug(rawUrl: unknown): string | null {
   if (parsePushDestination(rawUrl) === null) return null;
   return splitClubLink(rawUrl as string)?.clubSlug ?? null;

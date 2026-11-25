@@ -1,4 +1,3 @@
-// Sidecar review workflow: never writes catalog.json or publishes media.
 import { readFile, writeFile, mkdir, rename, readdir } from "node:fs/promises";
 import { resolve, join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -13,13 +12,6 @@ const uuid = /^[a-f\d]{8}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{12}$/i;
 const statuses = new Set(["proposed", "approved", "incomplete", "dismissed"]);
 const digest = (data) => createHash("sha256").update(JSON.stringify(data)).digest("hex");
 
-/** `description` is the collected original synopsis (equal to the legacy field before the bilingual
- * migration), so approving or editing a pt-BR rewrite never makes a media review stale. */
-/**
- * Year as the reviewer saw it. A year later derived from the release rows that were already
- * part of the record (`provenance.releaseYearDerived`, written by the year policy) is not a
- * content change: the media review of that game stays valid.
- */
 export const reviewedYear = (game) => {
   const derived = game.provenance?.releaseYearDerived;
   return derived && derived.year === game.release_year ? derived.previous ?? null : game.release_year;
@@ -56,7 +48,6 @@ export function auditGame(game) {
     if (!trailer?.title || !(trailer?.discoverySource || trailer?.source)) reasons.push("trailer_evidence_incomplete");
     if (trailer?.title && !trailerScore({ title: trailer.title, author_name: trailer.channel || "" }, game, trailer))
       reasons.push("trailer_identity_review");
-    // Embedding availability is a technical check, not an LLM task by itself.
     if (!trailer?.playbackTested) reasons.push("trailer_playback_unverified");
   }
   if (!game.description?.trim()) reasons.push("missing_synopsis");
@@ -111,8 +102,6 @@ export function validateDecision(decision, game) {
     throw new Error("unsupported_proposal_field");
   if (proposals.galleryMode && !["append", "replace"].includes(proposals.galleryMode)) throw new Error("invalid_gallery_mode");
   if (proposals.cover) validateCandidate(proposals.cover, "cover");
-  // A proposed URL can be discovered before its title is known. The applicator
-  // must still fetch the actual oEmbed title and validate game/edition identity.
   if (proposals.trailer) validateCandidate(proposals.trailer, "trailer", decision.status === "proposed");
   if (proposals.gallery) {
     if (!Array.isArray(proposals.gallery) || proposals.gallery.length > 5 ||
@@ -184,7 +173,7 @@ export async function contactSheets(games, catalogDir, destination) {
         const image = await sharp(join(catalogDir, "covers", `${game.id}.webp`), { limitInputPixels: 24_000_000 })
           .resize(144, 192, { fit: "contain", background: "#20262d" }).png().toBuffer();
         layers.push({ input: image, left: x + 8, top: y + 44 }); imageStatus = "loaded";
-      } catch { /* Missing/corrupt assets remain visibly empty and recorded in manifest. */ }
+      } catch {}
       const gallery = [];
       for (const [index, url] of (game.screenshot_urls || []).slice(0, 5).entries()) {
         const match = new RegExp(`^/api/local-catalog/${game.id}/screenshots/([a-f0-9]{64})(?:\\?.*)?$`).exec(url);

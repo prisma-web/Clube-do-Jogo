@@ -18,7 +18,6 @@ const visibilityHints: Record<DiaryVisibility, string> = {
   private: "Só você vê.",
 };
 
-/** Icon and label of a visibility (the label is always there: color and icon are never the only sign). */
 export function VisibilityTag({ visibility, className }: { visibility: DiaryVisibility; className?: string }) {
   const Icon = visibilityIcons[visibility];
   return (
@@ -29,7 +28,6 @@ export function VisibilityTag({ visibility, className }: { visibility: DiaryVisi
   );
 }
 
-/** Pública · Seguidores · Privada, with a line saying who sees it. */
 export function VisibilityField({
   value,
   onChange,
@@ -57,10 +55,6 @@ export function VisibilityField({
   );
 }
 
-/**
- * A review. One marked as spoiler stays behind "Mostrar resenha" until the reader asks
- * (never for its author: pass `masked={false}`).
- */
 export function ReviewText({ text, masked, clamp, className }: { text: string; masked: boolean; clamp?: boolean; className?: string }) {
   const [revealed, setRevealed] = useState(false);
   if (masked && !revealed)
@@ -86,7 +80,6 @@ export function ReviewText({ text, masked, clamp, className }: { text: string; m
   );
 }
 
-/** Stars, ♥, replay and review marks of a log, in one line. */
 export function LogMarks({ log, className }: { log: Pick<GameLog, "rating" | "liked" | "replay" | "review">; className?: string }) {
   if (!log.rating && !log.liked && !log.replay && !log.review) return null;
   return (
@@ -107,10 +100,6 @@ export function LogMarks({ log, className }: { log: Pick<GameLog, "rating" | "li
   );
 }
 
-/**
- * One line of a diary: day number, cover, title and the log's marks. With `onOpen` the whole line is a
- * button (your own diary: opens the log); with `href` it is a link (someone else's: the game page).
- */
 export function DiaryRow({
   entry,
   onOpen,
@@ -166,7 +155,6 @@ export function DiaryRow({
   );
 }
 
-/** The game page of the personal area. */
 export function gameHref(gameId: string) {
   return `/jogos/${gameId}`;
 }

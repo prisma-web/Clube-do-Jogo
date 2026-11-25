@@ -35,11 +35,6 @@ const identity = (row: Record<string, unknown>): CatalogIdentity | null =>
       }
     : null;
 
-/**
- * "Pedidos dos clubes": club custom games the catalog does not have yet, by demand, each with the
- * catalog records that may be it (merge candidates) or the priority index entries to collect.
- * Reads club-requests.json (npm run custom-games:export); never the app database.
- */
 export async function StudioRequests() {
   const directory = localCatalogDirectory();
   const [raw, snapshot, priority] = await Promise.all([

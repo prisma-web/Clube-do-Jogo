@@ -19,8 +19,6 @@ type DataClient = {
 };
 type DataModule = { createDataClient(options: { supabase: SupabaseClient; clubId?: string | null }): DataClient; DataError: new (...args: never[]) => Error };
 
-// The fixture accounts predate multi-club: their history and membership live in the legacy club
-// (20261124010000_multi_club_foundation.sql).
 const LEGACY_CLUB = '00000000-0000-4000-8000-000000000001';
 
 const fixtureGameIds = [

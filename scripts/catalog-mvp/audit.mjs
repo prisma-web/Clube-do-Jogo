@@ -1,4 +1,3 @@
-// Read-only catalog/media audit; one small image in memory, no source requests.
 import { readFile, stat, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { createHash } from "node:crypto";
@@ -41,7 +40,6 @@ for (const game of state.games) {
       metadata = await sharp(buffer).metadata();
     if (!metadata.width || !metadata.height || metadata.format !== "webp")
       throw new Error("Invalid WebP");
-    // Reading metadata alone does not catch a damaged image bitstream.
     await sharp(buffer, { limitInputPixels: 2_000_000 })
       .resize(1, 1, { fit: "inside" })
       .raw()

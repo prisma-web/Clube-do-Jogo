@@ -7,9 +7,6 @@ export interface PendingLocalNote {
   generation: number;
   lastAttemptAt?: string;
   lastError?: string;
-  // Set when the server refused the note for a reason a retry cannot fix (its image is invalid,
-  // too large or over the account quota). The entry stays, with what the user wrote, but is no
-  // longer sent automatically until the user changes or discards it.
   rejectedReason?: string;
 }
 
@@ -57,7 +54,6 @@ export function markRejected(queue: PendingNotesQueue, noteId: string, reason: s
   return next;
 }
 
-/** A refused note kept for the user, sent again without its image (the cause of every refusal). */
 export function withoutImage(entry: PendingLocalNote): PendingLocalNote | null {
   if (!entry.note.body.trim()) return null;
   const { rejectedReason: _rejected, ...rest } = entry;

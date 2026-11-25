@@ -26,8 +26,6 @@ export async function GET(
   if (!uuidPattern.test(id))
     return Response.json({ error: "Jogo inválido." }, { status: 400 });
   const db = await createClient();
-  // Signed out is allowed (the proxy limits it per address). The anon role reads catalog games only
-  // (catalog columns), so a club custom game is never found; the answer carries catalog columns.
   const claims = await getRequestClaims(db);
   let visible = false;
   try {
@@ -43,8 +41,6 @@ export async function GET(
         return data as Game | null;
       },
       canonicalId: async (gameId) => {
-        // catalog_game_links is members-only: signed out, it is read for a game the caller already
-        // sees (a catalog game) and never for an id the anon role could not read.
         const reader = claims ? db : visible ? createAdminClient() : null;
         if (!reader) return null;
         const { data, error } = await reader
@@ -94,7 +90,6 @@ export async function GET(
           });
         }
       } catch {
-        /* A temporary source outage must not hide the persisted game. */
       }
       return Response.json(
         {

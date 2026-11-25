@@ -133,7 +133,6 @@ function NotesEditor({ gameId, snapshotMonth, personal, markers }: PrivateNotesP
         quality: 0.8,
       });
       if (result.canceled || !result.assets?.length) return;
-      // Stored images are at most 1600 px and ~1 MB of data URL (note-image.ts).
       const planned = planNoteImage(result.assets[0]);
       const plan = planned.kind === 'encode' ? settleNoteImage(planned, await imageEncoder.encode(planned.source)) : planned;
       if (plan.kind === 'error') {

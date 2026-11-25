@@ -2,7 +2,6 @@ import { ChevronRight } from "lucide-react";
 import Link from "@/components/app-link";
 import { cn } from "@/lib/utils";
 
-/** Seção inset grouped (iOS): cabeçalho em rótulo secundário, cartão opaco, rodapé opcional. */
 export function ListSection({
   title,
   footer,
@@ -12,7 +11,6 @@ export function ListSection({
 }: {
   title?: React.ReactNode;
   footer?: React.ReactNode;
-  /** Ação à direita do cabeçalho (ex.: "Ver tudo"). */
   action?: React.ReactNode;
   children: React.ReactNode;
   className?: string;
@@ -34,22 +32,15 @@ export function ListSection({
 }
 
 type RowBase = {
-  /** Ícone ou avatar à esquerda. */
   leading?: React.ReactNode;
   title: React.ReactNode;
   subtitle?: React.ReactNode;
-  /** Valor ou controle à direita (texto em rótulo secundário, switch, badge). */
   trailing?: React.ReactNode;
-  /** Mostra o chevron de navegação. Padrão: verdadeiro quando há `href`. */
   chevron?: boolean;
   destructive?: boolean;
   className?: string;
 };
 
-/**
- * Linha de lista. Com `href` vira link; com `onClick`, botão; sem nenhum, linha estática.
- * Altura mínima de 44 pt (52 com subtítulo).
- */
 export function ListRow({
   leading,
   title,

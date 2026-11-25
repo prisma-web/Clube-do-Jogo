@@ -1,7 +1,3 @@
-// Character portraits ("mugshots") are the one feature still served by IGDB:
-// the game catalog itself is ours (see lib/catalog). Without IGDB credentials
-// the feature is simply empty.
-
 export interface IGDBCharacterMugshot {
   id: number;
   name: string;

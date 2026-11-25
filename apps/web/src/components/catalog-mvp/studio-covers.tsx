@@ -7,7 +7,6 @@ import { formatNumber, StudioShell } from "./studio-shell";
 
 type Sample = { row: StudioRow; game: RawGame };
 
-/** One cover in the app's frames: the 3:4 card and the two list thumbnails. */
 function Specimen({
   title,
   note,
@@ -52,11 +51,6 @@ function Group({ id, title, lede, children }: { id: string; title: string; lede:
   );
 }
 
-/**
- * Cover lab: the app's GameCover with real catalog covers in every layout it supports.
- * Real paired releases come from the snapshot; the 3 to 5 edition packs are assembled here
- * from edition covers of different games, only to review the geometry.
- */
 export async function StudioCovers() {
   const { rows, byId, snapshot } = await readStudio();
   const samples: Sample[] = rows.flatMap((row) => {

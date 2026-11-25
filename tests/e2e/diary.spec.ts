@@ -29,14 +29,12 @@ test("logging the cycle game from its page (status and stars) updates the club p
   );
 
   await openGame(page, portal);
-  // "Nos seus clubes": the page reads every club of the person, not a selected one.
   await expect(page.getByText("Nos seus clubes")).toBeVisible();
   await expect(
     page.getByRole("link", {
       name: new RegExp(`^Jogo de \\S+ ${club.name} · Ciclo atual`),
     }),
   ).toHaveAttribute("href", new RegExp(`/c/${club.slug}`));
-  // Status first, from the summary row.
   await page.getByRole("button", { name: "Definir status do jogo" }).click();
   await page.getByRole("menuitem", { name: "Jogando" }).click();
   await expect(
@@ -48,7 +46,6 @@ test("logging the cycle game from its page (status and stars) updates the club p
   const progress = page.getByRole("region", { name: "Progresso do clube" });
   await expect(progress.getByText("Jogando", { exact: true })).toBeVisible();
 
-  // Then a session with four stars that finishes the game.
   await openGame(page, portal);
   await page.getByRole("button", { name: "Registrar", exact: true }).click();
   const sheet = page.getByRole("dialog", { name: "Registrar" });
@@ -72,7 +69,6 @@ test("logging the cycle game from its page (status and stars) updates the club p
     page.getByRole("img", { name: "4 de 5 estrelas" }).first(),
   ).toBeVisible();
 
-  // The club progress is a projection of the diary (database trigger), not a second form.
   const { data: row } = await admin
     .from("game_progress")
     .select("status, rating")
@@ -135,7 +131,6 @@ test("favorites (up to five, in order) and the profile vitrine", async ({
   const games = await Promise.all(
     titles.map((title) => catalogGame(page, title)),
   );
-  // Five ♥ games already in the library (setup); the sixth is hearted on its page.
   const { error } = await admin
     .from("favorite_games")
     .insert(games.map((game) => ({ user_id: curator.id, game_id: game.id })));
@@ -154,7 +149,6 @@ test("favorites (up to five, in order) and the profile vitrine", async ({
   const editor = page.getByRole("dialog", { name: "Favoritos do perfil" });
   for (const title of ["Portal", ...titles.slice(0, 4)]) {
     await editor.getByRole("button", { name: "Escolher jogo" }).click();
-    // Picker rows read "Capa de <jogo> <jogo> <ano>"; the ♥ games are offered first.
     await editor
       .getByRole("button", {
         name: new RegExp(`^Capa de ${title} ${title} \\d{4}$`),
@@ -164,7 +158,6 @@ test("favorites (up to five, in order) and the profile vitrine", async ({
       editor.getByRole("button", { name: `Tirar ${title} dos destaques` }),
     ).toBeVisible();
   }
-  // Five slots: no sixth "Escolher jogo".
   await expect(
     editor.getByRole("button", { name: "Escolher jogo" }),
   ).toHaveCount(0);
@@ -188,7 +181,6 @@ test("favorites (up to five, in order) and the profile vitrine", async ({
     "Stardew Valley",
   ]);
 
-  // The vitrine (profile backdrop) is made from favorites.
   await page.getByRole("button", { name: "Mais opções do perfil" }).click();
   await page.getByRole("menuitem", { name: "Editar vitrine" }).click();
   const vitrine = page.getByRole("dialog", { name: "Editar vitrine" });
@@ -207,7 +199,6 @@ test("favorites (up to five, in order) and the profile vitrine", async ({
   expect(profile?.backdrop_game_ids).not.toContain(portal.id);
   expect(profile?.backdrop_game_ids?.length).toBe(4);
   expect(profile?.backdrop_tone).toBeTruthy();
-  // Saved for everyone: the public profile shows the same favorites.
   await page.goto(`/perfil/${curator.id}`);
   await settle(page);
   for (const title of [

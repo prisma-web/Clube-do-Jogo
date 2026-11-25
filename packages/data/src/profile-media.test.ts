@@ -57,7 +57,6 @@ test('real profile updates validate owner and write only the allowed patch', asy
     patch: { name: ' Novo nome ', avatar_crop: null },
   });
   assert.equal(profile, updatedProfile);
-  // Only the granted columns (name, bio, avatar_url, avatar_crop): updated_at is not writable by members.
   assert.deepEqual(updatePayload, {
     name: 'Novo nome',
     avatar_crop: null,

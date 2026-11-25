@@ -6,7 +6,6 @@ export async function GET(request: Request) {
     try {
       if (local) {
         await catalog.search("", { limit: 1 });
-        // The local Supabase; a preview build reaches the same one through its tailnet address.
         const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
         if (supabaseUrl !== "http://127.0.0.1:54381" && !(localPreviewBuild() && supabaseUrl))
           throw new Error("Local auth required");

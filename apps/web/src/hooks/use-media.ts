@@ -2,7 +2,6 @@
 
 import { useCallback, useSyncExternalStore } from "react";
 
-/** Media query reativa. No servidor (e na hidratação) devolve `fallback`. */
 export function useMedia(query: string, fallback = false) {
   const subscribe = useCallback(
     (listener: () => void) => {
@@ -19,5 +18,4 @@ export function useMedia(query: string, fallback = false) {
   );
 }
 
-/** Layout de desktop do shell (sidebar flutuante). */
 export const DESKTOP_QUERY = "(min-width: 900px)";

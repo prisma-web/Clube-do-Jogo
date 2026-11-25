@@ -4,11 +4,6 @@ import { packGeometry } from "@/lib/catalog-cover";
 
 type ImageProps = Pick<ImgHTMLAttributes<HTMLImageElement>, "loading" | "decoding" | "fetchPriority">;
 
-/**
- * Paired release as one pack: each edition's cover fills a slanted slice of the frame,
- * centered on its own middle (where box art keeps the logo), with a thin light rule between
- * slices. Works for two to five editions and any frame ratio.
- */
 export function GameCoverPack({
   covers,
   label,
@@ -21,7 +16,6 @@ export function GameCoverPack({
   label: string;
   className?: string;
   style?: CSSProperties;
-  /** One edition failed to load: the caller falls back to the single cover. */
   onFail: () => void;
 } & ImageProps) {
   const { slices, separators } = packGeometry(covers.length);
@@ -64,7 +58,6 @@ export function GameCoverPack({
       >
         {separators.map((line) => (
           <g key={line.top}>
-            {/* Soft shadow on the covered side, then the light rule itself. */}
             <line
               x1={line.top + 0.9}
               y1="0"

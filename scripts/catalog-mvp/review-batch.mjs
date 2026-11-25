@@ -1,4 +1,3 @@
-// Resumable coordinator; default serial. Each child reviews at most ten games.
 import { spawn } from "node:child_process";
 import { readFile, writeFile, mkdir, rename, open, unlink } from "node:fs/promises";
 import { join, resolve, dirname } from "node:path";
@@ -127,7 +126,6 @@ export async function main(args = process.argv.slice(2)) {
       } catch (error) {
         state.errors.push({ ids: batch.map((g) => g.id), input: toStoredPath(input, dir), error: error.message });
         for (const game of batch) deferred.add(game.id);
-        // Stale snapshots can be reviewed after collection settles; quota/model/resource errors stop new work.
         if (!/stale_batch|stale_or_unknown_game/.test(error.message)) stopping = true;
         console.error(error.message);
       } finally {

@@ -10,7 +10,6 @@ function platformFamily(platform: UserPlatform) {
   return "other";
 }
 
-/** Um console do perfil: ícone neutro, nome e sigla (sem cores de marca: o tema manda). */
 export function PlatformCard({ platform }: { platform: UserPlatform }) {
   const family = platformFamily(platform);
   const FallbackIcon =

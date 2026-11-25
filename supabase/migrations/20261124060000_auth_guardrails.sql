@@ -28,7 +28,6 @@ BEGIN
  RETURN NEW;
 END $$;
 CREATE TRIGGER reaction_scope BEFORE INSERT OR UPDATE ON public.comment_reactions FOR EACH ROW EXECUTE FUNCTION public.guard_reaction_scope();
--- Accept retries for an already active member without consuming the last use twice.
 CREATE OR REPLACE FUNCTION public.accept_club_invite(invite_hash text) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$
 DECLARE invitation club_invites; total integer; cap integer; existing club_memberships;
 BEGIN

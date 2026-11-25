@@ -57,7 +57,6 @@ import type {
 } from './profiles';
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-/** `votes_club_user_game_month_key`. */
 export const VOTE_CONFLICT_KEY = 'club_id,user_id,game_id,vote_month';
 const ratingCriteria: RatingCriterion[] = ['graphics', 'gameplay', 'story', 'music', 'fun'];
 
@@ -161,9 +160,7 @@ export interface CycleState {
 
 export interface SessionProfile {
   profile: Profile | null;
-  /** Owner or admin of the client's club. */
   isAdmin: boolean;
-  /** Role in the client's club; null without a club (or outside it). */
   clubRole: ClubRole | null;
 }
 
@@ -172,15 +169,9 @@ export interface DataClientOptions {
   api?: ApiTransport | null;
   demo?: DemoStore;
   rankingFormula?: RankingFormula;
-  /**
-   * Club whose votes, cycles, comments and history this client reads and writes. Personal data
-   * (library, progress, notes, platforms, profiles) stays account-wide. Pair it with a client from
-   * `createClubScopedClient` so RLS-protected club tables are always pinned to this club.
-   */
   clubId?: string | null;
 }
 
-/** Profile columns readable by members (email and timestamps are column-restricted). */
 export const PUBLIC_PROFILE_COLUMNS = 'id, name, avatar_url, avatar_crop, bio, created_at';
 const CYCLE_COLUMNS = 'id, month, game_id, status, started_at, ends_at, closed_at, selected_by';
 
@@ -217,7 +208,6 @@ type RankingRpcItem = {
   game: Omit<Game, 'description'>;
   added_at: string;
   would_play: VoteParticipant[];
-  /** Absent before `20261130080000_goty_neutral_multi_club`: read as nobody neutral. */
   neutral?: VoteParticipant[];
   would_not_play: VoteParticipant[];
   would_play_count: number;
@@ -255,9 +245,6 @@ function fallbackProfile(id: string): Profile {
   return { id, name: 'Membro', avatar_url: null };
 }
 
-// Stop probing until the app restarts after PostgREST says this RPC is unknown. This lets
-// mobile clients roll out before the corresponding database migration without paying an
-// additional failed request for every ranking refresh.
 let clubRankingRpcAvailable = true;
 
 function profileMap(profiles: Profile[]) {
@@ -354,7 +341,6 @@ function normalizeProfilePatch(patch: ProfilePatch): ProfilePatch {
   if (patch.name !== undefined) normalized.name = normalizeProfileText(patch.name, 'O nome');
   if (patch.bio !== undefined) normalized.bio = normalizeProfileText(patch.bio, 'A descrição');
   if (patch.avatar_url !== undefined) normalized.avatar_url = normalizeProfileText(patch.avatar_url, 'A URL do avatar');
-  // Same limits as the profiles CHECK constraints, refused before the round trip.
   if (normalized.name && normalized.name.length > PROFILE_NAME_MAX_LENGTH) {
     throw new DataError('atualizar perfil', CONSTRAINT_MESSAGES.profiles_name_length, undefined, 'profiles_name_length');
   }
@@ -400,8 +386,6 @@ function normalizePlatformInput(platform: UserPlatformInput): UserPlatformInput 
     abbreviation: optionalText(platform.abbreviation),
     logo_url: optionalText(platform.logo_url),
   };
-  // user_platforms_fields_valid: an over-long abbreviation or a non-https logo is dropped
-  // (they are decoration from the catalog); an over-long name is refused.
   if (normalized.name.length > PLATFORM_NAME_MAX_LENGTH) {
     throw new DataError('salvar console', CONSTRAINT_MESSAGES.user_platforms_fields_valid, undefined, 'user_platforms_fields_valid');
   }
@@ -546,11 +530,6 @@ function withoutReason(participant: VoteParticipant): Profile {
   return profile;
 }
 
-/**
- * Mirrors the web's `fetchRankingFromRpc`: the SQL function chooses between the live cycle and
- * its frozen snapshot, then returns all card data in one round trip. `null` means PostgREST has
- * not received the migration yet and the previous table-based implementation must be used.
- */
 async function rankingFromRpc(
   client: DataSupabaseClient,
   clubId: string,
@@ -566,8 +545,6 @@ async function rankingFromRpc(
 
   const result = data as unknown as { mode: 'live' | 'snapshot'; items: RankingRpcItem[] };
   return (result.items || []).map(row => {
-    // The ranking card deliberately receives the compact game shape. Long text and media are
-    // still loaded by the game screen, just as on web.
     const game = { description: '', ...row.game } as Game;
     const choiceProfiles: Record<VoteChoice, VoteParticipant[]> = {
       would_play: row.would_play || [],
@@ -701,7 +678,6 @@ export class DataClient {
     return this.clubId;
   }
 
-  /** Active members of the client's club (RLS lets members read each other's memberships). */
   private async clubMemberIds(client: DataSupabaseClient, clubId: string): Promise<string[]> {
     const { data, error } = await client.from('club_memberships')
       .select('user_id')
@@ -772,7 +748,6 @@ export class DataClient {
       if (membership.error) throw membership.error;
       const role = (membership.data as { role?: unknown } | null)?.role;
       const clubRole: ClubRole | null = role === 'owner' || role === 'admin' || role === 'member' ? role : null;
-      // Email is not a public profile column; only the signed-in account sees its own.
       const sessionUser = session.data.session?.user;
       const withEmail = profile && sessionUser?.id === userId && sessionUser.email
         ? { ...(profile as Profile), email: sessionUser.email }
@@ -783,7 +758,6 @@ export class DataClient {
 
   async readProfile(profileId: string, isDemo: boolean): Promise<Profile | null> {
     if (isDemo) return this.demo.readProfile(profileId);
-    // A malformed id (old or hand-typed link) is "no such profile", not a database error.
     if (!UUID_PATTERN.test(profileId)) return null;
     return withDataErrors('ler perfil', 'Não foi possível carregar o perfil.', async () => {
       const { data, error } = await this.client('ler perfil').from('profiles')
@@ -864,7 +838,6 @@ export class DataClient {
       if (!gameIds.length) return [];
       const memberIds = await this.clubMemberIds(client, clubId);
       const [{ data: completed, error: completedError }, { data: games, error: gamesError }, { data: backlog, error: backlogError }] = await Promise.all([
-        // Completions count only the club's members (RLS further hides private libraries).
         memberIds.length
           ? client.from('game_progress').select('game_id, user_id').eq('status', 'finished').in('game_id', gameIds).in('user_id', memberIds)
           : Promise.resolve({ data: [], error: null }),
@@ -1011,8 +984,6 @@ export class DataClient {
 
   async readLibrary(input: LibraryQuery): Promise<ProfileWithGames> {
     if (input.isDemo) return this.demo.readLibrary(input.profileId);
-    // Profiles outside the member's clubs come back as a null profile with an empty library (RLS);
-    // a malformed id gets the same answer instead of a database error.
     if (!UUID_PATTERN.test(input.profileId)) return libraryFromRows(null, [], [], [], [], []);
     return withDataErrors('ler biblioteca', 'Não foi possível carregar a biblioteca.', async () => {
       const client = this.client('ler biblioteca');
@@ -1021,7 +992,6 @@ export class DataClient {
         client.from('backlogs').select('created_at, games (*)').eq('user_id', input.profileId).order('created_at', { ascending: false }),
         client.from('game_progress').select('id, user_id, game_id, status, rating, rating_mode, rating_details, started_at, finished_at, updated_at, games (*)').eq('user_id', input.profileId).order('updated_at', { ascending: false }),
         client.from('favorite_games').select('created_at, games (*)').eq('user_id', input.profileId).order('created_at', { ascending: false }),
-        // Ranking membership is club data: without a club, the library has no ranking marks.
         input.voteMonth && this.clubId
           ? client.from('votes').select('game_id, user_id').eq('club_id', this.clubId).eq('vote_month', input.voteMonth)
           : Promise.resolve({ data: [], error: null }),
@@ -1058,7 +1028,6 @@ export class DataClient {
         if (error) throw error;
         return (data || []) as unknown as GameProgress[];
       }
-      // The club's members (or just the account without a club); personal progress stays account-wide.
       const memberIds = this.clubId ? await this.clubMemberIds(client, this.clubId) : [input.userId];
       const [{ data: profiles, error: profilesError }, { data: progress, error: progressError }] = await Promise.all([
         client.from('profiles').select('id, name, avatar_url, avatar_crop').in('id', memberIds).order('name'),

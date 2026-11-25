@@ -60,7 +60,6 @@ function RootNavigator() {
       pendingIntent: peekNavIntent(),
       mfaPending,
     });
-    // A session waiting on the code is not settled: once verified it opens the intent or home.
     if (ready && !mfaPending) settledUserId.current = userId;
     if (action.type === 'clear-intent') clearNavIntent();
     else if (action.type === 'open-intent') {

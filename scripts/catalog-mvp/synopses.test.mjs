@@ -46,7 +46,6 @@ test("migration moves description to its language with provenance, losing nothin
   assert.deepEqual([games[0].synopses.original, en.kind, en.status, en.approvedBy, en.source.license, en.source.url],
     ["en", "verbatim_extract", "approved", "collector", "CC BY-SA 4.0", "https://en.wikipedia.org/wiki/Quake"]);
   assert.equal(games[2].synopses, undefined);
-  // The 08/09 seed texts were written by the track A LLM: recorded as rewrites, still shown.
   assert.deepEqual([games[3].synopses.languages["pt-BR"].kind, games[3].synopses.languages["pt-BR"].llm.model], ["original_rewrite", "gpt-5.6-luna"]);
   assert.equal(planMigration(games, "later").migrated, 0, "idempotent");
 });
@@ -66,7 +65,6 @@ test("display rule: approved pt-BR, otherwise the original; drafts and English r
   assert.equal(sourceSynopsisText(game), EN, "the media-review fingerprint keeps the original");
   reviewSynopsis(game, { language: "pt-BR", action: "reject", note: "tom" }, "2026-11-25T00:00:00.000Z");
   assert.deepEqual([game.description, game.revision], [EN, 5]);
-  // Portuguese original + English rewrite: the English text is never the one displayed.
   const pt = legacy(2, { description: PT });
   migrateGame(pt);
   const english = generatedEntry({ text: EN, language: "en", reference: referenceFor(pt, "en"), referenceLanguage: "pt-BR", execution, item: { confidence: "high" }, at: "x" });
@@ -86,7 +84,6 @@ test("review actions validate state, record an audit trail and protect the origi
   const edit = reviewSynopsis(game, { language: "pt-BR", action: "edit", text: `${PT} Editado.` }, "t1");
   assert.deepEqual([edit.previousText, edit.to.status, game.synopses.languages["pt-BR"].edited, edit.displayChanged], [PT, "draft", true, false]);
   assert.equal(edit.to.textSha256, sha256(`${PT} Editado.`));
-  // A changed reference makes approval refuse until the text is regenerated.
   game.synopses.languages.en.text = `${EN} Changed.`;
   assert.throws(() => reviewSynopsis(game, { language: "pt-BR", action: "approve" }), /reference_changed_regenerate/);
 });
@@ -112,7 +109,6 @@ test("collector writes go through the model: new originals, replacements and rej
   rejectCollectedSynopsis(game, "describes another edition");
   assert.deepEqual([game.synopses.languages.en.status, game.synopses.languages["pt-BR"].status, game.description], ["rejected", "rejected", ""]);
   setCollectedSynopsis(game, PT, { source: "https://example.com", method: "official" });
-  // The rejected English original and the rejected pt-BR rewrite are both kept in `replaced`.
   assert.deepEqual([game.synopses.original, game.description, game.synopses.replaced.length, game.synopses.languages.en], ["pt-BR", PT, 2, undefined]);
   assert.equal(needsGeneration(game, "en"), true);
 });
@@ -181,10 +177,8 @@ test("generate: dry run by default, drafts only, budget cap, resumable, failures
     assert.equal(state.failed[`${id(2)}:pt-BR`].reason, "missing_from_output");
     const audit = (await readFile(join(dir, "synopses", "audit.jsonl"), "utf8")).trim().split("\n").map(JSON.parse);
     assert.deepEqual(audit.map((entry) => entry.action), ["draft", "draft"]);
-    // Resume: nothing left except the failed game, which is skipped until --retry-failed.
     assert.equal((await quiet(() => main(["generate", "--dir", dir], { execute }))).selected, 0);
     assert.equal((await quiet(() => main(["generate", "--dir", dir, "--retry-failed"], { execute }))).selected, 1);
-    // The budget stops before any call once it is spent.
     calls.length = 0;
     const capped = await quiet(() => main(["generate", "--dir", dir, "--execute", "--retry-failed", "--budget-usd", "0.0005"], { execute }));
     assert.deepEqual([calls.length, capped.stopped], [0, "budget"]);

@@ -27,7 +27,6 @@ export interface NotesLocalStore {
     noteId: string,
   ): Promise<NoteSyncMetadata | undefined>;
   saveMetadata(metadata: NoteSyncMetadata): Promise<void>;
-  /** Removes the note and its metadata (a deletion the user made and the server confirmed). */
   forget(userId: string, noteId: string): Promise<void>;
 }
 
@@ -48,16 +47,11 @@ export interface NotesSyncStores {
 }
 
 export interface NotesSyncOptions {
-  /** Explicit user retry: also resend notes whose current version the server already rejected. */
   retryRejected?: boolean;
 }
 
 export type NotesWriteErrorKind = "rate-limited" | "rejected";
 
-/**
- * A write the server refused on purpose (guard_personal_payload): `rate-limited` is transient and
- * stops further writes in the same sync; `rejected` is permanent for that exact note version.
- */
 export class NotesWriteError extends Error {
   readonly kind: NotesWriteErrorKind;
 
@@ -249,7 +243,6 @@ async function markPending(
   });
 }
 
-/** Avoids a request that is known to fail: a rejected version, or any write after a rate limit. */
 async function deferWrite(
   local: LocalNote,
   metadata: NoteSyncMetadata | undefined,
@@ -415,7 +408,6 @@ async function syncOne(
           item: { noteId: local.id, status: "synced", source },
         };
       } catch (insertError) {
-        // The guard trigger refused the row, so it was never committed.
         if (insertError instanceof NotesWriteError) throw insertError;
         let found: LocalNote | null;
         try {
@@ -685,8 +677,6 @@ export async function syncNotes(
     now,
     gate: { retryRejected: Boolean(options.retryRejected) },
   };
-  // Sequential on purpose: the server rate-limits note writes per user, so a burst of parallel
-  // inserts would fail together; after the first rate limit the remaining writes are deferred.
   const results: SyncOneResult[] = [];
   for (const id of ids) {
     results.push(
@@ -702,7 +692,6 @@ export async function syncNotes(
   return buildResult(results);
 }
 
-/** The server copy changed after this device last saw it; a new sync presents the conflict. */
 export class StaleNoteConflictError extends Error {
   readonly noteId: string;
 
@@ -792,20 +781,10 @@ export async function resolveNoteConflict(
 }
 
 export type NoteWriteResult =
-  /** The server confirmed exactly this version. */
   | { status: "synced" }
-  /** Kept on this device and marked pending; the next sync sends it. */
   | { status: "pending"; error: string }
-  /** The server copy changed meanwhile; a new sync presents both versions. */
   | { status: "conflict" };
 
-/**
- * Saves a note the user just created or edited: first on this device (pending), then on the
- * server. A new note is inserted; a note the server confirmed before is updated only if the server
- * still holds that confirmed version (compare-and-set), so a change made on another device becomes
- * a conflict instead of being overwritten. Network failures keep the note pending locally. A
- * permanent refusal (`NotesWriteError` "rejected") restores the previous local state and is thrown.
- */
 export async function writeNote(
   context: NotesSyncContext,
   note: LocalNote,
@@ -823,7 +802,6 @@ export async function writeNote(
     await markPending(localStore, note, metadata, now);
     staged = true;
   } catch {
-    // Without a local copy the write still goes to the server; failures then reach the caller.
   }
 
   const confirm = async (remote: LocalNote): Promise<NoteWriteResult> => {
@@ -834,8 +812,6 @@ export async function writeNote(
     return { status: "synced" };
   };
 
-  // Compare against the version the server last confirmed, not the one on screen: an edit made
-  // offline is still unknown to the server.
   const expectedRemoteUpdatedAt = staged
     ? metadata?.baselineHash
       ? metadata.baselineUpdatedAt
@@ -850,8 +826,6 @@ export async function writeNote(
     try {
       return await confirm(await stores.remote.insert(note));
     } catch (insertError) {
-      // Offline: checking whether the insert landed would fail too (after retries); the note
-      // stays pending and the next sync reconciles a response that was lost.
       if (insertError instanceof NotesWriteError || isNetworkError(insertError))
         throw insertError;
       let found: LocalNote | null;
@@ -889,7 +863,6 @@ export async function writeNote(
   }
 }
 
-/** After the server confirmed a deletion the user made, removes the note from this device too. */
 export async function forgetDeletedNote(
   context: NotesSyncContext,
   noteId: string,
@@ -898,11 +871,6 @@ export async function forgetDeletedNote(
   await localStore.forget(context.userId, noteId);
 }
 
-/**
- * Sign-out cleanup: removes the user's local copies that the server already holds unchanged.
- * Unsynced notes (pending, failed, in conflict, or never confirmed) stay so nothing is lost, as do
- * copies whose remote deletion the user accepted. Returns how many unsynced notes remain.
- */
 export async function clearSyncedLocalNotes(
   userId: string,
 ): Promise<{ removed: number; unsynced: number }> {
@@ -959,14 +927,10 @@ interface SupabaseErrorLike {
   code?: string;
 }
 
-// Messages raised by guard_personal_payload (supabase/migrations/20261124220000_personal_payload_limits.sql).
 const RATE_LIMIT_PATTERN = /too many changes/i;
-// Older deployments raised the English sentence; current ones raise stable keys
-// (supabase/migrations/20261126040000_payload_limits.sql).
 const IMAGE_REJECTED_PATTERN = /image of up to 4 MB|note_image_invalid/i;
 const IMAGE_TOO_LARGE_PATTERN = /note_image_too_large/i;
 const IMAGE_QUOTA_PATTERN = /note_image_quota_exceeded/i;
-// CHECK (char_length(body) <= 10000) on game_notes.
 const BODY_LIMIT_PATTERN = /game_notes_body_check/i;
 const EMPTY_NOTE_PATTERN = /game_notes_check/i;
 export const NOTE_BODY_MAX_LENGTH = 10_000;
@@ -984,10 +948,6 @@ const WRITE_MESSAGES = {
 };
 const MEMBER_MESSAGES = new Set(Object.values(WRITE_MESSAGES));
 
-/**
- * Sync results keep raw failure text (fetch, PostgREST, IndexedDB) for diagnosis; this turns it
- * into something a member can read. Refusals written for members pass through unchanged.
- */
 export function memberNoteSyncMessage(message: string | undefined) {
   if (!message) return undefined;
   if (MEMBER_MESSAGES.has(message)) return message;
@@ -997,7 +957,6 @@ export function memberNoteSyncMessage(message: string | undefined) {
   );
 }
 
-/** Maps deliberate server refusals of a note write to `NotesWriteError`; other errors are returned as-is. */
 export function classifyNotesWriteError(error: SupabaseErrorLike): Error {
   const message = error.message || "";
   if (RATE_LIMIT_PATTERN.test(message)) {
@@ -1018,8 +977,6 @@ export function classifyNotesWriteError(error: SupabaseErrorLike): Error {
   if (EMPTY_NOTE_PATTERN.test(message)) {
     return new NotesWriteError("rejected", WRITE_MESSAGES.empty);
   }
-  // Data exceptions (22xxx) and integrity violations (23xxx) are deterministic for the same
-  // payload; 23505 is excluded because a duplicate id is reconciled by re-reading the row.
   if (error.code && /^2[23]/.test(error.code) && error.code !== "23505") {
     return new NotesWriteError("rejected", WRITE_MESSAGES.rejected);
   }
@@ -1042,11 +999,6 @@ const FULL_ROWS_CHUNK = 40;
 
 type GameNoteSummaryRow = Omit<GameNoteRow, "image_data_url">;
 
-/**
- * Local notes whose image can stand in for the server's: the copy is unchanged since the server
- * confirmed it, so the server row with the same `updated_at` (the notes' version token, set by
- * every write on web and mobile) carries the same image.
- */
 async function confirmedLocalNotes(
   localStore: NotesLocalStore,
   context: NotesSyncContext,
@@ -1077,10 +1029,6 @@ export function createSupabaseNotesRemote(
   localStore: NotesLocalStore = indexedDbNotesStore,
 ): NotesRemoteStore {
   return {
-    /**
-     * Lists the notes without their image payloads (base64, up to ~5 MB each) and downloads full
-     * rows only for notes this device has not confirmed at that exact version.
-     */
     async list(context) {
       const rows: GameNoteSummaryRow[] = [];
       const pageSize = 500;
@@ -1126,7 +1074,6 @@ export function createSupabaseNotesRemote(
         for (const row of (data || []) as GameNoteRow[])
           notes.set(row.id, fromGameNoteRow(row));
       }
-      // A note deleted between the two reads is simply absent, as if listed a moment later.
       return rows.flatMap((row) => {
         const note = notes.get(row.id);
         return note ? [note] : [];

@@ -1,6 +1,3 @@
-// The media S3 client (apps/web/src/lib/media-s3.ts) against the local Supabase Storage S3
-// endpoint: put, head, public read, presigned GET and PUT, delete. Local stack only.
-//   npm run test:media-storage
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
 import { mediaConfig } from "../../apps/web/src/lib/media-config.ts";
@@ -41,12 +38,10 @@ try {
   assert.ok(signedPut.ok, `presigned PUT: HTTP ${signedPut.status}`);
   assert.equal((await client.head(otherKey))?.size, 3);
 
-  // x-amz-content-sha256 is verified by R2 (and S3), not by the local Supabase Storage: not tested here.
-
   await client.delete(key);
   await client.delete(otherKey);
   assert.equal(await client.head(key), null, "deleted");
-  await client.delete(key); // deleting again is fine
+  await client.delete(key);
   console.log("media storage: put, head, public read, presigned GET/PUT and delete OK");
 } finally {
   await dropLocalBucket(bucket);

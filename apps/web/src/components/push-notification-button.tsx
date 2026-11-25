@@ -42,10 +42,8 @@ export function PushNotificationButton({ className = '' }: { className?: string 
         if (active) setState('inactive');
         return;
       }
-      // The browser subscription survives sign-outs: it may still belong to the previous account.
       const owned = await ownsPushSubscription(subscription.endpoint);
       if (owned === false) {
-        // Unsubscribing invalidates the endpoint, so the other account stops getting notices here.
         await subscription.unsubscribe().catch(() => false);
       }
       if (active) setState(owned ? 'enabled' : 'inactive');

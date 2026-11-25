@@ -1,6 +1,5 @@
 import pg from "pg";
 import { readFile, readdir } from "node:fs/promises";
-// This command deliberately cannot target the linked production project.
 const db = new pg.Client({
   connectionString: "postgresql://postgres:postgres@127.0.0.1:54382/postgres",
 });
@@ -26,7 +25,6 @@ try {
     "migration_preferences_favorites.sql",
     "migration_rewards.sql",
     "migration_push_notifications.sql",
-    // Applied by hand in production alongside the master-era supabase migrations.
     "migration_push_notification_events.sql",
     "migration_avatar_crop.sql",
     "migration_user_platforms_visibility.sql",
@@ -41,8 +39,6 @@ try {
     ["../../supabase/migrations/", migrations],
   ] as const) {
     for (const name of names) {
-      // Historical production-only reward grants require actual August participants.
-      // Do not fabricate that history in a fresh local fixture database.
       if (
         [
           "20260829160000_cosmic_campfire_reward.sql",

@@ -7,12 +7,10 @@ import { parseDay, type GameClubRelation } from "@/lib/diary";
 
 const monthFormat = new Intl.DateTimeFormat("pt-BR", { month: "short", year: "numeric" });
 
-/** "nov 2026" */
 function shortMonth(month: string) {
   return monthFormat.format(parseDay(`${month}-01`)).replace(".", "").replace(" de ", " ");
 }
 
-/** Where a relation leads: the club's page, its vote, or the page of that past cycle. */
 export function relationHref(relation: GameClubRelation) {
   const club = `/c/${encodeURIComponent(relation.club_slug)}`;
   if (relation.kind === "current") return club;
@@ -27,15 +25,10 @@ function describe(relation: GameClubRelation) {
     const count = relation.would_play || 0;
     return { title: "Na votação", detail: `${count} ${count === 1 ? "jogaria" : "jogariam"}`, Icon: ThumbsUp };
   }
-  // A month-long cycle already says its month in the title; any other length gets it here.
   const monthly = cyclePeriod(relation.started_at, relation.ends_at) === "month";
   return { title: cycleGameName(relation, { withYear: true }), detail: monthly ? "Ciclo encerrado" : shortMonth(relation.month), Icon: History };
 }
 
-/**
- * "Nos seus clubes": one row per relation of the game with any club of the person (the active
- * club plays no part here), each leading to that club's screen. Nothing when there is none.
- */
 export function ClubRelations({ relations }: { relations: readonly GameClubRelation[] }) {
   if (!relations.length) return null;
   return (

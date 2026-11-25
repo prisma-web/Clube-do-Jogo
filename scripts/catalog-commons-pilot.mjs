@@ -7,7 +7,6 @@ await mkdir(directory, { recursive: true });
 const disk = await statfs(directory);
 if (disk.bavail * disk.bsize < 1024 ** 3)
   throw new Error("Less than 1 GiB free");
-// Reuse exactly the ten identities of the previous probe; no arbitrary search input.
 const cohort = JSON.parse(
   await readFile(".local/media-probe/results.json", "utf8"),
 ).results;

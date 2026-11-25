@@ -1,11 +1,7 @@
 import { expect, test } from '@playwright/test';
 
-// Demo mode: Explorar lists the demo catalog. Back from a game must land where the list was left
-// (docs/phase3-redesign.md › Navegação), with the browser's Back and with the app's "‹ Voltar".
 test.use({ viewport: { width: 390, height: 844 } });
 
-// The demo catalog fits in about one screen: a tall block above the grid makes the cards sit deep
-// in the page, as they do after loading more pages of the real catalog.
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     document.addEventListener('DOMContentLoaded', () => {
@@ -25,7 +21,6 @@ for (const back of ['browser', 'app'] as const) {
     await expect(cards.first()).toBeVisible({ timeout: 30_000 });
     const target = cards.nth(Math.floor((await cards.count()) / 2));
     const href = await target.getAttribute('href');
-    // Compile the game route first: a dev server's first compile can turn the click into a full reload.
     await page.request.get(href!);
     await target.scrollIntoViewIfNeeded();
     await page.evaluate(() => window.scrollBy(0, 80));

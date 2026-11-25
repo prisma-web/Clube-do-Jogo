@@ -1,4 +1,3 @@
-// Local fixture only. One browser; no parallel pages or production credentials.
 import { chromium } from "playwright";
 import { mkdir, readFile } from "node:fs/promises";
 import pg from "pg";
@@ -85,7 +84,6 @@ try {
     timeout: 90000,
   });
   await page.getByRole("heading", { name: "Pong", exact: true }).waitFor();
-  // Personal status from the game page (phase 3: catalog first). "Quero jogar" is the backlog.
   const status = page.getByRole("button", { name: /^(Definir status do jogo|Status: .*)/ });
   await status.waitFor();
   if ((await status.getAttribute("aria-label")) !== "Status: Quero jogar. Alterar") {
@@ -95,7 +93,6 @@ try {
   await page.reload({ waitUntil: "networkidle" });
   await page.getByRole("button", { name: "Status: Quero jogar. Alterar", exact: true }).waitFor();
   await page.screenshot({ path: out + "/fullstack-game-desktop.png" });
-  // The club address of a game leads to the one game page.
   await page.goto(base + "/c/catalogo-local/jogos/" + game.id, {
     waitUntil: "networkidle",
     timeout: 90000,

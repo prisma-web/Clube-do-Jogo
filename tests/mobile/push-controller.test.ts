@@ -292,7 +292,6 @@ test('a session that is not assured (MFA pending) never calls the route and show
     status: 'enabled', registered: false, remoteUnlinkPending: false, sessionUnassured: true, error: null,
   });
 
-  // Once the session is assured, the next reconcile (foreground, token change) links the device.
   assured = true;
   await controller.reconcile();
   assert.equal(api.registrations.length, 1);

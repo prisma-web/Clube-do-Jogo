@@ -1,33 +1,3 @@
--- Profiles seen by other people (Letterboxd-like public profile) and "Ver como os outros veem".
---
--- 1. The audience predicate. Who may read a log or a list is decided by RLS (logs_read, lists_read
---    in 20261127050000_phase2_diary.sql): the author, or anyone not blocked when it is 'public', or a
---    follower when it is 'followers'. audience_sees_diary(visibility, as_follower) is that rule for a
---    hypothetical reader who is not the author and not blocked; tests/sql/profile-audience.test.ts
---    proves it agrees with RLS for real readers.
---
--- 2. The visitor preview of your own profile. Every function below reads only the caller's own rows
---    (user_id = auth.uid()) and narrows them further, as SECURITY INVOKER, so none can return anything
---    the caller could not already read. The audience is two facts about the imagined visitor:
---      as_follower  the visitor follows you;
---      as_member    the visitor is in one of your clubs.
---    profile_preview_access   whether that visitor finds the profile at all (profiles_read_shared /
---                             profiles_read_social: a club co-member, a follow, or public content) and
---                             the library (readable_library_user_ids: a co-member when the library is
---                             'club_members'); favorites, statuses, backlog and consoles follow it.
---    profile_preview_logs     the caller's logs that visitor may read (SETOF game_logs, so PostgREST
---                             embeds games like a table read).
---    profile_preview_lists    the same for lists (SETOF game_lists; items follow their list).
---    profile_preview_stats    profile_stats(auth.uid()) as that visitor would get it.
---
--- 3. Followers and following of a profile (profile_follows). user_follows stays readable only by the
---    two people of a row. This SECURITY DEFINER function lists them for a reader who may see the
---    profile (can_view_profile), and only the people whose own profile that reader may see (the same
---    rule, evaluated per person); the others are counted in "hidden", never named. Blocked pairs are
---    excluded by can_view_profile's rule, as everywhere else. The counts were already public to the
---    same readers (follow_counts).
---
--- Additive and idempotent: new functions only, no policy or data change.
 BEGIN;
 
 CREATE OR REPLACE FUNCTION public.audience_sees_diary(visibility text, as_follower boolean) RETURNS boolean
@@ -60,9 +30,6 @@ LANGUAGE sql STABLE SECURITY INVOKER SET search_path = public AS $$
  WHERE g.owner_id = auth.uid() AND session_assured() AND audience_sees_diary(g.visibility, as_follower);
 $$;
 
--- Same shape and arithmetic as profile_stats; "finished" counts statuses only when the visitor may
--- read the library, plus the logs they may read. Whether you follow the visitor back is unknown, so
--- follows_me is false.
 CREATE OR REPLACE FUNCTION public.profile_preview_stats(as_follower boolean DEFAULT false, as_member boolean DEFAULT false) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path = public AS $$
 DECLARE me uuid := auth.uid(); reach jsonb; library boolean; follower boolean := coalesce(as_follower, false);
@@ -91,8 +58,6 @@ BEGIN
  RETURN result;
 END $$;
 
--- direction 'followers' (who follows target_user) or 'following' (whom target_user follows), newest
--- follow first. Null when the caller may not see target_user's profile.
 CREATE OR REPLACE FUNCTION public.profile_follows(target_user uuid, direction text DEFAULT 'followers', max_results integer DEFAULT 200)
 RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public AS $$
@@ -102,7 +67,6 @@ BEGIN
  IF me IS NULL OR NOT session_assured() THEN RAISE EXCEPTION 'Authentication required' USING ERRCODE = '42501'; END IF;
  IF direction NOT IN ('followers', 'following') THEN RAISE EXCEPTION 'Invalid direction' USING ERRCODE = '22023'; END IF;
  IF NOT can_view_profile(target_user) THEN RETURN NULL; END IF;
- -- can_view_profile(person) for every person, with its arrays computed once.
  shared := visible_profile_ids(); social := social_profile_ids(); blocked := private.blocked_pair_ids();
  SELECT coalesce(array_agg(f.followee_id), '{}'::uuid[]) INTO mine FROM user_follows f WHERE f.follower_id = me;
  WITH people AS (

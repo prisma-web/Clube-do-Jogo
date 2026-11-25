@@ -1,5 +1,3 @@
-// Small, resumable local catalog. No product database, auth keys, or model CLI.
-// seed | collect | refresh | status; --import-pilot /absolute/dir; --limit N; --id UUID
 import {
   readFile,
   writeFile,
@@ -42,8 +40,6 @@ import {
   sourceSynopsisText,
 } from "./synopses.mjs";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
-// Some hosts have an unusable IPv6 answer for YouTube: prefer IPv4. Where YouTube is
-// blocked outright (0.0.0.0 and ::), oEmbed goes through noembed.com, see youtube.mjs.
 setDefaultResultOrder("ipv4first");
 const dir = resolve(
   process.env.CATALOG_LOCAL_DIR || resolve(root, ".local/catalog-mvp"),
@@ -122,7 +118,6 @@ process.on("SIGTERM", () => {
 sharp.concurrency(1);
 sharp.cache(false);
 async function save() {
-  // Bilingual synopses: any game that gained a legacy description is migrated (idempotent).
   for (const g of state.games) migrateGame(g);
   state.stats = {
     total: state.games.length,
@@ -182,7 +177,6 @@ function addIndexed(row) {
   return game;
 }
 try {
-  // Re-read under the lock; cleanup still runs if another writer left invalid data.
   state = await readJson(path, null);
   if (command === "seed") {
     if (state)
@@ -341,7 +335,6 @@ try {
             job = state.jobs.find((j) => j.id === game.id);
           if (game.readiness !== "ready") {
             job.priority = 20000 + Number(row.priority || 0);
-            // Requests cannot bypass a failed source's cooldown/backoff.
             if (job.status !== "retry") job.status = "queued";
           }
           await save();
@@ -410,7 +403,6 @@ try {
         reason: arg("--reject-synopsis"),
         rejectedAt: new Date().toISOString(),
       });
-      // The entry stays in g.synopses with status "rejected"; description becomes "".
       rejectCollectedSynopsis(g, arg("--reject-synopsis"));
       g.revision = (Number(g.revision) || 1) + 1;
       delete g.provenance.synopsis;
@@ -566,8 +558,6 @@ try {
     const mediaCache = resolve(dir, "cache/media");
     await mkdir(mediaCache, { recursive: true });
     const mediaGet = async (url, cap = 4_000_000) => {
-      // Cache discovery pages/JSON for one day, not original full-resolution images.
-      // Failed responses never poison the cache; fetch retains SSRF/cooldown guards.
       const key = createHash("sha256")
         .update(sourceUrl(url).href)
         .digest("hex");
@@ -601,8 +591,6 @@ try {
         maxlag: "5",
       });
     async function entities(ids, props, cacheFile, refresh = false) {
-      // Large full entities live in separate files; a batch never parses the
-      // entire growing catalog. The original 100-entity cache remains intact.
       const full = props !== "labels";
       let cached = full ? {} : await readJson(cacheFile, {});
       if (full) {
@@ -768,8 +756,6 @@ try {
             bytesBefore = state.bytes;
           const mediaIO = {
             get: mediaGet,
-            // CATALOG_SKIP_GALLERY=1: bulk collection of new identities fills the four
-            // minimum fields first; `refine` adds the gallery later.
             ...(process.env.CATALOG_SKIP_GALLERY === "1" && command === "collect" ? {} : {
             publishScreenshot: async (candidate, bytes) => {
               const folder = resolve(dir, "screenshots", g.id);
@@ -794,7 +780,7 @@ try {
               await atomic(resolve(dir, "covers", g.id + ".webp"), bytes);
               g.image_url = `/api/local-catalog/${g.id}/cover`;
               g.provenance.cover = candidate;
-              delete g.provenance.coverFile; // optimize-media measured the replaced file
+              delete g.provenance.coverFile;
             },
           };
           const media = command === "apply-review"
@@ -807,7 +793,6 @@ try {
           };
           g.issues.push(...media.issues);
           if (mediaOnly) {
-            // Media-only refinement must not change metadata schedules or collection jobs.
             g.readiness = readiness(g);
             if (projected() !== before)
               g.revision = (Number(g.revision) || 1) + 1;
@@ -845,7 +830,6 @@ try {
               const data = store.data,
                 source = `https://store.steampowered.com/app/${appid}/`;
               g.provenance.steam = { appid, title: data.name, source };
-              // The current store header avoids stale Early Access art on guessed library URLs.
               if (data.header_image)
                 covers.push({
                   url: data.header_image,
@@ -875,13 +859,10 @@ try {
             (url) => typeof url === "string" && !/\.co\.jp|\/jp\//.test(url),
           );
           const nintendo = [...new Set(values(e, "P12418"))];
-          // Product-specific Nintendo IDs outlive old promotional microsites.
           if (nintendo.length === 1)
             officials.unshift(
               `https://www.nintendo.com/en-gb/Games/-${nintendo[0]}.html`,
             );
-          // A stale promotional URL must not prevent trying another declared official source.
-          // Two pages maximum, sequentially, inside the existing per-game deadline.
           for (const official of [...new Set(officials)].slice(0, 2)) {
             if (g.image_url && g.trailer_url && g.description) break;
             try {
@@ -897,7 +878,6 @@ try {
                     /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1],
                 );
               g.provenance.officialPageTitle = pageTitle;
-              // An OG image alone can be a publisher logo or a different game.
               if (
                 img &&
                 officialPageMatches(g.title, pageTitle, g.aliases) &&
@@ -975,7 +955,6 @@ try {
               }
             }
           }
-          // Local inspection fallback, not a license grant: a Wikipedia page's lead image.
           if ((!g.image_url || !g.description) && e.sitelinks?.enwiki?.title) {
             try {
               const title = e.sitelinks.enwiki.title;

@@ -11,13 +11,7 @@ const ENCODE_TIMEOUT_MS = 20_000;
 
 type Job = { id: string; source: string; resolve: (value: string | null) => void; timer: ReturnType<typeof setTimeout> };
 
-/**
- * Re-encodes note images on a canvas inside an invisible WebView (see note-image.ts). The WebView
- * is mounted only while a job runs, so it costs nothing the rest of the time. `encode` resolves
- * to the smallest data URL the page produced, or null when it could not decode or timed out.
- */
 export function useNoteImageEncoder(): { encoder: ReactElement | null; encode(source: string): Promise<string | null> } {
-  // The WebView exists while at least one job is pending.
   const [jobCount, setJobCount] = useState(0);
   const webViewRef = useRef<WebView | null>(null);
   const readyRef = useRef(false);
@@ -39,7 +33,6 @@ export function useNoteImageEncoder(): { encoder: ReactElement | null; encode(so
     const timer = setTimeout(() => finish(id, null), ENCODE_TIMEOUT_MS);
     jobsRef.current.set(id, { id, source, resolve, timer });
     setJobCount(count => count + 1);
-    // Otherwise the page runs it once it reports ready.
     if (readyRef.current) webViewRef.current?.injectJavaScript(noteImageEncodeCall(id, source));
   }), [finish]);
 

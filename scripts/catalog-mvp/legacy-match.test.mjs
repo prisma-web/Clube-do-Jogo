@@ -22,7 +22,6 @@ test("titleKey: accents, apostrophes, roman numerals, '&' and disambiguation", (
   assert.equal(titleKey("Dead Space (2008 video game)"), "dead space");
   assert.equal(titleKey("God of War (2018)"), "god of war");
   assert.equal(titleKey("Ratchet & Clank"), "ratchet and clank");
-  // Single letters stay letters: "Pokémon X" is not "Pokémon 10".
   assert.equal(titleKey("Pokémon X"), "pokemon x");
 });
 

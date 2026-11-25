@@ -3,8 +3,6 @@ ALTER TABLE public.ranking_snapshots DROP CONSTRAINT IF EXISTS ranking_snapshots
 ALTER TABLE public.votes ADD COLUMN cycle_id uuid;
 ALTER TABLE public.club_comments ADD COLUMN cycle_id uuid;
 ALTER TABLE public.comment_reactions ADD COLUMN cycle_id uuid;
--- The backfill is not a member acting: the member-facing guards (membership, open cycle, rate
--- limit) would reject it without a session, so they are off for these three statements only.
 ALTER TABLE public.votes DISABLE TRIGGER enforce_club_vote;
 ALTER TABLE public.club_comments DISABLE TRIGGER guard_club_comment;
 ALTER TABLE public.comment_reactions DISABLE TRIGGER reaction_scope;
@@ -17,7 +15,6 @@ ALTER TABLE public.comment_reactions ENABLE TRIGGER reaction_scope;
 ALTER TABLE public.votes ADD FOREIGN KEY(club_id,cycle_id) REFERENCES public.club_cycles(club_id,id);
 ALTER TABLE public.club_comments ADD FOREIGN KEY(club_id,cycle_id) REFERENCES public.club_cycles(club_id,id);
 ALTER TABLE public.comment_reactions ADD FOREIGN KEY(club_id,cycle_id) REFERENCES public.club_cycles(club_id,id);
--- Legacy orphan rows remain readable; all new contributions require a canonical cycle.
 CREATE FUNCTION public.bind_club_cycle() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$
 DECLARE expected uuid; key text;
 BEGIN

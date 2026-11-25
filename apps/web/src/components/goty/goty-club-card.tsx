@@ -13,12 +13,6 @@ import { GOTY_MAIN_CATEGORY, gotyPhase, gotyTiming, useGotyClient, useGotyEditio
 
 type CardData = { answered: number; nominees: Pick<GotyNominee, "id" | "title" | "image_url" | "nominee_kind">[] };
 
-/**
- * The club's GOTY on the club page, only for a club that has an edition (GOTY 2026: the legacy club): the
- * Jogo do Ano nominees as a line-up of covers, how many guesses the member gave, the deadline and the way in.
- * On the phone it is the first card after the cycle while the Bolão is open (the event has a date), and sits
- * after the vote otherwise; on the desktop it heads the side column.
- */
 export function GotyClubCard({ base }: { base: string }) {
   const { user, isDemo } = useApp();
   const edition = useGotyEdition();
@@ -73,7 +67,6 @@ export function GotyClubCard({ base }: { base: string }) {
           </span>
           <span className="text-footnote text-label-3">The Game Awards</span>
         </span>
-        {/* The line-up keeps its height while the nominees load. */}
         <span aria-hidden className="mt-3 grid grid-cols-6 gap-1.5">
           {lineup.length
             ? lineup.map((nominee) => (

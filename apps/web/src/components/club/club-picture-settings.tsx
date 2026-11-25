@@ -16,9 +16,7 @@ import { mediaUploadsEnabled, uploadPicture } from "@/lib/media-upload";
 import { CLUB_ARTS, ClubArtwork, ClubCover, primeClubPicture, useClubPicture } from "./club-art";
 
 const ACCEPTED = ["image/png", "image/jpeg", "image/webp"];
-// set_club_picture refuses data URLs above 600 000 characters (club_pictures_image_valid); keep a margin.
 const MAX_PICTURE_LENGTH = 580_000;
-// A banner is at most ~1280 px wide on a large screen.
 const ENCODINGS: Array<[number, number]> = [
   [1280, 0.8],
   [1280, 0.7],
@@ -35,17 +33,12 @@ function pictureError(error: { message?: string; hint?: string } | null) {
   return "Não foi possível salvar a imagem do clube.";
 }
 
-/**
- * The club's picture in its settings (admins): a preview of the banner, "Enviar foto" / "Remover
- * foto" and "Escolher arte" (the placeholder used without a photo, automatic by default).
- */
 export function ClubPictureSettings({ club }: { club: Club }) {
   const { refresh } = useClub();
   const { isDemo, showError } = useApp();
   const toast = useToast();
   const input = useRef<HTMLInputElement>(null);
   const saved = useClubPicture(club);
-  // What was just chosen here, until the club list brings it back (undefined = follow the club).
   const [picture, setPicture] = useState<string | null | undefined>(undefined);
   const [art, setArt] = useState<number | null | undefined>(undefined);
   const [busy, setBusy] = useState(false);
@@ -72,7 +65,6 @@ export function ClubPictureSettings({ club }: { club: Club }) {
     setBusy(true);
     try {
       if (mediaUploadsEnabled() && !isDemo) {
-        // A file in the media bucket (the route checks, stores and records it).
         const saved = await uploadPicture<{ url: string; updatedAt: string }>(
           `/api/clubs/${club.id}/picture`,
           file,

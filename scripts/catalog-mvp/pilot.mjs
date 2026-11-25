@@ -1,9 +1,3 @@
-// Model pilot for the Refino LLM step. Never writes catalog.json or review/ sidecars:
-// everything lands in --out (default <dir>/pilot/<date>). Dry-run unless --execute.
-//
-//   pilot.mjs review   --ids-file ids.json --label sonnet --provider claude --model claude-sonnet-5-5 [--execute]
-//   pilot.mjs synopsis --ids-file ids.json --label synopsis-sonnet --model claude-sonnet-5-5 [--execute]
-//   pilot.mjs compare  [--check-urls]   → <out>/comparison.json + comparison.md
 import { readFile, writeFile, mkdir, readdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -41,7 +35,6 @@ Jogos:
 ${JSON.stringify(games, null, 1)}`;
 }
 
-/** Share of the candidate's word trigrams that also occur in the source (0 = fully original). */
 export function trigramOverlap(candidate, source) {
   const grams = (text) => {
     const words = String(text || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").match(/[a-z0-9]+/g) || [];
@@ -126,7 +119,6 @@ async function synopsis(values, dir, out) {
 }
 
 async function oembed(url) {
-  // youtube.com may be unreachable (DNS-blocked on some machines): noembed.com proxies the same oEmbed data.
   for (const [via, endpoint] of [["youtube", "https://www.youtube.com/oembed?format=json&url="], ["noembed", "https://noembed.com/embed?url="]]) {
     try {
       const response = await fetch(endpoint + encodeURIComponent(url), { signal: AbortSignal.timeout(10_000) });
@@ -162,7 +154,6 @@ async function compare(values, dir, out) {
       const decisions = await json(join(out, label, "runs", run, "decisions.json"), null);
       models.push({ label, run, execution, decisions });
     }
-    // Latest run per label, at <out>/<label>/decisions.json, is what the local studio UI reads.
     const latest = models.filter((m) => m.label === label && m.decisions).at(-1);
     if (latest) await writeFile(join(out, label, "decisions.json"), JSON.stringify(latest.decisions, null, 2));
     const syn = await json(join(out, label, "synopsis.json"), null);

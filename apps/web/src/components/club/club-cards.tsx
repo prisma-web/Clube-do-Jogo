@@ -26,10 +26,6 @@ import type { RankingItem } from "@/lib/types";
 import { formatRelative } from "@/lib/when";
 import { cn } from "@/lib/utils";
 
-/**
- * A section of the club page: a label, an optional link to its own page and a body with a reserved height,
- * so the page keeps its shape while each part loads (docs/product-direction.md §7).
- */
 export function ClubCard({
   label,
   href,
@@ -64,7 +60,6 @@ export function ClubCard({
   );
 }
 
-/** Skeleton lines that only show after 300 ms (and reserve the space meanwhile). */
 export function Lines({ loading, rows, children }: { loading: boolean; rows: number; children: React.ReactNode }) {
   const visible = useDelayedFlag(loading);
   if (!loading && !visible) return <>{children}</>;
@@ -83,7 +78,6 @@ export function Lines({ loading, rows, children }: { loading: boolean; rows: num
   );
 }
 
-/** The next meeting with the member's answer (or the date poll), or an invitation to propose one. */
 export function NextMeetingCard({
   base,
   meetings,
@@ -167,7 +161,6 @@ export function NextMeetingCard({
   );
 }
 
-/** The last messages of the cycle's conversation and a field that opens it, ready to type. */
 export function ConversationCard({
   base,
   thread,
@@ -176,7 +169,6 @@ export function ConversationCard({
 }: {
   base: string;
   thread: ReturnType<typeof useThread>;
-  /** Whether there is a cycle (and so a conversation) yet. */
   open: boolean;
   className?: string;
 }) {
@@ -188,8 +180,6 @@ export function ConversationCard({
         {messages.length ? (
           <ul>
             {messages.map((message) => (
-              // The row opens the conversation (its link stretches over the row); the face and the name sit
-              // above that link and open the author's profile.
               <li
                 key={message.id}
                 className="relative flex min-h-14 items-start gap-3 px-4 py-2 transition-colors hover:bg-fill-4"
@@ -250,7 +240,6 @@ export function ConversationCard({
   );
 }
 
-/** The vote on the next game: the member's votes left, the top three and the way to the voting page. */
 export function VotingCard({
   base,
   ranking,
@@ -273,7 +262,6 @@ export function VotingCard({
     <ClubCard label="Votação do próximo jogo" href={`${base}/ranking`} hrefLabel="Ver tudo" className={cn("min-h-[17rem]", className)}>
       <div className="flex items-center gap-4 px-4 pb-3">
         {loading ? (
-          // The sentence depends on the ranking: until it arrives the space is kept (a skeleton after 300 ms).
           <div aria-hidden className={cn("min-w-0 flex-1", !skeleton && "invisible")}>
             <div className="text-headline">
               <Skeleton className="inline-block h-[0.8lh] w-44 max-w-full align-middle" />

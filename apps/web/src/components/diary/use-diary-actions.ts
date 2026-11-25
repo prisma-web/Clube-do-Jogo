@@ -74,12 +74,6 @@ function renumber(items: readonly ListEntry[]): ListEntry[] {
   return items.map((item, index) => ({ ...item, position: index + 1 }));
 }
 
-/**
- * Every diary write, with its cache updates. Quick, reversible actions (status, favorites, follow,
- * list items, order, deleting a log) are optimistic: the cached data changes first, a failure
- * reverts only that change, and a toast offers "Desfazer". Forms (a log, a list) wait for the
- * server so nothing typed is lost; those functions throw and the form shows the message.
- */
 export function useDiaryActions() {
   const { supabase, userId, isDemo, cacheKey, me: myCard } = useDiary();
   const { show } = useToast();
@@ -118,7 +112,6 @@ export function useDiaryActions() {
         );
     };
 
-    /** Writes one log into the cached diary, the game's own diary and, when it decides the status, the shelves. */
     async function placeLog(entry: DiaryEntry) {
       await patchLogs((entries) => upsertEntry(entries, entry));
       let applies = Boolean(entry.status_after);
@@ -158,7 +151,6 @@ export function useDiaryActions() {
       await patchGame(entry.game_id, (diary) => ({ ...diary, logs: diary.logs.filter((item) => item.id !== entry.id) }));
       try {
         if (!isDemo) await deleteLog(supabase, entry.id);
-        // Undoing a new log also puts back the status the game had before it.
         if (restoreStatus !== undefined) await setStatus(entry.game, restoreStatus, entry.status_after, { quiet: true });
       } catch (error) {
         await placeLog(entry);
@@ -182,7 +174,6 @@ export function useDiaryActions() {
       }
     }
 
-    /** Saves a new log. Throws the backend error: the form stays open and shows it. */
     async function createLog(game: DiaryGame, input: LogInput, previousStatus: GameStatus | null): Promise<DiaryEntry> {
       const now = new Date().toISOString();
       const entry: DiaryEntry = { id: crypto.randomUUID(), user_id: me, game_id: game.id, ...input, created_at: now, updated_at: now, game };
@@ -197,7 +188,6 @@ export function useDiaryActions() {
       return entry;
     }
 
-    /** Saves changes to a log. Throws the backend error for the form. */
     async function editLog(entry: DiaryEntry, input: LogInput): Promise<DiaryEntry> {
       if (!isDemo) await updateLog(supabase, entry.id, input);
       const next: DiaryEntry = { ...entry, ...input, updated_at: new Date().toISOString() };
@@ -208,7 +198,6 @@ export function useDiaryActions() {
       return next;
     }
 
-    /** The profile's four highlights, in order. */
     async function setHighlights(games: readonly DiaryGame[], previous: readonly DiaryGame[], { quiet }: Quiet = {}): Promise<boolean> {
       const key = cacheKey(diaryKeys.favorites(me));
       let created: DiaryGame[] = [];
@@ -232,7 +221,6 @@ export function useDiaryActions() {
           undo: () =>
             void (async () => {
               if (!(await setHighlights(previous, games, { quiet: true }))) return;
-              // Games that only became favorites through this change stop being favorites.
               for (const game of created) await setFavorite(game, false, { quiet: true });
             })(),
         });
@@ -306,20 +294,17 @@ export function useDiaryActions() {
       return true;
     }
 
-    /** Creates a list. Throws the backend error for the form. */
     async function addList(input: ListInput): Promise<GameList> {
       const now = new Date().toISOString();
       const list: GameList = isDemo
         ? { id: crypto.randomUUID(), owner_id: me, ...input, created_at: now, updated_at: now }
         : await createList(supabase, input);
       await patchLists((lists) => [{ ...list, item_count: 0, covers: [] }, ...lists]);
-      // The new list opens right away: its (empty) detail is known without a request.
       setQueryData<ListDetail | null>(cacheKey(diaryKeys.list(list.id)), { list, owner: myCard, items: [] });
       refreshStats();
       return list;
     }
 
-    /** Saves a list's title, description, type and visibility. Throws the backend error for the form. */
     async function editList(list: GameList, input: ListInput): Promise<void> {
       if (!isDemo) await updateList(supabase, list.id, input);
       await patchList(list.id, (detail) => ({ ...detail, list: { ...detail.list, ...input } }));
@@ -327,7 +312,6 @@ export function useDiaryActions() {
       show({ message: "Lista atualizada" });
     }
 
-    /** Deletes a list (after a confirmation: it cannot be undone). */
     async function removeList(list: GameList): Promise<boolean> {
       try {
         if (!isDemo) await deleteList(supabase, list.id);
@@ -405,7 +389,6 @@ export function useDiaryActions() {
       return true;
     }
 
-    /** Saves a new order (every game of the list). */
     async function setListOrder(list: GameList, next: readonly ListEntry[], previous: readonly ListEntry[], { quiet }: Quiet = {}): Promise<boolean> {
       if (next.every((item, index) => item.game.id === previous[index]?.game.id)) return false;
       await patchListItems(list.id, () => renumber(next));

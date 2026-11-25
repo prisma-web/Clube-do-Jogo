@@ -8,7 +8,6 @@ export type NavIntent =
   | { pathname: typeof GOTY_ROUTE; params?: { tab: GotyTabParam } };
 
 export const DEFAULT_APP_ROUTE = '/(app)/(tabs)/clube' as const;
-/** The two-step challenge; its pathname is the route href. */
 export const MFA_ROUTE = '/verificar' as const;
 export const APP_STACK_ANCHOR = '(tabs)' as const;
 export const AUTHENTICATED_INTENT_NAVIGATION_OPTIONS = { withAnchor: true } as const;
@@ -41,7 +40,6 @@ export interface RootNavigationState {
   settledUserId: string | null | undefined;
   pathname: string;
   pendingIntent: NavIntent | null;
-  /** Signed in with the password, the account has a verified factor, and the code is still due. */
   mfaPending?: boolean;
 }
 
@@ -121,7 +119,6 @@ export function peekNavIntent(): NavIntent | null {
 
 export function decideRootNavigation(state: RootNavigationState): RootNavigationAction {
   if (!state.ready) return { type: 'none' };
-  // The challenge comes first; a pending deep link waits for it (opened once the session settles).
   if (state.mfaPending) return state.pathname === MFA_ROUTE ? { type: 'none' } : { type: 'open-verify' };
   if (!state.userId) {
     return typeof state.settledUserId === 'string' ? { type: 'clear-intent' } : { type: 'none' };

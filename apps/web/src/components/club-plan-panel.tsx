@@ -15,7 +15,6 @@ type Plan = {
   grace_until?: string;
 };
 
-/** O plano do clube: gratuito ou premium, ocupação e limites. Reserva a altura enquanto carrega. */
 export function ClubPlanPanel() {
   const { club } = useClub();
   const id = club?.id;

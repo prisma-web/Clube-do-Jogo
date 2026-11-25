@@ -10,10 +10,6 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Page, PageHeader } from "@/components/ui/page";
 import { formatCycle } from "@/lib/utils";
 
-/**
- * The conversation of the open cycle on its own screen (where notifications and the club page lead;
- * `?escrever=1` arrives with the field focused). Past cycles are read on their own page (`/ciclos/<mês>`).
- */
 export default function ConversationPage() {
   const { club } = useClub();
   const { activeCycle, cycles, isDemo } = useApp();

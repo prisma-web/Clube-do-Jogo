@@ -20,18 +20,12 @@ import { useFavorites, useProfileShowcase, useProfileStats } from '@/state/diary
 
 const BACKDROP_HEIGHT = 168;
 
-/**
- * A profile as a showcase (the web's profile vitrine): a backdrop made of the favorite covers in the
- * person's tone and intensity, the avatar and name, the favorites as a fanned hand of 1–5 cards and the
- * numbers (games this year, finished, average, followers). Editing the showcase stays on the web for now.
- */
 export function ProfileVitrine({ userId, name, bio, avatarUrl, avatarCrop, actions }: {
   userId: string;
   name: string | null | undefined;
   bio?: string | null;
   avatarUrl: string | null | undefined;
   avatarCrop?: AvatarCrop | null;
-  /** Buttons beside the name (edit, follow). */
   actions?: ReactNode;
 }) {
   const colors = useThemeColors();
@@ -92,7 +86,6 @@ export function ProfileVitrine({ userId, name, bio, avatarUrl, avatarCrop, actio
   );
 }
 
-/** The favorites as a hand of cards: centered, all visible, tilted away from the middle. */
 function FavoritesHand({ games }: { games: ReadonlyArray<{ id: string; title: string; image_url: string | null }> }) {
   const styles = useStyles();
   const router = useRouter();

@@ -34,7 +34,7 @@ test('only loopback or *.ts.net Supabase URLs count as local', () => {
     assert.equal(previewSupabaseUrlAllowed(url), true, url);
   for (const url of [
     'https://abcdefgh.supabase.co',
-    'http://a.b.ts.net:8451', // tailnet hosts are served over HTTPS
+    'http://a.b.ts.net:8451',
     'https://ts.net',
     'https://evil.ts.net.example.com',
     'https://user:pass@a.b.ts.net',

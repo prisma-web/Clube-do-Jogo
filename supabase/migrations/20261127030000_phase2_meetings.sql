@@ -1,42 +1,3 @@
--- Phase 2 meetings (docs/product-direction.md §4, §9).
---
--- States: proposed -> planning -> scheduled -> done, and cancelled from any of the first three.
---   'proposed' is the extra state for a member's proposal waiting for an admin ("Membros podem
---   criar uma proposta, que o admin aprova"); an admin's meeting starts in 'planning', or in
---   'scheduled' when the date is given at creation.
--- Members read everything of their clubs (RLS through my_club_ids(), statement level). Every
--- write goes through the SECURITY DEFINER RPCs below, which check club_role() (active member of
--- a non-archived club with an assured session). The child tables repeat club_id so their
--- policies need no join, and each RPC touches club_meetings.updated_at so one realtime
--- subscription on club_meetings tells a screen that anything about the meeting changed.
---
--- Reminders (meeting_reminders, service role only) are recomputed by triggers whenever the
--- schedule, an RSVP or a membership changes:
---   no answer -> 7 days, 3 days and 1 day before      (rsvp_7d, rsvp_3d, rsvp_1d)
---   "maybe"   -> 2 days before                         (maybe_2d)
---   "going"   -> 3 hours before                        (going_3h)
--- Moments already in the past are not scheduled. A new date discards every reminder of the old
--- one. claim_due_meeting_reminders (service role, called by /api/push/worker) turns due
--- reminders into notifications + push jobs; when several are due at once for one person (the
--- worker was down) only the latest is sent.
---
--- Stable errors (ERRCODE P0001, message = key, hint = Portuguese text):
---   meeting_invalid            unknown mode/kind/field, empty option, foreign cycle or option
---   meeting_invalid_state      the action does not apply to the meeting's current state
---   meeting_time_required      deciding or rescheduling without a date
---   meeting_time_past          a date that is not in the future
---   meeting_not_scheduled      RSVP on a meeting that is not scheduled
---   meeting_not_started        marking as done before the meeting's date
---   meeting_limit_reached      20 open meetings in the club
---   meeting_proposal_limit     3 pending proposals by the same member
---   meeting_option_limit       20 suggestions of one kind in a meeting
---   rate_limited               more than 60 meeting actions in a minute
--- Text limits are the named CHECK constraints (23514): club_meetings_title_limit,
--- club_meetings_notes_limit, club_meetings_location_name_limit, club_meetings_location_url_valid,
--- club_meetings_cancel_reason_limit, club_meeting_options_location_name_limit,
--- club_meeting_options_location_url_valid, club_meeting_rsvps_reason_limit.
--- 42501 'Membership required' (not an active member, or no such meeting) and
--- 'Action not permitted' (member trying an admin action).
 BEGIN;
 
 CREATE TABLE IF NOT EXISTS public.club_meetings (
@@ -94,8 +55,6 @@ CREATE INDEX IF NOT EXISTS club_meeting_options_meeting ON public.club_meeting_o
 CREATE UNIQUE INDEX IF NOT EXISTS club_meeting_options_time_key ON public.club_meeting_options (meeting_id, starts_at) WHERE kind = 'time';
 CREATE INDEX IF NOT EXISTS club_meeting_options_club ON public.club_meeting_options (club_id);
 
--- Natural key (option_id, user_id); the surrogate id keeps realtime DELETE events (which carry
--- only the primary key and are not filtered by RLS) free of user ids.
 CREATE TABLE IF NOT EXISTS public.club_meeting_option_votes (
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
  option_id uuid NOT NULL REFERENCES public.club_meeting_options(id) ON DELETE CASCADE,
@@ -157,7 +116,6 @@ BEGIN
  END LOOP;
 END $$;
 
--- "Encontro de <jogo do ciclo>" when the meeting has no title of its own.
 CREATE OR REPLACE FUNCTION public.meeting_label(target public.club_meetings) RETURNS text
 LANGUAGE sql STABLE SET search_path = public AS $$
  SELECT coalesce(
@@ -166,7 +124,6 @@ LANGUAGE sql STABLE SET search_path = public AS $$
   'Encontro do clube');
 $$;
 
--- Recomputes the unclaimed reminders of a meeting (for one person or everyone).
 CREATE OR REPLACE FUNCTION public.refresh_meeting_reminders(target_meeting uuid, target_user uuid DEFAULT NULL) RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 DECLARE m club_meetings;
@@ -193,7 +150,6 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 DECLARE item record;
 BEGIN
  IF TG_TABLE_NAME = 'club_meetings' THEN
-  -- A new date starts a new round: reminders already sent for the old date may be sent again.
   IF TG_OP = 'UPDATE' AND NEW.starts_at IS DISTINCT FROM OLD.starts_at THEN
    DELETE FROM meeting_reminders WHERE meeting_id = NEW.id;
   END IF;
@@ -218,8 +174,6 @@ DROP TRIGGER IF EXISTS sync_meeting_reminders ON public.club_memberships;
 CREATE TRIGGER sync_meeting_reminders AFTER INSERT OR UPDATE OF status ON public.club_memberships
   FOR EACH ROW EXECUTE FUNCTION public.sync_meeting_reminders();
 
--- One notification about a meeting for the given people. The actor is the session user (NULL
--- for the worker). push_recipients NULL = push to everyone notified.
 CREATE OR REPLACE FUNCTION public.notify_meeting(
   m public.club_meetings, target_kind text, recipients uuid[], push_recipients uuid[] DEFAULT NULL,
   extra jsonb DEFAULT '{}'::jsonb, target_dedupe text DEFAULT NULL)
@@ -259,7 +213,6 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
  WHERE m.club_id = target_club AND m.status = 'active' AND (roles IS NULL OR m.role = ANY (roles));
 $$;
 
--- Loads and locks a meeting for an action; refuses anyone who is not an active member of its club.
 CREATE OR REPLACE FUNCTION public.meeting_for_update(target_meeting uuid) RETURNS public.club_meetings
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 DECLARE m club_meetings;
@@ -272,8 +225,6 @@ BEGIN
  RETURN m;
 END $$;
 
--- Admin/owner: creates a meeting in 'planning', or directly 'scheduled' when meeting_starts_at is
--- given. Member: creates a proposal ('proposed'); a given date/place become its first suggestions.
 CREATE OR REPLACE FUNCTION public.create_club_meeting(
   target_club uuid, meeting_title text DEFAULT NULL, meeting_mode text DEFAULT 'in_person', meeting_notes text DEFAULT NULL,
   meeting_starts_at timestamptz DEFAULT NULL, place_name text DEFAULT NULL, place_url text DEFAULT NULL, target_cycle uuid DEFAULT NULL)
@@ -338,7 +289,6 @@ BEGIN
  RETURN to_jsonb(m) || jsonb_build_object('label', meeting_label(m));
 END $$;
 
--- Admin/owner approves a member's proposal: proposed -> planning.
 CREATE OR REPLACE FUNCTION public.approve_club_meeting(target_meeting uuid) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 DECLARE m club_meetings; actor text;
@@ -356,8 +306,6 @@ BEGIN
  RETURN to_jsonb(m) || jsonb_build_object('label', meeting_label(m));
 END $$;
 
--- Any member suggests a date/time or a place while the meeting is proposed/planning. The
--- suggester is counted as available ("posso"). Suggesting an existing date returns that option.
 CREATE OR REPLACE FUNCTION public.add_meeting_option(
   target_meeting uuid, option_kind text, option_starts_at timestamptz DEFAULT NULL, place_name text DEFAULT NULL, place_url text DEFAULT NULL)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
@@ -395,7 +343,6 @@ BEGIN
  RETURN to_jsonb(o);
 END $$;
 
--- The suggester or an admin removes a suggestion (and its votes) while still planning.
 CREATE OR REPLACE FUNCTION public.remove_meeting_option(target_option uuid) RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 DECLARE m club_meetings; actor text; o club_meeting_options;
@@ -413,7 +360,6 @@ BEGIN
  UPDATE club_meetings x SET updated_at = now() WHERE x.id = m.id;
 END $$;
 
--- "Posso" on a suggestion (available = true) or taking it back (false). Returns the new state.
 CREATE OR REPLACE FUNCTION public.set_meeting_option_vote(target_option uuid, available boolean DEFAULT true) RETURNS boolean
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 DECLARE m club_meetings; actor text; o club_meeting_options;
@@ -434,8 +380,6 @@ BEGIN
  RETURN coalesce(available, true);
 END $$;
 
--- Admin/owner decides: picks suggestions and/or types the date and place. The meeting becomes
--- 'scheduled' and every member is notified.
 CREATE OR REPLACE FUNCTION public.decide_club_meeting(
   target_meeting uuid, time_option uuid DEFAULT NULL, place_option uuid DEFAULT NULL,
   meeting_starts_at timestamptz DEFAULT NULL, place_name text DEFAULT NULL, place_url text DEFAULT NULL)
@@ -474,9 +418,6 @@ BEGIN
  RETURN to_jsonb(m) || jsonb_build_object('label', meeting_label(m));
 END $$;
 
--- changes: any of title, mode, notes, starts_at, location_name, location_url (null clears).
--- Admin/owner; the proposer may edit title/mode/notes while the proposal is pending. Changing
--- the date, place or mode of a scheduled meeting sets changed_at and notifies every member.
 CREATE OR REPLACE FUNCTION public.update_club_meeting(target_meeting uuid, changes jsonb) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 DECLARE m club_meetings; before club_meetings; actor text; manager boolean; changed text[] := '{}'; moment timestamptz;
@@ -538,9 +479,6 @@ BEGIN
  RETURN to_jsonb(m) || jsonb_build_object('label', meeting_label(m));
 END $$;
 
--- Admin/owner cancels; the proposer may withdraw a pending proposal. Everyone in the club gets
--- the in-app notice of a cancelled planning/scheduled meeting; push goes to the people who had
--- answered (RSVP) or taken part in the poll.
 CREATE OR REPLACE FUNCTION public.cancel_club_meeting(target_meeting uuid, reason text DEFAULT NULL) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 DECLARE m club_meetings; actor text; previous text; engaged uuid[];
@@ -570,7 +508,6 @@ BEGIN
  RETURN to_jsonb(m) || jsonb_build_object('label', meeting_label(m));
 END $$;
 
--- Admin/owner marks a scheduled meeting as held, once its date has come.
 CREATE OR REPLACE FUNCTION public.complete_club_meeting(target_meeting uuid) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 DECLARE m club_meetings; actor text;
@@ -590,8 +527,6 @@ BEGIN
  RETURN to_jsonb(m) || jsonb_build_object('label', meeting_label(m));
 END $$;
 
--- rsvp_status: 'going' | 'maybe' | 'not_going', or NULL to clear the answer. rsvp_reason is
--- optional (up to 280 characters). Returns the saved answer or NULL.
 CREATE OR REPLACE FUNCTION public.set_meeting_rsvp(target_meeting uuid, rsvp_status text, rsvp_reason text DEFAULT NULL) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 DECLARE m club_meetings; actor text; saved club_meeting_rsvps;
@@ -615,8 +550,6 @@ BEGIN
  RETURN CASE WHEN saved.id IS NULL THEN NULL ELSE to_jsonb(saved) END;
 END $$;
 
--- Worker (service role): turns due reminders into notifications and push jobs. Returns how many
--- notifications were created. as_of is the worker's "now" (tests pass other moments).
 CREATE OR REPLACE FUNCTION public.claim_due_meeting_reminders(as_of timestamptz DEFAULT now(), target_limit integer DEFAULT 500) RETURNS integer
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 DECLARE item record; m club_meetings; total integer := 0;
@@ -639,7 +572,6 @@ BEGIN
   LEFT JOIN club_meeting_rsvps rs ON rs.meeting_id = x.id AND rs.user_id = c.user_id
   ORDER BY c.meeting_id, c.user_id, c.due_at DESC
  LOOP
-  -- The answer may have changed between scheduling and now; only send what still applies.
   IF (item.kind LIKE 'rsvp\_%' AND item.answer IS NULL) OR (item.kind = 'maybe_2d' AND item.answer = 'maybe')
      OR (item.kind = 'going_3h' AND item.answer = 'going') THEN
    SELECT x.* INTO m FROM club_meetings x WHERE x.id = item.meeting_id;
@@ -652,8 +584,6 @@ BEGIN
  RETURN total;
 END $$;
 
--- Everything the meeting screen needs in one call. SECURITY INVOKER: the same RLS as the tables
--- (a non-member gets NULL). People appear once in "members" (active members of the club).
 CREATE OR REPLACE FUNCTION public.club_meeting_detail(target_meeting uuid) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path = public AS $$
 DECLARE me uuid := auth.uid(); m club_meetings;
@@ -690,10 +620,6 @@ BEGIN
    WHERE mem.club_id = m.club_id AND mem.status = 'active'));
 END $$;
 
--- The club's meetings for the hub card and the list screen: open ones first (scheduled by date,
--- then planning and proposals, newest first); with include_history also the last 50 done or
--- cancelled. Each item is the meeting row plus label, RSVP counts, the caller's answer and
--- the number of suggestions. SECURITY INVOKER (RLS).
 CREATE OR REPLACE FUNCTION public.club_meetings_overview(target_club uuid, include_history boolean DEFAULT false) RETURNS jsonb
 LANGUAGE sql STABLE SECURITY INVOKER SET search_path = public AS $$
  SELECT coalesce(jsonb_agg(to_jsonb(s.meeting) || jsonb_build_object(

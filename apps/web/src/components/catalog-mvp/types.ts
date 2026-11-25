@@ -1,4 +1,3 @@
-// Small helpers shared by the local catalog studio views.
 export const normalizeSearch = (text: string) =>
   text
     .normalize("NFD")

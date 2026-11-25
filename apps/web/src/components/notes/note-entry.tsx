@@ -8,10 +8,6 @@ import type { LocalNote } from "@/lib/types";
 import { formatClock } from "@/lib/when";
 import { cn } from "@/lib/utils";
 
-/**
- * One entry of the journal: time, text and the attached image, on its own card. Read-only entries
- * (cycle snapshots) have no menu.
- */
 export const NoteEntry = memo(function NoteEntry({
   note,
   pending,
@@ -21,9 +17,7 @@ export const NoteEntry = memo(function NoteEntry({
   onDelete,
 }: {
   note: LocalNote;
-  /** Saved on this device, not on the server yet. */
   pending?: boolean;
-  /** Loaded in the composer. */
   editing?: boolean;
   onOpenImage?: (note: LocalNote) => void;
   onEdit?: (note: LocalNote) => void;
@@ -36,7 +30,6 @@ export const NoteEntry = memo(function NoteEntry({
       aria-label={`Anotação das ${formatClock(note.createdAt)}`}
       className={cn(
         "card relative scroll-mt-24 px-4 pb-4 pt-2.5",
-        // An outline: themed cards already use their box-shadow.
         editing && "outline-2 outline-offset-2 outline-accent",
       )}
     >
@@ -59,7 +52,6 @@ export const NoteEntry = memo(function NoteEntry({
                 <Ellipsis />
               </IconButton>
             </MenuTrigger>
-            {/* The focus goes to the composer (edit) or to the alert (delete), not back to this button. */}
             <MenuContent className="min-w-48" onCloseAutoFocus={(event) => event.preventDefault()}>
               <MenuItem icon={<Pencil />} onSelect={() => onEdit(note)}>
                 Editar

@@ -3,16 +3,6 @@
 import { useCallback } from "react";
 import { useApp } from "@/components/app-provider";
 
-/**
- * Atualização otimista e silenciosa (docs/design-system.md › Anti-piscada, item 6): aplica na hora, sem aviso de
- * "salvando"; só se o servidor recusar é que reverte e mostra o erro. Devolve `true` quando salvou.
- *
- * ```ts
- * const optimistic = useQuietOptimistic();
- * const saved = await optimistic(() => setLiked(true), () => setLiked(false), () => db.from("likes").insert(row));
- * if (saved) toast.show({ message: "Curtido", undo });
- * ```
- */
 export function useQuietOptimistic() {
   const { showError } = useApp();
   return useCallback(

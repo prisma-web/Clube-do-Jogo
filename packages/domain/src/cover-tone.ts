@@ -1,22 +1,11 @@
-// The tone of a cover, read from a small RGBA sample of it (a few hundred pixels). Used to tint
-// each cover of a generated backdrop in its own color while keeping every cover equally bright.
-
 export interface CoverTone {
-  /** Dominant hue in degrees (0–359). Meaningless when `colorfulness` is near 0. */
   hue: number;
-  /** How colorful the cover is overall, 0 (gray) to 1 (fully saturated everywhere). */
   colorfulness: number;
-  /** Mean relative luminance, 0 (black) to 1 (white). */
   luminance: number;
 }
 
 const BUCKETS = 24;
 
-/**
- * Dominant hue, colorfulness and mean luminance of RGBA pixels. Each pixel votes for its hue with
- * its chroma, so dark, light and gray areas barely count; the winning hue is the chroma-weighted
- * circular mean of the strongest bucket and its two neighbours.
- */
 export function coverTone(rgba: ArrayLike<number>): CoverTone | null {
   const votes = new Float64Array(BUCKETS);
   const sines = new Float64Array(BUCKETS);

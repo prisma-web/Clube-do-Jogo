@@ -1,13 +1,3 @@
-// Replaces a club custom game with its official catalog game everywhere (merge_custom_game):
-// votes, cycles, comments, diary, statuses, notes, lists, favorites, snapshots and undo records
-// move in one transaction; the custom row stays, marked merged_into, for audit. Dry run by default.
-//
-//   npm run custom-games:merge -- --custom <custom game id> --official <catalog id or app game id>
-//   npm run custom-games:merge -- --custom … --official … --execute
-//   (production: add --production with SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY in the environment)
-//
-// The official game must already be in the app's games table (projected from the catalog):
-// opening /jogos/<catalog id> once, or any search that lists it, projects it.
 import { option, serviceClient } from "./service.mjs";
 
 const args = process.argv.slice(2);
@@ -29,7 +19,6 @@ if (!custom?.custom_club_id) {
   console.error(`${customId} is not a club custom game (${target}).`);
   process.exit(1);
 }
-// A catalog id maps to the app game id through catalog_game_links (they are usually equal).
 const { data: link, error: linkError } = await client.from("catalog_game_links").select("game_id").eq("catalog_id", officialArg).maybeSingle();
 if (linkError) throw linkError;
 const official = await game(link?.game_id || officialArg);

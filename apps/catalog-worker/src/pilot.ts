@@ -1,5 +1,4 @@
 import { createHash } from "node:crypto";
-// Curated identities, not researched or published records. Numbers distinguish editions.
 const titles = [
   "Hades",
   "Hades II",

@@ -4,7 +4,6 @@ CREATE OR REPLACE FUNCTION public.session_assured() RETURNS boolean LANGUAGE sql
  AND EXISTS(SELECT 1 FROM auth.sessions WHERE id=nullif(auth.jwt()->>'session_id','')::uuid AND user_id=auth.uid() AND (not_after IS NULL OR not_after>now()))
  AND ((auth.jwt()->>'aal')='aal2' OR NOT EXISTS(SELECT 1 FROM auth.mfa_factors WHERE user_id=auth.uid() AND status='verified'));
 $$;
--- Uncorrelated assurance is evaluated once per statement, not once per result row.
 DO $$ DECLARE policy record; BEGIN
  FOR policy IN SELECT tablename FROM pg_policies WHERE schemaname='public' AND policyname='session_assurance' LOOP
   EXECUTE format('ALTER POLICY session_assurance ON public.%I USING((SELECT public.session_assured())) WITH CHECK((SELECT public.session_assured()))',policy.tablename);

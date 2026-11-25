@@ -4,16 +4,11 @@ import { forwardRef } from "react";
 import { Search, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-/**
- * Campo de busca iOS: lupa à esquerda, fundo em fill, botão de limpar quando há texto. O anel de foco é desenhado por
- * dentro (como no `TextField`): dentro de uma área que rola (uma sheet) um anel por fora era cortado.
- */
 export const SearchField = forwardRef<
   HTMLInputElement,
   Omit<React.InputHTMLAttributes<HTMLInputElement>, "onChange" | "value"> & {
     value: string;
     onValueChange: (value: string) => void;
-    /** Rótulo acessível (o placeholder não basta). */
     label: string;
     containerClassName?: string;
   }
@@ -30,8 +25,6 @@ export const SearchField = forwardRef<
         onChange={(event) => onValueChange(event.target.value)}
         className={cn(
           "h-11 w-full appearance-none rounded-field bg-fill-3 pl-10 text-body text-label outline-none transition-shadow placeholder:text-label-3 focus-visible:shadow-[inset_0_0_0_2px_var(--accent)] [&::-webkit-search-cancel-button]:hidden",
-          // The clear button's room is kept only when there is something to clear: an empty field gives the
-          // placeholder the whole width (on a 360 px phone it was cut a word short).
           value ? "pr-10" : "pr-3",
           className,
         )}

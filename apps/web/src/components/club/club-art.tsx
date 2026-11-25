@@ -5,17 +5,8 @@ import { createClient } from "@/lib/supabase/client";
 import { clubArt, type ClubArtSource } from "@/lib/club-art";
 import { cn } from "@/lib/utils";
 
-/**
- * The placeholder arts of a club without a photo: original, game-themed compositions drawn as one
- * inline SVG each (no filters, no images), 320×180 and cropped to any frame (`slice`), with the motif
- * near the middle so a square crop (`ClubMark`) still reads. Flat color fields and graphic shapes, at
- * most a subtle tonal band of the same hue; no purple and nothing tied to the theme's accent. Their
- * palettes are fixed, like a photo's: text never sits on them directly, only on a dark veil.
- */
-
 type Draw = (id: (name: string) => string) => React.ReactNode;
 
-/** Blocky drawings: each "#" of a row is one square of `size`. */
 function pixels(rows: string[], x: number, y: number, size: number, fill: string) {
   return rows.flatMap((row, line) =>
     [...row].map((cell, column) =>
@@ -37,7 +28,6 @@ export const CLUB_ARTS: ReadonlyArray<{ name: string; draw: Draw }> = [
     name: "Fliperama",
     draw: () => (
       <>
-        {/* Flat night sky, a striped sun, a grid floor: two blues, one orange. */}
         <rect width="320" height="112" fill="#12304a" />
         {STARS.slice(0, 12).map(([x, y, r]) => (
           <rect key={`${x}-${y}`} x={x} y={y * 0.8} width={r * 2} height={r * 2} fill="#d7e8f5" opacity="0.7" />
@@ -126,7 +116,6 @@ export const CLUB_ARTS: ReadonlyArray<{ name: string; draw: Draw }> = [
     name: "Pixels",
     draw: () => (
       <>
-        {/* Sky in flat bands, as an 8-bit background would draw it. */}
         <rect width="320" height="180" fill="#5aa7d8" />
         <rect width="320" height="40" fill="#4a97cb" />
         <rect width="320" height="16" fill="#3d88bd" />
@@ -330,7 +319,6 @@ export const CLUB_ARTS: ReadonlyArray<{ name: string; draw: Draw }> = [
   },
 ];
 
-/** One placeholder art, filling its box (cropped from the middle). Decorative. */
 export function ClubArtwork({ art, className }: { art: number; className?: string }) {
   const prefix = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const entry = CLUB_ARTS[art] || CLUB_ARTS[0];
@@ -345,8 +333,6 @@ export function ClubArtwork({ art, className }: { art: number; className?: strin
     </svg>
   );
 }
-
-// ---------------------------------------------------------------- the uploaded photo
 
 type PictureEntry = { status: "loading" | "ready" | "missing"; url: string | null };
 const pictures = new Map<string, PictureEntry>();
@@ -364,7 +350,6 @@ function loadPicture(clubId: string, version: string) {
   pictures.set(key, { status: "loading", url: null });
   void createClient()
     .from("club_pictures")
-    // A file in the media bucket (image_url) or, before it existed, a data URL.
     .select("image_data_url, image_url")
     .eq("club_id", clubId)
     .maybeSingle()
@@ -376,23 +361,17 @@ function loadPicture(clubId: string, version: string) {
         emit();
       },
       () => {
-        // Offline or refused: the art stands in; a later version (or reload) tries again.
         pictures.set(key, { status: "missing", url: null });
         emit();
       },
     );
 }
 
-/** Puts a picture just saved into the cache, so the new version shows without downloading it again. */
 export function primeClubPicture(clubId: string, version: string, url: string) {
   pictures.set(pictureKey(clubId, version), { status: "ready", url });
   emit();
 }
 
-/**
- * The club's uploaded photo (a media URL or a data URL), or null while it loads and when there is none. One request
- * per club and picture version for the whole tab, shared by every place that shows the club.
- */
 export function useClubPicture(club: ClubArtSource | null | undefined) {
   const version = club?.pictureVersion || null;
   const key = club && version ? pictureKey(club.id, version) : null;
@@ -408,11 +387,6 @@ export function useClubPicture(club: ClubArtSource | null | undefined) {
   return entry?.status === "ready" ? entry.url : null;
 }
 
-/**
- * The club's picture filling its box: the photo when there is one (the art shows while it loads), else
- * its placeholder art. `art` overrides the club's own (the settings preview). Decorative: the club's
- * name is always written next to or over it.
- */
 export function ClubCover({
   club,
   art,
@@ -421,7 +395,6 @@ export function ClubCover({
 }: {
   club: ClubArtSource;
   art?: number;
-  /** A photo to show instead of the club's own (the settings preview); null hides the photo. */
   picture?: string | null;
   className?: string;
 }) {

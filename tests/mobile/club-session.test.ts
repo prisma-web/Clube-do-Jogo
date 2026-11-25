@@ -17,7 +17,6 @@ test('the active club is remembered per account and the browsed month per club',
 test('cycle selection keeps a month the club has, else the active cycle', () => {
   const cycles = { cycles: [], months: ['2026-11', '2026-10'], activeMonth: '2026-11' };
   assert.deepEqual(resolveCycleSelection(cycles, '2026-10'), { selectedMonth: '2026-10', activeMonth: '2026-11', months: ['2026-11', '2026-10'] });
-  // A month remembered from another club's calendar does not leak into this one.
   assert.deepEqual(resolveCycleSelection(cycles, '2025-01'), { selectedMonth: '2026-11', activeMonth: '2026-11', months: ['2026-11', '2026-10'] });
 });
 

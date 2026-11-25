@@ -19,18 +19,12 @@ const roleLabel: Record<Club["role"], string> = {
   member: "Membro",
 };
 
-/** Para onde ir ao trocar de clube: a mesma seção no outro clube, ou o hub dele. */
 export function clubHref(slug: string, pathname: string) {
   const sub = pathname.match(/^\/c\/[^/]+\/([^/]+)/)?.[1];
   const keep = sub && ["ciclos", "ranking", "jogos", "membros", "encontros", "conversa"].includes(sub);
   return keep ? `/c/${slug}/${sub}` : clubHomeHref(slug);
 }
 
-/**
- * Sheet de clubes: cada clube com monograma, nome, papel e badge de não lidas; depois "Criar clube" e
- * "Entrar com código", cada um na sua sheet. Trocar de clube é navegação no cliente: o ClubProvider continua
- * montado, nada recarrega.
- */
 export function ClubSwitcherSheet({
   open,
   onOpenChange,
@@ -43,7 +37,6 @@ export function ClubSwitcherSheet({
   const { clubs, club } = useClub();
   const router = useRouter();
   const pathname = usePathname();
-  // "Criar clube" e "Entrar com código" abrem a própria sheet no lugar desta (uma camada por vez).
   const [flow, setFlow] = useState<"create" | "join" | null>(null);
   const go = (href: string) => {
     onOpenChange(false);

@@ -1,41 +1,3 @@
--- Phase 2 conversation (docs/product-direction.md §5, §9): threads, @mentions, per-thread
--- notification level, and the notifications for messages and new cycles.
---
--- Where messages live
---   meeting threads  -> club_messages (new; replies, mentions, soft delete) + club_message_reactions
---   cycle thread     -> club_comments + comment_reactions, unchanged tables
--- club_comments stays the cycle conversation because the deployed web and the Expo app read,
--- write and subscribe to it directly, with its own triggers (cycle binding, rate limit,
--- contribution safety on undo). Moving or mirroring those rows would put live data and two
--- released clients at risk for no user-visible gain. Instead club_comments gains
--- mentioned_user_ids and the same notification trigger as club_messages, and the thread RPCs
--- below give the new UI one contract for both kinds:
---   thread_kind 'cycle'   thread_id = club_cycles.id
---   thread_kind 'meeting' thread_id = club_meetings.id
--- club_messages accepts thread_kind 'cycle' in its CHECK so the cycle thread can move there in a
--- later, staged migration; nothing writes such rows today.
--- Differences that remain between the kinds: deleting a cycle message removes the row and its
--- replies (as the current clients do); deleting a meeting message is a soft delete (deleted_at
--- set, body emptied).
---
--- Mentions: body markup is @[Name](user uuid). A BEFORE trigger on both tables keeps
--- mentioned_user_ids = (ids sent by the client + ids in the markup) that are active members of
--- the club, without the author, at most 20. Everything else is stripped.
---
--- Notification level per thread (thread_notification_prefs, default from
--- club_settings.default_thread_level, itself 'replies'):
---   all       every message          replies   replies to me and mentions (default)
---   mentions  only mentions          muted     nothing
--- The cycle thread's choice is copied to the next cycle when it starts.
--- AFTER INSERT on both tables creates message_mention / message_reply / message_new
--- notifications (with push) for the active members the level allows, never for the author nor
--- for people who blocked the author. Push text never carries the message.
---
--- Stable errors (ERRCODE P0001): message_invalid (empty, over 4,000 characters, unknown thread
--- kind or level), message_parent_invalid, message_not_found, cycle_closed (cycle thread of a
--- cycle that is not open), reaction_limit_reached (10 different emojis on one message),
--- rate_limited. 42501 'Membership required' / 'Action not permitted'.
--- Named limits: club_messages_body_limit, club_message_reactions_emoji_limit.
 BEGIN;
 
 ALTER TABLE public.club_settings ADD COLUMN IF NOT EXISTS default_thread_level text NOT NULL DEFAULT 'replies';
@@ -91,10 +53,8 @@ CREATE TABLE IF NOT EXISTS public.thread_notification_prefs (
  CONSTRAINT thread_notification_prefs_kind_check CHECK (thread_kind IN ('cycle', 'meeting')),
  CONSTRAINT thread_notification_prefs_level_check CHECK (level IN ('all', 'replies', 'mentions', 'muted'))
 );
--- The notification trigger looks prefs up by thread.
 CREATE INDEX IF NOT EXISTS thread_notification_prefs_thread ON public.thread_notification_prefs (thread_kind, thread_id);
 
--- Removing a message removes the notifications that point at it.
 CREATE INDEX IF NOT EXISTS user_notifications_message ON public.user_notifications ((payload->>'message_id'))
   WHERE kind IN ('message_reply', 'message_mention', 'message_new');
 
@@ -110,7 +70,6 @@ BEGIN
   EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON public.%I TO service_role', t);
  END LOOP;
 END $$;
--- Same visibility as club_comments: members of the club, minus authors the reader blocked.
 DROP POLICY IF EXISTS club_read ON public.club_messages;
 CREATE POLICY club_read ON public.club_messages FOR SELECT TO authenticated USING (
   club_id = ANY ((SELECT public.my_club_ids())::uuid[])
@@ -123,7 +82,6 @@ DROP POLICY IF EXISTS prefs_read_own ON public.thread_notification_prefs;
 CREATE POLICY prefs_read_own ON public.thread_notification_prefs FOR SELECT TO authenticated
   USING (user_id = (SELECT auth.uid()));
 
--- Keeps mentioned_user_ids to active members of the club (see header).
 CREATE OR REPLACE FUNCTION public.sanitize_message_mentions() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 DECLARE kept uuid[];
@@ -150,7 +108,6 @@ DROP TRIGGER IF EXISTS sanitize_message_mentions ON public.club_comments;
 CREATE TRIGGER sanitize_message_mentions BEFORE INSERT OR UPDATE OF body, mentioned_user_ids ON public.club_comments
   FOR EACH ROW EXECUTE FUNCTION public.sanitize_message_mentions();
 
--- Mention markup shown as plain text: "@[Ana](uuid)" -> "@Ana".
 CREATE OR REPLACE FUNCTION public.plain_message_text(body text) RETURNS text
 LANGUAGE sql IMMUTABLE SET search_path = public AS $$
  SELECT regexp_replace(coalesce(body, ''),
@@ -232,9 +189,6 @@ DROP TRIGGER IF EXISTS forget_message_notifications ON public.club_messages;
 CREATE TRIGGER forget_message_notifications AFTER DELETE OR UPDATE OF deleted_at ON public.club_messages
   FOR EACH ROW EXECUTE FUNCTION public.forget_message_notifications();
 
--- New cycle: in-app "novo ciclo" for the club (the push for it already exists: the 'cycle:' row
--- that set_scoped_club_game queues), and the cycle thread's notification level carried over.
--- Cycles inserted with an old start date (imports, fixtures) notify nobody.
 CREATE OR REPLACE FUNCTION public.announce_club_cycle() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 DECLARE club clubs; game_title text; previous uuid;
@@ -265,9 +219,6 @@ DROP TRIGGER IF EXISTS announce_club_cycle ON public.club_cycles;
 CREATE TRIGGER announce_club_cycle AFTER INSERT OR DELETE ON public.club_cycles
   FOR EACH ROW EXECUTE FUNCTION public.announce_club_cycle();
 
--- Messages of one thread in the shape every thread RPC returns, newest first. SECURITY INVOKER:
--- called by thread_messages it applies the caller's RLS (membership, blocked authors); called
--- from the definer RPCs below it reads the row they just wrote.
 CREATE OR REPLACE FUNCTION public.thread_message_items(
   target_kind text, target_thread uuid, target_ids uuid[] DEFAULT NULL, before timestamptz DEFAULT NULL, page_size integer DEFAULT 50)
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path = public AS $$
@@ -314,7 +265,6 @@ BEGIN
  RETURN result;
 END $$;
 
--- Club of a thread, or NULL when the thread does not exist.
 CREATE OR REPLACE FUNCTION public.thread_club_id(target_kind text, target_thread uuid) RETURNS uuid
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
  SELECT CASE target_kind
@@ -322,8 +272,6 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
   WHEN 'meeting' THEN (SELECT m.club_id FROM club_meetings m WHERE m.id = target_thread) END;
 $$;
 
--- One page of a thread (newest first; pass the returned next_before to get older messages),
--- plus the caller's notification level for it. A non-member gets an empty page.
 CREATE OR REPLACE FUNCTION public.thread_messages(
   thread_kind text, thread_id uuid, before timestamptz DEFAULT NULL, page_size integer DEFAULT 50)
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path = public AS $$
@@ -335,7 +283,6 @@ BEGIN
   RAISE EXCEPTION 'message_invalid' USING ERRCODE = 'P0001', HINT = 'Conversa inválida.';
  END IF;
  items = thread_message_items(thread_kind, thread_id, NULL, before, size);
- -- RLS decides: a non-member reads no cycle/meeting row, so club stays NULL.
  IF thread_kind = 'cycle' THEN SELECT c.club_id INTO club FROM club_cycles c WHERE c.id = thread_id;
  ELSE SELECT m.club_id INTO club FROM club_meetings m WHERE m.id = thread_id; END IF;
  SELECT p.level INTO mine FROM thread_notification_prefs p
@@ -379,7 +326,6 @@ BEGIN
    VALUES (cycle.club_id, cycle.id, auth.uid(), cycle.game_id, cycle.month, reply_to, message_body, coalesce(mentions, '{}'))
    RETURNING id INTO created;
   EXCEPTION WHEN raise_exception THEN
-   -- guard_club_comment keeps its own 20-per-minute bucket with a free-text error.
    IF SQLERRM = 'Too many comments' THEN
     RAISE EXCEPTION 'rate_limited' USING ERRCODE = 'P0001', HINT = 'Muitas mensagens em pouco tempo. Aguarde um minuto.';
    END IF;
@@ -398,7 +344,6 @@ BEGIN
  RETURN thread_message_items(thread_kind, thread_id, ARRAY[created])->0;
 END $$;
 
--- Only the author edits. Mentions are recomputed; editing notifies nobody.
 CREATE OR REPLACE FUNCTION public.edit_thread_message(
   thread_kind text, message_id uuid, message_body text, mentions uuid[] DEFAULT '{}')
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
@@ -432,7 +377,6 @@ BEGIN
  RETURN thread_message_items(thread_kind, thread, ARRAY[message_id])->0;
 END $$;
 
--- The author or an admin/owner of the club deletes. See the header for cycle vs meeting.
 CREATE OR REPLACE FUNCTION public.delete_thread_message(thread_kind text, message_id uuid) RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 #variable_conflict use_variable
@@ -458,7 +402,6 @@ BEGIN
  END IF;
 END $$;
 
--- Adds (enabled = true) or removes the caller's reaction. Returns the new state.
 CREATE OR REPLACE FUNCTION public.set_thread_reaction(thread_kind text, message_id uuid, reaction text, enabled boolean DEFAULT true) RETURNS boolean
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 #variable_conflict use_variable
@@ -508,8 +451,6 @@ BEGIN
  RETURN wanted;
 END $$;
 
--- level: 'all' | 'replies' | 'mentions' | 'muted', or NULL to go back to the club's default.
--- Returns the level now in effect.
 CREATE OR REPLACE FUNCTION public.set_thread_notification_level(thread_kind text, thread_id uuid, level text) RETURNS text
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 #variable_conflict use_variable

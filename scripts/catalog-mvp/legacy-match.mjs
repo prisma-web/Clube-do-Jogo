@@ -1,26 +1,7 @@
-// Production games (IGDB-based `games` table) → CGDB identities. Pure functions; the I/O,
-// the network identity pass and the catalog writes live in legacy-reconcile.mjs.
-//
-// Order of evidence, strongest first:
-//   override        reviewed decision in legacy-overrides.json (method "editorial" or "reviewed")
-//   legacy          a CGDB legacy record that carries this IGDB id
-//   igdb-id         the IGDB numeric id stored on the CGDB game's Wikidata item (P5794 → P9043)
-//   igdb-wikidata   the same, found on Wikidata for a game CGDB has not collected yet (→ add)
-//   title           same normalized title/alias/label, with year (±1) or platform evidence
-//   edition-bundle  one edition of a CGDB pair ("Pokémon X" → "Pokémon X and Y")
-//   variant         "Version", "Definitive/Special/… Edition", "Marvel's …" stripped
-//   index-title     same title in the priority index (known Wikidata identity, → add)
-//   wikipedia-title English Wikipedia article of that exact title (identity checked, → add)
-//   remaster-entry  "HD", "Remastered", "Reroll"… whose original CGDB entry lists the
-//                   production platforms (CGDB treats them as one game); only after the
-//                   remaster had no identity of its own
-// Different games are never merged: a title match needs the year within one year or a shared
-// platform, and two equally good candidates are left for review instead of guessed.
 import { normalize } from "../catalog-pilot/model.mjs";
 
 const ROMAN = { ii: 2, iii: 3, iv: 4, vi: 6, vii: 7, viii: 8, ix: 9, xi: 11, xii: 12, xiii: 13, xiv: 14, xv: 15, xvi: 16 };
 
-/** Normalized title: no accents, apostrophes or "(2008 video game)", "&" = "and", II = 2. */
 export function titleKey(text) {
   const plain = String(text || "")
     .replace(/\s*\((?:\d{4}[^)]*|video ?game|jogo eletr[oô]nico|jogo)\)\s*$/i, "")
@@ -47,7 +28,6 @@ const stripSuffix = (key, list) => {
   return null;
 };
 
-/** Other spellings of a production title, each with the rule that produced it. */
 export function titleVariants(title) {
   const key = titleKey(title);
   const out = [];
@@ -60,7 +40,6 @@ export function titleVariants(title) {
     add(stripSuffix(base, EDITION_SUFFIXES), "edition");
     for (const prefix of PREFIXES) if (base.startsWith(prefix)) add(base.slice(prefix.length), "prefix");
   }
-  // "Pokémon Scarlet and Pokémon Violet": same game pair as "Pokémon Scarlet and Violet".
   const pair = /^(.+?) and (.+)$/.exec(key);
   if (pair) {
     const head = pair[1].split(" ")[0];
@@ -68,14 +47,12 @@ export function titleVariants(title) {
   }
   return out;
 }
-/** Remaster spellings, tried last (a remaster with its own identity maps to that). */
 export function remasterVariants(title) {
   const key = titleKey(title);
   const base = stripSuffix(key, REMASTER_SUFFIXES);
   return base ? [{ key: base, kind: "remaster" }] : [];
 }
 
-// IGDB and Wikidata (pt labels) name the same platforms differently.
 const PLATFORM_ALIASES = {
   "pc microsoft windows": "windows", "microsoft windows": "windows", "computador pessoal": "windows", "dos": "windows",
   "mac": "mac", "macos": "mac", "mac os classic": "mac", "os x": "mac",
@@ -99,11 +76,6 @@ export function platformTokens(platforms) {
 
 const yearOf = (value) => (Number.isInteger(Number(value)) && Number(value) > 1900 ? Number(value) : null);
 
-/**
- * Candidate records keyed for lookup. `entries` are CGDB games (`source: "cgdb"`) or priority
- * index rows not collected yet (`source: "index"`), each with
- * { id, qid, title, year, platforms, names[], editions[], igdb[], legacyIgdb[], readiness }.
- */
 export function buildIndex(entries) {
   const byName = new Map(), byEdition = new Map(), byIgdb = new Map(), byLegacy = new Map(), byQid = new Map();
   const push = (map, key, entry) => {
@@ -123,7 +95,6 @@ export function buildIndex(entries) {
   return { entries, byName, byEdition, byIgdb, byLegacy, byQid };
 }
 
-/** Year and platform agreement between a production row and a candidate. */
 export function evidence(row, entry) {
   const a = yearOf(row.release_year), b = yearOf(entry.year);
   const yearDelta = a && b ? Math.abs(a - b) : null;
@@ -133,20 +104,14 @@ export function evidence(row, entry) {
     yearDelta,
     yearOk: yearDelta === null || yearDelta <= 1,
     shared,
-    // Both sides list platforms and none is shared: another game of the same name
-    // ("Metal Gear Solid" 2000 for PC is not the Game Boy Color game of that year).
     conflict: rowPlatforms.size > 0 && (entry.platformSet?.size || 0) > 0 && shared === 0,
-    // Every production platform is on the CGDB entry: a port CGDB records as the same game.
     covered: rowPlatforms.size > 0 && shared === rowPlatforms.size,
   };
 }
 const score = (e) => (e.yearDelta === 0 ? 4 : e.yearDelta === 1 ? 3 : e.yearDelta === null ? 2 : 0) + Math.min(e.shared, 3);
 
-/** Best candidate among those that pass the evidence rule; ties are ambiguous. */
 function pick(row, candidates, { requireCovered = false } = {}) {
   const scored = candidates.map((entry) => ({ entry, ev: evidence(row, entry) }))
-    // Beyond one year apart only a port CGDB records on the same entry counts (every production
-    // platform listed there): "Ico" 2012 (PS3 HD) is the PS2 game's entry, "Frogger" 1997 needs review.
     .filter(({ ev }) => !ev.conflict && (requireCovered ? ev.covered : ev.yearOk || ev.covered))
     .map((c) => ({ ...c, score: score(c.ev) }))
     .sort((x, y) => y.score - x.score);
@@ -161,7 +126,7 @@ const describe = (ev) =>
     ev.shared ? `${ev.shared} plataforma(s) em comum` : "sem plataforma em comum"].join(", ");
 
 const result = (status, entry, method, confidence, reason, extra = {}) => ({
-  status, // matched (CGDB has it) | add (known identity to collect) | legacy | review | unresolved
+  status,
   cgdbId: entry?.source === "cgdb" ? entry.id : null,
   qid: entry?.qid || null,
   cgdbTitle: entry?.title || null,
@@ -171,11 +136,6 @@ const result = (status, entry, method, confidence, reason, extra = {}) => ({
 const located = (entry, method, confidence, reason, extra) =>
   result(entry.source === "cgdb" ? "matched" : "add", entry, method, confidence, reason, extra);
 
-/**
- * Match one production row ({ title, release_year, platforms, igdb_id }).
- * ctx: { cgdb, index } from buildIndex; identities: Map igdbId → { qid, via, ... };
- * titleIdentities: Map titleKey → { qid, via, ... }; overrides: Map igdbId|"title:<key>" → override.
- */
 export function matchRow(row, ctx) {
   const igdb = row.igdb_id == null || row.igdb_id === "" ? null : String(row.igdb_id);
   const key = titleKey(row.title);
@@ -196,7 +156,6 @@ export function matchRow(row, ctx) {
   if (igdb) {
     const byId = ctx.cgdb.byIgdb.get(igdb) || [];
     if (byId.length) {
-      // Wikidata sometimes lists one IGDB id on an original and on its remake: title and year decide.
       const exact = byId.filter((e) => [e.title, ...(e.names || [])].some((n) => titleKey(n) === key));
       const chosen = (exact.length ? exact : byId).map((entry) => ({ entry, s: score(evidence(row, entry)) }))
         .sort((a, b) => b.s - a.s)[0].entry;
@@ -258,7 +217,6 @@ export function matchRow(row, ctx) {
     : "Nenhum candidato", near.length ? { candidates: near.map(({ id, qid, title, year }) => ({ id, qid, title, year })) } : {});
 }
 
-/** GOTY rows without a game row: one row per IGDB id, preferring a title that is not a person's name. */
 export function gotyRows(rows) {
   const byId = new Map();
   for (const row of rows) {
@@ -269,14 +227,12 @@ export function gotyRows(rows) {
     byId.set(id, list);
   }
   return [...byId.entries()].map(([igdb, list]) => {
-    // A performance nominee (a person) shares the IGDB id of the game; the game title wins.
     const titles = list.map((r) => r.title);
     const main = list.length > 1 ? list.find((r) => !/^[A-ZÀ-Ý][\p{L}'’.-]+(?: [A-ZÀ-Ý][\p{L}'’.-]+){1,2}$/u.test(r.title)) || list[0] : list[0];
     return { ...main, igdb_id: igdb, titles, kinds: [...new Set(list.map((r) => r.kind))] };
   });
 }
 
-/** Deterministic UUID (v5 layout) for a CGDB legacy record of one IGDB id. */
 export function legacyId(createHash, igdbId) {
   const bytes = createHash("sha1")
     .update(Buffer.from("6ba7b8119dad11d180b400c04fd430c8", "hex"))
@@ -289,7 +245,6 @@ export function legacyId(createHash, igdbId) {
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
 }
 
-/** Counts for the summary. */
 export function summarize(entries) {
   const count = (fn) => entries.reduce((acc, e) => { const k = fn(e); acc[k] = (acc[k] || 0) + 1; return acc; }, {});
   return {

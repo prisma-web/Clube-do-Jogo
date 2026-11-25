@@ -51,7 +51,6 @@ export function UserMenu({ desktop = false }: { desktop?: boolean }) {
         <MenuItem
           destructive
           icon={<LogOut />}
-          // Release this browser's push subscription while the session can still delete it.
           onSelect={() => void releaseBrowserPush().then(signOut)}
         >
           Sair da conta

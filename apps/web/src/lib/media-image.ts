@@ -1,10 +1,3 @@
-/**
- * Uploaded pictures (avatars, club pictures): accepted formats, limits and the server-side check.
- * The type comes from the bytes (magic numbers), never from the client's Content-Type, and the
- * dimensions from the image header, so an oversized or disguised file is refused without decoding it.
- * Shared by the upload route, the editors (their client-side compression targets) and scripts.
- */
-
 export type MediaImageType = "image/webp" | "image/jpeg" | "image/png";
 export const MEDIA_IMAGE_TYPES: readonly MediaImageType[] = ["image/webp", "image/jpeg", "image/png"];
 export const MEDIA_IMAGE_EXTENSION: Record<MediaImageType, string> = {
@@ -14,15 +7,11 @@ export const MEDIA_IMAGE_EXTENSION: Record<MediaImageType, string> = {
 };
 
 export interface MediaImageRule {
-  /** Largest stored file, in bytes. */
   maxBytes: number;
-  /** Longest side, in pixels. */
   maxSide: number;
-  /** Client-side WebP encodings to try, largest first: [longest side, quality]. */
   encodings: ReadonlyArray<[side: number, quality: number]>;
 }
 
-/** Avatars: shown at most ~160 px (×3 on a phone screen); 512 px WebP is ~30–60 KB. */
 export const AVATAR_IMAGE: MediaImageRule = {
   maxBytes: 200_000,
   maxSide: 512,
@@ -34,10 +23,6 @@ export const AVATAR_IMAGE: MediaImageRule = {
   ],
 };
 
-/**
- * Club pictures: the same rules as the stored data URL (club-picture-settings.tsx, 580 000 characters
- * of base64 ≈ 435 KB) and its 1280 px banner.
- */
 export const CLUB_PICTURE_IMAGE: MediaImageRule = {
   maxBytes: 435_000,
   maxSide: 1280,
@@ -63,12 +48,9 @@ const u32be = (b: Uint8Array, i: number) => ((b[i] << 24) >>> 0) + (b[i + 1] << 
 const u16le = (b: Uint8Array, i: number) => b[i] | (b[i + 1] << 8);
 const u24le = (b: Uint8Array, i: number) => b[i] | (b[i + 1] << 8) | (b[i + 2] << 16);
 
-/** Format and size from the file header, or null when it is not a PNG, JPEG or WebP image. */
 export function probeImage(bytes: Uint8Array): ProbedImage | null {
-  // PNG: signature, then the IHDR chunk with width and height.
   if (bytes.length >= 24 && bytes[0] === 0x89 && ascii(bytes, 1, "PNG\r\n\x1a\n") && ascii(bytes, 12, "IHDR"))
     return sized("image/png", u32be(bytes, 16), u32be(bytes, 20));
-  // WebP: RIFF....WEBP and one of the three frame headers.
   if (bytes.length >= 30 && ascii(bytes, 0, "RIFF") && ascii(bytes, 8, "WEBP")) {
     if (ascii(bytes, 12, "VP8 ") && bytes[23] === 0x9d && bytes[24] === 0x01 && bytes[25] === 0x2a)
       return sized("image/webp", u16le(bytes, 26) & 0x3fff, u16le(bytes, 28) & 0x3fff);
@@ -79,7 +61,6 @@ export function probeImage(bytes: Uint8Array): ProbedImage | null {
     if (ascii(bytes, 12, "VP8X")) return sized("image/webp", u24le(bytes, 24) + 1, u24le(bytes, 27) + 1);
     return null;
   }
-  // JPEG: walk the segments to the first start-of-frame marker.
   if (bytes.length >= 4 && bytes[0] === 0xff && bytes[1] === 0xd8) {
     let offset = 2;
     while (offset + 9 < bytes.length) {
@@ -103,7 +84,6 @@ function sized(type: MediaImageType, width: number, height: number): ProbedImage
   return width > 0 && height > 0 ? { type, width, height } : null;
 }
 
-/** Why this file is refused (a message for the person), or the probed image. */
 export function checkMediaImage(bytes: Uint8Array, rule: MediaImageRule): { problem: string } | { image: ProbedImage } {
   if (!bytes.byteLength) return { problem: "Envie uma imagem." };
   if (bytes.byteLength > rule.maxBytes)

@@ -14,23 +14,15 @@ import { PersonAvatar, PersonLink } from "./person-link";
 import { Button } from "./ui/button";
 import { DelayedSkeleton, Skeleton } from "./ui/skeleton";
 
-/**
- * Progress of the class on the game of a cycle, read-only. Nobody types it here: each member's diary
- * (status and rating) is projected into `game_progress` by the database, and a closed cycle keeps the
- * copy taken at closing (`cycle_progress_snapshots`).
- */
-
 export const progressMeta: Record<ProgressStatus, { label: string; icon: typeof Circle; tone: string | null }> = {
   not_started: { label: "Não começou", icon: Circle, tone: null },
   started: { label: "Jogando", icon: PlayCircle, tone: "tone-info" },
   finished: { label: "Finalizou", icon: CheckCircle2, tone: "tone-positive" },
 };
 
-/** One member of the class with what their diary says about the cycle's game. */
 export interface ClassProgressRow {
   user_id: string;
   status: ProgressStatus;
-  /** Half stars, 1–10 (older rows may carry a decimal 0–10 slider value). */
   rating: number | null;
   profile: Pick<Profile, "id" | "name" | "avatar_url" | "avatar_crop">;
 }
@@ -45,10 +37,6 @@ function sortRows(rows: ClassProgressRow[]) {
   );
 }
 
-/**
- * The class's progress on `gameId`: the live projection for the open cycle, or the snapshot of a closed
- * one (`snapshotMonth`). One cache entry per game and cycle, shared by the hero's avatars and the list.
- */
 export function useClassProgress(gameId: string | null | undefined, snapshotMonth?: string) {
   const { clubId } = useClub();
   const supabase = useMemo(() => createClient(clubId), [clubId]);
@@ -115,7 +103,6 @@ export function useClassProgress(gameId: string | null | undefined, snapshotMont
   );
 }
 
-/** "2 finalizaram · 3 jogando" (or null when nobody started). */
 export function progressSummary(rows: readonly ClassProgressRow[]) {
   const finished = rows.filter((row) => row.status === "finished").length;
   const started = rows.filter((row) => row.status === "started").length;
@@ -128,7 +115,6 @@ export function progressSummary(rows: readonly ClassProgressRow[]) {
     .join(" · ");
 }
 
-/** The one-line count above the list; its line is kept while the class loads. */
 export function ProgressSummaryLine({ rows }: { rows: readonly ClassProgressRow[] | undefined }) {
   return (
     <p className="-mt-1 min-h-[1lh] px-4 pb-2 text-subhead text-label-2">
@@ -150,7 +136,6 @@ function ProgressRows({ count }: { count: number }) {
   );
 }
 
-/** Each member with the status and rating their diary gives the cycle's game. Rows of a card. */
 export function ProgressList({
   gameId,
   snapshotMonth,
@@ -158,7 +143,6 @@ export function ProgressList({
 }: {
   gameId: string;
   snapshotMonth?: string;
-  /** Rows to reserve while loading (the club's member count, when known), so nothing below moves. */
   expected?: number;
 }) {
   const { user } = useApp();

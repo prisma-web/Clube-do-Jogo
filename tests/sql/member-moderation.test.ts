@@ -1,15 +1,9 @@
-// manage_club_member 'unban' (20261126100000), the 4,000-character comment limit
-// (20261126110000) and club_ranking's access rules (20261126090000).
-//
-// Local stack only, inside one transaction that is always rolled back:
-//   npx tsx --test tests/sql/member-moderation.test.ts
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import pg from 'pg';
 
 const db = new pg.Client({ connectionString: process.env.LOCAL_DB_URL || 'postgresql://postgres:postgres@127.0.0.1:54382/postgres' });
 const id = (n: number) => `00000000-0000-4000-9100-${String(n).padStart(12, '0')}`;
-// A owner, B admin, C member, D banned member, E banned admin, F stranger, G member.
 const U = { A: id(1), B: id(2), C: id(3), D: id(4), E: id(5), F: id(6), G: id(7) };
 const SESSION = Object.fromEntries(Object.entries(U).map(([k], i) => [k, id(301 + i)])) as Record<keyof typeof U, string>;
 const CLUB = id(101);
@@ -68,7 +62,6 @@ before(async () => {
     ($1, $5, 'member', 'banned'), ($1, $6, 'admin', 'banned'), ($1, $7, 'member', 'active')`,
   [CLUB, U.A, U.B, U.C, U.D, U.E, U.G]);
   for (const [n, game] of GAMES.entries()) await db.query('INSERT INTO public.games(id, title) VALUES ($1, $2)', [game, `Moderation game ${n}`]);
-  // 2026-10 closed with a snapshot, 2026-11 open with votes for 2026-12.
   await db.query(`INSERT INTO public.club_cycles(club_id, month, game_id, status, started_at, ends_at) VALUES
     ($1, '2026-10', $2, 'closed', now() - interval '40 days', now() - interval '10 days'),
     ($1, '2026-11', $3, 'active', now() - interval '10 days', now() + interval '20 days')`, [CLUB, GAMES[0], GAMES[1]]);
@@ -81,7 +74,6 @@ before(async () => {
     ($1, $2, $4, '2026-12', 'would_play', NULL, NULL), ($1, $3, $4, '2026-12', 'would_not_play', 'other', 'sem tempo'),
     ($1, $5, $6, '2026-12', 'would_play', NULL, NULL)`, [CLUB, U.A, U.C, GAMES[2], U.G, GAMES[0]]);
   await db.query("INSERT INTO public.game_progress(user_id, game_id, status) VALUES ($1, $2, 'finished')", [U.G, GAMES[2]]);
-  // Written under the previous 10,000-character trigger: whitespace padding around 3,000 characters.
   await db.query(`INSERT INTO public.club_comments(id, club_id, user_id, game_id, club_month, body)
     VALUES ($1, $2, $3, $4, '2026-11', $5)`, [LONG_COMMENT, CLUB, U.C, GAMES[1], `${' '.repeat(3000)}${'x'.repeat(3000)}`]);
   await db.query('SET LOCAL session_replication_role = origin');
@@ -184,7 +176,6 @@ step('club_ranking: anon cannot call it, strangers get nothing, members get live
   assert.equal(frozen.items.length, 1);
   assert.equal(frozen.items[0].my_choice, 'would_not_play');
   assert.deepEqual(frozen.items[0].voters.map((p: { id: string }) => p.id), [U.A, U.C]);
-  // A banned person reads nothing, like any non-member.
   await as('D');
   assert.deepEqual((await db.query("SELECT club_ranking($1, '2026-12') AS r", [CLUB])).rows[0].r.items, []);
 });

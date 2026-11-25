@@ -65,7 +65,6 @@ const original: ThemeColors = {
   hairline: 'rgba(255,255,255,0.08)',
   hairlineSoft: 'rgba(255,255,255,0.07)',
 
-  // The accent slots keep their historical names; in Clube Neon they hold the electric cyan (same as the web).
   violet300: '#7aeeff',
   violet400: '#18e0ff',
   violet500: '#10d0f0',

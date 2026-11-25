@@ -56,7 +56,6 @@ test("authRedirectTarget unwraps Supabase RedirectTo values", () => {
     authRedirectTarget("/conta/seguranca", site, "/clubes"),
     "/conta/seguranca",
   );
-  // Supabase falls back to the bare site URL when redirect_to is not allow-listed.
   assert.equal(
     authRedirectTarget("https://club.example", site, "/conta/seguranca"),
     "/conta/seguranca",

@@ -45,7 +45,6 @@ test('the session object answers the same way supabase-js does', () => {
   assert.equal(assuranceOfSession(session('aal1', [{ ...verifiedFactor, status: 'unverified' }])), 'assured');
   assert.equal(assuranceOfSession(session('aal1', [])), 'assured');
   assert.equal(assuranceOfSession(null), 'signed-out');
-  // An unreadable token with a verified factor fails closed (to the challenge).
   const broken = { access_token: 'not-a-jwt', user: { id: 'user-1', factors: [verifiedFactor] } } as unknown as Parameters<typeof assuranceOfSession>[0];
   assert.equal(assuranceOfSession(broken), 'mfa-required');
 });
@@ -59,7 +58,6 @@ test('reading the level falls back to the event session when supabase-js cannot 
   assert.equal(await readSessionAssurance(client({ data: { currentLevel: 'aal2', nextLevel: 'aal2' }, error: null }), pending), 'assured');
   assert.equal(await readSessionAssurance(client({ data: null, error: new Error('x') }), pending), 'mfa-required');
   assert.equal(await readSessionAssurance(client(null, true), pending), 'mfa-required');
-  // Storage already empty (sign-out race) while the event still carries a session.
   assert.equal(await readSessionAssurance(client({ data: { currentLevel: null, nextLevel: null }, error: null }), pending), 'mfa-required');
   assert.equal(await readSessionAssurance(client({ data: { currentLevel: null, nextLevel: null }, error: null }), null), 'signed-out');
 });

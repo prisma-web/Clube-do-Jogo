@@ -7,7 +7,6 @@ import { Confirm } from "./ui/confirm";
 import { ListRow, ListSection } from "./ui/list";
 import { useApp } from "./app-provider";
 
-/** Arquivar o clube (só o dono): encerra o acesso sem apagar o histórico nem as bibliotecas pessoais. */
 export function ArchiveClub() {
   const { club, refresh } = useClub();
   const { showError } = useApp();

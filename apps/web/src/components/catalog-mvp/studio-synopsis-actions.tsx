@@ -21,7 +21,6 @@ const errors: Record<string, string> = {
   already_rejected: "Já está rejeitada.",
 };
 
-/** Approve / reject / edit a generated synopsis. Local studio only (POST to /api/local-catalog). */
 export function SynopsisActions({
   gameId,
   language,

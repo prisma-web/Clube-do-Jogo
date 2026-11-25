@@ -1,5 +1,4 @@
 BEGIN;
--- Re-key existing history in place: no historical rows are discarded.
 ALTER TABLE public.cycle_progress_snapshots DROP CONSTRAINT cycle_progress_snapshots_cycle_month_fkey;
 ALTER TABLE public.cycle_progress_snapshots DROP CONSTRAINT cycle_progress_snapshots_cycle_month_game_id_user_id_key;
 ALTER TABLE public.cycle_progress_snapshots ADD UNIQUE(club_id,cycle_month,game_id,user_id);
@@ -80,7 +79,6 @@ BEGIN
  SELECT * INTO current_cycle FROM club_cycles WHERE id=(event.after_cycle->>'id')::uuid AND status='active';
  IF current_cycle.id IS NULL OR current_cycle.game_id<>(event.after_cycle->>'game_id')::uuid THEN RAISE EXCEPTION 'Cycle changed'; END IF;
  IF EXISTS(SELECT 1 FROM club_comments WHERE club_id=event.club_id AND club_month=current_cycle.month) THEN
-  -- Never erase members' contributions as a side effect of undo. Moderator removes them separately.
   RAISE EXCEPTION 'Cycle has contributions; moderate them before undo';
  END IF;
  IF previous.id=current_cycle.id THEN UPDATE club_cycles SET game_id=previous.game_id,selected_by=previous.selected_by WHERE id=previous.id;

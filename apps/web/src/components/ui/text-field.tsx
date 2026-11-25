@@ -4,16 +4,13 @@ import { forwardRef, useId } from "react";
 import { cn } from "@/lib/utils";
 
 type TextFieldProps = React.InputHTMLAttributes<HTMLInputElement> & {
-  /** Rótulo persistente acima do campo (nunca só placeholder). */
   label: string;
   hint?: React.ReactNode;
   error?: React.ReactNode;
-  /** Ícone ou botão dentro do campo, à direita. */
   trailing?: React.ReactNode;
   containerClassName?: string;
 };
 
-/** Campo de texto: fundo em fill, 44 pt de altura, rótulo persistente, dica e erro com `aria-describedby`. */
 export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function TextField(
   { label, hint, error, trailing, className, containerClassName, id, ...props },
   ref,

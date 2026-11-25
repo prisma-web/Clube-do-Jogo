@@ -1,10 +1,3 @@
-// Phase 3 (supabase/migrations/20261128010000_phase3_log_criteria_projection.sql): per-criterion
-// ratings on a log, the projection of the diary onto the club progress (game_progress) and
-// game_club_relations ("Nos seus clubes" on the game page).
-//
-// Local stack only, inside one transaction that is always rolled back:
-//   npx tsx --test tests/sql/phase3-log-projection.test.ts
-// PHASE3_REAPPLY=1 re-applies the migration inside that transaction first (it is idempotent).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { after, before } from 'node:test';
@@ -13,7 +6,6 @@ import { connect, helpers, setup, teardown, world, type UserKey } from './phase2
 const w = world(9301);
 const db = connect();
 const { as, asRoot, attempt, call, rows, resetLimits, step } = helpers(db, w);
-// G0: active cycle game of both clubs. G1: game of CLUB's closed cycle. G2, G3: no cycle.
 const [G0, G1, G2, G3] = w.GAMES;
 
 type Progress = { status: string; rating: string | null; rating_mode: string; rating_details: Record<string, number | null> | null; started: boolean; finished: boolean };
@@ -132,7 +124,6 @@ step('a first rated log without a status starts the club progress; legacy writes
   assert.equal(await diaryStatus('A', G0), null, 'the projection never writes back to the diary');
   await log('A', G2, { rating: 4 });
   assert.equal(await progress('A', G2), null, 'not a cycle game');
-  // The old clients still write game_progress directly: the diary follows, the projection does not answer.
   await as('B');
   await db.query("INSERT INTO game_progress(user_id, game_id, status, started_at, finished_at) VALUES ($1, $2, 'finished', now(), now())", [w.U.B, G0]);
   assert.equal(await diaryStatus('B', G0), 'finished');

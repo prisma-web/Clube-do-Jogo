@@ -58,7 +58,6 @@ test("a custom club game: created from the voting search, badged, and seen only 
   await form.getByRole("button", { name: "Adicionar ao clube" }).click();
   await expect(form).toBeHidden();
 
-  // The new game tops the results, marked, ready for the vote.
   const row = add.getByRole("listitem").first();
   await expect(row).toContainText(title);
   await expect(row).toContainText("Personalizado");
@@ -73,7 +72,6 @@ test("a custom club game: created from the voting search, badged, and seen only 
     .single();
   expect(game?.custom_club_id).toBe(club.id);
 
-  // A member sees it, with the club in the badge on the game page.
   const memberPage = await signedInPage(browser, member);
   await openGame(memberPage, { id: game!.id, title });
   await expect(
@@ -81,7 +79,6 @@ test("a custom club game: created from the voting search, badged, and seen only 
   ).toBeVisible();
   await memberPage.context().close();
 
-  // Someone outside the club, and a signed-out visitor, find no such game.
   const outsiderPage = await signedInPage(browser, outsider);
   await outsiderPage.goto(`/jogos/${game!.id}`);
   await expect(outsiderPage.getByText("Jogo não encontrado")).toBeVisible();

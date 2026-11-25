@@ -67,8 +67,6 @@ export async function POST(request: Request) {
   const admin = createAdminClient();
   if (!admin) return NextResponse.json({ sent: 0, configured: false });
 
-  // Only a game's first vote in this club can add it to the voting pool. Calls
-  // for ordinary vote changes are harmless and create no notification.
   const { data: votes, error: votesError } = await admin
     .from("votes")
     .select("user_id, created_at")

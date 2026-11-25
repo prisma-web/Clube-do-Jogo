@@ -26,14 +26,6 @@ import type { Game } from "@/lib/types";
 const ACCEPTED = ["image/png", "image/jpeg", "image/webp"];
 const THIS_YEAR = new Date().getFullYear();
 
-/**
- * "Adicionar jogo personalizado ao clube" (and its edit form): for a game the catalog does not have
- * yet. Title, optional year, platform, cover and a short description. The game is visible only to
- * the club's members; it also becomes a request for the catalog, and when the catalog gets the
- * real game it replaces this one everywhere (docs/custom-games.md).
- *
- * `clubs`: where it may be added (a picker shows when there are several). `game`: edit mode.
- */
 export function CustomGameSheet({
   open,
   onOpenChange,
@@ -57,7 +49,6 @@ export function CustomGameSheet({
   const [year, setYear] = useState("");
   const [platform, setPlatform] = useState("");
   const [description, setDescription] = useState("");
-  // undefined = keep the saved cover (edit), null = none, string = the new data URL.
   const [cover, setCover] = useState<string | null | undefined>(undefined);
   const [busy, setBusy] = useState(false);
   const [encoding, setEncoding] = useState(false);

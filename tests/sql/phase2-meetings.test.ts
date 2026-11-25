@@ -1,8 +1,3 @@
-// Phase 2 meetings (supabase/migrations/20261127030000_phase2_meetings.sql): RLS, proposal and
-// decision flow, RSVP, the reminder schedule and claim_due_meeting_reminders.
-//
-// Local stack only, inside one transaction that is always rolled back:
-//   npx tsx --test tests/sql/phase2-meetings.test.ts
 import assert from 'node:assert/strict';
 import { after, before } from 'node:test';
 import { connect, helpers, setup, teardown, world, type UserKey } from './phase2-helpers';
@@ -22,7 +17,6 @@ const reminders = async (meeting: string) => {
   }
   return byUser;
 };
-/** A scheduled meeting created by the owner, `days` from now. */
 async function scheduled(days = 10) {
   await as('A');
   return call<Meeting>('create_club_meeting($1, $2, $3, NULL, $4, $5)', [w.CLUB, 'Noite de jogo', 'in_person', inDays(days), 'Casa da Ana']);
@@ -102,7 +96,6 @@ step('member proposal: admins are asked, an admin approves, then the club is tol
   assert.equal(await failure('approve_club_meeting($1)', [proposal.id]), 'meeting_invalid_state');
   assert.deepEqual(await kinds('D'), ['meeting_created']);
   assert.deepEqual(await kinds('C'), ['meeting_created'], 'the proposer learns it was approved');
-  // The proposer may withdraw only while it is pending.
   await as('C');
   assert.equal(await failure('cancel_club_meeting($1)', [proposal.id]), 'Action not permitted');
 });
@@ -136,7 +129,6 @@ step('suggestions and "posso": members add options and vote while planning', asy
   assert.equal(await failure('set_meeting_option_vote($1)', [time.id]), 'Membership required');
   await as('B');
   assert.equal(await failure('remove_meeting_option($1)', [place.id]), null);
-  // 20 suggestions of one kind at most.
   await as('C');
   await resetLimits();
   for (let n = 1; n < 20; n++) await db.query("SELECT add_meeting_option($1, 'time', $2)", [meeting.id, inDays(20 + n)]);
@@ -165,7 +157,6 @@ step('decision: the admin picks suggestions or types the date; the meeting becom
   assert.equal((await kinds('B')).includes('meeting_scheduled'), false, 'never the actor');
   const audit = await rows("SELECT action FROM club_audit_events WHERE club_id = $1 AND action LIKE 'meeting.%' ORDER BY created_at, action", [w.CLUB]);
   assert.deepEqual(audit.map(a => a.action).sort(), ['meeting.create', 'meeting.decide']);
-  // Typed directly, on another meeting.
   await as('A');
   const direct = await call<Meeting>('create_club_meeting($1)', [w.CLUB]);
   const typed = await call<Meeting>('decide_club_meeting($1, NULL, NULL, $2, $3)', [direct.id, inDays(4), 'Discord']);
@@ -206,11 +197,9 @@ step('reminder schedule follows the answer: none 7/3/1 days, maybe 2 days, going
   await as('C');
   await db.query('SELECT set_meeting_rsvp($1, NULL)', [meeting.id]);
   assert.deepEqual((await reminders(meeting.id)).C, ['rsvp_1d', 'rsvp_3d', 'rsvp_7d'], 'clearing the answer brings the RSVP reminders back');
-  // Moments already in the past are not scheduled: a meeting in 2.5 days has only the 1 day one.
   await as('A');
   await db.query('SELECT update_club_meeting($1, $2)', [meeting.id, { starts_at: inDays(2, 12) }]);
   assert.deepEqual(await reminders(meeting.id), { A: ['rsvp_1d'], B: ['maybe_2d'], C: ['rsvp_1d'] });
-  // Someone who joins after the meeting was scheduled gets reminders; someone who leaves loses them.
   await asRoot();
   await db.query('INSERT INTO club_memberships(club_id, user_id) VALUES ($1, $2)', [w.CLUB, w.U.F]);
   await db.query("UPDATE club_memberships SET status = 'removed' WHERE club_id = $1 AND user_id = $2", [w.CLUB, w.U.C]);
@@ -226,7 +215,6 @@ step('claim_due_meeting_reminders: service role only, sends what is due once, wi
   assert.match((await failure('claim_due_meeting_reminders()')) || '', /permission denied/);
   await asService();
   assert.equal(await call('claim_due_meeting_reminders()'), 0, 'nothing is due yet');
-  // Three days and an hour from now: the 7-day reminder of the two who did not answer.
   assert.equal(await call('claim_due_meeting_reminders($1)', [inDays(3, 1)]), 2);
   assert.equal(await call('claim_due_meeting_reminders($1)', [inDays(3, 1)]), 0, 'claimed once');
   for (const silent of ['A', 'B'] as const) {
@@ -237,16 +225,13 @@ step('claim_due_meeting_reminders: service role only, sends what is due once, wi
     assert.equal(notice.push, 'user_pending');
   }
   assert.equal((await notifications('C', 'meeting_rsvp_reminder')).length, 0);
-  // Eight days and an hour: "maybe" (2 days before) for D, and for A/B the 3-day reminder.
   await asService();
   assert.equal(await call('claim_due_meeting_reminders($1)', [inDays(8, 1)]), 3);
   assert.deepEqual((await notifications('D', 'meeting_rsvp_reminder')).map(n => n.payload.reminder), ['maybe_2d']);
   assert.deepEqual((await notifications('A', 'meeting_rsvp_reminder')).map(n => n.payload.reminder).sort(), ['rsvp_3d', 'rsvp_7d']);
-  // Two hours before: "going" gets the meeting reminder; A/B's 1-day reminder is due as well.
   await asService();
   assert.equal(await call('claim_due_meeting_reminders($1)', [inDays(10, -2)]), 3);
   assert.deepEqual((await notifications('C', 'meeting_reminder')).map(n => n.payload.reminder), ['going_3h']);
-  // After the meeting started nothing else goes out.
   await asService();
   assert.equal(await call('claim_due_meeting_reminders($1)', [inDays(11)]), 0);
 });
@@ -256,7 +241,6 @@ step('claim: a worker that was down sends only the latest reminder; stale answer
   await as('D');
   await db.query("SELECT set_meeting_rsvp($1, 'going')", [meeting.id]);
   await asRoot();
-  // D answered "going", then changes to "not going" without the trigger (simulating a race).
   await db.query('SET LOCAL session_replication_role = replica');
   await db.query("UPDATE club_meeting_rsvps SET status = 'not_going' WHERE meeting_id = $1 AND user_id = $2", [meeting.id, w.U.D]);
   await db.query("UPDATE club_memberships SET status = 'left' WHERE club_id = $1 AND user_id = $2", [w.CLUB, w.U.C]);
@@ -288,7 +272,6 @@ step('editing a scheduled meeting: date or place changes are announced, wording 
   assert.equal(await failure('update_club_meeting($1, $2)', [meeting.id, { mode: 'hybrid' }]), 'meeting_invalid');
   await as('C');
   assert.equal(await failure('update_club_meeting($1, $2)', [meeting.id, { title: 'x' }]), 'Action not permitted');
-  // A new date starts a new reminder round, even for reminders already sent.
   await asService();
   await db.query('SELECT claim_due_meeting_reminders($1)', [inDays(5, 1)]);
   await as('A');
@@ -312,7 +295,6 @@ step('cancel: everyone sees it in Atividade, push only for those who had answere
   assert.equal(await failure('cancel_club_meeting($1)', [meeting.id]), 'meeting_invalid_state');
   assert.equal(await failure("set_meeting_rsvp($1, 'going')", [meeting.id]), 'meeting_not_scheduled');
   assert.equal(await failure('update_club_meeting($1, $2)', [meeting.id, { title: 'x' }]), 'meeting_invalid_state');
-  // A proposer withdraws a pending proposal; only people involved hear about it.
   await as('C');
   const proposal = await call<Meeting>('create_club_meeting($1)', [w.CLUB]);
   assert.equal((await call<Meeting>('cancel_club_meeting($1)', [proposal.id])).status, 'cancelled');

@@ -13,7 +13,6 @@ type RpcCall = { name: string; args: Record<string, unknown> | undefined };
 type GameQueryOptions = { ilike: Record<string, string>; limit: number | undefined; order: string[] };
 type ClubRole = 'owner' | 'admin' | 'member';
 type CycleSnapshot = { id: string; month: string; game_id: string };
-/** A `club_cycle_changes` row: before/after snapshots of the club's active cycle. */
 type ChangeRow = {
   id: string;
   club_id: string;
@@ -102,7 +101,6 @@ class FakeAdminBackend {
     { id: 'member-b', name: 'Bia', avatar_url: null },
     { id: 'outsider-c', name: 'Caio', avatar_url: null },
   ];
-  /** Active memberships of CLUB; outsider-c belongs to another club only. */
   roles = new Map<string, ClubRole>([['admin-a', 'owner'], ['member-b', 'member']]);
   active: { id: string; month: string; game_id: string; started_at: string } | null = {
     id: 'cycle-2026-09',
@@ -201,7 +199,6 @@ function preview(overrides: Partial<ClubGameUndoPreview> = {}): ClubGameUndoPrev
   };
 }
 
-/** A change that opened `month` with `game` after the previous month's cycle. */
 function change(overrides: Partial<ChangeRow> & { month?: string; game?: string } = {}): ChangeRow {
   const { month = '2026-10', game = 'game-new', ...rest } = overrides;
   return {
@@ -513,7 +510,6 @@ test('resposta perdida de redo recupera o novo evento de undo', async () => {
   backend.changes = [change({ reverted_at: '2026-09-10T12:00:00.000Z' })];
   backend.rpcOverride = async (name) => {
     if (name !== 'scoped_cycle_redo') throw new Error(`RPC inesperado ${name}`);
-    // scoped_cycle_redo clears the original's reverted_at and records the change again.
     backend.changes[0].reverted_at = null;
     backend.changes.unshift(change({ id: 'event-2', created_at: '2026-09-10T12:01:00.000Z' }));
     backend.active = { id: 'cycle-2026-10', month: '2026-10', game_id: 'game-new', started_at: '2026-09-10T12:01:00.000Z' };
@@ -529,7 +525,6 @@ test('resposta perdida de redo recupera o novo evento de undo', async () => {
     outcome: 'reconciled',
   });
   assert.equal(backend.calls.filter(call => call.name === 'scoped_cycle_redo').length, 1);
-  // A repeated tap after the lost response reconciles without another RPC.
   assert.equal((await client.redoClubGameChange({ userId: 'admin-a', isDemo: false, eventId: 'event-1' })).undoEventId, 'event-2');
   assert.equal(backend.calls.filter(call => call.name === 'scoped_cycle_redo').length, 1);
 });

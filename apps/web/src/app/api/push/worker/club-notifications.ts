@@ -1,14 +1,3 @@
-// Phase 2 part of the push worker: meeting reminders and per-person push jobs.
-//
-// 1. claim_due_meeting_reminders turns due reminders into in-app notifications and queues their
-//    push jobs (supabase/migrations/20261127030000_phase2_meetings.sql).
-// 2. claim_user_push_jobs hands out the per-person jobs of notification_outbox (reminders,
-//    meetings, messages, invites; 20261127010000_phase2_notifications.sql). Each job is sent as
-//    web push to the person's browsers and queued for the native (Expo) delivery worker, then
-//    closed with complete_user_push_job. A failed job goes back with a backoff (5 attempts).
-//
-// This module has no imports on purpose: the route wires the real senders, tests pass fakes.
-
 export type PushJobMessage = {
   title: string;
   body: string;
@@ -29,19 +18,15 @@ type RpcResult = { data: unknown; error: { message: string } | null };
 
 export type ClubNotificationDeps = {
   rpc(name: string, args?: Record<string, unknown>): PromiseLike<RpcResult>;
-  /** Web push to the person's browser subscriptions. Absent when VAPID is not configured. */
   sendWeb?: (message: PushJobMessage, userId: string) => Promise<unknown>;
-  /** Queues native deliveries (idempotent per event key). Absent when Expo is not configured. */
   enqueueNative?: (
     eventKey: string,
     message: PushJobMessage,
     userId: string,
   ) => Promise<unknown>;
   now?: () => Date;
-  /** Jobs claimed per round and rounds per run. */
   batchSize?: number;
   maxBatches?: number;
-  /** Stop claiming new rounds after this many milliseconds. */
   budgetMs?: number;
 };
 
@@ -92,14 +77,12 @@ export async function runClubNotificationWorker(
     errors: [],
   };
 
-  // In-app reminders are created even when no push channel is configured.
   const reminders = await deps.rpc("claim_due_meeting_reminders", {
     as_of: now().toISOString(),
   });
   if (reminders.error) result.errors.push("claim_due_meeting_reminders");
   else result.reminders = Number(reminders.data ?? 0);
 
-  // Without a channel the jobs stay queued; the database cancels them after a day.
   if (!deps.sendWeb && !deps.enqueueNative) return result;
 
   const batchSize = deps.batchSize ?? 50;
@@ -126,8 +109,6 @@ export async function runClubNotificationWorker(
         const message = parseMessage(job.message);
         let failure: string | null = message ? null : "invalid_message";
         if (message) {
-          // Both channels are attempted; either failing sends the job back for a retry. A
-          // retry may repeat a web push that had succeeded, never a native one (deduplicated).
           const outcomes = await Promise.allSettled([
             deps.sendWeb
               ? deps.sendWeb(message, job.recipient_user_id)
@@ -145,7 +126,6 @@ export async function runClubNotificationWorker(
           ) as PromiseRejectedResult | undefined;
           if (rejected) failure = errorCode(rejected.reason);
         }
-        // A malformed job can never succeed: close it instead of retrying.
         const delivered = failure === null || failure === "invalid_message";
         const closed = await deps.rpc("complete_user_push_job", {
           target_job: job.job_id,

@@ -1,9 +1,3 @@
-// Club custom games (supabase/migrations/20261130050000_club_custom_games.sql): games a club adds
-// for itself, their scope and visibility, and the promotion pipeline (suggestions and merge).
-//
-// Local stack only, inside one transaction that is always rolled back:
-//   npx tsx --test tests/sql/club-custom-games.test.ts
-// CUSTOM_GAMES_REAPPLY=1 re-applies the migration inside that transaction first (it is idempotent).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { after, before } from 'node:test';
@@ -18,7 +12,6 @@ const LIST = w.id(501);
 
 type Game = { id: string; title: string; custom_club_id: string | null; created_by: string | null; merged_into: string | null };
 
-/** Creates a custom game as `key` in `club` and returns it. */
 async function create(key: UserKey, title: string, club = w.CLUB, extra: { year?: number; platform?: string; description?: string; cover?: string } = {}) {
   await as(key);
   await resetLimits();
@@ -29,7 +22,6 @@ const visible = async (key: UserKey, id: string) => {
   await as(key);
   return (await rows('SELECT 1 FROM games WHERE id = $1', [id])).length === 1;
 };
-/** Every reference to a game over every games FK (root: no RLS). */
 const references = async (id: string) => {
   await asRoot();
   return Number(await call('private.game_reference_count($1)', [id]));
@@ -41,8 +33,6 @@ before(async () => {
     const sql = readFileSync(new URL('../../supabase/migrations/20261130050000_club_custom_games.sql', import.meta.url), 'utf8');
     await db.query(sql.replace(/^\s*(BEGIN|COMMIT);/gm, ''));
   }
-  // C is also in the other club (with H) and shares the library with co-members there, so H can
-  // read C's library: the case where a club-private title could leak through a personal row.
   await asRoot();
   await db.query("INSERT INTO club_memberships(club_id, user_id, role, status) VALUES ($1, $2, 'member', 'active')", [w.OTHER_CLUB, w.U.C]);
   await db.query("UPDATE account_preferences SET library_visibility = 'club_members' WHERE user_id IN ($1, $2)", [w.U.C, w.U.D]);
@@ -96,7 +86,6 @@ step('visibility: members of the club see a custom game, nobody else does; catal
   for (const key of ['E', 'F', 'G', 'H'] as const) assert.equal(await visible(key, game.id), false, key);
   for (const key of ['A', 'E', 'F', 'H'] as const) assert.equal(await visible(key, G0), true, `catalog for ${key}`);
   await as(null);
-  // Signed out reads the catalog (20261130060000_public_profiles.sql), never a club custom game.
   assert.deepEqual((await attempt('SELECT 1 FROM games WHERE id = $1', [game.id])).rows, [], 'anon reads no custom game');
   assert.equal((await attempt('SELECT 1 FROM games WHERE id = $1', [G0])).rows.length, 1, 'anon reads the catalog');
   await asRoot();
@@ -106,7 +95,6 @@ step('visibility: members of the club see a custom game, nobody else does; catal
 
 step('scope: club rows only in the owning club, personal rows only for its members', async () => {
   const game = await create('C', 'Escopo');
-  // Votes (next month votes for the active 2026-11 cycle).
   await as('C');
   assert.equal((await attempt("INSERT INTO votes(user_id, club_id, game_id, vote_month, choice) VALUES ($1, $2, $3, '2026-12', 'would_play')",
     [w.U.C, w.CLUB, game.id])).error, null);
@@ -117,18 +105,15 @@ step('scope: club rows only in the owning club, personal rows only for its membe
   await as('C');
   assert.equal((await attempt("INSERT INTO votes(user_id, club_id, game_id, vote_month, choice) VALUES ($1, $2, $3, '2026-12', 'would_play')",
     [w.U.C, w.OTHER_CLUB, game.id])).error?.message, 'custom_game_scope', 'a member of both clubs cannot carry it over');
-  // The cycle game.
   await as('B');
   await call('set_scoped_club_game($1, $2, $3)', [w.CLUB, game.id, 'current']);
   await asRoot();
   assert.deepEqual(await rows("SELECT game_id FROM club_cycles WHERE club_id = $1 AND status = 'active'", [w.CLUB]), [{ game_id: game.id }]);
   await as('H');
   assert.equal(await failure('set_scoped_club_game($1, $2, $3)', [w.OTHER_CLUB, game.id, 'current']), 'custom_game_scope');
-  // Legacy and catalog tables never take one.
   await asRoot();
   assert.equal((await attempt("INSERT INTO club_months(month, game_id, status) VALUES ('2031-01', $1, 'active')", [game.id])).error?.message, 'custom_game_scope');
   assert.equal((await attempt('INSERT INTO catalog_game_links(catalog_id, game_id) VALUES ($1, $2)', [w.id(777), game.id])).error?.message, 'custom_game_scope');
-  // Personal rows: members yes, others no.
   await as('D');
   assert.equal((await attempt("INSERT INTO game_statuses(user_id, game_id, status) VALUES ($1, $2, 'playing')", [w.U.D, game.id])).error, null);
   for (const key of ['F', 'H'] as const) {
@@ -166,7 +151,6 @@ step('diary: entries about a club-private game are hidden from people outside th
   assert.deepEqual([self.logs, self.statuses, self.favorites, self.items], [both, both, both, both], 'the author sees everything');
   const member = await seen('D');
   assert.deepEqual([member.logs, member.statuses, member.favorites, member.items], [both, both, both, both], 'a club co-member too');
-  // H shares the other club with C (library visible) and reads public logs and lists: only the catalog game.
   for (const key of ['H', 'F'] as const) {
     const outsider = await seen(key);
     assert.deepEqual(outsider.logs, [G0], `${key} logs`);
@@ -218,7 +202,6 @@ step('edit and delete: creator or admins; a used game cannot be deleted', async 
   await resetLimits();
   const clash = await attempt("SELECT update_custom_game($1, 'editado')", [other.id]);
   assert.match(String(clash.error?.hint), /já tem/);
-  // In use: a status is enough.
   await db.query("INSERT INTO game_statuses(user_id, game_id, status) VALUES ($1, $2, 'want')", [w.U.C, game.id]);
   assert.equal(await failure('delete_custom_game($1)', [game.id]), 'custom_game_in_use');
   await as('B');
@@ -267,7 +250,6 @@ step('suggestions: grouped by title across clubs, service role only', async () =
 step('merge: every reference moves to the official game, nothing is lost, the club data stays scoped', async () => {
   const game = await create('C', 'Será oficial');
   const official = G1;
-  // References of every kind to the custom game.
   await as('B');
   const select = await call<{ undo_event_id: string }>('set_scoped_club_game($1, $2, $3)', [w.CLUB, game.id, 'current']);
   for (const key of ['C', 'D'] as const) {
@@ -289,7 +271,6 @@ step('merge: every reference moves to the official game, nothing is lost, the cl
   await db.query(`INSERT INTO ranking_snapshots(club_id, voting_month, target_month, game_id, position, playtime_points, rating_multiplier, total_points)
     VALUES ($1, '2026-10', '2026-11', $2, 1, 0, 1, 0)`, [w.CLUB, game.id]);
   await db.query("INSERT INTO cycle_progress_snapshots(club_id, cycle_month, game_id, user_id, status) VALUES ($1, '2026-10', $2, $3, 'finished')", [w.CLUB, game.id, w.U.C]);
-  // Duplicates: D already had the official game in the backlog and a newer status on it; C an older one.
   await db.query("INSERT INTO game_statuses(user_id, game_id, status, updated_at) VALUES ($1, $2, 'playing', now() - interval '1 day')", [w.U.D, game.id]);
   await db.query("INSERT INTO game_statuses(user_id, game_id, status, updated_at) VALUES ($1, $2, 'finished', now())", [w.U.D, official]);
   await db.query('INSERT INTO backlogs(user_id, game_id) VALUES ($1, $2) ON CONFLICT DO NOTHING', [w.U.D, official]);
@@ -307,7 +288,6 @@ step('merge: every reference moves to the official game, nothing is lost, the cl
   const result = await call<{ moved: Record<string, number>; deduplicated: number; remaining: number }>('merge_custom_game($1, $2)', [game.id, official]);
   assert.equal(result.remaining, 0);
   assert.equal(await references(game.id), 0, 'nothing points at the custom game');
-  // Every reference arrived (+1: the merged row itself points at the official game).
   assert.equal(await references(official), before.official + before.custom - result.deduplicated + 1);
   assert.ok(result.deduplicated >= 3, 'D: backlog, status and favorite were duplicates');
   for (const key of ['votes.game_id', 'club_cycles.game_id', 'club_comments.game_id', 'game_logs.game_id', 'game_notes.game_id',
@@ -323,7 +303,6 @@ step('merge: every reference moves to the official game, nothing is lost, the cl
   assert.equal(change[0].after_cycle.game_id, official, 'undo records point at the official game');
   assert.deepEqual(await rows("SELECT count(*)::int AS off FROM pg_trigger WHERE NOT tgisinternal AND tgenabled <> 'O'"), [{ off: 0 }], 'triggers are back on');
 
-  // Club data stays in the club: votes and comments are still invisible outside it.
   await as('H');
   assert.equal((await rows('SELECT 1 FROM votes WHERE game_id = $1', [official])).length, 0);
   assert.equal((await rows('SELECT 1 FROM club_comments WHERE game_id = $1', [official])).length, 0);
@@ -333,7 +312,6 @@ step('merge: every reference moves to the official game, nothing is lost, the cl
   assert.equal((await rows('SELECT 1 FROM votes WHERE game_id = $1 AND club_id = $2', [official, w.CLUB])).length, 2);
   assert.deepEqual(await rows('SELECT merged_into FROM games WHERE id = $1', [game.id]), [{ merged_into: official }], 'members can follow the redirect');
 
-  // The merged game takes no new rows, and a second merge is a no-op.
   await as('C');
   assert.equal((await attempt("INSERT INTO game_statuses(user_id, game_id, status) VALUES ($1, $2, 'want')", [w.U.C, game.id])).error?.message, 'custom_game_merged');
   await resetLimits();

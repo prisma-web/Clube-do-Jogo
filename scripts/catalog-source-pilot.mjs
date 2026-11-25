@@ -1,6 +1,3 @@
-// Isolated, sequential experiment: no database, worker, credentials or LLM calls.
-// Run: node scripts/catalog-source-pilot.mjs /absolute/new-output-directory
-// Re-render cached results: add --offline. Existing HTML is never overwritten.
 import { mkdir, readFile, writeFile, access } from "node:fs/promises";
 import { resolve, isAbsolute } from "node:path";
 import sharp from "sharp";
@@ -197,7 +194,6 @@ if (!report) {
           "A descrição curta retornada pela Steam termina em reticências. Sinopse editorial e trailer continuam precisando de revisão.",
       }[qid] || "";
     const appids = values(e, "P1733");
-    // Multiple mappings require review, never silently choose an edition.
     if (appids.length === 1) {
       game.appid = appids[0];
       try {

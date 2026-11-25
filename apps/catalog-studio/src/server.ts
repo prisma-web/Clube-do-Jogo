@@ -450,7 +450,6 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL) {
               try {
                 sourceName = new URL(item.url).hostname;
               } catch {
-                /* Kept visibly invalid for human review. */
               }
               return {
                 field_path: item.field,

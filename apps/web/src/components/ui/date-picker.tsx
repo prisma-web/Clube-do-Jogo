@@ -5,19 +5,13 @@ import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Popover, PopoverContent, PopoverTrigger } from "./popover";
 
-/**
- * Dates are local calendar days as `YYYY-MM-DD` (what `played_on` stores and `<input type="date">` used), and
- * date + time as `YYYY-MM-DDTHH:mm` (the old `datetime-local` value, read in the device's time zone).
- */
 export type ISODate = string;
 
-/** The week starts on Monday, like Paulo's Time Tracker calendar (S T Q Q S S D). */
 const WEEK_STARTS_ON = 1;
 const LOCALE = "pt-BR";
 
 const pad = (part: number) => String(part).padStart(2, "0");
 export const toISODate = (date: Date): ISODate => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-/** Noon, so adding days never trips over a daylight-saving change. */
 export function fromISODate(value: string | null | undefined) {
   const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value || "");
   if (!match) return null;
@@ -29,7 +23,6 @@ const addDays = (value: ISODate, days: number) => {
   date.setDate(date.getDate() + days);
   return toISODate(date);
 };
-/** Same day of another month, clamped to its last day (31 Jan + 1 month = 28/29 Feb). */
 const addMonths = (value: ISODate, months: number) => {
   const date = fromISODate(value)!;
   const day = date.getDate();
@@ -51,13 +44,11 @@ const weekdayNarrow = new Intl.DateTimeFormat(LOCALE, { weekday: "narrow" });
 const weekdayLong = new Intl.DateTimeFormat(LOCALE, { weekday: "long" });
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
-/** "24 de nov. de 2026", the iOS compact date picker's format in pt-BR. */
 export const formatPickerDate = (value: ISODate) => {
   const date = fromISODate(value);
   return date ? shortFormat.format(date) : "";
 };
 
-/** Hoje / Ontem / Amanhã, when they are inside the allowed range. */
 function shortcuts(min?: ISODate, max?: ISODate) {
   const today = todayISODate();
   const days: Array<[string, ISODate]> = [["Hoje", today]];
@@ -66,11 +57,6 @@ function shortcuts(min?: ISODate, max?: ISODate) {
   return days.filter(([, day]) => (!min || day >= min) && (!max || day <= max));
 }
 
-/**
- * Month grid (APG date picker dialog): ← → by day, ↑ ↓ by week, Home/End to the week's ends, PageUp/PageDown by
- * month (with Shift, by year), Enter/Space pick. Today is marked in the accent; the chosen day is filled with it.
- * Days outside `min`/`max` are shown but cannot be picked.
- */
 export function Calendar({
   value,
   onPick,
@@ -113,7 +99,6 @@ export function Calendar({
   const canBack = !min || addDays(month, -1) >= min;
   const nextMonth = addMonths(month, 1);
   const canForward = !max || nextMonth <= max;
-  // The grid's single tab stop: the focused day when it is shown, else the month's first pickable day.
   const tabStop = monthStart(focused) === month ? focused : clamp(month, min, max);
 
   const onKeyDown = (event: React.KeyboardEvent) => {
@@ -199,7 +184,6 @@ export function Calendar({
   );
 }
 
-/** The calendar in an anchored popover, with the Hoje / Ontem shortcuts under it. */
 function CalendarPopover({
   value,
   onChange,
@@ -222,7 +206,6 @@ function CalendarPopover({
     <PopoverContent
       aria-label="Calendário"
       onOpenAutoFocus={(event) => {
-        // Focus lands on the chosen day (or today), not on "Mês anterior".
         event.preventDefault();
         const root = event.currentTarget as HTMLElement;
         requestAnimationFrame(() => root.querySelector<HTMLButtonElement>('[role="grid"] button[tabindex="0"]')?.focus());
@@ -252,11 +235,6 @@ function CalendarPopover({
   );
 }
 
-/**
- * Campo de data: mostra "24 de nov. de 2026" e abre um calendário pt-BR ancorado (popover no celular e no desktop,
- * como o date picker compacto do iOS e o do Time Tracker). `variant="row"` é a pílula do lado direito de um
- * `ListRow`; `"field"` tem a altura e o fundo dos campos. Sempre há um valor (o calendário não tem "limpar").
- */
 export function DatePicker({
   value,
   onChange,
@@ -270,7 +248,6 @@ export function DatePicker({
 }: {
   value: ISODate;
   onChange: (value: ISODate) => void;
-  /** Nome do campo para leitores de tela ("Jogado em"). */
   label: string;
   min?: ISODate;
   max?: ISODate;
@@ -304,7 +281,6 @@ export function DatePicker({
   );
 }
 
-/** "1930", "19:30", "19h30", "19h", "7" → minutes since midnight; null when it is not a time. */
 export function parseTime(text: string) {
   const clean = text.trim().toLowerCase().replace(/\s+/g, "");
   if (!clean) return null;
@@ -323,12 +299,6 @@ export function parseTime(text: string) {
 }
 const formatTime = (minutes: number) => `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`;
 
-/**
- * Data e hora (encontros): o `DatePicker` e uma hora digitável ("1930", "19:30", "19h" viram 19:30), como os
- * campos de hora do Time Tracker. `value`/`onChange` usam `YYYY-MM-DDTHH:mm` (o antigo `datetime-local`); só sai
- * um valor quando data e hora estão completas. `min` e `required` valem na validação do
- * formulário, com a mensagem no campo de hora.
- */
 export function DateTimeField({
   label,
   value,
@@ -342,7 +312,6 @@ export function DateTimeField({
   onChange: (value: string) => void;
   hint?: React.ReactNode;
   required?: boolean;
-  /** Primeiro instante aceito, `YYYY-MM-DDTHH:mm`. */
   min?: string;
 }) {
   const baseId = useId();
@@ -352,7 +321,6 @@ export function DateTimeField({
   const timeRef = useRef<HTMLInputElement>(null);
   const minutes = parseTime(time);
   const composed = day && minutes !== null ? `${day}T${formatTime(minutes)}` : "";
-  // A new value from outside (a reset after saving, another meeting) replaces what was being typed.
   const [outside, setOutside] = useState(value);
   if (value !== outside) {
     setOutside(value);

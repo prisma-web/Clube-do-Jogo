@@ -1,12 +1,3 @@
-// LLM execution providers for the Refino LLM step. Each provider runs ONE bounded request
-// (prompt + contact-sheet images + JSON schema) and returns the structured output plus
-// normalized telemetry. No provider may mutate the catalog; validation stays in review.mjs.
-//
-//   codex          Codex CLI (`codex exec`), local ChatGPT subscription. Default; gpt-6-luna, effort high.
-//   auto           Codex first; Claude Code only when Codex is missing or out of quota. `model` is
-//                  the Codex model, `fallbackModel` (CATALOG_FALLBACK_MODEL) the Claude one.
-//   claude         Claude Code headless (`claude -p`), local Claude subscription.
-//   anthropic-api  Messages API with ANTHROPIC_API_KEY. Paid: only when named explicitly, never by `auto`.
 import { spawn } from "node:child_process";
 import { readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
@@ -14,7 +5,6 @@ import { join } from "node:path";
 export const PROVIDERS = ["codex", "auto", "claude", "anthropic-api"];
 export const DEFAULT_PROVIDER = "codex";
 export const MODEL_ALIASES = { fable: "claude-fable-5-2", opus: "claude-opus-5-5", sonnet: "claude-sonnet-5-5", haiku: "claude-haiku-5-5" };
-/** Claude model `auto` falls back to: Fable has its own weekly window on the subscription. */
 export const DEFAULT_FALLBACK_MODEL = "claude-fable-5-2";
 const claudeModel = (model) => Boolean(MODEL_ALIASES[model]) || /^claude-/.test(String(model || ""));
 const CODEX_PROVIDERS = ["codex", "auto"];
@@ -24,7 +14,6 @@ export const REVIEWER_NAMES = { claude_code: "Claude Code", anthropic_api: "Anth
 export const BLOCKED_DOMAINS = ["igdb.com", "rawg.io"];
 const EFFORTS = new Set(["low", "medium", "high", "xhigh", "max"]);
 
-/** USD per million tokens (first-party list prices; Haiku 5.5 prices apply to prompts ≤100K tokens). */
 export const PRICES = {
   "claude-opus-5-5": { input: 4, output: 20, cacheRead: 0.2 },
   "claude-sonnet-5-5": { input: 2, output: 10, cacheRead: 0.1 },
@@ -35,7 +24,6 @@ export const WEB_SEARCH_USD = 10 / 1000;
 export function resolveModel(provider, model) {
   if (!PROVIDERS.includes(provider)) throw new Error(`invalid_provider:${provider}`);
   if (CODEX_PROVIDERS.includes(provider)) {
-    // A Claude name is never sent to Codex. `auto` keeps it for the fallback instead.
     if (claudeModel(model)) {
       if (provider === "codex") throw new Error(`model_provider_mismatch:${model} is a Claude model; use --provider claude or auto`);
       return DEFAULT_MODELS.auto;
@@ -46,13 +34,11 @@ export function resolveModel(provider, model) {
   const chosen = model || DEFAULT_MODELS[provider];
   return MODEL_ALIASES[chosen] || chosen;
 }
-/** Claude model used when `auto` falls back: an explicit Claude `model`, the override, or Fable. */
 export function resolveFallbackModel(model, override = process.env.CATALOG_FALLBACK_MODEL) {
   const chosen = claudeModel(model) ? model : override || DEFAULT_FALLBACK_MODEL;
   return MODEL_ALIASES[chosen] || chosen;
 }
 
-/** Configuration recorded in execution.json; `provider` keeps the historical naming. */
 export function providerConfig({ provider = DEFAULT_PROVIDER, model, effort = "high" } = {}) {
   if (!PROVIDERS.includes(provider)) throw new Error(`invalid_provider:${provider}`);
   if (!EFFORTS.has(effort)) throw new Error("invalid_effort");
@@ -61,7 +47,6 @@ export function providerConfig({ provider = DEFAULT_PROVIDER, model, effort = "h
     paidApi: provider === "anthropic-api" };
 }
 
-/** Estimated list-price cost of Messages API usage (cache writes at the 5-minute 1.25x rate). */
 export function estimateCost(model, usage) {
   const price = PRICES[model];
   if (!price || !usage) return null;
@@ -75,12 +60,11 @@ function childEnv(keys) {
   return Object.fromEntries(keys.flatMap((key) => process.env[key] ? [[key, process.env[key]]] : []));
 }
 
-/** Spawn with process-group kill on timeout/signal; resolves {code, stdout, stderr}. */
 function run(command, args, { input, cwd, env, timeoutMs, onStdout }) {
   return new Promise((accept, reject) => {
     let stdout = "", stderr = "", timedOut = false, force;
     const child = spawn(command, args, { cwd, env, shell: false, detached: process.platform !== "win32", stdio: ["pipe", "pipe", "pipe"] });
-    const kill = (signal) => { try { if (child.pid) process.platform === "win32" ? child.kill(signal) : process.kill(-child.pid, signal); } catch { /* exited */ } };
+    const kill = (signal) => { try { if (child.pid) process.platform === "win32" ? child.kill(signal) : process.kill(-child.pid, signal); } catch {} };
     const stop = () => { kill("SIGTERM"); force ||= setTimeout(() => kill("SIGKILL"), 5000); };
     const timer = setTimeout(() => { timedOut = true; stop(); }, timeoutMs);
     const clean = () => { clearTimeout(timer); clearTimeout(force); process.off("SIGINT", stop); process.off("SIGTERM", stop); };
@@ -95,8 +79,6 @@ function run(command, args, { input, cwd, env, timeoutMs, onStdout }) {
 }
 
 const capacity = (text) => /usage limit|rate.?limit|quota|\b429\b|overloaded/i.test(text);
-
-// ---------------------------------------------------------------- codex
 
 export function codexArgs({ model, effort, runDir, imagePaths }) {
   return ["exec", "--model", model, "--config", `model_reasoning_effort=${JSON.stringify(effort)}`,
@@ -115,7 +97,6 @@ export function observeToolEvent(event, seen) {
   else if (event.type === "item.completed") seen.add(`completed-without-id-${seen.size}`);
 }
 
-/** Expects `schema.json` already written in runDir (the caller persists it for every provider). */
 async function runCodex({ prompt, images, runDir, model, effort, timeoutMs }) {
   const started = Date.now(), webToolIds = new Set();
   let buffer = "";
@@ -123,7 +104,7 @@ async function runCodex({ prompt, images, runDir, model, effort, timeoutMs }) {
     input: prompt, env: childEnv(["PATH", "HOME", "CODEX_HOME", "LANG", "TMPDIR"]), timeoutMs,
     onStdout: (chunk) => {
       buffer += chunk; const lines = buffer.split("\n"); buffer = lines.pop().slice(-2_000_000);
-      for (const line of lines) try { observeToolEvent(JSON.parse(line), webToolIds); } catch { /* partial/unrecognized CLI event */ }
+      for (const line of lines) try { observeToolEvent(JSON.parse(line), webToolIds); } catch {}
     },
   });
   if (code !== 0) throw new Error(`codex_failed:${code}:${(stderr || stdout).slice(-1500)}`);
@@ -136,8 +117,6 @@ async function runCodex({ prompt, images, runDir, model, effort, timeoutMs }) {
     toolCountMethod: "distinct Codex JSON web_search/tool item IDs observed; unsupported event formats may undercount" } };
 }
 
-// ---------------------------------------------------------------- claude (Claude Code headless)
-
 export const REVIEW_TOOLS = ["Read", "WebSearch", "WebFetch"];
 export function claudeArgs({ model, effort, system, schema, budgetUsd, tools = REVIEW_TOOLS }) {
   return ["-p", "--safe-mode", "--model", model, "--effort", effort,
@@ -148,7 +127,6 @@ export function claudeArgs({ model, effort, system, schema, budgetUsd, tools = R
     ...(budgetUsd ? ["--max-budget-usd", String(budgetUsd)] : [])];
 }
 
-/** Parses `claude -p --output-format json` stdout into output + telemetry. */
 export function parseClaudeResult(stdout) {
   const text = stdout.trim();
   let result;
@@ -181,7 +159,6 @@ async function runClaude({ prompt, system, schema, runDir, model, effort, timeou
   const started = Date.now();
   const { code, stdout, stderr } = await run(command, claudeArgs({ model, effort, system, schema, budgetUsd, tools }), {
     input: prompt, cwd: runDir, timeoutMs,
-    // Explicit allowlist: no API key or parent-session variables leak into the child.
     env: { ...childEnv(["PATH", "HOME", "LANG", "TMPDIR", "XDG_CONFIG_HOME", "CLAUDE_CONFIG_DIR"]), CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1" },
   });
   if (!stdout.trim()) throw new Error(`claude_failed:${code}:${(capacity(stderr) ? "capacity_exhausted " : "") + stderr.slice(-1500)}`);
@@ -189,8 +166,6 @@ async function runClaude({ prompt, system, schema, runDir, model, effort, timeou
   parsed.telemetry.durationMs ??= Date.now() - started;
   return parsed;
 }
-
-// ---------------------------------------------------------------- anthropic-api (Messages API)
 
 const DYNAMIC_WEB_TOOLS = new Set(["claude-opus-5-5", "claude-sonnet-5-5", "claude-opus-5", "claude-sonnet-5"]);
 const FALLBACK_MODELS = new Set(["claude-opus-5-5", "claude-sonnet-5-5"]);
@@ -213,7 +188,6 @@ export function messagesRequest({ model, effort, system, prompt, schema, images,
   };
 }
 
-/** Rebuilds the final Message from a Messages API SSE body (content blocks, stop reason, usage). */
 export async function readMessageStream(body) {
   const decoder = new TextDecoder(), blocks = [], partialJson = new Map();
   let buffer = "", message = null;
@@ -290,7 +264,6 @@ export async function runAnthropicApi({ prompt, system, schema, images = [], mod
     addUsage(usage, message.usage);
     if (message.stop_reason !== "pause_turn") break;
     if (turn >= maxContinuations) throw new Error("anthropic_pause_turn_limit");
-    // Server tool loop paused: resend with the partial assistant turn; the API resumes it.
     request.messages = [request.messages[0], { role: "assistant", content: message.content }];
   }
   if (message.stop_reason === "refusal") throw new Error(`llm_refusal:${message.stop_details?.category || "unknown"}`);
@@ -305,16 +278,11 @@ export async function runAnthropicApi({ prompt, system, schema, images = [], mod
     toolCountMethod: "Messages API usage.server_tool_use (search+fetch)" } };
 }
 
-// ---------------------------------------------------------------- dispatcher
-
-/** images: [{ path: absolute file path, label: data-dir-relative path for citations }].
- * tools: [] runs without web/file tools (e.g. text rewriting); default is the review tool set. */
 export async function executeReview(provider, options) {
   if (provider === "codex") return runCodex(options);
   if (provider === "auto") {
     try { return { ...(await runCodex(options)), provider: "codex_cli", model: options.model }; }
     catch (error) {
-      // Only quota/availability falls back; a rejected schema or a bad prompt is a real error.
       if (!capacity(error.message || "") && error.code !== "ENOENT") throw error;
       const fallback = { ...options, model: options.fallbackModel || resolveFallbackModel() };
       return { ...(await runClaude(fallback)), provider: "claude_code", model: fallback.model,

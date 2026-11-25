@@ -13,11 +13,6 @@ const kindIcon: Record<GotyNomineeKind, typeof Award> = {
   user_creation: Users,
 };
 
-/**
- * A nominee's art: the game cover (3:4) when there is one; otherwise, for people, teams and works
- * without a cover, the kind's icon and the name on the theme's fill, never a broken image. `compact`
- * (line-ups, list thumbnails) keeps only the icon.
- */
 export function NomineeArt({
   title,
   subtitle,

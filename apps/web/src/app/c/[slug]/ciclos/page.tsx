@@ -9,7 +9,6 @@ import { Page, PageHeader } from "@/components/ui/page";
 import { Poster } from "@/components/ui/poster";
 import { formatCycle, formatMonth } from "@/lib/utils";
 
-/** The club's closed cycles, newest first; each opens its own page. */
 export default function PastCyclesPage() {
   const { club } = useClub();
   const { cycles } = useApp();

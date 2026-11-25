@@ -30,13 +30,6 @@ function authorized(request: Request) {
   );
 }
 
-/**
- * Scheduled every 1–5 minutes. In order:
- * 1. meeting reminders that are due become in-app notifications (+ push jobs);
- * 2. per-person push jobs of the outbox are sent (web push) and queued (native);
- * 3. the native (Expo) delivery queue is processed, which includes what step 2 queued.
- * Steps 1–2 run without Expo; step 3 needs EXPO_PROJECT_ID.
- */
 async function work(request: Request) {
   if (!authorized(request))
     return NextResponse.json({ error: "Nao autorizado." }, { status: 401 });
@@ -61,7 +54,6 @@ async function work(request: Request) {
         ? (eventKey, message, userId) =>
             enqueueNativePushNotification(admin, eventKey, message, [userId])
         : undefined,
-      // Leave most of the function's time to the native queue below.
       budgetMs: 60_000,
     });
     failed = club.errors.length > 0;
@@ -81,7 +73,6 @@ async function work(request: Request) {
     }
   }
 
-  // The native counters stay at the top level, as before, for whoever reads this response.
   return NextResponse.json(
     {
       ...(native || {}),

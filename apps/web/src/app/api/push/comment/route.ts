@@ -41,7 +41,6 @@ export async function POST(request: Request) {
       { error: "Notificações indisponíveis." },
       { status: 503 },
     );
-  // Web push goes through the durable outbox (operations worker).
   const { error } = await admin.from("notification_outbox").upsert(
     {
       club_id: comment.club_id,
@@ -55,8 +54,6 @@ export async function POST(request: Request) {
       { error: "Não foi possível enfileirar." },
       { status: 503 },
     );
-  // Native (Expo) push has its own durable queue. Same generic text as the
-  // outbox worker: comment content never goes to a lock screen.
   if (isNativePushConfigured()) {
     try {
       const { data: club } = await admin
@@ -85,8 +82,6 @@ export async function POST(request: Request) {
         );
       }
     } catch {
-      // The comment and its web notification are already queued; a native
-      // enqueue failure must not turn the request into an error.
     }
   }
   return Response.json({ queued: true }, { status: 202 });

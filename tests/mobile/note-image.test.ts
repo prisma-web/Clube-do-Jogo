@@ -26,7 +26,6 @@ test('small images within 1600 px are stored as picked; large ones go to the enc
   assert.equal(heavy.kind, 'encode');
   assert.equal(heavy.kind === 'encode' && heavy.fallback, null);
 
-  // HEIC (or any type the server does not accept) is always re-encoded.
   const heic = planNoteImage({ base64: base64Of(1000), mimeType: 'image/heic', width: 800, height: 600 });
   assert.equal(heic.kind === 'encode' && heic.fallback, null);
 });

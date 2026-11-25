@@ -122,7 +122,6 @@ export class CodexExecutor implements Executor {
               process.kill(-child.pid, kind);
             else child.kill(kind);
           } catch {
-            /* Already exited. */
           }
         };
         const terminate = () => {

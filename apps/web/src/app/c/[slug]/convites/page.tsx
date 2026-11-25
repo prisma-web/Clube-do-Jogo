@@ -68,7 +68,6 @@ export default function InvitesPage() {
     Boolean(clubId),
     { staleTime: 0, isEmpty: (items) => items.length === 0 },
   );
-  // Members can invite only when the club allows it (admins always can).
   const settings = useStaleQuery<{ member_invites: boolean } | null>(
     "club-invite-setting",
     async () => {

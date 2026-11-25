@@ -12,16 +12,6 @@ import { useGameWheel } from "./game/game-wheel";
 import { holdTriggerClass } from "./ui/hold-press";
 import { Poster } from "./ui/poster";
 
-/**
- * Jogo no Explorar: a capa como um objeto e, logo abaixo, o título em até duas linhas e uma linha de apoio
- * (ano · nota · quem do clube jogou) sem espaço morto entre eles.
- * Segurar a capa (toque) abre a Roda do jogo: Registrar, Status, Favorito, Lista e Votação. O botão direito, a
- * tecla de menu e o "…" discreto no fim da linha abrem as mesmas ações em lista (no mouse o "…" só aparece no
- * hover/foco).
- * Quando o jogo tem um status no diário da pessoa, a capa leva o ícone dele no canto.
- * `DiscoverGameRow` é o mesmo jogo na vista em lista (escolhida no Explorar, `useExploreView`).
- */
-/** What the card and the row share: the wheel (hold, right-click, menu key, "…"), the status mark and the meta line. */
 function useDiscoverGame(item: DiscoverItem) {
   const { game } = item;
   const [scale] = useRatingScale();
@@ -33,8 +23,6 @@ function useDiscoverGame(item: DiscoverItem) {
     platforms: game.platforms ?? null,
   };
   const wheel = useGameWheel(diaryGame);
-  // Signed out (a public Explorar) there is nothing to do from a card: no wheel, no "…"; the game page
-  // offers "Entrar para registrar".
   const signedIn = Boolean(useDiary().userId);
   const trigger = signedIn ? { ...wheel.trigger, "aria-keyshortcuts": "Shift+F10" } : {};
   const status = wheel.status;
@@ -97,13 +85,6 @@ function useDiscoverGame(item: DiscoverItem) {
 
 const coverRadius = "rounded-[clamp(0px,calc(var(--r-card)-6px),12px)]";
 
-/**
- * The Explorar grid card: the cover as an object lifted off the page (theme radius, a soft shadow
- * under it), and right under it the title in up to two lines followed at once by the meta line, so a
- * one-line title leaves no gap; rows simply take the height of their longest caption. The "…" sits
- * at the caption's top right (placed from the card's width, a container query, so it lines up in
- * every row whatever the title length).
- */
 export function DiscoverGameCard({ item }: { item: DiscoverItem }) {
   const { game, trigger, statusMark, meta, more } = useDiscoverGame(item);
   const badge = statusMark("md");
@@ -136,11 +117,6 @@ export function DiscoverGameCard({ item }: { item: DiscoverItem }) {
   );
 }
 
-/**
- * Vista em lista do Explorar: capa pequena (48 px), título em até duas linhas e a mesma linha de apoio; segurar a
- * linha abre a Roda, o "…" (alvo de 44 pt) abre a lista de ações. Todas as linhas têm a mesma altura, então a
- * posição de rolagem volta exata.
- */
 export function DiscoverGameRow({ item }: { item: DiscoverItem }) {
   const { game, trigger, statusMark, meta, more } = useDiscoverGame(item);
   const mark = statusMark("sm");

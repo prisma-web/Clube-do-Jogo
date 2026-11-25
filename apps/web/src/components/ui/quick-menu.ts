@@ -1,10 +1,5 @@
 "use client";
 
-/**
- * One trigger, the right menu for how it was asked for: a touch hold opens the `hold` kind (the list anywhere; the
- * wheel only where there is room around the finger, e.g. a cover in a grid), and a right-click or a key always
- * opens the list (a context menu reads as a list with a mouse or a keyboard). Same `QuickMenu` for both.
- */
 import { useHoldPress, type HoldPressOptions, type QuickMenu } from "./hold-press";
 import { holdList, openListFor } from "./hold-list";
 import { holdWheel } from "./hold-wheel";

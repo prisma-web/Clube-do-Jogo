@@ -1,9 +1,3 @@
-// Phase 4 (supabase/migrations/20261129010000_phase4_club_pictures.sql): the club's placeholder art,
-// its picture (set_club_picture) and the cards of the clubs page (my_club_cards).
-//
-// Local stack only, inside one transaction that is always rolled back:
-//   npx tsx --test tests/sql/phase4-club-pictures.test.ts
-// PHASE4_REAPPLY=1 re-applies the migration inside that transaction first (it is idempotent).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { after, before } from 'node:test';
@@ -13,7 +7,6 @@ const w = world(9401);
 const db = connect();
 const { as, asRoot, attempt, call, failure, rows, resetLimits, step } = helpers(db, w);
 const [G0] = w.GAMES;
-// The smallest valid PNG, as the app sends it (a base64 data URL).
 const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
 
 const stamp = async (club = w.CLUB) => {
@@ -95,7 +88,6 @@ step('picture: no direct writes; the stamp only follows set_club_picture', async
 step('my_club_cards: members, people, the cycle game and the progress of each club of the caller', async () => {
   await asRoot();
   await db.query("INSERT INTO game_progress(user_id, game_id, status) VALUES ($1, $3, 'started'), ($2, $3, 'finished')", [w.U.C, w.U.A, G0]);
-  // A shares the library with the club: C sees A's progress; D keeps it private.
   await db.query("UPDATE account_preferences SET library_visibility = 'club_members' WHERE user_id = $1", [w.U.A]);
   await as('C');
   type Card = { club_id: string; members: number; people: Array<{ id: string; name: string }>; cycle: { month: string; game: { id: string; title: string } | null } | null; playing: number; finished: number };

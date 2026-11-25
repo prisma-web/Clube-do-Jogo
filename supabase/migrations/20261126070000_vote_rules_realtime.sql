@@ -1,17 +1,3 @@
--- Vote cap counts only "Jogaria" votes, vote/cycle trigger errors become machine-readable,
--- and the timeline tables join the realtime publication.
---
--- Product rule: max_votes_per_member limits how many games a member backs in a cycle, so
--- only choice = 'would_play' consumes it; a "Não" (would_not_play) never does. Switching an
--- existing vote to would_play is checked against the member's other would_play votes.
---
--- Error contract (ERRCODE P0001 -> PostgREST HTTP 400; `message` is the stable key,
--- `hint` is a Portuguese fallback text, `detail` carries data where useful):
---   vote_limit_reached  message; detail = the cap as an integer string (e.g. '3')
---   cycle_closed        the vote/comment/reaction targets a cycle that is not open
---                       (no active cycle for that month, closed cycle, or mismatched cycle_id)
--- Unchanged: 'Membership required' with ERRCODE 42501 (HTTP 403) when the caller is not an
--- active member or writes for another user.
 BEGIN;
 
 CREATE OR REPLACE FUNCTION public.enforce_club_vote() RETURNS trigger
@@ -52,9 +38,6 @@ BEGIN
  RETURN NEW;
 END $$;
 
--- Live timeline: timeline.tsx and packages/data/src/comments.ts subscribe to both tables.
--- Production may already have them (legacy migration_timeline_realtime.sql), so add only
--- what is missing.
 DO $$
 DECLARE t text;
 BEGIN

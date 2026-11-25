@@ -12,7 +12,6 @@ test("automatic mode validates deadline and never restarts after its deadline", 
   assert.equal(executionPolicy({ "no-llm": true, "stop-at": "2026-10-05T06:00:00-03:00" }, Date.parse("2026-10-05T08:00:00Z")).noLlm, true);
   assert.equal(executionPolicy({ "stop-at": "2026-10-05T06:00:00-03:00" }, Date.parse("2026-10-05T09:00:00Z")).expired, true);
   assert.throws(() => executionPolicy({ "stop-at": "invalid" }), /invalid_stop_at/);
-  // Returns before even opening a catalog or spawning a worker.
   await main(["--dir", "/nonexistent-catalog-test", "--no-llm", "--execute", "--stop-at", "2020-01-01T00:00:00Z"]);
 });
 test("no-LLM completed cohort leaves visual review pending without launching it", async () => {

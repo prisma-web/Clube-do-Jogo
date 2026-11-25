@@ -1,6 +1,3 @@
--- Phase 4: the club cards also carry the active cycle's start, so the card can name the cycle by its
--- length ("Jogo de novembro", "Jogo da semana", "Jogo da vez"); so do the game page's club relations.
--- Additive: same functions and grants, two more keys.
 BEGIN;
 CREATE OR REPLACE FUNCTION public.my_club_cards() RETURNS jsonb
 LANGUAGE sql STABLE SECURITY INVOKER SET search_path = public AS $$

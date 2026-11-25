@@ -6,7 +6,6 @@ import { cn, formatCycle } from "@/lib/utils";
 import { useClub } from "./club-provider";
 import { Menu, MenuContent, MenuItem, MenuLabel, MenuTrigger } from "./ui/menu";
 
-/** Seletor de ciclo: o ciclo aberto e os encerrados (que ficam disponíveis para consulta). */
 export function MonthSelector() {
   const { club } = useClub();
   const { selectedMonth, availableMonths, setSelectedMonth, isHistorical, activeCycle, cycles, authLoading } =
@@ -16,7 +15,6 @@ export function MonthSelector() {
     <Menu>
       <MenuTrigger
         aria-label={`Ciclo: ${formatCycle(cycles, selectedMonth)}${isHistorical ? " (encerrado)" : ""}`}
-        // Enquanto os ciclos do clube carregam, o botão guarda o lugar sem mostrar um mês provisório.
         disabled={authLoading}
         className={cn(
           "inline-flex h-10 max-w-full items-center gap-1.5 whitespace-nowrap rounded-button bg-fill-3 pl-3.5 pr-2.5 text-subhead text-label outline-none transition-colors hover:bg-fill-2 data-[state=open]:bg-fill-2 coarse:h-11",

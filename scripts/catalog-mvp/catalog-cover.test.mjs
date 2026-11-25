@@ -41,7 +41,6 @@ test("pack geometry tiles the frame for two to five editions", () => {
     assert.equal(separators.length, count - 1);
     assert.match(slices[0].polygon, /^polygon\(0% 0, /);
     assert.match(slices.at(-1).polygon, /, 100% 0, 100% 100%, /);
-    // Neighbours share their slanted edge, so no gap and no overlap.
     for (let i = 1; i < count; i++) {
       const [, , rightTop, rightBottom] = /polygon\(([\d.]+)% 0, ([\d.]+)% 0, ([\d.]+)% 100%, ([\d.]+)% 100%\)/.exec(slices[i - 1].polygon).slice(1).map(Number).reduce((a, v, k) => (a[k] = v, a), []);
       const next = /polygon\(([\d.]+)% 0, ([\d.]+)% 0, ([\d.]+)% 100%, ([\d.]+)% 100%\)/.exec(slices[i].polygon).slice(1).map(Number);

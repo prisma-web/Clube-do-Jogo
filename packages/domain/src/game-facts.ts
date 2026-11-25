@@ -1,7 +1,3 @@
-// Display labels for the catalog's genres and platforms. The catalog keeps Wikidata labels as they
-// come ("jogo eletrônico de ação-aventura", "neo-noir video game", "Xbox Series X e Series S"); the
-// game page shows them short, in Portuguese and without repeats.
-
 function key(value: string) {
   return value
     .normalize('NFKD')
@@ -12,7 +8,6 @@ function key(value: string) {
     .toLowerCase();
 }
 
-/** Genres after the "jogo eletrônico de" / "video game" wrapping is gone, keyed without accents. */
 const GENRE_NAMES: Record<string, string> = {
   'acao': 'Ação',
   'acao-aventura': 'Ação-aventura',
@@ -76,7 +71,6 @@ const GENRE_NAMES: Record<string, string> = {
   'com personagem lgbt': 'Personagens LGBT',
 };
 
-/** "jogo eletrônico de ação" → "ação"; "neo-noir video game" → "neo-noir". */
 function genreCore(genre: string) {
   return genre
     .trim()
@@ -85,7 +79,6 @@ function genreCore(genre: string) {
     .trim();
 }
 
-/** One catalog genre as shown on the game page ("jogo eletrônico de plataforma" → "Plataforma"). */
 export function genreLabel(genre: string): string {
   const core = genreCore(genre) || genre.trim();
   const named = GENRE_NAMES[key(core)];
@@ -93,7 +86,6 @@ export function genreLabel(genre: string): string {
   return core.charAt(0).toUpperCase() + core.slice(1);
 }
 
-/** The genres for display, in catalog order, without empty or repeated labels. */
 export function genreLabels(genres: readonly string[] | null | undefined): string[] {
   const seen = new Set<string>();
   const labels: string[] = [];
@@ -107,7 +99,6 @@ export function genreLabels(genres: readonly string[] | null | undefined): strin
   return labels;
 }
 
-/** Short platform names people use ("PS5", "Switch", "Xbox Series X|S"), keyed without accents. */
 const PLATFORM_NAMES: Record<string, string> = {
   'microsoft windows': 'Windows',
   'windows': 'Windows',
@@ -147,7 +138,6 @@ const PLATFORM_NAMES: Record<string, string> = {
   'navegador': 'Navegador',
 };
 
-/** One catalog platform as shown on the game page ("PlayStation 5" → "PS5"). */
 export function platformLabel(platform: string): string {
   const name = platform.trim();
   return PLATFORM_NAMES[key(name)] || name;

@@ -1,6 +1,5 @@
 import { Skeleton } from "@/components/ui/skeleton";
 
-/** Same geometry as the real entries, so the journal arrives without a jump. */
 export function NotesTimelineSkeleton() {
   return (
     <div className="space-y-2.5" aria-label="Carregando as anotações">
@@ -12,7 +11,6 @@ export function NotesTimelineSkeleton() {
   );
 }
 
-/** The journal page before its code arrives: back button, cover and title, then the timeline. */
 export function NotesJournalSkeleton() {
   return (
     <div className="mx-auto w-full max-w-[720px] space-y-6">

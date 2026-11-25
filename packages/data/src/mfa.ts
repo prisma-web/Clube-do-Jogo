@@ -1,12 +1,6 @@
 import type { Session } from '@supabase/supabase-js';
 import type { DataSupabaseClient } from './supabase';
 
-/**
- * TOTP two-step verification for the native app, mirroring the web (/conta/seguranca, /verificar).
- * The database enforces it: session_assured() refuses an aal1 token once the account has a verified
- * factor, so such a session must pass the challenge before anything else loads.
- */
-
 type Mfa = DataSupabaseClient['auth']['mfa'];
 
 export type MfaAssuranceClient = { auth: { mfa: Pick<Mfa, 'getAuthenticatorAssuranceLevel'> } };
@@ -15,11 +9,6 @@ export type MfaManagementClient = {
   auth: Pick<DataSupabaseClient['auth'], 'refreshSession'> & { mfa: Pick<Mfa, 'listFactors' | 'enroll' | 'challengeAndVerify' | 'unenroll'> };
 };
 
-/**
- * `assured`: the token satisfies session_assured() (aal2, or no verified factor).
- * `mfa-required`: signed in with the password only while the account has a verified factor.
- * `signed-out`: no session.
- */
 export type SessionAssurance = 'assured' | 'mfa-required' | 'signed-out';
 
 type Levels = { currentLevel: string | null; nextLevel: string | null } | null | undefined;
@@ -41,19 +30,13 @@ function jwtLevel(accessToken: string): string | null {
   }
 }
 
-/** The same rule supabase-js applies, read straight from a session object (no storage, no network). */
 export function assuranceOfSession(session: Pick<Session, 'access_token' | 'user'> | null): SessionAssurance {
   if (!session) return 'signed-out';
   const verified = (session.user.factors ?? []).some(factor => factor.status === 'verified');
   const current = jwtLevel(session.access_token);
-  // An unreadable token on an account with a factor goes to the challenge rather than in.
   return assuranceFromLevels({ currentLevel: current ?? 'aal1', nextLevel: verified ? 'aal2' : current ?? 'aal1' });
 }
 
-/**
- * Reads the stored session's level through supabase-js. When the read fails, falls back to the
- * session the caller already holds (the one an auth event delivered), failing closed.
- */
 export async function readSessionAssurance(
   client: MfaAssuranceClient,
   session: Pick<Session, 'access_token' | 'user'> | null,
@@ -62,11 +45,9 @@ export async function readSessionAssurance(
     const { data, error } = await client.auth.mfa.getAuthenticatorAssuranceLevel();
     if (!error && data) {
       const assurance = assuranceFromLevels(data);
-      // The stored session can lag behind the event's (or be gone mid sign-out): trust the event's.
       if (assurance !== 'signed-out' || !session) return assurance;
     }
   } catch {
-    // fall through
   }
   return assuranceOfSession(session);
 }
@@ -120,7 +101,6 @@ function field(error: unknown, name: string): unknown {
   return error && typeof error === 'object' && name in error ? (error as Record<string, unknown>)[name] : undefined;
 }
 
-/** Maps a GoTrue MFA error (code, status, message) to its key and Portuguese sentence. */
 export function mfaError(error: unknown, fallback: string): MfaError {
   if (error instanceof MfaError) return error;
   const code = String(field(error, 'code') ?? field(error, 'error_code') ?? '');
@@ -138,7 +118,6 @@ export function mfaError(error: unknown, fallback: string): MfaError {
   return new MfaError(code || 'unknown', fallback);
 }
 
-/** Digits only, at most six: pasted "123 456" or "Código: 123-456" become "123456". */
 export function normalizeTotpCode(input: string): string {
   return input.replace(/\D/g, '').slice(0, 6);
 }
@@ -161,7 +140,6 @@ function summaries(factors: Array<{ id: string; friendly_name?: string; factor_t
     }));
 }
 
-/** The account's TOTP factors, verified and pending (listFactors reads the user from the server). */
 export async function listTotpFactors(client: { auth: { mfa: Pick<Mfa, 'listFactors'> } }): Promise<TotpFactorSummary[]> {
   const { data, error } = await client.auth.mfa.listFactors();
   if (error || !data) throw mfaError(error, 'Não foi possível consultar os autenticadores.');
@@ -172,10 +150,6 @@ function pad(value: number) {
   return String(value).padStart(2, '0');
 }
 
-/**
- * Names are unique per account. Same format as the web ("Clube do Jogo 2 · 23/11/26 14:05"),
- * with the number raised until it is free.
- */
 export function totpFriendlyName(existingNames: readonly string[], verifiedCount: number, now: Date): string {
   const stamp = `${pad(now.getDate())}/${pad(now.getMonth() + 1)}/${pad(now.getFullYear() % 100)} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
   const taken = new Set(existingNames);
@@ -189,16 +163,10 @@ export interface TotpEnrollment {
   factorId: string;
   friendlyName: string;
   secret: string;
-  /** otpauth:// link that opens the authenticator app on the same device. */
   uri: string;
-  /** SVG data URI, for a second device. */
   qrCode: string;
 }
 
-/**
- * Starts a TOTP setup. A setup abandoned before confirmation leaves an unverified factor behind;
- * it is removed first so the member can start over instead of hitting a name conflict.
- */
 export async function startTotpEnrollment(client: MfaManagementClient, now: Date = new Date()): Promise<TotpEnrollment> {
   const fallback = 'Não foi possível iniciar a configuração. Tente novamente.';
   const { data: listed, error: listError } = await client.auth.mfa.listFactors();
@@ -221,35 +189,26 @@ async function verifyFactor(client: MfaChallengeClient, factorId: string, code: 
   if (error) throw mfaError(error, fallback);
 }
 
-/** Confirms a new factor with its first code; the session becomes aal2. */
 export function confirmTotpEnrollment(client: MfaChallengeClient, factorId: string, code: string): Promise<void> {
   return verifyFactor(client, factorId, code, 'Não foi possível confirmar o autenticador. Tente novamente.');
 }
 
-/** The verified factors a sign-in challenge can use, oldest first. */
 export async function listChallengeFactors(client: MfaChallengeClient): Promise<TotpFactorSummary[]> {
   const factors = (await listTotpFactors(client)).filter(factor => factor.verified);
   return factors.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 }
 
-/** Answers the sign-in challenge; on success the session is aal2 and MFA_CHALLENGE_VERIFIED fires. */
 export async function verifyTotpChallenge(client: MfaChallengeClient, factorId: string | null, code: string): Promise<void> {
   if (!factorId) throw new MfaError('no_factor', MFA_MESSAGES.no_factor);
   await verifyFactor(client, factorId, code, 'Não foi possível confirmar o código. Tente novamente.');
 }
 
-/**
- * Removes a factor (a verified one needs an aal2 session), then refreshes the session so the token
- * and its factor list match the server: removing the factor that signed this session in can drop it
- * to aal1, which the app then routes to the challenge of a remaining factor.
- */
 export async function removeTotpFactor(client: MfaManagementClient, factorId: string): Promise<void> {
   const { error } = await client.auth.mfa.unenroll({ factorId });
   if (error) throw mfaError(error, 'Não foi possível remover o autenticador. Tente novamente.');
   await client.auth.refreshSession().catch(() => undefined);
 }
 
-/** Cancels a setup that was not confirmed. */
 export async function cancelTotpEnrollment(client: MfaManagementClient, factorId: string): Promise<void> {
   const { error } = await client.auth.mfa.unenroll({ factorId });
   if (error) throw mfaError(error, 'Não foi possível cancelar a configuração. Tente novamente.');

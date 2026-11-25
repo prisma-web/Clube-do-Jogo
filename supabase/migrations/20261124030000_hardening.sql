@@ -17,14 +17,12 @@ BEGIN
  RETURNING hits INTO count_now;
  RETURN count_now<=cap;
 END $$;
--- Retire global administrative RPCs; new routes use membership-scoped operations.
 DO $$ DECLARE f record; BEGIN
  FOR f IN SELECT p.oid::regprocedure AS signature FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='public'
  AND p.proname IN ('set_user_role','set_club_game','undo_club_game_change','redo_club_game_change','get_club_game_undo_preview','freeze_cycle_game_state','freeze_cycle_ranking','finalize_closed_club_months') LOOP
   EXECUTE format('REVOKE EXECUTE ON FUNCTION %s FROM PUBLIC,authenticated,anon',f.signature);
  END LOOP;
 END $$;
--- Legacy snapshots of notes remain private even inside a club.
 DROP POLICY club_read ON public.cycle_note_snapshots;
 CREATE POLICY notes_private ON public.cycle_note_snapshots FOR SELECT TO authenticated USING(user_id=auth.uid());
 CREATE OR REPLACE FUNCTION public.guard_club_comment() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$
@@ -36,7 +34,6 @@ BEGIN
  RETURN NEW;
 END $$;
 CREATE TRIGGER guard_club_comment BEFORE INSERT OR UPDATE ON public.club_comments FOR EACH ROW EXECUTE FUNCTION public.guard_club_comment();
--- Preserve theme grants while migrating their stable public names.
 UPDATE public.club_rewards SET theme_id=CASE theme_id WHEN 'zelda' THEN 'deluxe' WHEN 'nier' THEN 'retro-tech' WHEN 'crossing' THEN 'peaceful-island' WHEN 'ori' THEN 'luminous-grove' ELSE theme_id END,
  name=replace(replace(replace(replace(name,'Zelda Deluxe','Deluxe'),'NieR: Automata','Retro Tech'),'Animal Crossing','Ilha Pacífica'),'Floresta de Nibel','Bosque Luminoso');
 COMMIT;

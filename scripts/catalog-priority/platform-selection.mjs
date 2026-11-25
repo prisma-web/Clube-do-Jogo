@@ -1,5 +1,3 @@
-// Acquisition shortlist, not an asserted sales chart. Order inside a platform is editorial.
-// A game can represent several platforms; the importer admits one identity only.
 const titles = (text) => text.split("|").map((title) => title.trim()).filter(Boolean);
 const wiki = (slug) => `https://en.wikipedia.org/wiki/${slug}`;
 const group = (id, name, list, text, extraSources = []) => ({ id, name,
@@ -60,7 +58,6 @@ export const selection = {
   ],
 };
 
-// Explicit edition identities where the short name is a franchise or a remake collision.
 const editions = {
   nes: { "The Legend of Zelda": "The Legend of Zelda (video game)", "Punch-Out!!": "Punch-Out!! (NES video game)", "Mega Man": "Mega Man (1987 video game)", "Castlevania": "Castlevania (1986 video game)", "Contra": "Contra (video game)", "Ninja Gaiden (1988 video game)": "Ninja Gaiden (NES video game)", "Final Fantasy III": "Final Fantasy III (1990 video game)", "Double Dragon II: The Revenge": "Double Dragon II: The Revenge (NES video game)" },
   snes: { "Final Fantasy IV": "Final Fantasy IV (1991 video game)", "Trials of Mana": "Trials of Mana (1995 video game)", "Super Punch-Out!!": "Super Punch-Out!! (1994 video game)", "Super Mario RPG": "Super Mario RPG (1996 video game)" },

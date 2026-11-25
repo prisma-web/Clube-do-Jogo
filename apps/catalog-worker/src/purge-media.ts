@@ -1,4 +1,3 @@
-/** Provider-neutral operator webhook; the receiver must finish CDN invalidation before 2xx. */
 export function mediaPurger(env: NodeJS.ProcessEnv = process.env) {
   if (env.CATALOG_CDN_MODE === "none") return async (_url: string) => {};
   if (

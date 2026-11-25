@@ -95,7 +95,6 @@ try {
   );
   const key = `${id}/${createHash("sha256").update(bytes).digest("hex")}.png`;
   await writeFile(file, bytes);
-  // Synthetic manifest verifies enforcement only; never imported into the real pilot catalog.
   await writeFile(
     manifestFile,
     JSON.stringify({
@@ -155,7 +154,6 @@ try {
     )
   ).rows[0].id;
   await run("publish", [candidate]);
-  // A mapped legacy UUID, including its existing FK, must not be replaced by projection/takedown.
   await app.query("INSERT INTO games(id,title,image_url) VALUES($1,$2,$3)", [
     legacyId,
     title,

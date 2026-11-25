@@ -1,5 +1,3 @@
-// Offline-only rendering. Preserves collections and prior HTML versions.
-// node scripts/catalog-pilot/render.mjs /absolute/collection /absolute/new-report.html
 import { readFile, writeFile } from "node:fs/promises";
 import { resolve, basename, isAbsolute } from "node:path";
 const [directory, destination] = process.argv.slice(2);

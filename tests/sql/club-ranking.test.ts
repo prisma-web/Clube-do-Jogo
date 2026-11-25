@@ -1,16 +1,3 @@
-// club_ranking (supabase/migrations/20261126090000_club_ranking.sql) returns the same ranking
-// as the previous multi-query path of apps/web/src/lib/data.ts.
-//
-// Runs against the local stack with the review data (read-only):
-//   npm run db:local && node infra/app-db/seed-review-data.mjs
-//   npx tsx --test tests/sql/club-ranking.test.ts
-//
-// For every seeded viewer (owner, admin, members, a former member, a banned person) and every
-// cycle of the three seeded clubs (closed months, the open month and a month without data) it
-// signs in through GoTrue, reads the ranking through PostgREST with the web's club-scoped
-// client both ways, and compares item by item. Order inside a list of people is not part of
-// the contract (the table path never ordered it), so those lists are compared sorted by id; the
-// game is compared on the card columns the RPC returns.
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import pg from 'pg';
@@ -67,7 +54,6 @@ async function signIn(email: string, password: string, clubId: string, baseFetch
   const account = createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_ANON_KEY, { auth: { persistSession: false } });
   const { data, error } = await account.auth.signInWithPassword({ email, password });
   if (error) throw error;
-  // Same shape as the web's createClient(clubId): club tables pinned to the club.
   return createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_ANON_KEY, {
     auth: { persistSession: false },
     accessToken: async () => data.session!.access_token,
@@ -122,14 +108,11 @@ test('club_ranking returns what the multi-query path returned, for every viewer,
   }
   t.diagnostic(JSON.stringify(stats));
   t.diagnostic(`requests per ranking read: rpc ${Math.max(...requests.rpc)}, tables ${Math.min(...requests.tables)}-${Math.max(...requests.tables)}`);
-  // The comparison must have exercised the interesting cases, not only empty lists.
   assert.ok(stats.live >= 6 && stats.snapshot >= 8 && stats.empty >= 5, JSON.stringify(stats));
   assert.ok(stats.withReasons > 5 && stats.withCompletions > 10 && stats.mine > 10, JSON.stringify(stats));
   assert.ok(requests.rpc.every(n => n === 1));
 });
 
-// Localhost has no network latency, so the request count barely shows. The second run adds
-// 40 ms before each response (a typical browser-to-Supabase round trip) to show its effect.
 test('latency of one ranking read, both paths (median of 15, open and closed month)', async t => {
   if (!seeded) {
     t.skip('review data missing');

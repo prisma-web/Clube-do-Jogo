@@ -56,8 +56,6 @@ const tabOptions: Array<{ value: Tab; label: string }> = [
   { value: "favoritos", label: "Favoritos" },
 ];
 
-// ---------------------------------------------------------------- Diário
-
 function DiarySkeleton() {
   return (
     <div className="space-y-6" aria-label="Carregando o diário">
@@ -155,8 +153,6 @@ function DiaryTab({ onLog }: { onLog: () => void }) {
   );
 }
 
-// ---------------------------------------------------------------- Jogos (status shelves)
-
 type ShelfSort = "recent" | "title" | "year";
 const shelfSorts: Array<[ShelfSort, string]> = [
   ["recent", "Atualizados recentemente"],
@@ -172,7 +168,6 @@ function sortShelf(entries: readonly ShelfEntry[], sort: ShelfSort) {
   return sorted;
 }
 
-/** Every game with a status, for the shelves. */
 function useShelves() {
   const { supabase, userId, isDemo } = useDiary();
   return useStaleQuery<ShelfEntry[]>(
@@ -182,7 +177,6 @@ function useShelves() {
   );
 }
 
-/** A game on a shelf: holding the cover (or right-click, or the menu key) opens the game's Roda. */
 function ShelfCard({ entry, onLog }: { entry: ShelfEntry; onLog: (game: DiaryGame) => void }) {
   const wheel = useGameWheel(entry.game, { status: entry.status });
   return (
@@ -222,7 +216,6 @@ function ShelvesTab({ onLog }: { onLog: (game: DiaryGame) => void }) {
   const [adding, setAdding] = useState(false);
   const [consolesOpen, setConsolesOpen] = useState(false);
   const shelves = useMemo(() => shelvesByStatus(shelvesQuery.data || []), [shelvesQuery.data]);
-  // Until the person picks a shelf, open the first one that has games.
   const shelf: GameStatus = isGameStatus(stored) ? stored : GAME_STATUSES.find((status) => shelves[status].length > 0) || "want";
   const games = useMemo(() => sortShelf(shelves[shelf], sort), [shelf, shelves, sort]);
   const statusOf = useMemo(() => new Map((shelvesQuery.data || []).map((entry) => [entry.game.id, entry.status])), [shelvesQuery.data]);
@@ -300,7 +293,6 @@ function ShelvesTab({ onLog }: { onLog: (game: DiaryGame) => void }) {
         }
       </QueryState>
 
-      {/* Below a grid of unknown height: it only enters once the grid is there, so it never moves. */}
       {shelvesQuery.data && (
         <ListSection className="max-w-3xl pt-4" footer="Seus consoles viram sugestões de plataforma ao registrar um jogo.">
           <ListRow
@@ -326,8 +318,6 @@ function ShelvesTab({ onLog }: { onLog: (game: DiaryGame) => void }) {
     </div>
   );
 }
-
-// ---------------------------------------------------------------- Listas
 
 function ListsTab() {
   const { userId } = useDiary();
@@ -378,8 +368,6 @@ function ListsTab() {
     </div>
   );
 }
-
-// ---------------------------------------------------------------- Favoritos
 
 function FavoritesTab() {
   const { userId } = useDiary();
@@ -488,13 +476,10 @@ function FavoritesTab() {
   );
 }
 
-// ---------------------------------------------------------------- screen
-
 function Screen() {
   const { userId } = useDiary();
   const [tab, setTab] = useUrlTab<Tab>("aba", TABS, "diario");
   const stats = useProfileStats(userId);
-  // The four segments load together, so switching between them never waits (not even the first time).
   useDiaryLogs(userId);
   useShelves();
   useLists(userId);
@@ -513,7 +498,6 @@ function Screen() {
       <header className="flex items-center justify-between gap-3">
         <div className="min-w-0">
           <h1 className="font-display hidden text-large-title text-label min-[900px]:block">Diário</h1>
-          {/* Two short lines of fixed height: they fit beside the button in every theme's font and never move it. */}
           <p className="tabular h-10 text-subhead text-label-2 min-[900px]:h-5">
             {numbers && (
               <>
@@ -543,7 +527,6 @@ function Screen() {
   );
 }
 
-/** The personal diary: Diário (logs by month) · Jogos (status shelves) · Listas · Favoritos. */
 export function DiaryScreen() {
   return (
     <PersonalScope>

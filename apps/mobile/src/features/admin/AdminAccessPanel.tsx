@@ -28,7 +28,6 @@ export function AdminAccessPanel() {
   const activeUsers = users.filter(user => user.status !== 'banned');
   const bannedUsers = users.filter(user => user.status === 'banned');
   const adminCount = activeUsers.filter(user => user.role === 'admin').length;
-  // Club roles are the owner's call (manage_club_member); the owner's own role never changes here.
   const lockLabel = (user: ClubAdminUser) => user.clubRole === 'owner'
     ? 'Dono'
     : clubRole !== 'owner' ? 'Só o dono' : null;

@@ -43,10 +43,6 @@ function Version({ title, note }: { title: string; note: LocalNote | undefined }
   );
 }
 
-/**
- * Says something only when there is something to say: notes waiting to be sent, a failed sync, or
- * versions that changed on two devices and need a choice. A healthy journal shows nothing here.
- */
 export function NotesSyncPanel({ sync }: { sync: GameNotesSync }) {
   const { conflicts, failed, pendingCount, message } = sync;
   const remoteUnreachable = Boolean(sync.result?.remoteReadError);

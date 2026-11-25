@@ -5,14 +5,12 @@ import { ExternalLink, Play, X } from "lucide-react";
 import { FloatingTrailer } from "@/components/floating-trailer";
 import { cn } from "@/lib/utils";
 
-/** Escuro fixo sobre mídia: botões e textos sobre foto seguem legíveis em qualquer tema (HIG: material sobre conteúdo). */
 export const overMediaButton =
   "grid size-9 place-items-center rounded-full bg-[rgb(0_0_0/0.42)] text-[rgb(255_255_255)] backdrop-blur-md transition-[background-color,transform] duration-150 hover:bg-[rgb(0_0_0/0.55)] press:scale-[0.94] [&_svg]:size-[1.15rem]";
 
 const overMediaPill =
   "inline-flex h-11 items-center gap-2 rounded-full bg-[rgb(0_0_0/0.45)] px-4 text-body font-semibold text-[rgb(255_255_255)] backdrop-blur-md transition-[background-color,transform] duration-150 hover:bg-[rgb(0_0_0/0.6)] press:scale-[0.96]";
 
-/** The video id of a YouTube embed or watch address. */
 function videoId(url: string | null | undefined) {
   if (!url) return null;
   try {
@@ -26,17 +24,6 @@ function videoId(url: string | null | undefined) {
 
 type Stage = "backdrop" | "playing" | "unavailable";
 
-/**
- * "Pano de fundo": the wide band at the top of the game page ("capa" is only the vertical art).
- * - With a trailer: the video's YouTube thumbnail (served apart from the player) and "▶ Trailer";
- *   tapping it opens the player in place.
- * - Without a trailer, or when the thumbnail fails: the cover, only blurred, over the whole band.
- *   The sharp cover is right below, so it is never repeated here.
- * The player always has a way out: "Fechar trailer", and when YouTube does not answer (~6 s without
- * a message from the iframe) or reports an error, the band goes back to the backdrop with
- * "Não foi possível abrir o trailer" and a link to watch it on YouTube.
- * The band fades into the page through a mask, so it suits every theme.
- */
 export function GameHero({
   title,
   cover,
@@ -46,9 +33,7 @@ export function GameHero({
 }: {
   title: string;
   cover?: string | null;
-  /** Embed address (`youtubeEmbedUrl`). */
   trailer?: string | null;
-  /** Corner buttons over the band: back on the left, share and more on the right. */
   leading?: React.ReactNode;
   trailing?: React.ReactNode;
 }) {
@@ -69,9 +54,6 @@ export function GameHero({
             onUnavailable={() => setStage("unavailable")}
           />
         </div>
-        {/* Sobre o vídeo os botões cobririam os controles do player: descem para uma faixa logo abaixo. */}
-        {/* The cover below rises into the band by a negative margin: the strip's bottom padding takes it,
-            so it never covers these buttons. */}
         <div className="flex items-start justify-between gap-2 bg-bg px-3 pb-16 pt-2 sm:px-8 sm:pb-20 min-[900px]:px-4 min-[900px]:pb-32">
           {leading}
           <div className="flex items-center gap-2">
@@ -111,15 +93,11 @@ export function GameHero({
             decoding="async"
             fetchPriority="high"
             className="absolute inset-0 size-full object-cover"
-            // A missing video answers with a 120 × 90 placeholder instead of an error.
             onLoad={(event) => event.currentTarget.naturalWidth <= 120 && setFailed(shot)}
             onError={() => setFailed(shot)}
           />
         ) : art ? (
           <>
-            {/* A soft blur, not a heavy one: the art must still read as the game's art. A heavy blur over
-                a wide band looked like an image that never finished loading. The cover is cropped from its
-                upper part, where box art usually has the characters, and darkened for the buttons. */}
             <img
               src={art}
               alt=""

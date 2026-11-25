@@ -1,5 +1,4 @@
 import type { DataSupabaseClient } from "@clube-do-jogo/data";
-/** Shared-profile RLS can span several clubs; UI participants must still match the selected club. */
 export async function clubParticipantIds(
   db: DataSupabaseClient,
   clubId: string | null,

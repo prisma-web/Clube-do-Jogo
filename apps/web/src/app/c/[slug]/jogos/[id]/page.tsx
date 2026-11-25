@@ -1,6 +1,5 @@
 import { redirect } from "next/navigation";
 
-// A ficha do jogo não pertence a um clube (docs/phase3-redesign.md §1): o endereço antigo leva à ficha única.
 export default async function ClubGameRoute({
   params,
   searchParams,

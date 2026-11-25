@@ -1,20 +1,3 @@
-/**
- * How well a game's name matches what was typed, for the catalog search (Explorar, the game picker). Lower is
- * better; null = no match. Accent-, case- and punctuation-insensitive ("pokemon" finds "Pokémon", "zelda ocarina"
- * finds "The Legend of Zelda: Ocarina of Time"). The tiers:
- *
- *   0  the whole title (or an alternative title) is the query
- *   1  the title starts with the query                                ("Port" → Portal, Portal 2)
- *   2  every word typed starts a word of the title or of an alias      ("Port" → Portable Ops; "zel oca")
- *   3  the query appears anywhere in the title or an alias            ("port" → Sports),
- *      or it is the title's initials                                  ("gta" → Grand Theft Auto)
- *   4+ close enough: a typo or two in a word, closer first            ("portla" → Portal)
- *
- * Ties keep the caller's order (popularity, rating, year). `catalogRankSql` is the same rule for the Postgres
- * catalog (apps/web/src/lib/catalog.ts); the local file catalog uses `searchRank`. Keep the two in step.
- */
-
-/** Lower case, no accents, every run of punctuation or spaces as one space. */
 export function normalizeSearch(value: string) {
   return value
     .normalize("NFD")
@@ -24,7 +7,6 @@ export function normalizeSearch(value: string) {
     .trim();
 }
 
-/** Optimal string alignment distance (Levenshtein plus swapped neighbours), stopping early past `max`. */
 function distance(a: string, b: string, max: number) {
   if (Math.abs(a.length - b.length) > max) return max + 1;
   const rows: number[][] = Array.from({ length: a.length + 1 }, (_, i) => [i]);
@@ -43,13 +25,8 @@ function distance(a: string, b: string, max: number) {
   return rows[a.length][b.length];
 }
 
-/** Typos allowed in a word of this length: none below 4 letters, one up to 6, two from 7. */
 const typos = (length: number) => (length < 4 ? 0 : length < 7 ? 1 : 2);
 
-/**
- * How many typos away a typed word is from the closest word of the name; matching only a word's beginning (the word
- * may still be being typed) counts half a typo more, so "portla" is Portal before Portrait. null = too far.
- */
 function nearWord(token: string, words: string[]) {
   const allowed = typos(token.length);
   if (!allowed) return null;
@@ -65,10 +42,8 @@ function nearWord(token: string, words: string[]) {
   return Number.isFinite(best) ? best : null;
 }
 
-/** The first letters of the name's words ("grand theft auto v" → "gtav"). */
 const initials = (words: string[]) => words.map((word) => word[0]).join("");
 
-/** The tier of the best of the names (title first, then alternative titles) for a normalized query. */
 export function searchRank(query: string, names: readonly string[]): number | null {
   const q = normalizeSearch(query);
   if (!q) return 0;
@@ -99,20 +74,13 @@ export function searchRank(query: string, names: readonly string[]): number | nu
   return best;
 }
 
-/** The accents `normalizeSearch` removes, for SQL's `translate()` (Postgres has no `unaccent` in the catalog). */
 const ACCENTED = "áàâãäåāăąçćčďéèêëēėęěíìîïīįłñńňóòôõöøōőřśšşťúùûüūůűųýÿžźż";
 const PLAIN = "aaaaaaaaacccdeeeeeeeeiiiiiilnnnoooooooorssstuuuuuuuuyyzzz";
 
-/** SQL for a column normalized like `normalizeSearch` (lower case, no accents, punctuation → one space). */
 export function normalizedSql(column: string) {
   return `btrim(regexp_replace(translate(lower(${column}), '${ACCENTED}', '${PLAIN}'), '[^a-z0-9]+', ' ', 'g'))`;
 }
 
-/**
- * The tier as a SQL expression (NULL = no match), for a title column, an aliases array column and two parameters:
- * `$q` the normalized query and `$tokens` its words (text[]). Tier 4+ uses pg_trgm's strict word similarity (the
- * closer, the lower), as `searchRank` uses the typo count.
- */
 export function catalogRankSql(title: string, aliases: string, q: string, tokens: string) {
   const t = normalizedSql(title);
   const a = normalizedSql("al");

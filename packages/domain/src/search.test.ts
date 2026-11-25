@@ -2,7 +2,6 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { catalogRankSql, normalizeSearch, searchRank } from './search';
 
-/** Titles in the catalog's popularity order (the tie-break), ranked for a query like the catalog does. */
 const titles = [
   'Metal Gear Solid: Portable Ops',
   'Monster Hunter Portable 3rd',

@@ -1,36 +1,3 @@
--- Phase 2 invites (docs/product-direction.md §3): link and/or short code, like Discord.
---
--- club_invites gains code_hash (sha256 hex of the normalized 8-character Crockford base32 code,
--- unique, optional); expires_at NULL means "never" and max_uses NULL means "unlimited"; the
--- max_uses ceiling goes from 50 to 100. Existing rows are untouched and stay valid.
---
--- The link token keeps the format the current routes use (43 base64url characters, token_hash =
--- sha256 hex), so /convite/<token>, GET/POST /api/invites/<token> and accept_club_invite keep
--- working for old and new invites. Neither the token nor the code is stored: both are returned
--- once by create_club_invite.
---
--- A code has 40 bits, so every code lookup requires a signed-in session and consumes the
--- 'invite' request bucket (10 per minute). A token has 256 bits: preview_club_invite accepts it
--- from anon too, because the invite page is shown before sign-in. It returns only what the
--- invite page shows (club name, member count, up to five member names/avatars, the inviter).
---
--- An unknown token or code is not an error: preview_club_invite and redeem_club_invite return
--- NULL ("convite não encontrado"; also for malformed input and archived clubs). This is on
--- purpose: a raised error rolls the request's transaction back, and with it the rate-limit
--- count, so wrong guesses would never be counted.
---
--- Stable errors (ERRCODE P0001, message = key, hint = Portuguese text):
---   invite_revoked         revoked by an admin or its creator
---   invite_expired         past expires_at
---   invite_exhausted       uses reached max_uses
---   invite_banned          the caller is banned from the club (needs unban first, then an invite)
---   invite_email_mismatch  legacy e-mail bound invite used by another account
---   invite_not_allowed     members cannot invite in this club (club_settings.member_invites)
---   invite_invalid_options expires_in outside 30 min..30 days or max_uses outside 1..100
---   invite_limit_reached   50 active invites in the club
---   member_limit_reached   the club is at its plan's member limit
---   rate_limited           too many invite calls in one minute
--- 42501 'Authentication required' / 'Membership required' / 'Action not permitted' as before.
 BEGIN;
 
 ALTER TABLE public.club_invites ALTER COLUMN expires_at DROP NOT NULL;
@@ -44,16 +11,12 @@ CREATE UNIQUE INDEX IF NOT EXISTS club_invites_code_hash_key ON public.club_invi
 CREATE INDEX IF NOT EXISTS club_invites_club_created ON public.club_invites (club_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS club_invites_invited_by ON public.club_invites (invited_by);
 
--- Crockford base32 normalization: upper case, separators removed, O -> 0, I/L -> 1.
--- Returns NULL when the result is not exactly 8 valid characters.
 CREATE OR REPLACE FUNCTION public.normalize_invite_code(raw text) RETURNS text
 LANGUAGE sql IMMUTABLE SET search_path = public AS $$
  SELECT CASE WHEN c ~ '^[0-9A-HJKMNP-TV-Z]{8}$' THEN c END
  FROM (SELECT translate(upper(regexp_replace(coalesce(raw, ''), '[\s-]', '', 'g')), 'OIL', '011') AS c) n;
 $$;
 
--- Resolves a link token or a short code to the invite id (NULL when it matches nothing).
--- Codes need a session and are rate limited; see the header.
 CREATE OR REPLACE FUNCTION public.resolve_club_invite(token_or_code text) RETURNS uuid
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 DECLARE code text; found uuid;
@@ -74,7 +37,6 @@ BEGIN
  RETURN found;
 END $$;
 
--- Raises the stable error for an existing invite that cannot be used any more.
 CREATE OR REPLACE FUNCTION public.assert_invite_usable(invitation public.club_invites) RETURNS void
 LANGUAGE plpgsql STABLE SET search_path = public AS $$
 BEGIN
@@ -111,12 +73,10 @@ BEGIN
        AND (i.expires_at IS NULL OR i.expires_at > now()) AND (i.max_uses IS NULL OR i.uses < i.max_uses)) >= 50 THEN
   RAISE EXCEPTION 'invite_limit_reached' USING ERRCODE = 'P0001', HINT = 'O clube já tem 50 convites ativos. Revogue algum antes de criar outro.';
  END IF;
- -- 32 random bytes as base64url without padding: the 43-character token of the current routes.
  raw = uuid_send(gen_random_uuid()) || uuid_send(gen_random_uuid());
  token = rtrim(translate(encode(raw, 'base64'), '+/' || chr(10), '-_'), '=');
  LOOP
   IF coalesce(with_code, true) THEN
-   -- Bytes 0-5 and 10-11 of a v4 UUID are fully random (6 and 8 carry version/variant bits).
    raw = uuid_send(gen_random_uuid());
    SELECT string_agg(substr(alphabet, (get_byte(raw, b) & 31) + 1, 1), '' ORDER BY n) INTO code
    FROM unnest(ARRAY[0, 1, 2, 3, 4, 5, 10, 11]) WITH ORDINALITY AS t(b, n);
@@ -140,9 +100,6 @@ BEGIN
    'expires_at', created.expires_at, 'max_uses', created.max_uses, 'uses', created.uses, 'created_at', created.created_at);
 END $$;
 
--- What the invite page shows, or NULL when there is no such invite. Readable without
--- membership; a token works without a session.
--- VOLATILE on purpose: a code lookup writes to the request-limit counter.
 CREATE OR REPLACE FUNCTION public.preview_club_invite(token_or_code text) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 DECLARE invitation club_invites; club clubs; mine text; target uuid := resolve_club_invite(token_or_code);
@@ -173,8 +130,6 @@ BEGIN
   'requires_email', invitation.email IS NOT NULL);
 END $$;
 
--- Joins the club (or reactivates a 'left'/'removed' membership as plain member); NULL when
--- there is no such invite. Idempotent for an active member: no use is consumed.
 CREATE OR REPLACE FUNCTION public.redeem_club_invite(token_or_code text) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 DECLARE invitation club_invites; club clubs; existing club_memberships; total integer; cap integer; target uuid;
@@ -214,8 +169,6 @@ BEGIN
  RETURN jsonb_build_object('club_id', club.id, 'slug', club.slug, 'name', club.name, 'joined', true, 'already_member', false);
 END $$;
 
--- Admins and the owner see every invite of the club; a plain member sees the ones they created.
--- Active invites only unless include_inactive. Never returns the token or the code.
 CREATE OR REPLACE FUNCTION public.list_club_invites(target_club uuid, include_inactive boolean DEFAULT false) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public AS $$
 DECLARE actor text := club_role(target_club);
@@ -238,7 +191,6 @@ BEGIN
   WHERE include_inactive OR v.status = 'active');
 END $$;
 
--- Same signature as before; now the invite's creator may revoke it too, and it is idempotent.
 CREATE OR REPLACE FUNCTION public.revoke_club_invite(target_invite uuid) RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 DECLARE invitation club_invites; actor text;
@@ -255,8 +207,6 @@ BEGIN
  END IF;
 END $$;
 
--- "Convite aceito" for the inviter. On the uses counter so the legacy accept_club_invite and
--- redeem_club_invite both report it; the person who joined is the session user.
 CREATE OR REPLACE FUNCTION public.notify_invite_accepted() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 DECLARE club clubs; joined_name text;

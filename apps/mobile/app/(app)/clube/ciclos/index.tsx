@@ -9,7 +9,6 @@ import { EmptyState, ErrorState, LoadingState } from '@/components/StateViews';
 import { useClubCycles } from '@/state/club-queries';
 import { radii, spacing, themedStyles, useThemeColors } from '@/theme';
 
-/** Past cycles of the active club, newest first; each opens its own page. */
 export default function PastCyclesScreen() {
   const colors = useThemeColors();
   const styles = useStyles();

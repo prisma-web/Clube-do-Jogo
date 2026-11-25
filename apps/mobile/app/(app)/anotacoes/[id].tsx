@@ -8,10 +8,6 @@ import { useGame } from '@/state/queries';
 import { useGameClubRelations } from '@/state/diary-queries';
 import { spacing, themedStyles } from '@/theme';
 
-/**
- * The game's own notes page (docs/phase3-redesign.md › 3): the personal log book of the game, full screen,
- * with the composer at the bottom. Notes written while the game was a club's cycle game get a marker.
- */
 export default function GameNotesScreen() {
   const styles = useStyles();
   const { id, title } = useLocalSearchParams<{ id: string; title?: string }>();

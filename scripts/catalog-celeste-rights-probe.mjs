@@ -1,4 +1,3 @@
-// Compare the downloaded official screenshots with individually licensed Commons originals.
 import { readFile, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 const titles = Array.from({length:6},(_,i)=>`File:Celeste screenshot 0${i}.png`);

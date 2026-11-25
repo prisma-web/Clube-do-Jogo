@@ -4,15 +4,10 @@ import { forwardRef } from "react";
 import { ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-/**
- * Título com seta (iOS "title menu"): o nome do contexto atual que, tocado, abre a lista de opções — aqui, a
- * sheet de clubes. Use dentro do cabeçalho da tela; `large` é o título grande do topo da página.
- */
 export const TitleMenu = forwardRef<
   HTMLButtonElement,
   React.ButtonHTMLAttributes<HTMLButtonElement> & {
     title: string;
-    /** Linha menor acima do título (ex.: "Clube"). */
     eyebrow?: React.ReactNode;
     leading?: React.ReactNode;
     badge?: React.ReactNode;

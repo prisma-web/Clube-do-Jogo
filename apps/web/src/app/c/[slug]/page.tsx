@@ -25,18 +25,12 @@ import type { GameStatus } from "@clube-do-jogo/domain";
 
 const roleLabel = { owner: "Dono", admin: "Administrador", member: "Membro" } as const;
 
-/** How a diary status shows in the club (the same mapping the database projection uses). */
 function projected(status: GameStatus | null): ProgressStatus | null {
   if (status === "playing" || status === "paused") return "started";
   if (status === "finished" || status === "completed") return "finished";
   return null;
 }
 
-/**
- * The club on one scrolling page: the cycle's game as the hero, then the next meeting, the conversation,
- * the vote on the next game, the class's progress and the rest of the club. Whatever needs room has its own
- * page (conversation, voting, meetings, past cycles); nothing here is a tab.
- */
 export default function ClubPage() {
   const { club, clubId } = useClub();
   const { user, activeCycle, cycles, isAdmin, isDemo, clubRevision } = useApp();
@@ -50,9 +44,6 @@ export default function ClubPage() {
   const [diaryStatus, setDiaryStatus] = useState<{ gameId: string; status: GameStatus | null } | null>(null);
   const lastStatus = useRef(diaryStatus);
 
-  // Small reads, each cached per club: meetings, the cycle conversation (the cache the conversation page
-  // uses), the class's progress, members and the ranking (the cache the voting page and the shell's
-  // prefetch already fill).
   const meetings = useMeetings();
   const thread = useThread("cycle", activeCycle?.id || (isDemo && month ? `demo-${month}` : null));
   const progress = useClassProgress(game?.id);
@@ -69,7 +60,6 @@ export default function ClubPage() {
     { revision: clubRevision },
   );
 
-  // The member's own ring follows their diary at once; the database projects it for everyone else.
   const mine = diaryStatus && diaryStatus.gameId === game?.id ? projected(diaryStatus.status) : null;
   const rows: ClassProgressRow[] | undefined =
     progress.data && mine
@@ -104,7 +94,6 @@ export default function ClubPage() {
             <CycleActions
               game={game}
               onStatus={(status) => {
-                // A change made here (not the first read) is projected by the database: reload the class.
                 const previous = lastStatus.current;
                 lastStatus.current = { gameId: game.id, status };
                 setDiaryStatus(lastStatus.current);
@@ -133,8 +122,6 @@ export default function ClubPage() {
         </section>
       )}
 
-      {/* Phone: one column in reading order (GOTY while it exists, encontro, conversa, votação, progresso, mais). Desktop: the
-          conversation and the class on the wide column, the shorter cards beside them. */}
       <div className="flex flex-col gap-6 min-[900px]:grid min-[900px]:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] min-[900px]:items-start min-[900px]:gap-5">
         <div className="contents min-[900px]:flex min-[900px]:flex-col min-[900px]:gap-5">
           <ConversationCard base={base} thread={thread} open={Boolean(activeCycle)} className="order-2 min-[900px]:order-none" />

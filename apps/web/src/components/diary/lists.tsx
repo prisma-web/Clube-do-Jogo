@@ -25,7 +25,6 @@ import { useAudienceKey, useProfileAudience } from "./profile-audience";
 import { personal, useDiary } from "./scope";
 import { useDiaryActions } from "./use-diary-actions";
 
-/** A person's lists the reader may see. */
 export function useLists(ownerId: string | null) {
   const { supabase, isDemo } = useDiary();
   const audience = useProfileAudience();
@@ -38,7 +37,6 @@ export function useLists(ownerId: string | null) {
   );
 }
 
-/** Up to five covers overlapping like a hand of cards (Letterboxd's list strip). Always five slots wide. */
 export function CoverStrip({ covers, className }: { covers: readonly DiaryGame[]; className?: string }) {
   return (
     <span aria-hidden className={cn("flex", className)}>
@@ -62,7 +60,6 @@ export function CoverStrip({ covers, className }: { covers: readonly DiaryGame[]
   );
 }
 
-/** A list as a card: cover strip, title, and one line with the count, type and visibility. */
 export function ListCard({ list, owner }: { list: ListSummary; owner?: string | null }) {
   return (
     <li className="min-w-0">
@@ -102,7 +99,6 @@ export function ListCardSkeleton() {
   );
 }
 
-/** Lists in one column on the phone and two from 640 px. */
 export function ListGrid({ children }: { children: React.ReactNode }) {
   return <ul className="grid gap-3 sm:grid-cols-2">{children}</ul>;
 }
@@ -154,7 +150,6 @@ function ListForm({
   return (
     <form id={formId} onSubmit={submit} className="space-y-5">
       {error && (
-        // The form scrolls: bring the message into view wherever the person was.
         <div ref={(node) => node?.scrollIntoView({ block: "nearest", behavior: "smooth" })}>
           <Notice tone="error">{error}</Notice>
         </div>
@@ -184,7 +179,6 @@ function ListForm({
   );
 }
 
-/** Creates a list, or edits `list`: title, description, ranked or not, and who can see it. */
 export const ListEditorSheet = personal(function ListEditorSheet({
   open,
   onOpenChange,

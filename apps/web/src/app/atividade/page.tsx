@@ -7,10 +7,6 @@ import { Segmented } from "@/components/ui/segmented";
 import { useNotificationBadgeValues } from "@/hooks/use-notification-badges";
 import { useUrlTab } from "@/hooks/use-url-state";
 
-/**
- * Atividade: the notification center (clubs, replies and mentions) and what the people you follow have
- * been logging. Switching between the two is instant; each keeps its place in the page.
- */
 export default function AtividadePage() {
   const badges = useNotificationBadgeValues();
   const [tab, setTab] = useUrlTab("aba", ["notificacoes", "amigos"] as const, "notificacoes");

@@ -97,7 +97,6 @@
   top: 12px;
 }
 
-/* Header */
 .header {
   position: sticky;
   top: 0;
@@ -180,7 +179,6 @@
   font-size: 13px;
 }
 
-/* Cards and dashboard */
 .grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -342,7 +340,6 @@
   overflow-x: auto;
 }
 
-/* Badges */
 .badge {
   display: inline-flex;
   align-items: center;
@@ -377,7 +374,6 @@
   gap: 6px;
 }
 
-/* Filters */
 .filters {
   display: flex;
   flex-wrap: wrap;
@@ -426,7 +422,6 @@
   color: var(--surface) !important;
 }
 
-/* Game list */
 .list {
   background: var(--surface);
   border: 1px solid var(--line);
@@ -520,7 +515,6 @@
   gap: 8px;
 }
 
-/* Game view */
 .gameHeader {
   display: grid;
   grid-template-columns: 140px 1fr;
@@ -534,7 +528,6 @@
   background: var(--neutral-soft);
   display: block;
 }
-/* The app's card frame: the cover component decides crop, pack or contained art. */
 .coverFrame {
   aspect-ratio: 3 / 4;
   object-fit: cover;
@@ -748,7 +741,6 @@
   color: var(--muted);
 }
 
-/* Bilingual synopses */
 .bilingual {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);

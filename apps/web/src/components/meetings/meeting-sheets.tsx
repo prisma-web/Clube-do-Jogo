@@ -43,7 +43,6 @@ function placeLabels(mode: MeetingMode) {
     : { name: "Lugar (opcional)", namePlaceholder: "Café, casa de alguém…", url: "Link do mapa (opcional)" };
 }
 
-/** Date and time of a meeting: never in the past (the earliest value is now, to the minute). */
 function DateField(props: Omit<React.ComponentProps<typeof DateTimeField>, "min">) {
   return <DateTimeField {...props} min={toLocalInputValue(new Date())} />;
 }
@@ -87,10 +86,6 @@ function PlaceFields({
   );
 }
 
-/**
- * New meeting. An admin creates it (with a date it is already scheduled; without one the club suggests and
- * votes). A member sends a proposal that an admin approves; its date and place become the first suggestions.
- */
 export function MeetingCreateSheet({
   open,
   onOpenChange,
@@ -105,7 +100,6 @@ export function MeetingCreateSheet({
   supabase: DataSupabaseClient;
   clubId: string;
   manager: boolean;
-  /** Game of the open cycle, for the default title. */
   gameTitle?: string | null;
   onCreated: (meeting: ClubMeeting & { label: string }) => void;
 }) {
@@ -197,10 +191,6 @@ export function MeetingCreateSheet({
   );
 }
 
-/**
- * Edit: title, format and notes always; date and place only for a scheduled meeting and an admin (that
- * change notifies the club and marks the meeting as "alterado").
- */
 export function MeetingEditSheet({
   open,
   onOpenChange,
@@ -213,7 +203,6 @@ export function MeetingEditSheet({
   onOpenChange: (open: boolean) => void;
   supabase: DataSupabaseClient;
   meeting: ClubMeeting & { label: string };
-  /** Date and place can be changed too. */
   reschedule: boolean;
   onSaved: (meeting: ClubMeeting & { label: string }) => void;
 }) {
@@ -225,7 +214,6 @@ export function MeetingEditSheet({
   const [notes, setNotes] = useState(meeting.notes || "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  // Each opening starts from the meeting as it is now (it may have changed while the sheet was closed).
   const [wasOpen, setWasOpen] = useState(open);
   if (open !== wasOpen) {
     setWasOpen(open);
@@ -315,7 +303,6 @@ export function MeetingEditSheet({
   );
 }
 
-/** A new suggestion for the poll: a date and time, or a place. Whoever suggests already counts as "posso". */
 export function SuggestOptionSheet({
   kind,
   onOpenChange,
@@ -323,7 +310,6 @@ export function SuggestOptionSheet({
   meeting,
   onAdded,
 }: {
-  /** Null keeps the sheet closed. */
   kind: "time" | "place" | null;
   onOpenChange: (open: boolean) => void;
   supabase: DataSupabaseClient;
@@ -335,7 +321,6 @@ export function SuggestOptionSheet({
   const [url, setUrl] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  // Keeps the last kind on screen while the sheet animates out.
   const [shown, setShown] = useState<"time" | "place">("time");
   if (kind && kind !== shown) setShown(kind);
 
@@ -413,10 +398,6 @@ export function SuggestOptionSheet({
 const OTHER = "other";
 const LATER = "later";
 
-/**
- * The admin's decision: pick the date and the place among the suggestions (the most voted come selected)
- * or type them directly. The meeting becomes "marcado" and the club is notified.
- */
 export function DecideSheet({
   open,
   onOpenChange,
@@ -440,7 +421,6 @@ export function DecideSheet({
   const [placeUrl, setPlaceUrl] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  // Each opening preselects the suggestions leading the poll at that moment.
   const [wasOpen, setWasOpen] = useState(open);
   if (open !== wasOpen) {
     setWasOpen(open);
@@ -450,7 +430,6 @@ export function DecideSheet({
       setError("");
     }
   }
-  // A suggestion removed while the sheet is open falls back to typing.
   const timeChoice = time === OTHER || times.some((option) => option.id === time) ? time : OTHER;
   const placeChoice =
     place === OTHER || place === LATER || places.some((option) => option.id === place) ? place : LATER;
@@ -554,7 +533,6 @@ export function DecideSheet({
   );
 }
 
-/** Cancel (admin) or withdraw a pending proposal (its author), with an optional reason for the club. */
 export function CancelMeetingSheet({
   open,
   onOpenChange,
@@ -567,7 +545,6 @@ export function CancelMeetingSheet({
   onOpenChange: (open: boolean) => void;
   supabase: DataSupabaseClient;
   meeting: ClubMeeting & { label: string };
-  /** The author is withdrawing a proposal that was not approved yet. */
   withdraw: boolean;
   onCancelled: (meeting: ClubMeeting & { label: string }) => void;
 }) {
@@ -622,14 +599,12 @@ export function CancelMeetingSheet({
   );
 }
 
-/** The reason of an answer: optional for "Vou", suggested for "Talvez" and "Não vou" (up to 280 characters). */
 export function RsvpReasonSheet({
   status,
   initial,
   onOpenChange,
   onSave,
 }: {
-  /** Null keeps the sheet closed. */
   status: RsvpStatus | null;
   initial: string;
   onOpenChange: (open: boolean) => void;
@@ -638,7 +613,6 @@ export function RsvpReasonSheet({
   const [reason, setReason] = useState(initial);
   const [busy, setBusy] = useState(false);
   const [shown, setShown] = useState<RsvpStatus>("maybe");
-  // Opening for an answer loads its reason; the last answer stays while the sheet animates out.
   const [loadedFor, setLoadedFor] = useState<RsvpStatus | null>(null);
   if (status !== loadedFor) {
     setLoadedFor(status);

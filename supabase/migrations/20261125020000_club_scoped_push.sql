@@ -1,10 +1,5 @@
--- Ports master's push-notification state (ranking leader, "three new games") and the avatar crop
--- column to the multi-club model. Additive: existing rows are kept and attributed to the legacy club,
--- which owns every pre-multi-club record (see 20261124010000_multi_club_foundation.sql).
 BEGIN;
 
--- Avatar crop (master's migration_avatar_crop.sql, applied by hand in production) must be readable and
--- writable through the column grants that the hardening migration introduced.
 ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS avatar_crop jsonb;
 ALTER TABLE public.profiles DROP CONSTRAINT IF EXISTS profiles_avatar_crop_valid;
 ALTER TABLE public.profiles ADD CONSTRAINT profiles_avatar_crop_valid CHECK (
@@ -19,7 +14,6 @@ ALTER TABLE public.profiles ADD CONSTRAINT profiles_avatar_crop_valid CHECK (
 GRANT SELECT(avatar_crop) ON public.profiles TO authenticated;
 GRANT UPDATE(avatar_crop) ON public.profiles TO authenticated;
 
--- Ranking leader: one state per club and vote month.
 CREATE TABLE IF NOT EXISTS public.push_notification_states (
   state_key TEXT PRIMARY KEY,
   value_uuid UUID,
@@ -70,8 +64,6 @@ $$;
 REVOKE ALL ON FUNCTION public.claim_ranking_leader_notification(UUID, TEXT, UUID, UUID) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.claim_ranking_leader_notification(UUID, TEXT, UUID, UUID) TO service_role;
 
--- "Three new games" notice: keyed by club. The original CHECK used '^\\d{4}…', which under
--- standard_conforming_strings demands a literal backslash and rejected every real month.
 ALTER TABLE public.vote_threshold_notification_states ADD COLUMN IF NOT EXISTS club_id UUID REFERENCES public.clubs(id) ON DELETE CASCADE;
 UPDATE public.vote_threshold_notification_states SET club_id = '00000000-0000-4000-8000-000000000001' WHERE club_id IS NULL;
 ALTER TABLE public.vote_threshold_notification_states ALTER COLUMN club_id SET NOT NULL;
@@ -88,8 +80,6 @@ DROP FUNCTION IF EXISTS public.claim_vote_threshold_notifications(TEXT, UUID);
 DROP FUNCTION IF EXISTS public.open_vote_threshold_notification(TEXT);
 DROP FUNCTION IF EXISTS public.complete_vote_threshold_notification(TEXT);
 
--- Recipients: the club's other active members who have at least three games in this club's pool
--- that they have not voted on yet.
 CREATE OR REPLACE FUNCTION public.claim_vote_threshold_notifications(
   target_club_id UUID,
   target_vote_month TEXT,

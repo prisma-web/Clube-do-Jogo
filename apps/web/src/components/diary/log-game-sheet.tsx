@@ -53,10 +53,6 @@ const STATUS_OPTIONS = [
   { value: KEEP_STATUS, label: "Não alterar" },
 ];
 
-/**
- * "Notas por critério": optional, collapsed. Five compact half-star rows that may stay empty; the
- * overall rating above stays the person's own, the average of the rated criteria is only offered.
- */
 function CriteriaRatings({
   details,
   onChange,
@@ -113,7 +109,6 @@ function CriteriaRatings({
   );
 }
 
-/** The status a new session suggests: what the game already has, or "Jogando" for a new or wished game. */
 function suggestedStatus(current: GameStatus | null | undefined): GameStatus {
   return current && current !== "want" ? current : "playing";
 }
@@ -149,8 +144,6 @@ function LogForm({
   const consoles = useMyPlatforms();
 
   const [playedOn, setPlayedOn] = useState(entry?.played_on || todayISO());
-  // Fields with a default that arrives later (current status, preferred visibility) stay "untouched"
-  // until the person changes them, so a late answer never overwrites a choice.
   const [statusChoice, setStatusChoice] = useState<GameStatus | typeof KEEP_STATUS | null>(
     entry ? entry.status_after || KEEP_STATUS : null,
   );
@@ -218,7 +211,6 @@ function LogForm({
       </div>
 
       {error && (
-        // The form scrolls: bring the message into view wherever the person was.
         <div ref={(node) => node?.scrollIntoView({ block: "nearest", behavior: "smooth" })}>
           <Notice tone="error">{error}</Notice>
         </div>
@@ -309,14 +301,6 @@ function LogForm({
   );
 }
 
-/**
- * "Registrar": one session of a game in the diary. Date played (today by default), status after the
- * session, half-star rating, ♥, review with a spoiler mark, platform, replay and visibility.
- *
- * - `game`: the game to log. Without it the sheet first asks which game (the Diário "+").
- * - `entry`: an existing log to edit instead.
- * The sheet waits for the server before closing, so a failed save never loses what was typed.
- */
 export const LogGameSheet = personal(function LogGameSheet({
   open,
   onOpenChange,
@@ -334,7 +318,6 @@ export const LogGameSheet = personal(function LogGameSheet({
   const [picked, setPicked] = useState<DiaryGame | null>(null);
   const [busy, setBusy] = useState(false);
   const current = entry?.game || game || picked || null;
-  // While the sheet animates out, keep showing what it had (the caller usually clears `entry` on close).
   const [last, setLast] = useState({ target: current, entry: entry || null });
   if (open && (last.target !== current || last.entry !== (entry || null))) setLast({ target: current, entry: entry || null });
   const target = open ? current : last.target;

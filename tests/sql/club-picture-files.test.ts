@@ -1,10 +1,3 @@
-// Club pictures as files (supabase/migrations/20261130090000_club_picture_files.sql):
-// set_club_picture_url stores the public URL of a file under clubs/<club-id>/, exactly one of
-// image_url and image_data_url is set, and set_club_picture (data URL / NULL) still works.
-//
-// Local stack only, inside one transaction that is always rolled back:
-//   npx tsx --test tests/sql/club-picture-files.test.ts
-// REAPPLY=1 re-applies the migration inside that transaction first (it is idempotent).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { after, before } from 'node:test';

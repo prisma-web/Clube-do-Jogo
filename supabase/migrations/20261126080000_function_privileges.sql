@@ -1,18 +1,3 @@
--- Function privilege hygiene (security audit: "definer functions executable by anon").
---
--- Functions created without an explicit ACL are executable by PUBLIC, which includes anon.
--- Every one of them fails closed for anon today (auth.uid()/club_role checks), so this is
--- defence in depth. For each function in schema public that this role owns and that does
--- not belong to an extension:
---   1. roles that can execute it today (authenticated, service_role) get an explicit grant,
---      so nothing they call changes;
---   2. EXECUTE is revoked from PUBLIC and anon.
--- Trigger functions get no grants: Postgres checks EXECUTE on a trigger function only when
--- the trigger is created, not when it fires, so revoking PUBLIC cannot break writes (the
--- local stack verifies this: votes/comments/notes/profile triggers run as authenticated
--- and signup's handle_new_user runs as supabase_auth_admin).
--- Finally, functions this role creates later in public are no longer granted to anon.
--- Must run after every migration that creates functions; re-running it is harmless.
 BEGIN;
 
 DO $$

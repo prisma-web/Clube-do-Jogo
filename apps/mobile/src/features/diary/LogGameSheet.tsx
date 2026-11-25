@@ -38,17 +38,10 @@ function dayLabel(value: string) {
   return dayFormat.format(parseDay(value));
 }
 
-/**
- * "Registrar": one session of a game in the diary, the single personal input (docs/phase3-redesign.md › 2).
- * Status after the session, half stars, ♥, review, optional per-criterion stars, date, platform, replay and
- * visibility. The club progress is a projection of this in the database, not a second form.
- */
 export function LogGameSheet({ visible, game, entry, formKey, onClose, onSaved }: {
   visible: boolean;
   game: DiaryGame | null;
-  /** Changes on every opening, so each one starts a fresh form. */
   formKey?: number;
-  /** The log being edited; a new session when absent. */
   entry?: GameLog | null;
   onClose: () => void;
   onSaved?: () => void;

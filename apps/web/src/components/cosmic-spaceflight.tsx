@@ -7,7 +7,6 @@ export function CosmicSpaceflight() {
   const giantRef = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
-    // The giant's presence only drives the ambience sound: no measuring while it is off or the page is hidden.
     const sample = () => {
       if (document.hidden || !isCosmicAmbienceEnabled()) return;
       const rect = giantRef.current?.getBoundingClientRect();

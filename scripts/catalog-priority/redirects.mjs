@@ -1,7 +1,6 @@
 import { readFile, readdir } from "node:fs/promises";
 import { resolve } from "node:path";
 
-/** Only observed entity responses establish redirects; matching titles never does. */
 export async function readRedirects(directory) {
   const folder = resolve(directory, "cache/entities");
   let files;

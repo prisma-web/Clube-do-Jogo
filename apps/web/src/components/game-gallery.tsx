@@ -9,16 +9,10 @@ import { AvatarCropEditor, DEFAULT_AVATAR_SELECTION_CROP } from './avatar-crop-e
 import { normalizeAvatarCrop } from './ui/avatar';
 import { HorizontalScroller } from './ui/horizontal-scroller';
 
-/** The full-screen viewer every image list opens (game gallery, mugshots, note images). */
 export { ImageViewer as ImageGalleryDialog };
 
 export const AVATAR_UNAVAILABLE_MESSAGE = 'Não é possível usar esta imagem como avatar aqui.';
 
-/**
- * The address to store as a profile avatar, or null when the image cannot be one. Profiles only
- * accept https or protocol-relative URLs (profiles_avatar_url_valid, at most 2048 characters);
- * local catalog media is served from a relative path, usable only on an https origin.
- */
 export function avatarUrlFor(url: string): string | null {
   let absolute = url.trim();
   if (absolute.startsWith('/') && !absolute.startsWith('//')) {
@@ -79,7 +73,6 @@ export function GameGallery({ title, images }: { title: string; images: string[]
             <button type="button" onClick={() => show(index)} aria-label={`Abrir imagem ${index + 1} da galeria`} className="absolute inset-0 cursor-zoom-in">
             <img src={url} alt={`Cena ${index + 1} de ${title}`} loading="lazy" decoding="async" className="size-full object-cover" />
             </button>
-            {/* Signed out the gallery is only to look at: an avatar needs an account. */}
             {user && <button type="button" disabled={updatingAvatar} onClick={() => chooseAvatarTarget(url)} aria-label={selected ? 'Ajustar enquadramento do avatar atual' : 'Usar imagem como avatar'} title={selected ? 'Ajustar enquadramento' : 'Usar como avatar'} className={`hit absolute right-2.5 top-2.5 grid size-9 place-items-center rounded-full transition-transform press:scale-90 disabled:opacity-40 ${selected ? 'bg-accent text-accent-fg' : 'glass text-label'}`}>
               {selected ? <Check className="size-4" /> : <UserRound className="size-4" />}
             </button>}

@@ -1,8 +1,3 @@
-// YouTube metadata without a YouTube API key. Some machines block youtube.com on purpose
-// (hosts file / DNS sinkhole answering 0.0.0.0 and ::). The block is respected: nothing
-// here resolves YouTube through another resolver or a pinned address. The same public
-// oEmbed document is read through noembed.com instead, and i.ytimg.com (thumbnails)
-// confirms that a video ID exists.
 import { privateAddress } from "./policy.mjs";
 
 export const YOUTUBE_HOST = /(^|\.)(youtube\.com|youtu\.be|youtube-nocookie\.com)$/;
@@ -22,11 +17,9 @@ export function youtubeId(raw) {
   } catch { return null; }
 }
 
-/** True when every answer is unroutable: the host is blocked here, not merely slow. */
 export const blockedHere = (addresses) =>
   addresses.length > 0 && addresses.every((a) => privateAddress(a.address));
 
-/** noembed.com URL for a YouTube oEmbed request URL, or null when it is not one. */
 export function proxyOembedUrl(raw) {
   const u = new URL(raw);
   if (!YOUTUBE_HOST.test(u.hostname) || u.pathname !== "/oembed") return null;
@@ -36,7 +29,6 @@ export function proxyOembedUrl(raw) {
     : null;
 }
 
-/** noembed answers HTTP 200 with `{error}` for missing or non-embeddable videos. */
 export function parseProxyOembed(bytes) {
   const data = JSON.parse(bytes.toString());
   if (data.error || typeof data.title !== "string" || !data.title.trim())

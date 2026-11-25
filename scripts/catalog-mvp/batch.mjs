@@ -1,4 +1,3 @@
-// One child at a time, bounded heap, durable checkpoints between ten games.
 import { spawn } from "node:child_process";
 import { readFile, appendFile, statfs, readdir } from "node:fs/promises";
 import { resolve } from "node:path";

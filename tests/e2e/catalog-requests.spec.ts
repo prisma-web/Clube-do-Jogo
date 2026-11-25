@@ -1,7 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { catalogGame, createAccount, settle, signIn } from "./support";
 
-// The catalog worker is not part of the local stack: the request and its polling are answered by routes.
 test("a pending catalog request polls until published and refreshes Explorar without resubmitting", async ({
   page,
 }) => {

@@ -78,7 +78,6 @@ export default function DiscoverScreen() {
   const cardWidth = (Math.min(width, 640) - spacing.lg * 2 - spacing.md) / 2;
   const statusMeta = gameStatusMeta(colors);
 
-  // The person's status on each game, for the corner of its cover (the catalog never reads a club).
   const statuses = useMemo(
     () => new Map<string, GameStatus>((shelves.data ?? []).map(entry => [entry.game.id, entry.status])),
     [shelves.data],

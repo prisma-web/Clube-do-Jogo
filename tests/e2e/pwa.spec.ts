@@ -1,7 +1,5 @@
 import { test, expect } from "@playwright/test";
 
-// The service worker only runs in a production build: Harbor's "smoke" environment serves one on 43123
-// (`harbor start clube-do-jogo/smoke`, after `npm run build`). Without it this spec is skipped.
 const SMOKE = "http://127.0.0.1:43123";
 test.use({ baseURL: SMOKE });
 test.beforeAll(async () => {

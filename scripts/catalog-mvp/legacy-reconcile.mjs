@@ -1,19 +1,3 @@
-// Reconciles the games production references (IGDB-based `games` table) with CGDB, so no
-// vote, backlog, note or GOTY entry is lost at the switch. Re-run with a fresh export right
-// before the switch (docs/deploy-runbook.md, section 5). No model calls; production is never
-// contacted: the inputs are JSONL exports (public game data only).
-//
-//   match              offline: mapping, to-add list and summary under <data>/legacy/
-//   resolve            Wikidata (IGDB id P9043) and English Wikipedia identities for what
-//                      CGDB lacks; cached in <data>/legacy/identities.json [--refresh]
-//   admit [--execute]  known identities → priority index + collection request (requests/<id>.json);
-//                      then run the collector: CATALOG_SKIP_GALLERY=1 npm run catalog:mvp -- collect
-//   legacy [--execute] records for real games without identity (override `legacy: true`) and the
-//                      missing fields of mapped games the collector left unready: production data
-//                      and the production cover, re-encoded; readiness "legacy" (not in search)
-//
-// Inputs: --input <prod-referenced-games.jsonl> --goty <prod-unlinked-goty.jsonl>
-// (default <data>/legacy/export/). Decisions reviewed by a person: legacy-overrides.json.
 import { createHash } from "node:crypto";
 import { lookup } from "node:dns/promises";
 import { copyFile, mkdir, readFile, readdir, stat } from "node:fs/promises";
@@ -52,7 +36,6 @@ export async function loadOverrides(file = resolve(here, "legacy-overrides.json"
 }
 
 const entityLabels = (entity) => Object.values(entity?.labels || {}).map((l) => l.value).filter(Boolean);
-/** IGDB numeric ids on a Wikidata item: qualifier P9043 of P5794 (slug), or P9043 itself. */
 export function igdbIds(entity) {
   const ids = new Set();
   for (const claim of entity?.claims?.P5794 || [])
@@ -66,7 +49,6 @@ const earliestYear = (entity) => {
   return years.length ? Math.min(...years) : null;
 };
 
-/** CGDB and priority-index candidates, with the names and IGDB ids their Wikidata items carry. */
 export async function loadContext(dir) {
   const state = await loadState(dir);
   const merged = new Map();
@@ -81,7 +63,6 @@ export async function loadContext(dir) {
         entity?.sitelinks?.enwiki?.title, ...entityLabels(entity)].filter(Boolean),
       editions: (game.editions || []).map((e) => e.title).filter(Boolean),
       igdb: igdbIds(entity),
-      // Records without identity are found by the IGDB id they were created for.
       legacyIgdb: game.qid ? [] : game.provenance?.legacy?.igdbIds || [],
       formerQids: [game.provenance?.identityRedirect?.from, ...(merged.get(game.id) || [])].filter(Boolean),
     });
@@ -126,7 +107,6 @@ export async function match(dir, options = {}) {
     ...matchRow(input, ctx),
   });
   const entries = [...games.map((g) => row(g, "game")), ...goty.map((g) => row(g, "goty-unlinked"))];
-  // A performance nominee shares the game's IGDB id: show the title the identity confirms.
   for (const entry of entries.filter((e) => e.titles?.length > 1)) {
     const label = titleKey(entry.cgdbTitle || cache.entities[entry.qid]?.title || "");
     entry.title = entry.titles.find((t) => titleKey(t) === label) || entry.title;
@@ -158,8 +138,6 @@ export async function match(dir, options = {}) {
   return { entries, toAdd, summary };
 }
 
-// ------------------------------------------------------------------ resolve (network)
-
 const SPARQL = "https://query.wikidata.org/sparql";
 const wbget = (ids) => "https://www.wikidata.org/w/api.php?" + new URLSearchParams({
   action: "wbgetentities", format: "json", ids: ids.join("|"), props: "claims|labels|sitelinks", languages: "en|pt|mul", sitefilter: "enwiki",
@@ -168,7 +146,6 @@ function entityEvidence(entity) {
   const instanceOf = values(entity, "P31").map((v) => v?.id).filter(Boolean);
   const platforms = values(entity, "P400").map((v) => v?.id).filter(Boolean);
   return {
-    // Many recent items carry only the language-neutral "mul" label.
     title: entity?.labels?.en?.value || entity?.labels?.mul?.value || entity?.labels?.pt?.value ||
       (entity?.sitelinks?.enwiki?.title || "").replace(/\s*\((?:\d{4} )?video game\)$/, "") || null,
     enwiki: entity?.sitelinks?.enwiki?.title || null,
@@ -185,7 +162,6 @@ export async function resolveIdentities(dir, options = {}) {
   await mkdir(resolve(dir, "legacy"), { recursive: true });
   const stale = (entry) => !entry || (options.refresh && !entry.qid);
 
-  // 1. IGDB numeric id → Wikidata item, for every row CGDB does not already know by id.
   let { entries } = await match(dir, { ...options, write: false });
   const ids = [...new Set(entries.filter((e) => e.igdbId && !["igdb-id", "legacy"].includes(e.method) && e.method !== "editorial")
     .map((e) => e.igdbId))].filter((id) => /^\d+$/.test(id) && stale(cache.igdb[id]));
@@ -207,7 +183,6 @@ export async function resolveIdentities(dir, options = {}) {
     await save();
   }
 
-  // 2. Exact English Wikipedia article for titles still without identity.
   ({ entries } = await match(dir, { ...options, write: false }));
   const pending = entries.filter((e) => e.status === "unresolved" && e.title && stale(cache.titles[titleKey(e.title)]));
   const lookups = pending.flatMap((e) => [e.title, `${e.title} (video game)`, ...(e.year ? [`${e.title} (${e.year} video game)`] : [])]
@@ -228,11 +203,9 @@ export async function resolveIdentities(dir, options = {}) {
         articles.set(article, { article: title, qid: page.pageprops.wikibase_item });
     }
   }
-  // 3. Entities for every identity found above and every override/add target not checked yet.
   ({ entries } = await match(dir, { ...options, write: false }));
   const qids = [...new Set([...Object.values(cache.igdb).map((v) => v.qid), ...[...articles.values()].map((a) => a.qid),
     ...entries.filter((e) => e.status === "add").map((e) => e.qid)].filter((q) => q && (!cache.entities[q] || options.refresh)))];
-  // Full items are large (claims with references): ten per request.
   for (let i = 0; i < qids.length; i += 10) {
     const data = await http.json(wbget(qids.slice(i, i + 10)), { ttlDays: 1, cap: 16_000_000 });
     for (const [qid, entity] of Object.entries(data.entities || {})) cache.entities[qid] = entityEvidence(entity);
@@ -240,8 +213,6 @@ export async function resolveIdentities(dir, options = {}) {
   }
   for (const e of pending) {
     const key = titleKey(e.title);
-    // The article must be this title (a redirect to the original is not the remaster's identity),
-    // the item a game with platforms, and its first publication within a year of production's.
     const hit = [e.title, `${e.title} (video game)`, `${e.title} (${e.year} video game)`].map((a) => articles.get(a)).find((a) => {
       const entity = a && cache.entities[a.qid];
       return entity && entity.admissible && (titleKey(a.article) === key || titleKey(entity.title) === key) &&
@@ -255,9 +226,6 @@ export async function resolveIdentities(dir, options = {}) {
   return { igdbLookups: ids.length, titleLookups: pending.length, entities: qids.length, http: http.counters, summary: result.summary };
 }
 
-// ------------------------------------------------------------------ admit
-
-/** Known identities enter the priority index (if absent) and get a collection request. */
 export async function admit(dir, options = {}) {
   const run = async () => {
     const { toAdd } = await match(dir, options);
@@ -273,7 +241,6 @@ export async function admit(dir, options = {}) {
       const entity = item.entity;
       if (!known.has(item.qid)) {
         if (!entity?.admissible) { report.skipped.push(`${item.title} (${item.qid}): identidade não admissível ou não conferida`); continue; }
-        // An editorial target is another game than the production row: never take that row's title.
         const title = entity.title || (item.method === "editorial" ? null : item.title);
         if (!title) { report.skipped.push(`${item.qid}: sem rótulo no Wikidata`); continue; }
         const row = { qid: item.qid, id: identity(item.qid), title, aliases: [],
@@ -298,16 +265,9 @@ export async function admit(dir, options = {}) {
     return { execute: Boolean(options.execute), indexRows: report.indexRows.length, requests: report.requests.length,
       skipped: report.skipped, sample: report.requests.slice(0, 10).map((r) => r.title) };
   };
-  // The collector reads the index and the request outbox; it must not run meanwhile.
   return options.execute ? withWorkerLock(dir, run) : run();
 }
 
-// ------------------------------------------------------------------ legacy records
-
-/**
- * A CGDB record for a real game the collector cannot make ready (no Wikidata identity yet,
- * unannounced titles). Kept out of search (readiness "legacy"); the app resolves it by id.
- */
 export function legacyRecord(id, entry, source, cover) {
   return {
     id, qid: null, title: entry.title, priority: 0, aliases: [],
@@ -327,10 +287,6 @@ export function legacyRecord(id, entry, source, cover) {
 
 const LEGACY_SYNOPSIS = { source: "igdb-legacy", method: "Descrição do jogo em produção (IGDB), sem reescrita" };
 
-/**
- * IGDB is not a CGDB source (policy.sourceUrl refuses it). The one exception: the cover
- * production already shows for a legacy record, fetched once from the IGDB image CDN only.
- */
 export function legacyCoverUrl(raw) {
   const url = new URL(raw);
   if (url.protocol !== "https:" || url.hostname !== "images.igdb.com" || url.port || url.username ||
@@ -355,7 +311,6 @@ async function fetchLegacyCover(raw, cap = 8_000_000) {
   return Buffer.concat(chunks);
 }
 
-/** The production cover, downloaded once and stored through the single cover encoder. */
 async function legacyCover(dir, id, url) {
   const decoder = sharp(await fetchLegacyCover(url), { limitInputPixels: 24_000_000 });
   const meta = await decoder.metadata();
@@ -365,17 +320,10 @@ async function legacyCover(dir, id, url) {
     width: meta.width, height: meta.height, ...stored, bytes: bytes.length };
 }
 
-/**
- * Two cases, both kept out of search and resolvable by id:
- *  - override `legacy: true` (a real game without a Wikidata identity): a new record;
- *  - a CGDB game production maps to that the collector left unready (no cover, no synopsis):
- *    only its missing fields come from production, marked igdb-legacy.
- */
 export async function createLegacy(dir, options = {}) {
   const run = async () => {
     const { entries } = await match(dir, options);
     const { games, goty } = await inputs(dir, options);
-    // Production shows a placeholder when IGDB has no summary; that is not a synopsis.
     const sources = new Map([...games, ...goty].map((g) => [String(g.igdb_id),
       { ...g, description: /^sem descri[cç][aã]o dispon[ií]vel\.?$/i.test(String(g.description || "").trim()) ? "" : g.description }]));
     const state = await loadState(dir);

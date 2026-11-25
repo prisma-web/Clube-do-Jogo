@@ -1,35 +1,5 @@
--- Club custom games: games a club adds for itself while the catalog does not have them yet.
---
--- 1. A custom game is a row of public.games owned by one club (custom_club_id) and created by a
---    member (created_by). It works everywhere a game id does (cycle game, votes, comments, diary,
---    statuses, notes, lists, favorites) because it IS a games row; nothing else changes shape.
--- 2. Visibility (RLS): catalog games stay readable by every signed-in person, as before. A custom
---    game is readable by active members of its club, plus anyone who already has a personal record
---    of it (an ex-member keeps seeing the games of their own diary). Restrictive policies on the
---    personal tables hide another person's row (log, status, progress, note, backlog, completion,
---    favorite, list item) when its game is hidden from the reader: a diary entry about a
---    club-private game is invisible outside that club, so its title never leaks.
--- 3. Scope (trigger guard_custom_game_reference): a custom game may only be referenced by its own
---    club's rows (club_id) or by people who are active members (or already have history with it);
---    never by the legacy single-club tables or by catalog links. Merged games take no new rows.
--- 4. Writes: create_custom_game, update_custom_game, delete_custom_game (members create; the
---    creator or a club admin edits; delete only when nothing references the game). Direct writes
---    to games stay impossible for clients (no write policies), and a trigger keeps custom rows
---    untouchable by other write paths (e.g. project_catalog_game cannot overwrite one).
--- 5. Promotion pipeline (service_role only): custom_game_suggestions() lists what clubs asked for,
---    grouped by normalized title, with a demand score; merge_custom_game(custom, official) moves
---    every reference to the official catalog game in one transaction and keeps the custom row,
---    marked merged_into, for audit.
---
--- Named errors (message): custom_game_scope (42501), custom_game_merged, custom_game_in_use,
--- custom_game_invalid, custom_game_not_found, custom_game_merge_conflict, club_member_required
--- (42501), custom_game_edit_denied (42501), rate_limited (P0001).
---
--- Additive and idempotent: nullable columns, constraints that every existing (catalog) row already
--- satisfies, new functions, triggers and policies. Existing policies are not altered.
 BEGIN;
 
--- ---------------------------------------------------------------- columns and constraints
 ALTER TABLE public.games ADD COLUMN IF NOT EXISTS custom_club_id uuid REFERENCES public.clubs(id);
 ALTER TABLE public.games ADD COLUMN IF NOT EXISTS created_by uuid REFERENCES auth.users(id) ON DELETE SET NULL;
 ALTER TABLE public.games ADD COLUMN IF NOT EXISTS merged_into uuid REFERENCES public.games(id);
@@ -40,8 +10,6 @@ ALTER TABLE public.games ADD CONSTRAINT games_custom_merge_shape CHECK (
   (merged_into IS NULL AND merged_at IS NULL)
   OR (custom_club_id IS NOT NULL AND merged_into IS NOT NULL AND merged_at IS NOT NULL AND merged_into <> id));
 
--- Custom rows carry only what a member typed: a short title, an optional year, at most a few
--- platforms, a short description and an optional re-encoded cover (data URL, like note images).
 ALTER TABLE public.games DROP CONSTRAINT IF EXISTS games_custom_fields;
 ALTER TABLE public.games ADD CONSTRAINT games_custom_fields CHECK (
   custom_club_id IS NULL OR (
@@ -54,13 +22,9 @@ ALTER TABLE public.games ADD CONSTRAINT games_custom_fields CHECK (
          AND image_url ~ '^data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$'))));
 
 CREATE INDEX IF NOT EXISTS games_custom_club_idx ON public.games(custom_club_id) WHERE custom_club_id IS NOT NULL;
--- One live custom game per title and club (merged rows are history and do not count).
 CREATE UNIQUE INDEX IF NOT EXISTS games_custom_title_key ON public.games(custom_club_id, lower(btrim(title)))
   WHERE custom_club_id IS NOT NULL AND merged_into IS NULL;
 
--- ---------------------------------------------------------------- visibility helpers
--- Whether person has a personal record of game (diary, library, notes, own lists). Not exposed by
--- the API (private schema): the games policy and the reference guard call it.
 CREATE OR REPLACE FUNCTION private.custom_game_history(target uuid, person uuid) RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
  SELECT person IS NOT NULL AND (
@@ -77,16 +41,12 @@ $$;
 REVOKE ALL ON FUNCTION private.custom_game_history(uuid, uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION private.custom_game_history(uuid, uuid) TO authenticated, service_role;
 
--- ---------------------------------------------------------------- RLS
--- Catalog rows (custom_club_id IS NULL) keep the existing rule; custom rows need membership or history.
 DROP POLICY IF EXISTS custom_game_scope ON public.games;
 CREATE POLICY custom_game_scope ON public.games AS RESTRICTIVE FOR SELECT TO authenticated USING (
   custom_club_id IS NULL
   OR custom_club_id = ANY ((SELECT public.my_club_ids())::uuid[])
   OR private.custom_game_history(id, (SELECT auth.uid())));
 
--- Another person's personal row is shown only when its game is visible to the reader (the
--- sub-select runs under the reader's RLS on games). The owner always sees their own rows.
 DO $$
 DECLARE t text;
 BEGIN
@@ -101,8 +61,6 @@ DROP POLICY IF EXISTS custom_game_scope ON public.game_list_items;
 CREATE POLICY custom_game_scope ON public.game_list_items AS RESTRICTIVE FOR SELECT TO authenticated
   USING (EXISTS (SELECT 1 FROM public.games g WHERE g.id = game_list_items.game_id));
 
--- ---------------------------------------------------------------- reference guard
--- Every table with a games FK runs this before a row points at a game. Catalog games pass at once.
 CREATE OR REPLACE FUNCTION public.guard_custom_game_reference() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 DECLARE
@@ -157,9 +115,6 @@ BEGIN
  END LOOP;
 END $$;
 
--- ---------------------------------------------------------------- custom rows are write-protected
--- Only the functions below (which set clube.custom_game_write) create, change or delete a custom
--- row, and no path turns a catalog row into a custom one or back.
 CREATE OR REPLACE FUNCTION public.protect_custom_game() RETURNS trigger
 LANGUAGE plpgsql SET search_path = public AS $$
 DECLARE allowed boolean := coalesce(current_setting('clube.custom_game_write', true), '') = 'on';
@@ -188,7 +143,6 @@ DROP TRIGGER IF EXISTS protect_custom_game ON public.games;
 CREATE TRIGGER protect_custom_game BEFORE INSERT OR UPDATE OR DELETE ON public.games
   FOR EACH ROW EXECUTE FUNCTION public.protect_custom_game();
 
--- ---------------------------------------------------------------- input normalization
 CREATE OR REPLACE FUNCTION private.custom_game_text(value text, max_length integer) RETURNS text
 LANGUAGE plpgsql IMMUTABLE AS $$
 DECLARE clean text := nullif(btrim(regexp_replace(coalesce(value, ''), '\s+', ' ', 'g')), '');
@@ -202,15 +156,11 @@ END $$;
 REVOKE ALL ON FUNCTION private.custom_game_text(text, integer) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION private.custom_game_text(text, integer) TO authenticated, service_role;
 
--- The comparison key of a title: lower case, letters and digits only, single spaces.
 CREATE OR REPLACE FUNCTION public.custom_game_title_key(value text) RETURNS text
 LANGUAGE sql IMMUTABLE AS $$
  SELECT btrim(regexp_replace(lower(coalesce(value, '')), '[^[:alnum:]]+', ' ', 'g'));
 $$;
 
--- ---------------------------------------------------------------- create / update / delete
--- Any active member adds a game to their club. Adding a title the club already has returns that
--- game unchanged (a second tap, or two members at once, never makes a duplicate).
 CREATE OR REPLACE FUNCTION public.create_custom_game(
   target_club uuid, game_title text, game_year integer DEFAULT NULL, game_platform text DEFAULT NULL,
   game_description text DEFAULT NULL, cover text DEFAULT NULL) RETURNS public.games
@@ -246,7 +196,6 @@ BEGIN
  RETURN result;
 END $$;
 
--- The creator (while a member) or a club admin edits the game. cover: NULL keeps it, '' removes it.
 CREATE OR REPLACE FUNCTION public.update_custom_game(
   target_game uuid, game_title text, game_year integer DEFAULT NULL, game_platform text DEFAULT NULL,
   game_description text DEFAULT NULL, cover text DEFAULT NULL) RETURNS public.games
@@ -291,8 +240,6 @@ BEGIN
  RETURN result;
 END $$;
 
--- Every reference to a game, over every table with a games FK (so a future table is counted too)
--- and the profile backdrop ids, which have no FK.
 CREATE OR REPLACE FUNCTION private.game_reference_count(target uuid) RETURNS bigint
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public AS $$
 DECLARE r record; total bigint := 0; n bigint;
@@ -302,7 +249,6 @@ BEGIN
   FROM pg_constraint c JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = ANY (c.conkey)
   WHERE c.contype = 'f' AND c.confrelid = 'public.games'::regclass
  LOOP
-  -- Includes games.merged_into: a game that merged rows point at is referenced too.
   EXECUTE format('SELECT count(*) FROM %s WHERE %I = $1', r.tbl, r.col) INTO n USING target;
   total := total + n;
  END LOOP;
@@ -312,7 +258,6 @@ END $$;
 REVOKE ALL ON FUNCTION private.game_reference_count(uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION private.game_reference_count(uuid) TO service_role;
 
--- The creator or a club admin deletes a game nobody used yet; a used game stays (it is history).
 CREATE OR REPLACE FUNCTION public.delete_custom_game(target_game uuid) RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 DECLARE game games;
@@ -342,11 +287,6 @@ GRANT EXECUTE ON FUNCTION public.create_custom_game(uuid, text, integer, text, t
 GRANT EXECUTE ON FUNCTION public.update_custom_game(uuid, text, integer, text, text, text) TO authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.delete_custom_game(uuid) TO authenticated, service_role;
 
--- ---------------------------------------------------------------- promotion pipeline
--- What clubs asked for, for the catalog team and jobs (service_role only: it spans every club).
--- One row per normalized title; demand = 100 per club + 20 per cycle it was the game of + 5 per
--- person who voted, logged, tracked or noted it + 1 per vote. Club ids are returned so the merge
--- can be run per custom game; club names are not.
 CREATE OR REPLACE FUNCTION public.custom_game_suggestions()
 RETURNS TABLE (title_key text, title text, release_year integer, platforms text[], description text,
                clubs integer, cycles integer, people integer, votes integer, demand integer,
@@ -392,21 +332,6 @@ $$;
 REVOKE ALL ON FUNCTION public.custom_game_suggestions() FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.custom_game_suggestions() TO service_role;
 
--- Replaces a custom game with the official catalog game everywhere, in one transaction, and keeps
--- the custom row (merged_into = official) for audit. service_role only: the catalog job runs it
--- after the official game was projected into public.games (project_catalog_game).
---
--- Rows are moved, never dropped, except where a person (or club) already has the same unique row
--- for the official game; then the two describe one thing and one is kept:
---   votes, backlogs, completed_games, game_list_items: the official row stays;
---   favorite_games: the official row stays and takes the custom row's showcase position if it had none;
---   game_statuses, game_progress: the most recently updated row stays.
--- Frozen history (ranking_snapshots, cycle_progress_snapshots) never deduplicates: a clash there
--- aborts the merge (custom_game_merge_conflict) for a person to look at.
--- The table triggers (diary limits, identity guards, cycle binding, status sync) are about people
--- acting, not about an id changing, so they are switched off for the move and back on before the
--- transaction ends; other sessions never see them off (the change is transactional and the
--- tables stay write-locked until commit). FK checks stay on.
 CREATE OR REPLACE FUNCTION public.merge_custom_game(custom_game uuid, official_game uuid) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 DECLARE
@@ -416,7 +341,6 @@ BEGIN
  IF custom_game IS NULL OR official_game IS NULL OR custom_game = official_game THEN
   RAISE EXCEPTION 'custom_game_invalid' USING ERRCODE = 'P0001';
  END IF;
- -- Lock in id order so two merges never deadlock on the same pair.
  PERFORM 1 FROM games WHERE id IN (custom_game, official_game) ORDER BY id FOR UPDATE;
  SELECT * INTO custom FROM games WHERE id = custom_game;
  SELECT * INTO official FROM games WHERE id = official_game;
@@ -442,7 +366,6 @@ BEGIN
     HINT = 'A frozen ranking or progress snapshot has both games.';
  END IF;
 
- -- Switch off the user triggers of every referencing table (restored below).
  FOR r IN
   SELECT DISTINCT t.tgrelid::regclass AS tbl, t.tgname
   FROM pg_trigger t
@@ -455,7 +378,6 @@ BEGIN
   disabled := disabled || format('%s|%s', r.tbl, r.tgname);
  END LOOP;
 
- -- Duplicates: one person (or club) with the same unique row for both games.
  DELETE FROM votes c USING votes o
  WHERE c.game_id = custom_game AND o.game_id = official_game
    AND o.club_id = c.club_id AND o.user_id = c.user_id AND o.vote_month = c.vote_month;
@@ -490,7 +412,6 @@ BEGIN
  WHERE c.game_id = custom_game AND o.game_id = official_game AND o.user_id = c.user_id;
  GET DIAGNOSTICS n = ROW_COUNT; merged := merged + n;
 
- -- Move every reference, over every games FK (a future table is covered too).
  FOR r IN
   SELECT c.conrelid::regclass AS tbl, c.conrelid::regclass::text AS name, a.attname AS col
   FROM pg_constraint c JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = ANY (c.conkey)
@@ -506,7 +427,6 @@ BEGIN
   EXECUTE format('ALTER TABLE %s ENABLE TRIGGER %I', split_part(trigger_name, '|', 1), split_part(trigger_name, '|', 2));
  END LOOP;
 
- -- References without an FK: undo records of the cycle, notification payloads, profile backdrops.
  UPDATE club_cycle_changes SET before_cycle = jsonb_set(before_cycle, '{game_id}', to_jsonb(official_game))
  WHERE club_id = custom.custom_club_id AND before_cycle->>'game_id' = custom_game::text;
  GET DIAGNOSTICS n = ROW_COUNT;

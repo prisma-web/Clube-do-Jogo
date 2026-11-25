@@ -20,7 +20,6 @@ import { contactSheetParts } from "@/components/catalog-mvp/studio-model";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** A Refino LLM contact sheet, strictly inside <data>/review/runs. */
 async function readContactSheet(run: string, file: string) {
   if (!contactSheetParts(run, file)) return null;
   const root = await realpath(resolve(localCatalogDirectory(), "review", "runs"));
@@ -38,16 +37,9 @@ const localRequest = (request: Request) =>
   localCatalogEnabled() &&
   ["127.0.0.1", "localhost", "[::1]"].includes(new URL(request.url).hostname);
 
-/**
- * A dev server or local preview build opened from another of the developer's devices (a phone over
- * Tailscale) may read images only: covers and screenshots. Its host must be listed in
- * NEXT_ALLOWED_DEV_ORIGINS (lib/local-preview.ts); writes and the studio's JSON stay localhost-only.
- * The server reports request.url on localhost; the Host header carries the device's address.
- */
 const devPreviewImageRequest = (request: Request) =>
   localCatalogEnabled() && previewDeviceHost(request.headers.get("host"));
 
-/** The single writer for synopsis reviews: same lock, atomic write and audit as the CLI. */
 function runSynopsisReview(payload: Record<string, unknown>) {
   const script = resolve(
     process.env.CATALOG_SCRIPTS_DIR || resolve(process.cwd(), "../../scripts/catalog-mvp"),
@@ -59,7 +51,6 @@ function runSynopsisReview(payload: Record<string, unknown>) {
       ["--max-old-space-size=512", script, "review", "--stdin", "--actor", "studio", "--dir", localCatalogDirectory()],
       {
         stdio: ["pipe", "pipe", "pipe"],
-        // Explicit allowlist: no Supabase or other app secrets reach the child.
         env: { NODE_ENV: process.env.NODE_ENV, PATH: process.env.PATH || "", HOME: process.env.HOME || "" },
       },
     );
@@ -81,10 +72,6 @@ function runSynopsisReview(payload: Record<string, unknown>) {
   });
 }
 
-/**
- * POST /api/local-catalog/<id>/synopsis { language, action: approve|reject|edit, text?, note?, expected? }
- * Local studio only: localhost, LOCAL_CATALOG_MVP, same-origin JSON (a cross-site form cannot send it).
- */
 export async function POST(
   request: Request,
   { params }: { params: Promise<{ path?: string[] }> },
@@ -163,14 +150,10 @@ export async function GET(
     parts[1] === "screenshots" &&
     fileCatalogScreenshotHash(parts[2]);
   if (!local && !cover && !screenshot) return new Response(null, { status: 404 });
-  // One edition cover of a paired release: /<id>/cover?edition=<hash | position>.
-  // It shares the cover path so the proxy rules for covers apply unchanged.
   const editionKey = cover ? new URL(request.url).searchParams.get("edition") : null;
   if (editionKey !== null && !fileCatalogScreenshotHash(editionKey) && !/^[0-4]$/.test(editionKey))
     return new Response(null, { status: 404 });
   const edition = editionKey !== null;
-  // The real app uses its authenticated search/discover APIs, not this internal
-  // acquisition report. Only the isolated studio needs snapshot JSON and sheets.
   if (process.env.LOCAL_CATALOG_MVP !== "true" && !cover && !screenshot)
     return new Response(null, { status: 404 });
   if (sheet) {
@@ -196,7 +179,6 @@ export async function GET(
     return new Response(null, { status: 404 });
   try {
     const { games, stats } = await readLocalCatalog();
-    // Studio pages render server-side; the index only reports the snapshot (also the health check).
     if (!parts.length)
       return Response.json(
         { stats, games: games.length },
@@ -208,7 +190,6 @@ export async function GET(
       return Response.json(
         {
           ...game,
-          // A new snapshot must not leave a replaced image stuck in browser cache.
           image_url: game.image_url
             ? fileCatalogCoverUrl(game, String(stats.updatedAt))
             : null,
@@ -226,7 +207,6 @@ export async function GET(
             resolve(localCatalogDirectory(), "covers", game.id + ".webp"),
           );
     if (!image) return new Response(null, { status: 404 });
-    // Hash-addressed files never change; a position can point at another edition later.
     const immutable = screenshot || (edition && editionKey!.length === 64);
     return new Response(image, {
       headers: {

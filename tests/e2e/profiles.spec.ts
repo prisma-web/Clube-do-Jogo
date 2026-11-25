@@ -12,10 +12,6 @@ import {
   NAVIGATION,
 } from "./support";
 
-/**
- * A diarist with three reviewed sessions, one per audience: public (Hades), followers (Celeste) and
- * private (Hollow Knight). Written as setup through the service role; the UI path is in diary.spec.ts.
- */
 async function diarist(page: Page) {
   const person = await createAccount("Resenhista");
   const [hades, celeste, hollow] = await Promise.all(
@@ -88,7 +84,6 @@ test("follow someone from their public profile and see what followers see", asyn
     .eq("followee_id", person.id);
   expect(follows).toEqual([{ follower_id: follower.id }]);
 
-  // Now a follower: the followers-only review shows; the private one never does.
   await page.reload();
   await expect(main.getByText(reviews.public)).toBeVisible();
   await expect(main.getByText(reviews.followers)).toBeVisible();
@@ -99,7 +94,6 @@ test("follow someone from their public profile and see what followers see", asyn
     new RegExp(`/perfil/${person.id}/seguidores$`),
     NAVIGATION,
   );
-  // The reader is the follower, listed as "Você".
   await expect(
     page
       .getByRole("main")
@@ -169,7 +163,6 @@ test.describe("signed out", () => {
       .from("game_list_items")
       .insert({ list_id: list.id, game_id: games.hades.id, position: 1 });
 
-    // Profile: the public review only.
     await page.goto(`/perfil/${person.id}`);
     await settle(page);
     const main = page.getByRole("main");
@@ -180,7 +173,6 @@ test.describe("signed out", () => {
     await expect(main.getByText(reviews.followers)).toHaveCount(0);
     await expect(main.getByText(reviews.private)).toHaveCount(0);
     await expect(main.getByText("Hollow Knight")).toHaveCount(0);
-    // Following leads to the sign-in and back.
     await expect(
       main.getByRole("link", { name: `Entrar para seguir ${person.name}` }),
     ).toHaveAttribute(
@@ -188,7 +180,6 @@ test.describe("signed out", () => {
       `/entrar?next=${encodeURIComponent(`/perfil/${person.id}`)}`,
     );
 
-    // A public list.
     await page.goto(`/listas/${list.id}`);
     await expect(
       page.getByRole("heading", { name: "Roguelikes de cabeceira" }),
@@ -197,7 +188,6 @@ test.describe("signed out", () => {
       page.getByRole("main").getByText("Hades").first(),
     ).toBeVisible();
 
-    // Explorar and its search.
     await page.goto("/jogos");
     await settle(page);
     await expect(
@@ -208,7 +198,6 @@ test.describe("signed out", () => {
       page.getByRole("main").getByText("Portal").first(),
     ).toBeVisible();
 
-    // A game page reads; doing anything asks for an account and comes back.
     await openGame(page, games.hades);
     await expect(page.getByRole("button", { name: "Registrar" })).toHaveCount(
       0,
@@ -222,7 +211,6 @@ test.describe("signed out", () => {
       ),
     );
 
-    // Clubs need an account: the sign-in takes the club's place.
     await page.goto(`/c/${club.slug}`);
     await expect(
       page.getByRole("textbox", { name: "E-mail", exact: true }),
@@ -260,7 +248,6 @@ test("signing in from a game page returns to it, and signing out ends the sessio
       ),
     )
     .toBe(false);
-  // Personal pages ask for the sign-in again.
   await page.goto("/diario");
   await expect(
     page.getByRole("textbox", { name: "E-mail", exact: true }),

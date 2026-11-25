@@ -26,7 +26,6 @@ import { useToast } from "@/components/ui/toast";
 import { splitMeetings, type ClubMeetingSummary } from "@/lib/meetings";
 import { createClient } from "@/lib/supabase/client";
 
-/** Same row geometry as the list, so it arrives without a jump. */
 function MeetingsSkeleton() {
   return (
     <div className="space-y-6" aria-label="Carregando encontros">
@@ -80,7 +79,6 @@ export default function MeetingsPage() {
         <span className="min-w-0 flex-1">
           <span className="line-clamp-2 text-body text-label [overflow-wrap:anywhere]">{meeting.label}</span>
           <span className="mt-0.5 block truncate text-subhead text-label-2">{meetingSummaryLine(meeting, true)}</span>
-          {/* Phones: the pills go under the text, which then gets the row's whole width. */}
           <span className="mt-1.5 flex flex-wrap items-center gap-1.5 min-[440px]:hidden">{trailing}</span>
         </span>
         <span className="hidden shrink-0 flex-col items-end gap-1 min-[440px]:flex">{trailing}</span>

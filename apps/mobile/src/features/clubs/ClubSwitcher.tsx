@@ -8,7 +8,6 @@ import { NoClubState } from './NoClubState';
 
 const ROLE_LABELS: Record<ClubRole, string> = { owner: 'Dono', admin: 'Admin', member: 'Membro' };
 
-/** Minimal active-club picker for the settings screen (the club UX is redesigned in phase 2). */
 export function ClubSwitcher() {
   const colors = useThemeColors();
   const styles = useStyles();

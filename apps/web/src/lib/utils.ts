@@ -14,9 +14,6 @@ export {
   shiftMonth,
 } from '@clube-do-jogo/domain';
 
-// tailwind-merge has to know the design-system tokens (styles/tokens.css): without them it takes
-// `text-headline` for a text color and drops `text-accent-fg` next to it (unreadable filled buttons
-// in the light themes), and it does not see `rounded-card` as a radius.
 const twMerge = extendTailwindMerge({
   extend: {
     theme: {

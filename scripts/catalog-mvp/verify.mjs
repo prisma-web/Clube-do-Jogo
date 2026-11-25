@@ -1,5 +1,3 @@
-// Browser smoke test for "Catálogo · Estúdio local" (Harbor env clube-do-jogo/mvp, port 43125).
-// Read-only: one short-lived browser, no remote requests allowed except images it already serves.
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
@@ -14,7 +12,6 @@ try {
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("request", (r) => { if (!r.url().startsWith(base) && !r.url().startsWith("data:")) remote.push(r.url()); });
 
-  // API: compact status only, localhost-only, read-only.
   const status = await (await page.request.get(`${base}/api/local-catalog`)).json();
   assert.ok(Number.isInteger(status.games) && status.games > 0, "status reports a game count");
   assert.ok(status.stats?.total >= status.stats?.ready, "status carries catalog stats");
@@ -23,7 +20,6 @@ try {
   assert.equal((await page.request.get(`${base}/api/local-catalog/not-an-id`)).status(), 404);
   assert.equal((await page.request.get(`${base}/api/local-catalog/review-sheet/..%2F..%2Fcatalog.json`)).status(), 404);
 
-  // Overview.
   let started = Date.now();
   await page.goto(`${base}/mvp/catalog`, { waitUntil: "networkidle" });
   await page.getByRole("heading", { name: "Visão geral" }).waitFor();
@@ -32,7 +28,6 @@ try {
   const timings = { overviewMs: Date.now() - started };
   await page.screenshot({ path: `${out}studio-overview.png`, fullPage: true });
 
-  // Filtered list → first game.
   started = Date.now();
   await page.goto(`${base}/mvp/games?llm=reviewed`, { waitUntil: "networkidle" });
   timings.listMs = Date.now() - started;
@@ -47,7 +42,6 @@ try {
   timings.gameMs = Date.now() - started;
   await page.screenshot({ path: `${out}studio-game.png`, fullPage: true });
 
-  // Retired routes redirect instead of 404.
   await page.goto(`${base}/mvp/review`, { waitUntil: "networkidle" });
   assert.match(page.url(), /\/mvp\/games/);
 

@@ -4,7 +4,6 @@ import type { ThemeColors } from '@/theme';
 
 export type IconName = keyof typeof Ionicons.glyphMap;
 
-/** Icon and colour of each diary status. Colour is never the only signal: the label always goes with it. */
 export function gameStatusMeta(colors: ThemeColors): Record<GameStatus, { label: string; icon: IconName; color: string }> {
   return {
     want: { label: GAME_STATUS_LABELS.want, icon: 'bookmark-outline', color: colors.zinc400 },

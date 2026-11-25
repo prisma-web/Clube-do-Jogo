@@ -1,5 +1,3 @@
-// One low-priority worker; incremental live report and recovery snapshot.
-// Measures real local refinement, not a dry run. Never starts app/DB services.
 import {
   readFile,
   writeFile,

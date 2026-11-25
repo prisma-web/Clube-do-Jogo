@@ -28,8 +28,6 @@ const PushNotificationsContext = React.createContext<PushNotificationsValue | nu
 
 export function NotificationBridge({ children }: { children: React.ReactNode }): React.ReactElement {
   const { ready, userId, mfaChallenge, isDemo, sessionEpoch, dataClient, clubs, clubId, selectClub } = useAppInternal();
-  // While the two-step code is due the account is not loaded (userId is null): a tapped
-  // notification waits for it as for a session still loading, instead of being dropped.
   const boundaryReady = ready && !mfaChallenge;
   const boundaryUserId = userId ?? mfaChallenge?.userId ?? null;
   const router = useRouter();
@@ -95,12 +93,10 @@ export function NotificationBridge({ children }: { children: React.ReactNode }):
     if (clubSlug) {
       const club = findClubBySlug(clubs, clubSlug);
       if (!club) {
-        // Not (or no longer) a member of that club: open the app without its content.
         if (navigation.consume(resolution, currentBoundaryRef.current)) router.push(DEFAULT_APP_ROUTE);
         return;
       }
       if (club.id !== clubId) {
-        // Switching clubs starts a new session epoch; this effect then resolves the same tap again.
         void selectClub(club.id).catch(() => {
           if (navigation.consume(resolution, currentBoundaryRef.current)) router.push(DEFAULT_APP_ROUTE);
         });

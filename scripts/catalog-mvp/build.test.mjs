@@ -144,7 +144,6 @@ test("refinement uses cached identity without changing collection jobs or metada
       await readFile(join(dir, "catalog.json"), "utf8"),
     );
     const game = before.games[0];
-    // No release evidence means archive discovery must not guess an edition.
     game.release_year = null;
     game.releases = [];
     await writeFile(join(dir, "catalog.json"), JSON.stringify(before));

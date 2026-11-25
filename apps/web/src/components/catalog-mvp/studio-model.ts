@@ -1,5 +1,3 @@
-// Pure, framework-free model for the local catalog studio. Imported by server
-// components and by `node --test` (keep relative imports type-only).
 import { createHash } from "node:crypto";
 
 type Json = Record<string, unknown>;
@@ -13,7 +11,6 @@ export type CoverProvenance = {
   license?: string;
   attribution?: string;
   credit?: string;
-  /** Size of the stored WebP (the source size is `width`×`height`). */
   storedWidth?: number;
   storedHeight?: number;
   orientation?: string;
@@ -25,7 +22,6 @@ export type MediaCompression = {
   quality?: number;
   maxWidth?: number;
   maxHeight?: number;
-  /** "kept": already within the limits, bytes untouched; "resized": scaled down once. */
   status?: string;
   at?: string;
 };
@@ -36,7 +32,6 @@ export type StoredFile = {
   orientation?: string;
   compression?: MediaCompression;
 };
-/** App-facing edition of a paired release: a title and a local cover URL. */
 export type Edition = { title?: string; cover?: string };
 export type EditionProvenance = {
   qid?: string;
@@ -75,7 +70,6 @@ export type TrailerProvenance = {
   official?: boolean;
   score?: number;
   oembed?: boolean;
-  /** "noembed.com" when youtube.com was unreachable from the collecting machine. */
   oembedVia?: string;
   reviewedBy?: string;
   playbackTested?: boolean;
@@ -98,7 +92,6 @@ export type LlmApplication = {
 };
 export type SynopsisLanguageCode = "pt-BR" | "en";
 export const SYNOPSIS_LANGUAGES: SynopsisLanguageCode[] = ["pt-BR", "en"];
-/** One language of `game.synopses` (scripts/catalog-mvp/synopses.mjs documents the model). */
 export type SynopsisEntry = {
   text?: string;
   language?: SynopsisLanguageCode;
@@ -173,7 +166,6 @@ export type RawGame = Json & {
     releaseYearDerived?: { year?: number; previous?: number | null; basis?: string; at?: string };
     editions?: EditionProvenance[];
     editionsMissing?: string[];
-    /** Stored cover file as measured by optimize-media.mjs (outside the review fingerprint). */
     coverFile?: StoredFile;
     galleryFiles?: Record<string, StoredFile>;
     llmRefinement?: LlmApplication;
@@ -203,7 +195,6 @@ export type Decision = {
     trailer?: Candidate | null;
   };
   reviewer?: Reviewer;
-  /** Added by the studio loader: the sidecar file the decision came from. */
   file?: string;
 };
 
@@ -239,7 +230,6 @@ export const gapLabels: Record<string, string> = {
   missing_genres: "Sem gêneros",
   identity_or_edition_issue: "Conferir edição",
 };
-/** Gaps offered as list filters, in the order a reviewer usually works on them. */
 export const filterGaps = [
   "missing_cover",
   "nonportrait_cover",
@@ -253,7 +243,6 @@ export const filterGaps = [
   "identity_or_edition_issue",
   "trailer_identity_review",
 ] as const;
-/** Technical checks that never need research by themselves. */
 export const minorGaps = new Set(["trailer_playback_unverified"]);
 
 const identityPattern = /identity|edition|ambig|mismatch/i;
@@ -285,7 +274,6 @@ export type DisplayedSynopsis = {
   text: string;
   reason: "legacy" | "approved_pt_br" | "original" | "none";
 };
-/** Mirrors scripts/catalog-mvp/synopses.mjs displaySynopsis (approved pt-BR, else the original). */
 export function displaySynopsis(game: RawGame): DisplayedSynopsis {
   if (!plain(game.synopses) || !plain(game.synopses.languages))
     return {
@@ -306,7 +294,6 @@ export function displaySynopsis(game: RawGame): DisplayedSynopsis {
     return { language: original, text: entry.text, reason: "original" };
   return { language: null, text: "", reason: "none" };
 }
-/** Mirrors synopses.mjs sourceSynopsisText: the collected original covered by review fingerprints. */
 export function sourceSynopsisText(game: RawGame) {
   const original = originalLanguage(game);
   const entry = original && synopsisEntry(game, original);
@@ -315,7 +302,6 @@ export function sourceSynopsisText(game: RawGame) {
 }
 export { synopsisEntry, originalLanguage };
 
-/** Mirrors scripts/catalog-mvp/review.mjs reviewSnapshot/reviewFingerprint exactly. */
 export function reviewFingerprint(game: RawGame) {
   const snapshot = {
     id: game.id,
@@ -323,7 +309,6 @@ export function reviewFingerprint(game: RawGame) {
     title: game.title,
     aliases: game.aliases || [],
     platforms: game.platforms || [],
-    // Same rule as review.mjs reviewedYear: a year derived from rows already on the record.
     releaseYear:
       game.provenance?.releaseYearDerived &&
       game.provenance.releaseYearDerived.year === game.release_year
@@ -356,7 +341,6 @@ const enWords = new Set(
   ),
 );
 export type SynopsisLanguage = "pt" | "en" | "other" | "none";
-/** Stop-word heuristic. Good enough for coverage counts, not a language detector. */
 export function synopsisLanguage(text: string | undefined): SynopsisLanguage {
   const words = (text || "").toLocaleLowerCase("pt-BR").split(/[^\p{L}]+/u);
   if (!text?.trim()) return "none";
@@ -382,8 +366,6 @@ export const coverShapeLabels: Record<CoverShape, string> = {
   unknown: "Capa sem dimensões",
   missing: "Sem capa",
 };
-/** Shape of the stored cover (15% tolerance either way counts as square). */
-/** Size of the stored cover: the measured file, else what the encoder or the source recorded. */
 export function storedCover(game: RawGame): StoredFile {
   const cover = game.provenance?.cover, file = game.provenance?.coverFile;
   return {
@@ -400,7 +382,6 @@ export function coverShape(game: RawGame): CoverShape {
   if (height > width * 1.15) return "vertical";
   return width > height * 1.15 ? "horizontal" : "square";
 }
-/** Editions the app accepts: local, content-addressed covers of this game, two to five. */
 export function editionList(game: RawGame) {
   const prefix = `/api/local-catalog/${game.id}/cover?edition=`;
   const list = (Array.isArray(game.editions) ? game.editions : []).flatMap((edition) => {
@@ -411,7 +392,6 @@ export function editionList(game: RawGame) {
   });
   return list.length >= 2 ? list.slice(0, 5) : [];
 }
-/** Cover URL with the hints GameCover reads (same rule as file-catalog.ts fileCatalogCoverUrl). */
 export function coverSrc(game: RawGame, version: string | number) {
   const query = new URLSearchParams({ v: String(version) });
   const editions = editionList(game).length;
@@ -420,7 +400,6 @@ export function coverSrc(game: RawGame, version: string | number) {
   else if (width > 0 && height > 0 && width / height > 0.82) query.set("fit", "contain");
   return `/api/local-catalog/${game.id}/cover?${query}`;
 }
-/** Text for a compression record, or the fact that the media pass has not measured the file. */
 export function compressionLabel(compression: MediaCompression | undefined) {
   if (compression?.format !== "webp") return "sem registro de compressão";
   const limit = compression.maxHeight
@@ -437,14 +416,12 @@ export function compressionLabel(compression: MediaCompression | undefined) {
   return `WebP · qualidade ${compression.quality ?? "—"} · limite ${limit} · ${how}`;
 }
 
-/** Language of the text the app shows: from `synopses` when present, else the heuristic. */
 export function displayedLanguage(game: RawGame): SynopsisLanguage {
   const shown = displaySynopsis(game);
   if (shown.reason === "legacy") return synopsisLanguage(shown.text);
   return shown.language === "pt-BR" ? "pt" : shown.language === "en" ? "en" : "none";
 }
 
-/** Same reasons as review.mjs auditGame, minus the trailer-title scoring (merged from audit.json). */
 export function gameGaps(game: RawGame, language = displayedLanguage(game)) {
   const gaps: string[] = [];
   const cover = game.provenance?.cover;
@@ -485,7 +462,6 @@ export type DecisionState = {
   model: string;
   reviews: number;
 };
-/** Latest decision vs. current content, as review.mjs audit computes it. */
 export function decisionState(
   game: RawGame,
   history: Decision[] | undefined,
@@ -511,7 +487,6 @@ export function decisionState(
   };
 }
 
-/** Legacy sidecars cite absolute paths from another machine; display them relative to the data dir. */
 export function portableSource(source: string | undefined) {
   if (!source) return "";
   const match = /^(?:.*[\\/])?\.local[\\/]catalog-mvp[\\/](.+)$/.exec(source);
@@ -519,7 +494,6 @@ export function portableSource(source: string | undefined) {
 }
 const sheetPattern =
   /^review\/runs\/(\d{10,16}-[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})\/contact-sheets\/(covers-\d{3}\.webp)$/i;
-/** Local URL for a contact sheet cited as evidence, or null when the source is anything else. */
 export function contactSheetUrl(source: string | undefined) {
   const match = sheetPattern.exec(portableSource(source));
   return match
@@ -552,13 +526,10 @@ export type StudioRow = {
   hasCover: boolean;
   hasTrailer: boolean;
   coverOrientation: CoverShape;
-  /** Cover URL with layout hints, ready for GameCover. */
   coverSrc: string;
   editionCount: number;
-  /** The cover has a compression record (encoded by the worker or measured by the media pass). */
   compressed: boolean;
   language: SynopsisLanguage;
-  /** Status per language in `synopses` ("original" for the collected text), null when absent. */
   synopses: Record<SynopsisLanguageCode, string | null>;
   gaps: string[];
   llm: DecisionState | null;
@@ -662,7 +633,6 @@ export function filterRows(rows: StudioRow[], filters: StudioFilters) {
     if (filters.readiness && row.readiness !== filters.readiness) return false;
     if (filters.media && row.mediaVersion !== Number(filters.media)) return false;
     if (["vertical", "horizontal", "square"].includes(filters.cover) && row.coverOrientation !== filters.cover) return false;
-    // A paired release shows its edition covers; it is not waiting for a vertical one.
     if (filters.cover === "without-vertical" && (row.coverOrientation === "vertical" || row.editionCount >= 2)) return false;
     if (filters.trailer === "present" && !row.hasTrailer) return false;
     if (filters.trailer === "missing" && row.hasTrailer) return false;
@@ -708,7 +678,6 @@ export type LanguageCoverage = {
   missing: number;
   flagged: number;
 };
-/** Mirrors scripts/catalog-mvp/synopses.mjs coverage() (per-language counts for the dashboard). */
 export function synopsisCoverage(games: RawGame[]) {
   const blank = (): LanguageCoverage => ({
     total: 0,

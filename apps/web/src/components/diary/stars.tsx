@@ -8,14 +8,12 @@ import { cn } from "@/lib/utils";
 
 const sizes = { sm: "size-3.5", md: "size-[1.125rem]", lg: "size-7" } as const;
 
-/** The ♥ color lives with the like primitive (`ui/like.tsx`). */
 export { heartColor };
 
 function StarGlyph({ fill, outlined, className }: { fill: "full" | "half" | "empty"; outlined?: boolean; className?: string }) {
   return (
     <span className={cn("relative inline-block shrink-0", className)}>
       {outlined ? (
-        // Input: the empty star is the control's shape, so it is drawn in secondary ink (≥ 3:1 in every theme).
         <Star aria-hidden className={cn("size-full text-label-2", fill === "full" && "invisible")} strokeWidth={1.5} />
       ) : (
         <Star aria-hidden className="size-full fill-current text-fill" strokeWidth={0} />
@@ -32,22 +30,16 @@ function StarGlyph({ fill, outlined, className }: { fill: "full" | "half" | "emp
   );
 }
 
-/** "3,5 de 5 estrelas" */
 export function starsLabel(rating: number | null | undefined): string {
   return rating ? `${formatStarsNumber(rating)} de 5 estrelas` : "Sem nota";
 }
 
-/**
- * A half-star rating, read-only. `compact` draws only the earned stars (diary lines, poster captions);
- * otherwise the five positions are always drawn, so the width never changes.
- */
 export function Stars({
   rating,
   size = "md",
   compact,
   className,
 }: {
-  /** Half stars, 1–10 (`game_logs.rating`). */
   rating: number | null | undefined;
   size?: keyof typeof sizes;
   compact?: boolean;
@@ -66,7 +58,6 @@ export function Stars({
   );
 }
 
-/** The ♥ of a liked log (read-only mark). */
 export function LikedMark({ className }: { className?: string }) {
   return (
     <span role="img" aria-label="Curtiu" className={cn("inline-flex", heartColor, className)}>
@@ -75,12 +66,6 @@ export function LikedMark({ className }: { className?: string }) {
   );
 }
 
-/**
- * Half-star input. Each star is a 44 pt target: the left half gives the half star, the right half the
- * full one, and dragging across changes the value. It is one slider for assistive tech and the
- * keyboard (←/→ change half a star, Home/End jump, Backspace clears); "Limpar" clears by touch.
- * `compact` (a row of criteria): smaller stars on 40 × 44 targets and a "×" instead of "Limpar".
- */
 export function StarRatingInput({
   value,
   onChange,

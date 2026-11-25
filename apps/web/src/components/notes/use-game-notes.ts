@@ -38,20 +38,12 @@ function without<T>(record: Record<string, T>, id: string) {
   return next;
 }
 
-/** Last notes shown per account and game: coming back to the page renders them at once, then syncs. */
 const shownNotes = new Map<string, LocalNote[]>();
 
-/**
- * The person's notes of one game (personal, `game_notes`; never scoped to a club), local first: the
- * copy kept in memory or on this device shows at once, then the server sync replaces it. Writes are
- * optimistic and survive being offline (kept on the device, sent when the connection comes back).
- * Mount it under a `key` with the account and the game, so switching either starts fresh.
- */
 export function useGameNotes(gameId: string) {
   const { user, isDemo } = useApp();
   const userId = user!.id;
   const memoryKey = `${userId}:${gameId}`;
-  // game_notes is personal: the account client, whatever club is open.
   const supabase = useMemo(() => createClient(), []);
   const remote = useMemo(() => createSupabaseNotesRemote(supabase), [supabase]);
   const toast = useToast();
@@ -75,11 +67,8 @@ export function useGameNotes(gameId: string) {
   const [retryCount, setRetryCount] = useState(0);
   const [resolvingId, setResolvingId] = useState<string | null>(null);
   const [conflictErrors, setConflictErrors] = useState<Record<string, string>>({});
-  // Notes saved on this device whose upload failed (offline, rate limit) since the last sync,
-  // with the raw failure reason.
   const [unsent, setUnsent] = useState<Record<string, string>>({});
   const generationRef = useRef(0);
-  // Writes in flight: a sync that started before them must not hide or resurrect these notes.
   const savingRef = useRef(new Map<string, LocalNote>());
   const deletingRef = useRef(new Set<string>());
   const shownRef = useRef(notes !== null);
@@ -106,8 +95,6 @@ export function useGameNotes(gameId: string) {
         if (alive) setNotes(withWritesInFlight(items));
         return;
       }
-      // This device's copy shows while the server is asked (only when there is something to show:
-      // an empty local copy says nothing about the server).
       if (!shownRef.current)
         void loadNotes(userId, gameId)
           .then((items) => {
@@ -124,7 +111,6 @@ export function useGameNotes(gameId: string) {
           }
           items = result.notes;
         } catch {
-          // This device's storage is unavailable (private mode, quota): show the server copy.
           if (alive) setLocalCacheError(true);
           items = await remote.list(context);
         }
@@ -133,7 +119,6 @@ export function useGameNotes(gameId: string) {
       } catch (error) {
         settled = true;
         if (!alive) return;
-        // Notes already on screen stay; the sync bar says the server could not be reached.
         if (shownRef.current) setLocalCacheError(true);
         else setLoadError(userErrorMessage(error, "Não foi possível carregar as anotações."));
       }
@@ -175,7 +160,6 @@ export function useGameNotes(gameId: string) {
     hasUnsyncedRef.current = hasUnsynced;
   }, [hasUnsynced, resync]);
 
-  // Notes kept on this device go out as soon as the connection or the tab comes back.
   useEffect(() => {
     if (isDemo) return;
     const retry = () => {
@@ -189,7 +173,6 @@ export function useGameNotes(gameId: string) {
     };
   }, [isDemo]);
 
-  /** Saves a new note or an edit; false when the server refused it (already rolled back and announced). */
   async function save(note: LocalNote, existing?: LocalNote): Promise<boolean> {
     savingRef.current.set(note.id, note);
     let outcome = { status: "synced" } as NoteWriteResult;
@@ -236,8 +219,6 @@ export function useGameNotes(gameId: string) {
       async () => {
         try {
           if (isDemo) return await deleteNote(id);
-          // The server holds the last confirmed version, which differs from the one on screen
-          // when an edit is still waiting to be sent.
           const metadata = await getNoteSyncMetadata(userId, id).catch(() => undefined);
           const expectedUpdatedAt = metadata?.baselineUpdatedAt || deleting.updatedAt;
           const { data, error } = await supabase
@@ -295,14 +276,12 @@ export function useGameNotes(gameId: string) {
           ? error.message
           : userErrorMessage(error, "Não foi possível resolver o conflito.");
       setConflictErrors((current) => ({ ...current, [conflict.noteId]: message }));
-      // Show the versions as they are now, so the next choice applies to them.
       if (error instanceof StaleNoteConflictError) await resync();
     } finally {
       if (token === generationRef.current) setResolvingId(null);
     }
   }
 
-  // ───── What the sync bar shows ─────
   const unsentIds = new Set([
     ...Object.keys(unsent),
     ...(syncResult?.items || [])

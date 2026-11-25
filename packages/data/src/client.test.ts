@@ -180,7 +180,6 @@ test('historical demo mutations are rejected as read only', async () => {
   );
 });
 
-// Table-path client: `club_ranking` answers PGRST202, so the ranking is aggregated from rows.
 function tableClient(tables: Record<string, unknown[]>) {
   const writes: Array<{ table: string; op: string; values?: unknown; options?: unknown }> = [];
   const supabase = {

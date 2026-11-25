@@ -7,12 +7,6 @@ import { cn } from "@/lib/utils";
 import { NomineeArt } from "./goty-art";
 import { formatGotyCeremony, gotyTiming, GOTY_MAIN_CATEGORY } from "./use-goty";
 
-/**
- * The edition as a ceremony, on the cycle hero's material (`.cycle-hero*`, finished by each theme): the art of
- * the member's Jogo do Ano guess (or the winner, or the first nominee) printed behind, the gold crowned seal,
- * the title, the deadline and the six Jogo do Ano nominees as a line-up. Tapping the line-up opens that
- * category; the faces below are the members guessing.
- */
 export function GotyHero({
   event,
   state,
@@ -20,7 +14,6 @@ export function GotyHero({
   onOpenMain,
 }: {
   event: GotyEventConfig;
-  /** Until it loads, the line-up and the faces keep their height. */
   state?: GotyFullState;
   userId: string;
   onOpenMain?: () => void;
@@ -66,7 +59,6 @@ export function GotyHero({
           {gotyTiming(event)}
         </p>
 
-        {/* The line-up keeps its height while the edition loads: nothing below moves. */}
         <div className="mt-5 w-full max-w-md">
           {main ? (
             <button

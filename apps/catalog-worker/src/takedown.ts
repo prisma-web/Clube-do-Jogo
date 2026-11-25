@@ -103,7 +103,6 @@ try {
       [manifest.game_id, JSON.stringify({ key, reason })],
     );
     await client.query("COMMIT");
-    // Hide in the catalog first. A failed delete leaves an auditable, retryable removal.
     if (currentPayload)
       await app.query("SELECT public.project_catalog_game($1::jsonb)", [
         JSON.stringify(currentPayload),

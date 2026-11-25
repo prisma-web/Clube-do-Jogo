@@ -1,7 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import type { Database, DataSupabaseClient } from './supabase';
 
-/** Tables whose rows belong to one club (`club_id`); every request on them is pinned to the active club. */
 export const clubScopedTables: ReadonlySet<string> = new Set([
   'votes',
   'club_comments',
@@ -16,7 +15,6 @@ export const clubScopedTables: ReadonlySet<string> = new Set([
 
 export const CLUB_REQUIRED_MESSAGE = 'Escolha um clube para continuar.';
 
-/** Defense in depth: RLS still checks membership. This supplies the current club to legacy consumers. */
 export function scopedFetch(
   clubId: string | null,
   baseFetch: typeof fetch = fetch,
@@ -66,15 +64,9 @@ export interface ClubScopedClientConfig {
   url: string;
   key: string;
   clubId: string;
-  /** Underlying fetch (tests, React Native polyfills). Defaults to the global fetch. */
   fetch?: typeof fetch;
 }
 
-/**
- * A Supabase client whose PostgREST requests are pinned to one club, sharing the
- * account client's session: `auth` is the account's, and every request uses the
- * account's current access token. Create one per club and discard it on switch.
- */
 export function createClubScopedClient(account: DataSupabaseClient, config: ClubScopedClientConfig): DataSupabaseClient {
   const scoped = createClient<Database>(config.url, config.key, {
     accessToken: async () => (await account.auth.getSession()).data.session?.access_token || null,

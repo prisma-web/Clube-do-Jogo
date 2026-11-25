@@ -1,8 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
 
-// Demo mode (no Supabase): `/` is the public landing page; the app opens on the demo club.
-
-/** The quick-voting deck opens over club screens when there are games to vote on: Esc closes it. */
 async function closeQuickVoting(page: Page) {
   const deck = page.getByRole('dialog', { name: 'Votação rápida' });
   if (await deck.waitFor({ state: 'visible', timeout: 3_000 }).then(() => true, () => false)) {
@@ -19,7 +16,6 @@ test('shows the public landing page', async ({ page }) => {
 });
 
 test('opens the demo club page and its voting', async ({ page }) => {
-  // The old cycle screen is now the club page itself.
   await page.goto('/c/clube-do-jogo/jogo-do-mes');
   await expect(page).toHaveURL(/\/c\/clube-do-jogo$/);
   await expect(page.getByRole('heading', { name: 'Hades' })).toBeVisible();
@@ -31,7 +27,6 @@ test('opens the demo club page and its voting', async ({ page }) => {
 });
 
 test('legacy top-level club routes open the current club', async ({ page }) => {
-  // The client redirect sends them to the last club used (or the first one); without a club, to /clubes.
   await page.goto('/jogo-do-mes');
   await expect(page).toHaveURL(/\/c\/clube-do-jogo$/);
   await page.goto('/ranking');

@@ -28,12 +28,6 @@ import { DiaryRow } from "./parts";
 import { useDiaryLogs } from "./profile-diary-sections";
 import { personal, useDiary } from "./scope";
 
-/**
- * The sub-pages of a profile (Letterboxd's Diary, Lists, Followers, Following): everything the reader
- * may see of that part of the person's account, under a header that names the person and leads back.
- */
-
-/** The person a sub-page belongs to (name for the header), or null when the reader may not see them. */
 function usePerson(profileId: string) {
   const { supabase, isDemo } = useDiary();
   return useStaleQuery<PersonCard | null>(
@@ -56,7 +50,6 @@ function Header({ profileId, title, person }: { profileId: string; title: string
             {person.id === userId ? "Você" : person.name}
           </PersonLink>
         ) : person === undefined ? (
-          // Inside the header's <p>: a span, not the block Skeleton.
           <span aria-hidden className="ui-skeleton inline-block h-4 w-32 rounded-control bg-fill-3 align-middle" />
         ) : null
       }
@@ -83,7 +76,6 @@ function PeopleSkeleton() {
   );
 }
 
-/** Followers or following of a person, each with Seguir (Letterboxd's Network pages). */
 export const ProfilePeopleScreen = personal(function ProfilePeopleScreen({ profileId, direction }: { profileId: string; direction: FollowDirection }) {
   const { supabase, userId, isDemo } = useDiary();
   const person = usePerson(profileId);
@@ -160,7 +152,6 @@ function DiarySkeleton() {
   );
 }
 
-/** Someone's whole diary as the reader may see it, by month, with "Mostrar mais antigos". */
 export const ProfileDiaryScreen = personal(function ProfileDiaryScreen({ profileId }: { profileId: string }) {
   const { supabase } = useDiary();
   const { show } = useToast();
@@ -229,7 +220,6 @@ export const ProfileDiaryScreen = personal(function ProfileDiaryScreen({ profile
   );
 });
 
-/** Every list of someone the reader may see. */
 export const ProfileListsScreen = personal(function ProfileListsScreen({ profileId }: { profileId: string }) {
   const person = usePerson(profileId);
   const lists = useLists(profileId);

@@ -1,10 +1,3 @@
-// Phase 4 (supabase/migrations/20261129030000_phase4_profile_showcase.sql and
-// 20261129040000_phase4_backdrop_intensity.sql): five profile favorites and the profile backdrop's
-// settings (which favorites, in what order, their framing, its tone and how strong the tint is).
-//
-// Local stack only, inside one transaction that is always rolled back:
-//   npx tsx --test tests/sql/phase4-profile-showcase.test.ts
-// PHASE4_REAPPLY=1 re-applies the migrations inside that transaction first (they are idempotent).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { after, before } from 'node:test';

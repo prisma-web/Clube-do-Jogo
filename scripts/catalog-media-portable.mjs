@@ -1,4 +1,3 @@
-// Private report packaging: preserve originals; embed bounded WebP previews, no remote requests.
 import { readFile, writeFile } from 'node:fs/promises';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';

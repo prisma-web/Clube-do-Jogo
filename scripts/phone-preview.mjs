@@ -1,18 +1,4 @@
 #!/usr/bin/env node
-// Phone preview: a production build of this checkout (`next build` + `next start`), opened from a
-// phone over Tailscale. Same local Supabase and file catalog as the dev server, but every
-// browser-facing address is the tailnet one, so the phone never sees 127.0.0.1.
-//
-//   node scripts/phone-preview.mjs build    stop a running preview, build into apps/web/.next-phone
-//   node scripts/phone-preview.mjs start    (re)start `next start` detached on 127.0.0.1:43130
-//   node scripts/phone-preview.mjs up       build, then start
-//   node scripts/phone-preview.mjs stop
-//   node scripts/phone-preview.mjs status
-//
-// Host: PHONE_PREVIEW_HOST, else this machine's MagicDNS name (`tailscale status --json`).
-// Ports: PHONE_PREVIEW_PORT (43130, local), PHONE_PREVIEW_WEB_HTTPS_PORT (8450) and
-// PHONE_PREVIEW_SUPABASE_HTTPS_PORT (8451), served by `tailscale serve` (set up once, see
-// docs/local-phone-preview.md). The opt-in is LOCAL_PREVIEW_BUILD (apps/web/src/lib/local-preview.ts).
 import { execFileSync, spawn } from "node:child_process";
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
@@ -37,17 +23,13 @@ function tailnetHost() {
     const name = String(status?.Self?.DNSName || "").replace(/\.$/, "");
     if (name.endsWith(".ts.net")) return name;
   } catch {
-    /* reported below */
   }
   throw new Error("Defina PHONE_PREVIEW_HOST ou ative o MagicDNS do Tailscale nesta máquina.");
 }
 
 async function previewEnvironment() {
-  // Local keys from `supabase status` (never an app .env, which may point at production).
   const { localEnvironment } = await import(resolve(root, "infra/local-supabase/environment.mjs"));
   const host = tailnetHost();
-  // Picture uploads (MEDIA_*) when the local Storage runs: files in its bucket, served to the
-  // phone through the Supabase address on the tailnet. Without it, avatars stay links.
   let media = {};
   const storage = await fetch("http://127.0.0.1:54381/storage/v1/status", { signal: AbortSignal.timeout(3000) }).catch(() => null);
   if (storage?.ok) {
@@ -67,7 +49,6 @@ async function previewEnvironment() {
       NEXT_PUBLIC_LOCAL_PREVIEW_BUILD: "1",
       NEXT_PUBLIC_SUPABASE_URL: `https://${host}:${supabaseHttpsPort}`,
       NEXT_PUBLIC_SITE_URL: `https://${host}:${webHttpsPort}`,
-      // The phone's address: lib/local-preview.ts lets it read local covers and catalog games.
       NEXT_ALLOWED_DEV_ORIGINS: host,
       NEXT_DIST_DIR: distDir,
       LOCAL_CATALOG_MVP: "false",
@@ -85,7 +66,6 @@ async function previewEnvironment() {
       CATALOG_DATABASE_URL: "",
       NEXT_TELEMETRY_DISABLED: "1",
       LOCAL_LOW_MEMORY: "true",
-      // Never a Vercel environment (the opt-in refuses one).
       VERCEL: "",
       VERCEL_ENV: "",
     },
@@ -125,7 +105,6 @@ async function stop() {
     console.log("Prévia parada.");
     return;
   }
-  // The server is its own process group leader (setsid): stop the group.
   process.kill(-pid, "SIGTERM");
   for (let i = 0; i < 50 && alive(pid); i++) await new Promise((r) => setTimeout(r, 100));
   if (alive(pid)) process.kill(-pid, "SIGKILL");
@@ -136,7 +115,6 @@ async function stop() {
 async function build() {
   await stop();
   const { env } = await previewEnvironment();
-  // `next build` with another distDir may rewrite these; keep their committed/local form.
   const kept = ["tsconfig.json", "next-env.d.ts"].map((file) => {
     const path = resolve(web, file);
     return [path, existsSync(path) ? readFileSync(path) : null];
@@ -169,9 +147,6 @@ async function start() {
     "--port",
     String(port),
   ];
-  // Launched from an agent or terminal session, the server would die with that session's cgroup
-  // (the 502 after an agent restarts). A transient systemd user scope outlives it; systemd-run
-  // execs the command, so the pid stays the server's.
   if (hasUserSystemd())
     command.unshift("systemd-run", "--user", "--scope", "--quiet", "--collect", `--unit=clube-phone-preview-${Date.now()}`);
   const child = spawn(command[0], command.slice(1), { cwd: web, env, detached: true, stdio: ["ignore", log, log] });
@@ -189,7 +164,6 @@ async function start() {
         return;
       }
     } catch {
-      /* still starting */
     }
   }
   throw new Error(`A prévia não ficou pronta em 30 s; veja ${logFile}.`);

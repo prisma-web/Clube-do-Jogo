@@ -19,10 +19,8 @@ export type { ThreadKind, ThreadMessage, ThreadMessagesPage, ThreadNotificationL
 export const THREAD_PAGE_SIZE = 50;
 const OPTIMISTIC_PREFIX = "optimistic-";
 
-/** What a conversation screen keeps in cache: the loaded messages (oldest first) and the thread's settings. */
 export interface ThreadState {
   messages: ThreadMessage[];
-  /** Cursor of the next older page; null when the start of the conversation is loaded. */
   nextBefore: string | null;
   level: ThreadNotificationLevel;
   levelCustom: boolean;
@@ -112,7 +110,6 @@ export function setThreadReaction(
   );
 }
 
-/** `level = null` goes back to the club's default. Returns the level now in effect. */
 export function setThreadLevel(
   supabase: DataSupabaseClient,
   kind: ThreadKind,
@@ -127,17 +124,10 @@ export function setThreadLevel(
   );
 }
 
-// ───── Cache edits ─────
-
 export function emptyThread(): ThreadState {
   return { messages: [], nextBefore: null, level: "replies", levelCustom: false, clubDefault: "replies" };
 }
 
-/**
- * The newest page merged into what is already on screen. Older pages stay; inside the window the page
- * covers, the page wins (so deletions disappear); messages still being sent stay at the end unless the
- * page already brings them.
- */
 export function mergeLatestPage(current: ThreadState | undefined, page: ThreadMessagesPage): ThreadState {
   const fresh = [...(page.items || [])].reverse();
   const settings = {
@@ -152,8 +142,6 @@ export function mergeLatestPage(current: ThreadState | undefined, page: ThreadMe
   const older = current.messages.filter(
     (message) => !isPendingMessage(message) && !freshIds.has(message.id) && time(message) < windowStart,
   );
-  // An optimistic message is dropped once the page brings its saved twin (a message of the same
-  // person, body and parent that was not on screen before).
   const arrived = fresh.filter((message) => !knownIds.has(message.id));
   const pending = current.messages.filter(
     (message) =>
@@ -170,7 +158,6 @@ export function mergeLatestPage(current: ThreadState | undefined, page: ThreadMe
   };
 }
 
-/** An older page placed before what is loaded. */
 export function prependOlderPage(current: ThreadState, page: ThreadMessagesPage): ThreadState {
   const known = new Set(current.messages.map((message) => message.id));
   const older = [...(page.items || [])].reverse().filter((message) => !known.has(message.id));
@@ -217,7 +204,6 @@ export function appendMessage(state: ThreadState, message: ThreadMessage): Threa
   return { ...state, messages: [...state.messages, message] };
 }
 
-/** Swaps a message (an optimistic one for the saved one, or a saved one for its edited version). */
 export function replaceMessage(state: ThreadState, id: string, message: ThreadMessage): ThreadState {
   const duplicate = id !== message.id && state.messages.some((item) => item.id === message.id);
   return {
@@ -236,10 +222,6 @@ export function patchMessage(
   return { ...state, messages: state.messages.map((item) => (item.id === id ? patch(item) : item)) };
 }
 
-/**
- * Removes a message the way each kind of thread does: the cycle conversation drops the message and its
- * replies; a meeting conversation keeps an empty placeholder.
- */
 export function removeMessage(state: ThreadState, kind: ThreadKind, id: string): ThreadState {
   if (kind === "meeting" && !isPendingMessage({ id }))
     return patchMessage(state, id, (message) => ({
@@ -250,7 +232,6 @@ export function removeMessage(state: ThreadState, kind: ThreadKind, id: string):
       deleted_at: new Date().toISOString(),
     }));
   const gone = new Set([id]);
-  // Replies of replies: keep walking until no new descendant shows up.
   for (let grew = true; grew;) {
     grew = false;
     for (const message of state.messages)
@@ -262,7 +243,6 @@ export function removeMessage(state: ThreadState, kind: ThreadKind, id: string):
   return { ...state, messages: state.messages.filter((message) => !gone.has(message.id)) };
 }
 
-/** Sets whether `userId` reacted with `emoji` (idempotent, so it also serves as the rollback). */
 export function withReaction(message: ThreadMessage, emoji: string, userId: string, enabled: boolean): ThreadMessage {
   const existing = message.reactions.find((reaction) => reaction.emoji === emoji);
   const others = (existing?.user_ids || []).filter((id) => id !== userId);
@@ -274,13 +254,8 @@ export function withReaction(message: ThreadMessage, emoji: string, userId: stri
   return { ...message, reactions: reactions.filter((reaction) => reaction.count > 0) };
 }
 
-// ───── Mentions in the composer ─────
-// The field shows "@Ana Ribeiro"; the people picked are kept beside the text and turned into the
-// stored markup (`@[Ana Ribeiro](uuid)`) only when the message is sent.
-
 const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-/** The text typed plus the people picked, as the body to store and the ids to send. */
 export function composeBody(text: string, picked: readonly MentionPerson[]) {
   let body = text.trim();
   const people = [...new Map(picked.map((person) => [person.id, person])).values()].sort(
@@ -293,7 +268,6 @@ export function composeBody(text: string, picked: readonly MentionPerson[]) {
   return { body, mentionIds: extractMentionIds(body) };
 }
 
-/** A stored body back into what the field shows, with the people it mentions (to edit a message). */
 export function decomposeBody(body: string, activeIds: readonly string[]) {
   const picked: MentionPerson[] = [];
   for (const segment of parseMentions(body, activeIds))

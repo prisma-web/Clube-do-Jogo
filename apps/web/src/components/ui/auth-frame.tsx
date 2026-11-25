@@ -1,7 +1,6 @@
 import { CalendarDays, Gamepad2, NotebookPen, Vote } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-/** A marca: o quadrado arredondado no acento chapado do tema (sem degradê nem halo). */
 export function BrandMark({ className = "size-16 rounded-[22%]" }: { className?: string }) {
   return (
     <span
@@ -22,7 +21,6 @@ const features = [
   { Icon: NotebookPen, title: "Guardem o diário", text: "Notas, resenhas, listas e os favoritos de cada um." },
 ] as const;
 
-/** Painel do desktop: o que é o clube, em três linhas, sobre o padrão do tema. */
 function Showcase() {
   return (
     <aside className="relative isolate m-3 hidden overflow-hidden rounded-[calc(var(--r-card)+10px)] bg-bg-2 min-[900px]:flex min-[900px]:flex-col min-[900px]:justify-between min-[900px]:p-12">
@@ -55,11 +53,6 @@ function Showcase() {
   );
 }
 
-/**
- * Moldura das telas fora do app (entrar, recuperar senha, verificação).
- * Celular: marca, título grande e o formulário direto sobre o fundo (os campos já são preenchidos; nada de
- * cartão dentro da tela). Desktop: o mesmo formulário à direita e, à esquerda, um painel que apresenta o clube.
- */
 export function AuthFrame({
   title,
   subtitle,

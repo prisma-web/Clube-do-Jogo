@@ -6,11 +6,9 @@ import { cn } from "@/lib/utils";
 export interface SegmentedOption<T extends string> {
   value: T;
   label: React.ReactNode;
-  /** Rótulo acessível quando `label` é só um ícone. */
   ariaLabel?: string;
 }
 
-/** Controle segmentado iOS: trilho cinza, pílula que desliza até a opção escolhida. */
 export function Segmented<T extends string>({
   value,
   onChange,
@@ -22,7 +20,6 @@ export function Segmented<T extends string>({
   value: T;
   onChange: (value: T) => void;
   options: readonly SegmentedOption<T>[];
-  /** Nome do grupo para leitores de tela. */
   label: string;
   className?: string;
   size?: "sm" | "md";

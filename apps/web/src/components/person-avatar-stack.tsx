@@ -4,11 +4,6 @@ import type { CSSProperties } from "react";
 import { PersonAvatar, type PersonRef } from "@/components/person-link";
 import { cn } from "@/lib/utils";
 
-/**
- * `AvatarStack` whose faces each lead to the person's profile (voters, attendees). Same look: up to `max`
- * overlapping circles with a ring in the surface color, then a "+N". Use it only where the stack is not
- * inside another link or button; a stack that is part of a bigger link stays a plain `AvatarStack`.
- */
 export function PersonAvatarStack({
   people,
   max = 4,
@@ -18,9 +13,7 @@ export function PersonAvatarStack({
 }: {
   people: ReadonlyArray<PersonRef>;
   max?: number;
-  /** Tailwind size class of each circle (e.g. `size-7`). */
   size?: string;
-  /** The color of the surface the stack sits on. */
   ring?: string;
   className?: string;
 }) {

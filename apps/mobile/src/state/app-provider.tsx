@@ -32,7 +32,6 @@ import { publishIdentity } from './identity-scope';
 import { authMessage } from './auth-messages';
 import { activeClubStorageKey, resolveCycleSelection, selectedMonthStorageKey } from './club-session';
 
-/** A password-only session of an account with a verified factor: the code is due before anything loads. */
 export interface MfaChallenge {
   userId: string;
   email: string | null;
@@ -40,20 +39,16 @@ export interface MfaChallenge {
 
 interface SessionState {
   ready: boolean;
-  /** Null until the session is assured: while the two-step code is due, `mfaChallenge` holds the account. */
   userId: string | null;
   mfaChallenge: MfaChallenge | null;
   profile: Profile | null;
   isDemo: boolean;
-  /** Owner or admin of the active club. */
   isAdmin: boolean;
   error: string | null;
   selectedMonth: string;
   activeMonth: string;
   months: string[];
-  /** The account's active memberships, most recently joined first. */
   clubs: ClubMembership[];
-  /** The club every club screen (cycle, ranking, votes, discussion) shows; null without memberships. */
   clubId: string | null;
   clubRole: ClubRole | null;
 }
@@ -66,14 +61,12 @@ interface AppContextValue extends SessionState {
   queryClient: QueryClient;
   dataClient: DataClient;
   setSelectedMonth(month: string): void;
-  /** Switches the active club (remembered per account). Club caches are discarded like a new session. */
   selectClub(clubId: string): Promise<void>;
   signIn(email: string, password: string): Promise<void>;
   signUp(name: string, email: string, password: string): Promise<void>;
   signOut(): Promise<void>;
   enterDemo(): Promise<void>;
   refresh(options?: { selectedMonth?: string }): Promise<void>;
-  /** Re-reads the stored session (after the two-step code): an assured one loads the account. */
   recheckSession(): void;
 }
 
@@ -118,8 +111,6 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
       },
     },
   }));
-  // One data client per club (and one without a club, also used by the demo). Each reads and
-  // writes through a Supabase client pinned to its club.
   const dataClients = useRef(new Map<string, DataClient>());
   const dataClientFor = useCallback((clubId: string | null): DataClient => {
     const key = clubId || '';
@@ -144,10 +135,6 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
   const supabase = getMobileSupabaseClient();
   stateRef.current = state;
 
-  /**
-   * Reads the account's clubs, settles the active one (requested, then remembered, then most
-   * recently joined) and loads that club's role and cycles. Accounts without clubs still load.
-   */
   const loadClubSession = useCallback(async (userId: string, requestedClubId: string | null, requestedMonth?: string) => {
     const [clubs, storedClubId] = await Promise.all([
       readClubMemberships(getMobileSupabaseClient(), userId),
@@ -208,7 +195,6 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
     let hydrateRequest = 0;
     const hydrate = async (session: Session | null) => {
       const request = ++hydrateRequest;
-      // Read before anything loads: an account with a verified factor needs aal2 (session_assured()).
       const mfaPending = session ? (await readSessionAssurance(supabase, session)) === 'mfa-required' : false;
       if (!mounted || request !== hydrateRequest) return;
       if (!shouldHydrateAuthSession(session?.user.id || null, authSnapshot(stateRef.current), mfaPending)) return;
@@ -227,7 +213,6 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
         return;
       }
       if (mfaPending) {
-        // Nothing of the account loads (clubs, push, rewards): userId stays null until the code.
         if (mounted) setState(current => ({
           ...initialState(),
           ready: true,
@@ -377,7 +362,6 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
       return;
     }
     const pushResult = await preparePushSignOut().catch(() => ({ unlinked: false, reason: 'offline' as const }));
-    // 'unassured': the session cannot unlink (MFA pending or revoked); the server refuses it too.
     if (!pushResult.unlinked && pushResult.reason !== 'stale' && pushResult.reason !== 'unassured') {
       console.warn(`Push remoto não desassociado durante logout (${pushResult.reason}).`);
     }
@@ -455,7 +439,6 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
     }
     if (stateRef.current.mfaChallenge) return;
     if ((await readSessionAssurance(supabase, data.session)) === 'mfa-required') {
-      // A factor was verified elsewhere since this session started: the code is due here too.
       const session = data.session;
       generationRef.current += 1;
       bumpSessionEpoch();
@@ -465,7 +448,6 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
     const generation = generationRef.current;
     const refreshedUserId = data.session.user.id;
     const currentClubId = stateRef.current.clubId;
-    // Memberships may have changed elsewhere (joined on the web, removed by a manager).
     const loaded = await loadClubSession(
       refreshedUserId,
       currentClubId,

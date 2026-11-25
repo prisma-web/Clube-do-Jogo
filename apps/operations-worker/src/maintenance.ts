@@ -20,7 +20,6 @@ try {
       count: result.rowCount,
     }),
   );
-  // Time-limited enforcement counters have no product/audit value after their windows.
   await db.query(
     "DELETE FROM request_limits WHERE window_start<now()-interval '1 day'",
   );

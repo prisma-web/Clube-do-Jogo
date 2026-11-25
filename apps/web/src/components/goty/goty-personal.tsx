@@ -48,14 +48,8 @@ const facts = (year: number | null, genres: string[], platforms: string[]) =>
   [year ? String(year) : null, ...genres.slice(0, 2), ...platforms.slice(0, 1)].filter(Boolean).join(" · ");
 const people = (count: number) => `${count} ${count === 1 ? "membro" : "membros"}`;
 
-/** The games shown in "Mais escolhidos" before "Ver todos". */
 const TOP_GAMES = 6;
 
-/**
- * Seu GOTY: the member's own year as a shelf (Meu GOTY first, then one slot per category), and below it the
- * club's wall: the most chosen games and each member's picks. Covers missing from a pick come from the
- * edition's nominees when it is the same game.
- */
 export function GotyPersonal({
   state,
   userId,
@@ -179,7 +173,6 @@ export function GotyPersonal({
   );
 }
 
-/** An empty slot of the shelf: a dashed 3:4 frame with the category's glyph. */
 function Slot({ slug, large }: { slug: string; large?: boolean }) {
   return (
     <span

@@ -1,5 +1,3 @@
-// Shared first-pass and selective-refinement policy. All I/O is supplied by the
-// locked worker, so retries, source cooldowns and the local-only boundary agree.
 import sharp from "sharp";
 import { discoverGallery } from "./gallery.mjs";
 import { acceptGallery, GALLERY_TARGET } from "./gallery-assets.mjs";
@@ -21,7 +19,6 @@ import {
 
 export const MEDIA_VERSION = 3;
 const supplements = {
-  // Source discovered during assisted research; no hardcoded image/video IDs.
   Q105688771: [
     "https://legends.arceus.pokemon.com/en-us/",
     "https://legends.arceus.pokemon.com/en-us/shop/",
@@ -36,7 +33,6 @@ export const orientation = (c) =>
       : Number(c.width) > Number(c.height) * 1.15
         ? "horizontal"
         : "square";
-/** Single cover encoding for every writer: inside 600×900, WebP quality 80. */
 export const COVER_ENCODING = { format: "webp", quality: 80, maxWidth: 600, maxHeight: 900 };
 export async function encodeCover(input) {
   const decoder = Buffer.isBuffer(input)
@@ -66,7 +62,6 @@ export async function encodeCover(input) {
 export function betterCover(current, next) {
   if (!(next.width > 0 && next.height > 0)) return false;
   if (!current) return true;
-  // Never replace accepted portrait art just because a new candidate exists.
   return !portrait(current) && portrait(next);
 }
 export function steamCover(item, game, appid) {
@@ -102,10 +97,6 @@ export function steamCover(item, game, appid) {
     manifestModifiedAt: item.assets.last_modified,
   };
 }
-/**
- * Key-less library capsule at its conventional path. It can lag behind the store
- * manifest (stale Early Access art), so it is only the fallback after `steamCover`.
- */
 export function steamPortraitCover(appid) {
   if (!/^\d+$/.test(String(appid))) return null;
   return {
@@ -144,7 +135,6 @@ export function rankedVideos(videos) {
 export function pageVideos(html, source) {
   return videoIds(html).map((id) => {
     const at = html.indexOf(id);
-    // Context affects ordering only; oEmbed title + edition still decide acceptance.
     const context = normalize(
       clean(html.slice(Math.max(0, at - 180), at + 180)),
     );
@@ -174,10 +164,7 @@ export function needsRefinement(game, now = Date.now()) {
   if (game.trailer_url && portrait(game.provenance.cover) && galleryComplete) return false;
   const last = game.provenance.mediaRefinement;
   if (!last || last.version < MEDIA_VERSION) return true;
-  // A local resource pause is not a failed source. Resume the interrupted game;
-  // network requests still honor the worker's persisted per-host cooldowns.
   if (last.issues?.includes("Stopped")) return true;
-  // Missing assets are not a reason to hammer the same sources on every run.
   return last.issues?.length > 0 && Date.parse(last.at) + 86400000 <= now;
 }
 export function trailerScore(data, game, candidate = {}) {
@@ -192,15 +179,12 @@ export function trailerScore(data, game, candidate = {}) {
     reviewed: Boolean(candidate?.reviewed),
   });
   if (score) return score;
-  // A reviewed pick on the publisher's own channel may not say "trailer" at all.
   if (candidate?.reviewed && mentionsGame(data.title, names)) {
     const channel = normalize(data.author_name);
     const owners = [...(game.developers || []), ...(game.publishers || []), names[0].split(/[\s:]/)[0]]
       .map(normalize).filter((owner) => owner.length >= 4);
     if (/\bofficial\b/.test(channel) || owners.some((owner) => channel.includes(owner))) return 40;
   }
-  // Narrow fallback: verified game page + known official Pokémon channel.
-  // Allows its Arceus evolution presentation, not arbitrary title matches.
   if (
     candidate?.official &&
     /^(?:the official pokemon youtube channel|pokemon official youtube channel|pokemon)$/.test(
@@ -255,7 +239,6 @@ export async function improveMedia(game, entity, io) {
         throw Error(`Media too small: ${m.width}x${m.height}`);
       const candidate = { ...c, width: m.width, height: m.height, orientation: orientation(m) };
       report.candidates.push(candidate);
-      // A horizontal fallback stays in the legacy first pass. Refinement only upgrades.
       if (
         !portrait(candidate) ||
         !betterCover(game.image_url ? game.provenance.cover : null, candidate)
@@ -277,9 +260,6 @@ export async function improveMedia(game, entity, io) {
   const appids = [...new Set(values(entity, "P1733"))];
   if (wantCover && appids.length === 1 && /^\d+$/.test(appids[0])) {
     const id = appids[0];
-    // The store manifest names the current, name-checked capsule. The conventional
-    // path is the fallback when the manifest is unavailable or lists no capsule.
-    // false: the store names another game for this appid; never fall back then.
     let identity = null;
     await attempt(async () => {
       const url =
@@ -396,8 +376,6 @@ export async function improveMedia(game, entity, io) {
   }
   if (!game.trailer_url) {
     const accepted = [];
-    // Official pages often list short feature clips before the actual trailer.
-    // Six bounded metadata probes avoid dropping the latter after three rejects.
     for (const candidate of videoProbeCandidates(videos))
       await attempt(async () => {
         const url = `https://www.youtube.com/watch?v=${candidate.id}`;

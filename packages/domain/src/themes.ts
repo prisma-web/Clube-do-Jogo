@@ -5,7 +5,6 @@ interface ThemeDefinitionShape {
   readonly id: string;
   readonly name: string;
   readonly colors: readonly [string, string, string];
-  /** Cor de fundo agrupado do tema (`--bg`): boot sem flash e `theme-color` da barra do sistema. */
   readonly background: string;
   readonly scheme: ThemeScheme;
   readonly availability: ThemeAvailability;
@@ -26,7 +25,6 @@ export type ThemeId = ThemeDefinition["id"];
 export const DEFAULT_THEME: ThemeId = "original";
 export const THEME_STORAGE_KEY = "clube-do-jogo:theme";
 
-/** Theme ids used before the brand-neutral rename; still found in old storage and rows. */
 export const legacyThemeAliases: Readonly<Record<string, ThemeId>> = {
   zelda: "deluxe",
   nier: "retro-tech",

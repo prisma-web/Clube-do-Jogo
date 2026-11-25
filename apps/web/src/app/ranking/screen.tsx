@@ -63,11 +63,6 @@ function AnimatedPoints({ value }: { value: number }) {
   );
 }
 
-/**
- * "Não" / "Neutro" / "Jogaria" de um jogo: cada botão mostra quantas pessoas escolheram e fica
- * marcado (tom + peso + `aria-pressed`) quando é a minha escolha. Tocar de novo desfaz. "Neutro"
- * vale zero pontos; marcado, fica no cinza do sistema (`tone-neutral`), como as outras no seu tom.
- */
 function PreferenceButtons({
   value,
   counts,
@@ -79,7 +74,6 @@ function PreferenceButtons({
   value: VoteChoice | null;
   counts?: Record<VoteChoice, number>;
   disabled?: boolean;
-  /** The member has no "Jogaria" vote left (they can still pick "Não"). */
   wouldPlayBlocked?: boolean;
   onChange: (choice: VoteChoice) => void;
   className?: string;
@@ -117,7 +111,6 @@ function PreferenceButtons({
   );
 }
 
-/** Colocação: os três primeiros ganham uma medalha discreta; o número é sempre o sinal principal. */
 function Placement({ value }: { value: number }) {
   return (
     <span
@@ -165,9 +158,7 @@ function RankingRow({
   customClubId,
 }: {
   item: RankingItem;
-  /** The club, when this is one of its custom games (the ranking rows carry no custom marker). */
   customClubId?: string | null;
-  /** Colocação no ranking; `null` na visão por data. */
   placement: number | null;
   historical: boolean;
   wouldPlayBlocked: boolean;
@@ -299,8 +290,6 @@ export function RankingScreen() {
     cycles,
     voteLimit,
   } = useApp();
-  // The voting page is the open vote (for the cycle after the active one), whatever cycle was looked at
-  // last; only a club with no open cycle shows the last result.
   const selectedMonth = activeCycle?.month ?? chosenMonth;
   const isHistorical = activeCycle ? false : chosenIsHistorical;
   const voteMonth = shiftMonth(selectedMonth, 1);
@@ -316,10 +305,8 @@ export function RankingScreen() {
   const [searching, setSearching] = useState(false);
   const [results, setResults] = useState<Game[]>([]);
   const [searchError, setSearchError] = useState("");
-  // The query of the last finished search (offers a custom game when nothing matched it).
   const [searchedQuery, setSearchedQuery] = useState("");
   const [customSheetOpen, setCustomSheetOpen] = useState(false);
-  // This club's custom games, to mark them in the ranking.
   const [customIds, setCustomIds] = useState<ReadonlySet<string>>(() => new Set());
   const [reasonTarget, setReasonTarget] = useState<{
     item?: RankingItem;
@@ -358,7 +345,6 @@ export function RankingScreen() {
         clubId,
       ),
     Boolean(user) && !noCycleYet,
-    // Trocar de ciclo mantém a lista anterior (esmaecida e sem toque) até a nova chegar: nada de skeleton.
     { revision: clubRevision, keepPrevious: true },
   );
   const ranking = useMemo(() => rankingQuery.data || [], [rankingQuery.data]);
@@ -456,7 +442,6 @@ export function RankingScreen() {
     if (isHistorical) return;
     const previous = ranking;
     const previousRow = ranking.find((row) => row.game.id === item.game.id);
-    // Functional, per-game updates: a concurrent change to another game is never undone.
     const applyChange = (current: RankingItem[] | undefined) =>
       (current || [])
         .map((row) =>
@@ -475,7 +460,6 @@ export function RankingScreen() {
       );
     };
     const next = applyChange(ranking);
-    // Tirar o voto pode tirar o jogo da lista: o toast devolve o voto anterior.
     const offerUndo = () => {
       if (choice || !previousRow?.myChoice) return;
       const restored = previousRow.myChoice;
@@ -538,8 +522,6 @@ export function RankingScreen() {
     if (saved) {
       offerUndo();
       notifyRankingLeader(leaderOf(previous), leaderOf(next));
-      // Only a new vote can add a game to the pool. A changed vote keeps its
-      // created_at, so the route would still see this user as the first voter.
       if (choice && !item.myChoice) notifyVotingThreshold(item.game.id);
     }
   }
@@ -561,7 +543,6 @@ export function RankingScreen() {
       return;
     }
     try {
-      // The club's own custom games come first; a failure there never hides the catalog.
       const [custom, catalog] = await Promise.all([
         clubId ? searchCustomGames(supabase, searchQuery, [clubId]).catch(() => []) : Promise.resolve([]),
         readJsonResponse<Game[]>(
@@ -705,14 +686,11 @@ export function RankingScreen() {
 
   const loading = !noCycleYet && rankingQuery.data === undefined && rankingQuery.status === "loading";
   const stale = rankingQuery.isPlaceholder;
-  // A animação da lista é para a reordenação por voto. Enquanto outro ciclo carrega ela fica desligada, para a
-  // lista nova entrar de uma vez (sem as linhas antigas saindo e as novas surgindo do nada).
   useEffect(() => {
     if (stale) {
       enableListAnimation(false);
       return;
     }
-    // Religa só depois que a lista nova já está no DOM (o observador da animação roda após este efeito).
     const timer = window.setTimeout(() => enableListAnimation(true), 300);
     return () => window.clearTimeout(timer);
   }, [enableListAnimation, stale]);
@@ -749,7 +727,6 @@ export function RankingScreen() {
       )}
 
       {!isHistorical && voteLimit !== null && !noCycleYet && (
-        // Duas linhas de altura fixa: nada pula quando os votos chegam nem quando o limite é atingido.
         <div role="status" className={cn("min-h-[2.375rem]", (!rankingQuery.data || stale) && "invisible")}>
           <p className="flex items-center gap-2.5 text-subhead text-label">
             <span aria-hidden className="flex gap-1">
@@ -849,7 +826,6 @@ export function RankingScreen() {
                         {section.label}
                       </h2>
                     )}
-                    {/* A chave por ciclo troca a lista de uma vez; a animação fica só para a reordenação por voto. */}
                     <div key={selectedMonth} className="card overflow-hidden">
                       <ul
                         ref={section.key === "ranking" ? rankingParent : undefined}

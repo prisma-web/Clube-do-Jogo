@@ -44,7 +44,6 @@ import { HoldListLayer } from "./ui/hold-list";
 import { HoldWheelLayer } from "./ui/hold-wheel";
 import { useTabMenuSpecs, useTabMenus, useTabRetap } from "./tab-menus";
 
-// The Registrar / Lista sheets a game's quick menu opens: loaded after the shell, they are only needed after a hold.
 const GameSheetsLayer = dynamic(() => import("./game/game-wheel").then((module) => module.GameSheetsLayer), { ssr: false });
 
 function sectionLinks(club: Club | null) {
@@ -59,7 +58,6 @@ function sectionLinks(club: Club | null) {
       id: "explorar" as const,
       label: "Explorar",
       icon: Compass,
-      // Explorar is personal: it never depends on the club picked in the Clube tab.
       href: "/jogos",
     },
     { id: "diario" as const, label: "Diário", icon: BookOpen, href: "/diario" },
@@ -68,8 +66,6 @@ function sectionLinks(club: Club | null) {
   ];
 }
 
-// Mantém o modo de contemplação implementado, mas fora da interface até que
-// decidamos reativá-lo em um build futuro.
 const SHOW_COSMIC_BACKGROUND_VIEW =
   process.env.NEXT_PUBLIC_SHOW_COSMIC_BACKGROUND_VIEW === "true";
 
@@ -177,7 +173,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     cycles,
     theme,
   } = useApp();
-  // The club screens show the open cycle (no month selector): warm the same cache entries.
   const selectedMonth = activeCycle?.month ?? chosenMonth;
   const isHistorical = activeCycle ? false : chosenIsHistorical;
   const [backgroundOnly, setBackgroundOnly] = useState(false);
@@ -186,15 +181,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const badges = useNotificationBadges(accountId);
   const section = sectionOf(pathname);
   const links = useMemo(() => sectionLinks(lastClub), [lastClub]);
-  // Each section's shortcuts: held on a phone tab, right-clicked (or the menu key) on a sidebar item.
   const menuSpecs = useTabMenuSpecs({ clubs, current: club || lastClub, userId: user?.id ?? null, unread: badges.total });
   const tabMenus = useTabMenus(menuSpecs, "ArrowUp");
   const sideMenus = useTabMenus(menuSpecs, "menu");
   const retap = useTabRetap();
   useModalCloseFallback();
 
-  // Entries reached inside the app can go back in it; the entry the app was opened on (a shared
-  // link, a fresh tab) cannot, so its "‹ Voltar" falls back to the parent route instead of leaving.
   useEffect(() => {
     if (isLandingEntry() || window.history.state?.__clubeHasAppBack) return;
     window.history.replaceState({ ...window.history.state, __clubeHasAppBack: true }, "");
@@ -217,8 +209,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, [backgroundOnly]);
 
 
-  // Warm the club page and its voting page, the two club screens a member opens most. The personal library is not prefetched:
-  // it can be large and many members never open it from a club screen.
   const hasCycles = cycles.length > 0;
   useEffect(() => {
     if (!user || !clubId || authLoading) return;
@@ -290,10 +280,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     pathname.startsWith("/legal/")
   )
     return <>{children}</>;
-  // Só a abertura do app (sessão ainda desconhecida) ou a falta de sessão trocam o shell pela tela de entrada.
-  // Enquanto o estado de um clube carrega (ex.: ir de Perfil para a aba Clube), o shell continua montado e só o
-  // conteúdo espera: trocar tudo pela tela de abertura fazia a tela inteira piscar a cada troca de aba.
-  // Profiles, lists and the catalog are readable without an account (docs/public-profiles.md).
   if (sessionKnown && !user && isPublicBrowsePath(pathname)) return <PublicChrome>{children}</PublicChrome>;
   if (!sessionKnown || !user) return <AuthScreen loading={!sessionKnown} />;
 
@@ -344,7 +330,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         ))}
       </div>
 
-      {/* Desktop: sidebar flutuante de vidro. */}
       <aside className="shell-sidebar glass fixed bottom-3 left-3 top-3 z-50 hidden w-[var(--sidebar-w)] flex-col overflow-hidden rounded-[calc(var(--r-control)+12px)] min-[900px]:flex">
         <NextLink
           href={lastClub ? clubHomeHref(lastClub.slug) : "/clubes"}
@@ -469,7 +454,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </aside>
 
-      {/* Celular: barra superior. Na aba Clube o título é um title menu que abre os clubes. */}
       <header className="shell-topbar sticky top-0 z-40 pt-[env(safe-area-inset-top)] min-[900px]:hidden">
         <div className="flex h-14 items-center gap-2 px-4">
           <div className="min-w-0 flex-1">
@@ -506,7 +490,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </button>
       )}
 
-      {/* Celular: tab bar flutuante de vidro. Só o indicador se move na troca de aba. */}
       <div className="shell-tabbar-fade pointer-events-none fixed inset-x-0 bottom-0 z-40 h-[calc(var(--tabbar-h)+env(safe-area-inset-bottom)+2.5rem)] min-[900px]:hidden" aria-hidden />
       <nav
         aria-label="Navegação principal"
@@ -521,7 +504,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {links.map((item) => {
             const active = section === item.id;
             const Icon = item.icon;
-            // Hold: the section's shortcuts as a list (components/tab-menus.tsx).
             const menu = tabMenus[item.id];
             return (
               <NextLink

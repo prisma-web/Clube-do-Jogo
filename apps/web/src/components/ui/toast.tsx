@@ -5,14 +5,10 @@ import { cn } from "@/lib/utils";
 
 export interface ToastOptions {
   message: string;
-  /** Ação reversível: mostra "Desfazer" e chama `undo` ao tocar. */
   undo?: () => void;
-  /** Outra ação, quando não é desfazer. */
   action?: { label: string; onAction: () => void };
-  /** ms; padrão 4 s (6 s com ação). */
   duration?: number;
   tone?: "default" | "error";
-  /** Operação em andamento ("Salvando…"): mostra o indicador e fica até `dismiss(id)` (ou 60 s). */
   busy?: boolean;
 }
 
@@ -22,24 +18,17 @@ interface ToastItem extends ToastOptions {
 }
 
 const ToastContext = createContext<{
-  /** Mostra o toast e devolve o id dele. */
   show: (options: ToastOptions) => number;
-  /** Fecha o toast atual; com `id`, só se ele ainda for o que está na tela. */
   dismiss: (id?: number) => void;
 }>({
   show: () => 0,
   dismiss: () => {},
 });
 
-/** `const toast = useToast(); toast.show({ message: "Jogo removido", undo: () => restore() })` */
 export function useToast() {
   return useContext(ToastContext);
 }
 
-/**
- * Toast em cápsula de vidro acima da tab bar. Um por vez (o novo substitui o anterior); surge com mola leve e
- * some mais rápido. Para atualizações otimistas: o toast "Desfazer" reverte sem recarregar a lista.
- */
 export function ToastProvider({ children }: { children: React.ReactNode }) {
   const [item, setItem] = useState<ToastItem | null>(null);
   const seq = useRef(0);

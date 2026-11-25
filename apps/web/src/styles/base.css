@@ -1,12 +1,8 @@
-/* Base de elementos, utilitários de material e movimento. Tokens em tokens.css. */
-
 @layer base {
   * {
     box-sizing: border-box;
   }
   html {
-    /* 1svh que o teclado não encolhe (Android encolhe a viewport com ele): mídia do topo e vitrines medidas pela
-       tela mantêm o tamanho enquanto se digita numa sheet por cima delas. */
     --svh: calc(1svh + var(--keyboard-shrink, 0px) / 100);
     min-width: 280px;
     overflow-x: clip;
@@ -17,15 +13,12 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
-  /* Barras de rolagem clássicas (desktop) mantêm o espaço: trocar de aba entre telas curtas e longas nunca muda a
-     largura do conteúdo. Com scroll travado por um Radix, o gutter já existe: nada de margem extra. */
   html {
     scrollbar-gutter: stable;
   }
   body[data-scroll-locked] {
     margin-right: 0 !important;
   }
-  /* Um campo trazido de volta à vista pelo teclado (hooks/use-keyboard-inset.ts) não fica colado na borda. */
   :is(input, textarea, [contenteditable="true"]) {
     scroll-margin-block: 0.75rem;
   }
@@ -41,7 +34,6 @@
     letter-spacing: var(--text-body--letter-spacing);
     overscroll-behavior-x: none;
   }
-  /* Toque: tipografia ≈ iOS e alvos ≥ 44 pt. */
   @media (pointer: coarse) {
     html {
       font-size: 17px;
@@ -98,11 +90,6 @@
   }
 }
 
-/* Feedback de pressão: só no toque, e só controles compactos encolhem, pela variante `press:` com transição (Button,
-   IconButton, Chip, capas). Não há regra global de encolher: no Android o `:active` entra assim que o dedo encosta,
-   também quando o dedo vai rolar, e uma linha de lista ou um cartão largo que encolhe sem transição faz a tela
-   parecer pular a cada toque. Linhas só realçam. O realce só aparece com o dedo parado (como as células do iOS),
-   então um toque rápido nunca pisca. */
 :active {
   transition-delay: 100ms;
 }
@@ -114,7 +101,6 @@
   .font-display {
     letter-spacing: var(--display-tracking);
   }
-  /* Vidro: só para a camada de navegação/controles que flutua sobre o conteúdo. */
   .glass {
     background: var(--glass-bg);
     -webkit-backdrop-filter: var(--glass-blur);
@@ -129,7 +115,6 @@
     box-shadow: var(--glass-highlight), var(--glass-shadow-lg);
     border: 0.5px solid var(--glass-edge);
   }
-  /* Conteúdo: cartões opacos (inset grouped). */
   .card {
     background: var(--bg-2);
     box-shadow: var(--card-shadow);
@@ -153,7 +138,6 @@
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
   }
-  /* Toque: amplia a área de controles compactos para ≥ 44 pt sem mudar a aparência. */
   @media (pointer: coarse) {
     .hit:not(.absolute):not(.fixed):not(.sticky) {
       position: relative;
@@ -175,8 +159,6 @@
   }
 }
 
-/* ───── Movimento (docs/design-system.md › Movimento) ─────
-   Apresentar com molas suaves; dispensar mais rápido e sem bounce. Reduce Motion: tudo vira dissolve. */
 @keyframes ui-fade-in {
   from { opacity: 0; }
 }
@@ -267,14 +249,12 @@
 .ui-toast[data-state="closed"] {
   animation: ui-toast-out 220ms var(--spring-fast) forwards;
 }
-/* Push lateral (navegação em profundidade, só no celular). */
 @media (max-width: 899px) {
   .ui-push {
     animation: ui-push-in 420ms var(--spring-smooth);
   }
 }
 
-/* Movimento reduzido (sistema ou preferência do app em <html data-reduce-motion>): dissolve no lugar de slide/zoom. */
 @media (prefers-reduced-motion: reduce) {
   .ui-pop[data-state="open"],
   .ui-sheet[data-state="open"],
@@ -300,9 +280,6 @@
   animation: ui-fade-out 150ms ease-out forwards;
 }
 
-/* Skeleton: invisível nos primeiros 300 ms (respostas rápidas nunca o mostram; o espaço fica reservado), depois
-   surge e pulsa devagar (só opacidade). Vale para todo skeleton, inclusive os das telas antigas.
-   O mínimo de 400 ms visível é garantido por <DelayedSkeleton> / useDelayedFlag. */
 @keyframes ui-skeleton-in {
   from { opacity: 0; }
 }
@@ -313,7 +290,7 @@
   animation: ui-skeleton-in 160ms ease-out 300ms both, ui-skeleton-pulse 1.6s ease-in-out 460ms infinite;
 }
 [aria-busy="true"] .ui-skeleton {
-  animation: ui-skeleton-pulse 1.6s ease-in-out infinite; /* DelayedSkeleton já esperou. */
+  animation: ui-skeleton-pulse 1.6s ease-in-out infinite;
 }
 @media (prefers-reduced-motion: reduce) {
   .ui-skeleton { animation: ui-skeleton-in 160ms ease-out 300ms both; }

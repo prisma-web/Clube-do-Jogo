@@ -27,7 +27,6 @@ import { buildTimeline, type TimelineSegment } from "./periods";
 import { useCyclePeriods } from "./use-cycle-periods";
 import { useGameNotes } from "./use-game-notes";
 
-/** How close to the end of the page still counts as "reading the latest entries". */
 const NEAR_END = 140;
 
 function distanceToEnd() {
@@ -38,7 +37,6 @@ function scrollToEnd(behavior: ScrollBehavior = "instant") {
   window.scrollTo({ top: document.documentElement.scrollHeight, behavior });
 }
 
-/** The cover, "Anotações" and the game's title, under a back button that names the game. */
 export function NotesJournalHeader({ gameId, game, count }: { gameId: string; game?: Game | null; count?: number }) {
   const back = useAppBack(`/jogos/${gameId}`);
   return (
@@ -107,8 +105,6 @@ function Timeline({
         return (
           <li key={segment.key}>
             {segment.label ? (
-              // A straight accent bar marks the run of entries written during a club's cycle (drawn as a
-              // fill: some themes recolor every border inside the page).
               <div className="relative pl-3 sm:pl-4">
                 <span aria-hidden className="absolute inset-y-0 left-0 w-0.5 bg-accent" />
                 <p className="mb-3 flex items-center gap-1.5 text-footnote font-semibold text-accent-text">
@@ -127,11 +123,6 @@ function Timeline({
   );
 }
 
-/**
- * The personal journal of one game, on its own page: a timeline of entries (text and images) grouped by
- * day, marked where the game was a club's cycle game, with the field pinned at the bottom. Notes are
- * personal: no club is read here, except to name the cycle periods.
- */
 export function GameNotesJournal({ gameId }: { gameId: string }) {
   const { user, isDemo } = useApp();
   return <Journal key={`${user?.id}:${isDemo}:${gameId}`} gameId={gameId} />;
@@ -142,7 +133,6 @@ function Journal({ gameId }: { gameId: string }) {
   const state = useGameNotes(gameId);
   const { notes, sync } = state;
   const periods = useCyclePeriods(gameId);
-  // Same key as the game page: coming from it, the header is already there.
   const gameQuery = useStaleQuery(`game:${gameId}`, () => fetchGame(createClient(), gameId, isDemo));
   const game = gameQuery.data;
   const [column, setColumn] = useState<HTMLElement | null>(null);
@@ -160,7 +150,6 @@ function Journal({ gameId }: { gameId: string }) {
   const galleryIndex =
     Number.isInteger(requestedImage) && requestedImage >= 0 && requestedImage < images.length ? requestedImage : 0;
 
-  // ───── Scroll: the journal opens at its latest entry, next to the field ─────
   const pinned = useRef(true);
   useEffect(() => {
     const onScroll = () => {
@@ -174,18 +163,14 @@ function Journal({ gameId }: { gameId: string }) {
     if (opened.current || !notes?.length) return;
     opened.current = true;
     scrollToEnd();
-    // The router scrolls to the top of a new page after this effect; go back to the end before painting.
     requestAnimationFrame(() => {
       if (pinned.current) scrollToEnd();
     });
   }, [notes]);
-  // The field grew (more lines, an image) or the keyboard covers more of the page (iOS): someone at the end
-  // stays at the end.
   const keyboard = useKeyboardInset();
   useLayoutEffect(() => {
     if (pinned.current && opened.current) scrollToEnd();
   }, [dockHeight, keyboard]);
-  // The keyboard opened or closed (Android: the page itself got shorter or taller), or the phone turned.
   useBottomAnchor(() => pinned.current && opened.current, scrollToEnd);
 
   const { save, userId } = state;
@@ -253,9 +238,6 @@ function Journal({ gameId }: { gameId: string }) {
           )}
         </DelayedSkeleton>
       )}
-      {/* Reserves the space the pinned field covers at the end of the page. While typing the tab bar is gone
-          and the field drops onto the keyboard: the page's room for the tab bar goes too, so the latest entry
-          stays right above the field. */}
       <div
         aria-hidden
         style={{ height: (dockHeight ? dockHeight : 64) + keyboard }}

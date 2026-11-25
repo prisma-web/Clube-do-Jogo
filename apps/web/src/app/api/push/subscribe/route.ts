@@ -8,9 +8,6 @@ type PushSubscriptionPayload = {
   keys?: { p256dh?: unknown; auth?: unknown };
 };
 
-// Hosts dos serviços de push dos navegadores. O endpoint é usado depois pelo
-// client admin (service-role) para enviar notificações, então restringimos os
-// destinos permitidos para evitar SSRF cego contra a rede interna.
 const ALLOWED_PUSH_HOSTS = [
   "android.googleapis.com",
   "fcm.googleapis.com",
@@ -45,7 +42,6 @@ async function readJson(request: Request) {
 
 export async function POST(request: Request) {
   const supabase = await createClient();
-  // The proxy already verified the token and ran api_gate (session_assured, MFA, rate limit).
   const userId = await requestUserId(supabase);
   if (!userId)
     return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
@@ -65,10 +61,6 @@ export async function POST(request: Request) {
       { status: 400 },
     );
 
-  // A browser keeps one endpoint across sign-ins. When another account still owns it (it signed out
-  // without releasing it, or its session expired), RLS would refuse the upsert forever and that
-  // account would keep receiving its notices here. Holding the endpoint together with its keys
-  // proves control of this browser, so the stale row is handed over to the caller.
   const admin = createAdminClient();
   if (admin) {
     const { data: current, error: lookupError } = await admin
@@ -118,10 +110,8 @@ export async function POST(request: Request) {
   return NextResponse.json({ ok: true });
 }
 
-/** Called before sign-out: this browser stops receiving the caller's notifications. */
 export async function DELETE(request: Request) {
   const supabase = await createClient();
-  // The proxy already verified the token and ran api_gate (session_assured, MFA, rate limit).
   const userId = await requestUserId(supabase);
   if (!userId)
     return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
@@ -132,7 +122,6 @@ export async function DELETE(request: Request) {
       { error: "Assinatura inválida." },
       { status: 400 },
     );
-  // RLS limits the delete to the caller's own row.
   const { error } = await supabase
     .from("push_subscriptions")
     .delete()

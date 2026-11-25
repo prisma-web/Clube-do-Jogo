@@ -1,4 +1,3 @@
-// Identity-only, bounded network pass. Never downloads media or mutates the catalog.
 import { readFile, writeFile, rename } from "node:fs/promises";
 import { resolve } from "node:path";
 import { selection } from "./platform-selection.mjs";
@@ -73,7 +72,6 @@ for (let i = 0; i < pending.length; i += 40) {
     const entity = entities[candidate.qid];
     const platforms = (entity?.claims?.P400 || []).map((c) => c.mainsnak?.datavalue?.value?.id).filter(Boolean);
     const instanceOf = (entity?.claims?.P31 || []).map((c) => c.mainsnak?.datavalue?.value?.id).filter(Boolean);
-    // Platform-bearing game/edition entities accepted; no franchise/series/disambiguation identity guessing.
     const valid = !candidate.disambiguation && entity?.id === candidate.qid && admissibleIdentity({ platforms, instanceOf });
     data.entries.push({ ...candidate, verified: valid, ...(valid ? { title: entity.labels?.en?.value || candidate.article,
       platforms, instanceOf } : { reason: candidate.disambiguation ? "disambiguation" : !candidate.qid ? "missing_article_identity" : "unsupported_game_identity", platforms, instanceOf }), checkedAt: new Date().toISOString() });

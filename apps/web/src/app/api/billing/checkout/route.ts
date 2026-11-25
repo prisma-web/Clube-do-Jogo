@@ -5,7 +5,6 @@ import { getServerSiteUrl } from "@/lib/site-url";
 import { uuidPattern } from "@clube/catalog-contracts";
 export async function POST(request: Request) {
   const db = await createClient();
-  // The proxy already verified the token and ran api_gate (session_assured, MFA, rate limit).
   const userId = await requestUserId(db);
   if (!userId)
     return Response.json({ error: "Não autorizado." }, { status: 401 });

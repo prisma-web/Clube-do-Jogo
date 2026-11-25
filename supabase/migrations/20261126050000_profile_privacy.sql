@@ -1,15 +1,3 @@
--- Profile and role privacy (security audit: "Every authenticated user can enumerate every
--- profile on the platform").
---
--- profiles: readable by the account itself, by global admins, and by anyone who is an active
--- member of a non-archived club in which the profile's owner has a membership of any status.
--- "Any status" keeps authors who left or were removed visible in comment threads, ranking
--- snapshots and cycle history of that club. Invite previews read the inviter's name through
--- the service role (api/invites/[token]) and are unaffected. A non-co-member opening
--- /perfil/<id> now gets "not found", matching the library privacy model.
---
--- user_roles: readable by the account itself and by global admins only.
--- The policies only narrow visibility; no data changes.
 BEGIN;
 
 CREATE OR REPLACE FUNCTION public.visible_profile_ids() RETURNS uuid[]
@@ -41,7 +29,6 @@ CREATE POLICY user_roles_read_own ON public.user_roles FOR SELECT TO authenticat
   user_id = (SELECT auth.uid()) OR (SELECT public.is_admin())
 );
 
--- A hand-applied broad SELECT policy would silently keep profiles enumerable; report it.
 DO $$
 DECLARE extra text;
 BEGIN

@@ -2,10 +2,6 @@ import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
-// apps/web/public/sw.js: page navigations go to the network first (a cached page would keep
-// running the previous deploy's code) and, offline, fall back to the offline page. Personalized
-// pages are never cached.
-
 type Listener = (event: { request: Request; respondWith(response: Promise<Response>): void; waitUntil(promise: Promise<unknown>): void }) => void;
 
 function loadServiceWorker(network: () => Promise<Response>) {

@@ -1,5 +1,3 @@
-// Lightweight visual smoke test. Reuses installed Chrome; downloads no browser.
-// node scripts/catalog-source-pilot.test.mjs /absolute/pilot-directory
 import assert from "node:assert/strict";
 import { readFile, mkdtemp, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -70,7 +68,6 @@ try {
   assert.equal(await page.locator(".empty").isVisible(), true);
   await page.locator("#search").fill("");
   assert.equal(await page.locator("article:visible").count(), 10);
-  // Test embedded player creation on an intercepted HTTPS origin, no local server.
   const html = await readFile(join(directory, "index.html"), "utf8");
   await page.route("https://catalog-pilot.test/", (route) =>
     route.fulfill({ contentType: "text/html", body: html }),
@@ -83,7 +80,6 @@ try {
     await frame.getAttribute("src"),
     /youtube-nocookie.com\/embed\/FqBj2IGg6Uw/,
   );
-  // This observation is diagnostic only; oEmbed and DOM insertion aren't playback.
   await page.waitForTimeout(2500);
   const child = page.frames().find((f) => f.url().includes("youtube-nocookie"));
   let playbackObservation = "Player frame unavailable";

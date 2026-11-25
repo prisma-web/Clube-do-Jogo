@@ -238,7 +238,6 @@ export function demoRanking(): RankingItem[] {
       const wouldPlay = voters.filter(
         (person) => !wouldNotPlay.some((other) => other.id === person.id),
       );
-      // A few games also have a "Neutro": answered, worth zero points.
       const neutral =
         index % 4 === 2
           ? demoProfiles

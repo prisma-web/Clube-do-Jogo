@@ -25,7 +25,6 @@ import { radii, spacing, themedStyles, typography, useThemeColors } from '@/them
 
 type Tab = 'notificacoes' | 'amigos';
 
-/** Notifications (club and mentions) and what the people you follow logged (docs/product-direction.md › 2). */
 export default function ActivityScreen() {
   const styles = useStyles();
   const { isDemo } = useApp();

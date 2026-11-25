@@ -1,4 +1,3 @@
-// One network request at a time; lightweight identity/popularity signals only, never media or LLM.
 import { readFile, writeFile, mkdir, rename, stat } from "node:fs/promises";
 import { resolve } from "node:path";
 import { createHash } from "node:crypto";
@@ -191,7 +190,6 @@ async function save(phase) {
   return result;
 }
 
-// Partitioned queries avoid a global ORDER BY over the entire game graph.
 for (const [minimum, maximum] of [
   [36, 10000],
   [20, 35],
@@ -215,7 +213,6 @@ for (const [minimum, maximum] of [
   if (records.size >= 11000) break;
 }
 
-// Include prominent recent and announced games even if outside the durable initial slice.
 const now = new Date();
 const start = new Date(now.getTime() - 365 * 86400000)
   .toISOString()
@@ -233,7 +230,6 @@ try {
 }
 await save("identities-complete");
 
-// Sample current attention for the strongest 1,500 durable candidates plus tested/recent games.
 const ranked = rankGames(
   [...records.values()],
   existing,

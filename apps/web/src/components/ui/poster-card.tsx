@@ -7,23 +7,9 @@ import { holdTriggerClass } from "./hold-press";
 import { Poster } from "./poster";
 import { Skeleton } from "./skeleton";
 
-/**
- * A grid cover is small: a softer corner than a card's (the cover apps use 2–8 px), still following the theme
- * (square themes stay square).
- */
 const coverRadius = "rounded-[clamp(0px,calc(var(--r-card)-8px),8px)]";
-/** A framed card (cover and caption in one surface): a little rounder than a bare cover, still the theme's. */
 const frameRadius = "rounded-[clamp(0px,calc(var(--r-card)-6px),12px)]";
 
-/**
- * Cartão de jogo "pôster primeiro" (estilo Letterboxd): a capa domina, o título fica embaixo (uma ou duas linhas)
- * e os metadados numa linha em rótulo secundário. Nada de barra de título, rodapé ou borda.
- *
- * - `overlay`: um controle que flutua no canto da capa (ex.: o menu de status das prateleiras).
- * - `badge`: uma marca sem toque no canto da capa (ex.: o status da pessoa no Explorar).
- * - `trailing`: no fim da linha de apoio (ex.: o "…" que abre a Roda do jogo).
- * - `linkProps`: props extras do link da capa (ex.: os gatilhos do menu rápido: segurar, botão direito, tecla de menu).
- */
 export type PosterSurface = "none" | "card";
 
 export function PosterCard({
@@ -42,15 +28,11 @@ export function PosterCard({
   href: string;
   title: string;
   src?: string | null;
-  /** Linha de apoio (ano, nota, quem jogou). Sempre reserva a altura de uma linha. */
   meta?: React.ReactNode;
   overlay?: React.ReactNode;
   badge?: React.ReactNode;
   trailing?: React.ReactNode;
-  /** Duas linhas reservadas para o título (grades em que o nome é o que identifica o jogo). */
   titleLines?: 1 | 2;
-  /** `none`: capa e legenda soltas no fundo (prateleiras, perfil). `card`: o cartão do tema (`.card`) envolve capa e
-   * legenda numa peça só, com a altura igual em toda a grade (Explorar). */
   surface?: PosterSurface;
   linkProps?: Omit<ComponentProps<typeof Link>, "href" | "className" | "children">;
   className?: string;
@@ -89,7 +71,6 @@ export function PosterCard({
                 : [
                     coverRadius,
                     "transition-[transform,box-shadow] duration-200 press:scale-[0.97]",
-                    // Mouse: the cover rises a little and gets the floating shadow; touch keeps the press.
                     "[@media(hover:hover)]:group-hover:shadow-[var(--glass-shadow)] [@media(hover:hover)]:motion-safe:group-hover:-translate-y-0.5",
                   ],
             )}
@@ -114,7 +95,6 @@ export function PosterCard({
   );
 }
 
-/** Mesma geometria do `PosterCard`, para a grade não saltar quando os jogos chegam. */
 export function PosterGridSkeleton({
   count = 12,
   titleLines = 1,

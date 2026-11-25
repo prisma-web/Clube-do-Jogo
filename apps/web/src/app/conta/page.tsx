@@ -47,12 +47,9 @@ function useReduceMotion() {
   return [enabled, set] as const;
 }
 
-/** Ajustes da conta: aparência, notificações, preferências, privacidade, dados e sessão. Cada controle salva na hora. */
 export default function AccountSettings() {
   const { user, isDemo, signOut, productUpdate } = useApp();
   const toast = useToast();
-  // What the server holds. Until it is known the controls stay disabled, so a slow or failed load
-  // cannot save the defaults over the member's real choices.
   const [saved, setSaved] = useState<Preferences | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -89,7 +86,6 @@ export default function AccountSettings() {
   const preferences = saved || DEFAULT_PREFERENCES;
   const locked = !saved || isDemo;
 
-  /** Salva um campo na hora (só ele, para nunca sobrescrever outra preferência) e desfaz se o servidor recusar. */
   async function update(change: Partial<Preferences>, message?: string) {
     if (!user || !saved) return;
     const previous = saved;
@@ -226,7 +222,6 @@ export default function AccountSettings() {
         <ListRow
           leading={<LogOut className="size-5" />}
           title="Sair da conta"
-          // Release this browser's push subscription while the session can still delete it.
           onClick={() => void releaseBrowserPush().then(signOut)}
         />
       </ListSection>

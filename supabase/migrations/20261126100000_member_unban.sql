@@ -1,15 +1,3 @@
--- manage_club_member: new 'unban' action.
---
--- A ban (status 'banned') could not be undone: manage_club_member only acted on active
--- memberships and accept_club_invite refuses banned people. 'unban' lifts the ban by moving
--- the membership to 'removed', the same state as "Remover": the person is not put back in the
--- club without their consent nor past the plan's member limit, and can rejoin with a new
--- invite (accept_club_invite reactivates 'removed' memberships as role 'member').
---
--- Who may unban mirrors who may ban: owner and admins, but an admin only for people who were
--- plain members (an admin banned by the owner can only be unbanned by the owner). The action is
--- audited as 'member.unban' like every other action. Every other action keeps its exact
--- previous semantics (the branch below is the body of 20261124020000/20261124030000 unchanged).
 BEGIN;
 
 CREATE OR REPLACE FUNCTION public.manage_club_member(target_club uuid, target_user uuid, action text)

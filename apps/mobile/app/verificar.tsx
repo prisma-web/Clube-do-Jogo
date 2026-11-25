@@ -16,10 +16,6 @@ type Factors =
   | { status: 'error'; message: string }
   | { status: 'ready'; factors: TotpFactorSummary[] };
 
-/**
- * Two-step challenge: the account has a verified authenticator and this session signed in with the
- * password only (aal1). Nothing of the account loads until the code is accepted (aal2).
- */
 export default function VerifyScreen() {
   const colors = useThemeColors();
   const styles = useStyles();
@@ -57,7 +53,6 @@ export default function VerifyScreen() {
     };
   }, [accountId, reload]);
 
-  // Counts down a rate-limit pause.
   useEffect(() => {
     if (cooldownUntil <= Date.now()) return undefined;
     const timer = setInterval(() => {
@@ -68,7 +63,6 @@ export default function VerifyScreen() {
     return () => clearInterval(timer);
   }, [cooldownUntil]);
 
-  /** Autofill and the sixth digit submit by themselves, but never resend a refused code; the button can. */
   const submit = useCallback(async (value: string, manual: boolean) => {
     const client = getMobileSupabaseClient();
     const current = Date.now();
@@ -79,7 +73,6 @@ export default function VerifyScreen() {
     try {
       await verifyTotpChallenge(client, factorId, value);
       setVerified(true);
-      // The session is aal2 now; the app loads the account and continues where it was going.
       recheckSession();
     } catch (value_) {
       const failure = totpFailure(value_, value, Date.now(), 'Não foi possível confirmar o código. Tente novamente.');

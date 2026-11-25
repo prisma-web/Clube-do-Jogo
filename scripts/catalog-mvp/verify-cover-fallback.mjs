@@ -1,4 +1,3 @@
-// One browser, local read-only fixture. No catalog/social writes or external media.
 import assert from "node:assert/strict";
 import { readFile, mkdir, statfs } from "node:fs/promises";
 import { chromium } from "playwright";
@@ -41,7 +40,6 @@ try {
     assert.equal(response.status(), 200, "expanded priority index remains readable by the real API");
     const body = await response.json();
     if (body.state === "published") {
-      // The active collector may finish a game between the initial snapshot and this request.
       const live = JSON.parse(await readFile(`${directory}/catalog.json`, "utf8"));
       assert.equal(live.games.find(game => game.id === pending.id)?.readiness, "ready");
     } else {
@@ -78,7 +76,6 @@ try {
     await page.screenshot({ path: `${output}/cover-fallback-${name}.png` });
     console.log(JSON.stringify({ sample: name, title: game.title, box, foreground }));
   }
-  // Error/absence behavior is simulated only in the browser, never saved to the catalog.
   await page.route(`${base}/api/games/${portrait.id}`, async route => {
     const response = await route.fetch();
     await route.fulfill({ response, json: { ...await response.json(), image_url: "/missing-cover-test.webp" } });
@@ -92,7 +89,6 @@ try {
   assert.deepEqual(errors, []);
   console.log(JSON.stringify({ ok: true, trailerPreserved: trailer.title, externalPlaybackTested: false }));
 } catch (error) {
-  // Playwright request diagnostics can contain local session cookies; never print that trace.
   console.error(`${error.name}: ${error.message.split("\n")[0]}`);
   process.exitCode = 1;
 } finally {

@@ -1,25 +1,5 @@
 "use client";
 
-/**
- * Lista de atalhos (hold list): the hold menu for anywhere on the screen. Hold a tab (or a cover) and a short
- * glass list opens beside the finger; slide up or down and let go on an option. Only the vertical position counts:
- * the row level with the finger is lit (generous: a finger a little above or below the list lights the nearest
- * end row), so it works the same at a screen edge, where a wheel has no room to slide. A shortcut, never the only
- * way: the element's tap still does what it always did.
- *
- * - **Hold, slide, release** (touch): opens above the finger (above the tab bar for a tab), centred on it; only
- *   when that would overflow does it move (sideways to stay inside, below when there is no room above); nothing is lit until the finger slides; release on a row picks it, release well
- *   away from the list cancels. A hold released without sliding leaves the list open as a menu (tap a row; tap
- *   outside to cancel). The press rules (scrolling never opens it) are `useHoldPress` (ui/hold-press.ts).
- * - **Right-click, the menu key / Shift+F10, a "…" button**: opens as a menu centred above the click or the
- *   element, the same way. Keys: ↑ ↓ Home End, Enter, 1–9, ← / Backspace (back a step), Esc.
- * - **Short by design**: at most `MAX_ROWS` rows show (the finger never travels far); more rows scroll, and while
- *   dragging, holding the finger at the list's top or bottom edge scrolls it.
- * - **Steps**: a pick's `next(menu)` swaps the rows in place (the list keeps its spot) and adds a "Voltar" row on
- *   top, e.g. Status → the six statuses.
- * Back / Esc closes it (`useBackDismiss`); Reduce Motion: a plain fade. One list at a time, in a tiny module store;
- * `<HoldListLayer />` (mounted once, by the shell) draws it.
- */
 import { AnimatePresence, motion, useIsPresent, type Variants } from "motion/react";
 import { useEffect, useRef, useState, useSyncExternalStore, type PointerEvent } from "react";
 import { createPortal } from "react-dom";
@@ -29,32 +9,22 @@ import { motionTokens, prefersReducedMotion } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { restoreFocus, swallowNextClick, useHoldPress, vibrate, type HoldPressOptions, type QuickItem, type QuickMenu } from "./hold-press";
 
-// ───────────────────────── geometry ─────────────────────────
-
-/** Row height: a finger-sized target (44 pt). */
 const ROW = 44;
-/** At most this many rows show at once: the finger never has to travel far. */
 const MAX_ROWS = 6;
 const TITLE = 30;
 const PAD = 6;
 const WIDTH = 256;
 const MARGIN = 8;
-/** Between the press (finger, click, tab, button) and the list. */
 const GAP = 10;
-/** A finger this far above or below the list still lights its nearest end row; further away = none. */
 const SLOP_Y = 36;
-/** Dragging inside this band at the rows' top or bottom edge scrolls a long list. */
 const EDGE = 30;
 const BACK = "__back";
 
 interface ListRequest {
-  /** The steps: the last one shows. */
   stack: QuickMenu[];
   mode: "drag" | "tap";
-  /** What it opens from (viewport px; a point is a zero-size box): the list is centred on it, above it. */
   anchor: { left: number; top: number; right: number; bottom: number };
   returnFocus?: HTMLElement | null;
-  /** Opened from the keyboard: the first row is lit. */
   keyboard?: boolean;
 }
 
@@ -65,7 +35,6 @@ interface ListState {
   picked: boolean;
 }
 
-/** The rows of the current step (with "Voltar" on top after the first). */
 function rowsOf(req: ListRequest): QuickItem[] {
   const menu = req.stack[req.stack.length - 1];
   if (req.stack.length < 2) return menu.items;
@@ -76,11 +45,6 @@ function heightOf(rows: number) {
   return TITLE + Math.min(rows, MAX_ROWS) * ROW + 2 * PAD + (rows > MAX_ROWS ? ROW / 2 : 0);
 }
 
-/**
- * Where the list goes: centred on the press (the finger, the click, the tab or button), opening upward. Only when
- * that would leave the screen does it move: sideways just enough to stay inside, below the press when there is
- * no room above.
- */
 function boxOf(req: ListRequest, rows: number) {
   const vw = window.innerWidth;
   const vh = window.innerHeight;
@@ -92,8 +56,6 @@ function boxOf(req: ListRequest, rows: number) {
   const top = fitsAbove ? anchor.top - GAP - height : Math.max(MARGIN, Math.min(vh - MARGIN - height, anchor.bottom + GAP));
   return { left, top, width, height, origin: fitsAbove ? "bottom" : "top" };
 }
-
-// ───────────────────────── store ─────────────────────────
 
 let state: ListState = { req: null, seq: 0, hl: null, picked: false };
 const listeners = new Set<() => void>();
@@ -107,9 +69,7 @@ const subscribe = (callback: () => void) => {
 };
 const getState = () => state;
 let committing = 0;
-/** The drawn rows (for the finger's row and the edge scroll). */
 let rowsEl: HTMLElement | null = null;
-/** Where the finger is while dragging. */
 let finger: { y: number; slid: boolean } | null = null;
 
 function close(picked: boolean) {
@@ -122,7 +82,6 @@ function close(picked: boolean) {
   restoreFocus(req.returnFocus, ".hold-list");
 }
 
-/** The row level with the finger (only the height counts); null = too far above or below. */
 function rowAt(y: number): number | null {
   const req = state.req;
   if (!req || !rowsEl) return null;
@@ -141,7 +100,6 @@ export const holdList = {
     finger = null;
     set({ req: { ...rest, stack: [menu] }, seq: state.seq + 1, hl: req.keyboard ? 0 : null, picked: false });
   },
-  /** Opens as a menu over an element (a "…" button) or at a point, centred on it. */
   openFrom(menu: QuickMenu, from: HTMLElement | { x: number; y: number }, options: { keyboard?: boolean } = {}) {
     const anchor =
       from instanceof HTMLElement ? from.getBoundingClientRect() : { left: from.x, right: from.x, top: from.y, bottom: from.y };
@@ -153,7 +111,6 @@ export const holdList = {
       keyboard: options.keyboard,
     });
   },
-  /** Drag mode: the finger is at y; nothing is lit until it slid. */
   drag(_x: number, y: number, slid: boolean) {
     if (!state.req) return;
     finger = { y, slid };
@@ -164,7 +121,6 @@ export const holdList = {
     set({ hl: i });
     if (i !== null) vibrate(6);
   },
-  /** Commits row `i` (default: the lit one; nothing lit = cancel). */
   commit(i: number | null = state.hl) {
     const req = state.req;
     if (!req || committing) return;
@@ -177,13 +133,11 @@ export const holdList = {
     const menu = req.stack[req.stack.length - 1];
     menu.onPick(item.key, (follow) => {
       if (sync) next = follow;
-      // A step whose data had to load: the list opens again where it was, as a menu.
       else if (follow.items.length) holdList.open({ ...req, menu: follow, mode: "tap" });
     });
     sync = false;
     const step = next as QuickMenu | null;
     if (step?.items.length) {
-      // A follow-up step: the rows change in place, now tapped like a menu.
       finger = null;
       set({ req: { ...req, stack: [...req.stack, step], mode: "tap" }, hl: req.keyboard ? 1 : null });
       return;
@@ -191,13 +145,11 @@ export const holdList = {
     set({ hl: i });
     close(true);
   },
-  /** Back one step (the "Voltar" row, ←, Backspace). */
   back() {
     const req = state.req;
     if (!req || req.stack.length < 2) return;
     set({ req: { ...req, stack: req.stack.slice(0, -1), mode: "tap" }, hl: req.keyboard ? 0 : null });
   },
-  /** Tap mode: light the row up (painted once), then commit. */
   tapCommit(i: number) {
     if (!state.req || committing) return;
     set({ hl: i });
@@ -207,7 +159,6 @@ export const holdList = {
     });
   },
   cancel: () => close(false),
-  /** The finger lifted: a slide picks the lit row; a plain hold leaves the list open as a menu. */
   release(slid: boolean) {
     const req = state.req;
     if (!req) return;
@@ -217,7 +168,6 @@ export const holdList = {
   },
 };
 
-/** Trigger props for a list on an element (spread them, with `holdTriggerClass`). `spec` is read on open. */
 export function useHoldList(spec: () => QuickMenu | null, options?: HoldPressOptions & { anchor?: "element" | "pointer" }) {
   const anchor = options?.anchor ?? "element";
   return useHoldPress(
@@ -232,7 +182,6 @@ export function useHoldList(spec: () => QuickMenu | null, options?: HoldPressOpt
   );
 }
 
-/** Opens a list for a press (`useHoldPress`'s request): above the finger or the element, or as a context menu. */
 export function openListFor(
   menu: QuickMenu | null,
   { via, el, x, y }: { via: "hold" | "context" | "key"; el: HTMLElement; x: number; y: number },
@@ -254,8 +203,6 @@ export function openListFor(
   return true;
 }
 
-// ───────────────────────── the list ─────────────────────────
-
 const panelVariants: Variants = {
   hidden: (reduced: boolean) => (reduced ? { opacity: 0 } : { opacity: 0, scale: 0.9, y: 6 }),
   shown: { opacity: 1, scale: 1, y: 0, transition: { ...motionTokens.snappy, opacity: { duration: 0.1 } } },
@@ -265,7 +212,6 @@ const panelVariants: Variants = {
       : { opacity: 0, scale: 0.94, transition: { duration: 0.13, ease: "easeOut" } },
 };
 
-/** Mount once (the shell does): draws whichever list is open. */
 export function HoldListLayer() {
   const s = useSyncExternalStore(subscribe, getState, getState);
   useBackDismiss(Boolean(s.req), holdList.cancel);
@@ -310,7 +256,6 @@ function List({ req, hl, reduced }: { req: ListRequest; hl: number | null; reduc
   const rows = rowsOf(req);
   const menu = req.stack[req.stack.length - 1];
   const depth = req.stack.length;
-  // Placed once per list (a step keeps the spot; its height may change).
   const [placed] = useState(() => boxOf(req, rows.length));
   const fresh = boxOf(req, rows.length);
   const box = {
@@ -325,7 +270,6 @@ function List({ req, hl, reduced }: { req: ListRequest; hl: number | null; reduc
     if (req.mode === "tap") menuRef.current?.focus({ preventScroll: true });
   }, [req.mode, depth]);
 
-  // The lit row stays in view (keys, edge scrolling).
   useEffect(() => {
     if (hl === null || !rowsEl) return;
     const top = hl * ROW;
@@ -333,7 +277,6 @@ function List({ req, hl, reduced }: { req: ListRequest; hl: number | null; reduc
     else if (top + ROW > rowsEl.scrollTop + rowsEl.clientHeight) rowsEl.scrollTop = top + ROW - rowsEl.clientHeight;
   }, [hl]);
 
-  // Dragging at the rows' top or bottom edge scrolls a long list.
   useEffect(() => {
     if (req.mode !== "drag" || rows.length <= MAX_ROWS) return;
     let frame = 0;
@@ -353,7 +296,6 @@ function List({ req, hl, reduced }: { req: ListRequest; hl: number | null; reduc
   const onBackdrop = (event: PointerEvent<HTMLDivElement>) => {
     if (!tap || event.target !== event.currentTarget) return;
     event.preventDefault();
-    // The list is gone before this tap's click: it must not reach what's underneath.
     swallowNextClick();
     holdList.cancel();
   };
@@ -394,7 +336,6 @@ function List({ req, hl, reduced }: { req: ListRequest; hl: number | null; reduc
           key={depth}
           ref={(el) => {
             rowsEl = el;
-            // A list still leaving must not clear the one that replaced it.
             return () => {
               if (rowsEl === el) rowsEl = null;
             };

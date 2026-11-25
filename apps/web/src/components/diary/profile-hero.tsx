@@ -24,21 +24,6 @@ import { useProfileStats } from "./profile-diary-sections";
 import { personal, useDiary } from "./scope";
 import { ShowcaseEditor } from "./showcase-editor";
 
-/**
- * The top of a profile, in three bands that share one art direction:
- *
- * 1. the backdrop cut from the favorite covers (profiles.backdrop_*), with nothing on it but the
- *    back button and the "⋯" menu in its corners;
- * 2. the identity (`identity`: avatar, name, short bio, Seguir), centered, the avatar overlapping
- *    only the part where the backdrop dissolves;
- * 3. the favorites as a hand of cards, before anything else of the diary.
- *
- * Without favorites there is no backdrop and the identity starts the page. The highlights and the
- * backdrop's favorites follow the profile, not the library: whoever opens the profile sees them
- * exactly as the person set them (20261130060000_public_profiles.sql). `mine` is the
- * owner looking at their own profile (not "as others see it"): the menu then edits the profile,
- * the favorites and the showcase, and offers the visitor's view.
- */
 export const ProfileHero = personal(function ProfileHero({
   profileId,
   mine,
@@ -50,7 +35,6 @@ export const ProfileHero = personal(function ProfileHero({
   profileId: string;
   mine: boolean;
   identity: React.ReactNode;
-  /** Shows a back button that falls back to this address. */
   backHref?: string;
   onEditProfile?: () => void;
   onPreview?: () => void;
@@ -80,7 +64,6 @@ export const ProfileHero = personal(function ProfileHero({
     const url = game.image_url?.trim();
     return url ? [{ url, framing: backdropFraming(showcase.data?.framing, game.id) }] : [];
   });
-  // While the favorites load, the band keeps its place so nothing below jumps when it arrives.
   const band = loading || panels.length > 0;
 
   async function shareProfile() {
@@ -153,9 +136,6 @@ export const ProfileHero = personal(function ProfileHero({
               seed={profileId}
               tone={backdropTone(showcase.data?.tone)}
               intensity={backdropIntensity(showcase.data?.intensity)}
-              // Reaches below the band to just above the name (the avatar is centered on the band's
-              // bottom edge: 88px on phones, 112px from sm up); the dissolve curves up around the
-              // avatar's upper half, so the name and bio never sit on the art.
               className="inset-x-0 top-0 h-[calc(100%+3rem)] [--dissolve-rx:230px] [--dissolve-ry:94px] sm:h-[calc(100%+4rem)] sm:[--dissolve-rx:250px] sm:[--dissolve-ry:123px] min-[900px]:rounded-t-card"
             />
           )}

@@ -19,22 +19,13 @@ import { cn } from "@/lib/utils";
 
 type Candidate = Pick<ClubMember, "id" | "name" | "avatar_url" | "avatar_crop">;
 
-/** Unsent text per conversation: leaving the screen and coming back keeps what was being typed. */
 const drafts = new Map<string, { text: string; picked: MentionPerson[] }>();
 
-/**
- * Pins its children to the bottom of the screen, above the tab bar on phones, aligned with `anchor` (the
- * conversation column). With the keyboard up it sits right on it: on Android the page itself ends at the
- * keyboard; on iOS the dock lifts itself by `useKeyboardInset()`. It is rendered in the body: inside the page it would sit under the tab bar's
- * scroll-edge fade and move with the page's push transition. Reports its height so the list can reserve
- * the same space at its end.
- */
 export function ComposerDock({
   anchor,
   onHeight,
   children,
 }: {
-  /** The conversation column (null until it is in the page). */
   anchor: HTMLElement | null;
   onHeight: (height: number) => void;
   children: React.ReactNode;
@@ -47,7 +38,6 @@ export function ComposerDock({
     report.current = onHeight;
   });
 
-  // Follows the column: measured before the first paint, then on every resize of the column or window.
   useLayoutEffect(() => {
     if (!anchor) return;
     const measure = () => {
@@ -88,8 +78,6 @@ export function ComposerDock({
       style={{ left: box.left, width: box.width, ...(keyboard ? { bottom: keyboard + 8 } : null) }}
       className={cn(
         "fixed z-[45] text-label",
-        // Phones: above the floating tab bar; while typing the tab bar hides (`data-typing`, set only while the
-        // keyboard is up), so the field drops right onto the keyboard.
         "bottom-[calc(var(--tabbar-h)+max(0.75rem,env(safe-area-inset-bottom))+0.5rem)] [html[data-typing]_&]:bottom-2",
         "min-[900px]:bottom-4",
       )}
@@ -100,10 +88,6 @@ export function ComposerDock({
   );
 }
 
-/**
- * The message field: grows with the text (up to six lines), shows the reply or edit chip above it and the
- * `@` member picker. Enter sends with a keyboard; on touch screens Enter is a line break and the button sends.
- */
 export function Composer({
   draftKey,
   members,
@@ -117,7 +101,6 @@ export function Composer({
   placeholder = "Mensagem",
   focusSignal,
 }: {
-  /** Identifies the conversation, for the unsent draft. */
   draftKey: string;
   members: readonly Candidate[];
   myId: string;
@@ -128,7 +111,6 @@ export function Composer({
   onSend: (text: string, picked: MentionPerson[]) => Promise<boolean>;
   onEdit: (message: ThreadMessage, text: string, picked: MentionPerson[]) => Promise<boolean>;
   placeholder?: string;
-  /** Changes when the field should take the focus (reply or edit chosen). */
   focusSignal: number;
 }) {
   const toast = useToast();
@@ -138,11 +120,9 @@ export function Composer({
   const [picked, setPicked] = useState<MentionPerson[]>(() => drafts.get(draftKey)?.picked || []);
   const [caret, setCaret] = useState(0);
   const [activeIndex, setActiveIndex] = useState(0);
-  /** Start of an `@query` the person closed with Esc: stays closed until they type another one. */
   const [dismissed, setDismissed] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
 
-  // Editing loads the message into the field; leaving edit mode brings the draft back.
   const [editingId, setEditingId] = useState<string | null>(null);
   if ((editing?.id ?? null) !== editingId) {
     setEditingId(editing?.id ?? null);
@@ -170,14 +150,11 @@ export function Composer({
     element.setSelectionRange(element.value.length, element.value.length);
   }, [focusSignal]);
 
-  /** Where the caret goes once the text of a picked mention is in the field. */
   const pendingCaret = useRef<number | null>(null);
-  // Grow with the text, up to about six lines.
   useLayoutEffect(() => {
     const element = field.current;
     if (!element) return;
     if (pendingCaret.current !== null) {
-      // Set in the same commit as the new text, so the next keystroke lands after the mention.
       element.setSelectionRange(pendingCaret.current, pendingCaret.current);
       pendingCaret.current = null;
     }
@@ -233,7 +210,6 @@ export function Composer({
       if (saved) onCancelEdit();
       return;
     }
-    // The field empties at once (the bubble is already on screen); a failure gives the text back.
     setText("");
     setPicked([]);
     setCaret(0);
@@ -279,7 +255,6 @@ export function Composer({
                 role="option"
                 id={`${listId}-${index}`}
                 aria-selected={index === active}
-                // Keeps the focus (and the keyboard) on the field.
                 onPointerDown={(event) => event.preventDefault()}
                 onClick={() => pick(person)}
                 onMouseEnter={() => setActiveIndex(index)}
@@ -373,7 +348,6 @@ export function Composer({
             label={editing ? "Salvar edição" : "Enviar mensagem"}
             variant="filled"
             disabled={!trimmed || busy}
-            // The keyboard stays open after sending.
             onPointerDown={(event) => event.preventDefault()}
             onClick={() => void submit()}
           >

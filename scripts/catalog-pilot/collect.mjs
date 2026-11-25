@@ -1,5 +1,3 @@
-// Bounded read-only pilot. Never accesses the product DB, keys, or an LLM CLI.
-// node scripts/catalog-pilot/collect.mjs /absolute/new-output-directory
 import { mkdir, readFile, writeFile, access, statfs } from "node:fs/promises";
 import { resolve, isAbsolute } from "node:path";
 import { createHash } from "node:crypto";
@@ -110,7 +108,6 @@ try {
 } catch (e) {
   if (e.code !== "ENOENT") throw e;
   entities = {};
-  // Rich claims can exceed several MB; bound each batch instead of increasing memory limits.
   for (let i = 0; i < seeds.length; i += 5) {
     const response = await json(api(seeds.slice(i, i + 5).map((s) => s.qid)));
     if (!response.entities) throw new Error(JSON.stringify(response));
@@ -216,7 +213,6 @@ for (const seed of seeds) {
       const result = await get(official);
       const h = result.bytes.toString();
       g.officialFinalUrl = result.url;
-      // Save only small extracted facts, never full pages or press-kit archives.
       const image = meta(h, "og:image");
       if (image)
         g.coverCandidates.push({
@@ -282,7 +278,6 @@ for (const seed of seeds) {
   if (g.synopsis?.text) g.pipeline.synopsis = g.synopsis.mode;
   const unique = [...new Map(candidateIds.map((c) => [c.id, c])).values()];
   g.videoCandidateCount = unique.length;
-  // At most four oEmbed probes per game; leave hard cases for explicit review.
   for (const candidate of unique.slice(0, 4))
     try {
       const url = `https://www.youtube.com/watch?v=${candidate.id}`;

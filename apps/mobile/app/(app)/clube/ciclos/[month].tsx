@@ -14,10 +14,6 @@ import { useClubCycles } from '@/state/club-queries';
 import { useProgress } from '@/state/queries';
 import { radii, spacing, themedStyles, typography, useThemeColors } from '@/theme';
 
-/**
- * One past cycle of the club: its hero, the club's final progress, the archived conversation and the
- * notes shared when it closed (docs/phase3-redesign.md › 4). Everything here is read-only.
- */
 export default function PastCycleScreen() {
   const styles = useStyles();
   const { month } = useLocalSearchParams<{ month: string }>();
@@ -25,7 +21,6 @@ export default function PastCycleScreen() {
   const cycles = useClubCycles();
   const cycle = cycles.data?.cycles.find(item => item.month === month) ?? null;
 
-  // The club's data hooks follow the browsed cycle; the club page puts the open one back on focus.
   useFocusEffect(useCallback(() => {
     if (month && selectedMonth !== month) setSelectedMonth(month);
   }, [month, selectedMonth, setSelectedMonth]));

@@ -1,4 +1,3 @@
-// Refreshes only the index from verified cached redirects. Never edits collector catalog.json.
 import { readFile, writeFile, rename } from "node:fs/promises";
 import { resolve } from "node:path";
 import { gzipSync } from "node:zlib";

@@ -1,10 +1,3 @@
-// GOTY 2026 and neutral votes with clubs (supabase/migrations/20261130080000_goty_neutral_multi_club.sql,
-// docs/goty.md). One rolled-back transaction on the local stack:
-//   npx tsx --test tests/sql/goty-neutral.test.ts
-//
-// The 2026 edition is moved to this file's club inside each step, so the people of the shared
-// fixture play the GOTY roles: A owner, B admin, C and D members, E banned, F stranger, G former
-// member, H member of another club only.
 import assert from 'node:assert/strict';
 import { after, before } from 'node:test';
 import { connect, helpers, setup, teardown, world } from './phase2-helpers';

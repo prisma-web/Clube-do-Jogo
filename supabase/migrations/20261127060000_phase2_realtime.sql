@@ -1,9 +1,3 @@
--- Phase 2 realtime: the new club tables and the personal inbox join the supabase_realtime
--- publication (only what is missing, like 20261124130000 and 20261126070000). Realtime applies
--- each table's RLS to INSERT/UPDATE events, so a subscriber receives only rows it may read.
--- DELETE events carry just the primary key and are not filtered, which is why the vote, RSVP
--- and reaction tables have a surrogate id as primary key.
--- Diary tables are not published: the diary and the friends feed are read on demand.
 BEGIN;
 DO $$
 DECLARE target text;

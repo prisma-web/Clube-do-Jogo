@@ -29,7 +29,6 @@ const MONTHS = [
   "novembro",
   "dezembro",
 ];
-// The cycle's month is the club's (Fortaleza by default) and the suite runs in UTC: near midnight they differ.
 function cycleMonthNames() {
   const now = new Date();
   const local = new Date(now.getTime() - 3 * 3600 * 1000);
@@ -56,7 +55,6 @@ test("create a club, set its cycle game, invite with a code and join from anothe
     page.getByText("Escolha o primeiro jogo do clube"),
   ).toBeVisible();
 
-  // The game page belongs to no club: "Mais ações" lists the clubs the person administers.
   const portal = await catalogGame(page, "Portal");
   await openGame(page, portal);
   await page.getByRole("button", { name: "Mais ações", exact: true }).click();
@@ -67,7 +65,6 @@ test("create a club, set its cycle game, invite with a code and join from anothe
   await expect(page.getByText("Decisão registrada")).toBeVisible();
   await page.getByRole("button", { name: "Concluir", exact: true }).click();
 
-  // The cycle hero is named by the cycle's length: 30 days (the default) is the month.
   await page.goto(`/c/${club.slug}`);
   await settle(page);
   const hero = page.getByRole("region", { name: /: Portal$/ });
@@ -78,7 +75,6 @@ test("create a club, set its cycle game, invite with a code and join from anothe
   );
   expect(cycleMonthNames().map((m) => `Jogo de ${m}`)).toContain(heroName);
 
-  // Invite with an 8-character code.
   await page.getByRole("link", { name: "Convidar", exact: true }).click();
   await expect(page).toHaveURL(
     new RegExp(`/c/${club.slug}/convites$`),
@@ -100,7 +96,6 @@ test("create a club, set its cycle game, invite with a code and join from anothe
     page.getByRole("heading", { name: "Convites ativos" }),
   ).toBeVisible();
 
-  // The guest, in a browser of their own, joins with the code.
   const guestPage = await signedInPage(browser, guest);
   await guestPage.getByRole("button", { name: /Entrar com código/ }).click();
   await guestPage
@@ -124,13 +119,11 @@ test("create a club, set its cycle game, invite with a code and join from anothe
     guestPage.getByRole("link", { name: "Membros 2" }),
   ).toBeVisible();
 
-  // A member who administers no club gets no "Mais ações" on the game page.
   await openGame(guestPage, portal);
   await expect(
     guestPage.getByRole("button", { name: "Mais ações" }),
   ).toHaveCount(0);
 
-  // Removing the member closes the club to them at once.
   await guestPage.goto(`/c/${club.slug}`);
   await expect(
     guestPage.getByRole("heading", { level: 1, name: club.name }),
@@ -244,7 +237,6 @@ test("the cycle is named by its length: week, any other length, month", async ({
     page.getByRole("region", { name: "Jogo da vez: Celeste" }),
   ).toBeVisible();
 
-  // Past cycles keep their own names.
   await page.goto(`/c/${club.slug}/ciclos`);
   await settle(page);
   await expect(page.getByRole("main").getByText("Hades")).toBeVisible();
@@ -295,7 +287,6 @@ test("voting: add a game, vote 'Jogaria', and another member votes from the quic
     page.getByRole("main").getByText("Hades", { exact: true }),
   ).toBeVisible();
 
-  // The other member gets the new game in the quick deck over the voting page.
   const memberPage = await signedInPage(browser, member);
   await memberPage.goto(`/c/${club.slug}/ranking`);
   const deck = memberPage.locator('[aria-labelledby="quick-voting-title"]');
@@ -362,7 +353,6 @@ test("conversation: a message reaches the other member and the club preview", as
   ).toBeVisible();
   await expect(composer).toHaveValue("");
 
-  // Realtime: the other member sees it without reloading.
   await expect(
     memberPage.getByRole("log", { name: "Mensagens" }).getByText(message),
   ).toBeVisible({
@@ -386,7 +376,6 @@ test("a club is closed to signed-out visitors and to non-members", async ({
     owner,
     `Clube Fechado ${Date.now().toString(36)}`,
   );
-  // Signed out, a club address shows the sign-in in its place, and signing in opens the club.
   await page.goto(`/c/${club.slug}`);
   await expect(
     page.getByRole("textbox", { name: "E-mail", exact: true }),

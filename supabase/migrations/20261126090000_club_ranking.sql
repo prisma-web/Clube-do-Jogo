@@ -1,31 +1,3 @@
--- club_ranking: everything the ranking screen needs in one round trip.
---
--- apps/web/src/lib/data.ts fetchRankingData used to issue 6 PostgREST requests in two
--- sequential waves for an open cycle (votes + memberships, then games, completions, backlog,
--- profiles) and 3 for a closed one (snapshots, then profiles + backlog). This function returns
--- the same data as one jsonb document. The web keeps the multi-query path as a fallback when
--- PostgREST does not know this function yet (PGRST202), so deploy order does not matter.
---
--- SECURITY INVOKER, on purpose: every read goes through the same RLS the multi-query path
--- used (votes/snapshots/club_cycles by club membership, game_progress by library visibility,
--- profiles by shared clubs, backlogs own only). No authorization is duplicated here, a
--- non-member gets an empty ranking exactly as before, and a future policy change applies to
--- both paths at once. The RLS helpers are wrapped in (SELECT ...) in the policies, so they are
--- evaluated once per statement, not per row.
---
--- vote_month is the month the votes choose a game for (votes.vote_month), i.e. the cycle month
--- shown in the UI plus one. While that cycle (vote_month - 1) is the club's active cycle the
--- ranking is computed live from votes; otherwise it comes from ranking_snapshots, frozen when
--- the cycle closed (same rule as the app's isHistorical: month <> active cycle month).
---
--- Result: {"mode": "live" | "snapshot", "items": [...]}, items ordered by points. Each item has
--- the card columns of the game, the participants per choice (profile id/name/avatar_url/
--- avatar_crop, plus reason/reasonText for live votes), the members of this club who finished
--- the game, the caller's choice/reason, whether the game is in the caller's backlog, and
--- points = would_play - would_not_play (the "preference" formula). Snapshot items also carry
--- the frozen legacy fields (vote_count, voters, playtime_points, rating_multiplier,
--- legacy_total_points). People whose profile the caller cannot read appear as
--- {"id", "name": "Membro", "avatar_url": null}, as in the client.
 BEGIN;
 
 CREATE OR REPLACE FUNCTION public.club_ranking(target_club uuid, vote_month text)
@@ -58,7 +30,6 @@ BEGIN
   ), members AS (
    SELECT m.user_id FROM club_memberships m WHERE m.club_id = target_club AND m.status = 'active'
   ), done AS (
-   -- Completions count only people in this club (a library can be shared across clubs).
    SELECT p.game_id, p.user_id, p.finished_at
    FROM game_progress p
    WHERE p.status = 'finished'

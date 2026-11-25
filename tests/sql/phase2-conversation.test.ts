@@ -1,9 +1,3 @@
-// Phase 2 conversation and notifications (supabase/migrations/20261127010000_phase2_notifications.sql
-// and 20261127040000_phase2_conversation.sql): thread RPCs over club_messages (meetings) and
-// club_comments (cycle), mention filtering, notification levels, inbox RLS and push jobs.
-//
-// Local stack only, inside one transaction that is always rolled back:
-//   npx tsx --test tests/sql/phase2-conversation.test.ts
 import assert from 'node:assert/strict';
 import { after, before } from 'node:test';
 import { connect, helpers, setup, teardown, world, type UserKey } from './phase2-helpers';
@@ -23,7 +17,6 @@ const mention = (key: UserKey) => `@[Pessoa ${key}](${w.U[key]})`;
 
 before(async () => {
   await setup(db, w);
-  // A scheduled meeting to talk in; its own notifications are cleared so steps start clean.
   await as('A');
   MEETING = (await call<{ id: string }>('create_club_meeting($1, $2, $3, NULL, $4)', [w.CLUB, 'Encontro', 'online', new Date(Date.now() + 5 * 86400e3).toISOString()])).id;
   await asRoot();
@@ -64,7 +57,6 @@ step('mentions are kept only for active members: outsiders, banned people and th
   assert.deepEqual([...sent.mentioned_user_ids].sort(), [w.U.B, w.U.C, w.U.D].sort(), 'A (author), E (banned), F/H (outsiders), G (left) are gone');
   assert.equal((await notifications('E')).length + (await notifications('F')).length + (await notifications('G')).length + (await notifications('H')).length, 0);
   assert.deepEqual(await kinds('B'), ['message_mention']);
-  // Markup alone is enough, and an edit recomputes the list without notifying again.
   await as('C');
   const marked = await post('meeting', MEETING, `Valeu ${mention('A')}`);
   assert.deepEqual(marked.mentioned_user_ids, [w.U.A]);
@@ -72,7 +64,6 @@ step('mentions are kept only for active members: outsiders, banned people and th
   assert.deepEqual(edited.mentioned_user_ids, [w.U.B]);
   assert.notEqual(edited.edited_at, null);
   assert.deepEqual(await kinds('B'), ['message_mention'], 'still only the first one');
-  // A direct write cannot smuggle ids in either: the table has no write grant at all.
   assert.match((await attempt('INSERT INTO club_messages(club_id, thread_kind, thread_id, user_id, body, mentioned_user_ids) VALUES ($1, $2, $3, $4, $5, $6)',
     [w.CLUB, 'meeting', MEETING, w.U.C, 'x', everyone])).error?.message || '', /permission denied/);
 });
@@ -99,7 +90,6 @@ step('notification level per thread: all, replies, mentions, muted; the club def
   await as('A');
   await post('meeting', MEETING, `Agora sim ${mention('C')}`, fromD.id);
   assert.deepEqual([(await kinds('B')).length, await kinds('C'), await kinds('D')], [2, ['message_mention'], []]);
-  // Back to the club default, which an admin can change for everyone without a choice.
   await as('D');
   assert.equal(await call('set_thread_notification_level($1, $2, NULL)', ['meeting', MEETING]), 'replies');
   await as('A');
@@ -132,7 +122,6 @@ step('RLS: only members read a thread; blocked authors are hidden and never noti
   }
   await as(null);
   assert.match((await failure('thread_messages($1, $2)', ['meeting', MEETING])) || '', /permission denied/);
-  // D blocks A: A's messages disappear for D and A's mentions do not reach D.
   await as('D');
   await db.query('INSERT INTO user_blocks(user_id, blocked_user_id) VALUES ($1, $2)', [w.U.D, w.U.A]);
   assert.deepEqual((await page('meeting', MEETING)).items, []);
@@ -159,7 +148,6 @@ step('edit, delete and react on a meeting thread', async () => {
   await resetLimits();
   for (const emoji of ['1', '2', '3', '4', '5', '6', '7', '8', '9']) await db.query('SELECT set_thread_reaction($1, $2, $3)', ['meeting', mine.id, emoji]);
   assert.equal(await failure('set_thread_reaction($1, $2, $3)', ['meeting', mine.id, '11']), 'reaction_limit_reached', '10 different emojis at most');
-  // An admin removes it: soft delete, content gone, reactions and notifications gone, audited.
   assert.deepEqual(await kinds('D'), ['message_mention']);
   await as('B');
   assert.equal(await failure('delete_thread_message($1, $2)', ['meeting', mine.id]), null);
@@ -180,7 +168,6 @@ step('cycle thread stays in club_comments: the RPCs and the current clients shar
   assert.deepEqual([stored.club_id, stored.cycle_id, stored.game_id, stored.club_month], [w.CLUB, w.CYCLE, w.GAMES[0], '2026-11'], 'a normal club_comments row');
   assert.deepEqual(await kinds('D'), ['message_mention']);
   assert.match((await notifications('D', 'message_mention'))[0].href, /\/conversa$/);
-  // The deployed clients insert directly; that reply reaches the new thread and notifies C.
   await as('D');
   const legacy = await rows<{ id: string }>(`INSERT INTO club_comments(club_id, user_id, game_id, club_month, parent_id, body)
     VALUES ($1, $2, $3, '2026-11', $4, 'Resposta do app antigo') RETURNING id`, [w.CLUB, w.U.D, w.GAMES[0], viaRpc.id]);
@@ -194,12 +181,10 @@ step('cycle thread stays in club_comments: the RPCs and the current clients shar
   await as('C');
   const edited = await call<Message>('edit_thread_message($1, $2, $3)', ['cycle', viaRpc.id, 'Comecei anteontem']);
   assert.deepEqual([edited.body, edited.mentioned_user_ids], ['Comecei anteontem', []]);
-  // Deleting a cycle message removes the row (and its replies), as the current clients do.
   await as('A');
   assert.equal(await failure('delete_thread_message($1, $2)', ['cycle', viaRpc.id]), null);
   assert.deepEqual((await page('cycle', w.CYCLE)).items, []);
   assert.deepEqual([await kinds('C'), await kinds('D')], [[], []], 'their notifications went with them');
-  // A closed cycle is read-only; another club's cycle is invisible.
   await as('C');
   assert.equal(await failure('post_thread_message($1, $2, $3)', ['cycle', w.OLD_CYCLE, 'oi']), 'cycle_closed');
   assert.equal(await failure('post_thread_message($1, $2, $3)', ['cycle', w.OTHER_CYCLE, 'oi']), 'Membership required');
@@ -232,7 +217,6 @@ step('new cycle: in-app notice for the club (not the actor), and the cycle threa
   assert.equal((await notifications('A', 'cycle_started')).length, 0);
   await as('C');
   assert.equal((await page('cycle', started.cycle_id)).notification_level, 'muted');
-  // Undo removes the cycle, and with it the notice.
   await as('A');
   const change = (await rows<{ id: string }>('SELECT id FROM club_cycle_changes WHERE club_id = $1 ORDER BY created_at DESC LIMIT 1', [w.CLUB]))[0].id;
   await db.query('SELECT scoped_cycle_undo($1)', [change]);
@@ -293,7 +277,6 @@ step('push jobs: one per notified person in the outbox, claimed by the service r
   const retried = await rows<{ job_id: string; attempt: number }>('SELECT * FROM claim_user_push_jobs(10)');
   assert.deepEqual(retried.map(j => [j.job_id, j.attempt]), [[jobs[0].job_id, 2]]);
   assert.equal(await call('complete_user_push_job($1, true)', [jobs[0].job_id]), 'sent');
-  // The club-wide worker only takes 'pending'/'retryable_failure'/'sending' rows: none of these.
   await asRoot();
   assert.equal((await rows("SELECT 1 FROM notification_outbox WHERE recipient_user_id IS NOT NULL AND state IN ('pending', 'retryable_failure', 'sending')")).length, 0);
 });

@@ -1,8 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
 
-// Demo club (no Supabase): the quick deck opens on the club's voting page while there are
-// unanswered games. "Neutro" is an answer: the game does not come back.
-
 function deck(page: Page) {
   return page.getByRole('dialog', { name: 'Votação rápida' });
 }

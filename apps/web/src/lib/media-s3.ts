@@ -1,27 +1,14 @@
-/**
- * Minimal S3 client for the media bucket (Cloudflare R2; local Supabase Storage's S3 endpoint in
- * development): put, head, delete and presigned URLs, signed with SigV4 by aws4fetch.
- * Path-style URLs (<endpoint>/<bucket>/<key>), which both R2 and Supabase Storage accept.
- *
- * Server and scripts only: it holds the secret key. No "server-only" import so Node scripts
- * (scripts/catalog-mvp/publish-media.mjs, scripts/media/migrate-avatars.mjs) can load it too;
- * app code reaches it through lib/media.ts, which is server-only.
- */
 import { AwsClient } from "aws4fetch";
-// Type-only: erased when Node scripts run this file with type stripping.
 import type { MediaS3Config } from "./media-config";
 
 const keyPattern = /^[a-z0-9][a-z0-9_.-]*(?:\/[a-z0-9][a-z0-9_.-]*)*$/i;
-/** Object keys are plain relative paths: no "..", no empty segments, no leading slash. */
 export function validMediaKey(key: string) {
   return key.length <= 512 && keyPattern.test(key) && !key.split("/").includes("..");
 }
 
 export interface PutOptions {
   contentType: string;
-  /** Content-addressed objects never change: cache them for a year by default. */
   cacheControl?: string;
-  /** Hex SHA-256 of the body: the store verifies it (x-amz-content-sha256). */
   sha256?: string;
 }
 export interface HeadResult {
@@ -34,14 +21,12 @@ export interface MediaS3Client {
   put(key: string, body: Uint8Array, options: PutOptions): Promise<void>;
   head(key: string): Promise<HeadResult | null>;
   delete(key: string): Promise<void>;
-  /** A time-limited URL for GET or PUT of one key (seconds, at most 7 days). */
   presign(key: string, options?: { method?: "GET" | "PUT"; expiresIn?: number; contentType?: string }): Promise<string>;
 }
 
 export const IMMUTABLE_CACHE = "public, max-age=31536000, immutable";
 
 export class MediaStorageError extends Error {
-  // A plain field, not a parameter property: Node's type stripping only erases annotations.
   status: number;
   constructor(message: string, status: number) {
     super(message);
@@ -70,7 +55,6 @@ export function createMediaS3Client(
     return fetcher(signed, { signal: AbortSignal.timeout(timeoutMs) });
   }
   async function failure(response: Response, action: string) {
-    // S3 error bodies are XML with a <Code>; never echo request headers (they hold the signature).
     const text = await response.text().catch(() => "");
     const code = /<Code>([^<]{1,64})<\/Code>/.exec(text)?.[1];
     return new MediaStorageError(`${action} failed: HTTP ${response.status}${code ? ` ${code}` : ""}`, response.status);

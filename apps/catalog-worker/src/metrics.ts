@@ -33,7 +33,6 @@ try {
     }),
   );
   if (process.argv.includes("--check")) {
-    // Development thresholds, not a promised customer SLO. Monitoring can consume the exit code.
     const alerts: string[] = [];
     if (disk.bavail * disk.bsize < 2_000_000_000)
       alerts.push("scratch_disk_low");

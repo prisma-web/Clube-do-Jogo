@@ -13,7 +13,6 @@ import { dayDistance } from "@/lib/when";
 import { cn } from "@/lib/utils";
 import { ClubCover } from "./club-art";
 
-/** What the clubs page shows of each club (`my_club_cards()`). */
 export interface ClubCardSummary {
   club_id: string;
   members: number;
@@ -43,7 +42,6 @@ function timeLeft(endsAt: string | null) {
   return null;
 }
 
-/** The cycle line under the banner: the game's cover and title, the time left and who is playing. */
 function CycleLine({ summary }: { summary: ClubCardSummary | undefined }) {
   if (summary === undefined)
     return (
@@ -57,7 +55,6 @@ function CycleLine({ summary }: { summary: ClubCardSummary | undefined }) {
     );
   const game = summary.cycle?.game;
   const left = timeLeft(summary.cycle?.ends_at || null);
-  // The same wording as the club page's progress line.
   const progress =
     [
       summary.finished > 0 && `${summary.finished} ${summary.finished === 1 ? "finalizou" : "finalizaram"}`,
@@ -94,18 +91,12 @@ function CycleLine({ summary }: { summary: ClubCardSummary | undefined }) {
   );
 }
 
-/**
- * One club on the clubs page, as a large card: the club's photo or art as a banner with its name, the
- * member's role and the member count, then the cycle's game and the class's progress. The whole card
- * opens the club; the gear in the corner opens its settings.
- */
 export function ClubShowcaseCard({
   club,
   summary,
   className,
 }: {
   club: Club;
-  /** undefined while it loads (skeleton), null when unknown (the banner only). */
   summary: ClubCardSummary | null | undefined;
   className?: string;
 }) {
@@ -120,7 +111,6 @@ export function ClubShowcaseCard({
           club={club}
           className="absolute inset-0 transition-transform duration-700 ease-smooth group-hover:scale-[1.04]"
         />
-        {/* Text on the picture is white on this veil in every theme (the picture is not a theme surface). */}
         <span aria-hidden className="absolute inset-0 bg-[linear-gradient(to_top,rgb(0_0_0/0.78),rgb(0_0_0/0.25)_55%,rgb(0_0_0/0.05))]" />
         <span className="absolute left-3 top-3 inline-flex h-7 items-center rounded-full bg-black/45 px-3 text-caption font-semibold text-white">
           {roleLabel[club.role]}
@@ -129,7 +119,6 @@ export function ClubShowcaseCard({
           <h2 className="font-display truncate text-title1 leading-tight">{club.name}</h2>
           <p className="mt-1 flex min-h-6 items-center gap-2 text-subhead text-white/85">
             {summary && summary.people.length > 0 && (
-              // On the picture: a solid dark ring and fill (the veil is not a theme surface).
               <span aria-hidden>
                 <AvatarStack
                   people={summary.people}
@@ -147,7 +136,6 @@ export function ClubShowcaseCard({
         </div>
       </div>
       {summary !== null && <CycleLine summary={summary} />}
-      {/* The card's link covers it; the settings gear sits above it. */}
       <Link
         href={clubHomeHref(club.slug)}
         aria-label={`Abrir ${club.name}`}
@@ -167,7 +155,6 @@ export function ClubShowcaseCard({
   );
 }
 
-/** Placeholder of a showcase card while the club list loads. */
 export function ClubShowcaseSkeleton() {
   return (
     <div className="card overflow-hidden" aria-hidden>

@@ -1,11 +1,6 @@
 export class DataError extends Error {
   readonly operation: string;
   readonly cause: unknown;
-  /**
-   * Stable machine-readable reason when the server gave one: the key a trigger raised
-   * (`vote_limit_reached`, `note_image_too_large`, …) or the CHECK constraint that refused
-   * the row (`profiles_name_length`, …). Undefined for generic failures.
-   */
   readonly code?: string;
 
   constructor(operation: string, message: string, cause?: unknown, code?: string) {
@@ -34,7 +29,6 @@ function errorCode(value: unknown) {
   return serverError(value)?.code;
 }
 
-/** Keys of the business rules the database raises with ERRCODE P0001 (`message` = key, `hint` = Portuguese). */
 export const SERVER_RULE_MESSAGES = {
   vote_limit_reached: 'Você já usou todos os seus votos "Jogaria" neste ciclo. Remova um para votar neste jogo.',
   cycle_closed: 'Este ciclo já foi encerrado. Atualize para ver o ciclo atual.',
@@ -45,7 +39,6 @@ export const SERVER_RULE_MESSAGES = {
   rate_limited: 'Muitas alterações em pouco tempo. Tente novamente em um minuto.',
 } as const;
 
-/** CHECK constraints (SQLSTATE 23514) whose refusal the member can fix. */
 export const CONSTRAINT_MESSAGES: Record<string, string> = {
   profiles_name_length: 'O nome deve ter no máximo 100 caracteres.',
   profiles_bio_length: 'A descrição deve ter no máximo 1000 caracteres.',
@@ -64,11 +57,6 @@ function voteLimitMessage(details: string | undefined) {
     : `Você já usou seus ${cap} votos "Jogaria" neste ciclo. Remova um para votar neste jogo.`;
 }
 
-/**
- * Translates a database refusal the member can act on (a business rule or a CHECK
- * constraint) into Portuguese. Returns null for anything else, so callers keep their own
- * operation-specific fallback.
- */
 export function describeServerError(value: unknown): { code: string; message: string } | null {
   const error = serverError(value);
   if (!error) return null;
@@ -79,7 +67,6 @@ export function describeServerError(value: unknown): { code: string; message: st
       return { code: raised, message: SERVER_RULE_MESSAGES[raised as ServerRuleKey] };
     }
     if (/^Too many changes/i.test(raised)) return { code: 'rate_limited', message: SERVER_RULE_MESSAGES.rate_limited };
-    // Any other stable key comes with a Portuguese hint by contract.
     if (/^[a-z][a-z0-9_]*$/.test(raised) && error.hint?.trim()) return { code: raised, message: error.hint.trim() };
     return null;
   }
@@ -92,13 +79,11 @@ export function describeServerError(value: unknown): { code: string; message: st
   return null;
 }
 
-/** The stable reason of a failure (`DataError.code` or the raw server key), if any. */
 export function dataErrorCode(value: unknown): string | undefined {
   if (value instanceof DataError) return value.code ?? describeServerError(value.cause)?.code;
   return describeServerError(value)?.code;
 }
 
-/** Notes the server refuses for their image never succeed on retry; the member must change them. */
 export function isNoteImageRejection(value: unknown): boolean {
   const code = dataErrorCode(value);
   return code === 'note_image_invalid' || code === 'note_image_too_large' || code === 'note_image_quota_exceeded';

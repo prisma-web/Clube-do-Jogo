@@ -1,6 +1,3 @@
-// Visual check of GameCover in the Estúdio cover lab (/mvp/covers, Harbor env clube-do-jogo/mvp).
-// Read-only. Screenshots every group (portrait, landscape, square, edition packs, the 3–5
-// edition geometry test, fallbacks) and asserts the layout each one must use.
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
@@ -15,10 +12,7 @@ try {
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto(`${base}/mvp/covers`, { waitUntil: "networkidle" });
   await page.getByRole("heading", { name: "Capas no app" }).waitFor();
-  // Every image settled (loaded or failed) before measuring.
   await page.waitForFunction(() => [...document.images].every((image) => image.complete));
-  // `complete` precedes decoding: a screenshot taken now can show empty slices.
-  // Lazy images below the fold have not started loading: decode() would wait on them forever.
   const settle = () => page.evaluate(() => Promise.all([...document.images]
     .filter((image) => image.complete && image.naturalWidth)
     .map((image) => Promise.race([image.decode().catch(() => {}), new Promise((done) => setTimeout(done, 3000))]))));
@@ -29,7 +23,6 @@ try {
     specimens: section.querySelectorAll("[data-cover-specimen]").length,
     packs: section.querySelectorAll('[data-cover="pack"]').length,
     contained: section.querySelectorAll('[data-cover="contained"]').length,
-    // Slices per pack, to tell 2-, 3-, 4- and 5-edition packs apart.
     slices: [...section.querySelectorAll('[data-cover="pack"]')].map((pack) => pack.querySelectorAll("img").length),
     broken: [...section.querySelectorAll("img")].filter((image) => !image.naturalWidth).length,
   })));
@@ -52,15 +45,12 @@ try {
     await page.waitForTimeout(250);
     await section.screenshot({ path: `${out}covers-${group.id.replace("lab-", "")}.png` });
   }
-  // The same covers at phone width.
   await page.setViewportSize({ width: 390, height: 844 });
   await settle();
   await page.waitForTimeout(300);
-  // A phone-sized excerpt: the first rows of real packs.
   const mobile = await page.locator('[data-cover-group="lab-bundles"]').boundingBox();
   await page.screenshot({ path: `${out}covers-bundles-mobile.png`, fullPage: true,
     clip: { x: mobile.x, y: mobile.y, width: mobile.width, height: Math.min(mobile.height, 1500) } });
-  // Review filters and the edition section of a paired release.
   await page.setViewportSize({ width: 1280, height: 1000 });
   const listed = {};
   for (const [name, query] of [["horizontal", "cover=horizontal"], ["sem-vertical", "cover=without-vertical"], ["pacotes", "bundle=yes"],

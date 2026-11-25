@@ -17,7 +17,6 @@ import { radii, spacing, themedStyles, typography, useThemeColors } from '@/them
 
 const dayFormat = new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'short' });
 
-/** Someone's profile: the vitrine, follow, and the latest sessions of their diary they let you see. */
 export default function MemberProfileScreen() {
   const colors = useThemeColors();
   const styles = useStyles();
@@ -54,7 +53,6 @@ export default function MemberProfileScreen() {
     try {
       await Share.share({ message: url, url });
     } catch {
-      // cancelado
     }
   }
 

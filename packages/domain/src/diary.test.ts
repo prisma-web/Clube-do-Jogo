@@ -67,9 +67,7 @@ test('criteria ratings: only rated criteria are kept; the average is a half-star
 test('loadedTail keeps the older pages after a refreshed first page, without gaps or repeats', () => {
   const key = (row: string) => row;
   assert.deepEqual(loadedTail(['a', 'b'], ['a', 'b', 'c', 'd'], key), ['c', 'd']);
-  // A new row on top pushes "b" past the first page: the tail starts after the fresh page's last row.
   assert.deepEqual(loadedTail(['n', 'a'], ['a', 'b', 'c', 'd'], key), ['b', 'c', 'd']);
-  // A deleted row pulls "c" into the first page: it is not repeated.
   assert.deepEqual(loadedTail(['a', 'c'], ['a', 'b', 'c', 'd'], key), ['d']);
   assert.deepEqual(loadedTail(['x', 'y'], ['a', 'b', 'c'], key), [], 'no anchor: drop the tail');
   assert.deepEqual(loadedTail(['a', 'b'], ['a', 'b'], key), []);

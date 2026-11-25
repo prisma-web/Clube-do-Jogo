@@ -17,7 +17,6 @@ export function catalogDatabase() {
     statement_timeout: 5000,
   }));
 }
-/** Relevance of a catalog row to the query ($9 normalized query, $10 its words): docs in domain/search.ts. */
 const RANK_SQL = catalogRankSql("i.title", "i.aliases", "$9::text", "$10");
 
 const postgresCatalog: CatalogClient = {
@@ -70,12 +69,6 @@ const postgresCatalog: CatalogClient = {
   request: (id) => requestPostgresCatalogGame(id),
 };
 
-/**
- * Queues a pending game and raises its demand once per member: repeated requests by the same
- * person (or a script at the rate limit) no longer push a game ahead of others. Uses
- * `catalog_demand` (infra/catalog-db/011_catalog_demand.sql); until that table exists the
- * previous behaviour (one demand point per request) is kept.
- */
 async function requestPostgresCatalogGame(id: string, requester?: string) {
   const db = catalogDatabase();
   const { rows } = await db.query(
@@ -108,7 +101,6 @@ async function requestPostgresCatalogGame(id: string, requester?: string) {
   return "queued" as const;
 }
 
-// Source selection does not enable the simplified MVP UI or bypass product authentication.
 export const catalog: CatalogClient =
   localDevelopment() && process.env.CATALOG_SOURCE === "local-file"
     ? createFileCatalog(localCatalogDirectory(), {
@@ -118,7 +110,6 @@ export const catalog: CatalogClient =
       })
     : postgresCatalog;
 
-/** Request route entry point: per-member demand in the shared catalog, idempotent file outbox locally. */
 export function requestCatalogGame(id: string, requester: string) {
   return catalog === postgresCatalog
     ? requestPostgresCatalogGame(id, requester)

@@ -9,35 +9,17 @@ import {
 } from "react";
 import { useClub } from "@/components/club-provider";
 
-/**
- * A small shared query cache (stale-while-revalidate).
- *
- * - Every hook instance that uses the same key reads the same entry and re-renders when it
- *   changes, so an optimistic update made by one screen (ranking) is seen by another (quick
- *   voting deck) immediately.
- * - Each `setData` is a mutation: a response from a request that started before the latest
- *   mutation, or that was superseded by a newer request for the same key, is discarded. This
- *   keeps a slow background refresh from overwriting an optimistic vote or comment.
- * - The cache lives in the module, so it survives navigation: returning to a screen shows its
- *   data at once and refreshes quietly (docs/design-system.md › Anti-piscada). With `persist`,
- *   an entry is also kept in sessionStorage and survives a reload of the PWA.
- * - `status` is explicit: "loading" (nothing to show yet), "empty" (a confirmed empty answer),
- *   "error" (failed with nothing cached) or "ready". Empty never shows while loading.
- */
 type CacheEntry = { data: unknown; updatedAt: number };
 export type QueryStatus = "loading" | "empty" | "error" | "ready";
 type Request = { promise: Promise<unknown>; seq: number; version: number };
 
 const cache = new Map<string, CacheEntry>();
 const inflight = new Map<string, Request>();
-/** Mutation counter per key (bumped by setData). */
 const versions = new Map<string, number>();
-/** Sequence number of the newest request started per key. */
 const latestRequest = new Map<string, number>();
 const listeners = new Map<string, Set<() => void>>();
 const PERSIST_PREFIX = "clube-do-jogo:swr:";
 const persisted = new Set<string>();
-/** Per key: how a refetched answer combines with what is cached (e.g. keep pages loaded with "more"). */
 const mergers = new Map<string, (fresh: unknown, current: unknown) => unknown>();
 
 function readPersisted(key: string): CacheEntry | undefined {
@@ -53,7 +35,6 @@ function writePersisted(key: string, entry: CacheEntry) {
   try {
     sessionStorage.setItem(PERSIST_PREFIX + key, JSON.stringify(entry));
   } catch {
-    // Quota or blocked storage: the in-memory cache still works.
   }
 }
 let requestSeq = 0;
@@ -94,14 +75,12 @@ export function clearQueryCache() {
       if (storageKey?.startsWith(PERSIST_PREFIX)) sessionStorage.removeItem(storageKey);
     }
   } catch {
-    // Storage unavailable: nothing persisted.
   }
   versions.clear();
   latestRequest.clear();
   keys.forEach(emit);
 }
 
-/** Writes (or updates) cached data for a key and marks it as mutated. */
 export function setQueryData<T>(
   key: string,
   next: T | ((current: T | undefined) => T),
@@ -126,10 +105,6 @@ function startRequest(key: string, fetcher: () => Promise<unknown>) {
   return request;
 }
 
-/**
- * Returns fresh cached data or fetches it. A non-forced call reuses a compatible in-flight
- * request; `force` always starts a new one (an older request may predate a write).
- */
 export async function prefetchStaleQuery<T>(
   key: string,
   fetcher: () => Promise<T>,
@@ -155,7 +130,6 @@ export async function prefetchStaleQuery<T>(
       storeCache(key, value);
       return value;
     }
-    // Superseded by a newer request or by a local mutation: keep what is cached.
     const cached = cache.get(key);
     return (cached ? cached.data : data) as T;
   } finally {
@@ -179,18 +153,10 @@ export function useStaleQuery<T>(
   enabled = true,
   options: {
     staleTime?: number;
-    /** When this value changes, the data is refetched in the background (kept on screen). */
     revision?: unknown;
-    /** Keep the entry in sessionStorage too, so a reload shows it at once (small payloads only). */
     persist?: boolean;
-    /** While a new key loads (another month, another filter), keep showing the previous key's data. */
     keepPrevious?: boolean;
-    /** A confirmed answer that counts as empty: `status` becomes "empty" instead of "ready". */
     isEmpty?: (data: T) => boolean;
-    /**
-     * Combines a refetched answer with the cached one. Paginated lists use it to keep the pages
-     * loaded with "Mostrar mais" when the first page refreshes, so going back finds the same rows.
-     */
     merge?: (fresh: T, current: T | undefined) => T;
   } = {},
 ) {
@@ -201,7 +167,6 @@ export function useStaleQuery<T>(
     persisted.add(key);
     if (typeof window !== "undefined" && !cache.has(key)) {
       const stored = readPersisted(key);
-      // Restored entries count as stale: they show at once and refresh in the background.
       if (stored) cache.set(key, { data: stored.data, updatedAt: 0 });
     }
   }
@@ -275,7 +240,6 @@ export function useStaleQuery<T>(
     void load(true);
   }, [load, revision]);
 
-  // The last data shown (any key), kept with the "adjust state while rendering" pattern.
   const [previous, setPrevious] = useState<{ data: unknown } | null>(null);
   if (options.keepPrevious && entry && previous?.data !== entry.data)
     setPrevious({ data: entry.data });
@@ -300,7 +264,6 @@ export function useStaleQuery<T>(
   return {
     data: shown,
     status,
-    /** Showing the previous key's data while the current one loads. */
     isPlaceholder: entry === undefined && shown !== undefined,
     isInitialLoading,
     isRefreshing,

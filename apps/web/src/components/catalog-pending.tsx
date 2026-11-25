@@ -12,7 +12,6 @@ export function CatalogPending({
     { id: string; title: string; state: string }[]
   >([]);
   const [busy, setBusy] = useState("");
-  // A member's request counts once; the button stays done instead of inviting repeats.
   const [requestedIds, setRequestedIds] = useState<Set<string>>(
     () => new Set(),
   );
@@ -49,7 +48,6 @@ export function CatalogPending({
             "Pesquisa e revisão em andamento. Você pode continuar usando o app.",
           );
       } catch {
-        /* Offline or unmount: preserve the server-side job; never resubmit automatically. */
       }
     }
     void poll();

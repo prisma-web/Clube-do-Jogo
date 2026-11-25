@@ -20,11 +20,9 @@ import { LogGameSheet } from './LogGameSheet';
 import { gameStatusMeta, type IconName } from './status-meta';
 
 interface GameActions {
-  /** Opens "Registrar" for a new session, or the given log for editing. */
   openLog(game: DiaryGame, entry?: GameLog | null): void;
   openStatus(game: DiaryGame): void;
   openList(game: DiaryGame): void;
-  /** The long-press menu of a game: a shortcut, never the only way to any of its actions. */
   openMenu(game: DiaryGame): void;
 }
 
@@ -36,10 +34,6 @@ type Layer =
   | { kind: 'list'; game: DiaryGame }
   | { kind: 'menu'; game: DiaryGame };
 
-/**
- * The personal sheets of any game (Registrar, Status, Lista and the long-press menu), mounted once for the
- * signed-in app so every screen opens the same ones. Android's back button closes the open sheet (Modal).
- */
 export function GameActionsProvider({ children }: { children: ReactNode }) {
   const [layer, setLayerState] = useState<Layer | null>(null);
   const [lastLog, setLastLog] = useState<Extract<Layer, { kind: 'log' }> | null>(null);
@@ -51,7 +45,6 @@ export function GameActionsProvider({ children }: { children: ReactNode }) {
     if (next?.kind === 'log') setLastLog(next);
   }, []);
   const close = useCallback(() => setLayer(null), [setLayer]);
-  /** One sheet at a time: a sheet opened from another waits for the first to slide away. */
   const open = useCallback((next: Layer) => {
     if (switching.current) clearTimeout(switching.current);
     if (!current.current) {

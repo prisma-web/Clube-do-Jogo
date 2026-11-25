@@ -1,11 +1,6 @@
 import { GameCover } from "@/components/game-cover";
 import { cn } from "@/lib/utils";
 
-/**
- * Capa de jogo com geometria fixa (3:4 por padrão; passe outra proporção em `className`). O espaço fica
- * reservado antes de a imagem chegar e, sem capa, mostra o título sobre o fill do tema, nunca um ícone quebrado.
- * `thumb` é a versão de lista (só a inicial quando não há capa).
- */
 export function Poster({
   src,
   title,
@@ -15,10 +10,8 @@ export function Poster({
 }: {
   src?: string | null;
   title: string;
-  /** Miniatura de lista: raio pequeno e só a inicial no lugar da capa. */
   thumb?: boolean;
   className?: string;
-  /** Capa acima da dobra (hero): carrega sem lazy. */
   eager?: boolean;
 }) {
   const frame = cn(
@@ -52,15 +45,6 @@ export function Poster({
   );
 }
 
-/**
- * Grade de pôsteres; o espaçamento segue a grade de 4/8.
- *
- * - `shelf` (padrão): prateleiras de capas (Diário, perfil), em que a capa identifica o jogo e o título tem uma
- *   linha: 3 colunas no celular e mais conforme a largura.
- * - `browse`: cartões com título de duas linhas e linha de apoio (Explorar). Num celular de 360–430 px, 3 colunas
- *   deixam ~70 px para o nome e quase todo título sai cortado: 2 colunas até 480 px, 3 até 640 px e, daí em diante,
- *   tantas de ~150 px quantas couberem.
- */
 export function PosterGrid({
   className,
   layout = "shelf",

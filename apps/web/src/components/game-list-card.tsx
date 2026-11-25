@@ -3,7 +3,6 @@ import type { Game } from "@/lib/types";
 import { RatingDisplay } from "./rating-slider";
 import { Poster } from "./ui/poster";
 
-/** Linha de jogo (listas da biblioteca e do perfil): miniatura, título, metadados e ações à direita/abaixo. */
 export function GameListCard({
   game,
   action,

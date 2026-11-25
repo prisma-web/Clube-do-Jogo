@@ -1,11 +1,3 @@
-// Shared fixture for the phase 2 SQL tests (supabase/migrations/20261127*).
-//
-// Every test file opens one transaction on the local stack and always rolls it back; each step
-// runs inside a savepoint, so steps do not see each other's writes.
-//
-// PHASE2_REAPPLY=1 re-applies the 20261127* migrations inside that transaction first. They are
-// idempotent, so this is how an edited migration is tested before `npm run db:local` records it
-// (local database only; refused for any other host).
 import { readFileSync, readdirSync } from 'node:fs';
 import { test } from 'node:test';
 import pg from 'pg';
@@ -14,11 +6,8 @@ export const DB_URL = process.env.LOCAL_DB_URL || 'postgresql://postgres:postgre
 
 export type World = ReturnType<typeof world>;
 
-/** Ids for one test file; `block` keeps files from colliding with each other and with other suites. */
 export function world(block: number) {
   const id = (n: number) => `00000000-0000-4000-${block}-${String(n).padStart(12, '0')}`;
-  // A owner, B admin, C and D members, E banned, F stranger (no club), G left the club,
-  // H member of the other club only.
   const U = { A: id(1), B: id(2), C: id(3), D: id(4), E: id(5), F: id(6), G: id(7), H: id(8) };
   const SESSION = Object.fromEntries(Object.keys(U).map((k, i) => [k, id(301 + i)])) as Record<keyof typeof U, string>;
   return { id, U, SESSION, CLUB: id(101), OTHER_CLUB: id(102), GAMES: [id(201), id(202), id(203), id(204)], CYCLE: id(401), OLD_CYCLE: id(402), OTHER_CYCLE: id(403) };
@@ -42,7 +31,6 @@ export function helpers(db: pg.Client, w: World) {
     await db.query("SELECT set_config('request.jwt.claims', '', true)");
     await db.query('SET LOCAL ROLE service_role');
   }
-  /** Superuser, no session: for fixtures and for reading what RLS would hide. */
   async function asRoot() {
     await db.query('RESET ROLE');
     await db.query("SELECT set_config('request.jwt.claims', '', true)");
@@ -58,12 +46,10 @@ export function helpers(db: pg.Client, w: World) {
       return { error: error as pg.DatabaseError, rows: [] as T[] };
     }
   }
-  /** Calls an RPC and returns its single value; throws on error. */
   async function call<T = unknown>(sql: string, params: unknown[] = []): Promise<T> {
     const result = await db.query(`SELECT ${sql} AS value`, params);
     return result.rows[0].value as T;
   }
-  /** The stable error key (message) of a failing call, or null when it succeeds. */
   async function failure(sql: string, params: unknown[] = []) {
     const { error } = await attempt(`SELECT ${sql}`, params);
     return error ? error.message : null;
@@ -71,7 +57,6 @@ export function helpers(db: pg.Client, w: World) {
   async function rows<T extends pg.QueryResultRow = pg.QueryResultRow>(sql: string, params: unknown[] = []) {
     return (await db.query<T>(sql, params)).rows;
   }
-  /** Request limits count per transaction-time minute; clear them when a step makes many calls. */
   async function resetLimits() {
     const role = (await db.query('SELECT current_user AS u')).rows[0].u as string;
     const claims = (await db.query("SELECT current_setting('request.jwt.claims', true) AS c")).rows[0].c as string | null;
@@ -111,7 +96,6 @@ export function helpers(db: pg.Client, w: World) {
   return { as, asService, asRoot, attempt, call, failure, rows, resetLimits, step, notifications };
 }
 
-/** Begins the transaction and inserts people, two clubs, games and cycles. */
 export async function setup(db: pg.Client, w: World) {
   await db.connect();
   await db.query('BEGIN');

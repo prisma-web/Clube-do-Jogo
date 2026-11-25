@@ -1,4 +1,3 @@
-// Pilot-specific adapters, not a claim that filename matching proves media identity.
 export function selectImages(candidates, id) {
   const seen = new Set();
   return candidates.map(candidate => {

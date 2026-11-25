@@ -17,11 +17,6 @@ import { useStaleQuery } from "@/hooks/use-stale-query";
 import { CLUB_MEMBERS_KEY, fetchClubMembers, type ClubMember } from "@/lib/club-members";
 import { createClient } from "@/lib/supabase/client";
 
-/**
- * A closed cycle, as it was when it ended: its game, the class's final progress (the closing snapshot), the
- * conversation (read-only) and the member's own notes saved at closing. The open cycle lives on the club
- * page, so its month leads there.
- */
 export default function CyclePage() {
   const { month } = useParams<{ month: string }>();
   const { club, clubId } = useClub();
@@ -32,7 +27,6 @@ export default function CyclePage() {
   const open = cycle?.status === "active";
   const game = cycle?.game || null;
   const progress = useClassProgress(open ? null : game?.id, month);
-  // Only to reserve the class list's height while the snapshot loads (the same cache as the club page).
   const supabase = useMemo(() => createClient(clubId), [clubId]);
   const members = useStaleQuery<ClubMember[]>(
     CLUB_MEMBERS_KEY,
@@ -65,7 +59,6 @@ export default function CyclePage() {
         <BackLink fallbackHref={`${base}/ciclos`} label="Ciclos" />
       </div>
       <CycleHero game={game} cycle={cycle} past rows={progress.data} progressHref="#progresso" headingLevel={1} />
-      {/* Phone: progress, conversation, notes. Desktop: the conversation on the wide column. */}
       <div className="flex flex-col gap-6 min-[900px]:grid min-[900px]:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] min-[900px]:items-start min-[900px]:gap-5">
         <section aria-label="Conversa do ciclo" className="card order-2 min-w-0 px-4 pb-4 pt-1 min-[900px]:order-none">
           {threadId ? (

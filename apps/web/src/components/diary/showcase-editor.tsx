@@ -29,11 +29,6 @@ import { ProfileBackdrop } from "./profile-backdrop";
 const BACKDROP_MAX = 5;
 const clamp01 = (value: number) => Math.min(1, Math.max(0, value));
 
-/**
- * How one cover sits in its backdrop panel: drag the picture (or use the arrow keys) to choose the
- * part that shows, the slider zooms in, "Redefinir" goes back to the automatic framing. The panel
- * here is in full color so the person sees what they are framing; the backdrop above shows the result.
- */
 function FramingControl({
   url,
   title,
@@ -65,7 +60,6 @@ function FramingControl({
           const start = drag.current;
           const rect = box.current?.getBoundingClientRect();
           if (!start || !rect) return;
-          // Dragging the picture right shows more of its left side: the focal point moves left.
           const speed = 1.6 / value.zoom;
           onChange({
             ...value,
@@ -162,7 +156,6 @@ function Editor({
     setSaving(true);
     setError("");
     try {
-      // The highlights in their own order are the default: store nothing for them.
       const same =
         games.length === highlights.length && games.every((game, index) => game.id === highlights[index]?.id);
       await onSave({
@@ -182,7 +175,6 @@ function Editor({
 
   return (
     <div className="space-y-6 pb-2">
-      {/* Stays in view while the person scrolls to the colors and the intensity below. */}
       <div className="sticky top-0 z-10 -mx-1 h-32 overflow-hidden rounded-card bg-bg-2 shadow-[0_8px_20px_-12px_rgb(0_0_0/0.6)]">
         {panels.length ? (
           <ProfileBackdrop
@@ -352,10 +344,6 @@ function Editor({
   );
 }
 
-/**
- * "Editar vitrine": which favorites the profile backdrop shows and in what order (arrows, no hidden
- * drag gesture), and its one color from the palette, with a live preview of the backdrop on top.
- */
 export function ShowcaseEditor({
   open,
   onOpenChange,

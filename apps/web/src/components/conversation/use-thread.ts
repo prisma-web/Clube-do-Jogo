@@ -40,7 +40,6 @@ const LEVEL_LABELS: Record<ThreadNotificationLevel, string> = {
   muted: "Silenciada",
 };
 
-/** The demo club has no backend: its sample comments become a local, editable conversation. */
 async function demoThread(kind: ThreadKind, threadId: string): Promise<ThreadState> {
   const { demoComments } = await import("@/lib/demo-data");
   const messages = demoComments
@@ -86,14 +85,6 @@ async function demoThread(kind: ThreadKind, threadId: string): Promise<ThreadSta
   return { ...emptyThread(), messages };
 }
 
-/**
- * One conversation (the cycle's or a meeting's) through the `thread_*` RPCs: cached messages, optimistic
- * writes and live updates.
- *
- * Live updates never replace the list: a change in the thread's tables triggers one small reload of the
- * newest page, which is merged into what is on screen (same keys, so nothing blinks). A reload that
- * started before a local write is thrown away and repeated, so it cannot undo an optimistic change.
- */
 export function useThread(kind: ThreadKind, threadId: string | null) {
   const { clubId } = useClub();
   const supabase = useMemo(() => createClient(clubId), [clubId]);
@@ -113,8 +104,6 @@ export function useThread(kind: ThreadKind, threadId: string | null) {
       return mergeLatestPage(known.current.key === key ? known.current.data : undefined, page);
     },
     Boolean(threadId),
-    // Always revalidated on mount: the cache shows at once, and anything that arrived while no screen was
-    // listening comes with the first reload.
     { staleTime: 0, isEmpty: (state) => state.messages.length === 0 },
   );
   const { data: state, setData } = query;
@@ -135,7 +124,6 @@ export function useThread(kind: ThreadKind, threadId: string | null) {
     [toast],
   );
 
-  // ───── Live updates ─────
   const reloadTimer = useRef<number | undefined>(undefined);
   const scheduleReload = useRef<(delay: number) => void>(() => {});
   const reloadLatest = useCallback(async () => {
@@ -143,11 +131,9 @@ export function useThread(kind: ThreadKind, threadId: string | null) {
     const version = localVersion.current;
     try {
       const page = await fetchThreadPage(supabase, kind, threadId);
-      // A local write happened meanwhile: this page may predate it, so ask again instead of applying it.
       if (version !== localVersion.current) return scheduleReload.current(150);
       setData((current) => mergeLatestPage(current, page));
     } catch {
-      // Offline or a transient failure: the next event or the return to the tab reloads.
     }
   }, [isDemo, kind, setData, supabase, threadId]);
   useEffect(() => {
@@ -163,7 +149,6 @@ export function useThread(kind: ThreadKind, threadId: string | null) {
     const messages = kind === "cycle" ? "club_comments" : "club_messages";
     const reactions = kind === "cycle" ? "comment_reactions" : "club_message_reactions";
     const messageFilter = kind === "cycle" ? `club_id=eq.${clubId}` : `thread_id=eq.${threadId}`;
-    // DELETE events carry only the key and skip the filter: reload when the key is on screen (or unknown).
     const onChange = (payload: { eventType: string; old: Record<string, unknown> }) => {
       if (payload.eventType !== "DELETE") return schedule();
       const id = payload.old.id ?? payload.old.message_id ?? payload.old.comment_id;
@@ -180,7 +165,6 @@ export function useThread(kind: ThreadKind, threadId: string | null) {
           onChange,
         ),
     );
-    // Events missed while the tab was hidden or offline.
     const onVisible = () => {
       if (document.visibilityState === "visible") schedule();
     };
@@ -194,7 +178,6 @@ export function useThread(kind: ThreadKind, threadId: string | null) {
     };
   }, [clubId, isDemo, kind, supabase, threadId]);
 
-  // ───── Writes ─────
   const author = useMemo<ThreadMessage["author"]>(
     () => ({
       id: myId,
@@ -205,7 +188,6 @@ export function useThread(kind: ThreadKind, threadId: string | null) {
     [myId, profile],
   );
 
-  /** Sends a message. False when it failed (the composer then gives the text back). */
   const send = useCallback(
     async (text: string, picked: readonly MentionPerson[], replyTo: ThreadMessage | null) => {
       if (!threadId) return false;
@@ -297,7 +279,6 @@ export function useThread(kind: ThreadKind, threadId: string | null) {
     [fail, isDemo, kind, mutate, myId, supabase],
   );
 
-  /** Changes the level at once and saves it; false (and the previous level back) when it failed. */
   const applyLevel = useCallback(
     async (level: ThreadNotificationLevel, custom = true) => {
       const previous = known.current.data;

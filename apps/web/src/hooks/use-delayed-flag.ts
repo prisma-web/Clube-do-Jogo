@@ -2,10 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 
-/**
- * Liga só depois de `delay` ms com `value` verdadeiro e, uma vez ligado, fica pelo menos `minVisible` ms.
- * É a regra do skeleton: respostas rápidas nunca mostram carregamento, e um skeleton visível não pisca.
- */
 export function useDelayedFlag(value: boolean, delay = 300, minVisible = 400) {
   const [shown, setShown] = useState(false);
   const shownAt = useRef(0);

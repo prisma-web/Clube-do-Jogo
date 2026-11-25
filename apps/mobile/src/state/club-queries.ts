@@ -4,7 +4,6 @@ import type { ClubMeetingSummary } from '@clube-do-jogo/domain';
 import { getMobileClubSupabaseClient } from '@/platform';
 import { useAppInternal } from './app-provider';
 
-/** Every cycle of the active club, newest first, each with its game. */
 export function useClubCycles() {
   const context = useAppInternal();
   return useQuery<CycleState, Error>({
@@ -14,7 +13,6 @@ export function useClubCycles() {
   });
 }
 
-/** The active club's meetings (same RPC as the web's Encontros). Empty in the demo. */
 export function useClubMeetings() {
   const context = useAppInternal();
   return useQuery<ClubMeetingSummary[], Error>({
@@ -31,7 +29,6 @@ export function useClubMeetings() {
   });
 }
 
-/** The next scheduled meeting, or the one being planned. */
 export function nextMeeting(meetings: readonly ClubMeetingSummary[] | undefined): ClubMeetingSummary | null {
   if (!meetings?.length) return null;
   const now = Date.now();

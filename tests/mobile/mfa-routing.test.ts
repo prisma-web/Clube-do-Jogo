@@ -27,7 +27,6 @@ test('a session waiting on the code goes to the challenge from anywhere, and sta
   assert.deepEqual(decideRootNavigation({
     ready: true, userId: null, settledUserId: null, pathname: MFA_ROUTE, pendingIntent: null, mfaPending: true,
   }), { type: 'none' });
-  // Nothing is decided while the session is still loading.
   assert.deepEqual(decideRootNavigation({
     ready: false, userId: null, settledUserId: null, pathname: '/login', pendingIntent: null, mfaPending: true,
   }), { type: 'none' });
@@ -36,16 +35,12 @@ test('a session waiting on the code goes to the challenge from anywhere, and sta
 test('a deep link waits through the challenge and opens once the code is accepted', () => {
   captureNavIntent('clubedojogo://jogos/game-42');
   const intent = peekNavIntent();
-  // Challenge pending: the intent is neither opened nor dropped (a signed-out state would clear it
-  // when a settled identity existed).
   assert.deepEqual(decideRootNavigation({
     ready: true, userId: null, settledUserId: 'user-a', pathname: MFA_ROUTE, pendingIntent: intent, mfaPending: true,
   }), { type: 'none' });
-  // Verified: the account loads under a not-yet-settled identity and the intent opens.
   assert.deepEqual(decideRootNavigation({
     ready: true, userId: 'user-a', settledUserId: null, pathname: '/', pendingIntent: intent, mfaPending: false,
   }), { type: 'open-intent', intent: { pathname: '/(app)/jogos/[id]', params: { id: 'game-42' } } });
-  // Without a deep link it opens the club home.
   assert.deepEqual(decideRootNavigation({
     ready: true, userId: 'user-a', settledUserId: null, pathname: '/', pendingIntent: null,
   }), { type: 'open-home' });
@@ -54,19 +49,12 @@ test('a deep link waits through the challenge and opens once the code is accepte
 test('crossing the two-step boundary rehydrates; repeated events on either side do not', () => {
   const signedIn = { ready: true, userId: 'user-a', isDemo: false, mfaUserId: null };
   const waiting = { ready: true, userId: null, isDemo: false, mfaUserId: 'user-a' };
-  // Signed in with the password, factor on the account → challenge.
   assert.equal(shouldHydrateAuthSession('user-a', { ready: true, userId: null, isDemo: false }, true), true);
-  // Token refresh while waiting: same state.
   assert.equal(shouldHydrateAuthSession('user-a', waiting, true), false);
-  // MFA_CHALLENGE_VERIFIED: load the account.
   assert.equal(shouldHydrateAuthSession('user-a', waiting, false), true);
-  // Token refresh of an assured session: nothing to do.
   assert.equal(shouldHydrateAuthSession('user-a', signedIn, false), false);
-  // A factor verified elsewhere (or the one this session used removed): back to the challenge.
   assert.equal(shouldHydrateAuthSession('user-a', signedIn, true), true);
-  // Signing out from the challenge.
   assert.equal(shouldHydrateAuthSession(null, waiting, false), true);
-  // Another account.
   assert.equal(shouldHydrateAuthSession('user-b', waiting, true), true);
 });
 

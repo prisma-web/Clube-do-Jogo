@@ -76,11 +76,6 @@ export function resetAuthCallbacksForTests() {
 
 export type AssuranceClient = { auth: { mfa: Pick<SupabaseClient['auth']['mfa'], 'getAuthenticatorAssuranceLevel'> } };
 
-/**
- * Local mirror of the server's session_assured() level rule: a session exists and, when the
- * account has a verified MFA factor, the token is aal2. Read from the stored session (no network);
- * revocation is still decided by the server, which answers 403.
- */
 export async function mobileSessionAssured(client: AssuranceClient | null): Promise<boolean> {
   if (!client) return false;
   const { data, error } = await client.auth.mfa.getAuthenticatorAssuranceLevel();

@@ -13,11 +13,6 @@ import { Sheet } from "@/components/ui/sheet";
 import { DelayedSkeleton, Skeleton } from "@/components/ui/skeleton";
 import { countGames, diaryKeys, fetchListMemberships, type DiaryGame, type ListMembership, type ListSummary } from "@/lib/diary";
 
-/**
- * "Adicionar a uma lista": the person's lists, each marked when it already has the game. Tapping
- * adds the game at the end of a list or takes it out (the toast offers "Desfazer"); "Nova lista"
- * creates one with the game in it.
- */
 export const AddToListSheet = personal(function AddToListSheet({
   open,
   onOpenChange,
@@ -103,8 +98,6 @@ export const AddToListSheet = personal(function AddToListSheet({
                       }
                       title={list.title}
                       subtitle={<span className="tabular">{countGames(list.item_count)}</span>}
-                      // A mark, not a word: on a 360 px phone "Adicionar" / "Na lista" left the list's name a
-                      // few letters long. The row's aria-pressed says the state to screen readers.
                       trailing={
                         has ? (
                           <span className="grid size-7 place-items-center rounded-full bg-accent-solid text-accent-fg">

@@ -1,6 +1,4 @@
-/* Fogueira Cósmica — observatório de campo: fogueira quente contra o cosmos, registros de bordo. */
 :root[data-theme='cosmic-campfire'] {
-  /* Sementes semânticas (tokens.css deriva o resto). */
   --bg: #010205;
   --bg-2: #0b1117;
   --bg-3: #141c24;
@@ -17,11 +15,8 @@
   --r-sheet: 24px;
 }
 
-/* Efeitos do tema: variáveis de material (padrão, luz ambiente, sombra) e os acabamentos próprios dele. */
 :root[data-theme='cosmic-campfire'] {
   --theme-shadow: 0 20px 60px rgb(0 4 10 / 48%), inset 0 1px rgb(248 225 190 / 3%);
-  /* Navegação sem desfoque de fundo: atrás dela a cena se move o tempo todo, e o desfoque seria refeito a cada
-     quadro. O vidro fica quase opaco, que no escuro do tema dá o mesmo efeito. */
   --glass-bg: color-mix(in srgb, var(--bg-raised) 93%, transparent);
   --glass-bg-strong: color-mix(in srgb, var(--bg-raised) 97%, transparent);
   --glass-blur: none;
@@ -32,7 +27,6 @@
   background: #010205;
 }
 :root[data-theme='cosmic-campfire'] .theme-ambient {
-  /* + o que o teclado encolheu (Android): o degradê não se espreme acima dele. */
   height: calc(100lvh + var(--keyboard-shrink, 0px));
   mask-image: none;
   -webkit-mask-image: none;
@@ -192,7 +186,6 @@
   position: absolute;
   inset: 0;
   z-index: 0;
-  /* A paisagem é estática: o ajuste de cor está gravado na imagem (v2), sem filtro nem "respiração" em tela cheia. */
   background-image: url('/themes/cosmic-campfire/hearth-desktop-v2.webp');
   background-position: center calc(100% - 42px);
   background-repeat: no-repeat;
@@ -224,7 +217,6 @@
   z-index: 2;
   width: min(74vw, 960px);
   height: 48vh;
-  /* O gradiente já é macio: sem desfoque. Só a opacidade pulsa (escala de um brilho tão grande custa caro). */
   background: radial-gradient(ellipse at 50% 78%, rgb(236 115 32 / 33%), rgb(174 62 13 / 12%) 38%, transparent 70%);
   opacity: .78;
   transform: translateX(50%);
@@ -536,7 +528,6 @@
   94% { opacity: 0; transform: translate3d(42px, 42px, 0) rotate(43deg) scaleX(1.35); }
 }
 
-/* Herói do ciclo: noite de observação — linha de sinal ciano no topo, véu noturno sobre a arte, selo de fogo. */
 :root[data-theme='cosmic-campfire'] .cycle-hero {
   box-shadow: 0 0 0 1px rgb(224 187 138 / 18%), 0 20px 60px rgb(0 4 10 / 55%);
 }
@@ -559,13 +550,11 @@
   box-shadow: 0 26px 50px -12px rgb(0 4 10 / 80%), 0 0 0 1px rgb(245 196 141 / 28%);
 }
 
-/* Barra superior opaca: sem desfoque, uma barra translúcida deixaria o texto rolado aparecer por trás. */
 :root[data-theme='cosmic-campfire'] .shell-topbar {
   background: var(--bg);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
-/* Navegação: a aba ativa tem uma brasa na base. */
 :root[data-theme='cosmic-campfire'] .shell-tabbar span.pointer-events-none.absolute {
   background: rgb(239 161 90 / 12%);
   box-shadow: inset 0 -2px 0 rgb(239 161 90 / 75%);

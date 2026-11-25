@@ -22,11 +22,6 @@ type ClubGameOps = Pick<
 const resultError = (result: unknown) =>
   result && typeof result === "object" && "error" in result ? (result as { error?: unknown }).error || null : null;
 
-/**
- * The same operations as the active club's (`useApp`), for any club the person administers: the
- * game page is club-agnostic, so the admin picks the club. Reads that club's active cycle when the
- * dialog opens; after a change, the app's active club state is refreshed too (it may be the same).
- */
 function useTargetClubOps(club: Club | null | undefined, open: boolean): ClubGameOps | null {
   const { runOptimistic, showError, refreshClubState, isDemo } = useApp();
   const supabase = useMemo(() => (club ? createClient(club.id) : null), [club]);
@@ -128,7 +123,6 @@ function useTargetClubOps(club: Club | null | undefined, open: boolean): ClubGam
   }, [activeCycle, club, isDemo, loadCycle, refreshClubState, runOptimistic, showError, supabase]);
 }
 
-/** The URL dialog id of the admin dialog: one per club when the dialog targets a given club. */
 export function clubGameDialogId(club?: Pick<Club, "slug"> | null) {
   return club ? `club-game-${club.slug}` : "club-game";
 }
@@ -140,12 +134,7 @@ export function ClubGameAdminDialog({
   className,
 }: {
   game: Game;
-  /**
-   * The club to change. Without it, the active club (`useApp`). The game page passes it: it is not
-   * tied to a club, so the admin picks one of the clubs they administer.
-   */
   club?: Club | null;
-  /** `none`: sem gatilho próprio (abra com `useUrlDialog(clubGameDialogId(club), { item: game.id }).show()`). */
   variant?: "button" | "icon" | "none";
   className?: string;
 }) {

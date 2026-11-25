@@ -8,7 +8,6 @@ import { audienceCode, type ProfileAudience } from "@/lib/diary";
 import { AUDIENCES } from "./profile-audience";
 import { useDiary } from "./scope";
 
-/** Your library's visibility (`account_preferences.library_visibility`, "private" when never chosen). */
 function useLibraryVisibility() {
   const { supabase, userId, isDemo } = useDiary();
   return useStaleQuery<string>(
@@ -22,11 +21,6 @@ function useLibraryVisibility() {
   );
 }
 
-/**
- * The bar over "Ver como os outros veem": who is being imagined (anyone, or a follower: the two
- * audiences a public profile has), what that visitor gets, and "Sair". It also says who sees your
- * games and statuses (the library, the one part that depends on clubs), with the privacy setting.
- */
 export function ProfilePreviewBanner({
   audience,
   onChange,
@@ -81,7 +75,6 @@ export function ProfilePreviewBanner({
       </div>
       <p className="pb-0.5 pl-6 text-footnote text-label-2">{current.hint}</p>
       {library.data && (
-        // Favorites and the backdrop are the profile's (public); the games and statuses are the library's.
         <p className="mt-1.5 pl-6 text-footnote text-label-2">
           {closed ? "Seus jogos e status (biblioteca) não aparecem para ninguém." : "Seus jogos e status (biblioteca) aparecem só para quem está nos seus clubes."}{" "}
           <Link href="/conta" className="font-semibold text-accent-text">

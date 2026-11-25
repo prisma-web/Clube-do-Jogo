@@ -1,12 +1,3 @@
-// Portrait-cover discovery for games whose cover is landscape, square or missing.
-// Free, key-less sources in order of preference:
-//   1. Steam library capsule named by the store manifest (name-checked), then the
-//      conventional library_600x900_2x path;
-//   2. GOG box art, through the GOG ID recorded in Wikidata (P2725);
-//   3. TheGamesDB front box art, same title + platform + year as the game;
-//   4. lead image of the game's article in another Wikipedia (same QID), portrait only.
-// Candidates are downloaded, decoded and encoded once (600×900, WebP 80) into
-// <data>/enrich/covers/. Nothing here touches catalog.json: `enrich.mjs apply` publishes.
 import { createHash } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
@@ -23,7 +14,6 @@ const WIKIS = ["pt", "es", "it", "fr", "ja", "de", "ru", "ko", "zh", "fi", "sv",
 const NOT_A_COVER = /logo|icon|wordmark|symbol|screenshot|screen[ _-]?shot|title[ _-]?screen|gameplay|cabinet|arcade[ _-]?machine|photo|map|banner|\.svg$/i;
 const COVER_HINT = /cover|box|capa|caratula|car%C3%A1tula|portada|copertina|jaquette|couverture|packshot|flyer|poster|cartel|boxart/i;
 
-/** Steam appid: one non-deprecated Wikidata claim, else the store identity the collector verified. */
 export function steamAppId(game, entity) {
   const ids = [...new Set(values(entity, "P1733"))].filter((id) => /^\d+$/.test(String(id)));
   if (ids.length === 1) return String(ids[0]);
@@ -36,18 +26,13 @@ export function gogSlug(entity) {
     .filter((slug) => /^[a-z0-9_]+$/.test(slug));
   return slugs.length === 1 ? slugs[0] : null;
 }
-/** Portrait lead image of a Wikipedia page, unless its file name says it is not box art. */
 export function wikipediaCover(page, language) {
   const image = page?.original;
   const name = String(page?.pageimage || "");
   if (!image?.source || !portrait(image) || NOT_A_COVER.test(name)) return null;
   if (image.width < 240 || image.height < 320) return null;
-  // Box art is non-free, so a Wikipedia keeps it as a local upload. A lead image hosted on
-  // Commons is a free photo or screenshot (a cosplayer, a handheld, the developer's office)
-  // unless its file name says it is a cover.
   if (/\/wikipedia\/commons\//.test(image.source) && !COVER_HINT.test(name)) return null;
   return {
-    // Thumbnails keep huge scans within the download cap; small originals are used as they are.
     url: image.width > 1200 && page.thumbnail?.source ? page.thumbnail.source : image.source,
     source: `https://${language}.wikipedia.org/wiki/${encodeURIComponent(String(page.title).replaceAll(" ", "_"))}`,
     kind: `Imagem principal da Wikipédia (${language})`,
@@ -91,9 +76,7 @@ export async function discoverCovers(dir, { limit = Infinity, ids, retry = false
     await atomic(stagedPath, staged);
   };
 
-  /** Download, decode and stage one candidate. Returns true when accepted. */
   async function consider(game, candidate) {
-    // Rejections recorded on the game, plus the ones a visual check left on the staged entry.
     const rejected = [...(game.provenance?.rejectedCovers || []), ...(staged.games[game.id].rejected || [])].some((old) => old.url === candidate.url);
     if (rejected || candidate.url === game.provenance?.cover?.url) { note(game, candidate.kind, "already-rejected-or-current"); return false; }
     try {
@@ -102,7 +85,6 @@ export async function discoverCovers(dir, { limit = Infinity, ids, retry = false
       const meta = await decoder.metadata();
       const size = { width: meta.width, height: meta.height };
       if (!(meta.width >= 240 && meta.height >= 320)) { note(game, candidate.kind, `too-small:${meta.width}x${meta.height}`); return false; }
-      // A game with no image accepts authentic box art in any shape; a replacement must be portrait.
       if (!portrait(size) && (game.image_url || !candidate.boxart)) { note(game, candidate.kind, `not-portrait:${meta.width}x${meta.height}`); return false; }
       const { bytes, stored } = await encodeCover(decoder);
       const file = `enrich/covers/${game.id}.webp`;
@@ -117,7 +99,6 @@ export async function discoverCovers(dir, { limit = Infinity, ids, retry = false
     finally { await checkpoint(); }
   }
 
-  // 1. Steam, 40 appids per manifest request.
   const steam = pending().map((game) => [game, steamAppId(game, entities.get(game.id))]).filter(([, id]) => id);
   for (let i = 0; i < steam.length; i += 40) {
     const chunk = steam.slice(i, i + 40);
@@ -134,13 +115,11 @@ export async function discoverCovers(dir, { limit = Infinity, ids, retry = false
       if (named === false) { note(game, "Steam manifest", `identity-mismatch:${item.name}`); return; }
       const candidate = item ? steamCover(item, game, id) : null;
       if (candidate && await consider(game, candidate)) return;
-      // Manifest unavailable or without a capsule: the conventional path, Wikidata identity only.
       await consider(game, steamPortraitCover(id));
     });
   }
   await checkpoint(true);
 
-  // 2. GOG box art.
   await pool(pending().map((game) => [game, gogSlug(entities.get(game.id))]).filter(([, slug]) => slug), 2, async ([game, slug]) => {
     try {
       const product = await gogProduct(net, slug);
@@ -152,7 +131,6 @@ export async function discoverCovers(dir, { limit = Infinity, ids, retry = false
   });
   await checkpoint(true);
 
-  // 3. TheGamesDB front box art (exact title, platform and year).
   await pool(pending(), 1, async (game) => {
     try {
       const search = await net.get(`https://thegamesdb.net/search.php?name=${encodeURIComponent(stripYear(game.title))}`, { cap: 2_000_000 });
@@ -170,7 +148,6 @@ export async function discoverCovers(dir, { limit = Infinity, ids, retry = false
   });
   await checkpoint(true);
 
-  // 4. Other-language Wikipedias, 50 titles per request.
   const remaining = pending();
   const found = new Map();
   for (const language of WIKIS) {
@@ -190,7 +167,6 @@ export async function discoverCovers(dir, { limit = Infinity, ids, retry = false
     }
   }
   await pool(remaining, 3, async (game) => {
-    // File names that say "cover/box" first; the language order is the tie-break.
     const candidates = (found.get(game.id) || []).sort((a, b) => Number(b.hinted) - Number(a.hinted));
     if (!candidates.length) note(game, "Wikipedias", "no-portrait-lead-image");
     for (const candidate of candidates.slice(0, 3)) if (await consider(game, candidate)) return;
@@ -203,10 +179,7 @@ export async function discoverCovers(dir, { limit = Infinity, ids, retry = false
     network: net.counters };
 }
 
-/** GOG product (title, box art, YouTube videos) for a store slug. Shared with the trailer pass. */
 export async function gogProduct(net, slug) {
-  // The store page is the only public slug → product ID mapping. It is large, so only
-  // the resulting ID is kept (cache/enrich/gog-slugs.json).
   const file = resolve(net.cacheDir, "gog-slugs.json");
   const known = await readJson(file, {});
   let mapping = known[slug];
@@ -226,10 +199,6 @@ export async function gogProduct(net, slug) {
   };
 }
 
-/**
- * Visual check verdict: drop the staged candidate of a game and remember why. `apply` copies
- * the rejection to `provenance.rejectedCovers`, so no later pass selects that URL again.
- */
 export async function rejectStagedCover(dir, gameId, reason) {
   const stagedPath = resolve(dir, STAGED_COVERS);
   const staged = await readJson(stagedPath, { schema: 1, games: {} });

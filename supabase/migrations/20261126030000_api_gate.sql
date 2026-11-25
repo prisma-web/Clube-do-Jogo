@@ -1,15 +1,3 @@
--- One round trip for the web proxy's API gate, and a closed set of rate-limit buckets.
---
--- apps/web/src/proxy.ts used to call rpc/session_assured and then rpc/consume_request_limit
--- for every API request. api_gate does both in one call and returns a status the proxy maps
--- to HTTP: 'unauthenticated' -> 401, 'unassured' -> 403, 'limited' -> 429, 'ok' -> continue.
--- A NULL bucket checks the session only (used for the development-only local media route).
---
--- consume_request_limit stored any bucket name it received, so one account could create an
--- unbounded number of request_limits rows. Unknown names are now refused (false) without
--- writing. Known buckets: catalog, invite, checkout, push (web proxy), comment (comment
--- trigger), notes and push-record (personal payload trigger). It stays executable by
--- authenticated so the previous web deployment keeps working during the rollout.
 BEGIN;
 
 CREATE OR REPLACE FUNCTION public.consume_request_limit(bucket_name text) RETURNS boolean

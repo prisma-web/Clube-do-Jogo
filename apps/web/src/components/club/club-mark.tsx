@@ -4,11 +4,6 @@ import { clubArt, type ClubArtSource } from "@/lib/club-art";
 import { cn, initials } from "@/lib/utils";
 import { ClubArtwork, useClubPicture } from "./club-art";
 
-/**
- * The club's small tile (lists, the club switcher, the sidebar): its photo or, without one, its
- * placeholder art under the initials. A club known only by name (an invite preview) keeps the
- * monogram on the theme's accent.
- */
 export function ClubMark({
   club,
   className = "size-9 text-footnote",
@@ -39,7 +34,6 @@ export function ClubMark({
       ) : (
         <>
           <ClubArtwork art={clubArt(club as ClubArtSource)} className="absolute inset-0" />
-          {/* Text on the art: white on a dark veil in every theme (the art is a picture, not a surface). */}
           <span className="absolute inset-0 bg-black/30" />
           <span className="relative text-white [text-shadow:0_1px_2px_rgb(0_0_0/0.6)]">{initials(club.name)}</span>
         </>

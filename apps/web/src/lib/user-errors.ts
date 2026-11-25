@@ -1,10 +1,3 @@
-/**
- * Turns errors from fetch, PostgREST/Supabase and database triggers into short Portuguese
- * messages for members. Raw English or Postgres text never reaches the screen: an error that is
- * not recognised gets the caller's fallback.
- */
-
-/** An error whose message was written for members and can be shown as is. */
 export class UserFacingError extends Error {
   constructor(message: string) {
     super(message);
@@ -19,8 +12,6 @@ export const OFFLINE_MESSAGE =
 const NETWORK_PATTERN =
   /failed to fetch|networkerror|network request failed|load failed|fetch failed|internet connection appears to be offline|err_internet_disconnected|err_network/i;
 
-// Database triggers raise these (supabase/migrations: enforce_club_vote, cycle guards, guard_personal_payload).
-// Both the historical English messages and snake_case codes are recognised.
 const KNOWN_MESSAGES: Array<[RegExp, string]> = [
   [
     /vote[_ ]limit[_ ]reached/i,
@@ -79,7 +70,6 @@ function field(error: unknown, name: "message" | "code" | "hint"): string {
   return typeof value === "string" ? value : "";
 }
 
-/** True for a request that never reached the server (offline, DNS, aborted connection). */
 export function isNetworkError(error: unknown): boolean {
   if (typeof navigator !== "undefined" && navigator.onLine === false)
     return true;
@@ -94,7 +84,6 @@ export function userErrorMessage(
   if (error instanceof UserFacingError) return error.message;
   const message = field(error, "message");
   const code = field(error, "code");
-  // Database contract: a stable snake_case key in `message`, the Portuguese text in `hint`.
   const hint = field(error, "hint");
   if (hint && /^[a-z0-9]+(?:_[a-z0-9]+)+$/.test(message)) return hint;
   for (const [pattern, text] of KNOWN_MESSAGES)
@@ -113,7 +102,6 @@ export function toUserError(
     : new UserFacingError(userErrorMessage(error, fallback));
 }
 
-/** Awaits a Supabase request and throws a member-friendly error when it failed. */
 export async function ensureOk<T extends { error: unknown }>(
   request: PromiseLike<T>,
   fallback = DEFAULT_ERROR_MESSAGE,
@@ -128,10 +116,6 @@ export async function ensureOk<T extends { error: unknown }>(
   return result;
 }
 
-/**
- * Reads a JSON API response, turning network failures, non-JSON error pages and `{ error }`
- * payloads into member-friendly errors. API routes in this app already answer in Portuguese.
- */
 export async function readJsonResponse<T>(
   request: Promise<Response>,
   fallback: string,

@@ -6,14 +6,6 @@ import { ChevronDown } from "lucide-react";
 import { motionTokens, prefersReducedMotion } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
-/**
- * Disclosure (acordeão): um cabeçalho que abre e fecha uma seção, como o `DisclosureGroup` do SwiftUI e as linhas
- * expansíveis do Ajustes do iOS. A seção cresce em altura com esmaecimento e o chevron gira, com a mola
- * `motionTokens.disclosure` (~300 ms, sem bounce); com movimento reduzido abre e fecha na hora.
- *
- * O botão leva `aria-expanded` e `aria-controls`; fechada, a seção sai do DOM (nada focável escondido).
- * Controlado (`open` + `onOpenChange`) ou não (`defaultOpen`).
- */
 export function Disclosure({
   summary,
   meta,
@@ -26,16 +18,13 @@ export function Disclosure({
   chevronClassName,
   children,
 }: {
-  /** O título do cabeçalho. */
   summary: React.ReactNode;
-  /** Texto curto antes do chevron ("2 de 5", "Opcional"). */
   meta?: React.ReactNode;
   open?: boolean;
   defaultOpen?: boolean;
   onOpenChange?: (open: boolean) => void;
   className?: string;
   triggerClassName?: string;
-  /** Padding e layout do conteúdo (dentro da parte que anima, para a altura não pular). */
   contentClassName?: string;
   chevronClassName?: string;
   children: React.ReactNode;

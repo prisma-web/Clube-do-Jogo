@@ -1,8 +1,3 @@
-// scripts/media/migrate-avatars.mjs against the local Supabase Storage bucket, with image links
-// served by a fixture server here: dry run uploads nothing, --execute stores WebP copies
-// (≤ 512 px, ≤ 200 KB, aspect kept) and prints guarded UPDATEs, a second run is identical, and bad
-// links (404, SVG, HTML, oversized) are reported, not copied. Local stack only.
-//   npm run test:avatar-migration
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createServer } from "node:http";
@@ -51,7 +46,6 @@ const work = await mkdtemp(join(tmpdir(), "avatar-migration-"));
 const input = join(work, "profiles.json");
 await writeFile(input, JSON.stringify(profiles));
 const script = resolve("scripts/media/migrate-avatars.mjs");
-// Asynchronous: the fixture server above answers from this same process.
 const run = (...extra) =>
   new Promise((done, fail) => {
     const child = spawn(process.execPath, ["--disable-warning=MODULE_TYPELESS_PACKAGE_JSON", script, "--local", "--input", input, "--allow-insecure-sources", ...extra]);

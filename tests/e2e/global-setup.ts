@@ -2,11 +2,6 @@ import { removeTestData } from "./cleanup";
 
 const BASE = "http://127.0.0.1:43122";
 
-/**
- * Harbor's `next dev` compiles each route on its first hit, which can take longer than a test step waits on a
- * busy machine. One request per route the suite visits compiles them up front (ids that do not exist are fine:
- * the route compiles either way).
- */
 async function warmUp() {
   const health = await fetch(`${BASE}/api/health`).catch(() => null);
   if (!health?.ok)
@@ -49,7 +44,6 @@ async function warmUp() {
 }
 
 export default async function globalSetup() {
-  // Leftovers of an interrupted run (older than two hours, so a run in progress elsewhere is safe).
   await removeTestData("e2e-", 120);
   await warmUp();
 }

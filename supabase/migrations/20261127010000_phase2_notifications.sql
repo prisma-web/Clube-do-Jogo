@@ -1,28 +1,5 @@
--- Phase 2 (docs/product-direction.md §5, §9): in-app notifications and per-person push.
---
--- user_notifications is the Atividade inbox. Rows are created only by SECURITY DEFINER code
--- (notify_users, called from triggers and RPC steps of the later 20261127* migrations); a member
--- reads their own rows and may change only read_at.
---
--- Push for these notifications leaves through the existing notification_outbox, one row per
--- recipient (recipient_user_id + notification_id). The operations worker
--- (apps/operations-worker/src/notifications.ts) broadcasts every row in state 'pending' /
--- 'retryable_failure' / 'sending' to the whole club, so per-person rows use their own states and
--- that worker never sees them:
---   user_pending -> user_sending -> sent | user_retry -> ... | failed | cancelled
--- They are claimed by /api/push/worker (claim_user_push_jobs / complete_user_push_job, service
--- role), which sends web push and queues native push through the existing delivery code.
--- A job is cancelled instead of delivered when the person already read the notification, left
--- the club, turned push off, or the job is older than a day.
---
--- Rules enforced here for every notification: never notify the actor, never notify someone who
--- blocked the actor, one row per (person, dedupe_key).
---
--- Additive and idempotent: new table, new nullable columns on notification_outbox, new functions.
--- consume_request_limit keeps every existing bucket and gains the phase 2 ones.
 BEGIN;
 
--- Request-limit buckets used by the phase 2 RPCs (per account, per minute).
 CREATE OR REPLACE FUNCTION public.consume_request_limit(bucket_name text) RETURNS boolean
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 DECLARE cap integer; count_now integer;
@@ -63,7 +40,6 @@ CREATE TABLE IF NOT EXISTS public.user_notifications (
  CONSTRAINT user_notifications_href_limit CHECK (href ~ '^/' AND char_length(href) <= 512),
  CONSTRAINT user_notifications_payload_limit CHECK (jsonb_typeof(payload) = 'object' AND octet_length(payload::text) <= 4096)
 );
--- Inbox page (newest first, keyset on created_at/id) and the unread badge (total and per club).
 CREATE INDEX IF NOT EXISTS user_notifications_feed ON public.user_notifications (user_id, created_at DESC, id);
 CREATE INDEX IF NOT EXISTS user_notifications_unread ON public.user_notifications (user_id, club_id) WHERE read_at IS NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS user_notifications_dedupe ON public.user_notifications (user_id, dedupe_key) WHERE dedupe_key IS NOT NULL;
@@ -84,7 +60,6 @@ GRANT SELECT ON public.user_notifications TO authenticated;
 GRANT UPDATE (read_at) ON public.user_notifications TO authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.user_notifications TO service_role;
 
--- Per-person push jobs in the existing outbox.
 ALTER TABLE public.notification_outbox ADD COLUMN IF NOT EXISTS recipient_user_id uuid REFERENCES auth.users(id) ON DELETE CASCADE;
 ALTER TABLE public.notification_outbox ADD COLUMN IF NOT EXISTS notification_id uuid REFERENCES public.user_notifications(id) ON DELETE CASCADE;
 ALTER TABLE public.notification_outbox ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now();
@@ -93,10 +68,6 @@ CREATE INDEX IF NOT EXISTS notification_outbox_user_due ON public.notification_o
 CREATE INDEX IF NOT EXISTS notification_outbox_notification ON public.notification_outbox (notification_id) WHERE notification_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS notification_outbox_recipient ON public.notification_outbox (recipient_user_id) WHERE recipient_user_id IS NOT NULL;
 
--- Creates one notification per recipient and, when push_title is given, one push job each.
--- recipients: candidate ids (duplicates, NULLs and the actor are dropped; people who blocked the
---   actor are dropped). push_recipients: NULL = push to everyone notified, otherwise only to
---   these. Returns how many notifications were created. Internal: no client may call it.
 CREATE OR REPLACE FUNCTION public.notify_users(
   recipients uuid[], target_club uuid, target_kind text, target_actor uuid, target_payload jsonb,
   target_href text, push_title text DEFAULT NULL, push_body text DEFAULT NULL,
@@ -153,7 +124,6 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
   ELSE 0 END;
 $$;
 
--- {"total": n, "clubs": {"<club id>": n, ...}} for the sidebar and club switcher badges.
 CREATE OR REPLACE FUNCTION public.unread_notification_summary() RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
  SELECT jsonb_build_object(
@@ -163,8 +133,6 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
        WHERE n.user_id = auth.uid() AND n.read_at IS NULL AND session_assured() GROUP BY n.club_id) c;
 $$;
 
--- Worker side. Claims due per-person push jobs (5 minute lease, at most 5 attempts) after
--- cancelling the ones that should no longer be delivered.
 CREATE OR REPLACE FUNCTION public.claim_user_push_jobs(target_limit integer DEFAULT 50)
 RETURNS TABLE (job_id uuid, recipient_user_id uuid, club_id uuid, event_key text, message jsonb, attempt integer)
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$

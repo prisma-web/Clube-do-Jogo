@@ -6,7 +6,6 @@ import { getMobileSiteUrl } from '@/platform/config';
 import { useApp } from '@/state/app-provider';
 import { radii, spacing, themedStyles, typography, useThemeColors } from '@/theme';
 
-/** Clubs are created and joined on the web for now; the app picks them up on refresh. */
 export function NoClubState() {
   const colors = useThemeColors();
   const styles = useStyles();

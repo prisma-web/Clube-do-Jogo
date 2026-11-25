@@ -1,5 +1,4 @@
 import { platformCatalog as platforms } from "@/lib/catalog-taxonomy";
-// A fixed list: open to everyone (signed out, the proxy limits it per address).
 export async function GET(request: Request) {
   const q = (new URL(request.url).searchParams.get("q") || "").toLowerCase();
   return Response.json(

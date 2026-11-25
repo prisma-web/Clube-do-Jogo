@@ -5,9 +5,7 @@ import { Avatar, AvatarStack } from "@/components/ui/avatar";
 import type { ClubInvitePreview } from "@/lib/invites";
 import { inviteExpiryText } from "@/lib/invites";
 
-/** What an invite leads to: the club, how many people are in it, a few faces and who invited. */
 export function InvitePreview({ preview }: { preview: ClubInvitePreview }) {
-  // The preview carries no ids (it is public): the position is a stable key within this list.
   const people = preview.members.map((member, index) => ({ ...member, id: String(index) }));
   return (
     <div className="flex flex-col items-center text-center">
@@ -38,7 +36,6 @@ export function InvitePreview({ preview }: { preview: ClubInvitePreview }) {
   );
 }
 
-/** Why this person cannot use the invite, when the preview already says so. */
 export function inviteBlockText(preview: ClubInvitePreview) {
   if (preview.membership === "banned") return "Sua participação neste clube foi bloqueada por um administrador.";
   if (preview.requires_email) return "Este convite vale só para o e-mail convidado. Entre com essa conta.";

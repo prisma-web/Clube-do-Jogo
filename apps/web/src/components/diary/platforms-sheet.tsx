@@ -13,7 +13,6 @@ import type { UserPlatform } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { personal, useDiary } from "./scope";
 
-/** The consoles the person owns (they mark what is playable and feed the platform suggestions of a log). */
 export function useMyPlatforms() {
   const { supabase, userId, isDemo } = useDiary();
   return useStaleQuery<UserPlatform[]>(diaryKeys.platforms, () => fetchUserPlatforms(supabase, userId!, isDemo), Boolean(userId), {
@@ -21,7 +20,6 @@ export function useMyPlatforms() {
   });
 }
 
-/** "Meus consoles": the catalog's platforms as a checklist. Each tap saves at once (optimistic). */
 export const PlatformsSheet = personal(function PlatformsSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const { supabase, userId, isDemo } = useDiary();
   const { show } = useToast();

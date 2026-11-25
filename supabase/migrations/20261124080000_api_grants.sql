@@ -1,5 +1,4 @@
 BEGIN;
--- Explicit grants make the migration independent of dashboard default privileges.
 GRANT USAGE ON SCHEMA public TO authenticated,service_role;
 GRANT SELECT ON clubs,club_memberships,club_settings,club_cycles,club_boosts,club_invites,club_audit_events,club_reports,account_preferences,user_blocks,theme_catalog,checkout_orders,club_theme_licenses,catalog_game_links,club_cycle_changes,account_deletion_requests TO authenticated;
 GRANT INSERT,UPDATE,DELETE ON account_preferences,user_blocks TO authenticated;

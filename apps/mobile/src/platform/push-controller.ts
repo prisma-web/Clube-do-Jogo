@@ -17,7 +17,6 @@ export type PushNotificationsSnapshot = {
   status: PushPermissionState;
   registered: boolean;
   remoteUnlinkPending: boolean;
-  /** Permission granted, but the session is not assured (MFA pending or revoked): not linked, no error. */
   sessionUnassured: boolean;
   error: string | null;
 };
@@ -106,11 +105,6 @@ export function createPushController(options: {
   storage: NativeStorage;
   createInstallationId?: () => string;
   unlinkTimeoutMs?: number;
-  /**
-   * Whether the current session may link or unlink this device: the server requires
-   * session_assured() (aal2 when the account has a verified MFA factor). Checked locally first so
-   * a session that is not assured never calls the routes; omitted means always assured.
-   */
   sessionAssured?: () => Promise<boolean>;
 }): PushController {
   let snapshot: PushNotificationsSnapshot = {
@@ -156,8 +150,6 @@ export function createPushController(options: {
         publish({ status: 'enabled', registered: false, error: null });
         return;
       }
-      // Not assured yet (MFA still to verify) or no longer valid: stay quiet and unlinked; the
-      // next reconcile (foreground, token change, new session) tries again.
       if (!(await assured())) {
         publish({ status: 'enabled', registered: false, sessionUnassured: true, error: null }, expected);
         return;
@@ -278,7 +270,6 @@ export function createPushController(options: {
         }
         const binding = confirmedBinding;
         if (!binding) return { unlinked: false, reason: 'stale' as const };
-        // The server would refuse it (403); do not spend the sign-out budget on it.
         if (!(await assured())) return { unlinked: false, reason: 'unassured' as const };
         try {
           const result = await timeout(options.api.unlink({

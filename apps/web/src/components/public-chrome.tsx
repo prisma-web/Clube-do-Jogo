@@ -5,11 +5,6 @@ import { usePathname } from "next/navigation";
 import { BrandMark } from "@/components/ui/auth-frame";
 import { ButtonLink } from "@/components/ui/button";
 
-/**
- * What anyone may read without an account (docs/public-profiles.md): people's profiles and their
- * pages, lists, and the catalog (Explorar and the game pages). Clubs, the diary, notes, the account
- * and everything that writes stay behind the sign-in. `/jogos/<id>/anotacoes` is personal.
- */
 export function isPublicBrowsePath(pathname: string) {
   return (
     /^\/perfil\/[^/]+(?:\/(?:seguidores|seguindo|diario|listas))?$/.test(pathname) ||
@@ -19,21 +14,14 @@ export function isPublicBrowsePath(pathname: string) {
   );
 }
 
-/** Sign in, then come back here: `/entrar?next=<this page>`. */
 export function signInHref(path: string) {
   return `/entrar?next=${encodeURIComponent(path)}`;
 }
 
-/** The sign-in address for the page on screen (its path; URL state such as an open sheet is dropped). */
 export function useSignInHref() {
   return signInHref(usePathname());
 }
 
-/**
- * The frame of a public page read without an account: the brand (to the landing page), Explorar
- * and "Entrar" in a slim top bar, then the page in the same column as inside the app. No tab bar
- * or sidebar: those lead to clubs and personal screens, which need an account.
- */
 export function PublicChrome({ children }: { children: React.ReactNode }) {
   const signIn = useSignInHref();
   return (

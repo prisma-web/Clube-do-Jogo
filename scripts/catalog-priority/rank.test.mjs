@@ -101,7 +101,6 @@ test("historical anchors precede mixed current/recent candidates without duplica
   assert.equal(ranked[0].qid, "Q1");
   assert.equal(ranked[199].qid, "Q200");
   assert.equal(ranked[201].qid, "Q251");
-  // The least-documented game is not promoted as a famous forthcoming game.
   assert.equal(ranked[203].lane, "historical");
   assert.equal(new Set(ranked.map((g) => g.qid)).size, ranked.length);
   assert.equal(ranked[0].signals.pageviews7d, undefined);

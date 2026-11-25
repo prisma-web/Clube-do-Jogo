@@ -1,7 +1,5 @@
-/* Retro Tech — HUD modular claro: papel técnico, monoespaçada e sombras duras. */
 :root[data-theme='retro-tech'] {
   color-scheme: light;
-  /* Sementes semânticas (tokens.css deriva o resto). */
   --bg: #c7c1aa;
   --bg-2: #d8d2bc;
   --bg-3: #cfc9b2;
@@ -9,9 +7,7 @@
   --label: #332d2a;
   --accent: #4b413d;
   --accent-fg: #f4efdc;
-  /* Sobre o acento suave a tinta do acento precisa ser mais escura que o próprio acento. */
   --accent-text: #38302d;
-  /* Papel claro: 70 % e 50 % da tinta ficam em 3,8:1 e 2,5:1; estes passam 4,5:1 no fundo e nos cartões. */
   --label-2: color-mix(in srgb, var(--label) 88%, transparent);
   --label-3: color-mix(in srgb, var(--label) 79%, transparent);
   --separator: rgb(75 65 61 / 28%);
@@ -20,11 +16,9 @@
   --r-control: 2px;
   --r-card: 2px;
   --r-sheet: 4px;
-  /* HUD: botões e campos são placas retas, como o resto. */
   --r-button: 2px;
 }
 
-/* Efeitos do tema: variáveis de material (padrão, luz ambiente, sombra) e os acabamentos próprios dele. */
 :root[data-theme='retro-tech'] {
   --theme-shadow: 5px 5px 0 rgb(75 65 61 / 16%);
   --theme-pattern: url('/patterns/retro-tech-grid.svg');
@@ -35,7 +29,6 @@
 :root[data-theme='retro-tech'] :where(.rounded-\[30px\], .rounded-\[32px\], .rounded-\[28px\]) { border-radius: 2px !important; }
 :root[data-theme='retro-tech'] body { font-family: var(--font-geist-mono), monospace; }
 :root[data-theme='retro-tech'] :where(button, [role='menuitem']) { text-transform: uppercase; letter-spacing: .045em; }
-/* Nomes de categoria do GOTY são longos: em maiúsculas cortam a 360 px. */
 :root[data-theme='retro-tech'] .goty-categories :where(button) { text-transform: none; letter-spacing: normal; }
 :root[data-theme='retro-tech'] [role='tab'] { font-size: 10px !important; text-transform: uppercase; letter-spacing: .012em; }
 :root[data-theme='retro-tech'] main :where(article, section[class*='border']) {
@@ -57,13 +50,11 @@
 }
 :root[data-theme='retro-tech'] :is(.favorite-game-card a, .discover-game-card a) { color: #332d2a !important; }
 
-/* Navegação e primitives novas mantêm caixa normal (o HUD em caixa alta fica nos componentes de conteúdo). */
 :root[data-theme='retro-tech'] :is(.shell-topbar, .shell-tabbar, .shell-sidebar, [role='radiogroup'], .ui-toast, [role='alertdialog']) :is(button, a) {
   text-transform: none;
   letter-spacing: normal;
 }
 
-/* Herói do ciclo: ficha técnica impressa — placa reta, sombra dura, capa em moldura de papel, selo de chapa. */
 :root[data-theme='retro-tech'] .cycle-hero {
   border-radius: 2px;
   background: #d8d2bc;

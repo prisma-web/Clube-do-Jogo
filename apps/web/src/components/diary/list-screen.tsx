@@ -136,7 +136,6 @@ function Detail({ detail }: { detail: ListDetail }) {
         show({ message: "Link da lista copiado" });
       }
     } catch (error) {
-      // Closing the share sheet is not an error.
       if (!(error instanceof DOMException && error.name === "AbortError")) show({ message: "Não foi possível compartilhar agora.", tone: "error" });
     }
   }
@@ -149,7 +148,6 @@ function Detail({ detail }: { detail: ListDetail }) {
           {own && (
             <Menu>
               <MenuTrigger asChild>
-                {/* Stays in place (disabled) while reordering, so the title does not reflow. */}
                 <IconButton label="Opções da lista" disabled={Boolean(draft)}>
                   <Ellipsis />
                 </IconButton>
@@ -194,7 +192,6 @@ function Detail({ detail }: { detail: ListDetail }) {
         {list.description && <p className="mt-3 whitespace-pre-line text-callout text-label-2 [overflow-wrap:anywhere]">{list.description}</p>}
       </header>
 
-      {/* One toolbar row of fixed height: entering or leaving "Reordenar" swaps the buttons, nothing moves. */}
       <div className="flex h-11 items-center gap-2">
         {draft ? (
           <>
@@ -303,7 +300,6 @@ function Detail({ detail }: { detail: ListDetail }) {
       )}
 
       <Sheet open={adding} onOpenChange={setAdding} title="Adicionar à lista" description={list.title}>
-        {/* The sheet stays open to add several games; the row itself confirms ("Já está"), so no toast covers the results. */}
         <GamePicker taken={taken} onPick={(game) => void actions.addListItem(list, game, { quiet: true })} />
       </Sheet>
       <ListEditorSheet open={editing} onOpenChange={setEditing} list={list} />
@@ -325,7 +321,6 @@ function Detail({ detail }: { detail: ListDetail }) {
 
 function Screen({ listId }: { listId: string }) {
   const { supabase, isDemo } = useDiary();
-  // Public lists are readable signed out too (docs/public-profiles.md).
   const query = useStaleQuery<ListDetail | null>(
     diaryKeys.list(listId),
     () => (isDemo ? Promise.resolve(null) : fetchListDetail(supabase, listId)),
@@ -336,7 +331,6 @@ function Screen({ listId }: { listId: string }) {
     <div className="mx-auto w-full max-w-3xl">
       <BackLink fallbackHref={LISTS_HREF} label="Listas" />
       <div className="mt-1">
-        {/* `null` is a confirmed "not found" (private, deleted or a bad link), never a loading state. */}
         {query.data === null ? (
           <EmptyState
             icon={<ListX />}
@@ -358,7 +352,6 @@ function Screen({ listId }: { listId: string }) {
   );
 }
 
-/** A list of games with its items in order; the owner adds, annotates, reorders and removes. */
 export function ListScreen({ listId }: { listId: string }) {
   return (
     <PersonalScope>

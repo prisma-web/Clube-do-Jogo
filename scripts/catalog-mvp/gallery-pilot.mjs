@@ -1,4 +1,3 @@
-// Prepare a small isolated snapshot; never modifies the source catalog.
 import { readFile, writeFile, mkdir, copyFile } from "node:fs/promises";
 import { resolve, join } from "node:path";
 
@@ -18,7 +17,6 @@ for (const game of selected) {
   try { await copyFile(join(source, "cache/entities", file), join(destination, "cache/entities", file)); }
   catch (error) { if (error.code !== "ENOENT") throw error; if (legacy[game.qid]) await writeFile(join(destination, "cache/entities", file), JSON.stringify(legacy[game.qid])); }
   if (game.image_url) await copyFile(join(source, "covers", game.id + ".webp"), join(destination, "covers", game.id + ".webp"));
-  // Pilot baseline is cover+trailer only, to exercise gallery acquisition uniformly.
   game.screenshot_urls = [];
   game.provenance.gallery = [];
   delete game.provenance.mediaRefinement;

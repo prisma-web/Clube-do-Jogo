@@ -26,7 +26,6 @@ function safeDecode(value: string) {
   }
 }
 
-/** Same geometry as the preview, so it arrives without a jump. */
 function PreviewSkeleton({ visible }: { visible: boolean }) {
   return (
     <div className={visible ? "flex flex-col items-center" : "invisible flex flex-col items-center"} aria-hidden>
@@ -40,10 +39,6 @@ function PreviewSkeleton({ visible }: { visible: boolean }) {
   );
 }
 
-/**
- * Invite landing (`/convite/<token>`, also reached with a code). Shows the club before anything else, even
- * signed out; joining needs an account, and signing up comes back here (`/entrar?next=`).
- */
 export default function InvitePage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = use(params);
   const input = parseInviteInput(safeDecode(token));
@@ -54,7 +49,6 @@ export default function InvitePage({ params }: { params: Promise<{ token: string
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  // A code can only be looked up signed in; a link token works for anyone.
   const canLookUp = Boolean(input) && sessionKnown && (input!.kind === "token" || signedIn);
   const query = useStaleQuery<ClubInvitePreview | null>(
     `invite-preview:${input?.value}:${signedIn ? user!.id : "anon"}`,

@@ -3,10 +3,6 @@
 import { cn } from "@/lib/utils";
 import { HorizontalScroller } from "./horizontal-scroller";
 
-/**
- * Chip de filtro (cápsula). Selecionado: acento suave + texto de acento; o estado também vai em `aria-pressed`
- * (ou `aria-checked` quando o grupo é exclusivo: passe `role="radio"`).
- */
 export function Chip({
   selected,
   className,
@@ -31,19 +27,13 @@ export function Chip({
   );
 }
 
-/**
- * Fila de chips que rola na horizontal (`HorizontalScroller`) e sangra até a borda da tela no celular: no toque só
- * o gesto, com mouse aparecem as setas.
- */
 export function ChipRow({
   label,
   exclusive,
   className,
   children,
 }: {
-  /** Nome do grupo para leitores de tela. */
   label: string;
-  /** Uma só opção por vez (grupo de rádio). */
   exclusive?: boolean;
   className?: string;
   children: React.ReactNode;

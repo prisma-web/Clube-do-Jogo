@@ -11,7 +11,6 @@ import { ListRow, ListSection } from "@/components/ui/list";
 import { Page, PageHeader } from "@/components/ui/page";
 import { TextField } from "@/components/ui/text-field";
 
-/** "Chrome no Android" a partir do user agent; o texto bruto fica só como último recurso. */
 function deviceLabel(userAgent: string | null) {
   if (!userAgent) return "Dispositivo não informado";
   const browser =
@@ -24,7 +23,6 @@ function deviceLabel(userAgent: string | null) {
 
 const sessionDate = new Intl.DateTimeFormat("pt-BR", { dateStyle: "medium", timeStyle: "short" });
 
-/** What the e-mail link that brought the member here did (set by /auth/confirm). */
 function arrivalMessage(search: string) {
   const params = new URLSearchParams(search);
   if (params.get("senha") === "nova")
@@ -75,7 +73,6 @@ export default function Security() {
   useEffect(() => {
     const arrival = arrivalMessage(window.location.search);
     if (!arrival) return;
-    // The query is only readable after mount; it is shown once and then removed from the URL.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setMessage(arrival);
     const url = new URL(window.location.href);
@@ -149,8 +146,6 @@ export default function Security() {
             setBusy(true);
             setMessage("");
             try {
-              // A setup abandoned before confirmation leaves an unverified factor behind; remove it
-              // so the member can start over instead of hitting a name conflict.
               const { data: listed, error: listError } =
                 await db.auth.mfa.listFactors();
               if (listError) throw listError;
@@ -160,7 +155,6 @@ export default function Security() {
               const verifiedCount = listed.totp.length;
               const { data, error } = await db.auth.mfa.enroll({
                 factorType: "totp",
-                // Names must be unique per account; a second device gets its own.
                 friendlyName: `Clube do Jogo ${verifiedCount + 1} · ${new Date().toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}`,
               });
               if (error) throw error;
@@ -188,7 +182,6 @@ export default function Security() {
   return (
     <Page width="sm">
       <PageHeader back="/conta" backLabel="Ajustes" title="Segurança" />
-      {/* Fixo (não some sozinho): o resultado de trocar senha, e-mail ou autenticador precisa ser lido. */}
       <div role="status" aria-live="polite" className={message ? undefined : "hidden"}>
         {message && <Notice tone="info">{message}</Notice>}
       </div>
@@ -336,7 +329,6 @@ export default function Security() {
             Escaneie o QR code com o aplicativo autenticador. No celular, toque em “Abrir no aplicativo
             autenticador” ou copie a chave.
           </p>
-          {/* O QR precisa de fundo branco para ser lido em qualquer tema. */}
           <img
             alt="QR code para configurar o autenticador"
             src={totp.qr}
@@ -401,7 +393,6 @@ export default function Security() {
         </form>
       )}
 
-      {/* As seções que chegam do servidor (autenticadores, sessões) ficam por último: nada estático pula. */}
       <ListSection title="Sessões da conta">
         {shownSessions.map((session) => (
           <ListRow

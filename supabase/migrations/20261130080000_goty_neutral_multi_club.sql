@@ -1,46 +1,15 @@
--- Fits master's two production migrations into the multi-club schema:
---   20261123180000_goty_2026_experience (GOTY 2026: Bolão, Seu GOTY, community wall)
---   20261123200000_neutral_vote_choice  ("Neutro" stored as votes.choice = 'neutral')
--- Production ran both before any 20261124* migration of this branch, so this runs on top of them.
--- Additive and idempotent: no vote, pick or snapshot row is rewritten or removed.
---
--- GOTY belongs to a club (product decision of 24/11/2026, docs/goty.md). Today GOTY was open to
--- every signed-in account, which in production meant every member of the one community. With
--- clubs, the community is the legacy club 00000000-0000-4000-8000-000000000001 (every profile
--- becomes its member in 20261124010000), so:
---   * goty_events.club_id (NOT NULL, FK clubs): the 2026 edition belongs to the legacy club.
---   * Every GOTY table is readable and writable only by active members of the edition's club
---     (club_role, which also requires an assured session); people outside it see nothing, not
---     even who took part. The legacy write rules stay (own rows, Bolão window, Seu GOTY open).
---   * Event settings and official winners: platform admins (is_admin, as before) or the club's
---     owner/admins. Nominee covers: any member (fills empty columns only, as before).
---   * GOTY references only catalog games: a club's custom game is never a nominee or a pick.
---   * Explicit grants, PUBLIC/anon revoked on the GOTY functions, and the session_assurance
---     restrictive policy, so the result does not depend on the order the files ran in (a local
---     database that already had every 20261124* file and then received master's files converges
---     to the same state).
---
--- Neutral votes with clubs:
---   * club_ranking returns the neutral participants and count (live and snapshot) and reports a
---     neutral my_choice. Points stay would_play - would_not_play.
---   * freeze_scoped_cycle fills ranking_snapshots.neutral_count / neutral_user_ids and computes
---     legacy_total_points without neutral rows (matching rankingScore('legacy') and master's
---     freeze_cycle_ranking). vote_count and voter_ids keep every answer: neutral is participation.
 BEGIN;
 
--- ------------------------------------------------------------------ GOTY: the edition's club
 ALTER TABLE public.goty_events ADD COLUMN IF NOT EXISTS club_id uuid REFERENCES public.clubs(id);
 UPDATE public.goty_events SET club_id = '00000000-0000-4000-8000-000000000001' WHERE club_id IS NULL;
 ALTER TABLE public.goty_events ALTER COLUMN club_id SET NOT NULL;
 CREATE INDEX IF NOT EXISTS goty_events_club_idx ON public.goty_events (club_id);
 
--- The caller's role in the club that owns an edition (NULL: not an active member).
 CREATE OR REPLACE FUNCTION public.goty_edition_role(target_edition integer) RETURNS text
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
  SELECT public.club_role(e.club_id) FROM public.goty_events e WHERE e.edition_year = target_edition;
 $$;
 
--- ------------------------------------------------------------------ GOTY: reads
 DROP POLICY IF EXISTS "Leitura de eventos GOTY para autenticados" ON public.goty_events;
 CREATE POLICY "Leitura de eventos GOTY para autenticados" ON public.goty_events
   FOR SELECT TO authenticated USING (public.club_role(club_id) IS NOT NULL);
@@ -62,7 +31,6 @@ BEGIN
  END LOOP;
 END $$;
 
--- ------------------------------------------------------------------ GOTY: member writes
 DROP POLICY IF EXISTS "Inserir proprio voto do bolao enquanto aberto" ON public.goty_bolao_votes;
 CREATE POLICY "Inserir proprio voto do bolao enquanto aberto" ON public.goty_bolao_votes
   FOR INSERT TO authenticated WITH CHECK (
@@ -123,9 +91,6 @@ CREATE POLICY "Remover propria escolha pessoal GOTY" ON public.goty_personal_pic
     AND public.is_goty_personal_open(edition_year)
   );
 
--- "Admins gerenciam ..." (is_admin, FOR ALL) stay as master wrote them.
-
--- ------------------------------------------------------------------ GOTY: administrative RPCs
 CREATE OR REPLACE FUNCTION public.goty_can_manage(target_edition integer) RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
  SELECT public.is_admin(auth.uid()) OR coalesce(public.goty_edition_role(target_edition), '') IN ('owner', 'admin');
@@ -238,8 +203,6 @@ BEGIN
 END;
 $$;
 
--- ------------------------------------------------------------------ GOTY: catalog games only
--- A club's custom game (20261130050000) stays inside its club; GOTY is read by another audience.
 CREATE OR REPLACE FUNCTION public.guard_goty_catalog_game() RETURNS trigger
 LANGUAGE plpgsql SET search_path = public AS $$
 BEGIN
@@ -255,14 +218,12 @@ DROP TRIGGER IF EXISTS guard_goty_catalog_game ON public.goty_personal_picks;
 CREATE TRIGGER guard_goty_catalog_game BEFORE INSERT OR UPDATE OF game_id ON public.goty_personal_picks
   FOR EACH ROW EXECUTE FUNCTION public.guard_goty_catalog_game();
 
--- ------------------------------------------------------------------ GOTY: grants and sessions
 DO $$
 DECLARE t text;
 BEGIN
  FOREACH t IN ARRAY ARRAY['goty_events', 'goty_categories', 'goty_nominees', 'goty_bolao_submissions',
                           'goty_bolao_votes', 'goty_personal_categories', 'goty_personal_picks'] LOOP
   EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC, anon, authenticated', t);
-  -- Writes beyond the member tables pass only the is_admin policies; the app uses the RPCs.
   EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON public.%I TO authenticated', t);
   EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON public.%I TO service_role', t);
   EXECUTE format('DROP POLICY IF EXISTS session_assurance ON public.%I', t);
@@ -290,7 +251,6 @@ TO authenticated, service_role;
 REVOKE ALL ON FUNCTION public.validate_goty_bolao_vote_nominee() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.guard_goty_catalog_game() FROM PUBLIC, anon, authenticated;
 
--- ------------------------------------------------------------------ Neutral: snapshots
 CREATE OR REPLACE FUNCTION public.freeze_scoped_cycle(target_club uuid, cycle_key text, next_key text) RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 BEGIN
@@ -312,7 +272,6 @@ BEGIN
   would_play_user_ids = c.yes_users,
   neutral_user_ids = c.neutral_users,
   would_not_play_user_ids = c.no_users,
-  -- The legacy formula with neutral left out (base counted every row as a vote).
   legacy_total_points = round(((c.yes + c.no) * 2 * s.playtime_points * s.rating_multiplier
                                / greatest(s.completed_count * 2, 1))::numeric, 1),
   total_points = c.yes - c.no
@@ -326,10 +285,6 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.freeze_scoped_cycle(uuid, text, text) FROM PUBLIC, authenticated, anon;
 
--- ------------------------------------------------------------------ Neutral: club_ranking
--- 20261126090000_club_ranking.sql with neutral answers: a 'neutral' list and count per item,
--- my_choice 'neutral', and neutral people among the snapshot participants. Everything else is
--- unchanged (SECURITY INVOKER, same order, same points).
 CREATE OR REPLACE FUNCTION public.club_ranking(target_club uuid, vote_month text)
 RETURNS jsonb
 LANGUAGE plpgsql

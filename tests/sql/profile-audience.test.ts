@@ -1,11 +1,3 @@
-// Public profiles (supabase/migrations/20261130030000_profile_audience.sql and
-// 20261130060000_public_profiles.sql): a profile and its showcase are public to everyone, signed in
-// or not; diary rows keep their own visibility; the library keeps its setting; club data stays with
-// members. The visitor preview of your own profile gives exactly what a real visitor reads.
-//
-// Local stack only, inside one transaction that is always rolled back:
-//   npx tsx --test tests/sql/profile-audience.test.ts
-// AUDIENCE_REAPPLY=1 re-applies the migrations inside that transaction first (they are idempotent).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { after, before } from 'node:test';
@@ -25,7 +17,6 @@ before(async () => {
       await db.query(sql.replace(/^\s*(BEGIN|COMMIT);/gm, ''));
     }
   }
-  // A club custom game of the club (members only).
   await db.query('SET LOCAL session_replication_role = replica');
   await db.query("INSERT INTO public.games(id, title, custom_club_id) VALUES ($1, 'Jogo do clube', $2)", [CUSTOM, w.CLUB]);
   await db.query('SET LOCAL session_replication_role = origin');
@@ -40,11 +31,6 @@ const list = async (title: string, visibility: string) =>
   (await rows<{ id: string }>('INSERT INTO game_lists(title, visibility) VALUES ($1, $2) RETURNING id', [title, visibility]))[0].id;
 const ids = (list: Array<{ id: string }>) => list.map((row) => row.id).sort();
 
-/**
- * C (member of the club) writes a log and a list of each visibility (and a public log of the club's
- * custom game), a highlight (G3), a plain favorite (G1), a favorite chosen for the backdrop (G2), a
- * backlog game (G0). H follows C from outside the club; D is in the club and does not follow.
- */
 async function owner(library: 'club_members' | 'private') {
   await asRoot();
   await db.query('UPDATE account_preferences SET library_visibility = $2 WHERE user_id = $1', [w.U.C, library]);
@@ -67,7 +53,6 @@ async function owner(library: 'club_members' | 'private') {
   return { logs, lists };
 }
 
-/** What a reader really gets of C (null: signed out). Tables the role may not read count as nothing. */
 async function realView(reader: UserKey | null) {
   await as(reader);
   const read = async <T extends Record<string, unknown>>(sql: string) => {
@@ -84,7 +69,6 @@ async function realView(reader: UserKey | null) {
   };
 }
 
-/** C's preview of that visitor ("anyone" or "a follower"). */
 async function preview(follower: boolean) {
   await as('C');
   const access = await call<{ profile: boolean; library: boolean }>('profile_preview_access($1)', [follower]);
@@ -118,12 +102,9 @@ step('anyone, signed in or not, gets the profile, the showcase and the public ro
 
 step('the preview gives each audience exactly what that visitor reads', async () => {
   await owner('private');
-  // "Qualquer pessoa": signed out, or signed in without following (and outside your clubs).
   for (const reader of [null, 'F'] as const) {
-    // The club custom game is club data: neither the visitor nor the preview shows its log.
     assert.deepEqual({ ...(await preview(false)), stats: {} }, { ...(await realView(reader)), stats: {} }, `${reader ?? 'anon'}`);
   }
-  // A follower outside the clubs.
   assert.deepEqual({ ...(await preview(true)), stats: {} }, { ...(await realView('H')), stats: {} });
 });
 

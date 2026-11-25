@@ -29,7 +29,6 @@ function People({ people, showReason = false }: { people: VoteParticipant[]; sho
   );
 }
 
-/** The whole row leads to the person's profile (yours opens `/perfil`). */
 function PersonRow({ person, showReason }: { person: VoteParticipant; showReason: boolean }) {
   const href = useProfileLink(person.id);
   return (
@@ -44,11 +43,6 @@ function PersonRow({ person, showReason }: { person: VoteParticipant; showReason
 
 const isChoice = (value: string | null): value is VoteChoice => choices.some((choice) => choice.value === value);
 
-/**
- * Quem escolheu "Jogaria", "Neutro" e "Não" (com o motivo). Abre na aba pedida por `openAt`.
- * Vive na URL (`?modal=escolhas&item=<id>&modalTab=<escolha>`): voltar de um perfil reabre na mesma
- * aba. `id` distingue os diálogos da mesma tela (o id do jogo, numa lista de jogos).
- */
 export function PreferenceParticipantsDialog({
   id,
   profiles,
@@ -64,7 +58,6 @@ export function PreferenceParticipantsDialog({
   const tab = dialog.getParam("modalTab");
   const active = isChoice(tab) ? tab : initialTab;
   const openAt = (choice: VoteChoice) => dialog.show({ modalTab: choice });
-  // Switching tabs rewrites the entry: Back closes the sheet instead of walking through the tabs.
   const setActive = (choice: VoteChoice) => replaceUrlParams({ modalTab: choice });
   return (
     <>
