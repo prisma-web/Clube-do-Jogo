@@ -5,7 +5,7 @@ para o Cloudflare R2 e o site roda na Vercel com um subdomínio da Prismasoft. E
 que só o dono das contas pode fazer (marcado **[Paulo]**) do que a equipe faz antes e depois
 (**[equipe]**). Os passos de deploy em si continuam em [deploy-runbook.md](deploy-runbook.md).
 
-Nomes usados abaixo (troque `<domínio>` pelo domínio da Prismasoft, por exemplo `prismasoft.com.br`):
+Nomes usados abaixo (`<domínio>` = `prismasoft.net`; o DNS estava na GoDaddy, sem e-mail nem DNSSEC, e o site da Prismasoft roda na Vercel):
 
 | Uso | Endereço sugerido |
 |---|---|
