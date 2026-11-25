@@ -59,14 +59,14 @@ Cloudflare. O endereço gratuito `*.r2.dev` tem limite de velocidade e não serv
    cria o registro DNS sozinha. Espere o status ficar **Active**.
    - Deixe o **r2.dev** desligado.
 4. Ainda em **Settings** → **CORS policy**, cole a política abaixo. Ela permite que o app leia as
-   imagens e envie fotos direto do navegador:
+   imagens. Os envios de fotos passam pelo nosso servidor, que confere tipo e tamanho, então o
+   navegador não precisa gravar no bucket:
 
    ```json
    [
      {
        "AllowedOrigins": ["https://clubedojogo.<domínio>"],
-       "AllowedMethods": ["GET", "HEAD", "PUT"],
-       "AllowedHeaders": ["content-type", "content-length"],
+       "AllowedMethods": ["GET", "HEAD"],
        "MaxAgeSeconds": 86400
      }
    ]
