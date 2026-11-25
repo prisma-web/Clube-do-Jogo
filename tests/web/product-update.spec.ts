@@ -1,5 +1,8 @@
+import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
-import update from './fixtures/product-update.json';
+import type { ProductUpdate } from '../../packages/domain/src/product-updates';
+
+const update: ProductUpdate = JSON.parse(readFileSync(new URL('./fixtures/product-update.json', import.meta.url), 'utf8'));
 
 const SEEN_KEY = `clube-do-jogo:product-update:${update.id}:completed`;
 

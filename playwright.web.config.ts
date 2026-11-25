@@ -1,7 +1,7 @@
 import { defineConfig } from "@playwright/test";
-import path from "node:path";
+import { fileURLToPath } from "node:url";
 
-const githubReleaseStub = path.join(__dirname, "tests/web/fixtures/github-release-stub.mjs");
+const githubReleaseStub = fileURLToPath(new URL("./tests/web/fixtures/github-release-stub.mjs", import.meta.url));
 
 export default defineConfig({
   testDir: "./tests/web",
