@@ -21,6 +21,7 @@
     "@radix-ui/react-tabs": "^1.1.18",
     "@supabase/ssr": "^0.12.3",
     "@supabase/supabase-js": "^2.110.7",
+    "aws4fetch": "^1.0.20",
     "clsx": "^2.1.1",
     "emoji-picker-react": "^4.19.1",
     "lucide-react": "^1.25.0",

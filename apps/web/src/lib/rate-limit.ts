@@ -1,6 +1,7 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
-export type RateLimitBucket = "catalog" | "invite" | "checkout" | "push";
+// Buckets of consume_request_limit (supabase/migrations/20261127010000_phase2_notifications.sql).
+export type RateLimitBucket = "catalog" | "invite" | "checkout" | "push" | "notes";
 export type ApiGateResult = "ok" | "unauthenticated" | "unassured" | "limited";
 
 const gateResults = new Set<string>(["ok", "unauthenticated", "unassured", "limited"]);

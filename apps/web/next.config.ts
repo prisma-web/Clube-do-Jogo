@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 import { localPreviewRefusal } from "./src/lib/local-preview";
+import { mediaConfig, mediaOrigins } from "./src/lib/media-config";
 
 // A local preview build (lib/local-preview.ts) bakes its client twin into the bundle: refuse to build
 // one anywhere the server-side opt-in would be refused (Vercel, a non-local Supabase).
@@ -43,13 +44,16 @@ const imageSources = [
   "https://i.ytimg.com",
   // Published catalog media (apps/catalog-worker requires this origin for every media URL).
   originOf(process.env.CATALOG_MEDIA_PUBLIC_URL),
+  // The public media bucket (R2): catalog media by default, avatars and club pictures
+  // (lib/media-config.ts). Its own origin only, never a shared host such as *.r2.dev.
+  ...mediaOrigins(),
   // A local preview build may show images from its local Supabase (Storage), over the tailnet.
   ...(localPreview ? [authOrigin] : []),
   // Demo mode runs without Supabase and shows the sample avatars and screenshots.
   ...(process.env.NEXT_PUBLIC_SUPABASE_URL
     ? []
     : ["https://i.pravatar.cc", "https://images.ctfassets.net"]),
-].filter(Boolean);
+].filter((source, index, all) => source && all.indexOf(source) === index);
 
 const contentSecurityPolicy = [
   "default-src 'self'",
@@ -71,6 +75,16 @@ const contentSecurityPolicy = [
 
 const nextConfig: NextConfig = {
   transpilePackages: ["@clube-do-jogo/domain", "@clube-do-jogo/data"],
+  env: {
+    // The picture editors upload files (/api/media/avatar, /api/clubs/<id>/picture) only when the
+    // media bucket is configured; otherwise avatars stay links and club pictures data URLs.
+    NEXT_PUBLIC_MEDIA_UPLOADS: mediaConfig() ? "1" : "",
+  },
+  images: {
+    // Media is already compressed WebP (and Vercel Hobby limits image optimization): components
+    // render it as is; these patterns only allow it should a next/image ever point there.
+    remotePatterns: mediaOrigins().map((origin) => new URL(`${origin}/**`)),
+  },
   experimental: {
     webpackMemoryOptimizations:
       process.env.LOCAL_CATALOG_MVP === "true" ||

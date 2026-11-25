@@ -10,6 +10,8 @@ import { useToast } from "@/components/ui/toast";
 import { automaticClubArt, CLUB_ART_COUNT, isClubArt } from "@/lib/club-art";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
+import { CLUB_PICTURE_IMAGE } from "@/lib/media-image";
+import { mediaUploadsEnabled, uploadPicture } from "@/lib/media-upload";
 import { CLUB_ARTS, ClubArtwork, ClubCover, primeClubPicture, useClubPicture } from "./club-art";
 
 const ACCEPTED = ["image/png", "image/jpeg", "image/webp"];
@@ -68,6 +70,19 @@ export function ClubPictureSettings({ club }: { club: Club }) {
     }
     setBusy(true);
     try {
+      if (mediaUploadsEnabled() && !isDemo) {
+        // A file in the media bucket (the route checks, stores and records it).
+        const saved = await uploadPicture<{ url: string; updatedAt: string }>(
+          `/api/clubs/${club.id}/picture`,
+          file,
+          CLUB_PICTURE_IMAGE,
+        );
+        primeClubPicture(club.id, saved.updatedAt, saved.url);
+        setPicture(saved.url);
+        refresh();
+        toast.show({ message: "Foto do clube atualizada" });
+        return;
+      }
       const encoded = await encodeImage(file, MAX_PICTURE_LENGTH, ENCODINGS);
       if (encoded.length > MAX_PICTURE_LENGTH) throw new Error("A imagem ficou grande demais. Escolha outra imagem.");
       await savePicture(encoded);

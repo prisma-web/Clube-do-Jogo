@@ -364,12 +364,14 @@ function loadPicture(clubId: string, version: string) {
   pictures.set(key, { status: "loading", url: null });
   void createClient()
     .from("club_pictures")
-    .select("image_data_url")
+    // A file in the media bucket (image_url) or, before it existed, a data URL.
+    .select("image_data_url, image_url")
     .eq("club_id", clubId)
     .maybeSingle()
     .then(
       ({ data, error }) => {
-        const url = !error && typeof data?.image_data_url === "string" ? data.image_data_url : null;
+        const stored = error ? null : data?.image_url || data?.image_data_url;
+        const url = typeof stored === "string" ? stored : null;
         pictures.set(key, { status: url ? "ready" : "missing", url });
         emit();
       },
@@ -388,7 +390,7 @@ export function primeClubPicture(clubId: string, version: string, url: string) {
 }
 
 /**
- * The club's uploaded photo (a data URL), or null while it loads and when there is none. One request
+ * The club's uploaded photo (a media URL or a data URL), or null while it loads and when there is none. One request
  * per club and picture version for the whole tab, shared by every place that shows the club.
  */
 export function useClubPicture(club: ClubArtSource | null | undefined) {

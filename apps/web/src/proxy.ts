@@ -160,6 +160,9 @@ export async function proxy(request: NextRequest) {
     //    session_assurance RLS policy.
     const bucket = path.includes("billing")
       ? "checkout"
+      : // Picture uploads (/api/media/*, /api/clubs/<id>/picture) share the image budget of notes.
+        path.startsWith("/api/media/") || /^\/api\/clubs\/[^/]+\/picture$/.test(path)
+        ? "notes"
       : path.includes("invites")
         ? "invite"
         : path.includes("push")

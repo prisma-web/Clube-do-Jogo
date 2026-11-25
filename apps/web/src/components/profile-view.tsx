@@ -2,7 +2,7 @@
 import { useClub } from "@/components/club-provider";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, CloudOff, Gamepad2, Library, Lock, Plus, Trophy, UserRound } from "lucide-react";
+import { Check, CloudOff, Gamepad2, ImagePlus, Library, Lock, Plus, Trophy, UserRound } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { fetchProfileWithGames } from "@/lib/data";
@@ -29,6 +29,8 @@ import { ProfileAudienceProvider, parseAudience, useLibraryAccess } from "./diar
 import { ProfilePreviewBanner } from "./diary/profile-preview-banner";
 import { useUrlDialog } from "@/hooks/use-url-state";
 import { useTabParam } from "./ui/use-tab-param";
+import { AVATAR_IMAGE, MEDIA_IMAGE_TYPES } from "@/lib/media-image";
+import { mediaUploadsEnabled, uploadPicture } from "@/lib/media-upload";
 
 const NAME_MAX = 80;
 /** New bios are one short line; longer ones saved before stay as they are until edited. */
@@ -92,6 +94,9 @@ function ProfileScreen({ profileId, own, audience }: { profileId: string; own: b
   const [bio, setBio] = useState("");
   const [avatar, setAvatar] = useState("");
   const [saving, setSaving] = useState(false);
+  // "Enviar foto" (media bucket configured): the compressed file becomes the avatar link below.
+  const [uploading, setUploading] = useState(false);
+  const avatarFile = useRef<HTMLInputElement>(null);
   const [formError, setFormError] = useState("");
   const [brokenAvatar, setBrokenAvatar] = useState<string | null>(null);
   const data = query.data;
@@ -163,6 +168,21 @@ function ProfileScreen({ profileId, own, audience }: { profileId: string; own: b
       editDialog.close();
     }
     setSaving(false);
+  }
+
+  async function uploadAvatar(file: File | undefined) {
+    if (!file) return;
+    setUploading(true);
+    setFormError("");
+    try {
+      const { url } = await uploadPicture<{ url: string }>("/api/media/avatar", file, AVATAR_IMAGE);
+      setAvatar(url);
+      setBrokenAvatar(null);
+    } catch (error) {
+      setFormError(error instanceof Error ? error.message : "Não foi possível enviar a foto agora.");
+    } finally {
+      setUploading(false);
+    }
   }
 
   if (!data)
@@ -336,7 +356,11 @@ function ProfileScreen({ profileId, own, audience }: { profileId: string; own: b
                 setAvatar(event.target.value);
                 setFormError("");
               }}
-              hint="Ou escolha uma imagem na galeria de um jogo."
+              hint={
+                mediaUploadsEnabled()
+                  ? "Envie uma foto, cole um link ou escolha uma imagem na galeria de um jogo."
+                  : "Ou escolha uma imagem na galeria de um jogo."
+              }
               error={
                 avatarProblem ||
                 (avatarChanged && avatarBroken
@@ -344,8 +368,28 @@ function ProfileScreen({ profileId, own, audience }: { profileId: string; own: b
                   : undefined)
               }
             />
+            {mediaUploadsEnabled() && !isDemo && (
+              <>
+                <Button variant="tinted" block loading={uploading} onClick={() => avatarFile.current?.click()}>
+                  <ImagePlus aria-hidden className="size-5" />
+                  Enviar foto
+                </Button>
+                <input
+                  ref={avatarFile}
+                  type="file"
+                  accept={MEDIA_IMAGE_TYPES.join(",")}
+                  className="sr-only"
+                  tabIndex={-1}
+                  aria-hidden
+                  onChange={(event) => {
+                    void uploadAvatar(event.target.files?.[0]);
+                    event.target.value = "";
+                  }}
+                />
+              </>
+            )}
             {formError && <Notice tone="error">{formError}</Notice>}
-            <Button type="submit" block size="lg" loading={saving}>
+            <Button type="submit" block size="lg" loading={saving} disabled={uploading}>
               Salvar alterações
             </Button>
           </form>
