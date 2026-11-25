@@ -45,6 +45,14 @@ definidos e exige um Supabase em loopback ou `*.ts.net`; o `next.config.ts` recu
 - O Estúdio (`/mvp`), o JSON do catálogo e a revisão de sinopses continuam só em `localhost` e só em
   `next dev`.
 
+## Envio de fotos
+
+Quando o Storage do Supabase local está rodando, a prévia liga o envio de fotos (perfil e clube): os
+arquivos vão para o bucket `clubedojogo-public` do Storage local, como irão para o R2 em produção
+(`docs/media-r2.md`), e o celular os vê por `:8451`. Sem o Storage, o perfil aceita só links, como no
+`next dev`. O Storage sobe com o Supabase local; um stack iniciado antes de 24/11/2026 precisa ser
+reiniciado para ganhá-lo.
+
 ## Se algo não abrir
 
 - **502**: a prévia não está rodando (`status`, depois `start` ou `up`).

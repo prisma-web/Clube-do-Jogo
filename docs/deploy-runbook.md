@@ -165,6 +165,13 @@ Passos:
     neutros e `freeze_scoped_cycle` grava `neutral_count`/`neutral_user_ids` e o placar legado sem os
     neutros. Nenhum voto, palpite ou escolha alterado. Aplique antes de publicar o web desta versão
     (a tela do GOTY lê `goty_events.club_id`).
+  - `20261130090000_club_picture_files.sql`: **foto do clube como arquivo** no bucket de mídia (R2).
+    Coluna anulável `club_pictures.image_url`; `image_data_url` deixa de ser `NOT NULL`; duas `CHECK`
+    que as linhas atuais já cumprem (`club_pictures_one_image`: exatamente uma das duas;
+    `club_pictures_image_url_valid`: https e a chave `clubs/<id do clube>/<sha256>.<ext>` do próprio
+    clube); função nova `set_club_picture_url` e `set_club_picture` substituída (mesma assinatura, também
+    limpa `image_url`). Nenhum dado alterado. Aplique antes de publicar o web desta versão: a foto do
+    clube é lida com `image_url` e, sem a coluna, os clubes mostram a arte no lugar da foto.
 - [ ] Leia cada migração pendente procurando `DROP`, `TRUNCATE`, `DELETE`, `ALTER ... TYPE` e
       `SET NOT NULL`. Todas foram escritas para ser aditivas e idempotentes, com backfill para o
       clube legado `00000000-0000-4000-8000-000000000001`, que recebe todos os dados anteriores ao
@@ -244,19 +251,64 @@ Passos:
       Supabase (Authentication → Attack Protection).
 - [ ] Retratos de personagens: `IGDB_CLIENT_ID` e `IGDB_CLIENT_SECRET`.
 - [ ] Cobrança, se for ligada: `BILLING_ENABLED`, `STRIPE_SECRET_KEY` e `STRIPE_WEBHOOK_SECRET`.
-- [ ] Mídia do catálogo: `CATALOG_MEDIA_PUBLIC_URL` (origem pública das imagens; entra no CSP).
-- [ ] CORS no bucket de mídia do catálogo: permitir `GET` da origem do app (cabeçalho
-      `Access-Control-Allow-Origin`). O fundo do perfil lê o brilho de cada capa favorita num canvas
-      (`apps/web/src/lib/cover-tone.ts`) para igualar os painéis; sem CORS as capas de outra origem
-      ficam com um brilho fixo (umas mais claras que outras). Capas do IGDB e da mesma origem já
-      funcionam.
+- [ ] Imagens (Cloudflare R2): as variáveis `MEDIA_*` da subseção **R2** abaixo.
 - [ ] **Não** definir as variáveis que são só locais: `LOCAL_CATALOG_MVP`,
       `NEXT_PUBLIC_LOCAL_CATALOG_FULLSTACK`, `CATALOG_SOURCE=local-file`, `CATALOG_LOCAL_DIR`,
-      `CATALOG_PILOT_DIR`, `CATALOG_SCRIPTS_DIR`, `LOCAL_LOW_MEMORY`.
+      `CATALOG_PILOT_DIR`, `CATALOG_SCRIPTS_DIR`, `LOCAL_LOW_MEMORY`, `LOCAL_PREVIEW_BUILD`,
+      `NEXT_PUBLIC_LOCAL_PREVIEW_BUILD` (a prévia local recusa a Vercel de qualquer forma).
 
 **Projeto:**
 - [ ] Root Directory `apps/web`, com a instalação no workspace inteiro (`npm ci` na raiz) para que os
       pacotes `@clube-do-jogo/*` resolvam.
+
+**R2 (imagens).** Decisão de 24/11/2026: todas as imagens públicas (capas e galeria do catálogo,
+avatares, fotos de clube) ficam num bucket do Cloudflare R2. Conta, bucket, domínio das imagens, CORS e
+chave de acesso são passos do dono das contas: [r2-e-dominio.md](r2-e-dominio.md). Detalhes técnicos em
+[media-r2.md](media-r2.md). Ordem:
+
+- [ ] Variáveis na Vercel (Production; **antes do build**, porque o build decide se os editores enviam
+      arquivos e quais origens entram no CSP):
+  - `MEDIA_S3_ENDPOINT=https://<id-da-conta>.r2.cloudflarestorage.com` e `MEDIA_S3_REGION=auto`;
+  - `MEDIA_S3_ACCESS_KEY_ID` e `MEDIA_S3_SECRET_ACCESS_KEY` (chave com escopo só no bucket; só
+    servidor);
+  - `MEDIA_PUBLIC_BUCKET=clubedojogo-public`;
+  - `MEDIA_PUBLIC_URL=https://clubedojogo-img.<domínio>` (sem barra no fim);
+  - `CATALOG_MEDIA_PUBLIC_URL`: **não defina**. Ela vale `MEDIA_PUBLIC_URL/catalog`, onde o publicador
+    grava; defini-la com outro valor faz o publicador recusar o bucket.
+- [ ] CORS do bucket com `GET` para a origem do app (passo 2.4 de r2-e-dominio.md). O fundo do perfil lê
+      o brilho de cada capa num canvas (`apps/web/src/lib/cover-tone.ts`); sem CORS as capas ficam com
+      brilho fixo. Os envios passam pelo servidor do app, então o `PUT` no CORS não é necessário.
+- [ ] Publicar a mídia do CGDB **antes** dos dados do catálogo (nenhuma ficha aponta para arquivo que
+      não existe). Nesta máquina, com as `MEDIA_*` no ambiente do shell (nunca num `.env` do app):
+  - `npm run catalog:publish-media` (simulação: conta, soma bytes e consulta o bucket, sem enviar);
+  - `npm run catalog:publish-media -- --execute`; rodar de novo deve dar `Enviados: 0`;
+  - referência local de 24/11/2026: 7.513 arquivos (2.772 capas, 36 capas de edição, 4.705 screenshots),
+    7.512 objetos distintos, 396,5 MB;
+  - confira duas URLs do `.local/catalog-mvp/media-publish/manifest.json` com
+    `curl -I https://clubedojogo-img.<domínio>/catalog/covers/<sha256>.webp`: 200, `image/webp`,
+    `Cache-Control: public, max-age=31536000, immutable`.
+- [ ] Aplicar `20261130090000_club_picture_files.sql` junto com as outras migrações (passo 2), antes do web.
+- [ ] Publicar o web com as `MEDIA_*`. A partir daí, "Enviar foto" (perfil e clube) grava arquivos no
+      bucket; avatares por link e fotos de clube antigas (data URL) continuam funcionando.
+- [ ] **Avatares antigos (dia do deploy, depois do web):** hoje são links externos.
+  - Simulação: `npm run media:migrate-avatars` com `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` de
+    produção e as `MEDIA_*` no ambiente do shell. Ela baixa (https, endereços públicos, até 5 MB, 10 s),
+    comprime para WebP de até 512 px e 200 KB e mostra quantos seriam copiados e as falhas por motivo
+    (link quebrado, SVG, página HTML). Nada é enviado.
+  - `npm run media:migrate-avatars -- --execute`: envia os arquivos e salva o SQL em
+    `.local/avatar-migration/updates-<hora>.sql` (também impresso). Cada `UPDATE` só vale enquanto o
+    perfil ainda tem o link copiado (`AND avatar_url = <antigo>`); `avatar_crop` é mantido.
+  - Revise o SQL e aplique-o no SQL editor ou com `psql`; ele já vem em `BEGIN … COMMIT`.
+  - Confira: `select count(*) from profiles where avatar_url like 'https://clubedojogo-img.<domínio>/avatars/%'`
+    é o número de `UPDATE`s; os perfis com falha continuam com o link antigo. Pode rodar de novo.
+- [ ] Verificação: no celular, capas e galeria de um jogo, um avatar copiado, "Enviar foto" no perfil
+      (salvar e recarregar) e no clube, e o console sem erros de CSP. No painel do R2, o tamanho do
+      bucket fica perto do relatório do publicador.
+
+Fora deste deploy (próximos passos): imagens da conversa do clube e das anotações (hoje data URLs no
+banco; irão para um bucket privado com URLs assinadas, que `lib/media-s3.ts` já gera), backup diário
+em bucket privado do R2, e limpeza de avatares e fotos de clube substituídos (os arquivos antigos ficam
+no bucket).
 
 **Agendamentos:**
 - [ ] Configure o worker de push (`/api/push/worker`) para rodar a cada 1–5 minutos com o header
@@ -265,18 +317,19 @@ Passos:
       notificação in-app. Use um Vercel Cron (`vercel.json` com `crons`; a Vercel envia o `CRON_SECRET`
       sozinha) ou um agendador externo.
 
-## 5. Catálogo em produção (versão B, decisão pendente)
+## 5. Catálogo em produção (versão B)
 
-Localmente o catálogo vem de um arquivo (`CATALOG_SOURCE=local-file`, Estúdio em `/mvp`). Para
-produção ainda é preciso decidir:
+Localmente o catálogo vem de um arquivo (`CATALOG_SOURCE=local-file`, Estúdio em `/mvp`). Decidido em
+24/11/2026:
 
-- como publicar: projetar o arquivo nas tabelas `games`/`catalog_*` por uma migração de dados, ou
-  usar o banco de catálogo separado;
-- onde hospedar as imagens comprimidas (Supabase Storage ou R2), definindo
-  `CATALOG_MEDIA_PUBLIC_URL`;
-- a política de licença das imagens.
+- o CGDB fica **no mesmo projeto Supabase** do app (sem segundo banco);
+- as imagens comprimidas ficam no **Cloudflare R2**, publicadas por hash antes dos dados
+  (`npm run catalog:publish-media`, subseção R2 do passo 4), em `CATALOG_MEDIA_PUBLIC_URL` =
+  `MEDIA_PUBLIC_URL/catalog`.
 
-Veja `docs/catalog-local-mvp.md` e `docs/catalog-synopses.md`. Enquanto isso não for decidido, a
+Ainda em aberto: o mecanismo de carga dos dados (o exportador da release, que reescreve as URLs locais
+com o `manifest.json` do publicador; `docs/architecture-options.md`, seção 5) e a política de licença
+das imagens. Veja `docs/catalog-local-mvp.md` e `docs/catalog-synopses.md`. Até a carga existir, a
 produção segue com o catálogo atual.
 
 **Reconciliar os jogos de produção logo antes da troca.** Todo jogo que produção referencia (meses,
@@ -311,8 +364,8 @@ responder um número (≈ 0,4), não um erro.
 - [ ] Criar um encontro, sugerir datas, decidir e responder o RSVP. As notificações aparecem em
       Atividade e chegam por push.
 - [ ] Clubes: a tela `/clubes` mostra cada clube num cartão com a arte; nos ajustes de um clube (admin),
-      "Enviar foto" troca o banner e "Remover foto" volta para a arte. Não há bucket do Storage a criar:
-      a foto fica no banco (`club_pictures`).
+      "Enviar foto" troca o banner e "Remover foto" volta para a arte. Com as `MEDIA_*` a foto vai para o
+      R2 (`club_pictures.image_url`); fotos enviadas antes continuam no banco (`image_data_url`).
 - [ ] Jogos personalizados: na votação de um clube de teste, buscar um nome que não existe, "Adicionar
       jogo personalizado ao clube" e votar nele; com uma conta fora do clube, `/jogos/<id>` mostra "Jogo
       não encontrado". Apague o jogo de teste (voto removido antes) pelo "⋯" da ficha.
