@@ -36,10 +36,11 @@ const ROLE_LABELS = { owner: 'Dono', admin: 'Administrador', member: 'Membro' } 
  */
 export default function ClubScreen() {
   const { clubId, isDemo } = useApp();
+  const styles = useStyles();
   if (!clubId && !isDemo) {
     return (
       <Screen>
-        <Text style={useStyles().pageTitle}>Clube</Text>
+        <Text style={styles.pageTitle}>Clube</Text>
         <NoClubState />
       </Screen>
     );

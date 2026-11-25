@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { DataSupabaseClient } from './supabase';
 import { createAdminDataClient } from './index';
 
 const clubId = '00000000-0000-4000-8000-0000000000c1';
@@ -24,7 +24,7 @@ test('moderação remove o banimento pelo RPC, sem reativar a associação', asy
       calls.push({ name, args });
       return { data: null, error: null };
     },
-  } as unknown as SupabaseClient;
+  } as unknown as DataSupabaseClient;
 
   const result = await createAdminDataClient({ supabase, clubId }).moderateMember({
     userId: adminId,

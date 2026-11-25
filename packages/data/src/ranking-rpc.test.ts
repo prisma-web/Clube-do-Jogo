@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { DataSupabaseClient } from './supabase';
 import { createDataClient } from './index';
 
 const clubId = '00000000-0000-4000-8000-0000000000c1';
@@ -34,7 +34,7 @@ test('ranking usa club_ranking com o mês de voto e converte o resultado compact
         error: null,
       };
     },
-  } as unknown as SupabaseClient;
+  } as unknown as DataSupabaseClient;
 
   const items = await createDataClient({ supabase, clubId }).readRanking({
     userId,
@@ -70,7 +70,7 @@ test('club_ranking neutral answers: own group, my choice, zero points; older ser
   });
   const reply = (row: Record<string, unknown>) => ({
     rpc: async () => ({ data: { mode: 'live', items: [row] }, error: null }),
-  } as unknown as SupabaseClient);
+  } as unknown as DataSupabaseClient);
 
   const [live] = await createDataClient({
     supabase: reply(item({
@@ -111,7 +111,7 @@ test('ranking volta ao caminho anterior somente quando PostgREST ainda não conh
       assert.equal(table, 'votes');
       return voteQuery;
     },
-  } as unknown as SupabaseClient;
+  } as unknown as DataSupabaseClient;
 
   const items = await createDataClient({ supabase, clubId }).readRanking({ userId, isDemo: false, month: '2026-11' });
   assert.deepEqual(items, []);

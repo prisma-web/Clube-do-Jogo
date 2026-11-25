@@ -42,7 +42,6 @@ export default function VerifyScreen() {
     const client = getMobileSupabaseClient();
     if (!client || !accountId) return undefined;
     let active = true;
-    setFactors({ status: 'loading' });
     listChallengeFactors(client)
       .then(list => {
         if (!active) return;
@@ -130,7 +129,10 @@ export default function VerifyScreen() {
           ) : factors.status === 'error' ? (
             <View style={styles.form}>
               <Notice text={factors.message} tone="error" />
-              <Button label="Tentar de novo" variant="secondary" onPress={() => setReload(value => value + 1)} />
+              <Button label="Tentar de novo" variant="secondary" onPress={() => {
+                setFactors({ status: 'loading' });
+                setReload(value => value + 1);
+              }} />
             </View>
           ) : noFactor ? (
             <Notice text="Nenhum autenticador ativo foi encontrado nesta conta. Saia e entre novamente." tone="error" />

@@ -15,7 +15,7 @@ ainda: em 23/11/2026 não havia acesso ao Supabase nem à Vercel. Siga na ordem 
 - [ ] Acesso ao painel do Supabase (dono ou admin) e um `SUPABASE_ACCESS_TOKEN` para o CLI.
 - [ ] Acesso ao projeto na Vercel.
 - [ ] A branch homologada localmente:
-  - `npm ci`, `npm run typecheck`, `npm run lint`, `npm test`, `npm run test:routes`,
+  - `npm ci`, `npm run typecheck`, `npm run lint`, `npm test`, `npm run test:api`,
     `npm run test:mobile`, `npm run build`;
   - os testes SQL de `tests/sql/` contra o stack local.
 - [ ] Um serviço de e-mail transacional escolhido. Recomendado: **Resend**. É preciso criar a conta,

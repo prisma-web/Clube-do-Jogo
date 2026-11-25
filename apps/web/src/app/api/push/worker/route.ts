@@ -1,3 +1,4 @@
+import { untypedClient } from "@clube-do-jogo/data";
 import { randomUUID, timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import {
@@ -52,7 +53,7 @@ async function work(request: Request) {
   let club: Awaited<ReturnType<typeof runClubNotificationWorker>> | null = null;
   try {
     club = await runClubNotificationWorker({
-      rpc: (name, args) => admin.rpc(name, args),
+      rpc: (name, args) => untypedClient(admin).rpc(name, args),
       sendWeb: webConfigured
         ? (message, userId) => sendPushNotification(admin, message, [userId])
         : undefined,

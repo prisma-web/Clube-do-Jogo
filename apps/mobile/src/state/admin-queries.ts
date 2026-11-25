@@ -19,6 +19,7 @@ import {
 } from '@clube-do-jogo/data';
 import type { AppRole, Game } from '@clube-do-jogo/domain';
 import { createMobileApiTransport, getMobileClubSupabaseClient, getMobileSupabaseClient } from '@/platform';
+import { dispatchClubGamePush } from '@/platform/club-push';
 import { useAppInternal } from './app-provider';
 
 export type AdminRoleVariables = {
@@ -67,19 +68,6 @@ function useAdminDataClient() {
     demoScope: String(context.sessionEpoch),
   }), [context.clubId, context.dataClient.demo, context.sessionEpoch]);
   return { client, context };
-}
-
-// Best-effort native notices, mirroring the web's setClubGame (`/api/push/club-game` and, when a
-// cycle closes, `/api/push/rewards`). The decision is already saved when these run.
-function notifyClubGameChange(clubId: string, gameId: string, month: string, closedMonth: string | null) {
-  const transport = createMobileApiTransport(getMobileSupabaseClient());
-  const post = (path: string, body: Record<string, string>) => void transport.request(path, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  }).catch(() => {});
-  post('/api/push/club-game', { clubId, gameId, month });
-  if (closedMonth) post('/api/push/rewards', { clubId, clubMonth: closedMonth });
 }
 
 function scope(context: ReturnType<typeof useAppInternal>) {
@@ -191,8 +179,13 @@ export function useSetClubGame(): UseMutationResult<ClubGameChangeResult, Error,
     },
     onSuccess: (result, input) => {
       if (!context.isDemo && context.clubId && result.outcome === 'applied' && context.isSessionCurrent(epoch)) {
-        const closedMonth = input.preview.mode === 'next' ? input.preview.activeCycle?.month || null : null;
-        notifyClubGameChange(context.clubId, result.gameId, result.month, closedMonth);
+        void dispatchClubGamePush(() => createMobileApiTransport(getMobileSupabaseClient()), {
+          clubId: context.clubId,
+          gameId: result.gameId,
+          month: result.month,
+          mode: input.preview.mode,
+          closedMonth: input.preview.activeCycle?.month,
+        });
       }
       return invalidateCycleQueries(context, epoch, result.month);
     },

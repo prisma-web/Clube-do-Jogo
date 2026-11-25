@@ -1,4 +1,5 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Json } from "@clube-do-jogo/data";
+import type { DataSupabaseClient } from "@clube-do-jogo/data";
 import type { BackdropFraming } from "@clube-do-jogo/domain";
 
 /** The profile backdrop's settings (profiles.backdrop_game_ids, profiles.backdrop_tone). */
@@ -21,7 +22,7 @@ export const showcaseKey = (userId: string) => `profile:showcase:${userId}`;
  * A profile's backdrop settings. Read apart from the profile row so a database that does not have
  * the columns yet (deploy before migration) only loses the customization, never the profile.
  */
-export async function fetchProfileShowcase(supabase: SupabaseClient, userId: string): Promise<ProfileShowcase> {
+export async function fetchProfileShowcase(supabase: DataSupabaseClient, userId: string): Promise<ProfileShowcase> {
   // Public to everyone, signed in or not (public_profile, 20261130060000_public_profiles.sql).
   const publicProfile = await supabase.rpc("public_profile", { target_user: userId });
   if (!publicProfile.error) return showcaseOf(publicProfile.data);
@@ -50,13 +51,13 @@ function showcaseOf(data: unknown): ProfileShowcase {
   };
 }
 
-export async function saveProfileShowcase(supabase: SupabaseClient, userId: string, showcase: ProfileShowcase) {
+export async function saveProfileShowcase(supabase: DataSupabaseClient, userId: string, showcase: ProfileShowcase) {
   const { error } = await supabase
     .from("profiles")
     .update({
       backdrop_game_ids: showcase.gameIds?.length ? showcase.gameIds.slice(0, 5) : null,
       backdrop_tone: showcase.tone,
-      backdrop_framing: showcase.framing,
+      backdrop_framing: showcase.framing as Json,
       backdrop_intensity: showcase.intensity,
     })
     .eq("id", userId);

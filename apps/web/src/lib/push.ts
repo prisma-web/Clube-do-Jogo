@@ -1,4 +1,4 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { DataSupabaseClient } from "@clube-do-jogo/data";
 import webpush from "web-push";
 import { uuidPattern } from "@clube/catalog-contracts";
 import { enqueueNativePushNotification } from "./push-native";
@@ -80,7 +80,7 @@ export function isNativePushConfigured() {
  * in several clubs must name one.
  */
 export async function resolvePushClub(
-  db: SupabaseClient,
+  db: DataSupabaseClient,
   userId: string,
   clubId: unknown,
 ): Promise<PushClub | null> {
@@ -117,7 +117,7 @@ export function clubPath(club: Pick<PushClub, "slug">, path: string) {
  * and never members who blocked the actor.
  */
 export async function clubPushRecipients(
-  admin: SupabaseClient,
+  admin: DataSupabaseClient,
   clubId: string,
   userIds?: string[],
   excludeUserId?: string,
@@ -160,7 +160,7 @@ export async function clubPushRecipients(
 
 /** Web push to the given users' browser subscriptions. */
 export async function sendPushNotification(
-  admin: SupabaseClient,
+  admin: DataSupabaseClient,
   message: PushMessage,
   userIds: string[],
 ) {
@@ -227,7 +227,7 @@ export function clubEventKey(clubId: string, key: string) {
  * resolved from the club's active membership.
  */
 export async function dispatchClubPushNotification(
-  admin: SupabaseClient,
+  admin: DataSupabaseClient,
   {
     clubId,
     eventKey,

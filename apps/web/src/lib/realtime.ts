@@ -1,4 +1,5 @@
-import type { RealtimeChannel, SupabaseClient } from "@supabase/supabase-js";
+import type { RealtimeChannel } from "@supabase/supabase-js";
+import type { DataSupabaseClient } from "@clube-do-jogo/data";
 
 /**
  * Subscribes a realtime channel on the next tick and returns its cleanup.
@@ -11,7 +12,7 @@ import type { RealtimeChannel, SupabaseClient } from "@supabase/supabase-js";
  * after the previous cleanup keeps leave-before-join ordering.
  */
 export function subscribeChannel(
-  client: SupabaseClient,
+  client: DataSupabaseClient,
   create: () => RealtimeChannel,
 ): () => void {
   let channel: RealtimeChannel | null = null;

@@ -1,4 +1,4 @@
-import type { ThemeId } from '@clube-do-jogo/domain';
+import { themes, type ThemeId } from '@clube-do-jogo/domain';
 
 export interface ThemeColors {
   background: string;
@@ -388,6 +388,6 @@ export const themePalettes: Record<ThemeId, ThemeColors> = {
   'cosmic-campfire': cosmicCampfire,
 };
 
-export const lightThemeIds: readonly ThemeId[] = ['retro-tech', 'peaceful-island'];
+export const lightThemeIds: readonly ThemeId[] = themes.filter(theme => theme.scheme === 'light').map(theme => theme.id);
 
 export const colors = original;

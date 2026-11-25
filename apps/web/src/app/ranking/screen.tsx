@@ -492,6 +492,7 @@ export function RankingScreen() {
             () =>
               supabase.from("votes").upsert(
                 {
+                  club_id: clubId!,
                   user_id: user!.id,
                   game_id: item.game.id,
                   vote_month: voteMonth,
@@ -513,6 +514,7 @@ export function RankingScreen() {
     const request = choice
       ? supabase.from("votes").upsert(
           {
+            club_id: clubId!,
             user_id: user!.id,
             game_id: item.game.id,
             vote_month: voteMonth,
@@ -628,6 +630,7 @@ export function RankingScreen() {
       () =>
         supabase.from("votes").upsert(
           {
+            club_id: clubId!,
             user_id: user!.id,
             game_id: game.id,
             vote_month: voteMonth,

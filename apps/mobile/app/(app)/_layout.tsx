@@ -4,6 +4,7 @@ import { RewardsGate } from '@/features/rewards';
 import { ProductUpdateGate } from '@/features/product-updates';
 import { GameActionsProvider } from '@/features/diary/GameActions';
 import { AppUpdateGate } from '@/features/app-update';
+import { GotyFloatingBadge, gotyColors } from '@/features/goty';
 import { useNativeTheme } from '@/theme';
 import { APP_STACK_ANCHOR } from '@/lib/nav-intent';
 
@@ -36,7 +37,18 @@ export default function AppGroupLayout() {
         <Stack.Screen name="clube/conversa" options={{ title: 'Conversa' }} />
         <Stack.Screen name="clube/ciclos/index" options={{ title: 'Ciclos anteriores' }} />
         <Stack.Screen name="clube/ciclos/[month]" options={{ title: 'Ciclo' }} />
+        <Stack.Screen
+          name="goty-2026"
+          options={{
+            title: 'GOTY 2026',
+            headerStyle: { backgroundColor: gotyColors.stage },
+            headerTintColor: gotyColors.goldBright,
+            headerTitleStyle: { fontWeight: '900', color: gotyColors.textStrong },
+            contentStyle: { backgroundColor: gotyColors.stage },
+          }}
+        />
       </Stack>
+      <GotyFloatingBadge />
       <RewardsGate key={userId ?? 'anonymous'} />
       <ProductUpdateGate key={`product-update-${userId ?? 'anonymous'}`} />
       <AppUpdateGate />

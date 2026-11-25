@@ -1,6 +1,7 @@
 import { DEFAULT_APP_ROUTE, type PushNavIntent } from '../lib/nav-intent';
 import type { NativeNotificationResponse } from './push-controller';
 
+const SECTION_QUERY = /^\?section=(timeline|progress|notes)$/;
 const DEFAULT_ACTION = 'expo.modules.notifications.actions.DEFAULT';
 
 function safeDecode(value: string): string | null {
@@ -77,10 +78,10 @@ function parseAppPath(rawUrl: string): PushNavIntent | null {
   const queryAt = rawUrl.indexOf('?');
   const pathname = queryAt === -1 ? rawUrl : rawUrl.slice(0, queryAt);
   const search = queryAt === -1 ? '' : rawUrl.slice(queryAt);
-  // The old cycle screen: its conversation tab is now the club's conversation page.
   if (pathname === '/jogo-do-mes') {
     if (!search) return { pathname: DEFAULT_APP_ROUTE };
-    return search === '?section=timeline' ? { pathname: '/(app)/clube/conversa' } : null;
+    if (search === '?section=timeline') return { pathname: '/(app)/clube/conversa' };
+    return SECTION_QUERY.test(search) ? { pathname: DEFAULT_APP_ROUTE } : null;
   }
   if (search) return null;
   if (pathname === '/' || pathname === '/clube') return { pathname: DEFAULT_APP_ROUTE };
@@ -89,6 +90,10 @@ function parseAppPath(rawUrl: string): PushNavIntent | null {
   if (pathname === '/perfil') return { pathname: '/(app)/(tabs)/perfil' };
   if (pathname === '/diario') return { pathname: '/(app)/(tabs)/diario' };
   if (pathname === '/atividade') return { pathname: '/(app)/(tabs)/atividade' };
+  if (pathname === '/seus-jogos') return { pathname: '/(app)/(tabs)/diario' };
+  if (pathname === '/jogos') return { pathname: '/(app)/(tabs)/jogos' };
+  if (pathname === '/configuracoes') return { pathname: '/(app)/configuracoes' };
+  if (pathname === '/goty-2026') return { pathname: DEFAULT_APP_ROUTE };
   return dynamicIntent(pathname);
 }
 

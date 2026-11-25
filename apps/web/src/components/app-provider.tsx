@@ -1,5 +1,6 @@
 "use client";
 
+import type { TablesUpdate } from "@clube-do-jogo/data";
 import {
   createContext,
   useCallback,
@@ -34,6 +35,8 @@ import { clubErrorMessage } from "@/lib/club-errors";
 import { releaseBrowserPush } from "@/lib/push-client";
 import { RewardCelebration } from "./reward-celebration";
 import { ProductUpdateDialog } from "./product-update-dialog";
+import { fetchLatestProductUpdate } from "@/lib/product-update-release";
+import type { ProductUpdate } from "@clube-do-jogo/domain";
 import { useClub } from "./club-provider";
 import { useToast } from "./ui/toast";
 import { clientLocalDevelopment } from "@/lib/local-preview";
@@ -67,6 +70,7 @@ interface AccountContextValue {
   showError: (error: unknown) => void;
   /** The local session was read (the user may still be null: signed out). */
   sessionKnown: boolean;
+  productUpdate: ProductUpdate | null;
 }
 
 interface AppContextValue extends AccountContextValue {
@@ -299,6 +303,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [theme, setThemeState] = useState<ThemeId>(DEFAULT_THEME);
   const [rewardGrants, setRewardGrants] = useState<RewardGrant[]>([]);
+  const [productUpdate, setProductUpdate] = useState<ProductUpdate | null>(null);
+  const signedIn = Boolean(user);
+  useEffect(() => {
+    if (!signedIn) return;
+    let active = true;
+    void fetchLatestProductUpdate().then((update) => {
+      if (active) setProductUpdate(update);
+    });
+    return () => {
+      active = false;
+    };
+  }, [signedIn]);
   const [operations, setOperations] = useState<{ id: string; label: string }[]>(
     [],
   );
@@ -553,7 +569,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         "Atualizando perfil…",
         () => setProfile(next),
         () => setProfile(previous),
-        () => createClient().from("profiles").update(patch).eq("id", user.id),
+        () => createClient().from("profiles").update(patch as TablesUpdate<"profiles">).eq("id", user.id),
       );
     },
     [isDemo, profile, runOptimistic, user],
@@ -669,9 +685,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       notify,
       showError,
       sessionKnown,
+      productUpdate,
     }),
     [
       isDemo,
+      productUpdate,
       notify,
       profile,
       refreshProfile,
@@ -705,8 +723,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       >
         {children}
       </ClubStateProvider>
-      {user && sessionKnown && pathname !== "/verificar" && (
-        <ProductUpdateDialog />
+      {user && sessionKnown && productUpdate && pathname !== "/verificar" && (
+        <ProductUpdateDialog update={productUpdate} />
       )}
       {clubId && pendingReward && (
         <RewardCelebration
@@ -980,7 +998,7 @@ function ClubStateProvider({
         rollback,
         async () => {
           const result = await supabase.rpc("set_scoped_club_game", {
-            target_club: clubId,
+            target_club: clubId!,
             selected_game_id: game.id,
             mode,
           });

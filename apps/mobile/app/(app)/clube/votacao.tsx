@@ -32,6 +32,7 @@ import {
 } from '@/features/ranking/ranking-view';
 import { emptyChoiceProfiles, type Game, type RankingItem, type VoteChoice, type VoteReason } from '@clube-do-jogo/domain';
 import { gameCoverUrl } from '@/lib/media';
+import { useGotyBadgeClearance } from '@/features/goty/GotyFloatingBadge';
 
 const rankingViews: Array<{ value: RankingViewMode; label: string; icon: keyof typeof Ionicons.glyphMap }> = [
   { value: 'ranking', label: 'Ranking atual', icon: 'reorder-four-outline' },
@@ -82,6 +83,7 @@ export default function RankingScreen() {
 function RankingContent() {
   const colors = useThemeColors();
   const styles = useStyles();
+  const badgeClearance = useGotyBadgeClearance();
   const router = useRouter();
   const { userId, clubId, isAdmin, isHistorical, selectedMonth } = useApp();
   const voteMonth = shiftMonth(selectedMonth, 1);
@@ -147,7 +149,7 @@ function RankingContent() {
       setReasonTarget({ game });
       return;
     }
-    vote.mutate({ gameId: game.id, choice });
+    vote.mutate({ gameId: game.id, game, choice });
   }
 
   function confirmReason(reason: VoteReason, reasonText: string | null) {
@@ -157,7 +159,7 @@ function RankingContent() {
     if (target.item) {
       vote.mutate({ gameId: target.item.game.id, choice: 'would_not_play', reason, reasonText: reasonText ?? undefined });
     } else if (target.game) {
-      vote.mutate({ gameId: target.game.id, choice: 'would_not_play', reason, reasonText: reasonText ?? undefined });
+      vote.mutate({ gameId: target.game.id, game: target.game, choice: 'would_not_play', reason, reasonText: reasonText ?? undefined });
     }
   }
 
@@ -236,7 +238,7 @@ function RankingContent() {
                   </View>
                   <AnimatedPoints value={item.totalPoints} style={styles.points} unitStyle={styles.pointsUnit} />
                 </View>
-                {!isHistorical ? (
+                {!isHistorical || isAdmin ? (
                   <Pressable
                     onPress={() => setActionsTarget(item)}
                     accessibilityRole="button"
@@ -255,7 +257,7 @@ function RankingContent() {
                     key={option.value}
                     onPress={() => setParticipantsTarget({ item, choice: option.value })}
                     accessibilityRole="button"
-                    accessibilityLabel={`Ver quem votou ${option.label} em ${item.game.title}`}
+                    accessibilityLabel={`Ver quem votou ${option.accessibilityName} em ${item.game.title}`}
                     style={styles.countChip}
                   >
                     <Ionicons name={option.icon} size={13} color={option.accent(colors)} />
@@ -272,7 +274,7 @@ function RankingContent() {
             </View>
           );
         }}
-        contentContainerStyle={styles.list}
+        contentContainerStyle={[styles.list, { paddingBottom: Math.max(spacing.xxxl, badgeClearance) }]}
         refreshing={rankingQuery.isRefetching}
         onRefresh={() => rankingQuery.refetch()}
         keyboardShouldPersistTaps="handled"
@@ -386,18 +388,20 @@ function RankingContent() {
       <Sheet visible={Boolean(actionsTarget)} title={actionsTarget?.game.title ?? ''} onClose={() => setActionsTarget(null)}>
         {actionsTarget ? (
           <View style={styles.sheetBody}>
-            <Pressable
-              disabled={actionsTarget.inBacklog}
-              onPress={() => addToLibrary(actionsTarget)}
-              accessibilityRole="button"
-              accessibilityLabel={actionsTarget.inBacklog ? 'Já está em Quero jogar' : 'Marcar como Quero jogar'}
-              style={[styles.sheetItem, actionsTarget.inBacklog && styles.sheetItemDisabled]}
-            >
-              <Ionicons name={actionsTarget.inBacklog ? 'checkmark' : 'library-outline'} size={18} color={actionsTarget.inBacklog ? colors.emerald400 : colors.zinc400} />
-              <Text style={[styles.sheetItemLabel, actionsTarget.inBacklog && styles.sheetItemLabelDone]}>
-                {actionsTarget.inBacklog ? 'Já está em Quero jogar' : 'Marcar como Quero jogar'}
-              </Text>
-            </Pressable>
+            {!isHistorical ? (
+              <Pressable
+                disabled={actionsTarget.inBacklog}
+                onPress={() => addToLibrary(actionsTarget)}
+                accessibilityRole="button"
+                accessibilityLabel={actionsTarget.inBacklog ? 'Já está em Quero jogar' : 'Marcar como Quero jogar'}
+                style={[styles.sheetItem, actionsTarget.inBacklog && styles.sheetItemDisabled]}
+              >
+                <Ionicons name={actionsTarget.inBacklog ? 'checkmark' : 'library-outline'} size={18} color={actionsTarget.inBacklog ? colors.emerald400 : colors.zinc400} />
+                <Text style={[styles.sheetItemLabel, actionsTarget.inBacklog && styles.sheetItemLabelDone]}>
+                  {actionsTarget.inBacklog ? 'Já está em Quero jogar' : 'Marcar como Quero jogar'}
+                </Text>
+              </Pressable>
+            ) : null}
             {isAdmin ? (
               <Pressable
                 onPress={() => {
@@ -416,6 +420,7 @@ function RankingContent() {
           </View>
         ) : null}
       </Sheet>
+
 
       {clubGameAdmin.sheet}
       {/* The quick voting deck opens only here, never over the club page. */}

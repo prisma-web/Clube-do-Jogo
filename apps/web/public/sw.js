@@ -75,8 +75,6 @@ self.addEventListener('notificationclick', event => {
       const openClient = clientList.find(client => 'focus' in client);
       if (openClient) {
         const focused = openClient.focus();
-        // Só navega se a aba não estiver já na URL alvo, evitando recarregar e
-        // perder o estado da página.
         if (openClient.url === targetUrl || typeof openClient.navigate !== 'function') return focused;
         return focused.then(client => client.navigate(targetUrl)).catch(() => {});
       }

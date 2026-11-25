@@ -172,7 +172,7 @@ export function AccountDataControls() {
         confirmLabel="Solicitar"
         destructive
         onConfirm={async () => {
-          const { error } = await createClient().from("account_deletion_requests").insert({ user_id: user?.id });
+          const { error } = await createClient().from("account_deletion_requests").insert({ user_id: user!.id });
           say(
             error?.code === "23505"
               ? "Sua solicitação já está registrada"

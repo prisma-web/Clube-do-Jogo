@@ -1,4 +1,4 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { DataSupabaseClient } from "@clube-do-jogo/data";
 import { headers } from "next/headers";
 import { bearerToken } from "./supabase/bearer";
 
@@ -13,7 +13,7 @@ import { bearerToken } from "./supabase/bearer";
  * route and in RLS.
  */
 export async function requestUserId(
-  client: SupabaseClient,
+  client: DataSupabaseClient,
 ): Promise<string | null> {
   const token = bearerToken((await headers()).get("authorization"));
   const { data, error } = await client.auth.getClaims(token ?? undefined);

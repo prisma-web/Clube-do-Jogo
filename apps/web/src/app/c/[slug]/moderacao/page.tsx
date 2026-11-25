@@ -108,7 +108,7 @@ export default function Moderation() {
     setBusy(true);
     const { error } = await createClient()
       .from("user_blocks")
-      .upsert({ user_id: user?.id, blocked_user_id: target });
+      .upsert({ user_id: user!.id, blocked_user_id: target });
     setBusy(false);
     if (error) showError(new Error("Não foi possível bloquear."));
     else toast.show({ message: "Membro bloqueado para você" });

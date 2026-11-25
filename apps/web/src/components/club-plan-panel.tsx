@@ -24,12 +24,12 @@ export function ClubPlanPanel() {
     async () => {
       const db = createClient();
       const [cap, members, boost] = await Promise.all([
-        db.rpc("club_capabilities", { target_club: id }),
+        db.rpc("club_capabilities", { target_club: id! }),
         db.from("club_memberships").select("user_id", { count: "exact", head: true }).eq("club_id", id!).eq("status", "active"),
         db.from("club_boosts").select("ends_at").eq("club_id", id!).is("revoked_at", null).order("ends_at", { ascending: false }).limit(1),
       ]);
       if (cap.error) throw cap.error;
-      return { ...cap.data, members: members.count || 0, end: boost.data?.[0]?.ends_at || null } as Plan;
+      return { ...(cap.data as object), members: members.count || 0, end: boost.data?.[0]?.ends_at || null } as Plan;
     },
     Boolean(id),
   );

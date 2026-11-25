@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
-import type { AppRole } from '@clube-do-jogo/domain';
+import { appRoleLabels, type AppRole } from '@clube-do-jogo/domain';
 import type { ClubAdminUser } from '@clube-do-jogo/data';
 import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/Button';
@@ -103,6 +103,11 @@ export function AdminAccessPanel() {
   );
 }
 
+function roleLabel(user: ClubAdminUser): string {
+  if (user.clubRole === 'owner') return 'Dono';
+  return appRoleLabels[user.role === 'admin' ? 'admin' : 'member'];
+}
+
 function UserRow({ user, isSelf, lockLabel, onPress, onBan }: {
   user: ClubAdminUser;
   isSelf: boolean;
@@ -128,6 +133,13 @@ function UserRow({ user, isSelf, lockLabel, onPress, onBan }: {
           <Text style={styles.userName} numberOfLines={1}>{user.name || 'Membro'}</Text>
           {isSelf ? <Text style={styles.selfBadge}>Você</Text> : null}
         </View>
+        <Text
+          style={[styles.roleBadge, user.role === 'admin' ? styles.roleBadgeAdmin : styles.roleBadgeMember]}
+          accessibilityLabel={`Cargo: ${roleLabel(user)}`}
+          testID={`admin-user-badge-${user.id}`}
+        >
+          {roleLabel(user)}
+        </Text>
         <Text style={styles.userEmail} numberOfLines={1}>{user.email || 'Sem email público'}</Text>
       </View>
       <View style={styles.rowActions}>
@@ -305,6 +317,18 @@ const useStyles = themedStyles(colors => ({
   userName: { ...typography.small, color: colors.foreground, fontWeight: '800', flexShrink: 1 },
   userEmail: { ...typography.tiny, color: colors.zinc500, textTransform: 'none' },
   selfBadge: { ...typography.tiny, color: colors.violet300 },
+  roleBadge: {
+    alignSelf: 'flex-start',
+    overflow: 'hidden',
+    borderRadius: radii.full,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 2,
+    fontSize: 9,
+    fontWeight: '900',
+    textTransform: 'none',
+  },
+  roleBadgeAdmin: { backgroundColor: 'rgba(139,92,246,0.12)', color: colors.violet300 },
+  roleBadgeMember: { backgroundColor: 'rgba(255,255,255,0.05)', color: colors.zinc500 },
   roleButton: { height: 34, paddingHorizontal: spacing.sm, borderRadius: radii.md, alignItems: 'center', justifyContent: 'center' },
   roleButtonPromote: { backgroundColor: 'rgba(139,92,246,0.15)' },
   roleButtonDemote: { backgroundColor: 'rgba(239,68,68,0.1)' },

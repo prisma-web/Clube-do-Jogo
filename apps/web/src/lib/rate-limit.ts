@@ -1,4 +1,6 @@
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { rpcArgsWithNulls } from "@clube-do-jogo/data";
+import { createClient } from "@supabase/supabase-js";
+import type { DataSupabaseClient } from "@clube-do-jogo/data";
 
 // Buckets of consume_request_limit (supabase/migrations/20261127010000_phase2_notifications.sql).
 export type RateLimitBucket = "catalog" | "invite" | "checkout" | "push" | "notes";
@@ -12,10 +14,10 @@ const gateResults = new Set<string>(["ok", "unauthenticated", "unassured", "limi
  * checks the session only. Any unexpected error fails closed as "unassured".
  */
 export async function apiGate(
-  db: SupabaseClient,
+  db: DataSupabaseClient,
   bucket: RateLimitBucket | null,
 ): Promise<ApiGateResult> {
-  const { data, error } = await db.rpc("api_gate", { bucket_name: bucket });
+  const { data, error } = await db.rpc("api_gate", rpcArgsWithNulls<"api_gate">({ bucket_name: bucket }));
   if (!error && typeof data === "string" && gateResults.has(data))
     return data as ApiGateResult;
   // Rollout safety: api_gate arrives in migration 20261126030000. Until it is applied,
@@ -30,7 +32,7 @@ export async function apiGate(
   return "unassured";
 }
 
-export async function rateLimit(db: SupabaseClient, bucket: RateLimitBucket) {
+export async function rateLimit(db: DataSupabaseClient, bucket: RateLimitBucket) {
   const { data, error } = await db.rpc("consume_request_limit", {
     bucket_name: bucket,
   });
@@ -93,7 +95,7 @@ export async function anonymousClientKey(address: string, secret: string) {
   return Array.from(new Uint8Array(signature).slice(0, 16), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-let serviceClient: { url: string; key: string; client: SupabaseClient } | null = null;
+let serviceClient: { url: string; key: string; client: DataSupabaseClient } | null = null;
 
 /**
  * The per-address limit for signed-out catalog reads: `public.consume_anonymous_request_limit`

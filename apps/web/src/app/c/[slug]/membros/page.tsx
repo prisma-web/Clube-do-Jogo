@@ -130,7 +130,7 @@ export default function Members() {
 
   async function act(member: Member, action: Action, announce = true) {
     const { error } = await createClient().rpc("manage_club_member", {
-      target_club: clubId,
+      target_club: clubId!,
       target_user: member.user_id,
       action,
     });

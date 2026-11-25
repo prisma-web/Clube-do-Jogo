@@ -1,4 +1,5 @@
-import type { Session, SupabaseClient } from '@supabase/supabase-js';
+import type { Session } from '@supabase/supabase-js';
+import type { DataSupabaseClient } from './supabase';
 
 /**
  * TOTP two-step verification for the native app, mirroring the web (/conta/seguranca, /verificar).
@@ -6,12 +7,12 @@ import type { Session, SupabaseClient } from '@supabase/supabase-js';
  * factor, so such a session must pass the challenge before anything else loads.
  */
 
-type Mfa = SupabaseClient['auth']['mfa'];
+type Mfa = DataSupabaseClient['auth']['mfa'];
 
 export type MfaAssuranceClient = { auth: { mfa: Pick<Mfa, 'getAuthenticatorAssuranceLevel'> } };
 export type MfaChallengeClient = { auth: { mfa: Pick<Mfa, 'listFactors' | 'challengeAndVerify'> } };
 export type MfaManagementClient = {
-  auth: Pick<SupabaseClient['auth'], 'refreshSession'> & { mfa: Pick<Mfa, 'listFactors' | 'enroll' | 'challengeAndVerify' | 'unenroll'> };
+  auth: Pick<DataSupabaseClient['auth'], 'refreshSession'> & { mfa: Pick<Mfa, 'listFactors' | 'enroll' | 'challengeAndVerify' | 'unenroll'> };
 };
 
 /**

@@ -203,7 +203,7 @@ export function useGameWheel(game: DiaryGame, { status: known }: { status?: Game
     const { error } = await supabase
       .from("votes")
       .upsert(
-        { user_id: userId!, game_id: game.id, vote_month: voteMonth, choice: "would_play" },
+        { club_id: club.id, user_id: userId!, game_id: game.id, vote_month: voteMonth, choice: "would_play" },
         { onConflict: "user_id,game_id,vote_month" },
       );
     if (error) return showError(error);

@@ -1,3 +1,4 @@
+import { untypedClient } from "@clube-do-jogo/data";
 import { createClient, getRequestClaims } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 export async function GET() {
@@ -47,9 +48,7 @@ export async function GET() {
   for (const [table, column, sort] of tables) {
     const rows: unknown[] = [];
     for (let from = 0; ; from += 10) {
-      // Deliberate server-side access: export the subject's own records even after leaving a club.
-      // No caller-controlled table, column or user identity is accepted.
-      let query = db.from(table).select("*").eq(column, user.id);
+      let query = untypedClient(db).from(table).select("*").eq(column, user.id);
       if (table === "cycle_note_snapshots")
         query = query.order("club_id").order("cycle_month").order("note_id");
       else query = query.order(sort);

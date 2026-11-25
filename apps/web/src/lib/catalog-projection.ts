@@ -1,3 +1,4 @@
+import type { Json } from "@clube-do-jogo/data";
 import {createAdminClient} from './supabase/admin';
 import type {CatalogGame} from '@clube/catalog-contracts';
 import type {Game} from './types';
@@ -7,9 +8,8 @@ export async function projectCatalogGames(games:CatalogGame[]):Promise<Game[]>{
  if(!admin)throw new Error('Catalog projection unavailable');
  const results:Game[]=[];
  for(const game of games){
-  const {data,error}=await admin.rpc('project_catalog_game',{payload:game});
+  const {data,error}=await admin.rpc('project_catalog_game',{payload:game as unknown as Json});
   if(error?.code==='23505'){
-   // A title collision cannot establish edition identity. Hold only this record for mapping.
    console.warn(JSON.stringify({event:'catalog_mapping_required',catalogId:game.id}));
    continue;
   }

@@ -1,4 +1,5 @@
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { createClient } from '@supabase/supabase-js';
+import type { Database, DataSupabaseClient } from './supabase';
 
 /** Tables whose rows belong to one club (`club_id`); every request on them is pinned to the active club. */
 export const clubScopedTables: ReadonlySet<string> = new Set([
@@ -74,8 +75,8 @@ export interface ClubScopedClientConfig {
  * account client's session: `auth` is the account's, and every request uses the
  * account's current access token. Create one per club and discard it on switch.
  */
-export function createClubScopedClient(account: SupabaseClient, config: ClubScopedClientConfig): SupabaseClient {
-  const scoped = createClient(config.url, config.key, {
+export function createClubScopedClient(account: DataSupabaseClient, config: ClubScopedClientConfig): DataSupabaseClient {
+  const scoped = createClient<Database>(config.url, config.key, {
     accessToken: async () => (await account.auth.getSession()).data.session?.access_token || null,
     global: { fetch: scopedFetch(config.clubId, config.fetch) },
   });

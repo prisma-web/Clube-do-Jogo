@@ -1,5 +1,6 @@
 "use client";
 
+import { rpcArgsWithNulls } from "@clube-do-jogo/data";
 import { useRef, useState } from "react";
 import { Check, ImagePlus, Trash2 } from "lucide-react";
 import { useClub, type Club } from "@/components/club-provider";
@@ -55,7 +56,7 @@ export function ClubPictureSettings({ club }: { club: Club }) {
 
   async function savePicture(next: string | null) {
     if (isDemo) throw new Error("Disponível após configurar autenticação local.");
-    const { data, error } = await createClient().rpc("set_club_picture", { target_club: club.id, picture: next });
+    const { data, error } = await createClient().rpc("set_club_picture", rpcArgsWithNulls<"set_club_picture">({ target_club: club.id, picture: next }));
     if (error) throw new Error(pictureError(error));
     if (next && typeof data === "string") primeClubPicture(club.id, data, next);
     setPicture(next);

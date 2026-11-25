@@ -1,4 +1,4 @@
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { DataSupabaseClient, Json } from './supabase';
 import {
   byChoice,
   choiceParticipants,
@@ -36,6 +36,7 @@ import type {
 import { readApiJson, type ApiTransport } from './api';
 import { CLUB_REQUIRED_MESSAGE } from './club-scope';
 import { isClubManager, type ClubRole } from './clubs';
+import { apiRoutes, type ApiResponse, type Unvalidated } from './api-contracts';
 import { DemoStore, type DemoVote } from './demo';
 import { CONSTRAINT_MESSAGES, DataError, requireValue, withDataErrors } from './errors';
 import type { GameMediaQuery } from './media';
@@ -93,6 +94,10 @@ export interface DiscoveryQuery extends DataScope {
   source: DiscoverSource;
   search?: string;
   month?: string;
+}
+
+export interface GameSearchQuery extends DataScope {
+  query: string;
 }
 
 export interface DiscoveryFilters {
@@ -163,7 +168,7 @@ export interface SessionProfile {
 }
 
 export interface DataClientOptions {
-  supabase?: SupabaseClient | null;
+  supabase?: DataSupabaseClient | null;
   api?: ApiTransport | null;
   demo?: DemoStore;
   rankingFormula?: RankingFormula;
@@ -309,11 +314,25 @@ function discoveryPageFromPayload(payload: unknown): DiscoveryPage {
     return { items: dedupeDiscoveryItems(payload as DiscoverItem[]), hasMore: false };
   }
   if (!payload || typeof payload !== 'object') return { items: [], hasMore: false };
-  const record = payload as { items?: unknown; hasMore?: unknown };
+  const record = payload as Unvalidated<ApiResponse<'discover'>>;
   return {
     items: Array.isArray(record.items) ? dedupeDiscoveryItems(record.items as DiscoverItem[]) : [],
     hasMore: record.hasMore === true,
   };
+}
+
+function gamesFromSearchPayload(payload: unknown): Game[] {
+  if (!Array.isArray(payload)) return [];
+  const seen = new Set<string>();
+  const games: Game[] = [];
+  for (const value of payload) {
+    if (!value || typeof value !== 'object') continue;
+    const game = value as Game;
+    if (typeof game.id !== 'string' || typeof game.title !== 'string' || seen.has(game.id)) continue;
+    seen.add(game.id);
+    games.push(game);
+  }
+  return games;
 }
 
 function normalizeProfileText(value: unknown, label: string): string | null {
@@ -352,6 +371,12 @@ function normalizeProfilePatch(patch: ProfilePatch): ProfilePatch {
     normalized.avatar_crop = patch.avatar_crop ? normalizeAvatarCrop(patch.avatar_crop) : null;
   }
   return normalized;
+}
+
+type ProfilePatchRow = Omit<ProfilePatch, 'avatar_crop'> & { avatar_crop?: Json };
+
+function profilePatchRow(patch: ProfilePatch): ProfilePatchRow {
+  return patch as ProfilePatchRow;
 }
 
 function normalizePlatformInput(platform: UserPlatformInput): UserPlatformInput {
@@ -408,7 +433,7 @@ function platformItemsFromPayload(payload: unknown): UserPlatform[] {
 function mugshotsFromPayload(payload: unknown): GameMugshot[] {
   const rows = Array.isArray(payload)
     ? payload
-    : payload && typeof payload === 'object' && 'mugshots' in payload && Array.isArray((payload as { mugshots?: unknown }).mugshots)
+    : payload && typeof payload === 'object' && 'mugshots' in payload && Array.isArray((payload as Unvalidated<ApiResponse<'gameMugshots'>>).mugshots)
       ? (payload as { mugshots: unknown[] }).mugshots
       : [];
   return rows.flatMap(value => {
@@ -527,7 +552,7 @@ function withoutReason(participant: VoteParticipant): Profile {
  * not received the migration yet and the previous table-based implementation must be used.
  */
 async function rankingFromRpc(
-  client: SupabaseClient,
+  client: DataSupabaseClient,
   clubId: string,
   month: string,
   formula: RankingFormula,
@@ -539,7 +564,7 @@ async function rankingFromRpc(
   if (error?.code === 'PGRST202') return null;
   if (error) throw error;
 
-  const result = data as { mode: 'live' | 'snapshot'; items: RankingRpcItem[] };
+  const result = data as unknown as { mode: 'live' | 'snapshot'; items: RankingRpcItem[] };
   return (result.items || []).map(row => {
     // The ranking card deliberately receives the compact game shape. Long text and media are
     // still loaded by the game screen, just as on web.
@@ -660,7 +685,7 @@ export class DataClient {
   readonly demo: DemoStore;
   readonly rankingFormula: RankingFormula;
   readonly clubId: string | null;
-  private readonly supabase: SupabaseClient | null;
+  private readonly supabase: DataSupabaseClient | null;
   private readonly api: ApiTransport | null;
 
   constructor(options: DataClientOptions = {}) {
@@ -677,7 +702,7 @@ export class DataClient {
   }
 
   /** Active members of the client's club (RLS lets members read each other's memberships). */
-  private async clubMemberIds(client: SupabaseClient, clubId: string): Promise<string[]> {
+  private async clubMemberIds(client: DataSupabaseClient, clubId: string): Promise<string[]> {
     const { data, error } = await client.from('club_memberships')
       .select('user_id')
       .eq('club_id', clubId)
@@ -775,9 +800,8 @@ export class DataClient {
     if (input.isDemo) return this.demo.updateProfile(input.userId, patch);
     return withDataErrors('atualizar perfil', 'Não foi possível atualizar seu perfil.', async () => {
       const client = await this.authenticatedClient('atualizar perfil', input.userId);
-      // Members may update only name, bio and avatar columns (updated_at is not granted).
       const { data, error } = await client.from('profiles')
-        .update(patch)
+        .update(profilePatchRow(patch))
         .eq('id', input.userId)
         .select(PUBLIC_PROFILE_COLUMNS)
         .single();
@@ -883,12 +907,12 @@ export class DataClient {
     if (!input.gameId.trim()) throw new DataError('carregar mídia', 'O jogo não foi informado.');
     if (input.isDemo) return this.demo.readGame(input.gameId);
     return withDataErrors('carregar mídia', 'Não foi possível carregar a mídia do jogo.', async () => {
-      const payload = await readApiJson<unknown>(
+      const payload = await readApiJson<ApiResponse<'gameMedia'> | null>(
         this.transport('carregar mídia'),
-        `/api/games/${encodeURIComponent(input.gameId)}/media`,
-        { method: 'POST' },
+        apiRoutes.gameMedia.path(input.gameId),
+        { method: apiRoutes.gameMedia.method },
       );
-      return payload as Game | null;
+      return payload;
     });
   }
 
@@ -898,8 +922,8 @@ export class DataClient {
     return withDataErrors('carregar personagens', 'Não foi possível carregar os personagens do jogo.', async () => {
       const payload = await readApiJson<unknown>(
         this.transport('carregar personagens'),
-        `/api/games/${encodeURIComponent(input.gameId)}/mugshots`,
-        { method: 'GET' },
+        apiRoutes.gameMugshots.path(input.gameId),
+        { method: apiRoutes.gameMugshots.method },
       );
       return mugshotsFromPayload(payload);
     });
@@ -939,11 +963,10 @@ export class DataClient {
     if (!query) throw new DataError('buscar consoles', 'Informe um console para buscar.');
     if (input.isDemo) return this.demo.searchPlatforms(query, input.userId);
     return withDataErrors('buscar consoles', 'Não foi possível buscar consoles.', async () => {
-      const params = new URLSearchParams({ q: query });
       const payload = await readApiJson<unknown>(
         this.transport('buscar consoles'),
-        `/api/platforms/search?${params.toString()}`,
-        { method: 'GET' },
+        apiRoutes.searchPlatforms.path({ q: query }),
+        { method: apiRoutes.searchPlatforms.method },
       );
       return platformItemsFromPayload(payload);
     });
@@ -1070,20 +1093,29 @@ export class DataClient {
       return this.demo.readDiscoveryPage(input.userId, input.source, filters, offset, limit);
     }
     return withDataErrors('explorar jogos', 'Não foi possível carregar a descoberta.', async () => {
-      const params = new URLSearchParams({
+      const path = apiRoutes.discover.path({
         source: input.source,
         offset: String(offset),
         limit: String(limit),
+        q: filters.search?.trim() || undefined,
+        genre: filters.genre !== undefined ? String(filters.genre) : undefined,
+        platform: filters.platform !== undefined ? String(filters.platform) : undefined,
+        year: filters.year !== undefined ? String(filters.year) : undefined,
+        month: filters.month?.trim() || undefined,
+        club_id: this.clubId || undefined,
       });
-      if (filters.search?.trim()) params.set('q', filters.search.trim());
-      if (filters.genre !== undefined) params.set('genre', String(filters.genre));
-      if (filters.platform !== undefined) params.set('platform', String(filters.platform));
-      if (filters.year !== undefined) params.set('year', String(filters.year));
-      if (filters.month?.trim()) params.set('month', filters.month.trim());
-      // Club sources (members' games, the vote pool) need the club; catalog sources ignore it.
-      if (this.clubId) params.set('club_id', this.clubId);
-      const payload = await readApiJson<unknown>(this.transport('explorar jogos'), `/api/discover?${params.toString()}`, { method: 'GET' });
+      const payload = await readApiJson<unknown>(this.transport('explorar jogos'), path, { method: apiRoutes.discover.method });
       return discoveryPageFromPayload(payload);
+    });
+  }
+
+  async searchGames(input: GameSearchQuery): Promise<Game[]> {
+    const query = typeof input.query === 'string' ? input.query.trim() : '';
+    if (!query) return [];
+    if (input.isDemo) return this.demo.searchGames(query);
+    return withDataErrors('buscar jogos', 'Não foi possível buscar jogos.', async () => {
+      const payload = await readApiJson<unknown>(this.transport('buscar jogos'), apiRoutes.searchGames.path({ q: query }), { method: apiRoutes.searchGames.method });
+      return gamesFromSearchPayload(payload);
     });
   }
 
@@ -1122,8 +1154,6 @@ export class DataClient {
         if (error) throw error;
         return;
       }
-      // One row per club, member, game and vote month; changing a vote keeps the row (and when
-      // the game entered the pool) instead of deleting it first.
       const { error } = await client.from('votes').upsert({
         club_id: clubId,
         user_id: input.userId,

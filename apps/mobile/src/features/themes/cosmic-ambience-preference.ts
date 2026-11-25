@@ -1,9 +1,6 @@
 import * as React from 'react';
 import { usePersistentState, type PersistentStateStatus } from '@/hooks/use-persistent-state';
 
-// Mirrors the web's device-only cosmic ambience preference (src/lib/cosmic-ambience.ts):
-// on/off is independent of the "sons do comunicador" UI signal toggle, and volume defaults
-// to 80%, matching the web's DEFAULT_AMBIENCE_VOLUME.
 export interface CosmicAmbiencePreference {
   enabled: boolean;
   volume: number;

@@ -42,11 +42,13 @@ type Layer =
  */
 export function GameActionsProvider({ children }: { children: ReactNode }) {
   const [layer, setLayerState] = useState<Layer | null>(null);
+  const [lastLog, setLastLog] = useState<Extract<Layer, { kind: 'log' }> | null>(null);
   const current = useRef<Layer | null>(null);
   const switching = useRef<ReturnType<typeof setTimeout> | null>(null);
   const setLayer = useCallback((next: Layer | null) => {
     current.current = next;
     setLayerState(next);
+    if (next?.kind === 'log') setLastLog(next);
   }, []);
   const close = useCallback(() => setLayer(null), [setLayer]);
   /** One sheet at a time: a sheet opened from another waits for the first to slide away. */
@@ -69,18 +71,15 @@ export function GameActionsProvider({ children }: { children: ReactNode }) {
     },
   }), [open]);
 
-  // The form stays on screen while its sheet slides away.
-  const lastLog = useRef<Extract<Layer, { kind: 'log' }> | null>(null);
-  if (layer?.kind === 'log') lastLog.current = layer;
 
   return (
     <GameActionsContext.Provider value={value}>
       {children}
       <LogGameSheet
         visible={layer?.kind === 'log'}
-        game={lastLog.current?.game ?? null}
-        entry={lastLog.current?.entry ?? null}
-        formKey={lastLog.current?.opened}
+        game={lastLog?.game ?? null}
+        entry={lastLog?.entry ?? null}
+        formKey={lastLog?.opened}
         onClose={close}
       />
       {layer?.kind === 'status' ? <StatusSheet game={layer.game} onClose={close} /> : null}

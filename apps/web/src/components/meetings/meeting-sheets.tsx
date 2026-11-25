@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { DataSupabaseClient } from "@clube-do-jogo/data";
 import { Check } from "lucide-react";
 import {
   RSVP_LABELS,
@@ -102,7 +102,7 @@ export function MeetingCreateSheet({
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  supabase: SupabaseClient;
+  supabase: DataSupabaseClient;
   clubId: string;
   manager: boolean;
   /** Game of the open cycle, for the default title. */
@@ -211,7 +211,7 @@ export function MeetingEditSheet({
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  supabase: SupabaseClient;
+  supabase: DataSupabaseClient;
   meeting: ClubMeeting & { label: string };
   /** Date and place can be changed too. */
   reschedule: boolean;
@@ -326,7 +326,7 @@ export function SuggestOptionSheet({
   /** Null keeps the sheet closed. */
   kind: "time" | "place" | null;
   onOpenChange: (open: boolean) => void;
-  supabase: SupabaseClient;
+  supabase: DataSupabaseClient;
   meeting: ClubMeeting;
   onAdded: () => void;
 }) {
@@ -426,7 +426,7 @@ export function DecideSheet({
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  supabase: SupabaseClient;
+  supabase: DataSupabaseClient;
   detail: ClubMeetingDetail;
   onDecided: (meeting: ClubMeeting & { label: string }) => void;
 }) {
@@ -565,7 +565,7 @@ export function CancelMeetingSheet({
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  supabase: SupabaseClient;
+  supabase: DataSupabaseClient;
   meeting: ClubMeeting & { label: string };
   /** The author is withdrawing a proposal that was not approved yet. */
   withdraw: boolean;

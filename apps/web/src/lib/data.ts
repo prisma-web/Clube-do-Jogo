@@ -1,4 +1,4 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { DataSupabaseClient } from "@clube-do-jogo/data";
 import { CATALOG_GAME_COLUMNS } from "./public-catalog";
 import type {
   Game,
@@ -37,7 +37,7 @@ type RankingProfile = Pick<
 >;
 
 async function fetchProfilesById(
-  supabase: SupabaseClient,
+  supabase: DataSupabaseClient,
   ids: readonly string[],
 ): Promise<Map<string, RankingProfile>> {
   if (!ids.length) return new Map();
@@ -61,7 +61,7 @@ let clubRankingRpcAvailable = true;
  * yet, the previous multi-query path. Both return the same items (tests/sql/club-ranking.test.ts).
  */
 export async function fetchRankingData(
-  supabase: SupabaseClient,
+  supabase: DataSupabaseClient,
   votingMonth: string,
   userId: string,
   isDemo: boolean,
@@ -123,7 +123,7 @@ interface RankingRpcItem {
  * the app's `isHistorical`). Returns null when the function is not deployed (PGRST202).
  */
 export async function fetchRankingFromRpc(
-  supabase: SupabaseClient,
+  supabase: DataSupabaseClient,
   votingMonth: string,
   userId: string,
   clubId: string,
@@ -134,7 +134,7 @@ export async function fetchRankingFromRpc(
   });
   if (error?.code === "PGRST202") return null;
   if (error) throw error;
-  const result = data as { mode: "live" | "snapshot"; items: RankingRpcItem[] };
+  const result = data as unknown as { mode: "live" | "snapshot"; items: RankingRpcItem[] };
   return result.items
     .map((row): RankingItem => {
       // Card columns only; the game page loads the long text and media itself.
@@ -210,7 +210,7 @@ export async function fetchRankingFromRpc(
  * profile, in parallel. Closed month: (1) snapshot rows; (2) profiles + my backlog.
  */
 export async function fetchRankingFromTables(
-  supabase: SupabaseClient,
+  supabase: DataSupabaseClient,
   votingMonth: string,
   userId: string,
   historical = false,
@@ -457,7 +457,7 @@ export function usedWouldPlayVotes(items: readonly RankingItem[]) {
 
 /** `signedIn: false` reads the catalog columns only (all the anon role may select; see lib/public-catalog.ts). */
 export async function fetchGame(
-  supabase: SupabaseClient,
+  supabase: DataSupabaseClient,
   gameId: string,
   isDemo: boolean,
   { signedIn = true }: { signedIn?: boolean } = {},
@@ -487,7 +487,7 @@ export async function fetchGame(
 }
 
 export async function fetchGameOfMonth(
-  supabase: SupabaseClient,
+  supabase: DataSupabaseClient,
   month: string,
   isDemo: boolean,
 ): Promise<Game | null> {
@@ -503,7 +503,7 @@ export async function fetchGameOfMonth(
 }
 
 export async function fetchUserPlatforms(
-  supabase: SupabaseClient,
+  supabase: DataSupabaseClient,
   userId: string,
   isDemo: boolean,
 ): Promise<UserPlatform[]> {
@@ -537,7 +537,7 @@ const LIBRARY_GAME_COLUMNS =
   "id, igdb_id, title, duration_hours, average_rating, release_year, image_url, genres, platforms, platform_ids";
 
 export async function fetchProfileWithGames(
-  supabase: SupabaseClient,
+  supabase: DataSupabaseClient,
   profileId: string,
   isDemo: boolean,
   voteMonth?: string,

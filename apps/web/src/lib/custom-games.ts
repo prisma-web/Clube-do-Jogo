@@ -1,4 +1,5 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
+import { rpcArgsWithNulls } from "@clube-do-jogo/data";
+import type { DataSupabaseClient } from "@clube-do-jogo/data";
 import type { Game } from "./types";
 import { UserFacingError } from "./user-errors";
 
@@ -62,28 +63,27 @@ function rpcArgs(input: CustomGameInput) {
   };
 }
 
-export async function createCustomGame(supabase: SupabaseClient, clubId: string, input: CustomGameInput): Promise<Game> {
-  const { data, error } = await supabase.rpc("create_custom_game", {
+export async function createCustomGame(supabase: DataSupabaseClient, clubId: string, input: CustomGameInput): Promise<Game> {
+  const { data, error } = await supabase.rpc("create_custom_game", rpcArgsWithNulls<"create_custom_game">({
     target_club: clubId,
     ...rpcArgs(input),
     cover: input.cover || null,
-  });
+  }));
   if (error) throw new UserFacingError(customGameErrorMessage(error));
   return data as Game;
 }
 
-export async function updateCustomGame(supabase: SupabaseClient, gameId: string, input: CustomGameInput): Promise<Game> {
-  const { data, error } = await supabase.rpc("update_custom_game", {
+export async function updateCustomGame(supabase: DataSupabaseClient, gameId: string, input: CustomGameInput): Promise<Game> {
+  const { data, error } = await supabase.rpc("update_custom_game", rpcArgsWithNulls<"update_custom_game">({
     target_game: gameId,
     ...rpcArgs(input),
-    // NULL keeps the cover, '' removes it.
     cover: input.cover === undefined ? null : input.cover === null ? "" : input.cover,
-  });
+  }));
   if (error) throw new UserFacingError(customGameErrorMessage(error));
   return data as Game;
 }
 
-export async function deleteCustomGame(supabase: SupabaseClient, gameId: string) {
+export async function deleteCustomGame(supabase: DataSupabaseClient, gameId: string) {
   const { error } = await supabase.rpc("delete_custom_game", { target_game: gameId });
   if (error) throw new UserFacingError(customGameErrorMessage(error, "Não foi possível excluir o jogo."));
 }
@@ -97,7 +97,7 @@ const likePattern = (query: string) => `%${query.trim().replace(/[\\%_]/g, "\\$&
  * their clubs, plus games already in their own diary).
  */
 export async function searchCustomGames(
-  supabase: SupabaseClient,
+  supabase: DataSupabaseClient,
   query: string,
   clubIds?: readonly string[] | null,
 ): Promise<Game[]> {

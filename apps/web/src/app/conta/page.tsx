@@ -3,13 +3,12 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { LogOut, Megaphone, ShieldCheck } from "lucide-react";
 import { AccountDataControls } from "@/components/account-data-controls";
 import { useApp } from "@/components/app-provider";
-import { openCurrentProductUpdate } from "@/components/product-update-dialog";
+import { openProductUpdate } from "@/components/product-update-dialog";
 import { PushNotificationButton } from "@/components/push-notification-button";
 import { ThemeSelector } from "@/components/theme-selector";
 import { useRatingScale } from "@/hooks/use-rating-scale";
 import { releaseBrowserPush } from "@/lib/push-client";
 import { createClient } from "@/lib/supabase/client";
-import { currentProductUpdate } from "@/lib/product-updates";
 import { Notice } from "@/components/ui/form";
 import { RowSelect } from "@/components/ui/select";
 import { ListRow, ListSection } from "@/components/ui/list";
@@ -50,7 +49,7 @@ function useReduceMotion() {
 
 /** Ajustes da conta: aparência, notificações, preferências, privacidade, dados e sessão. Cada controle salva na hora. */
 export default function AccountSettings() {
-  const { user, isDemo, signOut } = useApp();
+  const { user, isDemo, signOut, productUpdate } = useApp();
   const toast = useToast();
   // What the server holds. Until it is known the controls stay disabled, so a slow or failed load
   // cannot save the defaults over the member's real choices.
@@ -187,12 +186,14 @@ export default function AccountSettings() {
           subtitle="Troca deslizes e zooms por dissolves"
           trailing={<Switch label="Reduzir movimento" checked={reduceMotion} onCheckedChange={setReduceMotion} />}
         />
-        <ListRow
-          leading={<Megaphone className="size-5" />}
-          title={`Novidades da ${currentProductUpdate.version}`}
-          chevron
-          onClick={openCurrentProductUpdate}
-        />
+        {productUpdate ? (
+          <ListRow
+            leading={<Megaphone className="size-5" />}
+            title={productUpdate.title}
+            chevron
+            onClick={openProductUpdate}
+          />
+        ) : null}
       </ListSection>
 
       <ListSection title="Privacidade" footer="Anotações são sempre privadas.">

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { PanResponder, Pressable, Text, View, type LayoutChangeEvent } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { formatStarsNumber, starParts } from '@clube-do-jogo/domain';
@@ -40,7 +40,9 @@ export function StarRatingInput({ value, onChange, size = 34, label = 'Nota' }: 
   const [dragValue, setDragValue] = useState<number | null>(null);
   const current = dragValue ?? value;
   const latest = useRef({ value, onChange });
-  latest.current = { value, onChange };
+  useLayoutEffect(() => {
+    latest.current = { value, onChange };
+  });
 
   const valueAt = (x: number) => {
     if (!width.current) return null;
@@ -48,7 +50,8 @@ export function StarRatingInput({ value, onChange, size = 34, label = 'Nota' }: 
     return Math.max(1, Math.min(10, Math.ceil(Math.max(0.01, x) / step)));
   };
 
-  const responder = useRef(PanResponder.create({
+  // eslint-disable-next-line react-hooks/refs -- the handlers read the refs only during a gesture, never while rendering
+  const [responder] = useState(() => PanResponder.create({
     onStartShouldSetPanResponder: () => true,
     onMoveShouldSetPanResponder: (_event, gesture) => Math.abs(gesture.dx) > 6 && Math.abs(gesture.dx) > Math.abs(gesture.dy),
     onPanResponderTerminationRequest: () => false,
@@ -69,7 +72,7 @@ export function StarRatingInput({ value, onChange, size = 34, label = 'Nota' }: 
       change(!moved.current && next === previous ? null : next);
     },
     onPanResponderTerminate: () => setDragValue(null),
-  })).current;
+  }));
 
   const { full, half } = starParts(current);
   return (

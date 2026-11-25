@@ -98,7 +98,7 @@ export async function POST(request: Request) {
     .maybeSingle();
   if (
     existing &&
-    Object.entries(values).some(([key, value]) => existing[key] !== value)
+    Object.entries(values).some(([key, value]) => (existing as Record<string, unknown>)[key] !== value)
   )
     return Response.json(
       { error: "Esta solicitação já está associada a outra compra." },

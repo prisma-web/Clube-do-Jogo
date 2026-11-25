@@ -3,22 +3,22 @@ import { setupNativeUrlPolyfill } from './url-polyfill';
 setupNativeUrlPolyfill();
 
 import { AppState, type AppStateStatus } from 'react-native';
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { createClubScopedClient, scopedFetch } from '@clube-do-jogo/data';
+import { createClient } from '@supabase/supabase-js';
+import { createClubScopedClient, scopedFetch, type Database, type DataSupabaseClient } from '@clube-do-jogo/data';
 import { getSupabaseConfig } from './config';
 import { nativeStorage } from './storage';
 
-let mobileClient: SupabaseClient | null | undefined;
-const clubClients = new Map<string, SupabaseClient>();
+let mobileClient: DataSupabaseClient | null | undefined;
+const clubClients = new Map<string, DataSupabaseClient>();
 
-export function getMobileSupabaseClient(): SupabaseClient | null {
+export function getMobileSupabaseClient(): DataSupabaseClient | null {
   if (mobileClient !== undefined) return mobileClient;
   const config = getSupabaseConfig();
   if (!config) {
     mobileClient = null;
     return mobileClient;
   }
-  mobileClient = createClient(config.url, config.publishableKey, {
+  mobileClient = createClient<Database>(config.url, config.publishableKey, {
     auth: {
       storage: nativeStorage,
       persistSession: true,
@@ -26,18 +26,12 @@ export function getMobileSupabaseClient(): SupabaseClient | null {
       detectSessionInUrl: false,
       flowType: 'pkce',
     },
-    // The account client never touches club tables: those go through getMobileClubSupabaseClient.
     global: { fetch: scopedFetch(null) },
   });
   return mobileClient;
 }
 
-/**
- * The account client pinned to one club: club tables (votes, cycles, comments, history) only ever
- * read and write that club's rows, while auth and personal tables behave as on the account client.
- * Without a club it returns the account client, whose club-table requests are refused.
- */
-export function getMobileClubSupabaseClient(clubId: string | null): SupabaseClient | null {
+export function getMobileClubSupabaseClient(clubId: string | null): DataSupabaseClient | null {
   const account = getMobileSupabaseClient();
   const config = getSupabaseConfig();
   if (!account || !config || !clubId) return account;
@@ -48,12 +42,12 @@ export function getMobileClubSupabaseClient(clubId: string | null): SupabaseClie
   return scoped;
 }
 
-function refreshForState(client: SupabaseClient, state: AppStateStatus) {
+function refreshForState(client: DataSupabaseClient, state: AppStateStatus) {
   if (state === 'active') client.auth.startAutoRefresh();
   else client.auth.stopAutoRefresh();
 }
 
-export function bindSupabaseAppState(client: SupabaseClient) {
+export function bindSupabaseAppState(client: DataSupabaseClient) {
   refreshForState(client, AppState.currentState);
   const subscription = AppState.addEventListener('change', state => refreshForState(client, state));
   return () => {

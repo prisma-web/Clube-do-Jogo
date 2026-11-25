@@ -1,4 +1,4 @@
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { DataSupabaseClient } from './supabase';
 import { demoProfiles } from '@clube-do-jogo/domain/demo';
 import { monthKey, shiftMonth } from '@clube-do-jogo/domain';
 import type { AdminUser, AppRole, ClubCycle, Game } from '@clube-do-jogo/domain';
@@ -120,7 +120,7 @@ export interface RedoClubGameChangeInput extends AdminScope {
 }
 
 export interface AdminDataClientOptions {
-  supabase?: SupabaseClient | null;
+  supabase?: DataSupabaseClient | null;
   /** The club being administered (required for live data). Managers are its owner and admins. */
   clubId?: string | null;
   demo?: DemoStore;
@@ -365,7 +365,7 @@ function once<T>(owner: object, key: string, task: () => Promise<T>): Promise<T>
 }
 
 export class AdminDataClient {
-  private readonly supabase: SupabaseClient | null;
+  private readonly supabase: DataSupabaseClient | null;
   private readonly clubId: string | null;
   private readonly demo: DemoStore;
   private readonly demoScope: string;
@@ -381,7 +381,7 @@ export class AdminDataClient {
     this.randomId = options.randomId || (() => `demo-cycle-${this.now().getTime()}-${++demoEventSequence}`);
   }
 
-  private client(operation: string): SupabaseClient {
+  private client(operation: string): DataSupabaseClient {
     if (!this.supabase) throw new DataError(operation, 'Configure o Supabase para usar a administração.');
     return this.supabase;
   }
@@ -391,7 +391,7 @@ export class AdminDataClient {
     return this.clubId;
   }
 
-  private async authenticatedClient(operation: string, userId: string): Promise<SupabaseClient> {
+  private async authenticatedClient(operation: string, userId: string): Promise<DataSupabaseClient> {
     const client = this.client(operation);
     this.club(operation);
     const response = await client.auth.getUser();
@@ -402,7 +402,7 @@ export class AdminDataClient {
     return client;
   }
 
-  private async clubRole(client: SupabaseClient, userId: string): Promise<ClubRole | null> {
+  private async clubRole(client: DataSupabaseClient, userId: string): Promise<ClubRole | null> {
     const response = await client.from('club_memberships')
       .select('role')
       .eq('club_id', this.club('ler cargo no clube'))
@@ -415,7 +415,7 @@ export class AdminDataClient {
   }
 
   /** Club owners and admins manage the club; the server functions enforce the same rule. */
-  private async requireAdmin(client: SupabaseClient, operation: string, userId: string): Promise<ClubRole> {
+  private async requireAdmin(client: DataSupabaseClient, operation: string, userId: string): Promise<ClubRole> {
     let role: ClubRole | null;
     try {
       role = await this.clubRole(client, userId);
@@ -450,13 +450,13 @@ export class AdminDataClient {
     }
   }
 
-  private async readRole(client: SupabaseClient, targetUserId: string): Promise<AppRole> {
+  private async readRole(client: DataSupabaseClient, targetUserId: string): Promise<AppRole> {
     const role = await this.clubRole(client, targetUserId);
     if (role === 'owner') throw new DataError('alterar cargo', 'O cargo do dono do clube não pode ser alterado aqui.');
     return parseRole(role);
   }
 
-  private async readActiveCycle(client: SupabaseClient): Promise<ActiveCycleRow | null> {
+  private async readActiveCycle(client: DataSupabaseClient): Promise<ActiveCycleRow | null> {
     const response = await client.from('club_cycles')
       .select('id, month, game_id, started_at')
       .eq('club_id', this.club('ler ciclo ativo'))
@@ -474,7 +474,7 @@ export class AdminDataClient {
     };
   }
 
-  private async readEvents(client: SupabaseClient): Promise<CycleEventRow[]> {
+  private async readEvents(client: DataSupabaseClient): Promise<CycleEventRow[]> {
     const response = await client.from('club_cycle_changes')
       .select('id, before_cycle, after_cycle, created_at, reverted_at')
       .eq('club_id', this.club('ler decisões de ciclo'))
@@ -484,7 +484,7 @@ export class AdminDataClient {
     return parseCycleChanges(Array.isArray(response.data) ? response.data : []);
   }
 
-  private async liveUndoPreview(client: SupabaseClient, eventId: string): Promise<ClubGameUndoPreview | null> {
+  private async liveUndoPreview(client: DataSupabaseClient, eventId: string): Promise<ClubGameUndoPreview | null> {
     const response = await client.rpc('scoped_cycle_undo_preview', { change_event_id: eventId });
     if (response.error) throw rpcError('pré-visualizar reversão', 'Não foi possível carregar a prévia de reversão.', response.error);
     return parseUndoPreview(response.data);

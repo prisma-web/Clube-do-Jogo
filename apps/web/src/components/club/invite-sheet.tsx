@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { DataSupabaseClient } from "@clube-do-jogo/data";
 import { Copy, Link2, Share2 } from "lucide-react";
 import {
   DEFAULT_INVITE_EXPIRY_SECONDS,
@@ -111,7 +111,7 @@ export function CreateInviteSheet({
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  supabase: SupabaseClient;
+  supabase: DataSupabaseClient;
   clubId: string;
   clubName: string;
   onCreated: (invite: CreatedClubInvite) => void;

@@ -29,3 +29,7 @@ test("legacy theme ids resolve to their renamed themes", () => {
   assert.equal(resolveTheme("missing"), null);
   assert.deepEqual(getSelectableThemes(["ori"]).map((theme) => theme.id).at(-1), "luminous-grove");
 });
+
+test("retro-tech and peaceful-island are the only light themes", () => {
+  assert.deepEqual(themes.filter((theme) => theme.scheme === "light").map((theme) => theme.id), ["retro-tech", "peaceful-island"]);
+});

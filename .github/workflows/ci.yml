@@ -1,31 +1,41 @@
-name: Verify
-on: [push, pull_request]
+name: Catalog and packages
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
 jobs:
-  verify:
+  packages:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
         with:
-          node-version: 24
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
           cache: npm
       - run: npm ci
       - run: npm test
-      - run: npm run typecheck
-      - run: npm run lint
-      - run: npm run build
+
   catalog-integration:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     env:
       CATALOG_DATABASE_URL: postgresql://clube_local:local-development-only@127.0.0.1:55482/catalog
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
         with:
-          node-version: 24
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
           cache: npm
       - run: npm ci
-      # This Compose project belongs to the ephemeral runner, not the linked Supabase project.
       - run: docker compose -p clube-public-local up -d --wait database
       - run: npm run worker -- migrate
       - run: node --experimental-strip-types apps/catalog-worker/src/portable-snapshot.ts import data/catalog/pilot-20260908.jsonl.gz

@@ -1,3 +1,4 @@
+import { rpcArgsWithNulls } from "@clube-do-jogo/data";
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -74,12 +75,12 @@ export async function POST(request: Request) {
   ) as Array<{ game_id: string; choice: VoteChoice }>;
   const gameIds = Array.from(new Set(votes.map((vote) => vote.game_id)));
   if (!gameIds.length) {
-    await admin.rpc("claim_ranking_leader_notification", {
+    await admin.rpc("claim_ranking_leader_notification", rpcArgsWithNulls<"claim_ranking_leader_notification">({
       target_club_id: club.id,
       target_vote_month: voteMonth,
       expected_previous_leader_id: previousLeaderId,
       new_leader_id: null,
-    });
+    }));
     return NextResponse.json({ sent: 0, changed: false });
   }
 
@@ -141,12 +142,12 @@ export async function POST(request: Request) {
 
   const { data: changed, error: stateError } = await admin.rpc(
     "claim_ranking_leader_notification",
-    {
+    rpcArgsWithNulls<"claim_ranking_leader_notification">({
       target_club_id: club.id,
       target_vote_month: voteMonth,
       expected_previous_leader_id: previousLeaderId,
       new_leader_id: leader.id,
-    },
+    }),
   );
   if (stateError)
     return databaseErrorResponse(

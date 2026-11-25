@@ -1,4 +1,4 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { DataSupabaseClient } from "@clube-do-jogo/data";
 import type {
   ClubMeeting,
   ClubMeetingDetail,
@@ -35,7 +35,7 @@ export const MEETING_MODE_LABELS: Record<MeetingMode, string> = {
   online: "Online",
 };
 
-export function fetchMeetings(supabase: SupabaseClient, clubId: string) {
+export function fetchMeetings(supabase: DataSupabaseClient, clubId: string) {
   return callRpc<ClubMeetingSummary[] | null>(
     supabase,
     "club_meetings_overview",
@@ -45,7 +45,7 @@ export function fetchMeetings(supabase: SupabaseClient, clubId: string) {
 }
 
 /** Null when the meeting does not exist or the person cannot read it. */
-export function fetchMeeting(supabase: SupabaseClient, meetingId: string) {
+export function fetchMeeting(supabase: DataSupabaseClient, meetingId: string) {
   return callRpc<ClubMeetingDetail | null>(
     supabase,
     "club_meeting_detail",
@@ -91,7 +91,7 @@ export interface MeetingFormValues {
 
 const blank = (value: string) => value.trim() || null;
 
-export function createMeeting(supabase: SupabaseClient, clubId: string, values: MeetingFormValues) {
+export function createMeeting(supabase: DataSupabaseClient, clubId: string, values: MeetingFormValues) {
   return callRpc<LabelledMeeting>(
     supabase,
     "create_club_meeting",
@@ -108,7 +108,7 @@ export function createMeeting(supabase: SupabaseClient, clubId: string, values: 
   );
 }
 
-export function approveMeeting(supabase: SupabaseClient, meetingId: string) {
+export function approveMeeting(supabase: DataSupabaseClient, meetingId: string) {
   return callRpc<LabelledMeeting>(
     supabase,
     "approve_club_meeting",
@@ -118,7 +118,7 @@ export function approveMeeting(supabase: SupabaseClient, meetingId: string) {
 }
 
 export function addMeetingOption(
-  supabase: SupabaseClient,
+  supabase: DataSupabaseClient,
   meetingId: string,
   option: { kind: "time"; startsAt: string } | { kind: "place"; name: string; url: string },
 ) {
@@ -137,7 +137,7 @@ export function addMeetingOption(
   );
 }
 
-export function removeMeetingOption(supabase: SupabaseClient, optionId: string) {
+export function removeMeetingOption(supabase: DataSupabaseClient, optionId: string) {
   return callRpc<null>(
     supabase,
     "remove_meeting_option",
@@ -146,7 +146,7 @@ export function removeMeetingOption(supabase: SupabaseClient, optionId: string) 
   );
 }
 
-export function setOptionVote(supabase: SupabaseClient, optionId: string, available: boolean) {
+export function setOptionVote(supabase: DataSupabaseClient, optionId: string, available: boolean) {
   return callRpc<boolean>(
     supabase,
     "set_meeting_option_vote",
@@ -163,7 +163,7 @@ export interface MeetingDecision {
   placeUrl: string;
 }
 
-export function decideMeeting(supabase: SupabaseClient, meetingId: string, decision: MeetingDecision) {
+export function decideMeeting(supabase: DataSupabaseClient, meetingId: string, decision: MeetingDecision) {
   return callRpc<LabelledMeeting>(
     supabase,
     "decide_club_meeting",
@@ -188,7 +188,7 @@ export type MeetingChanges = Partial<{
   location_url: string | null;
 }>;
 
-export function updateMeeting(supabase: SupabaseClient, meetingId: string, changes: MeetingChanges) {
+export function updateMeeting(supabase: DataSupabaseClient, meetingId: string, changes: MeetingChanges) {
   return callRpc<LabelledMeeting>(
     supabase,
     "update_club_meeting",
@@ -197,7 +197,7 @@ export function updateMeeting(supabase: SupabaseClient, meetingId: string, chang
   );
 }
 
-export function cancelMeeting(supabase: SupabaseClient, meetingId: string, reason: string) {
+export function cancelMeeting(supabase: DataSupabaseClient, meetingId: string, reason: string) {
   return callRpc<LabelledMeeting>(
     supabase,
     "cancel_club_meeting",
@@ -206,7 +206,7 @@ export function cancelMeeting(supabase: SupabaseClient, meetingId: string, reaso
   );
 }
 
-export function completeMeeting(supabase: SupabaseClient, meetingId: string) {
+export function completeMeeting(supabase: DataSupabaseClient, meetingId: string) {
   return callRpc<LabelledMeeting>(
     supabase,
     "complete_club_meeting",
@@ -216,7 +216,7 @@ export function completeMeeting(supabase: SupabaseClient, meetingId: string) {
 }
 
 export function setRsvp(
-  supabase: SupabaseClient,
+  supabase: DataSupabaseClient,
   meetingId: string,
   status: RsvpStatus | null,
   reason: string | null = null,

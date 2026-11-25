@@ -1,4 +1,4 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { DataSupabaseClient } from "@clube-do-jogo/data";
 import type { AvatarCrop } from "./types";
 
 /** An active member of the club, as the "card" used across phase 2 payloads. */
@@ -14,7 +14,7 @@ export interface ClubMember {
 export const CLUB_MEMBERS_KEY = "club-members";
 
 /** Active members of the club with their profile, ordered by name. Two small requests. */
-export async function fetchClubMembers(supabase: SupabaseClient, clubId: string): Promise<ClubMember[]> {
+export async function fetchClubMembers(supabase: DataSupabaseClient, clubId: string): Promise<ClubMember[]> {
   const { data: memberships, error } = await supabase
     .from("club_memberships")
     .select("user_id,role")

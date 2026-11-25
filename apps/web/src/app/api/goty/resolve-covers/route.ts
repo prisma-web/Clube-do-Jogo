@@ -1,3 +1,4 @@
+import { rpcArgsWithNulls } from "@clube-do-jogo/data";
 import { GOTY_2026_EDITION_YEAR } from "@clube-do-jogo/domain";
 import { catalog } from "@/lib/catalog";
 import { projectCatalogGames } from "@/lib/catalog-projection";
@@ -51,12 +52,12 @@ export async function POST(request: Request) {
         continue;
       }
       for (const id of ids) {
-        const { error: rpcError } = await supabase.rpc("update_goty_nominee_cover", {
+        const { error: rpcError } = await supabase.rpc("update_goty_nominee_cover", rpcArgsWithNulls<"update_goty_nominee_cover">({
           target_nominee_id: id,
           next_image_url: game.image_url,
           next_igdb_id: game.igdb_id ?? null,
           next_game_id: game.id,
-        });
+        }));
         if (!rpcError) updated += 1;
       }
     }

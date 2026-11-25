@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import type { Database } from "@clube-do-jogo/data";
 
 /**
  * Extracts the token of an `Authorization: Bearer <token>` header (scheme is
@@ -22,7 +23,7 @@ export function createBearerClient(
 ) {
   const token = bearerToken(authorization);
 
-  return createClient(url, anonKey, {
+  return createClient<Database>(url, anonKey, {
     auth: {
       persistSession: false,
       autoRefreshToken: false,

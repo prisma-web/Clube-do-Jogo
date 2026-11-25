@@ -24,9 +24,9 @@ export function useClubMeetings() {
     queryFn: async () => {
       const supabase = getMobileClubSupabaseClient(context.clubId);
       if (!supabase) return [];
-      const { data, error } = await supabase.rpc('club_meetings_overview', { target_club: context.clubId, include_history: false });
+      const { data, error } = await supabase.rpc('club_meetings_overview', { target_club: context.clubId!, include_history: false });
       if (error) throw new Error('Não foi possível carregar os encontros.');
-      return (data || []) as ClubMeetingSummary[];
+      return (data || []) as unknown as ClubMeetingSummary[];
     },
   });
 }

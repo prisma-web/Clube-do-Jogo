@@ -1,5 +1,6 @@
 "use client";
 
+import { untypedClient } from "@clube-do-jogo/data";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { CalendarPlus2, ChevronRight, Crown, RefreshCw, RotateCcw, Undo2 } from "lucide-react";
 import type { Game } from "@/lib/types";
@@ -62,7 +63,7 @@ function useTargetClubOps(club: Club | null | undefined, open: boolean): ClubGam
     const run = async <T,>(label: string, rpc: string, args: Record<string, unknown>) => {
       let data: T | null = null;
       const succeeded = await runOptimistic(label, () => undefined, () => undefined, async () => {
-        const result = await supabase.rpc(rpc, args);
+        const result = await untypedClient(supabase).rpc(rpc, args);
         data = result.data as T | null;
         return result;
       });

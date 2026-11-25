@@ -18,6 +18,16 @@ export function normalizeAvatarCrop(crop?: Partial<AvatarCrop> | null): AvatarCr
   };
 }
 
+export function avatarNativeTransform(crop: Partial<AvatarCrop> | null | undefined, size: number) {
+  const next = normalizeAvatarCrop(crop);
+  const shift = (percent: number) => (1 - next.zoom) * (percent / 100 - 0.5) * size;
+  return [
+    { translateX: shift(next.x) },
+    { translateY: shift(next.y) },
+    { scale: next.zoom },
+  ];
+}
+
 export function avatarImageStyle(crop?: Partial<AvatarCrop> | null) {
   const next = normalizeAvatarCrop(crop);
   return {
@@ -25,4 +35,33 @@ export function avatarImageStyle(crop?: Partial<AvatarCrop> | null) {
     transform: `scale(${next.zoom})`,
     transformOrigin: `${next.x}% ${next.y}%`,
   };
+}
+
+export type AvatarImageSize = { width: number; height: number };
+type Offset = { x: number; y: number };
+
+function coverSize(frame: number, image: AvatarImageSize | null | undefined) {
+  if (!image || !(image.width > 0) || !(image.height > 0)) return { width: frame, height: frame };
+  const ratio = image.width / image.height;
+  return ratio >= 1 ? { width: frame * ratio, height: frame } : { width: frame, height: frame / ratio };
+}
+
+function overflow(frame: number, image: AvatarImageSize | null | undefined, zoom: number): Offset {
+  const cover = coverSize(frame, image);
+  return { x: cover.width * zoom - frame, y: cover.height * zoom - frame };
+}
+
+const round = (value: number) => Math.round(value * 1e6) / 1e6 + 0;
+
+export function avatarPreviewOffset(frame: number, image: AvatarImageSize | null | undefined, crop: Partial<AvatarCrop> | null | undefined): Offset {
+  const next = normalizeAvatarCrop(crop);
+  const room = overflow(frame, image, next.zoom);
+  return { x: round((room.x * (50 - next.x)) / 100), y: round((room.y * (50 - next.y)) / 100) };
+}
+
+export function avatarCropAfterPan(start: Partial<AvatarCrop>, translation: Offset, frame: number, image: AvatarImageSize | null | undefined): AvatarCrop {
+  const next = normalizeAvatarCrop(start);
+  const room = overflow(frame, image, next.zoom);
+  const move = (value: number, delta: number, space: number) => (space > 1e-6 ? value - (delta / space) * 100 : value);
+  return normalizeAvatarCrop({ ...next, x: move(next.x, translation.x, room.x), y: move(next.y, translation.y, room.y) });
 }

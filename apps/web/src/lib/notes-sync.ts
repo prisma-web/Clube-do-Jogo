@@ -1,4 +1,4 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { DataSupabaseClient } from "@clube-do-jogo/data";
 import type { LocalNote } from "./types";
 import { isNetworkError, userErrorMessage } from "./user-errors";
 import {
@@ -1073,7 +1073,7 @@ async function confirmedLocalNotes(
 }
 
 export function createSupabaseNotesRemote(
-  supabase: SupabaseClient,
+  supabase: DataSupabaseClient,
   localStore: NotesLocalStore = indexedDbNotesStore,
 ): NotesRemoteStore {
   return {

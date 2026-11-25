@@ -86,7 +86,7 @@ export default function Security() {
   useEffect(() => {
     let active = true;
     void db.rpc("list_own_sessions").then(({ data, error }) => {
-      if (active && !error) setSessions(data || []);
+      if (active && !error) setSessions((data || []) as unknown as typeof sessions);
     });
     return () => {
       active = false;

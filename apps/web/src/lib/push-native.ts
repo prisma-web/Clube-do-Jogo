@@ -1,4 +1,4 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
+import { rpcArgsWithNulls, type DataSupabaseClient, type Json } from "@clube-do-jogo/data";
 import type { PushMessage } from "./push";
 
 const DELIVERY_CLAIM_LIMIT = 25;
@@ -312,7 +312,7 @@ export function parseNativeUnlinkInput(value: unknown) {
 }
 
 export async function registerNativePushInstallation(
-  client: SupabaseClient,
+  client: DataSupabaseClient,
   input: NativeInstallationInput,
 ): Promise<NativeInstallationRegistration> {
   const { data, error } = await client.rpc(
@@ -333,7 +333,7 @@ export async function registerNativePushInstallation(
 }
 
 export async function unlinkNativePushInstallation(
-  client: SupabaseClient,
+  client: DataSupabaseClient,
   installationId: string,
   expoPushToken: string,
 ) {
@@ -351,7 +351,7 @@ export async function unlinkNativePushInstallation(
  * "everyone" form, so a club event can never reach users outside the club.
  */
 export async function enqueueNativePushNotification(
-  admin: SupabaseClient,
+  admin: DataSupabaseClient,
   eventKey: string,
   message: PushMessage,
   userIds: string[],
@@ -359,13 +359,13 @@ export async function enqueueNativePushNotification(
   const projectId = process.env.EXPO_PROJECT_ID;
   if (!projectId) return { queued: 0, configured: false };
   if (!userIds.length) return { queued: 0, configured: true };
-  const { data, error } = await admin.rpc("enqueue_native_push_deliveries", {
+  const { data, error } = await admin.rpc("enqueue_native_push_deliveries", rpcArgsWithNulls<"enqueue_native_push_deliveries">({
     target_event_key: eventKey,
     target_project_id: projectId,
     target_message: message,
     target_user_ids: userIds,
     excluded_user_id: null,
-  });
+  }));
   if (error) throw error;
   return { queued: Number(data ?? 0), configured: true };
 }
@@ -428,7 +428,7 @@ async function awaitStoreRequest<T>(request: PromiseLike<T>): Promise<T> {
 }
 
 export function createSupabaseNativePushStore(
-  admin: SupabaseClient,
+  admin: DataSupabaseClient,
   workerId: string,
 ): NativePushStore {
   return {
@@ -456,7 +456,7 @@ export function createSupabaseNativePushStore(
         NATIVE_PUSH_STORE_WRITE_CONCURRENCY,
         async (outcome) => {
           const { data, error } = await awaitStoreRequest(
-            admin.rpc("record_native_push_ticket", {
+            admin.rpc("record_native_push_ticket", rpcArgsWithNulls<"record_native_push_ticket">({
               target_delivery_id: outcome.delivery.deliveryId,
               target_attempt_id: outcome.delivery.attemptId,
               target_worker_id: workerId,
@@ -467,8 +467,8 @@ export function createSupabaseNativePushStore(
               target_error_message: outcome.errorMessage ?? null,
               target_retry_at: outcome.retryAt ?? null,
               target_uncertain: outcome.uncertain ?? false,
-              target_raw: outcome.raw ?? null,
-            }),
+              target_raw: (outcome.raw ?? null) as Json | null,
+            })),
           );
           if (error) throw error;
           if (data !== true)
@@ -501,7 +501,7 @@ export function createSupabaseNativePushStore(
         NATIVE_PUSH_STORE_WRITE_CONCURRENCY,
         async (outcome) => {
           const { data, error } = await awaitStoreRequest(
-            admin.rpc("record_native_push_receipt", {
+            admin.rpc("record_native_push_receipt", rpcArgsWithNulls<"record_native_push_receipt">({
               target_delivery_id: outcome.receipt.deliveryId,
               target_attempt_id: outcome.receipt.attemptId,
               target_worker_id: workerId,
@@ -510,8 +510,8 @@ export function createSupabaseNativePushStore(
               target_error_code: outcome.errorCode ?? null,
               target_error_message: outcome.errorMessage ?? null,
               target_retry_at: outcome.retryAt ?? null,
-              target_raw: outcome.raw ?? null,
-            }),
+              target_raw: (outcome.raw ?? null) as Json | null,
+            })),
           );
           if (error) throw error;
           if (data !== true)

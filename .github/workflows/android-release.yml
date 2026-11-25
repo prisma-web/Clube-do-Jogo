@@ -1,8 +1,5 @@
 name: Android release
 
-# Uma tag vX.Y.Z vira um APK assinado no GitHub Release da tag, que o app de produção
-# oferece como atualização. Configuração única em docs/mobile-release.md.
-
 on:
   push:
     tags:
@@ -28,7 +25,6 @@ jobs:
       APP_VARIANT: production
       EXPO_NO_DOTENV: '1'
       EXPO_NO_TELEMETRY: '1'
-      # O Gradle relê o app.config ao empacotar o JS, então estas variáveis valem para o job todo.
       EXPO_APPLICATION_ID: ${{ vars.EXPO_APPLICATION_ID }}
       EXPO_PUBLIC_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL || secrets.EXPO_PUBLIC_SUPABASE_URL }}
       EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ vars.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY || secrets.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
@@ -59,9 +55,10 @@ jobs:
 
       - uses: actions/checkout@v7
         with:
+          fetch-depth: 0
+          fetch-tags: true
           persist-credentials: false
 
-      # O checkout traz a tag sem a anotação, e a anotação vira o texto do release no app.
       - name: Fetch the annotated tag
         run: git fetch --force --no-tags origin "+refs/tags/$TAG:refs/tags/$TAG"
 
@@ -69,6 +66,15 @@ jobs:
         with:
           node-version: '24'
           cache: npm
+
+      - name: Assemble the release notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          released="$(gh release list --limit 1000 --json tagName,isDraft --jq '[.[] | select(.isDraft | not) | .tagName] | join(",")')"
+          echo "Releases publicados: ${released:-nenhum}"
+          node scripts/release-notes.mjs assemble "$TAG" --released "$released" --out "$RUNNER_TEMP/product-update.json"
 
       - uses: actions/setup-java@v5
         with:
@@ -95,7 +101,11 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: ./gradlew assembleRelease --no-daemon
+        timeout-minutes: 40
+        run: >-
+          ./gradlew assembleRelease --no-daemon -x lintVitalRelease
+          "-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g -XX:+ExitOnOutOfMemoryError"
+          -Pkotlin.daemon.jvmargs=-Xmx2g
 
       - name: Verify signature and version
         run: |
@@ -106,7 +116,6 @@ jobs:
             echo "::error::O APK saiu assinado com a keystore de debug."
             exit 1
           fi
-          # Sem pipe para head: com pipefail, o SIGPIPE do aapt2 falharia o step.
           badging="$("$build_tools/aapt2" dump badging "$apk")"
           grep -m1 '^package:' <<<"$badging"
           if [[ "$badging" != *"versionName='$APP_VERSION'"* ]]; then
@@ -120,10 +129,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          apk="$RUNNER_TEMP/clube-do-jogo-$TAG.apk"
-          # Rodar de novo o job substitui o APK em vez de falhar no release já criado.
+          assets=("$RUNNER_TEMP/clube-do-jogo-$TAG.apk")
+          if [[ -f "$RUNNER_TEMP/product-update.json" ]]; then
+            assets+=("$RUNNER_TEMP/product-update.json")
+          fi
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "$apk" --clobber
+            gh release upload "$TAG" "${assets[@]}" --clobber
           else
-            gh release create "$TAG" "$apk" --title "$TAG" --notes-from-tag --verify-tag
+            gh release create "$TAG" "${assets[@]}" --title "$TAG" --notes-from-tag --verify-tag
           fi

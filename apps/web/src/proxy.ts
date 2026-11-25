@@ -102,6 +102,7 @@ export async function proxy(request: NextRequest) {
   if (
     isApi &&
     path !== "/api/health" &&
+    !(path === "/api/product-update" && request.method === "GET") &&
     path !== "/api/billing/webhook" &&
     // The push worker is called by the scheduler and checks CRON_SECRET itself.
     path !== "/api/push/worker" &&

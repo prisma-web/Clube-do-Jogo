@@ -1,4 +1,4 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { DataSupabaseClient } from "@clube-do-jogo/data";
 import {
   isNotificationKind,
   notificationText,
@@ -19,7 +19,7 @@ export interface UnreadSummary {
   clubs: Record<string, number>;
 }
 
-export async function fetchNotifications(supabase: SupabaseClient, limit = NOTIFICATIONS_PAGE) {
+export async function fetchNotifications(supabase: DataSupabaseClient, limit = NOTIFICATIONS_PAGE) {
   const { data, error } = await supabase
     .from("user_notifications")
     .select("id,user_id,club_id,kind,actor_id,payload,href,read_at,created_at")
@@ -29,7 +29,7 @@ export async function fetchNotifications(supabase: SupabaseClient, limit = NOTIF
   return (data || []) as UserNotification[];
 }
 
-export function fetchUnreadSummary(supabase: SupabaseClient) {
+export function fetchUnreadSummary(supabase: DataSupabaseClient) {
   return callRpc<UnreadSummary | null>(
     supabase,
     "unread_notification_summary",
@@ -39,7 +39,7 @@ export function fetchUnreadSummary(supabase: SupabaseClient) {
 }
 
 /** Marks the given notifications as read, or all of them when `ids` is omitted. Returns how many changed. */
-export function markNotificationsRead(supabase: SupabaseClient, ids?: string[]) {
+export function markNotificationsRead(supabase: DataSupabaseClient, ids?: string[]) {
   return callRpc<number>(
     supabase,
     "mark_notifications_read",

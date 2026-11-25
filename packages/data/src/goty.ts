@@ -1,4 +1,4 @@
-import type { SupabaseClient } from '@supabase/supabase-js';
+import { rpcArgsAcceptingNull, type DataSupabaseClient } from './supabase';
 import {
   createDemoGotyState,
   GOTY_2026_DEFAULT_EVENT,
@@ -57,10 +57,41 @@ export interface AdminSetWinnerInput extends GotyScope {
   winnerNomineeId: string | null;
 }
 
-function readDemoStorage(): GotyFullState | null {
-  if (typeof window === 'undefined') return null;
+export interface GotyDemoStorage {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+}
+
+let configuredDemoStorage: GotyDemoStorage | null | undefined;
+
+export function configureGotyDemoStorage(storage: GotyDemoStorage | null | undefined): void {
+  configuredDemoStorage = storage;
+}
+
+function detectDemoStorage(): GotyDemoStorage | null {
   try {
-    const raw = window.localStorage.getItem(DEMO_STORAGE_KEY);
+    const candidate = (globalThis as { localStorage?: unknown }).localStorage as Partial<GotyDemoStorage> | undefined;
+    if (
+      candidate
+      && typeof candidate.getItem === 'function'
+      && typeof candidate.setItem === 'function'
+    ) {
+      return candidate as GotyDemoStorage;
+    }
+  } catch {
+  }
+  return null;
+}
+
+function resolveDemoStorage(): GotyDemoStorage | null {
+  return configuredDemoStorage === undefined ? detectDemoStorage() : configuredDemoStorage;
+}
+
+function readDemoStorage(): GotyFullState | null {
+  const storage = resolveDemoStorage();
+  if (!storage) return null;
+  try {
+    const raw = storage.getItem(DEMO_STORAGE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as GotyFullState;
     if (!parsed || !Array.isArray(parsed.categories) || parsed.categories.length === 0) return null;
@@ -71,11 +102,11 @@ function readDemoStorage(): GotyFullState | null {
 }
 
 function writeDemoStorage(state: GotyFullState): void {
-  if (typeof window === 'undefined') return;
+  const storage = resolveDemoStorage();
+  if (!storage) return;
   try {
-    window.localStorage.setItem(DEMO_STORAGE_KEY, JSON.stringify(state));
+    storage.setItem(DEMO_STORAGE_KEY, JSON.stringify(state));
   } catch {
-    // Ignora quota/modo privado
   }
 }
 
@@ -113,13 +144,13 @@ function responseError(response: { error: unknown }): void {
 }
 
 export class GotyDataClient {
-  private readonly supabase: SupabaseClient | null;
+  private readonly supabase: DataSupabaseClient | null;
 
-  constructor(supabase?: SupabaseClient | null) {
+  constructor(supabase?: DataSupabaseClient | null) {
     this.supabase = supabase ?? null;
   }
 
-  private client(operation: string): SupabaseClient {
+  private client(operation: string): DataSupabaseClient {
     if (!this.supabase) {
       throw new DataError(operation, 'Configure o Supabase para sincronizar o GOTY 2026.');
     }
@@ -420,13 +451,16 @@ export class GotyDataClient {
 
     return withDataErrors('atualizar configurações do GOTY 2026', 'Não foi possível atualizar o estado do evento.', async () => {
       const client = this.client('atualizar configurações do GOTY 2026');
-      const { data, error } = await client.rpc('set_goty_event_settings', {
+      const { data, error } = await client.rpc('set_goty_event_settings', rpcArgsAcceptingNull<
+        'set_goty_event_settings',
+        'next_status' | 'next_voting_closes_at' | 'next_personal_voting_open'
+      >({
         target_edition_year: editionYear,
         next_status: input.status ?? null,
         next_voting_closes_at: input.votingClosesAt === undefined ? null : input.votingClosesAt,
         clear_voting_closes_at: input.votingClosesAt === null,
         next_personal_voting_open: input.personalVotingOpen ?? null,
-      });
+      }));
       if (error) throw error;
       return data as GotyEventConfig;
     });
@@ -453,10 +487,13 @@ export class GotyDataClient {
 
     return withDataErrors('registrar vencedor oficial', 'Não foi possível salvar o vencedor oficial da categoria.', async () => {
       const client = this.client('registrar vencedor oficial');
-      const { error } = await client.rpc('set_goty_category_winner', {
+      const { error } = await client.rpc('set_goty_category_winner', rpcArgsAcceptingNull<
+        'set_goty_category_winner',
+        'target_winner_nominee_id'
+      >({
         target_category_id: input.categoryId,
         target_winner_nominee_id: input.winnerNomineeId,
-      });
+      }));
       if (error) throw error;
     });
   }

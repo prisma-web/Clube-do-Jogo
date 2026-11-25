@@ -1,4 +1,4 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { DataSupabaseClient } from "@clube-do-jogo/data";
 import {
   INVITE_EXPIRY_OPTIONS,
   type ClubInviteListItem,
@@ -15,7 +15,7 @@ export type { ClubInviteListItem, ClubInvitePreview, CreatedClubInvite, Redeemed
 /** Cache key of the active invites of the current club. */
 export const INVITES_KEY = "club-invites";
 
-export function listInvites(supabase: SupabaseClient, clubId: string) {
+export function listInvites(supabase: DataSupabaseClient, clubId: string) {
   return callRpc<ClubInviteListItem[] | null>(
     supabase,
     "list_club_invites",
@@ -25,7 +25,7 @@ export function listInvites(supabase: SupabaseClient, clubId: string) {
 }
 
 export function createInvite(
-  supabase: SupabaseClient,
+  supabase: DataSupabaseClient,
   clubId: string,
   options: { expiresIn: number | null; maxUses: number | null; withCode: boolean },
 ) {
@@ -42,7 +42,7 @@ export function createInvite(
   );
 }
 
-export function revokeInvite(supabase: SupabaseClient, inviteId: string) {
+export function revokeInvite(supabase: DataSupabaseClient, inviteId: string) {
   return callRpc<null>(
     supabase,
     "revoke_club_invite",
@@ -52,7 +52,7 @@ export function revokeInvite(supabase: SupabaseClient, inviteId: string) {
 }
 
 /** Null when the link or code does not exist. */
-export function previewInvite(supabase: SupabaseClient, tokenOrCode: string) {
+export function previewInvite(supabase: DataSupabaseClient, tokenOrCode: string) {
   return callRpc<ClubInvitePreview | null>(
     supabase,
     "preview_club_invite",
@@ -62,7 +62,7 @@ export function previewInvite(supabase: SupabaseClient, tokenOrCode: string) {
 }
 
 /** Joins the club of an invite. Throws with a clear text when the invite does not exist. */
-export async function redeemInvite(supabase: SupabaseClient, tokenOrCode: string) {
+export async function redeemInvite(supabase: DataSupabaseClient, tokenOrCode: string) {
   const joined = await callRpc<RedeemedClubInvite | null>(
     supabase,
     "redeem_club_invite",

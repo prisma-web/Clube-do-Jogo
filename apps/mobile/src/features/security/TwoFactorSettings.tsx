@@ -30,6 +30,10 @@ function groupedSecret(secret: string) {
  * Two-step verification (TOTP), same rules as the web's /conta/seguranca: list, enroll (abandoned
  * setups are removed first, names stay unique), confirm with the first code, remove.
  */
+function clockNow() {
+  return Date.now();
+}
+
 export function TwoFactorSettings() {
   const colors = useThemeColors();
   const styles = useStyles();
@@ -98,7 +102,7 @@ export function TwoFactorSettings() {
 
   const confirm = async (value: string) => {
     if (!enrollment) return;
-    const current = Date.now();
+    const current = clockNow();
     setNow(current);
     if (!canSubmitTotp({ code: value, busy, rejectedCode: '', cooldownUntil, now: current })) return;
     setBusy(true);
@@ -109,7 +113,7 @@ export function TwoFactorSettings() {
       setCode('');
       setMessage({ text: 'Autenticador ativado. Nas próximas entradas, o app vai pedir o código.', tone: 'success' });
     } catch (error) {
-      const failure = totpFailure(error, value, Date.now(), 'Não foi possível confirmar o autenticador. Tente novamente.');
+      const failure = totpFailure(error, value, clockNow(), 'Não foi possível confirmar o autenticador. Tente novamente.');
       setMessage({ text: failure.message, tone: 'error' });
       setCooldownUntil(failure.cooldownUntil);
       if (failure.clearCode) setCode('');

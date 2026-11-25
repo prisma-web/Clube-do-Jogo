@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { DataSupabaseClient } from './supabase';
 import { demoGames } from '@clube-do-jogo/domain/demo';
 import { monthKey, rankingScore, shiftMonth } from '@clube-do-jogo/domain';
 import { DataError, createDataClient } from './index';
@@ -67,7 +67,7 @@ function recordingVotesClient() {
       calls.push(['from', table]);
       return makeQuery();
     },
-  } as unknown as SupabaseClient;
+  } as unknown as DataSupabaseClient;
   return { calls, supabase };
 }
 
@@ -211,7 +211,7 @@ function tableClient(tables: Record<string, unknown[]>) {
       };
       return query;
     },
-  } as unknown as SupabaseClient;
+  } as unknown as DataSupabaseClient;
   return { client: createDataClient({ supabase, clubId }), writes };
 }
 
@@ -303,6 +303,7 @@ test('a neutral vote is stored as a row, not deleted', async () => {
   const { client, writes } = tableClient({});
   await client.setVote({ userId, isDemo: false, month: '2026-11', gameId: liveGame.id, choice: 'neutral', reason: 'other', reasonText: 'sem motivo' });
 
+  assert.equal(writes.some(write => write.op === 'delete'), false);
   const stored = writes.find(write => write.table === 'votes');
   assert.deepEqual(stored, {
     table: 'votes',
@@ -327,4 +328,51 @@ test('demo neutral answers persist like other demo votes', async () => {
   assert.equal(neutral?.totalPoints, item.totalPoints);
   assert.ok(neutral?.choiceProfiles.neutral.some(person => person.id === userId));
   assert.ok((await client.readLibrary({ userId, profileId: userId, isDemo: true })).votedGameIds.includes(item.game.id));
+});
+
+test('clearing a live vote deletes the row for the shifted vote month', async () => {
+  const { client, writes } = tableClient({});
+  await client.setVote({ userId, isDemo: false, month: '2026-11', gameId: liveGame.id, choice: null });
+  assert.deepEqual(writes.map(write => write.op), ['delete']);
+});
+
+test('searchGames calls /api/search with the trimmed query and keeps valid games', async () => {
+  const requests: string[] = [];
+  const client = createDataClient({
+    api: {
+      async request(path: string) {
+        requests.push(path);
+        return new Response(JSON.stringify([liveGame, liveGame, { id: 3 }, null, neutralOnlyGame]), { status: 200 });
+      },
+    },
+  });
+  const games = await client.searchGames({ userId, isDemo: false, query: '  Hades II ' });
+  assert.deepEqual(requests, ['/api/search?q=Hades+II']);
+  assert.deepEqual(games.map(game => game.id), [liveGame.id, neutralOnlyGame.id]);
+});
+
+test('searchGames returns nothing for a blank query without calling the API', async () => {
+  let called = false;
+  const client = createDataClient({ api: { async request() { called = true; return new Response('[]'); } } });
+  assert.deepEqual(await client.searchGames({ userId, isDemo: false, query: '   ' }), []);
+  assert.equal(called, false);
+});
+
+test('searchGames falls back to demo titles in demo mode', async () => {
+  const client = createDataClient();
+  const target = demoGames[1];
+  const games = await client.searchGames({ userId, isDemo: true, query: target.title.slice(0, 4).toUpperCase() });
+  assert.ok(games.some(game => game.id === target.id));
+  assert.ok(games.every(game => game.title.toLocaleLowerCase('pt-BR').includes(target.title.slice(0, 4).toLocaleLowerCase('pt-BR'))));
+  assert.deepEqual(await client.searchGames({ userId, isDemo: true, query: 'zzzz-nada' }), []);
+});
+
+test('searchGames surfaces API errors as DataError', async () => {
+  const client = createDataClient({
+    api: { async request() { return new Response(JSON.stringify({ error: 'Não autorizado.' }), { status: 401 }); } },
+  });
+  await assert.rejects(
+    client.searchGames({ userId, isDemo: false, query: 'zelda' }),
+    (error: unknown) => error instanceof DataError,
+  );
 });

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { DataSupabaseClient } from './supabase';
 import { demoGames } from '@clube-do-jogo/domain/demo';
 import type { RatingDetails } from '@clube-do-jogo/domain';
 import { DataError, createDataClient } from './index';
@@ -85,7 +85,7 @@ test('real rating validates the owner and preserves status and dates', async () 
       };
       return query;
     },
-  } as unknown as SupabaseClient;
+  } as unknown as DataSupabaseClient;
   await createDataClient({ supabase }).setRating({
     userId,
     isDemo: false,
@@ -109,7 +109,7 @@ test('real rating validates the owner and preserves status and dates', async () 
   const wrongOwner = {
     auth: { getUser: async () => ({ data: { user: { id: 'other-user' } }, error: null }) },
     from() { throw new Error('from should not be called when owner validation fails'); },
-  } as unknown as SupabaseClient;
+  } as unknown as DataSupabaseClient;
   await assert.rejects(
     createDataClient({ supabase: wrongOwner }).setRating({ userId, isDemo: false, gameId, rating: 5, ratingMode: 'simple' }),
     /autorizada/i,

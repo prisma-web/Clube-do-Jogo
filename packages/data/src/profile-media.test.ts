@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { DataSupabaseClient } from './supabase';
 import { demoGames } from '@clube-do-jogo/domain/demo';
 import { DataError, createDataClient } from './index';
 
@@ -50,7 +50,7 @@ test('real profile updates validate owner and write only the allowed patch', asy
       };
       return query;
     },
-  } as unknown as SupabaseClient;
+  } as unknown as DataSupabaseClient;
   const profile = await createDataClient({ supabase }).updateProfile({
     userId,
     isDemo: false,
@@ -66,7 +66,7 @@ test('real profile updates validate owner and write only the allowed patch', asy
   const wrongOwner = {
     auth: { getUser: async () => ({ data: { user: { id: 'other-user' } }, error: null }) },
     from() { throw new Error('from should not be called when owner validation fails'); },
-  } as unknown as SupabaseClient;
+  } as unknown as DataSupabaseClient;
   await assert.rejects(
     createDataClient({ supabase: wrongOwner }).updateProfile({ userId, isDemo: false, patch: { name: 'x' } }),
     /autorizada/i,
@@ -103,7 +103,7 @@ test('real platform writes use RLS-compatible insert/delete and tolerate duplica
       };
       return query;
     },
-  } as unknown as SupabaseClient;
+  } as unknown as DataSupabaseClient;
   const client = createDataClient({ supabase });
   await client.setUserPlatform({ userId, isDemo: false, platform: { igdb_platform_id: 6, name: ' PC ' } });
   await client.removeUserPlatform({ userId, isDemo: false, igdbPlatformId: 6 });

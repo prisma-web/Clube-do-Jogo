@@ -2,6 +2,7 @@
 
 import { apiFetch } from '@/lib/api-client';
 import { browserPushSubscription, ownsPushSubscription } from '@/lib/push-client';
+import { apiRoutes, type ApiRequestBody } from '@clube-do-jogo/data';
 
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Bell, BellRing } from 'lucide-react';
@@ -11,8 +12,6 @@ import { Button } from './ui/button';
 type PushState = 'checking' | 'inactive' | 'enabled' | 'blocked' | 'unavailable' | 'error';
 
 const noopSubscribe = () => () => {};
-// Suporte a push só é conhecido no cliente. useSyncExternalStore reconcilia o
-// snapshot do servidor (false) com o do cliente sem erro de hidratação.
 const getSupportSnapshot = () => 'serviceWorker' in navigator && 'PushManager' in window;
 const getSupportServerSnapshot = () => false;
 
@@ -71,10 +70,10 @@ export function PushNotificationButton({ className = '' }: { className?: string 
       await navigator.serviceWorker.ready;
       const subscription = await registration.pushManager.getSubscription()
         || await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: base64UrlToUint8Array(publicKey) });
-      const response = await apiFetch('/api/push/subscribe', {
-        method: 'POST',
+      const response = await apiFetch(apiRoutes.pushSubscribe.path, {
+        method: apiRoutes.pushSubscribe.method,
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(subscription.toJSON()),
+        body: JSON.stringify(subscription.toJSON() satisfies ApiRequestBody<'pushSubscribe'>),
       });
       if (!response.ok) throw new Error('Não foi possível salvar a inscrição.');
       setState('enabled');

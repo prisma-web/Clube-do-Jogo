@@ -48,7 +48,7 @@ function ClubsPage() {
       if (isDemo) return [];
       const { data, error } = await createClient().rpc("my_club_cards");
       if (error) throw error;
-      return (data || []) as ClubCardSummary[];
+      return (data || []) as unknown as ClubCardSummary[];
     },
     clubs.length > 0,
     { persist: true, keepPrevious: true },

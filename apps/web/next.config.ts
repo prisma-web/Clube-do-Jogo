@@ -42,6 +42,7 @@ const imageSources = [
   "https://avatars.githubusercontent.com",
   // Trailer thumbnails used as the game page backdrop (components/game-hero.tsx).
   "https://i.ytimg.com",
+  "https://raw.githubusercontent.com",
   // Published catalog media (apps/catalog-worker requires this origin for every media URL).
   originOf(process.env.CATALOG_MEDIA_PUBLIC_URL),
   // The public media bucket (R2): catalog media by default, avatars and club pictures

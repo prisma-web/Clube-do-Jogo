@@ -259,6 +259,7 @@ export function QuickVotingDeck() {
       async () => {
         const result = await supabase.from("votes").upsert(
           {
+            club_id: clubId!,
             user_id: user!.id,
             game_id: gameId,
             vote_month: voteMonth,

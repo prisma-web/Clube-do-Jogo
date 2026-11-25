@@ -12,6 +12,7 @@ export { randomUUID as createNativeNoteId } from 'expo-crypto';
 import { randomUUID } from 'expo-crypto';
 import type { ClubComment, LocalNote, Profile } from '@clube-do-jogo/domain';
 import {
+  apiRoutes,
   createCommentsClient,
   createNotesClient,
   isNoteImageRejection,
@@ -23,6 +24,7 @@ import {
   type CommentUpdateInput,
   type CommentsClient,
   type NotesClient,
+  type ApiRequestBody,
   type NoteDeleteInput,
 } from '@clube-do-jogo/data';
 import { createMobileApiTransport, getMobileClubSupabaseClient, getMobileSupabaseClient, nativeStorage } from '@/platform';
@@ -30,6 +32,7 @@ import { useAppInternal } from './app-provider';
 import {
   clearConflict,
   createConflicts,
+  createFlushGate,
   createQueue,
   dequeue as dequeueNote,
   enqueue as enqueueNote,
@@ -43,18 +46,16 @@ import {
   type PendingLocalNote,
   type PendingNotesQueue,
 } from './notes-queue';
+import { refetchNotesAfterWrite } from './notes-refresh';
 
 export { mergePendingIntoList, type NoteConflict, type PendingLocalNote, type PendingNotesQueue } from './notes-queue';
 
-// Best-effort push, mirroring src/components/timeline.tsx (`/api/push/comment` with the
-// same { commentId } payload). The comment is already saved by the time this runs, so a
-// push failure must never surface as a failed comment.
 function notifyCommentPush(commentId: string) {
   const transport = createMobileApiTransport(getMobileSupabaseClient());
-  void transport.request('/api/push/comment', {
-    method: 'POST',
+  void transport.request(apiRoutes.pushComment.path, {
+    method: apiRoutes.pushComment.method,
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ commentId }),
+    body: JSON.stringify({ commentId } satisfies ApiRequestBody<'pushComment'>),
   }).catch(() => {});
 }
 
@@ -330,7 +331,7 @@ function reactionInput(context: DiscussionContext, input: ReactionVariables): Co
 }
 
 function noteDeleteInput(context: DiscussionContext, input: NoteDeleteVariables): NoteDeleteInput {
-  return { userId: requireUser(context.userId), isDemo: context.isDemo, gameId: input.gameId, noteId: input.noteId, expectedUpdatedAt: input.expectedUpdatedAt, historical: hasHistoricalGuard(context, input.historical) };
+  return { userId: requireUser(context.userId), isDemo: context.isDemo, gameId: input.gameId, noteId: input.noteId, expectedUpdatedAt: input.expectedUpdatedAt, historical: input.historical === true };
 }
 
 function isCommentEventForScope(event: CommentRealtimeEvent, gameId: string, clubMonth: string) {
@@ -516,14 +517,13 @@ export function useSetCommentReaction(): UseMutationResult<void, Error, Reaction
   });
 }
 
-function snapshotFor(context: DiscussionContext, options?: { snapshotMonth?: string | null }) {
-  if (options && options.snapshotMonth !== undefined) return options.snapshotMonth || null;
-  return context.isHistorical ? context.selectedMonth : null;
+function snapshotFor(options?: { snapshotMonth?: string | null }) {
+  return options?.snapshotMonth || null;
 }
 
 export function useNotes(gameId: string, options?: { snapshotMonth?: string | null }): UseQueryResult<LocalNote[], Error> {
   const context = useAppInternal();
-  const snapshotMonth = snapshotFor(context, options);
+  const snapshotMonth = snapshotFor(options);
   const key = React.useMemo(() => notesKey(context, gameId, snapshotMonth), [context, gameId, snapshotMonth]);
   const client = getNotesClient(context.isDemo, context.clubId);
   return useQuery<LocalNote[], Error>({
@@ -549,7 +549,7 @@ export function useDeleteNote(): UseMutationResult<void, Error, NoteDeleteVariab
     },
     onMutate: async input => {
       if (!context.isSessionCurrent(epoch)) throw new Error('Sua sessão mudou. Tente novamente.');
-      if (hasHistoricalGuard(context, input.historical)) throw new Error('O histórico é somente leitura.');
+      if (input.historical === true) throw new Error('O histórico é somente leitura.');
       const key = notesKey(context, input.gameId, null);
       await context.queryClient.cancelQueries({ queryKey: key });
       if (!context.isSessionCurrent(epoch)) throw new Error('Sua sessão mudou. Tente novamente.');
@@ -672,16 +672,13 @@ export interface NotesPendingQueueState {
   submitUpdate(note: LocalNote, expectedUpdatedAt: string): void;
   resolveUseRemote(noteId: string): void;
   resolveKeepAsNew(noteId: string): void;
-  /** For a note the server refused for its image: send it again without the image. */
   retryWithoutImage(noteId: string): void;
-  /** Drops a note that was never saved on the server. */
   discardPending(noteId: string): void;
+  resolveUseLocal(noteId: string): void;
+  resolveAcceptDeletion(noteId: string): void;
+  retryAll(): void;
 }
 
-// One slot per note id (`notes-queue.ts`), not the single (userId, gameId)
-// draft slot: a note that already got a "send" tap lives here, independent
-// of whatever the composer is being typed into next, so a second note typed
-// before the first confirms cannot overwrite it.
 export function useNotesPendingQueue(gameId: string): NotesPendingQueueState {
   const context = useAppInternal();
   const userId = context.userId;
@@ -695,7 +692,7 @@ export function useNotesPendingQueue(gameId: string): NotesPendingQueueState {
   const [corruptionError, setCorruptionError] = React.useState<Error | null>(null);
   const queueRef = React.useRef(queue);
   const conflictsRef = React.useRef(conflicts);
-  const flushingRef = React.useRef(new Set<string>());
+  const flushGateRef = React.useRef(createFlushGate());
 
   const applyQueue = React.useCallback((next: PendingNotesQueue) => {
     queueRef.current = next;
@@ -738,36 +735,36 @@ export function useNotesPendingQueue(gameId: string): NotesPendingQueueState {
     return () => { cancelled = true; };
   }, [context, context.ready, epoch, key, userId]);
 
-  const flushOne = React.useCallback(async (noteId: string) => {
-    if (!context.isSessionCurrent(epoch) || flushingRef.current.has(noteId) || conflictsRef.current.has(noteId)) return;
-    const entry = queueRef.current.get(noteId);
-    if (!entry || entry.rejectedReason) return;
-    flushingRef.current.add(noteId);
-    try {
-      const resolvedUserId = requireUser(context.userId);
-      if (entry.origin === 'update') {
-        await client.update({ userId: resolvedUserId, isDemo: context.isDemo, note: entry.note, expectedUpdatedAt: entry.expectedUpdatedAt || entry.note.updatedAt });
-      } else {
-        await client.create({ userId: resolvedUserId, isDemo: context.isDemo, note: entry.note });
+  const flushOne = React.useCallback(async (noteId: string): Promise<void> => {
+    for (let again = true; again;) {
+      if (!context.isSessionCurrent(epoch) || conflictsRef.current.has(noteId)) return;
+      const entry = queueRef.current.get(noteId);
+      if (!entry || entry.rejectedReason || !flushGateRef.current.begin(noteId)) return;
+      try {
+        const resolvedUserId = requireUser(context.userId);
+        if (entry.origin === 'update') {
+          await client.update({ userId: resolvedUserId, isDemo: context.isDemo, note: entry.note, expectedUpdatedAt: entry.expectedUpdatedAt || entry.note.updatedAt });
+        } else {
+          await client.create({ userId: resolvedUserId, isDemo: context.isDemo, note: entry.note });
+        }
+        if (!context.isSessionCurrent(epoch)) return;
+        applyQueue(dequeueNote(queueRef.current, noteId));
+        applyConflicts(clearConflict(conflictsRef.current, noteId));
+        void refetchNotesAfterWrite(context.queryClient, notesKey(context, gameId, null));
+      } catch (error) {
+        if (!context.isSessionCurrent(epoch)) return;
+        if (error instanceof NotesConflictError) {
+          applyConflicts(markConflict(conflictsRef.current, noteId, error.kind === 'changed' && error.remote
+            ? { kind: 'changed', local: entry.note, remote: error.remote }
+            : { kind: 'deleted', local: entry.note }));
+        }
+        const message = error instanceof Error ? error.message : 'Não foi possível enviar a anotação.';
+        applyQueue(isNoteImageRejection(error)
+          ? markRejected(queueRef.current, noteId, message)
+          : markAttempt(queueRef.current, noteId, message));
+      } finally {
+        again = flushGateRef.current.finish(noteId);
       }
-      if (!context.isSessionCurrent(epoch)) return;
-      applyQueue(dequeueNote(queueRef.current, noteId));
-      applyConflicts(clearConflict(conflictsRef.current, noteId));
-      void context.queryClient.invalidateQueries({ queryKey: notesKey(context, gameId, null) });
-    } catch (error) {
-      if (!context.isSessionCurrent(epoch)) return;
-      if (error instanceof NotesConflictError) {
-        applyConflicts(markConflict(conflictsRef.current, noteId, error.kind === 'changed' && error.remote
-          ? { kind: 'changed', local: entry.note, remote: error.remote }
-          : { kind: 'deleted', local: entry.note }));
-      }
-      const message = error instanceof Error ? error.message : 'Não foi possível enviar a anotação.';
-      // Retrying cannot fix a refused image: keep the note, stop sending it, let the user decide.
-      applyQueue(isNoteImageRejection(error)
-        ? markRejected(queueRef.current, noteId, message)
-        : markAttempt(queueRef.current, noteId, message));
-    } finally {
-      flushingRef.current.delete(noteId);
     }
   }, [applyConflicts, applyQueue, client, context, epoch, gameId]);
 
@@ -829,6 +826,30 @@ export function useNotesPendingQueue(gameId: string): NotesPendingQueueState {
     applyConflicts(clearConflict(conflictsRef.current, noteId));
   }, [applyConflicts, applyQueue]);
 
+  const resolveUseLocal = React.useCallback((noteId: string) => {
+    const entry = queueRef.current.get(noteId);
+    const conflict = conflictsRef.current.get(noteId);
+    if (!entry || !conflict) return;
+    const next: PendingLocalNote = conflict.kind === 'changed'
+      ? { note: { ...entry.note, updatedAt: new Date().toISOString() }, origin: 'update', expectedUpdatedAt: conflict.remote.updatedAt, generation: 0 }
+      : { note: entry.note, origin: 'create', generation: 0 };
+    applyQueue(enqueueNote(queueRef.current, next));
+    applyConflicts(clearConflict(conflictsRef.current, noteId));
+    void flushOne(noteId);
+  }, [applyConflicts, applyQueue, flushOne]);
+
+  const resolveAcceptDeletion = React.useCallback((noteId: string) => {
+    if (conflictsRef.current.get(noteId)?.kind !== 'deleted') return;
+    applyQueue(dequeueNote(queueRef.current, noteId));
+    applyConflicts(clearConflict(conflictsRef.current, noteId));
+    void context.queryClient.invalidateQueries({ queryKey: notesKey(context, gameId, null) });
+  }, [applyConflicts, applyQueue, context, gameId]);
+
+  const retryAll = React.useCallback(() => {
+    if (!key || loadedKey !== key) return;
+    flushAll();
+  }, [flushAll, key, loadedKey]);
+
   return {
     queue,
     conflicts,
@@ -840,5 +861,8 @@ export function useNotesPendingQueue(gameId: string): NotesPendingQueueState {
     resolveKeepAsNew,
     retryWithoutImage,
     discardPending,
+    resolveUseLocal,
+    resolveAcceptDeletion,
+    retryAll,
   };
 }

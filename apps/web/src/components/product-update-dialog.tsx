@@ -7,8 +7,6 @@ import { useBackDismiss } from '@/hooks/use-back-dismiss';
 import { AnimatePresence, motion } from 'motion/react';
 import { CheckCircle2, Sparkles, X } from 'lucide-react';
 import {
-  currentProductUpdate,
-  PRODUCT_UPDATE_EVENT,
   productUpdateStorageKey,
   type ProductUpdate,
   type ProductUpdateImage,
@@ -20,7 +18,6 @@ function rememberSeen(storageKey: string) {
   try {
     window.localStorage.setItem(storageKey, 'true');
   } catch {
-    // Private mode / blocked storage: the dialog may show again next time.
   }
 }
 
@@ -33,12 +30,13 @@ function alreadySeen(storageKey: string) {
 }
 
 const AUTO_OPEN_PRODUCT_UPDATE = process.env.NEXT_PUBLIC_AUTO_OPEN_PRODUCT_UPDATE !== 'false';
+const PRODUCT_UPDATE_EVENT = 'clube-do-jogo:open-product-update';
 
-export function openCurrentProductUpdate() {
-  window.dispatchEvent(new CustomEvent(PRODUCT_UPDATE_EVENT, { detail: currentProductUpdate.id }));
+export function openProductUpdate() {
+  window.dispatchEvent(new Event(PRODUCT_UPDATE_EVENT));
 }
 
-export function ProductUpdateDialog({ update = currentProductUpdate }: { update?: ProductUpdate }) {
+export function ProductUpdateDialog({ update }: { update: ProductUpdate }) {
   const [open, setOpen] = useState(false);
   const [stepIndex, setStepIndex] = useState(0);
   const storageKey = productUpdateStorageKey(update.id);
@@ -67,12 +65,8 @@ export function ProductUpdateDialog({ update = currentProductUpdate }: { update?
     } else if (AUTO_OPEN_PRODUCT_UPDATE && !alreadySeen(storageKey)) {
       queueMicrotask(showUpdate);
     }
-    const handleOpen = (event: Event) => {
-      const requestedId = (event as CustomEvent<string>).detail;
-      if (!requestedId || requestedId === update.id) showUpdate();
-    };
-    window.addEventListener(PRODUCT_UPDATE_EVENT, handleOpen);
-    return () => window.removeEventListener(PRODUCT_UPDATE_EVENT, handleOpen);
+    window.addEventListener(PRODUCT_UPDATE_EVENT, showUpdate);
+    return () => window.removeEventListener(PRODUCT_UPDATE_EVENT, showUpdate);
   }, [showUpdate, storageKey, update.id, update.steps.length]);
 
   useEffect(() => {

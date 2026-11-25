@@ -1,4 +1,4 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { DataSupabaseClient } from "@clube-do-jogo/data";
 import {
   extractMentionIds,
   mentionMarkup,
@@ -43,7 +43,7 @@ export function isPendingMessage(message: Pick<ThreadMessage, "id">) {
 const time = (message: Pick<ThreadMessage, "created_at">) => Date.parse(message.created_at);
 
 export function fetchThreadPage(
-  supabase: SupabaseClient,
+  supabase: DataSupabaseClient,
   kind: ThreadKind,
   threadId: string,
   before: string | null = null,
@@ -58,7 +58,7 @@ export function fetchThreadPage(
 }
 
 export function postThreadMessage(
-  supabase: SupabaseClient,
+  supabase: DataSupabaseClient,
   kind: ThreadKind,
   threadId: string,
   body: string,
@@ -74,7 +74,7 @@ export function postThreadMessage(
 }
 
 export function editThreadMessage(
-  supabase: SupabaseClient,
+  supabase: DataSupabaseClient,
   kind: ThreadKind,
   messageId: string,
   body: string,
@@ -88,7 +88,7 @@ export function editThreadMessage(
   );
 }
 
-export function deleteThreadMessage(supabase: SupabaseClient, kind: ThreadKind, messageId: string) {
+export function deleteThreadMessage(supabase: DataSupabaseClient, kind: ThreadKind, messageId: string) {
   return callRpc<null>(
     supabase,
     "delete_thread_message",
@@ -98,7 +98,7 @@ export function deleteThreadMessage(supabase: SupabaseClient, kind: ThreadKind, 
 }
 
 export function setThreadReaction(
-  supabase: SupabaseClient,
+  supabase: DataSupabaseClient,
   kind: ThreadKind,
   messageId: string,
   reaction: string,
@@ -114,7 +114,7 @@ export function setThreadReaction(
 
 /** `level = null` goes back to the club's default. Returns the level now in effect. */
 export function setThreadLevel(
-  supabase: SupabaseClient,
+  supabase: DataSupabaseClient,
   kind: ThreadKind,
   threadId: string,
   level: ThreadNotificationLevel | null,

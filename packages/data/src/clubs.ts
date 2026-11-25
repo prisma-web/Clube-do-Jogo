@@ -1,4 +1,4 @@
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { DataSupabaseClient } from './supabase';
 import { DataError, withDataErrors } from './errors';
 
 export type ClubRole = 'owner' | 'admin' | 'member';
@@ -41,7 +41,7 @@ export function sortMemberships(memberships: readonly ClubMembership[]): ClubMem
  * The account's active memberships in clubs that are not archived. Archived clubs are hidden by the
  * `clubs` RLS policy (club_role requires `archived_at IS NULL`), so their embed comes back null.
  */
-export async function readClubMemberships(supabase: SupabaseClient | null, userId: string): Promise<ClubMembership[]> {
+export async function readClubMemberships(supabase: DataSupabaseClient | null, userId: string): Promise<ClubMembership[]> {
   if (!supabase) throw new DataError('ler clubes', 'Configure o Supabase para acessar seus clubes.');
   return withDataErrors('ler clubes', 'Não foi possível carregar seus clubes.', async () => {
     const { data, error } = await supabase
