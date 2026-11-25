@@ -5,13 +5,12 @@ import Image from 'next/image';
 import * as Dialog from '@radix-ui/react-dialog';
 import { useBackDismiss } from '@/hooks/use-back-dismiss';
 import { AnimatePresence, motion } from 'motion/react';
-import { CheckCircle2, Compass, Gamepad2, Library, Sparkles, Trophy, X } from 'lucide-react';
+import { CheckCircle2, Sparkles, X } from 'lucide-react';
 import {
   currentProductUpdate,
   PRODUCT_UPDATE_EVENT,
   productUpdateStorageKey,
   type ProductUpdate,
-  type ProductUpdateArtwork,
   type ProductUpdateImage,
 } from '@/lib/product-updates';
 import { cn } from '@/lib/utils';
@@ -45,6 +44,8 @@ export function ProductUpdateDialog({ update = currentProductUpdate }: { update?
   const storageKey = productUpdateStorageKey(update.id);
   const step = update.steps[stepIndex];
   const finalStep = stepIndex === update.steps.length - 1;
+  // Text-first steps (no screenshot) make a narrower dialog on the desktop.
+  const withImages = update.steps.some(item => item.image);
 
   const showUpdate = useCallback(() => {
     setStepIndex(0);
@@ -99,7 +100,7 @@ export function ProductUpdateDialog({ update = currentProductUpdate }: { update?
     <Dialog.Root open={open} onOpenChange={changeOpen}>
       <Dialog.Portal>
         <Dialog.Overlay className="ui-scrim fixed inset-0 z-[380] bg-[var(--scrim)]" />
-        <Dialog.Content className="ui-sheet fixed inset-x-0 bottom-0 z-[381] flex max-h-[92dvh] flex-col overflow-hidden rounded-t-sheet bg-bg text-label shadow-[var(--glass-)] outline-none sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:max-h-[min(92dvh,820px)] sm:w-[min(56rem,calc(100vw-2rem))] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-sheet">
+        <Dialog.Content className={`ui-sheet fixed inset-x-0 bottom-0 z-[381] flex max-h-[92dvh] flex-col overflow-hidden rounded-t-sheet bg-bg text-label shadow-[var(--glass-shadow-lg)] outline-none sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:max-h-[min(92dvh,820px)] ${withImages ? 'sm:w-[min(56rem,calc(100vw-2rem))]' : 'sm:w-[min(36rem,calc(100vw-2rem))]'} sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-sheet`}>
           <Dialog.Title className="sr-only">{update.title}</Dialog.Title>
           <Dialog.Description className="sr-only">Conheça as novidades desta versão do Clube do Jogo.</Dialog.Description>
 
@@ -124,12 +125,19 @@ export function ProductUpdateDialog({ update = currentProductUpdate }: { update?
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.16 }}
-                className="grid min-h-full lg:grid-cols-[1.12fr_.88fr]"
+                className={cn('grid min-h-full', step.image && 'lg:grid-cols-[1.12fr_.88fr]')}
               >
-                <div className="min-h-[240px] px-4 pb-1 pt-1 sm:min-h-[310px] sm:px-6 lg:min-h-[480px] lg:pb-4">
-                  {step.image ? <UpdateSnapshot image={step.image} /> : <UpdateArtwork artwork={step.artwork || 'overview'} />}
-                </div>
-                <div className="flex flex-col justify-center px-5 pb-6 pt-4 sm:px-8 lg:px-8 lg:py-10">
+                {step.image && (
+                  <div className="min-h-[240px] px-4 pb-1 pt-1 sm:min-h-[310px] sm:px-6 lg:min-h-[480px] lg:pb-4">
+                    <UpdateSnapshot image={step.image} />
+                  </div>
+                )}
+                <div className={cn('flex flex-col px-5 pb-6 sm:px-8', step.image ? 'justify-center pt-4 lg:py-10' : 'min-h-[24rem] pt-2 sm:pt-4')}>
+                  {!step.image && (
+                    <span aria-hidden className="mb-4 grid size-12 place-items-center rounded-[14px] bg-accent-soft text-accent-text">
+                      <Sparkles className="size-6" />
+                    </span>
+                  )}
                   <span className="text-footnote font-medium text-accent-text">{step.eyebrow}</span>
                   <h2 className="font-display mt-1.5 text-balance text-title1 text-label">{step.title}</h2>
                   <p className="mt-3 text-body text-label-2">{step.body}</p>
@@ -191,36 +199,5 @@ function UpdateSnapshot({ image }: { image: ProductUpdateImage }) {
         style={{ objectPosition: image.position || 'center' }}
       />
     </figure>
-  );
-}
-
-/** Ilustração de reserva (passos sem captura): as seções do app em azulejos, só com tokens do tema. */
-function UpdateArtwork({ artwork }: { artwork: ProductUpdateArtwork }) {
-  const tiles =
-    artwork === 'performance'
-      ? [
-          { label: 'Ranking', Icon: Trophy },
-          { label: 'Explorar', Icon: Compass },
-          { label: 'Biblioteca', Icon: Library },
-        ]
-      : [
-          { label: 'Clube', Icon: Gamepad2 },
-          { label: 'Explorar', Icon: Compass },
-          { label: 'Novidades', Icon: Sparkles },
-        ];
-  return (
-    <div className="flex h-full min-h-[216px] items-center justify-center rounded-card bg-fill-4 p-6 shadow-[inset_0_0_0_0.5px_var(--separator)] sm:min-h-[270px] lg:min-h-full">
-      <ul className="w-full max-w-xs space-y-3">
-        {tiles.map(({ label, Icon }) => (
-          <li key={label} className="card flex items-center gap-3 p-3">
-            <span className="grid size-10 place-items-center rounded-full bg-accent-soft text-accent-text">
-              <Icon aria-hidden className="size-5" />
-            </span>
-            <span className="text-headline text-label">{label}</span>
-            <CheckCircle2 aria-hidden className="ml-auto size-5 text-accent-text" />
-          </li>
-        ))}
-      </ul>
-    </div>
   );
 }
