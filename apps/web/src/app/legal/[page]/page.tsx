@@ -43,6 +43,10 @@ const documents: Record<
         "Mantenha suas credenciais seguras e forneça dados corretos. Você é responsável pelo conteúdo que publica e deve possuir os direitos necessários.",
       ],
       [
+        "Imagens dos jogos",
+        "Capas, screenshots e logotipos de jogos pertencem aos seus estúdios e editoras e aparecem só para identificar cada jogo. Elas vêm de fontes públicas, como lojas digitais, a Wikipédia e a IGDB. Quem detém os direitos de uma imagem pode pedir a remoção ou a troca pelo canal de suporte; a imagem sai do ar assim que o pedido for confirmado.",
+      ],
+      [
         "Compras para clubes",
         "Temas são concedidos ao clube escolhido e permanecem nele se o comprador sair. Premium beneficia o clube pelo período adquirido. O retorno do checkout não confirma a concessão; a confirmação depende do pagamento processado.",
       ],

@@ -37,7 +37,21 @@ ainda: em 23/11/2026 não havia acesso ao Supabase nem à Vercel. Siga na ordem 
       com `choice = 'neutral'`), `club_comments`, `game_progress`, `games`, `favorite_games`,
       `push_subscriptions`, `goty_bolao_votes`, `goty_bolao_submissions`, `goty_personal_picks`. Um backup
       que nunca foi restaurado não conta.
-- [ ] Anote as contagens de produção, para comparar depois.
+      Feito em 25/11/2026 com o dump do mesmo dia, num container descartável
+      `public.ecr.aws/supabase/postgres:17.6.1.156` (porta só em 127.0.0.1, nunca o banco de
+      desenvolvimento). Como restaurar:
+  - os schemas `auth` e `storage` não vêm no dump de esquema (são do Supabase). Recrie-os antes com
+    `pg_dump -s -n auth -n storage` de um stack Supabase recente: `drop schema auth cascade; drop
+    schema storage cascade;`, depois esse dump, depois `roles.sql`, `schema.sql` e `data.sql`;
+  - o gatilho `on_auth_user_created` (em `auth.users`, chama `public.handle_new_user()`) também fica de
+    fora: recrie-o como em `infra/app-db/legacy/schema.sql` se a cópia for receber cadastros;
+  - resultado: as 37 tabelas com dados batem linha a linha, exceto `auth.refresh_tokens` (692) e
+    `auth.one_time_tokens` (1), cujas colunas mudaram entre a versão do Auth de produção e a local. São
+    sessões: numa restauração real as pessoas só precisariam entrar de novo. Num projeto Supabase novo,
+    com o Auth na mesma versão, elas entram também.
+- [ ] Anote as contagens de produção, para comparar depois. Em 25/11/2026: 15 perfis, 1.839 votos (11
+      neutros), 32 comentários de clube, 17 anotações, 3.374 jogos (297 referenciados), GOTY com 155
+      indicados, 121 votos de bolão, 3 envios e 19 escolhas pessoais.
 
 ## 2. Reconciliar o histórico de migrações
 
@@ -181,7 +195,12 @@ Passos:
       clube legado `00000000-0000-4000-8000-000000000001`, que recebe todos os dados anteriores ao
       multi-clube. Confirme mesmo assim.
 - [ ] Ensaie: aplique todas as pendentes **na cópia restaurada** do passo 1 e rode os testes SQL e o
-      app local apontando para essa cópia.
+      app local apontando para essa cópia. Ensaiado em 25/11/2026 com o dump real: as 57 pendentes
+      (os dois arquivos fora do histórico e depois todas as posteriores a `20261123200000`, em ordem de
+      nome, cada uma numa transação) rodaram sem erro, e as conferências abaixo bateram (15 membros
+      ativos no clube legado, GOTY no clube legado sem participante de fora, 1.839/11 votos, nenhum voto
+      sem ciclo, 20 gatilhos de jogo personalizado, as 5 políticas públicas, limite sem conta fechado
+      para `anon`). Repita no dia com o dump novo.
 - [ ] Aplique em produção: `supabase db push --linked`. Ele mostra a lista antes de aplicar; confira.
       **Nunca** use `supabase db reset`.
 - [ ] Verifique:
@@ -198,7 +217,8 @@ Passos:
     abrir o app: essa pessoa perderia o acesso aos próprios palpites.
   - Os votos neutros continuam: a contagem de `choice = 'neutral'` do passo 1 é a mesma.
   - O backfill do diário bateu. `game_statuses` deve ter uma linha por par (pessoa, jogo) vindo de
-    `backlogs` (`want`), `completed_games` e `game_progress`; compare as contagens.
+    `backlogs` (`want`), `completed_games` e `game_progress`, exceto o progresso `not_started`, que não
+    vira status; compare as contagens (no ensaio de 25/11: 208 = 210 pares menos 2 `not_started`).
   - Existe um schema `private` (helpers internos como `blocked_pair_ids`). Ele **não** deve entrar
     em "Exposed schemas" da API (Project Settings → API).
 
@@ -297,7 +317,11 @@ chave de acesso são passos do dono das contas: [r2-e-dominio.md](r2-e-dominio.m
 - [ ] Aplicar `20261130090000_club_picture_files.sql` junto com as outras migrações (passo 2), antes do web.
 - [ ] Publicar o web com as `MEDIA_*`. A partir daí, "Enviar foto" (perfil e clube) grava arquivos no
       bucket; avatares por link e fotos de clube antigas (data URL) continuam funcionando.
-- [ ] **Avatares antigos (dia do deploy, depois do web):** hoje são links externos.
+- [ ] **Avatares antigos (dia do deploy, depois do web):** hoje são links externos. Adiantado em
+      25/11/2026: os 10 avatares de produção (lidos do backup, `--input`) já estão no bucket e o SQL está
+      em `.local/avatar-migration/updates-2026-11-25.sql` nesta máquina. No dia, repita o comando com
+      um backup novo: só quem trocou de foto desde então é copiado de novo, e cada `UPDATE` continua
+      condicionado ao link antigo.
   - Simulação: `npm run media:migrate-avatars` com `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` de
     produção e as `MEDIA_*` no ambiente do shell. Ela baixa (https, endereços públicos, até 5 MB, 10 s),
     comprime para WebP de até 512 px e 200 KB e mostra quantos seriam copiados e as falhas por motivo
@@ -334,9 +358,14 @@ Localmente o catálogo vem de um arquivo (`CATALOG_SOURCE=local-file`, Estúdio 
   (`npm run catalog:publish-media`, subseção R2 do passo 4), em `CATALOG_MEDIA_PUBLIC_URL` =
   `MEDIA_PUBLIC_URL/catalog`.
 
+Licença das imagens, decidida por Paulo em 25/11/2026: copiamos capas e screenshots para o nosso R2
+(prática de sites como Backloggd e HowLongToBeat), dizemos a origem nos Termos de uso ("Imagens dos
+jogos") e tiramos a imagem se quem tem os direitos pedir. Revisar quando o app passar a ter receita.
+A mídia do CGDB começou a ser publicada no bucket em 25/11/2026 (nada de produção aponta para ela
+ainda); no dia, rode de novo `npm run catalog:publish-media -- --execute` para enviar só o que mudou.
+
 Ainda em aberto: o mecanismo de carga dos dados (o exportador da release, que reescreve as URLs locais
-com o `manifest.json` do publicador; `docs/architecture-options.md`, seção 5) e a política de licença
-das imagens. Veja `docs/catalog-local-mvp.md` e `docs/catalog-synopses.md`. Até a carga existir, a
+com o `manifest.json` do publicador; `docs/architecture-options.md`, seção 5). Veja `docs/catalog-local-mvp.md` e `docs/catalog-synopses.md`. Até a carga existir, a
 produção segue com o catálogo atual.
 
 **Reconciliar os jogos de produção logo antes da troca.** Todo jogo que produção referencia (meses,
