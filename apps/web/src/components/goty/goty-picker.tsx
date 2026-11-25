@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Check, Trash2 } from "lucide-react";
+import { Check } from "lucide-react";
 import {
   GOTY_2026_CURATED_CATALOG,
   type GotyPersonalCategory,
@@ -9,6 +9,7 @@ import {
   type GotySearchGameResult,
 } from "@clube-do-jogo/domain";
 import { useApp } from "@/components/app-provider";
+import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Notice } from "@/components/ui/form";
 import { ListRow, ListSection } from "@/components/ui/list";
@@ -37,12 +38,15 @@ type Results = { key: string; items: GotySearchGameResult[]; error: string | nul
 export function GotyPickerSheet({
   category,
   current,
+  currentCover,
   onClose,
   onPick,
   onClear,
 }: {
   category: GotyPersonalCategory | null;
   current: GotyPersonalPick | null;
+  /** The pick's cover (from the nominees when the pick has none). */
+  currentCover?: string | null;
   onClose: () => void;
   onPick: (game: GotySearchGameResult) => Promise<boolean>;
   onClear: () => Promise<void>;
@@ -99,27 +103,30 @@ export function GotyPickerSheet({
       open={open}
       onOpenChange={(next) => !next && close()}
       title={category ? category.name : "Escolher jogo"}
-      description={category?.description}
     >
       <div className="space-y-4 pb-2 pt-1">
+        {category?.description && <p className="text-subhead text-label-2">{category.description}</p>}
+        {current && (
+          <ListSection title="Sua escolha">
+            <ListRow
+              leading={<Poster thumb src={currentCover ?? current.game_image_url} title={current.game_title} className="my-1.5 w-10" />}
+              title={current.game_title}
+              trailing={
+                <Button size="sm" variant="destructive" onClick={() => void onClear()}>
+                  Remover
+                </Button>
+              }
+            />
+          </ListSection>
+        )}
         <SearchField value={query} onValueChange={setQuery} label={allYears ? "Buscar jogo" : "Buscar jogo de 2026"} placeholder={allYears ? "Buscar jogo" : "Jogos de 2026"} />
         <ListSection>
           <ListRow
             title="Outros anos"
-            subtitle="Para um jogo de 2026 que o catálogo ainda registra em outro ano"
+            subtitle="Para um jogo de 2026 que o catálogo registra em outro ano"
             trailing={<Switch label="Outros anos" checked={allYears} onCheckedChange={setAllYears} />}
           />
         </ListSection>
-        {current && (
-          <ListSection>
-            <ListRow
-              destructive
-              leading={<Trash2 className="size-5" />}
-              title={`Remover ${current.game_title}`}
-              onClick={() => void onClear()}
-            />
-          </ListSection>
-        )}
         {results?.error && <Notice tone="error">{results.error}</Notice>}
         {loading ? (
           <ListSkeleton count={4} />
