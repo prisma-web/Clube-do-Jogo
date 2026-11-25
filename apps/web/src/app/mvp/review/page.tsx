@@ -9,6 +9,8 @@ export default async function LocalReviewPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   if (
+    // `next dev` only (constant: production bundles drop the studio).
+    process.env.NODE_ENV !== "development" ||
     !localCatalogEnabled() ||
     !/^(localhost|127\.0\.0\.1|\[::1\])(?::\d{1,5})?$/.test(
       (await headers()).get("host") || "",

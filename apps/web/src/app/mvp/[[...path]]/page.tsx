@@ -26,7 +26,13 @@ export default async function CatalogStudioPage({
   params: Promise<{ path?: string[] }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  if (!localCatalogEnabled() || !localHost.test((await headers()).get("host") || ""))
+  // `next dev` only, never a local preview build: the constant NODE_ENV test also drops the studio
+  // (and its file-system code) from production bundles.
+  if (
+    process.env.NODE_ENV !== "development" ||
+    !localCatalogEnabled() ||
+    !localHost.test((await headers()).get("host") || "")
+  )
     notFound();
   const { path = ["catalog"] } = await params;
   const [view] = path;
