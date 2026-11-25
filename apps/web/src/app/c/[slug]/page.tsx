@@ -133,7 +133,7 @@ export default function ClubPage() {
         </section>
       )}
 
-      {/* Phone: one column in reading order (encontro, conversa, votação, progresso, mais). Desktop: the
+      {/* Phone: one column in reading order (GOTY while it exists, encontro, conversa, votação, progresso, mais). Desktop: the
           conversation and the class on the wide column, the shorter cards beside them. */}
       <div className="flex flex-col gap-6 min-[900px]:grid min-[900px]:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] min-[900px]:items-start min-[900px]:gap-5">
         <div className="contents min-[900px]:flex min-[900px]:flex-col min-[900px]:gap-5">
@@ -152,6 +152,7 @@ export default function ClubPage() {
           )}
         </div>
         <div className="contents min-[900px]:flex min-[900px]:flex-col min-[900px]:gap-5">
+          <GotyClubCard base={base} />
           <NextMeetingCard
             base={base}
             meetings={meetings}
@@ -165,7 +166,6 @@ export default function ClubPage() {
             month={month}
             className="order-3 min-[900px]:order-none"
           />
-          <GotyClubCard base={base} className="order-3 min-[900px]:order-none" />
           <ListSection title="Mais" className="order-5 min-[900px]:order-none">
             <ListRow
               leading={<History className="size-5" />}
