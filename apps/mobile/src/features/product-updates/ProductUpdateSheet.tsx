@@ -64,7 +64,7 @@ export function ProductUpdateSheet({ update, visible, onClose, onFinish }: {
           />
           {finalStep ? (
             <Button
-              label={`Explorar a ${update.version}`}
+              label="Começar"
               variant="primary"
               onPress={onFinish}
               style={styles.actionButton}
