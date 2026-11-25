@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef } from "react";
-import { ExternalLink, Heart, Trophy } from "lucide-react";
+import { Heart, Trophy } from "lucide-react";
 import type {
   GotyEventConfig,
   GotyEventStatus,
@@ -13,17 +13,19 @@ import { useApp } from "@/components/app-provider";
 import { useClub } from "@/components/club-provider";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useQuietOptimistic } from "@/components/ui/optimistic";
-import { Page, PageHeader } from "@/components/ui/page";
+import { BackLink, Page, PageHeader } from "@/components/ui/page";
 import { QueryState } from "@/components/ui/query-state";
 import { Segmented } from "@/components/ui/segmented";
-import { ListSkeleton } from "@/components/ui/skeleton";
+import { ListSkeleton, Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import { useTabParam } from "@/components/ui/use-tab-param";
 import { useStaleQuery } from "@/hooks/use-stale-query";
+import { useUrlDialog } from "@/hooks/use-url-state";
 import { apiFetch } from "@/lib/api-client";
-import { GotyBolao } from "./goty-bolao";
+import { GotyBolao, GotyGuessSheet } from "./goty-bolao";
+import { GotyHero } from "./goty-hero";
 import { GotyPersonal } from "./goty-personal";
-import { formatGotyDay, useGotyClient, useGotyEdition } from "./use-goty";
+import { GOTY_MAIN_CATEGORY, useGotyClient, useGotyEdition } from "./use-goty";
 
 const TABS = ["bolao", "seu-goty"] as const;
 type Tab = (typeof TABS)[number];
@@ -31,53 +33,42 @@ type Tab = (typeof TABS)[number];
 export type GotyEventPatch = { status?: GotyEventStatus; votingClosesAt?: string | null; personalVotingOpen?: boolean };
 
 /**
- * GOTY of a club (`/c/<slug>/goty`): the Bolão (guesses for the official The Game Awards
- * categories, scored once the winners are registered) and Seu GOTY (each member's own picks and
- * the club's wall). Only members of the club that owns the edition see it (docs/goty.md).
+ * GOTY of a club (`/c/<slug>/goty`), a special event inside the club: the ceremony hero, then the Bolão
+ * (guesses for the official The Game Awards categories, one category at a time, scored once the winners are
+ * registered) and Seu GOTY (each member's own shelf and the club's wall). Only members of the club that owns
+ * the edition see it (docs/goty.md).
  */
 export function GotyScreen() {
   const { club } = useClub();
   const edition = useGotyEdition();
   const base = club ? `/c/${club.slug}` : "/clubes";
   return (
-    <Page width="lg" className="space-y-5">
-      <PageHeader
-        back={base}
-        backLabel={club?.name}
-        title={edition.data?.title || "GOTY"}
-        subtitle={
-          edition.data?.ceremony_at
-            ? `The Game Awards · ${formatGotyDay(edition.data.ceremony_at)}`
-            : "The Game Awards"
-        }
-        trailing={
-          edition.data?.source_url ? (
-            <a
-              href={edition.data.source_url}
-              target="_blank"
-              rel="noreferrer"
-              className="hit inline-flex items-center gap-1 text-subhead font-medium text-accent-text"
-            >
-              Indicados
-              <ExternalLink aria-hidden className="size-3.5" />
-            </a>
-          ) : undefined
-        }
-      />
+    <Page width="lg" className="space-y-4">
       <QueryState
         query={edition}
-        skeleton={<ListSkeleton count={6} />}
+        skeleton={
+          <div className="space-y-4">
+            <BackLink fallbackHref={base} label={club?.name} />
+            <Skeleton className="h-[27rem] rounded-[calc(var(--r-card)+6px)]" />
+          </div>
+        }
         errorTitle="Não foi possível abrir o GOTY"
       >
         {(event) =>
           event ? (
-            <GotyEdition event={event} />
+            <>
+              <BackLink fallbackHref={base} label={club?.name} />
+              <GotyEdition event={event} />
+            </>
           ) : (
-            <EmptyState
-              icon={<Trophy />}
-              title="Este clube não tem GOTY"
-              message="O Bolão e o Seu GOTY 2026 são do clube original do Clube do Jogo."
-            />
+            <>
+              <PageHeader back={base} backLabel={club?.name} title="GOTY" />
+              <EmptyState
+                icon={<Trophy />}
+                title="Este clube não tem GOTY"
+                message="O Bolão e o Seu GOTY 2026 são do clube original do Clube do Jogo."
+              />
+            </>
           )
         }
       </QueryState>
@@ -176,7 +167,7 @@ function GotyEdition({ event }: { event: GotyEventConfig }) {
         () => update((state) => ({ ...state, bolaoSubmissions: replace(state.bolaoSubmissions, previous) })),
         () => goty.setBolaoConfirmation({ userId, isDemo, editionYear, confirm }),
       );
-      if (saved) toast.show({ message: confirm ? "Bolão confirmado" : "Bolão reaberto para ajustes" });
+      if (saved) toast.show({ message: confirm ? "Palpites confirmados" : "Palpites reabertos para ajustes" });
       return saved;
     },
     [editionYear, goty, isDemo, optimistic, query.data, toast, update, userId],
@@ -319,8 +310,18 @@ function GotyEdition({ event }: { event: GotyEventConfig }) {
     }
   }, [isDemo, resolveCovers, toast]);
 
+  const guess = useUrlDialog("palpite");
+  const openCategory = useCallback(
+    (slug: string) => {
+      if (tab !== "bolao") setTab("bolao");
+      guess.show({ item: slug });
+    },
+    [guess, setTab, tab],
+  );
+
   return (
     <div className="space-y-5">
+      <GotyHero event={query.data?.event ?? event} state={query.data} userId={userId} onOpenMain={() => openCategory(GOTY_MAIN_CATEGORY)} />
       <Segmented
         label="Seção do GOTY"
         value={tab}
@@ -332,22 +333,25 @@ function GotyEdition({ event }: { event: GotyEventConfig }) {
         ]}
       />
       <QueryState query={query} skeleton={<ListSkeleton count={6} />} errorTitle="Não foi possível carregar o GOTY">
-        {(state) =>
-          tab === "bolao" ? (
-            <GotyBolao
-              state={state}
-              userId={userId}
-              isAdmin={isAdmin}
-              onSelectVote={selectVote}
-              onSetConfirmation={setConfirmation}
-              onUpdateEvent={updateEvent}
-              onSetWinner={setWinner}
-              onSyncCovers={isDemo ? undefined : syncCovers}
-            />
-          ) : (
-            <GotyPersonal state={state} userId={userId} onSavePick={savePick} onClearPick={clearPick} />
-          )
-        }
+        {(state) => (
+          <>
+            {tab === "bolao" ? (
+              <GotyBolao
+                state={state}
+                userId={userId}
+                isAdmin={isAdmin}
+                onOpenCategory={openCategory}
+                onSetConfirmation={setConfirmation}
+                onUpdateEvent={updateEvent}
+                onSetWinner={setWinner}
+                onSyncCovers={isDemo ? undefined : syncCovers}
+              />
+            ) : (
+              <GotyPersonal state={state} userId={userId} onSavePick={savePick} onClearPick={clearPick} />
+            )}
+            <GotyGuessSheet state={state} userId={userId} onSelectVote={selectVote} />
+          </>
+        )}
       </QueryState>
     </div>
   );

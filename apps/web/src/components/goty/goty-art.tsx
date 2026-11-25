@@ -15,36 +15,45 @@ const kindIcon: Record<GotyNomineeKind, typeof Award> = {
 
 /**
  * A nominee's art: the game cover (3:4) when there is one; otherwise, for people, teams and works
- * without a cover, the kind's icon and the name on the theme's fill, never a broken image.
+ * without a cover, the kind's icon and the name on the theme's fill, never a broken image. `compact`
+ * (line-ups, list thumbnails) keeps only the icon.
  */
 export function NomineeArt({
   title,
   subtitle,
   imageUrl,
   kind = "game",
+  compact,
   className,
 }: {
   title: string;
   subtitle?: string | null;
   imageUrl?: string | null;
   kind?: GotyNomineeKind;
+  compact?: boolean;
   className?: string;
 }) {
-  if (imageUrl?.trim()) return <Poster src={imageUrl} title={title} className={cn("w-full", className)} />;
+  if (imageUrl?.trim())
+    return <Poster thumb={compact} src={imageUrl} title={title} className={cn("w-full", className)} />;
   const Icon = kindIcon[kind] ?? Award;
   return (
     <span
       role="img"
       aria-label={subtitle ? `${title}, ${subtitle}` : title}
       className={cn(
-        "flex aspect-[3/4] w-full flex-col justify-between overflow-hidden rounded-[calc(var(--r-card)-4px)] bg-fill-3 p-3 shadow-[inset_0_0_0_0.5px_var(--separator)]",
+        "flex aspect-[3/4] w-full overflow-hidden bg-fill-3 shadow-[inset_0_0_0_0.5px_var(--separator)]",
+        compact
+          ? "items-center justify-center rounded-[8px]"
+          : "flex-col justify-between rounded-[calc(var(--r-card)-4px)] p-3",
         className,
       )}
     >
-      <Icon aria-hidden className="size-5 text-label-3" />
-      <span aria-hidden className="line-clamp-4 text-subhead font-medium text-label-2 [overflow-wrap:anywhere]">
-        {title}
-      </span>
+      <Icon aria-hidden className={cn("text-label-3", compact ? "size-4" : "size-5")} />
+      {!compact && (
+        <span aria-hidden className="line-clamp-4 text-subhead font-medium text-label-2 [overflow-wrap:anywhere]">
+          {title}
+        </span>
+      )}
     </span>
   );
 }

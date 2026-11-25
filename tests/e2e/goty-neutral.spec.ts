@@ -65,16 +65,23 @@ test("GOTY 2026 is for members of the legacy club: they guess, everyone else is 
   await page.goto("/goty-2026", NAVIGATION);
   await expect(page).toHaveURL(new RegExp(`/c/${slug}/goty$`), NAVIGATION);
   await expect(page.getByRole("heading", { level: 1, name: "GOTY 2026" })).toBeVisible();
-  const main = page.getByRole("region", { name: "Jogo do Ano" });
-  await expect(main.getByRole("radio").first()).toBeVisible();
+  // The hero's line-up opens Jogo do Ano, one category at a time.
+  await page.getByRole("button", { name: /Abrir Jogo do Ano/ }).click();
+  const sheet = page.getByRole("dialog", { name: "Jogo do Ano" });
+  await expect(sheet.getByRole("radio").first()).toBeVisible();
   if (open) {
-    const choice = main.getByRole("radio", { name: /Grand Theft Auto VI/ });
-    await choice.click();
-    await expect(choice).toHaveAttribute("aria-checked", "true");
+    await sheet.getByRole("radio", { name: /Grand Theft Auto VI/ }).click();
     await expect
       .poll(async () => (await admin.from("goty_bolao_votes").select("nominee_id").eq("user_id", insider.id)).data)
       .toEqual([{ nominee_id: "tga2026:game-of-the-year:grand-theft-auto-vi" }]);
+    // A first answer moves on to the next category without a guess.
+    await expect(page.getByRole("dialog", { name: "Melhor Direção de Jogo" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(page.getByRole("region", { name: "Seu progresso no Bolão" })).toContainText("1 de 30");
+    await expect(page.getByRole("button", { name: /^Jogo do Ano.*Grand Theft Auto VI/ })).toBeVisible();
+  } else {
+    await page.keyboard.press("Escape");
   }
 
   const outsiderPage = await signedInPage(browser, outsider);
