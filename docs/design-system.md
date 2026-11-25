@@ -81,6 +81,20 @@ arte, do selo com coroa e do título grande: sem halo colorido em volta do cart�
 tema. A turma aparece em grupos por situação (finalizou · jogando · não começou): uma pilha de até 4 avatares
 sobre um ponto na cor da situação (verde, azul, cinza) e a contagem; o toque leva ao Progresso do clube.
 
+**Evento do clube (GOTY):** uma cerimônia dentro do clube, com o material do herói do ciclo (`.cycle-hero*`,
+com o acabamento de cada tema): a capa do palpite de Jogo do Ano (ou do vencedor) impressa no fundo, o selo com
+coroa ("The Game Awards"), o título grande, a cerimônia e o prazo na pílula de tempo ("Palpites fecham em 16
+dias"). Embaixo, os seis indicados a Jogo do Ano como uma fila de capas reais do catálogo (✓ no palpite, coroa no
+vencedor, os outros apagados depois do resultado) e os rostos de quem palpitou. Palpitar é **uma categoria por
+vez** numa sheet (`?modal=palpite&item=<slug>`; andar entre categorias substitui a entrada, o Voltar fecha):
+indicados em três colunas de capas, para caber inteira num 360×740; responder pela primeira vez passa sozinho à
+próxima categoria sem palpite; "Pular"/"Próxima" e "‹" no pé, com a contagem. A visão geral é uma lista agrupada
+por seção (capa do palpite, ou um quadro tracejado vazio; "Vencedor: …" e Acertou/Errou depois do resultado), com
+o progresso, "Continuar" e "Confirmar" no topo. Seu GOTY é uma estante (Meu GOTY grande, uma vaga por categoria;
+vaga vazia = quadro tracejado com o ícone da categoria) e o mural do clube fica logo abaixo dela, na mesma página.
+Na página do clube, o cartão do evento mostra a mesma fila de capas e vem primeiro no celular enquanto os
+palpites estão abertos.
+
 **Página do jogo, ações:** "Registrar" é a única ação cheia, na mesma linha do ♥ e do "adicionar a lista"
 (redondos; no desktop, duas metades com rótulo embaixo dele). Logo abaixo, um cartão de resumo com ícones
 alinhados: Status (linha de pop-up `GameStatusMenu row`: "Status ··· Pausado ⇅", ou "Definir"), o último
@@ -177,7 +191,7 @@ capa nítida é o botão "Ampliar capa" (abre só ela); a Galeria mostra só cap
 - `useQuietOptimistic()` (`ui/optimistic.ts`): `optimistic(apply, rollback, request)` aplica na hora, desfaz só
   aquela mudança se o servidor recusar e avisa por toast. Para ações rápidas e reversíveis; formulários esperam.
 - `useTabParam(key, values, fallback)`: a aba de um `Segmented` mora na URL (`?list=…`), sem empilhar histórico.
-- Tons de estado (`styles/components.css`): `tone-positive | negative | warning | info | accent` escolhem a
+- Tons de estado (`styles/components.css`): `tone-positive | negative | warning | info | accent | neutral` escolhem a
   cor; `tone-text` dá o texto AA sobre cartão em qualquer tema e `tone-soft` o fundo suave. Sempre com texto.
 
 ### Famílias de componentes
@@ -189,7 +203,7 @@ capa nítida é o botão "Ampliar capa" (abre só ela); a Galeria mostra só cap
 | `components/meetings` | encontros: `useMeetings`, folhas de criar/editar e as peças (`DateTile`, `RsvpButtons`, pílulas de estado). |
 | `components/conversation` | conversa do clube, do ciclo e do encontro: `Conversation`, `MessageBubble`, `Composer`, `useThread`. |
 | `components/notifications` | central de notificações da aba Atividade. |
-| `components/goty` | GOTY de um clube (docs/goty.md): `GotyScreen` (Bolão e Seu GOTY), `GotyClubCard` (cartão da página do clube), `GotyPickerSheet` e `NomineeArt` (capa do indicado ou, sem capa, ícone do tipo e nome sobre o fill). Sem dourado próprio: usa os tokens do tema. |
+| `components/goty` | GOTY de um clube (docs/goty.md): `GotyScreen` (herói, Bolão e Seu GOTY), `GotyHero`, `GotyGuessSheet` (uma categoria por vez), `GotyClubCard` (cartão da página do clube), `GotyPickerSheet` e `NomineeArt` (capa do indicado ou, sem capa, ícone do tipo e nome sobre o fill; `compact` só o ícone). Sem dourado próprio: o selo é o do herói do ciclo, e o resto usa os tokens do tema. |
 
 ### Imagem do clube
 
@@ -252,7 +266,7 @@ capa nítida é o botão "Ampliar capa" (abre só ela); a Galeria mostra só cap
   Perfil não o leem, links para `/jogos/<id>` nunca ganham o prefixo do clube (`AppLink`) e o tema do clube
   ("Usar o tema do clube") só se aplica em rotas `/c/*`: fora delas volta o tema da pessoa.
 - A votação rápida (baralho) só abre na página de votação do clube, nunca por cima da página do clube.
-- **Votar é responder:** "Não · Neutro · Jogaria" (`components/vote-choice-options.ts`). Neutro vale zero e não tem cor própria; ele também é guardado, então o jogo sai do baralho rápido em qualquer aparelho. Só "Não" pede motivo.
+- **Votar é responder:** "Não · Neutro · Jogaria" (`components/vote-choice-options.ts`). Neutro vale zero e não tem cor própria: fala a mesma língua das outras respostas no cinza do sistema (`tone-neutral`; marcado, `tone-soft tone-text`; no baralho, o mesmo botão tingido). Ele também é guardado, então o jogo sai do baralho rápido em qualquer aparelho. Só "Não" pede motivo.
 - **Voltar é exato** (`lib/scroll-restoration.ts`, montado no layout raiz): cada entrada do histórico guarda a
   rolagem da janela (id em `history.state`, posições em sessionStorage); voltar/avançar reaplica a posição
   quando a rota renderizou e a página tem altura, para se a pessoa rolar ou tocar e desiste em 3 s. Para a

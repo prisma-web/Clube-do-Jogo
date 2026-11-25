@@ -36,10 +36,19 @@ mantidas byte a byte):
 
 ## App
 
-- Web: `/c/<slug>/goty` (aba Clube), com Bolão (Palpites, Ranking, Apuração para administradores) e Seu
-  GOTY (Suas escolhas, Mural do clube). Na página do clube, um cartão "GOTY 2026" aparece só no clube que
-  tem edição. O endereço do lançamento, `/goty-2026` (`?tab=seu-goty`), abre o GOTY do clube legado para
-  os membros e leva os demais a `/clubes`.
+- Web: `/c/<slug>/goty` (aba Clube), um evento dentro do clube (docs/design-system.md, "Evento do clube"):
+  o herói da cerimônia com os indicados a Jogo do Ano, depois Bolão e Seu GOTY (`?aba=seu-goty`).
+  - Bolão: progresso ("Continuar", "Confirmar"), as 30 categorias agrupadas por seção, "Quem está
+    palpitando" (vira "Ranking do clube", no topo, depois do resultado) e a Apuração, recolhida, para
+    administradores. Cada categoria abre a sheet de palpite, uma por vez (`?modal=palpite&item=<slug>`);
+    os palpites de alguém abrem em `?modal=palpites&item=<id>`.
+  - Seu GOTY: a estante da pessoa (Meu GOTY e uma vaga por categoria) e, embaixo, o mural do clube (mais
+    escolhidos, escolhas de cada membro; `?modal=goty-jogo` e `?modal=goty-membro`). Uma escolha guardada
+    sem capa mostra a capa do indicado quando é o mesmo jogo.
+  - Na página do clube, o cartão "GOTY 2026" (só no clube que tem edição) mostra a fila de indicados, os
+    palpites dados e o prazo; no celular vem primeiro enquanto os palpites estão abertos.
+  - O endereço do lançamento, `/goty-2026` (`?tab=seu-goty`), abre o GOTY do clube legado para os membros e
+    leva os demais a `/clubes`.
 - O seletor do Seu GOTY e as capas dos indicados vêm do catálogo do clube (o mesmo do Explorar), não mais
   da IGDB direto: `/api/goty/search-games` (lançamentos de 2026; "Outros anos" abre os demais) e
   `/api/goty/resolve-covers` (só título exato). Sem catálogo, o seletor usa a lista curada de 2026.
