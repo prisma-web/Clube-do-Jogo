@@ -285,6 +285,12 @@ Passos:
 **Projeto:**
 - [ ] Root Directory `apps/web`, com a instalação no workspace inteiro (`npm ci` na raiz) para que os
       pacotes `@clube-do-jogo/*` resolvam.
+- [ ] **O merge do PR na `master` é o deploy.** A integração da Vercel com o GitHub publica em
+      produção cada commit da `master` (visto em 25/11/2026: o #28 foi ao ar um minuto depois do merge)
+      e cria um Preview para cada PR. Os workflows do GitHub só verificam (lint, tipos, testes, build,
+      nota de novidade, APK em tags); nenhum toca no Supabase nem no R2. Então: passos 1–3, variáveis e
+      Root Directory **antes**; merge por último; e combine com quem mais faz merge na `master` que
+      ninguém faz merge entre o último sincronismo da branch e o deploy.
 
 **R2 (imagens).** Decisão de 24/11/2026: todas as imagens públicas (capas e galeria do catálogo,
 avatares, fotos de clube) ficam num bucket do Cloudflare R2. Conta, bucket, domínio das imagens, CORS e
