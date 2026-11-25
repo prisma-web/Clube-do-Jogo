@@ -25,10 +25,14 @@ ainda: em 23/11/2026 não havia acesso ao Supabase nem à Vercel. Siga na ordem 
 
 - [ ] Confira no painel (**Database → Backups**) que existe um backup diário recente. Se o plano
       permitir, ligue o PITR.
-- [ ] Faça um dump próprio e guarde-o fora do repositório:
+- [ ] Faça um dump próprio e guarde-o fora do repositório (com permissão 600: tem os dados das
+      pessoas). Não precisa da senha do banco: com `SUPABASE_ACCESS_TOKEN`, o CLI cria um papel de
+      login temporário. Testado em 25/11/2026 (esquema, dados com `auth.users`, papéis; 4 MB):
       `supabase db dump --linked -f prod-schema.sql`,
-      `supabase db dump --linked --data-only -f prod-data.sql`,
-      ou `pg_dump -Fc "$PROD_DB_URL" > prod-<data>.dump`.
+      `supabase db dump --linked --data-only --use-copy -f prod-data.sql`,
+      `supabase db dump --linked --role-only -f prod-roles.sql`.
+      O repositório não fica vinculado ao projeto: use `--workdir` numa pasta que tenha só
+      `supabase/.temp/project-ref`.
 - [ ] Restaure o dump num banco **local isolado** e confira as contagens: `profiles`, `votes` (e quantos
       com `choice = 'neutral'`), `club_comments`, `game_progress`, `games`, `favorite_games`,
       `push_subscriptions`, `goty_bolao_votes`, `goty_bolao_submissions`, `goty_personal_picks`. Um backup
@@ -238,8 +242,9 @@ Passos:
 ## 4. Vercel
 
 **Variáveis de ambiente (Production):**
-- [ ] 🌐 `NEXT_PUBLIC_SITE_URL=https://clube-do-jogo-coral.vercel.app`. É obrigatória: o build
-      recusa origens locais.
+- [ ] 🌐 `NEXT_PUBLIC_SITE_URL=https://clubedojogo.prismasoft.net` (o endereço antigo
+      `https://clube-do-jogo-coral.vercel.app` só se o domínio novo ainda não estiver ligado). É
+      obrigatória: o build recusa origens locais.
 - [ ] `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` e `SUPABASE_SERVICE_ROLE_KEY`
       (só servidor).
 - [ ] Push web: `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`,
@@ -270,7 +275,9 @@ chave de acesso são passos do dono das contas: [r2-e-dominio.md](r2-e-dominio.m
       arquivos e quais origens entram no CSP):
   - `MEDIA_S3_ENDPOINT=https://<id-da-conta>.r2.cloudflarestorage.com` e `MEDIA_S3_REGION=auto`;
   - `MEDIA_S3_ACCESS_KEY_ID` e `MEDIA_S3_SECRET_ACCESS_KEY` (chave com escopo só no bucket; só
-    servidor);
+    servidor). Use um token R2 **só para a Vercel**, criado pelo dono da conta Cloudflare e colado
+    direto na Vercel, separado do token da máquina que publica as imagens: cada um pode ser revogado
+    sem derrubar o outro, e o segredo não passa por chat;
   - `MEDIA_PUBLIC_BUCKET=clubedojogo-public`;
   - `MEDIA_PUBLIC_URL=https://clubedojogo-img.<domínio>` (sem barra no fim);
   - `CATALOG_MEDIA_PUBLIC_URL`: **não defina**. Ela vale `MEDIA_PUBLIC_URL/catalog`, onde o publicador
