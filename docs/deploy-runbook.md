@@ -422,3 +422,9 @@ responder um número (≈ 0,4), não um erro.
 - [ ] Configure o EAS com `EXPO_PUBLIC_SUPABASE_URL` e `EXPO_PUBLIC_SUPABASE_ANON_KEY` de produção e
       o deep link do domínio. Veja `docs/mobile-release.md`.
 - [ ] 🌐 Associated domains / App Links para o domínio definitivo, quando ele existir.
+- [ ] Novidades da V2.0: as notas `updates/notes/clubes-para-cada-grupo`, `diario-na-sua-conta`,
+      `explorar-catalogo-proprio` e `perfil-para-mostrar` só aparecem no site e no app quando sai um
+      release. Depois do merge, publique a tag `vX.Y.Z` seguinte a `v1.2.0` (por exemplo `v2.0.0`):
+      `.github/workflows/android-release.yml` gera o APK e anexa `product-update.json` ao release, e o
+      site passa a mostrar as Novidades por `/api/product-update` (cache de uma hora na CDN). Sem release,
+      o site não mostra o diálogo nem a linha "Novidades" em Conta. Veja `docs/mobile-release.md`.
