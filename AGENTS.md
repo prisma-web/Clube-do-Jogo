@@ -14,6 +14,9 @@ The Supabase project is a live, non-greenfield production database. Existing pro
 - Never run `supabase db reset`, destructive SQL, or broad data cleanup against the linked/live project.
 - Back up or otherwise establish a recoverable path before any migration with meaningful data risk.
 - After applying migrations, verify migration history, critical tables/data counts, and the affected application flows.
+- CI applies migrations, not people. On merge to `master`, `.github/workflows/db-migrations.yml` applies each file in `supabase/migrations/` that `supabase_migrations.schema_migrations` does not record, one transaction per file, and records it in that transaction. It never applies `schema.sql` or the root `migration_*.sql`.
+- The Vercel deploy of the same merge runs at the same time as the migration, in no fixed order. Every migration must work with the code that is live before the merge, and the merged code must work before the migration lands.
+- `scripts/migrations-gate.mjs` refuses to apply when production records no history, when a pending file is older than the newest recorded version, or when a pending file is destructive (DROP, TRUNCATE, DELETE, UPDATE without WHERE, ALTER COLUMN TYPE, RENAME, DROP CONSTRAINT not re-added). For a destructive change that is intended and backed up, add a line `-- ci: destructive-approved <reason>` to the file. A refused run applies nothing and prints what to do, including the baseline SQL that records the versions already live.
 
 ## Release notes
 
@@ -59,4 +62,5 @@ From the root `package.json`:
 ### SQL
 
 - `schema.sql` is the base and the root `migration_*.sql` files are older migrations. The order in `README.md` is incomplete; the full order is `SQL_STEPS` in `scripts/sql-steps.sh`, shared by the type generator and the local Supabase fixture (`scripts/local-supabase.sh`).
-- Every SQL file added since September 2026 is in `supabase/migrations/` as `YYYYMMDDHHMMSS_description.sql`. Put new migrations there with a later timestamp, add the file to the end of `SQL_STEPS` in `scripts/sql-steps.sh`, and regenerate `database.types.ts`. Follow "Production data safety" above when applying it.
+- Every SQL file added since September 2026 is in `supabase/migrations/` as `YYYYMMDDHHMMSS_description.sql`. Put new migrations there with a timestamp later than every existing one, add the file to the end of `SQL_STEPS` in `scripts/sql-steps.sh`, and regenerate `database.types.ts`. Editing a merged migration does not change production: CI applies each version once.
+- CI applies them on merge (see "Production data safety"). Before that, the PR's `Database migrations` check scans the new files and applies them to a throwaway Postgres (`npm run test:migrations` and `npm run test:migrations:e2e` locally). `scripts/apply-migrations.sh plan|apply` is the script CI runs; `SUPABASE_DB_URL` must point at the database.
