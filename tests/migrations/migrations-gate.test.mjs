@@ -305,6 +305,16 @@ test('the third review bypasses are refused without the marker', () => {
   for (const [rule, statements] of Object.entries(cases)) {
     for (const sql of statements) assert.ok(rules(sql).includes(rule), `${rule} should fire on ${sql} (got ${rules(sql)})`);
   }
+  for (const sql of [
+    "SELECT $é$ ' $é$; DROP TABLE public.t; SELECT $é$ ' $é$;",
+    'SELECT $é$ /* $é$; DROP TABLE public.t; SELECT $é$ */ $é$;',
+    'CREATE FUNCTION public.f_c5b() RETURNS int LANGUAGE sql BEGIN ATOMIC\n  SELECT 1 AS case;\nEND;\nDROP TABLE public.t;\nSELECT 1 AS end;',
+  ]) assert.ok(rules(sql).includes('drop-object'), `drop-object should fire on ${sql} (got ${rules(sql)})`);
+  assert.ok(rules("SELECT $é$ ' $é$;\n\\! touch /tmp/pwned\nSELECT $é$ ' $é$;").includes('psql-meta-command'));
+  assert.ok(rules('CREATE FUNCTION f() RETURNS int LANGUAGE sql BEGIN ATOMIC SELECT 1 AS case; END; COMMIT; SELECT 1 AS end;').includes('transaction-control'));
+  assert.deepEqual(rules("SELECT $ação$ d'água $ação$;"), []);
+  assert.deepEqual(rules('CREATE FUNCTION f() RETURNS int LANGUAGE sql BEGIN ATOMIC SELECT 1 AS case; END;'), []);
+  assert.deepEqual(rules('CREATE FUNCTION f() RETURNS void LANGUAGE sql BEGIN ATOMIC END;'), []);
   const quotedReAdd = 'ALTER TABLE public.votes DROP CONSTRAINT "k"; ALTER TABLE public.votes ADD CONSTRAINT k CHECK (true);';
   assert.deepEqual(rules(quotedReAdd), []);
   assert.deepEqual(rules('SELECT 1; /* never closed'), ['unparsed']);

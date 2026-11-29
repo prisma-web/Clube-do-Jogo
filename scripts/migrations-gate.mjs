@@ -7,7 +7,7 @@ export const MIGRATIONS_DIR = 'supabase/migrations';
 export const APPROVAL_MARKER = /^[ \t]*--[ \t]*ci:[ \t]*destructive-approved[ \t]+(\S.*?)[ \t]*$/m;
 const BLOCK_START = '\u0001';
 const BLOCK_END = '\u0002';
-const DOLLAR_TAG = /\$(?:[A-Za-z_][A-Za-z0-9_]*)?\$/y;
+const DOLLAR_TAG = /\$(?:[A-Za-z_\u0080-\uFFFF][A-Za-z0-9_\u0080-\uFFFF]*)?\$/y;
 const QUOTE_CONTINUATION = /(?:[ \t\r\f\v]|--[^\n]*)*\n(?:\s|--[^\n]*)*'/y;
 const UESCAPE = /UESCAPE(?![\p{L}\p{N}_$])/iuy;
 const E_ESCAPE = /''|\\(?:([0-7]{1,3})|x([0-9A-Fa-f]{1,2})|u([0-9A-Fa-f]{4})|U([0-9A-Fa-f]{8})|([\s\S]))/g;
@@ -25,7 +25,7 @@ const ROUTINE_HEAD = new RegExp(String.raw`\bCREATE\s+(?:OR\s+REPLACE\s+)?(?:FUN
 const ROUTINE_CREATE = sqlPattern(String.raw`^CREATE\s+(?:OR\s+REPLACE\s+)?(?:FUNCTION|PROCEDURE)\s+(${QUALIFIED})\s*\(`);
 const ATOMIC_BODY = word(String.raw`BEGIN\s+ATOMIC`);
 const RETURN_BODY = word('RETURN');
-const CASE_OR_END = word('CASE|END', 'g');
+const ATOMIC_END = sqlPattern(String.raw`(?:^|;)\s*(END)(?![\p{L}\p{N}_$])`, 'd');
 const CALL = sqlPattern(String.raw`(?<![\p{L}\p{N}_$])(${NAME})\s*\(`, 'g');
 const ROUTINE_DDL = /^(?:CREATE\s+(?:OR\s+REPLACE\s+)?(?:FUNCTION|PROCEDURE|(?:CONSTRAINT\s+)?TRIGGER|POLICY)|ALTER\s+(?:FUNCTION|PROCEDURE|ROUTINE|POLICY)|DROP|GRANT|REVOKE|COMMENT)\b/;
 const UPDATE_HEAD = sqlPattern(String.raw`\bUPDATE\s+${TABLE}(?:\s+(?:AS\s+)?${NAME})?\s+SET\b`);
@@ -344,12 +344,7 @@ function normalize(sql, ctx, psqlInput) {
 }
 
 function atomicBodyEnd(body) {
-  let depth = 1;
-  for (const match of body.matchAll(CASE_OR_END)) {
-    depth += match[0] === 'CASE' ? 1 : -1;
-    if (depth === 0) return match.index;
-  }
-  return -1;
+  return body.match(ATOMIC_END)?.indices[1][0] ?? -1;
 }
 
 function standardBody(clean, pieces, at, ctx) {
