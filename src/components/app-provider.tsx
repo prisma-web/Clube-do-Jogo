@@ -121,7 +121,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [selectedMonth, setSelectedMonthState] = useState(monthKey());
   const [availableMonths, setAvailableMonths] = useState<string[]>(isDemo ? demoMonths : [monthKey()]);
   const [role, setRole] = useState<AppRole>(isDemo ? 'admin' : 'member');
-  const [cycles, setCycles] = useState<ClubCycle[]>(isDemo ? demoMonths.map((month, index) => ({ month, game_id: 'hades', status: index === 0 ? 'active' : 'closed', game: demoGames[0] })) : []);
+  const [cycles, setCycles] = useState<ClubCycle[]>(() => isDemo ? dataClient.demo.readCycles() : []);
   const [clubRevision, setClubRevision] = useState(0);
   const [theme, setThemeState] = useState<ThemeId>(DEFAULT_THEME);
   const [rewardGrants, setRewardGrants] = useState<RewardGrant[]>([]);

@@ -50,8 +50,8 @@ export function ProgressList({ game, snapshotMonth }: { game: Game; snapshotMont
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [pendingStatus, setPendingStatus] = useState<ProgressStatus | null>(null);
   const query = useStaleQuery<GameProgress[]>(`progress:${game.id}:${snapshotMonth || 'latest'}`, async () => {
-    if (isDemo) return demoProgress.map(item => ({ ...item, game_id: game.id }));
-    return dataClient.readProgress({ userId: user?.id || '', isDemo: false, gameId: game.id, month: snapshotMonth, historical: Boolean(snapshotMonth) });
+    if (isDemo && !snapshotMonth) return demoProgress.map(item => ({ ...item, game_id: game.id }));
+    return dataClient.readProgress({ userId: user?.id || '', isDemo, gameId: game.id, month: snapshotMonth, historical: Boolean(snapshotMonth) });
   });
   const progress = query.data || [];
   const [progressParent] = useAutoAnimate<HTMLDivElement>({ duration: 160, easing: 'cubic-bezier(.22, 1, .36, 1)' });
