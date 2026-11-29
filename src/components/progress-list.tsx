@@ -45,14 +45,19 @@ function detailsAverage(details: RatingDetails) {
   return values.reduce((total, value) => total + value, 0) / values.length;
 }
 
+export function useGameProgress(game: Game, snapshotMonth?: string) {
+  const { user, isDemo, dataClient } = useApp();
+  return useStaleQuery<GameProgress[]>(`progress:${game.id}:${snapshotMonth || 'latest'}`, async () => {
+    if (isDemo) return demoProgress.map(item => ({ ...item, game_id: game.id }));
+    return dataClient.readProgress({ userId: user?.id || '', isDemo: false, gameId: game.id, month: snapshotMonth, historical: Boolean(snapshotMonth) });
+  });
+}
+
 export function ProgressList({ game, snapshotMonth }: { game: Game; snapshotMonth?: string }) {
   const { user, isDemo, dataClient, runOptimistic, notify } = useApp();
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [pendingStatus, setPendingStatus] = useState<ProgressStatus | null>(null);
-  const query = useStaleQuery<GameProgress[]>(`progress:${game.id}:${snapshotMonth || 'latest'}`, async () => {
-    if (isDemo) return demoProgress.map(item => ({ ...item, game_id: game.id }));
-    return dataClient.readProgress({ userId: user?.id || '', isDemo: false, gameId: game.id, month: snapshotMonth, historical: Boolean(snapshotMonth) });
-  });
+  const query = useGameProgress(game, snapshotMonth);
   const progress = query.data || [];
   const [progressParent] = useAutoAnimate<HTMLDivElement>({ duration: 160, easing: 'cubic-bezier(.22, 1, .36, 1)' });
   const mine = progress.find(item => item.user_id === user!.id);
