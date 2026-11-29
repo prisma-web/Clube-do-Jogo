@@ -363,3 +363,23 @@ test('searchGames surfaces API errors as DataError', async () => {
     (error: unknown) => error instanceof DataError,
   );
 });
+
+test('demo closed months read their own game, progress and closing summary', async () => {
+  const client = createDataClient();
+  const { cycles, activeMonth } = await client.readCycles(true);
+  const closedMonth = shiftMonth(activeMonth, -1);
+  const closed = cycles.find(cycle => cycle.month === closedMonth);
+  assert.equal(closed?.status, 'closed');
+  assert.equal(closed?.game?.id, 'outer-wilds');
+
+  const historical = await client.readProgress({ userId, isDemo: true, gameId: 'outer-wilds', month: closedMonth, historical: true });
+  assert.equal(historical.filter(row => row.status === 'finished').length, 4);
+
+  const closing = await client.readMonthClosing({ userId, isDemo: true, month: closedMonth });
+  assert.equal(closing?.game.title, 'Outer Wilds');
+  assert.equal(closing?.selectedBy?.id, 'luiza');
+  assert.equal(closing?.next?.game.id, 'hades');
+  assert.equal(closing?.finishers.length, 4);
+  assert.ok(closing?.highlight);
+  assert.equal(await client.readMonthClosing({ userId, isDemo: true, month: activeMonth }), null);
+});

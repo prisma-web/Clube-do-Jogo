@@ -4,7 +4,7 @@ import type {
 } from '@supabase/supabase-js';
 import type { DataSupabaseClient } from './supabase';
 import type { ClubComment, CommentReaction, Profile } from '@clube-do-jogo/domain';
-import { demoComments, demoProfiles } from '@clube-do-jogo/domain/demo';
+import { demoCommentsFor, demoProfiles } from '@clube-do-jogo/domain/demo';
 import type { DataScope } from './client';
 import { DataError, withDataErrors } from './errors';
 
@@ -312,10 +312,7 @@ class DemoCommentsStore {
   private readonly overrides = new Map<string, ClubComment[]>();
 
   private initial(input: CommentsQuery) {
-    const seed = demoComments
-      .filter(comment => comment.game_id === input.gameId)
-      .map(comment => ({ ...cloneComment(comment), club_month: input.clubMonth }));
-    return seed;
+    return demoCommentsFor(input.gameId, input.clubMonth).map(cloneComment);
   }
 
   private current(input: CommentsQuery) {
