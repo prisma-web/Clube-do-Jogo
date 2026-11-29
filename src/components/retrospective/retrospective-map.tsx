@@ -1,7 +1,8 @@
 'use client';
 
 import { useMemo } from 'react';
-import { CheckCircle2, Flag, Sparkles, Star } from 'lucide-react';
+import { motion } from 'motion/react';
+import { CheckCircle2, Flag, Sparkles, Star, Users } from 'lucide-react';
 import {
   computeRetrospectiveMapPoints,
   gameCoverUrl,
@@ -14,7 +15,8 @@ import {
 } from '@clube-do-jogo/domain';
 import { Avatar } from '@/components/ui/avatar';
 import { cn } from '@/lib/utils';
-import { CoverImage, formatRating, originLabel, ProgressRing, stageTone, type StageTone } from './retrospective-shared';
+import { revealTransition, useRetrospectiveReducedMotion } from './retrospective-motion';
+import { comparisonMember, CoverImage, formatRating, originLabel, ProgressRing, stageTone, type ResolvedComparison, type StageTone } from './retrospective-shared';
 
 interface MapNode {
   stage: RetrospectiveStage;
@@ -22,6 +24,7 @@ interface MapNode {
   tone: StageTone;
   rating: number | null;
   compareRating: number | null;
+  clubRating: number | null;
   meta: string;
 }
 
@@ -29,10 +32,16 @@ interface RetrospectiveMapProps {
   stages: RetrospectiveStage[];
   scope: RetrospectiveScope;
   personal: RetrospectivePersonalSummary | null;
-  compare: RetrospectivePersonalSummary | null;
+  comparison: ResolvedComparison;
   selectedMonth: string | null;
   scale: RatingScale;
   onSelect: (month: string) => void;
+}
+
+interface MedallionContext {
+  scope: RetrospectiveScope;
+  comparison: ResolvedComparison;
+  scale: RatingScale;
 }
 
 const ROW_HEIGHT = 208;
@@ -40,9 +49,11 @@ const DESKTOP_SIZE = 84;
 const MOBILE_SIZE = 60;
 const CURVE_REACH = 16;
 
-function buildNodes(stages: RetrospectiveStage[], scope: RetrospectiveScope, personal: RetrospectivePersonalSummary | null, compare: RetrospectivePersonalSummary | null, scale: RatingScale): MapNode[] {
+function buildNodes(stages: RetrospectiveStage[], scope: RetrospectiveScope, personal: RetrospectivePersonalSummary | null, comparison: ResolvedComparison, scale: RatingScale): MapNode[] {
+  const compare = comparisonMember(comparison);
   return stages.map(stage => {
     const compareRating = compare?.stages.find(item => item.month === stage.month)?.rating ?? null;
+    const clubRating = comparison.kind === 'club' ? stage.averageRating : null;
     if (scope === 'personal' && personal) {
       const mine = personal.stages.find(item => item.month === stage.month);
       const status = mine?.status ?? 'not_started';
@@ -53,6 +64,7 @@ function buildNodes(stages: RetrospectiveStage[], scope: RetrospectiveScope, per
         tone,
         rating: mine?.rating ?? null,
         compareRating,
+        clubRating,
         meta: status === 'not_started' ? 'Pulou este ciclo' : progressStatusLabels[status],
       };
     }
@@ -63,6 +75,7 @@ function buildNodes(stages: RetrospectiveStage[], scope: RetrospectiveScope, per
       tone: stage.finishersCount > 0 ? 'finished' : 'skipped',
       rating: stage.averageRating,
       compareRating: null,
+      clubRating: null,
       meta: stage.averageRating === null ? `${percent}% zeraram` : `${percent}% zeraram · ${formatRating(stage.averageRating, scale)}`,
     };
   });
@@ -78,8 +91,10 @@ function trailPath(points: RetrospectiveMapPoint[]): string {
   }, `M ${points[0].x} ${points[0].y}`);
 }
 
-function MedallionVisual({ node, size, selected, scope, compare, scale }: { node: MapNode; size: number; selected: boolean; scope: RetrospectiveScope; compare: RetrospectivePersonalSummary | null; scale: RatingScale }) {
+function MedallionVisual({ node, size, selected, context }: { node: MapNode; size: number; selected: boolean; context: MedallionContext }) {
   const { stage } = node;
+  const { scope, comparison, scale } = context;
+  const compare = comparisonMember(comparison);
   const inset = Math.round(size * 0.09);
   return (
     <span className="relative block shrink-0" style={{ width: size, height: size }}>
@@ -105,6 +120,11 @@ function MedallionVisual({ node, size, selected, scope, compare, scale }: { node
           <span className="text-[9px] font-black tabular-nums text-sky-200">{node.compareRating === null ? '–' : formatRating(node.compareRating, scale)}</span>
         </span>
       )}
+      {scope === 'personal' && comparison.kind === 'club' && (
+        <span title={`Média do clube: ${node.clubRating === null ? 'sem nota' : formatRating(node.clubRating, scale)}`} className="absolute -left-3 -top-1 inline-flex items-center gap-0.5 whitespace-nowrap rounded-full border border-violet-400/40 bg-zinc-950 px-1.5 py-0.5 text-[9px] font-black tabular-nums text-violet-200 shadow">
+          <Users className="size-2.5" />Clube {node.clubRating === null ? '–' : formatRating(node.clubRating, scale)}
+        </span>
+      )}
     </span>
   );
 }
@@ -117,7 +137,7 @@ function OriginPill({ stage }: { stage: RetrospectiveStage }) {
   );
 }
 
-function DesktopMap({ nodes, points, scope, compare, selectedMonth, scale, onSelect }: { nodes: MapNode[]; points: RetrospectiveMapPoint[]; scope: RetrospectiveScope; compare: RetrospectivePersonalSummary | null; selectedMonth: string | null; scale: RatingScale; onSelect: (month: string) => void }) {
+function DesktopMap({ nodes, points, context, selectedMonth, reduced, onSelect }: { nodes: MapNode[]; points: RetrospectiveMapPoint[]; context: MedallionContext; selectedMonth: string | null; reduced: boolean; onSelect: (month: string) => void }) {
   const rows = new Set(points.map(point => point.y)).size;
   const first = points[0];
   return (
@@ -145,10 +165,12 @@ function DesktopMap({ nodes, points, scope, compare, selectedMonth, scale, onSel
             className="group absolute flex w-32 -translate-x-1/2 flex-col items-center rounded-2xl text-center outline-none focus-visible:ring-2 focus-visible:ring-violet-400"
             style={{ left: `${point.x}%`, top: `calc(${point.y}% - ${DESKTOP_SIZE / 2}px)` }}
           >
-            <span className="transition duration-200 group-hover:scale-105"><MedallionVisual node={node} size={DESKTOP_SIZE} selected={selected} scope={scope} compare={compare} scale={scale} /></span>
-            <span className="mt-3 text-[10px] font-black uppercase tracking-wider text-zinc-500">{node.stage.shortMonth}{node.stage.status === 'active' && <span className="text-violet-300"> · agora</span>}</span>
-            <span className={cn('mt-0.5 w-full truncate text-xs font-extrabold', selected ? 'text-violet-200' : 'text-zinc-200')}>{node.stage.game.title}</span>
-            <span className="mt-0.5 w-full truncate text-[10px] font-bold text-zinc-500">{node.meta}</span>
+            <motion.span className="flex w-full flex-col items-center" initial={reduced ? false : { opacity: 0, scale: 0.7, y: 10 }} animate={{ opacity: 1, scale: 1, y: 0 }} transition={revealTransition(reduced, index, 0.05)}>
+              <span className="transition duration-200 group-hover:scale-105"><MedallionVisual node={node} size={DESKTOP_SIZE} selected={selected} context={context} /></span>
+              <span className="mt-3 text-[10px] font-black uppercase tracking-wider text-zinc-500">{node.stage.shortMonth}{node.stage.status === 'active' && <span className="text-violet-300"> · agora</span>}</span>
+              <span className={cn('mt-0.5 w-full truncate text-xs font-extrabold', selected ? 'text-violet-200' : 'text-zinc-200')}>{node.stage.game.title}</span>
+              <span className="mt-0.5 w-full truncate text-[10px] font-bold text-zinc-500">{node.meta}</span>
+            </motion.span>
           </button>
         );
       })}
@@ -156,7 +178,7 @@ function DesktopMap({ nodes, points, scope, compare, selectedMonth, scale, onSel
   );
 }
 
-function MobileTrail({ nodes, scope, compare, selectedMonth, scale, onSelect }: { nodes: MapNode[]; scope: RetrospectiveScope; compare: RetrospectivePersonalSummary | null; selectedMonth: string | null; scale: RatingScale; onSelect: (month: string) => void }) {
+function MobileTrail({ nodes, context, selectedMonth, reduced, onSelect }: { nodes: MapNode[]; context: MedallionContext; selectedMonth: string | null; reduced: boolean; onSelect: (month: string) => void }) {
   return (
     <div className="sm:hidden">
       <div className="flex flex-col items-start pl-1">
@@ -167,7 +189,7 @@ function MobileTrail({ nodes, scope, compare, selectedMonth, scale, onSelect }: 
         {nodes.map((node, index) => {
           const selected = node.stage.month === selectedMonth;
           return (
-            <li key={node.stage.month} className="relative">
+            <motion.li key={node.stage.month} className="relative" initial={reduced ? false : { opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={revealTransition(reduced, index)}>
               {index < nodes.length - 1 && <span aria-hidden="true" className="absolute bottom-[-12px] left-[33px] top-[64px] border-l-2 border-dotted border-zinc-700" />}
               <button
                 type="button"
@@ -175,7 +197,7 @@ function MobileTrail({ nodes, scope, compare, selectedMonth, scale, onSelect }: 
                 aria-pressed={selected}
                 className={cn('flex min-h-[72px] w-full min-w-0 items-center gap-3.5 rounded-2xl border p-1.5 pr-3 text-left outline-none transition focus-visible:ring-2 focus-visible:ring-violet-400', selected ? 'border-violet-400/30 bg-violet-500/10' : 'border-transparent hover:bg-white/[0.03]')}
               >
-                <span className="p-0.5"><MedallionVisual node={node} size={MOBILE_SIZE} selected={selected} scope={scope} compare={compare} scale={scale} /></span>
+                <span className="p-0.5"><MedallionVisual node={node} size={MOBILE_SIZE} selected={selected} context={context} /></span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-[10px] font-black uppercase tracking-wider text-zinc-500">{node.stage.label}{node.stage.status === 'active' && <span className="text-violet-300"> · agora</span>}</span>
                   <span className="mt-0.5 block truncate text-sm font-extrabold text-zinc-100">{node.stage.game.title}</span>
@@ -185,7 +207,7 @@ function MobileTrail({ nodes, scope, compare, selectedMonth, scale, onSelect }: 
                   </span>
                 </span>
               </button>
-            </li>
+            </motion.li>
           );
         })}
       </ol>
@@ -193,14 +215,16 @@ function MobileTrail({ nodes, scope, compare, selectedMonth, scale, onSelect }: 
   );
 }
 
-export function RetrospectiveMap({ stages, scope, personal, compare, selectedMonth, scale, onSelect }: RetrospectiveMapProps) {
-  const nodes = useMemo(() => buildNodes(stages, scope, personal, compare, scale), [compare, personal, scale, scope, stages]);
+export function RetrospectiveMap({ stages, scope, personal, comparison, selectedMonth, scale, onSelect }: RetrospectiveMapProps) {
+  const reduced = useRetrospectiveReducedMotion();
+  const nodes = useMemo(() => buildNodes(stages, scope, personal, comparison, scale), [comparison, personal, scale, scope, stages]);
   const points = useMemo(() => computeRetrospectiveMapPoints(stages.length), [stages.length]);
+  const context = useMemo<MedallionContext>(() => ({ scope, comparison, scale }), [comparison, scale, scope]);
   if (!nodes.length) return null;
   return (
     <div className="relative">
-      <DesktopMap nodes={nodes} points={points} scope={scope} compare={compare} selectedMonth={selectedMonth} scale={scale} onSelect={onSelect} />
-      <MobileTrail nodes={nodes} scope={scope} compare={compare} selectedMonth={selectedMonth} scale={scale} onSelect={onSelect} />
+      <DesktopMap nodes={nodes} points={points} context={context} selectedMonth={selectedMonth} reduced={reduced} onSelect={onSelect} />
+      <MobileTrail nodes={nodes} context={context} selectedMonth={selectedMonth} reduced={reduced} onSelect={onSelect} />
     </div>
   );
 }

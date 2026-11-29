@@ -155,6 +155,7 @@ test('a conferência no servidor também vale para o cookie da sessão', async (
 
 const NOT_MEMBER_ROUTES = new Set([
   'src/app/api/push/worker/route.ts',
+  'src/app/api/retrospective/[year]/route.ts',
 ]);
 
 async function routesActingWithServiceRole() {

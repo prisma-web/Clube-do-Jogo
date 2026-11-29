@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowLeft,
   Award,
@@ -17,11 +18,9 @@ import {
   Route,
   Sparkles,
   Star,
-  Swords,
   Trophy,
   Users,
   Vote,
-  X,
 } from 'lucide-react';
 import {
   gameCoverUrl,
@@ -33,7 +32,6 @@ import {
   voteReasonLabel,
   type RatingDetails,
   type RatingScale,
-  type RetrospectiveAffinity,
   type RetrospectiveHighlight,
   type RetrospectivePersonalSummary,
   type RetrospectiveScope,
@@ -43,18 +41,22 @@ import {
 } from '@clube-do-jogo/domain';
 import { Avatar } from '@/components/ui/avatar';
 import { cn } from '@/lib/utils';
-import { CoverImage, formatCount, formatRating, memberName, MemberPicker, pairAffinity, SectionTitle } from './retrospective-shared';
+import { CompareSection } from './retrospective-compare';
+import { EASE_OUT, useRetrospectiveReducedMotion } from './retrospective-motion';
+import { AnimatedBar, comparisonMember, CoverImage, formatCount, formatRating, memberName, MemberPicker, SectionTitle, type ResolvedComparison } from './retrospective-shared';
 
 interface RetrospectiveDetailPanelProps {
   data: RetrospectiveYearData;
   stage: RetrospectiveStage | null;
   scope: RetrospectiveScope;
   personal: RetrospectivePersonalSummary | null;
-  compare: RetrospectivePersonalSummary | null;
+  comparison: ResolvedComparison;
   scale: RatingScale;
+  signedIn: boolean;
   onSelectStage: (month: string | null) => void;
   onSelectMember: (id: string) => void;
-  onSelectCompare: (id: string | null) => void;
+  onOpenMember: (id: string) => void;
+  onSelectCompare: (param: string | null) => void;
 }
 
 const voteChoiceOrder: Record<RetrospectiveStage['voteEra'], VoteChoice[]> = {
@@ -142,14 +144,14 @@ function CriteriaLeadersSection({ data, scale, onSelectStage }: { data: Retrospe
     <Card>
       <SectionTitle icon={Award}>Campeões por critério</SectionTitle>
       <ul className="space-y-2">
-        {data.criteriaLeaders.map(leader => (
+        {data.criteriaLeaders.map((leader, index) => (
           <li key={leader.criterion}>
             <button type="button" onClick={() => onSelectStage(leader.month)} className="w-full rounded-xl px-1 py-1.5 text-left outline-none transition hover:bg-white/[0.03] focus-visible:ring-2 focus-visible:ring-violet-400">
               <span className="flex items-baseline justify-between gap-3 text-xs">
                 <span className="min-w-0 truncate"><strong className="font-black text-zinc-200">{ratingCriterionLabels[leader.criterion]}</strong><span className="text-zinc-500"> · {leader.gameTitle}</span></span>
                 <strong className="shrink-0 tabular-nums text-violet-200">{formatRating(leader.average, scale)}</strong>
               </span>
-              <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-zinc-800"><span className="block h-full rounded-full bg-violet-400" style={{ width: `${Math.min(100, leader.average * 10)}%` }} /></span>
+              <AnimatedBar percent={leader.average * 10} className="bg-violet-400" index={index} />
             </button>
           </li>
         ))}
@@ -176,49 +178,12 @@ function ClubOverview({ data, scale, onSelectStage }: { data: RetrospectiveYearD
   );
 }
 
-function AffinityCard({ title, icon: Icon, affinity, active, onSelect }: { title: string; icon: React.ComponentType<{ className?: string }>; affinity: RetrospectiveAffinity; active: boolean; onSelect: (id: string) => void }) {
-  return (
-    <button type="button" onClick={() => onSelect(affinity.profile.id)} className={cn('flex min-w-0 items-center gap-3 rounded-2xl border p-3 text-left outline-none transition focus-visible:ring-2 focus-visible:ring-violet-400', active ? 'border-sky-400/35 bg-sky-400/10' : 'border-white/6 bg-black/20 hover:border-white/15')}>
-      <Avatar src={affinity.profile.avatar_url} crop={affinity.profile.avatar_crop} name={affinity.profile.name} className="size-10" />
-      <span className="min-w-0 flex-1">
-        <span className="flex items-center gap-1 text-[9px] font-black uppercase tracking-wider text-zinc-500"><Icon className="size-3" />{title}</span>
-        <span className="block truncate text-sm font-extrabold text-zinc-100">{memberName(affinity.profile)}</span>
-        <span className="block text-[11px] font-bold text-zinc-500">{affinity.affinityPercent}% · {affinity.commonGames} em comum</span>
-      </span>
-    </button>
-  );
+function VisitorPrivacyNote() {
+  return <p className="flex items-center gap-2 px-1 text-[11px] font-bold text-zinc-500"><Lock className="size-3.5 shrink-0" />Anotações do diário e recompensas ficam privadas para cada membro.</p>;
 }
 
-function CompareSection({ data, personal, compare, onSelectCompare }: { data: RetrospectiveYearData; personal: RetrospectivePersonalSummary; compare: RetrospectivePersonalSummary | null; onSelectCompare: (id: string | null) => void }) {
-  const others = data.members.filter(member => member.id !== personal.profile.id);
-  const affinity = compare ? pairAffinity(personal, compare) : null;
-  return (
-    <Card>
-      <SectionTitle icon={Users}>Comparar com</SectionTitle>
-      <div className="flex flex-wrap items-center gap-2">
-        <MemberPicker members={others} selectedId={compare?.profile.id ?? null} onSelect={id => onSelectCompare(id === compare?.profile.id ? null : id)} label="Comparar com" />
-        {compare && <button type="button" onClick={() => onSelectCompare(null)} className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-xs font-bold text-zinc-500 hover:text-zinc-200"><X className="size-3.5" />Limpar</button>}
-      </div>
-      {compare && (
-        <div className="mt-3 rounded-2xl border border-sky-400/25 bg-sky-400/10 p-3.5">
-          {affinity ? (
-            <p className="text-sm font-bold text-zinc-200"><strong className="text-2xl font-black tabular-nums text-sky-200">{affinity.affinityPercent}%</strong> de afinidade com {memberName(compare.profile)} · {affinity.commonGames} jogos avaliados em comum</p>
-          ) : (
-            <p className="text-sm font-bold text-zinc-400">Ainda faltam notas em comum com {memberName(compare.profile)} para calcular a afinidade.</p>
-          )}
-        </div>
-      )}
-      {(personal.tasteTwin || personal.tasteNemesis) && (
-        <div className="mt-3 grid gap-2.5 sm:grid-cols-2 xl:grid-cols-1">
-          {personal.tasteTwin && <AffinityCard title="Alma gêmea" icon={Heart} affinity={personal.tasteTwin} active={compare?.profile.id === personal.tasteTwin.profile.id} onSelect={onSelectCompare} />}
-          {personal.tasteNemesis && <AffinityCard title="Nêmesis" icon={Swords} affinity={personal.tasteNemesis} active={compare?.profile.id === personal.tasteNemesis.profile.id} onSelect={onSelectCompare} />}
-        </div>
-      )}
-    </Card>
-  );
-}
-
-function PrivateSection({ personal }: { personal: RetrospectivePersonalSummary }) {
+function PrivateSection({ personal, signedIn }: { personal: RetrospectivePersonalSummary; signedIn: boolean }) {
+  if (!signedIn) return <VisitorPrivacyNote />;
   if (!personal.isSelf) {
     return <Card><SectionTitle icon={Lock}>Diário e recompensas</SectionTitle><PrivateNotice name={memberName(personal.profile)} /></Card>;
   }
@@ -239,7 +204,7 @@ function PrivateSection({ personal }: { personal: RetrospectivePersonalSummary }
   );
 }
 
-function PersonalOverview({ data, personal, compare, scale, onSelectStage, onSelectMember, onSelectCompare }: { data: RetrospectiveYearData; personal: RetrospectivePersonalSummary; compare: RetrospectivePersonalSummary | null; scale: RatingScale; onSelectStage: (month: string) => void; onSelectMember: (id: string) => void; onSelectCompare: (id: string | null) => void }) {
+function PersonalOverview({ data, personal, comparison, scale, signedIn, onSelectStage, onSelectMember, onSelectCompare }: { data: RetrospectiveYearData; personal: RetrospectivePersonalSummary; comparison: ResolvedComparison; scale: RatingScale; signedIn: boolean; onSelectStage: (month: string) => void; onSelectMember: (id: string) => void; onSelectCompare: (param: string | null) => void }) {
   const outlier = personal.biggestOutlier;
   return (
     <div className="space-y-4">
@@ -247,9 +212,9 @@ function PersonalOverview({ data, personal, compare, scale, onSelectStage, onSel
         <SectionTitle icon={Route}>Jornada de</SectionTitle>
         <MemberPicker members={data.members} selectedId={personal.profile.id} onSelect={onSelectMember} label="Jornada de" />
       </Card>
-      <CompareSection data={data} personal={personal} compare={compare} onSelectCompare={onSelectCompare} />
+      <CompareSection data={data} personal={personal} comparison={comparison} scale={scale} onSelectCompare={onSelectCompare} onSelectStage={onSelectStage} />
       <Card>
-        <SectionTitle icon={Gamepad2}>Save do ano</SectionTitle>
+        <SectionTitle icon={Gamepad2}>Resumo do ano</SectionTitle>
         <div className="grid grid-cols-2 gap-2.5">
           <StatTile icon={CheckCircle2} tone="text-emerald-400" label="Finalizados" value={`${personal.finishedCount}/${personal.totalCycles}`} />
           <StatTile icon={Flame} tone="text-amber-400" label="Maior sequência" value={`${personal.longestStreak} ${personal.longestStreak === 1 ? 'ciclo' : 'ciclos'}`} />
@@ -272,17 +237,17 @@ function PersonalOverview({ data, personal, compare, scale, onSelectStage, onSel
       </Card>
       {outlier && (
         <button type="button" onClick={() => onSelectStage(outlier.month)} className="block w-full rounded-3xl border border-amber-400/25 bg-amber-400/10 p-4 text-left outline-none transition hover:border-amber-400/40 focus-visible:ring-2 focus-visible:ring-violet-400 sm:p-5">
-          <span className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-[0.18em] text-amber-300"><BarChart3 className="size-3.5" />Fora da curva</span>
+          <span className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-[0.18em] text-amber-300"><BarChart3 className="size-3.5" />Onde mais discordou do clube</span>
           <strong className="mt-1.5 block truncate text-base font-black text-zinc-100">{outlier.gameTitle}</strong>
           <span className="mt-1 block text-xs font-bold text-zinc-400">Nota {formatRating(outlier.myRating, scale)} contra média {formatRating(outlier.clubAverage, scale)} do clube ({outlier.delta > 0 ? '+' : '−'}{formatRating(Math.abs(outlier.delta), scale)})</span>
         </button>
       )}
-      <PrivateSection personal={personal} />
+      <PrivateSection personal={personal} signedIn={signedIn} />
     </div>
   );
 }
 
-function StageHero({ stage }: { stage: RetrospectiveStage }) {
+function StageHero({ stage, signedIn }: { stage: RetrospectiveStage; signedIn: boolean }) {
   const backdrop = stage.game.screenshot_urls?.[0] || gameCoverUrl(stage.game.image_url);
   return (
     <div className="relative overflow-hidden rounded-3xl border border-white/8 bg-zinc-950">
@@ -296,7 +261,7 @@ function StageHero({ stage }: { stage: RetrospectiveStage }) {
             {stage.status === 'active' && <span className="inline-flex items-center gap-1 rounded-full bg-violet-500/20 px-2 py-0.5 text-[9px] font-black uppercase tracking-wider text-violet-200"><span className="size-1.5 rounded-full bg-violet-300 motion-safe:animate-pulse" />Em andamento</span>}
           </div>
           <h2 className="mt-1 line-clamp-2 text-xl font-black leading-tight text-zinc-50 sm:text-2xl">{stage.game.title}</h2>
-          <Link href={`/jogos/${stage.game.id}`} className="mt-2 inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-white/12 bg-black/30 px-3 text-xs font-extrabold text-zinc-200 transition hover:text-white"><ExternalLink className="size-3.5" />Ver jogo</Link>
+          {signedIn && <Link href={`/jogos/${stage.game.id}`} className="mt-2 inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-white/12 bg-black/30 px-3 text-xs font-extrabold text-zinc-200 transition hover:text-white"><ExternalLink className="size-3.5" />Ver jogo</Link>}
         </div>
       </div>
     </div>
@@ -313,20 +278,20 @@ function VoteBlock({ stage }: { stage: RetrospectiveStage }) {
         <p className="text-sm font-bold text-zinc-300"><strong className="text-2xl font-black tabular-nums text-violet-200">{formatCount(stage.voteCounts.would_play || stage.voteTotal)}</strong> {(stage.voteCounts.would_play || stage.voteTotal) === 1 ? 'voto' : 'votos'} de apoio</p>
       ) : (
         <ul className="space-y-2">
-          {choices.map(choice => (
+          {choices.map((choice, index) => (
             <li key={choice}>
               <span className="flex items-baseline justify-between text-xs font-bold"><span className="text-zinc-300">{voteChoiceLabels[choice]}</span><span className="tabular-nums text-zinc-500">{formatCount(stage.voteCounts[choice])}</span></span>
-              <span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-zinc-800"><span className={cn('block h-full rounded-full', voteBarClass[choice])} style={{ width: `${(stage.voteCounts[choice] / total) * 100}%` }} /></span>
+              <AnimatedBar percent={(stage.voteCounts[choice] / total) * 100} className={voteBarClass[choice]} index={index} />
             </li>
           ))}
         </ul>
       )}
-      {stage.runnerUpTitle && <p className="mt-3 text-xs font-bold text-zinc-500">Bateu na trave: <span className="text-zinc-300">{stage.runnerUpTitle}</span></p>}
+      {stage.runnerUpTitle && <p className="mt-3 text-xs font-bold text-zinc-500">2º lugar na votação: <span className="text-zinc-300">{stage.runnerUpTitle}</span></p>}
     </Card>
   );
 }
 
-function PlayersBlock({ stage, scale }: { stage: RetrospectiveStage; scale: RatingScale }) {
+function PlayersBlock({ stage, scale, onOpenMember }: { stage: RetrospectiveStage; scale: RatingScale; onOpenMember: (id: string) => void }) {
   const players = stage.members.filter(member => member.status !== 'not_started');
   return (
     <Card>
@@ -334,16 +299,19 @@ function PlayersBlock({ stage, scale }: { stage: RetrospectiveStage; scale: Rati
       {players.length ? (
         <ul className="flex flex-wrap gap-2">
           {players.map(member => (
-            <li key={member.profile.id} className="inline-flex items-center gap-2 rounded-full border border-white/8 bg-black/20 py-1 pl-1 pr-2.5 text-xs font-bold">
+            <li key={member.profile.id}>
+              <button type="button" onClick={() => onOpenMember(member.profile.id)} title={`Ver a jornada de ${memberName(member.profile)}`} className="inline-flex min-h-9 items-center gap-2 rounded-full border border-white/8 bg-black/20 py-1 pl-1 pr-2.5 text-xs font-bold outline-none transition hover:border-violet-400/35 hover:bg-violet-500/10 focus-visible:ring-2 focus-visible:ring-violet-400">
               <Avatar src={member.profile.avatar_url} crop={member.profile.avatar_crop} name={member.profile.name} className="size-7 text-[9px]" />
               <span className="max-w-24 truncate text-zinc-200">{memberName(member.profile)}</span>
               {member.status === 'finished' ? <CheckCircle2 aria-label="Finalizou" className="size-3.5 text-emerald-400" /> : <span className="text-[10px] text-amber-300">{progressStatusLabels.started}</span>}
               {member.rating !== null && <span className="inline-flex items-center gap-0.5 tabular-nums text-violet-200"><Star className="size-3 fill-current" />{formatRating(member.rating, scale)}</span>}
               {member.favorite && <Heart aria-label="Favorito" className="size-3 fill-current text-pink-400" />}
+              </button>
             </li>
           ))}
         </ul>
       ) : <p className="text-sm text-zinc-500">Ninguém registrou progresso neste ciclo.</p>}
+      {players.length > 0 && <p className="mt-2.5 text-[11px] font-bold text-zinc-600">Toque em alguém para ver a jornada dessa pessoa.</p>}
     </Card>
   );
 }
@@ -358,7 +326,7 @@ function CriteriaBlock({ stage, personalDetails, personalName, scale }: { stage:
         <>
           {personalName && hasPersonal && <p className="mb-2 flex gap-3 text-[10px] font-bold text-zinc-500"><span className="inline-flex items-center gap-1"><span className="size-2 rounded-full bg-sky-400" />{personalName}</span><span className="inline-flex items-center gap-1"><span className="size-2 rounded-full bg-violet-400" />Clube</span></p>}
           <ul className="space-y-2.5">
-            {retrospectiveRatingCriteria.map(criterion => {
+            {retrospectiveRatingCriteria.map((criterion, index) => {
               const club = stage.criteriaAverages[criterion];
               const mine = personalDetails?.[criterion] ?? undefined;
               return (
@@ -371,8 +339,8 @@ function CriteriaBlock({ stage, personalDetails, personalName, scale }: { stage:
                       {club !== undefined && <span className="text-violet-200">{formatRating(club, scale)}</span>}
                     </span>
                   </span>
-                  {mine !== undefined && <span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-zinc-800"><span className="block h-full rounded-full bg-sky-400" style={{ width: `${Math.min(100, mine * 10)}%` }} /></span>}
-                  {club !== undefined && <span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-zinc-800"><span className="block h-full rounded-full bg-violet-400" style={{ width: `${Math.min(100, club * 10)}%` }} /></span>}
+                  {mine !== undefined && <AnimatedBar percent={mine * 10} className="bg-sky-400" index={index} />}
+                  {club !== undefined && <AnimatedBar percent={club * 10} className="bg-violet-400" index={index} />}
                 </li>
               );
             })}
@@ -386,7 +354,7 @@ function CriteriaBlock({ stage, personalDetails, personalName, scale }: { stage:
 function TimelineBlock({ stage }: { stage: RetrospectiveStage }) {
   return (
     <Card>
-      <SectionTitle icon={MessageCircle}>Fogueira do ciclo</SectionTitle>
+      <SectionTitle icon={MessageCircle}>Discussão e recompensa</SectionTitle>
       <div className="grid grid-cols-3 gap-2.5">
         <StatTile icon={MessageCircle} label="Comentários" value={formatCount(stage.commentsCount)} />
         <StatTile icon={Flame} tone="text-amber-400" label="Reações" value={formatCount(stage.reactionsCount)} />
@@ -406,7 +374,8 @@ function TimelineBlock({ stage }: { stage: RetrospectiveStage }) {
   );
 }
 
-function PersonalStageBlock({ stage, personal, compare, scale }: { stage: RetrospectiveStage; personal: RetrospectivePersonalSummary; compare: RetrospectivePersonalSummary | null; scale: RatingScale }) {
+function PersonalStageBlock({ stage, personal, comparison, scale, signedIn }: { stage: RetrospectiveStage; personal: RetrospectivePersonalSummary; comparison: ResolvedComparison; scale: RatingScale; signedIn: boolean }) {
+  const compare = comparisonMember(comparison);
   const mine = personal.stages.find(item => item.month === stage.month);
   const theirs = compare?.stages.find(item => item.month === stage.month) ?? null;
   const name = memberName(personal.profile);
@@ -420,46 +389,64 @@ function PersonalStageBlock({ stage, personal, compare, scale }: { stage: Retros
         <div className="rounded-2xl border border-white/6 bg-black/20 p-3"><dt className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">Status</dt><dd className="mt-1 font-extrabold text-zinc-200">{progressStatusLabels[mine?.status ?? 'not_started']}</dd></div>
         <div className="rounded-2xl border border-white/6 bg-black/20 p-3"><dt className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">Nota</dt><dd className="mt-1 font-extrabold tabular-nums text-zinc-200">{mine?.rating == null ? '–' : formatRating(mine.rating, scale)}{mine?.clubAverageRating != null && <span className="font-bold text-zinc-500"> · clube {formatRating(mine.clubAverageRating, scale)}</span>}</dd></div>
         <div className="col-span-2 rounded-2xl border border-white/6 bg-black/20 p-3"><dt className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">Voto</dt><dd className="mt-1 font-extrabold text-zinc-200">{mine?.myVote ? voteChoiceLabels[mine.myVote] : 'Sem voto registrado'}{mine?.myVote === 'would_not_play' && <span className="font-bold text-zinc-500"> · {voteReasonLabel(mine.myVoteReason)}</span>}</dd></div>
+        {comparison.kind === 'club' && <div className="col-span-2 flex items-center gap-2.5 rounded-2xl border border-violet-400/25 bg-violet-500/10 p-3"><Users className="size-4 shrink-0 text-violet-300" /><span className="min-w-0 flex-1 truncate font-bold text-zinc-300">Clube: {stage.finishersCount} de {stage.memberCount} zeraram</span><strong className="tabular-nums text-violet-200">{stage.averageRating === null ? '–' : formatRating(stage.averageRating, scale)}</strong></div>}
         {compare && <div className="col-span-2 flex items-center gap-2.5 rounded-2xl border border-sky-400/25 bg-sky-400/10 p-3"><Avatar src={compare.profile.avatar_url} crop={compare.profile.avatar_crop} name={compare.profile.name} className="size-7 text-[9px]" /><span className="min-w-0 flex-1 truncate font-bold text-zinc-300">{memberName(compare.profile)}: {progressStatusLabels[theirs?.status ?? 'not_started']}</span><strong className="tabular-nums text-sky-200">{theirs?.rating == null ? '–' : formatRating(theirs.rating, scale)}</strong></div>}
       </dl>
-      <div className="mt-3">
+      {signedIn && <div className="mt-3">
         {personal.isSelf ? (
           <div className="flex items-center justify-between gap-2 rounded-2xl border border-white/6 bg-black/20 p-3 text-xs font-bold text-zinc-300">
             <span className="inline-flex items-center gap-2"><NotebookPen className="size-4 text-violet-300" />{formatCount(mine?.notesCount ?? 0)} {(mine?.notesCount ?? 0) === 1 ? 'anotação' : 'anotações'} no diário</span>
             <SelfOnlyBadge />
           </div>
         ) : <PrivateNotice name={name} />}
-      </div>
+      </div>}
     </Card>
   );
 }
 
-function StageDetail({ stage, scope, personal, compare, scale, onBack }: { stage: RetrospectiveStage; scope: RetrospectiveScope; personal: RetrospectivePersonalSummary | null; compare: RetrospectivePersonalSummary | null; scale: RatingScale; onBack: () => void }) {
+function StageDetail({ stage, scope, personal, comparison, scale, signedIn, onBack, onOpenMember }: { stage: RetrospectiveStage; scope: RetrospectiveScope; personal: RetrospectivePersonalSummary | null; comparison: ResolvedComparison; scale: RatingScale; signedIn: boolean; onBack: () => void; onOpenMember: (id: string) => void }) {
   const isPersonal = scope === 'personal' && personal;
   const personalDetails = isPersonal ? personal.stages.find(item => item.month === stage.month)?.ratingDetails ?? null : null;
   return (
     <div className="space-y-4">
       <button type="button" onClick={onBack} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl px-2 text-xs font-extrabold text-zinc-400 transition hover:text-zinc-100"><ArrowLeft className="size-4" />Voltar ao ano</button>
-      <StageHero stage={stage} />
+      <StageHero stage={stage} signedIn={signedIn} />
       {stage.gameChange && (
         <div className="flex items-start gap-3 rounded-2xl border border-amber-400/25 bg-amber-400/10 p-3.5">
           <Route className="mt-0.5 size-4 shrink-0 text-amber-300" />
           <p className="text-xs leading-relaxed text-zinc-300"><strong className="block text-sm font-black text-amber-100">Desvio de rota</strong>{stage.gameChange.previousTitle ? <>O ciclo começou com <strong>{stage.gameChange.previousTitle}</strong> e trocou de jogo no caminho.</> : 'O jogo deste ciclo foi trocado no caminho.'}</p>
         </div>
       )}
-      {isPersonal && <PersonalStageBlock stage={stage} personal={personal} compare={compare} scale={scale} />}
+      {isPersonal && <PersonalStageBlock stage={stage} personal={personal} comparison={comparison} scale={scale} signedIn={signedIn} />}
       <VoteBlock stage={stage} />
-      <PlayersBlock stage={stage} scale={scale} />
+      <PlayersBlock stage={stage} scale={scale} onOpenMember={onOpenMember} />
       <CriteriaBlock stage={stage} personalDetails={personalDetails} personalName={isPersonal ? memberName(personal.profile) : null} scale={scale} />
       <TimelineBlock stage={stage} />
     </div>
   );
 }
 
-export function RetrospectiveDetailPanel({ data, stage, scope, personal, compare, scale, onSelectStage, onSelectMember, onSelectCompare }: RetrospectiveDetailPanelProps) {
-  if (stage) return <StageDetail stage={stage} scope={scope} personal={personal} compare={compare} scale={scale} onBack={() => onSelectStage(null)} />;
-  if (scope === 'personal' && personal) {
-    return <PersonalOverview data={data} personal={personal} compare={compare} scale={scale} onSelectStage={onSelectStage} onSelectMember={onSelectMember} onSelectCompare={onSelectCompare} />;
-  }
-  return <ClubOverview data={data} scale={scale} onSelectStage={onSelectStage} />;
+export function RetrospectiveDetailPanel({ data, stage, scope, personal, comparison, scale, signedIn, onSelectStage, onSelectMember, onOpenMember, onSelectCompare }: RetrospectiveDetailPanelProps) {
+  const reduced = useRetrospectiveReducedMotion();
+  const personalScope = scope === 'personal' && personal;
+  const key = stage ? `stage-${stage.month}` : personalScope ? 'personal' : 'club';
+  return (
+    <AnimatePresence mode="wait" initial={false}>
+      <motion.div
+        key={key}
+        initial={reduced ? false : { opacity: 0, x: stage ? 16 : -16 }}
+        animate={{ opacity: 1, x: 0 }}
+        exit={reduced ? undefined : { opacity: 0, x: stage ? -12 : 12 }}
+        transition={reduced ? { duration: 0 } : { duration: 0.24, ease: EASE_OUT }}
+      >
+        {stage ? (
+          <StageDetail stage={stage} scope={scope} personal={personal} comparison={comparison} scale={scale} signedIn={signedIn} onBack={() => onSelectStage(null)} onOpenMember={onOpenMember} />
+        ) : personalScope ? (
+          <PersonalOverview data={data} personal={personal} comparison={comparison} scale={scale} signedIn={signedIn} onSelectStage={onSelectStage} onSelectMember={onSelectMember} onSelectCompare={onSelectCompare} />
+        ) : (
+          <ClubOverview data={data} scale={scale} onSelectStage={onSelectStage} />
+        )}
+      </motion.div>
+    </AnimatePresence>
+  );
 }
