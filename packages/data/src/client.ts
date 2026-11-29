@@ -1405,32 +1405,21 @@ export class DataClient {
     const { cycles } = await this.readCycles(input.isDemo);
     const cycle = cycles.find(item => item.month === input.month);
     if (!cycle?.game || cycle.status !== 'closed') return null;
-    const next = cycles.find(item => item.month === shiftMonth(input.month, 1));
+    const next = [...cycles].filter(item => item.month > input.month).sort((left, right) => left.month.localeCompare(right.month))[0];
     return withDataErrors('ler fechamento do mês', 'Não foi possível carregar o fechamento do mês.', async () => {
       const progressQuery = { userId: input.userId, isDemo: input.isDemo, gameId: cycle.game_id, month: cycle.month };
-      const [snapshot, comments, pickers] = await Promise.all([
+      const [snapshot, comments] = await Promise.all([
         this.readProgress({ ...progressQuery, historical: true }),
         input.isDemo ? demoCommentsFor(cycle.game_id, cycle.month) : this.readCommentTimeline({ userId: input.userId, gameId: cycle.game_id, clubMonth: cycle.month }),
-        this.readPickers([cycle.selected_by, next?.selected_by], input.isDemo),
       ]);
       const progress = snapshot.length ? snapshot : await this.readProgress(progressQuery);
-      const picker = (id?: string | null) => (id && pickers.get(id)) || null;
       return buildMonthClosing({
-        cycle: { month: cycle.month, status: cycle.status, started_at: cycle.started_at, closed_at: cycle.closed_at, game: cycle.game!, selectedBy: picker(cycle.selected_by) },
-        next: next?.game ? { month: next.month, game: next.game, selectedBy: picker(next.selected_by) } : null,
+        cycle: { month: cycle.month, status: cycle.status, started_at: cycle.started_at, closed_at: cycle.closed_at, game: cycle.game! },
+        next: next?.game ? { month: next.month, game: next.game } : null,
         members: progress.map(row => ({ profile: row.profile || fallbackProfile(row.user_id), status: row.status, rating: row.rating, started_at: row.started_at, finished_at: row.finished_at })),
         comments,
       });
     });
-  }
-
-  private async readPickers(ids: ReadonlyArray<string | null | undefined>, isDemo: boolean): Promise<Map<string, Profile>> {
-    const unique = Array.from(new Set(ids.filter((id): id is string => Boolean(id))));
-    if (isDemo) return profileMap(unique.map(id => this.demo.readProfile(id)));
-    if (!unique.length) return new Map();
-    const { data, error } = await this.client('ler fechamento do mês').from('profiles').select('id, name, avatar_url, avatar_crop').in('id', unique);
-    if (error) throw supabaseError(error);
-    return profileMap(asProfiles(data));
   }
 
   async readNoteSnapshots(input: NoteSnapshotsQuery): Promise<LocalNote[]> {

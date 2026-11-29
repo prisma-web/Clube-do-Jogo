@@ -19,7 +19,11 @@ export default function ClubShelfScreen() {
   const closingQuery = useMonthClosing(month);
 
   return (
-    <Screen edges={[]} onRefresh={() => void closingQuery.refetch()} refreshing={closingQuery.isRefetching}>
+    <Screen
+      edges={[]}
+      onRefresh={() => Promise.all([cyclesQuery.refetch(), month ? closingQuery.refetch() : Promise.resolve()])}
+      refreshing={cyclesQuery.isRefetching || closingQuery.isRefetching}
+    >
       <Text style={styles.subtitle}>
         {closedMonths.length ? `${closedMonths.length} ${closedMonths.length === 1 ? 'mês fechado' : 'meses fechados'}. Toque numa caixa para ver a contracapa.` : monthClosingLabels.shelfEmpty}
       </Text>

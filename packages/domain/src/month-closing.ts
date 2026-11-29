@@ -13,8 +13,8 @@ export interface MonthClosingMember {
 }
 
 export interface MonthClosingInput {
-  cycle: Pick<ClubCycle, 'month' | 'status' | 'started_at' | 'closed_at'> & { game: Game; selectedBy: Profile | null };
-  next: { month: string; game: Game; selectedBy: Profile | null } | null;
+  cycle: Pick<ClubCycle, 'month' | 'status' | 'started_at' | 'closed_at'> & { game: Game };
+  next: { month: string; game: Game } | null;
   members: readonly MonthClosingMember[];
   comments: readonly ClubComment[];
 }
@@ -65,7 +65,6 @@ export interface MonthClosing {
   label: string;
   monthName: string;
   game: Game;
-  selectedBy: Profile | null;
   closedAt: string | null;
   memberCount: number;
   finishers: MonthClosingFinisher[];
@@ -88,6 +87,7 @@ export interface ClubShelfBox {
 
 const MAX_STORY_DAYS = 62;
 const MIN_PEAK_COMMENTS = 2;
+const MIN_HIGHLIGHT_REACTIONS = 2;
 
 function flatComments(comments: readonly ClubComment[]): ClubComment[] {
   return comments.flatMap(comment => [comment, ...flatComments(comment.replies)]);
@@ -122,8 +122,13 @@ function clampDay(day: string, days: readonly string[]): string {
 
 function isPlayingOn(member: MonthClosingMember, day: string): boolean {
   if (member.status === 'not_started' || !member.started_at) return false;
-  if (dayKey(member.started_at) > day) return false;
-  if (member.status === 'finished') return Boolean(member.finished_at) && dayKey(member.finished_at!) > day;
+  const startDay = dayKey(member.started_at);
+  if (startDay > day) return false;
+  if (member.status === 'finished') {
+    if (!member.finished_at) return false;
+    const finishDay = dayKey(member.finished_at);
+    return finishDay > day || (startDay === day && finishDay === day);
+  }
   return true;
 }
 
@@ -135,8 +140,9 @@ function compareFinishers(left: MonthClosingFinisher, right: MonthClosingFinishe
 function highlightOf(comments: readonly ClubComment[]): MonthClosingHighlight | null {
   let best: MonthClosingHighlight | null = null;
   for (const comment of [...comments].sort((left, right) => left.created_at.localeCompare(right.created_at))) {
-    const top = topReactionOf(comment.reactions.flatMap(reaction => reaction.users.map(() => ({ emoji: reaction.emoji }))));
-    if (top && (!best || top.count > best.count)) {
+    const top = topReactionOf(comment.reactions.flatMap(reaction =>
+      reaction.users.filter(user => user.id !== comment.user_id).map(() => ({ emoji: reaction.emoji }))));
+    if (top && top.count >= MIN_HIGHLIGHT_REACTIONS && (!best || top.count > best.count)) {
       best = { commentId: comment.id, profile: comment.profile ?? null, body: comment.body, emoji: top.emoji, count: top.count };
     }
   }
@@ -167,15 +173,15 @@ export function monthClosingStillPlayingText(profiles: readonly Profile[]): stri
 
 export function monthClosingNextText(next: NonNullable<MonthClosing['next']>): string {
   const month = formatMonth(next.month, { includeYear: false });
-  const pick = next.selectedBy ? `, escolha de ${memberName(next.selectedBy)}` : '';
-  return `${month} começa com ${next.game.title}${pick}.`;
+  return `${month} começa com ${next.game.title}.`;
 }
 
-export function monthClosingSubtitle(closing: Pick<MonthClosing, 'label' | 'selectedBy'>): string {
-  return closing.selectedBy ? `${closing.label} · escolha de ${memberName(closing.selectedBy)}` : closing.label;
+export function monthClosingSubtitle(closing: Pick<MonthClosing, 'label'>): string {
+  return closing.label;
 }
 
 function buildStory(input: MonthClosingInput, finishers: readonly MonthClosingFinisher[]): MonthStory {
+  const closedDay = input.cycle.closed_at ? dayKey(input.cycle.closed_at) : lastDayOfMonth(input.cycle.month);
   const days = storyRange(input.cycle.month, input.cycle.closed_at ?? null);
   const indexOf = new Map(days.map((day, index) => [day, index]));
   const commentsByDay = new Map<string, ClubComment[]>();
@@ -190,7 +196,7 @@ function buildStory(input: MonthClosingInput, finishers: readonly MonthClosingFi
   }));
   const milestone = (kind: MonthStoryMilestoneKind, day: string, profile: Profile | null, text: string): MonthStoryMilestone => {
     const clamped = clampDay(day, days);
-    return { kind, day: clamped, dayLabel: formatDayMonth(clamped), dayIndex: indexOf.get(clamped) ?? 0, emoji: monthClosingMilestoneEmoji[kind], profile, text };
+    return { kind, day, dayLabel: formatDayMonth(day), dayIndex: indexOf.get(clamped) ?? 0, emoji: monthClosingMilestoneEmoji[kind], profile, text };
   };
   const milestones: MonthStoryMilestone[] = [];
 
@@ -201,12 +207,15 @@ function buildStory(input: MonthClosingInput, finishers: readonly MonthClosingFi
   if (first) {
     const member = input.members.find(item => item.profile.id === first.profile.id);
     const finishDay = dayKey(first.finishedAt!);
-    const startDay = member?.started_at && dayKey(member.started_at) > days[0] ? dayKey(member.started_at) : days[0];
+    const memberStartDay = member?.started_at ? dayKey(member.started_at) : null;
+    const startedInCycle = memberStartDay !== null && memberStartDay >= days[0];
+    const startDay = startedInCycle ? memberStartDay : days[0];
     const span = Math.max(0, daysBetween(startDay, finishDay));
     const name = memberName(first.profile);
-    milestones.push(milestone('first_finish', finishDay, first.profile, span === 0
-      ? `${name} terminou primeiro, no mesmo dia em que começou.`
-      : `${name} terminou primeiro, em ${plural(span, 'dia', 'dias')}.`));
+    const text = span === 0
+      ? (startedInCycle ? `${name} terminou primeiro, no mesmo dia em que começou.` : `${name} terminou primeiro.`)
+      : `${name} terminou primeiro, em ${plural(span, 'dia', 'dias')}.`;
+    milestones.push(milestone('first_finish', finishDay, first.profile, text));
   }
 
   const peak = storyDays.reduce<MonthStoryDay | null>((best, day) => (!best || day.comments > best.comments ? day : best), null);
@@ -216,7 +225,7 @@ function buildStory(input: MonthClosingInput, finishers: readonly MonthClosingFi
   }
 
   if (input.cycle.status === 'closed') {
-    milestones.push(milestone('closed', days[days.length - 1], null, 'Mês fechado.'));
+    milestones.push(milestone('closed', closedDay, null, 'Mês fechado.'));
   }
 
   milestones.sort((left, right) => left.dayIndex - right.dayIndex);
@@ -236,7 +245,7 @@ export function buildMonthClosing(input: MonthClosingInput): MonthClosing {
     .map(member => ({ profile: member.profile, rating: member.rating, finishedAt: member.finished_at }))
     .sort(compareFinishers);
   const ratings = finishers.flatMap(finisher => finisher.rating === null ? [] : [finisher.rating]);
-  const averageRating = ratings.length ? Math.round((ratings.reduce((sum, value) => sum + value, 0) / ratings.length) * 10) / 10 : null;
+  const averageRating = ratings.length ? Math.round((ratings.reduce((sum, value) => sum + value, 0) / ratings.length) * 100) / 100 : null;
   const comments = flatComments(input.comments);
   const memberCount = input.members.length;
   return {
@@ -244,7 +253,6 @@ export function buildMonthClosing(input: MonthClosingInput): MonthClosing {
     label: formatMonth(input.cycle.month),
     monthName: formatMonth(input.cycle.month, { includeYear: false }),
     game: input.cycle.game,
-    selectedBy: input.cycle.selectedBy,
     closedAt: input.cycle.closed_at ?? null,
     memberCount,
     finishers,

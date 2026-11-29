@@ -63,5 +63,5 @@ appId: com.clubedojogo.mobile.dev
 - extendedWaitUntil:
     visible: Celeste
     timeout: 15000
-- assertVisible: '.*escolha de Caio'
+- assertVisible: '.* de 20[0-9]{2}'
 - takeScreenshot: contracapa-de-celeste

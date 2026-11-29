@@ -200,7 +200,6 @@ type DemoClosedComment = readonly [author: string, day: number, hour: number, bo
 interface DemoClosedCycleTemplate {
   offset: number;
   gameId: string;
-  selectedBy: string;
   progress: Readonly<Record<string, DemoClosedProgress>>;
   comments: readonly DemoClosedComment[];
 }
@@ -209,7 +208,6 @@ const demoClosedCycleTemplates: readonly DemoClosedCycleTemplate[] = [
   {
     offset: -1,
     gameId: 'outer-wilds',
-    selectedBy: 'luiza',
     progress: {
       'demo-user': ['finished', 9, 2, 16],
       bia: ['finished', 10, 1, 10],
@@ -234,7 +232,6 @@ const demoClosedCycleTemplates: readonly DemoClosedCycleTemplate[] = [
   {
     offset: -2,
     gameId: 'celeste',
-    selectedBy: 'caio',
     progress: {
       'demo-user': ['finished', 9, 1, 7],
       bia: ['finished', 8, 3, 12],
@@ -271,7 +268,6 @@ function demoClosedComment(gameId: string, month: string, id: string, parentId: 
 export interface DemoClosedCycle {
   month: string;
   gameId: string;
-  selectedBy: string;
   startedAt: string;
   closedAt: string;
   progress: GameProgress[];
@@ -285,7 +281,6 @@ export function demoClosedCycles(currentMonth = monthKey()): DemoClosedCycle[] {
     return {
       month,
       gameId: template.gameId,
-      selectedBy: template.selectedBy,
       startedAt: `${month}-01T03:00:00.000Z`,
       closedAt: `${shiftMonth(month, 1)}-01T02:00:00.000Z`,
       progress: demoProfiles.map(profile => {

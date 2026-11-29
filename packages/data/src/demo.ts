@@ -141,9 +141,9 @@ export class DemoStore {
     return demoMonths.map((month, index) => {
       const past = closed.get(month);
       if (index === 0 || !past) {
-        return { month, game_id: demoGames[0].id, status: index === 0 ? 'active' : 'closed', selected_by: 'bia', game: { ...demoGames[0] } };
+        return { month, game_id: demoGames[0].id, status: index === 0 ? 'active' : 'closed', game: { ...demoGames[0] } };
       }
-      return { month, game_id: past.gameId, status: 'closed', started_at: past.startedAt, closed_at: past.closedAt, selected_by: past.selectedBy, game: this.readGame(past.gameId) };
+      return { month, game_id: past.gameId, status: 'closed', started_at: past.startedAt, closed_at: past.closedAt, game: this.readGame(past.gameId) };
     });
   }
 

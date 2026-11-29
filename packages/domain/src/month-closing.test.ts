@@ -36,8 +36,8 @@ function comment(id: string, author: Profile, day: number, reactions: Array<[str
 
 function input(overrides: Partial<MonthClosingInput> = {}): MonthClosingInput {
   return {
-    cycle: { month: '2026-10', status: 'closed', started_at: at(1), closed_at: '2026-11-01T02:00:00.000Z', game, selectedBy: carla },
-    next: { month: '2026-11', game: demoGames[0], selectedBy: bruno },
+    cycle: { month: '2026-10', status: 'closed', started_at: at(1), closed_at: '2026-11-01T02:00:00.000Z', game },
+    next: { month: '2026-11', game: demoGames[0] },
     members: [
       member(ana, 'finished', 10, 1, 9),
       member(bruno, 'finished', 8, 3, 20),
@@ -75,8 +75,8 @@ test('summarises who finished, the club rating and the comment of the month', ()
   assert.equal(monthClosingResult(closing), '2 de 4 terminaram, nota média 9,0.');
   assert.equal(monthClosingHighlightText(closing.highlight!), 'O comentário do mês foi o de Bruno, com 3 🤯.');
   assert.equal(monthClosingStillPlayingText(closing.stillPlaying), 'Carla ainda jogando');
-  assert.equal(monthClosingNextText(closing.next!), 'Novembro começa com Hades, escolha de Bruno.');
-  assert.equal(monthClosingSubtitle(closing), 'Outubro de 2026 · escolha de Carla');
+  assert.equal(monthClosingNextText(closing.next!), 'Novembro começa com Hades.');
+  assert.equal(monthClosingSubtitle(closing), 'Outubro de 2026');
 });
 
 test('tells the month as a day-by-day story with its milestones', () => {
@@ -122,6 +122,57 @@ test('finishing before the cycle or on the first day is read from the cycle star
   }));
   assert.equal(closing.story.milestones[0].text, 'Bruno terminou primeiro, no mesmo dia em que começou.');
   assert.equal(closing.story.days[0].playing, 0);
+  assert.equal(closing.story.days[5].playing, 1);
+  assert.equal(closing.story.days[6].playing, 0);
+});
+
+test('does not claim same-day finish when started before the cycle or without a start date', () => {
+  const fromPrior = buildMonthClosing(input({
+    members: [{ profile: ana, status: 'finished', rating: 9, started_at: '2026-09-25T15:00:00.000Z', finished_at: at(1) }],
+    comments: [],
+  }));
+  assert.equal(fromPrior.story.milestones[0].text, 'Ana terminou primeiro.');
+
+  const noStart = buildMonthClosing(input({
+    members: [{ profile: ana, status: 'finished', rating: 9, started_at: null, finished_at: at(1) }],
+    comments: [],
+  }));
+  assert.equal(noStart.story.milestones[0].text, 'Ana terminou primeiro.');
+});
+
+test('preserves precision across 10-point and 5-point club rating averages', () => {
+  const closing = buildMonthClosing(input({
+    members: [
+      member(ana, 'finished', 8, 1, 5),
+      member(bruno, 'finished', 8, 1, 6),
+      member(carla, 'finished', 7, 1, 7),
+    ],
+    comments: [],
+  }));
+  assert.equal(monthClosingResult(closing, 10), '3 de 3 terminaram, nota média 7,7.');
+  assert.equal(monthClosingResult(closing, 5), '3 de 3 terminaram, nota média 3,8.');
+});
+
+test('shows the real closing date label when a cycle runs past 62 days', () => {
+  const closing = buildMonthClosing(input({
+    cycle: { month: '2026-10', status: 'closed', started_at: at(1), closed_at: '2026-12-15T18:00:00.000Z', game },
+    members: [],
+    comments: [],
+  }));
+  assert.equal(closing.story.days.length, 62);
+  const closedMilestone = closing.story.milestones.find(item => item.kind === 'closed');
+  assert.equal(closedMilestone?.dayLabel, '15 dez');
+  assert.equal(closedMilestone?.dayIndex, 61);
+});
+
+test('ignores author self-reactions and single reactions for the comment of the month', () => {
+  const closing = buildMonthClosing(input({
+    comments: [
+      comment('self', ana, 4, [['🔥', [ana, bruno]]]),
+      comment('solo', bruno, 5, [['👏', [ana]]]),
+    ],
+  }));
+  assert.equal(closing.highlight, null);
 });
 
 test('a comment written after closing lands on the last day of the story', () => {
@@ -156,7 +207,7 @@ test('demo mode has two closed months with their own story', () => {
   assert.deepEqual(closed.map(cycle => [cycle.month, cycle.gameId]), [['2026-10', 'outer-wilds'], ['2026-09', 'celeste']]);
   for (const cycle of closed) {
     const closing = buildMonthClosing({
-      cycle: { month: cycle.month, status: 'closed', started_at: cycle.startedAt, closed_at: cycle.closedAt, game: demoGames.find(item => item.id === cycle.gameId)!, selectedBy: null },
+      cycle: { month: cycle.month, status: 'closed', started_at: cycle.startedAt, closed_at: cycle.closedAt, game: demoGames.find(item => item.id === cycle.gameId)! },
       next: null,
       members: cycle.progress.map(row => ({ profile: row.profile!, status: row.status, rating: row.rating, started_at: row.started_at, finished_at: row.finished_at })),
       comments: cycle.comments,

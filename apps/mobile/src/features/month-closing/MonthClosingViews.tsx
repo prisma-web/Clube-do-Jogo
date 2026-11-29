@@ -16,6 +16,7 @@ import {
   monthStoryMilestoneText,
   type ClubShelfBox,
   type MonthClosing,
+  type MonthStoryMilestone,
 } from '@clube-do-jogo/domain';
 import { Avatar } from '@/components/Avatar';
 import { useRatingScale } from '@/hooks/use-rating-scale';
@@ -79,7 +80,7 @@ export function ClubShelfEntry() {
   if (!closed.length) return null;
   const last = closed[closed.length - 1];
   return (
-    <Pressable onPress={() => openShelf(router)} accessibilityRole="button" accessibilityLabel={`${monthClosingLabels.shelf}, ${closed.length} meses fechados`} testID="club-shelf-entry" style={styles.entry}>
+    <Pressable onPress={() => openShelf(router)} accessibilityRole="button" accessibilityLabel={`${monthClosingLabels.shelf}, ${closed.length} ${closed.length === 1 ? 'mês fechado' : 'meses fechados'}`} testID="club-shelf-entry" style={styles.entry}>
       <View style={styles.entryIcon}><Ionicons name="library-outline" size={18} color={colors.violet300} /></View>
       <View style={styles.flex}>
         <Text style={styles.entryTitle}>{monthClosingLabels.shelf}</Text>
@@ -108,7 +109,7 @@ export function ClubShelf({ boxes, selectedMonth, onSelect }: { boxes: ClubShelf
                   <Image source={{ uri: gameCoverUrl(box.game.image_url) }} style={styles.fill} contentFit="cover" />
                 </Pressable>
               ) : (
-                <View accessibilityLabel={`${box.label}: em andamento`} style={[styles.shelfBox, styles.shelfBoxOpen]}>
+                <View accessible accessibilityLabel={`${box.label}: em andamento`} style={[styles.shelfBox, styles.shelfBoxOpen]}>
                   <Ionicons name="lock-closed-outline" size={14} color={colors.zinc500} />
                 </View>
               )}
@@ -176,7 +177,15 @@ export function MonthStory({ closing }: { closing: MonthClosing }) {
   const [scale] = useRatingScale();
   const { story } = closing;
   const room = CHART_HEIGHT - MARK_ROOM;
-  const marks = new Map(story.milestones.map(milestone => [milestone.dayIndex, milestone]));
+  const marks = useMemo(() => {
+    const grouped = new Map<number, MonthStoryMilestone[]>();
+    for (const milestone of story.milestones) {
+      const current = grouped.get(milestone.dayIndex);
+      if (current) current.push(milestone);
+      else grouped.set(milestone.dayIndex, [milestone]);
+    }
+    return grouped;
+  }, [story.milestones]);
   return (
     <View accessibilityLabel={`${monthClosingLabels.story}: ${closing.monthName}`} testID="month-story" style={styles.story}>
       <Text style={styles.storyTitle}>Como foi {closing.monthName.toLowerCase()}</Text>
@@ -184,13 +193,13 @@ export function MonthStory({ closing }: { closing: MonthClosing }) {
         <View style={styles.legendItem}><View style={styles.legendLine} /><Text style={styles.muted}>{monthClosingLabels.playingLegend}</Text></View>
         <View style={styles.legendItem}><View style={styles.legendBar} /><Text style={styles.muted}>{monthClosingLabels.commentsLegend}</Text></View>
       </View>
-      <View style={styles.chart} accessibilityLabel={`De ${story.firstDayLabel} a ${story.lastDayLabel}: até ${story.peakPlaying} jogando ao mesmo tempo e até ${story.peakComments} comentários num dia.`}>
+      <View accessible style={styles.chart} accessibilityLabel={`De ${story.firstDayLabel} a ${story.lastDayLabel}: até ${story.peakPlaying} jogando ao mesmo tempo e até ${story.peakComments} comentários num dia.`}>
         {story.days.map((day, index) => {
-          const mark = marks.get(index);
+          const dayMarks = marks.get(index);
           return (
             <View key={day.day} style={styles.chartColumn}>
-              {mark ? <View style={styles.markLine} /> : null}
-              {mark ? <Text style={styles.markEmoji}>{mark.emoji}</Text> : null}
+              {dayMarks ? <View style={styles.markLine} /> : null}
+              {dayMarks ? <Text style={styles.markEmoji}>{dayMarks.map(item => item.emoji).join('')}</Text> : null}
               {day.comments ? <View style={[styles.commentBar, { height: (day.comments / Math.max(1, story.peakComments)) * room * 0.7 }]} /> : null}
               <View style={[styles.playingStep, { bottom: (day.playing / Math.max(1, story.peakPlaying)) * room }]} />
             </View>
@@ -267,7 +276,7 @@ const useStyles = themedStyles((colors, { decor }) => ({
   commentBar: { width: '62%', borderTopLeftRadius: 2, borderTopRightRadius: 2, backgroundColor: colors.violet400, opacity: 0.5 },
   playingStep: { position: 'absolute', left: 0, right: 0, height: 3, backgroundColor: colors.emerald400 },
   markLine: { position: 'absolute', top: MARK_ROOM - 4, bottom: 0, width: 1, borderLeftWidth: 1, borderStyle: 'dashed', borderColor: colors.zinc600 },
-  markEmoji: { position: 'absolute', top: 0, width: 24, textAlign: 'center', fontSize: 12 },
+  markEmoji: { position: 'absolute', top: 0, minWidth: 24, width: 42, textAlign: 'center', fontSize: 12 },
   axis: { flexDirection: 'row', justifyContent: 'space-between' },
   axisText: { fontSize: 10, fontWeight: '600', color: colors.zinc500 },
   milestone: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm, borderTopWidth: 1, borderTopColor: colors.hairline, paddingVertical: spacing.sm },
