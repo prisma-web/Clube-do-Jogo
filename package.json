@@ -29,6 +29,7 @@
     "test:lint": "node --test tests/lint/*.test.mjs",
     "test:release-notes": "node --test tests/release-notes/*.test.mjs",
     "test:migrations": "node --test tests/migrations/*.test.mjs",
+    "test:migrations:e2e": "bash tests/migrations/apply-migrations-e2e.sh",
     "igdb:check": "tsx scripts/igdb-credentials-check.mts",
     "themes:generate": "tsx scripts/generate-theme-tokens.mts",
     "mobile:dependencies:gate": "node scripts/mobile-dependency-gate.mjs"

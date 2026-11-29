@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { readdirSync, readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 export const MIGRATIONS_DIR = 'supabase/migrations';
@@ -248,9 +248,8 @@ function baselineHelp(migrations) {
   ].join('\n');
 }
 
-export function planMigrations({ files, applied }) {
+function parseFiles(files) {
   const refusals = [];
-  const notes = [];
   const migrations = [];
   for (const entry of files) {
     const match = entry.file.match(FILE_NAME);
@@ -261,37 +260,13 @@ export function planMigrations({ files, applied }) {
   const duplicated = versions.filter((v, i) => versions.indexOf(v) !== i);
   for (const version of new Set(duplicated)) refusals.push(`version ${version} is used by more than one file`);
   migrations.sort((a, b) => a.version.localeCompare(b.version));
+  return { migrations, refusals };
+}
 
-  if (!applied || applied.length === 0) {
-    return { ok: false, pending: [], refusals: [...refusals, baselineHelp(migrations)], notes };
-  }
-
-  const recorded = new Set(applied);
-  const local = new Set(versions);
-  const newest = [...recorded].sort().at(-1);
-  const oldestLocal = migrations[0]?.version;
-  const unknown = [...recorded].filter(v => !local.has(v)).sort();
-  for (const version of unknown) {
-    if (oldestLocal && version >= oldestLocal) {
-      refusals.push(`production records ${version}, which is not in ${MIGRATIONS_DIR}; commit that migration or reconcile the history`);
-    } else {
-      notes.push(`ignoring recorded version ${version}, older than every file in ${MIGRATIONS_DIR}`);
-    }
-  }
-
-  const pending = migrations.filter(m => !recorded.has(m.version));
-  const gap = pending.filter(m => m.version < newest);
-  if (gap.length > 0) {
-    refusals.push(
-      [
-        `history gap: production already records ${newest}, but these older migrations are not recorded:`,
-        ...gap.map(m => `  ${m.file}`),
-        'A human must check whether each one is live and either record it (if applied) or rename it to a newer version.',
-      ].join('\n'),
-    );
-  }
-
-  for (const migration of pending) {
+function scanDestructive(migrations) {
+  const refusals = [];
+  const notes = [];
+  for (const migration of migrations) {
     const findings = destructiveFindings(migration.sql);
     if (findings.length === 0) continue;
     const reason = approvalReason(migration.sql);
@@ -311,9 +286,58 @@ export function planMigrations({ files, applied }) {
       );
     }
   }
+  return { refusals, notes };
+}
 
+export function checkMigrations({ files, candidates }) {
+  const parsed = parseFiles(files);
+  const wanted = new Set(candidates);
+  const scan = scanDestructive(parsed.migrations.filter(m => wanted.has(m.file)));
+  const refusals = [...parsed.refusals, ...scan.refusals];
+  return { ok: refusals.length === 0, refusals, notes: scan.notes };
+}
+
+export function planMigrations({ files, applied }) {
+  const { migrations, refusals } = parseFiles(files);
+  const notes = [];
+  if (!applied || applied.length === 0) {
+    return { ok: false, pending: [], refusals: [...refusals, baselineHelp(migrations)], notes };
+  }
+
+  const recorded = new Set(applied);
+  const local = new Set(migrations.map(m => m.version));
+  const newest = [...recorded].sort().at(-1);
+  const oldestLocal = migrations[0]?.version;
+  for (const version of [...recorded].filter(v => !local.has(v)).sort()) {
+    if (oldestLocal && version >= oldestLocal) {
+      refusals.push(`production records ${version}, which is not in ${MIGRATIONS_DIR}; commit that migration or reconcile the history`);
+    } else {
+      notes.push(`ignoring recorded version ${version}, older than every file in ${MIGRATIONS_DIR}`);
+    }
+  }
+
+  const pending = migrations.filter(m => !recorded.has(m.version));
+  const gap = pending.filter(m => m.version < newest);
+  if (gap.length > 0) {
+    refusals.push(
+      [
+        `history gap: production already records ${newest}, but these older migrations are not recorded:`,
+        ...gap.map(m => `  ${m.file}`),
+        'A human must check whether each one is live and either record it (if applied) or rename it to a newer version.',
+      ].join('\n'),
+    );
+  }
+
+  const scan = scanDestructive(pending);
+  refusals.push(...scan.refusals);
+  notes.push(...scan.notes);
   return { ok: refusals.length === 0, pending: refusals.length === 0 ? pending : [], refusals, notes };
 }
+
+const USAGE = `Usage:
+  migrations-gate.mjs plan [--dir DIR] (--applied VERSIONS_FILE | --no-history)
+  migrations-gate.mjs check [--dir DIR] FILE...
+  migrations-gate.mjs tables FILE...`;
 
 function parseArgs(argv) {
   const [command, ...rest] = argv;
@@ -327,23 +351,31 @@ function parseArgs(argv) {
   return options;
 }
 
+function report(result) {
+  for (const note of result.notes) console.error(`note: ${note}`);
+  if (!result.ok) console.error(`REFUSED (${result.refusals.length}):\n\n${result.refusals.join('\n\n')}`);
+  return result.ok;
+}
+
 function main(argv) {
   const options = parseArgs(argv);
   if (options.command === 'tables') {
     for (const file of options.files) for (const table of touchedTables(readFileSync(file, 'utf8'))) console.log(table);
     return 0;
   }
+  if (options.command === 'check') {
+    const result = checkMigrations({ files: readMigrations(resolve(options.dir)), candidates: options.files.map(f => basename(f)) });
+    if (!report(result)) return 1;
+    console.error(`Checked ${options.files.length} file(s): no refusal.`);
+    return 0;
+  }
   if (options.command !== 'plan' || options.applied === undefined) {
-    console.error('Usage: migrations-gate.mjs plan [--dir DIR] (--applied VERSIONS_FILE | --no-history)\n       migrations-gate.mjs tables FILE...');
+    console.error(USAGE);
     return 2;
   }
   const applied = options.applied === null ? null : readFileSync(options.applied, 'utf8').split('\n').map(v => v.trim()).filter(Boolean);
   const result = planMigrations({ files: readMigrations(resolve(options.dir)), applied });
-  for (const note of result.notes) console.error(`note: ${note}`);
-  if (!result.ok) {
-    console.error(`REFUSED (${result.refusals.length}):\n\n${result.refusals.join('\n\n')}`);
-    return 1;
-  }
+  if (!report(result)) return 1;
   console.error(result.pending.length === 0 ? 'Nothing pending.' : `Pending (${result.pending.length}):`);
   for (const migration of result.pending) console.log(join(options.dir, migration.file));
   return 0;

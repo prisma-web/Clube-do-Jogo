@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { isNecessaryComment, scanSqlComments } from '../../eslint/no-unnecessary-comments.mjs';
 import {
   approvalReason,
+  checkMigrations,
   destructiveFindings,
   planMigrations,
   readMigrations,
@@ -117,6 +118,16 @@ test('badly named and duplicated versions are refused', () => {
   assert.match(plan.refusals.join('\n'), /version 20260201000000 is used by more than one file/);
 });
 
+test('the static check scans only the named files but validates every file name', () => {
+  const files = [file('20260101000000', 'TRUNCATE games;'), file('20260201000000', 'DELETE FROM games;'), { file: 'notes.sql', path: 'x', sql: '' }];
+  const result = checkMigrations({ files, candidates: ['20260201000000_change.sql'] });
+  assert.equal(result.ok, false);
+  assert.equal(result.refusals.length, 2);
+  assert.match(result.refusals[0], /notes\.sql: name must be/);
+  assert.match(result.refusals[1], /20260201000000_change\.sql[\s\S]*\[delete\]/);
+  assert.doesNotMatch(result.refusals.join('\n'), /truncate/);
+});
+
 test('each rule fires on its statement', () => {
   const cases = {
     'drop-object': ['DROP TABLE public.games;', 'drop schema old cascade;', 'DROP FUNCTION IF EXISTS public.f();', 'DROP MATERIALIZED VIEW v;', 'DROP TYPE public.choice;'],
@@ -194,6 +205,9 @@ test('the CLI prints pending paths and exits 1 on refusal', () => {
   const ok = run('--applied', applied);
   assert.equal(ok.status, 0, ok.stderr);
   assert.equal(ok.stdout, `${join(dir, '20260201000000_b.sql')}\n`);
+
+  const check = spawnSync(process.execPath, [gate, 'check', '--dir', dir, join(dir, '20260201000000_b.sql')], { encoding: 'utf8' });
+  assert.equal(check.status, 0, check.stderr);
 
   const none = run('--no-history');
   assert.equal(none.status, 1);
