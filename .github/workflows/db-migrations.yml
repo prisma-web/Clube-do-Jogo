@@ -1,0 +1,111 @@
+name: Database migrations
+
+on:
+  pull_request:
+    paths:
+      - supabase/migrations/**
+      - scripts/migrations-gate.mjs
+      - scripts/apply-migrations.sh
+      - scripts/throwaway-postgres.sh
+      - scripts/sql-steps.sh
+      - tests/migrations/**
+      - .github/workflows/db-migrations.yml
+  push:
+    branches: [master]
+    paths:
+      - supabase/migrations/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  plan:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: db-migrations-plan-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    env:
+      HAS_READONLY_URL: ${{ secrets.SUPABASE_DB_READONLY_URL != '' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Install the Postgres 17 client
+        run: |
+          sudo apt-get install -y -qq postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -qq postgresql-client-17
+          echo /usr/lib/postgresql/17/bin >> "$GITHUB_PATH"
+      - name: Check the migrations this PR adds or changes
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          while IFS= read -r file; do
+            echo "::warning file=$file::CI applies a migration once, by version. Changing or removing a merged migration does not change production."
+          done < <(git diff --name-only --diff-filter=MDR "$BASE_SHA...$HEAD_SHA" -- supabase/migrations)
+          mapfile -t changed < <(git diff --name-only --diff-filter=AMR "$BASE_SHA...$HEAD_SHA" -- supabase/migrations)
+          node scripts/migrations-gate.mjs check "${changed[@]}"
+      - name: Apply to a throwaway Postgres
+        run: bash tests/migrations/apply-migrations-e2e.sh
+      - name: Plan against production (read-only)
+        if: env.HAS_READONLY_URL == 'true'
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_READONLY_URL }}
+        run: scripts/apply-migrations.sh plan --out "$RUNNER_TEMP/db-migrations"
+
+  apply:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: Production
+    concurrency:
+      group: db-migrations-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Install the Postgres 17 client
+        run: |
+          sudo apt-get install -y -qq postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -qq postgresql-client-17
+          echo /usr/lib/postgresql/17/bin >> "$GITHUB_PATH"
+      - name: Apply pending migrations
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: scripts/apply-migrations.sh apply --out "$RUNNER_TEMP/db-migrations"
+      - name: Encrypt the schema dumps
+        if: always()
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          for dump in "$RUNNER_TEMP"/db-migrations/schema-*.sql; do
+            [[ -f "$dump" ]] || continue
+            gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 --symmetric --cipher-algo AES256 \
+              --output "$dump.gpg" "$dump" <<< "$SUPABASE_DB_URL"
+            rm "$dump"
+          done
+      - name: Keep the evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: db-migrations-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/db-migrations
+          retention-days: 30
+          if-no-files-found: warn
