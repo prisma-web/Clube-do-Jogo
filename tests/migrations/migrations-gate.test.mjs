@@ -238,15 +238,76 @@ test('backslashes and routines that are never called stay clean', () => {
   for (const sql of clean) assert.deepEqual(rules(sql), [], sql);
 });
 
+test('the second review bypasses are refused without the marker', () => {
+  const destructiveG6 = 'CREATE FUNCTION public.g6() RETURNS int LANGUAGE sql AS $$ DELETE FROM public.t RETURNING 1 $$;\n';
+  const cases = {
+    'calls-destructive-routine': [
+      'CREATE FUNCTION public.f() RETURNS void LANGUAGE sql AS $$ DROP TABLE public.t3 $$; SELECT public."f"();',
+      'CREATE FUNCTION public."f"() RETURNS void LANGUAGE sql AS $$ DROP TABLE public.t3 $$; SELECT public.F();',
+      'CREATE FUNCTION public."cleanupOld"() RETURNS void LANGUAGE sql AS $$ DELETE FROM public.t $$; SELECT public."cleanupOld"();',
+      'CREATE FUNCTION public.f() RETURNS void LANGUAGE sql AS $$ DROP TABLE public.t3 $$; SELECT public.U&"f"();',
+      "CREATE FUNCTION public.f() RETURNS void LANGUAGE sql AS $$ DROP TABLE public.t3 $$; SELECT public.U&\"!0066\" UESCAPE '!'();",
+      "CREATE FUNCTION fÉ() RETURNS void LANGUAGE sql AS $$ DELETE FROM t $$; SELECT \"fÉ\"();",
+      `${destructiveG6}CREATE FUNCTION public.f6() RETURNS int LANGUAGE sql RETURN public.g6();\nSELECT public.f6();`,
+      `${destructiveG6}CREATE FUNCTION public.f6() RETURNS int LANGUAGE sql BEGIN ATOMIC SELECT CASE WHEN true THEN public.g6() END; END;\nSELECT public.f6();`,
+      'CREATE PROCEDURE public.p8() LANGUAGE sql BEGIN ATOMIC DELETE FROM public.games; END;\nCALL public.p8();',
+    ],
+    'drop-object': [
+      "DO U&'BEGIN !0044ROP TABLE public.t1; END;' /* c */ UESCAPE '!';",
+      "DO U&'BEGIN !0044ROP TABLE public.t1; END;' /* a /* nested */ */ UESCAPE -- c\n '!';",
+      'CREATE FUNCTION f() RETURNS int LANGUAGE sql BEGIN ATOMIC SELECT CASE WHEN true THEN 1 END; END; DROP TABLE x;',
+      'CREATE FUNCTION f() RETURNS int LANGUAGE sql BEGIN ATOMIC SELECT begin FROM t; END; DROP TABLE games; END;',
+      'DROP GROUP old_group;',
+    ],
+    'update-without-where': ["UPDATE U&\"games\" SET title='wiped';", 'UPDATE "games" SET "where" = 1;'],
+    'alter-column-type': ["ALTER TABLE public.votes ALTER COLUMN U&\"choice\" UESCAPE '!' TYPE varchar(10);"],
+    'drop-column': ['ALTER FOREIGN TABLE remote_games DROP COLUMN title;'],
+    'set-schema': ['ALTER TABLE public.games SET SCHEMA archive;', 'ALTER FUNCTION public.f() SET SCHEMA archive;'],
+  };
+  for (const [rule, statements] of Object.entries(cases)) {
+    for (const sql of statements) assert.ok(rules(sql).includes(rule), `${rule} should fire on ${sql} (got ${rules(sql)})`);
+  }
+});
+
+test('SQL the gate cannot parse is refused and cannot be approved', () => {
+  const unparsed = [
+    "SELECT 'oops;",
+    'SELECT $$never closed;',
+    "DO U&'BEGIN END' UESCAPE;",
+    "SELECT U&'x' UESCAPE E'!';",
+    'CREATE FUNCTION f() RETURNS int LANGUAGE sql BEGIN ATOMIC SELECT 1;',
+  ];
+  for (const sql of unparsed) {
+    const findings = destructiveFindings(`-- ci: destructive-approved sim\n${sql}`);
+    assert.deepEqual(findings.map(f => [f.rule, f.approvable]), [['unparsed', false]], sql);
+  }
+});
+
+test('quoted names and SQL-standard bodies that keep data are clean', () => {
+  const clean = [
+    'CREATE FUNCTION public."cleanupOld"() RETURNS void LANGUAGE sql AS $$ DELETE FROM public.t $$; SELECT 1;',
+    'CREATE FUNCTION public."cleanupOld"() RETURNS void LANGUAGE sql AS $$ DELETE FROM public.t $$; SELECT public.cleanupOld();',
+    'CREATE FUNCTION public.f7() RETURNS int LANGUAGE sql BEGIN ATOMIC SELECT 1; END;',
+    'BEGIN;\nCREATE FUNCTION public.f7() RETURNS int LANGUAGE sql BEGIN ATOMIC SELECT CASE WHEN true THEN 1 END; SELECT 2; END;\nCOMMIT;',
+    'CREATE PROCEDURE public.p8() LANGUAGE sql BEGIN ATOMIC DELETE FROM public.games; END;',
+    'CREATE FUNCTION public.f6() RETURNS int LANGUAGE sql RETURN 1;\nSELECT public.f6();',
+    "UPDATE U&\"games\" SET title = 'x' WHERE id = 1;",
+    'ALTER TABLE votes DROP CONSTRAINT "k";\nALTER TABLE "votes" ADD CONSTRAINT "k" CHECK (true);',
+  ];
+  for (const sql of clean) assert.deepEqual(rules(sql), [], sql);
+});
+
 test('touched tables cover every table a statement writes or alters', () => {
   const sql = [
+    'ALTER TABLE "public"."club_comments" ADD COLUMN b int;',
+    'UPDATE U&"goty_votes" SET a = 1 WHERE true;',
     'ALTER TABLE public.votes ADD COLUMN a int;',
     'ALTER TABLE IF EXISTS ONLY games ENABLE ROW LEVEL SECURITY;',
     'UPDATE public.club_rewards r SET a = 1 WHERE true;',
     'INSERT INTO public.goty_events (y) VALUES (1);',
     'CREATE FUNCTION f() RETURNS void LANGUAGE sql AS $$ UPDATE hidden SET a = 1 $$;',
   ].join('\n');
-  assert.deepEqual(touchedTables(sql), ['public.club_rewards', 'public.games', 'public.goty_events', 'public.votes']);
+  assert.deepEqual(touchedTables(sql), ['public.club_comments', 'public.club_rewards', 'public.games', 'public.goty_events', 'public.goty_votes', 'public.votes']);
 });
 
 test('the approval marker is accepted by the comment lint and read by the gate', () => {

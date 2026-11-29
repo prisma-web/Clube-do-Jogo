@@ -9,7 +9,7 @@ const BLOCK_START = '\u0001';
 const BLOCK_END = '\u0002';
 const DOLLAR_TAG = /\$(?:[A-Za-z_][A-Za-z0-9_]*)?\$/y;
 const QUOTE_CONTINUATION = /(?:[ \t\r\f\v]|--[^\n]*)*\n(?:\s|--[^\n]*)*'/y;
-const UESCAPE = /\s*UESCAPE\s*'([^'])'/iy;
+const UESCAPE = /UESCAPE(?![\p{L}\p{N}_$])/iuy;
 const E_ESCAPE = /''|\\(?:([0-7]{1,3})|x([0-9A-Fa-f]{1,2})|u([0-9A-Fa-f]{4})|U([0-9A-Fa-f]{8})|([\s\S]))/g;
 const E_CONTROL = { b: '\b', f: '\f', n: '\n', r: '\r', t: '\t' };
 const IDENT_CHAR = /[\p{L}\p{N}_$]/u;
@@ -17,17 +17,23 @@ const FILE_NAME = /^(\d{14})_([a-z0-9_]+)\.sql$/;
 const NAME = String.raw`(?:"Q\d+"|[\p{L}_][\p{L}\p{N}_$]*)`;
 const QUALIFIED = String.raw`${NAME}(?:\s*\.\s*${NAME}){0,2}(?![\p{L}\p{N}_$])`;
 const TABLE = String.raw`(?:ONLY\s+)?(${QUALIFIED})(?:\s*\*)?`;
-const sqlPattern = source => new RegExp(source, 'u');
+const sqlPattern = (source, flags = '') => new RegExp(source, `u${flags}`);
+const word = (name, flags) => sqlPattern(String.raw`(?<![\p{L}\p{N}_$])(?:${name})(?![\p{L}\p{N}_$])`, flags);
 
 const DO_HEAD = /\bDO(?:\s+LANGUAGE\s+\S+)?\s*$/i;
 const ROUTINE_HEAD = new RegExp(String.raw`\bCREATE\s+(?:OR\s+REPLACE\s+)?(?:FUNCTION|PROCEDURE)\s+(${QUALIFIED})\s*\([\s\S]*\bAS\s*$`, 'iu');
+const ROUTINE_CREATE = sqlPattern(String.raw`^CREATE\s+(?:OR\s+REPLACE\s+)?(?:FUNCTION|PROCEDURE)\s+(${QUALIFIED})\s*\(`);
+const ATOMIC_BODY = word(String.raw`BEGIN\s+ATOMIC`);
+const RETURN_BODY = word('RETURN');
+const CASE_OR_END = word('CASE|END', 'g');
+const CALL = sqlPattern(String.raw`(?<![\p{L}\p{N}_$])(${NAME})\s*\(`, 'g');
 const ROUTINE_DDL = /^(?:CREATE\s+(?:OR\s+REPLACE\s+)?(?:FUNCTION|PROCEDURE|(?:CONSTRAINT\s+)?TRIGGER|POLICY)|ALTER\s+(?:FUNCTION|PROCEDURE|ROUTINE|POLICY)|DROP|GRANT|REVOKE|COMMENT)\b/;
 const UPDATE_HEAD = sqlPattern(String.raw`\bUPDATE\s+${TABLE}(?:\s+(?:AS\s+)?${NAME})?\s+SET\b`);
-const ALTER_TABLE_HEAD = sqlPattern(String.raw`\bALTER\s+TABLE\s+(?:IF\s+EXISTS\s+)?${TABLE}\s*`);
+const ALTER_TABLE_HEAD = sqlPattern(String.raw`\bALTER\s+(?:FOREIGN\s+)?TABLE\s+(?:IF\s+EXISTS\s+)?${TABLE}\s*`);
 const DROP_CONSTRAINT = sqlPattern(String.raw`^DROP\s+CONSTRAINT\s+(?:IF\s+EXISTS\s+)?(${NAME})`);
 const ADD_CONSTRAINT = sqlPattern(String.raw`^ADD\s+CONSTRAINT\s+(${NAME})`);
 const TOUCHED_TABLE = [
-  ALTER_TABLE_HEAD,
+  sqlPattern(String.raw`\bALTER\s+TABLE\s+(?:IF\s+EXISTS\s+)?${TABLE}`),
   UPDATE_HEAD,
   sqlPattern(String.raw`\bDELETE\s+FROM\s+${TABLE}`),
   sqlPattern(String.raw`\bTRUNCATE\s+(?:TABLE\s+)?${TABLE}`),
@@ -38,21 +44,19 @@ const TOUCHED_TABLE = [
 ];
 const DROPPED_OBJECTS = [
   'TABLE', 'FOREIGN TABLE', 'VIEW', 'MATERIALIZED VIEW', 'SCHEMA', 'FUNCTION', 'PROCEDURE', 'ROUTINE', 'AGGREGATE',
-  'TYPE', 'DOMAIN', 'SEQUENCE', 'EXTENSION', 'OWNED BY', 'DATABASE', 'ROLE', 'USER', 'SERVER', 'PUBLICATION', 'RULE',
+  'TYPE', 'DOMAIN', 'SEQUENCE', 'EXTENSION', 'OWNED BY', 'DATABASE', 'ROLE', 'USER', 'GROUP', 'SERVER', 'PUBLICATION', 'RULE',
 ];
 const DROP_OBJECT = new RegExp(String.raw`\bDROP\s+(?:${DROPPED_OBJECTS.map(o => o.replace(' ', String.raw`\s+`)).join('|')})\b`);
-
-const callPattern = name => sqlPattern(String.raw`(?<![\p{L}\p{N}_$])${name.replace(/[$"]/g, '\\$&')}\s*\(`);
 
 export const DESTRUCTIVE_RULES = [
   {
     id: 'drop-object',
-    reason: 'DROP of a table, view, schema, routine, type, sequence, extension, role, or everything a role owns',
+    reason: 'DROP of a table, view, schema, routine, type, sequence, extension, role, group, or everything a role owns',
     matches: ({ sql }) => DROP_OBJECT.test(sql),
   },
   {
     id: 'drop-column',
-    reason: 'ALTER TABLE ... DROP COLUMN',
+    reason: 'ALTER [FOREIGN] TABLE ... DROP COLUMN',
     matches: ({ actions }) => actions.some(action => /^DROP\s+/.test(action) && !/^DROP\s+CONSTRAINT\b/.test(action)),
   },
   {
@@ -73,12 +77,17 @@ export const DESTRUCTIVE_RULES = [
   {
     id: 'unparsed-alter-table',
     reason: 'ALTER TABLE whose table name the gate cannot read',
-    matches: ({ sql, table }) => table === null && /\bALTER\s+TABLE\b/.test(sql),
+    matches: ({ sql, table }) => table === null && /\bALTER\s+(?:FOREIGN\s+)?TABLE\b/.test(sql),
   },
   {
     id: 'rename',
     reason: 'RENAME breaks the code that is live',
     matches: ({ sql }) => /\bALTER\b/.test(sql) && /\bRENAME\b/.test(sql),
+  },
+  {
+    id: 'set-schema',
+    reason: 'SET SCHEMA moves the object away from the name the live code uses',
+    matches: ({ sql }) => /^ALTER\b.*\bSET\s+SCHEMA\b/.test(sql),
   },
   {
     id: 'truncate',
@@ -95,7 +104,7 @@ export const DESTRUCTIVE_RULES = [
     reason: 'UPDATE without WHERE rewrites every row',
     matches: ({ sql }) => {
       const head = sql.match(UPDATE_HEAD);
-      return Boolean(head) && !/\bWHERE\b/.test(topLevel(sql.slice(head.index + head[0].length)));
+      return Boolean(head) && !/\bWHERE\b/.test(maskParens(sql.slice(head.index + head[0].length)));
     },
   },
   {
@@ -116,7 +125,7 @@ export const DESTRUCTIVE_RULES = [
   {
     id: 'calls-destructive-routine',
     reason: 'calls a function or procedure that this file defines with a destructive body',
-    matches: ({ sql }, index, { destructiveRoutines }) => !ROUTINE_DDL.test(sql) && destructiveRoutines.some(name => callPattern(name).test(sql)),
+    matches: ({ sql, calls }, index, { destructiveRoutines }) => !ROUTINE_DDL.test(sql) && destructiveRoutines.some(name => calls.has(name)),
   },
   {
     id: 'transaction-control',
@@ -136,13 +145,13 @@ export const DESTRUCTIVE_RULES = [
   },
 ];
 
-function topLevel(sql) {
+function maskParens(sql) {
   let depth = 0;
   let out = '';
   for (const ch of sql) {
     if (ch === '(') depth += 1;
-    else if (ch === ')') depth -= 1;
-    else if (depth === 0) out += ch;
+    out += depth === 0 ? ch : ' ';
+    if (ch === ')') depth -= 1;
   }
   return out;
 }
@@ -174,13 +183,39 @@ function readQuoted(sql, start, quote, backslashEscapes) {
   throw new Error(`unterminated ${quote} quote starting at offset ${start}`);
 }
 
+function commentEnd(sql, i) {
+  if (sql.startsWith('--', i)) {
+    const end = sql.indexOf('\n', i);
+    return end === -1 ? sql.length : end;
+  }
+  if (!sql.startsWith('/*', i)) return i;
+  let depth = 1;
+  let at = i + 2;
+  while (at < sql.length && depth > 0) {
+    const pair = sql.slice(at, at + 2);
+    depth += pair === '/*' ? 1 : pair === '*/' ? -1 : 0;
+    at += pair === '/*' || pair === '*/' ? 2 : 1;
+  }
+  return at;
+}
+
+function skipBlank(sql, i) {
+  for (;;) {
+    while (/\s/.test(sql[i] ?? '')) i += 1;
+    const end = commentEnd(sql, i);
+    if (end === i) return i;
+    i = end;
+  }
+}
+
 function codePoint(hex) {
   const value = parseInt(hex, 16);
   return value <= 0x10ffff ? String.fromCodePoint(value) : '\ufffd';
 }
 
-function decodeLiteral(raw, mode, escape) {
-  if (mode === 'plain') return raw.replace(/''/g, "'");
+function decode(raw, mode, quote, escape) {
+  const doubled = new RegExp(quote + quote, 'g');
+  if (mode === 'plain') return raw.replace(doubled, quote);
   if (mode === 'E') {
     return raw.replace(E_ESCAPE, (all, oct, hex, u4, u8, other) => {
       if (all === "''") return "'";
@@ -191,28 +226,34 @@ function decodeLiteral(raw, mode, escape) {
     });
   }
   const e = escape.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&');
-  return raw.replace(new RegExp(`''|${e}(?:${e}|\\+([0-9A-Fa-f]{6})|([0-9A-Fa-f]{4}))`, 'g'), (all, six, four) =>
-    all === "''" ? "'" : six || four ? codePoint(six ?? four) : escape,
+  return raw.replace(new RegExp(`${quote}${quote}|${e}(?:${e}|\\+([0-9A-Fa-f]{6})|([0-9A-Fa-f]{4}))`, 'g'), (all, six, four) =>
+    all === quote + quote ? quote : six || four ? codePoint(six ?? four) : escape,
   );
 }
 
-function readLiteral(sql, quote, mode) {
-  let end = readQuoted(sql, quote, "'", mode === 'E');
-  let raw = sql.slice(quote + 1, end - 1);
-  for (;;) {
+function uescape(sql, end) {
+  const at = skipBlank(sql, end);
+  UESCAPE.lastIndex = at;
+  if (!UESCAPE.exec(sql)) return { escape: '\\', end };
+  const literal = skipBlank(sql, UESCAPE.lastIndex);
+  if (sql[literal] !== "'" || sql[literal + 1] === "'" || sql[literal + 2] !== "'") {
+    throw new Error(`UESCAPE at offset ${at} is not followed by a one-character '...' literal`);
+  }
+  return { escape: sql[literal + 1], end: literal + 3 };
+}
+
+function readText(sql, start, quote, mode) {
+  let end = readQuoted(sql, start, quote, mode === 'E');
+  let raw = sql.slice(start + 1, end - 1);
+  while (quote === "'") {
     QUOTE_CONTINUATION.lastIndex = end;
     if (!QUOTE_CONTINUATION.exec(sql)) break;
     const next = QUOTE_CONTINUATION.lastIndex - 1;
     end = readQuoted(sql, next, "'", mode === 'E');
     raw += sql.slice(next + 1, end - 1);
   }
-  let escape = '\\';
-  if (mode === 'U') {
-    UESCAPE.lastIndex = end;
-    const clause = UESCAPE.exec(sql);
-    if (clause) [end, escape] = [UESCAPE.lastIndex, clause[1]];
-  }
-  return { text: decodeLiteral(raw, mode, escape), end };
+  const clause = mode === 'U' ? uescape(sql, end) : { escape: '\\', end };
+  return { text: decode(raw, mode, quote, clause.escape), end: clause.end };
 }
 
 function dollarTag(sql, at) {
@@ -220,21 +261,34 @@ function dollarTag(sql, at) {
   return DOLLAR_TAG.exec(sql)?.[0];
 }
 
-function canonicalTable(name) {
-  const parts = name.replace(/\s+/g, '').toLowerCase().split('.');
+const asciiUpper = sql => sql.replace(/[a-z]+/g, s => s.toUpperCase());
+
+function nameKey(name, ctx) {
+  const quoted = name.match(/^"Q(\d+)"$/);
+  return quoted ? ctx.quoted[quoted[1]] : name.replace(/[A-Z]+/g, s => s.toLowerCase());
+}
+
+function canonicalTable(name, ctx) {
+  const parts = name.replace(/\s+/g, '').split('.').map(part => nameKey(part, ctx));
   return parts.length === 1 ? `public.${parts[0]}` : parts.slice(-2).join('.');
 }
 
-function routineName(name) {
-  return name.replace(/\s+/g, '').split('.').at(-1).toUpperCase();
+function routineName(name, ctx) {
+  return nameKey(name.replace(/\s+/g, '').split('.').at(-1), ctx);
 }
 
 function embedded(out, body, ctx, placeholder) {
   const head = out.slice(out.lastIndexOf(';') + 1);
   if (DO_HEAD.test(head)) return ` $$; ${BLOCK_START} ${normalize(body, ctx, false)} ; ${BLOCK_END} `;
   const routine = head.match(ROUTINE_HEAD);
-  if (routine) ctx.routines.push({ name: routineName(routine[1]), statements: splitStatements(normalize(body, ctx, false), true) });
+  if (routine) ctx.routines.push({ name: routineName(routine[1], ctx), statements: splitStatements(normalize(body, ctx, false), true, ctx) });
   return placeholder;
+}
+
+function quotedName(name, ctx) {
+  let index = ctx.quoted.indexOf(name);
+  if (index === -1) index = ctx.quoted.push(name) - 1;
+  return `"Q${index}"`;
 }
 
 function normalize(sql, ctx, psqlInput) {
@@ -244,33 +298,23 @@ function normalize(sql, ctx, psqlInput) {
     const ch = sql[i];
     const next = sql[i + 1];
     const afterName = IDENT_CHAR.test(sql[i - 1] ?? '');
+    const unicode = !afterName && (ch === 'U' || ch === 'u') && next === '&' ? sql[i + 2] : null;
     const literal =
       ch === "'" ? 'plain'
       : !afterName && (ch === 'E' || ch === 'e') && next === "'" ? 'E'
-      : !afterName && (ch === 'U' || ch === 'u') && next === '&' && sql[i + 2] === "'" ? 'U'
+      : unicode === "'" ? 'U'
       : null;
-    if (ch === '-' && next === '-') {
-      const end = sql.indexOf('\n', i);
-      i = end === -1 ? sql.length : end;
+    const comment = commentEnd(sql, i);
+    if (comment > i) {
       out += ' ';
-    } else if (ch === '/' && next === '*') {
-      let depth = 1;
-      i += 2;
-      while (i < sql.length && depth > 0) {
-        const pair = sql.slice(i, i + 2);
-        depth += pair === '/*' ? 1 : pair === '*/' ? -1 : 0;
-        i += pair === '/*' || pair === '*/' ? 2 : 1;
-      }
-      out += ' ';
+      i = comment;
     } else if (literal) {
-      const { text, end } = readLiteral(sql, i + { plain: 0, E: 1, U: 2 }[literal], literal);
+      const { text, end } = readText(sql, i + { plain: 0, E: 1, U: 2 }[literal], "'", literal);
       out += embedded(out, text, ctx, "''");
       i = end;
-    } else if (ch === '"') {
-      const end = readQuoted(sql, i, '"', false);
-      const name = sql.slice(i, end);
-      if (!ctx.identifiers.has(name)) ctx.identifiers.set(name, `"Q${ctx.identifiers.size}"`);
-      out += ctx.identifiers.get(name);
+    } else if (ch === '"' || unicode === '"') {
+      const { text, end } = readText(sql, ch === '"' ? i : i + 2, '"', ch === '"' ? 'plain' : 'U');
+      out += quotedName(text, ctx);
       i = end;
     } else if (ch === '$' && !afterName && dollarTag(sql, i)) {
       const tag = dollarTag(sql, i);
@@ -291,32 +335,69 @@ function normalize(sql, ctx, psqlInput) {
   return out;
 }
 
-function splitStatements(normalized, nested) {
+function atomicBodyEnd(body) {
+  let depth = 1;
+  for (const match of body.matchAll(CASE_OR_END)) {
+    depth += match[0] === 'CASE' ? 1 : -1;
+    if (depth === 0) return match.index;
+  }
+  return -1;
+}
+
+function standardBody(clean, pieces, at, ctx) {
+  const routine = clean.match(ROUTINE_CREATE);
+  if (!routine) return { clean, at };
+  const name = routineName(routine[1], ctx);
+  const atomic = maskParens(clean).match(ATOMIC_BODY);
+  if (atomic) {
+    const head = clean.slice(0, atomic.index);
+    let body = clean.slice(atomic.index + atomic[0].length);
+    let end = atomicBodyEnd(body);
+    while (end === -1) {
+      at += 1;
+      if (at >= pieces.length) throw new Error(`unterminated BEGIN ATOMIC body of ${name}`);
+      body += `;${pieces[at]}`;
+      end = atomicBodyEnd(body);
+    }
+    if (body.includes(BLOCK_START) || body.includes(BLOCK_END)) throw new Error(`DO block inside the BEGIN ATOMIC body of ${name}`);
+    ctx.routines.push({ name, statements: splitStatements(body.slice(0, end), true, ctx) });
+    return { clean: `${head}BEGIN ATOMIC $$ END${body.slice(end + 3)}`.replace(/\s+/g, ' ').trim(), at };
+  }
+  const expression = maskParens(clean).match(RETURN_BODY);
+  if (expression) ctx.routines.push({ name, statements: splitStatements(`SELECT ${clean.slice(expression.index + 6)}`, true, ctx) });
+  return { clean, at };
+}
+
+function splitStatements(normalized, nested, ctx) {
   const statements = [];
+  const pieces = asciiUpper(normalized).split(';');
   let depth = 0;
-  for (const raw of normalized.toUpperCase().split(';')) {
-    let text = raw;
+  for (let at = 0; at < pieces.length; at += 1) {
+    let text = pieces[at];
     while (text.includes(BLOCK_START) || text.includes(BLOCK_END)) {
       depth += text.includes(BLOCK_START) ? 1 : -1;
       text = text.replace(text.includes(BLOCK_START) ? BLOCK_START : BLOCK_END, ' ');
     }
-    const clean = text.replace(/\s+/g, ' ').trim();
+    const body = standardBody(text.replace(/\s+/g, ' ').trim(), pieces, at, ctx);
+    const clean = body.clean;
+    at = body.at;
     if (!clean) continue;
     const alter = clean.match(ALTER_TABLE_HEAD);
     statements.push({
       sql: clean,
       inBlock: nested || depth > 0,
-      table: alter ? canonicalTable(alter[1]) : null,
+      table: alter ? canonicalTable(alter[1], ctx) : null,
       actions: alter ? splitTopLevel(clean.slice(alter.index + alter[0].length), ',') : [],
+      calls: new Set([...clean.matchAll(CALL)].map(match => routineName(match[1], ctx))),
     });
   }
   return statements;
 }
 
 function parseSql(sql) {
-  const ctx = { identifiers: new Map(), routines: [] };
-  const statements = splitStatements(normalize(sql, ctx, true), false);
-  return { statements, routines: ctx.routines };
+  const ctx = { quoted: [], routines: [] };
+  const statements = splitStatements(normalize(sql, ctx, true), false, ctx);
+  return { statements, routines: ctx.routines, ctx };
 }
 
 function matchingRules(statements, destructiveRoutines) {
@@ -327,7 +408,13 @@ function matchingRules(statements, destructiveRoutines) {
 }
 
 export function destructiveFindings(sql) {
-  const { statements, routines } = parseSql(sql);
+  let parsed;
+  try {
+    parsed = parseSql(sql);
+  } catch (error) {
+    return [{ rule: 'unparsed', reason: 'the gate cannot parse this file, so it cannot check it', approvable: false, statement: error.message }];
+  }
+  const { statements, routines } = parsed;
   const destructiveRoutines = [];
   for (let grew = true; grew; ) {
     grew = false;
@@ -350,11 +437,12 @@ export function approvalReason(sql) {
 }
 
 export function touchedTables(sql) {
+  const { statements, ctx } = parseSql(sql);
   const tables = new Set();
-  for (const { sql: statement } of parseSql(sql).statements) {
+  for (const { sql: statement } of statements) {
     for (const pattern of TOUCHED_TABLE) {
       const name = statement.match(pattern)?.[1];
-      if (name && !name.includes('"')) tables.add(canonicalTable(name));
+      if (name) tables.add(canonicalTable(name, ctx));
     }
   }
   return [...tables].sort();
