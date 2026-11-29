@@ -65,8 +65,8 @@ function ratingOrDash(value: number | null, scale: RatingScale): string {
 function AffinityNumbers({ affinity, scale }: { affinity: RetrospectiveAffinity; scale: RatingScale }) {
   return (
     <>
-      <span className="block text-sm font-bold text-zinc-300"><strong className="text-xl font-black tabular-nums text-sky-200">{affinity.affinityPercent}%</strong> de afinidade de notas</span>
-      <span className="block text-[11px] font-bold text-zinc-500">{affinity.commonGames} jogos avaliados em comum · diferença média de {formatRating(affinity.meanDelta, scale)}</span>
+      <span className="block whitespace-normal text-sm font-bold text-zinc-300"><strong className="text-xl font-black tabular-nums text-sky-200">{affinity.affinityPercent}%</strong> de afinidade de notas</span>
+      <span className="block whitespace-normal text-[11px] font-bold text-zinc-500">{affinity.commonGames} jogos avaliados em comum · diferença média de {formatRating(affinity.meanDelta, scale)}</span>
     </>
   );
 }
@@ -80,7 +80,7 @@ function AffinityCard({ role, affinity, scale, onOpen }: { role: 'closest' | 'fu
         <span className="flex items-center gap-1 text-[9px] font-black uppercase tracking-wider text-zinc-500"><Icon className="size-3" />{retrospectiveAffinityRoleLabels[role]}</span>
         <span className="block truncate text-sm font-extrabold text-zinc-100">{memberName(affinity.profile)}</span>
         <AffinityNumbers affinity={affinity} scale={scale} />
-        {role === 'furthest' && affinity.affinityPercent >= STILL_CLOSE_PERCENT && <span className="mt-1 block text-[11px] font-bold text-emerald-300/90">Mesmo sendo o mais diferente do grupo, vocês ainda concordaram bastante.</span>}
+        {role === 'furthest' && affinity.affinityPercent >= STILL_CLOSE_PERCENT && <span className="mt-1 block whitespace-normal text-[11px] font-bold text-emerald-300/90">Mesmo sendo o mais diferente do grupo, vocês ainda concordaram bastante.</span>}
         <span className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-extrabold text-sky-300">Ver jogos em comum<ChevronRight className="size-3 transition group-hover:translate-x-0.5" /></span>
       </span>
     </button>
