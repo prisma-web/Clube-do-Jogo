@@ -19,6 +19,7 @@ import { themedStyles, useNativeTheme, useThemeColors, radii, spacing, typograph
 import { formatDateTime, type ClubComment } from '@clube-do-jogo/domain';
 import { ReactionPickerSheet, ReactionsListSheet } from './ReactionSheets';
 import { NOMAI_GUTTER, NomaiThreadConnector } from './NomaiThreadConnector';
+import { BadgeMedal } from '@/features/badges/ClubBadges';
 
 const REACTION_LIMIT = 10;
 
@@ -373,6 +374,7 @@ function CommentCard({
           >
             <Text style={styles.authorName} numberOfLines={1}>{authorName}</Text>
           </Pressable>
+          <BadgeMedal userId={comment.user_id} />
           <Text style={styles.timestamp}>{formatDateTime(comment.created_at)}</Text>
         </View>
 

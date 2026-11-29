@@ -268,6 +268,7 @@ export function useSetProgress(): UseMutationResult<void, Error, ProgressVariabl
       void context.queryClient.invalidateQueries({ queryKey: progressKey(context, input.gameId) });
       void context.queryClient.invalidateQueries({ queryKey: ['library', context.sessionEpoch] });
       void context.queryClient.invalidateQueries({ queryKey: ['ranking', context.sessionEpoch] });
+      void context.queryClient.invalidateQueries({ queryKey: ['club-badges', context.sessionEpoch] });
     },
   });
 }

@@ -1,0 +1,17 @@
+{
+  "eyebrow": "PERFIL",
+  "title": "Cada selo guarda o jogo em que você brilhou",
+  "body": "Agora o perfil mostra seus selos do clube, cada um com a capa do jogo em que foi conquistado. No ranking e nos comentários da timeline, uma medalha pequena aparece ao lado do nome. Toque nela para ver qual selo é.",
+  "highlights": [
+    "Meses seguidos: terminou o jogo do mês três meses ou mais sem parar.",
+    "Terminou primeiro: foi a primeira pessoa do clube a terminar o jogo do mês.",
+    "Comentário do mês: o comentário que recebeu reações de mais gente quando o mês fechou."
+  ],
+  "image": {
+    "file": "selos-com-capa.webp",
+    "alt": "Perfil com três selos: 3 meses seguidos e Comentário do mês com a capa de Hades, e Terminou primeiro com a capa de Outer Wilds.",
+    "width": 860,
+    "height": 540,
+    "position": "top"
+  }
+}

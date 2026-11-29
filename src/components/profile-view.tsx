@@ -16,6 +16,7 @@ import { Dialog, DialogContent, DialogTrigger } from './ui/dialog';
 import { GameListCard } from './game-list-card';
 import { FavoriteGameCard } from './favorite-game-card';
 import { PlatformCard } from './platform-card';
+import { BadgeShelf } from './club-badges';
 import { ListSkeleton, Skeleton } from './ui/skeleton';
 import { useUrlDialog, useUrlTab } from '@/hooks/use-url-state';
 
@@ -76,6 +77,8 @@ export function ProfileView({ profileId, own = false }: { profileId: string; own
         {person.bio && <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-zinc-400">{person.bio}</p>}
         {person.created_at && <div className="profile-since mt-4 flex justify-center text-[10px] font-bold text-zinc-500"><span className="inline-flex items-center gap-1.5 whitespace-nowrap"><CalendarDays className="size-3" />Desde {formatDate(person.created_at)}</span></div>}
       </section>
+
+      <BadgeShelf userId={person.id} own={own} />
 
       {getRetrospectiveAvailability().active && <Link href={own ? '/retrospectiva/2026?modo=pessoal' : `/retrospectiva/2026?modo=pessoal&membro=${person.id}`} className="group mb-7 flex items-center gap-3.5 rounded-3xl border border-violet-400/20 bg-violet-500/10 p-3.5 transition hover:border-violet-400/35 hover:bg-violet-500/15">
         <span className="grid size-11 shrink-0 place-items-center rounded-2xl border border-violet-400/25 bg-black/20 text-violet-200"><Globe className="size-5" /></span>
