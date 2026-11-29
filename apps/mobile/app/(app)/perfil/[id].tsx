@@ -7,6 +7,7 @@ import { AppHeader } from '@/components/AppHeader';
 import { Avatar } from '@/components/Avatar';
 import { EmptyState, ErrorState, LoadingState } from '@/components/StateViews';
 import { ProfileTabs } from '@/features/profile/ProfileTabs';
+import { BadgeShelf } from '@/features/badges/ClubBadges';
 import { useApp } from '@/state/app-provider';
 import { useProfile } from '@/state/profile-queries';
 import { getCanonicalProfileUrl } from '@/features/media/canonical-url';
@@ -97,6 +98,8 @@ export default function MemberProfileScreen() {
           </Pressable>
         ) : null}
       </View>
+
+      <BadgeShelf userId={profileId} own={isSelf} />
 
       {retrospective.active ? (
         <Pressable

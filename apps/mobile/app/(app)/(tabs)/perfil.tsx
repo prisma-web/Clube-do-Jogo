@@ -9,6 +9,7 @@ import { EmptyState, ErrorState, LoadingState } from '@/components/StateViews';
 import { ProfileEditSheet } from '@/features/profile/ProfileEditSheet';
 import { PlatformPicker } from '@/features/profile/PlatformPicker';
 import { ProfileTabs } from '@/features/profile/ProfileTabs';
+import { BadgeShelf } from '@/features/badges/ClubBadges';
 import { useApp } from '@/state/app-provider';
 import { useProfile, useUpdateProfile } from '@/state/profile-queries';
 import { RETROSPECTIVE_SEASON_HINT, retrospectiveViewParams } from '@/features/retrospective';
@@ -99,6 +100,8 @@ export default function ProfileScreen() {
         {person.bio ? <Text style={styles.bio}>{person.bio}</Text> : null}
         {person.created_at ? <Text style={styles.since}>Desde {formatShortDate(person.created_at)}</Text> : null}
       </View>
+
+      <BadgeShelf userId={person.id} own />
 
       <ProfileTabs
         favorites={data.favorites}
