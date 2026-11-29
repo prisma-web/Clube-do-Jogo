@@ -10,6 +10,7 @@ import { ProfileTabs } from '@/features/profile/ProfileTabs';
 import { useApp } from '@/state/app-provider';
 import { useProfile } from '@/state/profile-queries';
 import { getCanonicalProfileUrl } from '@/features/media/canonical-url';
+import { currentRetrospectiveYear, retrospectiveViewParams } from '@/features/retrospective';
 import { formatShortDate } from '@/lib/format';
 import { themedStyles, useThemeColors, radii, spacing, typography } from '@/theme';
 
@@ -96,6 +97,20 @@ export default function MemberProfileScreen() {
         ) : null}
       </View>
 
+      <Pressable
+        onPress={() => router.push({
+          pathname: '/(app)/retrospectiva/[year]',
+          params: { year: String(currentRetrospectiveYear()), modo: retrospectiveViewParams.personal, membro: profileId },
+        })}
+        accessibilityRole="button"
+        accessibilityLabel={`Abrir a retrospectiva de ${profile.name ?? 'Membro'}`}
+        style={styles.menuRow}
+      >
+        <Ionicons name="map-outline" size={18} color={colors.violet300} />
+        <Text style={styles.menuLabel}>{isSelf ? 'Sua retrospectiva' : 'Retrospectiva do ano'}</Text>
+        <Ionicons name="chevron-forward" size={16} color={colors.zinc600} />
+      </Pressable>
+
       <ProfileTabs
         favorites={favorites}
         backlog={backlog}
@@ -121,6 +136,19 @@ const useStyles = themedStyles(colors => ({
   name: { ...typography.h2, color: colors.foreground, marginTop: spacing.sm },
   bio: { ...typography.small, color: colors.zinc400, textAlign: 'center', maxWidth: 280 },
   since: { ...typography.tiny, color: colors.zinc600, marginTop: spacing.xs },
+  menuRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    minHeight: 52,
+    borderRadius: radii.lg,
+    borderWidth: 1,
+    borderColor: colors.hairline,
+    backgroundColor: colors.surfaceSofter,
+    paddingHorizontal: spacing.md,
+    marginBottom: spacing.lg,
+  },
+  menuLabel: { flex: 1, ...typography.small, color: colors.zinc300 },
   selfBadge: { marginTop: spacing.xs, borderRadius: radii.full, borderWidth: 1, borderColor: 'rgba(139,92,246,0.3)', backgroundColor: 'rgba(139,92,246,0.12)', paddingHorizontal: spacing.sm, paddingVertical: 4 },
   selfBadgeLabel: { fontSize: 10, fontWeight: '800', color: colors.violet300, textTransform: 'uppercase' },
 }));

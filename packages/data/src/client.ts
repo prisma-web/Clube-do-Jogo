@@ -45,6 +45,7 @@ import { apiRoutes, normalizeSearchQuery, type ApiResponse, type Unvalidated } f
 import { DemoStore, type DemoVote } from './demo';
 import { DataError, requireValue, withDataErrors } from './errors';
 import { GotyDataClient } from './goty';
+import { RetrospectiveDataClient } from './retrospective';
 import type { GameMediaQuery } from './media';
 import type {
   PlatformSearchQuery,
@@ -671,6 +672,7 @@ function commentTimelineFromRows(
 export class DataClient {
   readonly demo: DemoStore;
   readonly goty: GotyDataClient;
+  readonly retrospective: RetrospectiveDataClient;
   readonly rankingFormula: RankingFormula;
   private readonly supabase: DataSupabaseClient | null;
   private readonly api: ApiTransport | null;
@@ -680,6 +682,7 @@ export class DataClient {
     this.api = options.api || null;
     this.demo = options.demo || new DemoStore();
     this.goty = new GotyDataClient(this.supabase, this.demo);
+    this.retrospective = new RetrospectiveDataClient(this.supabase, this.demo);
     this.rankingFormula = options.rankingFormula || 'preference';
   }
 

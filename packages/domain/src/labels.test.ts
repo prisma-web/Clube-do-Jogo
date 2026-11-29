@@ -11,6 +11,8 @@ import {
   missingVoteReasonLabel,
   progressStatusLabels,
   ratingCriterionLabels,
+  retrospectiveHighlightLabels,
+  retrospectiveScopeLabels,
   voteChoiceLabels,
   voteReasonLabel,
   voteReasonLabels,
@@ -57,6 +59,15 @@ test('pins the visible names of domain concepts', () => {
     open: { label: 'Aberto', description: 'Aceita votos' },
     locked: { label: 'Encerrado', description: 'Bloqueia edição' },
     results_published: { label: 'Apurado', description: 'Resultados finais' },
+  });
+  assert.deepEqual(retrospectiveScopeLabels, { club: 'Clube', personal: 'Pessoal' });
+  assert.deepEqual(retrospectiveHighlightLabels, {
+    top_rated: 'Maior nota',
+    most_divisive: 'Mais dividido',
+    most_discussed: 'Fogueira mais acesa',
+    most_completed: 'Mais zerado',
+    longest_wall: 'Muro do ano',
+    game_changed: 'Desvio de rota',
   });
 });
 

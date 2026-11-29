@@ -11,6 +11,7 @@ import { PlatformPicker } from '@/features/profile/PlatformPicker';
 import { ProfileTabs } from '@/features/profile/ProfileTabs';
 import { useApp } from '@/state/app-provider';
 import { useProfile, useUpdateProfile } from '@/state/profile-queries';
+import { currentRetrospectiveYear, retrospectiveViewParams } from '@/features/retrospective';
 import { formatShortDate } from '@/lib/format';
 import { themedStyles, useThemeColors, radii, spacing, typography } from '@/theme';
 import type { Game } from '@clube-do-jogo/domain';
@@ -118,6 +119,25 @@ export default function ProfileScreen() {
       />
 
       <Pressable
+        onPress={() => router.push({
+          pathname: '/(app)/retrospectiva/[year]',
+          params: { year: String(currentRetrospectiveYear()), modo: retrospectiveViewParams.personal },
+        })}
+        accessibilityRole="button"
+        accessibilityLabel="Abrir sua retrospectiva do ano"
+        style={styles.retrospectiveCard}
+      >
+        <View style={styles.retrospectiveIcon}>
+          <Ionicons name="map-outline" size={20} color={colors.violet300} />
+        </View>
+        <View style={styles.retrospectiveText}>
+          <Text style={styles.retrospectiveTitle}>Sua retrospectiva</Text>
+          <Text style={styles.retrospectiveDescription}>O mapa do ano: jogos, notas, votos e afinidades.</Text>
+        </View>
+        <Ionicons name="chevron-forward" size={16} color={colors.zinc600} />
+      </Pressable>
+
+      <Pressable
         onPress={() => router.push({ pathname: '/(app)/perfil/[id]', params: { id: person.id } })}
         accessibilityRole="button"
         accessibilityLabel="Ver perfil público"
@@ -182,6 +202,28 @@ const useStyles = themedStyles(colors => ({
   since: { ...typography.tiny, color: colors.zinc600, marginTop: spacing.xs },
   managePlatforms: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginBottom: spacing.md },
   managePlatformsLabel: { ...typography.small, color: colors.violet300, fontWeight: '800' },
+  retrospectiveCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    borderRadius: radii.xl,
+    borderWidth: 1,
+    borderColor: 'rgba(139,92,246,0.3)',
+    backgroundColor: 'rgba(139,92,246,0.08)',
+    padding: spacing.md,
+    marginBottom: spacing.sm,
+  },
+  retrospectiveIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: radii.lg,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(139,92,246,0.14)',
+  },
+  retrospectiveText: { flex: 1, gap: 2 },
+  retrospectiveTitle: { ...typography.h3, color: colors.foreground },
+  retrospectiveDescription: { ...typography.small, color: colors.zinc400 },
   menuRow: {
     flexDirection: 'row',
     alignItems: 'center',
