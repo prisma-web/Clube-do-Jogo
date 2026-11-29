@@ -96,8 +96,9 @@ export function BadgeShelf({ userId, own }: { userId: string; own: boolean }) {
 }
 
 const useStyles = themedStyles(colors => ({
-  medalRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, flexShrink: 1 },
+  medalRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, flexShrink: 100, minWidth: 20 },
   medal: {
+    flexShrink: 0,
     width: 20,
     height: 20,
     borderRadius: 10,
