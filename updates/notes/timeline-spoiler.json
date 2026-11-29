@@ -1,0 +1,11 @@
+{
+  "eyebrow": "TIMELINE",
+  "title": "Cada um no seu ritmo, sem spoiler no caminho",
+  "body": "Ao comentar ou responder na Timeline, ative “Contém spoiler” e, se quiser, diga até onde o comentário vai. Para quem ainda está no meio do jogo, ele aparece borrado até um toque, e quem já zerou lê tudo direto.",
+  "highlights": [
+    "O aviso mostra até onde vai o spoiler, como “depois do primeiro final”.",
+    "A notificação de um comentário com spoiler não conta o que acontece.",
+    "No app, ao editar um comentário você também liga ou desliga o aviso."
+  ],
+  "image": { "file": "timeline-spoiler.webp", "alt": "Comentário borrado na Timeline com o aviso “Spoiler · depois do primeiro final · toque para ver”.", "width": 860, "height": 560, "position": "center" }
+}
