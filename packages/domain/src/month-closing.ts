@@ -1,6 +1,6 @@
 import { dayKey, daysBetween, formatDayMonth, formatMonth, lastDayOfMonth, shiftDay } from './dates';
 import { monthClosingMilestoneEmoji } from './labels';
-import { formatScore } from './ratings';
+import { formatScore, ratingForScale, type RatingScale } from './ratings';
 import { topReactionOf } from './retrospective';
 import type { ClubComment, ClubCycle, Game, Profile, ProgressStatus } from './types';
 
@@ -143,9 +143,17 @@ function highlightOf(comments: readonly ClubComment[]): MonthClosingHighlight | 
   return best;
 }
 
-export function monthClosingResult(closing: Pick<MonthClosing, 'finishers' | 'memberCount' | 'averageRating'>): string {
+export function formatClosingScore(value: number, scale: RatingScale = 10): string {
+  return formatScore(ratingForScale(value, scale));
+}
+
+export function monthClosingResult(closing: Pick<MonthClosing, 'finishers' | 'memberCount' | 'averageRating'>, scale: RatingScale = 10): string {
   const finished = `${closing.finishers.length} de ${closing.memberCount} ${closing.finishers.length === 1 ? 'terminou' : 'terminaram'}`;
-  return closing.averageRating === null ? `${finished}.` : `${finished}, nota média ${formatScore(closing.averageRating)}.`;
+  return closing.averageRating === null ? `${finished}.` : `${finished}, nota média ${formatClosingScore(closing.averageRating, scale)}.`;
+}
+
+export function monthStoryMilestoneText(milestone: MonthStoryMilestone, closing: MonthClosing, scale: RatingScale = 10): string {
+  return milestone.kind === 'closed' ? `${milestone.text} ${monthClosingResult(closing, scale)}` : milestone.text;
 }
 
 export function monthClosingHighlightText(highlight: MonthClosingHighlight): string {
@@ -167,7 +175,7 @@ export function monthClosingSubtitle(closing: Pick<MonthClosing, 'label' | 'sele
   return closing.selectedBy ? `${closing.label} · escolha de ${memberName(closing.selectedBy)}` : closing.label;
 }
 
-function buildStory(input: MonthClosingInput, finishers: readonly MonthClosingFinisher[], result: string): MonthStory {
+function buildStory(input: MonthClosingInput, finishers: readonly MonthClosingFinisher[]): MonthStory {
   const days = storyRange(input.cycle.month, input.cycle.closed_at ?? null);
   const indexOf = new Map(days.map((day, index) => [day, index]));
   const commentsByDay = new Map<string, ClubComment[]>();
@@ -208,7 +216,7 @@ function buildStory(input: MonthClosingInput, finishers: readonly MonthClosingFi
   }
 
   if (input.cycle.status === 'closed') {
-    milestones.push(milestone('closed', days[days.length - 1], null, `Mês fechado. ${result}`));
+    milestones.push(milestone('closed', days[days.length - 1], null, 'Mês fechado.'));
   }
 
   milestones.sort((left, right) => left.dayIndex - right.dayIndex);
@@ -231,7 +239,6 @@ export function buildMonthClosing(input: MonthClosingInput): MonthClosing {
   const averageRating = ratings.length ? Math.round((ratings.reduce((sum, value) => sum + value, 0) / ratings.length) * 10) / 10 : null;
   const comments = flatComments(input.comments);
   const memberCount = input.members.length;
-  const result = monthClosingResult({ finishers, memberCount, averageRating });
   return {
     month: input.cycle.month,
     label: formatMonth(input.cycle.month),
@@ -247,7 +254,7 @@ export function buildMonthClosing(input: MonthClosingInput): MonthClosing {
     reactionsCount: comments.reduce((sum, comment) => sum + comment.reactions.reduce((count, reaction) => count + reaction.users.length, 0), 0),
     highlight: highlightOf(comments),
     next: input.next,
-    story: buildStory(input, finishers, result),
+    story: buildStory(input, finishers),
   };
 }
 

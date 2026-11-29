@@ -16,6 +16,7 @@ import { NotesChat } from '@/components/notes-chat';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useUrlTab } from '@/hooks/use-url-state';
 import { RetrospectiveBanner } from '@/components/retrospective/retrospective-banner';
+import { ClubShelfEntry } from '@/components/month-closing';
 
 export default function GameOfMonthPage() {
   const supabase = useMemo(() => createClient(), []);
@@ -44,6 +45,8 @@ export default function GameOfMonthPage() {
           <div className="mt-2 h-[3.75rem] max-w-lg overflow-hidden sm:h-16"><p className="game-month-description mx-auto line-clamp-2 text-[11px] leading-relaxed text-white/75 [text-shadow:0_1px_10px_rgba(0,0,0,.9)] sm:text-sm">{description.text}</p>{description.hasMore && <Link href={`/jogos/${game.id}`} className="mt-1 inline-block text-[10px] font-extrabold text-violet-300 transition hover:text-violet-200">Ver mais</Link>}</div>
         </div>
       </section>
+
+      <ClubShelfEntry className="mb-5" />
 
       <Tabs.Root value={activeTab} onValueChange={value => setActiveTab(value as typeof activeTab)}>
         <Tabs.List aria-label="Seções do jogo do mês" className="app-tabs sticky top-[calc(4rem+env(safe-area-inset-top))] z-30 mb-5 grid grid-cols-3 rounded-2xl border border-white/8 bg-[#0c0c0f]/92 p-1.5 shadow-xl backdrop-blur-xl">

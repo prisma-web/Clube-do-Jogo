@@ -12,6 +12,7 @@ import {
   monthClosingResult,
   monthClosingStillPlayingText,
   monthClosingSubtitle,
+  monthStoryMilestoneText,
   type MonthClosingInput,
   type MonthClosingMember,
 } from './month-closing';
@@ -79,7 +80,8 @@ test('summarises who finished, the club rating and the comment of the month', ()
 });
 
 test('tells the month as a day-by-day story with its milestones', () => {
-  const { story } = buildMonthClosing(input());
+  const closing = buildMonthClosing(input());
+  const { story } = closing;
   assert.equal(story.days.length, 31);
   assert.equal(story.firstDayLabel, '1 out');
   assert.equal(story.lastDayLabel, '31 out');
@@ -91,8 +93,11 @@ test('tells the month as a day-by-day story with its milestones', () => {
   assert.deepEqual(story.milestones.map(item => [item.kind, item.dayLabel, item.dayIndex, item.profile?.id ?? null, item.text]), [
     ['first_finish', '9 out', 8, 'p0', 'Ana terminou primeiro, em 8 dias.'],
     ['discussion_peak', '12 out', 11, 'p1', 'Pico da discussão: 3 comentários em um dia.'],
-    ['closed', '31 out', 30, null, 'Mês fechado. 2 de 4 terminaram, nota média 9,0.'],
+    ['closed', '31 out', 30, null, 'Mês fechado.'],
   ]);
+  assert.equal(monthStoryMilestoneText(story.milestones[2], closing), 'Mês fechado. 2 de 4 terminaram, nota média 9,0.');
+  assert.equal(monthStoryMilestoneText(story.milestones[2], closing, 5), 'Mês fechado. 2 de 4 terminaram, nota média 4,5.');
+  assert.equal(monthStoryMilestoneText(story.milestones[0], closing, 5), 'Ana terminou primeiro, em 8 dias.');
 });
 
 test('a quiet month still closes without inventing milestones', () => {
