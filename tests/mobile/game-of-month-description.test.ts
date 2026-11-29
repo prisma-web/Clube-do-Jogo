@@ -38,6 +38,7 @@ mock.module('@/features/progress/ClubProgressCard', { exports: { ClubProgressCar
 mock.module('@/features/timeline/Timeline', { exports: { Timeline: none } });
 mock.module('@/features/notes/PrivateNotes', { exports: { PrivateNotes: none } });
 mock.module('@/features/retrospective/RetrospectiveHomeBanner', { exports: { RetrospectiveHomeBanner: none } });
+mock.module('@/features/month-closing', { exports: { ClubShelfEntry: none } });
 mock.module('@/state/app-provider', {
   exports: {
     useApp: () => ({ userId: 'u', selectedMonth: '2026-11', activeMonth: '2026-11', months: [], isHistorical: false, setSelectedMonth() {} }),

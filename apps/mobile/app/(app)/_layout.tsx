@@ -32,6 +32,7 @@ export default function AppGroupLayout() {
         <Stack.Screen name="perfil/[id]" options={{ title: 'Perfil' }} />
         <Stack.Screen name="configuracoes" options={{ title: 'Configurações' }} />
         <Stack.Screen name="retrospectiva/[year]" options={{ title: 'Retrospectiva' }} />
+        <Stack.Screen name="estante" options={{ title: 'Estante do clube' }} />
         <Stack.Screen
           name="goty-2026"
           options={{

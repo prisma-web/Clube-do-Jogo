@@ -17,6 +17,7 @@ import { EmptyState, ErrorState, LoadingState } from '@/components/StateViews';
 import { Timeline } from '@/features/timeline/Timeline';
 import { PrivateNotes } from '@/features/notes/PrivateNotes';
 import { RetrospectiveHomeBanner } from '@/features/retrospective/RetrospectiveHomeBanner';
+import { ClubShelfEntry } from '@/features/month-closing';
 import { FilterView } from '@/features/themes/FilterView';
 import type { ImageFilter } from '@/features/themes/blend-filter';
 import { useApp } from '@/state/app-provider';
@@ -159,6 +160,8 @@ export default function GameOfMonthScreen() {
               <Ionicons name="chevron-forward" size={14} color={colors.violet300} />
             </View>
           </Pressable>
+
+          <ClubShelfEntry />
 
           <View style={styles.tabRow}>
             {tabs.map(tab => (
