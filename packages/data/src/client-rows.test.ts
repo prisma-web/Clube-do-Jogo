@@ -271,13 +271,13 @@ test('readCommentTimeline does not read profiles for an empty conversation', asy
   assert.deepEqual(calls.map(call => call.table), ['club_comments', 'comment_reactions']);
 });
 
-test('insertComment inserts the row and returns only its id', async () => {
+test('insertComment leaves the spoiler columns to their defaults on a plain comment and returns only its id', async () => {
   const { client, calls } = recorder({ club_comments: { data: { id: 'c1' } } });
   const id = await client.insertComment({ userId: 'u1', gameId: 'g1', clubMonth: '2026-11', parentId: null, body: 'Oi', spoiler: null });
   assert.equal(id, 'c1');
   assert.deepEqual(calls, [{
     table: 'club_comments',
-    chain: [['insert', { user_id: 'u1', game_id: 'g1', club_month: '2026-11', parent_id: null, body: 'Oi', spoiler: false, spoiler_hint: null }], ['select', 'id'], ['single']],
+    chain: [['insert', { user_id: 'u1', game_id: 'g1', club_month: '2026-11', parent_id: null, body: 'Oi' }], ['select', 'id'], ['single']],
   }]);
   assert.equal(await recorder().client.insertComment({ userId: 'u1', gameId: 'g1', clubMonth: '2026-11', parentId: 'c1', body: 'Oi', spoiler: null }), null);
 });

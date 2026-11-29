@@ -18,6 +18,10 @@ export function spoilerVisibility(
   return viewer.finishedGameIds.has(comment.game_id) ? 'revealed' : 'hidden';
 }
 
+export function maskSpoiler(body: string): string {
+  return body.replace(/\S/g, char => (char.charCodeAt(0) % 2 ? 'o' : 'n'));
+}
+
 export function commentSpoiler(spoiler: boolean, hint: string | null | undefined): CommentSpoiler | null {
   if (!spoiler) return null;
   return { hint: hint?.trim() || null };

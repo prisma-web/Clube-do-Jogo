@@ -22,6 +22,7 @@ import {
   commentSpoiler,
   formatDateTime,
   SPOILER_HINT_MAX_LENGTH,
+  maskSpoiler,
   spoilerLabels,
   spoilerTagLabel,
   spoilerVeilLabel,
@@ -385,7 +386,7 @@ function CommentBody({ comment, visibility, onReveal }: { comment: ClubComment; 
   if (visibility === 'hidden') {
     return (
       <Pressable onPress={onReveal} accessibilityRole="button" accessibilityLabel={spoilerVeilLabel(hint)} testID={`comment-spoiler-${comment.id}`} style={styles.spoilerVeil}>
-        <Text style={[styles.body, styles.spoilerHidden]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">{comment.body}</Text>
+        <Text style={[styles.body, styles.spoilerHidden]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">{maskSpoiler(comment.body)}</Text>
         <View style={styles.spoilerChipLayer}>
           <Text style={styles.spoilerChip}>{spoilerVeilLabel(hint)}</Text>
         </View>
@@ -627,7 +628,7 @@ const useStyles = themedStyles((colors, { decor }) => ({
     ...typography.small,
     color: colors.foreground,
   },
-  spoilerVeil: { borderRadius: radii.md, overflow: 'hidden', backgroundColor: colors.surfaceDeep },
+  spoilerVeil: { minHeight: 56, borderRadius: radii.md, overflow: 'hidden', backgroundColor: colors.surfaceDeep },
   spoilerHidden: { color: 'transparent' },
   spoilerChipLayer: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', padding: spacing.xs },
   spoilerChip: {
@@ -635,12 +636,12 @@ const useStyles = themedStyles((colors, { decor }) => ({
     borderRadius: radii.full,
     borderWidth: 1,
     borderColor: colors.hairline,
-    backgroundColor: 'rgba(0,0,0,0.6)',
+    backgroundColor: 'rgba(0,0,0,0.75)',
     paddingHorizontal: spacing.md,
     paddingVertical: 4,
     fontSize: 11,
     fontWeight: '800',
-    color: colors.foreground,
+    color: '#ffffff',
     textAlign: 'center',
   },
   spoilerTag: { marginTop: 4, fontSize: 10, fontWeight: '800', color: colors.amber300 },

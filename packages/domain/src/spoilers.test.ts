@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { commentSpoiler, spoilerVisibility, type SpoilerViewer } from './spoilers';
+import { commentSpoiler, maskSpoiler, spoilerVisibility, type SpoilerViewer } from './spoilers';
 
 const spoiler = { user_id: 'author', game_id: 'outer-wilds', spoiler: { hint: 'final do jogo' } };
 const viewer = (userId: string | null, finished: string[] = []): SpoilerViewer => ({ userId, finishedGameIds: new Set(finished) });
@@ -26,4 +26,12 @@ test('commentSpoiler trims the hint and drops an empty one', () => {
   assert.deepEqual(commentSpoiler(true, '  depois do Interloper  '), { hint: 'depois do Interloper' });
   assert.deepEqual(commentSpoiler(true, '   '), { hint: null });
   assert.deepEqual(commentSpoiler(true, null), { hint: null });
+});
+
+test('a masked spoiler keeps its shape but none of its words', () => {
+  const body = 'O loop vem da sonda.\nFinal!';
+  const masked = maskSpoiler(body);
+  assert.equal(masked.length, body.length);
+  assert.equal(masked.replace(/\S/g, ''), body.replace(/\S/g, ''));
+  assert.ok(!/loop|sonda|Final/.test(masked));
 });

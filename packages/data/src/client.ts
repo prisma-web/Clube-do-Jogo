@@ -1364,7 +1364,7 @@ export class DataClient {
   async insertComment(input: CommentRowInput): Promise<string | null> {
     const { data, error } = await this.client('publicar comentário')
       .from('club_comments')
-      .insert({ user_id: input.userId, game_id: input.gameId, club_month: input.clubMonth, parent_id: input.parentId, body: input.body, ...spoilerColumns(input.spoiler, 'publicar comentário') })
+      .insert({ user_id: input.userId, game_id: input.gameId, club_month: input.clubMonth, parent_id: input.parentId, body: input.body, ...(input.spoiler && spoilerColumns(input.spoiler, 'publicar comentário')) })
       .select('id')
       .single();
     if (error) throw supabaseError(error);

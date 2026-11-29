@@ -22,7 +22,7 @@ export async function POST(request: Request) {
   const commentId = typeof body.commentId === 'string' ? body.commentId : '';
   if (!commentId) return json({ error: 'Comentario invalido.' }, { status: 400 });
 
-  const { data: comment } = await supabase.from('club_comments').select('id, user_id, game_id, club_month, body, spoiler, spoiler_hint').eq('id', commentId).eq('user_id', userId).maybeSingle();
+  const { data: comment } = await supabase.from('club_comments').select('*').eq('id', commentId).eq('user_id', userId).maybeSingle();
   if (!comment) return json({ error: 'Comentario nao encontrado.' }, { status: 404 });
 
   const admin = createAdminClient();

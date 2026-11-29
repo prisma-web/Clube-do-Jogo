@@ -9,7 +9,7 @@ import * as Dialog from '@radix-ui/react-dialog';
 import { useAutoAnimate } from '@formkit/auto-animate/react';
 import EmojiPicker, { EmojiStyle, Theme, type EmojiClickData } from 'emoji-picker-react';
 import { CornerDownRight, MessageCircle, Send, SmilePlus, Trash2, TriangleAlert } from 'lucide-react';
-import { commentSpoiler, SPOILER_HINT_MAX_LENGTH, spoilerLabels, spoilerTagLabel, spoilerVeilLabel, spoilerVisibility, type SpoilerViewer, type SpoilerVisibility } from '@clube-do-jogo/domain';
+import { commentSpoiler, maskSpoiler, SPOILER_HINT_MAX_LENGTH, spoilerLabels, spoilerTagLabel, spoilerVeilLabel, spoilerVisibility, type SpoilerViewer, type SpoilerVisibility } from '@clube-do-jogo/domain';
 import { createClient } from '@/lib/supabase/client';
 import { demoComments, demoProfiles } from '@/lib/demo-data';
 import type { ClubComment, CommentReaction, Game } from '@/lib/types';
@@ -202,13 +202,9 @@ type ReactToComment = (comment: ClubComment, emoji: string, rootId: string) => v
 
 function SpoilerFields({ draft, onChange }: { draft: SpoilerDraft; onChange: (draft: SpoilerDraft) => void }) {
   return <>
-    <button type="button" aria-pressed={draft.enabled} onClick={() => onChange({ enabled: !draft.enabled, hint: draft.hint })} className={`spoiler-toggle inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-[11px] font-bold transition active:scale-95 ${draft.enabled ? 'border-violet-400/50 bg-violet-500/20 text-violet-100' : 'border-white/8 bg-white/[0.035] text-zinc-400 hover:text-zinc-200'}`}><TriangleAlert className="size-3.5" />{spoilerLabels.toggle}</button>
+    <button type="button" aria-pressed={draft.enabled} onClick={() => onChange({ enabled: !draft.enabled, hint: draft.hint })} className={`spoiler-toggle inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-[11px] font-bold transition active:scale-95 ${draft.enabled ? 'border-violet-600 bg-violet-600 text-white' : 'border-white/8 bg-white/[0.035] text-zinc-400 hover:text-zinc-200'}`}><TriangleAlert className="size-3.5" />{spoilerLabels.toggle}</button>
     {draft.enabled && <input value={draft.hint} maxLength={SPOILER_HINT_MAX_LENGTH} onChange={event => onChange({ enabled: true, hint: event.target.value })} placeholder={spoilerLabels.hintPlaceholder} aria-label={spoilerLabels.hintPlaceholder} className="h-8 min-w-40 flex-1 rounded-full border border-white/10 bg-white/5 px-3 text-xs outline-none placeholder:text-zinc-600 focus:border-violet-500" />}
   </>;
-}
-
-function maskSpoiler(body: string) {
-  return body.replace(/\S/g, char => (char.charCodeAt(0) % 2 ? 'o' : 'n'));
 }
 
 function CommentBody({ comment, visibility, onReveal }: { comment: ClubComment; visibility: SpoilerVisibility; onReveal: (commentId: string) => void }) {
@@ -217,9 +213,9 @@ function CommentBody({ comment, visibility, onReveal }: { comment: ClubComment; 
   const hint = comment.spoiler?.hint ?? null;
   if (visibility === 'revealed') return <div className="mt-1.5">{text}<span className="spoiler-tag mt-1 inline-block text-[10px] font-bold text-amber-300/80">{spoilerTagLabel(hint)}</span></div>;
   return (
-    <button type="button" onClick={event => { event.stopPropagation(); onReveal(comment.id); }} aria-label={spoilerVeilLabel(hint)} className="spoiler-veil relative mt-1.5 block w-full cursor-pointer rounded-xl text-left">
+    <button type="button" onClick={event => { event.stopPropagation(); onReveal(comment.id); }} aria-label={spoilerVeilLabel(hint)} className="spoiler-veil relative mt-1.5 block min-h-14 w-full cursor-pointer rounded-xl text-left">
       <span aria-hidden="true" className="block select-none whitespace-pre-wrap break-words text-sm leading-relaxed text-zinc-300 blur-[6px]">{maskSpoiler(comment.body)}</span>
-      <span className="absolute inset-0 grid place-items-center p-1"><span className="spoiler-chip rounded-full border border-white/10 bg-black/60 px-3 py-1 text-center text-[11px] font-bold text-zinc-100">{spoilerVeilLabel(hint)}</span></span>
+      <span className="absolute inset-0 grid place-items-center p-1"><span className="spoiler-chip rounded-full border border-white/10 bg-black/75 px-3 py-1 text-center text-[11px] font-bold text-white">{spoilerVeilLabel(hint)}</span></span>
     </button>
   );
 }

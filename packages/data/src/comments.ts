@@ -523,7 +523,7 @@ export function createCommentsClient(options: { supabase?: DataSupabaseClient | 
         club_month: input.clubMonth,
         parent_id: input.parentId || null,
         body,
-        ...spoiler,
+        ...(input.spoiler && spoiler),
       }).select('*').single();
       if (error) throw error;
       return mapReturnedComment(data, input, 'publicar comentário');
