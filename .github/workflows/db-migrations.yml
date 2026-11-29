@@ -34,15 +34,16 @@ jobs:
     env:
       HAS_READONLY_URL: ${{ secrets.SUPABASE_DB_READONLY_URL != '' }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '24'
       - name: Install the Postgres 17 client
         run: |
+          sudo apt-get update -qq
           sudo apt-get install -y -qq postgresql-common
           sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
           sudo apt-get install -y -qq postgresql-client-17
@@ -53,11 +54,18 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           while IFS= read -r file; do
-            echo "::warning file=$file::CI applies a migration once, by version. Changing or removing a merged migration does not change production."
-          done < <(git diff --name-only --diff-filter=MDR "$BASE_SHA...$HEAD_SHA" -- supabase/migrations)
+            echo "::warning file=$file::CI applies a migration once, by version. Changing a merged migration does not change production."
+          done < <(git diff --name-only --diff-filter=M "$BASE_SHA...$HEAD_SHA" -- supabase/migrations)
+          mapfile -t removed < <(git diff --name-only --diff-filter=DR "$BASE_SHA...$HEAD_SHA" -- supabase/migrations)
+          for file in "${removed[@]}"; do
+            echo "::error file=$file::A merged migration cannot be deleted or renamed: production records it by version. Add a new migration instead."
+          done
+          [[ ${#removed[@]} -eq 0 ]] || exit 1
           mapfile -t changed < <(git diff --name-only --diff-filter=AMR "$BASE_SHA...$HEAD_SHA" -- supabase/migrations)
           node scripts/migrations-gate.mjs check "${changed[@]}"
       - name: Apply to a throwaway Postgres
+        env:
+          CDJ_MIGRATIONS_BASE: ${{ github.event.pull_request.base.sha }}
         run: bash tests/migrations/apply-migrations-e2e.sh
       - name: Plan against production (read-only)
         if: env.HAS_READONLY_URL == 'true'
@@ -74,14 +82,15 @@ jobs:
       group: db-migrations-production
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '24'
       - name: Install the Postgres 17 client
         run: |
+          sudo apt-get update -qq
           sudo apt-get install -y -qq postgresql-common
           sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
           sudo apt-get install -y -qq postgresql-client-17
@@ -90,20 +99,9 @@ jobs:
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: scripts/apply-migrations.sh apply --out "$RUNNER_TEMP/db-migrations"
-      - name: Encrypt the schema dumps
-        if: always()
-        env:
-          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
-        run: |
-          for dump in "$RUNNER_TEMP"/db-migrations/schema-*.sql; do
-            [[ -f "$dump" ]] || continue
-            gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 --symmetric --cipher-algo AES256 \
-              --output "$dump.gpg" "$dump" <<< "$SUPABASE_DB_URL"
-            rm "$dump"
-          done
       - name: Keep the evidence
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: db-migrations-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/db-migrations

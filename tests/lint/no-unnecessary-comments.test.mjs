@@ -168,6 +168,8 @@ test("ESLint rejeita comentários desnecessários ponta a ponta em TS, TSX, CSS,
   assert.equal((await lintRuleMessages("-- ci: destructive-approved backup feito\nDROP TABLE x;\n", "supabase/migrations/20990101000000_x.sql")).length, 0);
   assert.equal((await lintRuleMessages("-- ci: destructive-approved\nDROP TABLE x;\n", "supabase/migrations/20990101000000_x.sql")).length, 1);
   assert.equal((await lintRuleMessages("# nota\nname: ci\n", ".github/workflows/example.yml")).length, 1);
+  assert.equal((await lintRuleMessages("steps:\n  - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n", ".github/workflows/example.yml")).length, 0);
+  assert.equal((await lintRuleMessages("steps:\n  - uses: actions/checkout@v7 # pinned\n", ".github/workflows/example.yml")).length, 1);
   assert.equal((await lintRuleMessages("#!/usr/bin/env bash\n# nota\necho ok\n", "scripts/example.sh")).length, 1);
   assert.equal((await lintRuleMessages("#!/usr/bin/env bash\necho ok\n", "scripts/example.sh")).length, 0);
   assert.equal((await lintRuleMessages("\\* nota\nSPECIFICATION Spec\n", "model.tla")).length, 1);

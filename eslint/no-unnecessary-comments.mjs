@@ -36,6 +36,7 @@ const YAML_LINE_DIRECTIVES = [
   /^\s*yaml-language-server:\s*\S/,
   /^\s*yamllint\b/,
   /^\s*prettier-ignore(?=$|\s)/,
+  /^\s*v\d+(?:\.\d+){0,2}\s*$/,
 ];
 
 const SHELL_LINE_DIRECTIVES = [
