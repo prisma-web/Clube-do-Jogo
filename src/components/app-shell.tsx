@@ -98,7 +98,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     let cancelled = false;
     const warmApp = () => {
       if (cancelled) return;
-      [...navigation.map(item => item.href), '/configuracoes', '/goty-2026'].forEach(route => router.prefetch(route));
+      [...navigation.map(item => item.href), '/configuracoes', '/goty-2026', '/retrospectiva/2026'].forEach(route => router.prefetch(route));
       const supabase = createClient();
       void prefetchStaleQuery(`profile-games:${user.id}`, () => fetchProfileWithGames(supabase, user.id, isDemo), 120_000).catch(() => undefined);
       void prefetchStaleQuery(

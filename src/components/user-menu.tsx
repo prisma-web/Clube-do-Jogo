@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
-import { LogOut, Settings, UserRound } from 'lucide-react';
+import { Globe, LogOut, Settings, UserRound } from 'lucide-react';
 import { useApp } from './app-provider';
 import { Avatar } from './ui/avatar';
 
@@ -15,6 +15,7 @@ export function UserMenu({ desktop = false }: { desktop?: boolean }) {
     </DropdownMenu.Trigger>
     <DropdownMenu.Portal><DropdownMenu.Content align={desktop ? 'start' : 'end'} side={desktop ? 'right' : 'bottom'} sideOffset={8} collisionPadding={12} className="app-popup animated-popup z-[120] flex min-w-52 flex-col gap-1 rounded-2xl border border-white/10 bg-zinc-900 p-1.5 shadow-2xl outline-none">
       <DropdownMenu.Item asChild><Link href="/perfil" scroll={false} className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-bold outline-none data-[highlighted]:bg-white/8"><UserRound className="size-4" />Ver perfil</Link></DropdownMenu.Item>
+      <DropdownMenu.Item asChild><Link href="/retrospectiva/2026" scroll={false} className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-bold outline-none data-[highlighted]:bg-white/8"><Globe className="size-4" />Retrospectiva</Link></DropdownMenu.Item>
       <DropdownMenu.Item asChild><Link href="/configuracoes" scroll={false} className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-bold outline-none data-[highlighted]:bg-white/8"><Settings className="size-4" />Configurações</Link></DropdownMenu.Item>
       <DropdownMenu.Separator className="h-px bg-white/8" />
       <DropdownMenu.Item onSelect={() => void signOut()} className="danger-action flex cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-bold text-red-300 outline-none data-[highlighted]:bg-red-500/10"><LogOut className="size-4" />Deslogar</DropdownMenu.Item>
