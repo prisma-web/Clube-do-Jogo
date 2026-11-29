@@ -313,6 +313,7 @@ test('the third review bypasses are refused without the marker', () => {
   assert.ok(rules("SELECT $é$ ' $é$;\n\\! touch /tmp/pwned\nSELECT $é$ ' $é$;").includes('psql-meta-command'));
   assert.ok(rules('CREATE FUNCTION f() RETURNS int LANGUAGE sql BEGIN ATOMIC SELECT 1 AS case; END; COMMIT; SELECT 1 AS end;').includes('transaction-control'));
   assert.deepEqual(rules("SELECT $ação$ d'água $ação$;"), []);
+  assert.ok(rules('SELECT 1 AS £$$; DROP TABLE public.t; SELECT 1 AS £$$;').includes('drop-object'));
   assert.deepEqual(rules('CREATE FUNCTION f() RETURNS int LANGUAGE sql BEGIN ATOMIC SELECT 1 AS case; END;'), []);
   assert.deepEqual(rules('CREATE FUNCTION f() RETURNS void LANGUAGE sql BEGIN ATOMIC END;'), []);
   const quotedReAdd = 'ALTER TABLE public.votes DROP CONSTRAINT "k"; ALTER TABLE public.votes ADD CONSTRAINT k CHECK (true);';
