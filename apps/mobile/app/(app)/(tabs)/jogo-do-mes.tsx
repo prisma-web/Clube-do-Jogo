@@ -16,6 +16,7 @@ import { ProgressConfirmSheet } from '@/components/ProgressConfirmSheet';
 import { EmptyState, ErrorState, LoadingState } from '@/components/StateViews';
 import { Timeline } from '@/features/timeline/Timeline';
 import { PrivateNotes } from '@/features/notes/PrivateNotes';
+import { RetrospectiveHomeBanner } from '@/features/retrospective/RetrospectiveHomeBanner';
 import { FilterView } from '@/features/themes/FilterView';
 import type { ImageFilter } from '@/features/themes/blend-filter';
 import { useApp } from '@/state/app-provider';
@@ -97,6 +98,8 @@ export default function GameOfMonthScreen() {
         subtitle={isHistorical ? 'Ciclo encerrado, somente leitura' : undefined}
         right={<MonthTrigger month={selectedMonth} onPress={() => setMonthPickerVisible(true)} />}
       />
+
+      <RetrospectiveHomeBanner />
 
       {gameQuery.isLoading ? (
         <LoadingState label="Carregando jogo do mês…" />

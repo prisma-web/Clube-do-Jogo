@@ -12,3 +12,10 @@ export function initials(name?: string | null): string {
 export function formatFinishedCount(count: number): string {
   return `${count} ${count === 1 ? 'finalizou' : 'finalizaram'}`;
 }
+
+export function formatRatingValue(value: number): string {
+  return value.toLocaleString('pt-BR', {
+    minimumFractionDigits: Number.isInteger(value) ? 0 : 1,
+    maximumFractionDigits: 2,
+  });
+}
