@@ -229,8 +229,8 @@ test('readGameAudience skips the profile read without participants and fails on 
   await assert.rejects(failing.client.readGameAudience({ userId: 'u1', gameId: 'g1', voteMonth: '2026-12' }), /sem acesso/);
 });
 
-function comment(id: string, user_id: string, parent_id: string | null, created_at: string) {
-  return { id, user_id, game_id: 'g1', club_month: '2026-11', parent_id, body: id, created_at, updated_at: created_at };
+function comment(id: string, user_id: string, parent_id: string | null, created_at: string, spoiler = false, spoiler_hint: string | null = null) {
+  return { id, user_id, game_id: 'g1', club_month: '2026-11', parent_id, body: id, spoiler, spoiler_hint, created_at, updated_at: created_at };
 }
 
 test('readCommentTimeline keeps two levels, attaches reactions and marks my reactions', async () => {
@@ -238,7 +238,7 @@ test('readCommentTimeline keeps two levels, attaches reactions and marks my reac
     club_comments: { data: [
       comment('root', 'u2', null, '2026-11-01T10:00:00Z'),
       comment('reply', 'u1', 'root', '2026-11-01T11:00:00Z'),
-      comment('reply-of-reply', 'u3', 'reply', '2026-11-01T12:00:00Z'),
+      comment('reply-of-reply', 'u3', 'reply', '2026-11-01T12:00:00Z', true, 'final do jogo'),
     ] },
     comment_reactions: { data: [
       { comment_id: 'root', emoji: '🔥', user_id: 'u1' },
@@ -261,6 +261,8 @@ test('readCommentTimeline keeps two levels, attaches reactions and marks my reac
   assert.equal(root.replies[1].profile?.name, 'Membro');
   assert.deepEqual(root.reactions.map(reaction => [reaction.emoji, reaction.users.map(person => person.id), reaction.reactedByMe]), [['🔥', ['u1', 'u4'], true]]);
   assert.deepEqual(root.replies[0].reactions.map(reaction => reaction.reactedByMe), [false]);
+  assert.deepEqual([root.spoiler, root.replies[0].spoiler, root.replies[1].spoiler], [null, null, { hint: 'final do jogo' }]);
+  assert.equal('spoiler_hint' in root.replies[1], false);
 });
 
 test('readCommentTimeline does not read profiles for an empty conversation', async () => {
@@ -271,13 +273,27 @@ test('readCommentTimeline does not read profiles for an empty conversation', asy
 
 test('insertComment inserts the row and returns only its id', async () => {
   const { client, calls } = recorder({ club_comments: { data: { id: 'c1' } } });
-  const id = await client.insertComment({ userId: 'u1', gameId: 'g1', clubMonth: '2026-11', parentId: null, body: 'Oi' });
+  const id = await client.insertComment({ userId: 'u1', gameId: 'g1', clubMonth: '2026-11', parentId: null, body: 'Oi', spoiler: null });
   assert.equal(id, 'c1');
   assert.deepEqual(calls, [{
     table: 'club_comments',
-    chain: [['insert', { user_id: 'u1', game_id: 'g1', club_month: '2026-11', parent_id: null, body: 'Oi' }], ['select', 'id'], ['single']],
+    chain: [['insert', { user_id: 'u1', game_id: 'g1', club_month: '2026-11', parent_id: null, body: 'Oi', spoiler: false, spoiler_hint: null }], ['select', 'id'], ['single']],
   }]);
-  assert.equal(await recorder().client.insertComment({ userId: 'u1', gameId: 'g1', clubMonth: '2026-11', parentId: 'c1', body: 'Oi' }), null);
+  assert.equal(await recorder().client.insertComment({ userId: 'u1', gameId: 'g1', clubMonth: '2026-11', parentId: 'c1', body: 'Oi', spoiler: null }), null);
+});
+
+test('insertComment stores a spoiler with its trimmed hint and refuses a long hint', async () => {
+  const { client, calls } = recorder({ club_comments: { data: { id: 'c1' } } });
+  await client.insertComment({ userId: 'u1', gameId: 'g1', clubMonth: '2026-11', parentId: null, body: 'Oi', spoiler: { hint: '  depois do Interloper ' } });
+  await client.insertComment({ userId: 'u1', gameId: 'g1', clubMonth: '2026-11', parentId: null, body: 'Oi', spoiler: { hint: ' ' } });
+  assert.deepEqual(calls.map(call => call.chain[0][1]), [
+    { user_id: 'u1', game_id: 'g1', club_month: '2026-11', parent_id: null, body: 'Oi', spoiler: true, spoiler_hint: 'depois do Interloper' },
+    { user_id: 'u1', game_id: 'g1', club_month: '2026-11', parent_id: null, body: 'Oi', spoiler: true, spoiler_hint: null },
+  ]);
+  await assert.rejects(
+    client.insertComment({ userId: 'u1', gameId: 'g1', clubMonth: '2026-11', parentId: null, body: 'Oi', spoiler: { hint: 'x'.repeat(81) } }),
+    /até 80 caracteres/,
+  );
 });
 
 test('writeCommentReaction inserts with the cycle scope and deletes by comment, user and emoji', async () => {

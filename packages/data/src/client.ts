@@ -18,6 +18,7 @@ import type {
   ClubComment,
   ClubCycle,
   CommentReaction,
+  CommentSpoiler,
   DiscoverItem,
   DiscoverSource,
   Game,
@@ -44,6 +45,7 @@ import { readApiJson, type ApiTransport } from './api';
 import { apiRoutes, normalizeSearchQuery, type ApiResponse, type Unvalidated } from './api-contracts';
 import { DemoStore, type DemoVote } from './demo';
 import { DataError, requireValue, withDataErrors } from './errors';
+import { spoilerColumns, spoilerFromRow } from './comments';
 import { GotyDataClient } from './goty';
 import { RetrospectiveDataClient } from './retrospective';
 import type { GameMediaQuery } from './media';
@@ -235,6 +237,7 @@ export interface CommentRowInput {
   clubMonth: string;
   parentId: string | null;
   body: string;
+  spoiler: CommentSpoiler | null;
 }
 
 export interface CommentReactionRowInput {
@@ -636,7 +639,7 @@ function supabaseError(error: unknown): Error {
 
 const REWARD_GRANTS_SELECT = 'id, reward_id, granted_at, seen_at, reward:club_rewards(id, club_month, code, kind, name, description, theme_id, image_url, cycle:club_months(month, game:games(title, image_url)))';
 
-type TimelineCommentRow = Omit<ClubComment, 'profile' | 'reactions' | 'replies'>;
+type TimelineCommentRow = Omit<ClubComment, 'spoiler' | 'profile' | 'reactions' | 'replies'> & { spoiler?: boolean; spoiler_hint?: string | null };
 type TimelineReactionRow = { comment_id: string; emoji: string; user_id: string };
 
 function commentTimelineFromRows(
@@ -654,8 +657,9 @@ function commentTimelineFromRows(
     people.push(profilesById.get(reaction.user_id) || fallbackProfile(reaction.user_id));
     byEmoji.set(reaction.emoji, people);
   });
-  const mapped = comments.map((comment): ClubComment => ({
+  const mapped = comments.map(({ spoiler, spoiler_hint, ...comment }): ClubComment => ({
     ...comment,
+    spoiler: spoilerFromRow({ spoiler, spoiler_hint }),
     profile: profilesById.get(comment.user_id) || fallbackProfile(comment.user_id),
     reactions: Array.from(reactionMap.get(comment.id)?.entries() || []).map(([emoji, users]): CommentReaction => ({ emoji, users, reactedByMe: users.some(person => person.id === userId) })),
     replies: [],
@@ -1360,7 +1364,7 @@ export class DataClient {
   async insertComment(input: CommentRowInput): Promise<string | null> {
     const { data, error } = await this.client('publicar comentário')
       .from('club_comments')
-      .insert({ user_id: input.userId, game_id: input.gameId, club_month: input.clubMonth, parent_id: input.parentId, body: input.body })
+      .insert({ user_id: input.userId, game_id: input.gameId, club_month: input.clubMonth, parent_id: input.parentId, body: input.body, ...spoilerColumns(input.spoiler, 'publicar comentário') })
       .select('id')
       .single();
     if (error) throw supabaseError(error);
