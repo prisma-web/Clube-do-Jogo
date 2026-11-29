@@ -61,12 +61,18 @@ export const DESTRUCTIVE_RULES = [
   },
   {
     id: 'drop-constraint',
-    reason: 'DROP CONSTRAINT not re-added under the same name on the same table later in the file',
-    matches: ({ table, actions }, index, { statements }) =>
+    reason: 'DROP CONSTRAINT with CASCADE, or not re-added under the same name on the same table later in the file',
+    matches: ({ table, actions }, index, { statements, ctx }) =>
       actions.some((action, at) => {
-        const name = action.match(DROP_CONSTRAINT)?.[1];
-        const readds = later => later.some(a => a.match(ADD_CONSTRAINT)?.[1] === name);
-        return name && !readds(actions.slice(at + 1)) && !statements.slice(index + 1).some(s => s.table === table && readds(s.actions));
+        const dropped = action.match(DROP_CONSTRAINT)?.[1];
+        if (!dropped) return false;
+        if (/\bCASCADE\b/.test(action)) return true;
+        const name = nameKey(dropped, ctx);
+        const readds = later => later.some(a => {
+          const added = a.match(ADD_CONSTRAINT)?.[1];
+          return added !== undefined && nameKey(added, ctx) === name;
+        });
+        return !readds(actions.slice(at + 1)) && !statements.slice(index + 1).some(s => s.table === table && readds(s.actions));
       }),
   },
   {
@@ -87,7 +93,7 @@ export const DESTRUCTIVE_RULES = [
   {
     id: 'set-schema',
     reason: 'SET SCHEMA moves the object away from the name the live code uses',
-    matches: ({ sql }) => /^ALTER\b.*\bSET\s+SCHEMA\b/.test(sql),
+    matches: ({ sql }) => /\bALTER\b.*\bSET\s+SCHEMA\b/.test(sql),
   },
   {
     id: 'truncate',
@@ -137,13 +143,13 @@ export const DESTRUCTIVE_RULES = [
       !(index === 0 && sql === 'BEGIN' && statements.at(-1).sql === 'COMMIT') &&
       !(index === statements.length - 1 && sql === 'COMMIT' && statements[0].sql === 'BEGIN'),
   },
-  {
-    id: 'psql-meta-command',
-    reason: 'psql meta-command (\\c, \\i, \\gexec, \\set, \\!, \\copy ...) acts outside the SQL the gate scans',
-    approvable: false,
-    matches: ({ sql }) => sql.startsWith('\\'),
-  },
 ];
+
+const PSQL_META_COMMAND = {
+  rule: 'psql-meta-command',
+  reason: 'psql meta-command (\\c, \\i, \\gexec, \\set, \\!, \\copy ...) acts outside the SQL the gate scans',
+  approvable: false,
+};
 
 function maskParens(sql) {
   let depth = 0;
@@ -196,6 +202,7 @@ function commentEnd(sql, i) {
     depth += pair === '/*' ? 1 : pair === '*/' ? -1 : 0;
     at += pair === '/*' || pair === '*/' ? 2 : 1;
   }
+  if (depth > 0) throw new Error(`unterminated /* comment starting at offset ${i}`);
   return at;
 }
 
@@ -310,11 +317,11 @@ function normalize(sql, ctx, psqlInput) {
       i = comment;
     } else if (literal) {
       const { text, end } = readText(sql, i + { plain: 0, E: 1, U: 2 }[literal], "'", literal);
-      out += embedded(out, text, ctx, "''");
+      out += embedded(out, text, ctx, " '' ");
       i = end;
     } else if (ch === '"' || unicode === '"') {
       const { text, end } = readText(sql, ch === '"' ? i : i + 2, '"', ch === '"' ? 'plain' : 'U');
-      out += quotedName(text, ctx);
+      out += ` ${quotedName(text, ctx)} `;
       i = end;
     } else if (ch === '$' && !afterName && dollarTag(sql, i)) {
       const tag = dollarTag(sql, i);
@@ -325,10 +332,11 @@ function normalize(sql, ctx, psqlInput) {
     } else if (ch === '\\' && psqlInput) {
       const end = sql.indexOf('\n', i);
       const stop = end === -1 ? sql.length : end;
-      out += `;${sql.slice(i, stop).replace(/;/g, ' ')};`;
+      ctx.psqlCommands.push(sql.slice(i, stop).trim());
+      out += ' ; ';
       i = stop;
     } else {
-      out += ch;
+      out += ch === '*' ? ' * ' : ch;
       i += 1;
     }
   }
@@ -395,13 +403,13 @@ function splitStatements(normalized, nested, ctx) {
 }
 
 function parseSql(sql) {
-  const ctx = { quoted: [], routines: [] };
+  const ctx = { quoted: [], routines: [], psqlCommands: [] };
   const statements = splitStatements(normalize(sql, ctx, true), false, ctx);
   return { statements, routines: ctx.routines, ctx };
 }
 
-function matchingRules(statements, destructiveRoutines) {
-  const file = { statements, destructiveRoutines };
+function matchingRules(statements, destructiveRoutines, ctx) {
+  const file = { statements, destructiveRoutines, ctx };
   return statements.flatMap((statement, index) =>
     DESTRUCTIVE_RULES.filter(rule => rule.matches(statement, index, file)).map(rule => ({ rule, statement })),
   );
@@ -414,22 +422,26 @@ export function destructiveFindings(sql) {
   } catch (error) {
     return [{ rule: 'unparsed', reason: 'the gate cannot parse this file, so it cannot check it', approvable: false, statement: error.message }];
   }
-  const { statements, routines } = parsed;
+  const { statements, routines, ctx } = parsed;
   const destructiveRoutines = [];
   for (let grew = true; grew; ) {
     grew = false;
     for (const routine of routines) {
-      if (destructiveRoutines.includes(routine.name) || matchingRules(routine.statements, destructiveRoutines).length === 0) continue;
+      if (destructiveRoutines.includes(routine.name) || matchingRules(routine.statements, destructiveRoutines, ctx).length === 0) continue;
       destructiveRoutines.push(routine.name);
       grew = true;
     }
   }
-  return matchingRules(statements, destructiveRoutines).map(({ rule, statement }) => ({
-    rule: rule.id,
-    reason: rule.reason,
-    approvable: rule.approvable !== false,
-    statement: statement.sql.length > 160 ? `${statement.sql.slice(0, 157)}...` : statement.sql,
-  }));
+  const clip = text => (text.length > 160 ? `${text.slice(0, 157)}...` : text);
+  return [
+    ...ctx.psqlCommands.map(command => ({ ...PSQL_META_COMMAND, statement: clip(command) })),
+    ...matchingRules(statements, destructiveRoutines, ctx).map(({ rule, statement }) => ({
+      rule: rule.id,
+      reason: rule.reason,
+      approvable: rule.approvable !== false,
+      statement: clip(statement.sql),
+    })),
+  ];
 }
 
 export function approvalReason(sql) {

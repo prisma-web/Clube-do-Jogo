@@ -269,6 +269,47 @@ test('the second review bypasses are refused without the marker', () => {
   }
 });
 
+test('the third review bypasses are refused without the marker', () => {
+  const g = 'CREATE FUNCTION g() RETURNS int LANGUAGE sql AS $$ DELETE FROM public.t RETURNING 1 $$;\n';
+  const cases = {
+    'psql-meta-command': [
+      'CREATE FUNCTION public.f() RETURNS int LANGUAGE sql BEGIN ATOMIC\n\\r\nCOMMIT;\nDROP TABLE public.t;\n\\q\nEND;',
+      'CREATE FUNCTION public.f() RETURNS int LANGUAGE sql BEGIN ATOMIC\n\\! touch /tmp/PWNED\nSELECT 1;\nEND;',
+    ],
+    'set-schema': ['DO $$ BEGIN ALTER TABLE public.t SET SCHEMA archive; END $$;'],
+    'update-without-where': [
+      "UPDATE \"t\"SET title = 'wiped';",
+      "UPDATE\"t\"SET title = 'wiped';",
+      "UPDATE public.t*SET title = 'wiped';",
+      "UPDATE public.t*g SET title = 'wiped';",
+    ],
+    'drop-column': ['ALTER TABLE public.t DROP"reason";'],
+    'alter-column-type': [
+      'ALTER TABLE public.t ALTER COLUMN "choice"TYPE varchar(10);',
+      'ALTER TABLE public.t ALTER COLUMN"choice"TYPE varchar(10);',
+      'ALTER TABLE public.t ALTER"choice"TYPE varchar(10);',
+    ],
+    'calls-destructive-routine': [
+      'CREATE FUNCTION"f"() RETURNS void LANGUAGE sql AS $$ DELETE FROM public.t $$; SELECT f();',
+      `${g}CREATE FUNCTION"f"() RETURNS int LANGUAGE sql RETURN g(); SELECT f();`,
+    ],
+    'drop-object': [
+      'DO LANGUAGE"plpgsql"$$BEGIN DROP TABLE public.t; END$$;',
+      "DO LANGUAGE'plpgsql'$$BEGIN DROP TABLE public.t; END$$;",
+      "DO LANGUAGE 'plpgsql' $$BEGIN DROP TABLE public.t; END$$;",
+    ],
+    'drop-constraint': [
+      'ALTER TABLE public.games DROP CONSTRAINT games_pkey CASCADE; ALTER TABLE public.games ADD CONSTRAINT games_pkey PRIMARY KEY (id);',
+    ],
+  };
+  for (const [rule, statements] of Object.entries(cases)) {
+    for (const sql of statements) assert.ok(rules(sql).includes(rule), `${rule} should fire on ${sql} (got ${rules(sql)})`);
+  }
+  const quotedReAdd = 'ALTER TABLE public.votes DROP CONSTRAINT "k"; ALTER TABLE public.votes ADD CONSTRAINT k CHECK (true);';
+  assert.deepEqual(rules(quotedReAdd), []);
+  assert.deepEqual(rules('SELECT 1; /* never closed'), ['unparsed']);
+});
+
 test('SQL the gate cannot parse is refused and cannot be approved', () => {
   const unparsed = [
     "SELECT 'oops;",
