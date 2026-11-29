@@ -26,19 +26,20 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DIR="${CDJ_MIGRATIONS_DIR:-$ROOT/supabase/migrations}"
 GATE=(node "$ROOT/scripts/migrations-gate.mjs")
 PSQL="${CDJ_PG_BIN:+$CDJ_PG_BIN/}psql"
-PG_DUMP="${CDJ_PG_BIN:+$CDJ_PG_BIN/}pg_dump"
 LOCK_TIMEOUT="${CDJ_MIGRATION_LOCK_TIMEOUT:-10s}"
 OUT="${OUT:-$(mktemp -d "${TMPDIR:-/tmp}/cdj-migrations-XXXXXX")}"
 mkdir -p "$OUT"
 SUMMARY="$OUT/summary.md"
 : > "$SUMMARY"
+WORK="$(mktemp -d "${TMPDIR:-/tmp}/cdj-migrations-work-XXXXXX")"
 
-db() { "$PSQL" -X -q -v ON_ERROR_STOP=1 -d "$DB_URL" "$@"; }
+db() { "$PSQL" -X -q -v ON_ERROR_STOP=1 -v VERBOSITY=terse -d "$DB_URL" "$@"; }
 read_only() { db -tA --single-transaction -c 'SET TRANSACTION READ ONLY' "$@"; }
 say() { printf '%s\n' "$*" | tee -a "$SUMMARY"; }
 
 finish() {
   if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then cat "$SUMMARY" >> "$GITHUB_STEP_SUMMARY"; fi
+  rm -rf "$WORK"
   echo "> Resumo e evidências em $OUT"
 }
 trap finish EXIT
@@ -61,13 +62,24 @@ count_rows() {
 }
 
 echo "> Lendo o histórico de produção (somente leitura)"
-if [[ "$(read_only -c "SELECT to_regclass('supabase_migrations.schema_migrations') IS NOT NULL")" == t ]]; then
-  recorded_versions > "$OUT/recorded-before.txt"
-  HISTORY=(--applied "$OUT/recorded-before.txt")
-else
-  : > "$OUT/recorded-before.txt"
-  HISTORY=(--no-history)
-fi
+HAS_HISTORY="$(read_only -c "SELECT to_regclass('supabase_migrations.schema_migrations') IS NOT NULL")" || {
+  say "Não foi possível ler o histórico (conexão, senha ou permissão). Nada foi aplicado."
+  exit 1
+}
+case "$HAS_HISTORY" in
+  t)
+    recorded_versions > "$WORK/recorded-before.txt"
+    HISTORY=(--applied "$WORK/recorded-before.txt")
+    ;;
+  f)
+    : > "$WORK/recorded-before.txt"
+    HISTORY=(--no-history)
+    ;;
+  *)
+    say "Resposta inesperada ao ler o histórico: '$HAS_HISTORY'. Nada foi aplicado."
+    exit 1
+    ;;
+esac
 
 say "## Migrations ($MODE)"
 say ""
@@ -84,7 +96,7 @@ cat "$OUT/gate.log" >&2
 mapfile -t PENDING < "$OUT/pending.txt"
 
 if [[ ${#PENDING[@]} -eq 0 ]]; then
-  say "Nada pendente; produção registra $(wc -l < "$OUT/recorded-before.txt" | tr -d ' ') versões."
+  say "Nada pendente; produção registra $(wc -l < "$WORK/recorded-before.txt" | tr -d ' ') versões."
   exit 0
 fi
 
@@ -92,13 +104,10 @@ say "Pendentes:"
 for file in "${PENDING[@]}"; do say "- \`$(basename "$file")\`"; done
 [[ "$MODE" == plan ]] && exit 0
 
-echo "> Dump do schema antes de aplicar"
-"$PG_DUMP" --schema-only --schema=public --schema=supabase_migrations -d "$DB_URL" -f "$OUT/schema-before.sql"
-
 mapfile -t TABLES < <("${GATE[@]}" tables "${PENDING[@]}" | sort -u)
-count_rows "${TABLES[@]}" > "$OUT/counts-before.txt"
+count_rows "${TABLES[@]}" > "$WORK/counts-before.txt"
 
-cat > "$OUT/record.sql" <<'SQL'
+cat > "$WORK/record.sql" <<'SQL'
 SET LOCAL lock_timeout = :'lock_timeout';
 INSERT INTO supabase_migrations.schema_migrations (version, name) VALUES (:'version', :'name');
 SQL
@@ -109,7 +118,7 @@ for file in "${PENDING[@]}"; do
   version="${base%%_*}"
   echo "> Aplicando $base"
   if ! db --single-transaction -v lock_timeout="$LOCK_TIMEOUT" -v version="$version" -v name="${base#*_}" \
-      -f "$OUT/record.sql" -f "$file" 2>&1 | tee "$OUT/apply-$version.log"; then
+      -f "$WORK/record.sql" -f "$file" 2>&1 | tee "$OUT/apply-$version.log"; then
     say ""
     say "Falhou em \`$base\`; a transação dele foi desfeita. Aplicadas antes da falha: ${APPLIED[*]:-nenhuma}."
     exit 1
@@ -117,12 +126,11 @@ for file in "${PENDING[@]}"; do
   APPLIED+=("$version")
 done
 
-recorded_versions > "$OUT/recorded-after.txt"
+recorded_versions > "$WORK/recorded-after.txt"
 for version in "${APPLIED[@]}"; do
-  grep -qx "$version" "$OUT/recorded-after.txt" || { say "A versão $version não ficou registrada."; exit 1; }
+  grep -qx "$version" "$WORK/recorded-after.txt" || { say "A versão $version não ficou registrada."; exit 1; }
 done
-count_rows "${TABLES[@]}" > "$OUT/counts-after.txt"
-"$PG_DUMP" --schema-only --schema=public --schema=supabase_migrations -d "$DB_URL" -f "$OUT/schema-after.sql"
+count_rows "${TABLES[@]}" > "$WORK/counts-after.txt"
 
 say ""
 say "Aplicadas e registradas: ${APPLIED[*]}"
@@ -130,7 +138,7 @@ if [[ ${#TABLES[@]} -gt 0 ]]; then
   say ""
   say "| Tabela | Linhas antes | Linhas depois |"
   say "| --- | --- | --- |"
-  LC_ALL=C join -a 1 -a 2 -e '-' -o '0,1.2,2.2' "$OUT/counts-before.txt" "$OUT/counts-after.txt" | while read -r table before after; do
+  LC_ALL=C join -a 1 -a 2 -e '-' -o '0,1.2,2.2' "$WORK/counts-before.txt" "$WORK/counts-after.txt" | while read -r table before after; do
     say "| \`$table\` | $before | $after |"
   done
 fi
