@@ -1,5 +1,6 @@
 import type { GotyCategorySection, GotyEventStatus } from './goty';
 import type { LibraryQuickFilter, LibrarySortMode } from './library';
+import type { RetrospectiveHighlightKind, RetrospectiveScope } from './retrospective';
 import type { AppRole, DiscoverSource, ProgressStatus, RatingCriterion, VoteChoice, VoteReason } from './types';
 
 export const voteChoiceLabels: Readonly<Record<VoteChoice, string>> = {
@@ -81,6 +82,20 @@ export const gotyEventStatusLabels: Readonly<Record<GotyEventStatus, { readonly 
   open: { label: 'Aberto', description: 'Aceita votos' },
   locked: { label: 'Encerrado', description: 'Bloqueia edição' },
   results_published: { label: 'Apurado', description: 'Resultados finais' },
+};
+
+export const retrospectiveScopeLabels: Readonly<Record<RetrospectiveScope, string>> = {
+  club: 'Clube',
+  personal: 'Pessoal',
+};
+
+export const retrospectiveHighlightLabels: Readonly<Record<RetrospectiveHighlightKind, string>> = {
+  top_rated: 'Maior nota',
+  most_divisive: 'Mais dividido',
+  most_discussed: 'Fogueira mais acesa',
+  most_completed: 'Mais zerado',
+  longest_wall: 'Muro do ano',
+  game_changed: 'Desvio de rota',
 };
 
 export const gameDescriptionFallback = 'Sem descrição disponível.';
