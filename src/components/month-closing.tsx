@@ -104,7 +104,7 @@ export function ClubShelf({ boxes, selectedMonth, onSelect }: { boxes: ClubShelf
 }
 
 function Stat({ value, label }: { value: string; label: string }) {
-  return <div className="min-w-0"><b className="block text-xl font-black leading-tight text-zinc-50 sm:text-2xl">{value}</b><span className="text-[11px] text-zinc-400">{label}</span></div>;
+  return <div className="min-w-0"><b className="block text-xl font-black leading-tight text-zinc-50 sm:text-2xl">{value}</b><span className="block text-[11px] leading-tight text-zinc-400">{label}</span></div>;
 }
 
 export function MonthBackCover({ closing }: { closing: MonthClosing }) {

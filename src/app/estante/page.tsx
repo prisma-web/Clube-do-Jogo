@@ -18,7 +18,7 @@ export default function ClubShelfPage() {
   const { data: closing, isInitialLoading } = useMonthClosing(month);
 
   return (
-    <div className="mx-auto max-w-3xl animate-fade-in">
+    <div className="mx-auto max-w-3xl animate-fade-in pb-24">
       <AppBackButton className="mb-4" />
       <header className="mb-2 flex items-center gap-3">
         <span className="grid size-10 place-items-center rounded-2xl bg-violet-500/15 text-violet-300"><Library className="size-5" /></span>
