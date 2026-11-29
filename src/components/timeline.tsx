@@ -207,6 +207,10 @@ function SpoilerFields({ draft, onChange }: { draft: SpoilerDraft; onChange: (dr
   </>;
 }
 
+function maskSpoiler(body: string) {
+  return body.replace(/\S/g, char => (char.charCodeAt(0) % 2 ? 'o' : 'n'));
+}
+
 function CommentBody({ comment, visibility, onReveal }: { comment: ClubComment; visibility: SpoilerVisibility; onReveal: (commentId: string) => void }) {
   const text = <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-zinc-300">{comment.body}</p>;
   if (visibility === 'plain') return <div className="mt-1.5">{text}</div>;
@@ -214,7 +218,7 @@ function CommentBody({ comment, visibility, onReveal }: { comment: ClubComment; 
   if (visibility === 'revealed') return <div className="mt-1.5">{text}<span className="spoiler-tag mt-1 inline-block text-[10px] font-bold text-amber-300/80">{spoilerTagLabel(hint)}</span></div>;
   return (
     <button type="button" onClick={event => { event.stopPropagation(); onReveal(comment.id); }} aria-label={spoilerVeilLabel(hint)} className="spoiler-veil relative mt-1.5 block w-full cursor-pointer rounded-xl text-left">
-      <span aria-hidden="true" className="block select-none whitespace-pre-wrap break-words text-sm leading-relaxed text-zinc-300 blur-[6px]">{comment.body}</span>
+      <span aria-hidden="true" className="block select-none whitespace-pre-wrap break-words text-sm leading-relaxed text-zinc-300 blur-[6px]">{maskSpoiler(comment.body)}</span>
       <span className="absolute inset-0 grid place-items-center p-1"><span className="spoiler-chip rounded-full border border-white/10 bg-black/60 px-3 py-1 text-center text-[11px] font-bold text-zinc-100">{spoilerVeilLabel(hint)}</span></span>
     </button>
   );
