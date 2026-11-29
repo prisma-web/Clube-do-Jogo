@@ -14,6 +14,8 @@ export * from './goty-data-2026';
 export * from './labels';
 export * from './retrospective';
 export * from './retrospective-demo';
+export * from './badges';
+export * from './badges-demo';
 export { DEFAULT_THEME, getSelectableThemes, isThemeId, themes, THEME_STORAGE_KEY } from './themes';
 export type { ThemeAvailability, ThemeDefinition, ThemeId, ThemeScheme } from './themes';
 export { renderThemeShapeCss, themeShapes } from './theme-shapes';
