@@ -17,6 +17,7 @@ import { CosmicBackdrop } from './cosmic-backdrop';
 import { CosmicInteractionSounds } from './cosmic-interaction-sounds';
 import { QuickVotingDeck } from './quick-voting-deck';
 import { GotyFloatingBadge } from './goty/goty-floating-badge';
+import { PublicRetrospectiveShell } from './retrospective/public-retrospective-shell';
 
 const navigation: Array<{ href: string; label: string; mobileLabel?: string; icon: typeof Gamepad2 }> = [
   { href: '/jogo-do-mes', label: 'Jogo do mês', icon: Gamepad2 },
@@ -42,6 +43,10 @@ const atmosphereLights = [
   { left: '88%', top: '76%', size: '3px', duration: '13s', delay: '-10s', drift: '16px' },
   { left: '94%', top: '27%', size: '2px', duration: '11s', delay: '-8s', drift: '-12px' },
 ] as const;
+
+function isPublicRetrospectivePath(pathname: string) {
+  return pathname === '/retrospectiva' || pathname.startsWith('/retrospectiva/');
+}
 
 function isNavigationActive(pathname: string, href: string) {
   return href === '/perfil'
@@ -124,6 +129,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     };
   }, [clubRevision, cycles, isDemo, isHistorical, router, selectedMonth, user]);
 
+  if (!user && isPublicRetrospectivePath(pathname)) return <PublicRetrospectiveShell>{children}</PublicRetrospectiveShell>;
   if (authLoading || !user) return <AuthScreen loading={authLoading} />;
 
   const detailRoute = pathname.startsWith('/jogos/') || pathname.startsWith('/perfil/');
