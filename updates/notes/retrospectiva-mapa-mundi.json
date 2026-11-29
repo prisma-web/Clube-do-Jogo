@@ -1,0 +1,20 @@
+{
+  "eyebrow": "RETROSPECTIVA",
+  "title": "O ano do clube virou um mapa de fases",
+  "body": "Abra a Retrospectiva no seu Perfil ou pelo menu do usuário para revisitar os ciclos do clube em um mapa interativo, comparar seu ano com o de outros membros e gerar um cartão compartilhável.",
+  "highlights": [
+    "Toque em qualquer ciclo para ver votos, notas por critério e destaques da discussão.",
+    "Alterne entre Clube, Pessoal e Cartão no mesmo mapa, sem mostrar meses anteriores ao início do clube.",
+    "Suas anotações privadas e recompensas continuam visíveis apenas para você."
+  ],
+  "image": {
+    "file": "retrospectiva-mapa-mundi.webp",
+    "alt": "Tela da Retrospectiva Mapa-Múndi 2026 com a trilha dos cinco ciclos do clube, capas dos jogos em anéis de conclusão e o painel de destaques do ano.",
+    "width": 860,
+    "height": 521,
+    "position": "top"
+  },
+  "android": {
+    "body": "Abra a Retrospectiva direto na aba Perfil para percorrer os ciclos do clube em uma trilha vertical, comparar seu ano com o de outros membros e compartilhar seu cartão."
+  }
+}
