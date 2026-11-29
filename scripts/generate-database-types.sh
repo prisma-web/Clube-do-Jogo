@@ -2,7 +2,6 @@
 
 set -euo pipefail
 
-EMBEDDED_PG_PACKAGE="@embedded-postgres/linux-x64@17.6.0-beta.15"
 PG_META_REPO="https://github.com/supabase/postgres-meta"
 PG_META_TAG="v0.96.6"
 PG_SOCKET_PORT="55439"
@@ -19,16 +18,14 @@ while IFS= read -r name; do unset "$name"; done < <(compgen -e | grep -E '^(PG|D
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # shellcheck source=scripts/sql-steps.sh
 source "$ROOT/scripts/sql-steps.sh"
+# shellcheck source=scripts/throwaway-postgres.sh
+source "$ROOT/scripts/throwaway-postgres.sh"
 OUT="$ROOT/packages/data/src/database.types.ts"
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/cdj-dbtypes-XXXXXX")"
-PGDATA_DIR="$WORK/pgdata"
-SOCK="$WORK/sock"
 PG_STARTED=0
 
 cleanup() {
-  if [[ "$PG_STARTED" == 1 ]]; then
-    "$WORK/pg/package/native/bin/pg_ctl" -D "$PGDATA_DIR" -m immediate stop >/dev/null 2>&1 || true
-  fi
+  if [[ "$PG_STARTED" == 1 ]]; then throwaway_pg_stop "$WORK"; fi
   rm -rf "$WORK"
 }
 trap cleanup EXIT
@@ -37,62 +34,17 @@ for tool in node npm git psql; do
   command -v "$tool" >/dev/null || { echo "Falta '$tool' no PATH." >&2; exit 1; }
 done
 
-echo "> Baixando Postgres embutido ($EMBEDDED_PG_PACKAGE)"
-mkdir -p "$WORK/pg" "$SOCK"
-(cd "$WORK/pg" && npm pack "$EMBEDDED_PG_PACKAGE" --silent >/dev/null && tar xzf ./*.tgz)
-node -e '
-  const fs = require("fs"), path = require("path");
-  const base = process.argv[1];
-  for (const { source, target } of JSON.parse(fs.readFileSync(path.join(base, "native/pg-symlinks.json"), "utf8"))) {
-    const t = path.join(base, target);
-    if (!fs.existsSync(t)) fs.symlinkSync(path.basename(source), t);
-  }' "$WORK/pg/package"
-chmod +x "$WORK/pg/package/native/bin/"*
-PGBIN="$WORK/pg/package/native/bin"
-
 echo "> Baixando postgres-meta $PG_META_TAG"
 git -c advice.detachedHead=false clone -q --depth 1 --branch "$PG_META_TAG" "$PG_META_REPO" "$WORK/pgmeta"
 (cd "$WORK/pgmeta" && npm ci --ignore-scripts --no-audit --no-fund --silent >/dev/null && npm run build --silent >/dev/null)
 
-echo "> Iniciando Postgres local (somente socket Unix em $SOCK)"
-"$PGBIN/initdb" -D "$PGDATA_DIR" -U postgres --auth=trust --encoding=UTF8 --locale=C >/dev/null
-"$PGBIN/pg_ctl" -D "$PGDATA_DIR" -w -l "$WORK/postgres.log" \
-  -o "-c listen_addresses='' -c unix_socket_directories='$SOCK' -p $PG_SOCKET_PORT" start >/dev/null
+echo "> Baixando e iniciando Postgres local ($THROWAWAY_PG_PACKAGE, somente socket Unix em $WORK/sock)"
 PG_STARTED=1
+throwaway_pg_start "$WORK" "$PG_SOCKET_PORT"
+DB_URL="$THROWAWAY_PG_URL"
 
-DB_URL="postgresql://postgres@localhost:$PG_SOCKET_PORT/postgres?host=$(node -p 'encodeURIComponent(process.argv[1])' "$SOCK")"
-node -e '
-  const [url, sock] = process.argv.slice(1); const u = new URL(url);
-  if (u.hostname !== "localhost" || u.searchParams.get("host") !== sock) process.exit(1);
-' "$DB_URL" "$SOCK" || { echo "A conexão não aponta para o socket local; abortando." >&2; exit 1; }
-
-PSQL=(psql -X -q -v ON_ERROR_STOP=1 -h "$SOCK" -p "$PG_SOCKET_PORT" -U postgres -d postgres)
-
-"${PSQL[@]}" <<'SQL'
-CREATE ROLE anon NOLOGIN NOINHERIT;
-CREATE ROLE authenticated NOLOGIN NOINHERIT;
-CREATE ROLE service_role NOLOGIN NOINHERIT BYPASSRLS;
-CREATE SCHEMA extensions;
-CREATE EXTENSION "uuid-ossp" SCHEMA extensions;
-CREATE EXTENSION pgcrypto SCHEMA extensions;
-ALTER DATABASE postgres SET search_path = "$user", public, extensions;
-CREATE SCHEMA auth;
-CREATE TABLE auth.users (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  email text,
-  raw_user_meta_data jsonb,
-  raw_app_meta_data jsonb,
-  created_at timestamptz DEFAULT now()
-);
-CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS
-  $$ SELECT nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
-CREATE FUNCTION auth.role() RETURNS text LANGUAGE sql STABLE AS
-  $$ SELECT nullif(current_setting('request.jwt.claim.role', true), '')::text $$;
-CREATE FUNCTION auth.jwt() RETURNS jsonb LANGUAGE sql STABLE AS
-  $$ SELECT coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb $$;
-GRANT USAGE ON SCHEMA public, auth, extensions TO anon, authenticated, service_role;
-CREATE PUBLICATION supabase_realtime;
-SQL
+PSQL=(psql -X -q -v ON_ERROR_STOP=1 -h "$WORK/sock" -p "$PG_SOCKET_PORT" -U postgres -d postgres)
+throwaway_pg_supabase_stub "${PSQL[@]}"
 
 apply_sql_steps "$ROOT" "${PSQL[@]}"
 

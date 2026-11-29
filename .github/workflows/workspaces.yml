@@ -37,6 +37,7 @@ jobs:
       - run: npm run test:api
       - run: npm run test:mobile
       - run: npm run test:release-notes
+      - run: npm run test:migrations
 
   web:
     runs-on: ubuntu-latest
