@@ -173,6 +173,71 @@ test('lookalikes that keep data are clean', () => {
   for (const sql of clean) assert.deepEqual(rules(sql), [], sql);
 });
 
+test('the review bypasses are refused without the marker', () => {
+  const bypasses = {
+    'MERGE INTO public.games g USING (select 1) s ON true WHEN MATCHED THEN DELETE;': 'merge',
+    'CREATE FUNCTION public.f() RETURNS void LANGUAGE sql AS $$ DELETE FROM public.games $$; SELECT public.f();': 'calls-destructive-routine',
+    "DO 'BEGIN DROP TABLE public.games; END;';": 'drop-object',
+    'ALTER TABLE public.votes * DROP COLUMN reason;': 'drop-column',
+    'ALTER TABLE postgres.public.votes DROP COLUMN reason;': 'drop-column',
+    'ALTER TABLE public . votes DROP COLUMN reason;': 'drop-column',
+    'ABORT; CREATE TABLE public.oops (id int);': 'transaction-control',
+    '\\c postgres': 'psql-meta-command',
+    "SELECT 'DROP TABLE public.games;' \\gexec": 'psql-meta-command',
+    'ALTER TABLE a DROP CONSTRAINT c; ALTER TABLE b ADD CONSTRAINT c CHECK (true);': 'drop-constraint',
+  };
+  for (const [sql, rule] of Object.entries(bypasses)) {
+    assert.ok(rules(sql).includes(rule), `${rule} should fire on ${sql} (got ${rules(sql)})`);
+    const plan = planMigrations({ files: [file('20260101000000'), file('20260201000000', sql)], applied: ['20260101000000'] });
+    assert.equal(plan.ok, false, sql);
+  }
+  assert.deepEqual(rules('ALTER TABLE public.club_comments DROP CONSTRAINT IF EXISTS x, ADD CONSTRAINT x CHECK (true);'), []);
+});
+
+test('quoted DO bodies, routine calls and table names are read the way Postgres reads them', () => {
+  const cases = {
+    'drop-object': [
+      "DO E'BEGIN\\nDROP TABLE public.games; END';",
+      "DO E'BEGIN \\x44ROP TABLE public.games; END';",
+      "DO U&'BEGIN \\0044ROP TABLE public.games; END';",
+      "DO U&'BEGIN !0044ROP TABLE public.games; END' UESCAPE '!';",
+      "DO 'BEGIN DROP'\n' TABLE public.games; END';",
+      "DO LANGUAGE plpgsql 'BEGIN DROP TABLE x; END';",
+      'DROP ROUTINE public.f;',
+      'DROP FOREIGN TABLE remote_games;',
+      'DROP OWNED BY old_role;',
+    ],
+    'drop-column': ['ALTER TABLE ONLY "public"."votes" DROP COLUMN reason;', 'ALTER TABLE IF EXISTS ONLY votes * DROP reason;', 'ALTER TABLE público DROP COLUMN x;'],
+    'data-modifying-cte': ['DO $$ BEGIN WITH g AS (UPDATE games SET a = 1 WHERE id = 1 RETURNING id) SELECT 1 INTO x; END $$;'],
+    'calls-destructive-routine': [
+      'CREATE PROCEDURE p() LANGUAGE plpgsql AS $$ BEGIN TRUNCATE games; END $$; CALL p();',
+      "CREATE FUNCTION f() RETURNS void LANGUAGE sql AS 'DELETE FROM games'; DO $$ BEGIN PERFORM f(); END $$;",
+      'CREATE FUNCTION g() RETURNS void LANGUAGE sql AS $$ DELETE FROM games $$;\nCREATE FUNCTION h() RETURNS void LANGUAGE sql AS $$ SELECT g() $$;\nSELECT h();',
+      'CREATE FUNCTION f() RETURNS void LANGUAGE plpgsql AS $$ BEGIN EXECUTE $q$ DROP TABLE x $q$; END $$; SELECT f();',
+    ],
+    'transaction-control': ['BEGIN;\nPREPARE TRANSACTION $$x$$;\nCOMMIT;', 'BEGIN;\nABORT;\nCOMMIT;'],
+    'psql-meta-command': ['\\set ON_ERROR_STOP 0\nDROP TABLE x;', 'SELECT 1;\n  \\i other.sql', '\\! rm -rf /', "\\copy games FROM 'x.csv'"],
+  };
+  for (const [rule, statements] of Object.entries(cases)) {
+    for (const sql of statements) assert.ok(rules(sql).includes(rule), `${rule} should fire on ${sql} (got ${rules(sql)})`);
+  }
+  for (const sql of ['\\set ON_ERROR_STOP 0', 'BEGIN;\nPREPARE TRANSACTION $$x$$;\nCOMMIT;']) {
+    const findings = destructiveFindings(sql);
+    assert.ok(findings.some(f => !f.approvable), sql);
+  }
+});
+
+test('backslashes and routines that are never called stay clean', () => {
+  const clean = [
+    "SELECT E'a\\\\b', 'c\\d', $$\\gexec$$, \"weird\\name\";\n-- \\c postgres\n/* \\! ls */",
+    "DO $$ BEGIN RAISE NOTICE '%', E'\\\\'; END $$;",
+    'CREATE FUNCTION public.f() RETURNS void LANGUAGE sql AS $$ DELETE FROM public.games $$;\nGRANT EXECUTE ON FUNCTION public.f() TO authenticated;\nCOMMENT ON FUNCTION public.f() IS $$x$$;',
+    'CREATE FUNCTION f() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN DELETE FROM games; RETURN NULL; END $$;\nCREATE TRIGGER t AFTER INSERT ON votes FOR EACH ROW EXECUTE FUNCTION f();',
+    'ALTER TABLE votes DROP CONSTRAINT k;\nALTER TABLE public.votes ADD CONSTRAINT k CHECK (true);',
+  ];
+  for (const sql of clean) assert.deepEqual(rules(sql), [], sql);
+});
+
 test('touched tables cover every table a statement writes or alters', () => {
   const sql = [
     'ALTER TABLE public.votes ADD COLUMN a int;',
