@@ -1,0 +1,202 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { after, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { isNecessaryComment, scanSqlComments } from '../../eslint/no-unnecessary-comments.mjs';
+import {
+  approvalReason,
+  destructiveFindings,
+  planMigrations,
+  readMigrations,
+  touchedTables,
+} from '../../scripts/migrations-gate.mjs';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const gate = join(root, 'scripts', 'migrations-gate.mjs');
+const dirs = [];
+after(() => dirs.forEach(dir => rmSync(dir, { recursive: true, force: true })));
+
+const rules = sql => destructiveFindings(sql).map(f => f.rule);
+const file = (version, sql = 'SELECT 1;', name = 'change') => ({ file: `${version}_${name}.sql`, path: `x/${version}_${name}.sql`, sql });
+
+const PINNED_VERDICTS = {
+  '20260801150000_rating_scale_preferences.sql': ['drop-constraint'],
+};
+
+test('every migration in the repo passes the gate as if it were pending, except the pinned legacy verdicts', () => {
+  const migrations = readMigrations(join(root, 'supabase', 'migrations'));
+  assert.ok(migrations.length >= 8);
+  for (const migration of migrations) {
+    const blocking = approvalReason(migration.sql) ? destructiveFindings(migration.sql).filter(f => !f.approvable) : destructiveFindings(migration.sql);
+    assert.deepEqual(blocking.map(f => f.rule), PINNED_VERDICTS[migration.file] ?? [], migration.file);
+  }
+});
+
+test('only pending versions newer than production history are planned, in version order', () => {
+  const files = [file('20260101000000'), file('20260301000000'), file('20260201000000')];
+  const plan = planMigrations({ files, applied: ['20260101000000'] });
+  assert.equal(plan.ok, true);
+  assert.deepEqual(plan.pending.map(m => m.version), ['20260201000000', '20260301000000']);
+  assert.deepEqual(planMigrations({ files, applied: ['20260101000000', '20260201000000', '20260301000000'] }).pending, []);
+});
+
+test('missing or empty history is refused with a baseline that lists every local version', () => {
+  const files = [file('20260101000000', 'SELECT 1;', 'first'), file('20260201000000', 'SELECT 1;', 'second')];
+  for (const applied of [null, []]) {
+    const plan = planMigrations({ files, applied });
+    assert.equal(plan.ok, false);
+    assert.deepEqual(plan.pending, []);
+    const help = plan.refusals.join('\n');
+    assert.match(help, /CREATE TABLE IF NOT EXISTS supabase_migrations\.schema_migrations/);
+    assert.match(help, /\('20260101000000', 'first'\),\n {2}\('20260201000000', 'second'\)/);
+  }
+});
+
+test('a pending migration older than the newest recorded version is a history gap', () => {
+  const files = [file('20260101000000'), file('20260201000000', 'SELECT 1;', 'forgotten'), file('20260301000000'), file('20260401000000')];
+  const plan = planMigrations({ files, applied: ['20260101000000', '20260301000000'] });
+  assert.equal(plan.ok, false);
+  assert.deepEqual(plan.pending, []);
+  assert.match(plan.refusals[0], /history gap: production already records 20260301000000/);
+  assert.match(plan.refusals[0], /20260201000000_forgotten\.sql/);
+  assert.doesNotMatch(plan.refusals[0], /20260401000000/);
+});
+
+test('recorded versions missing from the repo refuse inside its range and are only noted before it', () => {
+  const files = [file('20260201000000'), file('20260401000000')];
+  const inside = planMigrations({ files, applied: ['20260201000000', '20260301000000'] });
+  assert.equal(inside.ok, false);
+  assert.match(inside.refusals[0], /production records 20260301000000/);
+
+  const before = planMigrations({ files, applied: ['20250101000000', '20260201000000'] });
+  assert.equal(before.ok, true);
+  assert.deepEqual(before.pending.map(m => m.version), ['20260401000000']);
+  assert.match(before.notes[0], /ignoring recorded version 20250101000000/);
+});
+
+test('destructive pending files need the approval marker; transaction control never passes', () => {
+  const applied = ['20260101000000'];
+  const destructive = 'ALTER TABLE public.votes DROP COLUMN reason;';
+  const refused = planMigrations({ files: [file('20260101000000'), file('20260201000000', destructive)], applied });
+  assert.equal(refused.ok, false);
+  assert.match(refused.refusals[0], /\[drop-column\]/);
+  assert.match(refused.refusals[0], /-- ci: destructive-approved <reason>/);
+
+  const approved = planMigrations({
+    files: [file('20260101000000'), file('20260201000000', `-- ci: destructive-approved coluna sem uso desde 2026-09\n${destructive}`)],
+    applied,
+  });
+  assert.equal(approved.ok, true);
+  assert.match(approved.notes[0], /drop-column approved \(coluna sem uso desde 2026-09\)/);
+
+  const split = planMigrations({
+    files: [file('20260101000000'), file('20260201000000', '-- ci: destructive-approved sim\nSELECT 1;\nCOMMIT;\nSELECT 2;')],
+    applied,
+  });
+  assert.equal(split.ok, false);
+  assert.match(split.refusals[0], /\[transaction-control\][\s\S]*cannot be approved/);
+});
+
+test('already-recorded destructive files do not block later migrations', () => {
+  const files = [file('20260101000000', 'TRUNCATE public.games;'), file('20260201000000')];
+  const plan = planMigrations({ files, applied: ['20260101000000'] });
+  assert.equal(plan.ok, true);
+  assert.deepEqual(plan.pending.map(m => m.version), ['20260201000000']);
+});
+
+test('badly named and duplicated versions are refused', () => {
+  const plan = planMigrations({
+    files: [file('20260101000000'), { file: '2026_bad.sql', path: 'x', sql: '' }, file('20260201000000', 'SELECT 1;', 'a'), file('20260201000000', 'SELECT 1;', 'b')],
+    applied: ['20260101000000'],
+  });
+  assert.equal(plan.ok, false);
+  assert.match(plan.refusals.join('\n'), /2026_bad\.sql: name must be/);
+  assert.match(plan.refusals.join('\n'), /version 20260201000000 is used by more than one file/);
+});
+
+test('each rule fires on its statement', () => {
+  const cases = {
+    'drop-object': ['DROP TABLE public.games;', 'drop schema old cascade;', 'DROP FUNCTION IF EXISTS public.f();', 'DROP MATERIALIZED VIEW v;', 'DROP TYPE public.choice;'],
+    'drop-column': ['ALTER TABLE public.votes DROP COLUMN IF EXISTS reason;', 'ALTER TABLE votes ADD COLUMN a int, DROP b;'],
+    'drop-constraint': ['ALTER TABLE votes DROP CONSTRAINT votes_choice_check;', 'ALTER TABLE votes ADD CONSTRAINT k CHECK (true);\nALTER TABLE votes DROP CONSTRAINT k;'],
+    'alter-column-type': ['ALTER TABLE votes ALTER COLUMN choice TYPE varchar(20);', 'ALTER TABLE votes ALTER choice SET DATA TYPE text;'],
+    rename: ['ALTER TABLE votes RENAME TO ballots;', 'ALTER TABLE votes RENAME COLUMN choice TO pick;', 'ALTER FUNCTION f() RENAME TO g;'],
+    truncate: ['TRUNCATE public.games;', 'TRUNCATE TABLE a, b RESTART IDENTITY;'],
+    delete: ['DELETE FROM public.games WHERE id = 1;', 'DO $$ BEGIN DELETE FROM public.games; END $$;'],
+    'update-without-where': [
+      'UPDATE public.games SET title = upper(title);',
+      'UPDATE games g SET title = (SELECT t FROM x WHERE x.id = g.id);',
+      'DO $body$ BEGIN IF true THEN UPDATE games SET a = 1; END IF; END $body$;',
+    ],
+    'data-modifying-cte': ['WITH gone AS (DELETE FROM games RETURNING id) SELECT count(*) FROM gone;'],
+    'dynamic-sql': ["DO $$ BEGIN EXECUTE 'SELECT 1'; END $$;"],
+    'transaction-control': ['SELECT 1;\nCOMMIT;', 'BEGIN;\nSELECT 1;', 'BEGIN;\nSAVEPOINT a;\nCOMMIT;'],
+  };
+  for (const [rule, statements] of Object.entries(cases)) {
+    for (const sql of statements) assert.ok(rules(sql).includes(rule), `${rule} should fire on ${sql} (got ${rules(sql)})`);
+  }
+});
+
+test('lookalikes that keep data are clean', () => {
+  const clean = [
+    'BEGIN;\nALTER TABLE votes ADD COLUMN IF NOT EXISTS reason text;\nCOMMIT;',
+    'CREATE TABLE t (user_id uuid REFERENCES auth.users(id) ON DELETE CASCADE);',
+    'CREATE POLICY "Excluir favorito proprio" ON favorite_games FOR DELETE USING (auth.uid() = user_id);',
+    'CREATE POLICY p ON votes FOR UPDATE USING (true) WITH CHECK (true);',
+    'INSERT INTO t (k, v) VALUES (1, 2) ON CONFLICT (k) DO UPDATE SET v = EXCLUDED.v;',
+    'UPDATE public.votes SET choice = $$neutral$$ WHERE choice = $$unavailable$$;',
+    'UPDATE public.games SET title = (SELECT 1) WHERE id IS NOT NULL;',
+    'CREATE FUNCTION f() RETURNS void LANGUAGE plpgsql AS $$ BEGIN DELETE FROM games; UPDATE games SET a = 1; EXECUTE $q$ DROP TABLE x $q$; COMMIT; END $$;',
+    "CREATE TRIGGER t BEFORE INSERT OR UPDATE ON votes FOR EACH ROW EXECUTE FUNCTION f();",
+    'DROP POLICY IF EXISTS "drop table games" ON votes;\nDROP TRIGGER IF EXISTS t ON votes;\nDROP INDEX IF EXISTS i;',
+    'ALTER TABLE votes DROP CONSTRAINT IF EXISTS votes_choice_check;\nALTER TABLE votes ADD CONSTRAINT votes_choice_check CHECK (true);',
+    'ALTER TABLE votes DROP CONSTRAINT IF EXISTS "Q";\nALTER TABLE votes ADD CONSTRAINT "Q" CHECK (true);',
+    'ALTER TABLE votes ALTER COLUMN reason DROP DEFAULT, ALTER COLUMN reason DROP NOT NULL, ALTER COLUMN reason SET DEFAULT 1;',
+    "-- DROP TABLE games;\n/* TRUNCATE games; /* nested */ */\nSELECT 'DELETE FROM games', E'it\\'s UPDATE x SET y = 1';",
+    "DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'k') THEN ALTER TABLE t ADD CONSTRAINT k CHECK (true); END IF; END; $$;",
+    'GRANT EXECUTE ON FUNCTION f() TO authenticated;',
+  ];
+  for (const sql of clean) assert.deepEqual(rules(sql), [], sql);
+});
+
+test('touched tables cover every table a statement writes or alters', () => {
+  const sql = [
+    'ALTER TABLE public.votes ADD COLUMN a int;',
+    'ALTER TABLE IF EXISTS ONLY games ENABLE ROW LEVEL SECURITY;',
+    'UPDATE public.club_rewards r SET a = 1 WHERE true;',
+    'INSERT INTO public.goty_events (y) VALUES (1);',
+    'CREATE FUNCTION f() RETURNS void LANGUAGE sql AS $$ UPDATE hidden SET a = 1 $$;',
+  ].join('\n');
+  assert.deepEqual(touchedTables(sql), ['public.club_rewards', 'public.games', 'public.goty_events', 'public.votes']);
+});
+
+test('the approval marker is accepted by the comment lint and read by the gate', () => {
+  const sql = '-- ci: destructive-approved backup em 2026-11-29\nDROP TABLE x;\n';
+  assert.equal(approvalReason(sql), 'backup em 2026-11-29');
+  assert.equal(isNecessaryComment(scanSqlComments(sql)[0], 'sql'), true);
+  assert.equal(approvalReason('-- ci: destructive-approved\nDROP TABLE x;'), null);
+  assert.equal(approvalReason("SELECT '-- ci: destructive-approved nope';"), null);
+});
+
+test('the CLI prints pending paths and exits 1 on refusal', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'migrations-gate-'));
+  dirs.push(dir);
+  writeFileSync(join(dir, '20260101000000_a.sql'), 'SELECT 1;');
+  writeFileSync(join(dir, '20260201000000_b.sql'), 'SELECT 1;');
+  const applied = join(mkdtempSync(join(tmpdir(), 'migrations-applied-')), 'applied.txt');
+  dirs.push(dirname(applied));
+  writeFileSync(applied, '20260101000000\n');
+  const run = (...args) => spawnSync(process.execPath, [gate, 'plan', '--dir', dir, ...args], { encoding: 'utf8' });
+
+  const ok = run('--applied', applied);
+  assert.equal(ok.status, 0, ok.stderr);
+  assert.equal(ok.stdout, `${join(dir, '20260201000000_b.sql')}\n`);
+
+  const none = run('--no-history');
+  assert.equal(none.status, 1);
+  assert.equal(none.stdout, '');
+  assert.match(none.stderr, /REFUSED[\s\S]*Baseline it once/);
+});

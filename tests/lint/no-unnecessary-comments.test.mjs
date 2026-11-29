@@ -165,6 +165,8 @@ test("ESLint rejeita comentários desnecessários ponta a ponta em TS, TSX, CSS,
   assert.equal((await lintRuleMessages("export const A = () => <div>{/* nota */}</div>;\n", "src/example.tsx")).length, 1);
   assert.equal((await lintRuleMessages("/* nota */\n.a { color: red; }\n", "src/example.css")).length, 1);
   assert.equal((await lintRuleMessages("-- nota\nSELECT 1;\n", "migration_example.sql")).length, 1);
+  assert.equal((await lintRuleMessages("-- ci: destructive-approved backup feito\nDROP TABLE x;\n", "supabase/migrations/20990101000000_x.sql")).length, 0);
+  assert.equal((await lintRuleMessages("-- ci: destructive-approved\nDROP TABLE x;\n", "supabase/migrations/20990101000000_x.sql")).length, 1);
   assert.equal((await lintRuleMessages("# nota\nname: ci\n", ".github/workflows/example.yml")).length, 1);
   assert.equal((await lintRuleMessages("#!/usr/bin/env bash\n# nota\necho ok\n", "scripts/example.sh")).length, 1);
   assert.equal((await lintRuleMessages("#!/usr/bin/env bash\necho ok\n", "scripts/example.sh")).length, 0);
