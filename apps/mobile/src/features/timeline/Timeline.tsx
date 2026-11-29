@@ -394,10 +394,10 @@ function CommentBody({ comment, visibility, onReveal }: { comment: ClubComment; 
     );
   }
   return (
-    <View>
+    <>
       <Text testID={`comment-body-${comment.id}`} style={styles.body}>{comment.body}</Text>
       {visibility === 'revealed' ? <Text style={styles.spoilerTag}>{spoilerTagLabel(hint)}</Text> : null}
-    </View>
+    </>
   );
 }
 
@@ -619,7 +619,8 @@ const useStyles = themedStyles((colors, { decor }) => ({
   spoilerHint: {
     flex: 1,
     minWidth: 160,
-    height: 34,
+    height: 40,
+    paddingVertical: 0,
     borderRadius: radii.full,
     borderWidth: 1,
     borderColor: colors.hairline,
@@ -629,7 +630,7 @@ const useStyles = themedStyles((colors, { decor }) => ({
     color: colors.foreground,
   },
   spoilerVeil: { minHeight: 56, borderRadius: radii.md, overflow: 'hidden', backgroundColor: colors.surfaceDeep },
-  spoilerHidden: { color: 'transparent' },
+  spoilerHidden: { opacity: 0 },
   spoilerChipLayer: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', padding: spacing.xs },
   spoilerChip: {
     overflow: 'hidden',
