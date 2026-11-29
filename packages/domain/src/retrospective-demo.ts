@@ -165,8 +165,27 @@ function rankingRows(idOf: (member: DemoMember) => string): RetrospectiveRanking
     .map((row, index) => ({ ...row, position: index + 1 })));
 }
 
-export function createDemoRetrospectiveInput(year: number, viewerUserId: string): RetrospectiveDatasetInput {
-  const selfId = demoProfiles.some(profile => profile.id === viewerUserId) ? DEMO_SELF_ID : viewerUserId;
+function demoPrivateRows(viewerUserId: string): Pick<RetrospectiveDatasetInput, 'noteSnapshots' | 'notes' | 'rewardGrants'> {
+  return {
+    noteSnapshots: [
+      { note_id: 'demo-retro-note-ow-1', user_id: viewerUserId, game_id: 'outer-wilds', cycle_month: '2026-08' },
+      { note_id: 'demo-retro-note-ow-2', user_id: viewerUserId, game_id: 'outer-wilds', cycle_month: '2026-08' },
+      { note_id: 'demo-retro-note-hades-1', user_id: viewerUserId, game_id: 'hades', cycle_month: '2026-09' },
+    ],
+    notes: [
+      { id: 'demo-retro-note-celeste-1', user_id: viewerUserId, game_id: 'celeste' },
+      { id: 'demo-retro-note-balatro-1', user_id: viewerUserId, game_id: 'balatro' },
+      { id: 'demo-retro-note-balatro-2', user_id: viewerUserId, game_id: 'balatro' },
+    ],
+    rewardGrants: [
+      { reward_id: 'demo-retro-reward-ori', user_id: viewerUserId, granted_at: '2026-07-31T23:00:00.000Z' },
+      { reward_id: 'demo-retro-reward-cosmic', user_id: viewerUserId, granted_at: '2026-08-31T23:00:00.000Z' },
+    ],
+  };
+}
+
+export function createDemoRetrospectiveInput(year: number, viewerUserId: string | null): RetrospectiveDatasetInput {
+  const selfId = viewerUserId === null || demoProfiles.some(profile => profile.id === viewerUserId) ? DEMO_SELF_ID : viewerUserId;
   const idOf = (member: DemoMember) => member === 'self' ? selfId : member;
   const profiles = demoProfiles.map(profile => profile.id === DEMO_SELF_ID ? { ...profile, id: selfId } : { ...profile });
   const base: RetrospectiveDatasetInput = {
@@ -257,19 +276,6 @@ export function createDemoRetrospectiveInput(year: number, viewerUserId: string)
       const game = demoGames.find(item => item.id === gameId);
       return { user_id: idOf(member), category_id: categoryId, game_title: game?.title ?? gameId, game_image_url: game?.image_url ?? null };
     }),
-    noteSnapshots: [
-      { note_id: 'demo-retro-note-ow-1', user_id: viewerUserId, game_id: 'outer-wilds', cycle_month: '2026-08' },
-      { note_id: 'demo-retro-note-ow-2', user_id: viewerUserId, game_id: 'outer-wilds', cycle_month: '2026-08' },
-      { note_id: 'demo-retro-note-hades-1', user_id: viewerUserId, game_id: 'hades', cycle_month: '2026-09' },
-    ],
-    notes: [
-      { id: 'demo-retro-note-celeste-1', user_id: viewerUserId, game_id: 'celeste' },
-      { id: 'demo-retro-note-balatro-1', user_id: viewerUserId, game_id: 'balatro' },
-      { id: 'demo-retro-note-balatro-2', user_id: viewerUserId, game_id: 'balatro' },
-    ],
-    rewardGrants: [
-      { reward_id: 'demo-retro-reward-ori', user_id: viewerUserId, granted_at: '2026-07-31T23:00:00.000Z' },
-      { reward_id: 'demo-retro-reward-cosmic', user_id: viewerUserId, granted_at: '2026-08-31T23:00:00.000Z' },
-    ],
+    ...(viewerUserId === null ? {} : demoPrivateRows(viewerUserId)),
   };
 }

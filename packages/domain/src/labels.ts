@@ -90,12 +90,21 @@ export const retrospectiveScopeLabels: Readonly<Record<RetrospectiveScope, strin
 };
 
 export const retrospectiveHighlightLabels: Readonly<Record<RetrospectiveHighlightKind, string>> = {
-  top_rated: 'Maior nota',
-  most_divisive: 'Mais dividido',
-  most_discussed: 'Fogueira mais acesa',
-  most_completed: 'Mais zerado',
-  longest_wall: 'Muro do ano',
-  game_changed: 'Desvio de rota',
+  top_rated: 'Maior nota média',
+  most_divisive: 'Notas mais divididas',
+  most_discussed: 'Mais comentado',
+  most_completed: 'Mais finalizado',
+  longest_wall: 'Mais abandonado no meio',
+  game_changed: 'Jogo trocado no meio',
 };
+
+export type RetrospectiveAffinityRole = 'closest' | 'furthest';
+
+export const retrospectiveAffinityRoleLabels: Readonly<Record<RetrospectiveAffinityRole, string>> = {
+  closest: 'Notas mais parecidas',
+  furthest: 'Notas mais diferentes',
+};
+
+export const RETROSPECTIVE_AFFINITY_EXPLANATION = 'Mede o quanto as notas de vocês batem nos jogos que ambos avaliaram: 100% significa notas idênticas e cada 1 ponto de diferença média reduz 10%.';
 
 export const gameDescriptionFallback = 'Sem descrição disponível.';

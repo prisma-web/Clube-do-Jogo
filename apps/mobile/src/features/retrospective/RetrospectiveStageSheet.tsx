@@ -1,4 +1,6 @@
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import {
@@ -15,15 +17,17 @@ import {
   type VoteChoice,
 } from '@clube-do-jogo/domain';
 import { Avatar } from '@/components/Avatar';
-import { Sheet } from '@/components/Sheet';
 import { radii, spacing, themedStyles, typography, useThemeColors, type ThemeColors } from '@/theme';
 import {
+  barPercent,
+  firstName,
   formatScore,
   formatSignedScore,
   retrospectiveVoteEraLabels,
   stageMonthTag,
   statusIcon,
 } from './retrospective-format';
+import { AnimatedFill, useStepEntrance } from './retrospective-motion';
 
 const ERA_CHOICES: Readonly<Record<RetrospectiveStage['voteEra'], readonly VoteChoice[]>> = {
   legacy: ['would_play'],
@@ -36,35 +40,53 @@ function choiceColor(choice: VoteChoice, colors: ThemeColors): string {
   return choice === 'neutral' ? colors.zinc500 : colors.supportDanger;
 }
 
-export function RetrospectiveStageSheet({ stages, index, member, scale, onChangeIndex, onClose, onOpenGame }: {
+export function stageSheetTitle(stage: RetrospectiveStage): string {
+  return `Ciclo ${stage.index + 1} · ${stageMonthTag(stage)}`;
+}
+
+export function RetrospectiveStageView({ stages, index, member, scale, onChangeIndex, onOpenGame, onSelectMember }: {
   stages: readonly RetrospectiveStage[];
-  index: number | null;
+  index: number;
   member: RetrospectivePersonalSummary | null;
   scale: RatingScale;
   onChangeIndex: (index: number) => void;
-  onClose: () => void;
   onOpenGame: (gameId: string) => void;
+  onSelectMember: (memberId: string) => void;
 }) {
   const styles = useStyles();
-  const stage = index === null ? null : stages[index] ?? null;
-  const personalStage = stage && member ? member.stages.find(item => item.month === stage.month) ?? null : null;
+  const scrollRef = useRef<ScrollView>(null);
+  const [shown, setShown] = useState<{ index: number; direction: 1 | -1 }>({ index, direction: 1 });
+  if (shown.index !== index) setShown({ index, direction: index > shown.index ? 1 : -1 });
+  const entering = useStepEntrance(shown.direction);
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ y: 0, animated: false });
+  }, [index]);
+  const stage = stages[index];
+  if (!stage) return null;
+  const personalStage = member?.stages.find(item => item.month === stage.month) ?? null;
   return (
-    <Sheet visible={stage !== null} title={stage ? `Ciclo ${stage.index + 1} · ${stageMonthTag(stage)}` : 'Ciclo'} onClose={onClose}>
-      {stage ? (
-        <>
-          <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
-            <StageHero stage={stage} scale={scale} onOpenGame={() => onOpenGame(stage.game.id)} />
-            {stage.gameChange ? <GameChangeCallout previousTitle={stage.gameChange.previousTitle} /> : null}
-            <VoteEraBar stage={stage} />
-            {member && personalStage ? <PersonalDetails member={member} stage={personalStage} scale={scale} /> : null}
-            <CriteriaBars stage={stage} personal={personalStage} scale={scale} />
-            <MemberPills stage={stage} highlightId={member?.profile.id ?? null} scale={scale} />
-            <TimelineCounts stage={stage} />
-          </ScrollView>
-          <StageStepper index={stage.index} total={stages.length} onChangeIndex={onChangeIndex} />
-        </>
-      ) : null}
-    </Sheet>
+    <>
+      <ScrollView
+        ref={scrollRef}
+        style={styles.scroll}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator
+        nestedScrollEnabled
+        keyboardShouldPersistTaps="handled"
+        bounces
+      >
+        <Animated.View key={stage.month} entering={entering} style={styles.stepBody}>
+          <StageHero stage={stage} scale={scale} onOpenGame={() => onOpenGame(stage.game.id)} />
+          {stage.gameChange ? <GameChangeCallout previousTitle={stage.gameChange.previousTitle} /> : null}
+          <VoteEraBar stage={stage} />
+          {member && personalStage ? <PersonalDetails member={member} stage={personalStage} scale={scale} /> : null}
+          <CriteriaBars stage={stage} personal={personalStage} scale={scale} />
+          <MemberPills stage={stage} highlightId={member?.profile.id ?? null} scale={scale} onSelect={onSelectMember} />
+          <TimelineCounts stage={stage} />
+        </Animated.View>
+      </ScrollView>
+      <StageStepper index={index} total={stages.length} onChangeIndex={onChangeIndex} />
+    </>
   );
 }
 
@@ -135,10 +157,12 @@ function VoteEraBar({ stage }: { stage: RetrospectiveStage }) {
       </View>
       {stage.voteTotal > 0 ? (
         <>
-          <View style={styles.voteBar} accessibilityLabel={choices.map(choice => `${voteChoiceLabels[choice]}: ${stage.voteCounts[choice]}`).join(', ')}>
-            {choices.map(choice => stage.voteCounts[choice] > 0 ? (
-              <View key={choice} style={{ flex: stage.voteCounts[choice], backgroundColor: choiceColor(choice, colors) }} />
-            ) : null)}
+          <View style={styles.voteTrack} accessibilityLabel={choices.map(choice => `${voteChoiceLabels[choice]}: ${stage.voteCounts[choice]}`).join(', ')}>
+            <AnimatedFill percent={100} style={styles.voteBar}>
+              {choices.map(choice => stage.voteCounts[choice] > 0 ? (
+                <View key={choice} style={{ flex: stage.voteCounts[choice], backgroundColor: choiceColor(choice, colors) }} />
+              ) : null)}
+            </AnimatedFill>
           </View>
           <View style={styles.legend}>
             {choices.map(choice => (
@@ -154,8 +178,8 @@ function VoteEraBar({ stage }: { stage: RetrospectiveStage }) {
       )}
       {stage.runnerUpTitle ? (
         <View style={styles.runnerUp}>
-          <Ionicons name="football-outline" size={14} color={colors.zinc400} />
-          <Text style={styles.runnerUpLabel}>Bateu na trave: <Text style={styles.strong}>{stage.runnerUpTitle}</Text></Text>
+          <Ionicons name="medal-outline" size={14} color={colors.zinc400} />
+          <Text style={styles.runnerUpLabel}>2º lugar na votação: <Text style={styles.strong}>{stage.runnerUpTitle}</Text></Text>
         </View>
       ) : null}
     </View>
@@ -254,31 +278,49 @@ function CriterionBar({ value, color }: { value: number; color: string }) {
   const styles = useStyles();
   return (
     <View style={styles.barTrack}>
-      <View style={[styles.barFill, { width: `${Math.max(0, Math.min(100, value * 10))}%`, backgroundColor: color }]} />
+      <AnimatedFill percent={barPercent(value)} style={[styles.barFill, { backgroundColor: color }]} />
     </View>
   );
 }
 
-function MemberPills({ stage, highlightId, scale }: { stage: RetrospectiveStage; highlightId: string | null; scale: RatingScale }) {
+function MemberPills({ stage, highlightId, scale, onSelect }: {
+  stage: RetrospectiveStage;
+  highlightId: string | null;
+  scale: RatingScale;
+  onSelect: (memberId: string) => void;
+}) {
   const colors = useThemeColors();
   const styles = useStyles();
   const members = [...stage.members].sort((left, right) => (right.rating ?? -1) - (left.rating ?? -1));
   if (!members.length) return null;
   return (
     <View style={styles.card}>
-      <Text style={styles.cardTitle}>Membros</Text>
+      <View style={styles.cardHeader}>
+        <Text style={styles.cardTitle}>Membros</Text>
+        <Text style={styles.cardMeta}>Toque para ver a jornada</Text>
+      </View>
       <View style={styles.pills}>
-        {members.map(member => (
-          <View key={member.profile.id} style={[styles.memberPill, member.profile.id === highlightId && styles.memberPillActive]}>
-            <Avatar uri={member.profile.avatar_url} crop={member.profile.avatar_crop} name={member.profile.name} size={24} />
-            <Text style={styles.memberName} numberOfLines={1}>{member.profile.name?.split(' ')[0] ?? 'Membro'}</Text>
-            {member.rating !== null ? (
-              <Text style={styles.memberScore}>{formatScore(member.rating, scale)}</Text>
-            ) : (
-              <Ionicons name={statusIcon(member.status)} size={13} color={colors.zinc500} accessibilityLabel={progressStatusLabels[member.status]} />
-            )}
-          </View>
-        ))}
+        {members.map(member => {
+          const name = firstName(member.profile);
+          const score = member.rating !== null ? formatScore(member.rating, scale) : progressStatusLabels[member.status];
+          return (
+            <Pressable
+              key={member.profile.id}
+              onPress={() => onSelect(member.profile.id)}
+              accessibilityRole="button"
+              accessibilityLabel={`Ver a jornada de ${member.profile.name ?? name}: ${score}`}
+              style={({ pressed }) => [styles.memberPill, member.profile.id === highlightId && styles.memberPillActive, pressed && styles.pressed]}
+            >
+              <Avatar uri={member.profile.avatar_url} crop={member.profile.avatar_crop} name={member.profile.name} size={24} />
+              <Text style={styles.memberName} numberOfLines={1}>{name}</Text>
+              {member.rating !== null ? (
+                <Text style={styles.memberScore}>{formatScore(member.rating, scale)}</Text>
+              ) : (
+                <Ionicons name={statusIcon(member.status)} size={13} color={colors.zinc500} />
+              )}
+            </Pressable>
+          );
+        })}
       </View>
     </View>
   );
@@ -352,8 +394,10 @@ function StageStepper({ index, total, onChangeIndex }: { index: number; total: n
 }
 
 const useStyles = themedStyles(colors => ({
-  scroll: { flexShrink: 1 },
-  scrollContent: { padding: spacing.lg, gap: spacing.md },
+  scroll: { flexGrow: 0, flexShrink: 1 },
+  scrollContent: { padding: spacing.lg },
+  stepBody: { gap: spacing.md },
+  pressed: { opacity: 0.7 },
   hero: { borderRadius: radii.xl, overflow: 'hidden', backgroundColor: colors.zinc900, minHeight: 168 },
   heroShade: { backgroundColor: 'rgba(0,0,0,0.6)' },
   heroRow: { flexDirection: 'row', gap: spacing.md, padding: spacing.md },
@@ -379,7 +423,8 @@ const useStyles = themedStyles(colors => ({
   cardMeta: { ...typography.tiny, color: colors.zinc500 },
   muted: { ...typography.small, color: colors.zinc500 },
   strong: { fontWeight: '800', color: colors.foreground },
-  voteBar: { flexDirection: 'row', height: 10, borderRadius: radii.full, overflow: 'hidden', backgroundColor: colors.zinc800, gap: 2 },
+  voteTrack: { height: 10, borderRadius: radii.full, overflow: 'hidden', backgroundColor: colors.zinc800 },
+  voteBar: { flexDirection: 'row', height: 10, gap: 2 },
   legend: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   legendDot: { width: 8, height: 8, borderRadius: radii.full },

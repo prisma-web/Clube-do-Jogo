@@ -11,6 +11,8 @@ import {
   missingVoteReasonLabel,
   progressStatusLabels,
   ratingCriterionLabels,
+  RETROSPECTIVE_AFFINITY_EXPLANATION,
+  retrospectiveAffinityRoleLabels,
   retrospectiveHighlightLabels,
   retrospectiveScopeLabels,
   voteChoiceLabels,
@@ -62,13 +64,18 @@ test('pins the visible names of domain concepts', () => {
   });
   assert.deepEqual(retrospectiveScopeLabels, { club: 'Clube', personal: 'Pessoal' });
   assert.deepEqual(retrospectiveHighlightLabels, {
-    top_rated: 'Maior nota',
-    most_divisive: 'Mais dividido',
-    most_discussed: 'Fogueira mais acesa',
-    most_completed: 'Mais zerado',
-    longest_wall: 'Muro do ano',
-    game_changed: 'Desvio de rota',
+    top_rated: 'Maior nota média',
+    most_divisive: 'Notas mais divididas',
+    most_discussed: 'Mais comentado',
+    most_completed: 'Mais finalizado',
+    longest_wall: 'Mais abandonado no meio',
+    game_changed: 'Jogo trocado no meio',
   });
+  assert.deepEqual(retrospectiveAffinityRoleLabels, { closest: 'Notas mais parecidas', furthest: 'Notas mais diferentes' });
+  assert.equal(
+    RETROSPECTIVE_AFFINITY_EXPLANATION,
+    'Mede o quanto as notas de vocês batem nos jogos que ambos avaliaram: 100% significa notas idênticas e cada 1 ponto de diferença média reduz 10%.',
+  );
 });
 
 test('falls back when a negative vote has no known reason', () => {

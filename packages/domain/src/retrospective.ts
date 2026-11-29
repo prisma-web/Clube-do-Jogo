@@ -66,11 +66,23 @@ export interface RetrospectiveCriteriaLeader {
   average: number;
 }
 
+export interface RetrospectiveSharedGameRating {
+  month: string;
+  gameId: string;
+  gameTitle: string;
+  coverUrl: string | null;
+  leftRating: number;
+  rightRating: number;
+  delta: number;
+  absDelta: number;
+}
+
 export interface RetrospectiveAffinity {
   profile: Profile;
   affinityPercent: number;
   commonGames: number;
   meanDelta: number;
+  sharedGames: RetrospectiveSharedGameRating[];
 }
 
 export interface RetrospectivePersonalStage {
@@ -104,6 +116,7 @@ export interface RetrospectivePersonalSummary {
   votedWinnerCount: number;
   gotyPersonalPicks: Array<{ categoryName: string; gameTitle: string; imageUrl: string | null }>;
   biggestOutlier: { month: string; gameTitle: string; myRating: number; clubAverage: number; delta: number } | null;
+  affinities: RetrospectiveAffinity[];
   tasteTwin: RetrospectiveAffinity | null;
   tasteNemesis: RetrospectiveAffinity | null;
   privateNotesCount: number | null;
@@ -236,7 +249,7 @@ export interface RetrospectiveRewardGrantRow {
 
 export interface RetrospectiveDatasetInput {
   year: number;
-  viewerUserId: string;
+  viewerUserId: string | null;
   availableYears: readonly number[];
   cycles: readonly RetrospectiveCycleRow[];
   games: readonly Game[];
@@ -258,6 +271,68 @@ export interface RetrospectiveDatasetInput {
 }
 
 export const retrospectiveRatingCriteria: readonly RatingCriterion[] = ['graphics', 'gameplay', 'story', 'music', 'fun'];
+
+export const RETROSPECTIVE_FEATURE_YEAR = 2026;
+export const RETROSPECTIVE_FEATURE_END_ISO = '2027-02-01T02:59:59.999Z';
+export const RETROSPECTIVE_FEATURE_END_LABEL = '31 de janeiro de 2027';
+
+export interface RetrospectiveAvailability {
+  active: boolean;
+  year: number;
+  endsAt: string;
+  endsLabel: string;
+  daysRemaining: number;
+}
+
+const DAY_MS = 86_400_000;
+
+export function getRetrospectiveAvailability(now: Date = new Date()): RetrospectiveAvailability {
+  const endMs = Date.parse(RETROSPECTIVE_FEATURE_END_ISO);
+  const active = now.getTime() <= endMs;
+  return {
+    active,
+    year: RETROSPECTIVE_FEATURE_YEAR,
+    endsAt: RETROSPECTIVE_FEATURE_END_ISO,
+    endsLabel: RETROSPECTIVE_FEATURE_END_LABEL,
+    daysRemaining: active ? Math.max(1, Math.ceil((endMs - now.getTime()) / DAY_MS)) : 0,
+  };
+}
+
+export interface RetrospectiveOnboardingStep {
+  id: 'map' | 'compare' | 'public';
+  title: string;
+  body: string;
+}
+
+export const RETROSPECTIVE_ONBOARDING_STEPS: readonly RetrospectiveOnboardingStep[] = [
+  {
+    id: 'map',
+    title: 'Seu ano em um mapa',
+    body: 'O Mapa-Múndi mostra os ciclos do ano em ordem. Toque em qualquer jogo, destaque ou número para ver os detalhes.',
+  },
+  {
+    id: 'compare',
+    title: 'Compare sua jornada',
+    body: 'Na aba Pessoal, compare sua jornada com a média do clube ou com qualquer membro e veja as notas de cada jogo em comum.',
+  },
+  {
+    id: 'public',
+    title: 'Compartilhe até 31 de janeiro de 2027',
+    body: 'A retrospectiva é pública: compartilhe o link ou o cartão. Suas anotações privadas nunca aparecem. Ela fica no ar até 31 de janeiro de 2027.',
+  },
+];
+
+export type RetrospectiveComparisonTarget =
+  | { kind: 'none' }
+  | { kind: 'club' }
+  | { kind: 'member'; memberId: string };
+
+export function parseRetrospectiveCompareParam(value: string | null | undefined, selfId?: string | null): RetrospectiveComparisonTarget {
+  const trimmed = value?.trim() ?? '';
+  if (trimmed === 'clube' || trimmed === 'club') return { kind: 'club' };
+  if (trimmed && trimmed !== selfId) return { kind: 'member', memberId: trimmed };
+  return { kind: 'none' };
+}
 
 const BINARY_VOTE_MONTH = '2026-08';
 const TERNARY_VOTE_MONTH = '2026-11';
@@ -652,43 +727,55 @@ function compareAffinity(left: RetrospectiveAffinity, right: RetrospectiveAffini
     || left.profile.id.localeCompare(right.profile.id);
 }
 
+function stageKey(stage: Pick<RetrospectivePersonalStage, 'month' | 'game'>): string {
+  return cycleKey(stage.month, stage.game.id);
+}
+
 export function computeRetrospectivePairAffinity(
   left: Pick<RetrospectivePersonalSummary, 'stages'>,
   right: Pick<RetrospectivePersonalSummary, 'profile' | 'stages'>,
 ): RetrospectiveAffinity | null {
-  const theirs = new Map(right.stages.map(stage => [stage.month, stage.rating]));
-  const deltas = left.stages.flatMap(stage => {
-    const other = theirs.get(stage.month) ?? null;
-    return stage.rating === null || other === null ? [] : [Math.abs(stage.rating - other)];
-  });
-  if (deltas.length < MIN_COMMON_RATED_GAMES) return null;
-  const meanDelta = mean(deltas) ?? 0;
+  const theirs = new Map(right.stages.map(stage => [stageKey(stage), stage.rating]));
+  const sharedGames = left.stages.flatMap(stage => {
+    const rightRating = theirs.get(stageKey(stage)) ?? null;
+    if (stage.rating === null || rightRating === null) return [];
+    const delta = round(stage.rating - rightRating);
+    return [{
+      month: stage.month,
+      gameId: stage.game.id,
+      gameTitle: stage.game.title,
+      coverUrl: stage.game.image_url,
+      leftRating: stage.rating,
+      rightRating,
+      delta,
+      absDelta: Math.abs(delta),
+    } satisfies RetrospectiveSharedGameRating];
+  }).sort((first, second) => first.month.localeCompare(second.month));
+  if (sharedGames.length < MIN_COMMON_RATED_GAMES) return null;
+  const meanDelta = mean(sharedGames.map(game => game.absDelta)) ?? 0;
   return {
     profile: right.profile,
     affinityPercent: Math.max(0, Math.min(100, Math.round(100 - meanDelta * 10))),
-    commonGames: deltas.length,
+    commonGames: sharedGames.length,
     meanDelta: round(meanDelta),
+    sharedGames,
   };
 }
 
-function affinitiesFor(profileId: string, profiles: readonly Profile[], stages: readonly RetrospectiveStage[]): RetrospectiveAffinity[] {
-  return profiles.flatMap(other => {
-    if (other.id === profileId) return [];
-    const deltas = stages.flatMap(stage => {
-      const mine = stage.members.find(member => member.profile.id === profileId)?.rating ?? null;
-      const theirs = stage.members.find(member => member.profile.id === other.id)?.rating ?? null;
-      return mine === null || theirs === null ? [] : [Math.abs(mine - theirs)];
-    });
-    if (deltas.length < MIN_COMMON_RATED_GAMES) return [];
-    const meanDelta = mean(deltas) ?? 0;
-    return [{
-      profile: other,
-      affinityPercent: Math.max(0, Math.min(100, Math.round(100 - meanDelta * 10))),
-      commonGames: deltas.length,
-      meanDelta: round(meanDelta),
-    }];
-  }).sort(compareAffinity);
+function affinitiesFor(
+  self: Pick<RetrospectivePersonalSummary, 'profile' | 'stages'>,
+  everyone: ReadonlyArray<Pick<RetrospectivePersonalSummary, 'profile' | 'stages'>>,
+): RetrospectiveAffinity[] {
+  return everyone
+    .flatMap(other => {
+      if (other.profile.id === self.profile.id) return [];
+      const affinity = computeRetrospectivePairAffinity(self, other);
+      return affinity ? [affinity] : [];
+    })
+    .sort(compareAffinity);
 }
+
+type PersonalSummaryWithoutAffinity = Omit<RetrospectivePersonalSummary, 'affinities' | 'tasteTwin' | 'tasteNemesis'>;
 
 function buildPersonalSummary(
   profile: Profile,
@@ -697,10 +784,9 @@ function buildPersonalSummary(
   context: {
     yearVotes: readonly RetrospectiveVoteRow[];
     gotyCategoriesById: Map<string, RetrospectiveGotyCategoryRow>;
-    stages: readonly RetrospectiveStage[];
   },
-): RetrospectivePersonalSummary {
-  const isSelf = profile.id === input.viewerUserId;
+): PersonalSummaryWithoutAffinity {
+  const isSelf = input.viewerUserId !== null && profile.id === input.viewerUserId;
   const stages = sources.map(source => {
     const { stage } = source;
     const member = stage.members.find(item => item.profile.id === profile.id);
@@ -734,9 +820,6 @@ function buildPersonalSummary(
     }
   }
 
-  const affinities = affinitiesFor(profile.id, input.profiles, context.stages);
-  const tasteTwin = affinities[0] ?? null;
-  const tasteNemesis = affinities.length >= 2 ? affinities[affinities.length - 1] : null;
   const rewardsById = new Map(input.rewards.map(reward => [reward.id, reward]));
 
   return {
@@ -759,8 +842,6 @@ function buildPersonalSummary(
       .sort((left, right) => left.category.display_order - right.category.display_order)
       .map(({ pick, category }) => ({ categoryName: category.name, gameTitle: pick.game_title, imageUrl: pick.game_image_url })),
     biggestOutlier,
-    tasteTwin,
-    tasteNemesis,
     privateNotesCount: isSelf ? stages.reduce((sum, stage) => sum + (stage.notesCount ?? 0), 0) : null,
     privateRewardsUnlocked: isSelf
       ? input.rewardGrants
@@ -783,9 +864,16 @@ export function buildRetrospectiveYear(input: RetrospectiveDatasetInput): Retros
   const yearVotes = input.votes.filter(vote => inYear(vote.vote_month) && isVoteChoice(vote.choice));
   const gotyCategoriesById = new Map(input.gotyCategories.map(category => [category.id, category]));
 
+  const summaries = input.profiles.map(profile => buildPersonalSummary(profile, input, sources, { yearVotes, gotyCategoriesById }));
   const personalByUserId: Record<string, RetrospectivePersonalSummary> = {};
-  for (const profile of input.profiles) {
-    personalByUserId[profile.id] = buildPersonalSummary(profile, input, sources, { yearVotes, gotyCategoriesById, stages });
+  for (const summary of summaries) {
+    const affinities = affinitiesFor(summary, summaries);
+    personalByUserId[summary.profile.id] = {
+      ...summary,
+      affinities,
+      tasteTwin: affinities[0] ?? null,
+      tasteNemesis: affinities.length >= 2 ? affinities[affinities.length - 1] : null,
+    };
   }
 
   return {
@@ -804,5 +892,134 @@ export function buildRetrospectiveYear(input: RetrospectiveDatasetInput): Retros
     highlights: buildHighlights(stages),
     criteriaLeaders: buildCriteriaLeaders(stages),
     personalByUserId,
+  };
+}
+
+export interface RetrospectiveClubStageComparison {
+  month: string;
+  gameId: string;
+  gameTitle: string;
+  coverUrl: string | null;
+  myStatus: ProgressStatus;
+  myRating: number | null;
+  clubFinishersCount: number;
+  clubMemberCount: number;
+  clubCompletionRatio: number;
+  clubAverageRating: number | null;
+  ratingDelta: number | null;
+}
+
+export interface RetrospectiveClubComparison {
+  memberCount: number;
+  clubAvgFinished: number;
+  clubAvgHours: number;
+  clubAvgComments: number;
+  clubAverageRating: number | null;
+  clubRatingsCount: number;
+  clubCriteriaAverages: Partial<Record<RatingCriterion, number>>;
+  finishesRank: number;
+  finishesDelta: number;
+  hoursDelta: number;
+  ratingDelta: number | null;
+  stageComparisons: RetrospectiveClubStageComparison[];
+}
+
+export function computeRetrospectiveClubComparison(
+  data: RetrospectiveYearData,
+  personal: RetrospectivePersonalSummary,
+): RetrospectiveClubComparison {
+  const memberSummaries = data.members.flatMap(member => data.personalByUserId[member.id] ?? []);
+  const memberMean = (value: (summary: RetrospectivePersonalSummary) => number) => roundedMean(memberSummaries.map(value)) ?? 0;
+  const clubAvgFinished = memberMean(summary => summary.finishedCount);
+  const clubAvgHours = memberMean(summary => summary.estimatedHours);
+  const clubAvgComments = memberMean(summary => summary.commentsCount);
+  const members = data.stages.flatMap(stage => stage.members);
+  const ratings = members.flatMap(member => member.rating === null ? [] : [member.rating]);
+  const clubAverageRating = roundedMean(ratings);
+  const stagesByKey = new Map(data.stages.map(stage => [cycleKey(stage.month, stage.game.id), stage]));
+
+  return {
+    memberCount: data.members.length,
+    clubAvgFinished,
+    clubAvgHours,
+    clubAvgComments,
+    clubAverageRating,
+    clubRatingsCount: ratings.length,
+    clubCriteriaAverages: criteriaAveragesOf(members.map(member => member.ratingDetails)),
+    finishesRank: 1 + Object.values(data.personalByUserId).filter(other => other.finishedCount > personal.finishedCount).length,
+    finishesDelta: round(personal.finishedCount - clubAvgFinished),
+    hoursDelta: round(personal.estimatedHours - clubAvgHours),
+    ratingDelta: personal.averageRating !== null && clubAverageRating !== null ? round(personal.averageRating - clubAverageRating) : null,
+    stageComparisons: personal.stages.flatMap(mine => {
+      const stage = stagesByKey.get(stageKey(mine));
+      if (!stage) return [];
+      return [{
+        month: stage.month,
+        gameId: stage.game.id,
+        gameTitle: stage.game.title,
+        coverUrl: stage.game.image_url,
+        myStatus: mine.status,
+        myRating: mine.rating,
+        clubFinishersCount: stage.finishersCount,
+        clubMemberCount: stage.memberCount,
+        clubCompletionRatio: stage.completionRatio,
+        clubAverageRating: stage.averageRating,
+        ratingDelta: mine.ratingDelta,
+      }];
+    }),
+  };
+}
+
+export interface RetrospectiveMemberStageComparison {
+  month: string;
+  gameId: string;
+  gameTitle: string;
+  coverUrl: string | null;
+  leftStatus: ProgressStatus;
+  rightStatus: ProgressStatus;
+  leftRating: number | null;
+  rightRating: number | null;
+  ratingDelta: number | null;
+}
+
+export interface RetrospectiveMemberComparison {
+  left: Profile;
+  right: Profile;
+  affinity: RetrospectiveAffinity | null;
+  bothFinishedCount: number;
+  leftOnlyFinishedCount: number;
+  rightOnlyFinishedCount: number;
+  stageComparisons: RetrospectiveMemberStageComparison[];
+}
+
+export function computeRetrospectiveMemberComparison(
+  left: RetrospectivePersonalSummary,
+  right: RetrospectivePersonalSummary,
+): RetrospectiveMemberComparison {
+  const rightByKey = new Map(right.stages.map(stage => [stageKey(stage), stage]));
+  const stageComparisons = left.stages.map(mine => {
+    const theirs = rightByKey.get(stageKey(mine));
+    const rightRating = theirs?.rating ?? null;
+    return {
+      month: mine.month,
+      gameId: mine.game.id,
+      gameTitle: mine.game.title,
+      coverUrl: mine.game.image_url,
+      leftStatus: mine.status,
+      rightStatus: theirs?.status ?? 'not_started',
+      leftRating: mine.rating,
+      rightRating,
+      ratingDelta: mine.rating !== null && rightRating !== null ? round(mine.rating - rightRating) : null,
+    } satisfies RetrospectiveMemberStageComparison;
+  });
+  const count = (predicate: (stage: RetrospectiveMemberStageComparison) => boolean) => stageComparisons.filter(predicate).length;
+  return {
+    left: left.profile,
+    right: right.profile,
+    affinity: computeRetrospectivePairAffinity(left, right),
+    bothFinishedCount: count(stage => stage.leftStatus === 'finished' && stage.rightStatus === 'finished'),
+    leftOnlyFinishedCount: count(stage => stage.leftStatus === 'finished' && stage.rightStatus !== 'finished'),
+    rightOnlyFinishedCount: count(stage => stage.leftStatus !== 'finished' && stage.rightStatus === 'finished'),
+    stageComparisons,
   };
 }

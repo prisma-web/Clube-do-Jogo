@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { DataError, createDataClient, RetrospectiveDataClient } from './index';
+import { apiRoutes, DataError, createDataClient, RetrospectiveDataClient } from './index';
 
 type Step = [string, ...unknown[]];
 type Call = { table: string; chain: Step[] };
@@ -220,4 +220,37 @@ test('live reads without Supabase fail with a DataError', async () => {
     (error: unknown) => error instanceof DataError && error.message === 'Configure o Supabase para carregar a retrospectiva.',
   );
   await assert.rejects(client.readAvailableYears({ isDemo: false }), DataError);
+});
+
+const privateTables = ['cycle_note_snapshots', 'game_notes', 'user_reward_grants'];
+
+test('a public read never queries private tables and returns no private fields', async () => {
+  const { client, calls } = recorder(liveRows);
+  const year = await client.retrospective.readYear({ userId: null, year: 2026, isDemo: false });
+  for (const table of privateTables) assert.deepEqual(chainOf(calls, table), [], table);
+  assert.ok(calls.some(call => call.table === 'game_progress'));
+  assert.ok(calls.some(call => call.table === 'games'));
+
+  assert.deepEqual(year.stages.map(stage => stage.month), ['2026-09', '2026-10']);
+  for (const summary of Object.values(year.personalByUserId)) {
+    assert.equal(summary.isSelf, false);
+    assert.equal(summary.privateNotesCount, null);
+    assert.equal(summary.privateRewardsUnlocked, null);
+    assert.ok(summary.stages.every(stage => stage.notesCount === null));
+  }
+  assert.deepEqual(year.personalByUserId.u1.gotyPersonalPicks, [{ categoryName: 'Meu GOTY', gameTitle: 'Hades', imageUrl: null }]);
+});
+
+test('a public demo read has no viewer and no private fields', async () => {
+  const client = createDataClient();
+  const year = await client.retrospective.readYear({ userId: null, year: 2026, isDemo: true });
+  assert.equal(year.stages.length, 5);
+  for (const summary of Object.values(year.personalByUserId)) {
+    assert.deepEqual([summary.isSelf, summary.privateNotesCount, summary.privateRewardsUnlocked], [false, null, null]);
+  }
+});
+
+test('the public retrospective route is addressed by year', () => {
+  assert.equal(apiRoutes.retrospectivePublic.method, 'GET');
+  assert.equal(apiRoutes.retrospectivePublic.path(2026), '/api/retrospective/2026');
 });

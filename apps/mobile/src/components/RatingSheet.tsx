@@ -5,7 +5,7 @@ import { ratingCriterionLabels, ratingForScale, ratingFromScale, type RatingScal
 import type { RatingCriterion, RatingDetails, RatingMode } from '@clube-do-jogo/domain';
 import { radii, spacing, themedStyles, typography, useThemeColors } from '@/theme';
 import { useRatingScale } from '@/hooks/use-rating-scale';
-import { formatRatingValue } from './RatingValue';
+import { formatRatingValue } from '@/lib/format';
 import { Sheet } from './Sheet';
 import { Chip } from './Chip';
 import { Button } from './Button';

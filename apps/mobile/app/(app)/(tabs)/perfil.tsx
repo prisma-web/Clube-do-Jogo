@@ -11,10 +11,10 @@ import { PlatformPicker } from '@/features/profile/PlatformPicker';
 import { ProfileTabs } from '@/features/profile/ProfileTabs';
 import { useApp } from '@/state/app-provider';
 import { useProfile, useUpdateProfile } from '@/state/profile-queries';
-import { currentRetrospectiveYear, retrospectiveViewParams } from '@/features/retrospective';
+import { RETROSPECTIVE_SEASON_HINT, retrospectiveViewParams } from '@/features/retrospective';
 import { formatShortDate } from '@/lib/format';
 import { themedStyles, useThemeColors, radii, spacing, typography } from '@/theme';
-import type { Game } from '@clube-do-jogo/domain';
+import { getRetrospectiveAvailability, type Game } from '@clube-do-jogo/domain';
 
 export default function ProfileScreen() {
   const colors = useThemeColors();
@@ -25,6 +25,7 @@ export default function ProfileScreen() {
   const updateProfile = useUpdateProfile();
   const [editOpen, setEditOpen] = useState(false);
   const [platformsOpen, setPlatformsOpen] = useState(false);
+  const retrospective = getRetrospectiveAvailability();
 
   if (profileQuery.isLoading) {
     return (
@@ -118,24 +119,27 @@ export default function ProfileScreen() {
         }
       />
 
-      <Pressable
-        onPress={() => router.push({
-          pathname: '/(app)/retrospectiva/[year]',
-          params: { year: String(currentRetrospectiveYear()), modo: retrospectiveViewParams.personal },
-        })}
-        accessibilityRole="button"
-        accessibilityLabel="Abrir sua retrospectiva do ano"
-        style={styles.retrospectiveCard}
-      >
-        <View style={styles.retrospectiveIcon}>
-          <Ionicons name="map-outline" size={20} color={colors.violet300} />
-        </View>
-        <View style={styles.retrospectiveText}>
-          <Text style={styles.retrospectiveTitle}>Sua retrospectiva</Text>
-          <Text style={styles.retrospectiveDescription}>O mapa do ano: jogos, notas, votos e afinidades.</Text>
-        </View>
-        <Ionicons name="chevron-forward" size={16} color={colors.zinc600} />
-      </Pressable>
+      {retrospective.active ? (
+        <Pressable
+          onPress={() => router.push({
+            pathname: '/(app)/retrospectiva/[year]',
+            params: { year: String(retrospective.year), modo: retrospectiveViewParams.personal },
+          })}
+          accessibilityRole="button"
+          accessibilityLabel={`Abrir sua retrospectiva ${retrospective.year}. ${RETROSPECTIVE_SEASON_HINT}`}
+          style={styles.retrospectiveCard}
+        >
+          <View style={styles.retrospectiveIcon}>
+            <Ionicons name="map-outline" size={20} color={colors.violet300} />
+          </View>
+          <View style={styles.retrospectiveText}>
+            <Text style={styles.retrospectiveTitle}>Sua retrospectiva {retrospective.year}</Text>
+            <Text style={styles.retrospectiveDescription}>O mapa do ano: jogos, notas, votos e afinidades.</Text>
+            <Text style={styles.retrospectiveHint}>{RETROSPECTIVE_SEASON_HINT}</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={16} color={colors.zinc600} />
+        </Pressable>
+      ) : null}
 
       <Pressable
         onPress={() => router.push({ pathname: '/(app)/perfil/[id]', params: { id: person.id } })}
@@ -224,6 +228,7 @@ const useStyles = themedStyles(colors => ({
   retrospectiveText: { flex: 1, gap: 2 },
   retrospectiveTitle: { ...typography.h3, color: colors.foreground },
   retrospectiveDescription: { ...typography.small, color: colors.zinc400 },
+  retrospectiveHint: { ...typography.tiny, color: colors.amber300 },
   menuRow: {
     flexDirection: 'row',
     alignItems: 'center',
