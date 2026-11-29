@@ -13,7 +13,7 @@ shift
 OUT=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --out) OUT="$2"; shift 2 ;;
+    --out) [[ $# -ge 2 ]] || usage; OUT="$2"; shift 2 ;;
     *) usage ;;
   esac
 done
@@ -86,10 +86,12 @@ say ""
 if ! "${GATE[@]}" plan --dir "$DIR" "${HISTORY[@]}" > "$OUT/pending.txt" 2> "$OUT/gate.log"; then
   cat "$OUT/gate.log" >&2
   say "Recusado pelo gate. Nada foi aplicado."
-  say ""
-  say '```'
-  cat "$OUT/gate.log" >> "$SUMMARY"
-  say '```'
+  if [[ -s "$OUT/gate.log" ]]; then
+    say ""
+    say '```'
+    cat "$OUT/gate.log" >> "$SUMMARY"
+    say '```'
+  fi
   exit 1
 fi
 cat "$OUT/gate.log" >&2
