@@ -34,7 +34,7 @@ export default function ClubShelfPage() {
             <p className="text-sm text-red-200">{error.message}</p>
             <button type="button" onClick={() => void refresh()} className="mt-3 inline-flex h-9 items-center rounded-full bg-violet-600 px-4 text-xs font-bold text-[color:var(--primary-on)] transition hover:bg-violet-500">Tentar novamente</button>
           </div>
-        ) : isInitialLoading ? <MonthClosingSkeleton /> : !closing ? (
+        ) : isInitialLoading || closing === undefined ? <MonthClosingSkeleton /> : !closing ? (
           <div className="rounded-3xl border border-white/8 bg-white/[0.025] p-6 text-center">
             <p className="text-sm text-zinc-400">Não foi possível abrir o fechamento deste mês.</p>
             <button type="button" onClick={() => void refresh()} className="mt-3 inline-flex h-9 items-center rounded-full bg-violet-600 px-4 text-xs font-bold text-[color:var(--primary-on)] transition hover:bg-violet-500">Tentar novamente</button>

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { formatMonth, monthKey, shiftMonth } from '@clube-do-jogo/domain';
 
 async function closeQuickVoting(page: Page) {
   await page.getByRole('dialog').getByRole('button', { name: /Agora não|Fechar novidades/ }).first().click({ timeout: 2_000 }).catch(() => undefined);
@@ -22,7 +23,7 @@ test('estante, gráfico sem distorção, volta para a discussão e contraste nos
   const backCover = page.locator('.month-back-cover');
   await expect(backCover).toBeVisible();
   await expect(backCover).toContainText('Outer Wilds');
-  await expect(backCover).toContainText('Outubro de 2026');
+  await expect(backCover).toContainText(formatMonth(shiftMonth(monthKey(), -1)));
   await expect(backCover).not.toContainText('escolha de');
 
   const story = page.locator('.month-story');
