@@ -11,6 +11,7 @@ export * from './profiles';
 export * from './rewards';
 export * from './goty';
 export * from './retrospective';
+export * from './badges';
 export * from './supabase';
 
 import type { DataSupabaseClient } from './supabase';

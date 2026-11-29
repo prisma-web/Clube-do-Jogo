@@ -14,6 +14,7 @@ import {
 } from '@clube-do-jogo/domain';
 import type {
   AdminUser,
+  ClubBadgesByMember,
   AppRole,
   ClubComment,
   ClubCycle,
@@ -46,6 +47,7 @@ import { DemoStore, type DemoVote } from './demo';
 import { DataError, requireValue, withDataErrors } from './errors';
 import { GotyDataClient } from './goty';
 import { RetrospectiveDataClient } from './retrospective';
+import { readClubBadges, type ClubBadgesQuery } from './badges';
 import type { GameMediaQuery } from './media';
 import type {
   PlatformSearchQuery,
@@ -725,6 +727,10 @@ export class DataClient {
       const activeMonth = cycles.find(cycle => cycle.status === 'active')?.month || cycles[0]?.month || '';
       return { cycles, months: cycles.map(cycle => cycle.month), activeMonth };
     });
+  }
+
+  readClubBadges(input: ClubBadgesQuery): Promise<ClubBadgesByMember> {
+    return readClubBadges(this.supabase, input);
   }
 
   private readSessionProfileRows(userId: string) {
