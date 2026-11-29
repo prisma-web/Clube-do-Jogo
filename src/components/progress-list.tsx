@@ -8,7 +8,7 @@ import { demoProgress, demoProfiles } from '@/lib/demo-data';
 import type { Game, GameProgress, ProgressStatus, RatingCriterion, RatingDetails, RatingMode } from '@/lib/types';
 import { formatFinishedCount, formatShortDate } from '@/lib/utils';
 import { transitionProgress } from '@/lib/progress';
-import { useStaleQuery } from '@/hooks/use-stale-query';
+import { invalidateStaleQueries, useStaleQuery } from '@/hooks/use-stale-query';
 import { useApp } from './app-provider';
 import { Avatar } from './ui/avatar';
 import { ListSkeleton } from './ui/skeleton';
@@ -74,7 +74,10 @@ export function ProgressList({ game, snapshotMonth }: { game: Game; snapshotMont
     };
     const nextProgress = progress.some(item => item.user_id === user!.id) ? progress.map(item => item.user_id === user!.id ? next : item) : [next, ...progress];
     if (isDemo) query.setData(nextProgress);
-    else await runOptimistic('Atualizando progresso…', () => query.setData(nextProgress), () => query.setData(progress), () => dataClient.upsertProgress({ userId: user!.id, gameId: game.id, progress: next, updatedAt: now }));
+    else {
+      const saved = await runOptimistic('Atualizando progresso…', () => query.setData(nextProgress), () => query.setData(progress), () => dataClient.upsertProgress({ userId: user!.id, gameId: game.id, progress: next, updatedAt: now }));
+      if (saved) invalidateStaleQueries('club-badges:');
+    }
   }
 
   async function saveRating(rating: number, mode: RatingMode, details: RatingDetails | null) {

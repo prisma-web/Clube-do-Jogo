@@ -27,11 +27,11 @@ function toneStyle(kind: ClubBadgeKind): CSSProperties {
 }
 
 export function useClubBadges() {
-  const { isDemo, dataClient, authLoading } = useApp();
+  const { user, isDemo, dataClient, authLoading, clubRevision } = useApp();
   return useStaleQuery<ClubBadgesByMember>(
-    `club-badges:${isDemo}`,
+    `club-badges:${isDemo}:${user?.id ?? ''}:${clubRevision}`,
     () => dataClient.readClubBadges({ isDemo }),
-    !authLoading,
+    !authLoading && Boolean(user || isDemo),
     { staleTime: 300_000 },
   );
 }

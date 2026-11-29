@@ -11,6 +11,7 @@ import { PlatformPicker } from '@/features/profile/PlatformPicker';
 import { ProfileTabs } from '@/features/profile/ProfileTabs';
 import { BadgeShelf } from '@/features/badges/ClubBadges';
 import { useApp } from '@/state/app-provider';
+import { useClubBadges } from '@/state/badge-queries';
 import { useProfile, useUpdateProfile } from '@/state/profile-queries';
 import { RETROSPECTIVE_SEASON_HINT, retrospectiveViewParams } from '@/features/retrospective';
 import { formatShortDate } from '@/lib/format';
@@ -23,6 +24,7 @@ export default function ProfileScreen() {
   const router = useRouter();
   const { signOut } = useApp();
   const profileQuery = useProfile();
+  const badgesQuery = useClubBadges();
   const updateProfile = useUpdateProfile();
   const [editOpen, setEditOpen] = useState(false);
   const [platformsOpen, setPlatformsOpen] = useState(false);
@@ -71,7 +73,7 @@ export default function ProfileScreen() {
   }
 
   return (
-    <Screen onRefresh={() => profileQuery.refetch()} refreshing={profileQuery.isRefetching}>
+    <Screen onRefresh={() => Promise.all([profileQuery.refetch(), badgesQuery.refetch()])} refreshing={profileQuery.isRefetching || badgesQuery.isRefetching}>
       <AppHeader
         title="Perfil"
         right={

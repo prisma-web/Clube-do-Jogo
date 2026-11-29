@@ -3857,6 +3857,7 @@ iframe {
   background: color-mix(in srgb, var(--badge-tone) 28%, var(--surface));
   box-shadow: 0 0 0 2px var(--surface);
 }
-.club-badge-card { border-left: 3px solid color-mix(in srgb, var(--badge-tone) 60%, transparent) !important; }
+.club-badge-card,
+:root[data-theme] li.club-badge-card[data-badge-kind] { border-left: 3px solid color-mix(in srgb, var(--badge-tone) 60%, transparent) !important; }
 :root[data-theme='nier'] .club-badge-medal { border-radius: 0 !important; border-color: #4b413d; box-shadow: 2px 2px 0 rgb(75 65 61 / 25%); }
 :root[data-theme='nier'] .club-badge-cover { border-radius: 0 !important; filter: sepia(.25); }

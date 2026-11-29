@@ -4,6 +4,8 @@ import {
   type ClubBadgeCommentRow,
   type ClubBadgeCycleRow,
   type ClubBadgeInput,
+  type ClubBadgeProgressRow,
+  type ClubBadgeProgressSnapshotRow,
   type ClubBadgeReactionRow,
   type ClubBadgesByMember,
   type ProgressStatus,
@@ -50,9 +52,12 @@ async function liveInput(client: DataSupabaseClient): Promise<ClubBadgeInput> {
   const closedMonths = cycles.filter(cycle => cycle.status === 'closed').map(cycle => cycle.month);
   const gameIds = [...new Set(cycles.map(cycle => cycle.game_id))];
 
-  const [gamesRes, snapshotsRes, comments, reactions] = await Promise.all([
+  const [gamesRes, snapshotRows, comments, reactions] = await Promise.all([
     client.from('games').select('id, title, image_url').in('id', gameIds),
-    client.from('cycle_progress_snapshots').select('cycle_month, game_id, user_id, status, finished_at'),
+    everyPage<Omit<ClubBadgeProgressSnapshotRow, 'status'> & { id: string; status: string }>((from, to) => client.from('cycle_progress_snapshots')
+      .select('id, cycle_month, game_id, user_id, status, finished_at')
+      .order('id', { ascending: true })
+      .range(from, to)),
     closedMonths.length
       ? everyPage<ClubBadgeCommentRow>((from, to) => client.from('club_comments')
         .select('id, user_id, game_id, club_month, created_at')
@@ -69,20 +74,35 @@ async function liveInput(client: DataSupabaseClient): Promise<ClubBadgeInput> {
       : Promise.resolve([]),
   ]);
 
-  const progressSnapshots = rowsOf(snapshotsRes).map(row => ({ ...row, status: progressStatus(row.status) }));
+  const progressSnapshots = snapshotRows.map(({ cycle_month, game_id, user_id, status, finished_at }) => ({
+    cycle_month,
+    game_id,
+    user_id,
+    status: progressStatus(status),
+    finished_at,
+  }));
   const snapshotted = new Set(progressSnapshots.map(row => `${row.cycle_month}|${row.game_id}`));
   const liveGameIds = [...new Set(cycles
     .filter(cycle => cycle.status === 'active' || !snapshotted.has(`${cycle.month}|${cycle.game_id}`))
     .map(cycle => cycle.game_id))];
-  const liveRes = liveGameIds.length
-    ? await client.from('game_progress').select('game_id, user_id, status, finished_at').in('game_id', liveGameIds)
-    : { data: [], error: null };
+  const liveRows = liveGameIds.length
+    ? await everyPage<Omit<ClubBadgeProgressRow, 'status'> & { id: string; status: string }>((from, to) => client.from('game_progress')
+      .select('id, game_id, user_id, status, finished_at')
+      .in('game_id', liveGameIds)
+      .order('id', { ascending: true })
+      .range(from, to))
+    : [];
 
   return {
     cycles,
     games: rowsOf(gamesRes),
     progressSnapshots,
-    liveProgress: rowsOf(liveRes).map(row => ({ ...row, status: progressStatus(row.status) })),
+    liveProgress: liveRows.map(({ game_id, user_id, status, finished_at }) => ({
+      game_id,
+      user_id,
+      status: progressStatus(status),
+      finished_at,
+    })),
     comments,
     reactions: reactions.map(({ comment_id, user_id, club_month }) => ({ comment_id, user_id, club_month })),
   };

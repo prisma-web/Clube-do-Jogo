@@ -9,6 +9,7 @@ import { EmptyState, ErrorState, LoadingState } from '@/components/StateViews';
 import { ProfileTabs } from '@/features/profile/ProfileTabs';
 import { BadgeShelf } from '@/features/badges/ClubBadges';
 import { useApp } from '@/state/app-provider';
+import { useClubBadges } from '@/state/badge-queries';
 import { useProfile } from '@/state/profile-queries';
 import { getCanonicalProfileUrl } from '@/features/media/canonical-url';
 import { RETROSPECTIVE_SEASON_HINT, retrospectiveViewParams } from '@/features/retrospective';
@@ -25,6 +26,7 @@ export default function MemberProfileScreen() {
   const { userId } = useApp();
   const isSelf = profileId === userId;
   const profileQuery = useProfile(profileId);
+  const badgesQuery = useClubBadges();
 
   if (profileQuery.isLoading) {
     return (
@@ -67,7 +69,7 @@ export default function MemberProfileScreen() {
   }
 
   return (
-    <Screen edges={[]} onRefresh={() => profileQuery.refetch()} refreshing={profileQuery.isRefetching}>
+    <Screen edges={[]} onRefresh={() => Promise.all([profileQuery.refetch(), badgesQuery.refetch()])} refreshing={profileQuery.isRefetching || badgesQuery.isRefetching}>
       <AppHeader
         title="Perfil"
         right={
