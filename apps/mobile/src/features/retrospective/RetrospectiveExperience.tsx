@@ -19,7 +19,7 @@ import { currentRetrospectiveYear, formatHours, stageMonthTag, type Retrospectiv
 const VIEWS: ReadonlyArray<{ id: RetrospectiveView; label: string; icon: keyof typeof Ionicons.glyphMap }> = [
   { id: 'club', label: retrospectiveScopeLabels.club, icon: 'earth-outline' },
   { id: 'personal', label: retrospectiveScopeLabels.personal, icon: 'person-outline' },
-  { id: 'card', label: 'Card', icon: 'id-card-outline' },
+  { id: 'card', label: 'Cartão', icon: 'id-card-outline' },
 ];
 
 export function RetrospectiveExperience({ initialYear, initialScope, initialMemberId }: {

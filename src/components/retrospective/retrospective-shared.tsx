@@ -1,8 +1,10 @@
 import {
+  computeRetrospectivePairAffinity,
   ratingForScale,
   type Profile,
   type ProgressStatus,
   type RatingScale,
+  type RetrospectiveAffinity,
   type RetrospectivePersonalSummary,
   type RetrospectiveStage,
 } from '@clube-do-jogo/domain';
@@ -12,13 +14,6 @@ import { cn } from '@/lib/utils';
 export type RetrospectiveView = 'club' | 'personal' | 'card';
 
 export type StageTone = 'finished' | 'started' | 'skipped';
-
-export interface PairAffinity {
-  affinityPercent: number;
-  commonGames: number;
-}
-
-const MIN_COMMON_RATED_GAMES = 2;
 
 export function formatRating(value: number, scale: RatingScale): string {
   return ratingForScale(value, scale).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -38,18 +33,8 @@ export function stageTone(status: ProgressStatus): StageTone {
   return 'skipped';
 }
 
-export function pairAffinity(left: RetrospectivePersonalSummary, right: RetrospectivePersonalSummary): PairAffinity | null {
-  const theirs = new Map(right.stages.map(stage => [stage.month, stage.rating]));
-  const deltas = left.stages.flatMap(stage => {
-    const other = theirs.get(stage.month) ?? null;
-    return stage.rating === null || other === null ? [] : [Math.abs(stage.rating - other)];
-  });
-  if (deltas.length < MIN_COMMON_RATED_GAMES) return null;
-  const meanDelta = deltas.reduce((sum, value) => sum + value, 0) / deltas.length;
-  return {
-    affinityPercent: Math.max(0, Math.min(100, Math.round(100 - meanDelta * 10))),
-    commonGames: deltas.length,
-  };
+export function pairAffinity(left: RetrospectivePersonalSummary, right: RetrospectivePersonalSummary): RetrospectiveAffinity | null {
+  return computeRetrospectivePairAffinity(left, right);
 }
 
 export function CoverImage({ src, alt, className }: { src: string; alt: string; className?: string }) {

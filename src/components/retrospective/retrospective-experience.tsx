@@ -55,7 +55,7 @@ const viewTabs: Array<{ view: RetrospectiveView; label: string; icon: React.Comp
 
 function viewFromParam(value: string | null): RetrospectiveView {
   if (value === viewParams.personal) return 'personal';
-  if (value === viewParams.card) return 'card';
+  if (value === viewParams.card || value === 'card') return 'card';
   return 'club';
 }
 

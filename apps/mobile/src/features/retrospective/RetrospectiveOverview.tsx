@@ -3,6 +3,7 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import {
+  computeRetrospectivePairAffinity,
   formatMonth,
   gameCoverUrl,
   ratingCriterionLabels,
@@ -152,6 +153,7 @@ function AffinityRow({ label, affinity, icon }: { label: string; affinity: Retro
 
 function CompareTable({ member, compare, scale }: { member: RetrospectivePersonalSummary; compare: RetrospectivePersonalSummary; scale: RatingScale }) {
   const styles = useStyles();
+  const affinity = computeRetrospectivePairAffinity(member, compare);
   const rows: Array<[string, string, string]> = [
     ['Zerados', String(member.finishedCount), String(compare.finishedCount)],
     ['Nota média', member.averageRating === null ? '–' : formatScore(member.averageRating, scale), compare.averageRating === null ? '–' : formatScore(compare.averageRating, scale)],
@@ -161,6 +163,12 @@ function CompareTable({ member, compare, scale }: { member: RetrospectivePersona
   ];
   return (
     <OverviewCard icon="git-compare-outline" title="Lado a lado">
+      {affinity ? (
+        <View style={styles.privateRow}>
+          <Text style={styles.rowMeta}>Afinidade ({affinity.commonGames} jogos em comum)</Text>
+          <Text style={styles.percent}>{affinity.affinityPercent}%</Text>
+        </View>
+      ) : null}
       <View style={styles.compareHeader}>
         <View style={styles.compareCell} />
         <View style={styles.compareCell}>

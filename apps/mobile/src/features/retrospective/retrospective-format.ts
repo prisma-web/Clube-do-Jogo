@@ -13,7 +13,7 @@ export type RetrospectiveView = 'club' | 'personal' | 'card';
 export const retrospectiveViewParams: Readonly<Record<RetrospectiveView, string>> = {
   club: 'clube',
   personal: 'pessoal',
-  card: 'card',
+  card: 'cartao',
 };
 
 export const retrospectiveVoteEraLabels: Readonly<Record<RetrospectiveVoteEra, string>> = {
@@ -27,6 +27,7 @@ export function currentRetrospectiveYear(): number {
 }
 
 export function parseRetrospectiveView(value: string | undefined): RetrospectiveView | undefined {
+  if (value === 'card' || value === 'cartao') return 'card';
   const entry = Object.entries(retrospectiveViewParams).find(([, param]) => param === value);
   return entry ? entry[0] as RetrospectiveView : undefined;
 }

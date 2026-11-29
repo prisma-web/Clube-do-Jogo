@@ -652,6 +652,25 @@ function compareAffinity(left: RetrospectiveAffinity, right: RetrospectiveAffini
     || left.profile.id.localeCompare(right.profile.id);
 }
 
+export function computeRetrospectivePairAffinity(
+  left: Pick<RetrospectivePersonalSummary, 'stages'>,
+  right: Pick<RetrospectivePersonalSummary, 'profile' | 'stages'>,
+): RetrospectiveAffinity | null {
+  const theirs = new Map(right.stages.map(stage => [stage.month, stage.rating]));
+  const deltas = left.stages.flatMap(stage => {
+    const other = theirs.get(stage.month) ?? null;
+    return stage.rating === null || other === null ? [] : [Math.abs(stage.rating - other)];
+  });
+  if (deltas.length < MIN_COMMON_RATED_GAMES) return null;
+  const meanDelta = mean(deltas) ?? 0;
+  return {
+    profile: right.profile,
+    affinityPercent: Math.max(0, Math.min(100, Math.round(100 - meanDelta * 10))),
+    commonGames: deltas.length,
+    meanDelta: round(meanDelta),
+  };
+}
+
 function affinitiesFor(profileId: string, profiles: readonly Profile[], stages: readonly RetrospectiveStage[]): RetrospectiveAffinity[] {
   return profiles.flatMap(other => {
     if (other.id === profileId) return [];
