@@ -213,9 +213,9 @@ function CommentBody({ comment, visibility, onReveal }: { comment: ClubComment; 
   const hint = comment.spoiler?.hint ?? null;
   if (visibility === 'revealed') return <div className="mt-1.5">{text}<span className="spoiler-tag mt-1 inline-block text-[10px] font-bold text-amber-300/80">{spoilerTagLabel(hint)}</span></div>;
   return (
-    <button type="button" onClick={event => { event.stopPropagation(); onReveal(comment.id); }} aria-label={spoilerVeilLabel(hint)} className="spoiler-veil relative mt-1.5 block min-h-14 w-full cursor-pointer rounded-xl text-left">
-      <span aria-hidden="true" className="block select-none whitespace-pre-wrap break-words text-sm leading-relaxed text-zinc-300 blur-[6px]">{maskSpoiler(comment.body)}</span>
-      <span className="absolute inset-0 grid place-items-center p-1"><span className="spoiler-chip rounded-full border border-white/10 bg-black/75 px-3 py-1 text-center text-[11px] font-bold text-white">{spoilerVeilLabel(hint)}</span></span>
+    <button type="button" onClick={event => { event.stopPropagation(); onReveal(comment.id); }} aria-label={spoilerVeilLabel(hint)} className="spoiler-veil mt-1.5 grid min-h-14 w-full cursor-pointer rounded-xl text-left">
+      <span aria-hidden="true" className="select-none whitespace-pre-wrap break-words text-sm leading-relaxed text-zinc-300 blur-[6px] [grid-area:1/1]">{maskSpoiler(comment.body)}</span>
+      <span className="grid place-items-center p-1 [grid-area:1/1]"><span style={{ backgroundColor: 'rgb(0 0 0 / 0.75)' }} className="spoiler-chip max-w-full whitespace-normal break-words rounded-full border border-white/10 px-3 py-1 text-center text-[11px] font-bold text-white">{spoilerVeilLabel(hint)}</span></span>
     </button>
   );
 }
