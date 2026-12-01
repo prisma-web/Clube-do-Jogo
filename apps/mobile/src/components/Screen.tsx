@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { Keyboard, KeyboardAvoidingView, Platform, RefreshControl, ScrollView, View, type LayoutChangeEvent, type ScrollViewProps } from 'react-native';
+import { Keyboard, KeyboardAvoidingView, Platform, RefreshControl, ScrollView, View, type LayoutChangeEvent, type ScrollViewInstance, type ScrollViewProps, type ViewInstance } from 'react-native';
 import { useAnimatedRef, useScrollOffset, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { spacing, themedStyles, useNativeTheme } from '@/theme';
@@ -9,7 +9,7 @@ import { NierBackdrop } from '@/features/themes/NierBackdrop';
 const SCROLL_BOTTOM_PADDING = spacing.xxxl * 2;
 const KEYBOARD_GAP = spacing.md;
 
-type FormTarget = RefObject<View | null>;
+type FormTarget = RefObject<ViewInstance | null>;
 
 const KeyboardFormContext = createContext<(form: FormTarget | null) => void>(() => {});
 
@@ -83,12 +83,12 @@ export function Screen({ children, scroll = true, contentContainerStyle, onRefre
   );
 }
 
-function useScreenScrollState(scrollRef: RefObject<ScrollView | null>, scroll: boolean) {
-  const animatedRef = useAnimatedRef<ScrollView>();
+function useScreenScrollState(scrollRef: RefObject<ScrollViewInstance | null>, scroll: boolean) {
+  const animatedRef = useAnimatedRef<ScrollViewInstance>();
   const offset = useScrollOffset(scroll ? animatedRef : null);
   const viewportHeight = useSharedValue(0);
   const [focusScrollPaused, setFocusScrollPaused] = useState(false);
-  const attachScroll = useCallback((node: ScrollView | null) => {
+  const attachScroll = useCallback((node: ScrollViewInstance | null) => {
     scrollRef.current = node;
     animatedRef(node);
   }, [animatedRef, scrollRef]);
@@ -106,13 +106,13 @@ function useScreenScrollState(scrollRef: RefObject<ScrollView | null>, scroll: b
 
 type Box = { y: number; height: number };
 
-function measureInWindow(view: Pick<View, 'measureInWindow'>): Promise<Box> {
+function measureInWindow(view: Pick<ViewInstance, 'measureInWindow'>): Promise<Box> {
   return new Promise(resolve => view.measureInWindow((_x, y, _width, height) => resolve({ y, height })));
 }
 
 function useFormAboveKeyboard() {
-  const scrollRef = useRef<ScrollView>(null);
-  const contentRef = useRef<View>(null) as RefObject<View>;
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const contentRef = useRef<ViewInstance>(null);
   const focusedForm = useRef<FormTarget | null>(null);
   const keyboardTop = useRef<number | null>(null);
 

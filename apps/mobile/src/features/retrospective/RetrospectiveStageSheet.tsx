@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
@@ -54,7 +54,7 @@ export function RetrospectiveStageView({ stages, index, member, scale, onChangeI
   onSelectMember: (memberId: string) => void;
 }) {
   const styles = useStyles();
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
   const [shown, setShown] = useState<{ index: number; direction: 1 | -1 }>({ index, direction: 1 });
   if (shown.index !== index) setShown({ index, direction: index > shown.index ? 1 : -1 });
   const entering = useStepEntrance(shown.direction);

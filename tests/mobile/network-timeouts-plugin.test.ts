@@ -6,23 +6,27 @@ import test from 'node:test';
 
 const require = createRequire(import.meta.url);
 const pluginPath = fileURLToPath(new URL('../../apps/mobile/plugins/withNetworkTimeouts.js', import.meta.url));
-const templatePath = fileURLToPath(new URL('./fixtures/MainApplication.sdk57.kt', import.meta.url));
+const templatePath = fileURLToPath(new URL('./fixtures/MainApplication.sdk58.kt', import.meta.url));
 
 type MainApplicationConfig = { modResults: { language: string; contents: string } };
 
 function loadMainApplicationMod() {
-  const configPlugins = require('expo/config-plugins') as Record<string, unknown>;
-  const original = configPlugins.withMainApplication;
+  require('expo/config-plugins');
+  const configPlugins = require.cache[require.resolve('expo/config-plugins')]!;
+  const original = configPlugins.exports;
   let mod: ((config: MainApplicationConfig) => MainApplicationConfig) | undefined;
-  configPlugins.withMainApplication = (config: unknown, action: (config: MainApplicationConfig) => MainApplicationConfig) => {
-    mod = action;
-    return config;
+  configPlugins.exports = {
+    ...original,
+    withMainApplication: (config: unknown, action: (config: MainApplicationConfig) => MainApplicationConfig) => {
+      mod = action;
+      return config;
+    },
   };
   try {
     delete require.cache[require.resolve(pluginPath)];
     (require(pluginPath) as (config: unknown) => unknown)({});
   } finally {
-    configPlugins.withMainApplication = original;
+    configPlugins.exports = original;
   }
   assert.ok(mod, 'plugin não registrou um mod de MainApplication');
   return mod;

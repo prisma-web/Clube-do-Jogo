@@ -1,10 +1,10 @@
-import type { BlendMode } from 'react-native';
+import type { ViewStyle } from 'react-native';
 
 export type ImageFilter = ReadonlyArray<
   { grayscale: number } | { sepia: number } | { brightness: number } | { contrast: number }
 >;
 
-export type BlendLayer = { readonly backgroundColor: string; readonly mixBlendMode: BlendMode };
+export type BlendLayer = { readonly backgroundColor: string; readonly mixBlendMode: NonNullable<ViewStyle['mixBlendMode']> };
 
 const sepiaTone = '255,227,177';
 

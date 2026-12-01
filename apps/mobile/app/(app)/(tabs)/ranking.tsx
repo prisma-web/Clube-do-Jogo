@@ -331,7 +331,7 @@ export default function RankingScreen() {
                 {showAll ? `Mostrar 10 ${rankingView === 'recent' ? 'dias' : 'colocações'}` : `Ver todos os ${rankingGroups.length} ${rankingView === 'recent' ? 'dias' : 'colocações'}`}
               </Text>
             </Pressable>
-          ) : null
+          ) : undefined
         }
       />
 

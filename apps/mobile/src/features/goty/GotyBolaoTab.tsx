@@ -1,5 +1,5 @@
 import { memo, useCallback, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View, type ViewInstance } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import {
   computeBolaoLeaderboard,
@@ -45,7 +45,7 @@ export interface GotyBolaoTabProps {
   onViewChange: (view: BolaoView) => void;
   reviewOpen: boolean;
   onReviewOpenChange: (open: boolean) => void;
-  scrollToNode: (node: View | null) => void;
+  scrollToNode: (node: ViewInstance | null) => void;
 }
 
 export function useBolaoSummary(state: GotyFullState, userId: string) {
@@ -82,7 +82,7 @@ export function GotyBolaoTab({
   const [filter, setFilter] = useState<BallotFilter>('all');
   const [search, setSearch] = useState('');
   const [inspectEntry, setInspectEntry] = useState<GotyLeaderboardEntry | null>(null);
-  const categoryRefs = useRef(new Map<string, View | null>());
+  const categoryRefs = useRef(new Map<string, ViewInstance | null>());
 
   const { myVotesByCategory, mySubmission, isConfirmed, progress, votingOpen } = useBolaoSummary(state, userId);
   const announcedCount = useMemo(

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Dimensions, Keyboard, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Dimensions, Keyboard, Pressable, ScrollView, Text, TextInput, View, type ScrollViewInstance, type ViewInstance } from 'react-native';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
@@ -43,8 +43,8 @@ function NotesEditor({ gameId, snapshotMonth }: PrivateNotesProps) {
   const [actionsTarget, setActionsTarget] = useState<LocalNote | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<LocalNote | null>(null);
   const [galleryIndex, setGalleryIndex] = useState<number | null>(null);
-  const listRef = useRef<ScrollView>(null);
-  const composerRef = useRef<View>(null);
+  const listRef = useRef<ScrollViewInstance>(null);
+  const composerRef = useRef<ViewInstance>(null);
   const keepComposerAboveKeyboard = useKeepFormAboveKeyboard(composerRef);
 
   const fromCache = !notesQuery.data && Boolean(offline.cache);
