@@ -54,7 +54,7 @@ appId: com.clubedojogo.mobile.dev
     element: 'Mês fechado\..*'
     direction: DOWN
 - assertVisible: '.*terminou primeiro.*'
-- assertVisible: 'Pico da discussão.*'
+- assertVisible: '.*Pico da discussão.*'
 - takeScreenshot: como-foi-o-mes
 - scrollUntilVisible:
     element: '.*: Celeste'
