@@ -21,6 +21,10 @@ import {
   retrospectiveAffinityRoleLabels,
   retrospectiveHighlightLabels,
   retrospectiveScopeLabels,
+  spoilerLabels,
+  spoilerNotificationLabel,
+  spoilerTagLabel,
+  spoilerVeilLabel,
   voteChoiceLabels,
   voteReasonLabel,
   voteReasonLabels,
@@ -113,6 +117,21 @@ test('falls back when a negative vote has no known reason', () => {
 
 test('pins the text shown for a game without description', () => {
   assert.equal(gameDescriptionFallback, 'Sem descrição disponível.');
+});
+
+test('pins the spoiler wording with and without a hint', () => {
+  assert.deepEqual(spoilerLabels, {
+    toggle: 'Contém spoiler',
+    hintPlaceholder: 'Até onde? (opcional)',
+    reveal: 'toque para ver',
+    notification: 'Comentário com spoiler',
+  });
+  assert.equal(spoilerVeilLabel('depois do Interloper'), '⚠️ Spoiler · depois do Interloper · toque para ver');
+  assert.equal(spoilerVeilLabel(null), '⚠️ Spoiler · toque para ver');
+  assert.equal(spoilerTagLabel('final do jogo'), '⚠️ spoiler · final do jogo');
+  assert.equal(spoilerTagLabel(null), '⚠️ spoiler');
+  assert.equal(spoilerNotificationLabel('final do jogo'), 'Comentário com spoiler · final do jogo');
+  assert.equal(spoilerNotificationLabel(null), 'Comentário com spoiler');
 });
 
 test('pins how badges are named and explained', () => {

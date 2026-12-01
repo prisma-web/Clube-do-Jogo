@@ -8,7 +8,8 @@ import * as Popover from '@radix-ui/react-popover';
 import * as Dialog from '@radix-ui/react-dialog';
 import { useAutoAnimate } from '@formkit/auto-animate/react';
 import EmojiPicker, { EmojiStyle, Theme, type EmojiClickData } from 'emoji-picker-react';
-import { CornerDownRight, MessageCircle, Send, SmilePlus, Trash2 } from 'lucide-react';
+import { CornerDownRight, MessageCircle, Send, SmilePlus, Trash2, TriangleAlert } from 'lucide-react';
+import { commentSpoiler, maskSpoiler, SPOILER_HINT_MAX_LENGTH, spoilerLabels, spoilerTagLabel, spoilerVeilLabel, spoilerVisibility, type SpoilerViewer, type SpoilerVisibility } from '@clube-do-jogo/domain';
 import { createClient } from '@/lib/supabase/client';
 import { demoCommentsFor, demoProfiles } from '@/lib/demo-data';
 import type { ClubComment, CommentReaction, Game } from '@/lib/types';
@@ -18,8 +19,12 @@ import { useApp } from './app-provider';
 import { Avatar } from './ui/avatar';
 import { Skeleton } from './ui/skeleton';
 import { NomaiThreadConnector } from './nomai-thread-connector';
+import { useGameProgress } from './progress-list';
 import { MonthClosingPost } from './month-closing';
 import { BadgeMedal, useClubBadges } from './club-badges';
+
+type SpoilerDraft = { enabled: boolean; hint: string };
+const noSpoiler: SpoilerDraft = { enabled: false, hint: '' };
 
 export function Timeline({ game }: { game: Game }) {
   const supabase = useMemo(() => createClient(), []);
@@ -27,6 +32,9 @@ export function Timeline({ game }: { game: Game }) {
   const [body, setBody] = useState('');
   const [replyingTo, setReplyingTo] = useState<string | null>(null);
   const [replyBody, setReplyBody] = useState('');
+  const [spoilerDraft, setSpoilerDraft] = useState<SpoilerDraft>(noSpoiler);
+  const [replySpoilerDraft, setReplySpoilerDraft] = useState<SpoilerDraft>(noSpoiler);
+  const [revealedIds, setRevealedIds] = useState<ReadonlySet<string>>(() => new Set());
   const [sending, setSending] = useState(false);
   const [reactionNotice, setReactionNotice] = useState('');
   const [deleteTarget, setDeleteTarget] = useState<{ comment: ClubComment; rootId: string } | null>(null);
@@ -42,6 +50,13 @@ export function Timeline({ game }: { game: Game }) {
   const comments = query.data || [];
   const refreshTimeline = query.refresh;
   const userId = user?.id;
+  const progress = useGameProgress(game).data;
+  const viewer = useMemo<SpoilerViewer>(() => ({
+    userId: userId ?? null,
+    finishedGameIds: new Set(progress?.some(item => item.user_id === userId && item.status === 'finished') ? [game.id] : []),
+  }), [game.id, progress, userId]);
+  const visibilityOf = (comment: ClubComment): SpoilerVisibility => revealedIds.has(comment.id) ? 'revealed' : spoilerVisibility(comment, viewer);
+  const reveal = (commentId: string) => setRevealedIds(current => new Set(current).add(commentId));
 
   useEffect(() => {
     if (isDemo || !userId) return;
@@ -58,18 +73,22 @@ export function Timeline({ game }: { game: Game }) {
     const text = (parentId ? replyBody : body).trim();
     if (!text || isHistorical) return;
     setSending(true);
+    const draft = parentId ? replySpoilerDraft : spoilerDraft;
+    const spoiler = commentSpoiler(draft.enabled, draft.hint);
     const now = new Date().toISOString();
-    const next: ClubComment = { id: `optimistic-${crypto.randomUUID()}`, user_id: user!.id, game_id: game.id, club_month: selectedMonth, parent_id: parentId, body: text, created_at: now, updated_at: now, profile: profile || demoProfiles[0], reactions: [], replies: [] };
+    const next: ClubComment = { id: `optimistic-${crypto.randomUUID()}`, user_id: user!.id, game_id: game.id, club_month: selectedMonth, parent_id: parentId, body: text, spoiler, created_at: now, updated_at: now, profile: profile || demoProfiles[0], reactions: [], replies: [] };
     const nextComments = parentId ? comments.map(comment => comment.id === parentId ? { ...comment, replies: [...comment.replies, next] } : comment) : [...comments, next];
     setBody('');
     setReplyBody('');
+    setSpoilerDraft(noSpoiler);
+    setReplySpoilerDraft(noSpoiler);
     setReplyingTo(null);
     if (isDemo) {
       query.setData(nextComments);
     } else {
       let savedCommentId: string | null = null;
       const saved = await runOptimistic(parentId ? 'Enviando resposta…' : 'Publicando comentário…', () => query.setData(nextComments), () => query.setData(comments), async () => {
-        savedCommentId = await dataClient.insertComment({ userId: user!.id, gameId: game.id, clubMonth: selectedMonth, parentId, body: text });
+        savedCommentId = await dataClient.insertComment({ userId: user!.id, gameId: game.id, clubMonth: selectedMonth, parentId, body: text, spoiler });
       });
       if (saved) {
         await query.refresh();
@@ -84,7 +103,11 @@ export function Timeline({ game }: { game: Game }) {
       else if (parentId) {
         setReplyingTo(parentId);
         setReplyBody(text);
-      } else setBody(text);
+        setReplySpoilerDraft(draft);
+      } else {
+        setBody(text);
+        setSpoilerDraft(draft);
+      }
     }
     setSending(false);
   }
@@ -113,6 +136,7 @@ export function Timeline({ game }: { game: Game }) {
 
   function toggleReply(commentId: string) {
     setReplyingTo(current => current === commentId ? null : commentId);
+    setReplySpoilerDraft(noSpoiler);
   }
 
   async function deleteComment() {
@@ -139,16 +163,16 @@ export function Timeline({ game }: { game: Game }) {
 
   return <>
     <div ref={commentsParent} className="space-y-4">
-      {!isHistorical && <div className="comment-composer rounded-2xl bg-white/[0.025] p-3"><div className="flex items-start gap-3"><Avatar src={profile?.avatar_url} crop={profile?.avatar_crop} name={profile?.name} className="comment-avatar size-9" /><textarea value={body} onChange={event => setBody(event.target.value)} rows={2} placeholder="O que você está achando do jogo?" className="min-h-16 min-w-0 flex-1 resize-none bg-transparent py-1 text-sm leading-relaxed outline-none placeholder:text-zinc-600" /></div><div className="mt-2 flex justify-end"><button disabled={!body.trim() || sending} onClick={() => void post(null)} className="inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-xl bg-violet-600 px-4 text-xs font-bold transition active:scale-95 disabled:bg-zinc-800 disabled:text-zinc-600"><Send className="size-3.5" />Comentar</button></div></div>}
+      {!isHistorical && <div className="comment-composer rounded-2xl bg-white/[0.025] p-3"><div className="flex items-start gap-3"><Avatar src={profile?.avatar_url} crop={profile?.avatar_crop} name={profile?.name} className="comment-avatar size-9" /><textarea value={body} onChange={event => setBody(event.target.value)} rows={2} placeholder="O que você está achando do jogo?" className="min-h-16 min-w-0 flex-1 resize-none bg-transparent py-1 text-sm leading-relaxed outline-none placeholder:text-zinc-600" /></div><div className="mt-2 flex flex-wrap items-center gap-2"><SpoilerFields draft={spoilerDraft} onChange={setSpoilerDraft} /><button disabled={!body.trim() || sending} onClick={() => void post(null)} className="ml-auto inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-xl bg-violet-600 px-4 text-xs font-bold transition active:scale-95 disabled:bg-zinc-800 disabled:text-zinc-600"><Send className="size-3.5" />Comentar</button></div></div>}
       {reactionNotice && <div className="rounded-xl bg-amber-500/10 px-3 py-2 text-xs text-amber-200">{reactionNotice}</div>}
       {query.isInitialLoading ? <div className="space-y-3">{Array.from({ length: 3 }).map((_, index) => <Skeleton key={index} className="h-32 w-full" />)}</div> : comments.length === 0 ? <div className="grid min-h-56 place-items-center rounded-3xl border border-dashed border-white/10 p-8 text-center"><div><MessageCircle className="mx-auto size-8 text-zinc-700" /><h3 className="mt-3 text-sm font-bold text-zinc-300">A conversa ainda não começou</h3><p className="mt-1 text-xs text-zinc-500">Compartilhe a primeira impressão sobre o jogo.</p></div></div> : comments.map(comment => {
         const focusedReply = comment.replies.find(reply => reply.id === focusedCommentId);
         const pathActive = focusedCommentId === comment.id || Boolean(focusedReply);
         return (
         <div key={comment.id} className="thread-group" data-thread-path-active={pathActive || undefined}>
-          <Comment comment={comment} rootId={comment.id} pathActive={pathActive} selectedCommentId={focusedCommentId} currentUserId={user!.id} isHistorical={isHistorical} onSelect={setFocusedCommentId} onReact={toggleReaction} onToggleReply={toggleReply} onDelete={setDeleteTarget} onShowReactions={setReactionTarget} />
-          {(comment.replies.length > 0 || replyingTo === comment.id) && <div className="thread-branch ml-9 mt-3 space-y-2 pl-4 sm:ml-12">{comment.replies.map(reply => <div key={reply.id} className="thread-path" data-thread-path-active={focusedCommentId === reply.id || undefined}><NomaiThreadConnector active={focusedCommentId === reply.id} className="nomai-thread-connector" /><Comment comment={reply} rootId={comment.id} nested pathActive={focusedCommentId === reply.id} selectedCommentId={focusedCommentId} currentUserId={user!.id} isHistorical={isHistorical} onSelect={setFocusedCommentId} onReact={toggleReaction} onToggleReply={toggleReply} onDelete={setDeleteTarget} onShowReactions={setReactionTarget} /></div>)}
-            {replyingTo === comment.id && <div className="mt-2 flex items-center gap-2"><input autoFocus value={replyBody} onChange={event => setReplyBody(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') void post(comment.id); }} placeholder={`Responder a ${comment.profile?.name || 'membro'}…`} className="h-10 min-w-0 flex-1 rounded-xl border border-white/10 bg-white/5 px-3 text-xs outline-none focus:border-violet-500" /><button aria-label="Enviar resposta" disabled={!replyBody.trim()} onClick={() => void post(comment.id)} className="grid size-10 shrink-0 place-items-center rounded-xl bg-violet-600 disabled:bg-zinc-800"><Send className="size-3.5" /></button></div>}
+          <Comment comment={comment} visibility={visibilityOf(comment)} onReveal={reveal} rootId={comment.id} pathActive={pathActive} selectedCommentId={focusedCommentId} currentUserId={user!.id} isHistorical={isHistorical} onSelect={setFocusedCommentId} onReact={toggleReaction} onToggleReply={toggleReply} onDelete={setDeleteTarget} onShowReactions={setReactionTarget} />
+          {(comment.replies.length > 0 || replyingTo === comment.id) && <div className="thread-branch ml-9 mt-3 space-y-2 pl-4 sm:ml-12">{comment.replies.map(reply => <div key={reply.id} className="thread-path" data-thread-path-active={focusedCommentId === reply.id || undefined}><NomaiThreadConnector active={focusedCommentId === reply.id} className="nomai-thread-connector" /><Comment comment={reply} visibility={visibilityOf(reply)} onReveal={reveal} rootId={comment.id} nested pathActive={focusedCommentId === reply.id} selectedCommentId={focusedCommentId} currentUserId={user!.id} isHistorical={isHistorical} onSelect={setFocusedCommentId} onReact={toggleReaction} onToggleReply={toggleReply} onDelete={setDeleteTarget} onShowReactions={setReactionTarget} /></div>)}
+            {replyingTo === comment.id && <div className="mt-2 space-y-2"><div className="flex items-center gap-2"><input autoFocus value={replyBody} onChange={event => setReplyBody(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') void post(comment.id); }} placeholder={`Responder a ${comment.profile?.name || 'membro'}…`} className="h-10 min-w-0 flex-1 rounded-xl border border-white/10 bg-white/5 px-3 text-xs outline-none focus:border-violet-500" /><button aria-label="Enviar resposta" disabled={!replyBody.trim()} onClick={() => void post(comment.id)} className="grid size-10 shrink-0 place-items-center rounded-xl bg-violet-600 disabled:bg-zinc-800"><Send className="size-3.5" /></button></div><div className="flex flex-wrap items-center gap-2"><SpoilerFields draft={replySpoilerDraft} onChange={setReplySpoilerDraft} /></div></div>}
           </div>}
         </div>
       );})}
@@ -179,6 +203,26 @@ export function Timeline({ game }: { game: Game }) {
 
 type ReactToComment = (comment: ClubComment, emoji: string, rootId: string) => void;
 
+function SpoilerFields({ draft, onChange }: { draft: SpoilerDraft; onChange: (draft: SpoilerDraft) => void }) {
+  return <>
+    <button type="button" aria-pressed={draft.enabled} onClick={() => onChange({ enabled: !draft.enabled, hint: draft.hint })} className={`spoiler-toggle inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-[11px] font-bold transition active:scale-95 ${draft.enabled ? 'border-violet-600 bg-violet-600 text-white' : 'border-white/8 bg-white/[0.035] text-zinc-400 hover:text-zinc-200'}`}><TriangleAlert className="size-3.5" />{spoilerLabels.toggle}</button>
+    {draft.enabled && <input value={draft.hint} maxLength={SPOILER_HINT_MAX_LENGTH} onChange={event => onChange({ enabled: true, hint: event.target.value })} placeholder={spoilerLabels.hintPlaceholder} aria-label={spoilerLabels.hintPlaceholder} className="h-8 min-w-40 flex-1 rounded-full border border-white/10 bg-white/5 px-3 text-xs outline-none placeholder:text-zinc-600 focus:border-violet-500" />}
+  </>;
+}
+
+function CommentBody({ comment, visibility, onReveal }: { comment: ClubComment; visibility: SpoilerVisibility; onReveal: (commentId: string) => void }) {
+  const text = <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-zinc-300">{comment.body}</p>;
+  if (visibility === 'plain') return <div className="mt-1.5">{text}</div>;
+  const hint = comment.spoiler?.hint ?? null;
+  if (visibility === 'revealed') return <div className="mt-1.5">{text}<span className="spoiler-tag mt-1 inline-block text-[10px] font-bold text-amber-300/80">{spoilerTagLabel(hint)}</span></div>;
+  return (
+    <button type="button" onClick={event => { event.stopPropagation(); onReveal(comment.id); }} aria-label={spoilerVeilLabel(hint)} className="spoiler-veil mt-1.5 grid min-h-14 w-full cursor-pointer rounded-xl text-left">
+      <span aria-hidden="true" className="select-none whitespace-pre-wrap break-words text-sm leading-relaxed text-zinc-300 blur-[6px] [grid-area:1/1]">{maskSpoiler(comment.body)}</span>
+      <span className="grid place-items-center p-1 [grid-area:1/1]"><span style={{ backgroundColor: 'rgb(0 0 0 / 0.75)' }} className="spoiler-chip max-w-full whitespace-normal break-words rounded-full border border-white/10 px-3 py-1 text-center text-[11px] font-bold text-white">{spoilerVeilLabel(hint)}</span></span>
+    </button>
+  );
+}
+
 function ReactionPicker({ comment, rootId, onReact }: { comment: ClubComment; rootId: string; onReact: ReactToComment }) {
   return (
     <Popover.Root>
@@ -188,8 +232,10 @@ function ReactionPicker({ comment, rootId, onReact }: { comment: ClubComment; ro
   );
 }
 
-function Comment({ comment, rootId, nested = false, pathActive = false, selectedCommentId, currentUserId, isHistorical, onSelect, onReact, onToggleReply, onDelete, onShowReactions }: {
+function Comment({ comment, visibility, onReveal, rootId, nested = false, pathActive = false, selectedCommentId, currentUserId, isHistorical, onSelect, onReact, onToggleReply, onDelete, onShowReactions }: {
   comment: ClubComment;
+  visibility: SpoilerVisibility;
+  onReveal: (commentId: string) => void;
   rootId: string;
   nested?: boolean;
   pathActive?: boolean;
@@ -225,7 +271,7 @@ function Comment({ comment, rootId, nested = false, pathActive = false, selected
       <Avatar src={comment.profile?.avatar_url} crop={comment.profile?.avatar_crop} name={comment.profile?.name} className={`comment-avatar ${nested ? 'size-8' : 'size-9'}`} />
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 flex-wrap items-center gap-2"><span className="truncate text-xs font-extrabold text-zinc-200">{comment.profile?.name || 'Membro'}</span><BadgeMedal badges={badges} userId={comment.user_id} /><time className="shrink-0 rounded-full border border-white/[0.06] bg-white/[0.045] px-2 py-1 text-[10px] font-semibold text-zinc-400">{formatDateTime(comment.created_at)}</time></div>
-        <p className="mt-1.5 whitespace-pre-wrap break-words text-sm leading-relaxed text-zinc-300">{comment.body}</p>
+        <CommentBody comment={comment} visibility={visibility} onReveal={onReveal} />
         <div className="mt-2 flex flex-wrap items-center gap-1.5">
           {comment.reactions.map(reaction => <button key={reaction.emoji} data-active={reaction.reactedByMe} onPointerDown={() => { suppressReactionClick.current = false; reactionHold.current = setTimeout(() => { suppressReactionClick.current = true; onShowReactions(comment); }, 520); }} onPointerUp={cancelReactionHold} onPointerCancel={cancelReactionHold} onPointerLeave={cancelReactionHold} onClick={event => { if (suppressReactionClick.current) { event.preventDefault(); suppressReactionClick.current = false; return; } onReact(comment, reaction.emoji, rootId); }} title={reaction.users.map(person => person.name).join(', ')} className={`comment-reaction inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-full border px-2 text-xs transition active:scale-95 ${reaction.reactedByMe ? 'border-violet-400/35 bg-violet-500/15 text-violet-200' : 'border-white/8 bg-white/[0.035] text-zinc-400'}`}><span>{reaction.emoji}</span><span className="text-[10px] font-bold">{reaction.users.length}</span></button>)}
           {!isHistorical && <ReactionPicker comment={comment} rootId={rootId} onReact={onReact} />}

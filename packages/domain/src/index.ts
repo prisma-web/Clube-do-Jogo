@@ -12,6 +12,7 @@ export * from './product-updates';
 export * from './goty';
 export * from './goty-data-2026';
 export * from './labels';
+export * from './spoilers';
 export * from './retrospective';
 export * from './retrospective-demo';
 export * from './month-closing';

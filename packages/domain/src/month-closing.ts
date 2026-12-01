@@ -140,6 +140,7 @@ function compareFinishers(left: MonthClosingFinisher, right: MonthClosingFinishe
 function highlightOf(comments: readonly ClubComment[]): MonthClosingHighlight | null {
   let best: MonthClosingHighlight | null = null;
   for (const comment of [...comments].sort((left, right) => left.created_at.localeCompare(right.created_at))) {
+    if (comment.spoiler) continue;
     const top = topReactionOf(comment.reactions.flatMap(reaction =>
       reaction.users.filter(user => user.id !== comment.user_id).map(() => ({ emoji: reaction.emoji }))));
     if (top && top.count >= MIN_HIGHLIGHT_REACTIONS && (!best || top.count > best.count)) {

@@ -10,7 +10,7 @@ import * as React from 'react';
 
 export { randomUUID as createNativeNoteId } from 'expo-crypto';
 import { randomUUID } from 'expo-crypto';
-import type { ClubComment, LocalNote, Profile } from '@clube-do-jogo/domain';
+import type { ClubComment, CommentSpoiler, LocalNote, Profile } from '@clube-do-jogo/domain';
 import {
   apiRoutes,
   createCommentsClient,
@@ -59,6 +59,7 @@ export type CommentVariables = {
   clubMonth?: string;
   parentId?: string | null;
   body: string;
+  spoiler: CommentSpoiler | null;
   historical?: boolean;
 };
 
@@ -67,6 +68,7 @@ export type CommentUpdateVariables = {
   commentId: string;
   clubMonth?: string;
   body: string;
+  spoiler: CommentSpoiler | null;
   expectedUpdatedAt: string;
   historical?: boolean;
 };
@@ -194,6 +196,7 @@ function cloneProfile(profile: Profile): Profile {
 function cloneComment(comment: ClubComment): ClubComment {
   return {
     ...comment,
+    spoiler: comment.spoiler ? { ...comment.spoiler } : null,
     profile: comment.profile ? cloneProfile(comment.profile) : comment.profile,
     reactions: comment.reactions.map(reaction => ({ ...reaction, users: reaction.users.map(cloneProfile) })),
     replies: comment.replies.map(cloneComment),
@@ -280,6 +283,7 @@ function commentInput(context: DiscussionContext, input: CommentVariables): Comm
     clubMonth: monthFor(context, input.clubMonth),
     parentId: input.parentId,
     body: input.body,
+    spoiler: input.spoiler,
     historical: hasHistoricalGuard(context, input.historical, input.clubMonth),
   };
 }
@@ -294,7 +298,7 @@ function commentUpdateInput(context: DiscussionContext, input: CommentUpdateVari
 
 function commentDeleteInput(context: DiscussionContext, input: CommentDeleteVariables): CommentDeleteInput {
   return {
-    ...commentInput(context, { ...input, body: '' }),
+    ...commentInput(context, { ...input, body: '', spoiler: null }),
     commentId: input.commentId,
     expectedUpdatedAt: input.expectedUpdatedAt,
   };
@@ -382,6 +386,7 @@ export function useCreateComment(): UseMutationResult<ClubComment, Error, Commen
         club_month: scoped.clubMonth,
         parent_id: scoped.parentId || null,
         body: scoped.body.trim(),
+        spoiler: scoped.spoiler,
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
         profile: context.profile ? cloneProfile(context.profile) : undefined,
@@ -423,7 +428,7 @@ export function useUpdateComment(): UseMutationResult<ClubComment, Error, Commen
       await context.queryClient.cancelQueries({ queryKey: key });
       if (!context.isSessionCurrent(epoch)) throw new Error('Sua sessão mudou. Tente novamente.');
       const previous = context.queryClient.getQueryData<ClubComment[]>(key);
-      context.queryClient.setQueryData(key, updateCommentTree(previous || [], input.commentId, comment => ({ ...comment, body: input.body.trim(), updated_at: new Date().toISOString() })));
+      context.queryClient.setQueryData(key, updateCommentTree(previous || [], input.commentId, comment => ({ ...comment, body: input.body.trim(), spoiler: input.spoiler, updated_at: new Date().toISOString() })));
       return { key, previous };
     },
     onSuccess: (comment, _input, mutationContext) => {

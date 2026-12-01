@@ -218,15 +218,17 @@ test('comentários rejeitam histórico, aplicam mutações próprias e deduplica
   });
   const client = createCommentsClient({ supabase: fake.supabase });
   await assert.rejects(
-    client.create({ userId: 'member', isDemo: false, gameId: 'game-1', clubMonth: '2026-09', body: 'histórico', historical: true }),
+    client.create({ userId: 'member', isDemo: false, gameId: 'game-1', clubMonth: '2026-09', body: 'histórico', spoiler: null, historical: true }),
     /somente leitura/i,
   );
-  const created = await client.create({ userId: 'member', isDemo: false, gameId: 'game-1', clubMonth: '2026-09', body: ' comentário novo ' });
+  const created = await client.create({ userId: 'member', isDemo: false, gameId: 'game-1', clubMonth: '2026-09', body: ' comentário novo ', spoiler: { hint: ' depois do Interloper ' } });
   assert.equal(created.body, 'comentário novo');
-  const edited = await client.update({ userId: 'member', isDemo: false, gameId: 'game-1', clubMonth: '2026-09', commentId: created.id, body: ' comentário editado ', expectedUpdatedAt: created.updated_at });
+  assert.deepEqual(created.spoiler, { hint: 'depois do Interloper' });
+  const edited = await client.update({ userId: 'member', isDemo: false, gameId: 'game-1', clubMonth: '2026-09', commentId: created.id, body: ' comentário editado ', spoiler: null, expectedUpdatedAt: created.updated_at });
   assert.equal(edited.body, 'comentário editado');
+  assert.equal(edited.spoiler, null);
   await assert.rejects(
-    client.update({ userId: 'member', isDemo: false, gameId: 'game-1', clubMonth: '2026-09', commentId: created.id, body: 'versão obsoleta', expectedUpdatedAt: created.updated_at }),
+    client.update({ userId: 'member', isDemo: false, gameId: 'game-1', clubMonth: '2026-09', commentId: created.id, body: 'versão obsoleta', spoiler: null, expectedUpdatedAt: created.updated_at }),
     /mudou/i,
   );
   await assert.rejects(

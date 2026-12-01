@@ -46,6 +46,8 @@ export type Database = {
           game_id: string
           id: string
           parent_id: string | null
+          spoiler: boolean
+          spoiler_hint: string | null
           updated_at: string
           user_id: string
         }
@@ -56,6 +58,8 @@ export type Database = {
           game_id: string
           id?: string
           parent_id?: string | null
+          spoiler?: boolean
+          spoiler_hint?: string | null
           updated_at?: string
           user_id: string
         }
@@ -66,6 +70,8 @@ export type Database = {
           game_id?: string
           id?: string
           parent_id?: string | null
+          spoiler?: boolean
+          spoiler_hint?: string | null
           updated_at?: string
           user_id?: string
         }

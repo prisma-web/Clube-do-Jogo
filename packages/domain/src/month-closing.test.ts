@@ -29,7 +29,7 @@ function member(profile: Profile, status: MonthClosingMember['status'], rating: 
 
 function comment(id: string, author: Profile, day: number, reactions: Array<[string, Profile[]]> = [], replies: ClubComment[] = []): ClubComment {
   return {
-    id, user_id: author.id, game_id: game.id, club_month: '2026-10', parent_id: null, body: `corpo ${id}`, created_at: at(day), updated_at: at(day), profile: author,
+    id, user_id: author.id, game_id: game.id, club_month: '2026-10', parent_id: null, spoiler: null, body: `corpo ${id}`, created_at: at(day), updated_at: at(day), profile: author,
     reactions: reactions.map(([emoji, users]) => ({ emoji, users, reactedByMe: false })), replies,
   };
 }
@@ -220,4 +220,10 @@ test('demo mode has two closed months with their own story', () => {
   }
   assert.equal(demoCommentsFor('celeste', '1999-01').length, 0);
   assert.ok(demoCommentsFor('hades', '2026-11').length > 0);
+});
+
+test('a spoiler comment is never quoted as the comment of the month', () => {
+  const spoiler = { ...comment('c9', ana, 14, [['🔥', [bruno, carla, davi]]]), spoiler: { hint: null } };
+  const closing = buildMonthClosing(input({ comments: [comment('c1', bruno, 3, [['🤯', [ana, carla]]]), spoiler] }));
+  assert.equal(closing.highlight?.commentId, 'c1');
 });

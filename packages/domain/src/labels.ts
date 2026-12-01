@@ -136,6 +136,29 @@ export const clubBadgesEmptyLabel = 'Nenhum selo ainda. Termine o jogo do mês, 
 
 export const gameDescriptionFallback = 'Sem descrição disponível.';
 
+export const spoilerLabels = {
+  toggle: 'Contém spoiler',
+  hintPlaceholder: 'Até onde? (opcional)',
+  reveal: 'toque para ver',
+  notification: 'Comentário com spoiler',
+} as const;
+
+function withHint(prefix: string, hint: string | null, suffix?: string) {
+  return [prefix, hint, suffix].filter(Boolean).join(' · ');
+}
+
+export function spoilerVeilLabel(hint: string | null): string {
+  return withHint('⚠️ Spoiler', hint, spoilerLabels.reveal);
+}
+
+export function spoilerTagLabel(hint: string | null): string {
+  return withHint('⚠️ spoiler', hint);
+}
+
+export function spoilerNotificationLabel(hint: string | null): string {
+  return withHint(spoilerLabels.notification, hint);
+}
+
 export const monthClosingMilestoneEmoji: Readonly<Record<MonthStoryMilestoneKind, string>> = {
   first_finish: '🏁',
   discussion_peak: '💬',
