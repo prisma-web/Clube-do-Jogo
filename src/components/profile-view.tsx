@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import * as Tabs from '@radix-ui/react-tabs';
 import { useAutoAnimate } from '@formkit/auto-animate/react';
 import Link from 'next/link';
+import { getRetrospectiveAvailability } from '@clube-do-jogo/domain';
 import { CalendarDays, ChevronRight, Flag, Gamepad2, Globe, Heart, Library, Pencil, Save, UserRound, X } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { fetchProfileWithGames } from '@/lib/data';
@@ -15,6 +16,7 @@ import { Dialog, DialogContent, DialogTrigger } from './ui/dialog';
 import { GameListCard } from './game-list-card';
 import { FavoriteGameCard } from './favorite-game-card';
 import { PlatformCard } from './platform-card';
+import { BadgeShelf } from './club-badges';
 import { ListSkeleton, Skeleton } from './ui/skeleton';
 import { useUrlDialog, useUrlTab } from '@/hooks/use-url-state';
 
@@ -76,14 +78,16 @@ export function ProfileView({ profileId, own = false }: { profileId: string; own
         {person.created_at && <div className="profile-since mt-4 flex justify-center text-[10px] font-bold text-zinc-500"><span className="inline-flex items-center gap-1.5 whitespace-nowrap"><CalendarDays className="size-3" />Desde {formatDate(person.created_at)}</span></div>}
       </section>
 
-      <Link href={own ? '/retrospectiva/2026?modo=pessoal' : `/retrospectiva/2026?modo=pessoal&membro=${person.id}`} className="group mb-7 flex items-center gap-3.5 rounded-3xl border border-violet-400/20 bg-violet-500/10 p-3.5 transition hover:border-violet-400/35 hover:bg-violet-500/15">
+      <BadgeShelf userId={person.id} own={own} />
+
+      {getRetrospectiveAvailability().active && <Link href={own ? '/retrospectiva/2026?modo=pessoal' : `/retrospectiva/2026?modo=pessoal&membro=${person.id}`} className="group mb-7 flex items-center gap-3.5 rounded-3xl border border-violet-400/20 bg-violet-500/10 p-3.5 transition hover:border-violet-400/35 hover:bg-violet-500/15">
         <span className="grid size-11 shrink-0 place-items-center rounded-2xl border border-violet-400/25 bg-black/20 text-violet-200"><Globe className="size-5" /></span>
         <span className="min-w-0 flex-1">
-          <strong className="block truncate text-sm font-black text-zinc-100">Retrospectiva 2026</strong>
+          <span className="flex min-w-0 items-center gap-2"><strong className="truncate text-sm font-black text-zinc-100">Retrospectiva 2026</strong><span className="shrink-0 rounded-full border border-violet-400/25 px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wider text-violet-300">Até 31 jan 2027</span></span>
           <span className="block truncate text-xs text-zinc-400">{own ? 'Sua jornada pelo Mapa-Múndi do clube' : `A jornada de ${person.name || 'Membro'} pelo Mapa-Múndi`}</span>
         </span>
         <ChevronRight className="size-4 shrink-0 text-violet-300 transition group-hover:translate-x-0.5" />
-      </Link>
+      </Link>}
 
       <Tabs.Root value={activeTab} onValueChange={value => setActiveTab(value as typeof activeTab)}>
         <Tabs.List className="app-tabs mb-5 grid grid-cols-4 rounded-2xl border border-white/8 bg-white/[0.025] p-1.5"><Tabs.Trigger value="favorites" className="flex flex-col items-center justify-center gap-1 rounded-xl px-1 py-2.5 text-[10px] font-extrabold text-zinc-500 outline-none data-[state=active]:bg-pink-500/10 data-[state=active]:text-pink-300"><Heart className="size-4" /><span>{data.favorites.length} Favoritos</span></Tabs.Trigger><Tabs.Trigger value="backlog" className="flex flex-col items-center justify-center gap-1 rounded-xl px-1 py-2.5 text-[10px] font-extrabold text-zinc-500 outline-none data-[state=active]:bg-violet-500/15 data-[state=active]:text-violet-300"><Library className="size-4" /><span>{data.backlog.length} Jogos</span></Tabs.Trigger><Tabs.Trigger value="completed" className="flex flex-col items-center justify-center gap-1 rounded-xl px-1 py-2.5 text-[10px] font-extrabold text-zinc-500 outline-none data-[state=active]:bg-emerald-500/10 data-[state=active]:text-emerald-300"><Flag className="size-4" /><span>{data.completed.length} Finalizados</span></Tabs.Trigger><Tabs.Trigger value="platforms" className="flex flex-col items-center justify-center gap-1 rounded-xl px-1 py-2.5 text-[10px] font-extrabold text-zinc-500 outline-none data-[state=active]:bg-cyan-500/10 data-[state=active]:text-cyan-300"><Gamepad2 className="size-4" /><span>{data.platforms.length} Consoles</span></Tabs.Trigger></Tabs.List>

@@ -2,44 +2,61 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { AnimatePresence, motion } from 'motion/react';
 import {
-  CheckCircle2,
-  Clock3,
+  CalendarClock,
   Compass,
   Footprints,
-  Gamepad2,
   Globe,
+  HelpCircle,
   IdCard,
-  MessageCircle,
+  Link2,
   Pause,
   Play,
   RotateCcw,
   SkipBack,
   SkipForward,
-  Star,
   TriangleAlert,
   UserRound,
-  Vote,
   X,
 } from 'lucide-react';
 import {
+  apiRoutes,
+  type ApiResult,
+} from '@clube-do-jogo/data';
+import {
+  getRetrospectiveAvailability,
   retrospectiveScopeLabels,
-  type RatingScale,
-  type RetrospectivePersonalSummary,
   type RetrospectiveYearData,
 } from '@clube-do-jogo/domain';
 import { useApp } from '@/components/app-provider';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useRatingScale } from '@/hooks/use-rating-scale';
 import { useStaleQuery } from '@/hooks/use-stale-query';
+import { useStoredFlag } from '@/hooks/use-stored-flag';
 import { useUrlQuery } from '@/hooks/use-url-state';
+import { apiFetch } from '@/lib/api-client';
 import { cn } from '@/lib/utils';
 import { RetrospectiveDetailPanel } from './retrospective-detail-panel';
+import { KpiStrip } from './retrospective-kpis';
 import { RetrospectiveMap } from './retrospective-map';
+import { EASE_OUT, useRetrospectiveReducedMotion } from './retrospective-motion';
+import { RetrospectiveOnboarding } from './retrospective-onboarding';
 import { RetrospectivePassport } from './retrospective-passport';
-import { formatCount, formatRating, memberName, type RetrospectiveView } from './retrospective-shared';
+import { memberName, resolveComparison, type RetrospectiveView } from './retrospective-shared';
 
 const JOURNEY_STEP_MS = 4_500;
+const ONBOARDING_SEEN_KEY = 'clube-do-jogo:retrospective-onboarding-seen:2026';
+const LOAD_ERROR = 'Não foi possível carregar a retrospectiva.';
+
+async function readPublicYear(year: number): Promise<RetrospectiveYearData> {
+  const response = await apiFetch(apiRoutes.retrospectivePublic.path(year));
+  const body = await response.json().catch(() => null) as ApiResult<'retrospectivePublic'> | null;
+  if (!body) throw new Error(LOAD_ERROR);
+  if ('error' in body) throw new Error(body.error || LOAD_ERROR);
+  if (!response.ok) throw new Error(LOAD_ERROR);
+  return body;
+}
 
 const viewParams: Record<RetrospectiveView, string> = {
   club: 'clube',
@@ -61,39 +78,6 @@ function viewFromParam(value: string | null): RetrospectiveView {
 
 function prefersReducedMotion(): boolean {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-}
-
-function Kpi({ icon: Icon, label, value, tone = 'text-violet-300' }: { icon: React.ComponentType<{ className?: string }>; label: string; value: string; tone?: string }) {
-  return (
-    <div className="flex min-w-0 items-center gap-2.5 rounded-2xl border border-white/8 bg-white/[0.025] px-3 py-2.5">
-      <Icon className={cn('size-4 shrink-0', tone)} />
-      <span className="min-w-0">
-        <strong className="block truncate text-base font-black tabular-nums text-zinc-100">{value}</strong>
-        <span className="block truncate text-[9px] font-black uppercase tracking-wider text-zinc-500">{label}</span>
-      </span>
-    </div>
-  );
-}
-
-function KpiStrip({ data, personal, view, scale }: { data: RetrospectiveYearData; personal: RetrospectivePersonalSummary | null; view: RetrospectiveView; scale: RatingScale }) {
-  if (view === 'personal' && personal) {
-    return (
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <Kpi icon={CheckCircle2} tone="text-emerald-400" label="Finalizados" value={`${personal.finishedCount}/${personal.totalCycles}`} />
-        <Kpi icon={Gamepad2} tone="text-amber-400" label="Começados" value={formatCount(personal.startedCount)} />
-        <Kpi icon={Clock3} tone="text-sky-400" label="Horas estimadas" value={`${formatCount(personal.estimatedHours)} h`} />
-        <Kpi icon={Star} label="Nota média" value={personal.averageRating === null ? '–' : formatRating(personal.averageRating, scale)} />
-      </div>
-    );
-  }
-  return (
-    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-      <Kpi icon={Compass} label="Ciclos" value={formatCount(data.stages.length)} />
-      <Kpi icon={CheckCircle2} tone="text-emerald-400" label="Zeradas" value={formatCount(data.totalFinishes)} />
-      <Kpi icon={MessageCircle} tone="text-sky-400" label="Comentários" value={formatCount(data.totalComments)} />
-      <Kpi icon={Vote} tone="text-amber-400" label="Votos" value={formatCount(data.totalVotes)} />
-    </div>
-  );
 }
 
 function JourneyControls({ index, total, playing, onPrevious, onToggle, onNext, onStop }: { index: number; total: number; playing: boolean; onPrevious: () => void; onToggle: () => void; onNext: () => void; onStop: () => void }) {
@@ -135,18 +119,48 @@ function MessageState({ icon: Icon, title, text, action }: { icon: React.Compone
   );
 }
 
+function ViewTabs({ view, onChange }: { view: RetrospectiveView; onChange: (view: RetrospectiveView) => void }) {
+  const reduced = useRetrospectiveReducedMotion();
+  return (
+    <div role="tablist" aria-label="Modo da retrospectiva" className="app-tabs relative mt-5 grid grid-cols-3 rounded-2xl border border-white/8 bg-black/20 p-1">
+      {viewTabs.map(({ view: tab, label, icon: Icon }) => {
+        const active = view === tab;
+        return (
+          <button key={tab} type="button" role="tab" aria-selected={active} onClick={() => onChange(tab)} className={cn('relative inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-extrabold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-violet-400', active ? 'text-violet-200' : 'text-zinc-500 hover:text-zinc-300')}>
+            {active && <motion.span layoutId="retro-view-tab" aria-hidden="true" className="absolute inset-0 rounded-xl bg-violet-500/15" transition={reduced ? { duration: 0 } : { type: 'spring', stiffness: 480, damping: 38 }} />}
+            <span className="relative inline-flex items-center gap-1.5"><Icon className="size-4" />{label}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function HeaderAction({ icon: Icon, label, onClick }: { icon: React.ComponentType<{ className?: string }>; label: string; onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick} className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-white/8 bg-black/20 px-3 text-xs font-extrabold text-zinc-300 transition hover:border-violet-400/30 hover:text-white">
+      <Icon className="size-4 text-violet-300" />{label}
+    </button>
+  );
+}
+
 export function RetrospectiveExperience({ initialYear }: { initialYear: number }) {
-  const { user, isDemo, dataClient } = useApp();
+  const { user, authLoading, isDemo, dataClient, notify } = useApp();
   const [scale] = useRatingScale();
   const router = useRouter();
   const [params, setParams] = useUrlQuery();
+  const reduced = useRetrospectiveReducedMotion();
   const year = initialYear;
+  const availability = getRetrospectiveAvailability();
+  const userId = user?.id ?? null;
   const query = useStaleQuery<RetrospectiveYearData>(
-    `retrospective:${year}:${user?.id}:${isDemo}`,
-    () => dataClient.retrospective.readYear({ userId: user!.id, year, isDemo }),
-    Boolean(user),
+    `retrospective:${year}:${userId ?? 'public'}:${isDemo}`,
+    () => userId ? dataClient.retrospective.readYear({ userId, year, isDemo }) : readPublicYear(year),
+    availability.active && !authLoading,
     { staleTime: 120_000 },
   );
+  const [onboardingSeen, markOnboardingSeen] = useStoredFlag(ONBOARDING_SEEN_KEY, true);
+  const [helpOpen, setHelpOpen] = useState(false);
   const data = query.data;
   const [selectedMonth, setSelectedMonth] = useState<string | null>(null);
   const [journeyActive, setJourneyActive] = useState(false);
@@ -159,10 +173,10 @@ export function RetrospectiveExperience({ initialYear }: { initialYear: number }
   const personalId = data
     ? memberParam && data.personalByUserId[memberParam]
       ? memberParam
-      : user && data.personalByUserId[user.id] ? user.id : data.members[0]?.id ?? null
+      : userId && data.personalByUserId[userId] ? userId : data.members[0]?.id ?? null
     : null;
   const personal = data && personalId ? data.personalByUserId[personalId] ?? null : null;
-  const compare = data && compareParam && compareParam !== personalId ? data.personalByUserId[compareParam] ?? null : null;
+  const comparison = useMemo(() => (data && view === 'personal' ? resolveComparison(data, personal, compareParam) : { kind: 'none' as const }), [compareParam, data, personal, view]);
   const stages = useMemo(() => data?.stages ?? [], [data]);
   const selectedIndex = stages.findIndex(stage => stage.month === selectedMonth);
   const selectedStage = selectedIndex >= 0 ? stages[selectedIndex] : null;
@@ -222,11 +236,30 @@ export function RetrospectiveExperience({ initialYear }: { initialYear: number }
   }
 
   function selectMember(id: string) {
-    setParams({ membro: id === user?.id ? null : id, comparar: compareParam === id ? null : compareParam });
+    setParams({ membro: id === userId ? null : id, comparar: compareParam === id ? null : compareParam });
   }
 
-  function selectCompare(id: string | null) {
-    setParams({ comparar: id });
+  function openMember(id: string) {
+    stopJourney();
+    setParams({ modo: viewParams.personal, membro: id === userId ? null : id, comparar: compareParam === id ? null : compareParam });
+  }
+
+  function selectCompare(param: string | null) {
+    setParams({ comparar: param });
+  }
+
+  function closeOnboarding() {
+    setHelpOpen(false);
+    markOnboardingSeen();
+  }
+
+  async function copyPublicLink() {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      notify('Link público copiado. Qualquer pessoa com o link pode ver a retrospectiva.');
+    } catch {
+      notify('Não foi possível copiar o link. Copie o endereço da barra do navegador.');
+    }
   }
 
   function changeYear(next: number) {
@@ -234,17 +267,22 @@ export function RetrospectiveExperience({ initialYear }: { initialYear: number }
     router.push(`/retrospectiva/${next}${window.location.search}`);
   }
 
-  if (query.isInitialLoading || (!data && !query.error)) return <LoadingState />;
+  if (!availability.active) {
+    return <MessageState icon={CalendarClock} title={`Retrospectiva ${availability.year} encerrada`} text={`Este especial ficou disponível até ${availability.endsLabel}.`} />;
+  }
+  if (authLoading || query.isInitialLoading || (!data && !query.error)) return <LoadingState />;
   if (!data) {
     return <MessageState icon={TriangleAlert} title="Não foi possível abrir a retrospectiva" text={query.error?.message || 'Tente novamente em instantes.'} action={<button type="button" onClick={() => void query.refresh()} className="mt-4 inline-flex h-11 items-center gap-2 rounded-xl bg-violet-600 px-4 text-sm font-extrabold"><RotateCcw className="size-4" />Tentar de novo</button>} />;
   }
 
   const subtitle = view === 'personal' && personal
     ? personal.isSelf ? 'Sua jornada pelos ciclos do clube' : `A jornada de ${memberName(personal.profile)} pelos ciclos do clube`
-    : view === 'card' ? 'Um cartão do seu ano para guardar ou compartilhar' : 'A jornada do clube, ciclo a ciclo';
+    : view === 'card' ? 'Um cartão do ano para guardar ou compartilhar' : 'A jornada do clube, ciclo a ciclo';
+  const viewTransition = reduced ? { duration: 0 } : { duration: 0.26, ease: EASE_OUT };
 
   return (
     <div className="mx-auto max-w-6xl animate-fade-in space-y-5">
+      <RetrospectiveOnboarding open={helpOpen || !onboardingSeen} onClose={closeOnboarding} />
       <header className="relative overflow-hidden rounded-[28px] border border-white/8 bg-white/[0.025] p-5 sm:p-6">
         <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-violet-500/10 to-transparent" />
         <div className="relative flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
@@ -252,9 +290,14 @@ export function RetrospectiveExperience({ initialYear }: { initialYear: number }
             <span className="flex flex-wrap items-center gap-2 text-[10px] font-black uppercase tracking-[0.2em] text-violet-300">
               Retrospectiva
               {data.isPartialYear && <span className="rounded-full border border-violet-400/25 px-2 py-0.5 text-[9px] tracking-wider text-violet-200">Ano em andamento</span>}
+              <span className="rounded-full border border-amber-300/30 bg-amber-300/10 px-2 py-0.5 text-[9px] tracking-wider text-amber-200">Disponível até 31 jan 2027</span>
             </span>
             <h1 className="mt-1 text-2xl font-black tracking-tight sm:text-3xl">Mapa-Múndi {data.year}</h1>
             <p className="mt-1 text-sm text-zinc-400">{subtitle}</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <HeaderAction icon={HelpCircle} label="Como funciona" onClick={() => setHelpOpen(true)} />
+              <HeaderAction icon={Link2} label="Copiar link público" onClick={() => void copyPublicLink()} />
+            </div>
           </div>
           {data.availableYears.length > 1 && (
             <div role="radiogroup" aria-label="Ano" className="flex flex-wrap gap-1.5">
@@ -264,35 +307,35 @@ export function RetrospectiveExperience({ initialYear }: { initialYear: number }
             </div>
           )}
         </div>
-        <div role="tablist" aria-label="Modo da retrospectiva" className="app-tabs relative mt-5 grid grid-cols-3 rounded-2xl border border-white/8 bg-black/20 p-1">
-          {viewTabs.map(({ view: tab, label, icon: Icon }) => (
-            <button key={tab} type="button" role="tab" aria-selected={view === tab} onClick={() => changeView(tab)} className={cn('inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-extrabold outline-none transition focus-visible:ring-2 focus-visible:ring-violet-400', view === tab ? 'bg-violet-500/15 text-violet-200' : 'text-zinc-500 hover:text-zinc-300')}><Icon className="size-4" />{label}</button>
-          ))}
-        </div>
+        <ViewTabs view={view} onChange={changeView} />
       </header>
 
       {!stages.length ? (
         <MessageState icon={Compass} title={`Nenhum ciclo em ${data.year}`} text="Quando o clube fechar o primeiro jogo do ano, a jornada aparece aqui." />
       ) : (
         <>
-          <KpiStrip data={data} personal={personal} view={view} scale={scale} />
+          <KpiStrip data={data} personal={personal} view={view} scale={scale} onSelectStage={selectStage} />
+          <AnimatePresence mode="wait" initial={false}>
           {view === 'card' ? (
-            <RetrospectivePassport data={data} personal={personal} scale={scale} onSelectMember={selectMember} />
+            <motion.div key="card" initial={reduced ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={reduced ? undefined : { opacity: 0, y: -6 }} transition={viewTransition}>
+              <RetrospectivePassport data={data} personal={personal} scale={scale} onSelectMember={selectMember} />
+            </motion.div>
           ) : (
-            <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_24rem] xl:items-start">
+            <motion.div key="map" initial={reduced ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={reduced ? undefined : { opacity: 0, y: -6 }} transition={viewTransition} className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_24rem] xl:items-start">
               <section className="min-w-0 rounded-3xl border border-white/8 bg-white/[0.025] p-4 sm:p-6">
                 <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
                   <h2 className="text-sm font-black text-zinc-200">{stages.length} {stages.length === 1 ? 'ciclo' : 'ciclos'} no mapa</h2>
                   {!journeyActive && <button type="button" onClick={startJourney} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-violet-400/25 bg-violet-500/10 px-3.5 text-xs font-extrabold text-violet-200 transition hover:bg-violet-500/20"><Footprints className="size-4" />Percorrer ciclos</button>}
                 </div>
                 {journeyActive && <div className="mb-5"><JourneyControls index={Math.max(0, selectedIndex)} total={stages.length} playing={journeyPlaying} onPrevious={() => stepJourney(-1)} onToggle={() => setJourneyPlaying(playing => !playing)} onNext={() => stepJourney(1)} onStop={stopJourney} /></div>}
-                <RetrospectiveMap stages={stages} scope={scope} personal={personal} compare={view === 'personal' ? compare : null} selectedMonth={selectedStage?.month ?? null} scale={scale} onSelect={pickFromMap} />
+                <RetrospectiveMap stages={stages} scope={scope} personal={personal} comparison={comparison} selectedMonth={selectedStage?.month ?? null} scale={scale} onSelect={pickFromMap} />
               </section>
               <div ref={panelRef} className="min-w-0 scroll-mt-4 xl:sticky xl:top-6 xl:max-h-[calc(100dvh-3rem)] xl:overflow-y-auto xl:pr-1">
-                <RetrospectiveDetailPanel data={data} stage={selectedStage} scope={scope} personal={personal} compare={view === 'personal' ? compare : null} scale={scale} onSelectStage={selectFromPanel} onSelectMember={selectMember} onSelectCompare={selectCompare} />
+                <RetrospectiveDetailPanel data={data} stage={selectedStage} scope={scope} personal={personal} comparison={comparison} scale={scale} signedIn={Boolean(user)} onSelectStage={selectFromPanel} onSelectMember={selectMember} onOpenMember={openMember} onSelectCompare={selectCompare} />
               </div>
-            </div>
+            </motion.div>
           )}
+          </AnimatePresence>
         </>
       )}
     </div>

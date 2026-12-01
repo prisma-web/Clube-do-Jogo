@@ -86,7 +86,7 @@ body,
 :root[data-theme] [class*='bg-black/'] { background-color: var(--surface-deep) !important; }
 :root[data-theme] .notes-image .notes-image-overlay { background-color: transparent !important; }
 :root[data-theme] .notes-image:hover .notes-image-overlay { background-color: rgb(0 0 0 / 10%) !important; }
-:root[data-theme] button.bg-violet-600 { color: var(--primary-on); }
+:root[data-theme] :is(button, a).bg-violet-600 { color: var(--primary-on); }
 :root[data-theme] [class*='#0c0c0f'],
 :root[data-theme] [class*='#101013'],
 :root[data-theme] [class*='#101014'] { background-color: var(--surface) !important; }
@@ -3851,3 +3851,13 @@ iframe {
   background-color: rgb(12 11 16 / 95%) !important;
   color: #faf2d8 !important;
 }
+
+.club-badge-medal {
+  border: 1px solid color-mix(in srgb, var(--badge-tone) 70%, transparent);
+  background: color-mix(in srgb, var(--badge-tone) 28%, var(--surface));
+  box-shadow: 0 0 0 2px var(--surface);
+}
+.club-badge-card,
+:root[data-theme] li.club-badge-card[data-badge-kind] { border-left: 3px solid color-mix(in srgb, var(--badge-tone) 60%, transparent) !important; }
+:root[data-theme='nier'] .club-badge-medal { border-radius: 0 !important; border-color: #4b413d; box-shadow: 2px 2px 0 rgb(75 65 61 / 25%); }
+:root[data-theme='nier'] .club-badge-cover { border-radius: 0 !important; filter: sepia(.25); }

@@ -3,7 +3,7 @@ import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { gameCoverUrl, ratingForScale, type Game } from '@clube-do-jogo/domain';
 import { useRatingScale } from '@/hooks/use-rating-scale';
-import { formatRatingValue } from '@/components/RatingValue';
+import { formatRatingValue } from '@/lib/format';
 import { decorAccentPanel, radii, spacing, themedStyles, useThemeColors } from '@/theme';
 
 export function FavoriteGameCard({ game, onPress }: { game: Game; onPress?: () => void }) {

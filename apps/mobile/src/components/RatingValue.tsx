@@ -3,13 +3,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { ratingForScale } from '@clube-do-jogo/domain';
 import { spacing, themedStyles, useThemeColors } from '@/theme';
 import { useRatingScale } from '@/hooks/use-rating-scale';
-
-export function formatRatingValue(value: number): string {
-  return value.toLocaleString('pt-BR', {
-    minimumFractionDigits: Number.isInteger(value) ? 0 : 1,
-    maximumFractionDigits: 2,
-  });
-}
+import { formatRatingValue } from '@/lib/format';
 
 export function RatingValue({ value, size = 13 }: { value: number; size?: number }) {
   const [scale] = useRatingScale();

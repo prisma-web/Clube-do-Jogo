@@ -1,16 +1,18 @@
 import { Share, Text, View, Pressable } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import type { Game } from '@clube-do-jogo/domain';
+import { getRetrospectiveAvailability, type Game } from '@clube-do-jogo/domain';
 import { Screen } from '@/components/Screen';
 import { AppHeader } from '@/components/AppHeader';
 import { Avatar } from '@/components/Avatar';
 import { EmptyState, ErrorState, LoadingState } from '@/components/StateViews';
 import { ProfileTabs } from '@/features/profile/ProfileTabs';
+import { BadgeShelf } from '@/features/badges/ClubBadges';
 import { useApp } from '@/state/app-provider';
+import { useClubBadges } from '@/state/badge-queries';
 import { useProfile } from '@/state/profile-queries';
 import { getCanonicalProfileUrl } from '@/features/media/canonical-url';
-import { currentRetrospectiveYear, retrospectiveViewParams } from '@/features/retrospective';
+import { RETROSPECTIVE_SEASON_HINT, retrospectiveViewParams } from '@/features/retrospective';
 import { formatShortDate } from '@/lib/format';
 import { themedStyles, useThemeColors, radii, spacing, typography } from '@/theme';
 
@@ -18,11 +20,13 @@ export default function MemberProfileScreen() {
   const colors = useThemeColors();
   const styles = useStyles();
   const router = useRouter();
+  const retrospective = getRetrospectiveAvailability();
   const { id } = useLocalSearchParams<{ id: string }>();
   const profileId = String(id);
   const { userId } = useApp();
   const isSelf = profileId === userId;
   const profileQuery = useProfile(profileId);
+  const badgesQuery = useClubBadges();
 
   if (profileQuery.isLoading) {
     return (
@@ -65,7 +69,7 @@ export default function MemberProfileScreen() {
   }
 
   return (
-    <Screen edges={[]} onRefresh={() => profileQuery.refetch()} refreshing={profileQuery.isRefetching}>
+    <Screen edges={[]} onRefresh={() => Promise.all([profileQuery.refetch(), badgesQuery.refetch()])} refreshing={profileQuery.isRefetching || badgesQuery.isRefetching}>
       <AppHeader
         title="Perfil"
         right={
@@ -97,19 +101,26 @@ export default function MemberProfileScreen() {
         ) : null}
       </View>
 
-      <Pressable
-        onPress={() => router.push({
-          pathname: '/(app)/retrospectiva/[year]',
-          params: { year: String(currentRetrospectiveYear()), modo: retrospectiveViewParams.personal, membro: profileId },
-        })}
-        accessibilityRole="button"
-        accessibilityLabel={`Abrir a retrospectiva de ${profile.name ?? 'Membro'}`}
-        style={styles.menuRow}
-      >
-        <Ionicons name="map-outline" size={18} color={colors.violet300} />
-        <Text style={styles.menuLabel}>{isSelf ? 'Sua retrospectiva' : 'Retrospectiva do ano'}</Text>
-        <Ionicons name="chevron-forward" size={16} color={colors.zinc600} />
-      </Pressable>
+      <BadgeShelf userId={profileId} own={isSelf} />
+
+      {retrospective.active ? (
+        <Pressable
+          onPress={() => router.push({
+            pathname: '/(app)/retrospectiva/[year]',
+            params: { year: String(retrospective.year), modo: retrospectiveViewParams.personal, membro: profileId },
+          })}
+          accessibilityRole="button"
+          accessibilityLabel={`Abrir a retrospectiva ${retrospective.year} de ${profile.name ?? 'Membro'}. ${RETROSPECTIVE_SEASON_HINT}`}
+          style={styles.menuRow}
+        >
+          <Ionicons name="map-outline" size={18} color={colors.violet300} />
+          <View style={styles.menuText}>
+            <Text style={styles.menuLabel}>{isSelf ? `Sua retrospectiva ${retrospective.year}` : `Retrospectiva ${retrospective.year}`}</Text>
+            <Text style={styles.menuHint}>{RETROSPECTIVE_SEASON_HINT}</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={16} color={colors.zinc600} />
+        </Pressable>
+      ) : null}
 
       <ProfileTabs
         favorites={favorites}
@@ -148,7 +159,9 @@ const useStyles = themedStyles(colors => ({
     paddingHorizontal: spacing.md,
     marginBottom: spacing.lg,
   },
-  menuLabel: { flex: 1, ...typography.small, color: colors.zinc300 },
+  menuText: { flex: 1, gap: 2, paddingVertical: spacing.sm },
+  menuLabel: { ...typography.small, color: colors.zinc300 },
+  menuHint: { ...typography.tiny, color: colors.amber300 },
   selfBadge: { marginTop: spacing.xs, borderRadius: radii.full, borderWidth: 1, borderColor: 'rgba(139,92,246,0.3)', backgroundColor: 'rgba(139,92,246,0.12)', paddingHorizontal: spacing.sm, paddingVertical: 4 },
   selfBadgeLabel: { fontSize: 10, fontWeight: '800', color: colors.violet300, textTransform: 'uppercase' },
 }));

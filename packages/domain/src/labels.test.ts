@@ -2,6 +2,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   appRoleLabels,
+  clubBadgeDescription,
+  clubBadgeKindLabels,
+  clubBadgesEmptyLabel,
+  clubBadgeTitle,
   discoverSourceLabels,
   gameDescriptionFallback,
   gotyCategorySectionLabels,
@@ -9,8 +13,12 @@ import {
   libraryQuickFilterLabels,
   librarySortModeLabels,
   missingVoteReasonLabel,
+  monthClosingLabels,
+  monthClosingMilestoneEmoji,
   progressStatusLabels,
   ratingCriterionLabels,
+  RETROSPECTIVE_AFFINITY_EXPLANATION,
+  retrospectiveAffinityRoleLabels,
   retrospectiveHighlightLabels,
   retrospectiveScopeLabels,
   spoilerLabels,
@@ -21,6 +29,7 @@ import {
   voteReasonLabel,
   voteReasonLabels,
 } from './labels';
+import type { ClubBadge } from './badges';
 import type { VoteReason } from './types';
 
 test('pins the visible names of domain concepts', () => {
@@ -66,12 +75,35 @@ test('pins the visible names of domain concepts', () => {
   });
   assert.deepEqual(retrospectiveScopeLabels, { club: 'Clube', personal: 'Pessoal' });
   assert.deepEqual(retrospectiveHighlightLabels, {
-    top_rated: 'Maior nota',
-    most_divisive: 'Mais dividido',
-    most_discussed: 'Fogueira mais acesa',
-    most_completed: 'Mais zerado',
-    longest_wall: 'Muro do ano',
-    game_changed: 'Desvio de rota',
+    top_rated: 'Maior nota média',
+    most_divisive: 'Notas mais divididas',
+    most_discussed: 'Mais comentado',
+    most_completed: 'Mais finalizado',
+    longest_wall: 'Mais abandonado no meio',
+    game_changed: 'Jogo trocado no meio',
+  });
+  assert.deepEqual(retrospectiveAffinityRoleLabels, { closest: 'Notas mais parecidas', furthest: 'Notas mais diferentes' });
+  assert.equal(
+    RETROSPECTIVE_AFFINITY_EXPLANATION,
+    'Mede o quanto as notas de vocês batem nos jogos que ambos avaliaram: 100% significa notas idênticas e cada 1 ponto de diferença média reduz 10%.',
+  );
+});
+
+test('pins the wording of the month closing', () => {
+  assert.deepEqual(monthClosingMilestoneEmoji, { first_finish: '🏁', discussion_peak: '💬', closed: '🔒' });
+  assert.deepEqual(monthClosingLabels, {
+    author: 'Clube do Jogo',
+    shelf: 'Estante do clube',
+    shelfEmpty: 'A estante enche a cada mês fechado.',
+    story: 'Como foi o mês',
+    clubRating: 'nota do clube',
+    finished: 'terminaram',
+    duration: 'duração estimada',
+    highlight: 'comentário do mês',
+    playingLegend: 'jogando ao mesmo tempo',
+    commentsLegend: 'comentários por dia',
+    openShelf: 'Ver na estante',
+    noRatings: 'sem notas',
   });
 });
 
@@ -100,4 +132,23 @@ test('pins the spoiler wording with and without a hint', () => {
   assert.equal(spoilerTagLabel(null), '⚠️ spoiler');
   assert.equal(spoilerNotificationLabel('final do jogo'), 'Comentário com spoiler · final do jogo');
   assert.equal(spoilerNotificationLabel(null), 'Comentário com spoiler');
+});
+
+test('pins how badges are named and explained', () => {
+  assert.deepEqual(clubBadgeKindLabels, {
+    finish_streak: { emoji: '🔥', name: 'Meses seguidos' },
+    first_finisher: { emoji: '🏁', name: 'Terminou primeiro' },
+    comment_of_month: { emoji: '💬', name: 'Comentário do mês' },
+  });
+  const game = { id: 'hades', title: 'Hades', image_url: null };
+  const streak: ClubBadge = { id: 's', kind: 'finish_streak', userId: 'u', month: '2026-09', game, months: 3, firstMonth: '2026-07' };
+  const first: ClubBadge = { id: 'f', kind: 'first_finisher', userId: 'u', month: '2026-09', game };
+  const comment: ClubBadge = { id: 'c', kind: 'comment_of_month', userId: 'u', month: '2026-09', game, reactors: 4 };
+  assert.deepEqual([streak, first, comment].map(clubBadgeTitle), ['3 meses seguidos', 'Terminou primeiro', 'Comentário do mês']);
+  assert.deepEqual([streak, first, comment].map(clubBadgeDescription), [
+    'Terminou o jogo do mês de julho de 2026 a setembro de 2026.',
+    'Primeira pessoa do clube a terminar Hades em setembro de 2026.',
+    'Comentário que recebeu reações de mais gente em setembro de 2026: 4 pessoas.',
+  ]);
+  assert.equal(clubBadgesEmptyLabel, 'Nenhum selo ainda. Termine o jogo do mês, de preferência antes de todo mundo.');
 });

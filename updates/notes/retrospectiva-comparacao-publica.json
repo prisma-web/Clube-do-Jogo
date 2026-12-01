@@ -1,0 +1,17 @@
+{
+  "eyebrow": "RETROSPECTIVA",
+  "title": "Compare sua jornada com o clube e compartilhe com quem quiser",
+  "body": "A Retrospectiva 2026 ganhou link público sem precisar de login, comparação direta com a média do grupo ou com qualquer membro e telas clicáveis para ver exatamente quais jogos e notas formam cada número. Ela fica no ar até 31 de janeiro de 2027.",
+  "highlights": [
+    "Toque nos números ou na afinidade para ver os jogos avaliados em comum e a diferença de notas.",
+    "Compare sua jornada com a média do clube ou com uma pessoa específica direto no mapa.",
+    "Novas transições no site e no app, além da correção do scroll na ficha do ciclo no iOS."
+  ],
+  "image": {
+    "file": "retrospectiva-comparacao-publica.webp",
+    "alt": "Mapa-Múndi da Retrospectiva 2026 no modo pessoal comparando as notas do membro com a média do clube.",
+    "width": 860,
+    "height": 557,
+    "position": "top"
+  }
+}

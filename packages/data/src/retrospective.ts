@@ -26,7 +26,7 @@ export interface RetrospectiveYearsQuery {
 }
 
 export interface RetrospectiveYearQuery {
-  userId: string;
+  userId: string | null;
   year: number;
   isDemo: boolean;
 }
@@ -38,8 +38,16 @@ function rowsOf<T>(response: Rows<T>): T[] {
   return response.data ?? [];
 }
 
+function noRows<T>(): PromiseLike<Rows<T>> {
+  return Promise.resolve({ data: [], error: null });
+}
+
 function whenIds<T>(ids: readonly string[], query: () => PromiseLike<Rows<T>>): PromiseLike<Rows<T>> {
-  return ids.length ? query() : Promise.resolve({ data: [], error: null });
+  return ids.length ? query() : noRows();
+}
+
+function whenViewer<T>(userId: string | null, query: (viewerId: string) => PromiseLike<Rows<T>>): PromiseLike<Rows<T>> {
+  return userId === null ? noRows() : query(userId);
 }
 
 function yearsFromMonths(rows: ReadonlyArray<{ month: string }>): number[] {
@@ -106,7 +114,7 @@ export class RetrospectiveDataClient {
     ));
   }
 
-  private demoInput(year: number, userId: string): RetrospectiveDatasetInput {
+  private demoInput(year: number, userId: string | null): RetrospectiveDatasetInput {
     const input = createDemoRetrospectiveInput(year, userId);
     const demo = this.demo;
     if (!demo) return input;
@@ -119,7 +127,7 @@ export class RetrospectiveDataClient {
     };
   }
 
-  private async liveInput(year: number, userId: string): Promise<RetrospectiveDatasetInput> {
+  private async liveInput(year: number, userId: string | null): Promise<RetrospectiveDatasetInput> {
     const client = this.client('carregar retrospectiva');
     const first = `${year}-01`;
     const last = `${year}-12`;
@@ -159,8 +167,12 @@ export class RetrospectiveDataClient {
       client.from('club_rewards').select('id, club_month, code, name, description, theme_id').gte('club_month', first).lte('club_month', last),
       client.from('goty_personal_categories').select('id, name, display_order').eq('edition_year', year),
       client.from('goty_personal_picks').select('user_id, category_id, game_title, game_image_url').eq('edition_year', year),
-      client.from('cycle_note_snapshots').select('note_id, cycle_month, game_id, user_id').eq('user_id', userId).gte('cycle_month', first).lte('cycle_month', last),
-      client.from('user_reward_grants').select('reward_id, granted_at, user_id').eq('user_id', userId),
+      whenViewer(userId, viewerId => client.from('cycle_note_snapshots')
+        .select('note_id, cycle_month, game_id, user_id')
+        .eq('user_id', viewerId)
+        .gte('cycle_month', first)
+        .lte('cycle_month', last)),
+      whenViewer(userId, viewerId => client.from('user_reward_grants').select('reward_id, granted_at, user_id').eq('user_id', viewerId)),
     ]);
 
     const cycles: RetrospectiveCycleRow[] = rowsOf(cyclesRes).map(row => ({
@@ -189,7 +201,7 @@ export class RetrospectiveDataClient {
       whenIds(gameIds, () => client.from('games').select('*').in('id', gameIds)),
       whenIds(liveGameIds, () => client.from('game_progress').select('game_id, user_id, status, rating, rating_details').in('game_id', liveGameIds)),
       whenIds(cycleGameIds, () => client.from('favorite_games').select('user_id, game_id').in('game_id', cycleGameIds)),
-      whenIds(liveGameIds, () => client.from('game_notes').select('id, game_id, user_id').eq('user_id', userId).in('game_id', liveGameIds)),
+      whenViewer(userId, viewerId => whenIds(liveGameIds, () => client.from('game_notes').select('id, game_id, user_id').eq('user_id', viewerId).in('game_id', liveGameIds))),
     ]);
 
     const gotyCategories = rowsOf(gotyCategoriesRes);

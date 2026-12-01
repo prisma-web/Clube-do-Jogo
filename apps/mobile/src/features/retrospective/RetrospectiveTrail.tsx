@@ -13,6 +13,8 @@ import {
 import { Avatar } from '@/components/Avatar';
 import { radii, spacing, themedStyles, typography, useThemeColors, type ThemeColors } from '@/theme';
 import { formatScore, stageMonthTag, trailNodes, trailSegment, type TrailNodeLayout } from './retrospective-format';
+import { AnimatedPressable, PulseHalo, useStaggeredEntrance } from './retrospective-motion';
+import type { RetrospectiveResolvedComparison } from './RetrospectiveOverview';
 
 const ROW_HEIGHT = 136;
 const MEDALLION = 78;
@@ -30,7 +32,7 @@ function statusColor(status: ProgressStatus, colors: ThemeColors): string {
 export function RetrospectiveTrail({ stages, member, compare, scale, endLabel, onOpenStage }: {
   stages: readonly RetrospectiveStage[];
   member: RetrospectivePersonalSummary | null;
-  compare: RetrospectivePersonalSummary | null;
+  compare: RetrospectiveResolvedComparison;
   scale: RatingScale;
   endLabel: string;
   onOpenStage: (index: number) => void;
@@ -67,6 +69,7 @@ export function RetrospectiveTrail({ stages, member, compare, scale, endLabel, o
           {stages.map((stage, index) => (
             <TrailStop
               key={stage.month}
+              index={index}
               stage={stage}
               point={nodes[index]}
               width={width}
@@ -95,19 +98,22 @@ function TrailPill({ point, icon, label }: { point: TrailNodeLayout; icon: keyof
   );
 }
 
-function TrailStop({ stage, point, width, member, compare, scale, onPress }: {
+function TrailStop({ index, stage, point, width, member, compare, scale, onPress }: {
+  index: number;
   stage: RetrospectiveStage;
   point: TrailNodeLayout;
   width: number;
   member: RetrospectivePersonalSummary | null;
-  compare: RetrospectivePersonalSummary | null;
+  compare: RetrospectiveResolvedComparison;
   scale: RatingScale;
   onPress: () => void;
 }) {
   const colors = useThemeColors();
   const styles = useStyles();
   const mine = member?.stages.find(item => item.month === stage.month) ?? null;
-  const theirs = compare?.stages.find(item => item.month === stage.month) ?? null;
+  const compareSummary = compare.kind === 'member' ? compare.compare : null;
+  const theirs = compareSummary?.stages.find(item => item.month === stage.month) ?? null;
+  const entering = useStaggeredEntrance(index);
   const score = member ? mine?.rating ?? null : stage.averageRating;
   const ringColor = mine
     ? statusColor(mine.status, colors)
@@ -116,10 +122,19 @@ function TrailStop({ stage, point, width, member, compare, scale, onPress }: {
   const labelLeft = labelOnRight ? point.x + MEDALLION / 2 + LABEL_GAP : 0;
   const labelWidth = labelOnRight ? width - labelLeft : point.x - MEDALLION / 2 - LABEL_GAP;
   const meta = mine ? progressStatusLabels[mine.status] : `${stage.finishersCount}/${stage.memberCount} zeraram`;
-  const accessibility = `${stage.label}: ${stage.game.title}. ${meta}${score !== null ? `. Nota ${formatScore(score, scale)}` : ''}`;
+  const compareText = compare.kind === 'club' && stage.averageRating !== null
+    ? `. Média do clube ${formatScore(stage.averageRating, scale)}`
+    : compareSummary && theirs ? `. ${compareSummary.profile.name ?? 'Membro'}: ${theirs.rating !== null ? formatScore(theirs.rating, scale) : 'sem nota'}` : '';
+  const accessibility = `${stage.label}: ${stage.game.title}. ${meta}${score !== null ? `. Nota ${formatScore(score, scale)}` : ''}${compareText}`;
   return (
     <>
-      <Pressable
+      {stage.status === 'active' ? (
+        <View pointerEvents="none" style={[styles.haloAnchor, { left: point.x - MEDALLION / 2, top: point.y - MEDALLION / 2 }]}>
+          <PulseHalo size={MEDALLION} color={colors.emerald300} />
+        </View>
+      ) : null}
+      <AnimatedPressable
+        entering={entering}
         onPress={onPress}
         accessibilityRole="button"
         accessibilityLabel={accessibility}
@@ -140,13 +155,19 @@ function TrailStop({ stage, point, width, member, compare, scale, onPress }: {
             <Ionicons name="trophy" size={11} color={colors.amber950} />
           </View>
         ) : null}
-        {compare && theirs ? (
+        {compareSummary && theirs ? (
           <View style={styles.comparePip}>
-            <Avatar uri={compare.profile.avatar_url} crop={compare.profile.avatar_crop} name={compare.profile.name} size={18} />
+            <Avatar uri={compareSummary.profile.avatar_url} crop={compareSummary.profile.avatar_crop} name={compareSummary.profile.name} size={18} />
             <Text style={styles.compareLabel}>{theirs.rating !== null ? formatScore(theirs.rating, scale) : '–'}</Text>
           </View>
         ) : null}
-      </Pressable>
+        {compare.kind === 'club' && stage.averageRating !== null ? (
+          <View style={styles.comparePip}>
+            <Ionicons name="earth-outline" size={12} color={colors.sky400} />
+            <Text style={styles.compareLabel}>Clube {formatScore(stage.averageRating, scale)}</Text>
+          </View>
+        ) : null}
+      </AnimatedPressable>
       <Pressable
         onPress={onPress}
         accessible={false}
@@ -171,6 +192,7 @@ const useStyles = themedStyles(colors => ({
   pillAnchor: { position: 'absolute', width: PILL_WIDTH, alignItems: 'center' },
   pill: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 28, borderRadius: radii.full, borderWidth: 1, borderColor: colors.violet600, backgroundColor: colors.surface, paddingHorizontal: spacing.md },
   pillLabel: { ...typography.small, color: colors.violet300, fontWeight: '800' },
+  haloAnchor: { position: 'absolute', width: MEDALLION, height: MEDALLION },
   medallion: { position: 'absolute', width: MEDALLION, height: MEDALLION, borderRadius: radii.full, borderWidth: 3, backgroundColor: colors.zinc900 },
   dimmed: { opacity: 0.6 },
   cover: { width: '100%', height: '100%', borderRadius: radii.full },

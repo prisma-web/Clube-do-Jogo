@@ -1,15 +1,24 @@
+import { motion } from 'motion/react';
+import { ChevronRight } from 'lucide-react';
 import {
-  computeRetrospectivePairAffinity,
+  computeRetrospectiveClubComparison,
+  computeRetrospectiveMemberComparison,
+  formatMonth,
+  gameCoverUrl,
+  parseRetrospectiveCompareParam,
   ratingForScale,
   type Profile,
   type ProgressStatus,
   type RatingScale,
-  type RetrospectiveAffinity,
+  type RetrospectiveClubComparison,
+  type RetrospectiveMemberComparison,
   type RetrospectivePersonalSummary,
   type RetrospectiveStage,
+  type RetrospectiveYearData,
 } from '@clube-do-jogo/domain';
 import { Avatar } from '@/components/ui/avatar';
 import { cn } from '@/lib/utils';
+import { revealTransition, useRetrospectiveReducedMotion } from './retrospective-motion';
 
 export type RetrospectiveView = 'club' | 'personal' | 'card';
 
@@ -19,8 +28,43 @@ export function formatRating(value: number, scale: RatingScale): string {
   return ratingForScale(value, scale).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 }
 
+export function formatSignedRating(delta: number, scale: RatingScale): string {
+  const sign = delta > 0 ? '+' : delta < 0 ? '−' : '';
+  return `${sign}${formatRating(Math.abs(delta), scale)}`;
+}
+
 export function formatCount(value: number): string {
   return value.toLocaleString('pt-BR');
+}
+
+export function formatDecimal(value: number): string {
+  return value.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
+}
+
+export function shortMonthLabel(month: string): string {
+  return formatMonth(month, { includeYear: false });
+}
+
+export const CLUB_COMPARE_PARAM = 'clube';
+
+export type ResolvedComparison =
+  | { kind: 'none' }
+  | { kind: 'club'; club: RetrospectiveClubComparison }
+  | { kind: 'member'; member: RetrospectivePersonalSummary; result: RetrospectiveMemberComparison };
+
+const NO_COMPARISON: ResolvedComparison = { kind: 'none' };
+
+export function resolveComparison(data: RetrospectiveYearData, personal: RetrospectivePersonalSummary | null, param: string | null): ResolvedComparison {
+  if (!personal) return NO_COMPARISON;
+  const target = parseRetrospectiveCompareParam(param, personal.profile.id);
+  if (target.kind === 'club') return { kind: 'club', club: computeRetrospectiveClubComparison(data, personal) };
+  const member = target.kind === 'member' ? data.personalByUserId[target.memberId] : undefined;
+  if (member) return { kind: 'member', member, result: computeRetrospectiveMemberComparison(personal, member) };
+  return NO_COMPARISON;
+}
+
+export function comparisonMember(comparison: ResolvedComparison): RetrospectivePersonalSummary | null {
+  return comparison.kind === 'member' ? comparison.member : null;
 }
 
 export function originLabel(stage: RetrospectiveStage): string {
@@ -31,10 +75,6 @@ export function stageTone(status: ProgressStatus): StageTone {
   if (status === 'finished') return 'finished';
   if (status === 'started') return 'started';
   return 'skipped';
-}
-
-export function pairAffinity(left: RetrospectivePersonalSummary, right: RetrospectivePersonalSummary): RetrospectiveAffinity | null {
-  return computeRetrospectivePairAffinity(left, right);
 }
 
 export function CoverImage({ src, alt, className }: { src: string; alt: string; className?: string }) {
@@ -92,5 +132,29 @@ export function MemberPicker({ members, selectedId, onSelect, label }: { members
         );
       })}
     </div>
+  );
+}
+
+export function AnimatedBar({ percent, className, index = 0 }: { percent: number; className: string; index?: number }) {
+  const reduced = useRetrospectiveReducedMotion();
+  const width = `${Math.max(0, Math.min(100, percent))}%`;
+  return (
+    <span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-zinc-800">
+      <motion.span className={cn('block h-full rounded-full', className)} initial={reduced ? false : { width: 0 }} animate={{ width }} transition={revealTransition(reduced, index, 0.05)} />
+    </span>
+  );
+}
+
+export function GameRowButton({ month, title, coverUrl, onClick, children }: { month: string; title: string; coverUrl: string | null; onClick: () => void; children?: React.ReactNode }) {
+  return (
+    <button type="button" onClick={onClick} className="group flex w-full min-w-0 items-center gap-3 rounded-2xl border border-white/6 bg-black/20 p-2 text-left outline-none transition hover:border-violet-400/30 focus-visible:ring-2 focus-visible:ring-violet-400">
+      <span className="block h-12 w-9 shrink-0 overflow-hidden rounded-md bg-zinc-900"><CoverImage src={gameCoverUrl(coverUrl)} alt="" /></span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-[10px] font-black uppercase tracking-wider text-zinc-500">{shortMonthLabel(month)}</span>
+        <span className="block truncate text-sm font-extrabold text-zinc-100">{title}</span>
+      </span>
+      {children}
+      <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-zinc-600 transition group-hover:translate-x-0.5 group-hover:text-violet-300" />
+    </button>
   );
 }

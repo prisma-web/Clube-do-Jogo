@@ -3,7 +3,14 @@ import test from 'node:test';
 import { demoGames } from './demo';
 import {
   buildRetrospectiveYear,
+  computeRetrospectiveClubComparison,
   computeRetrospectiveMapPoints,
+  computeRetrospectiveMemberComparison,
+  computeRetrospectivePairAffinity,
+  getRetrospectiveAvailability,
+  parseRetrospectiveCompareParam,
+  RETROSPECTIVE_FEATURE_END_ISO,
+  RETROSPECTIVE_ONBOARDING_STEPS,
   retrospectiveVoteEra,
   type RetrospectiveDatasetInput,
   type RetrospectiveProgressRow,
@@ -324,9 +331,37 @@ test('stage aggregates ratings, comments and reactions', () => {
 test('affinity finds a taste twin and a different taste nemesis', () => {
   const me = demo.personalByUserId['demo-user'];
   assert.equal(me.tasteTwin?.profile.id, 'luiza');
-  assert.deepEqual({ ...me.tasteTwin, profile: undefined }, { profile: undefined, affinityPercent: 95, commonGames: 2, meanDelta: 0.5 });
+  assert.deepEqual({ ...me.tasteTwin, profile: undefined, sharedGames: undefined }, { profile: undefined, sharedGames: undefined, affinityPercent: 95, commonGames: 2, meanDelta: 0.5 });
   assert.equal(me.tasteNemesis?.profile.id, 'leo');
-  assert.deepEqual({ ...me.tasteNemesis, profile: undefined }, { profile: undefined, affinityPercent: 73, commonGames: 3, meanDelta: 2.67 });
+  assert.deepEqual({ ...me.tasteNemesis, profile: undefined, sharedGames: undefined }, { profile: undefined, sharedGames: undefined, affinityPercent: 73, commonGames: 3, meanDelta: 2.67 });
+});
+
+test('affinity lists every shared rated game with both ratings, in month order', () => {
+  const me = demo.personalByUserId['demo-user'];
+  assert.deepEqual(me.tasteNemesis?.sharedGames.map(game => [game.month, game.gameId, game.gameTitle, game.leftRating, game.rightRating, game.delta, game.absDelta]), [
+    ['2026-08', 'outer-wilds', 'Outer Wilds', 10, 7, 3, 3],
+    ['2026-09', 'hades', 'Hades', 8, 4, 4, 4],
+    ['2026-11', 'balatro', 'Balatro', 9, 8, 1, 1],
+  ]);
+  assert.equal(me.tasteNemesis?.sharedGames[0].coverUrl, demoGames.find(item => item.id === 'outer-wilds')?.image_url);
+  assert.deepEqual(me.tasteTwin?.sharedGames.map(game => [game.gameId, game.delta]), [['outer-wilds', 0], ['hades', -1]]);
+});
+
+test('every qualified peer is ranked and matches the pairwise affinity exactly', () => {
+  const me = demo.personalByUserId['demo-user'];
+  assert.deepEqual(me.affinities.map(affinity => [affinity.profile.id, affinity.affinityPercent]), [['luiza', 95], ['bia', 90], ['caio', 85], ['leo', 73]]);
+  assert.equal(me.tasteTwin, me.affinities[0]);
+  assert.equal(me.tasteNemesis, me.affinities[me.affinities.length - 1]);
+  for (const affinity of me.affinities) {
+    assert.deepEqual(computeRetrospectivePairAffinity(me, demo.personalByUserId[affinity.profile.id]), affinity);
+  }
+});
+
+test('pairwise affinity orders shared games by month whatever the stage order', () => {
+  const me = demo.personalByUserId['demo-user'];
+  const leo = demo.personalByUserId.leo;
+  const shuffled = computeRetrospectivePairAffinity({ stages: [...me.stages].reverse() }, leo);
+  assert.deepEqual(shuffled?.sharedGames.map(game => game.month), ['2026-08', '2026-09', '2026-11']);
 });
 
 test('affinity needs two rated games in common and two candidates for a nemesis', () => {
@@ -345,7 +380,9 @@ test('affinity needs two rated games in common and two candidates for a nemesis'
   assert.equal(year.personalByUserId.me.tasteTwin?.profile.id, 'ana');
   assert.equal(year.personalByUserId.me.tasteTwin?.affinityPercent, 95);
   assert.equal(year.personalByUserId.me.tasteNemesis, null);
+  assert.deepEqual(year.personalByUserId.me.affinities.map(affinity => affinity.profile.id), ['ana']);
   assert.equal(year.personalByUserId.bob.tasteTwin, null);
+  assert.deepEqual(year.personalByUserId.bob.affinities, []);
 });
 
 test('personal summary counts streaks, hours, votes, outliers and GOTY picks', () => {
@@ -377,4 +414,169 @@ test('the demo dataset maps the self slot to a viewer outside the demo profiles'
 
 test('building is deterministic', () => {
   assert.deepEqual(buildRetrospectiveYear(createDemoRetrospectiveInput(2026, 'demo-user')), demo);
+});
+
+test('the retrospective stays open until the end of 31 January 2027 in São Paulo', () => {
+  const at = (iso: string) => getRetrospectiveAvailability(new Date(iso));
+  assert.deepEqual(at('2026-11-29T12:00:00.000Z'), {
+    active: true,
+    year: 2026,
+    endsAt: RETROSPECTIVE_FEATURE_END_ISO,
+    endsLabel: '31 de janeiro de 2027',
+    daysRemaining: 64,
+  });
+  assert.equal(at('2027-01-31T12:00:00.000-03:00').daysRemaining, 1);
+  assert.deepEqual([at('2027-01-31T23:59:59.000-03:00').active, at('2027-01-31T23:59:59.000-03:00').daysRemaining], [true, 1]);
+  assert.deepEqual([at(RETROSPECTIVE_FEATURE_END_ISO).active, at(RETROSPECTIVE_FEATURE_END_ISO).daysRemaining], [true, 1]);
+  assert.deepEqual([at('2027-02-01T00:00:00.000-03:00').active, at('2027-02-01T00:00:00.000-03:00').daysRemaining], [false, 0]);
+  assert.equal(at('2027-06-01T00:00:00.000Z').active, false);
+  assert.equal(RETROSPECTIVE_FEATURE_END_ISO, '2027-02-01T02:59:59.999Z');
+});
+
+test('onboarding explains the map, the comparison and the public window', () => {
+  assert.deepEqual(RETROSPECTIVE_ONBOARDING_STEPS.map(step => step.id), ['map', 'compare', 'public']);
+  for (const step of RETROSPECTIVE_ONBOARDING_STEPS) {
+    assert.ok(step.title.length > 0 && step.body.length > 0);
+  }
+  const [map, compare, publicStep] = RETROSPECTIVE_ONBOARDING_STEPS;
+  assert.match(map.body, /Mapa-Múndi/);
+  assert.match(compare.body, /média do clube/);
+  assert.match(compare.body, /qualquer membro/);
+  assert.match(publicStep.body, /anotações privadas nunca aparecem/);
+  assert.match(publicStep.body, /31 de janeiro de 2027/);
+});
+
+test('the compare param picks the club, another member or nothing', () => {
+  assert.deepEqual(parseRetrospectiveCompareParam('clube', 'me'), { kind: 'club' });
+  assert.deepEqual(parseRetrospectiveCompareParam('club'), { kind: 'club' });
+  assert.deepEqual(parseRetrospectiveCompareParam('ana', 'me'), { kind: 'member', memberId: 'ana' });
+  assert.deepEqual(parseRetrospectiveCompareParam(' ana ', null), { kind: 'member', memberId: 'ana' });
+  assert.deepEqual(parseRetrospectiveCompareParam('me', 'me'), { kind: 'none' });
+  assert.deepEqual(parseRetrospectiveCompareParam('', 'me'), { kind: 'none' });
+  assert.deepEqual(parseRetrospectiveCompareParam('   '), { kind: 'none' });
+  assert.deepEqual(parseRetrospectiveCompareParam(null), { kind: 'none' });
+  assert.deepEqual(parseRetrospectiveCompareParam(undefined, 'me'), { kind: 'none' });
+});
+
+const comparisonYear = buildRetrospectiveYear(emptyInput({
+  games: [game('a', 10), game('b', 20)],
+  cycles: [
+    { month: '2026-08', game_id: 'a', status: 'closed', started_at: null, closed_at: null },
+    { month: '2026-09', game_id: 'b', status: 'closed', started_at: null, closed_at: null },
+  ],
+  liveProgress: [
+    { ...progress('me', 'a', 'finished', 8), rating_details: { story: 8 } },
+    progress('me', 'b', 'finished', 6),
+    { ...progress('ana', 'a', 'finished', 6), rating_details: { story: 6, fun: 7 } },
+    progress('ana', 'b', 'finished', 9),
+    progress('bob', 'a', 'finished', 10),
+  ],
+  comments: [
+    { id: 'c1', user_id: 'me', game_id: 'a', club_month: '2026-08' },
+    { id: 'c2', user_id: 'me', game_id: 'b', club_month: '2026-09' },
+    { id: 'c3', user_id: 'bob', game_id: 'a', club_month: '2026-08' },
+  ],
+}));
+
+test('club comparison sets a member against the averages of the whole club', () => {
+  const me = comparisonYear.personalByUserId.me;
+  assert.deepEqual(computeRetrospectiveClubComparison(comparisonYear, me), {
+    memberCount: 4,
+    clubAvgFinished: 1.25,
+    clubAvgHours: 17.5,
+    clubAvgComments: 0.75,
+    clubAverageRating: 7.8,
+    clubRatingsCount: 5,
+    clubCriteriaAverages: { story: 7, fun: 7 },
+    finishesRank: 1,
+    finishesDelta: 0.75,
+    hoursDelta: 12.5,
+    ratingDelta: -0.8,
+    stageComparisons: [
+      {
+        month: '2026-08', gameId: 'a', gameTitle: 'A', coverUrl: 'https://img/a.jpg',
+        myStatus: 'finished', myRating: 8, clubFinishersCount: 3, clubMemberCount: 4, clubCompletionRatio: 0.75, clubAverageRating: 8, ratingDelta: 0,
+      },
+      {
+        month: '2026-09', gameId: 'b', gameTitle: 'B', coverUrl: 'https://img/b.jpg',
+        myStatus: 'finished', myRating: 6, clubFinishersCount: 2, clubMemberCount: 4, clubCompletionRatio: 0.5, clubAverageRating: 7.5, ratingDelta: -1.5,
+      },
+    ],
+  });
+});
+
+test('club comparison ranks finishes with ties sharing a place and handles members without ratings', () => {
+  const rank = (id: string) => computeRetrospectiveClubComparison(comparisonYear, comparisonYear.personalByUserId[id]);
+  assert.deepEqual(['me', 'ana', 'bob', 'cid'].map(id => rank(id).finishesRank), [1, 1, 3, 4]);
+  const cid = rank('cid');
+  assert.equal(cid.ratingDelta, null);
+  assert.equal(cid.finishesDelta, -1.25);
+  assert.deepEqual(cid.stageComparisons.map(stage => [stage.myStatus, stage.myRating, stage.ratingDelta]), [['not_started', null, null], ['not_started', null, null]]);
+
+  const empty = buildRetrospectiveYear(emptyInput({ profiles: [] }));
+  const nobody = { ...comparisonYear.personalByUserId.cid, stages: [] };
+  assert.deepEqual(computeRetrospectiveClubComparison(empty, nobody), {
+    memberCount: 0,
+    clubAvgFinished: 0,
+    clubAvgHours: 0,
+    clubAvgComments: 0,
+    clubAverageRating: null,
+    clubRatingsCount: 0,
+    clubCriteriaAverages: {},
+    finishesRank: 1,
+    finishesDelta: 0,
+    hoursDelta: 0,
+    ratingDelta: null,
+    stageComparisons: [],
+  });
+});
+
+test('member comparison lines up both journeys game by game', () => {
+  const { me, ana, bob } = comparisonYear.personalByUserId;
+  const withAna = computeRetrospectiveMemberComparison(me, ana);
+  assert.equal(withAna.left.id, 'me');
+  assert.equal(withAna.right.id, 'ana');
+  assert.deepEqual(withAna.affinity, computeRetrospectivePairAffinity(me, ana));
+  assert.equal(withAna.affinity?.affinityPercent, 75);
+  assert.deepEqual(withAna.affinity?.sharedGames.map(game => [game.gameId, game.leftRating, game.rightRating, game.delta]), [['a', 8, 6, 2], ['b', 6, 9, -3]]);
+  assert.deepEqual([withAna.bothFinishedCount, withAna.leftOnlyFinishedCount, withAna.rightOnlyFinishedCount], [2, 0, 0]);
+
+  const withBob = computeRetrospectiveMemberComparison(me, bob);
+  assert.equal(withBob.affinity, null);
+  assert.deepEqual([withBob.bothFinishedCount, withBob.leftOnlyFinishedCount, withBob.rightOnlyFinishedCount], [1, 1, 0]);
+  assert.deepEqual(withBob.stageComparisons, [
+    { month: '2026-08', gameId: 'a', gameTitle: 'A', coverUrl: 'https://img/a.jpg', leftStatus: 'finished', rightStatus: 'finished', leftRating: 8, rightRating: 10, ratingDelta: -2 },
+    { month: '2026-09', gameId: 'b', gameTitle: 'B', coverUrl: 'https://img/b.jpg', leftStatus: 'finished', rightStatus: 'not_started', leftRating: 6, rightRating: null, ratingDelta: null },
+  ]);
+  const reversed = computeRetrospectiveMemberComparison(bob, me);
+  assert.deepEqual([reversed.bothFinishedCount, reversed.leftOnlyFinishedCount, reversed.rightOnlyFinishedCount], [1, 0, 1]);
+});
+
+test('a public read without a viewer exposes no private data at all', () => {
+  const input = createDemoRetrospectiveInput(2026, null);
+  assert.equal(input.viewerUserId, null);
+  assert.deepEqual([input.noteSnapshots, input.notes, input.rewardGrants], [[], [], []]);
+  const year = buildRetrospectiveYear(input);
+  assert.deepEqual(year.stages.map(stage => stage.month), demo.stages.map(stage => stage.month));
+  assert.deepEqual(year.stages, demo.stages);
+  assert.ok(year.personalByUserId['demo-user']);
+  for (const summary of Object.values(year.personalByUserId)) {
+    assert.equal(summary.isSelf, false);
+    assert.equal(summary.privateNotesCount, null);
+    assert.equal(summary.privateRewardsUnlocked, null);
+    assert.ok(summary.stages.every(stage => stage.notesCount === null));
+  }
+
+  const leaky = buildRetrospectiveYear(emptyInput({
+    viewerUserId: null,
+    games: [game('a')],
+    cycles: [{ month: '2026-08', game_id: 'a', status: 'active', started_at: null, closed_at: null }],
+    rewards: [{ id: 'r1', club_month: '2026-08', code: 'c', name: 'Tema', description: null, theme_id: 'ori' }],
+    notes: [{ id: 'n1', user_id: 'me', game_id: 'a' }],
+    noteSnapshots: [{ note_id: 'n2', user_id: 'me', game_id: 'a', cycle_month: '2026-08' }],
+    rewardGrants: [{ reward_id: 'r1', user_id: 'me', granted_at: '2026-08-31T00:00:00.000Z' }],
+  }));
+  for (const summary of Object.values(leaky.personalByUserId)) {
+    assert.deepEqual([summary.isSelf, summary.privateNotesCount, summary.privateRewardsUnlocked, summary.stages[0].notesCount], [false, null, null, null]);
+  }
 });

@@ -1,12 +1,18 @@
 import {
-  monthKey,
+  progressStatusLabels,
   ratingForScale,
   type ProgressStatus,
+  type Profile,
   type RatingScale,
+  type RetrospectiveAffinity,
+  type RetrospectiveAffinityRole,
+  type RetrospectiveComparisonTarget,
+  type RetrospectivePersonalSummary,
   type RetrospectiveStage,
   type RetrospectiveVoteEra,
+  type RetrospectiveYearData,
 } from '@clube-do-jogo/domain';
-import { formatRatingValue } from '@/components/RatingValue';
+import { formatRatingValue } from '@/lib/format';
 
 export type RetrospectiveView = 'club' | 'personal' | 'card';
 
@@ -21,10 +27,6 @@ export const retrospectiveVoteEraLabels: Readonly<Record<RetrospectiveVoteEra, s
   binary: 'Jogaria ou não',
   ternary: 'Três escolhas',
 };
-
-export function currentRetrospectiveYear(): number {
-  return Number(monthKey().slice(0, 4));
-}
 
 export function parseRetrospectiveView(value: string | undefined): RetrospectiveView | undefined {
   if (value === 'card' || value === 'cartao') return 'card';
@@ -86,4 +88,156 @@ export function trailSegment(from: TrailNodeLayout, to: TrailNodeLayout, thickne
     length,
     angle: `${Math.atan2(dy, dx)}rad`,
   };
+}
+
+export const RETROSPECTIVE_SEASON_BADGE = 'Até 31 jan 2027';
+export const RETROSPECTIVE_SEASON_HINT = 'Disponível até 31 jan 2027';
+
+export function firstName(profile: Pick<Profile, 'name'>): string {
+  return profile.name?.split(' ')[0] || 'Membro';
+}
+
+export function formatAverage(value: number): string {
+  return value.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
+}
+
+export function formatRank(rank: number, total: number): string {
+  return `${rank}º de ${total}`;
+}
+
+export function barPercent(value: number, max = 10): number {
+  return max > 0 ? Math.max(0, Math.min(100, (value / max) * 100)) : 0;
+}
+
+export function staggerDelay(index: number, reduceMotion: boolean): number {
+  return reduceMotion ? 0 : Math.min(Math.max(0, index), 8) * 50;
+}
+
+export function retrospectiveCompareParam(target: RetrospectiveComparisonTarget): string | null {
+  if (target.kind === 'club') return 'clube';
+  return target.kind === 'member' ? target.memberId : null;
+}
+
+export function effectiveComparison(
+  target: RetrospectiveComparisonTarget,
+  personalId: string | null,
+  personalByUserId: Readonly<Record<string, RetrospectivePersonalSummary>>,
+): RetrospectiveComparisonTarget {
+  if (!personalId || !personalByUserId[personalId]) return { kind: 'none' };
+  if (target.kind === 'member' && (target.memberId === personalId || !personalByUserId[target.memberId])) return { kind: 'none' };
+  return target;
+}
+
+export type RetrospectiveAffinityContext = RetrospectiveAffinityRole | 'compare';
+
+export const RETROSPECTIVE_FURTHEST_STILL_CLOSE_NOTE = 'Mesmo sendo o mais diferente do grupo, vocês ainda concordaram bastante nas notas.';
+
+export function affinityContextNote(role: RetrospectiveAffinityContext, affinity: Pick<RetrospectiveAffinity, 'affinityPercent'>): string | null {
+  if (role === 'furthest' && affinity.affinityPercent >= 85) return RETROSPECTIVE_FURTHEST_STILL_CLOSE_NOTE;
+  if (role === 'closest') return 'De todos os membros, é com essa pessoa que as notas mais batem.';
+  if (role === 'furthest') return 'De todos os membros, é com essa pessoa que as notas menos batem.';
+  return null;
+}
+
+export type RetrospectiveKpiId = 'cycles' | 'finished' | 'hours' | 'comments';
+
+export interface RetrospectiveKpiEntry {
+  month: string;
+  gameTitle: string;
+  coverUrl: string | null;
+  value: string;
+}
+
+export interface RetrospectiveKpi {
+  id: RetrospectiveKpiId;
+  label: string;
+  value: string;
+  description: string;
+  entries: RetrospectiveKpiEntry[];
+}
+
+function countLabel(count: number, singular: string, plural: string): string {
+  return `${count} ${count === 1 ? singular : plural}`;
+}
+
+export function retrospectiveKpis(data: RetrospectiveYearData, member: RetrospectivePersonalSummary | null): RetrospectiveKpi[] {
+  if (member) {
+    const subject = member.isSelf ? 'você' : firstName(member.profile);
+    const entry = (stage: RetrospectivePersonalSummary['stages'][number], value: string): RetrospectiveKpiEntry => ({
+      month: stage.month,
+      gameTitle: stage.game.title,
+      coverUrl: stage.game.image_url,
+      value,
+    });
+    const finished = member.stages.filter(stage => stage.status === 'finished');
+    return [
+      {
+        id: 'cycles',
+        label: 'Ciclos',
+        value: String(member.totalCycles),
+        description: `Cada mês com jogo do clube é um ciclo. O status mostra até onde ${subject} chegou em cada um.`,
+        entries: member.stages.map(stage => entry(stage, progressStatusLabels[stage.status])),
+      },
+      {
+        id: 'finished',
+        label: 'Zerados',
+        value: String(member.finishedCount),
+        description: `Jogos do mês que ${subject} marcou como zerado.`,
+        entries: finished.map(stage => entry(stage, progressStatusLabels.finished)),
+      },
+      {
+        id: 'hours',
+        label: 'Horas',
+        value: formatHours(member.estimatedHours),
+        description: 'Estimativa: soma da duração média de cada jogo zerado.',
+        entries: finished.filter(stage => stage.game.duration_hours > 0).map(stage => entry(stage, formatHours(stage.game.duration_hours))),
+      },
+      {
+        id: 'comments',
+        label: 'Comentários',
+        value: String(member.commentsCount),
+        description: `Comentários que ${subject} deixou na timeline de cada jogo do mês.`,
+        entries: member.stages.filter(stage => stage.commentsCount > 0).map(stage => entry(stage, countLabel(stage.commentsCount, 'comentário', 'comentários'))),
+      },
+    ];
+  }
+  const entry = (stage: RetrospectiveStage, value: string): RetrospectiveKpiEntry => ({
+    month: stage.month,
+    gameTitle: stage.game.title,
+    coverUrl: stage.game.image_url,
+    value,
+  });
+  const finished = data.stages.filter(stage => stage.finishersCount > 0);
+  return [
+    {
+      id: 'cycles',
+      label: 'Ciclos',
+      value: String(data.stages.length),
+      description: 'Cada mês com jogo do clube é um ciclo do mapa.',
+      entries: data.stages.map(stage => entry(stage, `${stage.finishersCount}/${stage.memberCount} zeraram`)),
+    },
+    {
+      id: 'finished',
+      label: 'Zeradas',
+      value: String(data.totalFinishes),
+      description: 'Soma de quantos membros zeraram o jogo de cada ciclo.',
+      entries: finished.map(stage => entry(stage, countLabel(stage.finishersCount, 'zerou', 'zeraram'))),
+    },
+    {
+      id: 'hours',
+      label: 'Horas',
+      value: formatHours(data.totalEstimatedHours),
+      description: 'Estimativa: duração média de cada jogo vezes quantos membros o zeraram.',
+      entries: finished
+        .filter(stage => stage.game.duration_hours > 0)
+        .map(stage => entry(stage, `${formatHours(stage.finishersCount * stage.game.duration_hours)} · ${stage.finishersCount} × ${formatHours(stage.game.duration_hours)}`)),
+    },
+    {
+      id: 'comments',
+      label: 'Comentários',
+      value: String(data.totalComments),
+      description: 'Comentários na timeline de cada jogo do mês.',
+      entries: data.stages.filter(stage => stage.commentsCount > 0).map(stage => entry(stage, countLabel(stage.commentsCount, 'comentário', 'comentários'))),
+    },
+  ];
 }

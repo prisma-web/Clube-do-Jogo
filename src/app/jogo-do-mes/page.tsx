@@ -15,6 +15,8 @@ import { ProgressList } from '@/components/progress-list';
 import { NotesChat } from '@/components/notes-chat';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useUrlTab } from '@/hooks/use-url-state';
+import { RetrospectiveBanner } from '@/components/retrospective/retrospective-banner';
+import { ClubShelfEntry } from '@/components/month-closing';
 
 export default function GameOfMonthPage() {
   const supabase = useMemo(() => createClient(), []);
@@ -25,13 +27,14 @@ export default function GameOfMonthPage() {
   if (isInitialLoading) return <div className="mx-auto max-w-3xl space-y-5"><Skeleton className="mx-auto aspect-[3/4] w-44 rounded-3xl" /><Skeleton className="mx-auto h-9 w-64" /><Skeleton className="h-12 w-full" /><Skeleton className="h-64 w-full rounded-3xl" /></div>;
 
   if (!game) return (
-    <div className="mx-auto grid min-h-[65dvh] max-w-xl place-items-center text-center"><div><CalendarClock className="mx-auto size-10 text-zinc-700" /><h1 className="mt-4 text-xl font-black">Jogo ainda não definido</h1><p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-zinc-500">Um administrador ainda não definiu o jogo de {formatMonth(selectedMonth)}.</p></div></div>
+    <div className="mx-auto max-w-3xl"><RetrospectiveBanner className="mb-5" /><div className="mx-auto grid min-h-[65dvh] max-w-xl place-items-center text-center"><div><CalendarClock className="mx-auto size-10 text-zinc-700" /><h1 className="mt-4 text-xl font-black">Jogo ainda não definido</h1><p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-zinc-500">Um administrador ainda não definiu o jogo de {formatMonth(selectedMonth)}.</p></div></div></div>
   );
 
   const description = gameDescriptionPreview(game.description, 150);
 
   return (
     <div className="mx-auto max-w-3xl animate-fade-in">
+      <RetrospectiveBanner className="mb-5" />
       <section className="game-month-hero relative mx-auto mb-5 flex overflow-hidden rounded-[28px] border border-white/[0.08] bg-zinc-950 px-4 pb-7 pt-6 text-center shadow-[0_20px_70px_rgba(0,0,0,.28)] sm:px-8 sm:pb-10 sm:pt-9">
         <div className="game-month-backdrop pointer-events-none absolute -inset-[10%] scale-110" aria-hidden="true"><img src={gameCoverUrl(game.image_url)} alt="" className="size-full object-cover opacity-100 blur-sm brightness-[.64] saturate-[1.5]" /></div>
         <div className="game-month-shade pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_22%,rgba(8,8,10,.22),rgba(8,8,10,.46)_48%,rgba(8,8,10,.86)_100%),linear-gradient(90deg,rgba(8,8,10,.50),transparent_50%,rgba(8,8,10,.50))]" aria-hidden="true" />
@@ -42,6 +45,8 @@ export default function GameOfMonthPage() {
           <div className="mt-2 h-[3.75rem] max-w-lg overflow-hidden sm:h-16"><p className="game-month-description mx-auto line-clamp-2 text-[11px] leading-relaxed text-white/75 [text-shadow:0_1px_10px_rgba(0,0,0,.9)] sm:text-sm">{description.text}</p>{description.hasMore && <Link href={`/jogos/${game.id}`} className="mt-1 inline-block text-[10px] font-extrabold text-violet-300 transition hover:text-violet-200">Ver mais</Link>}</div>
         </div>
       </section>
+
+      <ClubShelfEntry className="mb-5" />
 
       <Tabs.Root value={activeTab} onValueChange={value => setActiveTab(value as typeof activeTab)}>
         <Tabs.List aria-label="Seções do jogo do mês" className="app-tabs sticky top-[calc(4rem+env(safe-area-inset-top))] z-30 mb-5 grid grid-cols-3 rounded-2xl border border-white/8 bg-[#0c0c0f]/92 p-1.5 shadow-xl backdrop-blur-xl">

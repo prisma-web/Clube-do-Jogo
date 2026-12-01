@@ -1,2 +1,2 @@
 export { RetrospectiveExperience } from './RetrospectiveExperience';
-export { currentRetrospectiveYear, parseRetrospectiveView, retrospectiveViewParams, type RetrospectiveView } from './retrospective-format';
+export { parseRetrospectiveView, RETROSPECTIVE_SEASON_HINT, retrospectiveViewParams, type RetrospectiveView } from './retrospective-format';

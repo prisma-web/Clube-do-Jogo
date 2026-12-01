@@ -11,7 +11,7 @@ import EmojiPicker, { EmojiStyle, Theme, type EmojiClickData } from 'emoji-picke
 import { CornerDownRight, MessageCircle, Send, SmilePlus, Trash2, TriangleAlert } from 'lucide-react';
 import { commentSpoiler, maskSpoiler, SPOILER_HINT_MAX_LENGTH, spoilerLabels, spoilerTagLabel, spoilerVeilLabel, spoilerVisibility, type SpoilerViewer, type SpoilerVisibility } from '@clube-do-jogo/domain';
 import { createClient } from '@/lib/supabase/client';
-import { demoComments, demoProfiles } from '@/lib/demo-data';
+import { demoCommentsFor, demoProfiles } from '@/lib/demo-data';
 import type { ClubComment, CommentReaction, Game } from '@/lib/types';
 import { formatDateTime } from '@/lib/utils';
 import { useStaleQuery } from '@/hooks/use-stale-query';
@@ -20,6 +20,8 @@ import { Avatar } from './ui/avatar';
 import { Skeleton } from './ui/skeleton';
 import { NomaiThreadConnector } from './nomai-thread-connector';
 import { useGameProgress } from './progress-list';
+import { MonthClosingPost } from './month-closing';
+import { BadgeMedal, useClubBadges } from './club-badges';
 
 type SpoilerDraft = { enabled: boolean; hint: string };
 const noSpoiler: SpoilerDraft = { enabled: false, hint: '' };
@@ -42,7 +44,7 @@ export function Timeline({ game }: { game: Game }) {
   const [commentsParent] = useAutoAnimate<HTMLDivElement>({ duration: 160, easing: 'cubic-bezier(.22, 1, .36, 1)' });
 
   const query = useStaleQuery<ClubComment[]>(`comments:${game.id}:${selectedMonth}`, async () => {
-    if (isDemo) return demoComments.map(comment => ({ ...comment, club_month: selectedMonth }));
+    if (isDemo) return demoCommentsFor(game.id, selectedMonth);
     return dataClient.readCommentTimeline({ userId: user?.id ?? '', gameId: game.id, clubMonth: selectedMonth });
   });
   const comments = query.data || [];
@@ -174,6 +176,7 @@ export function Timeline({ game }: { game: Game }) {
           </div>}
         </div>
       );})}
+      {isHistorical && !query.isInitialLoading && <MonthClosingPost month={selectedMonth} />}
     </div>
     <Dialog.Root open={Boolean(deleteTarget)} onOpenChange={open => { if (!open && !deleting) setDeleteTarget(null); }}>
       <Dialog.Portal>
@@ -248,6 +251,7 @@ function Comment({ comment, visibility, onReveal, rootId, nested = false, pathAc
   const reactionHold = useRef<ReturnType<typeof setTimeout> | null>(null);
   const suppressReactionClick = useRef(false);
   const cancelReactionHold = () => { if (reactionHold.current) clearTimeout(reactionHold.current); };
+  const badges = useClubBadges().data;
 
   return (
     <article
@@ -266,7 +270,7 @@ function Comment({ comment, visibility, onReveal, rootId, nested = false, pathAc
     >
       <Avatar src={comment.profile?.avatar_url} crop={comment.profile?.avatar_crop} name={comment.profile?.name} className={`comment-avatar ${nested ? 'size-8' : 'size-9'}`} />
       <div className="min-w-0 flex-1">
-        <div className="flex min-w-0 flex-wrap items-center gap-2"><span className="truncate text-xs font-extrabold text-zinc-200">{comment.profile?.name || 'Membro'}</span><time className="shrink-0 rounded-full border border-white/[0.06] bg-white/[0.045] px-2 py-1 text-[10px] font-semibold text-zinc-400">{formatDateTime(comment.created_at)}</time></div>
+        <div className="flex min-w-0 flex-wrap items-center gap-2"><span className="truncate text-xs font-extrabold text-zinc-200">{comment.profile?.name || 'Membro'}</span><BadgeMedal badges={badges} userId={comment.user_id} /><time className="shrink-0 rounded-full border border-white/[0.06] bg-white/[0.045] px-2 py-1 text-[10px] font-semibold text-zinc-400">{formatDateTime(comment.created_at)}</time></div>
         <CommentBody comment={comment} visibility={visibility} onReveal={onReveal} />
         <div className="mt-2 flex flex-wrap items-center gap-1.5">
           {comment.reactions.map(reaction => <button key={reaction.emoji} data-active={reaction.reactedByMe} onPointerDown={() => { suppressReactionClick.current = false; reactionHold.current = setTimeout(() => { suppressReactionClick.current = true; onShowReactions(comment); }, 520); }} onPointerUp={cancelReactionHold} onPointerCancel={cancelReactionHold} onPointerLeave={cancelReactionHold} onClick={event => { if (suppressReactionClick.current) { event.preventDefault(); suppressReactionClick.current = false; return; } onReact(comment, reaction.emoji, rootId); }} title={reaction.users.map(person => person.name).join(', ')} className={`comment-reaction inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-full border px-2 text-xs transition active:scale-95 ${reaction.reactedByMe ? 'border-violet-400/35 bg-violet-500/15 text-violet-200' : 'border-white/8 bg-white/[0.035] text-zinc-400'}`}><span>{reaction.emoji}</span><span className="text-[10px] font-bold">{reaction.users.length}</span></button>)}

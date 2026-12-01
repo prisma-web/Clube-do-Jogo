@@ -33,6 +33,8 @@ import {
 } from '@clube-do-jogo/domain';
 import { ReactionPickerSheet, ReactionsListSheet } from './ReactionSheets';
 import { NOMAI_GUTTER, NomaiThreadConnector } from './NomaiThreadConnector';
+import { MonthClosingPost } from '@/features/month-closing';
+import { BadgeMedal } from '@/features/badges/ClubBadges';
 
 const REACTION_LIMIT = 10;
 
@@ -317,6 +319,8 @@ function Discussion({ gameId, clubMonth }: TimelineProps) {
         </View>
       )}
 
+      {isHistorical && clubMonth ? <MonthClosingPost month={clubMonth} /> : null}
+
       <ReactionPickerSheet
         visible={Boolean(reactionPickerTarget)}
         notice={reactionNotice}
@@ -480,6 +484,7 @@ function CommentCard({
           >
             <Text style={styles.authorName} numberOfLines={1}>{authorName}</Text>
           </Pressable>
+          <BadgeMedal userId={comment.user_id} />
           <Text style={styles.timestamp}>{formatDateTime(comment.created_at)}</Text>
         </View>
 

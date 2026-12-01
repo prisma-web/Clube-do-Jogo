@@ -1,0 +1,394 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { after, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { isNecessaryComment, scanSqlComments } from '../../eslint/no-unnecessary-comments.mjs';
+import {
+  approvalReason,
+  checkMigrations,
+  destructiveFindings,
+  planMigrations,
+  readMigrations,
+  touchedTables,
+} from '../../scripts/migrations-gate.mjs';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const gate = join(root, 'scripts', 'migrations-gate.mjs');
+const dirs = [];
+after(() => dirs.forEach(dir => rmSync(dir, { recursive: true, force: true })));
+
+const rules = sql => destructiveFindings(sql).map(f => f.rule);
+const file = (version, sql = 'SELECT 1;', name = 'change') => ({ file: `${version}_${name}.sql`, path: `x/${version}_${name}.sql`, sql });
+
+const PINNED_VERDICTS = {
+  '20260801150000_rating_scale_preferences.sql': ['drop-constraint'],
+};
+
+test('every migration in the repo passes the gate as if it were pending, except the pinned legacy verdicts', () => {
+  const migrations = readMigrations(join(root, 'supabase', 'migrations'));
+  assert.ok(migrations.length >= 8);
+  for (const migration of migrations) {
+    const blocking = approvalReason(migration.sql) ? destructiveFindings(migration.sql).filter(f => !f.approvable) : destructiveFindings(migration.sql);
+    assert.deepEqual(blocking.map(f => f.rule), PINNED_VERDICTS[migration.file] ?? [], migration.file);
+  }
+});
+
+test('only pending versions newer than production history are planned, in version order', () => {
+  const files = [file('20260101000000'), file('20260301000000'), file('20260201000000')];
+  const plan = planMigrations({ files, applied: ['20260101000000'] });
+  assert.equal(plan.ok, true);
+  assert.deepEqual(plan.pending.map(m => m.version), ['20260201000000', '20260301000000']);
+  assert.deepEqual(planMigrations({ files, applied: ['20260101000000', '20260201000000', '20260301000000'] }).pending, []);
+});
+
+test('missing or empty history is refused with a baseline that lists every local version', () => {
+  const files = [file('20260101000000', 'SELECT 1;', 'first'), file('20260201000000', 'SELECT 1;', 'second')];
+  for (const applied of [null, []]) {
+    const plan = planMigrations({ files, applied });
+    assert.equal(plan.ok, false);
+    assert.deepEqual(plan.pending, []);
+    const help = plan.refusals.join('\n');
+    assert.match(help, /CREATE TABLE IF NOT EXISTS supabase_migrations\.schema_migrations/);
+    assert.match(help, /\('20260101000000', 'first'\),\n {2}\('20260201000000', 'second'\)/);
+  }
+});
+
+test('a pending migration older than the newest recorded version is a history gap', () => {
+  const files = [file('20260101000000'), file('20260201000000', 'SELECT 1;', 'forgotten'), file('20260301000000'), file('20260401000000')];
+  const plan = planMigrations({ files, applied: ['20260101000000', '20260301000000'] });
+  assert.equal(plan.ok, false);
+  assert.deepEqual(plan.pending, []);
+  assert.match(plan.refusals[0], /history gap: production already records 20260301000000/);
+  assert.match(plan.refusals[0], /20260201000000_forgotten\.sql/);
+  assert.doesNotMatch(plan.refusals[0], /20260401000000/);
+});
+
+test('recorded versions missing from the repo refuse inside its range and are only noted before it', () => {
+  const files = [file('20260201000000'), file('20260401000000')];
+  const inside = planMigrations({ files, applied: ['20260201000000', '20260301000000'] });
+  assert.equal(inside.ok, false);
+  assert.match(inside.refusals[0], /production records 20260301000000/);
+
+  const before = planMigrations({ files, applied: ['20250101000000', '20260201000000'] });
+  assert.equal(before.ok, true);
+  assert.deepEqual(before.pending.map(m => m.version), ['20260401000000']);
+  assert.match(before.notes[0], /ignoring recorded version 20250101000000/);
+});
+
+test('destructive pending files need the approval marker; transaction control never passes', () => {
+  const applied = ['20260101000000'];
+  const destructive = 'ALTER TABLE public.votes DROP COLUMN reason;';
+  const refused = planMigrations({ files: [file('20260101000000'), file('20260201000000', destructive)], applied });
+  assert.equal(refused.ok, false);
+  assert.match(refused.refusals[0], /\[drop-column\]/);
+  assert.match(refused.refusals[0], /-- ci: destructive-approved <reason>/);
+
+  const approved = planMigrations({
+    files: [file('20260101000000'), file('20260201000000', `-- ci: destructive-approved coluna sem uso desde 2026-09\n${destructive}`)],
+    applied,
+  });
+  assert.equal(approved.ok, true);
+  assert.match(approved.notes[0], /drop-column approved \(coluna sem uso desde 2026-09\)/);
+
+  const split = planMigrations({
+    files: [file('20260101000000'), file('20260201000000', '-- ci: destructive-approved sim\nSELECT 1;\nCOMMIT;\nSELECT 2;')],
+    applied,
+  });
+  assert.equal(split.ok, false);
+  assert.match(split.refusals[0], /\[transaction-control\][\s\S]*cannot be approved/);
+});
+
+test('already-recorded destructive files do not block later migrations', () => {
+  const files = [file('20260101000000', 'TRUNCATE public.games;'), file('20260201000000')];
+  const plan = planMigrations({ files, applied: ['20260101000000'] });
+  assert.equal(plan.ok, true);
+  assert.deepEqual(plan.pending.map(m => m.version), ['20260201000000']);
+});
+
+test('badly named and duplicated versions are refused', () => {
+  const plan = planMigrations({
+    files: [file('20260101000000'), { file: '2026_bad.sql', path: 'x', sql: '' }, file('20260201000000', 'SELECT 1;', 'a'), file('20260201000000', 'SELECT 1;', 'b')],
+    applied: ['20260101000000'],
+  });
+  assert.equal(plan.ok, false);
+  assert.match(plan.refusals.join('\n'), /2026_bad\.sql: name must be/);
+  assert.match(plan.refusals.join('\n'), /version 20260201000000 is used by more than one file/);
+});
+
+test('the static check scans only the named files but validates every file name', () => {
+  const files = [file('20260101000000', 'TRUNCATE games;'), file('20260201000000', 'DELETE FROM games;'), { file: 'notes.sql', path: 'x', sql: '' }];
+  const result = checkMigrations({ files, candidates: ['20260201000000_change.sql'] });
+  assert.equal(result.ok, false);
+  assert.equal(result.refusals.length, 2);
+  assert.match(result.refusals[0], /notes\.sql: name must be/);
+  assert.match(result.refusals[1], /20260201000000_change\.sql[\s\S]*\[delete\]/);
+  assert.doesNotMatch(result.refusals.join('\n'), /truncate/);
+});
+
+test('each rule fires on its statement', () => {
+  const cases = {
+    'drop-object': ['DROP TABLE public.games;', 'drop schema old cascade;', 'DROP FUNCTION IF EXISTS public.f();', 'DROP MATERIALIZED VIEW v;', 'DROP TYPE public.choice;'],
+    'drop-column': ['ALTER TABLE public.votes DROP COLUMN IF EXISTS reason;', 'ALTER TABLE votes ADD COLUMN a int, DROP b;'],
+    'drop-constraint': ['ALTER TABLE votes DROP CONSTRAINT votes_choice_check;', 'ALTER TABLE votes ADD CONSTRAINT k CHECK (true);\nALTER TABLE votes DROP CONSTRAINT k;'],
+    'alter-column-type': ['ALTER TABLE votes ALTER COLUMN choice TYPE varchar(20);', 'ALTER TABLE votes ALTER choice SET DATA TYPE text;'],
+    rename: ['ALTER TABLE votes RENAME TO ballots;', 'ALTER TABLE votes RENAME COLUMN choice TO pick;', 'ALTER FUNCTION f() RENAME TO g;'],
+    truncate: ['TRUNCATE public.games;', 'TRUNCATE TABLE a, b RESTART IDENTITY;'],
+    delete: ['DELETE FROM public.games WHERE id = 1;', 'DO $$ BEGIN DELETE FROM public.games; END $$;'],
+    'update-without-where': [
+      'UPDATE public.games SET title = upper(title);',
+      'UPDATE games g SET title = (SELECT t FROM x WHERE x.id = g.id);',
+      'DO $body$ BEGIN IF true THEN UPDATE games SET a = 1; END IF; END $body$;',
+    ],
+    'data-modifying-cte': ['WITH gone AS (DELETE FROM games RETURNING id) SELECT count(*) FROM gone;'],
+    'dynamic-sql': ["DO $$ BEGIN EXECUTE 'SELECT 1'; END $$;"],
+    'transaction-control': ['SELECT 1;\nCOMMIT;', 'BEGIN;\nSELECT 1;', 'BEGIN;\nSAVEPOINT a;\nCOMMIT;'],
+  };
+  for (const [rule, statements] of Object.entries(cases)) {
+    for (const sql of statements) assert.ok(rules(sql).includes(rule), `${rule} should fire on ${sql} (got ${rules(sql)})`);
+  }
+});
+
+test('lookalikes that keep data are clean', () => {
+  const clean = [
+    'BEGIN;\nALTER TABLE votes ADD COLUMN IF NOT EXISTS reason text;\nCOMMIT;',
+    'CREATE TABLE t (user_id uuid REFERENCES auth.users(id) ON DELETE CASCADE);',
+    'CREATE POLICY "Excluir favorito proprio" ON favorite_games FOR DELETE USING (auth.uid() = user_id);',
+    'CREATE POLICY p ON votes FOR UPDATE USING (true) WITH CHECK (true);',
+    'INSERT INTO t (k, v) VALUES (1, 2) ON CONFLICT (k) DO UPDATE SET v = EXCLUDED.v;',
+    'UPDATE public.votes SET choice = $$neutral$$ WHERE choice = $$unavailable$$;',
+    'UPDATE public.games SET title = (SELECT 1) WHERE id IS NOT NULL;',
+    'CREATE FUNCTION f() RETURNS void LANGUAGE plpgsql AS $$ BEGIN DELETE FROM games; UPDATE games SET a = 1; EXECUTE $q$ DROP TABLE x $q$; COMMIT; END $$;',
+    "CREATE TRIGGER t BEFORE INSERT OR UPDATE ON votes FOR EACH ROW EXECUTE FUNCTION f();",
+    'DROP POLICY IF EXISTS "drop table games" ON votes;\nDROP TRIGGER IF EXISTS t ON votes;\nDROP INDEX IF EXISTS i;',
+    'ALTER TABLE votes DROP CONSTRAINT IF EXISTS votes_choice_check;\nALTER TABLE votes ADD CONSTRAINT votes_choice_check CHECK (true);',
+    'ALTER TABLE votes DROP CONSTRAINT IF EXISTS "Q";\nALTER TABLE votes ADD CONSTRAINT "Q" CHECK (true);',
+    'ALTER TABLE votes ALTER COLUMN reason DROP DEFAULT, ALTER COLUMN reason DROP NOT NULL, ALTER COLUMN reason SET DEFAULT 1;',
+    "-- DROP TABLE games;\n/* TRUNCATE games; /* nested */ */\nSELECT 'DELETE FROM games', E'it\\'s UPDATE x SET y = 1';",
+    "DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'k') THEN ALTER TABLE t ADD CONSTRAINT k CHECK (true); END IF; END; $$;",
+    'GRANT EXECUTE ON FUNCTION f() TO authenticated;',
+  ];
+  for (const sql of clean) assert.deepEqual(rules(sql), [], sql);
+});
+
+test('the review bypasses are refused without the marker', () => {
+  const bypasses = {
+    'MERGE INTO public.games g USING (select 1) s ON true WHEN MATCHED THEN DELETE;': 'merge',
+    'CREATE FUNCTION public.f() RETURNS void LANGUAGE sql AS $$ DELETE FROM public.games $$; SELECT public.f();': 'calls-destructive-routine',
+    "DO 'BEGIN DROP TABLE public.games; END;';": 'drop-object',
+    'ALTER TABLE public.votes * DROP COLUMN reason;': 'drop-column',
+    'ALTER TABLE postgres.public.votes DROP COLUMN reason;': 'drop-column',
+    'ALTER TABLE public . votes DROP COLUMN reason;': 'drop-column',
+    'ABORT; CREATE TABLE public.oops (id int);': 'transaction-control',
+    '\\c postgres': 'psql-meta-command',
+    "SELECT 'DROP TABLE public.games;' \\gexec": 'psql-meta-command',
+    'ALTER TABLE a DROP CONSTRAINT c; ALTER TABLE b ADD CONSTRAINT c CHECK (true);': 'drop-constraint',
+  };
+  for (const [sql, rule] of Object.entries(bypasses)) {
+    assert.ok(rules(sql).includes(rule), `${rule} should fire on ${sql} (got ${rules(sql)})`);
+    const plan = planMigrations({ files: [file('20260101000000'), file('20260201000000', sql)], applied: ['20260101000000'] });
+    assert.equal(plan.ok, false, sql);
+  }
+  assert.deepEqual(rules('ALTER TABLE public.club_comments DROP CONSTRAINT IF EXISTS x, ADD CONSTRAINT x CHECK (true);'), []);
+});
+
+test('quoted DO bodies, routine calls and table names are read the way Postgres reads them', () => {
+  const cases = {
+    'drop-object': [
+      "DO E'BEGIN\\nDROP TABLE public.games; END';",
+      "DO E'BEGIN \\x44ROP TABLE public.games; END';",
+      "DO U&'BEGIN \\0044ROP TABLE public.games; END';",
+      "DO U&'BEGIN !0044ROP TABLE public.games; END' UESCAPE '!';",
+      "DO 'BEGIN DROP'\n' TABLE public.games; END';",
+      "DO LANGUAGE plpgsql 'BEGIN DROP TABLE x; END';",
+      'DROP ROUTINE public.f;',
+      'DROP FOREIGN TABLE remote_games;',
+      'DROP OWNED BY old_role;',
+    ],
+    'drop-column': ['ALTER TABLE ONLY "public"."votes" DROP COLUMN reason;', 'ALTER TABLE IF EXISTS ONLY votes * DROP reason;', 'ALTER TABLE público DROP COLUMN x;'],
+    'data-modifying-cte': ['DO $$ BEGIN WITH g AS (UPDATE games SET a = 1 WHERE id = 1 RETURNING id) SELECT 1 INTO x; END $$;'],
+    'calls-destructive-routine': [
+      'CREATE PROCEDURE p() LANGUAGE plpgsql AS $$ BEGIN TRUNCATE games; END $$; CALL p();',
+      "CREATE FUNCTION f() RETURNS void LANGUAGE sql AS 'DELETE FROM games'; DO $$ BEGIN PERFORM f(); END $$;",
+      'CREATE FUNCTION g() RETURNS void LANGUAGE sql AS $$ DELETE FROM games $$;\nCREATE FUNCTION h() RETURNS void LANGUAGE sql AS $$ SELECT g() $$;\nSELECT h();',
+      'CREATE FUNCTION f() RETURNS void LANGUAGE plpgsql AS $$ BEGIN EXECUTE $q$ DROP TABLE x $q$; END $$; SELECT f();',
+    ],
+    'transaction-control': ['BEGIN;\nPREPARE TRANSACTION $$x$$;\nCOMMIT;', 'BEGIN;\nABORT;\nCOMMIT;'],
+    'psql-meta-command': ['\\set ON_ERROR_STOP 0\nDROP TABLE x;', 'SELECT 1;\n  \\i other.sql', '\\! rm -rf /', "\\copy games FROM 'x.csv'"],
+  };
+  for (const [rule, statements] of Object.entries(cases)) {
+    for (const sql of statements) assert.ok(rules(sql).includes(rule), `${rule} should fire on ${sql} (got ${rules(sql)})`);
+  }
+  for (const sql of ['\\set ON_ERROR_STOP 0', 'BEGIN;\nPREPARE TRANSACTION $$x$$;\nCOMMIT;']) {
+    const findings = destructiveFindings(sql);
+    assert.ok(findings.some(f => !f.approvable), sql);
+  }
+});
+
+test('backslashes and routines that are never called stay clean', () => {
+  const clean = [
+    "SELECT E'a\\\\b', 'c\\d', $$\\gexec$$, \"weird\\name\";\n-- \\c postgres\n/* \\! ls */",
+    "DO $$ BEGIN RAISE NOTICE '%', E'\\\\'; END $$;",
+    'CREATE FUNCTION public.f() RETURNS void LANGUAGE sql AS $$ DELETE FROM public.games $$;\nGRANT EXECUTE ON FUNCTION public.f() TO authenticated;\nCOMMENT ON FUNCTION public.f() IS $$x$$;',
+    'CREATE FUNCTION f() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN DELETE FROM games; RETURN NULL; END $$;\nCREATE TRIGGER t AFTER INSERT ON votes FOR EACH ROW EXECUTE FUNCTION f();',
+    'ALTER TABLE votes DROP CONSTRAINT k;\nALTER TABLE public.votes ADD CONSTRAINT k CHECK (true);',
+  ];
+  for (const sql of clean) assert.deepEqual(rules(sql), [], sql);
+});
+
+test('the second review bypasses are refused without the marker', () => {
+  const destructiveG6 = 'CREATE FUNCTION public.g6() RETURNS int LANGUAGE sql AS $$ DELETE FROM public.t RETURNING 1 $$;\n';
+  const cases = {
+    'calls-destructive-routine': [
+      'CREATE FUNCTION public.f() RETURNS void LANGUAGE sql AS $$ DROP TABLE public.t3 $$; SELECT public."f"();',
+      'CREATE FUNCTION public."f"() RETURNS void LANGUAGE sql AS $$ DROP TABLE public.t3 $$; SELECT public.F();',
+      'CREATE FUNCTION public."cleanupOld"() RETURNS void LANGUAGE sql AS $$ DELETE FROM public.t $$; SELECT public."cleanupOld"();',
+      'CREATE FUNCTION public.f() RETURNS void LANGUAGE sql AS $$ DROP TABLE public.t3 $$; SELECT public.U&"f"();',
+      "CREATE FUNCTION public.f() RETURNS void LANGUAGE sql AS $$ DROP TABLE public.t3 $$; SELECT public.U&\"!0066\" UESCAPE '!'();",
+      "CREATE FUNCTION fÉ() RETURNS void LANGUAGE sql AS $$ DELETE FROM t $$; SELECT \"fÉ\"();",
+      `${destructiveG6}CREATE FUNCTION public.f6() RETURNS int LANGUAGE sql RETURN public.g6();\nSELECT public.f6();`,
+      `${destructiveG6}CREATE FUNCTION public.f6() RETURNS int LANGUAGE sql BEGIN ATOMIC SELECT CASE WHEN true THEN public.g6() END; END;\nSELECT public.f6();`,
+      'CREATE PROCEDURE public.p8() LANGUAGE sql BEGIN ATOMIC DELETE FROM public.games; END;\nCALL public.p8();',
+    ],
+    'drop-object': [
+      "DO U&'BEGIN !0044ROP TABLE public.t1; END;' /* c */ UESCAPE '!';",
+      "DO U&'BEGIN !0044ROP TABLE public.t1; END;' /* a /* nested */ */ UESCAPE -- c\n '!';",
+      'CREATE FUNCTION f() RETURNS int LANGUAGE sql BEGIN ATOMIC SELECT CASE WHEN true THEN 1 END; END; DROP TABLE x;',
+      'CREATE FUNCTION f() RETURNS int LANGUAGE sql BEGIN ATOMIC SELECT begin FROM t; END; DROP TABLE games; END;',
+      'DROP GROUP old_group;',
+    ],
+    'update-without-where': ["UPDATE U&\"games\" SET title='wiped';", 'UPDATE "games" SET "where" = 1;'],
+    'alter-column-type': ["ALTER TABLE public.votes ALTER COLUMN U&\"choice\" UESCAPE '!' TYPE varchar(10);"],
+    'drop-column': ['ALTER FOREIGN TABLE remote_games DROP COLUMN title;'],
+    'set-schema': ['ALTER TABLE public.games SET SCHEMA archive;', 'ALTER FUNCTION public.f() SET SCHEMA archive;'],
+  };
+  for (const [rule, statements] of Object.entries(cases)) {
+    for (const sql of statements) assert.ok(rules(sql).includes(rule), `${rule} should fire on ${sql} (got ${rules(sql)})`);
+  }
+});
+
+test('the third review bypasses are refused without the marker', () => {
+  const g = 'CREATE FUNCTION g() RETURNS int LANGUAGE sql AS $$ DELETE FROM public.t RETURNING 1 $$;\n';
+  const cases = {
+    'psql-meta-command': [
+      'CREATE FUNCTION public.f() RETURNS int LANGUAGE sql BEGIN ATOMIC\n\\r\nCOMMIT;\nDROP TABLE public.t;\n\\q\nEND;',
+      'CREATE FUNCTION public.f() RETURNS int LANGUAGE sql BEGIN ATOMIC\n\\! touch /tmp/PWNED\nSELECT 1;\nEND;',
+    ],
+    'set-schema': ['DO $$ BEGIN ALTER TABLE public.t SET SCHEMA archive; END $$;'],
+    'update-without-where': [
+      "UPDATE \"t\"SET title = 'wiped';",
+      "UPDATE\"t\"SET title = 'wiped';",
+      "UPDATE public.t*SET title = 'wiped';",
+      "UPDATE public.t*g SET title = 'wiped';",
+    ],
+    'drop-column': ['ALTER TABLE public.t DROP"reason";'],
+    'alter-column-type': [
+      'ALTER TABLE public.t ALTER COLUMN "choice"TYPE varchar(10);',
+      'ALTER TABLE public.t ALTER COLUMN"choice"TYPE varchar(10);',
+      'ALTER TABLE public.t ALTER"choice"TYPE varchar(10);',
+    ],
+    'calls-destructive-routine': [
+      'CREATE FUNCTION"f"() RETURNS void LANGUAGE sql AS $$ DELETE FROM public.t $$; SELECT f();',
+      `${g}CREATE FUNCTION"f"() RETURNS int LANGUAGE sql RETURN g(); SELECT f();`,
+    ],
+    'drop-object': [
+      'DO LANGUAGE"plpgsql"$$BEGIN DROP TABLE public.t; END$$;',
+      "DO LANGUAGE'plpgsql'$$BEGIN DROP TABLE public.t; END$$;",
+      "DO LANGUAGE 'plpgsql' $$BEGIN DROP TABLE public.t; END$$;",
+    ],
+    'drop-constraint': [
+      'ALTER TABLE public.games DROP CONSTRAINT games_pkey CASCADE; ALTER TABLE public.games ADD CONSTRAINT games_pkey PRIMARY KEY (id);',
+    ],
+  };
+  for (const [rule, statements] of Object.entries(cases)) {
+    for (const sql of statements) assert.ok(rules(sql).includes(rule), `${rule} should fire on ${sql} (got ${rules(sql)})`);
+  }
+  for (const sql of [
+    "SELECT $é$ ' $é$; DROP TABLE public.t; SELECT $é$ ' $é$;",
+    'SELECT $é$ /* $é$; DROP TABLE public.t; SELECT $é$ */ $é$;',
+    'CREATE FUNCTION public.f_c5b() RETURNS int LANGUAGE sql BEGIN ATOMIC\n  SELECT 1 AS case;\nEND;\nDROP TABLE public.t;\nSELECT 1 AS end;',
+  ]) assert.ok(rules(sql).includes('drop-object'), `drop-object should fire on ${sql} (got ${rules(sql)})`);
+  assert.ok(rules("SELECT $é$ ' $é$;\n\\! touch /tmp/pwned\nSELECT $é$ ' $é$;").includes('psql-meta-command'));
+  assert.ok(rules('CREATE FUNCTION f() RETURNS int LANGUAGE sql BEGIN ATOMIC SELECT 1 AS case; END; COMMIT; SELECT 1 AS end;').includes('transaction-control'));
+  assert.deepEqual(rules("SELECT $ação$ d'água $ação$;"), []);
+  assert.ok(rules('SELECT 1 AS £$$; DROP TABLE public.t; SELECT 1 AS £$$;').includes('drop-object'));
+  assert.deepEqual(rules('CREATE FUNCTION f() RETURNS int LANGUAGE sql BEGIN ATOMIC SELECT 1 AS case; END;'), []);
+  assert.deepEqual(rules('CREATE FUNCTION f() RETURNS void LANGUAGE sql BEGIN ATOMIC END;'), []);
+  const quotedReAdd = 'ALTER TABLE public.votes DROP CONSTRAINT "k"; ALTER TABLE public.votes ADD CONSTRAINT k CHECK (true);';
+  assert.deepEqual(rules(quotedReAdd), []);
+  assert.deepEqual(rules('SELECT 1; /* never closed'), ['unparsed']);
+});
+
+test('SQL the gate cannot parse is refused and cannot be approved', () => {
+  const unparsed = [
+    "SELECT 'oops;",
+    'SELECT $$never closed;',
+    "DO U&'BEGIN END' UESCAPE;",
+    "SELECT U&'x' UESCAPE E'!';",
+    'CREATE FUNCTION f() RETURNS int LANGUAGE sql BEGIN ATOMIC SELECT 1;',
+  ];
+  for (const sql of unparsed) {
+    const findings = destructiveFindings(`-- ci: destructive-approved sim\n${sql}`);
+    assert.deepEqual(findings.map(f => [f.rule, f.approvable]), [['unparsed', false]], sql);
+  }
+});
+
+test('quoted names and SQL-standard bodies that keep data are clean', () => {
+  const clean = [
+    'CREATE FUNCTION public."cleanupOld"() RETURNS void LANGUAGE sql AS $$ DELETE FROM public.t $$; SELECT 1;',
+    'CREATE FUNCTION public."cleanupOld"() RETURNS void LANGUAGE sql AS $$ DELETE FROM public.t $$; SELECT public.cleanupOld();',
+    'CREATE FUNCTION public.f7() RETURNS int LANGUAGE sql BEGIN ATOMIC SELECT 1; END;',
+    'BEGIN;\nCREATE FUNCTION public.f7() RETURNS int LANGUAGE sql BEGIN ATOMIC SELECT CASE WHEN true THEN 1 END; SELECT 2; END;\nCOMMIT;',
+    'CREATE PROCEDURE public.p8() LANGUAGE sql BEGIN ATOMIC DELETE FROM public.games; END;',
+    'CREATE FUNCTION public.f6() RETURNS int LANGUAGE sql RETURN 1;\nSELECT public.f6();',
+    "UPDATE U&\"games\" SET title = 'x' WHERE id = 1;",
+    'ALTER TABLE votes DROP CONSTRAINT "k";\nALTER TABLE "votes" ADD CONSTRAINT "k" CHECK (true);',
+  ];
+  for (const sql of clean) assert.deepEqual(rules(sql), [], sql);
+});
+
+test('touched tables cover every table a statement writes or alters', () => {
+  const sql = [
+    'ALTER TABLE "public"."club_comments" ADD COLUMN b int;',
+    'UPDATE U&"goty_votes" SET a = 1 WHERE true;',
+    'ALTER TABLE public.votes ADD COLUMN a int;',
+    'ALTER TABLE IF EXISTS ONLY games ENABLE ROW LEVEL SECURITY;',
+    'UPDATE public.club_rewards r SET a = 1 WHERE true;',
+    'INSERT INTO public.goty_events (y) VALUES (1);',
+    'CREATE FUNCTION f() RETURNS void LANGUAGE sql AS $$ UPDATE hidden SET a = 1 $$;',
+  ].join('\n');
+  assert.deepEqual(touchedTables(sql), ['public.club_comments', 'public.club_rewards', 'public.games', 'public.goty_events', 'public.goty_votes', 'public.votes']);
+});
+
+test('the approval marker is accepted by the comment lint and read by the gate', () => {
+  const sql = '-- ci: destructive-approved backup em 2026-11-29\nDROP TABLE x;\n';
+  assert.equal(approvalReason(sql), 'backup em 2026-11-29');
+  assert.equal(isNecessaryComment(scanSqlComments(sql)[0], 'sql'), true);
+  assert.equal(approvalReason('-- ci: destructive-approved\nDROP TABLE x;'), null);
+  assert.equal(approvalReason("SELECT '-- ci: destructive-approved nope';"), null);
+});
+
+test('the CLI prints pending paths and exits 1 on refusal', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'migrations-gate-'));
+  dirs.push(dir);
+  writeFileSync(join(dir, '20260101000000_a.sql'), 'SELECT 1;');
+  writeFileSync(join(dir, '20260201000000_b.sql'), 'SELECT 1;');
+  const applied = join(mkdtempSync(join(tmpdir(), 'migrations-applied-')), 'applied.txt');
+  dirs.push(dirname(applied));
+  writeFileSync(applied, '20260101000000\n');
+  const run = (...args) => spawnSync(process.execPath, [gate, 'plan', '--dir', dir, ...args], { encoding: 'utf8' });
+
+  const ok = run('--applied', applied);
+  assert.equal(ok.status, 0, ok.stderr);
+  assert.equal(ok.stdout, `${join(dir, '20260201000000_b.sql')}\n`);
+
+  const check = spawnSync(process.execPath, [gate, 'check', '--dir', dir, join(dir, '20260201000000_b.sql')], { encoding: 'utf8' });
+  assert.equal(check.status, 0, check.stderr);
+
+  const none = run('--no-history');
+  assert.equal(none.status, 1);
+  assert.equal(none.stdout, '');
+  assert.match(none.stderr, /REFUSED[\s\S]*Baseline it once/);
+});
