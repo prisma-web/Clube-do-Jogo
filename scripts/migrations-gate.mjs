@@ -4,6 +4,7 @@ import { basename, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 export const MIGRATIONS_DIR = 'supabase/migrations';
+export const LATE_MIGRATIONS = new Set(['20260910143000', '20261027090000']);
 export const APPROVAL_MARKER = /^[ \t]*--[ \t]*ci:[ \t]*destructive-approved[ \t]+(\S.*?)[ \t]*$/m;
 const BLOCK_START = '\u0001';
 const BLOCK_END = '\u0002';
@@ -545,7 +546,10 @@ export function planMigrations({ files, applied }) {
   }
 
   const pending = migrations.filter(m => !recorded.has(m.version));
-  const gap = pending.filter(m => m.version < newest);
+  for (const m of pending.filter(m => m.version < newest && LATE_MIGRATIONS.has(m.version))) {
+    notes.push(`${m.file} is older than ${newest} but listed in LATE_MIGRATIONS, so it is applied late`);
+  }
+  const gap = pending.filter(m => m.version < newest && !LATE_MIGRATIONS.has(m.version));
   if (gap.length > 0) {
     refusals.push(
       [

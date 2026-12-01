@@ -66,6 +66,25 @@ test('a pending migration older than the newest recorded version is a history ga
   assert.doesNotMatch(plan.refusals[0], /20260401000000/);
 });
 
+test('migrations listed in LATE_MIGRATIONS apply after newer recorded ones, in version order', () => {
+  const files = [file('20260801150000'), file('20260910143000'), file('20261027090000'), file('20261123200000'), file('20261129120000')];
+  const plan = planMigrations({ files, applied: ['20260801150000', '20261123200000'] });
+  assert.equal(plan.ok, true, plan.refusals.join('\n'));
+  assert.deepEqual(plan.pending.map(m => m.version), ['20260910143000', '20261027090000', '20261129120000']);
+  assert.ok(plan.notes.some(note => /applied late/.test(note)));
+
+  const destructive = planMigrations({ files: [file('20260910143000', 'DROP TABLE public.games;'), file('20261123200000')], applied: ['20261123200000'] });
+  assert.equal(destructive.ok, false);
+  assert.deepEqual(destructive.pending, []);
+  assert.match(destructive.refusals.join('\n'), /drop-object/);
+
+  const mixed = planMigrations({ files: [file('20260910143000'), file('20261001000000', 'SELECT 1;', 'forgotten'), file('20261123200000')], applied: ['20261123200000'] });
+  assert.equal(mixed.ok, false);
+  assert.deepEqual(mixed.pending, []);
+  assert.match(mixed.refusals[0], /20261001000000_forgotten\.sql/);
+  assert.doesNotMatch(mixed.refusals[0], /20260910143000/);
+});
+
 test('recorded versions missing from the repo refuse inside its range and are only noted before it', () => {
   const files = [file('20260201000000'), file('20260401000000')];
   const inside = planMigrations({ files, applied: ['20260201000000', '20260301000000'] });
