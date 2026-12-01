@@ -30,6 +30,7 @@ SQL_STEPS=(
   supabase/migrations/20261123120000_votes_update_policy.sql
   supabase/migrations/20261123180000_goty_2026_experience.sql
   supabase/migrations/20261123200000_neutral_vote_choice.sql
+  supabase/migrations/20261128120000_vote_threshold_month_check.sql
 )
 
 sql_step_seed() {
