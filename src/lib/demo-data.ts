@@ -3,6 +3,7 @@ import { ACTIVE_RANKING_FORMULA } from './ranking';
 
 export {
   demoComments,
+  demoCommentsFor,
   demoGames,
   demoMonths,
   demoProfiles,

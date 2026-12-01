@@ -86,7 +86,7 @@ body,
 :root[data-theme] [class*='bg-black/'] { background-color: var(--surface-deep) !important; }
 :root[data-theme] .notes-image .notes-image-overlay { background-color: transparent !important; }
 :root[data-theme] .notes-image:hover .notes-image-overlay { background-color: rgb(0 0 0 / 10%) !important; }
-:root[data-theme] button.bg-violet-600 { color: var(--primary-on); }
+:root[data-theme] :is(button, a).bg-violet-600 { color: var(--primary-on); }
 :root[data-theme] [class*='#0c0c0f'],
 :root[data-theme] [class*='#101013'],
 :root[data-theme] [class*='#101014'] { background-color: var(--surface) !important; }

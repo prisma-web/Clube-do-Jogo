@@ -1,5 +1,7 @@
 import type { DataSupabaseClient, Json } from './supabase';
+import { demoCommentsFor } from '@clube-do-jogo/domain/demo';
 import {
+  buildMonthClosing,
   byChoice,
   choiceParticipants,
   compareRankingItems,
@@ -26,6 +28,7 @@ import type {
   GameMugshot,
   LibraryGame,
   LocalNote,
+  MonthClosing,
   Profile,
   ProfileWithGames,
   ProgressStatus,
@@ -75,6 +78,10 @@ export interface GameQuery extends DataScope {
 }
 
 export interface GameOfMonthQuery extends DataScope {
+  month: string;
+}
+
+export interface MonthClosingQuery extends DataScope {
   month: string;
 }
 
@@ -990,7 +997,7 @@ export class DataClient {
   }
 
   async readProgress(input: ProgressQuery): Promise<GameProgress[]> {
-    if (input.isDemo) return this.demo.readProgress(input.userId, input.gameId);
+    if (input.isDemo) return this.demo.readProgress(input.userId, input.gameId, input.historical ? input.month : undefined);
     return withDataErrors('ler progresso', 'Não foi possível carregar o progresso.', async () => {
       const client = this.client('ler progresso');
       if (input.historical) {
@@ -1398,6 +1405,27 @@ export class DataClient {
     if (rolesError) throw supabaseError(rolesError);
     const roleMap = new Map(((roles || []) as Array<{ user_id: string; role: string }>).map(item => [item.user_id, item.role as AppRole]));
     return ((profiles || []) as Profile[]).map(profile => ({ ...profile, role: roleMap.get(profile.id) || 'member' })) as AdminUser[];
+  }
+
+  async readMonthClosing(input: MonthClosingQuery): Promise<MonthClosing | null> {
+    const { cycles } = await this.readCycles(input.isDemo);
+    const cycle = cycles.find(item => item.month === input.month);
+    if (!cycle?.game || cycle.status !== 'closed') return null;
+    const next = [...cycles].filter(item => item.month > input.month).sort((left, right) => left.month.localeCompare(right.month))[0];
+    return withDataErrors('ler fechamento do mês', 'Não foi possível carregar o fechamento do mês.', async () => {
+      const progressQuery = { userId: input.userId, isDemo: input.isDemo, gameId: cycle.game_id, month: cycle.month };
+      const [snapshot, comments] = await Promise.all([
+        this.readProgress({ ...progressQuery, historical: true }),
+        input.isDemo ? demoCommentsFor(cycle.game_id, cycle.month) : this.readCommentTimeline({ userId: input.userId, gameId: cycle.game_id, clubMonth: cycle.month }),
+      ]);
+      const progress = snapshot.length ? snapshot : await this.readProgress(progressQuery);
+      return buildMonthClosing({
+        cycle: { month: cycle.month, status: cycle.status, started_at: cycle.started_at, closed_at: cycle.closed_at, game: cycle.game! },
+        next: next?.game ? { month: next.month, game: next.game } : null,
+        members: progress.map(row => ({ profile: row.profile || fallbackProfile(row.user_id), status: row.status, rating: row.rating, started_at: row.started_at, finished_at: row.finished_at })),
+        comments,
+      });
+    });
   }
 
   async readNoteSnapshots(input: NoteSnapshotsQuery): Promise<LocalNote[]> {

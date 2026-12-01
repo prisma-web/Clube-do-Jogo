@@ -1,4 +1,6 @@
 import {
+  demoClosedCycle,
+  demoClosedCycles,
   demoGames,
   demoMonths,
   demoProfiles,
@@ -135,12 +137,14 @@ export class DemoStore {
 
   readCycles(): ClubCycle[] {
     if (this.cycleOverrides) return this.cycleOverrides.map(cycle => ({ ...cycle, game: this.readGame(cycle.game_id) }));
-    return demoMonths.map((month, index) => ({
-      month,
-      game_id: demoGames[0].id,
-      status: index === 0 ? 'active' : 'closed',
-      game: { ...demoGames[0] },
-    }));
+    const closed = new Map(demoClosedCycles(demoMonths[0]).map(cycle => [cycle.month, cycle]));
+    return demoMonths.map((month, index) => {
+      const past = closed.get(month);
+      if (index === 0 || !past) {
+        return { month, game_id: demoGames[0].id, status: index === 0 ? 'active' : 'closed', game: { ...demoGames[0] } };
+      }
+      return { month, game_id: past.gameId, status: 'closed', started_at: past.startedAt, closed_at: past.closedAt, game: this.readGame(past.gameId) };
+    });
   }
 
   readRanking(userId: string, formula: RankingFormula = 'preference'): RankingItem[] {
@@ -193,7 +197,9 @@ export class DemoStore {
       .filter(platform => platform.igdb_platform_id !== igdbPlatformId));
   }
 
-  readProgress(userId: string, gameId: string): GameProgress[] {
+  readProgress(userId: string, gameId: string, historicalMonth?: string): GameProgress[] {
+    const closed = historicalMonth ? demoClosedCycle(historicalMonth, gameId, demoMonths[0]) : null;
+    if (closed) return closed.progress.map(cloneProgress);
     const base = demoProgress
       .map(progress => ({ ...progress, game_id: gameId }))
       .map(cloneProgress);

@@ -2,6 +2,7 @@ import type { ClubBadge, ClubBadgeKind } from './badges';
 import { formatMonth } from './dates';
 import type { GotyCategorySection, GotyEventStatus } from './goty';
 import type { LibraryQuickFilter, LibrarySortMode } from './library';
+import type { MonthStoryMilestoneKind } from './month-closing';
 import type { RetrospectiveHighlightKind, RetrospectiveScope } from './retrospective';
 import type { AppRole, DiscoverSource, ProgressStatus, RatingCriterion, VoteChoice, VoteReason } from './types';
 
@@ -134,3 +135,24 @@ export function clubBadgeDescription(badge: ClubBadge): string {
 export const clubBadgesEmptyLabel = 'Nenhum selo ainda. Termine o jogo do mês, de preferência antes de todo mundo.';
 
 export const gameDescriptionFallback = 'Sem descrição disponível.';
+
+export const monthClosingMilestoneEmoji: Readonly<Record<MonthStoryMilestoneKind, string>> = {
+  first_finish: '🏁',
+  discussion_peak: '💬',
+  closed: '🔒',
+};
+
+export const monthClosingLabels = {
+  author: 'Clube do Jogo',
+  shelf: 'Estante do clube',
+  shelfEmpty: 'A estante enche a cada mês fechado.',
+  story: 'Como foi o mês',
+  clubRating: 'nota do clube',
+  finished: 'terminaram',
+  duration: 'duração estimada',
+  highlight: 'comentário do mês',
+  playingLegend: 'jogando ao mesmo tempo',
+  commentsLegend: 'comentários por dia',
+  openShelf: 'Ver na estante',
+  noRatings: 'sem notas',
+} as const;

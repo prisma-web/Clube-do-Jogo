@@ -19,6 +19,7 @@ import { themedStyles, useNativeTheme, useThemeColors, radii, spacing, typograph
 import { formatDateTime, type ClubComment } from '@clube-do-jogo/domain';
 import { ReactionPickerSheet, ReactionsListSheet } from './ReactionSheets';
 import { NOMAI_GUTTER, NomaiThreadConnector } from './NomaiThreadConnector';
+import { MonthClosingPost } from '@/features/month-closing';
 import { BadgeMedal } from '@/features/badges/ClubBadges';
 
 const REACTION_LIMIT = 10;
@@ -267,6 +268,8 @@ function Discussion({ gameId, clubMonth }: TimelineProps) {
           })}
         </View>
       )}
+
+      {isHistorical && clubMonth ? <MonthClosingPost month={clubMonth} /> : null}
 
       <ReactionPickerSheet
         visible={Boolean(reactionPickerTarget)}

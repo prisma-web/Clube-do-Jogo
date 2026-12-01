@@ -363,3 +363,105 @@ test('searchGames surfaces API errors as DataError', async () => {
     (error: unknown) => error instanceof DataError,
   );
 });
+
+test('demo closed months read their own game, progress and closing summary', async () => {
+  const client = createDataClient();
+  const { cycles, activeMonth } = await client.readCycles(true);
+  const closedMonth = shiftMonth(activeMonth, -1);
+  const closed = cycles.find(cycle => cycle.month === closedMonth);
+  assert.equal(closed?.status, 'closed');
+  assert.equal(closed?.game?.id, 'outer-wilds');
+
+  const historical = await client.readProgress({ userId, isDemo: true, gameId: 'outer-wilds', month: closedMonth, historical: true });
+  assert.equal(historical.filter(row => row.status === 'finished').length, 4);
+
+  const closing = await client.readMonthClosing({ userId, isDemo: true, month: closedMonth });
+  assert.equal(closing?.game.title, 'Outer Wilds');
+  assert.equal(closing?.next?.game.id, 'hades');
+  assert.equal(closing?.finishers.length, 4);
+  assert.ok(closing?.highlight);
+  assert.equal(await client.readMonthClosing({ userId, isDemo: true, month: activeMonth }), null);
+});
+
+test('live readMonthClosing reads snapshots, falls back to game_progress, and resolves skipped next months', async () => {
+  const closedCycle = {
+    month: '2026-08',
+    game_id: demoGames[1].id,
+    status: 'closed',
+    started_at: '2026-08-01T03:00:00.000Z',
+    closed_at: '2026-09-01T02:00:00.000Z',
+    selected_by: 'admin',
+    game: demoGames[1],
+  };
+  const nextCycle = {
+    month: '2026-10',
+    game_id: demoGames[0].id,
+    status: 'active',
+    started_at: '2026-10-01T03:00:00.000Z',
+    closed_at: null,
+    selected_by: 'admin',
+    game: demoGames[0],
+  };
+
+  const { client: snapshotClient } = tableClient({
+    club_months: [nextCycle, closedCycle],
+    cycle_progress_snapshots: [{
+      id: 's1',
+      cycle_month: '2026-08',
+      game_id: demoGames[1].id,
+      user_id: userId,
+      status: 'finished',
+      rating: 9,
+      started_at: '2026-08-02T15:00:00.000Z',
+      finished_at: '2026-08-12T15:00:00.000Z',
+      profile: { id: userId, name: 'Ana', avatar_url: null },
+    }],
+    club_comments: [{
+      id: 'c1',
+      user_id: userId,
+      game_id: demoGames[1].id,
+      club_month: '2026-08',
+      parent_id: null,
+      body: 'Ótimo',
+      created_at: '2026-08-13T15:00:00.000Z',
+      updated_at: '2026-08-13T15:00:00.000Z',
+    }],
+    comment_reactions: [
+      { id: 'r1', comment_id: 'c1', user_id: 'p2', game_id: demoGames[1].id, club_month: '2026-08', emoji: '🔥' },
+      { id: 'r2', comment_id: 'c1', user_id: 'p3', game_id: demoGames[1].id, club_month: '2026-08', emoji: '🔥' },
+    ],
+    profiles: [
+      { id: userId, name: 'Ana', avatar_url: null, avatar_crop: null },
+      { id: 'p2', name: 'Bruno', avatar_url: null, avatar_crop: null },
+      { id: 'p3', name: 'Carla', avatar_url: null, avatar_crop: null },
+    ],
+  });
+
+  const liveClosing = await snapshotClient.readMonthClosing({ userId, isDemo: false, month: '2026-08' });
+  assert.equal(liveClosing?.finishers.length, 1);
+  assert.equal(liveClosing?.next?.month, '2026-10');
+  assert.equal(liveClosing?.next?.game.id, demoGames[0].id);
+  assert.equal(liveClosing?.highlight?.count, 2);
+
+  const { client: fallbackClient } = tableClient({
+    club_months: [closedCycle],
+    cycle_progress_snapshots: [],
+    profiles: [{ id: userId, name: 'Ana', avatar_url: null, avatar_crop: null }],
+    game_progress: [{
+      id: 'gp1',
+      user_id: userId,
+      game_id: demoGames[1].id,
+      status: 'finished',
+      rating: 8,
+      rating_mode: 'simple',
+      rating_details: null,
+      started_at: '2026-08-02T15:00:00.000Z',
+      finished_at: '2026-08-10T15:00:00.000Z',
+    }],
+  });
+
+  const fallbackClosing = await fallbackClient.readMonthClosing({ userId, isDemo: false, month: '2026-08' });
+  assert.equal(fallbackClosing?.finishers.length, 1);
+  assert.equal(fallbackClosing?.averageRating, 8);
+  assert.equal(fallbackClosing?.next, null);
+});

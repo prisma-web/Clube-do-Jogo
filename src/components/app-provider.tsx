@@ -121,7 +121,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [selectedMonth, setSelectedMonthState] = useState(monthKey());
   const [availableMonths, setAvailableMonths] = useState<string[]>(isDemo ? demoMonths : [monthKey()]);
   const [role, setRole] = useState<AppRole>(isDemo ? 'admin' : 'member');
-  const [cycles, setCycles] = useState<ClubCycle[]>(isDemo ? demoMonths.map((month, index) => ({ month, game_id: 'hades', status: index === 0 ? 'active' : 'closed', game: demoGames[0] })) : []);
+  const [cycles, setCycles] = useState<ClubCycle[]>(() => isDemo ? dataClient.demo.readCycles() : []);
   const [clubRevision, setClubRevision] = useState(0);
   const [theme, setThemeState] = useState<ThemeId>(DEFAULT_THEME);
   const [rewardGrants, setRewardGrants] = useState<RewardGrant[]>([]);
@@ -342,6 +342,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const undoEventId = `demo-cycle-${crypto.randomUUID()}`;
       demoClubUndos.current.set(undoEventId, { beforeCycles: previousCycles, beforeMonth: previousMonth, afterCycles: optimisticCycles, afterMonth: targetMonth, previousEventId: demoLatestClubEvent.current });
       demoLatestClubEvent.current = undoEventId;
+      dataClient.demo.setCycles(optimisticCycles);
       apply();
       return { succeeded: true, undoEventId };
     }
@@ -372,7 +373,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }
     }
     return { succeeded, undoEventId: rpcUndoEventId };
-  }, [cycles, fetchClubState, isDemo, runOptimistic, selectedMonth, supabase]);
+  }, [cycles, dataClient, fetchClubState, isDemo, runOptimistic, selectedMonth, supabase]);
 
   const previewClubGameUndo = useCallback(async (eventId: string): Promise<ClubUndoPreview | null> => {
     if (isDemo) {
@@ -388,6 +389,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const undoClubGameChange = useCallback(async (eventId: string, forceDelete = false): Promise<ClubUndoResult> => {
     const demoUndo = demoClubUndos.current.get(eventId);
     if (isDemo && demoUndo) {
+      dataClient.demo.setCycles(demoUndo.beforeCycles);
       setCycles(demoUndo.beforeCycles);
       setAvailableMonths(demoUndo.beforeCycles.map(item => item.month).sort().reverse());
       setSelectedMonthState(demoUndo.beforeMonth);
@@ -415,11 +417,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     );
     if (succeeded) await fetchClubState();
     return { succeeded, redoEventId: rpcRedoEventId, previousUndoEventId: rpcPreviousUndoEventId, redoExpiresAt: rpcRedoExpiresAt };
-  }, [fetchClubState, isDemo, runOptimistic, supabase]);
+  }, [dataClient, fetchClubState, isDemo, runOptimistic, supabase]);
 
   const redoClubGameChange = useCallback(async (eventId: string) => {
     const demoUndo = demoClubUndos.current.get(eventId);
     if (isDemo && demoUndo?.revertedAt && Date.now() - demoUndo.revertedAt <= 5 * 60_000) {
+      dataClient.demo.setCycles(demoUndo.afterCycles);
       setCycles(demoUndo.afterCycles);
       setAvailableMonths(demoUndo.afterCycles.map(item => item.month).sort().reverse());
       setSelectedMonthState(demoUndo.afterMonth);
@@ -437,7 +440,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     });
     if (succeeded) await fetchClubState();
     return { succeeded, undoEventId };
-  }, [fetchClubState, isDemo, runOptimistic, supabase]);
+  }, [dataClient, fetchClubState, isDemo, runOptimistic, supabase]);
 
   const setTheme = useCallback((value: ThemeId) => {
     setThemeState(value);

@@ -13,6 +13,8 @@ import {
   libraryQuickFilterLabels,
   librarySortModeLabels,
   missingVoteReasonLabel,
+  monthClosingLabels,
+  monthClosingMilestoneEmoji,
   progressStatusLabels,
   ratingCriterionLabels,
   RETROSPECTIVE_AFFINITY_EXPLANATION,
@@ -81,6 +83,24 @@ test('pins the visible names of domain concepts', () => {
     RETROSPECTIVE_AFFINITY_EXPLANATION,
     'Mede o quanto as notas de vocês batem nos jogos que ambos avaliaram: 100% significa notas idênticas e cada 1 ponto de diferença média reduz 10%.',
   );
+});
+
+test('pins the wording of the month closing', () => {
+  assert.deepEqual(monthClosingMilestoneEmoji, { first_finish: '🏁', discussion_peak: '💬', closed: '🔒' });
+  assert.deepEqual(monthClosingLabels, {
+    author: 'Clube do Jogo',
+    shelf: 'Estante do clube',
+    shelfEmpty: 'A estante enche a cada mês fechado.',
+    story: 'Como foi o mês',
+    clubRating: 'nota do clube',
+    finished: 'terminaram',
+    duration: 'duração estimada',
+    highlight: 'comentário do mês',
+    playingLegend: 'jogando ao mesmo tempo',
+    commentsLegend: 'comentários por dia',
+    openShelf: 'Ver na estante',
+    noRatings: 'sem notas',
+  });
 });
 
 test('falls back when a negative vote has no known reason', () => {

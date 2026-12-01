@@ -1,4 +1,4 @@
-import type { ClubComment, Game, GameProgress, Profile, RankingFormula, RankingItem } from './types';
+import type { ClubComment, Game, GameProgress, Profile, ProgressStatus, RankingFormula, RankingItem } from './types';
 import { choiceParticipants, compareRankingItems, countChoices, legacyPlaytimePoints, rankingScore } from './ranking';
 import { monthKey, shiftMonth } from './dates';
 
@@ -192,3 +192,123 @@ export const demoComments: ClubComment[] = [
 ];
 
 export const demoMonths = [monthKey(), shiftMonth(monthKey(), -1), shiftMonth(monthKey(), -2)];
+
+type DemoClosedProgress = readonly [ProgressStatus, number | null, number | null, number | null];
+type DemoClosedReaction = readonly [string, readonly string[]];
+type DemoClosedComment = readonly [author: string, day: number, hour: number, body: string, reactions: readonly DemoClosedReaction[], replies?: readonly DemoClosedComment[]];
+
+interface DemoClosedCycleTemplate {
+  offset: number;
+  gameId: string;
+  progress: Readonly<Record<string, DemoClosedProgress>>;
+  comments: readonly DemoClosedComment[];
+}
+
+const demoClosedCycleTemplates: readonly DemoClosedCycleTemplate[] = [
+  {
+    offset: -1,
+    gameId: 'outer-wilds',
+    progress: {
+      'demo-user': ['finished', 9, 2, 16],
+      bia: ['finished', 10, 1, 10],
+      caio: ['started', null, 6, null],
+      luiza: ['finished', 9.5, 1, 19],
+      leo: ['finished', 7.5, 4, 27],
+    },
+    comments: [
+      ['bia', 3, 14, 'Comecei sem saber nada e já estou com um caderno cheio de anotações. Que jogo!', [['🌌', ['luiza', 'demo-user', 'leo']]]],
+      ['caio', 8, 21, 'Alguém mais se perdeu dentro do Gigante? A tempestade não me deixa chegar em lugar nenhum.', [['😵', ['leo']]], [
+        ['luiza', 8, 22, 'Sem spoiler: observe os tornados com calma. Eles levam a lugares.', [['🙏', ['caio']]]],
+      ]],
+      ['bia', 10, 23, 'Terminei. Não consigo falar sobre o final ainda, só fiquei olhando os créditos.', [['😭', ['luiza', 'demo-user', 'leo', 'caio']], ['💜', ['luiza']]]],
+      ['luiza', 15, 13, 'A música do final ainda está na minha cabeça. Que trilha sonora.', [['🎻', ['bia', 'demo-user']]]],
+      ['demo-user', 15, 15, 'Joguem sem guia. Sério, a graça é descobrir tudo sozinho.', [['🎯', ['bia', 'leo', 'luiza']]]],
+      ['leo', 15, 19, 'O controle da nave ainda me vence, mas o mistério compensa.', [['😂', ['caio', 'bia']]]],
+      ['caio', 15, 22, 'Hoje entendi o que acontece no Sol. Fiquei de boca aberta.', [['🤯', ['demo-user', 'luiza', 'bia', 'leo']]]],
+      ['luiza', 19, 20, 'Fechei o loop. Vou sentir falta desse sistema solar.', [['🔥', ['bia', 'demo-user']]]],
+      ['leo', 27, 22, 'Terminei no limite. Valeu cada tentativa frustrada.', [['👏', ['bia', 'luiza', 'demo-user']]]],
+    ],
+  },
+  {
+    offset: -2,
+    gameId: 'celeste',
+    progress: {
+      'demo-user': ['finished', 9, 1, 7],
+      bia: ['finished', 8, 3, 12],
+      caio: ['finished', 10, 1, 4],
+      luiza: ['started', null, 9, null],
+      leo: ['not_started', null, null, null],
+    },
+    comments: [
+      ['caio', 2, 12, 'Os morangos são opcionais, mas eu já sei que vou pegar todos.', [['🍓', ['demo-user', 'bia']]]],
+      ['caio', 4, 23, 'Zerei! O capítulo final é a melhor subida de montanha que já joguei.', [['🏔️', ['demo-user', 'bia', 'luiza']]], [
+        ['demo-user', 5, 9, 'Ainda estou no Templo Espelhado, sem spoilers por favor.', [['🙈', ['caio']]]],
+      ]],
+      ['bia', 7, 18, 'Gosto como o jogo trata a ansiedade sem soar didático.', [['💜', ['luiza', 'demo-user', 'caio', 'leo']]]],
+      ['demo-user', 7, 21, 'Terminei hoje. Morri 1.400 vezes e não me arrependo de nenhuma.', [['💀', ['caio', 'bia']]]],
+      ['luiza', 20, 16, 'Comecei atrasada, mas a trilha sonora me pegou de jeito.', [['🎹', ['bia']]]],
+    ],
+  },
+];
+
+function demoClosedComment(gameId: string, month: string, id: string, parentId: string | null, [author, day, hour, body, reactions, replies = []]: DemoClosedComment): ClubComment {
+  const at = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)) - 1, day, hour + 3)).toISOString();
+  const profile = demoProfiles.find(item => item.id === author) ?? demoProfiles[0];
+  return {
+    id, user_id: author, game_id: gameId, club_month: month, parent_id: parentId, body, created_at: at, updated_at: at, profile,
+    reactions: reactions.map(([emoji, userIds]) => ({
+      emoji,
+      users: userIds.map(userId => demoProfiles.find(item => item.id === userId) ?? demoProfiles[0]),
+      reactedByMe: userIds.includes('demo-user'),
+    })),
+    replies: replies.map((reply, index) => demoClosedComment(gameId, month, `${id}-reply-${index + 1}`, id, reply)),
+  };
+}
+
+export interface DemoClosedCycle {
+  month: string;
+  gameId: string;
+  startedAt: string;
+  closedAt: string;
+  progress: GameProgress[];
+  comments: ClubComment[];
+}
+
+export function demoClosedCycles(currentMonth = monthKey()): DemoClosedCycle[] {
+  return demoClosedCycleTemplates.map(template => {
+    const month = shiftMonth(currentMonth, template.offset);
+    const dayAt = (day: number | null) => day === null ? null : `${month}-${String(day).padStart(2, '0')}T18:00:00.000Z`;
+    return {
+      month,
+      gameId: template.gameId,
+      startedAt: `${month}-01T03:00:00.000Z`,
+      closedAt: `${shiftMonth(month, 1)}-01T02:00:00.000Z`,
+      progress: demoProfiles.map(profile => {
+        const [status, rating, startDay, finishDay] = template.progress[profile.id] ?? ['not_started', null, null, null];
+        return {
+          id: `demo-closed-${month}-${profile.id}`,
+          user_id: profile.id,
+          game_id: template.gameId,
+          status,
+          rating,
+          rating_mode: 'simple',
+          rating_details: null,
+          started_at: dayAt(startDay),
+          finished_at: dayAt(finishDay),
+          profile,
+        } satisfies GameProgress;
+      }),
+      comments: template.comments.map((comment, index) => demoClosedComment(template.gameId, month, `demo-closed-${month}-${index + 1}`, null, comment)),
+    };
+  });
+}
+
+export function demoClosedCycle(month: string, gameId: string, currentMonth = monthKey()): DemoClosedCycle | null {
+  return demoClosedCycles(currentMonth).find(cycle => cycle.month === month && cycle.gameId === gameId) ?? null;
+}
+
+export function demoCommentsFor(gameId: string, month: string): ClubComment[] {
+  const closed = demoClosedCycle(month, gameId);
+  if (closed) return closed.comments;
+  return demoComments.filter(comment => comment.game_id === gameId).map(comment => ({ ...comment, club_month: month }));
+}

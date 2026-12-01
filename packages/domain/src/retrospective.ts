@@ -1,5 +1,6 @@
 import { formatMonth } from './dates';
 import { isVoteChoice } from './ranking';
+import { formatScore } from './ratings';
 import type { ClubReward } from './rewards';
 import type { Game, Profile, ProgressStatus, RatingCriterion, RatingDetails, VoteChoice, VoteReason } from './types';
 
@@ -381,10 +382,6 @@ function standardDeviation(values: readonly number[]): number | null {
   return round(Math.sqrt(values.reduce((sum, value) => sum + (value - average) ** 2, 0) / values.length));
 }
 
-function formatDecimal(value: number): string {
-  return value.toFixed(1).replace('.', ',');
-}
-
 function plural(count: number, singular: string, pluralForm: string): string {
   return `${count} ${count === 1 ? singular : pluralForm}`;
 }
@@ -496,7 +493,7 @@ function indexInput(input: RetrospectiveDatasetInput): IndexedInput {
   };
 }
 
-function topReactionOf(reactions: readonly RetrospectiveReactionRow[]): { emoji: string; count: number } | null {
+export function topReactionOf(reactions: readonly Pick<RetrospectiveReactionRow, 'emoji'>[]): { emoji: string; count: number } | null {
   const counts = new Map<string, number>();
   for (const reaction of reactions) counts.set(reaction.emoji, (counts.get(reaction.emoji) ?? 0) + 1);
   let top: { emoji: string; count: number } | null = null;
@@ -612,7 +609,7 @@ const highlightBuilders: ReadonlyArray<{ kind: RetrospectiveHighlightKind; evalu
     evaluate: stage => {
       const count = ratingsOf(stage).length;
       if (stage.averageRating === null || count < 2) return null;
-      return { rank: [stage.averageRating, count], valueLabel: formatDecimal(stage.averageRating), detail: `Média de ${count} notas` };
+      return { rank: [stage.averageRating, count], valueLabel: formatScore(stage.averageRating), detail: `Média de ${count} notas` };
     },
   },
   {
@@ -622,8 +619,8 @@ const highlightBuilders: ReadonlyArray<{ kind: RetrospectiveHighlightKind; evalu
       if (ratings.length < 3 || stage.ratingStdDev === null || stage.ratingStdDev === 0) return null;
       return {
         rank: [stage.ratingStdDev],
-        valueLabel: `±${formatDecimal(stage.ratingStdDev)}`,
-        detail: `Notas de ${formatDecimal(Math.min(...ratings))} a ${formatDecimal(Math.max(...ratings))}`,
+        valueLabel: `±${formatScore(stage.ratingStdDev)}`,
+        detail: `Notas de ${formatScore(Math.min(...ratings))} a ${formatScore(Math.max(...ratings))}`,
       };
     },
   },

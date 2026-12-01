@@ -10,7 +10,7 @@ import { useAutoAnimate } from '@formkit/auto-animate/react';
 import EmojiPicker, { EmojiStyle, Theme, type EmojiClickData } from 'emoji-picker-react';
 import { CornerDownRight, MessageCircle, Send, SmilePlus, Trash2 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
-import { demoComments, demoProfiles } from '@/lib/demo-data';
+import { demoCommentsFor, demoProfiles } from '@/lib/demo-data';
 import type { ClubComment, CommentReaction, Game } from '@/lib/types';
 import { formatDateTime } from '@/lib/utils';
 import { useStaleQuery } from '@/hooks/use-stale-query';
@@ -18,6 +18,7 @@ import { useApp } from './app-provider';
 import { Avatar } from './ui/avatar';
 import { Skeleton } from './ui/skeleton';
 import { NomaiThreadConnector } from './nomai-thread-connector';
+import { MonthClosingPost } from './month-closing';
 import { BadgeMedal, useClubBadges } from './club-badges';
 
 export function Timeline({ game }: { game: Game }) {
@@ -35,7 +36,7 @@ export function Timeline({ game }: { game: Game }) {
   const [commentsParent] = useAutoAnimate<HTMLDivElement>({ duration: 160, easing: 'cubic-bezier(.22, 1, .36, 1)' });
 
   const query = useStaleQuery<ClubComment[]>(`comments:${game.id}:${selectedMonth}`, async () => {
-    if (isDemo) return demoComments.map(comment => ({ ...comment, club_month: selectedMonth }));
+    if (isDemo) return demoCommentsFor(game.id, selectedMonth);
     return dataClient.readCommentTimeline({ userId: user?.id ?? '', gameId: game.id, clubMonth: selectedMonth });
   });
   const comments = query.data || [];
@@ -151,6 +152,7 @@ export function Timeline({ game }: { game: Game }) {
           </div>}
         </div>
       );})}
+      {isHistorical && !query.isInitialLoading && <MonthClosingPost month={selectedMonth} />}
     </div>
     <Dialog.Root open={Boolean(deleteTarget)} onOpenChange={open => { if (!open && !deleting) setDeleteTarget(null); }}>
       <Dialog.Portal>
