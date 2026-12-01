@@ -216,8 +216,8 @@ export default function DiscoverScreen() {
               <LoadingState label="Carregando mais jogos…" />
             ) : discoverQuery.isError ? (
               <ErrorState message={discoverQuery.error.message} onRetry={retryNextPage} />
-            ) : null
-          ) : null
+            ) : undefined
+          ) : undefined
         }
       />
 

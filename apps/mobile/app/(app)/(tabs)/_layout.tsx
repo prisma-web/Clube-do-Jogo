@@ -1,7 +1,13 @@
 import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import type { ComponentProps } from 'react';
+import type { ColorValue } from 'react-native';
 import { controlTextStyle, themeFontStyle, useNativeTheme } from '@/theme';
 import { useUiSignal } from '@/features/themes/scene-context';
+
+function TabIcon({ name, color, size }: { name: ComponentProps<typeof Ionicons>['name']; color: ColorValue; size: number }) {
+  return <Ionicons name={name} size={size} color={typeof color === 'string' ? color : undefined} />;
+}
 
 export default function TabsLayout() {
   const { colors, shape } = useNativeTheme();
@@ -20,23 +26,23 @@ export default function TabsLayout() {
     >
       <Tabs.Screen
         name="jogo-do-mes"
-        options={{ title: 'Jogo do mês', tabBarIcon: ({ color, size }) => <Ionicons name="game-controller" size={size} color={color} /> }}
+        options={{ title: 'Jogo do mês', tabBarIcon: props => <TabIcon name="game-controller" {...props} /> }}
       />
       <Tabs.Screen
         name="ranking"
-        options={{ title: 'Ranking', tabBarIcon: ({ color, size }) => <Ionicons name="trophy" size={size} color={color} /> }}
+        options={{ title: 'Ranking', tabBarIcon: props => <TabIcon name="trophy" {...props} /> }}
       />
       <Tabs.Screen
         name="jogos"
-        options={{ title: 'Explorar', tabBarIcon: ({ color, size }) => <Ionicons name="compass" size={size} color={color} /> }}
+        options={{ title: 'Explorar', tabBarIcon: props => <TabIcon name="compass" {...props} /> }}
       />
       <Tabs.Screen
         name="seus-jogos"
-        options={{ title: 'Meus jogos', tabBarIcon: ({ color, size }) => <Ionicons name="library" size={size} color={color} /> }}
+        options={{ title: 'Meus jogos', tabBarIcon: props => <TabIcon name="library" {...props} /> }}
       />
       <Tabs.Screen
         name="perfil"
-        options={{ title: 'Perfil', tabBarIcon: ({ color, size }) => <Ionicons name="person" size={size} color={color} /> }}
+        options={{ title: 'Perfil', tabBarIcon: props => <TabIcon name="person" {...props} /> }}
       />
     </Tabs>
   );

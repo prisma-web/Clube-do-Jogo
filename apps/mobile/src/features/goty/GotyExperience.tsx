@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, type ScrollViewInstance, type ViewInstance } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -30,8 +30,8 @@ export function GotyExperience() {
   const [selectedBolaoView, setBolaoView] = useState<BolaoView>('ballot');
   const [reviewOpen, setReviewOpen] = useState(false);
   const [manualRefresh, setManualRefresh] = useState(false);
-  const scrollRef = useRef<ScrollView>(null);
-  const contentRef = useRef<View>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const contentRef = useRef<ViewInstance>(null);
 
   if (seenTabParam !== params.tab) {
     setSeenTabParam(params.tab);
@@ -46,7 +46,7 @@ export function GotyExperience() {
     scrollRef.current?.scrollTo({ y: 0, animated: false });
   }, [router]);
 
-  const scrollToNode = useCallback((node: View | null) => {
+  const scrollToNode = useCallback((node: ViewInstance | null) => {
     const content = contentRef.current;
     if (!node || !content) return;
     node.measureLayout(

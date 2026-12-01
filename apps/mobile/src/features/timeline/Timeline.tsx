@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { Keyboard, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Keyboard, Pressable, StyleSheet, Text, TextInput, View, type ViewInstance } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Avatar } from '@/components/Avatar';
@@ -76,9 +76,9 @@ function Discussion({ gameId, clubMonth }: TimelineProps) {
   }), [gameId, progress, userId]);
   const visibilityOf = (comment: ClubComment): SpoilerVisibility => revealedIds.has(comment.id) ? 'revealed' : spoilerVisibility(comment, viewer);
   const reveal = (commentId: string) => setRevealedIds(current => new Set(current).add(commentId));
-  const composerRef = useRef<View>(null);
+  const composerRef = useRef<ViewInstance>(null);
   const keepComposerAboveKeyboard = useKeepFormAboveKeyboard(composerRef);
-  const replyComposerRef = useRef<View>(null);
+  const replyComposerRef = useRef<ViewInstance>(null);
   const keepReplyAboveKeyboard = useKeepFormAboveKeyboard(replyComposerRef);
   const [replyingTo, setReplyingTo] = useState<string | null>(null);
   const [replyBody, setReplyBody] = useState('');
@@ -457,7 +457,7 @@ function CommentCard({
   const colors = useThemeColors();
   const styles = useStyles();
   const isMine = Boolean(userId) && comment.user_id === userId;
-  const editFormRef = useRef<View>(null);
+  const editFormRef = useRef<ViewInstance>(null);
   const keepEditFormAboveKeyboard = useKeepFormAboveKeyboard(editFormRef);
   const authorName = comment.profile?.name || 'Membro';
   return (
