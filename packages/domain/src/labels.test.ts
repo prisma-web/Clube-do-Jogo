@@ -2,6 +2,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   appRoleLabels,
+  clubBadgeDescription,
+  clubBadgeKindLabels,
+  clubBadgesEmptyLabel,
+  clubBadgeTitle,
   discoverSourceLabels,
   gameDescriptionFallback,
   gotyCategorySectionLabels,
@@ -21,6 +25,7 @@ import {
   voteReasonLabel,
   voteReasonLabels,
 } from './labels';
+import type { ClubBadge } from './badges';
 import type { VoteReason } from './types';
 
 test('pins the visible names of domain concepts', () => {
@@ -108,4 +113,23 @@ test('falls back when a negative vote has no known reason', () => {
 
 test('pins the text shown for a game without description', () => {
   assert.equal(gameDescriptionFallback, 'Sem descrição disponível.');
+});
+
+test('pins how badges are named and explained', () => {
+  assert.deepEqual(clubBadgeKindLabels, {
+    finish_streak: { emoji: '🔥', name: 'Meses seguidos' },
+    first_finisher: { emoji: '🏁', name: 'Terminou primeiro' },
+    comment_of_month: { emoji: '💬', name: 'Comentário do mês' },
+  });
+  const game = { id: 'hades', title: 'Hades', image_url: null };
+  const streak: ClubBadge = { id: 's', kind: 'finish_streak', userId: 'u', month: '2026-09', game, months: 3, firstMonth: '2026-07' };
+  const first: ClubBadge = { id: 'f', kind: 'first_finisher', userId: 'u', month: '2026-09', game };
+  const comment: ClubBadge = { id: 'c', kind: 'comment_of_month', userId: 'u', month: '2026-09', game, reactors: 4 };
+  assert.deepEqual([streak, first, comment].map(clubBadgeTitle), ['3 meses seguidos', 'Terminou primeiro', 'Comentário do mês']);
+  assert.deepEqual([streak, first, comment].map(clubBadgeDescription), [
+    'Terminou o jogo do mês de julho de 2026 a setembro de 2026.',
+    'Primeira pessoa do clube a terminar Hades em setembro de 2026.',
+    'Comentário que recebeu reações de mais gente em setembro de 2026: 4 pessoas.',
+  ]);
+  assert.equal(clubBadgesEmptyLabel, 'Nenhum selo ainda. Termine o jogo do mês, de preferência antes de todo mundo.');
 });

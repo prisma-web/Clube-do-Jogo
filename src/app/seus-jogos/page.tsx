@@ -12,7 +12,7 @@ import { createClient } from '@/lib/supabase/client';
 import { fetchProfileWithGames } from '@/lib/data';
 import { transitionProgress } from '@/lib/progress';
 import type { Game, LibraryGame, ProfileWithGames, ProgressStatus, UserPlatform } from '@/lib/types';
-import { useStaleQuery } from '@/hooks/use-stale-query';
+import { invalidateStaleQueries, useStaleQuery } from '@/hooks/use-stale-query';
 import { useApp } from '@/components/app-provider';
 import { GameListCard } from '@/components/game-list-card';
 import { ListSkeleton, Skeleton } from '@/components/ui/skeleton';
@@ -129,7 +129,10 @@ function YourGamesPanel() {
     const next = rebuild(data, data.library.map(row => row.game.id === item.game.id ? { ...row, progress, updatedAt: now } : row));
     setProgressTarget(null);
     if (isDemo) query.setData(next);
-    else await runOptimistic('Atualizando progresso…', () => query.setData(next), () => query.setData(data), () => dataClient.upsertProgress({ userId: user!.id, gameId: item.game.id, progress, updatedAt: now }));
+    else {
+      const saved = await runOptimistic('Atualizando progresso…', () => query.setData(next), () => query.setData(data), () => dataClient.upsertProgress({ userId: user!.id, gameId: item.game.id, progress, updatedAt: now }));
+      if (saved) invalidateStaleQueries('club-badges:');
+    }
   }
 
   async function searchGames(event: React.FormEvent) {

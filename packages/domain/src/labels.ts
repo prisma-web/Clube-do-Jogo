@@ -1,3 +1,5 @@
+import type { ClubBadge, ClubBadgeKind } from './badges';
+import { formatMonth } from './dates';
 import type { GotyCategorySection, GotyEventStatus } from './goty';
 import type { LibraryQuickFilter, LibrarySortMode } from './library';
 import type { MonthStoryMilestoneKind } from './month-closing';
@@ -107,6 +109,30 @@ export const retrospectiveAffinityRoleLabels: Readonly<Record<RetrospectiveAffin
 };
 
 export const RETROSPECTIVE_AFFINITY_EXPLANATION = 'Mede o quanto as notas de vocês batem nos jogos que ambos avaliaram: 100% significa notas idênticas e cada 1 ponto de diferença média reduz 10%.';
+
+export const clubBadgeKindLabels: Readonly<Record<ClubBadgeKind, { readonly emoji: string; readonly name: string }>> = {
+  finish_streak: { emoji: '🔥', name: 'Meses seguidos' },
+  first_finisher: { emoji: '🏁', name: 'Terminou primeiro' },
+  comment_of_month: { emoji: '💬', name: 'Comentário do mês' },
+};
+
+export function clubBadgeTitle(badge: ClubBadge): string {
+  return badge.kind === 'finish_streak' ? `${badge.months} meses seguidos` : clubBadgeKindLabels[badge.kind].name;
+}
+
+export function clubBadgeDescription(badge: ClubBadge): string {
+  const month = (value: string) => formatMonth(value, { capitalize: false });
+  switch (badge.kind) {
+    case 'finish_streak':
+      return `Terminou o jogo do mês de ${month(badge.firstMonth)} a ${month(badge.month)}.`;
+    case 'first_finisher':
+      return `Primeira pessoa do clube a terminar ${badge.game.title} em ${month(badge.month)}.`;
+    case 'comment_of_month':
+      return `Comentário que recebeu reações de mais gente em ${month(badge.month)}: ${badge.reactors} pessoas.`;
+  }
+}
+
+export const clubBadgesEmptyLabel = 'Nenhum selo ainda. Termine o jogo do mês, de preferência antes de todo mundo.';
 
 export const gameDescriptionFallback = 'Sem descrição disponível.';
 
