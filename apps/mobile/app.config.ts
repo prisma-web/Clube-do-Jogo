@@ -1,3 +1,4 @@
+/// <reference types="node" />
 import { relative } from 'node:path';
 import type { ExpoConfig } from 'expo/config';
 
