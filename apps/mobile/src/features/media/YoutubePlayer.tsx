@@ -19,7 +19,7 @@ export function YoutubePlayer({ embedUrl, title, autoplay, style, onPlayerState,
   onPlayerState?: (state: YoutubePlayerState) => void;
   ref?: Ref<YoutubePlayerHandle>;
 }) {
-  const webViewRef = useRef<WebView>(null);
+  const webViewRef = useRef<WebView<object>>(null);
   const embedderOrigin = useMemo(() => youtubeEmbedderOrigin(getMobileSiteUrl(), Application.applicationId), []);
   const source = useMemo(() => youtubePlayerSource(embedUrl, embedderOrigin, { autoplay }), [autoplay, embedUrl, embedderOrigin]);
   useImperativeHandle(ref, () => ({ pause: () => webViewRef.current?.injectJavaScript(PAUSE_PLAYER_SCRIPT) }), []);
@@ -37,7 +37,7 @@ export function YoutubePlayer({ embedUrl, title, autoplay, style, onPlayerState,
   }
 
   return (
-    <WebView
+    <WebView<object>
       ref={webViewRef}
       key={embedUrl}
       source={source}

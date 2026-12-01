@@ -33,28 +33,28 @@ function mapFixtures(transform = value => value) {
   return { android, ios };
 }
 
-test('accepts only the captured 20/21 React split diagnostic', () => {
+test('accepts only the captured 19/20 React split diagnostic', () => {
   const result = run('doctor', '--log', doctorFixture(), '--exit-code', '1');
   assert.equal(result.status, 0, result.stderr);
-  assert.deepEqual(JSON.parse(result.stdout).checks, { passed: 20, total: 21, failed: 1 });
+  assert.deepEqual(JSON.parse(result.stdout).checks, { passed: 19, total: 20, failed: 1 });
 });
 
 test('rejects a changed duplicate version', () => {
-  const result = run('doctor', '--log', doctorFixture(value => value.replace('react@19.2.4', 'react@19.2.5')), '--exit-code', '1');
+  const result = run('doctor', '--log', doctorFixture(value => value.replace('react@19.3.1', 'react@19.3.2')), '--exit-code', '1');
   assert.equal(result.status, 1);
-  assert.match(result.stderr, /sole accepted 20\/21 React split diagnostic/);
+  assert.match(result.stderr, /sole accepted 19\/20 React split diagnostic/);
 });
 
 test('rejects a changed duplicate path', () => {
   const result = run('doctor', '--log', doctorFixture(value => value.replace('../../node_modules/react)', '../node_modules/react)')), '--exit-code', '1');
   assert.equal(result.status, 1);
-  assert.match(result.stderr, /sole accepted 20\/21 React split diagnostic/);
+  assert.match(result.stderr, /sole accepted 19\/20 React split diagnostic/);
 });
 
 test('rejects an additional Doctor failure', () => {
   const result = run('doctor', '--log', doctorFixture(value => `${value}\n✖ Unexpected failure\n`), '--exit-code', '1');
   assert.equal(result.status, 1);
-  assert.match(result.stderr, /sole accepted 20\/21 React split diagnostic/);
+  assert.match(result.stderr, /sole accepted 19\/20 React split diagnostic/);
 });
 
 test('rejects a changed Doctor exit code', () => {

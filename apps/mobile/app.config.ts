@@ -84,8 +84,9 @@ const config: ExpoConfig = {
   },
   plugins: [
     'expo-router',
+    'expo-image',
+    'expo-status-bar',
     ['expo-dev-client', { addGeneratedScheme: !isDistributed }],
-    './plugins/withUISceneLifecycle',
     './plugins/withReleaseSigning',
     './plugins/withNetworkTimeouts',
     ['expo-build-properties', { android: { usesCleartextTraffic: localHttp } }],
