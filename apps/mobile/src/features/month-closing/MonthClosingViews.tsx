@@ -138,7 +138,7 @@ export function MonthBackCover({ closing }: { closing: MonthClosing }) {
   const [scale] = useRatingScale();
   function openDiscussion() {
     setSelectedMonth(closing.month);
-    router.navigate({ pathname: '/(app)/(tabs)/jogo-do-mes', params: { section: 'timeline' } });
+    router.navigate('/(app)/clube/conversa');
   }
   return (
     <View accessibilityLabel={`Contracapa de ${closing.label}`} testID="month-back-cover" style={styles.backCover}>
