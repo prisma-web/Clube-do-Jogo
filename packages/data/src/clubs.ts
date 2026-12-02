@@ -30,6 +30,31 @@ function membershipFromRow(value: unknown): ClubMembership | null {
   return { id, name, slug, role: row.role, joinedAt: row.joined_at };
 }
 
+export const LEGACY_CLUB_ID = '00000000-0000-4000-8000-000000000001';
+
+export async function readActiveMemberIds(client: DataSupabaseClient, clubId: string): Promise<string[]> {
+  const { data, error } = await client.from('club_memberships')
+    .select('user_id')
+    .eq('club_id', clubId)
+    .eq('status', 'active');
+  if (error) throw error;
+  return ((data || []) as Array<{ user_id: string }>).map(row => row.user_id);
+}
+
+export interface PlayedCycleRow {
+  month: string;
+  game_id: string;
+  status: 'active' | 'closed';
+  started_at: string | null;
+  closed_at: string | null;
+}
+
+export function playedCycleRows(rows: ReadonlyArray<{ month: string; game_id: string | null; status: string; started_at: string | null; closed_at: string | null }>): PlayedCycleRow[] {
+  return rows.flatMap(row => row.game_id
+    ? [{ month: row.month, game_id: row.game_id, status: row.status === 'active' ? 'active' as const : 'closed' as const, started_at: row.started_at, closed_at: row.closed_at }]
+    : []);
+}
+
 export function sortMemberships(memberships: readonly ClubMembership[]): ClubMembership[] {
   return [...memberships].sort((left, right) =>
     right.joinedAt.localeCompare(left.joinedAt) || left.name.localeCompare(right.name, 'pt-BR') || left.id.localeCompare(right.id));

@@ -16,6 +16,8 @@ import { Avatar } from '@/components/Avatar';
 import { Sheet } from '@/components/Sheet';
 import { EmptyState, ErrorState, LoadingState } from '@/components/StateViews';
 import { NoClubState } from '@/features/clubs';
+import { ClubShelfEntry } from '@/features/month-closing';
+import { RetrospectiveHomeBanner } from '@/features/retrospective/RetrospectiveHomeBanner';
 import { CycleHero, type ProgressRow } from '@/features/club/CycleHero';
 import { useGameActions } from '@/features/diary/GameActions';
 import { Stars } from '@/features/diary/Stars';
@@ -99,6 +101,8 @@ function ClubPage() {
           <Text style={styles.pageTitle} numberOfLines={1}>{title}</Text>
           {!isDemo && clubs.length ? <Ionicons name="chevron-down" size={20} color={colors.zinc400} /> : null}
         </Pressable>
+
+        <RetrospectiveHomeBanner />
 
         {cycles.isLoading ? (
           <View style={styles.heroPlaceholder}><LoadingState label="Carregando o clube…" /></View>
@@ -202,6 +206,8 @@ function ClubPage() {
             </Section>
           </View>
         ) : null}
+
+        <ClubShelfEntry />
 
         <Section title="Mais">
           <MoreRow icon="time-outline" label="Ciclos anteriores" value={pastCount ? String(pastCount) : undefined} onPress={() => router.push('/(app)/clube/ciclos')} />

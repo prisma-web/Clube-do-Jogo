@@ -18,7 +18,7 @@ import {
   type RetrospectiveYearData,
 } from '@clube-do-jogo/domain';
 import { Avatar } from '@/components/ui/avatar';
-import { Dialog, DialogContent } from '@/components/ui/dialog';
+import { Sheet } from '@/components/ui/sheet';
 import { cn } from '@/lib/utils';
 import { EASE_OUT, useRetrospectiveReducedMotion } from './retrospective-motion';
 import {
@@ -343,24 +343,22 @@ export function CompareSection({ data, personal, comparison, scale, onSelectComp
         </button>
       )}
 
-      <Dialog open={dialog !== null} onOpenChange={open => { if (!open) setDialog(null); }}>
-        {dialog?.kind === 'detail' && (
-          <DialogContent title={`Afinidade com ${memberName(dialog.affinity.profile)}`} description="Notas de cada jogo que vocês dois avaliaram.">
-            <AffinityDetail
-              personal={personal}
-              affinity={dialog.affinity}
-              scale={scale}
-              onSelectStage={closeAndSelect}
-              onCompare={() => { setDialog(null); onSelectCompare(dialog.affinity.profile.id); }}
-            />
-          </DialogContent>
-        )}
-        {dialog?.kind === 'all' && (
-          <DialogContent title="Todas as afinidades" description={`Do mais parecido ao mais diferente de ${personal.isSelf ? 'você' : memberName(personal.profile)}.`}>
-            <AllAffinities affinities={personal.affinities} scale={scale} onOpen={affinity => setDialog({ kind: 'detail', affinity })} />
-          </DialogContent>
-        )}
-      </Dialog>
+      {dialog?.kind === 'detail' && (
+        <Sheet open onOpenChange={open => { if (!open) setDialog(null); }} title={`Afinidade com ${memberName(dialog.affinity.profile)}`} description="Notas de cada jogo que vocês dois avaliaram.">
+          <AffinityDetail
+            personal={personal}
+            affinity={dialog.affinity}
+            scale={scale}
+            onSelectStage={closeAndSelect}
+            onCompare={() => { setDialog(null); onSelectCompare(dialog.affinity.profile.id); }}
+          />
+        </Sheet>
+      )}
+      {dialog?.kind === 'all' && (
+        <Sheet open onOpenChange={open => { if (!open) setDialog(null); }} title="Todas as afinidades" description={`Do mais parecido ao mais diferente de ${personal.isSelf ? 'você' : memberName(personal.profile)}.`}>
+          <AllAffinities affinities={personal.affinities} scale={scale} onOpen={affinity => setDialog({ kind: 'detail', affinity })} />
+        </Sheet>
+      )}
     </section>
   );
 }

@@ -434,7 +434,7 @@ test('live readMonthClosing reads snapshots, falls back to game_progress, and re
   };
 
   const { client: snapshotClient } = tableClient({
-    club_months: [nextCycle, closedCycle],
+    club_cycles: [nextCycle, closedCycle],
     cycle_progress_snapshots: [{
       id: 's1',
       cycle_month: '2026-08',
@@ -474,7 +474,7 @@ test('live readMonthClosing reads snapshots, falls back to game_progress, and re
   assert.equal(liveClosing?.highlight?.count, 2);
 
   const { client: fallbackClient } = tableClient({
-    club_months: [closedCycle],
+    club_cycles: [closedCycle],
     cycle_progress_snapshots: [],
     profiles: [{ id: userId, name: 'Ana', avatar_url: null, avatar_crop: null }],
     game_progress: [{

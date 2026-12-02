@@ -277,14 +277,14 @@ export function useGotyGameSearch(params: {
 }
 
 export function useClubHasGoty(): boolean {
-  const { ready, userId, isDemo, clubId, sessionEpoch } = useAppInternal();
+  const { ready, userId, isDemo, clubId, sessionEpoch, dataClient } = useAppInternal();
   const edition = useQuery<boolean, Error>({
     queryKey: ['goty-club-edition', sessionEpoch, userId, clubId, isDemo],
     enabled: ready && Boolean(userId) && (isDemo || Boolean(clubId)),
     staleTime: 5 * 60_000,
     queryFn: async () => {
       if (isDemo) return true;
-      return Boolean(await getGotyClient(false).readClubEdition(clubId!));
+      return Boolean(await dataClient.goty.readClubEdition(clubId!));
     },
   });
   return edition.data === true;

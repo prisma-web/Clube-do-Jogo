@@ -37,6 +37,8 @@ export default function AppGroupLayout() {
         <Stack.Screen name="clube/conversa" options={{ title: 'Conversa' }} />
         <Stack.Screen name="clube/ciclos/index" options={{ title: 'Ciclos anteriores' }} />
         <Stack.Screen name="clube/ciclos/[month]" options={{ title: 'Ciclo' }} />
+        <Stack.Screen name="retrospectiva/[year]" options={{ title: 'Retrospectiva' }} />
+        <Stack.Screen name="estante" options={{ title: 'Estante do clube' }} />
         <Stack.Screen
           name="goty-2026"
           options={{

@@ -8,8 +8,9 @@ import { useClub } from "@/components/club-provider";
 import { ClubCard } from "@/components/club/club-cards";
 import { CycleHero } from "@/components/club/cycle-hero";
 import { Conversation } from "@/components/conversation/conversation";
+import { MonthClosingPost } from "@/components/month-closing";
 import { CycleNoteSnapshots } from "@/components/notes/cycle-note-snapshots";
-import { ProgressList, ProgressSummaryLine, useClassProgress } from "@/components/progress-list";
+import { ProgressList, ProgressSummaryLine, useClassProgress, useViewerFinishedGameIds } from "@/components/progress-list";
 import { ButtonLink } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { BackLink, Page } from "@/components/ui/page";
@@ -27,6 +28,7 @@ export default function CyclePage() {
   const open = cycle?.status === "active";
   const game = cycle?.game || null;
   const progress = useClassProgress(open ? null : game?.id, month);
+  const finishedGameIds = useViewerFinishedGameIds(game?.id);
   const supabase = useMemo(() => createClient(clubId), [clubId]);
   const members = useStaleQuery<ClubMember[]>(
     CLUB_MEMBERS_KEY,
@@ -59,6 +61,7 @@ export default function CyclePage() {
         <BackLink fallbackHref={`${base}/ciclos`} label="Ciclos" />
       </div>
       <CycleHero game={game} cycle={cycle} past rows={progress.data} progressHref="#progresso" headingLevel={1} />
+      <MonthClosingPost month={month} />
       <div className="flex flex-col gap-6 min-[900px]:grid min-[900px]:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] min-[900px]:items-start min-[900px]:gap-5">
         <section aria-label="Conversa do ciclo" className="card order-2 min-w-0 px-4 pb-4 pt-1 min-[900px]:order-none">
           {threadId ? (
@@ -67,6 +70,7 @@ export default function CyclePage() {
               kind="cycle"
               threadId={threadId}
               readOnly
+              viewerFinishedGameIds={finishedGameIds}
               readOnlyNote="Ciclo encerrado: a conversa fica só para leitura."
               emptyMessage="Ninguém escreveu na conversa deste ciclo."
             />

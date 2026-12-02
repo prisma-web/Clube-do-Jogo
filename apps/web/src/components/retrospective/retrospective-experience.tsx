@@ -29,7 +29,9 @@ import {
   retrospectiveScopeLabels,
   type RetrospectiveYearData,
 } from '@clube-do-jogo/domain';
+import { LEGACY_CLUB_ID } from '@clube-do-jogo/data';
 import { useApp } from '@/components/app-provider';
+import { useClub } from '@/components/club-provider';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useRatingScale } from '@/hooks/use-rating-scale';
 import { useStaleQuery } from '@/hooks/use-stale-query';
@@ -146,6 +148,8 @@ function HeaderAction({ icon: Icon, label, onClick }: { icon: React.ComponentTyp
 
 export function RetrospectiveExperience({ initialYear }: { initialYear: number }) {
   const { user, authLoading, isDemo, dataClient, notify } = useApp();
+  const { clubId } = useClub();
+  const publicLink = !user || clubId === LEGACY_CLUB_ID;
   const [scale] = useRatingScale();
   const router = useRouter();
   const [params, setParams] = useUrlQuery();
@@ -255,7 +259,7 @@ export function RetrospectiveExperience({ initialYear }: { initialYear: number }
 
   async function copyPublicLink() {
     try {
-      await navigator.clipboard.writeText(window.location.href);
+      await navigator.clipboard.writeText(`${window.location.origin}/retrospectiva/${year}${window.location.search}`);
       notify('Link público copiado. Qualquer pessoa com o link pode ver a retrospectiva.');
     } catch {
       notify('Não foi possível copiar o link. Copie o endereço da barra do navegador.');
@@ -264,7 +268,7 @@ export function RetrospectiveExperience({ initialYear }: { initialYear: number }
 
   function changeYear(next: number) {
     if (next === year) return;
-    router.push(`/retrospectiva/${next}${window.location.search}`);
+    router.push(`${window.location.pathname.replace(/\/retrospectiva(?:\/\d{4})?$/, '')}/retrospectiva/${next}${window.location.search}`);
   }
 
   if (!availability.active) {
@@ -296,7 +300,7 @@ export function RetrospectiveExperience({ initialYear }: { initialYear: number }
             <p className="mt-1 text-sm text-zinc-400">{subtitle}</p>
             <div className="mt-3 flex flex-wrap gap-2">
               <HeaderAction icon={HelpCircle} label="Como funciona" onClick={() => setHelpOpen(true)} />
-              <HeaderAction icon={Link2} label="Copiar link público" onClick={() => void copyPublicLink()} />
+              {publicLink && <HeaderAction icon={Link2} label="Copiar link público" onClick={() => void copyPublicLink()} />}
             </div>
           </div>
           {data.availableYears.length > 1 && (

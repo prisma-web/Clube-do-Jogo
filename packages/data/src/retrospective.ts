@@ -18,6 +18,8 @@ import {
   type VoteReason,
 } from '@clube-do-jogo/domain';
 import type { DemoStore } from './demo';
+import { CLUB_REQUIRED_MESSAGE } from './club-scope';
+import { playedCycleRows, readActiveMemberIds } from './clubs';
 import { DataError, withDataErrors } from './errors';
 import { gameRowsAsDomain, type DataSupabaseClient, type Json } from './supabase';
 
@@ -86,10 +88,17 @@ function progressRow(row: { user_id: string; game_id: string; status: string; ra
 export class RetrospectiveDataClient {
   private readonly supabase: DataSupabaseClient | null;
   private readonly demo: DemoStore | null;
+  private readonly clubId: string | null;
 
-  constructor(supabase?: DataSupabaseClient | null, demo?: DemoStore | null) {
+  constructor(supabase?: DataSupabaseClient | null, demo?: DemoStore | null, clubId?: string | null) {
     this.supabase = supabase ?? null;
     this.demo = demo ?? null;
+    this.clubId = clubId ?? null;
+  }
+
+  private club(operation: string): string {
+    if (!this.clubId) throw new DataError(operation, CLUB_REQUIRED_MESSAGE);
+    return this.clubId;
   }
 
   private client(operation: string): DataSupabaseClient {
@@ -102,7 +111,8 @@ export class RetrospectiveDataClient {
   async readAvailableYears({ isDemo }: RetrospectiveYearsQuery): Promise<number[]> {
     if (isDemo) return [DEMO_RETROSPECTIVE_YEAR];
     return withDataErrors('ler anos da retrospectiva', 'Não foi possível carregar os anos da retrospectiva.', async () => {
-      const response = await this.client('ler anos da retrospectiva').from('club_months').select('month');
+      const clubId = this.club('ler anos da retrospectiva');
+      const response = await this.client('ler anos da retrospectiva').from('club_cycles').select('month').eq('club_id', clubId);
       return yearsFromMonths(rowsOf(response));
     });
   }
@@ -129,8 +139,15 @@ export class RetrospectiveDataClient {
 
   private async liveInput(year: number, userId: string | null): Promise<RetrospectiveDatasetInput> {
     const client = this.client('carregar retrospectiva');
+    const clubId = this.club('carregar retrospectiva');
     const first = `${year}-01`;
     const last = `${year}-12`;
+    const [memberIds, gotyEventRes] = await Promise.all([
+      readActiveMemberIds(client, clubId),
+      client.from('goty_events').select('edition_year').eq('club_id', clubId).eq('edition_year', year).maybeSingle(),
+    ]);
+    if (gotyEventRes.error) throw gotyEventRes.error;
+    const hasGoty = Boolean(gotyEventRes.data);
     const [
       cyclesRes,
       monthsRes,
@@ -147,41 +164,40 @@ export class RetrospectiveDataClient {
       noteSnapshotsRes,
       grantsRes,
     ] = await Promise.all([
-      client.from('club_months').select('month, game_id, status, started_at, closed_at').gte('month', first).lte('month', last).order('month', { ascending: true }),
-      client.from('club_months').select('month'),
-      client.from('profiles').select('id, name, avatar_url, avatar_crop, bio, created_at').order('name', { ascending: true }),
-      client.from('cycle_progress_snapshots').select('cycle_month, game_id, user_id, status, rating, rating_details').gte('cycle_month', first).lte('cycle_month', last),
+      client.from('club_cycles').select('month, game_id, status, started_at, closed_at').eq('club_id', clubId).gte('month', first).lte('month', last).order('month', { ascending: true }),
+      client.from('club_cycles').select('month').eq('club_id', clubId),
+      whenIds(memberIds, () => client.from('profiles').select('id, name, avatar_url, avatar_crop, bio, created_at').in('id', memberIds).order('name', { ascending: true })),
+      client.from('cycle_progress_snapshots').select('cycle_month, game_id, user_id, status, rating, rating_details').eq('club_id', clubId).gte('cycle_month', first).lte('cycle_month', last),
       client.from('ranking_snapshots')
         .select('target_month, game_id, position, vote_count, voter_ids, would_play_count, neutral_count, would_not_play_count, would_play_user_ids, neutral_user_ids, would_not_play_user_ids')
+        .eq('club_id', clubId)
         .gte('target_month', first)
         .lte('target_month', last),
-      client.from('votes').select('user_id, game_id, vote_month, choice, reason').gte('vote_month', first).lte('vote_month', last),
-      client.from('club_comments').select('id, user_id, game_id, club_month').gte('club_month', first).lte('club_month', last),
-      client.from('comment_reactions').select('comment_id, user_id, game_id, club_month, emoji').gte('club_month', first).lte('club_month', last),
+      client.from('votes').select('user_id, game_id, vote_month, choice, reason').eq('club_id', clubId).gte('vote_month', first).lte('vote_month', last),
+      client.from('club_comments').select('id, user_id, game_id, club_month').eq('club_id', clubId).gte('club_month', first).lte('club_month', last),
+      client.from('comment_reactions').select('comment_id, user_id, game_id, club_month, emoji').eq('club_id', clubId).gte('club_month', first).lte('club_month', last),
       client.from('club_cycle_events')
         .select('cycle_month, action, game_id, previous_game_id, reverted_at, created_at')
+        .eq('club_id', clubId)
         .gte('cycle_month', first)
         .lte('cycle_month', last)
         .eq('action', 'game_changed')
         .is('reverted_at', null),
-      client.from('club_rewards').select('id, club_month, code, name, description, theme_id').gte('club_month', first).lte('club_month', last),
-      client.from('goty_personal_categories').select('id, name, display_order').eq('edition_year', year),
-      client.from('goty_personal_picks').select('user_id, category_id, game_title, game_image_url').eq('edition_year', year),
+      client.from('club_rewards').select('id, club_month, code, name, description, theme_id').eq('club_id', clubId).gte('club_month', first).lte('club_month', last),
+      hasGoty ? client.from('goty_personal_categories').select('id, name, display_order').eq('edition_year', year) : noRows<{ id: string; name: string; display_order: number }>(),
+      hasGoty
+        ? whenIds(memberIds, () => client.from('goty_personal_picks').select('user_id, category_id, game_title, game_image_url').eq('edition_year', year).in('user_id', memberIds))
+        : noRows<{ user_id: string; category_id: string; game_title: string; game_image_url: string | null }>(),
       whenViewer(userId, viewerId => client.from('cycle_note_snapshots')
         .select('note_id, cycle_month, game_id, user_id')
+        .eq('club_id', clubId)
         .eq('user_id', viewerId)
         .gte('cycle_month', first)
         .lte('cycle_month', last)),
       whenViewer(userId, viewerId => client.from('user_reward_grants').select('reward_id, granted_at, user_id').eq('user_id', viewerId)),
     ]);
 
-    const cycles: RetrospectiveCycleRow[] = rowsOf(cyclesRes).map(row => ({
-      month: row.month,
-      game_id: row.game_id,
-      status: row.status === 'active' ? 'active' : 'closed',
-      started_at: row.started_at,
-      closed_at: row.closed_at,
-    }));
+    const cycles: RetrospectiveCycleRow[] = playedCycleRows(rowsOf(cyclesRes));
     const progressSnapshots = rowsOf(snapshotsRes).map(row => ({ ...progressRow(row), cycle_month: row.cycle_month }));
     const rankingSnapshots = rowsOf(rankingRes);
     const cycleEvents = rowsOf(eventsRes);
@@ -199,12 +215,14 @@ export class RetrospectiveDataClient {
 
     const [gamesRes, liveProgressRes, favoritesRes, notesRes] = await Promise.all([
       whenIds(gameIds, () => client.from('games').select('*').in('id', gameIds)),
-      whenIds(liveGameIds, () => client.from('game_progress').select('game_id, user_id, status, rating, rating_details').in('game_id', liveGameIds)),
-      whenIds(cycleGameIds, () => client.from('favorite_games').select('user_id, game_id').in('game_id', cycleGameIds)),
+      whenIds(liveGameIds.length && memberIds.length ? liveGameIds : [], () => client.from('game_progress').select('game_id, user_id, status, rating, rating_details').in('game_id', liveGameIds).in('user_id', memberIds)),
+      whenIds(cycleGameIds.length && memberIds.length ? cycleGameIds : [], () => client.from('favorite_games').select('user_id, game_id').in('game_id', cycleGameIds).in('user_id', memberIds)),
       whenViewer(userId, viewerId => whenIds(liveGameIds, () => client.from('game_notes').select('id, game_id, user_id').eq('user_id', viewerId).in('game_id', liveGameIds))),
     ]);
 
     const gotyCategories = rowsOf(gotyCategoriesRes);
+    const rewards = rowsOf(rewardsRes);
+    const clubRewardIds = new Set(rewards.map(reward => reward.id));
     const votes: RetrospectiveVoteRow[] = rowsOf(votesRes).flatMap(row => isVoteChoice(row.choice)
       ? [{ user_id: row.user_id, game_id: row.game_id, vote_month: row.vote_month, choice: row.choice, reason: voteReason(row.reason) }]
       : []);
@@ -223,15 +241,15 @@ export class RetrospectiveDataClient {
       comments: rowsOf(commentsRes),
       reactions: rowsOf(reactionsRes),
       cycleEvents,
-      rewards: rowsOf(rewardsRes),
+      rewards,
       favorites: rowsOf(favoritesRes),
-      gotyCategories: gotyCategories.length || year !== GOTY_2026_EDITION_YEAR
+      gotyCategories: !hasGoty || gotyCategories.length || year !== GOTY_2026_EDITION_YEAR
         ? gotyCategories
         : GOTY_2026_PERSONAL_CATEGORIES.map(category => ({ id: category.id, name: category.name, display_order: category.display_order })),
       gotyPicks: rowsOf(gotyPicksRes),
       noteSnapshots: rowsOf(noteSnapshotsRes).filter(row => row.user_id === userId),
       notes: rowsOf(notesRes).filter(row => row.user_id === userId),
-      rewardGrants: rowsOf(grantsRes).filter(row => row.user_id === userId),
+      rewardGrants: rowsOf(grantsRes).filter(row => row.user_id === userId && clubRewardIds.has(row.reward_id)),
     };
   }
 }

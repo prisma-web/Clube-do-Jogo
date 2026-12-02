@@ -32,8 +32,11 @@ function recorder(results: Record<string, Result | ((chain: Step[]) => Result)>)
       return query;
     },
   } as unknown as SupabaseClient;
-  return { client: createDataClient({ supabase }), calls };
+  return { client: createDataClient({ supabase, clubId: CLUB }), calls };
 }
+
+const CLUB = 'club-1';
+const CLUB_TABLES = ['club_cycles', 'club_memberships', 'cycle_progress_snapshots', 'club_comments', 'comment_reactions'];
 
 const reactionPage = (from: number, size: number) => Array.from({ length: size }, (_, index) => ({
   id: `r${from + index}`,
@@ -60,7 +63,8 @@ const liveProgressPage = (from: number, size: number) => Array.from({ length: si
 }));
 
 const liveRows: Record<string, Result | ((chain: Step[]) => Result)> = {
-  club_months: {
+  club_memberships: { data: [{ user_id: 'ana' }, { user_id: 'bia' }] },
+  club_cycles: {
     data: [
       { month: '2026-09', game_id: 'hades', status: 'closed', started_at: '2026-09-01T00:00:00Z', closed_at: '2026-09-30T00:00:00Z' },
       { month: '2026-10', game_id: 'celeste', status: 'active', started_at: '2026-10-01T00:00:00Z', closed_at: null },
@@ -112,13 +116,29 @@ test('live badges come from cycles and every page of frozen progress, live progr
   const comments = calls.find(call => call.table === 'club_comments');
   assert.deepEqual(comments?.chain.find(step => step[0] === 'in'), ['in', 'club_month', ['2026-09']]);
   const live = calls.find(call => call.table === 'game_progress');
-  assert.deepEqual(live?.chain.find(step => step[0] === 'in'), ['in', 'game_id', ['celeste']]);
+  assert.deepEqual(live?.chain.filter(step => step[0] === 'in'), [['in', 'game_id', ['celeste']], ['in', 'user_id', ['ana', 'bia']]]);
+  for (const call of calls.filter(item => CLUB_TABLES.includes(item.table))) {
+    assert.ok(call.chain.some(step => step[0] === 'eq' && step[1] === 'club_id' && step[2] === CLUB), `${call.table} is scoped to the club`);
+  }
+});
+
+test('a cycle without a game is not a played cycle', async () => {
+  const { client } = recorder({
+    ...liveRows,
+    club_cycles: { data: [{ month: '2026-08', game_id: null, status: 'closed', started_at: null, closed_at: null }] },
+  });
+  assert.deepEqual(await client.readClubBadges({ isDemo: false }), {});
+});
+
+test('live badges need a club', async () => {
+  const supabase = { from: () => { throw new Error('no read without a club'); } } as unknown as SupabaseClient;
+  await assert.rejects(createDataClient({ supabase }).readClubBadges({ isDemo: false }), DataError);
 });
 
 test('a club without cycles has no badges and reads nothing else', async () => {
-  const { client, calls } = recorder({ club_months: { data: [] } });
+  const { client, calls } = recorder({ club_cycles: { data: [] }, club_memberships: { data: [] } });
   assert.deepEqual(await client.readClubBadges({ isDemo: false }), {});
-  assert.deepEqual(calls.map(call => call.table), ['club_months']);
+  assert.deepEqual(calls.map(call => call.table).sort(), ['club_cycles', 'club_memberships']);
 });
 
 test('read failures surface as a data error', async () => {

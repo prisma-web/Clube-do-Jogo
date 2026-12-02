@@ -5,14 +5,17 @@ import { useRouter } from "next/navigation";
 import { CalendarDays, History, Settings2, UserPlus, UsersRound } from "lucide-react";
 import { useApp } from "@/components/app-provider";
 import { useClub } from "@/components/club-provider";
+import { BadgeShelf } from "@/components/club-badges";
 import { ClubMark } from "@/components/club/club-mark";
 import { ClubCard, ConversationCard, NextMeetingCard, VotingCard } from "@/components/club/club-cards";
 import { GotyClubCard } from "@/components/goty/goty-club-card";
 import { CycleActions, CycleHero } from "@/components/club/cycle-hero";
 import { useThread } from "@/components/conversation/use-thread";
 import { MeetingCreateSheet } from "@/components/meetings/meeting-sheets";
+import { ClubShelfEntry } from "@/components/month-closing";
 import { useMeetings } from "@/components/meetings/use-meetings";
 import { ProgressList, ProgressSummaryLine, useClassProgress, type ClassProgressRow } from "@/components/progress-list";
+import { RetrospectiveBanner } from "@/components/retrospective/retrospective-banner";
 import { ButtonLink } from "@/components/ui/button";
 import { ListRow, ListSection } from "@/components/ui/list";
 import { useToast } from "@/components/ui/toast";
@@ -83,6 +86,7 @@ export default function ClubPage() {
           Convidar
         </ButtonLink>
       </header>
+      <RetrospectiveBanner />
 
       {game && activeCycle ? (
         <CycleHero
@@ -153,6 +157,8 @@ export default function ClubPage() {
             month={month}
             className="order-3 min-[900px]:order-none"
           />
+          <ClubShelfEntry className="order-4 min-[900px]:order-none" />
+          {user && <div className="order-4 min-[900px]:order-none"><BadgeShelf userId={user.id} own /></div>}
           <ListSection title="Mais" className="order-5 min-[900px]:order-none">
             <ListRow
               leading={<History className="size-5" />}

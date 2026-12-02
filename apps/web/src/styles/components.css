@@ -147,3 +147,10 @@ body,
   animation-iteration-count: 1 !important;
   transition-duration: .01ms !important;
 }
+
+.club-badge-medal {
+  border: 1px solid color-mix(in srgb, var(--badge-tone) 70%, transparent);
+  background: color-mix(in srgb, var(--badge-tone) 28%, var(--bg-raised));
+  box-shadow: 0 0 0 2px var(--bg-raised);
+}
+li.club-badge-card[data-badge-kind] { border-left: 3px solid color-mix(in srgb, var(--badge-tone) 60%, transparent); }

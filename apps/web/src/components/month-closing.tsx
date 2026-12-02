@@ -1,7 +1,6 @@
 'use client';
 
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import Link from '@/components/app-link';
 import { useMemo } from 'react';
 import { ArrowRight, ChevronRight, Gamepad2, Library, Lock, MessageCircle } from 'lucide-react';
 import {
@@ -20,7 +19,9 @@ import {
   type MonthStoryMilestone,
 } from '@clube-do-jogo/domain';
 import { useApp } from '@/components/app-provider';
+import { useClub } from '@/components/club-provider';
 import { Avatar } from '@/components/ui/avatar';
+import { ButtonLink } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useStaleQuery } from '@/hooks/use-stale-query';
 import { useRatingScale } from '@/hooks/use-rating-scale';
@@ -28,52 +29,56 @@ import { cn } from '@/lib/utils';
 
 export function useMonthClosing(month: string | null) {
   const { dataClient, user, isDemo, clubRevision } = useApp();
+  const { clubId } = useClub();
   return useStaleQuery<MonthClosing | null>(
     `month-closing:${isDemo}:${user?.id ?? ''}:${month}:${clubRevision}`,
     () => dataClient.readMonthClosing({ userId: user?.id ?? '', isDemo, month: month! }),
-    Boolean(month && (user || isDemo)),
+    Boolean(month && (isDemo || (user && clubId))),
   );
 }
 
-export function shelfHref(month: string) {
-  return `/estante?mes=${month}`;
+function useShelfHref(month?: string) {
+  const { club } = useClub();
+  const base = club ? `/c/${club.slug}/estante` : '/estante';
+  return month ? `${base}?mes=${month}` : base;
 }
 
 function Cover({ closing, className }: { closing: Pick<MonthClosing, 'game'>; className?: string }) {
-  return <img src={gameCoverUrl(closing.game.image_url)} alt={`Capa de ${closing.game.title}`} className={cn('aspect-[3/4] shrink-0 rounded-lg object-cover shadow-lg shadow-black/40', className)} />;
+  return <img src={gameCoverUrl(closing.game.image_url)} alt={`Capa de ${closing.game.title}`} className={cn('aspect-[3/4] shrink-0 rounded-lg object-cover shadow-lg', className)} />;
 }
 
 export function MonthClosingPost({ month }: { month: string }) {
   const { data: closing } = useMonthClosing(month);
   const [scale] = useRatingScale();
+  const href = useShelfHref(month);
   if (!closing) return null;
   return (
     <section aria-label={`Fechamento de ${closing.label}`} className="month-closing-post">
-      <div className="mb-3 flex items-center gap-3 text-[10px] font-extrabold uppercase tracking-[0.16em] text-zinc-500 before:h-px before:flex-1 before:bg-white/10 after:h-px after:flex-1 after:bg-white/10">{closing.monthName} fechou</div>
-      <article className="rounded-2xl border border-violet-400/35 bg-[linear-gradient(180deg,rgba(139,92,246,.14),transparent)] p-4">
+      <div className="mb-3 flex items-center gap-3 text-[10px] font-extrabold uppercase tracking-[0.16em] text-label-3 before:h-px before:flex-1 before:bg-separator after:h-px after:flex-1 after:bg-separator">{closing.monthName} fechou</div>
+      <article className="rounded-2xl border border-accent/35 bg-accent-soft p-4">
         <header className="mb-3 flex items-center gap-3">
           <Cover closing={closing} className="w-9" />
           <div className="min-w-0">
-            <p className="flex items-center gap-1.5 text-xs font-extrabold text-zinc-100"><span className="theme-logo grid size-5 place-items-center rounded-md bg-gradient-to-br from-violet-500 to-fuchsia-600 text-white"><Gamepad2 className="size-3" /></span>{monthClosingLabels.author}</p>
-            <p className="mt-0.5 truncate text-xs text-zinc-400">{closing.game.title} terminou em {closing.monthName.toLowerCase()}</p>
+            <p className="flex items-center gap-1.5 text-xs font-extrabold text-label"><span className="theme-logo grid size-5 place-items-center rounded-md bg-accent-solid text-accent-fg"><Gamepad2 className="size-3" /></span>{monthClosingLabels.author}</p>
+            <p className="mt-0.5 truncate text-xs text-label-2">{closing.game.title} terminou em {closing.monthName.toLowerCase()}</p>
           </div>
         </header>
-        <p className="text-sm leading-relaxed text-zinc-200">{monthClosingResult(closing, scale)}{closing.highlight ? ` ${monthClosingHighlightText(closing.highlight)}` : ''}</p>
+        <p className="text-sm leading-relaxed text-label">{monthClosingResult(closing, scale)}{closing.highlight ? ` ${monthClosingHighlightText(closing.highlight)}` : ''}</p>
         {(closing.finishers.length > 0 || closing.stillPlaying.length > 0) && (
           <ul className="mt-3 flex flex-wrap gap-1.5" aria-label="Notas de quem terminou">
             {closing.finishers.map(finisher => (
-              <li key={finisher.profile.id} className="inline-flex items-center gap-1.5 rounded-full border border-white/8 bg-white/[0.035] py-0.5 pl-0.5 pr-2 text-[11px] font-bold text-zinc-300">
+              <li key={finisher.profile.id} className="inline-flex items-center gap-1.5 rounded-full border border-separator bg-fill-4 py-0.5 pl-0.5 pr-2 text-[11px] font-bold text-label-2">
                 <Avatar src={finisher.profile.avatar_url} crop={finisher.profile.avatar_crop} name={finisher.profile.name} className="size-5 text-[8px]" />
                 {finisher.rating === null ? monthClosingLabels.noRatings : formatClosingScore(finisher.rating, scale)}
               </li>
             ))}
-            {closing.stillPlaying.length > 0 && <li className="inline-flex items-center rounded-full border border-white/8 bg-white/[0.035] px-2 py-0.5 text-[11px] text-zinc-400">{monthClosingStillPlayingText(closing.stillPlaying)}</li>}
+            {closing.stillPlaying.length > 0 && <li className="inline-flex items-center rounded-full border border-separator bg-fill-4 px-2 py-0.5 text-[11px] text-label-2">{monthClosingStillPlayingText(closing.stillPlaying)}</li>}
           </ul>
         )}
-        {closing.next && <p className="mt-3 text-sm text-zinc-300">{monthClosingNextText(closing.next)}</p>}
-        <Link href={shelfHref(closing.month)} className="mt-3 inline-flex h-9 items-center gap-1.5 rounded-full bg-violet-600 px-4 text-xs font-bold text-[color:var(--primary-on)] transition hover:bg-violet-500">
-          {monthClosingLabels.openShelf}<ArrowRight className="size-3.5" />
-        </Link>
+        {closing.next && <p className="mt-3 text-sm text-label-2">{monthClosingNextText(closing.next)}</p>}
+        <ButtonLink href={href} size="sm" className="mt-3">
+          {monthClosingLabels.openShelf}<ArrowRight aria-hidden />
+        </ButtonLink>
       </article>
     </section>
   );
@@ -88,41 +93,36 @@ export function ClubShelf({ boxes, selectedMonth, onSelect }: { boxes: ClubShelf
           return (
             <li key={box.month} className="flex flex-col items-center gap-1.5">
               {box.closed && box.game ? (
-                <button type="button" onClick={() => onSelect(box.month)} aria-pressed={selected} aria-label={`${box.label}: ${box.game.title}`} className={cn('club-shelf-box block w-16 overflow-hidden rounded-lg transition duration-200 sm:w-20', selected ? '-translate-y-2 ring-2 ring-violet-400' : 'opacity-80 hover:-translate-y-1 hover:opacity-100')}>
+                <button type="button" onClick={() => onSelect(box.month)} aria-pressed={selected} aria-label={`${box.label}: ${box.game.title}`} className={cn('club-shelf-box block w-16 overflow-hidden rounded-lg transition duration-200 sm:w-20', selected ? '-translate-y-2 ring-2 ring-accent' : 'opacity-80 hover:-translate-y-1 hover:opacity-100')}>
                   <img src={gameCoverUrl(box.game.image_url)} alt="" className="aspect-[3/4] w-full object-cover" />
                 </button>
               ) : (
-                <span className="grid aspect-[3/4] w-16 place-items-center rounded-lg border border-dashed border-white/15 text-[10px] font-bold text-zinc-500 sm:w-20" aria-label={`${box.label}: em andamento`}>{box.game ? <Lock className="size-3.5" /> : null}</span>
+                <span className="grid aspect-[3/4] w-16 place-items-center rounded-lg border border-dashed border-separator text-[10px] font-bold text-label-3 sm:w-20" aria-label={`${box.label}: em andamento`}>{box.game ? <Lock className="size-3.5" /> : null}</span>
               )}
-              <span className={cn('text-[10px] font-extrabold uppercase tracking-wider', selected ? 'text-violet-300' : 'text-zinc-500')}>{box.shortLabel}</span>
+              <span className={cn('text-[10px] font-extrabold uppercase tracking-wider', selected ? 'text-accent-text' : 'text-label-3')}>{box.shortLabel}</span>
             </li>
           );
         })}
       </ul>
-      <div className="club-shelf-plank mx-1 h-2 rounded-full bg-white/10 shadow-[0_6px_14px_rgba(0,0,0,.35)]" aria-hidden="true" />
+      <div className="club-shelf-plank mx-1 h-2 rounded-full bg-fill-3 shadow-[0_6px_14px_rgba(0,0,0,.35)]" aria-hidden="true" />
     </div>
   );
 }
 
 function Stat({ value, label }: { value: string; label: string }) {
-  return <div className="min-w-0"><b className="block text-xl font-black leading-tight text-zinc-50 sm:text-2xl">{value}</b><span className="block text-[11px] leading-tight text-zinc-400">{label}</span></div>;
+  return <div className="min-w-0"><b className="block text-xl font-black leading-tight text-label sm:text-2xl">{value}</b><span className="block text-[11px] leading-tight text-label-2">{label}</span></div>;
 }
 
 export function MonthBackCover({ closing }: { closing: MonthClosing }) {
-  const router = useRouter();
-  const { setSelectedMonth } = useApp();
+  const { club } = useClub();
   const [scale] = useRatingScale();
-  function openDiscussion() {
-    setSelectedMonth(closing.month);
-    router.push('/jogo-do-mes?section=timeline');
-  }
   return (
-    <article aria-label={`Contracapa de ${closing.label}`} className="month-back-cover rounded-3xl border border-white/8 bg-black/30 p-4 sm:p-5">
+    <article aria-label={`Contracapa de ${closing.label}`} className="month-back-cover rounded-3xl border border-separator bg-fill-4 p-4 sm:p-5">
       <div className="grid grid-cols-[6.5rem_1fr] gap-4 sm:grid-cols-[8.5rem_1fr]">
         <Cover closing={closing} className="w-full rounded-xl" />
         <div className="min-w-0">
-          <p className="text-[11px] font-bold text-zinc-400">{monthClosingSubtitle(closing)}</p>
-          <h2 className="mt-1 text-xl font-black tracking-[-0.02em] text-zinc-50 sm:text-2xl">{closing.game.title}</h2>
+          <p className="text-[11px] font-bold text-label-2">{monthClosingSubtitle(closing)}</p>
+          <h2 className="mt-1 text-xl font-black tracking-[-0.02em] text-label sm:text-2xl">{closing.game.title}</h2>
           <div className="mt-3 grid grid-cols-3 gap-3">
             <Stat value={closing.averageRating === null ? '–' : formatClosingScore(closing.averageRating, scale)} label={monthClosingLabels.clubRating} />
             <Stat value={`${closing.finishers.length}/${closing.memberCount}`} label={monthClosingLabels.finished} />
@@ -136,12 +136,12 @@ export function MonthBackCover({ closing }: { closing: MonthClosing }) {
         </div>
       </div>
       {closing.highlight && (
-        <figure className="mt-4 border-l-2 border-violet-400/50 pl-3">
-          <blockquote className="text-sm italic leading-relaxed text-zinc-200">“{closing.highlight.body}”</blockquote>
-          <figcaption className="mt-1 text-[11px] text-zinc-400">{closing.highlight.profile?.name ?? 'Membro'}, {monthClosingLabels.highlight} · {closing.highlight.count} {closing.highlight.emoji}</figcaption>
+        <figure className="mt-4 border-l-2 border-accent/50 pl-3">
+          <blockquote className="text-sm italic leading-relaxed text-label">“{closing.highlight.body}”</blockquote>
+          <figcaption className="mt-1 text-[11px] text-label-2">{closing.highlight.profile?.name ?? 'Membro'}, {monthClosingLabels.highlight} · {closing.highlight.count} {closing.highlight.emoji}</figcaption>
         </figure>
       )}
-      <button type="button" onClick={openDiscussion} className="mt-4 inline-flex h-9 items-center gap-1.5 rounded-xl bg-white/5 px-3 text-xs font-bold text-zinc-300 transition hover:bg-white/10 hover:text-white"><MessageCircle className="size-3.5" />Ver a discussão de {closing.monthName.toLowerCase()}</button>
+      {club && <ButtonLink href={`/c/${club.slug}/ciclos/${closing.month}`} variant="gray" size="sm" className="mt-4"><MessageCircle aria-hidden />Ver a discussão de {closing.monthName.toLowerCase()}</ButtonLink>}
     </article>
   );
 }
@@ -172,20 +172,20 @@ export function MonthStoryTimeline({ closing }: { closing: MonthClosing }) {
   }, [story.milestones]);
   return (
     <section aria-label={`${monthClosingLabels.story}: ${closing.monthName}`} className="month-story mt-5">
-      <h3 className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-zinc-500">Como foi {closing.monthName.toLowerCase()}</h3>
-      <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-zinc-400">
-        <span className="inline-flex items-center gap-1.5"><span className="h-0.5 w-4 rounded-full bg-emerald-400" />{monthClosingLabels.playingLegend}</span>
-        <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-violet-400/50" />{monthClosingLabels.commentsLegend}</span>
+      <h3 className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-label-3">Como foi {closing.monthName.toLowerCase()}</h3>
+      <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-label-2">
+        <span className="inline-flex items-center gap-1.5"><span className="h-0.5 w-4 rounded-full bg-sys-green" />{monthClosingLabels.playingLegend}</span>
+        <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-accent/50" />{monthClosingLabels.commentsLegend}</span>
       </p>
       <div className="relative mt-2 h-36 w-full">
         <svg viewBox={`0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`} preserveAspectRatio="none" className="h-full w-full" role="img" aria-label={`De ${story.firstDayLabel} a ${story.lastDayLabel}: até ${story.peakPlaying} jogando ao mesmo tempo e até ${story.peakComments} comentários num dia.`}>
-          <g className="text-violet-400" fill="currentColor" fillOpacity={0.45}>
+          <g className="text-accent" fill="currentColor" fillOpacity={0.45}>
             {story.days.map((day, index) => day.comments > 0 && <rect key={day.day} x={x(index) - barWidth / 2} y={base - barHeight(day.comments)} width={barWidth} height={barHeight(day.comments)} rx={2} />)}
           </g>
-          <g className="text-zinc-500" stroke="currentColor" strokeOpacity={0.5} strokeDasharray="3 3">
+          <g className="text-label-3" stroke="currentColor" strokeOpacity={0.5} strokeDasharray="3 3">
             {groupedMilestones.map(([dayIndex]) => <line key={dayIndex} x1={x(dayIndex)} x2={x(dayIndex)} y1={MARK_ROOM - 4} y2={base} />)}
           </g>
-          <polyline className="text-emerald-400" points={story.days.map((day, index) => `${x(index)},${playingY(day.playing)}`).join(' ')} fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+          <polyline className="text-sys-green" points={story.days.map((day, index) => `${x(index)},${playingY(day.playing)}`).join(' ')} fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
         </svg>
         <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0">
           {groupedMilestones.map(([dayIndex, items]) => (
@@ -199,11 +199,11 @@ export function MonthStoryTimeline({ closing }: { closing: MonthClosing }) {
           ))}
         </div>
       </div>
-      <div className="flex justify-between text-[10px] font-semibold text-zinc-500"><span>{story.firstDayLabel}</span><span>{story.lastDayLabel}</span></div>
+      <div className="flex justify-between text-[10px] font-semibold text-label-3"><span>{story.firstDayLabel}</span><span>{story.lastDayLabel}</span></div>
       <ol className="mt-3">
         {story.milestones.map(milestone => (
-          <li key={milestone.kind} className="flex items-start gap-3 border-t border-white/8 py-2.5 text-sm text-zinc-300">
-            <span className="w-12 shrink-0 pt-0.5 text-[11px] font-semibold text-zinc-500">{milestone.dayLabel}</span>
+          <li key={milestone.kind} className="flex items-start gap-3 border-t border-separator py-2.5 text-sm text-label-2">
+            <span className="w-12 shrink-0 pt-0.5 text-[11px] font-semibold text-label-3">{milestone.dayLabel}</span>
             {milestone.profile ? <Avatar src={milestone.profile.avatar_url} crop={milestone.profile.avatar_crop} name={milestone.profile.name} className="size-6 text-[8px]" /> : <span className="grid size-6 shrink-0 place-items-center text-sm" aria-hidden="true">{milestone.emoji}</span>}
             <span className="min-w-0 flex-1">{milestone.profile ? `${milestone.emoji} ` : ''}{monthStoryMilestoneText(milestone, closing, scale)}</span>
           </li>
@@ -215,17 +215,18 @@ export function MonthStoryTimeline({ closing }: { closing: MonthClosing }) {
 
 export function ClubShelfEntry({ className }: { className?: string }) {
   const { cycles } = useApp();
+  const href = useShelfHref();
   const closed = useMemo(() => buildClubShelf(cycles).filter(box => box.closed && box.game), [cycles]);
   if (!closed.length) return null;
   return (
-    <Link href="/estante" className={cn('club-shelf-entry flex items-center gap-3 rounded-2xl border border-white/8 bg-white/[0.025] px-3 py-2.5 transition hover:bg-white/[0.05]', className)}>
-      <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-violet-500/15 text-violet-300"><Library className="size-4" /></span>
+    <Link href={href} className={cn('club-shelf-entry card flex items-center gap-3 px-3 py-2.5 transition-colors hover:bg-fill-4', className)}>
+      <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent-text"><Library className="size-4" /></span>
       <span className="min-w-0 flex-1">
-        <span className="block text-xs font-extrabold text-zinc-100">{monthClosingLabels.shelf}</span>
-        <span className="block truncate text-[11px] text-zinc-500">{closed.length} {closed.length === 1 ? 'mês fechado' : 'meses fechados'} · {closed[closed.length - 1].game!.title} foi o último</span>
+        <span className="block text-xs font-extrabold text-label">{monthClosingLabels.shelf}</span>
+        <span className="block truncate text-[11px] text-label-3">{closed.length} {closed.length === 1 ? 'mês fechado' : 'meses fechados'} · {closed[closed.length - 1].game!.title} foi o último</span>
       </span>
-      <span className="flex -space-x-3" aria-hidden="true">{closed.slice(-3).map(box => <img key={box.month} src={gameCoverUrl(box.game!.image_url)} alt="" className="aspect-[3/4] w-7 rounded-md border border-white/10 object-cover shadow" />)}</span>
-      <ChevronRight className="size-4 shrink-0 text-zinc-500" />
+      <span className="flex -space-x-3" aria-hidden="true">{closed.slice(-3).map(box => <img key={box.month} src={gameCoverUrl(box.game!.image_url)} alt="" className="aspect-[3/4] w-7 rounded-md border border-separator object-cover shadow" />)}</span>
+      <ChevronRight className="size-4 shrink-0 text-label-3" />
     </Link>
   );
 }

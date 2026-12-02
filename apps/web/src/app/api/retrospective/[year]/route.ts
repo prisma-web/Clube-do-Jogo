@@ -1,4 +1,4 @@
-import { RetrospectiveDataClient } from '@clube-do-jogo/data';
+import { LEGACY_CLUB_ID, RetrospectiveDataClient } from '@clube-do-jogo/data';
 import { getRetrospectiveAvailability } from '@clube-do-jogo/domain';
 import { contractJson } from '@/lib/api-route';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -29,7 +29,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ yea
   if (!isDemo && !admin) return json({ error: 'Retrospectiva pública indisponível neste ambiente.' }, { status: 503 });
 
   try {
-    const data = await new RetrospectiveDataClient(admin, null).readYear({ userId: null, year, isDemo });
+    const data = await new RetrospectiveDataClient(admin, null, LEGACY_CLUB_ID).readYear({ userId: null, year, isDemo });
     return json(data, { headers: { 'Cache-Control': PUBLIC_CACHE } });
   } catch (error) {
     console.error('Erro ao carregar a retrospectiva pública:', error);

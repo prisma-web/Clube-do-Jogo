@@ -28,15 +28,20 @@ function recorder(results: Record<string, Result> = {}) {
       return query;
     },
   } as unknown as SupabaseClient;
-  return { client: createDataClient({ supabase }), calls };
+  return { client: createDataClient({ supabase, clubId: CLUB }), calls };
 }
+
+const CLUB = 'club-1';
+const club = ['eq', 'club_id', CLUB];
 
 function chainOf(calls: Call[], table: string): Step[][] {
   return calls.filter(call => call.table === table).map(call => call.chain);
 }
 
 const liveRows: Record<string, Result> = {
-  club_months: {
+  club_memberships: { data: [{ user_id: 'u1' }, { user_id: 'u2' }] },
+  goty_events: { data: { edition_year: 2026 } },
+  club_cycles: {
     data: [
       { month: '2026-09', game_id: 'g-closed', status: 'closed', started_at: '2026-09-01T00:00:00Z', closed_at: '2026-09-30T00:00:00Z' },
       { month: '2026-10', game_id: 'g-active', status: 'active', started_at: '2026-10-01T00:00:00Z', closed_at: null },
@@ -100,9 +105,9 @@ test('demo mode reflects profile edits made in the demo store', async () => {
 });
 
 test('readAvailableYears lists distinct club years in order', async () => {
-  const { client, calls } = recorder({ club_months: { data: [{ month: '2027-01' }, { month: '2026-07' }, { month: '2026-11' }] } });
+  const { client, calls } = recorder({ club_cycles: { data: [{ month: '2027-01' }, { month: '2026-07' }, { month: '2026-11' }] } });
   assert.deepEqual(await client.retrospective.readAvailableYears({ isDemo: false }), [2026, 2027]);
-  assert.deepEqual(calls, [{ table: 'club_months', chain: [['select', 'month']] }]);
+  assert.deepEqual(calls, [{ table: 'club_cycles', chain: [['select', 'month'], club] }]);
 });
 
 test('readYear scopes every query to the year and private tables to the viewer', async () => {
@@ -110,32 +115,61 @@ test('readYear scopes every query to the year and private tables to the viewer',
   await client.retrospective.readYear({ userId: 'u1', year: 2026, isDemo: false });
 
   const range = (column: string) => [['gte', column, '2026-01'], ['lte', column, '2026-12']];
-  assert.deepEqual(chainOf(calls, 'club_months'), [
-    [['select', 'month, game_id, status, started_at, closed_at'], ...range('month'), ['order', 'month', { ascending: true }]],
-    [['select', 'month']],
+  const members = ['u1', 'u2'];
+  assert.deepEqual(chainOf(calls, 'club_memberships'), [[['select', 'user_id'], club, ['eq', 'status', 'active']]]);
+  assert.deepEqual(chainOf(calls, 'goty_events'), [[['select', 'edition_year'], club, ['eq', 'edition_year', 2026], ['maybeSingle']]]);
+  assert.deepEqual(chainOf(calls, 'profiles'), [[['select', 'id, name, avatar_url, avatar_crop, bio, created_at'], ['in', 'id', members], ['order', 'name', { ascending: true }]]]);
+  assert.deepEqual(chainOf(calls, 'club_cycles'), [
+    [['select', 'month, game_id, status, started_at, closed_at'], club, ...range('month'), ['order', 'month', { ascending: true }]],
+    [['select', 'month'], club],
   ]);
-  assert.deepEqual(chainOf(calls, 'cycle_progress_snapshots'), [[['select', 'cycle_month, game_id, user_id, status, rating, rating_details'], ...range('cycle_month')]]);
-  assert.deepEqual(chainOf(calls, 'votes'), [[['select', 'user_id, game_id, vote_month, choice, reason'], ...range('vote_month')]]);
-  assert.deepEqual(chainOf(calls, 'club_comments'), [[['select', 'id, user_id, game_id, club_month'], ...range('club_month')]]);
-  assert.deepEqual(chainOf(calls, 'comment_reactions'), [[['select', 'comment_id, user_id, game_id, club_month, emoji'], ...range('club_month')]]);
-  assert.deepEqual(chainOf(calls, 'club_rewards'), [[['select', 'id, club_month, code, name, description, theme_id'], ...range('club_month')]]);
+  assert.deepEqual(chainOf(calls, 'cycle_progress_snapshots'), [[['select', 'cycle_month, game_id, user_id, status, rating, rating_details'], club, ...range('cycle_month')]]);
+  assert.deepEqual(chainOf(calls, 'votes'), [[['select', 'user_id, game_id, vote_month, choice, reason'], club, ...range('vote_month')]]);
+  assert.deepEqual(chainOf(calls, 'club_comments'), [[['select', 'id, user_id, game_id, club_month'], club, ...range('club_month')]]);
+  assert.deepEqual(chainOf(calls, 'comment_reactions'), [[['select', 'comment_id, user_id, game_id, club_month, emoji'], club, ...range('club_month')]]);
+  assert.deepEqual(chainOf(calls, 'club_rewards'), [[['select', 'id, club_month, code, name, description, theme_id'], club, ...range('club_month')]]);
   assert.deepEqual(chainOf(calls, 'club_cycle_events'), [[
     ['select', 'cycle_month, action, game_id, previous_game_id, reverted_at, created_at'],
+    club,
     ...range('cycle_month'),
     ['eq', 'action', 'game_changed'],
     ['is', 'reverted_at', null],
   ]]);
-  assert.deepEqual(chainOf(calls, 'ranking_snapshots')[0].slice(1), range('target_month'));
+  assert.deepEqual(chainOf(calls, 'ranking_snapshots')[0].slice(1), [club, ...range('target_month')]);
   assert.deepEqual(chainOf(calls, 'goty_personal_categories'), [[['select', 'id, name, display_order'], ['eq', 'edition_year', 2026]]]);
-  assert.deepEqual(chainOf(calls, 'goty_personal_picks'), [[['select', 'user_id, category_id, game_title, game_image_url'], ['eq', 'edition_year', 2026]]]);
+  assert.deepEqual(chainOf(calls, 'goty_personal_picks'), [[['select', 'user_id, category_id, game_title, game_image_url'], ['eq', 'edition_year', 2026], ['in', 'user_id', members]]]);
 
-  assert.deepEqual(chainOf(calls, 'cycle_note_snapshots'), [[['select', 'note_id, cycle_month, game_id, user_id'], ['eq', 'user_id', 'u1'], ...range('cycle_month')]]);
+  assert.deepEqual(chainOf(calls, 'cycle_note_snapshots'), [[['select', 'note_id, cycle_month, game_id, user_id'], club, ['eq', 'user_id', 'u1'], ...range('cycle_month')]]);
   assert.deepEqual(chainOf(calls, 'user_reward_grants'), [[['select', 'reward_id, granted_at, user_id'], ['eq', 'user_id', 'u1']]]);
   assert.deepEqual(chainOf(calls, 'game_notes'), [[['select', 'id, game_id, user_id'], ['eq', 'user_id', 'u1'], ['in', 'game_id', ['g-active']]]]);
 
   assert.deepEqual(chainOf(calls, 'games'), [[['select', '*'], ['in', 'id', ['g-closed', 'g-active', 'g-runner', 'g-old']]]]);
-  assert.deepEqual(chainOf(calls, 'game_progress'), [[['select', 'game_id, user_id, status, rating, rating_details'], ['in', 'game_id', ['g-active']]]]);
-  assert.deepEqual(chainOf(calls, 'favorite_games'), [[['select', 'user_id, game_id'], ['in', 'game_id', ['g-closed', 'g-active']]]]);
+  assert.deepEqual(chainOf(calls, 'game_progress'), [[['select', 'game_id, user_id, status, rating, rating_details'], ['in', 'game_id', ['g-active']], ['in', 'user_id', members]]]);
+  assert.deepEqual(chainOf(calls, 'favorite_games'), [[['select', 'user_id, game_id'], ['in', 'game_id', ['g-closed', 'g-active']], ['in', 'user_id', members]]]);
+});
+
+test('readYear reads no GOTY picks when the club has no GOTY edition that year', async () => {
+  const { client, calls } = recorder({ ...liveRows, goty_events: { data: null } });
+  const year = await client.retrospective.readYear({ userId: 'u1', year: 2026, isDemo: false });
+  assert.deepEqual(chainOf(calls, 'goty_personal_categories'), []);
+  assert.deepEqual(chainOf(calls, 'goty_personal_picks'), []);
+  assert.deepEqual(year.personalByUserId.u1.gotyPersonalPicks, []);
+});
+
+test('readYear keeps reward grants of other clubs out of the year', async () => {
+  const { client } = recorder({
+    ...liveRows,
+    user_reward_grants: { data: [{ reward_id: 'r1', granted_at: '2026-09-30T00:00:00Z', user_id: 'u1' }, { reward_id: 'other-club', granted_at: '2026-09-30T00:00:00Z', user_id: 'u1' }] },
+  });
+  const year = await client.retrospective.readYear({ userId: 'u1', year: 2026, isDemo: false });
+  assert.deepEqual(year.personalByUserId.u1.privateRewardsUnlocked?.map(reward => reward.id), ['r1']);
+});
+
+test('readYear and readAvailableYears need a club', async () => {
+  const supabase = { from: () => { throw new Error('no read without a club'); } } as unknown as SupabaseClient;
+  const client = createDataClient({ supabase });
+  await assert.rejects(client.retrospective.readYear({ userId: 'u1', year: 2026, isDemo: false }), DataError);
+  await assert.rejects(client.retrospective.readAvailableYears({ isDemo: false }), DataError);
 });
 
 test('readYear never selects note images or whole private rows', async () => {
@@ -181,7 +215,11 @@ test('readYear normalizes rows before building the year', async () => {
 });
 
 test('readYear skips game lookups when the year has no cycles', async () => {
-  const { client, calls } = recorder({ profiles: { data: [{ id: 'u1', name: 'Eu', avatar_url: null }] } });
+  const { client, calls } = recorder({
+    club_memberships: { data: [{ user_id: 'u1' }] },
+    goty_events: { data: { edition_year: 2024 } },
+    profiles: { data: [{ id: 'u1', name: 'Eu', avatar_url: null }] },
+  });
   const year = await client.retrospective.readYear({ userId: 'u1', year: 2024, isDemo: false });
   assert.deepEqual(year.stages, []);
   assert.equal(year.personalByUserId.u1.privateNotesCount, 0);
@@ -206,7 +244,7 @@ test('readYear wraps query errors in a DataError', async () => {
     second.client.retrospective.readYear({ userId: 'u1', year: 2026, isDemo: false }),
     (error: unknown) => error instanceof DataError && error.message === 'Sua sessão expirou. Entre novamente para continuar.',
   );
-  const years = recorder({ club_months: { error: cause } });
+  const years = recorder({ club_cycles: { error: cause } });
   await assert.rejects(
     years.client.retrospective.readAvailableYears({ isDemo: false }),
     (error: unknown) => error instanceof DataError && error.operation === 'ler anos da retrospectiva',

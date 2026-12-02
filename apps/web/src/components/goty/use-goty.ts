@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { GotyDataClient } from "@clube-do-jogo/data";
+import { GotyDataClient, LEGACY_CLUB_ID } from "@clube-do-jogo/data";
 import {
   GOTY_2026_DEFAULT_EVENT,
   isBolaoVotingOpen,
@@ -14,8 +14,6 @@ import { useClub } from "@/components/club-provider";
 import { useStaleQuery } from "@/hooks/use-stale-query";
 import { createClient } from "@/lib/supabase/client";
 import { dayDistance, formatClock } from "@/lib/when";
-
-export const GOTY_LEGACY_CLUB_ID = "00000000-0000-4000-8000-000000000001";
 
 export const GOTY_MAIN_CATEGORY = "game-of-the-year";
 
@@ -31,7 +29,7 @@ export function useGotyEdition() {
   return useStaleQuery<GotyEventConfig | null>(
     "goty-edition",
     async () => {
-      if (isDemo) return clubId === GOTY_LEGACY_CLUB_ID ? { ...GOTY_2026_DEFAULT_EVENT, club_id: clubId } : null;
+      if (isDemo) return clubId === LEGACY_CLUB_ID ? { ...GOTY_2026_DEFAULT_EVENT, club_id: clubId } : null;
       return goty.readClubEdition(clubId!);
     },
     Boolean(user && clubId),

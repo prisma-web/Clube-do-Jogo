@@ -10,11 +10,14 @@ import {
   type ClubBadgesByMember,
   type ProgressStatus,
 } from '@clube-do-jogo/domain';
+import { CLUB_REQUIRED_MESSAGE } from './club-scope';
+import { playedCycleRows, readActiveMemberIds } from './clubs';
 import { DataError, withDataErrors } from './errors';
 import type { DataSupabaseClient } from './supabase';
 
 export interface ClubBadgesQuery {
   isDemo: boolean;
+  clubId: string | null;
 }
 
 type Rows<T> = { data: T[] | null; error: unknown };
@@ -39,15 +42,12 @@ function progressStatus(value: string): ProgressStatus {
   return value === 'finished' || value === 'started' ? value : 'not_started';
 }
 
-async function liveInput(client: DataSupabaseClient): Promise<ClubBadgeInput> {
-  const cyclesRes = await client.from('club_months').select('month, game_id, status, started_at, closed_at').order('month', { ascending: true });
-  const cycles: ClubBadgeCycleRow[] = rowsOf(cyclesRes).map(row => ({
-    month: row.month,
-    game_id: row.game_id,
-    status: row.status === 'active' ? 'active' : 'closed',
-    started_at: row.started_at,
-    closed_at: row.closed_at,
-  }));
+async function liveInput(client: DataSupabaseClient, clubId: string): Promise<ClubBadgeInput> {
+  const [cyclesRes, memberIds] = await Promise.all([
+    client.from('club_cycles').select('month, game_id, status, started_at, closed_at').eq('club_id', clubId).order('month', { ascending: true }),
+    readActiveMemberIds(client, clubId),
+  ]);
+  const cycles: ClubBadgeCycleRow[] = playedCycleRows(rowsOf(cyclesRes));
   if (!cycles.length) return { cycles, games: [], progressSnapshots: [], liveProgress: [], comments: [], reactions: [] };
   const closedMonths = cycles.filter(cycle => cycle.status === 'closed').map(cycle => cycle.month);
   const gameIds = [...new Set(cycles.map(cycle => cycle.game_id))];
@@ -56,11 +56,13 @@ async function liveInput(client: DataSupabaseClient): Promise<ClubBadgeInput> {
     client.from('games').select('id, title, image_url').in('id', gameIds),
     everyPage<Omit<ClubBadgeProgressSnapshotRow, 'status'> & { id: string; status: string }>((from, to) => client.from('cycle_progress_snapshots')
       .select('id, cycle_month, game_id, user_id, status, finished_at')
+      .eq('club_id', clubId)
       .order('id', { ascending: true })
       .range(from, to)),
     closedMonths.length
       ? everyPage<ClubBadgeCommentRow>((from, to) => client.from('club_comments')
         .select('id, user_id, game_id, club_month, created_at')
+        .eq('club_id', clubId)
         .in('club_month', closedMonths)
         .order('id', { ascending: true })
         .range(from, to))
@@ -68,6 +70,7 @@ async function liveInput(client: DataSupabaseClient): Promise<ClubBadgeInput> {
     closedMonths.length
       ? everyPage<ClubBadgeReactionRow & { id: string }>((from, to) => client.from('comment_reactions')
         .select('id, comment_id, user_id, club_month')
+        .eq('club_id', clubId)
         .in('club_month', closedMonths)
         .order('id', { ascending: true })
         .range(from, to))
@@ -85,10 +88,11 @@ async function liveInput(client: DataSupabaseClient): Promise<ClubBadgeInput> {
   const liveGameIds = [...new Set(cycles
     .filter(cycle => cycle.status === 'active' || !snapshotted.has(`${cycle.month}|${cycle.game_id}`))
     .map(cycle => cycle.game_id))];
-  const liveRows = liveGameIds.length
+  const liveRows = liveGameIds.length && memberIds.length
     ? await everyPage<Omit<ClubBadgeProgressRow, 'status'> & { id: string; status: string }>((from, to) => client.from('game_progress')
       .select('id, game_id, user_id, status, finished_at')
       .in('game_id', liveGameIds)
+      .in('user_id', memberIds)
       .order('id', { ascending: true })
       .range(from, to))
     : [];
@@ -108,10 +112,11 @@ async function liveInput(client: DataSupabaseClient): Promise<ClubBadgeInput> {
   };
 }
 
-export async function readClubBadges(supabase: DataSupabaseClient | null, { isDemo }: ClubBadgesQuery): Promise<ClubBadgesByMember> {
+export async function readClubBadges(supabase: DataSupabaseClient | null, { isDemo, clubId }: ClubBadgesQuery): Promise<ClubBadgesByMember> {
   if (isDemo) return computeClubBadges(createDemoClubBadgeInput());
   return withDataErrors('ler selos', 'Não foi possível carregar os selos do clube.', async () => {
     if (!supabase) throw new DataError('ler selos', 'Configure o Supabase para carregar os selos.');
-    return computeClubBadges(await liveInput(supabase));
+    if (!clubId) throw new DataError('ler selos', CLUB_REQUIRED_MESSAGE);
+    return computeClubBadges(await liveInput(supabase, clubId));
   });
 }

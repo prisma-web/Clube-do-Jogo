@@ -15,7 +15,9 @@ import {
   voteChoices,
 } from '@clube-do-jogo/domain';
 import type {
+  ClubBadgesByMember,
   ClubCycle,
+  MonthClosing,
   DiscoverItem,
   DiscoverSource,
   Game,
@@ -37,7 +39,11 @@ import type {
 } from '@clube-do-jogo/domain';
 import { readApiJson, type ApiTransport } from './api';
 import { CLUB_REQUIRED_MESSAGE } from './club-scope';
-import { isClubManager, type ClubRole } from './clubs';
+import { isClubManager, readActiveMemberIds, type ClubRole } from './clubs';
+import { readComments } from './comments';
+import { GotyDataClient } from './goty';
+import { RetrospectiveDataClient } from './retrospective';
+import { readClubBadges, type ClubBadgesQuery } from './badges';
 import { apiRoutes, normalizeSearchQuery, type ApiResponse, type Unvalidated } from './api-contracts';
 import { DemoStore, type DemoVote } from './demo';
 import { CONSTRAINT_MESSAGES, DataError, requireValue, withDataErrors } from './errors';
@@ -77,6 +83,10 @@ export interface GameQuery extends DataScope {
 }
 
 export interface GameOfMonthQuery extends DataScope {
+  month: string;
+}
+
+export interface MonthClosingQuery extends DataScope {
   month: string;
 }
 
@@ -677,24 +687,15 @@ export class DataClient {
     this.supabase = options.supabase || null;
     this.api = options.api || null;
     this.demo = options.demo || new DemoStore();
-    this.goty = new GotyDataClient(this.supabase, this.demo);
-    this.retrospective = new RetrospectiveDataClient(this.supabase, this.demo);
     this.rankingFormula = options.rankingFormula || 'preference';
     this.clubId = options.clubId || null;
+    this.goty = new GotyDataClient(this.supabase, this.demo);
+    this.retrospective = new RetrospectiveDataClient(this.supabase, this.demo, this.clubId);
   }
 
   private requireClub(operation: string): string {
     if (!this.clubId) throw new DataError(operation, CLUB_REQUIRED_MESSAGE);
     return this.clubId;
-  }
-
-  private async clubMemberIds(client: DataSupabaseClient, clubId: string): Promise<string[]> {
-    const { data, error } = await client.from('club_memberships')
-      .select('user_id')
-      .eq('club_id', clubId)
-      .eq('status', 'active');
-    if (error) throw error;
-    return ((data || []) as Array<{ user_id: string }>).map(row => row.user_id);
   }
 
   private client(operation: string) {
@@ -737,6 +738,34 @@ export class DataClient {
       const cycles = (data || []) as unknown as ClubCycle[];
       const activeMonth = cycles.find(cycle => cycle.status === 'active')?.month || cycles[0]?.month || '';
       return { cycles, months: cycles.map(cycle => cycle.month), activeMonth };
+    });
+  }
+
+  readClubBadges(input: Omit<ClubBadgesQuery, 'clubId'>): Promise<ClubBadgesByMember> {
+    return readClubBadges(this.supabase, { ...input, clubId: this.clubId });
+  }
+
+  async readMonthClosing(input: MonthClosingQuery): Promise<MonthClosing | null> {
+    const { cycles } = await this.readCycles(input.isDemo);
+    const cycle = cycles.find(item => item.month === input.month);
+    if (!cycle?.game || cycle.status !== 'closed') return null;
+    const game = cycle.game;
+    const next = cycles.filter(item => item.month > input.month).sort((left, right) => left.month.localeCompare(right.month))[0];
+    return withDataErrors('ler fechamento do mês', 'Não foi possível carregar o fechamento do mês.', async () => {
+      const progressQuery = { userId: input.userId, isDemo: input.isDemo, gameId: cycle.game_id, month: cycle.month };
+      const [snapshot, comments] = await Promise.all([
+        this.readProgress({ ...progressQuery, historical: true }),
+        input.isDemo
+          ? demoCommentsFor(cycle.game_id, cycle.month)
+          : readComments(this.client('ler fechamento do mês'), this.requireClub('ler fechamento do mês'), { userId: input.userId, isDemo: false, gameId: cycle.game_id, clubMonth: cycle.month }),
+      ]);
+      const progress = snapshot.length ? snapshot : await this.readProgress(progressQuery);
+      return buildMonthClosing({
+        cycle: { month: cycle.month, status: cycle.status, started_at: cycle.started_at, closed_at: cycle.closed_at, game },
+        next: next?.game ? { month: next.month, game: next.game } : null,
+        members: progress.map(row => ({ profile: row.profile || fallbackProfile(row.user_id), status: row.status, rating: row.rating, started_at: row.started_at, finished_at: row.finished_at })),
+        comments,
+      });
     });
   }
 
@@ -846,7 +875,7 @@ export class DataClient {
       const votes = ((rawVotes || []) as RawVote[]).filter(vote => isVoteChoice(vote.choice));
       const gameIds = Array.from(new Set(votes.map(vote => vote.game_id)));
       if (!gameIds.length) return [];
-      const memberIds = await this.clubMemberIds(client, clubId);
+      const memberIds = await readActiveMemberIds(client, clubId);
       const [{ data: completed, error: completedError }, { data: games, error: gamesError }, { data: backlog, error: backlogError }] = await Promise.all([
         memberIds.length
           ? client.from('game_progress').select('game_id, user_id').eq('status', 'finished').in('game_id', gameIds).in('user_id', memberIds)
@@ -1038,7 +1067,7 @@ export class DataClient {
         if (error) throw error;
         return (data || []) as unknown as GameProgress[];
       }
-      const memberIds = this.clubId ? await this.clubMemberIds(client, this.clubId) : [input.userId];
+      const memberIds = this.clubId ? await readActiveMemberIds(client, this.clubId) : [input.userId];
       const [{ data: profiles, error: profilesError }, { data: progress, error: progressError }] = await Promise.all([
         client.from('profiles').select('id, name, avatar_url, avatar_crop').in('id', memberIds).order('name'),
         client.from('game_progress').select('*').eq('game_id', input.gameId).in('user_id', memberIds),

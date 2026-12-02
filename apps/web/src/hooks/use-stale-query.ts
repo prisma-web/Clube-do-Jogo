@@ -64,6 +64,13 @@ export function queryKey(
   return `${accountId || "anonymous"}:${clubId || "personal"}:${rawKey}`;
 }
 
+export function invalidateStaleQueries(rawKeyPrefix: string) {
+  for (const [key, entry] of cache) {
+    const rawKey = key.split(":").slice(2).join(":");
+    if (rawKey.startsWith(rawKeyPrefix)) cache.set(key, { ...entry, updatedAt: 0 });
+  }
+}
+
 export function clearQueryCache() {
   generation++;
   const keys = Array.from(cache.keys());

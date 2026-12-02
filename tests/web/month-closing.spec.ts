@@ -1,29 +1,28 @@
 import { expect, test, type Page } from '@playwright/test';
-import { formatMonth, monthKey, shiftMonth } from '@clube-do-jogo/domain';
+import { formatMonth, monthClosingLabels, monthKey, shiftMonth } from '@clube-do-jogo/domain';
 
 async function closeQuickVoting(page: Page) {
-  await page.getByRole('dialog').getByRole('button', { name: /Agora não|Fechar novidades/ }).first().click({ timeout: 2_000 }).catch(() => undefined);
-  const close = page.getByRole('button', { name: 'Fechar votação rápida' });
-  await close.click({ timeout: 5_000 }).catch(() => undefined);
-  await expect(close).toBeHidden();
+  const deck = page.getByRole('dialog', { name: 'Votação rápida' });
+  if (await deck.waitFor({ state: 'visible', timeout: 3_000 }).then(() => true, () => false)) {
+    await page.keyboard.press('Escape');
+    await expect(deck).toBeHidden();
+  }
 }
 
-test('estante, gráfico sem distorção, volta para a discussão e contraste nos temas claros', async ({ page }) => {
-  await page.goto('/jogo-do-mes');
+test('estante, gráfico sem distorção, volta para a discussão e contraste do botão em todos os temas', async ({ page }) => {
+  const closedMonth = shiftMonth(monthKey(), -1);
+  await page.goto('/c/clube-do-jogo');
   await closeQuickVoting(page);
-
-  await page.getByRole('tab', { name: 'Progresso' }).click();
-  await expect(page.getByRole('tab', { name: 'Progresso' })).toHaveAttribute('aria-selected', 'true');
 
   const entry = page.locator('.club-shelf-entry');
   await expect(entry).toBeVisible();
   await entry.click();
-  await expect(page).toHaveURL(/\/estante$/);
+  await expect(page).toHaveURL(/\/c\/clube-do-jogo\/estante$/);
 
   const backCover = page.locator('.month-back-cover');
   await expect(backCover).toBeVisible();
   await expect(backCover).toContainText('Outer Wilds');
-  await expect(backCover).toContainText(formatMonth(shiftMonth(monthKey(), -1)));
+  await expect(backCover).toContainText(formatMonth(closedMonth));
   await expect(backCover).not.toContainText('escolha de');
 
   const story = page.locator('.month-story');
@@ -31,25 +30,23 @@ test('estante, gráfico sem distorção, volta para a discussão e contraste nos
   expect(await story.locator('.month-story-marker').count()).toBeGreaterThanOrEqual(1);
   await expect(story.locator('.month-story-marker').first()).toBeVisible();
 
-  await backCover.getByRole('button', { name: /Ver a discussão de/ }).click();
-  await expect(page).toHaveURL(/\/jogo-do-mes\?section=timeline$/);
+  await backCover.getByRole('link', { name: /Ver a discussão de/ }).click();
+  await expect(page).toHaveURL(new RegExp(`/c/clube-do-jogo/ciclos/${closedMonth}$`));
 
   const closingPost = page.locator('.month-closing-post');
   await expect(closingPost).toBeVisible();
 
-  const cta = closingPost.locator('a.bg-violet-600');
-  for (const theme of ['zelda', 'ori', 'cosmic-campfire']) {
-    const expectedPrimaryOn = await page.evaluate(value => {
+  const cta = closingPost.getByRole('link', { name: monthClosingLabels.openShelf });
+  for (const theme of ['original', 'deluxe', 'retro-tech', 'peaceful-island', 'luminous-grove', 'cosmic-campfire']) {
+    const expected = await page.evaluate(value => {
       document.documentElement.dataset.theme = value;
       const probe = document.createElement('span');
-      probe.style.color = 'var(--primary-on)';
+      probe.style.color = 'var(--accent-fg)';
       document.body.appendChild(probe);
       const color = getComputedStyle(probe).color;
       probe.remove();
       return color;
     }, theme);
-
-    expect(expectedPrimaryOn).not.toBe('rgb(255, 255, 255)');
-    await expect(cta).toHaveCSS('color', expectedPrimaryOn);
+    await expect(cta).toHaveCSS('color', expected);
   }
 });

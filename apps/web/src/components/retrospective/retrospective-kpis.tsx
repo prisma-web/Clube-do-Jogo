@@ -9,7 +9,7 @@ import {
   type RetrospectivePersonalSummary,
   type RetrospectiveYearData,
 } from '@clube-do-jogo/domain';
-import { Dialog, DialogContent } from '@/components/ui/dialog';
+import { Sheet } from '@/components/ui/sheet';
 import { cn } from '@/lib/utils';
 import { revealTransition, useRetrospectiveReducedMotion } from './retrospective-motion';
 import { formatCount, formatRating, GameRowButton, memberName, type RetrospectiveView } from './retrospective-shared';
@@ -116,7 +116,7 @@ function personalKpis(personal: RetrospectivePersonalSummary, scale: RatingScale
       label: 'Horas estimadas',
       value: `${formatCount(personal.estimatedHours)} h`,
       explanation: 'Soma da duração estimada de cada jogo finalizado. Jogos começados e não terminados não contam.',
-      rows: personal.stages.filter(stage => stage.status === 'finished').map(stage => row(stage, `${formatCount(stage.game.duration_hours)} h`)),
+      rows: personal.stages.filter(stage => stage.status === 'finished').map(stage => row(stage, `${formatCount(stage.game.duration_hours ?? 0)} h`)),
       emptyText: 'Nenhum jogo finalizado ainda.',
     },
     {
@@ -138,7 +138,7 @@ function personalKpis(personal: RetrospectivePersonalSummary, scale: RatingScale
 
 function KpiDialog({ kpi, onClose, onSelectStage }: { kpi: KpiDefinition; onClose: () => void; onSelectStage: (month: string) => void }) {
   return (
-    <DialogContent title={`${kpi.label} · ${kpi.value}`} description={kpi.explanation}>
+    <Sheet open onOpenChange={next => { if (!next) onClose(); }} title={`${kpi.label} · ${kpi.value}`} description={kpi.explanation}>
       <div className="max-h-[min(64dvh,560px)] overflow-y-auto p-4">
         {kpi.rows.length ? (
           <ul className="space-y-2">
@@ -156,7 +156,7 @@ function KpiDialog({ kpi, onClose, onSelectStage }: { kpi: KpiDefinition; onClos
         ) : <p className="py-6 text-center text-sm text-zinc-500">{kpi.emptyText}</p>}
         {kpi.rows.length > 0 && <p className="mt-3 text-center text-[11px] font-bold text-zinc-600">Toque em um jogo para abrir o ciclo no mapa.</p>}
       </div>
-    </DialogContent>
+    </Sheet>
   );
 }
 
@@ -167,7 +167,7 @@ export function KpiStrip({ data, personal, view, scale, onSelectStage }: { data:
   const kpis = personalView ? personalKpis(personal, scale) : clubKpis(data);
   const open = kpis.find(kpi => kpi.id === openId) ?? null;
   return (
-    <Dialog open={open !== null} onOpenChange={next => { if (!next) setOpenId(null); }}>
+    <>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {kpis.map((kpi, index) => {
           const Icon = kpi.icon;
@@ -193,6 +193,6 @@ export function KpiStrip({ data, personal, view, scale, onSelectStage }: { data:
         })}
       </div>
       {open && <KpiDialog kpi={open} onClose={() => setOpenId(null)} onSelectStage={onSelectStage} />}
-    </Dialog>
+    </>
   );
 }

@@ -46,7 +46,7 @@ import {
   type LogInput,
   type ShelfEntry,
 } from "@/lib/diary";
-import { setQueryData } from "@/hooks/use-stale-query";
+import { invalidateStaleQueries, setQueryData } from "@/hooks/use-stale-query";
 import { patchQuery, refreshQuery, useDiary } from "./scope";
 
 type Quiet = { quiet?: boolean };
@@ -81,7 +81,10 @@ export function useDiaryActions() {
   return useMemo(() => {
     const me = userId || "";
     const report = (error: unknown) => show({ message: diaryErrorMessage(error), tone: "error" });
-    const refreshStats = (id = me) => void refreshQuery(cacheKey(diaryKeys.stats(id)), () => fetchProfileStats(supabase, id));
+    const refreshStats = (id = me) => {
+      if (id === me) invalidateStaleQueries("club-badges:");
+      void refreshQuery(cacheKey(diaryKeys.stats(id)), () => fetchProfileStats(supabase, id));
+    };
     const refreshGame = (gameId: string) => {
       if (isDemo) return;
       void refreshQuery(cacheKey(diaryKeys.game(gameId)), () => fetchGameDiary(supabase, me, gameId));

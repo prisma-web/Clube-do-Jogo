@@ -21,7 +21,8 @@ import {
 import { Avatar } from '@/components/Avatar';
 import { useRatingScale } from '@/hooks/use-rating-scale';
 import { useApp } from '@/state/app-provider';
-import { useClubCycles, useMonthClosing } from '@/state/month-closing-queries';
+import { useClubCycles } from '@/state/club-queries';
+import { useMonthClosing } from '@/state/month-closing-queries';
 import { decorInk, decorInkText, decorPanel, radii, spacing, themedStyles, typography, useThemeColors } from '@/theme';
 
 export function openShelf(router: ReturnType<typeof useRouter>, month?: string) {
@@ -75,7 +76,8 @@ export function ClubShelfEntry() {
   const styles = useStyles();
   const colors = useThemeColors();
   const router = useRouter();
-  const { data: cycles } = useClubCycles();
+  const { data } = useClubCycles();
+  const cycles = data?.cycles;
   const closed = useMemo(() => buildClubShelf(cycles ?? []).filter(box => box.closed && box.game), [cycles]);
   if (!closed.length) return null;
   const last = closed[closed.length - 1];

@@ -1,13 +1,18 @@
 "use client";
 
-import { LogOut, Settings, UserRound } from "lucide-react";
+import { Globe, LogOut, Settings, UserRound } from "lucide-react";
+import { getRetrospectiveAvailability } from "@clube-do-jogo/domain";
 import { useApp } from "./app-provider";
+import { useClub } from "./club-provider";
+import { retrospectiveHref } from "./retrospective/retrospective-banner";
 import { Avatar } from "./ui/avatar";
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "./ui/menu";
 import { releaseBrowserPush } from "@/lib/push-client";
 
 export function UserMenu({ desktop = false }: { desktop?: boolean }) {
   const { profile, isAdmin, signOut } = useApp();
+  const { club } = useClub();
+  const retrospective = getRetrospectiveAvailability();
   return (
     <Menu>
       <MenuTrigger asChild>
@@ -44,6 +49,11 @@ export function UserMenu({ desktop = false }: { desktop?: boolean }) {
         <MenuItem href="/perfil" icon={<UserRound />}>
           Ver perfil
         </MenuItem>
+        {retrospective.active && (
+          <MenuItem href={retrospectiveHref(club?.slug, retrospective.year)} icon={<Globe />}>
+            Retrospectiva
+          </MenuItem>
+        )}
         <MenuItem href="/conta" icon={<Settings />}>
           Configurações
         </MenuItem>

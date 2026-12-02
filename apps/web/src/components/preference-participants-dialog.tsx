@@ -2,6 +2,7 @@
 
 import { replaceUrlParams, useUrlDialog } from "@/hooks/use-url-state";
 import type { VoteChoice, VoteParticipant } from "@/lib/types";
+import { BadgeMedal, useClubBadges } from "./club-badges";
 import { useProfileLink } from "./person-link";
 import { Avatar } from "./ui/avatar";
 import { EmptyState } from "./ui/empty-state";
@@ -31,11 +32,17 @@ function People({ people, showReason = false }: { people: VoteParticipant[]; sho
 
 function PersonRow({ person, showReason }: { person: VoteParticipant; showReason: boolean }) {
   const href = useProfileLink(person.id);
+  const badges = useClubBadges().data;
   return (
     <ListRow
       href={href}
       leading={<Avatar src={person.avatar_url} crop={person.avatar_crop} name={person.name} className="my-2 size-10" />}
-      title={person.name || "Membro"}
+      title={
+        <span className="flex min-w-0 items-center gap-1.5">
+          <span className="truncate">{person.name || "Membro"}</span>
+          <BadgeMedal badges={badges} userId={person.id} />
+        </span>
+      }
       subtitle={showReason ? <span className="whitespace-normal [overflow-wrap:anywhere]">{reasonLine(person)}</span> : undefined}
     />
   );

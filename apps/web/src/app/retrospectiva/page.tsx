@@ -1,12 +1,10 @@
 import type { Metadata } from 'next';
 import { DEMO_RETROSPECTIVE_YEAR } from '@clube-do-jogo/domain';
-import { RetrospectiveExperience } from '@/components/retrospective/retrospective-experience';
+import { RetrospectiveEntry } from './retrospective-entry';
+import { retrospectiveMetadata } from './retrospective-metadata';
 
-export const metadata: Metadata = {
-  title: 'Retrospectiva',
-  description: 'O Mapa-Múndi do Clube do Jogo: a jornada do clube e de cada membro, ciclo a ciclo.',
-};
+export const metadata: Metadata = retrospectiveMetadata(DEMO_RETROSPECTIVE_YEAR);
 
 export default function RetrospectivePage() {
-  return <RetrospectiveExperience initialYear={DEMO_RETROSPECTIVE_YEAR} />;
+  return <RetrospectiveEntry year={DEMO_RETROSPECTIVE_YEAR} />;
 }

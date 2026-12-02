@@ -9,8 +9,10 @@ import { Screen } from '@/components/Screen';
 import { EmptyState, ErrorState, LoadingState } from '@/components/StateViews';
 import { Stars } from '@/features/diary/Stars';
 import { ProfileVitrine } from '@/features/profile/ProfileVitrine';
+import { BadgeShelf } from '@/features/badges/ClubBadges';
 import { getCanonicalProfileUrl } from '@/features/media/canonical-url';
 import { useApp } from '@/state/app-provider';
+import { useClubBadges } from '@/state/badge-queries';
 import { useDiaryLogs, useFollow, useProfileStats } from '@/state/diary-queries';
 import { useProfile } from '@/state/profile-queries';
 import { radii, spacing, themedStyles, typography, useThemeColors } from '@/theme';
@@ -28,6 +30,7 @@ export default function MemberProfileScreen() {
   const profileQuery = useProfile(profileId);
   const stats = useProfileStats(profileId);
   const follow = useFollow();
+  const badgesQuery = useClubBadges();
   const logs = useDiaryLogs(profileId);
   const recent = useMemo(() => logs.data?.pages[0]?.entries.slice(0, 8) ?? [], [logs.data]);
 
@@ -57,7 +60,7 @@ export default function MemberProfileScreen() {
   }
 
   return (
-    <Screen edges={[]} onRefresh={() => { void profileQuery.refetch(); void stats.refetch(); }} refreshing={profileQuery.isRefetching}>
+    <Screen edges={[]} onRefresh={() => { void profileQuery.refetch(); void stats.refetch(); void badgesQuery.refetch(); }} refreshing={profileQuery.isRefetching}>
       <Stack.Screen
         options={{
           title: profile.name || 'Perfil',
@@ -92,6 +95,10 @@ export default function MemberProfileScreen() {
         ) : null}
       />
       {follow.error ? <Text style={styles.error}>{follow.error.message}</Text> : null}
+
+      <View style={styles.badges}>
+        <BadgeShelf userId={profileId} own={isSelf} />
+      </View>
 
       {recent.length ? (
         <View style={styles.section}>
@@ -128,6 +135,7 @@ const useStyles = themedStyles(colors => ({
   pillLabel: { fontSize: 14, fontWeight: '700', color: colors.foreground },
   pillLabelPrimary: { color: colors.primaryOn },
   error: { color: colors.red300, fontSize: 13, marginTop: spacing.sm },
+  badges: { marginTop: spacing.xl },
   section: { gap: spacing.sm, marginTop: spacing.xl },
   sectionTitle: { ...typography.h3, fontSize: 18, color: colors.foreground },
   card: { borderRadius: radii.xl, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.surfaceSofter, paddingHorizontal: spacing.md },

@@ -1,6 +1,6 @@
 "use client";
 
-import type { TablesUpdate } from "@clube-do-jogo/data";
+import { createDataClient, type DataClient, type TablesUpdate } from "@clube-do-jogo/data";
 import {
   createContext,
   useCallback,
@@ -35,8 +35,9 @@ import { clubErrorMessage } from "@/lib/club-errors";
 import { releaseBrowserPush } from "@/lib/push-client";
 import { RewardCelebration } from "./reward-celebration";
 import { ProductUpdateDialog } from "./product-update-dialog";
-import { fetchLatestProductUpdate } from "@/lib/product-update-release";
-import type { ProductUpdate } from "@clube-do-jogo/domain";
+import { fetchProductUpdateHistory, markProductUpdateSeen, readProductUpdateDigest } from "@/lib/product-update-release";
+import type { ProductUpdateDigest } from "@clube-do-jogo/domain";
+import { ACTIVE_RANKING_FORMULA } from "@/lib/ranking";
 import { useClub } from "./club-provider";
 import { useToast } from "./ui/toast";
 import { clientLocalDevelopment } from "@/lib/local-preview";
@@ -68,10 +69,11 @@ interface AccountContextValue {
   notify: (message: string) => void;
   showError: (error: unknown) => void;
   sessionKnown: boolean;
-  productUpdate: ProductUpdate | null;
+  productUpdate: ProductUpdateDigest | null;
 }
 
 interface AppContextValue extends AccountContextValue {
+  dataClient: DataClient;
   authLoading: boolean;
   role: AppRole;
   isAdmin: boolean;
@@ -279,13 +281,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [theme, setThemeState] = useState<ThemeId>(DEFAULT_THEME);
   const [rewardGrants, setRewardGrants] = useState<RewardGrant[]>([]);
-  const [productUpdate, setProductUpdate] = useState<ProductUpdate | null>(null);
+  const [productUpdate, setProductUpdate] = useState<ProductUpdateDigest | null>(null);
   const signedIn = Boolean(user);
   useEffect(() => {
     if (!signedIn) return;
     let active = true;
-    void fetchLatestProductUpdate().then((update) => {
-      if (active) setProductUpdate(update);
+    void fetchProductUpdateHistory().then((history) => {
+      if (!active) return;
+      const digest = history && readProductUpdateDigest(history);
+      if (digest && !digest.pending) markProductUpdateSeen(digest);
+      setProductUpdate(digest);
     });
     return () => {
       active = false;
@@ -686,7 +691,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         {children}
       </ClubStateProvider>
       {user && sessionKnown && productUpdate && pathname !== "/verificar" && (
-        <ProductUpdateDialog update={productUpdate} />
+        <ProductUpdateDialog digest={productUpdate} />
       )}
       {clubId && pendingReward && (
         <RewardCelebration
@@ -1129,9 +1134,20 @@ function ClubStateProvider({
     (Boolean(user) &&
       ((isClubRoute && clubsLoading) || (Boolean(clubId) && !clubLoaded)));
 
+  const dataClient = useMemo(
+    () => createDataClient({
+      supabase,
+      api: { request: (path, init) => apiFetch(path, init) },
+      rankingFormula: ACTIVE_RANKING_FORMULA,
+      clubId,
+    }),
+    [clubId, supabase],
+  );
+
   const value = useMemo<AppContextValue>(
     () => ({
       ...account,
+      dataClient,
       authLoading,
       role,
       isAdmin: role === "admin",
@@ -1155,6 +1171,7 @@ function ClubStateProvider({
       authLoading,
       availableMonths,
       clubId,
+      dataClient,
       clubRevision,
       cycles,
       fetchClubState,

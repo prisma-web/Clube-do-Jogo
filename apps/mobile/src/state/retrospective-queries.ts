@@ -12,20 +12,20 @@ function staleSessionError() {
   return new Error('Sua sessão mudou. Tente novamente.');
 }
 
-export function retrospectiveYearQueryKey(sessionEpoch: number, userId: string | null, year: number, isDemo: boolean) {
-  return ['retrospective-year', sessionEpoch, userId, year, isDemo] as const;
+export function retrospectiveYearQueryKey(sessionEpoch: number, userId: string | null, clubId: string | null, year: number, isDemo: boolean) {
+  return ['retrospective-year', sessionEpoch, userId, clubId, year, isDemo] as const;
 }
 
-export function retrospectiveYearsQueryKey(sessionEpoch: number, userId: string | null, isDemo: boolean) {
-  return ['retrospective-years', sessionEpoch, userId, isDemo] as const;
+export function retrospectiveYearsQueryKey(sessionEpoch: number, userId: string | null, clubId: string | null, isDemo: boolean) {
+  return ['retrospective-years', sessionEpoch, userId, clubId, isDemo] as const;
 }
 
 export function useRetrospectiveYear(year: number): UseQueryResult<RetrospectiveYearData, Error> {
-  const { ready, userId, isDemo, sessionEpoch, isSessionCurrent, dataClient } = useAppInternal();
-  const key = useMemo(() => retrospectiveYearQueryKey(sessionEpoch, userId, year, isDemo), [isDemo, sessionEpoch, userId, year]);
+  const { ready, userId, clubId, isDemo, sessionEpoch, isSessionCurrent, dataClient } = useAppInternal();
+  const key = useMemo(() => retrospectiveYearQueryKey(sessionEpoch, userId, clubId, year, isDemo), [clubId, isDemo, sessionEpoch, userId, year]);
   return useQuery<RetrospectiveYearData, Error>({
     queryKey: key,
-    enabled: ready && Boolean(userId) && Number.isInteger(year),
+    enabled: ready && Boolean(userId) && (isDemo || Boolean(clubId)) && Number.isInteger(year),
     staleTime: 60_000,
     placeholderData: keepPreviousData,
     queryFn: async () => {
@@ -39,11 +39,11 @@ export function useRetrospectiveYear(year: number): UseQueryResult<Retrospective
 }
 
 export function useRetrospectiveYears(): UseQueryResult<number[], Error> {
-  const { ready, userId, isDemo, sessionEpoch, isSessionCurrent, dataClient } = useAppInternal();
-  const key = useMemo(() => retrospectiveYearsQueryKey(sessionEpoch, userId, isDemo), [isDemo, sessionEpoch, userId]);
+  const { ready, userId, clubId, isDemo, sessionEpoch, isSessionCurrent, dataClient } = useAppInternal();
+  const key = useMemo(() => retrospectiveYearsQueryKey(sessionEpoch, userId, clubId, isDemo), [clubId, isDemo, sessionEpoch, userId]);
   return useQuery<number[], Error>({
     queryKey: key,
-    enabled: ready && Boolean(userId),
+    enabled: ready && Boolean(userId) && (isDemo || Boolean(clubId)),
     staleTime: 5 * 60_000,
     queryFn: async () => {
       const epoch = sessionEpoch;

@@ -7,7 +7,11 @@ import { EmptyState, ErrorState, LoadingState } from '@/components/StateViews';
 import { ProfileEditSheet } from '@/features/profile/ProfileEditSheet';
 import { PlatformPicker } from '@/features/profile/PlatformPicker';
 import { ProfileVitrine } from '@/features/profile/ProfileVitrine';
+import { BadgeShelf } from '@/features/badges/ClubBadges';
+import { RETROSPECTIVE_SEASON_HINT, retrospectiveViewParams } from '@/features/retrospective';
+import { getRetrospectiveAvailability } from '@clube-do-jogo/domain';
 import { useApp } from '@/state/app-provider';
+import { useClubBadges } from '@/state/badge-queries';
 import { useProfile, useUpdateProfile } from '@/state/profile-queries';
 import { radii, spacing, themedStyles, useThemeColors } from '@/theme';
 
@@ -17,6 +21,8 @@ export default function ProfileScreen() {
   const router = useRouter();
   const { signOut, isDemo } = useApp();
   const profileQuery = useProfile();
+  const badgesQuery = useClubBadges();
+  const retrospective = getRetrospectiveAvailability();
   const updateProfile = useUpdateProfile();
   const [editOpen, setEditOpen] = useState(false);
   const [platformsOpen, setPlatformsOpen] = useState(false);
@@ -44,7 +50,7 @@ export default function ProfileScreen() {
   }
 
   return (
-    <Screen edges={[]} onRefresh={() => profileQuery.refetch()} refreshing={profileQuery.isRefetching}>
+    <Screen edges={[]} onRefresh={() => Promise.all([profileQuery.refetch(), badgesQuery.refetch()])} refreshing={profileQuery.isRefetching || badgesQuery.isRefetching}>
       <ProfileVitrine
         userId={person.id}
         name={person.name}
@@ -64,8 +70,19 @@ export default function ProfileScreen() {
         }
       />
 
+      <BadgeShelf userId={person.id} own />
+
       <View style={styles.menu}>
         <MenuRow icon="book-outline" label="Seu diário" onPress={() => router.navigate('/(app)/(tabs)/diario')} />
+        {retrospective.active ? (
+          <MenuRow
+            icon="map-outline"
+            label={`Sua retrospectiva ${retrospective.year}`}
+            accessibilityLabel={`Abrir sua retrospectiva ${retrospective.year}. ${RETROSPECTIVE_SEASON_HINT}`}
+            onPress={() => router.push({ pathname: '/(app)/retrospectiva/[year]', params: { year: String(retrospective.year), modo: retrospectiveViewParams.personal } })}
+            separated
+          />
+        ) : null}
         <MenuRow icon="game-controller-outline" label="Consoles" value={data.platforms.length ? String(data.platforms.length) : undefined} onPress={() => setPlatformsOpen(true)} separated />
         <MenuRow icon="settings-outline" label="Ajustes" onPress={() => router.push('/(app)/configuracoes')} separated />
       </View>
@@ -94,9 +111,10 @@ export default function ProfileScreen() {
   );
 }
 
-function MenuRow({ icon, label, value, onPress, separated }: {
+function MenuRow({ icon, label, accessibilityLabel, value, onPress, separated }: {
   icon: React.ComponentProps<typeof Ionicons>['name'];
   label: string;
+  accessibilityLabel?: string;
   value?: string;
   onPress: () => void;
   separated?: boolean;
@@ -104,7 +122,7 @@ function MenuRow({ icon, label, value, onPress, separated }: {
   const colors = useThemeColors();
   const styles = useStyles();
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" style={[styles.row, separated && styles.separated]}>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={accessibilityLabel} style={[styles.row, separated && styles.separated]}>
       <Ionicons name={icon} size={20} color={colors.zinc300} />
       <Text style={styles.rowLabel}>{label}</Text>
       {value ? <Text style={styles.rowValue}>{value}</Text> : null}

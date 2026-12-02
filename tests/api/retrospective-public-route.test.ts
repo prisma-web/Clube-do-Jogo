@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, mock, test } from 'node:test';
 import type { RetrospectiveYearData } from '@clube-do-jogo/domain';
-import { GET } from '../../src/app/api/retrospective/[year]/route';
+import { GET } from '../../apps/web/src/app/api/retrospective/[year]/route';
 
 const ENV_KEYS = ['NEXT_PUBLIC_SUPABASE_URL', 'NEXT_PUBLIC_SUPABASE_ANON_KEY', 'SUPABASE_SERVICE_ROLE_KEY'] as const;
 const savedEnvironment = Object.fromEntries(ENV_KEYS.map(key => [key, process.env[key]]));

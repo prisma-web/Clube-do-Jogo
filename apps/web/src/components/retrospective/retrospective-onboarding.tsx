@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Map as MapIcon, Share2, Users } from 'lucide-react';
 import { RETROSPECTIVE_ONBOARDING_STEPS, type RetrospectiveOnboardingStep } from '@clube-do-jogo/domain';
-import { Dialog, DialogContent } from '@/components/ui/dialog';
+import { Sheet } from '@/components/ui/sheet';
 import { cn } from '@/lib/utils';
 import { EASE_OUT, useRetrospectiveReducedMotion } from './retrospective-motion';
 
@@ -65,10 +65,8 @@ function OnboardingSteps({ onDone }: { onDone: () => void }) {
 
 export function RetrospectiveOnboarding({ open, onClose }: { open: boolean; onClose: () => void }) {
   return (
-    <Dialog open={open} onOpenChange={next => { if (!next) onClose(); }}>
-      <DialogContent title="Como funciona a retrospectiva" description="Três passos rápidos antes de explorar.">
-        <OnboardingSteps onDone={onClose} />
-      </DialogContent>
-    </Dialog>
+    <Sheet open={open} onOpenChange={next => { if (!next) onClose(); }} title="Como funciona a retrospectiva" description="Três passos rápidos antes de explorar.">
+      <OnboardingSteps onDone={onClose} />
+    </Sheet>
   );
 }

@@ -3,12 +3,12 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useClub } from "@/components/club-provider";
-import { GOTY_LEGACY_CLUB_ID } from "@/components/goty/use-goty";
+import { LEGACY_CLUB_ID } from "@clube-do-jogo/data";
 
 export default function Goty2026Redirect() {
   const { clubs, loading } = useClub();
   const router = useRouter();
-  const slug = loading ? undefined : clubs.find((club) => club.id === GOTY_LEGACY_CLUB_ID)?.slug || null;
+  const slug = loading ? undefined : clubs.find((club) => club.id === LEGACY_CLUB_ID)?.slug || null;
   useEffect(() => {
     if (slug === undefined) return;
     if (!slug) {
