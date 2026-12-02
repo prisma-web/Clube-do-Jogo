@@ -1,8 +1,9 @@
 # Roteiro de deploy para produção
 
-Passo a passo para levar esta branch (`refactor/technical-sweep`, com a fase 1, a fase 2 e o catálogo)
-para produção. Foi escrito para quem chega sem contexto, pessoa ou agente. Nada daqui foi executado
-ainda: em 23/11/2026 não havia acesso ao Supabase nem à Vercel. Siga na ordem e marque cada item.
+Passo a passo para levar esta branch (`refactor/technical-sweep`, com a fase 1, a fase 2, o catálogo e
+a `master` de 02/12/2026) para produção. Foi escrito para quem chega sem contexto, pessoa ou agente.
+O deploy ainda não foi feito; o backup e o ensaio das migrações foram (passos 1 e 2). Siga na ordem e
+marque cada item.
 
 **Produção hoje:**
 - Web: Vercel, `https://clube-do-jogo-coral.vercel.app`. É provisório; um domínio próprio virá depois.
@@ -17,7 +18,7 @@ ainda: em 23/11/2026 não havia acesso ao Supabase nem à Vercel. Siga na ordem 
 - [ ] A branch homologada localmente:
   - `npm ci`, `npm run typecheck`, `npm run lint`, `npm test`, `npm run test:api`,
     `npm run test:mobile`, `npm run build`;
-  - os testes SQL de `tests/sql/` contra o stack local.
+  - os testes SQL de `tests/sql/` contra o stack local e o ensaio das migrações (passo 2).
 - [ ] Um serviço de e-mail transacional escolhido. Recomendado: **Resend**. É preciso criar a conta,
   verificar o domínio de envio e gerar as credenciais SMTP.
 
@@ -53,44 +54,28 @@ ainda: em 23/11/2026 não havia acesso ao Supabase nem à Vercel. Siga na ordem 
       neutros), 32 comentários de clube, 17 anotações, 3.374 jogos (297 referenciados), GOTY com 155
       indicados, 121 votos de bolão, 3 envios e 19 escolhas pessoais.
 
-## 2. Reconciliar o histórico de migrações
+## 2. Migrações: o merge aplica
 
-Produção recebeu SQL de dois jeitos:
+Ninguém roda `supabase db push` nem `migration repair`. No merge na `master`,
+`.github/workflows/db-migrations.yml` (ambiente `Production`, segredo `SUPABASE_DB_URL`) roda
+`scripts/apply-migrations.sh apply`: cada arquivo de `supabase/migrations/` que
+`supabase_migrations.schema_migrations` não registra, em ordem de nome, um por transação, registrado na
+mesma transação. No PR, o mesmo workflow roda o portão (`scripts/migrations-gate.mjs`), aplica tudo num
+Postgres descartável e, com `SUPABASE_DB_READONLY_URL`, mostra o plano contra produção sem escrever.
 
-- **Arquivos aplicados à mão** no SQL editor. Na `master` eram `schema.sql` e `migration_*.sql` na raiz;
-  nesta branch ficam em `infra/app-db/legacy/`. Estes três também foram aplicados à mão:
-  `migration_push_notification_events.sql`, `migration_avatar_crop.sql` e
-  `migration_user_platforms_visibility.sql`.
-- **Migrações do Supabase (seis):** `20260801150000_rating_scale_preferences.sql`,
-  `20260829160000_cosmic_campfire_reward.sql`, `20260829164500_reward_eligibility.sql` e, vindas da
-  `master` (PRs #3–#8, aplicadas em 23/11/2026), `20261123120000_votes_update_policy.sql`,
-  `20261123180000_goty_2026_experience.sql` (GOTY 2026, Bolão no ar) e
-  `20261123200000_neutral_vote_choice.sql` ("Neutro" guardado em `votes.choice`). Esses três arquivos
-  são histórico: ficam idênticos aos da `master`, nunca editados.
+**Histórico em 02/12/2026.** Produção registra dez versões: `20260801150000`, `20260829160000`,
+`20260829164500`, `20260910143000`, `20261027090000`, `20261123120000`, `20261123180000`,
+`20261123200000`, `20261128120000` e `20261129120000`. Esses arquivos são histórico: ficam idênticos aos
+da `master`, nunca editados. Os arquivos legados aplicados à mão antes disso estão em
+`infra/app-db/legacy/`.
 
-Passos:
+**Pendentes desta branch: 58 arquivos**, todos posteriores a `20261123200000`. Os de nome anterior a
+`20261129120000` (última versão registrada) estão em `LATE_MIGRATIONS` (`MULTI_CLUB_RELEASE` no portão):
+sem isso o portão os recusaria por serem mais antigos que o histórico. 25 trazem
+`-- ci: destructive-approved <motivo>`, revisados um a um: são `DROP`/recriação de funções, políticas,
+chaves e restrições, `REVOKE`, publicação no realtime e o backfill do clube legado
+(`UPDATE … WHERE club_id IS NULL`). Nenhum apaga dados de pessoas. O que cada grupo faz:
 
-- [ ] `supabase link --project-ref <ref>` e depois `supabase migration list`. Confirme que o remoto
-      tem exatamente as seis acima.
-- [ ] Compare o schema real com o esperado. Gere um diff entre o dump do passo 1 e um banco local
-      montado com `infra/app-db/legacy/*` mais as seis migrações, na ordem em que produção as recebeu.
-      Qualquer diferença (coluna que falta, arquivo legado que não foi aplicado) precisa ser entendida
-      **antes** de seguir.
-- [ ] **Dois arquivos antigos fora do histórico:** `20260910143000_native_push_delivery.sql` e
-      `20261027090000_vote_threshold_notifications.sql` não estão entre as seis, e o nome deles é
-      anterior ao da última migração remota (`20261123200000`). O `supabase db push` recusa arquivos
-      assim sem `--include-all`. No diff do passo anterior, veja se os objetos deles já existem
-      (`native_push_installations`, `native_push_deliveries`, `native_push_attempts`,
-      `vote_threshold_notification_states` e as funções de limiar de votos):
-  - se existem e batem com os arquivos (aplicados à mão), marque-os como aplicados:
-    `supabase migration repair --status applied 20260910143000 20261027090000`;
-  - se não existem, eles entram no push com `--include-all`. O de push nativo **não** é reexecutável
-    (`CREATE POLICY` sem `IF EXISTS`), então nunca rode com os objetos já presentes.
-  Ensaiado em 24/11/2026: com dados no formato de produção, os dois rodam limpos depois dos arquivos
-  da `master` e antes do resto. Consulta só de leitura à produção em 24/11/2026: nenhuma das quatro
-  tabelas existe, então o caminho esperado é o push com `--include-all` (confirme de novo no dia).
-- [ ] As migrações pendentes são, além desses dois, todas de `supabase/migrations/` com nome posterior a
-      `20261123200000`, em ordem de nome:
   - `20261124*`: base multi-clube, endurecimento, notificações e catálogo. O backfill de `cycle_id`
     (`20261124090000`) desliga, só durante os seus `UPDATE`, os gatilhos de membro
     (`enforce_club_vote`, `guard_club_comment`, `reaction_scope`); antes da correção ele falhava com
@@ -190,21 +175,37 @@ Passos:
     clube); função nova `set_club_picture_url` e `set_club_picture` substituída (mesma assinatura, também
     limpa `image_url`). Nenhum dado alterado. Aplique antes de publicar o web desta versão: a foto do
     clube é lida com `image_url` e, sem a coluna, os clubes mostram a arte no lugar da foto.
-- [ ] Leia cada migração pendente procurando `DROP`, `TRUNCATE`, `DELETE`, `ALTER ... TYPE` e
-      `SET NOT NULL`. Todas foram escritas para ser aditivas e idempotentes, com backfill para o
-      clube legado `00000000-0000-4000-8000-000000000001`, que recebe todos os dados anteriores ao
-      multi-clube. Confirme mesmo assim.
-- [ ] Ensaie: aplique todas as pendentes **na cópia restaurada** do passo 1 e rode os testes SQL e o
-      app local apontando para essa cópia. Ensaiado em 25/11/2026 com o dump real: as 57 pendentes
-      (os dois arquivos fora do histórico e depois todas as posteriores a `20261123200000`, em ordem de
-      nome, cada uma numa transação) rodaram sem erro, e as conferências abaixo bateram (15 membros
-      ativos no clube legado, GOTY no clube legado sem participante de fora, 1.839/11 votos, nenhum voto
-      sem ciclo, 20 gatilhos de jogo personalizado, as 5 políticas públicas, limite sem conta fechado
-      para `anon`). Repita no dia com o dump novo.
-- [ ] Aplique em produção: `supabase db push --linked`. Ele mostra a lista antes de aplicar; confira.
-      **Nunca** use `supabase db reset`.
-- [ ] Verifique:
-  - `supabase migration list` está alinhado;
+  - `20261202120000_align_api_privileges.sql`: alinha os privilégios da API de produção aos do
+    esquema testado (`REVOKE EXECUTE` de `PUBLIC`/`anon` nas funções públicas, regrant a
+    `authenticated` e `service_role`). Nenhum dado alterado.
+  - `20261202130000_anonymous_profile_stats.sql`: `profile_stats` responde também sem login (perfil
+    público). Só `CREATE OR REPLACE`; nenhum dado alterado.
+  - `20261202140000_thread_spoilers.sql`: mensagens com spoiler nas conversas (`club_messages.spoiler`
+    e `spoiler_hint`); recria `post_thread_message` e `edit_thread_message` com dois argumentos a mais
+    (a versão antiga é removida na mesma transação).
+
+Onde uma descrição acima diz "aplique antes de publicar o web", vale a janela do deploy (fim desta
+seção): as duas coisas saem juntas no merge.
+
+Passos:
+
+- [ ] No PR, confira o job **Database migrations**: portão verde, aplicação no descartável verde e,
+      se houver `SUPABASE_DB_READONLY_URL`, o plano lista os 58 arquivos e nenhum outro.
+- [ ] Ensaie com o dump do passo 1: restaure-o num container descartável (porta só em 127.0.0.1),
+      recrie `supabase_migrations.schema_migrations` com as versões de produção (o dump não traz esse
+      schema) e rode `SUPABASE_DB_URL=<cópia> scripts/apply-migrations.sh apply`, depois os testes de
+      `tests/sql/` com `LOCAL_DB_URL=<cópia>`. **Ensaiado em 02/12/2026** com o dump do mesmo dia: os 58
+      aplicaram sem erro, a segunda execução respondeu "Nada pendente; produção registra 68 versões", as
+      conferências abaixo bateram e os testes SQL passaram (120, 2 pulados por falta de dados de revisão).
+      Nenhuma tabela existente perdeu linha (15 perfis, 1.882 votos com 15 neutros, 33 comentários,
+      107 progressos, 3.446 jogos, 181 votos de bolão, 155 indicados); novas: 1 clube, 15 membros,
+      5 ciclos, 210 status do diário.
+- [ ] Faça o backup do passo 1 **no dia, logo antes do merge**. O CI não faz dump.
+- [ ] Depois do merge, acompanhe o job `apply` e guarde o artefato `db-migrations-*` (plano e saída).
+      Se ele falhar, o arquivo que falhou foi desfeito (transação) e os anteriores ficam registrados:
+      corrija num PR novo; não aplique nada à mão.
+- [ ] Verifique (SQL editor, só leitura):
+  - `select count(*) from supabase_migrations.schema_migrations` é 68;
   - as contagens do passo 1 continuam iguais ou maiores;
   - `select count(*) from club_memberships where club_id = '00000000-0000-4000-8000-000000000001'`
     é igual ao número de perfis ativos.
@@ -218,9 +219,16 @@ Passos:
   - Os votos neutros continuam: a contagem de `choice = 'neutral'` do passo 1 é a mesma.
   - O backfill do diário bateu. `game_statuses` deve ter uma linha por par (pessoa, jogo) vindo de
     `backlogs` (`want`), `completed_games` e `game_progress`, exceto o progresso `not_started`, que não
-    vira status; compare as contagens (no ensaio de 25/11: 208 = 210 pares menos 2 `not_started`).
+    vira status (no ensaio de 02/12: 210 = 212 pares menos 2 `not_started`).
   - Existe um schema `private` (helpers internos como `blocked_pair_ids`). Ele **não** deve entrar
     em "Exposed schemas" da API (Project Settings → API).
+
+**Janela do deploy.** O merge dispara ao mesmo tempo as migrações e o build da Vercel, sem ordem fixa;
+por 1–3 minutos um lado roda sem o outro. Código antigo com esquema novo: votar, comentar e o push por
+clube falham (as RPCs sem clube são removidas e `club_id` passa a ser obrigatório); o resto só lê.
+Código novo com esquema antigo: as telas de clube não abrem (faltam `clubs`, `club_memberships`,
+`club_settings`). Ambos se resolvem sozinhos quando o outro lado termina. Para encurtar, faça o merge
+com pouca gente usando e avise antes no grupo.
 
 ## 3. Painel do Supabase
 
@@ -283,14 +291,17 @@ Passos:
       `NEXT_PUBLIC_LOCAL_PREVIEW_BUILD` (a prévia local recusa a Vercel de qualquer forma).
 
 **Projeto:**
-- [ ] Root Directory `apps/web`, com a instalação no workspace inteiro (`npm ci` na raiz) para que os
-      pacotes `@clube-do-jogo/*` resolvam.
+- [ ] **Logo antes do merge**, troque o Root Directory da raiz do repositório para `apps/web`, com a
+      instalação no workspace inteiro (`npm ci` na raiz) para que os pacotes `@clube-do-jogo/*`
+      resolvam. Antes da hora, um novo deploy da `master` atual (que ainda tem o site na raiz)
+      quebraria; se o merge não acontecer, volte para a raiz.
 - [ ] **O merge do PR na `master` é o deploy.** A integração da Vercel com o GitHub publica em
       produção cada commit da `master` (visto em 25/11/2026: o #28 foi ao ar um minuto depois do merge)
-      e cria um Preview para cada PR. Os workflows do GitHub só verificam (lint, tipos, testes, build,
-      nota de novidade, APK em tags); nenhum toca no Supabase nem no R2. Então: passos 1–3, variáveis e
-      Root Directory **antes**; merge por último; e combine com quem mais faz merge na `master` que
-      ninguém faz merge entre o último sincronismo da branch e o deploy.
+      e cria um Preview para cada PR. No mesmo merge o workflow **Database migrations** aplica as
+      migrações (passo 2), em paralelo e sem ordem fixa com a Vercel; nenhum workflow toca no R2. Então:
+      passos 1–3 e variáveis **antes**, backup e Root Directory logo antes, merge por último; e combine
+      com quem mais faz merge na `master` que ninguém faz merge entre o último sincronismo da branch e
+      o deploy.
 
 **R2 (imagens).** Decisão de 24/11/2026: todas as imagens públicas (capas e galeria do catálogo,
 avatares, fotos de clube) ficam num bucket do Cloudflare R2. Conta, bucket, domínio das imagens, CORS e
@@ -320,7 +331,6 @@ chave de acesso são passos do dono das contas: [r2-e-dominio.md](r2-e-dominio.m
   - confira duas URLs do `.local/catalog-mvp/media-publish/manifest.json` com
     `curl -I https://clubedojogo-img.<domínio>/catalog/covers/<sha256>.webp`: 200, `image/webp`,
     `Cache-Control: public, max-age=31536000, immutable`.
-- [ ] Aplicar `20261130090000_club_picture_files.sql` junto com as outras migrações (passo 2), antes do web.
 - [ ] Publicar o web com as `MEDIA_*`. A partir daí, "Enviar foto" (perfil e clube) grava arquivos no
       bucket; avatares por link e fotos de clube antigas (data URL) continuam funcionando.
 - [ ] **Avatares antigos (dia do deploy, depois do web):** hoje são links externos. Adiantado em
