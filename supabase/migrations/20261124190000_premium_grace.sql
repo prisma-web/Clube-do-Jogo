@@ -1,3 +1,4 @@
+-- ci: destructive-approved re-creates accept_club_invite (from 20261124020000) from its own definition with the plan-based member cap; no data change
 BEGIN;
 ALTER TABLE public.platform_settings ADD COLUMN premium_grace_days integer NOT NULL DEFAULT 0 CHECK(premium_grace_days BETWEEN 0 AND 30);
 CREATE FUNCTION public.internal_club_plan(target_club uuid) RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public AS $$

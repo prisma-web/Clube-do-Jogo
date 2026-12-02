@@ -1,3 +1,4 @@
+-- ci: destructive-approved revokes EXECUTE from PUBLIC and anon on the public functions this role owns, re-granting authenticated and service_role where they had it; no data change
 BEGIN;
 
 DO $$

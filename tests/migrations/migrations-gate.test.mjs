@@ -9,6 +9,7 @@ import { isNecessaryComment, scanSqlComments } from '../../eslint/no-unnecessary
 import {
   approvalReason,
   checkMigrations,
+  LATE_MIGRATIONS,
   destructiveFindings,
   planMigrations,
   readMigrations,
@@ -83,6 +84,24 @@ test('migrations listed in LATE_MIGRATIONS apply after newer recorded ones, in v
   assert.deepEqual(mixed.pending, []);
   assert.match(mixed.refusals[0], /20261001000000_forgotten\.sql/);
   assert.doesNotMatch(mixed.refusals[0], /20260910143000/);
+});
+
+test('the multi-club release applies late, after the versions production recorded on 2 Dec 2026', () => {
+  const migrations = readMigrations(join(root, 'supabase', 'migrations'));
+  const versions = new Set(migrations.map(m => m.file.slice(0, 14)));
+  for (const version of LATE_MIGRATIONS) assert.ok(versions.has(version), `LATE_MIGRATIONS names ${version}, which has no file`);
+
+  const production = [
+    '20260801150000', '20260829160000', '20260829164500', '20260910143000', '20261027090000',
+    '20261123120000', '20261123180000', '20261123200000', '20261128120000', '20261129120000',
+  ];
+  const plan = planMigrations({ files: migrations, applied: production });
+  assert.equal(plan.ok, true, plan.refusals.join('\n'));
+  const pending = plan.pending.map(m => m.version);
+  assert.deepEqual(pending, [...pending].sort());
+  assert.ok(pending.includes('20261124010000') && pending.includes('20261130090000'));
+  assert.ok(pending.every(version => !production.includes(version)));
+  assert.ok(pending.filter(version => version < '20261129120000').every(version => LATE_MIGRATIONS.has(version)));
 });
 
 test('recorded versions missing from the repo refuse inside its range and are only noted before it', () => {

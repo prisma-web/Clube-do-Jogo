@@ -1,3 +1,4 @@
+-- ci: destructive-approved adds the new conversation tables to the supabase_realtime publication; no data change
 BEGIN;
 DO $$
 DECLARE target text;

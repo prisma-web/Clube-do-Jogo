@@ -1,3 +1,4 @@
+-- ci: destructive-approved sets RLS, policies and grants on the five new meeting tables and grants on the new meeting RPCs; the DELETEs live in function bodies that run only on member actions; no data change
 BEGIN;
 
 CREATE TABLE IF NOT EXISTS public.club_meetings (

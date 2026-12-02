@@ -1,3 +1,4 @@
+-- ci: destructive-approved drops the two-argument profile_preview_* functions created by 20261130030000 and re-creates them with one argument, and sets their policies and grants; no data change
 BEGIN;
 
 CREATE OR REPLACE FUNCTION public.can_view_profile(target_user uuid) RETURNS boolean

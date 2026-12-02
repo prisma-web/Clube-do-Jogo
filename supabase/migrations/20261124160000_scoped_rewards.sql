@@ -1,3 +1,4 @@
+-- ci: destructive-approved replaces club_rewards_club_month_fkey (to club_months) with a club-scoped foreign key to club_cycles after cycle_id is backfilled; no row is deleted
 BEGIN;
 ALTER TABLE public.club_rewards ADD COLUMN IF NOT EXISTS eligibility text NOT NULL DEFAULT 'finished';
 ALTER TABLE public.club_rewards ADD COLUMN cycle_id uuid;

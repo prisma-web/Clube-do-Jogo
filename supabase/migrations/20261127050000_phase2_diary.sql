@@ -1,3 +1,4 @@
+-- ci: destructive-approved sets RLS, policies and grants on the five new diary tables and drops and re-creates their policies and triggers; no data change
 BEGIN;
 
 ALTER TABLE public.account_preferences ADD COLUMN IF NOT EXISTS diary_visibility text NOT NULL DEFAULT 'followers';

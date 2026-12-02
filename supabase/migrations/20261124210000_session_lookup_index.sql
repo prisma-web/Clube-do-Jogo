@@ -1,3 +1,4 @@
+-- ci: destructive-approved alters the session_assurance policies to evaluate session_assured() once per statement; no data change
 BEGIN;
 CREATE OR REPLACE FUNCTION public.session_assured() RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public AS $$
  SELECT auth.uid() IS NOT NULL

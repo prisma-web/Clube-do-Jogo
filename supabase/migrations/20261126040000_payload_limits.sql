@@ -1,3 +1,4 @@
+-- ci: destructive-approved validates the new payload CHECK constraints and leaves one NOT VALID when existing rows violate it; no data change
 BEGIN;
 
 ALTER TABLE public.profiles DROP CONSTRAINT IF EXISTS profiles_name_length;

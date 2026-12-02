@@ -72,5 +72,3 @@ apps/mobile/fastlane/report.xml
 /evidence/
 /state/
 
-# fixture Supabase local (scripts/local-supabase.sh)
-/.local-supabase/

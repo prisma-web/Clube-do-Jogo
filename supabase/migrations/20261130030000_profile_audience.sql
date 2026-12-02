@@ -1,3 +1,4 @@
+-- ci: destructive-approved revokes and grants EXECUTE on the new profile preview functions; no data change
 BEGIN;
 
 CREATE OR REPLACE FUNCTION public.audience_sees_diary(visibility text, as_follower boolean) RETURNS boolean

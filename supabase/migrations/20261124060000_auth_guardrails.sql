@@ -1,3 +1,4 @@
+-- ci: destructive-approved creates the restrictive session_assurance policy on every RLS table; no data change
 BEGIN;
 CREATE FUNCTION public.session_assured() RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public AS $$
  SELECT auth.uid() IS NOT NULL AND ((auth.jwt()->>'aal')='aal2' OR NOT EXISTS(SELECT 1 FROM auth.mfa_factors WHERE user_id=auth.uid() AND status='verified'));

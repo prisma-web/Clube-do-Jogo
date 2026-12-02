@@ -1,3 +1,4 @@
+-- ci: destructive-approved drops the unique constraint on games.title (a title no longer identifies a game; a lookup index replaces it); no data change
 BEGIN;
 CREATE INDEX IF NOT EXISTS games_title_lookup_idx ON public.games(title);
 DO $$

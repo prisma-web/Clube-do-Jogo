@@ -1,3 +1,4 @@
+-- ci: destructive-approved the month-only keys and the foreign keys to club_months of the three snapshot tables are dropped and re-added in this file with club_id (club_cycles has a row per legacy month); the superseded ranking_snapshots position key gives way to the club_position index; no row is deleted
 BEGIN;
 ALTER TABLE public.cycle_progress_snapshots DROP CONSTRAINT cycle_progress_snapshots_cycle_month_fkey;
 ALTER TABLE public.cycle_progress_snapshots DROP CONSTRAINT cycle_progress_snapshots_cycle_month_game_id_user_id_key;

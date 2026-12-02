@@ -1,3 +1,4 @@
+-- ci: destructive-approved re-creates the custom_game_scope policies and the guard triggers on tables that reference games; the dynamic SQL and DELETEs in delete_custom_game and merge_custom_game run only when a club admin deletes or merges a custom game; no data change
 BEGIN;
 
 ALTER TABLE public.games ADD COLUMN IF NOT EXISTS custom_club_id uuid REFERENCES public.clubs(id);

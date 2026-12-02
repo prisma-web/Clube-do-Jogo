@@ -1,3 +1,4 @@
+-- ci: destructive-approved drops the unscoped push RPCs and re-creates them with a club argument; vote_threshold_notification_states gets club_id backfilled to the legacy club, its primary key becomes (club_id, user_id, vote_month) and its month check is re-added; no row is deleted
 BEGIN;
 
 ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS avatar_crop jsonb;

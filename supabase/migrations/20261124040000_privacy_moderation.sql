@@ -1,3 +1,4 @@
+-- ci: destructive-approved drops and re-creates the personal_read policies of the five personal tables; no data change
 BEGIN;
 CREATE UNIQUE INDEX checkout_theme_reservation ON public.checkout_orders(club_id,theme_id) WHERE product='theme' AND status IN ('pending','paid');
 CREATE OR REPLACE FUNCTION public.keep_club_record_identity() RETURNS trigger LANGUAGE plpgsql AS $$

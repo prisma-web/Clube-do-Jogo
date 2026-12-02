@@ -1,3 +1,4 @@
+-- ci: destructive-approved revokes EXECUTE on the admin cycle functions; the club_rewards UPDATE maps the legacy theme ids and names one to one to the brand-neutral ones (zelda->deluxe, nier->retro-tech, crossing->peaceful-island, ori->luminous-grove) and leaves other rows as they are; no row is deleted
 BEGIN;
 CREATE TABLE public.catalog_game_links(catalog_id uuid PRIMARY KEY,game_id uuid NOT NULL UNIQUE REFERENCES public.games(id));
 ALTER TABLE public.catalog_game_links ENABLE ROW LEVEL SECURITY;

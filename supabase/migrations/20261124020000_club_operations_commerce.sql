@@ -1,3 +1,4 @@
+-- ci: destructive-approved the only dynamic statement is GRANT EXECUTE ON FUNCTION fulfill_order to service_role inside a DO block; no data change
 BEGIN;
 CREATE TABLE public.theme_catalog(id text PRIMARY KEY,name text NOT NULL,price_cents integer NOT NULL DEFAULT 300 CHECK(price_cents=300),active boolean NOT NULL DEFAULT true);
 INSERT INTO public.theme_catalog(id,name) VALUES('deluxe','Deluxe'),('retro-tech','Retro Tech'),('peaceful-island','Ilha Pacífica'),('luminous-grove','Bosque Luminoso'),('cosmic-campfire','Fogueira Cósmica');

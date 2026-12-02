@@ -1,3 +1,4 @@
+-- ci: destructive-approved adds club_id to the eight club tables, backfills existing rows into the legacy club (UPDATE ... WHERE club_id IS NULL) and indexes it, drops and re-creates their RLS policies, and replaces votes_user_id_game_id_vote_month_key with the same key plus club_id; no row is deleted
 BEGIN;
 CREATE TABLE IF NOT EXISTS public.clubs (
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), name text NOT NULL CHECK(length(name) BETWEEN 2 AND 80),

@@ -1,3 +1,4 @@
+-- ci: destructive-approved drops and re-creates the GOTY read policies and table grants as club-scoped; no data change
 BEGIN;
 
 ALTER TABLE public.goty_events ADD COLUMN IF NOT EXISTS club_id uuid REFERENCES public.clubs(id);

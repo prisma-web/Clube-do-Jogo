@@ -1,3 +1,4 @@
+-- ci: destructive-approved drops the superseded ranking_snapshots club position key if present and renames freeze_scoped_cycle (created by 20261124050000, unused by the live code) to freeze_scoped_cycle_base behind a new wrapper with the old name; no data change
 BEGIN;
 ALTER TABLE public.ranking_snapshots DROP CONSTRAINT IF EXISTS ranking_snapshots_club_id_voting_month_position_key;
 ALTER TABLE public.votes ADD COLUMN cycle_id uuid;

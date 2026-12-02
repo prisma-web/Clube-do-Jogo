@@ -1,3 +1,4 @@
+-- ci: destructive-approved adds club_comments and comment_reactions to the supabase_realtime publication; no data change
 BEGIN;
 
 CREATE OR REPLACE FUNCTION public.enforce_club_vote() RETURNS trigger

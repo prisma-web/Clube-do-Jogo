@@ -1,3 +1,4 @@
+-- ci: destructive-approved sets RLS, policies and grants on the three new conversation tables and grants on the new thread RPCs; the DELETEs live in function and trigger bodies that run only on member actions; no data change
 BEGIN;
 
 ALTER TABLE public.club_settings ADD COLUMN IF NOT EXISTS default_thread_level text NOT NULL DEFAULT 'replies';

@@ -1,3 +1,4 @@
+-- ci: destructive-approved adds club tables to the supabase_realtime publication; no data change
 BEGIN;
 DO $$ DECLARE target text; BEGIN
  IF EXISTS(SELECT 1 FROM pg_publication WHERE pubname='supabase_realtime') THEN
