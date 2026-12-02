@@ -8,7 +8,7 @@ import {
   logSetsStatus,
   parseDay,
   shelvesByStatus,
-  shiftDay,
+  shiftPlayedDay,
   sortFavorites,
   suggestedLogStatus,
   todayISO,
@@ -22,9 +22,9 @@ test('days are local calendar days and never move past today', () => {
   assert.equal(todayISO(new Date(2026, 10, 5, 23, 59)), '2026-11-05');
   assert.equal(parseDay('2026-11-12').getDate(), 12);
   const now = new Date(2026, 10, 24, 12);
-  assert.equal(shiftDay('2026-11-24', -1, now), '2026-11-23');
-  assert.equal(shiftDay('2026-11-24', 1, now), '2026-11-24');
-  assert.equal(shiftDay('2026-03-01', -1, now), '2026-02-28');
+  assert.equal(shiftPlayedDay('2026-11-24', -1, now), '2026-11-23');
+  assert.equal(shiftPlayedDay('2026-11-24', 1, now), '2026-11-24');
+  assert.equal(shiftPlayedDay('2026-03-01', -1, now), '2026-02-28');
 });
 
 test('entries keep diary order and group by month', () => {

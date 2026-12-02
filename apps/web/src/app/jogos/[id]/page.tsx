@@ -16,7 +16,7 @@ import {
   Share2,
   Trash2,
 } from "lucide-react";
-import { genreLabels, platformLabel } from "@clube-do-jogo/domain";
+import { gameDescriptionPreview, genreLabels, platformLabel } from "@clube-do-jogo/domain";
 import { platformId } from "@/lib/catalog-taxonomy";
 import { fetchGame, fetchUserPlatforms } from "@/lib/data";
 import { clientLocalDevelopment } from "@/lib/local-preview";
@@ -255,6 +255,7 @@ function GamePage() {
   if (!game || !diaryGame) return <EmptyState icon={<Gamepad2 />} title="Jogo não encontrado" />;
 
   const trailer = youtubeEmbedUrl(game.trailer_url);
+  const description = gameDescriptionPreview(game.description, 220);
   const galleryImages = Array.from(
     new Set((game.screenshot_urls || []).filter((url): url is string => Boolean(url) && url !== game.image_url)),
   );
@@ -421,9 +422,9 @@ function GamePage() {
                 !descriptionExpanded && "line-clamp-4",
               )}
             >
-              {game.description || "Sem descrição disponível."}
+              {description.text}
             </p>
-            {game.description && game.description.length > 220 && (
+            {description.hasMore && (
               <button
                 type="button"
                 aria-expanded={descriptionExpanded}

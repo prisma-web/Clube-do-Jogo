@@ -24,7 +24,7 @@ export * from './badges';
 export * from './badges-demo';
 export { DEFAULT_THEME, getSelectableThemes, isThemeId, legacyThemeAliases, resolveTheme, themes, THEME_STORAGE_KEY } from './themes';
 export type { ThemeAvailability, ThemeDefinition, ThemeId, ThemeScheme } from './themes';
-export { renderThemeShapeCss, themeShapes } from './theme-shapes';
+export { themeShapes } from './theme-shapes';
 export type { ThemeControlText, ThemeCorners, ThemeDecor, ThemeDecorShadows, ThemeFont, ThemeShape, ThemeTitleText } from './theme-shapes';
 export { isRewardEligibility, themeIdFromReward, unlockedThemeIds } from './rewards';
 export type { RewardEligibility } from './rewards';

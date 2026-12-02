@@ -38,21 +38,3 @@ const getDigest = () => digest;
 export function useProductUpdateDigest(): ProductUpdateDigest | null {
   return useSyncExternalStore(subscribe, getDigest, getDigest);
 }
-
-let sheetBusy = false;
-const busyListeners = new Set<Listener>();
-
-export function setProductUpdateBusy(busy: boolean): void {
-  if (sheetBusy === busy) return;
-  sheetBusy = busy;
-  busyListeners.forEach(listener => listener());
-}
-
-export function isProductUpdateBusy(): boolean {
-  return sheetBusy;
-}
-
-export function subscribeProductUpdateBusy(listener: Listener): () => void {
-  busyListeners.add(listener);
-  return () => busyListeners.delete(listener);
-}

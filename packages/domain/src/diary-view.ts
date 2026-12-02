@@ -1,3 +1,4 @@
+import { shiftDay } from './dates';
 import { GAME_STATUSES, type GameLog, type GameStatus } from './diary';
 
 export function todayISO(now = new Date()): string {
@@ -11,10 +12,8 @@ export function parseDay(value: string): Date {
   return new Date(year, (month || 1) - 1, day || 1);
 }
 
-export function shiftDay(value: string, days: number, now = new Date()): string {
-  const date = parseDay(value);
-  date.setDate(date.getDate() + days);
-  const next = todayISO(date);
+export function shiftPlayedDay(value: string, days: number, now = new Date()): string {
+  const next = shiftDay(value, days);
   const today = todayISO(now);
   return next > today ? today : next;
 }

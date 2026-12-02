@@ -1,6 +1,7 @@
+import { normalizeSearchQuery } from "@clube-do-jogo/data";
 import { platformCatalog as platforms } from "@/lib/catalog-taxonomy";
 export async function GET(request: Request) {
-  const q = (new URL(request.url).searchParams.get("q") || "").toLowerCase();
+  const q = normalizeSearchQuery(new URL(request.url).searchParams.get("q")).toLowerCase();
   return Response.json(
     platforms
       .filter((p) =>

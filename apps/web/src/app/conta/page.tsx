@@ -1,4 +1,5 @@
 "use client";
+import { productUpdateTitle } from "@clube-do-jogo/domain";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { LogOut, Megaphone, ShieldCheck } from "lucide-react";
 import { AccountDataControls } from "@/components/account-data-controls";
@@ -185,7 +186,7 @@ export default function AccountSettings() {
         {productUpdate ? (
           <ListRow
             leading={<Megaphone className="size-5" />}
-            title={productUpdate.title}
+            title={productUpdateTitle(productUpdate.pages[0])}
             chevron
             onClick={openProductUpdate}
           />

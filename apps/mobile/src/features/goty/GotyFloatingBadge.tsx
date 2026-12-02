@@ -1,9 +1,10 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { usePathname, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useKeyboardVisible } from '@/hooks/use-keyboard-visible';
 import { GOTY_ROUTE } from '@/lib/nav-intent';
 import { useClubHasGoty } from '@/state/goty-queries';
-import { gotyBadgeBottomOffset, gotyBadgeClearance, shouldShowGotyBadge } from './goty-logic';
+import { gotyBadgeBottomOffset, gotyBadgeClearance, isGotyBadgeVisible } from './goty-logic';
 import { gotyColors } from './goty-theme';
 import { TgaEmblem } from './TgaEmblem';
 
@@ -19,8 +20,9 @@ export function GotyFloatingBadge() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const hasGoty = useClubHasGoty();
+  const keyboardVisible = useKeyboardVisible();
 
-  if (!hasGoty || !shouldShowGotyBadge(pathname)) return null;
+  if (!hasGoty || !isGotyBadgeVisible(pathname, keyboardVisible)) return null;
 
   const bottom = gotyBadgeBottomOffset(pathname, insets.bottom);
 

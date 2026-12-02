@@ -1,9 +1,11 @@
-import { useState } from 'react';
-import { Keyboard, Pressable, Text, TextInput, View } from 'react-native';
+import { useMemo, useRef, useState } from 'react';
+import { Keyboard, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/Button';
+import { Chip } from '@/components/Chip';
+import { useKeepFormAboveKeyboard } from '@/components/Screen';
 import { Sheet } from '@/components/Sheet';
 import { EmptyState, ErrorState, LoadingState } from '@/components/StateViews';
 import { useAppInternal } from '@/state/app-provider';
@@ -14,10 +16,25 @@ import {
   useSetCommentReaction,
   useUpdateComment,
 } from '@/state/discussion-queries';
+import { useProgress } from '@/state/queries';
 import { themedStyles, useNativeTheme, useThemeColors, radii, spacing, typography } from '@/theme';
-import { formatDateTime, type ClubComment } from '@clube-do-jogo/domain';
+import {
+  commentSpoiler,
+  formatDateTime,
+  SPOILER_HINT_MAX_LENGTH,
+  maskSpoiler,
+  spoilerLabels,
+  spoilerTagLabel,
+  spoilerVeilLabel,
+  spoilerVisibility,
+  type ClubComment,
+  type SpoilerViewer,
+  type SpoilerVisibility,
+} from '@clube-do-jogo/domain';
 import { ReactionPickerSheet, ReactionsListSheet } from './ReactionSheets';
 import { NOMAI_GUTTER, NomaiThreadConnector } from './NomaiThreadConnector';
+import { MonthClosingPost } from '@/features/month-closing';
+import { BadgeMedal } from '@/features/badges/ClubBadges';
 
 const REACTION_LIMIT = 10;
 
@@ -25,6 +42,11 @@ type DeleteTarget = { comment: ClubComment; rootId: string };
 type ReactionPickerTarget = { comment: ClubComment; rootId: string };
 
 type TimelineProps = { gameId: string; clubMonth?: string };
+type SpoilerDraft = { enabled: boolean; hint: string };
+type KeepAboveKeyboard = ReturnType<typeof useKeepFormAboveKeyboard>;
+
+const noSpoiler: SpoilerDraft = { enabled: false, hint: '' };
+const spoilerOf = (draft: SpoilerDraft) => commentSpoiler(draft.enabled, draft.hint);
 
 export function Timeline(props: TimelineProps) {
   const { sessionEpoch, selectedMonth } = useAppInternal();
@@ -43,6 +65,21 @@ function Discussion({ gameId, clubMonth }: TimelineProps) {
   const setReaction = useSetCommentReaction();
 
   const [body, setBody] = useState('');
+  const [spoilerDraft, setSpoilerDraft] = useState<SpoilerDraft>(noSpoiler);
+  const [replySpoilerDraft, setReplySpoilerDraft] = useState<SpoilerDraft>(noSpoiler);
+  const [editSpoilerDraft, setEditSpoilerDraft] = useState<SpoilerDraft>(noSpoiler);
+  const [revealedIds, setRevealedIds] = useState<ReadonlySet<string>>(() => new Set());
+  const progress = useProgress(gameId).data;
+  const viewer = useMemo<SpoilerViewer>(() => ({
+    userId,
+    finishedGameIds: new Set(progress?.some(item => item.user_id === userId && item.status === 'finished') ? [gameId] : []),
+  }), [gameId, progress, userId]);
+  const visibilityOf = (comment: ClubComment): SpoilerVisibility => revealedIds.has(comment.id) ? 'revealed' : spoilerVisibility(comment, viewer);
+  const reveal = (commentId: string) => setRevealedIds(current => new Set(current).add(commentId));
+  const composerRef = useRef<View>(null);
+  const keepComposerAboveKeyboard = useKeepFormAboveKeyboard(composerRef);
+  const replyComposerRef = useRef<View>(null);
+  const keepReplyAboveKeyboard = useKeepFormAboveKeyboard(replyComposerRef);
   const [replyingTo, setReplyingTo] = useState<string | null>(null);
   const [replyBody, setReplyBody] = useState('');
   const [editTarget, setEditTarget] = useState<ClubComment | null>(null);
@@ -60,14 +97,17 @@ function Discussion({ gameId, clubMonth }: TimelineProps) {
   function post(parentId: string | null) {
     const text = (parentId ? replyBody : body).trim();
     if (!text || isHistorical) return;
-    createComment.mutate({ gameId, clubMonth, parentId, body: text }, {
+    const spoiler = spoilerOf(parentId ? replySpoilerDraft : spoilerDraft);
+    createComment.mutate({ gameId, clubMonth, parentId, body: text, spoiler }, {
       onSuccess: () => {
         Keyboard.dismiss();
         if (parentId) {
           setReplyBody('');
+          setReplySpoilerDraft(noSpoiler);
           setReplyingTo(null);
         } else {
           setBody('');
+          setSpoilerDraft(noSpoiler);
         }
       },
     });
@@ -76,6 +116,7 @@ function Discussion({ gameId, clubMonth }: TimelineProps) {
   function openEdit(comment: ClubComment) {
     setEditTarget(comment);
     setEditBody(comment.body);
+    setEditSpoilerDraft({ enabled: Boolean(comment.spoiler), hint: comment.spoiler?.hint ?? '' });
   }
 
   function saveEdit() {
@@ -87,6 +128,7 @@ function Discussion({ gameId, clubMonth }: TimelineProps) {
       clubMonth,
       commentId: editTarget.id,
       body: text,
+      spoiler: spoilerOf(editSpoilerDraft),
       expectedUpdatedAt: editTarget.updated_at,
     }, { onSuccess: () => setEditTarget(null) });
   }
@@ -136,7 +178,7 @@ function Discussion({ gameId, clubMonth }: TimelineProps) {
   return (
     <View style={styles.container}>
       {!isHistorical ? (
-        <View style={styles.composerCard}>
+        <View ref={composerRef} style={styles.composerCard}>
           <View style={styles.composerRow}>
             <Avatar uri={profile?.avatar_url} crop={profile?.avatar_crop} name={profile?.name} size={36} />
             <TextInput
@@ -146,10 +188,12 @@ function Discussion({ gameId, clubMonth }: TimelineProps) {
               placeholderTextColor={colors.zinc600}
               multiline
               style={styles.composerInput}
+              {...keepComposerAboveKeyboard}
               testID="timeline-composer-input"
               accessibilityLabel="Escrever comentário"
             />
           </View>
+          <SpoilerFields draft={spoilerDraft} onChange={setSpoilerDraft} keepAboveKeyboard={keepComposerAboveKeyboard} testID="timeline-composer" />
           <View style={styles.composerActions}>
             <Button
               label="Comentar"
@@ -179,6 +223,10 @@ function Discussion({ gameId, clubMonth }: TimelineProps) {
             <View key={comment.id} style={styles.thread}>
               <CommentCard
                 comment={comment}
+                visibility={visibilityOf(comment)}
+                onReveal={() => reveal(comment.id)}
+                editSpoiler={editSpoilerDraft}
+                onEditSpoilerChange={setEditSpoilerDraft}
                 nested={false}
                 highlighted={pathActive}
                 onFocusThread={nomai ? () => toggleFocus(comment.id) : undefined}
@@ -191,7 +239,10 @@ function Discussion({ gameId, clubMonth }: TimelineProps) {
                 onSaveEdit={saveEdit}
                 onCancelEdit={() => setEditTarget(null)}
                 onOpenProfile={openProfile}
-                onReply={() => setReplyingTo(replyingTo === comment.id ? null : comment.id)}
+                onReply={() => {
+                  setReplySpoilerDraft(noSpoiler);
+                  setReplyingTo(replyingTo === comment.id ? null : comment.id);
+                }}
                 onEdit={() => openEdit(comment)}
                 onDelete={() => setDeleteTarget({ comment, rootId: comment.id })}
                 onOpenReactionPicker={() => openReactionPicker({ comment, rootId: comment.id })}
@@ -210,6 +261,10 @@ function Discussion({ gameId, clubMonth }: TimelineProps) {
                     ) : null}
                     <CommentCard
                       comment={reply}
+                      visibility={visibilityOf(reply)}
+                      onReveal={() => reveal(reply.id)}
+                      editSpoiler={editSpoilerDraft}
+                      onEditSpoilerChange={setEditSpoilerDraft}
                       nested
                       highlighted={nomai && focusedCommentId === reply.id}
                       onFocusThread={nomai ? () => toggleFocus(reply.id) : undefined}
@@ -231,25 +286,29 @@ function Discussion({ gameId, clubMonth }: TimelineProps) {
                     </View>
                   ))}
                   {replyingTo === comment.id ? (
-                    <View style={styles.replyComposer}>
-                      <TextInput
-                        value={replyBody}
-                        onChangeText={setReplyBody}
-                        placeholder={`Responder a ${comment.profile?.name || 'membro'}…`}
-                        placeholderTextColor={colors.zinc600}
-                        style={styles.replyInput}
-                        testID={`timeline-reply-input-${comment.id}`}
-                        accessibilityLabel="Escrever resposta"
-                      />
-                      <Pressable
-                        onPress={() => post(comment.id)}
-                        disabled={!replyBody.trim() || createComment.isPending}
-                        accessibilityRole="button"
-                        accessibilityLabel="Enviar resposta"
-                        style={[styles.replySend, (!replyBody.trim() || createComment.isPending) && styles.replySendDisabled]}
-                      >
-                        <Ionicons name="send" size={14} color={colors.primaryOn} />
-                      </Pressable>
+                    <View ref={replyComposerRef} style={styles.replyForm}>
+                      <View style={styles.replyComposer}>
+                        <TextInput
+                          value={replyBody}
+                          onChangeText={setReplyBody}
+                          placeholder={`Responder a ${comment.profile?.name || 'membro'}…`}
+                          placeholderTextColor={colors.zinc600}
+                          style={styles.replyInput}
+                          {...keepReplyAboveKeyboard}
+                          testID={`timeline-reply-input-${comment.id}`}
+                          accessibilityLabel="Escrever resposta"
+                        />
+                        <Pressable
+                          onPress={() => post(comment.id)}
+                          disabled={!replyBody.trim() || createComment.isPending}
+                          accessibilityRole="button"
+                          accessibilityLabel="Enviar resposta"
+                          style={[styles.replySend, (!replyBody.trim() || createComment.isPending) && styles.replySendDisabled]}
+                        >
+                          <Ionicons name="send" size={14} color={colors.primaryOn} />
+                        </Pressable>
+                      </View>
+                      <SpoilerFields draft={replySpoilerDraft} onChange={setReplySpoilerDraft} keepAboveKeyboard={keepReplyAboveKeyboard} testID={`timeline-reply-${comment.id}`} />
                     </View>
                   ) : null}
                 </View>
@@ -259,6 +318,8 @@ function Discussion({ gameId, clubMonth }: TimelineProps) {
           })}
         </View>
       )}
+
+      {isHistorical && clubMonth ? <MonthClosingPost month={clubMonth} /> : null}
 
       <ReactionPickerSheet
         visible={Boolean(reactionPickerTarget)}
@@ -295,8 +356,61 @@ function Discussion({ gameId, clubMonth }: TimelineProps) {
   );
 }
 
+function SpoilerFields({ draft, onChange, keepAboveKeyboard, testID }: {
+  draft: SpoilerDraft;
+  onChange: (draft: SpoilerDraft) => void;
+  keepAboveKeyboard: KeepAboveKeyboard;
+  testID: string;
+}) {
+  const colors = useThemeColors();
+  const styles = useStyles();
+  return (
+    <View style={styles.spoilerFields}>
+      <Chip label={spoilerLabels.toggle} icon="warning-outline" selected={draft.enabled} onPress={() => onChange({ enabled: !draft.enabled, hint: draft.hint })} />
+      {draft.enabled ? (
+        <TextInput
+          value={draft.hint}
+          onChangeText={hint => onChange({ enabled: true, hint })}
+          maxLength={SPOILER_HINT_MAX_LENGTH}
+          placeholder={spoilerLabels.hintPlaceholder}
+          placeholderTextColor={colors.zinc600}
+          style={styles.spoilerHint}
+          {...keepAboveKeyboard}
+          testID={`${testID}-spoiler-hint`}
+          accessibilityLabel={spoilerLabels.hintPlaceholder}
+        />
+      ) : null}
+    </View>
+  );
+}
+
+function CommentBody({ comment, visibility, onReveal }: { comment: ClubComment; visibility: SpoilerVisibility; onReveal: () => void }) {
+  const styles = useStyles();
+  const hint = comment.spoiler?.hint ?? null;
+  if (visibility === 'hidden') {
+    return (
+      <Pressable onPress={onReveal} accessibilityRole="button" accessibilityLabel={spoilerVeilLabel(hint)} testID={`comment-spoiler-${comment.id}`} style={styles.spoilerVeil}>
+        <Text style={[styles.body, styles.spoilerHidden]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">{maskSpoiler(comment.body)}</Text>
+        <View style={styles.spoilerChipLayer}>
+          <Text style={styles.spoilerChip}>{spoilerVeilLabel(hint)}</Text>
+        </View>
+      </Pressable>
+    );
+  }
+  return (
+    <>
+      <Text testID={`comment-body-${comment.id}`} style={styles.body}>{comment.body}</Text>
+      {visibility === 'revealed' ? <Text style={styles.spoilerTag}>{spoilerTagLabel(hint)}</Text> : null}
+    </>
+  );
+}
+
 function CommentCard({
   comment,
+  visibility,
+  onReveal,
+  editSpoiler,
+  onEditSpoilerChange,
   nested,
   userId,
   isHistorical,
@@ -317,6 +431,10 @@ function CommentCard({
   onFocusThread,
 }: {
   comment: ClubComment;
+  visibility: SpoilerVisibility;
+  onReveal: () => void;
+  editSpoiler: SpoilerDraft;
+  onEditSpoilerChange: (draft: SpoilerDraft) => void;
   nested: boolean;
   highlighted?: boolean;
   onFocusThread?: () => void;
@@ -339,6 +457,8 @@ function CommentCard({
   const colors = useThemeColors();
   const styles = useStyles();
   const isMine = Boolean(userId) && comment.user_id === userId;
+  const editFormRef = useRef<View>(null);
+  const keepEditFormAboveKeyboard = useKeepFormAboveKeyboard(editFormRef);
   const authorName = comment.profile?.name || 'Membro';
   return (
     <Pressable
@@ -364,26 +484,29 @@ function CommentCard({
           >
             <Text style={styles.authorName} numberOfLines={1}>{authorName}</Text>
           </Pressable>
+          <BadgeMedal userId={comment.user_id} />
           <Text style={styles.timestamp}>{formatDateTime(comment.created_at)}</Text>
         </View>
 
         {editing ? (
-          <View style={styles.editForm}>
+          <View ref={editFormRef} style={styles.editForm}>
             <TextInput
               value={editBody}
               onChangeText={onEditBodyChange}
               multiline
               style={styles.editInput}
+              {...keepEditFormAboveKeyboard}
               testID={`timeline-edit-input-${comment.id}`}
               accessibilityLabel="Editar comentário"
             />
+            <SpoilerFields draft={editSpoiler} onChange={onEditSpoilerChange} keepAboveKeyboard={keepEditFormAboveKeyboard} testID={`timeline-edit-${comment.id}`} />
             <View style={styles.editActions}>
               <Button label="Cancelar" variant="secondary" onPress={onCancelEdit} style={styles.editButton} />
               <Button label="Salvar" onPress={onSaveEdit} loading={savingEdit} disabled={!editBody.trim()} style={styles.editButton} />
             </View>
           </View>
         ) : (
-          <Text testID={`comment-body-${comment.id}`} style={styles.body}>{comment.body}</Text>
+          <CommentBody comment={comment} visibility={visibility} onReveal={onReveal} />
         )}
 
         <View style={styles.actionsRow}>
@@ -427,7 +550,7 @@ function CommentCard({
   );
 }
 
-const useStyles = themedStyles(colors => ({
+const useStyles = themedStyles((colors, { decor }) => ({
   container: { gap: spacing.md },
   composerCard: {
     borderRadius: radii.xl,
@@ -455,7 +578,7 @@ const useStyles = themedStyles(colors => ({
     backgroundColor: colors.surfaceSofter,
     padding: spacing.md,
   },
-  cardNested: { backgroundColor: colors.surfaceSoft, padding: spacing.sm },
+  cardNested: { backgroundColor: colors.surfaceSoft, padding: spacing.sm, ...(decor && { backgroundColor: decor.panelDeep, boxShadow: 'none' }) },
   cardBody: { flex: 1, gap: spacing.xs },
   cardHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' },
   authorButton: { flexShrink: 1 },
@@ -495,7 +618,39 @@ const useStyles = themedStyles(colors => ({
   iconButtonDanger: { width: 26, height: 26, alignItems: 'center', justifyContent: 'center', borderRadius: radii.full, marginLeft: 'auto' },
   replyButton: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 26, paddingHorizontal: spacing.xs },
   replyButtonLabel: { fontSize: 10, fontWeight: '800', color: colors.zinc500 },
+  replyForm: { gap: spacing.sm },
   replyComposer: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  spoilerFields: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' },
+  spoilerHint: {
+    flex: 1,
+    minWidth: 160,
+    height: 40,
+    paddingVertical: 0,
+    borderRadius: radii.full,
+    borderWidth: 1,
+    borderColor: colors.hairline,
+    backgroundColor: colors.surfaceDeep,
+    paddingHorizontal: spacing.md,
+    ...typography.small,
+    color: colors.foreground,
+  },
+  spoilerVeil: { minHeight: 56, borderRadius: radii.md, overflow: 'hidden', backgroundColor: colors.surfaceDeep },
+  spoilerHidden: { opacity: 0 },
+  spoilerChipLayer: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', padding: spacing.xs },
+  spoilerChip: {
+    overflow: 'hidden',
+    borderRadius: radii.full,
+    borderWidth: 1,
+    borderColor: colors.hairline,
+    backgroundColor: 'rgba(0,0,0,0.75)',
+    paddingHorizontal: spacing.md,
+    paddingVertical: 4,
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#ffffff',
+    textAlign: 'center',
+  },
+  spoilerTag: { marginTop: 4, fontSize: 10, fontWeight: '800', color: colors.amber300 },
   replyInput: {
     flex: 1,
     height: 40,

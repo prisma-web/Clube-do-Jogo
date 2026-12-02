@@ -7,19 +7,16 @@ import { useBackDismiss } from '@/hooks/use-back-dismiss';
 import { AnimatePresence, motion } from 'motion/react';
 import { CheckCircle2, Sparkles, X } from 'lucide-react';
 import {
+  moreProductUpdatesLabel,
   productUpdateStorageKey,
-  type ProductUpdate,
+  productUpdateSteps,
+  productUpdateTitle,
+  type ProductUpdateDigest,
   type ProductUpdateImage,
 } from '@/lib/product-updates';
+import { markProductUpdateSeen } from '@/lib/product-update-release';
 import { cn } from '@/lib/utils';
 import { Button, IconButton } from './ui/button';
-
-function rememberSeen(storageKey: string) {
-  try {
-    window.localStorage.setItem(storageKey, 'true');
-  } catch {
-  }
-}
 
 function alreadySeen(storageKey: string) {
   try {
@@ -36,15 +33,22 @@ export function openProductUpdate() {
   window.dispatchEvent(new Event(PRODUCT_UPDATE_EVENT));
 }
 
-export function ProductUpdateDialog({ update }: { update: ProductUpdate }) {
+export function ProductUpdateDialog({ digest }: { digest: ProductUpdateDigest }) {
   const [open, setOpen] = useState(false);
+  const [pageIndex, setPageIndex] = useState(0);
   const [stepIndex, setStepIndex] = useState(0);
-  const storageKey = productUpdateStorageKey(update.id);
-  const step = update.steps[stepIndex];
-  const finalStep = stepIndex === update.steps.length - 1;
-  const withImages = update.steps.some(item => item.image);
+  const lastPage = digest.pages.length - 1;
+  const page = digest.pages[Math.min(pageIndex, lastPage)];
+  const steps = productUpdateSteps(page);
+  const title = productUpdateTitle(page);
+  const step = steps[Math.min(stepIndex, steps.length - 1)];
+  const finalStep = stepIndex >= steps.length - 1;
+  const more = finalStep ? moreProductUpdatesLabel(digest.pages.slice(pageIndex + 1)) : null;
+  const firstPageSteps = digest.pages[0].reduce((total, release) => total + release.steps.length, 0);
+  const withImages = steps.some(item => item.image);
 
   const showUpdate = useCallback(() => {
+    setPageIndex(0);
     setStepIndex(0);
     setOpen(true);
   }, []);
@@ -52,34 +56,40 @@ export function ProductUpdateDialog({ update }: { update: ProductUpdate }) {
   useEffect(() => {
     const searchParams = new URLSearchParams(window.location.search);
     const requestedUpdate = searchParams.get('novidades');
-    if (requestedUpdate === update.id || requestedUpdate === 'atual') {
+    if (requestedUpdate === digest.id || requestedUpdate === 'atual') {
       const requestedStep = Number(searchParams.get('passo'));
       const initialStep = Number.isInteger(requestedStep) && requestedStep > 0
-        ? Math.min(update.steps.length - 1, requestedStep - 1)
+        ? Math.min(firstPageSteps - 1, requestedStep - 1)
         : 0;
       queueMicrotask(() => {
+        setPageIndex(0);
         setStepIndex(initialStep);
         setOpen(true);
       });
-    } else if (AUTO_OPEN_PRODUCT_UPDATE && !alreadySeen(storageKey)) {
+    } else if (AUTO_OPEN_PRODUCT_UPDATE && digest.pending && !alreadySeen(productUpdateStorageKey(digest.id))) {
       queueMicrotask(showUpdate);
     }
     window.addEventListener(PRODUCT_UPDATE_EVENT, showUpdate);
     return () => window.removeEventListener(PRODUCT_UPDATE_EVENT, showUpdate);
-  }, [showUpdate, storageKey, update.id, update.steps.length]);
+  }, [showUpdate, digest.id, digest.pending, firstPageSteps]);
 
   useEffect(() => {
     if (!open) return;
-    update.steps.forEach(item => {
+    page.flatMap(release => release.steps).forEach(item => {
       const snapshot = document.createElement('img');
       if (item.image) snapshot.src = item.image.src;
     });
-  }, [open, update.steps]);
+  }, [open, page]);
 
   const changeOpen = useCallback((next: boolean) => {
-    if (!next) rememberSeen(storageKey);
+    if (!next) markProductUpdateSeen(digest);
     setOpen(next);
-  }, [storageKey]);
+  }, [digest]);
+
+  function showMore() {
+    setPageIndex(index => Math.min(lastPage, index + 1));
+    setStepIndex(0);
+  }
 
   useBackDismiss(open, () => changeOpen(false));
 
@@ -92,14 +102,14 @@ export function ProductUpdateDialog({ update }: { update: ProductUpdate }) {
       <Dialog.Portal>
         <Dialog.Overlay className="ui-scrim fixed inset-0 z-[380] bg-[var(--scrim)]" />
         <Dialog.Content className={`ui-sheet fixed inset-x-0 bottom-0 z-[381] flex max-h-[92dvh] flex-col overflow-hidden rounded-t-sheet bg-bg text-label shadow-[var(--glass-shadow-lg)] outline-none sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:max-h-[min(92dvh,820px)] ${withImages ? 'sm:w-[min(56rem,calc(100vw-2rem))]' : 'sm:w-[min(36rem,calc(100vw-2rem))]'} sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-sheet`}>
-          <Dialog.Title className="sr-only">{update.title}</Dialog.Title>
+          <Dialog.Title className="sr-only">{title}</Dialog.Title>
           <Dialog.Description className="sr-only">Conheça as novidades desta versão do Clube do Jogo.</Dialog.Description>
 
           <div aria-hidden className="mx-auto mt-2 h-1.5 w-9 shrink-0 rounded-full bg-fill sm:hidden" />
           <header className="flex min-h-14 shrink-0 items-center gap-3 px-4 sm:px-6">
             <div className="min-w-0 flex-1">
-              <strong className="block truncate text-headline text-label">{update.title}</strong>
-              <span className="block text-footnote text-label-2">Novidades da {update.version}</span>
+              <strong className="block truncate text-headline text-label">{title}</strong>
+              <span className="block text-footnote text-label-2">Novidades da {step.version}</span>
             </div>
             <Dialog.Close asChild>
               <IconButton label="Fechar novidades" size="sm">
@@ -111,7 +121,7 @@ export function ProductUpdateDialog({ update }: { update: ProductUpdate }) {
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
             <AnimatePresence mode="wait" initial={false}>
               <motion.div
-                key={stepIndex}
+                key={`${pageIndex}-${stepIndex}`}
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
@@ -148,18 +158,23 @@ export function ProductUpdateDialog({ update }: { update: ProductUpdate }) {
           </div>
 
           <footer className="shrink-0 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 hairline-t sm:px-6">
-            <div className="mb-3 flex justify-center gap-1.5" role="group" aria-label={`Passo ${stepIndex + 1} de ${update.steps.length}`}>
-              {update.steps.map((item, index) => (
+            <div className="mb-3 flex justify-center gap-1.5" role="group" aria-label={`Passo ${stepIndex + 1} de ${steps.length}`}>
+              {steps.map((item, index) => (
                 <button
-                  key={`${item.eyebrow}-${index}`}
+                  key={`${pageIndex}-${index}`}
                   type="button"
                   onClick={() => setStepIndex(index)}
-                  aria-label={`Ir para o passo ${index + 1}: ${item.eyebrow}`}
+                  aria-label={`Ir para o passo ${index + 1}: ${item.version}, ${item.eyebrow}`}
                   aria-current={index === stepIndex ? 'step' : undefined}
                   className={cn('hit h-2 rounded-full transition-[width,background-color] duration-200', index === stepIndex ? 'w-5 bg-accent' : 'w-2 bg-fill')}
                 />
               ))}
             </div>
+            {more && (
+              <Button variant="plain" className="mb-2 w-full" onClick={showMore}>
+                {more}
+              </Button>
+            )}
             <div className="grid grid-cols-2 gap-3">
               <Button variant="gray" disabled={stepIndex === 0} onClick={() => setStepIndex(index => Math.max(0, index - 1))}>
                 Anterior
@@ -167,7 +182,7 @@ export function ProductUpdateDialog({ update }: { update: ProductUpdate }) {
               {finalStep ? (
                 <Button onClick={finishUpdate}>Começar</Button>
               ) : (
-                <Button onClick={() => setStepIndex(index => Math.min(update.steps.length - 1, index + 1))}>Próximo</Button>
+                <Button onClick={() => setStepIndex(index => Math.min(steps.length - 1, index + 1))}>Próximo</Button>
               )}
             </div>
           </footer>

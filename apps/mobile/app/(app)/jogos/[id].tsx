@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   cycleGameName,
   formatMonth,
+  gameDescriptionPreview,
   genreLabels,
   parseDay,
   platformLabel,
@@ -74,6 +75,7 @@ export default function GameDetailScreen() {
   const [descriptionExpanded, setDescriptionExpanded] = useState(false);
 
   const game = mediaQuery.data ?? gameQuery.data ?? null;
+  const description = gameDescriptionPreview(game?.description, DESCRIPTION_EXPAND_THRESHOLD);
   const ownedPlatformIds = useMemo(
     () => new Set((libraryQuery.data?.platforms ?? []).map(platform => platform.igdb_platform_id)),
     [libraryQuery.data],
@@ -280,9 +282,9 @@ export default function GameDetailScreen() {
 
           <View>
             <Text style={styles.description} numberOfLines={descriptionExpanded ? undefined : 4}>
-              {game.description || 'Sem descrição disponível.'}
+              {description.text}
             </Text>
-            {game.description && game.description.length > DESCRIPTION_EXPAND_THRESHOLD ? (
+            {description.hasMore ? (
               <Pressable onPress={() => setDescriptionExpanded(value => !value)} accessibilityRole="button" hitSlop={8} style={styles.more}>
                 <Text style={styles.moreLabel}>{descriptionExpanded ? 'menos' : 'mais'}</Text>
               </Pressable>

@@ -11,7 +11,7 @@ import {
   formatStarsNumber,
   logCriteriaAverage,
   parseDay,
-  shiftDay,
+  shiftPlayedDay,
   suggestedLogStatus,
   todayISO,
   type DiaryVisibility,
@@ -34,7 +34,7 @@ const dayFormat = new Intl.DateTimeFormat('pt-BR', { weekday: 'short', day: 'num
 function dayLabel(value: string) {
   const today = todayISO();
   if (value === today) return 'Hoje';
-  if (value === shiftDay(today, -1)) return 'Ontem';
+  if (value === shiftPlayedDay(today, -1)) return 'Ontem';
   return dayFormat.format(parseDay(value));
 }
 
@@ -193,12 +193,12 @@ function LogForm({ game, entry, onDone }: { game: DiaryGame; entry?: GameLog | n
         <View style={styles.rowBetween}>
           <Text style={styles.cardLabel}>Jogado em</Text>
           <View style={styles.dayStepper}>
-            <Pressable onPress={() => setPlayedOn(day => shiftDay(day, -1))} hitSlop={10} accessibilityRole="button" accessibilityLabel="Dia anterior">
+            <Pressable onPress={() => setPlayedOn(day => shiftPlayedDay(day, -1))} hitSlop={10} accessibilityRole="button" accessibilityLabel="Dia anterior">
               <Ionicons name="chevron-back" size={20} color={colors.violet300} />
             </Pressable>
             <Text style={styles.dayValue} accessibilityLiveRegion="polite">{dayLabel(playedOn)}</Text>
             <Pressable
-              onPress={() => setPlayedOn(day => shiftDay(day, 1))}
+              onPress={() => setPlayedOn(day => shiftPlayedDay(day, 1))}
               disabled={playedOn >= today}
               hitSlop={10}
               accessibilityRole="button"

@@ -2,7 +2,7 @@ import { Tabs } from 'expo-router';
 import type { ColorValue } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNotifications } from '@/state/diary-queries';
-import { useThemeColors } from '@/theme';
+import { controlTextStyle, themeFontStyle, useNativeTheme } from '@/theme';
 import { useUiSignal } from '@/features/themes/scene-context';
 
 type IconName = keyof typeof Ionicons.glyphMap;
@@ -14,7 +14,7 @@ function icon(active: IconName, inactive: IconName) {
 }
 
 export default function TabsLayout() {
-  const colors = useThemeColors();
+  const { colors, shape } = useNativeTheme();
   const notifications = useNotifications();
   const unread = notifications.data?.filter(item => !item.read_at).length ?? 0;
   const playSignal = useUiSignal();
@@ -27,7 +27,7 @@ export default function TabsLayout() {
         tabBarActiveTintColor: colors.violet400,
         tabBarInactiveTintColor: colors.zinc500,
         tabBarStyle: { backgroundColor: colors.card, borderTopColor: colors.hairline, borderTopWidth: 1 },
-        tabBarLabelStyle: { fontSize: 11, fontWeight: '700' },
+        tabBarLabelStyle: { fontSize: 10, fontWeight: '700', ...themeFontStyle(shape), ...controlTextStyle(shape.tab, 10) },
       }}
     >
       <Tabs.Screen name="clube" options={{ title: 'Clube', tabBarIcon: icon('people', 'people-outline') }} />
