@@ -283,6 +283,8 @@ com pouca gente usando e avise antes no grupo.
 - [ ] Captcha: `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, com o segredo correspondente configurado no
       Supabase (Authentication → Attack Protection).
 - [ ] Retratos de personagens: `IGDB_CLIENT_ID` e `IGDB_CLIENT_SECRET`.
+- [ ] Catálogo (CGDB): `CATALOG_DATABASE_URL`, a URL do login `catalog_web` pelo Transaction pooler.
+      Valor e ordem no passo 5, **Carga do CGDB** (C2).
 - [ ] Cobrança, se for ligada: `BILLING_ENABLED`, `STRIPE_SECRET_KEY` e `STRIPE_WEBHOOK_SECRET`.
 - [ ] Imagens (Cloudflare R2): as variáveis `MEDIA_*` da subseção **R2** abaixo.
 - [ ] **Não** definir as variáveis que são só locais: `LOCAL_CATALOG_MVP`,
@@ -380,9 +382,7 @@ jogos") e tiramos a imagem se quem tem os direitos pedir. Revisar quando o app p
 A mídia do CGDB começou a ser publicada no bucket em 25/11/2026 (nada de produção aponta para ela
 ainda); no dia, rode de novo `npm run catalog:publish-media -- --execute` para enviar só o que mudou.
 
-Ainda em aberto: o mecanismo de carga dos dados (o exportador da release, que reescreve as URLs locais
-com o `manifest.json` do publicador; `docs/architecture-options.md`, seção 5). Veja `docs/catalog-local-mvp.md` e `docs/catalog-synopses.md`. Até a carga existir, a
-produção segue com o catálogo atual.
+A carga dos dados e a ligação com os jogos de produção estão na subseção **Carga do CGDB** abaixo.
 
 **Reconciliar os jogos de produção logo antes da troca.** Todo jogo que produção referencia (meses,
 votos, zerados, favoritos, backlogs, progresso, notas, GOTY) precisa existir no CGDB. Com a produção
@@ -392,14 +392,113 @@ produção") para `.local/catalog-mvp/legacy/export/` e rode, nesta ordem:
 `legacy-reconcile.mjs resolve`, `admit --execute`, o coletor (`CATALOG_SKIP_GALLERY=1 npm run
 catalog:batch`), `legacy --execute` e `match`. A troca só segue com `summary.json` sem
 `unresolved` e sem `targetsNotReady`; o `mapping.json` resultante é a tabela `id de produção →
-id do CGDB` que a migração de dados usa para regravar as referências.
+id do CGDB` que `catalog:link-production` usa (subseção abaixo).
 
 **Busca por relevância (sem migração).** A busca do banco de catálogo (`lib/catalog.ts`) ordena por
 relevância (título exato, começo do título, começo de palavra, trecho, iniciais, erro de digitação) antes
 da ordem escolhida; a regra está em `packages/domain/src/search.ts`. Ela usa `strict_word_similarity` do
-`pg_trgm`, que `infra/catalog-db/001_catalog.sql` já cria (Postgres ≥ 11). Antes do deploy, confira no
-banco de catálogo, com o papel `catalog_app`: `SELECT strict_word_similarity('portla', 'portal');` deve
-responder um número (≈ 0,4), não um erro.
+`pg_trgm`, que a migração `20261203010000_cgdb_schema.sql` cria no schema `extensions`. O
+`catalog:check-cgdb` do passo C4 abaixo confere isso com o papel do app.
+
+### Carga do CGDB (dia do deploy)
+
+**Como fica.** O CGDB mora no schema `cgdb` do mesmo projeto, criado pela migração
+`20261203010000_cgdb_schema.sql` (o CI a aplica no merge, junto com as outras). O schema não entra em
+"Exposed schemas" da API e não tem grant para `anon`, `authenticated` nem `service_role`. O web lê pelo
+login `catalog_web` (membro de `catalog_app`: lê fichas, registra pedidos e demanda; não escreve
+fichas nem lê tabelas do app), que a migração cria **sem login e sem senha**. O pooler do Supabase
+(Supavisor) descarta o `-c role=catalog_app` que `lib/catalog.ts` envia; por isso as permissões vêm
+do próprio login e o `search_path` (`cgdb, extensions`) e o `statement_timeout` (5 s) ficam no papel.
+
+**Jogos de produção não mudam de id.** Votos, ciclos, GOTY, favoritos, progresso e notas continuam
+apontando para os mesmos `games.id`. `catalog:link-production` grava `catalog_game_links` (id do CGDB
+→ id de produção) para os jogos do `mapping.json` e chama `project_catalog_game`, que regrava o
+conteúdo da linha (título, capa no R2, sinopse, gêneros, plataformas, screenshots) com a ficha do CGDB.
+Daí em diante, a busca e o Explorar devolvem o jogo de produção, não uma cópia. O conteúdo anterior de
+cada linha fica em `cgdb.production_game_links`, para `--revert`. Quando dois jogos de produção
+apontam para a mesma ficha (4 casos em 24/11: Habbo Islands, No Man's Sky: Voyagers, Saints Row IV:
+Re-Elected e o pacote de Breath of the Wild), liga-se o de título igual ao da ficha; o outro fica como
+está, com o nome e a capa de hoje (fundir as referências fica para uma decisão à parte). Os GOTY sem jogo
+(só IGDB id) não mudam: mostram o título e a capa que já têm. As fichas `legacy` são carregadas fora da
+busca e do Explorar (`published_games.listed = false`), mas abrem por id.
+
+**A ordem importa.** Enquanto `catalog_web` não puder entrar, o catálogo responde 503 e nada é
+projetado. Se ele entrar **antes** da ligação, a primeira busca por um jogo antigo cria uma segunda linha
+em `games` com o id do CGDB, e a ligação daquele jogo passa a ser recusada (`duplicateGameRow`). O login
+é a última coisa a ligar.
+
+Antes do merge:
+- [ ] **C0 (operador).** Mídia no R2 com o manifesto de produção: `npm run catalog:publish-media --
+      --execute` com as `MEDIA_*` de produção no shell. O `publicBase` de
+      `.local/catalog-mvp/media-publish/manifest.json` passa a ser `https://clubedojogo-img.<domínio>/catalog`;
+      o carregador recusa `--execute` com outro manifesto.
+- [ ] **C1 (operador).** Reconciliação com a produção congelada (parágrafo acima): `mapping.json` sem
+      `unresolved` nem `targetsNotReady`.
+- [ ] **C2 (operador → admin da Vercel).** Gere a senha do app nesta máquina
+      (`openssl rand -hex 24`; não salve em arquivo) e monte a URL:
+      `postgresql://catalog_web.<ref>:<senha>@<host do pooler>:6543/postgres?uselibpqcompat=true&sslmode=require`.
+  - Host e porta: painel do Supabase, botão **Connect** no topo do projeto → **Connection string** →
+    **Transaction pooler** (Shared Pooler, IPv4; a conexão direta `db.<ref>.supabase.co` é só IPv6 no
+    plano Free e a Vercel não fala IPv6). O host tem a forma `aws-<n>-ca-central-1.pooler.supabase.com`;
+    copie o que o painel mostra. Porta 6543 (modo transação, o indicado para serverless).
+  - Usuário: o painel mostra `postgres.<ref>`; troque `postgres` por `catalog_web` e mantenha `.<ref>`.
+  - `uselibpqcompat=true&sslmode=require`: TLS ligado, como o `sslmode=require` do libpq. Sem
+    `uselibpqcompat`, o driver `pg` trata `require` como `verify-full` e pode recusar a cadeia do
+    certificado do pooler.
+  - **Admin da Vercel:** variável `CATALOG_DATABASE_URL` em Production, marcada como Sensitive, com
+    essa URL (colada direto na Vercel). Não defina `CATALOG_SOURCE`. O merge faz o deploy que a usa;
+    até C5 o catálogo responde 503 (login desligado), e o resto do app funciona.
+
+Depois do merge (o CI aplicou `20261203010000_cgdb_schema.sql`). `CGDB_DATABASE_URL` é a conexão de
+quem carrega: usuário `postgres.<ref>`, **Session pooler** do mesmo painel (porta 5432), senha do banco
+(Project Settings → Database; redefina se ninguém a tiver). Exporte-a só no shell desta máquina
+(`read -s` e `export`), nunca num `.env`.
+- [ ] **C3 (operador).** Carga das fichas, de `.local/catalog-mvp` (no checkout principal, passe
+      `--dir`):
+  - `npm run catalog:load-cgdb -- --dir <.local/catalog-mvp>`: simulação. Monta a release (fichas
+    `ready` e `legacy`; capas e screenshots trocadas pelas URLs do R2 do manifesto), escreve tudo
+    numa transação como `catalog_publisher` e desfaz. Recusa qualquer problema (mídia fora do
+    manifesto, id repetido, Wikidata id repetido) e qualquer schema que não seja `cgdb`. A URL da mídia
+    vem de `MEDIA_PUBLIC_URL` no shell (ou `--media-url https://clubedojogo-img.<domínio>/catalog`).
+  - Confira `plan.new` (ensaio de 02/12: 2.762 fichas, 2.754 listadas e 8 legadas, 4.680 screenshots,
+    2.757 Wikidata ids; 32 fichas em revisão ficam de fora) e rode com `--execute`.
+  - Rode `--execute` de novo: `written` deve ser zero em tudo. A carga é um upsert por revisão
+    (`INSERT … ON CONFLICT … WHERE revisão nova > revisão gravada`), nunca apaga, e pode ser
+    repetida a cada release do Estúdio.
+- [ ] **C4 (operador).** Ligação com os jogos de produção:
+  - `npm run catalog:link-production -- --mapping <.local/catalog-mvp/legacy/mapping.json>`:
+    simulação completa numa transação, desfeita no fim. Ela recusa jogo inexistente, jogo personalizado,
+    ficha que não está no `cgdb`, ligação diferente já existente e linha duplicada em `games`, e para se
+    algum jogo referenciado em produção ficar sem ficha (`referencedUnlinked`): refaça C1 nesse caso.
+    No ensaio de 02/12, com o mapeamento de 24/11, foram 293 ligações, 4 mantidos e 2 jogos
+    referenciados depois da exportação (ArcheAge Chronicles e Forza Horizon 6): exatamente o que a
+    nova exportação de C1 resolve.
+  - Com `referencedUnlinked` vazio: `--execute`. Rodar de novo não muda nada.
+  - O id dos jogos e as referências não mudam; confira que as contagens do passo 1 são as mesmas.
+- [ ] **C5 (operador).** Ligue o login do app, com a senha de C2, num `psql "$CGDB_DATABASE_URL"`:
+      `\password catalog_web` (digite a senha; o psql envia só o hash, nada fica em histórico) e depois
+      `ALTER ROLE catalog_web LOGIN;`.
+- [ ] **C6 (operador).** Confira com a mesma URL da Vercel e a mesma configuração do app:
+      `CATALOG_DATABASE_URL='<url de C2>' npm run catalog:check-cgdb -- --game <id do CGDB de um jogo
+      votado>`. Ele confere o login (`catalog_web` agindo como `catalog_app`), o `search_path`, o
+      `pg_trgm`, que o app não escreve fichas nem lê `public`, o Explorar (24 fichas com capa https), a
+      busca com erro de digitação e a ficha pedida. Sai com erro se algo falhar.
+- [ ] **C7.** No site: `/api/discover?source=popular` e `/api/search?q=hades` respondem 200; a ficha de
+      um jogo de um mês antigo mostra capa do R2 e os votos de sempre; o GOTY abre com os indicados.
+
+**Voltar atrás.** `ALTER ROLE catalog_web NOLOGIN;` desliga o catálogo (503, o resto do app segue).
+`npm run catalog:link-production -- --revert` (simulação) e `--revert --execute` restauram o conteúdo
+anterior das linhas de `games` e apagam as ligações gravadas por C4; as fichas do `cgdb` podem ficar.
+Desligue o login antes de reverter, pelo mesmo motivo da ordem acima.
+
+**Ensaio (02/12/2026).** Container descartável `supabase/postgres:17.6.1.156` em 127.0.0.1, dump de
+02/12 restaurado (passo 1), as 57 migrações pendentes e a do CGDB aplicadas como `postgres`, sem erro.
+Carga: 2.762 fichas em menos de 1 s; repetida, zero escritas. Ligação: 293 jogos com capa do R2; as
+contagens de referências das 20 tabelas com FK para `games` e os 3.446 ids de `games` ficaram
+idênticos. `--revert` restaurou as 293 linhas exatamente, e a ligação refeita deu o mesmo resultado.
+`catalog:check-cgdb` passou com o login `catalog_web` (Explorar, "hades", "portla" → Portal, ficha de
+jogo votado e de ficha legada), e uma busca projetada como `service_role` voltou para a linha de
+produção, não para uma cópia. Não ensaiado: o pooler real (só no dia, em C6).
 
 ## 6. Depois do deploy
 

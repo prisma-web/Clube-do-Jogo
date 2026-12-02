@@ -181,6 +181,12 @@ try {
         "utf8",
       ),
     );
+    await db.query(
+      await readFile(
+        new URL("../../../infra/catalog-db/012_listed_games.sql", import.meta.url),
+        "utf8",
+      ),
+    );
   } else if (command === "seed") {
     if (pilot.length !== 100)
       throw new Error(`Expected 100 games, received ${pilot.length}`);

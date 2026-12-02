@@ -6,16 +6,11 @@ import { catalogRankSql, normalizeSearch } from "@clube-do-jogo/domain/search";
 import { genrePatterns, platformCatalog } from "./catalog-taxonomy";
 import { createFileCatalog } from "./file-catalog";
 import { localCatalogDirectory } from "./local-catalog";
+import { catalogPoolConfig } from "./catalog-pool";
 let pool: pg.Pool | undefined;
 export function catalogDatabase() {
   if (!process.env.CATALOG_DATABASE_URL) throw new Error("Catalog unavailable");
-  return (pool ||= new pg.Pool({
-    connectionString: process.env.CATALOG_DATABASE_URL,
-    options: "-c role=catalog_app",
-    max: 4,
-    connectionTimeoutMillis: 5000,
-    statement_timeout: 5000,
-  }));
+  return (pool ||= new pg.Pool(catalogPoolConfig(process.env.CATALOG_DATABASE_URL)));
 }
 const RANK_SQL = catalogRankSql("i.title", "i.aliases", "$9::text", "$10");
 
@@ -33,7 +28,7 @@ const postgresCatalog: CatalogClient = {
    CROSS JOIN LATERAL (SELECT CASE WHEN $9::text='' THEN 0 ELSE ${RANK_SQL} END AS rank,
      EXISTS(SELECT 1 FROM external_game_ids e WHERE e.game_id=i.id
        AND (e.external_id=$8 OR e.provider||':'||e.external_id=$8)) AS external) r
-   WHERE (r.rank IS NOT NULL OR r.external OR i.title ILIKE $1 OR EXISTS(SELECT 1 FROM unnest(i.aliases) a WHERE a ILIKE $1))
+   WHERE p.listed AND (r.rank IS NOT NULL OR r.external OR i.title ILIKE $1 OR EXISTS(SELECT 1 FROM unnest(i.aliases) a WHERE a ILIKE $1))
    AND ($4::text[] IS NULL OR EXISTS(SELECT 1 FROM jsonb_array_elements_text(p.payload->'genres') g WHERE g ILIKE ANY($4)))
    AND ($5::text[] IS NULL OR EXISTS(SELECT 1 FROM jsonb_array_elements_text(p.payload->'platforms') g WHERE g ILIKE ANY($5)))
    AND ($6::int IS NULL OR (p.payload->>'release_year')::int=$6)
