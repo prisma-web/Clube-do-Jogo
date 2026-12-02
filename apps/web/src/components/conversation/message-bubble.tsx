@@ -4,6 +4,8 @@ import { memo } from "react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { Copy, CornerUpLeft, Ellipsis, Pencil, SmilePlus, Trash2 } from "lucide-react";
 import { parseMentions } from "@clube-do-jogo/domain/mentions";
+import { maskSpoiler, spoilerTagLabel, spoilerVeilLabel, type ClubBadgesByMember, type SpoilerVisibility } from "@clube-do-jogo/domain";
+import { BadgeMedal } from "@/components/club-badges";
 import { PersonAvatar, PersonLink } from "@/components/person-link";
 import { useBackDismiss } from "@/hooks/use-back-dismiss";
 import { MenuContent, MenuItem, MenuSeparator } from "@/components/ui/menu";
@@ -22,6 +24,7 @@ export interface BubbleActions {
   onMoreReactions: (message: ThreadMessage) => void;
   onCopy: (message: ThreadMessage) => void;
   onJump: (id: string) => void;
+  onReveal: (id: string) => void;
 }
 
 function Body({ message, myId }: { message: ThreadMessage; myId: string }) {
@@ -57,6 +60,8 @@ export const MessageBubble = memo(function MessageBubble({
   menuOpen,
   highlighted,
   now,
+  spoiler,
+  badges,
   actions,
 }: {
   message: ThreadMessage;
@@ -68,6 +73,8 @@ export const MessageBubble = memo(function MessageBubble({
   menuOpen: boolean;
   highlighted: boolean;
   now: number;
+  spoiler: SpoilerVisibility;
+  badges: ClubBadgesByMember | undefined;
   actions: BubbleActions;
 }) {
   const mine = message.user_id === myId;
@@ -86,6 +93,7 @@ export const MessageBubble = memo(function MessageBubble({
       {first && !mine && (
         <p className="mb-1 flex max-w-full items-baseline gap-1.5 pl-[3.25rem] pr-3 text-caption text-label-2">
           <PersonLink person={message.author} className="truncate font-medium text-label" />
+          <span className="self-center"><BadgeMedal badges={badges} userId={message.user_id} /></span>
           <time dateTime={message.created_at} className="shrink-0 tabular">
             {time}
           </time>
@@ -137,8 +145,26 @@ export const MessageBubble = memo(function MessageBubble({
             )}
             {deleted ? (
               <p className="text-callout italic text-label-2">Mensagem apagada</p>
+            ) : spoiler === "hidden" ? (
+              <button
+                type="button"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  actions.onReveal(message.id);
+                }}
+                className="block w-full text-left"
+                data-testid="spoiler-veil"
+              >
+                <span className="block text-footnote font-semibold text-accent-text">{spoilerVeilLabel(message.spoiler_hint ?? null)}</span>
+                <span aria-hidden className="mt-0.5 block select-none whitespace-pre-wrap blur-[5px] [overflow-wrap:anywhere]">
+                  {maskSpoiler(message.body)}
+                </span>
+              </button>
             ) : (
               <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">
+                {spoiler === "revealed" && (
+                  <span className="mb-0.5 block text-caption font-semibold text-label-2">{spoilerTagLabel(message.spoiler_hint ?? null)}</span>
+                )}
                 <Body message={message} myId={myId} />
                 {message.edited_at && <span className="ml-1.5 text-caption text-label-2">editada</span>}
               </p>

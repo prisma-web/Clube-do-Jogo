@@ -37,6 +37,15 @@ function sortRows(rows: ClassProgressRow[]) {
   );
 }
 
+export function useViewerFinishedGameIds(gameId: string | null | undefined): string[] {
+  const { user } = useApp();
+  const progress = useClassProgress(gameId);
+  return useMemo(
+    () => (gameId && progress.data?.some((row) => row.user_id === user?.id && row.status === "finished") ? [gameId] : []),
+    [gameId, progress.data, user?.id],
+  );
+}
+
 export function useClassProgress(gameId: string | null | undefined, snapshotMonth?: string) {
   const { clubId } = useClub();
   const supabase = useMemo(() => createClient(clubId), [clubId]);

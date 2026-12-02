@@ -2,7 +2,8 @@
 
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowUp, Check, CornerUpLeft, Pencil, X } from "lucide-react";
+import { ArrowUp, Check, CornerUpLeft, Pencil, TriangleAlert, X } from "lucide-react";
+import { SPOILER_HINT_MAX_LENGTH, spoilerLabels } from "@clube-do-jogo/domain";
 import {
   MESSAGE_MAX_LENGTH,
   filterMentionCandidates,
@@ -14,7 +15,7 @@ import { IconButton } from "@/components/ui/button";
 import { useKeyboardInset } from "@/hooks/use-keyboard-inset";
 import { useToast } from "@/components/ui/toast";
 import type { ClubMember } from "@/lib/club-members";
-import { composeBody, decomposeBody, previewText, type MentionPerson, type ThreadMessage } from "@/lib/conversation";
+import { composeBody, decomposeBody, previewText, type MentionPerson, type MessageSpoiler, type ThreadMessage } from "@/lib/conversation";
 import { cn } from "@/lib/utils";
 
 type Candidate = Pick<ClubMember, "id" | "name" | "avatar_url" | "avatar_crop">;
@@ -108,8 +109,8 @@ export function Composer({
   editing: ThreadMessage | null;
   onCancelReply: () => void;
   onCancelEdit: () => void;
-  onSend: (text: string, picked: MentionPerson[]) => Promise<boolean>;
-  onEdit: (message: ThreadMessage, text: string, picked: MentionPerson[]) => Promise<boolean>;
+  onSend: (text: string, picked: MentionPerson[], spoiler: MessageSpoiler | null) => Promise<boolean>;
+  onEdit: (message: ThreadMessage, text: string, picked: MentionPerson[], spoiler: MessageSpoiler | null) => Promise<boolean>;
   placeholder?: string;
   focusSignal: number;
 }) {
@@ -122,6 +123,8 @@ export function Composer({
   const [activeIndex, setActiveIndex] = useState(0);
   const [dismissed, setDismissed] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
+  const [spoiler, setSpoiler] = useState(false);
+  const [spoilerHint, setSpoilerHint] = useState("");
 
   const [editingId, setEditingId] = useState<string | null>(null);
   if ((editing?.id ?? null) !== editingId) {
@@ -130,7 +133,11 @@ export function Composer({
       const loaded = decomposeBody(editing.body, editing.mentioned_user_ids);
       setText(loaded.text);
       setPicked(loaded.picked);
+      setSpoiler(Boolean(editing.spoiler));
+      setSpoilerHint(editing.spoiler_hint || "");
     } else {
+      setSpoiler(false);
+      setSpoilerHint("");
       setText(drafts.get(draftKey)?.text || "");
       setPicked(drafts.get(draftKey)?.picked || []);
     }
@@ -203,9 +210,10 @@ export function Composer({
     }
     const sentText = text;
     const sentPicked = picked;
+    const sentSpoiler = spoiler ? { hint: spoilerHint.trim() || null } : null;
     if (editing) {
       setBusy(true);
-      const saved = await onEdit(editing, sentText, sentPicked);
+      const saved = await onEdit(editing, sentText, sentPicked, sentSpoiler);
       setBusy(false);
       if (saved) onCancelEdit();
       return;
@@ -213,11 +221,15 @@ export function Composer({
     setText("");
     setPicked([]);
     setCaret(0);
+    setSpoiler(false);
+    setSpoilerHint("");
     drafts.delete(draftKey);
-    const sent = await onSend(sentText, sentPicked);
+    const sent = await onSend(sentText, sentPicked, sentSpoiler);
     if (!sent) {
       setText((current) => current || sentText);
       setPicked((current) => (current.length ? current : sentPicked));
+      setSpoiler(Boolean(sentSpoiler));
+      setSpoilerHint(sentSpoiler?.hint || "");
     }
   }
 
@@ -345,6 +357,16 @@ export function Composer({
             }}
           />
           <IconButton
+            label={spoilerLabels.toggle}
+            variant={spoiler ? "tinted" : "plain"}
+            aria-pressed={spoiler}
+            data-testid="composer-spoiler"
+            onPointerDown={(event) => event.preventDefault()}
+            onClick={() => setSpoiler((value) => !value)}
+          >
+            <TriangleAlert />
+          </IconButton>
+          <IconButton
             label={editing ? "Salvar edição" : "Enviar mensagem"}
             variant="filled"
             disabled={!trimmed || busy}
@@ -354,6 +376,19 @@ export function Composer({
             {editing ? <Check /> : <ArrowUp strokeWidth={2.6} />}
           </IconButton>
         </div>
+        {spoiler && (
+          <label className="flex min-h-11 items-center gap-2 px-3 pb-1 text-footnote text-label-2">
+            <span className="shrink-0 font-semibold text-accent-text">⚠️ {spoilerLabels.toggle}</span>
+            <input
+              value={spoilerHint}
+              maxLength={SPOILER_HINT_MAX_LENGTH}
+              placeholder={spoilerLabels.hintPlaceholder}
+              aria-label="Aviso de spoiler"
+              onChange={(event) => setSpoilerHint(event.target.value)}
+              className="min-w-0 flex-1 bg-transparent py-1 text-footnote text-label outline-none placeholder:text-label-3"
+            />
+          </label>
+        )}
         {text.length > MESSAGE_MAX_LENGTH - 400 && (
           <p className={cn("px-3 pb-1 text-caption tabular", tooLong ? "text-sys-red" : "text-label-2")}>
             {text.length.toLocaleString("pt-BR")} de {MESSAGE_MAX_LENGTH.toLocaleString("pt-BR")} caracteres

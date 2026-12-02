@@ -139,8 +139,11 @@ export interface ThreadMessage {
   created_at: string;
   edited_at: string | null;
   deleted_at: string | null;
+  spoiler?: boolean;
+  spoiler_hint?: string | null;
+  game_id?: string | null;
   author: { id: string; name: string; avatar_url: string | null; avatar_crop?: { x: number; y: number; zoom: number } | null };
-  parent: { id: string; user_id: string; name: string; preview: string; deleted: boolean } | null;
+  parent: { id: string; user_id: string; name: string; preview: string; deleted: boolean; spoiler?: boolean } | null;
   reactions: Array<{ emoji: string; count: number; mine: boolean; user_ids: string[] }>;
 }
 

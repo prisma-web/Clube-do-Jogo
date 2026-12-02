@@ -12,6 +12,7 @@ import type {
   ThreadMessagesPage,
   ThreadNotificationLevel,
 } from "@clube-do-jogo/domain/notifications";
+import { spoilerNotificationLabel } from "@clube-do-jogo/domain";
 import { callRpc } from "./club-rpc";
 
 export type { ThreadKind, ThreadMessage, ThreadMessagesPage, ThreadNotificationLevel };
@@ -55,6 +56,18 @@ export function fetchThreadPage(
   );
 }
 
+export interface MessageSpoiler {
+  hint: string | null;
+}
+
+function spoilerArgs(spoiler: MessageSpoiler | null) {
+  return { message_spoiler: Boolean(spoiler), message_spoiler_hint: spoiler?.hint?.trim() || null };
+}
+
+export function sameSpoiler(message: Pick<ThreadMessage, "spoiler" | "spoiler_hint">, spoiler: MessageSpoiler | null) {
+  return Boolean(message.spoiler) === Boolean(spoiler) && (message.spoiler_hint || null) === (spoiler?.hint?.trim() || null);
+}
+
 export function postThreadMessage(
   supabase: DataSupabaseClient,
   kind: ThreadKind,
@@ -62,11 +75,12 @@ export function postThreadMessage(
   body: string,
   replyTo: string | null,
   mentions: string[],
+  spoiler: MessageSpoiler | null = null,
 ) {
   return callRpc<ThreadMessage>(
     supabase,
     "post_thread_message",
-    { thread_kind: kind, thread_id: threadId, message_body: body, reply_to: replyTo, mentions },
+    { thread_kind: kind, thread_id: threadId, message_body: body, reply_to: replyTo, mentions, ...(spoiler && spoilerArgs(spoiler)) },
     "Não foi possível enviar a mensagem. Tente novamente.",
   );
 }
@@ -77,11 +91,12 @@ export function editThreadMessage(
   messageId: string,
   body: string,
   mentions: string[],
+  spoiler?: MessageSpoiler | null,
 ) {
   return callRpc<ThreadMessage>(
     supabase,
     "edit_thread_message",
-    { thread_kind: kind, message_id: messageId, message_body: body, mentions },
+    { thread_kind: kind, message_id: messageId, message_body: body, mentions, ...(spoiler !== undefined && spoilerArgs(spoiler)) },
     "Não foi possível editar a mensagem. Tente novamente.",
   );
 }
@@ -172,6 +187,7 @@ export function optimisticMessage(input: {
   body: string;
   mentionIds: string[];
   parent: ThreadMessage | null;
+  spoiler?: MessageSpoiler | null;
 }): ThreadMessage {
   return {
     id: `${OPTIMISTIC_PREFIX}${crypto.randomUUID()}`,
@@ -185,14 +201,19 @@ export function optimisticMessage(input: {
     created_at: new Date().toISOString(),
     edited_at: null,
     deleted_at: null,
+    spoiler: Boolean(input.spoiler),
+    spoiler_hint: input.spoiler?.hint?.trim() || null,
     author: input.author,
     parent: input.parent
       ? {
           id: input.parent.id,
           user_id: input.parent.user_id,
           name: input.parent.author.name,
-          preview: mentionsToPlainText(input.parent.body).slice(0, 140),
+          preview: input.parent.spoiler
+            ? spoilerNotificationLabel(input.parent.spoiler_hint ?? null)
+            : mentionsToPlainText(input.parent.body).slice(0, 140),
           deleted: Boolean(input.parent.deleted_at),
+          spoiler: Boolean(input.parent.spoiler),
         }
       : null,
     reactions: [],

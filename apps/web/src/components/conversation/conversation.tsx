@@ -5,8 +5,10 @@ import dynamic from "next/dynamic";
 import type { EmojiClickData, EmojiStyle, Theme } from "emoji-picker-react";
 import { ArrowDown, Bell, BellOff, Check, CloudOff, Ellipsis, Lock, MessageCircle } from "lucide-react";
 import { groupThreadMessages, THREAD_NOTIFICATION_LEVELS } from "@clube-do-jogo/domain/notifications";
+import { spoilerTagLabel, spoilerVisibility } from "@clube-do-jogo/domain";
 import { useApp } from "@/components/app-provider";
 import { useClub } from "@/components/club-provider";
+import { useClubBadges } from "@/components/club-badges";
 import { Button, IconButton } from "@/components/ui/button";
 import { Confirm } from "@/components/ui/confirm";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -131,6 +133,7 @@ export function Conversation({
   emptyMessage = "Seja a primeira pessoa a comentar.",
   placeholder,
   autoFocus = false,
+  viewerFinishedGameIds,
 }: {
   kind: ThreadKind;
   threadId: string | null;
@@ -142,9 +145,11 @@ export function Conversation({
   emptyMessage?: string;
   placeholder?: string;
   autoFocus?: boolean;
+  viewerFinishedGameIds?: readonly string[];
 }) {
   const { clubId } = useClub();
   const { isAdmin, isDemo } = useApp();
+  const badges = useClubBadges().data;
   const toast = useToast();
   const supabase = useMemo(() => createClient(clubId), [clubId]);
   const thread = useThread(kind, threadId);
@@ -166,6 +171,11 @@ export function Conversation({
   const [deleteTarget, setDeleteTarget] = useState<ThreadMessage | null>(null);
   const [reactionTarget, setReactionTarget] = useState<ThreadMessage | null>(null);
   const [highlighted, setHighlighted] = useState<string | null>(null);
+  const [revealed, setRevealed] = useState<ReadonlySet<string>>(() => new Set());
+  const spoilerViewer = useMemo(
+    () => ({ userId: myId || null, finishedGameIds: new Set(viewerFinishedGameIds ?? []) }),
+    [myId, viewerFinishedGameIds],
+  );
   const [unseen, setUnseen] = useState(0);
   const [dockHeight, setDockHeight] = useState(0);
 
@@ -261,6 +271,7 @@ export function Conversation({
           toast.show(copied ? { message: "Texto copiado" } : { message: "Não foi possível copiar.", tone: "error" }),
         ),
       onJump: jumpTo,
+      onReveal: (id) => setRevealed((current) => new Set(current).add(id)),
     }),
     [jumpTo, react, toast],
   );
@@ -354,6 +365,15 @@ export function Conversation({
                         menuOpen={menuFor === message.id}
                         highlighted={highlighted === message.id}
                         now={now}
+                        spoiler={
+                          revealed.has(message.id)
+                            ? message.spoiler ? "revealed" : "plain"
+                            : spoilerVisibility(
+                                { spoiler: message.spoiler ? { hint: message.spoiler_hint ?? null } : null, user_id: message.user_id, game_id: message.game_id ?? "" },
+                                spoilerViewer,
+                              )
+                        }
+                        badges={badges}
                         actions={actions}
                       />
                     ))}
@@ -397,10 +417,10 @@ export function Conversation({
               editing={editing}
               onCancelReply={() => setReplyTo(null)}
               onCancelEdit={() => setEditing(null)}
-              onSend={(text, picked) => {
+              onSend={(text, picked, spoiler) => {
                 const parent = replyTo;
                 setReplyTo(null);
-                return thread.send(text, picked, parent);
+                return thread.send(text, picked, parent, spoiler);
               }}
               onEdit={thread.edit}
               placeholder={placeholder}
@@ -441,7 +461,7 @@ export function Conversation({
         open={Boolean(reactionTarget)}
         onOpenChange={(open) => !open && setReactionTarget(null)}
         title="Reagir"
-        description={reactionTarget ? previewText(reactionTarget.body, 80) : undefined}
+        description={reactionTarget ? (reactionTarget.spoiler ? spoilerTagLabel(reactionTarget.spoiler_hint ?? null) : previewText(reactionTarget.body, 80)) : undefined}
       >
         {reactionTarget && (
           <EmojiPicker

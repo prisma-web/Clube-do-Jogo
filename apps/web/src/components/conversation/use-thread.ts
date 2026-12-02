@@ -22,11 +22,13 @@ import {
   prependOlderPage,
   removeMessage,
   replaceMessage,
+  sameSpoiler,
   setThreadLevel,
   setThreadReaction,
   threadKey,
   withReaction,
   type MentionPerson,
+  type MessageSpoiler,
   type ThreadKind,
   type ThreadMessage,
   type ThreadNotificationLevel,
@@ -189,7 +191,7 @@ export function useThread(kind: ThreadKind, threadId: string | null) {
   );
 
   const send = useCallback(
-    async (text: string, picked: readonly MentionPerson[], replyTo: ThreadMessage | null) => {
+    async (text: string, picked: readonly MentionPerson[], replyTo: ThreadMessage | null, spoiler: MessageSpoiler | null = null) => {
       if (!threadId) return false;
       const { body, mentionIds } = composeBody(text, picked);
       if (!body) return false;
@@ -201,12 +203,13 @@ export function useThread(kind: ThreadKind, threadId: string | null) {
         body,
         mentionIds,
         parent: replyTo,
+        spoiler,
       });
       mutate((current) => appendMessage(current, pending));
       try {
         const saved = isDemo
           ? { ...pending, id: crypto.randomUUID() }
-          : await postThreadMessage(supabase, kind, threadId, body, replyTo?.id ?? null, mentionIds);
+          : await postThreadMessage(supabase, kind, threadId, body, replyTo?.id ?? null, mentionIds, spoiler);
         mutate((current) => replaceMessage(current, pending.id, saved));
         return true;
       } catch (error) {
@@ -222,21 +225,24 @@ export function useThread(kind: ThreadKind, threadId: string | null) {
   );
 
   const edit = useCallback(
-    async (message: ThreadMessage, text: string, picked: readonly MentionPerson[]) => {
+    async (message: ThreadMessage, text: string, picked: readonly MentionPerson[], spoiler: MessageSpoiler | null = null) => {
       const { body, mentionIds } = composeBody(text, picked);
       if (!body) return false;
-      if (body === message.body) return true;
+      const spoilerChanged = !sameSpoiler(message, spoiler);
+      if (body === message.body && !spoilerChanged) return true;
       mutate((current) =>
         patchMessage(current, message.id, (item) => ({
           ...item,
           body,
           mentioned_user_ids: mentionIds,
           edited_at: new Date().toISOString(),
+          spoiler: Boolean(spoiler),
+          spoiler_hint: spoiler?.hint?.trim() || null,
         })),
       );
       try {
         if (!isDemo) {
-          const saved = await editThreadMessage(supabase, kind, message.id, body, mentionIds);
+          const saved = await editThreadMessage(supabase, kind, message.id, body, mentionIds, spoilerChanged ? spoiler : undefined);
           mutate((current) => replaceMessage(current, message.id, saved));
         }
         return true;

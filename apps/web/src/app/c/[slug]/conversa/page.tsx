@@ -5,6 +5,7 @@ import { MessageCircle } from "lucide-react";
 import { useApp } from "@/components/app-provider";
 import { useClub } from "@/components/club-provider";
 import { Conversation } from "@/components/conversation/conversation";
+import { useViewerFinishedGameIds } from "@/components/progress-list";
 import { ButtonLink } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Page, PageHeader } from "@/components/ui/page";
@@ -16,6 +17,7 @@ export default function ConversationPage() {
   const write = useSearchParams().get("escrever") === "1";
   const hub = `/c/${club!.slug}`;
   const threadId = activeCycle?.id || (isDemo && activeCycle ? `demo-${activeCycle.month}` : null);
+  const finishedGameIds = useViewerFinishedGameIds(activeCycle?.game_id);
   if (!activeCycle || !threadId)
     return (
       <Page>
@@ -37,6 +39,7 @@ export default function ConversationPage() {
         threadId={threadId}
         startAtEnd
         autoFocus={write}
+        viewerFinishedGameIds={finishedGameIds}
         emptyMessage={game ? `Comece a conversa sobre ${game}.` : undefined}
         header={(menu) => (
           <PageHeader
