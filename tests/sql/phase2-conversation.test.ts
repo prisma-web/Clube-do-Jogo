@@ -160,6 +160,35 @@ step('edit, delete and react on a meeting thread', async () => {
   assert.equal(await failure('post_thread_message($1, $2, $3, $4)', ['meeting', MEETING, 'resposta', mine.id]), 'message_parent_invalid');
 });
 
+step('spoiler messages: the hint is kept, replies and notifications show only the warning, edits keep or clear the flag', async () => {
+  type Spoiler = Message & { spoiler: boolean; spoiler_hint: string | null; game_id: string | null; parent: (Message['parent'] & { spoiler: boolean }) | null };
+  const warning = 'Comentário com spoiler · depois do capítulo 3';
+  await resetLimits();
+  await as('B');
+  const spoiler = await call<Spoiler>('post_thread_message($1, $2, $3, NULL, NULL, true, $4)', ['meeting', MEETING, `O final é no farol ${mention('C')}`, '  depois do capítulo 3 ']);
+  assert.deepEqual([spoiler.spoiler, spoiler.spoiler_hint], [true, 'depois do capítulo 3']);
+  const [toC] = await notifications('C', 'message_mention');
+  assert.equal(toC.payload.preview, warning, 'the notification never carries the spoiler text');
+  await as('C');
+  const reply = await call<Spoiler>('post_thread_message($1, $2, $3, $4)', ['meeting', MEETING, 'Não acredito', spoiler.id]);
+  assert.deepEqual([reply.spoiler, reply.parent!.preview, reply.parent!.spoiler], [false, warning, true]);
+  await as('B');
+  const kept = await call<Spoiler>('edit_thread_message($1, $2, $3)', ['meeting', spoiler.id, 'O final é no farol']);
+  assert.deepEqual([kept.spoiler, kept.spoiler_hint], [true, 'depois do capítulo 3'], 'an edit from code that does not know spoilers keeps them');
+  const cleared = await call<Spoiler>('edit_thread_message($1, $2, $3, NULL, false)', ['meeting', spoiler.id, 'O final é no farol']);
+  assert.deepEqual([cleared.spoiler, cleared.spoiler_hint], [false, null]);
+  assert.equal(await failure('post_thread_message($1, $2, $3, NULL, NULL, true, $4)', ['meeting', MEETING, 'oi', 'x'.repeat(81)]), 'message_invalid');
+  const plain = await call<Spoiler>('post_thread_message($1, $2, $3, NULL, NULL, false, $4)', ['meeting', MEETING, 'Sem spoiler', 'dica solta']);
+  assert.deepEqual([plain.spoiler, plain.spoiler_hint], [false, null], 'a hint without the flag is dropped');
+  assert.match((await attempt('SELECT normalized_spoiler_hint(true, $1)', ['x'])).error?.message || '', /permission denied/);
+
+  const onCycle = await call<Spoiler>('post_thread_message($1, $2, $3, NULL, NULL, true)', ['cycle', w.CYCLE, 'Zerei e o chefe final é o irmão']);
+  assert.deepEqual([onCycle.spoiler, onCycle.spoiler_hint, onCycle.game_id], [true, null, w.GAMES[0]]);
+  const [row] = await rows('SELECT spoiler, spoiler_hint FROM club_comments WHERE id = $1', [onCycle.id]);
+  assert.deepEqual([row.spoiler, row.spoiler_hint], [true, null], 'the cycle thread writes the club_comments spoiler columns the app reads');
+  assert.equal(await failure('delete_thread_message($1, $2)', ['cycle', onCycle.id]), null);
+});
+
 step('cycle thread stays in club_comments: the RPCs and the current clients share the same rows', async () => {
   await as('C');
   const viaRpc = await post('cycle', w.CYCLE, `Comecei ontem ${mention('D')} ${mention('F')}`);
