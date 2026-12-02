@@ -928,6 +928,8 @@ export type Database = {
           id: string
           mentioned_user_ids: string[]
           parent_id: string | null
+          spoiler: boolean
+          spoiler_hint: string | null
           thread_id: string
           thread_kind: string
           user_id: string
@@ -941,6 +943,8 @@ export type Database = {
           id?: string
           mentioned_user_ids?: string[]
           parent_id?: string | null
+          spoiler?: boolean
+          spoiler_hint?: string | null
           thread_id: string
           thread_kind: string
           user_id: string
@@ -954,6 +958,8 @@ export type Database = {
           id?: string
           mentioned_user_ids?: string[]
           parent_id?: string | null
+          spoiler?: boolean
+          spoiler_hint?: string | null
           thread_id?: string
           thread_kind?: string
           user_id?: string
@@ -3491,6 +3497,8 @@ export type Database = {
           mentions?: string[]
           message_body: string
           message_id: string
+          message_spoiler?: boolean
+          message_spoiler_hint?: string
           thread_kind: string
         }
         Returns: Json
@@ -3608,6 +3616,10 @@ export type Database = {
       my_club_ids: { Args: { roles?: string[] }; Returns: string[] }
       my_followee_ids: { Args: never; Returns: string[] }
       normalize_invite_code: { Args: { raw: string }; Returns: string }
+      normalized_spoiler_hint: {
+        Args: { hint: string; is_spoiler: boolean }
+        Returns: string
+      }
       notify_meeting: {
         Args: {
           extra?: Json
@@ -3643,6 +3655,8 @@ export type Database = {
         Args: {
           mentions?: string[]
           message_body: string
+          message_spoiler?: boolean
+          message_spoiler_hint?: string
           reply_to?: string
           thread_id: string
           thread_kind: string
@@ -3919,6 +3933,10 @@ export type Database = {
         Returns: undefined
       }
       social_profile_ids: { Args: never; Returns: string[] }
+      spoiler_preview: {
+        Args: { body: string; hint: string; is_spoiler: boolean }
+        Returns: string
+      }
       thread_club_id: {
         Args: { target_kind: string; target_thread: string }
         Returns: string
