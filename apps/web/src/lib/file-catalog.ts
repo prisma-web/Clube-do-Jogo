@@ -214,7 +214,7 @@ const legacyRecord = (record: FileCatalogSnapshot["games"][number]) =>
   typeof record.title === "string" &&
   Boolean(record.title.trim());
 
-function projectRecord(
+export function projectRecord(
   record: FileCatalogSnapshot["games"][number],
   { legacy = false }: { legacy?: boolean } = {},
 ): CatalogGame | null {
