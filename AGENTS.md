@@ -16,10 +16,26 @@ The Supabase project is a live production database with real data that must be p
 - Never run `supabase db reset`, destructive SQL or broad data cleanup against the linked project.
 - Take a backup (or establish another recoverable path) before any migration with data risk.
 - After applying migrations, verify migration history, critical table counts and affected flows.
+- CI applies migrations, not people. On merge to `master`, `.github/workflows/db-migrations.yml`
+  applies each file in `supabase/migrations/` that `supabase_migrations.schema_migrations` does
+  not record, one transaction per file, and records it in that transaction.
+- The Vercel deploy of the same merge runs at the same time as the migration, in no fixed order.
+  Every migration must work with the code that is live before the merge, and the merged code must
+  work before the migration lands.
+- `scripts/migrations-gate.mjs` refuses to apply when production records no history, when a pending
+  file is older than the newest recorded version (unless its version is in `LATE_MIGRATIONS`, for
+  files that were merged but never applied), or when a pending file is destructive (the
+  `DESTRUCTIVE_RULES` table: DROP of objects, columns or constraints not re-added, ALTER COLUMN
+  TYPE, RENAME, TRUNCATE, DELETE, UPDATE without WHERE, dynamic `EXECUTE` in a DO block or
+  routine, and more). For an intended destructive change, add a line
+  `-- ci: destructive-approved <reason>` naming what the statement does and why it is safe on
+  production data. Transaction control, psql meta-commands and unparsable files cannot be approved.
+- CI takes no dump. Before merging a migration with data risk, take the backup in
+  `docs/deploy-runbook.md` step 1.
 
 ## Deploying
 
-Production changes (Supabase dashboard, migrations on the linked project, Vercel settings) are
+Production changes (Supabase dashboard, Vercel settings, the backup before a migration merge) are
 collected in `docs/deploy-runbook.md`. Follow it in order when deploying, and add to it any new
 step that only production needs.
 
@@ -66,3 +82,16 @@ rule that only tool directives may be comments.
 - `packages/data/src/database.types.ts`: `scripts/generate-database-types.sh` (`--check` compares
   without writing). It reads the schema of the local Supabase stack (`npm run db:local` first) and
   never connects to production.
+
+### SQL
+
+- The legacy base (`schema.sql`, `migration_*.sql`) lives in `infra/app-db/legacy/`; every later
+  file is in `supabase/migrations/` as `YYYYMMDDHHMMSS_description.sql`. `SQL_STEPS` in
+  `scripts/sql-steps.sh` is the full order used by the throwaway Postgres of the migration checks.
+- Put new migrations in `supabase/migrations/` with a timestamp later than every existing one and
+  regenerate `database.types.ts`. Editing a merged migration does not change production: CI applies
+  each version once. A PR that deletes or renames a merged migration fails the `Database
+  migrations` check, which also scans the new files and applies them to a throwaway Postgres
+  (`npm run test:migrations` and `npm run test:migrations:e2e` locally).
+  `scripts/apply-migrations.sh plan|apply` is the script CI runs; `SUPABASE_DB_URL` must point at
+  the database.

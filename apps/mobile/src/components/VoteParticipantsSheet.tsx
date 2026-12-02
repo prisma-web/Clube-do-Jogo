@@ -6,10 +6,16 @@ import { Avatar } from './Avatar';
 import { Sheet } from './Sheet';
 import { voteReasonLabel } from './VoteReasonSheet';
 import { radii, spacing, themedStyles, typography, useThemeColors } from '@/theme';
-import type { VoteChoice, VoteParticipant } from '@clube-do-jogo/domain';
+import type { ClubBadge, VoteChoice, VoteParticipant } from '@clube-do-jogo/domain';
+import { BadgeMedal, badgeMedalLabel } from '@/features/badges/ClubBadges';
+import { useClubBadges } from '@/state/badge-queries';
 import { voteChoiceOptions } from './vote-choice-options';
 
 const reasonPreviewLength = 72;
+
+function personLabel(name: string, badge: ClubBadge | undefined): string {
+  return badge ? `Ver perfil de ${name}. Selo: ${badgeMedalLabel(badge)}` : `Ver perfil de ${name}`;
+}
 
 function OtherReason({ text }: { text: string }) {
   const styles = useStyles();
@@ -42,6 +48,7 @@ export function VoteParticipantsSheet({ visible, onClose, profiles, initialChoic
   const colors = useThemeColors();
   const styles = useStyles();
   const [active, setActive] = useState<VoteChoice>(initialChoice);
+  const badges = useClubBadges().data;
   const people = profiles[active];
 
   function openProfile(personId: string) {
@@ -82,12 +89,15 @@ export function VoteParticipantsSheet({ visible, onClose, profiles, initialChoic
                 key={person.id}
                 onPress={() => openProfile(person.id)}
                 accessibilityRole="button"
-                accessibilityLabel={`Ver perfil de ${person.name || 'Membro'}`}
+                accessibilityLabel={personLabel(person.name || 'Membro', badges?.[person.id]?.[0])}
                 style={styles.personRow}
               >
                 <Avatar uri={person.avatar_url} crop={person.avatar_crop} name={person.name} size={44} />
                 <View style={styles.personInfo}>
-                  <Text style={styles.personName} numberOfLines={1}>{person.name || 'Membro'}</Text>
+                  <View style={styles.personNameRow}>
+                    <Text style={styles.personName} numberOfLines={1}>{person.name || 'Membro'}</Text>
+                    <BadgeMedal userId={person.id} />
+                  </View>
                   {active === 'would_not_play' ? (
                     <>
                       <Text style={styles.personReason}>{voteReasonLabel(person.reason)}</Text>
@@ -137,7 +147,8 @@ const useStyles = themedStyles(colors => ({
     backgroundColor: colors.surfaceSofter,
   },
   personInfo: { flex: 1, minWidth: 0, gap: 2 },
-  personName: { ...typography.h3, fontSize: 13, color: colors.foreground },
+  personName: { ...typography.h3, fontSize: 13, color: colors.foreground, flexShrink: 1 },
+  personNameRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   personReason: { fontSize: 10, fontWeight: '700', color: colors.red300 },
   personReasonText: { fontSize: 11, color: colors.zinc500, lineHeight: 15 },
   personReasonToggle: { fontWeight: '800', color: colors.violet300 },

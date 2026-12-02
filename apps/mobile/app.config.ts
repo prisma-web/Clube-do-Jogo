@@ -1,3 +1,4 @@
+import { relative } from 'node:path';
 import type { ExpoConfig } from 'expo/config';
 
 const variant = process.env.APP_VARIANT ?? 'development';
@@ -45,7 +46,19 @@ if (isDistributed && !requestedVersion) {
   throw new Error(`APP_VERSION deve ser X.Y.Z com minor e patch abaixo de 100; recebido "${process.env.APP_VERSION}".`);
 }
 const { version, versionCode } = requestedVersion ?? parseVersion(DEFAULT_VERSION)!;
+const iosBuildNumber = process.env.IOS_BUILD_NUMBER || '1';
+if (!/^[1-9]\d{0,8}$/.test(iosBuildNumber)) {
+  throw new Error(`IOS_BUILD_NUMBER deve ser um inteiro positivo; recebido "${iosBuildNumber}".`);
+}
 const apkUpdates = variant === 'production' ? { repo: 'prisma-web/Clube-do-Jogo' } : null;
+const productUpdatesReleases = variant === 'development' ? process.env.EXPO_PRODUCT_UPDATES_RELEASES_URL : undefined;
+const productUpdates = productUpdatesReleases ? { releases: productUpdatesReleases } : null;
+
+const geistMonoWeights = [[400, '400Regular'], [500, '500Medium'], [600, '600SemiBold'], [700, '700Bold'], [800, '800ExtraBold'], [900, '900Black']] as const;
+const geistMonoFiles = geistMonoWeights.map(([weight, name]) => ({
+  weight,
+  path: relative(__dirname, require.resolve(`@expo-google-fonts/geist-mono/${name}/GeistMono_${name}.ttf`)),
+}));
 
 const config: ExpoConfig = {
   name: 'Clube do Jogo',
@@ -60,7 +73,8 @@ const config: ExpoConfig = {
   ios: {
     supportsTablet: true,
     bundleIdentifier: applicationId,
-    buildNumber: '1',
+    buildNumber: iosBuildNumber,
+    config: { usesNonExemptEncryption: false },
     associatedDomains: [`webcredentials:${siteHost}`],
   },
   android: {
@@ -78,10 +92,14 @@ const config: ExpoConfig = {
     ['expo-audio', { microphonePermission: false, recordAudioAndroid: false, enableBackgroundPlayback: false, enableBackgroundRecording: false }],
     ['expo-notifications', { defaultChannel: 'default', color: '#18e0ff', enableBackgroundRemoteNotifications: false }],
     ['expo-image-picker', { photosPermission: 'Escolha imagens para suas anotações privadas.', cameraPermission: false, microphonePermission: false }],
+    ['expo-font', {
+      ios: { fonts: geistMonoFiles.map(file => file.path) },
+      android: { fonts: [{ fontFamily: 'Geist Mono', fontDefinitions: geistMonoFiles }] },
+    }],
     ['expo-splash-screen', { backgroundColor: '#0a0a0e', image: './assets/icon.png' }],
   ],
   experiments: { typedRoutes: true },
-  ...(apkUpdates && { extra: { apkUpdates } }),
+  ...((apkUpdates || productUpdates) && { extra: { ...(apkUpdates && { apkUpdates }), ...(productUpdates && { productUpdates }) } }),
 };
 
 export default config;

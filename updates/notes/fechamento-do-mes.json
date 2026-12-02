@@ -1,0 +1,16 @@
+{
+  "eyebrow": "JOGO DO MÊS",
+  "title": "Todo mês ganha um lugar na estante",
+  "body": "Quando um mês fecha, o próprio clube deixa um resumo no fim da conversa daquele jogo: quem terminou, a nota do clube e o comentário mais reagido. Cada mês fechado vira uma caixa na Estante do clube, que você abre pelo Jogo do mês. Toque numa caixa para ver a contracapa e como foi o mês, dia a dia.",
+  "highlights": [
+    "A contracapa mostra a nota do clube, quantos terminaram e o comentário do mês.",
+    "Como foi o mês traz quantos jogavam ao mesmo tempo, o pico da discussão e quem terminou primeiro."
+  ],
+  "image": {
+    "file": "fechamento-do-mes.webp",
+    "alt": "Contracapa de Outer Wilds na Estante do clube, com nota 9,0, 4 de 5 terminaram, o comentário do mês e o início do gráfico de como foi outubro.",
+    "width": 860,
+    "height": 500,
+    "position": "top"
+  }
+}

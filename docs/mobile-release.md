@@ -1,6 +1,6 @@
 # Builds locais do mobile
 
-O mobile é compilado localmente com Expo CLI, Android SDK e Xcode. O Next mantém seu próprio build e deploy. Este fluxo usa AVDs Android e simuladores iOS no `macbook-2`, sem EAS, distribuição em lojas ou alterações no banco de produção. A [documentação de builds locais do Expo](https://docs.expo.dev/guides/local-app-overview/) descreve as ferramentas usadas.
+O mobile é compilado localmente com Expo CLI, Android SDK e Xcode. O Next mantém seu próprio build e deploy. Este fluxo usa AVDs Android e simuladores iOS no `macbook-2`, sem EAS ou alterações no banco de produção. A distribuição sai das tags `vX.Y.Z`: o APK Android vai para o GitHub Release ([Release do APK Android](#release-do-apk-android)) e o app iOS vai para o TestFlight ([Release iOS no TestFlight](#release-ios-no-testflight)). A [documentação de builds locais do Expo](https://docs.expo.dev/guides/local-app-overview/) descreve as ferramentas usadas.
 
 ## Configuração
 
@@ -80,9 +80,13 @@ Membros instalam o APK de produção a partir do GitHub Release mais recente de 
 
 As Novidades vêm das notas em `updates/notes/`, uma por mudança que o membro percebe. Todo PR adiciona uma nota ou leva a label `sem-novidade`, e o workflow `.github/workflows/release-note.yml` cobra isso. A skill `release-note` explica o formato e como capturar a imagem.
 
-No release, o workflow lista as tags com release publicado (`gh release list`, sem rascunhos) e roda `node scripts/release-notes.mjs assemble vX.Y.Z --released <tags>`. Ele junta as notas adicionadas desde o release anterior, que é a maior tag `vX.Y.Z` menor que a atual, ancestral dela e com release publicado, na ordem dos commits que as adicionaram. Uma tag cujo build falhou não tem release, então as notas dela entram no próximo release publicado. Uma nota renomeada com o conteúdo quase igual (o git a vê como renomeação, com 50% ou mais de semelhança) mantém o lugar e não é anunciada de novo. O resultado vai como `product-update.json`, segundo asset do release. As imagens apontam para `raw.githubusercontent.com` na tag, então não mudam depois. Sem nota nova, o release sai só com o APK e ninguém vê Novidades.
+No release, o workflow lista as tags com release publicado (`gh release list`, sem rascunhos) e roda `node scripts/release-notes.mjs assemble vX.Y.Z --released <tags>`. Ele junta as notas adicionadas desde o release anterior, que é a maior tag `vX.Y.Z` menor que a atual, ancestral dela e com release publicado, na ordem dos commits que as adicionaram. Uma tag cujo build falhou não tem release, então as notas dela entram no próximo release publicado. Uma nota renomeada com o conteúdo quase igual (o git a vê como renomeação, com 50% ou mais de semelhança) mantém o lugar e não é anunciada de novo. O resultado vai como `product-update.json`, segundo asset do release. As imagens apontam para `raw.githubusercontent.com` na tag, então não mudam depois. Sem nota nova, o release não tem `product-update.json`.
 
-As Novidades não usam a API do GitHub, que limita 60 pedidos por hora por IP. O app Android de produção baixa `https://github.com/prisma-web/Clube-do-Jogo/releases/download/vX.Y.Z/product-update.json` da versão instalada e só aceita o arquivo se o `id` for essa tag. No site, o navegador pede `/api/product-update` depois de abrir a página. Essa rota baixa `releases/latest/download/product-update.json` sem o cache de dados do Next e responde `{ update }`, com o arquivo ou `null`. A CDN guarda a resposta por uma hora, inclusive quando o release não tem notas, e por um minuto quando o GitHub falha. Nenhuma página e nenhum build esperam o GitHub. Todo download desiste em 3 s, e qualquer falha não mostra nada.
+Com `--history-out`, o mesmo comando escreve `product-updates.json`, terceiro asset: `{ "id": "vX.Y.Z", "releases": [...] }`, com o `product-update.json` de cada release publicado até a tag, do mais novo para o mais antigo, refeito pela mesma regra a partir das tags. Vão os 25 releases mais recentes que têm notas. Um release antigo cujas notas não passam mais na validação fica de fora com um aviso; uma nota inválida na tag atual continua falhando o job. O histórico sai mesmo quando a tag atual não tem nota nova, para quem pulou versões ver o que perdeu. Versões do app até a v1.3.x só leem o `product-update.json`, que não mudou.
+
+As Novidades não usam a API do GitHub, que limita 60 pedidos por hora por IP. O app Android de produção baixa `https://github.com/prisma-web/Clube-do-Jogo/releases/download/vX.Y.Z/product-updates.json` da versão instalada e só aceita o arquivo se o `id` for essa tag. No site, o navegador pede `/api/product-update` depois de abrir a página. Essa rota baixa `releases/latest/download/product-updates.json` sem o cache de dados do Next (e, se o release mais recente ainda não tiver histórico, o `product-update.json` dele) e responde `{ history }`, com o histórico ou `null`.
+
+Os dois mostram as versões publicadas depois da última que o membro fechou, da mais nova para a mais antiga, em páginas de até 10 notas com versões inteiras (`productUpdateDigest` em `packages/domain`). No fim de cada página, um botão `Mais N novidades …` abre a próxima. A última vista é a maior tag com a chave `clube-do-jogo:product-update:vX.Y.Z:completed` em `true`, que todas as versões desde a v1.2.0 gravam ao fechar as Novidades (no app, com o escopo da conta). O app também grava `clube-do-jogo:product-update:last-seen`, que vale depois que a versão sai do histórico, e, para saber de qual versão o membro veio quando ele nunca fechou as Novidades, usa o cache `clube-do-jogo:product-update:release` das versões antigas ou o histórico em cache da versão anterior, guardado em `clube-do-jogo:product-update:from` até ele fechar. Quando não há nada pendente, a versão atual já conta como vista, para que uma versão sem notas também sirva de ponto de partida. Sem nada disso, a instalação é nova e aparece só a versão atual. Em Configurações, `Ver novamente` repete o que abriu na sessão; quando não há nada pendente, mostra a versão atual e, depois dela, as anteriores. A CDN guarda a resposta por uma hora, inclusive quando o release não tem notas, e por um minuto quando o GitHub falha. Nenhuma página e nenhum build esperam o GitHub. Todo download desiste em 3 s, e qualquer falha não mostra nada.
 
 No app, a última cópia válida fica no AsyncStorage e a folha abre uma vez por versão. "Ver novidades" em Configurações reabre essa cópia e some quando não há nenhuma. Um 404 (versão sem notas) não é buscado de novo até o app abrir a frio. Uma falha de rede ou timeout tenta de novo quando o app volta para o primeiro plano.
 
@@ -101,9 +105,82 @@ git tag -a v1.2.0 -m "Votação mais rápida e correções no ranking."
 git push origin v1.2.0
 ```
 
-O push da tag dispara `.github/workflows/android-release.yml`. Ele gera o projeto Android com `APP_VARIANT=production` e `APP_VERSION` tirada da tag, compila `assembleRelease` assinado com a keystore e confere que o APK não saiu com a assinatura de debug e que tem o `versionName` da tag. Depois publica `clube-do-jogo-vX.Y.Z.apk` e, quando há nota nova, `product-update.json` no release da tag. Uma nota inválida falha o job antes do build. Rodar o job de novo substitui os assets do release existente. Se o build falhar, rode o job de novo ou publique a próxima tag. As notas da tag que falhou entram no próximo release publicado. Assim que o release sai, a próxima abertura do app instalado mostra o modal.
+O push da tag dispara `.github/workflows/android-release.yml`. Ele gera o projeto Android com `APP_VARIANT=production` e `APP_VERSION` tirada da tag, compila `assembleRelease` assinado com a keystore e confere que o APK não saiu com a assinatura de debug e que tem o `versionName` da tag. Depois publica `clube-do-jogo-vX.Y.Z.apk`, `product-update.json` quando há nota nova e `product-updates.json` quando algum release até a tag tem notas. Uma nota inválida falha o job antes do build. Rodar o job de novo substitui os assets do release existente. Se o build falhar, rode o job de novo ou publique a próxima tag. As notas da tag que falhou entram no próximo release publicado. Assim que o release sai, a próxima abertura do app instalado mostra o modal.
 
 Localmente, `plugins/withReleaseSigning.js` assina o release com a keystore de `ANDROID_KEYSTORE_PATH`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` e `ANDROID_KEY_PASSWORD`, lidos do ambiente ou de propriedades Gradle na hora do build. Sem `ANDROID_KEYSTORE_PATH`, o release continua com a keystore de debug.
+
+## Release iOS no TestFlight
+
+O mesmo push da tag `vX.Y.Z` dispara `.github/workflows/ios-release.yml`, separado do workflow do Android. Uma falha no iOS não afeta o APK nem o GitHub Release. O job roda na imagem `xcode-27` com o Xcode 27.1. O App Store Connect aceita builds de Xcode 26 ou mais novo, e o Expo SDK 57 pede Xcode 26.4 ou mais novo. Para trocar de Xcode, mude `XCODE_APP` e a imagem do runner no workflow.
+
+O job confere a tag e as credenciais, instala Node e Ruby e roda `bundle exec fastlane ios beta` em `apps/mobile`. A lane está em `apps/mobile/fastlane/Fastfile`, com fastlane e CocoaPods fixados em `apps/mobile/Gemfile.lock`. Ela:
+
+1. Consulta o último build enviado ao App Store Connect, de qualquer versão e mesmo ainda em processamento, e usa esse número + 1 como `CFBundleVersion` (`IOS_BUILD_NUMBER` em `app.config.ts`). O primeiro upload é o build 1. A versão (`CFBundleShortVersionString`) é o `X.Y.Z` da tag.
+2. Gera o projeto com `npx expo prebuild --platform ios --clean` e `APP_VARIANT=production`, e roda `pod install`.
+3. Importa o certificado Apple Distribution dos secrets num keychain criado só para o run e apagado no fim da lane. Com a API key, usa o provisioning profile de App Store desse certificado e o cria se ele não existir (`get_provisioning_profile`).
+4. Põe o target `ClubedoJogo` em assinatura manual com esse certificado e esse profile, compila o archive Release assinado e exporta o `.ipa` para App Store Connect. Os pods não mudam; o Xcode assina cada framework ao embuti-lo no app.
+5. Confere que o `.ipa` saiu assinado pelo certificado Apple Distribution do time e falha antes do upload se não saiu.
+6. Envia ao TestFlight sem esperar o processamento. O grupo interno com distribuição automática recebe o build quando a Apple termina de processar, em geral entre 5 e 30 minutos.
+
+`app.config.ts` declara `ITSAppUsesNonExemptEncryption = false`, porque o app só usa HTTPS e a criptografia do sistema. Sem isso, cada build espera a resposta de conformidade de exportação no App Store Connect. Revise se o app passar a usar criptografia própria.
+
+A assinatura não é a automática na nuvem da Apple. Um archive sem assinatura exportado assim saía com o certificado Apple Distribution do time, mas o App Store Connect recusava o executável e todos os frameworks com "Invalid Signature. Code failed to satisfy specified code requirement(s)" (erro 90035), nas tags v1.3.8 e v1.3.9.
+
+`bundle exec fastlane ios archive` faz o passo 2 e compila o archive sem assinatura, sem conta da Apple, para conferir num Mac que o projeto de produção compila. Ele exige as mesmas variáveis `EXPO_APPLICATION_ID` e `EXPO_PUBLIC_*` do release.
+
+### Configuração única na Apple
+
+Faça uma vez, com a conta do Apple Developer Program:
+
+1. Em [developer.apple.com/account](https://developer.apple.com/account), em Membership details, copie o Team ID (10 caracteres). Ele vai na variable `APPLE_TEAM_ID`.
+2. Confira que o Account Holder aceitou os contratos mais recentes em developer.apple.com e em App Store Connect → Business. Com um contrato pendente, o upload falha.
+3. Em Certificates, Identifiers & Profiles → Identifiers → +, registre um App ID do tipo App, explícito, com o bundle ID igual à variable `EXPO_APPLICATION_ID` (`com.clubedojogo.mobile`). Marque as capabilities **Push Notifications** e **Associated Domains**, que o app declara (`aps-environment` do `expo-notifications` e `webcredentials:` para o preenchimento de senhas). Se a Apple disser que o identificador já está em uso, ele pertence a outra conta. Trocar o ID muda também o pacote do Android, então decida isso antes do primeiro release iOS.
+4. Em [App Store Connect](https://appstoreconnect.apple.com) → Apps → + → New App, crie o app: plataforma iOS, nome Clube do Jogo, idioma principal Português (Brasil), o bundle ID do passo 3 e um SKU qualquer (por exemplo `clube-do-jogo`).
+5. No app, em TestFlight → Internal Testing → +, crie o grupo interno e deixe marcada a distribuição automática ("Enable automatic distribution"). Adicione os testadores. Testador interno precisa ser usuário do time em Users and Access, com qualquer papel; convide lá primeiro quem ainda não for.
+6. Em Users and Access → Integrations → App Store Connect API → Team Keys, gere uma chave com acesso **Admin** ou **App Manager**; ela precisa criar provisioning profiles. Baixe o `.p8` (a Apple só deixa baixar uma vez) e anote o Key ID e o Issuer ID mostrado no topo da página.
+
+7. Crie o certificado Apple Distribution do CI. Gere a chave e o pedido sem sair do terminal, numa pasta só sua:
+
+   ```sh
+   umask 077
+   openssl genrsa -out dist.key 2048
+   openssl req -new -key dist.key -out dist.csr -subj "/CN=Clube do Jogo Distribution/C=BR"
+   ```
+
+   Em Certificates, Identifiers & Profiles → Certificates → +, escolha Apple Distribution, envie o `dist.csr` e baixe o `.cer`. O time aceita no máximo três certificados de distribuição; sem vaga, revogue um que nenhum outro lugar use. Revogar não tira do ar builds que já estão no TestFlight ou na App Store. Depois junte chave e certificado num `.p12` com senha. O `-legacy` gera um arquivo que o `security` do macOS importa.
+
+   ```sh
+   openssl rand -base64 24 > p12.pass
+   openssl pkcs12 -export -legacy -inkey dist.key -in <(openssl x509 -inform DER -in distribution.cer) -out dist.p12 -passout file:p12.pass
+   ```
+
+### Secrets e variables do iOS
+
+| Nome | Tipo | Valor |
+| --- | --- | --- |
+| `APP_STORE_CONNECT_API_KEY_ID` | secret | Key ID da chave |
+| `APP_STORE_CONNECT_API_KEY_ISSUER_ID` | secret | Issuer ID |
+| `APP_STORE_CONNECT_API_KEY_P8` | secret | Conteúdo do `.p8`, em PEM ou em base64 |
+| `IOS_DISTRIBUTION_CERTIFICATE_P12` | secret | O `.p12` do certificado Apple Distribution, em base64 |
+| `IOS_DISTRIBUTION_CERTIFICATE_PASSWORD` | secret | Senha do `.p12` |
+| `APPLE_TEAM_ID` | variable | Team ID |
+
+O workflow também lê `EXPO_APPLICATION_ID` e as quatro `EXPO_PUBLIC_*` do Android. Sem qualquer um desses valores, ele falha no primeiro passo e lista o que falta. Para cadastrar sem deixar os valores no histórico do shell:
+
+```sh
+gh secret set APP_STORE_CONNECT_API_KEY_ID
+gh secret set APP_STORE_CONNECT_API_KEY_ISSUER_ID
+gh secret set APP_STORE_CONNECT_API_KEY_P8 < AuthKey_XXXXXXXXXX.p8
+gh secret set IOS_DISTRIBUTION_CERTIFICATE_P12 < <(base64 < dist.p12)
+gh secret set IOS_DISTRIBUTION_CERTIFICATE_PASSWORD < p12.pass
+gh variable set APPLE_TEAM_ID --body XXXXXXXXXX
+```
+
+Guarde o `.p8`, o `.p12` e a senha num cofre e apague as cópias locais. Se a chave vazar, revogue-a no App Store Connect e cadastre outra. Se o certificado vazar ou vencer (vale um ano), revogue-o, crie outro pelo passo 7 e troque os dois secrets; o profile novo sai sozinho no próximo run.
+
+### Reenviar uma versão
+
+Cada run sobe um build novo da mesma versão, com o próximo build number. Para reenviar, use "Re-run jobs" no run da tag, ou Actions → iOS release → Run workflow, escolhendo a tag em "Use workflow from". O workflow recusa um branch nesse campo. Marcar "Só validar" roda a mesma lane com `validate_only:true`: o App Store Connect confere o `.ipa` com `altool --validate-app` e nada é enviado. Um build que já subiu não precisa de reenvio para aparecer no TestFlight; espere o processamento terminar.
 
 ## Evidência e limites
 
@@ -111,4 +188,4 @@ Registre unit, live e perf separadamente. Faça cinco aquecimentos e dez amostra
 
 Notificações remotas permanecem indisponíveis sem configuração de transporte. Os testes locais cobrem fila e receipts sintéticos, recebimento de payload injetado, sessão e abertura do destino. Não descreva esses resultados como entrega por Expo Push Service, APNs ou FCM.
 
-O escopo atual não inclui lojas ou OTA remota. A única credencial de distribuição é a keystore do APK Android. Os critérios restantes de acessibilidade, navegação, privacidade e desempenho continuam sendo executados nos AVDs e simuladores dedicados.
+O escopo atual não inclui App Store pública, Google Play ou OTA remota. As credenciais de distribuição são a keystore do APK Android, a API key do App Store Connect e o certificado Apple Distribution usados pelo TestFlight. Os critérios restantes de acessibilidade, navegação, privacidade e desempenho continuam sendo executados nos AVDs e simuladores dedicados.

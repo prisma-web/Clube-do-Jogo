@@ -28,10 +28,15 @@ const CSS_BLOCK_DIRECTIVES = [
   /^\s*prettier-ignore(?=$|\s)/,
 ];
 
+const SQL_LINE_DIRECTIVES = [
+  /^\s*ci:\s*destructive-approved\s+\S/,
+];
+
 const YAML_LINE_DIRECTIVES = [
   /^\s*yaml-language-server:\s*\S/,
   /^\s*yamllint\b/,
   /^\s*prettier-ignore(?=$|\s)/,
+  /^\s*v\d+(?:\.\d+){0,2}\s*$/,
 ];
 
 const SHELL_LINE_DIRECTIVES = [
@@ -56,6 +61,7 @@ export function isNecessaryComment(comment, language = "js") {
     return comment.type === "Block" && CSS_BLOCK_DIRECTIVES.some((pattern) => pattern.test(comment.value));
   }
   if (language === "sql") {
+    if (comment.type === "Line") return SQL_LINE_DIRECTIVES.some((pattern) => pattern.test(comment.value));
     return comment.type === "Block" && comment.value.startsWith("+");
   }
   if (language === "yaml") {

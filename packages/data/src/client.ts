@@ -1,5 +1,7 @@
 import type { DataSupabaseClient, Json } from './supabase';
+import { demoCommentsFor } from '@clube-do-jogo/domain/demo';
 import {
+  buildMonthClosing,
   byChoice,
   choiceParticipants,
   compareRankingItems,
@@ -36,7 +38,7 @@ import type {
 import { readApiJson, type ApiTransport } from './api';
 import { CLUB_REQUIRED_MESSAGE } from './club-scope';
 import { isClubManager, type ClubRole } from './clubs';
-import { apiRoutes, type ApiResponse, type Unvalidated } from './api-contracts';
+import { apiRoutes, normalizeSearchQuery, type ApiResponse, type Unvalidated } from './api-contracts';
 import { DemoStore, type DemoVote } from './demo';
 import { CONSTRAINT_MESSAGES, DataError, requireValue, withDataErrors } from './errors';
 import type { GameMediaQuery } from './media';
@@ -75,6 +77,10 @@ export interface GameQuery extends DataScope {
 }
 
 export interface GameOfMonthQuery extends DataScope {
+  month: string;
+}
+
+export interface MonthClosingQuery extends DataScope {
   month: string;
 }
 
@@ -660,6 +666,8 @@ function libraryFromRows(
 
 export class DataClient {
   readonly demo: DemoStore;
+  readonly goty: GotyDataClient;
+  readonly retrospective: RetrospectiveDataClient;
   readonly rankingFormula: RankingFormula;
   readonly clubId: string | null;
   private readonly supabase: DataSupabaseClient | null;
@@ -669,6 +677,8 @@ export class DataClient {
     this.supabase = options.supabase || null;
     this.api = options.api || null;
     this.demo = options.demo || new DemoStore();
+    this.goty = new GotyDataClient(this.supabase, this.demo);
+    this.retrospective = new RetrospectiveDataClient(this.supabase, this.demo);
     this.rankingFormula = options.rankingFormula || 'preference';
     this.clubId = options.clubId || null;
   }
@@ -932,7 +942,7 @@ export class DataClient {
   }
 
   async searchPlatforms(input: PlatformSearchQuery): Promise<UserPlatform[]> {
-    const query = input.query.trim();
+    const query = normalizeSearchQuery(input.query);
     if (!query) throw new DataError('buscar consoles', 'Informe um console para buscar.');
     if (input.isDemo) return this.demo.searchPlatforms(query, input.userId);
     return withDataErrors('buscar consoles', 'Não foi possível buscar consoles.', async () => {
@@ -1014,7 +1024,7 @@ export class DataClient {
   }
 
   async readProgress(input: ProgressQuery): Promise<GameProgress[]> {
-    if (input.isDemo) return this.demo.readProgress(input.userId, input.gameId);
+    if (input.isDemo) return this.demo.readProgress(input.userId, input.gameId, input.historical ? input.month : undefined);
     return withDataErrors('ler progresso', 'Não foi possível carregar o progresso.', async () => {
       const client = this.client('ler progresso');
       if (input.historical) {
@@ -1079,7 +1089,7 @@ export class DataClient {
   }
 
   async searchGames(input: GameSearchQuery): Promise<Game[]> {
-    const query = typeof input.query === 'string' ? input.query.trim() : '';
+    const query = normalizeSearchQuery(input.query);
     if (!query) return [];
     if (input.isDemo) return this.demo.searchGames(query);
     return withDataErrors('buscar jogos', 'Não foi possível buscar jogos.', async () => {

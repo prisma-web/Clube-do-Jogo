@@ -82,6 +82,14 @@ export function useUrlTab<T extends string>(key: string, values: readonly T[], f
   return [value, setValue] as const;
 }
 
+export function useUrlQuery() {
+  const params = useUrlParams();
+  const setParams = useCallback((patch: UrlPatch) => {
+    pushUrl(patch, { __clubeAppNavigation: true });
+  }, []);
+  return [params, setParams] as const;
+}
+
 export function useUrlDialog(id: string, match: Record<string, string> = {}) {
   const params = useUrlParams();
   const matches = params.get('modal') === id && Object.entries(match).every(([key, value]) => params.get(key) === value);

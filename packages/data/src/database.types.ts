@@ -335,6 +335,8 @@ export type Database = {
           id: string
           mentioned_user_ids: string[]
           parent_id: string | null
+          spoiler: boolean
+          spoiler_hint: string | null
           updated_at: string
           user_id: string
         }
@@ -348,6 +350,8 @@ export type Database = {
           id?: string
           mentioned_user_ids?: string[]
           parent_id?: string | null
+          spoiler?: boolean
+          spoiler_hint?: string | null
           updated_at?: string
           user_id: string
         }
@@ -361,6 +365,8 @@ export type Database = {
           id?: string
           mentioned_user_ids?: string[]
           parent_id?: string | null
+          spoiler?: boolean
+          spoiler_hint?: string | null
           updated_at?: string
           user_id?: string
         }

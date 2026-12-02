@@ -67,6 +67,36 @@ export function monthKey(date = new Date()): string {
   return `${year}-${month}`;
 }
 
+export function dayKey(date: string | Date): string {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    timeZone: clubTimeZone,
+  }).formatToParts(new Date(date));
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find(item => item.type === type)?.value;
+  return `${part('year')}-${part('month')}-${part('day')}`;
+}
+
+export function shiftDay(day: string, amount: number): string {
+  const [year, month, date] = day.split('-').map(Number);
+  return new Date(Date.UTC(year, month - 1, date + amount)).toISOString().slice(0, 10);
+}
+
+export function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
+}
+
+export function lastDayOfMonth(month: string): string {
+  return shiftDay(`${shiftMonth(month, 1)}-01`, -1);
+}
+
+export function formatDayMonth(day: string): string {
+  const [year, month, date] = day.split('-').map(Number);
+  const monthName = new Intl.DateTimeFormat('pt-BR', { month: 'short', timeZone: 'UTC' }).format(new Date(Date.UTC(year, month - 1, date)));
+  return `${date} ${monthName.replace('.', '')}`;
+}
+
 export function shiftMonth(month: string, amount: number): string {
   const [year, monthNumber] = month.split('-').map(Number);
   const date = new Date(Date.UTC(year, monthNumber - 1 + amount, 1));

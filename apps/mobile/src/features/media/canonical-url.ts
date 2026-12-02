@@ -9,3 +9,13 @@ export function getCanonicalProfileUrl(profileId: string): string | null {
   const base = getMobileSiteUrl();
   return base ? `${base}/perfil/${encodeURIComponent(profileId)}` : null;
 }
+
+export function getCanonicalRetrospectiveUrl(year: number, memberId?: string | null, compare?: string | null): string | null {
+  const base = getMobileSiteUrl();
+  if (!base) return null;
+  const params = memberId
+    ? [['modo', 'pessoal'], ['membro', memberId], ...(compare && compare !== memberId ? [['comparar', compare]] : [])]
+    : [];
+  const query = params.map(([key, value]) => `${key}=${encodeURIComponent(value)}`).join('&');
+  return `${base}/retrospectiva/${year}${query ? `?${query}` : ''}`;
+}

@@ -3,8 +3,8 @@ import type {
   RealtimePostgresChangesPayload,
 } from '@supabase/supabase-js';
 import type { DataSupabaseClient } from './supabase';
-import type { ClubComment, CommentReaction, Profile } from '@clube-do-jogo/domain';
-import { demoComments, demoProfiles } from '@clube-do-jogo/domain/demo';
+import { SPOILER_HINT_MAX_LENGTH, type ClubComment, type CommentReaction, type CommentSpoiler, type Profile } from '@clube-do-jogo/domain';
+import { demoCommentsFor, demoProfiles } from '@clube-do-jogo/domain/demo';
 import type { DataScope } from './client';
 import { CLUB_REQUIRED_MESSAGE } from './club-scope';
 import { DataError, withDataErrors } from './errors';
@@ -17,12 +17,14 @@ export interface CommentsQuery extends DataScope {
 export interface CommentInput extends CommentsQuery {
   parentId?: string | null;
   body: string;
+  spoiler: CommentSpoiler | null;
   historical?: boolean;
 }
 
 export interface CommentUpdateInput extends CommentsQuery {
   commentId: string;
   body: string;
+  spoiler: CommentSpoiler | null;
   expectedUpdatedAt: string;
   historical?: boolean;
 }
@@ -73,6 +75,8 @@ type RawComment = {
   club_month: string;
   parent_id: string | null;
   body: string;
+  spoiler: boolean;
+  spoiler_hint: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -103,6 +107,7 @@ function cloneProfile(profile: Profile): Profile {
 function cloneComment(comment: ClubComment): ClubComment {
   return {
     ...comment,
+    spoiler: comment.spoiler ? { ...comment.spoiler } : null,
     profile: comment.profile ? cloneProfile(comment.profile) : comment.profile,
     reactions: comment.reactions.map(reaction => ({
       ...reaction,
@@ -142,6 +147,19 @@ function normalizeBody(body: unknown, operation: string) {
   return value;
 }
 
+export function spoilerColumns(spoiler: CommentSpoiler | null | undefined, operation: string) {
+  if (!spoiler) return { spoiler: false, spoiler_hint: null };
+  const hint = typeof spoiler.hint === 'string' ? spoiler.hint.trim() : '';
+  if (hint.length > SPOILER_HINT_MAX_LENGTH) {
+    throw new DataError(operation, `O aviso de spoiler deve ter até ${SPOILER_HINT_MAX_LENGTH} caracteres.`);
+  }
+  return { spoiler: true, spoiler_hint: hint || null };
+}
+
+export function spoilerFromRow(row: { spoiler?: boolean | null; spoiler_hint?: string | null }): CommentSpoiler | null {
+  return row.spoiler === true ? { hint: row.spoiler_hint || null } : null;
+}
+
 function normalizeEmoji(emoji: unknown, operation: string) {
   if (typeof emoji !== 'string') throw new DataError(operation, 'A reação é inválida.');
   const value = emoji.trim();
@@ -162,8 +180,27 @@ function rawComment(value: unknown): RawComment | null {
     club_month: row.club_month,
     parent_id: row.parent_id,
     body: row.body,
+    spoiler: row.spoiler === true,
+    spoiler_hint: typeof row.spoiler_hint === 'string' ? row.spoiler_hint : null,
     created_at: row.created_at,
     updated_at: row.updated_at,
+  };
+}
+
+function commentFromRaw(row: RawComment, profile: Profile): ClubComment {
+  return {
+    id: row.id,
+    user_id: row.user_id,
+    game_id: row.game_id,
+    club_month: row.club_month,
+    parent_id: row.parent_id,
+    body: row.body,
+    spoiler: spoilerFromRow(row),
+    created_at: row.created_at,
+    updated_at: row.updated_at,
+    profile,
+    reactions: [],
+    replies: [],
   };
 }
 
@@ -232,10 +269,8 @@ function mapComments(
           reactedByMe: users.some(person => person.id === userId),
         }));
       commentsById.set(row.id, {
-        ...row,
-        profile: cloneProfile(profilesById.get(row.user_id) || fallbackProfile(row.user_id)),
+        ...commentFromRaw(row, cloneProfile(profilesById.get(row.user_id) || fallbackProfile(row.user_id))),
         reactions: commentReactions,
-        replies: [],
       });
     });
 
@@ -293,13 +328,7 @@ function mapReturnedComment(value: unknown, input: CommentsQuery, operation: str
   if (!row || row.id === '' || row.user_id !== input.userId || row.game_id !== input.gameId || row.club_month !== input.clubMonth) {
     throw new DataError(operation, 'O servidor devolveu um comentário inválido.');
   }
-  const profile = fallbackProfile(input.userId);
-  return {
-    ...row,
-    profile,
-    reactions: [],
-    replies: [],
-  };
+  return commentFromRaw(row, fallbackProfile(input.userId));
 }
 
 async function readRemoteById(supabase: DataSupabaseClient, clubId: string, input: CommentsQuery, commentId: string) {
@@ -314,10 +343,7 @@ class DemoCommentsStore {
   private readonly overrides = new Map<string, ClubComment[]>();
 
   private initial(input: CommentsQuery) {
-    const seed = demoComments
-      .filter(comment => comment.game_id === input.gameId)
-      .map(comment => ({ ...cloneComment(comment), club_month: input.clubMonth }));
-    return seed;
+    return demoCommentsFor(input.gameId, input.clubMonth).map(cloneComment);
   }
 
   private current(input: CommentsQuery) {
@@ -333,6 +359,7 @@ class DemoCommentsStore {
 
   create(input: CommentInput) {
     const body = normalizeBody(input.body, 'publicar comentário');
+    const spoiler = spoilerFromRow(spoilerColumns(input.spoiler, 'publicar comentário'));
     const items = this.current(input);
     const all = flatten(items);
     if (input.parentId && !all.some(comment => comment.id === input.parentId)) {
@@ -346,6 +373,7 @@ class DemoCommentsStore {
       club_month: input.clubMonth,
       parent_id: input.parentId || null,
       body,
+      spoiler,
       created_at: now,
       updated_at: now,
       profile: cloneProfile(demoProfiles.find(profile => profile.id === input.userId) || fallbackProfile(input.userId)),
@@ -361,10 +389,12 @@ class DemoCommentsStore {
 
   update(input: CommentUpdateInput) {
     const body = normalizeBody(input.body, 'editar comentário');
+    const spoiler = spoilerFromRow(spoilerColumns(input.spoiler, 'editar comentário'));
     const comment = flatten(this.current(input)).find(item => item.id === input.commentId && item.user_id === input.userId);
     if (!comment) throw new DataError('editar comentário', 'O comentário não foi encontrado.');
     if (comment.updated_at !== input.expectedUpdatedAt) throw new DataError('editar comentário', 'O comentário mudou. Atualize a conversa e tente novamente.');
     comment.body = body;
+    comment.spoiler = spoiler;
     comment.updated_at = new Date().toISOString();
     return cloneComment(comment);
   }
@@ -419,9 +449,7 @@ function eventFromPayload(
   if (!row || (typeof row.game_id === 'string' && row.game_id !== input.gameId)
     || (typeof row.club_month === 'string' && row.club_month !== input.clubMonth)
     || (eventType !== 'DELETE' && (typeof row.game_id !== 'string' || typeof row.club_month !== 'string'))) return null;
-  const id = typeof (table === 'club_comments' ? row.id : row.comment_id) === 'string'
-    ? (table === 'club_comments' ? row.id : row.comment_id) as string
-    : null;
+  const id = [table === 'comment_reactions' ? row.comment_id : undefined, row.id].find(value => typeof value === 'string') as string | undefined;
   if (!id) return null;
   const discriminator = table === 'comment_reactions'
     ? `${row.user_id || ''}:${row.emoji || ''}`
@@ -448,10 +476,13 @@ function subscribeRemote(supabase: DataSupabaseClient, clubId: string, input: Co
     if (seen.size > 500) seen.delete(seen.values().next().value as string);
     input.onEvent(event);
   };
+  const filter = `club_id=eq.${clubId}`;
   channel = supabase
     .channel(`discussion:${clubId}:${input.gameId}:${input.clubMonth}`)
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'club_comments', filter: `club_id=eq.${clubId}` }, dispatch('club_comments'))
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'comment_reactions', filter: `club_id=eq.${clubId}` }, dispatch('comment_reactions'))
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'club_comments', filter }, dispatch('club_comments'))
+    .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'club_comments' }, dispatch('club_comments'))
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'comment_reactions', filter }, dispatch('comment_reactions'))
+    .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'comment_reactions' }, dispatch('comment_reactions'))
     .subscribe(status => {
       if (active) input.onStatus?.(status);
     });
@@ -494,6 +525,7 @@ export function createCommentsClient(options: CommentsClientOptions = {}): Comme
     return withDataErrors('publicar comentário', 'Não foi possível publicar o comentário.', async () => {
       const body = normalizeBody(input.body, 'publicar comentário');
       const clubId = club('publicar comentário');
+      const spoiler = spoilerColumns(input.spoiler, 'publicar comentário');
       const client = await authenticatedClient(options.supabase as DataSupabaseClient, input.userId, 'publicar comentário');
       const { data, error } = await client.from('club_comments').insert({
         club_id: clubId,
@@ -502,6 +534,7 @@ export function createCommentsClient(options: CommentsClientOptions = {}): Comme
         club_month: input.clubMonth,
         parent_id: input.parentId || null,
         body,
+        ...(input.spoiler && spoiler),
       }).select('*').single();
       if (error) throw error;
       return mapReturnedComment(data, input, 'publicar comentário');
@@ -519,8 +552,9 @@ export function createCommentsClient(options: CommentsClientOptions = {}): Comme
     return withDataErrors('editar comentário', 'Não foi possível editar o comentário.', async () => {
       const body = normalizeBody(input.body, 'editar comentário');
       const clubId = club('editar comentário');
+      const spoiler = spoilerColumns(input.spoiler, 'editar comentário');
       const client = await authenticatedClient(options.supabase as DataSupabaseClient, input.userId, 'editar comentário');
-      const { data, error } = await client.from('club_comments').update({ body, updated_at: new Date().toISOString() })
+      const { data, error } = await client.from('club_comments').update({ body, ...spoiler, updated_at: new Date().toISOString() })
         .eq('club_id', clubId).eq('id', input.commentId).eq('user_id', input.userId).eq('game_id', input.gameId).eq('club_month', input.clubMonth)
         .eq('updated_at', input.expectedUpdatedAt).select('*').maybeSingle();
       if (error) throw error;

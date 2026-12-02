@@ -50,7 +50,7 @@ export interface Game {
   average_rating?: number | null;
   release_year?: number | null;
   image_url: string | null;
-  description: string;
+  description: string | null;
   screenshot_urls?: string[] | null;
   trailer_url?: string | null;
   genres?: string[] | null;
@@ -159,6 +159,10 @@ export interface CommentReaction {
   reactedByMe: boolean;
 }
 
+export interface CommentSpoiler {
+  hint: string | null;
+}
+
 export interface ClubComment {
   id: string;
   user_id: string;
@@ -166,6 +170,7 @@ export interface ClubComment {
   club_month: string;
   parent_id: string | null;
   body: string;
+  spoiler: CommentSpoiler | null;
   created_at: string;
   updated_at: string;
   profile?: Profile;

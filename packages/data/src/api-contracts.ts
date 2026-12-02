@@ -1,4 +1,13 @@
-import type { DiscoverItem, DiscoverSource, Game, GameMugshot, GotySearchGameResult, ProductUpdate } from '@clube-do-jogo/domain';
+import type {
+  DiscoverItem,
+  DiscoverSource,
+  Game,
+  GameMugshot,
+  GotySearchGameResult,
+  ProductUpdate,
+  ProductUpdateHistory,
+  RetrospectiveYearData,
+} from '@clube-do-jogo/domain';
 
 export type ApiMethod = 'GET' | 'POST' | 'DELETE';
 
@@ -164,6 +173,7 @@ export interface NativePushUnlinkResponse {
 }
 
 export interface ProductUpdateResponse {
+  history: ProductUpdateHistory | null;
   update: ProductUpdate | null;
 }
 
@@ -191,6 +201,7 @@ export interface ApiContracts {
   pushNativeRegister: RouteTypes<never, NativePushRegisterRequest, NativePushRegisterResponse, 400 | 401 | 403 | 500 | 503>;
   pushNativeUnlink: RouteTypes<never, NativePushUnlinkRequest, NativePushUnlinkResponse, 400 | 401 | 403 | 500>;
   productUpdate: RouteTypes<never, never, ProductUpdateResponse, never>;
+  retrospectivePublic: RouteTypes<never, never, RetrospectiveYearData, 400 | 410 | 500 | 503>;
 }
 
 export type ApiRouteKey = keyof ApiContracts;
@@ -215,6 +226,10 @@ export interface ApiSearchParams<K extends ApiRouteKey> {
   get(name: Extract<keyof ApiRequestQuery<K>, string>): string | null;
 }
 
+export function normalizeSearchQuery(value: unknown): string {
+  return typeof value === 'string' ? value.trim().replace(/\s+/g, ' ') : '';
+}
+
 function withQuery(path: string, query: object): string {
   const params = new URLSearchParams();
   for (const [name, value] of Object.entries(query)) {
@@ -229,8 +244,8 @@ function gamePath(gameId: string, leaf: 'media' | 'mugshots') {
 
 export const apiRoutes = {
   discover: { method: 'GET', path: (query: DiscoverRequestQuery) => withQuery('/api/discover', query) },
-  searchGames: { method: 'GET', path: (query: SearchGamesRequestQuery) => withQuery('/api/search', query) },
-  searchPlatforms: { method: 'GET', path: (query: PlatformSearchRequestQuery) => withQuery('/api/platforms/search', query) },
+  searchGames: { method: 'GET', path: (query: SearchGamesRequestQuery) => withQuery('/api/search', { q: normalizeSearchQuery(query.q) }) },
+  searchPlatforms: { method: 'GET', path: (query: PlatformSearchRequestQuery) => withQuery('/api/platforms/search', { q: normalizeSearchQuery(query.q) }) },
   gameMedia: { method: 'POST', path: (gameId: string) => gamePath(gameId, 'media') },
   gameMugshots: { method: 'GET', path: (gameId: string) => gamePath(gameId, 'mugshots') },
   gotyResolveCovers: { method: 'POST', path: '/api/goty/resolve-covers' },
@@ -244,4 +259,5 @@ export const apiRoutes = {
   pushNativeRegister: { method: 'POST', path: '/api/push/native-installations' },
   pushNativeUnlink: { method: 'DELETE', path: '/api/push/native-installations' },
   productUpdate: { method: 'GET', path: '/api/product-update' },
+  retrospectivePublic: { method: 'GET', path: (year: number) => `/api/retrospective/${encodeURIComponent(String(year))}` },
 } as const satisfies { [K in ApiRouteKey]: { method: ApiMethod; path: string | ((...args: never[]) => string) } };

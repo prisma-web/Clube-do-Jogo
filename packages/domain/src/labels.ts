@@ -1,5 +1,9 @@
+import type { ClubBadge, ClubBadgeKind } from './badges';
+import { formatMonth } from './dates';
 import type { GotyCategorySection, GotyEventStatus } from './goty';
 import type { LibraryQuickFilter, LibrarySortMode } from './library';
+import type { MonthStoryMilestoneKind } from './month-closing';
+import type { RetrospectiveHighlightKind, RetrospectiveScope } from './retrospective';
 import type { AppRole, DiscoverSource, ProgressStatus, RatingCriterion, VoteChoice, VoteReason } from './types';
 
 export const voteChoiceLabels: Readonly<Record<VoteChoice, string>> = {
@@ -82,3 +86,96 @@ export const gotyEventStatusLabels: Readonly<Record<GotyEventStatus, { readonly 
   locked: { label: 'Encerrado', description: 'Bloqueia edição' },
   results_published: { label: 'Apurado', description: 'Resultados finais' },
 };
+
+export const retrospectiveScopeLabels: Readonly<Record<RetrospectiveScope, string>> = {
+  club: 'Clube',
+  personal: 'Pessoal',
+};
+
+export const retrospectiveHighlightLabels: Readonly<Record<RetrospectiveHighlightKind, string>> = {
+  top_rated: 'Maior nota média',
+  most_divisive: 'Notas mais divididas',
+  most_discussed: 'Mais comentado',
+  most_completed: 'Mais finalizado',
+  longest_wall: 'Mais abandonado no meio',
+  game_changed: 'Jogo trocado no meio',
+};
+
+export type RetrospectiveAffinityRole = 'closest' | 'furthest';
+
+export const retrospectiveAffinityRoleLabels: Readonly<Record<RetrospectiveAffinityRole, string>> = {
+  closest: 'Notas mais parecidas',
+  furthest: 'Notas mais diferentes',
+};
+
+export const RETROSPECTIVE_AFFINITY_EXPLANATION = 'Mede o quanto as notas de vocês batem nos jogos que ambos avaliaram: 100% significa notas idênticas e cada 1 ponto de diferença média reduz 10%.';
+
+export const clubBadgeKindLabels: Readonly<Record<ClubBadgeKind, { readonly emoji: string; readonly name: string }>> = {
+  finish_streak: { emoji: '🔥', name: 'Meses seguidos' },
+  first_finisher: { emoji: '🏁', name: 'Terminou primeiro' },
+  comment_of_month: { emoji: '💬', name: 'Comentário do mês' },
+};
+
+export function clubBadgeTitle(badge: ClubBadge): string {
+  return badge.kind === 'finish_streak' ? `${badge.months} meses seguidos` : clubBadgeKindLabels[badge.kind].name;
+}
+
+export function clubBadgeDescription(badge: ClubBadge): string {
+  const month = (value: string) => formatMonth(value, { capitalize: false });
+  switch (badge.kind) {
+    case 'finish_streak':
+      return `Terminou o jogo do mês de ${month(badge.firstMonth)} a ${month(badge.month)}.`;
+    case 'first_finisher':
+      return `Primeira pessoa do clube a terminar ${badge.game.title} em ${month(badge.month)}.`;
+    case 'comment_of_month':
+      return `Comentário que recebeu reações de mais gente em ${month(badge.month)}: ${badge.reactors} pessoas.`;
+  }
+}
+
+export const clubBadgesEmptyLabel = 'Nenhum selo ainda. Termine o jogo do mês, de preferência antes de todo mundo.';
+
+export const gameDescriptionFallback = 'Sem descrição disponível.';
+
+export const spoilerLabels = {
+  toggle: 'Contém spoiler',
+  hintPlaceholder: 'Até onde? (opcional)',
+  reveal: 'toque para ver',
+  notification: 'Comentário com spoiler',
+} as const;
+
+function withHint(prefix: string, hint: string | null, suffix?: string) {
+  return [prefix, hint, suffix].filter(Boolean).join(' · ');
+}
+
+export function spoilerVeilLabel(hint: string | null): string {
+  return withHint('⚠️ Spoiler', hint, spoilerLabels.reveal);
+}
+
+export function spoilerTagLabel(hint: string | null): string {
+  return withHint('⚠️ spoiler', hint);
+}
+
+export function spoilerNotificationLabel(hint: string | null): string {
+  return withHint(spoilerLabels.notification, hint);
+}
+
+export const monthClosingMilestoneEmoji: Readonly<Record<MonthStoryMilestoneKind, string>> = {
+  first_finish: '🏁',
+  discussion_peak: '💬',
+  closed: '🔒',
+};
+
+export const monthClosingLabels = {
+  author: 'Clube do Jogo',
+  shelf: 'Estante do clube',
+  shelfEmpty: 'A estante enche a cada mês fechado.',
+  story: 'Como foi o mês',
+  clubRating: 'nota do clube',
+  finished: 'terminaram',
+  duration: 'duração estimada',
+  highlight: 'comentário do mês',
+  playingLegend: 'jogando ao mesmo tempo',
+  commentsLegend: 'comentários por dia',
+  openShelf: 'Ver na estante',
+  noRatings: 'sem notas',
+} as const;

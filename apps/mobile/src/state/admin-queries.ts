@@ -100,6 +100,7 @@ async function invalidateCycleQueries(context: ReturnType<typeof useAppInternal>
     'library',
     'discovery',
     'rewards',
+    'club-badges',
     'comments',
     'notes',
   ].map(prefix => context.queryClient.invalidateQueries({ queryKey: [prefix, epoch] })));
