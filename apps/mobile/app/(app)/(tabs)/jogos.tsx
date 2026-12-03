@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useNavigation, useRoute } from 'expo-router';
+import type { NavigationProp } from 'expo-router/react-navigation';
 import { AppHeader } from '@/components/AppHeader';
 import { Screen } from '@/components/Screen';
 import { SegmentedTabs } from '@/components/SwipeTabs';
@@ -16,9 +17,9 @@ type SearchParams = { em?: string; ordem?: string };
 
 function useSearchParams() {
   const params = useLocalSearchParams<SearchParams>();
-  const navigation = useNavigation();
+  const navigation = useNavigation<NavigationProp<{ jogos: SearchParams | undefined }, 'jogos'>>();
   const { key } = useRoute();
-  const setParams = useCallback((next: SearchParams) => navigation.setParams(next as never), [navigation]);
+  const setParams = useCallback((next: SearchParams) => navigation.setParams(next), [navigation]);
   const changed = Boolean(params.em || params.ordem);
   useEffect(() => navigation.addListener('state', event => {
     if (changed && leftTabSection(event.data.state, key)) setParams({ em: undefined, ordem: undefined });
@@ -32,7 +33,7 @@ export default function SearchScreen() {
   const { em, ordem, setParams } = useSearchParams();
   const kind = pickOption(SEARCH_KINDS, em);
   const [filters, setFilters] = useSectionTab(NO_FILTERS);
-  const [draft, setDraft] = useState('');
+  const [draft, setDraft] = useSectionTab('');
   const typed = draft.trim();
   const debounced = useDebouncedValue(typed, 350);
   const search = typed ? debounced : '';

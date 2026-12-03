@@ -1,5 +1,6 @@
 import { useEffect, useMemo, type ComponentProps, type ReactNode } from 'react';
 import { FlatList, Pressable, RefreshControl, ScrollView, Text, View, type ListRenderItem } from 'react-native';
+import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import type { UseInfiniteQueryResult } from '@tanstack/react-query';
 import type { ListSort } from '@clube-do-jogo/data';
 import type { CatalogDiscoverSource, CommunityList, CommunityPerson, Game, GameStatus } from '@clube-do-jogo/domain';
@@ -8,6 +9,7 @@ import type { GameItem } from '@/components/GameCard';
 import { GameCollection, GamePreview, GameViewToggle, useGameHandlers } from '@/components/GameCollection';
 import { EmptyState, ErrorState, LoadingState } from '@/components/StateViews';
 import { useGotyBadgeClearance } from '@/features/goty/GotyFloatingBadge';
+import { useKeyboardHeight } from '@/hooks/use-keyboard-height';
 import { useTabScrollToTop } from '@/hooks/use-tab-scroll-to-top';
 import { useShelves } from '@/state/diary-queries';
 import { useDiscoveryPages } from '@/state/library-queries';
@@ -24,6 +26,12 @@ const scrolling = { keyboardShouldPersistTaps: 'handled', keyboardDismissMode: '
 
 function useBottomSpace() {
   return Math.max(spacing.xxxl, useGotyBadgeClearance());
+}
+
+function KeyboardSpace() {
+  const { height } = useKeyboardHeight();
+  const style = useAnimatedStyle(() => ({ height: height.get() }));
+  return <Animated.View style={style} />;
 }
 
 function useResultsList<T>(search: string) {
@@ -104,7 +112,6 @@ export function GamesPanel({ search, order, onOrder, filters, onFilters, onKind 
   onOrder: (order: CatalogDiscoverSource) => void;
   onKind: OpenKind;
 }) {
-  const styles = useStyles();
   const paddingBottom = useBottomSpace();
   const listRef = useResultsList<GameItem>(search);
   const handlers = useGameHandlers();
@@ -143,7 +150,7 @@ export function GamesPanel({ search, order, onOrder, filters, onFilters, onKind 
               </NothingFound>
             )
       }
-      ListFooterComponent={items.length ? <View style={styles.pageEnd}><PageEnd query={query} label="Carregando mais jogos…" /></View> : null}
+      ListFooterComponent={<>{items.length ? <PageEnd query={query} label="Carregando mais jogos…" /> : null}<KeyboardSpace /></>}
     />
   );
 }
@@ -180,7 +187,7 @@ function RowsPanel<T extends { id: string }>({ search, query, renderItem, header
               : empty}
         </>
       }
-      ListFooterComponent={query.data?.length ? <PageEnd query={query} label={loading} /> : null}
+      ListFooterComponent={<>{query.data?.length ? <PageEnd query={query} label={loading} /> : null}<KeyboardSpace /></>}
     />
   );
 }
@@ -270,6 +277,7 @@ export function OverviewPanel({ search, onKind }: { search: string; onKind: Open
         </OverviewSection>
       ) : null}
       {query.data && !games.length && !lists?.items.length && !people?.items.length ? <NothingFound title="Nada encontrado" /> : null}
+      <KeyboardSpace />
     </ScrollView>
   );
 }
@@ -281,7 +289,6 @@ const useStyles = themedStyles(colors => ({
   filterScroll: { flex: 1 },
   filters: { alignItems: 'center', gap: spacing.sm, minHeight: 44, paddingRight: spacing.sm },
   others: { gap: spacing.sm, marginTop: spacing.lg },
-  pageEnd: { width: '100%' },
   section: { marginBottom: spacing.xl },
   sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44, marginBottom: spacing.xs },
   sectionTitle: { ...typography.h3, color: colors.foreground },
