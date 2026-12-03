@@ -11,7 +11,7 @@ import type { VitrineGame } from './VitrineBand';
 import { movePositions, orderFromPositions, reorderSlot } from './vitrine-geometry';
 
 export const ROW_HEIGHT = 60;
-const HOLD_MS = 350;
+const GRIP_SLOP = 3;
 const SETTLE = { damping: 28, stiffness: 300, overshootClamping: true } as const;
 
 export function SortableGames({ games, selectedId = null, dimmed, onReorder, renderAction, onDragging }: {
@@ -91,6 +91,7 @@ function SortableRow({ game, index, count, selected, positions, animate, dragId,
   const { reduceMotion } = useNativeTheme();
   const id = game.id;
 
+  const liftedColor = colors.selected;
   const style = useAnimatedStyle(() => {
     const lifted = dragId.value === id;
     const y = (positions.value[id] ?? index) * ROW_HEIGHT;
@@ -98,6 +99,7 @@ function SortableRow({ game, index, count, selected, positions, animate, dragId,
     return {
       zIndex: lifted ? 10 : 0,
       shadowOpacity: lifted ? 0.35 : 0,
+      backgroundColor: lifted ? liftedColor : 'transparent',
       transform: [
         { translateY: lifted ? dragY.value : settle },
         { scale: reduceMotion ? 1 : withTiming(lifted ? 1.03 : 1, { duration: 120 }) },
@@ -106,7 +108,7 @@ function SortableRow({ game, index, count, selected, positions, animate, dragId,
   });
 
   const grip = Gesture.Pan()
-    .activateAfterLongPress(HOLD_MS)
+    .activeOffsetY([-GRIP_SLOP, GRIP_SLOP])
     .onStart(() => {
       animate.set(true);
       startSlot.set(positions.value[id] ?? index);
@@ -138,7 +140,7 @@ function SortableRow({ game, index, count, selected, positions, animate, dragId,
           accessible
           accessibilityRole="adjustable"
           accessibilityLabel={`Mover ${game.title}`}
-          accessibilityHint="Segure e arraste para mudar a ordem."
+          accessibilityHint="Arraste para mudar a ordem."
           accessibilityActions={[{ name: 'increment', label: 'Mover para baixo' }, { name: 'decrement', label: 'Mover para cima' }]}
           onAccessibilityAction={onAccessibilityAction}
           style={styles.grip}
@@ -169,7 +171,6 @@ export const useGameRowStyles = themedStyles(colors => ({
     gap: spacing.sm,
     paddingRight: spacing.xs,
     borderRadius: radii.lg,
-    backgroundColor: colors.selected,
     shadowColor: '#000',
     shadowRadius: 10,
     shadowOffset: { width: 0, height: 6 },
