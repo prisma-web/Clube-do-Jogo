@@ -60,7 +60,7 @@ test('without release notes there is no dialog and no settings entry', async ({ 
     const answered = page.waitForEvent(answer === 'abort' ? 'requestfailed' : 'requestfinished', request => request.url().endsWith('/api/product-update'));
     await page.goto('/conta?novidades=atual');
     await answered;
-    await expect(page.getByRole('heading', { name: 'Preferências' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Ajustes' })).toBeVisible();
     await expect(page.getByRole('button', { name: /Novidades da/ })).toHaveCount(0);
     await expect(page.getByRole('dialog', { name: /^Novidades da/ })).toHaveCount(0);
   }
