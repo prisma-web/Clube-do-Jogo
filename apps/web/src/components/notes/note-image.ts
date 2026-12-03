@@ -1,3 +1,6 @@
+import { croppedImageArea } from "@clube-do-jogo/domain";
+import type { AvatarCrop } from "@/lib/types";
+
 export const ACCEPTED_NOTE_IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"];
 const MAX_SOURCE_IMAGE_BYTES = 25_000_000;
 export const MAX_IMAGE_DATA_URL_LENGTH = 1_400_000;
@@ -29,6 +32,24 @@ function readAsDataUrl(file: Blob) {
 export async function prepareNoteImage(file: File): Promise<string> {
   if (file.type === "image/gif") return readAsDataUrl(file);
   return encodeImage(file, MAX_IMAGE_DATA_URL_LENGTH, IMAGE_ENCODINGS);
+}
+
+export async function cropImageFile(file: File, crop: AvatarCrop, frame: { width: number; height: number }): Promise<File> {
+  const bitmap = await createImageBitmap(file);
+  try {
+    const area = croppedImageArea(crop, frame, bitmap);
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(area.width));
+    canvas.height = Math.max(1, Math.round(area.height));
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("Não foi possível ler a imagem.");
+    context.drawImage(bitmap, area.x, area.y, area.width, area.height, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, file.type, 0.95));
+    if (!blob) throw new Error("Não foi possível ler a imagem.");
+    return new File([blob], file.name, { type: blob.type });
+  } finally {
+    bitmap.close();
+  }
 }
 
 export async function encodeImage(

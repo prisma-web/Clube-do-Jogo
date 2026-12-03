@@ -203,7 +203,8 @@ mesmo padrão apareça, de preferência no componente compartilhado.
 1. **Ordem dos botões:** o negativo à esquerda, o positivo à direita ("Não vou · Talvez · Vou";
    "Cancelar · Salvar"). Vale para votos, confirmações, rodapés de sheet e escolhas em fila.
 2. **Números não são frase:** contagens ficam junto do que contam (no botão, na aba, numa coluna com número em
-   cima e rótulo embaixo). Nunca "3 vão · 0 talvez · 1 não", que quebra em telas pequenas. Zero não aparece.
+   cima e rótulo embaixo: `ui/counts.tsx` no site). Nunca "3 vão · 0 talvez · 1 não", que quebra em telas
+   pequenas. Zero não aparece.
 3. **Tudo aparece, esconde-se o que não se quer:** listas pessoais (favoritos, capa) começam completas e com um
    resultado automático bom. Nada fica vazio à espera de configuração. Um padrão automático pode ser restaurado.
 4. **Escolher é uma ação:** grades de opções (imagens, artes, temas, cores, ícones) não ficam abertas na tela de
@@ -212,7 +213,7 @@ mesmo padrão apareça, de preferência no componente compartilhado.
    app, com arrastar, zoom e a prévia do lugar onde vai aparecer. O enquadramento é guardado separado da
    imagem, para poder ser refeito.
 6. **Cada mensagem tem o seu contêiner:** mensagens, comentários, respostas e prévias deles têm balão ou cartão
-   próprio, com cor diferente do fundo onde estão. Um cartão em volta da conversa com a cor dos balões os apaga.
+   próprio (`ui/bubble.tsx` no site), com cor diferente do fundo onde estão. Um cartão em volta da conversa com a cor dos balões os apaga.
 7. **Só opções que valem:** listas de escolha trazem apenas o que se aplica ao item (os consoles em que o jogo
    existe), mais "Outro" quando a pessoa pode saber mais que o catálogo.
 8. **Modo de exibição mora nos filtros:** grade ou lista, ordem e densidade ficam em "Filtros e exibição", não
@@ -251,7 +252,7 @@ mesmo padrão apareça, de preferência no componente compartilhado.
 - As artes e as fotos têm cores próprias, como uma imagem: **texto sobre elas é branco sobre véu escuro em
   todos os temas** (gradiente preto embaixo, pílulas `bg-black/45`). Fora disso, nada de cor literal.
 - Tela Clubes: um cartão grande por clube (banner com papel, nome, membros e avatares; jogo do ciclo com
-  "faltam N dias" e "1 finalizou · 5 jogando"; engrenagem no canto para os ajustes), dados de
+  "faltam N dias" e quantos finalizaram e quantos estão jogando; engrenagem no canto para os ajustes), dados de
   `my_club_cards()` num pedido só. A tela continua existindo com um clube só: é onde ficam "Entrar com
   código" e "Criar clube" (o "+" da sidebar leva para lá) e é o destino depois de entrar.
 - Em outras superfícies a imagem é discreta: `ClubMark` (seletor de clubes, sidebar).

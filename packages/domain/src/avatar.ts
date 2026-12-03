@@ -47,6 +47,14 @@ function overflow(frame: number | FrameSize, image: AvatarImageSize | null | und
   return coverPanRoom(frameSize(frame), image, zoom);
 }
 
+export function croppedImageArea(crop: Partial<AvatarCrop> | null | undefined, frame: FrameSize, image: AvatarImageSize) {
+  const next = normalizeAvatarCrop(crop);
+  const scale = Math.max(frame.width / image.width, frame.height / image.height) * next.zoom;
+  const width = frame.width / scale;
+  const height = frame.height / scale;
+  return { x: ((image.width - width) * next.x) / 100, y: ((image.height - height) * next.y) / 100, width, height };
+}
+
 const round = (value: number) => Math.round(value * 1e6) / 1e6 + 0;
 
 export function avatarPreviewOffset(frame: number, image: AvatarImageSize | null | undefined, crop: Partial<AvatarCrop> | null | undefined): Offset {

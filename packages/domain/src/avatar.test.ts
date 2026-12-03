@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   avatarCropAfterPan,
-  avatarCropAfterZoom,
+  avatarCropAfterZoom, croppedImageArea,
   avatarImageStyle,
   avatarNativeTransform,
   avatarPreviewOffset,
@@ -181,4 +181,10 @@ test('a crop dragged in a wide frame follows the finger on each axis', () => {
   const start = { x: 50, y: 50, zoom: 1 };
   assert.deepEqual(avatarCropAfterPan(start, { x: 0, y: 100 }, frame, image), { x: 50, y: 0, zoom: 1 });
   assert.deepEqual(avatarCropAfterPan(start, { x: 40, y: 0 }, frame, image), start);
+});
+
+test('a área cortada da imagem é a mesma que o editor mostra na moldura', () => {
+  const frame = { width: 300, height: 400 };
+  assert.deepEqual(croppedImageArea({ x: 50, y: 50, zoom: 1 }, frame, { width: 1000, height: 400 }), { x: 350, y: 0, width: 300, height: 400 });
+  assert.deepEqual(croppedImageArea({ x: 100, y: 0, zoom: 2 }, frame, { width: 300, height: 400 }), { x: 150, y: 0, width: 150, height: 200 });
 });

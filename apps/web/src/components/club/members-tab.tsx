@@ -11,7 +11,7 @@ import type { AvatarCrop } from "@/lib/types";
 import { PersonAvatar, PersonLink, profilePath } from "@/components/person-link";
 import { Avatar } from "@/components/ui/avatar";
 import { Stars } from "@/components/diary/stars";
-import { progressMeta, progressSummary, useClassProgress, type ClassProgressRow } from "@/components/progress-list";
+import { progressMeta, ProgressSummary, useClassProgress, type ClassProgressRow } from "@/components/progress-list";
 import { Button, ButtonLink, IconButton } from "@/components/ui/button";
 import { Confirm } from "@/components/ui/confirm";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -221,11 +221,7 @@ export function MembersTab({ gameId }: { gameId?: string }) {
           <h2 className="tabular text-headline text-label">
             {query.data ? `${members.length} ${members.length === 1 ? "membro" : "membros"}` : "Membros"}
           </h2>
-          {gameId && (
-            <p className="tabular min-h-[1lh] truncate text-footnote text-label-2">
-              {progress.data && (progressSummary(progress.data) || "Ninguém começou ainda")}
-            </p>
-          )}
+          {gameId && <ProgressSummary rows={progress.data} className="mt-1" />}
         </div>
         <ButtonLink href={`/c/${club.slug}/convites`} size="sm" className="h-9 px-4">
           <UserPlus aria-hidden />

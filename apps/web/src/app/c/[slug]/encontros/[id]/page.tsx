@@ -36,6 +36,7 @@ import {
 import { useMeeting } from "@/components/meetings/use-meetings";
 import { PersonAvatarStack } from "@/components/person-avatar-stack";
 import { PersonAvatar, PersonLink } from "@/components/person-link";
+import { Bubble } from "@/components/ui/bubble";
 import { Button, ButtonLink, IconButton } from "@/components/ui/button";
 import { Confirm } from "@/components/ui/confirm";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -347,18 +348,17 @@ function MeetingContent({ detail, query }: { detail: ClubMeetingDetail; query: R
               </div>
               <RsvpButtons value={detail.my_rsvp?.status ?? null} counts={detail.counts} onChange={(status) => void choose(status)} />
               <div className="flex min-h-11 items-center gap-2">
-                <p className="min-w-0 flex-1 text-subhead text-label-2 [overflow-wrap:anywhere]">
-                  {!detail.my_rsvp
-                    ? "Responda para o clube se organizar."
-                    : detail.my_rsvp.reason
-                      ? `“${detail.my_rsvp.reason}”`
-                      : "Sem justificativa."}
-                </p>
+                <div className="min-w-0 flex-1 text-subhead text-label-2 [overflow-wrap:anywhere]">
+                  {!detail.my_rsvp ? (
+                    "Responda para o clube se organizar."
+                  ) : detail.my_rsvp.reason ? (
+                    <Bubble className="w-fit max-w-full text-label">{detail.my_rsvp.reason}</Bubble>
+                  ) : (
+                    "Sem justificativa."
+                  )}
+                </div>
                 {detail.my_rsvp && (
                   <>
-                    <Button variant="plain" size="sm" onClick={() => setReasonFor(detail.my_rsvp!.status)}>
-                      {detail.my_rsvp.reason ? "Editar" : "Justificar"}
-                    </Button>
                     <Button
                       variant="plain"
                       size="sm"
@@ -368,6 +368,9 @@ function MeetingContent({ detail, query }: { detail: ClubMeetingDetail; query: R
                       }}
                     >
                       Limpar
+                    </Button>
+                    <Button variant="plain" size="sm" onClick={() => setReasonFor(detail.my_rsvp!.status)}>
+                      {detail.my_rsvp.reason ? "Editar" : "Justificar"}
                     </Button>
                   </>
                 )}
@@ -686,7 +689,9 @@ function Attendance({ detail, myId }: { detail: ClubMeetingDetail; myId: string 
               <PersonLink person={member} />
               {member.id === myId && <span className="text-label-2"> (você)</span>}
             </p>
-            {rsvp?.reason && <p className="text-subhead text-label-2 [overflow-wrap:anywhere]">“{rsvp.reason}”</p>}
+            {rsvp?.reason && (
+              <Bubble className="mt-1 w-fit max-w-full text-subhead text-label [overflow-wrap:anywhere]">{rsvp.reason}</Bubble>
+            )}
           </div>
           {rsvp ? (
             <RsvpPill status={rsvp.status} />

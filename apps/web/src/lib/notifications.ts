@@ -61,15 +61,18 @@ export function notificationTitle(notification: UserNotification) {
   return isNotificationKind(notification.kind) ? notificationText(notification) : "Novidade no clube";
 }
 
+export function notificationMessage({ payload, kind }: UserNotification) {
+  if (kind.startsWith("message_") && payload.preview) return String(payload.preview);
+  if (kind === "meeting_cancelled" && payload.reason) return String(payload.reason);
+  return null;
+}
+
 export function notificationDetail(notification: UserNotification) {
   const { payload, kind } = notification;
   const parts: string[] = [];
   if (kind.startsWith("message_")) {
-    if (payload.preview) parts.push(`“${payload.preview}”`);
-    else if (payload.title) parts.push(String(payload.title));
-  } else if (kind === "meeting_cancelled") {
-    if (payload.reason) parts.push(String(payload.reason));
-  } else if (kind.startsWith("meeting_")) {
+    if (!payload.preview && payload.title) parts.push(String(payload.title));
+  } else if (kind.startsWith("meeting_") && kind !== "meeting_cancelled") {
     if (payload.starts_at) parts.push(formatEventDate(payload.starts_at));
     if (payload.location_name) parts.push(String(payload.location_name));
   }

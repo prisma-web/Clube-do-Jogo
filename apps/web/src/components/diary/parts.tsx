@@ -4,6 +4,7 @@ import { useState } from "react";
 import { EyeOff, Globe, Lock, MessageSquareText, RotateCcw, UsersRound } from "lucide-react";
 import { DIARY_VISIBILITY_LABELS, GAME_STATUS_LABELS, type DiaryVisibility, type GameLog } from "@clube-do-jogo/domain";
 import Link from "@/components/app-link";
+import { Bubble } from "@/components/ui/bubble";
 import { Poster } from "@/components/ui/poster";
 import { Segmented } from "@/components/ui/segmented";
 import { dayParts, formatDay, type DiaryEntry } from "@/lib/diary";
@@ -59,7 +60,7 @@ export function ReviewText({ text, masked, clamp, className }: { text: string; m
   const [revealed, setRevealed] = useState(false);
   if (masked && !revealed)
     return (
-      <div className={cn("flex min-h-11 items-center justify-between gap-3 rounded-control bg-fill-4 pl-3 pr-1", className)}>
+      <div className={cn("flex min-h-11 items-center justify-between gap-3 rounded-[max(0px,calc(var(--r-card)-0.25rem))] bg-fill-3 pl-3 pr-1", className)}>
         <span className="inline-flex min-w-0 items-center gap-2 text-subhead text-label-2">
           <EyeOff aria-hidden className="size-4 shrink-0" />
           <span className="truncate">Contém spoilers</span>
@@ -74,9 +75,11 @@ export function ReviewText({ text, masked, clamp, className }: { text: string; m
       </div>
     );
   return (
-    <p className={cn("whitespace-pre-line text-callout text-label [overflow-wrap:anywhere]", clamp && "line-clamp-4", className)}>
-      {text}
-    </p>
+    <Bubble className={className}>
+      <span className={cn("block whitespace-pre-line text-callout text-label [overflow-wrap:anywhere]", clamp && "line-clamp-4")}>
+        {text}
+      </span>
+    </Bubble>
   );
 }
 
