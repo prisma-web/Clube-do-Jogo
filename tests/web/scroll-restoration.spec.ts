@@ -15,7 +15,7 @@ test.beforeEach(async ({ page }) => {
 const scrollY = (page: import('@playwright/test').Page) => page.evaluate(() => Math.round(window.scrollY));
 
 for (const back of ['browser', 'app'] as const) {
-  test(`Explorar keeps its scroll position on Back (${back})`, async ({ page }) => {
+  test(`Buscar keeps its scroll position on Back (${back})`, async ({ page }) => {
     await page.goto('/jogos');
     const cards = page.locator('main a[href^="/jogos/"]');
     await expect(cards.first()).toBeVisible({ timeout: 30_000 });

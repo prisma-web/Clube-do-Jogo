@@ -122,14 +122,14 @@ for (const [name, device] of Object.entries(devices)) {
     test.use(device);
 
     for (const from of [30, 60, 130, 420, 1200]) {
-      test(`Explorar scrolled ${from} px opens a game at the top`, async ({ page }) => {
+      test(`Buscar scrolled ${from} px opens a game at the top`, async ({ page }) => {
         await open(page, '/jogos', 'main a[href^="/jogos/"]', from > 900 ? 0 : 2400);
         await pushKeepsTop(page, Math.min(from, 900), 'main a[href^="/jogos/"]');
       });
     }
 
     for (const how of ['browser', 'app'] as const) {
-      test(`Explorar, game and Back (${how})`, async ({ page }) => {
+      test(`Buscar, game and Back (${how})`, async ({ page }) => {
         await open(page, '/jogos', 'main a[href^="/jogos/"]', 0);
         const { before } = await pushKeepsTop(page, 500, 'main a[href^="/jogos/"]');
         await backReturns(page, '/jogos', 'main a[href="/jogos/gris"]', before, how);
@@ -178,43 +178,43 @@ for (const [name, device] of Object.entries(devices)) {
 
     test('main sections keep their own position', async ({ page }) => {
       await open(page, '/jogos', 'main a[href^="/jogos/"]');
-      const explorar = await scrollTo(page, 700);
+      const buscar = await scrollTo(page, 700);
       await record(page);
-      await tabLink(page, 'Perfil').click();
-      await page.waitForURL('**/perfil');
+      await tabLink(page, 'Biblioteca').click();
+      await page.waitForURL('**/biblioteca');
       await page.waitForTimeout(700);
-      expect(Math.max(...(await framesOn(page, '/perfil'))), 'a section opened for the first time starts at the top').toBe(0);
-      const perfil = await scrollTo(page, 260);
+      expect(Math.max(...(await framesOn(page, '/biblioteca'))), 'a section opened for the first time starts at the top').toBe(0);
+      const biblioteca = await scrollTo(page, 260);
 
       await record(page, 'main a[href="/jogos/gris"]');
-      await tabLink(page, 'Explorar').click();
+      await tabLink(page, 'Buscar').click();
       await page.waitForURL('**/jogos');
       await page.waitForTimeout(700);
       const back = await framesOn(page, '/jogos');
-      expect(back.filter((y) => Math.abs(y - explorar) > BACK_TOLERANCE)).toEqual([]);
+      expect(back.filter((y) => Math.abs(y - buscar) > BACK_TOLERANCE)).toEqual([]);
 
-      await tabLink(page, 'Perfil').click();
-      await page.waitForURL('**/perfil');
-      await expect.poll(() => scrollY(page)).toBe(perfil);
+      await tabLink(page, 'Biblioteca').click();
+      await page.waitForURL('**/biblioteca');
+      await expect.poll(() => scrollY(page)).toBe(biblioteca);
     });
 
     test('a section entered again starts on its first tab; Back returns to the tab that was left', async ({ page }) => {
-      await open(page, '/diario', '[role="tab"]');
+      await open(page, CLUB, '[role="tab"]');
       const tab = page.locator('main [role="tab"]');
-      await tab.filter({ hasText: 'Jogos' }).click();
-      await expect(page).toHaveURL(/aba=jogos/);
+      await tab.filter({ hasText: 'Membros' }).click();
+      await expect(page).toHaveURL(/aba=membros/);
       const before = await scrollTo(page, 600);
-      await tabLink(page, 'Explorar').click();
+      await tabLink(page, 'Buscar').click();
       await page.waitForURL('**/jogos');
-      await tabLink(page, 'Diário').click();
-      await page.waitForURL('**/diario');
-      await expect(page.locator('main [role="tab"][aria-selected="true"]')).toHaveText('Diário');
+      await page.getByRole('navigation', { name: 'Navegação principal' }).locator(`a[href="${CLUB}"]`).locator('visible=true').click();
+      await page.waitForURL(`**${CLUB}`);
+      await expect(page.locator('main [role="tab"][aria-selected="true"]')).toHaveText('Agora');
       expect(await scrollY(page)).toBe(0);
       await page.goBack();
       await page.waitForURL('**/jogos');
       await page.goBack();
-      await page.waitForURL(/diario\?aba=jogos/);
-      await expect(page.locator('main [role="tab"][aria-selected="true"]')).toHaveText('Jogos');
+      await page.waitForURL(/clube-do-jogo\?aba=membros/);
+      await expect(page.locator('main [role="tab"][aria-selected="true"]')).toHaveText('Membros');
       await expect.poll(() => scrollY(page)).toBe(before);
     });
 
@@ -222,7 +222,7 @@ for (const [name, device] of Object.entries(devices)) {
       await open(page, '/jogos', 'main a[href^="/jogos/"]');
       await scrollTo(page, 900);
       await record(page);
-      await tabLink(page, 'Explorar').click();
+      await tabLink(page, 'Buscar').click();
       await expect.poll(() => scrollY(page)).toBe(0);
       const steps = new Set(await framesOn(page, '/jogos'));
       expect(steps.size).toBeGreaterThan(3);
@@ -231,7 +231,7 @@ for (const [name, device] of Object.entries(devices)) {
     test('the active section, from a page inside it, returns to where the section was', async ({ page }) => {
       await open(page, '/jogos', 'main a[href^="/jogos/"]');
       const { before } = await pushKeepsTop(page, 500, 'main a[href^="/jogos/"]');
-      await tabLink(page, 'Explorar').click();
+      await tabLink(page, 'Buscar').click();
       await page.waitForURL('**/jogos');
       await expect.poll(() => scrollY(page)).toBe(before);
     });

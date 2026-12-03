@@ -53,7 +53,7 @@ test('entering, reloading and leaving a club keeps the theme of the person', asy
   const themes = () => page.evaluate(() => [
     ...new Set([...(window as unknown as { seenThemes: string[] }).seenThemes, document.documentElement.dataset.theme]),
   ]);
-  await page.goto('/diario');
+  await page.goto('/biblioteca/diario');
   await expect(page.getByRole('heading', { name: 'Diário', level: 1 })).toBeVisible();
   await page.getByRole('link', { name: /Clube do Jogo/ }).last().click();
   await expect(page).toHaveURL(/\/c\/clube-do-jogo/);
@@ -62,7 +62,7 @@ test('entering, reloading and leaving a club keeps the theme of the person', asy
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Hades' })).toBeVisible();
   expect(await themes()).toEqual(['deluxe']);
-  await page.getByRole('link', { name: 'Diário' }).first().click();
-  await expect(page).toHaveURL(/\/diario/);
+  await page.getByRole('link', { name: 'Biblioteca' }).first().click();
+  await expect(page).toHaveURL(/\/biblioteca$/);
   expect(await themes()).toEqual(['deluxe']);
 });
