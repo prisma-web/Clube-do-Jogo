@@ -57,6 +57,8 @@ export default function Security() {
     { id: string; friendly_name?: string; status: string }[]
   >([]);
   const [revision, setRevision] = useState(0);
+  const [factorsLoaded, setFactorsLoaded] = useState(false);
+  const [sessionsLoaded, setSessionsLoaded] = useState(false);
   const [sessions, setSessions] = useState<
     {
       id: string;
@@ -83,7 +85,9 @@ export default function Security() {
   useEffect(() => {
     let active = true;
     void db.rpc("list_own_sessions").then(({ data, error }) => {
-      if (active && !error) setSessions((data || []) as unknown as typeof sessions);
+      if (!active) return;
+      if (!error) setSessions((data || []) as unknown as typeof sessions);
+      setSessionsLoaded(true);
     });
     return () => {
       active = false;
@@ -98,10 +102,14 @@ export default function Security() {
           if (error)
             setMessage("Não foi possível consultar os autenticadores.");
           else setFactors(data.all.filter((f) => f.factor_type === "totp"));
+          setFactorsLoaded(true);
         }
       })
       .catch(() => {
-        if (active) setMessage("Não foi possível consultar os autenticadores.");
+        if (active) {
+          setMessage("Não foi possível consultar os autenticadores.");
+          setFactorsLoaded(true);
+        }
       });
     return () => {
       active = false;
@@ -306,13 +314,14 @@ export default function Security() {
           />
         ))}
         <ListRow
+          className={factorsLoaded ? undefined : "invisible"}
           leading={<ShieldPlus className="size-5 text-accent-text" />}
           title={
             <span className={busy || totp ? "text-label-3" : "text-accent-text"}>
               {hasVerifiedFactor ? "Adicionar outro autenticador" : "Configurar autenticador"}
             </span>
           }
-          onClick={busy || totp ? undefined : () => void startTotp()}
+          onClick={busy || totp || !factorsLoaded ? undefined : () => void startTotp()}
         />
       </ListSection>
 
@@ -394,6 +403,9 @@ export default function Security() {
       )}
 
       <ListSection title="Sessões da conta">
+        {!sessionsLoaded && (
+          <ListRow className="invisible" leading={<MonitorSmartphone className="size-5" />} title="Sessão" subtitle="Iniciada" />
+        )}
         {shownSessions.map((session) => (
           <ListRow
             key={session.id}

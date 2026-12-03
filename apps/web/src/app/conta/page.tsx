@@ -86,6 +86,7 @@ export default function AccountSettings() {
 
   const preferences = saved || DEFAULT_PREFERENCES;
   const locked = !saved || isDemo;
+  const hidden = !saved && !isDemo && !loadFailed ? "invisible" : undefined;
 
   async function update(change: Partial<Preferences>, message?: string) {
     if (!user || !saved) return;
@@ -136,12 +137,14 @@ export default function AccountSettings() {
             title="Usar o tema do clube"
             subtitle="Vale dentro de cada clube"
             trailing={
-              <Switch
-                label="Usar o tema escolhido pelo clube"
-                checked={preferences.use_club_theme}
-                disabled={locked}
-                onCheckedChange={(use_club_theme) => void update({ use_club_theme })}
-              />
+              <span className={hidden}>
+                <Switch
+                  label="Usar o tema escolhido pelo clube"
+                  checked={preferences.use_club_theme}
+                  disabled={locked}
+                  onCheckedChange={(use_club_theme) => void update({ use_club_theme })}
+                />
+              </span>
             }
           />
         </ul>
@@ -152,12 +155,14 @@ export default function AccountSettings() {
         <ListRow
           title="Avisos dos meus clubes"
           trailing={
-            <Switch
-              label="Receber notificações dos meus clubes"
-              checked={preferences.push_enabled}
-              disabled={locked}
-              onCheckedChange={(push_enabled) => void update({ push_enabled })}
-            />
+            <span className={hidden}>
+              <Switch
+                label="Receber notificações dos meus clubes"
+                checked={preferences.push_enabled}
+                disabled={locked}
+                onCheckedChange={(push_enabled) => void update({ push_enabled })}
+              />
+            </span>
           }
         />
       </ListSection>
@@ -198,13 +203,15 @@ export default function AccountSettings() {
           title="Biblioteca"
           subtitle="Quem pode ver seus jogos"
           trailing={
-            <RowSelect
-              label="Visibilidade da biblioteca"
-              disabled={locked}
-              value={preferences.library_visibility}
-              options={LIBRARY_VISIBILITY}
-              onValueChange={(library_visibility) => void update({ library_visibility }, "Visibilidade atualizada")}
-            />
+            <span className={hidden}>
+              <RowSelect
+                label="Visibilidade da biblioteca"
+                disabled={locked}
+                value={preferences.library_visibility}
+                options={LIBRARY_VISIBILITY}
+                onValueChange={(library_visibility) => void update({ library_visibility }, "Visibilidade atualizada")}
+              />
+            </span>
           }
         />
       </ListSection>

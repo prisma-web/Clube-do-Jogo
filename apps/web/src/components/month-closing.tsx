@@ -22,7 +22,7 @@ import { useApp } from '@/components/app-provider';
 import { useClub } from '@/components/club-provider';
 import { Avatar } from '@/components/ui/avatar';
 import { ButtonLink } from '@/components/ui/button';
-import { Skeleton } from '@/components/ui/skeleton';
+import { DelayedSkeleton, Skeleton } from '@/components/ui/skeleton';
 import { useStaleQuery } from '@/hooks/use-stale-query';
 import { useRatingScale } from '@/hooks/use-rating-scale';
 import { cn } from '@/lib/utils';
@@ -48,9 +48,11 @@ function Cover({ closing, className }: { closing: Pick<MonthClosing, 'game'>; cl
 }
 
 export function MonthClosingPost({ month }: { month: string }) {
-  const { data: closing } = useMonthClosing(month);
+  const query = useMonthClosing(month);
+  const closing = query.data;
   const [scale] = useRatingScale();
   const href = useShelfHref(month);
+  if (query.isInitialLoading) return <DelayedSkeleton loading fallback={<Skeleton className="h-56 w-full rounded-3xl" />} />;
   if (!closing) return null;
   return (
     <section aria-label={`Fechamento de ${closing.label}`} className="month-closing-post">

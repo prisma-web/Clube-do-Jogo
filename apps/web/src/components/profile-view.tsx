@@ -190,6 +190,7 @@ function ProfileScreen({ profileId, own, audience }: { profileId: string; own: b
   const person = data.profile;
   const displayName = person.name?.trim() || "Membro do clube";
   const closed = libraryAccess === false;
+  const pending = libraryAccess === undefined;
   const lists = {
     backlog: { games: data.backlog, empty: "Nenhum jogo na biblioteca", icon: <Library /> },
     completed: { games: data.completed, empty: "Nenhum jogo finalizado", icon: <Trophy /> },
@@ -271,6 +272,8 @@ function ProfileScreen({ profileId, own, audience }: { profileId: string; own: b
             </>
           ) : closed ? (
             privateShelf
+          ) : pending ? (
+            <div aria-hidden className="min-h-40" />
           ) : (
             <EmptyState compact icon={<Gamepad2 />} title="Nenhum console adicionado" />
           )
@@ -285,6 +288,8 @@ function ProfileScreen({ profileId, own, audience }: { profileId: string; own: b
           </>
         ) : closed ? (
           privateShelf
+        ) : pending ? (
+          <div aria-hidden className="min-h-40" />
         ) : (
           <EmptyState compact icon={lists[activeTab].icon} title={lists[activeTab].empty} />
         )}

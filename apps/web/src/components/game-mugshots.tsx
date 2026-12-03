@@ -92,8 +92,10 @@ export function GameMugshots({
 
   return (
     <section>
-      <SectionHeader title="Personagens" />
-      {canChoose && <p className="text-footnote text-label-2">Toque no ícone de um retrato para usá-lo como avatar.</p>}
+      <div className={query.status === "loading" ? "invisible" : undefined}>
+        <SectionHeader title="Personagens" />
+        {canChoose && <p className="text-footnote text-label-2">Toque no ícone de um retrato para usá-lo como avatar.</p>}
+      </div>
       <DelayedSkeleton
         loading={query.status === "loading"}
         fallback={

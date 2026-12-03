@@ -37,7 +37,7 @@ export default function ClubSettings() {
   const [saved, setSaved] = useState<Settings | null>(isDemo ? DEFAULTS : null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [owned, setOwned] = useState<string[]>(["original"]);
+  const [owned, setOwned] = useState<string[] | null>(isDemo ? ["original"] : null);
   const [activeTheme, setActiveTheme] = useState("original");
   const dirty = useRef(false);
   const clubId = club?.id;
@@ -90,6 +90,8 @@ export default function ClubSettings() {
   if (!club) return null;
   const admin = club.role !== "member";
   const ready = saved !== null;
+  const shown = (ready && owned !== null) || loadFailed;
+  const ownedThemes = owned ?? [];
   const locked = !admin || !ready;
   const valid = form.days >= 7 && form.days <= 90 && form.votes >= 1 && form.votes <= 10;
   const changed = ready && valid && JSON.stringify(form) !== JSON.stringify(saved);
@@ -170,6 +172,7 @@ export default function ClubSettings() {
 
       {admin && <ClubPictureSettings club={club} />}
 
+      <div className={shown ? "space-y-6" : "invisible space-y-6"}>
       <ListSection
         title="Votação"
         footer="O limite efetivo respeita o teto do plano: 3 jogos no gratuito e 10 no premium."
@@ -253,7 +256,7 @@ export default function ClubSettings() {
       {admin && (
         <ListSection title="Tema do clube" footer="Cada membro pode preferir o próprio tema nos ajustes da conta.">
           {themes
-            .filter((theme) => owned.includes(theme.id))
+            .filter((theme) => ownedThemes.includes(theme.id))
             .map((theme) => (
               <ListRow
                 key={theme.id}
@@ -278,6 +281,7 @@ export default function ClubSettings() {
             ))}
         </ListSection>
       )}
+      </div>
 
       <ListSection>
         <ListRow leading={<UsersRound className="size-5" />} title="Membros" href={`/c/${club.slug}/membros`} />
