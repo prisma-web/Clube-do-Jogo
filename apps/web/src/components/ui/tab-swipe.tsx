@@ -12,7 +12,7 @@ import {
   shouldCommit,
 } from "./tab-swipe-gesture";
 
-export const NO_TAB_SWIPE = "data-no-tab-swipe";
+const NO_TAB_SWIPE = "data-no-tab-swipe";
 
 export interface TabSwipeOptions<T extends string> {
   tabs: ReadonlyArray<T>;

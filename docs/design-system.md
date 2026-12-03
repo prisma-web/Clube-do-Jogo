@@ -139,7 +139,8 @@ Degradê só quando faz um trabalho, como a Apple usa:
 |---|---|
 | `Button`, `ButtonLink`, `buttonClass()` | `variant`: filled · tinted · gray · plain · destructive · glass; `size`: sm · md (44 pt) · lg; `block`, `loading`. |
 | `IconButton` | só ícone, `label` obrigatório; `size` sm/md (alvo sempre ≥ 44 pt). |
-| `Segmented` | `value`, `onChange`, `options`, `label`; pílula deslizante; setas do teclado. |
+| `Segmented` | controle que define um **valor** (ordem, filtro, tema, campo): `value`, `onChange`, `options`, `label`; `radiogroup`, pílula deslizante, setas escolhem. Não desliza. |
+| `TabBar` + `TabPanel` (`ui/segmented.tsx`, `ui/tab-swipe.tsx`) | controle que troca **vistas**: a mesma cara do `Segmented`, `tablist`/`tab` com `aria-controls`, setas/Home/End movem o foco e Enter/Espaço trocam. O conteúdo vai num `TabPanel` com o mesmo `id` e as mesmas `tabs`; deslizar o dedo para os lados troca de aba (ver Movimento). |
 | `SlidingIndicator` | indicador de barras (tab bar, sidebar, segmented): `find(root)`, `watch`. |
 | `ListSection`, `ListRow` | inset grouped. Linha: `leading`, `title`, `subtitle`, `trailing`, `href` ou `onClick`, `chevron`, `destructive`, `selected`. |
 | `Sheet` | `open`, `onOpenChange`, `title`, `description`, `trailing`; bottom sheet < 640 px, diálogo centralizado acima. |
@@ -157,7 +158,7 @@ Degradê só quando faz um trabalho, como a Apple usa:
 | `Select`, `RowSelect` (`ui/select.tsx`) | seletor próprio (nunca `<select>` nativo): `value`, `onValueChange`, `options` (`{ value, label, disabled? }`), `label`. `Select` tem a cara de campo (rótulo persistente, `hint`); `RowSelect` é o valor + setas à direita de um `ListRow`. A lista abre ancorada ao controle no celular e no desktop (pop-up button do iOS), ✓ na opção escolhida. Combobox "select-only" da APG: o foco fica no gatilho (`aria-activedescendant`); ↑ ↓ Home End PageUp PageDown, Enter/Espaço escolhem, digitar pula para a opção (sem acento: "nao" acha "Não alterar"), Esc/Voltar/toque fora fecham. |
 | `DatePicker`, `DateTimeField`, `Calendar` (`ui/date-picker.tsx`) | data própria em pt-BR (nunca `<input type="date">`/`datetime-local`, que abre o calendário do navegador em inglês). `DatePicker`: `value`/`onChange` em `YYYY-MM-DD`, `label`, `min`, `max`, `variant` row (pílula de `ListRow`) · field; mostra "24 de nov. de 2026" e abre um calendário ancorado (como o do Time Tracker): semana começa na segunda, hoje no acento, o dia escolhido preenchido, dias fora de `min`/`max` apagados, atalhos Hoje/Ontem (ou Hoje/Amanhã). Teclado: ← → dia, ↑ ↓ semana, Home/End, PageUp/PageDown mês (Shift: ano). `DateTimeField`: data + hora digitável ("1930", "19h" → 19:30), valor `YYYY-MM-DDTHH:mm`, `min` e `required` validados no campo de hora. |
 | `Popover`, `PopoverTrigger`, `PopoverAnchor`, `PopoverContent` (`ui/popover.tsx`) | popover de vidro ancorado, acima de sheets; fecha com Voltar/Esc/toque fora; nunca sai da tela (ver Celulares pequenos). Base do `Select` e do `DatePicker`. |
-| `Disclosure` (`ui/disclosure.tsx`) | acordeão: `summary`, `meta`, `open`/`onOpenChange` ou `defaultOpen`, classes do gatilho e do conteúdo. A seção cresce em altura com esmaecimento e o chevron gira (mola `disclosure`, ~300 ms, sem bounce), como o `DisclosureGroup` do SwiftUI; reduzido: instantâneo. Fechada, sai do DOM. Todo trecho que abre e fecha usa este (nada de `<details>` cru; a exceção é o Estúdio interno `/mvp`, só local, com CSS próprio, que mantém `<details>` e `<select>` nativos no formulário GET de filtros). |
+| `Disclosure` (`ui/disclosure.tsx`) | acordeão: `summary`, `meta`, `open`/`onOpenChange` ou `defaultOpen`, classes do gatilho e do conteúdo. A seção cresce em altura com esmaecimento e o chevron gira (`motionTokens.disclose`, ease-out expo de 300 ms), como o `DisclosureGroup` do SwiftUI; reduzido: instantâneo. Fechada, sai do DOM. Todo trecho que abre e fecha usa este (nada de `<details>` cru; a exceção é o Estúdio interno `/mvp`, só local, com CSS próprio, que mantém `<details>` e `<select>` nativos no formulário GET de filtros). |
 | `LikeButton`, `LikeHeart`, `useLikeBurst`, `heartColor` (`ui/like.tsx`) | todo ♥ que liga e desliga (curtir, favoritar). Ligar dá a recompensa: o coração encolhe, passa do tamanho e assenta, com um anel e seis faíscas que se espalham e somem (só transform/opacity, sem mexer no layout) e `navigator.vibrate(10)`. Desligar é discreto. Reduzido: só a cor. Um ♥ que chega já ligado (dados carregando, desfazer) não comemora. |
 | `RowNumber`, `Stepper`, `TextArea` | formulário: `RowNumber` é o número à direita de um `ListRow`; `Stepper` − / + com `min`, `max`; `TextArea` com `label`, `hint`, `error`. |
 | `Notice` | aviso em linha: `tone`, `title` e `action` opcionais; o ícone leva a cor, o texto fica em rótulo (AA). Erros de formulário ficam aqui, não em toast. |
@@ -190,7 +191,10 @@ capa nítida é o botão "Ampliar capa" (abre só ela); a Galeria mostra só cap
 
 - `useQuietOptimistic()` (`ui/optimistic.ts`): `optimistic(apply, rollback, request)` aplica na hora, desfaz só
   aquela mudança se o servidor recusar e avisa por toast. Para ações rápidas e reversíveis; formulários esperam.
-- `useTabParam(key, values, fallback)`: a aba de um `Segmented` mora na URL (`?list=…`), sem empilhar histórico.
+- **Foco por dentro:** todo anel de foco ou seleção fica dentro da borda do elemento (`outline-offset`
+  negativo, sombra `inset`, `ring-inset`), para nenhum contêiner com `overflow` cortá-lo.
+  `tests/lint/focus-rings.test.mjs` (`npm run test:lint`) falha num anel por fora.
+- `useTabParam(key, values, fallback)`: a aba de um `TabBar` mora na URL (`?list=…`), sem empilhar histórico.
 - Tons de estado (`styles/components.css`): `tone-positive | negative | warning | info | accent | neutral` escolhem a
   cor; `tone-text` dá o texto AA sobre cartão em qualquer tema e `tone-soft` o fundo suave. Sempre com texto.
 
@@ -436,12 +440,15 @@ Molas Apple em CSS (`--spring-*`) e JS (`motionTokens` em `lib/motion.ts`), mesm
 | Cenário | Comportamento |
 |---|---|
 | Troca de aba/seção | conteúdo troca na hora; só o indicador desliza (borda da frente lidera, a de trás segue). |
+| Deslizar entre abas | todo `TabBar` aceita o gesto (só toque): o painel segue o dedo a meia velocidade, resiste na primeira e na última aba, troca passados 30% da largura ou com um flick; a aba nova entra pelo lado do gesto com fade curto (`smooth`). Começo vertical é da rolagem. Ficam de fora: `data-no-tab-swipe`, áreas que rolam para o lado, `touch-action: none` (alças, sliders), campos de texto, 20 px das bordas, menus e folhas por cima. Reduce Motion: dissolve. |
+| Ícone da tab bar | a aba escolhida dá um pulinho (1 → 0,86 → 1, 240 ms) no `span` em volta do ícone, nunca no SVG; só na troca, nunca no primeiro paint; nada com Reduce Motion. |
+| Menus, popovers, listas | abrem com `--ease-out-expo` (160 ms no mouse, 240 ms no toque, a partir do gatilho) e fecham mais rápido com `--ease-out-soft`; mola parte do repouso e parece atrasada sob o dedo. |
 | Drill-down (lista → detalhe) | push lateral no celular (`.ui-push`, via `PageTransition`); instantâneo no desktop. |
 | Sheet | sobe com `smooth`; sai com `fast` (mais rápido). Desktop: fade + escala 0,94 → 1. |
 | Alerta | zoom de 1,1 com `snappy`; sai com fade. |
-| Toast | `bouncy` ao entrar, `fast` ao sair. |
-| Pressão | só no toque, e só controles compactos encolhem (`press:`); linhas e cartões largos só realçam; com mouse muda só o realce. |
-| Disclosure | altura + esmaecimento e chevron girando com `disclosure` (~300 ms, sem bounce). |
+| Toast | `smooth` ao entrar (sem bounce), `fast` ao sair. |
+| Pressão | só no toque, e só controles compactos encolhem (`press:`); linhas e cartões largos só realçam; com mouse muda só o realce. O realce de `:active` espera 100 ms (um toque para rolar não pisca), exceto em escolhas (`aria-pressed/checked/selected`, `data-on`), alças de arrastar, `.touch-none` e campos de digitação, que respondem na hora. |
+| Disclosure | altura + esmaecimento e chevron girando com `motionTokens.disclose` (ease-out expo, 300 ms); fecha com `discloseOut` (200 ms). |
 | ♥ ligado | recompensa: mola com bounce 0,5 (a única acima do teto de 0,3, porque é comemoração, não transição) + anel e faíscas em ~500 ms. |
 | Reduce Motion | sistema ou preferência do app (`html[data-reduce-motion]`): tudo vira dissolve. |
 | Reduce Transparency | vidro vira `--bg-raised` opaco. |
@@ -454,8 +461,12 @@ Molas Apple em CSS (`--spring-*`) e JS (`motionTokens` em `lib/motion.ts`), mesm
    guarda também em sessionStorage; `keepPrevious` mantém os dados da chave anterior enquanto a nova carrega.
 2. **Estado explícito:** `status` = `loading` · `empty` (com `isEmpty`, só após resposta) · `error` · `ready`.
    `QueryState` aplica o padrão; vazio nunca aparece carregando.
-3. **Skeleton com atraso:** todo `.ui-skeleton` fica invisível nos primeiros 300 ms (espaço reservado).
-   `DelayedSkeleton`/`useDelayedFlag` também garantem ≥ 400 ms visível.
+3. **Skeleton com atraso:** nenhum loader nos primeiros 400 ms de uma espera, e o que aparece fica ≥ 500 ms
+   (`LOADER_DELAY_MS`/`LOADER_MIN_MS` em `hooks/use-delayed-flag.ts`, padrões de `DelayedSkeleton` e
+   `useDelayedFlag`); todo `.ui-skeleton` solto fica invisível nos primeiros 400 ms (espaço reservado).
+   Nunca pintar um valor padrão, um vazio ou um "Nenhum…" antes de saber: segure o espaço do layout final.
+   Imagens já decodificadas aparecem no primeiro quadro; só as que chegam depois esmaecem
+   (`lib/image-arrival.ts`, usado por `GameCover` e `Avatar`).
 4. **Espaço reservado:** capas com `aspect-ratio`, listas com altura mínima, imagens com dimensões;
    `next/font` gera fallbacks com `size-adjust`; `scrollbar-gutter: stable`.
 5. **Verificação:** screenshots 390×844 e 1440×900 (Clube Neon, Fogueira Cósmica, um tema claro), vídeo
