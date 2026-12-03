@@ -144,10 +144,7 @@ export const CycleActions = personal(function CycleActions({
       <GameStatusMenu game={game} className={cn(half, "[&>span>svg]:hidden")} />
       <ButtonLink href={notesHref(game.id)} variant="gray" className={half}>
         <span className="truncate">Anotações</span>
-        <span className="inline-flex items-center gap-0.5 text-label-2">
-          {notes.data ? <span className="tabular font-medium">{notes.data}</span> : null}
-          <ChevronRight aria-hidden />
-        </span>
+        {notes.data ? <span className="tabular font-medium text-label-2">{notes.data}</span> : <ChevronRight aria-hidden className="text-label-2" />}
       </ButtonLink>
       <LogGameSheet open={logOpen} onOpenChange={setLogOpen} game={game} onSaved={() => onLogged?.()} />
     </div>
