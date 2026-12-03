@@ -6,7 +6,7 @@ import {
   gamePlatformIds,
   normalizePlatformName,
   LOCAL_PLATFORM_ID_BASE,
-} from "../apps/web/src/lib/catalog-taxonomy.ts";
+} from "../packages/domain/src/catalog-taxonomy.ts";
 
 test("all existing platform IDs remain stable", () => {
   const existing = {

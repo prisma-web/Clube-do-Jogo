@@ -1,3 +1,4 @@
+import { genreFilters } from '@clube-do-jogo/domain/catalog-taxonomy';
 import {
   demoClosedCycle,
   demoClosedCycles,
@@ -66,16 +67,6 @@ function cloneProgress(progress: GameProgress): GameProgress {
 function demoUserProfile(userId: string) {
   return demoProfiles.find(profile => profile.id === userId) || demoProfiles[0];
 }
-
-const demoGenreTerms: Record<number, string[]> = {
-  12: ['rpg', 'role-playing'],
-  31: ['aventura', 'adventure'],
-  32: ['indie'],
-  8: ['plataforma', 'platform'],
-  9: ['puzzle'],
-  15: ['estratégia', 'strategy'],
-  5: ['tiro', 'shooter'],
-};
 
 const demoPlatforms: UserPlatform[] = [
   { igdb_platform_id: 130, name: 'Nintendo Switch', abbreviation: 'Switch', logo_url: null },
@@ -255,7 +246,7 @@ export class DemoStore {
         .some(value => value.toLocaleLowerCase('pt-BR').includes(normalized)));
     }
     if (filters.genre) {
-      const terms = demoGenreTerms[filters.genre];
+      const terms = genreFilters[filters.genre];
       if (terms) {
         games = games.filter(game => (game.genres || [])
           .some(genre => terms.some(term => genre.toLocaleLowerCase('pt-BR').includes(term))));

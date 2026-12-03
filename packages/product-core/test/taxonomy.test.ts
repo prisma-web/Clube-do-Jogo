@@ -4,7 +4,7 @@ import {
   gamePlatformIds,
   platformId,
   genrePatterns,
-} from "../../../apps/web/src/lib/catalog-taxonomy.ts";
+} from "../../domain/src/catalog-taxonomy.ts";
 test("native platform names resolve saved aliases without confusing generations", () => {
   assert.equal(platformId("Microsoft Windows"), 6);
   assert.equal(platformId("Xbox Series X/S"), 169);

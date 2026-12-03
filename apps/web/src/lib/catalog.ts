@@ -5,7 +5,7 @@ import type { CatalogClient, CatalogGame } from "@clube/catalog-contracts";
 import { dayKey } from "@clube-do-jogo/domain/dates";
 import { periodEnd, releaseSql } from "@clube-do-jogo/domain/release-date";
 import { catalogRankSql, normalizeSearch } from "@clube-do-jogo/domain/search";
-import { genrePatterns, platformCatalog } from "./catalog-taxonomy";
+import { genrePatterns, platformCatalog } from "@clube-do-jogo/domain/catalog-taxonomy";
 import { createFileCatalog } from "./file-catalog";
 import { localCatalogDirectory } from "./local-catalog";
 import { catalogPoolConfig } from "./catalog-pool";

@@ -1,6 +1,6 @@
 "use client";
 import { discoverSourceLabels } from "@clube-do-jogo/domain";
-import { gamePlatformIds } from "@/lib/catalog-taxonomy";
+import { gamePlatformIds } from "@clube-do-jogo/domain/catalog-taxonomy";
 import { useClub } from "@/components/club-provider";
 import { CatalogPending } from "@/components/catalog-pending";
 
