@@ -301,6 +301,14 @@
   animation: ui-fade-out 150ms ease-out forwards;
 }
 
+img[data-arrival="pending"] {
+  opacity: 0;
+}
+img[data-arrival="late"],
+.ui-arrive {
+  animation: ui-fade-in 200ms ease-out;
+}
+
 @keyframes ui-skeleton-in {
   from { opacity: 0; }
 }
@@ -308,15 +316,15 @@
   50% { opacity: 0.55; }
 }
 .ui-skeleton {
-  animation: ui-skeleton-in 160ms ease-out 300ms both, ui-skeleton-pulse 1.6s ease-in-out 460ms infinite;
+  animation: ui-skeleton-in 160ms ease-out 400ms both, ui-skeleton-pulse 1.6s ease-in-out 560ms infinite;
 }
 [aria-busy="true"] .ui-skeleton {
   animation: ui-skeleton-pulse 1.6s ease-in-out infinite;
 }
 @media (prefers-reduced-motion: reduce) {
-  .ui-skeleton { animation: ui-skeleton-in 160ms ease-out 300ms both; }
+  .ui-skeleton { animation: ui-skeleton-in 160ms ease-out 400ms both; }
   [aria-busy="true"] .ui-skeleton { animation: none; }
 }
 :root[data-reduce-motion="true"] .ui-skeleton {
-  animation: ui-skeleton-in 160ms ease-out 300ms both;
+  animation: ui-skeleton-in 160ms ease-out 400ms both;
 }

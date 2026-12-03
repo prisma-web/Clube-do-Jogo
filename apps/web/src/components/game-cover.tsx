@@ -7,6 +7,7 @@ import {
   parseLocalCover,
   shouldContain,
 } from "@/lib/catalog-cover";
+import { markImageArrival, settleImageArrival } from "@/lib/image-arrival";
 import { GameCoverPack } from "./game-cover-pack";
 
 export type GameCoverEdition = { title: string; cover: string };
@@ -33,7 +34,7 @@ export function GameCover({
   ...props
 }: GameCoverProps) {
   const [failedSource, setFailedSource] = useState<Source>();
-  const [containedSource, setContainedSource] = useState<Source>();
+  const [containedSource, setContainedSource] = useState<{ src: Source; late: boolean }>();
   const [failedPack, setFailedPack] = useState<string>();
   const title = (alt || "Jogo").replace(/^Capa de /, "");
   const hue = [...title].reduce(
@@ -90,21 +91,22 @@ export function GameCover({
       </div>
     );
   const callerContains = /(?:^|\s)object-contain(?:\s|$)/.test(className || "");
-  const contained =
-    !callerContains && (hints?.contain || containedSource === src);
-  const measure = (image: HTMLImageElement) => {
+  const measured = containedSource?.src === src;
+  const contained = !callerContains && (hints?.contain || measured);
+  const measure = (image: HTMLImageElement, late: boolean) => {
     if (
       !callerContains &&
-      containedSource !== src &&
+      !contained &&
       shouldContain(image.naturalWidth, image.naturalHeight)
     )
-      setContainedSource(src);
+      setContainedSource({ src, late });
   };
   const image = (
     <img
       {...props}
       ref={(node) => {
-        if (node?.complete && node.naturalWidth) measure(node);
+        markImageArrival(node);
+        if (node?.complete && node.naturalWidth) measure(node, false);
       }}
       src={src}
       alt={alt}
@@ -117,7 +119,7 @@ export function GameCover({
       decoding={props.decoding || "async"}
       style={contained ? undefined : style}
       onLoad={(event) => {
-        measure(event.currentTarget);
+        measure(event.currentTarget, settleImageArrival(event.currentTarget));
         onLoad?.(event);
       }}
       onError={(event) => {
@@ -132,7 +134,7 @@ export function GameCover({
   return (
     <div
       data-cover="contained"
-      className={`relative isolate flex items-center justify-center overflow-hidden ${className || ""}`}
+      className={`relative isolate flex items-center justify-center overflow-hidden ${measured && containedSource?.late ? "ui-arrive" : ""} ${className || ""}`}
       style={{
         background:
           "radial-gradient(120% 60% at 50% 50%, color-mix(in srgb, var(--bg-3) 70%, rgb(255 255 255 / 0.06)), color-mix(in srgb, var(--bg-3) 55%, rgb(0 0 0)) 100%)",

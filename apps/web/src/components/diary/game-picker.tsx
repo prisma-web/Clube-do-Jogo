@@ -103,7 +103,7 @@ export function GamePicker({
   );
   const active = debounced.length >= 2;
   const waiting = active && search?.term !== debounced;
-  const showSkeleton = useDelayedFlag(waiting && !search, 300, 400);
+  const showSkeleton = useDelayedFlag(waiting && !search);
 
   useEffect(() => {
     if (debounced.length < 2) return;
