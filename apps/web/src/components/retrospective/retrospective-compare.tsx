@@ -264,7 +264,18 @@ function MemberComparisonBlock({ personal, member, result, scale, onOpenAffinity
             { label: 'Comentários', left: formatCount(personal.commentsCount), right: formatCount(member.commentsCount) },
           ]}
         />
-        <p className="mt-2 text-footnote text-label-2"><strong className="text-label">{formatCount(result.bothFinishedCount)}</strong> zerados em comum · {formatCount(result.leftOnlyFinishedCount)} só {left === 'Você' ? 'você' : left} · {formatCount(result.rightOnlyFinishedCount)} só {right}</p>
+        <ul className="mt-3 grid grid-cols-3 gap-2 text-center">
+          {[
+            { label: `Só ${left === 'Você' ? 'você' : left}`, value: result.leftOnlyFinishedCount },
+            { label: 'Zerados em comum', value: result.bothFinishedCount },
+            { label: `Só ${right}`, value: result.rightOnlyFinishedCount },
+          ].map(item => (
+            <li key={item.label} className="min-w-0">
+              <span className="block text-headline tabular text-label">{formatCount(item.value)}</span>
+              <span className="block text-footnote text-label-2 [overflow-wrap:anywhere]">{item.label}</span>
+            </li>
+          ))}
+        </ul>
         <GameByGame count={result.stageComparisons.length}>
           {result.stageComparisons.map(stage => (
             <li key={`${stage.month}-${stage.gameId}`}>
