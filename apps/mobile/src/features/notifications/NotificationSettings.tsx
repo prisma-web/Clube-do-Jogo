@@ -92,6 +92,7 @@ const useStyles = themedStyles(colors => ({
     borderColor: colors.hairline,
     backgroundColor: colors.surfaceSofter,
     padding: spacing.md,
+    marginBottom: spacing.lg,
   },
   header: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   title: { ...typography.h3, color: colors.foreground },

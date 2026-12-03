@@ -68,6 +68,7 @@ interface AppContextValue extends SessionState {
   enterDemo(): Promise<void>;
   refresh(options?: { selectedMonth?: string }): Promise<void>;
   recheckSession(): void;
+  showSavedProfile(profile: Profile): void;
 }
 
 const NO_CYCLES: CycleState = { cycles: [], months: [], activeMonth: '' };
@@ -466,6 +467,9 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
 
   const isSessionCurrent = useCallback((epoch: number) => sessionEpochRef.current === epoch, []);
   const recheckSession = useCallback(() => recheckRef.current(), []);
+  const showSavedProfile = useCallback((profile: Profile) => {
+    setState(current => (current.userId === profile.id ? { ...current, profile } : current));
+  }, []);
 
   const value = useMemo<AppContextValue>(() => ({
     ...state,
@@ -483,7 +487,8 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
     enterDemo,
     refresh,
     recheckSession,
-  }), [dataClient, enterDemo, isSessionCurrent, queryClient, recheckSession, refresh, selectClub, sessionEpoch, setSelectedMonth, signIn, signOut, signUp, state]);
+    showSavedProfile,
+  }), [dataClient, enterDemo, isSessionCurrent, queryClient, recheckSession, refresh, selectClub, sessionEpoch, setSelectedMonth, showSavedProfile, signIn, signOut, signUp, state]);
 
   return (
     <QueryClientProvider client={queryClient}>
