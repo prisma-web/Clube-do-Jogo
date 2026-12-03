@@ -9,6 +9,7 @@ import {
   retrospectiveHighlightLabels,
   retrospectiveRatingCriteria,
   voteChoiceLabels,
+  voteChoicesByEra,
   voteReasonLabel,
   type RatingDetails,
   type RatingScale,
@@ -39,12 +40,6 @@ interface RetrospectiveDetailPanelProps {
   onOpenMember: (id: string) => void;
   onSelectCompare: (param: string | null) => void;
 }
-
-const voteChoiceOrder: Record<RetrospectiveStage['voteEra'], VoteChoice[]> = {
-  legacy: ['would_play'],
-  binary: ['would_play', 'would_not_play'],
-  ternary: ['would_play', 'neutral', 'would_not_play'],
-};
 
 const voteBarClass: Record<VoteChoice, string> = {
   would_play: 'bg-sys-green',
@@ -229,7 +224,7 @@ function StageHero({ stage }: { stage: RetrospectiveStage }) {
 }
 
 function VoteBlock({ stage }: { stage: RetrospectiveStage }) {
-  const choices = voteChoiceOrder[stage.voteEra];
+  const choices = voteChoicesByEra[stage.voteEra];
   const total = Math.max(1, choices.reduce((sum, choice) => sum + stage.voteCounts[choice], 0));
   return (
     <Card>

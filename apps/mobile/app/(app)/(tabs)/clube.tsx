@@ -7,12 +7,17 @@ import {
   formatDateTime,
   progressSummary,
   projectedProgress,
+  rankingPlacements,
+  rankingPointsUnit,
   ratingToStars,
+  spoilerTagLabel,
+  startsPlacement,
   type ClubComment,
 } from '@clube-do-jogo/domain';
 import { isClubManager } from '@clube-do-jogo/data';
 import { Screen } from '@/components/Screen';
 import { Avatar } from '@/components/Avatar';
+import { PlacementMedal } from '@/components/PlacementMedal';
 import { Sheet } from '@/components/Sheet';
 import { EmptyState, ErrorState, LoadingState } from '@/components/StateViews';
 import { NoClubState } from '@/features/clubs';
@@ -69,6 +74,11 @@ function ClubPage() {
   const diary = useGameDiary(game?.id);
   const meetings = useClubMeetings();
   const ranking = useRanking();
+  const leaders = useMemo(() => {
+    const items = ranking.data ?? [];
+    const placements = rankingPlacements(items);
+    return items.slice(0, 3).map(item => ({ ...item, rank: placements.get(item.game.id)! }));
+  }, [ranking.data]);
   const comments = useComments(game?.id ?? '', activeMonth);
 
   const mine = projectedProgress(diary.data?.status);
@@ -146,16 +156,16 @@ function ClubPage() {
         <Section title="Votação do próximo jogo" onPress={() => router.push('/(app)/clube/votacao')}>
           {ranking.data?.length ? (
             <>
-              {ranking.data.slice(0, 3).map((item, index) => (
+              {leaders.map((item, index) => (
                 <Pressable
                   key={item.game.id}
                   onPress={() => router.push({ pathname: '/(app)/jogos/[id]', params: { id: item.game.id } })}
                   accessibilityRole="button"
                   style={pressedStyle(styles.row, index > 0 && styles.separated)}
                 >
-                  <Text style={styles.rank}>{index + 1}</Text>
+                  <PlacementMedal size={32} value={item.rank} hidden={!startsPlacement(leaders, index)} />
                   <Text style={styles.rowTitle} numberOfLines={1}>{item.game.title}</Text>
-                  <Text style={styles.rowMeta}>{item.choiceCounts.would_play} {item.choiceCounts.would_play === 1 ? 'jogaria' : 'jogariam'}</Text>
+                  <Text style={styles.rowMeta}>{item.totalPoints} {rankingPointsUnit(item.totalPoints)}</Text>
                 </Pressable>
               ))}
               <Text style={styles.footnote}>
@@ -295,9 +305,9 @@ function ConversationPreview({ comments, loading }: { comments: ClubComment[] | 
       {latest.map(comment => (
         <View key={comment.id} style={styles.message}>
           <Avatar uri={comment.profile?.avatar_url} crop={comment.profile?.avatar_crop} name={comment.profile?.name} size={28} />
-          <View style={styles.flex}>
+          <View style={styles.messageBubble}>
             <Text style={styles.messageAuthor} numberOfLines={1}>{comment.profile?.name || 'Membro'}</Text>
-            <Text style={styles.messageBody} numberOfLines={2}>{comment.body}</Text>
+            <Text style={styles.messageBody} numberOfLines={2}>{comment.spoiler ? spoilerTagLabel(comment.spoiler.hint) : comment.body}</Text>
           </View>
         </View>
       ))}
@@ -395,7 +405,6 @@ const useStyles = themedStyles(colors => ({
   footnote: { fontSize: 13, color: colors.zinc400 },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 44 },
   separated: { borderTopWidth: 1, borderTopColor: colors.hairline, paddingTop: spacing.sm },
-  rank: { width: 20, fontSize: 15, fontWeight: '900', color: colors.violet300, textAlign: 'center' },
   rowTitle: { flex: 1, fontSize: 15, fontWeight: '600', color: colors.foreground },
   rowMeta: { fontSize: 13, color: colors.zinc400 },
   progressLabel: { fontSize: 13, fontWeight: '700' },
@@ -403,6 +412,15 @@ const useStyles = themedStyles(colors => ({
   ctaLabel: { fontSize: 15, fontWeight: '800', color: colors.violet300 },
   messages: { gap: spacing.md },
   message: { flexDirection: 'row', gap: spacing.sm },
+  messageBubble: {
+    flexShrink: 1,
+    borderRadius: radii.lg,
+    borderWidth: 1,
+    borderColor: colors.hairline,
+    backgroundColor: colors.surface,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+  },
   messageAuthor: { fontSize: 13, fontWeight: '700', color: colors.zinc300 },
   messageBody: { fontSize: 14, color: colors.foreground, marginTop: 1 },
   composeFake: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', height: 42, borderRadius: radii.full, paddingHorizontal: spacing.md, backgroundColor: colors.surfaceDeep, marginTop: spacing.xs },

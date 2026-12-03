@@ -1,22 +1,39 @@
 import { FAVORITE_SLOTS, type BackdropFraming } from '@clube-do-jogo/domain';
 import type { DataSupabaseClient, Json } from './supabase';
 
+export interface ShowcaseGame {
+  id: string;
+  title: string;
+  image_url: string | null;
+}
+
 export interface ProfileShowcase {
   gameIds: string[] | null;
+  games: ShowcaseGame[];
   tone: string | null;
   framing: Record<string, BackdropFraming> | null;
   intensity: number | null;
 }
 
-export const DEFAULT_SHOWCASE: ProfileShowcase = { gameIds: null, tone: null, framing: null, intensity: null };
+export const DEFAULT_SHOWCASE: ProfileShowcase = { gameIds: null, games: [], tone: null, framing: null, intensity: null };
+
+const UNDEFINED_COLUMN = '42703';
 
 export async function fetchProfileShowcase(supabase: DataSupabaseClient, userId: string): Promise<ProfileShowcase> {
+  const showcase = await readShowcase(supabase, userId);
+  if (!showcase.gameIds) return showcase;
+  const { data, error } = await supabase.from('games').select('id,title,image_url').in('id', showcase.gameIds);
+  if (error) throw error;
+  return { ...showcase, games: data ?? [] };
+}
+
+async function readShowcase(supabase: DataSupabaseClient, userId: string): Promise<ProfileShowcase> {
   const publicProfile = await supabase.rpc('public_profile', { target_user: userId });
   if (!publicProfile.error) return showcaseOf(publicProfile.data);
   const read = (columns: string) => supabase.from('profiles').select(columns).eq('id', userId).maybeSingle();
   let { data, error } = await read('backdrop_game_ids,backdrop_tone,backdrop_framing,backdrop_intensity');
-  if (error) ({ data, error } = await read('backdrop_game_ids,backdrop_tone,backdrop_framing'));
-  if (error) return DEFAULT_SHOWCASE;
+  if (error?.code === UNDEFINED_COLUMN) ({ data, error } = await read('backdrop_game_ids,backdrop_tone,backdrop_framing'));
+  if (error) throw error;
   return showcaseOf(data);
 }
 
@@ -30,6 +47,7 @@ function showcaseOf(data: unknown): ProfileShowcase {
   };
   return {
     gameIds: row.backdrop_game_ids?.length ? row.backdrop_game_ids : null,
+    games: [],
     tone: row.backdrop_tone ?? null,
     framing: row.backdrop_framing && typeof row.backdrop_framing === 'object' ? row.backdrop_framing : null,
     intensity: typeof row.backdrop_intensity === 'number' ? row.backdrop_intensity : null,
@@ -46,5 +64,22 @@ export async function saveProfileShowcase(supabase: DataSupabaseClient, userId: 
       backdrop_intensity: showcase.intensity,
     })
     .eq('id', userId);
+  if (error) throw error;
+}
+
+export interface FavoriteArrangement {
+  added: string[];
+  shown: string[];
+  hidden: string[];
+}
+
+export async function saveFavoriteArrangement(supabase: DataSupabaseClient, userId: string, { added, shown, hidden }: FavoriteArrangement): Promise<void> {
+  if (added.length) {
+    const { error } = await supabase
+      .from('favorite_games')
+      .upsert(added.map(game_id => ({ user_id: userId, game_id })), { onConflict: 'user_id,game_id', ignoreDuplicates: true });
+    if (error) throw error;
+  }
+  const { error } = await supabase.rpc('arrange_favorite_games', { shown_ids: shown, hidden_ids: hidden });
   if (error) throw error;
 }

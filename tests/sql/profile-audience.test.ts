@@ -44,7 +44,7 @@ async function owner(library: 'club_members' | 'private') {
   };
   const lists = { public: await list('Pública', 'public'), followers: await list('Seguidores', 'followers'), private: await list('Privada', 'private') };
   await db.query('INSERT INTO game_list_items(list_id, game_id) VALUES ($1, $2), ($1, $3)', [lists.public, G0, CUSTOM]);
-  await db.query('INSERT INTO favorite_games(user_id, game_id, position) VALUES ($1, $2, 1), ($1, $3, NULL), ($1, $4, NULL)', [w.U.C, G3, G1, G2]);
+  await db.query('INSERT INTO favorite_games(user_id, game_id, position, hidden) VALUES ($1, $2, 1, false), ($1, $3, NULL, true), ($1, $4, NULL, true), ($1, $5, NULL, false)', [w.U.C, G3, G1, G2, G0]);
   await db.query('UPDATE profiles SET backdrop_game_ids = $2, backdrop_tone = $3 WHERE id = $1', [w.U.C, [G2], 'teal']);
   await db.query('INSERT INTO backlogs(user_id, game_id) VALUES ($1, $2) ON CONFLICT DO NOTHING', [w.U.C, G0]);
   await as('H');
@@ -85,12 +85,12 @@ async function preview(follower: boolean) {
 
 step('anyone, signed in or not, gets the profile, the showcase and the public rows; never more', async () => {
   const { logs, lists } = await owner('private');
-  const showcase = [G2, G3].sort();
+  const showcase = [G0, G2, G3].sort();
   for (const reader of [null, 'F', 'D'] as const) {
     const real = await realView(reader);
     const who = reader ?? 'signed out';
     assert.equal(real.card, 'Pessoa C', `${who}: the profile is public`);
-    assert.deepEqual(real.favorites, showcase, `${who}: highlight + backdrop favorite, not the plain favorite`);
+    assert.deepEqual(real.favorites, showcase, `${who}: every favorite, except a hidden one that is not on the backdrop`);
     assert.equal(real.library, false, `${who}: a private library stays private`);
     assert.ok(!real.logs.includes(logs.private) && !real.logs.includes(logs.followers), `${who}: no private or followers-only log`);
     assert.ok(!real.lists.includes(lists.private) && !real.lists.includes(lists.followers), `${who}: no private or followers-only list`);
@@ -127,11 +127,11 @@ step('the library keeps its own setting: club members when open, nobody else', a
   await owner('club_members');
   const member = await realView('D');
   assert.equal(member.library, true);
-  assert.deepEqual(member.favorites, [G1, G2, G3].sort(), 'an open library shows every favorite to club members');
+  assert.deepEqual(member.favorites, [G0, G1, G2, G3].sort(), 'an open library shows every favorite to club members');
   for (const reader of [null, 'F', 'H'] as const) {
     const real = await realView(reader);
     assert.equal(real.library, false, `${reader ?? 'anon'}: no library outside the clubs`);
-    assert.deepEqual(real.favorites, [G2, G3].sort());
+    assert.deepEqual(real.favorites, [G0, G2, G3].sort());
   }
   await as(null);
   for (const table of ['backlogs', 'game_progress', 'completed_games', 'user_platforms', 'game_statuses'])

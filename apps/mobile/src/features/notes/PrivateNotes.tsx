@@ -163,6 +163,7 @@ function NotesEditor({ gameId, snapshotMonth, personal, markers }: PrivateNotesP
   }
 
   async function pickImage() {
+    Keyboard.dismiss();
     setImageError('');
     setPicking(true);
     try {

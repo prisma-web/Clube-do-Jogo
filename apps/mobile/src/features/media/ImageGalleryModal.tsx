@@ -3,6 +3,7 @@ import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, {
+  ReduceMotion,
   runOnJS,
   useAnimatedStyle,
   useSharedValue,
@@ -15,6 +16,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useLoaderVisible } from '@/hooks/use-loader-visible';
 import { IMAGE_ARRIVAL_MS } from '@/lib/image-arrival';
+import { TAP_TIMING } from '@/lib/motion';
 import { themedStyles, useNativeTheme, useThemeColors, radii, spacing } from '@/theme';
 import {
   clampPan,
@@ -33,6 +35,10 @@ import {
 } from './gallery-zoom';
 
 const SETTLE = { damping: 30, stiffness: 320, mass: 1, overshootClamping: true } as const;
+
+const LEAVE = { ...TAP_TIMING, reduceMotion: ReduceMotion.Never } as const;
+const LEAVE_SCALE = 0.92;
+const COAST_SECONDS = 0.08;
 
 type DragMode = 'none' | 'page' | 'dismiss' | 'pan';
 
@@ -53,6 +59,7 @@ export function ImageGalleryModal({ visible, title, images, activeIndex, onActiv
   const count = images.length;
   const index = Math.max(0, Math.min(count - 1, activeIndex));
   const stride = pageStride(stage.width);
+  const activeUrl = images[index];
 
   const [barsVisible, setBarsVisible] = useState(true);
   const sizes = useRef(new Map<string, Size>());
@@ -60,6 +67,8 @@ export function ImageGalleryModal({ visible, title, images, activeIndex, onActiv
   const offsetX = useSharedValue(-index * stride);
   const targetIndex = useSharedValue(index);
   const dismissY = useSharedValue(0);
+  const presence = useSharedValue(1);
+  const leaving = useSharedValue(false);
   const zoom = useSharedValue(1);
   const panX = useSharedValue(0);
   const panY = useSharedValue(0);
@@ -75,13 +84,13 @@ export function ImageGalleryModal({ visible, title, images, activeIndex, onActiv
     zoom.set(1);
     panX.set(0);
     panY.set(0);
-    activeSize.set(sizes.current.get(images[index]) ?? null);
+    activeSize.set(sizes.current.get(activeUrl) ?? null);
     if (targetIndex.value !== index) {
       const adjacent = Math.abs(targetIndex.value - index) === 1;
       targetIndex.set(index);
       offsetX.set(reduceMotion || !adjacent ? -index * stride : withSpring(-index * stride, SETTLE));
     }
-  }, [activeSize, images, index, offsetX, panX, panY, reduceMotion, stride, targetIndex, zoom]);
+  }, [activeSize, activeUrl, index, offsetX, panX, panY, reduceMotion, stride, targetIndex, zoom]);
 
   useEffect(() => {
     offsetX.set(-targetIndex.value * stride);
@@ -105,6 +114,17 @@ export function ImageGalleryModal({ visible, title, images, activeIndex, onActiv
     if (clamped !== index) onActiveIndexChange(clamped);
   };
 
+  const leave = (velocityY: number) => {
+    'worklet';
+    if (leaving.value) return;
+    leaving.set(true);
+    if (!reduceMotion) dismissY.set(withTiming(dismissY.value + velocityY * COAST_SECONDS, LEAVE));
+    presence.set(withTiming(0, LEAVE, finished => {
+      if (finished) runOnJS(onClose)();
+    }));
+  };
+  const close = () => leave(0);
+
   const pan = Gesture.Pan()
     .maxPointers(1)
     .minDistance(6)
@@ -113,7 +133,7 @@ export function ImageGalleryModal({ visible, title, images, activeIndex, onActiv
       panStart.set({ x: panX.value, y: panY.value });
     })
     .onUpdate(event => {
-      if (pinching.value) return;
+      if (pinching.value || leaving.value) return;
       if (mode.value === 'none') {
         if (zoom.value > MIN_ZOOM + 0.01) mode.set('pan');
         else mode.set(Math.abs(event.translationX) >= Math.abs(event.translationY) ? 'page' : 'dismiss');
@@ -134,6 +154,7 @@ export function ImageGalleryModal({ visible, title, images, activeIndex, onActiv
       }
     })
     .onEnd(event => {
+      if (leaving.value) return;
       if (mode.value === 'page') {
         const next = pagerTarget(targetIndex.value, count, event.translationX, event.velocityX, stage.width);
         offsetX.set(withSpring(-next * stride, { ...SETTLE, velocity: event.velocityX }));
@@ -142,8 +163,8 @@ export function ImageGalleryModal({ visible, title, images, activeIndex, onActiv
           runOnJS(onActiveIndexChange)(next);
         }
       } else if (mode.value === 'dismiss') {
-        if (shouldDismiss(event.translationY, event.velocityY)) runOnJS(onClose)();
-        else dismissY.set(withSpring(0, SETTLE));
+        if (shouldDismiss(event.translationY, event.velocityY)) leave(event.velocityY);
+        else dismissY.set(withSpring(0, { ...SETTLE, velocity: event.velocityY }));
       } else if (mode.value === 'pan') {
         const bounds = clampPan({ x: 1e6, y: 1e6 }, zoom.value, stage, activeSize.value);
         panX.set(withDecay({ velocity: event.velocityX, clamp: [-bounds.x, bounds.x] }));
@@ -203,9 +224,9 @@ export function ImageGalleryModal({ visible, title, images, activeIndex, onActiv
   const mounted = [index - 1, index, index + 1].filter(slide => slide >= 0 && slide < count);
 
   return (
-    <Modal visible={visible} animationType="fade" transparent statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
+    <Modal visible={visible} animationType="fade" transparent statusBarTranslucent navigationBarTranslucent onRequestClose={close}>
       <GestureHandlerRootView style={styles.root}>
-        <Backdrop dismissY={dismissY} height={stage.height} />
+        <Backdrop dismissY={dismissY} presence={presence} height={stage.height} />
         <GestureDetector gesture={gesture}>
           <Animated.View style={StyleSheet.absoluteFill} accessible={false}>
             <Track offsetX={offsetX}>
@@ -221,6 +242,8 @@ export function ImageGalleryModal({ visible, title, images, activeIndex, onActiv
                   panX={panX}
                   panY={panY}
                   dismissY={dismissY}
+                  presence={presence}
+                  shrinks={!reduceMotion}
                   onSize={reportSize}
                 />
               ))}
@@ -228,9 +251,9 @@ export function ImageGalleryModal({ visible, title, images, activeIndex, onActiv
           </Animated.View>
         </GestureDetector>
 
-        <Bars bars={bars} dismissY={dismissY} visible={barsVisible}>
+        <Bars bars={bars} dismissY={dismissY} presence={presence} visible={barsVisible}>
           <View style={[styles.topBar, { paddingTop: insets.top + spacing.sm }]}>
-            <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Fechar galeria" hitSlop={8} style={styles.roundButton}>
+            <Pressable onPress={close} accessibilityRole="button" accessibilityLabel="Fechar galeria" hitSlop={8} style={styles.roundButton}>
               <Ionicons name="chevron-back" size={24} color={colors.white} />
             </Pressable>
             <View style={styles.titleBlock}>
@@ -263,9 +286,9 @@ export function ImageGalleryModal({ visible, title, images, activeIndex, onActiv
   );
 }
 
-function Backdrop({ dismissY, height }: { dismissY: SharedValue<number>; height: number }) {
+function Backdrop({ dismissY, presence, height }: { dismissY: SharedValue<number>; presence: SharedValue<number>; height: number }) {
   const styles = useStyles();
-  const style = useAnimatedStyle(() => ({ opacity: dismissProgress(dismissY.value, height).backdrop }));
+  const style = useAnimatedStyle(() => ({ opacity: presence.value * dismissProgress(dismissY.value, height).backdrop }));
   return <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.backdrop, style]} />;
 }
 
@@ -274,8 +297,8 @@ function Track({ offsetX, children }: { offsetX: SharedValue<number>; children: 
   return <Animated.View style={[StyleSheet.absoluteFill, style]}>{children}</Animated.View>;
 }
 
-function Bars({ bars, dismissY, visible, children }: { bars: SharedValue<number>; dismissY: SharedValue<number>; visible: boolean; children: ReactNode }) {
-  const style = useAnimatedStyle(() => ({ opacity: bars.value * (dismissY.value === 0 ? 1 : 0) }));
+function Bars({ bars, dismissY, presence, visible, children }: { bars: SharedValue<number>; dismissY: SharedValue<number>; presence: SharedValue<number>; visible: boolean; children: ReactNode }) {
+  const style = useAnimatedStyle(() => ({ opacity: presence.value * bars.value * (dismissY.value === 0 ? 1 : 0) }));
   return (
     <Animated.View pointerEvents={visible ? 'box-none' : 'none'} style={[StyleSheet.absoluteFill, styles.bars, style]}>
       {children}
@@ -283,7 +306,7 @@ function Bars({ bars, dismissY, visible, children }: { bars: SharedValue<number>
   );
 }
 
-function Slide({ url, left, stage, active, label, zoom, panX, panY, dismissY, onSize }: {
+function Slide({ url, left, stage, active, label, zoom, panX, panY, dismissY, presence, shrinks, onSize }: {
   url: string;
   left: number;
   stage: Size;
@@ -293,6 +316,8 @@ function Slide({ url, left, stage, active, label, zoom, panX, panY, dismissY, on
   panX: SharedValue<number>;
   panY: SharedValue<number>;
   dismissY: SharedValue<number>;
+  presence: SharedValue<number>;
+  shrinks: boolean;
   onSize: (url: string, size: Size) => void;
 }) {
   const colors = useThemeColors();
@@ -300,13 +325,15 @@ function Slide({ url, left, stage, active, label, zoom, panX, panY, dismissY, on
   const slow = useLoaderVisible(!loaded);
 
   const style = useAnimatedStyle(() => {
-    if (!active) return { transform: [{ translateX: 0 }, { translateY: 0 }, { scale: 1 }] };
+    if (!active) return { opacity: presence.value, transform: [{ translateX: 0 }, { translateY: 0 }, { scale: 1 }] };
     const dismiss = dismissProgress(dismissY.value, stage.height);
+    const leaveScale = shrinks ? LEAVE_SCALE + (1 - LEAVE_SCALE) * presence.value : 1;
     return {
+      opacity: presence.value,
       transform: [
         { translateX: panX.value },
         { translateY: panY.value + dismissY.value },
-        { scale: zoom.value * dismiss.scale },
+        { scale: zoom.value * dismiss.scale * leaveScale },
       ],
     };
   });

@@ -38,6 +38,10 @@ export function rankingPlacements(items: readonly RankingItem[]): Map<string, nu
   return new Map(items.map(item => [item.game.id, scores.indexOf(item.totalPoints) + 1]));
 }
 
+export function startsPlacement(rows: ReadonlyArray<{ rank: number }>, index: number): boolean {
+  return rows[index].rank !== rows[index - 1]?.rank;
+}
+
 function groupBy(items: readonly RankingItem[], keyOf: (item: RankingItem) => string): Array<[string, RankingItem[]]> {
   const groups = new Map<string, RankingItem[]>();
   for (const item of items) {

@@ -10,6 +10,7 @@ import { Notice } from "@/components/ui/form";
 import { DiscardGuard, Sheet } from "@/components/ui/sheet";
 import { TextField } from "@/components/ui/text-field";
 import { useToast } from "@/components/ui/toast";
+import { useOnOpen } from "@/hooks/use-on-open";
 import { clubErrorMessage } from "@/lib/club-errors";
 import { errorText } from "@/lib/club-rpc";
 import { previewInvite, redeemInvite, type ClubInvitePreview } from "@/lib/invites";
@@ -63,15 +64,11 @@ export function JoinClubSheet({ open, onOpenChange }: { open: boolean; onOpenCha
   const [preview, setPreview] = useState<{ value: string; data: ClubInvitePreview } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [wasOpen, setWasOpen] = useState(open);
-  if (open !== wasOpen) {
-    setWasOpen(open);
-    if (open) {
-      setCode("");
-      setPreview(null);
-      setError("");
-    }
-  }
+  useOnOpen(open, () => {
+    setCode("");
+    setPreview(null);
+    setError("");
+  });
 
   async function lookUp(event: React.FormEvent) {
     event.preventDefault();
@@ -188,6 +185,10 @@ export function CreateClubSheet({ open, onOpenChange }: { open: boolean; onOpenC
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  useOnOpen(open, () => {
+    setName("");
+    setError("");
+  });
 
   async function create(event: React.FormEvent) {
     event.preventDefault();

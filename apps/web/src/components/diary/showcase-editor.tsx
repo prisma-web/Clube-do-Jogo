@@ -1,11 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState, type KeyboardEvent, type RefObject } from "react";
-import { Check, Plus, X } from "lucide-react";
+import { Check, Plus, RotateCcw, X } from "lucide-react";
 import {
   BACKDROP_TONES,
   backdropFraming,
-  backdropGames,
   backdropIntensity,
   backdropTone,
   backdropToneTints,
@@ -21,10 +20,10 @@ import { Notice } from "@/components/ui/form";
 import { Poster } from "@/components/ui/poster";
 import { Sheet } from "@/components/ui/sheet";
 import { Grip, useSortable } from "@/components/ui/sortable";
-import type { DiaryGame } from "@/lib/diary";
-import type { ProfileShowcase } from "@clube-do-jogo/data";
+import type { ProfileShowcase, ShowcaseGame } from "@clube-do-jogo/data";
 import { cn } from "@/lib/utils";
 import { userErrorMessage } from "@/lib/user-errors";
+import { EditorPending } from "./editor-pending";
 import { ShowcaseStage, type StagePanel } from "./showcase-stage";
 
 const BACKDROP_MAX = 5;
@@ -33,16 +32,15 @@ const swatchColor = (tone: BackdropTone) =>
   tone.key === "accent" ? "var(--accent)" : `hsl(${tone.hue} ${tone.saturation}% ${Math.round(46 * tone.depth)}%)`;
 
 function showcaseOf(
-  games: readonly DiaryGame[],
-  highlights: readonly DiaryGame[],
+  games: readonly ShowcaseGame[],
   tone: string,
   intensity: number,
   framing: Readonly<Record<string, BackdropFraming>>,
 ): ProfileShowcase {
-  const same = games.length === highlights.length && games.every((game, index) => game.id === highlights[index]?.id);
   const ids = games.map((game) => game.id);
   return {
-    gameIds: same ? null : ids,
+    gameIds: ids.length ? ids : null,
+    games: [...games],
     tone: tone === DEFAULT_BACKDROP_TONE ? null : tone,
     intensity: intensity === DEFAULT_BACKDROP_INTENSITY ? null : intensity,
     framing: framingToStore(framing, ids),
@@ -106,31 +104,33 @@ function ToneSwatches({ value, onChange }: { value: string; onChange: (key: stri
 function Editor({
   seed,
   frameRef,
-  favorites,
-  highlights,
+  startingGames,
+  options,
   initial,
   onSave,
+  onRestore,
   onDirtyChange,
 }: {
   seed: string;
   frameRef?: RefObject<HTMLElement | null>;
-  favorites: DiaryGame[];
-  highlights: DiaryGame[];
+  startingGames: readonly ShowcaseGame[];
+  options: readonly ShowcaseGame[];
   initial: ProfileShowcase;
   onSave: (showcase: ProfileShowcase) => Promise<void>;
+  onRestore: (showcase: ProfileShowcase) => Promise<void>;
   onDirtyChange: (dirty: boolean) => void;
 }) {
-  const [games, setGames] = useState(() => backdropGames(initial.gameIds, favorites, highlights));
+  const [games, setGames] = useState(startingGames);
   const [tone, setTone] = useState(backdropTone(initial.tone).key);
   const [intensity, setIntensity] = useState(backdropIntensity(initial.intensity));
   const [framing, setFraming] = useState<Record<string, BackdropFraming>>(() =>
-    Object.fromEntries(favorites.map((game) => [game.id, backdropFraming(initial.framing, game.id)])),
+    Object.fromEntries(startingGames.map((game) => [game.id, backdropFraming(initial.framing, game.id)])),
   );
   const [selected, setSelected] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const [opening] = useState(() => JSON.stringify(showcaseOf(games, highlights, tone, intensity, framing)));
-  const next = showcaseOf(games, highlights, tone, intensity, framing);
+  const [opening] = useState(() => JSON.stringify(showcaseOf(games, tone, intensity, framing)));
+  const next = showcaseOf(games, tone, intensity, framing);
   const dirty = JSON.stringify(next) !== opening;
 
   useEffect(() => {
@@ -138,9 +138,10 @@ function Editor({
   }, [dirty, onDirtyChange]);
   useEffect(() => () => onDirtyChange(false), [onDirtyChange]);
 
-  const byId = new Map(favorites.map((game) => [game.id, game]));
+  const byId = new Map([...startingGames, ...options].map((game) => [game.id, game]));
   const chosen = new Set(games.map((game) => game.id));
-  const rest = favorites.filter((game) => !chosen.has(game.id));
+  const rest = [...byId.values()].filter((game) => !chosen.has(game.id));
+  const empty = !games.length && rest.length > 0;
   const full = games.length >= BACKDROP_MAX;
   const currentTone = backdropTone(tone);
   const sort = useSortable({
@@ -156,23 +157,27 @@ function Editor({
     setGames((list) => list.filter((game) => game.id !== id));
     setSelected((current) => (current === id ? null : current));
   };
-  const add = (game: DiaryGame) => {
+  const add = (game: ShowcaseGame) => {
     if (full) return;
     setGames((list) => [...list, game].slice(0, BACKDROP_MAX));
     if (game.image_url?.trim()) setSelected(game.id);
   };
 
-  async function save() {
-    if (!dirty || saving) return;
+  async function submit(action: () => Promise<void>) {
+    if (saving) return;
     setSaving(true);
     setError("");
     try {
-      await onSave(next);
+      await action();
     } catch (cause) {
       setError(userErrorMessage(cause, "Não foi possível salvar. Tente de novo."));
       setSaving(false);
     }
   }
+  const save = async () => {
+    if (dirty && !empty) await submit(() => onSave(next));
+  };
+  const restore = () => submit(() => onRestore({ ...next, gameIds: null, games: [], framing: null }));
 
   return (
     <form
@@ -207,6 +212,14 @@ function Editor({
             {games.length}/{BACKDROP_MAX}
           </span>
         </h3>
+        {initial.gameIds ? (
+          <Button variant="tinted" size="sm" className="mb-3 ml-4" disabled={saving} onClick={() => void restore()}>
+            <RotateCcw aria-hidden />
+            Restaurar capa automática
+          </Button>
+        ) : (
+          <p className="mb-2 px-4 text-footnote text-label-2">Automática: acompanha seus favoritos até você mudar algo aqui.</p>
+        )}
         {games.length > 0 && (
           <ol className={cn("card relative divide-y divide-separator", sort.draggingId ? "overflow-visible" : "overflow-hidden")}>
             {sort.render((id) => {
@@ -240,7 +253,7 @@ function Editor({
         {rest.length > 0 && (
           <>
             <p className="mb-1.5 mt-4 px-4 text-footnote text-label-2">
-              {full ? "O fundo tem até 5 jogos. Tire um para pôr outro." : "Toque num favorito para pôr no fundo."}
+              {full ? "O fundo tem até 5 jogos. Tire um para pôr outro." : "Toque num jogo para pôr no fundo."}
             </p>
             <ul className="card divide-y divide-separator overflow-hidden">
               {rest.map((game) => (
@@ -261,7 +274,7 @@ function Editor({
             </ul>
           </>
         )}
-        {!favorites.length && <p className="px-4 text-subhead text-label-2">Marque jogos com ♥ para usá-los no fundo.</p>}
+        {!byId.size && <p className="px-4 text-subhead text-label-2">Marque jogos com ♥ para usá-los no fundo.</p>}
       </section>
 
       <section className="mt-6">
@@ -286,14 +299,15 @@ function Editor({
         )}
       </section>
 
-      <div className="sticky bottom-0 z-30 -mx-4 -mb-5 mt-6 bg-bg px-4 pb-5 pt-3 shadow-[0_-0.5px_0_var(--separator)]">
+      <div className="sticky -bottom-5 z-30 -mx-4 -mb-5 mt-6 bg-bg px-4 pb-5 pt-3 shadow-[0_-0.5px_0_var(--separator)]">
         {error && (
           <Notice tone="error" className="mb-3">
             {error}
           </Notice>
         )}
-        <Button type="submit" block loading={saving} disabled={!dirty}>
-          Salvar vitrine
+        {empty && <p className="mb-2 text-center text-footnote text-label-2">Escolha pelo menos um jogo para o fundo.</p>}
+        <Button type="submit" block loading={saving} disabled={!dirty || empty}>
+          Salvar capa
         </Button>
       </div>
     </form>
@@ -305,19 +319,25 @@ export function ShowcaseEditor({
   onOpenChange,
   seed,
   frameRef,
-  favorites,
-  highlights,
+  games,
+  options,
   showcase,
+  failed,
+  onRetry,
   onSave,
+  onRestore,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   seed: string;
   frameRef?: RefObject<HTMLElement | null>;
-  favorites: DiaryGame[] | undefined;
-  highlights: DiaryGame[];
+  games: readonly ShowcaseGame[];
+  options: readonly ShowcaseGame[] | undefined;
   showcase: ProfileShowcase | undefined;
+  failed: boolean;
+  onRetry: () => Promise<unknown>;
   onSave: (showcase: ProfileShowcase) => Promise<void>;
+  onRestore: (showcase: ProfileShowcase) => Promise<void>;
 }) {
   const [dirty, setDirty] = useState(false);
   return (
@@ -329,21 +349,22 @@ export function ShowcaseEditor({
           if (!next) setDirty(false);
           onOpenChange(next);
         }}
-        title="Editar vitrine"
+        title="Editar capa"
         className="sm:w-[min(720px,calc(100vw-2rem))]"
       >
-        {favorites && showcase ? (
+        {options && showcase ? (
           <Editor
             seed={seed}
             frameRef={frameRef}
-            favorites={favorites}
-            highlights={highlights}
+            startingGames={games}
+            options={options}
             initial={showcase}
             onSave={onSave}
+            onRestore={onRestore}
             onDirtyChange={setDirty}
           />
         ) : (
-          <div className="min-h-[24rem]" aria-busy="true" />
+          <EditorPending failed={failed} onRetry={onRetry} />
         )}
       </Sheet>
     </>

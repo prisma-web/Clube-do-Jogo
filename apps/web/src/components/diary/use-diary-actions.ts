@@ -3,11 +3,13 @@
 import { useMemo } from "react";
 import {
   GAME_STATUS_LABELS,
+  sortFavorites,
   type GameList,
   type GameLog,
   type GameStatus,
   type ProfileStats,
 } from "@clube-do-jogo/domain";
+import { saveFavoriteArrangement } from "@clube-do-jogo/data";
 import { useToast } from "@/components/ui/toast";
 import {
   createList,
@@ -16,6 +18,7 @@ import {
   deleteLog,
   diaryErrorMessage,
   diaryKeys,
+  fetchFavorites,
   fetchFriendActivity,
   fetchGameDiary,
   fetchProfileStats,
@@ -25,11 +28,9 @@ import {
   logSetsStatus,
   reorderList,
   saveFavorite,
-  saveFavoriteHighlights,
   saveFollow,
   saveListItemNote,
   saveStatus,
-  sortFavorites,
   updateList,
   updateLog,
   upsertEntry,
@@ -61,13 +62,9 @@ function shelfWith(entries: ShelfEntry[], game: DiaryGame, status: GameStatus | 
   ];
 }
 
-function highlightsWith(entries: FavoriteEntry[], games: readonly DiaryGame[]): FavoriteEntry[] {
-  const positions = new Map(games.map((game, index) => [game.id, index + 1]));
-  const known = new Set(entries.map((entry) => entry.game.id));
-  const next = entries.map((entry) => ({ ...entry, position: positions.get(entry.game.id) ?? null }));
-  for (const game of games)
-    if (!known.has(game.id)) next.push({ game, position: positions.get(game.id)!, created_at: new Date().toISOString() });
-  return sortFavorites(next);
+function arranged(entries: readonly FavoriteEntry[]): FavoriteEntry[] {
+  let place = 0;
+  return entries.map((entry) => ({ ...entry, position: entry.hidden ? null : ++place }));
 }
 
 function renumber(items: readonly ListEntry[]): ListEntry[] {
@@ -201,20 +198,28 @@ export function useDiaryActions() {
       return next;
     }
 
-    async function setHighlights(games: readonly DiaryGame[], previous: readonly DiaryGame[], { quiet }: Quiet = {}): Promise<boolean> {
+    async function arrangeFavorites(next: readonly FavoriteEntry[], previous: readonly FavoriteEntry[], { quiet }: Quiet = {}): Promise<boolean> {
       const key = cacheKey(diaryKeys.favorites(me));
-      let created: DiaryGame[] = [];
-      await patchQuery<FavoriteEntry[]>(key, (entries) => {
-        const known = new Set(entries.map((entry) => entry.game.id));
-        created = games.filter((game) => !known.has(game.id));
-        return highlightsWith(entries, games);
-      });
+      const idsOf = (entries: readonly FavoriteEntry[]) => entries.map((entry) => entry.game.id);
+      const known = new Set(idsOf(previous));
+      const listed = new Set(idsOf(next));
+      const added = next.filter((entry) => !known.has(entry.game.id));
+      await patchQuery<FavoriteEntry[]>(key, (entries) =>
+        sortFavorites([
+          ...arranged(next),
+          ...entries.filter((entry) => !listed.has(entry.game.id)).map((entry) => ({ ...entry, position: null })),
+        ]),
+      );
       try {
-        if (!isDemo) await saveFavoriteHighlights(supabase, games.map((game) => game.id));
+        if (!isDemo)
+          await saveFavoriteArrangement(supabase, me, {
+            added: idsOf(added),
+            shown: idsOf(next.filter((entry) => !entry.hidden)),
+            hidden: idsOf(next.filter((entry) => entry.hidden)),
+          });
       } catch (error) {
-        await patchQuery<FavoriteEntry[]>(key, (entries) =>
-          highlightsWith(entries, previous).filter((entry) => !created.some((game) => game.id === entry.game.id)),
-        );
+        await patchQuery<FavoriteEntry[]>(key, () => [...previous]);
+        void refreshQuery(key, () => fetchFavorites(supabase, me));
         report(error);
         return false;
       }
@@ -223,8 +228,8 @@ export function useDiaryActions() {
           message: "Favoritos do perfil atualizados",
           undo: () =>
             void (async () => {
-              if (!(await setHighlights(previous, games, { quiet: true }))) return;
-              for (const game of created) await setFavorite(game, false, { quiet: true });
+              if (!(await arrangeFavorites(previous, next, { quiet: true }))) return;
+              for (const entry of added) await setFavorite(entry.game, false, { quiet: true });
             })(),
         });
       return true;
@@ -412,7 +417,7 @@ export function useDiaryActions() {
       editLog,
       removeLog,
       setStatus,
-      setHighlights,
+      arrangeFavorites,
       setFavorite,
       setFollow,
       addList,

@@ -5,10 +5,11 @@ import { controlTextStyle, decorInk, decorOutline, radii, spacing, themedStyles,
 import type { VoteChoice } from '@clube-do-jogo/domain';
 import { voteChoiceOptions } from './vote-choice-options';
 
-export function PreferenceButtons({ value, counts, closed = false, disabled, onChange }: {
+export function PreferenceButtons({ value, counts, closed = false, tinted = false, disabled, onChange }: {
   value: VoteChoice | null;
   counts?: Record<VoteChoice, number>;
   closed?: boolean;
+  tinted?: boolean;
   disabled?: boolean;
   onChange: (choice: VoteChoice) => void;
 }) {
@@ -20,7 +21,7 @@ export function PreferenceButtons({ value, counts, closed = false, disabled, onC
     <View style={styles.row}>
       {voteChoiceOptions.map(option => {
         const active = value === option.value;
-        const color = active ? decor?.onInk ?? option.selected(colors) : colors.zinc400;
+        const color = active ? decor?.onInk ?? option.selected(colors) : tinted ? option.accent(colors) : colors.zinc400;
         const votes = counts ? `: ${counts[option.value]} ${counts[option.value] === 1 ? 'voto' : 'votos'}` : '';
         return (
           <Pressable

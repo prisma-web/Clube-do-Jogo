@@ -229,14 +229,6 @@ export function shouldHideReview(log: Pick<GameLog, 'spoiler' | 'review' | 'user
   return Boolean(log.review) && log.spoiler && log.user_id !== viewerId;
 }
 
-export function favoriteSlots<T extends { position: number | null }>(favorites: readonly T[]): Array<T | null> {
-  const slots: Array<T | null> = Array.from({ length: FAVORITE_SLOTS }, () => null);
-  for (const favorite of favorites) {
-    if (favorite.position && favorite.position >= 1 && favorite.position <= FAVORITE_SLOTS) slots[favorite.position - 1] = favorite;
-  }
-  return slots;
-}
-
 export function loadedTail<T>(fresh: readonly T[], current: readonly T[], keyOf: (row: T) => string): T[] {
   if (!fresh.length || current.length <= fresh.length) return [];
   const lastKey = keyOf(fresh[fresh.length - 1]);

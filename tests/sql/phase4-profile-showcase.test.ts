@@ -12,7 +12,7 @@ const G4 = w.id(205);
 before(async () => {
   await setup(db, w);
   if (process.env.PHASE4_REAPPLY === '1') {
-    for (const name of ['20261129030000_phase4_profile_showcase.sql', '20261129040000_phase4_backdrop_intensity.sql']) {
+    for (const name of ['20261129030000_phase4_profile_showcase.sql', '20261129040000_phase4_backdrop_intensity.sql', '20261203170000_favorite_visibility.sql']) {
       const sql = readFileSync(new URL(`../../supabase/migrations/${name}`, import.meta.url), 'utf8');
       await db.query(sql.replace(/^\s*(BEGIN|COMMIT);/gm, ''));
     }
@@ -31,7 +31,40 @@ step('favorites: five highlights fit, a sixth does not', async () => {
   );
   assert.equal(await failure('set_favorite_games($1)', [[...five, w.id(999)]]), 'favorites_limit');
   await asRoot();
-  assert.match((await attempt('UPDATE favorite_games SET position = 6 WHERE user_id = $1 AND game_id = $2', [w.U.C, G0])).error?.constraint || '', /favorite_games_position_range/);
+  assert.match((await attempt('UPDATE favorite_games SET position = 501 WHERE user_id = $1 AND game_id = $2', [w.U.C, G0])).error?.constraint || '', /favorite_games_position_range/);
+});
+
+step('favorites: the owner orders all of them and hides some, in one step', async () => {
+  const places = () => rows('SELECT game_id, position, hidden FROM favorite_games WHERE user_id = $1 ORDER BY position NULLS LAST, game_id', [w.U.C]);
+  await as('C');
+  await resetLimits();
+  await call('set_favorite_games($1)', [[G0, G1, G2, G3]]);
+  await call('arrange_favorite_games($1, $2)', [[G2, w.id(999), G0], [G1]]);
+  const arranged = [
+    { game_id: G2, position: 1, hidden: false },
+    { game_id: G0, position: 3, hidden: false },
+    { game_id: G1, position: null, hidden: true },
+    { game_id: G3, position: null, hidden: false },
+  ];
+  assert.deepEqual(await places(), arranged, 'one favorited meanwhile stays visible, one removed meanwhile does not come back');
+  assert.equal(await failure('arrange_favorite_games($1, $2)', [[G2, G0], [G0]]), 'favorites_order_invalid', 'shown and hidden at once');
+  assert.equal(await failure('arrange_favorite_games($1)', [[G0, null]]), 'favorites_order_invalid');
+  assert.equal(await failure('arrange_favorite_games($1)', [Array.from({ length: 501 }, (_, index) => w.id(2000 + index))]), 'favorites_order_invalid');
+  assert.deepEqual(await places(), arranged, 'a refused order changes nothing');
+
+  await as('D');
+  await resetLimits();
+  await call('arrange_favorite_games($1, $2)', [[G1], [G2]]);
+  await as('F');
+  assert.deepEqual(await rows('SELECT game_id FROM favorite_games WHERE user_id = $1 AND game_id = ANY ($2) ORDER BY game_id', [w.U.C, [G0, G1, G2]]), [
+    { game_id: G0 }, { game_id: G2 },
+  ], 'a stranger reads what is shown; another account changes nothing');
+  await as(null);
+  assert.match((await failure('arrange_favorite_games($1)', [[G0]])) || '', /permission denied/);
+
+  await as('C');
+  await call('arrange_favorite_games($1)', [[G1, G0]]);
+  assert.deepEqual((await places()).slice(0, 2), [{ game_id: G1, position: 1, hidden: false }, { game_id: G0, position: 2, hidden: false }], 'shown again');
 });
 
 step('backdrop: the owner sets games and tone; co-members read them; nobody else writes them', async () => {

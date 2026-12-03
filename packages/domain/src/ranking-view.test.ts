@@ -8,6 +8,7 @@ import {
   rankingGroups,
   rankingPlacements,
   rankingPointsUnit,
+  startsPlacement,
   takeRankingGroups,
 } from './ranking-view';
 import type { RankingItem } from './types';
@@ -156,4 +157,9 @@ test('groupRankingByDay groups items on the same Fortaleza day even across UTC m
   const groups = groupRankingByDay(items, new Date('2026-09-10T13:00:00.000Z'));
   assert.equal(groups.length, 1);
   assert.equal(groups[0].items.length, 2);
+});
+
+test('startsPlacement marks only the first row of each tie', () => {
+  const rows = [1, 1, 3, 4, 4].map(rank => ({ rank }));
+  assert.deepEqual(rows.map((_, index) => startsPlacement(rows, index)), [true, false, true, true, false]);
 });

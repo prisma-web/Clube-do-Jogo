@@ -7,6 +7,7 @@ import { Screen } from '@/components/Screen';
 import { AppHeader } from '@/components/AppHeader';
 import { AddGameToVoteSheet } from '@/components/AddGameToVoteSheet';
 import { Chip } from '@/components/Chip';
+import { PlacementMedal } from '@/components/PlacementMedal';
 import { PreferenceButtons } from '@/components/PreferenceButtons';
 import { Sheet } from '@/components/Sheet';
 import { VoteParticipantsSheet } from '@/components/VoteParticipantsSheet';
@@ -20,7 +21,7 @@ import { NoClubState } from '@/features/clubs';
 import { VotingDeckGate } from '@/features/voting/VotingDeckGate';
 import { useBacklog, useRanking, useVote } from '@/state/queries';
 import { usePersistentState } from '@/hooks/use-persistent-state';
-import { decorInk, decorInkText, decorPanel, decorSquare, themedStyles, useThemeColors, useThemeDecor, radii, spacing, typography } from '@/theme';
+import { decorInk, decorPanel, decorSquare, themedStyles, useThemeColors, useThemeDecor, radii, spacing, typography } from '@/theme';
 import { AvatarStack } from '@/features/club/CycleHero';
 import {
   emptyChoiceProfiles,
@@ -234,18 +235,7 @@ function RankingContent() {
           <View>
             {group.placement !== null && group.points !== null ? (
               <View style={styles.groupHeader}>
-                <View
-                  style={[
-                    styles.medal,
-                    group.placement === 1 && styles.medalGold,
-                    group.placement === 2 && styles.medalSilver,
-                    group.placement === 3 && styles.medalBronze,
-                  ]}
-                  accessible
-                  accessibilityLabel={`${group.label} lugar`}
-                >
-                  <Text style={[styles.medalText, group.placement <= 3 && styles.medalTextDark]}>{group.label}</Text>
-                </View>
+                <PlacementMedal value={group.placement} />
                 <AnimatedPoints value={group.points} style={styles.groupPoints} />
                 {group.items.length > 1 ? <Text style={styles.groupCount}>{group.items.length} jogos</Text> : null}
               </View>
@@ -454,22 +444,6 @@ const useStyles = themedStyles((colors, { decor }) => ({
   groupPoints: { fontSize: 18, fontWeight: '700', color: colors.foreground },
   groupCount: { marginLeft: 'auto', fontSize: 13, fontWeight: '500', color: colors.zinc400 },
   dayLabel: { fontSize: 14, fontWeight: '700', color: colors.zinc300, marginTop: spacing.sm, marginBottom: spacing.sm, paddingHorizontal: spacing.md },
-  medal: {
-    width: 44,
-    height: 44,
-    borderRadius: radii.full,
-    borderWidth: 1,
-    borderColor: colors.hairline,
-    backgroundColor: colors.zinc800,
-    alignItems: 'center',
-    justifyContent: 'center',
-    ...(decor && { ...decorInk(decor, 'control'), borderWidth: 2, borderColor: decor.medalEdge }),
-  },
-  medalGold: { backgroundColor: colors.amber400, borderColor: colors.amber300, ...(decor && { backgroundColor: decor.medals[0], borderColor: decor.medalEdge }) },
-  medalSilver: { backgroundColor: colors.zinc300, borderColor: colors.zinc400, ...(decor && { backgroundColor: decor.medals[1], borderColor: decor.medalEdge }) },
-  medalBronze: { backgroundColor: '#b3672b', borderColor: '#8a4e20', ...(decor && { backgroundColor: decor.medals[2], borderColor: decor.medalEdge }) },
-  medalText: { fontSize: 18, fontWeight: '900', color: colors.zinc300, ...decorInkText(decor) },
-  medalTextDark: { color: colors.amber950, ...decorInkText(decor) },
   card: {
     borderRadius: radii.xxl,
     borderWidth: 1,

@@ -5,7 +5,7 @@ import { useRouter } from 'expo-router';
 import { Screen } from '@/components/Screen';
 import { AppHeader } from '@/components/AppHeader';
 import { Chip } from '@/components/Chip';
-import { Sheet } from '@/components/Sheet';
+import { Sheet, SheetScrollView } from '@/components/Sheet';
 import { GameListRow } from '@/components/GameListRow';
 import { EmptyState, ErrorState, LoadingState } from '@/components/StateViews';
 import { useShelves } from '@/state/diary-queries';
@@ -209,9 +209,8 @@ export default function DiscoverScreen() {
         />
       ) : null}
 
-
       <Sheet visible={filtersOpen} title="Filtros e exibição" onClose={() => setFiltersOpen(false)}>
-        <View style={styles.filterBody}>
+        <SheetScrollView contentContainerStyle={styles.filterBody}>
           <Text style={styles.filterLabel}>Exibição</Text>
           <View style={styles.filterOptions}>
             <Chip label="Grade" icon="grid-outline" selected={view === 'grid'} onPress={() => setView('grid')} />
@@ -248,7 +247,7 @@ export default function DiscoverScreen() {
               <Text style={styles.clearButtonLabel}>Limpar filtros</Text>
             </Pressable>
           ) : null}
-        </View>
+        </SheetScrollView>
       </Sheet>
     </Screen>
   );

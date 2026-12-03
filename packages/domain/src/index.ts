@@ -38,6 +38,7 @@ export * from './meetings';
 export * from './mentions';
 export * from './notifications';
 export * from './diary';
+export * from './log-platform';
 export * from './stable-errors';
 export * from './diary-view';
 export * from './profile-view';

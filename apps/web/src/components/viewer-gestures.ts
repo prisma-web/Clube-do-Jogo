@@ -28,3 +28,25 @@ export function isDoubleTap(
       Math.hypot(current.x - previous.x, current.y - previous.y) < DOUBLE_TAP_DISTANCE,
   );
 }
+
+const DISMISS_SHRINK = 0.25;
+const DISMISS_FADE = 0.85;
+const SETTLE_RATE = 16;
+const MAX_CARRIED_SPEED = 1200;
+
+export function dismissFrame(dx: number, dy: number, grab: { x: number; y: number }, height: number) {
+  const pulled = dy > 0 ? dy : dy * 0.3;
+  const progress = Math.min(1, Math.abs(pulled) / Math.max(1, height * 0.45));
+  const scale = 1 - progress * DISMISS_SHRINK;
+  return {
+    x: dx + grab.x * (1 - scale),
+    y: pulled + grab.y * (1 - scale),
+    scale,
+    shade: 1 - progress * DISMISS_FADE,
+  };
+}
+
+export function carriedSpeed(speed: number, distance: number) {
+  const limit = speed * distance > 0 ? Math.min(MAX_CARRIED_SPEED, Math.abs(distance) * SETTLE_RATE) : MAX_CARRIED_SPEED;
+  return Math.max(-limit, Math.min(limit, speed));
+}

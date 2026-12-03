@@ -26,7 +26,8 @@ import { useStaleQuery } from "@/hooks/use-stale-query";
 import { rankingGroups, rankingPointsUnit, takeRankingGroups, type RankingGroup, type RankingView } from "@clube-do-jogo/domain";
 import { useApp } from "@/components/app-provider";
 import { PreferenceParticipantsDialog } from "@/components/preference-participants-dialog";
-import { voteChoiceOptions } from "@/components/vote-choice-options";
+import { PlacementMedal } from "@/components/placement-medal";
+import { VoteButtons } from "@/components/vote-buttons";
 import { useUrlDialog } from "@/hooks/use-url-state";
 import { ClubGameAdminDialog } from "@/components/club-game-admin-dialog";
 import { CustomGameBadge } from "@/components/custom-game/custom-game-badge";
@@ -66,68 +67,12 @@ function Points({ value, className }: { value: number; className?: string }) {
   );
 }
 
-function PreferenceButtons({
-  value,
-  counts,
-  closed = false,
-  wouldPlayBlocked = false,
-  onChange,
-  className,
-}: {
-  value: VoteChoice | null;
-  counts?: Record<VoteChoice, number>;
-  closed?: boolean;
-  wouldPlayBlocked?: boolean;
-  onChange: (choice: VoteChoice) => void;
-  className?: string;
-}) {
-  return (
-    <div className={cn("grid grid-cols-3 gap-2", className)}>
-      {voteChoiceOptions.map((option) => {
-        const active = value === option.value;
-        const blocked = option.value === "would_play" && wouldPlayBlocked && !active;
-        const count = counts?.[option.value];
-        return (
-          <button
-            key={option.value}
-            type="button"
-            data-choice={option.value}
-            disabled={blocked}
-            title={blocked ? "Você já usou todos os seus votos “Jogaria” neste ciclo." : undefined}
-            aria-label={[
-              count === undefined ? option.label : `${option.label}: ${count} ${count === 1 ? "voto" : "votos"}`,
-              closed && "Ver quem votou",
-            ].filter(Boolean).join(". ")}
-            aria-pressed={closed ? undefined : active}
-            onClick={() => onChange(option.value)}
-            className={cn(
-              "flex h-14 min-w-0 flex-col items-center justify-center gap-0.5 rounded-control transition-[background-color,color,transform] duration-150 press:scale-[0.97]",
-              option.tone,
-              active ? "tone-soft tone-text" : "bg-fill-4 text-label-2 hover:bg-fill-3 hover:text-label",
-            )}
-          >
-            <span className="flex h-5 items-center gap-1.5">
-              <option.Icon aria-hidden className={cn("size-4 shrink-0", active && "fill-current/20", blocked && "opacity-40")} />
-              {count !== undefined && <span className="tabular text-callout font-semibold leading-none">{count}</span>}
-            </span>
-            <span className={cn("text-footnote leading-4", active && "font-semibold", blocked && "opacity-40")}>{option.label}</span>
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
 function GroupHeader({ group }: { group: RankingGroup }) {
   if (group.placement === null || group.points === null) return <h3 className="list-title mb-1.5 px-4">{group.label}</h3>;
   return (
     <header className="mb-2 flex items-center gap-3 px-1 @2xl:mb-0 @2xl:flex-col @2xl:gap-1.5 @2xl:px-0 @2xl:pt-3">
-      <h3
-        aria-label={`${group.label} lugar`}
-        data-placement={group.placement}
-        className="placement-medal font-display tabular grid h-11 min-w-11 shrink-0 place-items-center rounded-button px-2 text-title3 font-bold"
-      >
-        {group.label}
+      <h3>
+        <PlacementMedal value={group.placement} />
       </h3>
       <Points value={group.points} className="text-title3 font-semibold text-label @2xl:text-callout" />
       {group.items.length > 1 && (
@@ -231,7 +176,7 @@ function RankingRow({
                 </Menu>
               )}
             </div>
-            <PreferenceButtons
+            <VoteButtons
               value={item.myChoice}
               counts={item.choiceCounts}
               closed={historical}
@@ -828,7 +773,7 @@ export function VotingTab() {
                           )}
                         </div>
                       </div>
-                      <PreferenceButtons
+                      <VoteButtons
                         className="mt-3"
                         value={existing?.myChoice || null}
                         wouldPlayBlocked={wouldPlayBlocked}

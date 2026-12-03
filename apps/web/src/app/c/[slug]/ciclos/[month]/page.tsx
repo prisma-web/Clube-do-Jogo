@@ -65,7 +65,7 @@ export default function CyclePage() {
       <CycleHero game={game} cycle={cycle} past rows={progress.data} progressHref="#progresso" headingLevel={1} />
       <MonthClosingPost month={month} />
       <div className="flex flex-col gap-6 min-[900px]:grid min-[900px]:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] min-[900px]:items-start min-[900px]:gap-5">
-        <section aria-label="Conversa do ciclo" className="card order-2 min-w-0 px-4 pb-4 pt-1 min-[900px]:order-none">
+        <section aria-label="Conversa do ciclo" className="order-2 min-w-0 min-[900px]:order-none">
           {threadId ? (
             <Conversation
               key={threadId}

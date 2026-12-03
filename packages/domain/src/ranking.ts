@@ -1,6 +1,13 @@
 import type { Game, RankingFormula, RankingItem, VoteChoice, VoteParticipant } from './types';
+import type { RetrospectiveVoteEra } from './retrospective';
 
 export const voteChoices: readonly VoteChoice[] = ['would_not_play', 'neutral', 'would_play'];
+
+export const voteChoicesByEra: Readonly<Record<RetrospectiveVoteEra, readonly VoteChoice[]>> = {
+  legacy: ['would_play'],
+  binary: voteChoices.filter(choice => choice !== 'neutral'),
+  ternary: voteChoices,
+};
 
 export function isVoteChoice(value: unknown): value is VoteChoice {
   return voteChoices.includes(value as VoteChoice);

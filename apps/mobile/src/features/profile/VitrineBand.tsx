@@ -4,11 +4,12 @@ import { Image } from 'expo-image';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import {
   DEFAULT_FRAMING,
-  FAVORITE_SLOTS,
+  automaticCover,
   backdropLeans,
   backdropLeavesGaps,
   backdropFraming,
   backdropGames,
+  isFavoriteHidden,
   type BackdropFraming,
   type BackdropTone,
 } from '@clube-do-jogo/domain';
@@ -17,7 +18,8 @@ import { gameCoverUrl } from '@/lib/media';
 import { Fade } from '@/components/Fade';
 import { FilterView } from '@/features/themes/FilterView';
 import { useNativeTheme, useThemeColors } from '@/theme';
-import { useFavorites, useProfileShowcase } from '@/state/diary-queries';
+import { useDiaryLogs, useFavorites, useProfileShowcase } from '@/state/diary-queries';
+import { useProfile } from '@/state/profile-queries';
 import {
   VITRINE_COVER_SIZE,
   VITRINE_HEIGHT,
@@ -42,21 +44,37 @@ export interface LiveFraming extends BackdropFraming {
 export function useVitrineData(userId: string) {
   const favorites = useFavorites(userId);
   const showcase = useProfileShowcase(userId);
+  const logs = useDiaryLogs(userId);
+  const profile = useProfile(userId);
   const entries = useMemo(() => favorites.data ?? [], [favorites.data]);
-  const hand = useMemo(() => {
-    const highlights = entries.filter(entry => entry.position).map(entry => entry.game);
-    return (highlights.length ? highlights : entries.map(entry => entry.game)).slice(0, FAVORITE_SLOTS);
-  }, [entries]);
-  const games = useMemo(
-    () => backdropGames(showcase.data?.gameIds, entries.map(entry => entry.game), hand),
-    [entries, hand, showcase.data?.gameIds],
+  const played = useMemo<VitrineGame[]>(
+    () => [...(logs.data?.pages[0]?.entries ?? []), ...(profile.data?.library ?? [])].map(entry => entry.game),
+    [logs.data, profile.data],
   );
+  const games = useMemo(
+    () => backdropGames<VitrineGame>(
+      showcase.data?.gameIds,
+      [...entries.map(entry => entry.game), ...(showcase.data?.games ?? [])],
+      automaticCover<VitrineGame>(entries, played),
+    ),
+    [entries, played, showcase.data],
+  );
+  const hand = useMemo(() => entries.filter(entry => !isFavoriteHidden(entry)).map(entry => entry.game), [entries]);
+  const settled = !favorites.isLoading && !showcase.isLoading && (games.length > 0 || (!logs.isLoading && !profile.isLoading));
+  const loaded = Boolean(favorites.data && showcase.data);
   return {
-    favorites: entries.map(entry => entry.game),
+    favorites: entries,
+    options: entries.length ? entries.map(entry => entry.game) : played,
     showcase: showcase.data,
     hand,
     games,
-    settled: !favorites.isLoading && !showcase.isLoading,
+    settled,
+    editable: settled && loaded,
+    failed: [favorites, showcase].some(query => !query.data && !query.isFetching && (query.isError || query.isPaused)),
+    retry: () => {
+      if (!favorites.data) void favorites.refetch();
+      if (!showcase.data) void showcase.refetch();
+    },
   };
 }
 
@@ -68,7 +86,7 @@ export function toneColor(tone: BackdropTone, accent: string) {
   return tone.key === 'accent' ? accent : `hsl(${tone.hue}, ${tone.saturation}%, 50%)`;
 }
 
-export function VitrineBand({ seed, games, framing, tone, intensity, width, live, selectedId, revealOnLoad = true, onSizes, children }: {
+export function VitrineBand({ seed, games, framing, tone, intensity, width, live, selectedId, revealOnLoad = true, blank = false, onSizes, children }: {
   seed: string;
   games: readonly VitrineGame[];
   framing: Readonly<Record<string, BackdropFraming>>;
@@ -78,6 +96,7 @@ export function VitrineBand({ seed, games, framing, tone, intensity, width, live
   live?: SharedValue<LiveFraming>;
   selectedId?: string | null;
   revealOnLoad?: boolean;
+  blank?: boolean;
   onSizes?: (sizes: Record<string, Size>) => void;
   children?: ReactNode;
 }) {
@@ -139,11 +158,35 @@ export function VitrineBand({ seed, games, framing, tone, intensity, width, live
           {theme.isLight ? <View style={[StyleSheet.absoluteFill, styles.lightWash]} /> : null}
           <View style={[StyleSheet.absoluteFill, theme.isLight ? styles.vignetteLight : styles.vignette]} />
         </Animated.View>
+      ) : blank ? (
+        <>
+          <BlankPanels seed={seed} width={width} tint={tone.saturation > 0 || tone.key === 'accent' ? tint : 'hsl(0, 0%, 50%)'} />
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.background, opacity: 0.22 }]} />
+          {theme.isLight ? <View style={[StyleSheet.absoluteFill, styles.lightWash]} /> : null}
+        </>
       ) : null}
       <Fade color={colors.background} height={96} />
       {children}
     </View>
   );
+}
+
+const BLANK_SHADES = [0.42, 0.7, 0.52, 0.85, 0.46];
+
+function BlankPanels({ seed, width, tint }: { seed: string; width: number; tint: string }) {
+  const panels = vitrinePanels(vitrineBand(backdropLeans(BLANK_SHADES.length, seed), width));
+  return panels.map((panel, index) => (
+    <View key={index} style={StyleSheet.absoluteFill} pointerEvents="none">
+      <EdgeClip edge={panel.left} side="left" bandWidth={width}>
+        <EdgeClip edge={panel.right} side="right" bandWidth={width}>
+          <View style={[styles.box, styles.blank, { left: panel.boxLeft, width: panel.boxWidth }]}>
+            <View style={[StyleSheet.absoluteFill, { backgroundColor: tint, opacity: BLANK_SHADES[index] }]} />
+            <View style={[StyleSheet.absoluteFill, styles.blankShade]} />
+          </View>
+        </EdgeClip>
+      </EdgeClip>
+    </View>
+  ));
 }
 
 function Panel({ id, url, geometry, bandWidth, image, framing, live, dimmed, depth, tint, tintOpacity, onSize }: {
@@ -216,6 +259,8 @@ const styles = StyleSheet.create({
   box: { position: 'absolute', top: 0, height: VITRINE_HEIGHT, overflow: 'hidden', isolation: 'isolate' },
   imageFrame: { position: 'absolute', left: 0, top: 0, boxShadow: '0 0 28px rgba(0,0,0,0.7)' },
   fill: { ...StyleSheet.absoluteFill, opacity: 0.55 },
+  blank: { backgroundColor: 'hsl(198, 20%, 9%)' },
+  blankShade: { experimental_backgroundImage: 'linear-gradient(160deg, transparent, rgba(0,0,0,0.55) 85%)' },
   lighten: { backgroundColor: 'hsl(198, 50%, 9%)', mixBlendMode: 'lighten' },
   panelVignette: { experimental_backgroundImage: 'radial-gradient(ellipse 70% 65% at 50% 45%, transparent 40%, rgba(0,0,0,0.6))' },
   lightWash: { backgroundColor: 'rgba(255,255,255,0.5)' },
