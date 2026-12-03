@@ -72,12 +72,16 @@ export function shelvesByStatus<T extends { status: GameStatus }>(entries: reado
   return shelves;
 }
 
-export function sortFavorites<T extends { position: number | null; created_at: string }>(entries: readonly T[]): T[] {
+export function isFavoriteHidden(entry: { position: number | null; hidden?: boolean }): boolean {
+  return Boolean(entry.hidden) && !entry.position;
+}
+
+export function sortFavorites<T extends { position: number | null; created_at: string; hidden?: boolean }>(entries: readonly T[]): T[] {
   return [...entries].sort((a, b) => {
     if (a.position && b.position) return a.position - b.position;
     if (a.position) return -1;
     if (b.position) return 1;
-    return b.created_at.localeCompare(a.created_at);
+    return Number(isFavoriteHidden(a)) - Number(isFavoriteHidden(b)) || b.created_at.localeCompare(a.created_at);
   });
 }
 

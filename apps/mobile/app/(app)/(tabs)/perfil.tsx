@@ -9,11 +9,14 @@ import { ProfileEditSheet } from '@/features/profile/ProfileEditSheet';
 import { PlatformPicker } from '@/features/profile/PlatformPicker';
 import { ProfileTabs } from '@/features/profile/ProfileTabs';
 import { ProfileVitrine } from '@/features/profile/ProfileVitrine';
+import { FavoritesSheet } from '@/features/profile/FavoritesSheet';
+import { shareProfile } from '@/features/profile/share-profile';
 import { VitrineEditor } from '@/features/profile/VitrineEditor';
 import { RETROSPECTIVE_SEASON_HINT, retrospectiveViewParams } from '@/features/retrospective';
 import { getRetrospectiveAvailability } from '@clube-do-jogo/domain';
 import { useApp } from '@/state/app-provider';
 import { useClubBadges } from '@/state/badge-queries';
+import { useFavorites } from '@/state/diary-queries';
 import { useProfile, useUpdateProfile } from '@/state/profile-queries';
 import { radii, spacing, themedStyles, useThemeColors, pressedStyle } from '@/theme';
 
@@ -28,6 +31,8 @@ export default function ProfileScreen() {
   const updateProfile = useUpdateProfile();
   const [editOpen, setEditOpen] = useState(false);
   const [platformsOpen, setPlatformsOpen] = useState(false);
+  const favorites = useFavorites();
+  const [favoritesOpen, setFavoritesOpen] = useState(false);
   const [vitrineOpen, setVitrineOpen] = useState(false);
 
   const loading = useLoadingHold(profileQuery.isLoading);
@@ -61,6 +66,7 @@ export default function ProfileScreen() {
         bio={person.bio}
         avatarUrl={person.avatar_url}
         avatarCrop={person.avatar_crop}
+        onEditFavorites={() => setFavoritesOpen(true)}
         actions={
           <>
             <Pressable hitSlop={3} onPress={() => setEditOpen(true)} accessibilityRole="button" style={pressedStyle(styles.pill)}>
@@ -68,9 +74,14 @@ export default function ProfileScreen() {
               <Text style={styles.pillLabel}>Editar perfil</Text>
             </Pressable>
             {!isDemo ? (
-              <Pressable onPress={() => setVitrineOpen(true)} accessibilityRole="button" accessibilityLabel="Editar vitrine" hitSlop={3} style={pressedStyle(styles.pill)}>
+              <Pressable onPress={() => setVitrineOpen(true)} accessibilityRole="button" accessibilityLabel="Editar capa do perfil" hitSlop={3} style={pressedStyle(styles.pill)}>
                 <Ionicons name="images-outline" size={15} color={colors.zinc300} />
-                <Text style={styles.pillLabel}>Vitrine</Text>
+                <Text style={styles.pillLabel}>Capa</Text>
+              </Pressable>
+            ) : null}
+            {!isDemo ? (
+              <Pressable hitSlop={3} onPress={() => void shareProfile(person.id)} accessibilityRole="button" accessibilityLabel="Compartilhar perfil" style={pressedStyle(styles.roundPill)}>
+                <Ionicons name="share-social-outline" size={18} color={colors.zinc300} />
               </Pressable>
             ) : null}
             <Pressable hitSlop={3} onPress={() => router.push('/(app)/configuracoes')} accessibilityRole="button" accessibilityLabel="Ajustes" style={pressedStyle(styles.roundPill)}>
@@ -106,6 +117,7 @@ export default function ProfileScreen() {
         />
       ) : null}
       <PlatformPicker visible={platformsOpen} onClose={() => setPlatformsOpen(false)} />
+      {favoritesOpen && favorites.data ? <FavoritesSheet entries={favorites.data} onClose={() => setFavoritesOpen(false)} /> : null}
       {vitrineOpen ? <VitrineEditor userId={person.id} onClose={() => setVitrineOpen(false)} /> : null}
     </Screen>
   );

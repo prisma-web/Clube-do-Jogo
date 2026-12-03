@@ -1,11 +1,11 @@
-import { Pressable, Share, Text } from 'react-native';
+import { Pressable, Text } from 'react-native';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Screen } from '@/components/Screen';
 import { EmptyState, ErrorState, LoadingState } from '@/components/StateViews';
 import { ProfileTabs } from '@/features/profile/ProfileTabs';
 import { ProfileVitrine } from '@/features/profile/ProfileVitrine';
-import { getCanonicalProfileUrl } from '@/features/media/canonical-url';
+import { shareProfile } from '@/features/profile/share-profile';
 import { useApp } from '@/state/app-provider';
 import { useClubBadges } from '@/state/badge-queries';
 import { useFollow, useProfileStats } from '@/state/diary-queries';
@@ -41,22 +41,13 @@ export default function MemberProfileScreen() {
   const visible = stats.data?.visible ? stats.data : null;
   const following = visible?.is_following ?? false;
 
-  async function shareProfile() {
-    const url = getCanonicalProfileUrl(profileId);
-    if (!url) return;
-    try {
-      await Share.share({ message: url, url });
-    } catch {
-    }
-  }
-
   return (
     <Screen edges={[]} onRefresh={() => { void profileQuery.refetch(); void stats.refetch(); void badgesQuery.refetch(); }} refreshing={profileQuery.isRefetching}>
       <Stack.Screen
         options={{
           title: profile.name || 'Perfil',
           headerRight: () => (
-            <Pressable onPress={() => void shareProfile()} accessibilityRole="button" accessibilityLabel="Compartilhar perfil" hitSlop={8}>
+            <Pressable onPress={() => void shareProfile(profileId)} accessibilityRole="button" accessibilityLabel="Compartilhar perfil" hitSlop={8}>
               <Ionicons name="share-outline" size={20} color={colors.zinc300} />
             </Pressable>
           ),
