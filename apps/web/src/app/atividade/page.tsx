@@ -12,7 +12,7 @@ const TABS = ["notificacoes", "amigos"] as const;
 
 export default function AtividadePage() {
   const badges = useNotificationBadgeValues();
-  const [tab, setTab] = useUrlTab("aba", TABS, "notificacoes");
+  const [tab, setTab, tabReady] = useUrlTab("aba", TABS, "notificacoes");
   return (
     <div className="mx-auto w-full max-w-2xl space-y-4">
       <h1 className="font-display hidden text-large-title text-label min-[900px]:block">Atividade</h1>
@@ -36,7 +36,7 @@ export default function AtividadePage() {
         ]}
       />
       <TabPanel id="atividade" tabs={TABS} value={tab} className="min-h-[60svh]">
-        {tab === "notificacoes" ? <NotificationCenter /> : <FriendActivity />}
+        {!tabReady ? null : tab === "notificacoes" ? <NotificationCenter /> : <FriendActivity />}
       </TabPanel>
     </div>
   );
