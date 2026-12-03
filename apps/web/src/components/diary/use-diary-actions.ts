@@ -19,7 +19,6 @@ import {
   diaryErrorMessage,
   diaryKeys,
   fetchFavorites,
-  fetchFriendActivity,
   fetchGameDiary,
   fetchProfileStats,
   fetchShelves,
@@ -302,7 +301,7 @@ export function useDiaryActions() {
           undo: () => void setFollow(person, !follow, { quiet: true }),
         });
       if (!isDemo) {
-        void refreshQuery(cacheKey(diaryKeys.friends), () => fetchFriendActivity(supabase));
+        invalidateStaleQueries("explore-friends");
         refreshStats(person.id);
       }
       return true;

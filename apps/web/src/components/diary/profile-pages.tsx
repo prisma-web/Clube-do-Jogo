@@ -104,7 +104,7 @@ export const ProfilePeopleScreen = personal(function ProfilePeopleScreen({ profi
                     ? "Você ainda não segue ninguém"
                     : `${name} ainda não segue ninguém`
               }
-              message={self && direction === "following" ? "Em Início › Amigos há sugestões das pessoas dos seus clubes." : undefined}
+              message={self && direction === "following" ? "Encontre pessoas em Buscar › Pessoas." : undefined}
             />
           ) : (
             <div className="space-y-2">

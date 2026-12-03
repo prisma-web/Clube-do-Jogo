@@ -12,7 +12,6 @@ import {
   NotebookPen,
   Search,
   Shapes,
-  SlidersHorizontal,
   StickyNote,
   Trophy,
   UsersRound,
@@ -93,10 +92,11 @@ export function useTabMenuSpecs({
     buscar: () => ({
       title: "Buscar",
       items: [
-        { key: "buscar", label: "Buscar", icon: icon(Search) },
-        { key: "filtros", label: "Filtros", icon: icon(SlidersHorizontal) },
+        { key: "/jogos?buscar=1", label: "Buscar", icon: icon(Search) },
+        { key: "/jogos?em=listas", label: "Listas", icon: icon(ListOrdered) },
+        { key: "/jogos?em=pessoas", label: "Pessoas", icon: icon(UsersRound) },
       ],
-      onPick: (key) => go(`/jogos?${key}=1`),
+      onPick: go,
     }),
     biblioteca: () => ({
       title: "Biblioteca",

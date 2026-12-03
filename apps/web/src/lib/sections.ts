@@ -42,6 +42,12 @@ const DIARY_TAB_PAGES: Record<string, string> = {
   listas: "/biblioteca/listas",
 };
 
-export function libraryHrefForDiaryTab(tab: string | null | undefined) {
-  return DIARY_TAB_PAGES[tab ?? ""] ?? "/biblioteca/diario";
+export function libraryHrefForDiary(params: Record<string, string | string[] | undefined>) {
+  const { aba, prateleira, ...rest } = params;
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(rest)) if (typeof value === "string") query.set(key, value);
+  if (aba === "favoritos") query.set("favoritos", "1");
+  if (aba === "jogos" && typeof prateleira === "string") query.set("status", prateleira);
+  const page = (typeof aba === "string" && DIARY_TAB_PAGES[aba]) || "/biblioteca/diario";
+  return query.size ? `${page}?${query}` : page;
 }

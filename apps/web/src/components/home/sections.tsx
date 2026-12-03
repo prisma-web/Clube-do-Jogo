@@ -1,13 +1,10 @@
 "use client";
 
 import { ChevronRight } from "lucide-react";
-import type { CommunityList, CommunityPerson, StaffPostCard } from "@clube-do-jogo/domain";
+import type { CommunityList, StaffPostCard } from "@clube-do-jogo/domain";
 import Link from "@/components/app-link";
-import { FollowButton } from "@/components/diary/follow-button";
-import { profileHref } from "@/components/diary/parts";
 import { GameCollection, type GameEntry } from "@/components/game/game-card";
 import { GameCover } from "@/components/game-cover";
-import { Avatar } from "@/components/ui/avatar";
 import { HorizontalScroller } from "@/components/ui/horizontal-scroller";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -79,27 +76,6 @@ export function StaffPosts({ posts }: { posts: readonly StaffPostCard[] }) {
         </Link>
       ))}
     </HorizontalScroller>
-  );
-}
-
-export function PeopleRows({ people }: { people: readonly CommunityPerson[] }) {
-  return (
-    <ul className="card divide-y divide-separator overflow-hidden">
-      {people.map((person) => (
-        <li key={person.id} className="flex min-h-[4rem] items-center gap-3 px-4 py-2">
-          <Link href={profileHref(person.id)} className="flex min-h-11 min-w-0 flex-1 items-center gap-3">
-            <Avatar src={person.avatar_url} crop={person.avatar_crop} name={person.name} className="size-10" />
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-body text-label">{person.name}</span>
-              {(person.follows_me || person.bio) && (
-                <span className="block truncate text-footnote text-label-2">{person.follows_me ? "Segue você" : person.bio}</span>
-              )}
-            </span>
-          </Link>
-          {!person.is_self && <FollowButton userId={person.id} name={person.name} size="sm" />}
-        </li>
-      ))}
-    </ul>
   );
 }
 

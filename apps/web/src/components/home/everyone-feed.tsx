@@ -3,11 +3,12 @@
 import type { Game, GameCardData } from "@clube-do-jogo/domain";
 import { useApp } from "@/components/app-provider";
 import type { GameEntry } from "@/components/game/game-card";
+import { CommunityPeople } from "@/components/search/community-results";
 import { QueryState } from "@/components/ui/query-state";
 import { formatShortDay } from "@/lib/diary";
 import { ActivityCard } from "./activity-card";
 import { GotyCard } from "./goty-card";
-import { GameShelf, HomeSection, ListShelf, PeopleRows, SectionsSkeleton, StaffPosts } from "./sections";
+import { GameShelf, HomeSection, ListShelf, SectionsSkeleton, StaffPosts } from "./sections";
 import { useExploreHome } from "./use-explore";
 
 const REVIEWS = 4;
@@ -71,7 +72,7 @@ export function EveryoneFeed() {
             )}
             {people.length > 0 && (
               <HomeSection title="Pessoas para seguir" href="/jogos?em=pessoas">
-                <PeopleRows people={people.slice(0, PEOPLE)} />
+                <CommunityPeople people={people.slice(0, PEOPLE)} />
               </HomeSection>
             )}
           </div>
