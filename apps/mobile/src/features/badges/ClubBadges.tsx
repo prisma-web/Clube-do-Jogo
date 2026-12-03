@@ -60,7 +60,7 @@ function BadgeCard({ badge }: { badge: ClubBadge }) {
   const tone = badgeTone(colors, badge.kind);
   return (
     <View
-      style={[styles.card, { borderLeftColor: tone }]}
+      style={styles.card}
       accessible
       accessibilityLabel={`${clubBadgeTitle(badge)}, ${badge.game.title}. ${clubBadgeDescription(badge)}`}
       testID={`badge-card-${badge.id}`}
@@ -110,15 +110,14 @@ const useStyles = themedStyles(colors => ({
   },
   medalEmoji: { fontSize: 10, lineHeight: 13 },
   medalLabel: { ...typography.tiny, color: colors.zinc300, fontWeight: '700', flexShrink: 1 },
-  shelf: { gap: spacing.sm, marginBottom: spacing.lg },
-  shelfTitle: { ...typography.tiny, color: colors.zinc500, fontWeight: '900', textTransform: 'uppercase', letterSpacing: 1, paddingHorizontal: spacing.xs },
+  shelf: { gap: spacing.sm },
+  shelfTitle: { ...typography.h3, fontSize: 18, color: colors.foreground },
   card: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
     borderRadius: radii.xl,
     borderWidth: 1,
-    borderLeftWidth: 3,
     borderColor: colors.hairline,
     backgroundColor: colors.surfaceSofter,
     padding: spacing.sm,

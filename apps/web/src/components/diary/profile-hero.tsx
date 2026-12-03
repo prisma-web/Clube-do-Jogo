@@ -15,6 +15,7 @@ import { FavoritesEditor, useFavorites } from "./favorites-editor";
 import { FavoritesShowcase, FavoritesShowcaseSkeleton } from "./favorites-showcase";
 import { HERO_DISSOLVE, ProfileBackdrop } from "./profile-backdrop";
 import { useProfileStats } from "./profile-diary-sections";
+import { ProfileNumbers } from "./profile-numbers";
 import { personal, useDiary } from "./scope";
 import { ShowcaseEditor } from "./showcase-editor";
 
@@ -155,7 +156,10 @@ export const ProfileHero = personal(function ProfileHero({
           {editingShowcase && <div className={cn("pointer-events-none invisible absolute inset-x-0 top-0", BAND)}>{frame}</div>}
         </div>
       )}
-      <div className={cn("relative", band && "-mt-11 sm:-mt-14")}>{identity}</div>
+      <div className={cn("relative", band && "-mt-11 sm:-mt-14")}>
+        {identity}
+        <ProfileNumbers profileId={profileId} mine={mine} />
+      </div>
       <div className="mt-4 sm:mt-6">{loading ? <FavoritesShowcaseSkeleton /> : <FavoritesShowcase entries={highlights} />}</div>
       {mine && (
         <>

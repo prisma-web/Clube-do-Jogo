@@ -2,7 +2,7 @@
 import { useClub } from "@/components/club-provider";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, CloudOff, Gamepad2, ImagePlus, Library, Lock, Plus, Trophy, UserRound } from "lucide-react";
+import { Check, CloudOff, ImagePlus, Plus, UserRound } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { fetchProfileWithGames } from "@/lib/data";
@@ -16,27 +16,21 @@ import { EmptyState } from "./ui/empty-state";
 import { Notice } from "./ui/form";
 import { PosterGrid } from "./ui/poster";
 import { PosterGridSkeleton } from "./ui/poster-card";
-import { TabBar } from "./ui/segmented";
-import { TabPanel } from "./ui/tab-swipe";
 import { Sheet } from "./ui/sheet";
 import { DelayedSkeleton, Skeleton } from "./ui/skeleton";
 import { TextField } from "./ui/text-field";
-import { FavoriteGameCard } from "./favorite-game-card";
-import { PlatformCard } from "./platform-card";
 import { FollowButton } from "./diary/follow-button";
-import { ProfileDiarySections } from "./diary/profile-diary-sections";
+import { ProfileTabs } from "./diary/profile-tabs";
 import { ProfileHero } from "./diary/profile-hero";
-import { ProfileAudienceProvider, parseAudience, useLibraryAccess } from "./diary/profile-audience";
+import { ProfileAudienceProvider, parseAudience } from "./diary/profile-audience";
 import { ProfilePreviewBanner } from "./diary/profile-preview-banner";
 import { useUrlDialog } from "@/hooks/use-url-state";
-import { useTabParam } from "./ui/use-tab-param";
 import { AVATAR_IMAGE, MEDIA_IMAGE_TYPES } from "@/lib/media-image";
 import { mediaUploadsEnabled, uploadPicture } from "@/lib/media-upload";
 
 const NAME_MAX = 80;
 const BIO_MAX = 50;
 const AVATAR_URL_MAX = 2048;
-const PROFILE_TABS = ["backlog", "completed", "platforms"] as const;
 
 function avatarUrlProblem(value: string) {
   if (!value) return "";
@@ -80,7 +74,6 @@ function ProfileScreen({ profileId, own, audience }: { profileId: string; own: b
     true,
     { staleTime: 120_000 },
   );
-  const libraryAccess = useLibraryAccess(profileId);
   const [name, setName] = useState("");
   const [bio, setBio] = useState("");
   const [avatar, setAvatar] = useState("");
@@ -98,7 +91,6 @@ function ProfileScreen({ profileId, own, audience }: { profileId: string; own: b
   const changeAudience = (next: ProfileAudience) =>
     router.replace(`${pathname}?visao=visitante&como=${audienceCode(next)}`, { scroll: false });
   const banner = audience && <ProfilePreviewBanner audience={audience} onChange={changeAudience} onLeave={leavePreview} />;
-  const [activeTab, setActiveTab] = useTabParam("list", PROFILE_TABS, "backlog");
   const initializedEdit = useRef(false);
 
   useEffect(() => {
@@ -189,20 +181,6 @@ function ProfileScreen({ profileId, own, audience }: { profileId: string; own: b
 
   const person = data.profile;
   const displayName = person.name?.trim() || "Membro do clube";
-  const closed = libraryAccess === false;
-  const pending = libraryAccess === undefined;
-  const lists = {
-    backlog: { games: data.backlog, empty: "Nenhum jogo na biblioteca", icon: <Library /> },
-    completed: { games: data.completed, empty: "Nenhum jogo finalizado", icon: <Trophy /> },
-  } as const;
-  const privateShelf = (
-    <EmptyState
-      compact
-      icon={<Lock />}
-      title="Biblioteca privada"
-      message={preview ? "Este visitante não vê sua biblioteca." : `${displayName} não compartilha a biblioteca com você.`}
-    />
-  );
   return (
     <div className="mx-auto w-full max-w-3xl space-y-4 sm:space-y-6">
       {banner}
@@ -243,57 +221,7 @@ function ProfileScreen({ profileId, own, audience }: { profileId: string; own: b
         }
       />
 
-      <ProfileDiarySections profileId={profileId} own={own && !preview} name={displayName} />
-
-      <TabBar
-        id="profile-lists"
-        label="Listas do perfil"
-        value={activeTab}
-        onChange={setActiveTab}
-        size="sm"
-        className="flex w-full"
-        options={[
-          { value: "backlog", label: "Jogos" },
-          { value: "completed", label: "Finalizados" },
-          { value: "platforms", label: "Consoles" },
-        ]}
-      />
-
-      <TabPanel id="profile-lists" tabs={PROFILE_TABS} value={activeTab} className="min-h-[40dvh]">
-        {activeTab === "platforms" ? (
-          data.platforms.length ? (
-            <>
-              <ListCount count={data.platforms.length} one="console" many="consoles" />
-              <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                {data.platforms.map((platform) => (
-                  <PlatformCard key={platform.igdb_platform_id} platform={platform} />
-                ))}
-              </ul>
-            </>
-          ) : closed ? (
-            privateShelf
-          ) : pending ? (
-            <div aria-hidden className="min-h-40" />
-          ) : (
-            <EmptyState compact icon={<Gamepad2 />} title="Nenhum console adicionado" />
-          )
-        ) : lists[activeTab].games.length ? (
-          <>
-            <ListCount count={lists[activeTab].games.length} one="jogo" many="jogos" />
-            <PosterGrid>
-              {lists[activeTab].games.map((game) => (
-                <FavoriteGameCard key={game.id} game={game} />
-              ))}
-            </PosterGrid>
-          </>
-        ) : closed ? (
-          privateShelf
-        ) : pending ? (
-          <div aria-hidden className="min-h-40" />
-        ) : (
-          <EmptyState compact icon={lists[activeTab].icon} title={lists[activeTab].empty} />
-        )}
-      </TabPanel>
+      <ProfileTabs profileId={profileId} mine={own && !preview} name={displayName} library={data} />
 
       {own && (
         <Sheet
@@ -388,14 +316,6 @@ function ProfileScreen({ profileId, own, audience }: { profileId: string; own: b
   );
 }
 
-function ListCount({ count, one, many }: { count: number; one: string; many: string }) {
-  return (
-    <p className="mb-3 text-footnote text-label-2">
-      <span className="tabular">{count}</span> {count === 1 ? one : many}
-    </p>
-  );
-}
-
 export function ProfileSkeleton() {
   return (
     <div className="mx-auto w-full max-w-3xl space-y-6" aria-label="Carregando perfil">
@@ -405,7 +325,7 @@ export function ProfileSkeleton() {
         <Skeleton className="mt-3 h-7 w-44 sm:h-8 sm:w-52" />
         <Skeleton className="mt-2 h-4 w-56 max-w-full" />
       </div>
-      <Skeleton className="h-8 w-full rounded-button" />
+      <Skeleton className="h-9 w-full rounded-button coarse:h-10" />
       <PosterGrid>
         <PosterGridSkeleton count={6} />
       </PosterGrid>

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, Pressable, Text, View } from 'react-native';
+import { Pressable, Text } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { Screen } from '@/components/Screen';
@@ -7,9 +7,9 @@ import { EmptyState, ErrorState, LoadingState } from '@/components/StateViews';
 import { useLoadingHold } from '@/hooks/use-loader-visible';
 import { ProfileEditSheet } from '@/features/profile/ProfileEditSheet';
 import { PlatformPicker } from '@/features/profile/PlatformPicker';
+import { ProfileTabs } from '@/features/profile/ProfileTabs';
 import { ProfileVitrine } from '@/features/profile/ProfileVitrine';
 import { VitrineEditor } from '@/features/profile/VitrineEditor';
-import { BadgeShelf } from '@/features/badges/ClubBadges';
 import { RETROSPECTIVE_SEASON_HINT, retrospectiveViewParams } from '@/features/retrospective';
 import { getRetrospectiveAvailability } from '@clube-do-jogo/domain';
 import { useApp } from '@/state/app-provider';
@@ -21,7 +21,7 @@ export default function ProfileScreen() {
   const colors = useThemeColors();
   const styles = useStyles();
   const router = useRouter();
-  const { signOut, isDemo } = useApp();
+  const { isDemo } = useApp();
   const profileQuery = useProfile();
   const badgesQuery = useClubBadges();
   const retrospective = getRetrospectiveAvailability();
@@ -63,43 +63,37 @@ export default function ProfileScreen() {
         avatarCrop={person.avatar_crop}
         actions={
           <>
-            <Pressable onPress={() => setEditOpen(true)} accessibilityRole="button" style={pressedStyle(styles.pill)}>
+            <Pressable hitSlop={3} onPress={() => setEditOpen(true)} accessibilityRole="button" style={pressedStyle(styles.pill)}>
               <Ionicons name="pencil" size={15} color={colors.zinc300} />
               <Text style={styles.pillLabel}>Editar perfil</Text>
             </Pressable>
-            <Pressable onPress={() => router.push('/(app)/configuracoes')} accessibilityRole="button" accessibilityLabel="Ajustes" style={pressedStyle(styles.roundPill)}>
+            {!isDemo ? (
+              <Pressable onPress={() => setVitrineOpen(true)} accessibilityRole="button" accessibilityLabel="Editar vitrine" hitSlop={3} style={pressedStyle(styles.pill)}>
+                <Ionicons name="images-outline" size={15} color={colors.zinc300} />
+                <Text style={styles.pillLabel}>Vitrine</Text>
+              </Pressable>
+            ) : null}
+            <Pressable hitSlop={3} onPress={() => router.push('/(app)/configuracoes')} accessibilityRole="button" accessibilityLabel="Ajustes" style={pressedStyle(styles.roundPill)}>
               <Ionicons name="settings-outline" size={18} color={colors.zinc300} />
             </Pressable>
           </>
         }
       />
 
-      <BadgeShelf userId={person.id} own />
+      {retrospective.active ? (
+        <Pressable
+          onPress={() => router.push({ pathname: '/(app)/retrospectiva/[year]', params: { year: String(retrospective.year), modo: retrospectiveViewParams.personal } })}
+          accessibilityRole="button"
+          accessibilityLabel={`Abrir sua retrospectiva ${retrospective.year}. ${RETROSPECTIVE_SEASON_HINT}`}
+          style={pressedStyle(styles.row)}
+        >
+          <Ionicons name="map-outline" size={20} color={colors.zinc300} />
+          <Text style={styles.rowLabel}>Sua retrospectiva {retrospective.year}</Text>
+          <Ionicons name="chevron-forward" size={16} color={colors.zinc600} />
+        </Pressable>
+      ) : null}
 
-      <View style={styles.menu}>
-        <MenuRow icon="book-outline" label="Seu diário" onPress={() => router.navigate('/(app)/(tabs)/diario')} />
-        {!isDemo ? <MenuRow icon="images-outline" label="Editar vitrine" onPress={() => setVitrineOpen(true)} separated /> : null}
-        {retrospective.active ? (
-          <MenuRow
-            icon="map-outline"
-            label={`Sua retrospectiva ${retrospective.year}`}
-            accessibilityLabel={`Abrir sua retrospectiva ${retrospective.year}. ${RETROSPECTIVE_SEASON_HINT}`}
-            onPress={() => router.push({ pathname: '/(app)/retrospectiva/[year]', params: { year: String(retrospective.year), modo: retrospectiveViewParams.personal } })}
-            separated
-          />
-        ) : null}
-        <MenuRow icon="game-controller-outline" label="Consoles" value={data.platforms.length ? String(data.platforms.length) : undefined} onPress={() => setPlatformsOpen(true)} separated />
-        <MenuRow icon="settings-outline" label="Ajustes" onPress={() => router.push('/(app)/configuracoes')} separated />
-      </View>
-
-      <Pressable
-        onPress={() => void signOut().catch(error => Alert.alert('Não foi possível sair', error instanceof Error ? error.message : 'Tente novamente.'))}
-        accessibilityRole="button"
-        style={pressedStyle(styles.menu, styles.signOut)}
-      >
-        <Ionicons name="log-out-outline" size={18} color={colors.red300} />
-        <Text style={styles.signOutLabel}>{isDemo ? 'Sair da demonstração' : 'Sair da conta'}</Text>
-      </Pressable>
+      <ProfileTabs userId={person.id} own library={data} onEditPlatforms={() => setPlatformsOpen(true)} />
 
       {editOpen ? (
         <ProfileEditSheet
@@ -117,35 +111,10 @@ export default function ProfileScreen() {
   );
 }
 
-function MenuRow({ icon, label, accessibilityLabel, value, onPress, separated }: {
-  icon: React.ComponentProps<typeof Ionicons>['name'];
-  label: string;
-  accessibilityLabel?: string;
-  value?: string;
-  onPress: () => void;
-  separated?: boolean;
-}) {
-  const colors = useThemeColors();
-  const styles = useStyles();
-  return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={accessibilityLabel} style={pressedStyle(styles.row, separated && styles.separated)}>
-      <Ionicons name={icon} size={20} color={colors.zinc300} />
-      <Text style={styles.rowLabel}>{label}</Text>
-      {value ? <Text style={styles.rowValue}>{value}</Text> : null}
-      <Ionicons name="chevron-forward" size={16} color={colors.zinc600} />
-    </Pressable>
-  );
-}
-
 const useStyles = themedStyles(colors => ({
   pill: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 38, paddingHorizontal: spacing.md, borderRadius: radii.full, backgroundColor: colors.surfaceSoft, borderWidth: 1, borderColor: colors.hairline },
   pillLabel: { fontSize: 14, fontWeight: '700', color: colors.foreground },
   roundPill: { width: 38, height: 38, borderRadius: radii.full, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surfaceSoft, borderWidth: 1, borderColor: colors.hairline },
-  menu: { marginTop: spacing.xl, borderRadius: radii.xl, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.surfaceSofter, paddingHorizontal: spacing.md },
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 50 },
-  separated: { borderTopWidth: 1, borderTopColor: colors.hairline },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 50, marginTop: spacing.lg, paddingHorizontal: spacing.md, borderRadius: radii.xl, backgroundColor: colors.surfaceSoft },
   rowLabel: { flex: 1, fontSize: 15, fontWeight: '600', color: colors.foreground },
-  rowValue: { fontSize: 14, color: colors.zinc500 },
-  signOut: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 50, marginTop: spacing.md },
-  signOutLabel: { fontSize: 15, fontWeight: '700', color: colors.red300 },
 }));
