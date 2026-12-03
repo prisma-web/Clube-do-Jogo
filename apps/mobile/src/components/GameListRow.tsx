@@ -3,7 +3,7 @@ import { Pressable, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { RatingValue } from '@/components/RatingValue';
-import { decorAccentPanel, radii, spacing, themedStyles, typography, useThemeColors } from '@/theme';
+import { decorPanel, radii, spacing, themedStyles, typography, useThemeColors } from '@/theme';
 import { type Game } from '@clube-do-jogo/domain';
 import { imageArrival } from '@/lib/image-arrival';
 import { gameCoverUrl } from '@/lib/media';
@@ -80,7 +80,7 @@ const useStyles = themedStyles((colors, { decor }) => ({
     borderColor: colors.hairlineSoft,
     backgroundColor: colors.surfaceSofter,
     padding: spacing.md,
-    ...decorAccentPanel(decor),
+    ...decorPanel(decor),
   },
   pressed: { opacity: 0.85 },
   row: { flexDirection: 'row', gap: spacing.md, alignItems: 'center' },
@@ -90,6 +90,6 @@ const useStyles = themedStyles((colors, { decor }) => ({
   title: { ...typography.h3, fontSize: 14, color: colors.foreground },
   metaRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: spacing.md, rowGap: 4 },
   metaItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  metaText: { ...typography.tiny, color: colors.zinc500, textTransform: 'none' },
+  metaText: { ...typography.tiny, color: colors.zinc500 },
   action: { alignItems: 'flex-end', justifyContent: 'center', gap: spacing.xs },
 }));

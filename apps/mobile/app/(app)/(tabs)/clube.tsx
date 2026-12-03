@@ -385,7 +385,7 @@ const useStyles = themedStyles(colors => ({
   flex: { flex: 1, minWidth: 0 },
   titleMenu: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, alignSelf: 'flex-start', maxWidth: '100%', minHeight: 44 },
   pageTitle: { ...typography.h1, color: colors.foreground, flexShrink: 1 },
-  heroPlaceholder: { minHeight: 420, justifyContent: 'center' },
+  heroPlaceholder: { minHeight: 320, justifyContent: 'center' },
   section: { gap: spacing.sm },
   sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 32 },
   sectionTitle: { ...typography.h3, fontSize: 18, color: colors.foreground },

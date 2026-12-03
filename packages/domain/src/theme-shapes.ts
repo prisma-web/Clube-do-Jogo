@@ -46,8 +46,6 @@ export interface ThemeDecor {
   readonly panelDeep: string;
   readonly ownedPanel: string;
   readonly line: string;
-  readonly accentWidth: number;
-  readonly dialogAccentWidth: number;
   readonly medals: readonly [string, string, string];
   readonly medalEdge: string;
   readonly shadows: ThemeDecorShadows;
@@ -91,8 +89,6 @@ export const themeShapes: Record<ThemeId, ThemeShape> = {
       panelDeep: '#c9c3ad',
       ownedPanel: '#bfc1aa',
       line: 'rgba(75, 65, 61, 0.42)',
-      accentWidth: 4,
-      dialogAccentWidth: 5,
       medals: ['#4b413d', '#665c55', '#805746'],
       medalEdge: '#c7c1aa',
       shadows: {
@@ -121,8 +117,6 @@ export const themeShapes: Record<ThemeId, ThemeShape> = {
       panelDeep: '#f5e9c8',
       ownedPanel: '#e6f2d2',
       line: '#9c7650',
-      accentWidth: 3,
-      dialogAccentWidth: 3,
       medals: ['#e3b341', '#d5dde2', '#e0a46c'],
       medalEdge: '#ffffff',
       shadows: {

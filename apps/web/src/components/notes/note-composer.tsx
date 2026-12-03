@@ -67,6 +67,7 @@ export function NoteComposer({
 }) {
   const toast = useToast();
   const field = useRef<HTMLTextAreaElement>(null);
+  const picker = useRef<HTMLInputElement>(null);
   const [body, setBody] = useState("");
   const [draftImage, setDraftImage] = useState<string>();
   const [editImage, setEditImage] = useState<string>();
@@ -93,13 +94,13 @@ export function NoteComposer({
     let live = true;
     void readDraftImage(imageDraftKey).then((stored) => {
       if (!live) return;
-      if (stored && !start) setDraftImage((value) => value ?? stored);
+      if (stored) setDraftImage((value) => value ?? stored);
       setDraftImageLoaded(true);
     });
     return () => {
       live = false;
     };
-  }, [draftKey, imageDraftKey, start]);
+  }, [draftKey, imageDraftKey]);
 
   useEffect(() => {
     if (draftImageLoaded) void writeDraftImage(imageDraftKey, draftImage);
@@ -215,29 +216,32 @@ export function NoteComposer({
 
   const attachLabel = imageDataUrl ? "Trocar imagem" : "Anexar imagem";
   const attach = (
-    <label
+    <button
+      type="button"
+      aria-label={attachLabel}
       title={attachLabel}
       onPointerDown={keepFocus}
       onMouseDown={keepFocus}
-      className="hit grid size-11 shrink-0 cursor-pointer place-items-center rounded-button text-label-2 transition-colors hover:bg-fill-4 hover:text-label focus-within:shadow-[inset_0_0_0_2px_var(--accent)]"
+      onClick={() => picker.current?.click()}
+      className="hit grid size-11 shrink-0 place-items-center rounded-button text-label-2 transition-colors hover:bg-fill-4 hover:text-label"
     >
       <ImagePlus aria-hidden className="size-5" />
-      <input
-        type="file"
-        className="sr-only"
-        accept={ACCEPTED_NOTE_IMAGE_TYPES.join(",")}
-        aria-label={attachLabel}
-        onChange={(event) => {
-          void pickImage(event.target.files?.[0]);
-          event.target.value = "";
-        }}
-      />
-    </label>
+    </button>
   );
   const preview = imageDataUrl || (preparingImage ? scene?.imageUrl : undefined);
 
   return (
     <div className="glass-strong rounded-[calc(min(var(--r-field),22px)+6px)] p-1.5 text-label">
+      <input
+        ref={picker}
+        type="file"
+        hidden
+        accept={ACCEPTED_NOTE_IMAGE_TYPES.join(",")}
+        onChange={(event) => {
+          void pickImage(event.target.files?.[0]);
+          event.target.value = "";
+        }}
+      />
       {editing && (
         <div className="mb-1.5 flex min-h-11 items-center gap-2.5 rounded-[min(var(--r-field),16px)] bg-fill-4 py-1 pl-3 pr-1">
           <Pencil aria-hidden className="size-4 shrink-0 text-accent-text" />

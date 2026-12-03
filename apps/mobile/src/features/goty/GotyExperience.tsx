@@ -258,7 +258,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 9,
     paddingVertical: 2,
   },
-  specialPillText: { color: gotyColors.goldPale, fontSize: 9, fontWeight: '900', letterSpacing: 1.6, textTransform: 'uppercase' },
+  specialPillText: { color: gotyColors.goldPale, fontSize: 11, fontWeight: '900' },
   dateRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   dateText: { color: '#a99c7f', fontSize: 11, fontWeight: '700' },
   title: { color: '#f1d483', fontSize: 30, fontWeight: '900', letterSpacing: -0.8, marginTop: 4 },

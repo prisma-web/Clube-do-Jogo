@@ -6,7 +6,7 @@ import * as Dialog from '@radix-ui/react-dialog';
 import { animate, motion, useMotionValue, useMotionValueEvent, useTransform, type MotionValue } from 'motion/react';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { useBackDismiss } from '@/hooks/use-back-dismiss';
-import { prefersReducedMotion } from '@/lib/motion';
+import { motionTokens, prefersReducedMotion } from '@/lib/motion';
 import { cn } from '@/lib/utils';
 import { isDoubleTap, swipeTarget, TAP_DELAY_MS, verticalRelease } from './viewer-gestures';
 
@@ -27,8 +27,7 @@ const GAP = 24;
 const MAX_ZOOM = 4;
 const FRAME_MARGIN = 72;
 const DOUBLE_TAP_ZOOM = 2.5;
-const fly = { type: 'spring', visualDuration: 0.34, bounce: 0.08 } as const;
-const settle = { type: 'spring', visualDuration: 0.3, bounce: 0 } as const;
+const { zoom: glide, zoomOut: flyOut, release: settle } = motionTokens;
 
 export function ImageViewer(props: Props) {
   const [session, setSession] = useState<number | null>(props.open ? 1 : null);
@@ -118,7 +117,7 @@ function Viewer({ title, images, open, onOpenChange, activeIndex, onActiveIndexC
     opened.current = true;
     from.current = reduced ? { ...AT_REST, fade: true } : geometryFor(images[indexRef.current], sizeRef.current);
     flight.set(0);
-    animate(flight, 1, reduced ? { duration: 0.16 } : fly);
+    animate(flight, 1, reduced ? { duration: 0.16 } : glide);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stage]);
   useEffect(() => {
@@ -128,12 +127,10 @@ function Viewer({ title, images, open, onOpenChange, activeIndex, onActiveIndexC
     const target = reduced ? { ...AT_REST, fade: true } : geometryFor(images[indexRef.current], sizeRef.current, zoom.get() > 1.01);
     from.current = target;
     trackX.stop();
-    animate(trackX, 0, settle);
-    animate(zoom, 1, settle);
-    animate(panX, 0, settle);
-    animate(panY, 0, settle);
-    animate(dragY, 0, reduced ? { duration: 0.14 } : fly);
-    animate(flight, 0, reduced ? { duration: 0.14 } : { ...fly, bounce: 0 }).then(onExited);
+    const leave = reduced ? { duration: 0.14 } : flyOut;
+    for (const value of [trackX, panX, panY, dragY]) animate(value, 0, leave);
+    animate(zoom, 1, leave);
+    animate(flight, 0, leave).then(onExited);
   }, [closing, dragY, flight, images, onExited, panX, panY, reduced, trackX, zoom]);
 
   const requestClose = useCallback(() => {
@@ -185,7 +182,7 @@ function Viewer({ title, images, open, onOpenChange, activeIndex, onActiveIndexC
     const next = indexRef.current + direction;
     if (next >= 0 && next <= last) commit(direction);
     if (reduced) trackX.set(0);
-    else animate(trackX, 0, { ...settle, velocity });
+    else animate(trackX, 0, velocity ? { ...settle, velocity } : glide);
   }, [commit, last, reduced, trackX]);
 
   useEffect(() => {
@@ -213,9 +210,9 @@ function Viewer({ title, images, open, onOpenChange, activeIndex, onActiveIndexC
     const x = target <= 1 ? 0 : clamp(point.x - ratio * (point.x - panX.get()), limit.x);
     const y = target <= 1 ? 0 : clamp(point.y - ratio * (point.y - panY.get()), limit.y);
     if (animated && !reduced) {
-      animate(zoom, target, settle);
-      animate(panX, x, settle);
-      animate(panY, y, settle);
+      animate(zoom, target, glide);
+      animate(panX, x, glide);
+      animate(panY, y, glide);
     } else {
       zoom.set(target);
       panX.set(x);

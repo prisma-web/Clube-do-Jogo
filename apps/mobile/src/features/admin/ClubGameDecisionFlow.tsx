@@ -71,11 +71,10 @@ export function ClubGameDecisionFlow({ decision, onDecision, onClose, onBusyChan
         </View>
         {errorMessage ? <Text style={styles.error} accessibilityRole="alert">{errorMessage}</Text> : null}
         <View style={styles.actions}>
-          <Button label="Concluir" variant="secondary" disabled={busy} onPress={onClose} style={styles.actionButton} />
           {result.undoEventId ? (
             <Button
               label="Desfazer"
-              variant="primary"
+              variant="secondary"
               loading={previewUndo.isPending}
               disabled={busy}
               accessibilityLabel="Desfazer decisão de ciclo"
@@ -83,6 +82,7 @@ export function ClubGameDecisionFlow({ decision, onDecision, onClose, onBusyChan
               onPress={() => beginUndo(result.undoEventId as string)}
             />
           ) : null}
+          <Button label="Concluir" variant="primary" disabled={busy} onPress={onClose} style={styles.actionButton} />
         </View>
       </ScrollView>
     );
@@ -139,7 +139,7 @@ const useStyles = themedStyles(colors => ({
   card: { borderRadius: radii.lg, borderWidth: 1, padding: spacing.md },
   cardApplied: { borderColor: 'rgba(52,211,153,0.2)', backgroundColor: 'rgba(16,185,129,0.06)' },
   cardUndone: { borderColor: 'rgba(56,189,248,0.2)', backgroundColor: 'rgba(14,165,233,0.06)' },
-  cardText: { ...typography.small, color: colors.zinc300, textTransform: 'none', lineHeight: 18 },
+  cardText: { ...typography.small, color: colors.zinc300, lineHeight: 18 },
   error: { ...typography.small, color: colors.red300, lineHeight: 16 },
   actions: { flexDirection: 'row', gap: spacing.sm },
   actionButton: { flex: 1 },

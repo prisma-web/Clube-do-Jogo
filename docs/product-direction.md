@@ -51,9 +51,9 @@ Decisão: separar **"meu clube agora"** de **"eu"**.
 
 ## 3. Clubes e convites (estilo Discord)
 
-- **Criar clube:** nome, avatar (letra e cor por padrão) e tema. Quem cria é o dono.
+- **Criar clube:** nome, avatar (letra e cor por padrão). Quem cria é o dono.
 - **Gerenciar:** sheet de configurações com nome, limite de votos, duração do ciclo, fuso, se membros
-  podem convidar e tema.
+  podem convidar. O tema é sempre o da pessoa, nunca do clube.
 - **Convite** é um **link** (`/convite/<token>`) e/ou um **código** curto (8 caracteres sem
   ambiguidade, exibido como `K7QX-M2PA`).
   - Validade: 30 min, 1 h, 6 h, 12 h, 1 dia, 7 dias ou **nunca** (padrão: 7 dias).

@@ -30,7 +30,7 @@ export function RewardCelebration({ grant, onClose }: { grant: RewardGrant; onCl
   const [imageFailed, setImageFailed] = useState(false);
 
   const month = formatMonth(grant.reward.cycle?.month || grant.reward.club_month, { includeYear: false });
-  const gameTitle = grant.reward.cycle?.game?.title || 'o jogo do clube';
+  const gameTitle = grant.reward.cycle?.game?.title;
   const themeId = themeIdFromReward(grant.reward);
 
   const confirm = useCallback(
@@ -71,13 +71,9 @@ export function RewardCelebration({ grant, onClose }: { grant: RewardGrant; onCl
             <Ionicons name="close" size={18} color={colors.zinc400} />
           </Pressable>
 
-          <View style={styles.badge}>
-            <Ionicons name="gift" size={22} color={colors.violet300} />
-          </View>
-          <Text style={styles.eyebrow}>Conquista desbloqueada</Text>
-          <Text style={styles.title} accessibilityRole="header">Você recebeu uma recompensa!</Text>
+          <Text style={styles.title} accessibilityRole="header">{grant.reward.name}</Text>
           <Text style={styles.subtitle}>
-            {grant.reward.eligibility === 'all_members' ? 'Por participar do ciclo de ' : 'Por ter finalizado o jogo de '}{month}: <Text style={styles.subtitleStrong}>{gameTitle}</Text>.
+            {grant.reward.eligibility === 'all_members' ? 'Sua recompensa por participar do ciclo de ' : 'Sua recompensa por terminar o jogo de '}{month}{gameTitle ? <>: <Text style={styles.subtitleStrong}>{gameTitle}</Text></> : null}.
           </Text>
 
           <View style={styles.art}>
@@ -95,17 +91,7 @@ export function RewardCelebration({ grant, onClose }: { grant: RewardGrant; onCl
             )}
           </View>
 
-          <View style={styles.rewardCard}>
-            <View style={styles.rewardCheck}>
-              <Ionicons name="checkmark" size={15} color={colors.emerald400} />
-            </View>
-            <View style={styles.rewardText}>
-              <Text style={styles.rewardName}>{grant.reward.name}</Text>
-              <Text style={styles.rewardDescription}>
-                {grant.reward.description || 'Um novo item cosmético entrou na sua coleção.'}
-              </Text>
-            </View>
-          </View>
+          {grant.reward.description ? <Text style={styles.rewardDescription}>{grant.reward.description}</Text> : null}
 
           {failed ? (
             <View style={styles.errorBanner} accessibilityRole="alert">
@@ -139,13 +125,13 @@ export function RewardCelebration({ grant, onClose }: { grant: RewardGrant; onCl
               onPress={() => confirm(false)}
               disabled={acknowledge.isPending}
               accessibilityRole="button"
-              accessibilityLabel={failed ? 'Tentar confirmar novamente' : themeId ? 'Agora não' : 'Que demais!'}
+              accessibilityLabel={failed ? 'Tentar confirmar novamente' : themeId ? 'Agora não' : 'Fechar'}
               accessibilityState={{ disabled: acknowledge.isPending }}
               style={[styles.secondary, acknowledge.isPending && styles.actionDisabled]}
               testID="reward-acknowledge"
             >
               <Text style={styles.secondaryLabel}>
-                {failed ? 'Tentar de novo' : themeId ? 'Agora não' : 'Que demais!'}
+                {failed ? 'Tentar de novo' : themeId ? 'Agora não' : 'Fechar'}
               </Text>
             </Pressable>
 
@@ -216,16 +202,7 @@ const useStyles = themedStyles(colors => ({
     justifyContent: 'center',
     backgroundColor: colors.surfaceSoft,
   },
-  badge: {
-    width: 48,
-    height: 48,
-    borderRadius: radii.lg,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.surfaceSoft,
-  },
-  eyebrow: { ...typography.tiny, color: colors.violet300, marginTop: spacing.xs },
-  title: { ...typography.h1, fontSize: 24, color: colors.foreground, textAlign: 'center' },
+  title: { ...typography.h1, fontSize: 24, color: colors.foreground, textAlign: 'center', paddingHorizontal: spacing.xxl },
   subtitle: { ...typography.small, color: colors.zinc400, textAlign: 'center', lineHeight: 18 },
   subtitleStrong: { color: colors.foreground, fontWeight: '800' },
   art: {
@@ -237,28 +214,7 @@ const useStyles = themedStyles(colors => ({
     overflow: 'hidden',
   },
   artImage: { flex: 1, margin: spacing.md },
-  rewardCard: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: spacing.md,
-    alignSelf: 'stretch',
-    borderRadius: radii.lg,
-    borderWidth: 1,
-    borderColor: colors.hairline,
-    backgroundColor: colors.surfaceSoft,
-    padding: spacing.md,
-  },
-  rewardCheck: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.surfaceDeep,
-  },
-  rewardText: { flex: 1, gap: 3 },
-  rewardName: { ...typography.small, fontWeight: '800', color: colors.foreground },
-  rewardDescription: { fontSize: 11, fontWeight: '600', color: colors.zinc500, lineHeight: 15 },
+  rewardDescription: { ...typography.body, color: colors.zinc300, textAlign: 'center', lineHeight: 20 },
   errorBanner: {
     flexDirection: 'row',
     alignItems: 'center',

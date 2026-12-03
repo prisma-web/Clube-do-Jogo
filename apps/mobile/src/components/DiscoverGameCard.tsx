@@ -2,7 +2,7 @@ import { Pressable, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { gameCoverUrl, type DiscoverItem } from '@clube-do-jogo/domain';
-import { decorAccentPanel, radii, spacing, themedStyles, useThemeColors } from '@/theme';
+import { decorPanel, radii, spacing, themedStyles, useThemeColors } from '@/theme';
 import { imageArrival } from '@/lib/image-arrival';
 import { RatingValue } from './RatingValue';
 
@@ -80,7 +80,7 @@ const useStyles = themedStyles((colors, { decor }) => ({
     borderWidth: 1,
     borderColor: colors.hairline,
     backgroundColor: colors.surfaceSofter,
-    ...decorAccentPanel(decor),
+    ...decorPanel(decor),
   },
   header: { minHeight: 40, justifyContent: 'center', paddingLeft: spacing.sm, paddingRight: 40, paddingVertical: 6, ...(decor && { backgroundColor: decor.panelDeep }) },
   title: { fontSize: 11, fontWeight: '800', color: colors.foreground },

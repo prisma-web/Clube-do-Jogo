@@ -205,7 +205,7 @@ function Editor({
       />
 
       <section className="mt-5">
-        <h3 className="mb-1.5 px-4 text-footnote font-medium uppercase tracking-wide text-label-2">
+        <h3 className="list-title mb-1.5 px-4">
           Jogos no fundo{" "}
           <span className="tabular">
             {games.length}/{BACKDROP_MAX}
@@ -277,8 +277,8 @@ function Editor({
       </section>
 
       <section className="mt-6">
-        <h3 className="mb-1 px-4 text-footnote font-medium uppercase tracking-wide text-label-2">
-          Cor · <span className="normal-case tracking-normal">{currentTone.label}</span>
+        <h3 className="list-title mb-1 px-4">
+          Cor · {currentTone.label}
         </h3>
         <ToneSwatches value={tone} onChange={setTone} />
         {backdropToneTints(currentTone) && (

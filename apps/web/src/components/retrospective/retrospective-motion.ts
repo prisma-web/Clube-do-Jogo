@@ -2,10 +2,11 @@
 
 import { useSyncExternalStore } from 'react';
 import { useReducedMotion, type Transition } from 'motion/react';
+import { easeOutSoft } from '@/lib/motion';
 
 const APP_MOTION_EVENT = 'clube-reduce-motion';
 
-export const EASE_OUT = [0.22, 1, 0.36, 1] as const;
+export const EASE_OUT = easeOutSoft;
 
 function subscribe(listener: () => void) {
   window.addEventListener(APP_MOTION_EVENT, listener);

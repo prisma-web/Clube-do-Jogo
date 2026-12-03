@@ -132,9 +132,8 @@ export const MessageBubble = memo(function MessageBubble({
                   event.stopPropagation();
                   actions.onJump(message.parent!.id);
                 }}
-                className="relative mb-1.5 block w-full min-w-0 overflow-hidden whitespace-normal rounded-[6px] bg-fill-4 py-1 pl-3 pr-2 text-left"
+                className="mb-1.5 block w-full min-w-0 whitespace-normal rounded-[max(0px,calc(var(--r-card)-0.5rem))] bg-fill-3 px-2.5 py-1.5 text-left"
               >
-                <span aria-hidden className="absolute inset-y-0 left-0 w-[3px] bg-accent" />
                 <span className="block truncate text-footnote font-medium text-accent-text">
                   {message.parent.user_id === myId ? "Você" : message.parent.name}
                 </span>
@@ -250,7 +249,7 @@ export const MessageBubble = memo(function MessageBubble({
               className={cn(
                 "hit inline-flex h-7 items-center gap-1 rounded-button px-2 text-footnote tabular transition-colors press:scale-[0.94]",
                 reaction.mine
-                  ? "bg-accent-soft font-semibold text-accent-text shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--accent)_55%,transparent)]"
+                  ? "bg-[color-mix(in_srgb,var(--accent)_26%,var(--bg-2))] font-semibold text-label"
                   : "bg-fill-3 text-label-2 hover:bg-fill-2",
               )}
             >

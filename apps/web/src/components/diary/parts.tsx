@@ -119,7 +119,7 @@ export function DiaryRow({
           <span aria-hidden className="tabular text-title2 font-semibold leading-6 text-label">
             {day}
           </span>
-          <span aria-hidden className="text-caption2 uppercase text-label-2">
+          <span aria-hidden className="text-caption text-label-2">
             {weekday}
           </span>
         </span>

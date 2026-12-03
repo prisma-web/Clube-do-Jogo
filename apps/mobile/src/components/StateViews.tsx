@@ -47,7 +47,7 @@ export function ErrorState({ message, onRetry }: { message: string; onRetry?: ()
   );
 }
 
-export function EmptyState({ icon = 'sparkles-outline', title, description }: {
+export function EmptyState({ icon = 'file-tray-outline', title, description }: {
   icon?: keyof typeof Ionicons.glyphMap;
   title: string;
   description?: string;

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { BookOpen, Crown, Flame, Gamepad2, Heart, Music, Palette, Sparkles, ThumbsDown, Users } from "lucide-react";
+import { BookOpen, Crown, Flame, Gamepad2, Heart, Music, Palette, ThumbsDown, Users, Zap } from "lucide-react";
 import {
   computePersonalCommunityWall,
   type GotyCommunityGameSummary,
@@ -30,7 +30,7 @@ const glyphs: Record<string, typeof Crown> = {
   "melhor-direcao-de-arte": Palette,
   "melhor-trilha-sonora": Music,
   "melhor-gameplay": Gamepad2,
-  "maior-surpresa": Sparkles,
+  "maior-surpresa": Zap,
   "melhor-multiplayer": Users,
   "jogo-que-mais-marcou": Heart,
   "maior-decepcao": ThumbsDown,
@@ -286,7 +286,7 @@ function Wall({
         </div>
       ) : (
         <div>
-          <h3 className="mb-2 px-1 text-footnote font-medium uppercase tracking-wide text-label-2">Mais escolhidos</h3>
+          <h3 className="list-title mb-2 px-1">Mais escolhidos</h3>
           <ul className="grid grid-cols-3 gap-x-3 gap-y-5 sm:grid-cols-4 lg:grid-cols-6">{head.map(gameCard)}</ul>
           {rest.length > 0 && (
             <Disclosure

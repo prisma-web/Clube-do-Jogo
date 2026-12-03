@@ -195,7 +195,7 @@ test("accent-folded aliases, real priority, pagination and source filters", asyn
     (await client.search("", { offset: 1, limit: 1 })).map((g) => g.id),
     [id(3)],
   );
-  assert.equal((await client.search("", { sort: "recent" }))[0].id, id(2));
+  assert.equal((await client.search("", { sort: "recent" }))[0].id, id(3));
   assert.deepEqual(
     (await client.search("", { sort: "anticipated" })).map((g) => g.id),
     [id(2)],

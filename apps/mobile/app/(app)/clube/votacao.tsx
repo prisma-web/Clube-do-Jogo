@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Animated, Pressable, SectionList, Text, TextInput, View } from 'react-native';
+import { Animated, Easing, Pressable, SectionList, Text, TextInput, View } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
@@ -21,7 +21,7 @@ import { NoClubState } from '@/features/clubs';
 import { VotingDeckGate } from '@/features/voting/VotingDeckGate';
 import { useBacklog, useRanking, useVote } from '@/state/queries';
 import { usePersistentState } from '@/hooks/use-persistent-state';
-import { decorAccentPanel, decorInk, decorInkText, decorSquare, themedStyles, useThemeColors, useThemeDecor, radii, spacing, typography } from '@/theme';
+import { decorInk, decorInkText, decorPanel, decorSquare, themedStyles, useThemeColors, useThemeDecor, radii, spacing, typography } from '@/theme';
 import {
   buildRankingGroups,
   computeRankingPlacements,
@@ -53,7 +53,7 @@ function AnimatedPoints({ value, style, unitStyle }: { value: number; style: obj
   }, [animated]);
 
   useEffect(() => {
-    const animation = Animated.spring(animated, { toValue: value, useNativeDriver: false, friction: 8, tension: 40 });
+    const animation = Animated.timing(animated, { toValue: value, useNativeDriver: false, duration: 300, easing: Easing.out(Easing.cubic) });
     animation.start();
     return () => animation.stop();
   }, [animated, value]);
@@ -512,7 +512,7 @@ const useStyles = themedStyles((colors, { decor }) => ({
     backgroundColor: colors.surfaceSofter,
     padding: spacing.md,
     gap: spacing.md,
-    ...decorAccentPanel(decor),
+    ...decorPanel(decor),
   },
   cardLeader: {
     borderColor: 'rgba(251,191,36,0.3)',

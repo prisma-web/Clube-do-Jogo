@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { Download, Eye, EyeOff, Lock, Share2, Users, UserRound } from 'lucide-react';
+import { Download, Share2, Users } from 'lucide-react';
 import {
   gameCoverUrl,
   type AvatarCrop,
@@ -11,7 +11,10 @@ import {
 } from '@clube-do-jogo/domain';
 import { useApp } from '@/components/app-provider';
 import { Avatar } from '@/components/ui/avatar';
-import { cn, initials } from '@/lib/utils';
+import { Button } from '@/components/ui/button';
+import { Segmented } from '@/components/ui/segmented';
+import { Switch } from '@/components/ui/switch';
+import { initials } from '@/lib/utils';
 import { CoverImage, formatCount, formatRating, memberName, MemberPicker } from './retrospective-shared';
 
 type PassportSubject = 'member' | 'club';
@@ -27,7 +30,6 @@ interface PassportStat {
 }
 
 interface PassportModel {
-  eyebrow: string;
   title: string;
   subtitle: string;
   avatarUrl: string | null;
@@ -82,9 +84,8 @@ function buildModel(data: RetrospectiveYearData, personal: RetrospectivePersonal
     if (showRating && personal.averageRating !== null) stats.push({ label: 'Nota média', value: formatRating(personal.averageRating, scale) });
     const name = memberName(personal.profile);
     return {
-      eyebrow: `Retrospectiva ${data.year}`,
       title: name,
-      subtitle: `Passaporte do Clube do Jogo · ${span}`,
+      subtitle: `Retrospectiva ${data.year} do Clube do Jogo · ${span}`,
       avatarUrl: personal.profile.avatar_url,
       avatarCrop: personal.profile.avatar_crop ?? null,
       isClub: false,
@@ -105,9 +106,8 @@ function buildModel(data: RetrospectiveYearData, personal: RetrospectivePersonal
   ];
   if (showRating && clubAverage !== null) stats.push({ label: 'Nota média', value: formatRating(clubAverage, scale) });
   return {
-    eyebrow: `Retrospectiva ${data.year}`,
     title: 'Clube do Jogo',
-    subtitle: `${data.members.length} membros · ${span}`,
+    subtitle: `Retrospectiva ${data.year} · ${data.members.length} membros`,
     avatarUrl: null,
     avatarCrop: null,
     isClub: true,
@@ -119,16 +119,22 @@ function buildModel(data: RetrospectiveYearData, personal: RetrospectivePersonal
 }
 
 function readPalette(): PassportPalette {
-  const root = getComputedStyle(document.documentElement);
-  const read = (name: string, fallback: string) => root.getPropertyValue(name).trim() || fallback;
-  return {
-    background: read('--background', '#08080a'),
-    surface: read('--surface', '#101014'),
-    foreground: read('--foreground', '#f4f4f5'),
-    muted: read('--color-zinc-400', '#a1a1aa'),
-    accent: read('--color-violet-400', '#a78bfa'),
+  const probe = document.createElement('span');
+  document.body.appendChild(probe);
+  const read = (token: string) => {
+    probe.style.color = `var(${token})`;
+    return getComputedStyle(probe).color;
+  };
+  const palette = {
+    background: read('--bg'),
+    surface: read('--bg-2'),
+    foreground: read('--label'),
+    muted: read('--label-2'),
+    accent: read('--accent-text'),
     font: getComputedStyle(document.body).fontFamily || 'system-ui, sans-serif',
   };
+  probe.remove();
+  return palette;
 }
 
 function loadImage(src: string | null): Promise<HTMLImageElement | null> {
@@ -174,13 +180,6 @@ function drawPassport(canvas: HTMLCanvasElement, model: PassportModel, palette: 
   context.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
   context.fillStyle = palette.background;
   context.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
-  const glow = context.createRadialGradient(CANVAS_WIDTH / 2, 0, 40, CANVAS_WIDTH / 2, 0, 760);
-  glow.addColorStop(0, palette.accent);
-  glow.addColorStop(1, 'transparent');
-  context.globalAlpha = 0.28;
-  context.fillStyle = glow;
-  context.fillRect(0, 0, CANVAS_WIDTH, 760);
-  context.globalAlpha = 1;
 
   const avatarSize = 128;
   const avatarX = 80;
@@ -195,34 +194,26 @@ function drawPassport(canvas: HTMLCanvasElement, model: PassportModel, palette: 
   if (avatar) drawCoverImage(context, avatar, avatarX, avatarY, avatarSize, avatarSize);
   else {
     context.fillStyle = palette.accent;
-    context.font = font(900, 48);
+    context.font = font(700, 48);
     context.textAlign = 'center';
     context.textBaseline = 'middle';
     context.fillText(model.isClub ? 'CJ' : initials(model.title), avatarX + avatarSize / 2, avatarY + avatarSize / 2);
   }
   context.restore();
-  context.lineWidth = 4;
-  context.strokeStyle = palette.accent;
-  context.beginPath();
-  context.arc(avatarX + avatarSize / 2, avatarY + avatarSize / 2, avatarSize / 2 + 4, 0, Math.PI * 2);
-  context.stroke();
 
   context.textAlign = 'left';
   context.textBaseline = 'alphabetic';
-  context.fillStyle = palette.accent;
-  context.font = font(900, 26);
-  context.fillText(model.eyebrow.toUpperCase(), 248, 132);
   context.fillStyle = palette.foreground;
-  context.font = font(900, 64);
-  context.fillText(wrapLines(context, model.title, 760, 1)[0], 248, 196);
+  context.font = font(700, 64);
+  context.fillText(wrapLines(context, model.title, 760, 1)[0], 248, 164);
   context.fillStyle = palette.muted;
-  context.font = font(700, 28);
-  context.fillText(model.subtitle, 248, 240);
+  context.font = font(400, 30);
+  context.fillText(wrapLines(context, model.subtitle, 760, 1)[0], 248, 214);
 
   const columns = 3;
   const gap = 28;
   const gridTop = 300;
-  const statsTop = CANVAS_HEIGHT - 250;
+  const statsTop = CANVAS_HEIGHT - 200;
   const rowsCount = Math.max(1, Math.ceil(model.covers.length / columns));
   const coverHeight = Math.min(((CANVAS_WIDTH - 160 - gap * (columns - 1)) / columns) * (4 / 3), (statsTop - 48 - gridTop - gap * (rowsCount - 1)) / rowsCount);
   const coverWidth = coverHeight * (3 / 4);
@@ -245,7 +236,7 @@ function drawPassport(canvas: HTMLCanvasElement, model: PassportModel, palette: 
       context.fillRect(x, y, coverWidth, coverHeight);
       context.globalAlpha = 1;
       context.fillStyle = palette.foreground;
-      context.font = font(900, 30);
+      context.font = font(600, 30);
       context.textAlign = 'center';
       wrapLines(context, cover.title, coverWidth - 40, 4).forEach((line, lineIndex, lines) => {
         context.fillText(line, x + coverWidth / 2, y + coverHeight / 2 - ((lines.length - 1) * 38) / 2 + lineIndex * 38);
@@ -259,21 +250,14 @@ function drawPassport(canvas: HTMLCanvasElement, model: PassportModel, palette: 
   const statWidth = (CANVAS_WIDTH - 160 - statGap * (model.stats.length - 1)) / Math.max(1, model.stats.length);
   model.stats.forEach((stat, index) => {
     const x = 80 + index * (statWidth + statGap);
-    context.beginPath();
-    context.roundRect(x, statsTop, statWidth, 130, 22);
-    context.fillStyle = palette.surface;
-    context.fill();
     context.fillStyle = palette.foreground;
-    context.font = font(900, 42);
-    context.fillText(wrapLines(context, stat.value, statWidth - 40, 1)[0], x + 22, statsTop + 64);
+    context.font = font(700, 48);
+    context.fillText(wrapLines(context, stat.value, statWidth, 1)[0], x, statsTop + 64);
     context.fillStyle = palette.muted;
-    context.font = font(800, 16);
-    context.fillText(wrapLines(context, stat.label.toUpperCase(), statWidth - 36, 1)[0], x + 22, statsTop + 102);
+    context.font = font(400, 24);
+    context.fillText(wrapLines(context, stat.label, statWidth, 1)[0], x, statsTop + 102);
   });
 
-  context.fillStyle = palette.muted;
-  context.font = font(700, 22);
-  context.fillText('Clube do Jogo · anotações pessoais nunca aparecem neste cartão', 80, CANVAS_HEIGHT - 64);
 }
 
 function canvasBlob(canvas: HTMLCanvasElement): Promise<Blob> {
@@ -332,26 +316,24 @@ async function copySummary(text: string, notify: (message: string) => void) {
 
 function PassportPreview({ model }: { model: PassportModel }) {
   return (
-    <div className="relative mx-auto aspect-[4/5] w-full max-w-md overflow-hidden rounded-[28px] border border-white/10 bg-zinc-950 p-5 shadow-2xl sm:p-6">
-      <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-48 bg-gradient-to-b from-violet-500/20 to-transparent" />
-      <div className="relative flex items-center gap-3.5">
+    <div className="mx-auto flex aspect-[4/5] w-full max-w-md flex-col rounded-card bg-bg p-5 shadow-[inset_0_0_0_1px_var(--separator)] sm:p-6">
+      <div className="flex items-center gap-3.5">
         {model.isClub
-          ? <span className="grid size-14 shrink-0 place-items-center rounded-full border-2 border-violet-400/60 bg-violet-500/10 text-violet-200"><Users className="size-6" /></span>
-          : <Avatar src={model.avatarUrl} crop={model.avatarCrop} name={model.title} className="size-14 border-2 border-violet-400/60 text-base" />}
+          ? <span className="grid size-12 shrink-0 place-items-center rounded-full bg-bg-2 text-accent-text"><Users className="size-5" /></span>
+          : <Avatar src={model.avatarUrl} crop={model.avatarCrop} name={model.title} className="size-12 text-base" />}
         <div className="min-w-0">
-          <span className="block text-[9px] font-black uppercase tracking-[0.2em] text-violet-300">{model.eyebrow}</span>
-          <strong className="block truncate text-xl font-black text-zinc-50">{model.title}</strong>
-          <span className="block truncate text-[11px] font-bold text-zinc-500">{model.subtitle}</span>
+          <strong className="block truncate text-title2 text-label">{model.title}</strong>
+          <span className="block text-footnote text-label-2">{model.subtitle}</span>
         </div>
       </div>
-      <div className="relative mt-4 grid grid-cols-3 gap-2">
-        {model.covers.map(cover => <span key={cover.title} className="block aspect-[3/4] overflow-hidden rounded-xl bg-zinc-900"><CoverImage src={cover.url} alt={cover.title} /></span>)}
+      <div className="grid min-h-0 flex-1 grid-cols-3 content-center justify-center gap-2.5 py-3">
+        {model.covers.map(cover => <span key={cover.title} className="block aspect-[3/4] overflow-hidden rounded-lg bg-bg-2"><CoverImage src={cover.url} alt={cover.title} /></span>)}
       </div>
-      <div className="absolute inset-x-5 bottom-5 grid gap-1.5 sm:inset-x-6 sm:bottom-6" style={{ gridTemplateColumns: `repeat(${Math.max(1, model.stats.length)}, minmax(0, 1fr))` }}>
+      <div className="flex flex-wrap justify-between gap-x-1.5 gap-y-2">
         {model.stats.map(stat => (
-          <div key={stat.label} className="min-w-0 rounded-xl bg-white/[0.04] px-2 py-2">
-            <strong className="block truncate text-sm font-black tabular-nums text-zinc-100">{stat.value}</strong>
-            <span className="block truncate text-[8px] font-black uppercase tracking-wider text-zinc-500">{stat.label}</span>
+          <div key={stat.label}>
+            <strong className="tabular block text-headline text-label">{stat.value}</strong>
+            <span className="block text-caption2 text-label-2">{stat.label}</span>
           </div>
         ))}
       </div>
@@ -384,8 +366,8 @@ export function RetrospectivePassport({ data, personal, scale, onSelectMember }:
       if (typeof navigator.share === 'function') {
         const file = new File([await renderPassportPng(model)], model.fileName, { type: 'image/png' });
         const payload: ShareData = navigator.canShare?.({ files: [file] })
-          ? { title: model.eyebrow, text: model.shareText, files: [file] }
-          : { title: model.eyebrow, text: model.shareText };
+          ? { title: `Retrospectiva ${data.year}`, text: model.shareText, files: [file] }
+          : { title: `Retrospectiva ${data.year}`, text: model.shareText };
         await navigator.share(payload);
         return;
       }
@@ -398,26 +380,27 @@ export function RetrospectivePassport({ data, personal, scale, onSelectMember }:
   }
 
   return (
-    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:items-start">
+    <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:items-start">
       <PassportPreview model={model} />
       <div className="space-y-4">
-        <section className="rounded-3xl border border-white/8 bg-white/[0.025] p-4 sm:p-5">
-          <div role="radiogroup" aria-label="Cartão de" className="grid grid-cols-2 gap-1.5 rounded-2xl border border-white/8 bg-black/20 p-1">
-            <button type="button" role="radio" aria-checked={activeSubject === 'member'} disabled={!personal} onClick={() => setSubject('member')} className={cn('inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl text-xs font-extrabold transition disabled:opacity-40', activeSubject === 'member' ? 'bg-violet-500/15 text-violet-200' : 'text-zinc-500')}><UserRound className="size-3.5" />Membro</button>
-            <button type="button" role="radio" aria-checked={activeSubject === 'club'} onClick={() => setSubject('club')} className={cn('inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl text-xs font-extrabold transition', activeSubject === 'club' ? 'bg-violet-500/15 text-violet-200' : 'text-zinc-500')}><Users className="size-3.5" />Clube</button>
+        <section className="card space-y-4 p-4 sm:p-5">
+          <Segmented
+            label="Cartão de"
+            className="flex w-full"
+            value={activeSubject}
+            onChange={setSubject}
+            options={[...(personal ? [{ value: 'member' as const, label: 'Membro' }] : []), { value: 'club' as const, label: 'Clube' }]}
+          />
+          {activeSubject === 'member' && personal && <MemberPicker members={data.members} selectedId={personal.profile.id} onSelect={onSelectMember} label="Cartão de" />}
+          <div className="flex min-h-11 items-center justify-between gap-3 text-body text-label">
+            Mostrar nota média
+            <Switch checked={showRating} onCheckedChange={setShowRating} label="Mostrar nota média" />
           </div>
-          {activeSubject === 'member' && personal && (
-            <div className="mt-4"><MemberPicker members={data.members} selectedId={personal.profile.id} onSelect={onSelectMember} label="Cartão de" /></div>
-          )}
-          <label className="mt-4 flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-2xl border border-white/6 bg-black/20 px-3.5 text-xs font-bold text-zinc-300">
-            <span className="inline-flex items-center gap-2">{showRating ? <Eye className="size-4 text-violet-300" /> : <EyeOff className="size-4 text-zinc-500" />}Mostrar nota média</span>
-            <input type="checkbox" checked={showRating} onChange={event => setShowRating(event.target.checked)} className="size-4 accent-violet-500" />
-          </label>
-          <p className="mt-3 flex items-start gap-2 text-[11px] leading-relaxed text-zinc-500"><Lock className="mt-0.5 size-3.5 shrink-0" />Anotações do diário nunca entram no cartão.</p>
+          <p className="text-footnote text-label-2">Anotações do diário nunca entram no cartão.</p>
         </section>
         <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-1">
-          <button type="button" onClick={() => void download()} disabled={busy !== null || !model.covers.length} className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl bg-violet-600 px-4 text-sm font-extrabold text-white transition hover:bg-violet-500 disabled:opacity-50"><Download className="size-4" />{busy === 'download' ? 'Gerando…' : 'Baixar imagem (PNG)'}</button>
-          <button type="button" onClick={() => void share()} disabled={busy !== null} className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl border border-white/10 bg-white/[0.04] px-4 text-sm font-extrabold text-zinc-200 transition hover:bg-white/[0.07] disabled:opacity-50"><Share2 className="size-4" />{busy === 'share' ? 'Preparando…' : 'Compartilhar resumo'}</button>
+          <Button onClick={() => void download()} disabled={busy !== null || !model.covers.length} loading={busy === 'download'}><Download aria-hidden />Baixar imagem</Button>
+          <Button variant="gray" onClick={() => void share()} disabled={busy !== null} loading={busy === 'share'}><Share2 aria-hidden />Compartilhar</Button>
         </div>
       </div>
     </div>

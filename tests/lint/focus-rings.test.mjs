@@ -5,10 +5,6 @@ import { test } from "node:test";
 
 const ROOT = new URL("../../apps/web/src/", import.meta.url).pathname;
 
-const TEMPORARY_ALLOWLIST_OTHER_STREAMS = new Set([
-  "styles/themes/cosmic-campfire.css",
-]);
-
 function sources(dir, out = []) {
   for (const name of readdirSync(dir)) {
     const path = join(dir, name);
@@ -42,21 +38,15 @@ export function problems(line) {
 
 test("focus and selection indicators are drawn inside, never clipped by a container", () => {
   const found = [];
-  const pendingSeen = new Set();
   for (const file of sources(ROOT)) {
     const name = relative(ROOT, file);
     readFileSync(file, "utf8")
       .split("\n")
       .forEach((line, index) => {
-        for (const problem of problems(line)) {
-          if (TEMPORARY_ALLOWLIST_OTHER_STREAMS.has(name)) pendingSeen.add(name);
-          else found.push(`${name}:${index + 1}  ${problem}`);
-        }
+        for (const problem of problems(line)) found.push(`${name}:${index + 1}  ${problem}`);
       });
   }
   assert.deepEqual(found, [], `Draw focus inside: outline with a negative offset, or an inset shadow / ring-inset.\n${found.join("\n")}`);
-  const stale = [...TEMPORARY_ALLOWLIST_OTHER_STREAMS].filter((name) => !pendingSeen.has(name));
-  assert.deepEqual(stale, [], `These files no longer draw focus outside: remove them from TEMPORARY_ALLOWLIST_OTHER_STREAMS.\n${stale.join("\n")}`);
 });
 
 test("the guard catches the outward cases and lets the inside ones through", () => {

@@ -62,5 +62,5 @@ const useStyles = themedStyles(colors => ({
   caption: { fontSize: 9, fontWeight: '800', color: colors.white },
   avatarButton: { position: 'absolute', right: 6, top: 6, width: 26, height: 26, borderRadius: radii.full, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.6)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)' },
   avatarButtonSelected: { backgroundColor: colors.emerald500, borderColor: 'rgba(255,255,255,0.4)' },
-  footnote: { ...typography.tiny, color: colors.zinc600, width: '100%', marginTop: spacing.xs },
+  footnote: { ...typography.tiny, color: colors.zinc500, width: '100%', marginTop: spacing.xs },
 }));

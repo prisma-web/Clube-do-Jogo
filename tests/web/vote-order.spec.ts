@@ -9,7 +9,7 @@ async function closeQuickVoting(page: Page) {
 }
 
 test('na votação, os botões de cada jogo seguem a ordem do placar', async ({ page }) => {
-  await page.goto('/c/clube-do-jogo/ranking');
+  await page.goto('/c/clube-do-jogo?aba=votacao');
   await closeQuickVoting(page);
   const card = page.locator('li', { hasText: 'Cocoon' }).first();
   const choices = card.getByRole('button', { name: /^(Não|Neutro|Jogaria)(:|$)/ });

@@ -7,6 +7,7 @@ import {
   clubBadgesEmptyLabel,
   clubBadgeTitle,
   discoverSourceLabels,
+  exploreSource,
   gameDescriptionFallback,
   gotyCategorySectionLabels,
   gotyEventStatusLabels,
@@ -14,7 +15,6 @@ import {
   librarySortModeLabels,
   missingVoteReasonLabel,
   monthClosingLabels,
-  monthClosingMilestoneEmoji,
   progressStatusLabels,
   ratingCriterionLabels,
   RETROSPECTIVE_AFFINITY_EXPLANATION,
@@ -59,7 +59,8 @@ test('pins the visible names of domain concepts', () => {
     rating_desc: 'Maior nota',
     rating_asc: 'Menor nota',
   });
-  assert.deepEqual(discoverSourceLabels, { popular: 'Populares', rated: 'Melhores notas', recent: 'Lançamentos', anticipated: 'Em breve' });
+  assert.deepEqual(discoverSourceLabels, { recent: 'Lançamentos', rated: 'Melhores notas', anticipated: 'Futuros' });
+  assert.deepEqual(['popular', 'rated', ''].map(exploreSource), ['recent', 'rated', 'recent']);
   assert.deepEqual(ratingCriterionLabels, { graphics: 'Gráficos', gameplay: 'Gameplay', story: 'História', music: 'Música', fun: 'Diversão' });
   assert.deepEqual(appRoleLabels, { admin: 'Admin', member: 'Usuário comum' });
   assert.deepEqual(gotyCategorySectionLabels, {
@@ -90,7 +91,6 @@ test('pins the visible names of domain concepts', () => {
 });
 
 test('pins the wording of the month closing', () => {
-  assert.deepEqual(monthClosingMilestoneEmoji, { first_finish: '🏁', discussion_peak: '💬', closed: '🔒' });
   assert.deepEqual(monthClosingLabels, {
     author: 'Clube do Jogo',
     shelf: 'Estante do clube',
@@ -126,19 +126,19 @@ test('pins the spoiler wording with and without a hint', () => {
     reveal: 'toque para ver',
     notification: 'Comentário com spoiler',
   });
-  assert.equal(spoilerVeilLabel('depois do Interloper'), '⚠️ Spoiler · depois do Interloper · toque para ver');
-  assert.equal(spoilerVeilLabel(null), '⚠️ Spoiler · toque para ver');
-  assert.equal(spoilerTagLabel('final do jogo'), '⚠️ spoiler · final do jogo');
-  assert.equal(spoilerTagLabel(null), '⚠️ spoiler');
+  assert.equal(spoilerVeilLabel('depois do Interloper'), 'Spoiler · depois do Interloper · toque para ver');
+  assert.equal(spoilerVeilLabel(null), 'Spoiler · toque para ver');
+  assert.equal(spoilerTagLabel('final do jogo'), 'Spoiler · final do jogo');
+  assert.equal(spoilerTagLabel(null), 'Spoiler');
   assert.equal(spoilerNotificationLabel('final do jogo'), 'Comentário com spoiler · final do jogo');
   assert.equal(spoilerNotificationLabel(null), 'Comentário com spoiler');
 });
 
 test('pins how badges are named and explained', () => {
   assert.deepEqual(clubBadgeKindLabels, {
-    finish_streak: { emoji: '🔥', name: 'Meses seguidos' },
-    first_finisher: { emoji: '🏁', name: 'Terminou primeiro' },
-    comment_of_month: { emoji: '💬', name: 'Comentário do mês' },
+    finish_streak: 'Meses seguidos',
+    first_finisher: 'Terminou primeiro',
+    comment_of_month: 'Comentário do mês',
   });
   const game = { id: 'hades', title: 'Hades', image_url: null };
   const streak: ClubBadge = { id: 's', kind: 'finish_streak', userId: 'u', month: '2026-09', game, months: 3, firstMonth: '2026-07' };

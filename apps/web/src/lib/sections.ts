@@ -1,7 +1,28 @@
 export type Section = "clube" | "explorar" | "diario" | "atividade" | "perfil";
 
+export const CLUB_TABS = ["agora", "votacao", "membros", "estante"] as const;
+export type ClubTab = (typeof CLUB_TABS)[number];
+export const clubTabLabels: Record<ClubTab, string> = {
+  agora: "Agora",
+  votacao: "Votação",
+  membros: "Membros",
+  estante: "Estante",
+};
+
 export function clubHomeHref(slug: string) {
   return `/c/${slug}`;
+}
+
+export function clubTabHref(slug: string, tab: ClubTab) {
+  return tab === "agora" ? clubHomeHref(slug) : `${clubHomeHref(slug)}?aba=${tab}`;
+}
+
+export function isClubTab(value: string | null | undefined): value is ClubTab {
+  return CLUB_TABS.includes(value as ClubTab);
+}
+
+export function isClubHome(pathname: string) {
+  return /^\/c\/[^/]+\/?$/.test(pathname);
 }
 
 export function sectionOf(pathname: string): Section | null {

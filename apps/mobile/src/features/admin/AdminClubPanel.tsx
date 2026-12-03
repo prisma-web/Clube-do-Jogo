@@ -208,7 +208,7 @@ const useStyles = themedStyles(colors => ({
   currentGameCover: { width: 52, height: 70, borderRadius: radii.sm, backgroundColor: colors.zinc900 },
   currentGameInfo: { flex: 1, gap: 4 },
   currentGameTitle: { ...typography.h3, color: colors.foreground },
-  currentGameMeta: { ...typography.tiny, color: colors.zinc500, textTransform: 'none' },
+  currentGameMeta: { ...typography.tiny, color: colors.zinc500 },
   storageErrorRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -229,7 +229,7 @@ const useStyles = themedStyles(colors => ({
     gap: spacing.sm,
   },
   bannerTitle: { ...typography.small, color: colors.foreground, fontWeight: '700', lineHeight: 18 },
-  bannerSubtitle: { ...typography.tiny, color: colors.zinc400, textTransform: 'none' },
-  bannerError: { ...typography.tiny, color: colors.red300, textTransform: 'none' },
+  bannerSubtitle: { ...typography.tiny, color: colors.zinc400 },
+  bannerError: { ...typography.tiny, color: colors.red300 },
   bannerActions: { flexDirection: 'row', gap: spacing.sm, justifyContent: 'flex-end' },
 }));

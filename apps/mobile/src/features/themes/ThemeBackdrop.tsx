@@ -1,4 +1,5 @@
 import { StyleSheet, View } from 'react-native';
+import { backdropScrimImage } from '@/theme/backdrop';
 import { themedStyles, useNativeTheme } from '@/theme';
 import { CosmicScene } from './scenes/CosmicScene';
 import { CrossingScene } from './scenes/CrossingScene';
@@ -28,6 +29,6 @@ export function ThemeBackdrop() {
 const useStyles = themedStyles(colors => ({
   scrim: {
     ...StyleSheet.absoluteFill,
-    experimental_backgroundImage: `linear-gradient(180deg, ${colors.background}a8 0%, ${colors.background}d6 34%, ${colors.background}e6 100%)`,
+    experimental_backgroundImage: backdropScrimImage(colors.background),
   },
 }));

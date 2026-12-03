@@ -78,5 +78,5 @@ const useStyles = themedStyles((colors, { decor }) => ({
   labelSelected: { color: colors.violet300, ...decorInkText(decor) },
   footer: { borderTopWidth: 1, borderTopColor: colors.hairline, paddingTop: spacing.md, paddingHorizontal: spacing.xs },
   footerText: { fontSize: 11, lineHeight: 16, color: colors.zinc500 },
-  activeTag: { ...typography.tiny, color: colors.zinc600, marginTop: 2 },
+  activeTag: { ...typography.tiny, color: colors.zinc500, marginTop: 2 },
 }));

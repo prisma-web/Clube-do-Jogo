@@ -179,7 +179,7 @@ export function ClubOverview({ data, scale, onOpenMonth }: { data: Retrospective
   return (
     <>
       {data.highlights.length ? (
-        <OverviewCard icon="sparkles-outline" title="Destaques do ano" index={0}>
+        <OverviewCard icon="trophy-outline" title="Destaques do ano" index={0}>
           {data.highlights.map(highlight => (
             <AnimatedPressable
               key={`${highlight.kind}-${highlight.month}`}
@@ -415,9 +415,18 @@ function MemberCompareCard({ member, compare, comparison, scale, onOpenMonth, on
             { label: 'Favoritos', left: String(member.favoritesCount), right: String(compare.favoritesCount) },
           ]}
         />
-        <Text style={styles.rowMeta}>
-          Zeraram juntos: {comparison.bothFinishedCount} · só {member.isSelf ? 'você' : leftName}: {comparison.leftOnlyFinishedCount} · só {rightName}: {comparison.rightOnlyFinishedCount}
-        </Text>
+        <View style={styles.sharedCounts}>
+          {[
+            { label: `Só ${member.isSelf ? 'você' : leftName}`, value: comparison.leftOnlyFinishedCount },
+            { label: 'Zeraram juntos', value: comparison.bothFinishedCount },
+            { label: `Só ${rightName}`, value: comparison.rightOnlyFinishedCount },
+          ].map(item => (
+            <View key={item.label} style={styles.sharedCount}>
+              <Text style={styles.sharedCountValue}>{item.value}</Text>
+              <Text style={styles.sharedCountLabel} numberOfLines={1}>{item.label}</Text>
+            </View>
+          ))}
+        </View>
       </OverviewCard>
       {comparison.stageComparisons.length ? (
         <OverviewCard icon="list-outline" title="Jogo a jogo" index={1}>
@@ -622,6 +631,10 @@ const useStyles = themedStyles(colors => ({
   rowText: { flex: 1, gap: 2 },
   rowKicker: { ...typography.tiny, color: colors.violet300 },
   rowTitle: { ...typography.h3, color: colors.foreground },
+  sharedCounts: { flexDirection: 'row', gap: spacing.sm },
+  sharedCount: { flex: 1, alignItems: 'center' },
+  sharedCountValue: { ...typography.h3, color: colors.foreground },
+  sharedCountLabel: { ...typography.small, color: colors.zinc400 },
   rowMeta: { ...typography.small, color: colors.zinc500 },
   inline: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   thumb: { width: 40, height: 52, borderRadius: radii.sm, backgroundColor: colors.zinc800 },

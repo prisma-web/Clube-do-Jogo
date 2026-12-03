@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarDays, ChevronRight, MessageCircle, Trophy } from "lucide-react";
+import { CalendarDays, ChevronRight, MessageCircle } from "lucide-react";
 import Link from "@/components/app-link";
 import { useApp } from "@/components/app-provider";
 import type { useThread } from "@/components/conversation/use-thread";
@@ -16,13 +16,10 @@ import type { useMeetings } from "@/components/meetings/use-meetings";
 import { PersonAvatar, PersonLink } from "@/components/person-link";
 import { Avatar } from "@/components/ui/avatar";
 import { Button, ButtonLink } from "@/components/ui/button";
-import { Poster } from "@/components/ui/poster";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useDelayedFlag } from "@/hooks/use-delayed-flag";
 import { previewText } from "@/lib/conversation";
-import { usedWouldPlayVotes } from "@/lib/data";
 import { nextMeeting } from "@/lib/meetings";
-import type { RankingItem } from "@/lib/types";
 import { formatRelative } from "@/lib/when";
 import { cn } from "@/lib/utils";
 
@@ -44,7 +41,7 @@ export function ClubCard({
   return (
     <section id={id} aria-label={label} className={cn("card flex min-w-0 scroll-mt-24 flex-col overflow-hidden", className)}>
       <div className="flex min-h-11 items-center justify-between gap-3 pl-4 pr-2 pt-1">
-        <h2 className="text-footnote font-medium uppercase tracking-wide text-label-2">{label}</h2>
+        <h2 className="text-headline text-label">{label}</h2>
         {href && (
           <Link
             href={href}
@@ -92,7 +89,7 @@ export function NextMeetingCard({
   const { isAdmin } = useApp();
   const meeting = meetings.data ? nextMeeting(meetings.data) : null;
   return (
-    <ClubCard label="Próximo encontro" href={`${base}/encontros`} hrefLabel="Encontros" className={cn("min-h-[11.5rem]", className)}>
+    <ClubCard label="Próximo encontro" href={`${base}/encontros`} hrefLabel="Todos" className={cn("min-h-[10.5rem]", className)}>
       <Lines loading={meetings.data === undefined && meetings.status === "loading"} rows={2}>
         {meeting ? (
           <div className="flex flex-1 flex-col">
@@ -236,101 +233,6 @@ export function ConversationCard({
           </Link>
         </div>
       )}
-    </ClubCard>
-  );
-}
-
-export function VotingCard({
-  base,
-  ranking,
-  rankingStatus,
-  month,
-  className,
-}: {
-  base: string;
-  ranking: RankingItem[] | undefined;
-  rankingStatus: string;
-  month: string | null;
-  className?: string;
-}) {
-  const { voteLimit } = useApp();
-  const loading = Boolean(month) && ranking === undefined && rankingStatus === "loading";
-  const skeleton = useDelayedFlag(loading);
-  const top = (ranking || []).filter((item) => item.totalPoints > 0 || item.votesCount > 0).slice(0, 3);
-  const used = ranking ? usedWouldPlayVotes(ranking) : 0;
-  return (
-    <ClubCard label="Votação do próximo jogo" href={`${base}/ranking`} hrefLabel="Ver tudo" className={cn("min-h-[17rem]", className)}>
-      <div className="flex items-center gap-4 px-4 pb-3">
-        {loading ? (
-          <div aria-hidden className={cn("min-w-0 flex-1", !skeleton && "invisible")}>
-            <div className="text-headline">
-              <Skeleton className="inline-block h-[0.8lh] w-44 max-w-full align-middle" />
-            </div>
-            <div className="mt-1 flex h-3 gap-1.5">
-              <Skeleton className="h-3 w-16" />
-            </div>
-          </div>
-        ) : (
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-headline text-label">
-              {!month
-                ? "Abre com o primeiro ciclo"
-                : voteLimit === null || !ranking
-                  ? "Vote no próximo jogo"
-                  : `${Math.max(0, voteLimit - used)} de ${voteLimit} ${voteLimit === 1 ? "voto disponível" : "votos disponíveis"}`}
-            </p>
-            {voteLimit !== null && voteLimit <= 10 && ranking && (
-              <div role="img" aria-label={`${used} de ${voteLimit} votos usados`} className="mt-1.5 flex h-3 gap-1.5">
-                {Array.from({ length: voteLimit }).map((_, index) => (
-                  <span
-                    key={index}
-                    className={cn(
-                      "size-3 rounded-full",
-                      index < used ? "bg-accent" : "shadow-[inset_0_0_0_1.5px_var(--label-3)]",
-                    )}
-                  />
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-        {month && (
-          <ButtonLink href={`${base}/ranking`} size="sm" className="shrink-0 px-5">
-            Votar
-          </ButtonLink>
-        )}
-      </div>
-      <Lines loading={loading} rows={3}>
-        {top.length ? (
-          <ol className="pb-2">
-            {top.map((item, index) => (
-              <li key={item.game.id}>
-                <Link
-                  href={`/jogos/${item.game.id}`}
-                  className="flex min-h-14 items-center gap-3 px-4 py-1.5 transition-colors hover:bg-fill-4"
-                >
-                  <span className="tabular w-5 shrink-0 text-center text-headline text-label-2">{index + 1}</span>
-                  <Poster thumb src={item.game.image_url} title={item.game.title} className="w-9" />
-                  <span className="min-w-0 flex-1 truncate text-body text-label">{item.game.title}</span>
-                  <span className="tabular shrink-0 text-subhead font-semibold text-label">
-                    {item.totalPoints > 0 ? `+${item.totalPoints}` : item.totalPoints}
-                    <span className="font-normal text-label-2"> pts</span>
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ol>
-        ) : (
-          <div className="flex flex-1 items-center gap-3 px-4 pb-4">
-            <Trophy aria-hidden className="size-8 shrink-0 text-label-3" strokeWidth={1.5} />
-            <p className="text-subhead text-label-2">
-              {rankingStatus === "error" && !ranking
-                ? "Não foi possível carregar a votação."
-                : "Nenhum jogo votado ainda. Sugira jogos pelo Explorar e vote na votação do clube."}
-            </p>
-          </div>
-        )}
-      </Lines>
     </ClubCard>
   );
 }

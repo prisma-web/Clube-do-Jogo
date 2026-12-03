@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Image } from 'expo-image';
+import { Ionicons } from '@expo/vector-icons';
 import {
   clubBadgeDescription,
-  clubBadgeKindLabels,
   clubBadgesEmptyLabel,
   clubBadgeTitle,
   gameCoverUrl,
@@ -13,13 +13,13 @@ import {
 import { formatMonth } from '@/lib/format';
 import { useClubBadges } from '@/state/badge-queries';
 import { imageArrival } from '@/lib/image-arrival';
-import { radii, spacing, themedStyles, typography, useThemeColors, type ThemeColors } from '@/theme';
+import { badgeInk, badgeTones, radii, spacing, themedStyles, typography } from '@/theme';
 
-function badgeTone(colors: ThemeColors, kind: ClubBadgeKind): string {
-  if (kind === 'finish_streak') return colors.supportCompleted;
-  if (kind === 'first_finisher') return colors.supportVote;
-  return colors.supportBacklog;
-}
+const badgeIcon: Readonly<Record<ClubBadgeKind, keyof typeof Ionicons.glyphMap>> = {
+  finish_streak: 'flame',
+  first_finisher: 'flag',
+  comment_of_month: 'chatbubble',
+};
 
 export function useMemberBadge(userId: string): ClubBadge | null {
   return useClubBadges().data?.[userId]?.[0] ?? null;
@@ -30,7 +30,6 @@ export function badgeMedalLabel(badge: ClubBadge): string {
 }
 
 export function BadgeMedal({ userId }: { userId: string }) {
-  const colors = useThemeColors();
   const styles = useStyles();
   const badge = useMemberBadge(userId);
   const [open, setOpen] = useState(false);
@@ -44,10 +43,10 @@ export function BadgeMedal({ userId }: { userId: string }) {
         accessibilityLabel={`Selo: ${label}`}
         accessibilityState={{ expanded: open }}
         hitSlop={8}
-        style={[styles.medal, { borderColor: badgeTone(colors, badge.kind) }]}
+        style={[styles.medal, { backgroundColor: badgeTones[badge.kind] }]}
         testID={`badge-medal-${userId}`}
       >
-        <Text style={styles.medalEmoji}>{clubBadgeKindLabels[badge.kind].emoji}</Text>
+        <Ionicons name={badgeIcon[badge.kind]} size={11} color={badgeInk} />
       </Pressable>
       {open ? <Text style={styles.medalLabel} numberOfLines={1}>{label}</Text> : null}
     </View>
@@ -55,9 +54,7 @@ export function BadgeMedal({ userId }: { userId: string }) {
 }
 
 function BadgeCard({ badge }: { badge: ClubBadge }) {
-  const colors = useThemeColors();
   const styles = useStyles();
-  const tone = badgeTone(colors, badge.kind);
   return (
     <View
       style={styles.card}
@@ -67,8 +64,8 @@ function BadgeCard({ badge }: { badge: ClubBadge }) {
     >
       <View>
         <Image source={{ uri: gameCoverUrl(badge.game.image_url) }} style={styles.cover} contentFit="cover" {...imageArrival(gameCoverUrl(badge.game.image_url))} />
-        <View style={[styles.cornerMedal, { borderColor: tone }]}>
-          <Text style={styles.cornerEmoji}>{clubBadgeKindLabels[badge.kind].emoji}</Text>
+        <View style={[styles.cornerMedal, { backgroundColor: badgeTones[badge.kind] }]}>
+          <Ionicons name={badgeIcon[badge.kind]} size={14} color={badgeInk} />
         </View>
       </View>
       <View style={styles.cardText}>
@@ -103,12 +100,11 @@ const useStyles = themedStyles(colors => ({
     width: 20,
     height: 20,
     borderRadius: 10,
-    borderWidth: 1.5,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.4)',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.surface,
   },
-  medalEmoji: { fontSize: 10, lineHeight: 13 },
   medalLabel: { ...typography.tiny, color: colors.zinc300, fontWeight: '700', flexShrink: 1 },
   shelf: { gap: spacing.sm },
   shelfTitle: { ...typography.h3, fontSize: 18, color: colors.foreground },
@@ -131,12 +127,11 @@ const useStyles = themedStyles(colors => ({
     width: 24,
     height: 24,
     borderRadius: 12,
-    borderWidth: 1.5,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.4)',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.surface,
   },
-  cornerEmoji: { fontSize: 12, lineHeight: 15 },
   cardText: { flex: 1, minWidth: 0, gap: 1, marginLeft: spacing.xs },
   cardTitle: { ...typography.h3, color: colors.foreground },
   cardGame: { ...typography.small, color: colors.zinc400 },

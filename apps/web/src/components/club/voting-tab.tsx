@@ -4,11 +4,12 @@ import { useClub } from "@/components/club-provider";
 import { useEffect, useMemo, useState } from "react";
 import Link from "@/components/app-link";
 import { useAutoAnimate } from "@formkit/auto-animate/react";
-import { motion, useMotionValue, useSpring, useTransform } from "motion/react";
-import { Check, Crown, Ellipsis, History, Library, Plus, Search, Trophy } from "lucide-react";
+import { animate, motion, useMotionValue, useTransform } from "motion/react";
+import { Check, Crown, Ellipsis, Library, Plus, Search, Trophy } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { apiFetch } from "@/lib/api-client";
 import { fetchRankingData, usedWouldPlayVotes } from "@/lib/data";
+import { motionTokens } from "@/lib/motion";
 import { readJsonResponse } from "@/lib/user-errors";
 import {
   ACTIVE_RANKING_FORMULA,
@@ -35,7 +36,6 @@ import { Button, ButtonLink, IconButton } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Notice } from "@/components/ui/form";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
-import { Page, PageHeader } from "@/components/ui/page";
 import { Poster } from "@/components/ui/poster";
 import { SearchField } from "@/components/ui/search-field";
 import { Segmented } from "@/components/ui/segmented";
@@ -49,12 +49,12 @@ const PAGE_SIZE = 20;
 
 function AnimatedPoints({ value }: { value: number }) {
   const motionValue = useMotionValue(value);
-  const springValue = useSpring(motionValue, { stiffness: 270, damping: 24, mass: 0.5 });
-  const display = useTransform(springValue, (latest) =>
+  const display = useTransform(motionValue, (latest) =>
     latest.toFixed(ACTIVE_RANKING_FORMULA === "legacy" ? 1 : 0),
   );
   useEffect(() => {
-    motionValue.set(value);
+    const running = animate(motionValue, value, motionTokens.disclose);
+    return () => running.stop();
   }, [motionValue, value]);
   return (
     <motion.span className="tabular inline-block" aria-label={`${value} pontos`}>
@@ -97,13 +97,13 @@ function PreferenceButtons({
               "flex h-10 min-w-0 items-center justify-center gap-1 rounded-button px-2 text-subhead transition-colors duration-150 press:scale-[0.97] coarse:h-11",
               option.tone,
               active ? "tone-soft tone-text font-semibold" : "bg-fill-3 text-label-2 hover:bg-fill-2 hover:text-label",
-              blocked && "opacity-40",
+              blocked && "opacity-60",
               disabled && "pointer-events-none",
             )}
           >
             <option.Icon aria-hidden className={cn("size-4 shrink-0 max-[380px]:hidden", active && "fill-current/20")} />
             <span className="truncate">{option.label}</span>
-            {count !== undefined && <span className="tabular opacity-80">{count}</span>}
+            {count !== undefined && <span className="tabular">{count}</span>}
           </button>
         );
       })}
@@ -275,7 +275,7 @@ function friendlyDay(value: string) {
   }).format(date);
 }
 
-export function RankingScreen() {
+export function VotingTab() {
   const { clubId, club } = useClub();
   const supabase = useMemo(() => createClient(clubId), [clubId]);
   const {
@@ -696,56 +696,34 @@ export function RankingScreen() {
   }, [enableListAnimation, stale]);
   const cycleLabel = formatCycle(cycles, selectedMonth);
   return (
-    <Page>
-      <PageHeader
-        title="Votação"
-        back={club ? `/c/${club.slug}` : undefined}
-        backLabel={club?.name}
-        subtitle={
-          noCycleYet
-            ? "O clube ainda não começou o primeiro ciclo"
-            : isHistorical
-              ? `Resultado preservado de ${cycleLabel}`
-              : "Para o próximo ciclo do clube"
-        }
-        trailing={
-          !isHistorical &&
-          !noCycleYet && (
-            <Button size="sm" className="h-9 px-4" onClick={() => voteDialog.show()} aria-label="Adicionar jogo à votação">
-              <Plus aria-hidden />
-              Adicionar
-            </Button>
-          )
-        }
-      />
-
-      {isHistorical && !noCycleYet && (
-        <p className="flex items-center gap-2 text-subhead text-label-2">
-          <History aria-hidden className="size-4 shrink-0" />
-          Ciclo encerrado: os votos não podem mais ser alterados.
-        </p>
-      )}
-
-      {!isHistorical && voteLimit !== null && !noCycleYet && (
-        <div role="status" className={cn("min-h-[2.375rem]", (!rankingQuery.data || stale) && "invisible")}>
-          <p className="flex items-center gap-2.5 text-subhead text-label">
-            <span aria-hidden className="flex gap-1">
-              {Array.from({ length: Math.min(voteLimit, 10) }).map((_, index) => (
-                <span
-                  key={index}
-                  className={cn("size-2 rounded-full", index < usedVotes ? "tone-positive bg-[var(--tone)]" : "bg-fill")}
-                />
-              ))}
-            </span>
-            {Math.min(usedVotes, voteLimit)} de {voteLimit} votos “Jogaria” usados
-          </p>
-          <p className={cn("truncate text-footnote", wouldPlayBlocked ? "tone-warning tone-text font-medium" : "text-label-2")}>
-            {wouldPlayBlocked
-              ? "Remova um “Jogaria” para votar em outro."
-              : "“Não” não gasta voto."}
-          </p>
+    <div className="mx-auto w-full max-w-2xl space-y-4">
+      <div className="flex min-h-11 items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="sr-only">Votação</h2>
+          {noCycleYet ? (
+            <p className="text-subhead text-label-2">Abre com o primeiro ciclo do clube</p>
+          ) : isHistorical ? (
+            <p className="text-subhead text-label-2">Resultado de {cycleLabel}. Os votos não mudam mais.</p>
+          ) : voteLimit === null ? (
+            <p className="text-subhead text-label-2">Para o próximo jogo do clube</p>
+          ) : (
+            <div role="status" className={cn((!rankingQuery.data || stale) && "invisible")}>
+              <p className="tabular text-headline text-label">
+                {Math.min(usedVotes, voteLimit)} de {voteLimit} votos “Jogaria” usados
+              </p>
+              <p className={cn("text-footnote", wouldPlayBlocked ? "tone-warning tone-text" : "text-label-2")}>
+                {wouldPlayBlocked ? "Remova um “Jogaria” para votar em outro." : "“Não” não gasta voto."}
+              </p>
+            </div>
+          )}
         </div>
-      )}
+        {!isHistorical && !noCycleYet && (
+          <Button size="sm" className="h-9 px-4" onClick={() => voteDialog.show()} aria-label="Adicionar jogo à votação">
+            <Plus aria-hidden />
+            Adicionar
+          </Button>
+        )}
+      </div>
 
       {!noCycleYet && !(rankingQuery.data && !ranking.length) && (
         <div className="space-y-3">
@@ -822,7 +800,7 @@ export function RankingScreen() {
                 {sections.map((section) => (
                   <section key={section.key} className="min-w-0">
                     {section.label && (
-                      <h2 className="mb-1.5 px-4 text-footnote font-medium uppercase tracking-wide text-label-2">
+                      <h2 className="list-title mb-1.5 px-4">
                         {section.label}
                       </h2>
                     )}
@@ -978,6 +956,6 @@ export function RankingScreen() {
           else if (target?.game) void chooseSearchGame(target.game, "would_not_play", reason, reasonText);
         }}
       />
-    </Page>
+    </div>
   );
 }

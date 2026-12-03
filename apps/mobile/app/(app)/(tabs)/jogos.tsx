@@ -16,13 +16,12 @@ import { useDiscoveryPages, type DiscoveryFilters } from '@/state/library-querie
 import { useDebouncedValue } from '@/hooks/use-debounced-value';
 import { usePersistentState } from '@/hooks/use-persistent-state';
 import { themedStyles, useThemeColors, radii, spacing, typography, pressedStyle } from '@/theme';
-import { discoverSourceLabels, type DiscoverItem, type DiscoverSource, type GameStatus } from '@clube-do-jogo/domain';
+import { discoverSourceLabels, exploreSource, type DiscoverItem, type DiscoverSource, type GameStatus } from '@clube-do-jogo/domain';
 import { useGotyBadgeClearance } from '@/features/goty/GotyFloatingBadge';
 
 const sources: Array<{ value: DiscoverSource; label: string; icon: keyof typeof Ionicons.glyphMap }> = [
-  { value: 'popular', label: discoverSourceLabels.popular, icon: 'flame-outline' },
+  { value: 'recent', label: discoverSourceLabels.recent, icon: 'disc-outline' },
   { value: 'rated', label: discoverSourceLabels.rated, icon: 'star-outline' },
-  { value: 'recent', label: discoverSourceLabels.recent, icon: 'sparkles-outline' },
   { value: 'anticipated', label: discoverSourceLabels.anticipated, icon: 'time-outline' },
 ];
 
@@ -50,7 +49,8 @@ export default function DiscoverScreen() {
   const badgeClearance = useGotyBadgeClearance();
   const styles = useStyles();
   const router = useRouter();
-  const [source, setSource, sourceStatus] = usePersistentState<DiscoverSource>('clube-do-jogo:mobile:discover-source', 'popular');
+  const [savedSource, setSource, sourceStatus] = usePersistentState<DiscoverSource>('clube-do-jogo:mobile:discover-source', 'recent');
+  const source = exploreSource(savedSource);
   const [genre, setGenre, genreStatus] = usePersistentState<number | null>('clube-do-jogo:mobile:discover-genre', null);
   const [platform, setPlatform, platformStatus] = usePersistentState<number | null>('clube-do-jogo:mobile:discover-platform', null);
   const [yearDraft, setYearDraft, yearStatus] = usePersistentState<string>('clube-do-jogo:mobile:discover-year', '');
@@ -150,20 +150,7 @@ export default function DiscoverScreen() {
           keyboardShouldPersistTaps="handled"
           ListHeaderComponent={
             <View>
-              <AppHeader
-                title="Explorar"
-                right={
-                  <Pressable
-                    onPress={() => setView(view === 'grid' ? 'list' : 'grid')}
-                    accessibilityRole="button"
-                    accessibilityLabel={view === 'grid' ? 'Ver em lista' : 'Ver em grade'}
-                    hitSlop={8}
-                    style={pressedStyle(styles.filterButton)}
-                  >
-                    <Ionicons name={view === 'grid' ? 'list' : 'grid-outline'} size={18} color={colors.zinc300} />
-                  </Pressable>
-                }
-              />
+              <AppHeader title="Explorar" />
   
               <View style={styles.searchRow}>
                 <View style={styles.searchField}>
@@ -180,7 +167,7 @@ export default function DiscoverScreen() {
                 <Pressable
                   onPress={() => setFiltersOpen(true)}
                   accessibilityRole="button"
-                  accessibilityLabel="Filtros"
+                  accessibilityLabel="Filtros e exibição"
                   style={pressedStyle(styles.filterButton)}
                 >
                   <Ionicons name="filter" size={16} color={colors.zinc300} />
@@ -223,8 +210,14 @@ export default function DiscoverScreen() {
       ) : null}
 
 
-      <Sheet visible={filtersOpen} title="Filtros" onClose={() => setFiltersOpen(false)}>
+      <Sheet visible={filtersOpen} title="Filtros e exibição" onClose={() => setFiltersOpen(false)}>
         <View style={styles.filterBody}>
+          <Text style={styles.filterLabel}>Exibição</Text>
+          <View style={styles.filterOptions}>
+            <Chip label="Grade" icon="grid-outline" selected={view === 'grid'} onPress={() => setView('grid')} />
+            <Chip label="Lista" icon="list" selected={view === 'list'} onPress={() => setView('list')} />
+          </View>
+
           <Text style={styles.filterLabel}>Gênero</Text>
           <View style={styles.filterOptions}>
             {genres.map(([value, label]) => (
@@ -305,7 +298,7 @@ const useStyles = themedStyles(colors => ({
   },
   filterBadgeText: { fontSize: 9, fontWeight: '900', color: colors.primaryOn },
   chipsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginBottom: spacing.md },
-  count: { ...typography.tiny, color: colors.zinc600, marginBottom: spacing.md },
+  count: { ...typography.tiny, color: colors.zinc500, marginBottom: spacing.md },
   addButton: {
     width: 32,
     height: 32,

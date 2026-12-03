@@ -59,10 +59,7 @@ export default function Home() {
       </nav>
 
       <section className="max-w-3xl pb-14 pt-14 sm:pb-20 sm:pt-24">
-        <p className="text-subhead font-medium text-accent-text">
-          Seu próximo jogo pode virar uma boa conversa.
-        </p>
-        <h1 className="font-display mt-3 text-[2.5rem] font-bold leading-[1.08] tracking-tight text-label sm:text-[4rem]">
+        <h1 className="font-display text-[2.5rem] font-bold leading-[1.08] tracking-tight text-label sm:text-[4rem]">
           Escolham juntos.
           <br />
           Joguem no seu ritmo.
@@ -81,13 +78,13 @@ export default function Home() {
         </div>
       </section>
 
-      <section aria-label="O que você encontra" className="grid gap-3 sm:grid-cols-3">
+      <section aria-label="O que você encontra" className="grid gap-8 sm:grid-cols-3">
         {features.map(({ Icon, title, body }) => (
-          <div key={title} className="card p-5">
-            <span className="grid size-10 place-items-center rounded-full bg-accent-soft text-accent-text">
-              <Icon aria-hidden className="size-5" />
-            </span>
-            <h2 className="mt-4 text-headline text-label">{title}</h2>
+          <div key={title} className="pt-5 hairline-t">
+            <h2 className="flex items-center gap-2 text-headline text-label">
+              <Icon aria-hidden className="size-5 shrink-0 text-accent-text" />
+              {title}
+            </h2>
             <p className="mt-1 text-subhead text-label-2">{body}</p>
           </div>
         ))}

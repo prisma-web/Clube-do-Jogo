@@ -206,12 +206,12 @@ function wedgePath(g: Geo, a: number) {
 
 const ringVariants: Variants = {
   hidden: (reduced: boolean) => (reduced ? { opacity: 0 } : { opacity: 0, scale: 0.4, rotate: -24 }),
-  shown: { opacity: 1, scale: 1, rotate: 0, transition: { ...motionTokens.snappy, opacity: { duration: 0.1 } } },
+  shown: { opacity: 1, scale: 1, rotate: 0, transition: { ...motionTokens.open, opacity: { duration: 0.1 } } },
   gone: ({ picked, reduced }: { picked: boolean; reduced: boolean }) =>
     reduced
       ? { opacity: 0, transition: { duration: 0.12 } }
       : picked
-        ? { opacity: 0, scale: 1.05, transition: { duration: 0.15, ease: "easeOut" } }
+        ? { opacity: 0, transition: { duration: 0.15, ease: "easeOut" } }
         : { opacity: 0, scale: 0.6, transition: { duration: 0.13, ease: "easeOut" } },
 };
 
@@ -388,7 +388,7 @@ function Wheel({ req, hl, reduced }: { req: WheelRequest; hl: number | null; red
         className="pointer-events-none absolute flex justify-center"
         style={{ left: Math.max(8, Math.min(window.innerWidth - 308, cx - 150)), width: 300, top: captionTop }}
         initial={{ opacity: 0, y: reduced ? 0 : 6 }}
-        animate={{ opacity: 1, y: 0, transition: motionTokens.snappy }}
+        animate={{ opacity: 1, y: 0, transition: motionTokens.open }}
         exit={{ opacity: 0, transition: { duration: 0.12 } }}
       >
         <span className="glass-strong flex h-8 max-w-full items-center gap-1.5 rounded-button px-3.5 text-subhead text-label">
