@@ -282,16 +282,16 @@ for (const [name, device] of Object.entries(devices)) {
     });
 
     test('a sheet keeps the page where it is', async ({ page }) => {
-      await open(page, '/jogos', 'main a[href^="/jogos/"]');
+      await open(page, '/jogos/hades', '.game-detail-page');
       const before = await scrollTo(page, 4);
       await record(page);
-      await page.getByRole('button', { name: 'Filtros' }).click();
+      await page.getByRole('button', { name: 'Registrar', exact: true }).click();
       await expect(page.getByRole('dialog')).toBeVisible();
       await page.waitForTimeout(500);
       await page.keyboard.press('Escape');
       await expect(page.getByRole('dialog')).toHaveCount(0);
       await page.waitForTimeout(500);
-      expect(new Set(await framesOn(page, '/jogos'))).toEqual(new Set([before]));
+      expect(new Set(await framesOn(page, '/jogos/hades'))).toEqual(new Set([before]));
     });
 
     test('the image viewer keeps the page where it is', async ({ page }) => {

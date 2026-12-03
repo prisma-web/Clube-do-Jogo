@@ -39,13 +39,14 @@ export function useSearchAll(search: string, enabled = true) {
 }
 
 function Section({ title, kind, onKind, children }: { title: string; kind: SearchKind; onKind: (kind: SearchKind) => void; children: React.ReactNode }) {
+  const all = kind === "jogos" ? "Ver todos" : "Ver todas";
   return (
     <section className="space-y-3">
       <SectionHeader
         title={title}
         action={
-          <Button variant="plain" size="sm" aria-label={`Ver todos: ${title}`} onClick={() => onKind(kind)} className="hit">
-            Ver todos
+          <Button variant="plain" size="sm" aria-label={`${all}: ${title}`} onClick={() => onKind(kind)} className="hit">
+            {all}
           </Button>
         }
       />
