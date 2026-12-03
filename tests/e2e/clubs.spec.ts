@@ -276,7 +276,7 @@ test("voting: add a game, vote 'Jogaria', and another member votes from the quic
   const row = add.getByRole("listitem").filter({ hasText: /^Hades\s*2020/ });
   await row.getByRole("button", { name: "Jogaria" }).click();
   await add.getByRole("button", { name: "Fechar" }).click();
-  await expect(page.getByText("1 de 3 votos usados")).toBeVisible();
+  await expect(page.getByText("1 de 3 votos")).toBeVisible();
   await expect(
     page.getByRole("main").getByText("Hades", { exact: true }),
   ).toBeVisible();
@@ -302,7 +302,7 @@ test("voting: add a game, vote 'Jogaria', and another member votes from the quic
     memberPage.getByRole("button", { name: "Jogaria: 2 votos" }),
   ).toBeVisible();
   await expect(
-    memberPage.getByText("1 de 3 votos usados"),
+    memberPage.getByText("1 de 3 votos"),
   ).toBeVisible();
   await memberPage.context().close();
 });

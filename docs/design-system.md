@@ -276,6 +276,10 @@ capa nítida é o botão "Ampliar capa" (abre só ela); a Galeria mostra só cap
 - **O clube selecionado só vale na aba Clube.** Ele vem da URL (`/c/[slug]`); Explorar, ficha do jogo, Diário e
   Perfil não o leem, links para `/jogos/<id>` nunca ganham o prefixo do clube (`AppLink`).
 - **O tema é sempre o da pessoa.** Clube não tem tema: entrar, sair ou trocar de clube não muda cor nenhuma.
+- **Lista da votação** (web e app): jogos com os mesmos pontos ficam num cartão só, sob uma colocação (medalha +
+  pontos, uma vez por grupo). A regra vive em `packages/domain/src/ranking-view.ts`. Cada jogo tem três botões
+  iguais de 56 px, Não · Neutro · Jogaria, com a contagem dentro; os rostos abrem quem votou. Num ciclo encerrado,
+  os três botões também abrem quem votou.
 - A votação rápida (baralho) só abre na aba Votação, nunca por cima das outras.
 - **Votar é responder:** "Não · Neutro · Jogaria" (`components/vote-choice-options.ts`). Neutro vale zero e não tem cor própria: fala a mesma língua das outras respostas no cinza do sistema (`tone-neutral`; marcado, `tone-soft tone-text`; no baralho, o mesmo botão tingido). Ele também é guardado, então o jogo sai do baralho rápido em qualquer aparelho. Só "Não" pede motivo.
 - **Voltar é exato** (`lib/scroll-restoration.ts`, montado no layout raiz): cada entrada do histórico guarda a

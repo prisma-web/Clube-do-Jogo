@@ -1,7 +1,7 @@
 "use client";
 import { useClub } from "@/components/club-provider";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "@/components/app-link";
 import { useAutoAnimate } from "@formkit/auto-animate/react";
 import { animate, motion, useMotionValue, useTransform } from "motion/react";
@@ -91,6 +91,7 @@ function PreferenceButtons({
           <button
             key={option.value}
             type="button"
+            data-choice={option.value}
             disabled={blocked}
             title={blocked ? "Você já usou todos os seus votos “Jogaria” neste ciclo." : undefined}
             aria-label={[
@@ -103,14 +104,13 @@ function PreferenceButtons({
               "flex h-14 min-w-0 flex-col items-center justify-center gap-0.5 rounded-control transition-[background-color,color,transform] duration-150 press:scale-[0.97]",
               option.tone,
               active ? "tone-soft tone-text" : "bg-fill-4 text-label-2 hover:bg-fill-3 hover:text-label",
-              blocked && "opacity-40",
             )}
           >
             <span className="flex h-5 items-center gap-1.5">
-              <option.Icon aria-hidden className={cn("size-4 shrink-0", active && "fill-current/20")} />
+              <option.Icon aria-hidden className={cn("size-4 shrink-0", active && "fill-current/20", blocked && "opacity-40")} />
               {count !== undefined && <span className="tabular text-callout font-semibold leading-none">{count}</span>}
             </span>
-            <span className={cn("text-footnote leading-4", active && "font-semibold")}>{option.label}</span>
+            <span className={cn("text-footnote leading-4", active && "font-semibold", blocked && "opacity-40")}>{option.label}</span>
           </button>
         );
       })}
@@ -180,7 +180,7 @@ function RankingRow({
   const adminDialog = useUrlDialog("club-game", { item: item.game.id });
   const hasMenu = !historical || isAdmin;
   return (
-    <li data-my-choice={item.myChoice || undefined} className="p-3">
+    <li data-game={item.game.id} data-my-choice={item.myChoice || undefined} className="p-3">
       <PreferenceParticipantsDialog id={item.game.id} profiles={item.choiceProfiles}>
         {(openAt) => (
           <div className="@2xl:flex @2xl:items-center @2xl:gap-4">
@@ -333,6 +333,15 @@ export function VotingTab() {
     [ranking, rankingSearch, rankingView],
   );
   const visibleGroups = takeRankingGroups(groups, limit);
+  const lastVote = useRef<{ gameId: string; choice: VoteChoice } | null>(null);
+  useEffect(() => {
+    const vote = lastVote.current;
+    lastVote.current = null;
+    if (!vote || document.activeElement !== document.body) return;
+    document
+      .querySelector<HTMLElement>(`[data-game="${CSS.escape(vote.gameId)}"] [data-choice="${vote.choice}"]`)
+      ?.focus({ preventScroll: true });
+  }, [groups]);
   const hiddenGames = groups.slice(visibleGroups.length).reduce((total, group) => total + group.items.length, 0);
 
   function notifyRankingLeader(
@@ -564,6 +573,7 @@ export function VotingTab() {
       else setReasonTarget({ item });
       return;
     }
+    lastVote.current = { gameId: item.game.id, choice };
     void setPreference(item, item.myChoice === choice ? null : choice);
   }
 
@@ -626,8 +636,8 @@ export function VotingTab() {
   const cycleLabel = formatCycle(cycles, selectedMonth);
   return (
     <div className="@container mx-auto w-full max-w-3xl space-y-4">
-      <div className="flex min-h-11 items-center justify-between gap-3">
-        <div className="min-w-0">
+      <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <div className="min-w-0 flex-1">
           <h2 className="sr-only">Votação</h2>
           {noCycleYet ? (
             <p className="text-subhead text-label-2">Abre com o primeiro ciclo do clube</p>
@@ -636,14 +646,9 @@ export function VotingTab() {
           ) : voteLimit === null ? (
             <p className="text-subhead text-label-2">Para o próximo jogo do clube</p>
           ) : (
-            <div role="status" className={cn((!rankingQuery.data || stale) && "invisible")}>
-              <p className="tabular text-headline text-label">
-                {Math.min(usedVotes, voteLimit)} de {voteLimit} votos usados
-              </p>
-              <p className={cn("text-footnote", wouldPlayBlocked ? "tone-warning tone-text" : "text-label-2")}>
-                {wouldPlayBlocked ? "Remova um para trocar." : "Só “Jogaria” gasta voto."}
-              </p>
-            </div>
+            <p className={cn("tabular text-headline text-label", (!rankingQuery.data || stale) && "invisible")}>
+              {Math.min(usedVotes, voteLimit)} de {voteLimit} votos
+            </p>
           )}
         </div>
         {!isHistorical && !noCycleYet && (
@@ -651,6 +656,18 @@ export function VotingTab() {
             <Plus aria-hidden />
             Adicionar
           </Button>
+        )}
+        {!isHistorical && !noCycleYet && voteLimit !== null && (
+          <p
+            role="status"
+            className={cn(
+              "w-full text-footnote",
+              wouldPlayBlocked ? "tone-warning tone-text" : "text-label-2",
+              (!rankingQuery.data || stale) && "invisible",
+            )}
+          >
+            {wouldPlayBlocked ? "Remova um “Jogaria” para trocar." : "Só “Jogaria” gasta voto."}
+          </p>
         )}
       </div>
 
