@@ -31,7 +31,9 @@ function choiceLabels(): Label[] {
     const callback = balanced(source, match.index + match[0].length - 1);
     const item = callback.match(/^\s*\(?\s*(\{[^}]*\}|\w+)/)?.[1];
     assert.ok(item, `${file}: callback de voteChoiceOptions.map sem parâmetro`);
-    return [...callback.matchAll(/accessibilityLabel=\{/g)].map(label => ({ file, item, label: balanced(callback, label.index + label[0].length - 1) }));
+    const props = [...callback.matchAll(/accessibilityLabel=\{/g)].map(label => balanced(callback, label.index + label[0].length - 1));
+    const fields = [...callback.matchAll(/accessibilityLabel:\s*([^,\n}]+)/g)].map(label => label[1].trim());
+    return [...props, ...fields].map(label => ({ file, item, label }));
   }));
 }
 
