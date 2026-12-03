@@ -242,7 +242,7 @@ const panelStyles = StyleSheet.create({
 
 const useStyles = themedStyles(colors => ({
   bar: { flexDirection: 'row', borderRadius: radii.full, backgroundColor: colors.surfaceDeep, padding: BAR_PADDING },
-  indicator: { position: 'absolute', top: BAR_PADDING, bottom: BAR_PADDING, left: BAR_PADDING, borderRadius: radii.full, backgroundColor: colors.surface },
+  indicator: { position: 'absolute', top: BAR_PADDING, bottom: BAR_PADDING, left: BAR_PADDING, borderRadius: radii.full, backgroundColor: colors.selected },
   segment: { flex: 1, minHeight: 40, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xs, paddingHorizontal: spacing.xs, borderRadius: radii.full },
   segmentPressed: { opacity: 0.7 },
   label: { fontSize: 13, fontWeight: '600', color: colors.zinc400, flexShrink: 1 },

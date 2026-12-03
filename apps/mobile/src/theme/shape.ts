@@ -55,7 +55,7 @@ function shapeStyle(style: Style, shape: ThemeShape, fontFamily: string | undefi
 export function applyThemeShape<T extends Record<string, Style>>(sheet: T, shape: ThemeShape, colors: ThemeColors): T {
   const fontFamily = fontFamilies[shape.font];
   if (!shape.corners && !fontFamily && !shape.decor) return sheet;
-  const surfaces = new Set([colors.surface, colors.surfaceSoft, colors.surfaceSofter, colors.card]);
+  const surfaces = new Set([colors.surface, colors.surfaceSoft, colors.surfaceSofter, colors.card, colors.bubble]);
   const shaped = {} as Record<string, Style>;
   for (const [name, style] of Object.entries(sheet)) shaped[name] = shapeStyle(style, shape, fontFamily, surfaces);
   return shaped as T;

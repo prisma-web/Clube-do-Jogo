@@ -297,7 +297,7 @@ const useStyles = themedStyles(colors => ({
   chipsBar: { flexGrow: 0 },
   chips: { paddingHorizontal: spacing.lg, gap: spacing.sm, paddingBottom: spacing.md },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 36, paddingHorizontal: spacing.md, borderRadius: radii.full, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.surfaceSofter },
-  chipOn: { borderColor: colors.violet400, backgroundColor: colors.surface },
+  chipOn: { borderColor: colors.violet400, backgroundColor: colors.selected },
   chipLabel: { fontSize: 13, fontWeight: '600', color: colors.zinc400 },
   chipLabelOn: { color: colors.violet300, fontWeight: '800' },
   chipCount: { fontSize: 12, color: colors.zinc500, fontVariant: ['tabular-nums'] },

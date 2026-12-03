@@ -409,7 +409,7 @@ const useStyles = themedStyles(colors => ({
     borderRadius: radii.lg,
     borderWidth: 1,
     borderColor: colors.hairline,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.bubble,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
   },

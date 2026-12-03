@@ -68,7 +68,7 @@ const useStyles = themedStyles(colors => ({
     padding: spacing.md,
     gap: spacing.sm,
   },
-  optionSelected: { borderColor: colors.violet400, backgroundColor: colors.surface },
+  optionSelected: { borderColor: colors.violet400, backgroundColor: colors.selected },
   swatchesLocked: { opacity: 0.55 },
   swatches: { flexDirection: 'row', gap: 5 },
   swatch: { width: 18, height: 18, borderRadius: 9, borderWidth: 1, borderColor: colors.hairlineSoft },

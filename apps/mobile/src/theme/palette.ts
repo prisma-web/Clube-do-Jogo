@@ -7,6 +7,8 @@ export interface ThemeColors {
   surfaceSoft: string;
   surfaceSofter: string;
   surfaceDeep: string;
+  bubble: string;
+  selected: string;
   card: string;
   hairline: string;
   hairlineSoft: string;
@@ -57,11 +59,13 @@ export interface ThemeColors {
 const original: ThemeColors = {
   background: '#08080a',
   foreground: '#f4f4f5',
-  surface: '#101014',
-  surfaceSoft: 'rgba(255,255,255,0.035)',
-  surfaceSofter: 'rgba(255,255,255,0.025)',
+  surface: '#121216',
+  surfaceSoft: '#232329',
+  surfaceSofter: '#1b1b20',
   surfaceDeep: 'rgba(0,0,0,0.24)',
-  card: '#0c0c0f',
+  bubble: '#282832',
+  selected: '#2c2c36',
+  card: '#17171b',
   hairline: 'rgba(255,255,255,0.08)',
   hairlineSoft: 'rgba(255,255,255,0.07)',
 
@@ -111,11 +115,13 @@ const original: ThemeColors = {
 const zelda: ThemeColors = {
   background: '#070807',
   foreground: '#efe6cf',
-  surface: '#10120f',
-  surfaceSoft: '#151712',
-  surfaceSofter: '#12140f',
+  surface: '#11140f',
+  surfaceSoft: '#1f231a',
+  surfaceSofter: '#181c15',
   surfaceDeep: '#0a0c0a',
-  card: '#0d0f0c',
+  bubble: '#2b3026',
+  selected: '#2b3026',
+  card: '#151812',
   hairline: 'rgba(211,181,99,0.20)',
   hairlineSoft: 'rgba(211,181,99,0.12)',
 
@@ -169,6 +175,8 @@ const nier: ThemeColors = {
   surfaceSoft: '#d3cdb6',
   surfaceSofter: '#dcd6c0',
   surfaceDeep: '#bdb6a0',
+  bubble: '#efead6',
+  selected: '#d8d2bc',
   card: '#d8d2bc',
   hairline: 'rgba(75,65,61,0.28)',
   hairlineSoft: 'rgba(75,65,61,0.16)',
@@ -223,6 +231,8 @@ const crossing: ThemeColors = {
   surfaceSoft: '#fcf3dc',
   surfaceSofter: '#fffbef',
   surfaceDeep: '#f5e9c8',
+  bubble: '#cfe3ba',
+  selected: '#fff8e7',
   card: '#fff8e7',
   hairline: 'rgba(138,90,52,0.22)',
   hairlineSoft: 'rgba(138,90,52,0.12)',
@@ -274,10 +284,12 @@ const ori: ThemeColors = {
   background: '#030a16',
   foreground: '#e8fbff',
   surface: '#06182a',
-  surfaceSoft: 'rgba(105,215,240,0.07)',
-  surfaceSofter: 'rgba(105,215,240,0.045)',
+  surfaceSoft: 'rgba(14,45,66,0.88)',
+  surfaceSofter: 'rgba(9,34,52,0.86)',
   surfaceDeep: 'rgba(1,8,18,0.52)',
-  card: '#04121f',
+  bubble: '#14384e',
+  selected: '#14384e',
+  card: '#071d30',
   hairline: 'rgba(159,235,249,0.18)',
   hairlineSoft: 'rgba(159,235,249,0.10)',
 
@@ -327,11 +339,13 @@ const ori: ThemeColors = {
 const cosmicCampfire: ThemeColors = {
   background: '#010205',
   foreground: '#f3ead9',
-  surface: '#060a0e',
-  surfaceSoft: 'rgba(225,235,232,0.055)',
-  surfaceSofter: 'rgba(225,235,232,0.035)',
+  surface: '#0a1015',
+  surfaceSoft: 'rgba(26,35,42,0.88)',
+  surfaceSofter: 'rgba(18,26,32,0.88)',
   surfaceDeep: 'rgba(0,2,5,0.66)',
-  card: '#04070b',
+  bubble: '#232e35',
+  selected: '#232e35',
+  card: '#0f151a',
   hairline: 'rgba(224,187,138,0.18)',
   hairlineSoft: 'rgba(224,187,138,0.10)',
 

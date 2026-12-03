@@ -227,7 +227,7 @@ const useStyles = themedStyles((colors, { decor }) => ({
   fill: { width: '100%', height: '100%' },
   muted: { ...typography.small, fontWeight: '500', color: colors.zinc400 },
   body: { ...typography.body, color: colors.zinc300, lineHeight: 20 },
-  post: { gap: spacing.md, borderRadius: radii.xl, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.surface, padding: spacing.lg, marginTop: spacing.lg, ...decorPanel(decor) },
+  post: { gap: spacing.md, borderRadius: radii.xl, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.surfaceSofter, padding: spacing.lg, marginTop: spacing.lg, ...decorPanel(decor) },
   postHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   postCover: { width: 48, height: 64, borderRadius: radii.sm },
   postAuthor: { ...typography.h3, color: colors.foreground },

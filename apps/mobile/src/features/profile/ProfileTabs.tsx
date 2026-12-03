@@ -246,7 +246,7 @@ const useStyles = themedStyles(colors => ({
   averageValue: { fontSize: 22, fontWeight: '800', color: colors.foreground, fontVariant: ['tabular-nums'] },
   bars: { flex: 1, flexDirection: 'row', alignItems: 'flex-end', gap: 3, height: 56 },
   rating: { flex: 1, borderTopLeftRadius: 3, borderTopRightRadius: 3, backgroundColor: colors.violet400 },
-  ratingEmpty: { backgroundColor: colors.surface },
+  ratingEmpty: { backgroundColor: colors.hairline },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, rowGap: spacing.md },
   platforms: { fontSize: 15, lineHeight: 21, color: colors.zinc300 },
   lists: { gap: spacing.sm },
