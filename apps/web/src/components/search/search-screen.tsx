@@ -15,6 +15,7 @@ import { GamesResults } from "./games-results";
 import { ListsResults } from "./lists-results";
 import { PeopleResults } from "./people-results";
 import { useSearchText } from "./use-search-text";
+import { scrollToPageTop } from "@/lib/scroll-restoration";
 
 const KINDS: Record<SearchKind, { label: string; field: string; placeholder: string }> = {
   jogos: { label: "Jogos", field: "Buscar jogos", placeholder: "Jogo, gênero ou console" },
@@ -52,7 +53,7 @@ export function SearchScreen() {
     replaceUrlParams({ em: next === "jogos" ? null : next, console: null, genero: null, ano: null, ordem: null });
   const openKind = (next: SearchKind) => {
     changeKind(next);
-    window.scrollTo({ top: 0 });
+    scrollToPageTop();
   };
   const { field: label, placeholder } = KINDS[kind];
 

@@ -34,7 +34,7 @@ test('Início sections follow the approved order and open the matching search', 
     upcoming: [{ ...game, duration_hours: null, description: null }],
   }, false);
   assert.deepEqual(rows.map(row => row.key), ['club', 'goty', 'post:p1', 'recent', 'trending', 'title:Resenhas', 'log:l1', 'upcoming']);
-  assert.deepEqual(rows.flatMap(row => (row.kind === 'games' ? [row.target] : [])), [{ ordem: 'recent' }, { ordem: 'popular' }, { ordem: 'anticipated' }]);
+  assert.deepEqual(rows.flatMap(row => (row.kind === 'games' ? [row.target] : [])), [{ ordem: 'recent' }, undefined, { ordem: 'anticipated' }]);
 });
 
 test('two friends playing the same game are two cards with their names', () => {

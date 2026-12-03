@@ -4,7 +4,7 @@ import { RewardsGate } from '@/features/rewards';
 import { ProductUpdateGate } from '@/features/product-updates';
 import { GameActionsProvider } from '@/features/diary/GameActions';
 import { AppUpdateGate } from '@/features/app-update';
-import { GotyFloatingBadge, gotyColors } from '@/features/goty';
+import { gotyColors } from '@/features/goty';
 import { useNativeTheme } from '@/theme';
 import { APP_STACK_ANCHOR } from '@/lib/nav-intent';
 
@@ -37,8 +37,8 @@ export default function AppGroupLayout() {
         <Stack.Screen name="biblioteca/listas" options={{ title: 'Listas' }} />
         <Stack.Screen name="biblioteca/anotacoes" options={{ title: 'Anotações' }} />
         <Stack.Screen name="novidades/[id]" options={{ title: 'Novidade' }} />
-        <Stack.Screen name="perfil/index" options={{ title: 'Meu perfil' }} />
-        <Stack.Screen name="perfil/[id]" options={{ title: 'Perfil' }} />
+        <Stack.Screen name="perfil/index" options={{ headerShown: false }} />
+        <Stack.Screen name="perfil/[id]" options={{ headerShown: false }} />
         <Stack.Screen name="perfil/[id]/jogos" options={{ title: 'Jogos' }} />
         <Stack.Screen name="configuracoes" options={{ title: 'Ajustes' }} />
         <Stack.Screen name="configuracoes/[secao]" options={{ title: 'Ajustes' }} />
@@ -59,7 +59,6 @@ export default function AppGroupLayout() {
           }}
         />
       </Stack>
-      <GotyFloatingBadge />
       <RewardsGate key={userId ?? 'anonymous'} />
       <ProductUpdateGate key={`product-update-${userId ?? 'anonymous'}`} />
       <AppUpdateGate />

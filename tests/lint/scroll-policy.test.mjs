@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 
 const WEB = new URL("../../apps/web/src/", import.meta.url);
@@ -17,6 +17,13 @@ export function missesTabPress(source) {
   return ownList && !source.includes("useTabScrollToTop");
 }
 
+const FEATURES = new URL("../../apps/mobile/src/", import.meta.url);
+const withFeatures = (screen) =>
+  [...screen.matchAll(/from '@\/(features\/[^']+)'/g)]
+    .map(([, path]) => new URL(`${path}.tsx`, FEATURES))
+    .filter((file) => existsSync(file))
+    .reduce((text, file) => text + readFileSync(file, "utf8"), screen);
+
 test("only the shared scroll policy moves the page", () => {
   const found = sources(WEB)
     .filter((name) => !POLICY.includes(name))
@@ -29,7 +36,7 @@ test("only the shared scroll policy moves the page", () => {
 });
 
 test("every app tab scrolls to the top when its icon is tapped again", () => {
-  const found = sources(TABS).filter((name) => missesTabPress(readFileSync(new URL(name, TABS), "utf8")));
+  const found = sources(TABS).filter((name) => missesTabPress(withFeatures(readFileSync(new URL(name, TABS), "utf8"))));
   assert.deepEqual(found, [], "Give the tab's list the ref of useTabScrollToTop");
 });
 

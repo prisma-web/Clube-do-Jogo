@@ -108,7 +108,7 @@ export const ProfileHero = personal(function ProfileHero({
             className={cn(BACKDROP_BOX, "min-[900px]:rounded-t-card")}
           />
         )}
-        <div className="absolute inset-x-0 top-0 flex items-start justify-between p-3 pt-[calc(0.75rem+var(--page-header-safe,0px))] sm:px-8 min-[900px]:px-4">
+        <div className="absolute inset-x-0 top-0 z-30 flex items-start justify-between p-3 max-[900px]:fixed pt-[calc(0.75rem+var(--page-header-safe,0px))] sm:px-8 min-[900px]:px-4">
           <button type="button" aria-label="Voltar" onClick={goBack} className={cn("hit", overMediaButton)}>
             <ChevronLeft aria-hidden strokeWidth={2.4} />
           </button>

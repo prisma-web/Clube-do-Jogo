@@ -31,9 +31,15 @@
   color: var(--medal-rest-ink);
 }
 .placement-medal:is([data-placement='1'], [data-placement='2'], [data-placement='3']) {
+  position: relative;
   box-shadow: var(--medal-shadow);
-  outline: var(--medal-ring);
-  outline-offset: 3px;
+}
+.placement-medal:is([data-placement='1'], [data-placement='2'], [data-placement='3'])::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border: var(--medal-ring);
+  border-radius: inherit;
 }
 .placement-medal[data-placement='1'] { background: var(--medal-1); color: var(--medal-1-ink); }
 .placement-medal[data-placement='2'] { background: var(--medal-2); color: var(--medal-2-ink); }

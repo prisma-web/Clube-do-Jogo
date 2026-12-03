@@ -36,7 +36,6 @@ import {
   type VoteReason,
 } from '@clube-do-jogo/domain';
 import { gameCoverUrl } from '@/lib/media';
-import { useGotyBadgeClearance } from '@/features/goty/GotyFloatingBadge';
 
 const rankingViews: Array<{ value: RankingView; label: string; icon: keyof typeof Ionicons.glyphMap }> = [
   { value: 'ranking', label: 'Ranking atual', icon: 'reorder-four-outline' },
@@ -86,7 +85,6 @@ function RankingContent() {
   const colors = useThemeColors();
   const decor = useThemeDecor();
   const styles = useStyles();
-  const badgeClearance = useGotyBadgeClearance();
   const router = useRouter();
   const { userId, clubId, isAdmin, isHistorical, selectedMonth } = useApp();
   const voteMonth = shiftMonth(selectedMonth, 1);
@@ -247,7 +245,7 @@ function RankingContent() {
             <View style={styles.card}>{group.items.map(renderGame)}</View>
           </View>
         )}
-        contentContainerStyle={[styles.list, { paddingBottom: Math.max(spacing.xxxl, badgeClearance) }]}
+        contentContainerStyle={styles.list}
         refreshing={rankingQuery.isRefetching}
         onRefresh={() => rankingQuery.refetch()}
         keyboardShouldPersistTaps="handled"

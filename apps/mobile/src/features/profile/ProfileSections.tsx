@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { GameCard } from '@/components/GameCard';
 import { useGameHandlers } from '@/components/GameCollection';
+import { BadgeShelf } from '@/features/badges/ClubBadges';
 import { ListCard } from '@/features/diary/ListCard';
 import { useLists } from '@/state/diary-queries';
 import { pressedStyle, spacing, themedStyles, typography, useThemeColors } from '@/theme';
@@ -54,6 +55,7 @@ export function ProfileSections({ userId }: { userId: string }) {
           </View>
         </Section>
       ) : null}
+      <BadgeShelf userId={userId} own={false} />
     </View>
   );
 }

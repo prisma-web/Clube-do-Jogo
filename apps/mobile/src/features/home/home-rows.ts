@@ -1,9 +1,9 @@
-import type { CommunityList, CommunityLog, CommunityPerson, DiscoverSource, ExploreFriends, ExploreHome, StaffPostCard } from '@clube-do-jogo/domain';
+import type { CatalogDiscoverSource, CommunityList, CommunityLog, CommunityPerson, ExploreFriends, ExploreHome, StaffPostCard } from '@clube-do-jogo/domain';
 import type { GameItem } from '@/components/GameCard';
 
 export type HomeFilter = 'todos' | 'amigos';
 
-export type SearchTarget = { em: 'listas' | 'pessoas' } | { ordem: DiscoverSource };
+export type SearchTarget = { em: 'listas' | 'pessoas' } | { ordem: CatalogDiscoverSource };
 
 export type HomeRow = { key: string } & (
   | { kind: 'club' }
@@ -42,7 +42,7 @@ export function homeRows(home: ExploreHome | undefined, loading: boolean): HomeR
     ...entries,
     ...home.posts.map((post): HomeRow => ({ key: `post:${post.id}`, kind: 'post', post })),
     ...games('recent', 'Lançamentos', home.recent.map(game => ({ game })), { ordem: 'recent' }),
-    ...games('trending', 'Em alta', home.trending.map(({ game }) => ({ game })), { ordem: 'popular' }),
+    ...games('trending', 'Em alta', home.trending.map(({ game }) => ({ game }))),
     ...logs('Resenhas', home.reviews.slice(0, HOME_REVIEWS)),
     ...lists('Listas', home.lists),
     ...games('upcoming', 'Vêm aí', home.upcoming.map(game => ({ game })), { ordem: 'anticipated' }),

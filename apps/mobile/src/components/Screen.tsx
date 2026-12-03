@@ -15,7 +15,6 @@ import Animated, {
 import { scheduleOnRN } from 'react-native-worklets';
 import { SafeAreaView, useSafeAreaFrame } from 'react-native-safe-area-context';
 import { spacing, themedStyles, useNativeTheme } from '@/theme';
-import { useGotyBadgeClearance } from '@/features/goty/GotyFloatingBadge';
 import { NierBackdrop } from '@/features/themes/NierBackdrop';
 import { keyboardOverlap, revealOffset } from '@/hooks/keyboard-core';
 import { panelStartOffset } from './swipe-tabs-core';
@@ -89,13 +88,12 @@ function ScreenScrollBody({ children, contentContainerStyle, onRefresh, refreshi
 }) {
   const theme = useNativeTheme();
   const styles = useStyles();
-  const badgeClearance = useGotyBadgeClearance();
   const scrollRef = useRef<ScrollView | null>(null);
   useScrollToTop(scrollRef);
   return (
     <KeyboardAwareScrollView
       ref={scrollRef}
-      contentContainerStyle={[styles.content, { paddingBottom: Math.max(SCROLL_BOTTOM_PADDING, badgeClearance) }, contentContainerStyle as object]}
+      contentContainerStyle={[styles.content, { paddingBottom: SCROLL_BOTTOM_PADDING }, contentContainerStyle as object]}
       refreshControl={onRefresh ? <RefreshControl refreshing={Boolean(refreshing)} onRefresh={onRefresh} tintColor={theme.colors.violet400} /> : undefined}
     >
       {children}

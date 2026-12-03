@@ -8,7 +8,6 @@ import { Button } from '@/components/Button';
 import type { GameItem } from '@/components/GameCard';
 import { GameCollection, GamePreview, GameViewToggle, useGameHandlers } from '@/components/GameCollection';
 import { EmptyState, ErrorState, LoadingState } from '@/components/StateViews';
-import { useGotyBadgeClearance } from '@/features/goty/GotyFloatingBadge';
 import { useKeyboardHeight } from '@/hooks/use-keyboard-height';
 import { useTabScrollToTop } from '@/hooks/use-tab-scroll-to-top';
 import { useShelves } from '@/state/diary-queries';
@@ -23,10 +22,6 @@ type FilterProps = { filters: CatalogFilters; onFilters: (filters: CatalogFilter
 type OpenKind = (kind: SearchKind) => void;
 
 const scrolling = { keyboardShouldPersistTaps: 'handled', keyboardDismissMode: 'on-drag' } as const;
-
-function useBottomSpace() {
-  return Math.max(spacing.xxxl, useGotyBadgeClearance());
-}
 
 function KeyboardSpace() {
   const { height } = useKeyboardHeight();
@@ -112,7 +107,7 @@ export function GamesPanel({ search, order, onOrder, filters, onFilters, onKind 
   onOrder: (order: CatalogDiscoverSource) => void;
   onKind: OpenKind;
 }) {
-  const paddingBottom = useBottomSpace();
+  const paddingBottom = spacing.xxxl;
   const listRef = useResultsList<GameItem>(search);
   const handlers = useGameHandlers();
   const query = useDiscoveryPages(order, {
@@ -164,7 +159,7 @@ function RowsPanel<T extends { id: string }>({ search, query, renderItem, header
   loading: string;
 }) {
   const styles = useStyles();
-  const paddingBottom = useBottomSpace();
+  const paddingBottom = spacing.xxxl;
   const listRef = useResultsList<T>(search);
   return (
     <FlatList
@@ -249,7 +244,7 @@ const NO_GAMES: Game[] = [];
 export function OverviewPanel({ search, onKind }: { search: string; onKind: OpenKind }) {
   const colors = useThemeColors();
   const styles = useStyles();
-  const paddingBottom = useBottomSpace();
+  const paddingBottom = spacing.xxxl;
   const scrollRef = useTabScrollToTop<ScrollView>();
   const handlers = useGameHandlers();
   const query = useSearchOverview(search);

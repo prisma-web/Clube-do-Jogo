@@ -6,7 +6,6 @@ import { Button } from '@/components/Button';
 import { Screen } from '@/components/Screen';
 import { EmptyState, ErrorState } from '@/components/StateViews';
 import { SegmentedTabs, type SwipeTabOption } from '@/components/SwipeTabs';
-import { useGotyBadgeClearance } from '@/features/goty';
 import { ClubStrip, GotyCard, LogCard, PostCard } from '@/features/home/HomeCards';
 import { SectionSkeleton, SectionTitle } from '@/features/home/HomeSection';
 import { GamesShelf, ListsShelf, PeopleShelf } from '@/features/home/HomeShelves';
@@ -27,7 +26,6 @@ export default function HomeScreen() {
   const router = useRouter();
   const { ver } = useLocalSearchParams<{ ver?: string }>();
   const { isDemo } = useApp();
-  const badgeClearance = useGotyBadgeClearance();
   const [filter, setFilter] = useSectionTab<HomeFilter>('todos');
   const [pulling, setPulling] = useState(false);
   const follow = useFollowSuggestion();
@@ -84,7 +82,7 @@ export default function HomeScreen() {
         windowSize={7}
         refreshing={pulling}
         onRefresh={isDemo ? undefined : () => void refresh()}
-        contentContainerStyle={[styles.list, { paddingBottom: Math.max(spacing.xxxl, badgeClearance) }]}
+        contentContainerStyle={styles.list}
         ListHeaderComponent={
           <View>
             <AppHeader title="Início" />
@@ -109,7 +107,7 @@ export default function HomeScreen() {
 
 const useStyles = themedStyles(() => ({
   noPad: { paddingHorizontal: 0, paddingTop: 0 },
-  list: { paddingHorizontal: spacing.lg, paddingTop: spacing.lg },
+  list: { paddingHorizontal: spacing.lg, paddingTop: spacing.lg, paddingBottom: spacing.xxxl },
   filter: { marginBottom: spacing.lg },
   empty: { gap: spacing.lg },
 }));
