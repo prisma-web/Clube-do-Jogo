@@ -22,8 +22,8 @@
 
   --spirit: #8fe9ff;
   --spirit-core: #e6fbff;
-  --surface-card: linear-gradient(168deg, rgb(18 66 92 / 74%), rgb(6 32 53 / 80%) 46%, rgb(5 25 44 / 84%));
-  --button-fill: radial-gradient(ellipse 72% 130% at 50% 36%, #c2f2ff, #62d0f7 46%, #2b9fe2);
+  --surface-card: linear-gradient(180deg, rgb(40 124 160 / 34%), transparent) 0 0 / 100% 72px no-repeat, rgb(6 30 51 / 80%);
+  --button-fill: radial-gradient(ellipse 72% 130% at 50% 36%, #c2f2ff, #62d0f7 46%, #2b9fe2) #62d0f7;
   --button-ink: #03192c;
   --button-shadow: inset 0 1px 1px rgb(255 255 255 / 80%), 0 0 0 1px rgb(120 225 250 / 35%), 0 0 18px rgb(56 182 240 / 48%);
   --choice-shadow: inset 0 0 0 1px rgb(137 224 240 / 12%);
@@ -38,8 +38,8 @@
   --medal-rest-ink: #bff7ff;
   --medal-radius: 52% 48% 55% 45% / 43% 57% 46% 54%;
   --medal-shadow: inset 0 1px rgb(255 255 255 / 60%), 0 0 16px rgb(85 221 244 / 34%);
-  --theme-shadow: 0 6px 16px rgb(0 5 13 / 35%);
-  --card-shadow: inset 0 1px rgb(190 244 255 / 11%), 0 0 0 1px rgb(110 208 236 / 10%), 0 6px 16px rgb(0 5 13 / 30%);
+  --theme-shadow: var(--card-shadow);
+  --card-shadow: inset 0 1px rgb(190 244 255 / 11%), 0 0 0 1px rgb(110 208 236 / 10%);
   --theme-pattern: none;
   --theme-pattern-size: cover;
   --theme-pattern-opacity: 1;

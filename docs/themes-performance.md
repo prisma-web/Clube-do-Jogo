@@ -20,14 +20,18 @@
 - Durações, atrasos e trechos de keyframe das cenas são múltiplos de 50 ms. O número de `steps()` é a duração
   do trecho dividida por 50 ms. Fora da grade, os elementos se revezam e o ganho some.
 - Um cartão precisa de razão 1,1 ou mais contra o fundo do tema. Texto precisa de 4,5. Texto grande e ícone, de 3.
-- Sem faixa colorida em um lado do cartão, brilho decorativo, texto em gradiente ou etiqueta em pílula.
+- Sem faixa colorida em um lado do cartão, texto em gradiente ou etiqueta em pílula.
+- A superfície do cartão é `--surface-card`: cor chapada, opaca ou translúcida, e no máximo uma faixa de luz de 72 px.
+  Gradiente no cartão inteiro dobrou o raster na rolagem. `--bg-2` é a cor opaca equivalente, usada no teste de contraste.
+- Sombra preta atrás de cartão em fundo quase preto não aparece e custa raster: use só o contorno.
+- Botão principal (`--button-*`), contorno do voto (`--choice-*`) e medalha (`--medal-*`) vêm do tema; o componente não muda.
 - Resposta ao toque usa curva ease-out, sem mola.
 
 | Tema | Fundo |
 |---|---|
 | Clube Neon, Deluxe, Retro Tech | Padrão estático discreto |
 | Ilha Pacífica | Praia desfocada em um webp de 5 KB (`scripts/themes/bake-island-scene.mjs`) |
-| Bosque Luminoso | Floresta estática e seis vaga-lumes nas bordas |
+| Bosque Luminoso | Floresta estática e seis vaga-lumes azuis nas bordas |
 | Fogueira Cósmica | Arte pronta; chamas, brasas e planetas movidos por `transform` e `opacity` |
 
 ## Medição
@@ -47,6 +51,18 @@ de vídeo. Os tempos só servem para comparar; nenhum celular foi medido. Cada c
 
 Ilha e Bosque gastam mais por quadro na rolagem do que antes, porque o fundo agora é uma imagem de tela cheia. No
 Bosque isso quase anula a redução de quadros durante a rolagem; o ganho está com a página parada.
+
+### Superfícies, botões e medalhas da 2.2
+
+Galeria com os componentes reais repetidos quatro vezes, mesmas condições, melhor de cinco rolagens de 180 quadros,
+com outros processos na máquina. O tempo por quadro não subiu além do ruído. O raster da rolagem inteira subiu de 3 a
+6 ms, ou cerca de 0,03 ms por quadro, por causa da faixa de luz dos cartões.
+
+| Tema | ms por quadro | Raster na rolagem (ms) |
+|---|---|---|
+| Deluxe | 1,15 → 1,31 | 8 → 11 |
+| Bosque Luminoso | 2,61 → 1,26 | 9 → 13 |
+| Fogueira Cósmica | 1,72 → 2,22 | 7 → 13 |
 
 ## Conferir o contraste
 

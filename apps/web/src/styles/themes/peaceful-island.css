@@ -53,7 +53,7 @@
   --glass-shadow-lg: 0 5px 0 rgb(142 112 66 / 18%), 0 22px 40px -18px rgb(46 92 70 / 34%);
   --scrim: rgb(54 80 64 / 30%);
 
-  --button-fill: repeating-linear-gradient(135deg, #f7d154 0 10px, #f9d965 10px 20px);
+  --button-fill: repeating-linear-gradient(135deg, #f7d154 0 10px, #f9d965 10px 20px) #f7d154;
   --button-ink: var(--island-ink);
   --button-shadow: 0 3px 0 var(--island-nook-step);
   --choice-shadow: 0 2px 0 rgb(142 112 66 / 16%);
