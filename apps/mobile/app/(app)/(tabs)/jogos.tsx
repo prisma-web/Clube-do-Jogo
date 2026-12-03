@@ -20,7 +20,7 @@ import { discoverSourceLabels, exploreSource, type DiscoverItem, type DiscoverSo
 import { useGotyBadgeClearance } from '@/features/goty/GotyFloatingBadge';
 
 const sources: Array<{ value: DiscoverSource; label: string; icon: keyof typeof Ionicons.glyphMap }> = [
-  { value: 'recent', label: discoverSourceLabels.recent, icon: 'sparkles-outline' },
+  { value: 'recent', label: discoverSourceLabels.recent, icon: 'disc-outline' },
   { value: 'rated', label: discoverSourceLabels.rated, icon: 'star-outline' },
   { value: 'anticipated', label: discoverSourceLabels.anticipated, icon: 'time-outline' },
 ];
@@ -305,7 +305,7 @@ const useStyles = themedStyles(colors => ({
   },
   filterBadgeText: { fontSize: 9, fontWeight: '900', color: colors.primaryOn },
   chipsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginBottom: spacing.md },
-  count: { ...typography.tiny, color: colors.zinc600, marginBottom: spacing.md },
+  count: { ...typography.tiny, color: colors.zinc500, marginBottom: spacing.md },
   addButton: {
     width: 32,
     height: 32,

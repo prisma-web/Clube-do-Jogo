@@ -90,6 +90,6 @@ const useStyles = themedStyles((colors, { decor }) => ({
   title: { ...typography.h3, fontSize: 14, color: colors.foreground },
   metaRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: spacing.md, rowGap: 4 },
   metaItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  metaText: { ...typography.tiny, color: colors.zinc500, textTransform: 'none' },
+  metaText: { ...typography.tiny, color: colors.zinc500 },
   action: { alignItems: 'flex-end', justifyContent: 'center', gap: spacing.xs },
 }));

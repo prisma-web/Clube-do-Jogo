@@ -2,7 +2,6 @@ import type { ClubBadge, ClubBadgeKind } from './badges';
 import { formatMonth } from './dates';
 import type { GotyCategorySection, GotyEventStatus } from './goty';
 import type { LibraryQuickFilter, LibrarySortMode } from './library';
-import type { MonthStoryMilestoneKind } from './month-closing';
 import type { RetrospectiveHighlightKind, RetrospectiveScope } from './retrospective';
 import type { ProfileNumber, ProfileTab } from './profile-view';
 import type { AppRole, DiscoverSource, ProgressStatus, RatingCriterion, VoteChoice, VoteReason } from './types';
@@ -126,14 +125,14 @@ export const retrospectiveAffinityRoleLabels: Readonly<Record<RetrospectiveAffin
 
 export const RETROSPECTIVE_AFFINITY_EXPLANATION = 'Mede o quanto as notas de vocês batem nos jogos que ambos avaliaram: 100% significa notas idênticas e cada 1 ponto de diferença média reduz 10%.';
 
-export const clubBadgeKindLabels: Readonly<Record<ClubBadgeKind, { readonly emoji: string; readonly name: string }>> = {
-  finish_streak: { emoji: '🔥', name: 'Meses seguidos' },
-  first_finisher: { emoji: '🏁', name: 'Terminou primeiro' },
-  comment_of_month: { emoji: '💬', name: 'Comentário do mês' },
+export const clubBadgeKindLabels: Readonly<Record<ClubBadgeKind, string>> = {
+  finish_streak: 'Meses seguidos',
+  first_finisher: 'Terminou primeiro',
+  comment_of_month: 'Comentário do mês',
 };
 
 export function clubBadgeTitle(badge: ClubBadge): string {
-  return badge.kind === 'finish_streak' ? `${badge.months} meses seguidos` : clubBadgeKindLabels[badge.kind].name;
+  return badge.kind === 'finish_streak' ? `${badge.months} meses seguidos` : clubBadgeKindLabels[badge.kind];
 }
 
 export function clubBadgeDescription(badge: ClubBadge): string {
@@ -164,22 +163,16 @@ function withHint(prefix: string, hint: string | null, suffix?: string) {
 }
 
 export function spoilerVeilLabel(hint: string | null): string {
-  return withHint('⚠️ Spoiler', hint, spoilerLabels.reveal);
+  return withHint('Spoiler', hint, spoilerLabels.reveal);
 }
 
 export function spoilerTagLabel(hint: string | null): string {
-  return withHint('⚠️ spoiler', hint);
+  return withHint('Spoiler', hint);
 }
 
 export function spoilerNotificationLabel(hint: string | null): string {
   return withHint(spoilerLabels.notification, hint);
 }
-
-export const monthClosingMilestoneEmoji: Readonly<Record<MonthStoryMilestoneKind, string>> = {
-  first_finish: '🏁',
-  discussion_peak: '💬',
-  closed: '🔒',
-};
 
 export const monthClosingLabels = {
   author: 'Clube do Jogo',

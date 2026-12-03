@@ -1,25 +1,52 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { CONTRAST_BODY_TEXT, CONTRAST_LARGE_TEXT, contrastRatio, themes, themeShapes } from '@clube-do-jogo/domain';
+import { CONTRAST_BODY_TEXT, CONTRAST_LARGE_TEXT, compositeOver, contrastRatio, parseColor, themes, themeShapes, type Rgba } from '@clube-do-jogo/domain';
+import { backdropScrim } from '../../apps/mobile/src/theme/backdrop';
+import { badgeInk, badgeTones } from '../../apps/mobile/src/theme/badges';
 import { themePalettes, type ThemeColors } from '../../apps/mobile/src/theme/palette';
 
 type Token = keyof ThemeColors;
 
-const surfaces: readonly Token[] = ['background', 'surface', 'card', 'surfaceSoft', 'surfaceSofter', 'surfaceDeep'];
-const bodyText: readonly Token[] = ['foreground', 'zinc300', 'zinc400', 'zinc500', 'violet300', 'amber300', 'emerald300', 'red300'];
-const largeTextAndIcons: readonly Token[] = ['zinc600', 'violet400', 'amber400', 'emerald400', 'sky400', 'red400', 'pink400'];
+const bases: readonly Token[] = ['background', 'surface', 'card'];
+const layers: readonly Token[] = ['surfaceSoft', 'surfaceSofter', 'surfaceDeep'];
+const scenicThemes = new Set(['peaceful-island', 'luminous-grove', 'cosmic-campfire']);
+const bodyText: readonly Token[] = ['foreground', 'zinc300', 'zinc400', 'zinc500', 'violet300', 'amber300', 'emerald300', 'sky400', 'red300'];
+const largeTextAndIcons: readonly Token[] = ['zinc600', 'violet400', 'amber400', 'emerald400', 'red400', 'pink400'];
 const filledControls: readonly [Token, Token][] = [
   ['primaryOn', 'violet500'],
   ['primaryOn', 'violet600'],
   ['amber950', 'amber400'],
 ];
 
+function color(value: string): Rgba {
+  const parsed = parseColor(value);
+  assert.ok(parsed, value);
+  return parsed;
+}
+
+function css({ r, g, b }: Rgba): string {
+  return `rgb(${r}, ${g}, ${b})`;
+}
+
+function composed(colors: ThemeColors, stack: readonly Token[]): string {
+  return css(stack.reduce((back, token) => compositeOver(color(colors[token]), back), color(colors.background)));
+}
+
+const surfaceStacks: readonly (readonly Token[])[] = [
+  ['zinc900'],
+  ...bases.flatMap(base => [
+    [base],
+    ...layers.flatMap(layer => [[base, layer], ...layers.map(inner => [base, layer, inner])]),
+  ]),
+];
+
 function failures(colors: ThemeColors, texts: readonly Token[], minimum: number): string[] {
   const found: string[] = [];
-  for (const text of texts) {
-    for (const surface of surfaces) {
-      const ratio = contrastRatio(colors[text], colors[surface], colors.background);
-      if (ratio < minimum) found.push(`${text} sobre ${surface}: ${ratio.toFixed(2)}`);
+  for (const stack of surfaceStacks) {
+    const surface = composed(colors, stack);
+    for (const text of texts) {
+      const ratio = contrastRatio(colors[text], surface);
+      if (ratio < minimum) found.push(`${text} sobre ${stack.join(' > ')}: ${ratio.toFixed(2)}`);
     }
   }
   return found;
@@ -43,6 +70,18 @@ for (const theme of themes) {
       .map(([text, fill, ratio]) => `${text} sobre ${fill}: ${ratio.toFixed(2)}`);
     assert.deepEqual(found, []);
   });
+
+  if (scenicThemes.has(theme.id)) {
+    test(`${theme.name}: texto direto sobre o cenário continua legível no pior pixel da cena`, () => {
+      const worstPixel = color(theme.scheme === 'dark' ? '#ffffff' : '#000000');
+      for (const stop of backdropScrim) {
+        const back = css(compositeOver(color(`${colors.background}${stop.alpha}`), worstPixel));
+        const text = stop.at === '0%' ? colors.foreground : colors.zinc400;
+        const ratio = contrastRatio(text, back);
+        assert.ok(ratio >= CONTRAST_BODY_TEXT, `${stop.at}: ${ratio.toFixed(2)}`);
+      }
+    });
+  }
 
   const decor = themeShapes[theme.id].decor;
   if (decor) {
@@ -78,4 +117,8 @@ test('Ilha Pacífica no app usa a paleta da web: papel, tinta de madeira e teal 
 test('Bosque Luminoso pinta as ações principais com a luz dourada do espírito', () => {
   assert.equal(themePalettes['luminous-grove'].violet500, '#ffd98a');
   assert.ok(contrastRatio(themePalettes['luminous-grove'].primaryOn, '#ffd98a') >= 7);
+});
+
+test('ícones das medalhas têm contraste 4,5:1 sobre a moeda', () => {
+  for (const tone of Object.values(badgeTones)) assert.ok(contrastRatio(badgeInk, tone) >= CONTRAST_BODY_TEXT, tone);
 });

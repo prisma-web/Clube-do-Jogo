@@ -139,7 +139,7 @@ export function Calendar({
               key={day}
               role="columnheader"
               aria-label={weekdayLong.format(fromISODate(day)!)}
-              className="grid h-7 place-items-center text-caption font-semibold uppercase text-label-3 [@media(max-height:820px)]:h-6"
+              className="grid h-7 place-items-center text-caption text-label-2 [@media(max-height:820px)]:h-6"
             >
               {weekdayNarrow.format(fromISODate(day)!)}
             </span>

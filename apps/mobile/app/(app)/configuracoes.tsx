@@ -90,7 +90,7 @@ const useStyles = themedStyles(colors => ({
   name: { ...typography.h3, color: colors.foreground },
   email: { ...typography.small, color: colors.zinc500 },
   demoBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', marginTop: 4, paddingHorizontal: spacing.sm, paddingVertical: 2, borderRadius: radii.full, backgroundColor: 'rgba(251,191,36,0.12)' },
-  demoBadgeText: { fontSize: 10, fontWeight: '800', color: colors.amber400 },
+  demoBadgeText: { fontSize: 10, fontWeight: '800', color: colors.amber300 },
   cardTitle: { ...typography.h3, color: colors.foreground },
   infoRow: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.md },
   infoLabel: { ...typography.small, color: colors.zinc500 },

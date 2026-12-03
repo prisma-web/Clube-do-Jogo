@@ -33,7 +33,7 @@ export function Switch({
         aria-hidden
         className={cn(
           "block size-[27px] rounded-[max(0px,calc(var(--r-button)-2px))] bg-white shadow-[0_3px_8px_rgb(0_0_0/0.15),0_3px_1px_rgb(0_0_0/0.06)]",
-          "transition-transform [transition-duration:var(--spring-snappy-fast-dur)] [transition-timing-function:var(--spring-snappy-fast)]",
+          "transition-transform duration-200 ease-smooth",
           checked && "translate-x-5",
         )}
       />

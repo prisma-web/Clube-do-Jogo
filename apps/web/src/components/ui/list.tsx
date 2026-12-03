@@ -19,7 +19,7 @@ export function ListSection({
     <section className={cn("min-w-0", className)}>
       {(title || action) && (
         <div className="mb-1.5 flex min-h-6 items-end justify-between gap-3 px-4">
-          {title && <h2 className="text-footnote font-medium uppercase tracking-wide text-label-2">{title}</h2>}
+          {title && <h2 className="list-title">{title}</h2>}
           {action}
         </div>
       )}

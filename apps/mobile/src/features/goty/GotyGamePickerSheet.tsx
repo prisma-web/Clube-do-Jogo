@@ -102,7 +102,7 @@ export function GotyGamePickerSheet({
         </View>
       ) : results.length === 0 ? (
         <View style={styles.center}>
-          <Ionicons name="sparkles" size={24} color="#c4a657" />
+          <Ionicons name="search" size={24} color="#c4a657" />
           <Text style={styles.emptyTitle}>Nenhum lançamento comercial de 2026 encontrado</Text>
           <Text style={styles.centerText}>
             Tente outro título ou ative “Incluir outros anos” se a data comercial do jogo ainda não estiver catalogada na IGDB.

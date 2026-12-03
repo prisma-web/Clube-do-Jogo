@@ -402,9 +402,7 @@ function ChoiceButton({
       onClick={onClick}
       className="flex w-full items-center gap-3 whitespace-normal px-4 py-3 text-left transition-colors hover:bg-fill-4 active:bg-fill-3 disabled:pointer-events-none disabled:opacity-50"
     >
-      <span className="grid size-10 shrink-0 place-items-center rounded-full bg-accent-soft text-accent-text">
-        <Icon aria-hidden className="size-5" />
-      </span>
+      <Icon aria-hidden className="size-5 shrink-0 text-accent-text" />
       <span className="min-w-0 flex-1">
         <strong className="block text-body font-semibold text-label">{title}</strong>
         <span className="mt-0.5 block text-footnote text-label-2">{description}</span>

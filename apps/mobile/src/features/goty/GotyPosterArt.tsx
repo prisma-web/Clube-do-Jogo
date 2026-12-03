@@ -14,7 +14,7 @@ const KIND_ICONS: Record<GotyNomineeKind, keyof typeof Ionicons.glyphMap> = {
   game: 'game-controller',
   performance: 'mic',
   adaptation: 'film',
-  creator: 'sparkles',
+  creator: 'videocam',
   esports_athlete: 'trophy',
   esports_team: 'trophy',
   user_creation: 'people',

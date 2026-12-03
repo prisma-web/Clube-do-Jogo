@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Animated, Pressable, SectionList, Text, TextInput, View } from 'react-native';
+import { Animated, Easing, Pressable, SectionList, Text, TextInput, View } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
@@ -53,7 +53,7 @@ function AnimatedPoints({ value, style, unitStyle }: { value: number; style: obj
   }, [animated]);
 
   useEffect(() => {
-    const animation = Animated.spring(animated, { toValue: value, useNativeDriver: false, friction: 8, tension: 40 });
+    const animation = Animated.timing(animated, { toValue: value, useNativeDriver: false, duration: 300, easing: Easing.out(Easing.cubic) });
     animation.start();
     return () => animation.stop();
   }, [animated, value]);

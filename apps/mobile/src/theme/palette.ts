@@ -73,8 +73,8 @@ const original: ThemeColors = {
 
   zinc300: '#d4d4d8',
   zinc400: '#a1a1aa',
-  zinc500: '#7c7c85',
-  zinc600: '#63636c',
+  zinc500: '#8e8e97',
+  zinc600: '#71717a',
   zinc700: '#3f3f46',
   zinc800: '#27272a',
   zinc900: '#18181b',
@@ -197,7 +197,7 @@ const nier: ThemeColors = {
   emerald400: '#476450',
   emerald500: '#3d5745',
 
-  sky400: '#514945',
+  sky400: '#4c4440',
 
   red300: '#782d27',
   red400: '#96392f',
@@ -288,9 +288,9 @@ const ori: ThemeColors = {
   fuchsia600: '#5d74d7',
 
   zinc300: '#a8ccd3',
-  zinc400: '#7faab4',
-  zinc500: '#648d99',
-  zinc600: '#557b89',
+  zinc400: '#8db6c0',
+  zinc500: '#79a1ac',
+  zinc600: '#5f8694',
   zinc700: '#29495a',
   zinc800: '#143246',
   zinc900: '#091f33',
@@ -343,7 +343,7 @@ const cosmicCampfire: ThemeColors = {
 
   zinc300: '#c5b8a4',
   zinc400: '#a99d8c',
-  zinc500: '#857e73',
+  zinc500: '#958d81',
   zinc600: '#7a746c',
   zinc700: '#44494a',
   zinc800: '#28333a',

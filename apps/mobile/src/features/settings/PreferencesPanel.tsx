@@ -188,5 +188,5 @@ const useStyles = themedStyles(colors => ({
   scaleButtonActive: { borderColor: colors.violet400, backgroundColor: colors.surface },
   scaleLabel: { ...typography.small, color: colors.zinc400 },
   scaleLabelActive: { color: colors.violet300, fontWeight: '800' },
-  reopenLabel: { fontSize: 10, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.4, color: colors.zinc600 },
+  reopenLabel: { fontSize: 11, fontWeight: '800', color: colors.zinc500 },
 }));

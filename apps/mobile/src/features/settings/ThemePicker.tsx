@@ -32,10 +32,10 @@ export function ThemePicker({ value, unlockedThemeIds, saving, onSelect }: {
             accessibilityState={{ selected, checked: selected, disabled: !unlocked || saving }}
             accessibilityLabel={theme.name}
             accessibilityHint={unlocked ? undefined : 'Disponível ao receber a recompensa correspondente'}
-            style={[styles.option, selected && styles.optionSelected, !unlocked && styles.optionLocked]}
+            style={[styles.option, selected && styles.optionSelected]}
             testID={`settings-theme-${theme.id}`}
           >
-            <View style={styles.swatches} accessible={false}>
+            <View style={[styles.swatches, !unlocked && styles.swatchesLocked]} accessible={false}>
               {theme.colors.map(color => (
                 <View key={color} style={[styles.swatch, { backgroundColor: color }]} />
               ))}
@@ -55,7 +55,7 @@ export function ThemePicker({ value, unlockedThemeIds, saving, onSelect }: {
   );
 }
 
-const useStyles = themedStyles((colors, { decor }) => ({
+const useStyles = themedStyles(colors => ({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   option: {
     flexGrow: 1,
@@ -68,11 +68,8 @@ const useStyles = themedStyles((colors, { decor }) => ({
     padding: spacing.md,
     gap: spacing.sm,
   },
-  optionSelected: {
-    borderColor: colors.violet400,
-    backgroundColor: colors.surface,
-  },
-  optionLocked: { opacity: 0.55 },
+  optionSelected: { borderColor: colors.violet400, backgroundColor: colors.surface },
+  swatchesLocked: { opacity: 0.55 },
   swatches: { flexDirection: 'row', gap: 5 },
   swatch: { width: 18, height: 18, borderRadius: 9, borderWidth: 1, borderColor: colors.hairlineSoft },
   optionFooter: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },

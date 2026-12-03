@@ -71,7 +71,7 @@ export function VotingDeckGate() {
   }, [card, clubId, isDemo, selectedMonth]);
 
   const resetPosition = () => {
-    Animated.spring(translateX, { toValue: 0, useNativeDriver: true, friction: 7 }).start();
+    Animated.spring(translateX, { toValue: 0, useNativeDriver: true, stiffness: 300, damping: 36, mass: 1, overshootClamping: true }).start();
   };
 
   const advance = () => setDismissedGameIds(current => new Set([...current, card?.game.id].filter((id): id is string => Boolean(id))));
@@ -285,5 +285,5 @@ const useStyles = themedStyles((colors, { decor, button }) => ({
   pressed: { opacity: 0.8 },
   loading: { marginTop: spacing.md },
   error: { ...typography.small, color: colors.red300, textAlign: 'center', marginTop: spacing.md },
-  progress: { ...typography.tiny, color: colors.zinc600, textAlign: 'center', marginTop: spacing.md },
+  progress: { ...typography.tiny, color: colors.zinc500, textAlign: 'center', marginTop: spacing.md },
 }));

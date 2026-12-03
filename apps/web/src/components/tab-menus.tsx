@@ -17,7 +17,7 @@ import {
   Settings,
   Shapes,
   SlidersHorizontal,
-  Sparkles,
+  Disc3,
   Star,
   Trophy,
   UserRound,
@@ -94,7 +94,7 @@ export function useTabMenuSpecs({
     explorar: () => ({
       title: "Explorar",
       items: [
-        { key: "recent", label: discoverSourceLabels.recent, icon: icon(Sparkles) },
+        { key: "recent", label: discoverSourceLabels.recent, icon: icon(Disc3) },
         ...(localCatalogPreview ? [] : [{ key: "rated", label: discoverSourceLabels.rated, icon: icon(Star) }]),
         { key: "anticipated", label: discoverSourceLabels.anticipated, icon: icon(CalendarClock) },
         { key: "buscar", label: "Buscar", icon: icon(Search) },

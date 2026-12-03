@@ -10,33 +10,32 @@ import Animated, {
   useSharedValue,
   withRepeat,
   withSequence,
-  withSpring,
   withTiming,
   type EntryOrExitLayoutType,
 } from 'react-native-reanimated';
+import { EASE_OUT, PRESS_TIMING, TAP_TIMING } from '@/lib/motion';
 import { useNativeTheme } from '@/theme';
 import { staggerDelay } from './retrospective-format';
 
 const BasePressable = Animated.createAnimatedComponent(Pressable);
-const PRESS_SPRING = { damping: 18, stiffness: 340, mass: 0.6 } as const;
-const BAR_TIMING = { duration: 560, easing: Easing.out(Easing.cubic) } as const;
+const BAR_TIMING = { duration: 560, easing: EASE_OUT } as const;
 
 export function useStaggeredEntrance(index: number): EntryOrExitLayoutType | undefined {
   const { reduceMotion } = useNativeTheme();
   if (reduceMotion) return undefined;
-  return FadeInDown.delay(staggerDelay(index, false)).duration(320).withInitialValues({ opacity: 0, transform: [{ translateY: 12 }] });
+  return FadeInDown.delay(staggerDelay(index, false)).duration(320).easing(EASE_OUT).withInitialValues({ opacity: 0, transform: [{ translateY: 12 }] });
 }
 
 export function useStepEntrance(direction: 1 | -1): EntryOrExitLayoutType | undefined {
   const { reduceMotion } = useNativeTheme();
   if (reduceMotion) return undefined;
-  return (direction > 0 ? FadeInRight : FadeInLeft).duration(240);
+  return (direction > 0 ? FadeInRight : FadeInLeft).duration(240).easing(EASE_OUT);
 }
 
 export function useFadeEntrance(): EntryOrExitLayoutType | undefined {
   const { reduceMotion } = useNativeTheme();
   if (reduceMotion) return undefined;
-  return FadeInDown.duration(280).withInitialValues({ opacity: 0, transform: [{ translateY: 8 }] });
+  return FadeInDown.duration(280).easing(EASE_OUT).withInitialValues({ opacity: 0, transform: [{ translateY: 8 }] });
 }
 
 export function AnimatedPressable({ style, entering, onPressIn, onPressOut, children, ...props }: Omit<PressableProps, 'style' | 'children'> & {
@@ -49,12 +48,12 @@ export function AnimatedPressable({ style, entering, onPressIn, onPressOut, chil
   const pressStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.get() }] }));
 
   function pressIn(event: GestureResponderEvent) {
-    if (!reduceMotion) scale.set(withSpring(0.96, PRESS_SPRING));
+    if (!reduceMotion) scale.set(withTiming(0.96, PRESS_TIMING));
     onPressIn?.(event);
   }
 
   function pressOut(event: GestureResponderEvent) {
-    scale.set(reduceMotion ? 1 : withSpring(1, PRESS_SPRING));
+    scale.set(reduceMotion ? 1 : withTiming(1, PRESS_TIMING));
     onPressOut?.(event);
   }
 
@@ -109,7 +108,7 @@ export function useDotWidth(active: boolean, inactive = 8, activeWidth = 22) {
   const width = useSharedValue(active ? activeWidth : inactive);
   useEffect(() => {
     const target = active ? activeWidth : inactive;
-    width.set(reduceMotion ? target : withTiming(target, { duration: 240 }));
+    width.set(reduceMotion ? target : withTiming(target, TAP_TIMING));
   }, [active, activeWidth, inactive, reduceMotion, width]);
   return useAnimatedStyle(() => ({ width: width.get() }));
 }

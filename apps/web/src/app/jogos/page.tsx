@@ -6,7 +6,7 @@ import { GameMarksProvider } from "@/components/game/game-wheel";
 import { CatalogPending } from "@/components/catalog-pending";
 
 import { useEffect, useRef, useState } from "react";
-import { CalendarClock, CloudOff, LayoutGrid, List, Search, SlidersHorizontal, Sparkles, Star, X } from "lucide-react";
+import { CalendarClock, CloudOff, LayoutGrid, List, Search, SlidersHorizontal, Disc3, Star, X } from "lucide-react";
 import { shiftMonth } from "@/lib/utils";
 import type { DiscoverItem, DiscoverSource } from "@/lib/types";
 import { useStaleQuery } from "@/hooks/use-stale-query";
@@ -42,7 +42,7 @@ const sources: Array<{
   label: string;
   Icon: typeof Star;
 }> = [
-  { value: "recent", label: discoverSourceLabels.recent, Icon: Sparkles },
+  { value: "recent", label: discoverSourceLabels.recent, Icon: Disc3 },
   { value: "rated", label: discoverSourceLabels.rated, Icon: Star },
   { value: "anticipated", label: discoverSourceLabels.anticipated, Icon: CalendarClock },
 ];

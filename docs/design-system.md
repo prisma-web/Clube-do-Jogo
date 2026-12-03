@@ -2,7 +2,7 @@
 
 Base: Apple Human Interface Guidelines, adaptado para PWA (Next.js + Tailwind v4 + Radix). Direção de
 produto em [product-direction.md](product-direction.md) §1, §2 e §7. Código: tokens em
-`apps/web/src/styles/`, primitives em `apps/web/src/components/ui/`, molas em `apps/web/src/lib/motion.ts`.
+`apps/web/src/styles/`, primitives em `apps/web/src/components/ui/`, curvas em `apps/web/src/lib/motion.ts`.
 
 ## Princípios
 
@@ -33,7 +33,8 @@ seguem o `color-scheme` do tema.
 | Fontes | `--font-body`, `--theme-font-display`, `--display-tracking` | `font-sans`, `font-display` |
 | Raios | `--r-control`, `--r-card`, `--r-sheet` (por tema; os nomes padrão do Tailwind ficam intactos) | `rounded-control`, `rounded-card`, `rounded-sheet` |
 | Forma dos controles | `--r-button` (botões, chips, segmented, switch, tab bar) e `--r-field` (campos; igual a `--r-button`). Cápsula por padrão; Deluxe 8 px, Retro Tech 2 px. Peça interna = raio externo − espaçamento; texto de várias linhas usa `min(var(--r-field), 1.25rem)` | `rounded-button`, `rounded-field` |
-| Molas | `--spring-smooth/snappy/bouncy/fast/quick/snappy-fast` (`linear()`) + `-dur` | `ease-smooth`, `ease-spring`, `ease-fast` |
+| Curvas | `--ease-out-expo` (abrir, indicador), `--ease-out-soft` (fechar), `--ease-sheet` (folhas, push) | `ease-smooth` |
+| Título de seção | 13 px semibold, caixa normal; nunca maiúsculas espaçadas | `.list-title` |
 | Shell | `--tabbar-h` (64 px), `--sidebar-w` (248 px) | |
 
 Não há mais ponte legada (paleta Tailwind remapeada, `--surface`, `--hairline`): cor literal do Tailwind
@@ -124,7 +125,8 @@ Degradê só quando faz um trabalho, como a Apple usa:
   matiz só num material (o ouro do selo Deluxe, os cartões do Bosque); brilho tirado da própria arte (a faixa
   de capas desfocadas dos favoritos); ilustração de cena (fogo, planetas, céu da Fogueira) e texturas
   (scanlines do Retro Tech).
-- **Não pode:** bolha de luz radial decorativa atrás de conteúdo; preenchimento de dois matizes
+- **Não pode:** faixa colorida na borda de um cartão arredondado (a lombada do Retro Tech, de cantos retos, é a
+  exceção); bolha de luz radial decorativa atrás de conteúdo; preenchimento de dois matizes
   (acento → secundário) em botão, selo, ladrilho ou trilho; texto em degradê; fundo "aurora" de várias
   paradas; halo colorido (`box-shadow` com o acento) em botão, cartão ou capa.
 
@@ -154,7 +156,7 @@ Degradê só quando faz um trabalho, como a Apple usa:
 | `DatePicker`, `DateTimeField`, `Calendar` (`ui/date-picker.tsx`) | data própria em pt-BR (nunca `<input type="date">`/`datetime-local`, que abre o calendário do navegador em inglês). `DatePicker`: `value`/`onChange` em `YYYY-MM-DD`, `label`, `min`, `max`, `variant` row (pílula de `ListRow`) · field; mostra "24 de nov. de 2026" e abre um calendário ancorado (como o do Time Tracker): semana começa na segunda, hoje no acento, o dia escolhido preenchido, dias fora de `min`/`max` apagados, atalhos Hoje/Ontem (ou Hoje/Amanhã). Teclado: ← → dia, ↑ ↓ semana, Home/End, PageUp/PageDown mês (Shift: ano). `DateTimeField`: data + hora digitável ("1930", "19h" → 19:30), valor `YYYY-MM-DDTHH:mm`, `min` e `required` validados no campo de hora. |
 | `Popover`, `PopoverTrigger`, `PopoverAnchor`, `PopoverContent` (`ui/popover.tsx`) | popover de vidro ancorado, acima de sheets; fecha com Voltar/Esc/toque fora; nunca sai da tela (ver Celulares pequenos). Base do `Select` e do `DatePicker`. |
 | `Disclosure` (`ui/disclosure.tsx`) | acordeão: `summary`, `meta`, `open`/`onOpenChange` ou `defaultOpen`, classes do gatilho e do conteúdo. A seção cresce em altura com esmaecimento e o chevron gira (`motionTokens.disclose`, ease-out expo de 300 ms), como o `DisclosureGroup` do SwiftUI; reduzido: instantâneo. Fechada, sai do DOM. Todo trecho que abre e fecha usa este (nada de `<details>` cru; a exceção é o Estúdio interno `/mvp`, só local, com CSS próprio, que mantém `<details>` e `<select>` nativos no formulário GET de filtros). |
-| `LikeButton`, `LikeHeart`, `useLikeBurst`, `heartColor` (`ui/like.tsx`) | todo ♥ que liga e desliga (curtir, favoritar). Ligar dá a recompensa: o coração encolhe, passa do tamanho e assenta, com um anel e seis faíscas que se espalham e somem (só transform/opacity, sem mexer no layout) e `navigator.vibrate(10)`. Desligar é discreto. Reduzido: só a cor. Um ♥ que chega já ligado (dados carregando, desfazer) não comemora. |
+| `LikeButton`, `LikeHeart`, `useLikeBurst`, `heartColor` (`ui/like.tsx`) | todo ♥ que liga e desliga (curtir, favoritar). Ligar dá a recompensa: o coração cresce até o tamanho final, com um anel e seis faíscas que se espalham e somem (só transform/opacity, sem mexer no layout) e `navigator.vibrate(10)`. Desligar é discreto. Reduzido: só a cor. Um ♥ que chega já ligado (dados carregando, desfazer) não comemora. |
 | `RowNumber`, `Stepper`, `TextArea` | formulário: `RowNumber` é o número à direita de um `ListRow`; `Stepper` − / + com `min`, `max`; `TextArea` com `label`, `hint`, `error`. |
 | `Notice` | aviso em linha: `tone`, `title` e `action` opcionais; o ícone leva a cor, o texto fica em rótulo (AA). Erros de formulário ficam aqui, não em toast. |
 | `Chip`, `ChipRow` | filtro ou etiqueta em cápsula (`selected`, `onClick`); `ChipRow` rola na horizontal sem quebrar (é um `HorizontalScroller`). |
@@ -439,21 +441,23 @@ padrão, preferência de movimento reduzido).
 
 ## Movimento
 
-Molas Apple em CSS (`--spring-*`) e JS (`motionTokens` em `lib/motion.ts`), mesmas curvas.
+Tudo que responde a um toque usa curva de saída rápida, sem passar do ponto: tokens em `styles/tokens.css`,
+`motionTokens` em `lib/motion.ts` e, no app, `apps/mobile/src/lib/motion.ts`. Mola só para continuar o movimento
+de um dedo que soltou (`motionTokens.release`, `RELEASE_SPRING`), sempre sem quique.
 
 | Cenário | Comportamento |
 |---|---|
 | Troca de aba/seção | conteúdo troca na hora; só o indicador desliza (borda da frente lidera, a de trás segue). |
-| Deslizar entre abas | todo `TabBar` aceita o gesto (só toque): o painel segue o dedo a meia velocidade, resiste na primeira e na última aba, troca passados 30% da largura ou com um flick; a aba nova entra pelo lado do gesto com fade curto (`smooth`). Começo vertical é da rolagem. Ficam de fora: `data-no-tab-swipe`, áreas que rolam para o lado, `touch-action: none` (alças, sliders), campos de texto, 20 px das bordas, menus e folhas por cima. Reduce Motion: dissolve. |
+| Deslizar entre abas | todo `TabBar` aceita o gesto (só toque): o painel segue o dedo a meia velocidade, resiste na primeira e na última aba, troca passados 30% da largura ou com um flick; a aba nova entra pelo lado do gesto com fade curto. Começo vertical é da rolagem. Ficam de fora: `data-no-tab-swipe`, áreas que rolam para o lado, `touch-action: none` (alças, sliders), campos de texto, 20 px das bordas, menus e folhas por cima. Reduce Motion: dissolve. |
 | Ícone da tab bar | a aba escolhida dá um pulinho (1 → 0,86 → 1, 240 ms) no `span` em volta do ícone, nunca no SVG; só na troca, nunca no primeiro paint; nada com Reduce Motion. |
-| Menus, popovers, listas | abrem com `--ease-out-expo` (160 ms no mouse, 240 ms no toque, a partir do gatilho) e fecham mais rápido com `--ease-out-soft`; mola parte do repouso e parece atrasada sob o dedo. |
+| Menus, popovers, listas | abrem com `--ease-out-expo` (160 ms no mouse, 240 ms no toque, a partir do gatilho) e fecham mais rápido com `--ease-out-soft`. |
 | Drill-down (lista → detalhe) | push lateral no celular (`.ui-push`, via `PageTransition`); instantâneo no desktop. |
-| Sheet | sobe com `smooth`; sai com `fast` (mais rápido). Desktop: fade + escala 0,94 → 1. |
-| Alerta | zoom de 1,1 com `snappy`; sai com fade. |
-| Toast | `smooth` ao entrar (sem bounce), `fast` ao sair. |
+| Sheet | sobe em 400 ms com `--ease-sheet`; sai em 260 ms. Desktop: fade + escala 0,94 → 1 em 260 ms, sai em 150 ms. |
+| Alerta | zoom de 1,1 → 1 em 240 ms, sem quique; sai com fade. |
+| Toast | entra em 300 ms, sai em 180 ms. |
 | Pressão | só no toque, e só controles compactos encolhem (`press:`); linhas e cartões largos só realçam; com mouse muda só o realce. O realce de `:active` espera 100 ms (um toque para rolar não pisca), exceto em escolhas (`aria-pressed/checked/selected`, `data-on`), alças de arrastar, `.touch-none` e campos de digitação, que respondem na hora. |
 | Disclosure | altura + esmaecimento e chevron girando com `motionTokens.disclose` (ease-out expo, 300 ms); fecha com `discloseOut` (200 ms). |
-| ♥ ligado | recompensa: mola com bounce 0,5 (a única acima do teto de 0,3, porque é comemoração, não transição) + anel e faíscas em ~500 ms. |
+| ♥ ligado | o coração cresce até o tamanho final, sem passar dele, com anel e faíscas em ~500 ms. |
 | Reduce Motion | sistema ou preferência do app (`html[data-reduce-motion]`): tudo vira dissolve. |
 | Reduce Transparency | vidro vira `--bg-raised` opaco. |
 
