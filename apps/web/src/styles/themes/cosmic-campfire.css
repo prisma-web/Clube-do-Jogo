@@ -1,6 +1,6 @@
 :root[data-theme='cosmic-campfire'] {
   --bg: #010205;
-  --bg-2: #14151a;
+  --bg-2: #161517;
   --bg-3: #1f2023;
   --bg-raised: #191a1d;
   --label: #f3ead9;
@@ -15,17 +15,17 @@
   --r-card: 16px;
   --r-sheet: 24px;
 
-  --surface-card: linear-gradient(0deg, rgb(255 138 54 / 17%), rgb(226 104 34 / 5%) 55%, transparent) 0 100% / 100% 72px no-repeat, rgb(20 19 21 / 84%);
+  --surface-card: linear-gradient(0deg, rgb(255 138 54 / 17%), rgb(226 104 34 / 5%) 55%, transparent) 0 100% / 100% 72px no-repeat, rgb(25 24 27 / 86%);
   --button-fill: linear-gradient(180deg, #f9bd7c, #eb9650 48%, #d4732f) #eb9650;
   --button-ink: #231105;
   --button-shadow: inset 0 1px rgb(255 238 210 / 60%), inset 0 -8px 12px -8px rgb(255 214 120 / 55%), 0 4px 18px rgb(226 112 38 / 30%);
   --choice-shadow: inset 0 0 0 1px rgb(228 188 136 / 12%);
   --choice-on-edge: 1px;
-  --medal-1: radial-gradient(circle at 27% 20%, #ffd79a, #d9762f 20%, #a04620 42%, #5e2116 72%, #1d0a0a);
+  --medal-1: radial-gradient(circle at 22% 14%, #ffd79a, #cf6a28 11%, #94401c 27%, #5e2116 66%, #1d0a0a);
   --medal-1-ink: #fff8e8;
-  --medal-2: radial-gradient(circle at 27% 20%, #c4f5e2, #2f9d9d 22%, #14677a 46%, #0b3a52 74%, #061a2b);
+  --medal-2: radial-gradient(circle at 22% 14%, #c4f5e2, #2b9090 11%, #0f5a6c 27%, #0b3a52 66%, #061a2b);
   --medal-2-ink: #f4fffb;
-  --medal-3: radial-gradient(circle at 27% 20%, #d5e8a0, #62975b 22%, #3b6b48 44%, #22484a 72%, #0d2230);
+  --medal-3: radial-gradient(circle at 22% 14%, #d5e8a0, #56884e 11%, #30593c 27%, #22484a 66%, #0d2230);
   --medal-3-ink: #fbfff0;
   --medal-rest: rgb(34 33 34 / 86%);
   --medal-rest-ink: #f5c48d;

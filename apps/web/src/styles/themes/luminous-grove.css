@@ -1,6 +1,6 @@
 :root[data-theme='luminous-grove'] {
   --bg: #030a16;
-  --bg-2: #08243a;
+  --bg-2: #09263d;
   --bg-3: #0f3149;
   --bg-raised: #0a2a42;
   --label: #e8fbff;
@@ -22,7 +22,7 @@
 
   --spirit: #8fe9ff;
   --spirit-core: #e6fbff;
-  --surface-card: linear-gradient(180deg, rgb(40 124 160 / 34%), transparent) 0 0 / 100% 72px no-repeat, rgb(6 30 51 / 80%);
+  --surface-card: linear-gradient(180deg, rgb(40 124 160 / 34%), transparent) 0 0 / 100% 72px no-repeat, rgb(11 44 70 / 82%);
   --button-fill: radial-gradient(ellipse 72% 130% at 50% 36%, #c2f2ff, #62d0f7 46%, #2b9fe2) #62d0f7;
   --button-ink: #03192c;
   --button-shadow: inset 0 1px 1px rgb(255 255 255 / 80%), 0 0 0 1px rgb(120 225 250 / 35%), 0 0 18px rgb(56 182 240 / 48%);
