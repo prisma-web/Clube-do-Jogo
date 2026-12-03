@@ -51,6 +51,8 @@ export function useDiscardGuard(value: unknown) {
   return dirty;
 }
 
+export const SheetClose = DialogPrimitive.Close;
+
 export function DiscardGuard({ value }: { value: unknown }) {
   useDiscardGuard(value);
   return null;

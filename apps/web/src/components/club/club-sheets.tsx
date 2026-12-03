@@ -8,7 +8,7 @@ import { useApp } from "@/components/app-provider";
 import { useClub } from "@/components/club-provider";
 import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/ui/form";
-import { Sheet } from "@/components/ui/sheet";
+import { DiscardGuard, Sheet } from "@/components/ui/sheet";
 import { TextField } from "@/components/ui/text-field";
 import { useToast } from "@/components/ui/toast";
 import { clubErrorMessage } from "@/lib/club-errors";
@@ -16,6 +16,7 @@ import { errorText } from "@/lib/club-rpc";
 import { previewInvite, redeemInvite, type ClubInvitePreview } from "@/lib/invites";
 import { clubHomeHref } from "@/lib/sections";
 import { createClient } from "@/lib/supabase/client";
+import { lastPointerWasTouch } from "@/lib/keyboard";
 import { cn } from "@/lib/utils";
 import { InvitePreview, inviteBlockText } from "./invite-preview";
 
@@ -151,6 +152,7 @@ export function JoinClubSheet({ open, onOpenChange }: { open: boolean; onOpenCha
         </div>
       ) : (
         <form onSubmit={lookUp} className="space-y-4 pt-1">
+          <DiscardGuard value={code} />
           <TextField
             label="Código do convite"
             value={code}
@@ -166,7 +168,7 @@ export function JoinClubSheet({ open, onOpenChange }: { open: boolean; onOpenCha
             autoCorrect="off"
             autoComplete="off"
             spellCheck={false}
-            autoFocus
+            autoFocus={!lastPointerWasTouch()}
             className="tabular text-center text-title3 tracking-[0.16em]"
             hint="Também dá para colar o link do convite."
             error={error || undefined}
@@ -228,13 +230,14 @@ export function CreateClubSheet({ open, onOpenChange }: { open: boolean; onOpenC
       title="Criar clube"
     >
       <form onSubmit={create} className="space-y-5 pt-1">
+        <DiscardGuard value={{ name, theme }} />
         <TextField
           label="Nome do clube"
           required
           minLength={2}
           maxLength={80}
           value={name}
-          autoFocus
+          autoFocus={!lastPointerWasTouch()}
           onChange={(event) => setName(event.target.value)}
           error={error || undefined}
         />
