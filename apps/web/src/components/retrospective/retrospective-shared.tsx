@@ -125,7 +125,7 @@ export function MemberPicker({ members, selectedId, onSelect, label }: { members
       {members.map(member => {
         const selected = member.id === selectedId;
         return (
-          <button key={member.id} type="button" role="radio" aria-checked={selected} onClick={() => onSelect(member.id)} title={memberName(member)} className={cn('inline-flex min-h-11 items-center gap-2 rounded-full border py-1 pl-1 pr-3 text-xs font-extrabold outline-none transition focus-visible:ring-2 focus-visible:ring-violet-400', selected ? 'border-violet-400/40 bg-violet-500/15 text-violet-100' : 'border-white/8 bg-black/20 text-zinc-400 hover:text-zinc-200')}>
+          <button key={member.id} type="button" role="radio" aria-checked={selected} onClick={() => onSelect(member.id)} title={memberName(member)} className={cn('inline-flex min-h-11 items-center gap-2 rounded-full border py-1 pl-1 pr-3 text-xs font-extrabold outline-none transition focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-violet-400', selected ? 'border-violet-400/40 bg-violet-500/15 text-violet-100' : 'border-white/8 bg-black/20 text-zinc-400 hover:text-zinc-200')}>
             <Avatar src={member.avatar_url} crop={member.avatar_crop} name={member.name} className="size-8 text-[10px]" />
             <span className="max-w-24 truncate">{memberName(member)}</span>
           </button>
@@ -147,7 +147,7 @@ export function AnimatedBar({ percent, className, index = 0 }: { percent: number
 
 export function GameRowButton({ month, title, coverUrl, onClick, children }: { month: string; title: string; coverUrl: string | null; onClick: () => void; children?: React.ReactNode }) {
   return (
-    <button type="button" onClick={onClick} className="group flex w-full min-w-0 items-center gap-3 rounded-2xl border border-white/6 bg-black/20 p-2 text-left outline-none transition hover:border-violet-400/30 focus-visible:ring-2 focus-visible:ring-violet-400">
+    <button type="button" onClick={onClick} className="group flex w-full min-w-0 items-center gap-3 rounded-2xl border border-white/6 bg-black/20 p-2 text-left outline-none transition hover:border-violet-400/30 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-violet-400">
       <span className="block h-12 w-9 shrink-0 overflow-hidden rounded-md bg-zinc-900"><CoverImage src={gameCoverUrl(coverUrl)} alt="" /></span>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[10px] font-black uppercase tracking-wider text-zinc-500">{shortMonthLabel(month)}</span>

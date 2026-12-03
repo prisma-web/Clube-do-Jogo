@@ -12,12 +12,12 @@ export default function Shop() {
   const { club } = useClub();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  const [owned, setOwned] = useState<string[]>([]);
-  const [enabled, setEnabled] = useState(false);
+  const [owned, setOwned] = useState<string[] | null>(null);
+  const [enabled, setEnabled] = useState<boolean | null>(null);
   const requests = useRef<Record<string, string>>({});
   const [offers, setOffers] = useState<
-    { months: number; priceCents: number }[]
-  >([]);
+    { months: number; priceCents: number }[] | null
+  >(null);
   useEffect(() => {
     void fetch("/api/billing/products")
       .then((r) => (r.ok ? r.json() : null))
@@ -86,7 +86,7 @@ export default function Shop() {
         subtitle={`O que você compra fica em ${club.name}, mesmo se você sair.`}
       />
       <ClubPlanPanel />
-      {!enabled && (
+      {enabled === false && (
         <Notice tone="info" title="Compras ainda indisponíveis">
           Os pagamentos serão liberados depois do beta. Você já pode conhecer os temas.
         </Notice>
@@ -99,7 +99,8 @@ export default function Shop() {
           {themes
             .filter((t) => t.id !== "original")
             .map((theme) => {
-              const has = owned.includes(theme.id);
+              const known = owned !== null;
+              const has = owned?.includes(theme.id) ?? false;
               return (
                 <li key={theme.id} className="card flex min-w-0 items-center gap-3 p-3">
                   <span
@@ -112,12 +113,15 @@ export default function Shop() {
                   </span>
                   <div className="min-w-0 flex-1">
                     <h3 className="truncate text-headline text-label">{theme.name}</h3>
-                    <p className="text-footnote text-label-2">{has ? "O clube já tem" : "R$ 3,00 · para este clube"}</p>
+                    <p className="min-h-[1.25rem] text-footnote text-label-2">
+                      {known ? (has ? "O clube já tem" : "R$ 3,00 · para este clube") : null}
+                    </p>
                   </div>
                   <Button
                     size="sm"
                     variant={has ? "gray" : "tinted"}
-                    disabled={busy || has || !enabled}
+                    disabled={busy || has || !enabled || !known}
+                    className={known ? undefined : "invisible"}
                     onClick={() => void checkout("theme", theme.id)}
                     aria-label={has ? `${theme.name}: o clube já possui` : `Presentear o clube com ${theme.name}`}
                   >
@@ -134,7 +138,9 @@ export default function Shop() {
         <p className="text-subhead text-label-2">
           Até 50 membros e até 10 jogos por pessoa na votação. O período comprado soma ao premium existente.
         </p>
-        {offers.length ? (
+        {offers === null ? (
+          <div className="mt-3 min-h-10" />
+        ) : offers.length ? (
           <div className="mt-3 flex flex-wrap gap-2">
             {offers.map((o) => (
               <Button

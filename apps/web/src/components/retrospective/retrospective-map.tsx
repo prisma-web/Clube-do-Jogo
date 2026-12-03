@@ -162,7 +162,7 @@ function DesktopMap({ nodes, points, context, selectedMonth, reduced, onSelect }
             onClick={() => onSelect(node.stage.month)}
             aria-pressed={selected}
             aria-label={`${node.stage.label}: ${node.stage.game.title}`}
-            className="group absolute flex w-32 -translate-x-1/2 flex-col items-center rounded-2xl text-center outline-none focus-visible:ring-2 focus-visible:ring-violet-400"
+            className="group absolute flex w-32 -translate-x-1/2 flex-col items-center rounded-2xl text-center outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-violet-400"
             style={{ left: `${point.x}%`, top: `calc(${point.y}% - ${DESKTOP_SIZE / 2}px)` }}
           >
             <motion.span className="flex w-full flex-col items-center" initial={reduced ? false : { opacity: 0, scale: 0.7, y: 10 }} animate={{ opacity: 1, scale: 1, y: 0 }} transition={revealTransition(reduced, index, 0.05)}>
@@ -195,7 +195,7 @@ function MobileTrail({ nodes, context, selectedMonth, reduced, onSelect }: { nod
                 type="button"
                 onClick={() => onSelect(node.stage.month)}
                 aria-pressed={selected}
-                className={cn('flex min-h-[72px] w-full min-w-0 items-center gap-3.5 rounded-2xl border p-1.5 pr-3 text-left outline-none transition focus-visible:ring-2 focus-visible:ring-violet-400', selected ? 'border-violet-400/30 bg-violet-500/10' : 'border-transparent hover:bg-white/[0.03]')}
+                className={cn('flex min-h-[72px] w-full min-w-0 items-center gap-3.5 rounded-2xl border p-1.5 pr-3 text-left outline-none transition focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-violet-400', selected ? 'border-violet-400/30 bg-violet-500/10' : 'border-transparent hover:bg-white/[0.03]')}
               >
                 <span className="p-0.5"><MedallionVisual node={node} size={MOBILE_SIZE} selected={selected} context={context} /></span>
                 <span className="min-w-0 flex-1">

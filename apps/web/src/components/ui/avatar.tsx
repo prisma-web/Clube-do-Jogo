@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { markImageArrival, settleImageArrival } from '@/lib/image-arrival';
 import { cn, initials } from '@/lib/utils';
 import type { AvatarCrop } from '@/lib/types';
 import { avatarImageStyle } from '@clube-do-jogo/domain';
@@ -14,6 +15,8 @@ export function Avatar({ src, name, crop, className, onImageError }: { src?: str
     <span className={cn('inline-flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[var(--avatar-fill,color-mix(in_srgb,var(--label)_13%,var(--bg-2)))] text-xs font-semibold text-label-2 shadow-[inset_0_0_0_0.5px_var(--separator)]', className)}>
       {showImage ? (
         <img
+          ref={markImageArrival}
+          onLoad={(event) => settleImageArrival(event.currentTarget)}
           src={src!}
           alt={name || 'Avatar'}
           style={avatarImageStyle(crop)}

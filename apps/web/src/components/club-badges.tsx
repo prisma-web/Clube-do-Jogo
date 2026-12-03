@@ -13,6 +13,7 @@ import {
   type ClubBadgeKind,
   type ClubBadgesByMember,
 } from '@clube-do-jogo/domain';
+import { DelayedSkeleton, Skeleton } from '@/components/ui/skeleton';
 import { useStaleQuery } from '@/hooks/use-stale-query';
 import { useApp } from './app-provider';
 import { useClub } from './club-provider';
@@ -103,7 +104,8 @@ function BadgeCard({ badge }: { badge: ClubBadge }) {
 
 export function BadgeShelf({ userId, own }: { userId: string; own: boolean }) {
   const query = useClubBadges();
-  if (query.isInitialLoading || query.error) return null;
+  if (query.isInitialLoading) return own && <DelayedSkeleton loading fallback={<Skeleton className="h-24 w-full rounded-2xl" />} />;
+  if (query.error) return null;
   const badges = query.data?.[userId] ?? [];
   if (!badges.length && !own) return null;
   return (

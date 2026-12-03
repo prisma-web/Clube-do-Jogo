@@ -98,7 +98,7 @@ export function StarRatingInput({
         aria-valuemax={5}
         aria-valuenow={(value || 0) / 2}
         aria-valuetext={starsLabel(value)}
-        className="flex h-11 shrink-0 cursor-pointer touch-pan-y select-none items-center rounded-control outline-none focus-visible:shadow-[0_0_0_2px_var(--accent)]"
+        className="flex h-11 shrink-0 cursor-pointer touch-pan-y select-none items-center rounded-control outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--accent)]"
         onPointerDown={(event) => {
           event.currentTarget.setPointerCapture(event.pointerId);
           fromPointer(event.clientX);

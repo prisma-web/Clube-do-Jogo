@@ -17,7 +17,8 @@ import { SectionHeader } from "@/components/ui/page";
 import { Poster, PosterGrid } from "@/components/ui/poster";
 import { PosterCard, PosterGridSkeleton } from "@/components/ui/poster-card";
 import { QueryState } from "@/components/ui/query-state";
-import { Segmented } from "@/components/ui/segmented";
+import { TabBar } from "@/components/ui/segmented";
+import { TabPanel } from "@/components/ui/tab-swipe";
 import { Sheet } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
@@ -517,11 +518,13 @@ function Screen() {
           Registrar
         </Button>
       </header>
-      <Segmented label="Seções do diário" value={tab} onChange={setTab} options={tabOptions} className="flex sm:max-w-md" />
-      {tab === "diario" && <DiaryTab onLog={() => openLog()} />}
-      {tab === "jogos" && <ShelvesTab onLog={openLog} />}
-      {tab === "listas" && <ListsTab />}
-      {tab === "favoritos" && <FavoritesTab />}
+      <TabBar id="diary-sections" label="Seções do diário" value={tab} onChange={setTab} options={tabOptions} className="flex sm:max-w-md" />
+      <TabPanel id="diary-sections" tabs={TABS} value={tab}>
+        {tab === "diario" && <DiaryTab onLog={() => openLog()} />}
+        {tab === "jogos" && <ShelvesTab onLog={openLog} />}
+        {tab === "listas" && <ListsTab />}
+        {tab === "favoritos" && <FavoritesTab />}
+      </TabPanel>
       <LogGameSheet open={logOpen} onOpenChange={setLogOpen} game={logGame} />
     </div>
   );

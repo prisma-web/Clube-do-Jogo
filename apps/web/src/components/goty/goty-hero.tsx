@@ -65,7 +65,7 @@ export function GotyHero({
               type="button"
               onClick={onOpenMain}
               aria-label={`${caption}. Abrir Jogo do Ano`}
-              className="group block w-full rounded-[calc(var(--r-card)-2px)] outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--accent)]"
+              className="group block w-full rounded-[calc(var(--r-card)-2px)] outline-none focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
             >
               <span aria-hidden className="grid grid-cols-6 gap-1.5 sm:gap-2">
                 {main.nominees.slice(0, 6).map((nominee) => (

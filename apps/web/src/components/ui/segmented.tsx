@@ -1,6 +1,9 @@
 "use client";
 
+import type { Ref } from "react";
 import { SlidingIndicator } from "./indicator";
+import { nextTabIndex } from "./tab-swipe-gesture";
+import { tabIds, useTabBar } from "./tab-swipe";
 import { cn } from "@/lib/utils";
 
 export interface SegmentedOption<T extends string> {
@@ -9,48 +12,58 @@ export interface SegmentedOption<T extends string> {
   ariaLabel?: string;
 }
 
-export function Segmented<T extends string>({
-  value,
-  onChange,
-  options,
-  label,
-  className,
-  size = "md",
-}: {
+interface SegmentedProps<T extends string> {
   value: T;
   onChange: (value: T) => void;
   options: readonly SegmentedOption<T>[];
   label: string;
   className?: string;
   size?: "sm" | "md";
-}) {
+}
+
+function SegmentedControl<T extends string>({
+  value,
+  onChange,
+  options,
+  label,
+  className,
+  size = "md",
+  tabs,
+}: SegmentedProps<T> & { tabs?: { id: string; ref: Ref<HTMLDivElement> } }) {
+  const selectedAttr = tabs ? "aria-selected" : "aria-checked";
   return (
     <div
-      role="radiogroup"
+      ref={tabs?.ref}
+      role={tabs ? "tablist" : "radiogroup"}
       aria-label={label}
       className={cn("relative inline-flex rounded-button bg-fill-3 p-0.5", className)}
       onKeyDown={(event) => {
-        if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
-        const index = options.findIndex((option) => option.value === value);
-        const next = options[(index + (event.key === "ArrowRight" ? 1 : -1) + options.length) % options.length];
-        onChange(next.value);
+        const buttons = [...event.currentTarget.querySelectorAll<HTMLButtonElement>("[data-value]")];
+        const current = tabs ? buttons.indexOf(document.activeElement as HTMLButtonElement) : -1;
+        const index = current >= 0 ? current : options.findIndex((option) => option.value === value);
+        const target = nextTabIndex(event.key, index, options.length);
+        if (target === null || (!tabs && (event.key === "Home" || event.key === "End"))) return;
         event.preventDefault();
-        (event.currentTarget.querySelector(`[data-value="${next.value}"]`) as HTMLElement | null)?.focus();
+        if (!tabs) onChange(options[target].value);
+        buttons[target]?.focus();
       }}
     >
       <SlidingIndicator
         watch={value}
-        find={(root) => root.querySelector('[aria-checked="true"]')}
+        find={(root) => root.querySelector(`[${selectedAttr}="true"]`)}
         className="rounded-[max(0px,calc(var(--r-button)-2px))] bg-[light-dark(#fff,var(--fill))] shadow-[0_3px_8px_rgb(0_0_0/0.12),0_1px_1px_rgb(0_0_0/0.04)]"
       />
       {options.map((option) => {
         const selected = option.value === value;
+        const ids = tabs && tabIds(tabs.id, option.value);
         return (
           <button
             key={option.value}
             type="button"
-            role="radio"
-            aria-checked={selected}
+            role={tabs ? "tab" : "radio"}
+            id={ids ? ids.tab : undefined}
+            aria-controls={ids?.panel}
+            {...{ [selectedAttr]: selected }}
             aria-label={option.ariaLabel}
             data-value={option.value}
             tabIndex={selected ? 0 : -1}
@@ -67,4 +80,24 @@ export function Segmented<T extends string>({
       })}
     </div>
   );
+}
+
+export function Segmented<T extends string>(props: SegmentedProps<T>) {
+  return <SegmentedControl {...props} />;
+}
+
+export function TabBar<T extends string>({
+  id,
+  group,
+  enabled,
+  ...props
+}: SegmentedProps<T> & { id: string; group?: string; enabled?: boolean }) {
+  const ref = useTabBar<T>({
+    tabs: props.options.map((option) => option.value),
+    value: props.value,
+    onChange: props.onChange,
+    group,
+    enabled,
+  });
+  return <SegmentedControl {...props} tabs={{ id, ref }} />;
 }

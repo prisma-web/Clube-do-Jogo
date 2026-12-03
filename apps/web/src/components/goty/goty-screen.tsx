@@ -15,7 +15,8 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { useQuietOptimistic } from "@/components/ui/optimistic";
 import { BackLink, Page, PageHeader } from "@/components/ui/page";
 import { QueryState } from "@/components/ui/query-state";
-import { Segmented } from "@/components/ui/segmented";
+import { TabBar } from "@/components/ui/segmented";
+import { TabPanel } from "@/components/ui/tab-swipe";
 import { ListSkeleton, Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import { useTabParam } from "@/components/ui/use-tab-param";
@@ -315,7 +316,8 @@ function GotyEdition({ event }: { event: GotyEventConfig }) {
   return (
     <div className="space-y-5">
       <GotyHero event={query.data?.event ?? event} state={query.data} userId={userId} onOpenMain={() => openCategory(GOTY_MAIN_CATEGORY)} />
-      <Segmented
+      <TabBar
+        id="goty-sections"
         label="Seção do GOTY"
         value={tab}
         onChange={setTab}
@@ -325,6 +327,7 @@ function GotyEdition({ event }: { event: GotyEventConfig }) {
           { value: "seu-goty", label: (<><Heart aria-hidden className="size-4" />Seu GOTY</>) },
         ]}
       />
+      <TabPanel id="goty-sections" tabs={TABS} value={tab}>
       <QueryState query={query} skeleton={<ListSkeleton count={6} />} errorTitle="Não foi possível carregar o GOTY">
         {(state) => (
           <>
@@ -346,6 +349,7 @@ function GotyEdition({ event }: { event: GotyEventConfig }) {
           </>
         )}
       </QueryState>
+      </TabPanel>
     </div>
   );
 }

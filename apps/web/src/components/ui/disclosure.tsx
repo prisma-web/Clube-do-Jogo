@@ -36,7 +36,8 @@ export function Disclosure({
     if (openProp === undefined) setInner(!open);
     onOpenChange?.(!open);
   };
-  const transition = prefersReducedMotion() ? { duration: 0 } : motionTokens.disclosure;
+  const reduced = prefersReducedMotion();
+  const transition = reduced ? { duration: 0 } : open ? motionTokens.disclose : motionTokens.discloseOut;
   return (
     <div className={className}>
       <button
@@ -68,7 +69,7 @@ export function Disclosure({
             aria-labelledby={`${id}-trigger`}
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: "auto", opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
+            exit={{ height: 0, opacity: 0, transition: reduced ? { duration: 0 } : motionTokens.discloseOut }}
             transition={transition}
             className="overflow-hidden"
           >

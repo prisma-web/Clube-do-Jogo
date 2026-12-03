@@ -7,12 +7,14 @@ import { useProfileLink } from "./person-link";
 import { Avatar } from "./ui/avatar";
 import { EmptyState } from "./ui/empty-state";
 import { ListRow, ListSection } from "./ui/list";
-import { Segmented } from "./ui/segmented";
+import { TabBar } from "./ui/segmented";
 import { Sheet } from "./ui/sheet";
+import { TabPanel } from "./ui/tab-swipe";
 import { participantChoiceOrder, voteChoiceOption } from "./vote-choice-options";
 import { voteReasonLabel } from "./vote-reason-dialog";
 
 const choices = participantChoiceOrder.map(voteChoiceOption);
+const choiceValues = choices.map((choice) => choice.value);
 
 function reasonLine(person: VoteParticipant) {
   if (person.reason === "other" && person.reasonText) return person.reasonText;
@@ -71,7 +73,8 @@ export function PreferenceParticipantsDialog({
       {children(openAt)}
       <Sheet open={dialog.open} onOpenChange={(open) => (open ? dialog.show({ modalTab: active }) : dialog.close())} title="Escolhas do clube">
         <div className="space-y-4 pt-1">
-          <Segmented
+          <TabBar
+            id={`escolhas-${id}`}
             label="Escolha"
             value={active}
             onChange={setActive}
@@ -86,9 +89,9 @@ export function PreferenceParticipantsDialog({
               ),
             }))}
           />
-          <div className="min-h-44">
+          <TabPanel id={`escolhas-${id}`} tabs={choiceValues} value={active} className="min-h-44">
             <People people={profiles[active]} showReason={active === "would_not_play"} />
-          </div>
+          </TabPanel>
         </div>
       </Sheet>
     </>

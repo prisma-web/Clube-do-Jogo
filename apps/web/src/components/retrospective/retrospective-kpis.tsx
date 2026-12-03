@@ -180,7 +180,7 @@ export function KpiStrip({ data, personal, view, scale, onSelectStage }: { data:
               initial={reduced ? false : { opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
               transition={revealTransition(reduced, index)}
-              className="group flex min-w-0 items-center gap-2.5 rounded-2xl border border-white/8 bg-white/[0.025] px-3 py-2.5 text-left outline-none transition-colors hover:border-violet-400/30 hover:bg-violet-500/[0.06] focus-visible:ring-2 focus-visible:ring-violet-400"
+              className="group flex min-w-0 items-center gap-2.5 rounded-2xl border border-white/8 bg-white/[0.025] px-3 py-2.5 text-left outline-none transition-colors hover:border-violet-400/30 hover:bg-violet-500/[0.06] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-violet-400"
             >
               <Icon className={cn('size-4 shrink-0', kpi.tone)} />
               <span className="min-w-0 flex-1">

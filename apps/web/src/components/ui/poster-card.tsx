@@ -56,7 +56,7 @@ export function PosterCard({
         draggable={linkProps ? false : undefined}
         {...linkProps}
         className={cn(
-          "block outline-offset-4",
+          "block",
           framed ? "rounded-[inherit] outline-offset-[-2px]" : "rounded-[calc(var(--r-card)-4px)]",
           linkProps && holdTriggerClass,
         )}

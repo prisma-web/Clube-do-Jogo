@@ -1,6 +1,6 @@
 "use client";
 
-import { useDelayedFlag } from "@/hooks/use-delayed-flag";
+import { LOADER_DELAY_MS, LOADER_MIN_MS, useDelayedFlag } from "@/hooks/use-delayed-flag";
 import { cn } from "@/lib/utils";
 
 export function Skeleton({ className }: { className?: string }) {
@@ -28,8 +28,8 @@ export function DelayedSkeleton({
   loading,
   fallback,
   children,
-  delay = 300,
-  minVisible = 400,
+  delay = LOADER_DELAY_MS,
+  minVisible = LOADER_MIN_MS,
 }: {
   loading: boolean;
   fallback: React.ReactNode;

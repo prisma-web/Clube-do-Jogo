@@ -94,7 +94,7 @@ export function DiscoverGameCard({ item }: { item: DiscoverItem }) {
         href={`/jogos/${game.id}`}
         draggable={false}
         {...trigger}
-        className={cn(holdTriggerClass, "block outline-offset-4", coverRadius)}
+        className={cn(holdTriggerClass, "block", coverRadius)}
       >
         <Poster
           src={game.image_url}
