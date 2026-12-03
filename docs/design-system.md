@@ -238,12 +238,18 @@ capa nítida é o botão "Ampliar capa" (abre só ela); a Galeria mostra só cap
   botão: aí só o destino da linha (ex.: a pilha do herói do ciclo leva ao progresso, onde cada linha leva ao
   perfil).
 - O perfil é público e é o mesmo para todos, com ou sem conta, sem depender de clube (docs/public-profiles.md):
-  nome, avatar, bio, favoritos de destaque, fundo exatamente como a pessoa montou e os números do que o
+  nome, avatar, bio, favoritos, capa e os números do que o
   leitor pode ver. Registros e listas seguem a própria visibilidade (pública, seguidores, privada); a
   biblioteca (jogos, status, consoles) segue a própria regra e, fechada, diz "Biblioteca privada", não
   "vazio". "Ver como os outros veem" (`?visao=visitante&como=publico|seguidor`) é o próprio perfil desenhado
   como o de outra pessoa, com os dados pedidos ao servidor para a audiência escolhida (`profile_preview_*`),
   nunca filtrados no cliente.
+- Todo favorito aparece no perfil, sem configurar nada: até cinco em leque, mais que isso numa mão de cartas
+  que rola de lado. "Editar favoritos" lista todos, com um olho para esconder e a alça para ordenar.
+- Todo perfil tem capa. Sem edição ela é automática (`automaticCover`: os cinco primeiros favoritos visíveis,
+  depois jogos do diário e da biblioteca, depois uma faixa só com a cor) e acompanha as mudanças. Salvar
+  qualquer mudança em "Editar capa" a deixa fixa; "Restaurar capa automática" apaga jogos e enquadramento e
+  mantém a cor.
 - Abaixo da vitrine o perfil tem um só conjunto de abas: Diário, Jogos, Listas (`?aba=`; `?list=` antigo abre
   Jogos), no site e no app, pelas regras de `packages/domain/src/profile-view.ts`. No próprio perfil as três
   sempre existem; no de outra pessoa só as que têm conteúdo, e com uma só não há barra. Biblioteca fechada é uma

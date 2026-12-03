@@ -61,7 +61,7 @@ export function FavoritesShowcase({ games }: { games: readonly DiaryGame[] }) {
     return (
       <section aria-label="Jogos favoritos">
         <HorizontalScroller className="-mx-4 sm:mx-0" scrollerClassName={cn("pb-5 pt-3", cardWidth[FAN_MAX])} fade={28}>
-          <ul className="flex px-5 sm:px-3">
+          <ul className="flex px-5">
             {games.map((game) => (
               <li
                 key={game.id}
