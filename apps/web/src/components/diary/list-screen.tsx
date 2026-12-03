@@ -2,7 +2,7 @@
 
 import { useId, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowDown, ArrowUp, ArrowUpDown, Check, Ellipsis, ListOrdered, ListX, Pencil, Plus, Share2, StickyNote, Trash2 } from "lucide-react";
+import { Ellipsis, ListOrdered, ListX, Pencil, Plus, Share2, StickyNote, Trash2, X } from "lucide-react";
 import { LIST_ITEM_NOTE_MAX_LENGTH } from "@clube-do-jogo/domain";
 import Link from "@/components/app-link";
 import { profileLabel, profilePath } from "@/components/person-link";
@@ -18,6 +18,7 @@ import { Poster } from "@/components/ui/poster";
 import { QueryState } from "@/components/ui/query-state";
 import { Sheet } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Grip, useSortable } from "@/components/ui/sortable";
 import { useToast } from "@/components/ui/toast";
 import { countGames, diaryKeys, fetchListDetail, listPath, type ListDetail, type ListEntry } from "@/lib/diary";
 import { cn } from "@/lib/utils";
@@ -112,20 +113,32 @@ function Detail({ detail }: { detail: ListDetail }) {
   const router = useRouter();
   const { show } = useToast();
   const own = list.owner_id === userId;
-  const [draft, setDraft] = useState<ListEntry[] | null>(null);
+  const [ordering, setOrdering] = useState(false);
+  const [pending, setPending] = useState<string[] | null>(null);
+  const [seen, setSeen] = useState(items);
+  if (seen !== items) {
+    setSeen(items);
+    setPending(null);
+  }
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [noteFor, setNoteFor] = useState<ListEntry | null>(null);
-  const rows = draft || items;
+  const byId = new Map(items.map((item) => [item.game.id, item]));
+  const rows = pending ? pending.flatMap((id) => byId.get(id) ?? []) : items;
   const taken = useMemo(() => new Set(items.map((item) => item.game.id)), [items]);
-
-  const move = (index: number, step: -1 | 1) =>
-    setDraft((current) => {
-      const next = [...(current || items)];
-      [next[index], next[index + step]] = [next[index + step], next[index]];
-      return next;
-    });
+  const editMode = own && ordering;
+  const sort = useSortable({
+    items: rows.map((entry) => entry.game.id),
+    onCommit: (order) => {
+      setPending(order);
+      void actions.setListOrder(
+        list,
+        order.flatMap((id) => byId.get(id) ?? []),
+        items,
+      );
+    },
+  });
 
   async function share() {
     const url = `${window.location.origin}${listPath(list.id)}`;
@@ -148,7 +161,7 @@ function Detail({ detail }: { detail: ListDetail }) {
           {own && (
             <Menu>
               <MenuTrigger asChild>
-                <IconButton label="Opções da lista" disabled={Boolean(draft)}>
+                <IconButton label="Opções da lista" disabled={editMode}>
                   <Ellipsis />
                 </IconButton>
               </MenuTrigger>
@@ -193,23 +206,12 @@ function Detail({ detail }: { detail: ListDetail }) {
       </header>
 
       <div className="flex h-11 items-center gap-2">
-        {draft ? (
+        {editMode ? (
           <>
             <p className="sr-only" role="status">
-              Reordenando: use as setas de cada jogo para mudar a ordem e toque em Concluir.
+              Editando: arraste a alça de um jogo ou use as setas para mudar a ordem, e toque em OK.
             </p>
-            <Button variant="gray" onClick={() => setDraft(null)}>
-              Cancelar
-            </Button>
-            <Button
-              onClick={() => {
-                void actions.setListOrder(list, draft, items);
-                setDraft(null);
-              }}
-            >
-              <Check aria-hidden />
-              Concluir ordem
-            </Button>
+            <Button onClick={() => setOrdering(false)}>OK</Button>
           </>
         ) : own ? (
           <>
@@ -217,10 +219,9 @@ function Detail({ detail }: { detail: ListDetail }) {
               <Plus aria-hidden />
               Adicionar jogo
             </Button>
-            {items.length > 1 && (
-              <Button variant="gray" onClick={() => setDraft(items)}>
-                <ArrowUpDown aria-hidden />
-                Reordenar
+            {items.length > 0 && (
+              <Button variant="gray" onClick={() => setOrdering(true)}>
+                Editar
               </Button>
             )}
           </>
@@ -238,15 +239,12 @@ function Detail({ detail }: { detail: ListDetail }) {
       </div>
 
       {rows.length > 0 ? (
-        <ol className="card divide-y divide-separator overflow-hidden">
-          {rows.map((entry, index) => (
-            <li key={entry.game.id} className="flex min-h-[5.25rem] items-center gap-3 py-2.5 pl-4 pr-2">
-              {list.ranked && (
-                <span className="tabular w-6 shrink-0 text-center text-title3 font-semibold text-label-2" aria-label={`Posição ${index + 1}`}>
-                  {index + 1}
-                </span>
-              )}
-              <Link href={gameHref(entry.game.id)} className="flex min-w-0 flex-1 items-center gap-3">
+        <ol className={cn("card relative divide-y divide-separator", sort.draggingId ? "overflow-visible" : "overflow-hidden")}>
+          {sort.render((id, index) => {
+            const entry = byId.get(id);
+            if (!entry) return null;
+            const body = (
+              <>
                 <Poster src={entry.game.image_url} title={entry.game.title} thumb className="w-12" />
                 <span className="min-w-0 flex-1">
                   <span className="flex min-w-0 items-baseline gap-1.5">
@@ -255,38 +253,52 @@ function Detail({ detail }: { detail: ListDetail }) {
                   </span>
                   {entry.note && <span className="mt-0.5 line-clamp-2 text-subhead text-label-2 [overflow-wrap:anywhere]">{entry.note}</span>}
                 </span>
-              </Link>
-              {draft ? (
-                <span className="flex shrink-0">
-                  <IconButton label={`Subir ${entry.game.title}`} variant="plain" disabled={index === 0} onClick={() => move(index, -1)}>
-                    <ArrowUp />
-                  </IconButton>
-                  <IconButton label={`Descer ${entry.game.title}`} variant="plain" disabled={index === rows.length - 1} onClick={() => move(index, 1)}>
-                    <ArrowDown />
-                  </IconButton>
-                </span>
-              ) : own ? (
-                <Menu>
-                  <MenuTrigger asChild>
-                    <IconButton label={`Opções de ${entry.game.title}`} variant="plain">
-                      <Ellipsis />
+              </>
+            );
+            return (
+              <li key={id} ref={sort.itemRef(id)} className="flex min-h-[5.25rem] items-center gap-3 py-2.5 pl-4 pr-2">
+                {list.ranked && (
+                  <span className="tabular w-6 shrink-0 text-center text-title3 font-semibold text-label-2" aria-label={`Posição ${index + 1}`}>
+                    {index + 1}
+                  </span>
+                )}
+                {editMode ? (
+                  <span className="flex min-w-0 flex-1 items-center gap-3">{body}</span>
+                ) : (
+                  <Link href={gameHref(entry.game.id)} className="flex min-w-0 flex-1 items-center gap-3">
+                    {body}
+                  </Link>
+                )}
+                {editMode ? (
+                  <span className="-mr-1 flex shrink-0 items-center">
+                    <IconButton label={`Remover ${entry.game.title} da lista`} variant="plain" onClick={() => void actions.removeListItem(list, entry)}>
+                      <X />
                     </IconButton>
-                  </MenuTrigger>
-                  <MenuContent>
-                    <MenuItem onSelect={() => setNoteFor(entry)} icon={<StickyNote />}>
-                      {entry.note ? "Editar nota" : "Adicionar nota"}
-                    </MenuItem>
-                    <MenuSeparator />
-                    <MenuItem destructive onSelect={() => void actions.removeListItem(list, entry)} icon={<Trash2 />}>
-                      Remover da lista
-                    </MenuItem>
-                  </MenuContent>
-                </Menu>
-              ) : (
-                <span className="w-2" />
-              )}
-            </li>
-          ))}
+                    <Grip label={`Mover ${entry.game.title}`} handle={sort.handle(id)} />
+                  </span>
+                ) : own ? (
+                  <Menu>
+                    <MenuTrigger asChild>
+                      <IconButton label={`Opções de ${entry.game.title}`} variant="plain">
+                        <Ellipsis />
+                      </IconButton>
+                    </MenuTrigger>
+                    <MenuContent>
+                      <MenuItem onSelect={() => setNoteFor(entry)} icon={<StickyNote />}>
+                        {entry.note ? "Editar nota" : "Adicionar nota"}
+                      </MenuItem>
+                      <MenuSeparator />
+                      <MenuItem destructive onSelect={() => void actions.removeListItem(list, entry)} icon={<Trash2 />}>
+                        Remover da lista
+                      </MenuItem>
+                    </MenuContent>
+                  </Menu>
+                ) : (
+                  <span className="w-2" />
+                )}
+              </li>
+            );
+          }, "li")}
         </ol>
       ) : (
         <div className="card">

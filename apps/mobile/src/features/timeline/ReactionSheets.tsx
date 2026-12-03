@@ -17,7 +17,7 @@ export function ReactionPickerSheet({ visible, notice, onSelect, onClose }: {
   const { height } = useWindowDimensions();
 
   return (
-    <Sheet visible={visible} title="Adicionar reação" onClose={onClose} avoidKeyboard>
+    <Sheet visible={visible} title="Adicionar reação" onClose={onClose}>
       {notice ? <Text style={styles.notice}>{notice}</Text> : null}
       <View style={{ height: Math.min(420, height * 0.6), flexShrink: 1 }}>
         <EmojiKeyboard
@@ -71,7 +71,7 @@ const useStyles = themedStyles(colors => ({
   },
   list: { maxHeight: 360 },
   listContent: { padding: spacing.md, gap: spacing.xs },
-  empty: { ...typography.small, color: colors.zinc600, textAlign: 'center', paddingVertical: spacing.xl },
+  empty: { ...typography.small, color: colors.zinc500, textAlign: 'center', paddingVertical: spacing.xl },
   person: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.sm, paddingHorizontal: spacing.sm },
   personName: { ...typography.body, color: colors.foreground, flex: 1 },
   personEmoji: { fontSize: 20 },

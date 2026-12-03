@@ -92,8 +92,10 @@ export function GameMugshots({
 
   return (
     <section>
-      <SectionHeader title="Personagens" />
-      {canChoose && <p className="text-footnote text-label-2">Toque no ícone de um retrato para usá-lo como avatar.</p>}
+      <div className={query.status === "loading" ? "invisible" : undefined}>
+        <SectionHeader title="Personagens" />
+        {canChoose && <p className="text-footnote text-label-2">Toque no ícone de um retrato para usá-lo como avatar.</p>}
+      </div>
       <DelayedSkeleton
         loading={query.status === "loading"}
         fallback={
@@ -134,7 +136,7 @@ export function GameMugshots({
                     }
                     aria-label={selected ? `Ajustar o avatar ${mugshot.name}` : `Usar ${mugshot.name} como avatar`}
                     title={selected ? "Ajustar enquadramento" : "Usar como avatar"}
-                    className={`hit absolute right-1.5 top-1.5 grid size-8 place-items-center rounded-full transition-transform press:scale-90 disabled:opacity-40 ${selected ? "bg-accent text-accent-fg" : "glass text-label"}`}
+                    className={`hit absolute right-1.5 top-1.5 grid size-8 place-items-center rounded-full transition-transform press:scale-90 disabled:opacity-70 ${selected ? "bg-accent text-accent-fg" : "glass text-label"}`}
                   >
                     {selected ? <Check className="size-4" /> : <UserRound className="size-4" />}
                   </button>

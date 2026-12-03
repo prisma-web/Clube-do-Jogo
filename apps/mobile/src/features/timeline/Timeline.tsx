@@ -3,11 +3,12 @@ import { Keyboard, Pressable, StyleSheet, Text, TextInput, View } from 'react-na
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Avatar } from '@/components/Avatar';
-import { Button } from '@/components/Button';
+import { Button, ButtonPair } from '@/components/Button';
 import { Chip } from '@/components/Chip';
 import { useKeepFormAboveKeyboard } from '@/components/Screen';
 import { Sheet } from '@/components/Sheet';
 import { EmptyState, ErrorState, LoadingState } from '@/components/StateViews';
+import { useLoadingHold } from '@/hooks/use-loader-visible';
 import { useAppInternal } from '@/state/app-provider';
 import {
   useComments,
@@ -17,7 +18,7 @@ import {
   useUpdateComment,
 } from '@/state/discussion-queries';
 import { useProgress } from '@/state/queries';
-import { themedStyles, useNativeTheme, useThemeColors, radii, spacing, typography } from '@/theme';
+import { themedStyles, useNativeTheme, useThemeColors, radii, spacing, typography, pressedStyle } from '@/theme';
 import {
   commentSpoiler,
   formatDateTime,
@@ -170,7 +171,8 @@ function Discussion({ gameId, clubMonth }: TimelineProps) {
     router.push({ pathname: '/(app)/perfil/[id]', params: { id } });
   }
 
-  if (commentsQuery.isLoading) return <LoadingState label="Carregando conversa…" />;
+  const loading = useLoadingHold(commentsQuery.isLoading);
+  if (loading.hold) return <LoadingState label="Carregando conversa…" visible={loading.visible} />;
   if (commentsQuery.isError) {
     return <ErrorState message={commentsQuery.error.message} onRetry={() => commentsQuery.refetch()} />;
   }
@@ -293,6 +295,8 @@ function Discussion({ gameId, clubMonth }: TimelineProps) {
                           onChangeText={setReplyBody}
                           placeholder={`Responder a ${comment.profile?.name || 'membro'}…`}
                           placeholderTextColor={colors.zinc600}
+                          autoFocus
+                          multiline
                           style={styles.replyInput}
                           {...keepReplyAboveKeyboard}
                           testID={`timeline-reply-input-${comment.id}`}
@@ -340,16 +344,10 @@ function Discussion({ gameId, clubMonth }: TimelineProps) {
               : 'Esta ação não pode ser desfeita.'}
           </Text>
           {deleteComment.isError ? <Text style={styles.formError}>{deleteComment.error?.message}</Text> : null}
-          <View style={styles.deleteActions}>
-            <Button label="Cancelar" variant="secondary" onPress={() => setDeleteTarget(null)} style={styles.deleteButton} />
-            <Button
-              label="Apagar"
-              variant="danger"
-              loading={deleteComment.isPending}
-              onPress={confirmDelete}
-              style={styles.deleteButton}
-            />
-          </View>
+          <ButtonPair
+            negative={{ label: 'Cancelar', onPress: () => setDeleteTarget(null) }}
+            positive={{ label: 'Apagar', variant: 'danger', loading: deleteComment.isPending, onPress: confirmDelete }}
+          />
         </View>
       </Sheet>
     </View>
@@ -389,7 +387,7 @@ function CommentBody({ comment, visibility, onReveal }: { comment: ClubComment; 
   const hint = comment.spoiler?.hint ?? null;
   if (visibility === 'hidden') {
     return (
-      <Pressable onPress={onReveal} accessibilityRole="button" accessibilityLabel={spoilerVeilLabel(hint)} testID={`comment-spoiler-${comment.id}`} style={styles.spoilerVeil}>
+      <Pressable onPress={onReveal} accessibilityRole="button" accessibilityLabel={spoilerVeilLabel(hint)} testID={`comment-spoiler-${comment.id}`} style={pressedStyle(styles.spoilerVeil)}>
         <Text style={[styles.body, styles.spoilerHidden]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">{maskSpoiler(comment.body)}</Text>
         <View style={styles.spoilerChipLayer}>
           <Text style={styles.spoilerChip}>{spoilerVeilLabel(hint)}</Text>
@@ -465,7 +463,7 @@ function CommentCard({
       onPress={onFocusThread}
       disabled={!onFocusThread}
       accessible={false}
-      style={[styles.card, nested && styles.cardNested, highlighted && styles.cardHighlighted]}
+      style={pressedStyle(styles.card, nested && styles.cardNested, highlighted && styles.cardHighlighted)}
     >
       <Pressable
         onPress={() => onOpenProfile(comment.user_id)}
@@ -480,7 +478,7 @@ function CommentCard({
             onPress={() => onOpenProfile(comment.user_id)}
             accessibilityRole="button"
             accessibilityLabel={`Ver perfil de ${authorName}`}
-            style={styles.authorButton}
+            style={pressedStyle(styles.authorButton)}
           >
             <Text style={styles.authorName} numberOfLines={1}>{authorName}</Text>
           </Pressable>
@@ -493,6 +491,7 @@ function CommentCard({
             <TextInput
               value={editBody}
               onChangeText={onEditBodyChange}
+              autoFocus
               multiline
               style={styles.editInput}
               {...keepEditFormAboveKeyboard}
@@ -500,10 +499,10 @@ function CommentCard({
               accessibilityLabel="Editar comentário"
             />
             <SpoilerFields draft={editSpoiler} onChange={onEditSpoilerChange} keepAboveKeyboard={keepEditFormAboveKeyboard} testID={`timeline-edit-${comment.id}`} />
-            <View style={styles.editActions}>
-              <Button label="Cancelar" variant="secondary" onPress={onCancelEdit} style={styles.editButton} />
-              <Button label="Salvar" onPress={onSaveEdit} loading={savingEdit} disabled={!editBody.trim()} style={styles.editButton} />
-            </View>
+            <ButtonPair
+              negative={{ label: 'Cancelar', onPress: onCancelEdit }}
+              positive={{ label: 'Salvar', onPress: onSaveEdit, loading: savingEdit, disabled: !editBody.trim() }}
+            />
           </View>
         ) : (
           <CommentBody comment={comment} visibility={visibility} onReveal={onReveal} />
@@ -517,30 +516,30 @@ function CommentCard({
               onLongPress={onOpenReactionsList}
               accessibilityRole="button"
               accessibilityLabel={`Reação ${reaction.emoji}, ${reaction.users.length} pessoa(s)`}
-              style={[styles.reactionPill, reaction.reactedByMe && styles.reactionPillActive]}
+              style={pressedStyle(styles.reactionPill, reaction.reactedByMe && styles.reactionPillActive)}
             >
               <Text style={styles.reactionEmoji}>{reaction.emoji}</Text>
               <Text style={[styles.reactionCount, reaction.reactedByMe && styles.reactionCountActive]}>{reaction.users.length}</Text>
             </Pressable>
           ))}
           {!isHistorical ? (
-            <Pressable onPress={onOpenReactionPicker} accessibilityRole="button" accessibilityLabel="Adicionar reação" style={styles.iconButton}>
+            <Pressable onPress={onOpenReactionPicker} accessibilityRole="button" accessibilityLabel="Adicionar reação" style={pressedStyle(styles.iconButton)}>
               <Ionicons name="happy-outline" size={16} color={colors.zinc400} />
             </Pressable>
           ) : null}
           {!nested && !isHistorical && onReply ? (
-            <Pressable onPress={onReply} accessibilityRole="button" accessibilityLabel="Responder" style={styles.replyButton}>
-              <Ionicons name="return-down-forward-outline" size={13} color={colors.zinc500} />
+            <Pressable onPress={onReply} accessibilityRole="button" accessibilityLabel="Responder" style={pressedStyle(styles.replyButton)}>
+              <Ionicons name="return-down-forward-outline" size={13} color={colors.zinc400} />
               <Text style={styles.replyButtonLabel}>Responder</Text>
             </Pressable>
           ) : null}
           {!isHistorical && isMine ? (
-            <Pressable onPress={onEdit} accessibilityRole="button" accessibilityLabel="Editar comentário" style={styles.iconButton}>
+            <Pressable onPress={onEdit} accessibilityRole="button" accessibilityLabel="Editar comentário" style={pressedStyle(styles.iconButton)}>
               <Ionicons name="pencil-outline" size={15} color={colors.zinc400} />
             </Pressable>
           ) : null}
           {!isHistorical && isMine ? (
-            <Pressable onPress={onDelete} accessibilityRole="button" accessibilityLabel="Apagar comentário" style={styles.iconButtonDanger}>
+            <Pressable onPress={onDelete} accessibilityRole="button" accessibilityLabel="Apagar comentário" style={pressedStyle(styles.iconButtonDanger)}>
               <Ionicons name="trash-outline" size={15} color={colors.red400} />
             </Pressable>
           ) : null}
@@ -570,20 +569,22 @@ const useStyles = themedStyles((colors, { decor }) => ({
   replies: { marginLeft: spacing.xl, gap: spacing.sm },
   repliesNomai: { marginLeft: spacing.md },
   nomaiPath: { position: 'relative', paddingLeft: NOMAI_GUTTER },
-  cardHighlighted: { borderWidth: 1, margin: -1, borderColor: 'rgba(199,173,250,0.55)', backgroundColor: 'rgba(199,173,250,0.07)' },
+  cardHighlighted: { borderWidth: 1, borderColor: 'rgba(199,173,250,0.55)', backgroundColor: 'rgba(199,173,250,0.07)' },
   card: {
     flexDirection: 'row',
     gap: spacing.sm,
     borderRadius: radii.xl,
-    backgroundColor: colors.surfaceSofter,
+    borderWidth: 1,
+    borderColor: colors.hairline,
+    backgroundColor: colors.bubble,
     padding: spacing.md,
   },
-  cardNested: { backgroundColor: colors.surfaceSoft, padding: spacing.sm, ...(decor && { backgroundColor: decor.panelDeep, boxShadow: 'none' }) },
+  cardNested: { padding: spacing.sm, ...(decor && { backgroundColor: decor.panelDeep, boxShadow: 'none' }) },
   cardBody: { flex: 1, gap: spacing.xs },
   cardHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' },
   authorButton: { flexShrink: 1 },
   authorName: { ...typography.small, color: colors.foreground, fontWeight: '800' },
-  timestamp: { fontSize: 10, fontWeight: '700', color: colors.zinc500 },
+  timestamp: { fontSize: 11, fontWeight: '700', color: colors.zinc400 },
   body: { ...typography.body, color: colors.zinc300, lineHeight: 19 },
   editForm: { gap: spacing.sm },
   editInput: {
@@ -596,8 +597,6 @@ const useStyles = themedStyles((colors, { decor }) => ({
     ...typography.body,
     color: colors.foreground,
   },
-  editActions: { flexDirection: 'row', gap: spacing.sm },
-  editButton: { flex: 1, height: 38 },
   actionsRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, flexWrap: 'wrap' },
   reactionPill: {
     flexDirection: 'row',
@@ -617,9 +616,9 @@ const useStyles = themedStyles((colors, { decor }) => ({
   iconButton: { width: 26, height: 26, alignItems: 'center', justifyContent: 'center', borderRadius: radii.full },
   iconButtonDanger: { width: 26, height: 26, alignItems: 'center', justifyContent: 'center', borderRadius: radii.full, marginLeft: 'auto' },
   replyButton: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 26, paddingHorizontal: spacing.xs },
-  replyButtonLabel: { fontSize: 10, fontWeight: '800', color: colors.zinc500 },
+  replyButtonLabel: { fontSize: 11, fontWeight: '800', color: colors.zinc400 },
   replyForm: { gap: spacing.sm },
-  replyComposer: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  replyComposer: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.sm },
   spoilerFields: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' },
   spoilerHint: {
     flex: 1,
@@ -653,7 +652,10 @@ const useStyles = themedStyles((colors, { decor }) => ({
   spoilerTag: { marginTop: 4, fontSize: 10, fontWeight: '800', color: colors.amber300 },
   replyInput: {
     flex: 1,
-    height: 40,
+    minHeight: 40,
+    maxHeight: 132,
+    paddingVertical: spacing.sm,
+    textAlignVertical: 'center',
     borderRadius: radii.lg,
     borderWidth: 1,
     borderColor: colors.hairline,
@@ -666,6 +668,4 @@ const useStyles = themedStyles((colors, { decor }) => ({
   replySendDisabled: { backgroundColor: colors.zinc800 },
   deleteBody: { padding: spacing.lg, gap: spacing.md },
   deleteText: { ...typography.body, color: colors.zinc400 },
-  deleteActions: { flexDirection: 'row', gap: spacing.sm },
-  deleteButton: { flex: 1 },
 }));

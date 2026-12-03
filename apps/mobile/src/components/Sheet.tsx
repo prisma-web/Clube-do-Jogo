@@ -1,64 +1,232 @@
-import { useEffect, useRef, type ReactNode } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
-import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { useCallback, useEffect, useRef, type ReactNode, type RefObject } from 'react';
+import {
+  Alert,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  type ScrollViewProps,
+  type StyleProp,
+  type TextStyle,
+  type ViewStyle,
+} from 'react-native';
+import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
+import Animated, { useAnimatedReaction, useAnimatedStyle, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useUiSignal } from '@/features/themes/scene-context';
+import { revealOffset } from '@/hooks/keyboard-core';
+import { KeyboardState, useModalKeyboardHeight } from '@/hooks/use-keyboard-height';
+import { RELEASE_SPRING } from '@/lib/motion';
+import { sheetDragOffset, shouldDismissSheet } from '@/hooks/sheet-drag';
 import { decorPanel, radii, spacing, themedStyles, typography, useNativeTheme } from '@/theme';
 
-export function Sheet({ visible, title, onClose, onBack, children, avoidKeyboard = false }: {
+const CLOSE_MS = 400;
+
+export type SheetAppearance = {
+  backdrop?: StyleProp<ViewStyle>;
+  sheet?: StyleProp<ViewStyle>;
+  handle?: StyleProp<ViewStyle>;
+  header?: StyleProp<ViewStyle>;
+  title?: StyleProp<TextStyle>;
+  description?: StyleProp<TextStyle>;
+  close?: StyleProp<ViewStyle>;
+  footer?: StyleProp<ViewStyle>;
+  iconColor?: string;
+};
+
+export function confirmDiscard(onDiscard: () => void) {
+  Alert.alert('Descartar alterações?', 'O que você mudou não será salvo.', [
+    { text: 'Continuar editando', style: 'cancel' },
+    { text: 'Descartar', style: 'destructive', onPress: onDiscard },
+  ]);
+}
+
+export function Sheet({
+  visible,
+  title,
+  description,
+  onClose,
+  onBack,
+  children,
+  footer,
+  dirty = false,
+  fullHeight = false,
+  appearance,
+}: {
   visible: boolean;
   title: string;
+  description?: string;
   onClose: () => void;
   onBack?: () => void;
   children: ReactNode;
-  avoidKeyboard?: boolean;
+  footer?: ReactNode;
+  dirty?: boolean;
+  fullHeight?: boolean;
+  appearance?: SheetAppearance;
 }) {
   const theme = useNativeTheme();
   const styles = useStyles();
   const insets = useSafeAreaInsets();
   const playSignal = useUiSignal();
+  const keyboard = useModalKeyboardHeight();
+  const drag = useSharedValue(0);
+  const sheetHeight = useSharedValue(0);
   const wasVisible = useRef(visible);
+  const iconColor = appearance?.iconColor ?? theme.colors.zinc400;
+  const bottomInset = insets.bottom;
+
   useEffect(() => {
     if (wasVisible.current === visible) return;
     wasVisible.current = visible;
     playSignal(visible ? 'open' : 'close');
-  }, [playSignal, visible]);
+    if (visible) drag.set(0);
+  }, [drag, playSignal, visible]);
+
+  const requestClose = useCallback(() => {
+    if (!dirty) {
+      onClose();
+      drag.set(withDelay(CLOSE_MS, withTiming(0, { duration: 120 })));
+      return;
+    }
+    drag.set(theme.reduceMotion ? withTiming(0, { duration: 120 }) : withSpring(0, RELEASE_SPRING));
+    confirmDiscard(onClose);
+  }, [dirty, drag, onClose, theme.reduceMotion]);
+
+  const reduceMotion = theme.reduceMotion;
+  const pan = Gesture.Pan()
+    .activeOffsetY([-8, 8])
+    .failOffsetX([-24, 24])
+    .onUpdate(event => {
+      drag.set(sheetDragOffset(event.translationY));
+    })
+    .onEnd(event => {
+      if (shouldDismissSheet(event.translationY, event.velocityY, sheetHeight.get())) {
+        scheduleOnRN(requestClose);
+        return;
+      }
+      drag.set(reduceMotion ? withTiming(0, { duration: 120 }) : withSpring(0, RELEASE_SPRING));
+    });
+
+  const keyboardStyle = useAnimatedStyle(() => ({ paddingBottom: Math.max(0, keyboard.height.get() - bottomInset) }));
+  const dragStyle = useAnimatedStyle(() => ({ transform: [{ translateY: drag.get() }] }));
+
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onBack ?? onClose}>
-      <GestureHandlerRootView style={styles.keyboardAvoider}>
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-          enabled={avoidKeyboard}
-          style={styles.keyboardAvoider}
-        >
-          <View style={[styles.backdrop, theme.isLight && styles.backdropLight]}>
-            <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessible={false} />
-            <View style={[styles.sheet, { paddingBottom: Math.max(spacing.xxl, insets.bottom + spacing.sm) }]}>
-              <View style={styles.header}>
-                {onBack ? (
-                  <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel="Voltar" hitSlop={12}>
-                    <Ionicons name="chevron-back" size={22} color={theme.colors.zinc400} />
+    <Modal visible={visible} animationType="slide" transparent statusBarTranslucent navigationBarTranslucent onRequestClose={onBack ?? requestClose}>
+      <GestureHandlerRootView style={styles.flex}>
+        <Animated.View style={[styles.backdrop, theme.isLight && styles.backdropLight, appearance?.backdrop, keyboardStyle]}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={requestClose} accessible={false} />
+          <Animated.View
+            onLayout={event => sheetHeight.set(event.nativeEvent.layout.height)}
+            style={[
+              styles.sheet,
+              fullHeight && styles.sheetFull,
+              { paddingBottom: footer ? 0 : Math.max(spacing.xxl, insets.bottom + spacing.sm) },
+              appearance?.sheet,
+              dragStyle,
+            ]}
+          >
+            <GestureDetector gesture={pan}>
+              <View collapsable={false}>
+                <View style={styles.handleArea} accessible={false}>
+                  <View style={[styles.handle, appearance?.handle]} />
+                </View>
+                <View style={[styles.header, appearance?.header]}>
+                  {onBack ? (
+                    <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel="Voltar" hitSlop={12} style={styles.iconButton}>
+                      <Ionicons name="chevron-back" size={22} color={iconColor} />
+                    </Pressable>
+                  ) : null}
+                  <View style={styles.titleBlock}>
+                    <Text style={[styles.title, appearance?.title]} accessibilityRole="header">{title}</Text>
+                    {description ? <Text style={[styles.description, appearance?.description]}>{description}</Text> : null}
+                  </View>
+                  <Pressable onPress={requestClose} accessibilityRole="button" accessibilityLabel="Fechar" hitSlop={12} style={[styles.iconButton, appearance?.close]}>
+                    <Ionicons name="close" size={22} color={iconColor} />
                   </Pressable>
-                ) : null}
-                <Text style={styles.title} accessibilityRole="header">{title}</Text>
-                <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Fechar" hitSlop={12}>
-                  <Ionicons name="close" size={22} color={theme.colors.zinc400} />
-                </Pressable>
+                </View>
               </View>
-              {children}
-            </View>
-          </View>
-        </KeyboardAvoidingView>
+            </GestureDetector>
+            <View style={fullHeight ? styles.flex : styles.body}>{children}</View>
+            {footer ? (
+              <View style={[styles.footer, { paddingBottom: Math.max(spacing.md, insets.bottom + spacing.xs) }, appearance?.footer]}>{footer}</View>
+            ) : null}
+          </Animated.View>
+        </Animated.View>
       </GestureHandlerRootView>
     </Modal>
   );
 }
 
+export function SheetScrollView({ children, style, ...props }: Omit<ScrollViewProps, 'children'> & { children: ReactNode }) {
+  const keyboard = useModalKeyboardHeight();
+  const scrollRef = useRef<ScrollView>(null);
+  const contentRef = useRef<View>(null) as RefObject<View>;
+  const offset = useSharedValue(0);
+
+  const reveal = useCallback(() => {
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      const scroll = scrollRef.current as unknown as View | null;
+      const content = contentRef.current;
+      const target = TextInput.State.currentlyFocusedInput() as Pick<View, 'measureLayout'> | null;
+      if (!scroll || !content || !target) return;
+      scroll.measureInWindow((_left, _top, _scrollWidth, viewport) => {
+        target.measureLayout(content, (_x, y, _width, height) => {
+          const next = revealOffset({ offset: offset.get(), viewport, overlap: 0, top: y, bottom: y + height });
+          if (next !== null) scrollRef.current?.scrollTo({ y: next, animated: true });
+        }, () => undefined);
+      });
+    }));
+  }, [offset]);
+
+  useAnimatedReaction(
+    () => keyboard.state.get(),
+    (state, previous) => {
+      if (state !== previous && state === KeyboardState.OPEN) scheduleOnRN(reveal);
+    },
+  );
+
+  const revealWhileTyping = () => {
+    if (keyboard.state.get() === KeyboardState.OPEN) reveal();
+  };
+
+  return (
+    <ScrollView
+      keyboardShouldPersistTaps="handled"
+      scrollEventThrottle={16}
+      {...props}
+      ref={scrollRef}
+      innerViewRef={contentRef}
+      style={[sheetScrollStyles.shrink, style]}
+      onScroll={event => {
+        offset.set(event.nativeEvent.contentOffset.y);
+        props.onScroll?.(event);
+      }}
+      onLayout={event => {
+        revealWhileTyping();
+        props.onLayout?.(event);
+      }}
+      onContentSizeChange={(width, height) => {
+        revealWhileTyping();
+        props.onContentSizeChange?.(width, height);
+      }}
+    >
+      {children}
+    </ScrollView>
+  );
+}
+
+const sheetScrollStyles = StyleSheet.create({ shrink: { flexShrink: 1 } });
+
 const useStyles = themedStyles((colors, { decor }) => ({
+  flex: { flex: 1 },
+  body: { flexShrink: 1 },
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end' },
   backdropLight: { backgroundColor: 'rgba(24,24,27,0.35)' },
-  keyboardAvoider: { flex: 1 },
   sheet: {
     backgroundColor: colors.surface,
     borderTopLeftRadius: radii.xxl,
@@ -67,16 +235,25 @@ const useStyles = themedStyles((colors, { decor }) => ({
     borderColor: colors.hairline,
     maxHeight: '85%',
     overflow: 'hidden',
-    ...(decor && { ...decorPanel(decor, 'dialog'), borderLeftWidth: decor.dialogAccentWidth, borderLeftColor: decor.ink }),
+    ...decorPanel(decor, 'dialog'),
   },
+  sheetFull: { height: '90%', maxHeight: '90%' },
+  handleArea: { alignItems: 'center', paddingTop: spacing.sm, paddingBottom: spacing.xs, ...(decor && { backgroundColor: decor.panelDeep }) },
+  handle: { width: 40, height: 4, borderRadius: 2, backgroundColor: colors.zinc600 },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    padding: spacing.lg,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.xs,
+    paddingBottom: spacing.md,
     borderBottomWidth: 1,
     borderBottomColor: colors.hairline,
     ...(decor && { backgroundColor: decor.panelDeep }),
   },
-  title: { ...typography.h3, color: colors.foreground, flex: 1 },
+  titleBlock: { flex: 1, minWidth: 0 },
+  title: { ...typography.h3, color: colors.foreground },
+  description: { ...typography.small, color: colors.zinc500, marginTop: 2 },
+  iconButton: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
+  footer: { borderTopWidth: 1, borderTopColor: colors.hairline, paddingHorizontal: spacing.lg, paddingTop: spacing.md },
 }));

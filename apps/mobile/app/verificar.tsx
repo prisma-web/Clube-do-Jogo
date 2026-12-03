@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { listChallengeFactors, mfaError, verifyTotpChallenge, type TotpFactorSummary } from '@clube-do-jogo/data';
 import { Screen } from '@/components/Screen';
@@ -105,7 +105,7 @@ export default function VerifyScreen() {
   const disabled = busy || verified || signingOut || waitSeconds > 0 || !factorId;
 
   return (
-    <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <View style={styles.flex}>
       <Screen edges={['top', 'bottom']} contentContainerStyle={styles.content}>
         <View style={styles.brand}>
           <View style={styles.logo}>
@@ -185,7 +185,7 @@ export default function VerifyScreen() {
           icon={<Ionicons name="log-out-outline" size={16} color={colors.violet300} />}
         />
       </Screen>
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 

@@ -1045,6 +1045,7 @@ export type Database = {
       club_pictures: {
         Row: {
           club_id: string
+          crop: Json | null
           image_data_url: string | null
           image_url: string | null
           updated_at: string
@@ -1052,6 +1053,7 @@ export type Database = {
         }
         Insert: {
           club_id: string
+          crop?: Json | null
           image_data_url?: string | null
           image_url?: string | null
           updated_at?: string
@@ -1059,6 +1061,7 @@ export type Database = {
         }
         Update: {
           club_id?: string
+          crop?: Json | null
           image_data_url?: string | null
           image_url?: string | null
           updated_at?: string
@@ -1522,6 +1525,7 @@ export type Database = {
         Row: {
           created_at: string
           game_id: string
+          hidden: boolean
           id: string
           position: number | null
           user_id: string
@@ -1529,6 +1533,7 @@ export type Database = {
         Insert: {
           created_at?: string
           game_id: string
+          hidden?: boolean
           id?: string
           position?: number | null
           user_id: string
@@ -1536,6 +1541,7 @@ export type Database = {
         Update: {
           created_at?: string
           game_id?: string
+          hidden?: boolean
           id?: string
           position?: number | null
           user_id?: string
@@ -3278,6 +3284,10 @@ export type Database = {
       api_gate: { Args: { bucket_name?: string }; Returns: string }
       approve_club_meeting: { Args: { target_meeting: string }; Returns: Json }
       archive_club: { Args: { target_club: string }; Returns: undefined }
+      arrange_favorite_games: {
+        Args: { hidden_ids?: string[]; shown_ids: string[] }
+        Returns: undefined
+      }
       assert_invite_usable: {
         Args: {
           invitation: Database["public"]["Tables"]["club_invites"]["Row"]
@@ -3678,6 +3688,7 @@ export type Database = {
         Returns: {
           created_at: string
           game_id: string
+          hidden: boolean
           id: string
           position: number | null
           user_id: string
@@ -3858,6 +3869,10 @@ export type Database = {
       }
       set_club_picture: {
         Args: { picture: string; target_club: string }
+        Returns: string
+      }
+      set_club_picture_crop: {
+        Args: { picture_crop: Json; target_club: string }
         Returns: string
       }
       set_club_picture_url: {

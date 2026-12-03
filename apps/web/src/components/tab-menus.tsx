@@ -1,15 +1,13 @@
 "use client";
 
-import { useEffect, useRef } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Bell,
   BookOpen,
   CalendarClock,
   CalendarDays,
-  Flame,
   Heart,
-  History,
+  LibraryBig,
   ListOrdered,
   MessageCircle,
   NotebookPen,
@@ -18,12 +16,13 @@ import {
   Settings,
   Shapes,
   SlidersHorizontal,
-  Sparkles,
+  Disc3,
   Star,
   Trophy,
   UserRound,
   UsersRound,
 } from "lucide-react";
+import { discoverSourceLabels, exploreSource } from "@clube-do-jogo/domain";
 import type { DiscoverSource } from "@/lib/types";
 import { usePersistentState } from "@/hooks/use-persistent-state";
 import { ClubMark } from "./club/club-mark";
@@ -32,8 +31,9 @@ import type { Club } from "./club-provider";
 import { openGameSheet } from "./game/game-wheel";
 import type { QuickItem, QuickMenu } from "./ui/hold-press";
 import { useQuickMenu } from "./ui/quick-menu";
-import { clubHomeHref, type Section } from "@/lib/sections";
+import { clubHomeHref, clubTabHref, type Section } from "@/lib/sections";
 import { prefersReducedMotion } from "@/lib/motion";
+import { returnToPage, scrollToPageTop } from "@/lib/scroll-restoration";
 import { clientLocalDevelopment } from "@/lib/local-preview";
 
 const MAX_CLUBS = 12;
@@ -58,8 +58,10 @@ export function useTabMenuSpecs({
 }): MenuSpecs {
   const router = useRouter();
   const pathname = usePathname();
-  const [order] = usePersistentState<DiscoverSource>("discover:source:v2", "popular");
+  const [savedOrder] = usePersistentState<DiscoverSource>("discover:source:v2", "recent");
+  const order = exploreSource(savedOrder);
   const go = (to: string) => {
+    if (to.split("?")[0] === window.location.pathname && !to.includes("modal=")) scrollToPageTop();
     if (`${window.location.pathname}${window.location.search}` !== to) router.push(to, { scroll: false });
   };
 
@@ -67,13 +69,15 @@ export function useTabMenuSpecs({
     clube: () => {
       if (!clubs.length) return null;
       if (clubs.length === 1) {
-        const base = clubHomeHref(clubs[0].slug);
+        const { slug } = clubs[0];
+        const base = clubHomeHref(slug);
         const pages: QuickItem[] = [
           { key: base, label: clubs[0].name, short: "Clube", icon: <ClubMark club={clubs[0]} className="size-6 text-[0.5625rem]" /> },
-          { key: `${base}/ranking`, label: "Votação", icon: icon(Trophy) },
+          { key: clubTabHref(slug, "votacao"), label: "Votação", icon: icon(Trophy) },
+          { key: clubTabHref(slug, "membros"), label: "Membros", icon: icon(UsersRound) },
+          { key: clubTabHref(slug, "estante"), label: "Estante", icon: icon(LibraryBig) },
           { key: `${base}/encontros`, label: "Encontros", icon: icon(CalendarDays) },
           { key: `${base}/conversa`, label: "Conversa", icon: icon(MessageCircle) },
-          { key: `${base}/ciclos`, label: "Ciclos", icon: icon(History) },
         ];
         return { title: clubs[0].name, items: pages, onPick: go };
       }
@@ -91,10 +95,9 @@ export function useTabMenuSpecs({
     explorar: () => ({
       title: "Explorar",
       items: [
-        { key: "popular", label: "Populares", icon: icon(Flame) },
-        ...(localCatalogPreview ? [] : [{ key: "rated", label: "Melhores notas", icon: icon(Star) }]),
-        { key: "recent", label: "Lançamentos", icon: icon(Sparkles) },
-        { key: "anticipated", label: "Anos futuros", icon: icon(CalendarClock) },
+        { key: "recent", label: discoverSourceLabels.recent, icon: icon(Disc3) },
+        ...(localCatalogPreview ? [] : [{ key: "rated", label: discoverSourceLabels.rated, icon: icon(Star) }]),
+        { key: "anticipated", label: discoverSourceLabels.anticipated, icon: icon(CalendarClock) },
         { key: "buscar", label: "Buscar", icon: icon(Search) },
         { key: "filtros", label: "Filtros", icon: icon(SlidersHorizontal) },
       ].map((item) => ({ ...item, active: item.key === order })),
@@ -152,25 +155,16 @@ export function useTabMenus(specs: MenuSpecs, key: "ArrowUp" | "menu") {
 export function useTabRetap() {
   const router = useRouter();
   const pathname = usePathname();
-  const toTop = useRef<string | null>(null);
 
-  useEffect(() => {
-    if (toTop.current !== pathname) return;
-    toTop.current = null;
-    window.scrollTo({ top: 0, behavior: "instant" });
-  }, [pathname]);
-
-  return (event: React.MouseEvent<HTMLAnchorElement>, href: string, inTab: boolean) => {
+  return (event: React.MouseEvent<HTMLAnchorElement>, href: string) => {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     const root = href.split(/[?#]/)[0];
     if (pathname === root) {
       event.preventDefault();
-      window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? "instant" : "smooth" });
+      scrollToPageTop(prefersReducedMotion() ? "instant" : "smooth");
       return;
     }
-    if (!inTab) return;
     event.preventDefault();
-    toTop.current = root;
-    router.push(href, { scroll: false });
+    router.push(returnToPage(root), { scroll: false });
   };
 }

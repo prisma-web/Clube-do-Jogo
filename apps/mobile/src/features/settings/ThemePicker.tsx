@@ -32,14 +32,10 @@ export function ThemePicker({ value, unlockedThemeIds, saving, onSelect }: {
             accessibilityState={{ selected, checked: selected, disabled: !unlocked || saving }}
             accessibilityLabel={theme.name}
             accessibilityHint={unlocked ? undefined : 'Disponível ao receber a recompensa correspondente'}
-            style={[styles.option, selected && styles.optionSelected, !unlocked && styles.optionLocked]}
+            style={[styles.option, selected && styles.optionSelected]}
             testID={`settings-theme-${theme.id}`}
           >
-            <View style={styles.swatches} accessible={false}>
-              {theme.colors.map(color => (
-                <View key={color} style={[styles.swatch, { backgroundColor: color }]} />
-              ))}
-            </View>
+            <ThemeSwatches colors={theme.colors} locked={!unlocked} />
             <View style={styles.optionFooter}>
               <Text style={[styles.optionName, selected && styles.optionNameSelected]} numberOfLines={1}>
                 {theme.name}
@@ -55,7 +51,18 @@ export function ThemePicker({ value, unlockedThemeIds, saving, onSelect }: {
   );
 }
 
-const useStyles = themedStyles((colors, { decor }) => ({
+export function ThemeSwatches({ colors, locked = false }: { colors: readonly string[]; locked?: boolean }) {
+  const styles = useStyles();
+  return (
+    <View style={[styles.swatches, locked && styles.swatchesLocked]} accessible={false}>
+      {colors.map(color => (
+        <View key={color} style={[styles.swatch, { backgroundColor: color }]} />
+      ))}
+    </View>
+  );
+}
+
+const useStyles = themedStyles(colors => ({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   option: {
     flexGrow: 1,
@@ -68,12 +75,8 @@ const useStyles = themedStyles((colors, { decor }) => ({
     padding: spacing.md,
     gap: spacing.sm,
   },
-  optionSelected: {
-    borderColor: colors.violet400,
-    backgroundColor: colors.surface,
-    ...(decor && { boxShadow: `inset ${decor.accentWidth}px 0 0 ${decor.ink}` }),
-  },
-  optionLocked: { opacity: 0.55 },
+  optionSelected: { borderColor: colors.violet400, backgroundColor: colors.selected },
+  swatchesLocked: { opacity: 0.55 },
   swatches: { flexDirection: 'row', gap: 5 },
   swatch: { width: 18, height: 18, borderRadius: 9, borderWidth: 1, borderColor: colors.hairlineSoft },
   optionFooter: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },

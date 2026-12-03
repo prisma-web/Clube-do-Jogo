@@ -1,18 +1,26 @@
+import { prefersReducedMotion } from "./motion";
+
 const KEY_FIELD = "__clubeScrollKey";
 const STORAGE_KEY = "clube-do-jogo:scroll-positions";
 const MAX_ENTRIES = 150;
 const GIVE_UP_MS = 3_000;
+const SECTION_GIVE_UP_MS = 8_000;
 const SETTLE_MS = 600;
+const VIEW_PARAMS = ["aba", "list", "q"];
 
-type Pending = { key: string; y: number; until: number; reachedAt: number | null; frame: number };
+type Goal = { y: number; keepRoom: boolean } | { section: string };
+type Pending = { goal: Goal; path: string; until: number; reachedAt: number | null; frame: number };
+type Visit = { search: string; y: number };
 
 let installed = false;
 let landingKey: string | null = null;
 let positions: Map<string, number> | null = null;
 let pending: Pending | null = null;
 let renderedPath: string | null = null;
+let arrival: { path: string; y: number } | null = null;
 let lastY = 0;
 let persistTimer: number | undefined;
+const visits = new Map<string, Visit>();
 
 function store() {
   if (positions) return positions;
@@ -74,70 +82,117 @@ function maxScroll() {
   return Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
 }
 
+function contentReaches(y: number) {
+  const main = document.querySelector("main") ?? document.body.firstElementChild;
+  return !main || main.getBoundingClientRect().bottom + window.scrollY >= y + window.innerHeight - 1;
+}
+
+function hashSection() {
+  const { hash } = window.location;
+  if (hash.length < 2) return null;
+  try {
+    return decodeURIComponent(hash.slice(1));
+  } catch {
+    return null;
+  }
+}
+
+function sectionTop(id: string) {
+  const element = document.getElementById(id);
+  if (!element) return null;
+  const padding = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
+  const margin = parseFloat(getComputedStyle(element).scrollMarginTop) || 0;
+  const top = element.getBoundingClientRect().top + window.scrollY - padding - margin;
+  return Math.max(0, Math.min(top, maxScroll()));
+}
+
+function isShown({ path }: Pending) {
+  return path === renderedPath;
+}
+
+function dropPending() {
+  if (pending) window.cancelAnimationFrame(pending.frame);
+  pending = null;
+  document.body.style.minHeight = "";
+}
+
 function stopRestoring() {
   if (!pending) return;
-  window.cancelAnimationFrame(pending.frame);
-  const { key } = pending;
-  pending = null;
+  const shown = isShown(pending);
+  dropPending();
+  if (!shown) return;
   lastY = window.scrollY;
-  save(key, lastY);
+  save(currentKey(true), lastY);
+}
+
+function onInteraction() {
+  if (pending && isShown(pending)) stopRestoring();
+}
+
+function waitLimit(goal: Goal) {
+  return performance.now() + ("y" in goal ? GIVE_UP_MS : SECTION_GIVE_UP_MS);
+}
+
+function approach({ goal }: Pending) {
+  const target = "y" in goal ? goal.y : sectionTop(goal.section);
+  if (target === null) return false;
+  let complete = true;
+  if ("y" in goal) {
+    complete = contentReaches(target);
+    if (goal.keepRoom) document.body.style.minHeight = complete ? "" : `${Math.ceil(target + window.innerHeight)}px`;
+    if (maxScroll() < target - 1) return false;
+  }
+  if (Math.abs(window.scrollY - target) > 1) {
+    window.scrollTo({ top: target, behavior: "instant" });
+    return false;
+  }
+  return complete;
 }
 
 function tick() {
   if (!pending) return;
   const now = performance.now();
-  const target = pending.y;
-  if (renderedPath === window.location.pathname) {
-    const max = maxScroll();
-    if (now >= pending.until) {
-      if (Math.abs(window.scrollY - Math.min(target, max)) > 1) window.scrollTo(0, Math.min(target, max));
-      stopRestoring();
-      return;
-    }
-    if (max >= target - 1) {
-      if (Math.abs(window.scrollY - target) > 1) {
-        window.scrollTo(0, target);
-        pending.reachedAt = null;
-      } else if (pending.reachedAt === null) {
-        pending.reachedAt = now;
-      } else if (now - pending.reachedAt >= SETTLE_MS) {
-        stopRestoring();
-        return;
-      }
-    }
-  } else if (now >= pending.until) {
-    stopRestoring();
-    return;
-  }
+  if (!isShown(pending)) pending.until = waitLimit(pending.goal);
+  else if (now >= pending.until) {
+    if ("y" in pending.goal) window.scrollTo({ top: pending.goal.y, behavior: "instant" });
+    return stopRestoring();
+  } else if (!approach(pending)) pending.reachedAt = null;
+  else if (pending.reachedAt === null) pending.reachedAt = now;
+  else if (now - pending.reachedAt >= SETTLE_MS) return stopRestoring();
   pending.frame = window.requestAnimationFrame(tick);
 }
 
-function restore(key: string, y: number) {
-  if (pending) window.cancelAnimationFrame(pending.frame);
-  pending = { key, y, until: performance.now() + GIVE_UP_MS, reachedAt: null, frame: 0 };
-  pending.frame = window.requestAnimationFrame(tick);
+function restore(goal: Goal) {
+  dropPending();
+  pending = {
+    goal,
+    path: window.location.pathname,
+    until: waitLimit(goal),
+    reachedAt: null,
+    frame: window.requestAnimationFrame(tick),
+  };
+}
+
+function remember() {
+  if (renderedPath === window.location.pathname) visits.set(renderedPath, { search: window.location.search, y: lastY });
 }
 
 function onScroll() {
   if (pending) return;
   lastY = window.scrollY;
+  remember();
   save(currentKey(true), lastY);
 }
 
 function onPopState(event: PopStateEvent) {
-  const state = event.state as Record<string, unknown> | null;
-  const key = state?.[KEY_FIELD];
-  if (typeof key !== "string") {
-    if (pending) window.cancelAnimationFrame(pending.frame);
-    pending = null;
-    restore(currentKey(true), 0);
-    return;
-  }
-  restore(key, store().get(key) ?? 0);
-}
-
-function onInteraction() {
-  stopRestoring();
+  const key = (event.state as Record<string, unknown> | null)?.[KEY_FIELD];
+  const saved = typeof key === "string" ? store().get(key) : undefined;
+  const section = saved === undefined ? hashSection() : null;
+  dropPending();
+  arrival = null;
+  if (section) return restore({ section });
+  if (window.location.pathname === renderedPath && (saved === undefined || Math.abs(window.scrollY - saved) <= 1)) return;
+  restore({ y: saved ?? 0, keepRoom: true });
 }
 
 function wrapPushState() {
@@ -145,18 +200,13 @@ function wrapPushState() {
   window.history.pushState = function pushState(this: History, data: unknown, unused: string, url?: string | URL | null) {
     if (pending) stopRestoring();
     else if (!currentKey(false)) save(currentKey(true), lastY);
+    remember();
     persist();
     let next = data;
     if (next && typeof next === "object" && KEY_FIELD in next) {
       next = { ...(next as Record<string, unknown>) };
       delete (next as Record<string, unknown>)[KEY_FIELD];
     }
-    let samePage = false;
-    try {
-      samePage = url != null && new URL(url, window.location.href).pathname === window.location.pathname;
-    } catch {
-    }
-    lastY = samePage ? window.scrollY : 0;
     return original.call(this, next, unused, url);
   };
 }
@@ -174,24 +224,85 @@ export function installScrollRestoration() {
   for (const type of INTERACTIONS) window.addEventListener(type, onInteraction, { capture: true, passive: true });
   const key = currentKey(true);
   landingKey = key;
+  lastY = window.scrollY;
   const saved = store().get(key);
-  if (saved) restore(key, saved);
-  else lastY = window.scrollY;
+  const section = hashSection();
+  if (saved) restore({ y: saved, keepRoom: false });
+  else if (section) restore({ section });
 }
 
-export function setRenderedPath(pathname: string) {
-  renderedPath = pathname;
+export function startPage(path: string) {
+  if (path === renderedPath) return;
+  const landing = renderedPath === null;
+  renderedPath = path;
+  if (landing) return;
+  if (pending?.path === path) {
+    approach(pending);
+    return;
+  }
+  dropPending();
+  const target = arrival?.path === path ? arrival.y : 0;
+  const section = hashSection();
+  arrival = null;
+  lastY = target;
+  if (target) restore({ y: target, keepRoom: true });
+  else {
+    window.scrollTo({ top: 0, behavior: "instant" });
+    if (section) restore({ section });
+  }
+  if (pending) approach(pending);
 }
 
-export function cancelScrollRestoration() {
+export function returnToPage(path: string) {
+  const visit = visits.get(path);
+  arrival = { path, y: visit?.y ?? 0 };
+  const current = new URLSearchParams(visit?.search);
+  const search = new URLSearchParams();
+  for (const name of VIEW_PARAMS) {
+    const value = current.get(name);
+    if (value) search.set(name, value);
+  }
+  return search.size ? `${path}?${search}` : path;
+}
+
+export function scrollToPageTop(behavior: ScrollBehavior = "instant") {
   stopRestoring();
+  if (behavior === "instant") lastY = 0;
+  window.scrollTo({ top: 0, behavior });
+}
+
+export function isRestoringScroll() {
+  return pending !== null;
+}
+
+export function scrollBeforeUpdate() {
+  return lastY;
+}
+
+export function moveWithinPage(y: number) {
+  lastY = y;
+  if (Math.abs(window.scrollY - y) > 1) window.scrollTo({ top: y, behavior: "instant" });
+}
+
+export function distanceToPageEnd() {
+  return document.documentElement.scrollHeight - (window.scrollY + window.innerHeight);
+}
+
+export function scrollToPageEnd(behavior: ScrollBehavior = "instant") {
+  window.scrollTo({ top: document.documentElement.scrollHeight, behavior: prefersReducedMotion() ? "instant" : behavior });
+}
+
+export function revealElement(element: Element | null | undefined, block: ScrollLogicalPosition = "start") {
+  if (!element) return;
+  stopRestoring();
+  element.scrollIntoView({ behavior: prefersReducedMotion() ? "instant" : "smooth", block });
+}
+
+export function holdPageScroll() {
+  const y = window.scrollY;
+  queueMicrotask(() => moveWithinPage(y));
 }
 
 export function isLandingEntry() {
   return landingKey !== null && currentKey(false) === landingKey;
-}
-
-export function savedScrollPosition() {
-  const key = currentKey(false);
-  return key ? (store().get(key) ?? null) : null;
 }

@@ -1,0 +1,26 @@
+:root[data-scene='still'] :is(.theme-effects, .hearth-scene, .spaceflight-scene) :is(*, *::before, *::after),
+body[data-scroll-locked] :is(.theme-effects, .hearth-scene, .spaceflight-scene) :is(*, *::before, *::after) {
+  animation-play-state: paused !important;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-cosmic-background-only='true']:not([data-reduce-motion='true']) :is(.hearth-scene, .spaceflight-scene) :is(*, *::before, *::after) {
+    animation-play-state: running !important;
+  }
+}
+
+@media (pointer: coarse) {
+  :root {
+    --glass-blur: none;
+    --glass-bg: var(--bg-raised);
+    --glass-bg-strong: var(--bg-raised);
+  }
+  .shell-topbar {
+    background: var(--bg);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  :is(.cosmic-background-view, .cosmic-background-return) {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}

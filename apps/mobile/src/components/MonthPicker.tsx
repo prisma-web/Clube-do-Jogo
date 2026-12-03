@@ -1,6 +1,6 @@
 import { FlatList, Pressable, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { decorInk, decorInkText, radii, spacing, themedStyles, typography, useThemeColors, useThemeDecor } from '@/theme';
+import { decorInk, decorInkText, decorSquare, radii, spacing, themedStyles, typography, useThemeColors, useThemeDecor } from '@/theme';
 import { formatMonth, shiftMonth } from '@/lib/format';
 import { Sheet } from './Sheet';
 
@@ -71,12 +71,12 @@ const useStyles = themedStyles((colors, { decor }) => ({
     borderColor: 'transparent',
     backgroundColor: colors.surfaceSofter,
     marginBottom: spacing.sm,
-    ...(decor && { borderRadius: 0, backgroundColor: decor.panelDeep }),
+    ...(decor && { ...decorSquare(decor), backgroundColor: decor.panelDeep }),
   },
-  itemSelected: { backgroundColor: colors.surface, borderColor: colors.violet400, ...decorInk(decor) },
+  itemSelected: { backgroundColor: colors.selected, borderColor: colors.violet400, ...decorInk(decor) },
   label: { ...typography.small, color: colors.zinc300, fontSize: 13 },
   labelSelected: { color: colors.violet300, ...decorInkText(decor) },
   footer: { borderTopWidth: 1, borderTopColor: colors.hairline, paddingTop: spacing.md, paddingHorizontal: spacing.xs },
   footerText: { fontSize: 11, lineHeight: 16, color: colors.zinc500 },
-  activeTag: { ...typography.tiny, color: colors.zinc600, marginTop: 2 },
+  activeTag: { ...typography.tiny, color: colors.zinc500, marginTop: 2 },
 }));

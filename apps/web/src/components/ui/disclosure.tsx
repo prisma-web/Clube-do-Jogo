@@ -36,7 +36,8 @@ export function Disclosure({
     if (openProp === undefined) setInner(!open);
     onOpenChange?.(!open);
   };
-  const transition = prefersReducedMotion() ? { duration: 0 } : motionTokens.disclosure;
+  const reduced = prefersReducedMotion();
+  const transition = reduced ? { duration: 0 } : open ? motionTokens.disclose : motionTokens.discloseOut;
   return (
     <div className={className}>
       <button
@@ -47,7 +48,7 @@ export function Disclosure({
         onClick={toggle}
         className={cn("flex w-full items-center gap-3 text-left", triggerClassName)}
       >
-        <span className="min-w-0 flex-1">{summary}</span>
+        <span className="min-w-0 flex-1 whitespace-normal">{summary}</span>
         {meta !== undefined && <span className="shrink-0 text-subhead text-label-2">{meta}</span>}
         <motion.span
           aria-hidden
@@ -68,7 +69,7 @@ export function Disclosure({
             aria-labelledby={`${id}-trigger`}
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: "auto", opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
+            exit={{ height: 0, opacity: 0, transition: reduced ? { duration: 0 } : motionTokens.discloseOut }}
             transition={transition}
             className="overflow-hidden"
           >

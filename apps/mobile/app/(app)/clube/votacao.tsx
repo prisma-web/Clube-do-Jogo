@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Animated, Pressable, SectionList, Text, TextInput, View } from 'react-native';
+import { Animated, Easing, FlatList, Pressable, Text, TextInput, View } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
@@ -7,13 +7,13 @@ import { Screen } from '@/components/Screen';
 import { AppHeader } from '@/components/AppHeader';
 import { AddGameToVoteSheet } from '@/components/AddGameToVoteSheet';
 import { Chip } from '@/components/Chip';
+import { PlacementMedal } from '@/components/PlacementMedal';
 import { PreferenceButtons } from '@/components/PreferenceButtons';
 import { Sheet } from '@/components/Sheet';
 import { VoteParticipantsSheet } from '@/components/VoteParticipantsSheet';
-import { voteChoiceOptions } from '@/components/vote-choice-options';
 import { VoteReasonSheet, voteReasonLabel } from '@/components/VoteReasonSheet';
 import { EmptyState, ErrorState, LoadingState } from '@/components/StateViews';
-import { formatMonth, formatShortDate, shiftMonth } from '@/lib/format';
+import { formatMonth, shiftMonth } from '@/lib/format';
 import { getRankingFormula } from '@/platform/config';
 import { useClubGameAdminAction } from '@/features/admin';
 import { useApp } from '@/state/app-provider';
@@ -21,27 +21,31 @@ import { NoClubState } from '@/features/clubs';
 import { VotingDeckGate } from '@/features/voting/VotingDeckGate';
 import { useBacklog, useRanking, useVote } from '@/state/queries';
 import { usePersistentState } from '@/hooks/use-persistent-state';
-import { decorAccentPanel, decorInk, decorInkText, themedStyles, useThemeColors, useThemeDecor, radii, spacing, typography } from '@/theme';
+import { decorInk, decorPanel, decorSquare, themedStyles, useThemeColors, useThemeDecor, radii, spacing, typography } from '@/theme';
+import { AvatarStack } from '@/features/club/CycleHero';
 import {
-  buildRankingGroups,
-  computeRankingPlacements,
-  filterRankingBySearch,
-  sortRankingForView,
+  emptyChoiceProfiles,
+  rankingGroups,
+  rankingPointsUnit,
+  voteChoices,
+  type Game,
   type RankingGroup,
-  type RankingView as RankingViewMode,
-} from '@/features/ranking/ranking-view';
-import { emptyChoiceProfiles, type Game, type RankingItem, type VoteChoice, type VoteReason } from '@clube-do-jogo/domain';
+  type RankingItem,
+  type RankingView,
+  type VoteChoice,
+  type VoteReason,
+} from '@clube-do-jogo/domain';
 import { gameCoverUrl } from '@/lib/media';
 import { useGotyBadgeClearance } from '@/features/goty/GotyFloatingBadge';
 
-const rankingViews: Array<{ value: RankingViewMode; label: string; icon: keyof typeof Ionicons.glyphMap }> = [
+const rankingViews: Array<{ value: RankingView; label: string; icon: keyof typeof Ionicons.glyphMap }> = [
   { value: 'ranking', label: 'Ranking atual', icon: 'reorder-four-outline' },
   { value: 'recent', label: 'Adicionados recentemente', icon: 'calendar-outline' },
 ];
 
 const rankingFormula = getRankingFormula();
 
-function AnimatedPoints({ value, style, unitStyle }: { value: number; style: object; unitStyle: object }) {
+function AnimatedPoints({ value, style }: { value: number; style: object }) {
   const [animated] = useState(() => new Animated.Value(value));
   const [display, setDisplay] = useState(value);
 
@@ -53,15 +57,14 @@ function AnimatedPoints({ value, style, unitStyle }: { value: number; style: obj
   }, [animated]);
 
   useEffect(() => {
-    const animation = Animated.spring(animated, { toValue: value, useNativeDriver: false, friction: 8, tension: 40 });
+    const animation = Animated.timing(animated, { toValue: value, useNativeDriver: false, duration: 300, easing: Easing.out(Easing.cubic) });
     animation.start();
     return () => animation.stop();
   }, [animated, value]);
 
   return (
-    <Text style={style} accessibilityLabel={`${value} pontos`}>
-      {rankingFormula === 'legacy' ? display.toFixed(1) : Math.round(display)}
-      <Text style={unitStyle}> pts</Text>
+    <Text style={style} accessibilityLabel={`${value} ${rankingPointsUnit(value)}`}>
+      {rankingFormula === 'legacy' ? display.toFixed(1) : Math.round(display)} {rankingPointsUnit(value)}
     </Text>
   );
 }
@@ -97,28 +100,19 @@ function RankingContent() {
   const [participantsTarget, setParticipantsTarget] = useState<{ item: RankingItem; choice: VoteChoice } | null>(null);
   const [actionsTarget, setActionsTarget] = useState<RankingItem | null>(null);
   const [rankingSearch, setRankingSearch] = useState('');
-  const [rankingView, setRankingView] = usePersistentState<RankingViewMode>('clube-do-jogo:mobile:ranking-view', 'ranking');
+  const [rankingView, setRankingView] = usePersistentState<RankingView>('clube-do-jogo:mobile:ranking-view', 'ranking');
   const [showAll, setShowAll] = useState(false);
 
   const ranking = useMemo(() => rankingQuery.data ?? [], [rankingQuery.data]);
-  const placements = useMemo(() => computeRankingPlacements(ranking), [ranking]);
-  const filteredRanking = useMemo(
-    () => sortRankingForView(filterRankingBySearch(ranking, rankingSearch), rankingView),
-    [ranking, rankingSearch, rankingView],
-  );
-  const rankingGroups = useMemo(
-    () => buildRankingGroups(filteredRanking, rankingView, placements),
-    [filteredRanking, placements, rankingView],
-  );
-  const visibleGroups = showAll ? rankingGroups : rankingGroups.slice(0, 10);
-  const sections = useMemo(() => visibleGroups.map(group => ({ ...group, data: group.items })), [visibleGroups]);
+  const groups = useMemo(() => rankingGroups(ranking, rankingView, rankingSearch), [ranking, rankingSearch, rankingView]);
+  const visibleGroups = showAll ? groups : groups.slice(0, 10);
 
   function changeSearch(value: string) {
     setRankingSearch(value);
     setShowAll(false);
   }
 
-  function changeView(value: RankingViewMode) {
+  function changeView(value: RankingView) {
     setRankingView(value);
     setShowAll(false);
   }
@@ -169,116 +163,92 @@ function RankingContent() {
     backlog.mutate({ gameId: item.game.id, inBacklog: true });
   }
 
+  function renderGame(item: RankingItem, index: number) {
+    return (
+      <View key={item.game.id} style={[styles.game, index > 0 && styles.gameDivider]}>
+        <View style={styles.row}>
+          <Pressable
+            onPress={() => router.push({ pathname: '/(app)/jogos/[id]', params: { id: item.game.id } })}
+            accessibilityRole="button"
+            accessibilityLabel={`Ver detalhes de ${item.game.title}`}
+          >
+            <Image source={{ uri: gameCoverUrl(item.game.image_url) }} style={styles.cover} contentFit="cover" accessibilityLabel={`Capa de ${item.game.title}`} />
+          </Pressable>
+          <View style={styles.info}>
+            <Text
+              style={styles.title}
+              numberOfLines={2}
+              onPress={() => router.push({ pathname: '/(app)/jogos/[id]', params: { id: item.game.id } })}
+            >
+              {item.game.title}
+            </Text>
+            <View style={styles.metaRow}>
+              {rankingView === 'recent' ? <AnimatedPoints value={item.totalPoints} style={styles.gamePoints} /> : null}
+              <Pressable
+                onPress={() => setParticipantsTarget({ item, choice: voteChoices.findLast(choice => item.choiceCounts[choice]) ?? 'would_play' })}
+                accessibilityRole="button"
+                accessibilityLabel={`Ver quem votou em ${item.game.title}`}
+                style={styles.voters}
+              >
+                <AvatarStack people={item.voters} max={rankingView === 'recent' ? 3 : 4} size={28} />
+              </Pressable>
+            </View>
+          </View>
+          {!isHistorical || isAdmin ? (
+            <Pressable
+              onPress={() => setActionsTarget(item)}
+              accessibilityRole="button"
+              accessibilityLabel={`Opções de ${item.game.title}`}
+              style={styles.moreButton}
+            >
+              <Ionicons name="ellipsis-horizontal" size={18} color={colors.zinc400} />
+            </Pressable>
+          ) : null}
+        </View>
+
+        {item.myChoice === 'would_not_play' && item.myReason ? (
+          <Text style={styles.myReason}>Meu motivo: {voteReasonLabel(item.myReason)}</Text>
+        ) : null}
+
+        <PreferenceButtons
+          value={item.myChoice}
+          counts={item.choiceCounts}
+          closed={isHistorical}
+          disabled={!isHistorical && vote.isPending}
+          onChange={choice => (isHistorical ? setParticipantsTarget({ item, choice }) : choose(item, choice))}
+        />
+      </View>
+    );
+  }
+
   const actionError = vote.error ?? backlog.error;
   const showFilters = ranking.length > 0;
-  const searchedEmpty = ranking.length > 0 && filteredRanking.length === 0;
+  const searchedEmpty = ranking.length > 0 && groups.length === 0;
 
   return (
     <Screen scroll={false} edges={[]}>
-      <SectionList
+      <FlatList
         style={styles.flatList}
-        sections={sections}
-        keyExtractor={item => item.game.id}
-        renderSectionHeader={({ section }: { section: RankingGroup & { data: RankingItem[] } }) => (
-          <View style={styles.sectionHeader}>
-            {section.placement ? (
-              <View
-                style={[
-                  styles.medal,
-                  section.placement === 1 && styles.medalGold,
-                  section.placement === 2 && styles.medalSilver,
-                  section.placement === 3 && styles.medalBronze,
-                ]}
-                accessibilityLabel={`${section.placement}º lugar`}
-              >
-                <Text
-                  style={[
-                    styles.medalText,
-                    (section.placement === 1 || section.placement === 2) && styles.medalTextDark,
-                  ]}
-                >
-                  {section.placement}º
-                </Text>
+        data={visibleGroups}
+        keyExtractor={group => `${rankingView}-${group.key}`}
+        renderItem={({ item: group }: { item: RankingGroup }) => (
+          <View>
+            {group.placement !== null && group.points !== null ? (
+              <View style={styles.groupHeader}>
+                <PlacementMedal value={group.placement} />
+                <AnimatedPoints value={group.points} style={styles.groupPoints} />
+                {group.items.length > 1 ? <Text style={styles.groupCount}>{group.items.length} jogos</Text> : null}
               </View>
             ) : (
-              <View style={styles.dateChip}>
-                <Ionicons name="calendar-outline" size={13} color={colors.zinc300} />
-                <Text style={styles.dateChipLabel}>{section.label}</Text>
-              </View>
+              <Text style={styles.dayLabel}>{group.label}</Text>
             )}
-            <View style={styles.sectionLine} />
+            <View style={styles.card}>{group.items.map(renderGame)}</View>
           </View>
         )}
-        renderItem={({ item }: { item: RankingItem }) => {
-          const placement = placements.get(item.game.id) || 0;
-          return (
-            <View style={[styles.card, placement === 1 && styles.cardLeader]}>
-              <Pressable
-                onPress={() => router.push({ pathname: '/(app)/jogos/[id]', params: { id: item.game.id } })}
-                accessibilityRole="button"
-                accessibilityLabel={`Ver detalhes de ${item.game.title}`}
-                style={styles.row}
-              >
-                <Image source={{ uri: gameCoverUrl(item.game.image_url) }} style={styles.cover} contentFit="cover" accessibilityLabel={`Capa de ${item.game.title}`} />
-                <View style={styles.info}>
-                  <Text style={styles.title} numberOfLines={2}>{item.game.title}</Text>
-                  <View style={styles.metaRow}>
-                    {item.game.duration_hours ? (
-                      <>
-                        <Ionicons name="time-outline" size={11} color={colors.zinc500} />
-                        <Text style={styles.metaText}>{item.game.duration_hours} h</Text>
-                      </>
-                    ) : null}
-                    {rankingView === 'recent' ? (
-                      <>
-                        <Ionicons name="add-circle-outline" size={11} color={colors.zinc500} style={item.game.duration_hours ? { marginLeft: spacing.sm } : undefined} />
-                        <Text style={styles.metaText}>{formatShortDate(item.addedAt)}</Text>
-                      </>
-                    ) : null}
-                  </View>
-                  <AnimatedPoints value={item.totalPoints} style={styles.points} unitStyle={styles.pointsUnit} />
-                </View>
-                {!isHistorical || isAdmin ? (
-                  <Pressable
-                    onPress={() => setActionsTarget(item)}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Opções de ${item.game.title}`}
-                    style={styles.moreButton}
-                    hitSlop={8}
-                  >
-                    <Ionicons name="ellipsis-horizontal" size={16} color={colors.zinc400} />
-                  </Pressable>
-                ) : null}
-              </Pressable>
-
-              <View style={styles.countsRow}>
-                {voteChoiceOptions.map(option => (
-                  <Pressable
-                    key={option.value}
-                    onPress={() => setParticipantsTarget({ item, choice: option.value })}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Ver quem votou ${option.accessibilityName} em ${item.game.title}`}
-                    style={styles.countChip}
-                  >
-                    <Ionicons name={option.icon} size={13} color={option.accent(colors)} />
-                    <Text style={styles.countText}>{item.choiceCounts[option.value]}</Text>
-                  </Pressable>
-                ))}
-              </View>
-
-              {item.myChoice === 'would_not_play' && item.myReason ? (
-                <Text style={styles.myReason}>Meu motivo: {voteReasonLabel(item.myReason)}</Text>
-              ) : null}
-
-              <PreferenceButtons value={item.myChoice} disabled={isHistorical || vote.isPending} onChange={choice => choose(item, choice)} />
-            </View>
-          );
-        }}
         contentContainerStyle={[styles.list, { paddingBottom: Math.max(spacing.xxxl, badgeClearance) }]}
         refreshing={rankingQuery.isRefetching}
         onRefresh={() => rankingQuery.refetch()}
         keyboardShouldPersistTaps="handled"
-        stickySectionHeadersEnabled={false}
         ListHeaderComponent={
           <View>
             <AppHeader
@@ -330,16 +300,16 @@ function RankingContent() {
           )
         }
         ListFooterComponent={
-          rankingGroups.length > 10 ? (
+          groups.length > 10 ? (
             <Pressable
               onPress={() => setShowAll(value => !value)}
               accessibilityRole="button"
-              accessibilityLabel={showAll ? `Mostrar 10 ${rankingView === 'recent' ? 'dias' : 'colocações'}` : `Ver todos os ${rankingGroups.length} ${rankingView === 'recent' ? 'dias' : 'colocações'}`}
+              accessibilityLabel={showAll ? `Mostrar 10 ${rankingView === 'recent' ? 'dias' : 'colocações'}` : `Ver todos os ${groups.length} ${rankingView === 'recent' ? 'dias' : 'colocações'}`}
               style={styles.pagination}
             >
               <Ionicons name={showAll ? 'chevron-up' : 'chevron-down'} size={16} color={colors.zinc300} />
               <Text style={styles.paginationLabel}>
-                {showAll ? `Mostrar 10 ${rankingView === 'recent' ? 'dias' : 'colocações'}` : `Ver todos os ${rankingGroups.length} ${rankingView === 'recent' ? 'dias' : 'colocações'}`}
+                {showAll ? `Mostrar 10 ${rankingView === 'recent' ? 'dias' : 'colocações'}` : `Ver todos os ${groups.length} ${rankingView === 'recent' ? 'dias' : 'colocações'}`}
               </Text>
             </Pressable>
           ) : null
@@ -470,77 +440,28 @@ const useStyles = themedStyles((colors, { decor }) => ({
   chipsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginBottom: spacing.md },
   flatList: { flex: 1 },
   list: { gap: spacing.md, paddingBottom: spacing.xxxl },
-  sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginBottom: 10, marginTop: spacing.sm },
-  medal: {
-    width: 40,
-    height: 40,
-    borderRadius: radii.full,
-    borderWidth: 1,
-    borderColor: colors.hairline,
-    backgroundColor: colors.zinc800,
-    alignItems: 'center',
-    justifyContent: 'center',
-    ...(decor && { ...decorInk(decor, 'control'), borderWidth: 2, borderColor: decor.medalEdge }),
-  },
-  medalGold: { backgroundColor: colors.amber400, borderColor: colors.amber300, ...(decor && { backgroundColor: decor.medals[0], borderColor: decor.medalEdge }) },
-  medalSilver: { backgroundColor: colors.zinc300, borderColor: colors.zinc400, ...(decor && { backgroundColor: decor.medals[1], borderColor: decor.medalEdge }) },
-  medalBronze: { backgroundColor: '#b3672b', borderColor: '#8a4e20', ...(decor && { backgroundColor: decor.medals[2], borderColor: decor.medalEdge }) },
-  medalText: { fontSize: 12, fontWeight: '900', color: colors.zinc300, ...decorInkText(decor) },
-  medalTextDark: { color: colors.amber950, ...decorInkText(decor) },
-  dateChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    height: 34,
-    paddingHorizontal: spacing.md,
-    borderRadius: radii.full,
-    borderWidth: 1,
-    borderColor: colors.hairline,
-    backgroundColor: colors.surfaceSoft,
-  },
-  dateChipLabel: { fontSize: 11, fontWeight: '800', color: colors.zinc300 },
-  sectionLine: {
-    flex: 1,
-    height: 1,
-    backgroundColor: colors.hairline,
-    ...(decor && { height: 0, backgroundColor: 'transparent', borderTopWidth: 2, borderStyle: 'dashed', borderColor: decor.ink }),
-  },
+  groupHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginBottom: spacing.sm, marginTop: spacing.sm, paddingHorizontal: spacing.xs },
+  groupPoints: { fontSize: 18, fontWeight: '700', color: colors.foreground },
+  groupCount: { marginLeft: 'auto', fontSize: 13, fontWeight: '500', color: colors.zinc400 },
+  dayLabel: { fontSize: 14, fontWeight: '700', color: colors.zinc300, marginTop: spacing.sm, marginBottom: spacing.sm, paddingHorizontal: spacing.md },
   card: {
     borderRadius: radii.xxl,
     borderWidth: 1,
     borderColor: colors.hairlineSoft,
     backgroundColor: colors.surfaceSofter,
-    padding: spacing.md,
-    gap: spacing.md,
-    ...decorAccentPanel(decor),
+    ...decorPanel(decor),
   },
-  cardLeader: {
-    borderColor: 'rgba(251,191,36,0.3)',
-    backgroundColor: 'rgba(251,191,36,0.05)',
-    ...(decor && { borderColor: decor.ink, backgroundColor: decor.panel, experimental_backgroundImage: `linear-gradient(90deg, rgba(75, 65, 61, 0.08), ${decor.panel} 24%)` }),
-  },
-  row: { flexDirection: 'row', gap: spacing.md, alignItems: 'center' },
-  cover: { width: 56, height: 76, borderRadius: radii.sm, backgroundColor: colors.zinc900, ...(decor && { borderRadius: 0 }) },
-  info: { flex: 1, minWidth: 0, gap: 4 },
-  title: { ...typography.h3, fontSize: 13, color: colors.foreground },
-  metaRow: { flexDirection: 'row', alignItems: 'center', gap: 3 },
-  metaText: { fontSize: 10, fontWeight: '700', color: colors.zinc500 },
-  points: { fontSize: 24, fontWeight: '900', color: colors.emerald400, marginTop: 4 },
-  pointsUnit: { fontSize: 10, fontWeight: '700', color: colors.zinc500 },
-  moreButton: { width: 32, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surfaceDeep },
-  countsRow: { flexDirection: 'row', gap: spacing.sm },
-  countChip: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    height: 34,
-    borderRadius: radii.md,
-    backgroundColor: colors.surfaceDeep,
-  },
-  countText: { fontSize: 11, fontWeight: '800', color: colors.zinc300 },
-  myReason: { fontSize: 11, color: colors.red300, fontWeight: '600' },
+  game: { padding: spacing.md, gap: spacing.md },
+  gameDivider: { borderTopWidth: 1, borderTopColor: decor?.line ?? colors.hairline },
+  row: { flexDirection: 'row', gap: spacing.md, alignItems: 'flex-start' },
+  cover: { width: 64, height: 86, borderRadius: radii.sm, backgroundColor: colors.zinc900, ...decorSquare(decor) },
+  info: { flex: 1, minWidth: 0, minHeight: 86, justifyContent: 'center' },
+  title: { ...typography.h3, color: colors.foreground },
+  metaRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  gamePoints: { fontSize: 15, fontWeight: '700', color: colors.foreground },
+  voters: { minWidth: 44, minHeight: 44, justifyContent: 'center' },
+  moreButton: { width: 44, height: 44, marginTop: -spacing.sm, marginRight: -spacing.sm, alignItems: 'center', justifyContent: 'center' },
+  myReason: { fontSize: 13, color: colors.red300, fontWeight: '600' },
   pagination: {
     flexDirection: 'row',
     alignItems: 'center',

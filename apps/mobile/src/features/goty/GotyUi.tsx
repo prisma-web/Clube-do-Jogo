@@ -1,20 +1,14 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import {
-  Animated,
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-  type StyleProp,
-  type ViewStyle,
-} from 'react-native';
-import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Animated, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import Reanimated from 'react-native-reanimated';
+import { useSlidingIndicator } from '@/components/SwipeTabs';
+import { Sheet, type SheetAppearance } from '@/components/Sheet';
 import { gotyColors, gotyShared } from './goty-theme';
+
+const SEGMENT_PADDING = 4;
+const SEGMENT_PADDING_LARGE = 5;
+const SEGMENT_GAP = 4;
 
 type IconName = keyof typeof Ionicons.glyphMap;
 
@@ -84,7 +78,7 @@ export function GotySheet({
   onClose,
   children,
   footer,
-  avoidKeyboard = false,
+  dirty,
   fullHeight = false,
 }: {
   visible: boolean;
@@ -93,46 +87,22 @@ export function GotySheet({
   onClose: () => void;
   children: ReactNode;
   footer?: ReactNode;
-  avoidKeyboard?: boolean;
+  dirty?: boolean;
   fullHeight?: boolean;
 }) {
-  const insets = useSafeAreaInsets();
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose} statusBarTranslucent>
-      <GestureHandlerRootView style={styles.flex}>
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-          enabled={avoidKeyboard}
-          style={styles.flex}
-        >
-          <View style={styles.backdrop}>
-            <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Fechar" accessibilityRole="button" />
-            <View
-              style={[
-                styles.sheet,
-                fullHeight && styles.sheetFull,
-                { paddingBottom: footer ? 0 : Math.max(16, insets.bottom + 8) },
-              ]}
-            >
-              <View style={styles.grabber} />
-              <View style={styles.sheetHeader}>
-                <View style={styles.flexShrink}>
-                  <Text style={styles.sheetTitle} accessibilityRole="header">{title}</Text>
-                  {description ? <Text style={styles.sheetDescription}>{description}</Text> : null}
-                </View>
-                <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Fechar" hitSlop={12} style={styles.closeButton}>
-                  <Ionicons name="close" size={20} color={gotyColors.textMuted} />
-                </Pressable>
-              </View>
-              <View style={fullHeight ? styles.flex : styles.flexShrink}>{children}</View>
-              {footer ? (
-                <View style={[styles.sheetFooter, { paddingBottom: Math.max(14, insets.bottom + 6) }]}>{footer}</View>
-              ) : null}
-            </View>
-          </View>
-        </KeyboardAvoidingView>
-      </GestureHandlerRootView>
-    </Modal>
+    <Sheet
+      visible={visible}
+      title={title}
+      description={description}
+      onClose={onClose}
+      footer={footer}
+      dirty={dirty}
+      fullHeight={fullHeight}
+      appearance={GOTY_SHEET}
+    >
+      {children}
+    </Sheet>
   );
 }
 
@@ -149,8 +119,24 @@ export function GotySegmented<T extends string>({
   size?: 'md' | 'lg';
   accessibilityLabel?: string;
 }) {
+  const [width, setWidth] = useState(0);
+  const padding = size === 'lg' ? SEGMENT_PADDING_LARGE : SEGMENT_PADDING;
+  const segmentWidth = Math.max(0, (width - padding * 2 - SEGMENT_GAP * (options.length - 1)) / Math.max(1, options.length));
+  const index = Math.max(0, options.findIndex(option => option.value === value));
+  const indicatorStyle = useSlidingIndicator(index, segmentWidth, segmentWidth + SEGMENT_GAP);
   return (
-    <View style={[styles.segmented, size === 'lg' && styles.segmentedLarge]} accessibilityRole="tablist" accessibilityLabel={accessibilityLabel}>
+    <View
+      style={[styles.segmented, size === 'lg' && styles.segmentedLarge]}
+      onLayout={event => setWidth(event.nativeEvent.layout.width)}
+      accessibilityRole="tablist"
+      accessibilityLabel={accessibilityLabel}
+    >
+      {width > 0 ? (
+        <Reanimated.View
+          pointerEvents="none"
+          style={[styles.segmentIndicator, { top: padding, bottom: padding, left: padding }, indicatorStyle]}
+        />
+      ) : null}
       {options.map(option => {
         const active = option.value === value;
         return (
@@ -162,7 +148,6 @@ export function GotySegmented<T extends string>({
             style={({ pressed }) => [
               styles.segment,
               size === 'lg' && styles.segmentLarge,
-              active && styles.segmentActive,
               pressed && !active && styles.segmentPressed,
             ]}
           >
@@ -291,7 +276,7 @@ export function GotyStat({ label, value, tone = 'text' }: { label: string; value
   );
 }
 
-export function GotyEmpty({ title, actionLabel, onAction, icon = 'sparkles' }: { title: string; actionLabel?: string; onAction?: () => void; icon?: IconName }) {
+export function GotyEmpty({ title, actionLabel, onAction, icon = 'trophy-outline' }: { title: string; actionLabel?: string; onAction?: () => void; icon?: IconName }) {
   return (
     <View style={styles.empty}>
       <Ionicons name={icon} size={26} color="#c9a854" />
@@ -302,8 +287,6 @@ export function GotyEmpty({ title, actionLabel, onAction, icon = 'sparkles' }: {
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1 },
-  flexShrink: { flexShrink: 1 },
   toast: {
     position: 'absolute',
     left: 16,
@@ -325,56 +308,24 @@ const styles = StyleSheet.create({
   },
   toastError: { borderColor: gotyColors.redBorder },
   toastText: { flex: 1, color: gotyColors.text, fontSize: 13, fontWeight: '700' },
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.72)', justifyContent: 'flex-end' },
-  sheet: {
-    maxHeight: '90%',
-    backgroundColor: '#0b0a0f',
-    borderTopLeftRadius: 26,
-    borderTopRightRadius: 26,
-    borderWidth: 1,
-    borderColor: gotyColors.goldBorder,
-    overflow: 'hidden',
-  },
-  sheetFull: { height: '90%' },
-  grabber: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: 'rgba(223,192,108,0.35)', marginTop: 8 },
-  sheetHeader: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    gap: 12,
-    paddingHorizontal: 18,
-    paddingTop: 12,
-    paddingBottom: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: gotyColors.goldBorderSoft,
-  },
+  sheetBackdrop: { backgroundColor: 'rgba(0,0,0,0.72)' },
+  sheet: { maxHeight: '90%', backgroundColor: '#0b0a0f', borderTopLeftRadius: 26, borderTopRightRadius: 26, borderColor: gotyColors.goldBorder },
+  grabber: { backgroundColor: 'rgba(223,192,108,0.35)' },
+  sheetHeader: { alignItems: 'flex-start', paddingHorizontal: 18, paddingTop: 8, paddingBottom: 14, borderBottomColor: gotyColors.goldBorderSoft, backgroundColor: 'transparent' },
   sheetTitle: { color: gotyColors.textStrong, fontSize: 17, fontWeight: '900', letterSpacing: -0.2 },
   sheetDescription: { color: gotyColors.textMuted, fontSize: 12, fontWeight: '600', marginTop: 3, lineHeight: 17 },
-  closeButton: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: gotyColors.white04,
-  },
-  sheetFooter: {
-    borderTopWidth: 1,
-    borderTopColor: gotyColors.goldBorderSoft,
-    backgroundColor: '#0f0e14',
-    paddingHorizontal: 18,
-    paddingTop: 12,
-  },
+  closeButton: { borderRadius: 16, backgroundColor: gotyColors.white04 },
+  sheetFooter: { borderTopColor: gotyColors.goldBorderSoft, backgroundColor: '#0f0e14', paddingHorizontal: 18, paddingTop: 12 },
   segmented: {
     flexDirection: 'row',
-    gap: 4,
-    padding: 4,
+    gap: SEGMENT_GAP,
+    padding: SEGMENT_PADDING,
     borderRadius: 16,
     borderWidth: 1,
     borderColor: 'rgba(223,192,108,0.2)',
     backgroundColor: gotyColors.surface,
   },
-  segmentedLarge: { padding: 5, borderColor: 'rgba(223,192,108,0.25)' },
+  segmentedLarge: { padding: SEGMENT_PADDING_LARGE, borderColor: 'rgba(223,192,108,0.25)' },
   segment: {
     flex: 1,
     minHeight: 38,
@@ -386,7 +337,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
   },
   segmentLarge: { minHeight: 44 },
-  segmentActive: {
+  segmentIndicator: {
+    position: 'absolute',
+    borderRadius: 12,
     backgroundColor: gotyColors.goldStrong,
     shadowColor: '#dcb24a',
     shadowOpacity: 0.28,
@@ -428,7 +381,7 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
     maxWidth: '100%',
   },
-  pillText: { fontSize: 10, fontWeight: '900', letterSpacing: 0.4, textTransform: 'uppercase', flexShrink: 1 },
+  pillText: { fontSize: 11, fontWeight: '900', flexShrink: 1 },
   quietButton: { borderColor: gotyColors.hairline, backgroundColor: gotyColors.white04 },
   quietText: { color: '#c7b999', fontSize: 13, fontWeight: '700' },
   dangerButton: { borderColor: gotyColors.redBorder, backgroundColor: gotyColors.redTint },
@@ -443,7 +396,7 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     paddingHorizontal: 6,
   },
-  statLabel: { color: '#a99b7c', fontSize: 9, fontWeight: '900', letterSpacing: 0.8, textTransform: 'uppercase' },
+  statLabel: { color: '#a99b7c', fontSize: 11, fontWeight: '900' },
   statValue: { color: gotyColors.textStrong, fontSize: 18, fontWeight: '900', marginTop: 3 },
   empty: {
     alignItems: 'center',
@@ -458,3 +411,15 @@ const styles = StyleSheet.create({
   },
   emptyTitle: { color: '#f7efd7', fontSize: 14, fontWeight: '800', textAlign: 'center' },
 });
+
+const GOTY_SHEET: SheetAppearance = {
+  backdrop: styles.sheetBackdrop,
+  sheet: styles.sheet,
+  handle: styles.grabber,
+  header: styles.sheetHeader,
+  title: styles.sheetTitle,
+  description: styles.sheetDescription,
+  close: styles.closeButton,
+  footer: styles.sheetFooter,
+  iconColor: gotyColors.textMuted,
+};

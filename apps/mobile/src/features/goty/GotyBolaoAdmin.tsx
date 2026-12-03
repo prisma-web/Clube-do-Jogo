@@ -275,7 +275,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0,0,0,0.3)',
     padding: 12,
   },
-  panelLabel: { color: '#b8aa8c', fontSize: 10, fontWeight: '900', letterSpacing: 1.2, textTransform: 'uppercase' },
+  panelLabel: { color: '#b8aa8c', fontSize: 11, fontWeight: '900' },
   panelHint: { color: gotyColors.textSubtle, fontSize: 11 },
   statusRow: { flexDirection: 'row', gap: 6 },
   statusOption: {
@@ -342,7 +342,7 @@ const styles = StyleSheet.create({
     backgroundColor: gotyColors.surfaceRow,
     padding: 12,
   },
-  winnerCategory: { color: '#c7b483', fontSize: 10, fontWeight: '900', letterSpacing: 1, textTransform: 'uppercase' },
+  winnerCategory: { color: '#c7b483', fontSize: 11, fontWeight: '900' },
   winnerName: { color: '#faf4e4', fontSize: 14, fontWeight: '800', marginTop: 2 },
   winnerValue: { color: gotyColors.goldText, fontSize: 12, fontWeight: '700', marginTop: 3 },
   winnerUnset: { color: gotyColors.textSubtle, fontWeight: '600' },

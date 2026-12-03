@@ -27,7 +27,7 @@ export function AddGameToVoteSheet({ visible, onClose, ranking, onChoose }: {
   const games = useMemo(() => (hasQuery ? searchQuery.data ?? [] : []), [hasQuery, searchQuery.data]);
 
   return (
-    <Sheet visible={visible} title="Adicionar jogo à votação" onClose={onClose} avoidKeyboard>
+    <Sheet visible={visible} title="Adicionar jogo à votação" onClose={onClose}>
       <View style={styles.body}>
         <View style={styles.searchField}>
           <Ionicons name="search" size={16} color={colors.zinc600} />
@@ -38,7 +38,6 @@ export function AddGameToVoteSheet({ visible, onClose, ranking, onChoose }: {
             placeholderTextColor={colors.zinc600}
             style={styles.searchInput}
             accessibilityLabel="Nome do jogo"
-            autoFocus
           />
         </View>
 

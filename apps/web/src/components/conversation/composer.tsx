@@ -12,7 +12,6 @@ import {
 } from "@clube-do-jogo/domain/mentions";
 import { Avatar } from "@/components/ui/avatar";
 import { IconButton } from "@/components/ui/button";
-import { useKeyboardInset } from "@/hooks/use-keyboard-inset";
 import { useToast } from "@/components/ui/toast";
 import type { ClubMember } from "@/lib/club-members";
 import { composeBody, decomposeBody, previewText, type MentionPerson, type MessageSpoiler, type ThreadMessage } from "@/lib/conversation";
@@ -33,7 +32,6 @@ export function ComposerDock({
 }) {
   const dock = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState<{ left: number; width: number } | null>(null);
-  const keyboard = useKeyboardInset();
   const report = useRef(onHeight);
   useEffect(() => {
     report.current = onHeight;
@@ -64,11 +62,18 @@ export function ComposerDock({
   useLayoutEffect(() => {
     const element = dock.current;
     if (!element) return;
-    const notify = () => report.current(element.offsetHeight);
+    const root = document.documentElement;
+    const notify = () => {
+      root.style.setProperty("--dock-h", `${element.offsetHeight}px`);
+      report.current(element.offsetHeight);
+    };
     notify();
     const observer = new ResizeObserver(notify);
     observer.observe(element);
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty("--dock-h");
+    };
   }, [mounted]);
 
   if (!box) return null;
@@ -76,12 +81,8 @@ export function ComposerDock({
     <div
       ref={dock}
       data-composer-dock
-      style={{ left: box.left, width: box.width, ...(keyboard ? { bottom: keyboard + 8 } : null) }}
-      className={cn(
-        "fixed z-[45] text-label",
-        "bottom-[calc(var(--tabbar-h)+max(0.75rem,env(safe-area-inset-bottom))+0.5rem)] [html[data-typing]_&]:bottom-2",
-        "min-[900px]:bottom-4",
-      )}
+      style={{ left: box.left, width: box.width }}
+      className="fixed z-[45] text-label"
     >
       {children}
     </div>,
@@ -378,7 +379,7 @@ export function Composer({
         </div>
         {spoiler && (
           <label className="flex min-h-11 items-center gap-2 px-3 pb-1 text-footnote text-label-2">
-            <span className="shrink-0 font-semibold text-accent-text">⚠️ {spoilerLabels.toggle}</span>
+            <span className="shrink-0 font-semibold text-accent-text">{spoilerLabels.toggle}</span>
             <input
               value={spoilerHint}
               maxLength={SPOILER_HINT_MAX_LENGTH}

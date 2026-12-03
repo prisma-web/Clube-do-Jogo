@@ -54,9 +54,9 @@ export function ThemeSceneCard() {
       </View>
 
       <View style={styles.stage}>
-        {theme.scene === 'crossing' ? <CrossingScene interactive focused={focused} /> : null}
-        {theme.scene === 'ori' ? <OriScene interactive focused={focused} /> : null}
-        {theme.scene === 'cosmic' ? <CosmicScene interactive focused={focused} /> : null}
+        {theme.scene === 'crossing' ? <CrossingScene interactive live={focused} /> : null}
+        {theme.scene === 'ori' ? <OriScene interactive live={focused} /> : null}
+        {theme.scene === 'cosmic' ? <CosmicScene interactive live={focused} /> : null}
       </View>
 
       {theme.scene === 'cosmic' ? (
@@ -144,7 +144,7 @@ const useStyles = themedStyles(colors => ({
     borderColor: colors.hairline,
     backgroundColor: colors.surfaceSoft,
   },
-  modeButtonActive: { borderColor: colors.violet400, backgroundColor: colors.surface },
+  modeButtonActive: { borderColor: colors.violet400, backgroundColor: colors.selected },
   modeLabel: { ...typography.small, color: colors.zinc400 },
   modeLabelActive: { color: colors.violet300, fontWeight: '800' },
   audioError: {
@@ -158,6 +158,6 @@ const useStyles = themedStyles(colors => ({
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
   },
-  audioErrorText: { flex: 1, ...typography.tiny, color: colors.red300, lineHeight: 15, textTransform: 'none' as const },
+  audioErrorText: { flex: 1, ...typography.tiny, color: colors.red300, lineHeight: 15 },
   audioRetry: { ...typography.small, fontWeight: '800', color: colors.violet300 },
 }));

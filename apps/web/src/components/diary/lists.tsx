@@ -14,16 +14,18 @@ import { Button } from "@/components/ui/button";
 import { Notice, TextArea } from "@/components/ui/form";
 import { ListRow, ListSection } from "@/components/ui/list";
 import { Poster } from "@/components/ui/poster";
-import { Sheet } from "@/components/ui/sheet";
+import { Sheet, useDiscardGuard } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { TextField } from "@/components/ui/text-field";
 import { countGames, diaryErrorMessage, diaryKeys, fetchDiaryVisibility, fetchLists, listPath, type DiaryGame, type ListSummary } from "@/lib/diary";
+import { lastPointerWasTouch } from "@/lib/keyboard";
 import { cn } from "@/lib/utils";
 import { VisibilityField, VisibilityTag } from "./parts";
 import { useAudienceKey, useProfileAudience } from "./profile-audience";
 import { personal, useDiary } from "./scope";
 import { useDiaryActions } from "./use-diary-actions";
+import { revealElement } from "@/lib/scroll-restoration";
 
 export function useLists(ownerId: string | null) {
   const { supabase, isDemo } = useDiary();
@@ -127,6 +129,7 @@ function ListForm({
   const [ranked, setRanked] = useState(list?.ranked ?? false);
   const [visibilityChoice, setVisibilityChoice] = useState<DiaryVisibility | null>(list?.visibility ?? null);
   const [error, setError] = useState("");
+  useDiscardGuard({ title, description, ranked, visibilityChoice });
   const visibility = visibilityChoice ?? preferred.data ?? "followers";
 
   async function submit(event: React.FormEvent) {
@@ -150,7 +153,7 @@ function ListForm({
   return (
     <form id={formId} onSubmit={submit} className="space-y-5">
       {error && (
-        <div ref={(node) => node?.scrollIntoView({ block: "nearest", behavior: "smooth" })}>
+        <div ref={(node) => revealElement(node, "nearest")}>
           <Notice tone="error">{error}</Notice>
         </div>
       )}
@@ -160,7 +163,7 @@ function ListForm({
         onChange={(event) => setTitle(event.target.value)}
         maxLength={LIST_TITLE_MAX_LENGTH}
         placeholder="Ex.: Metroidvanias essenciais"
-        autoFocus={!list}
+        autoFocus={!list && !lastPointerWasTouch()}
         required
       />
       <TextArea

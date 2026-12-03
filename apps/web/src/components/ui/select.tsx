@@ -235,7 +235,7 @@ export function Select<T extends string>({
             aria-describedby={hint ? `${triggerId}-hint` : undefined}
             {...state.triggerProps}
             className={cn(
-              "relative flex h-11 w-full items-center rounded-field bg-fill-3 pl-4 pr-10 text-left text-body text-label outline-none transition-[box-shadow,background-color] focus-visible:shadow-[inset_0_0_0_2px_var(--accent)] disabled:opacity-50 aria-expanded:bg-fill-2",
+              "relative flex h-11 w-full items-center rounded-field bg-fill-3 pl-4 pr-10 text-left text-body text-label outline-none transition-[box-shadow,background-color] focus-visible:shadow-[inset_0_0_0_2px_var(--accent)] disabled:opacity-70 aria-expanded:bg-fill-2",
               className,
             )}
           >
@@ -269,7 +269,7 @@ export function RowSelect<T extends string>({
           aria-label={label}
           {...state.triggerProps}
           className={cn(
-            "inline-flex h-11 max-w-[55vw] min-w-0 items-center gap-1 rounded-control pl-2 pr-0.5 text-right text-body text-label-2 outline-none transition-colors hover:text-label focus-visible:shadow-[inset_0_0_0_2px_var(--accent)] disabled:opacity-50 aria-expanded:text-label sm:max-w-64",
+            "inline-flex h-11 max-w-[55vw] min-w-0 items-center gap-1 rounded-control pl-2 pr-0.5 text-right text-body text-label-2 outline-none transition-colors hover:text-label focus-visible:shadow-[inset_0_0_0_2px_var(--accent)] disabled:opacity-70 aria-expanded:text-label sm:max-w-64",
             className,
           )}
         >

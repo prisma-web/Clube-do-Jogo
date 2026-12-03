@@ -4,7 +4,7 @@ import { AppFrame } from "@/components/app-frame";
 import { PwaRegistration } from "@/components/pwa-registration";
 import { KeyboardState } from "@/hooks/use-keyboard-inset";
 import { ScrollRestoration } from "@/lib/scroll-restoration-client";
-import { themes } from "@/lib/themes";
+import { legacyThemeAliases, themes } from "@/lib/themes";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -15,12 +15,14 @@ const geistSans = Geist({
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
   subsets: ["latin"],
+  display: "fallback",
   preload: false,
 });
 
 const nunito = Nunito({
   variable: "--font-nunito",
   subsets: ["latin"],
+  display: "fallback",
   preload: false,
 });
 
@@ -28,6 +30,7 @@ const fredoka = Fredoka({
   variable: "--font-fredoka",
   subsets: ["latin"],
   weight: ["500", "600"],
+  display: "fallback",
   preload: false,
 });
 
@@ -58,6 +61,7 @@ export const viewport: Viewport = {
   themeColor: "#0a0a0e",
   colorScheme: "dark light",
   interactiveWidget: "resizes-content",
+  viewportFit: "cover",
 };
 
 export default function RootLayout({
@@ -84,10 +88,11 @@ export default function RootLayout({
             id="theme-init"
             suppressHydrationWarning
             dangerouslySetInnerHTML={{
-              __html: `try{var t=${forceDefaultTheme ? "'original'" : "localStorage.getItem('clube-do-jogo:theme')"};var c=${JSON.stringify(themeBootColors)};if(c[t]){document.documentElement.dataset.theme=t;var m=document.querySelector('meta[name="theme-color"]');if(m)m.content=c[t]}if(localStorage.getItem('clube-do-jogo:reduce-motion')==='true')document.documentElement.dataset.reduceMotion='true'}catch(e){}`,
+              __html: `try{var t=${forceDefaultTheme ? "'original'" : "localStorage.getItem('clube-do-jogo:theme')"};var c=${JSON.stringify(themeBootColors)};var a=${JSON.stringify(legacyThemeAliases)};if(a[t])t=a[t];if(c[t]){document.documentElement.dataset.theme=t;var m=document.querySelector('meta[name="theme-color"]');if(m)m.content=c[t]}if(localStorage.getItem('clube-do-jogo:reduce-motion')==='true')document.documentElement.dataset.reduceMotion='true'}catch(e){}`,
             }}
           />
         )}
+        <ScrollRestoration />
         {localMvp ? (
           children
         ) : (
@@ -96,7 +101,6 @@ export default function RootLayout({
             <PwaRegistration />
           </>
         )}
-        <ScrollRestoration />
         <KeyboardState />
       </body>
     </html>

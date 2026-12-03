@@ -81,7 +81,8 @@ export default function InvitesPage() {
     },
     Boolean(clubId) && !isAdmin && !isDemo,
   );
-  const canInvite = isAdmin || settings.data?.member_invites !== false;
+  const settled = !settings.isInitialLoading;
+  const canInvite = isAdmin || (settled && settings.data?.member_invites !== false);
 
   const copy = async (text: string, done: string) => {
     const copied = await copyText(text);
@@ -116,7 +117,7 @@ export default function InvitesPage() {
         backLabel={club!.name}
         trailing={create}
       />
-      {!canInvite && (
+      {settled && !canInvite && (
         <Notice tone="info" title="Só administradores convidam neste clube">
           Peça a um administrador um convite, ou que libere convites de membros nas configurações.
         </Notice>

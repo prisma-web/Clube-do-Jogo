@@ -1,5 +1,8 @@
 import { memo, useCallback, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { startsPlacement } from '@clube-do-jogo/domain';
+import { ScrollView as GestureScrollView } from 'react-native-gesture-handler';
+import { SwipePanels } from '@/components/SwipeTabs';
 import { Ionicons } from '@expo/vector-icons';
 import {
   computeBolaoLeaderboard,
@@ -132,6 +135,7 @@ export function GotyBolaoTab({
     if (isAdmin) options.push({ value: 'admin', label: 'Admin', icon: 'shield-checkmark' });
     return options;
   }, [announcedCount, isAdmin, state.categories.length]);
+  const viewTabs = useMemo(() => viewOptions.map(option => option.value), [viewOptions]);
 
   return (
     <View style={styles.stack}>
@@ -146,76 +150,82 @@ export function GotyBolaoTab({
         />
       )}
 
-      {view === 'ballot' ? (
-        <View style={styles.stack}>
-          <View style={styles.searchBox}>
-            <Ionicons name="search" size={16} color="#9d8f70" />
-            <TextInput
-              value={search}
-              onChangeText={setSearch}
-              placeholder="Filtrar categorias ou indicados…"
-              placeholderTextColor={gotyColors.textFaint}
-              style={styles.searchInput}
-              returnKeyType="search"
-              autoCorrect={false}
-              accessibilityLabel="Filtrar categorias ou indicados"
-            />
-            {search ? (
-              <Pressable onPress={() => setSearch('')} hitSlop={10} accessibilityLabel="Limpar busca">
-                <Ionicons name="close-circle" size={16} color="#9d8f70" />
-              </Pressable>
-            ) : null}
-          </View>
+      <SwipePanels tabs={viewTabs} value={view} onChange={onViewChange}>
+        {tab => (
+          <>
+            {tab === 'ballot' ? (
+              <View style={styles.stack}>
+                <View style={styles.searchBox}>
+                  <Ionicons name="search" size={16} color="#9d8f70" />
+                  <TextInput
+                    value={search}
+                    onChangeText={setSearch}
+                    placeholder="Filtrar categorias ou indicados…"
+                    placeholderTextColor={gotyColors.textFaint}
+                    style={styles.searchInput}
+                    returnKeyType="search"
+                    autoCorrect={false}
+                    accessibilityLabel="Filtrar categorias ou indicados"
+                  />
+                  {search ? (
+                    <Pressable onPress={() => setSearch('')} hitSlop={10} accessibilityLabel="Limpar busca">
+                      <Ionicons name="close-circle" size={16} color="#9d8f70" />
+                    </Pressable>
+                  ) : null}
+                </View>
 
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow} style={styles.bleed}>
-            {BALLOT_FILTER_OPTIONS.map(option => (
-              <GotyChip
-                key={option.id}
-                label={option.label}
-                count={ballotFilterCount(option.id, state.categories, progress.answered)}
-                active={filter === option.id}
-                onPress={() => setFilter(option.id)}
-              />
-            ))}
-          </ScrollView>
+                <GestureScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow} style={styles.bleed}>
+                  {BALLOT_FILTER_OPTIONS.map(option => (
+                    <GotyChip
+                      key={option.id}
+                      label={option.label}
+                      count={ballotFilterCount(option.id, state.categories, progress.answered)}
+                      active={filter === option.id}
+                      onPress={() => setFilter(option.id)}
+                    />
+                  ))}
+                </GestureScrollView>
 
-          {filteredCategories.length === 0 ? (
-            <GotyEmpty
-              title="Nenhuma categoria encontrada para este filtro"
-              actionLabel={`Mostrar todas as ${state.categories.length} categorias`}
-              onAction={() => {
-                setFilter('all');
-                setSearch('');
-              }}
-            />
-          ) : (
-            filteredCategories.map(category => (
-              <View key={category.id} ref={node => { categoryRefs.current.set(category.id, node); }} collapsable={false}>
-                <CategoryCard
-                  category={category}
-                  selectedNomineeId={myVotesByCategory.get(category.id) ?? null}
-                  votingOpen={votingOpen}
-                  isConfirmed={isConfirmed}
-                  onSelect={handleSelect}
-                />
+                {filteredCategories.length === 0 ? (
+                  <GotyEmpty
+                    title="Nenhuma categoria encontrada para este filtro"
+                    actionLabel={`Mostrar todas as ${state.categories.length} categorias`}
+                    onAction={() => {
+                      setFilter('all');
+                      setSearch('');
+                    }}
+                  />
+                ) : (
+                  filteredCategories.map(category => (
+                    <View key={category.id} ref={node => { categoryRefs.current.set(category.id, node); }} collapsable={false}>
+                      <CategoryCard
+                        category={category}
+                        selectedNomineeId={myVotesByCategory.get(category.id) ?? null}
+                        votingOpen={votingOpen}
+                        isConfirmed={isConfirmed}
+                        onSelect={handleSelect}
+                      />
+                    </View>
+                  ))
+                )}
               </View>
-            ))
-          )}
-        </View>
-      ) : null}
+            ) : null}
 
-      {view === 'leaderboard' ? (
-        <LeaderboardView
-          leaderboard={leaderboard}
-          myEntry={myEntry}
-          announcedCount={announcedCount}
-          totalCategories={state.categories.length}
-          userId={userId}
-          onInspect={setInspectEntry}
-        />
-      ) : null}
+            {tab === 'leaderboard' ? (
+              <LeaderboardView
+                leaderboard={leaderboard}
+                myEntry={myEntry}
+                announcedCount={announcedCount}
+                totalCategories={state.categories.length}
+                userId={userId}
+                onInspect={setInspectEntry}
+              />
+            ) : null}
 
-      {view === 'admin' && isAdmin ? <GotyBolaoAdmin state={state} announcedCount={announcedCount} /> : null}
+            {tab === 'admin' && isAdmin ? <GotyBolaoAdmin state={state} announcedCount={announcedCount} /> : null}
+          </>
+        )}
+      </SwipePanels>
 
       <GotySheet
         visible={reviewOpen}
@@ -543,12 +553,12 @@ function LeaderboardView({
           {announcedCount === 0
             ? 'Assim que um administrador registrar os vencedores oficiais após a premiação, a pontuação e o placar serão calculados automaticamente.'
             : myEntry
-              ? `Aproveitamento de ${myEntry.accuracyPercent}% · Posição atual: #${myEntry.rank}${myEntry.hitGoty ? ' · Acertou o Game of the Year!' : ''}`
+              ? `Aproveitamento de ${myEntry.accuracyPercent}% · Posição atual: ${myEntry.rank}º${myEntry.hitGoty ? ' · Acertou o Game of the Year!' : ''}`
               : 'Volte na Votação para preencher suas previsões.'}
         </Text>
         {myEntry ? (
           <View style={styles.statsRow}>
-            <GotyStat label="Posição" value={`#${myEntry.rank}`} tone="gold" />
+            <GotyStat label="Posição" value={`${myEntry.rank}º`} tone="gold" />
             <GotyStat label="Acertos" value={myEntry.correctCount} />
             <GotyStat label="Palpites" value={`${myEntry.votedCount}/${totalCategories}`} tone="muted" />
           </View>
@@ -557,18 +567,18 @@ function LeaderboardView({
 
       {announcedCount > 0 && leaderboard.length > 0 ? (
         <View style={styles.podium}>
-          {leaderboard.slice(0, 3).map((entry, index) => (
+          {leaderboard.slice(0, 3).map(entry => (
             <Pressable
               key={entry.user_id}
               onPress={() => onInspect(entry)}
               accessibilityRole="button"
               accessibilityLabel={`${entry.rank}º lugar, ${entry.profile.name || 'Membro'}, ${entry.correctCount} acertos`}
-              style={({ pressed }) => [styles.podiumCard, index === 0 && styles.podiumFirst, pressed && gotyShared.pressed]}
+              style={({ pressed }) => [styles.podiumCard, entry.rank === 1 && styles.podiumFirst, pressed && gotyShared.pressed]}
             >
               <View style={styles.podiumTop}>
-                <View style={[styles.podiumRank, index === 1 && styles.podiumSilver, index === 2 && styles.podiumBronze]}>
-                  {index === 0 ? <Ionicons name="ribbon" size={11} color={gotyColors.onGold} /> : null}
-                  <Text style={[styles.podiumRankText, index === 2 && styles.podiumBronzeText]}>#{entry.rank} lugar</Text>
+                <View style={[styles.podiumRank, entry.rank === 2 && styles.podiumSilver, entry.rank === 3 && styles.podiumBronze]}>
+                  {entry.rank === 1 ? <Ionicons name="ribbon" size={11} color={gotyColors.onGold} /> : null}
+                  <Text style={[styles.podiumRankText, entry.rank === 3 && styles.podiumBronzeText]}>{entry.rank}º lugar</Text>
                 </View>
                 {entry.hitGoty ? <GotyPill label="Acertou GOTY" /> : null}
               </View>
@@ -593,7 +603,7 @@ function LeaderboardView({
           <View style={styles.flex1}>
             <Text style={styles.tableTitle}>Classificação geral do clube</Text>
             <Text style={styles.tableSubtitle}>
-              {leaderboard.length} {plural(leaderboard.length, 'participante', 'participantes')} · Toque em alguém para ver os palpites
+              Toque em alguém para ver os palpites
             </Text>
           </View>
           <GotyPill label={`${announcedCount}/${totalCategories} apuradas`} />
@@ -616,7 +626,7 @@ function LeaderboardView({
                   pressed && styles.tableRowPressed,
                 ]}
               >
-                <Text style={styles.tableRank}>#{entry.rank}</Text>
+                <Text style={styles.tableRank}>{startsPlacement(leaderboard, index) ? `${entry.rank}º` : ''}</Text>
                 <Avatar uri={entry.profile.avatar_url} crop={entry.profile.avatar_crop} name={entry.profile.name} size={38} />
                 <View style={styles.flex1}>
                   <View style={styles.rowGap}>
@@ -720,7 +730,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 7,
     paddingVertical: 2,
   },
-  winnerBadgeText: { color: '#022c22', fontSize: 9, fontWeight: '900', textTransform: 'uppercase' },
+  winnerBadgeText: { color: '#022c22', fontSize: 11, fontWeight: '900' },
   checkBadge: {
     position: 'absolute',
     right: 6,
@@ -760,7 +770,7 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   pickRowMissing: { borderStyle: 'dashed', borderColor: 'rgba(251,191,36,0.3)', backgroundColor: 'rgba(245,158,11,0.04)' },
-  pickRowCategory: { color: '#a99c7e', fontSize: 10, fontWeight: '900', letterSpacing: 0.6, textTransform: 'uppercase' },
+  pickRowCategory: { color: '#a99c7e', fontSize: 11, fontWeight: '900' },
   pickRowTitle: { color: '#fff8e6', fontSize: 13, fontWeight: '800', marginTop: 2 },
   pickRowEmpty: { color: gotyColors.textSubtle, fontSize: 12, fontWeight: '600', marginTop: 2 },
   pickRowEmptyWarn: { color: 'rgba(253,230,138,0.85)' },
@@ -854,7 +864,7 @@ const styles = StyleSheet.create({
   },
   podiumSilver: { backgroundColor: gotyColors.silver },
   podiumBronze: { backgroundColor: gotyColors.bronze },
-  podiumRankText: { color: gotyColors.onGold, fontSize: 10, fontWeight: '900', textTransform: 'uppercase' },
+  podiumRankText: { color: gotyColors.onGold, fontSize: 11, fontWeight: '900' },
   podiumBronzeText: { color: '#fef3c7' },
   podiumBody: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 12 },
   avatarRing: { borderRadius: 999, borderWidth: 1.5, borderColor: 'rgba(223,192,108,0.4)', padding: 1 },

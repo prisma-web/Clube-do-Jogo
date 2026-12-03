@@ -1,10 +1,9 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { Check, Flag, ShoppingBag, UserPlus, UsersRound } from "lucide-react";
+import { Flag, ShoppingBag } from "lucide-react";
 import { useClub } from "@/components/club-provider";
 import { useApp } from "@/components/app-provider";
 import { createClient } from "@/lib/supabase/client";
-import { themes } from "@/lib/themes";
 import { ArchiveClub } from "@/components/club-operations";
 import { ClubPictureSettings } from "@/components/club/club-picture-settings";
 import { Button } from "@/components/ui/button";
@@ -37,26 +36,8 @@ export default function ClubSettings() {
   const [saved, setSaved] = useState<Settings | null>(isDemo ? DEFAULTS : null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [owned, setOwned] = useState<string[]>(["original"]);
-  const [activeTheme, setActiveTheme] = useState("original");
   const dirty = useRef(false);
   const clubId = club?.id;
-
-  useEffect(() => {
-    if (!clubId || isDemo) return;
-    let alive = true;
-    void createClient()
-      .from("club_theme_licenses")
-      .select("theme_id")
-      .eq("club_id", clubId)
-      .is("revoked_at", null)
-      .then(({ data }) => {
-        if (alive) setOwned(["original", ...(data || []).map((x) => x.theme_id)]);
-      });
-    return () => {
-      alive = false;
-    };
-  }, [clubId, isDemo]);
 
   useEffect(() => {
     if (!clubId || isDemo) return;
@@ -79,7 +60,6 @@ export default function ClubSettings() {
           };
           setForm(stored);
           setSaved(stored);
-          setActiveTheme(data.active_theme);
         }
       });
     return () => {
@@ -90,6 +70,7 @@ export default function ClubSettings() {
   if (!club) return null;
   const admin = club.role !== "member";
   const ready = saved !== null;
+  const shown = ready || loadFailed;
   const locked = !admin || !ready;
   const valid = form.days >= 7 && form.days <= 90 && form.votes >= 1 && form.votes <= 10;
   const changed = ready && valid && JSON.stringify(form) !== JSON.stringify(saved);
@@ -123,33 +104,6 @@ export default function ClubSettings() {
     }
   }
 
-  async function applyTheme(themeId: string) {
-    if (themeId === activeTheme || isDemo) return;
-    const previous = activeTheme;
-    setActiveTheme(themeId);
-    const write = (value: string) =>
-      createClient().from("club_settings").update({ active_theme: value }).eq("club_id", club!.id);
-    const { error } = await write(themeId);
-    if (error) {
-      setActiveTheme(previous);
-      showError(new Error("Não foi possível aplicar o tema."));
-      return;
-    }
-    window.dispatchEvent(new Event("club-theme-updated"));
-    toast.show({
-      message: "Tema do clube atualizado",
-      undo: () => {
-        setActiveTheme(previous);
-        void write(previous).then(({ error: undoError }) => {
-          if (undoError) setActiveTheme(themeId);
-          else window.dispatchEvent(new Event("club-theme-updated"));
-        });
-      },
-    });
-  }
-
-  const canInvite = admin || form.invites;
-
   return (
     <Page width="sm">
       <PageHeader
@@ -170,6 +124,7 @@ export default function ClubSettings() {
 
       {admin && <ClubPictureSettings club={club} />}
 
+      <div className={shown ? "space-y-6" : "invisible space-y-6"}>
       <ListSection
         title="Votação"
         footer="O limite efetivo respeita o teto do plano: 3 jogos no gratuito e 10 no premium."
@@ -242,47 +197,12 @@ export default function ClubSettings() {
             />
           }
         />
-        <ListRow
-          leading={<UserPlus className="size-5 text-accent-text" />}
-          title={<span className={canInvite ? "text-accent-text" : "text-label-3"}>Criar convite</span>}
-          subtitle={admin ? "E ver ou revogar os convites do clube" : undefined}
-          href={canInvite ? `/c/${club.slug}/convites` : undefined}
-        />
       </ListSection>
-
-      {admin && (
-        <ListSection title="Tema do clube" footer="Cada membro pode preferir o próprio tema nos ajustes da conta.">
-          {themes
-            .filter((theme) => owned.includes(theme.id))
-            .map((theme) => (
-              <ListRow
-                key={theme.id}
-                leading={
-                  <span aria-hidden className="flex -space-x-1.5">
-                    {theme.colors.map((color) => (
-                      <span
-                        key={color}
-                        style={{ background: color }}
-                        className="size-5 rounded-full shadow-[0_0_0_1.5px_var(--bg-2)]"
-                      />
-                    ))}
-                  </span>
-                }
-                title={theme.name}
-                selected={theme.id === activeTheme}
-                trailing={
-                  theme.id === activeTheme && <Check aria-label="Tema ativo" className="size-5 text-accent-text" />
-                }
-                onClick={() => void applyTheme(theme.id)}
-              />
-            ))}
-        </ListSection>
-      )}
+      </div>
 
       <ListSection>
-        <ListRow leading={<UsersRound className="size-5" />} title="Membros" href={`/c/${club.slug}/membros`} />
         <ListRow leading={<Flag className="size-5" />} title="Denúncias e moderação" href={`/c/${club.slug}/moderacao`} />
-        <ListRow leading={<ShoppingBag className="size-5" />} title="Loja de temas e premium" href={`/c/${club.slug}/loja`} />
+        <ListRow leading={<ShoppingBag className="size-5" />} title="Premium do clube" href={`/c/${club.slug}/loja`} />
       </ListSection>
 
       <ArchiveClub />

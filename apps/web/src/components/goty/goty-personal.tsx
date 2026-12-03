@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { BookOpen, Crown, Flame, Gamepad2, Heart, Music, Palette, Sparkles, ThumbsDown, Users } from "lucide-react";
+import { BookOpen, Crown, Flame, Gamepad2, Heart, Music, Palette, ThumbsDown, Users, Zap } from "lucide-react";
 import {
   computePersonalCommunityWall,
   type GotyCommunityGameSummary,
@@ -14,6 +14,7 @@ import Link from "@/components/app-link";
 import { PersonAvatar, PersonLink } from "@/components/person-link";
 import { Avatar, AvatarStack } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { Counts } from "@/components/ui/counts";
 import { Chip, ChipRow } from "@/components/ui/chip";
 import { Disclosure } from "@/components/ui/disclosure";
 import { ListRow, ListSection } from "@/components/ui/list";
@@ -30,7 +31,7 @@ const glyphs: Record<string, typeof Crown> = {
   "melhor-direcao-de-arte": Palette,
   "melhor-trilha-sonora": Music,
   "melhor-gameplay": Gamepad2,
-  "maior-surpresa": Sparkles,
+  "maior-surpresa": Zap,
   "melhor-multiplayer": Users,
   "jogo-que-mais-marcou": Heart,
   "maior-decepcao": ThumbsDown,
@@ -90,7 +91,7 @@ export function GotyPersonal({
               disabled={!open}
               onClick={() => choose?.(main)}
               aria-label={mainPick ? `Trocar ${main.name}: ${mainPick.game_title}` : `Escolher ${main.name}`}
-              className="w-28 shrink-0 rounded-[calc(var(--r-card)-4px)] outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] disabled:cursor-default sm:w-32"
+              className="w-28 shrink-0 rounded-[calc(var(--r-card)-4px)] outline-none focus-visible:outline-2 focus-visible:outline-[var(--accent)] disabled:cursor-default sm:w-32"
             >
               {mainPick ? (
                 <Poster src={cover(mainPick)} title={mainPick.game_title} className="w-full" />
@@ -129,7 +130,7 @@ export function GotyPersonal({
                   onClick={() => choose?.(category)}
                   className="group block w-full min-w-0 whitespace-normal text-left outline-none disabled:cursor-default"
                 >
-                  <span aria-hidden className="block rounded-[calc(var(--r-card)-4px)] outline outline-2 outline-offset-2 outline-transparent group-focus-visible:outline-[var(--accent)]">
+                  <span aria-hidden className="block rounded-[calc(var(--r-card)-4px)] outline outline-2 -outline-offset-2 outline-transparent group-focus-visible:outline-[var(--accent)]">
                     {pick ? <Poster src={cover(pick)} title={pick.game_title} className="w-full" /> : <Slot slug={category.slug} />}
                   </span>
                   <span className="mt-2 flex items-start gap-1 text-caption text-label-2">
@@ -252,11 +253,17 @@ function Wall({
         <h2 id="goty-wall" className="font-display text-title3 text-label">
           Mural do clube
         </h2>
-        <p className="mt-0.5 text-subhead text-label-2">
-          {fullWall.totalParticipants
-            ? `${people(fullWall.totalParticipants)} · ${fullWall.totalPicks} ${fullWall.totalPicks === 1 ? "escolha" : "escolhas"}`
-            : "As escolhas do clube aparecem aqui."}
-        </p>
+        {fullWall.totalParticipants ? (
+          <Counts
+            className="mt-2"
+            items={[
+              { value: fullWall.totalParticipants, label: fullWall.totalParticipants === 1 ? "membro" : "membros" },
+              { value: fullWall.totalPicks, label: fullWall.totalPicks === 1 ? "escolha" : "escolhas" },
+            ]}
+          />
+        ) : (
+          <p className="mt-0.5 text-subhead text-label-2">As escolhas do clube aparecem aqui.</p>
+        )}
       </div>
 
       {fullWall.totalPicks > 0 && (
@@ -286,7 +293,7 @@ function Wall({
         </div>
       ) : (
         <div>
-          <h3 className="mb-2 px-1 text-footnote font-medium uppercase tracking-wide text-label-2">Mais escolhidos</h3>
+          <h3 className="list-title mb-2 px-1">Mais escolhidos</h3>
           <ul className="grid grid-cols-3 gap-x-3 gap-y-5 sm:grid-cols-4 lg:grid-cols-6">{head.map(gameCard)}</ul>
           {rest.length > 0 && (
             <Disclosure
@@ -322,13 +329,13 @@ function Wall({
                     {showcase.user_id === userId && <span className="shrink-0 text-footnote text-label-3">você</span>}
                   </span>
                 }
-                subtitle={
+                subtitle={showcase.mainGotyPick ? showcase.mainGotyPick.game_title : `${showcase.picksCount} de ${total} categorias`}
+                trailing={
                   <>
-                    {showcase.mainGotyPick ? showcase.mainGotyPick.game_title : `${showcase.picksCount} de ${total} categorias`}
-                    {shared > 0 && <span className="text-accent-text"> · {shared} em comum</span>}
+                    <Counts align="center" items={[{ value: shared, label: "em comum" }]} />
+                    {featured && <Poster thumb src={cover(featured)} title={featured.game_title} className="my-1.5 w-8" />}
                   </>
                 }
-                trailing={featured ? <Poster thumb src={cover(featured)} title={featured.game_title} className="my-1.5 w-8" /> : undefined}
               />
             );
           })}
@@ -365,7 +372,7 @@ function GameSheet({
       open={Boolean(game)}
       onOpenChange={(next) => !next && onClose()}
       title={current?.title || "Jogo"}
-      description={current ? `${people(current.uniqueMembersCount)} · ${current.totalPicks} ${current.totalPicks === 1 ? "categoria" : "categorias"}` : undefined}
+      description={current ? people(current.uniqueMembersCount) : undefined}
     >
       {current && (
         <div className="space-y-4 pb-2 pt-1">

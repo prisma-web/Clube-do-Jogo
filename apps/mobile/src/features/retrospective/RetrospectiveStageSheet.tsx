@@ -9,6 +9,7 @@ import {
   ratingCriterionLabels,
   retrospectiveRatingCriteria,
   voteChoiceLabels,
+  voteChoicesByEra,
   voteReasonLabel,
   type RatingScale,
   type RetrospectivePersonalStage,
@@ -28,12 +29,6 @@ import {
   statusIcon,
 } from './retrospective-format';
 import { AnimatedFill, useStepEntrance } from './retrospective-motion';
-
-const ERA_CHOICES: Readonly<Record<RetrospectiveStage['voteEra'], readonly VoteChoice[]>> = {
-  legacy: ['would_play'],
-  binary: ['would_play', 'would_not_play'],
-  ternary: ['would_play', 'neutral', 'would_not_play'],
-};
 
 function choiceColor(choice: VoteChoice, colors: ThemeColors): string {
   if (choice === 'would_play') return colors.supportVote;
@@ -148,7 +143,7 @@ function GameChangeCallout({ previousTitle }: { previousTitle: string | null }) 
 function VoteEraBar({ stage }: { stage: RetrospectiveStage }) {
   const colors = useThemeColors();
   const styles = useStyles();
-  const choices = ERA_CHOICES[stage.voteEra];
+  const choices = voteChoicesByEra[stage.voteEra];
   return (
     <View style={styles.card}>
       <View style={styles.cardHeader}>
@@ -165,10 +160,10 @@ function VoteEraBar({ stage }: { stage: RetrospectiveStage }) {
             </AnimatedFill>
           </View>
           <View style={styles.legend}>
-            {choices.map(choice => (
+            {choices.filter(choice => stage.voteCounts[choice] > 0).map(choice => (
               <View key={choice} style={styles.legendItem}>
                 <View style={[styles.legendDot, { backgroundColor: choiceColor(choice, colors) }]} />
-                <Text style={styles.legendLabel}>{voteChoiceLabels[choice]} · {stage.voteCounts[choice]}</Text>
+                <Text style={styles.legendLabel}>{voteChoiceLabels[choice]} <Text style={styles.legendCount}>{stage.voteCounts[choice]}</Text></Text>
               </View>
             ))}
           </View>
@@ -428,6 +423,7 @@ const useStyles = themedStyles(colors => ({
   legend: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   legendDot: { width: 8, height: 8, borderRadius: radii.full },
+  legendCount: { fontWeight: '800', color: colors.foreground },
   legendLabel: { ...typography.small, color: colors.zinc400 },
   runnerUp: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   runnerUpLabel: { ...typography.small, color: colors.zinc400, flex: 1 },

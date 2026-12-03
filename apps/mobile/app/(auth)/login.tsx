@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, Text, TextInput, View } from 'react-native';
+import { Pressable, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Screen } from '@/components/Screen';
 import { Button } from '@/components/Button';
@@ -54,7 +54,7 @@ export default function LoginScreen() {
   const busy = submitting || enteringDemo;
 
   return (
-    <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <View style={styles.flex}>
       <Screen edges={['top', 'bottom']} contentContainerStyle={styles.content}>
         <View style={styles.brand}>
           <View style={styles.logo}>
@@ -138,11 +138,10 @@ export default function LoginScreen() {
         </View>
 
         <Pressable onPress={startDemo} disabled={busy} accessibilityRole="button" accessibilityLabel="Entrar no modo demonstração" style={styles.demoButton}>
-          <Ionicons name="sparkles-outline" size={16} color={colors.violet300} />
           <Text style={styles.demoButtonText}>{enteringDemo ? 'Entrando…' : 'Explorar no modo demonstração'}</Text>
         </Pressable>
       </Screen>
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 

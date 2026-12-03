@@ -164,14 +164,14 @@ export default function Moderation() {
           onChange={(e) => setReason(e.target.value)}
         />
         <div className="flex flex-wrap gap-2">
-          <Button type="submit" loading={busy} disabled={reason.trim().length < 5}>
-            Enviar denúncia
-          </Button>
           {target && (
             <Button variant="gray" disabled={busy} onClick={() => void block()}>
               Bloquear para mim
             </Button>
           )}
+          <Button type="submit" loading={busy} disabled={reason.trim().length < 5}>
+            Enviar denúncia
+          </Button>
         </div>
       </form>
 

@@ -5,6 +5,7 @@ import { cycleGameName } from "@clube-do-jogo/domain";
 import Link from "@/components/app-link";
 import type { Club } from "@/components/club-context";
 import { GameCover } from "@/components/game-cover";
+import { ProgressCounts } from "@/components/progress-list";
 import { AvatarStack } from "@/components/ui/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { clubHomeHref } from "@/lib/sections";
@@ -45,7 +46,7 @@ function timeLeft(endsAt: string | null) {
 function CycleLine({ summary }: { summary: ClubCardSummary | undefined }) {
   if (summary === undefined)
     return (
-      <div className="flex min-h-[4.5rem] items-center gap-3 px-4 py-3">
+      <div className="flex min-h-[6.75rem] items-center gap-3 px-4 py-3">
         <Skeleton className="h-[3.25rem] w-10 rounded-[6px]" />
         <div className="flex-1 space-y-2">
           <Skeleton className="h-3 w-1/3" />
@@ -55,15 +56,8 @@ function CycleLine({ summary }: { summary: ClubCardSummary | undefined }) {
     );
   const game = summary.cycle?.game;
   const left = timeLeft(summary.cycle?.ends_at || null);
-  const progress =
-    [
-      summary.finished > 0 && `${summary.finished} ${summary.finished === 1 ? "finalizou" : "finalizaram"}`,
-      summary.playing > 0 && `${summary.playing} jogando`,
-    ]
-      .filter(Boolean)
-      .join(" · ") || "Ninguém começou ainda";
   return (
-    <div className="flex min-h-[4.5rem] items-center gap-3 px-4 py-3">
+    <div className="flex min-h-[6.75rem] items-center gap-3 px-4 py-3">
       {game ? (
         <GameCover
           src={game.image_url || undefined}
@@ -74,11 +68,11 @@ function CycleLine({ summary }: { summary: ClubCardSummary | undefined }) {
       <div className="min-w-0 flex-1">
         {game ? (
           <>
-            <p className="truncate text-caption font-medium uppercase tracking-wide text-label-2">
+            <p className="truncate text-footnote text-label-2">
               {cycleGameName(summary.cycle!)}{left ? ` · ${left}` : ""}
             </p>
             <p className="truncate text-headline text-label">{game.title}</p>
-            <p className="truncate text-footnote text-label-2">{progress}</p>
+            <ProgressCounts finished={summary.finished} playing={summary.playing} className="mt-1" />
           </>
         ) : (
           <>
@@ -111,11 +105,8 @@ export function ClubShowcaseCard({
           club={club}
           className="absolute inset-0 transition-transform duration-700 ease-smooth group-hover:scale-[1.04]"
         />
-        <span aria-hidden className="absolute inset-0 bg-[linear-gradient(to_top,rgb(0_0_0/0.78),rgb(0_0_0/0.25)_55%,rgb(0_0_0/0.05))]" />
-        <span className="absolute left-3 top-3 inline-flex h-7 items-center rounded-full bg-black/45 px-3 text-caption font-semibold text-white">
-          {roleLabel[club.role]}
-        </span>
-        <div className="absolute inset-x-4 bottom-3 text-white [text-shadow:0_1px_3px_rgb(0_0_0/0.5)]">
+        <span aria-hidden className="absolute inset-0 bg-[linear-gradient(to_top,rgb(0_0_0/0.82),rgb(0_0_0/0.58)_40%,transparent_85%)]" />
+        <div className="absolute inset-x-4 bottom-3 text-white">
           <h2 className="font-display truncate text-title1 leading-tight">{club.name}</h2>
           <p className="mt-1 flex min-h-6 items-center gap-2 text-subhead text-white/85">
             {summary && summary.people.length > 0 && (
@@ -131,7 +122,9 @@ export function ClubShowcaseCard({
                 />
               </span>
             )}
-            {members === undefined ? "\u00a0" : `${members} ${members === 1 ? "membro" : "membros"}`}
+            {members === undefined
+              ? "\u00a0"
+              : [`${members} ${members === 1 ? "membro" : "membros"}`, club.role !== "member" && roleLabel[club.role]].filter(Boolean).join(" · ")}
           </p>
         </div>
       </div>
@@ -159,7 +152,7 @@ export function ClubShowcaseSkeleton() {
   return (
     <div className="card overflow-hidden" aria-hidden>
       <Skeleton className="h-40 rounded-none min-[600px]:h-48" />
-      <div className="flex min-h-[4.5rem] items-center gap-3 px-4 py-3">
+      <div className="flex min-h-[6.75rem] items-center gap-3 px-4 py-3">
         <Skeleton className="h-[3.25rem] w-10 rounded-[6px]" />
         <div className="flex-1 space-y-2">
           <Skeleton className="h-3 w-1/3" />

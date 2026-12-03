@@ -9,6 +9,7 @@ import { apiFetch } from "@/lib/api-client";
 import { createClient } from "@/lib/supabase/client";
 import { type ClubUndoPreview, useApp } from "./app-provider";
 import type { Club } from "./club-context";
+import { cn } from "@/lib/utils";
 import { GameDialogPreview } from "./game-dialog-preview";
 import { Button, IconButton } from "./ui/button";
 import { Notice } from "./ui/form";
@@ -22,10 +23,11 @@ type ClubGameOps = Pick<
 const resultError = (result: unknown) =>
   result && typeof result === "object" && "error" in result ? (result as { error?: unknown }).error || null : null;
 
-function useTargetClubOps(club: Club | null | undefined, open: boolean): ClubGameOps | null {
+function useTargetClubOps(club: Club | null | undefined, open: boolean): (ClubGameOps & { cycleLoaded: boolean }) | null {
   const { runOptimistic, showError, refreshClubState, isDemo } = useApp();
   const supabase = useMemo(() => (club ? createClient(club.id) : null), [club]);
   const [activeCycle, setActiveCycle] = useState<ClubGameOps["activeCycle"]>(null);
+  const [cycleLoaded, setCycleLoaded] = useState(false);
   const fetchCycle = useCallback(async () => {
     if (!supabase) return null;
     const { data } = await supabase
@@ -38,12 +40,17 @@ function useTargetClubOps(club: Club | null | undefined, open: boolean): ClubGam
   const loadCycle = useCallback(async () => {
     const cycle = await fetchCycle();
     setActiveCycle(cycle);
+    setCycleLoaded(true);
     return cycle;
   }, [fetchCycle]);
   useEffect(() => {
     if (!open) return;
     let alive = true;
-    void fetchCycle().then((cycle) => alive && setActiveCycle(cycle));
+    void fetchCycle().then((cycle) => {
+      if (!alive) return;
+      setActiveCycle(cycle);
+      setCycleLoaded(true);
+    });
     return () => {
       alive = false;
     };
@@ -68,6 +75,7 @@ function useTargetClubOps(club: Club | null | undefined, open: boolean): ClubGam
     return {
       isAdmin: club.role === "owner" || club.role === "admin",
       activeCycle,
+      cycleLoaded,
       async setClubGame(game, mode) {
         const current = await loadCycle();
         const { succeeded, data } = await run<{ undo_event_id?: string }>(
@@ -120,7 +128,7 @@ function useTargetClubOps(club: Club | null | undefined, open: boolean): ClubGam
         return { succeeded, undoEventId: data?.undo_event_id };
       },
     };
-  }, [activeCycle, club, isDemo, loadCycle, refreshClubState, runOptimistic, showError, supabase]);
+  }, [activeCycle, cycleLoaded, club, isDemo, loadCycle, refreshClubState, runOptimistic, showError, supabase]);
 }
 
 export function clubGameDialogId(club?: Pick<Club, "slug"> | null) {
@@ -149,6 +157,7 @@ export function ClubGameAdminDialog({
     undoClubGameChange,
     redoClubGameChange,
   }: ClubGameOps = target || app;
+  const cycleKnown = target ? target.cycleLoaded : true;
   const [submitting, setSubmitting] = useState(false);
   const [undoPreview, setUndoPreview] = useState<ClubUndoPreview | null>(null);
 
@@ -250,10 +259,10 @@ export function ClubGameAdminDialog({
           {!["confirm-undo", "undone"].includes(phase) && <GameDialogPreview game={game} />}
 
           {phase === "choose" && (
-            <div className="card divide-y divide-separator overflow-hidden">
+            <div className={cn("card divide-y divide-separator overflow-hidden", !cycleKnown && "invisible")}>
               <ChoiceButton
                 icon={RefreshCw}
-                disabled={isCurrentGame}
+                disabled={isCurrentGame || !cycleKnown}
                 title={activeCycle ? "Trocar jogo do ciclo atual" : "Definir jogo do ciclo"}
                 description={
                   isCurrentGame
@@ -266,6 +275,7 @@ export function ClubGameAdminDialog({
               />
               <ChoiceButton
                 icon={CalendarPlus2}
+                disabled={!cycleKnown}
                 title={activeCycle ? `Encerrar ciclo e iniciar ${game.title}` : "Iniciar ciclo com este jogo"}
                 description={
                   activeCycle ? "Encerra o ciclo atual e inicia o próximo agora." : "Inicia o ciclo agora."
@@ -390,11 +400,9 @@ function ChoiceButton({
       type="button"
       disabled={disabled}
       onClick={onClick}
-      className="flex w-full items-center gap-3 whitespace-normal px-4 py-3 text-left transition-colors hover:bg-fill-4 active:bg-fill-3 disabled:pointer-events-none disabled:opacity-50"
+      className="flex w-full items-center gap-3 whitespace-normal px-4 py-3 text-left transition-colors hover:bg-fill-4 active:bg-fill-3 disabled:pointer-events-none disabled:opacity-70"
     >
-      <span className="grid size-10 shrink-0 place-items-center rounded-full bg-accent-soft text-accent-text">
-        <Icon aria-hidden className="size-5" />
-      </span>
+      <Icon aria-hidden className="size-5 shrink-0 text-accent-text" />
       <span className="min-w-0 flex-1">
         <strong className="block text-body font-semibold text-label">{title}</strong>
         <span className="mt-0.5 block text-footnote text-label-2">{description}</span>

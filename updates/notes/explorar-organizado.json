@@ -1,0 +1,12 @@
+{
+  "eyebrow": "EXPLORAR",
+  "title": "Lançamento é o que já saiu",
+  "body": "Explorar agora separa Lançamentos e Futuros. A escolha entre grade e lista foi para “Filtros e exibição”, e sobra mais espaço para os jogos.",
+  "image": {
+    "file": "explorar-organizado.webp",
+    "alt": "Explorar com as opções Lançamentos e Futuros e a grade de jogos.",
+    "width": 860,
+    "height": 500,
+    "position": "top"
+  }
+}

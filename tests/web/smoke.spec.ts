@@ -21,14 +21,48 @@ test('opens the demo club page and its voting', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Hades' })).toBeVisible();
   await closeQuickVoting(page);
 
-  await page.getByRole('link', { name: 'Votar', exact: true }).click();
-  await expect(page).toHaveURL(/\/ranking$/);
-  await expect(page.getByRole('heading', { name: 'Votação', exact: true })).toBeVisible();
+  await page.getByRole('tab', { name: 'Votação', exact: true }).click();
+  await expect(page).toHaveURL(/\/c\/clube-do-jogo\?aba=votacao$/);
+  await closeQuickVoting(page);
+  await expect(page.getByRole('button', { name: 'Adicionar jogo à votação' })).toBeVisible();
 });
 
 test('legacy top-level club routes open the current club', async ({ page }) => {
   await page.goto('/jogo-do-mes');
   await expect(page).toHaveURL(/\/c\/clube-do-jogo$/);
   await page.goto('/ranking');
-  await expect(page).toHaveURL(/\/c\/clube-do-jogo\/ranking$/);
+  await expect(page).toHaveURL(/\/c\/clube-do-jogo\?aba=votacao$/);
+});
+
+test('the old club subpages open their tab', async ({ page }) => {
+  for (const [path, tab] of [['ranking', 'Votação'], ['membros', 'Membros'], ['estante', 'Estante'], ['ciclos', 'Estante']]) {
+    await page.goto(`/c/clube-do-jogo/${path}`);
+    await closeQuickVoting(page);
+    await expect(page.getByRole('tab', { name: tab, exact: true })).toHaveAttribute('aria-selected', 'true');
+  }
+});
+
+test('entering, reloading and leaving a club keeps the theme of the person', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('clube-do-jogo:theme', 'deluxe');
+    const seen: (string | undefined)[] = [];
+    Object.assign(window, { seenThemes: seen });
+    new MutationObserver(() => seen.push(document.documentElement.dataset.theme))
+      .observe(document, { subtree: true, attributes: true, attributeFilter: ['data-theme'] });
+  });
+  const themes = () => page.evaluate(() => [
+    ...new Set([...(window as unknown as { seenThemes: string[] }).seenThemes, document.documentElement.dataset.theme]),
+  ]);
+  await page.goto('/diario');
+  await expect(page.getByRole('heading', { name: 'Diário', level: 1 })).toBeVisible();
+  await page.getByRole('link', { name: /Clube do Jogo/ }).last().click();
+  await expect(page).toHaveURL(/\/c\/clube-do-jogo/);
+  await expect(page.getByRole('heading', { name: 'Hades' })).toBeVisible();
+  expect(await themes()).toEqual(['deluxe']);
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Hades' })).toBeVisible();
+  expect(await themes()).toEqual(['deluxe']);
+  await page.getByRole('link', { name: 'Diário' }).first().click();
+  await expect(page).toHaveURL(/\/diario/);
+  expect(await themes()).toEqual(['deluxe']);
 });

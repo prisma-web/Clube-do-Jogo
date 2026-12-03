@@ -16,7 +16,7 @@ function StarGlyph({ fill, outlined, className }: { fill: "full" | "half" | "emp
       {outlined ? (
         <Star aria-hidden className={cn("size-full text-label-2", fill === "full" && "invisible")} strokeWidth={1.5} />
       ) : (
-        <Star aria-hidden className="size-full fill-current text-fill" strokeWidth={0} />
+        <Star aria-hidden className="size-full fill-current text-label-4" strokeWidth={0} />
       )}
       {fill !== "empty" && (
         <Star
@@ -98,7 +98,7 @@ export function StarRatingInput({
         aria-valuemax={5}
         aria-valuenow={(value || 0) / 2}
         aria-valuetext={starsLabel(value)}
-        className="flex h-11 shrink-0 cursor-pointer touch-pan-y select-none items-center rounded-control outline-none focus-visible:shadow-[0_0_0_2px_var(--accent)]"
+        className="flex h-11 shrink-0 cursor-pointer touch-pan-y select-none items-center rounded-control outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--accent)]"
         onPointerDown={(event) => {
           event.currentTarget.setPointerCapture(event.pointerId);
           fromPointer(event.clientX);

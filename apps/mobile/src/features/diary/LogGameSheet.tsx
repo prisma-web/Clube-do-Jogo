@@ -1,15 +1,17 @@
-import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, Switch, Text, TextInput, View } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { Pressable, Switch, Text, TextInput, View } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import {
   DIARY_VISIBILITY_LABELS,
   GAME_STATUSES,
   LOG_CRITERIA,
+  LOG_PLATFORM_MAX_LENGTH,
   LOG_REVIEW_MAX_LENGTH,
   cleanLogCriteria,
   formatStarsNumber,
   logCriteriaAverage,
+  logPlatformChoices,
   parseDay,
   shiftPlayedDay,
   suggestedLogStatus,
@@ -20,8 +22,8 @@ import {
   type RatingDetails,
 } from '@clube-do-jogo/domain';
 import { gameCoverUrl } from '@/lib/media';
-import { Button } from '@/components/Button';
-import { Sheet } from '@/components/Sheet';
+import { Button, ButtonPair } from '@/components/Button';
+import { Sheet, SheetScrollView } from '@/components/Sheet';
 import { radii, spacing, themedStyles, typography, useThemeColors } from '@/theme';
 import { useDeleteLog, useDiaryVisibility, useGameDiary, useSaveLog, type DiaryGame } from '@/state/diary-queries';
 import { StarRatingInput } from './Stars';
@@ -46,14 +48,28 @@ export function LogGameSheet({ visible, game, entry, formKey, onClose, onSaved }
   onClose: () => void;
   onSaved?: () => void;
 }) {
+  const [dirty, setDirty] = useState(false);
   return (
-    <Sheet visible={visible && Boolean(game)} title={entry ? 'Editar registro' : 'Registrar'} onClose={onClose} avoidKeyboard>
-      {game ? <LogForm key={`${game.id}:${entry?.id ?? 'new'}:${formKey ?? 0}`} game={game} entry={entry} onDone={() => { onSaved?.(); onClose(); }} /> : null}
+    <Sheet visible={visible && Boolean(game)} title={entry ? 'Editar registro' : 'Registrar'} onClose={onClose} dirty={dirty}>
+      {game ? (
+        <LogForm
+          key={`${game.id}:${entry?.id ?? 'new'}:${formKey ?? 0}`}
+          game={game}
+          entry={entry}
+          onDirtyChange={setDirty}
+          onDone={() => { onSaved?.(); onClose(); }}
+        />
+      ) : null}
     </Sheet>
   );
 }
 
-function LogForm({ game, entry, onDone }: { game: DiaryGame; entry?: GameLog | null; onDone: () => void }) {
+function LogForm({ game, entry, onDirtyChange, onDone }: {
+  game: DiaryGame;
+  entry?: GameLog | null;
+  onDirtyChange: (dirty: boolean) => void;
+  onDone: () => void;
+}) {
   const colors = useThemeColors();
   const styles = useStyles();
   const statusMeta = gameStatusMeta(colors);
@@ -74,16 +90,27 @@ function LogForm({ game, entry, onDone }: { game: DiaryGame; entry?: GameLog | n
   const [platform, setPlatform] = useState(entry?.platform || '');
   const [replay, setReplay] = useState(entry?.replay ?? false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const snapshot = JSON.stringify([playedOn, statusChoice, visibilityChoice, rating, details, liked, review, spoiler, platform, replay]);
+  const [initialSnapshot] = useState(snapshot);
+  const dirty = snapshot !== initialSnapshot && !save.isPending;
+
+  useEffect(() => {
+    onDirtyChange(dirty);
+  }, [dirty, onDirtyChange]);
+  useEffect(() => () => onDirtyChange(false), [onDirtyChange]);
 
   const status = statusChoice ?? suggestedLogStatus(mine.data?.status);
   const visibility = visibilityChoice ?? preferred.data ?? 'followers';
   const sessions = (mine.data?.logs || []).filter(log => log.id !== entry?.id).length;
   const average = logCriteriaAverage(details);
   const rated = Object.keys(cleanLogCriteria(details) || {}).length;
-  const platformOptions = useMemo(
-    () => Array.from(new Set((game.platforms || []).map(name => name.trim()).filter(Boolean))).slice(0, 6),
-    [game.platforms],
+  const { options: platformOptions, custom: savedCustom } = useMemo(
+    () => logPlatformChoices({ gamePlatforms: game.platforms, current: entry?.platform }),
+    [game.platforms, entry?.platform],
   );
+  const [customOpen, setCustomOpen] = useState(Boolean(savedCustom));
+  const isOption = platformOptions.includes(platform.trim());
+  const showCustom = customOpen || (Boolean(platform.trim()) && !isOption);
   const busy = save.isPending || remove.isPending;
   const today = todayISO();
 
@@ -110,7 +137,7 @@ function LogForm({ game, entry, onDone }: { game: DiaryGame; entry?: GameLog | n
   }
 
   return (
-    <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+    <SheetScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
       <View style={styles.gameRow}>
         <Image source={{ uri: gameCoverUrl(game.image_url) }} style={styles.thumb} contentFit="cover" />
         <View style={styles.gameText}>
@@ -241,21 +268,43 @@ function LogForm({ game, entry, onDone }: { game: DiaryGame; entry?: GameLog | n
 
       <View style={styles.card}>
         <Text style={styles.cardLabel}>Plataforma</Text>
-        <TextInput
-          value={platform}
-          onChangeText={setPlatform}
-          placeholder="Opcional"
-          placeholderTextColor={colors.zinc600}
-          style={styles.input}
-          accessibilityLabel="Plataforma"
-          maxLength={80}
-        />
-        {platformOptions.length ? (
-          <View style={styles.chips}>
-            {platformOptions.map(option => (
-              <StatusChip key={option} label={option} selected={platform === option} onPress={() => setPlatform(current => (current === option ? '' : option))} />
-            ))}
-          </View>
+        <View style={styles.chips}>
+          {platformOptions.map(option => (
+            <StatusChip
+              key={option}
+              label={option}
+              selected={!showCustom && platform.trim() === option}
+              onPress={() => {
+                setCustomOpen(false);
+                setPlatform(current => (current.trim() === option ? '' : option));
+              }}
+            />
+          ))}
+          <StatusChip
+            label="Outro…"
+            selected={showCustom}
+            onPress={() => {
+              if (showCustom) {
+                setCustomOpen(false);
+                if (!isOption) setPlatform('');
+              } else {
+                setCustomOpen(true);
+                setPlatform('');
+              }
+            }}
+          />
+        </View>
+        {showCustom ? (
+          <TextInput
+            value={platform}
+            onChangeText={setPlatform}
+            placeholder="Escreva a plataforma"
+            placeholderTextColor={colors.zinc600}
+            style={styles.input}
+            accessibilityLabel="Qual plataforma?"
+            autoFocus={!platform}
+            maxLength={LOG_PLATFORM_MAX_LENGTH}
+          />
         ) : null}
       </View>
 
@@ -280,25 +329,26 @@ function LogForm({ game, entry, onDone }: { game: DiaryGame; entry?: GameLog | n
         <Text style={styles.error} accessibilityRole="alert">{(save.error || remove.error)!.message}</Text>
       ) : null}
 
-      <Button label={entry ? 'Salvar' : 'Registrar'} onPress={submit} loading={save.isPending} disabled={busy} />
-      {entry ? (
-        confirmDelete ? (
-          <View style={styles.confirmRow}>
-            <Button label="Cancelar" variant="secondary" onPress={() => setConfirmDelete(false)} style={styles.flex} />
-            <Button
-              label="Excluir registro"
-              variant="danger"
-              loading={remove.isPending}
-              disabled={busy}
-              onPress={() => remove.mutate({ id: entry.id }, { onSuccess: onDone })}
-              style={styles.flex}
-            />
-          </View>
-        ) : (
-          <Button label="Excluir registro" variant="ghost" onPress={() => setConfirmDelete(true)} disabled={busy} />
-        )
-      ) : null}
-    </ScrollView>
+      {!entry ? (
+        <Button label="Registrar" onPress={submit} loading={save.isPending} disabled={busy} />
+      ) : confirmDelete ? (
+        <ButtonPair
+          negative={{ label: 'Cancelar', onPress: () => setConfirmDelete(false) }}
+          positive={{
+            label: 'Excluir registro',
+            variant: 'danger',
+            loading: remove.isPending,
+            disabled: busy,
+            onPress: () => remove.mutate({ id: entry.id }, { onSuccess: onDone }),
+          }}
+        />
+      ) : (
+        <ButtonPair
+          negative={{ label: 'Excluir registro', onPress: () => setConfirmDelete(true), disabled: busy }}
+          positive={{ label: 'Salvar', onPress: submit, loading: save.isPending, disabled: busy }}
+        />
+      )}
+    </SheetScrollView>
   );
 }
 
@@ -327,7 +377,6 @@ function StatusChip({ label, icon, tint, selected, onPress }: {
 
 const useStyles = themedStyles(colors => ({
   body: { padding: spacing.lg, gap: spacing.md },
-  flex: { flex: 1 },
   gameRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   thumb: { width: 44, aspectRatio: 3 / 4, borderRadius: radii.sm, backgroundColor: colors.zinc900 },
   gameText: { flex: 1, minWidth: 0 },
@@ -352,7 +401,7 @@ const useStyles = themedStyles(colors => ({
   disabledText: { color: colors.zinc700 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36, paddingHorizontal: spacing.md, borderRadius: radii.full, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.surfaceSofter },
-  chipOn: { borderColor: colors.violet400, backgroundColor: colors.surface },
+  chipOn: { borderColor: colors.violet400, backgroundColor: colors.selected },
   chipLabel: { fontSize: 13, fontWeight: '600', color: colors.zinc400 },
   chipLabelOn: { color: colors.violet300, fontWeight: '800' },
   dayStepper: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
@@ -361,9 +410,8 @@ const useStyles = themedStyles(colors => ({
   input: { height: 44, borderRadius: radii.md, backgroundColor: colors.surfaceDeep, color: colors.foreground, paddingHorizontal: spacing.md, fontSize: 14 },
   segmented: { flexDirection: 'row', borderRadius: radii.full, backgroundColor: colors.surfaceDeep, padding: 3 },
   segment: { flex: 1, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: radii.full },
-  segmentOn: { backgroundColor: colors.surface },
+  segmentOn: { backgroundColor: colors.selected },
   segmentLabel: { fontSize: 13, fontWeight: '600', color: colors.zinc400 },
   segmentLabelOn: { color: colors.foreground, fontWeight: '800' },
   error: { color: colors.red300, fontSize: 13, fontWeight: '600' },
-  confirmRow: { flexDirection: 'row', gap: spacing.sm },
 }));

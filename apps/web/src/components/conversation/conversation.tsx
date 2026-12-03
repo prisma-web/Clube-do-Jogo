@@ -21,6 +21,7 @@ import { useStaleQuery } from "@/hooks/use-stale-query";
 import { CLUB_MEMBERS_KEY, fetchClubMembers, type ClubMember } from "@/lib/club-members";
 import { previewText, type ThreadKind, type ThreadMessage } from "@/lib/conversation";
 import { copyText } from "@/lib/invites";
+import { distanceToPageEnd, isRestoringScroll, moveWithinPage, revealElement, scrollToPageEnd } from "@/lib/scroll-restoration";
 import { createClient } from "@/lib/supabase/client";
 import { dayKey, formatDayHeading } from "@/lib/when";
 import { cn } from "@/lib/utils";
@@ -36,14 +37,6 @@ const EmojiPicker = dynamic(() => import("emoji-picker-react"), {
 type Candidate = Pick<ClubMember, "id" | "name" | "avatar_url" | "avatar_crop">;
 
 const NEAR_END = 140;
-
-function distanceToEnd() {
-  return document.documentElement.scrollHeight - (window.scrollY + window.innerHeight);
-}
-
-function scrollToEnd() {
-  window.scrollTo({ top: document.documentElement.scrollHeight });
-}
 
 function useMinuteTick() {
   const [now, setNow] = useState(() => Date.now());
@@ -182,7 +175,7 @@ export function Conversation({
   const pinned = useRef(startAtEnd);
   useEffect(() => {
     const onScroll = () => {
-      pinned.current = distanceToEnd() < NEAR_END;
+      pinned.current = distanceToPageEnd() < NEAR_END;
       if (pinned.current) setUnseen((count) => (count ? 0 : count));
     };
     window.addEventListener("scroll", onScroll, { passive: true });
@@ -197,26 +190,27 @@ export function Conversation({
     const previous = tracker.current;
     tracker.current = { ids: new Set(messages.map((message) => message.id)), firstId: messages[0]?.id ?? null };
     if (!previous) {
-      if (startAtEnd) {
-        scrollToEnd();
+      if (startAtEnd && isRestoringScroll()) pinned.current = false;
+      else if (startAtEnd) {
+        scrollToPageEnd();
         requestAnimationFrame(() => {
-          if (pinned.current) scrollToEnd();
+          if (pinned.current) scrollToPageEnd();
         });
       }
       return;
     }
     if (anchor.current && previous.firstId !== (messages[0]?.id ?? null)) {
       const element = document.getElementById(`message-${anchor.current.id}`);
-      if (element) window.scrollBy({ top: element.getBoundingClientRect().top - anchor.current.top });
+      if (element) moveWithinPage(window.scrollY + element.getBoundingClientRect().top - anchor.current.top);
       anchor.current = null;
     }
     let start = messages.length;
     while (start > 0 && !previous.ids.has(messages[start - 1].id)) start -= 1;
     const added = messages.slice(start);
     if (!added.length) return;
-    if (added.some((message) => message.user_id === myId) || distanceToEnd() < NEAR_END) {
+    if (added.some((message) => message.user_id === myId) || distanceToPageEnd() < NEAR_END) {
       pinned.current = true;
-      scrollToEnd();
+      scrollToPageEnd();
     } else {
       setUnseen((count) => count + added.length);
     }
@@ -224,9 +218,9 @@ export function Conversation({
 
   const keyboard = useKeyboardInset();
   useLayoutEffect(() => {
-    if (pinned.current && tracker.current) scrollToEnd();
+    if (pinned.current && tracker.current) scrollToPageEnd();
   }, [dockHeight, keyboard]);
-  useBottomAnchor(() => pinned.current && Boolean(tracker.current), scrollToEnd);
+  useBottomAnchor(() => pinned.current && Boolean(tracker.current), scrollToPageEnd);
 
   const jumpTo = useCallback(
     (id: string) => {
@@ -235,7 +229,7 @@ export function Conversation({
         toast.show({ message: "A mensagem original está mais acima. Carregue as anteriores para vê-la." });
         return;
       }
-      element.scrollIntoView({ block: "center", behavior: "smooth" });
+      revealElement(element, "center");
       setHighlighted(id);
       window.setTimeout(() => setHighlighted((current) => (current === id ? null : current)), 1600);
     },
@@ -390,7 +384,7 @@ export function Conversation({
           <div
             aria-hidden
             style={{ height: (dockHeight ? dockHeight + 12 : 76) + keyboard }}
-            className="max-[900px]:[html[data-typing]_&]:-mb-[calc(var(--tabbar-h)+env(safe-area-inset-bottom)+1.25rem)]"
+            className="max-[900px]:[html[data-kb-open]_&]:-mb-[calc(var(--tabbar-h)+env(safe-area-inset-bottom)+1.25rem)]"
           />
           <ComposerDock anchor={section} onHeight={setDockHeight}>
             {unseen > 0 && (
@@ -400,7 +394,7 @@ export function Conversation({
                   onClick={() => {
                     pinned.current = true;
                     setUnseen(0);
-                    window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "smooth" });
+                    scrollToPageEnd("smooth");
                   }}
                   className="glass-strong pointer-events-auto inline-flex min-h-11 items-center gap-1.5 rounded-button px-4 text-subhead font-semibold text-accent-text"
                 >

@@ -1,0 +1,113 @@
+import { FAVORITE_SLOTS, type BackdropFraming } from '@clube-do-jogo/domain';
+import type { DataSupabaseClient, Json } from './supabase';
+
+export interface ShowcaseGame {
+  id: string;
+  title: string;
+  image_url: string | null;
+}
+
+export interface ProfileShowcase {
+  gameIds: string[] | null;
+  games: ShowcaseGame[];
+  tone: string | null;
+  framing: Record<string, BackdropFraming> | null;
+  intensity: number | null;
+}
+
+export const DEFAULT_SHOWCASE: ProfileShowcase = { gameIds: null, games: [], tone: null, framing: null, intensity: null };
+
+const UNDEFINED_COLUMN = '42703';
+const UNIQUE_VIOLATION = '23505';
+
+export async function fetchProfileShowcase(supabase: DataSupabaseClient, userId: string): Promise<ProfileShowcase> {
+  const showcase = await readShowcase(supabase, userId);
+  if (!showcase.gameIds) return showcase;
+  const { data, error } = await supabase.from('games').select('id,title,image_url').in('id', showcase.gameIds);
+  if (error) throw error;
+  return { ...showcase, games: data ?? [] };
+}
+
+async function readShowcase(supabase: DataSupabaseClient, userId: string): Promise<ProfileShowcase> {
+  const publicProfile = await supabase.rpc('public_profile', { target_user: userId });
+  if (!publicProfile.error) return showcaseOf(publicProfile.data);
+  const read = (columns: string) => supabase.from('profiles').select(columns).eq('id', userId).maybeSingle();
+  let { data, error } = await read('backdrop_game_ids,backdrop_tone,backdrop_framing,backdrop_intensity');
+  if (error?.code === UNDEFINED_COLUMN) ({ data, error } = await read('backdrop_game_ids,backdrop_tone,backdrop_framing'));
+  if (error) throw error;
+  return showcaseOf(data);
+}
+
+function showcaseOf(data: unknown): ProfileShowcase {
+  if (!data || typeof data !== 'object') return DEFAULT_SHOWCASE;
+  const row = data as {
+    backdrop_game_ids?: string[] | null;
+    backdrop_tone?: string | null;
+    backdrop_framing?: Record<string, BackdropFraming> | null;
+    backdrop_intensity?: number | null;
+  };
+  return {
+    gameIds: row.backdrop_game_ids?.length ? row.backdrop_game_ids : null,
+    games: [],
+    tone: row.backdrop_tone ?? null,
+    framing: row.backdrop_framing && typeof row.backdrop_framing === 'object' ? row.backdrop_framing : null,
+    intensity: typeof row.backdrop_intensity === 'number' ? row.backdrop_intensity : null,
+  };
+}
+
+export async function saveProfileShowcase(supabase: DataSupabaseClient, userId: string, showcase: ProfileShowcase): Promise<void> {
+  const { error } = await supabase
+    .from('profiles')
+    .update({
+      backdrop_game_ids: showcase.gameIds?.length ? showcase.gameIds.slice(0, FAVORITE_SLOTS) : null,
+      backdrop_tone: showcase.tone,
+      backdrop_framing: showcase.framing as Json,
+      backdrop_intensity: showcase.intensity,
+    })
+    .eq('id', userId);
+  if (error) throw error;
+}
+
+export interface FavoriteArrangement {
+  added: string[];
+  shown: string[];
+  hidden: string[];
+}
+
+export async function saveFavoriteArrangement(supabase: DataSupabaseClient, userId: string, { added, shown, hidden }: FavoriteArrangement): Promise<void> {
+  if (added.length) {
+    const { error } = await supabase
+      .from('favorite_games')
+      .upsert(added.map(game_id => ({ user_id: userId, game_id })), { onConflict: 'user_id,game_id', ignoreDuplicates: true });
+    if (error) throw error;
+  }
+  const { error } = await supabase.rpc('arrange_favorite_games', { shown_ids: shown, hidden_ids: hidden });
+  if (error) throw error;
+}
+
+export interface FavoritePlace {
+  position: number | null;
+  hidden?: boolean;
+  created_at: string;
+}
+
+export async function addFavorite(supabase: DataSupabaseClient, userId: string, gameId: string, restored?: FavoritePlace | null): Promise<void> {
+  const { error } = await supabase.from('favorite_games').upsert(
+    {
+      user_id: userId,
+      game_id: gameId,
+      ...(restored && { created_at: restored.created_at }),
+      ...(restored?.position && { position: restored.position }),
+      ...(restored?.hidden && { hidden: true }),
+    },
+    { onConflict: 'user_id,game_id' },
+  );
+  if (error?.code === UNIQUE_VIOLATION && restored?.position) return addFavorite(supabase, userId, gameId, { ...restored, position: null });
+  if (error) throw error;
+}
+
+export async function removeFavorite(supabase: DataSupabaseClient, userId: string, gameId: string): Promise<FavoritePlace | null> {
+  const { data, error } = await supabase.from('favorite_games').delete().eq('user_id', userId).eq('game_id', gameId).select('*').maybeSingle();
+  if (error) throw error;
+  return data;
+}

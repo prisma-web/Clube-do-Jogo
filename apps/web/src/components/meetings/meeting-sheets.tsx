@@ -14,8 +14,9 @@ import { DateTimeField } from "@/components/ui/date-picker";
 import { Notice, TextArea } from "@/components/ui/form";
 import { ListRow, ListSection } from "@/components/ui/list";
 import { Segmented } from "@/components/ui/segmented";
-import { Sheet } from "@/components/ui/sheet";
+import { DiscardGuard, Sheet, SheetClose } from "@/components/ui/sheet";
 import { TextField } from "@/components/ui/text-field";
+import { useOnOpen } from "@/hooks/use-on-open";
 import { errorText } from "@/lib/club-rpc";
 import {
   MEETING_MODE_LABELS,
@@ -111,6 +112,15 @@ export function MeetingCreateSheet({
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  useOnOpen(open, () => {
+    setTitle("");
+    setMode("in_person");
+    setDate("");
+    setPlaceName("");
+    setPlaceUrl("");
+    setNotes("");
+    setError("");
+  });
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -125,11 +135,6 @@ export function MeetingCreateSheet({
         placeName,
         placeUrl,
       });
-      setTitle("");
-      setDate("");
-      setPlaceName("");
-      setPlaceUrl("");
-      setNotes("");
       onOpenChange(false);
       onCreated(meeting);
     } catch (reason) {
@@ -147,6 +152,7 @@ export function MeetingCreateSheet({
       description={manager ? undefined : "Um administrador aprova a proposta."}
     >
       <form onSubmit={submit} className="space-y-4 pt-1">
+        <DiscardGuard value={{ title, mode, date, placeName, placeUrl, notes }} />
         <TextField
           label="Título (opcional)"
           value={title}
@@ -214,19 +220,15 @@ export function MeetingEditSheet({
   const [notes, setNotes] = useState(meeting.notes || "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [wasOpen, setWasOpen] = useState(open);
-  if (open !== wasOpen) {
-    setWasOpen(open);
-    if (open) {
-      setTitle(meeting.title || "");
-      setMode(meeting.mode);
-      setDate(toLocalInputValue(meeting.starts_at));
-      setPlaceName(meeting.location_name || "");
-      setPlaceUrl(meeting.location_url || "");
-      setNotes(meeting.notes || "");
-      setError("");
-    }
-  }
+  useOnOpen(open, () => {
+    setTitle(meeting.title || "");
+    setMode(meeting.mode);
+    setDate(toLocalInputValue(meeting.starts_at));
+    setPlaceName(meeting.location_name || "");
+    setPlaceUrl(meeting.location_url || "");
+    setNotes(meeting.notes || "");
+    setError("");
+  });
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -258,6 +260,7 @@ export function MeetingEditSheet({
   return (
     <Sheet open={open} onOpenChange={onOpenChange} title="Editar encontro">
       <form onSubmit={submit} className="space-y-4 pt-1">
+        <DiscardGuard value={{ title, mode, date, placeName, placeUrl, notes }} />
         <TextField
           label="Título (opcional)"
           value={title}
@@ -323,6 +326,12 @@ export function SuggestOptionSheet({
   const [error, setError] = useState("");
   const [shown, setShown] = useState<"time" | "place">("time");
   if (kind && kind !== shown) setShown(kind);
+  useOnOpen(Boolean(kind), () => {
+    setDate("");
+    setName("");
+    setUrl("");
+    setError("");
+  });
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -360,6 +369,7 @@ export function SuggestOptionSheet({
       description="Sua sugestão já conta como “posso”."
     >
       <form onSubmit={submit} className="space-y-4 pt-1">
+        <DiscardGuard value={{ date, name, url }} />
         {shown === "time" ? (
           <DateField label="Data e hora" value={date} onChange={setDate} required />
         ) : (
@@ -421,15 +431,14 @@ export function DecideSheet({
   const [placeUrl, setPlaceUrl] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [wasOpen, setWasOpen] = useState(open);
-  if (open !== wasOpen) {
-    setWasOpen(open);
-    if (open) {
-      setTime(leadingMeetingOption(detail.options, "time")?.id || OTHER);
-      setPlace(leadingMeetingOption(detail.options, "place")?.id || LATER);
-      setError("");
-    }
-  }
+  useOnOpen(open, () => {
+    setTime(leadingMeetingOption(detail.options, "time")?.id || OTHER);
+    setPlace(leadingMeetingOption(detail.options, "place")?.id || LATER);
+    setDate("");
+    setPlaceName("");
+    setPlaceUrl("");
+    setError("");
+  });
   const timeChoice = time === OTHER || times.some((option) => option.id === time) ? time : OTHER;
   const placeChoice =
     place === OTHER || place === LATER || places.some((option) => option.id === place) ? place : LATER;
@@ -469,6 +478,7 @@ export function DecideSheet({
   return (
     <Sheet open={open} onOpenChange={onOpenChange} title="Decidir data e lugar" description={detail.meeting.label}>
       <form onSubmit={submit} className="space-y-6 pt-1">
+        <DiscardGuard value={{ time, place, date, placeName, placeUrl }} />
         <ListSection title="Data e hora">
           {times.map((option) => (
             <ListRow
@@ -551,6 +561,10 @@ export function CancelMeetingSheet({
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  useOnOpen(open, () => {
+    setReason("");
+    setError("");
+  });
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -575,6 +589,7 @@ export function CancelMeetingSheet({
       description={meeting.label}
     >
       <form onSubmit={submit} className="space-y-4 pt-1">
+        <DiscardGuard value={reason} />
         <p className="px-1 text-subhead text-label-2">
           {withdraw
             ? "A proposta sai da lista do clube. Não dá para desfazer."
@@ -651,10 +666,11 @@ export function RsvpReasonSheet({
           hint={`${reason.length} de ${RSVP_REASON_MAX_LENGTH} · aparece na lista de presença`}
           className="min-h-24"
         />
+        <DiscardGuard value={reason} />
         <div className="grid grid-cols-2 gap-2">
-          <Button variant="gray" onClick={() => onOpenChange(false)}>
-            Agora não
-          </Button>
+          <SheetClose asChild>
+            <Button variant="gray">Agora não</Button>
+          </SheetClose>
           <Button type="submit" loading={busy}>
             Salvar
           </Button>

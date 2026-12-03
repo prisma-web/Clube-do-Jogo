@@ -25,7 +25,7 @@ function getSnapshot() {
   return window.location.href;
 }
 
-function emitUrlChange() {
+export function emitUrlChange() {
   window.dispatchEvent(new Event(URL_CHANGE_EVENT));
 }
 
@@ -68,18 +68,19 @@ export function useUrlTab<T extends string>(key: string, values: readonly T[], f
   const params = useUrlParams();
   const candidate = params.get(key);
   const storageScope = typeof window === 'undefined' ? key : `${window.location.pathname}:${key}`;
-  const [stored, setStored] = usePersistentState<T>(`tab:${storageScope}`, fallback);
+  const [stored, setStored, storedReady] = usePersistentState<T>(`tab:${storageScope}`, fallback);
   const storedValue = values.includes(stored) ? stored : fallback;
-  const value = values.includes(candidate as T) ? candidate as T : storedValue;
+  const fromUrl = values.includes(candidate as T);
+  const value = fromUrl ? candidate as T : storedValue;
   useEffect(() => {
     if (values.includes(candidate as T) && candidate !== stored) setStored(candidate as T);
   }, [candidate, setStored, stored, values]);
   const setValue = useCallback((next: T) => {
     if (next === value) return;
     setStored(next);
-    pushUrl({ [key]: next === fallback ? null : next }, { __clubeAppNavigation: true });
+    replaceUrl({ [key]: next === fallback ? null : next });
   }, [fallback, key, setStored, value]);
-  return [value, setValue] as const;
+  return [value, setValue, fromUrl || storedReady] as const;
 }
 
 export function useUrlQuery() {

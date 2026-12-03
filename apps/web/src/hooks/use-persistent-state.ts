@@ -41,8 +41,46 @@ export function writeStoredValue<T>(
   return resolved;
 }
 
-let scope: string = ANONYMOUS_SCOPE;
+const SCOPE_KEY = `${PREFIX}last-scope`;
+const PENDING = '\u0000pending';
+const MISSING = '\u0000missing';
+
+export function storedSnapshot(storage: ViewStorage, scope: string | null, key: string): string {
+  if (scope === null) return PENDING;
+  try {
+    return storage.getItem(buildStorageKey(scope, key)) ?? MISSING;
+  } catch {
+    return MISSING;
+  }
+}
+
+export const SERVER_SNAPSHOT = PENDING;
+
+export function decodeSnapshot<T>(snapshot: string, fallback: T): { value: T; ready: boolean } {
+  if (snapshot === PENDING) return { value: fallback, ready: false };
+  if (snapshot === MISSING) return { value: fallback, ready: true };
+  try {
+    return { value: JSON.parse(snapshot) as T, ready: true };
+  } catch {
+    return { value: fallback, ready: true };
+  }
+}
+
+let scope: string | null = null;
+let scopeRead = false;
 let scopeTrackingStarted = false;
+
+function currentScope(): string | null {
+  if (!scopeRead) {
+    scopeRead = true;
+    try {
+      scope = window.localStorage.getItem(SCOPE_KEY);
+    } catch {
+      scope = null;
+    }
+  }
+  return scope;
+}
 
 function startScopeTracking() {
   if (scopeTrackingStarted || typeof window === 'undefined') return;
@@ -50,11 +88,17 @@ function startScopeTracking() {
   const supabase = createClient();
   const applyScope = (userId: string | null | undefined) => {
     const next = scopeFromUserId(userId);
-    if (next === scope) return;
+    try {
+      window.localStorage.setItem(SCOPE_KEY, next);
+    } catch {}
+    if (next === currentScope()) return;
     scope = next;
     window.dispatchEvent(new Event(SCOPE_EVENT));
   };
-  void supabase.auth.getSession().then(({ data }) => applyScope(data.session?.user?.id));
+  void supabase.auth.getSession().then(
+    ({ data }) => applyScope(data.session?.user?.id),
+    () => applyScope(currentScope() === ANONYMOUS_SCOPE ? null : currentScope()),
+  );
   supabase.auth.onAuthStateChange((_event, session) => applyScope(session?.user?.id));
 }
 
@@ -71,18 +115,17 @@ function subscribe(listener: () => void) {
 }
 
 export function usePersistentState<T>(key: string, fallback: T) {
-  const raw = useSyncExternalStore(
+  const snapshot = useSyncExternalStore(
     subscribe,
-    () => window.localStorage.getItem(buildStorageKey(scope, key)),
-    () => null,
+    () => storedSnapshot(window.localStorage, currentScope(), key),
+    () => SERVER_SNAPSHOT,
   );
-  let value = fallback;
-  if (raw !== null) {
-    try { value = JSON.parse(raw) as T; } catch { value = fallback; }
-  }
+  const { value, ready } = decodeSnapshot(snapshot, fallback);
   const setValue = useCallback((next: T | ((current: T) => T)) => {
-    writeStoredValue(window.localStorage, scope, key, fallback, next);
+    try {
+      writeStoredValue(window.localStorage, currentScope() ?? ANONYMOUS_SCOPE, key, fallback, next);
+    } catch {}
     window.dispatchEvent(new Event(CHANGE_EVENT));
   }, [fallback, key]);
-  return [value, setValue] as const;
+  return [value, setValue, ready] as const;
 }

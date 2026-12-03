@@ -89,8 +89,8 @@ Biblioteca pessoal é privada por padrão e não pertence ao clube. Notas privad
 legado de sincronização/base64 enquanto a decisão sobre imagens locais permanece pendente.
 
 Compras reais ficam desabilitadas por padrão. Configure preço premium, fornecedor, direitos,
-reembolsos, OAuth/SMTP/CAPTCHA, domínio e infraestrutura somente após homologação. A loja concede
-temas de R$ 3 ao clube; grants dependem do webhook, nunca da página de sucesso. Não há AdSense
+reembolsos, OAuth/SMTP/CAPTCHA, domínio e infraestrutura somente após homologação. Temas de
+clube não são mais vendidos; grants dependem do webhook, nunca da página de sucesso. Não há AdSense
 no lançamento inicial.
 
 Veja [operação](docs/operations.md). O material legal é uma minuta,

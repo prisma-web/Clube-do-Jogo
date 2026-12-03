@@ -2,6 +2,7 @@ import { rpcArgsWithNulls, type TablesInsert } from "@clube-do-jogo/data";
 import type { DataSupabaseClient } from "@clube-do-jogo/data";
 import {
   GAME_STATUSES,
+  sortFavorites,
   stableError,
   type DiaryVisibility,
   type FollowSuggestion,
@@ -46,6 +47,7 @@ export interface ShelfEntry {
 export interface FavoriteEntry {
   game: DiaryGame;
   position: number | null;
+  hidden?: boolean;
   created_at: string;
 }
 
@@ -169,7 +171,6 @@ export const diaryKeys = {
 
 export const DIARY_ERROR_TEXT: Record<string, string> = {
   log_date_future: "A data do registro não pode estar no futuro.",
-  favorites_limit: "Escolha até cinco jogos diferentes para o destaque.",
   game_not_found: "Este jogo não está mais no catálogo.",
   list_limit_reached: "Você chegou ao limite de 100 listas.",
   list_item_limit_reached: "Uma lista aceita até 500 jogos.",
@@ -276,15 +277,6 @@ export function shelvesByStatus(entries: readonly ShelfEntry[]): Record<GameStat
   return shelves;
 }
 
-export function sortFavorites(entries: readonly FavoriteEntry[]): FavoriteEntry[] {
-  return [...entries].sort((a, b) => {
-    if (a.position && b.position) return a.position - b.position;
-    if (a.position) return -1;
-    if (b.position) return 1;
-    return b.created_at.localeCompare(a.created_at);
-  });
-}
-
 export function audienceCode(audience: ProfileAudience): string {
   return audience.follower ? "seguidor" : "publico";
 }
@@ -370,7 +362,7 @@ export async function fetchShelves(supabase: DataSupabaseClient, userId: string)
 }
 
 export async function fetchFavorites(supabase: DataSupabaseClient, userId: string, audience?: ProfileAudience | null): Promise<FavoriteEntry[]> {
-  const columns = `position,created_at,game:games(${DIARY_GAME_COLUMNS})`;
+  const columns = `*, game:games(${DIARY_GAME_COLUMNS})`;
   const { data, error } = await (audience
     ? supabase.rpc("profile_preview_favorites", { as_follower: audience.follower }).select(columns)
     : supabase.from("favorite_games").select(columns).eq("user_id", userId)
@@ -589,18 +581,6 @@ export function saveStatus(supabase: DataSupabaseClient, userId: string, gameId:
     status
       ? supabase.from("game_statuses").upsert({ user_id: userId, game_id: gameId, status }, { onConflict: "user_id,game_id" })
       : supabase.from("game_statuses").delete().eq("user_id", userId).eq("game_id", gameId),
-  );
-}
-
-export function saveFavoriteHighlights(supabase: DataSupabaseClient, gameIds: string[]) {
-  return done(supabase.rpc("set_favorite_games", { game_ids: gameIds }));
-}
-
-export function saveFavorite(supabase: DataSupabaseClient, userId: string, gameId: string, favorite: boolean) {
-  return done(
-    favorite
-      ? supabase.from("favorite_games").upsert({ user_id: userId, game_id: gameId }, { onConflict: "user_id,game_id" })
-      : supabase.from("favorite_games").delete().eq("user_id", userId).eq("game_id", gameId),
   );
 }
 

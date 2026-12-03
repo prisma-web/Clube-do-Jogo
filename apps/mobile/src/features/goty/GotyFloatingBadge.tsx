@@ -78,6 +78,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  eyebrow: { color: gotyColors.goldStrong, fontSize: 8.5, fontWeight: '900', letterSpacing: 1.8, textTransform: 'uppercase' },
+  eyebrow: { color: gotyColors.goldStrong, fontSize: 11, fontWeight: '900' },
   title: { color: gotyColors.textStrong, fontSize: 12, fontWeight: '900', letterSpacing: -0.2, marginTop: 1 },
 });

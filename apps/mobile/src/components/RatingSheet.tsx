@@ -1,12 +1,12 @@
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Pressable, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { ratingCriterionLabels, ratingForScale, ratingFromScale, type RatingScale } from '@clube-do-jogo/domain';
 import type { RatingCriterion, RatingDetails, RatingMode } from '@clube-do-jogo/domain';
 import { radii, spacing, themedStyles, typography, useThemeColors } from '@/theme';
 import { useRatingScale } from '@/hooks/use-rating-scale';
 import { formatRatingValue } from '@/lib/format';
-import { Sheet } from './Sheet';
+import { Sheet, SheetScrollView } from './Sheet';
 import { Chip } from './Chip';
 import { Button } from './Button';
 
@@ -99,8 +99,8 @@ export function RatingSheet({
   }
 
   return (
-    <Sheet visible={visible} title="Sua avaliação" onClose={onClose} avoidKeyboard>
-      <ScrollView
+    <Sheet visible={visible} title="Sua avaliação" onClose={onClose}>
+      <SheetScrollView
         style={styles.bodyScroll}
         contentContainerStyle={styles.body}
         keyboardShouldPersistTaps="handled"
@@ -187,7 +187,7 @@ export function RatingSheet({
 
         {error ? <Text style={styles.errorText}>{error}</Text> : null}
 
-      </ScrollView>
+      </SheetScrollView>
       {!disabled ? (
         <View style={styles.footer}>
           <View style={styles.actions}>
@@ -365,7 +365,7 @@ const useStyles = themedStyles(colors => ({
     fontWeight: '800',
   },
   stepperInputDisabled: { opacity: 0.5 },
-  stepperMax: { ...typography.tiny, color: colors.zinc600 },
+  stepperMax: { ...typography.tiny, color: colors.zinc500 },
   errorText: { ...typography.small, color: colors.red300, fontWeight: '600' },
   actions: { flexDirection: 'row', gap: spacing.sm },
   actionButton: { flex: 1 },

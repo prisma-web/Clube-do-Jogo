@@ -41,9 +41,9 @@ test("logging the cycle game from its page (status and stars) updates the club p
     page.getByRole("button", { name: "Status: Jogando. Alterar" }),
   ).toBeVisible();
 
-  await page.goto(`/c/${club.slug}`);
+  await page.goto(`/c/${club.slug}?aba=membros`);
   await settle(page);
-  const progress = page.getByRole("region", { name: "Progresso do clube" });
+  const progress = page.getByRole("tabpanel", { name: "Membros" });
   await expect(progress.getByText("Jogando", { exact: true })).toBeVisible();
 
   await openGame(page, portal);
@@ -77,15 +77,16 @@ test("logging the cycle game from its page (status and stars) updates the club p
     .single();
   expect(row?.status).toBe("finished");
   expect(Number(row?.rating)).toBe(8);
-  await page.goto(`/c/${club.slug}`);
+  await page.goto(`/c/${club.slug}?aba=membros`);
   await settle(page);
   await expect(progress.getByText("Finalizou", { exact: true })).toBeVisible();
   await expect(
     progress.getByRole("img", { name: "4 de 5 estrelas" }),
   ).toBeVisible();
   await expect(progress.getByText("Jogando", { exact: true })).toHaveCount(0);
+  await page.getByRole("tab", { name: "Agora" }).click();
   await expect(
-    page.getByRole("link", {
+    page.getByRole("button", {
       name: `Progresso do clube: ${player.name}, finalizou`,
     }),
   ).toBeVisible();
@@ -116,7 +117,7 @@ test("a note written on the game's notes page stays there and is counted on the 
   await expect(page.getByRole("link", { name: /Anotações\s*1/ })).toBeVisible();
 });
 
-test("favorites (up to five, in order) and the profile vitrine", async ({
+test("favorites (all shown, in order, hideable) and the profile cover", async ({
   page,
 }) => {
   const curator = await createAccount("Curadora");
@@ -147,49 +148,45 @@ test("favorites (up to five, in order) and the profile vitrine", async ({
   await page.getByRole("button", { name: "Mais opções do perfil" }).click();
   await page.getByRole("menuitem", { name: "Editar favoritos" }).click();
   const editor = page.getByRole("dialog", { name: "Favoritos do perfil" });
-  for (const title of ["Portal", ...titles.slice(0, 4)]) {
-    await editor.getByRole("button", { name: "Escolher jogo" }).click();
-    await editor
-      .getByRole("button", {
-        name: new RegExp(`^Capa de ${title} ${title} \\d{4}$`),
-      })
-      .click();
+  for (const title of ["Portal", ...titles])
     await expect(
-      editor.getByRole("button", { name: `Tirar ${title} dos destaques` }),
-    ).toBeVisible();
-  }
-  await expect(
-    editor.getByRole("button", { name: "Escolher jogo" }),
-  ).toHaveCount(0);
-  await editor.getByRole("button", { name: "Subir Celeste" }).click();
+      editor.getByRole("button", { name: `Mostrar ${title} no perfil` }),
+    ).toHaveAttribute("aria-pressed", "true");
+  await editor
+    .getByRole("button", { name: "Mostrar Undertale no perfil" })
+    .click();
+  await editor
+    .getByRole("button", { name: "Mover Portal" })
+    .press("ArrowDown");
   await editor.getByRole("button", { name: "Salvar favoritos" }).click();
   await expect(editor).toBeHidden();
   const { data: saved } = await admin
     .from("favorite_games")
-    .select("game_id, position")
-    .eq("user_id", curator.id)
-    .not("position", "is", null)
-    .order("position");
-  const order = saved!.map(
-    (row) => [portal, ...games].find((g) => g.id === row.game_id)?.title,
-  );
-  expect(order).toEqual([
-    "Portal",
-    "Celeste",
-    "Hades",
-    "Hollow Knight",
-    "Stardew Valley",
-  ]);
+    .select("game_id, position, hidden")
+    .eq("user_id", curator.id);
+  const place = (title: string) =>
+    saved!.find(
+      (row) =>
+        row.game_id ===
+        [portal, ...games].find((game) => game.title === title)?.id,
+    );
+  expect(place("Portal")).toMatchObject({ position: 2, hidden: false });
+  expect(place("Undertale")).toMatchObject({ position: null, hidden: true });
+  await expect(
+    page
+      .getByRole("region", { name: "Jogos favoritos" })
+      .getByRole("listitem"),
+  ).toHaveCount(5);
 
   await page.getByRole("button", { name: "Mais opções do perfil" }).click();
-  await page.getByRole("menuitem", { name: "Editar vitrine" }).click();
-  const vitrine = page.getByRole("dialog", { name: "Editar vitrine" });
+  await page.getByRole("menuitem", { name: "Editar capa" }).click();
+  const vitrine = page.getByRole("dialog", { name: "Editar capa" });
   await expect(
     vitrine.getByRole("button", { name: "Tirar Portal do fundo" }),
   ).toBeVisible();
   await vitrine.getByRole("button", { name: "Tirar Portal do fundo" }).click();
   await vitrine.getByRole("radio", { name: "Esmeralda" }).click();
-  await vitrine.getByRole("button", { name: "Salvar vitrine" }).click();
+  await vitrine.getByRole("button", { name: "Salvar capa" }).click();
   await expect(vitrine).toBeHidden();
   const { data: profile } = await admin
     .from("profiles")

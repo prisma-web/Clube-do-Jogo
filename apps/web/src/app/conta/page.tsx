@@ -23,9 +23,8 @@ const LIBRARY_VISIBILITY = [
   { value: "club_members", label: "Meus clubes" },
 ];
 
-type Preferences = { use_club_theme: boolean; library_visibility: string; push_enabled: boolean };
+type Preferences = { library_visibility: string; push_enabled: boolean };
 const DEFAULT_PREFERENCES: Preferences = {
-  use_club_theme: true,
   library_visibility: "private",
   push_enabled: true,
 };
@@ -62,7 +61,7 @@ export default function AccountSettings() {
     let alive = true;
     void createClient()
       .from("account_preferences")
-      .select("use_club_theme,library_visibility,push_enabled")
+      .select("library_visibility,push_enabled")
       .eq("user_id", user.id)
       .maybeSingle()
       .then(
@@ -86,6 +85,7 @@ export default function AccountSettings() {
 
   const preferences = saved || DEFAULT_PREFERENCES;
   const locked = !saved || isDemo;
+  const hidden = !saved && !isDemo && !loadFailed ? "invisible" : undefined;
 
   async function update(change: Partial<Preferences>, message?: string) {
     if (!user || !saved) return;
@@ -99,7 +99,6 @@ export default function AccountSettings() {
       toast.show({ message: "Não foi possível salvar a preferência.", tone: "error" });
       return;
     }
-    if ("use_club_theme" in change) window.dispatchEvent(new Event("club-theme-updated"));
     if (message) toast.show({ message });
   }
 
@@ -126,38 +125,21 @@ export default function AccountSettings() {
         />
       )}
 
-      <section className="min-w-0">
-        <h2 className="mb-1.5 px-4 text-footnote font-medium uppercase tracking-wide text-label-2">Tema</h2>
-        <div className="card p-3">
-          <ThemeSelector />
-        </div>
-        <ul className="card mt-3 overflow-hidden">
-          <ListRow
-            title="Usar o tema do clube"
-            subtitle="Vale dentro de cada clube"
-            trailing={
-              <Switch
-                label="Usar o tema escolhido pelo clube"
-                checked={preferences.use_club_theme}
-                disabled={locked}
-                onCheckedChange={(use_club_theme) => void update({ use_club_theme })}
-              />
-            }
-          />
-        </ul>
-      </section>
+      <ThemeSelector />
 
       <ListSection title="Notificações">
         <ListRow title="Neste aparelho" subtitle="Mesmo com o app fechado" trailing={<PushNotificationButton />} />
         <ListRow
           title="Avisos dos meus clubes"
           trailing={
-            <Switch
-              label="Receber notificações dos meus clubes"
-              checked={preferences.push_enabled}
-              disabled={locked}
-              onCheckedChange={(push_enabled) => void update({ push_enabled })}
-            />
+            <span className={hidden}>
+              <Switch
+                label="Receber notificações dos meus clubes"
+                checked={preferences.push_enabled}
+                disabled={locked}
+                onCheckedChange={(push_enabled) => void update({ push_enabled })}
+              />
+            </span>
           }
         />
       </ListSection>
@@ -198,13 +180,15 @@ export default function AccountSettings() {
           title="Biblioteca"
           subtitle="Quem pode ver seus jogos"
           trailing={
-            <RowSelect
-              label="Visibilidade da biblioteca"
-              disabled={locked}
-              value={preferences.library_visibility}
-              options={LIBRARY_VISIBILITY}
-              onValueChange={(library_visibility) => void update({ library_visibility }, "Visibilidade atualizada")}
-            />
+            <span className={hidden}>
+              <RowSelect
+                label="Visibilidade da biblioteca"
+                disabled={locked}
+                value={preferences.library_visibility}
+                options={LIBRARY_VISIBILITY}
+                onValueChange={(library_visibility) => void update({ library_visibility }, "Visibilidade atualizada")}
+              />
+            </span>
           }
         />
       </ListSection>

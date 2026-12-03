@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Image } from 'expo-image';
+import { Ionicons } from '@expo/vector-icons';
 import {
   clubBadgeDescription,
-  clubBadgeKindLabels,
   clubBadgesEmptyLabel,
   clubBadgeTitle,
   gameCoverUrl,
@@ -12,13 +12,14 @@ import {
 } from '@clube-do-jogo/domain';
 import { formatMonth } from '@/lib/format';
 import { useClubBadges } from '@/state/badge-queries';
-import { radii, spacing, themedStyles, typography, useThemeColors, type ThemeColors } from '@/theme';
+import { imageArrival } from '@/lib/image-arrival';
+import { badgeInk, badgeTones, radii, spacing, themedStyles, typography } from '@/theme';
 
-function badgeTone(colors: ThemeColors, kind: ClubBadgeKind): string {
-  if (kind === 'finish_streak') return colors.supportCompleted;
-  if (kind === 'first_finisher') return colors.supportVote;
-  return colors.supportBacklog;
-}
+const badgeIcon: Readonly<Record<ClubBadgeKind, keyof typeof Ionicons.glyphMap>> = {
+  finish_streak: 'flame',
+  first_finisher: 'flag',
+  comment_of_month: 'chatbubble',
+};
 
 export function useMemberBadge(userId: string): ClubBadge | null {
   return useClubBadges().data?.[userId]?.[0] ?? null;
@@ -29,7 +30,6 @@ export function badgeMedalLabel(badge: ClubBadge): string {
 }
 
 export function BadgeMedal({ userId }: { userId: string }) {
-  const colors = useThemeColors();
   const styles = useStyles();
   const badge = useMemberBadge(userId);
   const [open, setOpen] = useState(false);
@@ -43,10 +43,10 @@ export function BadgeMedal({ userId }: { userId: string }) {
         accessibilityLabel={`Selo: ${label}`}
         accessibilityState={{ expanded: open }}
         hitSlop={8}
-        style={[styles.medal, { borderColor: badgeTone(colors, badge.kind) }]}
+        style={[styles.medal, { backgroundColor: badgeTones[badge.kind] }]}
         testID={`badge-medal-${userId}`}
       >
-        <Text style={styles.medalEmoji}>{clubBadgeKindLabels[badge.kind].emoji}</Text>
+        <Ionicons name={badgeIcon[badge.kind]} size={11} color={badgeInk} />
       </Pressable>
       {open ? <Text style={styles.medalLabel} numberOfLines={1}>{label}</Text> : null}
     </View>
@@ -54,20 +54,18 @@ export function BadgeMedal({ userId }: { userId: string }) {
 }
 
 function BadgeCard({ badge }: { badge: ClubBadge }) {
-  const colors = useThemeColors();
   const styles = useStyles();
-  const tone = badgeTone(colors, badge.kind);
   return (
     <View
-      style={[styles.card, { borderLeftColor: tone }]}
+      style={styles.card}
       accessible
       accessibilityLabel={`${clubBadgeTitle(badge)}, ${badge.game.title}. ${clubBadgeDescription(badge)}`}
       testID={`badge-card-${badge.id}`}
     >
       <View>
-        <Image source={{ uri: gameCoverUrl(badge.game.image_url) }} style={styles.cover} contentFit="cover" transition={160} />
-        <View style={[styles.cornerMedal, { borderColor: tone }]}>
-          <Text style={styles.cornerEmoji}>{clubBadgeKindLabels[badge.kind].emoji}</Text>
+        <Image source={{ uri: gameCoverUrl(badge.game.image_url) }} style={styles.cover} contentFit="cover" {...imageArrival(gameCoverUrl(badge.game.image_url))} />
+        <View style={[styles.cornerMedal, { backgroundColor: badgeTones[badge.kind] }]}>
+          <Ionicons name={badgeIcon[badge.kind]} size={14} color={badgeInk} />
         </View>
       </View>
       <View style={styles.cardText}>
@@ -87,7 +85,7 @@ export function BadgeShelf({ userId, own }: { userId: string; own: boolean }) {
   if (!badges.length && !own) return null;
   return (
     <View style={styles.shelf} testID="club-badges">
-      <Text style={styles.shelfTitle}>Selos · {badges.length}</Text>
+      <Text style={styles.shelfTitle}>Selos{badges.length ? <Text style={styles.shelfCount}> {badges.length}</Text> : null}</Text>
       {badges.length
         ? badges.map(badge => <BadgeCard key={badge.id} badge={badge} />)
         : <Text style={styles.empty}>{clubBadgesEmptyLabel}</Text>}
@@ -102,22 +100,21 @@ const useStyles = themedStyles(colors => ({
     width: 20,
     height: 20,
     borderRadius: 10,
-    borderWidth: 1.5,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.4)',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.surface,
   },
-  medalEmoji: { fontSize: 10, lineHeight: 13 },
   medalLabel: { ...typography.tiny, color: colors.zinc300, fontWeight: '700', flexShrink: 1 },
-  shelf: { gap: spacing.sm, marginBottom: spacing.lg },
-  shelfTitle: { ...typography.tiny, color: colors.zinc500, fontWeight: '900', textTransform: 'uppercase', letterSpacing: 1, paddingHorizontal: spacing.xs },
+  shelf: { gap: spacing.sm },
+  shelfCount: { fontWeight: '400', color: colors.zinc400 },
+  shelfTitle: { ...typography.h3, fontSize: 18, color: colors.foreground },
   card: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
     borderRadius: radii.xl,
     borderWidth: 1,
-    borderLeftWidth: 3,
     borderColor: colors.hairline,
     backgroundColor: colors.surfaceSofter,
     padding: spacing.sm,
@@ -131,12 +128,11 @@ const useStyles = themedStyles(colors => ({
     width: 24,
     height: 24,
     borderRadius: 12,
-    borderWidth: 1.5,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.4)',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.surface,
   },
-  cornerEmoji: { fontSize: 12, lineHeight: 15 },
   cardText: { flex: 1, minWidth: 0, gap: 1, marginLeft: spacing.xs },
   cardTitle: { ...typography.h3, color: colors.foreground },
   cardGame: { ...typography.small, color: colors.zinc400 },

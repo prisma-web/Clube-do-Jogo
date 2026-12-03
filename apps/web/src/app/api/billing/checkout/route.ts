@@ -18,7 +18,6 @@ export async function POST(request: Request) {
   let body: {
     clubId?: string;
     product?: string;
-    themeId?: string;
     months?: number;
     requestId?: string;
   };
@@ -27,6 +26,11 @@ export async function POST(request: Request) {
   } catch {
     return Response.json({ error: "Pedido inválido." }, { status: 400 });
   }
+  if (body.product === "theme")
+    return Response.json(
+      { error: "Temas de clube não são mais vendidos: cada pessoa usa o próprio tema." },
+      { status: 410 },
+    );
   if (!body.requestId || !uuidPattern.test(body.requestId))
     return Response.json(
       { error: "Identificador de compra inválido." },
@@ -44,38 +48,10 @@ export async function POST(request: Request) {
       { error: "Entre no clube antes de presentear." },
       { status: 403 },
     );
-  let amount = 0;
-  let label = "";
-  if (body.product === "theme") {
-    const { data: theme } = await db
-      .from("theme_catalog")
-      .select("*")
-      .eq("id", body.themeId || "")
-      .eq("active", true)
-      .maybeSingle();
-    if (!theme)
-      return Response.json({ error: "Tema indisponível." }, { status: 400 });
-    const { data: owned } = await db
-      .from("club_theme_licenses")
-      .select("theme_id")
-      .eq("club_id", member.club_id)
-      .eq("theme_id", theme.id)
-      .is("revoked_at", null)
-      .maybeSingle();
-    if (owned)
-      return Response.json(
-        { error: "O clube já possui este tema." },
-        { status: 409 },
-      );
-    amount = theme.price_cents;
-    label = theme.name;
-  } else if (
-    body.product === "premium" &&
-    [1, 3, 6, 12].includes(body.months || 0)
-  ) {
-    amount = Number(process.env[`PREMIUM_${body.months}_MONTHS_CENTS`]);
-    label = `Premium por ${body.months} meses`;
-  } else return Response.json({ error: "Produto inválido." }, { status: 400 });
+  if (body.product !== "premium" || ![1, 3, 6, 12].includes(body.months || 0))
+    return Response.json({ error: "Produto inválido." }, { status: 400 });
+  const amount = Number(process.env[`PREMIUM_${body.months}_MONTHS_CENTS`]);
+  const label = `Premium por ${body.months} meses`;
   if (!Number.isSafeInteger(amount) || amount <= 0)
     return Response.json(
       { error: "Preço ainda não configurado." },
@@ -86,8 +62,8 @@ export async function POST(request: Request) {
     club_id: member.club_id,
     buyer_id: userId,
     product: body.product,
-    theme_id: body.product === "theme" ? body.themeId : null,
-    months: body.product === "premium" ? body.months : null,
+    theme_id: null,
+    months: body.months,
     amount_cents: amount,
   };
   const { data: existing } = await admin
@@ -179,7 +155,7 @@ export async function POST(request: Request) {
       {
         error:
           created.error?.code === "23505"
-            ? "Já existe uma compra deste tema em andamento."
+            ? "Já existe uma compra igual em andamento."
             : "Não foi possível iniciar a compra.",
       },
       { status: created.error?.code === "23505" ? 409 : 500 },

@@ -2,7 +2,8 @@ import { Pressable, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { gameCoverUrl, type DiscoverItem } from '@clube-do-jogo/domain';
-import { decorAccentPanel, radii, spacing, themedStyles, useThemeColors } from '@/theme';
+import { decorPanel, radii, spacing, themedStyles, useThemeColors } from '@/theme';
+import { imageArrival } from '@/lib/image-arrival';
 import { RatingValue } from './RatingValue';
 
 export function peopleSummary(people: readonly string[] | undefined): string | null {
@@ -19,6 +20,7 @@ export function DiscoverGameCard({ item, onOpen, onOptions }: {
   const styles = useStyles();
   const { game } = item;
   const people = peopleSummary(item.people);
+  const cover = gameCoverUrl(game.image_url);
   return (
     <View style={styles.card}>
       <Pressable
@@ -30,8 +32,8 @@ export function DiscoverGameCard({ item, onOpen, onOptions }: {
         <Text style={styles.title} numberOfLines={1}>{game.title}</Text>
       </Pressable>
 
-      <Pressable onPress={onOpen} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.poster}>
-        <Image source={{ uri: gameCoverUrl(game.image_url) }} style={styles.cover} contentFit="cover" accessibilityLabel={`Capa de ${game.title}`} />
+      <Pressable onPress={onOpen} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={({ pressed }) => [styles.poster, pressed && styles.pressed]}>
+        <Image source={{ uri: cover }} style={styles.cover} contentFit="cover" accessibilityLabel={`Capa de ${game.title}`} {...imageArrival(cover)} />
         <View style={styles.overlay} pointerEvents="none">
           {item.activityCount ? (
             <View style={styles.badge}>
@@ -61,7 +63,7 @@ export function DiscoverGameCard({ item, onOpen, onOptions }: {
         accessibilityRole="button"
         accessibilityLabel={`Opções de ${game.title}`}
         hitSlop={8}
-        style={styles.menu}
+        style={({ pressed }) => [styles.menu, pressed && styles.pressed]}
       >
         <Ionicons name="ellipsis-horizontal" size={14} color={colors.white} />
       </Pressable>
@@ -78,11 +80,12 @@ const useStyles = themedStyles((colors, { decor }) => ({
     borderWidth: 1,
     borderColor: colors.hairline,
     backgroundColor: colors.surfaceSofter,
-    ...decorAccentPanel(decor),
+    ...decorPanel(decor),
   },
   header: { minHeight: 40, justifyContent: 'center', paddingLeft: spacing.sm, paddingRight: 40, paddingVertical: 6, ...(decor && { backgroundColor: decor.panelDeep }) },
   title: { fontSize: 11, fontWeight: '800', color: colors.foreground },
   poster: { aspectRatio: 264 / 374, backgroundColor: colors.zinc900 },
+  pressed: { opacity: 0.85 },
   cover: { width: '100%', height: '100%' },
   overlay: {
     position: 'absolute',

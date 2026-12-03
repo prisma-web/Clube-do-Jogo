@@ -77,7 +77,7 @@ export const GameStatusMenu = personal(function GameStatusMenu({
             className={cn("min-w-[9.75rem] justify-between px-4", className)}
           >
             <span className="inline-flex min-w-0 items-center gap-2">
-              <Icon aria-hidden />
+              <Icon aria-hidden className="max-[419px]:hidden" />
               <span className="truncate">{loading ? "Status" : status ? GAME_STATUS_LABELS[status] : "Status"}</span>
             </span>
             <ChevronsUpDown aria-hidden className="text-label-3" />

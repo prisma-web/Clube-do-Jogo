@@ -2,7 +2,7 @@
 
 Base: Apple Human Interface Guidelines, adaptado para PWA (Next.js + Tailwind v4 + Radix). Direção de
 produto em [product-direction.md](product-direction.md) §1, §2 e §7. Código: tokens em
-`apps/web/src/styles/`, primitives em `apps/web/src/components/ui/`, molas em `apps/web/src/lib/motion.ts`.
+`apps/web/src/styles/`, primitives em `apps/web/src/components/ui/`, curvas em `apps/web/src/lib/motion.ts`.
 
 ## Princípios
 
@@ -23,7 +23,7 @@ seguem o `color-scheme` do tema.
 | Grupo | Tokens CSS | Utilitários Tailwind |
 |---|---|---|
 | Fundos | `--bg` (agrupado), `--bg-2` (cartão), `--bg-3` (campo/realce), `--bg-raised` | `bg-bg`, `bg-bg-2`, `bg-bg-3`, `bg-raised` |
-| Rótulos | `--label`, `--label-2` (70%), `--label-3` (56%), `--label-4` (26%) | `text-label` … `text-label-4` |
+| Rótulos | `--label`, `--label-2` (70%), `--label-3` (56%), `--label-4` (42%) | `text-label` … `text-label-4` |
 | Fills | `--fill` … `--fill-4` (17/13/9/6% da tinta) | `bg-fill` … `bg-fill-4` |
 | Separador | `--separator` | `border-separator`, `divide-separator`, `.hairline-t/-b` |
 | Sistema | `--red-solid` (fundo com texto branco em AA), `--red --orange --yellow --green --mint --teal --blue --indigo --purple --pink --gray` | `text-sys-red`, `bg-sys-green`, … |
@@ -33,14 +33,29 @@ seguem o `color-scheme` do tema.
 | Fontes | `--font-body`, `--theme-font-display`, `--display-tracking` | `font-sans`, `font-display` |
 | Raios | `--r-control`, `--r-card`, `--r-sheet` (por tema; os nomes padrão do Tailwind ficam intactos) | `rounded-control`, `rounded-card`, `rounded-sheet` |
 | Forma dos controles | `--r-button` (botões, chips, segmented, switch, tab bar) e `--r-field` (campos; igual a `--r-button`). Cápsula por padrão; Deluxe 8 px, Retro Tech 2 px. Peça interna = raio externo − espaçamento; texto de várias linhas usa `min(var(--r-field), 1.25rem)` | `rounded-button`, `rounded-field` |
-| Molas | `--spring-smooth/snappy/bouncy/fast/quick/snappy-fast` (`linear()`) + `-dur` | `ease-smooth`, `ease-spring`, `ease-fast` |
+| Curvas | `--ease-out-expo` (abrir, indicador), `--ease-out-soft` (fechar), `--ease-sheet` (folhas, push) | `ease-smooth` |
+| Título de seção | 14 px semibold, caixa normal; nunca maiúsculas espaçadas | `.list-title` |
 | Shell | `--tabbar-h` (64 px), `--sidebar-w` (248 px) | |
 
 Não há mais ponte legada (paleta Tailwind remapeada, `--surface`, `--hairline`): cor literal do Tailwind
 (`zinc-*`, `violet-*`, `white/10`) não é tematizada e não deve entrar em código novo. `--theme-pattern`,
 `--theme-ambient` e `--theme-shadow` são o material do fundo de cada tema.
 
-**Contraste (AA):** temas de papel claro sobem `--label-2`/`--label-3` no próprio bloco de sementes; um tema
+**Contraste (AA), em todo tema e toda superfície** (cartão, aviso, notificação, chip, selo, campo, capa sem
+imagem, texto sobre foto):
+
+| O quê | Mínimo | Como garantir |
+|---|---|---|
+| Texto e placeholder | 4,5:1 | `label`, `label-2` ou `label-3`; nunca `opacity-*` sobre texto ativo |
+| Texto grande, ícone, estrela vazia, controle desativado | 3:1 | `label-4` é a tinta mais fraca que pode levar informação; `fill` é só fundo |
+| Cartão contra o fundo do tema | 1,1:1 | `--bg-2` claro o bastante, com `--card-shadow` de apoio |
+| Texto branco sobre foto ou arte | 4,5:1 | véu preto de 55% ou mais atrás do texto |
+| Botão desativado | 3:1 | a variante cinza, nunca o acento apagado |
+
+Conferir: `tests/api/theme-contrast.test.ts` mede os tokens de cada tema (`npm run test:api`), e
+`scripts/themes/contrast-audit.mts` mede as telas abertas ([themes-performance.md](themes-performance.md)).
+
+Temas de papel claro sobem `--label-2`/`--label-3` no próprio bloco de sementes; um tema
 cujo acento não segura 4,5:1 com `--accent-fg` aprofunda só `--accent-solid` (Ilha Pacífica). Um
 tema escuro de fundo muito saturado também pode subir rótulos, fills e separador (Bosque Luminoso: campos,
 chips e trilhos sumiam no azul-marinho). Vermelho em texto
@@ -58,7 +73,7 @@ Cada arquivo tem: (1) bloco de sementes (inclui os ajustes de contraste), (2) va
 | Clube Neon (`original`, padrão) | escuro | preto profundo, verde-limão de sinal chapado (a cor da marca), grade neutra sutil, vidro limpo. Sementes em `:root`. |
 | Deluxe | escuro | preto de colecionador, ouro, serifa Georgia nos títulos, raios contidos, treliça art déco contínua (losangos com estrela) no fundo. |
 | Retro Tech | claro | papel técnico, Geist Mono, raios de 2 px, sombras duras, caixa alta no conteúdo. |
-| Ilha Pacífica | claro | vida tranquila numa ilha: gramado com folhinhas, cadernetas creme com "degrau" chapado embaixo (sem vidro nem brilho), tinta marrom, verde-água e sol, Fredoka nos títulos, etiquetas de seção em cápsula, tab bar e sidebar como placas creme com bolha de sol na aba ativa. Original: nenhum nome, logo, personagem ou asset de franquia. |
+| Ilha Pacífica | claro | vida tranquila numa ilha: praia desfocada ao fundo, cadernetas creme com "degrau" chapado embaixo (sem vidro nem brilho), tinta marrom, verde-água e sol, Fredoka nos títulos, títulos e aba ativa na cor de cada seção, tab bar e sidebar como placas creme com bolha de sol na aba ativa. Original: nenhum nome, logo, personagem ou asset de franquia. |
 | Bosque Luminoso | escuro | noite azul, floresta pintada, vaga-lumes, luz ciano, títulos em Palatino. |
 | Fogueira Cósmica | escuro | observatório de campo: fogueira laranja contra o cosmos, ciano de sinal, Nunito nos títulos, cenas animadas (`cosmic-*`). Ver [theme-cosmic-campfire.md](theme-cosmic-campfire.md). |
 
@@ -71,20 +86,15 @@ que se move (o desfoque é refeito a cada quadro). Ajuste de cor de uma imagem f
 num `filter`. Sobre cena animada, navegação e cartões são quase opacos, sem desfoque de fundo (Fogueira
 Cósmica, Bosque Luminoso). A cena da Fogueira só é montada nesse tema; Reduzir movimento para tudo.
 
-**Herói do ciclo:** a capa não se mexe no hover (no toque o hover gruda); com ponteiro fino só acende um anel.
-O fundo é a capa tratada como impressão, não como desfoque: ampliada (1,6×), em escala de cinza, com contraste
-de cinema e só 5 px de desfoque, multiplicada por um monotom no tom do tema (`--hero-tone`, o acento misturado
-ao `--bg-2`: ciano no Neon, ouro no Deluxe, brasa na Fogueira). A leitura vem do véu: vinheta nas bordas e o
-`--bg-2` quase sólido onde fica o texto (embaixo no celular, à direita no desktop). Temas claros (Retro Tech,
-Ilha Pacífica) não usam o monotom: a capa clara e pouco desfocada fica sob o véu de papel. O destaque vem da
-arte, do selo com coroa e do título grande: sem halo colorido em volta do cartão nem brilho na capa, em nenhum
-tema. A turma aparece em grupos por situação (finalizou · jogando · não começou): uma pilha de até 4 avatares
-sobre um ponto na cor da situação (verde, azul, cinza) e a contagem; o toque leva ao Progresso do clube.
+**Herói do ciclo:** um `.card` comum. A arte é a de verdade, nítida: a primeira imagem do jogo
+(`screenshot_urls`) encostada no topo no celular (a capa sobe sobre a borda de baixo dela) e à direita no
+desktop; sem imagem, ou se ela falhar, ficam só a capa e o texto. "Jogo de novembro" e o prazo são texto, não
+pílulas. Sem capa desfocada no fundo, halo ou sombra de texto, em nenhum tema. Os membros aparecem em grupos por
+situação (finalizou · jogando · não começou): uma pilha de até 4 avatares sobre um ponto na cor da situação
+(verde, azul, cinza) e a contagem; o toque abre a aba Membros.
 
-**Evento do clube (GOTY):** uma cerimônia dentro do clube, com o material do herói do ciclo (`.cycle-hero*`,
-com o acabamento de cada tema): a capa do palpite de Jogo do Ano (ou do vencedor) impressa no fundo, o selo com
-coroa ("The Game Awards"), o título grande, a cerimônia e o prazo na pílula de tempo ("Palpites fecham em 16
-dias"). Embaixo, os seis indicados a Jogo do Ano como uma fila de capas reais do catálogo (✓ no palpite, coroa no
+**Evento do clube (GOTY):** uma cerimônia dentro do clube, num `.card` comum: o título grande, a cerimônia e o
+prazo em texto. Embaixo, os seis indicados a Jogo do Ano como uma fila de capas reais do catálogo (✓ no palpite, coroa no
 vencedor, os outros apagados depois do resultado) e os rostos de quem palpitou. Palpitar é **uma categoria por
 vez** numa sheet (`?modal=palpite&item=<slug>`; andar entre categorias substitui a entrada, o Voltar fecha):
 indicados em três colunas de capas, para caber inteira num 360×740; responder pela primeira vez passa sozinho à
@@ -129,7 +139,8 @@ Degradê só quando faz um trabalho, como a Apple usa:
   matiz só num material (o ouro do selo Deluxe, os cartões do Bosque); brilho tirado da própria arte (a faixa
   de capas desfocadas dos favoritos); ilustração de cena (fogo, planetas, céu da Fogueira) e texturas
   (scanlines do Retro Tech).
-- **Não pode:** bolha de luz radial decorativa atrás de conteúdo; preenchimento de dois matizes
+- **Não pode:** faixa colorida na borda de um cartão arredondado (a lombada do Retro Tech, de cantos retos, é a
+  exceção); bolha de luz radial decorativa atrás de conteúdo; preenchimento de dois matizes
   (acento → secundário) em botão, selo, ladrilho ou trilho; texto em degradê; fundo "aurora" de várias
   paradas; halo colorido (`box-shadow` com o acento) em botão, cartão ou capa.
 
@@ -139,7 +150,8 @@ Degradê só quando faz um trabalho, como a Apple usa:
 |---|---|
 | `Button`, `ButtonLink`, `buttonClass()` | `variant`: filled · tinted · gray · plain · destructive · glass; `size`: sm · md (44 pt) · lg; `block`, `loading`. |
 | `IconButton` | só ícone, `label` obrigatório; `size` sm/md (alvo sempre ≥ 44 pt). |
-| `Segmented` | `value`, `onChange`, `options`, `label`; pílula deslizante; setas do teclado. |
+| `Segmented` | controle que define um **valor** (ordem, filtro, tema, campo): `value`, `onChange`, `options`, `label`; `radiogroup`, pílula deslizante, setas escolhem. Não desliza. |
+| `TabBar` + `TabPanel` (`ui/segmented.tsx`, `ui/tab-swipe.tsx`) | controle que troca **vistas**: a mesma cara do `Segmented`, `tablist`/`tab` com `aria-controls`, setas/Home/End movem o foco e Enter/Espaço trocam. O conteúdo vai num `TabPanel` com o mesmo `id` e as mesmas `tabs`; deslizar o dedo para os lados troca de aba (ver Movimento). |
 | `SlidingIndicator` | indicador de barras (tab bar, sidebar, segmented): `find(root)`, `watch`. |
 | `ListSection`, `ListRow` | inset grouped. Linha: `leading`, `title`, `subtitle`, `trailing`, `href` ou `onClick`, `chevron`, `destructive`, `selected`. |
 | `Sheet` | `open`, `onOpenChange`, `title`, `description`, `trailing`; bottom sheet < 640 px, diálogo centralizado acima. |
@@ -157,8 +169,8 @@ Degradê só quando faz um trabalho, como a Apple usa:
 | `Select`, `RowSelect` (`ui/select.tsx`) | seletor próprio (nunca `<select>` nativo): `value`, `onValueChange`, `options` (`{ value, label, disabled? }`), `label`. `Select` tem a cara de campo (rótulo persistente, `hint`); `RowSelect` é o valor + setas à direita de um `ListRow`. A lista abre ancorada ao controle no celular e no desktop (pop-up button do iOS), ✓ na opção escolhida. Combobox "select-only" da APG: o foco fica no gatilho (`aria-activedescendant`); ↑ ↓ Home End PageUp PageDown, Enter/Espaço escolhem, digitar pula para a opção (sem acento: "nao" acha "Não alterar"), Esc/Voltar/toque fora fecham. |
 | `DatePicker`, `DateTimeField`, `Calendar` (`ui/date-picker.tsx`) | data própria em pt-BR (nunca `<input type="date">`/`datetime-local`, que abre o calendário do navegador em inglês). `DatePicker`: `value`/`onChange` em `YYYY-MM-DD`, `label`, `min`, `max`, `variant` row (pílula de `ListRow`) · field; mostra "24 de nov. de 2026" e abre um calendário ancorado (como o do Time Tracker): semana começa na segunda, hoje no acento, o dia escolhido preenchido, dias fora de `min`/`max` apagados, atalhos Hoje/Ontem (ou Hoje/Amanhã). Teclado: ← → dia, ↑ ↓ semana, Home/End, PageUp/PageDown mês (Shift: ano). `DateTimeField`: data + hora digitável ("1930", "19h" → 19:30), valor `YYYY-MM-DDTHH:mm`, `min` e `required` validados no campo de hora. |
 | `Popover`, `PopoverTrigger`, `PopoverAnchor`, `PopoverContent` (`ui/popover.tsx`) | popover de vidro ancorado, acima de sheets; fecha com Voltar/Esc/toque fora; nunca sai da tela (ver Celulares pequenos). Base do `Select` e do `DatePicker`. |
-| `Disclosure` (`ui/disclosure.tsx`) | acordeão: `summary`, `meta`, `open`/`onOpenChange` ou `defaultOpen`, classes do gatilho e do conteúdo. A seção cresce em altura com esmaecimento e o chevron gira (mola `disclosure`, ~300 ms, sem bounce), como o `DisclosureGroup` do SwiftUI; reduzido: instantâneo. Fechada, sai do DOM. Todo trecho que abre e fecha usa este (nada de `<details>` cru; a exceção é o Estúdio interno `/mvp`, só local, com CSS próprio, que mantém `<details>` e `<select>` nativos no formulário GET de filtros). |
-| `LikeButton`, `LikeHeart`, `useLikeBurst`, `heartColor` (`ui/like.tsx`) | todo ♥ que liga e desliga (curtir, favoritar). Ligar dá a recompensa: o coração encolhe, passa do tamanho e assenta, com um anel e seis faíscas que se espalham e somem (só transform/opacity, sem mexer no layout) e `navigator.vibrate(10)`. Desligar é discreto. Reduzido: só a cor. Um ♥ que chega já ligado (dados carregando, desfazer) não comemora. |
+| `Disclosure` (`ui/disclosure.tsx`) | acordeão: `summary`, `meta`, `open`/`onOpenChange` ou `defaultOpen`, classes do gatilho e do conteúdo. A seção cresce em altura com esmaecimento e o chevron gira (`motionTokens.disclose`, ease-out expo de 300 ms), como o `DisclosureGroup` do SwiftUI; reduzido: instantâneo. Fechada, sai do DOM. Todo trecho que abre e fecha usa este (nada de `<details>` cru; a exceção é o Estúdio interno `/mvp`, só local, com CSS próprio, que mantém `<details>` e `<select>` nativos no formulário GET de filtros). |
+| `LikeButton`, `LikeHeart`, `useLikeBurst`, `heartColor` (`ui/like.tsx`) | todo ♥ que liga e desliga (curtir, favoritar). Ligar dá a recompensa: o coração cresce até o tamanho final, com um anel e seis faíscas que se espalham e somem (só transform/opacity, sem mexer no layout) e `navigator.vibrate(10)`. Desligar é discreto. Reduzido: só a cor. Um ♥ que chega já ligado (dados carregando, desfazer) não comemora. |
 | `RowNumber`, `Stepper`, `TextArea` | formulário: `RowNumber` é o número à direita de um `ListRow`; `Stepper` − / + com `min`, `max`; `TextArea` com `label`, `hint`, `error`. |
 | `Notice` | aviso em linha: `tone`, `title` e `action` opcionais; o ícone leva a cor, o texto fica em rótulo (AA). Erros de formulário ficam aqui, não em toast. |
 | `Chip`, `ChipRow` | filtro ou etiqueta em cápsula (`selected`, `onClick`); `ChipRow` rola na horizontal sem quebrar (é um `HorizontalScroller`). |
@@ -190,20 +202,54 @@ capa nítida é o botão "Ampliar capa" (abre só ela); a Galeria mostra só cap
 
 - `useQuietOptimistic()` (`ui/optimistic.ts`): `optimistic(apply, rollback, request)` aplica na hora, desfaz só
   aquela mudança se o servidor recusar e avisa por toast. Para ações rápidas e reversíveis; formulários esperam.
-- `useTabParam(key, values, fallback)`: a aba de um `Segmented` mora na URL (`?list=…`), sem empilhar histórico.
+- **Foco por dentro:** todo anel de foco ou seleção fica dentro da borda do elemento (`outline-offset`
+  negativo, sombra `inset`, `ring-inset`), para nenhum contêiner com `overflow` cortá-lo.
+  `tests/lint/focus-rings.test.mjs` (`npm run test:lint`) falha num anel por fora.
+- `useTabParam(key, values, fallback)`: a aba de um `TabBar` mora na URL (`?list=…`), sem empilhar histórico.
 - Tons de estado (`styles/components.css`): `tone-positive | negative | warning | info | accent | neutral` escolhem a
   cor; `tone-text` dá o texto AA sobre cartão em qualquer tema e `tone-soft` o fundo suave. Sempre com texto.
+
+### Padrões de toda tela
+
+Valem no site e no app. Uma tela nova segue todos; um defeito corrigido numa tela é corrigido onde quer que o
+mesmo padrão apareça, de preferência no componente compartilhado.
+
+1. **Ordem dos botões:** o negativo à esquerda, o positivo à direita ("Não vou · Talvez · Vou";
+   "Cancelar · Salvar"). Vale para votos, confirmações, rodapés de sheet e escolhas em fila.
+2. **Números não são frase:** contagens ficam junto do que contam (no botão, na aba, numa coluna com número em
+   cima e rótulo embaixo: `ui/counts.tsx` no site). Nunca "3 vão · 0 talvez · 1 não", que quebra em telas
+   pequenas. Zero não aparece.
+3. **Tudo aparece, esconde-se o que não se quer:** listas pessoais (favoritos, capa) começam completas e com um
+   resultado automático bom. Nada fica vazio à espera de configuração. Um padrão automático pode ser restaurado.
+4. **Escolher é uma ação:** grades de opções (imagens, artes, temas, cores, ícones) não ficam abertas na tela de
+   ajustes. A tela mostra o que está em uso e um botão "Trocar…" que abre a escolha numa sheet.
+5. **Imagem escolhida pode ser enquadrada:** toda foto enviada passa por `ImageCropEditor` (site) ou o editor do
+   app, com arrastar, zoom e a prévia do lugar onde vai aparecer. O enquadramento é guardado separado da
+   imagem, para poder ser refeito.
+6. **Cada mensagem tem o seu contêiner:** mensagens, comentários, respostas e prévias deles têm balão ou cartão
+   próprio (`ui/bubble.tsx` no site), com cor diferente do fundo onde estão. Um cartão em volta da conversa com a cor dos balões os apaga.
+7. **Só opções que valem:** listas de escolha trazem apenas o que se aplica ao item (os consoles em que o jogo
+   existe), mais "Outro" quando a pessoa pode saber mais que o catálogo.
+8. **Modo de exibição mora nos filtros:** grade ou lista, ordem e densidade ficam em "Filtros e exibição", não
+   numa fila própria da tela.
+9. **Página longa vira abas:** seções independentes viram `TabBar` + `TabPanel`; o que dá identidade à página
+   (capa, herói) fica acima das abas.
+10. **O tema é da pessoa:** nenhuma tela, clube ou jogo troca o tema do app.
+11. **Sem enfeite genérico:** nada de faixa colorida na borda seguindo o arredondamento, título de seção em
+    maiúsculas espaçadas, brilho atrás de cartão ou emoji como ícone.
+12. **Editar é direto:** arrastar o próprio item na prévia, alça para ordenar, pinça para o zoom. Sem botão
+    "reposicionar" antes.
 
 ### Famílias de componentes
 
 | Pasta | O que tem |
 |---|---|
-| `components/diary` | diário pessoal: `LogGameSheet` (registrar), `GameStatusMenu` (status do jogo), `FollowButton`, `ProfileDiarySections`, `ProfileHero`, páginas do perfil (`profile-pages`: diário, listas, seguidores e seguindo de alguém), audiência da prévia de visitante (`profile-audience`), listas, favoritos e atividade de amigos. Tudo dentro de `PersonalScope` (cache da conta, não do clube); escritas em `useDiaryActions()`. |
-| `components/club` | `ClubMark` (ladrilho com a foto ou a arte do clube e as iniciais; só nome → monograma no acento), `ClubCover` / `ClubArtwork` / `useClubPicture` (imagem do clube, ver abaixo), `ClubShowcaseCard` (cartão grande da tela Clubes), `ClubPictureSettings` (foto e "Escolher arte" nos ajustes), `JoinClubSheet`, `CreateClubSheet`, `useOpenNewClub`, convite (`InviteSheet`, `InvitePreview`). |
+| `components/diary` | diário pessoal: `LogGameSheet` (registrar), `GameStatusMenu` (status do jogo), `FollowButton`, `ProfileHero` (vitrine, inteira no topo), `ProfileTabs` (o que vem abaixo dela), páginas do perfil (`profile-pages`: diário, listas, seguidores e seguindo de alguém), audiência da prévia de visitante (`profile-audience`), listas, favoritos e atividade de amigos. Tudo dentro de `PersonalScope` (cache da conta, não do clube); escritas em `useDiaryActions()`. |
+| `components/club` | `ClubMark` (ladrilho com a foto ou a arte do clube e as iniciais; só nome → monograma no acento), `ClubCover` / `ClubArtwork` / `useClubPicture` (imagem do clube, ver abaixo), `ClubShowcaseCard` (cartão grande da tela Clubes), `ClubPictureSettings` (imagem em uso, "Ajustar foto" e "Trocar imagem" nos ajustes), `JoinClubSheet`, `CreateClubSheet`, `useOpenNewClub`, convite (`InviteSheet`, `InvitePreview`). |
 | `components/meetings` | encontros: `useMeetings`, folhas de criar/editar e as peças (`DateTile`, `RsvpButtons`, pílulas de estado). |
 | `components/conversation` | conversa do clube, do ciclo e do encontro: `Conversation`, `MessageBubble`, `Composer`, `useThread`. |
 | `components/notifications` | central de notificações da aba Atividade. |
-| `components/goty` | GOTY de um clube (docs/goty.md): `GotyScreen` (herói, Bolão e Seu GOTY), `GotyHero`, `GotyGuessSheet` (uma categoria por vez), `GotyClubCard` (cartão da página do clube), `GotyPickerSheet` e `NomineeArt` (capa do indicado ou, sem capa, ícone do tipo e nome sobre o fill; `compact` só o ícone). Sem dourado próprio: o selo é o do herói do ciclo, e o resto usa os tokens do tema. |
+| `components/goty` | GOTY de um clube (docs/goty.md): `GotyScreen` (herói, Bolão e Seu GOTY), `GotyHero`, `GotyGuessSheet` (uma categoria por vez), `GotyClubCard` (cartão da página do clube), `GotyPickerSheet` e `NomineeArt` (capa do indicado ou, sem capa, ícone do tipo e nome sobre o fill; `compact` só o ícone). Só tokens do tema, sem dourado próprio. |
 
 ### Imagem do clube
 
@@ -213,13 +259,14 @@ capa nítida é o botão "Ampliar capa" (abre só ela); a Galeria mostra só cap
   quadrados; campos de cor chapados e formas gráficas, no máximo uma faixa tonal do mesmo matiz, sem roxo
   nem dependência do acento do tema). A arte é a escolhida por um admin (`club_settings.art`) ou, sem escolha, sorteada pelo id do
   clube: a mesma para todos os membros. `clubArt(club)` e `hasClubPicture(club)` (`lib/club-art.ts`) dizem
-  qual mostrar; o `Club` do `useClub()` já traz `art` e `pictureVersion`.
+  qual mostrar; o `Club` do `useClub()` já traz `art` e `pictureVersion`. O enquadramento da foto fica em
+  `club_pictures.crop` (o mesmo formato do avatar) e some quando a foto é trocada.
 - A foto é baixada uma vez por clube e versão (`useClubPicture`, cache do módulo); a arte aparece enquanto
   ela carrega.
 - As artes e as fotos têm cores próprias, como uma imagem: **texto sobre elas é branco sobre véu escuro em
   todos os temas** (gradiente preto embaixo, pílulas `bg-black/45`). Fora disso, nada de cor literal.
 - Tela Clubes: um cartão grande por clube (banner com papel, nome, membros e avatares; jogo do ciclo com
-  "faltam N dias" e "1 finalizou · 5 jogando"; engrenagem no canto para os ajustes), dados de
+  "faltam N dias" e quantos finalizaram e quantos estão jogando; engrenagem no canto para os ajustes), dados de
   `my_club_cards()` num pedido só. A tela continua existindo com um clube só: é onde ficam "Entrar com
   código" e "Criar clube" (o "+" da sidebar leva para lá) e é o destino depois de entrar.
 - Em outras superfícies a imagem é discreta: `ClubMark` (seletor de clubes, sidebar).
@@ -234,12 +281,22 @@ capa nítida é o botão "Ampliar capa" (abre só ela); a Galeria mostra só cap
   botão: aí só o destino da linha (ex.: a pilha do herói do ciclo leva ao progresso, onde cada linha leva ao
   perfil).
 - O perfil é público e é o mesmo para todos, com ou sem conta, sem depender de clube (docs/public-profiles.md):
-  nome, avatar, bio, favoritos de destaque, fundo exatamente como a pessoa montou e os números do que o
+  nome, avatar, bio, favoritos, capa e os números do que o
   leitor pode ver. Registros e listas seguem a própria visibilidade (pública, seguidores, privada); a
   biblioteca (jogos, status, consoles) segue a própria regra e, fechada, diz "Biblioteca privada", não
   "vazio". "Ver como os outros veem" (`?visao=visitante&como=publico|seguidor`) é o próprio perfil desenhado
   como o de outra pessoa, com os dados pedidos ao servidor para a audiência escolhida (`profile_preview_*`),
   nunca filtrados no cliente.
+- Todo favorito aparece no perfil, sem configurar nada: até cinco em leque, mais que isso numa mão de cartas
+  que rola de lado. "Editar favoritos" lista todos, com um olho para esconder e a alça para ordenar.
+- Todo perfil tem capa. Sem edição ela é automática (`automaticCover`: os cinco primeiros favoritos visíveis,
+  depois jogos do diário e da biblioteca, depois uma faixa só com a cor) e acompanha as mudanças. Salvar
+  qualquer mudança em "Editar capa" a deixa fixa; "Restaurar capa automática" apaga jogos e enquadramento e
+  mantém a cor.
+- Abaixo da vitrine o perfil tem um só conjunto de abas: Diário, Jogos, Listas (`?aba=`; `?list=` antigo abre
+  Jogos), no site e no app, pelas regras de `packages/domain/src/profile-view.ts`. No próprio perfil as três
+  sempre existem; no de outra pessoa só as que têm conteúdo, e com uma só não há barra. Biblioteca fechada é uma
+  linha no fim do Diário. Os números da vitrine são no máximo três (registros, seguidores, seguindo), sem zeros.
 - Sem conta, ações levam à entrada e voltam à página: `signInHref(path)` / `useSignInHref()`
   (`components/public-chrome.tsx`), ex.: o "Seguir" vira um link para `/entrar?next=<página>`. Páginas
   públicas sem conta (`isPublicBrowsePath`) abrem em `PublicChrome` (marca, Explorar, Entrar), sem tab bar.
@@ -253,35 +310,42 @@ capa nítida é o botão "Ampliar capa" (abre só ela); a Galeria mostra só cap
 
 - **Celular (< 900 px):** barra superior com material do fundo; tab bar flutuante de vidro com Clube,
   Explorar, Diário, Atividade (badge) e Perfil. Na aba Clube o título é um `TitleMenu` que abre a sheet de
-  clubes (clubes com monograma, papel e badge; "Criar clube" e "Entrar com código" abrem folhas). O clube é uma
-  página só (`/c/[slug]`): sem segmented de seções nem seletor de mês no topo.
+  clubes (clubes com monograma, papel e badge; "Criar clube" e "Entrar com código" abrem folhas). Na
+  página do clube a barra tem também a engrenagem "Ajustes do clube".
+- **Página do clube (`/c/[slug]`):** quatro abas (`TabBar`, `?aba=`, nomes em `clubTabLabels`). **Agora**: jogo do
+  ciclo, GOTY, próximo encontro e conversa. **Votação**: a votação inteira. **Membros**: quem é do clube, como
+  está no jogo do ciclo, convidar e administrar. **Estante**: meses fechados e selos. Só a aba aberta busca
+  dados. Trocar de clube mantém a aba. Encontros, conversa, convites, ajustes, GOTY e um ciclo passado são
+  páginas próprias.
 - **Desktop (≥ 900 px):** sidebar flutuante de vidro: "Clubes" (badges e "+"), o clube atual (abre a página do
-  clube) com um único subitem "Votação" (`/c/[slug]/ranking`), depois Explorar, Diário, Atividade, Perfil; menu
+  clube), depois Explorar, Diário, Atividade, Perfil; menu
   da conta no rodapé.
-- **Rotas:** Clube → `/c/[slug]` (`clubHomeHref`), ciclos passados em `/c/[slug]/ciclos` e
+- **Rotas:** Clube → `/c/[slug]` (`clubHomeHref`), abas com `clubTabHref`, ciclo passado em
   `/c/[slug]/ciclos/<AAAA-MM>` · Explorar → `/jogos` · Diário → `/diario` · Atividade → `/atividade` ·
   Perfil → `/perfil`. Seções em `lib/sections.ts` (`/listas/*` conta como Diário, `/conta/*` como Perfil).
   `/ranking`, `/jogo-do-mes` e `/admin` redirecionam no cliente para o último clube.
+  `/c/[slug]/ranking`, `/membros`, `/estante` e `/ciclos` redirecionam para a aba (`next.config.ts`).
 - **O clube selecionado só vale na aba Clube.** Ele vem da URL (`/c/[slug]`); Explorar, ficha do jogo, Diário e
-  Perfil não o leem, links para `/jogos/<id>` nunca ganham o prefixo do clube (`AppLink`) e o tema do clube
-  ("Usar o tema do clube") só se aplica em rotas `/c/*`: fora delas volta o tema da pessoa.
-- A votação rápida (baralho) só abre na página de votação do clube, nunca por cima da página do clube.
+  Perfil não o leem, links para `/jogos/<id>` nunca ganham o prefixo do clube (`AppLink`).
+- **O tema é sempre o da pessoa.** Clube não tem tema: entrar, sair ou trocar de clube não muda cor nenhuma.
+- **Voto e colocação, em qualquer tela** (votação, votação rápida, aba Agora, GOTY, retrospectiva): da esquerda para a
+  direita, do pior para o melhor (`voteChoices`, `voteChoicesByEra`); botões de voto sempre iguais entre si
+  (`VoteButtons` na web, `PreferenceButtons` no app); empatados juntos, com a colocação mostrada uma vez
+  (`PlacementMedal`, `rankingGroups`, `startsPlacement`).
+- **Lista da votação** (web e app): jogos com os mesmos pontos ficam num cartão só, sob uma colocação (medalha +
+  pontos, uma vez por grupo). A regra vive em `packages/domain/src/ranking-view.ts`. Cada jogo tem três botões
+  iguais de 56 px, Não · Neutro · Jogaria, com a contagem dentro; os rostos abrem quem votou. Num ciclo encerrado,
+  os três botões também abrem quem votou.
+- A votação rápida (baralho) só abre na aba Votação, nunca por cima das outras.
 - **Votar é responder:** "Não · Neutro · Jogaria" (`components/vote-choice-options.ts`). Neutro vale zero e não tem cor própria: fala a mesma língua das outras respostas no cinza do sistema (`tone-neutral`; marcado, `tone-soft tone-text`; no baralho, o mesmo botão tingido). Ele também é guardado, então o jogo sai do baralho rápido em qualquer aparelho. Só "Não" pede motivo.
-- **Voltar é exato** (`lib/scroll-restoration.ts`, montado no layout raiz): cada entrada do histórico guarda a
-  rolagem da janela (id em `history.state`, posições em sessionStorage); voltar/avançar reaplica a posição
-  quando a rota renderizou e a página tem altura, para se a pessoa rolar ou tocar e desiste em 3 s. Para a
-  posição achar o mesmo conteúdo, listas paginadas guardam as páginas carregadas no cache (`useStaleQuery`
-  com `merge`), busca e filtros moram na URL ou em estado persistente, e diálogos que precisam reabrir ao
-  voltar usam `useUrlDialog` (`?modal=`). Links para fora de um diálogo navegam com push normal: a entrada
-  anterior guarda o `?modal=` e o diálogo reabre. O "‹ Voltar" do app (`useAppBack`) só volta no histórico em
-  entradas alcançadas dentro do app; na entrada em que o app abriu, vai para a rota de reserva.
+- **Rolagem:** uma política só, em "Posição da rolagem".
 - **Links para uma seção da mesma página** usam `SectionLink` (`components/section-link.tsx`) ou
   `scrollToSection(id)`: rolam suavemente (pulo direto com Reduzir movimento), funcionam de novo depois de a
   pessoa rolar para longe (o hash não mudar não impede), trocam o hash sem empilhar histórico e param abaixo
-  da barra do topo pelo `scroll-margin-top` da seção (`scroll-mt-24`). Pelo teclado o foco vai para a seção.
+  da barra do topo pelo `scroll-padding` do `html` (não some um `scroll-mt-*` na seção). Pelo teclado o foco vai para a seção.
 - **Tocar de novo na aba em que se está** (tab bar e sidebar, `useTabRetap` em `components/tab-menus.tsx`),
   como no iOS: na página raiz da aba, rola suavemente até o topo (para a pessoa ver que é a mesma página;
-  pulo direto com Reduzir movimento); mais fundo na aba, volta para a raiz, já no topo.
+  pulo direto com Reduzir movimento); mais fundo na aba, volta para a raiz, onde ela estava.
 - **Menus por segurar** (adaptados da roda do Time Tracker): atalho, nunca o único caminho; o toque continua
   fazendo o que sempre fez. Segurar 350 ms abre (vibração curta onde há `navigator.vibrate`); deslizar e soltar
   escolhe; soltar sem deslizar deixa aberto como menu; soltar longe das opções cancela. Rolar nunca abre: dedo
@@ -300,8 +364,7 @@ capa nítida é o botão "Ampliar capa" (abre só ela); a Galeria mostra só cap
     (pelo ângulo a partir do centro, não pela direção do primeiro movimento), então toda opção é alcançável.
     Nada acende antes de o dedo deslizar; voltar ao centro não escolhe nada. Teclas: ← → (↑ ↓ na roda inteira).
   - **Abas (lista; `components/tab-menus.tsx`):** segurar a aba no celular, ou botão direito / tecla de menu no
-    item da sidebar. Clube → os clubes da pessoa (com um clube só, as páginas dele: Clube, Votação, Encontros,
-    Conversa, Ciclos; na sidebar os clubes já estão listados, então lá não há menu); Explorar → Populares,
+    item da sidebar. Clube → os clubes da pessoa (com um clube só, as abas e páginas dele; na sidebar os clubes já estão listados, então lá não há menu); Explorar → Populares,
     Melhores notas, Lançamentos, Anos futuros, Buscar e Filtros (`/jogos?ordem=`, `?buscar=1`, `?filtros=1`,
     aplicados uma vez e tirados da URL); Diário → Registrar e as quatro seções (`?aba=`); Atividade →
     Notificações (com as novas) e Amigos (`?aba=`); Perfil → Seu perfil, Editar perfil, Suas listas, Seus
@@ -388,6 +451,31 @@ mas não é otimizado.
 - **Fundo travado.** Sheets e diálogos Radix travam a rolagem do fundo sem mudar a posição (conferido: abrir
   e fechar não move a página).
 
+## Posição da rolagem
+
+Uma política para toda rota, aba, folha e lista, nos dois apps. Nenhuma tela decide sozinha.
+
+| Situação | Regra |
+| --- | --- |
+| Abrir uma página | começa no topo desde o primeiro quadro, mesmo com dados que chegam depois. `scroll={false}` não muda isso. |
+| Voltar e avançar | a posição exata da entrada do histórico, sem salto; a altura fica reservada enquanto os dados chegam (até 3 s) e um toque da pessoa encerra a espera. |
+| Seções da tab bar | cada uma guarda a posição e a aba, a lista e a busca da URL. Tocar na ativa sobe com animação. |
+| Abas de uma página (`TabBar` + `TabPanel`) | com a barra à vista, nada se move. Passada a barra, a aba nova começa no começo dela e a conhecida volta para onde estava. Trocar de aba não empilha histórico. |
+| Filtro, ordem ou lista trocada | começa no começo da lista. |
+| `#seção` | a página espera a seção existir e para abaixo da barra do topo (`scroll-padding`). |
+| Menu, folha, visualizador de imagem, teclado | não mexem na rolagem da página. |
+| Conversa e anotações | abrem no fim; ao voltar, ficam onde estavam. |
+
+- **Web:** `lib/scroll-restoration.ts`. Para mover a página use `scrollToPageTop`, `scrollToPageEnd`,
+  `revealElement` ou `moveWithinPage`; nunca `window.scrollTo`, `window.scrollBy` ou `scrollIntoView` na tela.
+  Para Voltar achar o mesmo conteúdo, listas paginadas guardam as páginas carregadas (`useStaleQuery` com
+  `merge`), busca e filtros moram na URL ou em estado persistente, e diálogos que reabrem ao voltar usam
+  `useUrlDialog`. O "‹ Voltar" do app (`useAppBack`) só volta no histórico em entradas alcançadas dentro do app.
+- **App:** a pilha e as abas do Expo Router guardam a posição. `Screen` já sobe ao tocar na aba ativa; lista
+  própria de uma aba recebe a ref de `useTabScrollToTop`. Lista reaproveitada para outro conteúdo leva `key`.
+- `tests/lint/scroll-policy.test.mjs` recusa tela que fuja disso; `tests/web/scroll-positions.spec.ts` mede as
+  rotas quadro a quadro.
+
 ## Rolagem horizontal
 
 Toda fila que rola de lado (chips, carrossel de imagens, faixas) usa `HorizontalScroller`; nada de
@@ -431,18 +519,24 @@ padrão, preferência de movimento reduzido).
 
 ## Movimento
 
-Molas Apple em CSS (`--spring-*`) e JS (`motionTokens` em `lib/motion.ts`), mesmas curvas.
+Tudo que responde a um toque usa curva de saída rápida, sem passar do ponto: tokens em `styles/tokens.css`,
+`motionTokens` em `lib/motion.ts` e, no app, `apps/mobile/src/lib/motion.ts`. Mola só para continuar o movimento
+de um dedo que soltou (`motionTokens.release`, `RELEASE_SPRING`), sempre sem quique.
 
 | Cenário | Comportamento |
 |---|---|
 | Troca de aba/seção | conteúdo troca na hora; só o indicador desliza (borda da frente lidera, a de trás segue). |
+| Deslizar entre abas | todo `TabBar` aceita o gesto (só toque): o painel segue o dedo a meia velocidade, resiste na primeira e na última aba, troca passados 30% da largura ou com um flick; a aba nova entra pelo lado do gesto com fade curto. Começo vertical é da rolagem. Ficam de fora: `data-no-tab-swipe`, áreas que rolam para o lado, `touch-action: none` (alças, sliders), campos de texto, 20 px das bordas, menus e folhas por cima. Reduce Motion: dissolve. |
+| Ícone da tab bar | a aba escolhida dá um pulinho (1 → 0,86 → 1, 240 ms) no `span` em volta do ícone, nunca no SVG; só na troca, nunca no primeiro paint; nada com Reduce Motion. |
+| Menus, popovers, listas | abrem com `--ease-out-expo` (160 ms no mouse, 240 ms no toque, a partir do gatilho) e fecham mais rápido com `--ease-out-soft`. |
 | Drill-down (lista → detalhe) | push lateral no celular (`.ui-push`, via `PageTransition`); instantâneo no desktop. |
-| Sheet | sobe com `smooth`; sai com `fast` (mais rápido). Desktop: fade + escala 0,94 → 1. |
-| Alerta | zoom de 1,1 com `snappy`; sai com fade. |
-| Toast | `bouncy` ao entrar, `fast` ao sair. |
-| Pressão | só no toque, e só controles compactos encolhem (`press:`); linhas e cartões largos só realçam; com mouse muda só o realce. |
-| Disclosure | altura + esmaecimento e chevron girando com `disclosure` (~300 ms, sem bounce). |
-| ♥ ligado | recompensa: mola com bounce 0,5 (a única acima do teto de 0,3, porque é comemoração, não transição) + anel e faíscas em ~500 ms. |
+| Sheet | sobe em 400 ms com `--ease-sheet`; sai em 260 ms. Desktop: fade + escala 0,96 → 1 em 260 ms, sai em 150 ms. |
+| Alerta | zoom de 1,05 → 1 em 240 ms, sem quique; sai com fade. |
+| Galeria de imagens | cada imagem volta para a própria miniatura, com o recorte e o raio dela; a faixa rola sem animação por trás do visor e a miniatura fica escondida enquanto a imagem está fora. Toque: `motionTokens.zoomOut`; arrastar para baixo: segue o dedo e continua com a velocidade dele, sem quique. Sem miniatura na tela (e no app): encolhe para 0,92 e some onde está. Reduce Motion: só o fade. |
+| Toast | entra em 300 ms, sai em 180 ms. |
+| Pressão | só no toque, e só controles compactos encolhem (`press:`); linhas e cartões largos só realçam; com mouse muda só o realce. O realce de `:active` espera 100 ms (um toque para rolar não pisca), exceto em escolhas (`aria-pressed/checked/selected`, `data-on`), alças de arrastar, `.touch-none` e campos de digitação, que respondem na hora. |
+| Disclosure | altura + esmaecimento e chevron girando com `motionTokens.disclose` (ease-out expo, 300 ms); fecha com `discloseOut` (200 ms). |
+| ♥ ligado | o coração cresce até o tamanho final, sem passar dele, com anel e faíscas em ~500 ms. |
 | Reduce Motion | sistema ou preferência do app (`html[data-reduce-motion]`): tudo vira dissolve. |
 | Reduce Transparency | vidro vira `--bg-raised` opaco. |
 
@@ -454,8 +548,12 @@ Molas Apple em CSS (`--spring-*`) e JS (`motionTokens` em `lib/motion.ts`), mesm
    guarda também em sessionStorage; `keepPrevious` mantém os dados da chave anterior enquanto a nova carrega.
 2. **Estado explícito:** `status` = `loading` · `empty` (com `isEmpty`, só após resposta) · `error` · `ready`.
    `QueryState` aplica o padrão; vazio nunca aparece carregando.
-3. **Skeleton com atraso:** todo `.ui-skeleton` fica invisível nos primeiros 300 ms (espaço reservado).
-   `DelayedSkeleton`/`useDelayedFlag` também garantem ≥ 400 ms visível.
+3. **Skeleton com atraso:** nenhum loader nos primeiros 400 ms de uma espera, e o que aparece fica ≥ 500 ms
+   (`LOADER_DELAY_MS`/`LOADER_MIN_MS` em `hooks/use-delayed-flag.ts`, padrões de `DelayedSkeleton` e
+   `useDelayedFlag`); todo `.ui-skeleton` solto fica invisível nos primeiros 400 ms (espaço reservado).
+   Nunca pintar um valor padrão, um vazio ou um "Nenhum…" antes de saber: segure o espaço do layout final.
+   Imagens já decodificadas aparecem no primeiro quadro; só as que chegam depois esmaecem
+   (`lib/image-arrival.ts`, usado por `GameCover` e `Avatar`).
 4. **Espaço reservado:** capas com `aspect-ratio`, listas com altura mínima, imagens com dimensões;
    `next/font` gera fallbacks com `size-adjust`; `scrollbar-gutter: stable`.
 5. **Verificação:** screenshots 390×844 e 1440×900 (Clube Neon, Fogueira Cósmica, um tema claro), vídeo

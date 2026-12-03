@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { motion } from 'motion/react';
-import { CheckCircle2, ChevronRight, Clock3, Compass, Gamepad2, MessageCircle, Star, Vote } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import {
   progressStatusLabels,
   type RatingScale,
@@ -10,11 +10,8 @@ import {
   type RetrospectiveYearData,
 } from '@clube-do-jogo/domain';
 import { Sheet } from '@/components/ui/sheet';
-import { cn } from '@/lib/utils';
 import { revealTransition, useRetrospectiveReducedMotion } from './retrospective-motion';
 import { formatCount, formatRating, GameRowButton, memberName, type RetrospectiveView } from './retrospective-shared';
-
-type Icon = React.ComponentType<{ className?: string }>;
 
 interface KpiRow {
   month: string;
@@ -26,8 +23,6 @@ interface KpiRow {
 
 interface KpiDefinition {
   id: string;
-  icon: Icon;
-  tone: string;
   label: string;
   value: string;
   explanation: string;
@@ -44,8 +39,6 @@ function clubKpis(data: RetrospectiveYearData): KpiDefinition[] {
   return [
     {
       id: 'cycles',
-      icon: Compass,
-      tone: 'text-violet-300',
       label: 'Ciclos',
       value: formatCount(data.stages.length),
       explanation: 'Cada ciclo é um mês com um jogo escolhido pelo clube. Estes são todos os ciclos do ano, em ordem.',
@@ -54,8 +47,6 @@ function clubKpis(data: RetrospectiveYearData): KpiDefinition[] {
     },
     {
       id: 'finishes',
-      icon: CheckCircle2,
-      tone: 'text-emerald-400',
       label: 'Zeradas',
       value: formatCount(data.totalFinishes),
       explanation: 'Quantas vezes alguém do clube terminou o jogo do ciclo. Cada membro que zerou conta uma vez por ciclo.',
@@ -64,8 +55,6 @@ function clubKpis(data: RetrospectiveYearData): KpiDefinition[] {
     },
     {
       id: 'comments',
-      icon: MessageCircle,
-      tone: 'text-sky-400',
       label: 'Comentários',
       value: formatCount(data.totalComments),
       explanation: 'Comentários publicados na linha do tempo de cada ciclo.',
@@ -74,8 +63,6 @@ function clubKpis(data: RetrospectiveYearData): KpiDefinition[] {
     },
     {
       id: 'votes',
-      icon: Vote,
-      tone: 'text-amber-400',
       label: 'Votos',
       value: formatCount(data.totalVotes),
       explanation: 'Votos registrados nas votações do ano, somando todos os jogos candidatos. Abaixo, quantos votos o jogo escolhido de cada ciclo recebeu.',
@@ -91,8 +78,6 @@ function personalKpis(personal: RetrospectivePersonalSummary, scale: RatingScale
   return [
     {
       id: 'finished',
-      icon: CheckCircle2,
-      tone: 'text-emerald-400',
       label: 'Finalizados',
       value: `${personal.finishedCount}/${personal.totalCycles}`,
       explanation: `Ciclos em que ${who} terminou o jogo, de ${plural(personal.totalCycles, 'ciclo', 'ciclos')} no ano.`,
@@ -101,8 +86,6 @@ function personalKpis(personal: RetrospectivePersonalSummary, scale: RatingScale
     },
     {
       id: 'started',
-      icon: Gamepad2,
-      tone: 'text-amber-400',
       label: 'Começados',
       value: formatCount(personal.startedCount),
       explanation: `Ciclos em que ${who} começou o jogo, mas não chegou ao fim.`,
@@ -111,8 +94,6 @@ function personalKpis(personal: RetrospectivePersonalSummary, scale: RatingScale
     },
     {
       id: 'hours',
-      icon: Clock3,
-      tone: 'text-sky-400',
       label: 'Horas estimadas',
       value: `${formatCount(personal.estimatedHours)} h`,
       explanation: 'Soma da duração estimada de cada jogo finalizado. Jogos começados e não terminados não contam.',
@@ -121,8 +102,6 @@ function personalKpis(personal: RetrospectivePersonalSummary, scale: RatingScale
     },
     {
       id: 'rating',
-      icon: Star,
-      tone: 'text-violet-300',
       label: 'Nota média',
       value: personal.averageRating === null ? '–' : formatRating(personal.averageRating, scale),
       explanation: `Média das notas que ${who} deu aos jogos do ano. Ao lado, a média do clube no mesmo jogo.`,
@@ -139,22 +118,21 @@ function personalKpis(personal: RetrospectivePersonalSummary, scale: RatingScale
 function KpiDialog({ kpi, onClose, onSelectStage }: { kpi: KpiDefinition; onClose: () => void; onSelectStage: (month: string) => void }) {
   return (
     <Sheet open onOpenChange={next => { if (!next) onClose(); }} title={`${kpi.label} · ${kpi.value}`} description={kpi.explanation}>
-      <div className="max-h-[min(64dvh,560px)] overflow-y-auto p-4">
+      <div className="max-h-[min(64dvh,560px)] overflow-y-auto px-6 py-4">
         {kpi.rows.length ? (
-          <ul className="space-y-2">
+          <ul className="space-y-0.5">
             {kpi.rows.map(row => (
               <li key={row.month}>
                 <GameRowButton month={row.month} title={row.title} coverUrl={row.coverUrl} onClick={() => { onClose(); onSelectStage(row.month); }}>
                   <span className="shrink-0 text-right">
-                    <strong className="block text-xs font-black tabular-nums text-zinc-100">{row.value}</strong>
-                    {row.caption && <span className="block text-[10px] font-bold tabular-nums text-zinc-500">{row.caption}</span>}
+                    <strong className="tabular block text-subhead font-semibold text-label">{row.value}</strong>
+                    {row.caption && <span className="tabular block text-footnote text-label-2">{row.caption}</span>}
                   </span>
                 </GameRowButton>
               </li>
             ))}
           </ul>
-        ) : <p className="py-6 text-center text-sm text-zinc-500">{kpi.emptyText}</p>}
-        {kpi.rows.length > 0 && <p className="mt-3 text-center text-[11px] font-bold text-zinc-600">Toque em um jogo para abrir o ciclo no mapa.</p>}
+        ) : <p className="py-6 text-center text-subhead text-label-2">{kpi.emptyText}</p>}
       </div>
     </Sheet>
   );
@@ -168,29 +146,22 @@ export function KpiStrip({ data, personal, view, scale, onSelectStage }: { data:
   const open = kpis.find(kpi => kpi.id === openId) ?? null;
   return (
     <>
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        {kpis.map((kpi, index) => {
-          const Icon = kpi.icon;
-          return (
-            <motion.button
-              key={`${personalView ? 'personal' : 'club'}-${kpi.id}`}
-              type="button"
-              onClick={() => setOpenId(kpi.id)}
-              aria-label={`${kpi.label}: ${kpi.value}. Ver detalhes`}
-              initial={reduced ? false : { opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={revealTransition(reduced, index)}
-              className="group flex min-w-0 items-center gap-2.5 rounded-2xl border border-white/8 bg-white/[0.025] px-3 py-2.5 text-left outline-none transition-colors hover:border-violet-400/30 hover:bg-violet-500/[0.06] focus-visible:ring-2 focus-visible:ring-violet-400"
-            >
-              <Icon className={cn('size-4 shrink-0', kpi.tone)} />
-              <span className="min-w-0 flex-1">
-                <strong className="block truncate text-base font-black tabular-nums text-zinc-100">{kpi.value}</strong>
-                <span className="block truncate text-[9px] font-black uppercase tracking-wider text-zinc-500">{kpi.label}</span>
-              </span>
-              <ChevronRight aria-hidden="true" className="size-3.5 shrink-0 text-zinc-600 transition group-hover:translate-x-0.5 group-hover:text-violet-300" />
-            </motion.button>
-          );
-        })}
+      <div className="card grid grid-cols-2 overflow-hidden sm:grid-cols-4">
+        {kpis.map((kpi, index) => (
+          <motion.button
+            key={`${personalView ? 'personal' : 'club'}-${kpi.id}`}
+            type="button"
+            onClick={() => setOpenId(kpi.id)}
+            aria-label={`${kpi.label}: ${kpi.value}. Ver detalhes`}
+            initial={reduced ? false : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={revealTransition(reduced, index)}
+            className="min-w-0 px-4 py-3.5 text-left transition-colors hover:bg-fill-4"
+          >
+            <strong className="tabular block truncate text-title2 text-label">{kpi.value}</strong>
+            <span className="flex items-center gap-0.5 text-footnote text-label-2"><span className="truncate">{kpi.label}</span><ChevronRight aria-hidden="true" className="size-3.5 shrink-0 text-label-3" /></span>
+          </motion.button>
+        ))}
       </div>
       {open && <KpiDialog kpi={open} onClose={() => setOpenId(null)} onSelectStage={onSelectStage} />}
     </>

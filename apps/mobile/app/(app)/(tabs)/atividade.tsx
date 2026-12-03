@@ -15,45 +15,43 @@ import {
 import { gameCoverUrl } from '@/lib/media';
 import { Screen } from '@/components/Screen';
 import { Avatar } from '@/components/Avatar';
+import { SwipeTabs, type SwipeTabOption } from '@/components/SwipeTabs';
 import { EmptyState, ErrorState, LoadingState } from '@/components/StateViews';
+import { useLoadingHold } from '@/hooks/use-loader-visible';
 import { Stars } from '@/features/diary/Stars';
 import { usePersistentState } from '@/hooks/use-persistent-state';
+import { useTabScrollToTop } from '@/hooks/use-tab-scroll-to-top';
 import { parsePushDestination, pushDestinationClubSlug } from '@/platform/push-navigation';
 import { useApp } from '@/state/app-provider';
 import { useFriendActivity, useMarkNotificationsRead, useNotifications } from '@/state/diary-queries';
-import { radii, spacing, themedStyles, typography, useThemeColors } from '@/theme';
+import { decorSquare, radii, spacing, themedStyles, typography, useThemeColors } from '@/theme';
 
 type Tab = 'notificacoes' | 'amigos';
 
 export default function ActivityScreen() {
   const styles = useStyles();
   const { isDemo } = useApp();
-  const [tab, setTab] = usePersistentState<Tab>('clube-do-jogo:mobile:activity-tab', 'notificacoes');
+  const [tab, setTab, tabStatus] = usePersistentState<Tab>('clube-do-jogo:mobile:activity-tab', 'notificacoes');
   const notifications = useNotifications();
   const unread = notifications.data?.filter(item => !item.read_at).length ?? 0;
+  const options: ReadonlyArray<SwipeTabOption<Tab>> = [
+    { value: 'notificacoes', label: 'Notificações', count: unread },
+    { value: 'amigos', label: 'Amigos' },
+  ];
   return (
     <Screen scroll={false} contentContainerStyle={styles.noPad}>
       <Text style={styles.pageTitle}>Atividade</Text>
-      <View style={styles.segmented} accessibilityRole="tablist">
-        {([['notificacoes', unread ? `Notificações · ${unread}` : 'Notificações'], ['amigos', 'Amigos']] as const).map(([value, label]) => (
-          <Pressable
-            key={value}
-            onPress={() => setTab(value)}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: tab === value }}
-            style={[styles.segment, tab === value && styles.segmentOn]}
-          >
-            <Text style={[styles.segmentLabel, tab === value && styles.segmentLabelOn]}>{label}</Text>
-          </Pressable>
-        ))}
-      </View>
-      {isDemo ? (
-        <EmptyState icon="notifications-outline" title="Sem atividade na demonstração" />
-      ) : tab === 'notificacoes' ? (
-        <Notifications query={notifications} />
-      ) : (
-        <Friends />
-      )}
+      {tabStatus.hydrated ? (
+        <SwipeTabs options={options} value={tab} onChange={setTab} fill barStyle={styles.segmented} accessibilityLabel="Seções da atividade">
+          {item => isDemo ? (
+            <EmptyState icon="notifications-outline" title="Sem atividade na demonstração" />
+          ) : item === 'notificacoes' ? (
+            <Notifications query={notifications} />
+          ) : (
+            <Friends />
+          )}
+        </SwipeTabs>
+      ) : null}
     </Screen>
   );
 }
@@ -64,6 +62,7 @@ function Notifications({ query }: { query: ReturnType<typeof useNotifications> }
   const router = useRouter();
   const { clubs, clubId, selectClub } = useApp();
   const markRead = useMarkNotificationsRead();
+  const listRef = useTabScrollToTop<FlatList<UserNotification>>();
   const items = query.data ?? [];
   const unread = items.some(item => !item.read_at);
 
@@ -77,11 +76,13 @@ function Notifications({ query }: { query: ReturnType<typeof useNotifications> }
     router.push(intent as Href);
   }
 
-  if (query.isLoading) return <LoadingState label="Carregando notificações…" />;
+  const loading = useLoadingHold(query.isLoading);
+  if (loading.hold) return <LoadingState label="Carregando notificações…" visible={loading.visible} />;
   if (query.isError) return <ErrorState message={query.error.message} onRetry={() => void query.refetch()} />;
   if (!items.length) return <EmptyState icon="notifications-outline" title="Nenhuma notificação" />;
   return (
     <FlatList
+      ref={listRef}
       data={items}
       keyExtractor={item => item.id}
       contentContainerStyle={styles.list}
@@ -95,7 +96,7 @@ function Notifications({ query }: { query: ReturnType<typeof useNotifications> }
       renderItem={({ item }) => {
         const detail = notificationDetail(item);
         return (
-          <Pressable onPress={() => void open(item)} accessibilityRole="button" style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
+          <Pressable onPress={() => void open(item)} accessibilityRole="button" style={({ pressed }) => [styles.row, !item.read_at && styles.rowUnread, pressed && styles.pressed]}>
             <View style={[styles.dot, !item.read_at && { backgroundColor: colors.violet400 }]} accessibilityLabel={item.read_at ? undefined : 'Não lida'} />
             <View style={styles.text}>
               <Text style={[styles.title, !item.read_at && styles.titleUnread]}>
@@ -125,10 +126,12 @@ function Friends() {
   const styles = useStyles();
   const router = useRouter();
   const feed = useFriendActivity();
+  const listRef = useTabScrollToTop<FlatList<FriendActivityItem>>();
   const items = useMemo(() => feed.data?.pages.flatMap(page => page.items) ?? [], [feed.data]);
   const following = feed.data?.pages[0]?.following_count ?? 0;
 
-  if (feed.isLoading) return <LoadingState label="Carregando atividade…" />;
+  const loading = useLoadingHold(feed.isLoading);
+  if (loading.hold) return <LoadingState label="Carregando atividade…" visible={loading.visible} />;
   if (feed.isError) return <ErrorState message={feed.error.message} onRetry={() => void feed.refetch()} />;
   if (!items.length) {
     return (
@@ -141,6 +144,7 @@ function Friends() {
   }
   return (
     <FlatList
+      ref={listRef}
       data={items}
       keyExtractor={(item: FriendActivityItem) => `${item.kind}:${item.id}`}
       contentContainerStyle={styles.list}
@@ -190,18 +194,15 @@ function Friends() {
   );
 }
 
-const useStyles = themedStyles(colors => ({
+const useStyles = themedStyles((colors, { decor }) => ({
   noPad: { paddingHorizontal: 0, paddingTop: 0 },
   pageTitle: { ...typography.h1, color: colors.foreground, paddingHorizontal: spacing.lg, paddingTop: spacing.md },
-  segmented: { flexDirection: 'row', marginHorizontal: spacing.lg, marginVertical: spacing.md, borderRadius: radii.full, backgroundColor: colors.surfaceDeep, padding: 3 },
-  segment: { flex: 1, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: radii.full },
-  segmentOn: { backgroundColor: colors.surface },
-  segmentLabel: { fontSize: 13, fontWeight: '600', color: colors.zinc400 },
-  segmentLabelOn: { color: colors.foreground, fontWeight: '800' },
-  list: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xxxl * 2, gap: spacing.xs },
+  segmented: { marginHorizontal: spacing.lg, marginVertical: spacing.md },
+  list: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xxxl * 2, gap: spacing.sm },
   markAll: { alignSelf: 'flex-end', paddingVertical: spacing.xs },
   markAllLabel: { fontSize: 13, fontWeight: '700', color: colors.violet300 },
-  row: { flexDirection: 'row', gap: spacing.md, paddingVertical: spacing.md, borderBottomWidth: 1, borderBottomColor: colors.hairline },
+  row: { flexDirection: 'row', gap: spacing.md, borderRadius: radii.lg, backgroundColor: colors.card, padding: spacing.md, ...decorSquare(decor) },
+  rowUnread: { backgroundColor: colors.surfaceSoft },
   pressed: { opacity: 0.8 },
   dot: { width: 8, height: 8, borderRadius: 4, marginTop: 6 },
   text: { flex: 1, minWidth: 0, gap: 2 },
@@ -211,7 +212,7 @@ const useStyles = themedStyles(colors => ({
   detail: { fontSize: 13, color: colors.zinc400 },
   when: { fontSize: 12, color: colors.zinc500, marginTop: 2 },
   footer: { paddingVertical: spacing.lg },
-  feedItem: { flexDirection: 'row', gap: spacing.md, paddingVertical: spacing.md, borderBottomWidth: 1, borderBottomColor: colors.hairline },
+  feedItem: { flexDirection: 'row', gap: spacing.md, borderRadius: radii.lg, backgroundColor: colors.card, padding: spacing.md, ...decorSquare(decor) },
   feedBody: { flex: 1, flexDirection: 'row', gap: spacing.md },
   marks: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 14 },
   review: { fontSize: 14, color: colors.zinc300, lineHeight: 20 },

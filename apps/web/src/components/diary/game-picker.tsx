@@ -103,7 +103,7 @@ export function GamePicker({
   );
   const active = debounced.length >= 2;
   const waiting = active && search?.term !== debounced;
-  const showSkeleton = useDelayedFlag(waiting && !search, 300, 400);
+  const showSkeleton = useDelayedFlag(waiting && !search);
 
   useEffect(() => {
     if (debounced.length < 2) return;
@@ -141,7 +141,7 @@ export function GamePicker({
         {!active ? (
           offered.length > 0 ? (
             <section>
-              <h3 className="mb-1.5 px-4 text-footnote font-medium uppercase tracking-wide text-label-2">{suggestionsTitle}</h3>
+              <h3 className="list-title mb-1.5 px-4">{suggestionsTitle}</h3>
               <Rows games={offered} taken={taken} onPick={onPick} />
             </section>
           ) : (

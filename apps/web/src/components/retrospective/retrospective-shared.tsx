@@ -82,9 +82,9 @@ export function CoverImage({ src, alt, className }: { src: string; alt: string; 
 }
 
 const toneRingClass: Record<StageTone, string> = {
-  finished: 'text-emerald-400',
-  started: 'text-amber-400',
-  skipped: 'text-zinc-600',
+  finished: 'text-sys-green',
+  started: 'text-sys-orange',
+  skipped: 'text-label-3',
 };
 
 export function ProgressRing({ ratio, tone, size, strokeWidth = 4 }: { ratio: number; tone: StageTone; size: number; strokeWidth?: number }) {
@@ -93,7 +93,7 @@ export function ProgressRing({ ratio, tone, size, strokeWidth = 4 }: { ratio: nu
   const clamped = Math.max(0, Math.min(1, ratio));
   return (
     <svg aria-hidden="true" width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="pointer-events-none absolute inset-0 -rotate-90">
-      <circle cx={size / 2} cy={size / 2} r={radius} fill="none" strokeWidth={strokeWidth} className="stroke-zinc-800" />
+      <circle cx={size / 2} cy={size / 2} r={radius} fill="none" strokeWidth={strokeWidth} className="stroke-[var(--fill-2)]" />
       {clamped > 0 && (
         <circle
           cx={size / 2}
@@ -111,8 +111,8 @@ export function ProgressRing({ ratio, tone, size, strokeWidth = 4 }: { ratio: nu
   );
 }
 
-export function SectionTitle({ icon: Icon, children }: { icon: React.ComponentType<{ className?: string }>; children: React.ReactNode }) {
-  return <h3 className="mb-3 flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.18em] text-zinc-500"><Icon className="size-3.5 text-violet-300" />{children}</h3>;
+export function SectionTitle({ children }: { children: React.ReactNode }) {
+  return <h3 className="mb-3 text-headline text-label">{children}</h3>;
 }
 
 export function memberName(profile: Profile): string {
@@ -125,7 +125,7 @@ export function MemberPicker({ members, selectedId, onSelect, label }: { members
       {members.map(member => {
         const selected = member.id === selectedId;
         return (
-          <button key={member.id} type="button" role="radio" aria-checked={selected} onClick={() => onSelect(member.id)} title={memberName(member)} className={cn('inline-flex min-h-11 items-center gap-2 rounded-full border py-1 pl-1 pr-3 text-xs font-extrabold outline-none transition focus-visible:ring-2 focus-visible:ring-violet-400', selected ? 'border-violet-400/40 bg-violet-500/15 text-violet-100' : 'border-white/8 bg-black/20 text-zinc-400 hover:text-zinc-200')}>
+          <button key={member.id} type="button" role="radio" aria-checked={selected} onClick={() => onSelect(member.id)} title={memberName(member)} className={cn('inline-flex min-h-11 items-center gap-2 rounded-button py-1 pl-1.5 pr-3.5 text-subhead transition-colors', selected ? 'bg-accent-soft font-semibold text-accent-text' : 'bg-fill-3 text-label-2 hover:bg-fill-2 hover:text-label')}>
             <Avatar src={member.avatar_url} crop={member.avatar_crop} name={member.name} className="size-8 text-[10px]" />
             <span className="max-w-24 truncate">{memberName(member)}</span>
           </button>
@@ -139,7 +139,7 @@ export function AnimatedBar({ percent, className, index = 0 }: { percent: number
   const reduced = useRetrospectiveReducedMotion();
   const width = `${Math.max(0, Math.min(100, percent))}%`;
   return (
-    <span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-zinc-800">
+    <span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-fill-2">
       <motion.span className={cn('block h-full rounded-full', className)} initial={reduced ? false : { width: 0 }} animate={{ width }} transition={revealTransition(reduced, index, 0.05)} />
     </span>
   );
@@ -147,14 +147,14 @@ export function AnimatedBar({ percent, className, index = 0 }: { percent: number
 
 export function GameRowButton({ month, title, coverUrl, onClick, children }: { month: string; title: string; coverUrl: string | null; onClick: () => void; children?: React.ReactNode }) {
   return (
-    <button type="button" onClick={onClick} className="group flex w-full min-w-0 items-center gap-3 rounded-2xl border border-white/6 bg-black/20 p-2 text-left outline-none transition hover:border-violet-400/30 focus-visible:ring-2 focus-visible:ring-violet-400">
-      <span className="block h-12 w-9 shrink-0 overflow-hidden rounded-md bg-zinc-900"><CoverImage src={gameCoverUrl(coverUrl)} alt="" /></span>
+    <button type="button" onClick={onClick} className="-mx-2 flex w-[calc(100%+1rem)] min-w-0 items-center gap-3 rounded-control px-2 py-1.5 text-left transition-colors hover:bg-fill-4">
+      <span className="block h-12 w-9 shrink-0 overflow-hidden rounded-md bg-fill-3"><CoverImage src={gameCoverUrl(coverUrl)} alt="" /></span>
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[10px] font-black uppercase tracking-wider text-zinc-500">{shortMonthLabel(month)}</span>
-        <span className="block truncate text-sm font-extrabold text-zinc-100">{title}</span>
+        <span className="block truncate text-footnote text-label-2">{shortMonthLabel(month)}</span>
+        <span className="block truncate text-body text-label">{title}</span>
       </span>
       {children}
-      <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-zinc-600 transition group-hover:translate-x-0.5 group-hover:text-violet-300" />
+      <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-label-4" />
     </button>
   );
 }

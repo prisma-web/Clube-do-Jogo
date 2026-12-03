@@ -1,3 +1,6 @@
+import { FAVORITE_SLOTS } from './diary';
+import { isFavoriteHidden } from './diary-view';
+
 export interface BackdropTone {
   key: string;
   label: string;
@@ -54,14 +57,36 @@ export function backdropTone(key: string | null | undefined): BackdropTone {
   return BACKDROP_TONES.find((entry) => entry.key === key) ?? BACKDROP_TONES[0];
 }
 
+export function backdropToneTints(tone: BackdropTone): boolean {
+  return tone.key === DEFAULT_BACKDROP_TONE || tone.saturation > 0;
+}
+
+interface CoverGame {
+  id: string;
+  image_url?: string | null;
+}
+
+export function automaticCover<T extends CoverGame>(
+  favorites: ReadonlyArray<{ game: T; position: number | null; hidden?: boolean }>,
+  library: readonly T[] = [],
+): T[] {
+  const pick = (games: readonly T[]) =>
+    [...new Map(games.filter((game) => game.image_url?.trim()).map((game) => [game.id, game])).values()].slice(0, FAVORITE_SLOTS);
+  const visible = favorites.filter((entry) => !isFavoriteHidden(entry));
+  const shown = pick(visible.map((entry) => entry.game));
+  if (shown.length) return shown;
+  const known = new Set(favorites.map((entry) => entry.game.id));
+  return pick(library.filter((game) => !known.has(game.id)));
+}
+
 export function backdropGames<T extends { id: string }>(
   chosen: readonly string[] | null | undefined,
-  favorites: readonly T[],
-  highlights: readonly T[],
+  known: readonly T[],
+  automatic: readonly T[],
 ): T[] {
-  const byId = new Map(favorites.map((game) => [game.id, game]));
+  const byId = new Map(known.map((game) => [game.id, game]));
   const picked = (chosen || []).map((id) => byId.get(id)).filter((game): game is T => Boolean(game));
-  return (picked.length ? picked : [...highlights]).slice(0, 5);
+  return (picked.length ? picked : [...automatic]).slice(0, FAVORITE_SLOTS);
 }
 
 export interface BackdropFraming {
@@ -70,7 +95,7 @@ export interface BackdropFraming {
   zoom: number;
 }
 
-export const FRAMING_ZOOM_MIN = 1;
+export const FRAMING_ZOOM_MIN = 0.1;
 export const FRAMING_ZOOM_MAX = 2.5;
 export const DEFAULT_FRAMING: BackdropFraming = { x: 0.5, y: 0.3, zoom: 1 };
 

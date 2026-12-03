@@ -126,7 +126,7 @@ function FeedSkeleton({ count = 4 }: { count?: number }) {
 function Suggestions({ people }: { people: readonly FollowSuggestion[] }) {
   return (
     <section aria-label="Sugestões de quem seguir">
-      <h3 className="mb-1.5 px-4 text-footnote font-medium uppercase tracking-wide text-label-2">Pessoas dos seus clubes</h3>
+      <h3 className="list-title mb-1.5 px-4">Pessoas dos seus clubes</h3>
       <ul className="card divide-y divide-separator overflow-hidden">
         {people.map((person) => (
           <li key={person.id} className="flex min-h-[4rem] items-center gap-3 px-4 py-2">

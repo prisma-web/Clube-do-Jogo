@@ -25,7 +25,7 @@ export function PlatformPicker({ visible, onClose }: { visible: boolean; onClose
   const results = (searchQuery.data ?? []).filter(platform => !ownedIds.has(platform.igdb_platform_id));
 
   return (
-    <Sheet visible={visible} title="Minhas plataformas" onClose={onClose} avoidKeyboard>
+    <Sheet visible={visible} title="Minhas plataformas" onClose={onClose}>
       <View style={styles.content}>
         <TextInput
           value={query}
@@ -142,6 +142,6 @@ const useStyles = themedStyles(colors => ({
   rowLabel: { flex: 1, ...typography.small, color: colors.zinc300, fontWeight: '700' },
   iconButton: { width: 32, height: 32, borderRadius: radii.md, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(139,92,246,0.12)' },
   iconButtonDanger: { backgroundColor: 'rgba(239,68,68,0.1)' },
-  emptyText: { ...typography.small, color: colors.zinc600 },
+  emptyText: { ...typography.small, color: colors.zinc500 },
   error: { color: colors.red300, fontSize: 11, fontWeight: '600' },
 }));

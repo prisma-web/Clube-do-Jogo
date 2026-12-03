@@ -121,7 +121,7 @@ export function HorizontalScroller({
   return (
     <div
       className={cn(
-        "relative has-[>[data-hs-scroller]:focus-visible]:outline-2 has-[>[data-hs-scroller]:focus-visible]:outline-offset-2 has-[>[data-hs-scroller]:focus-visible]:outline-accent/75",
+        "relative has-[>[data-hs-scroller]:focus-visible]:outline-2 has-[>[data-hs-scroller]:focus-visible]:-outline-offset-2 has-[>[data-hs-scroller]:focus-visible]:outline-accent/75",
         className,
       )}
     >

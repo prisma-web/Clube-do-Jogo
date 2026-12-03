@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { formatMonth, monthClosingLabels, monthKey, shiftMonth } from '@clube-do-jogo/domain';
 
 async function closeQuickVoting(page: Page) {
@@ -9,15 +9,31 @@ async function closeQuickVoting(page: Page) {
   }
 }
 
+function textContrast(target: Locator) {
+  return target.evaluate(element => {
+    const context = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
+    const luminance = (color: string) => {
+      context.clearRect(0, 0, 1, 1);
+      context.fillStyle = color;
+      context.fillRect(0, 0, 1, 1);
+      const [red, green, blue] = [...context.getImageData(0, 0, 1, 1).data].slice(0, 3)
+        .map(channel => channel / 255)
+        .map(channel => (channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+    };
+    const style = getComputedStyle(element);
+    const [light, dark] = [luminance(style.color), luminance(style.backgroundColor)].sort((a, b) => b - a);
+    return (light + 0.05) / (dark + 0.05);
+  });
+}
+
 test('estante, gráfico sem distorção, volta para a discussão e contraste do botão em todos os temas', async ({ page }) => {
   const closedMonth = shiftMonth(monthKey(), -1);
   await page.goto('/c/clube-do-jogo');
   await closeQuickVoting(page);
 
-  const entry = page.locator('.club-shelf-entry');
-  await expect(entry).toBeVisible();
-  await entry.click();
-  await expect(page).toHaveURL(/\/c\/clube-do-jogo\/estante$/);
+  await page.getByRole('tab', { name: 'Estante', exact: true }).click();
+  await expect(page).toHaveURL(/\/c\/clube-do-jogo\?aba=estante$/);
 
   const backCover = page.locator('.month-back-cover');
   await expect(backCover).toBeVisible();
@@ -38,15 +54,7 @@ test('estante, gráfico sem distorção, volta para a discussão e contraste do 
 
   const cta = closingPost.getByRole('link', { name: monthClosingLabels.openShelf });
   for (const theme of ['original', 'deluxe', 'retro-tech', 'peaceful-island', 'luminous-grove', 'cosmic-campfire']) {
-    const expected = await page.evaluate(value => {
-      document.documentElement.dataset.theme = value;
-      const probe = document.createElement('span');
-      probe.style.color = 'var(--accent-fg)';
-      document.body.appendChild(probe);
-      const color = getComputedStyle(probe).color;
-      probe.remove();
-      return color;
-    }, theme);
-    await expect(cta).toHaveCSS('color', expected);
+    await page.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
+    await expect.poll(() => textContrast(cta), { message: theme }).toBeGreaterThanOrEqual(4.5);
   }
 });

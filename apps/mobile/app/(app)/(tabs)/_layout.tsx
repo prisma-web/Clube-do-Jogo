@@ -14,7 +14,7 @@ function icon(active: IconName, inactive: IconName) {
 }
 
 export default function TabsLayout() {
-  const { colors, shape } = useNativeTheme();
+  const { colors, shape, scene } = useNativeTheme();
   const notifications = useNotifications();
   const unread = notifications.data?.filter(item => !item.read_at).length ?? 0;
   const playSignal = useUiSignal();
@@ -24,6 +24,8 @@ export default function TabsLayout() {
       screenListeners={{ tabPress: () => playSignal('navigate') }}
       screenOptions={{
         headerShown: false,
+        sceneStyle: { backgroundColor: scene === 'none' ? colors.background : 'transparent' },
+        tabBarHideOnKeyboard: true,
         tabBarActiveTintColor: colors.violet400,
         tabBarInactiveTintColor: colors.zinc500,
         tabBarStyle: { backgroundColor: colors.card, borderTopColor: colors.hairline, borderTopWidth: 1 },

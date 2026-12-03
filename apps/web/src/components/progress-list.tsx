@@ -12,6 +12,7 @@ import { useApp } from "./app-provider";
 import { Stars } from "./diary/stars";
 import { PersonAvatar, PersonLink } from "./person-link";
 import { Button } from "./ui/button";
+import { Counts } from "./ui/counts";
 import { DelayedSkeleton, Skeleton } from "./ui/skeleton";
 
 export const progressMeta: Record<ProgressStatus, { label: string; icon: typeof Circle; tone: string | null }> = {
@@ -112,23 +113,25 @@ export function useClassProgress(gameId: string | null | undefined, snapshotMont
   );
 }
 
-export function progressSummary(rows: readonly ClassProgressRow[]) {
-  const finished = rows.filter((row) => row.status === "finished").length;
-  const started = rows.filter((row) => row.status === "started").length;
-  if (!finished && !started) return null;
-  return [
-    finished && `${finished} ${finished === 1 ? "finalizou" : "finalizaram"}`,
-    started && `${started} jogando`,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+export function ProgressCounts({ finished, playing, className }: { finished: number; playing: number; className?: string }) {
+  if (!finished && !playing) return <p className={cn("text-footnote text-label-2", className)}>Ninguém começou ainda</p>;
+  return (
+    <Counts
+      className={className}
+      items={[
+        { value: finished, label: finished === 1 ? "finalizou" : "finalizaram" },
+        { value: playing, label: "jogando" },
+      ]}
+    />
+  );
 }
 
-export function ProgressSummaryLine({ rows }: { rows: readonly ClassProgressRow[] | undefined }) {
+export function ProgressSummary({ rows, className }: { rows: readonly ClassProgressRow[] | undefined; className?: string }) {
+  const count = (status: ProgressStatus) => rows?.filter((row) => row.status === status).length ?? 0;
   return (
-    <p className="-mt-1 min-h-[1lh] px-4 pb-2 text-subhead text-label-2">
-      {rows ? progressSummary(rows) || "Ninguém começou ainda" : "\u00a0"}
-    </p>
+    <div className={cn("min-h-[2.375rem]", className)}>
+      {rows && <ProgressCounts finished={count("finished")} playing={count("started")} />}
+    </div>
   );
 }
 

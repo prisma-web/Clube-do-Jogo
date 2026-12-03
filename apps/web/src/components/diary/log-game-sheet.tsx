@@ -6,10 +6,12 @@ import {
   GAME_STATUS_LABELS,
   LOG_CRITERIA,
   LOG_REVIEW_MAX_LENGTH,
+  LOG_PLATFORM_MAX_LENGTH,
   cleanLogCriteria,
   formatStarsNumber,
   isGameStatus,
   logCriteriaAverage,
+  logPlatformChoices,
   type DiaryVisibility,
   type GameStatus,
   type RatingCriterion,
@@ -25,7 +27,7 @@ import { LikeButton } from "@/components/ui/like";
 import { RowSelect } from "@/components/ui/select";
 import { ListRow, ListSection } from "@/components/ui/list";
 import { Poster } from "@/components/ui/poster";
-import { Sheet } from "@/components/ui/sheet";
+import { Sheet, useDiscardGuard } from "@/components/ui/sheet";
 import { Switch } from "@/components/ui/switch";
 import { TextField } from "@/components/ui/text-field";
 import {
@@ -46,6 +48,7 @@ import { useMyPlatforms } from "./platforms-sheet";
 import { personal, useDiary } from "./scope";
 import { StarRatingInput, Stars } from "./stars";
 import { useDiaryActions } from "./use-diary-actions";
+import { revealElement } from "@/lib/scroll-restoration";
 
 const KEEP_STATUS = "keep";
 const STATUS_OPTIONS = [
@@ -156,15 +159,19 @@ function LogForm({
   const [platform, setPlatform] = useState(entry?.platform || "");
   const [replay, setReplay] = useState(entry?.replay ?? false);
   const [error, setError] = useState("");
+  useDiscardGuard({ playedOn, statusChoice, visibilityChoice, rating, details, liked, review, spoiler, platform, replay });
 
   const status = statusChoice ?? suggestedStatus(mine.data?.status);
   const visibility = visibilityChoice ?? preferred.data ?? "followers";
   const sessions = (mine.data?.logs || []).filter((log) => log.id !== entry?.id).length;
-  const platformOptions = useMemo(() => {
-    const owned = (consoles.data || []).map((item) => item.abbreviation || item.name);
-    const names = [...owned, ...(game.platforms || [])];
-    return Array.from(new Set(names.map((name) => name.trim()).filter(Boolean))).slice(0, 8);
-  }, [consoles.data, game.platforms]);
+  const { options: platformOptions } = useMemo(
+    () => logPlatformChoices({ gamePlatforms: game.platforms, owned: (consoles.data || []).map((item) => item.abbreviation || item.name) }),
+    [consoles.data, game.platforms],
+  );
+  const savedCustom = useMemo(() => logPlatformChoices({ gamePlatforms: game.platforms, current: entry?.platform }).custom, [game.platforms, entry?.platform]);
+  const [customOpen, setCustomOpen] = useState(Boolean(savedCustom));
+  const isOption = platformOptions.includes(platform.trim());
+  const showCustom = customOpen || (Boolean(platform.trim()) && !isOption);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -211,7 +218,7 @@ function LogForm({
       </div>
 
       {error && (
-        <div ref={(node) => node?.scrollIntoView({ block: "nearest", behavior: "smooth" })}>
+        <div ref={(node) => revealElement(node, "nearest")}>
           <Notice tone="error">{error}</Notice>
         </div>
       )}
@@ -277,22 +284,46 @@ function LogForm({
       </div>
 
       <div>
-        <TextField
-          label="Plataforma"
-          value={platform}
-          onChange={(event) => setPlatform(event.target.value)}
-          maxLength={80}
-          placeholder="Onde você jogou (opcional)"
-          autoComplete="off"
-        />
-        {platformOptions.length > 0 && (
-          <ChipRow label="Sugestões de plataforma" className="mt-2">
-            {platformOptions.map((option) => (
-              <Chip key={option} selected={platform.trim() === option} onClick={() => setPlatform(platform.trim() === option ? "" : option)}>
-                {option}
-              </Chip>
-            ))}
-          </ChipRow>
+        <h3 className="mb-1.5 px-4 text-footnote font-medium text-label-2">Plataforma</h3>
+        <ChipRow label="Plataforma em que você jogou">
+          {platformOptions.map((option) => (
+            <Chip
+              key={option}
+              selected={!showCustom && platform.trim() === option}
+              onClick={() => {
+                setCustomOpen(false);
+                setPlatform(platform.trim() === option ? "" : option);
+              }}
+            >
+              {option}
+            </Chip>
+          ))}
+          <Chip
+            selected={showCustom}
+            onClick={() => {
+              if (showCustom) {
+                setCustomOpen(false);
+                if (!isOption) setPlatform("");
+              } else {
+                setCustomOpen(true);
+                setPlatform("");
+              }
+            }}
+          >
+            Outro…
+          </Chip>
+        </ChipRow>
+        {showCustom && (
+          <TextField
+            label="Qual plataforma?"
+            autoFocus={!platform}
+            containerClassName="mt-2"
+            value={platform}
+            onChange={(event) => setPlatform(event.target.value)}
+            maxLength={LOG_PLATFORM_MAX_LENGTH}
+            placeholder="Escreva a plataforma"
+            autoComplete="off"
+          />
         )}
       </div>
 

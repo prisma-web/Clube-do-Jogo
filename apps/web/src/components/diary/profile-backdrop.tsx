@@ -1,6 +1,17 @@
 "use client";
 
-import { DEFAULT_BACKDROP_INTENSITY, DEFAULT_FRAMING, type BackdropFraming, type BackdropTone, type CoverTone } from "@clube-do-jogo/domain";
+import {
+  BACKDROP_BASE_SCALE,
+  backdropLeans,
+  backdropLeavesGaps,
+  backdropToneTints,
+  DEFAULT_BACKDROP_INTENSITY,
+  DEFAULT_FRAMING,
+  type BackdropFraming,
+  type BackdropTone,
+  type CoverTone,
+} from "@clube-do-jogo/domain";
+import { useState } from "react";
 import { useCoverTones } from "@/lib/cover-tone";
 import { cn } from "@/lib/utils";
 
@@ -19,24 +30,10 @@ const DISSOLVE: React.CSSProperties = {
   WebkitMaskComposite: "source-in, source-in",
 };
 
+export const BACKDROP_CUT = "[--cut:3rem] sm:[--cut:5rem]";
+export const HERO_DISSOLVE = "[--dissolve-rx:230px] [--dissolve-ry:94px] sm:[--dissolve-rx:250px] sm:[--dissolve-ry:123px]";
+
 const TARGET_LUMINANCE = 0.3;
-
-function random(seed: string) {
-  let state = [...seed].reduce((hash, char) => Math.imul(hash ^ char.charCodeAt(0), 2654435761) >>> 0, 2166136261);
-  return () => {
-    state = (state + 0x6d2b79f5) >>> 0;
-    let t = state;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-function cuts(count: number, seed: string) {
-  const next = random(seed);
-  const first = next() < 0.5 ? 1 : -1;
-  return Array.from({ length: Math.max(0, count - 1) }, (_, index) => (index % 2 ? -first : first) * (0.45 + next() * 1.1));
-}
 
 function grade(sample: CoverTone | null | undefined, depth: number) {
   const level = sample ? Math.min(1.7, Math.max(0.6, TARGET_LUMINANCE / Math.max(0.04, sample.luminance))) : 0.9;
@@ -50,7 +47,53 @@ export function toneColor(tone: BackdropTone) {
 const at = (center: number, lean: number, sign: 1 | -1, extra = "0px") =>
   `calc(${center}% + ${sign * lean} * var(--cut) + ${extra})`;
 
+function imagePlacement(framing: BackdropFraming): React.CSSProperties {
+  const focus = `${framing.x * 100}% ${framing.y * 100}%`;
+  return { objectPosition: focus, transformOrigin: focus, transform: `scale(${(BACKDROP_BASE_SCALE * framing.zoom).toFixed(3)})` };
+}
+
+function wholeCoverPlacement(framing: BackdropFraming, ratio: number): React.CSSProperties {
+  const scaled = `max(100cqw, 100cqh * ${ratio}) * ${BACKDROP_BASE_SCALE * framing.zoom}`;
+  const width = `max(${scaled}, min(100cqw - 4 * var(--cut), 100cqh * ${ratio}))`;
+  return {
+    width: `calc(${width})`,
+    aspectRatio: String(ratio),
+    left: `calc((100cqw - ${width}) * ${framing.x})`,
+    top: `calc((100cqh - ${width} / ${ratio}) * ${framing.y})`,
+  };
+}
+
+function WholeCover({ url, framing, filter }: { url: string; framing: BackdropFraming; filter: string }) {
+  const [ratio, setRatio] = useState<number | null>(null);
+  const measure = (image: HTMLImageElement | null) => {
+    if (image?.naturalWidth && image.naturalHeight) setRatio(image.naturalWidth / image.naturalHeight);
+  };
+  return (
+    <img
+      ref={measure}
+      src={url}
+      alt=""
+      decoding="async"
+      onLoad={(event) => measure(event.currentTarget)}
+      className={cn(
+        "absolute max-w-none shadow-[0_0_28px_rgb(0_0_0/0.7)] transition-opacity duration-300 motion-reduce:transition-none",
+        ratio === null && "opacity-0",
+      )}
+      style={{ filter, ...(ratio === null ? undefined : wholeCoverPlacement(framing, ratio)) }}
+    />
+  );
+}
+
+const BLANK_SHADES = [0.5, 0.82, 0.62, 1, 0.55];
+
+function BlankCover({ tone, shade }: { tone: BackdropTone; shade: number }) {
+  const color = backdropToneTints(tone) ? toneColor(tone) : "hsl(0 0% 50%)";
+  const tint = (amount: number) => `color-mix(in oklab, ${color} ${Math.round(amount * shade)}%, hsl(198 20% 9%))`;
+  return <span className="absolute inset-0" style={{ background: `linear-gradient(160deg, ${tint(95)}, ${tint(38)} 85%)` }} />;
+}
+
 export interface BackdropPanel {
+  id?: string;
   url: string;
   framing?: BackdropFraming;
 }
@@ -71,23 +114,24 @@ export function ProfileBackdrop({
   const covers = panels.map((panel) => panel.url);
   const tones = useCoverTones(covers);
   const color = toneColor(tone);
-  const count = covers.length;
-  if (!count) return null;
-  const leans = cuts(count, seed);
+  const slots: ReadonlyArray<Partial<BackdropPanel>> = panels.length ? panels : BLANK_SHADES.map(() => ({}));
+  const count = slots.length;
+  const leans = backdropLeans(count, seed);
   const width = 100 / count;
   return (
     <div
       aria-hidden
       className={cn(
-        "pointer-events-none absolute isolate overflow-hidden transition-opacity duration-700 [--cut:3rem] motion-reduce:transition-none sm:[--cut:5rem]",
-        tones ? "opacity-100" : "opacity-0",
+        "pointer-events-none absolute isolate overflow-hidden",
+        BACKDROP_CUT,
         className,
       )}
       style={DISSOLVE}
     >
-      {panels.map(({ url, framing = DEFAULT_FRAMING }, index) => {
-        const sample = tones?.[index];
-        const focus = `${framing.x * 100}% ${framing.y * 100}%`;
+      {slots.map(({ id, url, framing = DEFAULT_FRAMING }, index) => {
+        const sample = tones[index];
+        const filter = grade(sample, tone.depth);
+        const gaps = backdropLeavesGaps(framing.zoom);
         const left = leans[index - 1];
         const right = leans[index];
         const polygon = [
@@ -98,30 +142,39 @@ export function ProfileBackdrop({
         ].join(", ");
         return (
           <div
-            key={`${index}-${url}`}
+            key={id ?? `${index}-${url}`}
             className="absolute inset-0"
             style={index ? { filter: "drop-shadow(-5px 0 9px rgb(0 0 0 / 0.6))" } : undefined}
           >
             <div className="absolute inset-0 isolate overflow-hidden" style={{ clipPath: `polygon(${polygon})` }}>
               <div
-                className="absolute inset-y-0"
+                className="absolute inset-y-0 [container-type:size]"
                 style={{ left: `calc(${index * width}% - 2 * var(--cut))`, width: `calc(${width}% + 4 * var(--cut))` }}
               >
-                <img
-                  src={url}
-                  alt=""
-                  decoding="async"
-                  className="size-full object-cover"
-                  style={{
-                    filter: grade(sample, tone.depth),
-                    objectPosition: focus,
-                    transformOrigin: focus,
-                    transform: `scale(${(1.1 * framing.zoom).toFixed(3)})`,
-                  }}
-                />
-                {(tone.saturation > 0 || tone.key === "accent") && intensity > 0 ? (
-                  <span className="absolute inset-0 mix-blend-color" style={{ background: color, opacity: intensity / 100 }} />
-                ) : null}
+                {url ? (
+                  <>
+                    <img
+                      src={url}
+                      alt=""
+                      decoding="async"
+                      className={cn(
+                        "size-full object-cover transition-opacity duration-300 motion-reduce:transition-none",
+                        sample === undefined && "opacity-0",
+                      )}
+                      style={
+                        gaps
+                          ? { filter: `${filter} blur(12px) brightness(0.55)`, transform: `scale(${BACKDROP_BASE_SCALE})` }
+                          : { filter, ...imagePlacement(framing) }
+                      }
+                    />
+                    {gaps && sample !== undefined ? <WholeCover url={url} framing={framing} filter={filter} /> : null}
+                    {backdropToneTints(tone) && intensity > 0 ? (
+                      <span className="absolute inset-0 mix-blend-color" style={{ background: color, opacity: intensity / 100 }} />
+                    ) : null}
+                  </>
+                ) : (
+                  <BlankCover tone={tone} shade={BLANK_SHADES[index]} />
+                )}
                 <span className="absolute inset-0 bg-[hsl(198_50%_9%)] mix-blend-lighten" />
                 <span className="absolute inset-0 bg-[radial-gradient(ellipse_70%_65%_at_50%_45%,transparent_40%,rgb(0_0_0/0.6))]" />
               </div>
@@ -130,7 +183,7 @@ export function ProfileBackdrop({
         );
       })}
       <span className="absolute inset-0 bg-[color-mix(in_srgb,var(--bg)_22%,transparent)]" />
-      <span className="absolute inset-0 bg-[light-dark(rgb(255_255_255/0.5),transparent)]" />
+      <span className="absolute inset-0 bg-[light-dark(rgb(255_255_255/0.2),transparent)]" />
       <span className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_40%,transparent_45%,light-dark(rgb(0_0_0/0.12),rgb(0_0_0/0.6))_100%)]" />
       <span className="absolute inset-0 opacity-30 mix-blend-overlay" style={{ backgroundImage: GRAIN }} />
     </div>

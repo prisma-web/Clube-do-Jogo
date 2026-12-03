@@ -1,0 +1,133 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import type { DataSupabaseClient } from './supabase';
+import { addFavorite, DEFAULT_SHOWCASE, fetchProfileShowcase, removeFavorite, saveFavoriteArrangement, saveProfileShowcase } from './profile-showcase';
+
+type Result = { data?: unknown; error?: unknown };
+
+function fakeSupabase({ rpc, selects = [], update = {} }: { rpc: Result; selects?: Result[]; update?: Result }) {
+  const calls: unknown[][] = [];
+  const queue = [...selects];
+  const chain = (outcome: () => Result) => {
+    const query: unknown = new Proxy({}, {
+      get(_target, prop) {
+        if (prop === 'then') {
+          return (resolve: (value: unknown) => unknown) => Promise.resolve({ data: null, error: null, ...outcome() }).then(resolve);
+        }
+        return (...args: unknown[]) => {
+          calls.push([String(prop), ...args]);
+          return query;
+        };
+      },
+    });
+    return query;
+  };
+  const supabase = {
+    rpc: (name: string, args: unknown) => {
+      calls.push(['rpc', name, args]);
+      return Promise.resolve({ data: null, error: null, ...rpc });
+    },
+    from: (table: string) => {
+      calls.push(['from', table]);
+      return chain(() => (calls.some(call => call[0] === 'update') ? update : queue.shift() ?? {}));
+    },
+  } as unknown as DataSupabaseClient;
+  return { supabase, calls };
+}
+
+const row = {
+  backdrop_game_ids: ['a', 'b'],
+  backdrop_tone: 'ember',
+  backdrop_framing: { a: { x: 0.2, y: 0.4, zoom: 1.5 } },
+  backdrop_intensity: 60,
+};
+
+test('reads the showcase from the public profile, with its games even when they are no longer favorites', async () => {
+  const games = [{ id: 'a', title: 'A', image_url: null }];
+  const { supabase, calls } = fakeSupabase({ rpc: { data: row }, selects: [{ data: games }] });
+  assert.deepEqual(await fetchProfileShowcase(supabase, 'u1'), {
+    gameIds: ['a', 'b'],
+    games,
+    tone: 'ember',
+    framing: { a: { x: 0.2, y: 0.4, zoom: 1.5 } },
+    intensity: 60,
+  });
+  assert.deepEqual(calls, [
+    ['rpc', 'public_profile', { target_user: 'u1' }],
+    ['from', 'games'],
+    ['select', 'id,title,image_url'],
+    ['in', 'id', ['a', 'b']],
+  ]);
+});
+
+test('an automatic cover asks for no games', async () => {
+  const { supabase, calls } = fakeSupabase({ rpc: { data: { ...row, backdrop_game_ids: null } } });
+  assert.deepEqual((await fetchProfileShowcase(supabase, 'u1')).games, []);
+  assert.equal(calls.length, 1);
+});
+
+test('falls back to the profile row, then to the columns before intensity existed', async () => {
+  const { supabase, calls } = fakeSupabase({
+    rpc: { error: { message: 'missing' } },
+    selects: [{ error: { code: '42703', message: 'column backdrop_intensity does not exist' } }, { data: { ...row, backdrop_intensity: undefined, backdrop_game_ids: [] } }],
+  });
+  const showcase = await fetchProfileShowcase(supabase, 'u1');
+  assert.equal(showcase.gameIds, null, 'an empty list means no chosen games');
+  assert.equal(showcase.intensity, null);
+  assert.equal(showcase.tone, 'ember');
+  const selects = calls.filter(call => call[0] === 'select').map(call => call[1]);
+  assert.deepEqual(selects, ['backdrop_game_ids,backdrop_tone,backdrop_framing,backdrop_intensity', 'backdrop_game_ids,backdrop_tone,backdrop_framing']);
+});
+
+test('a failed read throws instead of passing for an empty showcase', async () => {
+  const offline = { error: { code: '', message: 'Failed to fetch' } };
+  const profile = fakeSupabase({ rpc: offline, selects: [offline, { data: row }] });
+  await assert.rejects(fetchProfileShowcase(profile.supabase, 'u1'), { message: 'Failed to fetch' });
+  const games = fakeSupabase({ rpc: { data: row }, selects: [offline] });
+  await assert.rejects(fetchProfileShowcase(games.supabase, 'u1'), { message: 'Failed to fetch' });
+});
+
+test('saving keeps at most five games and clears an empty choice', async () => {
+  const { supabase, calls } = fakeSupabase({ rpc: {} });
+  await saveProfileShowcase(supabase, 'u1', { ...DEFAULT_SHOWCASE, gameIds: ['1', '2', '3', '4', '5', '6'], tone: null, framing: null, intensity: 40 });
+  await saveProfileShowcase(supabase, 'u1', { ...DEFAULT_SHOWCASE, gameIds: [], tone: 'ember', framing: null, intensity: null });
+  const updates = calls.filter(call => call[0] === 'update').map(call => call[1]);
+  assert.deepEqual(updates, [
+    { backdrop_game_ids: ['1', '2', '3', '4', '5'], backdrop_tone: null, backdrop_framing: null, backdrop_intensity: 40 },
+    { backdrop_game_ids: null, backdrop_tone: 'ember', backdrop_framing: null, backdrop_intensity: null },
+  ]);
+  assert.deepEqual(calls.filter(call => call[0] === 'eq'), [['eq', 'id', 'u1'], ['eq', 'id', 'u1']]);
+});
+
+test('a failed save throws the server error', async () => {
+  const { supabase } = fakeSupabase({ rpc: {}, update: { error: { code: '42501', message: 'denied' } } });
+  await assert.rejects(saveProfileShowcase(supabase, 'u1', DEFAULT_SHOWCASE), { code: '42501' });
+});
+
+test('arranging favorites adds the new ones first, then saves the whole order', async () => {
+  const { supabase, calls } = fakeSupabase({ rpc: {} });
+  await saveFavoriteArrangement(supabase, 'u1', { added: ['c'], shown: ['c', 'a'], hidden: ['b'] });
+  await saveFavoriteArrangement(supabase, 'u1', { added: [], shown: ['a'], hidden: [] });
+  assert.deepEqual(calls, [
+    ['from', 'favorite_games'],
+    ['upsert', [{ user_id: 'u1', game_id: 'c' }], { onConflict: 'user_id,game_id', ignoreDuplicates: true }],
+    ['rpc', 'arrange_favorite_games', { shown_ids: ['c', 'a'], hidden_ids: ['b'] }],
+    ['rpc', 'arrange_favorite_games', { shown_ids: ['a'], hidden_ids: [] }],
+  ]);
+});
+
+test('undoing a removal restores the place and the hidden state; a plain favorite never names the new column', async () => {
+  const created_at = '2026-11-01T00:00:00+00:00';
+  const removed = { position: null, hidden: true, created_at };
+  const { supabase, calls } = fakeSupabase({ rpc: {}, selects: [{ data: removed }, {}, {}, { error: { code: '23505' } }, {}] });
+  assert.deepEqual(await removeFavorite(supabase, 'u1', 'a'), removed);
+  await addFavorite(supabase, 'u1', 'a', removed);
+  await addFavorite(supabase, 'u1', 'b');
+  await addFavorite(supabase, 'u1', 'c', { position: 2, hidden: false, created_at });
+  assert.deepEqual(calls.filter(call => call[0] === 'upsert').map(call => call[1]), [
+    { user_id: 'u1', game_id: 'a', created_at, hidden: true },
+    { user_id: 'u1', game_id: 'b' },
+    { user_id: 'u1', game_id: 'c', created_at, position: 2 },
+    { user_id: 'u1', game_id: 'c', created_at },
+  ], 'a place taken meanwhile is given up');
+});

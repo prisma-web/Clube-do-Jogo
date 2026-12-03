@@ -1,7 +1,21 @@
+import { CLUB_TABS, type ClubTab } from "@clube-do-jogo/domain";
+
 export type Section = "clube" | "explorar" | "diario" | "atividade" | "perfil";
 
 export function clubHomeHref(slug: string) {
   return `/c/${slug}`;
+}
+
+export function clubTabHref(slug: string, tab: ClubTab) {
+  return tab === "agora" ? clubHomeHref(slug) : `${clubHomeHref(slug)}?aba=${tab}`;
+}
+
+export function isClubTab(value: string | null | undefined): value is ClubTab {
+  return CLUB_TABS.includes(value as ClubTab);
+}
+
+export function isClubHome(pathname: string) {
+  return /^\/c\/[^/]+\/?$/.test(pathname);
 }
 
 export function sectionOf(pathname: string): Section | null {

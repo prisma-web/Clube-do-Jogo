@@ -4,6 +4,7 @@ import { useState } from "react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import Link from "@/components/app-link";
 import { useBackDismiss } from "@/hooks/use-back-dismiss";
+import { holdPageScroll } from "@/lib/scroll-restoration";
 import { cn } from "@/lib/utils";
 
 export function useDismissableOpen(props: {
@@ -31,6 +32,7 @@ export function MenuContent({
   children,
   align = "end",
   sideOffset = 6,
+  onCloseAutoFocus,
   ...props
 }: React.ComponentProps<typeof DropdownMenu.Content>) {
   return (
@@ -39,6 +41,10 @@ export function MenuContent({
         align={align}
         sideOffset={sideOffset}
         collisionPadding={12}
+        onCloseAutoFocus={(event) => {
+          holdPageScroll();
+          onCloseAutoFocus?.(event);
+        }}
         className={cn(
           "ui-pop glass-strong z-[220] max-h-[var(--radix-dropdown-menu-content-available-height)] min-w-56 max-w-[min(20rem,calc(100vw-1.5rem))] overflow-y-auto overscroll-contain rounded-[calc(var(--r-control)+4px)] p-1 text-label outline-none",
           className,

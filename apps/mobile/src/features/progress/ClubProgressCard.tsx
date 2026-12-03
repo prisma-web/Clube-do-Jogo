@@ -5,7 +5,7 @@ import { RatingValue } from '@/components/RatingValue';
 import { StatusPill } from '@/components/StatusPill';
 import { ErrorState, LoadingState } from '@/components/StateViews';
 import { formatShortDate } from '@/lib/format';
-import { themedStyles, useThemeColors, radii, spacing, typography } from '@/theme';
+import { decorSquare, themedStyles, useThemeColors, radii, spacing, typography } from '@/theme';
 import type { GameProgress } from '@clube-do-jogo/domain';
 import { summarizeClubProgress } from './club-progress';
 
@@ -81,17 +81,17 @@ const useStyles = themedStyles((colors, { decor }) => ({
   card: { borderRadius: radii.xxl, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.surfaceSofter, padding: spacing.lg, gap: spacing.md, marginBottom: spacing.lg },
   headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   title: { ...typography.h3, color: colors.foreground },
-  finishedCount: { fontSize: 10, fontWeight: '800', color: colors.zinc600, textTransform: 'uppercase' },
+  finishedCount: { fontSize: 11, fontWeight: '800', color: colors.zinc500 },
   averageRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, paddingBottom: spacing.md, borderBottomWidth: 1, borderBottomColor: colors.hairline },
   averageLabel: { ...typography.small, color: colors.zinc400, fontWeight: '800' },
-  averageHint: { fontSize: 10, color: colors.zinc600, marginTop: 2 },
+  averageHint: { fontSize: 11, color: colors.zinc500, marginTop: 2 },
   list: { gap: spacing.sm },
-  memberRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, borderRadius: radii.md, backgroundColor: colors.surfaceDeep, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, ...(decor && { borderRadius: 0, backgroundColor: decor.panelDeep }) },
+  memberRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, borderRadius: radii.md, backgroundColor: colors.surfaceDeep, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, ...(decor && { ...decorSquare(decor), backgroundColor: decor.panelDeep }) },
   memberInfo: { flex: 1, minWidth: 0, gap: 4 },
   memberNameRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   memberName: { ...typography.small, color: colors.zinc300, fontWeight: '800', flexShrink: 1 },
   memberDates: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   memberDateChip: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   memberDateText: { fontSize: 10, fontWeight: '700', color: colors.zinc500 },
-  empty: { ...typography.small, color: colors.zinc600 },
+  empty: { ...typography.small, color: colors.zinc500 },
 }));

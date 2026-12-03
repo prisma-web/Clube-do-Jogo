@@ -3,9 +3,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { usePathname } from "next/navigation";
+import { useUrlParams } from "@/hooks/use-url-state";
+import { isClubHome } from "@/lib/sections";
 import Link from "./app-link";
 import { motion } from "motion/react";
-import { Minus, ThumbsDown, ThumbsUp, X } from "lucide-react";
+import { X } from "lucide-react";
 import type { VoteChoice } from "@/lib/types";
 import { createClient } from "@/lib/supabase/client";
 import { fetchRankingData, usedWouldPlayVotes } from "@/lib/data";
@@ -20,7 +22,7 @@ import { useCloseRequest } from "@/hooks/use-close-request";
 import { IconButton } from "./ui/button";
 import { useQuietOptimistic } from "./ui/optimistic";
 import { Poster } from "./ui/poster";
-import { cn } from "@/lib/utils";
+import { VoteButtons } from "@/components/vote-buttons";
 
 const SWIPE_THRESHOLD = 90;
 const STALE_AFTER_HIDDEN_MS = 60_000;
@@ -46,7 +48,8 @@ function writeIds(key: string, ids: string[]) {
 
 export function QuickVotingDeck() {
   const { clubId: routeClubId } = useClub();
-  const onVotingPage = /^\/c\/[^/]+\/ranking\/?$/.test(usePathname());
+  const tab = useUrlParams().get("aba");
+  const onVotingPage = isClubHome(usePathname()) && tab === "votacao";
   const clubId = onVotingPage ? routeClubId : null;
   const supabase = useMemo(() => createClient(clubId), [clubId]);
   const {
@@ -320,27 +323,7 @@ export function QuickVotingDeck() {
           </div>
         </motion.div>
 
-        <div className="mt-4 grid grid-cols-3 gap-2">
-          <VoteButton
-            label="Não"
-            icon={<ThumbsDown aria-hidden className="size-5" />}
-            tone="tone-negative"
-            onClick={() => choose("would_not_play")}
-          />
-          <VoteButton
-            label="Neutro"
-            icon={<Minus aria-hidden className="size-5" />}
-            tone="tone-neutral"
-            onClick={() => choose("neutral")}
-          />
-          <VoteButton
-            label="Jogaria"
-            icon={<ThumbsUp aria-hidden className="size-5" />}
-            tone="tone-positive"
-            disabled={wouldPlayBlocked}
-            onClick={() => choose("would_play")}
-          />
-        </div>
+        <VoteButtons tinted value={null} wouldPlayBlocked={wouldPlayBlocked} onChange={choose} className="mt-4" />
         <p className="mt-3 min-h-[1.125rem] text-center text-footnote text-label-2">
           {voteLimit === null
             ? "Deslize o cartão ou toque para votar."
@@ -354,35 +337,5 @@ export function QuickVotingDeck() {
       </section>
     </div>,
     document.body,
-  );
-}
-
-function VoteButton({
-  label,
-  icon,
-  tone,
-  disabled = false,
-  onClick,
-}: {
-  label: string;
-  icon: React.ReactNode;
-  tone: string;
-  disabled?: boolean;
-  onClick(): void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      className={cn(
-        "flex h-14 flex-col items-center justify-center gap-0.5 rounded-card text-footnote font-medium transition-colors press:scale-[0.96] disabled:pointer-events-none disabled:opacity-40",
-        tone,
-        "tone-soft tone-text",
-      )}
-    >
-      {icon}
-      <span>{label}</span>
-    </button>
   );
 }

@@ -36,6 +36,7 @@ import {
 import { useMeeting } from "@/components/meetings/use-meetings";
 import { PersonAvatarStack } from "@/components/person-avatar-stack";
 import { PersonAvatar, PersonLink } from "@/components/person-link";
+import { Bubble } from "@/components/ui/bubble";
 import { Button, ButtonLink, IconButton } from "@/components/ui/button";
 import { Confirm } from "@/components/ui/confirm";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -43,7 +44,8 @@ import { Notice } from "@/components/ui/form";
 import { ListSection } from "@/components/ui/list";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { BackLink, Page } from "@/components/ui/page";
-import { Segmented } from "@/components/ui/segmented";
+import { TabBar } from "@/components/ui/segmented";
+import { TabPanel } from "@/components/ui/tab-swipe";
 import { DelayedSkeleton, Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import { useUrlTab } from "@/hooks/use-url-state";
@@ -61,6 +63,7 @@ import { formatDayHeading, formatEventDate, formatEventDateLong, formatEventDist
 import { cn } from "@/lib/utils";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const TAB_VALUES = ["detalhes", "conversa"] as const;
 const TABS = [
   { value: "detalhes", label: "Encontro" },
   { value: "conversa", label: "Conversa" },
@@ -132,7 +135,7 @@ function MeetingContent({ detail, query }: { detail: ClubMeetingDetail; query: R
   const { meeting } = detail;
   const { supabase, myId, edit, refresh, fail } = query;
   const toast = useToast();
-  const [tab, setTab] = useUrlTab("aba", ["detalhes", "conversa"] as const, "detalhes");
+  const [tab, setTab] = useUrlTab("aba", TAB_VALUES, "detalhes");
   const [editOpen, setEditOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [decideOpen, setDecideOpen] = useState(false);
@@ -243,8 +246,9 @@ function MeetingContent({ detail, query }: { detail: ClubMeetingDetail; query: R
         )}
       </header>
 
-      <Segmented label="Seções do encontro" value={tab} onChange={setTab} options={TABS} className="flex w-full" />
+      <TabBar id="meeting-sections" label="Seções do encontro" value={tab} onChange={setTab} options={TABS} className="flex w-full" />
 
+      <TabPanel id="meeting-sections" tabs={TAB_VALUES} value={tab}>
       {tab === "conversa" ? (
         <Conversation
           kind="meeting"
@@ -336,24 +340,25 @@ function MeetingContent({ detail, query }: { detail: ClubMeetingDetail; query: R
 
           {can("rsvp") && (
             <section aria-label="Sua presença" className="card space-y-3 p-4">
-              <div>
+              <div className="flex items-baseline justify-between gap-3">
                 <h2 className="text-headline text-label">Você vai?</h2>
-                <p className="mt-0.5 text-subhead text-label-2">{countsLine(detail.counts)}</p>
+                {detail.counts.pending > 0 && (
+                  <p className="tabular text-subhead text-label-2">{detail.counts.pending} sem resposta</p>
+                )}
               </div>
-              <RsvpButtons value={detail.my_rsvp?.status ?? null} onChange={(status) => void choose(status)} />
+              <RsvpButtons value={detail.my_rsvp?.status ?? null} counts={detail.counts} onChange={(status) => void choose(status)} />
               <div className="flex min-h-11 items-center gap-2">
-                <p className="min-w-0 flex-1 text-subhead text-label-2 [overflow-wrap:anywhere]">
-                  {!detail.my_rsvp
-                    ? "Responda para o clube se organizar."
-                    : detail.my_rsvp.reason
-                      ? `“${detail.my_rsvp.reason}”`
-                      : "Sem justificativa."}
-                </p>
+                <div className="min-w-0 flex-1 text-subhead text-label-2 [overflow-wrap:anywhere]">
+                  {!detail.my_rsvp ? (
+                    "Responda para o clube se organizar."
+                  ) : detail.my_rsvp.reason ? (
+                    <Bubble className="w-fit max-w-full text-label">{detail.my_rsvp.reason}</Bubble>
+                  ) : (
+                    "Sem justificativa."
+                  )}
+                </div>
                 {detail.my_rsvp && (
                   <>
-                    <Button variant="plain" size="sm" onClick={() => setReasonFor(detail.my_rsvp!.status)}>
-                      {detail.my_rsvp.reason ? "Editar" : "Justificar"}
-                    </Button>
                     <Button
                       variant="plain"
                       size="sm"
@@ -363,6 +368,9 @@ function MeetingContent({ detail, query }: { detail: ClubMeetingDetail; query: R
                       }}
                     >
                       Limpar
+                    </Button>
+                    <Button variant="plain" size="sm" onClick={() => setReasonFor(detail.my_rsvp!.status)}>
+                      {detail.my_rsvp.reason ? "Editar" : "Justificar"}
                     </Button>
                   </>
                 )}
@@ -418,6 +426,7 @@ function MeetingContent({ detail, query }: { detail: ClubMeetingDetail; query: R
           )}
         </div>
       )}
+      </TabPanel>
 
       <MeetingEditSheet
         open={editOpen}
@@ -504,16 +513,6 @@ function MeetingContent({ detail, query }: { detail: ClubMeetingDetail; query: R
       />
     </>
   );
-}
-
-function countsLine(counts: ClubMeetingDetail["counts"]) {
-  const parts = [
-    `${counts.going} ${counts.going === 1 ? "vai" : "vão"}`,
-    `${counts.maybe} talvez`,
-    `${counts.not_going} ${counts.not_going === 1 ? "não vai" : "não vão"}`,
-  ];
-  if (counts.pending) parts.push(`${counts.pending} sem resposta`);
-  return parts.join(" · ");
 }
 
 function InfoRow({
@@ -642,7 +641,7 @@ function OptionList({
               aria-pressed={option.mine}
               onClick={() => onVote(option)}
               className={cn(
-                "inline-flex h-11 shrink-0 items-center gap-1.5 rounded-button px-4 text-subhead transition-[background-color,color,transform] duration-150 press:scale-[0.96] disabled:pointer-events-none disabled:opacity-40",
+                "inline-flex h-11 shrink-0 items-center gap-1.5 rounded-button px-4 text-subhead transition-[background-color,color,transform] duration-150 press:scale-[0.96] disabled:pointer-events-none disabled:opacity-70",
                 option.mine
                   ? "bg-accent-soft font-semibold text-accent-text shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--accent)_55%,transparent)]"
                   : "bg-fill-3 text-label hover:bg-fill-2",
@@ -690,7 +689,9 @@ function Attendance({ detail, myId }: { detail: ClubMeetingDetail; myId: string 
               <PersonLink person={member} />
               {member.id === myId && <span className="text-label-2"> (você)</span>}
             </p>
-            {rsvp?.reason && <p className="text-subhead text-label-2 [overflow-wrap:anywhere]">“{rsvp.reason}”</p>}
+            {rsvp?.reason && (
+              <Bubble className="mt-1 w-fit max-w-full text-subhead text-label [overflow-wrap:anywhere]">{rsvp.reason}</Bubble>
+            )}
           </div>
           {rsvp ? (
             <RsvpPill status={rsvp.status} />

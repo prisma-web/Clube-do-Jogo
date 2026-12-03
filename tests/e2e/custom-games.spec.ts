@@ -31,7 +31,7 @@ test("a custom club game: created from the voting search, badged, and seen only 
   );
   const title = `Protótipo do Primo ${Date.now().toString(36)}`;
 
-  await page.goto(`/c/${club.slug}/ranking`);
+  await page.goto(`/c/${club.slug}?aba=votacao`);
   await settle(page);
   await page.getByRole("button", { name: "Adicionar jogo à votação" }).click();
   const add = page.getByRole("dialog", { name: "Adicionar jogo à votação" });

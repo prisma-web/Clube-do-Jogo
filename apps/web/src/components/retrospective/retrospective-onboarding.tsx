@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Map as MapIcon, Share2, Users } from 'lucide-react';
 import { RETROSPECTIVE_ONBOARDING_STEPS, type RetrospectiveOnboardingStep } from '@clube-do-jogo/domain';
+import { Button } from '@/components/ui/button';
 import { Sheet } from '@/components/ui/sheet';
 import { cn } from '@/lib/utils';
 import { EASE_OUT, useRetrospectiveReducedMotion } from './retrospective-motion';
@@ -25,7 +26,7 @@ function OnboardingSteps({ onDone }: { onDone: () => void }) {
 
   return (
     <div className="p-5">
-      <div className="relative min-h-44 overflow-hidden">
+      <div className="relative min-h-36 overflow-hidden">
         <AnimatePresence mode="wait" initial={false} custom={position.direction}>
           <motion.div
             key={step.id}
@@ -35,9 +36,9 @@ function OnboardingSteps({ onDone }: { onDone: () => void }) {
             exit={reduced ? undefined : { opacity: 0, x: position.direction * -28 }}
             transition={reduced ? { duration: 0 } : { duration: 0.24, ease: EASE_OUT }}
           >
-            <span className="grid size-12 place-items-center rounded-2xl border border-violet-400/25 bg-violet-500/10 text-violet-200"><Icon className="size-6" /></span>
-            <h3 className="mt-4 text-lg font-black text-zinc-50">{step.title}</h3>
-            <p className="mt-1.5 text-sm leading-relaxed text-zinc-400">{step.body}</p>
+            <Icon className="size-7 text-accent-text" />
+            <h3 className="mt-3 text-title3 text-label">{step.title}</h3>
+            <p className="mt-1.5 text-body text-label-2">{step.body}</p>
           </motion.div>
         </AnimatePresence>
       </div>
@@ -47,16 +48,16 @@ function OnboardingSteps({ onDone }: { onDone: () => void }) {
             <motion.span
               key={item.id}
               aria-hidden="true"
-              className={cn('block h-1.5 rounded-full', index === position.index ? 'bg-violet-300' : 'bg-zinc-700')}
+              className={cn('block h-1.5 rounded-full', index === position.index ? 'bg-accent' : 'bg-fill-2')}
               animate={{ width: index === position.index ? 22 : 6 }}
               transition={reduced ? { duration: 0 } : { duration: 0.24, ease: EASE_OUT }}
             />
           ))}
         </div>
         <div className="flex items-center gap-1.5">
-          {!last && <button type="button" onClick={onDone} className="min-h-10 rounded-xl px-3 text-xs font-bold text-zinc-500 transition hover:text-zinc-200">Pular</button>}
-          {position.index > 0 && <button type="button" onClick={() => go(-1)} className="min-h-10 rounded-xl border border-white/10 px-3.5 text-xs font-extrabold text-zinc-300 transition hover:text-white">Voltar</button>}
-          <button type="button" onClick={() => (last ? onDone() : go(1))} className="min-h-10 rounded-xl bg-violet-600 px-4 text-xs font-extrabold text-white transition hover:bg-violet-500">{last ? 'Começar' : 'Próximo'}</button>
+          {!last && <Button variant="plain" size="sm" onClick={onDone}>Pular</Button>}
+          {position.index > 0 && <Button variant="gray" size="sm" onClick={() => go(-1)}>Voltar</Button>}
+          <Button size="sm" onClick={() => (last ? onDone() : go(1))}>{last ? 'Começar' : 'Próximo'}</Button>
         </div>
       </div>
     </div>

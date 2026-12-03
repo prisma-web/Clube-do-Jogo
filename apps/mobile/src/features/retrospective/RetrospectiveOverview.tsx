@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
+import { ScrollView } from 'react-native-gesture-handler';
 import Animated from 'react-native-reanimated';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
@@ -12,6 +13,7 @@ import {
   retrospectiveHighlightLabels,
   retrospectiveRatingCriteria,
   voteChoiceLabels,
+  voteChoices,
   type Profile,
   type RatingScale,
   type RetrospectiveAffinity,
@@ -20,7 +22,6 @@ import {
   type RetrospectiveMemberComparison,
   type RetrospectivePersonalSummary,
   type RetrospectiveYearData,
-  type VoteChoice,
 } from '@clube-do-jogo/domain';
 import { Avatar } from '@/components/Avatar';
 import { radii, spacing, themedStyles, typography, useThemeColors } from '@/theme';
@@ -36,7 +37,6 @@ import {
 } from './retrospective-format';
 import { AnimatedFill, AnimatedPressable, useStaggeredEntrance } from './retrospective-motion';
 
-const VOTE_CHOICES: readonly VoteChoice[] = ['would_play', 'neutral', 'would_not_play'];
 
 export type RetrospectiveResolvedComparison =
   | { kind: 'none' }
@@ -178,7 +178,7 @@ export function ClubOverview({ data, scale, onOpenMonth }: { data: Retrospective
   return (
     <>
       {data.highlights.length ? (
-        <OverviewCard icon="sparkles-outline" title="Destaques do ano" index={0}>
+        <OverviewCard icon="trophy-outline" title="Destaques do ano" index={0}>
           {data.highlights.map(highlight => (
             <AnimatedPressable
               key={`${highlight.kind}-${highlight.month}`}
@@ -414,9 +414,18 @@ function MemberCompareCard({ member, compare, comparison, scale, onOpenMonth, on
             { label: 'Favoritos', left: String(member.favoritesCount), right: String(compare.favoritesCount) },
           ]}
         />
-        <Text style={styles.rowMeta}>
-          Zeraram juntos: {comparison.bothFinishedCount} · só {member.isSelf ? 'você' : leftName}: {comparison.leftOnlyFinishedCount} · só {rightName}: {comparison.rightOnlyFinishedCount}
-        </Text>
+        <View style={styles.sharedCounts}>
+          {[
+            { label: `Só ${member.isSelf ? 'você' : leftName}`, value: comparison.leftOnlyFinishedCount },
+            { label: 'Zeraram juntos', value: comparison.bothFinishedCount },
+            { label: `Só ${rightName}`, value: comparison.rightOnlyFinishedCount },
+          ].map(item => (
+            <View key={item.label} style={styles.sharedCount}>
+              <Text style={styles.sharedCountValue}>{item.value}</Text>
+              <Text style={styles.sharedCountLabel} numberOfLines={1}>{item.label}</Text>
+            </View>
+          ))}
+        </View>
       </OverviewCard>
       {comparison.stageComparisons.length ? (
         <OverviewCard icon="list-outline" title="Jogo a jogo" index={1}>
@@ -533,7 +542,7 @@ export function PersonalOverview({ member, comparison, scale, onOpenMonth, onOpe
       ) : null}
       <OverviewCard icon="checkbox-outline" title="Resumo de votos" index={3}>
         <View style={styles.voteGrid}>
-          {VOTE_CHOICES.map(choice => (
+          {voteChoices.map(choice => (
             <View key={choice} style={styles.voteCell}>
               <Text style={styles.voteValue}>{member.voteCounts[choice]}</Text>
               <Text style={styles.voteLabel}>{voteChoiceLabels[choice]}</Text>
@@ -584,7 +593,7 @@ export function PersonalOverview({ member, comparison, scale, onOpenMonth, onOpe
 const useStyles = themedStyles(colors => ({
   selector: { gap: spacing.sm, paddingVertical: spacing.xs },
   selectorPill: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 38, borderRadius: radii.full, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.surfaceSofter, paddingLeft: 6, paddingRight: spacing.md, maxWidth: 150 },
-  selectorPillActive: { borderColor: colors.violet400, backgroundColor: colors.surface },
+  selectorPillActive: { borderColor: colors.violet400, backgroundColor: colors.selected },
   selectorPillHighlight: { borderColor: 'rgba(56,189,248,0.45)', backgroundColor: 'rgba(56,189,248,0.08)' },
   selectorIconHighlight: { backgroundColor: 'rgba(56,189,248,0.16)' },
   selectorLabelHighlight: { color: colors.sky400, fontWeight: '800' },
@@ -621,6 +630,10 @@ const useStyles = themedStyles(colors => ({
   rowText: { flex: 1, gap: 2 },
   rowKicker: { ...typography.tiny, color: colors.violet300 },
   rowTitle: { ...typography.h3, color: colors.foreground },
+  sharedCounts: { flexDirection: 'row', gap: spacing.sm },
+  sharedCount: { flex: 1, alignItems: 'center' },
+  sharedCountValue: { ...typography.h3, color: colors.foreground },
+  sharedCountLabel: { ...typography.small, color: colors.zinc400 },
   rowMeta: { ...typography.small, color: colors.zinc500 },
   inline: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   thumb: { width: 40, height: 52, borderRadius: radii.sm, backgroundColor: colors.zinc800 },

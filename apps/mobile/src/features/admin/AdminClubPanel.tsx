@@ -137,6 +137,7 @@ function DecisionBanner({ decision, undoPending, undoError, redoError, redoPendi
         </Text>
         {undoError ? <Text style={styles.bannerError} accessibilityRole="alert">{undoError}</Text> : null}
         <View style={styles.bannerActions}>
+          <Button label="Fechar" variant="ghost" disabled={dismissDisabled} onPress={onDismiss} />
           {canUndo ? (
             <Button
               label="Desfazer"
@@ -146,7 +147,6 @@ function DecisionBanner({ decision, undoPending, undoError, redoError, redoPendi
               onPress={() => onUndo(result.undoEventId as string)}
             />
           ) : null}
-          <Button label="Fechar" variant="ghost" disabled={dismissDisabled} onPress={onDismiss} />
         </View>
       </View>
     );
@@ -169,15 +169,7 @@ function DecisionBanner({ decision, undoPending, undoError, redoError, redoPendi
       {undoError ? <Text style={styles.bannerError} accessibilityRole="alert">{undoError}</Text> : null}
       {redoError ? <Text style={styles.bannerError} accessibilityRole="alert">{redoError}</Text> : null}
       <View style={styles.bannerActions}>
-        {canRedo ? (
-          <Button
-            label="Refazer"
-            variant="ghost"
-            loading={redoPending}
-            accessibilityLabel="Refazer decisão de ciclo"
-            onPress={() => onRedo(result.redoEventId as string)}
-          />
-        ) : null}
+        <Button label="Fechar" variant="ghost" disabled={dismissDisabled} onPress={onDismiss} />
         {canContinueUndo ? (
           <Button
             label="Continuar voltando"
@@ -187,7 +179,15 @@ function DecisionBanner({ decision, undoPending, undoError, redoError, redoPendi
             onPress={() => onUndo(result.previousUndoEventId as string)}
           />
         ) : null}
-        <Button label="Fechar" variant="ghost" disabled={dismissDisabled} onPress={onDismiss} />
+        {canRedo ? (
+          <Button
+            label="Refazer"
+            variant="ghost"
+            loading={redoPending}
+            accessibilityLabel="Refazer decisão de ciclo"
+            onPress={() => onRedo(result.redoEventId as string)}
+          />
+        ) : null}
       </View>
     </View>
   );
@@ -208,7 +208,7 @@ const useStyles = themedStyles(colors => ({
   currentGameCover: { width: 52, height: 70, borderRadius: radii.sm, backgroundColor: colors.zinc900 },
   currentGameInfo: { flex: 1, gap: 4 },
   currentGameTitle: { ...typography.h3, color: colors.foreground },
-  currentGameMeta: { ...typography.tiny, color: colors.zinc500, textTransform: 'none' },
+  currentGameMeta: { ...typography.tiny, color: colors.zinc500 },
   storageErrorRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -229,7 +229,7 @@ const useStyles = themedStyles(colors => ({
     gap: spacing.sm,
   },
   bannerTitle: { ...typography.small, color: colors.foreground, fontWeight: '700', lineHeight: 18 },
-  bannerSubtitle: { ...typography.tiny, color: colors.zinc400, textTransform: 'none' },
-  bannerError: { ...typography.tiny, color: colors.red300, textTransform: 'none' },
+  bannerSubtitle: { ...typography.tiny, color: colors.zinc400 },
+  bannerError: { ...typography.tiny, color: colors.red300 },
   bannerActions: { flexDirection: 'row', gap: spacing.sm, justifyContent: 'flex-end' },
 }));

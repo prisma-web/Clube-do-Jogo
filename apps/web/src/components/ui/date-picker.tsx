@@ -139,7 +139,7 @@ export function Calendar({
               key={day}
               role="columnheader"
               aria-label={weekdayLong.format(fromISODate(day)!)}
-              className="grid h-7 place-items-center text-caption font-semibold uppercase text-label-3 [@media(max-height:820px)]:h-6"
+              className="grid h-7 place-items-center text-caption text-label-2 [@media(max-height:820px)]:h-6"
             >
               {weekdayNarrow.format(fromISODate(day)!)}
             </span>
@@ -165,7 +165,7 @@ export function Calendar({
                     onFocus={() => day !== focused && !out && setFocused(day)}
                     className={cn(
                       "tabular grid size-10 place-items-center rounded-full text-body outline-none transition-colors",
-                      "focus-visible:shadow-[0_0_0_2px_var(--accent)]",
+                      "focus-visible:shadow-[inset_0_0_0_2px_var(--accent)]",
                       !inMonth && "text-label-3",
                       out ? "cursor-default text-label-4" : !selected && "hover:bg-fill-3",
                       isToday && !selected && !out && "font-semibold text-accent-text",
@@ -267,7 +267,7 @@ export function DatePicker({
           disabled={disabled}
           aria-label={`${label}: ${value ? longFormat.format(fromISODate(value)!) : "escolher data"}`}
           className={cn(
-            "tabular inline-flex items-center gap-2 rounded-field bg-fill-3 text-body text-label outline-none transition-[background-color,box-shadow] hover:bg-fill-2 focus-visible:shadow-[inset_0_0_0_2px_var(--accent)] disabled:opacity-50 aria-expanded:bg-fill-2",
+            "tabular inline-flex items-center gap-2 rounded-field bg-fill-3 text-body text-label outline-none transition-[background-color,box-shadow] hover:bg-fill-2 focus-visible:shadow-[inset_0_0_0_2px_var(--accent)] disabled:opacity-70 aria-expanded:bg-fill-2",
             variant === "row" ? "h-9 px-3" : "h-11 w-full px-4 text-left",
             className,
           )}

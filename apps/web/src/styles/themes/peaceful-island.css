@@ -1,145 +1,140 @@
 :root[data-theme='peaceful-island'] {
   color-scheme: light;
-  --bg: #cfe8c2;
-  --bg-2: #fffbee;
-  --bg-3: #f6eed6;
-  --bg-raised: #fffdf5;
-  --label: #4a3a28;
-  --accent: #1f8a7c;
+  --bg: #bfe8e4;
+  --bg-2: #fff8e7;
+  --bg-3: #f5e9c8;
+  --bg-raised: #fffbf0;
+  --label: #4a3726;
+  --label-2: #5f4b37;
+  --label-3: #675240;
+  --label-4: rgb(74 55 38 / 60%);
+  --accent: #17766c;
+  --accent-solid: #17766c;
+  --accent-hover: #12645b;
   --accent-fg: #ffffff;
-  --accent-text: #0f5950;
-  --label-2: color-mix(in srgb, var(--label) 84%, transparent);
-  --label-3: color-mix(in srgb, var(--label) 78%, transparent);
-  --accent-solid: #18786b;
-  --accent-hover: #136a5f;
-  --accent-soft: color-mix(in srgb, var(--accent) 16%, transparent);
-  --fill: rgb(150 118 70 / 20%);
-  --fill-2: rgb(150 118 70 / 16%);
-  --fill-3: rgb(150 118 70 / 12%);
-  --fill-4: rgb(150 118 70 / 8%);
-  --separator: rgb(140 108 64 / 20%);
+  --accent-text: #0f5e55;
+  --accent-soft: rgb(23 118 108 / 14%);
+  --fill: #e8d8c0;
+  --fill-2: #eee0c9;
+  --fill-3: #f2e7d3;
+  --fill-4: #f6ecdb;
+  --separator: rgb(138 90 52 / 18%);
+  --green: #2f7d32;
+  --orange: #d9791a;
+  --yellow: #f7d154;
+  --pink: #e0628f;
   --font-body: var(--font-nunito), ui-rounded, 'Arial Rounded MT Bold', sans-serif;
   --theme-font-display: var(--font-fredoka), var(--font-nunito), ui-rounded, sans-serif;
   --display-tracking: 0;
   --r-control: 16px;
-  --r-card: 26px;
+  --r-card: 28px;
   --r-sheet: 32px;
-}
 
-:root[data-theme='peaceful-island'] {
-  --island-step: 0 3px 0 rgb(142 112 66 / 16%);
-  --theme-shadow: var(--island-step), 0 12px 22px -12px rgb(62 96 52 / 28%);
-  --theme-pattern: url('/patterns/peaceful-island-meadow.svg');
-  --theme-pattern-size: 112px 112px;
-  --theme-pattern-opacity: 1;
+  --island-paper: #fff8e7;
+  --island-rim: #fffdf7;
+  --island-ink: #4a3726;
+  --island-nook: #f7d154;
+  --island-nook-step: #d4a72c;
+  --island-bell: #f2c230;
+  --island-bell-edge: #a8740f;
+  --island-step: 0 4px 0 rgb(142 112 66 / 18%);
+  --section: #8ed6d3;
+  --section-deep: #0f5e55;
+
+  --theme-shadow: var(--island-step);
+  --theme-pattern: none;
   --theme-ambient: none;
-  --card-shadow: var(--theme-shadow);
+  --card-shadow: var(--island-step);
   --glass-bg: var(--bg-raised);
   --glass-bg-strong: var(--bg-raised);
-  --glass-edge: rgb(255 255 255 / 90%);
+  --glass-edge: var(--island-rim);
   --glass-blur: none;
   --glass-highlight: inset 0 0 0 0 transparent;
-  --glass-shadow: 0 4px 0 rgb(142 112 66 / 16%), 0 14px 28px -12px rgb(62 96 52 / 30%);
-  --glass-shadow-lg: 0 5px 0 rgb(142 112 66 / 16%), 0 22px 44px -16px rgb(62 96 52 / 34%);
-  --scrim: rgb(60 74 40 / 28%);
+  --glass-shadow: 0 4px 0 rgb(142 112 66 / 18%), 0 14px 24px -14px rgb(46 92 70 / 30%);
+  --glass-shadow-lg: 0 5px 0 rgb(142 112 66 / 18%), 0 22px 40px -18px rgb(46 92 70 / 34%);
+  --scrim: rgb(54 80 64 / 30%);
 }
-:root[data-theme='peaceful-island'] :where(.rounded-\[30px\], .rounded-\[32px\], .rounded-\[28px\]) { border-radius: 26px !important; }
+
+:root[data-theme='peaceful-island'] .theme-shell[data-section='clube'] { --section: #8ed6d3; --section-deep: #0f5e55; }
+:root[data-theme='peaceful-island'] .theme-shell[data-section='explorar'] { --section: #a9d97a; --section-deep: #2c5f1f; }
+:root[data-theme='peaceful-island'] .theme-shell[data-section='diario'] { --section: #f7b96a; --section-deep: #7a3d08; }
+:root[data-theme='peaceful-island'] .theme-shell[data-section='atividade'] { --section: #f7d154; --section-deep: #654703; }
+:root[data-theme='peaceful-island'] .theme-shell[data-section='perfil'] { --section: #f6b3c8; --section-deep: #84264c; }
+
+:root[data-theme='peaceful-island'] .theme-pattern {
+  opacity: 1;
+  background:
+    url('/themes/peaceful-island/paper-grain.webp') 0 0 / 160px 160px,
+    #bfe8e4 url('/themes/peaceful-island/shore-mobile.webp') center bottom / cover no-repeat;
+}
+@media (min-aspect-ratio: 1) {
+  :root[data-theme='peaceful-island'] .theme-pattern {
+    background-image: url('/themes/peaceful-island/paper-grain.webp'), url('/themes/peaceful-island/shore-desktop.webp');
+  }
+}
+
+:root[data-theme='peaceful-island'] :where(.rounded-\[30px\], .rounded-\[32px\], .rounded-\[28px\]) { border-radius: 28px !important; }
 :root[data-theme='peaceful-island'] :where(h1, h2, h3, .font-display) { font-family: var(--theme-font-display); font-weight: 600; }
 
-:root[data-theme='peaceful-island'] .card { background: var(--bg-2); }
+:root[data-theme='peaceful-island'] .card { background: var(--island-paper); }
 :root[data-theme='peaceful-island'] main :where(article, section[class*='border']) {
-  border-color: rgb(140 108 64 / 14%) !important;
-  background-color: var(--bg-2) !important;
-  box-shadow: var(--theme-shadow) !important;
+  border: 3px solid var(--island-rim) !important;
+  background-color: var(--island-paper) !important;
+  box-shadow: var(--island-step) !important;
 }
+:root[data-theme='peaceful-island'] main .card { border: 3px solid var(--island-rim); box-shadow: var(--island-step); }
 :root[data-theme='peaceful-island'] :is(.favorite-game-card, .discover-game-card, .platform-card) {
-  border: 3px solid #fffdf5 !important;
+  border: 3px solid var(--island-rim) !important;
   border-radius: 24px !important;
-  background: var(--bg-2) !important;
+  background: var(--island-paper) !important;
   color: var(--label) !important;
-  box-shadow: var(--theme-shadow) !important;
+  box-shadow: var(--island-step) !important;
 }
 :root[data-theme='peaceful-island'] :is(.favorite-game-card a, .discover-game-card a) { color: var(--label) !important; }
 
-:root[data-theme='peaceful-island'] :is(.card > div:first-child > h2.uppercase, section > div:first-child > h2.uppercase) {
-  display: inline-flex;
-  align-items: center;
-  min-height: 1.75rem;
-  padding: 0 0.8rem;
-  border-radius: 999px;
-  background: #fbe9b0;
-  color: #5a4317;
+:root[data-theme='peaceful-island'] .list-title {
+  color: var(--section-deep);
   font-family: var(--theme-font-display);
-  font-size: 0.875rem;
+  font-size: 1rem;
   font-weight: 600;
   letter-spacing: 0;
   text-transform: none;
-  box-shadow: 0 2px 0 rgb(164 126 40 / 22%);
 }
 
-:root[data-theme='peaceful-island'] .ui-button-filled { box-shadow: 0 3px 0 #0f5a50; }
-:root[data-theme='peaceful-island'] .ui-button-filled:active { box-shadow: 0 1px 0 #0f5a50; transform: translateY(2px); }
+:root[data-theme='peaceful-island'] .ui-button-filled {
+  background: var(--island-nook) !important;
+  color: var(--island-ink) !important;
+  box-shadow: 0 3px 0 var(--island-nook-step);
+}
+:root[data-theme='peaceful-island'] .ui-button-filled:hover { background: #f9d968 !important; }
+:root[data-theme='peaceful-island'] .ui-button-filled:active { box-shadow: 0 1px 0 var(--island-nook-step); transform: translateY(2px); }
+:root[data-theme='peaceful-island'] :is(.rating-star, .rating-star svg) { color: var(--island-bell); fill: var(--island-bell); stroke: var(--island-bell-edge); }
 
 :root[data-theme='peaceful-island'] .theme-logo {
   border-radius: 46% 54% 50% 50% / 56% 44% 56% 44% !important;
-  background: #2a9a8b !important;
-  color: #ffffff;
-  box-shadow: 0 3px 0 #17695e;
+  background: var(--island-nook) !important;
+  color: var(--island-ink) !important;
+  box-shadow: 0 3px 0 var(--island-nook-step);
 }
 
 :root[data-theme='peaceful-island'] .shell-topbar {
-  background: var(--bg-2);
+  background: var(--island-paper);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
-  box-shadow: 0 3px 0 rgb(142 112 66 / 10%);
+  box-shadow: 0 3px 0 rgb(142 112 66 / 12%);
 }
-:root[data-theme='peaceful-island'] .shell-topbar::after {
-  position: absolute;
-  inset: auto 16px 5px;
-  border-bottom: 2px dashed rgb(160 128 80 / 24%);
-  content: '';
-  pointer-events: none;
+:root[data-theme='peaceful-island'] :is(.shell-tabbar, .shell-sidebar) { border: 3px solid var(--island-rim); background: var(--island-paper); }
+:root[data-theme='peaceful-island'] .shell-tabbar { border-radius: 26px; }
+:root[data-theme='peaceful-island'] .shell-tabbar a { font-family: var(--theme-font-display); font-size: 11px; font-weight: 600; }
+:root[data-theme='peaceful-island'] .shell-tab-indicator {
+  border-radius: 19px;
+  background: var(--section);
 }
-:root[data-theme='peaceful-island'] :is(.shell-tabbar, .shell-sidebar) { border: 3px solid #ffffff; }
-:root[data-theme='peaceful-island'] .shell-tabbar a { font-family: var(--theme-font-display); font-size: 11px; font-weight: 500; }
-:root[data-theme='peaceful-island'] .shell-tabbar span.pointer-events-none.absolute {
-  background: #fbe9b0;
-  box-shadow: inset 0 -2px 0 rgb(164 126 40 / 20%);
-}
-:root[data-theme='peaceful-island'] .shell-tabbar a[aria-current='page'] { color: #5a4317; }
-:root[data-theme='peaceful-island'] .shell-tabbar-fade {
-  background: linear-gradient(to top, var(--bg) 25%, color-mix(in srgb, var(--bg) 0%, transparent));
-}
+:root[data-theme='peaceful-island'] .shell-tabbar a[aria-current='page'] { color: var(--island-ink); }
+:root[data-theme='peaceful-island'] .shell-nav-indicator { background: color-mix(in srgb, var(--section) 55%, transparent); }
+:root[data-theme='peaceful-island'] .shell-tabbar-fade { background: none; }
 
-:root[data-theme='peaceful-island'] .cycle-hero {
-  border: 4px solid #ffffff;
-  border-radius: 34px;
-  background: var(--bg-2);
-  box-shadow: 0 5px 0 rgb(142 112 66 / 16%), 0 22px 40px -18px rgb(62 96 52 / 34%);
+:root[data-theme='peaceful-island'] .ui-button-filled:focus-visible { outline-color: var(--island-ink); }
+@layer base {
+  :root[data-theme='peaceful-island'] :focus-visible { outline-style: dashed; }
 }
-:root[data-theme='peaceful-island'] .cycle-hero-backdrop img { opacity: 0.4; filter: saturate(0.85) blur(3px); }
-:root[data-theme='peaceful-island'] .cycle-hero-backdrop::after { display: none; }
-:root[data-theme='peaceful-island'] .cycle-hero-shade {
-  background:
-    linear-gradient(180deg, rgb(255 251 238 / 62%), rgb(255 251 238 / 88%) 58%, #fffbee 100%);
-}
-:root[data-theme='peaceful-island'] .cycle-hero-chip {
-  border: 2px solid #ffffff;
-  background: #f6d46a;
-  color: #4f3a10;
-  font-family: var(--theme-font-display);
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  box-shadow: 0 3px 0 rgb(164 126 40 / 30%);
-  transform: rotate(-2deg);
-}
-:root[data-theme='peaceful-island'] .cycle-hero-crown { color: #4f3a10; fill: rgb(79 58 16 / 16%); }
-:root[data-theme='peaceful-island'] .cycle-hero-cover {
-  border: 5px solid #ffffff;
-  border-radius: 20px;
-  box-shadow: 0 4px 0 rgb(142 112 66 / 16%), 0 16px 30px -12px rgb(62 96 52 / 36%);
-}
-:root[data-theme='peaceful-island'] .cycle-hero-title { font-weight: 600; text-shadow: none; }
-:root[data-theme='peaceful-island'] .cycle-hero-description { text-shadow: none; }
-:root[data-theme='peaceful-island'] .cycle-hero-timing { background: #ffffff; box-shadow: 0 2px 0 rgb(142 112 66 / 14%); }

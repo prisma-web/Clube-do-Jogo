@@ -9,9 +9,12 @@ import {
   type GotyFullState,
   type GotyLeaderboardEntry,
 } from "@clube-do-jogo/domain";
+import { startsPlacement } from "@clube-do-jogo/domain";
+import { PlacementMedal } from "@/components/placement-medal";
 import { PersonAvatar, PersonLink } from "@/components/person-link";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { Counts } from "@/components/ui/counts";
 import { Confirm } from "@/components/ui/confirm";
 import { DateTimeField } from "@/components/ui/date-picker";
 import { Disclosure } from "@/components/ui/disclosure";
@@ -235,7 +238,7 @@ function Progress({
   const missing = progress.missingCategoryIds.length;
   const scored = announced > 0 && me;
   const line = scored
-    ? `${me.rank}º lugar · ${me.accuracyPercent}% de acerto${me.hitGoty ? " · acertou o Jogo do Ano" : ""}`
+    ? me.hitGoty && "Você acertou o Jogo do Ano"
     : confirmedAt
       ? `Confirmado em ${formatGotyDeadline(confirmedAt)}`
       : open
@@ -290,15 +293,18 @@ function Progress({
           style={{ width: `${scored ? Math.round((me.correctCount / announced) * 100) : progress.percent}%` }}
         />
       </div>
-      <p className="mt-2 text-subhead text-label-2">{line}</p>
+      {scored && (
+        <Counts
+          className="mt-3"
+          items={[
+            { value: `${me.rank}º`, label: "lugar" },
+            { value: `${me.accuracyPercent}%`, label: "de acerto" },
+          ]}
+        />
+      )}
+      {line && <p className="mt-2 text-subhead text-label-2">{line}</p>}
       {open && (
         <div className="mt-4 flex items-center gap-2">
-          {missing > 0 && !confirmedAt && (
-            <Button onClick={onContinue} className="flex-1">
-              {progress.answered === 0 ? "Começar" : "Continuar"}
-              <ChevronRight aria-hidden />
-            </Button>
-          )}
           {confirmedAt ? (
             <Button
               variant="gray"
@@ -320,6 +326,12 @@ function Progress({
                 {missing ? "Confirmar" : "Confirmar palpites"}
               </Button>
             )
+          )}
+          {missing > 0 && !confirmedAt && (
+            <Button onClick={onContinue} className="flex-1">
+              {progress.answered === 0 ? "Começar" : "Continuar"}
+              <ChevronRight aria-hidden />
+            </Button>
           )}
         </div>
       )}
@@ -477,7 +489,7 @@ export function GotyGuessSheet({
                 >
                   <span
                     className={cn(
-                      "relative block rounded-[calc(var(--r-card)-4px)] outline outline-2 outline-offset-2 transition-[outline-color] duration-150",
+                      "relative block rounded-[calc(var(--r-card)-4px)] outline outline-2 -outline-offset-2 transition-[outline-color] duration-150",
                       chosen ? "outline-[var(--accent)]" : "outline-transparent group-focus-visible:outline-[var(--accent)]",
                     )}
                   >
@@ -558,13 +570,13 @@ function Ranking({
   const scored = announced > 0;
   const head = leaderboard.slice(0, 5);
   const rest = leaderboard.slice(5);
-  const row = (entry: GotyLeaderboardEntry) => (
+  const row = (entry: GotyLeaderboardEntry, index: number, list: GotyLeaderboardEntry[]) => (
     <ListRow
       key={entry.user_id}
       onClick={() => onInspect(entry)}
       leading={
         <span className="flex items-center gap-3">
-          {scored && <Placement value={entry.rank} />}
+          {scored && <PlacementMedal size="sm" value={entry.rank} className={cn(!startsPlacement(list, index) && "opacity-0")} />}
           <Avatar src={entry.profile.avatar_url} crop={entry.profile.avatar_crop} name={entry.profile.name} className="size-9" />
         </span>
       }
@@ -574,14 +586,14 @@ function Ranking({
           {entry.user_id === userId && <span className="shrink-0 text-footnote text-label-3">você</span>}
         </span>
       }
-      subtitle={`${entry.votedCount} de ${total} palpites${entry.confirmedAt ? " · confirmado" : ""}${scored && entry.hitGoty ? " · acertou o Jogo do Ano" : ""}`}
+      subtitle={scored ? entry.hitGoty && "Acertou o Jogo do Ano" : entry.confirmedAt && "Confirmado"}
       trailing={
-        scored ? (
-          <span className="tabular text-right">
-            <span className="block text-headline text-label">{entry.correctCount}</span>
-            <span className="block text-caption text-label-3">{entry.correctCount === 1 ? "acerto" : "acertos"}</span>
+        <span className="tabular text-right">
+          <span className="block text-headline text-label">{scored ? entry.correctCount : `${entry.votedCount}/${total}`}</span>
+          <span className="block text-caption text-label-2">
+            {scored ? (entry.correctCount === 1 ? "acerto" : "acertos") : "palpites"}
           </span>
-        ) : undefined
+        </span>
       }
     />
   );
@@ -620,23 +632,6 @@ function Ranking({
   );
 }
 
-function Placement({ value }: { value: number }) {
-  return (
-    <span
-      aria-label={`${value}º lugar`}
-      className={cn(
-        "tabular grid size-7 shrink-0 place-items-center rounded-full text-footnote",
-        value === 1 && "bg-[color-mix(in_srgb,var(--yellow)_34%,transparent)] font-semibold text-label",
-        value === 2 && "bg-fill font-semibold text-label",
-        value === 3 && "bg-[color-mix(in_srgb,var(--orange)_30%,transparent)] font-semibold text-label",
-        value > 3 && "text-label-2",
-      )}
-    >
-      {value}
-    </span>
-  );
-}
-
 function InspectSheet({
   entry,
   state,
@@ -663,17 +658,22 @@ function InspectSheet({
       open={Boolean(entry)}
       onOpenChange={(next) => !next && onClose()}
       title={`Palpites de ${name}`}
-      description={
-        person
-          ? `${person.votedCount} de ${state.categories.length} palpites${person.announcedCount ? ` · ${person.correctCount} ${person.correctCount === 1 ? "acerto" : "acertos"}` : ""}`
-          : undefined
-      }
     >
       {person && (
         <div className="space-y-4 pb-2 pt-1">
           <div className="flex items-center gap-3">
             <PersonAvatar person={person.profile} decorative avatarClassName="size-10" />
-            <PersonLink person={person.profile} className="text-headline text-label" />
+            <PersonLink person={person.profile} className="min-w-0 flex-1 truncate text-headline text-label" />
+            <Counts
+              align="center"
+              className="shrink-0 flex-nowrap"
+              items={[
+                { value: `${person.votedCount}/${state.categories.length}`, label: "palpites" },
+                ...(person.announcedCount
+                  ? [{ value: String(person.correctCount), label: person.correctCount === 1 ? "acerto" : "acertos" }]
+                  : []),
+              ]}
+            />
           </div>
           <ListSection className="goty-categories">
             {ordered.map((category) => {
@@ -742,7 +742,7 @@ function Apuracao({
       contentClassName="space-y-6 px-4 pb-4 pt-2"
     >
       <section className="space-y-2">
-        <h3 className="text-footnote font-medium uppercase tracking-wide text-label-2">Bolão</h3>
+        <h3 className="list-title">Bolão</h3>
         <Segmented
           label="Estado do Bolão"
           value={state.event.status}
@@ -762,13 +762,6 @@ function Apuracao({
       <section className="space-y-3">
         <DateTimeField label="Prazo dos palpites" value={deadline} onChange={setDeadline} />
         <div className="flex flex-wrap gap-2">
-          <Button
-            size="sm"
-            disabled={!deadline || deadline === saved}
-            onClick={() => onUpdateEvent({ votingClosesAt: new Date(deadline).toISOString() })}
-          >
-            Salvar prazo
-          </Button>
           {state.event.voting_closes_at && (
             <Button
               size="sm"
@@ -781,6 +774,13 @@ function Apuracao({
               Sem prazo
             </Button>
           )}
+          <Button
+            size="sm"
+            disabled={!deadline || deadline === saved}
+            onClick={() => onUpdateEvent({ votingClosesAt: new Date(deadline).toISOString() })}
+          >
+            Salvar prazo
+          </Button>
         </div>
       </section>
 
@@ -813,7 +813,7 @@ function Apuracao({
       )}
 
       <section className="space-y-2">
-        <h3 className="text-footnote font-medium uppercase tracking-wide text-label-2">Vencedores oficiais</h3>
+        <h3 className="list-title">Vencedores oficiais</h3>
         <SearchField value={search} onValueChange={setSearch} label="Buscar categoria" placeholder="Categoria" />
         <ListSection>
           {categories.map((category) => {

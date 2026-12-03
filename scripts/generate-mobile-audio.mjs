@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const SAMPLE_RATE = 22050;
@@ -274,8 +276,13 @@ for (const signal of signals) {
 
 for (const [name, data] of [['ambience-hearth', renderHearth(11)], ['ambience-spaceflight', renderSpaceflight(13)]]) {
   const normalized = normalize(data, 0.72);
-  const file = resolve(outDir, `${name}.wav`);
-  writeFileSync(file, encodeWav(normalized.data, normalized.scale));
+  const scratch = mkdtempSync(join(tmpdir(), 'clube-audio-'));
+  const wav = join(scratch, `${name}.wav`);
+  const file = resolve(outDir, `${name}.m4a`);
+  writeFileSync(wav, encodeWav(normalized.data, normalized.scale));
+  const encoded = spawnSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-i', wav, '-c:a', 'aac', '-b:a', '64k', '-ac', '1', '-movflags', '+faststart', file], { stdio: 'inherit' });
+  rmSync(scratch, { recursive: true, force: true });
+  if (encoded.status !== 0) throw new Error(`ffmpeg falhou ao gerar ${file}`);
   written.push(file);
 }
 

@@ -1,10 +1,11 @@
 "use client";
 
-import { BookOpen, Star } from "lucide-react";
-import { formatStarsNumber, loadedTail, ratingDistribution, shouldHideReview, type ProfileStats } from "@clube-do-jogo/domain";
+import { useState } from "react";
+import { BookOpen, CloudOff, ListPlus, Star } from "lucide-react";
+import { formatStarsNumber, loadedTail, profileDiarySummary, ratingDistribution, shouldHideReview, type ProfileStats } from "@clube-do-jogo/domain";
 import Link from "@/components/app-link";
 import { useStaleQuery } from "@/hooks/use-stale-query";
-import { ButtonLink } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { HorizontalScroller } from "@/components/ui/horizontal-scroller";
 import { SectionHeader } from "@/components/ui/page";
@@ -23,10 +24,11 @@ import {
 } from "@/lib/diary";
 import { cn } from "@/lib/utils";
 import { ListCard, ListCardSkeleton, ListGrid, useLists } from "./lists";
+import { LogGameSheet } from "./log-game-sheet";
 import { LogDetailSheet, useLogDetailUrl } from "./log-detail-sheet";
 import { DiaryRow, LogMarks, ReviewText, gameHref } from "./parts";
 import { useAudienceKey, usePlayingStatuses, useProfileAudience } from "./profile-audience";
-import { personal, useDiary } from "./scope";
+import { useDiary } from "./scope";
 
 export function useProfileStats(profileId: string | null) {
   const { supabase, isDemo } = useDiary();
@@ -64,19 +66,7 @@ function formatAverage(average: number) {
   return (average / 2).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 }
 
-const textAction = "hit inline-flex min-h-8 items-center rounded-button px-1 text-subhead font-medium text-accent-text";
-
-function Stat({ value, label, icon }: { value: React.ReactNode; label: string; icon?: React.ReactNode }) {
-  return (
-    <div className="min-w-0 px-2 py-3 text-center">
-      <dd className="tabular flex h-8 items-center justify-center gap-1 text-title2 font-semibold text-label">
-        {icon}
-        {value}
-      </dd>
-      <dt className="mt-0.5 truncate text-footnote text-label-2">{label}</dt>
-    </div>
-  );
-}
+export const textAction = "hit inline-flex min-h-8 items-center rounded-button px-1 text-subhead font-medium text-accent-text";
 
 export function RatingHistogram({ distribution, average }: { distribution: Record<string, number>; average: number | null }) {
   const buckets = ratingDistribution(distribution);
@@ -115,27 +105,8 @@ export function RatingHistogram({ distribution, average }: { distribution: Recor
   );
 }
 
-function SectionSkeleton({ className }: { className?: string }) {
-  return <Skeleton className={cn("w-full rounded-card", className)} />;
-}
-
 export function profileSubPath(profileId: string, page: "seguidores" | "seguindo" | "diario" | "listas") {
   return `/perfil/${encodeURIComponent(profileId)}/${page}`;
-}
-
-function Count({ value, one, many, href }: { value: number; one: string; many: string; href?: string }) {
-  const text = (
-    <>
-      <span className="tabular font-semibold text-label">{value}</span> {value === 1 ? one : many}
-    </>
-  );
-  return href ? (
-    <Link href={href} className="hit rounded-[4px] hover:underline">
-      {text}
-    </Link>
-  ) : (
-    <span>{text}</span>
-  );
 }
 
 function PlayingStrip({ entries }: { entries: readonly PlayingEntry[] }) {
@@ -198,172 +169,125 @@ function RecentReviews({ entries, viewerId, onOpen }: { entries: readonly DiaryE
   );
 }
 
-export const ProfileDiarySections = personal(function ProfileDiarySections({
-  profileId,
-  own,
-  name,
-}: {
-  profileId: string;
-  own?: boolean;
-  name?: string | null;
-}) {
+function LoadFailed({ what, onRetry }: { what: string; onRetry: () => unknown }) {
+  return (
+    <EmptyState
+      compact
+      icon={<CloudOff />}
+      title={`Não foi possível carregar ${what}`}
+      action={
+        <Button variant="tinted" onClick={() => void onRetry()}>
+          Tentar de novo
+        </Button>
+      }
+    />
+  );
+}
+
+export function ProfileDiary({ profileId, mine, name }: { profileId: string; mine: boolean; name: string }) {
   const { userId } = useDiary();
   const audience = useProfileAudience();
-  const mine = own ?? profileId === userId;
   const stats = useProfileStats(profileId);
   const statuses = usePlayingStatuses(profileId);
   const diary = useDiaryLogs(profileId);
-  const lists = useLists(profileId);
   const detail = useLogDetailUrl(diary.data?.entries);
+  const [logging, setLogging] = useState(false);
 
-  if (stats.data && !stats.data.visible) return null;
+  const settled = (query: { data: unknown; status: string }) => query.data !== undefined || query.status === "error";
+  if (!settled(statuses) || !settled(diary)) return <Skeleton className="h-[21rem] w-full rounded-card" />;
   const numbers = stats.data?.visible ? stats.data : null;
   const entries = diary.data?.entries || [];
   const recent = entries.slice(0, 5);
   const reviews = entries.filter((entry) => entry.review).slice(0, 3);
   const playing = playingNow(statuses.data ?? null, entries).slice(0, 12);
-  const shownLists = (lists.data || []).slice(0, 4);
-  const year = new Date().getFullYear();
-  const pages = !mine && !audience;
-  const settled = (query: { data: unknown; status: string }) => query.data !== undefined || query.status === "error";
-  const pending = [stats, statuses, diary, lists].findIndex((query) => !settled(query));
-  const frontier = pending === -1 ? 4 : pending;
+  const summary = numbers && profileDiarySummary(numbers, new Date().getFullYear());
 
   return (
     <div className="space-y-8">
-      {frontier === 0 && <SectionSkeleton className="h-[7.25rem]" />}
-      {frontier > 0 && numbers && (
-        <section aria-label="Números do diário" className="card">
-          <dl className="grid grid-cols-3 divide-x divide-separator">
-            <Stat value={numbers.games_this_year} label={`Jogos ${year}`} />
-            <Stat value={numbers.finished} label="Finalizados" />
-            <Stat
-              value={numbers.average_rating ? formatAverage(numbers.average_rating) : "–"}
-              label="Nota média"
-              icon={numbers.average_rating ? <Star aria-hidden className="size-4 fill-current text-accent-text" strokeWidth={0} /> : undefined}
-            />
-          </dl>
-          <p className="hairline-t flex flex-wrap items-center justify-center gap-x-1.5 px-4 py-2.5 text-center text-footnote text-label-2">
-            <Count value={numbers.followers} one="seguidor" many="seguidores" href={audience ? undefined : profileSubPath(profileId, "seguidores")} />
-            <span aria-hidden>·</span>
-            <Count value={numbers.following} one="seguindo" many="seguindo" href={audience ? undefined : profileSubPath(profileId, "seguindo")} />
-            <span aria-hidden>·</span>
-            <Count value={numbers.logs} one="registro" many="registros" />
-            <span aria-hidden>·</span>
-            <Count value={numbers.reviews} one="resenha" many="resenhas" />
-          </p>
-        </section>
-      )}
+      {playing.length > 0 && <PlayingStrip entries={playing} />}
 
-      {(frontier === 1 || frontier === 2) && <SectionSkeleton className="h-[21rem]" />}
-      {frontier > 2 && playing.length > 0 && <PlayingStrip entries={playing} />}
+      {reviews.length > 0 && <RecentReviews entries={reviews} viewerId={userId} onOpen={detail.show} />}
 
-      {frontier > 2 && reviews.length > 0 && <RecentReviews entries={reviews} viewerId={userId} onOpen={detail.show} />}
-
-      {frontier > 2 && diary.data && (
+      {recent.length > 0 && (
         <section aria-label="Diário recente">
           <SectionHeader
             title="Diário recente"
             action={
-              (mine || pages) &&
-              (mine ? (
-                <Link href="/diario" className={textAction}>
+              !audience && (
+                <Link href={mine ? "/diario" : profileSubPath(profileId, "diario")} className={textAction}>
                   Ver tudo
                 </Link>
-              ) : (
-                recent.length > 0 && (
-                  <Link href={profileSubPath(profileId, "diario")} className={textAction}>
-                    Ver tudo
-                  </Link>
-                )
-              ))
-            }
-          />
-          <div className="mt-2">
-            {recent.length > 0 ? (
-              <ul className="card divide-y divide-separator overflow-hidden">
-                {recent.map((entry) => (
-                  <DiaryRow key={entry.id} entry={entry} onOpen={() => detail.show(entry)} />
-                ))}
-              </ul>
-            ) : (
-              <div className="card">
-                <EmptyState
-                  compact
-                  icon={<BookOpen />}
-                  title={mine ? "Seu diário está vazio" : "Nenhum registro por aqui"}
-                  action={
-                    mine && (
-                      <ButtonLink href="/diario" variant="tinted" size="sm">
-                        Abrir o diário
-                      </ButtonLink>
-                    )
-                  }
-                />
-              </div>
-            )}
-          </div>
-        </section>
-      )}
-
-      {frontier === 3 && (
-        <ListGrid>
-          <ListCardSkeleton />
-        </ListGrid>
-      )}
-      {frontier > 3 && lists.data && (mine || shownLists.length > 0) && (
-        <section aria-label="Listas">
-          <SectionHeader
-            title="Listas"
-            action={
-              mine ? (
-                <Link href="/diario?aba=listas" className={textAction}>
-                  Ver todas
-                </Link>
-              ) : (
-                pages &&
-                (lists.data?.length || 0) > shownLists.length && (
-                  <Link href={profileSubPath(profileId, "listas")} className={textAction}>
-                    Ver todas
-                  </Link>
-                )
               )
             }
           />
-          <div className="mt-2">
-            {shownLists.length > 0 ? (
-              <ListGrid>
-                {shownLists.map((list) => (
-                  <ListCard key={list.id} list={list} />
-                ))}
-              </ListGrid>
-            ) : (
-              <div className="card">
-                <EmptyState
-                  compact
-                  title="Nenhuma lista ainda"
-                  action={
-                    <ButtonLink href="/diario?aba=listas" variant="tinted" size="sm">
-                      Criar uma lista
-                    </ButtonLink>
-                  }
-                />
-              </div>
-            )}
-          </div>
+          {summary && <p className="tabular text-footnote text-label-2">{summary}</p>}
+          <ul className="card mt-2 divide-y divide-separator overflow-hidden">
+            {recent.map((entry) => (
+              <DiaryRow key={entry.id} entry={entry} onOpen={() => detail.show(entry)} />
+            ))}
+          </ul>
         </section>
       )}
 
-      {frontier > 3 && numbers && (
+      {!diary.data && <LoadFailed what="o diário" onRetry={diary.refresh} />}
+      {diary.data && !recent.length && (
+        <EmptyState
+          compact
+          icon={<BookOpen />}
+          title={mine ? "Seu diário está vazio" : "Nenhum registro por aqui"}
+          action={
+            mine && (
+              <Button variant="tinted" onClick={() => setLogging(true)}>
+                Registrar o primeiro jogo
+              </Button>
+            )
+          }
+        />
+      )}
+
+      {numbers?.average_rating ? (
         <section aria-label="Distribuição de notas">
           <SectionHeader title="Notas" />
           <div className="mt-2">
             <RatingHistogram distribution={numbers.rating_distribution} average={numbers.average_rating} />
           </div>
         </section>
-      )}
+      ) : null}
 
+      {mine && <LogGameSheet open={logging} onOpenChange={setLogging} game={null} />}
       <LogDetailSheet entry={detail.entry} onClose={detail.close} author={mine ? null : name} />
     </div>
   );
-});
+}
+
+export function ProfileLists({ profileId, mine }: { profileId: string; mine: boolean }) {
+  const lists = useLists(profileId);
+  if (!lists.data)
+    return lists.status === "error" ? (
+      <LoadFailed what="as listas" onRetry={lists.refresh} />
+    ) : (
+      <ListGrid>
+        <ListCardSkeleton />
+      </ListGrid>
+    );
+  return lists.data.length ? (
+    <ListGrid>
+      {lists.data.map((list) => (
+        <ListCard key={list.id} list={list} />
+      ))}
+    </ListGrid>
+  ) : (
+    <EmptyState
+      compact
+      icon={<ListPlus />}
+      title="Nenhuma lista ainda"
+      action={
+        mine && (
+          <ButtonLink href="/diario?aba=listas" variant="tinted">
+            Criar uma lista
+          </ButtonLink>
+        )
+      }
+    />
+  );
+}
