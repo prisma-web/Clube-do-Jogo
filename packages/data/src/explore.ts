@@ -92,7 +92,7 @@ export class ExploreDataClient {
   }
 
   readHome(): Promise<ExploreHome> {
-    return this.request('ler início público', 'Não foi possível carregar o Explorar.', apiRoutes.exploreHome.path);
+    return this.request('ler início público', 'Não foi possível carregar o Início.', apiRoutes.exploreHome.path);
   }
 
   searchAll(query: string): Promise<ExploreSearch> {

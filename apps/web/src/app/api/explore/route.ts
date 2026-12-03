@@ -33,7 +33,7 @@ export async function GET() {
     games("anticipated"),
   ]);
   if (!community && !recent && !upcoming)
-    return json({ error: "Não foi possível carregar o Explorar." }, { status: 503 });
+    return json({ error: "Não foi possível carregar o Início." }, { status: 503 });
   const home = community ?? QUIET;
   const trending = isWorthShowing("trending", home.trending)
     ? home.trending
