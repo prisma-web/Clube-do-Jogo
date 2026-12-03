@@ -128,3 +128,13 @@ locais (`lib/site-url.ts`). Quando o e-mail já tem conta, a tela de cadastro ag
 entrar ou recuperar a senha em vez de dizer que enviou um link (o Supabase não envia nada nesse
 caso). No ambiente local, cadastros entram direto e os demais e-mails ficam no Mailpit
 (`http://127.0.0.1:54384`).
+
+## Publicar uma novidade no Início
+
+As novidades escritas pela equipe ficam na tabela `staff_posts`. Ainda não há tela para escrevê-las: use o
+Table Editor do Supabase (Insert row).
+
+- `title`: até 140 caracteres. `summary`: a linha do cartão, até 400.
+- `body`: o texto da página; quebras de linha são mantidas.
+- `cover_url` e `link` (opcionais): endereço `https://…` ou caminho do site (`/goty-2026`).
+- `published_at`: vazio é rascunho; com data, aparece para todos a partir dela.
