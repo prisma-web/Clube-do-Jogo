@@ -18,8 +18,12 @@ import {
   FAVORITE_SLOTS,
   backdropLeans,
   backdropIntensity,
+  backdropPanelAt,
   backdropTone,
+  framingAfterPan,
   framingToStore,
+  moveItem,
+  type BackdropBand,
   type BackdropFraming,
 } from '@clube-do-jogo/domain';
 import { confirmDiscard } from '@/components/Sheet';
@@ -31,14 +35,12 @@ import { VitrineBand, framingMap, toneColor, useVitrineData, type LiveFraming, t
 import {
   VITRINE_COVER_SIZE,
   VITRINE_HEIGHT,
-  framingAfterPan,
   framingAfterPinch,
-  moveInList,
   movePositions,
   orderFromPositions,
   reorderSlot,
   steppedValue,
-  vitrinePanelAt,
+  vitrineBand,
   vitrinePanels,
   type Size,
   type VitrinePanelGeometry,
@@ -49,7 +51,7 @@ const HOLD_MS = 350;
 const THUMB = 28;
 const SETTLE = { damping: 28, stiffness: 300, overshootClamping: true } as const;
 
-type BandLayout = { ids: string[]; geometry: VitrinePanelGeometry[]; images: Size[] };
+type BandLayout = { ids: string[]; band: BackdropBand; geometry: VitrinePanelGeometry[]; images: Size[] };
 
 export function VitrineEditor({ userId, onClose }: { userId: string; onClose: () => void }) {
   const vitrine = useVitrineData(userId);
@@ -113,7 +115,7 @@ function EditorBody({ userId, favorites, initialGames, initialFraming, initialTo
 
   const live = useSharedValue<LiveFraming>({ id: null, ...DEFAULT_FRAMING });
   const framingShared = useSharedValue(framing);
-  const layout = useSharedValue<BandLayout>({ ids: [], geometry: [], images: [] });
+  const layout = useSharedValue<BandLayout>({ ids: [], band: vitrineBand([], 0), geometry: [], images: [] });
   const target = useSharedValue<string | null>(null);
   const start = useSharedValue<BackdropFraming>(DEFAULT_FRAMING);
   const zoomStart = useSharedValue(1);
@@ -125,9 +127,11 @@ function EditorBody({ userId, favorites, initialGames, initialFraming, initialTo
   }, [framing, framingShared]);
 
   useEffect(() => {
+    const band = vitrineBand(backdropLeans(chosen.length, userId), width);
     layout.set({
       ids: chosen.map(game => game.id),
-      geometry: vitrinePanels(backdropLeans(chosen.length, userId), width, VITRINE_HEIGHT),
+      band,
+      geometry: vitrinePanels(band),
       images: chosen.map(game => imageSizes[gameCoverUrl(game.image_url)] ?? VITRINE_COVER_SIZE),
     });
   }, [chosen, imageSizes, layout, userId, width]);
@@ -162,7 +166,7 @@ function EditorBody({ userId, favorites, initialGames, initialFraming, initialTo
   const begin = (x: number, y: number) => {
     'worklet';
     const current = layout.value;
-    const id = current.ids[vitrinePanelAt(x, y, current.geometry, VITRINE_HEIGHT)];
+    const id = current.ids[backdropPanelAt(current.band, { x, y })];
     if (!id) {
       target.set(null);
       return;
@@ -195,7 +199,7 @@ function EditorBody({ userId, favorites, initialGames, initialFraming, initialTo
       const index = current.ids.indexOf(id);
       if (index < 0) return;
       const box = { width: current.geometry[index].boxWidth, height: VITRINE_HEIGHT };
-      const next = framingAfterPan(start.value, event.translationX, event.translationY, box, current.images[index]);
+      const next = framingAfterPan(start.value, { x: event.translationX, y: event.translationY }, box, current.images[index]);
       live.set({ id, x: next.x, y: next.y, zoom: live.value.zoom });
     })
     .onEnd(() => commit())
@@ -411,7 +415,7 @@ function SortableGames({ games, selectedId, onReorder, onRemove, onDragging }: {
           startSlot={startSlot}
           onLift={() => onDragging(true)}
           onDrop={drop}
-          onMove={direction => onReorder(moveInList(ids, index, index + direction))}
+          onMove={direction => onReorder(moveItem(ids, index, index + direction))}
           onRemove={() => onRemove(game.id)}
         />
       ))}

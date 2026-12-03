@@ -1,11 +1,18 @@
-import { FRAMING_ZOOM_MAX, FRAMING_ZOOM_MIN, type BackdropFraming } from '@clube-do-jogo/domain';
+import {
+  backdropPanelFrame,
+  backdropScale,
+  clampFramingZoom,
+  coverSize,
+  type BackdropBand,
+  type BackdropFraming,
+  type FrameSize,
+} from '@clube-do-jogo/domain';
 
 export const VITRINE_HEIGHT = 168;
 export const VITRINE_CUT = 48;
-export const VITRINE_BASE_SCALE = 1.1;
 export const VITRINE_COVER_SIZE = { width: 264, height: 374 } as const;
 
-export type Size = { width: number; height: number };
+export type Size = FrameSize;
 
 export interface VitrineEdge {
   x: number;
@@ -33,38 +40,28 @@ function edge(x: number, lean: number, cut: number, height: number): VitrineEdge
   return { x, topOffset, skewDeg: (Math.atan((-2 * topOffset) / height) * 180) / Math.PI };
 }
 
-export function vitrinePanels(leans: readonly number[], width: number, height: number, cut = VITRINE_CUT): VitrinePanelGeometry[] {
-  const count = leans.length + 1;
-  const panelWidth = width / count;
-  return Array.from({ length: count }, (_, index) => ({
-    boxLeft: index * panelWidth - 2 * cut,
-    boxWidth: panelWidth + 4 * cut,
-    left: index > 0 ? edge(index * panelWidth, leans[index - 1], cut, height) : null,
-    right: index < count - 1 ? edge((index + 1) * panelWidth + 1, leans[index], cut, height) : null,
-  }));
+export function vitrineBand(leans: readonly number[], width: number): BackdropBand {
+  return { width, height: VITRINE_HEIGHT, cut: VITRINE_CUT, leans };
 }
 
-export function edgeXAt(line: VitrineEdge, y: number, height: number): number {
-  'worklet';
-  return line.x + line.topOffset * (1 - (2 * y) / height);
-}
-
-export function vitrinePanelAt(x: number, y: number, panels: readonly VitrinePanelGeometry[], height: number): number {
-  'worklet';
-  let index = 0;
-  for (let panel = 1; panel < panels.length; panel += 1) {
-    const line = panels[panel].left;
-    if (line && x >= edgeXAt(line, y, height)) index = panel;
-  }
-  return index;
+export function vitrinePanels(band: BackdropBand): VitrinePanelGeometry[] {
+  const count = band.leans.length + 1;
+  const panelWidth = band.width / count;
+  return Array.from({ length: count }, (_, index) => {
+    const frame = backdropPanelFrame(band, index);
+    return {
+      boxLeft: frame.left,
+      boxWidth: frame.width,
+      left: index > 0 ? edge(index * panelWidth, band.leans[index - 1], band.cut, band.height) : null,
+      right: index < count - 1 ? edge((index + 1) * panelWidth + 1, band.leans[index], band.cut, band.height) : null,
+    };
+  });
 }
 
 export function coverTransform(box: Size, image: Size, framing: BackdropFraming): CoverTransform {
   'worklet';
-  const fit = Math.max(box.width / image.width, box.height / image.height);
-  const width = image.width * fit;
-  const height = image.height * fit;
-  const scale = VITRINE_BASE_SCALE * framing.zoom;
+  const { width, height } = coverSize(box, image);
+  const scale = backdropScale(framing.zoom);
   const left = framing.x * (box.width - scale * width);
   const top = framing.y * (box.height - scale * height);
   return {
@@ -76,27 +73,9 @@ export function coverTransform(box: Size, image: Size, framing: BackdropFraming)
   };
 }
 
-const unit = (value: number) => {
-  'worklet';
-  return Math.min(1, Math.max(0, value));
-};
-
-export function framingAfterPan(start: BackdropFraming, dx: number, dy: number, box: Size, image: Size): BackdropFraming {
-  'worklet';
-  const cover = coverTransform(box, image, start);
-  const spanX = box.width - cover.scale * cover.width;
-  const spanY = box.height - cover.scale * cover.height;
-  return {
-    x: spanX < 0 ? unit(start.x + dx / spanX) : start.x,
-    y: spanY < 0 ? unit(start.y + dy / spanY) : start.y,
-    zoom: start.zoom,
-  };
-}
-
 export function framingAfterPinch(start: BackdropFraming, scale: number): BackdropFraming {
   'worklet';
-  const zoom = Math.min(FRAMING_ZOOM_MAX, Math.max(FRAMING_ZOOM_MIN, start.zoom * scale));
-  return { x: start.x, y: start.y, zoom: Math.round(zoom * 1000) / 1000 };
+  return { x: start.x, y: start.y, zoom: clampFramingZoom(start.zoom * scale) };
 }
 
 export function reorderSlot(startSlot: number, dy: number, rowHeight: number, count: number): number {
@@ -121,14 +100,6 @@ export function movePositions(positions: Readonly<Record<string, number>>, id: s
 export function orderFromPositions(positions: Readonly<Record<string, number>>): string[] {
   'worklet';
   return Object.keys(positions).sort((left, right) => positions[left] - positions[right]);
-}
-
-export function moveInList<T>(list: readonly T[], from: number, to: number): T[] {
-  const next = [...list];
-  if (from < 0 || from >= next.length || to < 0 || to >= next.length) return next;
-  const [item] = next.splice(from, 1);
-  next.splice(to, 0, item);
-  return next;
 }
 
 export function steppedValue(x: number, width: number, step = 5): number {

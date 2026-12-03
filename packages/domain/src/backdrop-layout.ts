@@ -3,7 +3,10 @@ import { focusAfterPan, focusAfterZoom, type FramePoint, type FrameSize } from '
 
 export const BACKDROP_BASE_SCALE = 1.1;
 
-export const backdropScale = (zoom: number) => BACKDROP_BASE_SCALE * zoom;
+export function backdropScale(zoom: number): number {
+  'worklet';
+  return BACKDROP_BASE_SCALE * zoom;
+}
 
 function random(seed: string) {
   let state = [...seed].reduce((hash, char) => Math.imul(hash ^ char.charCodeAt(0), 2654435761) >>> 0, 2166136261);
@@ -30,6 +33,7 @@ export interface BackdropBand {
 }
 
 function seam(band: BackdropBand, index: number, depth: number) {
+  'worklet';
   const count = band.leans.length + 1;
   if (index <= 0) return 0;
   if (index >= count) return band.width;
@@ -46,6 +50,7 @@ export function backdropPanelOutline(band: BackdropBand, index: number): FramePo
 }
 
 export function backdropPanelAt(band: BackdropBand, point: FramePoint): number {
+  'worklet';
   const count = band.leans.length + 1;
   const depth = band.height > 0 ? Math.min(1, Math.max(0, point.y / band.height)) : 0;
   for (let index = 1; index < count; index++) if (point.x < seam(band, index, depth)) return index - 1;
@@ -57,7 +62,10 @@ export function backdropPanelFrame(band: BackdropBand, index: number): { left: n
   return { left: index * slot - 2 * band.cut, width: slot + 4 * band.cut, height: band.height };
 }
 
-const clampZoom = (zoom: number) => Math.min(FRAMING_ZOOM_MAX, Math.max(FRAMING_ZOOM_MIN, zoom));
+export function clampFramingZoom(zoom: number): number {
+  'worklet';
+  return Math.min(FRAMING_ZOOM_MAX, Math.max(FRAMING_ZOOM_MIN, zoom));
+}
 
 export function framingAfterPan(
   framing: BackdropFraming,
@@ -65,6 +73,7 @@ export function framingAfterPan(
   frame: FrameSize,
   image: FrameSize | null | undefined,
 ): BackdropFraming {
+  'worklet';
   return { ...focusAfterPan(framing, delta, frame, image, backdropScale(framing.zoom)), zoom: framing.zoom };
 }
 
@@ -75,7 +84,8 @@ export function framingAfterZoom(
   frame: FrameSize,
   image: FrameSize | null | undefined,
 ): BackdropFraming {
-  const next = clampZoom(zoom);
+  'worklet';
+  const next = clampFramingZoom(zoom);
   const focus = focusAfterZoom(framing, backdropScale(framing.zoom), backdropScale(next), at, frame, image);
   return { x: focus.x, y: focus.y, zoom: next };
 }
