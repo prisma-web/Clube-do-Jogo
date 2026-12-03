@@ -17,6 +17,10 @@
   --r-card: 2px;
   --r-sheet: 4px;
   --r-button: 2px;
+  --medal-gold: #4b413d;
+  --medal-silver: #665c55;
+  --medal-bronze: #805746;
+  --medal-ink: #f4efdc;
 }
 
 :root[data-theme='retro-tech'] {

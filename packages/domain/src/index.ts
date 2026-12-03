@@ -1,5 +1,6 @@
 export * from './types';
 export * from './ranking';
+export * from './ranking-view';
 export * from './progress';
 export * from './dates';
 export * from './ratings';
