@@ -19,8 +19,10 @@ import {
   backdropLeans,
   backdropIntensity,
   backdropPanelAt,
+  backdropPanelFrame,
   backdropTone,
   framingAfterPan,
+  framingAfterZoom,
   framingToStore,
   moveItem,
   type BackdropBand,
@@ -34,16 +36,12 @@ import { useSaveProfileShowcase } from '@/state/diary-queries';
 import { VitrineBand, framingMap, toneColor, useVitrineData, type LiveFraming, type VitrineGame } from './VitrineBand';
 import {
   VITRINE_COVER_SIZE,
-  VITRINE_HEIGHT,
-  framingAfterPinch,
   movePositions,
   orderFromPositions,
   reorderSlot,
   steppedValue,
   vitrineBand,
-  vitrinePanels,
   type Size,
-  type VitrinePanelGeometry,
 } from './vitrine-geometry';
 
 const ROW_HEIGHT = 60;
@@ -51,7 +49,7 @@ const HOLD_MS = 350;
 const THUMB = 28;
 const SETTLE = { damping: 28, stiffness: 300, overshootClamping: true } as const;
 
-type BandLayout = { ids: string[]; band: BackdropBand; geometry: VitrinePanelGeometry[]; images: Size[] };
+type BandLayout = { ids: string[]; band: BackdropBand; images: Size[] };
 
 export function VitrineEditor({ userId, onClose }: { userId: string; onClose: () => void }) {
   const vitrine = useVitrineData(userId);
@@ -115,10 +113,9 @@ function EditorBody({ userId, favorites, initialGames, initialFraming, initialTo
 
   const live = useSharedValue<LiveFraming>({ id: null, ...DEFAULT_FRAMING });
   const framingShared = useSharedValue(framing);
-  const layout = useSharedValue<BandLayout>({ ids: [], band: vitrineBand([], 0), geometry: [], images: [] });
+  const layout = useSharedValue<BandLayout>({ ids: [], band: vitrineBand([], 0), images: [] });
   const target = useSharedValue<string | null>(null);
   const start = useSharedValue<BackdropFraming>(DEFAULT_FRAMING);
-  const zoomStart = useSharedValue(1);
   const panning = useSharedValue(false);
   const pinching = useSharedValue(false);
 
@@ -131,7 +128,6 @@ function EditorBody({ userId, favorites, initialGames, initialFraming, initialTo
     layout.set({
       ids: chosen.map(game => game.id),
       band,
-      geometry: vitrinePanels(band),
       images: chosen.map(game => imageSizes[gameCoverUrl(game.image_url)] ?? VITRINE_COVER_SIZE),
     });
   }, [chosen, imageSizes, layout, userId, width]);
@@ -198,8 +194,8 @@ function EditorBody({ userId, favorites, initialGames, initialFraming, initialTo
       const current = layout.value;
       const index = current.ids.indexOf(id);
       if (index < 0) return;
-      const box = { width: current.geometry[index].boxWidth, height: VITRINE_HEIGHT };
-      const next = framingAfterPan(start.value, { x: event.translationX, y: event.translationY }, box, current.images[index]);
+      const frame = backdropPanelFrame(current.band, index);
+      const next = framingAfterPan(start.value, { x: event.translationX, y: event.translationY }, frame, current.images[index]);
       live.set({ id, x: next.x, y: next.y, zoom: live.value.zoom });
     })
     .onEnd(() => commit())
@@ -211,13 +207,17 @@ function EditorBody({ userId, favorites, initialGames, initialFraming, initialTo
     .onStart(event => {
       pinching.set(true);
       if (!panning.value) begin(event.focalX, event.focalY);
-      zoomStart.set(live.value.zoom);
+      start.set({ x: live.value.x, y: live.value.y, zoom: live.value.zoom });
     })
     .onUpdate(event => {
       const id = target.value;
       if (!id) return;
-      const next = framingAfterPinch({ x: live.value.x, y: live.value.y, zoom: zoomStart.value }, event.scale);
-      live.set({ id, x: live.value.x, y: live.value.y, zoom: next.zoom });
+      const current = layout.value;
+      const index = current.ids.indexOf(id);
+      if (index < 0) return;
+      const frame = backdropPanelFrame(current.band, index);
+      const at = { x: event.focalX - frame.left, y: event.focalY };
+      live.set({ id, ...framingAfterZoom(start.value, start.value.zoom * event.scale, at, frame, current.images[index]) });
     })
     .onEnd(() => commit())
     .onFinalize(() => {
@@ -269,7 +269,7 @@ function EditorBody({ userId, favorites, initialGames, initialFraming, initialTo
         {save.error ? <Text style={styles.error}>{save.error.message}</Text> : null}
 
         <GestureDetector gesture={bandGesture}>
-          <View accessibilityLabel="Prévia da vitrine" accessibilityHint="Arraste um jogo para enquadrar, pince para ampliar e toque duas vezes para voltar ao enquadramento automático.">
+          <View accessibilityLabel="Prévia da vitrine" accessibilityHint="Arraste um jogo para enquadrar, pince para aproximar ou afastar e toque duas vezes para voltar ao enquadramento automático.">
             <VitrineBand
               seed={userId}
               games={chosen}
@@ -285,7 +285,7 @@ function EditorBody({ userId, favorites, initialGames, initialFraming, initialTo
           </View>
         </GestureDetector>
         <Text style={styles.hint}>
-          {chosen.length ? 'Arraste para enquadrar, pince para ampliar, toque duas vezes para voltar ao automático.' : 'Escolha jogos favoritos para a vitrine.'}
+          {chosen.length ? 'Arraste para enquadrar, pince para aproximar ou afastar, toque duas vezes para voltar ao automático.' : 'Escolha jogos favoritos para a vitrine.'}
         </Text>
 
         <ScrollView style={styles.scroll} contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.xl }]} scrollEnabled={!dragging}>

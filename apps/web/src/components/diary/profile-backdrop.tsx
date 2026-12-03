@@ -1,8 +1,9 @@
 "use client";
 
 import {
+  BACKDROP_BASE_SCALE,
   backdropLeans,
-  backdropScale,
+  backdropLeavesGaps,
   backdropToneTints,
   DEFAULT_BACKDROP_INTENSITY,
   DEFAULT_FRAMING,
@@ -10,6 +11,7 @@ import {
   type BackdropTone,
   type CoverTone,
 } from "@clube-do-jogo/domain";
+import { useState } from "react";
 import { useCoverTones } from "@/lib/cover-tone";
 import { cn } from "@/lib/utils";
 
@@ -44,6 +46,43 @@ export function toneColor(tone: BackdropTone) {
 
 const at = (center: number, lean: number, sign: 1 | -1, extra = "0px") =>
   `calc(${center}% + ${sign * lean} * var(--cut) + ${extra})`;
+
+function imagePlacement(framing: BackdropFraming): React.CSSProperties {
+  const focus = `${framing.x * 100}% ${framing.y * 100}%`;
+  return { objectPosition: focus, transformOrigin: focus, transform: `scale(${(BACKDROP_BASE_SCALE * framing.zoom).toFixed(3)})` };
+}
+
+function wholeCoverPlacement(framing: BackdropFraming, ratio: number): React.CSSProperties {
+  const scaled = `max(100cqw, 100cqh * ${ratio}) * ${BACKDROP_BASE_SCALE * framing.zoom}`;
+  const width = `max(${scaled}, min(100cqw - 4 * var(--cut), 100cqh * ${ratio}))`;
+  return {
+    width: `calc(${width})`,
+    aspectRatio: String(ratio),
+    left: `calc((100cqw - ${width}) * ${framing.x})`,
+    top: `calc((100cqh - ${width} / ${ratio}) * ${framing.y})`,
+  };
+}
+
+function WholeCover({ url, framing, filter }: { url: string; framing: BackdropFraming; filter: string }) {
+  const [ratio, setRatio] = useState<number | null>(null);
+  const measure = (image: HTMLImageElement | null) => {
+    if (image?.naturalWidth && image.naturalHeight) setRatio(image.naturalWidth / image.naturalHeight);
+  };
+  return (
+    <img
+      ref={measure}
+      src={url}
+      alt=""
+      decoding="async"
+      onLoad={(event) => measure(event.currentTarget)}
+      className={cn(
+        "absolute max-w-none shadow-[0_0_28px_rgb(0_0_0/0.7)] transition-opacity duration-300 motion-reduce:transition-none",
+        ratio === null && "opacity-0",
+      )}
+      style={{ filter, ...(ratio === null ? undefined : wholeCoverPlacement(framing, ratio)) }}
+    />
+  );
+}
 
 export interface BackdropPanel {
   id?: string;
@@ -83,7 +122,8 @@ export function ProfileBackdrop({
     >
       {panels.map(({ id, url, framing = DEFAULT_FRAMING }, index) => {
         const sample = tones[index];
-        const focus = `${framing.x * 100}% ${framing.y * 100}%`;
+        const filter = grade(sample, tone.depth);
+        const gaps = backdropLeavesGaps(framing.zoom);
         const left = leans[index - 1];
         const right = leans[index];
         const polygon = [
@@ -100,7 +140,7 @@ export function ProfileBackdrop({
           >
             <div className="absolute inset-0 isolate overflow-hidden" style={{ clipPath: `polygon(${polygon})` }}>
               <div
-                className="absolute inset-y-0"
+                className="absolute inset-y-0 [container-type:size]"
                 style={{ left: `calc(${index * width}% - 2 * var(--cut))`, width: `calc(${width}% + 4 * var(--cut))` }}
               >
                 <img
@@ -111,13 +151,13 @@ export function ProfileBackdrop({
                     "size-full object-cover transition-opacity duration-300 motion-reduce:transition-none",
                     sample === undefined && "opacity-0",
                   )}
-                  style={{
-                    filter: grade(sample, tone.depth),
-                    objectPosition: focus,
-                    transformOrigin: focus,
-                    transform: `scale(${backdropScale(framing.zoom).toFixed(3)})`,
-                  }}
+                  style={
+                    gaps
+                      ? { filter: `${filter} blur(12px) brightness(0.55)`, transform: `scale(${BACKDROP_BASE_SCALE})` }
+                      : { filter, ...imagePlacement(framing) }
+                  }
                 />
+                {gaps && sample !== undefined ? <WholeCover url={url} framing={framing} filter={filter} /> : null}
                 {backdropToneTints(tone) && intensity > 0 ? (
                   <span className="absolute inset-0 mix-blend-color" style={{ background: color, opacity: intensity / 100 }} />
                 ) : null}

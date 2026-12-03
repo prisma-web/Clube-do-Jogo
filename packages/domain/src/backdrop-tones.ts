@@ -74,7 +74,7 @@ export interface BackdropFraming {
   zoom: number;
 }
 
-export const FRAMING_ZOOM_MIN = 1;
+export const FRAMING_ZOOM_MIN = 0.1;
 export const FRAMING_ZOOM_MAX = 2.5;
 export const DEFAULT_FRAMING: BackdropFraming = { x: 0.5, y: 0.3, zoom: 1 };
 

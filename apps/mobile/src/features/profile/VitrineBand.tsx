@@ -6,6 +6,7 @@ import {
   DEFAULT_FRAMING,
   FAVORITE_SLOTS,
   backdropLeans,
+  backdropLeavesGaps,
   backdropFraming,
   backdropGames,
   type BackdropFraming,
@@ -159,7 +160,7 @@ function Panel({ id, url, geometry, bandWidth, image, framing, live, dimmed, dep
   tintOpacity: number;
   onSize: (url: string, size: Size | 'failed') => void;
 }) {
-  const box = { width: geometry.boxWidth, height: VITRINE_HEIGHT };
+  const box = { width: geometry.boxWidth, height: VITRINE_HEIGHT, slot: geometry.slot };
   const base = coverTransform(box, image, framing);
   const imageStyle = useAnimatedStyle(() => {
     const current = live && live.value.id === id ? live.value : framing;
@@ -172,6 +173,9 @@ function Panel({ id, url, geometry, bandWidth, image, framing, live, dimmed, dep
         <EdgeClip edge={geometry.right} side="right" bandWidth={bandWidth}>
           <View style={[styles.box, { left: geometry.boxLeft, width: geometry.boxWidth }]}>
             <FilterView filter={[{ grayscale: 1 }, { brightness: 0.9 * depth }, { contrast: 1.3 }]} style={StyleSheet.absoluteFill}>
+              {live || backdropLeavesGaps(framing.zoom) ? (
+                <Image source={{ uri: url }} style={styles.fill} contentFit="cover" blurRadius={12} />
+              ) : null}
               <Animated.View style={[styles.imageFrame, { width: base.width, height: base.height }, imageStyle]}>
                 <Image
                   source={{ uri: url }}
@@ -210,7 +214,8 @@ const styles = StyleSheet.create({
   band: { height: VITRINE_HEIGHT, overflow: 'hidden' },
   clip: { position: 'absolute', top: 0, height: VITRINE_HEIGHT, overflow: 'hidden' },
   box: { position: 'absolute', top: 0, height: VITRINE_HEIGHT, overflow: 'hidden', isolation: 'isolate' },
-  imageFrame: { position: 'absolute', left: 0, top: 0 },
+  imageFrame: { position: 'absolute', left: 0, top: 0, boxShadow: '0 0 28px rgba(0,0,0,0.7)' },
+  fill: { ...StyleSheet.absoluteFill, opacity: 0.55 },
   lighten: { backgroundColor: 'hsl(198, 50%, 9%)', mixBlendMode: 'lighten' },
   panelVignette: { experimental_backgroundImage: 'radial-gradient(ellipse 70% 65% at 50% 45%, transparent 40%, rgba(0,0,0,0.6))' },
   lightWash: { backgroundColor: 'rgba(255,255,255,0.5)' },

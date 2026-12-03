@@ -1,9 +1,9 @@
 import {
   backdropPanelFrame,
   backdropScale,
-  clampFramingZoom,
   coverSize,
   type BackdropBand,
+  type BackdropFrame,
   type BackdropFraming,
   type FrameSize,
 } from '@clube-do-jogo/domain';
@@ -23,6 +23,7 @@ export interface VitrineEdge {
 export interface VitrinePanelGeometry {
   boxLeft: number;
   boxWidth: number;
+  slot: number;
   left: VitrineEdge | null;
   right: VitrineEdge | null;
 }
@@ -52,16 +53,17 @@ export function vitrinePanels(band: BackdropBand): VitrinePanelGeometry[] {
     return {
       boxLeft: frame.left,
       boxWidth: frame.width,
+      slot: frame.slot,
       left: index > 0 ? edge(index * panelWidth, band.leans[index - 1], band.cut, band.height) : null,
       right: index < count - 1 ? edge((index + 1) * panelWidth + 1, band.leans[index], band.cut, band.height) : null,
     };
   });
 }
 
-export function coverTransform(box: Size, image: Size, framing: BackdropFraming): CoverTransform {
+export function coverTransform(box: BackdropFrame, image: Size, framing: BackdropFraming): CoverTransform {
   'worklet';
   const { width, height } = coverSize(box, image);
-  const scale = backdropScale(framing.zoom);
+  const scale = backdropScale(framing.zoom, box, image);
   const left = framing.x * (box.width - scale * width);
   const top = framing.y * (box.height - scale * height);
   return {
@@ -71,11 +73,6 @@ export function coverTransform(box: Size, image: Size, framing: BackdropFraming)
     translateY: top + (scale * height) / 2 - height / 2,
     scale,
   };
-}
-
-export function framingAfterPinch(start: BackdropFraming, scale: number): BackdropFraming {
-  'worklet';
-  return { x: start.x, y: start.y, zoom: clampFramingZoom(start.zoom * scale) };
 }
 
 export function reorderSlot(startSlot: number, dy: number, rowHeight: number, count: number): number {

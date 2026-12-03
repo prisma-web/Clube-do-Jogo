@@ -1,11 +1,27 @@
 import { FRAMING_ZOOM_MAX, FRAMING_ZOOM_MIN, type BackdropFraming } from './backdrop-tones';
-import { focusAfterPan, focusAfterZoom, type FramePoint, type FrameSize } from './cover-framing';
+import { coverSize, focusAfterPan, focusAfterZoom, type FramePoint, type FrameSize } from './cover-framing';
 
 export const BACKDROP_BASE_SCALE = 1.1;
 
-export function backdropScale(zoom: number): number {
+export interface BackdropFrame extends FrameSize {
+  slot: number;
+}
+
+export function backdropLeavesGaps(zoom: number): boolean {
   'worklet';
-  return BACKDROP_BASE_SCALE * zoom;
+  return BACKDROP_BASE_SCALE * zoom < 1;
+}
+
+function wholeCoverScale(frame: BackdropFrame, image: FrameSize | null | undefined): number {
+  'worklet';
+  if (!image || !(image.width > 0) || !(image.height > 0)) return BACKDROP_BASE_SCALE;
+  return Math.min(frame.slot, (frame.height * image.width) / image.height) / coverSize(frame, image).width;
+}
+
+export function backdropScale(zoom: number, frame: BackdropFrame, image: FrameSize | null | undefined): number {
+  'worklet';
+  const scale = BACKDROP_BASE_SCALE * zoom;
+  return scale >= 1 ? scale : Math.max(scale, Math.min(1, wholeCoverScale(frame, image)));
 }
 
 function random(seed: string) {
@@ -57,35 +73,36 @@ export function backdropPanelAt(band: BackdropBand, point: FramePoint): number {
   return count - 1;
 }
 
-export function backdropPanelFrame(band: BackdropBand, index: number): { left: number; width: number; height: number } {
+export function backdropPanelFrame(band: BackdropBand, index: number): BackdropFrame & { left: number } {
+  'worklet';
   const slot = band.width / (band.leans.length + 1);
-  return { left: index * slot - 2 * band.cut, width: slot + 4 * band.cut, height: band.height };
+  return { left: index * slot - 2 * band.cut, width: slot + 4 * band.cut, height: band.height, slot };
 }
 
-export function clampFramingZoom(zoom: number): number {
+export function framingZoomMin(frame: BackdropFrame, image: FrameSize | null | undefined): number {
   'worklet';
-  return Math.min(FRAMING_ZOOM_MAX, Math.max(FRAMING_ZOOM_MIN, zoom));
+  return Math.max(FRAMING_ZOOM_MIN, Math.min(1, wholeCoverScale(frame, image) / BACKDROP_BASE_SCALE));
 }
 
 export function framingAfterPan(
   framing: BackdropFraming,
   delta: FramePoint,
-  frame: FrameSize,
+  frame: BackdropFrame,
   image: FrameSize | null | undefined,
 ): BackdropFraming {
   'worklet';
-  return { ...focusAfterPan(framing, delta, frame, image, backdropScale(framing.zoom)), zoom: framing.zoom };
+  return { ...focusAfterPan(framing, delta, frame, image, backdropScale(framing.zoom, frame, image)), zoom: framing.zoom };
 }
 
 export function framingAfterZoom(
   framing: BackdropFraming,
   zoom: number,
   at: FramePoint,
-  frame: FrameSize,
+  frame: BackdropFrame,
   image: FrameSize | null | undefined,
 ): BackdropFraming {
   'worklet';
-  const next = clampFramingZoom(zoom);
-  const focus = focusAfterZoom(framing, backdropScale(framing.zoom), backdropScale(next), at, frame, image);
+  const next = Math.min(FRAMING_ZOOM_MAX, Math.max(framingZoomMin(frame, image), zoom));
+  const focus = focusAfterZoom(framing, backdropScale(framing.zoom, frame, image), backdropScale(next, frame, image), at, frame, image);
   return { x: focus.x, y: focus.y, zoom: next };
 }
