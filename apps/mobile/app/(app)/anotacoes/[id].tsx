@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { KeyboardAvoidingView, Platform, View } from 'react-native';
+import { View } from 'react-native';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { formatMonth } from '@clube-do-jogo/domain';
@@ -29,20 +29,14 @@ export default function GameNotesScreen() {
   return (
     <SafeAreaView edges={['bottom']} style={styles.page}>
       <Stack.Screen options={{ title: gameTitle ? `Anotações · ${gameTitle}` : 'Anotações' }} />
-      <KeyboardAvoidingView
-        style={styles.page}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        keyboardVerticalOffset={96}
-      >
-        <View style={styles.content}>
-          <PrivateNotes gameId={gameId} personal markers={markers} />
-        </View>
-      </KeyboardAvoidingView>
+      <View style={styles.content}>
+        <PrivateNotes gameId={gameId} personal markers={markers} />
+      </View>
     </SafeAreaView>
   );
 }
 
 const useStyles = themedStyles(colors => ({
   page: { flex: 1, backgroundColor: colors.background },
-  content: { flex: 1, paddingHorizontal: spacing.lg, paddingTop: spacing.md },
+  content: { flex: 1, paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: spacing.sm },
 }));
