@@ -31,13 +31,13 @@ test('messages read from the oldest to the newest whatever order they arrive in'
   assert.deepEqual(rows, ['day', '*a', 'b']);
 });
 
-test('another person starts a group and so does a long pause', () => {
+test('another person starts a group; a long pause on the same day does not', () => {
   const rows = outline([
     comment('a', 'ana', '2026-12-03T15:00:00Z'),
     comment('b', 'bia', '2026-12-03T15:01:00Z'),
     comment('c', 'bia', '2026-12-03T15:30:00Z'),
   ]);
-  assert.deepEqual(rows, ['day', '*a', '*b', '*c']);
+  assert.deepEqual(rows, ['day', '*a', '*b', 'c']);
 });
 
 test('midnight in Brasília separates the day and starts a group', () => {
