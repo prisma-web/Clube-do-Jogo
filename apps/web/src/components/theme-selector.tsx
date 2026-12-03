@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Check, Palette, Volume2 } from 'lucide-react';
+import { Check, Volume2 } from 'lucide-react';
 import { getSelectableThemes } from '@/lib/themes';
 import { COSMIC_AMBIENCE_EVENT, COSMIC_AMBIENCE_VOLUME_EVENT, getCosmicAmbienceVolume, isCosmicAmbienceEnabled, setCosmicAmbienceEnabled, setCosmicAmbienceVolume } from '@/lib/cosmic-ambience';
 import { COSMIC_BACKDROP_EVENT, getCosmicBackdrop, setCosmicBackdrop, type CosmicBackdropMode } from '@/lib/cosmic-backdrop';
@@ -10,7 +10,6 @@ import { cn } from '@/lib/utils';
 import { useApp } from './app-provider';
 import { ListRow, ListSection } from './ui/list';
 import { Segmented } from './ui/segmented';
-import { Sheet } from './ui/sheet';
 import { Switch } from './ui/switch';
 
 function ThemeColors({ colors, className }: { colors: readonly string[]; className?: string }) {
@@ -24,7 +23,6 @@ function ThemeColors({ colors, className }: { colors: readonly string[]; classNa
 }
 
 export function ThemeSelector() {
-  const [choosing, setChoosing] = useState(false);
   const { theme, setTheme, unlockedThemeIds } = useApp();
   const selectableThemes = getSelectableThemes(unlockedThemeIds);
   const [soundEnabled, setSoundEnabled] = useState(false);
@@ -85,20 +83,10 @@ export function ThemeSelector() {
     setAmbienceVolumeState(next);
   };
 
-  const current = selectableThemes.find((option) => option.id === theme);
   return (
     <ListSection title="Tema">
-      <ListRow
-        title={current?.name ?? "Padrão"}
-        trailing={current && <ThemeColors colors={current.colors} />}
-      />
-      <ListRow
-        leading={<Palette className="size-5 text-accent-text" />}
-        title={<span className="text-accent-text">Trocar tema</span>}
-        onClick={() => setChoosing(true)}
-      />
-      <Sheet open={choosing} onOpenChange={setChoosing} title="Tema">
-        <div role="radiogroup" aria-label="Tema visual" className="grid grid-cols-2 gap-2 pt-1">
+      <li className="p-3">
+        <div role="radiogroup" aria-label="Tema visual" className="grid grid-cols-2 gap-2">
           {selectableThemes.map((option) => {
             const selected = option.id === theme;
             return (
@@ -126,7 +114,7 @@ export function ThemeSelector() {
             );
           })}
         </div>
-      </Sheet>
+      </li>
       {theme === "cosmic-campfire" && (
         <li className="space-y-3 p-3">
           <Segmented
