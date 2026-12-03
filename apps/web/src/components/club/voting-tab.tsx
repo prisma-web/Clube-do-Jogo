@@ -97,13 +97,13 @@ function PreferenceButtons({
               "flex h-10 min-w-0 items-center justify-center gap-1 rounded-button px-2 text-subhead transition-colors duration-150 press:scale-[0.97] coarse:h-11",
               option.tone,
               active ? "tone-soft tone-text font-semibold" : "bg-fill-3 text-label-2 hover:bg-fill-2 hover:text-label",
-              blocked && "opacity-40",
+              blocked && "opacity-60",
               disabled && "pointer-events-none",
             )}
           >
             <option.Icon aria-hidden className={cn("size-4 shrink-0 max-[380px]:hidden", active && "fill-current/20")} />
             <span className="truncate">{option.label}</span>
-            {count !== undefined && <span className="tabular opacity-80">{count}</span>}
+            {count !== undefined && <span className="tabular">{count}</span>}
           </button>
         );
       })}
