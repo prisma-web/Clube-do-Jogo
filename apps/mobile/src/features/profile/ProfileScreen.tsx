@@ -8,6 +8,7 @@ import { Button } from '@/components/Button';
 import { Screen, useScreenScroll } from '@/components/Screen';
 import { EmptyState, ErrorState, LoadingState } from '@/components/StateViews';
 import { useLoadingHold } from '@/hooks/use-loader-visible';
+import { DEFAULT_APP_ROUTE } from '@/lib/nav-intent';
 import { useApp } from '@/state/app-provider';
 import { useFollow, useProfileStats } from '@/state/diary-queries';
 import { useProfile } from '@/state/profile-queries';
@@ -125,7 +126,7 @@ function Bar({ title, offset, children }: { title: string; offset: SharedValue<n
   return (
     <View pointerEvents="box-none" style={[styles.bar, { height: insets.top + BAR_HEIGHT, paddingTop: insets.top }]}>
       <Animated.View pointerEvents="none" style={[styles.barFill, shown]} />
-      <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Voltar" style={pressedStyle(styles.round)}>
+      <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace(DEFAULT_APP_ROUTE))} accessibilityRole="button" accessibilityLabel="Voltar" style={pressedStyle(styles.round)}>
         <Ionicons name="chevron-back" size={22} color="#fff" />
       </Pressable>
       <Animated.Text pointerEvents="none" style={[styles.barTitle, shown]} numberOfLines={1}>{title}</Animated.Text>

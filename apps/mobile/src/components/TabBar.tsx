@@ -65,7 +65,7 @@ export function WithTabBar({ children }: { children: ReactNode }) {
     <View style={layout.fill}>
       <View style={layout.fill}>{children}</View>
       <TabBar
-        active={tabs?.routes[tabs.index ?? 0]?.name}
+        active={tabs?.routes[tabs.index ?? 0]?.name ?? MAIN_TABS[0].name}
         onPress={name => {
           playSignal('navigate');
           router.dismissTo(`/(app)/(tabs)/${name}`);

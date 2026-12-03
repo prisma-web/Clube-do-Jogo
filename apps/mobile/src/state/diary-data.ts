@@ -4,7 +4,6 @@ import {
   sortFavorites,
   stableError,
   type DiaryVisibility,
-  type FriendActivityPage,
   type GameList,
   type GameLog,
   type GameStatus,
@@ -220,13 +219,6 @@ export async function fetchListMemberships(supabase: SupabaseClient, userId: str
     .eq('list.owner_id', userId);
   if (error) fail(error);
   return ((data || []) as Array<{ list_id: string }>).map(row => row.list_id);
-}
-
-export async function fetchFriendActivity(supabase: SupabaseClient, before: string | null = null): Promise<FriendActivityPage> {
-  const { data, error } = await supabase.rpc('friend_activity', { before, page_size: 20 });
-  if (error) fail(error);
-  const page = (data || {}) as Partial<FriendActivityPage>;
-  return { items: page.items || [], following_count: page.following_count || 0, next_before: page.next_before || null };
 }
 
 export async function fetchDiaryVisibility(supabase: SupabaseClient, userId: string): Promise<DiaryVisibility> {
