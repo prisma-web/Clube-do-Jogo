@@ -27,7 +27,7 @@ import { nextMeeting, useClubCycles, useClubMeetings } from '@/state/club-querie
 import { useGameDiary } from '@/state/diary-queries';
 import { useComments } from '@/state/discussion-queries';
 import { useProgress, useRanking } from '@/state/queries';
-import { radii, spacing, themedStyles, typography, useThemeColors } from '@/theme';
+import { radii, spacing, themedStyles, typography, useThemeColors, pressedStyle } from '@/theme';
 
 const ROLE_LABELS = { owner: 'Dono', admin: 'Administrador', member: 'Membro' } as const;
 
@@ -96,7 +96,7 @@ function ClubPage() {
           disabled={isDemo || clubs.length === 0}
           accessibilityRole="button"
           accessibilityLabel={`${title}. Trocar de clube`}
-          style={styles.titleMenu}
+          style={pressedStyle(styles.titleMenu)}
         >
           <Text style={styles.pageTitle} numberOfLines={1}>{title}</Text>
           {!isDemo && clubs.length ? <Ionicons name="chevron-down" size={20} color={colors.zinc400} /> : null}
@@ -135,7 +135,7 @@ function ClubPage() {
             <Pressable
               onPress={() => router.push('/(app)/clube/conversa')}
               accessibilityRole="button"
-              style={styles.composeFake}
+              style={pressedStyle(styles.composeFake)}
             >
               <Text style={styles.composeFakeText}>Escrever…</Text>
               <Ionicons name="send" size={16} color={colors.zinc500} />
@@ -151,7 +151,7 @@ function ClubPage() {
                   key={item.game.id}
                   onPress={() => router.push({ pathname: '/(app)/jogos/[id]', params: { id: item.game.id } })}
                   accessibilityRole="button"
-                  style={[styles.row, index > 0 && styles.separated]}
+                  style={pressedStyle(styles.row, index > 0 && styles.separated)}
                 >
                   <Text style={styles.rank}>{index + 1}</Text>
                   <Text style={styles.rowTitle} numberOfLines={1}>{item.game.title}</Text>
@@ -170,7 +170,7 @@ function ClubPage() {
           ) : (
             <Text style={styles.muted}>Nenhum jogo na votação ainda.</Text>
           )}
-          <Pressable onPress={() => router.push('/(app)/clube/votacao')} accessibilityRole="button" style={styles.cta}>
+          <Pressable onPress={() => router.push('/(app)/clube/votacao')} accessibilityRole="button" style={pressedStyle(styles.cta)}>
             <Text style={styles.ctaLabel}>Votar</Text>
           </Pressable>
         </Section>
@@ -187,7 +187,7 @@ function ClubPage() {
                       onPress={() => router.push({ pathname: '/(app)/perfil/[id]', params: { id: row.user_id } })}
                       accessibilityRole="button"
                       accessibilityLabel={`${row.profile?.name || 'Membro'}, ${CLUB_PROGRESS_LABELS[row.status]}`}
-                      style={[styles.row, index > 0 && styles.separated]}
+                      style={pressedStyle(styles.row, index > 0 && styles.separated)}
                     >
                       <Avatar uri={row.profile?.avatar_url} crop={row.profile?.avatar_crop as never} name={row.profile?.name} size={32} />
                       <Text style={styles.rowTitle} numberOfLines={1}>{row.profile?.name || 'Membro'}</Text>
@@ -234,7 +234,7 @@ function CycleActions({ game }: { game: { id: string; title: string; image_url: 
   const meta = gameStatusMeta(colors);
   return (
     <View style={styles.heroActions}>
-      <Pressable onPress={() => actions.openLog(game)} accessibilityRole="button" style={styles.primary}>
+      <Pressable onPress={() => actions.openLog(game)} accessibilityRole="button" style={pressedStyle(styles.primary)}>
         <Ionicons name="create-outline" size={18} color={colors.primaryOn} />
         <Text style={styles.primaryLabel}>Registrar</Text>
       </Pressable>
@@ -242,7 +242,7 @@ function CycleActions({ game }: { game: { id: string; title: string; image_url: 
         onPress={() => actions.openStatus(game)}
         accessibilityRole="button"
         accessibilityLabel={`Status: ${status ? meta[status].label : 'definir'}`}
-        style={styles.secondary}
+        style={pressedStyle(styles.secondary)}
       >
         <Ionicons name={status ? meta[status].icon : 'ellipse-outline'} size={16} color={status ? meta[status].color : colors.zinc300} />
         <Text style={styles.secondaryLabel} numberOfLines={1}>{status ? meta[status].label : 'Status'}</Text>
@@ -251,7 +251,7 @@ function CycleActions({ game }: { game: { id: string; title: string; image_url: 
         onPress={() => router.push({ pathname: '/(app)/anotacoes/[id]', params: { id: game.id, title: game.title } })}
         accessibilityRole="button"
         accessibilityLabel="Suas anotações"
-        style={styles.round}
+        style={pressedStyle(styles.round)}
       >
         <Ionicons name="document-text-outline" size={18} color={colors.zinc300} />
       </Pressable>
@@ -310,7 +310,7 @@ function Section({ title, onPress, children }: { title: string; onPress?: () => 
   const styles = useStyles();
   return (
     <View style={styles.section}>
-      <Pressable onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? 'button' : 'header'} style={styles.sectionHeader}>
+      <Pressable onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? 'button' : 'header'} style={pressedStyle(styles.sectionHeader)}>
         <Text style={styles.sectionTitle}>{title}</Text>
         {onPress ? <Ionicons name="chevron-forward" size={18} color={colors.zinc500} /> : null}
       </Pressable>
@@ -329,7 +329,7 @@ function MoreRow({ icon, label, value, onPress, separated }: {
   const colors = useThemeColors();
   const styles = useStyles();
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" style={[styles.row, separated && styles.separated]}>
+    <Pressable onPress={onPress} accessibilityRole="button" style={pressedStyle(styles.row, separated && styles.separated)}>
       <Ionicons name={icon} size={20} color={colors.zinc300} />
       <Text style={styles.rowTitle}>{label}</Text>
       {value ? <Text style={styles.rowMeta}>{value}</Text> : null}
@@ -363,7 +363,7 @@ function ClubPicker({ onDone }: { onDone: () => void }) {
             disabled={Boolean(pending)}
             accessibilityRole="radio"
             accessibilityState={{ selected }}
-            style={styles.pickerRow}
+            style={pressedStyle(styles.pickerRow)}
           >
             <View style={styles.monogram}><Text style={styles.monogramText}>{item.name.slice(0, 2).toUpperCase()}</Text></View>
             <View style={styles.flex}>

@@ -3,7 +3,7 @@ import { Pressable, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { ClubRole } from '@clube-do-jogo/data';
 import { useApp } from '@/state/app-provider';
-import { radii, spacing, themedStyles, typography, useThemeColors } from '@/theme';
+import { radii, spacing, themedStyles, typography, useThemeColors, pressedStyle } from '@/theme';
 import { NoClubState } from './NoClubState';
 
 const ROLE_LABELS: Record<ClubRole, string> = { owner: 'Dono', admin: 'Admin', member: 'Membro' };
@@ -43,7 +43,7 @@ export function ClubSwitcher() {
               accessibilityState={{ selected, disabled: Boolean(pendingId) }}
               accessibilityLabel={`${club.name}, ${ROLE_LABELS[club.role]}`}
               testID={`club-option-${club.slug}`}
-              style={[styles.row, selected && styles.rowSelected]}
+              style={pressedStyle(styles.row, selected && styles.rowSelected)}
             >
               <Ionicons
                 name={selected ? 'radio-button-on' : 'radio-button-off'}

@@ -14,7 +14,7 @@ import { getRetrospectiveAvailability } from '@clube-do-jogo/domain';
 import { useApp } from '@/state/app-provider';
 import { useClubBadges } from '@/state/badge-queries';
 import { useProfile, useUpdateProfile } from '@/state/profile-queries';
-import { radii, spacing, themedStyles, useThemeColors } from '@/theme';
+import { radii, spacing, themedStyles, useThemeColors, pressedStyle } from '@/theme';
 
 export default function ProfileScreen() {
   const colors = useThemeColors();
@@ -61,11 +61,11 @@ export default function ProfileScreen() {
         avatarCrop={person.avatar_crop}
         actions={
           <>
-            <Pressable onPress={() => setEditOpen(true)} accessibilityRole="button" style={styles.pill}>
+            <Pressable onPress={() => setEditOpen(true)} accessibilityRole="button" style={pressedStyle(styles.pill)}>
               <Ionicons name="pencil" size={15} color={colors.zinc300} />
               <Text style={styles.pillLabel}>Editar perfil</Text>
             </Pressable>
-            <Pressable onPress={() => router.push('/(app)/configuracoes')} accessibilityRole="button" accessibilityLabel="Ajustes" style={styles.roundPill}>
+            <Pressable onPress={() => router.push('/(app)/configuracoes')} accessibilityRole="button" accessibilityLabel="Ajustes" style={pressedStyle(styles.roundPill)}>
               <Ionicons name="settings-outline" size={18} color={colors.zinc300} />
             </Pressable>
           </>
@@ -92,7 +92,7 @@ export default function ProfileScreen() {
       <Pressable
         onPress={() => void signOut().catch(error => Alert.alert('Não foi possível sair', error instanceof Error ? error.message : 'Tente novamente.'))}
         accessibilityRole="button"
-        style={[styles.menu, styles.signOut]}
+        style={pressedStyle(styles.menu, styles.signOut)}
       >
         <Ionicons name="log-out-outline" size={18} color={colors.red300} />
         <Text style={styles.signOutLabel}>{isDemo ? 'Sair da demonstração' : 'Sair da conta'}</Text>
@@ -124,7 +124,7 @@ function MenuRow({ icon, label, accessibilityLabel, value, onPress, separated }:
   const colors = useThemeColors();
   const styles = useStyles();
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={accessibilityLabel} style={[styles.row, separated && styles.separated]}>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={accessibilityLabel} style={pressedStyle(styles.row, separated && styles.separated)}>
       <Ionicons name={icon} size={20} color={colors.zinc300} />
       <Text style={styles.rowLabel}>{label}</Text>
       {value ? <Text style={styles.rowValue}>{value}</Text> : null}

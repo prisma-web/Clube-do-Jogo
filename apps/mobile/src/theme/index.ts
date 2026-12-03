@@ -7,3 +7,4 @@ export { decorAccentPanel, decorInk, decorInkText, decorOutline, decorPanel, dec
 export { ThemeProvider, useNativeTheme, useThemeColors, useThemeDecor, useThemeId } from './theme-context';
 export type { NativeTheme, ThemeSceneId } from './theme-context';
 export { useAppActive, useSystemReduceMotion } from './system-state';
+export { PRESSED_OPACITY, pressedStyle } from './pressed';

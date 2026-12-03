@@ -15,7 +15,7 @@ import { gameStatusMeta } from '@/features/diary/status-meta';
 import { useDiscoveryPages, type DiscoveryFilters } from '@/state/library-queries';
 import { useDebouncedValue } from '@/hooks/use-debounced-value';
 import { usePersistentState } from '@/hooks/use-persistent-state';
-import { themedStyles, useThemeColors, radii, spacing, typography } from '@/theme';
+import { themedStyles, useThemeColors, radii, spacing, typography, pressedStyle } from '@/theme';
 import { discoverSourceLabels, type DiscoverItem, type DiscoverSource, type GameStatus } from '@clube-do-jogo/domain';
 import { useGotyBadgeClearance } from '@/features/goty/GotyFloatingBadge';
 
@@ -134,7 +134,7 @@ export default function DiscoverScreen() {
                     accessibilityRole="button"
                     accessibilityLabel={`Ações de ${item.game.title}`}
                     hitSlop={8}
-                    style={styles.addButton}
+                    style={pressedStyle(styles.addButton)}
                   >
                     <Ionicons name="ellipsis-horizontal" size={16} color={colors.zinc300} />
                   </Pressable>
@@ -158,7 +158,7 @@ export default function DiscoverScreen() {
                     accessibilityRole="button"
                     accessibilityLabel={view === 'grid' ? 'Ver em lista' : 'Ver em grade'}
                     hitSlop={8}
-                    style={styles.filterButton}
+                    style={pressedStyle(styles.filterButton)}
                   >
                     <Ionicons name={view === 'grid' ? 'list' : 'grid-outline'} size={18} color={colors.zinc300} />
                   </Pressable>
@@ -181,7 +181,7 @@ export default function DiscoverScreen() {
                   onPress={() => setFiltersOpen(true)}
                   accessibilityRole="button"
                   accessibilityLabel="Filtros"
-                  style={styles.filterButton}
+                  style={pressedStyle(styles.filterButton)}
                 >
                   <Ionicons name="filter" size={16} color={colors.zinc300} />
                   {activeFilterCount > 0 ? (
@@ -251,7 +251,7 @@ export default function DiscoverScreen() {
           />
 
           {activeFilterCount > 0 ? (
-            <Pressable onPress={clearFilters} accessibilityRole="button" accessibilityLabel="Limpar filtros" style={styles.clearButton}>
+            <Pressable onPress={clearFilters} accessibilityRole="button" accessibilityLabel="Limpar filtros" style={pressedStyle(styles.clearButton)}>
               <Text style={styles.clearButtonLabel}>Limpar filtros</Text>
             </Pressable>
           ) : null}

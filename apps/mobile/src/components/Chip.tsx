@@ -1,7 +1,7 @@
 import { Pressable, Text } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useUiSignal } from '@/features/themes/scene-context';
-import { controlTextStyle, decorInk, decorInkText, decorSquare, radii, spacing, themedStyles, useThemeColors, useThemeDecor } from '@/theme';
+import { controlTextStyle, decorInk, decorInkText, decorSquare, radii, spacing, themedStyles, useThemeColors, useThemeDecor, pressedStyle } from '@/theme';
 
 export function Chip({ label, icon, selected, onPress }: {
   label: string;
@@ -21,8 +21,9 @@ export function Chip({ label, icon, selected, onPress }: {
       }}
       accessibilityRole="button"
       accessibilityLabel={label}
+      hitSlop={{ top: 5, bottom: 5 }}
       accessibilityState={{ selected: Boolean(selected) }}
-      style={[styles.chip, selected && styles.chipSelected]}
+      style={pressedStyle(styles.chip, selected && styles.chipSelected)}
     >
       {icon ? <Ionicons name={icon} size={13} color={selected ? decor?.onInk ?? colors.violet300 : colors.zinc400} /> : null}
       <Text style={[styles.label, selected && styles.labelSelected]}>{label}</Text>
