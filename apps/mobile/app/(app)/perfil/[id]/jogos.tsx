@@ -1,48 +1,81 @@
-import { useMemo } from 'react';
-import { Text, View } from 'react-native';
+import { FlatList, View } from 'react-native';
 import { Stack, useLocalSearchParams } from 'expo-router';
-import { countGames } from '@clube-do-jogo/domain';
 import { GameCollection, GameViewToggle, useGameHandlers } from '@/components/GameCollection';
 import { Screen } from '@/components/Screen';
 import { EmptyState, ErrorState, LoadingState } from '@/components/StateViews';
-import { PROFILE_SHELVES, parseProfileShelf } from '@/features/profile/profile-shelves';
-import { useProfile } from '@/state/profile-queries';
+import { ListCard } from '@/features/diary/ListCard';
+import { PROFILE_SECTIONS, parseProfileSection, publicLists } from '@/features/profile/profile-sections';
+import { ReviewCard } from '@/features/profile/ReviewCard';
+import { useRecentGames, useReviews } from '@/features/profile/use-public-logs';
+import { useLists } from '@/state/diary-queries';
 import { spacing, themedStyles } from '@/theme';
 
-export default function ProfileShelfScreen() {
+export default function ProfileSectionScreen() {
   const styles = useStyles();
-  const { id, estante } = useLocalSearchParams<{ id: string; estante?: string }>();
-  const shelf = parseProfileShelf(estante);
-  const profile = useProfile(String(id));
-  const handlers = useGameHandlers();
-  const games = shelf === 'finalizados' ? profile.data?.completed : profile.data?.backlog;
-  const items = useMemo(() => (games ?? []).map(game => ({ game })), [games]);
+  const { id, ver } = useLocalSearchParams<{ id: string; ver?: string }>();
+  const section = parseProfileSection(ver);
+  const Content = { jogos: Games, resenhas: Reviews, listas: Lists }[section];
   return (
     <Screen scroll={false} edges={[]} contentContainerStyle={styles.noPad}>
-      <Stack.Screen options={{ title: PROFILE_SHELVES[shelf] }} />
-      {profile.isLoading ? (
-        <LoadingState label="Carregando jogos…" />
-      ) : profile.isError ? (
-        <ErrorState message={profile.error.message} onRetry={() => void profile.refetch()} />
-      ) : (
-        <GameCollection
-          {...handlers}
-          items={items}
-          ListHeaderComponent={
-            <View style={styles.header}>
-              <Text style={styles.count}>{countGames(items.length)}</Text>
-              <GameViewToggle />
-            </View>
-          }
-          ListEmptyComponent={<EmptyState icon="library-outline" title="Nenhum jogo por aqui" />}
-        />
-      )}
+      <Stack.Screen options={{ title: PROFILE_SECTIONS[section] }} />
+      <Content userId={String(id)} />
     </Screen>
   );
 }
 
-const useStyles = themedStyles(colors => ({
+function Games({ userId }: { userId: string }) {
+  const styles = useStyles();
+  const handlers = useGameHandlers();
+  const { query, games } = useRecentGames(userId);
+  if (query.isLoading) return <LoadingState label="Carregando jogos…" />;
+  if (query.isError && !query.data) return <ErrorState message={query.error.message} onRetry={() => void query.refetch()} />;
+  return (
+    <GameCollection
+      {...handlers}
+      items={games}
+      onEndReached={() => { if (query.hasNextPage && !query.isFetchingNextPage) void query.fetchNextPage(); }}
+      ListHeaderComponent={<View style={styles.tools}><GameViewToggle /></View>}
+      ListEmptyComponent={<EmptyState icon="game-controller-outline" title="Nenhum jogo por aqui" />}
+    />
+  );
+}
+
+function Reviews({ userId }: { userId: string }) {
+  const styles = useStyles();
+  const { query, reviews } = useReviews(userId);
+  if (query.isLoading) return <LoadingState label="Carregando resenhas…" />;
+  if (query.isError && !query.data) return <ErrorState message={query.error.message} onRetry={() => void query.refetch()} />;
+  return (
+    <FlatList
+      data={reviews}
+      keyExtractor={entry => entry.id}
+      renderItem={({ item }) => <ReviewCard entry={item} />}
+      onEndReached={() => { if (query.hasNextPage && !query.isFetchingNextPage) void query.fetchNextPage(); }}
+      contentContainerStyle={styles.content}
+      ListEmptyComponent={<EmptyState icon="chatbox-outline" title="Nenhuma resenha por aqui" />}
+    />
+  );
+}
+
+function Lists({ userId }: { userId: string }) {
+  const styles = useStyles();
+  const query = useLists(userId);
+  if (query.isLoading) return <LoadingState label="Carregando listas…" />;
+  if (query.isError && !query.data) return <ErrorState message={query.error.message} onRetry={() => void query.refetch()} />;
+  return (
+    <FlatList
+      data={publicLists(query.data)}
+      keyExtractor={list => list.id}
+      renderItem={({ item }) => <ListCard list={item} />}
+      contentContainerStyle={[styles.content, styles.lists]}
+      ListEmptyComponent={<EmptyState icon="list-outline" title="Nenhuma lista por aqui" />}
+    />
+  );
+}
+
+const useStyles = themedStyles(() => ({
   noPad: { paddingHorizontal: 0, paddingTop: 0 },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: spacing.sm },
-  count: { fontSize: 13, color: colors.zinc400 },
+  tools: { alignItems: 'flex-end' },
+  content: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xxxl * 2 },
+  lists: { gap: spacing.sm, paddingTop: spacing.sm },
 }));

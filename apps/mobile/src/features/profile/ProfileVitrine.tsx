@@ -6,67 +6,53 @@ import Animated, { useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, t
 import {
   backdropIntensity,
   backdropTone,
-  profileNumbers,
   type AvatarCrop,
 } from '@clube-do-jogo/domain';
 import { imageArrival } from '@/lib/image-arrival';
 import { gameCoverUrl } from '@/lib/media';
-import { CountColumns } from '@/components/CountColumns';
-import { pressedStyle, radii, spacing, themedStyles } from '@/theme';
-import { useProfileStats } from '@/state/diary-queries';
+import { radii, spacing, themedStyles } from '@/theme';
 import { ProfileIdentity } from './ProfileIdentity';
 import { VitrineBand, framingMap, useVitrineData, type VitrineGame } from './VitrineBand';
 
 const FAN_MAX = 5;
 
-export function ProfileVitrine({ userId, name, bio, avatarUrl, avatarCrop, actions, onEditFavorites }: {
+export function ProfileVitrine({ userId, name, bio, avatarUrl, avatarCrop, height, action }: {
   userId: string;
   name: string | null | undefined;
   bio?: string | null;
   avatarUrl: string | null | undefined;
   avatarCrop?: AvatarCrop | null;
-  actions?: ReactNode;
-  onEditFavorites?: () => void;
+  height: number;
+  action?: ReactNode;
 }) {
   const styles = useStyles();
   const { width } = useWindowDimensions();
-  const vitrine = useVitrineData(userId);
-  const stats = useProfileStats(userId);
-  const hand = vitrine.hand;
-  const settled = vitrine.settled && !stats.isLoading;
-  const games = useMemo(() => (settled ? vitrine.games : []), [settled, vitrine.games]);
-  const framing = useMemo(() => framingMap(games, vitrine.showcase?.framing), [games, vitrine.showcase?.framing]);
-  const numbers = stats.data?.visible ? profileNumbers(stats.data) : [];
+  const { hand, settled, games: cover, showcase } = useVitrineData(userId);
+  const games = useMemo(() => (settled ? cover : []), [cover, settled]);
+  const framing = useMemo(() => framingMap(games, showcase?.framing), [games, showcase?.framing]);
 
   return (
-    <View>
+    <View style={(!settled || hand.length > 0) && { minHeight: height }}>
       <View style={styles.backdrop} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         <VitrineBand
           seed={userId}
           games={games}
           framing={framing}
-          tone={backdropTone(vitrine.showcase?.tone)}
-          intensity={backdropIntensity(vitrine.showcase?.intensity)}
+          tone={backdropTone(showcase?.tone)}
+          intensity={backdropIntensity(showcase?.intensity)}
           width={width}
           blank={settled}
         />
       </View>
-      <ProfileIdentity name={name} avatarUrl={avatarUrl} avatarCrop={avatarCrop} />
-      {actions ? <View style={styles.actions}>{actions}</View> : null}
-      {bio ? <Text style={styles.bio}>{bio}</Text> : null}
-      {stats.isLoading || numbers.length ? (
-        <CountColumns counts={numbers} accessibilityLabel="Números do perfil" style={styles.numbers} />
-      ) : null}
-      {settled && hand.length ? hand.length > FAN_MAX ? <ScrollingHand games={hand} /> : <FavoritesHand games={hand} /> : null}
-      {vitrine.favoritesFailed && onEditFavorites ? (
-        <Pressable onPress={() => void vitrine.refresh()} accessibilityRole="button" hitSlop={6} style={pressedStyle(styles.organize)}>
-          <Text style={styles.organizeLabel}>Favoritos não carregaram. Tentar novamente</Text>
-        </Pressable>
-      ) : null}
-      {settled && onEditFavorites && vitrine.favorites.length ? (
-        <Pressable onPress={onEditFavorites} accessibilityRole="button" hitSlop={6} style={pressedStyle(styles.organize)}>
-          <Text style={styles.organizeLabel}>Organizar favoritos</Text>
-        </Pressable>
+      <View style={styles.identity}>
+        <ProfileIdentity name={name} avatarUrl={avatarUrl} avatarCrop={avatarCrop} />
+        {bio ? <Text style={styles.bio}>{bio}</Text> : null}
+        {action}
+      </View>
+      {settled && hand.length ? (
+        <View style={styles.favorites}>
+          {hand.length > FAN_MAX ? <ScrollingHand games={hand} /> : <FavoritesHand games={hand} />}
+        </View>
       ) : null}
     </View>
   );
@@ -95,7 +81,7 @@ function ScrollingHand({ games }: { games: VitrineGame[] }) {
   const onScroll = useAnimatedScrollHandler(event => {
     scrollX.set(event.contentOffset.x);
   });
-  const cardWidth = Math.min(118, width * 0.26);
+  const cardWidth = Math.min(150, width * 0.34);
   const step = cardWidth - 14;
   return (
     <Animated.FlatList
@@ -143,10 +129,10 @@ function FavoritesHand({ games }: { games: VitrineGame[] }) {
   const { width } = useWindowDimensions();
   const count = games.length;
   const available = Math.min(width, 560) - spacing.lg * 2;
-  const cardWidth = Math.min(count === 1 ? 150 : count === 2 ? 138 : 118, (available + (count - 1) * 18) / count);
+  const cardWidth = Math.min(150, available / (1 + (count - 1) * 0.5));
   const step = count > 1 ? Math.min(cardWidth + 10, (available - cardWidth) / (count - 1)) : 0;
   return (
-    <View style={[styles.hand, { height: cardWidth * 1.33 + 28 }]} accessibilityLabel="Jogos favoritos">
+    <View style={[styles.hand, { width: available, height: cardWidth * 1.33 + 28 }]} accessibilityLabel="Jogos favoritos">
       {games.map((game, index) => {
         const offset = index - (count - 1) / 2;
         const tilt = count === 1 ? -2 : offset * (count === 2 ? 3 : count === 5 ? 2.2 : 2.6);
@@ -169,14 +155,12 @@ function FavoritesHand({ games }: { games: VitrineGame[] }) {
 }
 
 const useStyles = themedStyles(colors => ({
-  backdrop: { marginHorizontal: -spacing.lg, marginTop: -spacing.lg },
-  actions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
-  bio: { fontSize: 14, lineHeight: 20, color: colors.zinc300, marginTop: spacing.md },
-  numbers: { marginTop: spacing.lg },
-  scrollingHand: { marginTop: spacing.lg, marginHorizontal: -spacing.lg },
-  organize: { alignSelf: 'center', minHeight: 36, justifyContent: 'center', paddingHorizontal: spacing.md },
-  organizeLabel: { fontSize: 14, fontWeight: '600', color: colors.violet300 },
-  hand: { marginTop: spacing.xl, alignSelf: 'stretch' },
+  backdrop: { marginHorizontal: -spacing.lg },
+  identity: { alignItems: 'center' },
+  bio: { fontSize: 16, lineHeight: 22, marginTop: spacing.xs, textAlign: 'center', color: colors.zinc300 },
+  favorites: { flexGrow: 1, justifyContent: 'center', paddingVertical: spacing.lg },
+  scrollingHand: { flexGrow: 0, marginHorizontal: -spacing.lg },
+  hand: { alignSelf: 'center' },
   card: { position: 'absolute', top: 0, borderRadius: radii.md, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)', backgroundColor: colors.zinc900, elevation: 6, shadowColor: '#000', shadowOpacity: 0.45, shadowRadius: 10, shadowOffset: { width: 0, height: 8 } },
   cardImage: { width: '100%', aspectRatio: 3 / 4 },
 }));
