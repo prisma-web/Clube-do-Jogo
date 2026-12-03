@@ -12,6 +12,11 @@
 }
 .tone-soft { background: color-mix(in srgb, var(--tone) 16%, transparent); }
 
+.placement-medal { background: var(--fill-2); color: var(--label); }
+.placement-medal[data-placement='1'] { background: var(--medal-gold); color: var(--medal-ink); }
+.placement-medal[data-placement='2'] { background: var(--medal-silver); color: var(--medal-ink); }
+.placement-medal[data-placement='3'] { background: var(--medal-bronze); color: var(--medal-ink); }
+
 .rating-star { color: light-dark(color-mix(in srgb, var(--orange) 78%, var(--label)), var(--yellow)); }
 
 .cycle-hero {

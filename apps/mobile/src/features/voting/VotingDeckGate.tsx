@@ -12,11 +12,12 @@ import {
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { voteChoiceLabels, type VoteChoice } from '@clube-do-jogo/domain';
+import type { VoteChoice } from '@clube-do-jogo/domain';
+import { PreferenceButtons } from '@/components/PreferenceButtons';
 import { gameCoverUrl } from '@/lib/media';
 import { useApp } from '@/state/app-provider';
 import { useRanking, useVote } from '@/state/queries';
-import { controlTextStyle, decorPanel, radii, spacing, themedStyles, typography, useThemeColors } from '@/theme';
+import { decorPanel, radii, spacing, themedStyles, typography, useThemeColors } from '@/theme';
 import { apiRoutes, type ApiRequestBody } from '@clube-do-jogo/data';
 import { createMobileApiTransport, getMobileSupabaseClient } from '@/platform';
 import { shiftMonth } from '@/lib/format';
@@ -176,32 +177,11 @@ export function VotingDeckGate() {
           </View>
 
           <View style={styles.actions}>
-            <DeckButton
-              accessibilityLabel={`Votar não em ${card.game.title}`}
-              icon="thumbs-down"
-              label={voteChoiceLabels.would_not_play}
-              color={colors.red400}
-              onPress={() => commit('would_not_play', -1)}
+            <PreferenceButtons
+              tinted
+              value={null}
               disabled={vote.isPending}
-              testID="voting-deck-no"
-            />
-            <DeckButton
-              accessibilityLabel={`Deixar neutro ${card.game.title}`}
-              icon="remove"
-              label={voteChoiceLabels.neutral}
-              color={colors.zinc300}
-              onPress={() => commit('neutral')}
-              disabled={vote.isPending}
-              testID="voting-deck-neutral"
-            />
-            <DeckButton
-              accessibilityLabel={`Votar jogaria em ${card.game.title}`}
-              icon="thumbs-up"
-              label={voteChoiceLabels.would_play}
-              color={colors.emerald400}
-              onPress={() => commit('would_play', 1)}
-              disabled={vote.isPending}
-              testID="voting-deck-yes"
+              onChange={choice => commit(choice, choice === 'neutral' ? 0 : choice === 'would_play' ? 1 : -1)}
             />
           </View>
           {vote.isPending ? <ActivityIndicator color={colors.violet300} style={styles.loading} /> : null}
@@ -213,33 +193,7 @@ export function VotingDeckGate() {
   );
 }
 
-function DeckButton({ accessibilityLabel, icon, label, color, onPress, disabled, testID }: {
-  accessibilityLabel: string;
-  icon: keyof typeof Ionicons.glyphMap;
-  label: string;
-  color: string;
-  onPress(): void;
-  disabled: boolean;
-  testID: string;
-}) {
-  const styles = useStyles();
-  return (
-    <Pressable
-      onPress={onPress}
-      disabled={disabled}
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
-      accessibilityState={{ disabled }}
-      style={({ pressed }) => [styles.action, disabled && styles.disabled, pressed && !disabled && styles.pressed]}
-      testID={testID}
-    >
-      <Ionicons name={icon} size={19} color={color} />
-      <Text style={[styles.actionLabel, { color }]}>{label}</Text>
-    </Pressable>
-  );
-}
-
-const useStyles = themedStyles((colors, { decor, button }) => ({
+const useStyles = themedStyles((colors, { decor }) => ({
   backdrop: { flex: 1, justifyContent: 'center', padding: spacing.lg, backgroundColor: 'rgba(0,0,0,0.76)' },
   dialog: {
     maxWidth: 420,
@@ -278,11 +232,7 @@ const useStyles = themedStyles((colors, { decor, button }) => ({
   cardBody: { padding: spacing.md },
   title: { ...typography.h3, color: colors.foreground },
   meta: { ...typography.small, color: colors.zinc400, marginTop: 3 },
-  actions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.lg },
-  action: { flex: 1, minHeight: 54, borderRadius: radii.lg, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.surfaceSoft, alignItems: 'center', justifyContent: 'center', gap: 2 },
-  actionLabel: { fontSize: 11, fontWeight: '800', ...controlTextStyle(button, 11) },
-  disabled: { opacity: 0.5 },
-  pressed: { opacity: 0.8 },
+  actions: { marginTop: spacing.lg },
   loading: { marginTop: spacing.md },
   error: { ...typography.small, color: colors.red300, textAlign: 'center', marginTop: spacing.md },
   progress: { ...typography.tiny, color: colors.zinc500, textAlign: 'center', marginTop: spacing.md },

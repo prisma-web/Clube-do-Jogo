@@ -1,7 +1,7 @@
 "use client";
 import { useClub } from "@/components/club-provider";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "@/components/app-link";
 import { useAutoAnimate } from "@formkit/auto-animate/react";
 import { animate, motion, useMotionValue, useTransform } from "motion/react";
@@ -18,13 +18,16 @@ import {
   countChoices,
   emptyChoiceProfiles,
   legacyPlaytimePoints,
+  voteChoices,
 } from "@/lib/ranking";
 import type { Game, RankingItem, VoteChoice, VoteParticipant, VoteReason } from "@/lib/types";
 import { cn, formatCycle, shiftMonth } from "@/lib/utils";
 import { useStaleQuery } from "@/hooks/use-stale-query";
+import { rankingGroups, rankingPointsUnit, takeRankingGroups, type RankingGroup, type RankingView } from "@clube-do-jogo/domain";
 import { useApp } from "@/components/app-provider";
 import { PreferenceParticipantsDialog } from "@/components/preference-participants-dialog";
-import { voteChoiceOptions } from "@/components/vote-choice-options";
+import { PlacementMedal } from "@/components/placement-medal";
+import { VoteButtons } from "@/components/vote-buttons";
 import { useUrlDialog } from "@/hooks/use-url-state";
 import { ClubGameAdminDialog } from "@/components/club-game-admin-dialog";
 import { CustomGameBadge } from "@/components/custom-game/custom-game-badge";
@@ -36,6 +39,7 @@ import { Button, ButtonLink, IconButton } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Notice } from "@/components/ui/form";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
+import { AvatarStack } from "@/components/ui/avatar";
 import { Poster } from "@/components/ui/poster";
 import { SearchField } from "@/components/ui/search-field";
 import { Segmented } from "@/components/ui/segmented";
@@ -44,10 +48,10 @@ import { DelayedSkeleton, Skeleton } from "@/components/ui/skeleton";
 import { useQuietOptimistic } from "@/components/ui/optimistic";
 import { useToast } from "@/components/ui/toast";
 
-type RankingView = "ranking" | "recent";
 const PAGE_SIZE = 20;
+const GROUP_LAYOUT = "@2xl:grid @2xl:grid-cols-[5rem_minmax(0,1fr)] @2xl:gap-3";
 
-function AnimatedPoints({ value }: { value: number }) {
+function Points({ value, className }: { value: number; className?: string }) {
   const motionValue = useMotionValue(value);
   const display = useTransform(motionValue, (latest) =>
     latest.toFixed(ACTIVE_RANKING_FORMULA === "legacy" ? 1 : 0),
@@ -57,91 +61,43 @@ function AnimatedPoints({ value }: { value: number }) {
     return () => running.stop();
   }, [motionValue, value]);
   return (
-    <motion.span className="tabular inline-block" aria-label={`${value} pontos`}>
-      {display}
-    </motion.span>
-  );
-}
-
-function PreferenceButtons({
-  value,
-  counts,
-  disabled,
-  wouldPlayBlocked = false,
-  onChange,
-  className,
-}: {
-  value: VoteChoice | null;
-  counts?: Record<VoteChoice, number>;
-  disabled?: boolean;
-  wouldPlayBlocked?: boolean;
-  onChange: (choice: VoteChoice) => void;
-  className?: string;
-}) {
-  return (
-    <div className={cn("grid grid-cols-3 gap-2", className)}>
-      {voteChoiceOptions.map((option) => {
-        const active = value === option.value;
-        const blocked = option.value === "would_play" && wouldPlayBlocked && !active;
-        const count = counts?.[option.value];
-        return (
-          <button
-            key={option.value}
-            type="button"
-            disabled={disabled || blocked}
-            title={blocked ? "Você já usou todos os seus votos “Jogaria” neste ciclo." : undefined}
-            aria-label={count === undefined ? option.label : `${option.label}: ${count} ${count === 1 ? "voto" : "votos"}`}
-            aria-pressed={active}
-            onClick={() => onChange(option.value)}
-            className={cn(
-              "flex h-10 min-w-0 items-center justify-center gap-1 rounded-button px-2 text-subhead transition-colors duration-150 press:scale-[0.97] coarse:h-11",
-              option.tone,
-              active ? "tone-soft tone-text font-semibold" : "bg-fill-3 text-label-2 hover:bg-fill-2 hover:text-label",
-              blocked && "opacity-60",
-              disabled && "pointer-events-none",
-            )}
-          >
-            <option.Icon aria-hidden className={cn("size-4 shrink-0 max-[380px]:hidden", active && "fill-current/20")} />
-            <span className="truncate">{option.label}</span>
-            {count !== undefined && <span className="tabular">{count}</span>}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
-function Placement({ value }: { value: number }) {
-  return (
-    <span
-      aria-label={`${value}º lugar`}
-      className={cn(
-        "tabular grid size-7 shrink-0 place-items-center rounded-full text-footnote",
-        value === 1 && "bg-[color-mix(in_srgb,var(--yellow)_34%,transparent)] font-semibold text-label",
-        value === 2 && "bg-fill font-semibold text-label",
-        value === 3 && "bg-[color-mix(in_srgb,var(--orange)_30%,transparent)] font-semibold text-label",
-        value > 3 && "text-label-2",
-      )}
-    >
-      {value}
+    <span className={cn("tabular whitespace-nowrap", className)}>
+      <motion.span>{display}</motion.span> {rankingPointsUnit(value)}
     </span>
+  );
+}
+
+function GroupHeader({ group }: { group: RankingGroup }) {
+  if (group.placement === null || group.points === null) return <h3 className="list-title mb-1.5 px-4">{group.label}</h3>;
+  return (
+    <header className="mb-2 flex items-center gap-3 px-1 @2xl:mb-0 @2xl:flex-col @2xl:gap-1.5 @2xl:px-0 @2xl:pt-3">
+      <h3>
+        <PlacementMedal value={group.placement} />
+      </h3>
+      <Points value={group.points} className="text-title3 font-semibold text-label @2xl:text-callout" />
+      {group.items.length > 1 && (
+        <span className="ml-auto text-footnote text-label-2 @2xl:ml-0">{group.items.length} jogos</span>
+      )}
+    </header>
   );
 }
 
 function RankingSkeleton() {
   return (
-    <div className="card divide-y divide-separator overflow-hidden" aria-label="Carregando ranking">
-      {Array.from({ length: 5 }).map((_, index) => (
-        <div key={index} className="space-y-3 px-4 py-3">
-          <div className="flex items-center gap-3">
-            <Skeleton className="size-7 rounded-full" />
-            <Skeleton className="aspect-[3/4] w-12 rounded-[8px]" />
-            <div className="flex-1 space-y-2">
-              <Skeleton className="h-4 w-2/3" />
-              <Skeleton className="h-3 w-1/3" />
+    <div className="space-y-6" aria-label="Carregando ranking">
+      {Array.from({ length: 3 }).map((_, index) => (
+        <div key={index} className={GROUP_LAYOUT}>
+          <Skeleton className="mb-2 size-11 rounded-button @2xl:mx-auto @2xl:mb-0 @2xl:mt-3" />
+          <div className="card p-3 @2xl:flex @2xl:items-center @2xl:gap-4">
+            <div className="flex flex-1 items-center gap-3">
+              <Skeleton className="aspect-[3/4] w-16 rounded-[8px]" />
+              <div className="flex-1 space-y-3">
+                <Skeleton className="h-4 w-2/3" />
+                <Skeleton className="h-7 w-24" />
+              </div>
             </div>
+            <Skeleton className="mt-3 h-14 w-full rounded-control @2xl:mt-0 @2xl:w-72" />
           </div>
-          <Skeleton className="h-10 w-full rounded-button coarse:h-11" />
         </div>
       ))}
     </div>
@@ -150,7 +106,7 @@ function RankingSkeleton() {
 
 function RankingRow({
   item,
-  placement,
+  showPoints,
   historical,
   wouldPlayBlocked,
   onChoose,
@@ -159,7 +115,7 @@ function RankingRow({
 }: {
   item: RankingItem;
   customClubId?: string | null;
-  placement: number | null;
+  showPoints: boolean;
   historical: boolean;
   wouldPlayBlocked: boolean;
   onChoose: (choice: VoteChoice) => void;
@@ -169,81 +125,68 @@ function RankingRow({
   const adminDialog = useUrlDialog("club-game", { item: item.game.id });
   const hasMenu = !historical || isAdmin;
   return (
-    <li
-      data-my-choice={item.myChoice || undefined}
-      className="px-4 py-3 sm:flex sm:items-center sm:gap-4"
-    >
-      <div className="flex min-w-0 flex-1 items-center gap-3">
-        {placement !== null && <Placement value={placement} />}
-        <Link href={`/jogos/${item.game.id}`} tabIndex={-1} aria-hidden className="shrink-0">
-          <Poster thumb src={item.game.image_url} title={item.game.title} className="w-12" />
-        </Link>
-        <div className="min-w-0 flex-1">
-          <Link href={`/jogos/${item.game.id}`} className="line-clamp-2 text-headline text-label [overflow-wrap:anywhere]">
-            {item.game.title}
-          </Link>
-          {customClubId && <CustomGameBadge compact game={{ custom_club_id: customClubId }} className="mt-1" />}
-          <PreferenceParticipantsDialog id={item.game.id} profiles={item.choiceProfiles}>
-            {(openAt) => (
-              <button
-                type="button"
-                onClick={() =>
-                  openAt(
-                    item.choiceCounts.would_play
-                      ? "would_play"
-                      : item.choiceCounts.neutral
-                        ? "neutral"
-                        : "would_not_play",
-                  )
-                }
-                aria-label={`${item.totalPoints} pontos, ${item.votesCount} ${item.votesCount === 1 ? "voto" : "votos"}. Ver quem votou`}
-                className="hit mt-0.5 flex max-w-full items-center gap-1 text-footnote text-label-2 transition-colors hover:text-label"
-              >
-                <strong className="font-semibold text-label">
-                  <AnimatedPoints value={item.totalPoints} /> pts
-                </strong>
-                <span aria-hidden>·</span>
-                <span className="truncate">
-                  {item.votesCount} {item.votesCount === 1 ? "voto" : "votos"}
-                </span>
-              </button>
-            )}
-          </PreferenceParticipantsDialog>
-        </div>
-        {hasMenu && (
-          <Menu>
-            <MenuTrigger asChild>
-              <IconButton label={`Opções de ${item.game.title}`} variant="plain" size="sm" className="-mr-1.5">
-                <Ellipsis />
-              </IconButton>
-            </MenuTrigger>
-            <MenuContent>
-              {!historical && (
-                <MenuItem
-                  disabled={item.inBacklog}
-                  onSelect={onAddToMyGames}
-                  icon={item.inBacklog ? <Check /> : <Library />}
-                >
-                  {item.inBacklog ? "Já está em Meus Jogos" : "Adicionar a Meus Jogos"}
-                </MenuItem>
+    <li data-game={item.game.id} data-my-choice={item.myChoice || undefined} className="p-3">
+      <PreferenceParticipantsDialog id={item.game.id} profiles={item.choiceProfiles}>
+        {(openAt) => (
+          <div className="@2xl:flex @2xl:items-center @2xl:gap-4">
+            <div className="flex min-w-0 flex-1 gap-3">
+              <Link href={`/jogos/${item.game.id}`} tabIndex={-1} aria-hidden className="shrink-0">
+                <Poster thumb src={item.game.image_url} title={item.game.title} className="w-16" />
+              </Link>
+              <div className="flex min-w-0 flex-1 flex-col justify-center">
+                <Link href={`/jogos/${item.game.id}`} className="line-clamp-2 text-headline text-label [overflow-wrap:anywhere]">
+                  {item.game.title}
+                </Link>
+                {customClubId && <CustomGameBadge compact game={{ custom_club_id: customClubId }} className="mt-1" />}
+                <div className="flex items-center gap-3">
+                  {showPoints && <Points value={item.totalPoints} className="text-callout font-semibold text-label" />}
+                  <button
+                    type="button"
+                    onClick={() => openAt(voteChoices.findLast((choice) => item.choiceCounts[choice]) ?? "would_play")}
+                    aria-label={`${item.votesCount} ${item.votesCount === 1 ? "voto" : "votos"}. Ver quem votou`}
+                    className="flex h-11 min-w-11 items-center rounded-button transition-opacity hover:opacity-80"
+                  >
+                    <AvatarStack people={item.voters} max={showPoints ? 3 : 4} size="size-7" />
+                  </button>
+                </div>
+              </div>
+              {hasMenu && (
+                <Menu>
+                  <MenuTrigger asChild>
+                    <IconButton label={`Opções de ${item.game.title}`} variant="plain" size="sm" className="-mr-1 shrink-0">
+                      <Ellipsis />
+                    </IconButton>
+                  </MenuTrigger>
+                  <MenuContent>
+                    {!historical && (
+                      <MenuItem
+                        disabled={item.inBacklog}
+                        onSelect={onAddToMyGames}
+                        icon={item.inBacklog ? <Check /> : <Library />}
+                      >
+                        {item.inBacklog ? "Já está em Meus Jogos" : "Adicionar a Meus Jogos"}
+                      </MenuItem>
+                    )}
+                    {isAdmin && (
+                      <MenuItem onSelect={() => adminDialog.show()} icon={<Crown />}>
+                        Definir como jogo do clube
+                      </MenuItem>
+                    )}
+                  </MenuContent>
+                </Menu>
               )}
-              {isAdmin && (
-                <MenuItem onSelect={() => adminDialog.show()} icon={<Crown />}>
-                  Definir como jogo do clube
-                </MenuItem>
-              )}
-            </MenuContent>
-          </Menu>
+            </div>
+            <VoteButtons
+              value={item.myChoice}
+              counts={item.choiceCounts}
+              closed={historical}
+              wouldPlayBlocked={wouldPlayBlocked}
+              onChange={historical ? openAt : onChoose}
+              className="mt-3 @2xl:mt-0 @2xl:w-72 @2xl:shrink-0"
+            />
+          </div>
         )}
-      </div>
-      <PreferenceButtons
-        value={item.myChoice}
-        counts={item.choiceCounts}
-        disabled={historical}
-        wouldPlayBlocked={wouldPlayBlocked}
-        onChange={onChoose}
-        className="mt-3 sm:mt-0 sm:w-64 sm:shrink-0"
-      />
+      </PreferenceParticipantsDialog>
       {isAdmin && <ClubGameAdminDialog game={item.game} variant="none" />}
     </li>
   );
@@ -251,28 +194,6 @@ function RankingRow({
 
 function leaderOf(items: readonly RankingItem[]) {
   return [...items].sort(compareRankingItems)[0]?.game.id || null;
-}
-
-function friendlyDay(value: string) {
-  const date = new Date(value);
-  const today = new Date();
-  const start = new Date(
-    today.getFullYear(),
-    today.getMonth(),
-    today.getDate(),
-  ).getTime();
-  const day = new Date(
-    date.getFullYear(),
-    date.getMonth(),
-    date.getDate(),
-  ).getTime();
-  if (day === start) return "Hoje";
-  if (day === start - 86_400_000) return "Ontem";
-  return new Intl.DateTimeFormat("pt-BR", {
-    day: "2-digit",
-    month: "long",
-    year: date.getFullYear() === today.getFullYear() ? undefined : "numeric",
-  }).format(date);
 }
 
 export function VotingTab() {
@@ -312,7 +233,7 @@ export function VotingTab() {
     item?: RankingItem;
     game?: Game;
   } | null>(null);
-  const [rankingParent, enableListAnimation] = useAutoAnimate<HTMLUListElement>({
+  const [rankingParent, enableListAnimation] = useAutoAnimate<HTMLDivElement>({
     duration: 220,
     easing: "cubic-bezier(.22, 1, .36, 1)",
   });
@@ -352,59 +273,21 @@ export function VotingTab() {
   const wouldPlayBlocked =
     !isHistorical && voteLimit !== null && usedVotes >= voteLimit;
   const voteDialog = useUrlDialog("vote-game");
-  const rankingPlacements = useMemo(() => {
-    const placements = new Map<string, number>();
-    let lastScore: number | null = null;
-    let placement = 0;
-    [...ranking].sort(compareRankingItems).forEach((item) => {
-      if (lastScore === null || item.totalPoints !== lastScore) placement += 1;
-      placements.set(item.game.id, placement);
-      lastScore = item.totalPoints;
-    });
-    return placements;
-  }, [ranking]);
-  const filteredRanking = useMemo(() => {
-    const normalizedSearch = rankingSearch
-      .trim()
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "")
-      .toLocaleLowerCase("pt-BR");
-    const matches = normalizedSearch
-      ? ranking.filter((item) =>
-          [
-            item.game.title,
-            ...(item.game.genres || []),
-            ...(item.game.platforms || []),
-          ].some((value) =>
-            value
-              .normalize("NFD")
-              .replace(/[\u0300-\u036f]/g, "")
-              .toLocaleLowerCase("pt-BR")
-              .includes(normalizedSearch),
-          ),
-        )
-      : [...ranking];
-    return rankingView === "recent"
-      ? matches.sort(
-          (a, b) =>
-            b.addedAt.localeCompare(a.addedAt) || compareRankingItems(a, b),
-        )
-      : matches.sort(compareRankingItems);
-  }, [ranking, rankingSearch, rankingView]);
-  const sections = useMemo(() => {
-    const visible = filteredRanking.slice(0, limit);
-    if (rankingView !== "recent") return [{ key: "ranking", label: null as string | null, items: visible }];
-    const groups = new Map<string, RankingItem[]>();
-    visible.forEach((item) => {
-      const key = item.addedAt.slice(0, 10);
-      groups.set(key, [...(groups.get(key) || []), item]);
-    });
-    return Array.from(groups, ([key, items]) => ({
-      key,
-      label: friendlyDay(items[0].addedAt) as string | null,
-      items,
-    }));
-  }, [filteredRanking, limit, rankingView]);
+  const groups = useMemo(
+    () => rankingGroups(ranking, rankingView, rankingSearch),
+    [ranking, rankingSearch, rankingView],
+  );
+  const visibleGroups = takeRankingGroups(groups, limit);
+  const lastVote = useRef<{ gameId: string; choice: VoteChoice } | null>(null);
+  useEffect(() => {
+    const vote = lastVote.current;
+    lastVote.current = null;
+    if (!vote || document.activeElement !== document.body) return;
+    document
+      .querySelector<HTMLElement>(`[data-game="${CSS.escape(vote.gameId)}"] [data-choice="${vote.choice}"]`)
+      ?.focus({ preventScroll: true });
+  }, [groups]);
+  const hiddenGames = groups.slice(visibleGroups.length).reduce((total, group) => total + group.items.length, 0);
 
   function notifyRankingLeader(
     previousLeaderId: string | null,
@@ -635,6 +518,7 @@ export function VotingTab() {
       else setReasonTarget({ item });
       return;
     }
+    lastVote.current = { gameId: item.game.id, choice };
     void setPreference(item, item.myChoice === choice ? null : choice);
   }
 
@@ -696,9 +580,9 @@ export function VotingTab() {
   }, [enableListAnimation, stale]);
   const cycleLabel = formatCycle(cycles, selectedMonth);
   return (
-    <div className="mx-auto w-full max-w-2xl space-y-4">
-      <div className="flex min-h-11 items-center justify-between gap-3">
-        <div className="min-w-0">
+    <div className="@container mx-auto w-full max-w-3xl space-y-4">
+      <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <div className="min-w-0 flex-1">
           <h2 className="sr-only">Votação</h2>
           {noCycleYet ? (
             <p className="text-subhead text-label-2">Abre com o primeiro ciclo do clube</p>
@@ -707,21 +591,28 @@ export function VotingTab() {
           ) : voteLimit === null ? (
             <p className="text-subhead text-label-2">Para o próximo jogo do clube</p>
           ) : (
-            <div role="status" className={cn((!rankingQuery.data || stale) && "invisible")}>
-              <p className="tabular text-headline text-label">
-                {Math.min(usedVotes, voteLimit)} de {voteLimit} votos “Jogaria” usados
-              </p>
-              <p className={cn("text-footnote", wouldPlayBlocked ? "tone-warning tone-text" : "text-label-2")}>
-                {wouldPlayBlocked ? "Remova um “Jogaria” para votar em outro." : "“Não” não gasta voto."}
-              </p>
-            </div>
+            <p className={cn("tabular text-headline text-label", (!rankingQuery.data || stale) && "invisible")}>
+              {Math.min(usedVotes, voteLimit)} de {voteLimit} votos
+            </p>
           )}
         </div>
         {!isHistorical && !noCycleYet && (
-          <Button size="sm" className="h-9 px-4" onClick={() => voteDialog.show()} aria-label="Adicionar jogo à votação">
+          <Button onClick={() => voteDialog.show()} aria-label="Adicionar jogo à votação">
             <Plus aria-hidden />
             Adicionar
           </Button>
+        )}
+        {!isHistorical && !noCycleYet && voteLimit !== null && (
+          <p
+            role="status"
+            className={cn(
+              "w-full text-footnote",
+              wouldPlayBlocked ? "tone-warning tone-text" : "text-label-2",
+              (!rankingQuery.data || stale) && "invisible",
+            )}
+          >
+            {wouldPlayBlocked ? "Remova um “Jogaria” para trocar." : "Só “Jogaria” gasta voto."}
+          </p>
         )}
       </div>
 
@@ -790,46 +681,37 @@ export function VotingTab() {
                   )
                 }
               />
-            ) : !filteredRanking.length ? (
+            ) : !groups.length ? (
               <EmptyState icon={<Search />} title="Nenhum jogo encontrado" message="Confira o nome ou limpe a busca." />
             ) : (
               <div
+                key={selectedMonth}
+                ref={rankingParent}
                 aria-busy={stale || undefined}
                 className={cn("space-y-6 transition-opacity duration-200", stale && "pointer-events-none opacity-50")}
               >
-                {sections.map((section) => (
-                  <section key={section.key} className="min-w-0">
-                    {section.label && (
-                      <h2 className="list-title mb-1.5 px-4">
-                        {section.label}
-                      </h2>
-                    )}
-                    <div key={selectedMonth} className="card overflow-hidden">
-                      <ul
-                        ref={section.key === "ranking" ? rankingParent : undefined}
-                        className="divide-y divide-separator"
-                      >
-                        {section.items.map((item) => (
-                          <RankingRow
-                            key={item.game.id}
-                            item={item}
-                            placement={
-                              rankingView === "ranking" ? rankingPlacements.get(item.game.id) || null : null
-                            }
-                            historical={isHistorical}
-                            wouldPlayBlocked={wouldPlayBlocked}
-                            onChoose={(choice) => choose(item, choice)}
-                            onAddToMyGames={() => void addToMyGames(item)}
-                            customClubId={customIds.has(item.game.id) ? clubId : null}
-                          />
-                        ))}
-                      </ul>
-                    </div>
+                {visibleGroups.map((group) => (
+                  <section key={`${rankingView}-${group.key}`} className={cn("min-w-0", group.placement !== null && GROUP_LAYOUT)}>
+                    <GroupHeader group={group} />
+                    <ul className="card divide-y divide-separator overflow-hidden">
+                      {group.items.map((item) => (
+                        <RankingRow
+                          key={item.game.id}
+                          item={item}
+                          showPoints={group.points === null}
+                          historical={isHistorical}
+                          wouldPlayBlocked={wouldPlayBlocked}
+                          onChoose={(choice) => choose(item, choice)}
+                          onAddToMyGames={() => void addToMyGames(item)}
+                          customClubId={customIds.has(item.game.id) ? clubId : null}
+                        />
+                      ))}
+                    </ul>
                   </section>
                 ))}
-                {filteredRanking.length > limit && (
-                  <Button variant="gray" block onClick={() => setLimit((value) => value + PAGE_SIZE)}>
-                    Mostrar mais ({filteredRanking.length - limit})
+                {hiddenGames > 0 && (
+                  <Button key="more" variant="gray" block onClick={() => setLimit((value) => value + PAGE_SIZE)}>
+                    Mostrar mais ({hiddenGames})
                   </Button>
                 )}
               </div>
@@ -891,7 +773,7 @@ export function VotingTab() {
                           )}
                         </div>
                       </div>
-                      <PreferenceButtons
+                      <VoteButtons
                         className="mt-3"
                         value={existing?.myChoice || null}
                         wouldPlayBlocked={wouldPlayBlocked}

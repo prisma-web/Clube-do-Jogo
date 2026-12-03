@@ -9,6 +9,7 @@ import {
   ratingCriterionLabels,
   retrospectiveRatingCriteria,
   voteChoiceLabels,
+  voteChoicesByEra,
   voteReasonLabel,
   type RatingScale,
   type RetrospectivePersonalStage,
@@ -28,12 +29,6 @@ import {
   statusIcon,
 } from './retrospective-format';
 import { AnimatedFill, useStepEntrance } from './retrospective-motion';
-
-const ERA_CHOICES: Readonly<Record<RetrospectiveStage['voteEra'], readonly VoteChoice[]>> = {
-  legacy: ['would_play'],
-  binary: ['would_play', 'would_not_play'],
-  ternary: ['would_play', 'neutral', 'would_not_play'],
-};
 
 function choiceColor(choice: VoteChoice, colors: ThemeColors): string {
   if (choice === 'would_play') return colors.supportVote;
@@ -148,7 +143,7 @@ function GameChangeCallout({ previousTitle }: { previousTitle: string | null }) 
 function VoteEraBar({ stage }: { stage: RetrospectiveStage }) {
   const colors = useThemeColors();
   const styles = useStyles();
-  const choices = ERA_CHOICES[stage.voteEra];
+  const choices = voteChoicesByEra[stage.voteEra];
   return (
     <View style={styles.card}>
       <View style={styles.cardHeader}>

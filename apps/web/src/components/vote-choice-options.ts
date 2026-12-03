@@ -7,9 +7,3 @@ export const voteChoiceOptions = [
   { value: "neutral", label: voteChoiceLabels.neutral, tone: "tone-neutral", Icon: Minus },
   { value: "would_play", label: voteChoiceLabels.would_play, tone: "tone-positive", Icon: ThumbsUp },
 ] as const satisfies ReadonlyArray<{ value: VoteChoice; label: string; tone: string; Icon: LucideIcon }>;
-
-export const participantChoiceOrder: readonly VoteChoice[] = ["would_play", "neutral", "would_not_play"];
-
-export function voteChoiceOption(choice: VoteChoice) {
-  return voteChoiceOptions.find((option) => option.value === choice)!;
-}

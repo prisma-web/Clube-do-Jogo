@@ -1,14 +1,17 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { RankingItem } from '@clube-do-jogo/domain';
 import {
-  computeRankingPlacements,
   filterRankingBySearch,
   friendlyRankingDay,
   groupRankingByDay,
   groupRankingByPlacement,
-  normalizeForSearch,
-} from '../../apps/mobile/src/features/ranking/ranking-view';
+  rankingGroups,
+  rankingPlacements,
+  rankingPointsUnit,
+  startsPlacement,
+  takeRankingGroups,
+} from './ranking-view';
+import type { RankingItem } from './types';
 
 function makeItem(options: {
   id: string;
@@ -46,10 +49,6 @@ function makeItem(options: {
   };
 }
 
-test('normalizeForSearch strips accents and lowercases', () => {
-  assert.equal(normalizeForSearch('AÇÃO Épico'), 'acao epico');
-});
-
 test('filterRankingBySearch matches by accent-insensitive title', () => {
   const items = [makeItem({ id: 'a', title: 'Hades', totalPoints: 10 }), makeItem({ id: 'b', title: 'Ação Total', totalPoints: 5 })];
   const result = filterRankingBySearch(items, 'acao');
@@ -70,28 +69,64 @@ test('filterRankingBySearch returns everything for an empty query', () => {
   assert.equal(filterRankingBySearch(items, '   ').length, 1);
 });
 
-test('computeRankingPlacements ties games with equal points at the same placement', () => {
+test('rankingPlacements ties games with equal points at the same placement', () => {
   const items = [
     makeItem({ id: 'a', title: 'Hades', totalPoints: 10 }),
     makeItem({ id: 'b', title: 'Celeste', totalPoints: 10 }),
     makeItem({ id: 'c', title: 'Outer Wilds', totalPoints: 5 }),
   ];
-  const placements = computeRankingPlacements(items);
+  const placements = rankingPlacements(items);
   assert.equal(placements.get('a'), 1);
   assert.equal(placements.get('b'), 1);
   assert.equal(placements.get('c'), 2);
 });
 
-test('groupRankingByPlacement groups tied items under one header', () => {
-  const items = [
+test('groupRankingByPlacement keeps tied games together under one placement and score', () => {
+  const groups = groupRankingByPlacement([
+    makeItem({ id: 'c', title: 'Outer Wilds', totalPoints: 5 }),
     makeItem({ id: 'a', title: 'Hades', totalPoints: 10 }),
+    makeItem({ id: 'd', title: 'Tunic', totalPoints: 5 }),
     makeItem({ id: 'b', title: 'Celeste', totalPoints: 10 }),
+  ]);
+  assert.deepEqual(groups.map(group => [group.label, group.points, group.items.map(item => item.game.title)]), [
+    ['1º', 10, ['Celeste', 'Hades']],
+    ['2º', 5, ['Outer Wilds', 'Tunic']],
+  ]);
+});
+
+test('a search keeps the placement each game has in the whole ranking', () => {
+  const ranking = [
+    makeItem({ id: 'a', title: 'Hades', totalPoints: 10 }),
+    makeItem({ id: 'b', title: 'Celeste', totalPoints: 7 }),
+    makeItem({ id: 'c', title: 'Outer Wilds', totalPoints: -1 }),
   ];
-  const placements = computeRankingPlacements(items);
-  const groups = groupRankingByPlacement(items, placements);
-  assert.equal(groups.length, 1);
-  assert.equal(groups[0].label, '1º');
-  assert.equal(groups[0].items.length, 2);
+  assert.deepEqual(rankingGroups(ranking, 'ranking', 'outer').map(group => group.placement), [3]);
+});
+
+test('the recent view groups by day, newest first, without placements', () => {
+  const groups = rankingGroups([
+    makeItem({ id: 'a', title: 'Hades', totalPoints: 10, addedAt: '2026-08-01T12:00:00.000Z' }),
+    makeItem({ id: 'b', title: 'Celeste', totalPoints: 7, addedAt: '2026-08-03T12:00:00.000Z' }),
+  ], 'recent');
+  assert.deepEqual(groups.map(group => [group.key, group.placement, group.points]), [
+    ['2026-08-03', null, null],
+    ['2026-08-01', null, null],
+  ]);
+});
+
+test('takeRankingGroups never cuts a tie in half', () => {
+  const groups = groupRankingByPlacement([
+    makeItem({ id: 'a', title: 'Hades', totalPoints: 10 }),
+    makeItem({ id: 'b', title: 'Celeste', totalPoints: 5 }),
+    makeItem({ id: 'c', title: 'Outer Wilds', totalPoints: 5 }),
+    makeItem({ id: 'd', title: 'Tunic', totalPoints: 1 }),
+  ]);
+  assert.deepEqual(takeRankingGroups(groups, 2).map(group => group.items.length), [1, 2]);
+  assert.deepEqual(takeRankingGroups(groups, 1).map(group => group.items.length), [1]);
+});
+
+test('rankingPointsUnit is singular only for one point, up or down', () => {
+  assert.deepEqual([-2, -1, 0, 1, 2].map(rankingPointsUnit), ['pontos', 'ponto', 'pontos', 'ponto', 'pontos']);
 });
 
 test('friendlyRankingDay labels the current Fortaleza day as Hoje', () => {
@@ -122,4 +157,9 @@ test('groupRankingByDay groups items on the same Fortaleza day even across UTC m
   const groups = groupRankingByDay(items, new Date('2026-09-10T13:00:00.000Z'));
   assert.equal(groups.length, 1);
   assert.equal(groups[0].items.length, 2);
+});
+
+test('startsPlacement marks only the first row of each tie', () => {
+  const rows = [1, 1, 3, 4, 4].map(rank => ({ rank }));
+  assert.deepEqual(rows.map((_, index) => startsPlacement(rows, index)), [true, false, true, true, false]);
 });

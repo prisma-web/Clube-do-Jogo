@@ -6,13 +6,17 @@ import {
   CLUB_PROGRESS_LABELS,
   formatDateTime,
   projectedProgress,
+  rankingPlacements,
+  rankingPointsUnit,
   spoilerTagLabel,
+  startsPlacement,
   type ClubComment,
 } from '@clube-do-jogo/domain';
 import { isClubManager } from '@clube-do-jogo/data';
 import { Screen } from '@/components/Screen';
 import { Avatar } from '@/components/Avatar';
 import { CountColumns } from '@/components/CountColumns';
+import { PlacementMedal } from '@/components/PlacementMedal';
 import { Sheet } from '@/components/Sheet';
 import { ErrorState, LoadingState } from '@/components/StateViews';
 import { NoClubState } from '@/features/clubs';
@@ -70,6 +74,11 @@ function ClubPage() {
   const diary = useGameDiary(game?.id);
   const meetings = useClubMeetings();
   const ranking = useRanking();
+  const leaders = useMemo(() => {
+    const items = ranking.data ?? [];
+    const placements = rankingPlacements(items);
+    return items.slice(0, 3).map(item => ({ ...item, rank: placements.get(item.game.id)! }));
+  }, [ranking.data]);
   const comments = useComments(game?.id ?? '', activeMonth);
 
   const mine = projectedProgress(diary.data?.status);
@@ -148,16 +157,16 @@ function ClubPage() {
         <Section title="Votação do próximo jogo" onPress={() => router.push('/(app)/clube/votacao')}>
           {ranking.data?.length ? (
             <>
-              {ranking.data.slice(0, 3).map((item, index) => (
+              {leaders.map((item, index) => (
                 <Pressable
                   key={item.game.id}
                   onPress={() => router.push({ pathname: '/(app)/jogos/[id]', params: { id: item.game.id } })}
                   accessibilityRole="button"
                   style={pressedStyle(styles.row, index > 0 && styles.separated)}
                 >
-                  <Text style={styles.rank}>{index + 1}</Text>
+                  <PlacementMedal size={32} value={item.rank} hidden={!startsPlacement(leaders, index)} />
                   <Text style={styles.rowTitle} numberOfLines={1}>{item.game.title}</Text>
-                  {item.choiceCounts.would_play ? <Text style={styles.rowMeta}>{item.choiceCounts.would_play} {item.choiceCounts.would_play === 1 ? 'jogaria' : 'jogariam'}</Text> : null}
+                  <Text style={styles.rowMeta}>{item.totalPoints} {rankingPointsUnit(item.totalPoints)}</Text>
                 </Pressable>
               ))}
               <Text style={styles.footnote}>
@@ -397,7 +406,6 @@ const useStyles = themedStyles(colors => ({
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 44 },
   separated: { borderTopWidth: 1, borderTopColor: colors.hairline, paddingTop: spacing.sm },
   going: { width: 44 },
-  rank: { width: 20, fontSize: 15, fontWeight: '900', color: colors.violet300, textAlign: 'center' },
   rowTitle: { flex: 1, fontSize: 15, fontWeight: '600', color: colors.foreground },
   rowMeta: { fontSize: 13, color: colors.zinc400 },
   progressLabel: { fontSize: 13, fontWeight: '700' },

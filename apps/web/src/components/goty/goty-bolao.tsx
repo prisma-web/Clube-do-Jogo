@@ -9,6 +9,8 @@ import {
   type GotyFullState,
   type GotyLeaderboardEntry,
 } from "@clube-do-jogo/domain";
+import { startsPlacement } from "@clube-do-jogo/domain";
+import { PlacementMedal } from "@/components/placement-medal";
 import { PersonAvatar, PersonLink } from "@/components/person-link";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -568,13 +570,13 @@ function Ranking({
   const scored = announced > 0;
   const head = leaderboard.slice(0, 5);
   const rest = leaderboard.slice(5);
-  const row = (entry: GotyLeaderboardEntry) => (
+  const row = (entry: GotyLeaderboardEntry, index: number, list: GotyLeaderboardEntry[]) => (
     <ListRow
       key={entry.user_id}
       onClick={() => onInspect(entry)}
       leading={
         <span className="flex items-center gap-3">
-          {scored && <Placement value={entry.rank} />}
+          {scored && <PlacementMedal size="sm" value={entry.rank} className={cn(!startsPlacement(list, index) && "opacity-0")} />}
           <Avatar src={entry.profile.avatar_url} crop={entry.profile.avatar_crop} name={entry.profile.name} className="size-9" />
         </span>
       }
@@ -627,23 +629,6 @@ function Ranking({
         </Disclosure>
       )}
     </div>
-  );
-}
-
-function Placement({ value }: { value: number }) {
-  return (
-    <span
-      aria-label={`${value}º lugar`}
-      className={cn(
-        "tabular grid size-7 shrink-0 place-items-center rounded-full text-footnote",
-        value === 1 && "bg-[color-mix(in_srgb,var(--yellow)_34%,transparent)] font-semibold text-label",
-        value === 2 && "bg-fill font-semibold text-label",
-        value === 3 && "bg-[color-mix(in_srgb,var(--orange)_30%,transparent)] font-semibold text-label",
-        value > 3 && "text-label-2",
-      )}
-    >
-      {value}
-    </span>
   );
 }
 
