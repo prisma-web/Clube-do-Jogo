@@ -9,7 +9,7 @@ test('emojiKeyboardTheme maps the dark original palette onto every keyboard slot
     header: '#a1a1aa',
     skinTonesContainer: 'rgba(255,255,255,0.035)',
     category: {
-      icon: '#71717a',
+      icon: '#7c7c85',
       iconActive: '#0a0a0e',
       container: 'rgba(255,255,255,0.025)',
       containerActive: '#10d0f0',
@@ -17,7 +17,7 @@ test('emojiKeyboardTheme maps the dark original palette onto every keyboard slot
     search: {
       background: 'rgba(255,255,255,0.025)',
       text: '#f4f4f5',
-      placeholder: '#71717a',
+      placeholder: '#7c7c85',
       icon: '#a1a1aa',
     },
   });
@@ -25,12 +25,12 @@ test('emojiKeyboardTheme maps the dark original palette onto every keyboard slot
 
 test('emojiKeyboardTheme follows a light palette instead of hardcoding dark', () => {
   const light = emojiKeyboardTheme(themePalettes['peaceful-island']);
-  assert.equal(light.container, '#f7eccf');
-  assert.equal(light.search.text, '#4d6258');
-  assert.equal(light.search.placeholder, '#77897e');
-  assert.equal(light.search.background, '#f6ead0');
-  assert.equal(light.category.containerActive, '#08aaa0');
-  assert.equal(light.category.iconActive, '#fffaf0');
+  assert.equal(light.container, '#fff8e7');
+  assert.equal(light.search.text, '#4a3726');
+  assert.equal(light.search.placeholder, '#715b45');
+  assert.equal(light.search.background, '#fffbef');
+  assert.equal(light.category.containerActive, '#17766c');
+  assert.equal(light.category.iconActive, '#ffffff');
 });
 
 test('emojiKeyboardTranslation names every category in Portuguese', () => {

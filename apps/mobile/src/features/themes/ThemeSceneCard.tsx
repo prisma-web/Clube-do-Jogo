@@ -54,9 +54,9 @@ export function ThemeSceneCard() {
       </View>
 
       <View style={styles.stage}>
-        {theme.scene === 'crossing' ? <CrossingScene interactive focused={focused} /> : null}
-        {theme.scene === 'ori' ? <OriScene interactive focused={focused} /> : null}
-        {theme.scene === 'cosmic' ? <CosmicScene interactive focused={focused} /> : null}
+        {theme.scene === 'crossing' ? <CrossingScene interactive live={focused} /> : null}
+        {theme.scene === 'ori' ? <OriScene interactive live={focused} /> : null}
+        {theme.scene === 'cosmic' ? <CosmicScene interactive live={focused} /> : null}
       </View>
 
       {theme.scene === 'cosmic' ? (

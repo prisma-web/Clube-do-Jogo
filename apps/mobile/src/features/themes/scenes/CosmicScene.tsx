@@ -80,9 +80,9 @@ const passes: { image: number; top: DimensionValue; size: number; duration: numb
   { image: themeImages.darkBramble, top: '18%', size: 60, duration: 92000, offset: 0.8, opacity: 0.35 },
 ];
 
-export function CosmicScene({ interactive = false, focused = true }: { interactive?: boolean; focused?: boolean }) {
+export function CosmicScene({ interactive = false, live = true }: { interactive?: boolean; live?: boolean }) {
   const { animated: themeAnimated } = useNativeTheme();
-  const animated = themeAnimated && focused;
+  const animated = themeAnimated && live;
   const { mode, audio } = useThemeScene();
   const [bounds, setBounds] = useState({ width: 0, height: 0 });
   const [focus, setFocus] = useState<BodyId | null>(null);

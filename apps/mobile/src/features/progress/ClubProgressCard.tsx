@@ -5,7 +5,7 @@ import { RatingValue } from '@/components/RatingValue';
 import { StatusPill } from '@/components/StatusPill';
 import { ErrorState, LoadingState } from '@/components/StateViews';
 import { formatShortDate } from '@/lib/format';
-import { themedStyles, useThemeColors, radii, spacing, typography } from '@/theme';
+import { decorSquare, themedStyles, useThemeColors, radii, spacing, typography } from '@/theme';
 import type { GameProgress } from '@clube-do-jogo/domain';
 import { summarizeClubProgress } from './club-progress';
 
@@ -86,7 +86,7 @@ const useStyles = themedStyles((colors, { decor }) => ({
   averageLabel: { ...typography.small, color: colors.zinc400, fontWeight: '800' },
   averageHint: { fontSize: 10, color: colors.zinc600, marginTop: 2 },
   list: { gap: spacing.sm },
-  memberRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, borderRadius: radii.md, backgroundColor: colors.surfaceDeep, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, ...(decor && { borderRadius: 0, backgroundColor: decor.panelDeep }) },
+  memberRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, borderRadius: radii.md, backgroundColor: colors.surfaceDeep, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, ...(decor && { ...decorSquare(decor), backgroundColor: decor.panelDeep }) },
   memberInfo: { flex: 1, minWidth: 0, gap: 4 },
   memberNameRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   memberName: { ...typography.small, color: colors.zinc300, fontWeight: '800', flexShrink: 1 },
