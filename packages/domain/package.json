@@ -19,7 +19,6 @@
     "./meetings": "./src/meetings.ts",
     "./mentions": "./src/mentions.ts",
     "./notifications": "./src/notifications.ts",
-    "./notification-card": "./src/notification-card.ts",
     "./diary": "./src/diary.ts",
     "./search": "./src/search.ts",
     "./stable-errors": "./src/stable-errors.ts",

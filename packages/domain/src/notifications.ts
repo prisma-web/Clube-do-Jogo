@@ -73,27 +73,62 @@ export function notificationGroup(kind: NotificationKind): NotificationGroup {
   return 'club';
 }
 
-export function notificationText(notification: Pick<UserNotification, 'kind' | 'payload'>): string {
-  const { payload } = notification;
-  const who = payload.actor_name || 'Alguém';
-  const meeting = payload.title || 'Encontro do clube';
-  switch (notification.kind) {
-    case 'meeting_proposed': return `${who} propôs um encontro: ${meeting}`;
-    case 'meeting_created': return `Novo encontro em planejamento: ${meeting}`;
-    case 'meeting_scheduled': return `Encontro marcado: ${meeting}`;
-    case 'meeting_changed': return `Encontro alterado: ${meeting}`;
-    case 'meeting_cancelled': return `Encontro cancelado: ${meeting}`;
-    case 'meeting_rsvp_reminder': return `Você vai? ${meeting}`;
-    case 'meeting_reminder': return `É daqui a pouco: ${meeting}`;
+export interface NotificationCard {
+  title: string;
+  subject: string | null;
+  quote: string | null;
+  startsAt: string | null;
+  place: string | null;
+}
+
+const text = (value: unknown): string | null => (typeof value === 'string' && value.trim() ? value.trim() : null);
+
+function meetingChangeTitle(changed: NotificationPayload['changed']): string {
+  if (changed?.length === 1 && changed[0] === 'time') return 'Nova data';
+  if (changed?.length === 1 && changed[0] === 'place') return 'Novo local';
+  return 'Encontro alterado';
+}
+
+function notificationCardTitle({ kind, payload }: Pick<UserNotification, 'kind' | 'payload'>): string {
+  const who = text(payload.actor_name)?.split(/\s+/)[0] ?? 'Alguém';
+  switch (kind) {
+    case 'meeting_proposed': return 'Encontro proposto';
+    case 'meeting_created': return 'Novo encontro';
+    case 'meeting_scheduled': return 'Encontro marcado';
+    case 'meeting_changed': return meetingChangeTitle(payload.changed);
+    case 'meeting_cancelled': return 'Encontro cancelado';
+    case 'meeting_rsvp_reminder': return 'Você vai?';
+    case 'meeting_reminder': return 'Lembrete de encontro';
     case 'message_reply': return `${who} respondeu você`;
     case 'message_mention': return `${who} mencionou você`;
     case 'message_new': return `${who} enviou uma mensagem`;
-    case 'cycle_started': return payload.game_title ? `Novo ciclo: ${payload.game_title}` : 'Um novo ciclo começou';
-    case 'invite_accepted': return `${who} entrou no clube pelo seu convite`;
-    case 'ranking_leader': return 'A liderança do ranking mudou';
-    case 'vote_threshold': return 'Novos jogos entraram na votação';
+    case 'cycle_started': return 'Novo jogo do ciclo';
+    case 'invite_accepted': return `${who} entrou no clube`;
+    case 'ranking_leader': return 'Novo líder no ranking';
+    case 'vote_threshold': return 'Novos jogos na votação';
     default: return 'Novidade no clube';
   }
+}
+
+export function notificationCard(notification: Pick<UserNotification, 'kind' | 'payload'>): NotificationCard {
+  const { kind, payload } = notification;
+  const card = { title: notificationCardTitle(notification), subject: null, quote: null, startsAt: null, place: null };
+  if (kind === 'meeting_cancelled') return { ...card, subject: text(payload.title), quote: text(payload.reason) };
+  if (kind.startsWith('meeting_'))
+    return {
+      ...card,
+      subject: text(payload.title),
+      startsAt: text(payload.starts_at),
+      place: text(payload.location_name) ?? (payload.mode === 'online' ? 'Online' : null),
+    };
+  if (kind.startsWith('message_')) return { ...card, subject: text(payload.title), quote: text(payload.preview) };
+  return { ...card, subject: text(payload.game_title) };
+}
+
+export function notificationText(notification: Pick<UserNotification, 'kind' | 'payload'>): string {
+  const { title, subject } = notificationCard(notification);
+  if (!subject || notification.kind.startsWith('message_')) return title;
+  return title.endsWith('?') ? `${title} ${subject}` : `${title}: ${subject}`;
 }
 
 export function unreadCount(notifications: ReadonlyArray<Pick<UserNotification, 'read_at'>>): number {

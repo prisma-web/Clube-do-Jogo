@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { withNotificationImages, type NotificationEntry } from '@clube-do-jogo/data';
 import {
   sortFavorites,
   stableError,
@@ -226,14 +227,14 @@ export async function fetchDiaryVisibility(supabase: SupabaseClient, userId: str
   return (data?.diary_visibility as DiaryVisibility | undefined) || 'followers';
 }
 
-export async function fetchNotifications(supabase: SupabaseClient, limit = 60): Promise<UserNotification[]> {
+export async function fetchNotifications(supabase: SupabaseClient, limit = 60): Promise<NotificationEntry[]> {
   const { data, error } = await supabase
     .from('user_notifications')
     .select('id,user_id,club_id,kind,actor_id,payload,href,read_at,created_at')
     .order('created_at', { ascending: false })
     .limit(limit);
   if (error) fail(error);
-  return (data || []) as UserNotification[];
+  return withNotificationImages(supabase, (data || []) as UserNotification[]);
 }
 
 export async function markNotificationsRead(supabase: SupabaseClient, ids?: string[]) {

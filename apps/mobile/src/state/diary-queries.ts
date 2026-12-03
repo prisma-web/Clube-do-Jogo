@@ -6,8 +6,8 @@ import {
   type QueryClient,
 } from '@tanstack/react-query';
 import { randomUUID } from 'expo-crypto';
-import { fetchProfileShowcase, saveFavoriteArrangement, saveProfileShowcase, type ProfileShowcase } from '@clube-do-jogo/data';
-import type { DiaryVisibility, FriendActivityPage, GameStatus, ProfileStats, UserNotification } from '@clube-do-jogo/domain';
+import { fetchProfileShowcase, saveFavoriteArrangement, saveProfileShowcase, type NotificationEntry, type ProfileShowcase } from '@clube-do-jogo/data';
+import type { DiaryVisibility, FriendActivityPage, GameStatus, ProfileStats } from '@clube-do-jogo/domain';
 import { getMobileSupabaseClient } from '@/platform';
 import { useAppInternal } from './app-provider';
 import {
@@ -198,7 +198,7 @@ export function useFriendActivity() {
 
 export function useNotifications() {
   const context = useAppInternal();
-  return useQuery<UserNotification[], Error>({
+  return useQuery<NotificationEntry[], Error>({
     queryKey: ['notifications', context.sessionEpoch, context.userId],
     enabled: live(context),
     queryFn: () => fetchNotifications(account()),
