@@ -1,6 +1,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
+  FAVORITE_SLOTS,
   sortFavorites,
+  type BackdropFraming,
   stableError,
   type DiaryVisibility,
   type FriendActivityPage,
@@ -291,20 +293,44 @@ export async function createList(supabase: SupabaseClient, title: string, visibi
 export interface ProfileShowcase {
   gameIds: string[] | null;
   tone: string | null;
+  framing: Record<string, BackdropFraming> | null;
   intensity: number | null;
 }
 
+export const EMPTY_SHOWCASE: ProfileShowcase = { gameIds: null, tone: null, framing: null, intensity: null };
+
 export async function fetchProfileShowcase(supabase: SupabaseClient, userId: string): Promise<ProfileShowcase> {
   const read = (columns: string) => supabase.from('profiles').select(columns).eq('id', userId).maybeSingle();
-  let { data, error } = await read('backdrop_game_ids,backdrop_tone,backdrop_intensity');
+  let { data, error } = await read('backdrop_game_ids,backdrop_tone,backdrop_framing,backdrop_intensity');
+  if (error) ({ data, error } = await read('backdrop_game_ids,backdrop_tone,backdrop_intensity'));
   if (error) ({ data, error } = await read('backdrop_game_ids,backdrop_tone'));
-  if (error) return { gameIds: null, tone: null, intensity: null };
-  const row = (data || {}) as { backdrop_game_ids?: string[] | null; backdrop_tone?: string | null; backdrop_intensity?: number | null };
+  if (error) return EMPTY_SHOWCASE;
+  const row = (data || {}) as {
+    backdrop_game_ids?: string[] | null;
+    backdrop_tone?: string | null;
+    backdrop_framing?: Record<string, BackdropFraming> | null;
+    backdrop_intensity?: number | null;
+  };
   return {
     gameIds: row.backdrop_game_ids?.length ? row.backdrop_game_ids : null,
     tone: row.backdrop_tone ?? null,
+    framing: row.backdrop_framing && typeof row.backdrop_framing === 'object' ? row.backdrop_framing : null,
     intensity: typeof row.backdrop_intensity === 'number' ? row.backdrop_intensity : null,
   };
+}
+
+export function saveProfileShowcase(supabase: SupabaseClient, userId: string, showcase: ProfileShowcase) {
+  return done(
+    supabase
+      .from('profiles')
+      .update({
+        backdrop_game_ids: showcase.gameIds?.length ? showcase.gameIds.slice(0, FAVORITE_SLOTS) : null,
+        backdrop_tone: showcase.tone,
+        backdrop_framing: showcase.framing,
+        backdrop_intensity: showcase.intensity,
+      })
+      .eq('id', userId),
+  );
 }
 
 export function saveFollow(supabase: SupabaseClient, userId: string, follow: boolean) {
