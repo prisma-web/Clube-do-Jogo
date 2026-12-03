@@ -165,10 +165,10 @@ function VoteEraBar({ stage }: { stage: RetrospectiveStage }) {
             </AnimatedFill>
           </View>
           <View style={styles.legend}>
-            {choices.map(choice => (
+            {choices.filter(choice => stage.voteCounts[choice] > 0).map(choice => (
               <View key={choice} style={styles.legendItem}>
                 <View style={[styles.legendDot, { backgroundColor: choiceColor(choice, colors) }]} />
-                <Text style={styles.legendLabel}>{voteChoiceLabels[choice]} · {stage.voteCounts[choice]}</Text>
+                <Text style={styles.legendLabel}>{voteChoiceLabels[choice]} <Text style={styles.legendCount}>{stage.voteCounts[choice]}</Text></Text>
               </View>
             ))}
           </View>
@@ -428,6 +428,7 @@ const useStyles = themedStyles(colors => ({
   legend: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   legendDot: { width: 8, height: 8, borderRadius: radii.full },
+  legendCount: { fontWeight: '800', color: colors.foreground },
   legendLabel: { ...typography.small, color: colors.zinc400 },
   runnerUp: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   runnerUpLabel: { ...typography.small, color: colors.zinc400, flex: 1 },

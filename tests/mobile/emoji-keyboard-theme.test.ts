@@ -5,17 +5,17 @@ import { themePalettes } from '../../apps/mobile/src/theme/palette';
 
 test('emojiKeyboardTheme maps the dark original palette onto every keyboard slot', () => {
   assert.deepEqual(emojiKeyboardTheme(themePalettes.original), {
-    container: '#101014',
+    container: '#121216',
     header: '#a1a1aa',
-    skinTonesContainer: 'rgba(255,255,255,0.035)',
+    skinTonesContainer: '#232329',
     category: {
       icon: '#8e8e97',
       iconActive: '#0a0a0e',
-      container: 'rgba(255,255,255,0.025)',
+      container: '#1b1b20',
       containerActive: '#10d0f0',
     },
     search: {
-      background: 'rgba(255,255,255,0.025)',
+      background: '#1b1b20',
       text: '#f4f4f5',
       placeholder: '#8e8e97',
       icon: '#a1a1aa',

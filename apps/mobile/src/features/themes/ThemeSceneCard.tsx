@@ -144,7 +144,7 @@ const useStyles = themedStyles(colors => ({
     borderColor: colors.hairline,
     backgroundColor: colors.surfaceSoft,
   },
-  modeButtonActive: { borderColor: colors.violet400, backgroundColor: colors.surface },
+  modeButtonActive: { borderColor: colors.violet400, backgroundColor: colors.selected },
   modeLabel: { ...typography.small, color: colors.zinc400 },
   modeLabelActive: { color: colors.violet300, fontWeight: '800' },
   audioError: {

@@ -34,7 +34,7 @@ export default function ActivityScreen() {
   const notifications = useNotifications();
   const unread = notifications.data?.filter(item => !item.read_at).length ?? 0;
   const options: ReadonlyArray<SwipeTabOption<Tab>> = [
-    { value: 'notificacoes', label: unread ? `Notificações · ${unread}` : 'Notificações' },
+    { value: 'notificacoes', label: 'Notificações', count: unread },
     { value: 'amigos', label: 'Amigos' },
   ];
   return (
@@ -197,8 +197,8 @@ const useStyles = themedStyles((colors, { decor }) => ({
   markAll: { alignSelf: 'flex-end', paddingVertical: spacing.xs },
   markAllLabel: { fontSize: 13, fontWeight: '700', color: colors.violet300 },
   row: { flexDirection: 'row', gap: spacing.md, borderRadius: radii.lg, backgroundColor: colors.card, padding: spacing.md, ...decorSquare(decor) },
-  rowUnread: { backgroundColor: colors.zinc900 },
-  pressed: { backgroundColor: colors.surface },
+  rowUnread: { backgroundColor: colors.surfaceSoft },
+  pressed: { opacity: 0.8 },
   dot: { width: 8, height: 8, borderRadius: 4, marginTop: 6 },
   text: { flex: 1, minWidth: 0, gap: 2 },
   title: { fontSize: 15, color: colors.zinc300 },

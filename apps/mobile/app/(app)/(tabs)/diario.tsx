@@ -160,7 +160,7 @@ function Shelves() {
           >
             <Ionicons name={meta[value].icon} size={14} color={status === value ? colors.violet300 : meta[value].color} />
             <Text style={[styles.chipLabel, status === value && styles.chipLabelOn]}>{meta[value].label}</Text>
-            <Text style={styles.chipCount}>{grouped[value].length}</Text>
+            {grouped[value].length ? <Text style={styles.chipCount}>{grouped[value].length}</Text> : null}
           </Pressable>
         ))}
       </ScrollView>
@@ -213,7 +213,7 @@ function Favorites() {
   const loading = useLoadingHold(favorites.isLoading);
   if (loading.hold) return <LoadingState label="Carregando favoritos…" visible={loading.visible} />;
   if (favorites.isError) return <ErrorState message={favorites.error.message} onRetry={() => void favorites.refetch()} />;
-  if (!favorites.data?.length) return <EmptyState icon="heart-outline" title="Nenhum favorito" description="Toque no ♥ da ficha de um jogo." />;
+  if (!favorites.data?.length) return <EmptyState icon="heart-outline" title="Nenhum favorito" description="Toque no coração da ficha de um jogo." />;
   return (
     <FlatList
       key={columns}
@@ -297,7 +297,7 @@ const useStyles = themedStyles(colors => ({
   chipsBar: { flexGrow: 0 },
   chips: { paddingHorizontal: spacing.lg, gap: spacing.sm, paddingBottom: spacing.md },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 36, paddingHorizontal: spacing.md, borderRadius: radii.full, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.surfaceSofter },
-  chipOn: { borderColor: colors.violet400, backgroundColor: colors.surface },
+  chipOn: { borderColor: colors.violet400, backgroundColor: colors.selected },
   chipLabel: { fontSize: 13, fontWeight: '600', color: colors.zinc400 },
   chipLabelOn: { color: colors.violet300, fontWeight: '800' },
   chipCount: { fontSize: 12, color: colors.zinc500, fontVariant: ['tabular-nums'] },

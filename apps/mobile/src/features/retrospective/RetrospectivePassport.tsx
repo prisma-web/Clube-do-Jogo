@@ -99,7 +99,7 @@ export function RetrospectivePassport({ data, member, scale }: {
           <View style={styles.headerText}>
             <Text style={styles.kicker}>{member ? `Passaporte ${data.year}` : `Clube do Jogo · ${data.year}`}</Text>
             <Text style={styles.title} numberOfLines={1}>{member ? name : 'Retrospectiva do clube'}</Text>
-            <Text style={styles.subtitle}>{data.stages.length} ciclos · {data.members.length} membros</Text>
+            <Text style={styles.subtitle}>{data.stages.length} {data.stages.length === 1 ? 'ciclo' : 'ciclos'}</Text>
           </View>
         </View>
         {games.length ? (

@@ -11,7 +11,7 @@ import {
   type TotpEnrollment,
   type TotpFactorSummary,
 } from '@clube-do-jogo/data';
-import { Button } from '@/components/Button';
+import { Button, ButtonPair } from '@/components/Button';
 import { getMobileSupabaseClient } from '@/platform';
 import { useApp } from '@/state/app-provider';
 import { radii, spacing, themedStyles, typography, useThemeColors } from '@/theme';
@@ -226,13 +226,15 @@ export function TwoFactorSettings() {
             onComplete={value => void confirm(value)}
             editable={!busy}
           />
-          <Button
-            label={waitSeconds > 0 ? `Aguarde ${waitSeconds}s` : 'Confirmar'}
-            onPress={() => void confirm(code)}
-            loading={busy}
-            disabled={busy || waitSeconds > 0 || code.length !== 6}
+          <ButtonPair
+            negative={{ label: 'Cancelar', onPress: cancel, disabled: busy }}
+            positive={{
+              label: waitSeconds > 0 ? `Aguarde ${waitSeconds}s` : 'Confirmar',
+              onPress: () => void confirm(code),
+              loading: busy,
+              disabled: busy || waitSeconds > 0 || code.length !== 6,
+            }}
           />
-          <Button label="Cancelar" variant="ghost" onPress={cancel} disabled={busy} />
         </View>
       ) : (
         <Button

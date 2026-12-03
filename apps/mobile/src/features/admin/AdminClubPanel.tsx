@@ -137,6 +137,7 @@ function DecisionBanner({ decision, undoPending, undoError, redoError, redoPendi
         </Text>
         {undoError ? <Text style={styles.bannerError} accessibilityRole="alert">{undoError}</Text> : null}
         <View style={styles.bannerActions}>
+          <Button label="Fechar" variant="ghost" disabled={dismissDisabled} onPress={onDismiss} />
           {canUndo ? (
             <Button
               label="Desfazer"
@@ -146,7 +147,6 @@ function DecisionBanner({ decision, undoPending, undoError, redoError, redoPendi
               onPress={() => onUndo(result.undoEventId as string)}
             />
           ) : null}
-          <Button label="Fechar" variant="ghost" disabled={dismissDisabled} onPress={onDismiss} />
         </View>
       </View>
     );
@@ -169,15 +169,7 @@ function DecisionBanner({ decision, undoPending, undoError, redoError, redoPendi
       {undoError ? <Text style={styles.bannerError} accessibilityRole="alert">{undoError}</Text> : null}
       {redoError ? <Text style={styles.bannerError} accessibilityRole="alert">{redoError}</Text> : null}
       <View style={styles.bannerActions}>
-        {canRedo ? (
-          <Button
-            label="Refazer"
-            variant="ghost"
-            loading={redoPending}
-            accessibilityLabel="Refazer decisão de ciclo"
-            onPress={() => onRedo(result.redoEventId as string)}
-          />
-        ) : null}
+        <Button label="Fechar" variant="ghost" disabled={dismissDisabled} onPress={onDismiss} />
         {canContinueUndo ? (
           <Button
             label="Continuar voltando"
@@ -187,7 +179,15 @@ function DecisionBanner({ decision, undoPending, undoError, redoError, redoPendi
             onPress={() => onUndo(result.previousUndoEventId as string)}
           />
         ) : null}
-        <Button label="Fechar" variant="ghost" disabled={dismissDisabled} onPress={onDismiss} />
+        {canRedo ? (
+          <Button
+            label="Refazer"
+            variant="ghost"
+            loading={redoPending}
+            accessibilityLabel="Refazer decisão de ciclo"
+            onPress={() => onRedo(result.redoEventId as string)}
+          />
+        ) : null}
       </View>
     </View>
   );

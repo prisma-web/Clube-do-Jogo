@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import type { Profile } from '@clube-do-jogo/domain';
+import type { AvatarCrop, Profile } from '@clube-do-jogo/domain';
 import { PROFILE_BIO_MAX_LENGTH, PROFILE_NAME_MAX_LENGTH, PROFILE_URL_MAX_LENGTH, isStoredImageUrl } from '@clube-do-jogo/data';
 import { Sheet, SheetScrollView } from '@/components/Sheet';
 import { Button } from '@/components/Button';
 import { Avatar } from '@/components/Avatar';
+import { AvatarCropEditor, DEFAULT_AVATAR_SELECTION_CROP } from './AvatarCropEditor';
 import { themedStyles, useThemeColors, radii, spacing, typography } from '@/theme';
 
 export function parseAvatarUrlInput(raw: string): { value: string | null; error: string | null } {
@@ -25,7 +26,7 @@ export function ProfileEditSheet({ visible, profile, saving, error, onClose, onS
   saving: boolean;
   error?: string | null;
   onClose: () => void;
-  onSave: (input: { name: string; bio: string; avatarUrl: string | null }) => void;
+  onSave: (input: { name: string; bio: string; avatarUrl: string | null; avatarCrop: AvatarCrop | null }) => void;
 }) {
   const colors = useThemeColors();
   const styles = useStyles();
@@ -33,24 +34,39 @@ export function ProfileEditSheet({ visible, profile, saving, error, onClose, onS
   const [bio, setBio] = useState(profile.bio || '');
   const [avatarUrl, setAvatarUrl] = useState(profile.avatar_url || '');
   const [avatarError, setAvatarError] = useState<string | null>(null);
-  const dirty = name !== (profile.name || '') || bio !== (profile.bio || '') || avatarUrl !== (profile.avatar_url || '');
+  const savedCrop = avatarUrl.trim() === (profile.avatar_url || '') ? profile.avatar_crop ?? null : null;
+  const [framed, setFramed] = useState<{ url: string; crop: AvatarCrop } | null>(null);
+  const [framing, setFraming] = useState<{ url: string; thenSave: boolean } | null>(null);
+  const avatarCrop = framed?.url === avatarUrl.trim() ? framed.crop : savedCrop;
+  const dirty = name !== (profile.name || '') || bio !== (profile.bio || '') || avatarUrl !== (profile.avatar_url || '') || avatarCrop !== savedCrop;
 
-  function handleSave() {
+  function handleAvatar(thenSave: boolean) {
     const parsed = parseAvatarUrlInput(avatarUrl);
     if (parsed.error) {
       setAvatarError(parsed.error);
       return;
     }
     setAvatarError(null);
-    onSave({ name, bio, avatarUrl: parsed.value });
+    if (parsed.value && (!thenSave || (parsed.value !== profile.avatar_url && framed?.url !== parsed.value))) {
+      setFraming({ url: parsed.value, thenSave });
+      return;
+    }
+    onSave({ name, bio, avatarUrl: parsed.value, avatarCrop: parsed.value ? avatarCrop : null });
   }
 
   return (
     <Sheet visible={visible} title="Editar perfil" onClose={onClose} dirty={dirty && !saving}>
       <SheetScrollView contentContainerStyle={styles.content}>
         <View style={styles.avatarRow}>
-          <Avatar uri={avatarUrl || null} crop={avatarUrl.trim() === (profile.avatar_url || '') ? profile.avatar_crop : null} name={name || profile.name} size={56} />
-          <Text style={styles.avatarHint}>Escolha um avatar pela galeria, por um personagem de um jogo ou por uma URL de imagem.</Text>
+          <Avatar uri={avatarUrl || null} crop={avatarCrop} name={name || profile.name} size={72} />
+          <View style={styles.avatarText}>
+            <Text style={styles.avatarHint}>Use a imagem de um jogo, um personagem ou o endereço de uma imagem.</Text>
+            {avatarUrl.trim() ? (
+              <Pressable onPress={() => handleAvatar(false)} accessibilityRole="button" hitSlop={10} testID="profile-avatar-frame">
+                <Text style={styles.avatarFrame}>Enquadrar imagem</Text>
+              </Pressable>
+            ) : null}
+          </View>
         </View>
 
         <View style={styles.field}>
@@ -121,9 +137,25 @@ export function ProfileEditSheet({ visible, profile, saving, error, onClose, onS
         <Button
           label={saving ? 'Salvando…' : 'Salvar alterações'}
           loading={saving}
-          onPress={handleSave}
+          onPress={() => handleAvatar(true)}
         />
       </SheetScrollView>
+      {framing ? (
+        <AvatarCropEditor
+          key={framing.url}
+          visible
+          imageUrl={framing.url}
+          name={name || profile.name || 'Avatar'}
+          crop={avatarCrop ?? DEFAULT_AVATAR_SELECTION_CROP}
+          saving={false}
+          onClose={() => setFraming(null)}
+          onSave={crop => {
+            setFramed({ url: framing.url, crop });
+            setFraming(null);
+            if (framing.thenSave) onSave({ name, bio, avatarUrl: framing.url, avatarCrop: crop });
+          }}
+        />
+      ) : null}
     </Sheet>
   );
 }
@@ -131,7 +163,9 @@ export function ProfileEditSheet({ visible, profile, saving, error, onClose, onS
 const useStyles = themedStyles(colors => ({
   content: { padding: spacing.lg, gap: spacing.lg },
   avatarRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  avatarHint: { flex: 1, ...typography.small, color: colors.zinc500 },
+  avatarText: { flex: 1, gap: spacing.sm },
+  avatarHint: { ...typography.small, color: colors.zinc500 },
+  avatarFrame: { ...typography.body, fontWeight: '700', color: colors.violet300 },
   field: { gap: spacing.xs },
   label: { ...typography.tiny, color: colors.zinc500 },
   input: {
