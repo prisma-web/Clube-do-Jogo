@@ -1,19 +1,39 @@
 :root[data-theme='cosmic-campfire'] {
   --bg: #010205;
-  --bg-2: #16202a;
-  --bg-3: #202c38;
-  --bg-raised: #1b2631;
+  --bg-2: #14151a;
+  --bg-3: #1f2023;
+  --bg-raised: #191a1d;
   --label: #f3ead9;
   --accent: #efa15a;
   --accent-fg: #1c1007;
   --accent-text: #f5c48d;
-  --separator: rgb(224 187 138 / 16%);
-  --card-shadow: 0 0 0 1px rgb(224 187 138 / 13%), 0 8px 20px rgb(0 4 10 / 45%);
+  --separator: rgb(224 187 138 / 13%);
+  --card-shadow: inset 0 -1px rgb(255 168 92 / 34%), 0 0 0 1px rgb(224 187 138 / 9%), 0 8px 20px rgb(0 2 6 / 40%);
   --theme-font-display: var(--font-nunito), var(--font-geist-sans), sans-serif;
   --display-tracking: -0.01em;
   --r-control: 10px;
   --r-card: 16px;
   --r-sheet: 24px;
+
+  --surface-card:
+    radial-gradient(ellipse 85% 150px at 50% 100%, rgb(255 138 54 / 17%), rgb(226 104 34 / 6%) 55%, transparent),
+    linear-gradient(180deg, rgb(20 23 29 / 80%), rgb(22 18 17 / 88%));
+  --button-fill: linear-gradient(180deg, #f9bd7c, #eb9650 48%, #d4732f);
+  --button-ink: #231105;
+  --button-shadow: inset 0 1px rgb(255 238 210 / 60%), inset 0 -8px 12px -8px rgb(255 214 120 / 55%), 0 4px 18px rgb(226 112 38 / 30%);
+  --choice-shadow: inset 0 0 0 1px rgb(228 188 136 / 12%);
+  --choice-on-edge: 1px;
+  --medal-1: radial-gradient(circle at 27% 20%, #ffd79a, #d9762f 20%, #a04620 42%, #5e2116 72%, #1d0a0a);
+  --medal-1-ink: #fff8e8;
+  --medal-2: radial-gradient(circle at 27% 20%, #c4f5e2, #2f9d9d 22%, #14677a 46%, #0b3a52 74%, #061a2b);
+  --medal-2-ink: #f4fffb;
+  --medal-3: radial-gradient(circle at 27% 20%, #d5e8a0, #62975b 22%, #3b6b48 44%, #22484a 72%, #0d2230);
+  --medal-3-ink: #fbfff0;
+  --medal-rest: rgb(34 33 34 / 86%);
+  --medal-rest-ink: #f5c48d;
+  --medal-radius: 999px;
+  --medal-shadow: inset -5px -6px 10px rgb(0 0 0 / 42%), 0 4px 16px rgb(0 0 0 / 50%);
+  --medal-ring: 1px solid rgb(190 220 222 / 26%);
 }
 
 :root[data-theme='cosmic-campfire'] {
@@ -44,7 +64,7 @@
 :root[data-theme='cosmic-campfire'] :where(.uppercase, [class*='tracking-']) { font-family: var(--font-geist-mono), monospace; }
 :root[data-theme='cosmic-campfire'] main :where(article, section[class*='border']) {
   border-color: rgb(228 188 136 / 17%) !important;
-  background-color: var(--bg-2) !important;
+  background: var(--surface-card) !important;
   box-shadow: var(--theme-shadow) !important;
 }
 .cosmic-volume-slider {

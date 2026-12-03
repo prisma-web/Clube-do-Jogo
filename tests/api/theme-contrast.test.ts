@@ -30,7 +30,29 @@ function tokensOf(id: string, scheme: 'light' | 'dark') {
   };
 }
 
+function gradientStops(id: string, name: string): string[] {
+  const values: Record<string, string> = { ...declarations('tokens.css'), ...declarations(`themes/${id}.css`) };
+  return values[name].match(/#[0-9a-f]{6}/gi) ?? [];
+}
+
 for (const theme of themes) {
+  test(`${theme.name}: main buttons and placement medals keep their text readable`, () => {
+    const color = tokensOf(theme.id, theme.scheme);
+    const failures: string[] = [];
+    const check = (ink: string, stop: string) => {
+      const ratio = contrastRatio(color(ink), stop);
+      if (ratio < CONTRAST_BODY_TEXT) failures.push(`${ink} on ${stop}: ${ratio.toFixed(2)}`);
+    };
+    const fill = gradientStops(theme.id, '--button-fill');
+    assert.ok(fill.length > 0);
+    for (const stop of fill) check('--button-ink', stop);
+    for (const place of [1, 2, 3]) {
+      const stops = gradientStops(theme.id, `--medal-${place}`);
+      check(`--medal-${place}-ink`, stops[Math.floor(stops.length / 2)]);
+    }
+    assert.deepEqual(failures, []);
+  });
+
   test(`${theme.name}: text, icons and cards keep their contrast on every surface`, () => {
     const color = tokensOf(theme.id, theme.scheme);
     const failures: string[] = [];
