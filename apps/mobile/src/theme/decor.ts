@@ -11,11 +11,6 @@ export function decorPanel(decor: ThemeDecor | null, shadow: keyof ThemeDecorSha
   return { ...decorSquare(decor), ...edge, backgroundColor: decor.panel, boxShadow: decor.shadows[shadow] };
 }
 
-export function decorAccentPanel(decor: ThemeDecor | null, shadow: keyof ThemeDecorShadows = 'card'): ViewStyle {
-  if (!decor) return {};
-  return { ...decorPanel(decor, shadow), borderLeftWidth: decor.accentWidth, borderLeftColor: decor.ink };
-}
-
 export function decorInk(decor: ThemeDecor | null, shadow?: keyof ThemeDecorShadows): ViewStyle {
   if (!decor) return {};
   return {

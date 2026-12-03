@@ -25,7 +25,7 @@ function getSnapshot() {
   return window.location.href;
 }
 
-function emitUrlChange() {
+export function emitUrlChange() {
   window.dispatchEvent(new Event(URL_CHANGE_EVENT));
 }
 

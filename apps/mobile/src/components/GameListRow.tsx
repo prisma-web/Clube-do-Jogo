@@ -3,7 +3,7 @@ import { Pressable, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { RatingValue } from '@/components/RatingValue';
-import { decorAccentPanel, radii, spacing, themedStyles, typography, useThemeColors } from '@/theme';
+import { decorPanel, radii, spacing, themedStyles, typography, useThemeColors } from '@/theme';
 import { type Game } from '@clube-do-jogo/domain';
 import { imageArrival } from '@/lib/image-arrival';
 import { gameCoverUrl } from '@/lib/media';
@@ -80,7 +80,7 @@ const useStyles = themedStyles((colors, { decor }) => ({
     borderColor: colors.hairlineSoft,
     backgroundColor: colors.surfaceSofter,
     padding: spacing.md,
-    ...decorAccentPanel(decor),
+    ...decorPanel(decor),
   },
   pressed: { opacity: 0.85 },
   row: { flexDirection: 'row', gap: spacing.md, alignItems: 'center' },

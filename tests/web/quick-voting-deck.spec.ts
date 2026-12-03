@@ -14,7 +14,7 @@ async function currentTitle(page: Page) {
 }
 
 test('a neutral answer stays answered when the tab regains focus', async ({ page }) => {
-  await page.goto('/c/clube-do-jogo/ranking');
+  await page.goto('/c/clube-do-jogo?aba=votacao');
   const neutral = await currentTitle(page);
   await deck(page).getByRole('button', { name: 'Neutro' }).click();
   await expect(cardTitle(page)).not.toHaveText(neutral);

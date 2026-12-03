@@ -12,7 +12,6 @@ import {
   Gamepad2,
   Plus,
   Telescope,
-  Trophy,
   UserRound,
   UsersRound,
 } from "lucide-react";
@@ -32,9 +31,10 @@ import { CosmicAmbienceController } from "./cosmic-ambience-controller";
 import { CosmicBackdrop } from "./cosmic-backdrop";
 import { CosmicInteractionSounds } from "./cosmic-interaction-sounds";
 import { useClub, type Club } from "./club-provider";
+import { ClubSettingsLink } from "./club/club-settings-link";
 import { ClubMark, ClubSwitcherSheet } from "./club-switcher";
 import { QuickVotingDeck } from "./quick-voting-deck";
-import { clubHomeHref, sectionOf } from "@/lib/sections";
+import { clubHomeHref, isClubHome, sectionOf } from "@/lib/sections";
 import { SlidingIndicator } from "./ui/indicator";
 import { Badge } from "./ui/badge";
 import { TitleMenu } from "./ui/title-menu";
@@ -221,10 +221,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     let cancelled = false;
     const warmApp = () => {
       if (cancelled) return;
-      [
-        ...sectionLinks(club).map((item) => item.href),
-        ...(club ? [`/c/${club.slug}/ranking`] : []),
-      ].forEach((route) => router.prefetch(route));
+      sectionLinks(club).forEach((item) => router.prefetch(item.href));
       if (!hasCycles) return;
       const supabase = createClient(clubId);
       void prefetchStaleQuery(
@@ -308,8 +305,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     );
   }
 
-  const clubSub = pathname.match(/^\/c\/[^/]+\/([^/]+)/)?.[1];
-
   return (
     <div className="theme-shell relative isolate min-h-svh text-label">
       <CosmicBackdrop />
@@ -378,40 +373,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               clubs.map((item) => {
                 const current = item.id === club?.id && section === "clube";
                 return (
-                  <div key={item.id}>
-                    <NextLink
-                      href={clubHomeHref(item.slug)}
-                      scroll={false}
-                      onClick={(event) => retap(event, clubHomeHref(item.slug), current)}
-                      aria-current={current && !clubSub ? "page" : undefined}
-                      data-nav-active={current && !clubSub}
-                      className={cn(
-                        "relative flex h-11 items-center gap-3 rounded-control px-2 text-subhead transition-colors hover:bg-fill-4",
-                        current ? "font-semibold text-label" : "text-label-2",
-                      )}
-                    >
-                      <ClubMark club={item} className="size-7 text-caption2" />
-                      <span className="min-w-0 flex-1 truncate">{item.name}</span>
-                      <Badge count={badges.byClub[item.id]} label={`${badges.byClub[item.id] || 0} não lidas`} />
-                    </NextLink>
-                    {current && (
-                      <div className="mb-1 ml-[1.375rem] border-l border-separator pl-3">
-                        <NextLink
-                          href={`/c/${item.slug}/ranking`}
-                          scroll={false}
-                          onClick={(event) => retap(event, `/c/${item.slug}/ranking`, false)}
-                          aria-current={clubSub === "ranking" ? "page" : undefined}
-                          data-nav-active={clubSub === "ranking"}
-                          className={cn(
-                            "relative flex h-10 items-center gap-2.5 rounded-control px-2 text-subhead transition-colors hover:bg-fill-4",
-                            clubSub === "ranking" ? "font-semibold text-label" : "text-label-2",
-                          )}
-                        >
-                          <Trophy className="size-4" /> Votação
-                        </NextLink>
-                      </div>
+                  <NextLink
+                    key={item.id}
+                    href={clubHomeHref(item.slug)}
+                    scroll={false}
+                    onClick={(event) => retap(event, clubHomeHref(item.slug), current)}
+                    aria-current={current ? "page" : undefined}
+                    data-nav-active={current}
+                    className={cn(
+                      "relative flex h-11 items-center gap-3 rounded-control px-2 text-subhead transition-colors hover:bg-fill-4",
+                      current ? "font-semibold text-label" : "text-label-2",
                     )}
-                  </div>
+                  >
+                    <ClubMark club={item} className="size-7 text-caption2" />
+                    <span className="min-w-0 flex-1 truncate">{item.name}</span>
+                    <Badge count={badges.byClub[item.id]} label={`${badges.byClub[item.id] || 0} não lidas`} />
+                  </NextLink>
                 );
               })
             )}
@@ -476,6 +453,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </span>
             )}
           </div>
+          {club && isClubHome(pathname) && <ClubSettingsLink slug={club.slug} />}
           <UserMenu />
         </div>
       </header>

@@ -41,9 +41,9 @@ test("logging the cycle game from its page (status and stars) updates the club p
     page.getByRole("button", { name: "Status: Jogando. Alterar" }),
   ).toBeVisible();
 
-  await page.goto(`/c/${club.slug}`);
+  await page.goto(`/c/${club.slug}?aba=membros`);
   await settle(page);
-  const progress = page.getByRole("region", { name: "Progresso do clube" });
+  const progress = page.getByRole("tabpanel", { name: "Membros" });
   await expect(progress.getByText("Jogando", { exact: true })).toBeVisible();
 
   await openGame(page, portal);
@@ -77,15 +77,16 @@ test("logging the cycle game from its page (status and stars) updates the club p
     .single();
   expect(row?.status).toBe("finished");
   expect(Number(row?.rating)).toBe(8);
-  await page.goto(`/c/${club.slug}`);
+  await page.goto(`/c/${club.slug}?aba=membros`);
   await settle(page);
   await expect(progress.getByText("Finalizou", { exact: true })).toBeVisible();
   await expect(
     progress.getByRole("img", { name: "4 de 5 estrelas" }),
   ).toBeVisible();
   await expect(progress.getByText("Jogando", { exact: true })).toHaveCount(0);
+  await page.getByRole("tab", { name: "Agora" }).click();
   await expect(
-    page.getByRole("link", {
+    page.getByRole("button", {
       name: `Progresso do clube: ${player.name}, finalizou`,
     }),
   ).toBeVisible();

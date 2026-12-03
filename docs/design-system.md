@@ -71,20 +71,15 @@ que se move (o desfoque é refeito a cada quadro). Ajuste de cor de uma imagem f
 num `filter`. Sobre cena animada, navegação e cartões são quase opacos, sem desfoque de fundo (Fogueira
 Cósmica, Bosque Luminoso). A cena da Fogueira só é montada nesse tema; Reduzir movimento para tudo.
 
-**Herói do ciclo:** a capa não se mexe no hover (no toque o hover gruda); com ponteiro fino só acende um anel.
-O fundo é a capa tratada como impressão, não como desfoque: ampliada (1,6×), em escala de cinza, com contraste
-de cinema e só 5 px de desfoque, multiplicada por um monotom no tom do tema (`--hero-tone`, o acento misturado
-ao `--bg-2`: ciano no Neon, ouro no Deluxe, brasa na Fogueira). A leitura vem do véu: vinheta nas bordas e o
-`--bg-2` quase sólido onde fica o texto (embaixo no celular, à direita no desktop). Temas claros (Retro Tech,
-Ilha Pacífica) não usam o monotom: a capa clara e pouco desfocada fica sob o véu de papel. O destaque vem da
-arte, do selo com coroa e do título grande: sem halo colorido em volta do cartão nem brilho na capa, em nenhum
-tema. A turma aparece em grupos por situação (finalizou · jogando · não começou): uma pilha de até 4 avatares
-sobre um ponto na cor da situação (verde, azul, cinza) e a contagem; o toque leva ao Progresso do clube.
+**Herói do ciclo:** um `.card` comum. A arte é a de verdade, nítida: a primeira imagem do jogo
+(`screenshot_urls`) encostada no topo no celular (a capa sobe sobre a borda de baixo dela) e à direita no
+desktop; sem imagem, ou se ela falhar, ficam só a capa e o texto. "Jogo de novembro" e o prazo são texto, não
+pílulas. Sem capa desfocada no fundo, halo ou sombra de texto, em nenhum tema. Os membros aparecem em grupos por
+situação (finalizou · jogando · não começou): uma pilha de até 4 avatares sobre um ponto na cor da situação
+(verde, azul, cinza) e a contagem; o toque abre a aba Membros.
 
-**Evento do clube (GOTY):** uma cerimônia dentro do clube, com o material do herói do ciclo (`.cycle-hero*`,
-com o acabamento de cada tema): a capa do palpite de Jogo do Ano (ou do vencedor) impressa no fundo, o selo com
-coroa ("The Game Awards"), o título grande, a cerimônia e o prazo na pílula de tempo ("Palpites fecham em 16
-dias"). Embaixo, os seis indicados a Jogo do Ano como uma fila de capas reais do catálogo (✓ no palpite, coroa no
+**Evento do clube (GOTY):** uma cerimônia dentro do clube, num `.card` comum: o título grande, a cerimônia e o
+prazo em texto. Embaixo, os seis indicados a Jogo do Ano como uma fila de capas reais do catálogo (✓ no palpite, coroa no
 vencedor, os outros apagados depois do resultado) e os rostos de quem palpitou. Palpitar é **uma categoria por
 vez** numa sheet (`?modal=palpite&item=<slug>`; andar entre categorias substitui a entrada, o Voltar fecha):
 indicados em três colunas de capas, para caber inteira num 360×740; responder pela primeira vez passa sozinho à
@@ -207,7 +202,7 @@ capa nítida é o botão "Ampliar capa" (abre só ela); a Galeria mostra só cap
 | `components/meetings` | encontros: `useMeetings`, folhas de criar/editar e as peças (`DateTile`, `RsvpButtons`, pílulas de estado). |
 | `components/conversation` | conversa do clube, do ciclo e do encontro: `Conversation`, `MessageBubble`, `Composer`, `useThread`. |
 | `components/notifications` | central de notificações da aba Atividade. |
-| `components/goty` | GOTY de um clube (docs/goty.md): `GotyScreen` (herói, Bolão e Seu GOTY), `GotyHero`, `GotyGuessSheet` (uma categoria por vez), `GotyClubCard` (cartão da página do clube), `GotyPickerSheet` e `NomineeArt` (capa do indicado ou, sem capa, ícone do tipo e nome sobre o fill; `compact` só o ícone). Sem dourado próprio: o selo é o do herói do ciclo, e o resto usa os tokens do tema. |
+| `components/goty` | GOTY de um clube (docs/goty.md): `GotyScreen` (herói, Bolão e Seu GOTY), `GotyHero`, `GotyGuessSheet` (uma categoria por vez), `GotyClubCard` (cartão da página do clube), `GotyPickerSheet` e `NomineeArt` (capa do indicado ou, sem capa, ícone do tipo e nome sobre o fill; `compact` só o ícone). Só tokens do tema, sem dourado próprio. |
 
 ### Imagem do clube
 
@@ -261,19 +256,25 @@ capa nítida é o botão "Ampliar capa" (abre só ela); a Galeria mostra só cap
 
 - **Celular (< 900 px):** barra superior com material do fundo; tab bar flutuante de vidro com Clube,
   Explorar, Diário, Atividade (badge) e Perfil. Na aba Clube o título é um `TitleMenu` que abre a sheet de
-  clubes (clubes com monograma, papel e badge; "Criar clube" e "Entrar com código" abrem folhas). O clube é uma
-  página só (`/c/[slug]`): sem segmented de seções nem seletor de mês no topo.
+  clubes (clubes com monograma, papel e badge; "Criar clube" e "Entrar com código" abrem folhas). Na
+  página do clube a barra tem também a engrenagem "Ajustes do clube".
+- **Página do clube (`/c/[slug]`):** quatro abas (`TabBar`, `?aba=`, nomes em `clubTabLabels`). **Agora**: jogo do
+  ciclo, GOTY, próximo encontro e conversa. **Votação**: a votação inteira. **Membros**: quem é do clube, como
+  está no jogo do ciclo, convidar e administrar. **Estante**: meses fechados e selos. Só a aba aberta busca
+  dados. Trocar de clube mantém a aba. Encontros, conversa, convites, ajustes, GOTY e um ciclo passado são
+  páginas próprias.
 - **Desktop (≥ 900 px):** sidebar flutuante de vidro: "Clubes" (badges e "+"), o clube atual (abre a página do
-  clube) com um único subitem "Votação" (`/c/[slug]/ranking`), depois Explorar, Diário, Atividade, Perfil; menu
+  clube), depois Explorar, Diário, Atividade, Perfil; menu
   da conta no rodapé.
-- **Rotas:** Clube → `/c/[slug]` (`clubHomeHref`), ciclos passados em `/c/[slug]/ciclos` e
+- **Rotas:** Clube → `/c/[slug]` (`clubHomeHref`), abas com `clubTabHref`, ciclo passado em
   `/c/[slug]/ciclos/<AAAA-MM>` · Explorar → `/jogos` · Diário → `/diario` · Atividade → `/atividade` ·
   Perfil → `/perfil`. Seções em `lib/sections.ts` (`/listas/*` conta como Diário, `/conta/*` como Perfil).
   `/ranking`, `/jogo-do-mes` e `/admin` redirecionam no cliente para o último clube.
+  `/c/[slug]/ranking`, `/membros`, `/estante` e `/ciclos` redirecionam para a aba (`next.config.ts`).
 - **O clube selecionado só vale na aba Clube.** Ele vem da URL (`/c/[slug]`); Explorar, ficha do jogo, Diário e
-  Perfil não o leem, links para `/jogos/<id>` nunca ganham o prefixo do clube (`AppLink`) e o tema do clube
-  ("Usar o tema do clube") só se aplica em rotas `/c/*`: fora delas volta o tema da pessoa.
-- A votação rápida (baralho) só abre na página de votação do clube, nunca por cima da página do clube.
+  Perfil não o leem, links para `/jogos/<id>` nunca ganham o prefixo do clube (`AppLink`).
+- **O tema é sempre o da pessoa.** Clube não tem tema: entrar, sair ou trocar de clube não muda cor nenhuma.
+- A votação rápida (baralho) só abre na aba Votação, nunca por cima das outras.
 - **Votar é responder:** "Não · Neutro · Jogaria" (`components/vote-choice-options.ts`). Neutro vale zero e não tem cor própria: fala a mesma língua das outras respostas no cinza do sistema (`tone-neutral`; marcado, `tone-soft tone-text`; no baralho, o mesmo botão tingido). Ele também é guardado, então o jogo sai do baralho rápido em qualquer aparelho. Só "Não" pede motivo.
 - **Voltar é exato** (`lib/scroll-restoration.ts`, montado no layout raiz): cada entrada do histórico guarda a
   rolagem da janela (id em `history.state`, posições em sessionStorage); voltar/avançar reaplica a posição
@@ -308,8 +309,7 @@ capa nítida é o botão "Ampliar capa" (abre só ela); a Galeria mostra só cap
     (pelo ângulo a partir do centro, não pela direção do primeiro movimento), então toda opção é alcançável.
     Nada acende antes de o dedo deslizar; voltar ao centro não escolhe nada. Teclas: ← → (↑ ↓ na roda inteira).
   - **Abas (lista; `components/tab-menus.tsx`):** segurar a aba no celular, ou botão direito / tecla de menu no
-    item da sidebar. Clube → os clubes da pessoa (com um clube só, as páginas dele: Clube, Votação, Encontros,
-    Conversa, Ciclos; na sidebar os clubes já estão listados, então lá não há menu); Explorar → Populares,
+    item da sidebar. Clube → os clubes da pessoa (com um clube só, as abas e páginas dele; na sidebar os clubes já estão listados, então lá não há menu); Explorar → Populares,
     Melhores notas, Lançamentos, Anos futuros, Buscar e Filtros (`/jogos?ordem=`, `?buscar=1`, `?filtros=1`,
     aplicados uma vez e tirados da URL); Diário → Registrar e as quatro seções (`?aba=`); Atividade →
     Notificações (com as novas) e Amigos (`?aba=`); Perfil → Seu perfil, Editar perfil, Suas listas, Seus

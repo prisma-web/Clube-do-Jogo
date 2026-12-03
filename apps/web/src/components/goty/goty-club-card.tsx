@@ -1,6 +1,5 @@
 "use client";
 
-import { Clock, Crown } from "lucide-react";
 import { GOTY_2026_OFFICIAL_CATEGORIES, type GotyNominee } from "@clube-do-jogo/domain";
 import Link from "@/components/app-link";
 import { useApp } from "@/components/app-provider";
@@ -54,18 +53,12 @@ export function GotyClubCard({ base }: { base: string }) {
   return (
     <section
       aria-label={event.title}
-      className={cn(
-        "card flex min-w-0 flex-col overflow-hidden min-[900px]:order-none",
-        phase === "open" ? "order-first" : "order-3",
-      )}
+      className={cn("card flex min-w-0 flex-col overflow-hidden", phase !== "open" && "order-last")}
     >
       <Link href={href} className="block px-4 pb-3 pt-4 transition-colors hover:bg-fill-4">
         <span className="flex items-center justify-between gap-3">
-          <span className="inline-flex items-center gap-1.5 text-footnote font-medium uppercase tracking-wide text-label-2">
-            <Crown aria-hidden className="rating-star size-4" strokeWidth={1.8} />
-            {event.title}
-          </span>
-          <span className="text-footnote text-label-3">The Game Awards</span>
+          <span className="text-headline text-label">{event.title}</span>
+          <span className="text-footnote text-label-2">The Game Awards</span>
         </span>
         <span aria-hidden className="mt-3 grid grid-cols-6 gap-1.5">
           {lineup.length
@@ -78,13 +71,10 @@ export function GotyClubCard({ base }: { base: string }) {
       </Link>
       <div className="flex items-center gap-4 px-4 pb-4">
         <div className="min-w-0 flex-1">
-          <p className="tabular text-headline text-label">
+          <p className="tabular text-body font-medium text-label">
             {answered === undefined ? "Bolão e Seu GOTY" : `${answered} de ${total} palpites`}
           </p>
-          <p className="mt-0.5 flex items-center gap-1 text-subhead text-label-2">
-            <Clock aria-hidden className="size-3.5 shrink-0" />
-            <span className="truncate">{gotyTiming(event)}</span>
-          </p>
+          <p className="mt-0.5 truncate text-subhead text-label-2">{gotyTiming(event)}</p>
         </div>
         {phase === "open" && answered !== undefined && answered < total ? (
           <ButtonLink href={href} size="sm" className="shrink-0 px-5">

@@ -9,7 +9,7 @@ import {
   CalendarDays,
   Flame,
   Heart,
-  History,
+  LibraryBig,
   ListOrdered,
   MessageCircle,
   NotebookPen,
@@ -32,7 +32,7 @@ import type { Club } from "./club-provider";
 import { openGameSheet } from "./game/game-wheel";
 import type { QuickItem, QuickMenu } from "./ui/hold-press";
 import { useQuickMenu } from "./ui/quick-menu";
-import { clubHomeHref, type Section } from "@/lib/sections";
+import { clubHomeHref, clubTabHref, type Section } from "@/lib/sections";
 import { prefersReducedMotion } from "@/lib/motion";
 import { clientLocalDevelopment } from "@/lib/local-preview";
 
@@ -67,13 +67,15 @@ export function useTabMenuSpecs({
     clube: () => {
       if (!clubs.length) return null;
       if (clubs.length === 1) {
-        const base = clubHomeHref(clubs[0].slug);
+        const { slug } = clubs[0];
+        const base = clubHomeHref(slug);
         const pages: QuickItem[] = [
           { key: base, label: clubs[0].name, short: "Clube", icon: <ClubMark club={clubs[0]} className="size-6 text-[0.5625rem]" /> },
-          { key: `${base}/ranking`, label: "Votação", icon: icon(Trophy) },
+          { key: clubTabHref(slug, "votacao"), label: "Votação", icon: icon(Trophy) },
+          { key: clubTabHref(slug, "membros"), label: "Membros", icon: icon(UsersRound) },
+          { key: clubTabHref(slug, "estante"), label: "Estante", icon: icon(LibraryBig) },
           { key: `${base}/encontros`, label: "Encontros", icon: icon(CalendarDays) },
           { key: `${base}/conversa`, label: "Conversa", icon: icon(MessageCircle) },
-          { key: `${base}/ciclos`, label: "Ciclos", icon: icon(History) },
         ];
         return { title: clubs[0].name, items: pages, onPick: go };
       }

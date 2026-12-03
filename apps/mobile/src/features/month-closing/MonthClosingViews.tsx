@@ -37,17 +37,12 @@ export function MonthClosingPost({ month }: { month: string }) {
   if (!closing) return null;
   return (
     <View accessibilityLabel={`Fechamento de ${closing.label}`} testID="month-closing-post">
-      <View style={styles.divider}>
-        <View style={styles.dividerLine} />
-        <Text style={styles.dividerText}>{closing.monthName} fechou</Text>
-        <View style={styles.dividerLine} />
-      </View>
       <View style={styles.post}>
         <View style={styles.postHeader}>
           <Image source={{ uri: gameCoverUrl(closing.game.image_url) }} style={styles.postCover} contentFit="cover" />
           <View style={styles.flex}>
-            <Text style={styles.postAuthor}>{monthClosingLabels.author}</Text>
-            <Text style={styles.muted}>{closing.game.title} terminou em {closing.monthName.toLowerCase()}</Text>
+            <Text style={styles.postAuthor}>{closing.monthName} fechou</Text>
+            <Text style={styles.muted}>{closing.game.title}</Text>
           </View>
         </View>
         <Text style={styles.body}>{monthClosingResult(closing, scale)}{closing.highlight ? ` ${monthClosingHighlightText(closing.highlight)}` : ''}</Text>
@@ -83,7 +78,6 @@ export function ClubShelfEntry() {
   const last = closed[closed.length - 1];
   return (
     <Pressable onPress={() => openShelf(router)} accessibilityRole="button" accessibilityLabel={`${monthClosingLabels.shelf}, ${closed.length} ${closed.length === 1 ? 'mês fechado' : 'meses fechados'}`} testID="club-shelf-entry" style={styles.entry}>
-      <View style={styles.entryIcon}><Ionicons name="library-outline" size={18} color={colors.violet300} /></View>
       <View style={styles.flex}>
         <Text style={styles.entryTitle}>{monthClosingLabels.shelf}</Text>
         <Text style={styles.muted} numberOfLines={1}>{closed.length} {closed.length === 1 ? 'mês fechado' : 'meses fechados'} · {last.game!.title} foi o último</Text>
@@ -225,13 +219,10 @@ const useStyles = themedStyles((colors, { decor }) => ({
   fill: { width: '100%', height: '100%' },
   muted: { ...typography.small, fontWeight: '500', color: colors.zinc400 },
   body: { ...typography.body, color: colors.zinc300, lineHeight: 20 },
-  divider: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.lg, marginBottom: spacing.md },
-  dividerLine: { flex: 1, height: 1, backgroundColor: colors.hairline },
-  dividerText: { ...typography.tiny, color: colors.zinc500 },
-  post: { gap: spacing.md, borderRadius: radii.xl, borderWidth: 1, borderColor: colors.violet500, backgroundColor: colors.surfaceSoft, padding: spacing.lg, ...decorPanel(decor), ...(decor && { borderLeftWidth: decor.accentWidth, borderLeftColor: decor.ink }) },
+  post: { gap: spacing.md, marginTop: spacing.lg, borderRadius: radii.xl, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.surfaceSoft, padding: spacing.lg, ...decorPanel(decor) },
   postHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   postCover: { width: 36, height: 48, borderRadius: radii.sm },
-  postAuthor: { ...typography.small, fontWeight: '800', color: colors.foreground },
+  postAuthor: { ...typography.h3, color: colors.foreground },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
   chip: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, borderRadius: radii.full, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.surfaceSofter, paddingVertical: 2, paddingLeft: 2, paddingRight: spacing.sm, ...decorSquare(decor) },
   chipPlain: { paddingLeft: spacing.sm },
@@ -240,7 +231,6 @@ const useStyles = themedStyles((colors, { decor }) => ({
   cta: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: spacing.xs, minHeight: 36, borderRadius: radii.full, backgroundColor: colors.violet600, paddingHorizontal: spacing.lg, ...decorInk(decor) },
   ctaText: { ...typography.small, fontWeight: '800', color: colors.primaryOn, ...decorInkText(decor) },
   entry: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, borderRadius: radii.xl, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.surfaceSoft, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, ...decorPanel(decor) },
-  entryIcon: { width: 36, height: 36, borderRadius: radii.md, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surfaceSofter },
   entryTitle: { ...typography.small, fontWeight: '800', color: colors.foreground },
   entryCovers: { flexDirection: 'row' },
   entryCover: { width: 24, height: 32, borderRadius: 4, borderWidth: 1, borderColor: colors.hairline },
@@ -263,12 +253,12 @@ const useStyles = themedStyles((colors, { decor }) => ({
   statLabel: { fontSize: 10, fontWeight: '600', lineHeight: 12, color: colors.zinc400 },
   faces: { flexDirection: 'row', marginTop: spacing.xs },
   faceOverlap: { marginLeft: -8 },
-  quote: { gap: spacing.xs, borderLeftWidth: 2, borderLeftColor: colors.violet400, paddingLeft: spacing.md },
-  quoteText: { ...typography.body, fontStyle: 'italic', color: colors.zinc300, lineHeight: 20 },
+  quote: { gap: spacing.xs, borderTopWidth: 1, borderTopColor: colors.hairline, paddingTop: spacing.md },
+  quoteText: { ...typography.h3, color: colors.foreground },
   secondary: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: spacing.xs, minHeight: 36, borderRadius: radii.md, backgroundColor: colors.surfaceSofter, paddingHorizontal: spacing.md, ...decorSquare(decor) },
   secondaryText: { ...typography.small, fontWeight: '800', color: colors.zinc300 },
   story: { gap: spacing.sm, marginTop: spacing.lg },
-  storyTitle: { ...typography.tiny, color: colors.zinc500 },
+  storyTitle: { ...typography.h3, color: colors.foreground },
   legend: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   legendLine: { width: 14, height: 3, borderRadius: 2, backgroundColor: colors.emerald400 },
