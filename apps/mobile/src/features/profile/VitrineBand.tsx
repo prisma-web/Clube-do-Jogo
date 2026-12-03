@@ -11,6 +11,7 @@ import {
   type BackdropFraming,
   type BackdropTone,
 } from '@clube-do-jogo/domain';
+import { imageArrival } from '@/lib/image-arrival';
 import { gameCoverUrl } from '@/lib/media';
 import { Fade } from '@/components/Fade';
 import { FilterView } from '@/features/themes/FilterView';
@@ -85,11 +86,13 @@ export function VitrineBand({ seed, games, framing, tone, intensity, width, live
   const [sizes, setSizes] = useState<Record<string, Size | 'failed'>>({});
   const ready = urls.every(url => sizes[url]);
   const reveal = useSharedValue(revealOnLoad ? 0 : 1);
+  const urlKey = urls.join('\n');
+  const firstArrival = useMemo(() => urlKey.split('\n').some(url => imageArrival(url).transition > 0), [urlKey]);
 
   useEffect(() => {
     if (!revealOnLoad || !ready || !games.length) return;
-    reveal.set(theme.reduceMotion ? 1 : withTiming(1, { duration: 400 }));
-  }, [games.length, ready, reveal, revealOnLoad, theme.reduceMotion]);
+    reveal.set(theme.reduceMotion || !firstArrival ? 1 : withTiming(1, { duration: 400 }));
+  }, [firstArrival, games.length, ready, reveal, revealOnLoad, theme.reduceMotion]);
 
   useEffect(() => {
     if (!onSizes) return;
@@ -174,6 +177,7 @@ function Panel({ id, url, geometry, bandWidth, image, framing, live, dimmed, dep
                   style={StyleSheet.absoluteFill}
                   contentFit="cover"
                   onLoad={event => onSize(url, { width: event.source.width, height: event.source.height })}
+                  onDisplay={imageArrival(url).onDisplay}
                   onError={() => onSize(url, 'failed')}
                 />
               </Animated.View>

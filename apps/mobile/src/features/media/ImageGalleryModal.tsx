@@ -13,6 +13,8 @@ import Animated, {
 } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
+import { useLoaderVisible } from '@/hooks/use-loader-visible';
+import { IMAGE_ARRIVAL_MS } from '@/lib/image-arrival';
 import { themedStyles, useNativeTheme, useThemeColors, radii, spacing } from '@/theme';
 import {
   clampPan,
@@ -31,7 +33,6 @@ import {
 } from './gallery-zoom';
 
 const SETTLE = { damping: 30, stiffness: 320, mass: 1, overshootClamping: true } as const;
-const LOADER_DELAY_MS = 400;
 
 type DragMode = 'none' | 'page' | 'dismiss' | 'pan';
 
@@ -296,12 +297,7 @@ function Slide({ url, left, stage, active, label, zoom, panX, panY, dismissY, on
 }) {
   const colors = useThemeColors();
   const [loaded, setLoaded] = useState(false);
-  const [slow, setSlow] = useState(false);
-  useEffect(() => {
-    if (loaded) return;
-    const timer = setTimeout(() => setSlow(true), LOADER_DELAY_MS);
-    return () => clearTimeout(timer);
-  }, [loaded]);
+  const slow = useLoaderVisible(!loaded);
 
   const style = useAnimatedStyle(() => {
     if (!active) return { transform: [{ translateX: 0 }, { translateY: 0 }, { scale: 1 }] };
@@ -323,7 +319,7 @@ function Slide({ url, left, stage, active, label, zoom, panX, panY, dismissY, on
           source={{ uri: url }}
           style={StyleSheet.absoluteFill}
           contentFit="contain"
-          transition={slow ? 160 : 0}
+          transition={slow ? IMAGE_ARRIVAL_MS : 0}
           onLoad={event => {
             setLoaded(true);
             onSize(url, { width: event.source.width, height: event.source.height });

@@ -10,6 +10,7 @@ import {
   ratingDistribution,
   type AvatarCrop,
 } from '@clube-do-jogo/domain';
+import { imageArrival } from '@/lib/image-arrival';
 import { gameCoverUrl } from '@/lib/media';
 import { Avatar } from '@/components/Avatar';
 import { radii, spacing, themedStyles, typography, useThemeColors } from '@/theme';
@@ -107,7 +108,7 @@ function FavoritesHand({ games }: { games: ReadonlyArray<{ id: string; title: st
               },
             ]}
           >
-            <Image source={{ uri: gameCoverUrl(game.image_url) }} style={styles.cardImage} contentFit="cover" />
+            <Image source={{ uri: gameCoverUrl(game.image_url) }} style={styles.cardImage} contentFit="cover" {...imageArrival(gameCoverUrl(game.image_url))} />
           </Pressable>
         );
       })}

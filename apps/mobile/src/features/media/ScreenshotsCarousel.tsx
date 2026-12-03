@@ -1,6 +1,7 @@
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
+import { imageArrival } from '@/lib/image-arrival';
 import { themedStyles, useThemeColors, radii, spacing } from '@/theme';
 
 const CARD_WIDTH = 232;
@@ -38,7 +39,7 @@ export function ScreenshotsCarousel({ title, images, avatarUrl, updatingAvatarUr
               accessibilityLabel={`Abrir imagem ${index + 1} de ${images.length} de ${title}`}
               style={StyleSheet.absoluteFill}
             >
-              <Image source={{ uri: url }} style={styles.image} contentFit="cover" transition={200} recyclingKey={url} />
+              <Image source={{ uri: url }} style={styles.image} contentFit="cover" recyclingKey={url} {...imageArrival(url)} />
             </Pressable>
             {onChooseAvatar ? (
               <Pressable
