@@ -9,7 +9,7 @@ import { useGameActions } from '@/features/diary/GameActions';
 import { gameCoverUrl } from '@/lib/media';
 import { useApp } from '@/state/app-provider';
 import { useListDetail, useToggleListItem } from '@/state/diary-queries';
-import { radii, spacing, themedStyles, typography, useThemeColors } from '@/theme';
+import { radii, spacing, themedStyles, typography, useThemeColors, pressedStyle } from '@/theme';
 
 export default function ListScreen() {
   const colors = useThemeColors();
@@ -44,7 +44,7 @@ export default function ListScreen() {
               onLongPress={() => actions.openMenu(item.game)}
               delayLongPress={350}
               accessibilityRole="button"
-              style={[styles.row, index > 0 && styles.separated]}
+              style={pressedStyle(styles.row, index > 0 && styles.separated)}
             >
               {list.ranked ? <Text style={styles.rank}>{index + 1}</Text> : null}
               <Image source={{ uri: gameCoverUrl(item.game.image_url) }} style={styles.cover} contentFit="cover" />

@@ -17,7 +17,7 @@ export function ReactionPickerSheet({ visible, notice, onSelect, onClose }: {
   const { height } = useWindowDimensions();
 
   return (
-    <Sheet visible={visible} title="Adicionar reação" onClose={onClose} avoidKeyboard>
+    <Sheet visible={visible} title="Adicionar reação" onClose={onClose}>
       {notice ? <Text style={styles.notice}>{notice}</Text> : null}
       <View style={{ height: Math.min(420, height * 0.6), flexShrink: 1 }}>
         <EmojiKeyboard

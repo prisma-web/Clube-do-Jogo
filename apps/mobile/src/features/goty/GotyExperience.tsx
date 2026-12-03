@@ -1,10 +1,12 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Linking, Pressable, RefreshControl, type ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { computeBolaoLeaderboard, GOTY_2026_SOURCE } from '@clube-do-jogo/domain';
+import { KeyboardAwareScrollView } from '@/components/Screen';
+import { SwipePanels } from '@/components/SwipeTabs';
 import { useApp } from '@/state/app-provider';
 import { useGotyAutoResolveCovers, useGotyState } from '@/state/goty-queries';
 import { formatCeremonyDate, parseGotyTab, type BolaoView, type GotyTab } from './goty-logic';
@@ -15,6 +17,7 @@ import { GotyButton, GotyFeedbackProvider, GotySegmented } from './GotyUi';
 import { TgaEmblem } from './TgaEmblem';
 
 const DOCK_HEIGHT = 74;
+const GOTY_TABS: readonly GotyTab[] = ['bolao', 'seu-goty'];
 
 export function GotyExperience() {
   const { userId, isAdmin } = useApp();
@@ -73,7 +76,7 @@ export function GotyExperience() {
       <View style={styles.stage}>
         <StatusBar style="light" />
         <View style={styles.spotlight} pointerEvents="none" />
-        <ScrollView
+        <KeyboardAwareScrollView
           ref={scrollRef}
           contentContainerStyle={[
             styles.scrollContent,
@@ -146,24 +149,26 @@ export function GotyExperience() {
                     { value: 'seu-goty', label: 'Seu GOTY', icon: 'heart' },
                   ]}
                 />
-                {activeTab === 'bolao' ? (
-                  <GotyBolaoTab
-                    state={state}
-                    userId={userId}
-                    isAdmin={isAdmin}
-                    view={bolaoView}
-                    onViewChange={setBolaoView}
-                    reviewOpen={reviewOpen}
-                    onReviewOpenChange={setReviewOpen}
-                    scrollToNode={scrollToNode}
-                  />
-                ) : (
-                  <GotyPersonalTab state={state} userId={userId} />
-                )}
+                <SwipePanels tabs={GOTY_TABS} value={activeTab} onChange={handleTabChange}>
+                  {tab => tab === 'bolao' ? (
+                    <GotyBolaoTab
+                      state={state}
+                      userId={userId}
+                      isAdmin={isAdmin}
+                      view={bolaoView}
+                      onViewChange={setBolaoView}
+                      reviewOpen={reviewOpen}
+                      onReviewOpenChange={setReviewOpen}
+                      scrollToNode={scrollToNode}
+                    />
+                  ) : (
+                    <GotyPersonalTab state={state} userId={userId} />
+                  )}
+                </SwipePanels>
               </View>
             ) : null}
           </View>
-        </ScrollView>
+        </KeyboardAwareScrollView>
 
         {showDock && state && userId ? (
           <DockContainer state={state} userId={userId} bottomInset={insets.bottom} onReview={() => setReviewOpen(true)} />

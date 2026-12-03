@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { Pressable, type GestureResponderEvent, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, {
   Easing,
@@ -102,19 +102,6 @@ export function PulseHalo({ size, color }: { size: number; color: string }) {
       style={[{ position: 'absolute', width: size, height: size, borderRadius: size / 2, borderWidth: 3, borderColor: color }, haloStyle]}
     />
   );
-}
-
-export function useSlidingIndicator(index: number, segmentWidth: number) {
-  const { reduceMotion } = useNativeTheme();
-  const offset = useSharedValue(index * segmentWidth);
-  const measuredWidth = useRef(segmentWidth);
-  useEffect(() => {
-    const target = index * segmentWidth;
-    const resized = measuredWidth.current !== segmentWidth;
-    measuredWidth.current = segmentWidth;
-    offset.set(reduceMotion || resized ? target : withSpring(target, { damping: 20, stiffness: 220, mass: 0.8 }));
-  }, [index, offset, reduceMotion, segmentWidth]);
-  return useAnimatedStyle(() => ({ width: segmentWidth, transform: [{ translateX: offset.get() }] }));
 }
 
 export function useDotWidth(active: boolean, inactive = 8, activeWidth = 22) {

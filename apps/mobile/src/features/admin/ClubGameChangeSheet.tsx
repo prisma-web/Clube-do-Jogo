@@ -46,7 +46,7 @@ export function ClubGameChangeSheet({ visible, initialGame, onClose, onDecision 
   };
 
   return (
-    <Sheet visible={visible} title={title} onClose={guardedClose} avoidKeyboard={!decision && phase.step === 'pick-game'}>
+    <Sheet visible={visible} title={title} onClose={guardedClose}>
       {decision ? (
         <ClubGameDecisionFlow decision={decision} onDecision={record} onClose={guardedClose} onBusyChange={setFlowBusy} />
       ) : phase.step === 'pick-game' ? (

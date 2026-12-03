@@ -1,5 +1,7 @@
 import { memo, useCallback, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ScrollView as GestureScrollView } from 'react-native-gesture-handler';
+import { SwipePanels } from '@/components/SwipeTabs';
 import { Ionicons } from '@expo/vector-icons';
 import {
   computeBolaoLeaderboard,
@@ -132,6 +134,7 @@ export function GotyBolaoTab({
     if (isAdmin) options.push({ value: 'admin', label: 'Admin', icon: 'shield-checkmark' });
     return options;
   }, [announcedCount, isAdmin, state.categories.length]);
+  const viewTabs = useMemo(() => viewOptions.map(option => option.value), [viewOptions]);
 
   return (
     <View style={styles.stack}>
@@ -146,76 +149,82 @@ export function GotyBolaoTab({
         />
       )}
 
-      {view === 'ballot' ? (
-        <View style={styles.stack}>
-          <View style={styles.searchBox}>
-            <Ionicons name="search" size={16} color="#9d8f70" />
-            <TextInput
-              value={search}
-              onChangeText={setSearch}
-              placeholder="Filtrar categorias ou indicados…"
-              placeholderTextColor={gotyColors.textFaint}
-              style={styles.searchInput}
-              returnKeyType="search"
-              autoCorrect={false}
-              accessibilityLabel="Filtrar categorias ou indicados"
-            />
-            {search ? (
-              <Pressable onPress={() => setSearch('')} hitSlop={10} accessibilityLabel="Limpar busca">
-                <Ionicons name="close-circle" size={16} color="#9d8f70" />
-              </Pressable>
-            ) : null}
-          </View>
+      <SwipePanels tabs={viewTabs} value={view} onChange={onViewChange}>
+        {tab => (
+          <>
+            {tab === 'ballot' ? (
+              <View style={styles.stack}>
+                <View style={styles.searchBox}>
+                  <Ionicons name="search" size={16} color="#9d8f70" />
+                  <TextInput
+                    value={search}
+                    onChangeText={setSearch}
+                    placeholder="Filtrar categorias ou indicados…"
+                    placeholderTextColor={gotyColors.textFaint}
+                    style={styles.searchInput}
+                    returnKeyType="search"
+                    autoCorrect={false}
+                    accessibilityLabel="Filtrar categorias ou indicados"
+                  />
+                  {search ? (
+                    <Pressable onPress={() => setSearch('')} hitSlop={10} accessibilityLabel="Limpar busca">
+                      <Ionicons name="close-circle" size={16} color="#9d8f70" />
+                    </Pressable>
+                  ) : null}
+                </View>
 
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow} style={styles.bleed}>
-            {BALLOT_FILTER_OPTIONS.map(option => (
-              <GotyChip
-                key={option.id}
-                label={option.label}
-                count={ballotFilterCount(option.id, state.categories, progress.answered)}
-                active={filter === option.id}
-                onPress={() => setFilter(option.id)}
-              />
-            ))}
-          </ScrollView>
+                <GestureScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow} style={styles.bleed}>
+                  {BALLOT_FILTER_OPTIONS.map(option => (
+                    <GotyChip
+                      key={option.id}
+                      label={option.label}
+                      count={ballotFilterCount(option.id, state.categories, progress.answered)}
+                      active={filter === option.id}
+                      onPress={() => setFilter(option.id)}
+                    />
+                  ))}
+                </GestureScrollView>
 
-          {filteredCategories.length === 0 ? (
-            <GotyEmpty
-              title="Nenhuma categoria encontrada para este filtro"
-              actionLabel={`Mostrar todas as ${state.categories.length} categorias`}
-              onAction={() => {
-                setFilter('all');
-                setSearch('');
-              }}
-            />
-          ) : (
-            filteredCategories.map(category => (
-              <View key={category.id} ref={node => { categoryRefs.current.set(category.id, node); }} collapsable={false}>
-                <CategoryCard
-                  category={category}
-                  selectedNomineeId={myVotesByCategory.get(category.id) ?? null}
-                  votingOpen={votingOpen}
-                  isConfirmed={isConfirmed}
-                  onSelect={handleSelect}
-                />
+                {filteredCategories.length === 0 ? (
+                  <GotyEmpty
+                    title="Nenhuma categoria encontrada para este filtro"
+                    actionLabel={`Mostrar todas as ${state.categories.length} categorias`}
+                    onAction={() => {
+                      setFilter('all');
+                      setSearch('');
+                    }}
+                  />
+                ) : (
+                  filteredCategories.map(category => (
+                    <View key={category.id} ref={node => { categoryRefs.current.set(category.id, node); }} collapsable={false}>
+                      <CategoryCard
+                        category={category}
+                        selectedNomineeId={myVotesByCategory.get(category.id) ?? null}
+                        votingOpen={votingOpen}
+                        isConfirmed={isConfirmed}
+                        onSelect={handleSelect}
+                      />
+                    </View>
+                  ))
+                )}
               </View>
-            ))
-          )}
-        </View>
-      ) : null}
+            ) : null}
 
-      {view === 'leaderboard' ? (
-        <LeaderboardView
-          leaderboard={leaderboard}
-          myEntry={myEntry}
-          announcedCount={announcedCount}
-          totalCategories={state.categories.length}
-          userId={userId}
-          onInspect={setInspectEntry}
-        />
-      ) : null}
+            {tab === 'leaderboard' ? (
+              <LeaderboardView
+                leaderboard={leaderboard}
+                myEntry={myEntry}
+                announcedCount={announcedCount}
+                totalCategories={state.categories.length}
+                userId={userId}
+                onInspect={setInspectEntry}
+              />
+            ) : null}
 
-      {view === 'admin' && isAdmin ? <GotyBolaoAdmin state={state} announcedCount={announcedCount} /> : null}
+            {tab === 'admin' && isAdmin ? <GotyBolaoAdmin state={state} announcedCount={announcedCount} /> : null}
+          </>
+        )}
+      </SwipePanels>
 
       <GotySheet
         visible={reviewOpen}

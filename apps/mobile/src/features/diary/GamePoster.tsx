@@ -3,6 +3,7 @@ import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { type GameStatus } from '@clube-do-jogo/domain';
+import { imageArrival } from '@/lib/image-arrival';
 import { gameCoverUrl } from '@/lib/media';
 import { radii, spacing, themedStyles, useThemeColors } from '@/theme';
 import type { DiaryGame } from '@/state/diary-queries';
@@ -23,6 +24,7 @@ export function GamePoster({ game, status, rating, liked, caption, style }: {
   const router = useRouter();
   const actions = useGameActions();
   const meta = status ? gameStatusMeta(colors)[status] : null;
+  const cover = gameCoverUrl(game.image_url);
   return (
     <Pressable
       onPress={() => router.push({ pathname: '/(app)/jogos/[id]', params: { id: game.id } })}
@@ -36,7 +38,7 @@ export function GamePoster({ game, status, rating, liked, caption, style }: {
       style={({ pressed }) => [styles.poster, style, pressed && styles.pressed]}
     >
       <View style={styles.coverWrap}>
-        <Image source={{ uri: gameCoverUrl(game.image_url) }} style={styles.cover} contentFit="cover" transition={120} />
+        <Image source={{ uri: cover }} style={styles.cover} contentFit="cover" {...imageArrival(cover)} />
         {meta ? (
           <View style={styles.badge}>
             <Ionicons name={meta.icon} size={13} color={meta.color} />

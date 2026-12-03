@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, ScrollView, SectionList, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, SectionList, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { ScrollView } from 'react-native-gesture-handler';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
@@ -14,7 +15,9 @@ import {
 import { gameCoverUrl } from '@/lib/media';
 import { Screen } from '@/components/Screen';
 import { Sheet } from '@/components/Sheet';
+import { SwipeTabs, type SwipeTabOption } from '@/components/SwipeTabs';
 import { EmptyState, ErrorState, LoadingState } from '@/components/StateViews';
+import { useLoadingHold } from '@/hooks/use-loader-visible';
 import { useGameActions } from '@/features/diary/GameActions';
 import { GamePoster } from '@/features/diary/GamePoster';
 import { Stars } from '@/features/diary/Stars';
@@ -27,7 +30,7 @@ import { useDiscoveryPages } from '@/state/library-queries';
 import { radii, spacing, themedStyles, typography, useThemeColors } from '@/theme';
 
 type Tab = 'diario' | 'jogos' | 'listas' | 'favoritos';
-const TABS: Array<{ value: Tab; label: string }> = [
+const TABS: ReadonlyArray<SwipeTabOption<Tab>> = [
   { value: 'diario', label: 'Diário' },
   { value: 'jogos', label: 'Jogos' },
   { value: 'listas', label: 'Listas' },
@@ -39,7 +42,7 @@ export default function DiaryScreen() {
   const colors = useThemeColors();
   const styles = useStyles();
   const { isDemo } = useApp();
-  const [tab, setTab] = usePersistentState<Tab>('clube-do-jogo:mobile:diary-tab', 'diario');
+  const [tab, setTab, tabStatus] = usePersistentState<Tab>('clube-do-jogo:mobile:diary-tab', 'diario');
   const [pickerOpen, setPickerOpen] = useState(false);
 
   return (
@@ -50,31 +53,22 @@ export default function DiaryScreen() {
           <Ionicons name="add" size={24} color={colors.primaryOn} />
         </Pressable>
       </View>
-      <View style={styles.segmented} accessibilityRole="tablist">
-        {TABS.map(item => (
-          <Pressable
-            key={item.value}
-            onPress={() => setTab(item.value)}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: tab === item.value }}
-            style={[styles.segment, tab === item.value && styles.segmentOn]}
-          >
-            <Text style={[styles.segmentLabel, tab === item.value && styles.segmentLabelOn]}>{item.label}</Text>
-          </Pressable>
-        ))}
-      </View>
-      {isDemo ? (
-        <EmptyState icon="book-outline" title="Diário indisponível na demonstração" description="Entre com uma conta para registrar seus jogos." />
-      ) : tab === 'diario' ? (
-        <Entries />
-      ) : tab === 'jogos' ? (
-        <Shelves />
-      ) : tab === 'listas' ? (
-        <Lists />
-      ) : (
-        <Favorites />
-      )}
-      <Sheet visible={pickerOpen} title="Registrar um jogo" onClose={() => setPickerOpen(false)} avoidKeyboard>
+      {tabStatus.hydrated ? (
+        <SwipeTabs options={TABS} value={tab} onChange={setTab} fill barStyle={styles.segmented} accessibilityLabel="Seções do diário">
+          {item => isDemo ? (
+            <EmptyState icon="book-outline" title="Diário indisponível na demonstração" description="Entre com uma conta para registrar seus jogos." />
+          ) : item === 'diario' ? (
+            <Entries />
+          ) : item === 'jogos' ? (
+            <Shelves />
+          ) : item === 'listas' ? (
+            <Lists />
+          ) : (
+            <Favorites />
+          )}
+        </SwipeTabs>
+      ) : null}
+      <Sheet visible={pickerOpen} title="Registrar um jogo" onClose={() => setPickerOpen(false)}>
         <GamePicker onPick={() => setPickerOpen(false)} />
       </Sheet>
     </Screen>
@@ -89,7 +83,8 @@ function Entries() {
   const entries = useMemo(() => logs.data?.pages.flatMap(page => page.entries) ?? [], [logs.data]);
   const sections = useMemo(() => groupEntriesByMonth(entries).map(group => ({ title: group.label, key: group.key, data: group.entries })), [entries]);
 
-  if (logs.isLoading) return <LoadingState label="Carregando diário…" />;
+  const loading = useLoadingHold(logs.isLoading);
+  if (loading.hold) return <LoadingState label="Carregando diário…" visible={loading.visible} />;
   if (logs.isError) return <ErrorState message={logs.error.message} onRetry={() => void logs.refetch()} />;
   if (!entries.length) {
     return <EmptyState icon="book-outline" title="Seu diário está vazio" description="Toque em + ou em Registrar na ficha de um jogo." />;
@@ -142,14 +137,15 @@ function Shelves() {
   const colors = useThemeColors();
   const styles = useStyles();
   const shelves = useShelves();
-  const [status, setStatus] = usePersistentState<GameStatus>('clube-do-jogo:mobile:diary-shelf', 'playing');
+  const [status, setStatus, statusState] = usePersistentState<GameStatus>('clube-do-jogo:mobile:diary-shelf', 'playing');
   const { width } = useWindowDimensions();
   const grouped = useMemo(() => shelvesByStatus(shelves.data ?? []), [shelves.data]);
   const meta = gameStatusMeta(colors);
   const columns = width < 380 ? 3 : 4;
   const size = (Math.min(width, 640) - spacing.lg * 2 - spacing.sm * (columns - 1)) / columns;
 
-  if (shelves.isLoading) return <LoadingState label="Carregando jogos…" />;
+  const loading = useLoadingHold(shelves.isLoading || !statusState.hydrated);
+  if (loading.hold) return <LoadingState label="Carregando jogos…" visible={loading.visible} />;
   if (shelves.isError) return <ErrorState message={shelves.error.message} onRetry={() => void shelves.refetch()} />;
   const items = grouped[status];
   return (
@@ -194,7 +190,8 @@ function Lists() {
   const styles = useStyles();
   const router = useRouter();
   const lists = useLists();
-  if (lists.isLoading) return <LoadingState label="Carregando listas…" />;
+  const loading = useLoadingHold(lists.isLoading);
+  if (loading.hold) return <LoadingState label="Carregando listas…" visible={loading.visible} />;
   if (lists.isError) return <ErrorState message={lists.error.message} onRetry={() => void lists.refetch()} />;
   if (!lists.data?.length) return <EmptyState icon="list-outline" title="Nenhuma lista" description="Crie uma pelo botão de lista na ficha de um jogo." />;
   return (
@@ -229,7 +226,8 @@ function Favorites() {
   const { width } = useWindowDimensions();
   const columns = width < 380 ? 3 : 4;
   const size = (Math.min(width, 640) - spacing.lg * 2 - spacing.sm * (columns - 1)) / columns;
-  if (favorites.isLoading) return <LoadingState label="Carregando favoritos…" />;
+  const loading = useLoadingHold(favorites.isLoading);
+  if (loading.hold) return <LoadingState label="Carregando favoritos…" visible={loading.visible} />;
   if (favorites.isError) return <ErrorState message={favorites.error.message} onRetry={() => void favorites.refetch()} />;
   if (!favorites.data?.length) return <EmptyState icon="heart-outline" title="Nenhum favorito" description="Toque no ♥ da ficha de um jogo." />;
   return (
@@ -267,7 +265,6 @@ function GamePicker({ onPick }: { onPick: () => void }) {
           placeholder="Buscar jogo"
           placeholderTextColor={colors.zinc600}
           style={styles.searchInput}
-          autoFocus
           autoCorrect={false}
           returnKeyType="search"
           accessibilityLabel="Buscar jogo"
@@ -299,11 +296,7 @@ const useStyles = themedStyles(colors => ({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.lg, paddingTop: spacing.md },
   pageTitle: { ...typography.h1, color: colors.foreground },
   addButton: { width: 44, height: 44, borderRadius: radii.full, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.violet500 },
-  segmented: { flexDirection: 'row', marginHorizontal: spacing.lg, marginVertical: spacing.md, borderRadius: radii.full, backgroundColor: colors.surfaceDeep, padding: 3 },
-  segment: { flex: 1, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: radii.full },
-  segmentOn: { backgroundColor: colors.surface },
-  segmentLabel: { fontSize: 13, fontWeight: '600', color: colors.zinc400 },
-  segmentLabelOn: { color: colors.foreground, fontWeight: '800' },
+  segmented: { marginHorizontal: spacing.lg, marginVertical: spacing.md },
   listContent: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xxxl * 2, gap: spacing.sm },
   monthHeader: { ...typography.tiny, color: colors.zinc500, marginTop: spacing.md, marginBottom: spacing.xs },
   footer: { paddingVertical: spacing.lg },

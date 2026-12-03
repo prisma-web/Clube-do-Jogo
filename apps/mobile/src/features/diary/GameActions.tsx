@@ -3,7 +3,7 @@ import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, Vibration, V
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { GAME_STATUSES, countGames, type GameLog, type GameStatus } from '@clube-do-jogo/domain';
-import { Sheet } from '@/components/Sheet';
+import { Sheet, SheetScrollView } from '@/components/Sheet';
 import { radii, spacing, themedStyles, typography, useThemeColors } from '@/theme';
 import {
   useCreateList,
@@ -169,8 +169,8 @@ function ListSheet({ game, onClose }: { game: DiaryGame; onClose: () => void }) 
   }
 
   return (
-    <Sheet visible title="Adicionar a uma lista" onClose={onClose} avoidKeyboard>
-      <ScrollView contentContainerStyle={styles.list} keyboardShouldPersistTaps="handled">
+    <Sheet visible title="Adicionar a uma lista" onClose={onClose} dirty={Boolean(title.trim())}>
+      <SheetScrollView contentContainerStyle={styles.list}>
         <Text style={styles.subtitle} numberOfLines={1}>{game.title}</Text>
         {lists.isLoading || memberships.isLoading ? <ActivityIndicator color={colors.violet400} style={styles.loading} /> : null}
         {(lists.data ?? []).map(list => {
@@ -212,7 +212,7 @@ function ListSheet({ game, onClose }: { game: DiaryGame; onClose: () => void }) 
         {lists.error || toggle.error || create.error ? (
           <Text style={styles.error} accessibilityRole="alert">{(lists.error || toggle.error || create.error)!.message}</Text>
         ) : null}
-      </ScrollView>
+      </SheetScrollView>
     </Sheet>
   );
 }

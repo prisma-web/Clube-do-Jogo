@@ -8,6 +8,7 @@ import { Chip } from '@/components/Chip';
 import { useKeepFormAboveKeyboard } from '@/components/Screen';
 import { Sheet } from '@/components/Sheet';
 import { EmptyState, ErrorState, LoadingState } from '@/components/StateViews';
+import { useLoadingHold } from '@/hooks/use-loader-visible';
 import { useAppInternal } from '@/state/app-provider';
 import {
   useComments,
@@ -17,7 +18,7 @@ import {
   useUpdateComment,
 } from '@/state/discussion-queries';
 import { useProgress } from '@/state/queries';
-import { themedStyles, useNativeTheme, useThemeColors, radii, spacing, typography } from '@/theme';
+import { themedStyles, useNativeTheme, useThemeColors, radii, spacing, typography, pressedStyle } from '@/theme';
 import {
   commentSpoiler,
   formatDateTime,
@@ -170,7 +171,8 @@ function Discussion({ gameId, clubMonth }: TimelineProps) {
     router.push({ pathname: '/(app)/perfil/[id]', params: { id } });
   }
 
-  if (commentsQuery.isLoading) return <LoadingState label="Carregando conversa…" />;
+  const loading = useLoadingHold(commentsQuery.isLoading);
+  if (loading.hold) return <LoadingState label="Carregando conversa…" visible={loading.visible} />;
   if (commentsQuery.isError) {
     return <ErrorState message={commentsQuery.error.message} onRetry={() => commentsQuery.refetch()} />;
   }
@@ -389,7 +391,7 @@ function CommentBody({ comment, visibility, onReveal }: { comment: ClubComment; 
   const hint = comment.spoiler?.hint ?? null;
   if (visibility === 'hidden') {
     return (
-      <Pressable onPress={onReveal} accessibilityRole="button" accessibilityLabel={spoilerVeilLabel(hint)} testID={`comment-spoiler-${comment.id}`} style={styles.spoilerVeil}>
+      <Pressable onPress={onReveal} accessibilityRole="button" accessibilityLabel={spoilerVeilLabel(hint)} testID={`comment-spoiler-${comment.id}`} style={pressedStyle(styles.spoilerVeil)}>
         <Text style={[styles.body, styles.spoilerHidden]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">{maskSpoiler(comment.body)}</Text>
         <View style={styles.spoilerChipLayer}>
           <Text style={styles.spoilerChip}>{spoilerVeilLabel(hint)}</Text>
@@ -465,7 +467,7 @@ function CommentCard({
       onPress={onFocusThread}
       disabled={!onFocusThread}
       accessible={false}
-      style={[styles.card, nested && styles.cardNested, highlighted && styles.cardHighlighted]}
+      style={pressedStyle(styles.card, nested && styles.cardNested, highlighted && styles.cardHighlighted)}
     >
       <Pressable
         onPress={() => onOpenProfile(comment.user_id)}
@@ -480,7 +482,7 @@ function CommentCard({
             onPress={() => onOpenProfile(comment.user_id)}
             accessibilityRole="button"
             accessibilityLabel={`Ver perfil de ${authorName}`}
-            style={styles.authorButton}
+            style={pressedStyle(styles.authorButton)}
           >
             <Text style={styles.authorName} numberOfLines={1}>{authorName}</Text>
           </Pressable>
@@ -517,30 +519,30 @@ function CommentCard({
               onLongPress={onOpenReactionsList}
               accessibilityRole="button"
               accessibilityLabel={`Reação ${reaction.emoji}, ${reaction.users.length} pessoa(s)`}
-              style={[styles.reactionPill, reaction.reactedByMe && styles.reactionPillActive]}
+              style={pressedStyle(styles.reactionPill, reaction.reactedByMe && styles.reactionPillActive)}
             >
               <Text style={styles.reactionEmoji}>{reaction.emoji}</Text>
               <Text style={[styles.reactionCount, reaction.reactedByMe && styles.reactionCountActive]}>{reaction.users.length}</Text>
             </Pressable>
           ))}
           {!isHistorical ? (
-            <Pressable onPress={onOpenReactionPicker} accessibilityRole="button" accessibilityLabel="Adicionar reação" style={styles.iconButton}>
+            <Pressable onPress={onOpenReactionPicker} accessibilityRole="button" accessibilityLabel="Adicionar reação" style={pressedStyle(styles.iconButton)}>
               <Ionicons name="happy-outline" size={16} color={colors.zinc400} />
             </Pressable>
           ) : null}
           {!nested && !isHistorical && onReply ? (
-            <Pressable onPress={onReply} accessibilityRole="button" accessibilityLabel="Responder" style={styles.replyButton}>
+            <Pressable onPress={onReply} accessibilityRole="button" accessibilityLabel="Responder" style={pressedStyle(styles.replyButton)}>
               <Ionicons name="return-down-forward-outline" size={13} color={colors.zinc500} />
               <Text style={styles.replyButtonLabel}>Responder</Text>
             </Pressable>
           ) : null}
           {!isHistorical && isMine ? (
-            <Pressable onPress={onEdit} accessibilityRole="button" accessibilityLabel="Editar comentário" style={styles.iconButton}>
+            <Pressable onPress={onEdit} accessibilityRole="button" accessibilityLabel="Editar comentário" style={pressedStyle(styles.iconButton)}>
               <Ionicons name="pencil-outline" size={15} color={colors.zinc400} />
             </Pressable>
           ) : null}
           {!isHistorical && isMine ? (
-            <Pressable onPress={onDelete} accessibilityRole="button" accessibilityLabel="Apagar comentário" style={styles.iconButtonDanger}>
+            <Pressable onPress={onDelete} accessibilityRole="button" accessibilityLabel="Apagar comentário" style={pressedStyle(styles.iconButtonDanger)}>
               <Ionicons name="trash-outline" size={15} color={colors.red400} />
             </Pressable>
           ) : null}

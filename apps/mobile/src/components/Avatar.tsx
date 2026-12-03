@@ -2,6 +2,7 @@ import { Image } from 'expo-image';
 import { StyleSheet, Text, View } from 'react-native';
 import { radii, themedStyles } from '@/theme';
 import { initials } from '@/lib/format';
+import { imageArrival } from '@/lib/image-arrival';
 import { avatarNativeTransform, normalizeAvatarCrop, type AvatarCrop } from '@clube-do-jogo/domain';
 
 export function Avatar({ uri, crop, name, size = 40 }: {
@@ -21,6 +22,7 @@ export function Avatar({ uri, crop, name, size = 40 }: {
           style={[StyleSheet.absoluteFill, { transform: avatarNativeTransform(normalized, size) }]}
           contentFit="cover"
           contentPosition={{ top: `${normalized.y}%`, left: `${normalized.x}%` }}
+          {...imageArrival(uri)}
           accessibilityLabel={`Avatar de ${name || 'membro'}`}
         />
       </View>

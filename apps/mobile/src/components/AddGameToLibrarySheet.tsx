@@ -25,7 +25,7 @@ export function AddGameToLibrarySheet({ visible, onClose, libraryIds }: {
   const games = useMemo(() => (hasQuery ? searchQuery.data ?? [] : []), [hasQuery, searchQuery.data]);
 
   return (
-    <Sheet visible={visible} title="Adicionar a Meus Jogos" onClose={onClose} avoidKeyboard>
+    <Sheet visible={visible} title="Adicionar a Meus Jogos" onClose={onClose}>
       <View style={styles.body}>
         <View style={styles.searchField}>
           <Ionicons name="search" size={16} color={colors.zinc600} />
@@ -36,7 +36,6 @@ export function AddGameToLibrarySheet({ visible, onClose, libraryIds }: {
             placeholderTextColor={colors.zinc600}
             style={styles.searchInput}
             accessibilityLabel="Nome do jogo"
-            autoFocus
           />
         </View>
 

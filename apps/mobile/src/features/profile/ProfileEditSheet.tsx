@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Pressable, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { Profile } from '@clube-do-jogo/domain';
 import { PROFILE_BIO_MAX_LENGTH, PROFILE_NAME_MAX_LENGTH, PROFILE_URL_MAX_LENGTH, isStoredImageUrl } from '@clube-do-jogo/data';
-import { Sheet } from '@/components/Sheet';
+import { Sheet, SheetScrollView } from '@/components/Sheet';
 import { Button } from '@/components/Button';
 import { Avatar } from '@/components/Avatar';
 import { themedStyles, useThemeColors, radii, spacing, typography } from '@/theme';
@@ -33,6 +33,7 @@ export function ProfileEditSheet({ visible, profile, saving, error, onClose, onS
   const [bio, setBio] = useState(profile.bio || '');
   const [avatarUrl, setAvatarUrl] = useState(profile.avatar_url || '');
   const [avatarError, setAvatarError] = useState<string | null>(null);
+  const dirty = name !== (profile.name || '') || bio !== (profile.bio || '') || avatarUrl !== (profile.avatar_url || '');
 
   function handleSave() {
     const parsed = parseAvatarUrlInput(avatarUrl);
@@ -45,8 +46,8 @@ export function ProfileEditSheet({ visible, profile, saving, error, onClose, onS
   }
 
   return (
-    <Sheet visible={visible} title="Editar perfil" onClose={onClose} avoidKeyboard>
-      <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+    <Sheet visible={visible} title="Editar perfil" onClose={onClose} dirty={dirty && !saving}>
+      <SheetScrollView contentContainerStyle={styles.content}>
         <View style={styles.avatarRow}>
           <Avatar uri={avatarUrl || null} crop={avatarUrl.trim() === (profile.avatar_url || '') ? profile.avatar_crop : null} name={name || profile.name} size={56} />
           <Text style={styles.avatarHint}>Escolha um avatar pela galeria, por um personagem de um jogo ou por uma URL de imagem.</Text>
@@ -78,7 +79,6 @@ export function ProfileEditSheet({ visible, profile, saving, error, onClose, onS
             multiline
             numberOfLines={3}
             style={[styles.input, styles.textarea]}
-            selectTextOnFocus
             testID="profile-bio"
             accessibilityLabel="Sobre você"
           />
@@ -123,7 +123,7 @@ export function ProfileEditSheet({ visible, profile, saving, error, onClose, onS
           loading={saving}
           onPress={handleSave}
         />
-      </ScrollView>
+      </SheetScrollView>
     </Sheet>
   );
 }

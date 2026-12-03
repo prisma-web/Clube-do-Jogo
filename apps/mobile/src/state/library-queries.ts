@@ -200,6 +200,7 @@ export function useSetRating(): UseMutationResult<void, Error, RatingVariables> 
 export function useDiscoveryPages(
   source: DiscoverSource,
   filters?: DiscoveryFilters,
+  options: { enabled?: boolean } = {},
 ): UseInfiniteQueryResult<InfiniteData<DiscoveryPage, number>, Error> {
   const context = useAppInternal();
   const userId = context.userId;
@@ -207,7 +208,7 @@ export function useDiscoveryPages(
   const queryKey = discoveryKey(context, source, normalized);
   const query = useInfiniteQuery<DiscoveryPage, Error, InfiniteData<DiscoveryPage, number>, typeof queryKey, number>({
     queryKey,
-    enabled: context.ready && Boolean(userId),
+    enabled: context.ready && Boolean(userId) && options.enabled !== false,
     initialPageParam: 0,
     queryFn: ({ pageParam }) => context.dataClient.readDiscoveryPage({
       userId: requireUser(userId),

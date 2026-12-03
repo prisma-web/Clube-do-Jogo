@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { RatingValue } from '@/components/RatingValue';
 import { decorAccentPanel, radii, spacing, themedStyles, typography, useThemeColors } from '@/theme';
 import { type Game } from '@clube-do-jogo/domain';
+import { imageArrival } from '@/lib/image-arrival';
 import { gameCoverUrl } from '@/lib/media';
 
 export function GameListRow({ game, onPress, onLongPress, action, subtitle }: {
@@ -16,9 +17,10 @@ export function GameListRow({ game, onPress, onLongPress, action, subtitle }: {
 }) {
   const colors = useThemeColors();
   const styles = useStyles();
+  const cover = gameCoverUrl(game.image_url);
   const details = (
     <>
-      <Image source={{ uri: gameCoverUrl(game.image_url) }} style={styles.cover} contentFit="cover" accessibilityLabel={`Capa de ${game.title}`} />
+      <Image source={{ uri: cover }} style={styles.cover} contentFit="cover" accessibilityLabel={`Capa de ${game.title}`} {...imageArrival(cover)} />
       <View style={styles.info}>
         <Text style={styles.title} numberOfLines={2}>{game.title}</Text>
         {game.duration_hours || game.average_rating != null || game.release_year ? (
