@@ -89,9 +89,29 @@ test('cartões e botões principais do Deluxe recebem o acabamento do tema; o re
     deluxe,
     finish,
   );
-  assert.deepEqual(shaped.card, { borderRadius: radii.xl, backgroundColor: deluxe.surfaceSofter, ...finish.card });
-  assert.deepEqual(shaped.save, { height: 46, backgroundColor: deluxe.violet500, ...finish.primary });
+  assert.deepEqual(shaped.card, { borderRadius: radii.xl, backgroundColor: deluxe.surfaceSofter, borderWidth: 0, ...finish.card });
+  assert.deepEqual(shaped.save, { height: 46, backgroundColor: deluxe.violet500, borderWidth: 0, ...finish.primary });
   assert.deepEqual(shaped.row, { minHeight: 44 });
+});
+
+test('superfície com gradiente sempre declara a borda: no Android, trocar borda por gradiente sem ela fecha o app', () => {
+  for (const { id } of themes) {
+    const colors = themePalettes[id];
+    const shaped = applyThemeShape(
+      {
+        save: { backgroundColor: colors.violet600 },
+        outlined: { borderWidth: 1, backgroundColor: colors.violet600 },
+        selected: { borderColor: colors.violet400, backgroundColor: colors.violet600 },
+      },
+      themeShapes[id],
+      colors,
+      themeFinishes[id],
+    );
+    if (!('experimental_backgroundImage' in shaped.save)) continue;
+    assert.equal(shaped.save.borderWidth, 0, id);
+    assert.equal(shaped.outlined.borderWidth, 1, id);
+    assert.equal('borderWidth' in shaped.selected, false, id);
+  }
 });
 
 const island = themeShapes['peaceful-island'];

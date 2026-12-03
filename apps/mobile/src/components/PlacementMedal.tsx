@@ -22,7 +22,7 @@ export function PlacementMedal({ value, size = 40, hidden = false }: { value: nu
 }
 
 const useStyles = themedStyles(() => ({
-  medal: { alignItems: 'center', justifyContent: 'center' },
+  medal: { alignItems: 'center', justifyContent: 'center', borderWidth: 0 },
   text: { fontWeight: '900' },
   hidden: { opacity: 0 },
 }));

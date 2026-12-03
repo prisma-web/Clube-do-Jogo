@@ -41,12 +41,17 @@ function isPrimary(style: Style, colors: ThemeColors): boolean {
   return style.backgroundColor === colors.violet500 || style.backgroundColor === colors.violet600;
 }
 
+function finishStyle(style: Style, finish: ViewStyle | null): ViewStyle {
+  if (!finish?.experimental_backgroundImage || 'borderWidth' in style || 'borderColor' in style) return finish ?? {};
+  return { borderWidth: 0, ...finish };
+}
+
 function shapeStyle(style: Style, shape: ThemeShape, finish: ThemeFinish, fontFamily: string | undefined, surfaces: ReadonlySet<string>, colors: ThemeColors): Style {
   const values = style as Record<string, unknown>;
   let next: Record<string, unknown> | null = null;
   const edit = () => (next ??= { ...style });
-  if ((shape.decor || finish.card) && isCard(style, surfaces)) Object.assign(edit(), decorPanel(shape.decor), finish.card);
-  if (finish.primary && isPrimary(style, colors)) Object.assign(edit(), finish.primary);
+  if ((shape.decor || finish.card) && isCard(style, surfaces)) Object.assign(edit(), decorPanel(shape.decor), finishStyle(style, finish.card));
+  if (finish.primary && isPrimary(style, colors)) Object.assign(edit(), finishStyle(style, finish.primary));
   const { corners } = shape;
   if (corners) {
     for (const key of radiusKeys) {
