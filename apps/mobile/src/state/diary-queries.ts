@@ -7,7 +7,7 @@ import {
 } from '@tanstack/react-query';
 import { randomUUID } from 'expo-crypto';
 import { fetchProfileShowcase, saveFavoriteArrangement, saveProfileShowcase, type NotificationEntry, type ProfileShowcase } from '@clube-do-jogo/data';
-import type { DiaryVisibility, FriendActivityPage, GameStatus, ProfileStats } from '@clube-do-jogo/domain';
+import type { DiaryVisibility, GameStatus, ProfileStats } from '@clube-do-jogo/domain';
 import { getMobileSupabaseClient } from '@/platform';
 import { useAppInternal } from './app-provider';
 import { exploreKey, markHomeFollow } from './explore-cache';
@@ -19,7 +19,6 @@ import {
   fetchDiaryPage,
   fetchDiaryVisibility,
   fetchFavorites,
-  fetchFriendActivity,
   fetchGameClubRelations,
   fetchGameDiary,
   fetchGameNotesCount,
@@ -183,17 +182,6 @@ export function useDiaryVisibility() {
     enabled: live(context),
     staleTime: 5 * 60_000,
     queryFn: () => fetchDiaryVisibility(account(), me(context)),
-  });
-}
-
-export function useFriendActivity() {
-  const context = useAppInternal();
-  return useInfiniteQuery<FriendActivityPage, Error, InfiniteData<FriendActivityPage>, readonly unknown[], string | null>({
-    queryKey: diaryKey(context, 'friends'),
-    enabled: live(context),
-    initialPageParam: null,
-    queryFn: ({ pageParam }) => fetchFriendActivity(account(), pageParam),
-    getNextPageParam: last => last.next_before ?? undefined,
   });
 }
 

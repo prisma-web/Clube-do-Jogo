@@ -91,7 +91,6 @@ export function trailSegment(from: TrailNodeLayout, to: TrailNodeLayout, thickne
 }
 
 export const RETROSPECTIVE_SEASON_BADGE = 'Até 31 jan 2027';
-export const RETROSPECTIVE_SEASON_HINT = 'Disponível até 31 jan 2027';
 
 export function firstName(profile: Pick<Profile, 'name'>): string {
   return profile.name?.split(' ')[0] || 'Membro';
