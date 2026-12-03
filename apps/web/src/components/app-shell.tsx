@@ -382,7 +382,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     <NextLink
                       href={clubHomeHref(item.slug)}
                       scroll={false}
-                      onClick={(event) => retap(event, clubHomeHref(item.slug), current)}
+                      onClick={(event) => retap(event, clubHomeHref(item.slug))}
                       aria-current={current && !clubSub ? "page" : undefined}
                       data-nav-active={current && !clubSub}
                       className={cn(
@@ -399,7 +399,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         <NextLink
                           href={`/c/${item.slug}/ranking`}
                           scroll={false}
-                          onClick={(event) => retap(event, `/c/${item.slug}/ranking`, false)}
+                          onClick={(event) => retap(event, `/c/${item.slug}/ranking`)}
                           aria-current={clubSub === "ranking" ? "page" : undefined}
                           data-nav-active={clubSub === "ranking"}
                           className={cn(
@@ -434,7 +434,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   href={item.href}
                   scroll={false}
                   {...sideMenus[item.id]}
-                  onClick={(event) => retap(event, item.href, active)}
+                  onClick={(event) => retap(event, item.href)}
                   draggable={false}
                   aria-keyshortcuts="Shift+F10"
                   aria-current={active ? "page" : undefined}
@@ -517,7 +517,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 href={item.href}
                 scroll={false}
                 {...menu}
-                onClick={(event) => retap(event, item.href, active)}
+                onClick={(event) => retap(event, item.href)}
                 draggable={false}
                 aria-keyshortcuts="ArrowUp"
                 aria-current={active ? "page" : undefined}

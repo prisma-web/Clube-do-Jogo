@@ -2,12 +2,12 @@
 
 import { usePathname } from "next/navigation";
 import { useLayoutEffect } from "react";
-import { installScrollRestoration, setRenderedPath } from "./scroll-restoration";
+import { installScrollRestoration, startPage } from "./scroll-restoration";
 
 export function ScrollRestoration() {
   const pathname = usePathname();
   useLayoutEffect(() => {
-    setRenderedPath(pathname);
+    startPage(pathname);
   }, [pathname]);
   useLayoutEffect(() => {
     installScrollRestoration();

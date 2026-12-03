@@ -42,7 +42,7 @@ export function ClubCard({
   children: React.ReactNode;
 }) {
   return (
-    <section id={id} aria-label={label} className={cn("card flex min-w-0 scroll-mt-24 flex-col overflow-hidden", className)}>
+    <section id={id} aria-label={label} className={cn("card flex min-w-0 flex-col overflow-hidden", className)}>
       <div className="flex min-h-11 items-center justify-between gap-3 pl-4 pr-2 pt-1">
         <h2 className="text-footnote font-medium uppercase tracking-wide text-label-2">{label}</h2>
         {href && (

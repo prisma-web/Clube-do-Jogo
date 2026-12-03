@@ -3,6 +3,7 @@
 import { animate, type AnimationPlaybackControls } from "motion/react";
 import { useCallback, useLayoutEffect, useRef, type HTMLAttributes, type ReactNode } from "react";
 import { motionTokens, prefersReducedMotion } from "@/lib/motion";
+import { isRestoringScroll, moveWithinPage, scrollBeforeUpdate } from "@/lib/scroll-restoration";
 import {
   TAB_SWIPE,
   entranceOffset,
@@ -10,6 +11,7 @@ import {
   lockDirection,
   releaseVelocity,
   shouldCommit,
+  tabScrollTarget,
 } from "./tab-swipe-gesture";
 
 const NO_TAB_SWIPE = "data-no-tab-swipe";
@@ -288,6 +290,27 @@ export function useTabBar<T extends string>(opts: TabSwipeOptions<T>) {
   }, []);
 }
 
+function placeTab(p: Panel, kept: Map<string, number>, previous: string, value: string, swiped: boolean) {
+  const bar = bars.find((b) => tabGroupOf(b.opts) === p.group && shown(b.el));
+  if (!bar || isRestoringScroll() || p.el.closest(OVERLAY)) return;
+  const root = document.documentElement;
+  const from = scrollBeforeUpdate();
+  kept.set(previous, from);
+  p.el.style.minHeight = "";
+  const box = bar.el.getBoundingClientRect();
+  const target = tabScrollTarget({
+    from,
+    barTop: box.top + scrollY,
+    barBottom: box.bottom + scrollY,
+    headerBottom: parseFloat(getComputedStyle(root).scrollPaddingTop) || 0,
+    kept: kept.get(value),
+    swiped,
+  });
+  const missing = target + root.clientHeight - root.scrollHeight;
+  if (missing > 0) p.el.style.minHeight = `${Math.ceil(p.el.offsetHeight + missing)}px`;
+  moveWithinPage(target);
+}
+
 export interface TabPanelOptions {
   tabs?: ReadonlyArray<string>;
   group?: string;
@@ -320,9 +343,14 @@ export function useTabPanel({ tabs, group, value, enabled = true }: TabPanelOpti
     }
   }, []);
 
+  const keptScroll = useRef(new Map<string, number>());
+  const shownValue = useRef(value);
   useLayoutEffect(() => {
     const p = panel.current;
     const e = entrance;
+    const previous = shownValue.current;
+    shownValue.current = value;
+    if (p && previous !== value) placeTab(p, keptScroll.current, previous, value, e?.value === value && e.group === p.group);
     if (!p || !e || e.value !== value || e.group !== p.group) return;
     entrance = null;
     const el = p.el;

@@ -21,6 +21,7 @@ import { useStaleQuery } from "@/hooks/use-stale-query";
 import { CLUB_MEMBERS_KEY, fetchClubMembers, type ClubMember } from "@/lib/club-members";
 import { previewText, type ThreadKind, type ThreadMessage } from "@/lib/conversation";
 import { copyText } from "@/lib/invites";
+import { isRestoringScroll } from "@/lib/scroll-restoration";
 import { createClient } from "@/lib/supabase/client";
 import { dayKey, formatDayHeading } from "@/lib/when";
 import { cn } from "@/lib/utils";
@@ -197,7 +198,8 @@ export function Conversation({
     const previous = tracker.current;
     tracker.current = { ids: new Set(messages.map((message) => message.id)), firstId: messages[0]?.id ?? null };
     if (!previous) {
-      if (startAtEnd) {
+      if (startAtEnd && isRestoringScroll()) pinned.current = false;
+      else if (startAtEnd) {
         scrollToEnd();
         requestAnimationFrame(() => {
           if (pinned.current) scrollToEnd();

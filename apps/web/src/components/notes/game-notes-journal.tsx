@@ -18,6 +18,7 @@ import { useStaleQuery } from "@/hooks/use-stale-query";
 import { replaceUrlParams, useUrlDialog, useUrlParams } from "@/hooks/use-url-state";
 import { fetchGame } from "@/lib/data";
 import { prefersReducedMotion } from "@/lib/motion";
+import { isRestoringScroll } from "@/lib/scroll-restoration";
 import { createClient } from "@/lib/supabase/client";
 import type { Game, LocalNote } from "@/lib/types";
 import { formatDayHeading } from "@/lib/when";
@@ -181,7 +182,7 @@ function Journal({ gameId }: { gameId: string }) {
   useLayoutEffect(() => {
     if (opened.current || !notes?.length) return;
     opened.current = true;
-    if (new URLSearchParams(window.location.search).get("nota")) {
+    if (isRestoringScroll() || new URLSearchParams(window.location.search).get("nota")) {
       pinned.current = false;
       return;
     }

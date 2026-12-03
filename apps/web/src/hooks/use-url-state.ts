@@ -78,7 +78,7 @@ export function useUrlTab<T extends string>(key: string, values: readonly T[], f
   const setValue = useCallback((next: T) => {
     if (next === value) return;
     setStored(next);
-    pushUrl({ [key]: next === fallback ? null : next }, { __clubeAppNavigation: true });
+    replaceUrl({ [key]: next === fallback ? null : next });
   }, [fallback, key, setStored, value]);
   return [value, setValue, fromUrl || storedReady] as const;
 }

@@ -92,6 +92,7 @@ export default function RootLayout({
             }}
           />
         )}
+        <ScrollRestoration />
         {localMvp ? (
           children
         ) : (
@@ -100,7 +101,6 @@ export default function RootLayout({
             <PwaRegistration />
           </>
         )}
-        <ScrollRestoration />
         <KeyboardState />
       </body>
     </html>
