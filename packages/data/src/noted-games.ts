@@ -2,7 +2,14 @@ import { DataError } from './errors';
 import type { DataSupabaseClient } from './supabase';
 
 export interface NotedGame {
-  game: { id: string; title: string; image_url: string | null; release_year: number | null };
+  game: {
+    id: string;
+    title: string;
+    image_url: string | null;
+    release_year: number | null;
+    platforms: string[] | null;
+    custom_club_id: string | null;
+  };
   count: number;
   latest: string;
 }
@@ -14,7 +21,7 @@ export async function readNotedGames(supabase: DataSupabaseClient, userId: strin
   for (let start = 0; ; start += PAGE_SIZE) {
     const { data, error } = await supabase
       .from('game_notes')
-      .select('created_at,game:games(id,title,image_url,release_year)')
+      .select('created_at,game:games(id,title,image_url,release_year,platforms,custom_club_id)')
       .eq('user_id', userId)
       .order('created_at', { ascending: false })
       .order('id')

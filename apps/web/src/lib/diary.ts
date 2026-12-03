@@ -54,12 +54,6 @@ export interface FavoriteEntry {
   created_at: string;
 }
 
-export interface NotedGame {
-  game: DiaryGame;
-  count: number;
-  latest: string;
-}
-
 export interface ListSummary extends GameList {
   item_count: number;
   covers: DiaryGame[];
@@ -486,30 +480,6 @@ export async function fetchGameNotesCount(supabase: DataSupabaseClient, userId: 
     .eq("game_id", gameId);
   if (error) fail(error);
   return count || 0;
-}
-
-const NOTES_PAGE_SIZE = 1000;
-
-export async function fetchNotedGames(supabase: DataSupabaseClient, userId: string): Promise<NotedGame[]> {
-  const games = new Map<string, NotedGame>();
-  for (let start = 0; ; start += NOTES_PAGE_SIZE) {
-    const { data, error } = await supabase
-      .from("game_notes")
-      .select(`created_at,game:games(${DIARY_GAME_COLUMNS})`)
-      .eq("user_id", userId)
-      .order("created_at", { ascending: false })
-      .order("id")
-      .range(start, start + NOTES_PAGE_SIZE - 1);
-    if (error) fail(error);
-    const rows = (data || []) as unknown as Array<GameRow & { created_at: string }>;
-    for (const { game, created_at } of rows) {
-      if (!game) continue;
-      const known = games.get(game.id);
-      if (known) known.count += 1;
-      else games.set(game.id, { game, count: 1, latest: created_at });
-    }
-    if (rows.length < NOTES_PAGE_SIZE) return [...games.values()];
-  }
 }
 
 export async function fetchIsFavorite(supabase: DataSupabaseClient, userId: string, gameId: string): Promise<boolean> {
