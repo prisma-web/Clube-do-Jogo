@@ -136,6 +136,7 @@ export function ImageGalleryModal({ visible, title, images, activeIndex, onActiv
       if (pinching.value || leaving.value) return;
       if (mode.value === 'none') {
         if (zoom.value > MIN_ZOOM + 0.01) mode.set('pan');
+        else if (event.translationX === 0 && event.translationY === 0) return;
         else mode.set(Math.abs(event.translationX) >= Math.abs(event.translationY) ? 'page' : 'dismiss');
       }
       if (mode.value === 'page') {

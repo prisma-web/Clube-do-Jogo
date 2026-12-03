@@ -291,10 +291,10 @@ function NotesEditor({ gameId, snapshotMonth, personal, markers }: PrivateNotesP
                       accessibilityRole="button"
                       accessibilityLabel={`Opções da anotação de ${formatShortDate(note.createdAt)}`}
                       hitSlop={8}
-                      style={styles.bubbleMenu}
+                      style={[styles.bubbleMenu, note.imageDataUrl && styles.bubbleMenuOverImage]}
                       testID={`note-menu-${note.id}`}
                     >
-                      <Ionicons name="chevron-down" size={14} color="rgba(255,255,255,0.7)" />
+                      <Ionicons name="chevron-down" size={14} color={note.imageDataUrl ? colors.white : colors.zinc400} />
                     </Pressable>
                   ) : null}
                   {note.imageDataUrl ? (
@@ -347,7 +347,7 @@ function NotesEditor({ gameId, snapshotMonth, personal, markers }: PrivateNotesP
                 contentFit="cover"
               />
               <Pressable onPress={removeImage} accessibilityRole="button" accessibilityLabel="Remover imagem" style={styles.previewRemove}>
-                <Ionicons name="close" size={13} color={colors.zinc950} />
+                <Ionicons name="close" size={13} color={colors.black} />
               </Pressable>
             </View>
           ) : null}
@@ -436,7 +436,7 @@ function NotesEditor({ gameId, snapshotMonth, personal, markers }: PrivateNotesP
 
       {galleryIndex !== null ? <ImageGalleryModal
         visible={galleryIndex !== null}
-        title="anotações"
+        title="Anotações"
         images={noteImages.urls}
         activeIndex={galleryIndex ?? 0}
         onActiveIndexChange={setGalleryIndex}
@@ -677,8 +677,8 @@ const useStyles = themedStyles(colors => ({
     borderRadius: radii.full,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(9,9,11,0.35)',
   },
+  bubbleMenuOverImage: { backgroundColor: 'rgba(9,9,11,0.45)' },
   statusBar: {
     gap: spacing.xs,
     borderRadius: radii.md,
