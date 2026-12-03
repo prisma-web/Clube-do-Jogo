@@ -111,7 +111,7 @@ export function ClubShowcaseCard({
           club={club}
           className="absolute inset-0 transition-transform duration-700 ease-smooth group-hover:scale-[1.04]"
         />
-        <span aria-hidden className="absolute inset-0 bg-[linear-gradient(to_top,rgb(0_0_0/0.78),rgb(0_0_0/0.25)_55%,rgb(0_0_0/0.05))]" />
+        <span aria-hidden className="absolute inset-0 bg-[linear-gradient(to_top,rgb(0_0_0/0.82),rgb(0_0_0/0.58)_40%,transparent_85%)]" />
         <div className="absolute inset-x-4 bottom-3 text-white">
           <h2 className="font-display truncate text-title1 leading-tight">{club.name}</h2>
           <p className="mt-1 flex min-h-6 items-center gap-2 text-subhead text-white/85">

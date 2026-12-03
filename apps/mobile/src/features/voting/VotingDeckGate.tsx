@@ -250,7 +250,7 @@ const useStyles = themedStyles((colors, { decor, button }) => ({
     borderColor: colors.hairline,
     backgroundColor: colors.surface,
     padding: spacing.xl,
-    ...(decor && { ...decorPanel(decor, 'dialog'), borderLeftWidth: decor.dialogAccentWidth, borderLeftColor: decor.ink }),
+    ...decorPanel(decor, 'dialog'),
   },
   close: { position: 'absolute', zIndex: 2, top: spacing.md, right: spacing.md, padding: spacing.xs },
   eyebrow: { ...typography.tiny, color: colors.violet300, marginRight: spacing.xxxl },

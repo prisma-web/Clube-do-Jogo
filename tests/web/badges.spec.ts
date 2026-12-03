@@ -9,7 +9,7 @@ async function closeQuickVoting(page: Page) {
 }
 
 test('cartões de selo mostram a barra lateral colorida nos temas e a medalha abre popover no ranking', async ({ page }) => {
-  await page.goto('/c/clube-do-jogo');
+  await page.goto('/c/clube-do-jogo?aba=estante');
   await closeQuickVoting(page);
 
   const shelf = page.getByTestId('club-badges');
@@ -41,7 +41,7 @@ test('cartões de selo mostram a barra lateral colorida nos temas e a medalha ab
     expect(new Set(cards.map(card => card.borderLeftColor)).size).toBe(3);
   }
 
-  await page.goto('/c/clube-do-jogo/ranking');
+  await page.goto('/c/clube-do-jogo?aba=votacao');
   await closeQuickVoting(page);
 
   await page.getByRole('button', { name: /Ver quem votou/ }).first().click();
@@ -53,5 +53,5 @@ test('cartões de selo mostram a barra lateral colorida nos temas e a medalha ab
   await medal.click();
 
   await expect(page.locator('.club-badge-popover')).toBeVisible();
-  await expect(page).toHaveURL(/\/c\/clube-do-jogo\/ranking\?/);
+  await expect(page).toHaveURL(/\/c\/clube-do-jogo\?aba=votacao/);
 });

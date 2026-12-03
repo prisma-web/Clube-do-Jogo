@@ -15,34 +15,13 @@ import { Poster } from "@/components/ui/poster";
 import { useStaleQuery } from "@/hooks/use-stale-query";
 import { diaryKeys, fetchGameDiary, type DiaryGame, type GameDiary } from "@/lib/diary";
 import type { ClubCycle, Game } from "@/lib/types";
-import { dayDistance } from "@/lib/when";
-import { cn, formatMonth, formatShortDate } from "@/lib/utils";
-import { cycleGameName, type GameStatus } from "@clube-do-jogo/domain";
-
-function cycleTiming(cycle: ClubCycle, past: boolean) {
-  if (past) {
-    const start = cycle.started_at ? formatShortDate(cycle.started_at) : null;
-    const end = cycle.closed_at || cycle.ends_at;
-    return start && end ? `${start} – ${formatShortDate(end)}` : formatMonth(cycle.month);
-  }
-  if (!cycle.ends_at) return cycle.started_at ? `Desde ${formatShortDate(cycle.started_at)}` : null;
-  const days = dayDistance(new Date(cycle.ends_at));
-  if (days > 1) return `Faltam ${days} dias`;
-  if (days === 1) return "Termina amanhã";
-  if (days === 0) return "Termina hoje";
-  return "Encerrando";
-}
+import { cn } from "@/lib/utils";
+import { cycleGameName, cycleTiming, groupProgress, progressGroupLabel, type GameStatus } from "@clube-do-jogo/domain";
 
 const statusDot: Record<ClassProgressRow["status"], string> = {
   finished: "bg-sys-green",
   started: "bg-sys-blue",
   not_started: "bg-label-3",
-};
-const groupOrder = ["finished", "started", "not_started"] as const;
-const groupLabel: Record<ClassProgressRow["status"], (count: number) => string> = {
-  finished: (count) => (count === 1 ? "finalizou" : "finalizaram"),
-  started: () => "jogando",
-  not_started: (count) => (count === 1 ? "não começou" : "não começaram"),
 };
 
 function MemberStrip({
@@ -57,25 +36,15 @@ function MemberStrip({
   const label = `Progresso do clube: ${rows
     .map((row) => `${row.profile.name || "Membro"}, ${progressMeta[row.status].label.toLowerCase()}`)
     .join("; ")}`;
-  const groups = groupOrder
-    .map((status) => ({ status, rows: rows.filter((row) => row.status === status) }))
-    .filter((group) => group.rows.length > 0);
-  const content = groups.map(({ status, rows: members }) => {
-    return (
-      <span key={status} aria-hidden className="inline-flex flex-col items-start gap-1.5">
-        <AvatarStack
-          people={members.map((row) => ({ ...row.profile, id: row.user_id }))}
-          max={4}
-          size="size-8"
-        />
-        <span className="flex items-center gap-1.5 whitespace-nowrap text-footnote text-label-2">
-          <span className={cn("size-2 shrink-0 rounded-full", statusDot[status])} />
-          <span className="tabular font-semibold text-label">{members.length}</span>
-          {groupLabel[status](members.length)}
-        </span>
+  const content = groupProgress(rows).map((group) => (
+    <span key={group.status} aria-hidden className="inline-flex flex-col items-start gap-1.5">
+      <AvatarStack people={group.rows.map((row) => ({ ...row.profile, id: row.user_id }))} max={4} size="size-8" />
+      <span className="tabular flex items-center gap-1.5 whitespace-nowrap text-footnote text-label-2">
+        <span className={cn("size-2 shrink-0 rounded-full", statusDot[group.status])} />
+        {progressGroupLabel(group.status, group.rows.length)}
       </span>
-    );
-  });
+    </span>
+  ));
   const className = "flex min-h-11 min-w-0 flex-wrap items-start gap-x-6 gap-y-3 text-left";
   const linkClass = cn(className, "rounded-button transition-opacity hover:opacity-85");
   return onOpen ? (
@@ -118,13 +87,13 @@ export const CycleActions = personal(function CycleActions({
     if (status !== undefined) report.current?.(status);
   }, [status]);
   return (
-    <div className="grid min-h-11 grid-cols-2 items-center gap-2 sm:flex sm:flex-wrap">
+    <div className="flex min-h-11 flex-wrap items-center gap-2">
       <Button onClick={() => setLogOpen(true)} className="px-4 sm:px-5">
         <NotebookPen aria-hidden />
         Registrar
       </Button>
-      <GameStatusMenu game={game} className="min-w-0 sm:min-w-[9.75rem]" />
-      <ButtonLink href={`/jogos/${game.id}/anotacoes`} variant="plain" className="col-span-2 px-3">
+      <GameStatusMenu game={game} className="min-w-0 flex-1 px-3.5 sm:min-w-[9.75rem] sm:flex-none" />
+      <ButtonLink href={`/jogos/${game.id}/anotacoes`} variant="plain" className="w-full px-3 sm:w-auto">
         <NotebookText aria-hidden />
         Suas anotações
       </ButtonLink>
@@ -152,7 +121,9 @@ export function CycleHero({
   actions?: React.ReactNode;
   headingLevel?: 1 | 2;
 }) {
-  const art = game.screenshot_urls?.[0]?.trim() || null;
+  const [brokenArt, setBrokenArt] = useState<string | null>(null);
+  const screenshot = game.screenshot_urls?.[0]?.trim() || null;
+  const art = screenshot === brokenArt ? null : screenshot;
   const Heading = headingLevel === 1 ? "h1" : "h2";
   const name = cycleGameName(cycle, { withYear: past });
   const timing = cycleTiming(cycle, past);
@@ -163,7 +134,12 @@ export function CycleHero({
     >
       {art && (
         <div className="relative aspect-[5/2] bg-fill-3 min-[720px]:order-2 min-[720px]:aspect-auto">
-          <img src={art} alt="" className="absolute inset-0 size-full object-cover" />
+          <img
+            src={art}
+            alt=""
+            onError={() => setBrokenArt(art)}
+            className="absolute inset-0 size-full object-cover"
+          />
         </div>
       )}
       <div className="relative space-y-4 p-4 sm:p-6">

@@ -2,7 +2,7 @@
 
 import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import type { GameStatus } from "@clube-do-jogo/domain";
+import { projectedProgress, type GameStatus } from "@clube-do-jogo/domain";
 import { useApp } from "@/components/app-provider";
 import { ConversationCard, NextMeetingCard } from "@/components/club/club-cards";
 import { CycleActions, CycleHero } from "@/components/club/cycle-hero";
@@ -16,13 +16,6 @@ import { RetrospectiveBanner } from "@/components/retrospective/retrospective-ba
 import { ButtonLink } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { createClient } from "@/lib/supabase/client";
-import type { ProgressStatus } from "@/lib/types";
-
-function projected(status: GameStatus | null): ProgressStatus | null {
-  if (status === "playing" || status === "paused") return "started";
-  if (status === "finished" || status === "completed") return "finished";
-  return null;
-}
 
 export function NowTab({ onOpenMembers }: { onOpenMembers: () => void }) {
   const { club, clubId } = useClub();
@@ -40,7 +33,7 @@ export function NowTab({ onOpenMembers }: { onOpenMembers: () => void }) {
   const meetings = useMeetings();
   const thread = useThread("cycle", activeCycle?.id || (isDemo && month ? `demo-${month}` : null));
   const progress = useClassProgress(game?.id);
-  const mine = diaryStatus && diaryStatus.gameId === game?.id ? projected(diaryStatus.status) : null;
+  const mine = diaryStatus && diaryStatus.gameId === game?.id ? projectedProgress(diaryStatus.status) : null;
   const rows: ClassProgressRow[] | undefined =
     progress.data && mine
       ? progress.data.map((row) => (row.user_id === user?.id ? { ...row, status: mine } : row))

@@ -221,7 +221,7 @@ const useStyles = themedStyles((colors, { decor }) => ({
     borderColor: colors.hairline,
     maxHeight: '85%',
     overflow: 'hidden',
-    ...(decor && { ...decorPanel(decor, 'dialog'), borderLeftWidth: decor.dialogAccentWidth, borderLeftColor: decor.ink }),
+    ...decorPanel(decor, 'dialog'),
   },
   sheetFull: { height: '90%', maxHeight: '90%' },
   handleArea: { alignItems: 'center', paddingTop: spacing.sm, paddingBottom: spacing.xs, ...(decor && { backgroundColor: decor.panelDeep }) },

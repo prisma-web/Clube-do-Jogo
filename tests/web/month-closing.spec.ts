@@ -14,10 +14,8 @@ test('estante, gráfico sem distorção, volta para a discussão e contraste do 
   await page.goto('/c/clube-do-jogo');
   await closeQuickVoting(page);
 
-  const entry = page.locator('.club-shelf-entry');
-  await expect(entry).toBeVisible();
-  await entry.click();
-  await expect(page).toHaveURL(/\/c\/clube-do-jogo\/estante$/);
+  await page.getByRole('tab', { name: 'Estante', exact: true }).click();
+  await expect(page).toHaveURL(/\/c\/clube-do-jogo\?aba=estante$/);
 
   const backCover = page.locator('.month-back-cover');
   await expect(backCover).toBeVisible();

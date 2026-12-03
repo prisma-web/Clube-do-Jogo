@@ -21,7 +21,7 @@ import { NoClubState } from '@/features/clubs';
 import { VotingDeckGate } from '@/features/voting/VotingDeckGate';
 import { useBacklog, useRanking, useVote } from '@/state/queries';
 import { usePersistentState } from '@/hooks/use-persistent-state';
-import { decorAccentPanel, decorInk, decorInkText, decorSquare, themedStyles, useThemeColors, useThemeDecor, radii, spacing, typography } from '@/theme';
+import { decorInk, decorInkText, decorPanel, decorSquare, themedStyles, useThemeColors, useThemeDecor, radii, spacing, typography } from '@/theme';
 import {
   buildRankingGroups,
   computeRankingPlacements,
@@ -512,7 +512,7 @@ const useStyles = themedStyles((colors, { decor }) => ({
     backgroundColor: colors.surfaceSofter,
     padding: spacing.md,
     gap: spacing.md,
-    ...decorAccentPanel(decor),
+    ...decorPanel(decor),
   },
   cardLeader: {
     borderColor: 'rgba(251,191,36,0.3)',

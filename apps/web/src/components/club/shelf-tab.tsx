@@ -38,7 +38,7 @@ export function ShelfTab() {
               closing ? (
                 <div className="space-y-4">
                   <MonthBackCover closing={closing} />
-                  <div className="card px-4 pb-2 sm:px-5">
+                  <div className="card flow-root px-4 pb-2 sm:px-5">
                     <MonthStoryTimeline closing={closing} />
                   </div>
                 </div>

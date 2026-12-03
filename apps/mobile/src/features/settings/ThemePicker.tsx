@@ -71,7 +71,6 @@ const useStyles = themedStyles((colors, { decor }) => ({
   optionSelected: {
     borderColor: colors.violet400,
     backgroundColor: colors.surface,
-    ...(decor && { boxShadow: `inset ${decor.accentWidth}px 0 0 ${decor.ink}` }),
   },
   optionLocked: { opacity: 0.55 },
   swatches: { flexDirection: 'row', gap: 5 },
