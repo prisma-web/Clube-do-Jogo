@@ -51,7 +51,7 @@ export default function AppearanceSettings() {
         />
         <ListRow
           title="Reduzir movimento"
-          subtitle="Troca deslizes e zooms por dissolves"
+          subtitle="Menos deslizes e zooms"
           trailing={<Switch label="Reduzir movimento" checked={reduceMotion} onCheckedChange={setReduceMotion} />}
         />
       </ListSection>

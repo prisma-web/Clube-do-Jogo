@@ -16,12 +16,12 @@ const cardWidth: Record<number, string> = {
   1: "[--card:min(50vw,calc(1.3*var(--fan-row,20svh)))] sm:[--card:12.5rem]",
   2: "[--card:min(40vw,calc(1.1*var(--fan-row,20svh)))] sm:[--card:11.5rem]",
   3: "[--card:min(27vw,var(--fan-row,20svh))] sm:[--card:10.5rem]",
-  4: "max-sm:[--lean:0] [--card:min(40vw,calc(0.75*var(--fan-row,20svh)))] sm:[--card:9.75rem]",
+  4: "max-sm:px-[calc(50%-var(--card)-0.5rem)] max-sm:[--lean:0] [--card:min(40vw,calc(0.75*var(--fan-row,20svh)))] sm:[--card:9.75rem]",
   5: "max-sm:[--lean:0] [--card:min(27vw,calc(0.75*var(--fan-row,20svh)))] sm:[--card:8.75rem]",
   6: "max-sm:[--lean:0] [--card:min(27vw,calc(0.75*var(--fan-row,20svh)))] sm:[--card:7.5rem]",
 };
 
-const handWidth = "[--card:min(36vw,var(--fan-row,20svh))] sm:[--card:8.75rem]";
+const handWidth = "[--card:min(40vw,calc(1.15*var(--fan-row,20svh)))] sm:[--card:8.75rem]";
 
 function fan(index: number, count: number) {
   const offset = index - (count - 1) / 2;

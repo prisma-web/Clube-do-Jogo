@@ -109,7 +109,7 @@ export function ThemeSelector() {
                   </span>
                 )}
                 <ThemeColors colors={option.colors} className="mb-2" />
-                <span className="block truncate pr-7 text-subhead font-semibold text-label">{option.name}</span>
+                <span className="block truncate text-subhead font-semibold text-label">{option.name}</span>
               </button>
             );
           })}
