@@ -123,7 +123,7 @@ function HighlightsSection({ data, scale, onSelectStage }: { data: Retrospective
         {data.highlights.map(highlight => {
           const text = highlightText(highlight, stagesByMonth.get(highlight.month), scale);
           return (
-            <button key={highlight.kind} type="button" onClick={() => onSelectStage(highlight.month)} className="flex min-w-0 items-center gap-3 rounded-2xl border border-white/6 bg-black/20 p-2.5 text-left outline-none transition hover:border-violet-400/30 focus-visible:ring-2 focus-visible:ring-violet-400">
+            <button key={highlight.kind} type="button" onClick={() => onSelectStage(highlight.month)} className="flex min-w-0 items-center gap-3 rounded-2xl border border-white/6 bg-black/20 p-2.5 text-left outline-none transition hover:border-violet-400/30 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-violet-400">
               <span className="block h-16 w-12 shrink-0 overflow-hidden rounded-lg bg-zinc-900"><CoverImage src={gameCoverUrl(highlight.coverUrl)} alt="" /></span>
               <span className="min-w-0 flex-1">
                 <span className="block text-[9px] font-black uppercase tracking-wider text-violet-300">{retrospectiveHighlightLabels[highlight.kind]}</span>
@@ -146,7 +146,7 @@ function CriteriaLeadersSection({ data, scale, onSelectStage }: { data: Retrospe
       <ul className="space-y-2">
         {data.criteriaLeaders.map((leader, index) => (
           <li key={leader.criterion}>
-            <button type="button" onClick={() => onSelectStage(leader.month)} className="w-full rounded-xl px-1 py-1.5 text-left outline-none transition hover:bg-white/[0.03] focus-visible:ring-2 focus-visible:ring-violet-400">
+            <button type="button" onClick={() => onSelectStage(leader.month)} className="w-full rounded-xl px-1 py-1.5 text-left outline-none transition hover:bg-white/[0.03] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-violet-400">
               <span className="flex items-baseline justify-between gap-3 text-xs">
                 <span className="min-w-0 truncate"><strong className="font-black text-zinc-200">{ratingCriterionLabels[leader.criterion]}</strong><span className="text-zinc-500"> · {leader.gameTitle}</span></span>
                 <strong className="shrink-0 tabular-nums text-violet-200">{formatRating(leader.average, scale)}</strong>
@@ -236,7 +236,7 @@ function PersonalOverview({ data, personal, comparison, scale, signedIn, onSelec
         )}
       </Card>
       {outlier && (
-        <button type="button" onClick={() => onSelectStage(outlier.month)} className="block w-full rounded-3xl border border-amber-400/25 bg-amber-400/10 p-4 text-left outline-none transition hover:border-amber-400/40 focus-visible:ring-2 focus-visible:ring-violet-400 sm:p-5">
+        <button type="button" onClick={() => onSelectStage(outlier.month)} className="block w-full rounded-3xl border border-amber-400/25 bg-amber-400/10 p-4 text-left outline-none transition hover:border-amber-400/40 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-violet-400 sm:p-5">
           <span className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-[0.18em] text-amber-300"><BarChart3 className="size-3.5" />Onde mais discordou do clube</span>
           <strong className="mt-1.5 block truncate text-base font-black text-zinc-100">{outlier.gameTitle}</strong>
           <span className="mt-1 block text-xs font-bold text-zinc-400">Nota {formatRating(outlier.myRating, scale)} contra média {formatRating(outlier.clubAverage, scale)} do clube ({outlier.delta > 0 ? '+' : '−'}{formatRating(Math.abs(outlier.delta), scale)})</span>
@@ -300,7 +300,7 @@ function PlayersBlock({ stage, scale, onOpenMember }: { stage: RetrospectiveStag
         <ul className="flex flex-wrap gap-2">
           {players.map(member => (
             <li key={member.profile.id}>
-              <button type="button" onClick={() => onOpenMember(member.profile.id)} title={`Ver a jornada de ${memberName(member.profile)}`} className="inline-flex min-h-9 items-center gap-2 rounded-full border border-white/8 bg-black/20 py-1 pl-1 pr-2.5 text-xs font-bold outline-none transition hover:border-violet-400/35 hover:bg-violet-500/10 focus-visible:ring-2 focus-visible:ring-violet-400">
+              <button type="button" onClick={() => onOpenMember(member.profile.id)} title={`Ver a jornada de ${memberName(member.profile)}`} className="inline-flex min-h-9 items-center gap-2 rounded-full border border-white/8 bg-black/20 py-1 pl-1 pr-2.5 text-xs font-bold outline-none transition hover:border-violet-400/35 hover:bg-violet-500/10 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-violet-400">
               <Avatar src={member.profile.avatar_url} crop={member.profile.avatar_crop} name={member.profile.name} className="size-7 text-[9px]" />
               <span className="max-w-24 truncate text-zinc-200">{memberName(member.profile)}</span>
               {member.status === 'finished' ? <CheckCircle2 aria-label="Finalizou" className="size-3.5 text-emerald-400" /> : <span className="text-[10px] text-amber-300">{progressStatusLabels.started}</span>}

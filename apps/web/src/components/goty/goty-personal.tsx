@@ -90,7 +90,7 @@ export function GotyPersonal({
               disabled={!open}
               onClick={() => choose?.(main)}
               aria-label={mainPick ? `Trocar ${main.name}: ${mainPick.game_title}` : `Escolher ${main.name}`}
-              className="w-28 shrink-0 rounded-[calc(var(--r-card)-4px)] outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] disabled:cursor-default sm:w-32"
+              className="w-28 shrink-0 rounded-[calc(var(--r-card)-4px)] outline-none focus-visible:outline-2 focus-visible:outline-[var(--accent)] disabled:cursor-default sm:w-32"
             >
               {mainPick ? (
                 <Poster src={cover(mainPick)} title={mainPick.game_title} className="w-full" />
@@ -129,7 +129,7 @@ export function GotyPersonal({
                   onClick={() => choose?.(category)}
                   className="group block w-full min-w-0 whitespace-normal text-left outline-none disabled:cursor-default"
                 >
-                  <span aria-hidden className="block rounded-[calc(var(--r-card)-4px)] outline outline-2 outline-offset-2 outline-transparent group-focus-visible:outline-[var(--accent)]">
+                  <span aria-hidden className="block rounded-[calc(var(--r-card)-4px)] outline outline-2 -outline-offset-2 outline-transparent group-focus-visible:outline-[var(--accent)]">
                     {pick ? <Poster src={cover(pick)} title={pick.game_title} className="w-full" /> : <Slot slug={category.slug} />}
                   </span>
                   <span className="mt-2 flex items-start gap-1 text-caption text-label-2">

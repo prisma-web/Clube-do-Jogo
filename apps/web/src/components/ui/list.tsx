@@ -69,7 +69,7 @@ export function ListRow({
     subtitle && "min-h-[3.25rem]",
     className,
   );
-  const interactive = "transition-colors duration-100 hover:bg-fill-4 active:bg-fill-3";
+  const interactive = "transition-colors duration-100 hover:bg-fill-4 active:bg-fill-3 focus-visible:rounded-card";
   if (href)
     return (
       <li>
