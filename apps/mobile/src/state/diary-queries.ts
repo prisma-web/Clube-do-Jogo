@@ -33,6 +33,7 @@ import {
   markNotificationsRead,
   saveFavorite,
   saveFollow,
+  saveProfileShowcase,
   saveStatus,
   updateLog,
   type DiaryEntry,
@@ -48,7 +49,7 @@ import {
   type ShelfEntry,
 } from './diary-data';
 
-export type { DiaryEntry, DiaryGame, FavoriteEntry, GameClubRelation, GameDiary, ListDetail, ListSummary, LogInput, ShelfEntry };
+export type { DiaryEntry, DiaryGame, FavoriteEntry, ProfileShowcase, GameClubRelation, GameDiary, ListDetail, ListSummary, LogInput, ShelfEntry };
 
 type Context = ReturnType<typeof useAppInternal>;
 
@@ -321,6 +322,18 @@ export function useProfileShowcase(userId?: string) {
     enabled: live(context) && Boolean(target),
     staleTime: 5 * 60_000,
     queryFn: () => fetchProfileShowcase(account(), target!),
+  });
+}
+
+export function useSaveProfileShowcase() {
+  const context = useAppInternal();
+  return useMutation<void, Error, ProfileShowcase>({
+    mutationFn: async showcase => {
+      if (!context.isDemo) await saveProfileShowcase(account(), me(context), showcase);
+    },
+    onSuccess: (_data, showcase) => {
+      context.queryClient.setQueryData(diaryKey(context, 'showcase', me(context)), showcase);
+    },
   });
 }
 

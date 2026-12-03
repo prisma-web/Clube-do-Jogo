@@ -98,3 +98,20 @@ export function framingToStore(framing: Readonly<Record<string, BackdropFraming>
   }
   return Object.keys(stored).length ? stored : null;
 }
+
+function seededRandom(seed: string) {
+  let state = [...seed].reduce((hash, char) => Math.imul(hash ^ char.charCodeAt(0), 2654435761) >>> 0, 2166136261);
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = state;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export function backdropCuts(count: number, seed: string): number[] {
+  const next = seededRandom(seed);
+  const first = next() < 0.5 ? 1 : -1;
+  return Array.from({ length: Math.max(0, count - 1) }, (_, index) => (index % 2 ? -first : first) * (0.45 + next() * 1.1));
+}

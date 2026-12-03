@@ -1,0 +1,215 @@
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { Image } from 'expo-image';
+import Animated, { useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
+import {
+  DEFAULT_FRAMING,
+  FAVORITE_SLOTS,
+  backdropCuts,
+  backdropFraming,
+  backdropGames,
+  type BackdropFraming,
+  type BackdropTone,
+} from '@clube-do-jogo/domain';
+import { gameCoverUrl } from '@/lib/media';
+import { Fade } from '@/components/Fade';
+import { FilterView } from '@/features/themes/FilterView';
+import { useNativeTheme, useThemeColors } from '@/theme';
+import { useFavorites, useProfileShowcase } from '@/state/diary-queries';
+import {
+  VITRINE_COVER_SIZE,
+  VITRINE_HEIGHT,
+  coverTransform,
+  vitrinePanels,
+  type Size,
+  type VitrineEdge,
+  type VitrinePanelGeometry,
+} from './vitrine-geometry';
+
+export interface VitrineGame {
+  id: string;
+  title: string;
+  image_url: string | null;
+}
+
+export interface LiveFraming extends BackdropFraming {
+  id: string | null;
+}
+
+export function useVitrineData(userId: string) {
+  const favorites = useFavorites(userId);
+  const showcase = useProfileShowcase(userId);
+  const entries = useMemo(() => favorites.data ?? [], [favorites.data]);
+  const hand = useMemo(() => {
+    const highlights = entries.filter(entry => entry.position).map(entry => entry.game);
+    return (highlights.length ? highlights : entries.map(entry => entry.game)).slice(0, FAVORITE_SLOTS);
+  }, [entries]);
+  const games = useMemo(
+    () => backdropGames(showcase.data?.gameIds, entries.map(entry => entry.game), hand),
+    [entries, hand, showcase.data?.gameIds],
+  );
+  return {
+    favorites: entries.map(entry => entry.game),
+    showcase: showcase.data,
+    hand,
+    games,
+    settled: !favorites.isLoading && !showcase.isLoading,
+  };
+}
+
+export function framingMap(games: readonly VitrineGame[], stored: unknown): Record<string, BackdropFraming> {
+  return Object.fromEntries(games.map(game => [game.id, backdropFraming(stored, game.id)]));
+}
+
+export function toneColor(tone: BackdropTone, accent: string) {
+  return tone.key === 'accent' ? accent : `hsl(${tone.hue}, ${tone.saturation}%, 50%)`;
+}
+
+export function VitrineBand({ seed, games, framing, tone, intensity, width, live, selectedId, revealOnLoad = true, onSizes, children }: {
+  seed: string;
+  games: readonly VitrineGame[];
+  framing: Readonly<Record<string, BackdropFraming>>;
+  tone: BackdropTone;
+  intensity: number;
+  width: number;
+  live?: SharedValue<LiveFraming>;
+  selectedId?: string | null;
+  revealOnLoad?: boolean;
+  onSizes?: (sizes: Record<string, Size>) => void;
+  children?: ReactNode;
+}) {
+  const colors = useThemeColors();
+  const theme = useNativeTheme();
+  const urls = games.map(game => gameCoverUrl(game.image_url));
+  const geometry = useMemo(() => vitrinePanels(backdropCuts(games.length, seed), width, VITRINE_HEIGHT), [games.length, seed, width]);
+  const [sizes, setSizes] = useState<Record<string, Size | 'failed'>>({});
+  const ready = urls.every(url => sizes[url]);
+  const reveal = useSharedValue(revealOnLoad ? 0 : 1);
+
+  useEffect(() => {
+    if (!revealOnLoad || !ready || !games.length) return;
+    reveal.set(theme.reduceMotion ? 1 : withTiming(1, { duration: 400 }));
+  }, [games.length, ready, reveal, revealOnLoad, theme.reduceMotion]);
+
+  useEffect(() => {
+    if (!onSizes) return;
+    const known: Record<string, Size> = {};
+    for (const [url, size] of Object.entries(sizes)) if (size !== 'failed') known[url] = size;
+    onSizes(known);
+  }, [onSizes, sizes]);
+
+  const onSize = useCallback((url: string, size: Size | 'failed') => {
+    setSizes(current => (current[url] ? current : { ...current, [url]: size }));
+  }, [setSizes]);
+
+  const revealStyle = useAnimatedStyle(() => ({ opacity: reveal.value }));
+  const tinted = (tone.saturation > 0 || tone.key === 'accent') && intensity > 0;
+  const tint = toneColor(tone, colors.violet400);
+
+  return (
+    <View style={[styles.band, { width, backgroundColor: colors.surface }]}>
+      {games.length ? (
+        <Animated.View style={[StyleSheet.absoluteFill, revealStyle]}>
+          {games.map((game, index) => {
+            const known = sizes[urls[index]];
+            return (
+              <Panel
+                key={`${index}-${game.id}`}
+                id={game.id}
+                url={urls[index]}
+                geometry={geometry[index]}
+                bandWidth={width}
+                image={known && known !== 'failed' ? known : VITRINE_COVER_SIZE}
+                framing={framing[game.id] ?? DEFAULT_FRAMING}
+                live={live}
+                dimmed={Boolean(selectedId) && selectedId !== game.id}
+                depth={tone.depth}
+                tint={tinted ? tint : null}
+                tintOpacity={intensity / 100}
+                onSize={onSize}
+              />
+            );
+          })}
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.background, opacity: 0.22 }]} />
+          {theme.isLight ? <View style={[StyleSheet.absoluteFill, styles.lightWash]} /> : null}
+          <View style={[StyleSheet.absoluteFill, theme.isLight ? styles.vignetteLight : styles.vignette]} />
+        </Animated.View>
+      ) : null}
+      <Fade color={colors.background} height={96} />
+      {children}
+    </View>
+  );
+}
+
+function Panel({ id, url, geometry, bandWidth, image, framing, live, dimmed, depth, tint, tintOpacity, onSize }: {
+  id: string;
+  url: string;
+  geometry: VitrinePanelGeometry;
+  bandWidth: number;
+  image: Size;
+  framing: BackdropFraming;
+  live?: SharedValue<LiveFraming>;
+  dimmed: boolean;
+  depth: number;
+  tint: string | null;
+  tintOpacity: number;
+  onSize: (url: string, size: Size | 'failed') => void;
+}) {
+  const box = { width: geometry.boxWidth, height: VITRINE_HEIGHT };
+  const base = coverTransform(box, image, framing);
+  const imageStyle = useAnimatedStyle(() => {
+    const current = live && live.value.id === id ? live.value : framing;
+    const cover = coverTransform(box, image, current);
+    return { transform: [{ translateX: cover.translateX }, { translateY: cover.translateY }, { scale: cover.scale }] };
+  });
+  return (
+    <View style={[StyleSheet.absoluteFill, dimmed && styles.dimmed]} pointerEvents="none">
+      <EdgeClip edge={geometry.left} side="left" bandWidth={bandWidth}>
+        <EdgeClip edge={geometry.right} side="right" bandWidth={bandWidth}>
+          <View style={[styles.box, { left: geometry.boxLeft, width: geometry.boxWidth }]}>
+            <FilterView filter={[{ grayscale: 1 }, { brightness: 0.9 * depth }, { contrast: 1.3 }]} style={StyleSheet.absoluteFill}>
+              <Animated.View style={[styles.imageFrame, { width: base.width, height: base.height }, imageStyle]}>
+                <Image
+                  source={{ uri: url }}
+                  style={StyleSheet.absoluteFill}
+                  contentFit="cover"
+                  onLoad={event => onSize(url, { width: event.source.width, height: event.source.height })}
+                  onError={() => onSize(url, 'failed')}
+                />
+              </Animated.View>
+            </FilterView>
+            {tint ? <View style={[StyleSheet.absoluteFill, { backgroundColor: tint, opacity: tintOpacity, mixBlendMode: 'color' }]} /> : null}
+            <View style={[StyleSheet.absoluteFill, styles.lighten]} />
+            <View style={[StyleSheet.absoluteFill, styles.panelVignette]} />
+          </View>
+        </EdgeClip>
+      </EdgeClip>
+    </View>
+  );
+}
+
+function EdgeClip({ edge, side, bandWidth, children }: { edge: VitrineEdge | null; side: 'left' | 'right'; bandWidth: number; children: ReactNode }) {
+  if (!edge) return <>{children}</>;
+  const span = bandWidth * 3;
+  const left = side === 'left' ? edge.x : edge.x - span;
+  return (
+    <View style={[styles.clip, { left, width: span, transform: [{ skewX: `${edge.skewDeg}deg` }] }]}>
+      <View style={[styles.clip, { left: -left, width: bandWidth, transform: [{ skewX: `${-edge.skewDeg}deg` }] }]}>
+        {children}
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  band: { height: VITRINE_HEIGHT, overflow: 'hidden' },
+  clip: { position: 'absolute', top: 0, height: VITRINE_HEIGHT, overflow: 'hidden' },
+  box: { position: 'absolute', top: 0, height: VITRINE_HEIGHT, overflow: 'hidden', isolation: 'isolate' },
+  imageFrame: { position: 'absolute', left: 0, top: 0 },
+  lighten: { backgroundColor: 'hsl(198, 50%, 9%)', mixBlendMode: 'lighten' },
+  panelVignette: { experimental_backgroundImage: 'radial-gradient(ellipse 70% 65% at 50% 45%, transparent 40%, rgba(0,0,0,0.6))' },
+  lightWash: { backgroundColor: 'rgba(255,255,255,0.5)' },
+  vignette: { experimental_backgroundImage: 'radial-gradient(ellipse at 50% 40%, transparent 45%, rgba(0,0,0,0.6) 100%)' },
+  vignetteLight: { experimental_backgroundImage: 'radial-gradient(ellipse at 50% 40%, transparent 45%, rgba(0,0,0,0.12) 100%)' },
+  dimmed: { opacity: 0.55 },
+});
