@@ -3,7 +3,6 @@ import { Keyboard, Pressable, Text, TextInput, View, useWindowDimensions, type L
 import { Image } from 'expo-image';
 import Animated, {
   scrollTo,
-  useAnimatedKeyboard,
   useAnimatedReaction,
   useAnimatedRef,
   useAnimatedScrollHandler,
@@ -12,11 +11,13 @@ import Animated, {
   type AnimatedRef,
   type SharedValue,
 } from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSafeAreaFrame } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
 import { Button } from '@/components/Button';
 import { useKeepFormAboveKeyboard } from '@/components/Screen';
+import { keyboardOverlap } from '@/hooks/keyboard-core';
+import { useKeyboardHeight } from '@/hooks/use-keyboard-height';
 import { Sheet } from '@/components/Sheet';
 import { EmptyState, ErrorState, LoadingState } from '@/components/StateViews';
 import { ImageGalleryModal } from '@/features/media/ImageGalleryModal';
@@ -94,14 +95,14 @@ function NotesEditor({ gameId, snapshotMonth, personal, markers }: PrivateNotesP
   });
 
   function onListContentSize(_width: number, height: number) {
-    const first = contentHeight.value === 0;
+    const first = contentHeight.get() === 0;
     contentHeight.set(height);
-    if (followEnd.current || atEnd.value) listRef.current?.scrollToEnd({ animated: !first });
+    if (followEnd.current || atEnd.get()) listRef.current?.scrollToEnd({ animated: !first });
     followEnd.current = false;
   }
 
   function onListLayout(event: LayoutChangeEvent) {
-    if (keyboardLift.value === 0) viewportBase.set(event.nativeEvent.layout.height);
+    if (keyboardLift.get() === 0) viewportBase.set(event.nativeEvent.layout.height);
   }
 
   const fromCache = !notesQuery.data && Boolean(offline.cache);
@@ -445,22 +446,31 @@ function KeyboardSpacer({ lift, listRef, atEnd, contentHeight, viewportBase }: {
   contentHeight: SharedValue<number>;
   viewportBase: SharedValue<number>;
 }) {
-  const keyboard = useAnimatedKeyboard();
-  const insets = useSafeAreaInsets();
-  const bottomInset = insets.bottom;
+  const keyboard = useKeyboardHeight();
+  const frame = useSafeAreaFrame();
+  const windowHeight = frame.y + frame.height;
+  const spacerRef = useRef<View>(null);
+  const viewBottom = useSharedValue(-1);
   useAnimatedReaction(
-    () => Math.max(0, keyboard.height.value - bottomInset),
+    () => (viewBottom.get() < 0 ? 0 : keyboardOverlap(keyboard.height.get(), windowHeight, viewBottom.get())),
     (next, previous) => {
       if (next === previous) return;
       lift.set(next);
-      if (atEnd.value && viewportBase.value > 0) {
-        scrollTo(listRef, 0, Math.max(0, contentHeight.value - (viewportBase.value - next)), false);
+      if (atEnd.get() && viewportBase.get() > 0) {
+        scrollTo(listRef, 0, Math.max(0, contentHeight.get() - (viewportBase.get() - next)), false);
       }
     },
   );
-  const style = useAnimatedStyle(() => ({ height: lift.value }));
+  const style = useAnimatedStyle(() => ({ height: lift.get() }));
   const styles = useStyles();
-  return <Animated.View style={[styles.keyboardSpacer, style]} pointerEvents="none" />;
+  return (
+    <Animated.View
+      ref={spacerRef}
+      style={[styles.keyboardSpacer, style]}
+      pointerEvents="none"
+      onLayout={() => spacerRef.current?.measureInWindow((_x, y, _width, height) => viewBottom.set(y + height))}
+    />
+  );
 }
 
 function NoteThumb({ uri, maxWidth, onPress }: { uri: string; maxWidth: number; onPress: () => void }) {
