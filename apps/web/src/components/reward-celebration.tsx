@@ -2,10 +2,11 @@
 
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { motion } from 'motion/react';
-import { Check, Gift, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import type { RewardGrant } from '@/lib/types';
 import { formatMonth } from '@/lib/utils';
 import { isThemeId } from '@/lib/themes';
+import { easeOutExpo } from '@/lib/motion';
 import { useBackDismiss } from '@/hooks/use-back-dismiss';
 import { Button, IconButton } from './ui/button';
 
@@ -30,7 +31,7 @@ export function RewardCelebration({
   onUseTheme: (themeId: string) => Promise<void>;
 }) {
   const month = formatMonth(grant.reward.cycle?.month || grant.reward.club_month, { includeYear: false });
-  const gameTitle = grant.reward.cycle?.game?.title || 'o jogo do clube';
+  const gameTitle = grant.reward.cycle?.game?.title;
   const canUseTheme = grant.reward.kind === 'theme' && isThemeId(grant.reward.theme_id);
   const imageUrl = grant.reward.image_url || '/reward-unlock.svg';
   useBackDismiss(true, () => void onAcknowledge());
@@ -62,40 +63,23 @@ export function RewardCelebration({
           </DialogPrimitive.Close>
 
           <div className="relative z-10">
-            <motion.div
-              initial={{ scale: 0.35, rotate: -14, opacity: 0 }}
-              animate={{ scale: 1, rotate: 0, opacity: 1 }}
-              transition={{ type: 'spring', stiffness: 260, damping: 18, delay: 0.08 }}
-              className="mx-auto grid size-14 place-items-center rounded-[30%] bg-accent text-accent-fg"
-              aria-hidden="true"
-            >
-              <Gift className="size-7" />
-            </motion.div>
-
-            <p className="mt-4 text-footnote font-medium text-accent-text">Conquista desbloqueada</p>
-            <DialogPrimitive.Title className="font-display mx-auto mt-1 max-w-sm text-title1 text-label">
-              Você recebeu uma recompensa!
+            <DialogPrimitive.Title className="font-display mx-auto max-w-sm px-8 text-title1 text-label">
+              {grant.reward.name}
             </DialogPrimitive.Title>
             <DialogPrimitive.Description className="mx-auto mt-2 max-w-sm text-subhead text-label-2">
-              Por ter finalizado o jogo de {month}: <strong className="font-semibold text-label">{gameTitle}</strong>.
+              Sua recompensa por terminar {gameTitle ? <><strong className="font-semibold text-label">{gameTitle}</strong>, o jogo de {month}</> : `o jogo de ${month}`}.
             </DialogPrimitive.Description>
 
             <motion.div
-              initial={{ y: 18, scale: 0.92, opacity: 0 }}
-              animate={{ y: 0, scale: 1, opacity: 1 }}
-              transition={{ type: 'spring', stiffness: 220, damping: 22, delay: 0.2 }}
-              className="relative mx-auto my-5 grid aspect-[4/3] w-full max-w-[250px] place-items-center overflow-hidden rounded-card bg-accent-soft"
+              initial={{ scale: 0.8, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              transition={{ duration: 0.5, ease: easeOutExpo, delay: 0.08 }}
+              className="relative mx-auto mb-5 mt-6 grid aspect-[4/3] w-full max-w-[250px] place-items-center overflow-hidden rounded-card bg-accent-soft"
             >
               <img src={imageUrl} alt="" className="relative z-10 h-[82%] w-[82%] object-contain" />
             </motion.div>
 
-            <div className="card flex items-start gap-3 p-4 text-left">
-              <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-accent-soft text-accent-text"><Check className="size-4" /></span>
-              <div className="min-w-0">
-                <strong className="block text-headline text-label">{grant.reward.name}</strong>
-                <p className="mt-0.5 text-footnote text-label-2">{grant.reward.description || 'Um novo item cosmético foi adicionado à sua coleção.'}</p>
-              </div>
-            </div>
+            {grant.reward.description && <p className="mx-auto max-w-sm text-subhead text-label">{grant.reward.description}</p>}
 
             <div className="mt-5 grid gap-2">
               {canUseTheme && (
@@ -104,7 +88,7 @@ export function RewardCelebration({
                 </Button>
               )}
               <Button block variant={canUseTheme ? 'plain' : 'filled'} size={canUseTheme ? 'md' : 'lg'} onClick={() => void onAcknowledge()}>
-                {canUseTheme ? 'Agora não' : 'Que demais!'}
+                {canUseTheme ? 'Agora não' : 'Fechar'}
               </Button>
             </div>
           </div>

@@ -1,4 +1,4 @@
-import { Award, Film, Gamepad2, Mic2, Sparkles, Trophy, Users } from "lucide-react";
+import { Award, Film, Gamepad2, Mic2, Trophy, Users, Video } from "lucide-react";
 import type { GotyNomineeKind } from "@clube-do-jogo/domain";
 import { Poster } from "@/components/ui/poster";
 import { cn } from "@/lib/utils";
@@ -7,7 +7,7 @@ const kindIcon: Record<GotyNomineeKind, typeof Award> = {
   game: Gamepad2,
   performance: Mic2,
   adaptation: Film,
-  creator: Sparkles,
+  creator: Video,
   esports_athlete: Trophy,
   esports_team: Trophy,
   user_creation: Users,

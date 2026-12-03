@@ -128,6 +128,13 @@
     box-shadow: var(--card-shadow);
     border-radius: var(--r-card);
   }
+  .list-title {
+    color: var(--label-2);
+    font-size: var(--text-subhead);
+    font-weight: 600;
+    line-height: var(--text-subhead--line-height);
+    letter-spacing: var(--text-subhead--letter-spacing);
+  }
   .hairline-b {
     box-shadow: inset 0 -0.5px 0 var(--separator);
   }
@@ -186,16 +193,16 @@
   to { transform: translateY(100%); }
 }
 @keyframes ui-dialog-in {
-  from { opacity: 0; transform: scale(0.94); }
+  from { opacity: 0; transform: scale(0.96); }
 }
 @keyframes ui-dialog-out {
   to { opacity: 0; transform: scale(0.97); }
 }
 @keyframes ui-alert-in {
-  from { opacity: 0; transform: scale(1.1); }
+  from { opacity: 0; transform: scale(1.05); }
 }
 @keyframes ui-toast-in {
-  from { opacity: 0; transform: translateY(16px) scale(0.92); }
+  from { opacity: 0; transform: translateY(16px) scale(0.96); }
 }
 @keyframes ui-toast-out {
   to { opacity: 0; transform: translateY(8px) scale(0.96); }
@@ -232,30 +239,30 @@
   animation: ui-fade-out 220ms ease-out forwards;
 }
 .ui-sheet[data-state="open"] {
-  animation: ui-sheet-in var(--spring-smooth-dur) var(--spring-smooth);
+  animation: ui-sheet-in 400ms var(--ease-sheet);
 }
 .ui-sheet[data-state="closed"] {
-  animation: ui-sheet-out 320ms var(--spring-fast) forwards;
+  animation: ui-sheet-out 260ms var(--ease-sheet) forwards;
 }
 @media (min-width: 640px) {
   .ui-sheet[data-state="open"] {
-    animation: ui-fade-in 200ms ease-out, ui-dialog-in var(--spring-smooth-dur) var(--spring-smooth);
+    animation: ui-dialog-in 260ms var(--ease-out-expo);
   }
   .ui-sheet[data-state="closed"] {
-    animation: ui-dialog-out 180ms ease-out forwards;
+    animation: ui-dialog-out 150ms var(--ease-out-soft) forwards;
   }
 }
 .ui-alert[data-state="open"] {
-  animation: ui-fade-in 160ms ease-out, ui-alert-in var(--spring-snappy-dur) var(--spring-snappy);
+  animation: ui-alert-in 240ms var(--ease-out-expo);
 }
 .ui-alert[data-state="closed"] {
   animation: ui-fade-out 150ms ease-out forwards;
 }
 .ui-toast[data-state="open"] {
-  animation: ui-toast-in var(--spring-smooth-dur) var(--spring-smooth);
+  animation: ui-toast-in 300ms var(--ease-out-expo);
 }
 .ui-toast[data-state="closed"] {
-  animation: ui-toast-out 220ms var(--spring-fast) forwards;
+  animation: ui-toast-out 180ms var(--ease-out-soft) forwards;
 }
 @keyframes ui-tab-pop {
   40% { transform: scale(0.86); }
@@ -266,7 +273,7 @@
 }
 @media (max-width: 899px) {
   .ui-push {
-    animation: ui-push-in 420ms var(--spring-smooth);
+    animation: ui-push-in 360ms var(--ease-sheet);
   }
 }
 
@@ -309,22 +316,19 @@ img[data-arrival="late"],
   animation: ui-fade-in 200ms ease-out;
 }
 
-@keyframes ui-skeleton-in {
-  from { opacity: 0; }
-}
 @keyframes ui-skeleton-pulse {
   50% { opacity: 0.55; }
 }
 .ui-skeleton {
-  animation: ui-skeleton-in 160ms ease-out 400ms both, ui-skeleton-pulse 1.6s ease-in-out 560ms infinite;
+  animation: ui-fade-in 160ms ease-out 400ms both, ui-skeleton-pulse 1.6s ease-in-out 560ms infinite;
 }
 [aria-busy="true"] .ui-skeleton {
   animation: ui-skeleton-pulse 1.6s ease-in-out infinite;
 }
 @media (prefers-reduced-motion: reduce) {
-  .ui-skeleton { animation: ui-skeleton-in 160ms ease-out 400ms both; }
+  .ui-skeleton { animation: ui-fade-in 160ms ease-out 400ms both; }
   [aria-busy="true"] .ui-skeleton { animation: none; }
 }
 :root[data-reduce-motion="true"] .ui-skeleton {
-  animation: ui-skeleton-in 160ms ease-out 400ms both;
+  animation: ui-fade-in 160ms ease-out 400ms both;
 }

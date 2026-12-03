@@ -379,7 +379,7 @@ export function Composer({
         </div>
         {spoiler && (
           <label className="flex min-h-11 items-center gap-2 px-3 pb-1 text-footnote text-label-2">
-            <span className="shrink-0 font-semibold text-accent-text">⚠️ {spoilerLabels.toggle}</span>
+            <span className="shrink-0 font-semibold text-accent-text">{spoilerLabels.toggle}</span>
             <input
               value={spoilerHint}
               maxLength={SPOILER_HINT_MAX_LENGTH}

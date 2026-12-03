@@ -61,7 +61,7 @@ export function GotyClubCard({ base }: { base: string }) {
     >
       <Link href={href} className="block px-4 pb-3 pt-4 transition-colors hover:bg-fill-4">
         <span className="flex items-center justify-between gap-3">
-          <span className="inline-flex items-center gap-1.5 text-footnote font-medium uppercase tracking-wide text-label-2">
+          <span className="list-title inline-flex items-center gap-1.5">
             <Crown aria-hidden className="rating-star size-4" strokeWidth={1.8} />
             {event.title}
           </span>

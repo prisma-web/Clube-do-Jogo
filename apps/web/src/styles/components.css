@@ -111,7 +111,7 @@
 }
 
 body,
-.theme-shell { transition: background-color 220ms var(--ease-snappy), color 180ms var(--ease-snappy), border-color 180ms var(--ease-snappy); }
+.theme-shell { transition: background-color 220ms var(--ease-out-soft), color 180ms var(--ease-out-soft), border-color 180ms var(--ease-out-soft); }
 @media (min-width: 960px) {
   .theme-ambient {
     mask-image: linear-gradient(to bottom, #000 0%, #000 58%, transparent 100%);
@@ -149,8 +149,7 @@ body,
 }
 
 .club-badge-medal {
-  border: 1px solid color-mix(in srgb, var(--badge-tone) 70%, transparent);
-  background: color-mix(in srgb, var(--badge-tone) 28%, var(--bg-raised));
-  box-shadow: 0 0 0 2px var(--bg-raised);
+  background: var(--badge-tone);
+  color: rgb(20 17 10);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.4), 0 0 0 2px var(--bg-2);
 }
-li.club-badge-card[data-badge-kind] { border-left: 3px solid color-mix(in srgb, var(--badge-tone) 60%, transparent); }

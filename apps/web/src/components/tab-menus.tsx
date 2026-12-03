@@ -18,7 +18,7 @@ import {
   Settings,
   Shapes,
   SlidersHorizontal,
-  Sparkles,
+  Disc3,
   Star,
   Trophy,
   UserRound,
@@ -93,7 +93,7 @@ export function useTabMenuSpecs({
       items: [
         { key: "popular", label: "Populares", icon: icon(Flame) },
         ...(localCatalogPreview ? [] : [{ key: "rated", label: "Melhores notas", icon: icon(Star) }]),
-        { key: "recent", label: "Lançamentos", icon: icon(Sparkles) },
+        { key: "recent", label: "Lançamentos", icon: icon(Disc3) },
         { key: "anticipated", label: "Anos futuros", icon: icon(CalendarClock) },
         { key: "buscar", label: "Buscar", icon: icon(Search) },
         { key: "filtros", label: "Filtros", icon: icon(SlidersHorizontal) },

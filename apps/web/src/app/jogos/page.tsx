@@ -5,7 +5,7 @@ import { GameMarksProvider } from "@/components/game/game-wheel";
 import { CatalogPending } from "@/components/catalog-pending";
 
 import { useEffect, useRef, useState } from "react";
-import { CalendarClock, CloudOff, Flame, LayoutGrid, List, Search, SlidersHorizontal, Sparkles, Star, X } from "lucide-react";
+import { CalendarClock, CloudOff, Flame, LayoutGrid, List, Search, SlidersHorizontal, Disc3, Star, X } from "lucide-react";
 import { shiftMonth } from "@/lib/utils";
 import type { DiscoverItem, DiscoverSource } from "@/lib/types";
 import { useStaleQuery } from "@/hooks/use-stale-query";
@@ -43,7 +43,7 @@ const sources: Array<{
 }> = [
   { value: "popular", label: "Populares", Icon: Flame },
   { value: "rated", label: "Melhores notas", Icon: Star },
-  { value: "recent", label: "Lançamentos", Icon: Sparkles },
+  { value: "recent", label: "Lançamentos", Icon: Disc3 },
   { value: "anticipated", label: "Anos futuros", Icon: CalendarClock },
 ];
 const localCatalogPreview =

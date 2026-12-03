@@ -2,37 +2,23 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import {
-  CalendarClock,
-  Compass,
-  Footprints,
-  Globe,
-  HelpCircle,
-  IdCard,
-  Link2,
-  Pause,
-  Play,
-  RotateCcw,
-  SkipBack,
-  SkipForward,
-  TriangleAlert,
-  UserRound,
-  X,
-} from 'lucide-react';
+import { CalendarClock, Compass, Globe, IdCard, Pause, Play, SkipBack, SkipForward, TriangleAlert, UserRound, X } from 'lucide-react';
 import {
   getRetrospectiveAvailability,
   retrospectiveScopeLabels,
   type RetrospectiveYearData,
 } from '@clube-do-jogo/domain';
 import { useApp } from '@/components/app-provider';
-import { TabBar } from '@/components/ui/segmented';
+import { Button, IconButton } from '@/components/ui/button';
+import { EmptyState } from '@/components/ui/empty-state';
+import { PageHeader } from '@/components/ui/page';
+import { Segmented, TabBar } from '@/components/ui/segmented';
 import { Skeleton } from '@/components/ui/skeleton';
 import { TabPanel } from '@/components/ui/tab-swipe';
 import { useRatingScale } from '@/hooks/use-rating-scale';
 import { useStaleQuery } from '@/hooks/use-stale-query';
 import { useStoredFlag } from '@/hooks/use-stored-flag';
 import { useUrlQuery } from '@/hooks/use-url-state';
-import { cn } from '@/lib/utils';
 import { RetrospectiveDetailPanel } from './retrospective-detail-panel';
 import { KpiStrip } from './retrospective-kpis';
 import { RetrospectiveMap } from './retrospective-map';
@@ -68,14 +54,13 @@ function prefersReducedMotion(): boolean {
 }
 
 function JourneyControls({ index, total, playing, onPrevious, onToggle, onNext, onStop }: { index: number; total: number; playing: boolean; onPrevious: () => void; onToggle: () => void; onNext: () => void; onStop: () => void }) {
-  const button = 'grid size-10 place-items-center rounded-xl border border-white/8 bg-black/20 text-zinc-300 transition hover:text-white disabled:opacity-35';
   return (
-    <div className="flex items-center gap-2 rounded-2xl border border-violet-400/25 bg-violet-500/10 p-1.5 pl-3">
-      <span className="min-w-0 flex-1 truncate text-xs font-extrabold text-violet-100">Ciclo {index + 1} de {total}</span>
-      <button type="button" aria-label="Ciclo anterior" onClick={onPrevious} disabled={index <= 0} className={button}><SkipBack className="size-4" /></button>
-      <button type="button" aria-label={playing ? 'Pausar percurso' : 'Continuar percurso'} onClick={onToggle} className={button}>{playing ? <Pause className="size-4" /> : <Play className="size-4" />}</button>
-      <button type="button" aria-label="Próximo ciclo" onClick={onNext} disabled={index >= total - 1} className={button}><SkipForward className="size-4" /></button>
-      <button type="button" aria-label="Encerrar percurso" onClick={onStop} className={button}><X className="size-4" /></button>
+    <div className="flex items-center gap-1">
+      <span className="tabular min-w-0 flex-1 truncate text-subhead text-label-2">Ciclo {index + 1} de {total}</span>
+      <IconButton variant="plain" label="Ciclo anterior" onClick={onPrevious} disabled={index <= 0}><SkipBack /></IconButton>
+      <IconButton variant="plain" label={playing ? 'Pausar percurso' : 'Continuar percurso'} onClick={onToggle}>{playing ? <Pause /> : <Play />}</IconButton>
+      <IconButton variant="plain" label="Próximo ciclo" onClick={onNext} disabled={index >= total - 1}><SkipForward /></IconButton>
+      <IconButton variant="plain" label="Encerrar percurso" onClick={onStop}><X /></IconButton>
     </div>
   );
 }
@@ -83,24 +68,11 @@ function JourneyControls({ index, total, playing, onPrevious, onToggle, onNext, 
 function LoadingState() {
   return (
     <div className="mx-auto max-w-6xl space-y-5" aria-label="Carregando retrospectiva">
-      <Skeleton className="h-24 w-full rounded-3xl" />
+      <Skeleton className="h-24 w-full rounded-card" />
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{Array.from({ length: 4 }, (_, index) => <Skeleton key={index} className="h-14" />)}</div>
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_24rem]">
-        <Skeleton className="h-[26rem] w-full rounded-3xl" />
-        <Skeleton className="h-[26rem] w-full rounded-3xl" />
-      </div>
-    </div>
-  );
-}
-
-function MessageState({ icon: Icon, title, text, action }: { icon: React.ComponentType<{ className?: string }>; title: string; text: string; action?: React.ReactNode }) {
-  return (
-    <div className="mx-auto grid min-h-[50dvh] max-w-md place-items-center text-center">
-      <div>
-        <Icon className="mx-auto size-9 text-zinc-600" />
-        <h1 className="mt-3 text-lg font-black">{title}</h1>
-        <p className="mt-1.5 text-sm leading-relaxed text-zinc-500">{text}</p>
-        {action}
+        <Skeleton className="h-[26rem] w-full rounded-card" />
+        <Skeleton className="h-[26rem] w-full rounded-card" />
       </div>
     </div>
   );
@@ -113,7 +85,7 @@ function ViewTabs({ view, onChange }: { view: RetrospectiveView; onChange: (view
       label="Modo da retrospectiva"
       value={view}
       onChange={onChange}
-      className="mt-5 flex w-full"
+      className="flex w-full"
       options={viewTabs.map(({ view: tab, label, icon: Icon }) => ({
         value: tab,
         label: (
@@ -124,14 +96,6 @@ function ViewTabs({ view, onChange }: { view: RetrospectiveView; onChange: (view
         ),
       }))}
     />
-  );
-}
-
-function HeaderAction({ icon: Icon, label, onClick }: { icon: React.ComponentType<{ className?: string }>; label: string; onClick: () => void }) {
-  return (
-    <button type="button" onClick={onClick} className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-white/8 bg-black/20 px-3 text-xs font-extrabold text-zinc-300 transition hover:border-violet-400/30 hover:text-white">
-      <Icon className="size-4 text-violet-300" />{label}
-    </button>
   );
 }
 
@@ -258,11 +222,11 @@ export function RetrospectiveExperience({ initialYear }: { initialYear: number }
   }
 
   if (!availability.active) {
-    return <MessageState icon={CalendarClock} title={`Retrospectiva ${availability.year} encerrada`} text={`Este especial ficou disponível até ${availability.endsLabel}.`} />;
+    return <EmptyState icon={<CalendarClock />} title={`Retrospectiva ${availability.year} encerrada`} message={`Este especial ficou disponível até ${availability.endsLabel}.`} />;
   }
   if (authLoading || query.isInitialLoading || (!data && !query.error)) return <LoadingState />;
   if (!data) {
-    return <MessageState icon={TriangleAlert} title="Não foi possível abrir a retrospectiva" text={query.error?.message || 'Tente novamente em instantes.'} action={<button type="button" onClick={() => void query.refresh()} className="mt-4 inline-flex h-11 items-center gap-2 rounded-xl bg-violet-600 px-4 text-sm font-extrabold"><RotateCcw className="size-4" />Tentar de novo</button>} />;
+    return <EmptyState icon={<TriangleAlert />} title="Não foi possível abrir a retrospectiva" message={query.error?.message || 'Tente novamente em instantes.'} action={<Button variant="tinted" onClick={() => void query.refresh()}>Tentar de novo</Button>} />;
   }
 
   const subtitle = view === 'personal' && personal
@@ -270,37 +234,29 @@ export function RetrospectiveExperience({ initialYear }: { initialYear: number }
     : view === 'card' ? 'Um cartão do ano para guardar ou compartilhar' : 'A jornada do clube, ciclo a ciclo';
 
   return (
-    <div className="mx-auto max-w-6xl animate-fade-in space-y-5">
+    <div className="mx-auto max-w-6xl space-y-5">
       <RetrospectiveOnboarding open={helpOpen || !onboardingSeen} onClose={closeOnboarding} />
-      <header className="relative overflow-hidden rounded-[28px] border border-white/8 bg-white/[0.025] p-5 sm:p-6">
-        <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-violet-500/10 to-transparent" />
-        <div className="relative flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-          <div className="min-w-0">
-            <span className="flex flex-wrap items-center gap-2 text-[10px] font-black uppercase tracking-[0.2em] text-violet-300">
-              Retrospectiva
-              {data.isPartialYear && <span className="rounded-full border border-violet-400/25 px-2 py-0.5 text-[9px] tracking-wider text-violet-200">Ano em andamento</span>}
-              <span className="rounded-full border border-amber-300/30 bg-amber-300/10 px-2 py-0.5 text-[9px] tracking-wider text-amber-200">Disponível até 31 jan 2027</span>
-            </span>
-            <h1 className="mt-1 text-2xl font-black tracking-tight sm:text-3xl">Mapa-Múndi {data.year}</h1>
-            <p className="mt-1 text-sm text-zinc-400">{subtitle}</p>
-            <div className="mt-3 flex flex-wrap gap-2">
-              <HeaderAction icon={HelpCircle} label="Como funciona" onClick={() => setHelpOpen(true)} />
-              <HeaderAction icon={Link2} label="Copiar link" onClick={() => void copyLink()} />
-            </div>
-          </div>
-          {data.availableYears.length > 1 && (
-            <div role="radiogroup" aria-label="Ano" className="flex flex-wrap gap-1.5">
-              {data.availableYears.map(option => (
-                <button key={option} type="button" role="radio" aria-checked={option === data.year} onClick={() => changeYear(option)} className={cn('h-9 rounded-xl px-3 text-xs font-black tabular-nums transition', option === data.year ? 'bg-violet-500/15 text-violet-200' : 'text-zinc-500 hover:text-zinc-200')}>{option}</button>
-              ))}
-            </div>
-          )}
+      <PageHeader title={`Retrospectiva ${data.year}`} subtitle={subtitle} />
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <div className="flex gap-2">
+          <Button variant="gray" size="sm" onClick={() => setHelpOpen(true)}>Como funciona</Button>
+          <Button variant="gray" size="sm" onClick={() => void copyLink()}>Copiar link</Button>
         </div>
-        <ViewTabs view={view} onChange={changeView} />
-      </header>
+        {data.availableYears.length > 1 && (
+          <Segmented
+            label="Ano"
+            size="sm"
+            value={String(data.year)}
+            onChange={option => changeYear(Number(option))}
+            options={data.availableYears.map(option => ({ value: String(option), label: option }))}
+          />
+        )}
+        <span className="text-footnote text-label-2">{data.isPartialYear ? 'Ano em andamento · ' : ''}Disponível até {availability.endsLabel}</span>
+      </div>
+      <ViewTabs view={view} onChange={changeView} />
 
       {!stages.length ? (
-        <MessageState icon={Compass} title={`Nenhum ciclo em ${data.year}`} text="Quando o clube fechar o primeiro jogo do ano, a jornada aparece aqui." />
+        <EmptyState icon={<Compass />} title={`Nenhum ciclo em ${data.year}`} message="Quando o clube fechar o primeiro jogo do ano, a jornada aparece aqui." />
       ) : (
         <TabPanel id="retrospective-modes" tabs={viewValues} value={view} className="space-y-5">
           <KpiStrip data={data} personal={personal} view={view} scale={scale} onSelectStage={selectStage} />
@@ -308,12 +264,17 @@ export function RetrospectiveExperience({ initialYear }: { initialYear: number }
             <RetrospectivePassport data={data} personal={personal} scale={scale} onSelectMember={selectMember} />
           ) : (
             <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_24rem] xl:items-start">
-              <section className="min-w-0 rounded-3xl border border-white/8 bg-white/[0.025] p-4 sm:p-6">
-                <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-                  <h2 className="text-sm font-black text-zinc-200">{stages.length} {stages.length === 1 ? 'ciclo' : 'ciclos'} no mapa</h2>
-                  {!journeyActive && <button type="button" onClick={startJourney} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-violet-400/25 bg-violet-500/10 px-3.5 text-xs font-extrabold text-violet-200 transition hover:bg-violet-500/20"><Footprints className="size-4" />Percorrer ciclos</button>}
+              <section className="card min-w-0 p-4 sm:p-6">
+                <div className="mb-5 flex min-h-11 flex-wrap items-center justify-between gap-3">
+                  {journeyActive ? (
+                    <div className="min-w-0 flex-1"><JourneyControls index={Math.max(0, selectedIndex)} total={stages.length} playing={journeyPlaying} onPrevious={() => stepJourney(-1)} onToggle={() => setJourneyPlaying(playing => !playing)} onNext={() => stepJourney(1)} onStop={stopJourney} /></div>
+                  ) : (
+                    <>
+                      <h2 className="text-headline text-label">{stages.length} {stages.length === 1 ? 'ciclo' : 'ciclos'} no mapa</h2>
+                      <Button variant="tinted" size="sm" onClick={startJourney}><Play aria-hidden />Percorrer ciclos</Button>
+                    </>
+                  )}
                 </div>
-                {journeyActive && <div className="mb-5"><JourneyControls index={Math.max(0, selectedIndex)} total={stages.length} playing={journeyPlaying} onPrevious={() => stepJourney(-1)} onToggle={() => setJourneyPlaying(playing => !playing)} onNext={() => stepJourney(1)} onStop={stopJourney} /></div>}
                 <RetrospectiveMap stages={stages} scope={scope} personal={personal} comparison={comparison} selectedMonth={selectedStage?.month ?? null} scale={scale} onSelect={pickFromMap} />
               </section>
               <div ref={panelRef} className="min-w-0 scroll-mt-4 xl:sticky xl:top-6 xl:max-h-[calc(100dvh-3rem)] xl:overflow-y-auto xl:pr-1">

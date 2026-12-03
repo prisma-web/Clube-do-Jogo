@@ -742,7 +742,7 @@ function Apuracao({
       contentClassName="space-y-6 px-4 pb-4 pt-2"
     >
       <section className="space-y-2">
-        <h3 className="text-footnote font-medium uppercase tracking-wide text-label-2">Bolão</h3>
+        <h3 className="list-title">Bolão</h3>
         <Segmented
           label="Estado do Bolão"
           value={state.event.status}
@@ -813,7 +813,7 @@ function Apuracao({
       )}
 
       <section className="space-y-2">
-        <h3 className="text-footnote font-medium uppercase tracking-wide text-label-2">Vencedores oficiais</h3>
+        <h3 className="list-title">Vencedores oficiais</h3>
         <SearchField value={search} onValueChange={setSearch} label="Buscar categoria" placeholder="Categoria" />
         <ListSection>
           {categories.map((category) => {

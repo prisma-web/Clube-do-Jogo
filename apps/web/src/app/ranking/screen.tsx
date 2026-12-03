@@ -4,11 +4,12 @@ import { useClub } from "@/components/club-provider";
 import { useEffect, useMemo, useState } from "react";
 import Link from "@/components/app-link";
 import { useAutoAnimate } from "@formkit/auto-animate/react";
-import { motion, useMotionValue, useSpring, useTransform } from "motion/react";
+import { animate, motion, useMotionValue, useTransform } from "motion/react";
 import { Check, Crown, Ellipsis, History, Library, Plus, Search, Trophy } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { apiFetch } from "@/lib/api-client";
 import { fetchRankingData, usedWouldPlayVotes } from "@/lib/data";
+import { motionTokens } from "@/lib/motion";
 import { readJsonResponse } from "@/lib/user-errors";
 import {
   ACTIVE_RANKING_FORMULA,
@@ -49,12 +50,12 @@ const PAGE_SIZE = 20;
 
 function AnimatedPoints({ value }: { value: number }) {
   const motionValue = useMotionValue(value);
-  const springValue = useSpring(motionValue, { stiffness: 270, damping: 24, mass: 0.5 });
-  const display = useTransform(springValue, (latest) =>
+  const display = useTransform(motionValue, (latest) =>
     latest.toFixed(ACTIVE_RANKING_FORMULA === "legacy" ? 1 : 0),
   );
   useEffect(() => {
-    motionValue.set(value);
+    const running = animate(motionValue, value, motionTokens.disclose);
+    return () => running.stop();
   }, [motionValue, value]);
   return (
     <motion.span className="tabular inline-block" aria-label={`${value} pontos`}>
@@ -822,7 +823,7 @@ export function RankingScreen() {
                 {sections.map((section) => (
                   <section key={section.key} className="min-w-0">
                     {section.label && (
-                      <h2 className="mb-1.5 px-4 text-footnote font-medium uppercase tracking-wide text-label-2">
+                      <h2 className="list-title mb-1.5 px-4">
                         {section.label}
                       </h2>
                     )}

@@ -205,7 +205,7 @@ export function openListFor(
 
 const panelVariants: Variants = {
   hidden: (reduced: boolean) => (reduced ? { opacity: 0 } : { opacity: 0, scale: 0.9, y: 6 }),
-  shown: { opacity: 1, scale: 1, y: 0, transition: { ...motionTokens.snappy, opacity: { duration: 0.1 } } },
+  shown: { opacity: 1, scale: 1, y: 0, transition: { ...motionTokens.open, opacity: { duration: 0.1 } } },
   gone: ({ picked, reduced }: { picked: boolean; reduced: boolean }) =>
     reduced || picked
       ? { opacity: 0, transition: { duration: 0.14, ease: "easeOut" } }
@@ -327,7 +327,7 @@ function List({ req, hl, reduced }: { req: ListRequest; hl: number | null; reduc
         initial="hidden"
         animate="shown"
         exit="gone"
-        transition={motionTokens.snappy}
+        transition={motionTokens.open}
       >
         <div aria-hidden className="flex shrink-0 items-center px-3 text-footnote font-semibold text-label-2" style={{ height: TITLE }}>
           <span className="truncate">{menu.title}</span>
@@ -342,7 +342,7 @@ function List({ req, hl, reduced }: { req: ListRequest; hl: number | null; reduc
           }}
           className="no-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain"
           initial={depth > 1 && !reduced ? { opacity: 0, x: 18 } : false}
-          animate={{ opacity: 1, x: 0, transition: motionTokens.snappyFast }}
+          animate={{ opacity: 1, x: 0, transition: motionTokens.open }}
         >
           {rows.map((item, i) => {
             const lit = hl === i;

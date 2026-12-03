@@ -82,10 +82,10 @@ export function GameCover({
         >
           {title.charAt(0)}
         </span>
-        <span className="relative text-sm font-bold leading-tight text-white/90">
+        <span className="relative text-sm font-semibold leading-tight text-white/90">
           {title}
         </span>
-        <span className="relative text-[8px] uppercase tracking-widest text-white/55">
+        <span className="relative text-[10px] text-white/70">
           Capa indisponível
         </span>
       </div>

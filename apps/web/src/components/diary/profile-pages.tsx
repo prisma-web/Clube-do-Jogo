@@ -192,7 +192,7 @@ export const ProfileDiaryScreen = personal(function ProfileDiaryScreen({ profile
               {groupByMonth(page.entries).map((month) => (
                 <section key={month.key} aria-label={month.label}>
                   <div className="mb-1.5 flex items-end justify-between gap-3 px-4">
-                    <h2 className="text-footnote font-medium uppercase tracking-wide text-label-2">{month.label}</h2>
+                    <h2 className="list-title">{month.label}</h2>
                     <span className="tabular text-footnote text-label-2">
                       {month.entries.length} {month.entries.length === 1 ? "registro" : "registros"}
                     </span>
