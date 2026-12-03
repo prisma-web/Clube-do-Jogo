@@ -302,6 +302,7 @@ function LogForm({ game, entry, onDirtyChange, onDone }: {
             placeholderTextColor={colors.zinc600}
             style={styles.input}
             accessibilityLabel="Qual plataforma?"
+            autoFocus={!platform}
             maxLength={LOG_PLATFORM_MAX_LENGTH}
           />
         ) : null}

@@ -295,6 +295,8 @@ function Discussion({ gameId, clubMonth }: TimelineProps) {
                           onChangeText={setReplyBody}
                           placeholder={`Responder a ${comment.profile?.name || 'membro'}…`}
                           placeholderTextColor={colors.zinc600}
+                          autoFocus
+                          multiline
                           style={styles.replyInput}
                           {...keepReplyAboveKeyboard}
                           testID={`timeline-reply-input-${comment.id}`}
@@ -489,6 +491,7 @@ function CommentCard({
             <TextInput
               value={editBody}
               onChangeText={onEditBodyChange}
+              autoFocus
               multiline
               style={styles.editInput}
               {...keepEditFormAboveKeyboard}
@@ -615,7 +618,7 @@ const useStyles = themedStyles((colors, { decor }) => ({
   replyButton: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 26, paddingHorizontal: spacing.xs },
   replyButtonLabel: { fontSize: 11, fontWeight: '800', color: colors.zinc400 },
   replyForm: { gap: spacing.sm },
-  replyComposer: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  replyComposer: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.sm },
   spoilerFields: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' },
   spoilerHint: {
     flex: 1,
@@ -649,7 +652,10 @@ const useStyles = themedStyles((colors, { decor }) => ({
   spoilerTag: { marginTop: 4, fontSize: 10, fontWeight: '800', color: colors.amber300 },
   replyInput: {
     flex: 1,
-    height: 40,
+    minHeight: 40,
+    maxHeight: 132,
+    paddingVertical: spacing.sm,
+    textAlignVertical: 'center',
     borderRadius: radii.lg,
     borderWidth: 1,
     borderColor: colors.hairline,
