@@ -1,0 +1,11 @@
+@import "tailwindcss";
+@import "../styles/tokens.css";
+@import "../styles/base.css";
+@import "../styles/components.css";
+@import "../styles/shell.css";
+@import "../styles/themes/original.css";
+@import "../styles/themes/deluxe.css";
+@import "../styles/themes/retro-tech.css";
+@import "../styles/themes/peaceful-island.css";
+@import "../styles/themes/luminous-grove.css";
+@import "../styles/themes/cosmic-campfire.css";

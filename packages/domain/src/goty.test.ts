@@ -5,6 +5,7 @@ import {
   computeBolaoProgress,
   computePersonalCommunityWall,
   evaluate2026ReleaseEligibility,
+  evaluateCatalogGotyEligibility,
   isBolaoVotingOpen,
 } from './goty';
 import {
@@ -172,4 +173,19 @@ test('computePersonalCommunityWall aggregates club favorites and member showcase
   assert.ok(wall.topGames.length > 0);
   assert.equal(wall.memberShowcases.length, 4);
   assert.ok(wall.topGames[0].uniqueMembersCount >= 2);
+});
+
+test('evaluateCatalogGotyEligibility reads the catalog release year and edition kind', () => {
+  assert.deepEqual(evaluateCatalogGotyEligibility({ releaseYear: 2026, gameType: 'main_game' }), {
+    eligibility: 'commercial_2026', eligible: true, effectiveYear: 2026, label: 'Lançamento 2026',
+  });
+  assert.equal(evaluateCatalogGotyEligibility({ releaseYear: 2026 }).eligible, true);
+  assert.equal(evaluateCatalogGotyEligibility({ releaseYear: 2026, gameType: 'remake' }).eligibility, 'remake_remaster_2026');
+  assert.equal(evaluateCatalogGotyEligibility({ releaseYear: 2026, gameType: 'expansion' }).eligibility, 'standalone_expansion_2026');
+  for (const gameType of ['dlc', 'edition', 'bundle'] as const)
+    assert.equal(evaluateCatalogGotyEligibility({ releaseYear: 2026, gameType }).eligible, false, gameType);
+  assert.deepEqual(evaluateCatalogGotyEligibility({ releaseYear: 2025 }), {
+    eligibility: 'ineligible', eligible: false, effectiveYear: 2025, label: 'Lançado em 2025',
+  });
+  assert.equal(evaluateCatalogGotyEligibility({ releaseYear: null }).label, 'Sem data confirmada');
 });

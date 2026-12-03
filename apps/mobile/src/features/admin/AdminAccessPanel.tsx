@@ -1,21 +1,23 @@
 import { useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
-import { appRoleLabels, type AdminUser, type AppRole } from '@clube-do-jogo/domain';
+import { appRoleLabels, type AppRole } from '@clube-do-jogo/domain';
+import type { ClubAdminUser } from '@clube-do-jogo/data';
 import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/Button';
 import { Sheet } from '@/components/Sheet';
 import { EmptyState, ErrorState, LoadingState } from '@/components/StateViews';
-import { useAdminUsers, useSetAdminUserRole } from '@/state/admin-queries';
+import { useAdminUsers, useModerateAdminMember, useSetAdminUserRole } from '@/state/admin-queries';
 import { useApp } from '@/state/app-provider';
 import { themedStyles, useThemeColors, radii, spacing, typography } from '@/theme';
 
 export function AdminAccessPanel() {
   const colors = useThemeColors();
   const styles = useStyles();
-  const { userId } = useApp();
+  const { userId, clubRole } = useApp();
   const usersQuery = useAdminUsers();
   const [search, setSearch] = useState('');
-  const [target, setTarget] = useState<AdminUser | null>(null);
+  const [target, setTarget] = useState<ClubAdminUser | null>(null);
+  const [moderationTarget, setModerationTarget] = useState<{ user: ClubAdminUser; action: 'banned' | 'unban' } | null>(null);
 
   if (usersQuery.isLoading) return <LoadingState label="Carregando usuários…" />;
   if (usersQuery.isError) {
@@ -23,11 +25,18 @@ export function AdminAccessPanel() {
   }
 
   const users = usersQuery.data || [];
-  const adminCount = users.filter(user => user.role === 'admin').length;
+  const activeUsers = users.filter(user => user.status !== 'banned');
+  const bannedUsers = users.filter(user => user.status === 'banned');
+  const adminCount = activeUsers.filter(user => user.role === 'admin').length;
+  const lockLabel = (user: ClubAdminUser) => user.clubRole === 'owner'
+    ? 'Dono'
+    : clubRole !== 'owner' ? 'Só o dono' : null;
   const normalizedSearch = search.trim().toLocaleLowerCase('pt-BR');
-  const visibleUsers = normalizedSearch
-    ? users.filter(user => `${user.name || ''} ${user.email || ''}`.toLocaleLowerCase('pt-BR').includes(normalizedSearch))
-    : users;
+  const matchesSearch = (user: ClubAdminUser) => !normalizedSearch || `${user.name || ''} ${user.email || ''}`.toLocaleLowerCase('pt-BR').includes(normalizedSearch);
+  const visibleUsers = activeUsers.filter(matchesSearch);
+  const visibleBannedUsers = bannedUsers.filter(matchesSearch);
+  const canBan = (user: ClubAdminUser) => user.id !== userId && user.clubRole !== 'owner' && (user.clubRole === 'member' || clubRole === 'owner');
+  const canUnban = (user: ClubAdminUser) => clubRole === 'owner' || user.clubRole === 'member';
 
   return (
     <View style={styles.container}>
@@ -42,7 +51,7 @@ export function AdminAccessPanel() {
       />
 
       <View style={styles.summaryRow}>
-        <Text style={styles.summaryText}>{users.length} usuários</Text>
+        <Text style={styles.summaryText}>{activeUsers.length} membros ativos</Text>
         <Text style={styles.summaryText}>{adminCount} administradores</Text>
       </View>
 
@@ -55,8 +64,9 @@ export function AdminAccessPanel() {
               key={user.id}
               user={user}
               isSelf={user.id === userId}
-              lastAdmin={user.role === 'admin' && adminCount === 1}
+              lockLabel={lockLabel(user)}
               onPress={() => setTarget(user)}
+              onBan={canBan(user) ? () => setModerationTarget({ user, action: 'banned' }) : undefined}
             />
           ))}
         </View>
@@ -65,23 +75,52 @@ export function AdminAccessPanel() {
       <RoleChangeSheet
         key={target?.id || 'closed'}
         target={target}
-        lastAdmin={Boolean(target && target.role === 'admin' && adminCount === 1)}
+        locked={Boolean(target && lockLabel(target))}
         onClose={() => setTarget(null)}
+      />
+
+      {visibleBannedUsers.length > 0 ? (
+        <View style={styles.bannedSection}>
+          <Text style={styles.bannedTitle}>Banidos</Text>
+          <Text style={styles.bannedDescription}>Remover o banimento não devolve a pessoa ao clube: ela poderá entrar de novo com um convite.</Text>
+          {visibleBannedUsers.map(user => (
+            <BannedUserRow
+              key={user.id}
+              user={user}
+              canUnban={canUnban(user)}
+              onUnban={() => setModerationTarget({ user, action: 'unban' })}
+            />
+          ))}
+        </View>
+      ) : null}
+
+      <MemberModerationSheet
+        target={moderationTarget}
+        onClose={() => setModerationTarget(null)}
       />
     </View>
   );
 }
 
-function UserRow({ user, isSelf, lastAdmin, onPress }: {
-  user: AdminUser;
+function roleLabel(user: ClubAdminUser): string {
+  if (user.clubRole === 'owner') return 'Dono';
+  return appRoleLabels[user.role === 'admin' ? 'admin' : 'member'];
+}
+
+function UserRow({ user, isSelf, lockLabel, onPress, onBan }: {
+  user: ClubAdminUser;
   isSelf: boolean;
-  lastAdmin: boolean;
+  lockLabel: string | null;
   onPress: () => void;
+  onBan?: () => void;
 }) {
   const styles = useStyles();
   const promote = user.role !== 'admin';
-  const label = lastAdmin
-    ? `${user.name || 'Membro'} é o último administrador`
+  const locked = Boolean(lockLabel);
+  const label = lockLabel
+    ? user.clubRole === 'owner'
+      ? `${user.name || 'Membro'} é o dono do clube`
+      : 'Somente o dono do clube altera cargos'
     : promote
       ? `Tornar ${user.name || 'membro'} administrador`
       : `Remover cargo de administrador de ${user.name || 'membro'}`;
@@ -95,33 +134,64 @@ function UserRow({ user, isSelf, lastAdmin, onPress }: {
         </View>
         <Text
           style={[styles.roleBadge, user.role === 'admin' ? styles.roleBadgeAdmin : styles.roleBadgeMember]}
-          accessibilityLabel={`Cargo: ${appRoleLabels[user.role === 'admin' ? 'admin' : 'member']}`}
+          accessibilityLabel={`Cargo: ${roleLabel(user)}`}
           testID={`admin-user-badge-${user.id}`}
         >
-          {appRoleLabels[user.role === 'admin' ? 'admin' : 'member']}
+          {roleLabel(user)}
         </Text>
         <Text style={styles.userEmail} numberOfLines={1}>{user.email || 'Sem email público'}</Text>
       </View>
-      <Pressable
-        disabled={lastAdmin}
-        onPress={onPress}
-        accessibilityRole="button"
-        accessibilityLabel={label}
-        accessibilityState={{ disabled: lastAdmin }}
-        testID={`admin-user-role-${user.id}`}
-        style={[styles.roleButton, promote ? styles.roleButtonPromote : styles.roleButtonDemote, lastAdmin && styles.roleButtonDisabled]}
-      >
-        <Text style={[styles.roleButtonLabel, promote ? styles.roleButtonLabelPromote : styles.roleButtonLabelDemote]}>
-          {lastAdmin ? 'Último admin' : promote ? 'Tornar admin' : 'Remover admin'}
-        </Text>
-      </Pressable>
+      <View style={styles.rowActions}>
+        <Pressable
+          disabled={locked}
+          onPress={onPress}
+          accessibilityRole="button"
+          accessibilityLabel={label}
+          accessibilityState={{ disabled: locked }}
+          testID={`admin-user-role-${user.id}`}
+          style={[styles.roleButton, promote ? styles.roleButtonPromote : styles.roleButtonDemote, locked && styles.roleButtonDisabled]}
+        >
+          <Text style={[styles.roleButtonLabel, promote ? styles.roleButtonLabelPromote : styles.roleButtonLabelDemote]}>
+            {lockLabel ?? (promote ? 'Tornar admin' : 'Remover admin')}
+          </Text>
+        </Pressable>
+        {onBan ? (
+          <Pressable
+            onPress={onBan}
+            accessibilityRole="button"
+            accessibilityLabel={`Banir ${user.name || 'membro'}`}
+            testID={`admin-user-ban-${user.id}`}
+            style={styles.banButton}
+          >
+            <Text style={styles.banButtonLabel}>Banir</Text>
+          </Pressable>
+        ) : null}
+      </View>
     </View>
   );
 }
 
-function RoleChangeSheet({ target, lastAdmin, onClose }: {
-  target: AdminUser | null;
-  lastAdmin: boolean;
+function BannedUserRow({ user, canUnban, onUnban }: { user: ClubAdminUser; canUnban: boolean; onUnban: () => void }) {
+  const styles = useStyles();
+  return (
+    <View style={styles.userCard} testID={`admin-banned-user-${user.id}`}>
+      <Avatar uri={user.avatar_url} crop={user.avatar_crop} name={user.name} size={44} />
+      <View style={styles.userInfo}>
+        <Text style={styles.userName} numberOfLines={1}>{user.name || 'Membro'}</Text>
+        <Text style={styles.userEmail}>Banido</Text>
+      </View>
+      {canUnban ? (
+        <Pressable onPress={onUnban} accessibilityRole="button" accessibilityLabel={`Remover banimento de ${user.name || 'membro'}`} testID={`admin-user-unban-${user.id}`} style={styles.unbanButton}>
+          <Text style={styles.unbanButtonLabel}>Remover banimento</Text>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+function RoleChangeSheet({ target, locked, onClose }: {
+  target: ClubAdminUser | null;
+  locked: boolean;
   onClose: () => void;
 }) {
   const styles = useStyles();
@@ -146,12 +216,12 @@ function RoleChangeSheet({ target, lastAdmin, onClose }: {
 
         <Text style={styles.sheetDescription}>
           {nextRole === 'admin'
-            ? 'Essa pessoa poderá definir jogos, encerrar ciclos e gerenciar os cargos de todos os usuários.'
-            : 'Essa pessoa perderá acesso à administração e não poderá mais alterar jogos ou cargos.'}
+            ? 'Essa pessoa poderá definir os jogos e encerrar ciclos deste clube.'
+            : 'Essa pessoa perderá acesso à administração deste clube.'}
         </Text>
 
-        {lastAdmin ? (
-          <Text style={styles.sheetError} accessibilityRole="alert">O sistema precisa manter pelo menos um administrador.</Text>
+        {locked ? (
+          <Text style={styles.sheetError} accessibilityRole="alert">Somente o dono do clube altera cargos, e o cargo do dono não muda aqui.</Text>
         ) : setRole.isError ? (
           <Text style={styles.sheetError} accessibilityRole="alert">{setRole.error.message}</Text>
         ) : null}
@@ -162,12 +232,50 @@ function RoleChangeSheet({ target, lastAdmin, onClose }: {
             label="Confirmar alteração"
             variant={nextRole === 'admin' ? 'primary' : 'danger'}
             loading={setRole.isPending}
-            disabled={lastAdmin}
+            disabled={locked}
             accessibilityLabel="Confirmar alteração de cargo"
             style={styles.sheetActionButton}
             onPress={() => setRole.mutate({ targetUserId: target.id, role: nextRole }, {
               onSuccess: onClose,
             })}
+          />
+        </View>
+      </View>
+    </Sheet>
+  );
+}
+
+function MemberModerationSheet({ target, onClose }: {
+  target: { user: ClubAdminUser; action: 'banned' | 'unban' } | null;
+  onClose: () => void;
+}) {
+  const styles = useStyles();
+  const moderate = useModerateAdminMember();
+  if (!target) return null;
+  const unban = target.action === 'unban';
+  const guardedClose = () => {
+    if (!moderate.isPending) onClose();
+  };
+  return (
+    <Sheet visible title={unban ? 'Remover banimento?' : 'Banir membro?'} onClose={guardedClose}>
+      <View style={styles.sheetBody}>
+        <View style={styles.sheetUserRow}>
+          <Avatar uri={target.user.avatar_url} crop={target.user.avatar_crop} name={target.user.name} size={48} />
+          <View style={styles.userInfo}><Text style={styles.userName}>{target.user.name || 'Membro'}</Text></View>
+        </View>
+        <Text style={styles.sheetDescription}>{unban
+          ? 'A pessoa continuará removida e poderá voltar ao clube apenas por meio de um novo convite.'
+          : 'Esta pessoa perderá o acesso ao clube e não poderá entrar novamente até que o banimento seja removido.'}</Text>
+        {moderate.isError ? <Text style={styles.sheetError} accessibilityRole="alert">{moderate.error.message}</Text> : null}
+        <View style={styles.sheetActions}>
+          <Button label="Cancelar" variant="secondary" disabled={moderate.isPending} onPress={guardedClose} style={styles.sheetActionButton} />
+          <Button
+            label={unban ? 'Remover banimento' : 'Banir membro'}
+            variant={unban ? 'primary' : 'danger'}
+            loading={moderate.isPending}
+            accessibilityLabel={unban ? 'Confirmar remoção de banimento' : 'Confirmar banimento'}
+            style={styles.sheetActionButton}
+            onPress={() => moderate.mutate({ targetUserId: target.user.id, action: target.action }, { onSuccess: onClose })}
           />
         </View>
       </View>
@@ -190,6 +298,9 @@ const useStyles = themedStyles(colors => ({
   summaryRow: { flexDirection: 'row', justifyContent: 'space-between' },
   summaryText: { ...typography.tiny, color: colors.zinc500 },
   list: { gap: spacing.sm },
+  bannedSection: { gap: spacing.sm, marginTop: spacing.md },
+  bannedTitle: { ...typography.h3, color: colors.foreground },
+  bannedDescription: { ...typography.tiny, color: colors.zinc500, textTransform: 'none', lineHeight: 16 },
   userCard: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -224,6 +335,11 @@ const useStyles = themedStyles(colors => ({
   roleButtonLabel: { fontSize: 10, fontWeight: '800' },
   roleButtonLabelPromote: { color: colors.violet300 },
   roleButtonLabelDemote: { color: colors.red300 },
+  rowActions: { alignItems: 'flex-end', gap: spacing.xs },
+  banButton: { paddingHorizontal: spacing.sm, paddingVertical: 3 },
+  banButtonLabel: { ...typography.tiny, color: colors.red300 },
+  unbanButton: { borderRadius: radii.md, backgroundColor: 'rgba(139,92,246,0.15)', paddingHorizontal: spacing.sm, paddingVertical: spacing.xs },
+  unbanButtonLabel: { fontSize: 10, fontWeight: '800', color: colors.violet300 },
   sheetBody: { padding: spacing.lg, gap: spacing.lg },
   sheetUserRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   sheetDescription: { ...typography.small, color: colors.zinc400, lineHeight: 18 },

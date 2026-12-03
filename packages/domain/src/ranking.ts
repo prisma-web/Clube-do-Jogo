@@ -35,8 +35,8 @@ export function moveParticipant(
   return next;
 }
 
-export function legacyPlaytimePoints(hours: number): number {
-  if (hours < 8) return 1;
+export function legacyPlaytimePoints(hours: number | null): number {
+  if (hours === null || Number.isNaN(hours) || hours < 8) return 1;
   if (hours <= 15) return 3;
   if (hours <= 20) return 2;
   return 1;

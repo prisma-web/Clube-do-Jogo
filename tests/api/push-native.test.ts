@@ -14,7 +14,7 @@ import {
   type NativePushStore,
   type NativeReceiptOutcome,
   type NativeTicketOutcome,
-} from '../../src/lib/push-native';
+} from '../../apps/web/src/lib/push-native';
 
 const savedProjectId = process.env.EXPO_PROJECT_ID;
 
@@ -95,11 +95,11 @@ test('fan-out nativo preserva destinatários e deduplica evento por instalação
   const message = { title: 'Comentario', body: 'Novo', url: '/jogo-do-mes', tag: 'comment:month' };
 
   assert.deepEqual(
-    await enqueueNativePushNotification(client, 'comment:one', message, undefined, 'author'),
+    await enqueueNativePushNotification(client, 'comment:one', message, ['user-a', 'user-b']),
     { queued: 2, configured: true },
   );
   assert.deepEqual(
-    await enqueueNativePushNotification(client, 'comment:one', message, undefined, 'author'),
+    await enqueueNativePushNotification(client, 'comment:one', message, ['user-a', 'user-b']),
     { queued: 0, configured: true },
   );
   assert.deepEqual(

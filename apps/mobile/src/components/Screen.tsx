@@ -46,7 +46,7 @@ export function Screen({ children, scroll = true, contentContainerStyle, onRefre
   const { scrollRef, contentRef, setFocusedForm, onScrollLayout } = useFormAboveKeyboard();
   const { attachScroll, screenScroll, onViewportLayout, focusScrollPaused } = useScreenScrollState(scrollRef, scroll);
   const shapeKey = `${theme.shape.font}-${theme.shape.decor ? 'decor' : 'plain'}`;
-  const backdrop = theme.id === 'nier' ? <NierBackdrop /> : null;
+  const backdrop = theme.id === 'retro-tech' ? <NierBackdrop /> : null;
 
   if (!scroll) {
     return (

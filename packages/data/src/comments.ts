@@ -6,6 +6,7 @@ import type { DataSupabaseClient } from './supabase';
 import { SPOILER_HINT_MAX_LENGTH, type ClubComment, type CommentReaction, type CommentSpoiler, type Profile } from '@clube-do-jogo/domain';
 import { demoCommentsFor, demoProfiles } from '@clube-do-jogo/domain/demo';
 import type { DataScope } from './client';
+import { CLUB_REQUIRED_MESSAGE } from './club-scope';
 import { DataError, withDataErrors } from './errors';
 
 export interface CommentsQuery extends DataScope {
@@ -298,12 +299,13 @@ async function authenticatedClient(supabase: DataSupabaseClient, userId: string,
 
 async function readRemote(
   supabase: DataSupabaseClient,
+  clubId: string,
   input: CommentsQuery,
 ) {
   const client = await authenticatedClient(supabase, input.userId, 'ler comentários');
   const [{ data: commentRows, error: commentsError }, { data: reactionRows, error: reactionsError }] = await Promise.all([
-    client.from('club_comments').select('*').eq('game_id', input.gameId).eq('club_month', input.clubMonth).order('created_at', { ascending: true }),
-    client.from('comment_reactions').select('id, comment_id, user_id, game_id, club_month, emoji, created_at').eq('game_id', input.gameId).eq('club_month', input.clubMonth).order('created_at', { ascending: true }),
+    client.from('club_comments').select('*').eq('club_id', clubId).eq('game_id', input.gameId).eq('club_month', input.clubMonth).order('created_at', { ascending: true }),
+    client.from('comment_reactions').select('id, comment_id, user_id, game_id, club_month, emoji, created_at').eq('club_id', clubId).eq('game_id', input.gameId).eq('club_month', input.clubMonth).order('created_at', { ascending: true }),
   ]);
   if (commentsError) throw commentsError;
   if (reactionsError) throw reactionsError;
@@ -329,10 +331,10 @@ function mapReturnedComment(value: unknown, input: CommentsQuery, operation: str
   return commentFromRaw(row, fallbackProfile(input.userId));
 }
 
-async function readRemoteById(supabase: DataSupabaseClient, input: CommentsQuery, commentId: string) {
+async function readRemoteById(supabase: DataSupabaseClient, clubId: string, input: CommentsQuery, commentId: string) {
   const client = await authenticatedClient(supabase, input.userId, 'ler comentário');
   const { data, error } = await client.from('club_comments').select('*')
-    .eq('id', commentId).eq('user_id', input.userId).eq('game_id', input.gameId).eq('club_month', input.clubMonth).maybeSingle();
+    .eq('club_id', clubId).eq('id', commentId).eq('user_id', input.userId).eq('game_id', input.gameId).eq('club_month', input.clubMonth).maybeSingle();
   if (error) throw error;
   return rawComment(data);
 }
@@ -462,7 +464,7 @@ function eventFromPayload(
   };
 }
 
-function subscribeRemote(supabase: DataSupabaseClient, input: CommentsSubscriptionOptions) {
+function subscribeRemote(supabase: DataSupabaseClient, clubId: string, input: CommentsSubscriptionOptions) {
   const seen = new Set<string>();
   let active = true;
   let channel: RealtimeChannel | null = null;
@@ -474,9 +476,9 @@ function subscribeRemote(supabase: DataSupabaseClient, input: CommentsSubscripti
     if (seen.size > 500) seen.delete(seen.values().next().value as string);
     input.onEvent(event);
   };
-  const filter = `game_id=eq.${input.gameId}`;
+  const filter = `club_id=eq.${clubId}`;
   channel = supabase
-    .channel(`discussion:${input.gameId}:${input.clubMonth}`)
+    .channel(`discussion:${clubId}:${input.gameId}:${input.clubMonth}`)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'club_comments', filter }, dispatch('club_comments'))
     .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'club_comments' }, dispatch('club_comments'))
     .on('postgres_changes', { event: '*', schema: 'public', table: 'comment_reactions', filter }, dispatch('comment_reactions'))
@@ -492,14 +494,24 @@ function subscribeRemote(supabase: DataSupabaseClient, input: CommentsSubscripti
   };
 }
 
-export function createCommentsClient(options: { supabase?: DataSupabaseClient | null; demo?: boolean } = {}): CommentsClient {
+export interface CommentsClientOptions {
+  supabase?: DataSupabaseClient | null;
+  demo?: boolean;
+  clubId?: string | null;
+}
+
+export function createCommentsClient(options: CommentsClientOptions = {}): CommentsClient {
   const demo = options.demo === true;
   const demoStore = demo ? new DemoCommentsStore() : null;
+  const club = (operation: string) => {
+    if (!options.clubId) throw new DataError(operation, CLUB_REQUIRED_MESSAGE);
+    return options.clubId;
+  };
   const read = (input: CommentsQuery) => {
     validateScope(input, 'ler comentários');
     if (demo) return Promise.resolve(demoStore!.read(input));
     if (!options.supabase) return Promise.reject(new DataError('ler comentários', 'Configure o Supabase para acessar a conversa.'));
-    return withDataErrors('ler comentários', 'Não foi possível carregar a conversa.', () => readRemote(options.supabase as DataSupabaseClient, input));
+    return withDataErrors('ler comentários', 'Não foi possível carregar a conversa.', () => readRemote(options.supabase as DataSupabaseClient, club('ler comentários'), input));
   };
   const create = async (input: CommentInput) => {
     validateScope(input, 'publicar comentário');
@@ -512,9 +524,11 @@ export function createCommentsClient(options: { supabase?: DataSupabaseClient | 
     if (!options.supabase) throw new DataError('publicar comentário', 'Configure o Supabase para acessar a conversa.');
     return withDataErrors('publicar comentário', 'Não foi possível publicar o comentário.', async () => {
       const body = normalizeBody(input.body, 'publicar comentário');
+      const clubId = club('publicar comentário');
       const spoiler = spoilerColumns(input.spoiler, 'publicar comentário');
       const client = await authenticatedClient(options.supabase as DataSupabaseClient, input.userId, 'publicar comentário');
       const { data, error } = await client.from('club_comments').insert({
+        club_id: clubId,
         user_id: input.userId,
         game_id: input.gameId,
         club_month: input.clubMonth,
@@ -537,14 +551,15 @@ export function createCommentsClient(options: { supabase?: DataSupabaseClient | 
     if (!options.supabase) throw new DataError('editar comentário', 'Configure o Supabase para acessar a conversa.');
     return withDataErrors('editar comentário', 'Não foi possível editar o comentário.', async () => {
       const body = normalizeBody(input.body, 'editar comentário');
+      const clubId = club('editar comentário');
       const spoiler = spoilerColumns(input.spoiler, 'editar comentário');
       const client = await authenticatedClient(options.supabase as DataSupabaseClient, input.userId, 'editar comentário');
       const { data, error } = await client.from('club_comments').update({ body, ...spoiler, updated_at: new Date().toISOString() })
-        .eq('id', input.commentId).eq('user_id', input.userId).eq('game_id', input.gameId).eq('club_month', input.clubMonth)
+        .eq('club_id', clubId).eq('id', input.commentId).eq('user_id', input.userId).eq('game_id', input.gameId).eq('club_month', input.clubMonth)
         .eq('updated_at', input.expectedUpdatedAt).select('*').maybeSingle();
       if (error) throw error;
       if (data) return mapReturnedComment(data, input, 'editar comentário');
-      const remote = await readRemoteById(options.supabase as DataSupabaseClient, input, input.commentId);
+      const remote = await readRemoteById(options.supabase as DataSupabaseClient, clubId, input, input.commentId);
       if (remote) throw new DataError('editar comentário', 'O comentário mudou. Atualize a conversa e tente novamente.');
       throw new DataError('editar comentário', 'O comentário não foi encontrado.');
     });
@@ -559,14 +574,15 @@ export function createCommentsClient(options: { supabase?: DataSupabaseClient | 
     }
     if (!options.supabase) throw new DataError('apagar comentário', 'Configure o Supabase para acessar a conversa.');
     return withDataErrors('apagar comentário', 'Não foi possível apagar o comentário.', async () => {
+      const clubId = club('apagar comentário');
       const client = await authenticatedClient(options.supabase as DataSupabaseClient, input.userId, 'apagar comentário');
       let query = client.from('club_comments').delete()
-        .eq('id', input.commentId).eq('user_id', input.userId).eq('game_id', input.gameId).eq('club_month', input.clubMonth);
+        .eq('club_id', clubId).eq('id', input.commentId).eq('user_id', input.userId).eq('game_id', input.gameId).eq('club_month', input.clubMonth);
       if (input.expectedUpdatedAt) query = query.eq('updated_at', input.expectedUpdatedAt);
       const { data, error } = await query.select('id').maybeSingle();
       if (error) throw error;
       if (data || !input.expectedUpdatedAt) return;
-      const remote = await readRemoteById(options.supabase as DataSupabaseClient, input, input.commentId);
+      const remote = await readRemoteById(options.supabase as DataSupabaseClient, clubId, input, input.commentId);
       if (remote) throw new DataError('apagar comentário', 'O comentário mudou. Atualize a conversa e tente novamente.');
     });
   };
@@ -583,9 +599,11 @@ export function createCommentsClient(options: { supabase?: DataSupabaseClient | 
     if (!options.supabase) throw new DataError('salvar reação', 'Configure o Supabase para acessar a conversa.');
     return withDataErrors('salvar reação', 'Não foi possível salvar a reação.', async () => {
       const emoji = normalizeEmoji(input.emoji, 'salvar reação');
+      const clubId = club('salvar reação');
       const client = await authenticatedClient(options.supabase as DataSupabaseClient, input.userId, 'salvar reação');
       if (input.enabled) {
         const { error } = await client.from('comment_reactions').insert({
+          club_id: clubId,
           comment_id: input.commentId,
           user_id: input.userId,
           emoji,
@@ -596,15 +614,15 @@ export function createCommentsClient(options: { supabase?: DataSupabaseClient | 
         return;
       }
       const { error } = await client.from('comment_reactions').delete()
-        .eq('comment_id', input.commentId).eq('user_id', input.userId).eq('emoji', emoji)
+        .eq('club_id', clubId).eq('comment_id', input.commentId).eq('user_id', input.userId).eq('emoji', emoji)
         .eq('game_id', input.gameId).eq('club_month', input.clubMonth);
       if (error) throw error;
     });
   };
   const subscribe = (input: CommentsSubscriptionOptions) => {
     validateScope(input, 'acompanhar comentários');
-    if (demo || !options.supabase) return () => undefined;
-    return subscribeRemote(options.supabase as DataSupabaseClient, input);
+    if (demo || !options.supabase || !options.clubId) return () => undefined;
+    return subscribeRemote(options.supabase as DataSupabaseClient, options.clubId, input);
   };
   return {
     read,
@@ -622,22 +640,22 @@ export function createCommentsClient(options: { supabase?: DataSupabaseClient | 
 
 export const createCommentsDataClient = createCommentsClient;
 
-export function readComments(supabase: DataSupabaseClient, input: CommentsQuery) {
-  return createCommentsClient({ supabase }).read(input);
+export function readComments(supabase: DataSupabaseClient, clubId: string, input: CommentsQuery) {
+  return createCommentsClient({ supabase, clubId }).read(input);
 }
 
-export function createComment(supabase: DataSupabaseClient, input: CommentInput) {
-  return createCommentsClient({ supabase }).create(input);
+export function createComment(supabase: DataSupabaseClient, clubId: string, input: CommentInput) {
+  return createCommentsClient({ supabase, clubId }).create(input);
 }
 
-export function updateComment(supabase: DataSupabaseClient, input: CommentUpdateInput) {
-  return createCommentsClient({ supabase }).update(input);
+export function updateComment(supabase: DataSupabaseClient, clubId: string, input: CommentUpdateInput) {
+  return createCommentsClient({ supabase, clubId }).update(input);
 }
 
-export function deleteComment(supabase: DataSupabaseClient, input: CommentDeleteInput) {
-  return createCommentsClient({ supabase }).remove(input);
+export function deleteComment(supabase: DataSupabaseClient, clubId: string, input: CommentDeleteInput) {
+  return createCommentsClient({ supabase, clubId }).remove(input);
 }
 
-export function setCommentReaction(supabase: DataSupabaseClient, input: CommentReactionInput) {
-  return createCommentsClient({ supabase }).setReaction(input);
+export function setCommentReaction(supabase: DataSupabaseClient, clubId: string, input: CommentReactionInput) {
+  return createCommentsClient({ supabase, clubId }).setReaction(input);
 }

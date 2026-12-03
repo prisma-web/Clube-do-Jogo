@@ -17,10 +17,12 @@ export interface Profile {
 export type AppRole = 'member' | 'admin';
 
 export interface ClubCycle {
+  id?: string;
   month: string;
   game_id: string;
   status: 'active' | 'closed';
   started_at?: string | null;
+  ends_at?: string | null;
   closed_at?: string | null;
   selected_by?: string | null;
   game?: Game | null;
@@ -32,11 +34,19 @@ export interface AdminUser extends Profile {
   role: AppRole;
 }
 
+export interface CatalogCredit {
+  field: 'Sinopse' | 'Imagem';
+  url: string;
+  label: string;
+  license?: string;
+}
+
 export interface Game {
+  catalog_credits?: CatalogCredit[];
   id: string;
   igdb_id?: number | null;
   title: string;
-  duration_hours: number;
+  duration_hours: number | null;
   average_rating?: number | null;
   release_year?: number | null;
   image_url: string | null;
@@ -46,6 +56,9 @@ export interface Game {
   genres?: string[] | null;
   platforms?: string[] | null;
   platform_ids?: number[] | null;
+  custom_club_id?: string | null;
+  created_by?: string | null;
+  merged_into?: string | null;
 }
 
 export interface GameMugshot {

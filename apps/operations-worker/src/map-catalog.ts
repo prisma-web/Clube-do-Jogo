@@ -1,0 +1,79 @@
+import pg from "pg";
+import { uuidPattern } from "../../../packages/catalog-contracts/src/index.ts";
+const [catalogId, legacyId, apply] = process.argv.slice(2);
+if (!uuidPattern.test(catalogId || "") || !uuidPattern.test(legacyId || ""))
+  throw Error(
+    "Usage: map-catalog.ts CATALOG_UUID EXISTING_GAME_UUID [--apply]",
+  );
+if (!process.env.APP_DATABASE_URL || !process.env.CATALOG_DATABASE_URL)
+  throw Error(
+    "Both app and catalog admin connections must be explicitly configured",
+  );
+const app = new pg.Client({ connectionString: process.env.APP_DATABASE_URL }),
+  catalog = new pg.Client({
+    connectionString: process.env.CATALOG_DATABASE_URL,
+  });
+await app.connect();
+await catalog.connect();
+try {
+  const {
+    rows: [canonical],
+  } = await catalog.query("SELECT id,title FROM catalog_index WHERE id=$1", [
+    catalogId,
+  ]);
+  if (!canonical) throw Error("Catalog identity not found");
+  await app.query("BEGIN");
+  const {
+    rows: [legacy],
+  } = await app.query(
+    "SELECT id,title,release_year,igdb_id FROM games WHERE id=$1 FOR UPDATE",
+    [legacyId],
+  );
+  if (!legacy) throw Error("Existing game not found");
+  const { rows: links } = await app.query(
+    "SELECT * FROM catalog_game_links WHERE catalog_id=$1 OR game_id=$2 FOR UPDATE",
+    [catalogId, legacyId],
+  );
+  if (
+    links.some(
+      (link) => link.catalog_id !== catalogId || link.game_id !== legacyId,
+    )
+  )
+    throw Error("An existing mapping conflicts; no records were merged");
+  if (
+    catalogId !== legacyId &&
+    (await app.query("SELECT 1 FROM games WHERE id=$1", [catalogId])).rowCount
+  )
+    throw Error(
+      "Both app identities exist; relational reconciliation is required before mapping",
+    );
+  console.log(
+    JSON.stringify({
+      event: "mapping_preview",
+      canonical,
+      legacy,
+      confirmationRequired: apply !== "--apply",
+    }),
+  );
+  if (apply === "--apply") {
+    await app.query(
+      "INSERT INTO catalog_game_links(catalog_id,game_id,revision) VALUES($1,$2,0) ON CONFLICT(catalog_id) DO NOTHING",
+      [catalogId, legacyId],
+    );
+    await app.query("COMMIT");
+    console.log(
+      JSON.stringify({
+        event: "mapping_applied",
+        catalogId,
+        legacyId,
+        existingRelationshipsUnchanged: true,
+      }),
+    );
+  } else await app.query("ROLLBACK");
+} catch (error) {
+  await app.query("ROLLBACK");
+  throw error;
+} finally {
+  await app.end();
+  await catalog.end();
+}

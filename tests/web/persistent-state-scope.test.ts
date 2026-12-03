@@ -7,7 +7,7 @@ import {
   scopeFromUserId,
   writeStoredValue,
   type ViewStorage,
-} from '../../src/hooks/use-persistent-state';
+} from '../../apps/web/src/hooks/use-persistent-state';
 
 class FakeViewStorage implements ViewStorage {
   private readonly values = new Map<string, string>();

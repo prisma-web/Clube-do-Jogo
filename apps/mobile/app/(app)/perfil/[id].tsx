@@ -1,63 +1,54 @@
-import { Share, Text, View, Pressable } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useMemo } from 'react';
+import { Pressable, Share, Text, View } from 'react-native';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
-import { getRetrospectiveAvailability, type Game } from '@clube-do-jogo/domain';
+import { parseDay } from '@clube-do-jogo/domain';
+import { gameCoverUrl } from '@/lib/media';
 import { Screen } from '@/components/Screen';
-import { AppHeader } from '@/components/AppHeader';
-import { Avatar } from '@/components/Avatar';
 import { EmptyState, ErrorState, LoadingState } from '@/components/StateViews';
-import { ProfileTabs } from '@/features/profile/ProfileTabs';
+import { Stars } from '@/features/diary/Stars';
+import { ProfileVitrine } from '@/features/profile/ProfileVitrine';
 import { BadgeShelf } from '@/features/badges/ClubBadges';
+import { getCanonicalProfileUrl } from '@/features/media/canonical-url';
 import { useApp } from '@/state/app-provider';
 import { useClubBadges } from '@/state/badge-queries';
+import { useDiaryLogs, useFollow, useProfileStats } from '@/state/diary-queries';
 import { useProfile } from '@/state/profile-queries';
-import { getCanonicalProfileUrl } from '@/features/media/canonical-url';
-import { RETROSPECTIVE_SEASON_HINT, retrospectiveViewParams } from '@/features/retrospective';
-import { formatShortDate } from '@/lib/format';
-import { themedStyles, useThemeColors, radii, spacing, typography } from '@/theme';
+import { radii, spacing, themedStyles, typography, useThemeColors } from '@/theme';
+
+const dayFormat = new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'short' });
 
 export default function MemberProfileScreen() {
   const colors = useThemeColors();
   const styles = useStyles();
   const router = useRouter();
-  const retrospective = getRetrospectiveAvailability();
   const { id } = useLocalSearchParams<{ id: string }>();
   const profileId = String(id);
   const { userId } = useApp();
   const isSelf = profileId === userId;
   const profileQuery = useProfile(profileId);
+  const stats = useProfileStats(profileId);
+  const follow = useFollow();
   const badgesQuery = useClubBadges();
+  const logs = useDiaryLogs(profileId);
+  const recent = useMemo(() => logs.data?.pages[0]?.entries.slice(0, 8) ?? [], [logs.data]);
 
-  if (profileQuery.isLoading) {
-    return (
-      <Screen edges={[]}>
-        <LoadingState label="Carregando perfil…" />
-      </Screen>
-    );
-  }
-
+  if (profileQuery.isLoading) return <Screen edges={[]}><LoadingState label="Carregando perfil…" /></Screen>;
   if (profileQuery.isError) {
+    return <Screen edges={[]}><ErrorState message={profileQuery.error.message} onRetry={() => profileQuery.refetch()} /></Screen>;
+  }
+  const profile = profileQuery.data?.profile;
+  if (!profile) {
     return (
       <Screen edges={[]}>
-        <ErrorState message={profileQuery.error.message} onRetry={() => profileQuery.refetch()} />
+        <EmptyState icon="lock-closed-outline" title="Perfil indisponível" description="Esta conta pode não existir mais ou não estar visível para você." />
       </Screen>
     );
   }
 
-  const data = profileQuery.data;
-  if (!data?.profile) {
-    return (
-      <Screen edges={[]}>
-        <EmptyState icon="person-outline" title="Perfil não encontrado" description="Esse membro pode não existir mais." />
-      </Screen>
-    );
-  }
-
-  const { profile, favorites, backlog, completed, platforms } = data;
-
-  function openGame(game: Game) {
-    router.push({ pathname: '/(app)/jogos/[id]', params: { id: game.id } });
-  }
+  const visible = stats.data?.visible ? stats.data : null;
+  const following = visible?.is_following ?? false;
 
   async function shareProfile() {
     const url = getCanonicalProfileUrl(profileId);
@@ -69,99 +60,90 @@ export default function MemberProfileScreen() {
   }
 
   return (
-    <Screen edges={[]} onRefresh={() => Promise.all([profileQuery.refetch(), badgesQuery.refetch()])} refreshing={profileQuery.isRefetching || badgesQuery.isRefetching}>
-      <AppHeader
-        title="Perfil"
-        right={
-          <Pressable
-            onPress={shareProfile}
-            accessibilityRole="button"
-            accessibilityLabel="Compartilhar perfil"
-            hitSlop={8}
-          >
-            <Ionicons name="share-outline" size={20} color={colors.zinc300} />
-          </Pressable>
-        }
+    <Screen edges={[]} onRefresh={() => { void profileQuery.refetch(); void stats.refetch(); void badgesQuery.refetch(); }} refreshing={profileQuery.isRefetching}>
+      <Stack.Screen
+        options={{
+          title: profile.name || 'Perfil',
+          headerRight: () => (
+            <Pressable onPress={() => void shareProfile()} accessibilityRole="button" accessibilityLabel="Compartilhar perfil" hitSlop={8}>
+              <Ionicons name="share-outline" size={20} color={colors.zinc300} />
+            </Pressable>
+          ),
+        }}
       />
-
-      <View style={styles.profileCard}>
-        <Avatar uri={profile.avatar_url} crop={profile.avatar_crop} name={profile.name ?? 'Membro'} size={80} />
-        <Text style={styles.name}>{profile.name ?? 'Membro'}</Text>
-        {profile.bio ? <Text style={styles.bio}>{profile.bio}</Text> : null}
-        {profile.created_at ? <Text style={styles.since}>Desde {formatShortDate(profile.created_at)}</Text> : null}
-        {isSelf ? (
+      <ProfileVitrine
+        userId={profileId}
+        name={profile.name}
+        bio={profile.bio}
+        avatarUrl={profile.avatar_url}
+        avatarCrop={profile.avatar_crop}
+        actions={isSelf ? (
+          <Pressable onPress={() => router.navigate('/(app)/(tabs)/perfil')} accessibilityRole="button" style={styles.pill}>
+            <Text style={styles.pillLabel}>Esse é você</Text>
+          </Pressable>
+        ) : visible ? (
           <Pressable
-            onPress={() => router.push('/(app)/(tabs)/perfil')}
+            onPress={() => follow.mutate({ userId: profileId, follow: !following })}
+            disabled={follow.isPending}
             accessibilityRole="button"
-            accessibilityLabel="Ir para o seu perfil"
-            style={styles.selfBadge}
+            accessibilityState={{ selected: following }}
+            style={[styles.pill, !following && styles.pillPrimary]}
           >
-            <Text style={styles.selfBadgeLabel}>Esse é você</Text>
+            <Ionicons name={following ? 'checkmark' : 'person-add-outline'} size={15} color={following ? colors.zinc300 : colors.primaryOn} />
+            <Text style={[styles.pillLabel, !following && styles.pillLabelPrimary]}>{following ? 'Seguindo' : 'Seguir'}</Text>
           </Pressable>
         ) : null}
+      />
+      {follow.error ? <Text style={styles.error}>{follow.error.message}</Text> : null}
+
+      <View style={styles.badges}>
+        <BadgeShelf userId={profileId} own={isSelf} />
       </View>
 
-      <BadgeShelf userId={profileId} own={isSelf} />
-
-      {retrospective.active ? (
-        <Pressable
-          onPress={() => router.push({
-            pathname: '/(app)/retrospectiva/[year]',
-            params: { year: String(retrospective.year), modo: retrospectiveViewParams.personal, membro: profileId },
-          })}
-          accessibilityRole="button"
-          accessibilityLabel={`Abrir a retrospectiva ${retrospective.year} de ${profile.name ?? 'Membro'}. ${RETROSPECTIVE_SEASON_HINT}`}
-          style={styles.menuRow}
-        >
-          <Ionicons name="map-outline" size={18} color={colors.violet300} />
-          <View style={styles.menuText}>
-            <Text style={styles.menuLabel}>{isSelf ? `Sua retrospectiva ${retrospective.year}` : `Retrospectiva ${retrospective.year}`}</Text>
-            <Text style={styles.menuHint}>{RETROSPECTIVE_SEASON_HINT}</Text>
+      {recent.length ? (
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Diário recente</Text>
+          <View style={styles.card}>
+            {recent.map((entry, index) => (
+              <Pressable
+                key={entry.id}
+                onPress={() => router.push({ pathname: '/(app)/jogos/[id]', params: { id: entry.game.id } })}
+                accessibilityRole="button"
+                style={[styles.row, index > 0 && styles.separated]}
+              >
+                <Image source={{ uri: gameCoverUrl(entry.game.image_url) }} style={styles.thumb} contentFit="cover" />
+                <View style={styles.text}>
+                  <Text style={styles.title} numberOfLines={1}>{entry.game.title}</Text>
+                  <View style={styles.marks}>
+                    <Stars rating={entry.rating} size={11} />
+                    {entry.liked ? <Ionicons name="heart" size={11} color={colors.pink400} /> : null}
+                  </View>
+                </View>
+                <Text style={styles.when}>{dayFormat.format(parseDay(entry.played_on)).replace('.', '')}</Text>
+              </Pressable>
+            ))}
           </View>
-          <Ionicons name="chevron-forward" size={16} color={colors.zinc600} />
-        </Pressable>
+        </View>
       ) : null}
-
-      <ProfileTabs
-        favorites={favorites}
-        backlog={backlog}
-        completed={completed}
-        platforms={platforms}
-        onOpenGame={openGame}
-      />
     </Screen>
   );
 }
 
 const useStyles = themedStyles(colors => ({
-  profileCard: {
-    alignItems: 'center',
-    gap: spacing.xs,
-    borderRadius: radii.xxl,
-    borderWidth: 1,
-    borderColor: colors.hairline,
-    backgroundColor: colors.surfaceSoft,
-    padding: spacing.lg,
-    marginBottom: spacing.lg,
-  },
-  name: { ...typography.h2, color: colors.foreground, marginTop: spacing.sm },
-  bio: { ...typography.small, color: colors.zinc400, textAlign: 'center', maxWidth: 280 },
-  since: { ...typography.tiny, color: colors.zinc600, marginTop: spacing.xs },
-  menuRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    minHeight: 52,
-    borderRadius: radii.lg,
-    borderWidth: 1,
-    borderColor: colors.hairline,
-    backgroundColor: colors.surfaceSofter,
-    paddingHorizontal: spacing.md,
-    marginBottom: spacing.lg,
-  },
-  menuText: { flex: 1, gap: 2, paddingVertical: spacing.sm },
-  menuLabel: { ...typography.small, color: colors.zinc300 },
-  menuHint: { ...typography.tiny, color: colors.amber300 },
-  selfBadge: { marginTop: spacing.xs, borderRadius: radii.full, borderWidth: 1, borderColor: 'rgba(139,92,246,0.3)', backgroundColor: 'rgba(139,92,246,0.12)', paddingHorizontal: spacing.sm, paddingVertical: 4 },
-  selfBadgeLabel: { fontSize: 10, fontWeight: '800', color: colors.violet300, textTransform: 'uppercase' },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 38, paddingHorizontal: spacing.lg, borderRadius: radii.full, backgroundColor: colors.surfaceSoft, borderWidth: 1, borderColor: colors.hairline },
+  pillPrimary: { backgroundColor: colors.violet500, borderColor: colors.violet500 },
+  pillLabel: { fontSize: 14, fontWeight: '700', color: colors.foreground },
+  pillLabelPrimary: { color: colors.primaryOn },
+  error: { color: colors.red300, fontSize: 13, marginTop: spacing.sm },
+  badges: { marginTop: spacing.xl },
+  section: { gap: spacing.sm, marginTop: spacing.xl },
+  sectionTitle: { ...typography.h3, fontSize: 18, color: colors.foreground },
+  card: { borderRadius: radii.xl, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.surfaceSofter, paddingHorizontal: spacing.md },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm },
+  separated: { borderTopWidth: 1, borderTopColor: colors.hairline },
+  thumb: { width: 36, aspectRatio: 3 / 4, borderRadius: radii.sm, backgroundColor: colors.zinc900 },
+  text: { flex: 1, minWidth: 0, gap: 2 },
+  title: { fontSize: 15, fontWeight: '600', color: colors.foreground },
+  marks: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, minHeight: 12 },
+  when: { fontSize: 12, color: colors.zinc500 },
 }));

@@ -368,7 +368,7 @@ export function isGotyBadgeVisible(pathname: string, keyboardVisible: boolean): 
   return shouldShowGotyBadge(pathname) && !keyboardVisible;
 }
 
-const TAB_ROUTES = new Set(['/', '/jogo-do-mes', '/ranking', '/jogos', '/seus-jogos', '/perfil']);
+const TAB_ROUTES = new Set(['/', '/clube', '/jogos', '/diario', '/atividade', '/perfil']);
 
 export function isTabBarRoute(pathname: string): boolean {
   return TAB_ROUTES.has(pathname);

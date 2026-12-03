@@ -23,6 +23,7 @@ export type GotyReleaseEligibility =
 
 export interface GotyEventConfig {
   edition_year: number;
+  club_id?: string | null;
   title: string;
   subtitle: string;
   status: GotyEventStatus;
@@ -454,6 +455,33 @@ export function evaluate2026ReleaseEligibility(
     label: 'Sem data confirmada',
     reason: 'Sem data efetiva de lançamento comercial registrada.',
   };
+}
+
+export interface CatalogGotyEligibilityInput {
+  releaseYear: number | null;
+  gameType?: 'main_game' | 'dlc' | 'expansion' | 'remake' | 'remaster' | 'edition' | 'bundle' | 'unknown' | null;
+}
+
+export function evaluateCatalogGotyEligibility(
+  input: CatalogGotyEligibilityInput,
+  targetYear = 2026,
+): Pick<ReleaseEligibilityEvaluation, 'eligibility' | 'eligible' | 'effectiveYear' | 'label'> {
+  const year = input.releaseYear ?? null;
+  const kind = input.gameType ?? 'unknown';
+  if (kind === 'dlc' || kind === 'edition' || kind === 'bundle') {
+    const label = kind === 'dlc' ? 'Conteúdo adicional' : kind === 'edition' ? 'Edição alternativa' : 'Coletânea';
+    return { eligibility: 'ineligible', eligible: false, effectiveYear: year, label };
+  }
+  if (year !== targetYear) {
+    return { eligibility: 'ineligible', eligible: false, effectiveYear: year, label: year ? `Lançado em ${year}` : 'Sem data confirmada' };
+  }
+  if (kind === 'remake' || kind === 'remaster') {
+    return { eligibility: 'remake_remaster_2026', eligible: true, effectiveYear: year, label: kind === 'remake' ? `Remake de ${year}` : `Remaster de ${year}` };
+  }
+  if (kind === 'expansion') {
+    return { eligibility: 'standalone_expansion_2026', eligible: true, effectiveYear: year, label: `Expansão de ${year}` };
+  }
+  return { eligibility: 'commercial_2026', eligible: true, effectiveYear: year, label: `Lançamento ${year}` };
 }
 
 export function isBolaoVotingOpen(event: GotyEventConfig, now = new Date()): boolean {

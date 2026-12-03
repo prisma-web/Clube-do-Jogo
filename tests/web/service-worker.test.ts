@@ -1,17 +1,18 @@
-import assert from 'node:assert/strict';
+import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { test } from 'node:test';
 import vm from 'node:vm';
 
 type Listener = (event: { request: Request; respondWith(response: Promise<Response>): void; waitUntil(promise: Promise<unknown>): void }) => void;
 
-function loadServiceWorker(cachedNavigation: Response | undefined, network: () => Promise<Response>, cachedHome?: Response) {
+function loadServiceWorker(network: () => Promise<Response>) {
   const listeners = new Map<string, Listener>();
-  const store = new Map<string, Response>();
-  if (cachedNavigation) store.set('https://clube.test/ranking', cachedNavigation);
-  if (cachedHome) store.set('https://clube.test/jogo-do-mes', cachedHome);
+  const store = new Map<string, Response>([
+    ['https://clube.test/ranking', new Response('old deploy')],
+    ['https://clube.test/offline.html', new Response('offline page')],
+  ]);
+  const puts: string[] = [];
   const cache = {
-    put: async (request: Request, response: Response) => { store.set(request.url, response); },
+    put: async (request: Request) => { puts.push(request.url); },
     addAll: async () => undefined,
   };
   const context = {
@@ -21,32 +22,31 @@ function loadServiceWorker(cachedNavigation: Response | undefined, network: () =
     },
     caches: {
       open: async () => cache,
-      match: async (request: Request | string) => store.get(typeof request === 'string' ? `https://clube.test${request}` : request.url)?.clone(),
+      match: async (request: Request | string) =>
+        store.get(typeof request === 'string' ? `https://clube.test${request}` : request.url)?.clone(),
     },
     fetch: network,
+    Response,
     URL,
   };
-  vm.runInNewContext(readFileSync('public/sw.js', 'utf8'), context);
-  return async (url: string) => {
+  vm.runInNewContext(readFileSync('apps/web/public/sw.js', 'utf8'), context);
+  const navigate = async (url: string) => {
     const request = new Request(url);
     Object.defineProperty(request, 'mode', { value: 'navigate' });
     let response: Promise<Response> | undefined;
     listeners.get('fetch')!({ request, respondWith: value => { response = value; }, waitUntil: () => undefined });
     return (await response!).text();
   };
+  return { navigate, puts };
 }
 
 test('page navigations serve the latest deploy when the network answers', async () => {
-  const navigate = loadServiceWorker(new Response('old deploy'), async () => new Response('new deploy'));
-  assert.equal(await navigate('https://clube.test/ranking'), 'new deploy');
+  const sw = loadServiceWorker(async () => new Response('new deploy'));
+  expect(await sw.navigate('https://clube.test/ranking')).toBe('new deploy');
+  expect(sw.puts).toEqual([]);
 });
 
-test('page navigations fall back to the cached page offline', async () => {
-  const navigate = loadServiceWorker(new Response('cached page'), async () => { throw new TypeError('offline'); });
-  assert.equal(await navigate('https://clube.test/ranking'), 'cached page');
-});
-
-test('a page never visited falls back to the cached home offline', async () => {
-  const navigate = loadServiceWorker(undefined, async () => { throw new TypeError('offline'); }, new Response('home'));
-  assert.equal(await navigate('https://clube.test/perfil'), 'home');
+test('offline, a navigation shows the offline page, never a stale copy', async () => {
+  const sw = loadServiceWorker(async () => { throw new TypeError('offline'); });
+  expect(await sw.navigate('https://clube.test/ranking')).toBe('offline page');
 });

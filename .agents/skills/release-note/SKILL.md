@@ -48,8 +48,8 @@ O slug é kebab-case (`ranking-empates`) e nomeia a mudança, não o PR. Formato
 
 A captura é da tela real em modo demo, nunca um mock:
 
-- Site: suba e dirija a instância com a skill `verify-clube-do-jogo-web` e grave o PNG da tela da mudança.
-- App: use a skill `verify-clube-do-jogo-mobile` e capture com o comando `agent-device ... screenshot <caminho>`.
+- Site: suba a web local (`npm run dev`) com as contas de demonstração e grave o PNG da tela da mudança.
+- App: rode o app em modo demo num simulador ou aparelho e capture a tela.
 
 Recorte a região da mudança em paisagem, perto de 860x500, como as capturas antigas. O app desenha a imagem na proporção dela, então uma tela inteira de celular em retrato fica alta demais. Converta para WebP com até 860 px de largura (`-crop x y largura altura` antes de `-resize` recorta) e confira o tamanho real:
 

@@ -1,43 +1,23 @@
 import assert from 'node:assert/strict';
 import { beforeEach, mock, test } from 'node:test';
 
-const seen = { igdbGames: [] as string[], igdbPlatforms: [] as string[], ilike: [] as string[], contexts: 0 };
-let userId: string | null = 'member-1';
+const seen = { searches: [] as string[] };
+let claims: { sub: string } | null = { sub: 'member-1' };
 
-function gamesTable() {
-  const builder = {
-    select: () => builder,
-    ilike: (_column: string, pattern: string) => { seen.ilike.push(pattern); return builder; },
-    limit: async () => ({ data: [], error: null }),
-  };
-  return builder;
-}
-
-mock.module('../../src/lib/supabase/server', {
-  exports: {
-    createRequestContext: async () => {
-      seen.contexts += 1;
-      return { supabase: { from: gamesTable }, userId };
-    },
-  },
+mock.module('../../apps/web/src/lib/supabase/server', {
+  exports: { createClient: async () => ({}), getRequestClaims: async () => claims },
 });
-mock.module('../../src/lib/igdb', {
-  exports: {
-    searchGamesWithIGDB: async (query: string) => { seen.igdbGames.push(query); return []; },
-    searchPlatformsWithIGDB: async (query: string) => { seen.igdbPlatforms.push(query); return []; },
-  },
+mock.module('../../apps/web/src/lib/catalog', {
+  exports: { catalog: { search: async (query: string) => { seen.searches.push(query); return []; } } },
 });
-mock.module('../../src/lib/game-cache', { exports: { cacheIGDBGames: async () => [] } });
+mock.module('../../apps/web/src/lib/catalog-projection', { exports: { projectCatalogGames: async () => [] } });
 
-const games = import('../../src/app/api/search/route');
-const platforms = import('../../src/app/api/platforms/search/route');
+const games = import('../../apps/web/src/app/api/search/route');
+const platforms = import('../../apps/web/src/app/api/platforms/search/route');
 
 beforeEach(() => {
-  seen.igdbGames = [];
-  seen.igdbPlatforms = [];
-  seen.ilike = [];
-  seen.contexts = 0;
-  userId = 'member-1';
+  seen.searches = [];
+  claims = { sub: 'member-1' };
 });
 
 const call = (path: string, q?: string) => {
@@ -50,49 +30,34 @@ test('/api/search looks up the trimmed, single-spaced query', async () => {
   const { GET } = await games;
   const cases: Array<[string, string]> = [['hades', 'hades'], ['%20hades%20', 'hades'], ['+hades+', 'hades'], ['%20%20Hades+++II%09', 'Hades II']];
   for (const [q, expected] of cases) {
-    seen.igdbGames = [];
-    seen.ilike = [];
+    seen.searches = [];
     const response = await GET(call('/api/search', q));
     assert.equal(response.status, 200, q);
-    assert.deepEqual(seen.igdbGames, [expected], q);
-    assert.deepEqual(seen.ilike, [`%${expected}%`], q);
+    assert.deepEqual(seen.searches, [expected], q);
   }
 });
 
-test('/api/search rejects missing and blank queries before touching auth or the catalog', async () => {
+test('/api/search rejects missing, blank and padded one-letter queries before touching the catalog', async () => {
   const { GET } = await games;
-  for (const q of [undefined, '', '%20%20', '+++', '%09%0A']) {
+  for (const q of [undefined, '', '%20%20', '+++', '%09%0A', '+a+']) {
     const response = await GET(call('/api/search', q));
     assert.equal(response.status, 400, String(q));
-    assert.equal((await response.json()).error, 'Parâmetro de busca "q" é obrigatório.');
+    assert.equal((await response.json()).error, 'Busque entre 2 e 120 caracteres.');
   }
-  assert.equal(seen.contexts, 0);
-  assert.deepEqual(seen.igdbGames, []);
+  assert.deepEqual(seen.searches, []);
 });
 
-test('/api/platforms/search looks up the trimmed, single-spaced query', async () => {
-  const { GET } = await platforms;
-  const cases: Array<[string, string]> = [['switch', 'switch'], ['%20switch%20', 'switch'], ['+++Nintendo++Switch+', 'Nintendo Switch']];
-  for (const [q, expected] of cases) {
-    seen.igdbPlatforms = [];
-    const response = await GET(call('/api/platforms/search', q));
-    assert.equal(response.status, 200, q);
-    assert.deepEqual(seen.igdbPlatforms, [expected], q);
-  }
-});
-
-test('/api/platforms/search rejects missing and blank queries', async () => {
-  const { GET } = await platforms;
-  for (const q of [undefined, '', '%20%20', '+++']) {
-    assert.equal((await GET(call('/api/platforms/search', q))).status, 400, String(q));
-  }
-  assert.equal(seen.contexts, 0);
-  assert.deepEqual(seen.igdbPlatforms, []);
-});
-
-test('a padded query from a signed-out caller is still refused', async () => {
+test('a padded query from a signed-out visitor reads the public catalog', async () => {
   const { GET } = await games;
-  userId = null;
-  assert.equal((await GET(call('/api/search', '%20hades%20'))).status, 401);
-  assert.deepEqual(seen.igdbGames, []);
+  claims = null;
+  assert.equal((await GET(call('/api/search', '%20hades%20'))).status, 200);
+  assert.deepEqual(seen.searches, ['hades']);
+});
+
+test('/api/platforms/search matches the trimmed, single-spaced query', async () => {
+  const { GET } = await platforms;
+  for (const q of ['switch', '%20switch%20', '+++Nintendo++Switch+']) {
+    const names = ((await (await GET(call('/api/platforms/search', q))).json()) as Array<{ name: string }>).map(platform => platform.name);
+    assert.ok(names.includes('Nintendo Switch'), q);
+  }
 });

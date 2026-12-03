@@ -4,11 +4,13 @@ import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { RatingValue } from '@/components/RatingValue';
 import { decorAccentPanel, radii, spacing, themedStyles, typography, useThemeColors } from '@/theme';
-import { gameCoverUrl, type Game } from '@clube-do-jogo/domain';
+import { type Game } from '@clube-do-jogo/domain';
+import { gameCoverUrl } from '@/lib/media';
 
-export function GameListRow({ game, onPress, action, subtitle }: {
-  game: Game;
+export function GameListRow({ game, onPress, onLongPress, action, subtitle }: {
+  game: Pick<Game, 'id' | 'title' | 'image_url'> & Partial<Pick<Game, 'duration_hours' | 'average_rating' | 'release_year'>>;
   onPress?: () => void;
+  onLongPress?: () => void;
   action?: ReactNode;
   subtitle?: ReactNode;
 }) {
@@ -19,19 +21,23 @@ export function GameListRow({ game, onPress, action, subtitle }: {
       <Image source={{ uri: gameCoverUrl(game.image_url) }} style={styles.cover} contentFit="cover" accessibilityLabel={`Capa de ${game.title}`} />
       <View style={styles.info}>
         <Text style={styles.title} numberOfLines={2}>{game.title}</Text>
-        <View style={styles.metaRow}>
-          <View style={styles.metaItem}>
-            <Ionicons name="time-outline" size={12} color={colors.zinc500} />
-            <Text style={styles.metaText}>{game.duration_hours} h</Text>
+        {game.duration_hours || game.average_rating != null || game.release_year ? (
+          <View style={styles.metaRow}>
+            {game.duration_hours ? (
+              <View style={styles.metaItem}>
+                <Ionicons name="time-outline" size={12} color={colors.zinc500} />
+                <Text style={styles.metaText}>{game.duration_hours} h</Text>
+              </View>
+            ) : null}
+            {game.average_rating != null ? <RatingValue value={game.average_rating / 10} size={12} /> : null}
+            {game.release_year ? (
+              <View style={styles.metaItem}>
+                <Ionicons name="calendar-outline" size={12} color={colors.zinc500} />
+                <Text style={styles.metaText}>{game.release_year}</Text>
+              </View>
+            ) : null}
           </View>
-          {game.average_rating != null ? <RatingValue value={game.average_rating / 10} size={12} /> : null}
-          {game.release_year ? (
-            <View style={styles.metaItem}>
-              <Ionicons name="calendar-outline" size={12} color={colors.zinc500} />
-              <Text style={styles.metaText}>{game.release_year}</Text>
-            </View>
-          ) : null}
-        </View>
+        ) : null}
         {subtitle}
       </View>
     </>
@@ -51,6 +57,8 @@ export function GameListRow({ game, onPress, action, subtitle }: {
       <View style={styles.row}>
         <Pressable
           onPress={onPress}
+          onLongPress={onLongPress}
+          delayLongPress={350}
           accessibilityRole="button"
           accessibilityLabel={`Ver detalhes de ${game.title}`}
           style={({ pressed }) => [styles.detailsPressable, pressed && styles.pressed]}

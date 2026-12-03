@@ -15,28 +15,46 @@ import { createNativeNoteId, mergePendingIntoList, useDeleteNote, useNoteDraft, 
 import { themedStyles, useThemeColors, radii, spacing, typography } from '@/theme';
 import { formatDate, formatShortDate, formatTime, type LocalNote } from '@clube-do-jogo/domain';
 import { shouldShowDateSeparator } from './date-grouping';
+import { planNoteImage, settleNoteImage } from './note-image';
+import { useNoteImageEncoder } from './NoteImageEncoder';
 
-const MAX_IMAGE_BYTES = 4_000_000;
 const LIST_MAX_HEIGHT = Math.min(Dimensions.get('window').height * 0.56, 560);
 
-type PrivateNotesProps = { gameId: string; snapshotMonth?: string };
+export interface NoteCycleMarker {
+  start: string;
+  end: string | null;
+  label: string;
+}
+
+type PrivateNotesProps = {
+  gameId: string;
+  snapshotMonth?: string;
+  personal?: boolean;
+  markers?: readonly NoteCycleMarker[];
+};
 
 export function PrivateNotes(props: PrivateNotesProps) {
   const { sessionEpoch, selectedMonth } = useAppInternal();
-  return <NotesEditor key={`${sessionEpoch}:${props.gameId}:${props.snapshotMonth || selectedMonth}`} {...props} />;
+  const scope = props.personal ? 'personal' : props.snapshotMonth || selectedMonth;
+  return <NotesEditor key={`${sessionEpoch}:${props.gameId}:${scope}`} {...props} />;
 }
 
-function NotesEditor({ gameId, snapshotMonth }: PrivateNotesProps) {
+function markerAt(markers: readonly NoteCycleMarker[] | undefined, createdAt: string) {
+  return markers?.find(marker => createdAt >= marker.start && (!marker.end || createdAt <= marker.end)) ?? null;
+}
+
+function NotesEditor({ gameId, snapshotMonth, personal, markers }: PrivateNotesProps) {
   const colors = useThemeColors();
   const styles = useStyles();
-  const { isDemo, userId } = useAppInternal();
-  const readOnly = Boolean(snapshotMonth);
+  const { isDemo, isHistorical, userId } = useAppInternal();
+  const readOnly = Boolean(snapshotMonth) || (!personal && isHistorical);
 
-  const notesQuery = useNotes(gameId, { snapshotMonth: snapshotMonth || null });
-  const offline = useNotesOfflineCache(gameId, snapshotMonth || null, notesQuery);
+  const notesQuery = useNotes(gameId, personal ? { snapshotMonth: null } : { snapshotMonth });
+  const offline = useNotesOfflineCache(gameId, personal ? null : snapshotMonth || null, notesQuery);
   const deleteNote = useDeleteNote();
   const draftState = useNoteDraft(gameId);
   const pendingQueue = useNotesPendingQueue(gameId);
+  const imageEncoder = useNoteImageEncoder();
 
   const [imageError, setImageError] = useState('');
   const [picking, setPicking] = useState(false);
@@ -74,6 +92,7 @@ function NotesEditor({ gameId, snapshotMonth }: PrivateNotesProps) {
   const editing = draft.target?.kind === 'edit' ? draft.target : null;
   const busy = draftState.loading || pendingQueue.loading;
   const conflictEntries = Array.from(pendingQueue.conflicts.entries());
+  const rejectedEntries = Array.from(pendingQueue.queue.values()).filter(entry => entry.rejectedReason);
 
   function beginEdit(note: LocalNote) {
     setActionsTarget(null);
@@ -117,16 +136,13 @@ function NotesEditor({ gameId, snapshotMonth }: PrivateNotesProps) {
         quality: 0.8,
       });
       if (result.canceled || !result.assets?.length) return;
-      const asset = result.assets[0];
-      if ((asset.fileSize || 0) > MAX_IMAGE_BYTES || (asset.base64?.length || 0) * 0.75 > MAX_IMAGE_BYTES) {
-        setImageError('Escolha uma imagem de até 4 MB.');
+      const planned = planNoteImage(result.assets[0]);
+      const plan = planned.kind === 'encode' ? settleNoteImage(planned, await imageEncoder.encode(planned.source)) : planned;
+      if (plan.kind === 'error') {
+        setImageError(plan.message);
         return;
       }
-      if (!asset.base64) {
-        setImageError('Não foi possível carregar a imagem selecionada.');
-        return;
-      }
-      const dataUrl = `data:${asset.mimeType || 'image/jpeg'};base64,${asset.base64}`;
+      const dataUrl = plan.dataUrl;
       draftState.setDraft(current => ({ ...current, imageDataUrl: dataUrl, updatedAt: new Date().toISOString() }));
     } catch {
       setImageError('Não foi possível abrir as fotos. Tente novamente.');
@@ -155,8 +171,8 @@ function NotesEditor({ gameId, snapshotMonth }: PrivateNotesProps) {
   }
 
   return (
-    <View style={styles.container}>
-      {!readOnly && !isDemo ? (
+    <View style={[styles.container, personal && styles.listFill]}>
+      {!readOnly && !isDemo && !personal ? (
         <View style={styles.syncNotice}>
           <Ionicons name="information-circle-outline" size={14} color={colors.zinc400} />
           <Text style={styles.syncNoticeText}>
@@ -195,21 +211,33 @@ function NotesEditor({ gameId, snapshotMonth }: PrivateNotesProps) {
       ) : null}
 
       {notes.length === 0 ? (
+        <View style={personal ? styles.listFill : undefined}>
         <EmptyState
           icon="create-outline"
-          title={snapshotMonth ? 'Nenhuma anotação neste ciclo' : 'Guarde ideias para a reunião'}
+          title={snapshotMonth ? 'Nenhuma anotação neste ciclo' : personal ? 'Nenhuma anotação ainda' : 'Guarde ideias para a reunião'}
           description={snapshotMonth ? 'Não havia anotações registradas quando o ciclo foi encerrado.' : 'Registre detalhes, teorias e momentos do jogo conforme avança.'}
         />
+        </View>
       ) : (
         <ScrollView
           ref={listRef}
-          style={styles.list}
+          style={personal ? styles.listFill : styles.list}
           contentContainerStyle={styles.listContent}
           nestedScrollEnabled
           onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: false })}
         >
-          {notes.map((note, index) => (
+          {notes.map((note, index) => {
+            const marker = markerAt(markers, note.createdAt);
+            const showMarker = Boolean(marker) && marker !== markerAt(markers, notes[index - 1]?.createdAt ?? '');
+            return (
             <View key={note.id}>
+              {showMarker ? (
+                <View style={styles.cycleMarker} accessibilityRole="header">
+                  <View style={styles.cycleMarkerLine} />
+                  <Text style={styles.cycleMarkerText} numberOfLines={1}>{marker!.label}</Text>
+                  <View style={styles.cycleMarkerLine} />
+                </View>
+              ) : null}
               {shouldShowDateSeparator(notes[index - 1]?.createdAt, note.createdAt) ? (
                 <View style={styles.dateSeparator}>
                   <Text style={styles.dateSeparatorText}>{formatDate(note.createdAt)}</Text>
@@ -246,7 +274,8 @@ function NotesEditor({ gameId, snapshotMonth }: PrivateNotesProps) {
                   >
                     {note.body ? <Text style={[styles.bubbleText, !readOnly && styles.bubbleTextWithMenu]}>{note.body}</Text> : null}
                     <View style={styles.bubbleFooter}>
-                      {pendingIds.has(note.id) ? <Text style={styles.bubbleMeta}>enviando… · </Text>
+                      {pendingIds.get(note.id)?.rejectedReason ? <Text style={[styles.bubbleMeta, styles.bubbleMetaError]}>não enviada · </Text>
+                        : pendingIds.has(note.id) ? <Text style={styles.bubbleMeta}>enviando… · </Text>
                         : note.updatedAt !== note.createdAt ? <Text style={styles.bubbleMeta}>editada · </Text> : null}
                       <Text style={styles.bubbleMeta}>{formatTime(note.createdAt)}</Text>
                     </View>
@@ -254,7 +283,8 @@ function NotesEditor({ gameId, snapshotMonth }: PrivateNotesProps) {
                 </View>
               </View>
             </View>
-          ))}
+            );
+          })}
         </ScrollView>
       )}
 
@@ -284,7 +314,8 @@ function NotesEditor({ gameId, snapshotMonth }: PrivateNotesProps) {
               onPress={() => void pickImage()}
               disabled={picking || busy}
               accessibilityRole="button"
-              accessibilityLabel="Anexar imagem"
+              accessibilityLabel={picking ? 'Preparando imagem' : 'Anexar imagem'}
+              accessibilityState={{ busy: picking, disabled: picking || busy }}
               style={styles.imageButton}
             >
               <Ionicons name="image-outline" size={18} color={colors.zinc400} />
@@ -308,9 +339,19 @@ function NotesEditor({ gameId, snapshotMonth }: PrivateNotesProps) {
               accessibilityLabel="Salvar anotação"
               style={[styles.sendButton, (!draft.body.trim() && !draft.imageDataUrl) && styles.sendButtonDisabled]}
             >
-              <Ionicons name="send" size={16} color={colors.white} />
+              <Ionicons name="send" size={16} color={colors.primaryOn} />
             </Pressable>
           </View>
+          {rejectedEntries.map(entry => (
+            <View key={entry.note.id} style={styles.actionsBody}>
+              <Text style={styles.formError}>{`Anotação não enviada: ${entry.rejectedReason}`}</Text>
+              {entry.note.body ? <Text style={styles.bubbleText} numberOfLines={3}>{entry.note.body}</Text> : null}
+              {entry.note.body.trim() ? (
+                <Button label="Enviar sem a imagem" variant="secondary" onPress={() => pendingQueue.retryWithoutImage(entry.note.id)} />
+              ) : null}
+              <Button label="Descartar" variant="danger" onPress={() => pendingQueue.discardPending(entry.note.id)} />
+            </View>
+          ))}
         </View>
       ) : null}
 
@@ -338,6 +379,8 @@ function NotesEditor({ gameId, snapshotMonth }: PrivateNotesProps) {
           </View>
         </View>
       </Sheet>
+
+      {imageEncoder.encoder}
 
       {galleryIndex !== null ? <ImageGalleryModal
         visible={galleryIndex !== null}
@@ -484,6 +527,10 @@ const useStyles = themedStyles(colors => ({
   },
   syncNoticeText: { flex: 1, ...typography.small, color: colors.zinc500, lineHeight: 16 },
   list: { maxHeight: LIST_MAX_HEIGHT },
+  listFill: { flex: 1 },
+  cycleMarker: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginVertical: spacing.sm },
+  cycleMarkerLine: { flex: 1, height: 1, backgroundColor: colors.hairline },
+  cycleMarkerText: { fontSize: 11, fontWeight: '800', color: colors.amber300, flexShrink: 1 },
   listContent: { gap: spacing.sm },
   dateSeparator: { alignItems: 'center', marginVertical: spacing.sm },
   dateSeparatorText: {
@@ -562,6 +609,7 @@ const useStyles = themedStyles(colors => ({
   conflictActions: { gap: spacing.xs },
   bubbleFooter: { flexDirection: 'row', justifyContent: 'flex-end', paddingHorizontal: spacing.md, paddingVertical: spacing.xs },
   bubbleMeta: { fontSize: 9, color: 'rgba(196,181,253,0.6)', fontWeight: '700' },
+  bubbleMetaError: { color: colors.red300 },
   composerCard: {
     gap: spacing.sm,
     borderRadius: radii.xl,

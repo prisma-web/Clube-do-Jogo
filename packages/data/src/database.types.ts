@@ -9,6 +9,69 @@ export type Json =
 export type Database = {
   public: {
     Tables: {
+      account_deletion_requests: {
+        Row: {
+          processed_at: string | null
+          requested_at: string
+          user_id: string
+        }
+        Insert: {
+          processed_at?: string | null
+          requested_at?: string
+          user_id: string
+        }
+        Update: {
+          processed_at?: string | null
+          requested_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      account_preferences: {
+        Row: {
+          diary_visibility: string
+          library_visibility: string
+          push_enabled: boolean
+          use_club_theme: boolean
+          user_id: string
+        }
+        Insert: {
+          diary_visibility?: string
+          library_visibility?: string
+          push_enabled?: boolean
+          use_club_theme?: boolean
+          user_id: string
+        }
+        Update: {
+          diary_visibility?: string
+          library_visibility?: string
+          push_enabled?: boolean
+          use_club_theme?: boolean
+          user_id?: string
+        }
+        Relationships: []
+      }
+      anonymous_request_limits: {
+        Row: {
+          bucket: string
+          client_key: string
+          hits: number
+          window_start: string
+        }
+        Insert: {
+          bucket: string
+          client_key: string
+          hits: number
+          window_start: string
+        }
+        Update: {
+          bucket?: string
+          client_key?: string
+          hits?: number
+          window_start?: string
+        }
+        Relationships: []
+      }
       backlogs: {
         Row: {
           created_at: string
@@ -38,13 +101,239 @@ export type Database = {
           },
         ]
       }
+      billing_manual_reviews: {
+        Row: {
+          created_at: string
+          event_id: string
+          order_id: string
+          payload: Json
+          reason: string
+          resolved_at: string | null
+          status: string
+        }
+        Insert: {
+          created_at?: string
+          event_id: string
+          order_id: string
+          payload: Json
+          reason: string
+          resolved_at?: string | null
+          status?: string
+        }
+        Update: {
+          created_at?: string
+          event_id?: string
+          order_id?: string
+          payload?: Json
+          reason?: string
+          resolved_at?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "billing_manual_reviews_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "checkout_orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      billing_webhook_events: {
+        Row: {
+          event_type: string
+          id: string
+          order_id: string | null
+          received_at: string
+        }
+        Insert: {
+          event_type: string
+          id: string
+          order_id?: string | null
+          received_at?: string
+        }
+        Update: {
+          event_type?: string
+          id?: string
+          order_id?: string | null
+          received_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "billing_webhook_events_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "checkout_orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      catalog_game_links: {
+        Row: {
+          catalog_id: string
+          game_id: string
+          revision: number
+        }
+        Insert: {
+          catalog_id: string
+          game_id: string
+          revision?: number
+        }
+        Update: {
+          catalog_id?: string
+          game_id?: string
+          revision?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "catalog_game_links_game_id_fkey"
+            columns: ["game_id"]
+            isOneToOne: true
+            referencedRelation: "games"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      checkout_orders: {
+        Row: {
+          amount_cents: number
+          buyer_id: string | null
+          club_id: string
+          created_at: string
+          currency: string
+          id: string
+          months: number | null
+          product: string
+          provider_session: string | null
+          status: string
+          theme_id: string | null
+        }
+        Insert: {
+          amount_cents: number
+          buyer_id?: string | null
+          club_id: string
+          created_at?: string
+          currency?: string
+          id?: string
+          months?: number | null
+          product: string
+          provider_session?: string | null
+          status?: string
+          theme_id?: string | null
+        }
+        Update: {
+          amount_cents?: number
+          buyer_id?: string | null
+          club_id?: string
+          created_at?: string
+          currency?: string
+          id?: string
+          months?: number | null
+          product?: string
+          provider_session?: string | null
+          status?: string
+          theme_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "checkout_orders_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "checkout_orders_theme_id_fkey"
+            columns: ["theme_id"]
+            isOneToOne: false
+            referencedRelation: "theme_catalog"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      club_audit_events: {
+        Row: {
+          action: string
+          actor_id: string | null
+          club_id: string
+          created_at: string
+          id: string
+          payload: Json
+        }
+        Insert: {
+          action: string
+          actor_id?: string | null
+          club_id: string
+          created_at?: string
+          id?: string
+          payload?: Json
+        }
+        Update: {
+          action?: string
+          actor_id?: string | null
+          club_id?: string
+          created_at?: string
+          id?: string
+          payload?: Json
+        }
+        Relationships: [
+          {
+            foreignKeyName: "club_audit_events_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      club_boosts: {
+        Row: {
+          club_id: string
+          ends_at: string
+          id: string
+          order_id: string | null
+          purchaser_id: string | null
+          revoked_at: string | null
+          starts_at: string
+        }
+        Insert: {
+          club_id: string
+          ends_at: string
+          id?: string
+          order_id?: string | null
+          purchaser_id?: string | null
+          revoked_at?: string | null
+          starts_at: string
+        }
+        Update: {
+          club_id?: string
+          ends_at?: string
+          id?: string
+          order_id?: string | null
+          purchaser_id?: string | null
+          revoked_at?: string | null
+          starts_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "club_boosts_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       club_comments: {
         Row: {
           body: string
+          club_id: string
           club_month: string
           created_at: string
+          cycle_id: string | null
           game_id: string
           id: string
+          mentioned_user_ids: string[]
           parent_id: string | null
           spoiler: boolean
           spoiler_hint: string | null
@@ -53,10 +342,13 @@ export type Database = {
         }
         Insert: {
           body: string
+          club_id: string
           club_month: string
           created_at?: string
+          cycle_id?: string | null
           game_id: string
           id?: string
+          mentioned_user_ids?: string[]
           parent_id?: string | null
           spoiler?: boolean
           spoiler_hint?: string | null
@@ -65,10 +357,13 @@ export type Database = {
         }
         Update: {
           body?: string
+          club_id?: string
           club_month?: string
           created_at?: string
+          cycle_id?: string | null
           game_id?: string
           id?: string
+          mentioned_user_ids?: string[]
           parent_id?: string | null
           spoiler?: boolean
           spoiler_hint?: string | null
@@ -76,6 +371,20 @@ export type Database = {
           user_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "club_comments_club_id_cycle_id_fkey"
+            columns: ["club_id", "cycle_id"]
+            isOneToOne: false
+            referencedRelation: "club_cycles"
+            referencedColumns: ["club_id", "id"]
+          },
+          {
+            foreignKeyName: "club_comments_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "club_comments_game_id_fkey"
             columns: ["game_id"]
@@ -92,9 +401,45 @@ export type Database = {
           },
         ]
       }
+      club_cycle_changes: {
+        Row: {
+          after_cycle: Json
+          before_cycle: Json | null
+          club_id: string
+          created_at: string
+          id: string
+          reverted_at: string | null
+        }
+        Insert: {
+          after_cycle: Json
+          before_cycle?: Json | null
+          club_id: string
+          created_at?: string
+          id?: string
+          reverted_at?: string | null
+        }
+        Update: {
+          after_cycle?: Json
+          before_cycle?: Json | null
+          club_id?: string
+          created_at?: string
+          id?: string
+          reverted_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "club_cycle_changes_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       club_cycle_events: {
         Row: {
           action: string
+          club_id: string
           created_at: string
           cycle_month: string
           game_id: string
@@ -107,6 +452,7 @@ export type Database = {
         }
         Insert: {
           action: string
+          club_id: string
           created_at?: string
           cycle_month: string
           game_id: string
@@ -119,6 +465,7 @@ export type Database = {
         }
         Update: {
           action?: string
+          club_id?: string
           created_at?: string
           cycle_month?: string
           game_id?: string
@@ -130,6 +477,13 @@ export type Database = {
           reverted_by?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "club_cycle_events_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "club_cycle_events_game_id_fkey"
             columns: ["game_id"]
@@ -156,6 +510,473 @@ export type Database = {
             columns: ["reverted_by"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      club_cycles: {
+        Row: {
+          closed_at: string | null
+          club_id: string
+          ends_at: string | null
+          game_id: string | null
+          id: string
+          month: string
+          selected_by: string | null
+          started_at: string
+          status: string
+        }
+        Insert: {
+          closed_at?: string | null
+          club_id: string
+          ends_at?: string | null
+          game_id?: string | null
+          id?: string
+          month: string
+          selected_by?: string | null
+          started_at?: string
+          status: string
+        }
+        Update: {
+          closed_at?: string | null
+          club_id?: string
+          ends_at?: string | null
+          game_id?: string | null
+          id?: string
+          month?: string
+          selected_by?: string | null
+          started_at?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "club_cycles_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "club_cycles_game_id_fkey"
+            columns: ["game_id"]
+            isOneToOne: false
+            referencedRelation: "games"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      club_invites: {
+        Row: {
+          club_id: string
+          code_hash: string | null
+          created_at: string
+          email: string | null
+          expires_at: string | null
+          id: string
+          invited_by: string
+          max_uses: number | null
+          revoked_at: string | null
+          token_hash: string
+          uses: number
+        }
+        Insert: {
+          club_id: string
+          code_hash?: string | null
+          created_at?: string
+          email?: string | null
+          expires_at?: string | null
+          id?: string
+          invited_by: string
+          max_uses?: number | null
+          revoked_at?: string | null
+          token_hash: string
+          uses?: number
+        }
+        Update: {
+          club_id?: string
+          code_hash?: string | null
+          created_at?: string
+          email?: string | null
+          expires_at?: string | null
+          id?: string
+          invited_by?: string
+          max_uses?: number | null
+          revoked_at?: string | null
+          token_hash?: string
+          uses?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "club_invites_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      club_meeting_option_votes: {
+        Row: {
+          club_id: string
+          created_at: string
+          id: string
+          meeting_id: string
+          option_id: string
+          user_id: string
+        }
+        Insert: {
+          club_id: string
+          created_at?: string
+          id?: string
+          meeting_id: string
+          option_id: string
+          user_id: string
+        }
+        Update: {
+          club_id?: string
+          created_at?: string
+          id?: string
+          meeting_id?: string
+          option_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "club_meeting_option_votes_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "club_meeting_option_votes_meeting_id_fkey"
+            columns: ["meeting_id"]
+            isOneToOne: false
+            referencedRelation: "club_meetings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "club_meeting_option_votes_option_id_fkey"
+            columns: ["option_id"]
+            isOneToOne: false
+            referencedRelation: "club_meeting_options"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      club_meeting_options: {
+        Row: {
+          club_id: string
+          created_at: string
+          id: string
+          kind: string
+          location_name: string | null
+          location_url: string | null
+          meeting_id: string
+          proposed_by: string | null
+          starts_at: string | null
+        }
+        Insert: {
+          club_id: string
+          created_at?: string
+          id?: string
+          kind: string
+          location_name?: string | null
+          location_url?: string | null
+          meeting_id: string
+          proposed_by?: string | null
+          starts_at?: string | null
+        }
+        Update: {
+          club_id?: string
+          created_at?: string
+          id?: string
+          kind?: string
+          location_name?: string | null
+          location_url?: string | null
+          meeting_id?: string
+          proposed_by?: string | null
+          starts_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "club_meeting_options_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "club_meeting_options_meeting_id_fkey"
+            columns: ["meeting_id"]
+            isOneToOne: false
+            referencedRelation: "club_meetings"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      club_meeting_rsvps: {
+        Row: {
+          club_id: string
+          created_at: string
+          id: string
+          meeting_id: string
+          reason: string | null
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          club_id: string
+          created_at?: string
+          id?: string
+          meeting_id: string
+          reason?: string | null
+          status: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          club_id?: string
+          created_at?: string
+          id?: string
+          meeting_id?: string
+          reason?: string | null
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "club_meeting_rsvps_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "club_meeting_rsvps_meeting_id_fkey"
+            columns: ["meeting_id"]
+            isOneToOne: false
+            referencedRelation: "club_meetings"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      club_meetings: {
+        Row: {
+          cancel_reason: string | null
+          cancelled_at: string | null
+          changed_at: string | null
+          club_id: string
+          completed_at: string | null
+          created_at: string
+          created_by: string | null
+          cycle_id: string | null
+          decided_at: string | null
+          decided_by: string | null
+          id: string
+          location_name: string | null
+          location_url: string | null
+          mode: string
+          notes: string | null
+          starts_at: string | null
+          status: string
+          title: string | null
+          updated_at: string
+        }
+        Insert: {
+          cancel_reason?: string | null
+          cancelled_at?: string | null
+          changed_at?: string | null
+          club_id: string
+          completed_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          cycle_id?: string | null
+          decided_at?: string | null
+          decided_by?: string | null
+          id?: string
+          location_name?: string | null
+          location_url?: string | null
+          mode?: string
+          notes?: string | null
+          starts_at?: string | null
+          status?: string
+          title?: string | null
+          updated_at?: string
+        }
+        Update: {
+          cancel_reason?: string | null
+          cancelled_at?: string | null
+          changed_at?: string | null
+          club_id?: string
+          completed_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          cycle_id?: string | null
+          decided_at?: string | null
+          decided_by?: string | null
+          id?: string
+          location_name?: string | null
+          location_url?: string | null
+          mode?: string
+          notes?: string | null
+          starts_at?: string | null
+          status?: string
+          title?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "club_meetings_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "club_meetings_cycle_id_fkey"
+            columns: ["cycle_id"]
+            isOneToOne: false
+            referencedRelation: "club_cycles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      club_memberships: {
+        Row: {
+          club_id: string
+          joined_at: string
+          role: string
+          status: string
+          user_id: string
+        }
+        Insert: {
+          club_id: string
+          joined_at?: string
+          role?: string
+          status?: string
+          user_id: string
+        }
+        Update: {
+          club_id?: string
+          joined_at?: string
+          role?: string
+          status?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "club_memberships_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      club_message_reactions: {
+        Row: {
+          club_id: string
+          created_at: string
+          emoji: string
+          id: string
+          message_id: string
+          user_id: string
+        }
+        Insert: {
+          club_id: string
+          created_at?: string
+          emoji: string
+          id?: string
+          message_id: string
+          user_id: string
+        }
+        Update: {
+          club_id?: string
+          created_at?: string
+          emoji?: string
+          id?: string
+          message_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "club_message_reactions_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "club_message_reactions_message_id_fkey"
+            columns: ["message_id"]
+            isOneToOne: false
+            referencedRelation: "club_messages"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      club_messages: {
+        Row: {
+          body: string
+          club_id: string
+          created_at: string
+          deleted_at: string | null
+          edited_at: string | null
+          id: string
+          mentioned_user_ids: string[]
+          parent_id: string | null
+          spoiler: boolean
+          spoiler_hint: string | null
+          thread_id: string
+          thread_kind: string
+          user_id: string
+        }
+        Insert: {
+          body: string
+          club_id: string
+          created_at?: string
+          deleted_at?: string | null
+          edited_at?: string | null
+          id?: string
+          mentioned_user_ids?: string[]
+          parent_id?: string | null
+          spoiler?: boolean
+          spoiler_hint?: string | null
+          thread_id: string
+          thread_kind: string
+          user_id: string
+        }
+        Update: {
+          body?: string
+          club_id?: string
+          created_at?: string
+          deleted_at?: string | null
+          edited_at?: string | null
+          id?: string
+          mentioned_user_ids?: string[]
+          parent_id?: string | null
+          spoiler?: boolean
+          spoiler_hint?: string | null
+          thread_id?: string
+          thread_kind?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "club_messages_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "club_messages_parent_id_fkey"
+            columns: ["parent_id"]
+            isOneToOne: false
+            referencedRelation: "club_messages"
             referencedColumns: ["id"]
           },
         ]
@@ -221,11 +1042,83 @@ export type Database = {
           },
         ]
       }
+      club_pictures: {
+        Row: {
+          club_id: string
+          image_data_url: string | null
+          image_url: string | null
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          club_id: string
+          image_data_url?: string | null
+          image_url?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          club_id?: string
+          image_data_url?: string | null
+          image_url?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "club_pictures_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: true
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      club_reports: {
+        Row: {
+          club_id: string
+          created_at: string
+          id: string
+          reason: string
+          reporter_id: string
+          resolved_at: string | null
+          target_user_id: string | null
+        }
+        Insert: {
+          club_id: string
+          created_at?: string
+          id?: string
+          reason: string
+          reporter_id: string
+          resolved_at?: string | null
+          target_user_id?: string | null
+        }
+        Update: {
+          club_id?: string
+          created_at?: string
+          id?: string
+          reason?: string
+          reporter_id?: string
+          resolved_at?: string | null
+          target_user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "club_reports_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       club_rewards: {
         Row: {
+          club_id: string
           club_month: string
           code: string
           created_at: string
+          cycle_id: string | null
           description: string | null
           eligibility: string
           id: string
@@ -235,9 +1128,11 @@ export type Database = {
           theme_id: string | null
         }
         Insert: {
+          club_id: string
           club_month: string
           code: string
           created_at?: string
+          cycle_id?: string | null
           description?: string | null
           eligibility?: string
           id?: string
@@ -247,9 +1142,11 @@ export type Database = {
           theme_id?: string | null
         }
         Update: {
+          club_id?: string
           club_month?: string
           code?: string
           created_at?: string
+          cycle_id?: string | null
           description?: string | null
           eligibility?: string
           id?: string
@@ -260,43 +1157,187 @@ export type Database = {
         }
         Relationships: [
           {
-            foreignKeyName: "club_rewards_club_month_fkey"
-            columns: ["club_month"]
+            foreignKeyName: "club_rewards_club_id_cycle_id_fkey"
+            columns: ["club_id", "cycle_id"]
             isOneToOne: false
-            referencedRelation: "club_months"
-            referencedColumns: ["month"]
+            referencedRelation: "club_cycles"
+            referencedColumns: ["club_id", "id"]
+          },
+          {
+            foreignKeyName: "club_rewards_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
           },
         ]
       }
+      club_settings: {
+        Row: {
+          active_theme: string
+          art: number | null
+          club_id: string
+          cycle_days: number
+          default_thread_level: string
+          member_invites: boolean
+          picture_updated_at: string | null
+          timezone: string
+          vote_limit: number
+          vote_limit_custom: boolean
+        }
+        Insert: {
+          active_theme?: string
+          art?: number | null
+          club_id: string
+          cycle_days?: number
+          default_thread_level?: string
+          member_invites?: boolean
+          picture_updated_at?: string | null
+          timezone?: string
+          vote_limit?: number
+          vote_limit_custom?: boolean
+        }
+        Update: {
+          active_theme?: string
+          art?: number | null
+          club_id?: string
+          cycle_days?: number
+          default_thread_level?: string
+          member_invites?: boolean
+          picture_updated_at?: string | null
+          timezone?: string
+          vote_limit?: number
+          vote_limit_custom?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "club_settings_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: true
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      club_theme_licenses: {
+        Row: {
+          club_id: string
+          order_id: string
+          revoked_at: string | null
+          theme_id: string
+        }
+        Insert: {
+          club_id: string
+          order_id: string
+          revoked_at?: string | null
+          theme_id: string
+        }
+        Update: {
+          club_id?: string
+          order_id?: string
+          revoked_at?: string | null
+          theme_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "club_theme_licenses_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "club_theme_licenses_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "checkout_orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "club_theme_licenses_theme_id_fkey"
+            columns: ["theme_id"]
+            isOneToOne: false
+            referencedRelation: "theme_catalog"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      clubs: {
+        Row: {
+          archived_at: string | null
+          created_at: string
+          created_by: string | null
+          id: string
+          name: string
+          slug: string
+        }
+        Insert: {
+          archived_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          name: string
+          slug: string
+        }
+        Update: {
+          archived_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          name?: string
+          slug?: string
+        }
+        Relationships: []
+      }
       comment_reactions: {
         Row: {
+          club_id: string
           club_month: string
           comment_id: string
           created_at: string
+          cycle_id: string | null
           emoji: string
           game_id: string
           id: string
           user_id: string
         }
         Insert: {
+          club_id: string
           club_month: string
           comment_id: string
           created_at?: string
+          cycle_id?: string | null
           emoji: string
           game_id: string
           id?: string
           user_id: string
         }
         Update: {
+          club_id?: string
           club_month?: string
           comment_id?: string
           created_at?: string
+          cycle_id?: string | null
           emoji?: string
           game_id?: string
           id?: string
           user_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "comment_reactions_club_id_cycle_id_fkey"
+            columns: ["club_id", "cycle_id"]
+            isOneToOne: false
+            referencedRelation: "club_cycles"
+            referencedColumns: ["club_id", "id"]
+          },
+          {
+            foreignKeyName: "comment_reactions_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "comment_reactions_comment_id_fkey"
             columns: ["comment_id"]
@@ -346,6 +1387,7 @@ export type Database = {
         Row: {
           body: string
           captured_at: string
+          club_id: string
           created_at: string
           cycle_month: string
           game_id: string
@@ -357,6 +1399,7 @@ export type Database = {
         Insert: {
           body: string
           captured_at?: string
+          club_id: string
           created_at: string
           cycle_month: string
           game_id: string
@@ -368,6 +1411,7 @@ export type Database = {
         Update: {
           body?: string
           captured_at?: string
+          club_id?: string
           created_at?: string
           cycle_month?: string
           game_id?: string
@@ -378,11 +1422,18 @@ export type Database = {
         }
         Relationships: [
           {
-            foreignKeyName: "cycle_note_snapshots_cycle_month_fkey"
-            columns: ["cycle_month"]
+            foreignKeyName: "cycle_note_snapshots_club_id_cycle_month_fkey"
+            columns: ["club_id", "cycle_month"]
             isOneToOne: false
-            referencedRelation: "club_months"
-            referencedColumns: ["month"]
+            referencedRelation: "club_cycles"
+            referencedColumns: ["club_id", "month"]
+          },
+          {
+            foreignKeyName: "cycle_note_snapshots_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
           },
           {
             foreignKeyName: "cycle_note_snapshots_game_id_fkey"
@@ -396,6 +1447,7 @@ export type Database = {
       cycle_progress_snapshots: {
         Row: {
           captured_at: string
+          club_id: string
           cycle_month: string
           finished_at: string | null
           game_id: string
@@ -409,6 +1461,7 @@ export type Database = {
         }
         Insert: {
           captured_at?: string
+          club_id: string
           cycle_month: string
           finished_at?: string | null
           game_id: string
@@ -422,6 +1475,7 @@ export type Database = {
         }
         Update: {
           captured_at?: string
+          club_id?: string
           cycle_month?: string
           finished_at?: string | null
           game_id?: string
@@ -435,11 +1489,18 @@ export type Database = {
         }
         Relationships: [
           {
-            foreignKeyName: "cycle_progress_snapshots_cycle_month_fkey"
-            columns: ["cycle_month"]
+            foreignKeyName: "cycle_progress_snapshots_club_id_cycle_month_fkey"
+            columns: ["club_id", "cycle_month"]
             isOneToOne: false
-            referencedRelation: "club_months"
-            referencedColumns: ["month"]
+            referencedRelation: "club_cycles"
+            referencedColumns: ["club_id", "month"]
+          },
+          {
+            foreignKeyName: "cycle_progress_snapshots_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
           },
           {
             foreignKeyName: "cycle_progress_snapshots_game_id_fkey"
@@ -462,23 +1523,160 @@ export type Database = {
           created_at: string
           game_id: string
           id: string
+          position: number | null
           user_id: string
         }
         Insert: {
           created_at?: string
           game_id: string
           id?: string
+          position?: number | null
           user_id: string
         }
         Update: {
           created_at?: string
           game_id?: string
           id?: string
+          position?: number | null
           user_id?: string
         }
         Relationships: [
           {
             foreignKeyName: "favorite_games_game_id_fkey"
+            columns: ["game_id"]
+            isOneToOne: false
+            referencedRelation: "games"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      game_list_items: {
+        Row: {
+          added_at: string
+          game_id: string
+          list_id: string
+          note: string | null
+          position: number
+        }
+        Insert: {
+          added_at?: string
+          game_id: string
+          list_id: string
+          note?: string | null
+          position: number
+        }
+        Update: {
+          added_at?: string
+          game_id?: string
+          list_id?: string
+          note?: string | null
+          position?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "game_list_items_game_id_fkey"
+            columns: ["game_id"]
+            isOneToOne: false
+            referencedRelation: "games"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "game_list_items_list_id_fkey"
+            columns: ["list_id"]
+            isOneToOne: false
+            referencedRelation: "game_lists"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      game_lists: {
+        Row: {
+          created_at: string
+          description: string | null
+          id: string
+          owner_id: string
+          ranked: boolean
+          title: string
+          updated_at: string
+          visibility: string
+        }
+        Insert: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          owner_id?: string
+          ranked?: boolean
+          title: string
+          updated_at?: string
+          visibility?: string
+        }
+        Update: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          owner_id?: string
+          ranked?: boolean
+          title?: string
+          updated_at?: string
+          visibility?: string
+        }
+        Relationships: []
+      }
+      game_logs: {
+        Row: {
+          created_at: string
+          game_id: string
+          id: string
+          liked: boolean
+          platform: string | null
+          played_on: string
+          rating: number | null
+          rating_details: Json | null
+          replay: boolean
+          review: string | null
+          spoiler: boolean
+          status_after: string | null
+          updated_at: string
+          user_id: string
+          visibility: string
+        }
+        Insert: {
+          created_at?: string
+          game_id: string
+          id?: string
+          liked?: boolean
+          platform?: string | null
+          played_on?: string
+          rating?: number | null
+          rating_details?: Json | null
+          replay?: boolean
+          review?: string | null
+          spoiler?: boolean
+          status_after?: string | null
+          updated_at?: string
+          user_id?: string
+          visibility?: string
+        }
+        Update: {
+          created_at?: string
+          game_id?: string
+          id?: string
+          liked?: boolean
+          platform?: string | null
+          played_on?: string
+          rating?: number | null
+          rating_details?: Json | null
+          replay?: boolean
+          review?: string | null
+          spoiler?: boolean
+          status_after?: string | null
+          updated_at?: string
+          user_id?: string
+          visibility?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "game_logs_game_id_fkey"
             columns: ["game_id"]
             isOneToOne: false
             referencedRelation: "games"
@@ -571,16 +1769,52 @@ export type Database = {
           },
         ]
       }
+      game_statuses: {
+        Row: {
+          created_at: string
+          game_id: string
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          game_id: string
+          status: string
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          game_id?: string
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "game_statuses_game_id_fkey"
+            columns: ["game_id"]
+            isOneToOne: false
+            referencedRelation: "games"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       games: {
         Row: {
           average_rating: number | null
           created_at: string
+          created_by: string | null
+          custom_club_id: string | null
           description: string | null
-          duration_hours: number
+          duration_hours: number | null
           genres: string[] | null
           id: string
           igdb_id: number | null
           image_url: string | null
+          merged_at: string | null
+          merged_into: string | null
           platform_ids: number[]
           platforms: string[] | null
           release_year: number | null
@@ -592,12 +1826,16 @@ export type Database = {
         Insert: {
           average_rating?: number | null
           created_at?: string
+          created_by?: string | null
+          custom_club_id?: string | null
           description?: string | null
-          duration_hours: number
+          duration_hours?: number | null
           genres?: string[] | null
           id?: string
           igdb_id?: number | null
           image_url?: string | null
+          merged_at?: string | null
+          merged_into?: string | null
           platform_ids?: number[]
           platforms?: string[] | null
           release_year?: number | null
@@ -609,12 +1847,16 @@ export type Database = {
         Update: {
           average_rating?: number | null
           created_at?: string
+          created_by?: string | null
+          custom_club_id?: string | null
           description?: string | null
-          duration_hours?: number
+          duration_hours?: number | null
           genres?: string[] | null
           id?: string
           igdb_id?: number | null
           image_url?: string | null
+          merged_at?: string | null
+          merged_into?: string | null
           platform_ids?: number[]
           platforms?: string[] | null
           release_year?: number | null
@@ -623,7 +1865,22 @@ export type Database = {
           trailer_url?: string | null
           winner_month?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "games_custom_club_id_fkey"
+            columns: ["custom_club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "games_merged_into_fkey"
+            columns: ["merged_into"]
+            isOneToOne: false
+            referencedRelation: "games"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       goty_bolao_submissions: {
         Row: {
@@ -793,6 +2050,7 @@ export type Database = {
       goty_events: {
         Row: {
           ceremony_at: string | null
+          club_id: string
           created_at: string
           edition_year: number
           personal_voting_open: boolean
@@ -808,6 +2066,7 @@ export type Database = {
         }
         Insert: {
           ceremony_at?: string | null
+          club_id: string
           created_at?: string
           edition_year: number
           personal_voting_open?: boolean
@@ -823,6 +2082,7 @@ export type Database = {
         }
         Update: {
           ceremony_at?: string | null
+          club_id?: string
           created_at?: string
           edition_year?: number
           personal_voting_open?: boolean
@@ -836,7 +2096,15 @@ export type Database = {
           voting_closes_at?: string | null
           voting_opens_at?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "goty_events_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       goty_nominees: {
         Row: {
@@ -1022,6 +2290,44 @@ export type Database = {
             columns: ["user_id"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      meeting_reminders: {
+        Row: {
+          claimed_at: string | null
+          created_at: string
+          due_at: string
+          id: string
+          kind: string
+          meeting_id: string
+          user_id: string
+        }
+        Insert: {
+          claimed_at?: string | null
+          created_at?: string
+          due_at: string
+          id?: string
+          kind: string
+          meeting_id: string
+          user_id: string
+        }
+        Update: {
+          claimed_at?: string | null
+          created_at?: string
+          due_at?: string
+          id?: string
+          kind?: string
+          meeting_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "meeting_reminders_meeting_id_fkey"
+            columns: ["meeting_id"]
+            isOneToOne: false
+            referencedRelation: "club_meetings"
             referencedColumns: ["id"]
           },
         ]
@@ -1214,10 +2520,139 @@ export type Database = {
         }
         Relationships: []
       }
+      notification_deliveries: {
+        Row: {
+          event_id: string
+          state: string
+          subscription_id: string
+          updated_at: string
+        }
+        Insert: {
+          event_id: string
+          state: string
+          subscription_id: string
+          updated_at?: string
+        }
+        Update: {
+          event_id?: string
+          state?: string
+          subscription_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notification_deliveries_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "notification_outbox"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      notification_outbox: {
+        Row: {
+          attempts: number
+          available_at: string
+          club_id: string
+          created_at: string
+          event_key: string
+          id: string
+          last_error: string | null
+          lease_until: string | null
+          notification_id: string | null
+          payload: Json
+          recipient_user_id: string | null
+          state: string
+        }
+        Insert: {
+          attempts?: number
+          available_at?: string
+          club_id: string
+          created_at?: string
+          event_key: string
+          id?: string
+          last_error?: string | null
+          lease_until?: string | null
+          notification_id?: string | null
+          payload: Json
+          recipient_user_id?: string | null
+          state?: string
+        }
+        Update: {
+          attempts?: number
+          available_at?: string
+          club_id?: string
+          created_at?: string
+          event_key?: string
+          id?: string
+          last_error?: string | null
+          lease_until?: string | null
+          notification_id?: string | null
+          payload?: Json
+          recipient_user_id?: string | null
+          state?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notification_outbox_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notification_outbox_notification_id_fkey"
+            columns: ["notification_id"]
+            isOneToOne: false
+            referencedRelation: "user_notifications"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      platform_settings: {
+        Row: {
+          free_members: number
+          premium_grace_days: number
+          singleton: boolean
+        }
+        Insert: {
+          free_members?: number
+          premium_grace_days?: number
+          singleton?: boolean
+        }
+        Update: {
+          free_members?: number
+          premium_grace_days?: number
+          singleton?: boolean
+        }
+        Relationships: []
+      }
+      product_daily_metrics: {
+        Row: {
+          count: number
+          day: string
+          event: string
+        }
+        Insert: {
+          count?: number
+          day: string
+          event: string
+        }
+        Update: {
+          count?: number
+          day?: string
+          event?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           avatar_crop: Json | null
           avatar_url: string | null
+          backdrop_framing: Json | null
+          backdrop_game_ids: string[] | null
+          backdrop_intensity: number | null
+          backdrop_tone: string | null
           bio: string | null
           created_at: string | null
           email: string | null
@@ -1228,6 +2663,10 @@ export type Database = {
         Insert: {
           avatar_crop?: Json | null
           avatar_url?: string | null
+          backdrop_framing?: Json | null
+          backdrop_game_ids?: string[] | null
+          backdrop_intensity?: number | null
+          backdrop_tone?: string | null
           bio?: string | null
           created_at?: string | null
           email?: string | null
@@ -1238,6 +2677,10 @@ export type Database = {
         Update: {
           avatar_crop?: Json | null
           avatar_url?: string | null
+          backdrop_framing?: Json | null
+          backdrop_game_ids?: string[] | null
+          backdrop_intensity?: number | null
+          backdrop_tone?: string | null
           bio?: string | null
           created_at?: string | null
           email?: string | null
@@ -1318,6 +2761,7 @@ export type Database = {
       }
       ranking_snapshots: {
         Row: {
+          club_id: string
           completed_count: number
           completed_user_ids: string[]
           finalized_at: string
@@ -1341,6 +2785,7 @@ export type Database = {
           would_play_user_ids: string[]
         }
         Insert: {
+          club_id: string
           completed_count?: number
           completed_user_ids?: string[]
           finalized_at?: string
@@ -1364,6 +2809,7 @@ export type Database = {
           would_play_user_ids?: string[]
         }
         Update: {
+          club_id?: string
           completed_count?: number
           completed_user_ids?: string[]
           finalized_at?: string
@@ -1388,6 +2834,13 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: "ranking_snapshots_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "ranking_snapshots_game_id_fkey"
             columns: ["game_id"]
             isOneToOne: false
@@ -1395,6 +2848,27 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      request_limits: {
+        Row: {
+          actor: string
+          bucket: string
+          hits: number
+          window_start: string
+        }
+        Insert: {
+          actor: string
+          bucket: string
+          hits: number
+          window_start: string
+        }
+        Update: {
+          actor?: string
+          bucket?: string
+          hits?: number
+          window_start?: string
+        }
+        Relationships: []
       }
       role_events: {
         Row: {
@@ -1434,6 +2908,142 @@ export type Database = {
             columns: ["target_user_id"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      theme_catalog: {
+        Row: {
+          active: boolean
+          id: string
+          name: string
+          price_cents: number
+        }
+        Insert: {
+          active?: boolean
+          id: string
+          name: string
+          price_cents?: number
+        }
+        Update: {
+          active?: boolean
+          id?: string
+          name?: string
+          price_cents?: number
+        }
+        Relationships: []
+      }
+      thread_notification_prefs: {
+        Row: {
+          club_id: string
+          level: string
+          thread_id: string
+          thread_kind: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          club_id: string
+          level?: string
+          thread_id: string
+          thread_kind: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          club_id?: string
+          level?: string
+          thread_id?: string
+          thread_kind?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "thread_notification_prefs_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      user_blocks: {
+        Row: {
+          blocked_user_id: string
+          user_id: string
+        }
+        Insert: {
+          blocked_user_id: string
+          user_id: string
+        }
+        Update: {
+          blocked_user_id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      user_follows: {
+        Row: {
+          created_at: string
+          followee_id: string
+          follower_id: string
+        }
+        Insert: {
+          created_at?: string
+          followee_id: string
+          follower_id: string
+        }
+        Update: {
+          created_at?: string
+          followee_id?: string
+          follower_id?: string
+        }
+        Relationships: []
+      }
+      user_notifications: {
+        Row: {
+          actor_id: string | null
+          club_id: string | null
+          created_at: string
+          dedupe_key: string | null
+          href: string
+          id: string
+          kind: string
+          payload: Json
+          read_at: string | null
+          user_id: string
+        }
+        Insert: {
+          actor_id?: string | null
+          club_id?: string | null
+          created_at?: string
+          dedupe_key?: string | null
+          href: string
+          id?: string
+          kind: string
+          payload?: Json
+          read_at?: string | null
+          user_id: string
+        }
+        Update: {
+          actor_id?: string | null
+          club_id?: string | null
+          created_at?: string
+          dedupe_key?: string | null
+          href?: string
+          id?: string
+          kind?: string
+          payload?: Json
+          read_at?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_notifications_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
             referencedColumns: ["id"]
           },
         ]
@@ -1545,6 +3155,7 @@ export type Database = {
       }
       vote_threshold_notification_states: {
         Row: {
+          club_id: string
           notification_open: boolean
           notification_sequence: number
           notified_at: string | null
@@ -1554,6 +3165,7 @@ export type Database = {
           vote_month: string
         }
         Insert: {
+          club_id: string
           notification_open?: boolean
           notification_sequence?: number
           notified_at?: string | null
@@ -1563,6 +3175,7 @@ export type Database = {
           vote_month: string
         }
         Update: {
+          club_id?: string
           notification_open?: boolean
           notification_sequence?: number
           notified_at?: string | null
@@ -1571,12 +3184,22 @@ export type Database = {
           user_id?: string
           vote_month?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "vote_threshold_notification_states_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       votes: {
         Row: {
           choice: string
+          club_id: string
           created_at: string
+          cycle_id: string | null
           game_id: string
           id: string
           reason: string | null
@@ -1586,7 +3209,9 @@ export type Database = {
         }
         Insert: {
           choice?: string
+          club_id: string
           created_at?: string
+          cycle_id?: string | null
           game_id: string
           id?: string
           reason?: string | null
@@ -1596,7 +3221,9 @@ export type Database = {
         }
         Update: {
           choice?: string
+          club_id?: string
           created_at?: string
+          cycle_id?: string | null
           game_id?: string
           id?: string
           reason?: string | null
@@ -1605,6 +3232,20 @@ export type Database = {
           vote_month?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "votes_club_id_cycle_id_fkey"
+            columns: ["club_id", "cycle_id"]
+            isOneToOne: false
+            referencedRelation: "club_cycles"
+            referencedColumns: ["club_id", "id"]
+          },
+          {
+            foreignKeyName: "votes_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "votes_game_id_fkey"
             columns: ["game_id"]
@@ -1619,9 +3260,43 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      accept_club_invite: { Args: { invite_hash: string }; Returns: string }
       acknowledge_reward_grant: {
         Args: { target_grant_id: string }
         Returns: undefined
+      }
+      add_meeting_option: {
+        Args: {
+          option_kind: string
+          option_starts_at?: string
+          place_name?: string
+          place_url?: string
+          target_meeting: string
+        }
+        Returns: Json
+      }
+      api_gate: { Args: { bucket_name?: string }; Returns: string }
+      approve_club_meeting: { Args: { target_meeting: string }; Returns: Json }
+      archive_club: { Args: { target_club: string }; Returns: undefined }
+      assert_invite_usable: {
+        Args: {
+          invitation: Database["public"]["Tables"]["club_invites"]["Row"]
+        }
+        Returns: undefined
+      }
+      audience_sees_diary: {
+        Args: { as_follower: boolean; visibility: string }
+        Returns: boolean
+      }
+      can_read_library: { Args: { target_user: string }; Returns: boolean }
+      can_view_profile: { Args: { target_user: string }; Returns: boolean }
+      cancel_club_meeting: {
+        Args: { reason?: string; target_meeting: string }
+        Returns: Json
+      }
+      claim_due_meeting_reminders: {
+        Args: { as_of?: string; target_limit?: number }
+        Returns: number
       }
       claim_native_push_deliveries: {
         Args: { target_limit: number; target_worker_id: string }
@@ -1650,20 +3325,183 @@ export type Database = {
         Args: {
           expected_previous_leader_id: string
           new_leader_id: string
+          target_club_id: string
           target_vote_month: string
         }
         Returns: boolean
       }
+      claim_user_push_jobs: {
+        Args: { target_limit?: number }
+        Returns: {
+          attempt: number
+          club_id: string
+          event_key: string
+          job_id: string
+          message: Json
+          recipient_user_id: string
+        }[]
+      }
       claim_vote_threshold_notifications: {
-        Args: { source_user_id: string; target_vote_month: string }
+        Args: {
+          source_user_id: string
+          target_club_id: string
+          target_vote_month: string
+        }
         Returns: {
           notification_sequence: number
           recipient_user_id: string
         }[]
       }
+      club_capabilities: { Args: { target_club: string }; Returns: Json }
+      club_meeting_detail: { Args: { target_meeting: string }; Returns: Json }
+      club_meetings_overview: {
+        Args: { include_history?: boolean; target_club: string }
+        Returns: Json
+      }
+      club_member_ids: {
+        Args: { roles?: string[]; target_club: string }
+        Returns: string[]
+      }
+      club_ranking: {
+        Args: { target_club: string; vote_month: string }
+        Returns: Json
+      }
+      club_role: { Args: { target_club: string }; Returns: string }
+      complete_club_meeting: { Args: { target_meeting: string }; Returns: Json }
+      complete_user_push_job: {
+        Args: { delivered: boolean; error_code?: string; target_job: string }
+        Returns: string
+      }
       complete_vote_threshold_notification: {
-        Args: { target_vote_month: string }
+        Args: { target_club_id: string; target_vote_month: string }
         Returns: boolean
+      }
+      consume_anonymous_request_limit: {
+        Args: { bucket_name?: string; client_key: string }
+        Returns: boolean
+      }
+      consume_request_limit: { Args: { bucket_name: string }; Returns: boolean }
+      create_club: {
+        Args: { club_name: string; club_slug: string }
+        Returns: {
+          archived_at: string | null
+          created_at: string
+          created_by: string | null
+          id: string
+          name: string
+          slug: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "clubs"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      create_club_invite: {
+        Args: {
+          expires_in?: number
+          max_uses?: number
+          target_club: string
+          with_code?: boolean
+        }
+        Returns: Json
+      }
+      create_club_meeting: {
+        Args: {
+          meeting_mode?: string
+          meeting_notes?: string
+          meeting_starts_at?: string
+          meeting_title?: string
+          place_name?: string
+          place_url?: string
+          target_club: string
+          target_cycle?: string
+        }
+        Returns: Json
+      }
+      create_custom_game: {
+        Args: {
+          cover?: string
+          game_description?: string
+          game_platform?: string
+          game_title: string
+          game_year?: number
+          target_club: string
+        }
+        Returns: {
+          average_rating: number | null
+          created_at: string
+          created_by: string | null
+          custom_club_id: string | null
+          description: string | null
+          duration_hours: number | null
+          genres: string[] | null
+          id: string
+          igdb_id: number | null
+          image_url: string | null
+          merged_at: string | null
+          merged_into: string | null
+          platform_ids: number[]
+          platforms: string[] | null
+          release_year: number | null
+          screenshot_urls: string[] | null
+          title: string
+          trailer_url: string | null
+          winner_month: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "games"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      custom_game_suggestions: {
+        Args: never
+        Returns: {
+          clubs: number
+          custom_game_ids: string[]
+          cycles: number
+          demand: number
+          description: string
+          first_requested_at: string
+          last_requested_at: string
+          people: number
+          platforms: string[]
+          release_year: number
+          title: string
+          title_key: string
+          votes: number
+        }[]
+      }
+      custom_game_title_key: { Args: { value: string }; Returns: string }
+      decide_club_meeting: {
+        Args: {
+          meeting_starts_at?: string
+          place_name?: string
+          place_option?: string
+          place_url?: string
+          target_meeting: string
+          time_option?: string
+        }
+        Returns: Json
+      }
+      delete_custom_game: { Args: { target_game: string }; Returns: undefined }
+      delete_thread_message: {
+        Args: { message_id: string; thread_kind: string }
+        Returns: undefined
+      }
+      edit_thread_message: {
+        Args: {
+          mentions?: string[]
+          message_body: string
+          message_id: string
+          message_spoiler?: boolean
+          message_spoiler_hint?: string
+          thread_kind: string
+        }
+        Returns: Json
       }
       enqueue_native_push_deliveries: {
         Args: {
@@ -1676,6 +3514,9 @@ export type Database = {
         Returns: number
       }
       finalize_closed_club_months: { Args: never; Returns: undefined }
+      follow_counts: { Args: { target_user: string }; Returns: Json }
+      follow_suggestions: { Args: { max_results?: number }; Returns: Json }
+      follow_user: { Args: { target_user: string }; Returns: boolean }
       freeze_cycle_game_state: {
         Args: { snapshot_cycle: string; snapshot_game_id: string }
         Returns: undefined
@@ -1684,11 +3525,37 @@ export type Database = {
         Args: { target_cycle: string; voting_cycle: string }
         Returns: undefined
       }
+      freeze_scoped_cycle: {
+        Args: { cycle_key: string; next_key: string; target_club: string }
+        Returns: undefined
+      }
+      freeze_scoped_cycle_base: {
+        Args: { cycle_key: string; next_key: string; target_club: string }
+        Returns: undefined
+      }
+      friend_activity: {
+        Args: { before?: string; page_size?: number }
+        Returns: Json
+      }
+      fulfill_order: {
+        Args: {
+          event_id: string
+          event_type: string
+          paid_amount: number
+          target_order: string
+        }
+        Returns: undefined
+      }
+      game_club_relations: { Args: { target_game: string }; Returns: Json }
       get_club_game_undo_preview: {
         Args: { change_event_id: string }
         Returns: Json
       }
+      goty_can_manage: { Args: { target_edition: number }; Returns: boolean }
+      goty_edition_role: { Args: { target_edition: number }; Returns: string }
+      internal_club_plan: { Args: { target_club: string }; Returns: Json }
       is_admin: { Args: { check_user_id?: string }; Returns: boolean }
+      is_catalog_game: { Args: { target_game: string }; Returns: boolean }
       is_goty_bolao_open: {
         Args: { check_edition_year: number }
         Returns: boolean
@@ -1697,10 +3564,221 @@ export type Database = {
         Args: { check_edition_year: number }
         Returns: boolean
       }
+      list_club_invites: {
+        Args: { include_inactive?: boolean; target_club: string }
+        Returns: Json
+      }
+      list_own_sessions: { Args: never; Returns: Json }
+      manage_club_member: {
+        Args: { action: string; target_club: string; target_user: string }
+        Returns: undefined
+      }
+      mark_notifications_read: { Args: { ids?: string[] }; Returns: number }
+      meeting_for_update: {
+        Args: { target_meeting: string }
+        Returns: {
+          cancel_reason: string | null
+          cancelled_at: string | null
+          changed_at: string | null
+          club_id: string
+          completed_at: string | null
+          created_at: string
+          created_by: string | null
+          cycle_id: string | null
+          decided_at: string | null
+          decided_by: string | null
+          id: string
+          location_name: string | null
+          location_url: string | null
+          mode: string
+          notes: string | null
+          starts_at: string | null
+          status: string
+          title: string | null
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "club_meetings"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      meeting_label: {
+        Args: { target: Database["public"]["Tables"]["club_meetings"]["Row"] }
+        Returns: string
+      }
+      merge_custom_game: {
+        Args: { custom_game: string; official_game: string }
+        Returns: Json
+      }
+      my_club_cards: { Args: never; Returns: Json }
+      my_club_ids: { Args: { roles?: string[] }; Returns: string[] }
+      my_followee_ids: { Args: never; Returns: string[] }
+      normalize_invite_code: { Args: { raw: string }; Returns: string }
+      normalized_spoiler_hint: {
+        Args: { hint: string; is_spoiler: boolean }
+        Returns: string
+      }
+      notify_meeting: {
+        Args: {
+          extra?: Json
+          m: Database["public"]["Tables"]["club_meetings"]["Row"]
+          push_recipients?: string[]
+          recipients: string[]
+          target_dedupe?: string
+          target_kind: string
+        }
+        Returns: number
+      }
+      notify_users: {
+        Args: {
+          push_body?: string
+          push_recipients?: string[]
+          push_title?: string
+          recipients: string[]
+          target_actor: string
+          target_club: string
+          target_dedupe?: string
+          target_href: string
+          target_kind: string
+          target_payload: Json
+        }
+        Returns: number
+      }
       open_vote_threshold_notification: {
-        Args: { target_vote_month: string }
+        Args: { target_club_id: string; target_vote_month: string }
         Returns: boolean
       }
+      plain_message_text: { Args: { body: string }; Returns: string }
+      post_thread_message: {
+        Args: {
+          mentions?: string[]
+          message_body: string
+          message_spoiler?: boolean
+          message_spoiler_hint?: string
+          reply_to?: string
+          thread_id: string
+          thread_kind: string
+        }
+        Returns: Json
+      }
+      preview_club_invite: { Args: { token_or_code: string }; Returns: Json }
+      profile_backdrop_game_ids: {
+        Args: { owner_id: string }
+        Returns: string[]
+      }
+      profile_follows: {
+        Args: { direction?: string; max_results?: number; target_user: string }
+        Returns: Json
+      }
+      profile_preview_access: { Args: { as_follower?: boolean }; Returns: Json }
+      profile_preview_favorites: {
+        Args: { as_follower?: boolean }
+        Returns: {
+          created_at: string
+          game_id: string
+          id: string
+          position: number | null
+          user_id: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "favorite_games"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      profile_preview_lists: {
+        Args: { as_follower?: boolean }
+        Returns: {
+          created_at: string
+          description: string | null
+          id: string
+          owner_id: string
+          ranked: boolean
+          title: string
+          updated_at: string
+          visibility: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "game_lists"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      profile_preview_logs: {
+        Args: { as_follower?: boolean }
+        Returns: {
+          created_at: string
+          game_id: string
+          id: string
+          liked: boolean
+          platform: string | null
+          played_on: string
+          rating: number | null
+          rating_details: Json | null
+          replay: boolean
+          review: string | null
+          spoiler: boolean
+          status_after: string | null
+          updated_at: string
+          user_id: string
+          visibility: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "game_logs"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      profile_preview_stats: { Args: { as_follower?: boolean }; Returns: Json }
+      profile_stats: { Args: { target_user: string }; Returns: Json }
+      project_catalog_game: {
+        Args: { payload: Json }
+        Returns: {
+          average_rating: number | null
+          created_at: string
+          created_by: string | null
+          custom_club_id: string | null
+          description: string | null
+          duration_hours: number | null
+          genres: string[] | null
+          id: string
+          igdb_id: number | null
+          image_url: string | null
+          merged_at: string | null
+          merged_into: string | null
+          platform_ids: number[]
+          platforms: string[] | null
+          release_year: number | null
+          screenshot_urls: string[] | null
+          title: string
+          trailer_url: string | null
+          winner_month: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "games"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      project_diary_progress: {
+        Args: {
+          next_details: Json
+          next_rating: number
+          next_status: string
+          set_rating: boolean
+          target_game: string
+          target_user: string
+        }
+        Returns: undefined
+      }
+      public_profile: { Args: { target_user: string }; Returns: Json }
+      readable_library_user_ids: { Args: never; Returns: string[] }
       record_native_push_receipt: {
         Args: {
           target_attempt_id: string
@@ -1731,9 +3809,14 @@ export type Database = {
         }
         Returns: boolean
       }
+      redeem_club_invite: { Args: { token_or_code: string }; Returns: Json }
       redo_club_game_change: {
         Args: { change_event_id: string }
         Returns: Json
+      }
+      refresh_meeting_reminders: {
+        Args: { target_meeting: string; target_user?: string }
+        Returns: undefined
       }
       register_native_push_installation: {
         Args: {
@@ -1744,10 +3827,44 @@ export type Database = {
         }
         Returns: Json
       }
+      remove_follower: { Args: { target_user: string }; Returns: boolean }
+      remove_meeting_option: {
+        Args: { target_option: string }
+        Returns: undefined
+      }
+      reorder_game_list: {
+        Args: { game_ids: string[]; target_list: string }
+        Returns: undefined
+      }
+      resolve_club_invite: { Args: { token_or_code: string }; Returns: string }
+      revoke_club_invite: {
+        Args: { target_invite: string }
+        Returns: undefined
+      }
+      scoped_cycle_redo: { Args: { change_event_id: string }; Returns: Json }
+      scoped_cycle_undo: {
+        Args: { change_event_id: string; force_delete?: boolean }
+        Returns: Json
+      }
+      scoped_cycle_undo_preview: {
+        Args: { change_event_id: string }
+        Returns: Json
+      }
+      server_secret: { Args: { secret_name: string }; Returns: string }
+      session_assured: { Args: never; Returns: boolean }
       set_club_game: {
         Args: { mode: string; selected_game_id: string }
         Returns: Json
       }
+      set_club_picture: {
+        Args: { picture: string; target_club: string }
+        Returns: string
+      }
+      set_club_picture_url: {
+        Args: { picture_url: string; target_club: string }
+        Returns: string
+      }
+      set_favorite_games: { Args: { game_ids: string[] }; Returns: Json }
       set_goty_category_winner: {
         Args: { target_category_id: string; target_winner_nominee_id?: string }
         Returns: undefined
@@ -1762,6 +3879,7 @@ export type Database = {
         }
         Returns: {
           ceremony_at: string | null
+          club_id: string
           created_at: string
           edition_year: number
           personal_voting_open: boolean
@@ -1782,20 +3900,121 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      set_meeting_option_vote: {
+        Args: { available?: boolean; target_option: string }
+        Returns: boolean
+      }
+      set_meeting_rsvp: {
+        Args: {
+          rsvp_reason?: string
+          rsvp_status: string
+          target_meeting: string
+        }
+        Returns: Json
+      }
+      set_scoped_club_game: {
+        Args: { mode: string; selected_game_id: string; target_club: string }
+        Returns: Json
+      }
+      set_thread_notification_level: {
+        Args: { level: string; thread_id: string; thread_kind: string }
+        Returns: string
+      }
+      set_thread_reaction: {
+        Args: {
+          enabled?: boolean
+          message_id: string
+          reaction: string
+          thread_kind: string
+        }
+        Returns: boolean
+      }
       set_user_role: {
         Args: { new_role: string; target_user_id: string }
         Returns: undefined
+      }
+      social_profile_ids: { Args: never; Returns: string[] }
+      spoiler_preview: {
+        Args: { body: string; hint: string; is_spoiler: boolean }
+        Returns: string
+      }
+      thread_club_id: {
+        Args: { target_kind: string; target_thread: string }
+        Returns: string
+      }
+      thread_message_items: {
+        Args: {
+          before?: string
+          page_size?: number
+          target_ids?: string[]
+          target_kind: string
+          target_thread: string
+        }
+        Returns: Json
+      }
+      thread_messages: {
+        Args: {
+          before?: string
+          page_size?: number
+          thread_id: string
+          thread_kind: string
+        }
+        Returns: Json
       }
       undo_club_game_change: {
         Args: { change_event_id: string; force_delete?: boolean }
         Returns: Json
       }
+      unfollow_user: { Args: { target_user: string }; Returns: boolean }
       unlink_native_push_installation: {
         Args: {
           expected_expo_push_token: string
           target_installation_id: string
         }
         Returns: boolean
+      }
+      unread_notification_count: { Args: never; Returns: number }
+      unread_notification_summary: { Args: never; Returns: Json }
+      update_club_meeting: {
+        Args: { changes: Json; target_meeting: string }
+        Returns: Json
+      }
+      update_custom_game: {
+        Args: {
+          cover?: string
+          game_description?: string
+          game_platform?: string
+          game_title: string
+          game_year?: number
+          target_game: string
+        }
+        Returns: {
+          average_rating: number | null
+          created_at: string
+          created_by: string | null
+          custom_club_id: string | null
+          description: string | null
+          duration_hours: number | null
+          genres: string[] | null
+          id: string
+          igdb_id: number | null
+          image_url: string | null
+          merged_at: string | null
+          merged_into: string | null
+          platform_ids: number[]
+          platforms: string[] | null
+          release_year: number | null
+          screenshot_urls: string[] | null
+          title: string
+          trailer_url: string | null
+          winner_month: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "games"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       update_goty_nominee_cover: {
         Args: {
@@ -1806,6 +4025,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      visible_profile_ids: { Args: never; Returns: string[] }
     }
     Enums: {
       [_ in never]: never
@@ -1938,3 +4158,4 @@ export const Constants = {
     Enums: {},
   },
 } as const
+

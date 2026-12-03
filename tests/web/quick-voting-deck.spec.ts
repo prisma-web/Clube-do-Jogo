@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 function deck(page: Page) {
-  return page.getByRole('dialog', { name: 'Qual jogo você quer no clube?' });
+  return page.getByRole('dialog', { name: 'Votação rápida' });
 }
 
 function cardTitle(page: Page) {
@@ -13,16 +13,11 @@ async function currentTitle(page: Page) {
   return cardTitle(page).innerText();
 }
 
-async function answerNeutral(page: Page) {
-  const before = await currentTitle(page);
-  await deck(page).getByRole('button', { name: 'Neutro' }).click();
-  await expect(cardTitle(page)).not.toHaveText(before);
-  return before;
-}
-
 test('a neutral answer stays answered when the tab regains focus', async ({ page }) => {
-  await page.goto('/');
-  const neutral = await answerNeutral(page);
+  await page.goto('/c/clube-do-jogo/ranking');
+  const neutral = await currentTitle(page);
+  await deck(page).getByRole('button', { name: 'Neutro' }).click();
+  await expect(cardTitle(page)).not.toHaveText(neutral);
   const second = await currentTitle(page);
 
   await page.evaluate(() => {

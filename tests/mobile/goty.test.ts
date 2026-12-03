@@ -199,7 +199,7 @@ test('busca de jogos: rota com includeAllYears e catálogo curado de reserva', (
 
   const only2026 = searchGotyDemoCatalog('', false);
   assert.ok(only2026.length > 0 && only2026.length <= 18);
-  assert.ok(only2026.every(game => GOTY_2026_CURATED_CATALOG.includes(game)));
+  assert.ok(only2026.every(game => GOTY_2026_CURATED_CATALOG.some(curated => curated.id === game.id)));
   assert.ok(searchGotyDemoCatalog('grand theft', false).some(game => game.title === 'Grand Theft Auto VI'));
 
   const withOtherYears = searchGotyDemoCatalog('', true, 500);
@@ -208,9 +208,9 @@ test('busca de jogos: rota com includeAllYears e catálogo curado de reserva', (
 });
 
 test('o fim das listas sai de baixo do badge GOTY nas abas e nas telas empilhadas', () => {
-  assert.equal(gotyBadgeBottomOffset('/ranking', 24), 24 + 56 + 12);
-  assert.equal(gotyBadgeClearance('/ranking', 24), 12 + 48 + 12);
-  assert.equal(gotyBadgeClearance('/ranking', 0), gotyBadgeClearance('/ranking', 48));
+  assert.equal(gotyBadgeBottomOffset('/clube', 24), 24 + 56 + 12);
+  assert.equal(gotyBadgeClearance('/clube', 24), 12 + 48 + 12);
+  assert.equal(gotyBadgeClearance('/clube', 0), gotyBadgeClearance('/clube', 48));
   assert.equal(gotyBadgeBottomOffset('/jogos/abc', 24), 36);
   assert.equal(gotyBadgeClearance('/jogos/abc', 24), 36 + 48 + 12);
   assert.equal(gotyBadgeClearance('/jogos/abc', 0), 16 + 48 + 12);
@@ -218,11 +218,11 @@ test('o fim das listas sai de baixo do badge GOTY nas abas e nas telas empilhada
 });
 
 test('o badge GOTY some enquanto o teclado está aberto e volta quando fecha', () => {
-  assert.equal(isGotyBadgeVisible('/jogo-do-mes', false), true);
-  assert.equal(isGotyBadgeVisible('/jogo-do-mes', true), false);
+  assert.equal(isGotyBadgeVisible('/clube', false), true);
+  assert.equal(isGotyBadgeVisible('/clube', true), false);
   assert.equal(isGotyBadgeVisible('/jogos/abc', true), false);
   assert.equal(isGotyBadgeVisible('/goty-2026', false), false);
-  assert.equal(gotyBadgeClearance('/jogo-do-mes', 24), 12 + 48 + 12);
+  assert.equal(gotyBadgeClearance('/clube', 24), 12 + 48 + 12);
 });
 
 test('o teclado é observado por Will no iOS e por Did no Android', () => {
@@ -233,5 +233,5 @@ test('o teclado é observado por Will no iOS e por Did no Android', () => {
 test('o GotyFloatingBadge esconde o badge pelo estado do teclado', () => {
   const source = readFileSync(path.join(process.cwd(), 'apps/mobile/src/features/goty/GotyFloatingBadge.tsx'), 'utf8');
   assert.match(source, /const keyboardVisible = useKeyboardVisible\(\)/);
-  assert.match(source, /if \(!isGotyBadgeVisible\(pathname, keyboardVisible\)\) return null/);
+  assert.match(source, /if \(!hasGoty \|\| !isGotyBadgeVisible\(pathname, keyboardVisible\)\) return null/);
 });

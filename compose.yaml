@@ -1,0 +1,17 @@
+name: clube-public-local
+services:
+  database:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: clube_local
+      POSTGRES_PASSWORD: local-development-only
+      POSTGRES_DB: catalog
+    ports: ["127.0.0.1:55482:5432"]
+    volumes: ["catalog-data:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U clube_local -d catalog"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+volumes:
+  catalog-data:

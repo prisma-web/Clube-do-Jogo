@@ -2,8 +2,8 @@ import { Stack } from 'expo-router';
 import { useApp } from '@/state/app-provider';
 import { RewardsGate } from '@/features/rewards';
 import { ProductUpdateGate } from '@/features/product-updates';
+import { GameActionsProvider } from '@/features/diary/GameActions';
 import { AppUpdateGate } from '@/features/app-update';
-import { VotingDeckGate } from '@/features/voting/VotingDeckGate';
 import { GotyFloatingBadge, gotyColors } from '@/features/goty';
 import { useNativeTheme } from '@/theme';
 import { APP_STACK_ANCHOR } from '@/lib/nav-intent';
@@ -16,7 +16,7 @@ export default function AppGroupLayout() {
   const scenic = theme.scene !== 'none';
 
   return (
-    <>
+    <GameActionsProvider>
       <Stack
         screenOptions={{
           headerStyle: { backgroundColor: theme.colors.background },
@@ -28,9 +28,15 @@ export default function AppGroupLayout() {
         }}
       >
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="jogos/[id]" options={{ title: 'Jogo' }} />
+        <Stack.Screen name="jogos/[id]" options={{ headerShown: false }} />
+        <Stack.Screen name="anotacoes/[id]" options={{ title: 'Anotações' }} />
+        <Stack.Screen name="listas/[id]" options={{ title: 'Lista' }} />
         <Stack.Screen name="perfil/[id]" options={{ title: 'Perfil' }} />
-        <Stack.Screen name="configuracoes" options={{ title: 'Configurações' }} />
+        <Stack.Screen name="configuracoes" options={{ title: 'Ajustes' }} />
+        <Stack.Screen name="clube/votacao" options={{ title: 'Votação' }} />
+        <Stack.Screen name="clube/conversa" options={{ title: 'Conversa' }} />
+        <Stack.Screen name="clube/ciclos/index" options={{ title: 'Ciclos anteriores' }} />
+        <Stack.Screen name="clube/ciclos/[month]" options={{ title: 'Ciclo' }} />
         <Stack.Screen name="retrospectiva/[year]" options={{ title: 'Retrospectiva' }} />
         <Stack.Screen name="estante" options={{ title: 'Estante do clube' }} />
         <Stack.Screen
@@ -46,9 +52,8 @@ export default function AppGroupLayout() {
       </Stack>
       <GotyFloatingBadge />
       <RewardsGate key={userId ?? 'anonymous'} />
-      <VotingDeckGate key={`voting-deck-${userId ?? 'anonymous'}`} />
       <ProductUpdateGate key={`product-update-${userId ?? 'anonymous'}`} />
       <AppUpdateGate />
-    </>
+    </GameActionsProvider>
   );
 }

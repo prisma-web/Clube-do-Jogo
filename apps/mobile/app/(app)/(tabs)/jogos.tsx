@@ -1,20 +1,22 @@
 import { useMemo, useState } from 'react';
-import { FlatList, Pressable, Text, TextInput, View } from 'react-native';
+import { FlatList, Pressable, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { Screen } from '@/components/Screen';
 import { AppHeader } from '@/components/AppHeader';
 import { Chip } from '@/components/Chip';
 import { Sheet } from '@/components/Sheet';
-import { DiscoverGameCard } from '@/components/DiscoverGameCard';
+import { GameListRow } from '@/components/GameListRow';
 import { EmptyState, ErrorState, LoadingState } from '@/components/StateViews';
-import { useApp } from '@/state/app-provider';
-import { useBacklog, useLibrary, useRanking, useVote } from '@/state/queries';
+import { useShelves } from '@/state/diary-queries';
+import { useGameActions } from '@/features/diary/GameActions';
+import { GamePoster } from '@/features/diary/GamePoster';
+import { gameStatusMeta } from '@/features/diary/status-meta';
 import { useDiscoveryPages, type DiscoveryFilters } from '@/state/library-queries';
 import { useDebouncedValue } from '@/hooks/use-debounced-value';
 import { usePersistentState } from '@/hooks/use-persistent-state';
 import { themedStyles, useThemeColors, radii, spacing, typography } from '@/theme';
-import { discoverSourceLabels, type DiscoverItem, type DiscoverSource } from '@clube-do-jogo/domain';
+import { discoverSourceLabels, type DiscoverItem, type DiscoverSource, type GameStatus } from '@clube-do-jogo/domain';
 import { useGotyBadgeClearance } from '@/features/goty/GotyFloatingBadge';
 
 const sources: Array<{ value: DiscoverSource; label: string; icon: keyof typeof Ionicons.glyphMap }> = [
@@ -35,12 +37,6 @@ const genres: Array<[number | null, string]> = [
   [5, 'Tiro'],
 ];
 
-type GridCell = DiscoverItem | { spacer: true };
-
-function isSpacer(cell: GridCell): cell is { spacer: true } {
-  return 'spacer' in cell;
-}
-
 const platforms: Array<[number | null, string]> = [
   [null, 'Todas'],
   [6, 'PC'],
@@ -51,17 +47,15 @@ const platforms: Array<[number | null, string]> = [
 
 export default function DiscoverScreen() {
   const colors = useThemeColors();
-  const styles = useStyles();
   const badgeClearance = useGotyBadgeClearance();
+  const styles = useStyles();
   const router = useRouter();
-  const { isHistorical } = useApp();
   const [source, setSource] = usePersistentState<DiscoverSource>('clube-do-jogo:mobile:discover-source', 'popular');
   const [genre, setGenre] = usePersistentState<number | null>('clube-do-jogo:mobile:discover-genre', null);
   const [platform, setPlatform] = usePersistentState<number | null>('clube-do-jogo:mobile:discover-platform', null);
   const [yearDraft, setYearDraft] = usePersistentState<string>('clube-do-jogo:mobile:discover-year', '');
   const [draftSearch, setDraftSearch] = useState('');
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [actionsTarget, setActionsTarget] = useState<DiscoverItem | null>(null);
   const search = useDebouncedValue(draftSearch.trim(), 350);
 
   const year = useMemo(() => {
@@ -76,41 +70,20 @@ export default function DiscoverScreen() {
     year,
   }), [search, genre, platform, year]);
 
+  const [view, setView] = usePersistentState<'grid' | 'list'>('clube-do-jogo:mobile:discover-view', 'grid');
   const discoverQuery = useDiscoveryPages(source, filters);
-  const libraryQuery = useLibrary();
-  const backlog = useBacklog();
-  const rankingQuery = useRanking();
-  const vote = useVote();
+  const shelves = useShelves();
+  const actions = useGameActions();
+  const { width } = useWindowDimensions();
+  const cardWidth = (Math.min(width, 640) - spacing.lg * 2 - spacing.md) / 2;
+  const statusMeta = gameStatusMeta(colors);
 
-  const libraryIds = useMemo(
-    () => new Set((libraryQuery.data?.library ?? []).filter(item => item.inBacklog).map(item => item.game.id)),
-    [libraryQuery.data],
+  const statuses = useMemo(
+    () => new Map<string, GameStatus>((shelves.data ?? []).map(entry => [entry.game.id, entry.status])),
+    [shelves.data],
   );
-  const rankingIds = useMemo(() => new Set([
-    ...(libraryQuery.data?.rankingGameIds ?? []),
-    ...(rankingQuery.data ?? []).map(item => item.game.id),
-  ]), [libraryQuery.data, rankingQuery.data]);
   const items = useMemo(() => discoverQuery.data?.pages.flatMap(page => page.items) ?? [], [discoverQuery.data]);
-  const cells = useMemo<GridCell[]>(() => (items.length % 2 ? [...items, { spacer: true }] : items), [items]);
   const activeFilterCount = [genre, platform, year].filter(value => value !== null && value !== undefined).length;
-  const actionsInLibrary = actionsTarget ? libraryIds.has(actionsTarget.game.id) : false;
-  const actionsInRanking = actionsTarget ? rankingIds.has(actionsTarget.game.id) : false;
-
-  function openGame(gameId: string) {
-    router.push({ pathname: '/(app)/jogos/[id]', params: { id: gameId } });
-  }
-
-  function addToMyGames(item: DiscoverItem) {
-    setActionsTarget(null);
-    if (libraryIds.has(item.game.id)) return;
-    backlog.mutate({ gameId: item.game.id, inBacklog: true });
-  }
-
-  function addToRanking(item: DiscoverItem) {
-    setActionsTarget(null);
-    if (isHistorical || rankingIds.has(item.game.id)) return;
-    vote.mutate({ gameId: item.game.id, game: item.game, choice: 'would_play' });
-  }
 
   function loadMore() {
     if (discoverQuery.hasNextPage && !discoverQuery.isFetchingNextPage && !discoverQuery.isError) {
@@ -131,22 +104,42 @@ export default function DiscoverScreen() {
   return (
     <Screen scroll={false}>
       <FlatList
+        key={view}
         style={styles.flatList}
-        data={cells}
-        numColumns={2}
-        columnWrapperStyle={styles.column}
-        keyExtractor={(cell: GridCell, index) => (isSpacer(cell) ? `spacer-${index}` : cell.game.id)}
-        renderItem={({ item: cell }) => (
-          isSpacer(cell) ? (
-            <View style={styles.spacer} />
-          ) : (
-            <DiscoverGameCard
-              item={cell}
-              onOpen={() => openGame(cell.game.id)}
-              onOptions={() => setActionsTarget(cell)}
+        data={items}
+        numColumns={view === 'grid' ? 2 : 1}
+        columnWrapperStyle={view === 'grid' ? styles.gridRow : undefined}
+        keyExtractor={(item: DiscoverItem) => item.game.id}
+        renderItem={({ item }) => {
+          const status = statuses.get(item.game.id) ?? null;
+          if (view === 'grid') {
+            return (
+              <View style={{ width: cardWidth }}>
+                <GamePoster game={item.game} status={status} caption />
+                {item.game.release_year ? <Text style={styles.year}>{item.game.release_year}</Text> : null}
+              </View>
+            );
+          }
+          return (
+            <GameListRow
+              game={item.game}
+              onPress={() => router.push({ pathname: '/(app)/jogos/[id]', params: { id: item.game.id } })}
+              onLongPress={() => actions.openMenu(item.game)}
+              subtitle={status ? <Text style={[styles.statusText, { color: statusMeta[status].color }]}>{statusMeta[status].label}</Text> : null}
+              action={
+                <Pressable
+                  onPress={() => actions.openMenu(item.game)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Ações de ${item.game.title}`}
+                  hitSlop={8}
+                  style={styles.addButton}
+                >
+                  <Ionicons name="ellipsis-horizontal" size={16} color={colors.zinc300} />
+                </Pressable>
+              }
             />
-          )
-        )}
+          );
+        }}
         contentContainerStyle={[styles.list, { paddingBottom: Math.max(spacing.xxxl, badgeClearance) }]}
         onEndReached={loadMore}
         onEndReachedThreshold={0.4}
@@ -155,7 +148,20 @@ export default function DiscoverScreen() {
         keyboardShouldPersistTaps="handled"
         ListHeaderComponent={
           <View>
-            <AppHeader title="Explorar" subtitle="Descubra jogos para votar ou adicionar" />
+            <AppHeader
+              title="Explorar"
+              right={
+                <Pressable
+                  onPress={() => setView(view === 'grid' ? 'list' : 'grid')}
+                  accessibilityRole="button"
+                  accessibilityLabel={view === 'grid' ? 'Ver em lista' : 'Ver em grade'}
+                  hitSlop={8}
+                  style={styles.filterButton}
+                >
+                  <Ionicons name={view === 'grid' ? 'list' : 'grid-outline'} size={18} color={colors.zinc300} />
+                </Pressable>
+              }
+            />
 
             <View style={styles.searchRow}>
               <View style={styles.searchField}>
@@ -190,15 +196,7 @@ export default function DiscoverScreen() {
               ))}
             </View>
 
-            <View style={styles.countRow}>
-              <Text style={styles.count}>{items.length} {items.length === 1 ? 'jogo' : 'jogos'}</Text>
-              {activeFilterCount > 0 ? (
-                <View style={styles.activeFilters} accessibilityLabel="Filtros ativos">
-                  <Ionicons name="checkmark" size={12} color={colors.violet300} />
-                  <Text style={styles.activeFiltersLabel}>Filtros ativos</Text>
-                </View>
-              ) : null}
-            </View>
+            <Text style={styles.count}>{items.length} {items.length === 1 ? 'jogo' : 'jogos'}</Text>
           </View>
         }
         ListEmptyComponent={
@@ -221,45 +219,6 @@ export default function DiscoverScreen() {
         }
       />
 
-      {backlog.isError ? <Text style={styles.formError}>{backlog.error?.message}</Text> : null}
-      {vote.isError ? <Text style={styles.formError}>{vote.error?.message}</Text> : null}
-
-      <Sheet visible={Boolean(actionsTarget)} title={actionsTarget?.game.title ?? ''} onClose={() => setActionsTarget(null)}>
-        {actionsTarget ? (
-          <View style={styles.sheetBody}>
-            <Pressable
-              disabled={actionsInLibrary || backlog.isPending}
-              onPress={() => addToMyGames(actionsTarget)}
-              accessibilityRole="button"
-              accessibilityState={{ disabled: actionsInLibrary }}
-              accessibilityLabel={actionsInLibrary ? 'Em Meus Jogos' : 'Adicionar a Meus Jogos'}
-              style={[styles.sheetItem, actionsInLibrary && styles.sheetItemDisabled]}
-            >
-              <Ionicons name={actionsInLibrary ? 'checkmark' : 'library-outline'} size={18} color={actionsInLibrary ? colors.emerald400 : colors.zinc400} />
-              <Text style={[styles.sheetItemLabel, actionsInLibrary && styles.sheetItemLabelDone]}>
-                {actionsInLibrary ? 'Em Meus Jogos' : 'Adicionar a Meus Jogos'}
-              </Text>
-            </Pressable>
-            <Pressable
-              disabled={actionsInRanking || isHistorical || vote.isPending}
-              onPress={() => addToRanking(actionsTarget)}
-              accessibilityRole="button"
-              accessibilityState={{ disabled: actionsInRanking || isHistorical }}
-              accessibilityLabel={actionsInRanking ? 'No ranking deste mês' : isHistorical ? 'Ranking encerrado, somente leitura' : 'Jogaria no ranking'}
-              style={[styles.sheetItem, (actionsInRanking || isHistorical) && styles.sheetItemDisabled]}
-            >
-              <Ionicons
-                name={actionsInRanking ? 'checkmark' : isHistorical ? 'time-outline' : 'trophy-outline'}
-                size={18}
-                color={actionsInRanking ? colors.emerald400 : isHistorical ? colors.amber400 : colors.zinc400}
-              />
-              <Text style={[styles.sheetItemLabel, actionsInRanking && styles.sheetItemLabelDone]}>
-                {actionsInRanking ? 'No ranking deste mês' : isHistorical ? 'Ranking encerrado, somente leitura' : 'Jogaria no ranking'}
-              </Text>
-            </Pressable>
-          </View>
-        ) : null}
-      </Sheet>
 
       <Sheet visible={filtersOpen} title="Filtros" onClose={() => setFiltersOpen(false)}>
         <View style={styles.filterBody}>
@@ -301,7 +260,10 @@ export default function DiscoverScreen() {
 
 const useStyles = themedStyles(colors => ({
   flatList: { flex: 1 },
-  list: { paddingBottom: spacing.xxxl, gap: spacing.sm },
+  list: { paddingBottom: spacing.xxxl, gap: spacing.md },
+  gridRow: { gap: spacing.md },
+  year: { fontSize: 12, color: colors.zinc500, paddingHorizontal: 2, marginTop: 2 },
+  statusText: { fontSize: 12, fontWeight: '700' },
   searchRow: { flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.md },
   searchField: {
     flex: 1,
@@ -338,19 +300,18 @@ const useStyles = themedStyles(colors => ({
     justifyContent: 'center',
     paddingHorizontal: 3,
   },
-  filterBadgeText: { fontSize: 9, fontWeight: '900', color: colors.white },
+  filterBadgeText: { fontSize: 9, fontWeight: '900', color: colors.primaryOn },
   chipsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginBottom: spacing.md },
-  countRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: spacing.md },
-  count: { ...typography.tiny, color: colors.zinc600 },
-  activeFilters: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  activeFiltersLabel: { fontSize: 10, fontWeight: '700', color: colors.violet300 },
-  column: { gap: spacing.sm },
-  spacer: { flex: 1 },
-  sheetBody: { padding: spacing.lg, gap: spacing.sm },
-  sheetItem: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 48, paddingHorizontal: spacing.md, borderRadius: radii.lg, backgroundColor: colors.surfaceSofter },
-  sheetItemDisabled: { opacity: 0.6 },
-  sheetItemLabel: { ...typography.small, color: colors.zinc300 },
-  sheetItemLabelDone: { color: colors.emerald400 },
+  count: { ...typography.tiny, color: colors.zinc600, marginBottom: spacing.md },
+  addButton: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(139,92,246,0.15)',
+  },
+  addButtonDone: { backgroundColor: 'rgba(16,185,129,0.15)' },
   formError: { color: colors.red300, fontSize: 11, fontWeight: '600', paddingHorizontal: spacing.lg, paddingBottom: spacing.md },
   filterBody: { padding: spacing.lg, gap: spacing.sm },
   filterLabel: { ...typography.small, color: colors.zinc400, fontWeight: '800', marginTop: spacing.sm },

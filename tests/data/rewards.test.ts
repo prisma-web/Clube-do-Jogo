@@ -166,7 +166,7 @@ test('realtime is scoped, deduplicated and cleaned up', () => {
 test('demo grants derive from the demo cycle and seen state remains account scoped', async () => {
   const client = createRewardsClient({ demo: true });
   const initial = await client.read({ userId: 'demo-user', isDemo: true });
-  assert.equal(initial[0]?.reward.theme_id, 'ori');
+  assert.equal(initial[0]?.reward.theme_id, 'luminous-grove');
   await client.acknowledge({ userId: 'demo-user', isDemo: true, grantId: 'demo-ori-reward' });
   assert.ok((await client.read({ userId: 'demo-user', isDemo: true }))[0]?.seen_at);
   assert.deepEqual(await client.read({ userId: 'luiza', isDemo: true }), []);

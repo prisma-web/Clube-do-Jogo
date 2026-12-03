@@ -1,20 +1,21 @@
 import { expect, test, type Page } from '@playwright/test';
 
 async function closeQuickVoting(page: Page) {
-  await page.getByRole('dialog').getByRole('button', { name: /Agora não|Fechar novidades/ }).first().click({ timeout: 2_000 }).catch(() => undefined);
-  const close = page.getByRole('button', { name: 'Fechar votação rápida' });
-  await close.click({ timeout: 5_000 }).catch(() => undefined);
-  await expect(close).toBeHidden();
+  const deck = page.getByRole('dialog', { name: 'Votação rápida' });
+  if (await deck.waitFor({ state: 'visible', timeout: 3_000 }).then(() => true, () => false)) {
+    await page.keyboard.press('Escape');
+    await expect(deck).toBeHidden();
+  }
 }
 
 test('cartões de selo mostram a barra lateral colorida nos temas e a medalha abre popover no ranking', async ({ page }) => {
-  await page.goto('/perfil');
+  await page.goto('/c/clube-do-jogo');
   await closeQuickVoting(page);
 
   const shelf = page.getByTestId('club-badges');
   await expect(shelf).toBeVisible();
 
-  for (const theme of ['original', 'nier', 'zelda', 'crossing']) {
+  for (const theme of ['original', 'retro-tech', 'deluxe', 'peaceful-island']) {
     await page.evaluate(value => {
       document.documentElement.dataset.theme = value;
     }, theme);
@@ -40,10 +41,10 @@ test('cartões de selo mostram a barra lateral colorida nos temas e a medalha ab
     expect(new Set(cards.map(card => card.borderLeftColor)).size).toBe(3);
   }
 
-  await page.goto('/ranking');
+  await page.goto('/c/clube-do-jogo/ranking');
   await closeQuickVoting(page);
 
-  await page.locator('article.ranking-card .preference-summary [data-choice="would_play"]').first().click();
+  await page.getByRole('button', { name: /Ver quem votou/ }).first().click();
   const dialog = page.getByRole('dialog', { name: 'Escolhas do clube' });
   await expect(dialog).toBeVisible();
 
@@ -52,5 +53,5 @@ test('cartões de selo mostram a barra lateral colorida nos temas e a medalha ab
   await medal.click();
 
   await expect(page.locator('.club-badge-popover')).toBeVisible();
-  await expect(page).toHaveURL(/\/ranking$/);
+  await expect(page).toHaveURL(/\/c\/clube-do-jogo\/ranking\?/);
 });

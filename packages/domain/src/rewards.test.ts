@@ -22,10 +22,11 @@ test('recognizes server eligibility values without deciding eligibility locally'
 });
 
 test('derives only known theme unlocks and deduplicates grants', () => {
-  assert.equal(themeIdFromReward({ kind: 'theme', theme_id: 'ori' }), 'ori');
+  assert.equal(themeIdFromReward({ kind: 'theme', theme_id: 'luminous-grove' }), 'luminous-grove');
+  assert.equal(themeIdFromReward({ kind: 'theme', theme_id: 'ori' }), 'luminous-grove', 'legacy ids still unlock');
   assert.equal(themeIdFromReward({ kind: 'theme', theme_id: 'not-a-theme' }), null);
   assert.equal(themeIdFromReward({ kind: 'other', theme_id: 'ori' } as Pick<RewardGrant['reward'], 'kind' | 'theme_id'>), null);
   assert.deepEqual(unlockedThemeIds([
     grant('ori'), grant('ori'), grant('cosmic-campfire'), grant(null), grant('crossing', 'theme'),
-  ]), ['ori', 'cosmic-campfire', 'crossing']);
+  ]), ['luminous-grove', 'cosmic-campfire', 'peaceful-island']);
 });

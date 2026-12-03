@@ -11,7 +11,7 @@ import {
   type NativePushStore,
   type NativeReceiptOutcome,
   type NativeTicketOutcome,
-} from '../../src/lib/push-native';
+} from '../../apps/web/src/lib/push-native';
 
 class Deferred<T> {
   readonly promise: Promise<T>;

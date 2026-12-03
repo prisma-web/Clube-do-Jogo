@@ -12,7 +12,8 @@ import {
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { gameCoverUrl, voteChoiceLabels, type VoteChoice } from '@clube-do-jogo/domain';
+import { voteChoiceLabels, type VoteChoice } from '@clube-do-jogo/domain';
+import { gameCoverUrl } from '@/lib/media';
 import { useApp } from '@/state/app-provider';
 import { useRanking, useVote } from '@/state/queries';
 import { controlTextStyle, decorPanel, radii, spacing, themedStyles, typography, useThemeColors } from '@/theme';
@@ -28,7 +29,7 @@ export function VotingDeckGate() {
   const router = useRouter();
   const colors = useThemeColors();
   const styles = useStyles();
-  const { isDemo, isHistorical, selectedMonth } = useApp();
+  const { clubId, isDemo, isHistorical, selectedMonth } = useApp();
   const ranking = useRanking();
   const vote = useVote();
   const [closed, setClosed] = useState(false);
@@ -53,13 +54,13 @@ export function VotingDeckGate() {
   }, [ranking.refetch]);
 
   useEffect(() => {
-    if (!card || isDemo) return;
+    if (!card || isDemo || !clubId) return;
     const transport = createMobileApiTransport(getMobileSupabaseClient());
     const report = (action: 'opened' | 'closed') => {
       void transport.request(apiRoutes.pushVotingThreshold.path, {
         method: apiRoutes.pushVotingThreshold.method,
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action, voteMonth: shiftMonth(selectedMonth, 1) } satisfies ApiRequestBody<'pushVotingThreshold'>),
+        body: JSON.stringify({ clubId, action, voteMonth: shiftMonth(selectedMonth, 1) } satisfies ApiRequestBody<'pushVotingThreshold'>),
       }).catch(() => {});
     };
     report('opened');
@@ -67,7 +68,7 @@ export function VotingDeckGate() {
       if (state !== 'active') report('closed');
     });
     return () => subscription.remove();
-  }, [card, isDemo, selectedMonth]);
+  }, [card, clubId, isDemo, selectedMonth]);
 
   const resetPosition = () => {
     Animated.spring(translateX, { toValue: 0, useNativeDriver: true, friction: 7 }).start();

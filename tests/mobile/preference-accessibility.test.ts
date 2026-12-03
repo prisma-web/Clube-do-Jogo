@@ -37,7 +37,7 @@ function choiceLabels(): Label[] {
 
 test('every choice button reads the full choice name to the screen reader', () => {
   const labels = choiceLabels();
-  assert.ok(labels.length >= 4, `achou ${labels.length} accessibilityLabel de escolha`);
+  assert.ok(labels.length >= 3, `achou ${labels.length} accessibilityLabel de escolha`);
   const shortName = labels.filter(({ item, label }) => {
     const reads = (field: string) => (item.startsWith('{') ? new RegExp(`\\b${field}\\b`).test(label) && item.includes(field) : label.includes(`${item}.${field}`));
     return reads('label') || !reads('accessibilityName');

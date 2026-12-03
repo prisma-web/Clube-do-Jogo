@@ -5,6 +5,7 @@ type ClubPushTransport = {
 };
 
 export type ClubPushInput = {
+  clubId: string;
   gameId: string;
   month: string;
   mode: 'current' | 'next';
@@ -29,10 +30,10 @@ export async function dispatchClubGamePush(getTransport: () => ClubPushTransport
     return;
   }
   const requests: Array<Promise<unknown>> = [
-    post(transport, apiRoutes.pushClubGame, { gameId: input.gameId, month: input.month } satisfies ApiRequestBody<'pushClubGame'>),
+    post(transport, apiRoutes.pushClubGame, { clubId: input.clubId, gameId: input.gameId, month: input.month } satisfies ApiRequestBody<'pushClubGame'>),
   ];
   if (input.mode === 'next' && input.closedMonth) {
-    requests.push(post(transport, apiRoutes.pushRewards, { clubMonth: input.closedMonth } satisfies ApiRequestBody<'pushRewards'>));
+    requests.push(post(transport, apiRoutes.pushRewards, { clubId: input.clubId, clubMonth: input.closedMonth } satisfies ApiRequestBody<'pushRewards'>));
   }
   await Promise.allSettled(requests);
 }

@@ -1,0 +1,41 @@
+.theme-shell {
+  background: var(--bg);
+}
+.theme-ambient {
+  background: var(--theme-ambient);
+}
+.theme-pattern {
+  background-image: var(--theme-pattern);
+  background-size: var(--theme-pattern-size);
+  background-repeat: repeat;
+  opacity: var(--theme-pattern-opacity);
+}
+.theme-effects {
+  display: none;
+}
+
+.shell-topbar {
+  background: color-mix(in srgb, var(--bg) 80%, transparent);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(180%);
+  box-shadow: inset 0 -0.5px 0 var(--separator);
+}
+
+.shell-tabbar-fade {
+  background: linear-gradient(to top, var(--bg) 30%, color-mix(in srgb, var(--bg) 60%, transparent) 65%, transparent);
+}
+
+html[data-typing] :is(.shell-tabbar, .shell-tabbar-fade, .cosmic-background-view) {
+  display: none;
+}
+:is(.theme-pattern, .theme-ambient, .theme-effects, .hearth-scene, .spaceflight-scene) {
+  bottom: calc(-1 * var(--keyboard-shrink, 0px));
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .shell-topbar {
+    background: var(--bg);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}

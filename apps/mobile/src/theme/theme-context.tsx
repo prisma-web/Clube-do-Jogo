@@ -22,8 +22,8 @@ export interface NativeTheme {
 }
 
 const scenes: Partial<Record<ThemeId, ThemeSceneId>> = {
-  crossing: 'crossing',
-  ori: 'ori',
+  'peaceful-island': 'crossing',
+  'luminous-grove': 'ori',
   'cosmic-campfire': 'cosmic',
 };
 

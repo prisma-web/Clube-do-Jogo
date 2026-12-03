@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { DataSupabaseClient } from './supabase';
 import { demoGames } from '@clube-do-jogo/domain/demo';
 import { monthKey, rankingScore, shiftMonth } from '@clube-do-jogo/domain';
 import { DataError, createDataClient } from './index';
@@ -37,10 +37,10 @@ test('demo votes are mutable in memory and preserve the displayed month boundary
   assert.equal(cleared?.choiceCounts.would_not_play, item.choiceCounts.would_not_play);
 });
 
-test('real vote writes upsert on the vote key and shift the visible month by one', async () => {
-  const calls: Array<[string, unknown?]> = [];
-  let upserted: unknown;
-  let upsertOptions: unknown;
+const clubId = '00000000-0000-4000-8000-0000000000c1';
+
+function recordingVotesClient() {
+  const calls: Array<[string, unknown?, unknown?]> = [];
   const makeQuery = () => {
     const query = {
       delete() {
@@ -51,14 +51,8 @@ test('real vote writes upsert on the vote key and shift the visible month by one
         calls.push([column, value]);
         return query;
       },
-      insert() {
-        calls.push(['insert']);
-        return Promise.resolve({ data: null, error: null });
-      },
       upsert(values: unknown, options: unknown) {
-        upserted = values;
-        upsertOptions = options;
-        calls.push(['upsert']);
+        calls.push(['upsert', values, options]);
         return Promise.resolve({ data: null, error: null });
       },
       then(resolve: (value: { data: never[]; error: null }) => unknown) {
@@ -73,8 +67,13 @@ test('real vote writes upsert on the vote key and shift the visible month by one
       calls.push(['from', table]);
       return makeQuery();
     },
-  } as unknown as SupabaseClient;
-  const client = createDataClient({ supabase });
+  } as unknown as DataSupabaseClient;
+  return { calls, supabase };
+}
+
+test('real votes upsert one row per club, member, game and shifted vote month', async () => {
+  const { calls, supabase } = recordingVotesClient();
+  const client = createDataClient({ supabase, clubId });
 
   await client.setVote({
     userId,
@@ -84,16 +83,46 @@ test('real vote writes upsert on the vote key and shift the visible month by one
     choice: 'would_not_play',
   });
 
-  assert.deepEqual(calls, [['from', 'votes'], ['upsert']]);
-  assert.deepEqual(upsertOptions, { onConflict: 'user_id,game_id,vote_month' });
-  assert.deepEqual(upserted, {
-    user_id: userId,
-    game_id: demoGames[1].id,
-    vote_month: '2027-01',
-    choice: 'would_not_play',
-    reason: null,
-    reason_text: null,
-  });
+  assert.deepEqual(calls, [
+    ['from', 'votes'],
+    ['upsert', {
+      club_id: clubId,
+      user_id: userId,
+      game_id: demoGames[1].id,
+      vote_month: '2027-01',
+      choice: 'would_not_play',
+      reason: null,
+      reason_text: null,
+    }, { onConflict: 'club_id,user_id,game_id,vote_month' }],
+  ]);
+});
+
+test('removing a real vote deletes only the club row', async () => {
+  const { calls, supabase } = recordingVotesClient();
+  const client = createDataClient({ supabase, clubId });
+
+  await client.setVote({ userId, isDemo: false, month: '2026-12', gameId: demoGames[1].id, choice: null });
+
+  assert.deepEqual(calls, [
+    ['from', 'votes'],
+    ['delete'],
+    ['club_id', clubId],
+    ['user_id', userId],
+    ['game_id', demoGames[1].id],
+    ['vote_month', '2027-01'],
+  ]);
+});
+
+test('club data needs an active club before touching the server', async () => {
+  const { calls, supabase } = recordingVotesClient();
+  const client = createDataClient({ supabase });
+  await assert.rejects(
+    client.setVote({ userId, isDemo: false, month: '2026-12', gameId: demoGames[1].id, choice: 'would_play' }),
+    (error: unknown) => error instanceof DataError && /Escolha um clube/.test(error.message),
+  );
+  await assert.rejects(client.readCycles(false), /Escolha um clube/);
+  await assert.rejects(client.readRanking({ userId, isDemo: false, month: '2026-12' }), /Escolha um clube/);
+  assert.deepEqual(calls, []);
 });
 
 test('demo mutations keep the selected ranking formula', async () => {
@@ -173,6 +202,7 @@ function tableClient(tables: Record<string, unknown[]>) {
   const writes: Array<{ table: string; op: string; values?: unknown; options?: unknown }> = [];
   const supabase = {
     auth: { getUser: async () => ({ data: { user: { id: userId } }, error: null }) },
+    rpc: async () => ({ data: null, error: { code: 'PGRST202', message: 'Function not found' } }),
     from(table: string) {
       const result = { data: tables[table] || [], error: null };
       const query = {
@@ -198,8 +228,8 @@ function tableClient(tables: Record<string, unknown[]>) {
       };
       return query;
     },
-  } as unknown as SupabaseClient;
-  return { client: createDataClient({ supabase }), writes };
+  } as unknown as DataSupabaseClient;
+  return { client: createDataClient({ supabase, clubId }), writes };
 }
 
 const liveGame = { ...demoGames[1], id: 'live-game' };
@@ -291,12 +321,12 @@ test('a neutral vote is stored as a row, not deleted', async () => {
   await client.setVote({ userId, isDemo: false, month: '2026-11', gameId: liveGame.id, choice: 'neutral', reason: 'other', reasonText: 'sem motivo' });
 
   assert.equal(writes.some(write => write.op === 'delete'), false);
-  const upserted = writes.find(write => write.op === 'upsert');
-  assert.deepEqual(upserted, {
+  const stored = writes.find(write => write.table === 'votes');
+  assert.deepEqual(stored, {
     table: 'votes',
     op: 'upsert',
-    values: { user_id: userId, game_id: liveGame.id, vote_month: '2026-12', choice: 'neutral', reason: null, reason_text: null },
-    options: { onConflict: 'user_id,game_id,vote_month' },
+    values: { club_id: clubId, user_id: userId, game_id: liveGame.id, vote_month: '2026-12', choice: 'neutral', reason: null, reason_text: null },
+    options: { onConflict: 'club_id,user_id,game_id,vote_month' },
   });
 });
 
@@ -404,7 +434,7 @@ test('live readMonthClosing reads snapshots, falls back to game_progress, and re
   };
 
   const { client: snapshotClient } = tableClient({
-    club_months: [nextCycle, closedCycle],
+    club_cycles: [nextCycle, closedCycle],
     cycle_progress_snapshots: [{
       id: 's1',
       cycle_month: '2026-08',
@@ -444,7 +474,7 @@ test('live readMonthClosing reads snapshots, falls back to game_progress, and re
   assert.equal(liveClosing?.highlight?.count, 2);
 
   const { client: fallbackClient } = tableClient({
-    club_months: [closedCycle],
+    club_cycles: [closedCycle],
     cycle_progress_snapshots: [],
     profiles: [{ id: userId, name: 'Ana', avatar_url: null, avatar_crop: null }],
     game_progress: [{

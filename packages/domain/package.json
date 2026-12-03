@@ -13,9 +13,15 @@
     "./ratings": "./src/ratings.ts",
     "./demo": "./src/demo.ts",
     "./themes": "./src/themes.ts",
-    "./theme-palettes": "./src/theme-palettes.ts",
-    "./theme-tokens-css": "./src/theme-tokens-css.ts",
     "./rewards": "./src/rewards.ts",
+    "./product-updates": "./src/product-updates.ts",
+    "./invites": "./src/invites.ts",
+    "./meetings": "./src/meetings.ts",
+    "./mentions": "./src/mentions.ts",
+    "./notifications": "./src/notifications.ts",
+    "./diary": "./src/diary.ts",
+    "./search": "./src/search.ts",
+    "./stable-errors": "./src/stable-errors.ts",
     "./labels": "./src/labels.ts"
   }
 }

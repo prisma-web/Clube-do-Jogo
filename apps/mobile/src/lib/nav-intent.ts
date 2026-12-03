@@ -7,24 +7,31 @@ export type NavIntent =
   | { pathname: '/(app)/perfil/[id]'; params: { id: string } }
   | { pathname: typeof GOTY_ROUTE; params?: { tab: GotyTabParam } };
 
-export const DEFAULT_APP_ROUTE = '/(app)/(tabs)/jogo-do-mes' as const;
+export const DEFAULT_APP_ROUTE = '/(app)/(tabs)/clube' as const;
+export const MFA_ROUTE = '/verificar' as const;
 export const APP_STACK_ANCHOR = '(tabs)' as const;
 export const AUTHENTICATED_INTENT_NAVIGATION_OPTIONS = { withAnchor: true } as const;
 
 export type PushGameOfMonthSection = 'timeline' | 'progress' | 'notes';
 
 export type PushNavIntent = NavIntent
-  | { pathname: typeof DEFAULT_APP_ROUTE; params?: { section: PushGameOfMonthSection } }
-  | { pathname: '/(app)/(tabs)/ranking' }
+  | { pathname: typeof DEFAULT_APP_ROUTE }
+  | { pathname: '/(app)/clube/votacao' }
+  | { pathname: '/(app)/clube/conversa' }
+  | { pathname: '/(app)/clube/ciclos/[month]'; params: { month: string } }
+  | { pathname: '/(app)/anotacoes/[id]'; params: { id: string } }
+  | { pathname: '/(app)/listas/[id]'; params: { id: string } }
   | { pathname: '/(app)/(tabs)/perfil' }
+  | { pathname: '/(app)/(tabs)/diario' }
+  | { pathname: '/(app)/(tabs)/atividade' }
   | { pathname: '/(app)/(tabs)/jogos' }
-  | { pathname: '/(app)/(tabs)/seus-jogos' }
   | { pathname: '/(app)/configuracoes' };
 
 export type RootNavigationAction =
   | { type: 'none' }
   | { type: 'clear-intent' }
   | { type: 'open-home' }
+  | { type: 'open-verify' }
   | { type: 'open-intent'; intent: NavIntent };
 
 export interface RootNavigationState {
@@ -33,6 +40,7 @@ export interface RootNavigationState {
   settledUserId: string | null | undefined;
   pathname: string;
   pendingIntent: NavIntent | null;
+  mfaPending?: boolean;
 }
 
 const TRUSTED_DEEP_LINK_SCHEME = 'clubedojogo:';
@@ -111,6 +119,7 @@ export function peekNavIntent(): NavIntent | null {
 
 export function decideRootNavigation(state: RootNavigationState): RootNavigationAction {
   if (!state.ready) return { type: 'none' };
+  if (state.mfaPending) return state.pathname === MFA_ROUTE ? { type: 'none' } : { type: 'open-verify' };
   if (!state.userId) {
     return typeof state.settledUserId === 'string' ? { type: 'clear-intent' } : { type: 'none' };
   }

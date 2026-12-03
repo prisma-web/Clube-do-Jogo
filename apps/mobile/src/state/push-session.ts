@@ -1,4 +1,4 @@
-export type PushSignOutResult = { unlinked: boolean; reason?: 'offline' | 'timeout' | 'stale' };
+export type PushSignOutResult = { unlinked: boolean; reason?: 'offline' | 'timeout' | 'stale' | 'unassured' };
 
 type PushSignOutHandler = {
   prepareSignOut(): Promise<PushSignOutResult>;

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 import type { ProductUpdate, ProductUpdateHistory } from '@clube-do-jogo/domain';
-import { GET } from '../../src/app/api/product-update/route';
+import { GET } from '../../apps/web/src/app/api/product-update/route';
 
 const latest = 'https://github.com/prisma-web/Clube-do-Jogo/releases/latest/download';
 const historyUrl = `${latest}/product-updates.json`;

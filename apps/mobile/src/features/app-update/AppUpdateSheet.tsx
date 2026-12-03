@@ -56,7 +56,7 @@ export function AppUpdateSheet({ flow, onAccept, onDismiss }: {
         ) : null}
         {shown.phase === 'installing' ? <Text style={styles.hint}>Abrindo o instalador do Android…</Text> : null}
         {shown.phase === 'error' ? (
-          <Text style={styles.error}>Não deu para baixar a atualização. Confira sua conexão e tente de novo.</Text>
+          <Text style={styles.error} accessibilityRole="alert">Não foi possível baixar a atualização. Confira a conexão e tente de novo.</Text>
         ) : null}
         <View style={styles.actions}>
           <Button

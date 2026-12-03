@@ -57,8 +57,8 @@ function inkShadow(offset: number, alpha: number): string {
 
 export const themeShapes: Record<ThemeId, ThemeShape> = {
   original: standardShape,
-  zelda: standardShape,
-  nier: {
+  deluxe: standardShape,
+  'retro-tech': {
     font: 'mono',
     corners: { from: 12, radius: 2 },
     button: { letterSpacingEm: 0.045 },
@@ -85,42 +85,7 @@ export const themeShapes: Record<ThemeId, ThemeShape> = {
       },
     },
   },
-  crossing: standardShape,
-  ori: standardShape,
+  'peaceful-island': standardShape,
+  'luminous-grove': standardShape,
   'cosmic-campfire': standardShape,
 };
-
-const webRoundedClasses: readonly (readonly [string, number])[] = [
-  ['.rounded-3xl', 24], ['.rounded-2xl', 16], ['.rounded-xl', 12],
-  ['.rounded-\\[30px\\]', 30], ['.rounded-\\[32px\\]', 32], ['.rounded-\\[28px\\]', 28],
-];
-
-const webFontFamilies: Record<ThemeFont, string | null> = {
-  sans: null,
-  mono: 'var(--font-geist-mono), monospace',
-};
-
-function cssEm(value: number): string {
-  return `${String(value).replace(/^0\./, '.')}em`;
-}
-
-export function renderThemeShapeCss(themeId: ThemeId): string[] {
-  const shape = themeShapes[themeId];
-  const root = `:root[data-theme='${themeId}']`;
-  const rules: string[] = [];
-  if (shape.corners) {
-    const { from, radius } = shape.corners;
-    const classes = webRoundedClasses.filter(([, px]) => px >= from).map(([selector]) => selector);
-    rules.push(`${root} :where(${classes.join(', ')}) { border-radius: ${radius}px !important; }`);
-  }
-  const family = webFontFamilies[shape.font];
-  if (family) rules.push(`${root} body { font-family: ${family}; }`);
-  if (shape.button) {
-    rules.push(`${root} :where(button, [role='menuitem']) { text-transform: uppercase; letter-spacing: ${cssEm(shape.button.letterSpacingEm)}; }`);
-  }
-  if (shape.tab) {
-    const size = shape.tab.fontSize === undefined ? '' : ` font-size: ${shape.tab.fontSize}px !important;`;
-    rules.push(`${root} [role='tab'] {${size} text-transform: uppercase; letter-spacing: ${cssEm(shape.tab.letterSpacingEm)}; }`);
-  }
-  return rules;
-}

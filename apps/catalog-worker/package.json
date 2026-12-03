@@ -1,0 +1,18 @@
+{
+  "name": "@clube/catalog-worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "worker": "node --experimental-strip-types src/cli.ts",
+    "daemon": "node --experimental-strip-types src/daemon.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "pg": "^8.16.3",
+    "@aws-sdk/client-s3": "^3.0.0",
+    "@clube/catalog-contracts": "*",
+    "@clube/catalog-core": "*",
+    "@clube/catalog-sources": "*"
+  }
+}

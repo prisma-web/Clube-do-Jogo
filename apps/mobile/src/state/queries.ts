@@ -27,21 +27,21 @@ import { createMobileApiTransport, getMobileSupabaseClient } from '@/platform';
 import { useAppInternal } from './app-provider';
 import { isNewVote, optimisticRanking } from './optimistic-ranking';
 
-function notifyRankingLeaderPush(voteMonth: string, previousLeaderId: string | null, leaderId: string | null) {
+function notifyRankingLeaderPush(clubId: string, voteMonth: string, previousLeaderId: string | null, leaderId: string | null) {
   const transport = createMobileApiTransport(getMobileSupabaseClient());
   void transport.request(apiRoutes.pushRankingLeader.path, {
     method: apiRoutes.pushRankingLeader.method,
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ voteMonth, previousLeaderId, leaderId } satisfies ApiRequestBody<'pushRankingLeader'>),
+    body: JSON.stringify({ clubId, voteMonth, previousLeaderId, leaderId } satisfies ApiRequestBody<'pushRankingLeader'>),
   }).catch(() => {});
 }
 
-function notifyVotingThreshold(voteMonth: string, gameId: string) {
+function notifyVotingThreshold(clubId: string, voteMonth: string, gameId: string) {
   const transport = createMobileApiTransport(getMobileSupabaseClient());
   void transport.request(apiRoutes.pushVotingThreshold.path, {
     method: apiRoutes.pushVotingThreshold.method,
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ action: 'vote-saved', voteMonth, gameId } satisfies ApiRequestBody<'pushVotingThreshold'>),
+    body: JSON.stringify({ clubId, action: 'vote-saved', voteMonth, gameId } satisfies ApiRequestBody<'pushVotingThreshold'>),
   }).catch(() => {});
 }
 
@@ -60,6 +60,10 @@ type FavoriteVariables = { gameId: string; favorite: boolean };
 function requireUser(userId: string | null) {
   if (!userId) throw new Error('Entre na sua conta para continuar.');
   return userId;
+}
+
+function hasClub(context: ReturnType<typeof useAppInternal>) {
+  return context.isDemo || Boolean(context.clubId);
 }
 
 function requireLive(isHistorical: boolean) {
@@ -119,7 +123,7 @@ export function useRanking(): UseQueryResult<RankingItem[], Error> {
   const userId = context.userId;
   return useQuery<RankingItem[], Error>({
     queryKey: rankingKey(context),
-    enabled: context.ready && Boolean(userId),
+    enabled: context.ready && Boolean(userId) && hasClub(context),
     queryFn: () => context.dataClient.readRanking({
       userId: requireUser(userId),
       isDemo: context.isDemo,
@@ -135,7 +139,7 @@ export function useGameOfMonth(month?: string): UseQueryResult<Game | null, Erro
   const selectedMonth = month || context.selectedMonth;
   return useQuery<Game | null, Error>({
     queryKey: ['game-of-month', context.sessionEpoch, userId, selectedMonth, context.isDemo],
-    enabled: context.ready && Boolean(userId),
+    enabled: context.ready && Boolean(userId) && hasClub(context),
     queryFn: () => context.dataClient.readGameOfMonth({
       userId: requireUser(userId),
       isDemo: context.isDemo,
@@ -224,11 +228,11 @@ export function useVote(): UseMutationResult<void, Error, VoteVariables> {
       };
     },
     onSuccess: (_data, input, mutationContext) => {
-      if (!context.isSessionCurrent(epoch) || !mutationContext || context.isDemo) return;
-      if (mutationContext.newVote) notifyVotingThreshold(shiftMonth(context.selectedMonth, 1), input.gameId);
+      if (!context.isSessionCurrent(epoch) || !mutationContext || context.isDemo || !context.clubId) return;
+      if (mutationContext.newVote) notifyVotingThreshold(context.clubId, shiftMonth(context.selectedMonth, 1), input.gameId);
       const { previousLeaderId, nextLeaderId } = mutationContext;
       if (previousLeaderId === nextLeaderId) return;
-      notifyRankingLeaderPush(shiftMonth(context.selectedMonth, 1), previousLeaderId, nextLeaderId);
+      notifyRankingLeaderPush(context.clubId, shiftMonth(context.selectedMonth, 1), previousLeaderId, nextLeaderId);
     },
     onError: (_error, _input, rollback) => {
       if (context.isSessionCurrent(epoch) && rollback?.previous) context.queryClient.setQueryData(rollback.queryKey, rollback.previous);

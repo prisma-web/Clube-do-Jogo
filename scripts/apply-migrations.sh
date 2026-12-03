@@ -106,7 +106,12 @@ say "Pendentes:"
 for file in "${PENDING[@]}"; do say "- \`$(basename "$file")\`"; done
 [[ "$MODE" == plan ]] && exit 0
 
-mapfile -t TABLES < <("${GATE[@]}" tables "${PENDING[@]}" | sort -u)
+public_tables() {
+  read_only -c "SELECT format('%s.%s', schemaname, tablename) FROM pg_tables WHERE schemaname = 'public'"
+}
+
+mapfile -t TOUCHED < <("${GATE[@]}" tables "${PENDING[@]}")
+mapfile -t TABLES < <({ printf '%s\n' "${TOUCHED[@]}"; public_tables; } | sed "/^$/d" | LC_ALL=C sort -u)
 count_rows "${TABLES[@]}" > "$WORK/counts-before.txt"
 
 cat > "$WORK/record.sql" <<'SQL'
@@ -132,6 +137,7 @@ recorded_versions > "$WORK/recorded-after.txt"
 for version in "${APPLIED[@]}"; do
   grep -qx "$version" "$WORK/recorded-after.txt" || { say "A versão $version não ficou registrada."; exit 1; }
 done
+mapfile -t TABLES < <({ printf '%s\n' "${TABLES[@]}"; public_tables; } | sed "/^$/d" | LC_ALL=C sort -u)
 count_rows "${TABLES[@]}" > "$WORK/counts-after.txt"
 
 say ""

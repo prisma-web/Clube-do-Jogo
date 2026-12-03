@@ -9,9 +9,11 @@ import { AdminPanel } from '@/features/admin';
 import { AppearanceSettings } from '@/features/settings';
 import { ReceivedRewards } from '@/features/rewards';
 import { NotificationSettings } from '@/features/notifications';
+import { ClubSwitcher } from '@/features/clubs';
+import { TwoFactorSettings } from '@/features/security';
 
 export default function SettingsScreen() {
-  const { profile, userId, isDemo, isAdmin, signOut } = useApp();
+  const { profile, userId, isDemo, isAdmin, clubId, signOut } = useApp();
   const colors = useThemeColors();
   const styles = useStyles();
 
@@ -38,13 +40,17 @@ export default function SettingsScreen() {
         <InfoRow label="ID do membro" value={userId ?? '—'} />
       </View>
 
+      <ClubSwitcher />
+
       <AppearanceSettings />
 
       <NotificationSettings />
 
+      <TwoFactorSettings />
+
       <ReceivedRewards />
 
-      {isAdmin ? <AdminPanel key={userId ?? 'anonymous'} /> : null}
+      {isAdmin ? <AdminPanel key={`${userId ?? 'anonymous'}:${clubId ?? 'demo'}`} /> : null}
 
       <Button
         label="Sair da conta"

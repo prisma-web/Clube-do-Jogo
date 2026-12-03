@@ -6,7 +6,6 @@ import type {
   GotySearchGameResult,
   ProductUpdate,
   ProductUpdateHistory,
-  RetrospectiveYearData,
 } from '@clube-do-jogo/domain';
 
 export type ApiMethod = 'GET' | 'POST' | 'DELETE';
@@ -24,6 +23,7 @@ export interface DiscoverRequestQuery {
   month?: string;
   offset?: string;
   limit?: string;
+  club_id?: string;
 }
 
 export interface DiscoverResponse {
@@ -98,8 +98,8 @@ export interface PushUnchanged {
 }
 
 export type PushVotingThresholdRequest =
-  | { action: 'opened' | 'closed'; voteMonth: string }
-  | { action: 'vote-saved'; voteMonth: string; gameId: string };
+  | { clubId: string; action: 'opened' | 'closed'; voteMonth: string }
+  | { clubId: string; action: 'vote-saved'; voteMonth: string; gameId: string };
 
 export type PushVotingThresholdResponse =
   | { changed: boolean }
@@ -108,6 +108,7 @@ export type PushVotingThresholdResponse =
   | { changed: boolean; recipients: number; deliveries: PushDispatchResult[] };
 
 export interface PushClubGameRequest {
+  clubId: string;
   gameId: string;
   month: string;
 }
@@ -125,6 +126,7 @@ export interface PushCommentRequest {
 export type PushCommentResponse = PushNotConfigured | PushDispatchResult;
 
 export interface PushRankingLeaderRequest {
+  clubId: string;
   voteMonth: string;
   previousLeaderId: string | null;
   leaderId: string | null;
@@ -136,6 +138,7 @@ export type PushRankingLeaderResponse =
   | (PushDispatchResult & { changed?: boolean });
 
 export interface PushRewardsRequest {
+  clubId: string;
   clubMonth: string;
 }
 
@@ -194,10 +197,9 @@ export interface ApiContracts {
   pushComment: RouteTypes<never, PushCommentRequest, PushCommentResponse, 400 | 401 | 404>;
   pushRankingLeader: RouteTypes<never, PushRankingLeaderRequest, PushRankingLeaderResponse, 400 | 401 | 500>;
   pushRewards: RouteTypes<never, PushRewardsRequest, PushRewardsResponse, 400 | 401 | 403 | 500>;
-  pushNativeRegister: RouteTypes<never, NativePushRegisterRequest, NativePushRegisterResponse, 400 | 401 | 500 | 503>;
-  pushNativeUnlink: RouteTypes<never, NativePushUnlinkRequest, NativePushUnlinkResponse, 400 | 401 | 500>;
+  pushNativeRegister: RouteTypes<never, NativePushRegisterRequest, NativePushRegisterResponse, 400 | 401 | 403 | 500 | 503>;
+  pushNativeUnlink: RouteTypes<never, NativePushUnlinkRequest, NativePushUnlinkResponse, 400 | 401 | 403 | 500>;
   productUpdate: RouteTypes<never, never, ProductUpdateResponse, never>;
-  retrospectivePublic: RouteTypes<never, never, RetrospectiveYearData, 400 | 410 | 500 | 503>;
 }
 
 export type ApiRouteKey = keyof ApiContracts;
@@ -255,5 +257,4 @@ export const apiRoutes = {
   pushNativeRegister: { method: 'POST', path: '/api/push/native-installations' },
   pushNativeUnlink: { method: 'DELETE', path: '/api/push/native-installations' },
   productUpdate: { method: 'GET', path: '/api/product-update' },
-  retrospectivePublic: { method: 'GET', path: (year: number) => `/api/retrospective/${encodeURIComponent(String(year))}` },
 } as const satisfies { [K in ApiRouteKey]: { method: ApiMethod; path: string | ((...args: never[]) => string) } };

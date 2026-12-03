@@ -1,17 +1,19 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { renderThemeShapeCss } from './theme-shapes';
+import { themeShapes } from './theme-shapes';
 import { themes } from './themes';
 
-test('só o NieR gera regras de forma para a web', () => {
-  for (const theme of themes.filter(item => item.id !== 'nier')) assert.deepEqual(renderThemeShapeCss(theme.id), [], theme.id);
+test('só o Retro Tech muda a forma do app', () => {
+  for (const theme of themes.filter(item => item.id !== 'retro-tech')) {
+    assert.deepEqual(themeShapes[theme.id], { font: 'sans', corners: null, button: null, tab: null, title: null, decor: null }, theme.id);
+  }
 });
 
-test('NieR na web: fonte mono, cantos de rounded-xl para cima em 2px, botões e abas em caixa alta', () => {
-  assert.deepEqual(renderThemeShapeCss('nier'), [
-    ":root[data-theme='nier'] :where(.rounded-3xl, .rounded-2xl, .rounded-xl, .rounded-\\[30px\\], .rounded-\\[32px\\], .rounded-\\[28px\\]) { border-radius: 2px !important; }",
-    ":root[data-theme='nier'] body { font-family: var(--font-geist-mono), monospace; }",
-    ":root[data-theme='nier'] :where(button, [role='menuitem']) { text-transform: uppercase; letter-spacing: .045em; }",
-    ":root[data-theme='nier'] [role='tab'] { font-size: 10px !important; text-transform: uppercase; letter-spacing: .012em; }",
-  ]);
+test('Retro Tech no app: fonte mono, cantos de 12px para cima em 2px, botões e abas espaçados', () => {
+  const shape = themeShapes['retro-tech'];
+  assert.equal(shape.font, 'mono');
+  assert.deepEqual(shape.corners, { from: 12, radius: 2 });
+  assert.deepEqual(shape.button, { letterSpacingEm: 0.045 });
+  assert.deepEqual(shape.tab, { fontSize: 10, letterSpacingEm: 0.012 });
+  assert.equal(shape.decor?.ink, '#4b413d');
 });

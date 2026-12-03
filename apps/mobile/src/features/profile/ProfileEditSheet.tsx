@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { Profile } from '@clube-do-jogo/domain';
+import { PROFILE_BIO_MAX_LENGTH, PROFILE_NAME_MAX_LENGTH, PROFILE_URL_MAX_LENGTH, isStoredImageUrl } from '@clube-do-jogo/data';
 import { Sheet } from '@/components/Sheet';
 import { Button } from '@/components/Button';
 import { Avatar } from '@/components/Avatar';
@@ -12,10 +13,10 @@ export function parseAvatarUrlInput(raw: string): { value: string | null; error:
   if (!trimmed) return { value: null, error: null };
   try {
     new URL(trimmed);
-    return { value: trimmed, error: null };
+    if (isStoredImageUrl(trimmed)) return { value: trimmed, error: null };
   } catch {
-    return { value: null, error: 'Informe uma URL válida para o avatar (ex.: https://exemplo.com/avatar.png).' };
   }
+  return { value: null, error: 'Informe um endereço https válido para o avatar (ex.: https://exemplo.com/avatar.png).' };
 }
 
 export function ProfileEditSheet({ visible, profile, saving, error, onClose, onSave }: {
@@ -58,6 +59,7 @@ export function ProfileEditSheet({ visible, profile, saving, error, onClose, onS
             onChangeText={setName}
             placeholder="Seu nome"
             placeholderTextColor={colors.zinc600}
+            maxLength={PROFILE_NAME_MAX_LENGTH}
             style={styles.input}
             selectTextOnFocus
             testID="profile-name"
@@ -72,6 +74,7 @@ export function ProfileEditSheet({ visible, profile, saving, error, onClose, onS
             onChangeText={setBio}
             placeholder="Fale um pouco sobre você"
             placeholderTextColor={colors.zinc600}
+            maxLength={PROFILE_BIO_MAX_LENGTH}
             multiline
             numberOfLines={3}
             style={[styles.input, styles.textarea]}
@@ -89,6 +92,7 @@ export function ProfileEditSheet({ visible, profile, saving, error, onClose, onS
               onChangeText={value => { setAvatarUrl(value); if (avatarError) setAvatarError(null); }}
               placeholder="https://…"
               placeholderTextColor={colors.zinc600}
+              maxLength={PROFILE_URL_MAX_LENGTH}
               autoCapitalize="none"
               autoCorrect={false}
               keyboardType="url"

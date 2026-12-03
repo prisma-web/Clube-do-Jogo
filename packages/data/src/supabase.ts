@@ -23,10 +23,22 @@ export function rpcArgsAcceptingNull<
   return args as RpcArgs<Fn>;
 }
 
+export type RpcArgsWithNulls<Fn extends keyof DatabaseFunctions> = {
+  [P in keyof RpcArgs<Fn>]: RpcArgs<Fn>[P] | null;
+};
+
+export function rpcArgsWithNulls<Fn extends keyof DatabaseFunctions>(args: RpcArgsWithNulls<Fn>): RpcArgs<Fn> {
+  return args as RpcArgs<Fn>;
+}
+
 export function gameRowAsDomain(row: Tables<'games'>): Game {
   return row as Game;
 }
 
 export function gameRowsAsDomain(rows: Tables<'games'>[]): Game[] {
   return rows as Game[];
+}
+
+export function untypedClient(client: DataSupabaseClient): SupabaseClient {
+  return client as unknown as SupabaseClient;
 }

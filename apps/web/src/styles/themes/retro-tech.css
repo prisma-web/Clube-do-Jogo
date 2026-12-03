@@ -1,0 +1,96 @@
+:root[data-theme='retro-tech'] {
+  color-scheme: light;
+  --bg: #c7c1aa;
+  --bg-2: #d8d2bc;
+  --bg-3: #cfc9b2;
+  --bg-raised: #e3deca;
+  --label: #332d2a;
+  --accent: #4b413d;
+  --accent-fg: #f4efdc;
+  --accent-text: #38302d;
+  --label-2: color-mix(in srgb, var(--label) 88%, transparent);
+  --label-3: color-mix(in srgb, var(--label) 79%, transparent);
+  --separator: rgb(75 65 61 / 28%);
+  --font-body: var(--font-geist-mono), ui-monospace, monospace;
+  --display-tracking: -0.01em;
+  --r-control: 2px;
+  --r-card: 2px;
+  --r-sheet: 4px;
+  --r-button: 2px;
+}
+
+:root[data-theme='retro-tech'] {
+  --theme-shadow: 5px 5px 0 rgb(75 65 61 / 16%);
+  --theme-pattern: url('/patterns/retro-tech-grid.svg');
+  --theme-pattern-size: 180px 150px;
+  --theme-pattern-opacity: .78;
+  --theme-ambient: linear-gradient(180deg, rgb(244 239 216 / 38%), transparent 38%);
+}
+:root[data-theme='retro-tech'] :where(.rounded-\[30px\], .rounded-\[32px\], .rounded-\[28px\]) { border-radius: 2px !important; }
+:root[data-theme='retro-tech'] body { font-family: var(--font-geist-mono), monospace; }
+:root[data-theme='retro-tech'] :where(button, [role='menuitem']) { text-transform: uppercase; letter-spacing: .045em; }
+:root[data-theme='retro-tech'] .goty-categories :where(button) { text-transform: none; letter-spacing: normal; }
+:root[data-theme='retro-tech'] [role='tab'] { font-size: 10px !important; text-transform: uppercase; letter-spacing: .012em; }
+:root[data-theme='retro-tech'] main :where(article, section[class*='border']) {
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: #d8d2bc !important;
+  box-shadow: 5px 5px 0 rgb(75 65 61 / 16%) !important;
+}
+:root[data-theme='retro-tech'] .theme-logo { border: 0; border-radius: 0 !important; background: #4b413d; color: #d8d2bc; box-shadow: 3px 3px 0 rgb(75 65 61 / 20%); }
+:root[data-theme='retro-tech'] .game-list-card { position: relative; border: 0 !important; border-left: 4px solid #4b413d !important; background: #d8d2bc !important; }
+:root[data-theme='retro-tech'] .game-list-card::before { position: absolute; top: 8px; right: 42px; width: 28px; height: 3px; background: repeating-linear-gradient(90deg, #4b413d 0 3px, transparent 3px 6px); opacity: .45; content: ''; }
+:root[data-theme='retro-tech'] :is(.favorite-game-card, .discover-game-card, .platform-card) {
+  border: 0 !important;
+  border-left: 4px solid #4b413d !important;
+  border-radius: 0 !important;
+  background: #d8d2bc !important;
+  color: #332d2a !important;
+  box-shadow: 5px 5px 0 rgb(75 65 61 / 18%) !important;
+}
+:root[data-theme='retro-tech'] :is(.favorite-game-card a, .discover-game-card a) { color: #332d2a !important; }
+
+:root[data-theme='retro-tech'] :is(.shell-topbar, .shell-tabbar, .shell-sidebar, [role='radiogroup'], .ui-toast, [role='alertdialog']) :is(button, a) {
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+:root[data-theme='retro-tech'] .cycle-hero {
+  border-radius: 2px;
+  background: #d8d2bc;
+  box-shadow: 6px 6px 0 rgb(75 65 61 / 20%);
+}
+:root[data-theme='retro-tech'] .cycle-hero::after {
+  position: absolute;
+  inset: 9px;
+  border: 1px solid rgb(75 65 61 / 26%);
+  content: '';
+  pointer-events: none;
+}
+:root[data-theme='retro-tech'] .cycle-hero-backdrop img { opacity: 0.3; filter: grayscale(1) brightness(1.25) contrast(0.9) blur(2px); }
+:root[data-theme='retro-tech'] .cycle-hero-backdrop::after { display: none; }
+:root[data-theme='retro-tech'] .cycle-hero-shade {
+  background:
+    repeating-linear-gradient(0deg, rgb(75 65 61 / 5%) 0 1px, transparent 1px 4px),
+    linear-gradient(180deg, rgb(216 210 188 / 55%), rgb(216 210 188 / 92%));
+}
+:root[data-theme='retro-tech'] .cycle-hero-chip {
+  border: 0;
+  border-radius: 0;
+  background: #4b413d;
+  color: #e3deca;
+  letter-spacing: 0.12em;
+  box-shadow: 3px 3px 0 rgb(75 65 61 / 22%);
+}
+:root[data-theme='retro-tech'] .cycle-hero-crown { color: #e3deca; fill: none; }
+:root[data-theme='retro-tech'] .cycle-hero-cover {
+  border: 4px solid #e3deca;
+  border-radius: 0;
+  box-shadow: 6px 6px 0 rgb(75 65 61 / 26%);
+  filter: grayscale(0.2) sepia(0.1);
+}
+:root[data-theme='retro-tech'] .cycle-hero-title { font-weight: 700; text-transform: uppercase; letter-spacing: -0.02em; text-shadow: none; }
+:root[data-theme='retro-tech'] .cycle-hero-description { text-shadow: none; }
+:root[data-theme='retro-tech'] .cycle-hero-timing { border-radius: 0; background: rgb(75 65 61 / 10%); box-shadow: inset 0 0 0 1px rgb(75 65 61 / 30%); }
+:root[data-theme='retro-tech'] .club-badge-medal { border-radius: 0 !important; border-color: #4b413d; box-shadow: 2px 2px 0 rgb(75 65 61 / 25%); }
+:root[data-theme='retro-tech'] .club-badge-cover { border-radius: 0 !important; filter: sepia(.25); }

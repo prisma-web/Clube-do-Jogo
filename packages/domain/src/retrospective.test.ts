@@ -78,8 +78,8 @@ test('builds the 2026 launch year as a partial year of five stages', () => {
 });
 
 test('demo data carries rewards, the game change and runner-ups', () => {
-  assert.deepEqual(demo.stages.map(stage => stage.reward?.theme_id ?? null), ['ori', 'cosmic-campfire', null, null, null]);
-  assert.equal(demo.stages[0].reward?.name, 'Floresta de Nibel');
+  assert.deepEqual(demo.stages.map(stage => stage.reward?.theme_id ?? null), ['luminous-grove', 'cosmic-campfire', null, null, null]);
+  assert.equal(demo.stages[0].reward?.name, 'Bosque Luminoso');
   assert.equal(demo.stages[1].reward?.name, 'Fogueira Cósmica');
   assert.deepEqual(demo.stages.map(stage => stage.gameChange), [null, null, { previousTitle: 'Dredge' }, null, null]);
   assert.deepEqual(demo.stages.map(stage => stage.runnerUpTitle), ['Tunic', 'Inscryption', 'Dredge', 'Sea of Stars', 'Animal Well']);
@@ -250,7 +250,7 @@ test('private data is filled only for the viewer and nulled for everyone else', 
   assert.deepEqual(me.stages.map(stage => stage.notesCount), [1, 2, 1, 0, 2]);
   assert.equal(me.privateNotesCount, 6);
   assert.deepEqual(me.privateRewardsUnlocked, [
-    { id: 'demo-retro-reward-ori', name: 'Floresta de Nibel', theme_id: 'ori', club_month: '2026-07' },
+    { id: 'demo-retro-reward-ori', name: 'Bosque Luminoso', theme_id: 'luminous-grove', club_month: '2026-07' },
     { id: 'demo-retro-reward-cosmic', name: 'Fogueira Cósmica', theme_id: 'cosmic-campfire', club_month: '2026-08' },
   ]);
 });

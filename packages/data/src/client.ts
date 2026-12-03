@@ -15,21 +15,15 @@ import {
   voteChoices,
 } from '@clube-do-jogo/domain';
 import type {
-  AdminUser,
   ClubBadgesByMember,
-  AppRole,
-  ClubComment,
   ClubCycle,
-  CommentReaction,
-  CommentSpoiler,
+  MonthClosing,
   DiscoverItem,
   DiscoverSource,
   Game,
   GameProgress,
   GameMugshot,
   LibraryGame,
-  LocalNote,
-  MonthClosing,
   Profile,
   ProfileWithGames,
   ProgressStatus,
@@ -38,22 +32,29 @@ import type {
   RatingCriterion,
   RatingDetails,
   RatingMode,
-  RewardGrant,
-  StoredProgress,
   UserPlatform,
   VoteChoice,
   VoteParticipant,
   VoteReason,
 } from '@clube-do-jogo/domain';
 import { readApiJson, type ApiTransport } from './api';
-import { apiRoutes, normalizeSearchQuery, type ApiResponse, type Unvalidated } from './api-contracts';
-import { DemoStore, type DemoVote } from './demo';
-import { DataError, requireValue, withDataErrors } from './errors';
-import { spoilerColumns, spoilerFromRow } from './comments';
+import { CLUB_REQUIRED_MESSAGE } from './club-scope';
+import { isClubManager, readActiveMemberIds, type ClubRole } from './clubs';
+import { readComments } from './comments';
 import { GotyDataClient } from './goty';
 import { RetrospectiveDataClient } from './retrospective';
 import { readClubBadges, type ClubBadgesQuery } from './badges';
+import { apiRoutes, normalizeSearchQuery, type ApiResponse, type Unvalidated } from './api-contracts';
+import { DemoStore, type DemoVote } from './demo';
+import { CONSTRAINT_MESSAGES, DataError, requireValue, withDataErrors } from './errors';
 import type { GameMediaQuery } from './media';
+import {
+  PLATFORM_ABBREVIATION_MAX_LENGTH,
+  PLATFORM_NAME_MAX_LENGTH,
+  PROFILE_BIO_MAX_LENGTH,
+  PROFILE_NAME_MAX_LENGTH,
+  isStoredImageUrl,
+} from './profiles';
 import type {
   PlatformSearchQuery,
   ProfilePatch,
@@ -63,6 +64,8 @@ import type {
   UserPlatformRemoval,
 } from './profiles';
 
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const VOTE_CONFLICT_KEY = 'club_id,user_id,game_id,vote_month';
 const ratingCriteria: RatingCriterion[] = ['graphics', 'gameplay', 'story', 'music', 'fun'];
 
 export interface DataScope {
@@ -80,6 +83,10 @@ export interface GameQuery extends DataScope {
 }
 
 export interface GameOfMonthQuery extends DataScope {
+  month: string;
+}
+
+export interface MonthClosingQuery extends DataScope {
   month: string;
 }
 
@@ -170,101 +177,7 @@ export interface CycleState {
 export interface SessionProfile {
   profile: Profile | null;
   isAdmin: boolean;
-}
-
-export interface SessionProfileOptions {
-  ignoreErrors?: boolean;
-}
-
-export interface UserGameRow {
-  userId: string;
-  gameId: string;
-}
-
-export interface VoteRowKey extends UserGameRow {
-  voteMonth: string;
-}
-
-export interface VoteRowInput extends VoteRowKey {
-  choice: VoteChoice;
-  reason?: VoteReason | null;
-  reasonText?: string | null;
-}
-
-export interface ProgressRowInput extends UserGameRow {
-  progress: StoredProgress;
-  updatedAt: string;
-}
-
-export interface RatingRowInput extends UserGameRow {
-  rating: number | null;
-  ratingMode: RatingMode;
-  ratingDetails: RatingDetails | null;
-}
-
-export interface UserPlatformRowInput {
-  userId: string;
-  platform: UserPlatform;
-}
-
-export interface UserPlatformRowKey {
-  userId: string;
-  igdbPlatformId: number;
-}
-
-export interface ProfileFieldsInput {
-  userId: string;
-  patch: ProfilePatch;
-}
-
-export interface GameAudienceQuery extends UserGameRow {
-  voteMonth: string;
-}
-
-export interface GameAudience {
-  voters: Profile[];
-  completed: Profile[];
-  choiceProfiles: Record<VoteChoice, VoteParticipant[]>;
-  myChoice: VoteChoice | null;
-  myReason: VoteReason | null;
-  myReasonText: string | null;
-  votedByMe: boolean;
-  completedByMe: boolean;
-  inBacklog: boolean;
-  favorite: boolean;
-}
-
-export interface CommentTimelineQuery {
-  userId: string;
-  gameId: string;
-  clubMonth: string;
-}
-
-export interface CommentRowInput {
-  userId: string;
-  gameId: string;
-  clubMonth: string;
-  parentId: string | null;
-  body: string;
-  spoiler: CommentSpoiler | null;
-}
-
-export interface CommentReactionRowInput {
-  userId: string;
-  commentId: string;
-  emoji: string;
-  gameId: string;
-  clubMonth: string;
-  enabled: boolean;
-}
-
-export interface OwnCommentKey {
-  userId: string;
-  commentId: string;
-}
-
-export interface NoteSnapshotsQuery extends UserGameRow {
-  month: string;
+  clubRole: ClubRole | null;
 }
 
 export interface DataClientOptions {
@@ -272,7 +185,11 @@ export interface DataClientOptions {
   api?: ApiTransport | null;
   demo?: DemoStore;
   rankingFormula?: RankingFormula;
+  clubId?: string | null;
 }
+
+export const PUBLIC_PROFILE_COLUMNS = 'id, name, avatar_url, avatar_crop, bio, created_at';
+const CYCLE_COLUMNS = 'id, month, game_id, status, started_at, ends_at, closed_at, selected_by';
 
 type RawVote = {
   game_id: string;
@@ -303,6 +220,30 @@ type RawSnapshot = {
   games: Game | null;
 };
 
+type RankingRpcItem = {
+  game: Omit<Game, 'description'>;
+  added_at: string;
+  would_play: VoteParticipant[];
+  neutral?: VoteParticipant[];
+  would_not_play: VoteParticipant[];
+  would_play_count: number;
+  neutral_count?: number;
+  would_not_play_count: number;
+  points: number;
+  completed_by: Profile[];
+  completed_count: number;
+  completed_by_me: boolean;
+  my_choice: VoteChoice | null;
+  in_backlog: boolean;
+  my_reason?: VoteReason | null;
+  my_reason_text?: string | null;
+  voters?: Profile[];
+  vote_count?: number;
+  playtime_points?: number;
+  rating_multiplier?: number;
+  legacy_total_points?: number;
+};
+
 type RawProgress = {
   id: string;
   user_id: string;
@@ -319,6 +260,8 @@ type RawProgress = {
 function fallbackProfile(id: string): Profile {
   return { id, name: 'Membro', avatar_url: null };
 }
+
+let clubRankingRpcAvailable = true;
 
 function profileMap(profiles: Profile[]) {
   return new Map(profiles.map(profile => [profile.id, profile]));
@@ -414,6 +357,15 @@ function normalizeProfilePatch(patch: ProfilePatch): ProfilePatch {
   if (patch.name !== undefined) normalized.name = normalizeProfileText(patch.name, 'O nome');
   if (patch.bio !== undefined) normalized.bio = normalizeProfileText(patch.bio, 'A descrição');
   if (patch.avatar_url !== undefined) normalized.avatar_url = normalizeProfileText(patch.avatar_url, 'A URL do avatar');
+  if (normalized.name && normalized.name.length > PROFILE_NAME_MAX_LENGTH) {
+    throw new DataError('atualizar perfil', CONSTRAINT_MESSAGES.profiles_name_length, undefined, 'profiles_name_length');
+  }
+  if (normalized.bio && normalized.bio.length > PROFILE_BIO_MAX_LENGTH) {
+    throw new DataError('atualizar perfil', CONSTRAINT_MESSAGES.profiles_bio_length, undefined, 'profiles_bio_length');
+  }
+  if (normalized.avatar_url && !isStoredImageUrl(normalized.avatar_url)) {
+    throw new DataError('atualizar perfil', CONSTRAINT_MESSAGES.profiles_avatar_url_valid, undefined, 'profiles_avatar_url_valid');
+  }
   if (patch.avatar_crop !== undefined) {
     if (patch.avatar_crop !== null && (typeof patch.avatar_crop !== 'object' || Array.isArray(patch.avatar_crop))) {
       throw new DataError('atualizar perfil', 'O enquadramento do avatar é inválido.');
@@ -444,12 +396,18 @@ function normalizePlatformInput(platform: UserPlatformInput): UserPlatformInput 
     if (typeof value !== 'string') throw new DataError('salvar console', 'Os dados do console são inválidos.');
     return value.trim() || null;
   };
-  return {
+  const normalized = {
     igdb_platform_id: platform.igdb_platform_id,
     name: platform.name.trim(),
     abbreviation: optionalText(platform.abbreviation),
     logo_url: optionalText(platform.logo_url),
   };
+  if (normalized.name.length > PLATFORM_NAME_MAX_LENGTH) {
+    throw new DataError('salvar console', CONSTRAINT_MESSAGES.user_platforms_fields_valid, undefined, 'user_platforms_fields_valid');
+  }
+  if (normalized.abbreviation && normalized.abbreviation.length > PLATFORM_ABBREVIATION_MAX_LENGTH) normalized.abbreviation = null;
+  if (normalized.logo_url && !isStoredImageUrl(normalized.logo_url)) normalized.logo_url = null;
+  return normalized;
 }
 
 function platformItemsFromPayload(payload: unknown): UserPlatform[] {
@@ -581,6 +539,84 @@ function snapshotRanking(
   }).sort(compareRankingItems);
 }
 
+function withoutReason(participant: VoteParticipant): Profile {
+  const profile = { ...participant };
+  delete profile.reason;
+  delete profile.reasonText;
+  return profile;
+}
+
+async function rankingFromRpc(
+  client: DataSupabaseClient,
+  clubId: string,
+  month: string,
+  formula: RankingFormula,
+): Promise<RankingItem[] | null> {
+  const { data, error } = await client.rpc('club_ranking', {
+    target_club: clubId,
+    vote_month: shiftMonth(month, 1),
+  });
+  if (error?.code === 'PGRST202') return null;
+  if (error) throw error;
+
+  const result = data as unknown as { mode: 'live' | 'snapshot'; items: RankingRpcItem[] };
+  return (result.items || []).map(row => {
+    const game = { description: '', ...row.game } as Game;
+    const choiceProfiles: Record<VoteChoice, VoteParticipant[]> = {
+      would_play: row.would_play || [],
+      neutral: row.neutral || [],
+      would_not_play: row.would_not_play || [],
+    };
+    const choiceCounts: Record<VoteChoice, number> = {
+      would_play: Number(row.would_play_count),
+      neutral: Number(row.neutral_count ?? choiceProfiles.neutral.length),
+      would_not_play: Number(row.would_not_play_count),
+    };
+    const common = {
+      game,
+      choiceCounts,
+      choiceProfiles,
+      myChoice: row.my_choice,
+      completedCount: Number(row.completed_count),
+      completedBy: row.completed_by || [],
+      votedByMe: row.my_choice !== null,
+      completedByMe: Boolean(row.completed_by_me),
+      inBacklog: Boolean(row.in_backlog),
+    };
+
+    if (result.mode === 'snapshot') {
+      const legacyTotalPoints = Number(row.legacy_total_points);
+      return {
+        ...common,
+        addedAt: row.added_at || `${month}-01T00:00:00.000Z`,
+        myReason: null,
+        myReasonText: null,
+        votesCount: Number(row.vote_count),
+        voters: row.voters || [],
+        playtimePoints: Number(row.playtime_points),
+        ratingMultiplier: Number(row.rating_multiplier),
+        totalPoints: formula === 'legacy' ? legacyTotalPoints : Number(row.points),
+        legacyTotalPoints,
+      } satisfies RankingItem;
+    }
+
+    const voters = choiceParticipants(choiceProfiles).map(withoutReason);
+    const legacyTotalPoints = rankingScore('legacy', game, choiceCounts, Number(row.completed_count));
+    return {
+      ...common,
+      addedAt: row.added_at,
+      myReason: row.my_reason || null,
+      myReasonText: row.my_reason_text || null,
+      votesCount: voters.length,
+      voters,
+      playtimePoints: legacyPlaytimePoints(Number(game.duration_hours)),
+      ratingMultiplier: Number(game.average_rating ?? 50) / 100,
+      totalPoints: formula === 'legacy' ? legacyTotalPoints : Number(row.points),
+      legacyTotalPoints,
+    } satisfies RankingItem;
+  }).sort(compareRankingItems);
+}
+
 function libraryFromRows(
   profile: Profile | null,
   backlogRows: Array<{ created_at: string; games: Game | null }>,
@@ -638,55 +674,12 @@ function libraryFromRows(
   };
 }
 
-function supabaseError(error: unknown): Error {
-  if (error instanceof Error) return error;
-  if (error && typeof error === 'object' && 'message' in error) {
-    return Object.assign(new Error(String((error as { message: unknown }).message)), error);
-  }
-  return new Error(String(error));
-}
-
-const REWARD_GRANTS_SELECT = 'id, reward_id, granted_at, seen_at, reward:club_rewards(id, club_month, code, kind, name, description, theme_id, image_url, cycle:club_months(month, game:games(title, image_url)))';
-
-type TimelineCommentRow = Omit<ClubComment, 'spoiler' | 'profile' | 'reactions' | 'replies'> & { spoiler?: boolean; spoiler_hint?: string | null };
-type TimelineReactionRow = { comment_id: string; emoji: string; user_id: string };
-
-function commentTimelineFromRows(
-  comments: TimelineCommentRow[],
-  reactions: TimelineReactionRow[],
-  profiles: Profile[],
-  userId: string,
-): ClubComment[] {
-  const profilesById = profileMap(profiles);
-  const reactionMap = new Map<string, Map<string, Profile[]>>();
-  reactions.forEach(reaction => {
-    if (!reactionMap.has(reaction.comment_id)) reactionMap.set(reaction.comment_id, new Map());
-    const byEmoji = reactionMap.get(reaction.comment_id)!;
-    const people = byEmoji.get(reaction.emoji) || [];
-    people.push(profilesById.get(reaction.user_id) || fallbackProfile(reaction.user_id));
-    byEmoji.set(reaction.emoji, people);
-  });
-  const mapped = comments.map(({ spoiler, spoiler_hint, ...comment }): ClubComment => ({
-    ...comment,
-    spoiler: spoilerFromRow({ spoiler, spoiler_hint }),
-    profile: profilesById.get(comment.user_id) || fallbackProfile(comment.user_id),
-    reactions: Array.from(reactionMap.get(comment.id)?.entries() || []).map(([emoji, users]): CommentReaction => ({ emoji, users, reactedByMe: users.some(person => person.id === userId) })),
-    replies: [],
-  }));
-  const roots = mapped.filter(comment => !comment.parent_id);
-  mapped.filter(comment => comment.parent_id).forEach(reply => {
-    const direct = mapped.find(comment => comment.id === reply.parent_id);
-    const root = direct?.parent_id ? roots.find(comment => comment.id === direct.parent_id) : roots.find(comment => comment.id === reply.parent_id);
-    root?.replies.push(reply);
-  });
-  return roots;
-}
-
 export class DataClient {
   readonly demo: DemoStore;
   readonly goty: GotyDataClient;
   readonly retrospective: RetrospectiveDataClient;
   readonly rankingFormula: RankingFormula;
+  readonly clubId: string | null;
   private readonly supabase: DataSupabaseClient | null;
   private readonly api: ApiTransport | null;
 
@@ -694,9 +687,15 @@ export class DataClient {
     this.supabase = options.supabase || null;
     this.api = options.api || null;
     this.demo = options.demo || new DemoStore();
-    this.goty = new GotyDataClient(this.supabase, this.demo);
-    this.retrospective = new RetrospectiveDataClient(this.supabase, this.demo);
     this.rankingFormula = options.rankingFormula || 'preference';
+    this.clubId = options.clubId || null;
+    this.goty = new GotyDataClient(this.supabase, this.demo);
+    this.retrospective = new RetrospectiveDataClient(this.supabase, this.demo, this.clubId);
+  }
+
+  private requireClub(operation: string): string {
+    if (!this.clubId) throw new DataError(operation, CLUB_REQUIRED_MESSAGE);
+    return this.clubId;
   }
 
   private client(operation: string) {
@@ -729,9 +728,11 @@ export class DataClient {
       return { cycles, months: cycles.map(cycle => cycle.month), activeMonth: cycles.find(cycle => cycle.status === 'active')?.month || '' };
     }
     return withDataErrors('ler ciclos', 'Não foi possível carregar os ciclos do clube.', async () => {
+      const clubId = this.requireClub('ler ciclos');
       const { data, error } = await this.client('ler ciclos')
-        .from('club_months')
-        .select('month, game_id, status, started_at, closed_at, selected_by, game:games (*)')
+        .from('club_cycles')
+        .select(`${CYCLE_COLUMNS}, game:games (*)`)
+        .eq('club_id', clubId)
         .order('month', { ascending: false });
       if (error) throw error;
       const cycles = (data || []) as unknown as ClubCycle[];
@@ -740,34 +741,71 @@ export class DataClient {
     });
   }
 
-  readClubBadges(input: ClubBadgesQuery): Promise<ClubBadgesByMember> {
-    return readClubBadges(this.supabase, input);
+  readClubBadges(input: Omit<ClubBadgesQuery, 'clubId'>): Promise<ClubBadgesByMember> {
+    return readClubBadges(this.supabase, { ...input, clubId: this.clubId });
   }
 
-  private readSessionProfileRows(userId: string) {
-    const client = this.client('ler perfil');
-    return Promise.all([
-      client.from('profiles').select('*').eq('id', userId).maybeSingle(),
-      client.from('user_roles').select('role').eq('user_id', userId).maybeSingle(),
-    ]);
+  async readMonthClosing(input: MonthClosingQuery): Promise<MonthClosing | null> {
+    const { cycles } = await this.readCycles(input.isDemo);
+    const cycle = cycles.find(item => item.month === input.month);
+    if (!cycle?.game || cycle.status !== 'closed') return null;
+    const game = cycle.game;
+    const next = cycles.filter(item => item.month > input.month).sort((left, right) => left.month.localeCompare(right.month))[0];
+    return withDataErrors('ler fechamento do mês', 'Não foi possível carregar o fechamento do mês.', async () => {
+      const progressQuery = { userId: input.userId, isDemo: input.isDemo, gameId: cycle.game_id, month: cycle.month };
+      const [snapshot, comments] = await Promise.all([
+        this.readProgress({ ...progressQuery, historical: true }),
+        input.isDemo
+          ? demoCommentsFor(cycle.game_id, cycle.month)
+          : readComments(this.client('ler fechamento do mês'), this.requireClub('ler fechamento do mês'), { userId: input.userId, isDemo: false, gameId: cycle.game_id, clubMonth: cycle.month }),
+      ]);
+      const progress = snapshot.length ? snapshot : await this.readProgress(progressQuery);
+      return buildMonthClosing({
+        cycle: { month: cycle.month, status: cycle.status, started_at: cycle.started_at, closed_at: cycle.closed_at, game },
+        next: next?.game ? { month: next.month, game: next.game } : null,
+        members: progress.map(row => ({ profile: row.profile || fallbackProfile(row.user_id), status: row.status, rating: row.rating, started_at: row.started_at, finished_at: row.finished_at })),
+        comments,
+      });
+    });
   }
 
-  async readSessionProfile(userId: string, isDemo: boolean, options: SessionProfileOptions = {}): Promise<SessionProfile> {
-    if (isDemo) return { profile: this.demo.readProfile(userId), isAdmin: this.demo.readRole(userId) === 'admin' };
-    if (options.ignoreErrors) {
-      const [{ data: profile }, { data: role }] = await this.readSessionProfileRows(userId);
-      return { profile: (profile as Profile | null) || null, isAdmin: role?.role === 'admin' };
+  async readSessionProfile(userId: string, isDemo: boolean): Promise<SessionProfile> {
+    if (isDemo) {
+      const isAdmin = this.demo.readRole(userId) === 'admin';
+      return { profile: this.demo.readProfile(userId), isAdmin, clubRole: isAdmin ? 'admin' : 'member' };
     }
     return withDataErrors('ler perfil', 'Não foi possível carregar o perfil da conta.', async () => {
-      const [{ data: profile, error: profileError }, { data: role, error: roleError }] = await this.readSessionProfileRows(userId);
+      const client = this.client('ler perfil');
+      const [{ data: profile, error: profileError }, membership, session] = await Promise.all([
+        client.from('profiles').select(PUBLIC_PROFILE_COLUMNS).eq('id', userId).maybeSingle(),
+        this.clubId
+          ? client.from('club_memberships').select('role').eq('club_id', this.clubId).eq('user_id', userId).eq('status', 'active').maybeSingle()
+          : Promise.resolve({ data: null, error: null }),
+        client.auth.getSession(),
+      ]);
       if (profileError) throw profileError;
-      if (roleError) throw roleError;
-      return { profile: profile as Profile | null, isAdmin: role?.role === 'admin' };
+      if (membership.error) throw membership.error;
+      const role = (membership.data as { role?: unknown } | null)?.role;
+      const clubRole: ClubRole | null = role === 'owner' || role === 'admin' || role === 'member' ? role : null;
+      const sessionUser = session.data.session?.user;
+      const withEmail = profile && sessionUser?.id === userId && sessionUser.email
+        ? { ...(profile as Profile), email: sessionUser.email }
+        : profile as Profile | null;
+      return { profile: withEmail, isAdmin: isClubManager(clubRole), clubRole };
     });
   }
 
   async readProfile(profileId: string, isDemo: boolean): Promise<Profile | null> {
-    return (await this.readSessionProfile(profileId, isDemo)).profile;
+    if (isDemo) return this.demo.readProfile(profileId);
+    if (!UUID_PATTERN.test(profileId)) return null;
+    return withDataErrors('ler perfil', 'Não foi possível carregar o perfil.', async () => {
+      const { data, error } = await this.client('ler perfil').from('profiles')
+        .select(PUBLIC_PROFILE_COLUMNS)
+        .eq('id', profileId)
+        .maybeSingle();
+      if (error) throw error;
+      return data as Profile | null;
+    });
   }
 
   async updateProfile(input: ProfileUpdateInput): Promise<Profile> {
@@ -776,9 +814,9 @@ export class DataClient {
     return withDataErrors('atualizar perfil', 'Não foi possível atualizar seu perfil.', async () => {
       const client = await this.authenticatedClient('atualizar perfil', input.userId);
       const { data, error } = await client.from('profiles')
-        .update({ ...profilePatchRow(patch), updated_at: new Date().toISOString() })
+        .update(profilePatchRow(patch))
         .eq('id', input.userId)
-        .select('*')
+        .select(PUBLIC_PROFILE_COLUMNS)
         .single();
       if (error) throw error;
       return data as Profile;
@@ -789,9 +827,16 @@ export class DataClient {
     if (input.isDemo) return this.demo.readRanking(input.userId, this.rankingFormula);
     return withDataErrors('ler ranking', 'Não foi possível carregar o ranking.', async () => {
       const client = this.client('ler ranking');
+      const clubId = this.requireClub('ler ranking');
+      if (clubRankingRpcAvailable) {
+        const ranking = await rankingFromRpc(client, clubId, input.month, this.rankingFormula);
+        if (ranking) return ranking;
+        clubRankingRpcAvailable = false;
+      }
       if (input.historical) {
         const { data, error } = await client.from('ranking_snapshots')
           .select('*, games (*)')
+          .eq('club_id', clubId)
           .eq('voting_month', input.month)
           .order('position');
         if (error) throw error;
@@ -824,13 +869,17 @@ export class DataClient {
       const voteMonth = shiftMonth(input.month, 1);
       const { data: rawVotes, error: votesError } = await client.from('votes')
         .select('game_id, user_id, choice, reason, reason_text, created_at')
+        .eq('club_id', clubId)
         .eq('vote_month', voteMonth);
       if (votesError) throw votesError;
       const votes = ((rawVotes || []) as RawVote[]).filter(vote => isVoteChoice(vote.choice));
       const gameIds = Array.from(new Set(votes.map(vote => vote.game_id)));
       if (!gameIds.length) return [];
+      const memberIds = await readActiveMemberIds(client, clubId);
       const [{ data: completed, error: completedError }, { data: games, error: gamesError }, { data: backlog, error: backlogError }] = await Promise.all([
-        client.from('game_progress').select('game_id, user_id').eq('status', 'finished').in('game_id', gameIds),
+        memberIds.length
+          ? client.from('game_progress').select('game_id, user_id').eq('status', 'finished').in('game_id', gameIds).in('user_id', memberIds)
+          : Promise.resolve({ data: [], error: null }),
         client.from('games').select('*').in('id', gameIds),
         client.from('backlogs').select('game_id').eq('user_id', input.userId).in('game_id', gameIds),
       ]);
@@ -898,8 +947,10 @@ export class DataClient {
       return cycle ? this.demo.readGame(cycle.game_id) : null;
     }
     return withDataErrors('ler jogo do mês', 'Não foi possível carregar o jogo do mês.', async () => {
-      const { data, error } = await this.client('ler jogo do mês').from('club_months')
+      const clubId = this.requireClub('ler jogo do mês');
+      const { data, error } = await this.client('ler jogo do mês').from('club_cycles')
         .select('game_id, games (*)')
+        .eq('club_id', clubId)
         .eq('month', input.month)
         .maybeSingle();
       if (error) throw error;
@@ -972,15 +1023,16 @@ export class DataClient {
 
   async readLibrary(input: LibraryQuery): Promise<ProfileWithGames> {
     if (input.isDemo) return this.demo.readLibrary(input.profileId);
+    if (!UUID_PATTERN.test(input.profileId)) return libraryFromRows(null, [], [], [], [], []);
     return withDataErrors('ler biblioteca', 'Não foi possível carregar a biblioteca.', async () => {
       const client = this.client('ler biblioteca');
       const [{ data: profile, error: profileError }, { data: backlog, error: backlogError }, { data: progress, error: progressError }, { data: favorites, error: favoritesError }, votesResponse, platforms] = await Promise.all([
-        client.from('profiles').select('*').eq('id', input.profileId).maybeSingle(),
+        client.from('profiles').select(PUBLIC_PROFILE_COLUMNS).eq('id', input.profileId).maybeSingle(),
         client.from('backlogs').select('created_at, games (*)').eq('user_id', input.profileId).order('created_at', { ascending: false }),
         client.from('game_progress').select('id, user_id, game_id, status, rating, rating_mode, rating_details, started_at, finished_at, updated_at, games (*)').eq('user_id', input.profileId).order('updated_at', { ascending: false }),
         client.from('favorite_games').select('created_at, games (*)').eq('user_id', input.profileId).order('created_at', { ascending: false }),
-        input.voteMonth
-          ? client.from('votes').select('game_id, user_id').eq('vote_month', input.voteMonth)
+        input.voteMonth && this.clubId
+          ? client.from('votes').select('game_id, user_id').eq('club_id', this.clubId).eq('vote_month', input.voteMonth)
           : Promise.resolve({ data: [], error: null }),
         this.readUserPlatforms(input.profileId, false),
       ]);
@@ -1006,16 +1058,19 @@ export class DataClient {
       const client = this.client('ler progresso');
       if (input.historical) {
         if (!input.month) throw new DataError('ler progresso', 'O mês histórico não foi informado.');
+        const clubId = this.requireClub('ler progresso');
         const { data, error } = await client.from('cycle_progress_snapshots')
           .select('*, profile:profiles!cycle_progress_snapshots_user_id_fkey (id, name, avatar_url, avatar_crop)')
+          .eq('club_id', clubId)
           .eq('cycle_month', input.month)
           .eq('game_id', input.gameId);
         if (error) throw error;
         return (data || []) as unknown as GameProgress[];
       }
+      const memberIds = this.clubId ? await readActiveMemberIds(client, this.clubId) : [input.userId];
       const [{ data: profiles, error: profilesError }, { data: progress, error: progressError }] = await Promise.all([
-        client.from('profiles').select('id, name, avatar_url, avatar_crop').order('name'),
-        client.from('game_progress').select('*').eq('game_id', input.gameId),
+        client.from('profiles').select('id, name, avatar_url, avatar_crop').in('id', memberIds).order('name'),
+        client.from('game_progress').select('*').eq('game_id', input.gameId).in('user_id', memberIds),
       ]);
       if (profilesError) throw profilesError;
       if (progressError) throw progressError;
@@ -1055,6 +1110,7 @@ export class DataClient {
         platform: filters.platform !== undefined ? String(filters.platform) : undefined,
         year: filters.year !== undefined ? String(filters.year) : undefined,
         month: filters.month?.trim() || undefined,
+        club_id: this.clubId || undefined,
       });
       const payload = await readApiJson<unknown>(this.transport('explorar jogos'), path, { method: apiRoutes.discover.method });
       return discoveryPageFromPayload(payload);
@@ -1095,9 +1151,11 @@ export class DataClient {
       return;
     }
     await withDataErrors('salvar voto', 'Não foi possível salvar seu voto.', async () => {
+      const clubId = this.requireClub('salvar voto');
       const client = await this.authenticatedClient('salvar voto', input.userId);
       if (!input.choice) {
         const { error } = await client.from('votes').delete()
+          .eq('club_id', clubId)
           .eq('user_id', input.userId)
           .eq('game_id', input.gameId)
           .eq('vote_month', voteMonth);
@@ -1105,13 +1163,14 @@ export class DataClient {
         return;
       }
       const { error } = await client.from('votes').upsert({
+        club_id: clubId,
         user_id: input.userId,
         game_id: input.gameId,
         vote_month: voteMonth,
         choice: input.choice,
         reason,
         reason_text: reasonText,
-      }, { onConflict: 'user_id,game_id,vote_month' });
+      }, { onConflict: VOTE_CONFLICT_KEY });
       if (error) throw error;
     });
   }
@@ -1209,240 +1268,6 @@ export class DataClient {
       const { error } = await client.from('favorite_games').delete().eq('user_id', input.userId).eq('game_id', input.gameId);
       if (error) throw error;
     });
-  }
-
-  async upsertVote(input: VoteRowInput): Promise<void> {
-    const { error } = await this.client('salvar voto').from('votes').upsert({
-      user_id: input.userId,
-      game_id: input.gameId,
-      vote_month: input.voteMonth,
-      choice: input.choice,
-      ...(input.reason !== undefined ? { reason: input.reason } : {}),
-      ...(input.reasonText !== undefined ? { reason_text: input.reasonText } : {}),
-    }, { onConflict: 'user_id,game_id,vote_month' });
-    if (error) throw supabaseError(error);
-  }
-
-  async deleteVote(input: VoteRowKey): Promise<void> {
-    const { error } = await this.client('remover voto').from('votes').delete()
-      .eq('user_id', input.userId)
-      .eq('game_id', input.gameId)
-      .eq('vote_month', input.voteMonth);
-    if (error) throw supabaseError(error);
-  }
-
-  async upsertBacklog(input: UserGameRow): Promise<void> {
-    const { error } = await this.client('adicionar à biblioteca').from('backlogs')
-      .upsert({ user_id: input.userId, game_id: input.gameId }, { onConflict: 'user_id,game_id' });
-    if (error) throw supabaseError(error);
-  }
-
-  async deleteBacklog(input: UserGameRow): Promise<void> {
-    const { error } = await this.client('remover da biblioteca').from('backlogs').delete()
-      .eq('user_id', input.userId)
-      .eq('game_id', input.gameId);
-    if (error) throw supabaseError(error);
-  }
-
-  async upsertFavorite(input: UserGameRow): Promise<void> {
-    const { error } = await this.client('adicionar favorito').from('favorite_games')
-      .upsert({ user_id: input.userId, game_id: input.gameId }, { onConflict: 'user_id,game_id' });
-    if (error) throw supabaseError(error);
-  }
-
-  async deleteFavorite(input: UserGameRow): Promise<void> {
-    const { error } = await this.client('remover favorito').from('favorite_games').delete()
-      .eq('user_id', input.userId)
-      .eq('game_id', input.gameId);
-    if (error) throw supabaseError(error);
-  }
-
-  async upsertProgress(input: ProgressRowInput): Promise<void> {
-    const { progress } = input;
-    const { error } = await this.client('salvar progresso').from('game_progress').upsert({
-      user_id: input.userId,
-      game_id: input.gameId,
-      status: progress.status,
-      rating: progress.rating,
-      rating_mode: progress.rating_mode,
-      rating_details: progress.rating_details,
-      started_at: progress.started_at,
-      finished_at: progress.finished_at,
-      updated_at: input.updatedAt,
-    }, { onConflict: 'user_id,game_id' });
-    if (error) throw supabaseError(error);
-  }
-
-  async updateRating(input: RatingRowInput): Promise<void> {
-    const { error } = await this.client('salvar avaliação').from('game_progress')
-      .update({ rating: input.rating, rating_mode: input.ratingMode, rating_details: input.ratingDetails, updated_at: new Date().toISOString() })
-      .eq('user_id', input.userId)
-      .eq('game_id', input.gameId);
-    if (error) throw supabaseError(error);
-  }
-
-  async upsertUserPlatform(input: UserPlatformRowInput): Promise<void> {
-    const { platform } = input;
-    const { error } = await this.client('salvar console').from('user_platforms').upsert({
-      user_id: input.userId,
-      igdb_platform_id: platform.igdb_platform_id,
-      name: platform.name,
-      abbreviation: platform.abbreviation ?? null,
-      logo_url: platform.logo_url ?? null,
-    }, { onConflict: 'user_id,igdb_platform_id' });
-    if (error) throw supabaseError(error);
-  }
-
-  async deleteUserPlatform(input: UserPlatformRowKey): Promise<void> {
-    const { error } = await this.client('remover console').from('user_platforms').delete()
-      .eq('user_id', input.userId)
-      .eq('igdb_platform_id', input.igdbPlatformId);
-    if (error) throw supabaseError(error);
-  }
-
-  async updateProfileFields(input: ProfileFieldsInput): Promise<void> {
-    const { error } = await this.client('atualizar perfil').from('profiles')
-      .update({ ...profilePatchRow(input.patch), updated_at: new Date().toISOString() })
-      .eq('id', input.userId);
-    if (error) throw supabaseError(error);
-  }
-
-  async readRewardGrants(userId: string): Promise<RewardGrant[]> {
-    const { data, error } = await this.client('ler recompensas')
-      .from('user_reward_grants')
-      .select(REWARD_GRANTS_SELECT)
-      .eq('user_id', userId)
-      .order('granted_at', { ascending: false });
-    if (error) throw supabaseError(error);
-    return (data || []) as unknown as RewardGrant[];
-  }
-
-  async readGameAudience(input: GameAudienceQuery): Promise<GameAudience> {
-    const client = this.client('ler participantes do jogo');
-    const [{ data: votes, error: votesError }, { data: completed, error: completedError }, { data: backlog }, { data: favorite }] = await Promise.all([
-      client.from('votes').select('user_id, choice, reason, reason_text').eq('game_id', input.gameId).eq('vote_month', input.voteMonth),
-      client.from('game_progress').select('user_id').eq('game_id', input.gameId).eq('status', 'finished'),
-      client.from('backlogs').select('id').eq('game_id', input.gameId).eq('user_id', input.userId).maybeSingle(),
-      client.from('favorite_games').select('id').eq('game_id', input.gameId).eq('user_id', input.userId).maybeSingle(),
-    ]);
-    if (votesError) throw supabaseError(votesError);
-    if (completedError) throw supabaseError(completedError);
-    const voteRows = (votes || []) as Array<{ user_id: string; choice: VoteChoice | null; reason: VoteReason | null; reason_text: string | null }>;
-    const completedRows = (completed || []) as Array<{ user_id: string }>;
-    const ids = Array.from(new Set([...voteRows.map(item => item.user_id), ...completedRows.map(item => item.user_id)]));
-    let profiles: Profile[] = [];
-    if (ids.length) {
-      const response = await client.from('profiles').select('id, name, avatar_url, avatar_crop').in('id', ids);
-      if (response.error) throw supabaseError(response.error);
-      profiles = response.data as Profile[];
-    }
-    const profilesById = profileMap(profiles);
-    const validVotes = voteRows.filter(item => isVoteChoice(item.choice));
-    const choiceProfiles = byChoice<VoteParticipant[]>(choice => validVotes
-      .filter(item => item.choice === choice)
-      .map(item => ({ ...(profilesById.get(item.user_id) || fallbackProfile(item.user_id)), reason: item.reason, reasonText: item.reason_text })));
-    const myVote = validVotes.find(item => item.user_id === input.userId);
-    return {
-      voters: choiceParticipants(choiceProfiles),
-      completed: completedRows.map(item => profilesById.get(item.user_id) || fallbackProfile(item.user_id)),
-      choiceProfiles,
-      myChoice: myVote?.choice ?? null,
-      myReason: myVote?.reason || null,
-      myReasonText: myVote?.reason_text || null,
-      votedByMe: Boolean(myVote),
-      completedByMe: completedRows.some(item => item.user_id === input.userId),
-      inBacklog: Boolean(backlog),
-      favorite: Boolean(favorite),
-    };
-  }
-
-  async readCommentTimeline(input: CommentTimelineQuery): Promise<ClubComment[]> {
-    const client = this.client('ler comentários');
-    const [{ data: comments, error: commentsError }, { data: reactions, error: reactionsError }] = await Promise.all([
-      client.from('club_comments').select('*').eq('game_id', input.gameId).eq('club_month', input.clubMonth).order('created_at'),
-      client.from('comment_reactions').select('comment_id, emoji, user_id').eq('game_id', input.gameId).eq('club_month', input.clubMonth),
-    ]);
-    if (commentsError) throw supabaseError(commentsError);
-    if (reactionsError) throw supabaseError(reactionsError);
-    const commentRows = (comments || []) as unknown as TimelineCommentRow[];
-    const reactionRows = (reactions || []) as unknown as TimelineReactionRow[];
-    const userIds = Array.from(new Set([...commentRows.map(comment => comment.user_id), ...reactionRows.map(reaction => reaction.user_id)]));
-    const { data: profiles, error: profilesError } = userIds.length
-      ? await client.from('profiles').select('id, name, avatar_url, avatar_crop').in('id', userIds)
-      : { data: [], error: null };
-    if (profilesError) throw supabaseError(profilesError);
-    return commentTimelineFromRows(commentRows, reactionRows, (profiles || []) as Profile[], input.userId);
-  }
-
-  async insertComment(input: CommentRowInput): Promise<string | null> {
-    const { data, error } = await this.client('publicar comentário')
-      .from('club_comments')
-      .insert({ user_id: input.userId, game_id: input.gameId, club_month: input.clubMonth, parent_id: input.parentId, body: input.body, ...(input.spoiler && spoilerColumns(input.spoiler, 'publicar comentário')) })
-      .select('id')
-      .single();
-    if (error) throw supabaseError(error);
-    return (data as { id?: string } | null)?.id || null;
-  }
-
-  async writeCommentReaction(input: CommentReactionRowInput): Promise<void> {
-    const client = this.client('salvar reação');
-    const { error } = input.enabled
-      ? await client.from('comment_reactions').insert({ comment_id: input.commentId, user_id: input.userId, emoji: input.emoji, game_id: input.gameId, club_month: input.clubMonth })
-      : await client.from('comment_reactions').delete().eq('comment_id', input.commentId).eq('user_id', input.userId).eq('emoji', input.emoji);
-    if (error) throw supabaseError(error);
-  }
-
-  async deleteOwnComment(input: OwnCommentKey): Promise<void> {
-    const { error } = await this.client('apagar comentário').from('club_comments').delete()
-      .eq('id', input.commentId)
-      .eq('user_id', input.userId);
-    if (error) throw supabaseError(error);
-  }
-
-  async readMembersWithRoles(): Promise<AdminUser[]> {
-    const client = this.client('ler usuários');
-    const [{ data: profiles, error: profilesError }, { data: roles, error: rolesError }] = await Promise.all([
-      client.from('profiles').select('id, name, email, avatar_url, avatar_crop, bio, created_at').order('name'),
-      client.from('user_roles').select('user_id, role'),
-    ]);
-    if (profilesError) throw supabaseError(profilesError);
-    if (rolesError) throw supabaseError(rolesError);
-    const roleMap = new Map(((roles || []) as Array<{ user_id: string; role: string }>).map(item => [item.user_id, item.role as AppRole]));
-    return ((profiles || []) as Profile[]).map(profile => ({ ...profile, role: roleMap.get(profile.id) || 'member' })) as AdminUser[];
-  }
-
-  async readMonthClosing(input: MonthClosingQuery): Promise<MonthClosing | null> {
-    const { cycles } = await this.readCycles(input.isDemo);
-    const cycle = cycles.find(item => item.month === input.month);
-    if (!cycle?.game || cycle.status !== 'closed') return null;
-    const next = [...cycles].filter(item => item.month > input.month).sort((left, right) => left.month.localeCompare(right.month))[0];
-    return withDataErrors('ler fechamento do mês', 'Não foi possível carregar o fechamento do mês.', async () => {
-      const progressQuery = { userId: input.userId, isDemo: input.isDemo, gameId: cycle.game_id, month: cycle.month };
-      const [snapshot, comments] = await Promise.all([
-        this.readProgress({ ...progressQuery, historical: true }),
-        input.isDemo ? demoCommentsFor(cycle.game_id, cycle.month) : this.readCommentTimeline({ userId: input.userId, gameId: cycle.game_id, clubMonth: cycle.month }),
-      ]);
-      const progress = snapshot.length ? snapshot : await this.readProgress(progressQuery);
-      return buildMonthClosing({
-        cycle: { month: cycle.month, status: cycle.status, started_at: cycle.started_at, closed_at: cycle.closed_at, game: cycle.game! },
-        next: next?.game ? { month: next.month, game: next.game } : null,
-        members: progress.map(row => ({ profile: row.profile || fallbackProfile(row.user_id), status: row.status, rating: row.rating, started_at: row.started_at, finished_at: row.finished_at })),
-        comments,
-      });
-    });
-  }
-
-  async readNoteSnapshots(input: NoteSnapshotsQuery): Promise<LocalNote[]> {
-    const { data, error } = await this.client('ler anotações')
-      .from('cycle_note_snapshots')
-      .select('*')
-      .eq('user_id', input.userId)
-      .eq('cycle_month', input.month)
-      .eq('game_id', input.gameId)
-      .order('created_at');
-    if (error) throw supabaseError(error);
-    return ((data || []) as Array<{ note_id: string; user_id: string; game_id: string; body: string; image_data_url: string | null; created_at: string; updated_at: string }>)
-      .map(note => ({ id: note.note_id, userId: note.user_id, gameId: note.game_id, body: note.body, imageDataUrl: note.image_data_url || undefined, createdAt: note.created_at, updatedAt: note.updated_at } satisfies LocalNote));
   }
 
   resetDemo() {

@@ -1,0 +1,35 @@
+name: Push worker
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: push-worker
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    environment: Production
+    steps:
+      - name: Call the push worker
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          WORKER_URL: https://clubedojogo.prismasoft.net/api/push/worker
+        run: |
+          if [ -z "$CRON_SECRET" ]; then
+            echo "::warning::CRON_SECRET is not set in the Production environment; skipping."
+            exit 0
+          fi
+          status=$(curl --silent --show-error --max-time 320 \
+            --request POST \
+            --header "Authorization: Bearer $CRON_SECRET" \
+            --output /dev/null --write-out '%{http_code}' \
+            "$WORKER_URL")
+          echo "HTTP $status"
+          case "$status" in 2??) ;; *) exit 1 ;; esac

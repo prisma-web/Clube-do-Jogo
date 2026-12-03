@@ -1,7 +1,20 @@
 import type { DataSupabaseClient } from './supabase';
 import type { LocalNote } from '@clube-do-jogo/domain';
 import type { DataScope } from './client';
-import { DataError, withDataErrors } from './errors';
+import { CLUB_REQUIRED_MESSAGE } from './club-scope';
+import { DataError, SERVER_RULE_MESSAGES, withDataErrors } from './errors';
+
+export const NOTE_IMAGE_MAX_DATA_URL_LENGTH = 1_500_000;
+export const NOTE_IMAGE_TARGET_DATA_URL_LENGTH = 1_400_000;
+export const NOTE_IMAGE_QUOTA_BYTES = 50_000_000;
+export const NOTE_IMAGE_DATA_URL_PATTERN = /^data:image\/(png|jpeg|webp|gif);base64,/;
+
+export function noteImageRejection(dataUrl: string | undefined): 'note_image_invalid' | 'note_image_too_large' | null {
+  if (!dataUrl) return null;
+  if (!NOTE_IMAGE_DATA_URL_PATTERN.test(dataUrl)) return 'note_image_invalid';
+  if (dataUrl.length > NOTE_IMAGE_MAX_DATA_URL_LENGTH) return 'note_image_too_large';
+  return null;
+}
 
 export interface NotesQuery extends DataScope {
   gameId: string;
@@ -138,12 +151,13 @@ async function authenticatedClient(supabase: DataSupabaseClient, userId: string,
   return supabase;
 }
 
-async function readRemote(supabase: DataSupabaseClient, input: NotesQuery) {
+async function readRemote(supabase: DataSupabaseClient, clubId: string | null, input: NotesQuery) {
   const client = await authenticatedClient(supabase, input.userId, 'ler anotações');
   validateSnapshotMonth(input.snapshotMonth, 'ler anotações');
   if (input.snapshotMonth) {
+    if (!clubId) throw new DataError('ler anotações', CLUB_REQUIRED_MESSAGE);
     const { data, error } = await client.from('cycle_note_snapshots').select('*')
-      .eq('user_id', input.userId).eq('game_id', input.gameId).eq('cycle_month', input.snapshotMonth)
+      .eq('club_id', clubId).eq('user_id', input.userId).eq('game_id', input.gameId).eq('cycle_month', input.snapshotMonth)
       .order('created_at', { ascending: true });
     if (error) throw error;
     return (data || []).map(row => noteFromRow(row, input.userId, input.gameId, 'ler anotações')).filter((note): note is LocalNote => Boolean(note));
@@ -212,7 +226,7 @@ class DemoNotesStore {
   }
 }
 
-export function createNotesClient(options: { supabase?: DataSupabaseClient | null; demo?: boolean } = {}): NotesClient {
+export function createNotesClient(options: { supabase?: DataSupabaseClient | null; demo?: boolean; clubId?: string | null } = {}): NotesClient {
   const demo = options.demo === true;
   const demoStore = demo ? new DemoNotesStore() : null;
   const read = (input: NotesQuery) => {
@@ -220,12 +234,14 @@ export function createNotesClient(options: { supabase?: DataSupabaseClient | nul
     validateSnapshotMonth(input.snapshotMonth, 'ler anotações');
     if (demo) return Promise.resolve(demoStore!.read(input));
     if (!options.supabase) return Promise.reject(new DataError('ler anotações', 'Configure o Supabase para acessar suas anotações.'));
-    return withDataErrors('ler anotações', 'Não foi possível carregar suas anotações.', () => readRemote(options.supabase as DataSupabaseClient, input));
+    return withDataErrors('ler anotações', 'Não foi possível carregar suas anotações.', () => readRemote(options.supabase as DataSupabaseClient, options.clubId || null, input));
   };
   const create = async (input: NewNoteInput) => {
     validateScope({ ...input, gameId: input.note?.gameId || '' }, 'criar anotação');
     requireLive(input.historical, 'criar anotação');
     validateNote(input.note, input.userId, input.note?.gameId || '', 'criar anotação');
+    const imageRejection = noteImageRejection(input.note.imageDataUrl);
+    if (imageRejection) throw new DataError('criar anotação', SERVER_RULE_MESSAGES[imageRejection], undefined, imageRejection);
     if (demo) return demoStore!.create(input);
     if (!options.supabase) throw new DataError('criar anotação', 'Configure o Supabase para acessar suas anotações.');
     return withDataErrors('criar anotação', 'Não foi possível criar a anotação.', async () => {

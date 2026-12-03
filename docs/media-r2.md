@@ -1,0 +1,92 @@
+# Imagens no Cloudflare R2
+
+Decisão de 24/11/2026: todas as imagens públicas ficam num bucket S3-compatível, o Cloudflare R2 (saída
+gratuita). O banco guarda só URLs. Este documento descreve o código; os passos de conta e DNS estão em
+[r2-e-dominio.md](r2-e-dominio.md) e os de deploy em [deploy-runbook.md](deploy-runbook.md) (passo 4,
+subseção R2).
+
+## Configuração
+
+| Variável | Exemplo | Uso |
+|---|---|---|
+| `MEDIA_S3_ENDPOINT` | `https://<conta>.r2.cloudflarestorage.com` | API S3 (só servidor e scripts) |
+| `MEDIA_S3_REGION` | `auto` | `local` no Supabase local |
+| `MEDIA_S3_ACCESS_KEY_ID`, `MEDIA_S3_SECRET_ACCESS_KEY` | | chave com escopo só no bucket |
+| `MEDIA_PUBLIC_BUCKET` | `clubedojogo-public` | |
+| `MEDIA_PUBLIC_URL` | `https://clubedojogo-img.<domínio>` | origem pública; entra no CSP e em `images.remotePatterns` |
+| `CATALOG_MEDIA_PUBLIC_URL` | (vazia) | padrão `MEDIA_PUBLIC_URL/catalog` |
+
+Sem qualquer uma das cinco primeiras, o envio de arquivos fica desligado: avatares continuam como
+links e fotos de clube como data URL (o comportamento anterior, e o do `next dev` local). O build lê a
+configuração (`next.config.ts` define `NEXT_PUBLIC_MEDIA_UPLOADS`), então as variáveis precisam existir
+antes do build.
+
+## Chaves no bucket
+
+Todas por conteúdo (SHA-256 do arquivo gravado), nunca sobrescritas, com
+`Cache-Control: public, max-age=31536000, immutable`:
+
+| Chave | Quem grava |
+|---|---|
+| `catalog/covers/<sha256>.webp` | capas e capas de edição: `scripts/catalog-mvp/publish-media.mjs` |
+| `catalog/screenshots/<sha256>.webp` | galeria: o mesmo script |
+| `avatars/<id da conta>/<sha256>.<webp\|jpg\|png>` | `POST /api/media/avatar` e `scripts/media/migrate-avatars.mjs` |
+| `clubs/<id do clube>/<sha256>.<webp\|jpg\|png>` | `POST /api/clubs/<id>/picture` |
+
+Trocar uma imagem cria outra chave; a antiga fica no bucket (a limpeza é um próximo passo).
+
+## Código
+
+- `apps/web/src/lib/media-config.ts`: lê e valida as variáveis (http só em loopback), origem do catálogo
+  e origens para o CSP. Puro, usado pelo `next.config.ts`, pelo servidor e pelos scripts.
+- `apps/web/src/lib/media-s3.ts`: cliente S3 mínimo sobre `aws4fetch` (assinatura SigV4): `put`
+  (com `x-amz-content-sha256`, que o R2 confere), `head`, `delete` e `presign` (GET/PUT, até 7 dias).
+  URLs path-style, aceitas pelo R2 e pelo Supabase Storage.
+- `apps/web/src/lib/media-image.ts`: regras e verificação pelo conteúdo, não pelo `Content-Type`:
+  tipo pelos bytes iniciais (WebP, JPEG, PNG) e dimensões pelo cabeçalho, sem decodificar.
+  Avatar: até 512 px e 200 KB. Foto de clube: até 1280 px e 435 KB (as mesmas da data URL de antes).
+- `apps/web/src/lib/media.ts` (só servidor): `storePicture` verifica, faz `HEAD` e grava se faltar.
+- Rotas: `/api/media/avatar` (conta logada; devolve `{ url }`, que o editor salva em `avatar_url` como
+  um link digitado, então `avatar_crop` continua igual) e `/api/clubs/<id>/picture` (dono ou admin,
+  conferido antes de gravar; registra com `set_club_picture_url`). Usam o limite de requisições das
+  anotações. Sem o bucket, respondem 404.
+- `apps/web/src/lib/media-upload.ts` (navegador): comprime para WebP num canvas (o mesmo codificador
+  das imagens de anotação) até caber na regra e envia os bytes.
+- Banco: `20261130090000_club_picture_files.sql` (`club_pictures.image_url`). Avatares não precisaram
+  de migração.
+
+## Scripts
+
+- `npm run catalog:publish-media [-- --execute]`: publica a mídia do CGDB (`.local/catalog-mvp`).
+  Simulação por padrão; `--concurrency`, `--limit`, `--local`. Relata arquivos, bytes, já presentes e
+  enviados, e grava `.local/catalog-mvp/media-publish/manifest.json` (jogo → chaves), a tabela que a
+  release usa para reescrever as URLs `/api/local-catalog/...`.
+- `npm run media:migrate-avatars [-- --execute]`: copia avatares externos para o bucket e imprime os
+  `UPDATE`s protegidos pelo link antigo. Simulação por padrão. Passo do dia do deploy (runbook).
+
+## Testar localmente
+
+O Supabase local faz o papel do R2: o Storage tem endpoint S3 em `http://127.0.0.1:54381/storage/v1/s3`
+(chaves fixas do CLI, em `infra/media/local-storage.mjs`). O `infra/local-supabase/service.mjs` sobe o
+`storage-api` desde 24/11/2026; num stack iniciado antes disso, ele só aparece depois de reiniciar o
+Supabase local.
+
+- `npm run test:media-storage`: put, head, leitura pública, URLs assinadas e delete no Storage local.
+- `npm run test:avatar-migration`: a migração de avatares com links servidos por um servidor de teste.
+- `npm run catalog:publish-media -- --local --execute`: publica o catálogo local no bucket
+  `clubedojogo-public` do Storage local. Em 24/11/2026: 7.513 arquivos, 396,5 MB, 25 s; a segunda rodada
+  envia 0.
+- A prévia no celular (`docs/local-phone-preview.md`) liga o envio de fotos quando o Storage local está
+  rodando, com as imagens servidas pelo endereço do Supabase na tailnet.
+- Testes de unidade: `tests/api/media.test.ts` (configuração, leitura de tipo e tamanho, assinatura) e
+  `tests/sql/club-picture-files.test.ts`.
+
+O Storage local não confere `x-amz-content-sha256`; o R2 confere.
+
+## Fora do escopo por enquanto
+
+- Imagens da conversa do clube e das anotações: continuam como data URL no banco. O destino é um
+  bucket privado com URLs assinadas (`presign`).
+- Backup diário em bucket privado do R2.
+- Limpeza de avatares e fotos de clube substituídos.
+- O app nativo (Expo) ainda não envia fotos.

@@ -101,7 +101,7 @@ export function ProductUpdateSheet({ digest, visible, onClose, onFinish }: {
           />
           {finalStep ? (
             <Button
-              label={`Explorar a ${digest.id}`}
+              label="Começar"
               variant="primary"
               onPress={onFinish}
               style={styles.actionButton}
