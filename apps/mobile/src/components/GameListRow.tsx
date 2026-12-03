@@ -9,10 +9,12 @@ import { pressedStyle, radii, spacing, themedStyles, useThemeColors } from '@/th
 import type { GameItem, GameItemHandlers } from './GameCard';
 import { GameMeta } from './GameMeta';
 
-export const GameListRow = memo(function GameListRow({ game, status, rating, liked, rank, note, leading, meta, onPress, onMenu, accessibilityLabel }: Omit<GameItem, 'key'> & GameItemHandlers & {
+export const GameListRow = memo(function GameListRow({ game, status, rating, liked, rank, note, leading, meta, trailing, onPress, onMenu, accessibilityLabel, testID }: Omit<GameItem, 'key'> & GameItemHandlers & {
   leading?: ReactNode;
   meta?: ReactNode;
+  trailing?: ReactNode;
   accessibilityLabel?: string;
+  testID?: string;
 }) {
   const colors = useThemeColors();
   const styles = useStyles();
@@ -28,6 +30,7 @@ export const GameListRow = memo(function GameListRow({ game, status, rating, lik
         {meta ?? <GameMeta year={game.release_year} rating={rating} liked={liked} note={note} />}
       </View>
       {state ? <Ionicons name={state.icon} size={17} color={state.color} accessibilityLabel={state.label} /> : null}
+      {trailing}
     </>
   );
   return (
@@ -36,6 +39,7 @@ export const GameListRow = memo(function GameListRow({ game, status, rating, lik
         <Pressable
           onPress={() => onPress(game)}
           onLongPress={onMenu ? () => onMenu(game) : undefined}
+          testID={testID}
           accessibilityRole="button"
           accessibilityLabel={accessibilityLabel ?? [rank ? `${rank}º` : null, game.title, state?.label].filter(Boolean).join(', ')}
           style={pressedStyle(styles.details)}

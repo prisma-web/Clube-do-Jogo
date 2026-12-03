@@ -11,10 +11,10 @@ import {
 } from '@clube-do-jogo/domain';
 import { imageArrival } from '@/lib/image-arrival';
 import { gameCoverUrl } from '@/lib/media';
-import { Avatar } from '@/components/Avatar';
 import { CountColumns } from '@/components/CountColumns';
-import { pressedStyle, radii, spacing, themedStyles, typography } from '@/theme';
+import { pressedStyle, radii, spacing, themedStyles } from '@/theme';
 import { useProfileStats } from '@/state/diary-queries';
+import { ProfileIdentity } from './ProfileIdentity';
 import { VitrineBand, framingMap, useVitrineData, type VitrineGame } from './VitrineBand';
 
 const FAN_MAX = 5;
@@ -51,14 +51,7 @@ export function ProfileVitrine({ userId, name, bio, avatarUrl, avatarCrop, actio
           blank={settled}
         />
       </View>
-      <View style={styles.identity}>
-        <View style={styles.avatarRing}>
-          <Avatar uri={avatarUrl} crop={avatarCrop} name={name} size={84} />
-        </View>
-        <View style={styles.nameBlock}>
-          <Text style={styles.name} numberOfLines={2} accessibilityRole="header">{name || 'Membro'}</Text>
-        </View>
-      </View>
+      <ProfileIdentity name={name} avatarUrl={avatarUrl} avatarCrop={avatarCrop} />
       {actions ? <View style={styles.actions}>{actions}</View> : null}
       {bio ? <Text style={styles.bio}>{bio}</Text> : null}
       {stats.isLoading || numbers.length ? (
@@ -177,10 +170,6 @@ function FavoritesHand({ games }: { games: VitrineGame[] }) {
 
 const useStyles = themedStyles(colors => ({
   backdrop: { marginHorizontal: -spacing.lg, marginTop: -spacing.lg },
-  identity: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.md, marginTop: -44 },
-  avatarRing: { borderRadius: radii.full, borderWidth: 3, borderColor: colors.background },
-  nameBlock: { flex: 1, minWidth: 0, paddingBottom: 4 },
-  name: { ...typography.h2, fontSize: 24, color: colors.foreground },
   actions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
   bio: { fontSize: 14, lineHeight: 20, color: colors.zinc300, marginTop: spacing.md },
   numbers: { marginTop: spacing.lg },

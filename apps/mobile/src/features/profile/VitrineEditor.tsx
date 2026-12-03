@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react';
 import { ActivityIndicator, Modal, Pressable, Text, View, useWindowDimensions, type AccessibilityActionEvent } from 'react-native';
-import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Gesture, GestureDetector, GestureHandlerRootView, ScrollView } from 'react-native-gesture-handler';
@@ -25,12 +24,15 @@ import {
   type BackdropBand,
   type BackdropFraming,
 } from '@clube-do-jogo/domain';
+import { GameListRow } from '@/components/GameListRow';
 import { confirmDiscard } from '@/components/Sheet';
 import { ErrorState, LoadingState } from '@/components/StateViews';
 import { gameCoverUrl } from '@/lib/media';
 import { pressedStyle, radii, spacing, themedStyles, typography, useThemeColors } from '@/theme';
 import { useSaveProfileShowcase } from '@/state/diary-queries';
-import { ROW_HEIGHT, SortableGames, useGameRowStyles } from './SortableGames';
+import { useProfile } from '@/state/profile-queries';
+import { ProfileIdentity } from './ProfileIdentity';
+import { SortableGames, useGameRowStyles } from './SortableGames';
 import { useFreshRead } from './use-fresh-read';
 import { VitrineBand, framingMap, toneColor, useVitrineData, type LiveFraming, type VitrineGame } from './VitrineBand';
 import {
@@ -110,6 +112,7 @@ function EditorBody({ ref, userId, options, fixed, initialGames, initialFraming,
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const save = useSaveProfileShowcase();
+  const person = useProfile(userId).data?.profile;
   const [order, setOrder] = useState(() => initialGames.map(game => game.id));
   const [framing, setFraming] = useState(initialFraming);
   const [toneKey, setToneKey] = useState(initialTone);
@@ -308,6 +311,9 @@ function EditorBody({ ref, userId, options, fixed, initialGames, initialFraming,
           />
         </View>
       </GestureDetector>
+      <View style={styles.identity} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <ProfileIdentity name={person?.name} avatarUrl={person?.avatar_url} avatarCrop={person?.avatar_crop} />
+      </View>
       <Text style={styles.hint}>
         {chosen.length ? 'Arraste para enquadrar, pince para aproximar ou afastar, toque duas vezes para voltar ao automático.' : 'Escolha pelo menos um jogo para a capa.'}
       </Text>
@@ -344,21 +350,15 @@ function EditorBody({ ref, userId, options, fixed, initialGames, initialFraming,
         </View>
         {full && others.length ? <Text style={styles.muted}>A capa mostra até {FAVORITE_SLOTS} jogos. Tire um para adicionar outro.</Text> : null}
         {others.length ? (
-          <View style={rowStyles.card}>
-            {others.map((game, index) => (
-              <Pressable
+          <View>
+            {others.map(game => (
+              <GameListRow
                 key={game.id}
-                onPress={() => add(game.id)}
-                disabled={full}
-                accessibilityRole="button"
+                game={game}
+                onPress={full ? undefined : () => add(game.id)}
                 accessibilityLabel={`Adicionar ${game.title} à capa`}
-                accessibilityState={{ disabled: full }}
-                style={[styles.row, index > 0 && styles.separated, full && styles.rowDisabled]}
-              >
-                <Image source={{ uri: gameCoverUrl(game.image_url) }} style={rowStyles.cover} contentFit="cover" />
-                <Text style={rowStyles.rowTitle} numberOfLines={1}>{game.title}</Text>
-                <Ionicons name="add-circle-outline" size={22} color={full ? colors.zinc600 : colors.violet400} />
-              </Pressable>
+                trailing={<Ionicons name="add-circle-outline" size={24} color={full ? colors.zinc600 : colors.violet400} />}
+              />
             ))}
           </View>
         ) : byId.size ? null : (
@@ -489,6 +489,7 @@ const useStyles = themedStyles(colors => ({
   headerSave: { fontSize: 16, fontWeight: '700', color: colors.violet400 },
   headerSaveDisabled: { color: colors.zinc600 },
   error: { ...typography.small, color: colors.red300, paddingHorizontal: spacing.lg, paddingBottom: spacing.xs },
+  identity: { paddingHorizontal: spacing.lg },
   hint: { ...typography.small, color: colors.zinc500, textAlign: 'center', paddingHorizontal: spacing.lg, marginTop: spacing.xs },
   scroll: { flex: 1 },
   content: { paddingHorizontal: spacing.lg, paddingTop: spacing.md, gap: spacing.sm },
@@ -498,9 +499,6 @@ const useStyles = themedStyles(colors => ({
   muted: { fontSize: 13, color: colors.zinc500 },
   restore: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, minHeight: 44 },
   restoreLabel: { fontSize: 15, fontWeight: '600', color: colors.violet300 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: ROW_HEIGHT, paddingHorizontal: spacing.md },
-  rowDisabled: { opacity: 0.5 },
-  separated: { borderTopWidth: 1, borderTopColor: colors.hairline },
   swatches: { gap: spacing.xs, paddingVertical: spacing.xs },
   swatchTarget: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   swatch: { width: 32, height: 32, borderRadius: radii.full, alignItems: 'center', justifyContent: 'center' },

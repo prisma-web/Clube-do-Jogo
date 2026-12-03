@@ -10,7 +10,7 @@ import { radii, spacing, themedStyles, useNativeTheme, useThemeColors } from '@/
 import type { VitrineGame } from './VitrineBand';
 import { movePositions, orderFromPositions, reorderSlot } from './vitrine-geometry';
 
-export const ROW_HEIGHT = 60;
+const ROW_HEIGHT = 66;
 const GRIP_SLOP = 3;
 const SETTLE = { damping: 28, stiffness: 300, overshootClamping: true } as const;
 
@@ -46,7 +46,7 @@ export function SortableGames({ games, selectedId = null, dimmed, onReorder, ren
   }, [onDragging, onReorder]);
 
   return (
-    <View style={[styles.card, { height: games.length * ROW_HEIGHT }]}>
+    <View style={[styles.list, { height: games.length * ROW_HEIGHT }]}>
       {games.map((game, index) => (
         <SortableRow
           key={game.id}
@@ -156,9 +156,9 @@ function SortableRow({ game, index, count, selected, positions, animate, dragId,
 }
 
 export const useGameRowStyles = themedStyles(colors => ({
-  card: { borderRadius: radii.xl, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.surfaceSofter },
+  list: { marginHorizontal: -spacing.sm },
   rowTitle: { flex: 1, fontSize: 15, fontWeight: '600', color: colors.foreground },
-  cover: { width: 30, height: 40, borderRadius: 4, backgroundColor: colors.zinc900 },
+  cover: { width: 40, height: 54, borderRadius: radii.sm - 2, backgroundColor: colors.zinc900 },
   coverSelected: { borderWidth: 2, borderColor: colors.violet400 },
   sortRow: {
     position: 'absolute',
