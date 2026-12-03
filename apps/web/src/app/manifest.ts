@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "Clube do Jogo",
     short_name: "Clube do Jogo",
     description: "Vote, jogue e compartilhe cada mês com o Clube do Jogo.",
-    start_url: "/meus-jogos",
+    start_url: "/inicio",
     scope: "/",
     display: "standalone",
     orientation: "portrait-primary",

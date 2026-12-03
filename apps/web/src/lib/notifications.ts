@@ -58,5 +58,5 @@ export function groupByDay(notifications: readonly UserNotification[], now = new
 export function notificationHref(notification: UserNotification) {
   const href = notification.href;
   if (typeof href === "string" && href.startsWith("/") && !href.startsWith("//")) return href;
-  return notification.payload.club_slug ? `/c/${notification.payload.club_slug}` : "/atividade";
+  return notification.payload.club_slug ? `/c/${notification.payload.club_slug}` : "/inicio";
 }

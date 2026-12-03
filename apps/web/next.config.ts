@@ -42,6 +42,8 @@ const imageSources = [
     : ["https://i.pravatar.cc", "https://images.ctfassets.net"]),
 ].filter((source, index, all) => source && all.indexOf(source) === index);
 
+const sessionCookie = `sb-${new URL(authOrigin).hostname.split(".")[0]}-auth-token`;
+
 const contentSecurityPolicy = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""} https://challenges.cloudflare.com`,
@@ -78,6 +80,12 @@ const nextConfig: NextConfig = {
   async redirects() {
     const tabs = { ranking: "votacao", membros: "membros", estante: "estante", ciclos: "estante" };
     return [
+      ...[sessionCookie, `${sessionCookie}.0`].map((key) => ({
+        source: "/",
+        has: [{ type: "cookie" as const, key }],
+        destination: "/inicio",
+        permanent: false,
+      })),
       ...Object.entries(tabs).map(([route, tab]) => ({
         source: `/c/:slug/${route}`,
         destination: `/c/:slug?aba=${tab}`,

@@ -70,10 +70,9 @@
 }
 
 :root[data-theme='peaceful-island'] .theme-shell[data-section='clube'] { --section: #8ed6d3; --section-deep: #0f5e55; }
-:root[data-theme='peaceful-island'] .theme-shell[data-section='explorar'] { --section: #a9d97a; --section-deep: #2c5f1f; }
-:root[data-theme='peaceful-island'] .theme-shell[data-section='diario'] { --section: #f7b96a; --section-deep: #7a3d08; }
-:root[data-theme='peaceful-island'] .theme-shell[data-section='atividade'] { --section: #f7d154; --section-deep: #654703; }
-:root[data-theme='peaceful-island'] .theme-shell[data-section='perfil'] { --section: #f6b3c8; --section-deep: #84264c; }
+:root[data-theme='peaceful-island'] .theme-shell[data-section='buscar'] { --section: #a9d97a; --section-deep: #2c5f1f; }
+:root[data-theme='peaceful-island'] .theme-shell[data-section='biblioteca'] { --section: #f7b96a; --section-deep: #7a3d08; }
+:root[data-theme='peaceful-island'] .theme-shell[data-section='inicio'] { --section: #f7d154; --section-deep: #654703; }
 
 :root[data-theme='peaceful-island'] .theme-pattern {
   opacity: 1;

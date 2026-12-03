@@ -1,6 +1,6 @@
 import { CLUB_TABS, type ClubTab } from "@clube-do-jogo/domain";
 
-export type Section = "clube" | "explorar" | "diario" | "atividade" | "perfil";
+export type Section = "inicio" | "clube" | "buscar" | "biblioteca";
 
 export function clubHomeHref(slug: string) {
   return `/c/${slug}`;
@@ -18,18 +18,30 @@ export function isClubHome(pathname: string) {
   return /^\/c\/[^/]+\/?$/.test(pathname);
 }
 
+const MAIN_SCREENS = new Set(["/inicio", "/clubes", "/jogos", "/biblioteca"]);
+
+export function isMainScreen(pathname: string) {
+  return MAIN_SCREENS.has(pathname) || isClubHome(pathname);
+}
+
+export function showsPhoneTabBar(pathname: string) {
+  return isMainScreen(pathname) || /^\/(jogos|listas|perfil)\/[^/]+$/.test(pathname);
+}
+
 export function sectionOf(pathname: string): Section | null {
-  if (/^\/c\/[^/]+\/jogos(\/|$)/.test(pathname) || /^\/jogos(\/|$)/.test(pathname)) return "explorar";
-  if (pathname.startsWith("/c/") || pathname === "/clubes" || pathname === "/jogo-do-mes" || pathname === "/ranking" || pathname === "/goty-2026")
-    return "clube";
-  if (
-    pathname === "/diario" ||
-    pathname === "/seus-jogos" ||
-    pathname === "/meus-jogos" ||
-    /^\/listas(\/|$)/.test(pathname)
-  )
-    return "diario";
-  if (pathname === "/atividade") return "atividade";
-  if (pathname.startsWith("/perfil") || pathname === "/conta" || pathname.startsWith("/conta/") || pathname === "/configuracoes") return "perfil";
+  if (/^\/c\/[^/]+\/jogos(\/|$)/.test(pathname) || /^\/jogos(\/|$)/.test(pathname)) return "buscar";
+  if (pathname.startsWith("/c/") || pathname === "/clubes" || pathname === "/jogo-do-mes" || pathname === "/ranking") return "clube";
+  if (/^\/(biblioteca|listas)(\/|$)/.test(pathname)) return "biblioteca";
+  if (/^\/(inicio|novidades|goty-2026)(\/|$)/.test(pathname)) return "inicio";
   return null;
+}
+
+const DIARY_TAB_PAGES: Record<string, string> = {
+  jogos: "/biblioteca/jogos",
+  favoritos: "/biblioteca/jogos",
+  listas: "/biblioteca/listas",
+};
+
+export function libraryHrefForDiaryTab(tab: string | null | undefined) {
+  return DIARY_TAB_PAGES[tab ?? ""] ?? "/biblioteca/diario";
 }

@@ -4,32 +4,25 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   Bell,
   BookOpen,
-  CalendarClock,
   CalendarDays,
-  Heart,
+  House,
   LibraryBig,
   ListOrdered,
   MessageCircle,
   NotebookPen,
-  Pencil,
   Search,
-  Settings,
   Shapes,
   SlidersHorizontal,
-  Disc3,
-  Star,
+  StickyNote,
   Trophy,
-  UserRound,
   UsersRound,
 } from "lucide-react";
-import { discoverSourceLabels, exploreSource } from "@clube-do-jogo/domain";
 import { ClubMark } from "./club/club-mark";
 import { clubHref } from "./club-switcher";
 import type { Club } from "./club-provider";
 import { openGameSheet } from "./game/game-wheel";
 import type { QuickItem, QuickMenu } from "./ui/hold-press";
 import { useQuickMenu } from "./ui/quick-menu";
-import { useHasRatedGames } from "@/hooks/use-has-rated-games";
 import { clubHomeHref, clubTabHref, type Section } from "@/lib/sections";
 import { prefersReducedMotion } from "@/lib/motion";
 import { returnToPage, scrollToPageTop } from "@/lib/scroll-restoration";
@@ -43,23 +36,34 @@ type MenuSpecs = Record<Section, () => QuickMenu | null>;
 export function useTabMenuSpecs({
   clubs,
   current,
-  userId,
   unread,
 }: {
   clubs: Club[];
   current: Club | null;
-  userId: string | null;
   unread: number;
 }): MenuSpecs {
   const router = useRouter();
   const pathname = usePathname();
-  const hasRatedGames = useHasRatedGames(pathname === "/jogos");
   const go = (to: string) => {
     if (to.split("?")[0] === window.location.pathname && !to.includes("modal=")) scrollToPageTop();
     if (`${window.location.pathname}${window.location.search}` !== to) router.push(to, { scroll: false });
   };
 
   return {
+    inicio: () => ({
+      title: "Início",
+      items: [
+        { key: "/inicio", label: "Todos", icon: icon(House) },
+        { key: "/inicio?ver=amigos", label: "Amigos", icon: icon(UsersRound) },
+        {
+          key: "/atividade",
+          label: "Notificações",
+          hint: unread ? `${unread > 99 ? "99+" : unread} ${unread === 1 ? "nova" : "novas"}` : undefined,
+          icon: icon(Bell),
+        },
+      ],
+      onPick: go,
+    }),
     clube: () => {
       if (!clubs.length) return null;
       if (clubs.length === 1) {
@@ -86,64 +90,34 @@ export function useTabMenuSpecs({
         onPick: (slug) => go(clubHref(slug, pathname)),
       };
     },
-    explorar: () => ({
-      title: "Explorar",
+    buscar: () => ({
+      title: "Buscar",
       items: [
-        { key: "recent", label: discoverSourceLabels.recent, icon: icon(Disc3) },
-        ...(hasRatedGames ? [{ key: "rated", label: discoverSourceLabels.rated, icon: icon(Star) }] : []),
-        { key: "anticipated", label: discoverSourceLabels.anticipated, icon: icon(CalendarClock) },
         { key: "buscar", label: "Buscar", icon: icon(Search) },
         { key: "filtros", label: "Filtros", icon: icon(SlidersHorizontal) },
-      ].map((item) => ({ ...item, active: pathname === "/jogos" && item.key === exploreSource(new URLSearchParams(window.location.search).get("ordem") ?? "") })),
-      onPick: (key) => go(key === "buscar" || key === "filtros" ? `/jogos?${key}=1` : `/jogos?ordem=${key}`),
+      ],
+      onPick: (key) => go(`/jogos?${key}=1`),
     }),
-    diario: () => ({
-      title: "Diário",
+    biblioteca: () => ({
+      title: "Biblioteca",
       items: [
         { key: "log", label: "Registrar um jogo", short: "Registrar", icon: icon(NotebookPen) },
-        { key: "/diario?aba=diario", label: "Diário", icon: icon(BookOpen) },
-        { key: "/diario?aba=jogos", label: "Jogos", icon: icon(Shapes) },
-        { key: "/diario?aba=listas", label: "Listas", icon: icon(ListOrdered) },
-        { key: "/diario?aba=favoritos", label: "Favoritos", icon: icon(Heart) },
+        { key: "/biblioteca/jogos", label: "Jogos", icon: icon(Shapes) },
+        { key: "/biblioteca/diario", label: "Diário", icon: icon(BookOpen) },
+        { key: "/biblioteca/listas", label: "Listas", icon: icon(ListOrdered) },
+        { key: "/biblioteca/anotacoes", label: "Anotações", icon: icon(StickyNote) },
       ],
       onPick: (key) => (key === "log" ? openGameSheet("log", null) : go(key)),
-    }),
-    atividade: () => ({
-      title: "Atividade",
-      items: [
-        {
-          key: "/atividade?aba=notificacoes",
-          label: "Notificações",
-          hint: unread ? `${unread > 99 ? "99+" : unread} ${unread === 1 ? "nova" : "novas"}` : undefined,
-          icon: icon(Bell),
-        },
-        { key: "/atividade?aba=amigos", label: "Amigos", icon: icon(UsersRound) },
-      ],
-      onPick: go,
-    }),
-    perfil: () => ({
-      title: "Perfil",
-      items: [
-        { key: "/perfil", label: "Seu perfil", icon: icon(UserRound) },
-        ...(userId
-          ? [{ key: `/perfil?modal=edit-profile&item=${encodeURIComponent(userId)}`, label: "Editar perfil", icon: icon(Pencil) }]
-          : []),
-        { key: "/diario?aba=listas", label: "Suas listas", icon: icon(ListOrdered) },
-        { key: "/diario?aba=favoritos", label: "Seus favoritos", icon: icon(Heart) },
-        { key: "/conta", label: "Ajustes", icon: icon(Settings) },
-      ],
-      onPick: go,
     }),
   };
 }
 
 export function useTabMenus(specs: MenuSpecs, key: "ArrowUp" | "menu") {
+  const inicio = useQuickMenu(specs.inicio, { key });
   const clube = useQuickMenu(specs.clube, { key });
-  const explorar = useQuickMenu(specs.explorar, { key });
-  const diario = useQuickMenu(specs.diario, { key });
-  const atividade = useQuickMenu(specs.atividade, { key });
-  const perfil = useQuickMenu(specs.perfil, { key });
-  return { clube, explorar, diario, atividade, perfil } satisfies Record<Section, unknown>;
+  const buscar = useQuickMenu(specs.buscar, { key });
+  const biblioteca = useQuickMenu(specs.biblioteca, { key });
+  return { inicio, clube, buscar, biblioteca } satisfies Record<Section, unknown>;
 }
 
 export function useTabRetap() {

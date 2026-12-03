@@ -55,5 +55,5 @@ test("login return URLs retain invitation while rejecting open redirects", () =>
     "javascript:alert(1)",
     "/\nheader",
   ])
-    assert.equal(safeNext(path), "/clubes");
+    assert.equal(safeNext(path), "/inicio");
 });
