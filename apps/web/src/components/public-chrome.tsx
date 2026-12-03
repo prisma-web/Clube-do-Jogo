@@ -10,8 +10,7 @@ export function isPublicBrowsePath(pathname: string) {
     /^\/perfil\/[^/]+(?:\/(?:seguidores|seguindo|diario|listas))?$/.test(pathname) ||
     /^\/listas\/[^/]+$/.test(pathname) ||
     pathname === "/jogos" ||
-    /^\/jogos\/[^/]+$/.test(pathname) ||
-    /^\/retrospectiva(?:\/\d{4})?$/.test(pathname)
+    /^\/jogos\/[^/]+$/.test(pathname)
   );
 }
 

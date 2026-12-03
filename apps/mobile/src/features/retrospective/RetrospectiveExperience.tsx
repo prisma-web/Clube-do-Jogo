@@ -324,7 +324,7 @@ function JourneyHeader({ data, onStart, onHelp, onShare }: {
             <Ionicons name="help-circle-outline" size={20} color={colors.zinc300} />
           </Pressable>
           {onShare ? (
-            <Pressable onPress={onShare} accessibilityRole="button" accessibilityLabel="Compartilhar o link público da retrospectiva" hitSlop={6} style={styles.iconButton}>
+            <Pressable onPress={onShare} accessibilityRole="button" accessibilityLabel="Compartilhar o link da retrospectiva" hitSlop={6} style={styles.iconButton}>
               <Ionicons name="share-outline" size={19} color={colors.zinc300} />
             </Pressable>
           ) : null}

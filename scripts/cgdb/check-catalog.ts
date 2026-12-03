@@ -10,7 +10,7 @@ const { values: args } = parseArgs({
 if (!process.env.CATALOG_DATABASE_URL) throw new Error("Defina CATALOG_DATABASE_URL (a mesma conexão da Vercel).");
 if (process.env.CATALOG_SOURCE) throw new Error("Remova CATALOG_SOURCE: a conferência usa o catálogo do banco, como em produção.");
 
-const db = catalogDatabase();
+const db = await catalogDatabase();
 const failures: string[] = [];
 const expect = (ok: unknown, message: string) => {
   if (!ok) failures.push(message);

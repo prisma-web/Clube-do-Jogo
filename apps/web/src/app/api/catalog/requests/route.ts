@@ -33,7 +33,7 @@ export async function GET(request: Request) {
     if (!uuidPattern.test(id))
       return Response.json({ error: "Jogo inválido." }, { status: 400 });
     try {
-      const { rows } = await catalogDatabase().query(
+      const { rows } = await (await catalogDatabase()).query(
         "SELECT i.id,i.title,CASE WHEN p.id IS NOT NULL THEN 'published' ELSE coalesce(j.state,'queued') END AS state FROM catalog_index i LEFT JOIN catalog_jobs j ON j.game_id=i.id LEFT JOIN published_games p ON p.id=i.id WHERE i.id=$1",
         [id],
       );
@@ -51,7 +51,7 @@ export async function GET(request: Request) {
   const q = new URL(request.url).searchParams.get("q")?.trim() || "";
   if (q.length < 2 || q.length > 120) return Response.json([]);
   try {
-    const { rows } = await catalogDatabase().query(
+    const { rows } = await (await catalogDatabase()).query(
       `SELECT i.id,i.title,coalesce(j.state,'queued') state FROM catalog_index i LEFT JOIN catalog_jobs j ON j.game_id=i.id LEFT JOIN published_games p ON p.id=i.id WHERE p.id IS NULL AND (i.title ILIKE $1 OR EXISTS(SELECT 1 FROM unnest(i.aliases) a WHERE a ILIKE $1)) ORDER BY i.priority DESC LIMIT 10`,
       [`%${q.replace(/[\\%_]/g, "\\$&")}%`],
     );

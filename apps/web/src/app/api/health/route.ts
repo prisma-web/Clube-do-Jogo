@@ -1,4 +1,4 @@
-import { catalogDatabase, catalog } from "@/lib/catalog";
+import { catalogDatabase, catalogDatabaseUrl, catalog } from "@/lib/catalog";
 import { localDevelopment, localPreviewBuild } from "@/lib/local-preview";
 export async function GET(request: Request) {
   const local = localDevelopment() && process.env.CATALOG_SOURCE === "local-file";
@@ -13,7 +13,7 @@ export async function GET(request: Request) {
           signal: AbortSignal.timeout(3000),
         });
         if (!auth.ok) throw new Error("Auth unavailable");
-      } else await catalogDatabase().query("SELECT 1");
+      } else await (await catalogDatabase()).query("SELECT 1");
       return Response.json(
         { status: "ready" },
         { headers: { "Cache-Control": "no-store" } },
@@ -28,7 +28,7 @@ export async function GET(request: Request) {
   return Response.json(
     {
       status: "ok",
-      catalogConfigured: local || Boolean(process.env.CATALOG_DATABASE_URL),
+      catalogConfigured: local || Boolean(await catalogDatabaseUrl()),
       billingEnabled: process.env.BILLING_ENABLED === "true",
     },
     { headers: { "Cache-Control": "no-store" } },

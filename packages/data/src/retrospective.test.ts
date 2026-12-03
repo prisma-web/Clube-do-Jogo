@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { apiRoutes, DataError, createDataClient, RetrospectiveDataClient } from './index';
+import { DataError, createDataClient, RetrospectiveDataClient } from './index';
 
 type Step = [string, ...unknown[]];
 type Call = { table: string; chain: Step[] };
@@ -286,9 +286,4 @@ test('a public demo read has no viewer and no private fields', async () => {
   for (const summary of Object.values(year.personalByUserId)) {
     assert.deepEqual([summary.isSelf, summary.privateNotesCount, summary.privateRewardsUnlocked], [false, null, null]);
   }
-});
-
-test('the public retrospective route is addressed by year', () => {
-  assert.equal(apiRoutes.retrospectivePublic.method, 'GET');
-  assert.equal(apiRoutes.retrospectivePublic.path(2026), '/api/retrospective/2026');
 });

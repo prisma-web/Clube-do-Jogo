@@ -6,7 +6,6 @@ import type {
   GotySearchGameResult,
   ProductUpdate,
   ProductUpdateHistory,
-  RetrospectiveYearData,
 } from '@clube-do-jogo/domain';
 
 export type ApiMethod = 'GET' | 'POST' | 'DELETE';
@@ -201,7 +200,6 @@ export interface ApiContracts {
   pushNativeRegister: RouteTypes<never, NativePushRegisterRequest, NativePushRegisterResponse, 400 | 401 | 403 | 500 | 503>;
   pushNativeUnlink: RouteTypes<never, NativePushUnlinkRequest, NativePushUnlinkResponse, 400 | 401 | 403 | 500>;
   productUpdate: RouteTypes<never, never, ProductUpdateResponse, never>;
-  retrospectivePublic: RouteTypes<never, never, RetrospectiveYearData, 400 | 410 | 500 | 503>;
 }
 
 export type ApiRouteKey = keyof ApiContracts;
@@ -259,5 +257,4 @@ export const apiRoutes = {
   pushNativeRegister: { method: 'POST', path: '/api/push/native-installations' },
   pushNativeUnlink: { method: 'DELETE', path: '/api/push/native-installations' },
   productUpdate: { method: 'GET', path: '/api/product-update' },
-  retrospectivePublic: { method: 'GET', path: (year: number) => `/api/retrospective/${encodeURIComponent(String(year))}` },
 } as const satisfies { [K in ApiRouteKey]: { method: ApiMethod; path: string | ((...args: never[]) => string) } };

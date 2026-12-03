@@ -21,23 +21,16 @@ import {
   X,
 } from 'lucide-react';
 import {
-  apiRoutes,
-  type ApiResult,
-} from '@clube-do-jogo/data';
-import {
   getRetrospectiveAvailability,
   retrospectiveScopeLabels,
   type RetrospectiveYearData,
 } from '@clube-do-jogo/domain';
-import { LEGACY_CLUB_ID } from '@clube-do-jogo/data';
 import { useApp } from '@/components/app-provider';
-import { useClub } from '@/components/club-provider';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useRatingScale } from '@/hooks/use-rating-scale';
 import { useStaleQuery } from '@/hooks/use-stale-query';
 import { useStoredFlag } from '@/hooks/use-stored-flag';
 import { useUrlQuery } from '@/hooks/use-url-state';
-import { apiFetch } from '@/lib/api-client';
 import { cn } from '@/lib/utils';
 import { RetrospectiveDetailPanel } from './retrospective-detail-panel';
 import { KpiStrip } from './retrospective-kpis';
@@ -49,16 +42,6 @@ import { memberName, resolveComparison, type RetrospectiveView } from './retrosp
 
 const JOURNEY_STEP_MS = 4_500;
 const ONBOARDING_SEEN_KEY = 'clube-do-jogo:retrospective-onboarding-seen:2026';
-const LOAD_ERROR = 'Não foi possível carregar a retrospectiva.';
-
-async function readPublicYear(year: number): Promise<RetrospectiveYearData> {
-  const response = await apiFetch(apiRoutes.retrospectivePublic.path(year));
-  const body = await response.json().catch(() => null) as ApiResult<'retrospectivePublic'> | null;
-  if (!body) throw new Error(LOAD_ERROR);
-  if ('error' in body) throw new Error(body.error || LOAD_ERROR);
-  if (!response.ok) throw new Error(LOAD_ERROR);
-  return body;
-}
 
 const viewParams: Record<RetrospectiveView, string> = {
   club: 'clube',
@@ -148,8 +131,6 @@ function HeaderAction({ icon: Icon, label, onClick }: { icon: React.ComponentTyp
 
 export function RetrospectiveExperience({ initialYear }: { initialYear: number }) {
   const { user, authLoading, isDemo, dataClient, notify } = useApp();
-  const { clubId } = useClub();
-  const publicLink = !user || clubId === LEGACY_CLUB_ID;
   const [scale] = useRatingScale();
   const router = useRouter();
   const [params, setParams] = useUrlQuery();
@@ -158,9 +139,9 @@ export function RetrospectiveExperience({ initialYear }: { initialYear: number }
   const availability = getRetrospectiveAvailability();
   const userId = user?.id ?? null;
   const query = useStaleQuery<RetrospectiveYearData>(
-    `retrospective:${year}:${userId ?? 'public'}:${isDemo}`,
-    () => userId ? dataClient.retrospective.readYear({ userId, year, isDemo }) : readPublicYear(year),
-    availability.active && !authLoading,
+    `retrospective:${year}:${userId}:${isDemo}`,
+    () => dataClient.retrospective.readYear({ userId, year, isDemo }),
+    availability.active && !authLoading && userId !== null,
     { staleTime: 120_000 },
   );
   const [onboardingSeen, markOnboardingSeen] = useStoredFlag(ONBOARDING_SEEN_KEY, true);
@@ -257,10 +238,10 @@ export function RetrospectiveExperience({ initialYear }: { initialYear: number }
     markOnboardingSeen();
   }
 
-  async function copyPublicLink() {
+  async function copyLink() {
     try {
-      await navigator.clipboard.writeText(`${window.location.origin}/retrospectiva/${year}${window.location.search}`);
-      notify('Link público copiado. Qualquer pessoa com o link pode ver a retrospectiva.');
+      await navigator.clipboard.writeText(window.location.href);
+      notify('Link copiado. Só quem participa do clube consegue abrir.');
     } catch {
       notify('Não foi possível copiar o link. Copie o endereço da barra do navegador.');
     }
@@ -300,7 +281,7 @@ export function RetrospectiveExperience({ initialYear }: { initialYear: number }
             <p className="mt-1 text-sm text-zinc-400">{subtitle}</p>
             <div className="mt-3 flex flex-wrap gap-2">
               <HeaderAction icon={HelpCircle} label="Como funciona" onClick={() => setHelpOpen(true)} />
-              {publicLink && <HeaderAction icon={Link2} label="Copiar link público" onClick={() => void copyPublicLink()} />}
+              <HeaderAction icon={Link2} label="Copiar link" onClick={() => void copyLink()} />
             </div>
           </div>
           {data.availableYears.length > 1 && (
@@ -335,7 +316,7 @@ export function RetrospectiveExperience({ initialYear }: { initialYear: number }
                 <RetrospectiveMap stages={stages} scope={scope} personal={personal} comparison={comparison} selectedMonth={selectedStage?.month ?? null} scale={scale} onSelect={pickFromMap} />
               </section>
               <div ref={panelRef} className="min-w-0 scroll-mt-4 xl:sticky xl:top-6 xl:max-h-[calc(100dvh-3rem)] xl:overflow-y-auto xl:pr-1">
-                <RetrospectiveDetailPanel data={data} stage={selectedStage} scope={scope} personal={personal} comparison={comparison} scale={scale} signedIn={Boolean(user)} onSelectStage={selectFromPanel} onSelectMember={selectMember} onOpenMember={openMember} onSelectCompare={selectCompare} />
+                <RetrospectiveDetailPanel data={data} stage={selectedStage} scope={scope} personal={personal} comparison={comparison} scale={scale} onSelectStage={selectFromPanel} onSelectMember={selectMember} onOpenMember={openMember} onSelectCompare={selectCompare} />
               </div>
             </motion.div>
           )}

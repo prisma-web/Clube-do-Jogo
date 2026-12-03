@@ -12,26 +12,34 @@ import {
   enqueueNativePushNotification,
   runNativePushWorker,
 } from "@/lib/push-native";
+import { serverSecret } from "@/lib/server-secret";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { runClubNotificationWorker } from "./club-notifications";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
 
-function authorized(request: Request) {
-  const secret = process.env.CRON_SECRET;
-  const authorization = request.headers.get("authorization");
-  if (!secret || !authorization?.startsWith("Bearer ")) return false;
-  const provided = Buffer.from(authorization.slice(7));
+function matches(provided: string, secret: string | null | undefined) {
+  if (!secret) return false;
+  const given = Buffer.from(provided);
   const expected = Buffer.from(secret);
   return (
-    provided.length === expected.length &&
-    timingSafeEqual(Uint8Array.from(provided), Uint8Array.from(expected))
+    given.length === expected.length &&
+    timingSafeEqual(Uint8Array.from(given), Uint8Array.from(expected))
+  );
+}
+
+async function authorized(request: Request) {
+  const provided = /^Bearer (.+)$/.exec(request.headers.get("authorization") || "")?.[1];
+  if (!provided) return false;
+  return (
+    matches(provided, process.env.CRON_SECRET) ||
+    matches(provided, await serverSecret("cron_secret"))
   );
 }
 
 async function work(request: Request) {
-  if (!authorized(request))
+  if (!(await authorized(request)))
     return NextResponse.json({ error: "Nao autorizado." }, { status: 401 });
   const admin = createAdminClient();
   if (!admin)
