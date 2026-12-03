@@ -6,7 +6,6 @@ const MAX_ENTRIES = 150;
 const GIVE_UP_MS = 3_000;
 const SECTION_GIVE_UP_MS = 8_000;
 const SETTLE_MS = 600;
-const VIEW_PARAMS = ["aba", "list", "q"];
 
 type Goal = { y: number; keepRoom: boolean } | { section: string };
 type Pending = { goal: Goal; path: string; until: number; reachedAt: number | null; frame: number };
@@ -255,14 +254,7 @@ export function startPage(path: string) {
 
 export function returnToPage(path: string) {
   const visit = visits.get(path);
-  arrival = { path, y: visit?.y ?? 0 };
-  const current = new URLSearchParams(visit?.search);
-  const search = new URLSearchParams();
-  for (const name of VIEW_PARAMS) {
-    const value = current.get(name);
-    if (value) search.set(name, value);
-  }
-  return search.size ? `${path}?${search}` : path;
+  arrival = { path, y: visit && !visit.search ? visit.y : 0 };
 }
 
 export function scrollToPageTop(behavior: ScrollBehavior = "instant") {

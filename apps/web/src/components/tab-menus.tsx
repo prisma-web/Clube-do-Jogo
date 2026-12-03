@@ -23,8 +23,6 @@ import {
   UsersRound,
 } from "lucide-react";
 import { discoverSourceLabels, exploreSource } from "@clube-do-jogo/domain";
-import type { DiscoverSource } from "@/lib/types";
-import { usePersistentState } from "@/hooks/use-persistent-state";
 import { ClubMark } from "./club/club-mark";
 import { clubHref } from "./club-switcher";
 import type { Club } from "./club-provider";
@@ -58,8 +56,6 @@ export function useTabMenuSpecs({
 }): MenuSpecs {
   const router = useRouter();
   const pathname = usePathname();
-  const [savedOrder] = usePersistentState<DiscoverSource>("discover:source:v2", "recent");
-  const order = exploreSource(savedOrder);
   const go = (to: string) => {
     if (to.split("?")[0] === window.location.pathname && !to.includes("modal=")) scrollToPageTop();
     if (`${window.location.pathname}${window.location.search}` !== to) router.push(to, { scroll: false });
@@ -100,7 +96,7 @@ export function useTabMenuSpecs({
         { key: "anticipated", label: discoverSourceLabels.anticipated, icon: icon(CalendarClock) },
         { key: "buscar", label: "Buscar", icon: icon(Search) },
         { key: "filtros", label: "Filtros", icon: icon(SlidersHorizontal) },
-      ].map((item) => ({ ...item, active: item.key === order })),
+      ].map((item) => ({ ...item, active: pathname === "/jogos" && item.key === exploreSource(new URLSearchParams(window.location.search).get("ordem") ?? "") })),
       onPick: (key) => go(key === "buscar" || key === "filtros" ? `/jogos?${key}=1` : `/jogos?ordem=${key}`),
     }),
     diario: () => ({
@@ -165,6 +161,7 @@ export function useTabRetap() {
       return;
     }
     event.preventDefault();
-    router.push(returnToPage(root), { scroll: false });
+    returnToPage(root);
+    router.push(root, { scroll: false });
   };
 }

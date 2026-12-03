@@ -70,7 +70,7 @@ export function formatEventDate(value: string | Date, now = new Date()) {
 
 export function formatWeekdayTime(value: string | Date) {
   const date = new Date(value);
-  return `${clean(weekdayFormat.format(date))} · ${formatClock(date)}`;
+  return `${clean(weekdayFormat.format(date))}, ${formatClock(date)}`;
 }
 
 export function formatEventDateLong(value: string | Date, now = new Date()) {

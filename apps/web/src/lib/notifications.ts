@@ -1,17 +1,21 @@
 import type { DataSupabaseClient } from "@clube-do-jogo/data";
 import {
-  isNotificationKind,
-  notificationText,
   type NotificationKind,
   type UserNotification,
 } from "@clube-do-jogo/domain/notifications";
+import type { AvatarCrop } from "./types";
 import { callRpc } from "./club-rpc";
-import { dayKey, formatDayHeading, formatEventDate } from "./when";
+import { dayKey, formatDayHeading } from "./when";
 
 export type { NotificationKind, UserNotification };
 
 export const NOTIFICATIONS_KEY = "notifications";
 export const NOTIFICATIONS_PAGE = 60;
+
+export interface NotificationEntry extends UserNotification {
+  actor?: { avatar_url: string | null; avatar_crop: AvatarCrop | null };
+  cover?: string | null;
+}
 
 export interface UnreadSummary {
   total: number;
@@ -25,7 +29,24 @@ export async function fetchNotifications(supabase: DataSupabaseClient, limit = N
     .order("created_at", { ascending: false })
     .limit(limit);
   if (error) throw error;
-  return (data || []) as UserNotification[];
+  return withImages(supabase, (data || []) as UserNotification[]);
+}
+
+async function withImages(supabase: DataSupabaseClient, notifications: UserNotification[]): Promise<NotificationEntry[]> {
+  const ids = (values: Array<string | null | undefined>) => [...new Set(values.filter((id): id is string => Boolean(id)))];
+  const people = ids(notifications.map((item) => item.actor_id));
+  const games = ids(notifications.map((item) => item.payload.game_id));
+  const [actors, covers] = await Promise.all([
+    people.length ? supabase.from("profiles").select("id,avatar_url,avatar_crop").in("id", people) : null,
+    games.length ? supabase.from("games").select("id,image_url").in("id", games) : null,
+  ]);
+  const actorOf = new Map(actors?.data?.map((person) => [person.id, person as typeof person & { avatar_crop: AvatarCrop | null }]));
+  const coverOf = new Map(covers?.data?.map((game) => [game.id, game.image_url]));
+  return notifications.map((item) => ({
+    ...item,
+    actor: actorOf.get(item.actor_id ?? ""),
+    cover: coverOf.get(item.payload.game_id ?? ""),
+  }));
 }
 
 export function fetchUnreadSummary(supabase: DataSupabaseClient) {
@@ -55,29 +76,6 @@ export function groupByDay(notifications: readonly UserNotification[], now = new
     else groups.push({ key, heading: formatDayHeading(notification.created_at, now), items: [notification] });
   }
   return groups;
-}
-
-export function notificationTitle(notification: UserNotification) {
-  return isNotificationKind(notification.kind) ? notificationText(notification) : "Novidade no clube";
-}
-
-export function notificationMessage({ payload, kind }: UserNotification) {
-  if (kind.startsWith("message_") && payload.preview) return String(payload.preview);
-  if (kind === "meeting_cancelled" && payload.reason) return String(payload.reason);
-  return null;
-}
-
-export function notificationDetail(notification: UserNotification) {
-  const { payload, kind } = notification;
-  const parts: string[] = [];
-  if (kind.startsWith("message_")) {
-    if (!payload.preview && payload.title) parts.push(String(payload.title));
-  } else if (kind.startsWith("meeting_") && kind !== "meeting_cancelled") {
-    if (payload.starts_at) parts.push(formatEventDate(payload.starts_at));
-    if (payload.location_name) parts.push(String(payload.location_name));
-  }
-  if (payload.club_name) parts.push(String(payload.club_name));
-  return parts.join(" · ");
 }
 
 export function notificationHref(notification: UserNotification) {

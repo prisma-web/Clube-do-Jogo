@@ -48,7 +48,7 @@ import { TabBar } from "@/components/ui/segmented";
 import { TabPanel } from "@/components/ui/tab-swipe";
 import { DelayedSkeleton, Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
-import { useUrlTab } from "@/hooks/use-url-state";
+import { useTabParam } from "@/components/ui/use-tab-param";
 import {
   MEETING_MODE_LABELS,
   approveMeeting,
@@ -135,7 +135,7 @@ function MeetingContent({ detail, query }: { detail: ClubMeetingDetail; query: R
   const { meeting } = detail;
   const { supabase, myId, edit, refresh, fail } = query;
   const toast = useToast();
-  const [tab, setTab] = useUrlTab("aba", TAB_VALUES, "detalhes");
+  const [tab, setTab] = useTabParam("aba", TAB_VALUES, "detalhes");
   const [editOpen, setEditOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [decideOpen, setDecideOpen] = useState(false);

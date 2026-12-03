@@ -1,23 +1,8 @@
 "use client";
 
 import { useEffect, useMemo } from "react";
-import {
-  AtSign,
-  Bell,
-  BellRing,
-  CalendarCheck2,
-  CalendarClock,
-  CalendarDays,
-  CalendarX2,
-  CornerUpLeft,
-  Gamepad2,
-  MessageCircle,
-  Trophy,
-  UserPlus,
-} from "lucide-react";
-import Link from "@/components/app-link";
+import { Bell } from "lucide-react";
 import { useClub } from "@/components/club-provider";
-import { Bubble } from "@/components/ui/bubble";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { QueryState } from "@/components/ui/query-state";
@@ -36,32 +21,12 @@ import {
   fetchNotifications,
   groupByDay,
   markNotificationsRead,
-  notificationDetail,
-  notificationMessage,
   notificationHref,
-  notificationTitle,
-  type UserNotification,
+  type NotificationEntry,
 } from "@/lib/notifications";
 import { createClient } from "@/lib/supabase/client";
-import { formatClock, formatRelative } from "@/lib/when";
 import { cn } from "@/lib/utils";
-
-const ICONS: Record<string, typeof Bell> = {
-  meeting_proposed: CalendarDays,
-  meeting_created: CalendarDays,
-  meeting_scheduled: CalendarCheck2,
-  meeting_changed: CalendarClock,
-  meeting_cancelled: CalendarX2,
-  meeting_rsvp_reminder: BellRing,
-  meeting_reminder: BellRing,
-  message_reply: CornerUpLeft,
-  message_mention: AtSign,
-  message_new: MessageCircle,
-  cycle_started: Gamepad2,
-  invite_accepted: UserPlus,
-  ranking_leader: Trophy,
-  vote_threshold: Trophy,
-};
+import { NotificationRow } from "./notification-row";
 
 function NotificationsSkeleton() {
   return (
@@ -71,8 +36,8 @@ function NotificationsSkeleton() {
           <Skeleton className="mb-2 ml-4 h-4 w-20" />
           <div className="card divide-y divide-separator overflow-hidden">
             {Array.from({ length: rows }).map((_, index) => (
-              <div key={index} className="flex h-[4.5rem] items-center gap-3 px-4">
-                <Skeleton className="size-9 rounded-full" />
+              <div key={index} className="flex h-[4.5rem] items-center gap-3 px-3">
+                <Skeleton className="size-11 rounded-full" />
                 <div className="flex-1 space-y-2">
                   <Skeleton className="h-4 w-3/5" />
                   <Skeleton className="h-3 w-4/5" />
@@ -86,17 +51,17 @@ function NotificationsSkeleton() {
   );
 }
 
-function destination(notification: UserNotification) {
+function destination(notification: NotificationEntry) {
   const href = notificationHref(notification);
   const meetingMessage = notification.kind.startsWith("message_") && notification.payload.thread_kind === "meeting";
   return meetingMessage && !href.includes("?") ? `${href}?aba=conversa` : href;
 }
 
 export function NotificationCenter() {
-  const { accountId } = useClub();
+  const { accountId, clubs } = useClub();
   const toast = useToast();
   const supabase = useMemo(() => createClient(), []);
-  const query = useStaleQuery<UserNotification[]>(
+  const query = useStaleQuery<NotificationEntry[]>(
     NOTIFICATIONS_KEY,
     () => fetchNotifications(supabase),
     Boolean(accountId),
@@ -111,7 +76,7 @@ export function NotificationCenter() {
 
   const unread = (query.data || []).filter((notification) => !notification.read_at);
 
-  const markOpened = (notification: UserNotification) => {
+  const markOpened = (notification: NotificationEntry) => {
     if (notification.read_at) return;
     const readAt = new Date().toISOString();
     setData((current) =>
@@ -192,64 +157,16 @@ export function NotificationCenter() {
                   </h2>
                   <div className="card overflow-hidden">
                     <ul className="divide-y divide-separator">
-                      {group.items.map((notification) => {
-                        const Icon = ICONS[notification.kind] || Bell;
-                        const isUnread = !notification.read_at;
-                        const detail = notificationDetail(notification);
-                        const message = notificationMessage(notification);
-                        return (
-                          <li key={notification.id}>
-                            <Link
-                              href={destination(notification)}
-                              onClick={() => markOpened(notification)}
-                              className="flex min-h-[4.5rem] w-full items-center gap-3 py-2.5 pl-2 pr-4 text-left transition-colors duration-100 hover:bg-fill-4 active:bg-fill-3"
-                            >
-                              <span className="grid w-3 shrink-0 place-items-center">
-                                {isUnread && <span className="size-2.5 rounded-full bg-accent" aria-hidden />}
-                              </span>
-                              <span
-                                className={cn(
-                                  "grid size-9 shrink-0 place-items-center rounded-full",
-                                  isUnread ? "bg-accent-soft text-accent-text" : "bg-fill-3 text-label-2",
-                                )}
-                              >
-                                <Icon aria-hidden className="size-[1.15rem]" />
-                              </span>
-                              <span className="min-w-0 flex-1">
-                                <span
-                                  className={cn(
-                                    "line-clamp-2 text-body text-label [overflow-wrap:anywhere]",
-                                    isUnread && "font-semibold",
-                                  )}
-                                >
-                                  {isUnread && <span className="sr-only">Não lida: </span>}
-                                  {notificationTitle(notification)}
-                                </span>
-                                {message && (
-                                  <Bubble className="mt-1.5 w-fit max-w-full">
-                                    <span className="line-clamp-2 text-subhead text-label [overflow-wrap:anywhere]">
-                                      {message}
-                                    </span>
-                                  </Bubble>
-                                )}
-                                {detail && (
-                                  <span className="mt-0.5 line-clamp-2 text-subhead text-label-2 [overflow-wrap:anywhere]">
-                                    {detail}
-                                  </span>
-                                )}
-                              </span>
-                              <time
-                                dateTime={notification.created_at}
-                                className="tabular shrink-0 self-start pt-0.5 text-caption text-label-2"
-                              >
-                                {group.heading === "Hoje"
-                                  ? formatRelative(notification.created_at)
-                                  : formatClock(notification.created_at)}
-                              </time>
-                            </Link>
-                          </li>
-                        );
-                      })}
+                      {group.items.map((notification) => (
+                        <NotificationRow
+                          key={notification.id}
+                          notification={notification}
+                          href={destination(notification)}
+                          today={group.heading === "Hoje"}
+                          club={clubs.length > 1}
+                          onOpen={() => markOpened(notification)}
+                        />
+                      ))}
                     </ul>
                   </div>
                 </section>
