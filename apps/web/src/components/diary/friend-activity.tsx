@@ -1,28 +1,24 @@
 "use client";
 
 import { useState } from "react";
-import { ListOrdered, UserRoundPlus, UsersRound } from "lucide-react";
-import { GAME_STATUS_LABELS, loadedTail, type FollowSuggestion, type FriendActivityItem, type FriendActivityPage } from "@clube-do-jogo/domain";
+import { UserRoundPlus, UsersRound } from "lucide-react";
+import { loadedTail, type FollowSuggestion, type FriendActivityItem, type FriendActivityPage } from "@clube-do-jogo/domain";
 import Link from "@/components/app-link";
 import { useStaleQuery } from "@/hooks/use-stale-query";
+import { ActivityCard } from "@/components/home/activity-card";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Poster } from "@/components/ui/poster";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import {
-  countGames,
   diaryErrorMessage,
   diaryKeys,
   fetchFollowSuggestions,
   fetchFriendActivity,
-  formatAgo,
-  listPath,
 } from "@/lib/diary";
 import { FollowButton } from "./follow-button";
-import { CoverStrip } from "./lists";
-import { LogMarks, ReviewText, gameHref, profileHref } from "./parts";
+import { profileHref } from "./parts";
 import { personal, useDiary } from "./scope";
 
 const activityKey = (item: FriendActivityItem) => `${item.kind}:${item.id}`;
@@ -31,78 +27,6 @@ function keepOlderActivity(fresh: FriendActivityPage, current: FriendActivityPag
   if (!current || !fresh.next_before) return fresh;
   const tail = loadedTail(fresh.items, current.items, activityKey);
   return tail.length ? { ...fresh, items: [...fresh.items, ...tail], next_before: current.next_before } : fresh;
-}
-
-function Byline({ item, verb }: { item: FriendActivityItem; verb: string }) {
-  return (
-    <p className="flex min-w-0 items-baseline gap-1.5 text-subhead text-label-2">
-      <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-        <Link href={profileHref(item.user.id)} className="font-semibold text-label">
-          {item.user.name}
-        </Link>{" "}
-        {verb}
-      </span>
-      <time dateTime={item.created_at} className="tabular shrink-0 text-footnote text-label-2">
-        {formatAgo(item.created_at)}
-      </time>
-    </p>
-  );
-}
-
-function ActivityCard({ item, viewerId }: { item: FriendActivityItem; viewerId: string | null }) {
-  const avatar = (
-    <Link href={profileHref(item.user.id)} aria-hidden tabIndex={-1} className="shrink-0">
-      <Avatar src={item.user.avatar_url} crop={item.user.avatar_crop} name={item.user.name} className="size-10" />
-    </Link>
-  );
-  if (item.kind === "list")
-    return (
-      <li className="flex gap-3 px-4 py-3.5">
-        {avatar}
-        <div className="min-w-0 flex-1">
-          <Byline item={item} verb="criou uma lista" />
-          <Link href={listPath(item.list.id)} className="mt-2 block rounded-control bg-fill-4 p-3 transition-colors hover:bg-fill-3">
-            <CoverStrip covers={item.list.covers.map((cover) => ({ id: cover.game_id, title: cover.title, image_url: cover.image_url }))} className="max-w-64" />
-            <span className="mt-2.5 block truncate text-headline text-label">{item.list.title}</span>
-            <span className="mt-0.5 flex items-center gap-2 text-footnote text-label-2">
-              <span className="tabular">{countGames(item.list.item_count)}</span>
-              {item.list.ranked && (
-                <span className="inline-flex items-center gap-1">
-                  <ListOrdered aria-hidden className="size-3.5" />
-                  Ranqueada
-                </span>
-              )}
-            </span>
-          </Link>
-        </div>
-      </li>
-    );
-  const { log, game } = item;
-  return (
-    <li className="flex gap-3 px-4 py-3.5">
-      {avatar}
-      <div className="min-w-0 flex-1">
-        <Byline item={item} verb={log.replay ? "rejogou" : log.review ? "resenhou" : "registrou"} />
-        <div className="mt-1.5 flex min-w-0 gap-3">
-          <div className="min-w-0 flex-1">
-            <Link href={gameHref(game.id)} className="block text-headline text-label [overflow-wrap:anywhere]">
-              {game.title}
-              {game.release_year ? <span className="tabular ml-1.5 text-footnote font-normal text-label-2">{game.release_year}</span> : null}
-            </Link>
-            <span className="mt-1 flex min-h-[1.125rem] flex-wrap items-center gap-x-2 gap-y-0.5">
-              <LogMarks log={{ ...log, review: null }} />
-              {log.status_after && <span className="text-footnote text-label-2">{GAME_STATUS_LABELS[log.status_after]}</span>}
-              {log.platform && <span className="truncate text-footnote text-label-2">{log.platform}</span>}
-            </span>
-          </div>
-          <Link href={gameHref(game.id)} aria-hidden tabIndex={-1} className="shrink-0 self-start">
-            <Poster src={game.image_url} title={game.title} thumb className="w-14" />
-          </Link>
-        </div>
-        {log.review && <ReviewText text={log.review} masked={log.spoiler && item.user.id !== viewerId} clamp className="mt-2.5" />}
-      </div>
-    </li>
-  );
 }
 
 function FeedSkeleton({ count = 4 }: { count?: number }) {
