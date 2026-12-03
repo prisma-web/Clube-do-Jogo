@@ -21,7 +21,7 @@ import { NoClubState } from '@/features/clubs';
 import { VotingDeckGate } from '@/features/voting/VotingDeckGate';
 import { useBacklog, useRanking, useVote } from '@/state/queries';
 import { usePersistentState } from '@/hooks/use-persistent-state';
-import { decorAccentPanel, decorInk, decorInkText, themedStyles, useThemeColors, useThemeDecor, radii, spacing, typography } from '@/theme';
+import { decorAccentPanel, decorInk, decorInkText, decorSquare, themedStyles, useThemeColors, useThemeDecor, radii, spacing, typography } from '@/theme';
 import {
   buildRankingGroups,
   computeRankingPlacements,
@@ -520,7 +520,7 @@ const useStyles = themedStyles((colors, { decor }) => ({
     ...(decor && { borderColor: decor.ink, backgroundColor: decor.panel, experimental_backgroundImage: `linear-gradient(90deg, rgba(75, 65, 61, 0.08), ${decor.panel} 24%)` }),
   },
   row: { flexDirection: 'row', gap: spacing.md, alignItems: 'center' },
-  cover: { width: 56, height: 76, borderRadius: radii.sm, backgroundColor: colors.zinc900, ...(decor && { borderRadius: 0 }) },
+  cover: { width: 56, height: 76, borderRadius: radii.sm, backgroundColor: colors.zinc900, ...decorSquare(decor) },
   info: { flex: 1, minWidth: 0, gap: 4 },
   title: { ...typography.h3, fontSize: 13, color: colors.foreground },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 3 },

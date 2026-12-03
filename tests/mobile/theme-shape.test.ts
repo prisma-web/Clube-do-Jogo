@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import normalizeColor from '@react-native/normalize-colors';
 import { themes, themeShapes } from '@clube-do-jogo/domain';
 import { applyThemeShape, controlTextStyle, titleTextStyle } from '../../apps/mobile/src/theme/shape';
+import { decorAccentPanel, decorInk, decorOutline, decorSquare } from '../../apps/mobile/src/theme/decor';
 import { themePalettes } from '../../apps/mobile/src/theme/palette';
 import { radii } from '../../apps/mobile/src/theme/tokens';
 
@@ -44,7 +45,7 @@ test('Retro Tech transforma cartão de superfície em painel reto com sombra só
 });
 
 test('temas sem forma própria recebem a folha de estilo intacta', () => {
-  for (const theme of themes.filter(item => item.id !== 'retro-tech')) {
+  for (const theme of themes.filter(item => !themeShapes[item.id].decor)) {
     assert.equal(applyThemeShape(sheet, themeShapes[theme.id], themePalettes[theme.id]), sheet, theme.id);
   }
 });
@@ -62,14 +63,66 @@ test('título de página do Retro Tech usa o tamanho e o espaçamento do h1 da w
   for (const theme of themes.filter(item => item.id !== 'retro-tech')) assert.deepEqual(titleTextStyle(themeShapes[theme.id].title), {}, theme.id);
 });
 
-test('toda cor e sombra do Retro Tech é entendida pelo React Native', () => {
-  const decor = retro.decor;
-  assert.ok(decor);
-  for (const color of [decor.ink, decor.onInk, decor.panel, decor.panelDeep, decor.ownedPanel, decor.line, decor.medalEdge, ...decor.medals]) {
-    assert.notEqual(normalizeColor(color), null, color);
+test('toda cor e sombra das decorações é entendida pelo React Native', () => {
+  for (const theme of themes) {
+    const decor = themeShapes[theme.id].decor;
+    if (!decor) continue;
+    const colors = [decor.ink, decor.onInk, decor.panel, decor.panelDeep, decor.ownedPanel, decor.line, decor.medalEdge, ...decor.medals];
+    if (decor.rim) colors.push(decor.rim.color);
+    for (const color of colors) assert.notEqual(normalizeColor(color), null, `${theme.id} ${color}`);
+    for (const shadow of Object.values(decor.shadows)) {
+      const color = shadow.slice(shadow.indexOf('rgba'));
+      assert.notEqual(normalizeColor(color), null, `${theme.id} ${shadow}`);
+    }
   }
-  for (const shadow of Object.values(decor.shadows)) {
-    const color = shadow.slice(shadow.indexOf('rgba'));
-    assert.notEqual(normalizeColor(color), null, shadow);
-  }
+});
+
+const island = themeShapes['peaceful-island'];
+const islandColors = themePalettes['peaceful-island'];
+const islandDecor = island.decor;
+assert.ok(islandDecor);
+
+test('Ilha Pacífica transforma cartão de superfície em bolha de papel com aro branco e sombra em degrau', () => {
+  const shaped = applyThemeShape({ ...sheet, card: { ...sheet.card, backgroundColor: islandColors.surfaceSofter } }, island, islandColors);
+  assert.deepEqual(shaped.card, {
+    borderRadius: 28,
+    borderWidth: 3,
+    borderColor: '#ffffff',
+    backgroundColor: islandDecor.panel,
+    boxShadow: islandDecor.shadows.card,
+  });
+});
+
+test('Ilha Pacífica arredonda cantos grandes, preserva os pequenos e não troca a fonte', () => {
+  const shaped = applyThemeShape(
+    { ...sheet, input: { borderRadius: radii.xxl, backgroundColor: '#123456' }, chip: { borderRadius: radii.md } },
+    island,
+    islandColors,
+  );
+  assert.equal(shaped.input.borderRadius, 28);
+  assert.equal(shaped.chip.borderRadius, radii.md);
+  assert.equal(shaped.pill.borderRadius, radii.full);
+  assert.equal(shaped.avatar.borderRadius, 20);
+  assert.equal('fontFamily' in shaped.title, false);
+});
+
+test('decoração da Ilha mantém os cantos arredondados e a do Retro Tech os deixa retos', () => {
+  assert.deepEqual(decorSquare(islandDecor), {});
+  assert.deepEqual(decorSquare(retro.decor), { borderRadius: 0 });
+  assert.deepEqual(decorSquare(null), {});
+  assert.equal('borderRadius' in decorInk(islandDecor, 'control'), false);
+  assert.equal(decorInk(retro.decor).borderRadius, 0);
+});
+
+test('botão secundário da Ilha tem contorno tracejado de madeira; o do Retro Tech, linha contínua', () => {
+  assert.deepEqual(decorOutline(islandDecor), { borderWidth: 2, borderStyle: 'dashed', borderColor: islandDecor.line, backgroundColor: 'transparent' });
+  assert.deepEqual(decorOutline(retro.decor), { borderRadius: 0, borderWidth: 1, borderColor: retro.decor?.line, backgroundColor: 'transparent' });
+});
+
+test('painel com destaque da Ilha pinta a borda esquerda com o amarelo e mantém o aro nas outras', () => {
+  const panel = decorAccentPanel(islandDecor);
+  assert.equal(panel.borderWidth, 3);
+  assert.equal(panel.borderLeftWidth, 3);
+  assert.equal(panel.borderLeftColor, '#f7d154');
+  assert.equal(panel.borderColor, '#ffffff');
 });

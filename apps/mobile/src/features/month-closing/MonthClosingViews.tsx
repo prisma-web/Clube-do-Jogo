@@ -23,7 +23,7 @@ import { useRatingScale } from '@/hooks/use-rating-scale';
 import { useApp } from '@/state/app-provider';
 import { useClubCycles } from '@/state/club-queries';
 import { useMonthClosing } from '@/state/month-closing-queries';
-import { decorInk, decorInkText, decorPanel, radii, spacing, themedStyles, typography, useThemeColors } from '@/theme';
+import { decorInk, decorInkText, decorPanel, decorSquare, radii, spacing, themedStyles, typography, useThemeColors } from '@/theme';
 
 export function openShelf(router: ReturnType<typeof useRouter>, month?: string) {
   router.push({ pathname: '/(app)/estante', params: month ? { mes: month } : {} });
@@ -233,7 +233,7 @@ const useStyles = themedStyles((colors, { decor }) => ({
   postCover: { width: 36, height: 48, borderRadius: radii.sm },
   postAuthor: { ...typography.small, fontWeight: '800', color: colors.foreground },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, borderRadius: radii.full, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.surfaceSofter, paddingVertical: 2, paddingLeft: 2, paddingRight: spacing.sm, ...(decor && { borderRadius: 0 }) },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, borderRadius: radii.full, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.surfaceSofter, paddingVertical: 2, paddingLeft: 2, paddingRight: spacing.sm, ...decorSquare(decor) },
   chipPlain: { paddingLeft: spacing.sm },
   chipText: { ...typography.small, fontWeight: '800', color: colors.zinc300 },
   chipMuted: { ...typography.small, fontWeight: '500', color: colors.zinc400 },
@@ -252,7 +252,7 @@ const useStyles = themedStyles((colors, { decor }) => ({
   shelfBoxOpen: { alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderStyle: 'dashed', borderColor: colors.zinc700, opacity: 1 },
   shelfLabel: { ...typography.tiny, color: colors.zinc500 },
   shelfLabelSelected: { color: colors.violet300 },
-  plank: { height: 8, marginTop: spacing.xs, borderRadius: radii.full, backgroundColor: colors.surfaceSofter, ...(decor && { borderRadius: 0, backgroundColor: decor.ink }) },
+  plank: { height: 8, marginTop: spacing.xs, borderRadius: radii.full, backgroundColor: colors.surfaceSofter, ...(decor && { ...decorSquare(decor), backgroundColor: decor.ink }) },
   backCover: { gap: spacing.md, borderRadius: radii.xxl, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.surfaceDeep, padding: spacing.lg, ...decorPanel(decor) },
   backTop: { flexDirection: 'row', gap: spacing.md },
   backImage: { width: 96, height: 128, borderRadius: radii.md },
@@ -265,7 +265,7 @@ const useStyles = themedStyles((colors, { decor }) => ({
   faceOverlap: { marginLeft: -8 },
   quote: { gap: spacing.xs, borderLeftWidth: 2, borderLeftColor: colors.violet400, paddingLeft: spacing.md },
   quoteText: { ...typography.body, fontStyle: 'italic', color: colors.zinc300, lineHeight: 20 },
-  secondary: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: spacing.xs, minHeight: 36, borderRadius: radii.md, backgroundColor: colors.surfaceSofter, paddingHorizontal: spacing.md, ...(decor && { borderRadius: 0 }) },
+  secondary: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: spacing.xs, minHeight: 36, borderRadius: radii.md, backgroundColor: colors.surfaceSofter, paddingHorizontal: spacing.md, ...decorSquare(decor) },
   secondaryText: { ...typography.small, fontWeight: '800', color: colors.zinc300 },
   story: { gap: spacing.sm, marginTop: spacing.lg },
   storyTitle: { ...typography.tiny, color: colors.zinc500 },
