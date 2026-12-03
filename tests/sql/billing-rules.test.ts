@@ -6,6 +6,8 @@ const w = world(9212);
 const db = connect();
 const { as, asRoot, call, failure, rows, step } = helpers(db, w);
 
+const FOUNDING_CLUB = '00000000-0000-4000-8000-000000000001';
+
 type Plan = { max_members: number; max_votes_per_member: number; in_grace: boolean; premium: boolean };
 
 before(() => setup(db, w));
@@ -92,4 +94,28 @@ step('an expired plan keeps its limits only during the grace period', async () =
   const ended = await plan();
   assert.equal(ended.max_members, free.max_members);
   assert.equal(ended.max_votes_per_member, free.max_votes_per_member);
+});
+
+step('the founding club keeps voting without a limit, above the free member cap', async () => {
+  await asRoot();
+  await db.query("INSERT INTO clubs(id, name, slug) VALUES ($1, 'Clube do Jogo', 'fundador-teste') ON CONFLICT (id) DO NOTHING", [FOUNDING_CLUB]);
+  await db.query('INSERT INTO club_settings(club_id) VALUES ($1) ON CONFLICT DO NOTHING', [FOUNDING_CLUB]);
+  await db.query('SET LOCAL session_replication_role = replica');
+  await db.query("INSERT INTO club_memberships(club_id, user_id, role, status) VALUES ($1, $2, 'member', 'active')", [FOUNDING_CLUB, w.U.A]);
+  await db.query('UPDATE club_settings SET vote_limit_custom = false WHERE club_id = $1', [FOUNDING_CLUB]);
+  await db.query("UPDATE club_cycles SET status = 'closed' WHERE club_id = $1", [FOUNDING_CLUB]);
+  await db.query("INSERT INTO club_cycles(club_id, month, game_id, status, started_at, ends_at) VALUES ($1, '2087-03', $2, 'active', now(), now() + interval '30 days')", [FOUNDING_CLUB, w.GAMES[0]]);
+  await db.query('SET LOCAL session_replication_role = origin');
+
+  await as('A');
+  const founding = await call<{ max_members: number; max_votes_per_member: number | null }>('club_capabilities($1)', [FOUNDING_CLUB]);
+  assert.equal(founding.max_votes_per_member, null);
+  assert.equal(founding.max_members, 50);
+
+  await asRoot();
+  const games = await rows<{ id: string }>("INSERT INTO games(id, title) SELECT gen_random_uuid(), 'Jogo ' || n FROM generate_series(1, 12) n RETURNING id");
+  await as('A');
+  for (const game of games)
+    await db.query("INSERT INTO votes(club_id, user_id, game_id, vote_month, choice) VALUES ($1, $2, $3, '2087-04', 'would_play')", [FOUNDING_CLUB, w.U.A, game.id]);
+  assert.equal((await rows("SELECT 1 FROM votes WHERE user_id = $1 AND vote_month = '2087-04'", [w.U.A])).length, 12);
 });
