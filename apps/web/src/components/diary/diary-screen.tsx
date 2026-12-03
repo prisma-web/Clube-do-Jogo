@@ -247,7 +247,7 @@ function ShelvesTab({ onLog }: { onLog: (game: DiaryGame) => void }) {
               className="hit -ml-1 inline-flex h-9 min-w-0 items-center gap-1.5 rounded-button px-1 text-subhead text-label-2 transition-colors hover:text-label"
             >
               <ArrowUpDown aria-hidden className="size-4 shrink-0" />
-              <span className="truncate">{shelfSorts.find(([value]) => value === sort)?.[1]}</span>
+              <span className={cn("truncate", !sortReady && "invisible")}>{shelfSorts.find(([value]) => value === sort)?.[1]}</span>
             </button>
           </MenuTrigger>
           <MenuContent align="start">
@@ -521,7 +521,7 @@ function Screen() {
           Registrar
         </Button>
       </header>
-      <TabBar id="diary-sections" label="Seções do diário" value={tab} onChange={setTab} options={tabOptions} className="flex sm:max-w-md" />
+      <TabBar id="diary-sections" label="Seções do diário" value={tab} ready={tabReady} onChange={setTab} options={tabOptions} className="flex sm:max-w-md" />
       <TabPanel id="diary-sections" tabs={TABS} value={tab}>
         {tabReady && tab === "diario" && <DiaryTab onLog={() => openLog()} />}
         {tabReady && tab === "jogos" && <ShelvesTab onLog={openLog} />}

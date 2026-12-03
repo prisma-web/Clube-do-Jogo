@@ -95,7 +95,10 @@ function startScopeTracking() {
     scope = next;
     window.dispatchEvent(new Event(SCOPE_EVENT));
   };
-  void supabase.auth.getSession().then(({ data }) => applyScope(data.session?.user?.id));
+  void supabase.auth.getSession().then(
+    ({ data }) => applyScope(data.session?.user?.id),
+    () => applyScope(currentScope() === ANONYMOUS_SCOPE ? null : currentScope()),
+  );
   supabase.auth.onAuthStateChange((_event, session) => applyScope(session?.user?.id));
 }
 
