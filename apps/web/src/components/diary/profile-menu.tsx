@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Ban, Ellipsis, Flag, Share2 } from "lucide-react";
+import { fetchIsBlocked, fetchSharedClubs, reportMember, saveBlock } from "@clube-do-jogo/data";
 import { useClub } from "@/components/club-context";
 import { overMediaButton } from "@/components/game-hero";
 import { Button } from "@/components/ui/button";
@@ -11,8 +12,7 @@ import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@/compo
 import { Select } from "@/components/ui/select";
 import { Sheet } from "@/components/ui/sheet";
 import { useToast } from "@/components/ui/toast";
-import { useStaleQuery } from "@/hooks/use-stale-query";
-import { fetchIsBlocked, fetchMemberClubIds, reportMember, saveBlocked } from "@/lib/account";
+import { invalidateStaleQueries, useStaleQuery } from "@/hooks/use-stale-query";
 import { cn } from "@/lib/utils";
 import { personal, useDiary } from "./scope";
 
@@ -33,7 +33,7 @@ export const ProfileMenu = personal(function ProfileMenu({ profileId, name, onSh
   );
   const memberships = useStaleQuery<string[]>(
     `profile:clubs:${profileId}`,
-    () => fetchMemberClubIds(supabase, profileId),
+    () => fetchSharedClubs(supabase, profileId),
     enabled && clubs.length > 0,
   );
   const together = clubs.filter((entry) => memberships.data?.includes(entry.id));
@@ -41,12 +41,13 @@ export const ProfileMenu = personal(function ProfileMenu({ profileId, name, onSh
 
   async function setBlocked(next: boolean) {
     try {
-      await saveBlocked(supabase, userId!, profileId, next);
+      await saveBlock(supabase, userId!, profileId, next);
     } catch {
       show({ message: next ? "Não foi possível bloquear." : "Não foi possível desbloquear.", tone: "error" });
       return;
     }
     blocked.setData(next);
+    invalidateStaleQueries("explore-");
     show({ message: next ? `${name} bloqueado para você` : `${name} desbloqueado` });
   }
 
@@ -55,7 +56,7 @@ export const ProfileMenu = personal(function ProfileMenu({ profileId, name, onSh
     if (!clubId) return;
     setBusy(true);
     try {
-      await reportMember(supabase, { club_id: clubId, reporter_id: userId!, target_user_id: profileId, reason: reason.trim() });
+      await reportMember(supabase, { clubId, userId: userId!, profileId, reason: reason.trim() });
     } catch {
       show({ message: "Não foi possível enviar a denúncia.", tone: "error" });
       return;
