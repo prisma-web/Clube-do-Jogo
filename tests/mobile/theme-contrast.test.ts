@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import type { ViewStyle } from 'react-native';
 import { CONTRAST_BODY_TEXT, CONTRAST_LARGE_TEXT, compositeOver, contrastRatio, parseColor, themes, themeShapes, type Rgba } from '@clube-do-jogo/domain';
 import { backdropScrim } from '../../apps/mobile/src/theme/backdrop';
 import { badgeInk, badgeTones } from '../../apps/mobile/src/theme/badges';
+import { themeFinishes } from '../../apps/mobile/src/theme/finish';
 import { themePalettes, type ThemeColors } from '../../apps/mobile/src/theme/palette';
 
 type Token = keyof ThemeColors;
@@ -30,6 +32,11 @@ function css({ r, g, b }: Rgba): string {
 
 function composed(colors: ThemeColors, stack: readonly Token[]): string {
   return css(stack.reduce((back, token) => compositeOver(color(colors[token]), back), color(colors.background)));
+}
+
+function gradientColors({ experimental_backgroundImage: image }: ViewStyle): string[] {
+  assert.equal(typeof image, 'string');
+  return String(image).match(/#[0-9a-f]{3,8}|rgba?\([^)]*\)/g) ?? [];
 }
 
 const surfaceStacks: readonly (readonly Token[])[] = [
@@ -101,6 +108,39 @@ for (const theme of themes) {
     });
   }
 
+  const { medals, primary, card } = themeFinishes[theme.id];
+
+  test(`${theme.name}: número da colocação tem contraste 4,5:1 sobre a medalha`, () => {
+    for (const face of [...medals.places, medals.rest]) {
+      const ratio = contrastRatio(face.ink, face.color);
+      assert.ok(ratio >= CONTRAST_BODY_TEXT, `${face.ink} sobre ${face.color}: ${ratio.toFixed(2)}`);
+    }
+  });
+
+  if (primary) {
+    test(`${theme.name}: texto do botão principal tem contraste 4,5:1 em todo o gradiente`, () => {
+      for (const fill of gradientColors(primary)) {
+        const back = css(compositeOver(color(fill), color(colors.violet600)));
+        const ratio = contrastRatio(colors.primaryOn, back);
+        assert.ok(ratio >= CONTRAST_BODY_TEXT, `${fill}: ${ratio.toFixed(2)}`);
+      }
+    });
+  }
+
+  if (card) {
+    test(`${theme.name}: texto continua legível no ponto mais claro e no mais escuro do cartão`, () => {
+      for (const fill of gradientColors(card)) {
+        for (const surface of ['surfaceSofter', 'surfaceSoft', 'card'] as const) {
+          const back = css(compositeOver(color(fill), color(composed(colors, [surface]))));
+          for (const text of bodyText) {
+            const ratio = contrastRatio(colors[text], back);
+            assert.ok(ratio >= CONTRAST_BODY_TEXT, `${text} sobre ${surface} com ${fill}: ${ratio.toFixed(2)}`);
+          }
+        }
+      }
+    });
+  }
+
   const decor = themeShapes[theme.id].decor;
   if (decor) {
     test(`${theme.name}: texto sobre os painéis e a tinta da decoração tem contraste 4,5:1`, () => {
@@ -111,7 +151,6 @@ for (const theme of themes) {
         ['foreground/ownedPanel', colors.foreground, decor.ownedPanel],
         ['zinc500/panel', colors.zinc500, decor.panel],
         ['zinc500/panelDeep', colors.zinc500, decor.panelDeep],
-        ...decor.medals.map((medal, index): [string, string, string] => [`onInk/medal${index}`, decor.onInk, medal]),
       ];
       const found = pairs
         .map(([name, text, back]) => [name, contrastRatio(text, back)] as const)

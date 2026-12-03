@@ -10,6 +10,7 @@ import type {
   MeetingStatus,
   RsvpStatus,
 } from "@clube-do-jogo/domain/meetings";
+import { moveRsvpCount } from "@clube-do-jogo/domain/meetings";
 import { callRpc } from "./club-rpc";
 
 export type {
@@ -224,27 +225,6 @@ export function setRsvp(
   );
 }
 
-type Counts = { going: number; maybe: number; not_going: number };
-
-function moveCount<T extends Counts>(counts: T, from: RsvpStatus | null, to: RsvpStatus | null): T {
-  const next = { ...counts };
-  if (from) next[from] = Math.max(0, next[from] - 1);
-  if (to) next[to] = next[to] + 1;
-  return next;
-}
-
-export function withSummaryRsvp(
-  meetings: readonly ClubMeetingSummary[],
-  meetingId: string,
-  status: RsvpStatus | null,
-): ClubMeetingSummary[] {
-  return meetings.map((meeting) =>
-    meeting.id === meetingId
-      ? { ...meeting, my_rsvp: status, counts: moveCount(meeting.counts, meeting.my_rsvp, status) }
-      : meeting,
-  );
-}
-
 export function withDetailRsvp(
   detail: ClubMeetingDetail,
   userId: string,
@@ -254,7 +234,7 @@ export function withDetailRsvp(
   const previous = detail.my_rsvp?.status ?? null;
   const updatedAt = new Date().toISOString();
   const others = detail.rsvps.filter((rsvp) => rsvp.user_id !== userId);
-  const counts = moveCount(detail.counts, previous, status);
+  const counts = moveRsvpCount(detail.counts, previous, status);
   counts.pending = Math.max(0, detail.counts.pending + (previous ? 1 : 0) - (status ? 1 : 0));
   return {
     ...detail,

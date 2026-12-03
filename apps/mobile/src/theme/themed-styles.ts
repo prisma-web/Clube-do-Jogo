@@ -1,5 +1,6 @@
 import { StyleSheet, type ImageStyle, type TextStyle, type ViewStyle } from 'react-native';
 import { themeShapes, type ThemeId, type ThemeShape } from '@clube-do-jogo/domain';
+import { themeFinishes } from './finish';
 import { themePalettes, type ThemeColors } from './palette';
 import { applyThemeShape } from './shape';
 import { useThemeId } from './theme-context';
@@ -14,7 +15,7 @@ export function themedStyles<T extends Sheet>(factory: (colors: ThemeColors, sha
     if (!sheet) {
       const shape = themeShapes[themeId];
       const colors = themePalettes[themeId];
-      sheet = StyleSheet.create(applyThemeShape(factory(colors, shape), shape, colors));
+      sheet = StyleSheet.create(applyThemeShape(factory(colors, shape), shape, colors, themeFinishes[themeId]));
       compiled.set(themeId, sheet);
     }
     return sheet;
