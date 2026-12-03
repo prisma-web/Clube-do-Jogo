@@ -8,7 +8,7 @@ import { useApp } from '@/state/app-provider';
 import { useNotifications } from '@/state/diary-queries';
 import { pressedStyle, spacing, themedStyles, titleTextStyle, typography, useNativeTheme } from '@/theme';
 
-export function MainHeader({ title }: { title: string }) {
+export function MainHeader({ title, action }: { title: string; action?: ReactNode }) {
   const { colors, scene } = useNativeTheme();
   const styles = useStyles();
   const router = useRouter();
@@ -19,6 +19,7 @@ export function MainHeader({ title }: { title: string }) {
   return (
     <View style={[styles.bar, { paddingTop: insets.top }, scene === 'none' && { backgroundColor: colors.background }]}>
       <Text style={styles.barTitle} numberOfLines={1} accessibilityRole="header">{title}</Text>
+      {action}
       <Pressable
         onPress={() => router.push('/(app)/atividade')}
         accessibilityRole="button"

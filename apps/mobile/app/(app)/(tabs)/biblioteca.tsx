@@ -1,9 +1,8 @@
 import { useMemo, type ComponentProps, type ReactNode } from 'react';
 import { FlatList, Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter, type Href } from 'expo-router';
+import { Tabs, useRouter, type Href } from 'expo-router';
 import { shelvesByStatus, type GameStatus } from '@clube-do-jogo/domain';
-import { AppHeader } from '@/components/AppHeader';
 import { GameCard } from '@/components/GameCard';
 import { useGameHandlers } from '@/components/GameCollection';
 import { Screen } from '@/components/Screen';
@@ -41,25 +40,25 @@ export default function LibraryScreen() {
   if (isDemo) {
     return (
       <Screen>
-        <AppHeader title="Biblioteca" />
         <EmptyState icon="library-outline" title="Biblioteca indisponível na demonstração" description="Entre com uma conta para guardar seus jogos." />
       </Screen>
     );
   }
   return (
     <>
+      <Tabs.Screen
+        options={{
+          headerRight: () => (
+            <Pressable onPress={() => open('menu')} accessibilityRole="button" accessibilityLabel="Adicionar" style={pressedStyle(styles.add)}>
+              <Ionicons name="add" size={26} color={colors.foreground} />
+            </Pressable>
+          ),
+        }}
+      />
       <Screen
         refreshing={shelves.isRefetching || (logs.isRefetching && !logs.isFetchingNextPage)}
         onRefresh={() => void Promise.all([shelves.refetch(), logs.refetch(), lists.refetch(), stats.refetch()])}
       >
-        <AppHeader
-          title="Biblioteca"
-          right={
-            <Pressable onPress={() => open('menu')} accessibilityRole="button" accessibilityLabel="Adicionar" style={pressedStyle(styles.add)}>
-              <Ionicons name="add" size={24} color={colors.primaryOn} />
-            </Pressable>
-          }
-        />
         <View style={styles.tiles}>
           <Tile icon="game-controller-outline" label="Jogos" count={shelves.data?.length} href="/(app)/biblioteca/jogos" />
           <Tile icon="book-outline" label="Diário" count={stats.data?.visible ? stats.data.logs : undefined} href="/(app)/biblioteca/diario" />
@@ -151,7 +150,7 @@ function Shelf({ title, status, entries }: { title: string; status: GameStatus; 
 }
 
 const useStyles = themedStyles(colors => ({
-  add: { width: 44, height: 44, borderRadius: radii.full, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.violet500 },
+  add: { width: 48, height: 52, alignItems: 'center', justifyContent: 'center' },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   tile: { flexBasis: '45%', flexGrow: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 52, paddingHorizontal: spacing.md, borderRadius: radii.lg, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.surfaceSofter },
   tileLabel: { flex: 1, fontSize: 15, fontWeight: '700', color: colors.foreground },

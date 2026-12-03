@@ -73,7 +73,6 @@ export default function RankingScreen() {
   if (!clubId && !isDemo) {
     return (
       <Screen edges={[]}>
-        <AppHeader title="Votação" />
         <NoClubState />
       </Screen>
     );

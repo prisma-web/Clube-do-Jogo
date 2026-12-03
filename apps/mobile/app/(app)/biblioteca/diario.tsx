@@ -9,6 +9,7 @@ import { SheetRow } from '@/components/SheetRow';
 import { EmptyState, ErrorState, LoadingState } from '@/components/StateViews';
 import { EntryRow } from '@/features/library/EntryRow';
 import { RegisterGameSheet } from '@/features/library/RegisterGameSheet';
+import { retrospectiveViewParams } from '@/features/retrospective';
 import { useLoadingHold } from '@/hooks/use-loader-visible';
 import { useApp } from '@/state/app-provider';
 import { useDiaryLogs, useProfileStats, type DiaryEntry } from '@/state/diary-queries';
@@ -84,7 +85,7 @@ function YearSummary() {
           iconColor={colors.violet300}
           label={`Retrospectiva ${retrospective.year}`}
           detail="Abrir"
-          onPress={() => router.push({ pathname: '/(app)/retrospectiva/[year]', params: { year: String(retrospective.year) } })}
+          onPress={() => router.push({ pathname: '/(app)/retrospectiva/[year]', params: { year: String(retrospective.year), modo: retrospectiveViewParams.personal } })}
         />
       ) : null}
     </View>
