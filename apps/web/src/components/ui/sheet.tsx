@@ -2,9 +2,61 @@
 
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useBackDismiss } from "@/hooks/use-back-dismiss";
+import { TEXT_FIELD_SELECTOR, lastPointerWasTouch } from "@/lib/keyboard";
 import { cn } from "@/lib/utils";
 import { IconButton } from "./button";
+import { Confirm } from "./confirm";
+
+let openSheets = 0;
+const sheetListeners = new Set<() => void>();
+const subscribeSheets = (listener: () => void) => {
+  sheetListeners.add(listener);
+  return () => void sheetListeners.delete(listener);
+};
+
+export function useSheetOpen() {
+  return useSyncExternalStore(
+    subscribeSheets,
+    () => openSheets > 0,
+    () => false,
+  );
+}
+
+function useOpenSheetCount(open: boolean) {
+  useEffect(() => {
+    if (!open) return;
+    openSheets += 1;
+    sheetListeners.forEach((listener) => listener());
+    return () => {
+      openSheets -= 1;
+      sheetListeners.forEach((listener) => listener());
+    };
+  }, [open]);
+}
+
+const DirtyContext = createContext<((key: object, dirty: boolean) => void) | null>(null);
+
+export function useDiscardGuard(value: unknown) {
+  const report = useContext(DirtyContext);
+  const current = JSON.stringify(value) ?? "";
+  const [opening] = useState(current);
+  const [key] = useState(() => ({}));
+  const dirty = current !== opening;
+  useEffect(() => {
+    report?.(key, dirty);
+  }, [dirty, key, report]);
+  useEffect(() => () => report?.(key, false), [key, report]);
+  return dirty;
+}
+
+export const SheetClose = DialogPrimitive.Close;
+
+export function DiscardGuard({ value }: { value: unknown }) {
+  useDiscardGuard(value);
+  return null;
+}
 
 export function Sheet({
   open,
@@ -13,6 +65,8 @@ export function Sheet({
   description,
   hideTitle,
   trailing,
+  footer,
+  dirty,
   children,
   className,
   trigger,
@@ -23,45 +77,108 @@ export function Sheet({
   description?: string;
   hideTitle?: boolean;
   trailing?: React.ReactNode;
+  footer?: React.ReactNode;
+  dirty?: boolean;
   children: React.ReactNode;
   className?: string;
   trigger?: React.ReactNode;
 }) {
-  useBackDismiss(open, () => onOpenChange(false));
+  const [asking, setAsking] = useState(false);
+  const dirtyParts = useRef(new Set<object>());
+  const dirtyProp = useRef(dirty);
+  useEffect(() => {
+    dirtyProp.current = dirty;
+  });
+  const report = useCallback((key: object, isDirty: boolean) => {
+    if (isDirty) dirtyParts.current.add(key);
+    else dirtyParts.current.delete(key);
+  }, []);
+  const requestClose = useCallback(() => {
+    if (dirtyProp.current || dirtyParts.current.size > 0) setAsking(true);
+    else onOpenChange(false);
+  }, [onOpenChange]);
+  const content = useRef<HTMLDivElement>(null);
+
+  useBackDismiss(open && !asking, requestClose);
+  useOpenSheetCount(open);
   return (
-    <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
-      {trigger && <DialogPrimitive.Trigger asChild>{trigger}</DialogPrimitive.Trigger>}
-      <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="ui-scrim fixed inset-0 z-[200] bg-[var(--scrim)]" />
-        <DialogPrimitive.Content
-          {...(description ? {} : { "aria-describedby": undefined })}
-          className={cn(
-            "ui-sheet fixed inset-x-0 bottom-[var(--keyboard-inset,0px)] z-[201] flex max-h-[min(92dvh,calc(var(--visible-height,100dvh)-0.5rem))] flex-col overflow-hidden rounded-t-sheet bg-bg text-label shadow-[var(--glass-shadow-lg)] outline-none",
-            "pb-[env(safe-area-inset-bottom)]",
-            "sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:max-h-[min(86dvh,760px)] sm:w-[min(560px,calc(100vw-2rem))] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-sheet sm:pb-0",
-            className,
-          )}
-        >
-          <div aria-hidden className="mx-auto mt-2 h-1.5 w-9 shrink-0 rounded-full bg-fill sm:hidden" />
-          <header className={cn("flex min-h-14 shrink-0 items-center gap-3 px-4", hideTitle && "sr-only")}>
-            <div className="min-w-0 flex-1">
-              <DialogPrimitive.Title className="truncate text-headline text-label">{title}</DialogPrimitive.Title>
-              {description && (
-                <DialogPrimitive.Description className="truncate text-footnote text-label-2">
-                  {description}
-                </DialogPrimitive.Description>
-              )}
+    <>
+      <DialogPrimitive.Root open={open} onOpenChange={(next) => (next ? onOpenChange(true) : requestClose())}>
+        {trigger && <DialogPrimitive.Trigger asChild>{trigger}</DialogPrimitive.Trigger>}
+        <DialogPrimitive.Portal>
+          <DialogPrimitive.Overlay className="ui-scrim fixed inset-0 z-[200] bg-[var(--scrim)]" />
+          <DialogPrimitive.Content
+            {...(description ? {} : { "aria-describedby": undefined })}
+            ref={content}
+            onOpenAutoFocus={(event) => {
+              const surface = content.current;
+              if (!surface || !lastPointerWasTouch()) return;
+              event.preventDefault();
+              const focused = document.activeElement;
+              if (focused instanceof HTMLElement && surface.contains(focused) && focused.matches(TEXT_FIELD_SELECTOR))
+                focused.blur();
+              surface.focus({ preventScroll: true });
+            }}
+            className={cn(
+              "ui-sheet fixed inset-x-0 bottom-0 z-[201] flex max-h-[min(calc(var(--app-h,100dvh)*0.92),calc(var(--vvh,var(--app-h,100dvh))-0.5rem))] flex-col overflow-hidden rounded-t-sheet bg-bg text-label shadow-[var(--glass-shadow-lg)] outline-none",
+              "pb-[env(safe-area-inset-bottom)]",
+              "sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:max-h-[min(86dvh,760px)] sm:w-[min(560px,calc(100vw-2rem))] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-sheet sm:pb-0",
+              className,
+            )}
+          >
+            <div aria-hidden className="mx-auto mt-2 h-1.5 w-9 shrink-0 rounded-full bg-fill sm:hidden" />
+            <header className={cn("flex min-h-14 shrink-0 items-center gap-3 px-4", hideTitle && "sr-only")}>
+              <div className="min-w-0 flex-1">
+                <DialogPrimitive.Title className="truncate text-headline text-label">{title}</DialogPrimitive.Title>
+                {description && (
+                  <DialogPrimitive.Description className="truncate text-footnote text-label-2">
+                    {description}
+                  </DialogPrimitive.Description>
+                )}
+              </div>
+              {trailing}
+              <DialogPrimitive.Close asChild>
+                <IconButton label="Fechar" size="sm">
+                  <X />
+                </IconButton>
+              </DialogPrimitive.Close>
+            </header>
+            <div
+              data-kb-pad=""
+              className={cn("min-h-0 flex-1 overflow-y-auto overscroll-contain px-4", !footer && "pb-5")}
+            >
+              <DirtyContext.Provider value={report}>{children}</DirtyContext.Provider>
+              <KeyboardRoom />
             </div>
-            {trailing}
-            <DialogPrimitive.Close asChild>
-              <IconButton label="Fechar" size="sm">
-                <X />
-              </IconButton>
-            </DialogPrimitive.Close>
-          </header>
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-5">{children}</div>
-        </DialogPrimitive.Content>
-      </DialogPrimitive.Portal>
-    </DialogPrimitive.Root>
+            {footer && (
+              <div data-kb-ride="" className="kb-ride relative z-10 shrink-0 bg-bg px-4 pb-4 pt-3">
+                {footer}
+              </div>
+            )}
+          </DialogPrimitive.Content>
+        </DialogPrimitive.Portal>
+      </DialogPrimitive.Root>
+      <Confirm
+        open={asking}
+        onOpenChange={setAsking}
+        title="Descartar alterações?"
+        message="O que você mudou não será salvo."
+        confirmLabel="Descartar"
+        cancelLabel="Continuar"
+        destructive
+        onConfirm={() => {
+          dirtyParts.current.clear();
+          onOpenChange(false);
+        }}
+      />
+    </>
+  );
+}
+
+function KeyboardRoom() {
+  return (
+    <div aria-hidden className="relative h-0">
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-[var(--kb-pad,0px)]" />
+    </div>
   );
 }

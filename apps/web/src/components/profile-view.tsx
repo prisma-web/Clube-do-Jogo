@@ -296,6 +296,10 @@ function ProfileScreen({ profileId, own, audience }: { profileId: string; own: b
           open={editDialog.open}
           onOpenChange={(open) => (open ? editDialog.show() : editDialog.close())}
           title="Editar perfil"
+          dirty={
+            Boolean(data?.profile) &&
+            (name !== (data?.profile?.name || "") || bio !== savedBio || avatar !== (data?.profile?.avatar_url || ""))
+          }
         >
           <form noValidate onSubmit={(event) => void saveProfile(event)} className="space-y-4 pt-1">
             <div className="flex justify-center">

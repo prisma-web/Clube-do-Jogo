@@ -2,6 +2,9 @@
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
+import { useSheetOpen } from "./sheet";
+
+type ToastPlace = "top" | "bottom";
 
 export interface ToastOptions {
   message: string;
@@ -54,7 +57,18 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
-  const actionLabel = item?.undo ? "Desfazer" : item?.action?.label;
+  const sheetOpen = useSheetOpen();
+  const place: ToastPlace = sheetOpen ? "top" : "bottom";
+  const [placed, setPlaced] = useState(place);
+  const [moved, setMoved] = useState<{ from: ToastPlace; item: ToastItem } | null>(null);
+  const [swapId, setSwapId] = useState<number | null>(null);
+  if (placed !== place) {
+    setPlaced(place);
+    setMoved(item && item.state === "open" ? { from: placed, item } : null);
+    setSwapId(item?.id ?? null);
+  }
+  const swapped = item !== null && swapId === item.id;
+
   const runAction = () => {
     if (!item) return;
     if (item.undo) item.undo();
@@ -62,40 +76,62 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     dismiss();
   };
 
+  const render = (where: ToastPlace) => {
+    const leaving = moved && moved.from === where && moved.from !== place ? moved.item : null;
+    const shown = item && where === place ? item : leaving;
+    if (!shown) return null;
+    const compact = where === "top";
+    const actionLabel = compact ? undefined : shown.undo ? "Desfazer" : shown.action?.label;
+    return (
+      <div
+        key={`${shown.id}-${where}`}
+        role={leaving ? undefined : "status"}
+        aria-hidden={leaving ? true : undefined}
+        data-state={shown.state}
+        data-swap={leaving ? "out" : swapped ? "in" : undefined}
+        onAnimationEnd={() => {
+          if (leaving) setMoved(null);
+          else if (shown.state === "closed") setItem(null);
+        }}
+        className={cn(
+          "ui-toast glass-strong pointer-events-auto flex min-h-12 min-w-0 max-w-[min(28rem,100%)] items-center gap-3 rounded-[24px] py-1.5 pl-5 pr-1.5 text-subhead text-label",
+          !actionLabel && "pr-5",
+          leaving && "pointer-events-none",
+          shown.tone === "error" && "tone-negative tone-text",
+        )}
+      >
+        {shown.busy && (
+          <span
+            aria-hidden
+            className="size-4 shrink-0 animate-spin rounded-full border-2 border-current border-r-transparent text-label-2"
+          />
+        )}
+        <span className={cn("min-w-0", shown.tone === "error" && !compact ? "line-clamp-3 py-1.5" : "truncate")}>
+          {shown.message}
+        </span>
+        {actionLabel && (
+          <button
+            type="button"
+            onClick={runAction}
+            className="h-9 shrink-0 rounded-button bg-accent-soft px-4 text-subhead font-semibold text-accent-text transition-colors hover:bg-fill-3"
+          >
+            {actionLabel}
+          </button>
+        )}
+      </div>
+    );
+  };
+
   return (
     <ToastContext.Provider value={{ show, dismiss }}>
       {children}
-      <div
-        aria-live="polite"
-        className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--tabbar-h)+env(safe-area-inset-bottom)+1.25rem)] z-[400] flex justify-center px-4 min-[900px]:bottom-6 min-[900px]:pl-[var(--sidebar-w)]"
-      >
-        {item && (
-          <div
-            key={item.id}
-            role="status"
-            data-state={item.state}
-            onAnimationEnd={() => item.state === "closed" && setItem(null)}
-            className={cn(
-              "ui-toast glass-strong pointer-events-auto flex min-h-12 max-w-[min(28rem,100%)] items-center gap-3 rounded-[24px] py-1.5 pl-5 pr-1.5 text-subhead text-label",
-              !actionLabel && "pr-5",
-              item.tone === "error" && "tone-negative tone-text",
-            )}
-          >
-            {item.busy && (
-              <span aria-hidden className="size-4 shrink-0 animate-spin rounded-full border-2 border-current border-r-transparent text-label-2" />
-            )}
-            <span className={cn("min-w-0", item.tone === "error" ? "line-clamp-3 py-1.5" : "truncate")}>{item.message}</span>
-            {actionLabel && (
-              <button
-                type="button"
-                onClick={runAction}
-                className="h-9 shrink-0 rounded-button bg-accent-soft px-4 text-subhead font-semibold text-accent-text transition-colors hover:bg-fill-3"
-              >
-                {actionLabel}
-              </button>
-            )}
-          </div>
-        )}
+      <div aria-live="polite">
+        <div className="toast-top pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+0.5rem)] z-[400] flex justify-center px-4">
+          {render("top")}
+        </div>
+        <div className="toast-dock kb-bottom pointer-events-none fixed inset-x-0 z-[400] flex justify-center px-4 min-[900px]:pl-[var(--sidebar-w)]">
+          {render("bottom")}
+        </div>
       </div>
     </ToastContext.Provider>
   );

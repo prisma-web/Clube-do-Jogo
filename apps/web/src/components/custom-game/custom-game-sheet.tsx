@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Notice, TextArea } from "@/components/ui/form";
 import { Poster } from "@/components/ui/poster";
 import { Select } from "@/components/ui/select";
-import { Sheet } from "@/components/ui/sheet";
+import { DiscardGuard, Sheet } from "@/components/ui/sheet";
 import { TextField } from "@/components/ui/text-field";
 import { useToast } from "@/components/ui/toast";
 import {
@@ -20,6 +20,7 @@ import {
   customGameErrorMessage,
   updateCustomGame,
 } from "@/lib/custom-games";
+import { lastPointerWasTouch } from "@/lib/keyboard";
 import { createClient } from "@/lib/supabase/client";
 import type { Game } from "@/lib/types";
 
@@ -127,6 +128,7 @@ export function CustomGameSheet({
       description={game ? undefined : "Para um jogo que o catálogo ainda não tem."}
     >
       <form onSubmit={save} className="space-y-4 pt-1">
+        <DiscardGuard value={{ clubId, title, year, platform, description, cover }} />
         {!game && clubs.length > 1 && (
           <Select
             label="Clube"
@@ -140,7 +142,7 @@ export function CustomGameSheet({
           value={title}
           onChange={(event) => setTitle(event.target.value)}
           maxLength={CUSTOM_GAME_LIMITS.title}
-          autoFocus={!initialTitle}
+          autoFocus={!initialTitle && !lastPointerWasTouch()}
           required
         />
         <div className="grid grid-cols-[minmax(0,7rem)_minmax(0,1fr)] gap-3">
