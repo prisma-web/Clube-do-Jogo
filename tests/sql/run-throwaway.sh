@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+while IFS= read -r name; do unset "$name"; done < <(compgen -e | grep -E '^(PG|DATABASE_URL|SUPABASE_|POSTGRES)' || true)
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+# shellcheck source=scripts/sql-steps.sh
+source "$ROOT/scripts/sql-steps.sh"
+# shellcheck source=scripts/throwaway-postgres.sh
+source "$ROOT/scripts/throwaway-postgres.sh"
+[[ $# -gt 0 ]] || { echo "Uso: $0 tests/sql/<arquivo>.test.ts [...]" >&2; exit 2; }
+
+PORT=55443
+WORK="$(mktemp -d "${TMPDIR:-/tmp}/cdj-sql-tests-XXXXXX")"
+trap 'throwaway_pg_stop "$WORK"; rm -rf "$WORK"' EXIT
+PSQL=(psql -X -q -v ON_ERROR_STOP=1 -h "$WORK/sock" -p "$PORT" -U postgres -d postgres)
+
+throwaway_pg_start "$WORK" "$PORT"
+throwaway_pg_supabase_stub "${PSQL[@]}" > /dev/null
+"${PSQL[@]}" <<'SQL'
+ALTER TABLE auth.users ADD COLUMN aud text, ADD COLUMN role text;
+CREATE OR REPLACE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS
+  $$ SELECT nullif(coalesce(nullif(current_setting('request.jwt.claim.sub', true), ''), auth.jwt()->>'sub'), '')::uuid $$;
+CREATE OR REPLACE FUNCTION auth.role() RETURNS text LANGUAGE sql STABLE AS
+  $$ SELECT coalesce(nullif(current_setting('request.jwt.claim.role', true), ''), auth.jwt()->>'role') $$;
+SQL
+apply_sql_steps "$ROOT" "${PSQL[@]}" > "$WORK/steps.log" 2>&1 || { tail -20 "$WORK/steps.log" >&2; exit 1; }
+cd "$ROOT"
+LOCAL_DB_URL="$THROWAWAY_PG_URL" ${CDJ_SQL_TESTS_COMMAND:-npx tsx --test} "$@"
