@@ -21,8 +21,6 @@ Esta branch é local. Produção exige reconciliação de migrations, backup res
   pesquisador de `catalog_researcher` (jobs/candidatos), publicador de `catalog_publisher` (fichas,
   versões e estado da publicação), operador com permissões administrativas separadas para curadoria
   e mídia. `SET ROLE` local limita cada pool, mas não substitui logins não-superuser no deploy.
-- `node --experimental-strip-types infra/app-db/test-local.ts` reconstrói schema legado em transação,
-  aplica as novas migrations e testa RLS/comércio. O rollback final preserva o banco local de catálogo.
 - `apps/catalog-worker/src/publish.ts <candidateId>` publica somente candidato aprovado, com
   credencial exclusiva do publicador. Research não recebe essa credencial.
 - `npm run test:worker`, `test:portability` e `test:media`: recuperação do worker, transporte

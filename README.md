@@ -33,7 +33,6 @@ específicas de participantes de produção.
 
 ```bash
 npm test
-npm run test:db
 npm run test:api:local
 npm run test:worker
 npm run test:media
@@ -46,7 +45,6 @@ npm run build
 ```
 
 `test:api:local` cria fixtures identificadas no Auth/PostgREST local e as preserva para inspeção.
-`test:db` aplica as migrations em transação e desfaz somente suas fixtures ao terminar.
 
 Com `CATALOG_DATABASE_URL` configurada para o catálogo local:
 

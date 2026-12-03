@@ -74,6 +74,7 @@ try {
     let header = false;
     let version = 0;
     let lastTable = -1;
+    const tableColumns = new Map<string, Set<string>>();
     let count = 0;
     for await (const line of createInterface({
       input: gzip,
@@ -98,8 +99,23 @@ try {
       const row = version >= 2 ? record.rowJson : JSON.stringify(record.row);
       if (typeof row !== "string" || !row.trimStart().startsWith("{"))
         throw Error("Invalid snapshot record");
+      const table = tables[index];
+      let columns = tableColumns.get(table);
+      if (!columns) {
+        const result = await client.query<{ column_name: string }>(
+          "SELECT column_name FROM information_schema.columns WHERE table_schema=current_schema() AND table_name=$1",
+          [table],
+        );
+        columns = new Set(result.rows.map((column) => column.column_name));
+        tableColumns.set(table, columns);
+      }
+      const present = Object.keys(JSON.parse(row))
+        .filter((key) => columns.has(key))
+        .map((key) => `"${key}"`)
+        .join(",");
+      if (!present) throw Error("Invalid snapshot record");
       await client.query(
-        `INSERT INTO ${tables[index]} SELECT * FROM jsonb_populate_record(NULL::${tables[index]},$1)`,
+        `INSERT INTO ${table} (${present}) SELECT ${present} FROM jsonb_populate_record(NULL::${table},$1)`,
         [row],
       );
       count++;

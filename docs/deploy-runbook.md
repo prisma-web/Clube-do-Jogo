@@ -363,8 +363,10 @@ no bucket).
 - [ ] Configure o worker de push (`/api/push/worker`) para rodar a cada 1–5 minutos com o header
       `Authorization: Bearer $CRON_SECRET`. Ele entrega a outbox, os pushes por pessoa e os lembretes
       de encontros. Agende-o **mesmo sem Expo configurado**: sem ele os lembretes não viram
-      notificação in-app. Use um Vercel Cron (`vercel.json` com `crons`; a Vercel envia o `CRON_SECRET`
-      sozinha) ou um agendador externo.
+      notificação in-app. O plano Hobby da Vercel só agenda uma vez por dia, então quem chama é o
+      workflow **Push worker** (`.github/workflows/push-worker.yml`), a cada 5 minutos, a partir da
+      `master`. Ele lê o secret `CRON_SECRET` do environment Production do GitHub, que precisa ter o
+      mesmo valor da variável `CRON_SECRET` da Vercel; sem o secret, ele só avisa e não chama nada.
 
 ## 5. Catálogo em produção (versão B)
 
