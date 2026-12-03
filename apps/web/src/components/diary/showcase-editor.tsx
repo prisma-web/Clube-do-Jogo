@@ -25,7 +25,6 @@ import type { DiaryGame } from "@/lib/diary";
 import type { ProfileShowcase } from "@/lib/profile-showcase";
 import { cn } from "@/lib/utils";
 import { userErrorMessage } from "@/lib/user-errors";
-import { useDiscardGuard } from "./discard-guard";
 import { ShowcaseStage, type StagePanel } from "./showcase-stage";
 
 const BACKDROP_MAX = 5;
@@ -321,15 +320,15 @@ export function ShowcaseEditor({
   onSave: (showcase: ProfileShowcase) => Promise<void>;
 }) {
   const [dirty, setDirty] = useState(false);
-  const guard = useDiscardGuard(dirty, () => {
-    setDirty(false);
-    onOpenChange(false);
-  });
   return (
     <>
       <Sheet
         open={open}
-        onOpenChange={(next) => (next ? onOpenChange(true) : guard.onOpenChange(false))}
+        dirty={dirty}
+        onOpenChange={(next) => {
+          if (!next) setDirty(false);
+          onOpenChange(next);
+        }}
         title="Editar vitrine"
         className="sm:w-[min(720px,calc(100vw-2rem))]"
       >
@@ -347,7 +346,6 @@ export function ShowcaseEditor({
           <div className="min-h-[24rem]" aria-busy="true" />
         )}
       </Sheet>
-      {guard.dialog}
     </>
   );
 }

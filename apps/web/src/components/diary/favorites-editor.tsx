@@ -10,7 +10,6 @@ import { Sheet } from "@/components/ui/sheet";
 import { Grip, useSortable } from "@/components/ui/sortable";
 import { diaryKeys, fetchFavorites, type DiaryGame, type FavoriteEntry } from "@/lib/diary";
 import { cn } from "@/lib/utils";
-import { useDiscardGuard } from "./discard-guard";
 import { useAudienceKey, useProfileAudience } from "./profile-audience";
 import { GamePicker } from "./game-picker";
 import { personal, useDiary } from "./scope";
@@ -148,10 +147,9 @@ export const FavoritesEditor = personal(function FavoritesEditor({ open, onOpenC
     setDirty(false);
     onOpenChange(false);
   };
-  const guard = useDiscardGuard(dirty, close);
   return (
     <>
-      <Sheet open={open} onOpenChange={(next) => (next ? onOpenChange(true) : guard.onOpenChange(false))} title="Favoritos do perfil">
+      <Sheet open={open} dirty={dirty} onOpenChange={(next) => (next ? onOpenChange(true) : close())} title="Favoritos do perfil">
         {favorites.data ? (
           <Editor
             initial={highlights}
@@ -166,7 +164,6 @@ export const FavoritesEditor = personal(function FavoritesEditor({ open, onOpenC
           <div className="min-h-[24rem]" aria-busy="true" />
         )}
       </Sheet>
-      {guard.dialog}
     </>
   );
 });
