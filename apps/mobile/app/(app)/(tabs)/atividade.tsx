@@ -7,19 +7,18 @@ import {
   GAME_STATUS_LABELS,
   countGames,
   formatAgo,
-  isNotificationKind,
-  notificationText,
   type FriendActivityItem,
-  type UserNotification,
 } from '@clube-do-jogo/domain';
+import type { NotificationEntry } from '@clube-do-jogo/data';
 import { gameCoverUrl } from '@/lib/media';
 import { Screen } from '@/components/Screen';
 import { Avatar } from '@/components/Avatar';
 import { SwipeTabs, type SwipeTabOption } from '@/components/SwipeTabs';
 import { EmptyState, ErrorState, LoadingState } from '@/components/StateViews';
 import { useLoadingHold } from '@/hooks/use-loader-visible';
+import { NotificationRow } from '@/features/notifications/NotificationRow';
 import { Stars } from '@/features/diary/Stars';
-import { usePersistentState } from '@/hooks/use-persistent-state';
+import { useSectionTab } from '@/hooks/use-section-tab';
 import { useTabScrollToTop } from '@/hooks/use-tab-scroll-to-top';
 import { parsePushDestination, pushDestinationClubSlug } from '@/platform/push-navigation';
 import { useApp } from '@/state/app-provider';
@@ -31,7 +30,7 @@ type Tab = 'notificacoes' | 'amigos';
 export default function ActivityScreen() {
   const styles = useStyles();
   const { isDemo } = useApp();
-  const [tab, setTab, tabStatus] = usePersistentState<Tab>('clube-do-jogo:mobile:activity-tab', 'notificacoes');
+  const [tab, setTab] = useSectionTab<Tab>('notificacoes');
   const notifications = useNotifications();
   const unread = notifications.data?.filter(item => !item.read_at).length ?? 0;
   const options: ReadonlyArray<SwipeTabOption<Tab>> = [
@@ -41,32 +40,29 @@ export default function ActivityScreen() {
   return (
     <Screen scroll={false} contentContainerStyle={styles.noPad}>
       <Text style={styles.pageTitle}>Atividade</Text>
-      {tabStatus.hydrated ? (
-        <SwipeTabs options={options} value={tab} onChange={setTab} fill barStyle={styles.segmented} accessibilityLabel="Seções da atividade">
-          {item => isDemo ? (
-            <EmptyState icon="notifications-outline" title="Sem atividade na demonstração" />
-          ) : item === 'notificacoes' ? (
-            <Notifications query={notifications} />
-          ) : (
-            <Friends />
-          )}
-        </SwipeTabs>
-      ) : null}
+      <SwipeTabs options={options} value={tab} onChange={setTab} fill barStyle={styles.segmented} accessibilityLabel="Seções da atividade">
+        {item => isDemo ? (
+          <EmptyState icon="notifications-outline" title="Sem atividade na demonstração" />
+        ) : item === 'notificacoes' ? (
+          <Notifications query={notifications} />
+        ) : (
+          <Friends />
+        )}
+      </SwipeTabs>
     </Screen>
   );
 }
 
 function Notifications({ query }: { query: ReturnType<typeof useNotifications> }) {
-  const colors = useThemeColors();
   const styles = useStyles();
   const router = useRouter();
   const { clubs, clubId, selectClub } = useApp();
   const markRead = useMarkNotificationsRead();
-  const listRef = useTabScrollToTop<FlatList<UserNotification>>();
+  const listRef = useTabScrollToTop<FlatList<NotificationEntry>>();
   const items = query.data ?? [];
   const unread = items.some(item => !item.read_at);
 
-  async function open(notification: UserNotification) {
+  async function open(notification: NotificationEntry) {
     if (!notification.read_at) markRead.mutate([notification.id]);
     const intent = parsePushDestination(notification.href);
     if (!intent) return;
@@ -93,32 +89,9 @@ function Notifications({ query }: { query: ReturnType<typeof useNotifications> }
           <Text style={styles.markAllLabel}>Marcar todas como lidas</Text>
         </Pressable>
       ) : null}
-      renderItem={({ item }) => {
-        const detail = notificationDetail(item);
-        return (
-          <Pressable onPress={() => void open(item)} accessibilityRole="button" style={({ pressed }) => [styles.row, !item.read_at && styles.rowUnread, pressed && styles.pressed]}>
-            <View style={[styles.dot, !item.read_at && { backgroundColor: colors.violet400 }]} accessibilityLabel={item.read_at ? undefined : 'Não lida'} />
-            <View style={styles.text}>
-              <Text style={[styles.title, !item.read_at && styles.titleUnread]}>
-                {isNotificationKind(item.kind) ? notificationText(item) : 'Novidade no clube'}
-              </Text>
-              {detail ? <Text style={styles.detail} numberOfLines={2}>{detail}</Text> : null}
-              <Text style={styles.when}>{formatAgo(item.created_at)}</Text>
-            </View>
-          </Pressable>
-        );
-      }}
+      renderItem={({ item }) => <NotificationRow notification={item} showClub={clubs.length > 1} onPress={() => void open(item)} />}
     />
   );
-}
-
-function notificationDetail(notification: UserNotification) {
-  const { payload, kind } = notification;
-  const parts: string[] = [];
-  if (kind.startsWith('message_') && payload.preview) parts.push(`“${payload.preview}”`);
-  if (kind.startsWith('meeting_') && payload.location_name) parts.push(String(payload.location_name));
-  if (payload.club_name) parts.push(payload.club_name);
-  return parts.join(' · ');
 }
 
 function Friends() {
@@ -199,15 +172,10 @@ const useStyles = themedStyles((colors, { decor }) => ({
   pageTitle: { ...typography.h1, color: colors.foreground, paddingHorizontal: spacing.lg, paddingTop: spacing.md },
   segmented: { marginHorizontal: spacing.lg, marginVertical: spacing.md },
   list: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xxxl * 2, gap: spacing.sm },
-  markAll: { alignSelf: 'flex-end', paddingVertical: spacing.xs },
+  markAll: { alignSelf: 'flex-end', minHeight: 44, justifyContent: 'center' },
   markAllLabel: { fontSize: 13, fontWeight: '700', color: colors.violet300 },
-  row: { flexDirection: 'row', gap: spacing.md, borderRadius: radii.lg, backgroundColor: colors.card, padding: spacing.md, ...decorSquare(decor) },
-  rowUnread: { backgroundColor: colors.surfaceSoft },
-  pressed: { opacity: 0.8 },
-  dot: { width: 8, height: 8, borderRadius: 4, marginTop: 6 },
   text: { flex: 1, minWidth: 0, gap: 2 },
   title: { fontSize: 15, color: colors.zinc300 },
-  titleUnread: { color: colors.foreground, fontWeight: '700' },
   name: { fontWeight: '800', color: colors.foreground },
   detail: { fontSize: 13, color: colors.zinc400 },
   when: { fontSize: 12, color: colors.zinc500, marginTop: 2 },

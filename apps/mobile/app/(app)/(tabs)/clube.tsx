@@ -28,6 +28,8 @@ import { CycleActions } from '@/features/club/CycleActions';
 import { CycleHero, type ProgressRow } from '@/features/club/CycleHero';
 import { NextMeeting } from '@/features/club/NextMeeting';
 import { Stars } from '@/features/diary/Stars';
+import { MessageBubble } from '@/features/timeline/MessageBubble';
+import { useSectionTab } from '@/hooks/use-section-tab';
 import { useApp } from '@/state/app-provider';
 import { nextMeeting, useClubCycles, useClubMeetings } from '@/state/club-queries';
 import { useGameDiary } from '@/state/diary-queries';
@@ -58,7 +60,7 @@ function ClubPage() {
   const router = useRouter();
   const { userId, club, clubs, isDemo, isAdmin, activeMonth, selectedMonth, setSelectedMonth } = useApp();
   const [pickerOpen, setPickerOpen] = useState(false);
-  const [tab, setTab] = useState<ClubTab>('agora');
+  const [tab, setTab] = useSectionTab<ClubTab>('agora');
 
   useFocusEffect(useCallback(() => {
     if (selectedMonth !== activeMonth) setSelectedMonth(activeMonth);
@@ -252,19 +254,22 @@ function ProgressLabel({ status }: { status: ProgressRow['status'] }) {
 
 function ConversationPreview({ comments, loading }: { comments: ClubComment[] | undefined; loading: boolean }) {
   const styles = useStyles();
+  const { userId } = useApp();
   if (loading && !comments) return <LoadingState label="Carregando conversa…" />;
   const latest = [...(comments ?? [])].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 3).reverse();
   if (!latest.length) return <Text style={styles.muted}>Ninguém escreveu ainda.</Text>;
   return (
-    <View style={styles.messages}>
+    <View>
       {latest.map(comment => (
-        <View key={comment.id} style={styles.message}>
-          <Avatar uri={comment.profile?.avatar_url} crop={comment.profile?.avatar_crop} name={comment.profile?.name} size={28} />
-          <View style={styles.messageBubble}>
-            <Text style={styles.messageAuthor} numberOfLines={1}>{comment.profile?.name || 'Membro'}</Text>
-            <Text style={styles.messageBody} numberOfLines={2}>{comment.spoiler ? spoilerTagLabel(comment.spoiler.hint) : comment.body}</Text>
-          </View>
-        </View>
+        <MessageBubble
+          key={comment.id}
+          mine={comment.user_id === userId}
+          first
+          author={comment.profile}
+          body={comment.spoiler ? spoilerTagLabel(comment.spoiler.hint) : comment.body}
+          time={comment.created_at}
+          lines={2}
+        />
       ))}
     </View>
   );
@@ -367,19 +372,6 @@ const useStyles = themedStyles(colors => ({
   progressLabel: { fontSize: 13, fontWeight: '700' },
   cta: { height: 42, borderRadius: radii.full, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surfaceDeep, marginTop: spacing.xs },
   ctaLabel: { fontSize: 15, fontWeight: '800', color: colors.violet300 },
-  messages: { gap: spacing.md },
-  message: { flexDirection: 'row', gap: spacing.sm },
-  messageBubble: {
-    flexShrink: 1,
-    borderRadius: radii.lg,
-    borderWidth: 1,
-    borderColor: colors.hairline,
-    backgroundColor: colors.bubble,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-  },
-  messageAuthor: { fontSize: 13, fontWeight: '700', color: colors.zinc300 },
-  messageBody: { fontSize: 14, color: colors.foreground, marginTop: 1 },
   composeFake: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', height: 42, borderRadius: radii.full, paddingHorizontal: spacing.md, backgroundColor: colors.surfaceDeep, marginTop: spacing.xs },
   composeFakeText: { fontSize: 14, color: colors.zinc500 },
   pickerList: { padding: spacing.sm },

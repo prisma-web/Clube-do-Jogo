@@ -361,7 +361,7 @@ export function hashString(value: string): number {
 }
 
 export function shouldShowGotyBadge(pathname: string): boolean {
-  return !(pathname === '/goty-2026' || pathname.startsWith('/goty-2026/'));
+  return !(pathname === '/clube/conversa' || pathname === '/goty-2026' || pathname.startsWith('/goty-2026/'));
 }
 
 export function isGotyBadgeVisible(pathname: string, keyboardVisible: boolean): boolean {

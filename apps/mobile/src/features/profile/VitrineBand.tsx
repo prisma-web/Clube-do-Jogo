@@ -150,14 +150,14 @@ export function VitrineBand({ seed, games, framing, tone, intensity, width, live
               />
             );
           })}
-          <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.background, opacity: 0.22 }]} />
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.background, opacity: 0.1 }]} />
           {theme.isLight ? <View style={[StyleSheet.absoluteFill, styles.lightWash]} /> : null}
           <View style={[StyleSheet.absoluteFill, theme.isLight ? styles.vignetteLight : styles.vignette]} />
         </Animated.View>
       ) : blank ? (
         <>
           <BlankPanels seed={seed} width={width} tint={tone.saturation > 0 || tone.key === 'accent' ? tint : 'hsl(0, 0%, 50%)'} />
-          <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.background, opacity: 0.22 }]} />
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.background, opacity: 0.1 }]} />
           {theme.isLight ? <View style={[StyleSheet.absoluteFill, styles.lightWash]} /> : null}
         </>
       ) : null}
@@ -258,9 +258,9 @@ const styles = StyleSheet.create({
   blank: { backgroundColor: 'hsl(198, 20%, 9%)' },
   blankShade: { experimental_backgroundImage: 'linear-gradient(160deg, transparent, rgba(0,0,0,0.55) 85%)' },
   lighten: { backgroundColor: 'hsl(198, 50%, 9%)', mixBlendMode: 'lighten' },
-  panelVignette: { experimental_backgroundImage: 'radial-gradient(ellipse 70% 65% at 50% 45%, transparent 40%, rgba(0,0,0,0.6))' },
+  panelVignette: { experimental_backgroundImage: 'radial-gradient(ellipse 80% 80% at 50% 45%, transparent 55%, rgba(0,0,0,0.25))' },
   lightWash: { backgroundColor: 'rgba(255,255,255,0.5)' },
-  vignette: { experimental_backgroundImage: 'radial-gradient(ellipse at 50% 40%, transparent 45%, rgba(0,0,0,0.6) 100%)' },
-  vignetteLight: { experimental_backgroundImage: 'radial-gradient(ellipse at 50% 40%, transparent 45%, rgba(0,0,0,0.12) 100%)' },
+  vignette: { experimental_backgroundImage: 'radial-gradient(ellipse at 50% 40%, transparent 60%, rgba(0,0,0,0.22) 100%)' },
+  vignetteLight: { experimental_backgroundImage: 'radial-gradient(ellipse at 50% 40%, transparent 60%, rgba(0,0,0,0.06) 100%)' },
   dimmed: { opacity: 0.55 },
 });

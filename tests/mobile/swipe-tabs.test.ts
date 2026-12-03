@@ -5,6 +5,7 @@ import {
   SWIPE_ENTRANCE,
   SWIPE_FOLLOW,
   isNearScreenEdge,
+  isSidewaysDrag,
   panelStartOffset,
   swipeCommitIndex,
   swipeEntranceOffset,
@@ -70,4 +71,11 @@ test('a tab changed past its beginning starts at its beginning, below the bar', 
   assert.equal(panelStartOffset(400, 400), null);
   assert.equal(panelStartOffset(1500, 400), 320);
   assert.equal(panelStartOffset(90, 40), 0);
+});
+
+test('only a drag that goes sideways takes the touch away from a button', () => {
+  assert.equal(isSidewaysDrag(10, 4), true);
+  assert.equal(isSidewaysDrag(-24, 10), true);
+  assert.equal(isSidewaysDrag(9, 0), false);
+  assert.equal(isSidewaysDrag(12, 30), false);
 });
