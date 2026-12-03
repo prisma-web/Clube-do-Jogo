@@ -27,13 +27,16 @@ test('the backdrop shows the chosen games in order, or the automatic cover', () 
 
 test('the automatic cover is the first five visible favorites, or games from the library', () => {
   const game = (id: string) => ({ id, image_url: `https://x/${id}.webp` });
-  const favorite = (id: string, hidden = false) => ({ game: game(id), position: null, hidden });
+  const favorite = (id: string, hidden = false) => ({ game: game(id), position: null as number | null, created_at: '2026-11-01T00:00:00+00:00', hidden });
   const ids = (games: Array<{ id: string }>) => games.map(({ id }) => id).join('');
   const library = ['x', 'a', 'x', 'y'].map(game);
   assert.equal(ids(automaticCover([...'abcdefg'].map((id) => favorite(id, id === 'b')), library)), 'acdef');
   assert.equal(ids(automaticCover([{ ...favorite('n'), game: { id: 'n', image_url: ' ' } }, favorite('a')])), 'a', 'a game without a picture leaves its place');
   assert.equal(ids(automaticCover([favorite('a', true)], library)), 'xy', 'a hidden favorite does not come back through the library');
   assert.deepEqual(automaticCover([], []), []);
+  const highlighted = [{ ...favorite('a'), position: 1 }, { ...favorite('b'), position: 2 }, favorite('c'), favorite('d')];
+  assert.equal(ids(automaticCover(highlighted)), 'ab', 'a cover made of highlights keeps its games');
+  assert.equal(ids(automaticCover([...highlighted, { ...favorite('e'), created_at: '2026-12-05T00:00:00+00:00' }])), 'abe', 'a new favorite still joins it');
 });
 
 test('framing: stored values are clamped, missing or broken ones fall back to the automatic framing', () => {

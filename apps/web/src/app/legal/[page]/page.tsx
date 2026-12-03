@@ -15,7 +15,7 @@ const documents: Record<
       ],
       [
         "Visibilidade",
-        "Sua biblioteca é privada por padrão. Dados do clube são acessíveis a seus membros conforme as permissões. E-mail não faz parte do perfil público.",
+        "Sua biblioteca é privada por padrão. Seus jogos favoritos aparecem no seu perfil público, para qualquer pessoa, a menos que você os esconda. Dados do clube são acessíveis a seus membros conforme as permissões. E-mail não faz parte do perfil público.",
       ],
       [
         "Armazenamento e segurança",

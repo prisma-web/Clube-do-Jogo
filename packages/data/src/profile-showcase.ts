@@ -18,6 +18,7 @@ export interface ProfileShowcase {
 export const DEFAULT_SHOWCASE: ProfileShowcase = { gameIds: null, games: [], tone: null, framing: null, intensity: null };
 
 const UNDEFINED_COLUMN = '42703';
+const UNIQUE_VIOLATION = '23505';
 
 export async function fetchProfileShowcase(supabase: DataSupabaseClient, userId: string): Promise<ProfileShowcase> {
   const showcase = await readShowcase(supabase, userId);
@@ -82,4 +83,31 @@ export async function saveFavoriteArrangement(supabase: DataSupabaseClient, user
   }
   const { error } = await supabase.rpc('arrange_favorite_games', { shown_ids: shown, hidden_ids: hidden });
   if (error) throw error;
+}
+
+export interface FavoritePlace {
+  position: number | null;
+  hidden?: boolean;
+  created_at: string;
+}
+
+export async function addFavorite(supabase: DataSupabaseClient, userId: string, gameId: string, restored?: FavoritePlace | null): Promise<void> {
+  const { error } = await supabase.from('favorite_games').upsert(
+    {
+      user_id: userId,
+      game_id: gameId,
+      ...(restored && { created_at: restored.created_at }),
+      ...(restored?.position && { position: restored.position }),
+      ...(restored?.hidden && { hidden: true }),
+    },
+    { onConflict: 'user_id,game_id' },
+  );
+  if (error?.code === UNIQUE_VIOLATION && restored?.position) return addFavorite(supabase, userId, gameId, { ...restored, position: null });
+  if (error) throw error;
+}
+
+export async function removeFavorite(supabase: DataSupabaseClient, userId: string, gameId: string): Promise<FavoritePlace | null> {
+  const { data, error } = await supabase.from('favorite_games').delete().eq('user_id', userId).eq('game_id', gameId).select('*').maybeSingle();
+  if (error) throw error;
+  return data;
 }
