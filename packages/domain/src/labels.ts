@@ -4,6 +4,7 @@ import type { GotyCategorySection, GotyEventStatus } from './goty';
 import type { LibraryQuickFilter, LibrarySortMode } from './library';
 import type { MonthStoryMilestoneKind } from './month-closing';
 import type { RetrospectiveHighlightKind, RetrospectiveScope } from './retrospective';
+import type { ProfileNumber, ProfileTab } from './profile-view';
 import type { AppRole, DiscoverSource, ProgressStatus, RatingCriterion, VoteChoice, VoteReason } from './types';
 
 export const voteChoiceLabels: Readonly<Record<VoteChoice, string>> = {
@@ -31,6 +32,18 @@ export const progressStatusLabels: Readonly<Record<ProgressStatus, string>> = {
   not_started: 'Não iniciado',
   started: 'Comecei',
   finished: 'Finalizado',
+};
+
+export const profileTabLabels: Readonly<Record<ProfileTab, string>> = {
+  diario: 'Diário',
+  jogos: 'Jogos',
+  listas: 'Listas',
+};
+
+export const profileNumberLabels: Readonly<Record<ProfileNumber, { one: string; many: string }>> = {
+  logs: { one: 'registro', many: 'registros' },
+  followers: { one: 'seguidor', many: 'seguidores' },
+  following: { one: 'seguindo', many: 'seguindo' },
 };
 
 export const libraryQuickFilterLabels: Readonly<Record<LibraryQuickFilter, string>> = {
