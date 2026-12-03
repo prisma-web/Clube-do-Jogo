@@ -99,7 +99,7 @@ export function PurchaseHistory({ clubId, onResume }: { clubId: string; onResume
                     </span>
                   </div>
                   <p className="mt-1 break-all text-caption text-label-3">Pedido {order.id}</p>
-                  {order.status === "pending" && (
+                  {order.status === "pending" && order.product !== "theme" && (
                     <Button variant="tinted" size="sm" className="mt-2" onClick={() => onResume(order)}>
                       Retomar pagamento
                     </Button>

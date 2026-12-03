@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { getSelectableThemes, type ThemeId } from "@clube-do-jogo/domain/themes";
 import { maskInviteCodeInput, parseInviteInput } from "@clube-do-jogo/domain/invites";
 import { useApp } from "@/components/app-provider";
 import { useClub } from "@/components/club-provider";
@@ -183,12 +182,10 @@ export function JoinClubSheet({ open, onOpenChange }: { open: boolean; onOpenCha
 }
 
 export function CreateClubSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
-  const { isDemo, unlockedThemeIds } = useApp();
+  const { isDemo } = useApp();
   const toast = useToast();
   const newClub = useOpenNewClub();
-  const themes = getSelectableThemes(unlockedThemeIds);
   const [name, setName] = useState("");
-  const [theme, setTheme] = useState<ThemeId>("original");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -210,8 +207,6 @@ export function CreateClubSheet({ open, onOpenChange }: { open: boolean; onOpenC
       });
       if (failure) throw new Error(clubErrorMessage(failure, "Não foi possível criar o clube. Tente novamente."));
       const created = data as { id: string; slug: string };
-      if (theme !== "original")
-        await supabase.from("club_settings").update({ active_theme: theme }).eq("club_id", created.id);
       setName("");
       toast.show({ message: `${clubName} criado. Convide o pessoal!` });
       onOpenChange(false);
@@ -230,7 +225,7 @@ export function CreateClubSheet({ open, onOpenChange }: { open: boolean; onOpenC
       title="Criar clube"
     >
       <form onSubmit={create} className="space-y-5 pt-1">
-        <DiscardGuard value={{ name, theme }} />
+        <DiscardGuard value={name} />
         <TextField
           label="Nome do clube"
           required
@@ -241,41 +236,6 @@ export function CreateClubSheet({ open, onOpenChange }: { open: boolean; onOpenC
           onChange={(event) => setName(event.target.value)}
           error={error || undefined}
         />
-        <fieldset>
-          <legend className="mb-1.5 px-1 text-footnote font-medium text-label-2">Tema do clube</legend>
-          <div role="radiogroup" aria-label="Tema do clube" className="grid grid-cols-3 gap-2">
-            {themes.map((item) => {
-              const selected = item.id === theme;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={selected}
-                  onClick={() => setTheme(item.id)}
-                  className={cn(
-                    "flex min-h-[4.5rem] flex-col items-center justify-center gap-2 rounded-control bg-fill-3 px-2 py-2.5 text-footnote transition-colors",
-                    selected
-                      ? "font-semibold text-label shadow-[inset_0_0_0_2px_var(--accent)]"
-                      : "text-label-2 hover:bg-fill-2",
-                  )}
-                >
-                  <span aria-hidden className="flex">
-                    {item.colors.map((color, index) => (
-                      <span
-                        key={index}
-                        style={{ background: color }}
-                        className="-ml-1.5 size-5 rounded-full shadow-[0_0_0_1.5px_var(--bg)] first:ml-0"
-                      />
-                    ))}
-                  </span>
-                  <span className="max-w-full truncate">{item.name}</span>
-                </button>
-              );
-            })}
-          </div>
-          <p className="mt-1.5 px-1 text-footnote text-label-2">Dá para trocar depois nas configurações do clube.</p>
-        </fieldset>
         <Button type="submit" block loading={busy || newClub.opening}>
           Criar clube
         </Button>
