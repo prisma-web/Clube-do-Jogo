@@ -5,6 +5,7 @@ export * from './progress';
 export * from './dates';
 export * from './ratings';
 export * from './library';
+export * from './shelf-filters';
 export * from './demo';
 export * from './game-cover';
 export * from './game-facts';
