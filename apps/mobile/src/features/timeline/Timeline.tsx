@@ -63,6 +63,7 @@ function Discussion({ gameId, clubMonth, fill = false }: TimelineProps) {
   const progress = useProgress(gameId).data;
   const { layer, open, close } = useSheetLayer<Layer>();
   const input = useRef<TextInput>(null);
+  const list = useRef<FlatList<MessageRowItem>>(null);
 
   const [body, setBody] = useState('');
   const [spoiler, setSpoiler] = useState<SpoilerDraft>(noSpoiler);
@@ -105,7 +106,10 @@ function Discussion({ gameId, clubMonth, fill = false }: TimelineProps) {
     if (draft?.kind === 'edit') {
       updateComment.mutate({ ...message, commentId: draft.comment.id, expectedUpdatedAt: draft.comment.updated_at }, { onSuccess: reset });
     } else {
-      createComment.mutate({ ...message, parentId: draft?.comment.id ?? null }, { onSuccess: reset });
+      createComment.mutate({ ...message, parentId: draft?.comment.id ?? null }, { onSuccess: () => {
+        reset();
+        list.current?.scrollToOffset({ offset: 0, animated: true });
+      } });
     }
   }
 
@@ -215,6 +219,7 @@ function Discussion({ gameId, clubMonth, fill = false }: TimelineProps) {
     <AboveKeyboard>
       {rows.length ? (
         <FlatList
+          ref={list}
           inverted
           data={newestFirst}
           keyExtractor={rowKey}
