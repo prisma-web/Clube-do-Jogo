@@ -5,6 +5,7 @@ import { cycleGameName } from "@clube-do-jogo/domain";
 import Link from "@/components/app-link";
 import type { Club } from "@/components/club-context";
 import { GameCover } from "@/components/game-cover";
+import { ProgressCounts } from "@/components/progress-list";
 import { AvatarStack } from "@/components/ui/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { clubHomeHref } from "@/lib/sections";
@@ -45,7 +46,7 @@ function timeLeft(endsAt: string | null) {
 function CycleLine({ summary }: { summary: ClubCardSummary | undefined }) {
   if (summary === undefined)
     return (
-      <div className="flex min-h-[4.5rem] items-center gap-3 px-4 py-3">
+      <div className="flex min-h-[6.75rem] items-center gap-3 px-4 py-3">
         <Skeleton className="h-[3.25rem] w-10 rounded-[6px]" />
         <div className="flex-1 space-y-2">
           <Skeleton className="h-3 w-1/3" />
@@ -55,15 +56,8 @@ function CycleLine({ summary }: { summary: ClubCardSummary | undefined }) {
     );
   const game = summary.cycle?.game;
   const left = timeLeft(summary.cycle?.ends_at || null);
-  const progress =
-    [
-      summary.finished > 0 && `${summary.finished} ${summary.finished === 1 ? "finalizou" : "finalizaram"}`,
-      summary.playing > 0 && `${summary.playing} jogando`,
-    ]
-      .filter(Boolean)
-      .join(" · ") || "Ninguém começou ainda";
   return (
-    <div className="flex min-h-[4.5rem] items-center gap-3 px-4 py-3">
+    <div className="flex min-h-[6.75rem] items-center gap-3 px-4 py-3">
       {game ? (
         <GameCover
           src={game.image_url || undefined}
@@ -78,7 +72,7 @@ function CycleLine({ summary }: { summary: ClubCardSummary | undefined }) {
               {cycleGameName(summary.cycle!)}{left ? ` · ${left}` : ""}
             </p>
             <p className="truncate text-headline text-label">{game.title}</p>
-            <p className="truncate text-footnote text-label-2">{progress}</p>
+            <ProgressCounts finished={summary.finished} playing={summary.playing} className="mt-1" />
           </>
         ) : (
           <>
@@ -158,7 +152,7 @@ export function ClubShowcaseSkeleton() {
   return (
     <div className="card overflow-hidden" aria-hidden>
       <Skeleton className="h-40 rounded-none min-[600px]:h-48" />
-      <div className="flex min-h-[4.5rem] items-center gap-3 px-4 py-3">
+      <div className="flex min-h-[6.75rem] items-center gap-3 px-4 py-3">
         <Skeleton className="h-[3.25rem] w-10 rounded-[6px]" />
         <div className="flex-1 space-y-2">
           <Skeleton className="h-3 w-1/3" />

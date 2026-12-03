@@ -255,7 +255,10 @@ function PlayersBlock({ stage, scale, onOpenMember }: { stage: RetrospectiveStag
   const players = stage.members.filter(member => member.status !== 'not_started');
   return (
     <Card>
-      <SectionTitle>Quem jogou · {stage.finishersCount} de {stage.memberCount} zeraram</SectionTitle>
+      <div className="flex items-baseline justify-between gap-3">
+        <SectionTitle>Quem jogou</SectionTitle>
+        <span className="tabular shrink-0 text-footnote text-label-2">{stage.finishersCount} de {stage.memberCount} zeraram</span>
+      </div>
       {players.length ? (
         <ul className="flex flex-wrap gap-x-5">
           {players.map(member => (
@@ -342,9 +345,10 @@ function PersonalStageBlock({ stage, personal, comparison, scale }: { stage: Ret
       </div>
       <dl className="divide-y divide-separator text-subhead [&>div]:flex [&>div]:items-baseline [&>div]:justify-between [&>div]:gap-4 [&>div]:py-2.5 [&_dd]:text-right [&_dd]:text-label [&_dt]:min-w-0 [&_dt]:text-label-2">
         <div><dt>Progresso</dt><dd>{progressStatusLabels[mine?.status ?? 'not_started']}</dd></div>
-        <div><dt>Nota</dt><dd className="tabular">{mine?.rating == null ? '–' : formatRating(mine.rating, scale)}{mine?.clubAverageRating != null && <span className="text-label-2"> · clube {formatRating(mine.clubAverageRating, scale)}</span>}</dd></div>
+        <div><dt>Nota</dt><dd className="tabular">{mine?.rating == null ? '–' : formatRating(mine.rating, scale)}</dd></div>
+        {mine?.clubAverageRating != null && <div><dt>Nota do clube</dt><dd className="tabular">{formatRating(mine.clubAverageRating, scale)}</dd></div>}
         <div><dt>Voto</dt><dd>{mine?.myVote ? voteChoiceLabels[mine.myVote] : 'Sem voto registrado'}{mine?.myVote === 'would_not_play' && <span className="text-label-2"> · {voteReasonLabel(mine.myVoteReason)}</span>}</dd></div>
-        {comparison.kind === 'club' && <div><dt>Clube</dt><dd className="tabular">{stage.finishersCount} de {stage.memberCount} zeraram · {stage.averageRating === null ? '–' : formatRating(stage.averageRating, scale)}</dd></div>}
+        {comparison.kind === 'club' && <div><dt>Clube</dt><dd className="tabular">{stage.finishersCount} de {stage.memberCount} zeraram</dd></div>}
         {compare && <div><dt className="truncate">{memberName(compare.profile)}</dt><dd className="tabular">{progressStatusLabels[theirs?.status ?? 'not_started']} · {theirs?.rating == null ? '–' : formatRating(theirs.rating, scale)}</dd></div>}
         {personal.isSelf && <div><dt className="flex items-center gap-2">Anotações <SelfOnlyBadge /></dt><dd className="tabular">{formatCount(mine?.notesCount ?? 0)}</dd></div>}
       </dl>

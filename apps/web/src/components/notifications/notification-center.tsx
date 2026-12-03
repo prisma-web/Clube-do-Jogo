@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import Link from "@/components/app-link";
 import { useClub } from "@/components/club-provider";
+import { Bubble } from "@/components/ui/bubble";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { QueryState } from "@/components/ui/query-state";
@@ -36,6 +37,7 @@ import {
   groupByDay,
   markNotificationsRead,
   notificationDetail,
+  notificationMessage,
   notificationHref,
   notificationTitle,
   type UserNotification,
@@ -194,6 +196,7 @@ export function NotificationCenter() {
                         const Icon = ICONS[notification.kind] || Bell;
                         const isUnread = !notification.read_at;
                         const detail = notificationDetail(notification);
+                        const message = notificationMessage(notification);
                         return (
                           <li key={notification.id}>
                             <Link
@@ -222,6 +225,13 @@ export function NotificationCenter() {
                                   {isUnread && <span className="sr-only">Não lida: </span>}
                                   {notificationTitle(notification)}
                                 </span>
+                                {message && (
+                                  <Bubble className="mt-1.5 w-fit max-w-full">
+                                    <span className="line-clamp-2 text-subhead text-label [overflow-wrap:anywhere]">
+                                      {message}
+                                    </span>
+                                  </Bubble>
+                                )}
                                 {detail && (
                                   <span className="mt-0.5 line-clamp-2 text-subhead text-label-2 [overflow-wrap:anywhere]">
                                     {detail}

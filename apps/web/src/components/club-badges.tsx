@@ -119,7 +119,7 @@ export function BadgeShelf({ userId, own }: { userId: string; own: boolean }) {
   if (!badges.length && !own) return null;
   return (
     <section aria-labelledby="club-badges-title" className="club-badges" data-testid="club-badges">
-      <h2 id="club-badges-title" className="list-title mb-1.5 px-4">Selos · {badges.length}</h2>
+      <h2 id="club-badges-title" className="list-title mb-1.5 px-4">Selos{badges.length > 0 && <span className="tabular ml-1.5 text-label-3">{badges.length}</span>}</h2>
       {badges.length
         ? <ul className="grid gap-2.5 sm:grid-cols-2">{badges.map(badge => <BadgeCard key={badge.id} badge={badge} />)}</ul>
         : <p className="card px-4 py-5 text-center text-subhead text-label-2">{clubBadgesEmptyLabel}</p>}

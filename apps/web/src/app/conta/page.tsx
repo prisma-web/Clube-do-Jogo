@@ -125,12 +125,7 @@ export default function AccountSettings() {
         />
       )}
 
-      <section className="min-w-0">
-        <h2 className="list-title mb-1.5 px-4">Tema</h2>
-        <div className="card p-3">
-          <ThemeSelector />
-        </div>
-      </section>
+      <ThemeSelector />
 
       <ListSection title="Notificações">
         <ListRow title="Neste aparelho" subtitle="Mesmo com o app fechado" trailing={<PushNotificationButton />} />

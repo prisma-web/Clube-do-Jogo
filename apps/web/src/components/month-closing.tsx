@@ -22,6 +22,7 @@ import {
 import { useApp } from '@/components/app-provider';
 import { useClub } from '@/components/club-provider';
 import { Avatar } from '@/components/ui/avatar';
+import { Bubble } from '@/components/ui/bubble';
 import { ButtonLink } from '@/components/ui/button';
 import { DelayedSkeleton, Skeleton } from '@/components/ui/skeleton';
 import { useStaleQuery } from '@/hooks/use-stale-query';
@@ -139,10 +140,13 @@ export function MonthBackCover({ closing }: { closing: MonthClosing }) {
       </div>
       {closing.highlight && (
         <figure className="mt-5 pt-4 hairline-t">
-          <blockquote className="font-display text-title3 text-label [text-indent:-0.42em]">“{closing.highlight.body}”</blockquote>
+          <blockquote>
+            <Bubble className="w-fit max-w-full px-4 py-3 text-body text-label [overflow-wrap:anywhere]">{closing.highlight.body}</Bubble>
+          </blockquote>
           <figcaption className="mt-2 flex items-center gap-2 text-footnote text-label-2">
             {closing.highlight.profile && <Avatar src={closing.highlight.profile.avatar_url} crop={closing.highlight.profile.avatar_crop} name={closing.highlight.profile.name} className="size-6 text-[9px]" />}
-            <span>{closing.highlight.profile?.name ?? 'Membro'}, {monthClosingLabels.highlight} · {closing.highlight.count} {closing.highlight.emoji}</span>
+            <span className="min-w-0 flex-1">{closing.highlight.profile?.name ?? 'Membro'}, {monthClosingLabels.highlight}</span>
+            <span className="tabular shrink-0 rounded-button bg-fill-3 px-2.5 py-1 text-label">{closing.highlight.emoji} {closing.highlight.count}</span>
           </figcaption>
         </figure>
       )}
@@ -238,7 +242,7 @@ export function ClubShelfEntry({ className }: { className?: string }) {
     <Link href={href} className={cn('club-shelf-entry card flex items-center gap-3 px-3 py-2.5 transition-colors hover:bg-fill-4', className)}>
       <span className="min-w-0 flex-1">
         <span className="block text-body text-label">{monthClosingLabels.shelf}</span>
-        <span className="block truncate text-footnote text-label-2">{closed.length} {closed.length === 1 ? 'mês fechado' : 'meses fechados'} · {closed[closed.length - 1].game!.title} foi o último</span>
+        <span className="block truncate text-footnote text-label-2">{closed[closed.length - 1].game!.title} foi o último</span>
       </span>
       <span className="flex -space-x-3" aria-hidden="true">{closed.slice(-3).map(box => <img key={box.month} src={gameCoverUrl(box.game!.image_url)} alt="" className="aspect-[3/4] w-7 rounded-md border border-separator object-cover" />)}</span>
       <ChevronRight className="size-4 shrink-0 text-label-3" />

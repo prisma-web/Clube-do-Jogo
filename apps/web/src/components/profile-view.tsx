@@ -2,14 +2,15 @@
 import { useClub } from "@/components/club-provider";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, CloudOff, ImagePlus, Plus, UserRound } from "lucide-react";
+import { Check, CloudOff, Crop, ImagePlus, Plus, UserRound } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { fetchProfileWithGames } from "@/lib/data";
 import { audienceCode, fetchPublicProfile, type ProfileAudience } from "@/lib/diary";
-import type { ProfileWithGames } from "@/lib/types";
+import type { AvatarCrop, ProfileWithGames } from "@/lib/types";
 import { useStaleQuery } from "@/hooks/use-stale-query";
 import { useApp } from "./app-provider";
+import { AvatarCropEditor, DEFAULT_AVATAR_SELECTION_CROP } from "./avatar-crop-editor";
 import { Avatar } from "./ui/avatar";
 import { Button } from "./ui/button";
 import { EmptyState } from "./ui/empty-state";
@@ -79,6 +80,9 @@ function ProfileScreen({ profileId, own, audience }: { profileId: string; own: b
   const [avatar, setAvatar] = useState("");
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [avatarCrop, setAvatarCrop] = useState<AvatarCrop | null>(null);
+  const [framing, setFraming] = useState<{ url: string; file: File | null } | null>(null);
+  const [framingOpen, setFramingOpen] = useState(false);
   const avatarFile = useRef<HTMLInputElement>(null);
   const [formError, setFormError] = useState("");
   const [brokenAvatar, setBrokenAvatar] = useState<string | null>(null);
@@ -92,6 +96,11 @@ function ProfileScreen({ profileId, own, audience }: { profileId: string; own: b
     router.replace(`${pathname}?visao=visitante&como=${audienceCode(next)}`, { scroll: false });
   const banner = audience && <ProfilePreviewBanner audience={audience} onChange={changeAudience} onLeave={leavePreview} />;
   const initializedEdit = useRef(false);
+  const localPhoto = framing?.file ? framing.url : null;
+  useEffect(() => {
+    if (!localPhoto) return;
+    return () => URL.revokeObjectURL(localPhoto);
+  }, [localPhoto]);
 
   useEffect(() => {
     if (!editDialog.open) {
@@ -103,6 +112,7 @@ function ProfileScreen({ profileId, own, audience }: { profileId: string; own: b
     setName(data.profile.name || "");
     setBio(data.profile.bio || "");
     setAvatar(data.profile.avatar_url || "");
+    setAvatarCrop(data.profile.avatar_crop ?? null);
     setFormError("");
   }, [data?.profile, editDialog.open]);
 
@@ -129,10 +139,7 @@ function ProfileScreen({ profileId, own, audience }: { profileId: string; own: b
       name: trimmedName.slice(0, NAME_MAX),
       bio: (bio === savedBio ? bio : bio.trim()) || null,
       avatar_url: avatarUrl,
-      avatar_crop:
-        avatarUrl === data.profile.avatar_url
-          ? (data.profile.avatar_crop ?? null)
-          : null,
+      avatar_crop: avatarUrl ? avatarCrop : null,
     };
     const next = { ...data, profile: { ...data.profile, ...patch } };
     const saved = await updateProfile(patch);
@@ -144,16 +151,38 @@ function ProfileScreen({ profileId, own, audience }: { profileId: string; own: b
     setSaving(false);
   }
 
-  async function uploadAvatar(file: File | undefined) {
+  function frame(next: { url: string; file: File | null }) {
+    setFraming(next);
+    setFramingOpen(true);
+  }
+
+  function pickPhoto(file: File | undefined) {
     if (!file) return;
-    setUploading(true);
     setFormError("");
+    if (!(MEDIA_IMAGE_TYPES as readonly string[]).includes(file.type)) {
+      setFormError("Use uma imagem PNG, JPEG ou WebP.");
+      return;
+    }
+    frame({ url: URL.createObjectURL(file), file });
+  }
+
+  async function saveFraming(crop: AvatarCrop) {
+    if (!framing) return;
+    if (!framing.file) {
+      setAvatarCrop(crop);
+      setFramingOpen(false);
+      return;
+    }
+    setUploading(true);
     try {
-      const { url } = await uploadPicture<{ url: string }>("/api/media/avatar", file, AVATAR_IMAGE);
+      const { url } = await uploadPicture<{ url: string }>("/api/media/avatar", framing.file, AVATAR_IMAGE);
       setAvatar(url);
+      setAvatarCrop(crop);
       setBrokenAvatar(null);
+      setFramingOpen(false);
     } catch (error) {
       setFormError(error instanceof Error ? error.message : "Não foi possível enviar a foto agora.");
+      setFramingOpen(false);
     } finally {
       setUploading(false);
     }
@@ -232,18 +261,27 @@ function ProfileScreen({ profileId, own, audience }: { profileId: string; own: b
           title="Editar perfil"
           dirty={
             Boolean(data?.profile) &&
-            (name !== (data?.profile?.name || "") || bio !== savedBio || avatar !== (data?.profile?.avatar_url || ""))
+            (name !== (data?.profile?.name || "") ||
+              bio !== savedBio ||
+              avatar !== (data?.profile?.avatar_url || "") ||
+              JSON.stringify(avatarCrop) !== JSON.stringify(data?.profile?.avatar_crop ?? null))
           }
         >
           <form noValidate onSubmit={(event) => void saveProfile(event)} className="space-y-4 pt-1">
-            <div className="flex justify-center">
+            <div className="flex flex-col items-center gap-1">
               <Avatar
                 src={avatarProblem ? null : typedAvatar || null}
-                crop={typedAvatar === person.avatar_url ? person.avatar_crop : null}
+                crop={avatarCrop}
                 name={name}
                 onImageError={setBrokenAvatar}
                 className="size-20 text-title3"
               />
+              {typedAvatar && !avatarProblem && !avatarBroken && (
+                <Button variant="plain" size="sm" onClick={() => frame({ url: typedAvatar, file: null })}>
+                  <Crop aria-hidden />
+                  Ajustar foto
+                </Button>
+              )}
             </div>
             <TextField
               label="Nome"
@@ -273,6 +311,7 @@ function ProfileScreen({ profileId, own, audience }: { profileId: string; own: b
               placeholder="https://…"
               onChange={(event) => {
                 setAvatar(event.target.value);
+                setAvatarCrop(null);
                 setFormError("");
               }}
               hint={
@@ -301,7 +340,7 @@ function ProfileScreen({ profileId, own, audience }: { profileId: string; own: b
                   tabIndex={-1}
                   aria-hidden
                   onChange={(event) => {
-                    void uploadAvatar(event.target.files?.[0]);
+                    pickPhoto(event.target.files?.[0]);
                     event.target.value = "";
                   }}
                 />
@@ -313,6 +352,19 @@ function ProfileScreen({ profileId, own, audience }: { profileId: string; own: b
             </Button>
           </form>
         </Sheet>
+      )}
+      {own && (
+        <AvatarCropEditor
+          imageUrl={framing?.url ?? null}
+          name="Sua foto"
+          crop={(!framing?.file && avatarCrop) || DEFAULT_AVATAR_SELECTION_CROP}
+          open={framingOpen}
+          saving={uploading}
+          onOpenChange={(open) => {
+            if (!open && !uploading) setFramingOpen(false);
+          }}
+          onSave={(crop) => void saveFraming(crop)}
+        />
       )}
     </div>
   );

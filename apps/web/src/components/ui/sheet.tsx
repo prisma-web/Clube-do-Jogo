@@ -106,7 +106,7 @@ export function Sheet({
       <DialogPrimitive.Root open={open} onOpenChange={(next) => (next ? onOpenChange(true) : requestClose())}>
         {trigger && <DialogPrimitive.Trigger asChild>{trigger}</DialogPrimitive.Trigger>}
         <DialogPrimitive.Portal>
-          <DialogPrimitive.Overlay className="ui-scrim fixed inset-0 z-[200] bg-[var(--scrim)]" />
+          <DialogPrimitive.Overlay className="ui-scrim fixed inset-0 z-[201] bg-[var(--scrim)]" />
           <DialogPrimitive.Content
             {...(description ? {} : { "aria-describedby": undefined })}
             ref={content}
