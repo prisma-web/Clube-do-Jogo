@@ -8,6 +8,7 @@ import type { ClubCardSummary } from "@/components/club/club-showcase-card";
 import { useClub } from "@/components/club-context";
 import { Badge } from "@/components/ui/badge";
 import { Poster } from "@/components/ui/poster";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useLastClub } from "@/hooks/use-last-club";
 import { useNotificationBadgeValues } from "@/hooks/use-notification-badges";
 import { useStaleQuery } from "@/hooks/use-stale-query";
@@ -17,7 +18,7 @@ import { createClient } from "@/lib/supabase/client";
 import { formatEventDate } from "@/lib/when";
 
 export function ClubStrip() {
-  const { club: current, clubs } = useClub();
+  const { club: current, clubs, loading } = useClub();
   const { isDemo } = useApp();
   const club = useLastClub(current, clubs);
   const badges = useNotificationBadgeValues();
@@ -38,7 +39,7 @@ export function ClubStrip() {
     Boolean(club),
     { persist: true, staleTime: 120_000 },
   );
-  if (!club) return null;
+  if (!club) return loading ? <Skeleton className="h-[4.25rem] w-full rounded-card" /> : null;
   const game = cards.data?.find((card) => card.club_id === club.id)?.cycle?.game;
   const meeting = meetings.data ? nextMeeting(meetings.data) : null;
   const unread = badges.byClub[club.id] || 0;

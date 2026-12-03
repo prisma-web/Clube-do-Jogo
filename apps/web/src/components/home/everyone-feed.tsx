@@ -41,7 +41,7 @@ export function EveryoneFeed() {
               </HomeSection>
             )}
             {trending.length > 0 && (
-              <HomeSection title="Em alta" href="/jogos?ordem=popular">
+              <HomeSection title="Em alta" href="/jogos?ordem=rated">
                 <GameShelf
                   label="Em alta"
                   entries={trending.map(({ game, people: playing }) =>
