@@ -4,7 +4,7 @@ import { ArrowUpRight, Newspaper } from "lucide-react";
 import { GameCover } from "@/components/game-cover";
 import { ButtonLink } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
-import { BackLink, Page } from "@/components/ui/page";
+import { Page, PageHeader } from "@/components/ui/page";
 import { QueryState } from "@/components/ui/query-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useStaffPost } from "./use-explore";
@@ -26,15 +26,15 @@ export function StaffPostScreen({ id }: { id: string }) {
   const query = useStaffPost(id);
   const missing = <EmptyState icon={<Newspaper />} title="Esta novidade não está mais disponível" />;
   return (
-    <Page className="space-y-3">
-      <BackLink fallbackHref="/inicio" />
+    <Page>
+      <PageHeader title="Novidade" back="/inicio" backLabel="Início" />
       <QueryState query={query} skeleton={<PostSkeleton />} empty={missing}>
         {(post) =>
           post && (
             <article className="space-y-4">
               {post.cover_url && <GameCover src={post.cover_url} alt="" className="aspect-video w-full rounded-card object-cover" />}
               <header>
-                <h1 className="font-display text-title1 text-label [overflow-wrap:anywhere] sm:text-large-title">{post.title}</h1>
+                <h2 className="font-display text-title1 text-label [overflow-wrap:anywhere]">{post.title}</h2>
                 {post.published_at && (
                   <time dateTime={post.published_at} className="mt-1 block text-subhead text-label-2">
                     {dateFormat.format(new Date(post.published_at))}
