@@ -65,7 +65,7 @@ export function MessageFrame({
       )}
       <span className="flow-root">
         {children}
-        <span className="tabular relative top-0.5 float-right ml-2.5 mt-2 flex items-center gap-1 text-caption2 leading-4 text-label-2">
+        <span className="tabular relative top-0.5 float-right ml-2.5 mt-1.5 flex items-center gap-1 text-caption2 leading-4 text-label-2">
           {edited && <span>editada</span>}
           {pending ? <Clock3 role="img" aria-label="Enviando" className="size-3" /> : <time dateTime={time}>{timeLabel}</time>}
         </span>

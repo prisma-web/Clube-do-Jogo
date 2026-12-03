@@ -213,7 +213,7 @@ export const MessageBubble = memo(function MessageBubble({
           )}
         </div>
         {message.reactions.length > 0 && (
-          <div className={cn("relative z-10 -mt-1.5 mb-1 flex flex-wrap gap-1 px-2", mine && "justify-end")}>
+          <div className="relative z-10 -mt-1.5 mb-1 flex flex-wrap gap-1 self-start px-2">
             {message.reactions.map((reaction) => (
               <button
                 key={reaction.emoji}

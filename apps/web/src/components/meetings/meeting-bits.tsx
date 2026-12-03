@@ -197,7 +197,7 @@ export function RsvpButtons({
             }
             className={cn(
               "inline-flex min-w-0 items-center justify-center whitespace-nowrap font-medium transition-[background-color,color,transform] duration-150 press:scale-[0.96] disabled:pointer-events-none disabled:opacity-70 [&_svg]:size-4 [&_svg]:shrink-0",
-              counts ? "h-16 flex-1 flex-col rounded-control px-1 text-subhead" : "flex-auto gap-1.5 rounded-full px-2.5",
+              counts ? "h-16 flex-1 flex-col rounded-control px-1 text-subhead" : "min-w-fit flex-1 gap-1.5 rounded-full px-1.5",
               !counts && (size === "sm" ? "h-11 text-subhead" : "h-12 text-body"),
               selected
                 ? "bg-[color-mix(in_srgb,var(--tone)_24%,transparent)] font-semibold shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--tone)_60%,transparent)]"

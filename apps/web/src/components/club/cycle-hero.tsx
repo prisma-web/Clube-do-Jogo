@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronRight, NotebookPen, NotebookText, Play, Star } from "lucide-react";
+import { Check, ChevronRight, NotebookPen, Play, Star } from "lucide-react";
 import Link from "@/components/app-link";
 import { SectionLink } from "@/components/section-link";
 import { CustomGameBadge } from "@/components/custom-game/custom-game-badge";
@@ -47,7 +47,7 @@ function ClubFaces({ rows, href, onOpen }: { rows: readonly ClassProgressRow[]; 
         {shown.map((row) => {
           const mark = row.status === "not_started" ? null : faceMark[row.status];
           return (
-            <span key={row.user_id} className="relative shrink-0">
+            <span key={row.user_id} className="relative flex shrink-0">
               <Avatar
                 src={row.profile.avatar_url}
                 crop={row.profile.avatar_crop}
@@ -76,7 +76,7 @@ function ClubFaces({ rows, href, onOpen }: { rows: readonly ClassProgressRow[]; 
       {(onOpen || href) && <ChevronRight aria-hidden className="size-4 shrink-0 text-label-3" />}
     </>
   );
-  const className = "flex min-h-11 w-full min-w-0 items-center gap-2 rounded-control text-left";
+  const className = "flex min-h-11 w-full min-w-0 max-w-xl items-center gap-2 rounded-control text-left";
   const linkClass = cn(className, "transition-opacity hover:opacity-85");
   return onOpen ? (
     <button type="button" onClick={onOpen} aria-label={label} className={linkClass}>
@@ -126,27 +126,24 @@ export const CycleActions = personal(function CycleActions({
   const step = cycleNextStep(status ?? null, Boolean(diary.data?.logs.some((log) => log.rating)));
   const starts = step === "start" || step === "resume";
   const StepIcon = starts ? Play : step === "rate" ? Star : NotebookPen;
-  const half = "w-full min-w-0 justify-between px-3.5 text-callout min-[720px]:w-auto";
+  const half = "min-w-0 justify-between bg-fill-3 px-4 text-callout text-label hover:bg-fill-2";
   return (
-    <div className="grid grid-cols-2 gap-2 min-[720px]:flex min-[720px]:flex-wrap">
+    <div className="grid max-w-xl grid-cols-2 gap-2 min-[720px]:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)_minmax(0,1fr)]">
       {diary.data === undefined && diary.status !== "error" ? (
-        <span className="col-span-2 h-12 min-[720px]:h-11 min-[720px]:w-40" />
+        <span className="col-span-2 h-12 min-[720px]:col-span-1 min-[720px]:h-11" />
       ) : (
         <Button
           variant={step === "done" ? "tinted" : "filled"}
           onClick={() => (starts ? void setStatus(game, "playing", status ?? null) : setLogOpen(true))}
-          className="col-span-2 h-12 min-[720px]:h-11"
+          className="col-span-2 h-12 px-3 min-[720px]:col-span-1 min-[720px]:h-11"
         >
           <StepIcon aria-hidden className={starts ? "fill-current" : undefined} />
           {cycleNextStepLabels[step]}
         </Button>
       )}
-      <GameStatusMenu game={game} className={cn(half, "min-[720px]:min-w-[9.75rem]")} />
+      <GameStatusMenu game={game} className={cn(half, "[&>span>svg]:hidden")} />
       <ButtonLink href={notesHref(game.id)} variant="gray" className={half}>
-        <span className="inline-flex min-w-0 items-center gap-2">
-          <NotebookText aria-hidden className="max-[419px]:hidden" />
-          <span className="truncate">Anotações</span>
-        </span>
+        <span className="truncate">Anotações</span>
         <span className="inline-flex items-center gap-0.5 text-label-2">
           {notes.data ? <span className="tabular font-medium">{notes.data}</span> : null}
           <ChevronRight aria-hidden />
@@ -157,17 +154,17 @@ export const CycleActions = personal(function CycleActions({
   );
 });
 
-function CoverGlow({ src }: { src: string }) {
+function ArtGlow({ src }: { src: string }) {
   return (
     <span
       aria-hidden
-      className="pointer-events-none absolute inset-0 -z-10 opacity-30 [mask-image:linear-gradient(to_top,#000,transparent_75%)]"
+      className="pointer-events-none absolute inset-0 -z-10 opacity-[0.26] [mask-image:linear-gradient(to_top,light-dark(rgb(0_0_0/0.45),#000),transparent_75%)]"
     >
       <img
-        src={gameCoverUrl(src)}
+        src={src}
         alt=""
         decoding="async"
-        className="absolute left-1/2 top-1/2 size-16 origin-center -translate-x-1/2 -translate-y-1/2 scale-[16] object-cover blur-[6px] will-change-transform"
+        className="absolute left-1/2 top-1/2 size-16 origin-center -translate-x-1/2 -translate-y-1/2 scale-[16] object-cover blur-[6px] saturate-150 will-change-transform"
       />
     </span>
   );
@@ -203,7 +200,7 @@ export function CycleHero({
       aria-label={`${name}: ${game.title}`}
       className={cn("card relative isolate overflow-hidden", art && "min-[720px]:grid min-[720px]:grid-cols-[minmax(0,1fr)_42%]")}
     >
-      {game.image_url && <CoverGlow src={game.image_url} />}
+      {(art || game.image_url) && <ArtGlow src={art || gameCoverUrl(game.image_url)} />}
       {art && (
         <div className="relative aspect-[5/2] bg-fill-3 min-[720px]:order-2 min-[720px]:aspect-auto">
           <img
