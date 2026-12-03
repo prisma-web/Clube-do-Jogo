@@ -23,6 +23,7 @@ export function Button({ label, onPress, variant = 'primary', disabled, loading,
   const colors = useThemeColors();
   const styles = useStyles();
   const isDisabled = disabled || loading;
+  const look = disabled && !loading && variant !== 'ghost' ? 'secondary' : variant;
   const playSignal = useUiSignal();
   return (
     <Pressable
@@ -36,7 +37,7 @@ export function Button({ label, onPress, variant = 'primary', disabled, loading,
       accessibilityState={{ disabled: isDisabled }}
       style={({ pressed }) => [
         styles.base,
-        styles[variant],
+        styles[look],
         isDisabled && styles.disabled,
         pressed && !isDisabled && styles.pressed,
         style,
@@ -47,7 +48,7 @@ export function Button({ label, onPress, variant = 'primary', disabled, loading,
       ) : (
         <View style={styles.row}>
           {icon}
-          <Text style={[styles.label, styles[`${variant}Label`]]}>{label}</Text>
+          <Text style={[styles.label, styles[`${look}Label`]]}>{label}</Text>
         </View>
       )}
     </Pressable>
@@ -64,7 +65,7 @@ const useStyles = themedStyles((colors, shape) => ({
   },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   label: { ...typography.small, fontWeight: '800', ...controlTextStyle(shape.button, typography.small.fontSize) },
-  disabled: { opacity: 0.5 },
+  disabled: { opacity: 0.65 },
   pressed: { opacity: 0.85 },
   primary: { backgroundColor: colors.violet600, ...decorInk(shape.decor, 'control') },
   secondary: { backgroundColor: colors.surfaceSoft, borderWidth: 1, borderColor: colors.hairline, ...decorOutline(shape.decor) },

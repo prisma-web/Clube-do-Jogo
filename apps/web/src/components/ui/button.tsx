@@ -48,13 +48,14 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
   { variant, size, block, loading, className, disabled, children, type = "button", ...props },
   ref,
 ) {
+  const look = disabled && !loading && variant !== "plain" ? "gray" : variant;
   return (
     <button
       ref={ref}
       type={type}
       disabled={disabled || loading}
       aria-busy={loading || undefined}
-      className={buttonClass({ variant, size, block, className })}
+      className={buttonClass({ variant: look, size, block, className })}
       {...props}
     >
       {loading && (
