@@ -8,6 +8,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { CalendarClock, CloudOff, Search, SlidersHorizontal, Disc3, Star, Users, X } from "lucide-react";
 import { shiftMonth } from "@/lib/utils";
 import type { DiscoverItem, DiscoverSource } from "@/lib/types";
+import { useHasRatedGames } from "@/hooks/use-has-rated-games";
 import { useStaleQuery } from "@/hooks/use-stale-query";
 import { useTabParam } from "@/components/ui/use-tab-param";
 import { replaceUrlParams, useUrlParams } from "@/hooks/use-url-state";
@@ -28,7 +29,6 @@ import { cn } from "@/lib/utils";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { usePersistentState } from "@/hooks/use-persistent-state";
 import { ratingForScale, useRatingScale, type RatingScale } from "@/hooks/use-rating-scale";
-import { clientLocalDevelopment } from "@/lib/local-preview";
 import {
   readJsonResponse,
   UserFacingError,
@@ -45,9 +45,6 @@ const sources: Array<{
   { value: "anticipated", label: discoverSourceLabels.anticipated, Icon: CalendarClock },
 ];
 const SOURCE_VALUES = sources.map((item) => item.value);
-const localCatalogPreview =
-  clientLocalDevelopment() &&
-  process.env.NEXT_PUBLIC_LOCAL_CATALOG_FULLSTACK === "true";
 
 const genres = [
   { value: "", label: "Todos" },
@@ -190,7 +187,8 @@ export default function AllGamesPage() {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [scale] = useRatingScale();
   const [chosenSource, setSource] = useTabParam("ordem", SOURCE_VALUES, "recent");
-  const source = localCatalogPreview && chosenSource === "rated" ? "recent" : chosenSource;
+  const hasRatedGames = useHasRatedGames(true);
+  const source = hasRatedGames === false && chosenSource === "rated" ? "recent" : chosenSource;
   const params = useUrlParams();
   const urlSearch = params.get("q") || "";
   const searchInput = useRef<HTMLInputElement>(null);
@@ -321,7 +319,7 @@ export default function AllGamesPage() {
         </div>
         <ChipRow label="Jogos a mostrar" exclusive>
           {sources
-            .filter((item) => !localCatalogPreview || item.value !== "rated")
+            .filter((item) => hasRatedGames || item.value !== "rated")
             .map(({ value, label, Icon }) => (
               <Chip key={value} role="radio" selected={source === value} onClick={() => setSource(value)}>
                 <Icon aria-hidden />

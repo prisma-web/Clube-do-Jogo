@@ -261,23 +261,7 @@
   animation: ui-sheet-out 260ms var(--ease-sheet) forwards;
 }
 @media (min-width: 640px) {
-  @media (width < 40rem) {
-  .ui-sheet [data-sheet-body] {
-    :is(ul, ol).card,
-    .card:has(> :is(ul, ol)) {
-      margin-inline: -1rem;
-      border-radius: 0;
-      background: none;
-      box-shadow:
-        0 -0.5px 0 var(--separator),
-        0 0.5px 0 var(--separator);
-    }
-    :is(.list-title, .list-note) {
-      margin-left: -1rem;
-    }
-  }
-}
-.ui-sheet[data-state="open"] {
+  .ui-sheet[data-state="open"] {
     animation: ui-dialog-in 260ms var(--ease-out-expo);
   }
   .ui-sheet[data-state="closed"] {

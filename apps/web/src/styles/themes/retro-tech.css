@@ -56,15 +56,6 @@
   box-shadow: 5px 5px 0 rgb(75 65 61 / 16%) !important;
 }
 :root[data-theme='retro-tech'] .theme-logo { border: 0; border-radius: 0 !important; background: #4b413d; color: #d8d2bc; box-shadow: 3px 3px 0 rgb(75 65 61 / 20%); }
-:root[data-theme='retro-tech'] .game-list-card { border: 0 !important; background: var(--bg-2) !important; }
-:root[data-theme='retro-tech'] :is(.favorite-game-card, .discover-game-card, .platform-card) {
-  border: 0 !important;
-  border-radius: 0 !important;
-  background: var(--bg-2) !important;
-  color: #332d2a !important;
-  box-shadow: 5px 5px 0 rgb(75 65 61 / 18%) !important;
-}
-:root[data-theme='retro-tech'] :is(.favorite-game-card a, .discover-game-card a) { color: #332d2a !important; }
 
 :root[data-theme='retro-tech'] :is(.shell-topbar, .shell-tabbar, .shell-sidebar, [role='radiogroup'], .ui-toast, [role='alertdialog']) :is(button, a) {
   text-transform: none;

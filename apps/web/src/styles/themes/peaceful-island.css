@@ -97,14 +97,6 @@
   box-shadow: var(--island-step) !important;
 }
 :root[data-theme='peaceful-island'] main .card { border: 3px solid var(--island-rim); box-shadow: var(--island-step); }
-:root[data-theme='peaceful-island'] :is(.favorite-game-card, .discover-game-card, .platform-card) {
-  border: 3px solid var(--island-rim) !important;
-  border-radius: 24px !important;
-  background: var(--island-paper) !important;
-  color: var(--label) !important;
-  box-shadow: var(--island-step) !important;
-}
-:root[data-theme='peaceful-island'] :is(.favorite-game-card a, .discover-game-card a) { color: var(--label) !important; }
 
 :root[data-theme='peaceful-island'] .list-title {
   color: var(--section-deep);

@@ -1,21 +1,15 @@
-import type { DataSupabaseClient } from "@clube-do-jogo/data";
+import { type DataSupabaseClient, type NotificationEntry, withNotificationImages } from "@clube-do-jogo/data";
 import {
   type NotificationKind,
   type UserNotification,
 } from "@clube-do-jogo/domain/notifications";
-import type { AvatarCrop } from "./types";
 import { callRpc } from "./club-rpc";
 import { dayKey, formatDayHeading } from "./when";
 
-export type { NotificationKind, UserNotification };
+export type { NotificationEntry, NotificationKind, UserNotification };
 
 export const NOTIFICATIONS_KEY = "notifications";
 export const NOTIFICATIONS_PAGE = 60;
-
-export interface NotificationEntry extends UserNotification {
-  actor?: { avatar_url: string | null; avatar_crop: AvatarCrop | null };
-  cover?: string | null;
-}
 
 export interface UnreadSummary {
   total: number;
@@ -29,24 +23,7 @@ export async function fetchNotifications(supabase: DataSupabaseClient, limit = N
     .order("created_at", { ascending: false })
     .limit(limit);
   if (error) throw error;
-  return withImages(supabase, (data || []) as UserNotification[]);
-}
-
-async function withImages(supabase: DataSupabaseClient, notifications: UserNotification[]): Promise<NotificationEntry[]> {
-  const ids = (values: Array<string | null | undefined>) => [...new Set(values.filter((id): id is string => Boolean(id)))];
-  const people = ids(notifications.map((item) => item.actor_id));
-  const games = ids(notifications.map((item) => item.payload.game_id));
-  const [actors, covers] = await Promise.all([
-    people.length ? supabase.from("profiles").select("id,avatar_url,avatar_crop").in("id", people) : null,
-    games.length ? supabase.from("games").select("id,image_url").in("id", games) : null,
-  ]);
-  const actorOf = new Map(actors?.data?.map((person) => [person.id, person as typeof person & { avatar_crop: AvatarCrop | null }]));
-  const coverOf = new Map(covers?.data?.map((game) => [game.id, game.image_url]));
-  return notifications.map((item) => ({
-    ...item,
-    actor: actorOf.get(item.actor_id ?? ""),
-    cover: coverOf.get(item.payload.game_id ?? ""),
-  }));
+  return withNotificationImages(supabase, (data || []) as UserNotification[]);
 }
 
 export function fetchUnreadSummary(supabase: DataSupabaseClient) {
