@@ -12,6 +12,7 @@ import { Select } from "@/components/ui/select";
 import { Sheet } from "@/components/ui/sheet";
 import { useToast } from "@/components/ui/toast";
 import { useStaleQuery } from "@/hooks/use-stale-query";
+import { fetchIsBlocked, fetchMemberClubIds, reportMember, saveBlocked } from "@/lib/account";
 import { cn } from "@/lib/utils";
 import { personal, useDiary } from "./scope";
 
@@ -27,36 +28,21 @@ export const ProfileMenu = personal(function ProfileMenu({ profileId, name, onSh
   const enabled = Boolean(userId) && !isDemo;
   const blocked = useStaleQuery<boolean>(
     `profile:blocked:${profileId}`,
-    async () => {
-      const { data, error } = await supabase
-        .from("user_blocks")
-        .select("blocked_user_id")
-        .eq("user_id", userId!)
-        .eq("blocked_user_id", profileId)
-        .maybeSingle();
-      if (error) throw error;
-      return Boolean(data);
-    },
+    () => fetchIsBlocked(supabase, userId!, profileId),
     enabled,
   );
   const memberships = useStaleQuery<string[]>(
     `profile:clubs:${profileId}`,
-    async () => {
-      const { data, error } = await supabase.from("club_memberships").select("club_id").eq("user_id", profileId).eq("status", "active");
-      if (error) throw error;
-      return data.map((row) => row.club_id);
-    },
+    () => fetchMemberClubIds(supabase, profileId),
     enabled && clubs.length > 0,
   );
   const together = clubs.filter((entry) => memberships.data?.includes(entry.id));
   const clubId = club || together[0]?.id;
 
   async function setBlocked(next: boolean) {
-    const table = supabase.from("user_blocks");
-    const { error } = next
-      ? await table.upsert({ user_id: userId!, blocked_user_id: profileId })
-      : await table.delete().eq("user_id", userId!).eq("blocked_user_id", profileId);
-    if (error) {
+    try {
+      await saveBlocked(supabase, userId!, profileId, next);
+    } catch {
       show({ message: next ? "Não foi possível bloquear." : "Não foi possível desbloquear.", tone: "error" });
       return;
     }
@@ -68,13 +54,13 @@ export const ProfileMenu = personal(function ProfileMenu({ profileId, name, onSh
     event.preventDefault();
     if (!clubId) return;
     setBusy(true);
-    const { error } = await supabase
-      .from("club_reports")
-      .insert({ club_id: clubId, reporter_id: userId!, target_user_id: profileId, reason: reason.trim() });
-    setBusy(false);
-    if (error) {
+    try {
+      await reportMember(supabase, { club_id: clubId, reporter_id: userId!, target_user_id: profileId, reason: reason.trim() });
+    } catch {
       show({ message: "Não foi possível enviar a denúncia.", tone: "error" });
       return;
+    } finally {
+      setBusy(false);
     }
     setReporting(false);
     setReason("");
