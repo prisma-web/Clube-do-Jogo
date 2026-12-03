@@ -6,6 +6,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { Ionicons } from '@expo/vector-icons';
 import { useScreenScroll } from './Screen';
 import { useUiSignal } from '@/features/themes/scene-context';
+import { RELEASE_SPRING, TAP_TIMING } from '@/lib/motion';
 import { radii, spacing, themedStyles, useNativeTheme, useThemeColors } from '@/theme';
 import {
   SWIPE_ACTIVATE,
@@ -26,8 +27,6 @@ export type SwipeTabOption<T extends string> = {
   accessibilityLabel?: string;
 };
 
-const SMOOTH = { duration: 500, dampingRatio: 1 } as const;
-const INDICATOR_SPRING = { damping: 20, stiffness: 220, mass: 0.8 } as const;
 const QUICK = { duration: 200 } as const;
 
 export function useSlidingIndicator(index: number, segmentWidth: number, step = segmentWidth) {
@@ -38,7 +37,7 @@ export function useSlidingIndicator(index: number, segmentWidth: number, step = 
     const target = index * step;
     const resized = measuredStep.current !== step;
     measuredStep.current = step;
-    offset.set(reduceMotion || resized ? target : withSpring(target, INDICATOR_SPRING));
+    offset.set(reduceMotion || resized ? target : withTiming(target, TAP_TIMING));
   }, [index, offset, reduceMotion, step]);
   return useAnimatedStyle(() => ({ width: segmentWidth, transform: [{ translateX: offset.get() }] }));
 }
@@ -141,8 +140,8 @@ export function SwipePanels<T extends string>({ tabs, value, onChange, fill = fa
     }
     offset.set(swipeEntranceOffset(width.get(), direction > 0 ? 1 : -1));
     opacity.set(0);
-    offset.set(withSpring(0, SMOOTH));
-    opacity.set(withSpring(1, SMOOTH));
+    offset.set(withSpring(0, RELEASE_SPRING));
+    opacity.set(withSpring(1, RELEASE_SPRING));
   }, [entrance, offset, opacity, reduceMotion, value, width]);
 
   useLayoutEffect(() => {
@@ -189,8 +188,8 @@ export function SwipePanels<T extends string>({ tabs, value, onChange, fill = fa
         scheduleOnRN(commit, next);
         return;
       }
-      offset.set(reduceMotion ? 0 : withSpring(0, SMOOTH));
-      opacity.set(reduceMotion ? 1 : withSpring(1, SMOOTH));
+      offset.set(reduceMotion ? 0 : withSpring(0, RELEASE_SPRING));
+      opacity.set(reduceMotion ? 1 : withSpring(1, RELEASE_SPRING));
     });
   const pan = parent ? gesture.blocksExternalGesture(parent) : gesture;
 

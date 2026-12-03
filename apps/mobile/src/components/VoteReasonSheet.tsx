@@ -106,7 +106,7 @@ const useStyles = themedStyles(colors => ({
     textAlignVertical: 'top',
     ...typography.body,
   },
-  counter: { fontSize: 9, fontWeight: '700', color: colors.zinc600, textAlign: 'right', fontVariant: ['tabular-nums'] },
+  counter: { fontSize: 9, fontWeight: '700', color: colors.zinc500, textAlign: 'right', fontVariant: ['tabular-nums'] },
   actions: { flexDirection: 'row', gap: spacing.sm, paddingTop: spacing.sm },
   actionButton: { flex: 1 },
 }));

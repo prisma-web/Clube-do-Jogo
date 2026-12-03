@@ -8,7 +8,9 @@ import {
   backdropScale,
   framingAfterPan,
   framingAfterZoom,
+  framingZoomMin,
   type BackdropBand,
+  type BackdropFrame,
 } from './backdrop-layout';
 import { DEFAULT_FRAMING, FRAMING_ZOOM_MAX, type BackdropFraming } from './backdrop-tones';
 import { coverSize, type FrameSize } from './cover-framing';
@@ -50,22 +52,22 @@ test('hit test follows the slant: the same x belongs to different panels at the 
 });
 
 test('frame: each picture is a third wide plus the cut on both sides', () => {
-  assert.deepEqual(backdropPanelFrame(band, 1), { left: 400 / 3 - 96, width: 400 / 3 + 192, height: 200 });
+  assert.deepEqual(backdropPanelFrame(band, 1), { left: 400 / 3 - 96, width: 400 / 3 + 192, height: 200, slot: 400 / 3 });
 });
 
-function screenX(framing: BackdropFraming, contentX: number, frame: FrameSize, image: FrameSize) {
-  const scale = backdropScale(framing.zoom);
+function screenX(framing: BackdropFraming, contentX: number, frame: BackdropFrame, image: FrameSize) {
+  const scale = backdropScale(framing.zoom, frame, image);
   const room = coverSize(frame, image).width * scale - frame.width;
   return scale * contentX - framing.x * room;
 }
 
-const FRAME = { width: 230, height: 200 };
+const FRAME = { width: 230, height: 200, slot: 130 };
 const POSTER = { width: 600, height: 800 };
 const WIDE = { width: 1600, height: 900 };
 
 test('pan: the picture moves exactly with the finger until an edge', () => {
   for (const image of [POSTER, WIDE]) {
-    for (const zoom of [1, 1.6, FRAMING_ZOOM_MAX]) {
+    for (const zoom of [0.5, 1, 1.6, FRAMING_ZOOM_MAX]) {
       const start = { x: 0.5, y: 0.4, zoom };
       const moved = framingAfterPan(start, { x: 8, y: -6 }, FRAME, image);
       near(screenX(moved, 100, FRAME, image) - screenX(start, 100, FRAME, image), 8, `${image.width}x${image.height} zoom ${zoom}`);
@@ -79,11 +81,23 @@ test('zoom keeps the point under the fingers in place and stays within the limit
   const start = { x: 0.4, y: 0.3, zoom: 1.2 };
   const at = { x: 150, y: 80 };
   const zoomed = framingAfterZoom(start, 1.8, at, FRAME, WIDE);
-  const content = (at.x + start.x * (coverSize(FRAME, WIDE).width * backdropScale(1.2) - FRAME.width)) / backdropScale(1.2);
+  const content = (at.x + start.x * (coverSize(FRAME, WIDE).width * backdropScale(1.2, FRAME, WIDE) - FRAME.width)) / backdropScale(1.2, FRAME, WIDE);
   near(screenX(zoomed, content, FRAME, WIDE), at.x, 'point under the pinch');
   assert.equal(framingAfterZoom(start, 9, at, FRAME, WIDE).zoom, FRAMING_ZOOM_MAX);
-  assert.equal(framingAfterZoom(start, 0.2, at, FRAME, WIDE).zoom, 1);
   const centred = framingAfterZoom({ x: 0.5, y: 0.5, zoom: 1 }, 2, { x: FRAME.width / 2, y: FRAME.height / 2 }, FRAME, POSTER);
   near(centred.x, 0.5, 'zoom at the centre keeps x');
   near(centred.y, 0.5, 'zoom at the centre keeps y');
+});
+
+test('zooming out stops when the whole cover shows inside the visible slot', () => {
+  for (const image of [POSTER, WIDE]) {
+    const smallest = framingAfterZoom({ x: 0.5, y: 0.5, zoom: 1 }, 0.01, { x: 115, y: 100 }, FRAME, image);
+    assert.equal(smallest.zoom, framingZoomMin(FRAME, image));
+    const scale = backdropScale(smallest.zoom, FRAME, image);
+    const cover = coverSize(FRAME, image);
+    assert.ok(cover.width * scale <= FRAME.slot + 1e-6 && cover.height * scale <= FRAME.height + 1e-6);
+    near(Math.max((cover.width * scale) / FRAME.slot, (cover.height * scale) / FRAME.height), 1, 'it touches one side');
+    near(backdropScale(0.1, FRAME, image), scale, 'a smaller saved zoom is drawn at the same size');
+  }
+  assert.equal(framingZoomMin(FRAME, null), 1);
 });

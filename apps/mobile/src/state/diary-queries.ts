@@ -6,7 +6,7 @@ import {
   type QueryClient,
 } from '@tanstack/react-query';
 import { randomUUID } from 'expo-crypto';
-import { fetchProfileShowcase, saveProfileShowcase, type ProfileShowcase } from '@clube-do-jogo/data';
+import { fetchProfileShowcase, saveFavoriteArrangement, saveProfileShowcase, type ProfileShowcase } from '@clube-do-jogo/data';
 import type { DiaryVisibility, FriendActivityPage, GameStatus, ProfileStats, UserNotification } from '@clube-do-jogo/domain';
 import { getMobileSupabaseClient } from '@/platform';
 import { useAppInternal } from './app-provider';
@@ -336,6 +336,17 @@ export function useSaveProfileShowcase() {
     onSuccess: (_data, showcase) => {
       context.queryClient.setQueryData(diaryKey(context, 'showcase', me(context)), showcase);
     },
+  });
+}
+
+export function useArrangeFavorites() {
+  const context = useAppInternal();
+  return useMutation<void, Error, { shown: string[]; hidden: string[] }>({
+    mutationFn: arrangement =>
+      saveFavoriteArrangement(account(), me(context), { added: [], ...arrangement }).catch((error: unknown) => {
+        throw new Error(diaryErrorMessage(error));
+      }),
+    onSuccess: () => context.queryClient.invalidateQueries({ queryKey: diaryKey(context, 'favorites', me(context)) }),
   });
 }
 

@@ -71,7 +71,7 @@ export function VotingDeckGate() {
   }, [card, clubId, isDemo, selectedMonth]);
 
   const resetPosition = () => {
-    Animated.spring(translateX, { toValue: 0, useNativeDriver: true, friction: 7 }).start();
+    Animated.spring(translateX, { toValue: 0, useNativeDriver: true, stiffness: 300, damping: 36, mass: 1, overshootClamping: true }).start();
   };
 
   const advance = () => setDismissedGameIds(current => new Set([...current, card?.game.id].filter((id): id is string => Boolean(id))));
@@ -250,7 +250,7 @@ const useStyles = themedStyles((colors, { decor, button }) => ({
     borderColor: colors.hairline,
     backgroundColor: colors.surface,
     padding: spacing.xl,
-    ...(decor && { ...decorPanel(decor, 'dialog'), borderLeftWidth: decor.dialogAccentWidth, borderLeftColor: decor.ink }),
+    ...decorPanel(decor, 'dialog'),
   },
   close: { position: 'absolute', zIndex: 2, top: spacing.md, right: spacing.md, padding: spacing.xs },
   eyebrow: { ...typography.tiny, color: colors.violet300, marginRight: spacing.xxxl },
@@ -285,5 +285,5 @@ const useStyles = themedStyles((colors, { decor, button }) => ({
   pressed: { opacity: 0.8 },
   loading: { marginTop: spacing.md },
   error: { ...typography.small, color: colors.red300, textAlign: 'center', marginTop: spacing.md },
-  progress: { ...typography.tiny, color: colors.zinc600, textAlign: 'center', marginTop: spacing.md },
+  progress: { ...typography.tiny, color: colors.zinc500, textAlign: 'center', marginTop: spacing.md },
 }));

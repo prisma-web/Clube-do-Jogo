@@ -8,8 +8,8 @@ async function closeQuickVoting(page: Page) {
   }
 }
 
-test('cartões de selo mostram a barra lateral colorida nos temas e a medalha abre popover no ranking', async ({ page }) => {
-  await page.goto('/c/clube-do-jogo');
+test('cartões de selo não têm barra lateral e cada tipo tem sua medalha nos temas e a medalha abre popover no ranking', async ({ page }) => {
+  await page.goto('/c/clube-do-jogo?aba=estante');
   await closeQuickVoting(page);
 
   const shelf = page.getByTestId('club-badges');
@@ -23,25 +23,22 @@ test('cartões de selo mostram a barra lateral colorida nos temas e a medalha ab
     const cards = await shelf.locator('.club-badge-card[data-badge-kind]').evaluateAll(nodes =>
       nodes.map(node => {
         const style = getComputedStyle(node);
+        const medal = node.querySelector('.club-badge-medal');
         return {
           kind: node.getAttribute('data-badge-kind'),
-          borderLeftWidth: style.borderLeftWidth,
-          borderLeftColor: style.borderLeftColor,
-          borderTopColor: style.borderTopColor,
+          borderLeft: `${style.borderLeftWidth} ${style.borderLeftColor}`,
+          borderRight: `${style.borderRightWidth} ${style.borderRightColor}`,
+          medal: medal ? getComputedStyle(medal).backgroundColor : null,
         };
       }),
     );
 
     expect(cards.map(card => card.kind)).toEqual(['finish_streak', 'comment_of_month', 'first_finisher']);
-    for (const card of cards) {
-      expect(card.borderLeftWidth).toBe('3px');
-      expect(card.borderLeftColor).not.toBe('rgba(0, 0, 0, 0)');
-      expect(card.borderLeftColor).not.toBe(card.borderTopColor);
-    }
-    expect(new Set(cards.map(card => card.borderLeftColor)).size).toBe(3);
+    for (const card of cards) expect(card.borderLeft).toBe(card.borderRight);
+    expect(new Set(cards.map(card => card.medal)).size).toBe(3);
   }
 
-  await page.goto('/c/clube-do-jogo/ranking');
+  await page.goto('/c/clube-do-jogo?aba=votacao');
   await closeQuickVoting(page);
 
   await page.getByRole('button', { name: /Ver quem votou/ }).first().click();
@@ -53,5 +50,5 @@ test('cartões de selo mostram a barra lateral colorida nos temas e a medalha ab
   await medal.click();
 
   await expect(page.locator('.club-badge-popover')).toBeVisible();
-  await expect(page).toHaveURL(/\/c\/clube-do-jogo\/ranking\?/);
+  await expect(page).toHaveURL(/\/c\/clube-do-jogo\?aba=votacao/);
 });

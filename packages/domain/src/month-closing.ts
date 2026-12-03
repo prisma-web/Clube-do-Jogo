@@ -1,5 +1,4 @@
 import { dayKey, daysBetween, formatDayMonth, formatMonth, lastDayOfMonth, shiftDay } from './dates';
-import { monthClosingMilestoneEmoji } from './labels';
 import { formatScore, ratingForScale, type RatingScale } from './ratings';
 import { topReactionOf } from './retrospective';
 import type { ClubComment, ClubCycle, Game, Profile, ProgressStatus } from './types';
@@ -46,7 +45,6 @@ export interface MonthStoryMilestone {
   day: string;
   dayLabel: string;
   dayIndex: number;
-  emoji: string;
   profile: Profile | null;
   text: string;
 }
@@ -197,7 +195,7 @@ function buildStory(input: MonthClosingInput, finishers: readonly MonthClosingFi
   }));
   const milestone = (kind: MonthStoryMilestoneKind, day: string, profile: Profile | null, text: string): MonthStoryMilestone => {
     const clamped = clampDay(day, days);
-    return { kind, day, dayLabel: formatDayMonth(day), dayIndex: indexOf.get(clamped) ?? 0, emoji: monthClosingMilestoneEmoji[kind], profile, text };
+    return { kind, day, dayLabel: formatDayMonth(day), dayIndex: indexOf.get(clamped) ?? 0, profile, text };
   };
   const milestones: MonthStoryMilestone[] = [];
 

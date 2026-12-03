@@ -463,63 +463,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [fetchRewards, isDemo, userId]);
 
   useEffect(() => {
-    if (clubId || forceDefaultTheme) return;
-    const personal = resolveTheme(window.localStorage.getItem(THEME_STORAGE_KEY)) || DEFAULT_THEME;
-    if (document.documentElement.dataset.theme === personal) return;
-    queueMicrotask(() => setThemeState(personal));
-    document.documentElement.dataset.theme = personal;
-    const color = getComputedStyle(document.documentElement).getPropertyValue("--background").trim();
-    if (color) document.querySelector('meta[name="theme-color"]')?.setAttribute("content", color);
-  }, [clubId, forceDefaultTheme]);
-
-  useEffect(() => {
-    if (!clubId || isDemo || forceDefaultTheme || !userId) return;
-    let active = true;
-    const apply = async () => {
-      const [{ data: settings }, { data: preferences }] = await Promise.all([
-        supabase
-          .from("club_settings")
-          .select("active_theme")
-          .eq("club_id", clubId)
-          .maybeSingle(),
-        supabase
-          .from("account_preferences")
-          .select("use_club_theme")
-          .eq("user_id", userId)
-          .maybeSingle(),
-      ]);
-      const chosen =
-        preferences?.use_club_theme === false
-          ? resolveTheme(localStorage.getItem(THEME_STORAGE_KEY))
-          : resolveTheme(settings?.active_theme || null);
-      if (active && chosen && !forceDefaultTheme) {
-        setThemeState(chosen);
-        document.documentElement.dataset.theme = chosen;
-      }
-    };
-    const refreshTheme = () => void apply().catch(() => undefined);
-    window.addEventListener("club-theme-updated", refreshTheme);
-    const unsubscribe = subscribeChannel(supabase, () =>
-      supabase.channel(`club-theme:${clubId}`).on(
-        "postgres_changes",
-        {
-          event: "UPDATE",
-          schema: "public",
-          table: "club_settings",
-          filter: `club_id=eq.${clubId}`,
-        },
-        refreshTheme,
-      ),
-    );
-    refreshTheme();
-    return () => {
-      active = false;
-      window.removeEventListener("club-theme-updated", refreshTheme);
-      unsubscribe();
-    };
-  }, [clubId, isDemo, supabase, forceDefaultTheme, userId]);
-
-  useEffect(() => {
     if (forceDefaultTheme) return;
     const stored = resolveTheme(window.localStorage.getItem(THEME_STORAGE_KEY));
     if (isThemeId(stored)) queueMicrotask(() => setThemeState(stored));

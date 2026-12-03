@@ -2,8 +2,8 @@ import type { ClubBadge, ClubBadgeKind } from './badges';
 import { formatMonth } from './dates';
 import type { GotyCategorySection, GotyEventStatus } from './goty';
 import type { LibraryQuickFilter, LibrarySortMode } from './library';
-import type { MonthStoryMilestoneKind } from './month-closing';
 import type { RetrospectiveHighlightKind, RetrospectiveScope } from './retrospective';
+import type { ProfileNumber, ProfileTab } from './profile-view';
 import type { AppRole, DiscoverSource, ProgressStatus, RatingCriterion, VoteChoice, VoteReason } from './types';
 
 export const voteChoiceLabels: Readonly<Record<VoteChoice, string>> = {
@@ -33,6 +33,18 @@ export const progressStatusLabels: Readonly<Record<ProgressStatus, string>> = {
   finished: 'Finalizado',
 };
 
+export const profileTabLabels: Readonly<Record<ProfileTab, string>> = {
+  diario: 'Diário',
+  jogos: 'Jogos',
+  listas: 'Listas',
+};
+
+export const profileNumberLabels: Readonly<Record<ProfileNumber, { one: string; many: string }>> = {
+  logs: { one: 'registro', many: 'registros' },
+  followers: { one: 'seguidor', many: 'seguidores' },
+  following: { one: 'seguindo', many: 'seguindo' },
+};
+
 export const libraryQuickFilterLabels: Readonly<Record<LibraryQuickFilter, string>> = {
   all: 'Todos',
   started: 'Comecei',
@@ -52,13 +64,16 @@ export const librarySortModeLabels: Readonly<Record<LibrarySortMode, string>> = 
   rating_asc: 'Menor nota',
 };
 
-export type CatalogDiscoverSource = Exclude<DiscoverSource, 'friends' | 'ranking'>;
+export type CatalogDiscoverSource = Exclude<DiscoverSource, 'popular' | 'friends' | 'ranking'>;
+
+export function exploreSource(saved: string): CatalogDiscoverSource {
+  return saved in discoverSourceLabels ? (saved as CatalogDiscoverSource) : 'recent';
+}
 
 export const discoverSourceLabels: Readonly<Record<CatalogDiscoverSource, string>> = {
-  popular: 'Populares',
-  rated: 'Melhores notas',
   recent: 'Lançamentos',
-  anticipated: 'Em breve',
+  rated: 'Melhores notas',
+  anticipated: 'Futuros',
 };
 
 export const ratingCriterionLabels: Readonly<Record<RatingCriterion, string>> = {
@@ -110,14 +125,14 @@ export const retrospectiveAffinityRoleLabels: Readonly<Record<RetrospectiveAffin
 
 export const RETROSPECTIVE_AFFINITY_EXPLANATION = 'Mede o quanto as notas de vocês batem nos jogos que ambos avaliaram: 100% significa notas idênticas e cada 1 ponto de diferença média reduz 10%.';
 
-export const clubBadgeKindLabels: Readonly<Record<ClubBadgeKind, { readonly emoji: string; readonly name: string }>> = {
-  finish_streak: { emoji: '🔥', name: 'Meses seguidos' },
-  first_finisher: { emoji: '🏁', name: 'Terminou primeiro' },
-  comment_of_month: { emoji: '💬', name: 'Comentário do mês' },
+export const clubBadgeKindLabels: Readonly<Record<ClubBadgeKind, string>> = {
+  finish_streak: 'Meses seguidos',
+  first_finisher: 'Terminou primeiro',
+  comment_of_month: 'Comentário do mês',
 };
 
 export function clubBadgeTitle(badge: ClubBadge): string {
-  return badge.kind === 'finish_streak' ? `${badge.months} meses seguidos` : clubBadgeKindLabels[badge.kind].name;
+  return badge.kind === 'finish_streak' ? `${badge.months} meses seguidos` : clubBadgeKindLabels[badge.kind];
 }
 
 export function clubBadgeDescription(badge: ClubBadge): string {
@@ -148,22 +163,16 @@ function withHint(prefix: string, hint: string | null, suffix?: string) {
 }
 
 export function spoilerVeilLabel(hint: string | null): string {
-  return withHint('⚠️ Spoiler', hint, spoilerLabels.reveal);
+  return withHint('Spoiler', hint, spoilerLabels.reveal);
 }
 
 export function spoilerTagLabel(hint: string | null): string {
-  return withHint('⚠️ spoiler', hint);
+  return withHint('Spoiler', hint);
 }
 
 export function spoilerNotificationLabel(hint: string | null): string {
   return withHint(spoilerLabels.notification, hint);
 }
-
-export const monthClosingMilestoneEmoji: Readonly<Record<MonthStoryMilestoneKind, string>> = {
-  first_finish: '🏁',
-  discussion_peak: '💬',
-  closed: '🔒',
-};
 
 export const monthClosingLabels = {
   author: 'Clube do Jogo',

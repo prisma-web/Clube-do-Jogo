@@ -276,7 +276,7 @@ step('merge: every reference moves to the official game, nothing is lost, the cl
   await db.query('INSERT INTO backlogs(user_id, game_id) VALUES ($1, $2) ON CONFLICT DO NOTHING', [w.U.D, official]);
   await db.query('INSERT INTO backlogs(user_id, game_id) VALUES ($1, $2) ON CONFLICT DO NOTHING', [w.U.D, game.id]);
   await db.query('UPDATE favorite_games SET position = 1 WHERE user_id = $1 AND game_id = $2', [w.U.D, game.id]);
-  await db.query('INSERT INTO favorite_games(user_id, game_id) VALUES ($1, $2)', [w.U.D, official]);
+  await db.query('INSERT INTO favorite_games(user_id, game_id, hidden) VALUES ($1, $2, true)', [w.U.D, official]);
 
   const before = { custom: await references(game.id), official: await references(official) };
 
@@ -297,7 +297,7 @@ step('merge: every reference moves to the official game, nothing is lost, the cl
   await asRoot();
   assert.deepEqual(await rows('SELECT merged_into, custom_club_id FROM games WHERE id = $1', [game.id]), [{ merged_into: official, custom_club_id: w.CLUB }], 'kept for audit');
   assert.deepEqual(await rows('SELECT status FROM game_statuses WHERE user_id = $1 AND game_id = $2', [w.U.D, official]), [{ status: 'finished' }], 'the newer status stays');
-  assert.deepEqual(await rows('SELECT position FROM favorite_games WHERE user_id = $1 AND game_id = $2', [w.U.D, official]), [{ position: 1 }], 'the showcase slot moves');
+  assert.deepEqual(await rows('SELECT position FROM favorite_games WHERE user_id = $1 AND game_id = $2', [w.U.D, official]), [{ position: 1 }], 'the showcase slot moves, and a place on the profile wins over hidden');
   assert.deepEqual(await rows('SELECT backdrop_game_ids FROM profiles WHERE id = $1', [w.U.C]), [{ backdrop_game_ids: [official] }]);
   const change = await rows<{ after_cycle: { game_id: string } }>('SELECT after_cycle FROM club_cycle_changes WHERE id = $1', [select.undo_event_id]);
   assert.equal(change[0].after_cycle.game_id, official, 'undo records point at the official game');

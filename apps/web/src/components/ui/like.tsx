@@ -3,13 +3,13 @@
 import { forwardRef, useState } from "react";
 import { motion } from "motion/react";
 import { Heart } from "lucide-react";
-import { prefersReducedMotion } from "@/lib/motion";
+import { easeOutExpo, prefersReducedMotion } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
 export const heartColor = "text-[color-mix(in_srgb,var(--pink)_70%,var(--label))]";
 
-const pop = { type: "spring", visualDuration: 0.38, bounce: 0.5 } as const;
-const fly = { duration: 0.5, ease: [0.16, 1, 0.3, 1] } as const;
+const pop = { duration: 0.32, ease: easeOutExpo } as const;
+const fly = { duration: 0.5, ease: easeOutExpo } as const;
 const SPARKS = [0, 60, 120, 180, 240, 300];
 
 export function useLikeBurst() {

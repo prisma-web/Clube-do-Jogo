@@ -106,12 +106,14 @@ export function meetingSummaryLine(
 
 export function RsvpButtons({
   value,
+  counts,
   onChange,
   disabled,
   size = "md",
   className,
 }: {
   value: RsvpStatus | null;
+  counts?: Record<RsvpStatus, number>;
   onChange: (status: RsvpStatus) => void;
   disabled?: boolean;
   size?: "sm" | "md";
@@ -119,7 +121,7 @@ export function RsvpButtons({
 }) {
   return (
     <div role="group" aria-label="Sua presença" className={cn("flex gap-2", className)}>
-      {(["going", "maybe", "not_going"] as const).map((status) => {
+      {(["not_going", "maybe", "going"] as const).map((status) => {
         const selected = value === status;
         const Icon = RSVP_ICON[status];
         return (
@@ -128,20 +130,34 @@ export function RsvpButtons({
             type="button"
             disabled={disabled}
             aria-pressed={selected}
+            aria-label={counts && `${RSVP_LABELS[status]}: ${counts[status]} ${counts[status] === 1 ? "pessoa" : "pessoas"}`}
             onClick={() => onChange(status)}
             style={
               { "--tone": TONES[RSVP_TONE[status]], ...(selected ? { color: TONE_INK } : null) } as React.CSSProperties
             }
             className={cn(
-              "inline-flex min-w-0 flex-auto items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2.5 font-medium transition-[background-color,color,transform] duration-150 press:scale-[0.96] disabled:pointer-events-none disabled:opacity-40 [&_svg]:size-4 [&_svg]:shrink-0",
-              size === "sm" ? "h-11 text-subhead" : "h-12 text-body",
+              "inline-flex min-w-0 items-center justify-center whitespace-nowrap font-medium transition-[background-color,color,transform] duration-150 press:scale-[0.96] disabled:pointer-events-none disabled:opacity-40 [&_svg]:size-4 [&_svg]:shrink-0",
+              counts ? "h-16 flex-1 flex-col rounded-control px-1 text-subhead" : "flex-auto gap-1.5 rounded-full px-2.5",
+              !counts && (size === "sm" ? "h-11 text-subhead" : "h-12 text-body"),
               selected
                 ? "bg-[color-mix(in_srgb,var(--tone)_24%,transparent)] font-semibold shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--tone)_60%,transparent)]"
                 : "bg-fill-3 text-label hover:bg-fill-2",
             )}
           >
-            <Icon aria-hidden strokeWidth={2.4} />
-            {RSVP_LABELS[status]}
+            {counts ? (
+              <>
+                <span className="tabular text-title3 font-semibold leading-6">{counts[status]}</span>
+                <span className="inline-flex items-center gap-1">
+                  <Icon aria-hidden strokeWidth={2.4} />
+                  {RSVP_LABELS[status]}
+                </span>
+              </>
+            ) : (
+              <>
+                <Icon aria-hidden strokeWidth={2.4} />
+                {RSVP_LABELS[status]}
+              </>
+            )}
           </button>
         );
       })}

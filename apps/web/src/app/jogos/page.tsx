@@ -1,11 +1,12 @@
 "use client";
+import { discoverSourceLabels, exploreSource } from "@clube-do-jogo/domain";
 import { gamePlatformIds } from "@/lib/catalog-taxonomy";
 import { useClub } from "@/components/club-provider";
 import { GameMarksProvider } from "@/components/game/game-wheel";
 import { CatalogPending } from "@/components/catalog-pending";
 
 import { useEffect, useRef, useState } from "react";
-import { CalendarClock, CloudOff, Flame, LayoutGrid, List, Search, SlidersHorizontal, Sparkles, Star, X } from "lucide-react";
+import { CalendarClock, CloudOff, LayoutGrid, List, Search, SlidersHorizontal, Disc3, Star, X } from "lucide-react";
 import { shiftMonth } from "@/lib/utils";
 import type { DiscoverItem, DiscoverSource } from "@/lib/types";
 import { useStaleQuery } from "@/hooks/use-stale-query";
@@ -39,12 +40,11 @@ import {
 const sources: Array<{
   value: DiscoverSource;
   label: string;
-  Icon: typeof Flame;
+  Icon: typeof Star;
 }> = [
-  { value: "popular", label: "Populares", Icon: Flame },
-  { value: "rated", label: "Melhores notas", Icon: Star },
-  { value: "recent", label: "Lançamentos", Icon: Sparkles },
-  { value: "anticipated", label: "Anos futuros", Icon: CalendarClock },
+  { value: "recent", label: discoverSourceLabels.recent, Icon: Disc3 },
+  { value: "rated", label: discoverSourceLabels.rated, Icon: Star },
+  { value: "anticipated", label: discoverSourceLabels.anticipated, Icon: CalendarClock },
 ];
 const localCatalogPreview =
   clientLocalDevelopment() &&
@@ -161,10 +161,9 @@ export default function AllGamesPage() {
   const [view, setView] = useExploreView();
   const [savedSource, setSource, sourceReady] = usePersistentState<DiscoverSource>(
     "discover:source:v2",
-    "popular",
+    "recent",
   );
-  const source =
-    localCatalogPreview && savedSource === "rated" ? "popular" : savedSource;
+  const source = localCatalogPreview && savedSource === "rated" ? "recent" : exploreSource(savedSource);
   const params = useUrlParams();
   const urlSearch = params.get("q") || "";
   const searchInput = useRef<HTMLInputElement>(null);
@@ -283,7 +282,7 @@ export default function AllGamesPage() {
             containerClassName="flex-1"
           />
           <span className="relative">
-            <IconButton label="Filtros" onClick={() => setFiltersOpen(true)} aria-haspopup="dialog">
+            <IconButton label="Filtros e exibição" onClick={() => setFiltersOpen(true)} aria-haspopup="dialog">
               <SlidersHorizontal />
             </IconButton>
             <Badge
@@ -294,29 +293,16 @@ export default function AllGamesPage() {
             />
           </span>
         </div>
-        <div className="flex items-center gap-2">
-          <ChipRow label="Ordenar por" exclusive className="min-w-0 flex-1 mr-0 sm:mr-0">
-            {sources
-              .filter((item) => !localCatalogPreview || item.value !== "rated")
-              .map(({ value, label, Icon }) => (
-                <Chip key={value} role="radio" selected={sourceReady && source === value} onClick={() => setSource(value)}>
-                  <Icon aria-hidden />
-                  {label}
-                </Chip>
-              ))}
-          </ChipRow>
-          <Segmented
-            label="Ver como"
-            size="sm"
-            value={view}
-            onChange={setView}
-            className="shrink-0"
-            options={[
-              { value: "grid", label: <LayoutGrid aria-hidden className="size-4" />, ariaLabel: "Grade" },
-              { value: "list", label: <List aria-hidden className="size-4" />, ariaLabel: "Lista" },
-            ]}
-          />
-        </div>
+        <ChipRow label="Ordenar por" exclusive>
+          {sources
+            .filter((item) => !localCatalogPreview || item.value !== "rated")
+            .map(({ value, label, Icon }) => (
+              <Chip key={value} role="radio" selected={sourceReady && source === value} onClick={() => setSource(value)}>
+                <Icon aria-hidden />
+                {label}
+              </Chip>
+            ))}
+        </ChipRow>
         {activeFilters.length > 0 && (
           <ChipRow label="Filtros ativos">
             {activeFilters.map((filter) => (
@@ -416,8 +402,18 @@ export default function AllGamesPage() {
 
       {!isDemo && user && <CatalogPending query={search} onPublished={catalog.refresh} />}
 
-      <Sheet open={filtersOpen} onOpenChange={setFiltersOpen} title="Filtros">
+      <Sheet open={filtersOpen} onOpenChange={setFiltersOpen} title="Filtros e exibição">
         <div className="space-y-4 pt-1">
+          <Segmented
+            label="Ver como"
+            value={view}
+            onChange={setView}
+            className="flex w-full"
+            options={[
+              { value: "grid", label: <><LayoutGrid aria-hidden className="size-4" />Grade</> },
+              { value: "list", label: <><List aria-hidden className="size-4" />Lista</> },
+            ]}
+          />
           <Select label="Gênero" value={genre} options={genres} onValueChange={setGenre} />
           <Select label="Plataforma" value={platform} options={platforms} onValueChange={setPlatform} />
           <TextField

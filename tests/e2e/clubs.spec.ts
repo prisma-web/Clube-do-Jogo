@@ -75,6 +75,7 @@ test("create a club, set its cycle game, invite with a code and join from anothe
   );
   expect(cycleMonthNames().map((m) => `Jogo de ${m}`)).toContain(heroName);
 
+  await page.getByRole("tab", { name: "Membros" }).click();
   await page.getByRole("link", { name: "Convidar", exact: true }).click();
   await expect(page).toHaveURL(
     new RegExp(`/c/${club.slug}/convites$`),
@@ -115,8 +116,9 @@ test("create a club, set its cycle game, invite with a code and join from anothe
   await expect(
     guestPage.getByRole("region", { name: `${heroName}: Portal` }),
   ).toBeVisible();
+  await guestPage.getByRole("tab", { name: "Membros" }).click();
   await expect(
-    guestPage.getByRole("link", { name: "Membros 2" }),
+    guestPage.getByRole("heading", { name: "2 membros" }),
   ).toBeVisible();
 
   await openGame(guestPage, portal);
@@ -237,10 +239,11 @@ test("the cycle is named by its length: week, any other length, month", async ({
     page.getByRole("region", { name: "Jogo da vez: Celeste" }),
   ).toBeVisible();
 
-  await page.goto(`/c/${club.slug}/ciclos`);
+  await page.goto(`/c/${club.slug}?aba=estante`);
   await settle(page);
-  await expect(page.getByRole("main").getByText("Hades")).toBeVisible();
-  await expect(page.getByRole("main").getByText("Portal")).toBeVisible();
+  const shelf = page.getByRole("tabpanel", { name: "Estante" });
+  await expect(shelf.getByRole("button", { name: /: Hades$/ })).toBeVisible();
+  await expect(shelf.getByRole("button", { name: /: Portal$/ })).toBeVisible();
 });
 
 test("voting: add a game, vote 'Jogaria', and another member votes from the quick deck", async ({
@@ -263,17 +266,8 @@ test("voting: add a game, vote 'Jogaria', and another member votes from the quic
 
   await page.goto(`/c/${club.slug}`);
   await settle(page);
-  await page
-    .getByRole("region", { name: "Votação do próximo jogo" })
-    .getByRole("link", { name: "Votar" })
-    .click();
-  await expect(page).toHaveURL(
-    new RegExp(`/c/${club.slug}/ranking$`),
-    NAVIGATION,
-  );
-  await expect(
-    page.getByRole("heading", { level: 1, name: "Votação" }),
-  ).toBeVisible();
+  await page.getByRole("tab", { name: "Votação" }).click();
+  await expect(page).toHaveURL(new RegExp(`/c/${club.slug}\\?aba=votacao$`));
   await page.getByRole("button", { name: "Adicionar jogo à votação" }).click();
   await expect(page).toHaveURL(/[?&]modal=vote-game/, NAVIGATION);
   const add = page.getByRole("dialog", { name: "Adicionar jogo à votação" });
@@ -288,7 +282,7 @@ test("voting: add a game, vote 'Jogaria', and another member votes from the quic
   ).toBeVisible();
 
   const memberPage = await signedInPage(browser, member);
-  await memberPage.goto(`/c/${club.slug}/ranking`);
+  await memberPage.goto(`/c/${club.slug}?aba=votacao`);
   const deck = memberPage.locator('[aria-labelledby="quick-voting-title"]');
   await expect(deck).toBeVisible({ timeout: 30000 });
   await expect(deck.getByRole("heading", { name: "Hades" })).toBeVisible();

@@ -5,7 +5,7 @@ import Image from 'next/image';
 import * as Dialog from '@radix-ui/react-dialog';
 import { useBackDismiss } from '@/hooks/use-back-dismiss';
 import { AnimatePresence, motion } from 'motion/react';
-import { CheckCircle2, Sparkles, X } from 'lucide-react';
+import { CheckCircle2, X } from 'lucide-react';
 import {
   moreProductUpdatesLabel,
   productUpdateStorageKey,
@@ -134,11 +134,6 @@ export function ProductUpdateDialog({ digest }: { digest: ProductUpdateDigest })
                   </div>
                 )}
                 <div className={cn('flex flex-col px-5 pb-6 sm:px-8', step.image ? 'justify-center pt-4 lg:py-10' : 'min-h-[24rem] pt-2 sm:pt-4')}>
-                  {!step.image && (
-                    <span aria-hidden className="mb-4 grid size-12 place-items-center rounded-[14px] bg-accent-soft text-accent-text">
-                      <Sparkles className="size-6" />
-                    </span>
-                  )}
                   <span className="text-footnote font-medium text-accent-text">{step.eyebrow}</span>
                   <h2 className="font-display mt-1.5 text-balance text-title1 text-label">{step.title}</h2>
                   <p className="mt-3 text-body text-label-2">{step.body}</p>

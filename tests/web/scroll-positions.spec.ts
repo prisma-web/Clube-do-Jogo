@@ -25,7 +25,7 @@ async function open(page: Page, path: string, ready: string, filler = 2400) {
 }
 
 async function openVoting(page: Page) {
-  await open(page, `${CLUB}/ranking`, 'main a[href^="/jogos/"]', 0);
+  await open(page, `${CLUB}?aba=votacao`, 'main a[href^="/jogos/"]', 0);
   const deck = page.getByRole('dialog', { name: 'Votação rápida' });
   await expect(deck).toBeVisible();
   await page.keyboard.press('Escape');
@@ -139,7 +139,7 @@ for (const [name, device] of Object.entries(devices)) {
     test('votação, game and Back', async ({ page }) => {
       await openVoting(page);
       const { before } = await pushKeepsTop(page, 480, 'main a[href^="/jogos/"]');
-      await backReturns(page, `${CLUB}/ranking`, 'main a[href="/jogos/gris"]', before);
+      await backReturns(page, CLUB, 'main a[href="/jogos/gris"]', before);
     });
 
     test('club, subpage and Back', async ({ page }) => {
@@ -257,7 +257,7 @@ for (const [name, device] of Object.entries(devices)) {
       await page.keyboard.press('Escape');
       await expect(page.getByRole('menu')).toHaveCount(0);
       await page.waitForTimeout(400);
-      expect(new Set(await framesOn(page, `${CLUB}/ranking`))).toEqual(new Set([before]));
+      expect(new Set(await framesOn(page, CLUB))).toEqual(new Set([before]));
     });
 
     test('a sheet keeps the page where it is', async ({ page }) => {
@@ -289,7 +289,14 @@ for (const [name, device] of Object.entries(devices)) {
     });
 
     test('a link to a section of a page lands on it, below the header', async ({ page }) => {
-      await page.goto(`${CLUB}#progresso`);
+      await page.addInitScript(() =>
+        document.addEventListener('DOMContentLoaded', () => {
+          const style = document.createElement('style');
+          style.textContent = 'main::after{content:"";display:block;height:2400px}';
+          document.head.appendChild(style);
+        }),
+      );
+      await page.goto(`${CLUB}/ciclos/2026-11#progresso`);
       const target = page.locator('#progresso');
       await expect(target).toBeVisible({ timeout: 45_000 });
       const top = () => target.evaluate((element) => Math.round(element.getBoundingClientRect().top));

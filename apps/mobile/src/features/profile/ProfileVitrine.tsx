@@ -1,29 +1,31 @@
 import { useMemo, type ReactNode } from 'react';
-import { Pressable, Text, View, useWindowDimensions } from 'react-native';
+import { Pressable, Text, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
 import { Image } from 'expo-image';
-import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
+import Animated, { useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import {
   backdropIntensity,
   backdropTone,
-  formatStarsNumber,
-  ratingDistribution,
+  profileNumbers,
   type AvatarCrop,
 } from '@clube-do-jogo/domain';
 import { imageArrival } from '@/lib/image-arrival';
 import { gameCoverUrl } from '@/lib/media';
 import { Avatar } from '@/components/Avatar';
-import { radii, spacing, themedStyles, typography, useThemeColors } from '@/theme';
+import { pressedStyle, radii, spacing, themedStyles, typography } from '@/theme';
 import { useProfileStats } from '@/state/diary-queries';
-import { VitrineBand, framingMap, useVitrineData } from './VitrineBand';
+import { VitrineBand, framingMap, useVitrineData, type VitrineGame } from './VitrineBand';
 
-export function ProfileVitrine({ userId, name, bio, avatarUrl, avatarCrop, actions }: {
+const FAN_MAX = 5;
+
+export function ProfileVitrine({ userId, name, bio, avatarUrl, avatarCrop, actions, onEditFavorites }: {
   userId: string;
   name: string | null | undefined;
   bio?: string | null;
   avatarUrl: string | null | undefined;
   avatarCrop?: AvatarCrop | null;
   actions?: ReactNode;
+  onEditFavorites?: () => void;
 }) {
   const styles = useStyles();
   const { width } = useWindowDimensions();
@@ -33,7 +35,7 @@ export function ProfileVitrine({ userId, name, bio, avatarUrl, avatarCrop, actio
   const settled = vitrine.settled && !stats.isLoading;
   const games = useMemo(() => (settled ? vitrine.games : []), [settled, vitrine.games]);
   const framing = useMemo(() => framingMap(games, vitrine.showcase?.framing), [games, vitrine.showcase?.framing]);
-  const visible = settled && stats.data?.visible ? stats.data : null;
+  const numbers = stats.data?.visible ? profileNumbers(stats.data) : [];
 
   return (
     <View>
@@ -45,6 +47,7 @@ export function ProfileVitrine({ userId, name, bio, avatarUrl, avatarCrop, actio
           tone={backdropTone(vitrine.showcase?.tone)}
           intensity={backdropIntensity(vitrine.showcase?.intensity)}
           width={width}
+          blank={settled}
         />
       </View>
       <View style={styles.identity}>
@@ -53,34 +56,103 @@ export function ProfileVitrine({ userId, name, bio, avatarUrl, avatarCrop, actio
         </View>
         <View style={styles.nameBlock}>
           <Text style={styles.name} numberOfLines={2} accessibilityRole="header">{name || 'Membro'}</Text>
-          {visible ? (
-            <Text style={styles.follows}>
-              <Text style={styles.followsValue}>{visible.followers}</Text> seguidores · <Text style={styles.followsValue}>{visible.following}</Text> seguindo
-            </Text>
-          ) : null}
         </View>
       </View>
       {actions ? <View style={styles.actions}>{actions}</View> : null}
       {bio ? <Text style={styles.bio}>{bio}</Text> : null}
-      {settled && hand.length ? <FavoritesHand games={hand} /> : null}
-      {visible ? (
-        <View style={styles.stats}>
-          <Stat value={String(visible.games_this_year)} label="no ano" />
-          <Stat value={String(visible.finished)} label={visible.finished === 1 ? 'finalizado' : 'finalizados'} />
-          <Stat value={visible.average_rating ? formatStarsNumber(Math.round(visible.average_rating)) : '–'} label="nota média" star={Boolean(visible.average_rating)} />
-          <Stat value={String(visible.logs)} label={visible.logs === 1 ? 'registro' : 'registros'} />
+      {stats.isLoading || numbers.length ? (
+        <View style={styles.numbers} accessibilityLabel="Números do perfil">
+          {numbers.map(({ key, value, label }) => (
+            <View key={key} style={styles.number} accessible accessibilityLabel={`${value} ${label}`}>
+              <Text style={styles.numberValue} numberOfLines={1}>{value}</Text>
+              <Text style={styles.numberLabel} numberOfLines={1}>{label}</Text>
+            </View>
+          ))}
         </View>
       ) : null}
-      {visible && Object.values(visible.rating_distribution || {}).some(Boolean) ? (
-        <Distribution counts={ratingDistribution(visible.rating_distribution)} />
+      {settled && hand.length ? hand.length > FAN_MAX ? <ScrollingHand games={hand} /> : <FavoritesHand games={hand} /> : null}
+      {vitrine.failed && onEditFavorites && !vitrine.favorites.length ? (
+        <Pressable onPress={vitrine.retry} accessibilityRole="button" hitSlop={6} style={pressedStyle(styles.organize)}>
+          <Text style={styles.organizeLabel}>Favoritos não carregaram. Tentar novamente</Text>
+        </Pressable>
+      ) : null}
+      {settled && onEditFavorites && vitrine.favorites.length ? (
+        <Pressable onPress={onEditFavorites} accessibilityRole="button" hitSlop={6} style={pressedStyle(styles.organize)}>
+          <Text style={styles.organizeLabel}>Organizar favoritos</Text>
+        </Pressable>
       ) : null}
     </View>
   );
 }
 
-function FavoritesHand({ games }: { games: ReadonlyArray<{ id: string; title: string; image_url: string | null }> }) {
+function HandCard({ game, style }: { game: VitrineGame; style: StyleProp<ViewStyle> }) {
   const styles = useStyles();
   const router = useRouter();
+  const url = gameCoverUrl(game.image_url);
+  return (
+    <Pressable
+      onPress={() => router.push({ pathname: '/(app)/jogos/[id]', params: { id: game.id } })}
+      accessibilityRole="button"
+      accessibilityLabel={game.title}
+      style={[styles.card, style]}
+    >
+      <Image source={{ uri: url }} style={styles.cardImage} contentFit="cover" {...imageArrival(url)} />
+    </Pressable>
+  );
+}
+
+function ScrollingHand({ games }: { games: VitrineGame[] }) {
+  const styles = useStyles();
+  const { width } = useWindowDimensions();
+  const scrollX = useSharedValue(0);
+  const onScroll = useAnimatedScrollHandler(event => {
+    scrollX.set(event.contentOffset.x);
+  });
+  const cardWidth = Math.min(118, width * 0.26);
+  const step = cardWidth - 14;
+  return (
+    <Animated.FlatList
+      horizontal
+      data={games}
+      keyExtractor={game => game.id}
+      onScroll={onScroll}
+      scrollEventThrottle={16}
+      showsHorizontalScrollIndicator={false}
+      removeClippedSubviews={false}
+      initialNumToRender={6}
+      windowSize={5}
+      getItemLayout={(_data, index) => ({ length: step, offset: spacing.lg + step * index, index })}
+      accessibilityLabel="Jogos favoritos"
+      style={[styles.scrollingHand, { height: cardWidth * 1.33 + 32 }]}
+      contentContainerStyle={{ paddingLeft: spacing.lg, paddingRight: spacing.lg + cardWidth - step, paddingTop: 6 }}
+      renderItem={({ item, index }) => (
+        <ScrollingCard game={item} center={spacing.lg + index * step + cardWidth / 2} step={step} cardWidth={cardWidth} viewport={width} scrollX={scrollX} />
+      )}
+    />
+  );
+}
+
+function ScrollingCard({ game, center, step, cardWidth, viewport, scrollX }: {
+  game: VitrineGame;
+  center: number;
+  step: number;
+  cardWidth: number;
+  viewport: number;
+  scrollX: SharedValue<number>;
+}) {
+  const lean = useAnimatedStyle(() => {
+    const offset = Math.max(-1.2, Math.min(1.2, (center - scrollX.get()) / (viewport / 2) - 1));
+    return { transform: [{ translateY: offset * offset * 12 }, { rotate: `${offset * 5}deg` }] };
+  });
+  return (
+    <Animated.View style={[{ width: step, height: cardWidth * 1.33 }, lean]}>
+      <HandCard game={game} style={{ width: cardWidth }} />
+    </Animated.View>
+  );
+}
+
+function FavoritesHand({ games }: { games: VitrineGame[] }) {
+  const styles = useStyles();
   const { width } = useWindowDimensions();
   const count = games.length;
   const available = Math.min(width, 560) - spacing.lg * 2;
@@ -93,58 +165,18 @@ function FavoritesHand({ games }: { games: ReadonlyArray<{ id: string; title: st
         const tilt = count === 1 ? -2 : offset * (count === 2 ? 3 : count === 5 ? 2.2 : 2.6);
         const drop = offset * offset * (count === 5 ? 3 : 4);
         return (
-          <Pressable
+          <HandCard
             key={game.id}
-            onPress={() => router.push({ pathname: '/(app)/jogos/[id]', params: { id: game.id } })}
-            accessibilityRole="button"
-            accessibilityLabel={game.title}
-            style={[
-              styles.card,
-              {
-                width: cardWidth,
-                left: available / 2 - cardWidth / 2 + offset * step,
-                transform: [{ translateY: drop }, { rotate: `${tilt}deg` }],
-                zIndex: 10 - Math.abs(Math.round(offset)),
-              },
-            ]}
-          >
-            <Image source={{ uri: gameCoverUrl(game.image_url) }} style={styles.cardImage} contentFit="cover" {...imageArrival(gameCoverUrl(game.image_url))} />
-          </Pressable>
+            game={game}
+            style={{
+              width: cardWidth,
+              left: available / 2 - cardWidth / 2 + offset * step,
+              transform: [{ translateY: drop }, { rotate: `${tilt}deg` }],
+              zIndex: 10 - Math.abs(Math.round(offset)),
+            }}
+          />
         );
       })}
-    </View>
-  );
-}
-
-function Stat({ value, label, star }: { value: string; label: string; star?: boolean }) {
-  const colors = useThemeColors();
-  const styles = useStyles();
-  return (
-    <View style={styles.stat}>
-      <View style={styles.statValueRow}>
-        {star ? <Ionicons name="star" size={14} color={colors.amber400} /> : null}
-        <Text style={styles.statValue}>{value}</Text>
-      </View>
-      <Text style={styles.statLabel}>{label}</Text>
-    </View>
-  );
-}
-
-function Distribution({ counts }: { counts: number[] }) {
-  const colors = useThemeColors();
-  const styles = useStyles();
-  const max = Math.max(1, ...counts);
-  return (
-    <View style={styles.distribution} accessibilityLabel={`Distribuição das notas: ${counts.map((count, index) => `${(index + 1) / 2} estrelas, ${count}`).join('; ')}`}>
-      <Ionicons name="star" size={10} color={colors.zinc500} />
-      <View style={styles.bars}>
-        {counts.map((count, index) => (
-          <View key={index} style={[styles.bar, { height: 4 + (count / max) * 40, opacity: count ? 1 : 0.35 }]} />
-        ))}
-      </View>
-      <View style={styles.fiveStars}>
-        {Array.from({ length: 5 }, (_, index) => <Ionicons key={index} name="star" size={8} color={colors.zinc500} />)}
-      </View>
     </View>
   );
 }
@@ -155,20 +187,16 @@ const useStyles = themedStyles(colors => ({
   avatarRing: { borderRadius: radii.full, borderWidth: 3, borderColor: colors.background },
   nameBlock: { flex: 1, minWidth: 0, paddingBottom: 4 },
   name: { ...typography.h2, fontSize: 24, color: colors.foreground },
-  follows: { fontSize: 13, color: colors.zinc400, marginTop: 2 },
-  followsValue: { fontWeight: '800', color: colors.foreground },
   actions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
   bio: { fontSize: 14, lineHeight: 20, color: colors.zinc300, marginTop: spacing.md },
+  numbers: { flexDirection: 'row', justifyContent: 'center', minHeight: 48, marginTop: spacing.lg },
+  number: { flex: 1, maxWidth: 128, minWidth: 0, alignItems: 'center', justifyContent: 'center', gap: 1 },
+  numberValue: { fontSize: 18, fontWeight: '800', color: colors.foreground, fontVariant: ['tabular-nums'] },
+  numberLabel: { fontSize: 13, color: colors.zinc400 },
+  scrollingHand: { marginTop: spacing.lg, marginHorizontal: -spacing.lg },
+  organize: { alignSelf: 'center', minHeight: 36, justifyContent: 'center', paddingHorizontal: spacing.md },
+  organizeLabel: { fontSize: 14, fontWeight: '600', color: colors.violet300 },
   hand: { marginTop: spacing.xl, alignSelf: 'stretch' },
   card: { position: 'absolute', top: 0, borderRadius: radii.md, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)', backgroundColor: colors.zinc900, elevation: 6, shadowColor: '#000', shadowOpacity: 0.45, shadowRadius: 10, shadowOffset: { width: 0, height: 8 } },
   cardImage: { width: '100%', aspectRatio: 3 / 4 },
-  stats: { flexDirection: 'row', marginTop: spacing.lg, borderRadius: radii.xl, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.surfaceSofter, paddingVertical: spacing.md },
-  stat: { flex: 1, alignItems: 'center', gap: 2 },
-  statValueRow: { flexDirection: 'row', alignItems: 'center', gap: 3 },
-  statValue: { fontSize: 20, fontWeight: '900', color: colors.foreground, fontVariant: ['tabular-nums'] },
-  statLabel: { fontSize: 12, color: colors.zinc500 },
-  distribution: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.sm, marginTop: spacing.md, alignSelf: 'center' },
-  bars: { flexDirection: 'row', alignItems: 'flex-end', gap: 3, height: 44 },
-  bar: { width: 14, borderTopLeftRadius: 3, borderTopRightRadius: 3, backgroundColor: colors.violet400 },
-  fiveStars: { flexDirection: 'row' },
 }));

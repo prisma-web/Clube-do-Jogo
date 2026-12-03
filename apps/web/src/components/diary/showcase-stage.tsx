@@ -9,9 +9,9 @@ import {
   backdropPanelOutline,
   DEFAULT_FRAMING,
   FRAMING_ZOOM_MAX,
-  FRAMING_ZOOM_MIN,
   framingAfterPan,
   framingAfterZoom,
+  framingZoomMin,
   type BackdropBand,
   type BackdropFraming,
   type BackdropTone,
@@ -274,7 +274,7 @@ export function ShowcaseStage({
               </p>
             </>
           ) : (
-            <p className="grid size-full place-items-center px-6 text-center text-subhead text-label-2">Escolha jogos para o fundo.</p>
+            <ProfileBackdrop panels={panels} seed={seed} tone={tone} intensity={intensity} className={cn("inset-0", HERO_DISSOLVE)} />
           )}
         </div>
       </div>
@@ -285,13 +285,13 @@ export function ShowcaseStage({
             <IconButton
               label="Diminuir zoom"
               variant="plain"
-              disabled={current.framing.zoom <= FRAMING_ZOOM_MIN}
+              disabled={current.framing.zoom <= framingZoomMin(backdropPanelFrame(band, selectedIndex), images[current.url])}
               onClick={() => zoomBy(current, selectedIndex, 1 / ZOOM_STEP)}
             >
               <Minus />
             </IconButton>
             <span className="tabular w-11 text-center text-footnote text-label-2">
-              {current.framing.zoom.toFixed(1).replace(".", ",")}×
+              {Math.round(current.framing.zoom * 100)}%
             </span>
             <IconButton
               label="Aumentar zoom"

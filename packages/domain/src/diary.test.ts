@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   cleanLogCriteria, logCriteriaAverage,
-  favoriteSlots, formatStars, formatStarsNumber, GAME_STATUS_LABELS, GAME_STATUSES, isDiaryVisibility, isFinishedStatus, isGameStatus,
+  formatStars, formatStarsNumber, GAME_STATUS_LABELS, GAME_STATUSES, isDiaryVisibility, isFinishedStatus, isGameStatus,
   isLogRating, loadedTail, logRatingFromTenPoint, ratingDistribution, ratingToStars, shouldHideReview, starParts, starsToRating, statusFromProgress,
 } from './diary';
 
@@ -45,14 +45,12 @@ test('statuses, visibility and what the cycle progress feeds', () => {
   assert.deepEqual([statusFromProgress('not_started'), statusFromProgress('started'), statusFromProgress('finished')], [null, 'playing', 'finished']);
 });
 
-test('spoilers and the four favorite slots', () => {
+test('spoilers: the author and reviews without one are never covered', () => {
   const review = { review: 'O vilão é o narrador', spoiler: true, user_id: 'ana' };
   assert.equal(shouldHideReview(review, 'bruno'), true);
   assert.equal(shouldHideReview(review, 'ana'), false, 'the author always sees it');
   assert.equal(shouldHideReview({ ...review, spoiler: false }, 'bruno'), false);
   assert.equal(shouldHideReview({ ...review, review: null }, 'bruno'), false);
-  const slots = favoriteSlots([{ game: 'c', position: 3 }, { game: 'a', position: 1 }, { game: 'legacy', position: null }, { game: 'x', position: 9 }]);
-  assert.deepEqual(slots.map(s => s?.game ?? null), ['a', null, 'c', null, null]);
 });
 
 test('criteria ratings: only rated criteria are kept; the average is a half-star hint', () => {

@@ -164,5 +164,5 @@ const useStyles = themedStyles(colors => ({
   useButtonDisabled: { opacity: 0.5 },
   useLabel: { fontSize: 11, fontWeight: '800', color: colors.violet300 },
   inUse: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  inUseLabel: { fontSize: 11, fontWeight: '800', color: colors.emerald400 },
+  inUseLabel: { fontSize: 11, fontWeight: '800', color: colors.emerald300 },
 }));

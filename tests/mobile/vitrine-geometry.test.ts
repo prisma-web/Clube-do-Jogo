@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BACKDROP_BASE_SCALE, DEFAULT_FRAMING, FRAMING_ZOOM_MAX, backdropPanelOutline, framingAfterPan, type BackdropBand } from '@clube-do-jogo/domain';
+import { BACKDROP_BASE_SCALE, backdropPanelOutline, framingAfterPan, type BackdropBand } from '@clube-do-jogo/domain';
 import {
   coverTransform,
-  framingAfterPinch,
   movePositions,
   orderFromPositions,
   reorderSlot,
@@ -34,7 +33,7 @@ test('panels split the band with the same slanted cuts as the domain outline', (
 });
 
 test('cover framing matches CSS object-position with scale around the focus', () => {
-  const box = { width: 200, height: 100 };
+  const box = { width: 200, height: 100, slot: 120 };
   const image = { width: 300, height: 400 };
   const centred = coverTransform(box, image, { x: 0.5, y: 0.5, zoom: 1 });
   assert.equal(centred.width, 200);
@@ -49,7 +48,7 @@ test('cover framing matches CSS object-position with scale around the focus', ()
 });
 
 test('the domain pan moves the rendered picture 1:1 with the finger and stops at its edges', () => {
-  const box = { width: 200, height: 100 };
+  const box = { width: 200, height: 100, slot: 120 };
   const image = { width: 300, height: 400 };
   const start = { x: 0.5, y: 0.5, zoom: 1 };
   const moved = framingAfterPan(start, { x: 0, y: 30 }, box, image);
@@ -62,10 +61,12 @@ test('the domain pan moves the rendered picture 1:1 with the finger and stops at
   close(coverTransform(box, image, zoomed).translateX - coverTransform(box, image, { x: 0.5, y: 0.5, zoom: 2 }).translateX, -25, 'also when zoomed');
 });
 
-test('pinch zoom is clamped and keeps the position', () => {
-  assert.deepEqual(framingAfterPinch(DEFAULT_FRAMING, 1.5), { ...DEFAULT_FRAMING, zoom: 1.5 });
-  assert.equal(framingAfterPinch(DEFAULT_FRAMING, 9).zoom, FRAMING_ZOOM_MAX);
-  assert.equal(framingAfterPinch(DEFAULT_FRAMING, 0.2).zoom, 1);
+test('zoomed out, the whole cover is drawn inside the panel and never smaller', () => {
+  const box = { width: 200, height: 100, slot: 120 };
+  const image = { width: 300, height: 400 };
+  const whole = coverTransform(box, image, { x: 0.5, y: 0.5, zoom: 0.1 });
+  close(whole.height * whole.scale, 100, 'the full height fits');
+  close(whole.width * whole.scale, 75, 'the full width fits');
 });
 
 test('reorder: the slot under the finger, others shift around the lifted row', () => {

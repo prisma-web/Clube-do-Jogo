@@ -1,7 +1,7 @@
 'use client';
 
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowRight, Globe, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { getRetrospectiveAvailability } from '@clube-do-jogo/domain';
 import { useClub } from '@/components/club-provider';
 import { ButtonLink, IconButton } from '@/components/ui/button';
@@ -33,7 +33,6 @@ export function RetrospectiveBanner({ className }: { className?: string }) {
           className={cn('card relative overflow-hidden p-4 pr-12', className)}
         >
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-            <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-accent-soft text-accent-text"><Globe className="size-5" /></span>
             <div className="min-w-0 flex-1">
               <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <strong className="text-headline text-label">Retrospectiva {availability.year} no ar</strong>
@@ -42,7 +41,7 @@ export function RetrospectiveBanner({ className }: { className?: string }) {
               <p className="mt-1 text-subhead text-label-2">Veja a jornada do clube, compare suas notas com o grupo ou com um amigo e compartilhe seu cartão.</p>
             </div>
             <ButtonLink href={retrospectiveHref(club?.slug, availability.year)} variant="tinted" size="sm" className="self-start sm:self-auto">
-              Explorar retrospectiva<ArrowRight aria-hidden />
+              Explorar retrospectiva
             </ButtonLink>
           </div>
           <IconButton label="Dispensar aviso da retrospectiva" size="sm" variant="plain" onClick={dismiss} className="absolute right-2 top-2">

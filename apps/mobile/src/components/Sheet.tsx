@@ -14,15 +14,18 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
-import Animated, { useAnimatedReaction, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { useAnimatedReaction, useAnimatedStyle, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useUiSignal } from '@/features/themes/scene-context';
 import { revealOffset } from '@/hooks/keyboard-core';
 import { KeyboardState, useModalKeyboardHeight } from '@/hooks/use-keyboard-height';
+import { RELEASE_SPRING } from '@/lib/motion';
 import { sheetDragOffset, shouldDismissSheet } from '@/hooks/sheet-drag';
 import { decorPanel, radii, spacing, themedStyles, typography, useNativeTheme } from '@/theme';
+
+const CLOSE_MS = 400;
 
 export type SheetAppearance = {
   backdrop?: StyleProp<ViewStyle>;
@@ -35,8 +38,6 @@ export type SheetAppearance = {
   footer?: StyleProp<ViewStyle>;
   iconColor?: string;
 };
-
-const SNAP_BACK = { damping: 26, stiffness: 320, mass: 0.8 } as const;
 
 export function confirmDiscard(onDiscard: () => void) {
   Alert.alert('Descartar alterações?', 'O que você mudou não será salvo.', [
@@ -89,9 +90,10 @@ export function Sheet({
   const requestClose = useCallback(() => {
     if (!dirty) {
       onClose();
+      drag.set(withDelay(CLOSE_MS, withTiming(0, { duration: 120 })));
       return;
     }
-    drag.set(theme.reduceMotion ? withTiming(0, { duration: 120 }) : withSpring(0, SNAP_BACK));
+    drag.set(theme.reduceMotion ? withTiming(0, { duration: 120 }) : withSpring(0, RELEASE_SPRING));
     confirmDiscard(onClose);
   }, [dirty, drag, onClose, theme.reduceMotion]);
 
@@ -107,7 +109,7 @@ export function Sheet({
         scheduleOnRN(requestClose);
         return;
       }
-      drag.set(reduceMotion ? withTiming(0, { duration: 120 }) : withSpring(0, SNAP_BACK));
+      drag.set(reduceMotion ? withTiming(0, { duration: 120 }) : withSpring(0, RELEASE_SPRING));
     });
 
   const keyboardStyle = useAnimatedStyle(() => ({ paddingBottom: Math.max(0, keyboard.height.get() - bottomInset) }));
@@ -221,7 +223,7 @@ const useStyles = themedStyles((colors, { decor }) => ({
     borderColor: colors.hairline,
     maxHeight: '85%',
     overflow: 'hidden',
-    ...(decor && { ...decorPanel(decor, 'dialog'), borderLeftWidth: decor.dialogAccentWidth, borderLeftColor: decor.ink }),
+    ...decorPanel(decor, 'dialog'),
   },
   sheetFull: { height: '90%', maxHeight: '90%' },
   handleArea: { alignItems: 'center', paddingTop: spacing.sm, paddingBottom: spacing.xs, ...(decor && { backgroundColor: decor.panelDeep }) },

@@ -129,14 +129,14 @@ function settleBack(el: HTMLElement | null, fromX: number, fromOpacity: number) 
   if (prefersReducedMotion() || (!fromX && fromOpacity >= 1)) {
     if (fromOpacity >= 1) return place(el, 0, 1);
     running = animate(fromOpacity, 1, {
-      ...motionTokens.quick,
+      ...motionTokens.fade,
       onUpdate: (o) => place(el, 0, o),
       onComplete: () => place(el, 0, 1),
     });
     return;
   }
   running = animate(fromX, 0, {
-    ...motionTokens.smooth,
+    ...motionTokens.release,
     onUpdate: (x) => place(el, x, fromOpacity + (1 - fromOpacity) * (1 - x / fromX)),
     onComplete: () => place(el, 0, 1),
   });
@@ -359,13 +359,13 @@ export function useTabPanel({ tabs, group, value, enabled = true }: TabPanelOpti
     if (performance.now() - e.at > 600) return place(el, 0, 1);
     if (prefersReducedMotion()) {
       place(el, 0, 0);
-      running = animate(0, 1, { ...motionTokens.quick, onUpdate: (o) => place(el, 0, o), onComplete: () => place(el, 0, 1) });
+      running = animate(0, 1, { ...motionTokens.fade, onUpdate: (o) => place(el, 0, o), onComplete: () => place(el, 0, 1) });
       return;
     }
     const from = entranceOffset(e.dir, el.clientWidth || innerWidth);
     place(el, from, 0);
     running = animate(from, 0, {
-      ...motionTokens.smooth,
+      ...motionTokens.release,
       onUpdate: (x) => place(el, x, Math.min(1, 1 - x / from)),
       onComplete: () => place(el, 0, 1),
     });

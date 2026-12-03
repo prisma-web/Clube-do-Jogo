@@ -36,7 +36,7 @@ export function focusAfterPan(
 ): FramePoint {
   'worklet';
   const room = coverPanRoom(frame, image, scale);
-  const shift = (value: number, by: number, space: number) => (space > EPSILON ? value - by / space : value);
+  const shift = (value: number, by: number, space: number) => (Math.abs(space) > EPSILON ? value - by / space : value);
   return { x: clamp01(shift(focus.x, delta.x, room.x)), y: clamp01(shift(focus.y, delta.y, room.y)) };
 }
 
@@ -53,7 +53,7 @@ export function focusAfterZoom(
   const after = coverPanRoom(frame, image, nextScale);
   const cover = coverSize(frame, image);
   const axis = (value: number, point: number, room: number, nextRoom: number, length: number) => {
-    if (nextRoom <= EPSILON || !(scale > 0) || !(length > 0)) return value;
+    if (Math.abs(nextRoom) <= EPSILON || !(scale > 0) || !(length > 0)) return value;
     const content = (point + value * room) / scale;
     return clamp01((nextScale * content - point) / nextRoom);
   };

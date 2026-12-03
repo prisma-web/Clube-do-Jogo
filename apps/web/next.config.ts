@@ -75,6 +75,14 @@ const nextConfig: NextConfig = {
   ...(process.env.LOCAL_CATALOG_MVP === "true"
     ? { devIndicators: false as const }
     : {}),
+  async redirects() {
+    const tabs = { ranking: "votacao", membros: "membros", estante: "estante", ciclos: "estante" };
+    return Object.entries(tabs).map(([route, tab]) => ({
+      source: `/c/:slug/${route}`,
+      destination: `/c/:slug?aba=${tab}`,
+      permanent: false,
+    }));
+  },
   async headers() {
     return [
       {

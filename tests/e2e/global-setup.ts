@@ -29,11 +29,10 @@ async function warmUp() {
     `/listas/${id}`,
     "/convite/warm-up",
     "/c/warm-up",
-    "/c/warm-up/ranking",
     "/c/warm-up/conversa",
     "/c/warm-up/convites",
     "/c/warm-up/configuracoes",
-    "/c/warm-up/ciclos",
+    "/c/warm-up/ciclos/2026-01",
     "/recuperar-senha",
     "/conta/seguranca",
   ];

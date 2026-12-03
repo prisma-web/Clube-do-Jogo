@@ -21,6 +21,14 @@ type AmbienceGraph = {
 
 let graph: AmbienceGraph | null = null;
 let spaceflightGiantPresence = 0;
+let suspended = false;
+
+export function setCosmicAmbienceSuspended(next: boolean) {
+  suspended = next;
+  if (!graph) return;
+  if (next) void graph.context.suspend();
+  else if (isCosmicAmbienceEnabled()) void graph.context.resume();
+}
 
 const DEFAULT_AMBIENCE_VOLUME = 0.8;
 const MODE_GAIN: Record<CosmicBackdropMode, number> = {
@@ -78,23 +86,37 @@ export function setSpaceflightGiantPresence(presence: number) {
   graph.giantGain.gain.setTargetAtTime(target, now, spaceflightGiantPresence > 0 ? 0.45 : 0.9);
 }
 
-function createBrownNoise(context: AudioContext, seconds = 5) {
-  const length = Math.floor(context.sampleRate * seconds);
-  const buffer = context.createBuffer(1, length, context.sampleRate);
-  const data = buffer.getChannelData(0);
-  let brown = 0;
-  for (let index = 0; index < length; index += 1) {
-    const white = Math.random() * 2 - 1;
-    brown = (brown + 0.018 * white) / 1.018;
-    data[index] = Math.max(-1, Math.min(1, brown * 3.3));
-  }
-  return buffer;
+const NOISE_SAMPLE_RATE = 16000;
+const NOISE_CHUNK = 16000;
+
+function nextTask() {
+  return new Promise<void>((resolve) => window.setTimeout(resolve, 0));
 }
 
-function createNoiseSource(context: AudioContext, seconds = 5) {
+async function fillBrownNoise(data: Float32Array, alive: () => boolean) {
+  let brown = 0;
+  for (let start = 0; start < data.length; start += NOISE_CHUNK) {
+    if (start > 0) await nextTask();
+    if (!alive()) return false;
+    const end = Math.min(data.length, start + NOISE_CHUNK);
+    for (let index = start; index < end; index += 1) {
+      const white = Math.random() * 2 - 1;
+      brown = (brown + 0.018 * white) / 1.018;
+      data[index] = Math.max(-1, Math.min(1, brown * 3.3));
+    }
+  }
+  return true;
+}
+
+function createNoiseSource(context: AudioContext, seconds: number) {
   const source = context.createBufferSource();
-  source.buffer = createBrownNoise(context, seconds);
   source.loop = true;
+  const buffer = context.createBuffer(1, Math.floor(NOISE_SAMPLE_RATE * seconds), NOISE_SAMPLE_RATE);
+  void fillBrownNoise(buffer.getChannelData(0), () => graph?.context === context).then((filled) => {
+    if (!filled || graph?.context !== context) return;
+    source.buffer = buffer;
+    source.start();
+  });
   return source;
 }
 
@@ -126,7 +148,6 @@ function buildHearth(context: AudioContext, master: GainNode, sources: AudioSche
   bedLowpass.connect(bedHighpass);
   bedHighpass.connect(bedGain);
   bedGain.connect(master);
-  bed.start();
   sway.start();
   texture.playbackRate.value = 0.73;
   textureBandpass.type = 'bandpass';
@@ -141,12 +162,11 @@ function buildHearth(context: AudioContext, master: GainNode, sources: AudioSche
   textureGain.connect(master);
   textureSway.connect(textureSwayDepth);
   textureSwayDepth.connect(textureGain.gain);
-  texture.start();
   textureSway.start();
   sources.push(bed, sway, texture, textureSway);
 
   const emitCrackle = (kind: 'snap' | 'wood') => {
-    if (!graph || graph.context !== context || graph.mode !== 'hearth') return;
+    if (!graph || graph.context !== context || graph.mode !== 'hearth' || suspended) return;
     const duration = kind === 'snap' ? 0.014 + Math.random() * 0.036 : 0.075 + Math.random() * 0.12;
     const buffer = context.createBuffer(1, Math.ceil(context.sampleRate * duration), context.sampleRate);
     const data = buffer.getChannelData(0);
@@ -236,7 +256,6 @@ function buildSpace(context: AudioContext, master: GainNode, sources: AudioSched
   lowpass.connect(highpass);
   highpass.connect(washGain);
   washGain.connect(master);
-  wash.start();
   sources.push(wash);
 
   const giantGain = context.createGain();
@@ -273,7 +292,6 @@ function buildSpace(context: AudioContext, master: GainNode, sources: AudioSched
   giantRumbleHighpass.connect(giantRumbleLowpass);
   giantRumbleLowpass.connect(giantRumbleMix);
   giantRumbleMix.connect(giantGain);
-  giantRumble.start();
   sources.push(giantRumble);
   graph!.giantGain = giantGain;
   setSpaceflightGiantPresence(spaceflightGiantPresence);
@@ -291,7 +309,7 @@ function buildSpace(context: AudioContext, master: GainNode, sources: AudioSched
   delay.connect(master);
 
   const emitBloom = () => {
-    if (!graph || graph.context !== context || graph.mode !== 'spaceflight') return;
+    if (!graph || graph.context !== context || graph.mode !== 'spaceflight' || suspended) return;
     const oscillator = context.createOscillator();
     const gain = context.createGain();
     const panner = context.createStereoPanner();
@@ -322,7 +340,7 @@ function buildSpace(context: AudioContext, master: GainNode, sources: AudioSched
 export function startCosmicAmbience(mode: CosmicBackdropMode) {
   if (!isCosmicAmbienceEnabled()) return;
   if (graph?.mode === mode) {
-    if (graph.context.state === 'suspended') void graph.context.resume();
+    if (!suspended && graph.context.state === 'suspended') void graph.context.resume();
     graph.master.gain.setTargetAtTime(targetGain(mode), graph.context.currentTime, 0.045);
     return;
   }
@@ -339,7 +357,8 @@ export function startCosmicAmbience(mode: CosmicBackdropMode) {
   graph = { context, master, sources, crackleTimer: null, spaceTimer: null, giantGain: null, mode };
   if (mode === 'hearth') buildHearth(context, master, sources);
   else buildSpace(context, master, sources);
-  if (context.state === 'suspended') void context.resume();
+  if (suspended) void context.suspend();
+  else if (context.state === 'suspended') void context.resume();
 }
 
 export function stopCosmicAmbience() {

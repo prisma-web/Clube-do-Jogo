@@ -276,7 +276,7 @@ export function GotyStat({ label, value, tone = 'text' }: { label: string; value
   );
 }
 
-export function GotyEmpty({ title, actionLabel, onAction, icon = 'sparkles' }: { title: string; actionLabel?: string; onAction?: () => void; icon?: IconName }) {
+export function GotyEmpty({ title, actionLabel, onAction, icon = 'trophy-outline' }: { title: string; actionLabel?: string; onAction?: () => void; icon?: IconName }) {
   return (
     <View style={styles.empty}>
       <Ionicons name={icon} size={26} color="#c9a854" />
@@ -381,7 +381,7 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
     maxWidth: '100%',
   },
-  pillText: { fontSize: 10, fontWeight: '900', letterSpacing: 0.4, textTransform: 'uppercase', flexShrink: 1 },
+  pillText: { fontSize: 11, fontWeight: '900', flexShrink: 1 },
   quietButton: { borderColor: gotyColors.hairline, backgroundColor: gotyColors.white04 },
   quietText: { color: '#c7b999', fontSize: 13, fontWeight: '700' },
   dangerButton: { borderColor: gotyColors.redBorder, backgroundColor: gotyColors.redTint },
@@ -396,7 +396,7 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     paddingHorizontal: 6,
   },
-  statLabel: { color: '#a99b7c', fontSize: 9, fontWeight: '900', letterSpacing: 0.8, textTransform: 'uppercase' },
+  statLabel: { color: '#a99b7c', fontSize: 11, fontWeight: '900' },
   statValue: { color: gotyColors.textStrong, fontSize: 18, fontWeight: '900', marginTop: 3 },
   empty: {
     alignItems: 'center',

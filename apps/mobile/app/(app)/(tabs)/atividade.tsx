@@ -24,7 +24,7 @@ import { useTabScrollToTop } from '@/hooks/use-tab-scroll-to-top';
 import { parsePushDestination, pushDestinationClubSlug } from '@/platform/push-navigation';
 import { useApp } from '@/state/app-provider';
 import { useFriendActivity, useMarkNotificationsRead, useNotifications } from '@/state/diary-queries';
-import { radii, spacing, themedStyles, typography, useThemeColors } from '@/theme';
+import { decorSquare, radii, spacing, themedStyles, typography, useThemeColors } from '@/theme';
 
 type Tab = 'notificacoes' | 'amigos';
 
@@ -96,7 +96,7 @@ function Notifications({ query }: { query: ReturnType<typeof useNotifications> }
       renderItem={({ item }) => {
         const detail = notificationDetail(item);
         return (
-          <Pressable onPress={() => void open(item)} accessibilityRole="button" style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
+          <Pressable onPress={() => void open(item)} accessibilityRole="button" style={({ pressed }) => [styles.row, !item.read_at && styles.rowUnread, pressed && styles.pressed]}>
             <View style={[styles.dot, !item.read_at && { backgroundColor: colors.violet400 }]} accessibilityLabel={item.read_at ? undefined : 'Não lida'} />
             <View style={styles.text}>
               <Text style={[styles.title, !item.read_at && styles.titleUnread]}>
@@ -194,15 +194,16 @@ function Friends() {
   );
 }
 
-const useStyles = themedStyles(colors => ({
+const useStyles = themedStyles((colors, { decor }) => ({
   noPad: { paddingHorizontal: 0, paddingTop: 0 },
   pageTitle: { ...typography.h1, color: colors.foreground, paddingHorizontal: spacing.lg, paddingTop: spacing.md },
   segmented: { marginHorizontal: spacing.lg, marginVertical: spacing.md },
-  list: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xxxl * 2, gap: spacing.xs },
+  list: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xxxl * 2, gap: spacing.sm },
   markAll: { alignSelf: 'flex-end', paddingVertical: spacing.xs },
   markAllLabel: { fontSize: 13, fontWeight: '700', color: colors.violet300 },
-  row: { flexDirection: 'row', gap: spacing.md, paddingVertical: spacing.md, borderBottomWidth: 1, borderBottomColor: colors.hairline },
-  pressed: { opacity: 0.8 },
+  row: { flexDirection: 'row', gap: spacing.md, borderRadius: radii.lg, backgroundColor: colors.card, padding: spacing.md, ...decorSquare(decor) },
+  rowUnread: { backgroundColor: colors.zinc900 },
+  pressed: { backgroundColor: colors.surface },
   dot: { width: 8, height: 8, borderRadius: 4, marginTop: 6 },
   text: { flex: 1, minWidth: 0, gap: 2 },
   title: { fontSize: 15, color: colors.zinc300 },
@@ -211,7 +212,7 @@ const useStyles = themedStyles(colors => ({
   detail: { fontSize: 13, color: colors.zinc400 },
   when: { fontSize: 12, color: colors.zinc500, marginTop: 2 },
   footer: { paddingVertical: spacing.lg },
-  feedItem: { flexDirection: 'row', gap: spacing.md, paddingVertical: spacing.md, borderBottomWidth: 1, borderBottomColor: colors.hairline },
+  feedItem: { flexDirection: 'row', gap: spacing.md, borderRadius: radii.lg, backgroundColor: colors.card, padding: spacing.md, ...decorSquare(decor) },
   feedBody: { flex: 1, flexDirection: 'row', gap: spacing.md },
   marks: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 14 },
   review: { fontSize: 14, color: colors.zinc300, lineHeight: 20 },

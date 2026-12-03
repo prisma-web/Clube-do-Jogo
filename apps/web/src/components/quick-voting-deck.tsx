@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { usePathname } from "next/navigation";
+import { useUrlParams } from "@/hooks/use-url-state";
+import { isClubHome } from "@/lib/sections";
 import Link from "./app-link";
 import { motion } from "motion/react";
 import { Minus, ThumbsDown, ThumbsUp, X } from "lucide-react";
@@ -46,7 +48,8 @@ function writeIds(key: string, ids: string[]) {
 
 export function QuickVotingDeck() {
   const { clubId: routeClubId } = useClub();
-  const onVotingPage = /^\/c\/[^/]+\/ranking\/?$/.test(usePathname());
+  const tab = useUrlParams().get("aba");
+  const onVotingPage = isClubHome(usePathname()) && tab === "votacao";
   const clubId = onVotingPage ? routeClubId : null;
   const supabase = useMemo(() => createClient(clubId), [clubId]);
   const {

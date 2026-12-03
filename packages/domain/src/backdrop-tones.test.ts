@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { backdropLeans } from './backdrop-layout';
-import { BACKDROP_TONES, DEFAULT_BACKDROP_INTENSITY, DEFAULT_BACKDROP_TONE, backdropIntensity, backdropToneTints, DEFAULT_FRAMING, FRAMING_ZOOM_MAX, backdropFraming, backdropGames, backdropTone, framingToStore } from './backdrop-tones';
+import { automaticCover, BACKDROP_TONES, DEFAULT_BACKDROP_INTENSITY, DEFAULT_BACKDROP_TONE, backdropIntensity, backdropToneTints, DEFAULT_FRAMING, FRAMING_ZOOM_MAX, backdropFraming, backdropGames, backdropTone, framingToStore } from './backdrop-tones';
 
 test('the palette keys are unique and fit the database check', () => {
   const keys = BACKDROP_TONES.map((tone) => tone.key);
@@ -17,12 +17,23 @@ test('a missing or retired key falls back to the app accent', () => {
   assert.equal(backdropTone('wine').label, 'Vinho');
 });
 
-test('the backdrop shows the chosen favorites in order, or the highlights', () => {
+test('the backdrop shows the chosen games in order, or the automatic cover', () => {
   const [a, b, c, d] = ['a', 'b', 'c', 'd'].map((id) => ({ id }));
   assert.deepEqual(backdropGames(['c', 'a'], [a, b, c, d], [a, b]), [c, a]);
-  assert.deepEqual(backdropGames(['gone', 'b'], [a, b, c], [a]), [b], 'no longer a favorite: skipped');
-  assert.deepEqual(backdropGames(['gone'], [a, b], [a, b]), [a, b], 'nothing left: the highlights');
+  assert.deepEqual(backdropGames(['gone', 'b'], [a, b, c], [a]), [b], 'no longer readable: skipped');
+  assert.deepEqual(backdropGames(['gone'], [a, b], [a, b]), [a, b], 'nothing left: the automatic cover');
   assert.deepEqual(backdropGames(null, [a, b], [b]), [b]);
+});
+
+test('the automatic cover is the first five visible favorites, or games from the library', () => {
+  const game = (id: string) => ({ id, image_url: `https://x/${id}.webp` });
+  const favorite = (id: string, hidden = false) => ({ game: game(id), position: null, hidden });
+  const ids = (games: Array<{ id: string }>) => games.map(({ id }) => id).join('');
+  const library = ['x', 'a', 'x', 'y'].map(game);
+  assert.equal(ids(automaticCover([...'abcdefg'].map((id) => favorite(id, id === 'b')), library)), 'acdef');
+  assert.equal(ids(automaticCover([{ ...favorite('n'), game: { id: 'n', image_url: ' ' } }, favorite('a')])), 'a', 'a game without a picture leaves its place');
+  assert.equal(ids(automaticCover([favorite('a', true)], library)), 'xy', 'a hidden favorite does not come back through the library');
+  assert.deepEqual(automaticCover([], []), []);
 });
 
 test('framing: stored values are clamped, missing or broken ones fall back to the automatic framing', () => {

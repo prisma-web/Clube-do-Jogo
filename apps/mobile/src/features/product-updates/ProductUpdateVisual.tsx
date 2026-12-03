@@ -99,7 +99,6 @@ function UpdateArtwork({ artwork, version }: { artwork: ProductUpdateArtwork; ve
         </View>
       </View>
       <View style={[styles.pill, styles.versionPill]}>
-        <Ionicons name="sparkles" size={11} color={colors.violet300} />
         <Text style={styles.pillText}>{version}</Text>
       </View>
     </View>
@@ -116,7 +115,7 @@ const useStyles = themedStyles(colors => ({
     backgroundColor: colors.surfaceDeep,
   },
   fill: { width: '100%', height: '100%' },
-  artwork: { minHeight: 220, padding: spacing.lg, justifyContent: 'center', gap: spacing.sm, borderColor: 'rgba(139,92,246,0.22)', backgroundColor: 'rgba(139,92,246,0.08)' },
+  artwork: { minHeight: 220, padding: spacing.lg, justifyContent: 'center', gap: spacing.sm, backgroundColor: colors.surfaceSoft },
   overview: { minHeight: 250, paddingVertical: spacing.xxl },
   overviewCard: { width: '62%', gap: spacing.sm, borderRadius: radii.lg, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.surface, padding: spacing.sm },
   overviewLeft: { alignSelf: 'flex-start', transform: [{ rotate: '-3deg' }] },
@@ -129,12 +128,12 @@ const useStyles = themedStyles(colors => ({
   posterRatingText: { fontSize: 8, fontWeight: '900', color: colors.amber300 },
   posterLines: { gap: 3 },
   posterLine: { height: 3, width: '80%', borderRadius: radii.full, backgroundColor: 'rgba(255,255,255,0.55)' },
-  pill: { alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: radii.full, borderWidth: 1, borderColor: 'rgba(139,92,246,0.3)', backgroundColor: 'rgba(139,92,246,0.14)', paddingHorizontal: spacing.md, paddingVertical: 5 },
+  pill: { alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: radii.full, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.surface, paddingHorizontal: spacing.md, paddingVertical: 5 },
   versionPill: { position: 'absolute', top: spacing.md, right: spacing.md },
-  pillText: { fontSize: 9, fontWeight: '900', letterSpacing: 1, textTransform: 'uppercase', color: colors.violet300 },
+  pillText: { fontSize: 11, fontWeight: '900', color: colors.violet300 },
   perfCard: { borderRadius: radii.lg, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.surface, padding: spacing.md, gap: spacing.sm },
   perfHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  perfIcon: { width: 26, height: 26, borderRadius: radii.sm, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(139,92,246,0.15)' },
+  perfIcon: { width: 26, height: 26, borderRadius: radii.sm, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surfaceSoft },
   perfLabel: { fontSize: 11, fontWeight: '900', color: colors.foreground },
   perfCheck: { marginLeft: 'auto' },
   perfTrack: { height: 6, borderRadius: radii.full, overflow: 'hidden', backgroundColor: colors.hairline },

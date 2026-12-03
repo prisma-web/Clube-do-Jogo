@@ -9,7 +9,7 @@ test('emojiKeyboardTheme maps the dark original palette onto every keyboard slot
     header: '#a1a1aa',
     skinTonesContainer: 'rgba(255,255,255,0.035)',
     category: {
-      icon: '#7c7c85',
+      icon: '#8e8e97',
       iconActive: '#0a0a0e',
       container: 'rgba(255,255,255,0.025)',
       containerActive: '#10d0f0',
@@ -17,7 +17,7 @@ test('emojiKeyboardTheme maps the dark original palette onto every keyboard slot
     search: {
       background: 'rgba(255,255,255,0.025)',
       text: '#f4f4f5',
-      placeholder: '#7c7c85',
+      placeholder: '#8e8e97',
       icon: '#a1a1aa',
     },
   });

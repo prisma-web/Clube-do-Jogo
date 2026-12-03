@@ -85,7 +85,7 @@ export function SectionHeader({
 }) {
   return (
     <div className={cn("flex min-h-8 items-center justify-between gap-3", className)}>
-      <h2 className="font-display min-w-0 truncate text-title3 text-label">{title}</h2>
+      <h2 className="ui-section-header font-display min-w-0 truncate text-title3 text-label">{title}</h2>
       {action}
     </div>
   );

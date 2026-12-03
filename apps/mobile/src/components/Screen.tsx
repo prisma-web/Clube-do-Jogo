@@ -205,6 +205,10 @@ export function KeyboardAwareScrollView({ ref, children, ...props }: Omit<Scroll
         measureViewport();
         props.onLayout?.(event);
       }}
+      onContentSizeChange={(width, height) => {
+        if (keyboard.state.get() === KeyboardState.OPEN) measureTarget();
+        props.onContentSizeChange?.(width, height);
+      }}
       scrollsChildToFocus={!focusScrollPaused}
     >
       <ScreenScrollContext.Provider value={screenScroll}>

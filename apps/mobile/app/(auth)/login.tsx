@@ -138,7 +138,6 @@ export default function LoginScreen() {
         </View>
 
         <Pressable onPress={startDemo} disabled={busy} accessibilityRole="button" accessibilityLabel="Entrar no modo demonstração" style={styles.demoButton}>
-          <Ionicons name="sparkles-outline" size={16} color={colors.violet300} />
           <Text style={styles.demoButtonText}>{enteringDemo ? 'Entrando…' : 'Explorar no modo demonstração'}</Text>
         </Pressable>
       </Screen>

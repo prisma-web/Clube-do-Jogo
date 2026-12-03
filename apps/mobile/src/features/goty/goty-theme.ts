@@ -76,7 +76,7 @@ export const gotyShared = StyleSheet.create({
     gap: 6,
   },
   ghostButtonText: { color: gotyColors.goldText, fontSize: 13, fontWeight: '800' },
-  eyebrow: { color: gotyColors.goldStrong, fontSize: 10, fontWeight: '900', letterSpacing: 1.6, textTransform: 'uppercase' },
+  eyebrow: { color: gotyColors.goldStrong, fontSize: 11, fontWeight: '900' },
   card: {
     borderRadius: 22,
     borderWidth: 1,

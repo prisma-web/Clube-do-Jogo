@@ -133,7 +133,7 @@ const useStyles = themedStyles(colors => ({
   },
   affectedTitle: { ...typography.tiny, color: colors.zinc500, marginBottom: spacing.xs },
   affectedRow: { flexDirection: 'row', justifyContent: 'space-between' },
-  affectedLabel: { ...typography.small, color: colors.zinc300, textTransform: 'none' },
+  affectedLabel: { ...typography.small, color: colors.zinc300 },
   affectedCount: { ...typography.small, color: colors.foreground, fontWeight: '800' },
   checkboxRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
   checkbox: {
@@ -147,7 +147,7 @@ const useStyles = themedStyles(colors => ({
     marginTop: 1,
   },
   checkboxChecked: { backgroundColor: colors.red400, borderColor: colors.red400 },
-  checkboxLabel: { flex: 1, ...typography.small, color: colors.zinc300, textTransform: 'none', lineHeight: 17 },
+  checkboxLabel: { flex: 1, ...typography.small, color: colors.zinc300, lineHeight: 17 },
   error: { ...typography.small, color: colors.red300, lineHeight: 16 },
   actions: { flexDirection: 'row', gap: spacing.sm },
   actionButton: { flex: 1 },

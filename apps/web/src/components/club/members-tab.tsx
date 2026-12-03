@@ -1,7 +1,7 @@
 "use client";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CloudOff, Ellipsis } from "lucide-react";
+import { CloudOff, Ellipsis, UserPlus } from "lucide-react";
 import Link from "@/components/app-link";
 import { useClub, type Club } from "@/components/club-provider";
 import { useApp } from "@/components/app-provider";
@@ -10,14 +10,16 @@ import { useStaleQuery } from "@/hooks/use-stale-query";
 import type { AvatarCrop } from "@/lib/types";
 import { PersonAvatar, PersonLink, profilePath } from "@/components/person-link";
 import { Avatar } from "@/components/ui/avatar";
-import { Button, IconButton } from "@/components/ui/button";
+import { Stars } from "@/components/diary/stars";
+import { progressMeta, progressSummary, useClassProgress, type ClassProgressRow } from "@/components/progress-list";
+import { Button, ButtonLink, IconButton } from "@/components/ui/button";
 import { Confirm } from "@/components/ui/confirm";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ListRow, ListSection } from "@/components/ui/list";
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
-import { Page, PageHeader } from "@/components/ui/page";
 import { DelayedSkeleton, Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
+import { cn } from "@/lib/utils";
 
 type Member = {
   user_id: string;
@@ -29,7 +31,19 @@ type Member = {
 };
 type Action = "admin" | "member" | "transfer" | "removed" | "banned" | "unban" | "leave";
 
-const roleLabel: Record<Club["role"], string> = { owner: "Dono", admin: "Administrador", member: "Membro" };
+const roleLabel: Record<Club["role"], string | null> = { owner: "Dono", admin: "Admin", member: null };
+const progressOrder = { finished: 0, started: 1, not_started: 2 } as const;
+
+function ProgressLine({ row }: { row: ClassProgressRow }) {
+  const meta = progressMeta[row.status];
+  const rating = row.rating ? Math.max(1, Math.round(Number(row.rating))) : null;
+  return (
+    <span className="mt-0.5 flex items-center gap-2 text-subhead">
+      <span className={cn("truncate", meta.tone ? cn(meta.tone, "tone-text") : "text-label-2")}>{meta.label}</span>
+      {rating && <Stars rating={rating} compact size="sm" />}
+    </span>
+  );
+}
 
 const confirmations: Partial<
   Record<Action, { title: (name: string) => string; message: string; confirm: string; destructive?: boolean }>
@@ -80,9 +94,9 @@ function MembersSkeleton() {
   );
 }
 
-export default function Members() {
+export function MembersTab({ gameId }: { gameId?: string }) {
   const { club, refresh } = useClub();
-  const { user, showError } = useApp();
+  const { user, isDemo, showError } = useApp();
   const router = useRouter();
   const toast = useToast();
   const clubId = club?.id;
@@ -91,6 +105,17 @@ export default function Members() {
   const query = useStaleQuery<Member[]>(
     `club-members:${manager}`,
     async () => {
+      if (isDemo) {
+        const { demoProfiles } = await import("@/lib/demo-data");
+        return demoProfiles.map((profile) => ({
+          user_id: profile.id,
+          role: profile.id === user?.id ? ("owner" as const) : ("member" as const),
+          status: "active" as const,
+          name: profile.name || "Membro",
+          avatar_url: profile.avatar_url,
+          avatar_crop: profile.avatar_crop ?? null,
+        }));
+      }
       const db = createClient();
       const { data, error } = await db
         .from("club_memberships")
@@ -122,9 +147,17 @@ export default function Members() {
     },
     Boolean(clubId),
   );
+  const progress = useClassProgress(gameId);
+  const progressByMember = useMemo(
+    () => new Map(progress.data?.map((row) => [row.user_id, row])),
+    [progress.data],
+  );
   if (!club) return null;
   const people = query.data || [];
-  const members = people.filter((person) => person.status === "active");
+  const standing = (member: Member) => progressOrder[progressByMember.get(member.user_id)?.status ?? "not_started"];
+  const members = people
+    .filter((person) => person.status === "active")
+    .sort((left, right) => standing(left) - standing(right));
   const banned = people.filter((person) => person.status === "banned");
 
   async function act(member: Member, action: Action, announce = true) {
@@ -182,16 +215,23 @@ export default function Members() {
   const me = members.find((member) => member.user_id === user?.id);
 
   return (
-    <Page width="sm">
-      <PageHeader
-        back={`/c/${club.slug}`}
-        title="Membros"
-        subtitle={
-          query.data
-            ? `${members.length} ${members.length === 1 ? "pessoa" : "pessoas"} em ${club.name}`
-            : club.name
-        }
-      />
+    <div className="mx-auto w-full max-w-2xl space-y-4">
+      <div className="flex min-h-11 items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="tabular text-headline text-label">
+            {query.data ? `${members.length} ${members.length === 1 ? "membro" : "membros"}` : "Membros"}
+          </h2>
+          {gameId && (
+            <p className="tabular min-h-[1lh] truncate text-footnote text-label-2">
+              {progress.data && (progressSummary(progress.data) || "Ninguém começou ainda")}
+            </p>
+          )}
+        </div>
+        <ButtonLink href={`/c/${club.slug}/convites`} size="sm" className="h-9 px-4">
+          <UserPlus aria-hidden />
+          Convidar
+        </ButtonLink>
+      </div>
 
       <div className="min-h-[40svh] space-y-6">
         {query.status === "error" ? (
@@ -205,7 +245,7 @@ export default function Members() {
             }
           />
         ) : (
-          <DelayedSkeleton loading={query.status === "loading"} fallback={<MembersSkeleton />}>
+          <DelayedSkeleton loading={query.status === "loading" || (Boolean(gameId) && progress.status === "loading")} fallback={<MembersSkeleton />}>
             <div className="card overflow-hidden">
               <ul className="divide-y divide-separator">
                 {members.map((member) => {
@@ -216,11 +256,12 @@ export default function Members() {
                     member.role !== "owner" &&
                     (member.role === "member" || club.role === "owner") &&
                     !self;
+                  const row = progressByMember.get(member.user_id);
                   return (
                     <li key={member.user_id} className="flex min-h-[3.75rem] items-center">
                       <Link
                         href={profilePath(member.user_id, user?.id)}
-                        className="flex min-h-[3.75rem] min-w-0 flex-1 items-center gap-3 pl-4 pr-2 transition-colors hover:bg-fill-4 active:bg-fill-3"
+                        className="flex min-h-[3.75rem] min-w-0 flex-1 items-center gap-3 py-2 pl-4 pr-4 transition-colors hover:bg-fill-4 active:bg-fill-3"
                       >
                         <Avatar src={member.avatar_url} crop={member.avatar_crop} name={member.name} />
                         <span className="min-w-0 flex-1">
@@ -228,8 +269,11 @@ export default function Members() {
                             {member.name}
                             {self && <span className="text-label-2"> (você)</span>}
                           </span>
-                          <span className="block text-subhead text-label-2">{roleLabel[member.role]}</span>
+                          {row && <ProgressLine row={row} />}
                         </span>
+                        {roleLabel[member.role] && (
+                          <span className="shrink-0 text-subhead text-label-2">{roleLabel[member.role]}</span>
+                        )}
                       </Link>
                       {(canPromote || canRemove) && (
                         <Menu>
@@ -324,6 +368,6 @@ export default function Members() {
           if (pending) await act(pending.member, pending.action);
         }}
       />
-    </Page>
+    </div>
   );
 }

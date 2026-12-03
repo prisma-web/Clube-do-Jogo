@@ -3,10 +3,8 @@ import { ActivityIndicator, FlatList, Pressable, SectionList, Text, TextInput, V
 import { ScrollView } from 'react-native-gesture-handler';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
 import {
   GAME_STATUSES,
-  countGames,
   groupEntriesByMonth,
   parseDay,
   shelvesByStatus,
@@ -20,6 +18,7 @@ import { EmptyState, ErrorState, LoadingState } from '@/components/StateViews';
 import { useLoadingHold } from '@/hooks/use-loader-visible';
 import { useGameActions } from '@/features/diary/GameActions';
 import { GamePoster } from '@/features/diary/GamePoster';
+import { ListCard } from '@/features/diary/ListCard';
 import { Stars } from '@/features/diary/Stars';
 import { gameStatusMeta } from '@/features/diary/status-meta';
 import { useDebouncedValue } from '@/hooks/use-debounced-value';
@@ -193,7 +192,6 @@ function Shelves() {
 
 function Lists() {
   const styles = useStyles();
-  const router = useRouter();
   const lists = useLists();
   const listRef = useTabScrollToTop<FlatList<NonNullable<typeof lists.data>[number]>>();
   const loading = useLoadingHold(lists.isLoading);
@@ -208,21 +206,7 @@ function Lists() {
       contentContainerStyle={styles.listContent}
       refreshing={lists.isRefetching}
       onRefresh={() => void lists.refetch()}
-      renderItem={({ item }) => (
-        <Pressable
-          onPress={() => router.push({ pathname: '/(app)/listas/[id]', params: { id: item.id } })}
-          accessibilityRole="button"
-          style={({ pressed }) => [styles.listCard, pressed && styles.pressed]}
-        >
-          <View style={styles.listCovers}>
-            {item.covers.slice(0, 5).map((game, index) => (
-              <Image key={game.id} source={{ uri: gameCoverUrl(game.image_url) }} style={[styles.listCover, { marginLeft: index ? -18 : 0, zIndex: 5 - index }]} contentFit="cover" />
-            ))}
-          </View>
-          <Text style={styles.entryTitle} numberOfLines={1}>{item.title}</Text>
-          <Text style={styles.muted}>{countGames(item.item_count)}</Text>
-        </Pressable>
-      )}
+      renderItem={({ item }) => <ListCard list={item} />}
     />
   );
 }
@@ -328,9 +312,6 @@ const useStyles = themedStyles(colors => ({
   chipCount: { fontSize: 12, color: colors.zinc500, fontVariant: ['tabular-nums'] },
   gridRow: { gap: spacing.sm },
   gridContent: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xxxl * 2, gap: spacing.md },
-  listCard: { padding: spacing.md, borderRadius: radii.xl, backgroundColor: colors.surfaceSofter, borderWidth: 1, borderColor: colors.hairline, gap: 4 },
-  listCovers: { flexDirection: 'row', marginBottom: spacing.sm },
-  listCover: { width: 52, aspectRatio: 3 / 4, borderRadius: radii.sm, borderWidth: 2, borderColor: colors.card, backgroundColor: colors.zinc900 },
   picker: { padding: spacing.lg, gap: spacing.md, minHeight: 420 },
   search: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, height: 44, borderRadius: radii.full, paddingHorizontal: spacing.md, backgroundColor: colors.surfaceDeep },
   searchInput: { flex: 1, color: colors.foreground, fontSize: 15 },

@@ -3,8 +3,7 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowUpDown, BookOpen, Check, Heart, LayoutList, NotebookPen, Plus } from "lucide-react";
-import { FAVORITE_SLOTS, GAME_STATUSES, GAME_STATUS_LABELS, isGameStatus, type GameStatus } from "@clube-do-jogo/domain";
-import Link from "@/components/app-link";
+import { GAME_STATUSES, GAME_STATUS_LABELS, isFavoriteHidden, isGameStatus, type GameStatus } from "@clube-do-jogo/domain";
 import { usePersistentState } from "@/hooks/use-persistent-state";
 import { useStaleQuery } from "@/hooks/use-stale-query";
 import { useUrlTab } from "@/hooks/use-url-state";
@@ -14,7 +13,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ListRow, ListSection } from "@/components/ui/list";
 import { Menu, MenuContent, MenuItem, MenuLabel, MenuTrigger } from "@/components/ui/menu";
 import { SectionHeader } from "@/components/ui/page";
-import { Poster, PosterGrid } from "@/components/ui/poster";
+import { PosterGrid } from "@/components/ui/poster";
 import { PosterCard, PosterGridSkeleton } from "@/components/ui/poster-card";
 import { QueryState } from "@/components/ui/query-state";
 import { TabBar } from "@/components/ui/segmented";
@@ -127,7 +126,7 @@ function DiaryTab({ onLog }: { onLog: () => void }) {
             {groupByMonth(page.entries).map((month) => (
               <section key={month.key} aria-label={month.label}>
                 <div className="mb-1.5 flex items-end justify-between gap-3 px-4">
-                  <h2 className="text-footnote font-medium uppercase tracking-wide text-label-2">{month.label}</h2>
+                  <h2 className="list-title">{month.label}</h2>
                   <span className="tabular text-footnote text-label-2">
                     {month.entries.length} {month.entries.length === 1 ? "registro" : "registros"}
                   </span>
@@ -379,92 +378,57 @@ function FavoritesTab() {
   const favorites = useFavorites(userId);
   const [editing, setEditing] = useState(false);
   const [adding, setAdding] = useState(false);
-  const entries = favorites.data || [];
-  const highlights = entries.filter((entry) => entry.position).slice(0, FAVORITE_SLOTS);
-  const others = entries.filter((entry) => !entry.position);
-  const taken = useMemo(() => new Set((favorites.data || []).map((entry) => entry.game.id)), [favorites.data]);
+  const entries = favorites.data;
+  const taken = useMemo(() => new Set((entries || []).map((entry) => entry.game.id)), [entries]);
 
   return (
-    <div className="space-y-8">
-      <section className="max-w-3xl">
-        <SectionHeader
-          title="No seu perfil"
-          action={
-            <Button variant="plain" size="sm" onClick={() => setEditing(true)}>
-              Editar
+    <div>
+      <SectionHeader
+        title="Favoritos"
+        action={
+          <span className="flex gap-2">
+            <Button variant="plain" size="sm" disabled={!entries?.length} onClick={() => setEditing(true)}>
+              Organizar
             </Button>
-          }
-        />
-        <ul className="mt-3 grid grid-cols-5 gap-2 sm:gap-3">
-          {Array.from({ length: FAVORITE_SLOTS }).map((_, index) => {
-            const entry = highlights[index];
-            return (
-              <li key={entry?.game.id || index} className="min-w-0">
-                {entry ? (
-                  <Link href={gameHref(entry.game.id)} className="block rounded-[calc(var(--r-card)-4px)]" title={entry.game.title}>
-                    <Poster src={entry.game.image_url} title={entry.game.title} className="w-full press:scale-[0.97]" />
-                  </Link>
-                ) : !favorites.data ? (
-                  <Skeleton className="aspect-[3/4] w-full rounded-[calc(var(--r-card)-4px)]" />
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => setEditing(true)}
-                    aria-label={`Escolher o favorito ${index + 1}`}
-                    className="grid aspect-[3/4] w-full place-items-center rounded-[calc(var(--r-card)-4px)] bg-fill-4 text-label-2 shadow-[inset_0_0_0_1px_var(--separator)] transition-colors hover:bg-fill-3 hover:text-label"
-                  >
-                    <Plus aria-hidden className="size-6" />
-                  </button>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      </section>
-
-      <section>
-        <SectionHeader
-          title="Outros favoritos"
-          action={
             <Button variant="tinted" size="sm" onClick={() => setAdding(true)}>
               <Plus aria-hidden />
               Adicionar
             </Button>
-          }
-        />
-        <div className="mt-3">
-          {!favorites.data ? (
-            <PosterGrid>
-              <PosterGridSkeleton count={4} />
-            </PosterGrid>
-          ) : others.length > 0 ? (
-            <PosterGrid>
-              {others.map((entry) => (
-                <PosterCard
-                  key={entry.game.id}
-                  href={gameHref(entry.game.id)}
-                  title={entry.game.title}
-                  src={entry.game.image_url}
-                  meta={entry.game.release_year || ""}
-                  overlay={
-                    <IconButton
-                      label={`Remover ${entry.game.title} dos favoritos`}
-                      variant="glass"
-                      size="sm"
-                      aria-pressed
-                      onClick={() => void actions.setFavorite(entry.game, false)}
-                    >
-                      <Heart className={cn("fill-current", heartColor)} />
-                    </IconButton>
-                  }
-                />
-              ))}
-            </PosterGrid>
-          ) : (
-            <EmptyState compact icon={<Heart />} title="Sem outros favoritos" message="Marque com ♥ os jogos que você mais gosta." />
-          )}
-        </div>
-      </section>
+          </span>
+        }
+      />
+      <div className="mt-3">
+        {!entries ? (
+          <PosterGrid>
+            <PosterGridSkeleton count={4} />
+          </PosterGrid>
+        ) : entries.length > 0 ? (
+          <PosterGrid>
+            {entries.map((entry) => (
+              <PosterCard
+                key={entry.game.id}
+                href={gameHref(entry.game.id)}
+                title={entry.game.title}
+                src={entry.game.image_url}
+                meta={isFavoriteHidden(entry) ? "Escondido no perfil" : entry.game.release_year || ""}
+                overlay={
+                  <IconButton
+                    label={`Remover ${entry.game.title} dos favoritos`}
+                    variant="glass"
+                    size="sm"
+                    aria-pressed
+                    onClick={() => void actions.setFavorite(entry.game, false)}
+                  >
+                    <Heart className={cn("fill-current", heartColor)} />
+                  </IconButton>
+                }
+              />
+            ))}
+          </PosterGrid>
+        ) : (
+          <EmptyState compact icon={<Heart />} title="Nenhum favorito ainda" message="Marque com ♥ os jogos que você mais gosta. Eles aparecem no seu perfil." />
+        )}
+      </div>
 
       <FavoritesEditor open={editing} onOpenChange={setEditing} />
       <Sheet open={adding} onOpenChange={setAdding} title="Adicionar favorito">

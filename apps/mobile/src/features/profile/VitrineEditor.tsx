@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react';
 import { ActivityIndicator, Modal, Pressable, Text, View, useWindowDimensions, type AccessibilityActionEvent } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
@@ -8,9 +8,7 @@ import Animated, {
   runOnJS,
   useAnimatedStyle,
   useSharedValue,
-  withSpring,
   withTiming,
-  type SharedValue,
 } from 'react-native-reanimated';
 import {
   BACKDROP_TONES,
@@ -19,72 +17,85 @@ import {
   backdropLeans,
   backdropIntensity,
   backdropPanelAt,
+  backdropPanelFrame,
   backdropTone,
   framingAfterPan,
+  framingAfterZoom,
   framingToStore,
-  moveItem,
   type BackdropBand,
   type BackdropFraming,
 } from '@clube-do-jogo/domain';
 import { confirmDiscard } from '@/components/Sheet';
-import { LoadingState } from '@/components/StateViews';
+import { ErrorState, LoadingState } from '@/components/StateViews';
 import { gameCoverUrl } from '@/lib/media';
-import { radii, spacing, themedStyles, typography, useNativeTheme, useThemeColors } from '@/theme';
+import { pressedStyle, radii, spacing, themedStyles, typography, useThemeColors } from '@/theme';
 import { useSaveProfileShowcase } from '@/state/diary-queries';
+import { ROW_HEIGHT, SortableGames, useGameRowStyles } from './SortableGames';
 import { VitrineBand, framingMap, toneColor, useVitrineData, type LiveFraming, type VitrineGame } from './VitrineBand';
 import {
   VITRINE_COVER_SIZE,
-  VITRINE_HEIGHT,
-  framingAfterPinch,
-  movePositions,
-  orderFromPositions,
-  reorderSlot,
   steppedValue,
   vitrineBand,
-  vitrinePanels,
   type Size,
-  type VitrinePanelGeometry,
 } from './vitrine-geometry';
 
-const ROW_HEIGHT = 60;
-const HOLD_MS = 350;
 const THUMB = 28;
-const SETTLE = { damping: 28, stiffness: 300, overshootClamping: true } as const;
 
-type BandLayout = { ids: string[]; band: BackdropBand; geometry: VitrinePanelGeometry[]; images: Size[] };
+type BandLayout = { ids: string[]; band: BackdropBand; images: Size[] };
+
+type EditorHandle = { requestClose: () => void };
 
 export function VitrineEditor({ userId, onClose }: { userId: string; onClose: () => void }) {
   const vitrine = useVitrineData(userId);
   const styles = useStyles();
-  if (!vitrine.settled) {
-    return (
-      <Modal visible animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose}>
-        <View style={[styles.page, styles.centered]}>
-          <LoadingState />
-        </View>
-      </Modal>
-    );
-  }
+  const insets = useSafeAreaInsets();
+  const editor = useRef<EditorHandle>(null);
   return (
-    <EditorBody
-      userId={userId}
-      favorites={vitrine.favorites}
-      initialGames={vitrine.games}
-      initialFraming={framingMap(vitrine.games, vitrine.showcase?.framing)}
-      initialTone={backdropTone(vitrine.showcase?.tone).key}
-      initialIntensity={backdropIntensity(vitrine.showcase?.intensity)}
-      onClose={onClose}
-    />
+    <Modal visible animationType="slide" presentationStyle="fullScreen" onRequestClose={() => (editor.current ? editor.current.requestClose() : onClose())}>
+      <GestureHandlerRootView style={styles.page}>
+        {vitrine.editable ? (
+          <EditorBody
+            ref={editor}
+            userId={userId}
+            options={vitrine.options}
+            fixed={Boolean(vitrine.showcase?.gameIds)}
+            initialGames={vitrine.games}
+            initialFraming={framingMap(vitrine.games, vitrine.showcase?.framing)}
+            initialTone={backdropTone(vitrine.showcase?.tone).key}
+            initialIntensity={backdropIntensity(vitrine.showcase?.intensity)}
+            onClose={onClose}
+          />
+        ) : (
+          <>
+            <View style={[styles.header, { paddingTop: insets.top + spacing.xs }]}>
+              <Pressable onPress={onClose} accessibilityRole="button" hitSlop={8} style={styles.headerButton}>
+                <Text style={styles.headerCancel}>Cancelar</Text>
+              </Pressable>
+              <Text style={styles.headerTitle} accessibilityRole="header">Capa do perfil</Text>
+              <View style={styles.headerButton} />
+            </View>
+            <View style={styles.pending}>
+              {vitrine.failed
+                ? <ErrorState message="Não foi possível carregar sua capa. Confira sua conexão." onRetry={vitrine.retry} />
+                : <LoadingState />}
+            </View>
+          </>
+        )}
+      </GestureHandlerRootView>
+    </Modal>
   );
 }
 
-function payloadOf(order: readonly string[], framing: Readonly<Record<string, BackdropFraming>>, tone: string, intensity: number) {
-  return { gameIds: order.length ? [...order] : null, tone, intensity, framing: framingToStore(framing, order) };
+function payloadOf(games: readonly VitrineGame[], framing: Readonly<Record<string, BackdropFraming>>, tone: string, intensity: number) {
+  const ids = games.map(game => game.id);
+  return { gameIds: ids.length ? ids : null, games: [...games], tone, intensity, framing: framingToStore(framing, ids) };
 }
 
-function EditorBody({ userId, favorites, initialGames, initialFraming, initialTone, initialIntensity, onClose }: {
+function EditorBody({ ref, userId, options, fixed, initialGames, initialFraming, initialTone, initialIntensity, onClose }: {
+  ref: Ref<EditorHandle>;
   userId: string;
-  favorites: VitrineGame[];
+  options: VitrineGame[];
+  fixed: boolean;
   initialGames: VitrineGame[];
   initialFraming: Record<string, BackdropFraming>;
   initialTone: string;
@@ -92,6 +103,7 @@ function EditorBody({ userId, favorites, initialGames, initialFraming, initialTo
   onClose: () => void;
 }) {
   const styles = useStyles();
+  const rowStyles = useGameRowStyles();
   const colors = useThemeColors();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -103,22 +115,23 @@ function EditorBody({ userId, favorites, initialGames, initialFraming, initialTo
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const [imageSizes, setImageSizes] = useState<Record<string, Size>>({});
-  const [initial] = useState(() => JSON.stringify(payloadOf(initialGames.map(game => game.id), initialFraming, initialTone, initialIntensity)));
+  const [initial] = useState(() => JSON.stringify(payloadOf(initialGames, initialFraming, initialTone, initialIntensity)));
 
-  const byId = useMemo(() => new Map([...initialGames, ...favorites].map(game => [game.id, game])), [favorites, initialGames]);
+  const byId = useMemo(() => new Map([...initialGames, ...options].map(game => [game.id, game])), [initialGames, options]);
   const chosen = order.map(id => byId.get(id)).filter((game): game is VitrineGame => Boolean(game));
-  const others = favorites.filter(game => !order.includes(game.id));
+  const others = [...byId.values()].filter(game => !order.includes(game.id));
   const tone = backdropTone(toneKey);
   const full = order.length >= FAVORITE_SLOTS;
-  const payload = payloadOf(order, framing, toneKey, intensity);
+  const empty = !chosen.length && others.length > 0;
+  const payload = payloadOf(chosen, framing, toneKey, intensity);
   const dirty = JSON.stringify(payload) !== initial;
+  const canSave = dirty && !empty && !save.isPending;
 
   const live = useSharedValue<LiveFraming>({ id: null, ...DEFAULT_FRAMING });
   const framingShared = useSharedValue(framing);
-  const layout = useSharedValue<BandLayout>({ ids: [], band: vitrineBand([], 0), geometry: [], images: [] });
+  const layout = useSharedValue<BandLayout>({ ids: [], band: vitrineBand([], 0), images: [] });
   const target = useSharedValue<string | null>(null);
   const start = useSharedValue<BackdropFraming>(DEFAULT_FRAMING);
-  const zoomStart = useSharedValue(1);
   const panning = useSharedValue(false);
   const pinching = useSharedValue(false);
 
@@ -131,7 +144,6 @@ function EditorBody({ userId, favorites, initialGames, initialFraming, initialTo
     layout.set({
       ids: chosen.map(game => game.id),
       band,
-      geometry: vitrinePanels(band),
       images: chosen.map(game => imageSizes[gameCoverUrl(game.image_url)] ?? VITRINE_COVER_SIZE),
     });
   }, [chosen, imageSizes, layout, userId, width]);
@@ -148,8 +160,14 @@ function EditorBody({ userId, favorites, initialGames, initialFraming, initialTo
     confirmDiscard(onClose);
   }
 
+  useImperativeHandle(ref, () => ({ requestClose }));
+
   function submit() {
     save.mutate(payload, { onSuccess: onClose });
+  }
+
+  function restore() {
+    save.mutate({ ...payload, gameIds: null, games: [], framing: null }, { onSuccess: onClose });
   }
 
   function remove(id: string) {
@@ -198,8 +216,8 @@ function EditorBody({ userId, favorites, initialGames, initialFraming, initialTo
       const current = layout.value;
       const index = current.ids.indexOf(id);
       if (index < 0) return;
-      const box = { width: current.geometry[index].boxWidth, height: VITRINE_HEIGHT };
-      const next = framingAfterPan(start.value, { x: event.translationX, y: event.translationY }, box, current.images[index]);
+      const frame = backdropPanelFrame(current.band, index);
+      const next = framingAfterPan(start.value, { x: event.translationX, y: event.translationY }, frame, current.images[index]);
       live.set({ id, x: next.x, y: next.y, zoom: live.value.zoom });
     })
     .onEnd(() => commit())
@@ -211,13 +229,17 @@ function EditorBody({ userId, favorites, initialGames, initialFraming, initialTo
     .onStart(event => {
       pinching.set(true);
       if (!panning.value) begin(event.focalX, event.focalY);
-      zoomStart.set(live.value.zoom);
+      start.set({ x: live.value.x, y: live.value.y, zoom: live.value.zoom });
     })
     .onUpdate(event => {
       const id = target.value;
       if (!id) return;
-      const next = framingAfterPinch({ x: live.value.x, y: live.value.y, zoom: zoomStart.value }, event.scale);
-      live.set({ id, x: live.value.x, y: live.value.y, zoom: next.zoom });
+      const current = layout.value;
+      const index = current.ids.indexOf(id);
+      if (index < 0) return;
+      const frame = backdropPanelFrame(current.band, index);
+      const at = { x: event.focalX - frame.left, y: event.focalY };
+      live.set({ id, ...framingAfterZoom(start.value, start.value.zoom * event.scale, at, frame, current.images[index]) });
     })
     .onEnd(() => commit())
     .onFinalize(() => {
@@ -246,264 +268,135 @@ function EditorBody({ userId, favorites, initialGames, initialFraming, initialTo
   const bandGesture = Gesture.Simultaneous(Gesture.Simultaneous(pan, pinch), Gesture.Exclusive(doubleTap, tap));
 
   return (
-    <Modal visible animationType="slide" presentationStyle="fullScreen" onRequestClose={requestClose}>
-      <GestureHandlerRootView style={styles.page}>
-        <View style={[styles.header, { paddingTop: insets.top + spacing.xs }]}>
-          <Pressable onPress={requestClose} accessibilityRole="button" hitSlop={8} style={styles.headerButton}>
-            <Text style={styles.headerCancel}>Cancelar</Text>
-          </Pressable>
-          <Text style={styles.headerTitle} accessibilityRole="header">Vitrine</Text>
-          <Pressable
-            onPress={submit}
-            disabled={!dirty || save.isPending}
-            accessibilityRole="button"
-            accessibilityState={{ disabled: !dirty || save.isPending, busy: save.isPending }}
-            hitSlop={8}
-            style={[styles.headerButton, styles.headerTrailing]}
-          >
-            {save.isPending ? <ActivityIndicator color={colors.violet400} /> : (
-              <Text style={[styles.headerSave, !dirty && styles.headerSaveDisabled]}>Salvar</Text>
-            )}
-          </Pressable>
-        </View>
-        {save.error ? <Text style={styles.error}>{save.error.message}</Text> : null}
-
-        <GestureDetector gesture={bandGesture}>
-          <View accessibilityLabel="Prévia da vitrine" accessibilityHint="Arraste um jogo para enquadrar, pince para ampliar e toque duas vezes para voltar ao enquadramento automático.">
-            <VitrineBand
-              seed={userId}
-              games={chosen}
-              framing={framing}
-              tone={tone}
-              intensity={intensity}
-              width={width}
-              live={live}
-              selectedId={selectedId}
-              revealOnLoad={false}
-              onSizes={setImageSizes}
-            />
-          </View>
-        </GestureDetector>
-        <Text style={styles.hint}>
-          {chosen.length ? 'Arraste para enquadrar, pince para ampliar, toque duas vezes para voltar ao automático.' : 'Escolha jogos favoritos para a vitrine.'}
-        </Text>
-
-        <ScrollView style={styles.scroll} contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.xl }]} scrollEnabled={!dragging}>
-          <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>Jogos na vitrine</Text>
-            <Text style={styles.sectionCount}>{chosen.length}/{FAVORITE_SLOTS}</Text>
-          </View>
-          {chosen.length ? (
-            <SortableGames
-              games={chosen}
-              selectedId={selectedId}
-              onReorder={setOrder}
-              onRemove={remove}
-              onDragging={setDragging}
-            />
-          ) : (
-            <Text style={styles.muted}>Nenhum jogo escolhido: a vitrine mostra seus destaques.</Text>
-          )}
-
-          <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>Favoritos</Text>
-          </View>
-          {full && others.length ? <Text style={styles.muted}>A vitrine mostra até {FAVORITE_SLOTS} jogos. Tire um para adicionar outro.</Text> : null}
-          {others.length ? (
-            <View style={styles.card}>
-              {others.map((game, index) => (
-                <Pressable
-                  key={game.id}
-                  onPress={() => add(game.id)}
-                  disabled={full}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Adicionar ${game.title} à vitrine`}
-                  accessibilityState={{ disabled: full }}
-                  style={[styles.row, index > 0 && styles.separated, full && styles.rowDisabled]}
-                >
-                  <Image source={{ uri: gameCoverUrl(game.image_url) }} style={styles.cover} contentFit="cover" />
-                  <Text style={styles.rowTitle} numberOfLines={1}>{game.title}</Text>
-                  <Ionicons name="add-circle-outline" size={22} color={full ? colors.zinc600 : colors.violet400} />
-                </Pressable>
-              ))}
-            </View>
-          ) : favorites.length ? null : (
-            <Text style={styles.muted}>Marque jogos como favoritos para usá-los na vitrine.</Text>
-          )}
-
-          <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>Cor</Text>
-            <Text style={styles.sectionCount}>{tone.label}</Text>
-          </View>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.swatches}>
-            {BACKDROP_TONES.map(entry => {
-              const selected = entry.key === toneKey;
-              return (
-                <Pressable
-                  key={entry.key}
-                  onPress={() => setToneKey(entry.key)}
-                  accessibilityRole="radio"
-                  accessibilityLabel={entry.label}
-                  accessibilityState={{ checked: selected }}
-                  style={styles.swatchTarget}
-                >
-                  <View style={[styles.swatch, { backgroundColor: entry.saturation > 0 || entry.key === 'accent' ? toneColor(entry, colors.violet400) : `hsl(0, 0%, ${Math.round(42 * entry.depth)}%)` }]}>
-                    {selected ? <View style={styles.swatchRing} /> : null}
-                  </View>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
-          {tone.saturation > 0 || tone.key === 'accent' ? (
-            <View style={styles.intensity}>
-              <View style={styles.sectionHeader}>
-                <Text style={styles.sectionTitle}>Intensidade da cor</Text>
-                <Text style={styles.sectionCount}>{intensity}%</Text>
-              </View>
-              <IntensitySlider value={intensity} color={toneColor(tone, colors.violet400)} onChange={setIntensity} />
-            </View>
-          ) : null}
-        </ScrollView>
-      </GestureHandlerRootView>
-    </Modal>
-  );
-}
-
-function SortableGames({ games, selectedId, onReorder, onRemove, onDragging }: {
-  games: VitrineGame[];
-  selectedId: string | null;
-  onReorder: (ids: string[]) => void;
-  onRemove: (id: string) => void;
-  onDragging: (dragging: boolean) => void;
-}) {
-  const styles = useStyles();
-  const ids = games.map(game => game.id);
-  const key = ids.join('|');
-  const membership = [...ids].sort().join('|');
-  const positions = useSharedValue<Record<string, number>>(Object.fromEntries(ids.map((id, index) => [id, index])));
-  const animate = useSharedValue(false);
-  const dragId = useSharedValue<string | null>(null);
-  const dragY = useSharedValue(0);
-  const startSlot = useSharedValue(0);
-
-  useEffect(() => {
-    animate.set(false);
-  }, [animate, membership]);
-
-  useEffect(() => {
-    positions.set(Object.fromEntries(key.split('|').map((id, index) => [id, index])));
-  }, [key, positions]);
-
-  const drop = useCallback((next: string[]) => {
-    onDragging(false);
-    onReorder(next);
-  }, [onDragging, onReorder]);
-
-  return (
-    <View style={[styles.card, { height: games.length * ROW_HEIGHT }]}>
-      {games.map((game, index) => (
-        <SortableRow
-          key={game.id}
-          game={game}
-          index={index}
-          count={games.length}
-          selected={selectedId === game.id}
-          positions={positions}
-          animate={animate}
-          dragId={dragId}
-          dragY={dragY}
-          startSlot={startSlot}
-          onLift={() => onDragging(true)}
-          onDrop={drop}
-          onMove={direction => onReorder(moveItem(ids, index, index + direction))}
-          onRemove={() => onRemove(game.id)}
-        />
-      ))}
-    </View>
-  );
-}
-
-function SortableRow({ game, index, count, selected, positions, animate, dragId, dragY, startSlot, onLift, onDrop, onMove, onRemove }: {
-  game: VitrineGame;
-  index: number;
-  count: number;
-  selected: boolean;
-  positions: SharedValue<Record<string, number>>;
-  animate: SharedValue<boolean>;
-  dragId: SharedValue<string | null>;
-  dragY: SharedValue<number>;
-  startSlot: SharedValue<number>;
-  onLift: () => void;
-  onDrop: (ids: string[]) => void;
-  onMove: (direction: -1 | 1) => void;
-  onRemove: () => void;
-}) {
-  const styles = useStyles();
-  const colors = useThemeColors();
-  const { reduceMotion } = useNativeTheme();
-  const id = game.id;
-
-  const style = useAnimatedStyle(() => {
-    const lifted = dragId.value === id;
-    const y = (positions.value[id] ?? index) * ROW_HEIGHT;
-    const settle = animate.value && !reduceMotion ? withSpring(y, SETTLE) : y;
-    return {
-      zIndex: lifted ? 10 : 0,
-      shadowOpacity: lifted ? 0.35 : 0,
-      transform: [
-        { translateY: lifted ? dragY.value : settle },
-        { scale: reduceMotion ? 1 : withTiming(lifted ? 1.03 : 1, { duration: 120 }) },
-      ],
-    };
-  });
-
-  const grip = Gesture.Pan()
-    .activateAfterLongPress(HOLD_MS)
-    .onStart(() => {
-      animate.set(true);
-      startSlot.set(positions.value[id] ?? index);
-      dragY.set(startSlot.value * ROW_HEIGHT);
-      dragId.set(id);
-      runOnJS(onLift)();
-    })
-    .onUpdate(event => {
-      if (dragId.value !== id) return;
-      dragY.set(startSlot.value * ROW_HEIGHT + event.translationY);
-      const to = reorderSlot(startSlot.value, event.translationY, ROW_HEIGHT, count);
-      if (to !== positions.value[id]) positions.set(movePositions(positions.value, id, to));
-    })
-    .onFinalize(() => {
-      if (dragId.value !== id) return;
-      dragId.set(null);
-      runOnJS(onDrop)(orderFromPositions(positions.value));
-    });
-
-  function onAccessibilityAction(event: AccessibilityActionEvent) {
-    if (event.nativeEvent.actionName === 'increment' && index < count - 1) onMove(1);
-    if (event.nativeEvent.actionName === 'decrement' && index > 0) onMove(-1);
-  }
-
-  return (
-    <Animated.View style={[styles.sortRow, style]}>
-      <GestureDetector gesture={grip}>
-        <View
-          accessible
-          accessibilityRole="adjustable"
-          accessibilityLabel={`Mover ${game.title}`}
-          accessibilityHint="Segure e arraste para mudar a ordem."
-          accessibilityActions={[{ name: 'increment', label: 'Mover para baixo' }, { name: 'decrement', label: 'Mover para cima' }]}
-          onAccessibilityAction={onAccessibilityAction}
-          style={styles.grip}
+    <>
+      <View style={[styles.header, { paddingTop: insets.top + spacing.xs }]}>
+        <Pressable onPress={requestClose} accessibilityRole="button" hitSlop={8} style={styles.headerButton}>
+          <Text style={styles.headerCancel}>Cancelar</Text>
+        </Pressable>
+        <Text style={styles.headerTitle} accessibilityRole="header">Capa do perfil</Text>
+        <Pressable
+          onPress={submit}
+          disabled={!canSave}
+          accessibilityRole="button"
+          accessibilityState={{ disabled: !canSave, busy: save.isPending }}
+          hitSlop={8}
+          style={[styles.headerButton, styles.headerTrailing]}
         >
-          <Ionicons name="reorder-three" size={22} color={colors.zinc500} />
+          {save.isPending ? <ActivityIndicator color={colors.violet400} /> : (
+            <Text style={[styles.headerSave, !canSave && styles.headerSaveDisabled]}>Salvar</Text>
+          )}
+        </Pressable>
+      </View>
+      {save.error ? <Text style={styles.error}>{save.error.message}</Text> : null}
+
+      <GestureDetector gesture={bandGesture}>
+        <View accessibilityLabel="Prévia da capa" accessibilityHint="Arraste um jogo para enquadrar, pince para aproximar ou afastar e toque duas vezes para voltar ao enquadramento automático.">
+          <VitrineBand
+            seed={userId}
+            games={chosen}
+            framing={framing}
+            tone={tone}
+            intensity={intensity}
+            width={width}
+            live={live}
+            selectedId={selectedId}
+            revealOnLoad={false}
+            blank
+            onSizes={setImageSizes}
+          />
         </View>
       </GestureDetector>
-      <Image source={{ uri: gameCoverUrl(game.image_url) }} style={[styles.cover, selected && styles.coverSelected]} contentFit="cover" />
-      <Text style={styles.rowTitle} numberOfLines={1}>{game.title}</Text>
-      <Pressable onPress={onRemove} accessibilityRole="button" accessibilityLabel={`Tirar ${game.title} da vitrine`} style={styles.remove}>
-        <Ionicons name="close" size={18} color={colors.zinc400} />
-      </Pressable>
-    </Animated.View>
+      <Text style={styles.hint}>
+        {chosen.length ? 'Arraste para enquadrar, pince para aproximar ou afastar, toque duas vezes para voltar ao automático.' : 'Escolha pelo menos um jogo para a capa.'}
+      </Text>
+
+      <ScrollView style={styles.scroll} contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.xl }]} scrollEnabled={!dragging}>
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>Jogos na capa</Text>
+          <Text style={styles.sectionCount}>{chosen.length}/{FAVORITE_SLOTS}</Text>
+        </View>
+        {chosen.length ? (
+          <SortableGames
+            games={chosen}
+            selectedId={selectedId}
+            onReorder={setOrder}
+            renderAction={game => (
+              <Pressable onPress={() => remove(game.id)} accessibilityRole="button" accessibilityLabel={`Tirar ${game.title} da capa`} style={rowStyles.action}>
+                <Ionicons name="close" size={18} color={colors.zinc400} />
+              </Pressable>
+            )}
+            onDragging={setDragging}
+          />
+        ) : null}
+        {fixed ? (
+          <Pressable onPress={restore} disabled={save.isPending} accessibilityRole="button" style={pressedStyle(styles.restore)}>
+            <Ionicons name="refresh" size={18} color={colors.violet300} />
+            <Text style={styles.restoreLabel}>Restaurar capa automática</Text>
+          </Pressable>
+        ) : (
+          <Text style={styles.muted}>Automática: acompanha seus favoritos até você mudar algo aqui.</Text>
+        )}
+
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>Outros jogos</Text>
+        </View>
+        {full && others.length ? <Text style={styles.muted}>A capa mostra até {FAVORITE_SLOTS} jogos. Tire um para adicionar outro.</Text> : null}
+        {others.length ? (
+          <View style={rowStyles.card}>
+            {others.map((game, index) => (
+              <Pressable
+                key={game.id}
+                onPress={() => add(game.id)}
+                disabled={full}
+                accessibilityRole="button"
+                accessibilityLabel={`Adicionar ${game.title} à capa`}
+                accessibilityState={{ disabled: full }}
+                style={[styles.row, index > 0 && styles.separated, full && styles.rowDisabled]}
+              >
+                <Image source={{ uri: gameCoverUrl(game.image_url) }} style={rowStyles.cover} contentFit="cover" />
+                <Text style={rowStyles.rowTitle} numberOfLines={1}>{game.title}</Text>
+                <Ionicons name="add-circle-outline" size={22} color={full ? colors.zinc600 : colors.violet400} />
+              </Pressable>
+            ))}
+          </View>
+        ) : byId.size ? null : (
+          <Text style={styles.muted}>Marque jogos como favoritos para usá-los na capa.</Text>
+        )}
+
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>Cor</Text>
+          <Text style={styles.sectionCount}>{tone.label}</Text>
+        </View>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.swatches}>
+          {BACKDROP_TONES.map(entry => {
+            const selected = entry.key === toneKey;
+            return (
+              <Pressable
+                key={entry.key}
+                onPress={() => setToneKey(entry.key)}
+                accessibilityRole="radio"
+                accessibilityLabel={entry.label}
+                accessibilityState={{ checked: selected }}
+                style={styles.swatchTarget}
+              >
+                <View style={[styles.swatch, { backgroundColor: entry.saturation > 0 || entry.key === 'accent' ? toneColor(entry, colors.violet400) : `hsl(0, 0%, ${Math.round(42 * entry.depth)}%)` }]}>
+                  {selected ? <View style={styles.swatchRing} /> : null}
+                </View>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+        {tone.saturation > 0 || tone.key === 'accent' ? (
+          <View style={styles.intensity}>
+            <View style={styles.sectionHeader}>
+              <Text style={styles.sectionTitle}>Intensidade da cor</Text>
+              <Text style={styles.sectionCount}>{intensity}%</Text>
+            </View>
+            <IntensitySlider value={intensity} color={toneColor(tone, colors.violet400)} onChange={setIntensity} />
+          </View>
+        ) : null}
+      </ScrollView>
+    </>
   );
 }
 
@@ -585,7 +478,7 @@ function IntensitySlider({ value, color, onChange }: { value: number; color: str
 
 const useStyles = themedStyles(colors => ({
   page: { flex: 1, backgroundColor: colors.background },
-  centered: { alignItems: 'center', justifyContent: 'center' },
+  pending: { flex: 1, justifyContent: 'center', padding: spacing.lg },
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.sm, paddingBottom: spacing.xs },
   headerButton: { minWidth: 88, minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.sm },
   headerTrailing: { alignItems: 'flex-end' },
@@ -601,31 +494,11 @@ const useStyles = themedStyles(colors => ({
   sectionTitle: { fontSize: 15, fontWeight: '800', color: colors.foreground },
   sectionCount: { fontSize: 13, color: colors.zinc500, fontVariant: ['tabular-nums'] },
   muted: { fontSize: 13, color: colors.zinc500 },
-  card: { borderRadius: radii.xl, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.surfaceSofter },
+  restore: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, minHeight: 44 },
+  restoreLabel: { fontSize: 15, fontWeight: '600', color: colors.violet300 },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: ROW_HEIGHT, paddingHorizontal: spacing.md },
   rowDisabled: { opacity: 0.5 },
   separated: { borderTopWidth: 1, borderTopColor: colors.hairline },
-  rowTitle: { flex: 1, fontSize: 15, fontWeight: '600', color: colors.foreground },
-  cover: { width: 30, height: 40, borderRadius: 4, backgroundColor: colors.zinc900 },
-  coverSelected: { borderWidth: 2, borderColor: colors.violet400 },
-  sortRow: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    height: ROW_HEIGHT,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    paddingRight: spacing.xs,
-    borderRadius: radii.lg,
-    backgroundColor: colors.surface,
-    shadowColor: '#000',
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 6 },
-  },
-  grip: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  remove: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   swatches: { gap: spacing.xs, paddingVertical: spacing.xs },
   swatchTarget: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   swatch: { width: 32, height: 32, borderRadius: radii.full, alignItems: 'center', justifyContent: 'center' },
