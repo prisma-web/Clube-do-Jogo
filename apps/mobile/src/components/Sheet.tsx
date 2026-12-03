@@ -39,7 +39,7 @@ export type SheetAppearance = {
 const SNAP_BACK = { damping: 26, stiffness: 320, mass: 0.8 } as const;
 
 export function confirmDiscard(onDiscard: () => void) {
-  Alert.alert('Descartar alterações?', 'O que você mudou nesta folha será perdido.', [
+  Alert.alert('Descartar alterações?', 'O que você mudou não será salvo.', [
     { text: 'Continuar editando', style: 'cancel' },
     { text: 'Descartar', style: 'destructive', onPress: onDiscard },
   ]);

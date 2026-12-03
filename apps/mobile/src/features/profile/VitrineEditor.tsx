@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, Modal, Pressable, Text, View, useWindowDimensions, type AccessibilityActionEvent } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, Text, View, useWindowDimensions, type AccessibilityActionEvent } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -22,6 +22,8 @@ import {
   framingToStore,
   type BackdropFraming,
 } from '@clube-do-jogo/domain';
+import { confirmDiscard } from '@/components/Sheet';
+import { LoadingState } from '@/components/StateViews';
 import { gameCoverUrl } from '@/lib/media';
 import { radii, spacing, themedStyles, typography, useNativeTheme, useThemeColors } from '@/theme';
 import { useSaveProfileShowcase } from '@/state/diary-queries';
@@ -52,12 +54,11 @@ type BandLayout = { ids: string[]; geometry: VitrinePanelGeometry[]; images: Siz
 export function VitrineEditor({ userId, onClose }: { userId: string; onClose: () => void }) {
   const vitrine = useVitrineData(userId);
   const styles = useStyles();
-  const colors = useThemeColors();
   if (!vitrine.settled) {
     return (
       <Modal visible animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose}>
         <View style={[styles.page, styles.centered]}>
-          <ActivityIndicator color={colors.zinc400} />
+          <LoadingState />
         </View>
       </Modal>
     );
@@ -140,10 +141,7 @@ function EditorBody({ userId, favorites, initialGames, initialFraming, initialTo
       onClose();
       return;
     }
-    Alert.alert('Descartar alterações?', undefined, [
-      { text: 'Continuar editando', style: 'cancel' },
-      { text: 'Descartar', style: 'destructive', onPress: onClose },
-    ]);
+    confirmDiscard(onClose);
   }
 
   function submit() {
