@@ -20,10 +20,21 @@
   --r-card: 2px;
   --r-sheet: 4px;
   --r-button: 2px;
-  --medal-gold: #4b413d;
-  --medal-silver: #665c55;
-  --medal-bronze: #805746;
-  --medal-ink: #f4efdc;
+  --button-fill: #4b413d;
+  --button-ink: #f4efdc;
+  --button-shadow: 3px 3px 0 rgb(75 65 61 / 26%);
+  --choice-shadow: inset 0 0 0 1px rgb(75 65 61 / 34%);
+  --choice-on-edge: 2px;
+  --medal-1: #4b413d;
+  --medal-1-ink: #f4efdc;
+  --medal-2: #665c55;
+  --medal-2-ink: #f4efdc;
+  --medal-3: #805746;
+  --medal-3-ink: #f4efdc;
+  --medal-rest: transparent;
+  --medal-rest-ink: #4b413d;
+  --medal-radius: 0;
+  --medal-shadow: inset 0 0 0 2px rgb(244 239 220 / 34%), 3px 3px 0 rgb(75 65 61 / 22%);
 }
 
 :root[data-theme='retro-tech'] {

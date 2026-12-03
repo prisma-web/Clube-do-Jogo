@@ -169,7 +169,7 @@ export function Calendar({
                       !inMonth && "text-label-3",
                       out ? "cursor-default text-label-4" : !selected && "hover:bg-fill-3",
                       isToday && !selected && !out && "font-semibold text-accent-text",
-                      selected && "ui-button-filled bg-accent-solid font-semibold text-accent-fg",
+                      selected && "ui-button-filled font-semibold",
                     )}
                   >
                     {Number(day.slice(8))}

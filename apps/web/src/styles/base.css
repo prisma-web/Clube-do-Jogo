@@ -84,7 +84,7 @@
     outline: 2px solid color-mix(in srgb, var(--accent) 75%, transparent);
     outline-offset: -2px;
   }
-  :is(.bg-accent, .bg-accent-solid, [data-focus-contrast]):focus-visible {
+  :is(.bg-accent, .bg-accent-solid, .ui-button-filled, [data-focus-contrast]):focus-visible {
     outline-color: var(--accent-fg);
     outline-offset: -4px;
   }
@@ -124,7 +124,7 @@
     border: 0.5px solid var(--glass-edge);
   }
   .card {
-    background: var(--bg-2);
+    background: var(--surface-card);
     box-shadow: var(--card-shadow);
     border-radius: var(--r-card);
   }

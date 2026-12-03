@@ -8,7 +8,7 @@ export type ButtonVariant = "filled" | "tinted" | "gray" | "plain" | "destructiv
 export type ButtonSize = "sm" | "md" | "lg";
 
 const variants: Record<ButtonVariant, string> = {
-  filled: "ui-button-filled bg-accent-solid text-accent-fg hover:bg-accent-hover",
+  filled: "ui-button-filled",
   tinted: "bg-accent-soft text-accent-text hover:bg-[color-mix(in_srgb,var(--accent)_26%,transparent)]",
   gray: "bg-fill-3 text-label hover:bg-fill-2",
   plain: "bg-transparent text-accent-text hover:bg-fill-4",
@@ -99,7 +99,7 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(functio
         look === "gray" && "bg-fill-3 text-label-2 hover:bg-fill-2 hover:text-label",
         look === "plain" && "text-label-2 hover:bg-fill-4 hover:text-label",
         look === "tinted" && "bg-accent-soft text-accent-text",
-        look === "filled" && "ui-button-filled bg-accent-solid text-accent-fg",
+        look === "filled" && "ui-button-filled",
         look === "glass" && "glass text-label",
         className,
       )}
