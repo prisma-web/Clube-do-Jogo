@@ -14,6 +14,7 @@ import {
   MessageCircle,
   Trophy,
   UserPlus,
+  Video,
 } from "lucide-react";
 import { notificationCard, type NotificationKind } from "@clube-do-jogo/domain/notifications";
 import Link from "@/components/app-link";
@@ -104,7 +105,7 @@ export function NotificationRow({
           {(card.startsAt || card.place) && (
             <span className="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 text-subhead text-label-2">
               {card.startsAt && <Fact icon={Clock}>{formatWeekdayTime(card.startsAt)}</Fact>}
-              {card.place && <Fact icon={MapPin}>{card.place}</Fact>}
+              {card.place && <Fact icon={notification.payload.location_name ? MapPin : Video}>{card.place}</Fact>}
             </span>
           )}
           {card.quote && (
