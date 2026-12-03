@@ -217,7 +217,7 @@ function createTypingFlag(root: HTMLElement, touch: MediaQueryList) {
       if (state.typing) root.dataset.typing = "";
       else delete root.dataset.typing;
     }
-    if (keyboardOpen) root.dataset.kbOpen = "";
+    if (keyboardOpen && touch.matches) root.dataset.kbOpen = "";
     else delete root.dataset.kbOpen;
   };
 }
