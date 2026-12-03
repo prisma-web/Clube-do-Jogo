@@ -33,7 +33,7 @@
 :root[data-theme='retro-tech'] body { font-family: var(--font-geist-mono), monospace; }
 :root[data-theme='retro-tech'] :where(button, [role='menuitem']) { text-transform: uppercase; letter-spacing: .045em; }
 :root[data-theme='retro-tech'] .goty-categories :where(button) { text-transform: none; letter-spacing: normal; }
-:root[data-theme='retro-tech'] [role='tab'] { font-size: 10px !important; text-transform: uppercase; letter-spacing: .012em; }
+:root[data-theme='retro-tech'] [role='tab'] { font-size: 12px !important; text-transform: uppercase; letter-spacing: .012em; }
 :root[data-theme='retro-tech'] main :where(article, section[class*='border']) {
   border: 0 !important;
   border-radius: 0 !important;

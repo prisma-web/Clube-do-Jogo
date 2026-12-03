@@ -64,7 +64,7 @@ const visits: Visit[] = [
   { name: 'conversa', path: `/c/${club}/conversa` },
   { name: 'encontros', path: `/c/${club}/encontros` },
   { name: 'explorar', path: '/jogos' },
-  { name: 'filtros', path: '/jogos', open: '[aria-label="Filtros"]' },
+  { name: 'filtros', path: '/jogos', open: '[aria-label="Filtros e exibição"]' },
   { name: 'diario', path: '/diario' },
   { name: 'perfil', path: '/perfil' },
   { name: 'conta', path: '/conta' },

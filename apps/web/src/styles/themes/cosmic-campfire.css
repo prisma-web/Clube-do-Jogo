@@ -140,6 +140,7 @@
   --still-x: 68vw;
   aspect-ratio: 1;
   background: url('/themes/cosmic-campfire/baked/hearth-planet.webp') center / contain no-repeat;
+  opacity: .65;
   animation: hearth-planet 160s steps(1920) -72s infinite;
 }
 .hearth-fire {

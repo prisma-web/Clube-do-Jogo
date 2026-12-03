@@ -15,7 +15,7 @@ body[data-scroll-locked] :is(.theme-effects, .hearth-scene, .spaceflight-scene) 
     --glass-bg-strong: var(--bg-raised);
   }
   .shell-topbar {
-    background: color-mix(in srgb, var(--bg) 95%, transparent);
+    background: var(--bg);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
