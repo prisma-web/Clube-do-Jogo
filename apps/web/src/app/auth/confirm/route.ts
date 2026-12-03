@@ -16,7 +16,7 @@ const EMAIL_LINK_TYPES = new Set<EmailOtpType>([
 function defaultTarget(type: string | null) {
   return type === "recovery" || type === "email_change"
     ? "/conta/seguranca"
-    : "/clubes";
+    : "/inicio";
 }
 
 function withParam(path: string, name: string, value: string) {

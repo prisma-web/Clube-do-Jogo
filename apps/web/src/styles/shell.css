@@ -36,3 +36,9 @@
     backdrop-filter: none;
   }
 }
+
+@media (max-width: 899.98px) {
+  :root:has([data-phone-tabbar='false']) {
+    --tabbar-h: 0px;
+  }
+}

@@ -67,8 +67,8 @@ self.addEventListener('push', event => {
 
 self.addEventListener('notificationclick', event => {
   event.notification.close();
-  const target = new URL(event.notification.data?.url || '/clubes', self.location.origin);
-  const targetUrl = target.origin === self.location.origin ? target.href : self.location.origin + '/clubes';
+  const target = new URL(event.notification.data?.url || '/inicio', self.location.origin);
+  const targetUrl = target.origin === self.location.origin ? target.href : self.location.origin + '/inicio';
 
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(clientList => {

@@ -32,7 +32,7 @@ test("safeNext rejects every form that resolves to another origin", () => {
     null,
     undefined,
   ])
-    assert.equal(safeNext(value), "/clubes", String(value));
+    assert.equal(safeNext(value), "/inicio", String(value));
 });
 
 test("safeNext output never leaves the site when resolved by a browser", () => {
@@ -74,8 +74,8 @@ test("loginReturnPath keeps the protected page the login form replaced", () => {
   const at = (pathname: string, search = "", hash = "") =>
     loginReturnPath({ pathname, search, hash });
   assert.equal(at("/perfil", "?list=backlog"), "/perfil?list=backlog");
-  assert.equal(at("/entrar"), "/clubes");
+  assert.equal(at("/entrar"), "/inicio");
   assert.equal(at("/entrar", "?next=%2Fconvite%2Fabc"), "/convite/abc");
-  assert.equal(at("/entrar", "?next=%2F.%2F%2Fevil.test"), "/clubes");
-  assert.equal(at("/"), "/clubes");
+  assert.equal(at("/entrar", "?next=%2F.%2F%2Fevil.test"), "/inicio");
+  assert.equal(at("/"), "/inicio");
 });
