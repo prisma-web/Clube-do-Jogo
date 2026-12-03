@@ -301,7 +301,7 @@ const useStyles = themedStyles(colors => ({
   choiceIcon: { width: 36, height: 36, borderRadius: radii.md, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(251,191,36,0.12)' },
   choiceTexts: { flex: 1, gap: 4 },
   choiceTitle: { ...typography.small, color: colors.foreground, fontWeight: '800' },
-  choiceDescription: { ...typography.tiny, color: colors.amber200, textTransform: 'none', lineHeight: 15 },
+  choiceDescription: { ...typography.tiny, color: colors.amber200, lineHeight: 15 },
   backLink: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'center', paddingVertical: spacing.sm },
   backLinkText: { ...typography.small, color: colors.violet300, fontWeight: '700' },
   confirmBody: { padding: spacing.lg, gap: spacing.md },

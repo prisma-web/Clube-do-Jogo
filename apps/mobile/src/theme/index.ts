@@ -1,3 +1,4 @@
+export { badgeInk, badgeTones } from './badges';
 export { radii, spacing, typography, fontWeights } from './tokens';
 export { colors, themePalettes, lightThemeIds } from './palette';
 export type { ThemeColors } from './palette';

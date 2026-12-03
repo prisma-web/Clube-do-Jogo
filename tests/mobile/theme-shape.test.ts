@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import normalizeColor from '@react-native/normalize-colors';
 import { themes, themeShapes } from '@clube-do-jogo/domain';
 import { applyThemeShape, controlTextStyle, titleTextStyle } from '../../apps/mobile/src/theme/shape';
-import { decorAccentPanel, decorInk, decorOutline, decorSquare } from '../../apps/mobile/src/theme/decor';
+import { decorAccentPanel, decorInk, decorOutline, decorPanel, decorSquare } from '../../apps/mobile/src/theme/decor';
 import { themePalettes } from '../../apps/mobile/src/theme/palette';
 import { radii } from '../../apps/mobile/src/theme/tokens';
 
@@ -119,10 +119,8 @@ test('botão secundário da Ilha tem contorno tracejado de madeira; o do Retro T
   assert.deepEqual(decorOutline(retro.decor), { borderRadius: 0, borderWidth: 1, borderColor: retro.decor?.line, backgroundColor: 'transparent' });
 });
 
-test('painel com destaque da Ilha pinta a borda esquerda com o amarelo e mantém o aro nas outras', () => {
-  const panel = decorAccentPanel(islandDecor);
-  assert.equal(panel.borderWidth, 3);
-  assert.equal(panel.borderLeftWidth, 3);
-  assert.equal(panel.borderLeftColor, '#f7d154');
-  assert.equal(panel.borderColor, '#ffffff');
+test('só o Retro Tech, de cantos retos, tem lombada no painel; a Ilha mantém o aro inteiro', () => {
+  assert.deepEqual(decorAccentPanel(islandDecor), decorPanel(islandDecor));
+  assert.equal(decorAccentPanel(retro.decor).borderLeftWidth, 4);
+  assert.equal(decorAccentPanel(retro.decor, 'dialog').borderLeftWidth, 5);
 });

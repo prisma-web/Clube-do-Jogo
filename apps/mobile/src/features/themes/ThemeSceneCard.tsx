@@ -158,6 +158,6 @@ const useStyles = themedStyles(colors => ({
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
   },
-  audioErrorText: { flex: 1, ...typography.tiny, color: colors.red300, lineHeight: 15, textTransform: 'none' as const },
+  audioErrorText: { flex: 1, ...typography.tiny, color: colors.red300, lineHeight: 15 },
   audioRetry: { ...typography.small, fontWeight: '800', color: colors.violet300 },
 }));

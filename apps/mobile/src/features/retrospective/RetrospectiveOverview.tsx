@@ -179,7 +179,7 @@ export function ClubOverview({ data, scale, onOpenMonth }: { data: Retrospective
   return (
     <>
       {data.highlights.length ? (
-        <OverviewCard icon="sparkles-outline" title="Destaques do ano" index={0}>
+        <OverviewCard icon="trophy-outline" title="Destaques do ano" index={0}>
           {data.highlights.map(highlight => (
             <AnimatedPressable
               key={`${highlight.kind}-${highlight.month}`}

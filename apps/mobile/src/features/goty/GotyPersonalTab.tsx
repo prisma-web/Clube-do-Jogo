@@ -40,7 +40,7 @@ const CATEGORY_ICONS: Record<string, IconName> = {
   'melhor-direcao-de-arte': 'color-palette',
   'melhor-trilha-sonora': 'musical-notes',
   'melhor-gameplay': 'game-controller',
-  'maior-surpresa': 'sparkles',
+  'maior-surpresa': 'flash',
   'melhor-multiplayer': 'people',
   'jogo-que-mais-marcou': 'heart',
   'maior-decepcao': 'thumbs-down',
@@ -233,13 +233,9 @@ export function GotyPersonalTab({ state, userId }: { state: GotyFullState; userI
         ) : (
           <View style={styles.stackLarge}>
             <View style={[gotyShared.card, styles.wallIntro]}>
-              <View style={styles.rowGap}>
-                <Ionicons name="sparkles" size={13} color={gotyColors.goldStrong} />
-                <Text style={gotyShared.eyebrow}>Retrospectiva coletiva 2026</Text>
-              </View>
               <Text style={styles.wallTitle}>Os GOTYs do Clube</Text>
               <Text style={styles.wallText}>
-                Mosaico vivo com os jogos mais escolhidos pela comunidade. Toque em qualquer capa ou membro para descobrir afinidades.
+                Os jogos mais escolhidos pelo clube. Toque numa capa ou num membro para ver quem combinou.
               </Text>
               <View style={styles.statsRow}>
                 <GotyStat label="Membros" value={fullWall.totalParticipants} tone="gold" />
@@ -550,7 +546,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  categoryEyebrow: { color: '#e3c168', fontSize: 10, fontWeight: '900', letterSpacing: 1, textTransform: 'uppercase', flexShrink: 1 },
+  categoryEyebrow: { color: '#e3c168', fontSize: 11, fontWeight: '900', flexShrink: 1 },
   secondaryTitle: { color: gotyColors.textStrong, fontSize: 14, fontWeight: '900', marginTop: 4 },
   secondaryEmpty: { color: '#c7bca1', fontSize: 14, fontWeight: '700', marginTop: 4 },
   secondaryMeta: { color: gotyColors.textSubtle, fontSize: 11, lineHeight: 16, marginTop: 3 },

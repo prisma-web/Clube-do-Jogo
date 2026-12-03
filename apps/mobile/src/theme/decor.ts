@@ -13,7 +13,9 @@ export function decorPanel(decor: ThemeDecor | null, shadow: keyof ThemeDecorSha
 
 export function decorAccentPanel(decor: ThemeDecor | null, shadow: keyof ThemeDecorShadows = 'card'): ViewStyle {
   if (!decor) return {};
-  return { ...decorPanel(decor, shadow), borderLeftWidth: decor.accentWidth, borderLeftColor: decor.ink };
+  const panel = decorPanel(decor, shadow);
+  if (!decor.spine) return panel;
+  return { ...panel, borderLeftWidth: shadow === 'dialog' ? decor.spine.dialog : decor.spine.panel, borderLeftColor: decor.ink };
 }
 
 export function decorInk(decor: ThemeDecor | null, shadow?: keyof ThemeDecorShadows): ViewStyle {

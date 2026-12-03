@@ -365,7 +365,7 @@ const useStyles = themedStyles(colors => ({
     fontWeight: '800',
   },
   stepperInputDisabled: { opacity: 0.5 },
-  stepperMax: { ...typography.tiny, color: colors.zinc600 },
+  stepperMax: { ...typography.tiny, color: colors.zinc500 },
   errorText: { ...typography.small, color: colors.red300, fontWeight: '600' },
   actions: { flexDirection: 'row', gap: spacing.sm },
   actionButton: { flex: 1 },

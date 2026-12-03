@@ -9,7 +9,7 @@ function buildStatusMeta(colors: ThemeColors): StatusMeta {
   return {
     not_started: { label: progressStatusLabels.not_started, icon: 'ellipse-outline', color: colors.zinc500 },
     started: { label: progressStatusLabels.started, icon: 'play-circle-outline', color: colors.sky400 },
-    finished: { label: progressStatusLabels.finished, icon: 'checkmark-circle', color: colors.emerald400 },
+    finished: { label: progressStatusLabels.finished, icon: 'checkmark-circle', color: colors.emerald300 },
   };
 }
 

@@ -1,11 +1,8 @@
 import { StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 
 export function RewardFallbackArt() {
   return (
     <View style={styles.root} accessibilityRole="image" accessibilityLabel="Ilustração de presente" testID="reward-fallback-art">
-      <Ionicons name="sparkles" size={18} color="#FDE68A" style={styles.sparkleLeft} />
-      <Ionicons name="sparkles" size={14} color="#F0ABFC" style={styles.sparkleRight} />
       <View style={styles.gift}>
         <View style={[styles.bow, styles.bowLeft]} />
         <View style={[styles.bow, styles.bowRight]} />
@@ -66,6 +63,4 @@ const styles = StyleSheet.create({
   },
   bowLeft: { left: 32, backgroundColor: '#F9A8D4', transform: [{ rotate: '-24deg' }] },
   bowRight: { right: 32, backgroundColor: '#C4B5FD', transform: [{ rotate: '24deg' }] },
-  sparkleLeft: { position: 'absolute', left: '16%', top: '18%' },
-  sparkleRight: { position: 'absolute', right: '18%', top: '30%' },
 });

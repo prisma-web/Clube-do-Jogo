@@ -124,7 +124,7 @@ export function ProductUpdateSheet({ digest, visible, onClose, onFinish }: {
 const useStyles = themedStyles(colors => ({
   scroll: { flexShrink: 1 },
   body: { padding: spacing.lg, gap: spacing.sm },
-  progress: { ...typography.tiny, color: colors.zinc600 },
+  progress: { ...typography.tiny, color: colors.zinc500 },
   eyebrow: { ...typography.tiny, color: colors.violet300, marginTop: spacing.sm },
   title: { ...typography.h2, color: colors.foreground, marginTop: spacing.xs },
   description: { ...typography.body, color: colors.zinc400, lineHeight: 20, marginTop: spacing.sm },
