@@ -175,7 +175,7 @@ function GameDetail() {
         return;
       }
     }
-    if (relation.kind === 'current') router.navigate('/(app)/(tabs)/clube');
+    if (relation.kind === 'current') router.dismissTo('/(app)/(tabs)/clube');
     else if (relation.kind === 'voting') router.push('/(app)/clube/votacao');
     else router.push({ pathname: '/(app)/clube/ciclos/[month]', params: { month: relation.month } });
   }
