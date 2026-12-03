@@ -16,6 +16,7 @@ import {
 import type { useMeetings } from "@/components/meetings/use-meetings";
 import { PersonAvatar, PersonLink } from "@/components/person-link";
 import { Avatar } from "@/components/ui/avatar";
+import { Bubble } from "@/components/ui/bubble";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useDelayedFlag } from "@/hooks/use-delayed-flag";
@@ -40,7 +41,7 @@ export function ClubCard({
   children: React.ReactNode;
 }) {
   return (
-    <section id={id} aria-label={label} className={cn("card flex min-w-0 scroll-mt-24 flex-col overflow-hidden", className)}>
+    <section id={id} aria-label={label} className={cn("card flex min-w-0 flex-col overflow-hidden", className)}>
       <div className="flex min-h-11 items-center justify-between gap-3 pl-4 pr-2 pt-1">
         <h2 className="text-headline text-label">{label}</h2>
         {href && (
@@ -130,7 +131,9 @@ export function NextMeetingCard({
                 <div className="flex min-h-11 items-center justify-between gap-3">
                   <p className="min-w-0 text-subhead text-label-2">
                     {meeting.option_count
-                      ? `${meeting.option_count} ${meeting.option_count === 1 ? "sugestão" : "sugestões"} · você marcou ${meeting.my_vote_count}`
+                      ? meeting.my_vote_count
+                        ? "Você já marcou o que pode."
+                        : "Marque o que você pode."
                       : "Ainda sem sugestões de data."}
                   </p>
                   <ButtonLink href={`${base}/encontros/${meeting.id}`} variant="tinted" size="sm">
@@ -188,7 +191,7 @@ export function ConversationCard({
                   className="relative z-10 mt-1"
                   avatarClassName="size-8 text-[11px]"
                 />
-                <span className="min-w-0 rounded-[max(0px,calc(var(--r-card)-0.25rem))] bg-fill-3 px-3 py-2 transition-colors hover:bg-fill-2">
+                <Bubble className="transition-colors hover:bg-fill-2">
                   <span className="flex items-baseline gap-2">
                     <PersonLink
                       person={message.author}
@@ -202,7 +205,7 @@ export function ConversationCard({
                   >
                     {message.spoiler ? spoilerTagLabel(message.spoiler_hint ?? null) : previewText(message.body, 160)}
                   </Link>
-                </span>
+                </Bubble>
               </li>
             ))}
           </ul>

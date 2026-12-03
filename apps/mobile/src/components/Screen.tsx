@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode, type Ref, type RefObject } from 'react';
+import { useScrollToTop } from 'expo-router';
 import { RefreshControl, ScrollView, TextInput, View, type ScrollViewProps } from 'react-native';
 import Animated, {
   scrollTo,
@@ -16,6 +17,7 @@ import { spacing, themedStyles, useNativeTheme } from '@/theme';
 import { useGotyBadgeClearance } from '@/features/goty/GotyFloatingBadge';
 import { NierBackdrop } from '@/features/themes/NierBackdrop';
 import { keyboardOverlap, revealOffset } from '@/hooks/keyboard-core';
+import { panelStartOffset } from './swipe-tabs-core';
 import { KeyboardState, useKeyboardHeight } from '@/hooks/use-keyboard-height';
 
 const SCROLL_BOTTOM_PADDING = spacing.xxxl * 2;
@@ -29,6 +31,7 @@ export type ScreenScroll = {
   offset: SharedValue<number>;
   viewportHeight: SharedValue<number>;
   scrollTo: (y: number) => void;
+  revealPanel: (panel: View | null) => void;
   setFocusScrollPaused: (paused: boolean) => void;
 };
 
@@ -84,8 +87,11 @@ function ScreenScrollBody({ children, contentContainerStyle, onRefresh, refreshi
   const theme = useNativeTheme();
   const styles = useStyles();
   const badgeClearance = useGotyBadgeClearance();
+  const scrollRef = useRef<ScrollView | null>(null);
+  useScrollToTop(scrollRef);
   return (
     <KeyboardAwareScrollView
+      ref={scrollRef}
       contentContainerStyle={[styles.content, { paddingBottom: Math.max(SCROLL_BOTTOM_PADDING, badgeClearance) }, contentContainerStyle as object]}
       refreshControl={onRefresh ? <RefreshControl refreshing={Boolean(refreshing)} onRefresh={onRefresh} tintColor={theme.colors.violet400} /> : undefined}
     >
@@ -178,6 +184,13 @@ export function KeyboardAwareScrollView({ ref, children, ...props }: Omit<Scroll
     offset,
     viewportHeight,
     scrollTo: y => scrollRef.current?.scrollTo({ y, animated: true }),
+    revealPanel: panel => {
+      if (!panel) return;
+      panel.measureLayout(contentRef.current, (_x, top) => {
+        const next = panelStartOffset(offset.get(), top);
+        if (next !== null) scrollRef.current?.scrollTo({ y: next, animated: false });
+      }, () => undefined);
+    },
     setFocusScrollPaused,
   }), [offset, viewportHeight]);
 

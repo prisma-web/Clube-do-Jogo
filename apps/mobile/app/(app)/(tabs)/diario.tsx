@@ -23,6 +23,7 @@ import { Stars } from '@/features/diary/Stars';
 import { gameStatusMeta } from '@/features/diary/status-meta';
 import { useDebouncedValue } from '@/hooks/use-debounced-value';
 import { usePersistentState } from '@/hooks/use-persistent-state';
+import { useTabScrollToTop } from '@/hooks/use-tab-scroll-to-top';
 import { useApp } from '@/state/app-provider';
 import { useDiaryLogs, useFavorites, useLists, useShelves, type DiaryEntry, type DiaryGame } from '@/state/diary-queries';
 import { useDiscoveryPages } from '@/state/library-queries';
@@ -79,6 +80,7 @@ function Entries() {
   const styles = useStyles();
   const actions = useGameActions();
   const logs = useDiaryLogs();
+  const listRef = useTabScrollToTop<SectionList<DiaryEntry>>();
   const entries = useMemo(() => logs.data?.pages.flatMap(page => page.entries) ?? [], [logs.data]);
   const sections = useMemo(() => groupEntriesByMonth(entries).map(group => ({ title: group.label, key: group.key, data: group.entries })), [entries]);
 
@@ -90,6 +92,7 @@ function Entries() {
   }
   return (
     <SectionList
+      ref={listRef}
       sections={sections}
       keyExtractor={(entry: DiaryEntry) => entry.id}
       contentContainerStyle={styles.listContent}
@@ -136,6 +139,7 @@ function Shelves() {
   const colors = useThemeColors();
   const styles = useStyles();
   const shelves = useShelves();
+  const listRef = useTabScrollToTop<FlatList<NonNullable<typeof shelves.data>[number]>>();
   const [status, setStatus, statusState] = usePersistentState<GameStatus>('clube-do-jogo:mobile:diary-shelf', 'playing');
   const { width } = useWindowDimensions();
   const grouped = useMemo(() => shelvesByStatus(shelves.data ?? []), [shelves.data]);
@@ -160,13 +164,14 @@ function Shelves() {
           >
             <Ionicons name={meta[value].icon} size={14} color={status === value ? colors.violet300 : meta[value].color} />
             <Text style={[styles.chipLabel, status === value && styles.chipLabelOn]}>{meta[value].label}</Text>
-            <Text style={styles.chipCount}>{grouped[value].length}</Text>
+            {grouped[value].length ? <Text style={styles.chipCount}>{grouped[value].length}</Text> : null}
           </Pressable>
         ))}
       </ScrollView>
       {items.length ? (
         <FlatList
-          key={columns}
+          key={`${columns}:${status}`}
+          ref={listRef}
           data={items}
           numColumns={columns}
           keyExtractor={item => item.game.id}
@@ -188,12 +193,14 @@ function Shelves() {
 function Lists() {
   const styles = useStyles();
   const lists = useLists();
+  const listRef = useTabScrollToTop<FlatList<NonNullable<typeof lists.data>[number]>>();
   const loading = useLoadingHold(lists.isLoading);
   if (loading.hold) return <LoadingState label="Carregando listas…" visible={loading.visible} />;
   if (lists.isError) return <ErrorState message={lists.error.message} onRetry={() => void lists.refetch()} />;
   if (!lists.data?.length) return <EmptyState icon="list-outline" title="Nenhuma lista" description="Crie uma pelo botão de lista na ficha de um jogo." />;
   return (
     <FlatList
+      ref={listRef}
       data={lists.data}
       keyExtractor={list => list.id}
       contentContainerStyle={styles.listContent}
@@ -207,16 +214,18 @@ function Lists() {
 function Favorites() {
   const styles = useStyles();
   const favorites = useFavorites();
+  const listRef = useTabScrollToTop<FlatList<NonNullable<typeof favorites.data>[number]>>();
   const { width } = useWindowDimensions();
   const columns = width < 380 ? 3 : 4;
   const size = (Math.min(width, 640) - spacing.lg * 2 - spacing.sm * (columns - 1)) / columns;
   const loading = useLoadingHold(favorites.isLoading);
   if (loading.hold) return <LoadingState label="Carregando favoritos…" visible={loading.visible} />;
   if (favorites.isError) return <ErrorState message={favorites.error.message} onRetry={() => void favorites.refetch()} />;
-  if (!favorites.data?.length) return <EmptyState icon="heart-outline" title="Nenhum favorito" description="Toque no ♥ da ficha de um jogo." />;
+  if (!favorites.data?.length) return <EmptyState icon="heart-outline" title="Nenhum favorito" description="Toque no coração da ficha de um jogo." />;
   return (
     <FlatList
       key={columns}
+      ref={listRef}
       data={favorites.data}
       numColumns={columns}
       keyExtractor={item => item.game.id}
@@ -297,7 +306,7 @@ const useStyles = themedStyles(colors => ({
   chipsBar: { flexGrow: 0 },
   chips: { paddingHorizontal: spacing.lg, gap: spacing.sm, paddingBottom: spacing.md },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 36, paddingHorizontal: spacing.md, borderRadius: radii.full, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.surfaceSofter },
-  chipOn: { borderColor: colors.violet400, backgroundColor: colors.surface },
+  chipOn: { borderColor: colors.violet400, backgroundColor: colors.selected },
   chipLabel: { fontSize: 13, fontWeight: '600', color: colors.zinc400 },
   chipLabelOn: { color: colors.violet300, fontWeight: '800' },
   chipCount: { fontSize: 12, color: colors.zinc500, fontVariant: ['tabular-nums'] },

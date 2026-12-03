@@ -85,7 +85,7 @@ export function BadgeShelf({ userId, own }: { userId: string; own: boolean }) {
   if (!badges.length && !own) return null;
   return (
     <View style={styles.shelf} testID="club-badges">
-      <Text style={styles.shelfTitle}>Selos · {badges.length}</Text>
+      <Text style={styles.shelfTitle}>Selos{badges.length ? <Text style={styles.shelfCount}> {badges.length}</Text> : null}</Text>
       {badges.length
         ? badges.map(badge => <BadgeCard key={badge.id} badge={badge} />)
         : <Text style={styles.empty}>{clubBadgesEmptyLabel}</Text>}
@@ -107,6 +107,7 @@ const useStyles = themedStyles(colors => ({
   },
   medalLabel: { ...typography.tiny, color: colors.zinc300, fontWeight: '700', flexShrink: 1 },
   shelf: { gap: spacing.sm },
+  shelfCount: { fontWeight: '400', color: colors.zinc400 },
   shelfTitle: { ...typography.h3, fontSize: 18, color: colors.foreground },
   card: {
     flexDirection: 'row',

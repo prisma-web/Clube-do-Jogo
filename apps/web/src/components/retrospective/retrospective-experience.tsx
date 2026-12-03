@@ -25,6 +25,7 @@ import { RetrospectiveMap } from './retrospective-map';
 import { RetrospectiveOnboarding } from './retrospective-onboarding';
 import { RetrospectivePassport } from './retrospective-passport';
 import { memberName, resolveComparison, type RetrospectiveView } from './retrospective-shared';
+import { revealElement } from '@/lib/scroll-restoration';
 
 const JOURNEY_STEP_MS = 4_500;
 const ONBOARDING_SEEN_KEY = 'clube-do-jogo:retrospective-onboarding-seen:2026';
@@ -47,10 +48,6 @@ function viewFromParam(value: string | null): RetrospectiveView {
   if (value === viewParams.personal) return 'personal';
   if (value === viewParams.card || value === 'card') return 'card';
   return 'club';
-}
-
-function prefersReducedMotion(): boolean {
-  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
 function JourneyControls({ index, total, playing, onPrevious, onToggle, onNext, onStop }: { index: number; total: number; playing: boolean; onPrevious: () => void; onToggle: () => void; onNext: () => void; onStop: () => void }) {
@@ -138,7 +135,7 @@ export function RetrospectiveExperience({ initialYear }: { initialYear: number }
 
   const revealPanel = useCallback(() => {
     if (!window.matchMedia('(max-width: 1279px)').matches) return;
-    window.requestAnimationFrame(() => panelRef.current?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' }));
+    window.requestAnimationFrame(() => revealElement(panelRef.current));
   }, []);
 
   const selectStage = useCallback((month: string | null) => {

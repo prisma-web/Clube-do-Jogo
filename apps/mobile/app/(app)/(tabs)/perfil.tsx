@@ -13,10 +13,9 @@ import { FavoritesSheet } from '@/features/profile/FavoritesSheet';
 import { shareProfile } from '@/features/profile/share-profile';
 import { VitrineEditor } from '@/features/profile/VitrineEditor';
 import { RETROSPECTIVE_SEASON_HINT, retrospectiveViewParams } from '@/features/retrospective';
-import { getRetrospectiveAvailability } from '@clube-do-jogo/domain';
+import { getRetrospectiveAvailability, type AvatarCrop } from '@clube-do-jogo/domain';
 import { useApp } from '@/state/app-provider';
 import { useClubBadges } from '@/state/badge-queries';
-import { useFavorites } from '@/state/diary-queries';
 import { useProfile, useUpdateProfile } from '@/state/profile-queries';
 import { radii, spacing, themedStyles, useThemeColors, pressedStyle } from '@/theme';
 
@@ -31,7 +30,6 @@ export default function ProfileScreen() {
   const updateProfile = useUpdateProfile();
   const [editOpen, setEditOpen] = useState(false);
   const [platformsOpen, setPlatformsOpen] = useState(false);
-  const favorites = useFavorites();
   const [favoritesOpen, setFavoritesOpen] = useState(false);
   const [vitrineOpen, setVitrineOpen] = useState(false);
 
@@ -46,13 +44,13 @@ export default function ProfileScreen() {
   }
   const person = data.profile;
 
-  function saveProfile(input: { name: string; bio: string; avatarUrl: string | null }) {
+  function saveProfile(input: { name: string; bio: string; avatarUrl: string | null; avatarCrop: AvatarCrop | null }) {
     updateProfile.mutate(
       {
         name: input.name.trim() || null,
         bio: input.bio.trim() || null,
         avatar_url: input.avatarUrl,
-        avatar_crop: input.avatarUrl === person.avatar_url ? person.avatar_crop ?? null : null,
+        avatar_crop: input.avatarCrop,
       },
       { onSuccess: () => setEditOpen(false) },
     );
@@ -117,7 +115,7 @@ export default function ProfileScreen() {
         />
       ) : null}
       <PlatformPicker visible={platformsOpen} onClose={() => setPlatformsOpen(false)} />
-      {favoritesOpen && favorites.data ? <FavoritesSheet entries={favorites.data} onClose={() => setFavoritesOpen(false)} /> : null}
+      {favoritesOpen ? <FavoritesSheet onClose={() => setFavoritesOpen(false)} /> : null}
       {vitrineOpen ? <VitrineEditor userId={person.id} onClose={() => setVitrineOpen(false)} /> : null}
     </Screen>
   );

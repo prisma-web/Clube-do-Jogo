@@ -15,6 +15,7 @@ import { gameStatusMeta } from '@/features/diary/status-meta';
 import { useDiscoveryPages, type DiscoveryFilters } from '@/state/library-queries';
 import { useDebouncedValue } from '@/hooks/use-debounced-value';
 import { usePersistentState } from '@/hooks/use-persistent-state';
+import { useTabScrollToTop } from '@/hooks/use-tab-scroll-to-top';
 import { themedStyles, useThemeColors, radii, spacing, typography, pressedStyle } from '@/theme';
 import { discoverSourceLabels, exploreSource, type DiscoverItem, type DiscoverSource, type GameStatus } from '@clube-do-jogo/domain';
 import { useGotyBadgeClearance } from '@/features/goty/GotyFloatingBadge';
@@ -83,6 +84,7 @@ export default function DiscoverScreen() {
     () => new Map<string, GameStatus>((shelves.data ?? []).map(entry => [entry.game.id, entry.status])),
     [shelves.data],
   );
+  const listRef = useTabScrollToTop<FlatList<DiscoverItem>>();
   const items = useMemo(() => discoverQuery.data?.pages.flatMap(page => page.items) ?? [], [discoverQuery.data]);
   const activeFilterCount = [genre, platform, year].filter(value => value !== null && value !== undefined).length;
 
@@ -107,6 +109,7 @@ export default function DiscoverScreen() {
       {hydrated ? (
         <FlatList
           key={view}
+          ref={listRef}
           style={styles.flatList}
           data={items}
           numColumns={view === 'grid' ? 2 : 1}
@@ -185,7 +188,6 @@ export default function DiscoverScreen() {
                 ))}
               </View>
   
-              <Text style={styles.count}>{items.length} {items.length === 1 ? 'jogo' : 'jogos'}</Text>
             </View>
           }
           ListEmptyComponent={
@@ -297,7 +299,6 @@ const useStyles = themedStyles(colors => ({
   },
   filterBadgeText: { fontSize: 9, fontWeight: '900', color: colors.primaryOn },
   chipsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginBottom: spacing.md },
-  count: { ...typography.tiny, color: colors.zinc500, marginBottom: spacing.md },
   addButton: {
     width: 32,
     height: 32,

@@ -44,7 +44,7 @@ const useStyles = themedStyles((colors, { decor, button }) => ({
     backgroundColor: colors.surfaceSofter,
     ...decorSquare(decor),
   },
-  chipSelected: { borderColor: colors.violet400, backgroundColor: colors.surface, ...decorInk(decor) },
+  chipSelected: { borderColor: colors.violet400, backgroundColor: colors.selected, ...decorInk(decor) },
   label: { fontSize: 11, fontWeight: '700', color: colors.zinc400, ...controlTextStyle(button, 11) },
   labelSelected: { color: colors.violet300, ...decorInkText(decor) },
 }));

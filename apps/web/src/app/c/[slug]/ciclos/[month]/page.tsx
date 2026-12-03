@@ -10,7 +10,7 @@ import { CycleHero } from "@/components/club/cycle-hero";
 import { Conversation } from "@/components/conversation/conversation";
 import { MonthClosingPost } from "@/components/month-closing";
 import { CycleNoteSnapshots } from "@/components/notes/cycle-note-snapshots";
-import { ProgressList, ProgressSummaryLine, useClassProgress, useViewerFinishedGameIds } from "@/components/progress-list";
+import { ProgressList, ProgressSummary, useClassProgress, useViewerFinishedGameIds } from "@/components/progress-list";
 import { ButtonLink } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { BackLink, Page } from "@/components/ui/page";
@@ -82,7 +82,7 @@ export default function CyclePage() {
         </section>
         <div className="contents min-[900px]:flex min-[900px]:flex-col min-[900px]:gap-5">
           <ClubCard id="progresso" label="Progresso final do clube" className="order-1 min-h-[12rem] min-[900px]:order-none">
-            <ProgressSummaryLine rows={progress.data} />
+            <ProgressSummary rows={progress.data} className="px-4 pb-2" />
             <div className="pb-1">
               <ProgressList gameId={game.id} snapshotMonth={month} expected={members.data?.length} />
             </div>

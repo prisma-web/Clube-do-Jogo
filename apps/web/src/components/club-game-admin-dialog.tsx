@@ -400,7 +400,7 @@ function ChoiceButton({
       type="button"
       disabled={disabled}
       onClick={onClick}
-      className="flex w-full items-center gap-3 whitespace-normal px-4 py-3 text-left transition-colors hover:bg-fill-4 active:bg-fill-3 disabled:pointer-events-none disabled:opacity-50"
+      className="flex w-full items-center gap-3 whitespace-normal px-4 py-3 text-left transition-colors hover:bg-fill-4 active:bg-fill-3 disabled:pointer-events-none disabled:opacity-70"
     >
       <Icon aria-hidden className="size-5 shrink-0 text-accent-text" />
       <span className="min-w-0 flex-1">

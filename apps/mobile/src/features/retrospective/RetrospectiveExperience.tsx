@@ -440,7 +440,7 @@ const useStyles = themedStyles(colors => ({
   disabled: { opacity: 0.4 },
   segments: { borderRadius: radii.full, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.surfaceSofter, padding: 4, marginBottom: spacing.md },
   segmentRow: { flexDirection: 'row' },
-  segmentIndicator: { position: 'absolute', top: 0, bottom: 0, left: 0, borderRadius: radii.full, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.violet400 },
+  segmentIndicator: { position: 'absolute', top: 0, bottom: 0, left: 0, borderRadius: radii.full, backgroundColor: colors.selected, borderWidth: 1, borderColor: colors.violet400 },
   segment: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 36, borderRadius: radii.full },
   segmentLabel: { ...typography.small, color: colors.zinc500 },
   segmentLabelActive: { color: colors.violet300, fontWeight: '800' },

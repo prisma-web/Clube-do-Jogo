@@ -23,7 +23,7 @@ import { Grip, useSortable } from "@/components/ui/sortable";
 import type { ProfileShowcase, ShowcaseGame } from "@clube-do-jogo/data";
 import { cn } from "@/lib/utils";
 import { userErrorMessage } from "@/lib/user-errors";
-import { EditorPending } from "./editor-pending";
+import { AfterFreshRead } from "./after-fresh-read";
 import { ShowcaseStage, type StagePanel } from "./showcase-stage";
 
 const BACKDROP_MAX = 5;
@@ -262,7 +262,7 @@ function Editor({
                     type="button"
                     disabled={full}
                     onClick={() => add(game)}
-                    className="flex min-h-[3.5rem] w-full items-center gap-3 px-4 py-1.5 text-left transition-colors hover:bg-fill-4 focus-visible:outline-offset-[-2px] disabled:opacity-40"
+                    className="flex min-h-[3.5rem] w-full items-center gap-3 px-4 py-1.5 text-left transition-colors hover:bg-fill-4 focus-visible:outline-offset-[-2px] disabled:opacity-70"
                   >
                     <Poster src={game.image_url} title={game.title} thumb className="w-8" />
                     <span className="min-w-0 flex-1 truncate text-body text-label-2">{game.title}</span>
@@ -322,8 +322,7 @@ export function ShowcaseEditor({
   games,
   options,
   showcase,
-  failed,
-  onRetry,
+  read,
   onSave,
   onRestore,
 }: {
@@ -334,8 +333,7 @@ export function ShowcaseEditor({
   games: readonly ShowcaseGame[];
   options: readonly ShowcaseGame[] | undefined;
   showcase: ProfileShowcase | undefined;
-  failed: boolean;
-  onRetry: () => Promise<unknown>;
+  read: () => Promise<boolean>;
   onSave: (showcase: ProfileShowcase) => Promise<void>;
   onRestore: (showcase: ProfileShowcase) => Promise<void>;
 }) {
@@ -352,20 +350,20 @@ export function ShowcaseEditor({
         title="Editar capa"
         className="sm:w-[min(720px,calc(100vw-2rem))]"
       >
-        {options && showcase ? (
-          <Editor
-            seed={seed}
-            frameRef={frameRef}
-            startingGames={games}
-            options={options}
-            initial={showcase}
-            onSave={onSave}
-            onRestore={onRestore}
-            onDirtyChange={setDirty}
-          />
-        ) : (
-          <EditorPending failed={failed} onRetry={onRetry} />
-        )}
+        <AfterFreshRead read={read}>
+          {options && showcase && (
+            <Editor
+              seed={seed}
+              frameRef={frameRef}
+              startingGames={games}
+              options={options}
+              initial={showcase}
+              onSave={onSave}
+              onRestore={onRestore}
+              onDirtyChange={setDirty}
+            />
+          )}
+        </AfterFreshRead>
       </Sheet>
     </>
   );

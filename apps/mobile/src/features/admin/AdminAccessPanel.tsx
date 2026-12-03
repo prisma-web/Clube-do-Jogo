@@ -3,6 +3,7 @@ import { Pressable, Text, TextInput, View } from 'react-native';
 import { appRoleLabels, type AppRole } from '@clube-do-jogo/domain';
 import type { ClubAdminUser } from '@clube-do-jogo/data';
 import { Avatar } from '@/components/Avatar';
+import { CountColumns } from '@/components/CountColumns';
 import { Button } from '@/components/Button';
 import { Sheet } from '@/components/Sheet';
 import { EmptyState, ErrorState, LoadingState } from '@/components/StateViews';
@@ -50,10 +51,12 @@ export function AdminAccessPanel() {
         testID="admin-user-search"
       />
 
-      <View style={styles.summaryRow}>
-        <Text style={styles.summaryText}>{activeUsers.length} membros ativos</Text>
-        <Text style={styles.summaryText}>{adminCount} administradores</Text>
-      </View>
+      <CountColumns
+        counts={[
+          { key: 'members', value: String(activeUsers.length), label: activeUsers.length === 1 ? 'membro' : 'membros' },
+          ...(adminCount ? [{ key: 'admins', value: String(adminCount), label: adminCount === 1 ? 'administrador' : 'administradores' }] : []),
+        ]}
+      />
 
       {visibleUsers.length === 0 ? (
         <EmptyState icon="people-outline" title="Nenhum usuário encontrado" />
@@ -295,8 +298,6 @@ const useStyles = themedStyles(colors => ({
     color: colors.foreground,
     fontSize: 14,
   },
-  summaryRow: { flexDirection: 'row', justifyContent: 'space-between' },
-  summaryText: { ...typography.tiny, color: colors.zinc500 },
   list: { gap: spacing.sm },
   bannedSection: { gap: spacing.sm, marginTop: spacing.md },
   bannedTitle: { ...typography.h3, color: colors.foreground },

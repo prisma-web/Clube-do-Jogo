@@ -14,6 +14,7 @@ import Link from "@/components/app-link";
 import { PersonAvatar, PersonLink } from "@/components/person-link";
 import { Avatar, AvatarStack } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { Counts } from "@/components/ui/counts";
 import { Chip, ChipRow } from "@/components/ui/chip";
 import { Disclosure } from "@/components/ui/disclosure";
 import { ListRow, ListSection } from "@/components/ui/list";
@@ -252,11 +253,17 @@ function Wall({
         <h2 id="goty-wall" className="font-display text-title3 text-label">
           Mural do clube
         </h2>
-        <p className="mt-0.5 text-subhead text-label-2">
-          {fullWall.totalParticipants
-            ? `${people(fullWall.totalParticipants)} · ${fullWall.totalPicks} ${fullWall.totalPicks === 1 ? "escolha" : "escolhas"}`
-            : "As escolhas do clube aparecem aqui."}
-        </p>
+        {fullWall.totalParticipants ? (
+          <Counts
+            className="mt-2"
+            items={[
+              { value: fullWall.totalParticipants, label: fullWall.totalParticipants === 1 ? "membro" : "membros" },
+              { value: fullWall.totalPicks, label: fullWall.totalPicks === 1 ? "escolha" : "escolhas" },
+            ]}
+          />
+        ) : (
+          <p className="mt-0.5 text-subhead text-label-2">As escolhas do clube aparecem aqui.</p>
+        )}
       </div>
 
       {fullWall.totalPicks > 0 && (
@@ -322,13 +329,13 @@ function Wall({
                     {showcase.user_id === userId && <span className="shrink-0 text-footnote text-label-3">você</span>}
                   </span>
                 }
-                subtitle={
+                subtitle={showcase.mainGotyPick ? showcase.mainGotyPick.game_title : `${showcase.picksCount} de ${total} categorias`}
+                trailing={
                   <>
-                    {showcase.mainGotyPick ? showcase.mainGotyPick.game_title : `${showcase.picksCount} de ${total} categorias`}
-                    {shared > 0 && <span className="text-accent-text"> · {shared} em comum</span>}
+                    <Counts align="center" items={[{ value: shared, label: "em comum" }]} />
+                    {featured && <Poster thumb src={cover(featured)} title={featured.game_title} className="my-1.5 w-8" />}
                   </>
                 }
-                trailing={featured ? <Poster thumb src={cover(featured)} title={featured.game_title} className="my-1.5 w-8" /> : undefined}
               />
             );
           })}
@@ -365,7 +372,7 @@ function GameSheet({
       open={Boolean(game)}
       onOpenChange={(next) => !next && onClose()}
       title={current?.title || "Jogo"}
-      description={current ? `${people(current.uniqueMembersCount)} · ${current.totalPicks} ${current.totalPicks === 1 ? "categoria" : "categorias"}` : undefined}
+      description={current ? people(current.uniqueMembersCount) : undefined}
     >
       {current && (
         <div className="space-y-4 pb-2 pt-1">

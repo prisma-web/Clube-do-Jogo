@@ -267,7 +267,7 @@ export function DatePicker({
           disabled={disabled}
           aria-label={`${label}: ${value ? longFormat.format(fromISODate(value)!) : "escolher data"}`}
           className={cn(
-            "tabular inline-flex items-center gap-2 rounded-field bg-fill-3 text-body text-label outline-none transition-[background-color,box-shadow] hover:bg-fill-2 focus-visible:shadow-[inset_0_0_0_2px_var(--accent)] disabled:opacity-50 aria-expanded:bg-fill-2",
+            "tabular inline-flex items-center gap-2 rounded-field bg-fill-3 text-body text-label outline-none transition-[background-color,box-shadow] hover:bg-fill-2 focus-visible:shadow-[inset_0_0_0_2px_var(--accent)] disabled:opacity-70 aria-expanded:bg-fill-2",
             variant === "row" ? "h-9 px-3" : "h-11 w-full px-4 text-left",
             className,
           )}

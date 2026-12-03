@@ -10,7 +10,7 @@ import { Sheet } from "@/components/ui/sheet";
 import { Grip, useSortable } from "@/components/ui/sortable";
 import { diaryKeys, fetchFavorites, type FavoriteEntry } from "@/lib/diary";
 import { cn } from "@/lib/utils";
-import { EditorPending } from "./editor-pending";
+import { AfterFreshRead } from "./after-fresh-read";
 import { useAudienceKey, useProfileAudience } from "./profile-audience";
 import { GamePicker } from "./game-picker";
 import { personal, useDiary } from "./scope";
@@ -130,18 +130,18 @@ export const FavoritesEditor = personal(function FavoritesEditor({ open, onOpenC
   };
   return (
     <Sheet open={open} dirty={dirty} onOpenChange={(next) => (next ? onOpenChange(true) : close())} title="Favoritos do perfil">
-      {favorites.data ? (
-        <Editor
-          entries={favorites.data.map((entry) => ({ ...entry, hidden: isFavoriteHidden(entry) }))}
-          onDirtyChange={setDirty}
-          onSave={(next, previous) => {
-            close();
-            void actions.arrangeFavorites(next, previous);
-          }}
-        />
-      ) : (
-        <EditorPending failed={favorites.status === "error"} onRetry={favorites.refresh} />
-      )}
+      <AfterFreshRead read={favorites.refresh}>
+        {favorites.data && (
+          <Editor
+            entries={favorites.data.map((entry) => ({ ...entry, hidden: isFavoriteHidden(entry) }))}
+            onDirtyChange={setDirty}
+            onSave={(next, previous) => {
+              close();
+              void actions.arrangeFavorites(next, previous);
+            }}
+          />
+        )}
+      </AfterFreshRead>
     </Sheet>
   );
 });

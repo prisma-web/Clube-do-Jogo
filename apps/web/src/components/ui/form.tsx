@@ -60,7 +60,7 @@ export function Stepper({
         {value}
         {suffix}
       </output>
-      <span className={cn("inline-flex overflow-hidden rounded-button bg-fill-3", disabled && "opacity-50")}>
+      <span className={cn("inline-flex overflow-hidden rounded-button bg-fill-3", disabled && "opacity-70")}>
         <button
           type="button"
           className={cn("hit", button)}
@@ -115,7 +115,7 @@ export function RowNumber({
         value={Number.isFinite(value) ? value : ""}
         onChange={(event) => onChange(event.target.valueAsNumber)}
         onBlur={() => onChange(Math.min(max, Math.max(min, Math.round(Number.isFinite(value) ? value : min))))}
-        className="tabular h-9 w-16 rounded-field bg-fill-3 px-2 text-right text-body text-label outline-none transition-shadow [appearance:textfield] focus-visible:shadow-[inset_0_0_0_2px_var(--accent)] disabled:opacity-50 [&::-webkit-inner-spin-button]:appearance-none"
+        className="tabular h-9 w-16 rounded-field bg-fill-3 px-2 text-right text-body text-label outline-none transition-shadow [appearance:textfield] focus-visible:shadow-[inset_0_0_0_2px_var(--accent)] disabled:opacity-70 [&::-webkit-inner-spin-button]:appearance-none"
       />
       {suffix}
     </span>

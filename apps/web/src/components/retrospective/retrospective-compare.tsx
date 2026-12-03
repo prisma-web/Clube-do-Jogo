@@ -229,7 +229,8 @@ function ClubComparisonBlock({ personal, club, scale, onSelectStage }: { persona
             <GameRowButton month={stage.month} title={stage.gameTitle} coverUrl={stage.coverUrl} onClick={() => onSelectStage(stage.month)}>
               <span className="shrink-0 text-right text-footnote">
                 <span className={cn('block', statusTone(stage.myStatus))}>{progressStatusLabels[stage.myStatus]} · <strong className="tabular text-accent-text">{ratingOrDash(stage.myRating, scale)}</strong></span>
-                <span className="block text-label-2">Clube <strong className="tabular text-label">{ratingOrDash(stage.clubAverageRating, scale)}</strong> · {stage.clubFinishersCount}/{stage.clubMemberCount} zeraram</span>
+                <span className="block text-label-2">Clube <strong className="tabular text-label">{ratingOrDash(stage.clubAverageRating, scale)}</strong></span>
+                <span className="tabular block text-label-2">{stage.clubFinishersCount} de {stage.clubMemberCount} zeraram</span>
               </span>
             </GameRowButton>
           </li>

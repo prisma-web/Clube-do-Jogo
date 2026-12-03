@@ -278,7 +278,7 @@ export function AuthScreen({ loading = false }: { loading?: boolean }) {
               type="button"
               disabled={submitting || captchaPending}
               onClick={() => void resendConfirmation()}
-              className="mt-1.5 block min-h-11 font-semibold text-accent-text disabled:opacity-40"
+              className="mt-1.5 block min-h-11 font-semibold text-accent-text disabled:opacity-70"
             >
               Reenviar link de confirmação
             </button>

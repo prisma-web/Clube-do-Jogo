@@ -5,21 +5,25 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import {
   CLUB_PROGRESS_LABELS,
   formatDateTime,
-  progressSummary,
   projectedProgress,
-  ratingToStars,
+  rankingPlacements,
+  rankingPointsUnit,
   spoilerTagLabel,
+  startsPlacement,
   type ClubComment,
 } from '@clube-do-jogo/domain';
 import { isClubManager } from '@clube-do-jogo/data';
 import { Screen } from '@/components/Screen';
 import { Avatar } from '@/components/Avatar';
+import { CountColumns } from '@/components/CountColumns';
+import { PlacementMedal } from '@/components/PlacementMedal';
 import { Sheet } from '@/components/Sheet';
-import { EmptyState, ErrorState, LoadingState } from '@/components/StateViews';
+import { ErrorState, LoadingState } from '@/components/StateViews';
 import { NoClubState } from '@/features/clubs';
 import { ClubShelfEntry } from '@/features/month-closing';
 import { RetrospectiveHomeBanner } from '@/features/retrospective/RetrospectiveHomeBanner';
 import { CycleHero, type ProgressRow } from '@/features/club/CycleHero';
+import { useTabScrollToTop } from '@/hooks/use-tab-scroll-to-top';
 import { useGameActions } from '@/features/diary/GameActions';
 import { Stars } from '@/features/diary/Stars';
 import { gameStatusMeta } from '@/features/diary/status-meta';
@@ -52,7 +56,7 @@ function ClubPage() {
   const router = useRouter();
   const { userId, club, clubs, isDemo, isAdmin, activeMonth, selectedMonth, setSelectedMonth } = useApp();
   const [pickerOpen, setPickerOpen] = useState(false);
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useTabScrollToTop<ScrollView>();
   const progressY = useRef(0);
 
   useFocusEffect(useCallback(() => {
@@ -70,6 +74,11 @@ function ClubPage() {
   const diary = useGameDiary(game?.id);
   const meetings = useClubMeetings();
   const ranking = useRanking();
+  const leaders = useMemo(() => {
+    const items = ranking.data ?? [];
+    const placements = rankingPlacements(items);
+    return items.slice(0, 3).map(item => ({ ...item, rank: placements.get(item.game.id)! }));
+  }, [ranking.data]);
   const comments = useComments(game?.id ?? '', activeMonth);
 
   const mine = projectedProgress(diary.data?.status);
@@ -89,6 +98,7 @@ function ClubPage() {
   return (
     <Screen scroll={false} contentContainerStyle={styles.noPad}>
       <ScrollView
+        key={club?.id}
         ref={scrollRef}
         contentContainerStyle={styles.scroll}
       >
@@ -147,16 +157,16 @@ function ClubPage() {
         <Section title="Votação do próximo jogo" onPress={() => router.push('/(app)/clube/votacao')}>
           {ranking.data?.length ? (
             <>
-              {ranking.data.slice(0, 3).map((item, index) => (
+              {leaders.map((item, index) => (
                 <Pressable
                   key={item.game.id}
                   onPress={() => router.push({ pathname: '/(app)/jogos/[id]', params: { id: item.game.id } })}
                   accessibilityRole="button"
                   style={pressedStyle(styles.row, index > 0 && styles.separated)}
                 >
-                  <Text style={styles.rank}>{index + 1}</Text>
+                  <PlacementMedal size={32} value={item.rank} hidden={!startsPlacement(leaders, index)} />
                   <Text style={styles.rowTitle} numberOfLines={1}>{item.game.title}</Text>
-                  <Text style={styles.rowMeta}>{item.choiceCounts.would_play} {item.choiceCounts.would_play === 1 ? 'jogaria' : 'jogariam'}</Text>
+                  <Text style={styles.rowMeta}>{item.totalPoints} {rankingPointsUnit(item.totalPoints)}</Text>
                 </Pressable>
               ))}
               <Text style={styles.footnote}>
@@ -181,7 +191,6 @@ function ClubPage() {
             <Section title="Progresso do clube">
               {rows?.length ? (
                 <>
-                  {progressSummary(rows) ? <Text style={styles.footnote}>{progressSummary(rows)}</Text> : null}
                   {rows.map((row, index) => (
                     <Pressable
                       key={row.user_id}
@@ -213,7 +222,7 @@ function ClubPage() {
         <Section title="Mais">
           <MoreRow icon="time-outline" label="Ciclos anteriores" value={pastCount ? String(pastCount) : undefined} onPress={() => router.push('/(app)/clube/ciclos')} />
           {isAdmin ? (
-            <MoreRow icon="settings-outline" label="Ajustes do clube" onPress={() => router.push('/(app)/configuracoes')} separated />
+            <MoreRow icon="settings-outline" label="Ajustes do clube" onPress={() => router.push({ pathname: '/(app)/configuracoes', params: { aba: 'clube' } })} separated />
           ) : null}
         </Section>
       </ScrollView>
@@ -280,7 +289,7 @@ function MeetingCard({ meeting }: { meeting: ReturnType<typeof nextMeeting> }) {
           <Text style={styles.rowTitle} numberOfLines={1}>{meeting.label || meeting.title || 'Encontro'}</Text>
           <Text style={styles.rowMeta} numberOfLines={1}>{[when, meeting.location_name].filter(Boolean).join(' · ')}</Text>
         </View>
-        {meeting.counts?.going ? <Text style={styles.rowMeta}>{meeting.counts.going} vão</Text> : null}
+        {meeting.counts?.going ? <CountColumns counts={[{ key: 'going', value: String(meeting.counts.going), label: meeting.counts.going === 1 ? 'vai' : 'vão' }]} style={styles.going} /> : null}
       </View>
     </Section>
   );
@@ -396,7 +405,7 @@ const useStyles = themedStyles(colors => ({
   footnote: { fontSize: 13, color: colors.zinc400 },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 44 },
   separated: { borderTopWidth: 1, borderTopColor: colors.hairline, paddingTop: spacing.sm },
-  rank: { width: 20, fontSize: 15, fontWeight: '900', color: colors.violet300, textAlign: 'center' },
+  going: { width: 44 },
   rowTitle: { flex: 1, fontSize: 15, fontWeight: '600', color: colors.foreground },
   rowMeta: { fontSize: 13, color: colors.zinc400 },
   progressLabel: { fontSize: 13, fontWeight: '700' },
@@ -409,7 +418,7 @@ const useStyles = themedStyles(colors => ({
     borderRadius: radii.lg,
     borderWidth: 1,
     borderColor: colors.hairline,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.bubble,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
   },

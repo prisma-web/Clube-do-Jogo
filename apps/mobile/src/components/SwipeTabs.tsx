@@ -4,6 +4,7 @@ import { Gesture, GestureDetector, type GestureType } from 'react-native-gesture
 import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { Ionicons } from '@expo/vector-icons';
+import { useScreenScroll } from './Screen';
 import { useUiSignal } from '@/features/themes/scene-context';
 import { RELEASE_SPRING, TAP_TIMING } from '@/lib/motion';
 import { radii, spacing, themedStyles, useNativeTheme, useThemeColors } from '@/theme';
@@ -23,6 +24,7 @@ export type SwipeTabOption<T extends string> = {
   value: T;
   label: string;
   icon?: IconName;
+  count?: number;
   accessibilityLabel?: string;
 };
 
@@ -76,12 +78,13 @@ export function SegmentedTabs<T extends string>({ options, value, onChange, acce
               onChange(option.value);
             }}
             accessibilityRole="tab"
-            accessibilityLabel={option.accessibilityLabel ?? option.label}
+            accessibilityLabel={option.accessibilityLabel ?? (option.count ? `${option.label}, ${option.count}` : option.label)}
             accessibilityState={{ selected: active }}
             style={({ pressed }) => [styles.segment, pressed && !active && styles.segmentPressed]}
           >
             {option.icon ? <Ionicons name={option.icon} size={14} color={active ? colors.violet300 : colors.zinc500} /> : null}
             <Text style={[styles.label, active && styles.labelActive]} numberOfLines={1}>{option.label}</Text>
+            {option.count ? <Text style={[styles.count, active && styles.countActive]}>{option.count}</Text> : null}
           </Pressable>
         );
       })}
@@ -114,6 +117,9 @@ export function SwipePanels<T extends string>({ tabs, value, onChange, fill = fa
   const offset = useSharedValue(0);
   const opacity = useSharedValue(1);
   const entrance = useSharedValue(0);
+  const screenScroll = useScreenScroll();
+  const panelsRef = useRef<View>(null);
+  const placed = useRef(value);
 
   if (seen !== value) {
     setSeen(value);
@@ -139,6 +145,12 @@ export function SwipePanels<T extends string>({ tabs, value, onChange, fill = fa
     offset.set(withSpring(0, RELEASE_SPRING));
     opacity.set(withSpring(1, RELEASE_SPRING));
   }, [entrance, offset, opacity, reduceMotion, value, width]);
+
+  useLayoutEffect(() => {
+    if (placed.current === value) return;
+    placed.current = value;
+    if (!fill) screenScroll?.revealPanel(panelsRef.current);
+  }, [fill, screenScroll, value]);
 
   const count = tabs.length;
   const screenWidth = screen.width;
@@ -189,6 +201,7 @@ export function SwipePanels<T extends string>({ tabs, value, onChange, fill = fa
     <SwipeParentContext.Provider value={pan}>
       <GestureDetector gesture={pan}>
         <View
+          ref={panelsRef}
           style={[fill && panelStyles.fill, style]}
           onLayout={event => width.set(event.nativeEvent.layout.width)}
           collapsable={false}
@@ -242,9 +255,11 @@ const panelStyles = StyleSheet.create({
 
 const useStyles = themedStyles(colors => ({
   bar: { flexDirection: 'row', borderRadius: radii.full, backgroundColor: colors.surfaceDeep, padding: BAR_PADDING },
-  indicator: { position: 'absolute', top: BAR_PADDING, bottom: BAR_PADDING, left: BAR_PADDING, borderRadius: radii.full, backgroundColor: colors.surface },
+  indicator: { position: 'absolute', top: BAR_PADDING, bottom: BAR_PADDING, left: BAR_PADDING, borderRadius: radii.full, backgroundColor: colors.selected },
   segment: { flex: 1, minHeight: 40, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xs, paddingHorizontal: spacing.xs, borderRadius: radii.full },
   segmentPressed: { opacity: 0.7 },
   label: { fontSize: 13, fontWeight: '600', color: colors.zinc400, flexShrink: 1 },
+  count: { fontSize: 13, fontWeight: '800', color: colors.zinc400, fontVariant: ['tabular-nums'] },
+  countActive: { color: colors.violet300 },
   labelActive: { color: colors.foreground, fontWeight: '800' },
 }));

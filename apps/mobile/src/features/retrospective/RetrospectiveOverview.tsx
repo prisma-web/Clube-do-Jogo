@@ -13,6 +13,7 @@ import {
   retrospectiveHighlightLabels,
   retrospectiveRatingCriteria,
   voteChoiceLabels,
+  voteChoices,
   type Profile,
   type RatingScale,
   type RetrospectiveAffinity,
@@ -21,7 +22,6 @@ import {
   type RetrospectiveMemberComparison,
   type RetrospectivePersonalSummary,
   type RetrospectiveYearData,
-  type VoteChoice,
 } from '@clube-do-jogo/domain';
 import { Avatar } from '@/components/Avatar';
 import { radii, spacing, themedStyles, typography, useThemeColors } from '@/theme';
@@ -37,7 +37,6 @@ import {
 } from './retrospective-format';
 import { AnimatedFill, AnimatedPressable, useStaggeredEntrance } from './retrospective-motion';
 
-const VOTE_CHOICES: readonly VoteChoice[] = ['would_play', 'neutral', 'would_not_play'];
 
 export type RetrospectiveResolvedComparison =
   | { kind: 'none' }
@@ -543,7 +542,7 @@ export function PersonalOverview({ member, comparison, scale, onOpenMonth, onOpe
       ) : null}
       <OverviewCard icon="checkbox-outline" title="Resumo de votos" index={3}>
         <View style={styles.voteGrid}>
-          {VOTE_CHOICES.map(choice => (
+          {voteChoices.map(choice => (
             <View key={choice} style={styles.voteCell}>
               <Text style={styles.voteValue}>{member.voteCounts[choice]}</Text>
               <Text style={styles.voteLabel}>{voteChoiceLabels[choice]}</Text>
@@ -594,7 +593,7 @@ export function PersonalOverview({ member, comparison, scale, onOpenMonth, onOpe
 const useStyles = themedStyles(colors => ({
   selector: { gap: spacing.sm, paddingVertical: spacing.xs },
   selectorPill: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 38, borderRadius: radii.full, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.surfaceSofter, paddingLeft: 6, paddingRight: spacing.md, maxWidth: 150 },
-  selectorPillActive: { borderColor: colors.violet400, backgroundColor: colors.surface },
+  selectorPillActive: { borderColor: colors.violet400, backgroundColor: colors.selected },
   selectorPillHighlight: { borderColor: 'rgba(56,189,248,0.45)', backgroundColor: 'rgba(56,189,248,0.08)' },
   selectorIconHighlight: { backgroundColor: 'rgba(56,189,248,0.16)' },
   selectorLabelHighlight: { color: colors.sky400, fontWeight: '800' },

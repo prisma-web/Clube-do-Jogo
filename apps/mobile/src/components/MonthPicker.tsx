@@ -73,7 +73,7 @@ const useStyles = themedStyles((colors, { decor }) => ({
     marginBottom: spacing.sm,
     ...(decor && { ...decorSquare(decor), backgroundColor: decor.panelDeep }),
   },
-  itemSelected: { backgroundColor: colors.surface, borderColor: colors.violet400, ...decorInk(decor) },
+  itemSelected: { backgroundColor: colors.selected, borderColor: colors.violet400, ...decorInk(decor) },
   label: { ...typography.small, color: colors.zinc300, fontSize: 13 },
   labelSelected: { color: colors.violet300, ...decorInkText(decor) },
   footer: { borderTopWidth: 1, borderTopColor: colors.hairline, paddingTop: spacing.md, paddingHorizontal: spacing.xs },

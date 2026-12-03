@@ -584,14 +584,6 @@ export function saveStatus(supabase: DataSupabaseClient, userId: string, gameId:
   );
 }
 
-export function saveFavorite(supabase: DataSupabaseClient, userId: string, gameId: string, favorite: boolean) {
-  return done(
-    favorite
-      ? supabase.from("favorite_games").upsert({ user_id: userId, game_id: gameId }, { onConflict: "user_id,game_id" })
-      : supabase.from("favorite_games").delete().eq("user_id", userId).eq("game_id", gameId),
-  );
-}
-
 export async function createList(supabase: DataSupabaseClient, input: ListInput): Promise<GameList> {
   const { data, error } = await supabase.from("game_lists").insert(input).select("*").single();
   if (error) fail(error);

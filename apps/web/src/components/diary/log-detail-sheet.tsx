@@ -99,16 +99,6 @@ export const LogDetailSheet = personal(function LogDetailSheet({
               {own ? (
                 <>
                   <Button
-                    variant="tinted"
-                    onClick={() => {
-                      setEditing(shown);
-                      onClose();
-                    }}
-                  >
-                    <Pencil aria-hidden />
-                    Editar
-                  </Button>
-                  <Button
                     variant="destructive"
                     onClick={() => {
                       onClose();
@@ -117,6 +107,16 @@ export const LogDetailSheet = personal(function LogDetailSheet({
                   >
                     <Trash2 aria-hidden />
                     Excluir
+                  </Button>
+                  <Button
+                    variant="tinted"
+                    onClick={() => {
+                      setEditing(shown);
+                      onClose();
+                    }}
+                  >
+                    <Pencil aria-hidden />
+                    Editar
                   </Button>
                 </>
               ) : null}

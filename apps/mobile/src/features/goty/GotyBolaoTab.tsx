@@ -1,5 +1,6 @@
 import { memo, useCallback, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { startsPlacement } from '@clube-do-jogo/domain';
 import { ScrollView as GestureScrollView } from 'react-native-gesture-handler';
 import { SwipePanels } from '@/components/SwipeTabs';
 import { Ionicons } from '@expo/vector-icons';
@@ -552,12 +553,12 @@ function LeaderboardView({
           {announcedCount === 0
             ? 'Assim que um administrador registrar os vencedores oficiais após a premiação, a pontuação e o placar serão calculados automaticamente.'
             : myEntry
-              ? `Aproveitamento de ${myEntry.accuracyPercent}% · Posição atual: #${myEntry.rank}${myEntry.hitGoty ? ' · Acertou o Game of the Year!' : ''}`
+              ? `Aproveitamento de ${myEntry.accuracyPercent}% · Posição atual: ${myEntry.rank}º${myEntry.hitGoty ? ' · Acertou o Game of the Year!' : ''}`
               : 'Volte na Votação para preencher suas previsões.'}
         </Text>
         {myEntry ? (
           <View style={styles.statsRow}>
-            <GotyStat label="Posição" value={`#${myEntry.rank}`} tone="gold" />
+            <GotyStat label="Posição" value={`${myEntry.rank}º`} tone="gold" />
             <GotyStat label="Acertos" value={myEntry.correctCount} />
             <GotyStat label="Palpites" value={`${myEntry.votedCount}/${totalCategories}`} tone="muted" />
           </View>
@@ -566,18 +567,18 @@ function LeaderboardView({
 
       {announcedCount > 0 && leaderboard.length > 0 ? (
         <View style={styles.podium}>
-          {leaderboard.slice(0, 3).map((entry, index) => (
+          {leaderboard.slice(0, 3).map(entry => (
             <Pressable
               key={entry.user_id}
               onPress={() => onInspect(entry)}
               accessibilityRole="button"
               accessibilityLabel={`${entry.rank}º lugar, ${entry.profile.name || 'Membro'}, ${entry.correctCount} acertos`}
-              style={({ pressed }) => [styles.podiumCard, index === 0 && styles.podiumFirst, pressed && gotyShared.pressed]}
+              style={({ pressed }) => [styles.podiumCard, entry.rank === 1 && styles.podiumFirst, pressed && gotyShared.pressed]}
             >
               <View style={styles.podiumTop}>
-                <View style={[styles.podiumRank, index === 1 && styles.podiumSilver, index === 2 && styles.podiumBronze]}>
-                  {index === 0 ? <Ionicons name="ribbon" size={11} color={gotyColors.onGold} /> : null}
-                  <Text style={[styles.podiumRankText, index === 2 && styles.podiumBronzeText]}>#{entry.rank} lugar</Text>
+                <View style={[styles.podiumRank, entry.rank === 2 && styles.podiumSilver, entry.rank === 3 && styles.podiumBronze]}>
+                  {entry.rank === 1 ? <Ionicons name="ribbon" size={11} color={gotyColors.onGold} /> : null}
+                  <Text style={[styles.podiumRankText, entry.rank === 3 && styles.podiumBronzeText]}>{entry.rank}º lugar</Text>
                 </View>
                 {entry.hitGoty ? <GotyPill label="Acertou GOTY" /> : null}
               </View>
@@ -602,7 +603,7 @@ function LeaderboardView({
           <View style={styles.flex1}>
             <Text style={styles.tableTitle}>Classificação geral do clube</Text>
             <Text style={styles.tableSubtitle}>
-              {leaderboard.length} {plural(leaderboard.length, 'participante', 'participantes')} · Toque em alguém para ver os palpites
+              Toque em alguém para ver os palpites
             </Text>
           </View>
           <GotyPill label={`${announcedCount}/${totalCategories} apuradas`} />
@@ -625,7 +626,7 @@ function LeaderboardView({
                   pressed && styles.tableRowPressed,
                 ]}
               >
-                <Text style={styles.tableRank}>#{entry.rank}</Text>
+                <Text style={styles.tableRank}>{startsPlacement(leaderboard, index) ? `${entry.rank}º` : ''}</Text>
                 <Avatar uri={entry.profile.avatar_url} crop={entry.profile.avatar_crop} name={entry.profile.name} size={38} />
                 <View style={styles.flex1}>
                   <View style={styles.rowGap}>

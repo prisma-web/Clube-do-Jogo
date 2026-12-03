@@ -24,7 +24,7 @@ export function Switch({
       disabled={disabled}
       onClick={() => onCheckedChange(!checked)}
       className={cn(
-        "hit relative inline-flex h-[31px] w-[51px] shrink-0 rounded-button p-0.5 transition-colors duration-200 disabled:opacity-40",
+        "hit relative inline-flex h-[31px] w-[51px] shrink-0 rounded-button p-0.5 transition-colors duration-200 disabled:opacity-70",
         checked ? "bg-sys-green" : "bg-fill",
         className,
       )}

@@ -22,7 +22,7 @@ import {
   type RatingDetails,
 } from '@clube-do-jogo/domain';
 import { gameCoverUrl } from '@/lib/media';
-import { Button } from '@/components/Button';
+import { Button, ButtonPair } from '@/components/Button';
 import { Sheet, SheetScrollView } from '@/components/Sheet';
 import { radii, spacing, themedStyles, typography, useThemeColors } from '@/theme';
 import { useDeleteLog, useDiaryVisibility, useGameDiary, useSaveLog, type DiaryGame } from '@/state/diary-queries';
@@ -328,24 +328,25 @@ function LogForm({ game, entry, onDirtyChange, onDone }: {
         <Text style={styles.error} accessibilityRole="alert">{(save.error || remove.error)!.message}</Text>
       ) : null}
 
-      <Button label={entry ? 'Salvar' : 'Registrar'} onPress={submit} loading={save.isPending} disabled={busy} />
-      {entry ? (
-        confirmDelete ? (
-          <View style={styles.confirmRow}>
-            <Button label="Cancelar" variant="secondary" onPress={() => setConfirmDelete(false)} style={styles.flex} />
-            <Button
-              label="Excluir registro"
-              variant="danger"
-              loading={remove.isPending}
-              disabled={busy}
-              onPress={() => remove.mutate({ id: entry.id }, { onSuccess: onDone })}
-              style={styles.flex}
-            />
-          </View>
-        ) : (
-          <Button label="Excluir registro" variant="ghost" onPress={() => setConfirmDelete(true)} disabled={busy} />
-        )
-      ) : null}
+      {!entry ? (
+        <Button label="Registrar" onPress={submit} loading={save.isPending} disabled={busy} />
+      ) : confirmDelete ? (
+        <ButtonPair
+          negative={{ label: 'Cancelar', onPress: () => setConfirmDelete(false) }}
+          positive={{
+            label: 'Excluir registro',
+            variant: 'danger',
+            loading: remove.isPending,
+            disabled: busy,
+            onPress: () => remove.mutate({ id: entry.id }, { onSuccess: onDone }),
+          }}
+        />
+      ) : (
+        <ButtonPair
+          negative={{ label: 'Excluir registro', onPress: () => setConfirmDelete(true), disabled: busy }}
+          positive={{ label: 'Salvar', onPress: submit, loading: save.isPending, disabled: busy }}
+        />
+      )}
     </SheetScrollView>
   );
 }
@@ -375,7 +376,6 @@ function StatusChip({ label, icon, tint, selected, onPress }: {
 
 const useStyles = themedStyles(colors => ({
   body: { padding: spacing.lg, gap: spacing.md },
-  flex: { flex: 1 },
   gameRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   thumb: { width: 44, aspectRatio: 3 / 4, borderRadius: radii.sm, backgroundColor: colors.zinc900 },
   gameText: { flex: 1, minWidth: 0 },
@@ -400,7 +400,7 @@ const useStyles = themedStyles(colors => ({
   disabledText: { color: colors.zinc700 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36, paddingHorizontal: spacing.md, borderRadius: radii.full, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.surfaceSofter },
-  chipOn: { borderColor: colors.violet400, backgroundColor: colors.surface },
+  chipOn: { borderColor: colors.violet400, backgroundColor: colors.selected },
   chipLabel: { fontSize: 13, fontWeight: '600', color: colors.zinc400 },
   chipLabelOn: { color: colors.violet300, fontWeight: '800' },
   dayStepper: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
@@ -409,9 +409,8 @@ const useStyles = themedStyles(colors => ({
   input: { height: 44, borderRadius: radii.md, backgroundColor: colors.surfaceDeep, color: colors.foreground, paddingHorizontal: spacing.md, fontSize: 14 },
   segmented: { flexDirection: 'row', borderRadius: radii.full, backgroundColor: colors.surfaceDeep, padding: 3 },
   segment: { flex: 1, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: radii.full },
-  segmentOn: { backgroundColor: colors.surface },
+  segmentOn: { backgroundColor: colors.selected },
   segmentLabel: { fontSize: 13, fontWeight: '600', color: colors.zinc400 },
   segmentLabelOn: { color: colors.foreground, fontWeight: '800' },
   error: { color: colors.red300, fontSize: 13, fontWeight: '600' },
-  confirmRow: { flexDirection: 'row', gap: spacing.sm },
 }));

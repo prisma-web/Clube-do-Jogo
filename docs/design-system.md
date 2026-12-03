@@ -217,7 +217,8 @@ mesmo padrão apareça, de preferência no componente compartilhado.
 1. **Ordem dos botões:** o negativo à esquerda, o positivo à direita ("Não vou · Talvez · Vou";
    "Cancelar · Salvar"). Vale para votos, confirmações, rodapés de sheet e escolhas em fila.
 2. **Números não são frase:** contagens ficam junto do que contam (no botão, na aba, numa coluna com número em
-   cima e rótulo embaixo). Nunca "3 vão · 0 talvez · 1 não", que quebra em telas pequenas. Zero não aparece.
+   cima e rótulo embaixo: `ui/counts.tsx` no site). Nunca "3 vão · 0 talvez · 1 não", que quebra em telas
+   pequenas. Zero não aparece.
 3. **Tudo aparece, esconde-se o que não se quer:** listas pessoais (favoritos, capa) começam completas e com um
    resultado automático bom. Nada fica vazio à espera de configuração. Um padrão automático pode ser restaurado.
 4. **Escolher é uma ação:** grades de opções (imagens, artes, temas, cores, ícones) não ficam abertas na tela de
@@ -226,7 +227,7 @@ mesmo padrão apareça, de preferência no componente compartilhado.
    app, com arrastar, zoom e a prévia do lugar onde vai aparecer. O enquadramento é guardado separado da
    imagem, para poder ser refeito.
 6. **Cada mensagem tem o seu contêiner:** mensagens, comentários, respostas e prévias deles têm balão ou cartão
-   próprio, com cor diferente do fundo onde estão. Um cartão em volta da conversa com a cor dos balões os apaga.
+   próprio (`ui/bubble.tsx` no site), com cor diferente do fundo onde estão. Um cartão em volta da conversa com a cor dos balões os apaga.
 7. **Só opções que valem:** listas de escolha trazem apenas o que se aplica ao item (os consoles em que o jogo
    existe), mais "Outro" quando a pessoa pode saber mais que o catálogo.
 8. **Modo de exibição mora nos filtros:** grade ou lista, ordem e densidade ficam em "Filtros e exibição", não
@@ -265,7 +266,7 @@ mesmo padrão apareça, de preferência no componente compartilhado.
 - As artes e as fotos têm cores próprias, como uma imagem: **texto sobre elas é branco sobre véu escuro em
   todos os temas** (gradiente preto embaixo, pílulas `bg-black/45`). Fora disso, nada de cor literal.
 - Tela Clubes: um cartão grande por clube (banner com papel, nome, membros e avatares; jogo do ciclo com
-  "faltam N dias" e "1 finalizou · 5 jogando"; engrenagem no canto para os ajustes), dados de
+  "faltam N dias" e quantos finalizaram e quantos estão jogando; engrenagem no canto para os ajustes), dados de
   `my_club_cards()` num pedido só. A tela continua existindo com um clube só: é onde ficam "Entrar com
   código" e "Criar clube" (o "+" da sidebar leva para lá) e é o destino depois de entrar.
 - Em outras superfícies a imagem é discreta: `ClubMark` (seletor de clubes, sidebar).
@@ -327,23 +328,24 @@ mesmo padrão apareça, de preferência no componente compartilhado.
 - **O clube selecionado só vale na aba Clube.** Ele vem da URL (`/c/[slug]`); Explorar, ficha do jogo, Diário e
   Perfil não o leem, links para `/jogos/<id>` nunca ganham o prefixo do clube (`AppLink`).
 - **O tema é sempre o da pessoa.** Clube não tem tema: entrar, sair ou trocar de clube não muda cor nenhuma.
+- **Voto e colocação, em qualquer tela** (votação, votação rápida, aba Agora, GOTY, retrospectiva): da esquerda para a
+  direita, do pior para o melhor (`voteChoices`, `voteChoicesByEra`); botões de voto sempre iguais entre si
+  (`VoteButtons` na web, `PreferenceButtons` no app); empatados juntos, com a colocação mostrada uma vez
+  (`PlacementMedal`, `rankingGroups`, `startsPlacement`).
+- **Lista da votação** (web e app): jogos com os mesmos pontos ficam num cartão só, sob uma colocação (medalha +
+  pontos, uma vez por grupo). A regra vive em `packages/domain/src/ranking-view.ts`. Cada jogo tem três botões
+  iguais de 56 px, Não · Neutro · Jogaria, com a contagem dentro; os rostos abrem quem votou. Num ciclo encerrado,
+  os três botões também abrem quem votou.
 - A votação rápida (baralho) só abre na aba Votação, nunca por cima das outras.
 - **Votar é responder:** "Não · Neutro · Jogaria" (`components/vote-choice-options.ts`). Neutro vale zero e não tem cor própria: fala a mesma língua das outras respostas no cinza do sistema (`tone-neutral`; marcado, `tone-soft tone-text`; no baralho, o mesmo botão tingido). Ele também é guardado, então o jogo sai do baralho rápido em qualquer aparelho. Só "Não" pede motivo.
-- **Voltar é exato** (`lib/scroll-restoration.ts`, montado no layout raiz): cada entrada do histórico guarda a
-  rolagem da janela (id em `history.state`, posições em sessionStorage); voltar/avançar reaplica a posição
-  quando a rota renderizou e a página tem altura, para se a pessoa rolar ou tocar e desiste em 3 s. Para a
-  posição achar o mesmo conteúdo, listas paginadas guardam as páginas carregadas no cache (`useStaleQuery`
-  com `merge`), busca e filtros moram na URL ou em estado persistente, e diálogos que precisam reabrir ao
-  voltar usam `useUrlDialog` (`?modal=`). Links para fora de um diálogo navegam com push normal: a entrada
-  anterior guarda o `?modal=` e o diálogo reabre. O "‹ Voltar" do app (`useAppBack`) só volta no histórico em
-  entradas alcançadas dentro do app; na entrada em que o app abriu, vai para a rota de reserva.
+- **Rolagem:** uma política só, em "Posição da rolagem".
 - **Links para uma seção da mesma página** usam `SectionLink` (`components/section-link.tsx`) ou
   `scrollToSection(id)`: rolam suavemente (pulo direto com Reduzir movimento), funcionam de novo depois de a
   pessoa rolar para longe (o hash não mudar não impede), trocam o hash sem empilhar histórico e param abaixo
-  da barra do topo pelo `scroll-margin-top` da seção (`scroll-mt-24`). Pelo teclado o foco vai para a seção.
+  da barra do topo pelo `scroll-padding` do `html` (não some um `scroll-mt-*` na seção). Pelo teclado o foco vai para a seção.
 - **Tocar de novo na aba em que se está** (tab bar e sidebar, `useTabRetap` em `components/tab-menus.tsx`),
   como no iOS: na página raiz da aba, rola suavemente até o topo (para a pessoa ver que é a mesma página;
-  pulo direto com Reduzir movimento); mais fundo na aba, volta para a raiz, já no topo.
+  pulo direto com Reduzir movimento); mais fundo na aba, volta para a raiz, onde ela estava.
 - **Menus por segurar** (adaptados da roda do Time Tracker): atalho, nunca o único caminho; o toque continua
   fazendo o que sempre fez. Segurar 350 ms abre (vibração curta onde há `navigator.vibrate`); deslizar e soltar
   escolhe; soltar sem deslizar deixa aberto como menu; soltar longe das opções cancela. Rolar nunca abre: dedo
@@ -448,6 +450,31 @@ mas não é otimizado.
   (`press:`, com transição e o atraso de 100 ms do `:active`); linhas só realçam.
 - **Fundo travado.** Sheets e diálogos Radix travam a rolagem do fundo sem mudar a posição (conferido: abrir
   e fechar não move a página).
+
+## Posição da rolagem
+
+Uma política para toda rota, aba, folha e lista, nos dois apps. Nenhuma tela decide sozinha.
+
+| Situação | Regra |
+| --- | --- |
+| Abrir uma página | começa no topo desde o primeiro quadro, mesmo com dados que chegam depois. `scroll={false}` não muda isso. |
+| Voltar e avançar | a posição exata da entrada do histórico, sem salto; a altura fica reservada enquanto os dados chegam (até 3 s) e um toque da pessoa encerra a espera. |
+| Seções da tab bar | cada uma guarda a posição e a aba, a lista e a busca da URL. Tocar na ativa sobe com animação. |
+| Abas de uma página (`TabBar` + `TabPanel`) | com a barra à vista, nada se move. Passada a barra, a aba nova começa no começo dela e a conhecida volta para onde estava. Trocar de aba não empilha histórico. |
+| Filtro, ordem ou lista trocada | começa no começo da lista. |
+| `#seção` | a página espera a seção existir e para abaixo da barra do topo (`scroll-padding`). |
+| Menu, folha, visualizador de imagem, teclado | não mexem na rolagem da página. |
+| Conversa e anotações | abrem no fim; ao voltar, ficam onde estavam. |
+
+- **Web:** `lib/scroll-restoration.ts`. Para mover a página use `scrollToPageTop`, `scrollToPageEnd`,
+  `revealElement` ou `moveWithinPage`; nunca `window.scrollTo`, `window.scrollBy` ou `scrollIntoView` na tela.
+  Para Voltar achar o mesmo conteúdo, listas paginadas guardam as páginas carregadas (`useStaleQuery` com
+  `merge`), busca e filtros moram na URL ou em estado persistente, e diálogos que reabrem ao voltar usam
+  `useUrlDialog`. O "‹ Voltar" do app (`useAppBack`) só volta no histórico em entradas alcançadas dentro do app.
+- **App:** a pilha e as abas do Expo Router guardam a posição. `Screen` já sobe ao tocar na aba ativa; lista
+  própria de uma aba recebe a ref de `useTabScrollToTop`. Lista reaproveitada para outro conteúdo leva `key`.
+- `tests/lint/scroll-policy.test.mjs` recusa tela que fuja disso; `tests/web/scroll-positions.spec.ts` mede as
+  rotas quadro a quadro.
 
 ## Rolagem horizontal
 

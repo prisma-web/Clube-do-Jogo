@@ -63,8 +63,8 @@ function buildNodes(stages: RetrospectiveStage[], scope: RetrospectiveScope, per
       stage,
       ratio: stage.completionRatio,
       tone: stage.finishersCount > 0 ? 'finished' : 'skipped',
-      against: null,
-      meta: stage.averageRating === null ? `${percent}% zeraram` : `${percent}% zeraram · ${formatRating(stage.averageRating, scale)}`,
+      against: stage.averageRating === null ? null : `Média ${formatRating(stage.averageRating, scale)}`,
+      meta: `${percent}% zeraram`,
     };
   });
 }

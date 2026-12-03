@@ -5,8 +5,11 @@ import { controlTextStyle, decorInk, decorOutline, radii, spacing, themedStyles,
 import type { VoteChoice } from '@clube-do-jogo/domain';
 import { voteChoiceOptions } from './vote-choice-options';
 
-export function PreferenceButtons({ value, disabled, onChange }: {
+export function PreferenceButtons({ value, counts, closed = false, tinted = false, disabled, onChange }: {
   value: VoteChoice | null;
+  counts?: Record<VoteChoice, number>;
+  closed?: boolean;
+  tinted?: boolean;
   disabled?: boolean;
   onChange: (choice: VoteChoice) => void;
 }) {
@@ -18,6 +21,8 @@ export function PreferenceButtons({ value, disabled, onChange }: {
     <View style={styles.row}>
       {voteChoiceOptions.map(option => {
         const active = value === option.value;
+        const color = active ? decor?.onInk ?? option.selected(colors) : tinted ? option.accent(colors) : colors.zinc400;
+        const votes = counts ? `: ${counts[option.value]} ${counts[option.value] === 1 ? 'voto' : 'votos'}` : '';
         return (
           <Pressable
             key={option.value}
@@ -27,7 +32,7 @@ export function PreferenceButtons({ value, disabled, onChange }: {
               onChange(option.value);
             }}
             accessibilityRole="button"
-            accessibilityLabel={option.accessibilityName}
+            accessibilityLabel={`${option.accessibilityName}${votes}${closed ? '. Ver quem votou' : ''}`}
             accessibilityState={{ selected: active, disabled }}
             style={({ pressed }) => [
               styles.button,
@@ -36,8 +41,11 @@ export function PreferenceButtons({ value, disabled, onChange }: {
               pressed && !disabled && styles.pressed,
             ]}
           >
-            <Ionicons name={option.icon} size={15} color={active ? decor?.onInk ?? option.selected(colors) : colors.zinc400} />
-            <Text style={[styles.label, active && { color: decor?.onInk ?? option.selected(colors) }]}>{option.label}</Text>
+            <View style={styles.tally}>
+              <Ionicons name={option.icon} size={16} color={color} />
+              {counts ? <Text style={[styles.count, { color }]}>{counts[option.value]}</Text> : null}
+            </View>
+            <Text style={[styles.label, { color }]} numberOfLines={1}>{option.label}</Text>
           </Pressable>
         );
       })}
@@ -49,18 +57,19 @@ const useStyles = themedStyles((colors, { decor, button }) => ({
   row: { flexDirection: 'row', gap: spacing.sm },
   button: {
     flex: 1,
-    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: spacing.xs,
-    height: 44,
+    gap: 2,
+    height: 56,
     borderRadius: radii.md,
     borderWidth: 1,
     borderColor: colors.hairline,
     backgroundColor: colors.surfaceDeep,
     ...decorOutline(decor),
   },
-  label: { fontSize: 11, fontWeight: '800', color: colors.zinc400, ...controlTextStyle(button, 11) },
+  tally: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 20 },
+  count: { fontSize: 15, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  label: { fontSize: 13, fontWeight: '600', ...controlTextStyle(button, 13) },
   active: { backgroundColor: colors.surfaceSoft, ...decorInk(decor) },
   disabled: { opacity: 0.5 },
   pressed: { opacity: 0.85 },

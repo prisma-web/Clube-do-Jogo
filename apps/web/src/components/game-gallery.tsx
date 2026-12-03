@@ -82,7 +82,7 @@ export function GameGallery({ gameId, title, images }: { gameId: string; title: 
             <button type="button" onClick={() => show(index)} aria-label={`Abrir imagem ${index + 1} da galeria`} className="absolute inset-0 cursor-zoom-in rounded-[inherit] focus-visible:outline-offset-[-3px]">
             <img src={url} alt={`Cena ${index + 1} de ${title}`} loading="lazy" decoding="async" className="size-full object-cover" />
             </button>
-            {user && <button type="button" disabled={updatingAvatar} onClick={() => chooseAvatarTarget(url)} aria-label={selected ? 'Ajustar enquadramento do avatar atual' : 'Usar imagem como avatar'} title={selected ? 'Ajustar enquadramento' : 'Usar como avatar'} className={`hit absolute right-2.5 top-2.5 grid size-9 place-items-center rounded-full transition-transform press:scale-90 disabled:opacity-40 ${selected ? 'bg-accent text-accent-fg' : 'glass text-label'}`}>
+            {user && <button type="button" disabled={updatingAvatar} onClick={() => chooseAvatarTarget(url)} aria-label={selected ? 'Ajustar enquadramento do avatar atual' : 'Usar imagem como avatar'} title={selected ? 'Ajustar enquadramento' : 'Usar como avatar'} className={`hit absolute right-2.5 top-2.5 grid size-9 place-items-center rounded-full transition-transform press:scale-90 disabled:opacity-70 ${selected ? 'bg-accent text-accent-fg' : 'glass text-label'}`}>
               {selected ? <Check className="size-4" /> : <UserRound className="size-4" />}
             </button>}
           </div>;

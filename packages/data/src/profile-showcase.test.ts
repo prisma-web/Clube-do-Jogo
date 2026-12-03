@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { DataSupabaseClient } from './supabase';
-import { DEFAULT_SHOWCASE, fetchProfileShowcase, saveFavoriteArrangement, saveProfileShowcase } from './profile-showcase';
+import { addFavorite, DEFAULT_SHOWCASE, fetchProfileShowcase, removeFavorite, saveFavoriteArrangement, saveProfileShowcase } from './profile-showcase';
 
 type Result = { data?: unknown; error?: unknown };
 
@@ -114,4 +114,20 @@ test('arranging favorites adds the new ones first, then saves the whole order', 
     ['rpc', 'arrange_favorite_games', { shown_ids: ['c', 'a'], hidden_ids: ['b'] }],
     ['rpc', 'arrange_favorite_games', { shown_ids: ['a'], hidden_ids: [] }],
   ]);
+});
+
+test('undoing a removal restores the place and the hidden state; a plain favorite never names the new column', async () => {
+  const created_at = '2026-11-01T00:00:00+00:00';
+  const removed = { position: null, hidden: true, created_at };
+  const { supabase, calls } = fakeSupabase({ rpc: {}, selects: [{ data: removed }, {}, {}, { error: { code: '23505' } }, {}] });
+  assert.deepEqual(await removeFavorite(supabase, 'u1', 'a'), removed);
+  await addFavorite(supabase, 'u1', 'a', removed);
+  await addFavorite(supabase, 'u1', 'b');
+  await addFavorite(supabase, 'u1', 'c', { position: 2, hidden: false, created_at });
+  assert.deepEqual(calls.filter(call => call[0] === 'upsert').map(call => call[1]), [
+    { user_id: 'u1', game_id: 'a', created_at, hidden: true },
+    { user_id: 'u1', game_id: 'b' },
+    { user_id: 'u1', game_id: 'c', created_at, position: 2 },
+    { user_id: 'u1', game_id: 'c', created_at },
+  ], 'a place taken meanwhile is given up');
 });

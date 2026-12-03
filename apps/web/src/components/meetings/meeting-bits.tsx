@@ -136,7 +136,7 @@ export function RsvpButtons({
               { "--tone": TONES[RSVP_TONE[status]], ...(selected ? { color: TONE_INK } : null) } as React.CSSProperties
             }
             className={cn(
-              "inline-flex min-w-0 items-center justify-center whitespace-nowrap font-medium transition-[background-color,color,transform] duration-150 press:scale-[0.96] disabled:pointer-events-none disabled:opacity-40 [&_svg]:size-4 [&_svg]:shrink-0",
+              "inline-flex min-w-0 items-center justify-center whitespace-nowrap font-medium transition-[background-color,color,transform] duration-150 press:scale-[0.96] disabled:pointer-events-none disabled:opacity-70 [&_svg]:size-4 [&_svg]:shrink-0",
               counts ? "h-16 flex-1 flex-col rounded-control px-1 text-subhead" : "flex-auto gap-1.5 rounded-full px-2.5",
               !counts && (size === "sm" ? "h-11 text-subhead" : "h-12 text-body"),
               selected

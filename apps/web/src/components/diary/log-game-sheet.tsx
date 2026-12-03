@@ -48,6 +48,7 @@ import { useMyPlatforms } from "./platforms-sheet";
 import { personal, useDiary } from "./scope";
 import { StarRatingInput, Stars } from "./stars";
 import { useDiaryActions } from "./use-diary-actions";
+import { revealElement } from "@/lib/scroll-restoration";
 
 const KEEP_STATUS = "keep";
 const STATUS_OPTIONS = [
@@ -217,7 +218,7 @@ function LogForm({
       </div>
 
       {error && (
-        <div ref={(node) => node?.scrollIntoView({ block: "nearest", behavior: "smooth" })}>
+        <div ref={(node) => revealElement(node, "nearest")}>
           <Notice tone="error">{error}</Notice>
         </div>
       )}

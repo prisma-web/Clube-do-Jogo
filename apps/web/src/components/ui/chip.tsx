@@ -16,7 +16,7 @@ export function Chip({
       role={role}
       {...(role === "radio" ? { "aria-checked": Boolean(selected) } : { "aria-pressed": Boolean(selected) })}
       className={cn(
-        "hit inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-button px-3.5 text-subhead transition-colors duration-150 press:scale-[0.96] disabled:pointer-events-none disabled:opacity-40 [&_svg]:size-4 [&_svg]:shrink-0",
+        "hit inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-button px-3.5 text-subhead transition-colors duration-150 press:scale-[0.96] disabled:pointer-events-none disabled:opacity-70 [&_svg]:size-4 [&_svg]:shrink-0",
         selected ? "bg-accent-soft font-semibold text-accent-text" : "bg-fill-3 text-label-2 hover:bg-fill-2 hover:text-label",
         className,
       )}

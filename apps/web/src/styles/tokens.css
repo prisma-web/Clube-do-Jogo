@@ -48,6 +48,10 @@
   --purple: light-dark(#af52de, #bf5af2);
   --pink: light-dark(#ff2d55, #ff375f);
   --gray: #8e8e93;
+  --medal-gold: #e8bb45;
+  --medal-silver: #cfd5da;
+  --medal-bronze: #dc9d66;
+  --medal-ink: #2b2118;
   --red-solid: light-dark(#d70015, #d92d20);
 
   --accent-solid: var(--accent);

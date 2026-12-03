@@ -1,18 +1,30 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Check, Volume2 } from 'lucide-react';
+import { Check, Palette, Volume2 } from 'lucide-react';
 import { getSelectableThemes } from '@/lib/themes';
 import { COSMIC_AMBIENCE_EVENT, COSMIC_AMBIENCE_VOLUME_EVENT, getCosmicAmbienceVolume, isCosmicAmbienceEnabled, setCosmicAmbienceEnabled, setCosmicAmbienceVolume } from '@/lib/cosmic-ambience';
 import { COSMIC_BACKDROP_EVENT, getCosmicBackdrop, setCosmicBackdrop, type CosmicBackdropMode } from '@/lib/cosmic-backdrop';
 import { COSMIC_SOUND_EVENT, isCosmicSoundEnabled, playCosmicSignal, setCosmicSoundEnabled } from '@/lib/cosmic-sound';
 import { cn } from '@/lib/utils';
 import { useApp } from './app-provider';
-import { ListRow } from './ui/list';
+import { ListRow, ListSection } from './ui/list';
 import { Segmented } from './ui/segmented';
+import { Sheet } from './ui/sheet';
 import { Switch } from './ui/switch';
 
+function ThemeColors({ colors, className }: { colors: readonly string[]; className?: string }) {
+  return (
+    <span className={cn('flex gap-1.5', className)} aria-hidden="true">
+      {colors.map((color) => (
+        <span key={color} className="size-5 rounded-full shadow-[inset_0_0_0_1px_var(--separator)]" style={{ backgroundColor: color }} />
+      ))}
+    </span>
+  );
+}
+
 export function ThemeSelector() {
+  const [choosing, setChoosing] = useState(false);
   const { theme, setTheme, unlockedThemeIds } = useApp();
   const selectableThemes = getSelectableThemes(unlockedThemeIds);
   const [soundEnabled, setSoundEnabled] = useState(false);
@@ -73,46 +85,50 @@ export function ThemeSelector() {
     setAmbienceVolumeState(next);
   };
 
+  const current = selectableThemes.find((option) => option.id === theme);
   return (
-    <div>
-      <div role="radiogroup" aria-label="Tema visual" className="grid grid-cols-2 gap-2">
-        {selectableThemes.map((option) => {
-          const selected = option.id === theme;
-          return (
-            <button
-              key={option.id}
-              type="button"
-              role="radio"
-              aria-checked={selected}
-              onClick={() => setTheme(option.id)}
-              className={cn(
-                "relative min-w-0 overflow-hidden rounded-control p-3 text-left transition-colors duration-150",
-                selected
-                  ? "bg-accent-soft shadow-[inset_0_0_0_1.5px_var(--accent)]"
-                  : "bg-fill-4 hover:bg-fill-3",
-              )}
-            >
-              {selected && (
-                <span className="absolute right-2 top-2 grid size-6 place-items-center rounded-full bg-accent-solid text-accent-fg">
-                  <Check aria-hidden className="size-3.5" />
-                </span>
-              )}
-              <span className="mb-2 flex gap-1.5" aria-hidden="true">
-                {option.colors.map((color) => (
-                  <span
-                    key={color}
-                    className="size-5 rounded-full shadow-[inset_0_0_0_1px_var(--separator)]"
-                    style={{ backgroundColor: color }}
-                  />
-                ))}
-              </span>
-              <span className="block truncate pr-7 text-subhead font-semibold text-label">{option.name}</span>
-            </button>
-          );
-        })}
-      </div>
+    <ListSection title="Tema">
+      <ListRow
+        title={current?.name ?? "Padrão"}
+        trailing={current && <ThemeColors colors={current.colors} />}
+      />
+      <ListRow
+        leading={<Palette className="size-5 text-accent-text" />}
+        title={<span className="text-accent-text">Trocar tema</span>}
+        onClick={() => setChoosing(true)}
+      />
+      <Sheet open={choosing} onOpenChange={setChoosing} title="Tema">
+        <div role="radiogroup" aria-label="Tema visual" className="grid grid-cols-2 gap-2 pt-1">
+          {selectableThemes.map((option) => {
+            const selected = option.id === theme;
+            return (
+              <button
+                key={option.id}
+                type="button"
+                role="radio"
+                aria-checked={selected}
+                onClick={() => setTheme(option.id)}
+                className={cn(
+                  "relative min-w-0 overflow-hidden rounded-control p-3 text-left transition-colors duration-150",
+                  selected
+                    ? "bg-accent-soft shadow-[inset_0_0_0_1.5px_var(--accent)]"
+                    : "bg-fill-4 hover:bg-fill-3",
+                )}
+              >
+                {selected && (
+                  <span className="absolute right-2 top-2 grid size-6 place-items-center rounded-full bg-accent-solid text-accent-fg">
+                    <Check aria-hidden className="size-3.5" />
+                  </span>
+                )}
+                <ThemeColors colors={option.colors} className="mb-2" />
+                <span className="block truncate pr-7 text-subhead font-semibold text-label">{option.name}</span>
+              </button>
+            );
+          })}
+        </div>
+      </Sheet>
       {theme === "cosmic-campfire" && (
-        <div className="mt-4 space-y-3">
+        <li className="space-y-3 p-3">
           <Segmented
             label="Plano de fundo da Fogueira Cósmica"
             value={backdrop}
@@ -149,8 +165,8 @@ export function ThemeSelector() {
               trailing={<Switch label="Sons do comunicador" checked={soundEnabled} onCheckedChange={toggleSound} />}
             />
           </ul>
-        </div>
+        </li>
       )}
-    </div>
+    </ListSection>
   );
 }

@@ -54,7 +54,7 @@ export function Confirm({
                 onOpenChange(false);
               }}
               className={cn(
-                "min-h-11 text-body font-semibold shadow-[inset_0.5px_0_0_var(--separator)] transition-colors hover:bg-fill-4 active:bg-fill-3 disabled:opacity-40",
+                "min-h-11 text-body font-semibold shadow-[inset_0.5px_0_0_var(--separator)] transition-colors hover:bg-fill-4 active:bg-fill-3 disabled:opacity-70",
                 destructive ? "text-sys-red" : "text-accent-text",
               )}
             >

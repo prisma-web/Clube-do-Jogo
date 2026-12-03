@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Maximize2, X } from 'lucide-react';
+import { revealElement } from '@/lib/scroll-restoration';
 
 type YouTubeState = 0 | 1 | 2 | 3 | 5;
 
@@ -93,7 +94,7 @@ export function FloatingTrailer({ src, title, onUnavailable }: { src: string; ti
 
   function restoreTrailer() {
     setFloating(false);
-    anchorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    revealElement(anchorRef.current, 'center');
   }
 
   function closeTrailer() {

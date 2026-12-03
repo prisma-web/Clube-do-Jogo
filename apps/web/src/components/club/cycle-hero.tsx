@@ -169,7 +169,7 @@ export function CycleHero({
             )}
           </div>
         </div>
-        <div id={onOpenProgress ? "progresso" : undefined} className="min-h-14 scroll-mt-24">
+        <div id={onOpenProgress ? "progresso" : undefined} className="min-h-14">
           {rows && rows.length > 0 && <MemberStrip rows={rows} href={progressHref} onOpen={onOpenProgress} />}
         </div>
         {actions}

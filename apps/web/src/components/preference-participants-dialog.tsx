@@ -10,11 +10,10 @@ import { ListRow, ListSection } from "./ui/list";
 import { TabBar } from "./ui/segmented";
 import { Sheet } from "./ui/sheet";
 import { TabPanel } from "./ui/tab-swipe";
-import { participantChoiceOrder, voteChoiceOption } from "./vote-choice-options";
+import { voteChoiceOptions } from "./vote-choice-options";
 import { voteReasonLabel } from "./vote-reason-dialog";
 
-const choices = participantChoiceOrder.map(voteChoiceOption);
-const choiceValues = choices.map((choice) => choice.value);
+const choiceValues = voteChoiceOptions.map((choice) => choice.value);
 
 function reasonLine(person: VoteParticipant) {
   if (person.reason === "other" && person.reasonText) return person.reasonText;
@@ -50,7 +49,7 @@ function PersonRow({ person, showReason }: { person: VoteParticipant; showReason
   );
 }
 
-const isChoice = (value: string | null): value is VoteChoice => choices.some((choice) => choice.value === value);
+const isChoice = (value: string | null): value is VoteChoice => voteChoiceOptions.some((choice) => choice.value === value);
 
 export function PreferenceParticipantsDialog({
   id,
@@ -79,7 +78,7 @@ export function PreferenceParticipantsDialog({
             value={active}
             onChange={setActive}
             className="flex w-full"
-            options={choices.map(({ value, label, Icon }) => ({
+            options={voteChoiceOptions.map(({ value, label, Icon }) => ({
               value,
               label: (
                 <>

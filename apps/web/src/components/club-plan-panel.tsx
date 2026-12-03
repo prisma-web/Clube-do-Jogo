@@ -2,6 +2,7 @@
 import { useClub } from "./club-provider";
 import { createClient } from "@/lib/supabase/client";
 import { useStaleQuery } from "@/hooks/use-stale-query";
+import { Counts } from "./ui/counts";
 import { Notice } from "./ui/form";
 import { Skeleton } from "./ui/skeleton";
 
@@ -46,15 +47,13 @@ export function ClubPlanPanel() {
             </span>
           )}
         </div>
-        <p className="mt-1 text-subhead text-label-2">
-          <span className="tabular">
-            {state.members} de {state.max_members}
-          </span>{" "}
-          membros ·{" "}
-          {state.max_votes_per_member === null
-            ? "votação sem limite de jogos"
-            : `até ${state.max_votes_per_member} jogos por pessoa na votação`}
-        </p>
+        <Counts
+          className="mt-2"
+          items={[
+            { value: `${state.members}/${state.max_members}`, label: "membros" },
+            { value: state.max_votes_per_member ?? "Sem limite", label: "jogos por pessoa na votação" },
+          ]}
+        />
         <div
           role="meter"
           aria-label="Vagas ocupadas"
