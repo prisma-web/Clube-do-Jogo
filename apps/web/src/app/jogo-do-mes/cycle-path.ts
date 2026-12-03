@@ -4,6 +4,6 @@ export function legacyCyclePath(slug: string, params: { get(name: string): strin
   if (month && /^\d{4}-\d{2}$/.test(month)) return `${base}/ciclos/${month}`;
   const section = params.get("section");
   if (section === "timeline") return `${base}/conversa`;
-  if (section === "progress") return `${base}#progresso`;
+  if (section === "progress") return `${base}?aba=membros`;
   return base;
 }

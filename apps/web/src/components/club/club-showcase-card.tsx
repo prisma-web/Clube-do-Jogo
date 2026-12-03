@@ -74,7 +74,7 @@ function CycleLine({ summary }: { summary: ClubCardSummary | undefined }) {
       <div className="min-w-0 flex-1">
         {game ? (
           <>
-            <p className="truncate text-caption font-medium uppercase tracking-wide text-label-2">
+            <p className="truncate text-footnote text-label-2">
               {cycleGameName(summary.cycle!)}{left ? ` · ${left}` : ""}
             </p>
             <p className="truncate text-headline text-label">{game.title}</p>
@@ -112,10 +112,7 @@ export function ClubShowcaseCard({
           className="absolute inset-0 transition-transform duration-700 ease-smooth group-hover:scale-[1.04]"
         />
         <span aria-hidden className="absolute inset-0 bg-[linear-gradient(to_top,rgb(0_0_0/0.78),rgb(0_0_0/0.25)_55%,rgb(0_0_0/0.05))]" />
-        <span className="absolute left-3 top-3 inline-flex h-7 items-center rounded-full bg-black/45 px-3 text-caption font-semibold text-white">
-          {roleLabel[club.role]}
-        </span>
-        <div className="absolute inset-x-4 bottom-3 text-white [text-shadow:0_1px_3px_rgb(0_0_0/0.5)]">
+        <div className="absolute inset-x-4 bottom-3 text-white">
           <h2 className="font-display truncate text-title1 leading-tight">{club.name}</h2>
           <p className="mt-1 flex min-h-6 items-center gap-2 text-subhead text-white/85">
             {summary && summary.people.length > 0 && (
@@ -131,7 +128,9 @@ export function ClubShowcaseCard({
                 />
               </span>
             )}
-            {members === undefined ? "\u00a0" : `${members} ${members === 1 ? "membro" : "membros"}`}
+            {members === undefined
+              ? "\u00a0"
+              : [`${members} ${members === 1 ? "membro" : "membros"}`, club.role !== "member" && roleLabel[club.role]].filter(Boolean).join(" · ")}
           </p>
         </div>
       </div>

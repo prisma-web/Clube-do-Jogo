@@ -122,7 +122,7 @@ export function ClubPictureSettings({ club }: { club: Club }) {
           <span className="relative block overflow-hidden rounded-[calc(var(--r-card)-0.75rem)]">
             <ClubCover club={club} art={chosenArt ?? automatic} picture={shownPicture} className="h-36 w-full" />
             <span aria-hidden className="absolute inset-0 bg-[linear-gradient(to_top,rgb(0_0_0/0.7),transparent_60%)]" />
-            <span className="font-display absolute inset-x-4 bottom-3 truncate text-title2 text-white [text-shadow:0_1px_3px_rgb(0_0_0/0.5)]">
+            <span className="font-display absolute inset-x-4 bottom-3 truncate text-title2 text-white">
               {club.name}
             </span>
           </span>

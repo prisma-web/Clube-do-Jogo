@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { Flag, ShoppingBag, UserPlus, UsersRound } from "lucide-react";
+import { Flag, ShoppingBag } from "lucide-react";
 import { useClub } from "@/components/club-provider";
 import { useApp } from "@/components/app-provider";
 import { createClient } from "@/lib/supabase/client";
@@ -104,8 +104,6 @@ export default function ClubSettings() {
     }
   }
 
-  const canInvite = admin || form.invites;
-
   return (
     <Page width="sm">
       <PageHeader
@@ -199,17 +197,10 @@ export default function ClubSettings() {
             />
           }
         />
-        <ListRow
-          leading={<UserPlus className="size-5 text-accent-text" />}
-          title={<span className={canInvite ? "text-accent-text" : "text-label-3"}>Criar convite</span>}
-          subtitle={admin ? "E ver ou revogar os convites do clube" : undefined}
-          href={canInvite ? `/c/${club.slug}/convites` : undefined}
-        />
       </ListSection>
       </div>
 
       <ListSection>
-        <ListRow leading={<UsersRound className="size-5" />} title="Membros" href={`/c/${club.slug}/membros`} />
         <ListRow leading={<Flag className="size-5" />} title="Denúncias e moderação" href={`/c/${club.slug}/moderacao`} />
         <ListRow leading={<ShoppingBag className="size-5" />} title="Premium do clube" href={`/c/${club.slug}/loja`} />
       </ListSection>

@@ -14,7 +14,7 @@ function shortMonth(month: string) {
 export function relationHref(relation: GameClubRelation) {
   const club = `/c/${encodeURIComponent(relation.club_slug)}`;
   if (relation.kind === "current") return club;
-  if (relation.kind === "voting") return `${club}/ranking`;
+  if (relation.kind === "voting") return `${club}?aba=votacao`;
   return `${club}/ciclos/${relation.month}`;
 }
 

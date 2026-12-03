@@ -88,7 +88,7 @@ export default function RootLayout({
             id="theme-init"
             suppressHydrationWarning
             dangerouslySetInnerHTML={{
-              __html: `try{var t=${forceDefaultTheme ? "'original'" : "localStorage.getItem('clube-do-jogo:theme')"};var a=${JSON.stringify(legacyThemeAliases)};var c=${JSON.stringify(themeBootColors)};t=a[t]||t;if(c[t]){document.documentElement.dataset.theme=t;var m=document.querySelector('meta[name="theme-color"]');if(m)m.content=c[t]}if(localStorage.getItem('clube-do-jogo:reduce-motion')==='true')document.documentElement.dataset.reduceMotion='true'}catch(e){}`,
+              __html: `try{var t=${forceDefaultTheme ? "'original'" : "localStorage.getItem('clube-do-jogo:theme')"};var c=${JSON.stringify(themeBootColors)};var a=${JSON.stringify(legacyThemeAliases)};if(a[t])t=a[t];if(c[t]){document.documentElement.dataset.theme=t;var m=document.querySelector('meta[name="theme-color"]');if(m)m.content=c[t]}if(localStorage.getItem('clube-do-jogo:reduce-motion')==='true')document.documentElement.dataset.reduceMotion='true'}catch(e){}`,
             }}
           />
         )}

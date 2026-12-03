@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Clock, Crown, NotebookPen, NotebookText } from "lucide-react";
+import { NotebookPen, NotebookText } from "lucide-react";
 import Link from "@/components/app-link";
 import { SectionLink } from "@/components/section-link";
 import { CustomGameBadge } from "@/components/custom-game/custom-game-badge";
@@ -11,6 +11,7 @@ import { personal, useDiary } from "@/components/diary/scope";
 import { progressMeta, type ClassProgressRow } from "@/components/progress-list";
 import { AvatarStack } from "@/components/ui/avatar";
 import { Button, ButtonLink } from "@/components/ui/button";
+import { Poster } from "@/components/ui/poster";
 import { useStaleQuery } from "@/hooks/use-stale-query";
 import { diaryKeys, fetchGameDiary, type DiaryGame, type GameDiary } from "@/lib/diary";
 import type { ClubCycle, Game } from "@/lib/types";
@@ -32,6 +33,11 @@ function cycleTiming(cycle: ClubCycle, past: boolean) {
   return "Encerrando";
 }
 
+const statusDot: Record<ClassProgressRow["status"], string> = {
+  finished: "bg-sys-green",
+  started: "bg-sys-blue",
+  not_started: "bg-label-3",
+};
 const groupOrder = ["finished", "started", "not_started"] as const;
 const groupLabel: Record<ClassProgressRow["status"], (count: number) => string> = {
   finished: (count) => (count === 1 ? "finalizou" : "finalizaram"),
@@ -39,7 +45,15 @@ const groupLabel: Record<ClassProgressRow["status"], (count: number) => string> 
   not_started: (count) => (count === 1 ? "não começou" : "não começaram"),
 };
 
-function MemberStrip({ rows, href, max = 4 }: { rows: readonly ClassProgressRow[]; href?: string; max?: number }) {
+function MemberStrip({
+  rows,
+  href,
+  onOpen,
+}: {
+  rows: readonly ClassProgressRow[];
+  href?: string;
+  onOpen?: () => void;
+}) {
   const label = `Progresso do clube: ${rows
     .map((row) => `${row.profile.name || "Membro"}, ${progressMeta[row.status].label.toLowerCase()}`)
     .join("; ")}`;
@@ -48,30 +62,30 @@ function MemberStrip({ rows, href, max = 4 }: { rows: readonly ClassProgressRow[
     .filter((group) => group.rows.length > 0);
   const content = groups.map(({ status, rows: members }) => {
     return (
-      <span key={status} aria-hidden className="cycle-hero-group" data-status={status}>
+      <span key={status} aria-hidden className="inline-flex flex-col items-start gap-1.5">
         <AvatarStack
           people={members.map((row) => ({ ...row.profile, id: row.user_id }))}
-          max={max}
+          max={4}
           size="size-8"
         />
         <span className="flex items-center gap-1.5 whitespace-nowrap text-footnote text-label-2">
-          <span className="cycle-hero-dot" />
+          <span className={cn("size-2 shrink-0 rounded-full", statusDot[status])} />
           <span className="tabular font-semibold text-label">{members.length}</span>
           {groupLabel[status](members.length)}
         </span>
       </span>
     );
   });
-  const className = "flex min-h-11 min-w-0 flex-wrap items-start justify-center gap-x-6 gap-y-3 sm:justify-start";
+  const className = "flex min-h-11 min-w-0 flex-wrap items-start gap-x-6 gap-y-3 text-left";
   const linkClass = cn(className, "rounded-button transition-opacity hover:opacity-85");
-  return href?.startsWith("#") ? (
+  return onOpen ? (
+    <button type="button" onClick={onOpen} aria-label={label} className={linkClass}>
+      {content}
+    </button>
+  ) : href?.startsWith("#") ? (
     <SectionLink section={href.slice(1)} aria-label={label} className={linkClass}>
       {content}
     </SectionLink>
-  ) : href ? (
-    <Link href={href} aria-label={label} className={linkClass}>
-      {content}
-    </Link>
   ) : (
     <div role="img" aria-label={label} className={className}>
       {content}
@@ -104,13 +118,13 @@ export const CycleActions = personal(function CycleActions({
     if (status !== undefined) report.current?.(status);
   }, [status]);
   return (
-    <div className="flex min-h-11 flex-wrap items-center justify-center gap-2 sm:justify-start">
-      <Button onClick={() => setLogOpen(true)} className="px-5">
+    <div className="grid min-h-11 grid-cols-2 items-center gap-2 sm:flex sm:flex-wrap">
+      <Button onClick={() => setLogOpen(true)} className="px-4 sm:px-5">
         <NotebookPen aria-hidden />
         Registrar
       </Button>
-      <GameStatusMenu game={game} />
-      <ButtonLink href={`/jogos/${game.id}/anotacoes`} variant="plain" className="px-3">
+      <GameStatusMenu game={game} className="min-w-0 sm:min-w-[9.75rem]" />
+      <ButtonLink href={`/jogos/${game.id}/anotacoes`} variant="plain" className="col-span-2 px-3">
         <NotebookText aria-hidden />
         Suas anotações
       </ButtonLink>
@@ -125,6 +139,7 @@ export function CycleHero({
   past = false,
   rows,
   progressHref,
+  onOpenProgress,
   actions,
   headingLevel = 2,
 }: {
@@ -133,63 +148,55 @@ export function CycleHero({
   past?: boolean;
   rows?: readonly ClassProgressRow[];
   progressHref?: string;
+  onOpenProgress?: () => void;
   actions?: React.ReactNode;
   headingLevel?: 1 | 2;
 }) {
-  const cover = game.image_url?.trim() || null;
+  const art = game.screenshot_urls?.[0]?.trim() || null;
   const Heading = headingLevel === 1 ? "h1" : "h2";
+  const name = cycleGameName(cycle, { withYear: past });
   const timing = cycleTiming(cycle, past);
   return (
-    <section aria-label={`${cycleGameName(cycle, { withYear: past })}: ${game.title}`} className="cycle-hero" data-past={past || undefined}>
-      {cover && (
-        <div aria-hidden className="cycle-hero-backdrop">
-          <img src={cover} alt="" />
+    <section
+      aria-label={`${name}: ${game.title}`}
+      className={cn("card overflow-hidden", art && "min-[720px]:grid min-[720px]:grid-cols-[minmax(0,1fr)_42%]")}
+    >
+      {art && (
+        <div className="relative aspect-[5/2] bg-fill-3 min-[720px]:order-2 min-[720px]:aspect-auto">
+          <img src={art} alt="" className="absolute inset-0 size-full object-cover" />
         </div>
       )}
-      <div aria-hidden className="cycle-hero-shade" />
-      <div className="relative grid justify-items-center gap-x-8 px-5 pb-6 pt-6 text-center sm:grid-cols-[auto_minmax(0,1fr)] sm:items-center sm:justify-items-start sm:px-8 sm:py-8 sm:text-left">
-        <Link
-          href={`/jogos/${game.id}`}
-          aria-label={`Ficha de ${game.title}`}
-          className="cycle-hero-cover-link order-2 mt-4 block w-[9.5rem] sm:order-none sm:row-span-2 sm:mt-0 sm:w-48 min-[1100px]:w-52"
-        >
-          {cover ? (
-            <img src={cover} alt="" className="cycle-hero-cover aspect-[3/4] w-full object-cover" />
-          ) : (
-            <span className="cycle-hero-cover grid aspect-[3/4] w-full place-items-center bg-fill-3 px-3 text-subhead font-medium text-label-2">
-              {game.title}
-            </span>
-          )}
-        </Link>
-        <div className="order-1 flex min-w-0 flex-col items-center sm:order-none sm:items-start sm:self-end">
-          <p className="cycle-hero-chip">
-            <Crown aria-hidden className="cycle-hero-crown size-4" strokeWidth={1.8} />
-            {cycleGameName(cycle, { withYear: past })}
-          </p>
-        </div>
-        <div className="order-3 flex w-full min-w-0 flex-col items-center sm:order-none sm:items-start sm:self-start">
-          <Heading className="cycle-hero-title font-display mt-4 max-w-xl text-label [overflow-wrap:anywhere] sm:mt-3">
-            <Link href={`/jogos/${game.id}`} className="hover:underline hover:decoration-2 hover:underline-offset-4">
-              {game.title}
-            </Link>
-          </Heading>
-          <CustomGameBadge game={game} className="mt-2" />
-          {game.description && (
-            <p className="cycle-hero-description mt-2 line-clamp-2 max-w-lg text-subhead text-label-2">
-              {game.description}
-            </p>
-          )}
-          {timing && (
-            <p className="cycle-hero-timing mt-3 inline-flex min-h-7 items-center gap-1.5 rounded-button px-3 text-footnote font-semibold">
-              <Clock aria-hidden className="size-3.5" strokeWidth={2.4} />
-              {timing}
-            </p>
-          )}
-          <div className="mt-4 min-h-14 w-full">
-            {rows && rows.length > 0 && <MemberStrip rows={rows} href={progressHref} />}
+      <div className="relative space-y-4 p-4 sm:p-6">
+        <div className="flex gap-4 sm:gap-6">
+          <Link
+            href={`/jogos/${game.id}`}
+            aria-label={`Ficha de ${game.title}`}
+            className={cn("block w-28 shrink-0 self-start sm:w-36", art && "-mt-14 min-[720px]:mt-0")}
+          >
+            <Poster
+              src={game.image_url}
+              title={game.title}
+              className={cn("w-full", art && "shadow-[0_0_0_3px_var(--bg-2)] min-[720px]:shadow-none")}
+            />
+          </Link>
+          <div className="min-w-0 flex-1">
+            <p className="text-subhead text-label-2">{name}</p>
+            <Heading className="font-display mt-0.5 text-title1 text-label [overflow-wrap:anywhere] sm:text-large-title">
+              <Link href={`/jogos/${game.id}`} className="hover:underline hover:decoration-2 hover:underline-offset-4">
+                {game.title}
+              </Link>
+            </Heading>
+            <CustomGameBadge game={game} className="mt-2" />
+            {timing && <p className="tabular mt-1 text-subhead font-medium text-label">{timing}</p>}
+            {game.description && (
+              <p className="mt-2 hidden max-w-lg text-subhead text-label-2 sm:line-clamp-2">{game.description}</p>
+            )}
           </div>
-          {actions && <div className="mt-4 w-full">{actions}</div>}
         </div>
+        <div id={onOpenProgress ? "progresso" : undefined} className="min-h-14 scroll-mt-24">
+          {rows && rows.length > 0 && <MemberStrip rows={rows} href={progressHref} onOpen={onOpenProgress} />}
+        </div>
+        {actions}
       </div>
     </section>
   );
