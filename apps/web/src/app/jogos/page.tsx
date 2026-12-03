@@ -293,7 +293,7 @@ export default function AllGamesPage() {
             />
           </span>
         </div>
-        <ChipRow label="Ordenar por" exclusive>
+        <ChipRow label="Jogos a mostrar" exclusive>
           {sources
             .filter((item) => !localCatalogPreview || item.value !== "rated")
             .map(({ value, label, Icon }) => (
