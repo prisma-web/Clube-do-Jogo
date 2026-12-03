@@ -103,6 +103,8 @@ step('the founding club keeps voting without a limit, above the free member cap'
   await db.query('SET LOCAL session_replication_role = replica');
   await db.query("INSERT INTO club_memberships(club_id, user_id, role, status) VALUES ($1, $2, 'member', 'active')", [FOUNDING_CLUB, w.U.A]);
   await db.query('UPDATE club_settings SET vote_limit_custom = false WHERE club_id = $1', [FOUNDING_CLUB]);
+  await db.query("UPDATE club_cycles SET status = 'closed' WHERE club_id = $1", [FOUNDING_CLUB]);
+  await db.query("INSERT INTO club_cycles(club_id, month, game_id, status, started_at, ends_at) VALUES ($1, '2087-03', $2, 'active', now(), now() + interval '30 days')", [FOUNDING_CLUB, w.GAMES[0]]);
   await db.query('SET LOCAL session_replication_role = origin');
 
   await as('A');
