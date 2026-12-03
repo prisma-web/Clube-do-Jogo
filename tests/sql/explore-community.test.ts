@@ -268,6 +268,6 @@ step('staff posts: everybody reads what is published, only an admin writes', asy
 step('search_key is the same normalisation the catalog search uses', async () => {
   const samples = ['Pokémon: Édition', 'Ação & Aventura!', 'ŁÓDŹ  ñandú', '', '%_'];
   assert.deepEqual(
-    (await rows<{ key: string }>('SELECT search_key(s) AS key FROM unnest($1::text[]) WITH ORDINALITY t(s, n) ORDER BY n', [samples])).map((row) => row.key),
+    (await rows<{ key: string }>('SELECT private.search_key(s) AS key FROM unnest($1::text[]) WITH ORDINALITY t(s, n) ORDER BY n', [samples])).map((row) => row.key),
     (await rows<{ key: string }>(`SELECT ${normalizedSql('s')} AS key FROM unnest($1::text[]) WITH ORDINALITY t(s, n) ORDER BY n`, [samples])).map((row) => row.key));
 });

@@ -1,17 +1,17 @@
 BEGIN;
 
-CREATE OR REPLACE FUNCTION public.search_key(value text) RETURNS text
+CREATE OR REPLACE FUNCTION private.search_key(value text) RETURNS text
 LANGUAGE sql IMMUTABLE PARALLEL SAFE AS $$
  SELECT btrim(regexp_replace(translate(lower(value),
   'áàâãäåāăąçćčďéèêëēėęěíìîïīįłñńňóòôõöøōőřśšşťúùûüūůűųýÿžźż',
   'aaaaaaaaacccdeeeeeeeeiiiiiilnnnoooooooorssstuuuuuuuuyyzzz'), '[^a-z0-9]+', ' ', 'g'));
 $$;
 
-CREATE OR REPLACE FUNCTION public.matches_search(haystack text, search text) RETURNS boolean
+CREATE OR REPLACE FUNCTION private.matches_search(haystack text, search text) RETURNS boolean
 LANGUAGE sql IMMUTABLE PARALLEL SAFE AS $$
- SELECT btrim(coalesce(search, '')) = '' OR (public.search_key(search) <> '' AND NOT EXISTS (
-  SELECT 1 FROM unnest(string_to_array(public.search_key(search), ' ')) word
-  WHERE (' ' || public.search_key(coalesce(haystack, ''))) NOT LIKE '% ' || word || '%'));
+ SELECT btrim(coalesce(search, '')) = '' OR (private.search_key(search) <> '' AND NOT EXISTS (
+  SELECT 1 FROM unnest(string_to_array(private.search_key(search), ' ')) word
+  WHERE (' ' || private.search_key(coalesce(haystack, ''))) NOT LIKE '% ' || word || '%'));
 $$;
 
 CREATE INDEX IF NOT EXISTS game_lists_public_recent ON public.game_lists (updated_at DESC, id) WHERE visibility = 'public';
@@ -93,7 +93,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
      ORDER BY l.created_at DESC LIMIT 1),
     (SELECT gl.created_at FROM game_lists gl WHERE gl.owner_id = p.id AND gl.visibility = 'public' AND private.list_has_games(gl.id)
      ORDER BY gl.created_at DESC LIMIT 1)) AS last_public_at
-  FROM me, profiles p WHERE NOT (p.id = ANY (me.blocked)) AND matches_search(p.name, search))
+  FROM me, profiles p WHERE NOT (p.id = ANY (me.blocked)) AND private.matches_search(p.name, search))
  SELECT * FROM people p WHERE p.last_public_at IS NOT NULL OR p.is_self OR p.is_friend OR p.i_follow OR p.follows_me;
 $$;
 
@@ -137,10 +137,10 @@ BEGIN
    SELECT l FROM game_lists l
    WHERE l.visibility = 'public'
     AND (btrim(coalesce(search, '')) = ''
-     OR matches_search(concat_ws(' ', l.title, l.description, private.person_card(l.owner_id)->>'name'), search))
+     OR private.matches_search(concat_ws(' ', l.title, l.description, private.person_card(l.owner_id)->>'name'), search))
     AND CASE WHEN wanted IS NULL THEN private.list_has_games(l.id)
      ELSE EXISTS (SELECT 1 FROM game_list_items i WHERE i.list_id = l.id AND i.game_id = ANY (wanted)) END
-   ORDER BY CASE WHEN btrim(coalesce(search, '')) <> '' THEN NOT matches_search(l.title, search) END,
+   ORDER BY CASE WHEN btrim(coalesce(search, '')) <> '' THEN NOT private.matches_search(l.title, search) END,
     CASE WHEN sort = 'size' THEN (SELECT count(*) FROM game_list_items i WHERE i.list_id = l.id) END DESC,
     l.updated_at DESC, l.id
    LIMIT size + 1 OFFSET greatest(0, coalesce(page_offset, 0))) found) page;
@@ -164,10 +164,10 @@ BEGIN
   SELECT found.*, row_number() OVER () AS place FROM (
    SELECT * FROM private.listed_people(search) x
    WHERE (typed OR NOT x.is_self) AND (sort <> 'suggested' OR NOT (x.is_self OR x.i_follow))
-   ORDER BY CASE WHEN typed THEN search_key(x.name) NOT LIKE search_key(search) || '%' END,
+   ORDER BY CASE WHEN typed THEN private.search_key(x.name) NOT LIKE private.search_key(search) || '%' END,
     CASE WHEN sort = 'suggested' THEN x.follows_me::int + x.is_friend::int END DESC,
     CASE WHEN sort <> 'name' THEN x.last_public_at END DESC NULLS LAST,
-    search_key(x.name), x.id
+    private.search_key(x.name), x.id
    LIMIT size + 1 OFFSET greatest(0, coalesce(page_offset, 0))) found) p;
  RETURN jsonb_build_object('items', items - size, 'has_more', jsonb_array_length(items) > size);
 END $$;
@@ -254,19 +254,21 @@ BEGIN
     ORDER BY l.created_at DESC, l.id LIMIT 8) r));
 END $$;
 
-REVOKE ALL ON FUNCTION private.assure_reader(), private.friend_ids(), private.person_card(uuid), private.listed_people(text),
+REVOKE ALL ON FUNCTION private.search_key(text), private.matches_search(text, text), private.assure_reader(),
+ private.friend_ids(), private.person_card(uuid), private.listed_people(text),
  private.log_card(public.game_logs), private.list_card(public.game_lists),
  private.list_has_games(uuid, integer) FROM PUBLIC;
 GRANT USAGE ON SCHEMA private TO anon;
-GRANT EXECUTE ON FUNCTION private.assure_reader(), private.person_card(uuid), private.listed_people(text), private.blocked_pair_ids(),
+GRANT EXECUTE ON FUNCTION private.search_key(text), private.matches_search(text, text), private.assure_reader(),
+ private.person_card(uuid), private.listed_people(text), private.blocked_pair_ids(),
  private.log_card(public.game_logs), private.list_card(public.game_lists),
  private.list_has_games(uuid, integer) TO anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION private.friend_ids() TO authenticated, service_role;
 
-REVOKE ALL ON FUNCTION public.search_key(text), public.matches_search(text, text),
+REVOKE ALL ON FUNCTION
  public.search_lists(text, text[], text[], integer, integer, text, integer, integer), public.search_people(text, text, integer, integer),
  public.trending_games(integer), public.explore_home(), public.explore_friends() FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.search_key(text), public.matches_search(text, text),
+GRANT EXECUTE ON FUNCTION
  public.search_lists(text, text[], text[], integer, integer, text, integer, integer), public.search_people(text, text, integer, integer),
  public.trending_games(integer), public.explore_home() TO anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.explore_friends() TO authenticated, service_role;

@@ -13,7 +13,7 @@ export function publicCatalogGame<T extends Game>(game: T): Game {
 
 const UUID = "[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}";
 const publicCatalogApi = new RegExp(
-  `^/api/(?:discover|search|platforms/search|games/${UUID}(?:/mugshots)?)$`,
+  `^/api/(?:discover|explore|search(?:/all)?|platforms/search|games/${UUID}(?:/mugshots)?)$`,
   "i",
 );
 

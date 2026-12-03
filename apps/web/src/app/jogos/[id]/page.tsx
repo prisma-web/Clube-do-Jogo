@@ -18,7 +18,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { gameDescriptionPreview, genreLabels, platformLabel } from "@clube-do-jogo/domain";
-import { platformId } from "@/lib/catalog-taxonomy";
+import { platformId } from "@clube-do-jogo/domain/catalog-taxonomy";
 import { fetchGame, fetchUserPlatforms } from "@/lib/data";
 import { clientLocalDevelopment } from "@/lib/local-preview";
 import type { Game, UserPlatform } from "@/lib/types";
