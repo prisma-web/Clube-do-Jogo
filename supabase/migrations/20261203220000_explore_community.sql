@@ -1,17 +1,17 @@
 BEGIN;
 
 CREATE OR REPLACE FUNCTION public.search_key(value text) RETURNS text
-LANGUAGE sql IMMUTABLE PARALLEL SAFE SET search_path = public AS $$
+LANGUAGE sql IMMUTABLE PARALLEL SAFE AS $$
  SELECT btrim(regexp_replace(translate(lower(value),
   'áàâãäåāăąçćčďéèêëēėęěíìîïīįłñńňóòôõöøōőřśšşťúùûüūůűųýÿžźż',
   'aaaaaaaaacccdeeeeeeeeiiiiiilnnnoooooooorssstuuuuuuuuyyzzz'), '[^a-z0-9]+', ' ', 'g'));
 $$;
 
 CREATE OR REPLACE FUNCTION public.matches_search(haystack text, search text) RETURNS boolean
-LANGUAGE sql IMMUTABLE PARALLEL SAFE SET search_path = public AS $$
- SELECT btrim(coalesce(search, '')) = '' OR (search_key(search) <> '' AND NOT EXISTS (
-  SELECT 1 FROM unnest(string_to_array(search_key(search), ' ')) word
-  WHERE (' ' || search_key(coalesce(haystack, ''))) NOT LIKE '% ' || word || '%'));
+LANGUAGE sql IMMUTABLE PARALLEL SAFE AS $$
+ SELECT btrim(coalesce(search, '')) = '' OR (public.search_key(search) <> '' AND NOT EXISTS (
+  SELECT 1 FROM unnest(string_to_array(public.search_key(search), ' ')) word
+  WHERE (' ' || public.search_key(coalesce(haystack, ''))) NOT LIKE '% ' || word || '%'));
 $$;
 
 CREATE INDEX IF NOT EXISTS game_lists_public_recent ON public.game_lists (updated_at DESC, id) WHERE visibility = 'public';
@@ -72,28 +72,29 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
  FROM (SELECT target_user) t LEFT JOIN profiles p ON p.id = target_user;
 $$;
 
+CREATE OR REPLACE FUNCTION private.list_has_games(target_list uuid, at_least integer DEFAULT 1) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
+ SELECT count(*) >= at_least FROM (
+  SELECT 1 FROM game_list_items i JOIN games g ON g.id = i.game_id
+  WHERE i.list_id = target_list AND g.custom_club_id IS NULL LIMIT at_least) found;
+$$;
+
 CREATE OR REPLACE FUNCTION private.listed_people(search text DEFAULT NULL)
 RETURNS TABLE (id uuid, name text, bio text, avatar_url text, avatar_crop jsonb, is_self boolean, i_follow boolean, follows_me boolean,
   is_friend boolean, last_public_at timestamptz)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
- SELECT p.id, p.name, p.bio, p.avatar_url, p.avatar_crop, r.is_self, r.i_follow, r.follows_me, r.is_friend, s.last_public_at
- FROM (SELECT auth.uid() AS uid, private.friend_ids() AS friends, private.blocked_pair_ids() AS blocked) me
- CROSS JOIN profiles p
- CROSS JOIN LATERAL (SELECT
-   p.id IS NOT DISTINCT FROM me.uid AS is_self,
-   p.id = ANY (me.friends) AS is_friend,
-   EXISTS (SELECT 1 FROM user_follows f WHERE f.follower_id = me.uid AND f.followee_id = p.id) AS i_follow,
-   EXISTS (SELECT 1 FROM user_follows f WHERE f.follower_id = p.id AND f.followee_id = me.uid) AS follows_me) r
- CROSS JOIN LATERAL (SELECT greatest(
-   (SELECT max(l.created_at) FROM game_logs l JOIN games g ON g.id = l.game_id
-    WHERE l.user_id = p.id AND l.visibility = 'public' AND g.custom_club_id IS NULL),
-   (SELECT max(gl.updated_at) FROM game_lists gl
-    WHERE gl.owner_id = p.id AND gl.visibility = 'public' AND EXISTS (
-     SELECT 1 FROM game_list_items i JOIN games g ON g.id = i.game_id
-     WHERE i.list_id = gl.id AND g.custom_club_id IS NULL))) AS last_public_at) s
- WHERE NOT (p.id = ANY (me.blocked))
-   AND (s.last_public_at IS NOT NULL OR r.is_self OR r.is_friend OR r.i_follow OR r.follows_me)
-   AND matches_search(p.name, search);
+ WITH me AS MATERIALIZED (SELECT auth.uid() AS uid, private.friend_ids() AS friends, private.blocked_pair_ids() AS blocked,
+   coalesce((SELECT array_agg(f.followee_id) FROM user_follows f WHERE f.follower_id = auth.uid()), '{}') AS followees,
+   coalesce((SELECT array_agg(f.follower_id) FROM user_follows f WHERE f.followee_id = auth.uid()), '{}') AS followers),
+ people AS (
+  SELECT p.id, p.name, p.bio, p.avatar_url, p.avatar_crop, p.id IS NOT DISTINCT FROM me.uid AS is_self, p.id = ANY (me.followees) AS i_follow,
+   p.id = ANY (me.followers) AS follows_me, p.id = ANY (me.friends) AS is_friend, greatest(
+    (SELECT l.created_at FROM game_logs l WHERE l.user_id = p.id AND l.visibility = 'public' AND is_catalog_game(l.game_id)
+     ORDER BY l.created_at DESC LIMIT 1),
+    (SELECT gl.created_at FROM game_lists gl WHERE gl.owner_id = p.id AND gl.visibility = 'public' AND private.list_has_games(gl.id)
+     ORDER BY gl.created_at DESC LIMIT 1)) AS last_public_at
+  FROM me, profiles p WHERE NOT (p.id = ANY (me.blocked)) AND matches_search(p.name, search))
+ SELECT * FROM people p WHERE p.last_public_at IS NOT NULL OR p.is_self OR p.is_friend OR p.i_follow OR p.follows_me;
 $$;
 
 CREATE OR REPLACE FUNCTION private.log_card(l public.game_logs) RETURNS jsonb
@@ -116,33 +117,29 @@ LANGUAGE sql STABLE SECURITY INVOKER SET search_path = public AS $$
        FROM game_list_items i JOIN games g ON g.id = i.game_id AND g.custom_club_id IS NULL WHERE i.list_id = l.id) i;
 $$;
 
-CREATE OR REPLACE FUNCTION private.list_has_games(target_list uuid, at_least integer DEFAULT 1, genre_patterns text[] DEFAULT NULL,
-  platform_patterns text[] DEFAULT NULL, year_from integer DEFAULT NULL, year_to integer DEFAULT NULL) RETURNS boolean
-LANGUAGE sql STABLE SECURITY INVOKER SET search_path = public AS $$
- SELECT count(*) >= at_least FROM (
-  SELECT 1 FROM game_list_items i JOIN games g ON g.id = i.game_id
-  WHERE i.list_id = target_list AND g.custom_club_id IS NULL
-   AND (genre_patterns IS NULL OR EXISTS (SELECT 1 FROM unnest(g.genres) x WHERE x ILIKE ANY (genre_patterns)))
-   AND (platform_patterns IS NULL OR EXISTS (SELECT 1 FROM unnest(g.platforms) x WHERE x ILIKE ANY (platform_patterns)))
-   AND (year_from IS NULL OR g.release_year >= year_from)
-   AND (year_to IS NULL OR g.release_year <= year_to)
-  LIMIT at_least) found;
-$$;
-
 CREATE OR REPLACE FUNCTION public.search_lists(search text DEFAULT NULL, genre_patterns text[] DEFAULT NULL, platform_patterns text[] DEFAULT NULL,
   year_from integer DEFAULT NULL, year_to integer DEFAULT NULL, sort text DEFAULT 'recent', page_offset integer DEFAULT 0, page_size integer DEFAULT 24)
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path = public SET plan_cache_mode = force_custom_plan AS $$
-DECLARE size integer := greatest(1, least(coalesce(page_size, 24), 40)); items jsonb;
+DECLARE size integer := greatest(1, least(coalesce(page_size, 24), 40)); wanted uuid[]; items jsonb;
 BEGIN
  PERFORM private.assure_reader();
  IF sort NOT IN ('recent', 'size') THEN RAISE EXCEPTION 'Invalid sort' USING ERRCODE = '22023'; END IF;
+ IF coalesce(genre_patterns, platform_patterns) IS NOT NULL OR coalesce(year_from, year_to) IS NOT NULL THEN
+  SELECT coalesce(array_agg(g.id), '{}') INTO wanted FROM games g
+  WHERE g.custom_club_id IS NULL
+   AND (genre_patterns IS NULL OR EXISTS (SELECT 1 FROM unnest(g.genres) x WHERE x ILIKE ANY (genre_patterns)))
+   AND (platform_patterns IS NULL OR EXISTS (SELECT 1 FROM unnest(g.platforms) x WHERE x ILIKE ANY (platform_patterns)))
+   AND (year_from IS NULL OR g.release_year >= year_from)
+   AND (year_to IS NULL OR g.release_year <= year_to);
+ END IF;
  SELECT coalesce(jsonb_agg(private.list_card(page.l) ORDER BY page.place), '[]'::jsonb) INTO items FROM (
   SELECT found.l, row_number() OVER () AS place FROM (
    SELECT l FROM game_lists l
    WHERE l.visibility = 'public'
     AND (btrim(coalesce(search, '')) = ''
      OR matches_search(concat_ws(' ', l.title, l.description, private.person_card(l.owner_id)->>'name'), search))
-    AND private.list_has_games(l.id, 1, genre_patterns, platform_patterns, year_from, year_to)
+    AND CASE WHEN wanted IS NULL THEN private.list_has_games(l.id)
+     ELSE EXISTS (SELECT 1 FROM game_list_items i WHERE i.list_id = l.id AND i.game_id = ANY (wanted)) END
    ORDER BY CASE WHEN btrim(coalesce(search, '')) <> '' THEN NOT matches_search(l.title, search) END,
     CASE WHEN sort = 'size' THEN (SELECT count(*) FROM game_list_items i WHERE i.list_id = l.id) END DESC,
     l.updated_at DESC, l.id
@@ -183,9 +180,8 @@ BEGIN
  IF me IS NOT NULL THEN
   SELECT coalesce(array_agg(s), '{}') INTO shelves FROM game_statuses s WHERE s.updated_at > since AND s.status <> 'abandoned';
  END IF;
- RETURN (SELECT coalesce(jsonb_agg(jsonb_build_object('people', t.people, 'game', jsonb_build_object(
-   'id', g.id, 'title', g.title, 'image_url', g.image_url, 'release_year', g.release_year)) ORDER BY t.people DESC, t.latest DESC, t.game_id), '[]'::jsonb)
-  FROM (
+ RETURN (
+  WITH activity AS MATERIALIZED (
    SELECT a.game_id, count(DISTINCT a.user_id) AS people, max(a.at) AS latest FROM (
     SELECT l.game_id, l.user_id, l.created_at AS at FROM game_logs l WHERE l.visibility = 'public' AND l.created_at > since
     UNION ALL
@@ -194,10 +190,12 @@ BEGIN
     UNION ALL
     SELECT s.game_id, s.user_id, s.updated_at FROM unnest(shelves) s) a
    WHERE a.user_id IS DISTINCT FROM me AND NOT (a.user_id = ANY (blocked))
-    AND EXISTS (SELECT 1 FROM games x WHERE x.id = a.game_id AND x.custom_club_id IS NULL)
-   GROUP BY a.game_id HAVING count(DISTINCT a.user_id) >= 2
-   ORDER BY people DESC, latest DESC, a.game_id LIMIT greatest(1, least(coalesce(page_size, 12), 40))) t
-  JOIN games g ON g.id = t.game_id);
+   GROUP BY a.game_id HAVING count(DISTINCT a.user_id) >= 2)
+  SELECT coalesce(jsonb_agg(jsonb_build_object('people', t.people, 'game', jsonb_build_object(
+    'id', t.id, 'title', t.title, 'image_url', t.image_url, 'release_year', t.release_year)) ORDER BY t.people DESC, t.latest DESC, t.id), '[]'::jsonb)
+  FROM (SELECT a.people, a.latest, g.id, g.title, g.image_url, g.release_year
+   FROM activity a JOIN games g ON g.id = a.game_id AND g.custom_club_id IS NULL
+   ORDER BY a.people DESC, a.latest DESC, g.id LIMIT greatest(1, least(coalesce(page_size, 12), 40))) t);
 END $$;
 
 CREATE OR REPLACE FUNCTION public.explore_home() RETURNS jsonb
@@ -258,11 +256,11 @@ END $$;
 
 REVOKE ALL ON FUNCTION private.assure_reader(), private.friend_ids(), private.person_card(uuid), private.listed_people(text),
  private.log_card(public.game_logs), private.list_card(public.game_lists),
- private.list_has_games(uuid, integer, text[], text[], integer, integer) FROM PUBLIC;
+ private.list_has_games(uuid, integer) FROM PUBLIC;
 GRANT USAGE ON SCHEMA private TO anon;
 GRANT EXECUTE ON FUNCTION private.assure_reader(), private.person_card(uuid), private.listed_people(text), private.blocked_pair_ids(),
  private.log_card(public.game_logs), private.list_card(public.game_lists),
- private.list_has_games(uuid, integer, text[], text[], integer, integer) TO anon, authenticated, service_role;
+ private.list_has_games(uuid, integer) TO anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION private.friend_ids() TO authenticated, service_role;
 
 REVOKE ALL ON FUNCTION public.search_key(text), public.matches_search(text, text),
