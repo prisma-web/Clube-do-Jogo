@@ -2,7 +2,7 @@ import type {
   RealtimeChannel,
   RealtimePostgresChangesPayload,
 } from '@supabase/supabase-js';
-import type { DataSupabaseClient } from './supabase';
+import { uniqueTopic, type DataSupabaseClient } from './supabase';
 import { SPOILER_HINT_MAX_LENGTH, type ClubComment, type CommentReaction, type CommentSpoiler, type Profile } from '@clube-do-jogo/domain';
 import { demoCommentsFor, demoProfiles } from '@clube-do-jogo/domain/demo';
 import type { DataScope } from './client';
@@ -478,7 +478,7 @@ function subscribeRemote(supabase: DataSupabaseClient, clubId: string, input: Co
   };
   const filter = `club_id=eq.${clubId}`;
   channel = supabase
-    .channel(`discussion:${clubId}:${input.gameId}:${input.clubMonth}`)
+    .channel(uniqueTopic(`discussion:${clubId}:${input.gameId}:${input.clubMonth}`))
     .on('postgres_changes', { event: '*', schema: 'public', table: 'club_comments', filter }, dispatch('club_comments'))
     .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'club_comments' }, dispatch('club_comments'))
     .on('postgres_changes', { event: '*', schema: 'public', table: 'comment_reactions', filter }, dispatch('comment_reactions'))

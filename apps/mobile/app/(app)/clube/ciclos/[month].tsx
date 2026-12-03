@@ -60,7 +60,7 @@ function PastCycle({ cycle, gameId }: { cycle: NonNullable<ReturnType<typeof use
   return (
     <View style={styles.content}>
       <CycleHero game={cycle.game!} cycle={cycle} past rows={rows} />
-      <View>
+      <View style={styles.tabs}>
         <SwipeTabs options={TABS} value={tab} onChange={setTab} accessibilityLabel="Seções do ciclo" style={styles.panels}>
           {item => item === 'conversa' ? (
             <Timeline gameId={gameId} clubMonth={cycle.month} />
@@ -98,7 +98,8 @@ function PastCycle({ cycle, gameId }: { cycle: NonNullable<ReturnType<typeof use
 }
 
 const useStyles = themedStyles(colors => ({
-  content: { gap: spacing.lg },
+  content: { flexGrow: 1, gap: spacing.lg },
+  tabs: { flexGrow: 1 },
   panels: { marginTop: spacing.lg },
   card: { borderRadius: radii.xl, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.surfaceSofter, padding: spacing.md, gap: spacing.sm },
   muted: { fontSize: 14, color: colors.zinc500 },

@@ -1,6 +1,6 @@
 "use client";
 
-import { createDataClient, type DataClient, type TablesUpdate } from "@clube-do-jogo/data";
+import { createDataClient, uniqueTopic, type DataClient, type TablesUpdate } from "@clube-do-jogo/data";
 import {
   createContext,
   useCallback,
@@ -444,7 +444,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (isDemo || !userId) return;
     const client = createClient();
     const unsubscribe = subscribeChannel(client, () =>
-      client.channel(`reward-grants:${userId}`).on(
+      client.channel(uniqueTopic(`reward-grants:${userId}`)).on(
         "postgres_changes",
         {
           event: "INSERT",
@@ -765,7 +765,7 @@ function ClubStateProvider({
   useEffect(() => {
     if (isDemo || !clubId || !userId) return;
     const unsubscribe = subscribeChannel(supabase, () =>
-      supabase.channel(`cycles:${clubId}`).on(
+      supabase.channel(uniqueTopic(`cycles:${clubId}`)).on(
         "postgres_changes",
         {
           event: "*",

@@ -2,7 +2,7 @@ import type {
   RealtimeChannel,
   RealtimePostgresChangesPayload,
 } from '@supabase/supabase-js';
-import type { DataSupabaseClient } from './supabase';
+import { uniqueTopic, type DataSupabaseClient } from './supabase';
 import {
   demoGames,
   demoMonths,
@@ -227,7 +227,6 @@ type RewardSubscription = {
 };
 
 const subscriptions = new WeakMap<DataSupabaseClient, Map<string, RewardSubscription>>();
-let subscriptionId = 0;
 
 function subscribeRemote(supabase: DataSupabaseClient, input: RewardsSubscriptionOptions): () => void {
   let accounts = subscriptions.get(supabase);
@@ -244,7 +243,7 @@ function subscribeRemote(supabase: DataSupabaseClient, input: RewardsSubscriptio
     subscription = created;
     accounts.set(input.userId, created);
     created.channel = supabase
-      .channel(`reward-grants:${input.userId}:${++subscriptionId}`)
+      .channel(uniqueTopic(`reward-grants:${input.userId}`))
       .on('postgres_changes', {
         event: '*', schema: 'public', table: 'user_reward_grants', filter: `user_id=eq.${input.userId}`,
       }, payload => {

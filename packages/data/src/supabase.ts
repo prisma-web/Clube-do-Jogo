@@ -6,6 +6,12 @@ export type { Database, Json, Tables, TablesInsert, TablesUpdate } from './datab
 
 export type DataSupabaseClient = SupabaseClient<Database>;
 
+let topics = 0;
+
+export function uniqueTopic(name: string): string {
+  return `${name}:${++topics}`;
+}
+
 type DatabaseFunctions = Database['public']['Functions'];
 type RpcArgs<Fn extends keyof DatabaseFunctions> = DatabaseFunctions[Fn]['Args'];
 

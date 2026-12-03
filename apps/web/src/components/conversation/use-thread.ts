@@ -6,6 +6,7 @@ import { useApp } from "@/components/app-provider";
 import { useToast } from "@/components/ui/toast";
 import { useStaleQuery } from "@/hooks/use-stale-query";
 import { createClient } from "@/lib/supabase/client";
+import { uniqueTopic } from "@clube-do-jogo/data";
 import { subscribeChannel } from "@/lib/realtime";
 import { errorText } from "@/lib/club-rpc";
 import {
@@ -159,7 +160,7 @@ export function useThread(kind: ThreadKind, threadId: string | null) {
     };
     const unsubscribe = subscribeChannel(supabase, () =>
       supabase
-        .channel(`thread:${kind}:${threadId}`)
+        .channel(uniqueTopic(`thread:${kind}:${threadId}`))
         .on("postgres_changes", { event: "*", schema: "public", table: messages, filter: messageFilter }, onChange)
         .on(
           "postgres_changes",

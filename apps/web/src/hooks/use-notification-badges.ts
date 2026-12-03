@@ -2,6 +2,7 @@
 
 import { useEffect, useSyncExternalStore } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { uniqueTopic } from "@clube-do-jogo/data";
 import { subscribeChannel } from "@/lib/realtime";
 
 export interface NotificationBadges {
@@ -105,7 +106,7 @@ export function useNotificationBadges(accountId: string | null) {
     let timer: number | undefined;
     const unsubscribe = subscribeChannel(supabase, () =>
       supabase
-        .channel(`my-notifications:${accountId}`)
+        .channel(uniqueTopic(`my-notifications:${accountId}`))
         .on(
           "postgres_changes",
           { event: "*", schema: "public", table: "user_notifications", filter: `user_id=eq.${accountId}` },

@@ -15,8 +15,9 @@ export type RevealTarget = {
   gap?: number;
 };
 
-export function revealOffset({ offset, viewport, overlap, top, bottom, gap = KEYBOARD_GAP }: RevealTarget): number | null {
+export function revealOffset({ offset, viewport, overlap, top, bottom, gap: requestedGap }: RevealTarget): number | null {
   'worklet';
+  const gap = requestedGap ?? KEYBOARD_GAP;
   const visible = viewport - overlap;
   if (visible <= gap * 2 || bottom <= top) return null;
   const visibleBottom = offset + visible - gap;

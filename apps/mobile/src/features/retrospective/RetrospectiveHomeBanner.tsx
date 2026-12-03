@@ -47,7 +47,7 @@ function Banner({ year, endsLabel, onDismiss }: { year: number; endsLabel: strin
 }
 
 const useStyles = themedStyles(colors => ({
-  wrapper: { position: 'relative', marginBottom: spacing.lg },
+  wrapper: { position: 'relative' },
   card: { gap: spacing.sm, borderRadius: radii.xl, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.surfaceSofter, padding: spacing.md },
   top: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingRight: spacing.xl },
   text: { flex: 1, gap: 2 },

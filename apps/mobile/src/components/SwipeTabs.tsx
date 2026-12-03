@@ -202,7 +202,7 @@ export function SwipePanels<T extends string>({ tabs, value, onChange, fill = fa
       <GestureDetector gesture={pan}>
         <View
           ref={panelsRef}
-          style={[fill && panelStyles.fill, style]}
+          style={[fill ? panelStyles.fill : panelStyles.grow, style]}
           onLayout={event => width.set(event.nativeEvent.layout.width)}
           collapsable={false}
         >
@@ -252,6 +252,7 @@ const BAR_PADDING = 3;
 
 const panelStyles = StyleSheet.create({
   fill: { flex: 1 },
+  grow: { flexGrow: 1 },
   hidden: { opacity: 0 },
 });
 

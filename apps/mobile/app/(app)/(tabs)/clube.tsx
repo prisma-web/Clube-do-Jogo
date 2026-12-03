@@ -231,7 +231,7 @@ function ClubPage() {
           {!isDemo && clubs.length ? <Ionicons name="chevron-down" size={20} color={colors.zinc400} /> : null}
         </Pressable>
 
-        <View>
+        <View style={styles.tabs}>
           <SwipeTabs options={TABS} value={tab} onChange={setTab} accessibilityLabel="Seções do clube" style={styles.panels}>
             {panel}
           </SwipeTabs>
@@ -402,6 +402,7 @@ function ClubPicker({ onDone }: { onDone: () => void }) {
 
 const useStyles = themedStyles(colors => ({
   scroll: { paddingTop: spacing.md, gap: spacing.lg },
+  tabs: { flexGrow: 1 },
   panels: { marginTop: spacing.lg },
   panel: { gap: spacing.xl },
   flex: { flex: 1, minWidth: 0 },

@@ -22,6 +22,7 @@ import {
   type MeetingOption,
   type RsvpStatus,
 } from "@/lib/meetings";
+import { uniqueTopic } from "@clube-do-jogo/data";
 import { subscribeChannel } from "@/lib/realtime";
 import { createClient } from "@/lib/supabase/client";
 
@@ -42,7 +43,7 @@ function useMeetingChanges(channel: string, onChange: () => void, only?: string)
     };
     const unsubscribe = subscribeChannel(supabase, () =>
       supabase
-        .channel(channel)
+        .channel(uniqueTopic(channel))
         .on(
           "postgres_changes",
           { event: "*", schema: "public", table: "club_meetings", filter: `club_id=eq.${clubId}` },

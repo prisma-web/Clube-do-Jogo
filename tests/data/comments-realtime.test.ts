@@ -74,3 +74,20 @@ test('inserts from another game stay out', () => {
   channel.change('comment_reactions', 'INSERT', { ...reaction, id: 'reaction-2', game_id: 'game-2' });
   assert.deepEqual(events, []);
 });
+
+test('two screens can follow the same conversation', () => {
+  const open = new Set<string>();
+  const supabase = {
+    channel: (topic: string) => {
+      assert.ok(!open.has(topic), 'a subscribed channel accepts no new listeners');
+      open.add(topic);
+      return new RealtimeChannelWithoutFilteredDeletes();
+    },
+    removeChannel: async () => 'ok',
+  } as unknown as SupabaseClient;
+  const client = createCommentsClient({ supabase, clubId: 'club-1' });
+  const input = { userId: 'user-ana', isDemo: false, gameId: 'game-1', clubMonth: '2026-11', onEvent: () => undefined };
+  client.subscribe(input);
+  client.subscribe(input);
+  assert.equal(open.size, 2);
+});
