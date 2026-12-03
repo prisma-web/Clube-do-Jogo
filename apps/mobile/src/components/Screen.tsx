@@ -18,6 +18,7 @@ import { useGotyBadgeClearance } from '@/features/goty/GotyFloatingBadge';
 import { NierBackdrop } from '@/features/themes/NierBackdrop';
 import { keyboardOverlap, revealOffset } from '@/hooks/keyboard-core';
 import { panelStartOffset } from './swipe-tabs-core';
+import { usePressCancelledByDrag } from '@/hooks/use-press-cancelled-by-drag';
 import { KeyboardState, useKeyboardHeight } from '@/hooks/use-keyboard-height';
 
 const SCROLL_BOTTOM_PADDING = spacing.xxxl * 2;
@@ -56,20 +57,21 @@ export function Screen({ children, scroll = true, contentContainerStyle, onRefre
 }) {
   const theme = useNativeTheme();
   const styles = useStyles();
+  const pressGuard = usePressCancelledByDrag();
   const safeArea = [styles.safeArea, theme.scene !== 'none' && styles.safeAreaScenic];
   const shapeKey = `${theme.shape.font}-${theme.shape.decor ? 'decor' : 'plain'}`;
   const backdrop = theme.id === 'retro-tech' ? <NierBackdrop /> : null;
 
   if (!scroll) {
     return (
-      <SafeAreaView key={shapeKey} style={safeArea} edges={edges ?? ['top']}>
+      <SafeAreaView key={shapeKey} {...pressGuard} style={safeArea} edges={edges ?? ['top']}>
         {backdrop}
         <View style={[styles.content, contentContainerStyle as object]}>{children}</View>
       </SafeAreaView>
     );
   }
   return (
-    <SafeAreaView key={shapeKey} style={safeArea} edges={edges ?? ['top']}>
+    <SafeAreaView key={shapeKey} {...pressGuard} style={safeArea} edges={edges ?? ['top']}>
       {backdrop}
       <ScreenScrollBody contentContainerStyle={contentContainerStyle} onRefresh={onRefresh} refreshing={refreshing}>
         {children}

@@ -1,18 +1,18 @@
 import { createContext, useContext, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View, useWindowDimensions, type GestureResponderEvent, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, Text, View, useWindowDimensions, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native';
 import { Gesture, GestureDetector, type GestureType } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { Ionicons } from '@expo/vector-icons';
 import { useScreenScroll } from './Screen';
 import { useUiSignal } from '@/features/themes/scene-context';
+import { usePressCancelledByDrag } from '@/hooks/use-press-cancelled-by-drag';
 import { RELEASE_SPRING, TAP_TIMING } from '@/lib/motion';
 import { radii, spacing, themedStyles, useNativeTheme, useThemeColors } from '@/theme';
 import {
   SWIPE_ACTIVATE,
   SWIPE_FAIL,
   isNearScreenEdge,
-  isSidewaysDrag,
   swipeCommitIndex,
   swipeEntranceOffset,
   swipeNeighbour,
@@ -92,18 +92,6 @@ export function SegmentedTabs<T extends string>({ options, value, onChange, acce
       })}
     </View>
   );
-}
-
-function usePressCancelledByDrag() {
-  const start = useRef({ x: 0, y: 0 });
-  return useMemo(() => ({
-    onStartShouldSetResponderCapture: ({ nativeEvent }: GestureResponderEvent) => {
-      start.current = { x: nativeEvent.pageX, y: nativeEvent.pageY };
-      return false;
-    },
-    onMoveShouldSetResponderCapture: ({ nativeEvent }: GestureResponderEvent) =>
-      isSidewaysDrag(nativeEvent.pageX - start.current.x, nativeEvent.pageY - start.current.y),
-  }), []);
 }
 
 const SwipeParentContext = createContext<GestureType | null>(null);
