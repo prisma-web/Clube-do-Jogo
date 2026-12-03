@@ -17,6 +17,7 @@ import {
 import { userErrorMessage } from "./user-errors";
 
 export const DIARY_GAME_COLUMNS = "id,title,image_url,release_year,platforms,custom_club_id";
+const LIBRARY_GAME_COLUMNS = `${DIARY_GAME_COLUMNS},genres,platform_ids`;
 
 export interface DiaryGame {
   id: string;
@@ -25,6 +26,8 @@ export interface DiaryGame {
   release_year?: number | null;
   platforms?: string[] | null;
   custom_club_id?: string | null;
+  genres?: string[] | null;
+  platform_ids?: number[] | null;
 }
 
 export interface DiaryEntry extends GameLog {
@@ -49,6 +52,12 @@ export interface FavoriteEntry {
   position: number | null;
   hidden?: boolean;
   created_at: string;
+}
+
+export interface NotedGame {
+  game: DiaryGame;
+  count: number;
+  latest: string;
 }
 
 export interface ListSummary extends GameList {
@@ -158,6 +167,7 @@ export const diaryKeys = {
   people: (userId: string, direction: FollowDirection) => `diary:people:${direction}:${userId}`,
   preview: (audience: ProfileAudience, rawKey: string) => `preview:${audienceCode(audience)}:${rawKey}`,
   game: (gameId: string) => `diary:game:${gameId}`,
+  notedGames: (userId: string) => `diary:noted-games:${userId}`,
   gameNotes: (gameId: string) => `diary:game-notes:${gameId}`,
   gameClubs: (gameId: string) => `diary:game-clubs:${gameId}`,
   gameLists: (gameId: string) => `diary:game-lists:${gameId}`,
@@ -327,7 +337,7 @@ export async function fetchShelves(supabase: DataSupabaseClient, userId: string)
   const [statuses, ratings] = await Promise.all([
     supabase
       .from("game_statuses")
-      .select(`status,updated_at,game:games(${DIARY_GAME_COLUMNS})`)
+      .select(`status,updated_at,game:games(${LIBRARY_GAME_COLUMNS})`)
       .eq("user_id", userId)
       .order("updated_at", { ascending: false })
       .limit(2000),
@@ -362,7 +372,7 @@ export async function fetchShelves(supabase: DataSupabaseClient, userId: string)
 }
 
 export async function fetchFavorites(supabase: DataSupabaseClient, userId: string, audience?: ProfileAudience | null): Promise<FavoriteEntry[]> {
-  const columns = `*, game:games(${DIARY_GAME_COLUMNS})`;
+  const columns = `*, game:games(${LIBRARY_GAME_COLUMNS})`;
   const { data, error } = await (audience
     ? supabase.rpc("profile_preview_favorites", { as_follower: audience.follower }).select(columns)
     : supabase.from("favorite_games").select(columns).eq("user_id", userId)
@@ -476,6 +486,30 @@ export async function fetchGameNotesCount(supabase: DataSupabaseClient, userId: 
     .eq("game_id", gameId);
   if (error) fail(error);
   return count || 0;
+}
+
+const NOTES_PAGE_SIZE = 1000;
+
+export async function fetchNotedGames(supabase: DataSupabaseClient, userId: string): Promise<NotedGame[]> {
+  const games = new Map<string, NotedGame>();
+  for (let start = 0; ; start += NOTES_PAGE_SIZE) {
+    const { data, error } = await supabase
+      .from("game_notes")
+      .select(`created_at,game:games(${DIARY_GAME_COLUMNS})`)
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false })
+      .order("id")
+      .range(start, start + NOTES_PAGE_SIZE - 1);
+    if (error) fail(error);
+    const rows = (data || []) as unknown as Array<GameRow & { created_at: string }>;
+    for (const { game, created_at } of rows) {
+      if (!game) continue;
+      const known = games.get(game.id);
+      if (known) known.count += 1;
+      else games.set(game.id, { game, count: 1, latest: created_at });
+    }
+    if (rows.length < NOTES_PAGE_SIZE) return [...games.values()];
+  }
 }
 
 export async function fetchIsFavorite(supabase: DataSupabaseClient, userId: string, gameId: string): Promise<boolean> {

@@ -30,7 +30,7 @@ import { VisibilityTag } from "./parts";
 import { PersonalScope, useDiary } from "./scope";
 import { useDiaryActions } from "./use-diary-actions";
 
-const LISTS_HREF = "/diario?aba=listas";
+const LISTS_HREF = "/biblioteca/listas";
 
 function ListSkeleton() {
   return (
