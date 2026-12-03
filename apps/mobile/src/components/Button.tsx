@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useUiSignal } from '@/features/themes/scene-context';
-import { controlTextStyle, decorInk, decorInkText, decorOutline, decorSquare, radii, spacing, themedStyles, typography, useThemeColors, type ThemeColors } from '@/theme';
+import { controlTextStyle, decorInk, decorInkText, decorOutline, decorSquare, radii, spacing, themedStyles, useThemeColors, type ThemeColors } from '@/theme';
 
 type Variant = 'primary' | 'secondary' | 'danger' | 'ghost';
 
@@ -80,7 +80,7 @@ const useStyles = themedStyles((colors, shape) => ({
     paddingHorizontal: spacing.lg,
   },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  label: { ...typography.small, flexShrink: 1, textAlign: 'center', fontWeight: '800', ...controlTextStyle(shape.button, typography.small.fontSize) },
+  label: { fontSize: 15, flexShrink: 1, textAlign: 'center', fontWeight: '700', ...controlTextStyle(shape.button, 14) },
   disabled: { opacity: 0.65 },
   pressed: { opacity: 0.85 },
   primary: { backgroundColor: colors.violet600, ...decorInk(shape.decor, 'control') },

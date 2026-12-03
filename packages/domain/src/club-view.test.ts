@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { cycleTiming, dayDistance, groupProgress, progressGroupLabel, progressSummary, projectedProgress } from './club-view';
+import { cycleNextStep, cycleTiming, dayDistance, groupProgress, progressGroupLabel, progressSummary, projectedProgress } from './club-view';
 
 const now = new Date(2026, 10, 24, 15);
 const at = (day: number, month = 10) => new Date(2026, month, day, 3).toISOString();
@@ -25,6 +25,16 @@ test('the diary projects into the club like the database does', () => {
   assert.equal(projectedProgress('completed'), 'finished');
   assert.equal(projectedProgress('want'), null);
   assert.equal(projectedProgress(null), null);
+});
+
+test('the next step of the cycle follows what the person has already done', () => {
+  for (const status of [null, 'want', 'abandoned'] as const) assert.equal(cycleNextStep(status, false), 'start', String(status));
+  assert.equal(cycleNextStep('paused', false), 'resume');
+  assert.equal(cycleNextStep('playing', true), 'log');
+  for (const status of ['finished', 'completed'] as const) {
+    assert.equal(cycleNextStep(status, false), 'rate');
+    assert.equal(cycleNextStep(status, true), 'done');
+  }
 });
 
 test('members group by state with natural counts', () => {

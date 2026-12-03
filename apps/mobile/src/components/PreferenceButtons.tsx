@@ -1,7 +1,7 @@
 import { Pressable, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useUiSignal } from '@/features/themes/scene-context';
-import { controlTextStyle, decorInk, decorOutline, radii, spacing, themedStyles, useThemeColors, useThemeDecor } from '@/theme';
+import { controlTextStyle, decorInk, decorOutline, radii, themedStyles, useThemeColors, useThemeDecor, useThemeFinish } from '@/theme';
 import type { VoteChoice } from '@clube-do-jogo/domain';
 import { voteChoiceOptions } from './vote-choice-options';
 
@@ -15,6 +15,7 @@ export function PreferenceButtons({ value, counts, closed = false, tinted = fals
 }) {
   const colors = useThemeColors();
   const decor = useThemeDecor();
+  const { choiceHalo } = useThemeFinish();
   const styles = useStyles();
   const playSignal = useUiSignal();
   return (
@@ -34,18 +35,19 @@ export function PreferenceButtons({ value, counts, closed = false, tinted = fals
             accessibilityRole="button"
             accessibilityLabel={`${option.accessibilityName}${votes}${closed ? '. Ver quem votou' : ''}`}
             accessibilityState={{ selected: active, disabled }}
-            style={({ pressed }) => [
-              styles.button,
-              active && [styles.active, { borderColor: decor?.ink ?? option.accent(colors) }],
-              disabled && styles.disabled,
-              pressed && !disabled && styles.pressed,
-            ]}
+            style={({ pressed }) => [counts ? styles.target : styles.button, disabled && styles.disabled, pressed && !disabled && styles.pressed]}
           >
-            <View style={styles.tally}>
+            <View
+              style={[
+                styles.face,
+                counts ? styles.compact : styles.large,
+                active && [styles.active, { borderColor: decor?.ink ?? `${option.accent(colors)}8c` }],
+                active && choiceHalo && { boxShadow: `0px 0px 10px ${option.accent(colors)}40` },
+              ]}
+            >
               <Ionicons name={option.icon} size={16} color={color} />
-              {counts ? <Text style={[styles.count, { color }]}>{counts[option.value]}</Text> : null}
+              {counts ? <Text style={[styles.count, { color }]}>{counts[option.value]}</Text> : <Text style={[styles.label, { color }]} numberOfLines={1}>{option.label}</Text>}
             </View>
-            <Text style={[styles.label, { color }]} numberOfLines={1}>{option.label}</Text>
           </Pressable>
         );
       })}
@@ -54,21 +56,20 @@ export function PreferenceButtons({ value, counts, closed = false, tinted = fals
 }
 
 const useStyles = themedStyles((colors, { decor, button }) => ({
-  row: { flexDirection: 'row', gap: spacing.sm },
-  button: {
-    flex: 1,
+  row: { flexDirection: 'row', gap: 6 },
+  target: { flex: 1, height: 44, justifyContent: 'center' },
+  button: { flex: 1 },
+  face: {
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 2,
-    height: 56,
-    borderRadius: radii.md,
+    borderRadius: radii.full,
     borderWidth: 1,
-    borderColor: colors.hairline,
-    backgroundColor: colors.surfaceDeep,
+    borderColor: colors.hairlineSoft,
     ...decorOutline(decor),
   },
-  tally: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 20 },
-  count: { fontSize: 15, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  compact: { flexDirection: 'row', gap: 6, height: 32 },
+  large: { gap: 2, height: 52, borderRadius: radii.md, backgroundColor: colors.surfaceDeep, ...decorOutline(decor) },
+  count: { fontSize: 14, fontWeight: '700', fontVariant: ['tabular-nums'] },
   label: { fontSize: 13, fontWeight: '600', ...controlTextStyle(button, 13) },
   active: { backgroundColor: colors.surfaceSoft, ...decorInk(decor) },
   disabled: { opacity: 0.5 },

@@ -175,48 +175,50 @@ function RankingContent() {
             <Image source={{ uri: gameCoverUrl(item.game.image_url) }} style={styles.cover} contentFit="cover" accessibilityLabel={`Capa de ${item.game.title}`} />
           </Pressable>
           <View style={styles.info}>
-            <Text
-              style={styles.title}
-              numberOfLines={2}
-              onPress={() => router.push({ pathname: '/(app)/jogos/[id]', params: { id: item.game.id } })}
-            >
-              {item.game.title}
-            </Text>
+            <View style={styles.titleRow}>
+              <Text
+                style={styles.title}
+                numberOfLines={2}
+                onPress={() => router.push({ pathname: '/(app)/jogos/[id]', params: { id: item.game.id } })}
+              >
+                {item.game.title}
+              </Text>
+              {!isHistorical || isAdmin ? (
+                <Pressable
+                  onPress={() => setActionsTarget(item)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Opções de ${item.game.title}`}
+                  style={styles.moreButton}
+                >
+                  <Ionicons name="ellipsis-horizontal" size={18} color={colors.zinc400} />
+                </Pressable>
+              ) : null}
+            </View>
             <View style={styles.metaRow}>
               {rankingView === 'recent' ? <AnimatedPoints value={item.totalPoints} style={styles.gamePoints} /> : null}
               <Pressable
                 onPress={() => setParticipantsTarget({ item, choice: voteChoices.findLast(choice => item.choiceCounts[choice]) ?? 'would_play' })}
                 accessibilityRole="button"
                 accessibilityLabel={`Ver quem votou em ${item.game.title}`}
+                hitSlop={{ top: 12, bottom: 4, left: 8, right: 24 }}
                 style={styles.voters}
               >
-                <AvatarStack people={item.voters} max={rankingView === 'recent' ? 3 : 4} size={28} />
+                <AvatarStack people={item.voters} max={4} size={24} />
               </Pressable>
             </View>
+            <PreferenceButtons
+              value={item.myChoice}
+              counts={item.choiceCounts}
+              closed={isHistorical}
+              disabled={!isHistorical && vote.isPending}
+              onChange={choice => (isHistorical ? setParticipantsTarget({ item, choice }) : choose(item, choice))}
+            />
           </View>
-          {!isHistorical || isAdmin ? (
-            <Pressable
-              onPress={() => setActionsTarget(item)}
-              accessibilityRole="button"
-              accessibilityLabel={`Opções de ${item.game.title}`}
-              style={styles.moreButton}
-            >
-              <Ionicons name="ellipsis-horizontal" size={18} color={colors.zinc400} />
-            </Pressable>
-          ) : null}
         </View>
 
         {item.myChoice === 'would_not_play' && item.myReason ? (
           <Text style={styles.myReason}>Meu motivo: {voteReasonLabel(item.myReason)}</Text>
         ) : null}
-
-        <PreferenceButtons
-          value={item.myChoice}
-          counts={item.choiceCounts}
-          closed={isHistorical}
-          disabled={!isHistorical && vote.isPending}
-          onChange={choice => (isHistorical ? setParticipantsTarget({ item, choice }) : choose(item, choice))}
-        />
       </View>
     );
   }
@@ -451,16 +453,17 @@ const useStyles = themedStyles((colors, { decor }) => ({
     backgroundColor: colors.surfaceSofter,
     ...decorPanel(decor),
   },
-  game: { padding: spacing.md, gap: spacing.md },
+  game: { padding: spacing.md, paddingBottom: spacing.sm, gap: spacing.xs },
   gameDivider: { borderTopWidth: 1, borderTopColor: decor?.line ?? colors.hairline },
   row: { flexDirection: 'row', gap: spacing.md, alignItems: 'flex-start' },
-  cover: { width: 64, height: 86, borderRadius: radii.sm, backgroundColor: colors.zinc900, ...decorSquare(decor) },
-  info: { flex: 1, minWidth: 0, minHeight: 86, justifyContent: 'center' },
-  title: { ...typography.h3, color: colors.foreground },
+  cover: { width: 72, height: 96, borderRadius: radii.sm, backgroundColor: colors.zinc900, ...decorSquare(decor) },
+  info: { flex: 1, minWidth: 0 },
+  titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.xs },
+  title: { ...typography.h3, flex: 1, color: colors.foreground },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   gamePoints: { fontSize: 15, fontWeight: '700', color: colors.foreground },
-  voters: { minWidth: 44, minHeight: 44, justifyContent: 'center' },
-  moreButton: { width: 44, height: 44, marginTop: -spacing.sm, marginRight: -spacing.sm, alignItems: 'center', justifyContent: 'center' },
+  voters: { minWidth: 44, minHeight: 28, justifyContent: 'center' },
+  moreButton: { width: 44, height: 44, marginTop: -spacing.md, marginBottom: -spacing.sm, marginRight: -spacing.sm, alignItems: 'center', justifyContent: 'center' },
   myReason: { fontSize: 13, color: colors.red300, fontWeight: '600' },
   pagination: {
     flexDirection: 'row',

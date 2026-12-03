@@ -88,7 +88,7 @@ export function useGameActions(): GameActions {
   return value;
 }
 
-function Row({ icon, iconColor, label, detail, selected, onPress, disabled }: {
+export function Row({ icon, iconColor, label, detail, selected, onPress, disabled }: {
   icon: IconName;
   iconColor?: string;
   label: string;

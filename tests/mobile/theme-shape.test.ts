@@ -45,8 +45,8 @@ test('Retro Tech transforma cartão de superfície em painel reto com sombra só
   });
 });
 
-test('tema sem forma nem acabamento próprio recebe a folha de estilo intacta', () => {
-  assert.equal(applyThemeShape(sheet, themeShapes.original, themePalettes.original, themeFinishes.original), sheet);
+test('tema sem forma própria não muda cartões, campos nem textos', () => {
+  assert.deepEqual(applyThemeShape(sheet, themeShapes.original, themePalettes.original, themeFinishes.original), sheet);
 });
 
 test('botão do Retro Tech fica em caixa alta com espaçamento proporcional ao tamanho', () => {

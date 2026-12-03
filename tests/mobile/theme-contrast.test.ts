@@ -171,9 +171,12 @@ test('Ilha Pacífica no app usa a paleta da web: papel, tinta de madeira e teal 
   assert.equal(themeShapes['peaceful-island'].decor?.ink, '#f7d154');
 });
 
-test('Bosque Luminoso pinta as ações principais com a luz dourada do espírito', () => {
-  assert.equal(themePalettes['luminous-grove'].violet500, '#ffd98a');
-  assert.ok(contrastRatio(themePalettes['luminous-grove'].primaryOn, '#ffd98a') >= 7);
+test('Bosque Luminoso não usa amarelo: ações, destaques e ícones puxam para o azul', () => {
+  const grove = themePalettes['luminous-grove'];
+  for (const token of ['violet300', 'violet400', 'violet500', 'violet600', 'amber300', 'amber400'] as const) {
+    const { r, b } = color(grove[token]);
+    assert.ok(b > r, `${token} ${grove[token]}`);
+  }
 });
 
 test('ícones das medalhas têm contraste 4,5:1 sobre a moeda', () => {

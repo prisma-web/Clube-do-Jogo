@@ -16,9 +16,9 @@ import { themeImages } from '../assets';
 import { useLoop, usePulse } from '../animation';
 
 const scene = {
-  wispGlow: 'radial-gradient(circle, #ffffff 0%, #bff7ff 16%, rgba(115,225,242,0.35) 38%, rgba(115,225,242,0) 70%)',
-  spirit: '#ffd98a',
-  spiritSoft: 'rgba(255,217,138,0.4)',
+  wispGlow: 'radial-gradient(circle, #f2fdff 0%, rgba(150,234,255,0.85) 16%, rgba(64,190,240,0.3) 38%, rgba(64,190,240,0) 70%)',
+  spirit: '#8fe9ff',
+  spiritSoft: 'rgba(143,233,255,0.4)',
   night: '#03111e',
   veil: 'rgba(3,10,22,0.55)',
   ink: '#e8fbff',
@@ -190,7 +190,7 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: scene.spirit,
     backgroundColor: scene.spiritSoft,
-    boxShadow: '0px 0px 14px 2px rgba(255,217,138,0.55)',
+    boxShadow: '0px 0px 14px 2px rgba(143,233,255,0.55)',
   },
   caption: {
     position: 'absolute',
