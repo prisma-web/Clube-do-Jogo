@@ -1,0 +1,12 @@
+{
+  "eyebrow": "DIÁRIO",
+  "title": "Só os consoles em que o jogo existe",
+  "body": "Ao registrar um jogo, aparecem apenas as plataformas em que ele saiu. Jogou em outro lugar? Escreva o nome em “Outro”.",
+  "image": {
+    "file": "registrar-no-console-certo.webp",
+    "alt": "Registro de um jogo com as plataformas em que ele existe.",
+    "width": 860,
+    "height": 500,
+    "position": "top"
+  }
+}
