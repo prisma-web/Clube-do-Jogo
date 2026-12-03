@@ -1,45 +1,39 @@
-import { Pressable, Text, View } from 'react-native';
-import { Image } from 'expo-image';
-import { Ionicons } from '@expo/vector-icons';
+import { useCallback, useMemo } from 'react';
+import { View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { cycleGameName, cycleTiming } from '@clube-do-jogo/domain';
-import { gameCoverUrl } from '@/lib/media';
+import { cycleGameName } from '@clube-do-jogo/domain';
+import type { GameItem } from '@/components/GameCard';
+import { GameCollection, GameViewToggle } from '@/components/GameCollection';
 import { Screen } from '@/components/Screen';
 import { EmptyState, ErrorState, LoadingState } from '@/components/StateViews';
 import { useClubCycles } from '@/state/club-queries';
-import { radii, spacing, themedStyles, useThemeColors } from '@/theme';
+import type { DiaryGame } from '@/state/diary-queries';
+import { spacing, themedStyles } from '@/theme';
 
 export default function PastCyclesScreen() {
-  const colors = useThemeColors();
   const styles = useStyles();
-  const router = useRouter();
+  const { push } = useRouter();
   const cycles = useClubCycles();
-  const past = (cycles.data?.cycles ?? []).filter(cycle => cycle.status === 'closed');
+  const items = useMemo<GameItem[]>(() => (cycles.data?.cycles ?? []).filter(cycle => cycle.status === 'closed').map(cycle => ({
+    key: cycle.month,
+    game: { id: cycle.month, title: cycle.game?.title ?? 'Jogo removido do catálogo', image_url: cycle.game?.image_url ?? null },
+    note: cycleGameName(cycle, { withYear: true }),
+  })), [cycles.data]);
+  const open = useCallback((game: DiaryGame) => push({ pathname: '/(app)/clube/ciclos/[month]', params: { month: game.id } }), [push]);
   return (
-    <Screen edges={[]} onRefresh={() => void cycles.refetch()} refreshing={cycles.isRefetching}>
+    <Screen scroll={false} edges={[]} contentContainerStyle={styles.noPad}>
       {cycles.isLoading ? (
         <LoadingState label="Carregando ciclos…" />
       ) : cycles.isError ? (
         <ErrorState message={cycles.error.message} onRetry={() => void cycles.refetch()} />
-      ) : past.length ? (
-        <View style={styles.list}>
-          {past.map(cycle => (
-            <Pressable
-              key={cycle.month}
-              onPress={() => router.push({ pathname: '/(app)/clube/ciclos/[month]', params: { month: cycle.month } })}
-              accessibilityRole="button"
-              style={({ pressed }) => [styles.row, pressed && styles.pressed]}
-            >
-              <Image source={{ uri: gameCoverUrl(cycle.game?.image_url) }} style={styles.cover} contentFit="cover" />
-              <View style={styles.text}>
-                <Text style={styles.name}>{cycleGameName(cycle, { withYear: true })}</Text>
-                <Text style={styles.title} numberOfLines={2}>{cycle.game?.title ?? 'Jogo removido do catálogo'}</Text>
-                {cycleTiming(cycle, true) ? <Text style={styles.meta}>{cycleTiming(cycle, true)}</Text> : null}
-              </View>
-              <Ionicons name="chevron-forward" size={18} color={colors.zinc600} />
-            </Pressable>
-          ))}
-        </View>
+      ) : items.length ? (
+        <GameCollection
+          items={items}
+          onPress={open}
+          refreshing={cycles.isRefetching}
+          onRefresh={() => void cycles.refetch()}
+          ListHeaderComponent={<View style={styles.header}><GameViewToggle /></View>}
+        />
       ) : (
         <EmptyState icon="time-outline" title="Nenhum ciclo encerrado" description="Quando o ciclo atual terminar, ele aparece aqui." />
       )}
@@ -47,13 +41,7 @@ export default function PastCyclesScreen() {
   );
 }
 
-const useStyles = themedStyles(colors => ({
-  list: { gap: spacing.sm },
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.sm, borderRadius: radii.lg, backgroundColor: colors.surfaceSofter, borderWidth: 1, borderColor: colors.hairline },
-  pressed: { opacity: 0.85 },
-  cover: { width: 52, aspectRatio: 3 / 4, borderRadius: radii.sm, backgroundColor: colors.zinc900 },
-  text: { flex: 1, minWidth: 0, gap: 2 },
-  name: { fontSize: 12, fontWeight: '800', color: colors.amber300 },
-  title: { fontSize: 15, fontWeight: '700', color: colors.foreground },
-  meta: { fontSize: 12, color: colors.zinc500 },
+const useStyles = themedStyles(() => ({
+  noPad: { paddingHorizontal: 0, paddingTop: 0 },
+  header: { alignItems: 'flex-end', paddingVertical: spacing.xs },
 }));

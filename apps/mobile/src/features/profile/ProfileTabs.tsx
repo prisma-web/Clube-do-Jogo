@@ -1,10 +1,8 @@
-import { useState, type ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { Pressable, Text, View, useWindowDimensions } from 'react-native';
-import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import {
-  PROFILE_SHELF_PREVIEW,
   parseDay,
   profileDiaryNumbers,
   profileTabs,
@@ -14,13 +12,15 @@ import {
   type ProfileWithGames,
 } from '@clube-do-jogo/domain';
 import { CountColumns } from '@/components/CountColumns';
+import { GameListRow } from '@/components/GameListRow';
+import { GamePreview, GameViewToggle, useGameHandlers } from '@/components/GameCollection';
 import { EmptyState, ErrorState, LoadingState } from '@/components/StateViews';
 import { SegmentedTabs, SwipePanels } from '@/components/SwipeTabs';
 import { BadgeShelf } from '@/features/badges/ClubBadges';
-import { GamePoster } from '@/features/diary/GamePoster';
 import { ListCard } from '@/features/diary/ListCard';
 import { Stars } from '@/features/diary/Stars';
-import { gameCoverUrl } from '@/lib/media';
+import { PROFILE_SHELVES, type ProfileShelf } from './profile-shelves';
+import { useSectionTab } from '@/hooks/use-section-tab';
 import { useApp } from '@/state/app-provider';
 import { useClubBadges } from '@/state/badge-queries';
 import { useDiaryLogs, useLists, useProfileStats } from '@/state/diary-queries';
@@ -29,6 +29,7 @@ import { pressedStyle, radii, spacing, themedStyles, typography, useThemeColors 
 type Library = Pick<ProfileWithGames, 'backlog' | 'completed' | 'platforms'>;
 
 const CHROME_HEIGHT = 220;
+const SHELF_PREVIEW = 4;
 const dayFormat = new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'short' });
 
 export function ProfileTabs({ userId, own, library, onEditPlatforms }: {
@@ -43,7 +44,7 @@ export function ProfileTabs({ userId, own, library, onEditPlatforms }: {
   const stats = useProfileStats(userId);
   const lists = useLists(userId);
   const badges = useClubBadges();
-  const [value, setValue] = useState<ProfileTab>('diario');
+  const [value, setValue] = useSectionTab<ProfileTab | null>(null);
   const panel = { minHeight: Math.max(0, height - CHROME_HEIGHT) };
 
   if (stats.isLoading || (!own && (lists.isLoading || badges.isLoading))) return <View style={panel} />;
@@ -54,7 +55,7 @@ export function ProfileTabs({ userId, own, library, onEditPlatforms }: {
     lists: Boolean(lists.data?.length),
   });
   const values = tabs.map(tab => tab.value);
-  const active = values.includes(value) ? value : values[0];
+  const active = value && values.includes(value) ? value : values[0];
   if (!active) return null;
 
   const content = (tab: ProfileTab) =>
@@ -75,7 +76,7 @@ export function ProfileTabs({ userId, own, library, onEditPlatforms }: {
   );
 }
 
-function Section({ title, count, action, children }: { title: string; count?: number; action?: { label: string; onPress: () => void } | null; children: ReactNode }) {
+function Section({ title, count, action, tools, children }: { title: string; count?: number; action?: { label: string; onPress: () => void } | null; tools?: ReactNode; children: ReactNode }) {
   const styles = useStyles();
   return (
     <View style={styles.section}>
@@ -89,6 +90,7 @@ function Section({ title, count, action, children }: { title: string; count?: nu
             <Text style={styles.actionLabel}>{action.label}</Text>
           </Pressable>
         ) : null}
+        {tools}
       </View>
       {children}
     </View>
@@ -99,6 +101,7 @@ function Diary({ userId, own }: { userId: string; own: boolean }) {
   const colors = useThemeColors();
   const styles = useStyles();
   const router = useRouter();
+  const handlers = useGameHandlers();
   const stats = useProfileStats(userId);
   const logs = useDiaryLogs(userId);
   const numbers = stats.data?.visible ? stats.data : null;
@@ -120,24 +123,20 @@ function Diary({ userId, own }: { userId: string; own: boolean }) {
     <View style={styles.sections}>
       <Section title="Diário recente" action={own ? { label: 'Ver tudo', onPress: () => router.navigate('/(app)/(tabs)/diario') } : null}>
         {totals.length ? <CountColumns counts={totals} accessibilityLabel="Números do diário" /> : null}
-        <View style={styles.card}>
-          {recent.map((entry, index) => (
-            <Pressable
+        <View>
+          {recent.map(entry => (
+            <GameListRow
               key={entry.id}
-              onPress={() => router.push({ pathname: '/(app)/jogos/[id]', params: { id: entry.game.id } })}
-              accessibilityRole="button"
-              style={pressedStyle(styles.row, index > 0 && styles.separated)}
-            >
-              <Image source={{ uri: gameCoverUrl(entry.game.image_url) }} style={styles.thumb} contentFit="cover" />
-              <View style={styles.text}>
-                <Text style={styles.title} numberOfLines={1}>{entry.game.title}</Text>
+              game={entry.game}
+              {...handlers}
+              meta={
                 <View style={styles.marks}>
+                  <Text style={styles.when}>{dayFormat.format(parseDay(entry.played_on)).replace('.', '')}</Text>
                   <Stars rating={entry.rating} size={11} />
                   {entry.liked ? <Ionicons name="heart" size={11} color={colors.pink400} /> : null}
                 </View>
-              </View>
-              <Text style={styles.when}>{dayFormat.format(parseDay(entry.played_on)).replace('.', '')}</Text>
-            </Pressable>
+              }
+            />
           ))}
         </View>
       </Section>
@@ -181,8 +180,8 @@ function Games({ userId, own, library, onEditPlatforms }: { userId: string; own:
       {own && !backlog.length && !completed.length ? (
         <EmptyState icon="library-outline" title="Nenhum jogo na biblioteca" description="Explore o catálogo e adicione o primeiro." />
       ) : null}
-      <Shelf title="Biblioteca" games={backlog} />
-      <Shelf title="Finalizados" games={completed} />
+      <Shelf userId={userId} shelf="biblioteca" games={backlog} />
+      <Shelf userId={userId} shelf="finalizados" games={completed} />
       {platforms.length || onEditPlatforms ? (
         <Section title="Consoles" count={platforms.length} action={onEditPlatforms ? { label: platforms.length ? 'Editar' : 'Adicionar', onPress: onEditPlatforms } : null}>
           {platforms.length ? <Text style={styles.platforms}>{platforms.map(platform => platform.name).join(', ')}</Text> : null}
@@ -193,23 +192,22 @@ function Games({ userId, own, library, onEditPlatforms }: { userId: string; own:
   );
 }
 
-function Shelf({ title, games }: { title: string; games: readonly Game[] }) {
-  const styles = useStyles();
-  const { width } = useWindowDimensions();
-  const [open, setOpen] = useState(false);
+function Shelf({ userId, shelf, games }: { userId: string; shelf: ProfileShelf; games: readonly Game[] }) {
+  const router = useRouter();
+  const handlers = useGameHandlers();
+  const items = useMemo(() => games.slice(0, SHELF_PREVIEW).map(game => ({ game })), [games]);
   if (!games.length) return null;
-  const size = Math.floor((width - spacing.lg * 2 - spacing.sm * 2) / 3);
   return (
     <Section
-      title={title}
+      title={PROFILE_SHELVES[shelf]}
       count={games.length}
-      action={games.length > PROFILE_SHELF_PREVIEW ? { label: open ? 'Ver menos' : 'Ver todos', onPress: () => setOpen(!open) } : null}
+      action={games.length > SHELF_PREVIEW ? {
+        label: 'Ver todos',
+        onPress: () => router.push({ pathname: '/(app)/perfil/[id]/jogos', params: { id: userId, estante: shelf } }),
+      } : null}
+      tools={<GameViewToggle />}
     >
-      <View style={styles.grid}>
-        {(open ? games : games.slice(0, PROFILE_SHELF_PREVIEW)).map(game => (
-          <GamePoster key={game.id} game={game} caption style={{ width: size }} />
-        ))}
-      </View>
+      <GamePreview {...handlers} items={items} />
     </Section>
   );
 }
@@ -229,17 +227,12 @@ const useStyles = themedStyles(colors => ({
   sections: { gap: spacing.xl },
   section: { gap: spacing.sm },
   sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, minHeight: 28 },
-  sectionTitle: { ...typography.h3, flexShrink: 1, fontSize: 18, color: colors.foreground },
+  sectionTitle: { ...typography.h3, flex: 1, fontSize: 18, color: colors.foreground },
   sectionCount: { fontWeight: '400', color: colors.zinc400, fontVariant: ['tabular-nums'] },
   action: { justifyContent: 'center' },
   actionLabel: { fontSize: 14, fontWeight: '700', color: colors.violet300 },
   card: { borderRadius: radii.xl, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.surfaceSofter, paddingHorizontal: spacing.md },
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm },
-  separated: { borderTopWidth: 1, borderTopColor: colors.hairline },
-  thumb: { width: 36, aspectRatio: 3 / 4, borderRadius: radii.sm, backgroundColor: colors.zinc900 },
-  text: { flex: 1, minWidth: 0, gap: 2 },
-  title: { fontSize: 15, fontWeight: '600', color: colors.foreground },
-  marks: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, minHeight: 12 },
+  marks: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 12 },
   when: { fontSize: 12, color: colors.zinc400 },
   ratings: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg, paddingVertical: spacing.md },
   average: { flexDirection: 'row', alignItems: 'center', gap: 5 },
@@ -247,7 +240,6 @@ const useStyles = themedStyles(colors => ({
   bars: { flex: 1, flexDirection: 'row', alignItems: 'flex-end', gap: 3, height: 56 },
   rating: { flex: 1, borderTopLeftRadius: 3, borderTopRightRadius: 3, backgroundColor: colors.violet400 },
   ratingEmpty: { backgroundColor: colors.hairline },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, rowGap: spacing.md },
   platforms: { fontSize: 15, lineHeight: 21, color: colors.zinc300 },
   lists: { gap: spacing.sm },
 }));

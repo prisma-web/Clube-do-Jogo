@@ -30,6 +30,7 @@ import { CycleHero, type ProgressRow } from '@/features/club/CycleHero';
 import { useGameActions } from '@/features/diary/GameActions';
 import { Stars } from '@/features/diary/Stars';
 import { gameStatusMeta } from '@/features/diary/status-meta';
+import { useSectionTab } from '@/hooks/use-section-tab';
 import { useApp } from '@/state/app-provider';
 import { nextMeeting, useClubCycles, useClubMeetings } from '@/state/club-queries';
 import { useGameDiary } from '@/state/diary-queries';
@@ -60,7 +61,7 @@ function ClubPage() {
   const router = useRouter();
   const { userId, club, clubs, isDemo, isAdmin, activeMonth, selectedMonth, setSelectedMonth } = useApp();
   const [pickerOpen, setPickerOpen] = useState(false);
-  const [tab, setTab] = useState<ClubTab>('agora');
+  const [tab, setTab] = useSectionTab<ClubTab>('agora');
 
   useFocusEffect(useCallback(() => {
     if (selectedMonth !== activeMonth) setSelectedMonth(activeMonth);

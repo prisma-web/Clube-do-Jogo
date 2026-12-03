@@ -19,7 +19,7 @@ import { SwipeTabs, type SwipeTabOption } from '@/components/SwipeTabs';
 import { EmptyState, ErrorState, LoadingState } from '@/components/StateViews';
 import { useLoadingHold } from '@/hooks/use-loader-visible';
 import { Stars } from '@/features/diary/Stars';
-import { usePersistentState } from '@/hooks/use-persistent-state';
+import { useSectionTab } from '@/hooks/use-section-tab';
 import { useTabScrollToTop } from '@/hooks/use-tab-scroll-to-top';
 import { parsePushDestination, pushDestinationClubSlug } from '@/platform/push-navigation';
 import { useApp } from '@/state/app-provider';
@@ -31,7 +31,7 @@ type Tab = 'notificacoes' | 'amigos';
 export default function ActivityScreen() {
   const styles = useStyles();
   const { isDemo } = useApp();
-  const [tab, setTab, tabStatus] = usePersistentState<Tab>('clube-do-jogo:mobile:activity-tab', 'notificacoes');
+  const [tab, setTab] = useSectionTab<Tab>('notificacoes');
   const notifications = useNotifications();
   const unread = notifications.data?.filter(item => !item.read_at).length ?? 0;
   const options: ReadonlyArray<SwipeTabOption<Tab>> = [
@@ -41,7 +41,6 @@ export default function ActivityScreen() {
   return (
     <Screen scroll={false} contentContainerStyle={styles.noPad}>
       <Text style={styles.pageTitle}>Atividade</Text>
-      {tabStatus.hydrated ? (
         <SwipeTabs options={options} value={tab} onChange={setTab} fill barStyle={styles.segmented} accessibilityLabel="Seções da atividade">
           {item => isDemo ? (
             <EmptyState icon="notifications-outline" title="Sem atividade na demonstração" />
@@ -51,7 +50,6 @@ export default function ActivityScreen() {
             <Friends />
           )}
         </SwipeTabs>
-      ) : null}
     </Screen>
   );
 }

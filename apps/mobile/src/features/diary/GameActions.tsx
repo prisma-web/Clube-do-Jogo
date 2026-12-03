@@ -19,11 +19,17 @@ import {
 import { LogGameSheet } from './LogGameSheet';
 import { gameStatusMeta, type IconName } from './status-meta';
 
+interface MenuExtra {
+  label: string;
+  icon: IconName;
+  onPress: () => void;
+}
+
 interface GameActions {
   openLog(game: DiaryGame, entry?: GameLog | null): void;
   openStatus(game: DiaryGame): void;
   openList(game: DiaryGame): void;
-  openMenu(game: DiaryGame): void;
+  openMenu(game: DiaryGame, extra?: MenuExtra): void;
 }
 
 const GameActionsContext = createContext<GameActions | null>(null);
@@ -32,7 +38,7 @@ type Layer =
   | { kind: 'log'; game: DiaryGame; entry?: GameLog | null; opened: number }
   | { kind: 'status'; game: DiaryGame }
   | { kind: 'list'; game: DiaryGame }
-  | { kind: 'menu'; game: DiaryGame };
+  | { kind: 'menu'; game: DiaryGame; extra?: MenuExtra };
 
 export function GameActionsProvider({ children }: { children: ReactNode }) {
   const [layer, setLayerState] = useState<Layer | null>(null);
@@ -58,9 +64,9 @@ export function GameActionsProvider({ children }: { children: ReactNode }) {
     openLog: (game, entry) => open({ kind: 'log', game, entry, opened: Date.now() }),
     openStatus: game => open({ kind: 'status', game }),
     openList: game => open({ kind: 'list', game }),
-    openMenu: game => {
+    openMenu: (game, extra) => {
       Vibration.vibrate(12);
-      open({ kind: 'menu', game });
+      open({ kind: 'menu', game, extra });
     },
   }), [open]);
 
@@ -77,7 +83,7 @@ export function GameActionsProvider({ children }: { children: ReactNode }) {
       />
       {layer?.kind === 'status' ? <StatusSheet game={layer.game} onClose={close} /> : null}
       {layer?.kind === 'list' ? <ListSheet game={layer.game} onClose={close} /> : null}
-      {layer?.kind === 'menu' ? <MenuSheet game={layer.game} actions={value} onClose={close} /> : null}
+      {layer?.kind === 'menu' ? <MenuSheet game={layer.game} extra={layer.extra} actions={value} onClose={close} /> : null}
     </GameActionsContext.Provider>
   );
 }
@@ -217,7 +223,7 @@ function ListSheet({ game, onClose }: { game: DiaryGame; onClose: () => void }) 
   );
 }
 
-function MenuSheet({ game, actions, onClose }: { game: DiaryGame; actions: GameActions; onClose: () => void }) {
+function MenuSheet({ game, extra, actions, onClose }: { game: DiaryGame; extra?: MenuExtra; actions: GameActions; onClose: () => void }) {
   const colors = useThemeColors();
   const styles = useStyles();
   const router = useRouter();
@@ -249,6 +255,16 @@ function MenuSheet({ game, actions, onClose }: { game: DiaryGame; actions: GameA
           }}
         />
         <Row icon="list-outline" label="Adicionar a uma lista" onPress={() => actions.openList(game)} />
+        {extra ? (
+          <Row
+            icon={extra.icon}
+            label={extra.label}
+            onPress={() => {
+              extra.onPress();
+              onClose();
+            }}
+          />
+        ) : null}
         <Row
           icon="information-circle-outline"
           label="Abrir ficha"
