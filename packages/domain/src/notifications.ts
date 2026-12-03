@@ -191,16 +191,13 @@ export interface ThreadMessagesPage {
   club_default_level: ThreadNotificationLevel;
 }
 
-export function groupThreadMessages<T extends Pick<ThreadMessage, 'user_id' | 'created_at' | 'parent_id'>>(
-  messages: readonly T[],
-  windowMs = 5 * 60_000,
-): T[][] {
+export function groupThreadMessages<T extends Pick<ThreadMessage, 'user_id' | 'created_at'>>(messages: readonly T[]): T[][] {
   const groups: T[][] = [];
   for (const message of messages) {
     const group = groups[groups.length - 1];
     const last = group?.[group.length - 1];
-    if (last && last.user_id === message.user_id && !message.parent_id
-      && Date.parse(message.created_at) - Date.parse(last.created_at) <= windowMs) group.push(message);
+    if (last && last.user_id === message.user_id
+      && new Date(last.created_at).toDateString() === new Date(message.created_at).toDateString()) group.push(message);
     else groups.push([message]);
   }
   return groups;

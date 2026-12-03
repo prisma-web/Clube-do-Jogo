@@ -39,16 +39,23 @@ export function VoteButtons({
             aria-pressed={closed || tinted ? undefined : active}
             onClick={() => onChange(option.value)}
             className={cn(
-              "flex h-14 min-w-0 flex-col items-center justify-center gap-0.5 rounded-control transition-[background-color,color,transform] duration-150 press:scale-[0.97]",
+              "flex min-w-0 items-center justify-center rounded-button transition-[background-color,color,transform] duration-150 press:scale-[0.96]",
+              tinted ? "h-14 flex-col gap-0.5 rounded-control" : "hit h-9 gap-1.5 px-1",
               option.tone,
               active || (tinted && !blocked) ? "tone-soft tone-text" : "bg-fill-4 text-label-2 hover:bg-fill-3 hover:text-label",
             )}
           >
-            <span className="flex h-5 items-center gap-1.5">
-              <option.Icon aria-hidden className={cn("size-4 shrink-0", active && "fill-current/20", blocked && "opacity-70")} />
-              {count !== undefined && <span className="tabular text-callout font-semibold leading-none">{count}</span>}
+            <option.Icon aria-hidden className={cn("size-4 shrink-0", active && "fill-current/20", blocked && "opacity-70")} />
+            <span
+              className={cn(
+                "truncate leading-4",
+                count === undefined ? "text-footnote" : "tabular text-subhead",
+                active && "font-semibold",
+                blocked && "opacity-70",
+              )}
+            >
+              {count ?? option.label}
             </span>
-            <span className={cn("text-footnote leading-4", active && "font-semibold", blocked && "opacity-70")}>{option.label}</span>
           </button>
         );
       })}

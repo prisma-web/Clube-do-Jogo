@@ -1,22 +1,22 @@
 "use client";
 
 import { CalendarDays, ChevronRight, MessageCircle } from "lucide-react";
-import { spoilerTagLabel } from "@clube-do-jogo/domain";
+import { groupThreadMessages, spoilerTagLabel } from "@clube-do-jogo/domain";
 import Link from "@/components/app-link";
 import { useApp } from "@/components/app-provider";
+import { MessageFrame, MessageRow } from "@/components/conversation/message-row";
 import type { useThread } from "@/components/conversation/use-thread";
 import {
   ChangedPill,
   DateTile,
+  MeetingFacts,
   MeetingStatusPill,
   RsvpButtons,
-  RsvpPill,
-  meetingSummaryLine,
+  RsvpMenu,
 } from "@/components/meetings/meeting-bits";
 import type { useMeetings } from "@/components/meetings/use-meetings";
-import { PersonAvatar, PersonLink } from "@/components/person-link";
+import { PersonAvatar } from "@/components/person-link";
 import { Avatar } from "@/components/ui/avatar";
-import { Bubble } from "@/components/ui/bubble";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useDelayedFlag } from "@/hooks/use-delayed-flag";
@@ -104,9 +104,7 @@ export function NextMeetingCard({
                 <span className="line-clamp-2 text-body font-medium text-label [overflow-wrap:anywhere]">
                   {meeting.label}
                 </span>
-                <span className="mt-0.5 block truncate text-subhead text-label-2">
-                  {meetingSummaryLine(meeting, true)}
-                </span>
+                <MeetingFacts meeting={meeting} />
               </span>
               <span className="flex shrink-0 flex-col items-end gap-1">
                 {meeting.status !== "scheduled" && <MeetingStatusPill status={meeting.status} />}
@@ -116,14 +114,7 @@ export function NextMeetingCard({
             <div className="mt-auto px-4 pb-4 pt-2">
               {meeting.status === "scheduled" ? (
                 meeting.my_rsvp ? (
-                  <div className="flex min-h-11 items-center justify-between gap-3">
-                    <span className="flex items-center gap-2 text-subhead text-label-2">
-                      Sua resposta <RsvpPill status={meeting.my_rsvp} />
-                    </span>
-                    <ButtonLink href={`${base}/encontros/${meeting.id}`} variant="plain" size="sm">
-                      Alterar
-                    </ButtonLink>
-                  </div>
+                  <RsvpMenu value={meeting.my_rsvp} onChange={(status) => void meetings.answer(meeting, status)} />
                 ) : (
                   <RsvpButtons size="sm" value={null} onChange={(status) => void meetings.answer(meeting, status)} />
                 )
@@ -179,35 +170,32 @@ export function ConversationCard({
     <ClubCard label="Conversa" href={`${base}/conversa`} hrefLabel="Abrir" className={cn("min-h-[15rem]", className)}>
       <Lines loading={open && !thread.state && thread.status === "loading"} rows={3}>
         {messages.length ? (
-          <ul>
-            {messages.map((message) => (
-              <li
-                key={message.id}
-                className="relative flex items-start gap-2 px-4 py-1"
-              >
-                <PersonAvatar
-                  person={message.author}
-                  decorative
-                  className="relative z-10 mt-1"
-                  avatarClassName="size-8 text-[11px]"
-                />
-                <Bubble className="transition-colors hover:bg-fill-2">
-                  <span className="flex items-baseline gap-2">
-                    <PersonLink
-                      person={message.author}
-                      className="relative z-10 truncate text-subhead font-medium text-label"
-                    />
-                    <span className="tabular shrink-0 text-caption text-label-2">{formatRelative(message.created_at)}</span>
-                  </span>
-                  <Link
-                    href={`${base}/conversa`}
-                    className="line-clamp-2 text-subhead text-label [overflow-wrap:anywhere] after:absolute after:inset-0 after:content-['']"
-                  >
-                    {message.spoiler ? spoilerTagLabel(message.spoiler_hint ?? null) : previewText(message.body, 160)}
-                  </Link>
-                </Bubble>
-              </li>
-            ))}
+          <ul className="px-4 pb-1 pt-1">
+            {groupThreadMessages(messages).map((group) =>
+              group.map((message, index) => {
+                const mine = message.user_id === profile?.id;
+                return (
+                  <MessageRow key={message.id} mine={mine} first={index === 0} author={message.author} className="relative">
+                    <MessageFrame
+                      inCard
+                      mine={mine}
+                      first={index === 0}
+                      author={message.author}
+                      time={message.created_at}
+                      timeLabel={formatRelative(message.created_at)}
+                      className="max-w-[80%]"
+                    >
+                      <Link
+                        href={`${base}/conversa`}
+                        className="[overflow-wrap:anywhere] after:absolute after:inset-0 after:content-['']"
+                      >
+                        {message.spoiler ? spoilerTagLabel(message.spoiler_hint ?? null) : previewText(message.body, 110)}
+                      </Link>
+                    </MessageFrame>
+                  </MessageRow>
+                );
+              }),
+            )}
           </ul>
         ) : (
           <div className="flex flex-1 items-center gap-3 px-4 pb-2">

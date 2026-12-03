@@ -89,9 +89,10 @@ Cósmica, Bosque Luminoso). A cena da Fogueira só é montada nesse tema; Reduzi
 **Herói do ciclo:** um `.card` comum. A arte é a de verdade, nítida: a primeira imagem do jogo
 (`screenshot_urls`) encostada no topo no celular (a capa sobe sobre a borda de baixo dela) e à direita no
 desktop; sem imagem, ou se ela falhar, ficam só a capa e o texto. "Jogo de novembro" e o prazo são texto, não
-pílulas. Sem capa desfocada no fundo, halo ou sombra de texto, em nenhum tema. Os membros aparecem em grupos por
-situação (finalizou · jogando · não começou): uma pilha de até 4 avatares sobre um ponto na cor da situação
-(verde, azul, cinza) e a contagem; o toque abre a aba Membros.
+pílulas. Abaixo deles, do ponto de vista da pessoa: um botão com o próximo passo dela (`cycleNextStep`), duas
+metades com o status e as anotações, e o clube numa fila de até 7 rostos (✓ terminou, ▶ jogando, sem selo não
+começou; o toque abre a aba Membros). A metade de baixo do cartão recebe de leve a cor da capa, sobre a superfície
+do tema; atrás do título não há capa desfocada, halo ou sombra de texto.
 
 **Evento do clube (GOTY):** uma cerimônia dentro do clube, num `.card` comum: o título grande, a cerimônia e o
 prazo em texto. Embaixo, os seis indicados a Jogo do Ano como uma fila de capas reais do catálogo (✓ no palpite, coroa no
@@ -230,7 +231,7 @@ mesmo padrão apareça, de preferência no componente compartilhado.
    app, com arrastar, zoom e a prévia do lugar onde vai aparecer. O enquadramento é guardado separado da
    imagem, para poder ser refeito.
 6. **Cada mensagem tem o seu contêiner:** mensagens, comentários, respostas e prévias deles têm balão ou cartão
-   próprio (`ui/bubble.tsx` no site), com cor diferente do fundo onde estão. Um cartão em volta da conversa com a cor dos balões os apaga.
+   próprio (`ui/bubble.tsx` no site; em conversas, `conversation/message-row.tsx`), com cor diferente do fundo onde estão. Um cartão em volta da conversa com a cor dos balões os apaga.
 7. **Só opções que valem:** listas de escolha trazem apenas o que se aplica ao item (os consoles em que o jogo
    existe), mais "Outro" quando a pessoa pode saber mais que o catálogo.
 8. **Modo de exibição mora nos filtros:** grade ou lista, ordem e densidade ficam em "Filtros e exibição", não
@@ -249,8 +250,8 @@ mesmo padrão apareça, de preferência no componente compartilhado.
 |---|---|
 | `components/diary` | diário pessoal: `LogGameSheet` (registrar), `GameStatusMenu` (status do jogo), `FollowButton`, `ProfileHero` (vitrine, inteira no topo), `ProfileTabs` (o que vem abaixo dela), páginas do perfil (`profile-pages`: diário, listas, seguidores e seguindo de alguém), audiência da prévia de visitante (`profile-audience`), listas, favoritos e atividade de amigos. Tudo dentro de `PersonalScope` (cache da conta, não do clube); escritas em `useDiaryActions()`. |
 | `components/club` | `ClubMark` (ladrilho com a foto ou a arte do clube e as iniciais; só nome → monograma no acento), `ClubCover` / `ClubArtwork` / `useClubPicture` (imagem do clube, ver abaixo), `ClubShowcaseCard` (cartão grande da tela Clubes), `ClubPictureSettings` (imagem em uso, "Ajustar foto" e "Trocar imagem" nos ajustes), `JoinClubSheet`, `CreateClubSheet`, `useOpenNewClub`, convite (`InviteSheet`, `InvitePreview`). |
-| `components/meetings` | encontros: `useMeetings`, folhas de criar/editar e as peças (`DateTile`, `RsvpButtons`, pílulas de estado). |
-| `components/conversation` | conversa do clube, do ciclo e do encontro: `Conversation`, `MessageBubble`, `Composer`, `useThread`. |
+| `components/meetings` | encontros: `useMeetings`, folhas de criar/editar e as peças (`DateTile`, `RsvpButtons`, `RsvpMenu` para trocar a resposta no lugar, `MeetingFacts`, pílulas de estado). |
+| `components/conversation` | conversa do clube, do ciclo e do encontro: `Conversation`, `MessageBubble`, `MessageRow` + `MessageFrame` (o balão e o ritmo, também na prévia do clube), `Composer`, `useThread`. Agrupamento: `groupThreadMessages`. |
 | `components/notifications` | central de notificações da aba Atividade. |
 | `components/goty` | GOTY de um clube (docs/goty.md): `GotyScreen` (herói, Bolão e Seu GOTY), `GotyHero`, `GotyGuessSheet` (uma categoria por vez), `GotyClubCard` (cartão da página do clube), `GotyPickerSheet` e `NomineeArt` (capa do indicado ou, sem capa, ícone do tipo e nome sobre o fill; `compact` só o ícone). Só tokens do tema, sem dourado próprio. |
 
@@ -337,7 +338,7 @@ mesmo padrão apareça, de preferência no componente compartilhado.
   (`PlacementMedal`, `rankingGroups`, `startsPlacement`).
 - **Lista da votação** (web e app): jogos com os mesmos pontos ficam num cartão só, sob uma colocação (medalha +
   pontos, uma vez por grupo). A regra vive em `packages/domain/src/ranking-view.ts`. Cada jogo tem três botões
-  iguais de 56 px, Não · Neutro · Jogaria, com a contagem dentro; os rostos abrem quem votou. Num ciclo encerrado,
+  iguais de 36 px (alvo de 44), Não · Neutro · Jogaria, com a contagem dentro; os rostos abrem quem votou. Num ciclo encerrado,
   os três botões também abrem quem votou.
 - A votação rápida (baralho) só abre na aba Votação, nunca por cima das outras.
 - **Votar é responder:** "Não · Neutro · Jogaria" (`components/vote-choice-options.ts`). Neutro vale zero e não tem cor própria: fala a mesma língua das outras respostas no cinza do sistema (`tone-neutral`; marcado, `tone-soft tone-text`; no baralho, o mesmo botão tingido). Ele também é guardado, então o jogo sai do baralho rápido em qualquer aparelho. Só "Não" pede motivo.

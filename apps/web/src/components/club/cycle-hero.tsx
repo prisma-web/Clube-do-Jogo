@@ -1,52 +1,83 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { NotebookPen, NotebookText } from "lucide-react";
+import { Check, ChevronRight, NotebookPen, Play, Star } from "lucide-react";
 import Link from "@/components/app-link";
 import { SectionLink } from "@/components/section-link";
 import { CustomGameBadge } from "@/components/custom-game/custom-game-badge";
 import { GameStatusMenu } from "@/components/diary/game-status-menu";
 import { LogGameSheet } from "@/components/diary/log-game-sheet";
 import { personal, useDiary } from "@/components/diary/scope";
+import { useDiaryActions } from "@/components/diary/use-diary-actions";
+import { notesHref } from "@/components/game/your-summary";
 import { progressMeta, type ClassProgressRow } from "@/components/progress-list";
-import { AvatarStack } from "@/components/ui/avatar";
+import { Avatar } from "@/components/ui/avatar";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Poster } from "@/components/ui/poster";
 import { useStaleQuery } from "@/hooks/use-stale-query";
-import { diaryKeys, fetchGameDiary, type DiaryGame, type GameDiary } from "@/lib/diary";
+import { diaryKeys, fetchGameDiary, fetchGameNotesCount, type DiaryGame, type GameDiary } from "@/lib/diary";
 import type { ClubCycle, Game } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { cycleGameName, cycleTiming, groupProgress, progressGroupLabel, type GameStatus } from "@clube-do-jogo/domain";
+import {
+  cycleGameName,
+  cycleNextStep,
+  cycleNextStepLabels,
+  cycleTiming,
+  gameCoverUrl,
+  groupProgress,
+  type GameStatus,
+} from "@clube-do-jogo/domain";
 
-const statusDot: Record<ClassProgressRow["status"], string> = {
-  finished: "bg-sys-green",
-  started: "bg-sys-blue",
-  not_started: "bg-label-3",
-};
+const MAX_FACES = 7;
 
-function MemberStrip({
-  rows,
-  href,
-  onOpen,
-}: {
-  rows: readonly ClassProgressRow[];
-  href?: string;
-  onOpen?: () => void;
-}) {
+const faceMark = {
+  finished: { Icon: Check, tone: "tone-positive" },
+  started: { Icon: Play, tone: "tone-info" },
+} as const;
+
+function ClubFaces({ rows, href, onOpen }: { rows: readonly ClassProgressRow[]; href?: string; onOpen?: () => void }) {
   const label = `Progresso do clube: ${rows
     .map((row) => `${row.profile.name || "Membro"}, ${progressMeta[row.status].label.toLowerCase()}`)
     .join("; ")}`;
-  const content = groupProgress(rows).map((group) => (
-    <span key={group.status} aria-hidden className="inline-flex flex-col items-start gap-1.5">
-      <AvatarStack people={group.rows.map((row) => ({ ...row.profile, id: row.user_id }))} max={4} size="size-8" />
-      <span className="tabular flex items-center gap-1.5 whitespace-nowrap text-footnote text-label-2">
-        <span className={cn("size-2 shrink-0 rounded-full", statusDot[group.status])} />
-        {progressGroupLabel(group.status, group.rows.length)}
+  const people = groupProgress(rows).flatMap((group) => group.rows);
+  const shown = people.length > MAX_FACES ? people.slice(0, MAX_FACES - 1) : people;
+  const content = (
+    <>
+      <span aria-hidden className="flex min-w-0 flex-1 items-center gap-1.5">
+        {shown.map((row) => {
+          const mark = row.status === "not_started" ? null : faceMark[row.status];
+          return (
+            <span key={row.user_id} className="relative flex shrink-0">
+              <Avatar
+                src={row.profile.avatar_url}
+                crop={row.profile.avatar_crop}
+                name={row.profile.name}
+                className="size-9 text-[11px] max-[370px]:size-8"
+              />
+              {mark && (
+                <span
+                  className={cn(
+                    mark.tone,
+                    "tone-text absolute -bottom-0.5 -right-0.5 grid size-4 place-items-center rounded-full bg-current shadow-[0_0_0_2px_var(--bg-2)]",
+                  )}
+                >
+                  <mark.Icon className="size-2.5 fill-current text-bg-2" strokeWidth={4} />
+                </span>
+              )}
+            </span>
+          );
+        })}
+        {people.length > shown.length && (
+          <span className="tabular grid size-9 shrink-0 place-items-center rounded-full bg-fill-3 text-footnote font-semibold text-label-2 max-[370px]:size-8">
+            +{people.length - shown.length}
+          </span>
+        )}
       </span>
-    </span>
-  ));
-  const className = "flex min-h-11 min-w-0 flex-wrap items-start gap-x-6 gap-y-3 text-left";
-  const linkClass = cn(className, "rounded-button transition-opacity hover:opacity-85");
+      {(onOpen || href) && <ChevronRight aria-hidden className="size-4 shrink-0 text-label-3" />}
+    </>
+  );
+  const className = "flex min-h-11 w-full min-w-0 max-w-xl items-center gap-2 rounded-control text-left";
+  const linkClass = cn(className, "transition-opacity hover:opacity-85");
   return onOpen ? (
     <button type="button" onClick={onOpen} aria-label={label} className={linkClass}>
       {content}
@@ -72,10 +103,16 @@ export const CycleActions = personal(function CycleActions({
   onLogged?: () => void;
 }) {
   const { supabase, userId, isDemo } = useDiary();
+  const { setStatus } = useDiaryActions();
   const [logOpen, setLogOpen] = useState(false);
   const diary = useStaleQuery<GameDiary>(
     diaryKeys.game(game.id),
     () => (isDemo ? Promise.resolve({ status: null, logs: [] }) : fetchGameDiary(supabase, userId!, game.id)),
+    Boolean(userId),
+  );
+  const notes = useStaleQuery<number>(
+    diaryKeys.gameNotes(game.id),
+    () => (isDemo ? Promise.resolve(0) : fetchGameNotesCount(supabase, userId!, game.id)),
     Boolean(userId),
   );
   const status = diary.data ? diary.data.status : undefined;
@@ -86,21 +123,52 @@ export const CycleActions = personal(function CycleActions({
   useEffect(() => {
     if (status !== undefined) report.current?.(status);
   }, [status]);
+  const step = cycleNextStep(status ?? null, Boolean(diary.data?.logs.some((log) => log.rating)));
+  const starts = step === "start" || step === "resume";
+  const StepIcon = starts ? Play : step === "rate" ? Star : NotebookPen;
+  const half = "min-w-0 justify-between bg-fill-3 px-4 text-callout text-label hover:bg-fill-2";
   return (
-    <div className="flex min-h-11 flex-wrap items-center gap-2">
-      <Button onClick={() => setLogOpen(true)} className="px-4 sm:px-5">
-        <NotebookPen aria-hidden />
-        Registrar
-      </Button>
-      <GameStatusMenu game={game} className="min-w-0 flex-1 px-3.5 sm:min-w-[9.75rem] sm:flex-none" />
-      <ButtonLink href={`/jogos/${game.id}/anotacoes`} variant="plain" className="w-full px-3 sm:w-auto">
-        <NotebookText aria-hidden />
-        Suas anotações
+    <div className="grid max-w-xl grid-cols-2 gap-2 min-[720px]:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)_minmax(0,1fr)]">
+      {diary.data === undefined && diary.status !== "error" ? (
+        <span className="col-span-2 h-12 min-[720px]:col-span-1 min-[720px]:h-11" />
+      ) : (
+        <Button
+          variant={step === "done" ? "tinted" : "filled"}
+          onClick={() => (starts ? void setStatus(game, "playing", status ?? null) : setLogOpen(true))}
+          className="col-span-2 h-12 px-3 min-[720px]:col-span-1 min-[720px]:h-11"
+        >
+          <StepIcon aria-hidden className={starts ? "fill-current" : undefined} />
+          {cycleNextStepLabels[step]}
+        </Button>
+      )}
+      <GameStatusMenu game={game} className={cn(half, "[&>span>svg]:hidden")} />
+      <ButtonLink href={notesHref(game.id)} variant="gray" className={half}>
+        <span className="truncate">Anotações</span>
+        <span className="inline-flex items-center gap-0.5 text-label-2">
+          {notes.data ? <span className="tabular font-medium">{notes.data}</span> : null}
+          <ChevronRight aria-hidden />
+        </span>
       </ButtonLink>
       <LogGameSheet open={logOpen} onOpenChange={setLogOpen} game={game} onSaved={() => onLogged?.()} />
     </div>
   );
 });
+
+function ArtGlow({ src }: { src: string }) {
+  return (
+    <span
+      aria-hidden
+      className="pointer-events-none absolute inset-0 -z-10 opacity-[0.26] [mask-image:linear-gradient(to_top,light-dark(rgb(0_0_0/0.45),#000),transparent_75%)]"
+    >
+      <img
+        src={src}
+        alt=""
+        decoding="async"
+        className="absolute left-1/2 top-1/2 size-16 origin-center -translate-x-1/2 -translate-y-1/2 scale-[16] object-cover blur-[6px] saturate-150 will-change-transform"
+      />
+    </span>
+  );
+}
 
 export function CycleHero({
   game,
@@ -130,8 +198,9 @@ export function CycleHero({
   return (
     <section
       aria-label={`${name}: ${game.title}`}
-      className={cn("card overflow-hidden", art && "min-[720px]:grid min-[720px]:grid-cols-[minmax(0,1fr)_42%]")}
+      className={cn("card relative isolate overflow-hidden", art && "min-[720px]:grid min-[720px]:grid-cols-[minmax(0,1fr)_42%]")}
     >
+      {(art || game.image_url) && <ArtGlow src={art || gameCoverUrl(game.image_url)} />}
       {art && (
         <div className="relative aspect-[5/2] bg-fill-3 min-[720px]:order-2 min-[720px]:aspect-auto">
           <img
@@ -169,10 +238,10 @@ export function CycleHero({
             )}
           </div>
         </div>
-        <div id={onOpenProgress ? "progresso" : undefined} className="min-h-14">
-          {rows && rows.length > 0 && <MemberStrip rows={rows} href={progressHref} onOpen={onOpenProgress} />}
-        </div>
         {actions}
+        <div id={onOpenProgress ? "progresso" : undefined} className="min-h-11">
+          {rows && rows.length > 0 && <ClubFaces rows={rows} href={progressHref} onOpen={onOpenProgress} />}
+        </div>
       </div>
     </section>
   );

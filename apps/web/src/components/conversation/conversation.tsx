@@ -67,7 +67,7 @@ function ConversationSkeleton() {
         ["w-3/5", true],
         ["w-2/5", false],
       ].map(([width, mine], index) => (
-        <div key={index} className={cn("flex items-end gap-2", mine && "flex-row-reverse")}>
+        <div key={index} className={cn("flex items-start gap-2", mine && "flex-row-reverse")}>
           {!mine && <Skeleton className="size-8 rounded-full" />}
           <Skeleton className={cn("h-11 rounded-card", width as string)} />
         </div>
@@ -353,12 +353,10 @@ export function Conversation({
                         message={message}
                         myId={myId}
                         first={index === 0}
-                        last={index === items.length - 1}
                         canWrite={canWrite}
                         canDelete={message.user_id === myId || isAdmin}
                         menuOpen={menuFor === message.id}
                         highlighted={highlighted === message.id}
-                        now={now}
                         spoiler={
                           revealed.has(message.id)
                             ? message.spoiler ? "revealed" : "plain"
