@@ -1,20 +1,25 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ArrowUp, Check, ImagePlus, Pencil, X } from "lucide-react";
-import { IconButton } from "@/components/ui/button";
+import { ImagePlus, Pencil, X } from "lucide-react";
+import { Button, IconButton } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { NOTE_BODY_MAX_LENGTH } from "@/lib/notes-sync";
 import type { LocalNote } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { readDraftImage, writeDraftImage } from "./draft-image";
 import {
   ACCEPTED_NOTE_IMAGE_TYPES,
   MAX_IMAGE_DATA_URL_LENGTH,
   noteImageProblem,
+  pastedImageFile,
   prepareNoteImage,
+  prepareNoteImageFromUrl,
 } from "./note-image";
+import { clearNoteStart, peekNoteStart, type NoteStart } from "./note-start";
 
 const COUNTER_FROM = NOTE_BODY_MAX_LENGTH - 1000;
+const FOLD_DELAY_MS = 350;
 
 export interface NoteDraft {
   body: string;
@@ -37,13 +42,23 @@ function writeDraft(key: string, text: string) {
   }
 }
 
+function keepFocus(event: { preventDefault: () => void }) {
+  event.preventDefault();
+}
+
+function sceneReference(start: NoteStart) {
+  return `Sobre a cena ${start.scene} da galeria: `;
+}
+
 export function NoteComposer({
+  gameId,
   draftKey,
   disabled,
   editing,
   onCancelEdit,
   onSubmit,
 }: {
+  gameId: string;
   draftKey: string;
   disabled?: boolean;
   editing: LocalNote | null;
@@ -53,30 +68,57 @@ export function NoteComposer({
   const toast = useToast();
   const field = useRef<HTMLTextAreaElement>(null);
   const [body, setBody] = useState("");
-  const [imageDataUrl, setImageDataUrl] = useState<string>();
+  const [draftImage, setDraftImage] = useState<string>();
+  const [editImage, setEditImage] = useState<string>();
+  const [draftImageLoaded, setDraftImageLoaded] = useState(false);
+  const [start] = useState(() => peekNoteStart(gameId));
+  const [scene, setScene] = useState<NoteStart | null>(start);
   const [imageError, setImageError] = useState("");
-  const [preparingImage, setPreparingImage] = useState(false);
+  const [preparingImage, setPreparingImage] = useState(Boolean(start));
+  const [focused, setFocused] = useState(false);
+  const fold = useRef<number | undefined>(undefined);
   const imagePick = useRef(0);
+  const imageDataUrl = editing ? editImage : draftImage;
+  const setImageDataUrl = editing ? setEditImage : setDraftImage;
   const current = useRef({ body, imageDataUrl });
   useEffect(() => {
     current.current = { body, imageDataUrl };
   });
+  useEffect(() => () => window.clearTimeout(fold.current), []);
 
+  const imageDraftKey = `${draftKey}:image`;
   useEffect(() => {
     const draft = readDraft(draftKey);
     if (draft) void Promise.resolve().then(() => setBody((value) => value || draft));
-  }, [draftKey]);
+    let live = true;
+    void readDraftImage(imageDraftKey).then((stored) => {
+      if (!live) return;
+      if (stored && !start) setDraftImage((value) => value ?? stored);
+      setDraftImageLoaded(true);
+    });
+    return () => {
+      live = false;
+    };
+  }, [draftKey, imageDraftKey, start]);
+
+  useEffect(() => {
+    if (draftImageLoaded) void writeDraftImage(imageDraftKey, draftImage);
+  }, [draftImage, draftImageLoaded, imageDraftKey]);
 
   const [editingId, setEditingId] = useState<string | null>(null);
   if ((editing?.id ?? null) !== editingId) {
     setEditingId(editing?.id ?? null);
     setPreparingImage(false);
     setImageError("");
+    setScene(null);
     setBody(editing ? editing.body : readDraft(draftKey));
-    setImageDataUrl(editing?.imageDataUrl);
+    setEditImage(editing?.imageDataUrl);
   }
 
+  const pickedFor = useRef(editingId);
   useEffect(() => {
+    if (pickedFor.current === editingId) return;
+    pickedFor.current = editingId;
     imagePick.current += 1;
   }, [editingId]);
 
@@ -91,12 +133,33 @@ export function NoteComposer({
     element?.setSelectionRange(element.value.length, element.value.length);
   }, [editingId]);
 
+  useEffect(() => {
+    if (!start) return;
+    clearNoteStart(gameId);
+    const pick = ++imagePick.current;
+    window.setTimeout(() => field.current?.focus({ preventScroll: true }), 50);
+    prepareNoteImageFromUrl(start.imageUrl)
+      .then((dataUrl) => {
+        if (pick === imagePick.current) setDraftImage(dataUrl);
+      })
+      .catch(() => {
+        if (pick !== imagePick.current) return;
+        setImageError("Não deu para anexar esta imagem; a anotação cita a cena.");
+        setBody((value) => (value.startsWith(sceneReference(start)) ? value : sceneReference(start) + value));
+      })
+      .finally(() => {
+        if (pick !== imagePick.current) return;
+        setPreparingImage(false);
+        setScene(null);
+      });
+  }, [gameId, start]);
+
   useLayoutEffect(() => {
     const element = field.current;
     if (!element) return;
     element.style.height = "auto";
     element.style.height = `${Math.min(element.scrollHeight, Math.max(148, window.innerHeight * 0.34))}px`;
-  }, [body]);
+  }, [body, focused]);
 
   async function pickImage(file?: File) {
     if (!file) return;
@@ -106,7 +169,9 @@ export function NoteComposer({
       return;
     }
     const pick = ++imagePick.current;
+    const apply = setImageDataUrl;
     setImageError("");
+    setScene(null);
     setPreparingImage(true);
     try {
       const dataUrl = await prepareNoteImage(file);
@@ -115,7 +180,7 @@ export function NoteComposer({
         setImageError("Esta imagem ficou grande demais. Escolha outra.");
         return;
       }
-      setImageDataUrl(dataUrl);
+      apply(dataUrl);
     } catch {
       if (pick === imagePick.current) setImageError("Não foi possível ler a imagem. Escolha outra.");
     } finally {
@@ -125,6 +190,7 @@ export function NoteComposer({
 
   const trimmed = body.trim();
   const canSave = Boolean(trimmed || imageDataUrl) && !preparingImage && !disabled;
+  const open = focused || Boolean(body || imageDataUrl || preparingImage || imageError || editing);
 
   async function submit() {
     if (!canSave) return;
@@ -142,9 +208,33 @@ export function NoteComposer({
     const saved = await onSubmit(sent, sentEditing);
     if (!saved && !current.current.body && !current.current.imageDataUrl) {
       setBody(previousBody);
-      setImageDataUrl(sent.imageDataUrl);
+      if (sentEditing) setEditImage(sent.imageDataUrl);
+      else setDraftImage(sent.imageDataUrl);
     }
   }
+
+  const attachLabel = imageDataUrl ? "Trocar imagem" : "Anexar imagem";
+  const attach = (
+    <label
+      title={attachLabel}
+      onPointerDown={keepFocus}
+      onMouseDown={keepFocus}
+      className="hit grid size-11 shrink-0 cursor-pointer place-items-center rounded-button text-label-2 transition-colors hover:bg-fill-4 hover:text-label focus-within:shadow-[inset_0_0_0_2px_var(--accent)]"
+    >
+      <ImagePlus aria-hidden className="size-5" />
+      <input
+        type="file"
+        className="sr-only"
+        accept={ACCEPTED_NOTE_IMAGE_TYPES.join(",")}
+        aria-label={attachLabel}
+        onChange={(event) => {
+          void pickImage(event.target.files?.[0]);
+          event.target.value = "";
+        }}
+      />
+    </label>
+  );
+  const preview = imageDataUrl || (preparingImage ? scene?.imageUrl : undefined);
 
   return (
     <div className="glass-strong rounded-[calc(min(var(--r-field),22px)+6px)] p-1.5 text-label">
@@ -157,19 +247,27 @@ export function NoteComposer({
           </IconButton>
         </div>
       )}
-      {(imageDataUrl || preparingImage || imageError) && (
-        <div className="flex items-center gap-3 px-1.5 pb-1.5 pt-1">
-          {imageDataUrl && (
-            <div className="relative">
-              <img src={imageDataUrl} alt="Imagem anexada" className="h-16 max-w-32 rounded-[10px] object-cover" />
-              <button
-                type="button"
-                aria-label="Remover imagem"
-                onClick={() => setImageDataUrl(undefined)}
-                className="hit glass absolute -right-2 -top-2 grid size-6 place-items-center rounded-full text-label"
-              >
-                <X className="size-3.5" />
-              </button>
+      {(preview || preparingImage || imageError) && (
+        <div className="flex items-center gap-3 px-1.5 pb-1.5 pt-2">
+          {preview && (
+            <div className="relative shrink-0">
+              <img
+                src={preview}
+                alt={imageDataUrl ? "Imagem anexada" : "Cena da galeria"}
+                className={cn("h-16 max-w-32 rounded-[10px] bg-fill-4 object-cover", !imageDataUrl && "opacity-70")}
+              />
+              {imageDataUrl && (
+                <button
+                  type="button"
+                  aria-label="Remover imagem"
+                  onPointerDown={keepFocus}
+                  onMouseDown={keepFocus}
+                  onClick={() => setImageDataUrl(undefined)}
+                  className="hit glass absolute -right-2 -top-2 grid size-6 place-items-center rounded-full text-label"
+                >
+                  <X className="size-3.5" />
+                </button>
+              )}
             </div>
           )}
           {preparingImage && <span className="text-caption font-medium text-label-2">Preparando imagem…</span>}
@@ -177,64 +275,70 @@ export function NoteComposer({
         </div>
       )}
       <div className="flex items-end gap-1.5">
-        <label
-          title={imageDataUrl ? "Trocar imagem" : "Anexar imagem"}
-          className="hit grid size-11 shrink-0 cursor-pointer place-items-center rounded-button text-label-2 transition-colors hover:bg-fill-4 hover:text-label focus-within:shadow-[0_0_0_2px_var(--accent)]"
-        >
-          <ImagePlus aria-hidden className="size-5" />
-          <input
-            type="file"
-            accept={ACCEPTED_NOTE_IMAGE_TYPES.join(",")}
-            aria-label={imageDataUrl ? "Trocar imagem" : "Anexar imagem"}
-            className="sr-only"
-            onChange={(event) => {
-              void pickImage(event.target.files?.[0]);
-              event.target.value = "";
-            }}
-          />
-        </label>
+        {!open && attach}
         <textarea
           ref={field}
           rows={1}
           value={body}
           maxLength={NOTE_BODY_MAX_LENGTH}
-          placeholder="Escreva uma anotação…"
+          placeholder={preview ? "Escreva sobre isto…" : "Escreva uma anotação…"}
           aria-label={editing ? "Editar anotação" : "Nova anotação"}
           enterKeyHint="enter"
-          className="min-h-11 min-w-0 flex-1 resize-none bg-transparent px-1 py-2.5 text-body text-label outline-none placeholder:text-label-3"
+          className={cn(
+            "min-h-11 min-w-0 flex-1 resize-none bg-transparent py-2.5 text-body text-label outline-none placeholder:text-label-3",
+            open ? "min-h-[5.25rem] px-2.5" : "px-1",
+          )}
           onChange={(event) => setBody(event.target.value)}
+          onFocus={() => {
+            window.clearTimeout(fold.current);
+            setFocused(true);
+          }}
+          onBlur={() => {
+            window.clearTimeout(fold.current);
+            fold.current = window.setTimeout(() => setFocused(false), FOLD_DELAY_MS);
+          }}
+          onPaste={(event) => {
+            const file = pastedImageFile(event.clipboardData);
+            if (!file) return;
+            event.preventDefault();
+            void pickImage(file);
+          }}
           onKeyDown={(event) => {
             if (event.nativeEvent.isComposing) return;
-            if (event.key === "Escape" && editing) {
+            if (event.key === "Escape") {
               event.preventDefault();
-              onCancelEdit();
+              if (editing) onCancelEdit();
+              else event.currentTarget.blur();
               return;
             }
-            if (event.key === "Enter" && !event.shiftKey && !window.matchMedia("(pointer: coarse)").matches) {
+            if (
+              event.key === "Enter" &&
+              (event.metaKey ||
+                event.ctrlKey ||
+                (!event.shiftKey && !window.matchMedia("(pointer: coarse)").matches))
+            ) {
               event.preventDefault();
               void submit();
             }
           }}
         />
-        <IconButton
-          label={editing ? "Salvar edição" : "Salvar anotação"}
-          variant="filled"
-          disabled={!canSave}
-          onPointerDown={(event) => event.preventDefault()}
-          onClick={() => void submit()}
-        >
-          {editing ? <Check /> : <ArrowUp strokeWidth={2.6} />}
-        </IconButton>
       </div>
-      {body.length >= COUNTER_FROM && (
-        <p
-          className={cn(
-            "px-3 pb-1 text-right text-caption tabular",
-            body.length >= NOTE_BODY_MAX_LENGTH ? "tone-negative tone-text" : "text-label-2",
-          )}
-        >
-          {body.length.toLocaleString("pt-BR")} de {NOTE_BODY_MAX_LENGTH.toLocaleString("pt-BR")} caracteres
-        </p>
+      {open && (
+        <div className="flex items-center gap-2 pt-0.5">
+          {attach}
+          <span
+            className={cn(
+              "min-w-0 flex-1 truncate text-right text-caption tabular",
+              body.length >= NOTE_BODY_MAX_LENGTH ? "tone-negative tone-text" : "text-label-2",
+            )}
+          >
+            {body.length >= COUNTER_FROM &&
+              `${body.length.toLocaleString("pt-BR")} de ${NOTE_BODY_MAX_LENGTH.toLocaleString("pt-BR")}`}
+          </span>
+          <Button disabled={!canSave} onPointerDown={keepFocus} onMouseDown={keepFocus} onClick={() => void submit()}>
+            {editing ? "Salvar" : "Adicionar"}
+          </Button>
+        </div>
       )}
     </div>
   );
