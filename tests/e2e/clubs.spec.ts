@@ -242,8 +242,8 @@ test("the cycle is named by its length: week, any other length, month", async ({
   await page.goto(`/c/${club.slug}?aba=estante`);
   await settle(page);
   const shelf = page.getByRole("tabpanel", { name: "Estante" });
-  await expect(shelf.getByRole("button", { name: /: Hades$/ })).toBeVisible();
-  await expect(shelf.getByRole("button", { name: /: Portal$/ })).toBeVisible();
+  await expect(shelf.getByRole("link", { name: /^Capa de Hades/ })).toBeVisible();
+  await expect(shelf.getByRole("link", { name: /^Capa de Portal/ })).toBeVisible();
 });
 
 test("voting: add a game, vote 'Jogaria', and another member votes from the quick deck", async ({

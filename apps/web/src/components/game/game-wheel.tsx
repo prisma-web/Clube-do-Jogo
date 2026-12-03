@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useMemo, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { Bookmark, Gamepad2, Heart, ListPlus, NotebookPen, ThumbsUp, Trash2 } from "lucide-react";
 import { GAME_STATUSES, GAME_STATUS_LABELS, type GameStatus } from "@clube-do-jogo/domain";
 import { useApp } from "@/components/app-provider";
@@ -11,9 +11,7 @@ import { LogGameSheet } from "@/components/diary/log-game-sheet";
 import { patchQuery, personal, useDiary } from "@/components/diary/scope";
 import { useDiaryActions } from "@/components/diary/use-diary-actions";
 import { AddToListSheet } from "@/components/game/add-to-list-sheet";
-import { holdList } from "@/components/ui/hold-list";
 import type { QuickItem, QuickMenu } from "@/components/ui/hold-press";
-import { useQuickMenu } from "@/components/ui/quick-menu";
 import { useToast } from "@/components/ui/toast";
 import { useStaleQuery } from "@/hooks/use-stale-query";
 import { apiFetch } from "@/lib/api-client";
@@ -60,14 +58,22 @@ export const GameSheetsLayer = personal(function GameSheetsLayer() {
   );
 });
 
-interface GameMarks {
-  status: ReadonlyMap<string, GameStatus>;
-  favorites: ReadonlySet<string>;
+export interface GameAction {
+  key: string;
+  label: string;
+  short?: string;
+  icon: React.ReactNode;
+  onPick: () => void;
 }
 
-const MarksContext = createContext<GameMarks | null>(null);
+export interface GameMenuSubject {
+  game: DiaryGame;
+  status: GameStatus | null;
+  favorite: boolean;
+  extra?: readonly GameAction[];
+}
 
-export const GameMarksProvider = personal(function GameMarksProvider({ children }: { children: React.ReactNode }) {
+export function useGameMarks() {
   const { supabase, userId, isDemo } = useDiary();
   const shelves = useStaleQuery<ShelfEntry[]>(
     diaryKeys.shelves(userId || ""),
@@ -80,15 +86,14 @@ export const GameMarksProvider = personal(function GameMarksProvider({ children 
     Boolean(userId),
     { isEmpty: (entries) => entries.length === 0 },
   );
-  const value = useMemo<GameMarks>(
+  return useMemo(
     () => ({
       status: new Map((shelves.data || []).map((entry) => [entry.game.id, entry.status])),
       favorites: new Set((favorites.data || []).map((entry) => entry.game.id)),
     }),
     [favorites.data, shelves.data],
   );
-  return <MarksContext.Provider value={value}>{children}</MarksContext.Provider>;
-});
+}
 
 const openCycles = new Map<string, { month: string | null; at: number }>();
 
@@ -137,16 +142,19 @@ function Hub({ game }: { game: DiaryGame }) {
   );
 }
 
-export function useGameWheel(game: DiaryGame, { status: known }: { status?: GameStatus | null } = {}) {
-  const marks = useContext(MarksContext);
+function useMenuTools() {
   const actions = useDiaryActions();
   const { cacheKey, userId, isDemo } = useDiary();
   const { clubs } = useClub();
   const { showError } = useApp();
-  const toast = useToast();
-  const status = known !== undefined ? known : (marks?.status.get(game.id) ?? null);
-  const favorite = marks?.favorites.has(game.id) ?? false;
+  const { show } = useToast();
+  return { actions, cacheKey, userId, isDemo, clubs, showError, show };
+}
 
+function gameMenu(
+  { game, status, favorite, extra = [] }: GameMenuSubject,
+  { actions, cacheKey, userId, isDemo, clubs, showError, show }: ReturnType<typeof useMenuTools>,
+): QuickMenu {
   const statusMenu = (current: GameStatus | null): QuickMenu => ({
     shape: "full",
     title: current ? `Status: ${GAME_STATUS_LABELS[current]}` : "Status no seu diário",
@@ -182,7 +190,7 @@ export function useGameWheel(game: DiaryGame, { status: known }: { status?: Game
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ clubId: club.id, action: "vote-saved", voteMonth, gameId: game.id }),
     }).catch(() => {});
-    toast.show({
+    show({
       message: `“Jogaria” em ${game.title} · ${club.name}`,
       undo: () =>
         void supabase
@@ -196,7 +204,7 @@ export function useGameWheel(game: DiaryGame, { status: known }: { status?: Game
   }
 
   async function suggest(next: (menu: QuickMenu) => void) {
-    if (isDemo) return void toast.show({ message: "A votação fica nos clubes de verdade." });
+    if (isDemo) return void show({ message: "A votação fica nos clubes de verdade." });
     let open = knownOpenVotes(clubs);
     if (!open)
       try {
@@ -204,7 +212,7 @@ export function useGameWheel(game: DiaryGame, { status: known }: { status?: Game
       } catch (error) {
         return showError(error);
       }
-    if (!open.length) return void toast.show({ message: "Nenhum dos seus clubes está com votação aberta." });
+    if (!open.length) return void show({ message: "Nenhum dos seus clubes está com votação aberta." });
     if (open.length === 1) return void vote(open[0].club, open[0].month);
     next({
       shape: "full",
@@ -222,54 +230,55 @@ export function useGameWheel(game: DiaryGame, { status: known }: { status?: Game
     });
   }
 
-  const spec = (): QuickMenu => {
-    if (clubs.length && !isDemo) void loadOpenVotes(clubs).catch(() => undefined);
-    const StatusIcon = status ? statusIcons[status] : Bookmark;
-    return {
-      shape: "full",
-      title: game.title,
-      hub: <Hub game={game} />,
-      items: [
-        { key: "log", label: "Registrar", icon: icon(NotebookPen) },
-        {
-          key: "status",
-          label: "Status",
-          hint: status ? GAME_STATUS_LABELS[status] : undefined,
-          icon: icon(StatusIcon),
-          active: Boolean(status),
-        },
-        {
-          key: "favorite",
-          label: favorite ? "Remover dos favoritos" : "Favoritar",
-          short: "Favorito",
-          icon: icon(Heart, { fill: favorite }),
-          active: favorite,
-        },
-        { key: "list", label: "Adicionar a uma lista", short: "Lista", icon: icon(ListPlus) },
-        ...(clubs.length
-          ? [{ key: "vote", label: "Jogaria na votação", short: "Votação", icon: icon(ThumbsUp) }]
-          : []),
-      ],
-      onPick: (key, next) => {
-        if (key === "log") openGameSheet("log", game);
-        else if (key === "list") openGameSheet("list", game);
-        else if (key === "status") next(statusMenu(status));
-        else if (key === "favorite") {
-          const next = !favorite;
-          void actions.setFavorite(game, next).then((saved) => {
-            if (saved) void patchQuery<boolean>(cacheKey(diaryKeys.favorite(game.id)), () => next);
-          });
-        } else if (key === "vote") void suggest(next);
-      },
-    };
-  };
-
-  const trigger = useQuickMenu(spec, { hold: "wheel", anchor: "pointer", key: "menu" });
+  if (clubs.length && !isDemo) void loadOpenVotes(clubs).catch(() => undefined);
+  const StatusIcon = status ? statusIcons[status] : Bookmark;
   return {
-    status,
-    trigger,
-    openFrom(button: HTMLElement) {
-      holdList.openFrom(spec(), button);
+    shape: "full",
+    title: game.title,
+    hub: <Hub game={game} />,
+    items: [
+      { key: "log", label: "Registrar", icon: icon(NotebookPen) },
+      {
+        key: "status",
+        label: "Status",
+        hint: status ? GAME_STATUS_LABELS[status] : undefined,
+        icon: icon(StatusIcon),
+        active: Boolean(status),
+      },
+      {
+        key: "favorite",
+        label: favorite ? "Remover dos favoritos" : "Favoritar",
+        short: "Favorito",
+        icon: icon(Heart, { fill: favorite }),
+        active: favorite,
+      },
+      { key: "list", label: "Adicionar a uma lista", short: "Lista", icon: icon(ListPlus) },
+      ...(clubs.length
+        ? [{ key: "vote", label: "Jogaria na votação", short: "Votação", icon: icon(ThumbsUp) }]
+        : []),
+      ...extra.map(({ key, label, short, icon: node }) => ({ key, label, short, icon: node })),
+    ],
+    onPick: (key, next) => {
+      const own = extra.find((action) => action.key === key);
+      if (own) own.onPick();
+      else if (key === "log") openGameSheet("log", game);
+      else if (key === "list") openGameSheet("list", game);
+      else if (key === "status") next(statusMenu(status));
+      else if (key === "favorite") {
+        const next = !favorite;
+        void actions.setFavorite(game, next).then((saved) => {
+          if (saved) void patchQuery<boolean>(cacheKey(diaryKeys.favorite(game.id)), () => next);
+        });
+      } else if (key === "vote") void suggest(next);
     },
   };
+}
+
+export function useGameMenu() {
+  const tools = useMenuTools();
+  const latest = useRef(tools);
+  useEffect(() => {
+    latest.current = tools;
+  });
+  return useCallback((subject: GameMenuSubject) => gameMenu(subject, latest.current), []);
 }

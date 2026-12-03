@@ -1,9 +1,9 @@
 "use client";
 
-import { Bookmark, Check, ChevronsUpDown, CircleCheckBig, CirclePause, CircleSlash, Ellipsis, Gamepad2, Trash2, Trophy } from "lucide-react";
+import { Bookmark, Check, ChevronsUpDown, CircleCheckBig, CirclePause, CircleSlash, Gamepad2, Trash2, Trophy } from "lucide-react";
 import { GAME_STATUSES, GAME_STATUS_LABELS, type GameStatus } from "@clube-do-jogo/domain";
 import { useStaleQuery } from "@/hooks/use-stale-query";
-import { Button, IconButton } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
 import { diaryKeys, fetchGameDiary, type DiaryGame, type GameDiary } from "@/lib/diary";
 import { cn } from "@/lib/utils";
@@ -22,16 +22,12 @@ export const statusIcons: Record<GameStatus, typeof Bookmark> = {
 export const GameStatusMenu = personal(function GameStatusMenu({
   game,
   status: known,
-  compact,
   row,
-  extra,
   className,
 }: {
   game: DiaryGame;
   status?: GameStatus | null;
-  compact?: boolean;
   row?: boolean;
-  extra?: React.ReactNode;
   className?: string;
 }) {
   const { supabase, userId, isDemo } = useDiary();
@@ -48,11 +44,7 @@ export const GameStatusMenu = personal(function GameStatusMenu({
   return (
     <Menu>
       <MenuTrigger asChild>
-        {compact ? (
-          <IconButton label={`Status de ${game.title}`} variant="glass" size="sm" className={className}>
-            <Ellipsis />
-          </IconButton>
-        ) : row ? (
+        {row ? (
           <button
             type="button"
             disabled={loading}
@@ -84,9 +76,7 @@ export const GameStatusMenu = personal(function GameStatusMenu({
           </Button>
         )}
       </MenuTrigger>
-      <MenuContent align={compact || row ? "end" : "start"}>
-        {extra}
-        {extra && <MenuSeparator />}
+      <MenuContent align={row ? "end" : "start"}>
         <MenuLabel>Status no seu diário</MenuLabel>
         {GAME_STATUSES.map((option) => {
           const OptionIcon = statusIcons[option];

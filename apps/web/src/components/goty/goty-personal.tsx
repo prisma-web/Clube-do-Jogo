@@ -119,7 +119,7 @@ export function GotyPersonal({
           </div>
         )}
 
-        <ul className="grid grid-cols-3 gap-x-3 gap-y-5 pt-2 sm:grid-cols-4 lg:grid-cols-8">
+        <ul className="grid grid-cols-2 gap-x-3 gap-y-5 pt-2 sm:grid-cols-4 lg:grid-cols-8">
           {others.map((category) => {
             const pick = myPick.get(category.id) ?? null;
             return (
@@ -294,7 +294,7 @@ function Wall({
       ) : (
         <div>
           <h3 className="list-title mb-2 px-1">Mais escolhidos</h3>
-          <ul className="grid grid-cols-3 gap-x-3 gap-y-5 sm:grid-cols-4 lg:grid-cols-6">{head.map(gameCard)}</ul>
+          <ul className="grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-4 lg:grid-cols-6">{head.map(gameCard)}</ul>
           {rest.length > 0 && (
             <Disclosure
               summary={<span className="text-subhead font-medium text-accent-text">Ver mais {rest.length}</span>}
@@ -302,7 +302,7 @@ function Wall({
               chevronClassName="text-accent-text"
               contentClassName="pt-3"
             >
-              <ul className="grid grid-cols-3 gap-x-3 gap-y-5 sm:grid-cols-4 lg:grid-cols-6">
+              <ul className="grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-4 lg:grid-cols-6">
                 {rest.map((summary, index) => gameCard(summary, index + TOP_GAMES))}
               </ul>
             </Disclosure>

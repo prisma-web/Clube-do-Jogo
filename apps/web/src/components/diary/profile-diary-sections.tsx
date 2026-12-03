@@ -7,6 +7,7 @@ import Link from "@/components/app-link";
 import { useStaleQuery } from "@/hooks/use-stale-query";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { GameCollection } from "@/components/game/game-card";
 import { HorizontalScroller } from "@/components/ui/horizontal-scroller";
 import { SectionHeader } from "@/components/ui/page";
 import { Poster } from "@/components/ui/poster";
@@ -26,7 +27,7 @@ import { cn } from "@/lib/utils";
 import { ListCard, ListCardSkeleton, ListGrid, useLists } from "./lists";
 import { LogGameSheet } from "./log-game-sheet";
 import { LogDetailSheet, useLogDetailUrl } from "./log-detail-sheet";
-import { DiaryRow, LogMarks, ReviewText, gameHref } from "./parts";
+import { DiaryRow, LogMarks, ReviewText } from "./parts";
 import { useAudienceKey, usePlayingStatuses, useProfileAudience } from "./profile-audience";
 import { useDiary } from "./scope";
 
@@ -110,6 +111,11 @@ export function profileSubPath(profileId: string, page: "seguidores" | "seguindo
 }
 
 function PlayingStrip({ entries }: { entries: readonly PlayingEntry[] }) {
+  const games = entries.map(({ game, since }) => ({
+    game,
+    hideYear: true,
+    meta: <span className="tabular truncate">desde {formatShortDay(since.slice(0, 10))}</span>,
+  }));
   return (
     <section aria-label="Jogando agora">
       <SectionHeader title="Jogando agora" />
@@ -118,18 +124,7 @@ function PlayingStrip({ entries }: { entries: readonly PlayingEntry[] }) {
         scrollerClassName="gap-3 px-4 pb-1 sm:px-0"
         fade={24}
       >
-        {entries.map((entry) => (
-          <Link
-            key={entry.game.id}
-            href={gameHref(entry.game.id)}
-            className="block w-[5.75rem] shrink-0 press:scale-[0.97] sm:w-28"
-            title={entry.game.title}
-          >
-            <Poster src={entry.game.image_url} title={entry.game.title} className="w-full" />
-            <span className="mt-1.5 block truncate text-footnote font-medium text-label">{entry.game.title}</span>
-            <span className="tabular block text-caption text-label-2">desde {formatShortDay(entry.since.slice(0, 10))}</span>
-          </Link>
-        ))}
+        <GameCollection entries={games} view="grid" showStatus={false} className="flex sm:gap-3 [&>li]:w-36 [&>li]:shrink-0" />
       </HorizontalScroller>
     </section>
   );

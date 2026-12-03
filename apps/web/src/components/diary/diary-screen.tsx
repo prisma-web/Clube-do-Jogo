@@ -2,20 +2,16 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowUpDown, BookOpen, Check, Heart, LayoutList, NotebookPen, Plus } from "lucide-react";
+import { BookOpen, EyeOff, Heart, LayoutList, NotebookPen, Plus } from "lucide-react";
 import { GAME_STATUSES, GAME_STATUS_LABELS, isFavoriteHidden, isGameStatus, type GameStatus } from "@clube-do-jogo/domain";
 import { usePersistentState } from "@/hooks/use-persistent-state";
 import { useStaleQuery } from "@/hooks/use-stale-query";
 import { useUrlTab } from "@/hooks/use-url-state";
-import { Button, IconButton } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Chip, ChipRow } from "@/components/ui/chip";
 import { Counts } from "@/components/ui/counts";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ListRow, ListSection } from "@/components/ui/list";
-import { Menu, MenuContent, MenuItem, MenuLabel, MenuTrigger } from "@/components/ui/menu";
-import { SectionHeader } from "@/components/ui/page";
-import { PosterGrid } from "@/components/ui/poster";
-import { PosterCard, PosterGridSkeleton } from "@/components/ui/poster-card";
 import { QueryState } from "@/components/ui/query-state";
 import { TabBar } from "@/components/ui/segmented";
 import { TabPanel } from "@/components/ui/tab-swipe";
@@ -27,25 +23,23 @@ import {
   diaryKeys,
   fetchDiaryPage,
   fetchShelves,
-  groupByMonth,
   listPath,
   shelvesByStatus,
-  type DiaryGame,
   type ShelfEntry,
 } from "@/lib/diary";
-import { cn } from "@/lib/utils";
-import { GameMarksProvider, useGameWheel } from "@/components/game/game-wheel";
+import { GameCollection, GameCollectionSkeleton, type GameEntry } from "@/components/game/game-card";
+import { GameDisplayMenu } from "@/components/game/game-display";
 import { FavoritesEditor, useFavorites } from "./favorites-editor";
 import { GamePicker } from "./game-picker";
-import { GameStatusMenu, statusIcons } from "./game-status-menu";
+import { statusIcons } from "./game-status-menu";
 import { ListCard, ListCardSkeleton, ListEditorSheet, ListGrid, useLists } from "./lists";
 import { LogDetailSheet, useLogDetailUrl } from "./log-detail-sheet";
 import { LogGameSheet } from "./log-game-sheet";
-import { DiaryRow, gameHref } from "./parts";
+import { DiaryMonths } from "./parts";
 import { PlatformsSheet, useMyPlatforms } from "./platforms-sheet";
 import { useDiaryLogs, useProfileStats } from "./profile-diary-sections";
 import { PersonalScope, useDiary } from "./scope";
-import { LikedMark, Stars, heartColor } from "./stars";
+import { LikedMark, Stars } from "./stars";
 import { useDiaryActions } from "./use-diary-actions";
 
 const TABS = ["diario", "jogos", "listas", "favoritos"] as const;
@@ -124,21 +118,7 @@ function DiaryTab({ onLog }: { onLog: () => void }) {
       >
         {(page) => (
           <div className="space-y-6">
-            {groupByMonth(page.entries).map((month) => (
-              <section key={month.key} aria-label={month.label}>
-                <div className="mb-1.5 flex items-end justify-between gap-3 px-4">
-                  <h2 className="list-title">{month.label}</h2>
-                  <span className="tabular text-footnote text-label-2">
-                    {month.entries.length} {month.entries.length === 1 ? "registro" : "registros"}
-                  </span>
-                </div>
-                <ul className="card divide-y divide-separator overflow-hidden">
-                  {month.entries.map((entry) => (
-                    <DiaryRow key={entry.id} entry={entry} onOpen={() => detail.show(entry)} />
-                  ))}
-                </ul>
-              </section>
-            ))}
+            <DiaryMonths entries={page.entries} onOpen={detail.show} />
             {page.hasMore && (
               <div className="flex justify-center">
                 <Button variant="gray" loading={loadingMore} onClick={() => void loadMore()}>
@@ -178,37 +158,19 @@ function useShelves() {
   );
 }
 
-function ShelfCard({ entry, onLog }: { entry: ShelfEntry; onLog: (game: DiaryGame) => void }) {
-  const wheel = useGameWheel(entry.game, { status: entry.status });
-  return (
-    <PosterCard
-      href={gameHref(entry.game.id)}
-      title={entry.game.title}
-      src={entry.game.image_url}
-      linkProps={{ ...wheel.trigger, "aria-keyshortcuts": "Shift+F10" }}
-      meta={
-        <>
-          <Stars rating={entry.rating} size="sm" compact />
-          {entry.liked && <LikedMark />}
-        </>
-      }
-      overlay={
-        <GameStatusMenu
-          compact
-          game={entry.game}
-          status={entry.status}
-          extra={
-            <MenuItem onSelect={() => onLog(entry.game)} icon={<NotebookPen />}>
-              Registrar
-            </MenuItem>
-          }
-        />
-      }
-    />
-  );
+function shelfEntry({ game, rating, liked }: ShelfEntry): GameEntry {
+  return {
+    game,
+    meta: (rating || liked) && (
+      <>
+        <Stars rating={rating} size="sm" compact />
+        {liked && <LikedMark />}
+      </>
+    ),
+  };
 }
 
-function ShelvesTab({ onLog }: { onLog: (game: DiaryGame) => void }) {
+function ShelvesTab() {
   const actions = useDiaryActions();
   const shelvesQuery = useShelves();
   const platforms = useMyPlatforms();
@@ -218,11 +180,10 @@ function ShelvesTab({ onLog }: { onLog: (game: DiaryGame) => void }) {
   const [consolesOpen, setConsolesOpen] = useState(false);
   const shelves = useMemo(() => shelvesByStatus(shelvesQuery.data || []), [shelvesQuery.data]);
   const shelf: GameStatus = isGameStatus(stored) ? stored : GAME_STATUSES.find((status) => shelves[status].length > 0) || "want";
-  const games = useMemo(() => sortShelf(shelves[shelf], sort), [shelf, shelves, sort]);
+  const games = useMemo(() => sortShelf(shelves[shelf], sort).map(shelfEntry), [shelf, shelves, sort]);
   const statusOf = useMemo(() => new Map((shelvesQuery.data || []).map((entry) => [entry.game.id, entry.status])), [shelvesQuery.data]);
   const onShelf = useMemo(() => new Set(shelves[shelf].map((entry) => entry.game.id)), [shelf, shelves]);
   const consoleNames = (platforms.data || []).map((item) => item.abbreviation || item.name);
-  const shelfSkeleton = <PosterGrid><PosterGridSkeleton count={8} /></PosterGrid>;
 
   return (
     <div className="space-y-4">
@@ -239,44 +200,18 @@ function ShelvesTab({ onLog }: { onLog: (game: DiaryGame) => void }) {
         })}
       </ChipRow>
       <div className="flex min-h-11 items-center justify-between gap-3">
-        <Menu>
-          <MenuTrigger asChild>
-            <button
-              type="button"
-              aria-label={`Ordenar: ${shelfSorts.find(([value]) => value === sort)?.[1]}`}
-              className="hit -ml-1 inline-flex h-9 min-w-0 items-center gap-1.5 rounded-button px-1 text-subhead text-label-2 transition-colors hover:text-label"
-            >
-              <ArrowUpDown aria-hidden className="size-4 shrink-0" />
-              <span className={cn("truncate", !sortReady && "invisible")}>{shelfSorts.find(([value]) => value === sort)?.[1]}</span>
-            </button>
-          </MenuTrigger>
-          <MenuContent align="start">
-            <MenuLabel>Ordenar por</MenuLabel>
-            {shelfSorts.map(([value, label]) => (
-              <MenuItem key={value} onSelect={() => setSort(value)} icon={value === sort ? <Check className="text-accent-text" /> : undefined}>
-                {label}
-                {value === sort && <span className="sr-only"> (atual)</span>}
-              </MenuItem>
-            ))}
-          </MenuContent>
-        </Menu>
+        <GameDisplayMenu sort={{ value: sort, options: shelfSorts, onChange: setSort }} />
         <Button variant="tinted" size="sm" onClick={() => setAdding(true)}>
           <Plus aria-hidden />
           Adicionar
         </Button>
       </div>
 
-      {!(shelfReady && sortReady) ? shelfSkeleton : (
-        <QueryState query={shelvesQuery} skeleton={shelfSkeleton}>
+      {!(shelfReady && sortReady) ? <GameCollectionSkeleton /> : (
+        <QueryState query={shelvesQuery} skeleton={<GameCollectionSkeleton />}>
           {() =>
             games.length > 0 ? (
-              <GameMarksProvider>
-                <PosterGrid>
-                  {games.map((entry) => (
-                    <ShelfCard key={entry.game.id} entry={entry} onLog={onLog} />
-                  ))}
-                </PosterGrid>
-              </GameMarksProvider>
+              <GameCollection key={shelf} entries={games} showStatus={false} />
             ) : (
               <EmptyState
                 icon={(() => {
@@ -381,51 +316,37 @@ function FavoritesTab() {
   const [adding, setAdding] = useState(false);
   const entries = favorites.data;
   const taken = useMemo(() => new Set((entries || []).map((entry) => entry.game.id)), [entries]);
+  const games = useMemo(
+    () =>
+      (entries || []).map<GameEntry>((entry) => ({
+        game: entry.game,
+        meta: isFavoriteHidden(entry) && (
+          <span className="inline-flex min-w-0 items-center gap-1">
+            <EyeOff aria-hidden className="size-3 shrink-0" />
+            <span className="truncate">Escondido</span>
+          </span>
+        ),
+      })),
+    [entries],
+  );
 
   return (
     <div>
-      <SectionHeader
-        title="Favoritos"
-        action={
-          <span className="flex gap-2">
-            <Button variant="plain" size="sm" disabled={!entries?.length} onClick={() => setEditing(true)}>
-              Organizar
-            </Button>
-            <Button variant="tinted" size="sm" onClick={() => setAdding(true)}>
-              <Plus aria-hidden />
-              Adicionar
-            </Button>
-          </span>
-        }
-      />
+      <div className="flex min-h-11 items-center gap-2">
+        <GameDisplayMenu className="mr-auto" />
+        <Button variant="plain" size="sm" disabled={!entries?.length} onClick={() => setEditing(true)}>
+          Organizar
+        </Button>
+        <Button variant="tinted" size="sm" onClick={() => setAdding(true)}>
+          <Plus aria-hidden />
+          Adicionar
+        </Button>
+      </div>
       <div className="mt-3">
         {!entries ? (
-          <PosterGrid>
-            <PosterGridSkeleton count={4} />
-          </PosterGrid>
+          <GameCollectionSkeleton count={4} />
         ) : entries.length > 0 ? (
-          <PosterGrid>
-            {entries.map((entry) => (
-              <PosterCard
-                key={entry.game.id}
-                href={gameHref(entry.game.id)}
-                title={entry.game.title}
-                src={entry.game.image_url}
-                meta={isFavoriteHidden(entry) ? "Escondido no perfil" : entry.game.release_year || ""}
-                overlay={
-                  <IconButton
-                    label={`Remover ${entry.game.title} dos favoritos`}
-                    variant="glass"
-                    size="sm"
-                    aria-pressed
-                    onClick={() => void actions.setFavorite(entry.game, false)}
-                  >
-                    <Heart className={cn("fill-current", heartColor)} />
-                  </IconButton>
-                }
-              />
-            ))}
-          </PosterGrid>
+          <GameCollection entries={games} />
         ) : (
           <EmptyState compact icon={<Heart />} title="Nenhum favorito ainda" message="Marque com ♥ os jogos que você mais gosta. Eles aparecem no seu perfil." />
         )}
@@ -454,13 +375,9 @@ function Screen() {
   useLists(userId);
   useFavorites(userId);
   const [logOpen, setLogOpen] = useState(false);
-  const [logGame, setLogGame] = useState<DiaryGame | null>(null);
   const numbers = stats.data?.visible ? stats.data : null;
   const year = new Date().getFullYear();
-  const openLog = (game: DiaryGame | null = null) => {
-    setLogGame(game);
-    setLogOpen(true);
-  };
+  const openLog = () => setLogOpen(true);
 
   return (
     <div className="mx-auto w-full max-w-5xl space-y-5">
@@ -479,19 +396,19 @@ function Screen() {
             )}
           </div>
         </div>
-        <Button onClick={() => openLog()}>
+        <Button onClick={openLog}>
           <BookOpen aria-hidden />
           Registrar
         </Button>
       </header>
       <TabBar id="diary-sections" label="Seções do diário" value={tab} ready={tabReady} onChange={setTab} options={tabOptions} className="flex sm:max-w-md" />
       <TabPanel id="diary-sections" tabs={TABS} value={tab}>
-        {tabReady && tab === "diario" && <DiaryTab onLog={() => openLog()} />}
-        {tabReady && tab === "jogos" && <ShelvesTab onLog={openLog} />}
+        {tabReady && tab === "diario" && <DiaryTab onLog={openLog} />}
+        {tabReady && tab === "jogos" && <ShelvesTab />}
         {tabReady && tab === "listas" && <ListsTab />}
         {tabReady && tab === "favoritos" && <FavoritesTab />}
       </TabPanel>
-      <LogGameSheet open={logOpen} onOpenChange={setLogOpen} game={logGame} />
+      <LogGameSheet open={logOpen} onOpenChange={setLogOpen} game={null} />
     </div>
   );
 }
