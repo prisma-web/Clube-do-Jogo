@@ -41,7 +41,7 @@ function Banner({ year, endsLabel, onDismiss }: { year: number; endsLabel: strin
             <Text style={styles.kicker}>Disponível até {endsLabel}</Text>
           </View>
         </View>
-        <Text style={styles.body}>Explore o mapa do ano, compare suas notas com o clube ou amigos e compartilhe seu link público.</Text>
+        <Text style={styles.body}>Explore o mapa do ano, compare suas notas com o clube ou amigos e compartilhe seu cartão.</Text>
         <View style={styles.cta}>
           <Text style={styles.ctaLabel}>Abrir retrospectiva</Text>
           <Ionicons name="arrow-forward" size={15} color={colors.primaryOn} />

@@ -7,10 +7,16 @@ import { genrePatterns, platformCatalog } from "./catalog-taxonomy";
 import { createFileCatalog } from "./file-catalog";
 import { localCatalogDirectory } from "./local-catalog";
 import { catalogPoolConfig } from "./catalog-pool";
+import { serverSecret } from "./server-secret";
 let pool: pg.Pool | undefined;
-export function catalogDatabase() {
-  if (!process.env.CATALOG_DATABASE_URL) throw new Error("Catalog unavailable");
-  return (pool ||= new pg.Pool(catalogPoolConfig(process.env.CATALOG_DATABASE_URL)));
+export async function catalogDatabaseUrl() {
+  return process.env.CATALOG_DATABASE_URL || (await serverSecret("catalog_database_url"));
+}
+export async function catalogDatabase() {
+  if (pool) return pool;
+  const url = await catalogDatabaseUrl();
+  if (!url) throw new Error("Catalog unavailable");
+  return (pool ||= new pg.Pool(catalogPoolConfig(url)));
 }
 const RANK_SQL = catalogRankSql("i.title", "i.aliases", "$9::text", "$10");
 
@@ -23,7 +29,7 @@ const postgresCatalog: CatalogClient = {
         : options.sort === "recent"
           ? "(p.payload->>'release_year')::int DESC NULLS LAST"
           : "i.priority DESC";
-    const { rows } = await catalogDatabase().query(
+    const { rows } = await (await catalogDatabase()).query(
       `SELECT p.payload FROM published_games p JOIN catalog_index i ON i.id=p.id
    CROSS JOIN LATERAL (SELECT CASE WHEN $9::text='' THEN 0 ELSE ${RANK_SQL} END AS rank,
      EXISTS(SELECT 1 FROM external_game_ids e WHERE e.game_id=i.id
@@ -55,7 +61,7 @@ const postgresCatalog: CatalogClient = {
     return rows.map((row) => row.payload as CatalogGame);
   },
   async get(id) {
-    const { rows } = await catalogDatabase().query(
+    const { rows } = await (await catalogDatabase()).query(
       "SELECT payload FROM published_games WHERE id=$1",
       [id],
     );
@@ -65,7 +71,7 @@ const postgresCatalog: CatalogClient = {
 };
 
 async function requestPostgresCatalogGame(id: string, requester?: string) {
-  const db = catalogDatabase();
+  const db = await catalogDatabase();
   const { rows } = await db.query(
     "SELECT id,EXISTS(SELECT 1 FROM published_games p WHERE p.id=i.id) AS published FROM catalog_index i WHERE id=$1",
     [id],

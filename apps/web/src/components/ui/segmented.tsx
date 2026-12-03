@@ -19,6 +19,7 @@ interface SegmentedProps<T extends string> {
   label: string;
   className?: string;
   size?: "sm" | "md";
+  ready?: boolean;
 }
 
 function SegmentedControl<T extends string>({
@@ -28,6 +29,7 @@ function SegmentedControl<T extends string>({
   label,
   className,
   size = "md",
+  ready = true,
   tabs,
 }: SegmentedProps<T> & { tabs?: { id: string; ref: Ref<HTMLDivElement> } }) {
   const selectedAttr = tabs ? "aria-selected" : "aria-checked";
@@ -49,12 +51,12 @@ function SegmentedControl<T extends string>({
       }}
     >
       <SlidingIndicator
-        watch={value}
+        watch={ready ? value : null}
         find={(root) => root.querySelector(`[${selectedAttr}="true"]`)}
         className="rounded-[max(0px,calc(var(--r-button)-2px))] bg-[light-dark(#fff,var(--fill))] shadow-[0_3px_8px_rgb(0_0_0/0.12),0_1px_1px_rgb(0_0_0/0.04)]"
       />
       {options.map((option) => {
-        const selected = option.value === value;
+        const selected = ready && option.value === value;
         const ids = tabs && tabIds(tabs.id, option.value);
         return (
           <button
@@ -66,7 +68,7 @@ function SegmentedControl<T extends string>({
             {...{ [selectedAttr]: selected }}
             aria-label={option.ariaLabel}
             data-value={option.value}
-            tabIndex={selected ? 0 : -1}
+            tabIndex={option.value === value ? 0 : -1}
             onClick={() => onChange(option.value)}
             className={cn(
               "relative z-10 flex min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-[max(0px,calc(var(--r-button)-2px))] px-3.5 transition-colors duration-150",

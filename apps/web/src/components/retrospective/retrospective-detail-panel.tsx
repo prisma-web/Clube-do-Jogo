@@ -52,7 +52,6 @@ interface RetrospectiveDetailPanelProps {
   personal: RetrospectivePersonalSummary | null;
   comparison: ResolvedComparison;
   scale: RatingScale;
-  signedIn: boolean;
   onSelectStage: (month: string | null) => void;
   onSelectMember: (id: string) => void;
   onOpenMember: (id: string) => void;
@@ -178,12 +177,7 @@ function ClubOverview({ data, scale, onSelectStage }: { data: RetrospectiveYearD
   );
 }
 
-function VisitorPrivacyNote() {
-  return <p className="flex items-center gap-2 px-1 text-[11px] font-bold text-zinc-500"><Lock className="size-3.5 shrink-0" />Anotações do diário e recompensas ficam privadas para cada membro.</p>;
-}
-
-function PrivateSection({ personal, signedIn }: { personal: RetrospectivePersonalSummary; signedIn: boolean }) {
-  if (!signedIn) return <VisitorPrivacyNote />;
+function PrivateSection({ personal }: { personal: RetrospectivePersonalSummary }) {
   if (!personal.isSelf) {
     return <Card><SectionTitle icon={Lock}>Diário e recompensas</SectionTitle><PrivateNotice name={memberName(personal.profile)} /></Card>;
   }
@@ -204,7 +198,7 @@ function PrivateSection({ personal, signedIn }: { personal: RetrospectivePersona
   );
 }
 
-function PersonalOverview({ data, personal, comparison, scale, signedIn, onSelectStage, onSelectMember, onSelectCompare }: { data: RetrospectiveYearData; personal: RetrospectivePersonalSummary; comparison: ResolvedComparison; scale: RatingScale; signedIn: boolean; onSelectStage: (month: string) => void; onSelectMember: (id: string) => void; onSelectCompare: (param: string | null) => void }) {
+function PersonalOverview({ data, personal, comparison, scale, onSelectStage, onSelectMember, onSelectCompare }: { data: RetrospectiveYearData; personal: RetrospectivePersonalSummary; comparison: ResolvedComparison; scale: RatingScale; onSelectStage: (month: string) => void; onSelectMember: (id: string) => void; onSelectCompare: (param: string | null) => void }) {
   const outlier = personal.biggestOutlier;
   return (
     <div className="space-y-4">
@@ -242,12 +236,12 @@ function PersonalOverview({ data, personal, comparison, scale, signedIn, onSelec
           <span className="mt-1 block text-xs font-bold text-zinc-400">Nota {formatRating(outlier.myRating, scale)} contra média {formatRating(outlier.clubAverage, scale)} do clube ({outlier.delta > 0 ? '+' : '−'}{formatRating(Math.abs(outlier.delta), scale)})</span>
         </button>
       )}
-      <PrivateSection personal={personal} signedIn={signedIn} />
+      <PrivateSection personal={personal} />
     </div>
   );
 }
 
-function StageHero({ stage, signedIn }: { stage: RetrospectiveStage; signedIn: boolean }) {
+function StageHero({ stage }: { stage: RetrospectiveStage }) {
   const backdrop = stage.game.screenshot_urls?.[0] || gameCoverUrl(stage.game.image_url);
   return (
     <div className="relative overflow-hidden rounded-3xl border border-white/8 bg-zinc-950">
@@ -261,7 +255,7 @@ function StageHero({ stage, signedIn }: { stage: RetrospectiveStage; signedIn: b
             {stage.status === 'active' && <span className="inline-flex items-center gap-1 rounded-full bg-violet-500/20 px-2 py-0.5 text-[9px] font-black uppercase tracking-wider text-violet-200"><span className="size-1.5 rounded-full bg-violet-300 motion-safe:animate-pulse" />Em andamento</span>}
           </div>
           <h2 className="mt-1 line-clamp-2 text-xl font-black leading-tight text-zinc-50 sm:text-2xl">{stage.game.title}</h2>
-          {signedIn && <Link href={`/jogos/${stage.game.id}`} className="mt-2 inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-white/12 bg-black/30 px-3 text-xs font-extrabold text-zinc-200 transition hover:text-white"><ExternalLink className="size-3.5" />Ver jogo</Link>}
+          <Link href={`/jogos/${stage.game.id}`} className="mt-2 inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-white/12 bg-black/30 px-3 text-xs font-extrabold text-zinc-200 transition hover:text-white"><ExternalLink className="size-3.5" />Ver jogo</Link>
         </div>
       </div>
     </div>
@@ -374,7 +368,7 @@ function TimelineBlock({ stage }: { stage: RetrospectiveStage }) {
   );
 }
 
-function PersonalStageBlock({ stage, personal, comparison, scale, signedIn }: { stage: RetrospectiveStage; personal: RetrospectivePersonalSummary; comparison: ResolvedComparison; scale: RatingScale; signedIn: boolean }) {
+function PersonalStageBlock({ stage, personal, comparison, scale }: { stage: RetrospectiveStage; personal: RetrospectivePersonalSummary; comparison: ResolvedComparison; scale: RatingScale }) {
   const compare = comparisonMember(comparison);
   const mine = personal.stages.find(item => item.month === stage.month);
   const theirs = compare?.stages.find(item => item.month === stage.month) ?? null;
@@ -392,32 +386,32 @@ function PersonalStageBlock({ stage, personal, comparison, scale, signedIn }: { 
         {comparison.kind === 'club' && <div className="col-span-2 flex items-center gap-2.5 rounded-2xl border border-violet-400/25 bg-violet-500/10 p-3"><Users className="size-4 shrink-0 text-violet-300" /><span className="min-w-0 flex-1 truncate font-bold text-zinc-300">Clube: {stage.finishersCount} de {stage.memberCount} zeraram</span><strong className="tabular-nums text-violet-200">{stage.averageRating === null ? '–' : formatRating(stage.averageRating, scale)}</strong></div>}
         {compare && <div className="col-span-2 flex items-center gap-2.5 rounded-2xl border border-sky-400/25 bg-sky-400/10 p-3"><Avatar src={compare.profile.avatar_url} crop={compare.profile.avatar_crop} name={compare.profile.name} className="size-7 text-[9px]" /><span className="min-w-0 flex-1 truncate font-bold text-zinc-300">{memberName(compare.profile)}: {progressStatusLabels[theirs?.status ?? 'not_started']}</span><strong className="tabular-nums text-sky-200">{theirs?.rating == null ? '–' : formatRating(theirs.rating, scale)}</strong></div>}
       </dl>
-      {signedIn && <div className="mt-3">
+      <div className="mt-3">
         {personal.isSelf ? (
           <div className="flex items-center justify-between gap-2 rounded-2xl border border-white/6 bg-black/20 p-3 text-xs font-bold text-zinc-300">
             <span className="inline-flex items-center gap-2"><NotebookPen className="size-4 text-violet-300" />{formatCount(mine?.notesCount ?? 0)} {(mine?.notesCount ?? 0) === 1 ? 'anotação' : 'anotações'} no diário</span>
             <SelfOnlyBadge />
           </div>
         ) : <PrivateNotice name={name} />}
-      </div>}
+      </div>
     </Card>
   );
 }
 
-function StageDetail({ stage, scope, personal, comparison, scale, signedIn, onBack, onOpenMember }: { stage: RetrospectiveStage; scope: RetrospectiveScope; personal: RetrospectivePersonalSummary | null; comparison: ResolvedComparison; scale: RatingScale; signedIn: boolean; onBack: () => void; onOpenMember: (id: string) => void }) {
+function StageDetail({ stage, scope, personal, comparison, scale, onBack, onOpenMember }: { stage: RetrospectiveStage; scope: RetrospectiveScope; personal: RetrospectivePersonalSummary | null; comparison: ResolvedComparison; scale: RatingScale; onBack: () => void; onOpenMember: (id: string) => void }) {
   const isPersonal = scope === 'personal' && personal;
   const personalDetails = isPersonal ? personal.stages.find(item => item.month === stage.month)?.ratingDetails ?? null : null;
   return (
     <div className="space-y-4">
       <button type="button" onClick={onBack} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl px-2 text-xs font-extrabold text-zinc-400 transition hover:text-zinc-100"><ArrowLeft className="size-4" />Voltar ao ano</button>
-      <StageHero stage={stage} signedIn={signedIn} />
+      <StageHero stage={stage} />
       {stage.gameChange && (
         <div className="flex items-start gap-3 rounded-2xl border border-amber-400/25 bg-amber-400/10 p-3.5">
           <Route className="mt-0.5 size-4 shrink-0 text-amber-300" />
           <p className="text-xs leading-relaxed text-zinc-300"><strong className="block text-sm font-black text-amber-100">Desvio de rota</strong>{stage.gameChange.previousTitle ? <>O ciclo começou com <strong>{stage.gameChange.previousTitle}</strong> e trocou de jogo no caminho.</> : 'O jogo deste ciclo foi trocado no caminho.'}</p>
         </div>
       )}
-      {isPersonal && <PersonalStageBlock stage={stage} personal={personal} comparison={comparison} scale={scale} signedIn={signedIn} />}
+      {isPersonal && <PersonalStageBlock stage={stage} personal={personal} comparison={comparison} scale={scale} />}
       <VoteBlock stage={stage} />
       <PlayersBlock stage={stage} scale={scale} onOpenMember={onOpenMember} />
       <CriteriaBlock stage={stage} personalDetails={personalDetails} personalName={isPersonal ? memberName(personal.profile) : null} scale={scale} />
@@ -426,7 +420,7 @@ function StageDetail({ stage, scope, personal, comparison, scale, signedIn, onBa
   );
 }
 
-export function RetrospectiveDetailPanel({ data, stage, scope, personal, comparison, scale, signedIn, onSelectStage, onSelectMember, onOpenMember, onSelectCompare }: RetrospectiveDetailPanelProps) {
+export function RetrospectiveDetailPanel({ data, stage, scope, personal, comparison, scale, onSelectStage, onSelectMember, onOpenMember, onSelectCompare }: RetrospectiveDetailPanelProps) {
   const reduced = useRetrospectiveReducedMotion();
   const personalScope = scope === 'personal' && personal;
   const key = stage ? `stage-${stage.month}` : personalScope ? 'personal' : 'club';
@@ -440,9 +434,9 @@ export function RetrospectiveDetailPanel({ data, stage, scope, personal, compari
         transition={reduced ? { duration: 0 } : { duration: 0.24, ease: EASE_OUT }}
       >
         {stage ? (
-          <StageDetail stage={stage} scope={scope} personal={personal} comparison={comparison} scale={scale} signedIn={signedIn} onBack={() => onSelectStage(null)} onOpenMember={onOpenMember} />
+          <StageDetail stage={stage} scope={scope} personal={personal} comparison={comparison} scale={scale} onBack={() => onSelectStage(null)} onOpenMember={onOpenMember} />
         ) : personalScope ? (
-          <PersonalOverview data={data} personal={personal} comparison={comparison} scale={scale} signedIn={signedIn} onSelectStage={onSelectStage} onSelectMember={onSelectMember} onSelectCompare={onSelectCompare} />
+          <PersonalOverview data={data} personal={personal} comparison={comparison} scale={scale} onSelectStage={onSelectStage} onSelectMember={onSelectMember} onSelectCompare={onSelectCompare} />
         ) : (
           <ClubOverview data={data} scale={scale} onSelectStage={onSelectStage} />
         )}

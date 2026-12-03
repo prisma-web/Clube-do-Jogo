@@ -3850,6 +3850,7 @@ export type Database = {
         Args: { change_event_id: string }
         Returns: Json
       }
+      server_secret: { Args: { secret_name: string }; Returns: string }
       session_assured: { Args: never; Returns: boolean }
       set_club_game: {
         Args: { mode: string; selected_game_id: string }
