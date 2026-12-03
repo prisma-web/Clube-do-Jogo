@@ -22,6 +22,10 @@ export function setCosmicSoundEnabled(enabled: boolean) {
   window.dispatchEvent(new CustomEvent(COSMIC_SOUND_EVENT, { detail: enabled }));
 }
 
+export function setCosmicSignalsSuspended(suspended: boolean) {
+  if (suspended && signalContext?.state === 'running') void signalContext.suspend();
+}
+
 function getSignalContext() {
   if (signalContext && signalContext.state !== 'closed') return signalContext;
   const AudioContextClass = window.AudioContext || (window as WebkitWindow).webkitAudioContext;

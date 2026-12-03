@@ -9,8 +9,12 @@ export function CosmicAmbienceController() {
   const { theme } = useApp();
 
   useEffect(() => {
+    if (theme !== 'cosmic-campfire') {
+      stopCosmicAmbience();
+      return;
+    }
     const sync = () => {
-      if (theme === 'cosmic-campfire' && isCosmicAmbienceEnabled()) startCosmicAmbience(getCosmicBackdrop());
+      if (isCosmicAmbienceEnabled()) startCosmicAmbience(getCosmicBackdrop());
       else stopCosmicAmbience();
     };
     sync();

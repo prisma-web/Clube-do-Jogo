@@ -31,6 +31,7 @@ import { isLandingEntry } from "@/lib/scroll-restoration";
 import { CosmicAmbienceController } from "./cosmic-ambience-controller";
 import { CosmicBackdrop } from "./cosmic-backdrop";
 import { CosmicInteractionSounds } from "./cosmic-interaction-sounds";
+import { ThemeScene } from "./theme-scene";
 import { useClub, type Club } from "./club-provider";
 import { ClubMark, ClubSwitcherSheet } from "./club-switcher";
 import { QuickVotingDeck } from "./quick-voting-deck";
@@ -68,93 +69,6 @@ function sectionLinks(club: Club | null) {
 
 const SHOW_COSMIC_BACKGROUND_VIEW =
   process.env.NEXT_PUBLIC_SHOW_COSMIC_BACKGROUND_VIEW === "true";
-
-const atmosphereLights = [
-  {
-    left: "7%",
-    top: "12%",
-    size: "3px",
-    duration: "12s",
-    delay: "-4s",
-  },
-  {
-    left: "15%",
-    top: "38%",
-    size: "5px",
-    duration: "15s",
-    delay: "-9s",
-  },
-  {
-    left: "24%",
-    top: "71%",
-    size: "2px",
-    duration: "11s",
-    delay: "-2s",
-  },
-  {
-    left: "32%",
-    top: "21%",
-    size: "3px",
-    duration: "14s",
-    delay: "-11s",
-  },
-  {
-    left: "40%",
-    top: "54%",
-    size: "4px",
-    duration: "16s",
-    delay: "-5s",
-  },
-  {
-    left: "48%",
-    top: "84%",
-    size: "2px",
-    duration: "12s",
-    delay: "-7s",
-  },
-  {
-    left: "56%",
-    top: "29%",
-    size: "4px",
-    duration: "13s",
-    delay: "-1s",
-  },
-  {
-    left: "63%",
-    top: "64%",
-    size: "3px",
-    duration: "17s",
-    delay: "-13s",
-  },
-  {
-    left: "71%",
-    top: "16%",
-    size: "2px",
-    duration: "10s",
-    delay: "-6s",
-  },
-  {
-    left: "79%",
-    top: "47%",
-    size: "5px",
-    duration: "15s",
-    delay: "-3s",
-  },
-  {
-    left: "88%",
-    top: "76%",
-    size: "3px",
-    duration: "13s",
-    delay: "-10s",
-  },
-  {
-    left: "94%",
-    top: "27%",
-    size: "2px",
-    duration: "11s",
-    delay: "-8s",
-  },
-] as const;
 
 const BARE_ROUTES = ["/", "/entrar", "/recuperar-senha", "/verificar"];
 
@@ -305,30 +219,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const clubSub = pathname.match(/^\/c\/[^/]+\/([^/]+)/)?.[1];
 
   return (
-    <div className="theme-shell relative isolate min-h-svh text-label">
+    <div className="theme-shell relative isolate min-h-svh text-label" data-section={section}>
       <CosmicBackdrop />
       <CosmicAmbienceController />
       <CosmicInteractionSounds />
       <QuickVotingDeck />
       <div className="theme-pattern pointer-events-none fixed inset-0 z-0" aria-hidden="true" />
       <div className="theme-ambient pointer-events-none fixed inset-0 z-0" aria-hidden="true" />
-      <div className="theme-effects pointer-events-none fixed inset-0 z-20 overflow-hidden" aria-hidden="true">
-        <span className="cosmic-orbit-glyph" />
-        {atmosphereLights.map((light, index) => (
-          <i
-            key={index}
-            className="theme-light absolute rounded-full"
-            style={{
-              left: light.left,
-              top: light.top,
-              width: light.size,
-              height: light.size,
-              animationDuration: light.duration,
-              animationDelay: light.delay,
-            }}
-          />
-        ))}
-      </div>
+      <ThemeScene />
 
       <aside className="shell-sidebar glass fixed bottom-3 left-3 top-3 z-50 hidden w-[var(--sidebar-w)] flex-col overflow-hidden rounded-[calc(var(--r-control)+12px)] min-[900px]:flex">
         <NextLink
@@ -357,7 +255,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <SlidingIndicator
               watch={pathname}
               find={(root) => root.querySelector<HTMLElement>("[data-nav-active='true']")}
-              className="rounded-control bg-accent-soft"
+              className="shell-nav-indicator rounded-control bg-accent-soft"
             />
             {clubsLoading && clubs.length === 0 ? (
               <div className="space-y-1 py-0.5" aria-label="Carregando clubes">
@@ -499,7 +397,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <SlidingIndicator
             watch={section}
             find={(root) => root.querySelector<HTMLElement>("[aria-current='page']")}
-            className="rounded-[max(0px,calc(var(--r-button)-4px))] bg-fill-3"
+            className="shell-tab-indicator rounded-[max(0px,calc(var(--r-button)-4px))] bg-fill-3"
           />
           {links.map((item) => {
             const active = section === item.id;

@@ -127,7 +127,7 @@ export default function AccountSettings() {
       )}
 
       <section className="min-w-0">
-        <h2 className="mb-1.5 px-4 text-footnote font-medium uppercase tracking-wide text-label-2">Tema</h2>
+        <h2 className="ui-section-title mb-1.5 px-4 text-footnote font-medium uppercase tracking-wide text-label-2">Tema</h2>
         <div className="card p-3">
           <ThemeSelector />
         </div>

@@ -112,25 +112,6 @@
 
 body,
 .theme-shell { transition: background-color 220ms var(--ease-snappy), color 180ms var(--ease-snappy), border-color 180ms var(--ease-snappy); }
-@media (min-width: 960px) {
-  .theme-ambient {
-    mask-image: linear-gradient(to bottom, #000 0%, #000 58%, transparent 100%);
-    -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 58%, transparent 100%);
-  }
-}
-
-@media (max-width: 520px) {
-  .hearth-landscape { background-image: url('/themes/cosmic-campfire/hearth-mobile-v2.webp'); background-position: center calc(100% - 58px); opacity: .74; }
-  .hearth-fire { bottom: calc(7.4rem + env(safe-area-inset-bottom)); transform: translateX(50%) scale(.82); }
-  .hearth-fire-glow { bottom: calc(3.4rem + env(safe-area-inset-bottom)); width: 112vw; height: 37vh; }
-  .hearth-passing-planet-a { top: 16%; width: 22vw; }
-  .spaceflight-drifting-asteroid { top: 13%; animation-delay: -22s; }
-  .spaceflight-ocean-giant { top: -6vmax; left: 0; width: 94vmax; animation-delay: -77s; }
-  .spaceflight-ember-world { top: 76%; left: 0; width: 29vmax; animation-delay: -142s; }
-  .spaceflight-copper-world { top: 57%; animation-delay: -59s; }
-  .spaceflight-distant-moon { top: 34%; left: 0; animation-delay: -82s; }
-}
-
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     scroll-behavior: auto !important;

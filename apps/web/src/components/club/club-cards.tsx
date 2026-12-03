@@ -44,7 +44,7 @@ export function ClubCard({
   return (
     <section id={id} aria-label={label} className={cn("card flex min-w-0 scroll-mt-24 flex-col overflow-hidden", className)}>
       <div className="flex min-h-11 items-center justify-between gap-3 pl-4 pr-2 pt-1">
-        <h2 className="text-footnote font-medium uppercase tracking-wide text-label-2">{label}</h2>
+        <h2 className="ui-section-title text-footnote font-medium uppercase tracking-wide text-label-2">{label}</h2>
         {href && (
           <Link
             href={href}

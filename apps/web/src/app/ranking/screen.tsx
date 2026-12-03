@@ -822,7 +822,7 @@ export function RankingScreen() {
                 {sections.map((section) => (
                   <section key={section.key} className="min-w-0">
                     {section.label && (
-                      <h2 className="mb-1.5 px-4 text-footnote font-medium uppercase tracking-wide text-label-2">
+                      <h2 className="ui-section-title mb-1.5 px-4 text-footnote font-medium uppercase tracking-wide text-label-2">
                         {section.label}
                       </h2>
                     )}

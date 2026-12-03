@@ -94,3 +94,7 @@
 :root[data-theme='retro-tech'] .cycle-hero-timing { border-radius: 0; background: rgb(75 65 61 / 10%); box-shadow: inset 0 0 0 1px rgb(75 65 61 / 30%); }
 :root[data-theme='retro-tech'] .club-badge-medal { border-radius: 0 !important; border-color: #4b413d; box-shadow: 2px 2px 0 rgb(75 65 61 / 25%); }
 :root[data-theme='retro-tech'] .club-badge-cover { border-radius: 0 !important; filter: sepia(.25); }
+:root[data-theme='retro-tech'] :focus-visible { outline: 2px dashed #4b413d; outline-offset: -2px; }
+:root[data-theme='retro-tech'] .shell-tab-indicator { background: rgb(75 65 61 / 14%); box-shadow: inset 0 -3px 0 #4b413d; }
+:root[data-theme='retro-tech'] .shell-nav-indicator { background: rgb(75 65 61 / 12%); box-shadow: inset 3px 0 0 #4b413d; }
+:root[data-theme='retro-tech'] .ui-section-title::before { margin-right: .5em; content: '■'; }

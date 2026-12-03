@@ -77,8 +77,26 @@
 }
 :root[data-theme='deluxe'] .cycle-hero-title { font-weight: 700; letter-spacing: 0.005em; }
 
-:root[data-theme='deluxe'] .shell-tabbar span.pointer-events-none.absolute {
+:root[data-theme='deluxe'] .shell-tab-indicator {
   background: rgb(201 162 74 / 12%);
   box-shadow: inset 0 -2px 0 #c9a24a;
 }
+:root[data-theme='deluxe'] .shell-nav-indicator { background: rgb(201 162 74 / 12%); box-shadow: inset 2px 0 0 #c9a24a; }
 :root[data-theme='deluxe'] .shell-topbar { box-shadow: inset 0 -1px 0 rgb(211 181 99 / 22%); }
+:root[data-theme='deluxe'] :focus-visible { outline: 2px solid rgb(224 195 113 / 85%); outline-offset: -2px; }
+:root[data-theme='deluxe'] .ui-section-title {
+  color: #d8ba69;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-variant: small-caps;
+  letter-spacing: .14em;
+  text-transform: lowercase;
+}
+:root[data-theme='deluxe'] .ui-section-header::after {
+  display: block;
+  width: 28px;
+  height: 1px;
+  margin-top: .3rem;
+  background: linear-gradient(90deg, #d6b866, transparent);
+  content: '';
+}
+:root[data-theme='deluxe'] .rating-star { color: #d8ba69; }

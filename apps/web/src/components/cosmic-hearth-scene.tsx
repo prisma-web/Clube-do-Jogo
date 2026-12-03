@@ -11,10 +11,9 @@ const embers = [
 export function CosmicHearthScene() {
   return (
     <div className="hearth-scene pointer-events-none fixed inset-0 z-0 overflow-hidden" aria-hidden="true">
-      <div className="hearth-landscape" />
-      <span className="hearth-passing-planet hearth-passing-planet-a" />
-      <div className="hearth-fire-glow" />
+      <span className="hearth-passing-planet" />
       <div className="hearth-fire">
+        <span className="hearth-fire-glow" />
         <span className="hearth-log hearth-log-a" />
         <span className="hearth-log hearth-log-b" />
         <span className="hearth-flame hearth-flame-back" />
@@ -34,7 +33,6 @@ export function CosmicHearthScene() {
           />
         ))}
       </div>
-      <div className="hearth-vignette" />
     </div>
   );
 }

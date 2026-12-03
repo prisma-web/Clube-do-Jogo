@@ -16,111 +16,150 @@
   --theme-font-display: 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
   --display-tracking: 0;
   --r-control: 14px;
-  --r-card: 20px;
+  --r-card: 22px;
   --r-sheet: 28px;
-}
 
-:root[data-theme='luminous-grove'] {
-  --theme-shadow: 0 18px 55px rgb(0 5 13 / 46%), 0 0 32px rgb(52 197 230 / 5%);
+  --spirit: #ffd98a;
+  --spirit-core: #fff6dc;
+  --spirit-deep: #f2b547;
+  --grove-card: linear-gradient(160deg, rgb(10 37 57 / 95%), rgb(4 19 35 / 96%) 60%);
+  --grove-edge: linear-gradient(160deg, rgb(151 230 245 / 34%), rgb(151 230 245 / 6%) 38%, rgb(255 217 138 / 5%) 78%, rgb(255 217 138 / 18%));
+  --theme-shadow: 0 6px 16px rgb(0 5 13 / 35%);
   --theme-pattern: none;
   --theme-pattern-size: cover;
   --theme-pattern-opacity: 1;
-  --glass-bg: color-mix(in srgb, var(--bg-raised) 93%, transparent);
+  --theme-ambient: none;
+  --glass-bg: color-mix(in srgb, var(--bg-raised) 94%, transparent);
   --glass-bg-strong: color-mix(in srgb, var(--bg-raised) 97%, transparent);
   --glass-blur: none;
 }
 :root[data-theme='luminous-grove'] .theme-pattern {
   background-color: #030a16;
   background-image:
-    linear-gradient(180deg, rgb(1 7 16 / 34%), rgb(1 8 18 / 46%) 54%, rgb(1 8 18 / 64%)),
+    radial-gradient(60vmax 40vmax at 50% 100%, rgb(255 217 138 / 7%), transparent 70%),
+    linear-gradient(180deg, rgb(1 7 16 / 37%), rgb(1 8 18 / 49%) 50%, rgb(2 9 20 / 78%)),
     url('/themes/luminous-grove/forest-mobile.webp');
-  background-position: center bottom;
+  background-position: center, center, center bottom;
   background-repeat: no-repeat;
-  background-size: cover;
-  opacity: .96;
+  background-size: auto, auto, cover;
+  opacity: 1;
 }
-:root[data-theme='luminous-grove'] .theme-ambient {
-  background: linear-gradient(180deg, transparent 50%, rgb(2 10 22 / 48%));
+@media (min-width: 720px) {
+  :root[data-theme='luminous-grove'] .theme-pattern {
+    background-image:
+      radial-gradient(60vmax 40vmax at 50% 100%, rgb(255 217 138 / 7%), transparent 70%),
+      linear-gradient(180deg, rgb(1 7 16 / 33%), rgb(1 8 18 / 45%) 50%, rgb(2 9 20 / 74%)),
+      url('/themes/luminous-grove/forest-desktop.webp');
+  }
 }
 :root[data-theme='luminous-grove'] .theme-effects { display: block; }
-:root[data-theme='luminous-grove'] .theme-light {
-  animation: grove-firefly 13s ease-in-out infinite;
-  background: #e5fdff;
-  box-shadow: 0 0 4px 1px rgb(222 251 255 / 80%), 0 0 14px 4px rgb(85 221 244 / 34%);
+:root[data-theme='luminous-grove'] .theme-ambient { display: none; }
+.grove-swarm {
+  position: absolute;
+  top: 0;
+  left: 0;
+  animation: grove-drift 15s ease-in-out infinite;
 }
-:root[data-theme='luminous-grove'] .theme-light:nth-of-type(even) { animation-name: grove-firefly-left; }
-:root[data-theme='luminous-grove'] .theme-light:nth-of-type(n + 9) { display: none; }
-:root[data-theme='luminous-grove'] .theme-light:nth-of-type(3n) { background: #86eaf8; }
+.grove-swarm:nth-child(2) { animation-name: grove-drift-left; animation-duration: 19s; animation-delay: -7s; }
+.grove-swarm:nth-child(3) { animation-duration: 23s; animation-delay: -13s; }
+.grove-firefly {
+  position: absolute;
+  width: calc(var(--firefly) * 7);
+  height: calc(var(--firefly) * 7);
+  margin: calc(var(--firefly) * -3.5) 0 0 calc(var(--firefly) * -3.5);
+  border-radius: 50%;
+  background: radial-gradient(circle, #f6feff 0 7%, rgb(214 250 255 / 85%) 11%, rgb(85 221 244 / 32%) 26%, rgb(85 221 244 / 8%) 44%, transparent 70%);
+}
+.grove-firefly:nth-child(2) {
+  background: radial-gradient(circle, #fffbe9 0 7%, rgb(255 228 160 / 85%) 11%, rgb(255 205 110 / 28%) 26%, rgb(255 205 110 / 7%) 44%, transparent 70%);
+}
+@keyframes grove-drift {
+  0%, 100% { opacity: .25; transform: translate3d(0, 10px, 0); }
+  30% { opacity: .95; transform: translate3d(18px, -14px, 0); }
+  60% { opacity: .45; transform: translate3d(-8px, -30px, 0); }
+  82% { opacity: .9; transform: translate3d(12px, -40px, 0); }
+}
+@keyframes grove-drift-left {
+  0%, 100% { opacity: .3; transform: translate3d(0, 8px, 0); }
+  28% { opacity: .9; transform: translate3d(-16px, -12px, 0); }
+  58% { opacity: .4; transform: translate3d(10px, -28px, 0); }
+  80% { opacity: .95; transform: translate3d(-14px, -42px, 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[data-theme='luminous-grove'] .grove-swarm { animation: none !important; opacity: .7; }
+}
+:root[data-theme='luminous-grove'][data-reduce-motion='true'] .grove-swarm { animation: none !important; opacity: .7; }
+
 :root[data-theme='luminous-grove'] .theme-logo {
   border-radius: 48% 52% 46% 54% / 55% 44% 56% 45% !important;
-  background: #b7f3fb;
-  color: #0b5f7a;
+  background: radial-gradient(circle at 50% 42%, var(--spirit-core), var(--spirit) 55%, var(--spirit-deep));
+  color: #3a2706;
+  box-shadow: 0 0 14px rgb(255 217 138 / 35%);
 }
 :root[data-theme='luminous-grove'] :where(h1, h2) {
   font-family: 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
   font-weight: 700;
   letter-spacing: .005em;
 }
+:root[data-theme='luminous-grove'] :focus-visible { outline: 2px solid #8ae6f5; outline-offset: -2px; }
 :root[data-theme='luminous-grove'] main :where(article, section[class*='border']),
 :root[data-theme='luminous-grove'] :where(.game-list-card, .game-dialog-preview) {
-  border-color: rgb(151 230 245 / 17%) !important;
-  background:
-    linear-gradient(160deg, rgb(10 37 57 / 95%), rgb(4 19 35 / 96%) 60%) !important;
-  box-shadow:
-    0 18px 50px rgb(0 5 13 / 35%),
-    inset 0 1px rgb(213 250 255 / 8%),
-    inset 1px 0 rgb(87 207 232 / 5%) !important;
+  border-color: transparent !important;
+  background: var(--grove-card) padding-box, var(--grove-edge) border-box !important;
+  box-shadow: var(--theme-shadow), inset 0 1px rgb(213 250 255 / 7%) !important;
 }
-:root[data-theme='luminous-grove'] :where(.game-list-card, .game-dialog-preview) {
-  border-radius: 26px 18px 28px 20px / 22px 26px 20px 28px !important;
-}
+:root[data-theme='luminous-grove'] .game-list-card { isolation: isolate; }
 :root[data-theme='luminous-grove'] .game-list-card::after {
   position: absolute;
-  inset: 5px;
+  inset: 4px;
   z-index: -1;
-  border: 1px solid rgb(157 238 250 / 5%);
-  border-radius: inherit;
+  border: 1px solid rgb(157 238 250 / 8%);
+  border-radius: calc(var(--r-card) - 4px);
   pointer-events: none;
   content: '';
 }
-@media (min-width: 720px) {
-  :root[data-theme='luminous-grove'] .theme-pattern {
-    background-image:
-      linear-gradient(180deg, rgb(1 7 16 / 30%), rgb(1 8 18 / 42%) 55%, rgb(1 8 18 / 60%)),
-      url('/themes/luminous-grove/forest-desktop.webp');
-    background-position: center bottom;
-  }
+:root[data-theme='luminous-grove'] .game-dialog-preview {
+  border-radius: 26px 18px 28px 20px / 22px 26px 20px 28px !important;
 }
 :root[data-theme='luminous-grove'] :is(.favorite-game-card, .discover-game-card, .platform-card) {
-  border-color: rgb(137 224 240 / 15%) !important;
-  border-radius: 24px 17px 25px 18px / 18px 25px 17px 24px !important;
-  background: linear-gradient(145deg, rgb(8 35 54 / 94%), rgb(2 15 29 / 94%)) !important;
-  box-shadow: 0 18px 45px rgb(0 5 13 / 38%), inset 0 1px rgb(219 251 255 / 5%) !important;
+  border-color: transparent !important;
+  border-radius: 22px !important;
+  background: linear-gradient(145deg, rgb(8 35 54 / 94%), rgb(2 15 29 / 94%)) padding-box, var(--grove-edge) border-box !important;
+  box-shadow: var(--theme-shadow) !important;
 }
-@keyframes grove-firefly {
-  0%, 100% { opacity: .08; transform: translate3d(0, 10px, 0) scale(.72); }
-  22% { opacity: .8; transform: translate3d(16px, -8px, 0) scale(1.08); }
-  52% { opacity: .28; transform: translate3d(-9px, -24px, 0) scale(.84); }
-  76% { opacity: .9; transform: translate3d(14px, -38px, 0) scale(1.18); }
+
+:root[data-theme='luminous-grove'] .ui-button-filled {
+  background: radial-gradient(120% 140% at 50% 0%, var(--spirit-core), var(--spirit) 48%, var(--spirit-deep)) !important;
+  color: #2b1c03 !important;
+  box-shadow: 0 0 0 1px rgb(255 236 190 / 40%), 0 6px 18px -6px rgb(255 200 100 / 45%);
 }
-@keyframes grove-firefly-left {
-  0%, 100% { opacity: .08; transform: translate3d(0, 10px, 0) scale(.72); }
-  22% { opacity: .8; transform: translate3d(-14px, -8px, 0) scale(1.08); }
-  52% { opacity: .28; transform: translate3d(9px, -24px, 0) scale(.84); }
-  76% { opacity: .9; transform: translate3d(-16px, -38px, 0) scale(1.18); }
+:root[data-theme='luminous-grove'] .ui-button-filled:hover { filter: brightness(1.05); }
+:root[data-theme='luminous-grove'] .rating-star { color: var(--spirit); }
+:root[data-theme='luminous-grove'] .ui-section-title { color: #9fe6f2; letter-spacing: .12em; }
+:root[data-theme='luminous-grove'] .ui-section-header::before {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin: 0 .55rem .2rem 0;
+  border-radius: 50%;
+  background: var(--spirit-core);
+  box-shadow: 0 0 0 2px rgb(255 217 138 / 22%), 0 0 10px 2px rgb(255 217 138 / 45%);
+  vertical-align: middle;
+  content: '';
 }
 
 :root[data-theme='luminous-grove'] .cycle-hero {
-  box-shadow: 0 0 0 1px rgb(64 201 227 / 22%), 0 18px 55px rgb(0 5 13 / 50%);
+  box-shadow: 0 0 0 1px rgb(64 201 227 / 22%), 0 10px 28px rgb(0 5 13 / 50%);
 }
 :root[data-theme='luminous-grove'] .cycle-hero-chip {
-  border: 1px solid rgb(183 243 251 / 45%);
-  background: rgb(64 201 227 / 20%);
-  color: #d9fbff;
+  border: 1px solid rgb(255 236 190 / 55%);
+  background: radial-gradient(120% 160% at 50% 0%, var(--spirit-core), var(--spirit) 55%, var(--spirit-deep));
+  color: #2b1c03;
+  box-shadow: 0 0 18px rgb(255 210 120 / 35%);
 }
-:root[data-theme='luminous-grove'] .cycle-hero-crown { color: #bff7ff; fill: rgb(191 247 255 / 25%); }
+:root[data-theme='luminous-grove'] .cycle-hero-crown { color: #2b1c03; fill: rgb(43 28 3 / 18%); }
 :root[data-theme='luminous-grove'] .cycle-hero-cover {
-  box-shadow: 0 24px 48px -12px rgb(0 5 13 / 80%), 0 0 0 1px rgb(183 243 251 / 28%);
+  box-shadow: 0 24px 48px -12px rgb(0 5 13 / 80%), 0 0 0 1px rgb(255 228 170 / 30%), 0 0 26px rgb(255 210 120 / 14%);
 }
 :root[data-theme='luminous-grove'] .cycle-hero-title { font-weight: 700; text-shadow: 0 2px 14px rgb(3 10 22 / 80%); }
 
@@ -128,8 +167,12 @@
   background: var(--bg);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
+  box-shadow: inset 0 -1px 0 rgb(151 230 245 / 10%);
 }
-:root[data-theme='luminous-grove'] .shell-tabbar span.pointer-events-none.absolute {
-  background: rgb(64 201 227 / 14%);
-  box-shadow: inset 0 0 0 1px rgb(64 201 227 / 32%);
+:root[data-theme='luminous-grove'] .shell-tab-indicator {
+  background: radial-gradient(closest-side, rgb(255 230 170 / 30%), rgb(255 217 138 / 12%) 55%, transparent);
+  box-shadow: none;
 }
+:root[data-theme='luminous-grove'] .shell-tabbar a[aria-current='page'] { color: var(--spirit-core); }
+:root[data-theme='luminous-grove'] .shell-tabbar a[aria-current='page'] svg { filter: drop-shadow(0 0 4px rgb(255 217 138 / 70%)); }
+:root[data-theme='luminous-grove'] .shell-nav-indicator { background: rgb(255 217 138 / 12%); box-shadow: inset 2px 0 0 var(--spirit); }
