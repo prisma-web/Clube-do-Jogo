@@ -1,6 +1,6 @@
 import { compositeOver, parseColor } from '@clube-do-jogo/domain';
 
-const OWN_TINT = 0.2;
+const OWN_TINT = 0.18;
 
 export function ownBubbleColor(colors: { violet400: string; bubble: string }): string {
   const accent = parseColor(colors.violet400);

@@ -40,15 +40,15 @@ export default function ActivityScreen() {
   return (
     <Screen scroll={false} contentContainerStyle={styles.noPad}>
       <Text style={styles.pageTitle}>Atividade</Text>
-        <SwipeTabs options={options} value={tab} onChange={setTab} fill barStyle={styles.segmented} accessibilityLabel="Seções da atividade">
-          {item => isDemo ? (
-            <EmptyState icon="notifications-outline" title="Sem atividade na demonstração" />
-          ) : item === 'notificacoes' ? (
-            <Notifications query={notifications} />
-          ) : (
-            <Friends />
-          )}
-        </SwipeTabs>
+      <SwipeTabs options={options} value={tab} onChange={setTab} fill barStyle={styles.segmented} accessibilityLabel="Seções da atividade">
+        {item => isDemo ? (
+          <EmptyState icon="notifications-outline" title="Sem atividade na demonstração" />
+        ) : item === 'notificacoes' ? (
+          <Notifications query={notifications} />
+        ) : (
+          <Friends />
+        )}
+      </SwipeTabs>
     </Screen>
   );
 }

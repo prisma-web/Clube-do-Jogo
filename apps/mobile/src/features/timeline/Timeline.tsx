@@ -41,6 +41,7 @@ type TimelineProps = { gameId: string; clubMonth?: string; fill?: boolean };
 type Layer = { kind: 'menu' | 'react' | 'reactions' | 'delete'; comment: ClubComment };
 type Draft = { kind: 'reply' | 'edit'; comment: ClubComment };
 
+const rowKey = (item: MessageRowItem) => item.key;
 const authorName = (comment: ClubComment) => comment.profile?.name || 'Membro';
 const previewText = (comment: ClubComment) => (comment.spoiler ? spoilerTagLabel(comment.spoiler.hint) : comment.body);
 
@@ -120,7 +121,7 @@ function Discussion({ gameId, clubMonth, fill = false }: TimelineProps) {
     setReaction.mutate({ gameId, clubMonth, commentId: comment.id, emoji, enabled: !existing?.reactedByMe });
   }
 
-  function renderRow(item: MessageRowItem) {
+  const renderRow = useCallback((item: MessageRowItem) => {
     if (item.kind === 'day') return <DaySeparator key={item.key} at={item.at} />;
     const { comment } = item;
     return (
@@ -137,7 +138,8 @@ function Discussion({ gameId, clubMonth, fill = false }: TimelineProps) {
         onProfile={openProfile}
       />
     );
-  }
+  }, [isHistorical, openMenu, openProfile, openReactions, reveal, revealedIds, userId, viewer]);
+  const renderItem = useCallback(({ item }: { item: MessageRowItem }) => renderRow(item), [renderRow]);
 
   const loading = useLoadingHold(commentsQuery.isLoading);
   if (loading.hold) return <LoadingState label="Carregando conversa…" visible={loading.visible} />;
@@ -215,8 +217,8 @@ function Discussion({ gameId, clubMonth, fill = false }: TimelineProps) {
         <FlatList
           inverted
           data={newestFirst}
-          keyExtractor={item => item.key}
-          renderItem={({ item }) => renderRow(item)}
+          keyExtractor={rowKey}
+          renderItem={renderItem}
           initialNumToRender={14}
           maxToRenderPerBatch={10}
           windowSize={9}

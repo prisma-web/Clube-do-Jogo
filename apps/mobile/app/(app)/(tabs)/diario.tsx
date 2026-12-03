@@ -54,19 +54,19 @@ export default function DiaryScreen() {
           <Ionicons name="add" size={24} color={colors.primaryOn} />
         </Pressable>
       </View>
-        <SwipeTabs options={TABS} value={tab} onChange={setTab} fill barStyle={styles.segmented} accessibilityLabel="Seções do diário">
-          {item => isDemo ? (
-            <EmptyState icon="book-outline" title="Diário indisponível na demonstração" description="Entre com uma conta para registrar seus jogos." />
-          ) : item === 'diario' ? (
-            <Entries />
-          ) : item === 'jogos' ? (
-            <Shelves />
-          ) : item === 'listas' ? (
-            <Lists />
-          ) : (
-            <Favorites />
-          )}
-        </SwipeTabs>
+      <SwipeTabs options={TABS} value={tab} onChange={setTab} fill barStyle={styles.segmented} accessibilityLabel="Seções do diário">
+        {item => isDemo ? (
+          <EmptyState icon="book-outline" title="Diário indisponível na demonstração" description="Entre com uma conta para registrar seus jogos." />
+        ) : item === 'diario' ? (
+          <Entries />
+        ) : item === 'jogos' ? (
+          <Shelves />
+        ) : item === 'listas' ? (
+          <Lists />
+        ) : (
+          <Favorites />
+        )}
+      </SwipeTabs>
       <Sheet visible={pickerOpen} title="Registrar um jogo" onClose={() => setPickerOpen(false)}>
         <GamePicker onPick={() => setPickerOpen(false)} />
       </Sheet>

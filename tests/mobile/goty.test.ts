@@ -73,6 +73,7 @@ test('param ?tab da tela aceita apenas bolao|seu-goty', () => {
 test('badge flutuante some só na rota GOTY e sobe acima da tab bar nas abas', () => {
   assert.equal(shouldShowGotyBadge('/goty-2026'), false);
   assert.equal(shouldShowGotyBadge('/goty-2026/x'), false);
+  assert.equal(shouldShowGotyBadge('/clube/conversa'), false);
   assert.equal(shouldShowGotyBadge('/ranking'), true);
   assert.equal(shouldShowGotyBadge('/jogos/abc'), true);
   assert.equal(isTabBarRoute('/jogos'), true);

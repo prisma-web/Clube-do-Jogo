@@ -5,7 +5,7 @@ import { Timeline } from '@/features/timeline/Timeline';
 import { useApp } from '@/state/app-provider';
 import { useClubCycles } from '@/state/club-queries';
 
-const styles = StyleSheet.create({ noPad: { paddingHorizontal: 0, paddingTop: 0 } });
+const styles = StyleSheet.create({ noPad: { flex: 1, paddingHorizontal: 0, paddingTop: 0 } });
 
 export default function ConversationScreen() {
   const { activeMonth } = useApp();

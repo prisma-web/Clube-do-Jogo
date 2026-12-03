@@ -29,6 +29,7 @@ export function MessageBubble({ mine, first, author, badge, quote, body, veil, t
 }) {
   const styles = useStyles();
   const clock = formatTime(time);
+  const clipped = Boolean(lines);
   const name = author?.name || 'Membro';
   return (
     <View style={[styles.row, mine && styles.rowMine, first ? styles.firstOfGroup : styles.sameGroup]}>
@@ -46,6 +47,7 @@ export function MessageBubble({ mine, first, author, badge, quote, body, veil, t
           onPress={onPress}
           onLongPress={onPress}
           disabled={!onPress}
+          accessible={!veil}
           accessibilityHint={onPress ? 'Abre as ações da mensagem' : undefined}
           style={({ pressed }) => [styles.bubble, mine ? styles.mine : styles.theirs, first && (mine ? styles.tailMine : styles.tailTheirs), pressed && styles.pressed]}
         >
@@ -62,14 +64,14 @@ export function MessageBubble({ mine, first, author, badge, quote, body, veil, t
             </View>
           ) : null}
           {veil}
-          {veil ? <Text style={styles.veilTime}>{clock}</Text> : (
+          {veil ? <Text style={styles.timeBelow}>{clock}</Text> : (
             <>
               <Text style={styles.body} numberOfLines={lines} testID={testID}>
                 {body}
-                <Text style={styles.timeRoom}>{`   ${clock}`}</Text>
+                {clipped ? null : <Text style={styles.timeRoom}>{` \u00a0\u00a0${clock}`}</Text>}
               </Text>
               {tag ? <Text style={styles.tag}>{tag}</Text> : null}
-              <Text style={styles.time} accessibilityElementsHidden importantForAccessibility="no">{clock}</Text>
+              <Text style={clipped ? styles.timeBelow : styles.time} accessibilityElementsHidden={!clipped} importantForAccessibility={clipped ? 'auto' : 'no'}>{clock}</Text>
             </>
           )}
         </Pressable>
@@ -104,6 +106,6 @@ const useStyles = themedStyles(colors => ({
   body: { fontSize: 16, lineHeight: 21, color: colors.foreground },
   timeRoom: { fontSize: 11, color: 'transparent' },
   time: { position: 'absolute', right: 12, bottom: 6, fontSize: 11, lineHeight: 14, color: colors.zinc300, fontVariant: ['tabular-nums'] },
-  veilTime: { alignSelf: 'flex-end', marginTop: 2, fontSize: 11, lineHeight: 14, color: colors.zinc300 },
+  timeBelow: { alignSelf: 'flex-end', marginTop: 2, fontSize: 11, lineHeight: 14, color: colors.zinc300 },
   tag: { fontSize: 12, lineHeight: 16, marginRight: 40, color: colors.foreground },
 }));
