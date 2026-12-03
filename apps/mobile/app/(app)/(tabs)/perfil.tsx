@@ -7,6 +7,7 @@ import { EmptyState, ErrorState, LoadingState } from '@/components/StateViews';
 import { ProfileEditSheet } from '@/features/profile/ProfileEditSheet';
 import { PlatformPicker } from '@/features/profile/PlatformPicker';
 import { ProfileVitrine } from '@/features/profile/ProfileVitrine';
+import { VitrineEditor } from '@/features/profile/VitrineEditor';
 import { BadgeShelf } from '@/features/badges/ClubBadges';
 import { RETROSPECTIVE_SEASON_HINT, retrospectiveViewParams } from '@/features/retrospective';
 import { getRetrospectiveAvailability } from '@clube-do-jogo/domain';
@@ -26,6 +27,7 @@ export default function ProfileScreen() {
   const updateProfile = useUpdateProfile();
   const [editOpen, setEditOpen] = useState(false);
   const [platformsOpen, setPlatformsOpen] = useState(false);
+  const [vitrineOpen, setVitrineOpen] = useState(false);
 
   if (profileQuery.isLoading) return <Screen><LoadingState label="Carregando perfil…" /></Screen>;
   if (profileQuery.isError) {
@@ -74,6 +76,7 @@ export default function ProfileScreen() {
 
       <View style={styles.menu}>
         <MenuRow icon="book-outline" label="Seu diário" onPress={() => router.navigate('/(app)/(tabs)/diario')} />
+        {!isDemo ? <MenuRow icon="images-outline" label="Editar vitrine" onPress={() => setVitrineOpen(true)} separated /> : null}
         {retrospective.active ? (
           <MenuRow
             icon="map-outline"
@@ -107,6 +110,7 @@ export default function ProfileScreen() {
         />
       ) : null}
       <PlatformPicker visible={platformsOpen} onClose={() => setPlatformsOpen(false)} />
+      {vitrineOpen ? <VitrineEditor userId={person.id} onClose={() => setVitrineOpen(false)} /> : null}
     </Screen>
   );
 }
