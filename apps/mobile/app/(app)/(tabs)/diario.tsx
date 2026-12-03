@@ -24,6 +24,7 @@ import { Stars } from '@/features/diary/Stars';
 import { gameStatusMeta } from '@/features/diary/status-meta';
 import { useDebouncedValue } from '@/hooks/use-debounced-value';
 import { usePersistentState } from '@/hooks/use-persistent-state';
+import { useTabScrollToTop } from '@/hooks/use-tab-scroll-to-top';
 import { useApp } from '@/state/app-provider';
 import { useDiaryLogs, useFavorites, useLists, useShelves, type DiaryEntry, type DiaryGame } from '@/state/diary-queries';
 import { useDiscoveryPages } from '@/state/library-queries';
@@ -80,6 +81,7 @@ function Entries() {
   const styles = useStyles();
   const actions = useGameActions();
   const logs = useDiaryLogs();
+  const listRef = useTabScrollToTop<SectionList<DiaryEntry>>();
   const entries = useMemo(() => logs.data?.pages.flatMap(page => page.entries) ?? [], [logs.data]);
   const sections = useMemo(() => groupEntriesByMonth(entries).map(group => ({ title: group.label, key: group.key, data: group.entries })), [entries]);
 
@@ -91,6 +93,7 @@ function Entries() {
   }
   return (
     <SectionList
+      ref={listRef}
       sections={sections}
       keyExtractor={(entry: DiaryEntry) => entry.id}
       contentContainerStyle={styles.listContent}
@@ -137,6 +140,7 @@ function Shelves() {
   const colors = useThemeColors();
   const styles = useStyles();
   const shelves = useShelves();
+  const listRef = useTabScrollToTop<FlatList<NonNullable<typeof shelves.data>[number]>>();
   const [status, setStatus, statusState] = usePersistentState<GameStatus>('clube-do-jogo:mobile:diary-shelf', 'playing');
   const { width } = useWindowDimensions();
   const grouped = useMemo(() => shelvesByStatus(shelves.data ?? []), [shelves.data]);
@@ -167,7 +171,8 @@ function Shelves() {
       </ScrollView>
       {items.length ? (
         <FlatList
-          key={columns}
+          key={`${columns}:${status}`}
+          ref={listRef}
           data={items}
           numColumns={columns}
           keyExtractor={item => item.game.id}
@@ -190,12 +195,14 @@ function Lists() {
   const styles = useStyles();
   const router = useRouter();
   const lists = useLists();
+  const listRef = useTabScrollToTop<FlatList<NonNullable<typeof lists.data>[number]>>();
   const loading = useLoadingHold(lists.isLoading);
   if (loading.hold) return <LoadingState label="Carregando listas…" visible={loading.visible} />;
   if (lists.isError) return <ErrorState message={lists.error.message} onRetry={() => void lists.refetch()} />;
   if (!lists.data?.length) return <EmptyState icon="list-outline" title="Nenhuma lista" description="Crie uma pelo botão de lista na ficha de um jogo." />;
   return (
     <FlatList
+      ref={listRef}
       data={lists.data}
       keyExtractor={list => list.id}
       contentContainerStyle={styles.listContent}
@@ -223,6 +230,7 @@ function Lists() {
 function Favorites() {
   const styles = useStyles();
   const favorites = useFavorites();
+  const listRef = useTabScrollToTop<FlatList<NonNullable<typeof favorites.data>[number]>>();
   const { width } = useWindowDimensions();
   const columns = width < 380 ? 3 : 4;
   const size = (Math.min(width, 640) - spacing.lg * 2 - spacing.sm * (columns - 1)) / columns;
@@ -233,6 +241,7 @@ function Favorites() {
   return (
     <FlatList
       key={columns}
+      ref={listRef}
       data={favorites.data}
       numColumns={columns}
       keyExtractor={item => item.game.id}

@@ -19,6 +19,7 @@ import { NoClubState } from '@/features/clubs';
 import { ClubShelfEntry } from '@/features/month-closing';
 import { RetrospectiveHomeBanner } from '@/features/retrospective/RetrospectiveHomeBanner';
 import { CycleHero, type ProgressRow } from '@/features/club/CycleHero';
+import { useTabScrollToTop } from '@/hooks/use-tab-scroll-to-top';
 import { useGameActions } from '@/features/diary/GameActions';
 import { Stars } from '@/features/diary/Stars';
 import { gameStatusMeta } from '@/features/diary/status-meta';
@@ -51,7 +52,7 @@ function ClubPage() {
   const router = useRouter();
   const { userId, club, clubs, isDemo, isAdmin, activeMonth, selectedMonth, setSelectedMonth } = useApp();
   const [pickerOpen, setPickerOpen] = useState(false);
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useTabScrollToTop<ScrollView>();
   const progressY = useRef(0);
 
   useFocusEffect(useCallback(() => {
@@ -88,6 +89,7 @@ function ClubPage() {
   return (
     <Screen scroll={false} contentContainerStyle={styles.noPad}>
       <ScrollView
+        key={club?.id}
         ref={scrollRef}
         contentContainerStyle={styles.scroll}
       >

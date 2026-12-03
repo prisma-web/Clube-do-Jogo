@@ -20,6 +20,7 @@ import { EmptyState, ErrorState, LoadingState } from '@/components/StateViews';
 import { useLoadingHold } from '@/hooks/use-loader-visible';
 import { Stars } from '@/features/diary/Stars';
 import { usePersistentState } from '@/hooks/use-persistent-state';
+import { useTabScrollToTop } from '@/hooks/use-tab-scroll-to-top';
 import { parsePushDestination, pushDestinationClubSlug } from '@/platform/push-navigation';
 import { useApp } from '@/state/app-provider';
 import { useFriendActivity, useMarkNotificationsRead, useNotifications } from '@/state/diary-queries';
@@ -61,6 +62,7 @@ function Notifications({ query }: { query: ReturnType<typeof useNotifications> }
   const router = useRouter();
   const { clubs, clubId, selectClub } = useApp();
   const markRead = useMarkNotificationsRead();
+  const listRef = useTabScrollToTop<FlatList<UserNotification>>();
   const items = query.data ?? [];
   const unread = items.some(item => !item.read_at);
 
@@ -80,6 +82,7 @@ function Notifications({ query }: { query: ReturnType<typeof useNotifications> }
   if (!items.length) return <EmptyState icon="notifications-outline" title="Nenhuma notificação" />;
   return (
     <FlatList
+      ref={listRef}
       data={items}
       keyExtractor={item => item.id}
       contentContainerStyle={styles.list}
@@ -123,6 +126,7 @@ function Friends() {
   const styles = useStyles();
   const router = useRouter();
   const feed = useFriendActivity();
+  const listRef = useTabScrollToTop<FlatList<FriendActivityItem>>();
   const items = useMemo(() => feed.data?.pages.flatMap(page => page.items) ?? [], [feed.data]);
   const following = feed.data?.pages[0]?.following_count ?? 0;
 
@@ -140,6 +144,7 @@ function Friends() {
   }
   return (
     <FlatList
+      ref={listRef}
       data={items}
       keyExtractor={(item: FriendActivityItem) => `${item.kind}:${item.id}`}
       contentContainerStyle={styles.list}

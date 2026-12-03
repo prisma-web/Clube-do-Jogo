@@ -5,6 +5,7 @@ import {
   SWIPE_ENTRANCE,
   SWIPE_FOLLOW,
   isNearScreenEdge,
+  panelStartOffset,
   swipeCommitIndex,
   swipeEntranceOffset,
   swipeNeighbour,
@@ -62,4 +63,11 @@ test('the new tab enters from the side of the swipe, at most 72 pt away', () => 
   assert.equal(swipeEntranceOffset(WIDTH, 1), SWIPE_ENTRANCE);
   assert.equal(swipeEntranceOffset(WIDTH, -1), -SWIPE_ENTRANCE);
   assert.equal(swipeEntranceOffset(200, 1), 40);
+});
+
+test('a tab changed past its beginning starts at its beginning, below the bar', () => {
+  assert.equal(panelStartOffset(0, 400), null);
+  assert.equal(panelStartOffset(400, 400), null);
+  assert.equal(panelStartOffset(1500, 400), 336);
+  assert.equal(panelStartOffset(90, 40), 0);
 });
