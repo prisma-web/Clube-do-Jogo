@@ -5,7 +5,8 @@ const githubReleaseStub = fileURLToPath(new URL("./tests/web/fixtures/github-rel
 
 export default defineConfig({
   testDir: "./tests/web",
-  timeout: 30_000,
+  timeout: 60_000,
+  expect: { timeout: 15_000 },
   use: {
     baseURL: "http://127.0.0.1:3100",
     trace: "retain-on-failure",

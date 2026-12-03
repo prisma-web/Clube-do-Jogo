@@ -39,7 +39,7 @@ export function RetrospectiveBanner({ className }: { className?: string }) {
                 <strong className="text-headline text-label">Retrospectiva {availability.year} no ar</strong>
                 <span className="text-footnote text-label-3">Disponível até {availability.endsLabel}</span>
               </p>
-              <p className="mt-1 text-subhead text-label-2">Veja a jornada do clube, compare suas notas com o grupo ou com um amigo e compartilhe seu link público.</p>
+              <p className="mt-1 text-subhead text-label-2">Veja a jornada do clube, compare suas notas com o grupo ou com um amigo e compartilhe seu cartão.</p>
             </div>
             <ButtonLink href={retrospectiveHref(club?.slug, availability.year)} variant="tinted" size="sm" className="self-start sm:self-auto">
               Explorar retrospectiva<ArrowRight aria-hidden />

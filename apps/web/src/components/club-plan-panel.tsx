@@ -8,7 +8,7 @@ import { Skeleton } from "./ui/skeleton";
 type Plan = {
   premium: boolean;
   max_members: number;
-  max_votes_per_member: number;
+  max_votes_per_member: number | null;
   members: number;
   end: string | null;
   in_grace?: boolean;
@@ -50,7 +50,10 @@ export function ClubPlanPanel() {
           <span className="tabular">
             {state.members} de {state.max_members}
           </span>{" "}
-          membros · até {state.max_votes_per_member} jogos por pessoa na votação
+          membros ·{" "}
+          {state.max_votes_per_member === null
+            ? "votação sem limite de jogos"
+            : `até ${state.max_votes_per_member} jogos por pessoa na votação`}
         </p>
         <div
           role="meter"
