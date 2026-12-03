@@ -104,7 +104,7 @@ const useStyles = themedStyles(colors => ({
   quoteName: { fontSize: 13, lineHeight: 17, fontWeight: '700', color: colors.foreground },
   quoteText: { fontSize: 13, lineHeight: 17, color: colors.foreground },
   body: { fontSize: 16, lineHeight: 21, color: colors.foreground },
-  timeRoom: { fontSize: 11, color: 'transparent' },
+  timeRoom: { fontSize: 11, color: 'rgba(0, 0, 0, 0.01)' },
   time: { position: 'absolute', right: 12, bottom: 6, fontSize: 11, lineHeight: 14, color: colors.zinc300, fontVariant: ['tabular-nums'] },
   timeBelow: { alignSelf: 'flex-end', marginTop: 2, fontSize: 11, lineHeight: 14, color: colors.zinc300 },
   tag: { fontSize: 12, lineHeight: 16, marginRight: 40, color: colors.foreground },

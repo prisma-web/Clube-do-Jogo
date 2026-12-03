@@ -379,7 +379,7 @@ function NotesEditor({ gameId, snapshotMonth, personal, markers }: PrivateNotesP
               disabled={(!draft.body.trim() && !draft.imageDataUrl) || busy}
               accessibilityRole="button"
               accessibilityLabel="Salvar anotação"
-              style={[styles.sendButton, (!draft.body.trim() && !draft.imageDataUrl) && styles.sendButtonDisabled]}
+              style={[styles.sendButton, !draft.body.trim() && !draft.imageDataUrl ? styles.sendButtonDisabled : styles.sendButtonReady]}
             >
               <Ionicons name="send" size={16} color={colors.primaryOn} />
             </Pressable>
@@ -765,7 +765,8 @@ const useStyles = themedStyles(colors => ({
     ...typography.body,
     color: colors.foreground,
   },
-  sendButton: { width: 40, height: 40, borderRadius: radii.full, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.violet600 },
+  sendButton: { width: 40, height: 40, borderRadius: radii.full, alignItems: 'center', justifyContent: 'center' },
+  sendButtonReady: { backgroundColor: colors.violet600 },
   sendButtonDisabled: { backgroundColor: colors.zinc800 },
   actionsBody: { padding: spacing.lg, gap: spacing.sm },
   deleteText: { ...typography.body, color: colors.zinc400 },

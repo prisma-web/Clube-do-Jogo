@@ -226,174 +226,176 @@ function RankingContent() {
   const searchedEmpty = ranking.length > 0 && groups.length === 0;
 
   return (
-    <Screen scroll={false} edges={[]}>
-      <FlatList
-        style={styles.flatList}
-        data={visibleGroups}
-        keyExtractor={group => `${rankingView}-${group.key}`}
-        renderItem={({ item: group }: { item: RankingGroup }) => (
-          <View>
-            {group.placement !== null && group.points !== null ? (
-              <View style={styles.groupHeader}>
-                <PlacementMedal value={group.placement} />
-                <AnimatedPoints value={group.points} style={styles.groupPoints} />
-                {group.items.length > 1 ? <Text style={styles.groupCount}>{group.items.length} jogos</Text> : null}
-              </View>
+    <>
+      <Screen scroll={false} edges={[]}>
+        <FlatList
+          style={styles.flatList}
+          data={visibleGroups}
+          keyExtractor={group => `${rankingView}-${group.key}`}
+          renderItem={({ item: group }: { item: RankingGroup }) => (
+            <View>
+              {group.placement !== null && group.points !== null ? (
+                <View style={styles.groupHeader}>
+                  <PlacementMedal value={group.placement} />
+                  <AnimatedPoints value={group.points} style={styles.groupPoints} />
+                  {group.items.length > 1 ? <Text style={styles.groupCount}>{group.items.length} jogos</Text> : null}
+                </View>
+              ) : (
+                <Text style={styles.dayLabel}>{group.label}</Text>
+              )}
+              <View style={styles.card}>{group.items.map(renderGame)}</View>
+            </View>
+          )}
+          contentContainerStyle={styles.list}
+          refreshing={rankingQuery.isRefetching}
+          onRefresh={() => rankingQuery.refetch()}
+          keyboardShouldPersistTaps="handled"
+          ListHeaderComponent={
+            <View>
+              <AppHeader
+                title={`Votação para ${formatMonth(voteMonth, { includeYear: isHistorical })}`}
+                subtitle={isHistorical ? 'Resultado preservado do ciclo encerrado' : 'Vote nos jogos do próximo ciclo'}
+                right={!isHistorical ? (
+                  <Pressable
+                    onPress={() => setAddSheetOpen(true)}
+                    accessibilityRole="button"
+                    accessibilityLabel="Adicionar jogo à votação"
+                    style={styles.addButton}
+                  >
+                    <Ionicons name="add" size={20} color={decor?.onInk ?? colors.violet300} />
+                  </Pressable>
+                ) : undefined}
+              />
+
+              {showFilters ? (
+                <>
+                  <View style={styles.searchField}>
+                    <Ionicons name="search" size={16} color={colors.zinc600} />
+                    <TextInput
+                      value={rankingSearch}
+                      onChangeText={changeSearch}
+                      placeholder="Buscar no ranking"
+                      placeholderTextColor={colors.zinc600}
+                      style={styles.searchInput}
+                      accessibilityLabel="Buscar no ranking"
+                    />
+                  </View>
+                  <View style={styles.chipsRow}>
+                    {rankingViews.map(item => (
+                      <Chip key={item.value} label={item.label} icon={item.icon} selected={rankingView === item.value} onPress={() => changeView(item.value)} />
+                    ))}
+                  </View>
+                </>
+              ) : null}
+            </View>
+          }
+          ListEmptyComponent={
+            rankingQuery.isLoading ? (
+              <LoadingState label="Carregando ranking…" />
+            ) : rankingQuery.isError ? (
+              <ErrorState message={rankingQuery.error.message} onRetry={() => rankingQuery.refetch()} />
+            ) : searchedEmpty ? (
+              <EmptyState icon="search-outline" title="Nenhum jogo encontrado" />
             ) : (
-              <Text style={styles.dayLabel}>{group.label}</Text>
-            )}
-            <View style={styles.card}>{group.items.map(renderGame)}</View>
-          </View>
-        )}
-        contentContainerStyle={styles.list}
-        refreshing={rankingQuery.isRefetching}
-        onRefresh={() => rankingQuery.refetch()}
-        keyboardShouldPersistTaps="handled"
-        ListHeaderComponent={
-          <View>
-            <AppHeader
-              title={`Votação para ${formatMonth(voteMonth, { includeYear: isHistorical })}`}
-              subtitle={isHistorical ? 'Resultado preservado do ciclo encerrado' : 'Vote nos jogos do próximo ciclo'}
-              right={!isHistorical ? (
-                <Pressable
-                  onPress={() => setAddSheetOpen(true)}
-                  accessibilityRole="button"
-                  accessibilityLabel="Adicionar jogo à votação"
-                  style={styles.addButton}
-                >
-                  <Ionicons name="add" size={20} color={decor?.onInk ?? colors.violet300} />
-                </Pressable>
-              ) : undefined}
-            />
-
-            {showFilters ? (
-              <>
-                <View style={styles.searchField}>
-                  <Ionicons name="search" size={16} color={colors.zinc600} />
-                  <TextInput
-                    value={rankingSearch}
-                    onChangeText={changeSearch}
-                    placeholder="Buscar no ranking"
-                    placeholderTextColor={colors.zinc600}
-                    style={styles.searchInput}
-                    accessibilityLabel="Buscar no ranking"
-                  />
-                </View>
-                <View style={styles.chipsRow}>
-                  {rankingViews.map(item => (
-                    <Chip key={item.value} label={item.label} icon={item.icon} selected={rankingView === item.value} onPress={() => changeView(item.value)} />
-                  ))}
-                </View>
-              </>
-            ) : null}
-          </View>
-        }
-        ListEmptyComponent={
-          rankingQuery.isLoading ? (
-            <LoadingState label="Carregando ranking…" />
-          ) : rankingQuery.isError ? (
-            <ErrorState message={rankingQuery.error.message} onRetry={() => rankingQuery.refetch()} />
-          ) : searchedEmpty ? (
-            <EmptyState icon="search-outline" title="Nenhum jogo encontrado" />
-          ) : (
-            <EmptyState icon="trophy-outline" title="A votação está vazia" description="Ainda não há jogos votados neste ciclo." />
-          )
-        }
-        ListFooterComponent={
-          groups.length > 10 ? (
-            <Pressable
-              onPress={() => setShowAll(value => !value)}
-              accessibilityRole="button"
-              accessibilityLabel={showAll ? `Mostrar 10 ${rankingView === 'recent' ? 'dias' : 'colocações'}` : `Ver todos os ${groups.length} ${rankingView === 'recent' ? 'dias' : 'colocações'}`}
-              style={styles.pagination}
-            >
-              <Ionicons name={showAll ? 'chevron-up' : 'chevron-down'} size={16} color={colors.zinc300} />
-              <Text style={styles.paginationLabel}>
-                {showAll ? `Mostrar 10 ${rankingView === 'recent' ? 'dias' : 'colocações'}` : `Ver todos os ${groups.length} ${rankingView === 'recent' ? 'dias' : 'colocações'}`}
-              </Text>
-            </Pressable>
-          ) : null
-        }
-      />
-
-      {actionError ? (
-        <Pressable
-          onPress={() => { vote.reset(); backlog.reset(); }}
-          accessibilityRole="alert"
-          accessibilityLabel={`${actionError.message} Toque para dispensar.`}
-          style={styles.errorBanner}
-          testID="ranking-error"
-        >
-          <Ionicons name="alert-circle" size={18} color={colors.red300} />
-          <Text style={styles.errorBannerText}>{actionError.message}</Text>
-          <Ionicons name="close" size={16} color={colors.zinc400} />
-        </Pressable>
-      ) : null}
-
-      <VoteReasonSheet
-        key={reasonToken}
-        visible={Boolean(reasonTarget)}
-        initialReason={reasonTarget?.item?.myReason}
-        initialText={reasonTarget?.item?.myReasonText}
-        onClose={() => setReasonTarget(null)}
-        onConfirm={confirmReason}
-      />
-
-      <AddGameToVoteSheet
-        visible={addSheetOpen}
-        onClose={() => setAddSheetOpen(false)}
-        ranking={ranking}
-        onChoose={chooseSearch}
-      />
-
-      <VoteParticipantsSheet
-        key={participantsTarget ? `${participantsTarget.item.game.id}:${participantsTarget.choice}` : 'closed'}
-        visible={Boolean(participantsTarget)}
-        onClose={() => setParticipantsTarget(null)}
-        profiles={participantsTarget?.item.choiceProfiles ?? emptyChoiceProfiles()}
-        initialChoice={participantsTarget?.choice ?? 'would_play'}
-      />
-
-      <Sheet visible={Boolean(actionsTarget)} title={actionsTarget?.game.title ?? ''} onClose={() => setActionsTarget(null)}>
-        {actionsTarget ? (
-          <View style={styles.sheetBody}>
-            {!isHistorical ? (
+              <EmptyState icon="trophy-outline" title="A votação está vazia" description="Ainda não há jogos votados neste ciclo." />
+            )
+          }
+          ListFooterComponent={
+            groups.length > 10 ? (
               <Pressable
-                disabled={actionsTarget.inBacklog}
-                onPress={() => addToLibrary(actionsTarget)}
+                onPress={() => setShowAll(value => !value)}
                 accessibilityRole="button"
-                accessibilityLabel={actionsTarget.inBacklog ? 'Já está em Quero jogar' : 'Marcar como Quero jogar'}
-                style={[styles.sheetItem, actionsTarget.inBacklog && styles.sheetItemDisabled]}
+                accessibilityLabel={showAll ? `Mostrar 10 ${rankingView === 'recent' ? 'dias' : 'colocações'}` : `Ver todos os ${groups.length} ${rankingView === 'recent' ? 'dias' : 'colocações'}`}
+                style={styles.pagination}
               >
-                <Ionicons name={actionsTarget.inBacklog ? 'checkmark' : 'library-outline'} size={18} color={actionsTarget.inBacklog ? colors.emerald400 : colors.zinc400} />
-                <Text style={[styles.sheetItemLabel, actionsTarget.inBacklog && styles.sheetItemLabelDone]}>
-                  {actionsTarget.inBacklog ? 'Já está em Quero jogar' : 'Marcar como Quero jogar'}
+                <Ionicons name={showAll ? 'chevron-up' : 'chevron-down'} size={16} color={colors.zinc300} />
+                <Text style={styles.paginationLabel}>
+                  {showAll ? `Mostrar 10 ${rankingView === 'recent' ? 'dias' : 'colocações'}` : `Ver todos os ${groups.length} ${rankingView === 'recent' ? 'dias' : 'colocações'}`}
                 </Text>
               </Pressable>
-            ) : null}
-            {isAdmin ? (
-              <Pressable
-                onPress={() => {
-                  const game = actionsTarget.game;
-                  setActionsTarget(null);
-                  clubGameAdmin.openFor(game);
-                }}
-                accessibilityRole="button"
-                accessibilityLabel="Gerenciar jogo do clube"
-                style={styles.sheetItem}
-              >
-                <Ionicons name="ribbon-outline" size={18} color={colors.amber400} />
-                <Text style={styles.sheetItemLabel}>Gerenciar jogo do clube</Text>
-              </Pressable>
-            ) : null}
-          </View>
+            ) : null
+          }
+        />
+
+        {actionError ? (
+          <Pressable
+            onPress={() => { vote.reset(); backlog.reset(); }}
+            accessibilityRole="alert"
+            accessibilityLabel={`${actionError.message} Toque para dispensar.`}
+            style={styles.errorBanner}
+            testID="ranking-error"
+          >
+            <Ionicons name="alert-circle" size={18} color={colors.red300} />
+            <Text style={styles.errorBannerText}>{actionError.message}</Text>
+            <Ionicons name="close" size={16} color={colors.zinc400} />
+          </Pressable>
         ) : null}
-      </Sheet>
+
+        <VoteReasonSheet
+          key={reasonToken}
+          visible={Boolean(reasonTarget)}
+          initialReason={reasonTarget?.item?.myReason}
+          initialText={reasonTarget?.item?.myReasonText}
+          onClose={() => setReasonTarget(null)}
+          onConfirm={confirmReason}
+        />
+
+        <AddGameToVoteSheet
+          visible={addSheetOpen}
+          onClose={() => setAddSheetOpen(false)}
+          ranking={ranking}
+          onChoose={chooseSearch}
+        />
+
+        <VoteParticipantsSheet
+          key={participantsTarget ? `${participantsTarget.item.game.id}:${participantsTarget.choice}` : 'closed'}
+          visible={Boolean(participantsTarget)}
+          onClose={() => setParticipantsTarget(null)}
+          profiles={participantsTarget?.item.choiceProfiles ?? emptyChoiceProfiles()}
+          initialChoice={participantsTarget?.choice ?? 'would_play'}
+        />
+
+        <Sheet visible={Boolean(actionsTarget)} title={actionsTarget?.game.title ?? ''} onClose={() => setActionsTarget(null)}>
+          {actionsTarget ? (
+            <View style={styles.sheetBody}>
+              {!isHistorical ? (
+                <Pressable
+                  disabled={actionsTarget.inBacklog}
+                  onPress={() => addToLibrary(actionsTarget)}
+                  accessibilityRole="button"
+                  accessibilityLabel={actionsTarget.inBacklog ? 'Já está em Quero jogar' : 'Marcar como Quero jogar'}
+                  style={[styles.sheetItem, actionsTarget.inBacklog && styles.sheetItemDisabled]}
+                >
+                  <Ionicons name={actionsTarget.inBacklog ? 'checkmark' : 'library-outline'} size={18} color={actionsTarget.inBacklog ? colors.emerald400 : colors.zinc400} />
+                  <Text style={[styles.sheetItemLabel, actionsTarget.inBacklog && styles.sheetItemLabelDone]}>
+                    {actionsTarget.inBacklog ? 'Já está em Quero jogar' : 'Marcar como Quero jogar'}
+                  </Text>
+                </Pressable>
+              ) : null}
+              {isAdmin ? (
+                <Pressable
+                  onPress={() => {
+                    const game = actionsTarget.game;
+                    setActionsTarget(null);
+                    clubGameAdmin.openFor(game);
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel="Gerenciar jogo do clube"
+                  style={styles.sheetItem}
+                >
+                  <Ionicons name="ribbon-outline" size={18} color={colors.amber400} />
+                  <Text style={styles.sheetItemLabel}>Gerenciar jogo do clube</Text>
+                </Pressable>
+              ) : null}
+            </View>
+          ) : null}
+        </Sheet>
 
 
-      {clubGameAdmin.sheet}
+        {clubGameAdmin.sheet}
+      </Screen>
       <VotingDeckGate key={`voting-deck-${userId ?? 'anonymous'}:${clubId ?? 'none'}`} />
-    </Screen>
+    </>
   );
 }
 

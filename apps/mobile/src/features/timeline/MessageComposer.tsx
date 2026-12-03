@@ -74,7 +74,7 @@ export function MessageComposer({ ref, body, onBody, spoiler, onSpoiler, context
           accessibilityRole="button"
           accessibilityLabel="Enviar"
           accessibilityState={{ disabled: blocked, busy: sending }}
-          style={pressedStyle(styles.send, blocked && styles.sendBlocked)}
+          style={pressedStyle(styles.send, blocked ? styles.sendBlocked : styles.sendReady)}
         >
           <Ionicons name="send" size={18} color={blocked ? colors.zinc400 : colors.primaryOn} />
         </Pressable>
@@ -89,7 +89,8 @@ const useStyles = themedStyles(colors => ({
   input: { flex: 1, minHeight: 44, maxHeight: 132, borderRadius: 22, backgroundColor: colors.surfaceSoft, paddingHorizontal: spacing.lg, paddingVertical: 10, fontSize: 16, color: colors.foreground },
   hint: { flex: 0 },
   icon: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  send: { width: 44, height: 44, borderRadius: radii.full, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.violet500 },
+  send: { width: 44, height: 44, borderRadius: radii.full, alignItems: 'center', justifyContent: 'center' },
+  sendReady: { backgroundColor: colors.violet500 },
   sendBlocked: { backgroundColor: colors.surfaceSoft },
   context: { flexDirection: 'row', alignItems: 'center', borderRadius: radii.md, backgroundColor: colors.surfaceSoft, paddingLeft: spacing.md },
   contextText: { flex: 1, minWidth: 0 },
