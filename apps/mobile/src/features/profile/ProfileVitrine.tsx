@@ -71,8 +71,8 @@ export function ProfileVitrine({ userId, name, bio, avatarUrl, avatarCrop, actio
         </View>
       ) : null}
       {settled && hand.length ? hand.length > FAN_MAX ? <ScrollingHand games={hand} /> : <FavoritesHand games={hand} /> : null}
-      {vitrine.failed && onEditFavorites && !vitrine.favorites.length ? (
-        <Pressable onPress={vitrine.retry} accessibilityRole="button" hitSlop={6} style={pressedStyle(styles.organize)}>
+      {vitrine.favoritesFailed && onEditFavorites ? (
+        <Pressable onPress={() => void vitrine.refresh()} accessibilityRole="button" hitSlop={6} style={pressedStyle(styles.organize)}>
           <Text style={styles.organizeLabel}>Favoritos não carregaram. Tentar novamente</Text>
         </Pressable>
       ) : null}

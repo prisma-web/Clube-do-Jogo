@@ -31,6 +31,7 @@ import { gameCoverUrl } from '@/lib/media';
 import { pressedStyle, radii, spacing, themedStyles, typography, useThemeColors } from '@/theme';
 import { useSaveProfileShowcase } from '@/state/diary-queries';
 import { ROW_HEIGHT, SortableGames, useGameRowStyles } from './SortableGames';
+import { useFreshRead } from './use-fresh-read';
 import { VitrineBand, framingMap, toneColor, useVitrineData, type LiveFraming, type VitrineGame } from './VitrineBand';
 import {
   VITRINE_COVER_SIZE,
@@ -47,13 +48,14 @@ type EditorHandle = { requestClose: () => void };
 
 export function VitrineEditor({ userId, onClose }: { userId: string; onClose: () => void }) {
   const vitrine = useVitrineData(userId);
+  const fresh = useFreshRead(vitrine.refresh);
   const styles = useStyles();
   const insets = useSafeAreaInsets();
   const editor = useRef<EditorHandle>(null);
   return (
     <Modal visible animationType="slide" presentationStyle="fullScreen" onRequestClose={() => (editor.current ? editor.current.requestClose() : onClose())}>
       <GestureHandlerRootView style={styles.page}>
-        {vitrine.editable ? (
+        {fresh.ready && vitrine.settled ? (
           <EditorBody
             ref={editor}
             userId={userId}
@@ -75,8 +77,8 @@ export function VitrineEditor({ userId, onClose }: { userId: string; onClose: ()
               <View style={styles.headerButton} />
             </View>
             <View style={styles.pending}>
-              {vitrine.failed
-                ? <ErrorState message="Não foi possível carregar sua capa. Confira sua conexão." onRetry={vitrine.retry} />
+              {fresh.failed
+                ? <ErrorState message="Não foi possível carregar sua capa. Confira sua conexão." onRetry={fresh.retry} />
                 : <LoadingState />}
             </View>
           </>

@@ -202,18 +202,19 @@ export function useStaleQuery<T>(
 
   const load = useCallback(
     async (force: boolean) => {
-      if (!enabled) return;
+      if (!enabled) return false;
       const current = cache.get(key);
       if (!force && current && Date.now() - current.updatedAt < staleTime)
-        return;
+        return true;
       setIsRefreshing(Boolean(current));
       try {
         await prefetchStaleQuery(key, () => fetcherRef.current(), staleTime, {
           force,
         });
         if (activeKey.current === key) setFailure(null);
+        return true;
       } catch (value) {
-        if (activeKey.current !== key) return;
+        if (activeKey.current !== key) return false;
         setFailure({
           key,
           error:
@@ -221,6 +222,7 @@ export function useStaleQuery<T>(
               ? value
               : new Error("Não foi possível atualizar os dados."),
         });
+        return false;
       } finally {
         if (activeKey.current === key) setIsRefreshing(false);
       }

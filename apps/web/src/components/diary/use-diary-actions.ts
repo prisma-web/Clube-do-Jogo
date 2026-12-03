@@ -9,7 +9,7 @@ import {
   type GameStatus,
   type ProfileStats,
 } from "@clube-do-jogo/domain";
-import { saveFavoriteArrangement } from "@clube-do-jogo/data";
+import { addFavorite, removeFavorite, saveFavoriteArrangement, type FavoritePlace } from "@clube-do-jogo/data";
 import { useToast } from "@/components/ui/toast";
 import {
   createList,
@@ -27,7 +27,6 @@ import {
   insertLog,
   logSetsStatus,
   reorderList,
-  saveFavorite,
   saveFollow,
   saveListItemNote,
   saveStatus,
@@ -235,16 +234,23 @@ export function useDiaryActions() {
       return true;
     }
 
-    async function setFavorite(game: DiaryGame, favorite: boolean, { quiet }: Quiet = {}): Promise<boolean> {
+    async function setFavorite(
+      game: DiaryGame,
+      favorite: boolean,
+      { quiet, restored }: Quiet & { restored?: FavoritePlace | null } = {},
+    ): Promise<{ removed: FavoritePlace | null } | false> {
       const key = cacheKey(diaryKeys.favorites(me));
       let removed: FavoriteEntry | undefined;
+      let place: FavoritePlace | null = null;
       await patchQuery<FavoriteEntry[]>(key, (entries) => {
         removed = entries.find((entry) => entry.game.id === game.id);
         const rest = entries.filter((entry) => entry.game.id !== game.id);
-        return favorite ? sortFavorites([...rest, removed || { game, position: null, created_at: new Date().toISOString() }]) : rest;
+        return favorite ? sortFavorites([...rest, removed || { position: null, created_at: new Date().toISOString(), ...restored, game }]) : rest;
       });
       try {
-        if (!isDemo) await saveFavorite(supabase, me, game.id, favorite);
+        if (isDemo) place = removed ?? null;
+        else if (favorite) await addFavorite(supabase, me, game.id, restored);
+        else place = await removeFavorite(supabase, me, game.id);
       } catch (error) {
         await patchQuery<FavoriteEntry[]>(key, (entries) => {
           const rest = entries.filter((entry) => entry.game.id !== game.id);
@@ -256,9 +262,9 @@ export function useDiaryActions() {
       if (!quiet)
         show({
           message: favorite ? `Favorito: ${game.title}` : `Removido dos favoritos: ${game.title}`,
-          undo: () => void setFavorite(game, !favorite, { quiet: true }),
+          undo: () => void setFavorite(game, !favorite, { quiet: true, restored: place }),
         });
-      return true;
+      return { removed: place };
     }
 
     async function setFollow(person: { id: string; name?: string | null }, follow: boolean, { quiet }: Quiet = {}): Promise<boolean> {

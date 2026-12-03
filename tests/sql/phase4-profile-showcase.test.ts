@@ -65,6 +65,20 @@ step('favorites: the owner orders all of them and hides some, in one step', asyn
   await as('C');
   await call('arrange_favorite_games($1)', [[G1, G0]]);
   assert.deepEqual((await places()).slice(0, 2), [{ game_id: G1, position: 1, hidden: false }, { game_id: G0, position: 2, hidden: false }], 'shown again');
+
+  await asRoot();
+  const extra = [w.id(206), w.id(207)];
+  await db.query('INSERT INTO public.games(id, title) SELECT unnest($1::uuid[]), $2', [extra, 'Jogo além do quinto']);
+  await db.query('INSERT INTO favorite_games(user_id, game_id) SELECT $1, unnest($2::uuid[])', [w.U.C, [G4, ...extra]]);
+  await as('C');
+  await resetLimits();
+  await call('arrange_favorite_games($1)', [[G0, G1, G2, G3, G4, ...extra]]);
+  await call('set_favorite_games($1)', [[extra[1], G0]]);
+  assert.deepEqual((await places()).filter(({ position }) => position), [
+    { game_id: extra[1], position: 1, hidden: false },
+    { game_id: G0, position: 2, hidden: false },
+    { game_id: extra[0], position: 6, hidden: false },
+  ], 'an old tab that saves five places keeps the order after them');
 });
 
 step('backdrop: the owner sets games and tone; co-members read them; nobody else writes them', async () => {
