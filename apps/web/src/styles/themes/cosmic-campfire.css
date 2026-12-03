@@ -4,6 +4,7 @@
   --bg-3: #1f2023;
   --bg-raised: #191a1d;
   --label: #f3ead9;
+  --label-3: color-mix(in srgb, var(--label) 60%, transparent);
   --accent: #efa15a;
   --accent-fg: #1c1007;
   --accent-text: #f5c48d;

@@ -55,14 +55,15 @@ Bosque isso quase anula a redução de quadros durante a rolagem; o ganho está 
 ### Superfícies, botões e medalhas da 2.2
 
 Galeria com os componentes reais repetidos quatro vezes, mesmas condições, melhor de cinco rolagens de 180 quadros,
-com outros processos na máquina. O tempo por quadro não subiu além do ruído. O raster da rolagem inteira subiu de 3 a
-6 ms, ou cerca de 0,03 ms por quadro, por causa da faixa de luz dos cartões.
+com outros processos na máquina. O tempo por quadro ficou dentro do ruído (1 a 2,5 ms antes e depois). O raster da
+rolagem inteira subiu cerca de 0,03 ms por quadro. A maior parte é a faixa de luz dos cartões; sem ela, o raster da
+Fogueira volta ao valor de antes.
 
-| Tema | ms por quadro | Raster na rolagem (ms) |
-|---|---|---|
-| Deluxe | 1,15 → 1,31 | 8 → 11 |
-| Bosque Luminoso | 2,61 → 1,26 | 9 → 13 |
-| Fogueira Cósmica | 1,72 → 2,22 | 7 → 13 |
+| Tema | Raster na rolagem (ms) |
+|---|---|
+| Deluxe | 8 → 10 |
+| Bosque Luminoso | 7 → 14 |
+| Fogueira Cósmica | 8 → 13 |
 
 ## Conferir o contraste
 
