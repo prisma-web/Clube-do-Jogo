@@ -63,10 +63,13 @@ export function AccountDataControls() {
       const { data } = await db.from("user_blocks").select("blocked_user_id").eq("user_id", user.id);
       const ids = (data || []).map((x) => x.blocked_user_id);
       const { data: people } = ids.length
-        ? await db.from("profiles").select("id,name").in("id", ids)
+        ? await db.from("profiles").select("id,name").in("id", ids).order("name")
         : { data: [] };
       if (alive)
-        setBlocked(ids.map((id) => (people || []).find((person) => person.id === id) || { id, name: null }));
+        setBlocked([
+          ...(people || []),
+          ...ids.filter((id) => !people?.some((person) => person.id === id)).map((id) => ({ id, name: null })),
+        ]);
     })().catch(() => undefined);
     return () => {
       alive = false;

@@ -28,7 +28,7 @@ const postgresCatalog: CatalogClient = {
     const normalized = normalizeSearch(query);
     const sort =
       options.sort === "rated"
-        ? "(p.payload->>'average_rating')::numeric DESC NULLS LAST"
+        ? "(p.payload->>'average_rating')::numeric DESC NULLS LAST,i.priority DESC"
         : options.sort === "recent"
           ? `${RELEASE.starts} DESC NULLS LAST,i.priority DESC`
           : options.sort === "anticipated"

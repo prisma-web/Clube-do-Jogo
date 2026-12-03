@@ -366,7 +366,10 @@ export async function fetchFavorites(supabase: DataSupabaseClient, userId: strin
   const { data, error } = await (audience
     ? supabase.rpc("profile_preview_favorites", { as_follower: audience.follower }).select(columns)
     : supabase.from("favorite_games").select(columns).eq("user_id", userId)
-  ).limit(500);
+  )
+    .order("position", { nullsFirst: false })
+    .order("created_at", { ascending: false })
+    .limit(500);
   if (error) fail(error);
   return sortFavorites(((data || []) as unknown as Array<GameRow & Omit<FavoriteEntry, "game">>).filter((row) => row.game) as FavoriteEntry[]);
 }
