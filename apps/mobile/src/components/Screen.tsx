@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode, type Ref, type RefObject } from 'react';
 import { useScrollToTop } from 'expo-router';
+import { HeaderShownContext } from 'expo-router/react-navigation';
 import { RefreshControl, ScrollView, TextInput, View, type ScrollViewProps } from 'react-native';
 import Animated, {
   scrollTo,
@@ -56,20 +57,22 @@ export function Screen({ children, scroll = true, contentContainerStyle, onRefre
 }) {
   const theme = useNativeTheme();
   const styles = useStyles();
+  const headerShown = useContext(HeaderShownContext);
+  const safeEdges = edges ?? (headerShown ? [] : ['top' as const]);
   const safeArea = [styles.safeArea, theme.scene !== 'none' && styles.safeAreaScenic];
   const shapeKey = `${theme.shape.font}-${theme.shape.decor ? 'decor' : 'plain'}`;
   const backdrop = theme.id === 'retro-tech' ? <NierBackdrop /> : null;
 
   if (!scroll) {
     return (
-      <SafeAreaView key={shapeKey} style={safeArea} edges={edges ?? ['top']}>
+      <SafeAreaView key={shapeKey} style={safeArea} edges={safeEdges}>
         {backdrop}
         <View style={[styles.content, contentContainerStyle as object]}>{children}</View>
       </SafeAreaView>
     );
   }
   return (
-    <SafeAreaView key={shapeKey} style={safeArea} edges={edges ?? ['top']}>
+    <SafeAreaView key={shapeKey} style={safeArea} edges={safeEdges}>
       {backdrop}
       <ScreenScrollBody contentContainerStyle={contentContainerStyle} onRefresh={onRefresh} refreshing={refreshing}>
         {children}

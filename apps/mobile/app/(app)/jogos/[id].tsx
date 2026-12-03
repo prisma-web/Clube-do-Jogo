@@ -17,6 +17,7 @@ import {
 import { gameCoverUrl, mediaUrl } from '@/lib/media';
 import { ErrorState, EmptyState, LoadingState } from '@/components/StateViews';
 import { Fade } from '@/components/Fade';
+import { WithTabBar } from '@/components/TabBar';
 import { useApp } from '@/state/app-provider';
 import { useGame, useLibrary } from '@/state/queries';
 import { useGameMedia, useGameMugshots, useUpdateProfile } from '@/state/profile-queries';
@@ -46,6 +47,10 @@ const BACKDROP_HEIGHT = 220;
 const dayFormat = new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'short' });
 
 export default function GameDetailScreen() {
+  return <WithTabBar><GameDetail /></WithTabBar>;
+}
+
+function GameDetail() {
   const colors = useThemeColors();
   const theme = useNativeTheme();
   const styles = useStyles();

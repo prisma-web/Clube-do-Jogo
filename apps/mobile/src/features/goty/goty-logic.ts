@@ -14,6 +14,7 @@ import {
 } from '@clube-do-jogo/domain';
 import { demoGames } from '@clube-do-jogo/domain/demo';
 import { apiRoutes } from '@clube-do-jogo/data';
+import { showsTabBar } from '../../lib/main-tabs';
 
 export type GotyTab = 'bolao' | 'seu-goty';
 export type BolaoView = 'ballot' | 'leaderboard' | 'admin';
@@ -368,25 +369,19 @@ export function isGotyBadgeVisible(pathname: string, keyboardVisible: boolean): 
   return shouldShowGotyBadge(pathname) && !keyboardVisible;
 }
 
-const TAB_ROUTES = new Set(['/', '/clube', '/jogos', '/diario', '/atividade', '/perfil']);
-
-export function isTabBarRoute(pathname: string): boolean {
-  return TAB_ROUTES.has(pathname);
-}
-
 export const GOTY_BADGE_TAB_BAR_HEIGHT = 56;
 export const GOTY_BADGE_GAP = 12;
 export const GOTY_BADGE_HEIGHT = 48;
 
 export function gotyBadgeBottomOffset(pathname: string, insetBottom: number): number {
-  return isTabBarRoute(pathname)
+  return showsTabBar(pathname)
     ? insetBottom + GOTY_BADGE_TAB_BAR_HEIGHT + GOTY_BADGE_GAP
     : Math.max(16, insetBottom + GOTY_BADGE_GAP);
 }
 
 export function gotyBadgeClearance(pathname: string, insetBottom: number): number {
   if (!shouldShowGotyBadge(pathname)) return 0;
-  const aboveContentEnd = isTabBarRoute(pathname)
+  const aboveContentEnd = showsTabBar(pathname)
     ? GOTY_BADGE_GAP
     : gotyBadgeBottomOffset(pathname, insetBottom);
   return aboveContentEnd + GOTY_BADGE_HEIGHT + GOTY_BADGE_GAP;
