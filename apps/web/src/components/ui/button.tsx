@@ -29,7 +29,7 @@ export function buttonClass({
   className,
 }: { variant?: ButtonVariant; size?: ButtonSize; block?: boolean; className?: string } = {}) {
   return cn(
-    "inline-flex shrink-0 select-none items-center justify-center rounded-button font-medium transition-[background-color,color,transform,opacity] duration-150 press:scale-[0.96] disabled:pointer-events-none disabled:opacity-40 [&_svg]:size-[1.1em] [&_svg]:shrink-0",
+    "inline-flex shrink-0 select-none items-center justify-center rounded-button font-medium transition-[background-color,color,transform,opacity] duration-150 press:scale-[0.96] disabled:pointer-events-none disabled:opacity-60 [&_svg]:size-[1.1em] [&_svg]:shrink-0",
     variants[variant],
     sizes[size],
     block && "w-full",
@@ -48,13 +48,14 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
   { variant, size, block, loading, className, disabled, children, type = "button", ...props },
   ref,
 ) {
+  const look = disabled && !loading && variant !== "plain" ? "gray" : variant;
   return (
     <button
       ref={ref}
       type={type}
       disabled={disabled || loading}
       aria-busy={loading || undefined}
-      className={buttonClass({ variant, size, block, className })}
+      className={buttonClass({ variant: look, size, block, className })}
       {...props}
     >
       {loading && (
@@ -92,7 +93,7 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(functio
       aria-label={label}
       title={label}
       className={cn(
-        "hit grid shrink-0 place-items-center rounded-button transition-[background-color,color,transform] duration-150 press:scale-[0.92] disabled:pointer-events-none disabled:opacity-40",
+        "hit grid shrink-0 place-items-center rounded-button transition-[background-color,color,transform] duration-150 press:scale-[0.92] disabled:pointer-events-none disabled:opacity-60",
         size === "sm" ? "size-8 [&_svg]:size-4" : "size-11 [&_svg]:size-5",
         variant === "gray" && "bg-fill-3 text-label-2 hover:bg-fill-2 hover:text-label",
         variant === "plain" && "text-label-2 hover:bg-fill-4 hover:text-label",

@@ -6,10 +6,12 @@ import {
   DIARY_VISIBILITY_LABELS,
   GAME_STATUSES,
   LOG_CRITERIA,
+  LOG_PLATFORM_MAX_LENGTH,
   LOG_REVIEW_MAX_LENGTH,
   cleanLogCriteria,
   formatStarsNumber,
   logCriteriaAverage,
+  logPlatformChoices,
   parseDay,
   shiftPlayedDay,
   suggestedLogStatus,
@@ -102,10 +104,13 @@ function LogForm({ game, entry, onDirtyChange, onDone }: {
   const sessions = (mine.data?.logs || []).filter(log => log.id !== entry?.id).length;
   const average = logCriteriaAverage(details);
   const rated = Object.keys(cleanLogCriteria(details) || {}).length;
-  const platformOptions = useMemo(
-    () => Array.from(new Set((game.platforms || []).map(name => name.trim()).filter(Boolean))).slice(0, 6),
-    [game.platforms],
+  const { options: platformOptions, custom: savedCustom } = useMemo(
+    () => logPlatformChoices({ gamePlatforms: game.platforms, current: entry?.platform }),
+    [game.platforms, entry?.platform],
   );
+  const [customOpen, setCustomOpen] = useState(Boolean(savedCustom));
+  const isOption = platformOptions.includes(platform.trim());
+  const showCustom = customOpen || (Boolean(platform.trim()) && !isOption);
   const busy = save.isPending || remove.isPending;
   const today = todayISO();
 
@@ -263,21 +268,42 @@ function LogForm({ game, entry, onDirtyChange, onDone }: {
 
       <View style={styles.card}>
         <Text style={styles.cardLabel}>Plataforma</Text>
-        <TextInput
-          value={platform}
-          onChangeText={setPlatform}
-          placeholder="Opcional"
-          placeholderTextColor={colors.zinc600}
-          style={styles.input}
-          accessibilityLabel="Plataforma"
-          maxLength={80}
-        />
-        {platformOptions.length ? (
-          <View style={styles.chips}>
-            {platformOptions.map(option => (
-              <StatusChip key={option} label={option} selected={platform === option} onPress={() => setPlatform(current => (current === option ? '' : option))} />
-            ))}
-          </View>
+        <View style={styles.chips}>
+          {platformOptions.map(option => (
+            <StatusChip
+              key={option}
+              label={option}
+              selected={!showCustom && platform.trim() === option}
+              onPress={() => {
+                setCustomOpen(false);
+                setPlatform(current => (current.trim() === option ? '' : option));
+              }}
+            />
+          ))}
+          <StatusChip
+            label="Outro…"
+            selected={showCustom}
+            onPress={() => {
+              if (showCustom) {
+                setCustomOpen(false);
+                if (!isOption) setPlatform('');
+              } else {
+                setCustomOpen(true);
+                setPlatform('');
+              }
+            }}
+          />
+        </View>
+        {showCustom ? (
+          <TextInput
+            value={platform}
+            onChangeText={setPlatform}
+            placeholder="Escreva a plataforma"
+            placeholderTextColor={colors.zinc600}
+            style={styles.input}
+            accessibilityLabel="Qual plataforma?"
+            maxLength={LOG_PLATFORM_MAX_LENGTH}
+          />
         ) : null}
       </View>
 

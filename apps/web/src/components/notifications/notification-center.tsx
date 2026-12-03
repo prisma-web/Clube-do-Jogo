@@ -185,7 +185,7 @@ export function NotificationCenter() {
             <div className="space-y-6">
               {groupByDay(items).map((group) => (
                 <section key={group.key} aria-label={group.heading}>
-                  <h2 className="mb-1.5 px-4 text-footnote font-medium uppercase tracking-wide text-label-2">
+                  <h2 className="list-title mb-1.5 px-4">
                     {group.heading}
                   </h2>
                   <div className="card overflow-hidden">

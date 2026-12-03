@@ -34,7 +34,7 @@ seguem o `color-scheme` do tema.
 | Raios | `--r-control`, `--r-card`, `--r-sheet` (por tema; os nomes padrão do Tailwind ficam intactos) | `rounded-control`, `rounded-card`, `rounded-sheet` |
 | Forma dos controles | `--r-button` (botões, chips, segmented, switch, tab bar) e `--r-field` (campos; igual a `--r-button`). Cápsula por padrão; Deluxe 8 px, Retro Tech 2 px. Peça interna = raio externo − espaçamento; texto de várias linhas usa `min(var(--r-field), 1.25rem)` | `rounded-button`, `rounded-field` |
 | Curvas | `--ease-out-expo` (abrir, indicador), `--ease-out-soft` (fechar), `--ease-sheet` (folhas, push) | `ease-smooth` |
-| Título de seção | 13 px semibold, caixa normal; nunca maiúsculas espaçadas | `.list-title` |
+| Título de seção | 14 px semibold, caixa normal; nunca maiúsculas espaçadas | `.list-title` |
 | Shell | `--tabbar-h` (64 px), `--sidebar-w` (248 px) | |
 
 Não há mais ponte legada (paleta Tailwind remapeada, `--surface`, `--hairline`): cor literal do Tailwind
@@ -452,8 +452,8 @@ de um dedo que soltou (`motionTokens.release`, `RELEASE_SPRING`), sempre sem qui
 | Ícone da tab bar | a aba escolhida dá um pulinho (1 → 0,86 → 1, 240 ms) no `span` em volta do ícone, nunca no SVG; só na troca, nunca no primeiro paint; nada com Reduce Motion. |
 | Menus, popovers, listas | abrem com `--ease-out-expo` (160 ms no mouse, 240 ms no toque, a partir do gatilho) e fecham mais rápido com `--ease-out-soft`. |
 | Drill-down (lista → detalhe) | push lateral no celular (`.ui-push`, via `PageTransition`); instantâneo no desktop. |
-| Sheet | sobe em 400 ms com `--ease-sheet`; sai em 260 ms. Desktop: fade + escala 0,94 → 1 em 260 ms, sai em 150 ms. |
-| Alerta | zoom de 1,1 → 1 em 240 ms, sem quique; sai com fade. |
+| Sheet | sobe em 400 ms com `--ease-sheet`; sai em 260 ms. Desktop: fade + escala 0,96 → 1 em 260 ms, sai em 150 ms. |
+| Alerta | zoom de 1,05 → 1 em 240 ms, sem quique; sai com fade. |
 | Galeria de imagens | cada imagem volta para a própria miniatura, com o recorte e o raio dela; a faixa rola sem animação por trás do visor e a miniatura fica escondida enquanto a imagem está fora. Toque: `motionTokens.zoomOut`; arrastar para baixo: segue o dedo e continua com a velocidade dele, sem quique. Sem miniatura na tela (e no app): encolhe para 0,92 e some onde está. Reduce Motion: só o fade. |
 | Toast | entra em 300 ms, sai em 180 ms. |
 | Pressão | só no toque, e só controles compactos encolhem (`press:`); linhas e cartões largos só realçam; com mouse muda só o realce. O realce de `:active` espera 100 ms (um toque para rolar não pisca), exceto em escolhas (`aria-pressed/checked/selected`, `data-on`), alças de arrastar, `.touch-none` e campos de digitação, que respondem na hora. |
