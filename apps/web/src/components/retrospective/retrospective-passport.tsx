@@ -323,17 +323,17 @@ function PassportPreview({ model }: { model: PassportModel }) {
           : <Avatar src={model.avatarUrl} crop={model.avatarCrop} name={model.title} className="size-12 text-base" />}
         <div className="min-w-0">
           <strong className="block truncate text-title2 text-label">{model.title}</strong>
-          <span className="block truncate text-footnote text-label-2">{model.subtitle}</span>
+          <span className="block text-footnote text-label-2">{model.subtitle}</span>
         </div>
       </div>
       <div className="grid min-h-0 flex-1 grid-cols-3 content-center justify-center gap-2.5 py-3">
         {model.covers.map(cover => <span key={cover.title} className="block aspect-[3/4] overflow-hidden rounded-lg bg-bg-2"><CoverImage src={cover.url} alt={cover.title} /></span>)}
       </div>
-      <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${Math.max(1, model.stats.length)}, minmax(0, 1fr))` }}>
+      <div className="flex flex-wrap justify-between gap-x-1.5 gap-y-2">
         {model.stats.map(stat => (
-          <div key={stat.label} className="min-w-0">
-            <strong className="tabular block truncate text-headline text-label">{stat.value}</strong>
-            <span className="block truncate text-caption2 text-label-2">{stat.label}</span>
+          <div key={stat.label}>
+            <strong className="tabular block text-headline text-label">{stat.value}</strong>
+            <span className="block text-caption2 text-label-2">{stat.label}</span>
           </div>
         ))}
       </div>

@@ -112,20 +112,20 @@ export function ClubShelf({ boxes, selectedMonth, onSelect }: { boxes: ClubShelf
 }
 
 function Stat({ value, label }: { value: string; label: string }) {
-  return <div className="min-w-0"><b className="tabular block text-title3 text-label sm:text-title2">{value}</b><span className="block text-footnote text-label-2">{label}</span></div>;
+  return <div className="min-w-0"><b className="tabular block text-title3 text-label sm:text-title2">{value}</b><span className="block text-caption2 text-label-2 sm:text-footnote">{label}</span></div>;
 }
 
 export function MonthBackCover({ closing }: { closing: MonthClosing }) {
   const { club } = useClub();
   const [scale] = useRatingScale();
   return (
-    <article aria-label={`Contracapa de ${closing.label}`} className="month-back-cover card p-4 sm:p-5">
+    <section aria-label={`Contracapa de ${closing.label}`} className="month-back-cover p-1">
       <div className="grid grid-cols-[6.5rem_1fr] gap-4 sm:grid-cols-[8.5rem_1fr]">
         <Cover closing={closing} className="w-full rounded-xl" />
         <div className="min-w-0">
           <p className="text-footnote text-label-2">{monthClosingSubtitle(closing)}</p>
           <h2 className="font-display mt-0.5 text-title2 text-label sm:text-title1">{closing.game.title}</h2>
-          <div className="mt-3 grid grid-cols-3 gap-3">
+          <div className="mt-3 grid grid-cols-[1fr_auto_1fr] gap-2 sm:grid-cols-3 sm:gap-3">
             <Stat value={closing.averageRating === null ? '–' : formatClosingScore(closing.averageRating, scale)} label={monthClosingLabels.clubRating} />
             <Stat value={`${closing.finishers.length}/${closing.memberCount}`} label={monthClosingLabels.finished} />
             <Stat value={closing.game.duration_hours ? `${closing.game.duration_hours} h` : '–'} label={monthClosingLabels.duration} />
@@ -147,7 +147,7 @@ export function MonthBackCover({ closing }: { closing: MonthClosing }) {
         </figure>
       )}
       {club && <ButtonLink href={`/c/${club.slug}/ciclos/${closing.month}`} variant="gray" size="sm" className="mt-4"><MessageCircle aria-hidden />Ver a discussão de {closing.monthName.toLowerCase()}</ButtonLink>}
-    </article>
+    </section>
   );
 }
 

@@ -48,7 +48,7 @@ export function Disclosure({
         onClick={toggle}
         className={cn("flex w-full items-center gap-3 text-left", triggerClassName)}
       >
-        <span className="min-w-0 flex-1">{summary}</span>
+        <span className="min-w-0 flex-1 whitespace-normal">{summary}</span>
         {meta !== undefined && <span className="shrink-0 text-subhead text-label-2">{meta}</span>}
         <motion.span
           aria-hidden
