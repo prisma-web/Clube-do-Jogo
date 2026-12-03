@@ -384,7 +384,6 @@ export default function GameDetailScreen() {
 
       {galleryIndex !== null ? (
         <ImageGalleryModal
-          key={`gallery-${galleryIndex}`}
           visible
           title={game.title}
           images={allImages}
