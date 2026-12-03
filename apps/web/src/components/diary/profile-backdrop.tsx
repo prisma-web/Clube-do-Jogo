@@ -183,7 +183,7 @@ export function ProfileBackdrop({
         );
       })}
       <span className="absolute inset-0 bg-[color-mix(in_srgb,var(--bg)_22%,transparent)]" />
-      <span className="absolute inset-0 bg-[light-dark(rgb(255_255_255/0.5),transparent)]" />
+      <span className="absolute inset-0 bg-[light-dark(rgb(255_255_255/0.2),transparent)]" />
       <span className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_40%,transparent_45%,light-dark(rgb(0_0_0/0.12),rgb(0_0_0/0.6))_100%)]" />
       <span className="absolute inset-0 opacity-30 mix-blend-overlay" style={{ backgroundImage: GRAIN }} />
     </div>
