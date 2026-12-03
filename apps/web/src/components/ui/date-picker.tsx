@@ -165,7 +165,7 @@ export function Calendar({
                     onFocus={() => day !== focused && !out && setFocused(day)}
                     className={cn(
                       "tabular grid size-10 place-items-center rounded-full text-body outline-none transition-colors",
-                      "focus-visible:shadow-[0_0_0_2px_var(--accent)]",
+                      "focus-visible:shadow-[inset_0_0_0_2px_var(--accent)]",
                       !inMonth && "text-label-3",
                       out ? "cursor-default text-label-4" : !selected && "hover:bg-fill-3",
                       isToday && !selected && !out && "font-semibold text-accent-text",

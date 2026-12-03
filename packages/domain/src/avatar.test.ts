@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   avatarCropAfterPan,
+  avatarCropAfterZoom,
   avatarImageStyle,
   avatarNativeTransform,
   avatarPreviewOffset,
@@ -157,4 +158,19 @@ test('num eixo sem sobra o arrasto não muda o recorte', () => {
 
 test('o arrasto para na borda da imagem', () => {
   assert.deepEqual(avatarCropAfterPan({ x: 50, y: 50, zoom: 2 }, { x: 1000, y: -1000 }, FRAME, SQUARE), { x: 0, y: 100, zoom: 2 });
+});
+
+test('o zoom com pinça mantém o ponto entre os dedos no lugar', () => {
+  for (const image of [SQUARE, LANDSCAPE, PORTRAIT]) {
+    const start = { x: 40, y: 60, zoom: 1.2 };
+    const at = { x: 70, y: 150 };
+    const before = rendererRect(image, start);
+    const content = { x: (at.x - before.left) / before.width, y: (at.y - before.top) / before.height };
+    const zoomed = avatarCropAfterZoom(start, 2, at, FRAME, image);
+    const after = rendererRect(image, zoomed);
+    assert.equal(zoomed.zoom, 2);
+    assert.ok(Math.abs(after.left + content.x * after.width - at.x) < 1e-3, `${image.width}x${image.height}: x`);
+    assert.ok(Math.abs(after.top + content.y * after.height - at.y) < 1e-3, `${image.width}x${image.height}: y`);
+  }
+  assert.equal(avatarCropAfterZoom({ x: 50, y: 50, zoom: 2 }, 9, { x: 0, y: 0 }, FRAME, SQUARE).zoom, 2.5);
 });

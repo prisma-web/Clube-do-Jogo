@@ -192,7 +192,7 @@ function Journal({ gameId }: { gameId: string }) {
   }, [notes]);
   const keyboard = useKeyboardInset();
   useLayoutEffect(() => {
-    if (pinned.current && opened.current) scrollToEnd();
+    if (pinned.current && opened.current) scrollToEnd("auto");
   }, [dockHeight, keyboard]);
   useBottomAnchor(() => pinned.current && opened.current, scrollToEnd);
 
@@ -362,7 +362,7 @@ function Journal({ gameId }: { gameId: string }) {
       <div
         aria-hidden
         style={{ height: (dockHeight ? dockHeight : 64) + keyboard }}
-        className="max-[900px]:[html[data-typing]_&]:-mb-[calc(var(--tabbar-h)+env(safe-area-inset-bottom)+0.75rem)]"
+        className="max-[900px]:[html[data-kb-open]_&]:-mb-[calc(var(--tabbar-h)+env(safe-area-inset-bottom)+0.75rem)]"
       />
       <ComposerDock anchor={column} onHeight={setDockHeight}>
         <NoteComposer

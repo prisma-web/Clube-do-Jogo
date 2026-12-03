@@ -7,6 +7,7 @@ type Listener = () => void;
 
 export interface PersistentStateStatus {
   loading: boolean;
+  hydrated: boolean;
   saving: boolean;
   error: Error | null;
   retry(): void;
@@ -107,7 +108,7 @@ export function createPersistentStateStore<T>(
         stored => {
           if (generation !== hydrationGeneration) return;
           if (writeVersion > 0) {
-            updateStatus({ loading: false });
+            updateStatus({ loading: false, hydrated: true });
             return;
           }
           if (stored !== null) {
@@ -115,19 +116,19 @@ export function createPersistentStateStore<T>(
               value = parse(stored);
               latestValue = value;
               emit();
-              updateStatus({ loading: false, error: null });
+              updateStatus({ loading: false, hydrated: true, error: null });
               return;
             } catch (reason) {
-              updateStatus({ loading: false, error: asError(reason, 'A preferência salva é inválida.') });
+              updateStatus({ loading: false, hydrated: true, error: asError(reason, 'A preferência salva é inválida.') });
               return;
             }
           }
-          updateStatus({ loading: false, error: null });
+          updateStatus({ loading: false, hydrated: true, error: null });
         },
         reason => {
           if (generation !== hydrationGeneration) return;
           hydrationStarted = false;
-          updateStatus({ loading: false, error: asError(reason, 'Não foi possível carregar a preferência.') });
+          updateStatus({ loading: false, hydrated: true, error: asError(reason, 'Não foi possível carregar a preferência.') });
         },
       );
     },
@@ -136,6 +137,7 @@ export function createPersistentStateStore<T>(
         ? (nextValue as (current: T) => T)(value)
         : nextValue;
       value = next;
+      if (!status.hydrated) status = { ...status, hydrated: true };
       latestValue = next;
       const version = ++writeVersion;
       emit();
@@ -151,7 +153,7 @@ export function createPersistentStateStore<T>(
       store.hydrate();
     },
   };
-  status = { loading: false, saving: false, error: null, retry: retryCallback };
+  status = { loading: false, hydrated: false, saving: false, error: null, retry: retryCallback };
   return store;
 }
 

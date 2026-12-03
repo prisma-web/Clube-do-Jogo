@@ -80,6 +80,7 @@ const config: ExpoConfig = {
   android: {
     package: applicationId,
     versionCode,
+    softwareKeyboardLayoutMode: 'resize',
     ...(apkUpdates && { permissions: ['android.permission.REQUEST_INSTALL_PACKAGES'] }),
   },
   plugins: [

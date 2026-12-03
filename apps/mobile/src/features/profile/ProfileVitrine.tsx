@@ -1,24 +1,21 @@
-import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { useMemo, type ReactNode } from 'react';
+import { Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import {
-  FAVORITE_SLOTS,
-  backdropGames,
   backdropIntensity,
   backdropTone,
   formatStarsNumber,
   ratingDistribution,
   type AvatarCrop,
 } from '@clube-do-jogo/domain';
+import { imageArrival } from '@/lib/image-arrival';
 import { gameCoverUrl } from '@/lib/media';
 import { Avatar } from '@/components/Avatar';
-import { Fade } from '@/components/Fade';
 import { radii, spacing, themedStyles, typography, useThemeColors } from '@/theme';
-import { useFavorites, useProfileShowcase, useProfileStats } from '@/state/diary-queries';
-
-const BACKDROP_HEIGHT = 168;
+import { useProfileStats } from '@/state/diary-queries';
+import { VitrineBand, framingMap, useVitrineData } from './VitrineBand';
 
 export function ProfileVitrine({ userId, name, bio, avatarUrl, avatarCrop, actions }: {
   userId: string;
@@ -28,32 +25,27 @@ export function ProfileVitrine({ userId, name, bio, avatarUrl, avatarCrop, actio
   avatarCrop?: AvatarCrop | null;
   actions?: ReactNode;
 }) {
-  const colors = useThemeColors();
   const styles = useStyles();
-  const favorites = useFavorites(userId);
-  const showcase = useProfileShowcase(userId);
+  const { width } = useWindowDimensions();
+  const vitrine = useVitrineData(userId);
   const stats = useProfileStats(userId);
-  const entries = favorites.data ?? [];
-  const highlights = entries.filter(entry => entry.position).map(entry => entry.game);
-  const hand = (highlights.length ? highlights : entries.map(entry => entry.game)).slice(0, FAVORITE_SLOTS);
-  const panels = backdropGames(showcase.data?.gameIds, entries.map(entry => entry.game), hand);
-  const tone = backdropTone(showcase.data?.tone);
-  const intensity = backdropIntensity(showcase.data?.intensity) / 100;
-  const tint = tone.key === 'accent' ? colors.violet400 : `hsl(${tone.hue}, ${tone.saturation}%, ${Math.round(38 * tone.depth)}%)`;
-  const visible = stats.data?.visible ? stats.data : null;
+  const hand = vitrine.hand;
+  const settled = vitrine.settled && !stats.isLoading;
+  const games = useMemo(() => (settled ? vitrine.games : []), [settled, vitrine.games]);
+  const framing = useMemo(() => framingMap(games, vitrine.showcase?.framing), [games, vitrine.showcase?.framing]);
+  const visible = settled && stats.data?.visible ? stats.data : null;
 
   return (
     <View>
       <View style={styles.backdrop} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        {panels.length ? (
-          <View style={styles.panels}>
-            {panels.map(game => (
-              <Image key={game.id} source={{ uri: gameCoverUrl(game.image_url) }} style={styles.panel} contentFit="cover" blurRadius={2} />
-            ))}
-          </View>
-        ) : null}
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: tint, opacity: panels.length ? 0.25 + 0.45 * intensity : 0.35 }]} />
-        <Fade color={colors.background} height={96} />
+        <VitrineBand
+          seed={userId}
+          games={games}
+          framing={framing}
+          tone={backdropTone(vitrine.showcase?.tone)}
+          intensity={backdropIntensity(vitrine.showcase?.intensity)}
+          width={width}
+        />
       </View>
       <View style={styles.identity}>
         <View style={styles.avatarRing}>
@@ -70,7 +62,7 @@ export function ProfileVitrine({ userId, name, bio, avatarUrl, avatarCrop, actio
       </View>
       {actions ? <View style={styles.actions}>{actions}</View> : null}
       {bio ? <Text style={styles.bio}>{bio}</Text> : null}
-      {hand.length ? <FavoritesHand games={hand} /> : null}
+      {settled && hand.length ? <FavoritesHand games={hand} /> : null}
       {visible ? (
         <View style={styles.stats}>
           <Stat value={String(visible.games_this_year)} label="no ano" />
@@ -116,7 +108,7 @@ function FavoritesHand({ games }: { games: ReadonlyArray<{ id: string; title: st
               },
             ]}
           >
-            <Image source={{ uri: gameCoverUrl(game.image_url) }} style={styles.cardImage} contentFit="cover" />
+            <Image source={{ uri: gameCoverUrl(game.image_url) }} style={styles.cardImage} contentFit="cover" {...imageArrival(gameCoverUrl(game.image_url))} />
           </Pressable>
         );
       })}
@@ -158,9 +150,7 @@ function Distribution({ counts }: { counts: number[] }) {
 }
 
 const useStyles = themedStyles(colors => ({
-  backdrop: { height: BACKDROP_HEIGHT, marginHorizontal: -spacing.lg, marginTop: -spacing.lg, overflow: 'hidden', backgroundColor: colors.surface },
-  panels: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, flexDirection: 'row' },
-  panel: { flex: 1, height: '100%' },
+  backdrop: { marginHorizontal: -spacing.lg, marginTop: -spacing.lg },
   identity: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.md, marginTop: -44 },
   avatarRing: { borderRadius: radii.full, borderWidth: 3, borderColor: colors.background },
   nameBlock: { flex: 1, minWidth: 0, paddingBottom: 4 },

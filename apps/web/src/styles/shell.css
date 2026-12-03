@@ -25,9 +25,6 @@
   background: linear-gradient(to top, var(--bg) 30%, color-mix(in srgb, var(--bg) 60%, transparent) 65%, transparent);
 }
 
-html[data-typing] :is(.shell-tabbar, .shell-tabbar-fade, .cosmic-background-view) {
-  display: none;
-}
 :is(.theme-pattern, .theme-ambient, .theme-effects, .hearth-scene, .spaceflight-scene) {
   bottom: calc(-1 * var(--keyboard-shrink, 0px));
 }

@@ -74,14 +74,12 @@ export function ProfilePreviewBanner({
         </button>
       </div>
       <p className="pb-0.5 pl-6 text-footnote text-label-2">{current.hint}</p>
-      {library.data && (
-        <p className="mt-1.5 pl-6 text-footnote text-label-2">
-          {closed ? "Seus jogos e status (biblioteca) não aparecem para ninguém." : "Seus jogos e status (biblioteca) aparecem só para quem está nos seus clubes."}{" "}
-          <Link href="/conta" className="font-semibold text-accent-text">
-            Privacidade
-          </Link>
-        </p>
-      )}
+      <p className={library.data ? "mt-1.5 pl-6 text-footnote text-label-2" : "invisible mt-1.5 pl-6 text-footnote text-label-2"} aria-hidden={library.data ? undefined : true}>
+        {closed ? "Seus jogos e status (biblioteca) não aparecem para ninguém." : "Seus jogos e status (biblioteca) aparecem só para quem está nos seus clubes."}{" "}
+        <Link href="/conta" tabIndex={library.data ? undefined : -1} className="font-semibold text-accent-text">
+          Privacidade
+        </Link>
+      </p>
     </div>
   );
 }

@@ -12,6 +12,7 @@ import {
 } from '@clube-do-jogo/domain';
 import { formatMonth } from '@/lib/format';
 import { useClubBadges } from '@/state/badge-queries';
+import { imageArrival } from '@/lib/image-arrival';
 import { radii, spacing, themedStyles, typography, useThemeColors, type ThemeColors } from '@/theme';
 
 function badgeTone(colors: ThemeColors, kind: ClubBadgeKind): string {
@@ -65,7 +66,7 @@ function BadgeCard({ badge }: { badge: ClubBadge }) {
       testID={`badge-card-${badge.id}`}
     >
       <View>
-        <Image source={{ uri: gameCoverUrl(badge.game.image_url) }} style={styles.cover} contentFit="cover" transition={160} />
+        <Image source={{ uri: gameCoverUrl(badge.game.image_url) }} style={styles.cover} contentFit="cover" {...imageArrival(gameCoverUrl(badge.game.image_url))} />
         <View style={[styles.cornerMedal, { borderColor: tone }]}>
           <Text style={styles.cornerEmoji}>{clubBadgeKindLabels[badge.kind].emoji}</Text>
         </View>

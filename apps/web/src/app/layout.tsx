@@ -15,12 +15,14 @@ const geistSans = Geist({
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
   subsets: ["latin"],
+  display: "fallback",
   preload: false,
 });
 
 const nunito = Nunito({
   variable: "--font-nunito",
   subsets: ["latin"],
+  display: "fallback",
   preload: false,
 });
 
@@ -28,6 +30,7 @@ const fredoka = Fredoka({
   variable: "--font-fredoka",
   subsets: ["latin"],
   weight: ["500", "600"],
+  display: "fallback",
   preload: false,
 });
 
@@ -58,6 +61,7 @@ export const viewport: Viewport = {
   themeColor: "#0a0a0e",
   colorScheme: "dark light",
   interactiveWidget: "resizes-content",
+  viewportFit: "cover",
 };
 
 export default function RootLayout({

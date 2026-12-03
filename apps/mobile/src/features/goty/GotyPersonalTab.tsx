@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView as GestureScrollView } from 'react-native-gesture-handler';
+import { SwipePanels } from '@/components/SwipeTabs';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import {
@@ -29,6 +31,8 @@ import {
 } from './GotyUi';
 
 type IconName = keyof typeof Ionicons.glyphMap;
+
+const PERSONAL_SUB_VIEWS: readonly PersonalSubView[] = ['mine', 'wall'];
 
 const CATEGORY_ICONS: Record<string, IconName> = {
   'meu-goty': 'ribbon',
@@ -121,267 +125,269 @@ export function GotyPersonalTab({ state, userId }: { state: GotyFullState; userI
         <GotyPill icon="lock-closed" label="Edições do Seu GOTY encerradas pela administração" />
       ) : null}
 
-      {subView === 'mine' ? (
-        <View style={styles.stack}>
-          {mainCategory ? (
-            <View style={styles.mainCard}>
-              {mainPick ? (
-                <GotyPosterArt title={mainPick.game_title} imageUrl={mainPick.game_image_url} style={styles.mainPoster} />
-              ) : (
-                <Pressable
-                  onPress={() => setPickerCategory(mainCategory)}
-                  disabled={!personalVotingOpen}
-                  accessibilityRole="button"
-                  accessibilityLabel="Escolher Meu GOTY"
-                  style={({ pressed }) => [styles.mainPlaceholder, !personalVotingOpen && gotyShared.disabled, pressed && gotyShared.pressed]}
-                >
-                  <View style={styles.plusCircle}>
-                    <Ionicons name="add" size={22} color={gotyColors.goldText} />
-                  </View>
-                  <Text style={styles.placeholderText}>Escolher Meu GOTY</Text>
-                </Pressable>
-              )}
-              <GotyPill tone="solidGold" icon="ribbon" label={`${mainCategory.name} · 2026`} style={styles.centerSelf} />
-              <Text style={styles.mainTitle}>{mainPick ? mainPick.game_title : 'Qual foi o seu jogo do ano?'}</Text>
-              <Text style={styles.mainText}>
-                {mainPick ? pickMetaLine(mainPick, { yearPrefix: 'Lançamento ', platforms: 3 }) : mainCategory.description}
-              </Text>
-              {personalVotingOpen ? (
-                <View style={styles.mainActions}>
-                  <GotyButton
-                    label={mainPick ? 'Trocar jogo' : 'Escolher jogo de 2026'}
-                    icon={mainPick ? 'pencil' : 'add'}
+      <SwipePanels tabs={PERSONAL_SUB_VIEWS} value={subView} onChange={setSubView}>
+        {tab => tab === 'mine' ? (
+          <View style={styles.stack}>
+            {mainCategory ? (
+              <View style={styles.mainCard}>
+                {mainPick ? (
+                  <GotyPosterArt title={mainPick.game_title} imageUrl={mainPick.game_image_url} style={styles.mainPoster} />
+                ) : (
+                  <Pressable
                     onPress={() => setPickerCategory(mainCategory)}
-                  />
-                  {mainPick ? (
-                    <GotyButton label="Remover" icon="trash" variant="quiet" onPress={() => void handleClear(mainCategory.id)} />
-                  ) : null}
-                  <GotyButton label="Ver mural do clube" icon="grid" variant="ghost" onPress={() => setSubView('wall')} />
-                </View>
-              ) : null}
-            </View>
-          ) : null}
-
-          {secondaryCategories.map(category => {
-            const pick = myPickByCategory.get(category.id) ?? null;
-            return (
-              <View key={category.id} style={[styles.secondaryCard, pick && styles.secondaryCardFilled]}>
-                <View style={styles.secondaryRow}>
-                  {pick ? (
-                    <GotyPosterArt title={pick.game_title} imageUrl={pick.game_image_url} compact style={styles.smallPoster} />
-                  ) : (
-                    <Pressable
-                      onPress={() => setPickerCategory(category)}
-                      disabled={!personalVotingOpen}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Escolher jogo para ${category.name}`}
-                      style={({ pressed }) => [styles.smallPlaceholder, !personalVotingOpen && gotyShared.disabled, pressed && gotyShared.pressed]}
-                    >
-                      <Ionicons name="add" size={22} color="#d9b65b" />
-                    </Pressable>
-                  )}
-                  <View style={styles.flex1}>
-                    <View style={styles.rowGap}>
-                      <Ionicons name={categoryIcon(category.slug)} size={12} color={gotyColors.goldStrong} />
-                      <Text style={styles.categoryEyebrow} numberOfLines={1}>{category.name}</Text>
+                    disabled={!personalVotingOpen}
+                    accessibilityRole="button"
+                    accessibilityLabel="Escolher Meu GOTY"
+                    style={({ pressed }) => [styles.mainPlaceholder, !personalVotingOpen && gotyShared.disabled, pressed && gotyShared.pressed]}
+                  >
+                    <View style={styles.plusCircle}>
+                      <Ionicons name="add" size={22} color={gotyColors.goldText} />
                     </View>
-                    {pick ? (
-                      <>
-                        <Text style={styles.secondaryTitle} numberOfLines={2}>{pick.game_title}</Text>
-                        <Text style={styles.secondaryMeta} numberOfLines={2}>{pickMetaLine(pick)}</Text>
-                      </>
-                    ) : (
-                      <>
-                        <Text style={styles.secondaryEmpty}>Ainda sem escolha</Text>
-                        <Text style={styles.secondaryMeta}>{category.description}</Text>
-                      </>
-                    )}
-                  </View>
-                </View>
+                    <Text style={styles.placeholderText}>Escolher Meu GOTY</Text>
+                  </Pressable>
+                )}
+                <GotyPill tone="solidGold" icon="ribbon" label={`${mainCategory.name} · 2026`} style={styles.centerSelf} />
+                <Text style={styles.mainTitle}>{mainPick ? mainPick.game_title : 'Qual foi o seu jogo do ano?'}</Text>
+                <Text style={styles.mainText}>
+                  {mainPick ? pickMetaLine(mainPick, { yearPrefix: 'Lançamento ', platforms: 3 }) : mainCategory.description}
+                </Text>
                 {personalVotingOpen ? (
-                  <View style={styles.secondaryActions}>
-                    {pick ? (
-                      <Pressable
-                        onPress={() => void handleClear(category.id)}
-                        accessibilityRole="button"
-                        accessibilityLabel={`Remover escolha de ${category.name}`}
-                        style={({ pressed }) => [styles.textAction, pressed && gotyShared.pressed]}
-                      >
-                        <Ionicons name="trash" size={12} color="#9c9077" />
-                        <Text style={styles.textActionLabel}>Remover</Text>
-                      </Pressable>
+                  <View style={styles.mainActions}>
+                    <GotyButton
+                      label={mainPick ? 'Trocar jogo' : 'Escolher jogo de 2026'}
+                      icon={mainPick ? 'pencil' : 'add'}
+                      onPress={() => setPickerCategory(mainCategory)}
+                    />
+                    {mainPick ? (
+                      <GotyButton label="Remover" icon="trash" variant="quiet" onPress={() => void handleClear(mainCategory.id)} />
                     ) : null}
-                    <Pressable
-                      onPress={() => setPickerCategory(category)}
-                      accessibilityRole="button"
-                      style={({ pressed }) => [pick ? styles.smallGhost : styles.smallGold, pressed && gotyShared.pressed]}
-                    >
-                      <Ionicons name={pick ? 'pencil' : 'add'} size={12} color={pick ? gotyColors.goldText : gotyColors.onGold} />
-                      <Text style={pick ? styles.smallGhostText : styles.smallGoldText}>{pick ? 'Trocar' : 'Escolher jogo'}</Text>
-                    </Pressable>
+                    <GotyButton label="Ver mural do clube" icon="grid" variant="ghost" onPress={() => setSubView('wall')} />
                   </View>
                 ) : null}
               </View>
-            );
-          })}
-        </View>
-      ) : (
-        <View style={styles.stackLarge}>
-          <View style={[gotyShared.card, styles.wallIntro]}>
-            <View style={styles.rowGap}>
-              <Ionicons name="sparkles" size={13} color={gotyColors.goldStrong} />
-              <Text style={gotyShared.eyebrow}>Retrospectiva coletiva 2026</Text>
-            </View>
-            <Text style={styles.wallTitle}>Os GOTYs do Clube</Text>
-            <Text style={styles.wallText}>
-              Mosaico vivo com os jogos mais escolhidos pela comunidade. Toque em qualquer capa ou membro para descobrir afinidades.
-            </Text>
-            <View style={styles.statsRow}>
-              <GotyStat label="Membros" value={fullWall.totalParticipants} tone="gold" />
-              <GotyStat label="Escolhas" value={fullWall.totalPicks} />
-              <GotyStat label="Jogos" value={fullWall.topGames.length} tone="muted" />
-            </View>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow} style={styles.chipBleed}>
-              <GotyChip label="Todas as categorias" active={wallCategoryFilter === 'all'} onPress={() => setWallCategoryFilter('all')} />
-              {state.personalCategories.map(category => (
-                <GotyChip
-                  key={category.id}
-                  label={category.name}
-                  icon={categoryIcon(category.slug)}
-                  active={wallCategoryFilter === category.id}
-                  onPress={() => setWallCategoryFilter(category.id)}
-                />
-              ))}
-            </ScrollView>
-          </View>
+            ) : null}
 
-          <View style={styles.stack}>
-            <View>
-              <Text style={styles.sectionTitle}>Jogos mais escolhidos</Text>
-              <Text style={styles.sectionText}>Toque em uma capa para ver quem escolheu e em quais prêmios o jogo apareceu.</Text>
+            {secondaryCategories.map(category => {
+              const pick = myPickByCategory.get(category.id) ?? null;
+              return (
+                <View key={category.id} style={[styles.secondaryCard, pick && styles.secondaryCardFilled]}>
+                  <View style={styles.secondaryRow}>
+                    {pick ? (
+                      <GotyPosterArt title={pick.game_title} imageUrl={pick.game_image_url} compact style={styles.smallPoster} />
+                    ) : (
+                      <Pressable
+                        onPress={() => setPickerCategory(category)}
+                        disabled={!personalVotingOpen}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Escolher jogo para ${category.name}`}
+                        style={({ pressed }) => [styles.smallPlaceholder, !personalVotingOpen && gotyShared.disabled, pressed && gotyShared.pressed]}
+                      >
+                        <Ionicons name="add" size={22} color="#d9b65b" />
+                      </Pressable>
+                    )}
+                    <View style={styles.flex1}>
+                      <View style={styles.rowGap}>
+                        <Ionicons name={categoryIcon(category.slug)} size={12} color={gotyColors.goldStrong} />
+                        <Text style={styles.categoryEyebrow} numberOfLines={1}>{category.name}</Text>
+                      </View>
+                      {pick ? (
+                        <>
+                          <Text style={styles.secondaryTitle} numberOfLines={2}>{pick.game_title}</Text>
+                          <Text style={styles.secondaryMeta} numberOfLines={2}>{pickMetaLine(pick)}</Text>
+                        </>
+                      ) : (
+                        <>
+                          <Text style={styles.secondaryEmpty}>Ainda sem escolha</Text>
+                          <Text style={styles.secondaryMeta}>{category.description}</Text>
+                        </>
+                      )}
+                    </View>
+                  </View>
+                  {personalVotingOpen ? (
+                    <View style={styles.secondaryActions}>
+                      {pick ? (
+                        <Pressable
+                          onPress={() => void handleClear(category.id)}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Remover escolha de ${category.name}`}
+                          style={({ pressed }) => [styles.textAction, pressed && gotyShared.pressed]}
+                        >
+                          <Ionicons name="trash" size={12} color="#9c9077" />
+                          <Text style={styles.textActionLabel}>Remover</Text>
+                        </Pressable>
+                      ) : null}
+                      <Pressable
+                        onPress={() => setPickerCategory(category)}
+                        accessibilityRole="button"
+                        style={({ pressed }) => [pick ? styles.smallGhost : styles.smallGold, pressed && gotyShared.pressed]}
+                      >
+                        <Ionicons name={pick ? 'pencil' : 'add'} size={12} color={pick ? gotyColors.goldText : gotyColors.onGold} />
+                        <Text style={pick ? styles.smallGhostText : styles.smallGoldText}>{pick ? 'Trocar' : 'Escolher jogo'}</Text>
+                      </Pressable>
+                    </View>
+                  ) : null}
+                </View>
+              );
+            })}
+          </View>
+        ) : (
+          <View style={styles.stackLarge}>
+            <View style={[gotyShared.card, styles.wallIntro]}>
+              <View style={styles.rowGap}>
+                <Ionicons name="sparkles" size={13} color={gotyColors.goldStrong} />
+                <Text style={gotyShared.eyebrow}>Retrospectiva coletiva 2026</Text>
+              </View>
+              <Text style={styles.wallTitle}>Os GOTYs do Clube</Text>
+              <Text style={styles.wallText}>
+                Mosaico vivo com os jogos mais escolhidos pela comunidade. Toque em qualquer capa ou membro para descobrir afinidades.
+              </Text>
+              <View style={styles.statsRow}>
+                <GotyStat label="Membros" value={fullWall.totalParticipants} tone="gold" />
+                <GotyStat label="Escolhas" value={fullWall.totalPicks} />
+                <GotyStat label="Jogos" value={fullWall.topGames.length} tone="muted" />
+              </View>
+              <GestureScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow} style={styles.chipBleed}>
+                <GotyChip label="Todas as categorias" active={wallCategoryFilter === 'all'} onPress={() => setWallCategoryFilter('all')} />
+                {state.personalCategories.map(category => (
+                  <GotyChip
+                    key={category.id}
+                    label={category.name}
+                    icon={categoryIcon(category.slug)}
+                    active={wallCategoryFilter === category.id}
+                    onPress={() => setWallCategoryFilter(category.id)}
+                  />
+                ))}
+              </GestureScrollView>
             </View>
-            {wall.topGames.length === 0 ? (
-              <GotyEmpty
-                title="Nenhuma escolha registrada nesta categoria ainda"
-                actionLabel="Fazer minhas escolhas"
-                onAction={() => setSubView('mine')}
-              />
-            ) : (
-              <View style={styles.mosaic}>
-                {wall.topGames.map((summary, index) => {
-                  const spotlight = index === 0 && wall.topGames.length >= 3;
-                  const shared = myTitles.has(titleKey(summary.title));
+
+            <View style={styles.stack}>
+              <View>
+                <Text style={styles.sectionTitle}>Jogos mais escolhidos</Text>
+                <Text style={styles.sectionText}>Toque em uma capa para ver quem escolheu e em quais prêmios o jogo apareceu.</Text>
+              </View>
+              {wall.topGames.length === 0 ? (
+                <GotyEmpty
+                  title="Nenhuma escolha registrada nesta categoria ainda"
+                  actionLabel="Fazer minhas escolhas"
+                  onAction={() => setSubView('mine')}
+                />
+              ) : (
+                <View style={styles.mosaic}>
+                  {wall.topGames.map((summary, index) => {
+                    const spotlight = index === 0 && wall.topGames.length >= 3;
+                    const shared = myTitles.has(titleKey(summary.title));
+                    return (
+                      <Pressable
+                        key={summary.key}
+                        onPress={() => setSelectedGame(summary)}
+                        accessibilityRole="button"
+                        accessibilityLabel={`${summary.title}, escolhido por ${summary.uniqueMembersCount} ${summary.uniqueMembersCount === 1 ? 'membro' : 'membros'}`}
+                        style={({ pressed }) => [styles.mosaicCard, spotlight && styles.mosaicSpotlight, pressed && gotyShared.pressed]}
+                      >
+                        <View style={spotlight ? styles.posterWide : styles.posterTall}>
+                          <GotyPosterArt
+                            title={summary.title}
+                            subtitle={summary.genres.slice(0, 2).join(' · ')}
+                            imageUrl={summary.image_url}
+                            style={StyleSheet.absoluteFill}
+                          />
+                          <View style={styles.mosaicBadges}>
+                            <View style={styles.countBadge}>
+                              {index === 0 ? <Ionicons name="ribbon" size={11} color={gotyColors.onGold} /> : null}
+                              <Text style={styles.countBadgeText}>
+                                {summary.uniqueMembersCount} {summary.uniqueMembersCount === 1 ? 'membro' : 'membros'}
+                              </Text>
+                            </View>
+                            {shared ? <GotyPill tone="emerald" label="Você também" /> : null}
+                          </View>
+                          <View style={styles.avatarStack}>
+                            {summary.members.slice(0, 4).map((member, memberIndex) => (
+                              <View key={member.id} style={[styles.stackedAvatar, memberIndex > 0 && styles.stackedOverlap]}>
+                                <Avatar uri={member.avatar_url} crop={member.avatar_crop} name={member.name} size={26} />
+                              </View>
+                            ))}
+                            {summary.members.length > 4 ? (
+                              <View style={[styles.stackedAvatar, styles.stackedOverlap, styles.moreAvatar]}>
+                                <Text style={styles.moreAvatarText}>+{summary.members.length - 4}</Text>
+                              </View>
+                            ) : null}
+                            {summary.totalPicks > summary.uniqueMembersCount ? (
+                              <Text style={styles.citations}>{summary.totalPicks} citações</Text>
+                            ) : null}
+                          </View>
+                        </View>
+                        <View style={styles.mosaicBody}>
+                          <Text style={[styles.mosaicTitle, spotlight && styles.mosaicTitleLarge]} numberOfLines={2}>{summary.title}</Text>
+                          <Text style={styles.mosaicMeta} numberOfLines={1}>
+                            {summary.categoryNames.slice(0, 3).join(' · ')}
+                            {summary.categoryNames.length > 3 ? ` +${summary.categoryNames.length - 3}` : ''}
+                          </Text>
+                        </View>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              )}
+            </View>
+
+            <View style={styles.stack}>
+              <View>
+                <Text style={styles.sectionTitle}>GOTYs pessoais de cada membro</Text>
+                <Text style={styles.sectionText}>Explore a seleção completa de cada pessoa do clube e descubra jogos em comum.</Text>
+              </View>
+              {fullWall.memberShowcases.length === 0 ? (
+                <GotyEmpty title="Ainda ninguém preencheu o Seu GOTY 2026. Seja o primeiro!" />
+              ) : (
+                fullWall.memberShowcases.map(member => {
+                  const isMe = member.user_id === userId;
+                  const sharedCount = isMe
+                    ? 0
+                    : new Set(member.picks.map(item => titleKey(item.pick.game_title)).filter(title => myTitles.has(title))).size;
+                  const posterPick = member.mainGotyPick ?? member.picks[0]?.pick ?? null;
                   return (
                     <Pressable
-                      key={summary.key}
-                      onPress={() => setSelectedGame(summary)}
+                      key={member.user_id}
+                      onPress={() => setSelectedMember(member)}
                       accessibilityRole="button"
-                      accessibilityLabel={`${summary.title}, escolhido por ${summary.uniqueMembersCount} ${summary.uniqueMembersCount === 1 ? 'membro' : 'membros'}`}
-                      style={({ pressed }) => [styles.mosaicCard, spotlight && styles.mosaicSpotlight, pressed && gotyShared.pressed]}
+                      accessibilityLabel={`Ver GOTYs de ${member.profile.name || 'Membro'}`}
+                      style={({ pressed }) => [styles.memberCard, pressed && gotyShared.pressed]}
                     >
-                      <View style={spotlight ? styles.posterWide : styles.posterTall}>
-                        <GotyPosterArt
-                          title={summary.title}
-                          subtitle={summary.genres.slice(0, 2).join(' · ')}
-                          imageUrl={summary.image_url}
-                          style={StyleSheet.absoluteFill}
-                        />
-                        <View style={styles.mosaicBadges}>
-                          <View style={styles.countBadge}>
-                            {index === 0 ? <Ionicons name="ribbon" size={11} color={gotyColors.onGold} /> : null}
-                            <Text style={styles.countBadgeText}>
-                              {summary.uniqueMembersCount} {summary.uniqueMembersCount === 1 ? 'membro' : 'membros'}
-                            </Text>
-                          </View>
-                          {shared ? <GotyPill tone="emerald" label="Você também" /> : null}
+                      <GotyPosterArt
+                        title={posterPick?.game_title || 'GOTY 2026'}
+                        imageUrl={posterPick?.game_image_url}
+                        compact
+                        style={styles.smallPoster}
+                      />
+                      <View style={styles.flex1}>
+                        <View style={styles.rowGap}>
+                          <Avatar uri={member.profile.avatar_url} crop={member.profile.avatar_crop} name={member.profile.name} size={26} />
+                          <Text style={styles.memberName} numberOfLines={1}>{member.profile.name || 'Membro'}</Text>
+                          {isMe ? <GotyPill label="Você" /> : null}
                         </View>
-                        <View style={styles.avatarStack}>
-                          {summary.members.slice(0, 4).map((member, memberIndex) => (
-                            <View key={member.id} style={[styles.stackedAvatar, memberIndex > 0 && styles.stackedOverlap]}>
-                              <Avatar uri={member.avatar_url} crop={member.avatar_crop} name={member.name} size={26} />
-                            </View>
-                          ))}
-                          {summary.members.length > 4 ? (
-                            <View style={[styles.stackedAvatar, styles.stackedOverlap, styles.moreAvatar]}>
-                              <Text style={styles.moreAvatarText}>+{summary.members.length - 4}</Text>
-                            </View>
-                          ) : null}
-                          {summary.totalPicks > summary.uniqueMembersCount ? (
-                            <Text style={styles.citations}>{summary.totalPicks} citações</Text>
+                        {member.mainGotyPick ? (
+                          <Text style={styles.memberGoty} numberOfLines={1}>
+                            Meu GOTY: <Text style={styles.memberGotyTitle}>{member.mainGotyPick.game_title}</Text>
+                          </Text>
+                        ) : (
+                          <Text style={styles.memberCount}>
+                            {member.picksCount} {member.picksCount === 1 ? 'categoria preenchida' : 'categorias preenchidas'}
+                          </Text>
+                        )}
+                        <View style={styles.rowGap}>
+                          <GotyPill tone="muted" label={`${member.picksCount}/${state.personalCategories.length} escolhas`} />
+                          {sharedCount > 0 ? (
+                            <GotyPill tone="emerald" label={`${sharedCount} ${sharedCount === 1 ? 'jogo em comum' : 'jogos em comum'}`} />
                           ) : null}
                         </View>
-                      </View>
-                      <View style={styles.mosaicBody}>
-                        <Text style={[styles.mosaicTitle, spotlight && styles.mosaicTitleLarge]} numberOfLines={2}>{summary.title}</Text>
-                        <Text style={styles.mosaicMeta} numberOfLines={1}>
-                          {summary.categoryNames.slice(0, 3).join(' · ')}
-                          {summary.categoryNames.length > 3 ? ` +${summary.categoryNames.length - 3}` : ''}
-                        </Text>
                       </View>
                     </Pressable>
                   );
-                })}
-              </View>
-            )}
-          </View>
-
-          <View style={styles.stack}>
-            <View>
-              <Text style={styles.sectionTitle}>GOTYs pessoais de cada membro</Text>
-              <Text style={styles.sectionText}>Explore a seleção completa de cada pessoa do clube e descubra jogos em comum.</Text>
+                })
+              )}
             </View>
-            {fullWall.memberShowcases.length === 0 ? (
-              <GotyEmpty title="Ainda ninguém preencheu o Seu GOTY 2026. Seja o primeiro!" />
-            ) : (
-              fullWall.memberShowcases.map(member => {
-                const isMe = member.user_id === userId;
-                const sharedCount = isMe
-                  ? 0
-                  : new Set(member.picks.map(item => titleKey(item.pick.game_title)).filter(title => myTitles.has(title))).size;
-                const posterPick = member.mainGotyPick ?? member.picks[0]?.pick ?? null;
-                return (
-                  <Pressable
-                    key={member.user_id}
-                    onPress={() => setSelectedMember(member)}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Ver GOTYs de ${member.profile.name || 'Membro'}`}
-                    style={({ pressed }) => [styles.memberCard, pressed && gotyShared.pressed]}
-                  >
-                    <GotyPosterArt
-                      title={posterPick?.game_title || 'GOTY 2026'}
-                      imageUrl={posterPick?.game_image_url}
-                      compact
-                      style={styles.smallPoster}
-                    />
-                    <View style={styles.flex1}>
-                      <View style={styles.rowGap}>
-                        <Avatar uri={member.profile.avatar_url} crop={member.profile.avatar_crop} name={member.profile.name} size={26} />
-                        <Text style={styles.memberName} numberOfLines={1}>{member.profile.name || 'Membro'}</Text>
-                        {isMe ? <GotyPill label="Você" /> : null}
-                      </View>
-                      {member.mainGotyPick ? (
-                        <Text style={styles.memberGoty} numberOfLines={1}>
-                          Meu GOTY: <Text style={styles.memberGotyTitle}>{member.mainGotyPick.game_title}</Text>
-                        </Text>
-                      ) : (
-                        <Text style={styles.memberCount}>
-                          {member.picksCount} {member.picksCount === 1 ? 'categoria preenchida' : 'categorias preenchidas'}
-                        </Text>
-                      )}
-                      <View style={styles.rowGap}>
-                        <GotyPill tone="muted" label={`${member.picksCount}/${state.personalCategories.length} escolhas`} />
-                        {sharedCount > 0 ? (
-                          <GotyPill tone="emerald" label={`${sharedCount} ${sharedCount === 1 ? 'jogo em comum' : 'jogos em comum'}`} />
-                        ) : null}
-                      </View>
-                    </View>
-                  </Pressable>
-                );
-              })
-            )}
           </View>
-        </View>
-      )}
+        )}
+      </SwipePanels>
 
       <GotyGamePickerSheet
         category={pickerCategory}

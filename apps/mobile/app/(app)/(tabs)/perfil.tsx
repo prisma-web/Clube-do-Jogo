@@ -4,16 +4,18 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { Screen } from '@/components/Screen';
 import { EmptyState, ErrorState, LoadingState } from '@/components/StateViews';
+import { useLoadingHold } from '@/hooks/use-loader-visible';
 import { ProfileEditSheet } from '@/features/profile/ProfileEditSheet';
 import { PlatformPicker } from '@/features/profile/PlatformPicker';
 import { ProfileVitrine } from '@/features/profile/ProfileVitrine';
+import { VitrineEditor } from '@/features/profile/VitrineEditor';
 import { BadgeShelf } from '@/features/badges/ClubBadges';
 import { RETROSPECTIVE_SEASON_HINT, retrospectiveViewParams } from '@/features/retrospective';
 import { getRetrospectiveAvailability } from '@clube-do-jogo/domain';
 import { useApp } from '@/state/app-provider';
 import { useClubBadges } from '@/state/badge-queries';
 import { useProfile, useUpdateProfile } from '@/state/profile-queries';
-import { radii, spacing, themedStyles, useThemeColors } from '@/theme';
+import { radii, spacing, themedStyles, useThemeColors, pressedStyle } from '@/theme';
 
 export default function ProfileScreen() {
   const colors = useThemeColors();
@@ -26,8 +28,10 @@ export default function ProfileScreen() {
   const updateProfile = useUpdateProfile();
   const [editOpen, setEditOpen] = useState(false);
   const [platformsOpen, setPlatformsOpen] = useState(false);
+  const [vitrineOpen, setVitrineOpen] = useState(false);
 
-  if (profileQuery.isLoading) return <Screen><LoadingState label="Carregando perfil…" /></Screen>;
+  const loading = useLoadingHold(profileQuery.isLoading);
+  if (loading.hold) return <Screen><LoadingState label="Carregando perfil…" visible={loading.visible} /></Screen>;
   if (profileQuery.isError) {
     return <Screen><ErrorState message={profileQuery.error.message} onRetry={() => profileQuery.refetch()} /></Screen>;
   }
@@ -59,11 +63,11 @@ export default function ProfileScreen() {
         avatarCrop={person.avatar_crop}
         actions={
           <>
-            <Pressable onPress={() => setEditOpen(true)} accessibilityRole="button" style={styles.pill}>
+            <Pressable onPress={() => setEditOpen(true)} accessibilityRole="button" style={pressedStyle(styles.pill)}>
               <Ionicons name="pencil" size={15} color={colors.zinc300} />
               <Text style={styles.pillLabel}>Editar perfil</Text>
             </Pressable>
-            <Pressable onPress={() => router.push('/(app)/configuracoes')} accessibilityRole="button" accessibilityLabel="Ajustes" style={styles.roundPill}>
+            <Pressable onPress={() => router.push('/(app)/configuracoes')} accessibilityRole="button" accessibilityLabel="Ajustes" style={pressedStyle(styles.roundPill)}>
               <Ionicons name="settings-outline" size={18} color={colors.zinc300} />
             </Pressable>
           </>
@@ -74,6 +78,7 @@ export default function ProfileScreen() {
 
       <View style={styles.menu}>
         <MenuRow icon="book-outline" label="Seu diário" onPress={() => router.navigate('/(app)/(tabs)/diario')} />
+        {!isDemo ? <MenuRow icon="images-outline" label="Editar vitrine" onPress={() => setVitrineOpen(true)} separated /> : null}
         {retrospective.active ? (
           <MenuRow
             icon="map-outline"
@@ -90,7 +95,7 @@ export default function ProfileScreen() {
       <Pressable
         onPress={() => void signOut().catch(error => Alert.alert('Não foi possível sair', error instanceof Error ? error.message : 'Tente novamente.'))}
         accessibilityRole="button"
-        style={[styles.menu, styles.signOut]}
+        style={pressedStyle(styles.menu, styles.signOut)}
       >
         <Ionicons name="log-out-outline" size={18} color={colors.red300} />
         <Text style={styles.signOutLabel}>{isDemo ? 'Sair da demonstração' : 'Sair da conta'}</Text>
@@ -107,6 +112,7 @@ export default function ProfileScreen() {
         />
       ) : null}
       <PlatformPicker visible={platformsOpen} onClose={() => setPlatformsOpen(false)} />
+      {vitrineOpen ? <VitrineEditor userId={person.id} onClose={() => setVitrineOpen(false)} /> : null}
     </Screen>
   );
 }
@@ -122,7 +128,7 @@ function MenuRow({ icon, label, accessibilityLabel, value, onPress, separated }:
   const colors = useThemeColors();
   const styles = useStyles();
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={accessibilityLabel} style={[styles.row, separated && styles.separated]}>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={accessibilityLabel} style={pressedStyle(styles.row, separated && styles.separated)}>
       <Ionicons name={icon} size={20} color={colors.zinc300} />
       <Text style={styles.rowLabel}>{label}</Text>
       {value ? <Text style={styles.rowValue}>{value}</Text> : null}

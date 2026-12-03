@@ -17,7 +17,8 @@ import { SectionHeader } from "@/components/ui/page";
 import { Poster, PosterGrid } from "@/components/ui/poster";
 import { PosterCard, PosterGridSkeleton } from "@/components/ui/poster-card";
 import { QueryState } from "@/components/ui/query-state";
-import { Segmented } from "@/components/ui/segmented";
+import { TabBar } from "@/components/ui/segmented";
+import { TabPanel } from "@/components/ui/tab-swipe";
 import { Sheet } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
@@ -211,8 +212,8 @@ function ShelvesTab({ onLog }: { onLog: (game: DiaryGame) => void }) {
   const actions = useDiaryActions();
   const shelvesQuery = useShelves();
   const platforms = useMyPlatforms();
-  const [stored, setStored] = usePersistentState<string>("diary:shelf", "");
-  const [sort, setSort] = usePersistentState<ShelfSort>("diary:shelf-sort", "recent");
+  const [stored, setStored, shelfReady] = usePersistentState<string>("diary:shelf", "");
+  const [sort, setSort, sortReady] = usePersistentState<ShelfSort>("diary:shelf-sort", "recent");
   const [adding, setAdding] = useState(false);
   const [consolesOpen, setConsolesOpen] = useState(false);
   const shelves = useMemo(() => shelvesByStatus(shelvesQuery.data || []), [shelvesQuery.data]);
@@ -221,6 +222,7 @@ function ShelvesTab({ onLog }: { onLog: (game: DiaryGame) => void }) {
   const statusOf = useMemo(() => new Map((shelvesQuery.data || []).map((entry) => [entry.game.id, entry.status])), [shelvesQuery.data]);
   const onShelf = useMemo(() => new Set(shelves[shelf].map((entry) => entry.game.id)), [shelf, shelves]);
   const consoleNames = (platforms.data || []).map((item) => item.abbreviation || item.name);
+  const shelfSkeleton = <PosterGrid><PosterGridSkeleton count={8} /></PosterGrid>;
 
   return (
     <div className="space-y-4">
@@ -228,7 +230,7 @@ function ShelvesTab({ onLog }: { onLog: (game: DiaryGame) => void }) {
         {GAME_STATUSES.map((status) => {
           const Icon = statusIcons[status];
           return (
-            <Chip key={status} role="radio" selected={status === shelf} onClick={() => setStored(status)}>
+            <Chip key={status} role="radio" selected={shelfReady && status === shelf} onClick={() => setStored(status)}>
               <Icon aria-hidden />
               {GAME_STATUS_LABELS[status]}
               <span className="tabular min-w-[1ch] text-footnote opacity-80">{shelvesQuery.data ? shelves[status].length : ""}</span>
@@ -264,34 +266,36 @@ function ShelvesTab({ onLog }: { onLog: (game: DiaryGame) => void }) {
         </Button>
       </div>
 
-      <QueryState query={shelvesQuery} skeleton={<PosterGrid><PosterGridSkeleton count={8} /></PosterGrid>}>
-        {() =>
-          games.length > 0 ? (
-            <GameMarksProvider>
-              <PosterGrid>
-                {games.map((entry) => (
-                  <ShelfCard key={entry.game.id} entry={entry} onLog={onLog} />
-                ))}
-              </PosterGrid>
-            </GameMarksProvider>
-          ) : (
-            <EmptyState
-              icon={(() => {
-                const Icon = statusIcons[shelf];
-                return <Icon />;
-              })()}
-              title={`Nada em ${GAME_STATUS_LABELS[shelf]}`}
-              message="Adicione um jogo aqui, ou mude o status de um jogo pelo menu dele."
-              action={
-                <Button variant="tinted" onClick={() => setAdding(true)}>
-                  <Plus aria-hidden />
-                  Adicionar jogo
-                </Button>
-              }
-            />
-          )
-        }
-      </QueryState>
+      {!(shelfReady && sortReady) ? shelfSkeleton : (
+        <QueryState query={shelvesQuery} skeleton={shelfSkeleton}>
+          {() =>
+            games.length > 0 ? (
+              <GameMarksProvider>
+                <PosterGrid>
+                  {games.map((entry) => (
+                    <ShelfCard key={entry.game.id} entry={entry} onLog={onLog} />
+                  ))}
+                </PosterGrid>
+              </GameMarksProvider>
+            ) : (
+              <EmptyState
+                icon={(() => {
+                  const Icon = statusIcons[shelf];
+                  return <Icon />;
+                })()}
+                title={`Nada em ${GAME_STATUS_LABELS[shelf]}`}
+                message="Adicione um jogo aqui, ou mude o status de um jogo pelo menu dele."
+                action={
+                  <Button variant="tinted" onClick={() => setAdding(true)}>
+                    <Plus aria-hidden />
+                    Adicionar jogo
+                  </Button>
+                }
+              />
+            )
+          }
+        </QueryState>
+      )}
 
       {shelvesQuery.data && (
         <ListSection className="max-w-3xl pt-4" footer="Seus consoles viram sugestões de plataforma ao registrar um jogo.">
@@ -478,7 +482,7 @@ function FavoritesTab() {
 
 function Screen() {
   const { userId } = useDiary();
-  const [tab, setTab] = useUrlTab<Tab>("aba", TABS, "diario");
+  const [tab, setTab, tabReady] = useUrlTab<Tab>("aba", TABS, "diario");
   const stats = useProfileStats(userId);
   useDiaryLogs(userId);
   useShelves();
@@ -517,11 +521,13 @@ function Screen() {
           Registrar
         </Button>
       </header>
-      <Segmented label="Seções do diário" value={tab} onChange={setTab} options={tabOptions} className="flex sm:max-w-md" />
-      {tab === "diario" && <DiaryTab onLog={() => openLog()} />}
-      {tab === "jogos" && <ShelvesTab onLog={openLog} />}
-      {tab === "listas" && <ListsTab />}
-      {tab === "favoritos" && <FavoritesTab />}
+      <TabBar id="diary-sections" label="Seções do diário" value={tab} onChange={setTab} options={tabOptions} className="flex sm:max-w-md" />
+      <TabPanel id="diary-sections" tabs={TABS} value={tab}>
+        {tabReady && tab === "diario" && <DiaryTab onLog={() => openLog()} />}
+        {tabReady && tab === "jogos" && <ShelvesTab onLog={openLog} />}
+        {tabReady && tab === "listas" && <ListsTab />}
+        {tabReady && tab === "favoritos" && <FavoritesTab />}
+      </TabPanel>
       <LogGameSheet open={logOpen} onOpenChange={setLogOpen} game={logGame} />
     </div>
   );

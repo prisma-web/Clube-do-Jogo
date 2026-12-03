@@ -1,14 +1,40 @@
-import { useState } from 'react';
-import { Dimensions, Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useSharedValue } from 'react-native-reanimated';
+import Animated, {
+  runOnJS,
+  useAnimatedStyle,
+  useSharedValue,
+  withDecay,
+  withSpring,
+  withTiming,
+  type SharedValue,
+} from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
-import { themedStyles, useThemeColors, radii, spacing } from '@/theme';
-import { clampPan, clampZoom, MAX_ZOOM, MIN_ZOOM, ZOOM_STEP, type Point, type Size } from './gallery-zoom';
+import { useLoaderVisible } from '@/hooks/use-loader-visible';
+import { IMAGE_ARRIVAL_MS } from '@/lib/image-arrival';
+import { themedStyles, useNativeTheme, useThemeColors, radii, spacing } from '@/theme';
+import {
+  clampPan,
+  clampZoom,
+  dismissProgress,
+  doubleTapTarget,
+  galleryCounter,
+  MAX_ZOOM,
+  MIN_ZOOM,
+  pageStride,
+  pagerDrag,
+  pagerTarget,
+  pinchPan,
+  shouldDismiss,
+  type Size,
+} from './gallery-zoom';
 
-const VIEWPORT_HEIGHT_RATIO = 0.62;
+const SETTLE = { damping: 30, stiffness: 320, mass: 1, overshootClamping: true } as const;
+
+type DragMode = 'none' | 'page' | 'dismiss' | 'pan';
 
 export function ImageGalleryModal({ visible, title, images, activeIndex, onActiveIndexChange, onClose }: {
   visible: boolean;
@@ -20,160 +46,310 @@ export function ImageGalleryModal({ visible, title, images, activeIndex, onActiv
 }) {
   const colors = useThemeColors();
   const styles = useStyles();
-  const window = Dimensions.get('window');
+  const { reduceMotion } = useNativeTheme();
   const insets = useSafeAreaInsets();
-  const [zoom, setZoom] = useState(1);
-  const [pan, setPan] = useState<Point>({ x: 0, y: 0 });
-  const [imageSize, setImageSize] = useState<Size | null>(null);
+  const window = useWindowDimensions();
+  const stage: Size = { width: window.width, height: window.height };
+  const count = images.length;
+  const index = Math.max(0, Math.min(count - 1, activeIndex));
+  const stride = pageStride(stage.width);
+
+  const [barsVisible, setBarsVisible] = useState(true);
+  const sizes = useRef(new Map<string, Size>());
+
+  const offsetX = useSharedValue(-index * stride);
+  const targetIndex = useSharedValue(index);
+  const dismissY = useSharedValue(0);
+  const zoom = useSharedValue(1);
+  const panX = useSharedValue(0);
+  const panY = useSharedValue(0);
+  const activeSize = useSharedValue<Size | null>(null);
+  const bars = useSharedValue(1);
+  const mode = useSharedValue<DragMode>('none');
+  const pinching = useSharedValue(false);
   const zoomStart = useSharedValue(1);
   const panStart = useSharedValue({ x: 0, y: 0 });
-  const swipeStart = useSharedValue(0);
-  const viewport: Size = { width: window.width, height: window.height * VIEWPORT_HEIGHT_RATIO };
+  const focalStart = useSharedValue({ x: 0, y: 0 });
 
-  const [shownIndex, setShownIndex] = useState(activeIndex);
-  if (shownIndex !== activeIndex) {
-    setShownIndex(activeIndex);
-    setZoom(MIN_ZOOM);
-    setPan({ x: 0, y: 0 });
-    setImageSize(null);
-  }
+  useEffect(() => {
+    zoom.set(1);
+    panX.set(0);
+    panY.set(0);
+    activeSize.set(sizes.current.get(images[index]) ?? null);
+    if (targetIndex.value !== index) {
+      const adjacent = Math.abs(targetIndex.value - index) === 1;
+      targetIndex.set(index);
+      offsetX.set(reduceMotion || !adjacent ? -index * stride : withSpring(-index * stride, SETTLE));
+    }
+  }, [activeSize, images, index, offsetX, panX, panY, reduceMotion, stride, targetIndex, zoom]);
 
-  if (!visible || !images.length) return null;
+  useEffect(() => {
+    offsetX.set(-targetIndex.value * stride);
+  }, [offsetX, stride, targetIndex]);
 
-  const select = (index: number) => {
-    const next = (index + images.length) % images.length;
-    onActiveIndexChange(next);
+  useEffect(() => {
+    bars.set(withTiming(barsVisible ? 1 : 0, { duration: reduceMotion ? 0 : 180 }));
+  }, [bars, barsVisible, reduceMotion]);
+
+  const reportSize = useCallback((url: string, size: Size) => {
+    sizes.current.set(url, size);
+    if (url === images[targetIndex.value]) activeSize.set(size);
+  }, [activeSize, images, targetIndex]);
+
+  const toggleBars = useCallback(() => setBarsVisible(current => !current), []);
+
+  if (!visible || !count) return null;
+
+  const select = (next: number) => {
+    const clamped = Math.max(0, Math.min(count - 1, next));
+    if (clamped !== index) onActiveIndexChange(clamped);
   };
 
-  const applyZoom = (nextZoom: number) => {
-    const clamped = clampZoom(nextZoom);
-    setZoom(clamped);
-    setPan(current => clampPan(current, clamped, viewport, imageSize));
-  };
-
-  const resetZoom = () => {
-    setZoom(MIN_ZOOM);
-    setPan({ x: 0, y: 0 });
-  };
-
-  const pinch = Gesture.Pinch()
-    .runOnJS(true)
-    .onStart(() => { zoomStart.value = zoom; })
-    .onUpdate(event => { applyZoom(zoomStart.value * event.scale); })
-    .onEnd(() => { if (zoom <= MIN_ZOOM) setPan({ x: 0, y: 0 }); });
-
-  const pan1 = Gesture.Pan()
-    .runOnJS(true)
-    .minPointers(1)
+  const pan = Gesture.Pan()
     .maxPointers(1)
+    .minDistance(6)
     .onStart(() => {
-      panStart.value = pan;
-      swipeStart.value = 0;
+      mode.set('none');
+      panStart.set({ x: panX.value, y: panY.value });
     })
     .onUpdate(event => {
-      if (zoom > MIN_ZOOM) {
-        setPan(clampPan({ x: panStart.value.x + event.translationX, y: panStart.value.y + event.translationY }, zoom, viewport, imageSize));
+      if (pinching.value) return;
+      if (mode.value === 'none') {
+        if (zoom.value > MIN_ZOOM + 0.01) mode.set('pan');
+        else mode.set(Math.abs(event.translationX) >= Math.abs(event.translationY) ? 'page' : 'dismiss');
+      }
+      if (mode.value === 'page') {
+        offsetX.set(-targetIndex.value * stride + pagerDrag(event.translationX, targetIndex.value, count));
+      } else if (mode.value === 'dismiss') {
+        dismissY.set(event.translationY);
       } else {
-        swipeStart.value = event.translationX;
+        const next = clampPan(
+          { x: panStart.value.x + event.translationX, y: panStart.value.y + event.translationY },
+          zoom.value,
+          stage,
+          activeSize.value,
+        );
+        panX.set(next.x);
+        panY.set(next.y);
       }
     })
-    .onEnd(() => {
-      if (zoom <= MIN_ZOOM && Math.abs(swipeStart.value) > 60) {
-        select(activeIndex + (swipeStart.value > 0 ? -1 : 1));
+    .onEnd(event => {
+      if (mode.value === 'page') {
+        const next = pagerTarget(targetIndex.value, count, event.translationX, event.velocityX, stage.width);
+        offsetX.set(withSpring(-next * stride, { ...SETTLE, velocity: event.velocityX }));
+        if (next !== targetIndex.value) {
+          targetIndex.set(next);
+          runOnJS(onActiveIndexChange)(next);
+        }
+      } else if (mode.value === 'dismiss') {
+        if (shouldDismiss(event.translationY, event.velocityY)) runOnJS(onClose)();
+        else dismissY.set(withSpring(0, SETTLE));
+      } else if (mode.value === 'pan') {
+        const bounds = clampPan({ x: 1e6, y: 1e6 }, zoom.value, stage, activeSize.value);
+        panX.set(withDecay({ velocity: event.velocityX, clamp: [-bounds.x, bounds.x] }));
+        panY.set(withDecay({ velocity: event.velocityY, clamp: [-bounds.y, bounds.y] }));
       }
-      swipeStart.value = 0;
+      mode.set('none');
     });
 
-  const composed = Gesture.Simultaneous(pinch, pan1);
+  const pinch = Gesture.Pinch()
+    .onStart(event => {
+      pinching.set(true);
+      zoomStart.set(zoom.value);
+      panStart.set({ x: panX.value, y: panY.value });
+      focalStart.set({ x: event.focalX - stage.width / 2, y: event.focalY - stage.height / 2 });
+    })
+    .onUpdate(event => {
+      const next = Math.max(MIN_ZOOM * 0.8, Math.min(MAX_ZOOM * 1.2, zoomStart.value * event.scale));
+      const focal = { x: event.focalX - stage.width / 2, y: event.focalY - stage.height / 2 };
+      const moved = pinchPan(panStart.value, zoomStart.value, focalStart.value, focal, next);
+      zoom.set(next);
+      panX.set(moved.x);
+      panY.set(moved.y);
+    })
+    .onEnd(() => {
+      const settled = clampZoom(zoom.value);
+      const target = clampPan({ x: panX.value, y: panY.value }, settled, stage, activeSize.value);
+      zoom.set(withSpring(settled, SETTLE));
+      panX.set(withSpring(target.x, SETTLE));
+      panY.set(withSpring(target.y, SETTLE));
+    })
+    .onFinalize(() => {
+      pinching.set(false);
+    });
+
+  const doubleTap = Gesture.Tap()
+    .numberOfTaps(2)
+    .maxDelay(300)
+    .maxDistance(40)
+    .onEnd(event => {
+      const point = { x: event.x - stage.width / 2, y: event.y - stage.height / 2 };
+      const target = doubleTapTarget(point, zoom.value, stage, activeSize.value);
+      const animate = (value: number) => (reduceMotion ? value : withTiming(value, { duration: 260 }));
+      zoom.set(animate(target.zoom));
+      panX.set(animate(target.pan.x));
+      panY.set(animate(target.pan.y));
+    });
+
+  const singleTap = Gesture.Tap()
+    .maxDistance(12)
+    .requireExternalGestureToFail(doubleTap)
+    .onEnd(() => {
+      runOnJS(toggleBars)();
+    });
+
+  const gesture = Gesture.Simultaneous(Gesture.Simultaneous(pinch, pan), Gesture.Exclusive(doubleTap, singleTap));
+
+  const mounted = [index - 1, index, index + 1].filter(slide => slide >= 0 && slide < count);
 
   return (
-    <Modal visible={visible} animationType="fade" transparent statusBarTranslucent onRequestClose={onClose}>
-      <GestureHandlerRootView style={styles.backdrop} accessible={false}>
-        <GestureDetector gesture={composed}>
-          <View style={[styles.viewport, { height: viewport.height }]}>
-            <Image
-              source={{ uri: images[activeIndex] }}
-              style={[styles.image, { transform: [{ translateX: pan.x }, { translateY: pan.y }, { scale: zoom }] }]}
-              contentFit="contain"
-              onLoad={event => setImageSize({ width: event.source.width, height: event.source.height })}
-              accessibilityLabel={`Imagem ${activeIndex + 1} de ${images.length} de ${title}`}
-            />
-          </View>
+    <Modal visible={visible} animationType="fade" transparent statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
+      <GestureHandlerRootView style={styles.root}>
+        <Backdrop dismissY={dismissY} height={stage.height} />
+        <GestureDetector gesture={gesture}>
+          <Animated.View style={StyleSheet.absoluteFill} accessible={false}>
+            <Track offsetX={offsetX}>
+              {mounted.map(slide => (
+                <Slide
+                  key={slide}
+                  url={images[slide]}
+                  left={slide * stride}
+                  stage={stage}
+                  active={slide === index}
+                  label={`Imagem ${slide + 1} de ${count} de ${title}`}
+                  zoom={zoom}
+                  panX={panX}
+                  panY={panY}
+                  dismissY={dismissY}
+                  onSize={reportSize}
+                />
+              ))}
+            </Track>
+          </Animated.View>
         </GestureDetector>
 
-        {images.length > 1 ? (
-          <>
-            <Pressable onPress={() => select(activeIndex - 1)} accessibilityRole="button" accessibilityLabel="Imagem anterior" style={[styles.navButton, styles.navLeft]}>
-              <Ionicons name="chevron-back" size={26} color={colors.white} />
+        <Bars bars={bars} dismissY={dismissY} visible={barsVisible}>
+          <View style={[styles.topBar, { paddingTop: insets.top + spacing.sm }]}>
+            <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Fechar galeria" hitSlop={8} style={styles.roundButton}>
+              <Ionicons name="chevron-back" size={24} color={colors.white} />
             </Pressable>
-            <Pressable onPress={() => select(activeIndex + 1)} accessibilityRole="button" accessibilityLabel="Próxima imagem" style={[styles.navButton, styles.navRight]}>
-              <Ionicons name="chevron-forward" size={26} color={colors.white} />
-            </Pressable>
-          </>
-        ) : null}
+            <View style={styles.titleBlock}>
+              <Text style={styles.title} numberOfLines={1}>{title}</Text>
+              {count > 1 ? <Text style={styles.counter}>{galleryCounter(index, count)}</Text> : null}
+            </View>
+            <View style={styles.roundButtonSpacer} />
+          </View>
 
-        <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Fechar galeria" hitSlop={12} style={[styles.close, { top: insets.top + spacing.sm }]}>
-          <Ionicons name="close" size={24} color={colors.white} />
-        </Pressable>
-
-        <View style={styles.toolbar}>
-          <Pressable
-            onPress={() => (zoom - ZOOM_STEP <= MIN_ZOOM ? resetZoom() : applyZoom(zoom - ZOOM_STEP))}
-            disabled={zoom <= MIN_ZOOM}
-            accessibilityRole="button"
-            accessibilityLabel="Reduzir zoom"
-            style={[styles.toolButton, zoom <= MIN_ZOOM && styles.toolButtonDisabled]}
-          >
-            <Ionicons name="remove" size={18} color={colors.white} />
-          </Pressable>
-          <Pressable
-            onPress={resetZoom}
-            disabled={zoom <= MIN_ZOOM && pan.x === 0 && pan.y === 0}
-            accessibilityRole="button"
-            accessibilityLabel={`Zoom em ${Math.round(zoom * 100)}%. Toque para voltar ao tamanho original`}
-            style={styles.zoomReset}
-          >
-            <Text style={styles.zoomLabel}>{Math.round(zoom * 100)}%</Text>
-          </Pressable>
-          <Pressable
-            onPress={() => applyZoom(zoom + ZOOM_STEP)}
-            disabled={zoom >= MAX_ZOOM}
-            accessibilityRole="button"
-            accessibilityLabel="Ampliar zoom"
-            style={[styles.toolButton, zoom >= MAX_ZOOM && styles.toolButtonDisabled]}
-          >
-            <Ionicons name="add" size={18} color={colors.white} />
-          </Pressable>
-        </View>
-
-        {images.length > 1 ? (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.thumbRow} contentContainerStyle={{ gap: spacing.sm, paddingHorizontal: spacing.md }}>
-            {images.map((url, index) => (
-              <Pressable key={`${url}-${index}`} onPress={() => select(index)} accessibilityRole="button" accessibilityLabel={`Abrir imagem ${index + 1}`}>
-                <Image source={{ uri: url }} style={[styles.thumb, index === activeIndex && styles.thumbActive]} contentFit="cover" />
+          {count > 1 ? (
+            <View style={[styles.bottomBar, { paddingBottom: insets.bottom + spacing.sm }]}>
+              <Pressable onPress={() => select(index - 1)} disabled={index === 0} accessibilityRole="button" accessibilityLabel="Imagem anterior" style={[styles.roundButton, index === 0 && styles.disabled]}>
+                <Ionicons name="chevron-back" size={22} color={colors.white} />
               </Pressable>
-            ))}
-          </ScrollView>
-        ) : null}
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.thumbRow} contentContainerStyle={styles.thumbContent}>
+                {images.map((url, thumb) => (
+                  <Pressable key={thumb} onPress={() => select(thumb)} accessibilityRole="button" accessibilityLabel={`Abrir imagem ${thumb + 1}`} accessibilityState={{ selected: thumb === index }}>
+                    <Image source={{ uri: url }} style={[styles.thumb, thumb === index && styles.thumbActive]} contentFit="cover" recyclingKey={`${thumb}`} />
+                  </Pressable>
+                ))}
+              </ScrollView>
+              <Pressable onPress={() => select(index + 1)} disabled={index === count - 1} accessibilityRole="button" accessibilityLabel="Próxima imagem" style={[styles.roundButton, index === count - 1 && styles.disabled]}>
+                <Ionicons name="chevron-forward" size={22} color={colors.white} />
+              </Pressable>
+            </View>
+          ) : null}
+        </Bars>
       </GestureHandlerRootView>
     </Modal>
   );
 }
 
+function Backdrop({ dismissY, height }: { dismissY: SharedValue<number>; height: number }) {
+  const styles = useStyles();
+  const style = useAnimatedStyle(() => ({ opacity: dismissProgress(dismissY.value, height).backdrop }));
+  return <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.backdrop, style]} />;
+}
+
+function Track({ offsetX, children }: { offsetX: SharedValue<number>; children: ReactNode }) {
+  const style = useAnimatedStyle(() => ({ transform: [{ translateX: offsetX.value }] }));
+  return <Animated.View style={[StyleSheet.absoluteFill, style]}>{children}</Animated.View>;
+}
+
+function Bars({ bars, dismissY, visible, children }: { bars: SharedValue<number>; dismissY: SharedValue<number>; visible: boolean; children: ReactNode }) {
+  const style = useAnimatedStyle(() => ({ opacity: bars.value * (dismissY.value === 0 ? 1 : 0) }));
+  return (
+    <Animated.View pointerEvents={visible ? 'box-none' : 'none'} style={[StyleSheet.absoluteFill, styles.bars, style]}>
+      {children}
+    </Animated.View>
+  );
+}
+
+function Slide({ url, left, stage, active, label, zoom, panX, panY, dismissY, onSize }: {
+  url: string;
+  left: number;
+  stage: Size;
+  active: boolean;
+  label: string;
+  zoom: SharedValue<number>;
+  panX: SharedValue<number>;
+  panY: SharedValue<number>;
+  dismissY: SharedValue<number>;
+  onSize: (url: string, size: Size) => void;
+}) {
+  const colors = useThemeColors();
+  const [loaded, setLoaded] = useState(false);
+  const slow = useLoaderVisible(!loaded);
+
+  const style = useAnimatedStyle(() => {
+    if (!active) return { transform: [{ translateX: 0 }, { translateY: 0 }, { scale: 1 }] };
+    const dismiss = dismissProgress(dismissY.value, stage.height);
+    return {
+      transform: [
+        { translateX: panX.value },
+        { translateY: panY.value + dismissY.value },
+        { scale: zoom.value * dismiss.scale },
+      ],
+    };
+  });
+
+  return (
+    <View style={[styles.slide, { left, width: stage.width, height: stage.height }]}>
+      {!loaded && slow ? <ActivityIndicator color={colors.white} style={StyleSheet.absoluteFill} /> : null}
+      <Animated.View style={[StyleSheet.absoluteFill, style]}>
+        <Image
+          source={{ uri: url }}
+          style={StyleSheet.absoluteFill}
+          contentFit="contain"
+          transition={slow ? IMAGE_ARRIVAL_MS : 0}
+          onLoad={event => {
+            setLoaded(true);
+            onSize(url, { width: event.source.width, height: event.source.height });
+          }}
+          onError={() => setLoaded(true)}
+          accessibilityLabel={label}
+        />
+      </Animated.View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  slide: { position: 'absolute', top: 0, overflow: 'hidden' },
+  bars: { justifyContent: 'space-between' },
+});
+
 const useStyles = themedStyles(colors => ({
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.94)', alignItems: 'center', justifyContent: 'center', gap: spacing.md },
-  viewport: { width: '100%', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  image: { width: '100%', height: '100%' },
-  navButton: { position: 'absolute', top: '50%', marginTop: -22, width: 44, height: 44, borderRadius: radii.full, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.4)' },
-  navLeft: { left: spacing.sm },
-  navRight: { right: spacing.sm },
-  close: { position: 'absolute', right: spacing.md, top: spacing.xxl, width: 40, height: 40, borderRadius: radii.full, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.55)' },
-  toolbar: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderRadius: radii.lg, backgroundColor: 'rgba(0,0,0,0.6)', paddingHorizontal: spacing.md, paddingVertical: spacing.xs },
-  toolButton: { width: 32, height: 32, borderRadius: radii.md, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.1)' },
-  toolButtonDisabled: { opacity: 0.4 },
-  zoomReset: { minHeight: 32, justifyContent: 'center', borderRadius: radii.md, paddingHorizontal: spacing.xs },
-  zoomLabel: { color: colors.white, fontSize: 11, fontWeight: '800', minWidth: 42, textAlign: 'center' },
-  thumbRow: { maxHeight: 60 },
-  thumb: { width: 76, height: 52, borderRadius: radii.sm, opacity: 0.55 },
+  root: { flex: 1 },
+  backdrop: { backgroundColor: colors.black },
+  topBar: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.sm, paddingBottom: spacing.sm, backgroundColor: 'rgba(0,0,0,0.45)' },
+  titleBlock: { flex: 1, alignItems: 'center' },
+  title: { color: colors.white, fontSize: 15, fontWeight: '700' },
+  counter: { color: 'rgba(255,255,255,0.7)', fontSize: 12, fontWeight: '600', fontVariant: ['tabular-nums'], marginTop: 1 },
+  roundButton: { width: 44, height: 44, borderRadius: radii.full, alignItems: 'center', justifyContent: 'center' },
+  roundButtonSpacer: { width: 44 },
+  disabled: { opacity: 0.35 },
+  bottomBar: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingHorizontal: spacing.xs, paddingTop: spacing.sm, backgroundColor: 'rgba(0,0,0,0.45)' },
+  thumbRow: { flex: 1, maxHeight: 56 },
+  thumbContent: { gap: spacing.sm, paddingHorizontal: spacing.xs, alignItems: 'center' },
+  thumb: { width: 64, height: 44, borderRadius: radii.sm, opacity: 0.55, backgroundColor: colors.zinc900 },
   thumbActive: { opacity: 1, borderWidth: 2, borderColor: colors.white },
 }));

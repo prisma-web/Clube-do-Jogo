@@ -2,7 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 
-export function useDelayedFlag(value: boolean, delay = 300, minVisible = 400) {
+export const LOADER_DELAY_MS = 400;
+export const LOADER_MIN_MS = 500;
+
+export function useDelayedFlag(value: boolean, delay = LOADER_DELAY_MS, minVisible = LOADER_MIN_MS) {
   const [shown, setShown] = useState(false);
   const shownAt = useRef(0);
   useEffect(() => {

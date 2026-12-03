@@ -40,7 +40,8 @@ import {
   type RetrospectiveKpiId,
   type RetrospectiveView,
 } from './retrospective-format';
-import { AnimatedPressable, useFadeEntrance, useSlidingIndicator, useStaggeredEntrance } from './retrospective-motion';
+import { AnimatedPressable, useFadeEntrance, useStaggeredEntrance } from './retrospective-motion';
+import { SwipePanels, useSlidingIndicator } from '@/components/SwipeTabs';
 import { useRetrospectiveFlag } from './use-retrospective-flag';
 
 const VIEWS: ReadonlyArray<{ id: RetrospectiveView; label: string; icon: keyof typeof Ionicons.glyphMap }> = [
@@ -48,6 +49,7 @@ const VIEWS: ReadonlyArray<{ id: RetrospectiveView; label: string; icon: keyof t
   { id: 'personal', label: retrospectiveScopeLabels.personal, icon: 'person-outline' },
   { id: 'card', label: 'Cartão', icon: 'id-card-outline' },
 ];
+const VIEW_IDS = VIEWS.map(option => option.id);
 
 const KPI_ICONS: Readonly<Record<RetrospectiveKpiId, keyof typeof Ionicons.glyphMap>> = {
   cycles: 'map-outline',
@@ -130,8 +132,10 @@ function RetrospectiveJourney({ initialYear, initialScope, initialMemberId, init
   const personalId = memberId ?? userId ?? data.members[0]?.id ?? null;
   const personal = personalId ? data.personalByUserId[personalId] ?? null : null;
   const cardMember = memberId ? data.personalByUserId[memberId] ?? null : null;
-  const target = view === 'personal' ? effectiveComparison(compareTarget, personalId, data.personalByUserId) : { kind: 'none' as const };
-  const comparison = resolveComparison(data, personal, target);
+  const personalTarget = effectiveComparison(compareTarget, personalId, data.personalByUserId);
+  const target = view === 'personal' ? personalTarget : { kind: 'none' as const };
+  const comparison = resolveComparison(data, personal, personalTarget);
+  const baseComparison = resolveComparison(data, personal, { kind: 'none' });
   const sheetMember = view === 'personal' ? personal : null;
   const shareMemberId = view === 'personal' ? personal?.profile.id ?? null : view === 'card' ? cardMember?.profile.id ?? null : null;
   const shareUrl = getCanonicalRetrospectiveUrl(year, shareMemberId, view === 'personal' ? retrospectiveCompareParam(target) : null);
@@ -222,50 +226,54 @@ function RetrospectiveJourney({ initialYear, initialScope, initialMemberId, init
       ) : null}
       {yearQuery.isError ? <ErrorState message={yearQuery.error.message} onRetry={refresh} /> : null}
 
-      <Animated.View key={`${view}-${year}`} entering={contentEntering}>
-        {view !== 'club' ? (
-          <View style={styles.block}>
-            <Text style={styles.blockLabel}>{view === 'card' ? 'Card de' : 'Membro'}</Text>
-            <MemberSelector
-              members={data.members}
-              selectedId={view === 'card' ? memberId : personalId}
-              onSelect={selectMember}
-              leading={view === 'card' ? { label: 'Clube', icon: 'earth-outline' } : undefined}
-            />
-          </View>
-        ) : null}
-        {view === 'personal' && personal ? (
-          <View style={styles.block}>
-            <Text style={styles.blockLabel}>Comparar com</Text>
-            <CompareSelector members={data.members} target={target} excludeId={personalId} onChange={setCompareTarget} />
-          </View>
-        ) : null}
+      <SwipePanels tabs={VIEW_IDS} value={view} onChange={setView}>
+        {tab => (
+          <Animated.View key={year} entering={contentEntering}>
+            {tab !== 'club' ? (
+              <View style={styles.block}>
+                <Text style={styles.blockLabel}>{tab === 'card' ? 'Card de' : 'Membro'}</Text>
+                <MemberSelector
+                  members={data.members}
+                  selectedId={tab === 'card' ? memberId : personalId}
+                  onSelect={selectMember}
+                  leading={tab === 'card' ? { label: 'Clube', icon: 'earth-outline' } : undefined}
+                />
+              </View>
+            ) : null}
+            {tab === 'personal' && personal ? (
+              <View style={styles.block}>
+                <Text style={styles.blockLabel}>Comparar com</Text>
+                <CompareSelector members={data.members} target={personalTarget} excludeId={personalId} onChange={setCompareTarget} />
+              </View>
+            ) : null}
 
-        {data.stages.length === 0 ? (
-          <EmptyState icon="map-outline" title={`Nenhum ciclo em ${data.year}`} description="Quando o clube fechar o primeiro jogo do mês, o mapa do ano aparece aqui." />
-        ) : view === 'card' ? (
-          <RetrospectivePassport data={data} member={cardMember} scale={scale} />
-        ) : (
-          <>
-            <KpiStrip kpis={retrospectiveKpis(data, view === 'personal' ? personal : null)} onOpen={openKpi} />
-            <RetrospectiveTrail
-              stages={data.stages}
-              member={view === 'personal' ? personal : null}
-              compare={comparison}
-              scale={scale}
-              endLabel={data.isPartialYear ? 'Próxima parada em breve' : `Fim de ${data.year}`}
-              onOpenStage={index => pushOverlay({ kind: 'stage', index })}
-            />
-            {view === 'club' ? (
-              <ClubOverview data={data} scale={scale} onOpenMonth={openMonth} />
-            ) : personal ? (
-              <PersonalOverview member={personal} comparison={comparison} scale={scale} onOpenMonth={openMonth} onOpenAffinity={openAffinity} />
+            {data.stages.length === 0 ? (
+              <EmptyState icon="map-outline" title={`Nenhum ciclo em ${data.year}`} description="Quando o clube fechar o primeiro jogo do mês, o mapa do ano aparece aqui." />
+            ) : tab === 'card' ? (
+              <RetrospectivePassport data={data} member={cardMember} scale={scale} />
             ) : (
-              <EmptyState icon="person-outline" title="Membro sem retrospectiva" description="Escolha outro membro para ver a jornada do ano." />
+              <>
+                <KpiStrip kpis={retrospectiveKpis(data, tab === 'personal' ? personal : null)} onOpen={openKpi} />
+                <RetrospectiveTrail
+                  stages={data.stages}
+                  member={tab === 'personal' ? personal : null}
+                  compare={tab === 'personal' ? comparison : baseComparison}
+                  scale={scale}
+                  endLabel={data.isPartialYear ? 'Próxima parada em breve' : `Fim de ${data.year}`}
+                  onOpenStage={index => pushOverlay({ kind: 'stage', index })}
+                />
+                {tab === 'club' ? (
+                  <ClubOverview data={data} scale={scale} onOpenMonth={openMonth} />
+                ) : personal ? (
+                  <PersonalOverview member={personal} comparison={comparison} scale={scale} onOpenMonth={openMonth} onOpenAffinity={openAffinity} />
+                ) : (
+                  <EmptyState icon="person-outline" title="Membro sem retrospectiva" description="Escolha outro membro para ver a jornada do ano." />
+                )}
+              </>
             )}
-          </>
+          </Animated.View>
         )}
-      </Animated.View>
+      </SwipePanels>
 
       <Sheet
         visible={top !== null}

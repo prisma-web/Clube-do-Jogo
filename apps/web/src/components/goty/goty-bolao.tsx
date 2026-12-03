@@ -477,7 +477,7 @@ export function GotyGuessSheet({
                 >
                   <span
                     className={cn(
-                      "relative block rounded-[calc(var(--r-card)-4px)] outline outline-2 outline-offset-2 transition-[outline-color] duration-150",
+                      "relative block rounded-[calc(var(--r-card)-4px)] outline outline-2 -outline-offset-2 transition-[outline-color] duration-150",
                       chosen ? "outline-[var(--accent)]" : "outline-transparent group-focus-visible:outline-[var(--accent)]",
                     )}
                   >

@@ -78,7 +78,7 @@ export const NoteEntry = memo(function NoteEntry({
       aria-label={`Anotação das ${formatClock(note.createdAt)}`}
       className={cn(
         "card relative scroll-mt-24 px-4 pb-4 pt-2.5",
-        editing && "outline-2 outline-offset-2 outline-accent",
+        editing && "outline-2 outline-offset-[-2px] outline-accent",
       )}
     >
       <span

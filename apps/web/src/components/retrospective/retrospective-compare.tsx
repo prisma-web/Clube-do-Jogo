@@ -74,7 +74,7 @@ function AffinityNumbers({ affinity, scale }: { affinity: RetrospectiveAffinity;
 function AffinityCard({ role, affinity, scale, onOpen }: { role: 'closest' | 'furthest'; affinity: RetrospectiveAffinity; scale: RatingScale; onOpen: () => void }) {
   const Icon = role === 'closest' ? Heart : Swords;
   return (
-    <button type="button" onClick={onOpen} className="group flex min-w-0 items-start gap-3 rounded-2xl border border-white/6 bg-black/20 p-3 text-left outline-none transition hover:border-sky-400/30 focus-visible:ring-2 focus-visible:ring-violet-400">
+    <button type="button" onClick={onOpen} className="group flex min-w-0 items-start gap-3 rounded-2xl border border-white/6 bg-black/20 p-3 text-left outline-none transition hover:border-sky-400/30 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-violet-400">
       <Avatar src={affinity.profile.avatar_url} crop={affinity.profile.avatar_crop} name={affinity.profile.name} className="size-10" />
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-1 text-[9px] font-black uppercase tracking-wider text-zinc-500"><Icon className="size-3" />{retrospectiveAffinityRoleLabels[role]}</span>
@@ -127,7 +127,7 @@ function AllAffinities({ affinities, scale, onOpen }: { affinities: Retrospectiv
       <ol className="space-y-2">
         {affinities.map((affinity, index) => (
           <li key={affinity.profile.id}>
-            <button type="button" onClick={() => onOpen(affinity)} className="group flex w-full min-w-0 items-center gap-3 rounded-2xl border border-white/6 bg-black/20 p-2.5 text-left outline-none transition hover:border-sky-400/30 focus-visible:ring-2 focus-visible:ring-violet-400">
+            <button type="button" onClick={() => onOpen(affinity)} className="group flex w-full min-w-0 items-center gap-3 rounded-2xl border border-white/6 bg-black/20 p-2.5 text-left outline-none transition hover:border-sky-400/30 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-violet-400">
               <span className="w-5 shrink-0 text-center text-xs font-black tabular-nums text-zinc-600">{index + 1}</span>
               <Avatar src={affinity.profile.avatar_url} crop={affinity.profile.avatar_crop} name={affinity.profile.name} className="size-9 text-[10px]" />
               <span className="min-w-0 flex-1">
@@ -259,7 +259,7 @@ function MemberComparisonBlock({ personal, member, result, scale, onOpenAffinity
   return (
     <div className="mt-3 space-y-3">
       {affinity ? (
-        <button type="button" onClick={() => onOpenAffinity(affinity)} className="group block w-full rounded-2xl border border-sky-400/25 bg-sky-400/10 p-3.5 text-left outline-none transition hover:border-sky-400/45 focus-visible:ring-2 focus-visible:ring-violet-400">
+        <button type="button" onClick={() => onOpenAffinity(affinity)} className="group block w-full rounded-2xl border border-sky-400/25 bg-sky-400/10 p-3.5 text-left outline-none transition hover:border-sky-400/45 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-violet-400">
           <AffinityNumbers affinity={affinity} scale={scale} />
           <span className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-extrabold text-sky-300">Ver jogos em comum<ChevronRight className="size-3 transition group-hover:translate-x-0.5" /></span>
         </button>
@@ -311,7 +311,7 @@ export function CompareSection({ data, personal, comparison, scale, onSelectComp
     <section className="rounded-3xl border border-white/8 bg-white/[0.025] p-4 sm:p-5">
       <SectionTitle icon={Users}>Comparar com</SectionTitle>
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" aria-pressed={clubActive} onClick={() => onSelectCompare(clubActive ? null : CLUB_COMPARE_PARAM)} className={cn('inline-flex min-h-11 items-center gap-2 rounded-full border px-3.5 text-xs font-extrabold outline-none transition focus-visible:ring-2 focus-visible:ring-violet-400', clubActive ? 'border-violet-400/50 bg-violet-500/20 text-violet-100' : 'border-violet-400/25 bg-violet-500/[0.07] text-violet-200 hover:bg-violet-500/15')}>
+        <button type="button" aria-pressed={clubActive} onClick={() => onSelectCompare(clubActive ? null : CLUB_COMPARE_PARAM)} className={cn('inline-flex min-h-11 items-center gap-2 rounded-full border px-3.5 text-xs font-extrabold outline-none transition focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-violet-400', clubActive ? 'border-violet-400/50 bg-violet-500/20 text-violet-100' : 'border-violet-400/25 bg-violet-500/[0.07] text-violet-200 hover:bg-violet-500/15')}>
           <Users className="size-4" />Média do clube
         </button>
         <MemberPicker members={others} selectedId={compareMemberId} onSelect={id => onSelectCompare(id === compareMemberId ? null : id)} label="Comparar com um membro" />

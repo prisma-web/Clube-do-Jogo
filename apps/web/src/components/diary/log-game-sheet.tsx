@@ -25,7 +25,7 @@ import { LikeButton } from "@/components/ui/like";
 import { RowSelect } from "@/components/ui/select";
 import { ListRow, ListSection } from "@/components/ui/list";
 import { Poster } from "@/components/ui/poster";
-import { Sheet } from "@/components/ui/sheet";
+import { Sheet, useDiscardGuard } from "@/components/ui/sheet";
 import { Switch } from "@/components/ui/switch";
 import { TextField } from "@/components/ui/text-field";
 import {
@@ -156,6 +156,7 @@ function LogForm({
   const [platform, setPlatform] = useState(entry?.platform || "");
   const [replay, setReplay] = useState(entry?.replay ?? false);
   const [error, setError] = useState("");
+  useDiscardGuard({ playedOn, statusChoice, visibilityChoice, rating, details, liked, review, spoiler, platform, replay });
 
   const status = statusChoice ?? suggestedStatus(mine.data?.status);
   const visibility = visibilityChoice ?? preferred.data ?? "followers";

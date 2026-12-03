@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, Switch, Text, TextInput, View } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { Pressable, Switch, Text, TextInput, View } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import {
@@ -21,7 +21,7 @@ import {
 } from '@clube-do-jogo/domain';
 import { gameCoverUrl } from '@/lib/media';
 import { Button } from '@/components/Button';
-import { Sheet } from '@/components/Sheet';
+import { Sheet, SheetScrollView } from '@/components/Sheet';
 import { radii, spacing, themedStyles, typography, useThemeColors } from '@/theme';
 import { useDeleteLog, useDiaryVisibility, useGameDiary, useSaveLog, type DiaryGame } from '@/state/diary-queries';
 import { StarRatingInput } from './Stars';
@@ -46,14 +46,28 @@ export function LogGameSheet({ visible, game, entry, formKey, onClose, onSaved }
   onClose: () => void;
   onSaved?: () => void;
 }) {
+  const [dirty, setDirty] = useState(false);
   return (
-    <Sheet visible={visible && Boolean(game)} title={entry ? 'Editar registro' : 'Registrar'} onClose={onClose} avoidKeyboard>
-      {game ? <LogForm key={`${game.id}:${entry?.id ?? 'new'}:${formKey ?? 0}`} game={game} entry={entry} onDone={() => { onSaved?.(); onClose(); }} /> : null}
+    <Sheet visible={visible && Boolean(game)} title={entry ? 'Editar registro' : 'Registrar'} onClose={onClose} dirty={dirty}>
+      {game ? (
+        <LogForm
+          key={`${game.id}:${entry?.id ?? 'new'}:${formKey ?? 0}`}
+          game={game}
+          entry={entry}
+          onDirtyChange={setDirty}
+          onDone={() => { onSaved?.(); onClose(); }}
+        />
+      ) : null}
     </Sheet>
   );
 }
 
-function LogForm({ game, entry, onDone }: { game: DiaryGame; entry?: GameLog | null; onDone: () => void }) {
+function LogForm({ game, entry, onDirtyChange, onDone }: {
+  game: DiaryGame;
+  entry?: GameLog | null;
+  onDirtyChange: (dirty: boolean) => void;
+  onDone: () => void;
+}) {
   const colors = useThemeColors();
   const styles = useStyles();
   const statusMeta = gameStatusMeta(colors);
@@ -74,6 +88,14 @@ function LogForm({ game, entry, onDone }: { game: DiaryGame; entry?: GameLog | n
   const [platform, setPlatform] = useState(entry?.platform || '');
   const [replay, setReplay] = useState(entry?.replay ?? false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const snapshot = JSON.stringify([playedOn, statusChoice, visibilityChoice, rating, details, liked, review, spoiler, platform, replay]);
+  const [initialSnapshot] = useState(snapshot);
+  const dirty = snapshot !== initialSnapshot && !save.isPending;
+
+  useEffect(() => {
+    onDirtyChange(dirty);
+  }, [dirty, onDirtyChange]);
+  useEffect(() => () => onDirtyChange(false), [onDirtyChange]);
 
   const status = statusChoice ?? suggestedLogStatus(mine.data?.status);
   const visibility = visibilityChoice ?? preferred.data ?? 'followers';
@@ -110,7 +132,7 @@ function LogForm({ game, entry, onDone }: { game: DiaryGame; entry?: GameLog | n
   }
 
   return (
-    <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+    <SheetScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
       <View style={styles.gameRow}>
         <Image source={{ uri: gameCoverUrl(game.image_url) }} style={styles.thumb} contentFit="cover" />
         <View style={styles.gameText}>
@@ -298,7 +320,7 @@ function LogForm({ game, entry, onDone }: { game: DiaryGame; entry?: GameLog | n
           <Button label="Excluir registro" variant="ghost" onPress={() => setConfirmDelete(true)} disabled={busy} />
         )
       ) : null}
-    </ScrollView>
+    </SheetScrollView>
   );
 }
 

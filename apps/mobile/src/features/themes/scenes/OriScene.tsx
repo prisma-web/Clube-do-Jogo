@@ -16,13 +16,17 @@ import { themeImages } from '../assets';
 import { useLoop, usePulse } from '../animation';
 
 const scene = {
-  glow: '#bff7ff',
-  glowSoft: 'rgba(115,225,242,0.45)',
+  wispGlow: 'radial-gradient(circle, #ffffff 0%, #bff7ff 16%, rgba(115,225,242,0.35) 38%, rgba(115,225,242,0) 70%)',
+  spirit: '#ffd98a',
+  spiritSoft: 'rgba(255,217,138,0.4)',
+  night: '#03111e',
   veil: 'rgba(3,10,22,0.55)',
   ink: '#e8fbff',
   inkSoft: '#a8ccd3',
   caption: 'rgba(4,18,31,0.82)',
 };
+
+const wispGlowScale = 5;
 
 const wisps = [
   { x: 0.22, y: 0.32, size: 7, duration: 9000, offset: 0 },
@@ -44,9 +48,9 @@ function regionFor(fraction: number): string {
   return regions[2].name;
 }
 
-export function OriScene({ interactive = false, focused = true }: { interactive?: boolean; focused?: boolean }) {
+export function OriScene({ interactive = false, live = true }: { interactive?: boolean; live?: boolean }) {
   const { animated: themeAnimated } = useNativeTheme();
-  const animated = themeAnimated && focused;
+  const animated = themeAnimated && live;
   const [bounds, setBounds] = useState({ width: 0, height: 0 });
   const [calls, setCalls] = useState(0);
   const [region, setRegion] = useState<string | null>(null);
@@ -88,10 +92,12 @@ export function OriScene({ interactive = false, focused = true }: { interactive?
   });
 
   const guideStyle = useAnimatedStyle(() => ({
-    left: guideX.get() * width - 16,
-    top: guideY.get() * height - 16,
     opacity: 0.7 + halo.value * 0.3,
-    transform: [{ scale: 0.9 + halo.value * 0.25 }],
+    transform: [
+      { translateX: guideX.get() * width - 16 },
+      { translateY: guideY.get() * height - 16 },
+      { scale: 0.9 + halo.value * 0.25 },
+    ],
   }));
 
   const visuals = (
@@ -149,19 +155,22 @@ function Wisp({ x, y, size, duration, offset, animated, bounds, guideX, guideY }
   guideY: SharedValue<number>;
 }) {
   const drift = useLoop(animated, duration, offset);
+  const glow = size * wispGlowScale;
   const style = useAnimatedStyle(() => {
     const phase = drift.value % 1;
     const wobbleX = Math.sin(phase * Math.PI * 2) * 14;
     const wobbleY = Math.cos(phase * Math.PI * 2) * 10;
     return {
-      left: (x + (guideX.get() - x) * 0.22) * bounds.width + wobbleX - size / 2,
-      top: (y + (guideY.get() - y) * 0.22) * bounds.height + wobbleY - size / 2,
       opacity: interpolate(phase, [0, 0.5, 1], [0.35, 0.9, 0.35]),
+      transform: [
+        { translateX: (x + (guideX.get() - x) * 0.22) * bounds.width + wobbleX - glow / 2 },
+        { translateY: (y + (guideY.get() - y) * 0.22) * bounds.height + wobbleY - glow / 2 },
+      ],
     };
   });
   return (
     <Animated.View
-      style={[styles.wisp, { width: size, height: size, borderRadius: size / 2 }, style]}
+      style={[styles.wisp, { width: glow, height: glow }, style]}
       pointerEvents="none"
     />
   );
@@ -170,15 +179,18 @@ function Wisp({ x, y, size, duration, offset, animated, bounds, guideX, guideY }
 const styles = StyleSheet.create({
   root: { ...StyleSheet.absoluteFill, overflow: 'hidden', backgroundColor: '#030a16' },
   veil: { ...StyleSheet.absoluteFill, backgroundColor: scene.veil },
-  wisp: { position: 'absolute', backgroundColor: scene.glow, shadowColor: scene.glow, shadowOpacity: 0.9, shadowRadius: 8 },
+  wisp: { position: 'absolute', left: 0, top: 0, experimental_backgroundImage: scene.wispGlow },
   guide: {
     position: 'absolute',
+    left: 0,
+    top: 0,
     width: 32,
     height: 32,
     borderRadius: 16,
     borderWidth: 2,
-    borderColor: scene.glow,
-    backgroundColor: scene.glowSoft,
+    borderColor: scene.spirit,
+    backgroundColor: scene.spiritSoft,
+    boxShadow: '0px 0px 14px 2px rgba(255,217,138,0.55)',
   },
   caption: {
     position: 'absolute',
@@ -194,6 +206,6 @@ const styles = StyleSheet.create({
   captionText: { fontSize: 12, fontWeight: '700', color: scene.ink },
   captionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   captionCount: { fontSize: 10, fontWeight: '800', color: scene.inkSoft, letterSpacing: 0.4 },
-  captionAction: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: 'rgba(115,225,242,0.18)' },
-  captionActionText: { fontSize: 10, fontWeight: '800', color: scene.glow, letterSpacing: 0.3 },
+  captionAction: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: scene.spirit },
+  captionActionText: { fontSize: 10, fontWeight: '800', color: scene.night, letterSpacing: 0.3 },
 });

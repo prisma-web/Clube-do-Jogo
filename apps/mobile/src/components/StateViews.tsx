@@ -1,15 +1,27 @@
 import type { ReactNode } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useIsFocused } from 'expo-router';
+import { useLoaderVisible, useSingleLoader } from '@/hooks/use-loader-visible';
 import { radii, spacing, themedStyles, typography, useThemeColors } from '@/theme';
+import { useSwipePanelActive } from './SwipeTabs';
 
-export function LoadingState({ label = 'Carregando…' }: { label?: string }) {
+export function LoadingState({ label = 'Carregando…', visible }: { label?: string; visible?: boolean }) {
   const colors = useThemeColors();
   const styles = useStyles();
+  const delayed = useLoaderVisible(true);
+  const focused = useIsFocused();
+  const panelActive = useSwipePanelActive();
+  const shown = (visible ?? delayed) && focused && panelActive;
+  const spinner = useSingleLoader(shown);
   return (
-    <View style={styles.center} accessibilityRole="progressbar" accessibilityLabel={label}>
-      <ActivityIndicator color={colors.violet400} size="large" />
-      <Text style={styles.loadingLabel}>{label}</Text>
+    <View style={[styles.center, styles.loadingBox]} accessibilityRole="progressbar" accessibilityLabel={label}>
+      {spinner ? (
+        <>
+          <ActivityIndicator color={colors.violet400} size="large" />
+          <Text style={styles.loadingLabel}>{label}</Text>
+        </>
+      ) : null}
     </View>
   );
 }
@@ -73,6 +85,7 @@ const useStyles = themedStyles(colors => ({
     paddingHorizontal: spacing.xl,
   },
   errorBox: { borderStyle: 'solid', borderColor: colors.red600, backgroundColor: colors.surfaceSoft },
+  loadingBox: { minHeight: 128 },
   loadingLabel: { ...typography.small, color: colors.zinc500 },
   errorText: { ...typography.body, color: colors.red300, textAlign: 'center' },
   retryText: { ...typography.small, color: colors.violet300, fontWeight: '800', marginTop: spacing.xs },

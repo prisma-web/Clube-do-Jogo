@@ -53,7 +53,7 @@ export function GotyGamePickerSheet({
       onClose={close}
       title={category ? `Escolher jogo · ${category.name}` : 'Escolher jogo de 2026'}
       description={category?.description}
-      avoidKeyboard
+     
       fullHeight
     >
       <View style={styles.controls}>
@@ -65,7 +65,6 @@ export function GotyGamePickerSheet({
             placeholder="Buscar jogos de 2026 (ex: GTA VI, Cairn…)"
             placeholderTextColor="#8d8267"
             style={styles.searchInput}
-            autoFocus
             autoCorrect={false}
             returnKeyType="search"
             accessibilityLabel="Buscar jogos lançados em 2026"

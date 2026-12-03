@@ -54,6 +54,10 @@ export function backdropTone(key: string | null | undefined): BackdropTone {
   return BACKDROP_TONES.find((entry) => entry.key === key) ?? BACKDROP_TONES[0];
 }
 
+export function backdropToneTints(tone: BackdropTone): boolean {
+  return tone.key === DEFAULT_BACKDROP_TONE || tone.saturation > 0;
+}
+
 export function backdropGames<T extends { id: string }>(
   chosen: readonly string[] | null | undefined,
   favorites: readonly T[],

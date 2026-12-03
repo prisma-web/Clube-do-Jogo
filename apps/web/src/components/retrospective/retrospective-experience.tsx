@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { AnimatePresence, motion } from 'motion/react';
 import {
   CalendarClock,
   Compass,
@@ -32,7 +31,9 @@ import {
 import { LEGACY_CLUB_ID } from '@clube-do-jogo/data';
 import { useApp } from '@/components/app-provider';
 import { useClub } from '@/components/club-provider';
+import { TabBar } from '@/components/ui/segmented';
 import { Skeleton } from '@/components/ui/skeleton';
+import { TabPanel } from '@/components/ui/tab-swipe';
 import { useRatingScale } from '@/hooks/use-rating-scale';
 import { useStaleQuery } from '@/hooks/use-stale-query';
 import { useStoredFlag } from '@/hooks/use-stored-flag';
@@ -42,7 +43,6 @@ import { cn } from '@/lib/utils';
 import { RetrospectiveDetailPanel } from './retrospective-detail-panel';
 import { KpiStrip } from './retrospective-kpis';
 import { RetrospectiveMap } from './retrospective-map';
-import { EASE_OUT, useRetrospectiveReducedMotion } from './retrospective-motion';
 import { RetrospectiveOnboarding } from './retrospective-onboarding';
 import { RetrospectivePassport } from './retrospective-passport';
 import { memberName, resolveComparison, type RetrospectiveView } from './retrospective-shared';
@@ -65,6 +65,8 @@ const viewParams: Record<RetrospectiveView, string> = {
   personal: 'pessoal',
   card: 'cartao',
 };
+
+const viewValues: RetrospectiveView[] = ['club', 'personal', 'card'];
 
 const viewTabs: Array<{ view: RetrospectiveView; label: string; icon: React.ComponentType<{ className?: string }> }> = [
   { view: 'club', label: retrospectiveScopeLabels.club, icon: Globe },
@@ -122,19 +124,23 @@ function MessageState({ icon: Icon, title, text, action }: { icon: React.Compone
 }
 
 function ViewTabs({ view, onChange }: { view: RetrospectiveView; onChange: (view: RetrospectiveView) => void }) {
-  const reduced = useRetrospectiveReducedMotion();
   return (
-    <div role="tablist" aria-label="Modo da retrospectiva" className="app-tabs relative mt-5 grid grid-cols-3 rounded-2xl border border-white/8 bg-black/20 p-1">
-      {viewTabs.map(({ view: tab, label, icon: Icon }) => {
-        const active = view === tab;
-        return (
-          <button key={tab} type="button" role="tab" aria-selected={active} onClick={() => onChange(tab)} className={cn('relative inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-extrabold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-violet-400', active ? 'text-violet-200' : 'text-zinc-500 hover:text-zinc-300')}>
-            {active && <motion.span layoutId="retro-view-tab" aria-hidden="true" className="absolute inset-0 rounded-xl bg-violet-500/15" transition={reduced ? { duration: 0 } : { type: 'spring', stiffness: 480, damping: 38 }} />}
-            <span className="relative inline-flex items-center gap-1.5"><Icon className="size-4" />{label}</span>
-          </button>
-        );
-      })}
-    </div>
+    <TabBar
+      id="retrospective-modes"
+      label="Modo da retrospectiva"
+      value={view}
+      onChange={onChange}
+      className="mt-5 flex w-full"
+      options={viewTabs.map(({ view: tab, label, icon: Icon }) => ({
+        value: tab,
+        label: (
+          <>
+            <Icon className="size-4" />
+            {label}
+          </>
+        ),
+      }))}
+    />
   );
 }
 
@@ -153,7 +159,6 @@ export function RetrospectiveExperience({ initialYear }: { initialYear: number }
   const [scale] = useRatingScale();
   const router = useRouter();
   const [params, setParams] = useUrlQuery();
-  const reduced = useRetrospectiveReducedMotion();
   const year = initialYear;
   const availability = getRetrospectiveAvailability();
   const userId = user?.id ?? null;
@@ -282,7 +287,6 @@ export function RetrospectiveExperience({ initialYear }: { initialYear: number }
   const subtitle = view === 'personal' && personal
     ? personal.isSelf ? 'Sua jornada pelos ciclos do clube' : `A jornada de ${memberName(personal.profile)} pelos ciclos do clube`
     : view === 'card' ? 'Um cartão do ano para guardar ou compartilhar' : 'A jornada do clube, ciclo a ciclo';
-  const viewTransition = reduced ? { duration: 0 } : { duration: 0.26, ease: EASE_OUT };
 
   return (
     <div className="mx-auto max-w-6xl animate-fade-in space-y-5">
@@ -317,15 +321,12 @@ export function RetrospectiveExperience({ initialYear }: { initialYear: number }
       {!stages.length ? (
         <MessageState icon={Compass} title={`Nenhum ciclo em ${data.year}`} text="Quando o clube fechar o primeiro jogo do ano, a jornada aparece aqui." />
       ) : (
-        <>
+        <TabPanel id="retrospective-modes" tabs={viewValues} value={view} className="space-y-5">
           <KpiStrip data={data} personal={personal} view={view} scale={scale} onSelectStage={selectStage} />
-          <AnimatePresence mode="wait" initial={false}>
           {view === 'card' ? (
-            <motion.div key="card" initial={reduced ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={reduced ? undefined : { opacity: 0, y: -6 }} transition={viewTransition}>
-              <RetrospectivePassport data={data} personal={personal} scale={scale} onSelectMember={selectMember} />
-            </motion.div>
+            <RetrospectivePassport data={data} personal={personal} scale={scale} onSelectMember={selectMember} />
           ) : (
-            <motion.div key="map" initial={reduced ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={reduced ? undefined : { opacity: 0, y: -6 }} transition={viewTransition} className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_24rem] xl:items-start">
+            <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_24rem] xl:items-start">
               <section className="min-w-0 rounded-3xl border border-white/8 bg-white/[0.025] p-4 sm:p-6">
                 <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
                   <h2 className="text-sm font-black text-zinc-200">{stages.length} {stages.length === 1 ? 'ciclo' : 'ciclos'} no mapa</h2>
@@ -337,10 +338,9 @@ export function RetrospectiveExperience({ initialYear }: { initialYear: number }
               <div ref={panelRef} className="min-w-0 scroll-mt-4 xl:sticky xl:top-6 xl:max-h-[calc(100dvh-3rem)] xl:overflow-y-auto xl:pr-1">
                 <RetrospectiveDetailPanel data={data} stage={selectedStage} scope={scope} personal={personal} comparison={comparison} scale={scale} signedIn={Boolean(user)} onSelectStage={selectFromPanel} onSelectMember={selectMember} onOpenMember={openMember} onSelectCompare={selectCompare} />
               </div>
-            </motion.div>
+            </div>
           )}
-          </AnimatePresence>
-        </>
+        </TabPanel>
       )}
     </div>
   );

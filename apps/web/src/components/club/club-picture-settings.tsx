@@ -176,7 +176,7 @@ export function ClubPictureSettings({ club }: { club: Club }) {
                   aria-checked={selected}
                   onClick={() => void chooseArt(option)}
                   className={cn(
-                    "group relative overflow-hidden rounded-[calc(var(--r-card)-0.75rem)] text-left outline-offset-2 transition-shadow",
+                    "group relative overflow-hidden rounded-[calc(var(--r-card)-0.75rem)] text-left -outline-offset-2 transition-shadow",
                     selected ? "shadow-[0_0_0_2.5px_var(--accent)]" : "shadow-[0_0_0_0.5px_var(--separator)]",
                   )}
                 >

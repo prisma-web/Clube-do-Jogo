@@ -15,7 +15,9 @@ import {
 import { gameCoverUrl } from '@/lib/media';
 import { Screen } from '@/components/Screen';
 import { Avatar } from '@/components/Avatar';
+import { SwipeTabs, type SwipeTabOption } from '@/components/SwipeTabs';
 import { EmptyState, ErrorState, LoadingState } from '@/components/StateViews';
+import { useLoadingHold } from '@/hooks/use-loader-visible';
 import { Stars } from '@/features/diary/Stars';
 import { usePersistentState } from '@/hooks/use-persistent-state';
 import { parsePushDestination, pushDestinationClubSlug } from '@/platform/push-navigation';
@@ -28,32 +30,27 @@ type Tab = 'notificacoes' | 'amigos';
 export default function ActivityScreen() {
   const styles = useStyles();
   const { isDemo } = useApp();
-  const [tab, setTab] = usePersistentState<Tab>('clube-do-jogo:mobile:activity-tab', 'notificacoes');
+  const [tab, setTab, tabStatus] = usePersistentState<Tab>('clube-do-jogo:mobile:activity-tab', 'notificacoes');
   const notifications = useNotifications();
   const unread = notifications.data?.filter(item => !item.read_at).length ?? 0;
+  const options: ReadonlyArray<SwipeTabOption<Tab>> = [
+    { value: 'notificacoes', label: unread ? `Notificações · ${unread}` : 'Notificações' },
+    { value: 'amigos', label: 'Amigos' },
+  ];
   return (
     <Screen scroll={false} contentContainerStyle={styles.noPad}>
       <Text style={styles.pageTitle}>Atividade</Text>
-      <View style={styles.segmented} accessibilityRole="tablist">
-        {([['notificacoes', unread ? `Notificações · ${unread}` : 'Notificações'], ['amigos', 'Amigos']] as const).map(([value, label]) => (
-          <Pressable
-            key={value}
-            onPress={() => setTab(value)}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: tab === value }}
-            style={[styles.segment, tab === value && styles.segmentOn]}
-          >
-            <Text style={[styles.segmentLabel, tab === value && styles.segmentLabelOn]}>{label}</Text>
-          </Pressable>
-        ))}
-      </View>
-      {isDemo ? (
-        <EmptyState icon="notifications-outline" title="Sem atividade na demonstração" />
-      ) : tab === 'notificacoes' ? (
-        <Notifications query={notifications} />
-      ) : (
-        <Friends />
-      )}
+      {tabStatus.hydrated ? (
+        <SwipeTabs options={options} value={tab} onChange={setTab} fill barStyle={styles.segmented} accessibilityLabel="Seções da atividade">
+          {item => isDemo ? (
+            <EmptyState icon="notifications-outline" title="Sem atividade na demonstração" />
+          ) : item === 'notificacoes' ? (
+            <Notifications query={notifications} />
+          ) : (
+            <Friends />
+          )}
+        </SwipeTabs>
+      ) : null}
     </Screen>
   );
 }
@@ -77,7 +74,8 @@ function Notifications({ query }: { query: ReturnType<typeof useNotifications> }
     router.push(intent as Href);
   }
 
-  if (query.isLoading) return <LoadingState label="Carregando notificações…" />;
+  const loading = useLoadingHold(query.isLoading);
+  if (loading.hold) return <LoadingState label="Carregando notificações…" visible={loading.visible} />;
   if (query.isError) return <ErrorState message={query.error.message} onRetry={() => void query.refetch()} />;
   if (!items.length) return <EmptyState icon="notifications-outline" title="Nenhuma notificação" />;
   return (
@@ -128,7 +126,8 @@ function Friends() {
   const items = useMemo(() => feed.data?.pages.flatMap(page => page.items) ?? [], [feed.data]);
   const following = feed.data?.pages[0]?.following_count ?? 0;
 
-  if (feed.isLoading) return <LoadingState label="Carregando atividade…" />;
+  const loading = useLoadingHold(feed.isLoading);
+  if (loading.hold) return <LoadingState label="Carregando atividade…" visible={loading.visible} />;
   if (feed.isError) return <ErrorState message={feed.error.message} onRetry={() => void feed.refetch()} />;
   if (!items.length) {
     return (
@@ -193,11 +192,7 @@ function Friends() {
 const useStyles = themedStyles(colors => ({
   noPad: { paddingHorizontal: 0, paddingTop: 0 },
   pageTitle: { ...typography.h1, color: colors.foreground, paddingHorizontal: spacing.lg, paddingTop: spacing.md },
-  segmented: { flexDirection: 'row', marginHorizontal: spacing.lg, marginVertical: spacing.md, borderRadius: radii.full, backgroundColor: colors.surfaceDeep, padding: 3 },
-  segment: { flex: 1, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: radii.full },
-  segmentOn: { backgroundColor: colors.surface },
-  segmentLabel: { fontSize: 13, fontWeight: '600', color: colors.zinc400 },
-  segmentLabelOn: { color: colors.foreground, fontWeight: '800' },
+  segmented: { marginHorizontal: spacing.lg, marginVertical: spacing.md },
   list: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xxxl * 2, gap: spacing.xs },
   markAll: { alignSelf: 'flex-end', paddingVertical: spacing.xs },
   markAllLabel: { fontSize: 13, fontWeight: '700', color: colors.violet300 },

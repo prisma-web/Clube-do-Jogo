@@ -288,25 +288,6 @@ export async function createList(supabase: SupabaseClient, title: string, visibi
   return data as GameList;
 }
 
-export interface ProfileShowcase {
-  gameIds: string[] | null;
-  tone: string | null;
-  intensity: number | null;
-}
-
-export async function fetchProfileShowcase(supabase: SupabaseClient, userId: string): Promise<ProfileShowcase> {
-  const read = (columns: string) => supabase.from('profiles').select(columns).eq('id', userId).maybeSingle();
-  let { data, error } = await read('backdrop_game_ids,backdrop_tone,backdrop_intensity');
-  if (error) ({ data, error } = await read('backdrop_game_ids,backdrop_tone'));
-  if (error) return { gameIds: null, tone: null, intensity: null };
-  const row = (data || {}) as { backdrop_game_ids?: string[] | null; backdrop_tone?: string | null; backdrop_intensity?: number | null };
-  return {
-    gameIds: row.backdrop_game_ids?.length ? row.backdrop_game_ids : null,
-    tone: row.backdrop_tone ?? null,
-    intensity: typeof row.backdrop_intensity === 'number' ? row.backdrop_intensity : null,
-  };
-}
-
 export function saveFollow(supabase: SupabaseClient, userId: string, follow: boolean) {
   return done(supabase.rpc(follow ? 'follow_user' : 'unfollow_user', { target_user: userId }));
 }

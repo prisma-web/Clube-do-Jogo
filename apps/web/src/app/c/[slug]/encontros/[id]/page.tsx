@@ -43,7 +43,8 @@ import { Notice } from "@/components/ui/form";
 import { ListSection } from "@/components/ui/list";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { BackLink, Page } from "@/components/ui/page";
-import { Segmented } from "@/components/ui/segmented";
+import { TabBar } from "@/components/ui/segmented";
+import { TabPanel } from "@/components/ui/tab-swipe";
 import { DelayedSkeleton, Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import { useUrlTab } from "@/hooks/use-url-state";
@@ -61,6 +62,7 @@ import { formatDayHeading, formatEventDate, formatEventDateLong, formatEventDist
 import { cn } from "@/lib/utils";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const TAB_VALUES = ["detalhes", "conversa"] as const;
 const TABS = [
   { value: "detalhes", label: "Encontro" },
   { value: "conversa", label: "Conversa" },
@@ -132,7 +134,7 @@ function MeetingContent({ detail, query }: { detail: ClubMeetingDetail; query: R
   const { meeting } = detail;
   const { supabase, myId, edit, refresh, fail } = query;
   const toast = useToast();
-  const [tab, setTab] = useUrlTab("aba", ["detalhes", "conversa"] as const, "detalhes");
+  const [tab, setTab] = useUrlTab("aba", TAB_VALUES, "detalhes");
   const [editOpen, setEditOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [decideOpen, setDecideOpen] = useState(false);
@@ -243,8 +245,9 @@ function MeetingContent({ detail, query }: { detail: ClubMeetingDetail; query: R
         )}
       </header>
 
-      <Segmented label="Seções do encontro" value={tab} onChange={setTab} options={TABS} className="flex w-full" />
+      <TabBar id="meeting-sections" label="Seções do encontro" value={tab} onChange={setTab} options={TABS} className="flex w-full" />
 
+      <TabPanel id="meeting-sections" tabs={TAB_VALUES} value={tab}>
       {tab === "conversa" ? (
         <Conversation
           kind="meeting"
@@ -418,6 +421,7 @@ function MeetingContent({ detail, query }: { detail: ClubMeetingDetail; query: R
           )}
         </div>
       )}
+      </TabPanel>
 
       <MeetingEditSheet
         open={editOpen}

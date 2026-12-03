@@ -390,7 +390,7 @@ export function Conversation({
           <div
             aria-hidden
             style={{ height: (dockHeight ? dockHeight + 12 : 76) + keyboard }}
-            className="max-[900px]:[html[data-typing]_&]:-mb-[calc(var(--tabbar-h)+env(safe-area-inset-bottom)+1.25rem)]"
+            className="max-[900px]:[html[data-kb-open]_&]:-mb-[calc(var(--tabbar-h)+env(safe-area-inset-bottom)+1.25rem)]"
           />
           <ComposerDock anchor={section} onHeight={setDockHeight}>
             {unseen > 0 && (

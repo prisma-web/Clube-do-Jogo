@@ -77,7 +77,7 @@
   box-shadow: 0 26px 50px -14px rgb(0 0 0 / 72%), 0 0 0 1px color-mix(in srgb, var(--label) 16%, transparent);
 }
 @media (hover: hover) and (pointer: fine) {
-  .cycle-hero-cover { transition: outline-color 160ms ease-out; outline: 2px solid transparent; outline-offset: 3px; }
+  .cycle-hero-cover { transition: outline-color 160ms ease-out; outline: 2px solid transparent; outline-offset: -2px; }
   .cycle-hero-cover-link:hover .cycle-hero-cover { outline-color: color-mix(in srgb, var(--accent) 55%, transparent); }
 }
 .cycle-hero-title {

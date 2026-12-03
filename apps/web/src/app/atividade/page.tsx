@@ -3,17 +3,21 @@
 import { FriendActivity } from "@/components/diary/friend-activity";
 import { NotificationCenter } from "@/components/notifications/notification-center";
 import { Badge } from "@/components/ui/badge";
-import { Segmented } from "@/components/ui/segmented";
+import { TabBar } from "@/components/ui/segmented";
+import { TabPanel } from "@/components/ui/tab-swipe";
 import { useNotificationBadgeValues } from "@/hooks/use-notification-badges";
 import { useUrlTab } from "@/hooks/use-url-state";
 
+const TABS = ["notificacoes", "amigos"] as const;
+
 export default function AtividadePage() {
   const badges = useNotificationBadgeValues();
-  const [tab, setTab] = useUrlTab("aba", ["notificacoes", "amigos"] as const, "notificacoes");
+  const [tab, setTab, tabReady] = useUrlTab("aba", TABS, "notificacoes");
   return (
     <div className="mx-auto w-full max-w-2xl space-y-4">
       <h1 className="font-display hidden text-large-title text-label min-[900px]:block">Atividade</h1>
-      <Segmented
+      <TabBar
+        id="atividade"
         label="Seções da atividade"
         value={tab}
         onChange={setTab}
@@ -31,7 +35,9 @@ export default function AtividadePage() {
           { value: "amigos", label: "Amigos" },
         ]}
       />
-      <div className="min-h-[60svh]">{tab === "notificacoes" ? <NotificationCenter /> : <FriendActivity />}</div>
+      <TabPanel id="atividade" tabs={TABS} value={tab} className="min-h-[60svh]">
+        {!tabReady ? null : tab === "notificacoes" ? <NotificationCenter /> : <FriendActivity />}
+      </TabPanel>
     </div>
   );
 }

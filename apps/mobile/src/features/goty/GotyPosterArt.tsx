@@ -3,6 +3,7 @@ import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-na
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import type { GotyNomineeKind } from '@clube-do-jogo/domain';
+import { imageArrival } from '@/lib/image-arrival';
 import { hashString, monogram } from './goty-logic';
 import { gotyColors } from './goty-theme';
 import { TgaEmblem } from './TgaEmblem';
@@ -44,7 +45,7 @@ export const GotyPosterArt = memo(function GotyPosterArt({
           source={{ uri: imageUrl }}
           style={StyleSheet.absoluteFill}
           contentFit="cover"
-          transition={180}
+          {...imageArrival(imageUrl)}
           onError={() => setFailedUrl(imageUrl)}
           accessibilityLabel={title}
         />

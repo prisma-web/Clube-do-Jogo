@@ -1,7 +1,9 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { RotateCcw } from "lucide-react";
+import { avatarCropAfterPan, avatarCropAfterZoom, type AvatarImageSize } from "@clube-do-jogo/domain";
+import { usePanZoom, type PanZoomPoint } from "@/hooks/use-pan-zoom";
 import type { AvatarCrop } from "@/lib/types";
 import { Button } from "./ui/button";
 import { Sheet } from "./ui/sheet";
@@ -15,6 +17,9 @@ export const DEFAULT_AVATAR_SELECTION_CROP: AvatarCrop = {
   ...DEFAULT_AVATAR_CROP,
   zoom: 1.1,
 };
+
+const KEY_STEP = 6;
+const ZOOM_STEP = 1.1;
 
 export function AvatarCropEditor({
   imageUrl,
@@ -33,66 +38,104 @@ export function AvatarCropEditor({
   onOpenChange: (open: boolean) => void;
   onSave: (crop: AvatarCrop) => void;
 }) {
-  const [crop, setCrop] = useState(initialCrop);
-  const previewRef = useRef<HTMLDivElement>(null);
-  const dragRef = useRef<{
-    pointerId: number;
-    x: number;
-    y: number;
-    crop: AvatarCrop;
-  } | null>(null);
-
-  function moveCrop(event: React.PointerEvent<HTMLDivElement>) {
-    const start = dragRef.current;
-    const preview = previewRef.current;
-    if (!start || start.pointerId !== event.pointerId || !preview) return;
-    const bounds = preview.getBoundingClientRect();
-    setCrop(
-      normalizeAvatarCrop({
-        ...start.crop,
-        x: start.crop.x - ((event.clientX - start.x) / bounds.width) * 100,
-        y: start.crop.y - ((event.clientY - start.y) / bounds.height) * 100,
-      }),
-    );
+  const [crop, setCrop] = useState(() => normalizeAvatarCrop(initialCrop));
+  const [image, setImage] = useState<AvatarImageSize | null>(null);
+  const [source, setSource] = useState({ imageUrl, open });
+  if (source.imageUrl !== imageUrl || source.open !== open) {
+    setSource({ imageUrl, open });
+    if (imageUrl && (source.imageUrl !== imageUrl || open)) {
+      setCrop(normalizeAvatarCrop(initialCrop));
+      if (source.imageUrl !== imageUrl) setImage(null);
+    }
   }
+
+  const previewRef = useRef<HTMLDivElement | null>(null);
+  const latest = useRef({ crop, image });
+  useEffect(() => {
+    latest.current = { crop, image };
+  });
+  const start = useRef(crop);
+  const frame = () => previewRef.current?.getBoundingClientRect();
+  const local = (point: PanZoomPoint) => {
+    const rect = frame();
+    return rect ? { x: point.x - rect.left, y: point.y - rect.top } : point;
+  };
+  const size = () => frame()?.width ?? 0;
+  const zoomTo = (from: AvatarCrop, zoom: number, at?: PanZoomPoint) => {
+    const width = size();
+    return avatarCropAfterZoom(from, zoom, at ? local(at) : { x: width / 2, y: width / 2 }, width, latest.current.image);
+  };
+
+  const gesture = usePanZoom({
+    onStart: () => {
+      previewRef.current?.focus({ preventScroll: true });
+      start.current = latest.current.crop;
+      return true;
+    },
+    onRebase: () => {
+      start.current = latest.current.crop;
+    },
+    onChange: ({ origin, pan, scale }) => {
+      const from = start.current;
+      const zoomed = scale !== 1 ? zoomTo(from, from.zoom * scale, origin) : from;
+      setCrop(avatarCropAfterPan(zoomed, pan, size(), latest.current.image));
+    },
+    onWheelZoom: (factor, at) => setCrop((current) => zoomTo(current, current.zoom * factor, at)),
+    onDoubleTap: () => setCrop(DEFAULT_AVATAR_SELECTION_CROP),
+  });
+
+  const previewNode = useCallback(
+    (el: HTMLDivElement | null) => {
+      previewRef.current = el;
+      gesture(el);
+    },
+    [gesture],
+  );
+
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const step = event.shiftKey ? KEY_STEP * 4 : KEY_STEP;
+    const arrows: Record<string, PanZoomPoint> = {
+      ArrowLeft: { x: -step, y: 0 },
+      ArrowRight: { x: step, y: 0 },
+      ArrowUp: { x: 0, y: -step },
+      ArrowDown: { x: 0, y: step },
+    };
+    const arrow = arrows[event.key];
+    if (arrow) setCrop((current) => avatarCropAfterPan(current, arrow, size(), image));
+    else if (event.key === "+" || event.key === "=") setCrop((current) => zoomTo(current, current.zoom * ZOOM_STEP));
+    else if (event.key === "-" || event.key === "_") setCrop((current) => zoomTo(current, current.zoom / ZOOM_STEP));
+    else if (event.key === "0") setCrop(DEFAULT_AVATAR_SELECTION_CROP);
+    else return;
+    event.preventDefault();
+  };
 
   return (
     <Sheet
       open={open}
       onOpenChange={onOpenChange}
       title="Ajustar avatar"
-      description="Arraste para enquadrar e use o zoom."
+      description="Arraste para enquadrar; pinça ou o controle muda o zoom."
     >
       {imageUrl && (
         <div className="space-y-5 pt-1">
           <div
-            ref={previewRef}
-            onPointerDown={(event) => {
-              dragRef.current = {
-                pointerId: event.pointerId,
-                x: event.clientX,
-                y: event.clientY,
-                crop,
-              };
-              event.currentTarget.setPointerCapture(event.pointerId);
-            }}
-            onPointerMove={moveCrop}
-            onPointerUp={(event) => {
-              if (event.currentTarget.hasPointerCapture(event.pointerId))
-                event.currentTarget.releasePointerCapture(event.pointerId);
-              dragRef.current = null;
-            }}
-            onPointerCancel={() => {
-              dragRef.current = null;
-            }}
-            className="relative mx-auto aspect-square w-full max-w-[16rem] cursor-grab touch-none overflow-hidden rounded-full bg-fill-3 shadow-[0_0_0_4px_var(--accent-soft)] active:cursor-grabbing"
+            ref={previewNode}
+            tabIndex={0}
+            role="group"
+            aria-label={`Enquadramento de ${name}. Setas movem, mais e menos mudam o zoom.`}
+            onKeyDown={onKeyDown}
+            className="relative mx-auto aspect-square w-full max-w-[16rem] cursor-grab touch-none select-none overflow-hidden rounded-full bg-fill-3 shadow-[0_0_0_4px_var(--accent-soft)] focus-visible:outline-offset-[-3px] active:cursor-grabbing"
           >
             <img
               draggable={false}
               src={imageUrl}
               alt={name}
+              onLoad={(event) => {
+                const { naturalWidth: width, naturalHeight: height } = event.currentTarget;
+                if (width > 0 && height > 0) setImage({ width, height });
+              }}
               style={avatarImageStyle(crop)}
-              className="size-full select-none object-cover"
+              className="pointer-events-none size-full select-none object-cover"
             />
           </div>
           <p className="text-center text-subhead text-label-2">{name}</p>
@@ -108,12 +151,7 @@ export function AvatarCropEditor({
               max="2.5"
               step="0.05"
               value={crop.zoom}
-              onChange={(event) =>
-                setCrop((current) => ({
-                  ...current,
-                  zoom: Number(event.target.value),
-                }))
-              }
+              onChange={(event) => setCrop((current) => zoomTo(current, Number(event.target.value)))}
               className="h-11 w-full accent-[var(--accent)]"
             />
           </label>

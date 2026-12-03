@@ -14,7 +14,7 @@ import { DateTimeField } from "@/components/ui/date-picker";
 import { Notice, TextArea } from "@/components/ui/form";
 import { ListRow, ListSection } from "@/components/ui/list";
 import { Segmented } from "@/components/ui/segmented";
-import { Sheet } from "@/components/ui/sheet";
+import { DiscardGuard, Sheet, SheetClose } from "@/components/ui/sheet";
 import { TextField } from "@/components/ui/text-field";
 import { errorText } from "@/lib/club-rpc";
 import {
@@ -147,6 +147,7 @@ export function MeetingCreateSheet({
       description={manager ? undefined : "Um administrador aprova a proposta."}
     >
       <form onSubmit={submit} className="space-y-4 pt-1">
+        <DiscardGuard value={{ title, mode, date, placeName, placeUrl, notes }} />
         <TextField
           label="Título (opcional)"
           value={title}
@@ -258,6 +259,7 @@ export function MeetingEditSheet({
   return (
     <Sheet open={open} onOpenChange={onOpenChange} title="Editar encontro">
       <form onSubmit={submit} className="space-y-4 pt-1">
+        <DiscardGuard value={{ title, mode, date, placeName, placeUrl, notes }} />
         <TextField
           label="Título (opcional)"
           value={title}
@@ -360,6 +362,7 @@ export function SuggestOptionSheet({
       description="Sua sugestão já conta como “posso”."
     >
       <form onSubmit={submit} className="space-y-4 pt-1">
+        <DiscardGuard value={{ date, name, url }} />
         {shown === "time" ? (
           <DateField label="Data e hora" value={date} onChange={setDate} required />
         ) : (
@@ -469,6 +472,7 @@ export function DecideSheet({
   return (
     <Sheet open={open} onOpenChange={onOpenChange} title="Decidir data e lugar" description={detail.meeting.label}>
       <form onSubmit={submit} className="space-y-6 pt-1">
+        <DiscardGuard value={{ time, place, date, placeName, placeUrl }} />
         <ListSection title="Data e hora">
           {times.map((option) => (
             <ListRow
@@ -575,6 +579,7 @@ export function CancelMeetingSheet({
       description={meeting.label}
     >
       <form onSubmit={submit} className="space-y-4 pt-1">
+        <DiscardGuard value={reason} />
         <p className="px-1 text-subhead text-label-2">
           {withdraw
             ? "A proposta sai da lista do clube. Não dá para desfazer."
@@ -651,10 +656,11 @@ export function RsvpReasonSheet({
           hint={`${reason.length} de ${RSVP_REASON_MAX_LENGTH} · aparece na lista de presença`}
           className="min-h-24"
         />
+        <DiscardGuard value={reason} />
         <div className="grid grid-cols-2 gap-2">
-          <Button variant="gray" onClick={() => onOpenChange(false)}>
-            Agora não
-          </Button>
+          <SheetClose asChild>
+            <Button variant="gray">Agora não</Button>
+          </SheetClose>
           <Button type="submit" loading={busy}>
             Salvar
           </Button>

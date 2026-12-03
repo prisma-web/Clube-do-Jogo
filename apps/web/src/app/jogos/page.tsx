@@ -159,7 +159,7 @@ export default function AllGamesPage() {
   const { isDemo, selectedMonth, user } = useApp();
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [view, setView] = useExploreView();
-  const [savedSource, setSource] = usePersistentState<DiscoverSource>(
+  const [savedSource, setSource, sourceReady] = usePersistentState<DiscoverSource>(
     "discover:source:v2",
     "popular",
   );
@@ -182,15 +182,19 @@ export default function AllGamesPage() {
   }, [linkFilters, linkOrder, linkSearch, setSource]);
   const [typedSearch, setDraftSearch] = useState<string | null>(null);
   const draftSearch = typedSearch ?? urlSearch;
-  const search = useDebouncedValue(draftSearch.trim(), 350);
+  const debouncedSearch = useDebouncedValue(draftSearch.trim(), 350);
+  const search = typedSearch === null ? urlSearch.trim() : debouncedSearch;
   useEffect(() => {
     if (typedSearch !== null) replaceUrlParams({ q: search || null });
   }, [search, typedSearch]);
-  const [genre, setGenre] = usePersistentState("discover:genre", "");
-  const [platform, setPlatform] = usePersistentState("discover:platform", "");
-  const [year, setYear] = usePersistentState("discover:year", "");
+  const [genre, setGenre, genreReady] = usePersistentState("discover:genre", "");
+  const [platform, setPlatform, platformReady] = usePersistentState("discover:platform", "");
+  const [year, setYear, yearReady] = usePersistentState("discover:year", "");
+  const [yearTyped, setYearTyped] = useState(false);
   const debouncedYear = useDebouncedValue(year.trim(), 450);
-  const yearFilter = YEAR_PATTERN.test(debouncedYear) ? debouncedYear : "";
+  const settledYear = yearTyped ? debouncedYear : year.trim();
+  const yearFilter = YEAR_PATTERN.test(settledYear) ? settledYear : "";
+  const filtersReady = sourceReady && genreReady && platformReady && yearReady;
   const [loadingMore, setLoadingMore] = useState(false);
   const [loadMoreError, setLoadMoreError] = useState({ key: "", message: "" });
   const voteMonth = shiftMonth(selectedMonth, 1);
@@ -215,7 +219,7 @@ export default function AllGamesPage() {
       });
       return readDiscoverPage(params, "Não foi possível carregar os jogos.");
     },
-    true,
+    filtersReady,
     { keepPrevious: true, isEmpty: (page) => page.items.length === 0, merge: keepLoadedPages },
   );
   const items = catalog.data?.items || [];
@@ -295,7 +299,7 @@ export default function AllGamesPage() {
             {sources
               .filter((item) => !localCatalogPreview || item.value !== "rated")
               .map(({ value, label, Icon }) => (
-                <Chip key={value} role="radio" selected={source === value} onClick={() => setSource(value)}>
+                <Chip key={value} role="radio" selected={sourceReady && source === value} onClick={() => setSource(value)}>
                   <Icon aria-hidden />
                   {label}
                 </Chip>
@@ -423,7 +427,10 @@ export default function AllGamesPage() {
             min="1970"
             max="2035"
             value={year}
-            onChange={(event) => setYear(event.target.value)}
+            onChange={(event) => {
+              setYearTyped(true);
+              setYear(event.target.value);
+            }}
             placeholder="Todos"
           />
           <div className="grid grid-cols-2 gap-3 pt-2">
