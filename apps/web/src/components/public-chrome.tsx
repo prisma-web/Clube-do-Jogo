@@ -7,8 +7,8 @@ import { ButtonLink } from "@/components/ui/button";
 
 export function isPublicBrowsePath(pathname: string) {
   return (
-    /^\/perfil\/[^/]+(?:\/(?:seguidores|seguindo|diario|listas))?$/.test(pathname) ||
-    /^\/listas\/[^/]+$/.test(pathname) ||
+    /^\/perfil\/[^/]+(?:\/(?:seguidores|seguindo|diario|resenhas|listas))?$/.test(pathname) ||
+    /^\/(?:listas|novidades)\/[^/]+$/.test(pathname) ||
     pathname === "/inicio" ||
     pathname === "/jogos" ||
     /^\/jogos\/[^/]+$/.test(pathname)

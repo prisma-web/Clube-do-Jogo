@@ -4,7 +4,7 @@ import { formatMonth } from './dates';
 import type { GotyAudience, GotyCategorySection, GotyEventStatus } from './goty';
 import type { LibraryQuickFilter, LibrarySortMode } from './library';
 import type { RetrospectiveHighlightKind, RetrospectiveScope } from './retrospective';
-import type { ProfileNumber, ProfileTab } from './profile-view';
+import type { ProfileNumber } from './profile-view';
 import type { AppRole, DiscoverSource, ProgressStatus, RatingCriterion, VoteChoice, VoteReason } from './types';
 
 export const voteChoiceLabels: Readonly<Record<VoteChoice, string>> = {
@@ -40,12 +40,6 @@ export const cycleNextStepLabels: Readonly<Record<CycleNextStep, string>> = {
   log: 'Registrar',
   rate: 'Dar minha nota',
   done: 'Registrar',
-};
-
-export const profileTabLabels: Readonly<Record<ProfileTab, string>> = {
-  diario: 'Diário',
-  jogos: 'Jogos',
-  listas: 'Listas',
 };
 
 export const profileNumberLabels: Readonly<Record<ProfileNumber, { one: string; many: string }>> = {

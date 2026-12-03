@@ -1,9 +1,8 @@
 import { redirect } from "next/navigation";
-import { libraryHrefForDiaryTab } from "@/lib/sections";
+import { libraryHrefForDiary } from "@/lib/sections";
 
 export default async function LegacyDiaryRoute({ searchParams }: {
-  searchParams: Promise<{ aba?: string | string[] }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { aba } = await searchParams;
-  redirect(libraryHrefForDiaryTab(typeof aba === "string" ? aba : null));
+  redirect(libraryHrefForDiary(await searchParams));
 }
