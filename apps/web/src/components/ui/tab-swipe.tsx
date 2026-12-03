@@ -4,6 +4,7 @@ import { animate, type AnimationPlaybackControls } from "motion/react";
 import { useCallback, useLayoutEffect, useRef, type HTMLAttributes, type ReactNode } from "react";
 import { motionTokens, prefersReducedMotion } from "@/lib/motion";
 import { isRestoringScroll, moveWithinPage, scrollBeforeUpdate } from "@/lib/scroll-restoration";
+import { swallowNextClick } from "./hold-press";
 import {
   TAB_SWIPE,
   entranceOffset,
@@ -220,6 +221,7 @@ function onEnd(e: TouchEvent) {
   if (!t || ![...e.changedTouches].some((x) => x.identifier === t.id)) return;
   track = null;
   if (!t.locked) return;
+  swallowNextClick();
   const dx = t.dx;
   const f = follow(t, dx);
   const width = t.el?.clientWidth || innerWidth;

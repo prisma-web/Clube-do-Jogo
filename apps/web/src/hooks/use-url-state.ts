@@ -1,7 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
-import { usePersistentState } from './use-persistent-state';
+import { useCallback, useMemo, useSyncExternalStore } from 'react';
 
 const URL_CHANGE_EVENT = 'clube-do-jogo:url-change';
 const OVERLAY_KEYS = ['modal', 'item', 'action', 'modalTab', 'source', 'image'] as const;
@@ -62,25 +61,6 @@ export function useUrlParams() {
     if (!href) return new URLSearchParams();
     return new URL(href).searchParams;
   }, [href]);
-}
-
-export function useUrlTab<T extends string>(key: string, values: readonly T[], fallback: T) {
-  const params = useUrlParams();
-  const candidate = params.get(key);
-  const storageScope = typeof window === 'undefined' ? key : `${window.location.pathname}:${key}`;
-  const [stored, setStored, storedReady] = usePersistentState<T>(`tab:${storageScope}`, fallback);
-  const storedValue = values.includes(stored) ? stored : fallback;
-  const fromUrl = values.includes(candidate as T);
-  const value = fromUrl ? candidate as T : storedValue;
-  useEffect(() => {
-    if (values.includes(candidate as T) && candidate !== stored) setStored(candidate as T);
-  }, [candidate, setStored, stored, values]);
-  const setValue = useCallback((next: T) => {
-    if (next === value) return;
-    setStored(next);
-    replaceUrl({ [key]: next === fallback ? null : next });
-  }, [fallback, key, setStored, value]);
-  return [value, setValue, fromUrl || storedReady] as const;
 }
 
 export function useUrlQuery() {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type KeyboardEvent, type RefObject } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { Check, Plus, RotateCcw, X } from "lucide-react";
 import {
   BACKDROP_TONES,
@@ -104,6 +104,7 @@ function ToneSwatches({ value, onChange }: { value: string; onChange: (key: stri
 function Editor({
   seed,
   frameRef,
+  identity,
   startingGames,
   options,
   initial,
@@ -113,6 +114,7 @@ function Editor({
 }: {
   seed: string;
   frameRef?: RefObject<HTMLElement | null>;
+  identity: ReactNode;
   startingGames: readonly ShowcaseGame[];
   options: readonly ShowcaseGame[];
   initial: ProfileShowcase;
@@ -200,6 +202,7 @@ function Editor({
         intensity={intensity}
         selected={selected}
         frameRef={frameRef}
+        identity={identity}
         onSelect={setSelected}
         onFraming={(id, value) => setFraming((map) => ({ ...map, [id]: value }))}
         onRemove={remove}
@@ -213,12 +216,12 @@ function Editor({
           </span>
         </h3>
         {initial.gameIds ? (
-          <Button variant="tinted" size="sm" className="mb-3 ml-4" disabled={saving} onClick={() => void restore()}>
+          <Button variant="tinted" size="sm" className="mb-3 sm:ml-4" disabled={saving} onClick={() => void restore()}>
             <RotateCcw aria-hidden />
             Restaurar capa automática
           </Button>
         ) : (
-          <p className="mb-2 px-4 text-footnote text-label-2">Automática: acompanha seus favoritos até você mudar algo aqui.</p>
+          <p className="list-note mb-2 px-4 text-footnote text-label-2">Automática: acompanha seus favoritos até você mudar algo aqui.</p>
         )}
         {games.length > 0 && (
           <ol className={cn("card relative divide-y divide-separator", sort.draggingId ? "overflow-visible" : "overflow-hidden")}>
@@ -252,7 +255,7 @@ function Editor({
         )}
         {rest.length > 0 && (
           <>
-            <p className="mb-1.5 mt-4 px-4 text-footnote text-label-2">
+            <p className="list-note mb-1.5 mt-4 px-4 text-footnote text-label-2">
               {full ? "O fundo tem até 5 jogos. Tire um para pôr outro." : "Toque num jogo para pôr no fundo."}
             </p>
             <ul className="card divide-y divide-separator overflow-hidden">
@@ -274,7 +277,7 @@ function Editor({
             </ul>
           </>
         )}
-        {!byId.size && <p className="px-4 text-subhead text-label-2">Marque jogos com ♥ para usá-los no fundo.</p>}
+        {!byId.size && <p className="list-note px-4 text-subhead text-label-2">Marque jogos com ♥ para usá-los no fundo.</p>}
       </section>
 
       <section className="mt-6">
@@ -319,6 +322,7 @@ export function ShowcaseEditor({
   onOpenChange,
   seed,
   frameRef,
+  identity,
   games,
   options,
   showcase,
@@ -330,6 +334,7 @@ export function ShowcaseEditor({
   onOpenChange: (open: boolean) => void;
   seed: string;
   frameRef?: RefObject<HTMLElement | null>;
+  identity: ReactNode;
   games: readonly ShowcaseGame[];
   options: readonly ShowcaseGame[] | undefined;
   showcase: ProfileShowcase | undefined;
@@ -355,6 +360,7 @@ export function ShowcaseEditor({
             <Editor
               seed={seed}
               frameRef={frameRef}
+              identity={identity}
               startingGames={games}
               options={options}
               initial={showcase}

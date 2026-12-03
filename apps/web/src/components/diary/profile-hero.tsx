@@ -14,7 +14,7 @@ import type { ProfileWithGames } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { FavoritesEditor, useFavorites } from "./favorites-editor";
 import { FavoritesShowcase, FavoritesShowcaseSkeleton } from "./favorites-showcase";
-import { HERO_DISSOLVE, ProfileBackdrop } from "./profile-backdrop";
+import { BACKDROP_OVERHANG, IDENTITY_OVER_BAND, ProfileBackdrop } from "./profile-backdrop";
 import { useDiaryLogs, useProfileStats } from "./profile-diary-sections";
 import { ProfileNumbers } from "./profile-numbers";
 import { personal, useDiary } from "./scope";
@@ -22,7 +22,7 @@ import { ShowcaseEditor } from "./showcase-editor";
 
 const BAND =
   "-mx-4 -mt-3 h-[clamp(8.5rem,21svh,11rem)] sm:-mx-8 sm:h-56 min-[900px]:mx-0 min-[900px]:mt-0 min-[900px]:h-64";
-const BACKDROP_BOX = "inset-x-0 top-0 h-[calc(100%+3rem)] sm:h-[calc(100%+4rem)]";
+const BACKDROP_BOX = cn("inset-x-0 top-0", BACKDROP_OVERHANG);
 
 export const ProfileHero = personal(function ProfileHero({
   profileId,
@@ -105,7 +105,7 @@ export const ProfileHero = personal(function ProfileHero({
             seed={profileId}
             tone={backdropTone(showcase.data?.tone)}
             intensity={backdropIntensity(showcase.data?.intensity)}
-            className={cn(BACKDROP_BOX, HERO_DISSOLVE, "min-[900px]:rounded-t-card")}
+            className={cn(BACKDROP_BOX, "min-[900px]:rounded-t-card")}
           />
         )}
         <div className="absolute inset-x-0 top-0 flex items-start justify-between p-3 sm:px-8 min-[900px]:px-4">
@@ -152,7 +152,7 @@ export const ProfileHero = personal(function ProfileHero({
           </div>
         </div>
       </div>
-      <div className="relative -mt-11 sm:-mt-14">
+      <div className={cn("relative", IDENTITY_OVER_BAND)}>
         {identity}
         <ProfileNumbers profileId={profileId} mine={mine} />
       </div>
@@ -165,6 +165,7 @@ export const ProfileHero = personal(function ProfileHero({
             onOpenChange={setEditingShowcase}
             seed={profileId}
             frameRef={frameRef}
+            identity={identity}
             games={games}
             options={loading ? undefined : favorites.data && [...entries.map((entry) => entry.game), ...(entries.length ? [] : played)]}
             showcase={showcase.data}

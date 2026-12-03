@@ -18,20 +18,12 @@ import { cn } from "@/lib/utils";
 const GRAIN =
   "url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.5 0 0 0 0 0.5 0 0 0 0 0.5 0 0 0 0.9 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>\")";
 
-const DISSOLVE_LAYERS = [
-  "linear-gradient(to bottom, #000 calc(100% - 52px), transparent 100%)",
-  "radial-gradient(var(--dissolve-rx, 230px) var(--dissolve-ry, 94px) at 50% 100%, transparent 52%, rgb(0 0 0 / 0.5) 76%, #000 100%)",
-  "linear-gradient(to right, transparent, #000 5%, #000 95%, transparent)",
-].join(", ");
-const DISSOLVE: React.CSSProperties = {
-  maskImage: DISSOLVE_LAYERS,
-  maskComposite: "intersect",
-  WebkitMaskImage: DISSOLVE_LAYERS,
-  WebkitMaskComposite: "source-in, source-in",
-};
+const DISSOLVE = "linear-gradient(to bottom, #000 calc(100% - 5rem), transparent 100%)";
 
 export const BACKDROP_CUT = "[--cut:3rem] sm:[--cut:5rem]";
-export const HERO_DISSOLVE = "[--dissolve-rx:230px] [--dissolve-ry:94px] sm:[--dissolve-rx:250px] sm:[--dissolve-ry:123px]";
+export const BACKDROP_OVERHANG = "h-[calc(100%+3rem)] sm:h-[calc(100%+4rem)]";
+export const IDENTITY_IN_BACKDROP = "top-[calc(100%-5.75rem)] sm:top-[calc(100%-7.5rem)]";
+export const IDENTITY_OVER_BAND = "-mt-11 sm:-mt-14";
 
 const TARGET_LUMINANCE = 0.3;
 
@@ -126,7 +118,7 @@ export function ProfileBackdrop({
         BACKDROP_CUT,
         className,
       )}
-      style={DISSOLVE}
+      style={{ maskImage: DISSOLVE, WebkitMaskImage: DISSOLVE }}
     >
       {slots.map(({ id, url, framing = DEFAULT_FRAMING }, index) => {
         const sample = tones[index];
@@ -176,15 +168,15 @@ export function ProfileBackdrop({
                   <BlankCover tone={tone} shade={BLANK_SHADES[index]} />
                 )}
                 <span className="absolute inset-0 bg-[hsl(198_50%_9%)] mix-blend-lighten" />
-                <span className="absolute inset-0 bg-[radial-gradient(ellipse_70%_65%_at_50%_45%,transparent_40%,rgb(0_0_0/0.6))]" />
+                <span className="absolute inset-0 bg-[radial-gradient(ellipse_80%_80%_at_50%_45%,transparent_55%,rgb(0_0_0/0.25))]" />
               </div>
             </div>
           </div>
         );
       })}
-      <span className="absolute inset-0 bg-[color-mix(in_srgb,var(--bg)_22%,transparent)]" />
+      <span className="absolute inset-0 bg-[color-mix(in_srgb,var(--bg)_10%,transparent)]" />
       <span className="absolute inset-0 bg-[light-dark(rgb(255_255_255/0.2),transparent)]" />
-      <span className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_40%,transparent_45%,light-dark(rgb(0_0_0/0.12),rgb(0_0_0/0.6))_100%)]" />
+      <span className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_40%,transparent_60%,light-dark(rgb(0_0_0/0.06),rgb(0_0_0/0.22))_100%)]" />
       <span className="absolute inset-0 opacity-30 mix-blend-overlay" style={{ backgroundImage: GRAIN }} />
     </div>
   );

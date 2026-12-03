@@ -198,6 +198,26 @@ for (const [name, device] of Object.entries(devices)) {
       await expect.poll(() => scrollY(page)).toBe(perfil);
     });
 
+    test('a section entered again starts on its first tab; Back returns to the tab that was left', async ({ page }) => {
+      await open(page, '/diario', '[role="tab"]');
+      const tab = page.locator('main [role="tab"]');
+      await tab.filter({ hasText: 'Jogos' }).click();
+      await expect(page).toHaveURL(/aba=jogos/);
+      const before = await scrollTo(page, 600);
+      await tabLink(page, 'Explorar').click();
+      await page.waitForURL('**/jogos');
+      await tabLink(page, 'Diário').click();
+      await page.waitForURL('**/diario');
+      await expect(page.locator('main [role="tab"][aria-selected="true"]')).toHaveText('Diário');
+      expect(await scrollY(page)).toBe(0);
+      await page.goBack();
+      await page.waitForURL('**/jogos');
+      await page.goBack();
+      await page.waitForURL(/diario\?aba=jogos/);
+      await expect(page.locator('main [role="tab"][aria-selected="true"]')).toHaveText('Jogos');
+      await expect.poll(() => scrollY(page)).toBe(before);
+    });
+
     test('the active section scrolls to the top, smoothly', async ({ page }) => {
       await open(page, '/jogos', 'main a[href^="/jogos/"]');
       await scrollTo(page, 900);

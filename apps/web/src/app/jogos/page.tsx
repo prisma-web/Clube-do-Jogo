@@ -1,5 +1,5 @@
 "use client";
-import { discoverSourceLabels, exploreSource } from "@clube-do-jogo/domain";
+import { discoverSourceLabels } from "@clube-do-jogo/domain";
 import { gamePlatformIds } from "@/lib/catalog-taxonomy";
 import { useClub } from "@/components/club-provider";
 import { CatalogPending } from "@/components/catalog-pending";
@@ -9,6 +9,7 @@ import { CalendarClock, CloudOff, Search, SlidersHorizontal, Disc3, Star, Users,
 import { shiftMonth } from "@/lib/utils";
 import type { DiscoverItem, DiscoverSource } from "@/lib/types";
 import { useStaleQuery } from "@/hooks/use-stale-query";
+import { useTabParam } from "@/components/ui/use-tab-param";
 import { replaceUrlParams, useUrlParams } from "@/hooks/use-url-state";
 import { useApp } from "@/components/app-provider";
 import { GameCollection, GameCollectionSkeleton, type GameEntry } from "@/components/game/game-card";
@@ -43,6 +44,7 @@ const sources: Array<{
   { value: "rated", label: discoverSourceLabels.rated, Icon: Star },
   { value: "anticipated", label: discoverSourceLabels.anticipated, Icon: CalendarClock },
 ];
+const SOURCE_VALUES = sources.map((item) => item.value);
 const localCatalogPreview =
   clientLocalDevelopment() &&
   process.env.NEXT_PUBLIC_LOCAL_CATALOG_FULLSTACK === "true";
@@ -187,26 +189,21 @@ export default function AllGamesPage() {
   const { isDemo, selectedMonth, user } = useApp();
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [scale] = useRatingScale();
-  const [savedSource, setSource, sourceReady] = usePersistentState<DiscoverSource>(
-    "discover:source:v2",
-    "recent",
-  );
-  const source = localCatalogPreview && savedSource === "rated" ? "recent" : exploreSource(savedSource);
+  const [chosenSource, setSource] = useTabParam("ordem", SOURCE_VALUES, "recent");
+  const source = localCatalogPreview && chosenSource === "rated" ? "recent" : chosenSource;
   const params = useUrlParams();
   const urlSearch = params.get("q") || "";
   const searchInput = useRef<HTMLInputElement>(null);
-  const linkOrder = params.get("ordem");
   const linkSearch = params.get("buscar");
   const linkFilters = params.get("filtros");
   useEffect(() => {
-    if (!linkOrder && !linkSearch && !linkFilters) return;
+    if (!linkSearch && !linkFilters) return;
     queueMicrotask(() => {
-      if (sources.some((item) => item.value === linkOrder)) setSource(linkOrder as DiscoverSource);
       if (linkFilters) setFiltersOpen(true);
       if (linkSearch) searchInput.current?.focus();
-      replaceUrlParams({ ordem: null, buscar: null, filtros: null });
+      replaceUrlParams({ buscar: null, filtros: null });
     });
-  }, [linkFilters, linkOrder, linkSearch, setSource]);
+  }, [linkFilters, linkSearch]);
   const [typedSearch, setDraftSearch] = useState<string | null>(null);
   const draftSearch = typedSearch ?? urlSearch;
   const debouncedSearch = useDebouncedValue(draftSearch.trim(), 350);
@@ -221,7 +218,7 @@ export default function AllGamesPage() {
   const debouncedYear = useDebouncedValue(year.trim(), 450);
   const settledYear = yearTyped ? debouncedYear : year.trim();
   const yearFilter = YEAR_PATTERN.test(settledYear) ? settledYear : "";
-  const filtersReady = sourceReady && genreReady && platformReady && yearReady;
+  const filtersReady = genreReady && platformReady && yearReady;
   const [loadingMore, setLoadingMore] = useState(false);
   const [loadMoreError, setLoadMoreError] = useState({ key: "", message: "" });
   const voteMonth = shiftMonth(selectedMonth, 1);
@@ -326,7 +323,7 @@ export default function AllGamesPage() {
           {sources
             .filter((item) => !localCatalogPreview || item.value !== "rated")
             .map(({ value, label, Icon }) => (
-              <Chip key={value} role="radio" selected={sourceReady && source === value} onClick={() => setSource(value)}>
+              <Chip key={value} role="radio" selected={source === value} onClick={() => setSource(value)}>
                 <Icon aria-hidden />
                 {label}
               </Chip>

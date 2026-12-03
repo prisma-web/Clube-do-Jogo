@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { createContext, useContext, useRef, useState } from "react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import Link from "@/components/app-link";
 import { useBackDismiss } from "@/hooks/use-back-dismiss";
@@ -22,10 +22,36 @@ export function useDismissableOpen(props: {
   return { open, onOpenChange };
 }
 
+const ToggleMenuContext = createContext<() => void>(() => {});
+
 export function Menu(props: React.ComponentProps<typeof DropdownMenu.Root>) {
-  return <DropdownMenu.Root {...props} {...useDismissableOpen(props)} />;
+  const state = useDismissableOpen(props);
+  return (
+    <ToggleMenuContext.Provider value={() => state.onOpenChange(!state.open)}>
+      <DropdownMenu.Root {...props} {...state} />
+    </ToggleMenuContext.Provider>
+  );
 }
-export const MenuTrigger = DropdownMenu.Trigger;
+
+export function MenuTrigger({ onPointerDown, onClick, ...props }: React.ComponentProps<typeof DropdownMenu.Trigger>) {
+  const toggle = useContext(ToggleMenuContext);
+  const openedOnPress = useRef(false);
+  return (
+    <DropdownMenu.Trigger
+      {...props}
+      onPointerDown={(event) => {
+        onPointerDown?.(event);
+        openedOnPress.current = event.pointerType === "mouse";
+        if (!openedOnPress.current) event.preventDefault();
+      }}
+      onClick={(event) => {
+        onClick?.(event);
+        if (!openedOnPress.current && !event.defaultPrevented) toggle();
+        openedOnPress.current = false;
+      }}
+    />
+  );
+}
 
 export function MenuContent({
   className,

@@ -137,7 +137,7 @@ export function GamePicker({
               <Rows games={offered} taken={taken} onPick={onPick} />
             </section>
           ) : (
-            <p className="px-4 pt-2 text-subhead text-label-2">Digite pelo menos duas letras do nome do jogo.</p>
+            <p className="list-note px-4 pt-2 text-subhead text-label-2">Digite pelo menos duas letras do nome do jogo.</p>
           )
         ) : search && (search.games.length > 0 || !waiting) ? (
           search.error ? (

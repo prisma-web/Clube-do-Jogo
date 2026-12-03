@@ -147,6 +147,7 @@ export function Sheet({
             </header>
             <div
               data-kb-pad=""
+              data-sheet-body=""
               className={cn("min-h-0 flex-1 overflow-y-auto overscroll-contain px-4", !footer && "pb-5")}
             >
               <DirtyContext.Provider value={report}>{children}</DirtyContext.Provider>

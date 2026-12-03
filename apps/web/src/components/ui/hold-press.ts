@@ -27,16 +27,20 @@ export function vibrate(ms: number) {
 }
 
 export function swallowNextClick(at?: { x: number; y: number }) {
-  const handler = (event: Event) => {
+  const stop = () => {
     window.removeEventListener("click", handler, true);
+    window.removeEventListener("pointerdown", stop, true);
     window.clearTimeout(timer);
-    const click = event as globalThis.MouseEvent;
-    if (at && Math.hypot(click.clientX - at.x, click.clientY - at.y) > 24) return;
+  };
+  const handler = (event: globalThis.MouseEvent) => {
+    stop();
+    if (at && Math.hypot(event.clientX - at.x, event.clientY - at.y) > 24) return;
     event.preventDefault();
     event.stopPropagation();
   };
   window.addEventListener("click", handler, true);
-  const timer = window.setTimeout(() => window.removeEventListener("click", handler, true), 450);
+  window.addEventListener("pointerdown", stop, true);
+  const timer = window.setTimeout(stop, 450);
 }
 
 export function restoreFocus(el: HTMLElement | null | undefined, menuSelector: string) {
