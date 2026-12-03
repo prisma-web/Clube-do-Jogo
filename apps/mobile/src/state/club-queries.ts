@@ -1,8 +1,14 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import type { CycleState } from '@clube-do-jogo/data';
-import type { ClubMeetingSummary } from '@clube-do-jogo/domain';
+import { withSummaryRsvp, type ClubMeetingSummary, type RsvpStatus } from '@clube-do-jogo/domain';
 import { getMobileClubSupabaseClient } from '@/platform';
 import { useAppInternal } from './app-provider';
+
+type AppContext = ReturnType<typeof useAppInternal>;
+
+function meetingsKey(context: AppContext) {
+  return ['club-meetings', context.sessionEpoch, context.userId, context.clubId] as const;
+}
 
 export function useClubCycles() {
   const context = useAppInternal();
@@ -16,7 +22,7 @@ export function useClubCycles() {
 export function useClubMeetings() {
   const context = useAppInternal();
   return useQuery<ClubMeetingSummary[], Error>({
-    queryKey: ['club-meetings', context.sessionEpoch, context.userId, context.clubId],
+    queryKey: meetingsKey(context),
     enabled: context.ready && Boolean(context.userId) && Boolean(context.clubId) && !context.isDemo,
     staleTime: 60_000,
     queryFn: async () => {
@@ -26,6 +32,28 @@ export function useClubMeetings() {
       if (error) throw new Error('Não foi possível carregar os encontros.');
       return (data || []) as unknown as ClubMeetingSummary[];
     },
+  });
+}
+
+export function useMeetingAnswer() {
+  const context = useAppInternal();
+  const key = meetingsKey(context);
+  return useMutation<void, Error, { meetingId: string; status: RsvpStatus }, { previous?: ClubMeetingSummary[] }>({
+    mutationFn: async ({ meetingId, status }) => {
+      const supabase = getMobileClubSupabaseClient(context.clubId);
+      const result = await supabase?.rpc('set_meeting_rsvp', { target_meeting: meetingId, rsvp_status: status });
+      if (!result || result.error) throw new Error('Não foi possível registrar sua resposta.');
+    },
+    onMutate: async ({ meetingId, status }) => {
+      await context.queryClient.cancelQueries({ queryKey: key });
+      const previous = context.queryClient.getQueryData<ClubMeetingSummary[]>(key);
+      if (previous) context.queryClient.setQueryData(key, withSummaryRsvp(previous, meetingId, status));
+      return { previous };
+    },
+    onError: (_error, _variables, rollback) => {
+      if (rollback?.previous) context.queryClient.setQueryData(key, rollback.previous);
+    },
+    onSettled: () => context.queryClient.invalidateQueries({ queryKey: key }),
   });
 }
 

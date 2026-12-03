@@ -1,4 +1,5 @@
 import type { ClubBadge, ClubBadgeKind } from './badges';
+import type { CycleNextStep } from './club-view';
 import { formatMonth } from './dates';
 import type { GotyCategorySection, GotyEventStatus } from './goty';
 import type { LibraryQuickFilter, LibrarySortMode } from './library';
@@ -31,6 +32,14 @@ export const progressStatusLabels: Readonly<Record<ProgressStatus, string>> = {
   not_started: 'Não iniciado',
   started: 'Comecei',
   finished: 'Finalizado',
+};
+
+export const cycleNextStepLabels: Readonly<Record<CycleNextStep, string>> = {
+  start: 'Começar a jogar',
+  resume: 'Voltar a jogar',
+  log: 'Registrar',
+  rate: 'Dar minha nota',
+  done: 'Registrar',
 };
 
 export const profileTabLabels: Readonly<Record<ProfileTab, string>> = {
