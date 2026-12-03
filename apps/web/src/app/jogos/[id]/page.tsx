@@ -440,7 +440,7 @@ function GamePage() {
             <section>
               <SectionHeader title="Galeria" />
               <div className="-mx-4 mt-2 sm:-mx-8 min-[900px]:-mx-10 min-[1400px]:-mx-14">
-                <GameGallery title={game.title} images={galleryImages} />
+                <GameGallery gameId={game.id} title={game.title} images={galleryImages} />
               </div>
             </section>
           )}

@@ -7,27 +7,31 @@ import { useApp } from "@/components/app-provider";
 import { ComposerDock } from "@/components/conversation/composer";
 import { ImageGalleryDialog } from "@/components/game-gallery";
 import { Button } from "@/components/ui/button";
-import { Confirm } from "@/components/ui/confirm";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useAppBack } from "@/components/ui/page";
 import { Poster } from "@/components/ui/poster";
 import { DelayedSkeleton, Skeleton } from "@/components/ui/skeleton";
+import { useToast } from "@/components/ui/toast";
 import { NotesTimelineSkeleton } from "./skeleton";
 import { useBottomAnchor, useKeyboardInset } from "@/hooks/use-keyboard-inset";
 import { useStaleQuery } from "@/hooks/use-stale-query";
-import { useUrlDialog } from "@/hooks/use-url-state";
+import { replaceUrlParams, useUrlDialog, useUrlParams } from "@/hooks/use-url-state";
 import { fetchGame } from "@/lib/data";
+import { prefersReducedMotion } from "@/lib/motion";
 import { createClient } from "@/lib/supabase/client";
 import type { Game, LocalNote } from "@/lib/types";
 import { formatDayHeading } from "@/lib/when";
 import { NoteComposer, type NoteDraft } from "./note-composer";
 import { NoteEntry } from "./note-entry";
+import { noteImageCaption, noteImages } from "./note-media";
 import { NotesSyncPanel } from "./notes-sync-panel";
 import { buildTimeline, type TimelineSegment } from "./periods";
 import { useCyclePeriods } from "./use-cycle-periods";
 import { useGameNotes } from "./use-game-notes";
 
 const NEAR_END = 140;
+const UNDO_MS = 6000;
+const HIGHLIGHT_MS = 1600;
 
 function distanceToEnd() {
   return document.documentElement.scrollHeight - (window.scrollY + window.innerHeight);
@@ -72,6 +76,7 @@ function Timeline({
   segments,
   pendingIds,
   editingId,
+  highlightedId,
   onOpenImage,
   onEdit,
   onDelete,
@@ -79,6 +84,7 @@ function Timeline({
   segments: TimelineSegment<LocalNote>[];
   pendingIds?: Set<string>;
   editingId?: string | null;
+  highlightedId?: string | null;
   onOpenImage: (note: LocalNote) => void;
   onEdit?: (note: LocalNote) => void;
   onDelete?: (note: LocalNote) => void;
@@ -95,6 +101,7 @@ function Timeline({
                 note={note}
                 pending={pendingIds?.has(note.id)}
                 editing={editingId === note.id}
+                highlighted={highlightedId === note.id}
                 onOpenImage={onOpenImage}
                 onEdit={onEdit}
                 onDelete={onDelete}
@@ -138,13 +145,25 @@ function Journal({ gameId }: { gameId: string }) {
   const [column, setColumn] = useState<HTMLElement | null>(null);
   const [dockHeight, setDockHeight] = useState(0);
   const [editing, setEditing] = useState<LocalNote | null>(null);
-  const [deleting, setDeleting] = useState<LocalNote | null>(null);
+  const [hidden, setHidden] = useState<ReadonlySet<string>>(() => new Set());
+  const [highlightedId, setHighlightedId] = useState<string | null>(null);
   const gallery = useUrlDialog("gallery", { source: `notes-${gameId}` });
+  const toast = useToast();
 
-  const segments = useMemo(() => buildTimeline(notes || [], periods), [notes, periods]);
-  const images = useMemo(
-    () => (notes || []).flatMap((note) => (note.imageDataUrl ? [note.imageDataUrl] : [])),
-    [notes],
+  const visibleNotes = useMemo(
+    () => (notes && hidden.size ? notes.filter((note) => !hidden.has(note.id)) : notes),
+    [hidden, notes],
+  );
+  const segments = useMemo(() => buildTimeline(visibleNotes || [], periods), [visibleNotes, periods]);
+  const gallerySet = useMemo(() => noteImages(visibleNotes || []), [visibleNotes]);
+  const { images } = gallerySet;
+  const captions = useMemo(
+    () =>
+      gallerySet.noteIds.map((id) => {
+        const note = visibleNotes?.find((item) => item.id === id);
+        return note ? noteImageCaption(note.createdAt) : null;
+      }),
+    [gallerySet, visibleNotes],
   );
   const requestedImage = Number(gallery.getParam("image") || 0);
   const galleryIndex =
@@ -162,6 +181,10 @@ function Journal({ gameId }: { gameId: string }) {
   useLayoutEffect(() => {
     if (opened.current || !notes?.length) return;
     opened.current = true;
+    if (new URLSearchParams(window.location.search).get("nota")) {
+      pinned.current = false;
+      return;
+    }
     scrollToEnd();
     requestAnimationFrame(() => {
       if (pinned.current) scrollToEnd();
@@ -199,14 +222,111 @@ function Journal({ gameId }: { gameId: string }) {
   );
 
   const openImage = useCallback(
-    (note: LocalNote) => gallery.show({ image: images.indexOf(note.imageDataUrl!) }),
-    [gallery, images],
+    (note: LocalNote) => gallery.show({ image: Math.max(0, gallerySet.indexOf(note.id)) }),
+    [gallery, gallerySet],
+  );
+
+  const highlightTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(highlightTimer.current), []);
+  const focusNote = useCallback((id: string) => {
+    const element = document.getElementById(`note-${id}`);
+    if (!element) return false;
+    pinned.current = false;
+    element.scrollIntoView({ block: "center", behavior: prefersReducedMotion() ? "instant" : "smooth" });
+    window.clearTimeout(highlightTimer.current);
+    setHighlightedId(id);
+    highlightTimer.current = window.setTimeout(() => setHighlightedId(null), HIGHLIGHT_MS);
+    return true;
+  }, []);
+
+  const params = useUrlParams();
+  const requestedNote = params.get("nota");
+  useEffect(() => {
+    if (!requestedNote || !visibleNotes) return;
+    const found = visibleNotes.some((note) => note.id === requestedNote);
+    const frame = requestAnimationFrame(() => {
+      if (found) focusNote(requestedNote);
+      replaceUrlParams({ nota: null });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [focusNote, requestedNote, visibleNotes]);
+
+  const focusAfterViewer = useRef<string | null>(null);
+  const showImageNote = useCallback(
+    (index: number) => {
+      focusAfterViewer.current = gallerySet.noteIds[index] ?? null;
+      gallery.close();
+    },
+    [gallery, gallerySet],
+  );
+  const viewerClosed = useCallback(() => {
+    const id = focusAfterViewer.current;
+    focusAfterViewer.current = null;
+    if (id) focusNote(id);
+  }, [focusNote]);
+
+  const removeNote = useRef(state.remove);
+  useEffect(() => {
+    removeNote.current = state.remove;
+  });
+  const pendingDeletes = useRef(new Map<string, number>());
+  const unhide = useCallback((id: string) => {
+    setHidden((current) => {
+      if (!current.has(id)) return current;
+      const next = new Set(current);
+      next.delete(id);
+      return next;
+    });
+  }, []);
+  const commitDelete = useCallback(
+    (id: string) => {
+      const timer = pendingDeletes.current.get(id);
+      if (timer === undefined) return;
+      window.clearTimeout(timer);
+      pendingDeletes.current.delete(id);
+      void removeNote.current(id).finally(() => unhide(id));
+    },
+    [unhide],
+  );
+  useEffect(() => {
+    const pending = pendingDeletes.current;
+    const flush = () => {
+      for (const id of Array.from(pending.keys())) commitDelete(id);
+    };
+    window.addEventListener("pagehide", flush);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      flush();
+    };
+  }, [commitDelete]);
+  const deleteWithUndo = useCallback(
+    (note: LocalNote) => {
+      if (pendingDeletes.current.has(note.id)) return;
+      setEditing((current) => (current?.id === note.id ? null : current));
+      setHidden((current) => new Set(current).add(note.id));
+      pendingDeletes.current.set(
+        note.id,
+        window.setTimeout(() => commitDelete(note.id), UNDO_MS),
+      );
+      toast.show({
+        message: "Anotação excluída.",
+        duration: UNDO_MS,
+        undo: () => {
+          const timer = pendingDeletes.current.get(note.id);
+          if (timer === undefined) return;
+          window.clearTimeout(timer);
+          pendingDeletes.current.delete(note.id);
+          unhide(note.id);
+        },
+      });
+    },
+    [commitDelete, toast, unhide],
   );
 
   const ready = notes !== null;
   return (
     <div ref={setColumn} className="mx-auto w-full max-w-[720px] space-y-6">
-      <NotesJournalHeader gameId={gameId} game={game} count={notes?.length} />
+      <NotesJournalHeader gameId={gameId} game={game} count={visibleNotes?.length} />
       <NotesSyncPanel sync={sync} />
       {state.loadError && !ready ? (
         <EmptyState
@@ -220,14 +340,15 @@ function Journal({ gameId }: { gameId: string }) {
         />
       ) : (
         <DelayedSkeleton loading={!ready} fallback={<NotesTimelineSkeleton />}>
-          {notes?.length ? (
+          {visibleNotes?.length ? (
             <Timeline
               segments={segments}
               pendingIds={sync.unsentIds}
               editingId={editing?.id}
+              highlightedId={highlightedId}
               onOpenImage={openImage}
               onEdit={setEditing}
-              onDelete={setDeleting}
+              onDelete={deleteWithUndo}
             />
           ) : (
             <EmptyState
@@ -245,6 +366,7 @@ function Journal({ gameId }: { gameId: string }) {
       />
       <ComposerDock anchor={column} onHeight={setDockHeight}>
         <NoteComposer
+          gameId={gameId}
           draftKey={`clube-do-jogo:note-draft:${userId}:${gameId}`}
           disabled={!ready}
           editing={editing}
@@ -252,23 +374,6 @@ function Journal({ gameId }: { gameId: string }) {
           onSubmit={submit}
         />
       </ComposerDock>
-      <Confirm
-        open={Boolean(deleting)}
-        onOpenChange={(open) => {
-          if (!open) setDeleting(null);
-        }}
-        title="Excluir anotação?"
-        message="Ela sai deste aparelho e da sua conta."
-        confirmLabel="Excluir"
-        destructive
-        onConfirm={() => {
-          const note = deleting;
-          setDeleting(null);
-          if (!note) return;
-          if (editing?.id === note.id) setEditing(null);
-          void state.remove(note.id);
-        }}
-      />
       <ImageGalleryDialog
         title={game ? `anotações de ${game.title}` : "anotações"}
         images={images}
@@ -278,6 +383,9 @@ function Journal({ gameId }: { gameId: string }) {
         }}
         activeIndex={galleryIndex}
         onActiveIndexChange={(index) => gallery.setParam("image", index)}
+        captions={captions}
+        onCaption={showImageNote}
+        onClosed={viewerClosed}
       />
     </div>
   );
