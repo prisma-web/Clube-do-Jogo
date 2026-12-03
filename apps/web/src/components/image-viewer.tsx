@@ -8,6 +8,7 @@ import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { useBackDismiss } from '@/hooks/use-back-dismiss';
 import { prefersReducedMotion } from '@/lib/motion';
 import { cn } from '@/lib/utils';
+import { isDoubleTap, swipeTarget, TAP_DELAY_MS, verticalRelease } from './viewer-gestures';
 
 type Props = {
   title: string;
@@ -16,13 +17,16 @@ type Props = {
   onOpenChange: (open: boolean) => void;
   activeIndex: number;
   onActiveIndexChange: (index: number) => void;
+  captions?: ReadonlyArray<string | null | undefined>;
+  onCaption?: (index: number) => void;
+  action?: { label: string; icon: React.ReactNode; onSelect: (index: number) => void };
+  onClosed?: () => void;
 };
 
 const GAP = 24;
 const MAX_ZOOM = 4;
 const FRAME_MARGIN = 72;
 const DOUBLE_TAP_ZOOM = 2.5;
-const DOUBLE_TAP_MS = 280;
 const fly = { type: 'spring', visualDuration: 0.34, bounce: 0.08 } as const;
 const settle = { type: 'spring', visualDuration: 0.3, bounce: 0 } as const;
 
@@ -34,13 +38,16 @@ export function ImageViewer(props: Props) {
     if (props.open) setSession(current => (current ?? 0) + 1);
   }
   if (session === null || !props.images.length) return null;
-  return <Viewer key={session} {...props} onExited={() => setSession(current => (current === session ? null : current))} />;
+  return <Viewer key={session} {...props} onExited={() => {
+    setSession(current => (current === session ? null : current));
+    props.onClosed?.();
+  }} />;
 }
 
 type Geometry = { x: number; y: number; scale: number; clipX: number; clipY: number; radius: number; fade: boolean };
 const AT_REST: Geometry = { x: 0, y: 0, scale: 1, clipX: 0, clipY: 0, radius: 0, fade: false };
 
-function Viewer({ title, images, open, onOpenChange, activeIndex, onActiveIndexChange, onExited }: Props & { onExited: () => void }) {
+function Viewer({ title, images, open, onOpenChange, activeIndex, onActiveIndexChange, captions, onCaption, action, onExited }: Props & { onExited: () => void }) {
   const last = images.length - 1;
   const clampIndex = (value: number) => Math.max(0, Math.min(last, value));
   const [index, setIndex] = useState(() => clampIndex(activeIndex));
@@ -351,13 +358,16 @@ function Viewer({ title, images, open, onOpenChange, activeIndex, onActiveIndexC
     if (mode === 'pending') handleTap(event);
     else if (mode === 'pan') settleZoom(speed);
     else if (mode === 'swipe') {
-      const offset = trackX.get();
-      if ((offset < -w * 0.2 || speed.x < -0.35) && speed.x < 0.2) go(1, speed.x * 1000);
-      else if ((offset > w * 0.2 || speed.x > 0.35) && speed.x > -0.2) go(-1, speed.x * 1000);
+      const target = swipeTarget(trackX.get(), speed.x, w);
+      if (target) go(target, speed.x * 1000);
       else animate(trackX, 0, { ...settle, velocity: speed.x * 1000 });
     } else if (mode === 'dismiss') {
-      if ((dragY.get() > 90 && speed.y > -0.1) || speed.y > 0.5) requestClose();
-      else animate(dragY, 0, { ...settle, velocity: speed.y * 1000 });
+      const release = verticalRelease(event.clientY - g.start.y, speed.y);
+      if (release === 'close') requestClose();
+      else {
+        if (release === 'info') setChrome(true);
+        animate(dragY, 0, { ...settle, velocity: speed.y * 1000 });
+      }
     }
   };
 
@@ -376,8 +386,7 @@ function Viewer({ title, images, open, onOpenChange, activeIndex, onActiveIndexC
     const now = performance.now();
     const point = { x: event.clientX, y: event.clientY };
     const onImage = isOnImage(activeImage.current, point);
-    const previous = g.lastTap;
-    if (previous && now - previous.t < DOUBLE_TAP_MS && Math.hypot(point.x - previous.x, point.y - previous.y) < 40) {
+    if (isDoubleTap(g.lastTap, { t: now, ...point })) {
       window.clearTimeout(g.tapTimer);
       g.lastTap = null;
       if (zoom.get() > 1.01) resetZoom(true);
@@ -394,7 +403,7 @@ function Viewer({ title, images, open, onOpenChange, activeIndex, onActiveIndexC
       g.lastTap = null;
       if (!onImage) requestClose();
       else if (event.pointerType !== 'mouse') setChrome(value => !value);
-    }, DOUBLE_TAP_MS);
+    }, TAP_DELAY_MS);
   }
   useEffect(() => () => window.clearTimeout(gesture.current.tapTimer), []);
 
@@ -441,6 +450,7 @@ function Viewer({ title, images, open, onOpenChange, activeIndex, onActiveIndexC
     return () => window.removeEventListener('keydown', onKey);
   }, [go, resetZoom, zoom, zoomAt]);
 
+  const caption = captions?.[index] || null;
   const step = size.w + GAP;
   const slides = [index - 1, index, index + 1].filter(i => i >= 0 && i <= last);
   const description = images.length > 1
@@ -524,23 +534,46 @@ function Viewer({ title, images, open, onOpenChange, activeIndex, onActiveIndexC
                 <button type="button" data-viewer-control="" onClick={() => go(1)} disabled={index === last} aria-label="Próxima imagem" className="media-control hover-only-grid pointer-events-auto absolute right-3 top-1/2 size-11 -translate-y-1/2 place-items-center rounded-full transition-opacity disabled:opacity-0">
                   <ChevronRight className="size-6" />
                 </button>
-                <div className="absolute inset-x-0 bottom-0 hidden justify-center px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:flex">
-                  <div data-viewer-control="" className="no-scrollbar pointer-events-auto flex max-w-full gap-1.5 overflow-x-auto rounded-[12px] p-1">
-                    {images.map((url, i) => (
-                      <button
-                        key={`${url}-${i}`}
-                        type="button"
-                        onClick={() => go(i - index)}
-                        aria-label={`Ver imagem ${i + 1}`}
-                        aria-current={i === index || undefined}
-                        className={cn('h-12 w-16 shrink-0 overflow-hidden rounded-[8px] transition-opacity', i === index ? 'media-thumb-active' : 'opacity-50 hover:opacity-100')}
-                      >
-                        <img src={url} alt="" loading="lazy" className="size-full object-cover" />
-                      </button>
-                    ))}
-                  </div>
-                </div>
               </>
+            )}
+            {(caption || action || images.length > 1) && (
+              <div className="absolute inset-x-0 bottom-0 flex flex-col items-center gap-2 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+                {(caption || action) && (
+                  <div className="flex max-w-full items-center gap-2">
+                    {caption && (onCaption ? (
+                      <button type="button" data-viewer-control="" onClick={() => onCaption(index)} className="media-control pointer-events-auto min-h-11 min-w-0 truncate rounded-full px-4 text-footnote font-medium transition-transform press:scale-95">
+                        {caption}
+                      </button>
+                    ) : (
+                      <p className="media-control min-w-0 truncate rounded-full px-4 py-2.5 text-footnote font-medium">{caption}</p>
+                    ))}
+                    {action && (
+                      <button type="button" data-viewer-control="" onClick={() => action.onSelect(index)} className="media-control pointer-events-auto inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full px-4 text-footnote font-semibold transition-transform press:scale-95 [&_svg]:size-4">
+                        {action.icon}
+                        {action.label}
+                      </button>
+                    )}
+                  </div>
+                )}
+                {images.length > 1 && (
+                  <div className="hidden max-w-full sm:flex">
+                    <div data-viewer-control="" className="no-scrollbar pointer-events-auto flex max-w-full gap-1.5 overflow-x-auto rounded-[12px] p-1">
+                      {images.map((url, i) => (
+                        <button
+                          key={`${url}-${i}`}
+                          type="button"
+                          onClick={() => go(i - index)}
+                          aria-label={`Ver imagem ${i + 1}`}
+                          aria-current={i === index || undefined}
+                          className={cn('h-12 w-16 shrink-0 overflow-hidden rounded-[8px] transition-opacity', i === index ? 'media-thumb-active' : 'opacity-50 hover:opacity-100')}
+                        >
+                          <img src={url} alt="" loading="lazy" className="size-full object-cover" />
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
             )}
            </div>
           </motion.div>
