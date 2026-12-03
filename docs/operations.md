@@ -44,7 +44,7 @@ Esta branch é local. Produção exige reconciliação de migrations, backup res
 - `npm run worker -- recheck UUID` cria um novo candidato auditável a partir do mais recente e repete
   somente validação/revisão adversarial. Use após corrigir um campo controlado ou rascunho; não altera
   o candidato anterior nem concede aprovação humana.
-- Vercel: configurar Root Directory `apps/web`, instalar dependências do workspace e manter acesso
+- Vercel: o `vercel.json` da raiz monta `apps/web` com o Root Directory em `./`; instalar dependências do workspace e manter acesso
   aos pacotes da raiz. Não vincular esta branch à produção antes da homologação.
 
 </details>

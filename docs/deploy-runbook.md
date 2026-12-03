@@ -6,8 +6,11 @@ O deploy ainda não foi feito; o backup e o ensaio das migrações foram (passos
 marque cada item.
 
 **Produção hoje:**
-- Web: Vercel, `https://clube-do-jogo-coral.vercel.app`. É provisório; um domínio próprio virá depois.
-  Ao trocar, repita os itens marcados com 🌐.
+- Web: Vercel, `https://clubedojogo.prismasoft.net` e `https://clube-do-jogo-coral.vercel.app` (o mesmo
+  projeto). Ao trocar de domínio, repita os itens marcados com 🌐.
+- Ninguém do time tem hoje acesso ao painel da Vercel. Tudo o que o site novo precisa dela está no
+  repositório: `vercel.json` monta `apps/web` a partir da raiz, e os segredos que faltam lá vêm do Vault
+  do Supabase (passo 4).
 - Banco e auth: um projeto Supabase **com dados reais**. Leia `AGENTS.md` (Production data safety)
   antes de tudo.
 
@@ -69,7 +72,7 @@ Postgres descartável e, com `SUPABASE_DB_READONLY_URL`, mostra o plano contra p
 da `master`, nunca editados. Os arquivos legados aplicados à mão antes disso estão em
 `infra/app-db/legacy/`.
 
-**Pendentes desta branch: 58 arquivos**, todos posteriores a `20261123200000`. Os de nome anterior a
+**Pendentes desta branch: 60 arquivos**, todos posteriores a `20261123200000`. Os de nome anterior a
 `20261129120000` (última versão registrada) estão em `LATE_MIGRATIONS` (`MULTI_CLUB_RELEASE` no portão):
 sem isso o portão os recusaria por serem mais antigos que o histórico. 25 trazem
 `-- ci: destructive-approved <motivo>`, revisados um a um: são `DROP`/recriação de funções, políticas,
@@ -183,6 +186,8 @@ chaves e restrições, `REVOKE`, publicação no realtime e o backfill do clube 
   - `20261202140000_thread_spoilers.sql`: mensagens com spoiler nas conversas (`club_messages.spoiler`
     e `spoiler_hint`); recria `post_thread_message` e `edit_thread_message` com dois argumentos a mais
     (a versão antiga é removida na mesma transação).
+  - `20261203020000_server_secret.sql`: função `server_secret(nome)`, executável só pelo service role, que
+    lê `web_catalog_database_url` e `web_cron_secret` do Vault. Nenhum dado alterado.
 
 Onde uma descrição acima diz "aplique antes de publicar o web", vale a janela do deploy (fim desta
 seção): as duas coisas saem juntas no merge.
@@ -190,7 +195,7 @@ seção): as duas coisas saem juntas no merge.
 Passos:
 
 - [ ] No PR, confira o job **Database migrations**: portão verde, aplicação no descartável verde e,
-      se houver `SUPABASE_DB_READONLY_URL`, o plano lista os 58 arquivos e nenhum outro.
+      se houver `SUPABASE_DB_READONLY_URL`, o plano lista os 60 arquivos e nenhum outro.
 - [ ] Ensaie com o dump do passo 1: restaure-o num container descartável (porta só em 127.0.0.1),
       recrie `supabase_migrations.schema_migrations` com as versões de produção (o dump não traz esse
       schema) e rode `SUPABASE_DB_URL=<cópia> scripts/apply-migrations.sh apply`, depois os testes de
@@ -205,7 +210,7 @@ Passos:
       Se ele falhar, o arquivo que falhou foi desfeito (transação) e os anteriores ficam registrados:
       corrija num PR novo; não aplique nada à mão.
 - [ ] Verifique (SQL editor, só leitura):
-  - `select count(*) from supabase_migrations.schema_migrations` é 68;
+  - `select count(*) from supabase_migrations.schema_migrations` é 70;
   - as contagens do passo 1 continuam iguais ou maiores;
   - `select count(*) from club_memberships where club_id = '00000000-0000-4000-8000-000000000001'`
     é igual ao número de perfis ativos.
@@ -282,12 +287,12 @@ com pouca gente usando e avise antes no grupo.
       `VAPID_SUBJECT` (`mailto:` ou a URL do site).
 - [ ] Push nativo (app Expo): `EXPO_ACCESS_TOKEN` e `EXPO_PROJECT_ID`.
 - [ ] `CRON_SECRET`: um segredo forte. O worker de push (`/api/push/worker`) exige
-      `Authorization: Bearer <CRON_SECRET>`.
+      `Authorization: Bearer <segredo>` e aceita o desta variável ou o `web_cron_secret` do Vault.
 - [ ] Captcha: `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, com o segredo correspondente configurado no
       Supabase (Authentication → Attack Protection).
 - [ ] Retratos de personagens: `IGDB_CLIENT_ID` e `IGDB_CLIENT_SECRET`.
-- [ ] Catálogo (CGDB): `CATALOG_DATABASE_URL`, a URL do login `catalog_web` pelo Transaction pooler.
-      Valor e ordem no passo 5, **Carga do CGDB** (C2).
+- [ ] Catálogo (CGDB): a URL do login `catalog_web` pelo Transaction pooler, em `CATALOG_DATABASE_URL` ou,
+      sem acesso à Vercel, no Vault. Valor e ordem no passo 5, **Carga do CGDB** (C2 e C5).
 - [ ] Cobrança, se for ligada: `BILLING_ENABLED`, `STRIPE_SECRET_KEY` e `STRIPE_WEBHOOK_SECRET`.
 - [ ] Imagens (Cloudflare R2): as variáveis `MEDIA_*` da subseção **R2** abaixo.
 - [ ] **Não** definir as variáveis que são só locais: `LOCAL_CATALOG_MVP`,
@@ -296,15 +301,14 @@ com pouca gente usando e avise antes no grupo.
       `NEXT_PUBLIC_LOCAL_PREVIEW_BUILD` (a prévia local recusa a Vercel de qualquer forma).
 
 **Projeto:**
-- [ ] **Logo antes do merge**, troque o Root Directory da raiz do repositório para `apps/web`, com a
-      instalação no workspace inteiro (`npm ci` na raiz) para que os pacotes `@clube-do-jogo/*`
-      resolvam. Antes da hora, um novo deploy da `master` atual (que ainda tem o site na raiz)
-      quebraria; se o merge não acontecer, volte para a raiz.
+- [x] Nada a mudar no painel. O Root Directory continua `./` e o `vercel.json` da raiz define o build e a
+      pasta de saída (`apps/web/.next`). Conferido em 03/12/2026: o preview do PR passou e a saída de
+      `vercel build` é igual à de um projeto com Root Directory em `apps/web`.
 - [ ] **O merge do PR na `master` é o deploy.** A integração da Vercel com o GitHub publica em
       produção cada commit da `master` (visto em 25/11/2026: o #28 foi ao ar um minuto depois do merge)
       e cria um Preview para cada PR. No mesmo merge o workflow **Database migrations** aplica as
       migrações (passo 2), em paralelo e sem ordem fixa com a Vercel; nenhum workflow toca no R2. Então:
-      passos 1–3 e variáveis **antes**, backup e Root Directory logo antes, merge por último; e combine
+      passos 1–3 e variáveis **antes**, backup logo antes, merge por último; e combine
       com quem mais faz merge na `master` que ninguém faz merge entre o último sincronismo da branch e
       o deploy.
 
@@ -369,7 +373,7 @@ no bucket).
       notificação in-app. O plano Hobby da Vercel só agenda uma vez por dia, então quem chama é o
       workflow **Push worker** (`.github/workflows/push-worker.yml`), a cada 5 minutos, a partir da
       `master`. Ele lê o secret `CRON_SECRET` do environment Production do GitHub, que precisa ter o
-      mesmo valor da variável `CRON_SECRET` da Vercel; sem o secret, ele só avisa e não chama nada.
+      mesmo valor da variável `CRON_SECRET` da Vercel ou do `web_cron_secret` do Vault; sem o secret, ele só avisa e não chama nada.
 
 ## 5. Catálogo em produção (versão B)
 
@@ -439,8 +443,7 @@ Antes do merge:
       o carregador recusa `--execute` com outro manifesto.
 - [ ] **C1 (operador).** Reconciliação com a produção congelada (parágrafo acima): `mapping.json` sem
       `unresolved` nem `targetsNotReady`.
-- [ ] **C2 (operador → admin da Vercel).** Gere a senha do app nesta máquina
-      (`openssl rand -hex 24`; não salve em arquivo) e monte a URL:
+- [ ] **C2 (operador).** Gere a senha do app nesta máquina (`openssl rand -hex 24`) e monte a URL:
       `postgresql://catalog_web.<ref>:<senha>@<host do pooler>:6543/postgres?uselibpqcompat=true&sslmode=require`.
   - Host e porta: painel do Supabase, botão **Connect** no topo do projeto → **Connection string** →
     **Transaction pooler** (Shared Pooler, IPv4; a conexão direta `db.<ref>.supabase.co` é só IPv6 no
@@ -450,9 +453,9 @@ Antes do merge:
   - `uselibpqcompat=true&sslmode=require`: TLS ligado, como o `sslmode=require` do libpq. Sem
     `uselibpqcompat`, o driver `pg` trata `require` como `verify-full` e pode recusar a cadeia do
     certificado do pooler.
-  - **Admin da Vercel:** variável `CATALOG_DATABASE_URL` em Production, marcada como Sensitive, com
-    essa URL (colada direto na Vercel). Não defina `CATALOG_SOURCE`. O merge faz o deploy que a usa;
-    até C5 o catálogo responde 503 (login desligado), e o resto do app funciona.
+  - Onde guardar: no Vault do Supabase, em C5. Se um dia houver acesso à Vercel, a variável
+    `CATALOG_DATABASE_URL` (Production, Sensitive) tem preferência sobre o Vault. Não defina
+    `CATALOG_SOURCE`. Até C5 o catálogo responde 503 e o resto do app funciona.
 
 Depois do merge (o CI aplicou `20261203010000_cgdb_schema.sql`). `CGDB_DATABASE_URL` é a conexão de
 quem carrega: usuário `postgres.<ref>`, **Session pooler** do mesmo painel (porta 5432), senha do banco
@@ -482,7 +485,9 @@ quem carrega: usuário `postgres.<ref>`, **Session pooler** do mesmo painel (por
   - O id dos jogos e as referências não mudam; confira que as contagens do passo 1 são as mesmas.
 - [ ] **C5 (operador).** Ligue o login do app, com a senha de C2, num `psql "$CGDB_DATABASE_URL"`:
       `\password catalog_web` (digite a senha; o psql envia só o hash, nada fica em histórico) e depois
-      `ALTER ROLE catalog_web LOGIN;`.
+      `ALTER ROLE catalog_web LOGIN;`. Guarde então a URL no Vault, com o valor vindo de uma variável do psql:
+      `select vault.create_secret(:'url', 'web_catalog_database_url');` (para trocar depois,
+      `vault.update_secret`). O `web_cron_secret` é guardado do mesmo jeito.
 - [ ] **C6 (operador).** Confira com a mesma URL da Vercel e a mesma configuração do app:
       `CATALOG_DATABASE_URL='<url de C2>' npm run catalog:check-cgdb -- --game <id do CGDB de um jogo
       votado>`. Ele confere o login (`catalog_web` agindo como `catalog_app`), o `search_path`, o
