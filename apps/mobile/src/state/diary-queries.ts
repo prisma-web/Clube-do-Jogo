@@ -6,6 +6,7 @@ import {
   type QueryClient,
 } from '@tanstack/react-query';
 import { randomUUID } from 'expo-crypto';
+import { fetchProfileShowcase, saveProfileShowcase, type ProfileShowcase } from '@clube-do-jogo/data';
 import type { DiaryVisibility, FriendActivityPage, GameStatus, ProfileStats, UserNotification } from '@clube-do-jogo/domain';
 import { getMobileSupabaseClient } from '@/platform';
 import { useAppInternal } from './app-provider';
@@ -13,6 +14,7 @@ import {
   createList,
   deleteListItem,
   deleteLog,
+  diaryErrorMessage,
   fetchDiaryPage,
   fetchDiaryVisibility,
   fetchFavorites,
@@ -25,7 +27,6 @@ import {
   fetchListMemberships,
   fetchLists,
   fetchNotifications,
-  fetchProfileShowcase,
   fetchProfileStats,
   fetchShelves,
   insertListItem,
@@ -33,7 +34,6 @@ import {
   markNotificationsRead,
   saveFavorite,
   saveFollow,
-  saveProfileShowcase,
   saveStatus,
   updateLog,
   type DiaryEntry,
@@ -45,11 +45,10 @@ import {
   type ListDetail,
   type ListSummary,
   type LogInput,
-  type ProfileShowcase,
   type ShelfEntry,
 } from './diary-data';
 
-export type { DiaryEntry, DiaryGame, FavoriteEntry, ProfileShowcase, GameClubRelation, GameDiary, ListDetail, ListSummary, LogInput, ShelfEntry };
+export type { DiaryEntry, DiaryGame, FavoriteEntry, GameClubRelation, GameDiary, ListDetail, ListSummary, LogInput, ShelfEntry };
 
 type Context = ReturnType<typeof useAppInternal>;
 
@@ -329,7 +328,10 @@ export function useSaveProfileShowcase() {
   const context = useAppInternal();
   return useMutation<void, Error, ProfileShowcase>({
     mutationFn: async showcase => {
-      if (!context.isDemo) await saveProfileShowcase(account(), me(context), showcase);
+      if (context.isDemo) return;
+      await saveProfileShowcase(account(), me(context), showcase).catch((error: unknown) => {
+        throw new Error(diaryErrorMessage(error));
+      });
     },
     onSuccess: (_data, showcase) => {
       context.queryClient.setQueryData(diaryKey(context, 'showcase', me(context)), showcase);

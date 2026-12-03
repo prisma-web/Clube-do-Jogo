@@ -22,7 +22,7 @@ import { Poster } from "@/components/ui/poster";
 import { Sheet } from "@/components/ui/sheet";
 import { Grip, useSortable } from "@/components/ui/sortable";
 import type { DiaryGame } from "@/lib/diary";
-import type { ProfileShowcase } from "@/lib/profile-showcase";
+import type { ProfileShowcase } from "@clube-do-jogo/data";
 import { cn } from "@/lib/utils";
 import { userErrorMessage } from "@/lib/user-errors";
 import { ShowcaseStage, type StagePanel } from "./showcase-stage";
