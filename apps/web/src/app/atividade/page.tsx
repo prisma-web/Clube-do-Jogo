@@ -20,6 +20,7 @@ export default function AtividadePage() {
         id="atividade"
         label="Seções da atividade"
         value={tab}
+        ready={tabReady}
         onChange={setTab}
         className="flex w-full"
         options={[
