@@ -1045,6 +1045,7 @@ export type Database = {
       club_pictures: {
         Row: {
           club_id: string
+          crop: Json | null
           image_data_url: string | null
           image_url: string | null
           updated_at: string
@@ -1052,6 +1053,7 @@ export type Database = {
         }
         Insert: {
           club_id: string
+          crop?: Json | null
           image_data_url?: string | null
           image_url?: string | null
           updated_at?: string
@@ -1059,6 +1061,7 @@ export type Database = {
         }
         Update: {
           club_id?: string
+          crop?: Json | null
           image_data_url?: string | null
           image_url?: string | null
           updated_at?: string
@@ -3858,6 +3861,10 @@ export type Database = {
       }
       set_club_picture: {
         Args: { picture: string; target_club: string }
+        Returns: string
+      }
+      set_club_picture_crop: {
+        Args: { picture_crop: Json; target_club: string }
         Returns: string
       }
       set_club_picture_url: {

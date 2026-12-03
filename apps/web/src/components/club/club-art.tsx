@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useSyncExternalStore } from "react";
+import { avatarImageStyle, normalizeAvatarCrop, type AvatarCrop } from "@clube-do-jogo/domain";
 import { createClient } from "@/lib/supabase/client";
 import { clubArt, type ClubArtSource } from "@/lib/club-art";
 import { cn } from "@/lib/utils";
@@ -334,7 +335,8 @@ export function ClubArtwork({ art, className }: { art: number; className?: strin
   );
 }
 
-type PictureEntry = { status: "loading" | "ready" | "missing"; url: string | null };
+export type ClubPhoto = { url: string; crop: AvatarCrop | null };
+type PictureEntry = { status: "loading" | "ready" | "missing"; photo: ClubPhoto | null };
 const pictures = new Map<string, PictureEntry>();
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((listener) => listener());
@@ -347,28 +349,28 @@ const pictureKey = (clubId: string, version: string) => `${clubId}:${version}`;
 function loadPicture(clubId: string, version: string) {
   const key = pictureKey(clubId, version);
   if (pictures.has(key)) return;
-  pictures.set(key, { status: "loading", url: null });
+  pictures.set(key, { status: "loading", photo: null });
   void createClient()
     .from("club_pictures")
-    .select("image_data_url, image_url")
+    .select("*")
     .eq("club_id", clubId)
     .maybeSingle()
     .then(
       ({ data, error }) => {
         const stored = error ? null : data?.image_url || data?.image_data_url;
-        const url = typeof stored === "string" ? stored : null;
-        pictures.set(key, { status: url ? "ready" : "missing", url });
+        const photo = stored ? { url: stored, crop: data?.crop ? normalizeAvatarCrop(data.crop as Partial<AvatarCrop>) : null } : null;
+        pictures.set(key, { status: photo ? "ready" : "missing", photo });
         emit();
       },
       () => {
-        pictures.set(key, { status: "missing", url: null });
+        pictures.set(key, { status: "missing", photo: null });
         emit();
       },
     );
 }
 
-export function primeClubPicture(clubId: string, version: string, url: string) {
-  pictures.set(pictureKey(clubId, version), { status: "ready", url });
+export function primeClubPicture(clubId: string, version: string, photo: ClubPhoto) {
+  pictures.set(pictureKey(clubId, version), { status: "ready", photo });
   emit();
 }
 
@@ -384,7 +386,7 @@ export function useClubPicture(club: ClubArtSource | null | undefined) {
   useEffect(() => {
     if (clubId && version) loadPicture(clubId, version);
   }, [clubId, version]);
-  return entry?.status === "ready" ? entry.url : null;
+  return entry?.status === "ready" ? entry.photo : null;
 }
 
 export function ClubCover({
@@ -395,7 +397,7 @@ export function ClubCover({
 }: {
   club: ClubArtSource;
   art?: number;
-  picture?: string | null;
+  picture?: ClubPhoto | null;
   className?: string;
 }) {
   const own = useClubPicture(picture === undefined ? club : null);
@@ -403,7 +405,7 @@ export function ClubCover({
   return (
     <span aria-hidden className={cn("relative block overflow-hidden bg-fill-3", className)}>
       <ClubArtwork art={art ?? clubArt(club)} className="absolute inset-0" />
-      {photo && <img src={photo} alt="" className="absolute inset-0 size-full object-cover" />}
+      {photo && <img src={photo.url} alt="" style={avatarImageStyle(photo.crop)} className="absolute inset-0 size-full object-cover" />}
     </span>
   );
 }

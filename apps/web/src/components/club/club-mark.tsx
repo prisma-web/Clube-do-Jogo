@@ -1,5 +1,6 @@
 "use client";
 
+import { avatarImageStyle } from "@clube-do-jogo/domain";
 import { clubArt, type ClubArtSource } from "@/lib/club-art";
 import { cn, initials } from "@/lib/utils";
 import { ClubArtwork, useClubPicture } from "./club-art";
@@ -30,7 +31,7 @@ export function ClubMark({
       )}
     >
       {picture ? (
-        <img src={picture} alt="" className="absolute inset-0 size-full object-cover" />
+        <img src={picture.url} alt="" style={avatarImageStyle(picture.crop)} className="absolute inset-0 size-full object-cover" />
       ) : (
         <>
           <ClubArtwork art={clubArt(club as ClubArtSource)} className="absolute inset-0" />

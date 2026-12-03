@@ -1,6 +1,7 @@
 "use client";
 
 import { CalendarDays, ChevronRight, MessageCircle } from "lucide-react";
+import { spoilerTagLabel } from "@clube-do-jogo/domain";
 import Link from "@/components/app-link";
 import { useApp } from "@/components/app-provider";
 import type { useThread } from "@/components/conversation/use-thread";
@@ -179,15 +180,15 @@ export function ConversationCard({
             {messages.map((message) => (
               <li
                 key={message.id}
-                className="relative flex min-h-14 items-start gap-3 px-4 py-2 transition-colors hover:bg-fill-4"
+                className="relative flex items-start gap-2 px-4 py-1"
               >
                 <PersonAvatar
                   person={message.author}
                   decorative
-                  className="relative z-10 mt-0.5"
-                  avatarClassName="size-9 text-[11px]"
+                  className="relative z-10 mt-1"
+                  avatarClassName="size-8 text-[11px]"
                 />
-                <span className="min-w-0 flex-1">
+                <span className="min-w-0 rounded-[max(0px,calc(var(--r-card)-0.25rem))] bg-fill-3 px-3 py-2 transition-colors hover:bg-fill-2">
                   <span className="flex items-baseline gap-2">
                     <PersonLink
                       person={message.author}
@@ -197,9 +198,9 @@ export function ConversationCard({
                   </span>
                   <Link
                     href={`${base}/conversa`}
-                    className="line-clamp-2 text-subhead text-label-2 [overflow-wrap:anywhere] after:absolute after:inset-0 after:content-['']"
+                    className="line-clamp-2 text-subhead text-label [overflow-wrap:anywhere] after:absolute after:inset-0 after:content-['']"
                   >
-                    {previewText(message.body, 160)}
+                    {message.spoiler ? spoilerTagLabel(message.spoiler_hint ?? null) : previewText(message.body, 160)}
                   </Link>
                 </span>
               </li>

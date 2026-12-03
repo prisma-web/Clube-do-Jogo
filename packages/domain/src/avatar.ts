@@ -1,4 +1,4 @@
-import { coverPanRoom, focusAfterZoom } from './cover-framing';
+import { coverPanRoom, focusAfterZoom, type FrameSize } from './cover-framing';
 import type { AvatarCrop } from './types';
 
 export const DEFAULT_AVATAR_CROP: AvatarCrop = { x: 50, y: 50, zoom: 1 };
@@ -41,8 +41,10 @@ export function avatarImageStyle(crop?: Partial<AvatarCrop> | null) {
 export type AvatarImageSize = { width: number; height: number };
 type Offset = { x: number; y: number };
 
-function overflow(frame: number, image: AvatarImageSize | null | undefined, zoom: number): Offset {
-  return coverPanRoom({ width: frame, height: frame }, image, zoom);
+const frameSize = (frame: number | FrameSize): FrameSize => (typeof frame === 'number' ? { width: frame, height: frame } : frame);
+
+function overflow(frame: number | FrameSize, image: AvatarImageSize | null | undefined, zoom: number): Offset {
+  return coverPanRoom(frameSize(frame), image, zoom);
 }
 
 const round = (value: number) => Math.round(value * 1e6) / 1e6 + 0;
@@ -53,7 +55,7 @@ export function avatarPreviewOffset(frame: number, image: AvatarImageSize | null
   return { x: round((room.x * (50 - next.x)) / 100), y: round((room.y * (50 - next.y)) / 100) };
 }
 
-export function avatarCropAfterPan(start: Partial<AvatarCrop>, translation: Offset, frame: number, image: AvatarImageSize | null | undefined): AvatarCrop {
+export function avatarCropAfterPan(start: Partial<AvatarCrop>, translation: Offset, frame: number | FrameSize, image: AvatarImageSize | null | undefined): AvatarCrop {
   const next = normalizeAvatarCrop(start);
   const room = overflow(frame, image, next.zoom);
   const move = (value: number, delta: number, space: number) => (space > 1e-6 ? value - (delta / space) * 100 : value);
@@ -64,11 +66,11 @@ export function avatarCropAfterZoom(
   start: Partial<AvatarCrop>,
   zoom: number,
   at: Offset,
-  frame: number,
+  frame: number | FrameSize,
   image: AvatarImageSize | null | undefined,
 ): AvatarCrop {
   const next = normalizeAvatarCrop(start);
   const target = normalizeAvatarCrop({ ...next, zoom }).zoom;
-  const focus = focusAfterZoom({ x: next.x / 100, y: next.y / 100 }, next.zoom, target, at, { width: frame, height: frame }, image);
+  const focus = focusAfterZoom({ x: next.x / 100, y: next.y / 100 }, next.zoom, target, at, frameSize(frame), image);
   return normalizeAvatarCrop({ x: round(focus.x * 100), y: round(focus.y * 100), zoom: target });
 }
