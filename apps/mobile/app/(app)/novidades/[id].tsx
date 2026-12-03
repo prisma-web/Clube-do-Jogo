@@ -1,11 +1,12 @@
 import { Linking, Text, View } from 'react-native';
 import { Image } from 'expo-image';
-import { Stack, useLocalSearchParams, useRouter, type Href } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import { formatDate } from '@clube-do-jogo/domain';
 import { Button } from '@/components/Button';
 import { Screen } from '@/components/Screen';
 import { EmptyState, ErrorState, LoadingState } from '@/components/StateViews';
 import { useLoadingHold } from '@/hooks/use-loader-visible';
+import { useOpenRoute } from '@/hooks/use-open-route';
 import { imageArrival } from '@/lib/image-arrival';
 import { mediaUrl } from '@/lib/media';
 import { getMobileSiteUrl } from '@/platform/config';
@@ -30,12 +31,12 @@ export default function StaffPostScreen() {
 
 function Post({ post }: { post: NonNullable<ReturnType<typeof useStaffPost>['data']> }) {
   const styles = useStyles();
-  const router = useRouter();
+  const openRoute = useOpenRoute();
   const cover = mediaUrl(post.cover_url);
 
   function openLink(link: string) {
     const destination = parsePushDestination(link);
-    if (destination) router.push(destination as Href);
+    if (destination) openRoute(destination);
     else void Linking.openURL(link.startsWith('/') ? `${getMobileSiteUrl() ?? ''}${link}` : link).catch(() => undefined);
   }
 

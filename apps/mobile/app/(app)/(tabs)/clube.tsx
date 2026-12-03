@@ -42,11 +42,9 @@ const ROLE_LABELS = { owner: 'Dono', admin: 'Administrador', member: 'Membro' } 
 
 export default function ClubScreen() {
   const { clubId, isDemo } = useApp();
-  const styles = useStyles();
   if (!clubId && !isDemo) {
     return (
       <Screen>
-        <Text style={styles.pageTitle}>Clube</Text>
         <NoClubState />
       </Screen>
     );
@@ -119,7 +117,7 @@ function ClubPage() {
             <Text style={styles.cardTitle}>{isAdmin ? 'Escolha o primeiro jogo do clube' : 'O clube ainda não começou'}</Text>
             <Text style={styles.muted}>
               {isAdmin
-                ? 'Abra um jogo no Explorar e defina-o como jogo do clube pelo menu “…” da ficha.'
+                ? 'Abra um jogo em Buscar e defina-o como jogo do clube pelo menu “…” da ficha.'
                 : 'Quando um administrador escolher o primeiro jogo, ele aparece aqui.'}
             </Text>
           </View>

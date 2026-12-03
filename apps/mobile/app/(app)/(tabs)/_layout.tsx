@@ -16,7 +16,7 @@ export default function TabsLayout() {
       tabBar={props => <MainTabBar {...props} />}
       screenListeners={{ tabPress: () => playSignal('navigate') }}
       screenOptions={{
-        header: ({ options }) => <MainHeader title={options.title ?? ''} />,
+        header: ({ options }) => <MainHeader title={options.title ?? ''} action={options.headerRight?.({ canGoBack: false })} />,
         sceneStyle: { backgroundColor: scene === 'none' ? colors.background : 'transparent' },
       }}
     >

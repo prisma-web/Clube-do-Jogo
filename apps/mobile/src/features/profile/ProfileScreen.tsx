@@ -17,6 +17,7 @@ import { ProfileMenu } from './ProfileMenu';
 import { ProfileSections } from './ProfileSections';
 import { ProfileVitrine } from './ProfileVitrine';
 import { VitrineEditing } from './VitrineEditing';
+import { shareProfile } from './share-profile';
 import { useBlock, useIsBlocked } from './use-profile-safety';
 import { VITRINE_HEIGHT } from './vitrine-geometry';
 
@@ -25,7 +26,7 @@ const BAR_HEIGHT = 52;
 export function ProfileScreen({ profileId }: { profileId: string }) {
   const styles = useStyles();
   const window = useWindowDimensions();
-  const { userId } = useApp();
+  const { userId, isDemo } = useApp();
   const own = profileId === userId;
   const profileQuery = useProfile(profileId);
   const stats = useProfileStats(profileId);
@@ -82,9 +83,16 @@ export function ProfileScreen({ profileId }: { profileId: string }) {
       {content}
       <Bar title={profile && !blocked.data ? name : ''} offset={offset}>
         {profile && !blocked.data ? own ? (
-          <Pressable onPress={() => setLayer('edit')} accessibilityRole="button" style={pressedStyle(styles.round, styles.edit)}>
-            <Text style={styles.editLabel}>Editar vitrine</Text>
-          </Pressable>
+          <>
+            {isDemo ? null : (
+              <Pressable onPress={() => void shareProfile(profileId)} accessibilityRole="button" accessibilityLabel="Compartilhar perfil" style={pressedStyle(styles.round)}>
+                <Ionicons name="share-social-outline" size={20} color="#fff" />
+              </Pressable>
+            )}
+            <Pressable onPress={() => setLayer('edit')} accessibilityRole="button" style={pressedStyle(styles.round, styles.edit)}>
+              <Text style={styles.editLabel}>Editar vitrine</Text>
+            </Pressable>
+          </>
         ) : (
           <Pressable onPress={() => setLayer('menu')} accessibilityRole="button" accessibilityLabel={`Mais opções de ${name}`} style={pressedStyle(styles.round)}>
             <Ionicons name="ellipsis-horizontal" size={20} color="#fff" />

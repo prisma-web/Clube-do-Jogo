@@ -1,7 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import { FlatList, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { AppHeader } from '@/components/AppHeader';
 import { Button } from '@/components/Button';
 import { Screen } from '@/components/Screen';
 import { EmptyState, ErrorState } from '@/components/StateViews';
@@ -84,10 +83,7 @@ export default function HomeScreen() {
         onRefresh={isDemo ? undefined : () => void refresh()}
         contentContainerStyle={styles.list}
         ListHeaderComponent={
-          <View>
-            <AppHeader title="Início" />
-            <SegmentedTabs options={FILTERS} value={filter} onChange={setFilter} accessibilityLabel="De quem" style={styles.filter} />
-          </View>
+          <SegmentedTabs options={FILTERS} value={filter} onChange={setFilter} accessibilityLabel="De quem" style={styles.filter} />
         }
         ListEmptyComponent={failed ? null : (
           <View style={styles.empty}>

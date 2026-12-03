@@ -48,7 +48,8 @@ export type PushGameOfMonthSection = 'timeline' | 'progress' | 'notes';
 export type PushNavIntent = NavIntent
   | { pathname: '/(app)/clube/ciclos/[month]'; params: { month: string } }
   | { pathname: '/(app)/anotacoes/[id]'; params: { id: string } }
-  | { pathname: '/(app)/listas/[id]'; params: { id: string } };
+  | { pathname: '/(app)/listas/[id]'; params: { id: string } }
+  | { pathname: '/(app)/novidades/[id]'; params: { id: string } };
 
 export type RootNavigationAction =
   | { type: 'none' }

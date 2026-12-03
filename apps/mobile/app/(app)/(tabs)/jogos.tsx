@@ -3,7 +3,6 @@ import { Pressable, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useNavigation, useRoute } from 'expo-router';
 import type { NavigationProp } from 'expo-router/react-navigation';
-import { AppHeader } from '@/components/AppHeader';
 import { Screen } from '@/components/Screen';
 import { SegmentedTabs } from '@/components/SwipeTabs';
 import { GamesPanel, ListsPanel, OverviewPanel, PeoplePanel } from '@/features/search/SearchPanels';
@@ -44,7 +43,6 @@ export default function SearchScreen() {
   return (
     <Screen scroll={false} contentContainerStyle={styles.screen}>
       <View style={styles.header}>
-        <AppHeader title="Buscar" />
         <View style={styles.field}>
           <Ionicons name="search" size={18} color={colors.zinc400} />
           <TextInput
