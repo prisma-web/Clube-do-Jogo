@@ -7,12 +7,12 @@ import { useApp } from "./app-provider";
 type NetworkNavigator = Navigator & { connection?: { saveData?: boolean } };
 
 const fireflies = [
-  { left: "9vw", top: "18vh", size: 4 },
-  { left: "71vw", top: "58vh", size: 3 },
-  { left: "34vw", top: "34vh", size: 5 },
-  { left: "86vw", top: "22vh", size: 3 },
-  { left: "18vw", top: "74vh", size: 3 },
-  { left: "58vw", top: "12vh", size: 4 },
+  { left: "2vw", top: "20vh", size: 4 },
+  { left: "92vw", top: "56vh", size: 3 },
+  { left: "1vw", top: "48vh", size: 5 },
+  { left: "93vw", top: "30vh", size: 3 },
+  { left: "20vw", top: "80vh", size: 3 },
+  { left: "72vw", top: "84vh", size: 4 },
 ] as const;
 
 function useSceneGate() {

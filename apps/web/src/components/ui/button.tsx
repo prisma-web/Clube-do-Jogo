@@ -29,7 +29,7 @@ export function buttonClass({
   className,
 }: { variant?: ButtonVariant; size?: ButtonSize; block?: boolean; className?: string } = {}) {
   return cn(
-    "inline-flex shrink-0 select-none items-center justify-center rounded-button font-medium transition-[background-color,color,transform,opacity] duration-150 press:scale-[0.96] disabled:pointer-events-none disabled:opacity-60 [&_svg]:size-[1.1em] [&_svg]:shrink-0",
+    "inline-flex shrink-0 select-none items-center justify-center rounded-button font-medium transition-[background-color,color,transform,opacity] duration-150 press:scale-[0.96] disabled:pointer-events-none disabled:opacity-70 [&_svg]:size-[1.1em] [&_svg]:shrink-0",
     variants[variant],
     sizes[size],
     block && "w-full",
@@ -86,6 +86,7 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(functio
   { label, variant = "gray", size = "md", className, type = "button", ...props },
   ref,
 ) {
+  const look = props.disabled && variant === "filled" ? "gray" : variant;
   return (
     <button
       ref={ref}
@@ -93,13 +94,13 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(functio
       aria-label={label}
       title={label}
       className={cn(
-        "hit grid shrink-0 place-items-center rounded-button transition-[background-color,color,transform] duration-150 press:scale-[0.92] disabled:pointer-events-none disabled:opacity-60",
+        "hit grid shrink-0 place-items-center rounded-button transition-[background-color,color,transform] duration-150 press:scale-[0.92] disabled:pointer-events-none disabled:opacity-70",
         size === "sm" ? "size-8 [&_svg]:size-4" : "size-11 [&_svg]:size-5",
-        variant === "gray" && "bg-fill-3 text-label-2 hover:bg-fill-2 hover:text-label",
-        variant === "plain" && "text-label-2 hover:bg-fill-4 hover:text-label",
-        variant === "tinted" && "bg-accent-soft text-accent-text",
-        variant === "filled" && "ui-button-filled bg-accent-solid text-accent-fg",
-        variant === "glass" && "glass text-label",
+        look === "gray" && "bg-fill-3 text-label-2 hover:bg-fill-2 hover:text-label",
+        look === "plain" && "text-label-2 hover:bg-fill-4 hover:text-label",
+        look === "tinted" && "bg-accent-soft text-accent-text",
+        look === "filled" && "ui-button-filled bg-accent-solid text-accent-fg",
+        look === "glass" && "glass text-label",
         className,
       )}
       {...props}

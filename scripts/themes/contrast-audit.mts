@@ -54,11 +54,13 @@ const screens = Number(option('screens', '3'));
 
 const visits: Visit[] = [
   { name: 'atividade', path: '/atividade' },
-  { name: 'menu', path: `/c/${club}/ranking`, open: '[aria-label^="Opções de"]' },
+  { name: 'menu', path: `/c/${club}?aba=votacao`, open: '[aria-label^="Opções de"]' },
   { name: 'clube', path: `/c/${club}` },
   { name: 'jogo-do-mes', path: `/c/${club}/jogo-do-mes` },
-  { name: 'ranking', path: `/c/${club}/ranking` },
-  { name: 'folha', path: `/c/${club}/ranking`, open: '[aria-label$="Ver quem votou"]' },
+  { name: 'membros', path: `/c/${club}?aba=membros` },
+  { name: 'estante', path: `/c/${club}?aba=estante` },
+  { name: 'votacao', path: `/c/${club}?aba=votacao` },
+  { name: 'folha', path: `/c/${club}?aba=votacao`, open: '[aria-label$="Ver quem votou"]' },
   { name: 'conversa', path: `/c/${club}/conversa` },
   { name: 'encontros', path: `/c/${club}/encontros` },
   { name: 'explorar', path: '/jogos' },
@@ -108,10 +110,10 @@ function collect(): Sample[] {
     for (let node = element.parentElement; node; node = node.parentElement) {
       if (getComputedStyle(node).overflow === 'visible' || node === document.body) continue;
       const clip = node.getBoundingClientRect();
-      [left, top, right, bottom] = [Math.max(left, clip.left), Math.max(top, clip.top), Math.min(right, clip.right), Math.min(bottom, clip.bottom)];
+      [left, top, right, bottom] = [Math.max(left, clip.left + 2), Math.max(top, clip.top + 2), Math.min(right, clip.right - 2), Math.min(bottom, clip.bottom - 2)];
     }
     const [x, y, width, height] = [left, top, right - left, bottom - top];
-    if (width < 4 || height < 6) return;
+    if (width < 4 || height < 6 || element.closest('body > [aria-hidden="true"]')) return;
     const hit = document.elementFromPoint(x + width / 2, y + height / 2);
     if (!hit || !(hit.contains(element) || element.contains(hit))) return;
     const color = toRgba(value);

@@ -1,8 +1,8 @@
 :root[data-theme='luminous-grove'] {
   --bg: #030a16;
-  --bg-2: #0f2c46;
-  --bg-3: #173b59;
-  --bg-raised: #133450;
+  --bg-2: #12334f;
+  --bg-3: #1a4060;
+  --bg-raised: #163a58;
   --label: #e8fbff;
   --accent: #40c9e3;
   --accent-fg: #03111e;
@@ -28,8 +28,8 @@
   --theme-pattern-size: cover;
   --theme-pattern-opacity: 1;
   --theme-ambient: none;
-  --glass-bg: color-mix(in srgb, var(--bg-raised) 94%, transparent);
-  --glass-bg-strong: color-mix(in srgb, var(--bg-raised) 97%, transparent);
+  --glass-bg: var(--bg-raised);
+  --glass-bg-strong: var(--bg-raised);
   --glass-blur: none;
 }
 :root[data-theme='luminous-grove'] .theme-pattern {

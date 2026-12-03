@@ -19,8 +19,8 @@
 
 :root[data-theme='cosmic-campfire'] {
   --theme-shadow: 0 8px 20px rgb(0 4 10 / 45%), inset 0 1px rgb(248 225 190 / 3%);
-  --glass-bg: color-mix(in srgb, var(--bg-raised) 93%, transparent);
-  --glass-bg-strong: color-mix(in srgb, var(--bg-raised) 97%, transparent);
+  --glass-bg: var(--bg-raised);
+  --glass-bg-strong: var(--bg-raised);
   --glass-blur: none;
   --theme-ambient: none;
 }

@@ -11,8 +11,8 @@ body[data-scroll-locked] :is(.theme-effects, .hearth-scene, .spaceflight-scene) 
 @media (pointer: coarse) {
   :root {
     --glass-blur: none;
-    --glass-bg: color-mix(in srgb, var(--bg-raised) 95%, transparent);
-    --glass-bg-strong: color-mix(in srgb, var(--bg-raised) 98%, transparent);
+    --glass-bg: var(--bg-raised);
+    --glass-bg-strong: var(--bg-raised);
   }
   .shell-topbar {
     background: color-mix(in srgb, var(--bg) 95%, transparent);

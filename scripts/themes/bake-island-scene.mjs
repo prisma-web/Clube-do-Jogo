@@ -26,7 +26,7 @@ function scene({ width: w, height: h, horizon }) {
     </defs>
     <rect width="${w}" height="${h}" fill="url(#sky)"/>
     <circle cx="${w * 0.86}" cy="${h * 0.07}" r="${unit * 0.55}" fill="url(#sun)"/>
-    ${cloud(w * 0.2, h * 0.2, unit * 0.17, '#ffffff')}
+    ${cloud(w * 0.2, h * 0.2, unit * 0.17, '#e4f7f4')}
     ${cloud(w * 0.8, h * 0.36, unit * 0.2, '#ffe3e6')}
     ${cloud(w * 0.3, h * 0.5, unit * 0.13, '#fff6e2')}
     <rect y="${sea}" width="${w}" height="${h - sea}" fill="url(#sea)"/>

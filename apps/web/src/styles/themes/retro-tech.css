@@ -12,6 +12,7 @@
   --label-3: color-mix(in srgb, var(--label) 84%, transparent);
   --label-4: color-mix(in srgb, var(--label) 62%, transparent);
   --card-shadow: 4px 4px 0 rgb(75 65 61 / 18%);
+  --pink: #c2183a;
   --separator: rgb(75 65 61 / 28%);
   --font-body: var(--font-geist-mono), ui-monospace, monospace;
   --display-tracking: -0.01em;

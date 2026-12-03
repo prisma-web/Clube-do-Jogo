@@ -97,7 +97,7 @@ function PreferenceButtons({
               "flex h-10 min-w-0 items-center justify-center gap-1 rounded-button px-2 text-subhead transition-colors duration-150 press:scale-[0.97] coarse:h-11",
               option.tone,
               active ? "tone-soft tone-text font-semibold" : "bg-fill-3 text-label-2 hover:bg-fill-2 hover:text-label",
-              blocked && "opacity-60",
+              blocked && "opacity-70",
               disabled && "pointer-events-none",
             )}
           >
