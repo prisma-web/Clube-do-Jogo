@@ -9,6 +9,7 @@ import {
   parseDay,
   shelvesByStatus,
   shiftPlayedDay,
+  isFavoriteHidden,
   sortFavorites,
   suggestedLogStatus,
   todayISO,
@@ -56,9 +57,12 @@ test('shelves, favorites and counts', () => {
   const favorites = sortFavorites([
     { id: 'x', position: null, created_at: '2026-01-01' },
     { id: 'y', position: 2, created_at: '2026-01-01' },
-    { id: 'z', position: 1, created_at: '2026-01-01' },
+    { id: 'z', position: 1, created_at: '2026-01-01', hidden: true },
+    { id: 'off', position: null, created_at: '2026-05-01', hidden: true },
+    { id: 'new', position: null, created_at: '2026-03-01' },
   ]);
-  assert.deepEqual(favorites.map(item => item.id), ['z', 'y', 'x']);
+  assert.deepEqual(favorites.map(item => item.id), ['z', 'y', 'new', 'x', 'off'], 'placed, then the newest, then the hidden');
+  assert.deepEqual(favorites.filter(isFavoriteHidden).map(item => item.id), ['off'], 'a place on the profile wins over hidden');
   assert.equal(countGames(1), '1 jogo');
   assert.equal(countGames(3), '3 jogos');
 });
