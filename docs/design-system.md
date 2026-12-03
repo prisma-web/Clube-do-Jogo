@@ -195,12 +195,42 @@ capa nítida é o botão "Ampliar capa" (abre só ela); a Galeria mostra só cap
 - Tons de estado (`styles/components.css`): `tone-positive | negative | warning | info | accent | neutral` escolhem a
   cor; `tone-text` dá o texto AA sobre cartão em qualquer tema e `tone-soft` o fundo suave. Sempre com texto.
 
+### Padrões de toda tela
+
+Valem no site e no app. Uma tela nova segue todos; um defeito corrigido numa tela é corrigido onde quer que o
+mesmo padrão apareça, de preferência no componente compartilhado.
+
+1. **Ordem dos botões:** o negativo à esquerda, o positivo à direita ("Não vou · Talvez · Vou";
+   "Cancelar · Salvar"). Vale para votos, confirmações, rodapés de sheet e escolhas em fila.
+2. **Números não são frase:** contagens ficam junto do que contam (no botão, na aba, numa coluna com número em
+   cima e rótulo embaixo). Nunca "3 vão · 0 talvez · 1 não", que quebra em telas pequenas. Zero não aparece.
+3. **Tudo aparece, esconde-se o que não se quer:** listas pessoais (favoritos, capa) começam completas e com um
+   resultado automático bom. Nada fica vazio à espera de configuração. Um padrão automático pode ser restaurado.
+4. **Escolher é uma ação:** grades de opções (imagens, artes, temas, cores, ícones) não ficam abertas na tela de
+   ajustes. A tela mostra o que está em uso e um botão "Trocar…" que abre a escolha numa sheet.
+5. **Imagem escolhida pode ser enquadrada:** toda foto enviada passa por `ImageCropEditor` (site) ou o editor do
+   app, com arrastar, zoom e a prévia do lugar onde vai aparecer. O enquadramento é guardado separado da
+   imagem, para poder ser refeito.
+6. **Cada mensagem tem o seu contêiner:** mensagens, comentários, respostas e prévias deles têm balão ou cartão
+   próprio, com cor diferente do fundo onde estão. Um cartão em volta da conversa com a cor dos balões os apaga.
+7. **Só opções que valem:** listas de escolha trazem apenas o que se aplica ao item (os consoles em que o jogo
+   existe), mais "Outro" quando a pessoa pode saber mais que o catálogo.
+8. **Modo de exibição mora nos filtros:** grade ou lista, ordem e densidade ficam em "Filtros e exibição", não
+   numa fila própria da tela.
+9. **Página longa vira abas:** seções independentes viram `TabBar` + `TabPanel`; o que dá identidade à página
+   (capa, herói) fica acima das abas.
+10. **O tema é da pessoa:** nenhuma tela, clube ou jogo troca o tema do app.
+11. **Sem enfeite genérico:** nada de faixa colorida na borda seguindo o arredondamento, título de seção em
+    maiúsculas espaçadas, brilho atrás de cartão ou emoji como ícone.
+12. **Editar é direto:** arrastar o próprio item na prévia, alça para ordenar, pinça para o zoom. Sem botão
+    "reposicionar" antes.
+
 ### Famílias de componentes
 
 | Pasta | O que tem |
 |---|---|
 | `components/diary` | diário pessoal: `LogGameSheet` (registrar), `GameStatusMenu` (status do jogo), `FollowButton`, `ProfileHero` (vitrine, inteira no topo), `ProfileTabs` (o que vem abaixo dela), páginas do perfil (`profile-pages`: diário, listas, seguidores e seguindo de alguém), audiência da prévia de visitante (`profile-audience`), listas, favoritos e atividade de amigos. Tudo dentro de `PersonalScope` (cache da conta, não do clube); escritas em `useDiaryActions()`. |
-| `components/club` | `ClubMark` (ladrilho com a foto ou a arte do clube e as iniciais; só nome → monograma no acento), `ClubCover` / `ClubArtwork` / `useClubPicture` (imagem do clube, ver abaixo), `ClubShowcaseCard` (cartão grande da tela Clubes), `ClubPictureSettings` (foto e "Escolher arte" nos ajustes), `JoinClubSheet`, `CreateClubSheet`, `useOpenNewClub`, convite (`InviteSheet`, `InvitePreview`). |
+| `components/club` | `ClubMark` (ladrilho com a foto ou a arte do clube e as iniciais; só nome → monograma no acento), `ClubCover` / `ClubArtwork` / `useClubPicture` (imagem do clube, ver abaixo), `ClubShowcaseCard` (cartão grande da tela Clubes), `ClubPictureSettings` (imagem em uso, "Ajustar foto" e "Trocar imagem" nos ajustes), `JoinClubSheet`, `CreateClubSheet`, `useOpenNewClub`, convite (`InviteSheet`, `InvitePreview`). |
 | `components/meetings` | encontros: `useMeetings`, folhas de criar/editar e as peças (`DateTile`, `RsvpButtons`, pílulas de estado). |
 | `components/conversation` | conversa do clube, do ciclo e do encontro: `Conversation`, `MessageBubble`, `Composer`, `useThread`. |
 | `components/notifications` | central de notificações da aba Atividade. |
@@ -214,7 +244,8 @@ capa nítida é o botão "Ampliar capa" (abre só ela); a Galeria mostra só cap
   quadrados; campos de cor chapados e formas gráficas, no máximo uma faixa tonal do mesmo matiz, sem roxo
   nem dependência do acento do tema). A arte é a escolhida por um admin (`club_settings.art`) ou, sem escolha, sorteada pelo id do
   clube: a mesma para todos os membros. `clubArt(club)` e `hasClubPicture(club)` (`lib/club-art.ts`) dizem
-  qual mostrar; o `Club` do `useClub()` já traz `art` e `pictureVersion`.
+  qual mostrar; o `Club` do `useClub()` já traz `art` e `pictureVersion`. O enquadramento da foto fica em
+  `club_pictures.crop` (o mesmo formato do avatar) e some quando a foto é trocada.
 - A foto é baixada uma vez por clube e versão (`useClubPicture`, cache do módulo); a arte aparece enquanto
   ela carrega.
 - As artes e as fotos têm cores próprias, como uma imagem: **texto sobre elas é branco sobre véu escuro em
