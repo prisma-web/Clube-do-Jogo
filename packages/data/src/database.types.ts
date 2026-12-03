@@ -1823,6 +1823,7 @@ export type Database = {
           merged_into: string | null
           platform_ids: number[]
           platforms: string[] | null
+          release_date: string | null
           release_year: number | null
           screenshot_urls: string[] | null
           title: string
@@ -1844,6 +1845,7 @@ export type Database = {
           merged_into?: string | null
           platform_ids?: number[]
           platforms?: string[] | null
+          release_date?: string | null
           release_year?: number | null
           screenshot_urls?: string[] | null
           title: string
@@ -1865,6 +1867,7 @@ export type Database = {
           merged_into?: string | null
           platform_ids?: number[]
           platforms?: string[] | null
+          release_date?: string | null
           release_year?: number | null
           screenshot_urls?: string[] | null
           title?: string
@@ -3454,6 +3457,7 @@ export type Database = {
           merged_into: string | null
           platform_ids: number[]
           platforms: string[] | null
+          release_date: string | null
           release_year: number | null
           screenshot_urls: string[] | null
           title: string
@@ -3764,6 +3768,7 @@ export type Database = {
           merged_into: string | null
           platform_ids: number[]
           platforms: string[] | null
+          release_date: string | null
           release_year: number | null
           screenshot_urls: string[] | null
           title: string
@@ -4018,6 +4023,7 @@ export type Database = {
           merged_into: string | null
           platform_ids: number[]
           platforms: string[] | null
+          release_date: string | null
           release_year: number | null
           screenshot_urls: string[] | null
           title: string

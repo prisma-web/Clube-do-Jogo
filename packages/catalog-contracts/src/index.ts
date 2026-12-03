@@ -21,6 +21,7 @@ export interface CatalogGame {
   aliases: string[];
   description: string;
   release_year: number | null;
+  release_date?: string | null;
   duration_hours: number | null;
   average_rating: number | null;
   genres: string[];

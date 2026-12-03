@@ -10,7 +10,16 @@ import {
 import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
 import type { CatalogClient, CatalogGame } from "@clube/catalog-contracts";
+import {
+  isReleased,
+  isUpcoming,
+  newestReleaseFirst,
+  releaseDate,
+  soonestReleaseFirst,
+  type ReleaseRecord,
+} from "@clube-do-jogo/domain/release-date";
 import { searchRank } from "@clube-do-jogo/domain/search";
+import { dayKey } from "@clube-do-jogo/domain/dates";
 
 type RecordValue = Record<string, unknown>;
 export interface FileCatalogSnapshot {
@@ -153,7 +162,7 @@ export function createSnapshotReader(directory: string) {
   const load = async () => {
     const path = resolve(directory, "catalog.json");
     const info = await stat(path);
-    if (info.size > 32_000_000)
+    if (info.size > 128_000_000)
       throw new Error("Catalog snapshot exceeds local bound");
     const signature = `${info.ino}:${info.mtimeMs}:${info.size}`;
     if (cache?.signature === signature) return cache.value;
@@ -237,6 +246,10 @@ export function projectRecord(
     aliases: strings(record.aliases),
     description,
     release_year: numberOrNull(record.release_year),
+    release_date: releaseDate(
+      Array.isArray(record.releases) ? (record.releases as ReleaseRecord[]) : [],
+      numberOrNull(record.release_year),
+    ),
     duration_hours: numberOrNull(record.duration_hours),
     average_rating: numberOrNull(record.average_rating),
     genres: strings(record.genres),
@@ -369,7 +382,7 @@ export function createFileCatalog(
             normalize,
           )
         : [];
-      const year = (options.now?.() || new Date()).getUTCFullYear();
+      const today = dayKey(options.now?.() || new Date());
       const ranks = new Map<string, number>();
       const rows = (await published()).filter(
         ({ game, record }) =>
@@ -388,10 +401,10 @@ export function createFileCatalog(
             game.platforms.some((p) => platforms.includes(normalize(p)))) &&
           (!search.year || game.release_year === search.year) &&
           (search.sort !== "anticipated" ||
-            (game.release_year !== null && game.release_year > year)) &&
+            isUpcoming(game, today)) &&
           (search.sort !== "recent" ||
             Boolean(term || search.year) ||
-            (game.release_year !== null && game.release_year <= year)),
+            isReleased(game, today)),
       );
       rows.sort((a, b) => {
         const relevance = (ranks.get(a.game.id) ?? 0) - (ranks.get(b.game.id) ?? 0);
@@ -402,9 +415,11 @@ export function createFileCatalog(
             (a.game.average_rating ?? -Infinity);
           if (!Number.isNaN(difference) && difference) return difference;
         }
-        if (search.sort === "recent") {
+        if (search.sort === "recent" || search.sort === "anticipated") {
           const difference =
-            (b.game.release_year ?? 0) - (a.game.release_year ?? 0);
+            search.sort === "recent"
+              ? newestReleaseFirst(a.game, b.game)
+              : soonestReleaseFirst(a.game, b.game);
           if (difference) return difference;
         }
         return (
