@@ -74,7 +74,7 @@ export default function DiaryScreen() {
       ) : (
         <Favorites />
       )}
-      <Sheet visible={pickerOpen} title="Registrar um jogo" onClose={() => setPickerOpen(false)} avoidKeyboard>
+      <Sheet visible={pickerOpen} title="Registrar um jogo" onClose={() => setPickerOpen(false)}>
         <GamePicker onPick={() => setPickerOpen(false)} />
       </Sheet>
     </Screen>
@@ -267,7 +267,6 @@ function GamePicker({ onPick }: { onPick: () => void }) {
           placeholder="Buscar jogo"
           placeholderTextColor={colors.zinc600}
           style={styles.searchInput}
-          autoFocus
           autoCorrect={false}
           returnKeyType="search"
           accessibilityLabel="Buscar jogo"

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { radii, spacing, themedStyles, typography, useThemeColors } from '@/theme';
-import { Sheet } from './Sheet';
+import { Sheet, SheetScrollView } from './Sheet';
 import { Button } from './Button';
 import { voteReasonLabels, type VoteReason } from '@clube-do-jogo/domain';
 
@@ -27,10 +27,11 @@ export function VoteReasonSheet({ visible, initialReason, initialText, onClose, 
   const colors = useThemeColors();
   const styles = useStyles();
   const valid = Boolean(reason) && (reason !== 'other' || Boolean(text.trim()));
+  const dirty = reason !== (initialReason || null) || text !== (initialText || '');
 
   return (
-    <Sheet visible={visible} title="Por que você não jogaria?" onClose={onClose}>
-      <View style={styles.body}>
+    <Sheet visible={visible} title="Por que você não jogaria?" onClose={onClose} dirty={dirty}>
+      <SheetScrollView contentContainerStyle={styles.body}>
         {voteReasons.map(option => {
           const selected = reason === option.value;
           return (
@@ -73,7 +74,7 @@ export function VoteReasonSheet({ visible, initialReason, initialText, onClose, 
             style={styles.actionButton}
           />
         </View>
-      </View>
+      </SheetScrollView>
     </Sheet>
   );
 }

@@ -24,6 +24,7 @@ export default function TabsLayout() {
       screenListeners={{ tabPress: () => playSignal('navigate') }}
       screenOptions={{
         headerShown: false,
+        tabBarHideOnKeyboard: true,
         tabBarActiveTintColor: colors.violet400,
         tabBarInactiveTintColor: colors.zinc500,
         tabBarStyle: { backgroundColor: colors.card, borderTopColor: colors.hairline, borderTopWidth: 1 },

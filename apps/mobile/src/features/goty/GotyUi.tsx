@@ -1,19 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import {
-  Animated,
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-  type StyleProp,
-  type ViewStyle,
-} from 'react-native';
-import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Animated, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { Sheet, type SheetAppearance } from '@/components/Sheet';
 import { gotyColors, gotyShared } from './goty-theme';
 
 type IconName = keyof typeof Ionicons.glyphMap;
@@ -84,7 +72,7 @@ export function GotySheet({
   onClose,
   children,
   footer,
-  avoidKeyboard = false,
+  dirty,
   fullHeight = false,
 }: {
   visible: boolean;
@@ -93,46 +81,22 @@ export function GotySheet({
   onClose: () => void;
   children: ReactNode;
   footer?: ReactNode;
-  avoidKeyboard?: boolean;
+  dirty?: boolean;
   fullHeight?: boolean;
 }) {
-  const insets = useSafeAreaInsets();
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose} statusBarTranslucent>
-      <GestureHandlerRootView style={styles.flex}>
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-          enabled={avoidKeyboard}
-          style={styles.flex}
-        >
-          <View style={styles.backdrop}>
-            <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Fechar" accessibilityRole="button" />
-            <View
-              style={[
-                styles.sheet,
-                fullHeight && styles.sheetFull,
-                { paddingBottom: footer ? 0 : Math.max(16, insets.bottom + 8) },
-              ]}
-            >
-              <View style={styles.grabber} />
-              <View style={styles.sheetHeader}>
-                <View style={styles.flexShrink}>
-                  <Text style={styles.sheetTitle} accessibilityRole="header">{title}</Text>
-                  {description ? <Text style={styles.sheetDescription}>{description}</Text> : null}
-                </View>
-                <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Fechar" hitSlop={12} style={styles.closeButton}>
-                  <Ionicons name="close" size={20} color={gotyColors.textMuted} />
-                </Pressable>
-              </View>
-              <View style={fullHeight ? styles.flex : styles.flexShrink}>{children}</View>
-              {footer ? (
-                <View style={[styles.sheetFooter, { paddingBottom: Math.max(14, insets.bottom + 6) }]}>{footer}</View>
-              ) : null}
-            </View>
-          </View>
-        </KeyboardAvoidingView>
-      </GestureHandlerRootView>
-    </Modal>
+    <Sheet
+      visible={visible}
+      title={title}
+      description={description}
+      onClose={onClose}
+      footer={footer}
+      dirty={dirty}
+      fullHeight={fullHeight}
+      appearance={GOTY_SHEET}
+    >
+      {children}
+    </Sheet>
   );
 }
 
@@ -302,8 +266,6 @@ export function GotyEmpty({ title, actionLabel, onAction, icon = 'sparkles' }: {
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1 },
-  flexShrink: { flexShrink: 1 },
   toast: {
     position: 'absolute',
     left: 16,
@@ -325,46 +287,14 @@ const styles = StyleSheet.create({
   },
   toastError: { borderColor: gotyColors.redBorder },
   toastText: { flex: 1, color: gotyColors.text, fontSize: 13, fontWeight: '700' },
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.72)', justifyContent: 'flex-end' },
-  sheet: {
-    maxHeight: '90%',
-    backgroundColor: '#0b0a0f',
-    borderTopLeftRadius: 26,
-    borderTopRightRadius: 26,
-    borderWidth: 1,
-    borderColor: gotyColors.goldBorder,
-    overflow: 'hidden',
-  },
-  sheetFull: { height: '90%' },
-  grabber: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: 'rgba(223,192,108,0.35)', marginTop: 8 },
-  sheetHeader: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    gap: 12,
-    paddingHorizontal: 18,
-    paddingTop: 12,
-    paddingBottom: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: gotyColors.goldBorderSoft,
-  },
+  sheetBackdrop: { backgroundColor: 'rgba(0,0,0,0.72)' },
+  sheet: { maxHeight: '90%', backgroundColor: '#0b0a0f', borderTopLeftRadius: 26, borderTopRightRadius: 26, borderColor: gotyColors.goldBorder },
+  grabber: { backgroundColor: 'rgba(223,192,108,0.35)' },
+  sheetHeader: { alignItems: 'flex-start', paddingHorizontal: 18, paddingTop: 8, paddingBottom: 14, borderBottomColor: gotyColors.goldBorderSoft, backgroundColor: 'transparent' },
   sheetTitle: { color: gotyColors.textStrong, fontSize: 17, fontWeight: '900', letterSpacing: -0.2 },
   sheetDescription: { color: gotyColors.textMuted, fontSize: 12, fontWeight: '600', marginTop: 3, lineHeight: 17 },
-  closeButton: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: gotyColors.white04,
-  },
-  sheetFooter: {
-    borderTopWidth: 1,
-    borderTopColor: gotyColors.goldBorderSoft,
-    backgroundColor: '#0f0e14',
-    paddingHorizontal: 18,
-    paddingTop: 12,
-  },
+  closeButton: { borderRadius: 16, backgroundColor: gotyColors.white04 },
+  sheetFooter: { borderTopColor: gotyColors.goldBorderSoft, backgroundColor: '#0f0e14', paddingHorizontal: 18, paddingTop: 12 },
   segmented: {
     flexDirection: 'row',
     gap: 4,
@@ -458,3 +388,15 @@ const styles = StyleSheet.create({
   },
   emptyTitle: { color: '#f7efd7', fontSize: 14, fontWeight: '800', textAlign: 'center' },
 });
+
+const GOTY_SHEET: SheetAppearance = {
+  backdrop: styles.sheetBackdrop,
+  sheet: styles.sheet,
+  handle: styles.grabber,
+  header: styles.sheetHeader,
+  title: styles.sheetTitle,
+  description: styles.sheetDescription,
+  close: styles.closeButton,
+  footer: styles.sheetFooter,
+  iconColor: gotyColors.textMuted,
+};
