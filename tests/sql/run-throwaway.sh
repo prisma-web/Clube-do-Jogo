@@ -20,6 +20,7 @@ throwaway_pg_start "$WORK" "$PORT"
 throwaway_pg_supabase_stub "${PSQL[@]}" > /dev/null
 "${PSQL[@]}" <<'SQL'
 ALTER TABLE auth.users ADD COLUMN aud text, ADD COLUMN role text;
+ALTER TABLE auth.mfa_factors ADD COLUMN friendly_name text, ADD COLUMN updated_at timestamptz;
 CREATE OR REPLACE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS
   $$ SELECT nullif(coalesce(nullif(current_setting('request.jwt.claim.sub', true), ''), auth.jwt()->>'sub'), '')::uuid $$;
 CREATE OR REPLACE FUNCTION auth.role() RETURNS text LANGUAGE sql STABLE AS
@@ -27,4 +28,4 @@ CREATE OR REPLACE FUNCTION auth.role() RETURNS text LANGUAGE sql STABLE AS
 SQL
 apply_sql_steps "$ROOT" "${PSQL[@]}" > "$WORK/steps.log" 2>&1 || { tail -20 "$WORK/steps.log" >&2; exit 1; }
 cd "$ROOT"
-LOCAL_DB_URL="$THROWAWAY_PG_URL" ${CDJ_SQL_TESTS_COMMAND:-npx tsx --test} "$@"
+LOCAL_DB_URL="$THROWAWAY_PG_URL" ${CDJ_SQL_TESTS_COMMAND:-npx tsx --test --test-concurrency=1} "$@"
