@@ -593,7 +593,7 @@ export function PersonalOverview({ member, comparison, scale, onOpenMonth, onOpe
 const useStyles = themedStyles(colors => ({
   selector: { gap: spacing.sm, paddingVertical: spacing.xs },
   selectorPill: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 38, borderRadius: radii.full, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.surfaceSofter, paddingLeft: 6, paddingRight: spacing.md, maxWidth: 150 },
-  selectorPillActive: { borderColor: colors.violet400, backgroundColor: colors.surface },
+  selectorPillActive: { borderColor: colors.violet400, backgroundColor: colors.selected },
   selectorPillHighlight: { borderColor: 'rgba(56,189,248,0.45)', backgroundColor: 'rgba(56,189,248,0.08)' },
   selectorIconHighlight: { backgroundColor: 'rgba(56,189,248,0.16)' },
   selectorLabelHighlight: { color: colors.sky400, fontWeight: '800' },

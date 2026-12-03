@@ -603,7 +603,7 @@ function LeaderboardView({
           <View style={styles.flex1}>
             <Text style={styles.tableTitle}>Classificação geral do clube</Text>
             <Text style={styles.tableSubtitle}>
-              {leaderboard.length} {plural(leaderboard.length, 'participante', 'participantes')} · Toque em alguém para ver os palpites
+              Toque em alguém para ver os palpites
             </Text>
           </View>
           <GotyPill label={`${announcedCount}/${totalCategories} apuradas`} />

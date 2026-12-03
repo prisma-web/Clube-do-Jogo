@@ -1,5 +1,6 @@
 "use client";
 
+import type { FavoritePlace } from "@clube-do-jogo/data";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import {
@@ -212,15 +213,15 @@ function GamePage() {
   }, [game, gameQuery, isDemo, signedIn]);
 
   const favorite = favoriteQuery.data ?? false;
-  async function toggleFavorite(next = !favorite, announce = true) {
+  async function toggleFavorite(next: boolean, undoing?: { restored: FavoritePlace | null }) {
     if (!diaryGame) return;
     favoriteQuery.setData(next);
-    const saved = await diary.setFavorite(diaryGame, next, { quiet: true });
+    const saved = await diary.setFavorite(diaryGame, next, { quiet: true, ...undoing });
     if (!saved) return favoriteQuery.setData(!next);
-    if (announce)
+    if (!undoing)
       toast.show({
         message: next ? "Adicionado aos favoritos" : "Removido dos favoritos",
-        undo: () => void toggleFavorite(!next, false),
+        undo: () => void toggleFavorite(!next, { restored: saved.removed }),
       });
   }
 

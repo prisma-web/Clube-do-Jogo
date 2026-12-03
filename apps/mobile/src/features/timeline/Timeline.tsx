@@ -3,7 +3,7 @@ import { Keyboard, Pressable, StyleSheet, Text, TextInput, View } from 'react-na
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Avatar } from '@/components/Avatar';
-import { Button } from '@/components/Button';
+import { Button, ButtonPair } from '@/components/Button';
 import { Chip } from '@/components/Chip';
 import { useKeepFormAboveKeyboard } from '@/components/Screen';
 import { Sheet } from '@/components/Sheet';
@@ -342,16 +342,10 @@ function Discussion({ gameId, clubMonth }: TimelineProps) {
               : 'Esta ação não pode ser desfeita.'}
           </Text>
           {deleteComment.isError ? <Text style={styles.formError}>{deleteComment.error?.message}</Text> : null}
-          <View style={styles.deleteActions}>
-            <Button label="Cancelar" variant="secondary" onPress={() => setDeleteTarget(null)} style={styles.deleteButton} />
-            <Button
-              label="Apagar"
-              variant="danger"
-              loading={deleteComment.isPending}
-              onPress={confirmDelete}
-              style={styles.deleteButton}
-            />
-          </View>
+          <ButtonPair
+            negative={{ label: 'Cancelar', onPress: () => setDeleteTarget(null) }}
+            positive={{ label: 'Apagar', variant: 'danger', loading: deleteComment.isPending, onPress: confirmDelete }}
+          />
         </View>
       </Sheet>
     </View>
@@ -502,10 +496,10 @@ function CommentCard({
               accessibilityLabel="Editar comentário"
             />
             <SpoilerFields draft={editSpoiler} onChange={onEditSpoilerChange} keepAboveKeyboard={keepEditFormAboveKeyboard} testID={`timeline-edit-${comment.id}`} />
-            <View style={styles.editActions}>
-              <Button label="Cancelar" variant="secondary" onPress={onCancelEdit} style={styles.editButton} />
-              <Button label="Salvar" onPress={onSaveEdit} loading={savingEdit} disabled={!editBody.trim()} style={styles.editButton} />
-            </View>
+            <ButtonPair
+              negative={{ label: 'Cancelar', onPress: onCancelEdit }}
+              positive={{ label: 'Salvar', onPress: onSaveEdit, loading: savingEdit, disabled: !editBody.trim() }}
+            />
           </View>
         ) : (
           <CommentBody comment={comment} visibility={visibility} onReveal={onReveal} />
@@ -532,7 +526,7 @@ function CommentCard({
           ) : null}
           {!nested && !isHistorical && onReply ? (
             <Pressable onPress={onReply} accessibilityRole="button" accessibilityLabel="Responder" style={pressedStyle(styles.replyButton)}>
-              <Ionicons name="return-down-forward-outline" size={13} color={colors.zinc500} />
+              <Ionicons name="return-down-forward-outline" size={13} color={colors.zinc400} />
               <Text style={styles.replyButtonLabel}>Responder</Text>
             </Pressable>
           ) : null}
@@ -579,7 +573,7 @@ const useStyles = themedStyles((colors, { decor }) => ({
     borderRadius: radii.xl,
     borderWidth: 1,
     borderColor: colors.hairline,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.bubble,
     padding: spacing.md,
   },
   cardNested: { padding: spacing.sm, ...(decor && { backgroundColor: decor.panelDeep, boxShadow: 'none' }) },
@@ -587,7 +581,7 @@ const useStyles = themedStyles((colors, { decor }) => ({
   cardHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' },
   authorButton: { flexShrink: 1 },
   authorName: { ...typography.small, color: colors.foreground, fontWeight: '800' },
-  timestamp: { fontSize: 10, fontWeight: '700', color: colors.zinc500 },
+  timestamp: { fontSize: 11, fontWeight: '700', color: colors.zinc400 },
   body: { ...typography.body, color: colors.zinc300, lineHeight: 19 },
   editForm: { gap: spacing.sm },
   editInput: {
@@ -600,8 +594,6 @@ const useStyles = themedStyles((colors, { decor }) => ({
     ...typography.body,
     color: colors.foreground,
   },
-  editActions: { flexDirection: 'row', gap: spacing.sm },
-  editButton: { flex: 1, height: 38 },
   actionsRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, flexWrap: 'wrap' },
   reactionPill: {
     flexDirection: 'row',
@@ -621,7 +613,7 @@ const useStyles = themedStyles((colors, { decor }) => ({
   iconButton: { width: 26, height: 26, alignItems: 'center', justifyContent: 'center', borderRadius: radii.full },
   iconButtonDanger: { width: 26, height: 26, alignItems: 'center', justifyContent: 'center', borderRadius: radii.full, marginLeft: 'auto' },
   replyButton: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 26, paddingHorizontal: spacing.xs },
-  replyButtonLabel: { fontSize: 10, fontWeight: '800', color: colors.zinc500 },
+  replyButtonLabel: { fontSize: 11, fontWeight: '800', color: colors.zinc400 },
   replyForm: { gap: spacing.sm },
   replyComposer: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   spoilerFields: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' },
@@ -670,6 +662,4 @@ const useStyles = themedStyles((colors, { decor }) => ({
   replySendDisabled: { backgroundColor: colors.zinc800 },
   deleteBody: { padding: spacing.lg, gap: spacing.md },
   deleteText: { ...typography.body, color: colors.zinc400 },
-  deleteActions: { flexDirection: 'row', gap: spacing.sm },
-  deleteButton: { flex: 1 },
 }));

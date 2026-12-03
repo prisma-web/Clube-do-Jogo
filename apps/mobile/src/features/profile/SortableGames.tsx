@@ -169,7 +169,7 @@ export const useGameRowStyles = themedStyles(colors => ({
     gap: spacing.sm,
     paddingRight: spacing.xs,
     borderRadius: radii.lg,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.selected,
     shadowColor: '#000',
     shadowRadius: 10,
     shadowOffset: { width: 0, height: 6 },

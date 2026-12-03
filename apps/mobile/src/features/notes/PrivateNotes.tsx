@@ -14,7 +14,7 @@ import Animated, {
 import { useSafeAreaFrame } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
-import { Button } from '@/components/Button';
+import { Button, ButtonPair } from '@/components/Button';
 import { useKeepFormAboveKeyboard } from '@/components/Screen';
 import { keyboardOverlap } from '@/hooks/keyboard-core';
 import { useKeyboardHeight } from '@/hooks/use-keyboard-height';
@@ -389,9 +389,13 @@ function NotesEditor({ gameId, snapshotMonth, personal, markers }: PrivateNotesP
               <Text style={styles.formError}>{`Anotação não enviada: ${entry.rejectedReason}`}</Text>
               {entry.note.body ? <Text style={styles.bubbleText} numberOfLines={3}>{entry.note.body}</Text> : null}
               {entry.note.body.trim() ? (
-                <Button label="Enviar sem a imagem" variant="secondary" onPress={() => pendingQueue.retryWithoutImage(entry.note.id)} />
-              ) : null}
-              <Button label="Descartar" variant="danger" onPress={() => pendingQueue.discardPending(entry.note.id)} />
+                <ButtonPair
+                  negative={{ label: 'Descartar', variant: 'danger', onPress: () => pendingQueue.discardPending(entry.note.id) }}
+                  positive={{ label: 'Enviar sem a imagem', onPress: () => pendingQueue.retryWithoutImage(entry.note.id) }}
+                />
+              ) : (
+                <Button label="Descartar" variant="danger" onPress={() => pendingQueue.discardPending(entry.note.id)} />
+              )}
             </View>
           ))}
         </View>
@@ -403,14 +407,16 @@ function NotesEditor({ gameId, snapshotMonth, personal, markers }: PrivateNotesP
 
       <Sheet visible={Boolean(actionsTarget)} title="Anotação" onClose={() => setActionsTarget(null)}>
         <View style={styles.actionsBody}>
-          <Button label="Editar" variant="secondary" onPress={() => actionsTarget && beginEdit(actionsTarget)} />
-          <Button
-            label="Excluir"
-            variant="danger"
-            onPress={() => {
-              setDeleteTarget(actionsTarget);
-              setActionsTarget(null);
+          <ButtonPair
+            negative={{
+              label: 'Excluir',
+              variant: 'danger',
+              onPress: () => {
+                setDeleteTarget(actionsTarget);
+                setActionsTarget(null);
+              },
             }}
+            positive={{ label: 'Editar', variant: 'secondary', onPress: () => actionsTarget && beginEdit(actionsTarget) }}
           />
         </View>
       </Sheet>
@@ -419,10 +425,10 @@ function NotesEditor({ gameId, snapshotMonth, personal, markers }: PrivateNotesP
         <View style={styles.actionsBody}>
           <Text style={styles.deleteText}>Esta ação não pode ser desfeita.</Text>
           {deleteNote.isError ? <Text style={styles.formError}>{deleteNote.error?.message}</Text> : null}
-          <View style={styles.deleteActions}>
-            <Button label="Cancelar" variant="secondary" onPress={() => setDeleteTarget(null)} style={styles.deleteButton} />
-            <Button label="Apagar" variant="danger" loading={deleteNote.isPending} onPress={confirmDelete} style={styles.deleteButton} />
-          </View>
+          <ButtonPair
+            negative={{ label: 'Cancelar', onPress: () => setDeleteTarget(null) }}
+            positive={{ label: 'Apagar', variant: 'danger', loading: deleteNote.isPending, onPress: confirmDelete }}
+          />
         </View>
       </Sheet>
 
@@ -603,10 +609,10 @@ function ConflictCard({ conflict, disabled, onUseLocal, onUseRemote, onEditRemot
             {onEditRemote ? <Button label="Editar versão do servidor" variant="secondary" onPress={onEditRemote} disabled={disabled} /> : null}
           </>
         ) : (
-          <>
-            <Button label="Restaurar minha versão" onPress={onUseLocal} disabled={disabled} />
-            <Button label="Aceitar exclusão" variant="danger" onPress={onAcceptDeletion} disabled={disabled} accessibilityLabel="Aceitar exclusão e descartar minha versão" />
-          </>
+          <ButtonPair
+            negative={{ label: 'Aceitar exclusão', variant: 'danger', onPress: onAcceptDeletion, disabled, accessibilityLabel: 'Aceitar exclusão e descartar minha versão' }}
+            positive={{ label: 'Restaurar a minha', onPress: onUseLocal, disabled, accessibilityLabel: 'Restaurar minha versão' }}
+          />
         )}
         <Button label="Manter como nova anotação" variant="ghost" onPress={onKeepAsNew} disabled={disabled} />
       </View>
@@ -652,8 +658,8 @@ const useStyles = themedStyles(colors => ({
     borderRadius: radii.xl,
     borderBottomRightRadius: radii.sm,
     borderWidth: 1,
-    borderColor: 'rgba(139,92,246,0.25)',
-    backgroundColor: 'rgba(124,58,237,0.18)',
+    borderColor: colors.hairline,
+    backgroundColor: colors.bubble,
     overflow: 'hidden',
   },
   bubblePending: { opacity: 0.6 },
@@ -710,7 +716,7 @@ const useStyles = themedStyles(colors => ({
   conflictTime: { fontSize: 11, color: colors.zinc500 },
   conflictActions: { gap: spacing.xs },
   bubbleFooter: { flexDirection: 'row', justifyContent: 'flex-end', paddingHorizontal: spacing.md, paddingVertical: spacing.xs },
-  bubbleMeta: { fontSize: 11, color: colors.zinc500, fontWeight: '600' },
+  bubbleMeta: { fontSize: 11, color: colors.zinc400, fontWeight: '600' },
   bubbleMetaError: { color: colors.red300 },
   composerCard: {
     gap: spacing.sm,
@@ -763,6 +769,4 @@ const useStyles = themedStyles(colors => ({
   sendButtonDisabled: { backgroundColor: colors.zinc800 },
   actionsBody: { padding: spacing.lg, gap: spacing.sm },
   deleteText: { ...typography.body, color: colors.zinc400 },
-  deleteActions: { flexDirection: 'row', gap: spacing.sm },
-  deleteButton: { flex: 1 },
 }));

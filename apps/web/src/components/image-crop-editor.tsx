@@ -121,7 +121,7 @@ export function ImageCropEditor({
       open={open}
       onOpenChange={onOpenChange}
       title={title}
-      description="Arraste para enquadrar; pinça ou o controle muda o zoom."
+      description="Arraste para enquadrar."
     >
       {imageUrl && (
         <div className="space-y-5 pt-1">
