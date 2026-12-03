@@ -375,14 +375,6 @@
   72%, 100% { transform: translate3d(-24vw, 0, 0); }
 }
 
-:root[data-theme='cosmic-campfire'] .cycle-hero {
-  box-shadow: 0 0 0 1px rgb(224 187 138 / 18%), 0 20px 60px rgb(0 4 10 / 55%);
-}
-:root[data-theme='cosmic-campfire'] .cycle-hero-chip { color: var(--accent-text); }
-:root[data-theme='cosmic-campfire'] .cycle-hero-cover {
-  box-shadow: 0 26px 50px -12px rgb(0 4 10 / 80%), 0 0 0 1px rgb(245 196 141 / 28%);
-}
-
 :root[data-theme='cosmic-campfire'] .shell-topbar {
   background: var(--bg);
   -webkit-backdrop-filter: none;

@@ -109,11 +109,6 @@
 :root[data-theme='luminous-grove'] .rating-star { color: var(--spirit); }
 :root[data-theme='luminous-grove'] .list-title { color: #9fe6f2; }
 
-:root[data-theme='luminous-grove'] .cycle-hero { box-shadow: var(--card-shadow); }
-:root[data-theme='luminous-grove'] .cycle-hero-chip { color: var(--spirit); }
-:root[data-theme='luminous-grove'] .cycle-hero-cover { box-shadow: 0 24px 48px -12px rgb(0 5 13 / 80%), 0 0 0 1px rgb(255 228 170 / 30%); }
-:root[data-theme='luminous-grove'] .cycle-hero-title { font-weight: 700; text-shadow: 0 2px 14px rgb(3 10 22 / 80%); }
-
 :root[data-theme='luminous-grove'] .shell-topbar {
   background: var(--bg);
   -webkit-backdrop-filter: none;
