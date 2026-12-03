@@ -5,7 +5,6 @@ import {
   privateAddress,
   retryDelay,
   nextCheck,
-  fullReleaseYear,
   readiness,
   compatibleTitle,
   officialPageMatches,
@@ -13,6 +12,7 @@ import {
   wikipediaImageUsable,
   officialSynopsisMatches,
   metadataPatch,
+  releaseYear,
 } from "./policy.mjs";
 test("official synopsis rejects the confirmed franchise-portal description", () => {
   assert.equal(
@@ -357,31 +357,12 @@ test("imprecise publication ranges schedule refresh without inventing dates", ()
   assert.equal(check("+2026-01-01T00:00:00Z", 11), now + 180 * day);
 });
 test("unqualified dates never silently become full release year", () => {
-  assert.equal(
-    fullReleaseYear([
-      {
-        date: "+2018-01-01T00:00:00Z",
-        precision: 11,
-        event: "Acesso antecipado",
-      },
-      {
-        date: "+2020-09-01T00:00:00Z",
-        precision: 11,
-        event: "Lançamento completo",
-      },
-    ]),
-    2020,
-  );
-  assert.equal(
-    fullReleaseYear([
-      {
-        date: "+2018-01-01T00:00:00Z",
-        precision: 11,
-        event: "Lançamento — tipo não informado",
-      },
-    ]),
-    null,
-  );
+  const early = { date: "+2018-01-01T00:00:00Z", precision: 11, event: "Acesso antecipado" };
+  const full = { date: "+2020-09-01T00:00:00Z", precision: 11, event: "Lançamento completo" };
+  const untyped = { ...early, event: "Lançamento — tipo não informado" };
+  assert.deepEqual(releaseYear([early, untyped, full]), { year: 2020, basis: "full-release" });
+  assert.deepEqual(releaseYear([untyped]), { year: 2018, basis: "earliest-publication" });
+  assert.equal(releaseYear([early]), null);
 });
 test("minimum completeness does not require trailers or extra metadata", () => {
   assert.equal(

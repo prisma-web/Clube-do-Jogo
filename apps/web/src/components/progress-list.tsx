@@ -2,6 +2,7 @@
 
 import { useMemo } from "react";
 import { CheckCircle2, Circle, PlayCircle } from "lucide-react";
+import { compareClassProgress } from "@clube-do-jogo/domain/progress";
 import { clubParticipantIds } from "@/lib/club-participants";
 import { useClub } from "@/components/club-provider";
 import { createClient } from "@/lib/supabase/client";
@@ -28,15 +29,7 @@ export interface ClassProgressRow {
   profile: Pick<Profile, "id" | "name" | "avatar_url" | "avatar_crop">;
 }
 
-const order: Record<ProgressStatus, number> = { finished: 0, started: 1, not_started: 2 };
-
-function sortRows(rows: ClassProgressRow[]) {
-  return rows.sort(
-    (left, right) =>
-      order[left.status] - order[right.status] ||
-      (left.profile.name || "").localeCompare(right.profile.name || "", "pt-BR"),
-  );
-}
+const sortRows = (rows: ClassProgressRow[]) => rows.sort(compareClassProgress);
 
 export function useViewerFinishedGameIds(gameId: string | null | undefined): string[] {
   const { user } = useApp();

@@ -4,6 +4,7 @@ import {
   buildMonthClosing,
   byChoice,
   choiceParticipants,
+  compareClassProgress,
   compareRankingItems,
   countChoices,
   isVoteChoice,
@@ -1065,11 +1066,11 @@ export class DataClient {
           .eq('cycle_month', input.month)
           .eq('game_id', input.gameId);
         if (error) throw error;
-        return (data || []) as unknown as GameProgress[];
+        return ((data || []) as unknown as GameProgress[]).sort(compareClassProgress);
       }
       const memberIds = this.clubId ? await readActiveMemberIds(client, this.clubId) : [input.userId];
       const [{ data: profiles, error: profilesError }, { data: progress, error: progressError }] = await Promise.all([
-        client.from('profiles').select('id, name, avatar_url, avatar_crop').in('id', memberIds).order('name'),
+        client.from('profiles').select('id, name, avatar_url, avatar_crop').in('id', memberIds),
         client.from('game_progress').select('*').eq('game_id', input.gameId).in('user_id', memberIds),
       ]);
       if (profilesError) throw profilesError;
@@ -1089,7 +1090,7 @@ export class DataClient {
           finished_at: row?.finished_at || null,
           profile,
         } satisfies GameProgress;
-      });
+      }).sort(compareClassProgress);
     });
   }
 

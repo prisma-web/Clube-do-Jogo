@@ -49,6 +49,7 @@ export interface Game {
   duration_hours: number | null;
   average_rating?: number | null;
   release_year?: number | null;
+  release_date?: string | null;
   image_url: string | null;
   description: string | null;
   screenshot_urls?: string[] | null;

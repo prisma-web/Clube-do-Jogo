@@ -332,3 +332,26 @@ test("legacy records resolve by id but stay out of search", async (t) => {
   assert.equal(await client.get(id(3)), null, "a pending review is still not published");
   assert.equal(await client.request(id(2)), "published");
 });
+
+test("Lançamentos runs from the newest release back, Futuros from the soonest on", async () => {
+  const dated = (n, date, extra) => {
+    const precision = { 4: 9, 7: 10, 10: 11 }[date.length];
+    return game(n, {
+      release_year: Number(date.slice(0, 4)),
+      releases: [{ date: `+${(date + "-00-00").slice(0, 10)}T00:00:00Z`, precision, event: "Lançamento" }],
+      ...extra,
+    });
+  };
+  const { directory } = await fixture([
+    dated(1, "2026-02-27", { priority: 9000 }),
+    dated(2, "2026-12-10", { priority: 8000 }),
+    dated(3, "2026-11-19"),
+    dated(4, "2027"),
+    dated(5, "2027-01-15"),
+    dated(6, "2025-09-25", { priority: 9999 }),
+  ]);
+  const client = createFileCatalog(directory, { now: () => new Date("2026-12-03T22:00:00Z") });
+  const listed = async (sort) => (await client.search("", { sort })).map((row) => row.release_date);
+  assert.deepEqual(await listed("recent"), ["2026-11-19", "2026-02-27", "2025-09-25"]);
+  assert.deepEqual(await listed("anticipated"), ["2026-12-10", "2027-01-15", "2027"]);
+});

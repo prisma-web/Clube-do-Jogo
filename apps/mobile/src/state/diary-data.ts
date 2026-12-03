@@ -151,7 +151,13 @@ export async function fetchShelves(supabase: SupabaseClient, userId: string): Pr
 }
 
 export async function fetchFavorites(supabase: SupabaseClient, userId: string): Promise<FavoriteEntry[]> {
-  const { data, error } = await supabase.from('favorite_games').select(`*, game:games(${DIARY_GAME_COLUMNS})`).eq('user_id', userId).limit(500);
+  const { data, error } = await supabase
+    .from('favorite_games')
+    .select(`*, game:games(${DIARY_GAME_COLUMNS})`)
+    .eq('user_id', userId)
+    .order('position', { nullsFirst: false })
+    .order('created_at', { ascending: false })
+    .limit(500);
   if (error) fail(error);
   return sortFavorites(((data || []) as unknown as Array<GameRow & Omit<FavoriteEntry, 'game'>>).filter(row => row.game) as FavoriteEntry[]);
 }
