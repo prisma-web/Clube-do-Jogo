@@ -1,4 +1,4 @@
-import { memo, useCallback, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { startsPlacement } from '@clube-do-jogo/domain';
 import { ScrollView as GestureScrollView } from 'react-native-gesture-handler';
@@ -42,8 +42,11 @@ import { TgaEmblem } from './TgaEmblem';
 
 export interface GotyBolaoTabProps {
   state: GotyFullState;
+  everyone: GotyFullState;
+  audienceFilter: ReactNode;
   userId: string;
-  isAdmin: boolean;
+  personId: string | null;
+  onPersonChange: (personId: string | null) => void;
   view: BolaoView;
   onViewChange: (view: BolaoView) => void;
   reviewOpen: boolean;
@@ -69,10 +72,17 @@ export function useBolaoSummary(state: GotyFullState, userId: string) {
   };
 }
 
+function leaderboardOf(state: GotyFullState) {
+  return computeBolaoLeaderboard(state.categories, state.bolaoVotes, state.bolaoSubmissions, state.profiles);
+}
+
 export function GotyBolaoTab({
   state,
+  everyone,
+  audienceFilter,
   userId,
-  isAdmin,
+  personId,
+  onPersonChange,
   view,
   onViewChange,
   reviewOpen,
@@ -84,7 +94,6 @@ export function GotyBolaoTab({
   const setConfirmation = useSetBolaoConfirmation();
   const [filter, setFilter] = useState<BallotFilter>('all');
   const [search, setSearch] = useState('');
-  const [inspectEntry, setInspectEntry] = useState<GotyLeaderboardEntry | null>(null);
   const categoryRefs = useRef(new Map<string, View | null>());
 
   const { myVotesByCategory, mySubmission, isConfirmed, progress, votingOpen } = useBolaoSummary(state, userId);
@@ -92,9 +101,10 @@ export function GotyBolaoTab({
     () => state.categories.filter(category => Boolean(category.winner_nominee_id)).length,
     [state.categories],
   );
-  const leaderboard = useMemo(
-    () => computeBolaoLeaderboard(state.categories, state.bolaoVotes, state.bolaoSubmissions, state.profiles),
-    [state.categories, state.bolaoVotes, state.bolaoSubmissions, state.profiles],
+  const leaderboard = useMemo(() => leaderboardOf(state), [state]);
+  const inspectEntry = useMemo(
+    () => (personId ? leaderboardOf(everyone).find(entry => entry.user_id === personId) ?? null : null),
+    [everyone, personId],
   );
   const myEntry = useMemo(() => leaderboard.find(entry => entry.user_id === userId) ?? null, [leaderboard, userId]);
   const filteredCategories = useMemo(
@@ -132,9 +142,9 @@ export function GotyBolaoTab({
       { value: 'ballot', label: 'Votação', icon: 'clipboard' },
       { value: 'leaderboard', label: 'Placar', icon: 'trophy', badge: announcedCount > 0 ? `${announcedCount}/${state.categories.length}` : null },
     ];
-    if (isAdmin) options.push({ value: 'admin', label: 'Admin', icon: 'shield-checkmark' });
+    if (state.canManage) options.push({ value: 'admin', label: 'Admin', icon: 'shield-checkmark' });
     return options;
-  }, [announcedCount, isAdmin, state.categories.length]);
+  }, [announcedCount, state.canManage, state.categories.length]);
   const viewTabs = useMemo(() => viewOptions.map(option => option.value), [viewOptions]);
 
   return (
@@ -213,16 +223,17 @@ export function GotyBolaoTab({
 
             {tab === 'leaderboard' ? (
               <LeaderboardView
+                audienceFilter={audienceFilter}
                 leaderboard={leaderboard}
                 myEntry={myEntry}
                 announcedCount={announcedCount}
                 totalCategories={state.categories.length}
                 userId={userId}
-                onInspect={setInspectEntry}
+                onInspect={entry => onPersonChange(entry.user_id)}
               />
             ) : null}
 
-            {tab === 'admin' && isAdmin ? <GotyBolaoAdmin state={state} announcedCount={announcedCount} /> : null}
+            {tab === 'admin' && state.canManage ? <GotyBolaoAdmin state={state} announcedCount={announcedCount} /> : null}
           </>
         )}
       </SwipePanels>
@@ -286,7 +297,7 @@ export function GotyBolaoTab({
 
       <GotySheet
         visible={Boolean(inspectEntry)}
-        onClose={() => setInspectEntry(null)}
+        onClose={() => onPersonChange(null)}
         title={inspectEntry ? `Palpites de ${inspectEntry.profile.name || 'Membro'}` : 'Palpites'}
         description={inspectEntry ? `${inspectEntry.correctCount} acertos · ${inspectEntry.votedCount}/${state.categories.length} categorias preenchidas` : undefined}
         fullHeight
@@ -294,7 +305,7 @@ export function GotyBolaoTab({
         {inspectEntry ? (
           <ScrollView contentContainerStyle={styles.sheetList}>
             {state.categories.map(category => {
-              const vote = state.bolaoVotes.find(item => item.user_id === inspectEntry.user_id && item.category_id === category.id);
+              const vote = everyone.bolaoVotes.find(item => item.user_id === inspectEntry.user_id && item.category_id === category.id);
               const pick = category.nominees.find(nominee => nominee.id === vote?.nominee_id) ?? null;
               const winner = category.nominees.find(nominee => nominee.id === category.winner_nominee_id) ?? null;
               return <PickRow key={category.id} category={category} pick={pick} winner={winner} emptyLabel="Sem palpite" verbose />;
@@ -520,6 +531,7 @@ function PickRow({
 }
 
 function LeaderboardView({
+  audienceFilter,
   leaderboard,
   myEntry,
   announcedCount,
@@ -527,6 +539,7 @@ function LeaderboardView({
   userId,
   onInspect,
 }: {
+  audienceFilter: ReactNode;
   leaderboard: GotyLeaderboardEntry[];
   myEntry: GotyLeaderboardEntry | null;
   announcedCount: number;
@@ -565,6 +578,8 @@ function LeaderboardView({
         ) : null}
       </View>
 
+      {audienceFilter}
+
       {announcedCount > 0 && leaderboard.length > 0 ? (
         <View style={styles.podium}>
           {leaderboard.slice(0, 3).map(entry => (
@@ -601,7 +616,7 @@ function LeaderboardView({
       <View style={styles.tableCard}>
         <View style={styles.tableHeader}>
           <View style={styles.flex1}>
-            <Text style={styles.tableTitle}>Classificação geral do clube</Text>
+            <Text style={styles.tableTitle}>Classificação geral</Text>
             <Text style={styles.tableSubtitle}>
               Toque em alguém para ver os palpites
             </Text>
@@ -609,7 +624,7 @@ function LeaderboardView({
           <GotyPill label={`${announcedCount}/${totalCategories} apuradas`} />
         </View>
         {leaderboard.length === 0 ? (
-          <Text style={styles.tableEmpty}>Nenhum membro registrou palpites no Bolão 2026 ainda.</Text>
+          <Text style={styles.tableEmpty}>Ninguém registrou palpites no Bolão 2026 ainda.</Text>
         ) : (
           leaderboard.map((entry, index) => {
             const isMe = entry.user_id === userId;

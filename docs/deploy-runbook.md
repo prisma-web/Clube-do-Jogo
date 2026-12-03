@@ -534,9 +534,8 @@ produção, não para uma cópia. Não ensaiado: o pooler real (só no dia, em C
 - [ ] Os membros antigos veem o clube legado com os meses passados, o ranking e os comentários.
 - [ ] Votar (inclusive "Neutro", que tira o jogo da votação rápida), comentar, reagir, criar um convite
       com código e entrar com outro usuário.
-- [ ] GOTY: um membro antigo abre o clube legado, vê o cartão "GOTY 2026" e, em `/c/<slug>/goty`, os
-      próprios palpites e escolhas e o ranking; `/goty-2026` leva para lá. Uma conta nova fora do clube
-      vai para `/clubes` e não vê o GOTY.
+- [ ] GOTY: um membro antigo abre `/goty-2026` e vê os próprios palpites e escolhas e o ranking dos seus
+      clubes; `/c/<slug>/goty` leva para lá. Uma conta nova, sem clube, também abre e dá um palpite.
 - [ ] Criar um encontro, sugerir datas, decidir e responder o RSVP. As notificações aparecem em
       Atividade e chegam por push.
 - [ ] Clubes: a tela `/clubes` mostra cada clube num cartão com a arte; nos ajustes de um clube (admin),

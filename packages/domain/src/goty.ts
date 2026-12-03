@@ -23,7 +23,6 @@ export type GotyReleaseEligibility =
 
 export interface GotyEventConfig {
   edition_year: number;
-  club_id?: string | null;
   title: string;
   subtitle: string;
   status: GotyEventStatus;
@@ -190,6 +189,52 @@ export interface GotyFullState {
   personalCategories: GotyPersonalCategory[];
   personalPicks: GotyPersonalPick[];
   profiles: Profile[];
+  circle: GotyCircle;
+  canManage: boolean;
+}
+
+export type GotyAudience = 'clubs' | 'following';
+
+export type GotyCircle = Readonly<Record<GotyAudience, readonly string[]>>;
+
+export interface GotyPersonAnswers {
+  profile: Profile;
+  votes: GotyBolaoVote[];
+  submission: GotyBolaoSubmission | null;
+  picks: GotyPersonalPick[];
+}
+
+export function gotyAudiences(circle: GotyCircle): GotyAudience[] {
+  return (['clubs', 'following'] as const).filter(audience => circle[audience].length > 0);
+}
+
+type GotyAnswers = Pick<GotyFullState, 'bolaoVotes' | 'bolaoSubmissions' | 'personalPicks' | 'profiles'>;
+
+export function gotyAnswersOf<T extends GotyAnswers>(state: T, userIds: Iterable<string>): T {
+  const ids = new Set(userIds);
+  return {
+    ...state,
+    bolaoVotes: state.bolaoVotes.filter(vote => ids.has(vote.user_id)),
+    bolaoSubmissions: state.bolaoSubmissions.filter(item => ids.has(item.user_id)),
+    personalPicks: state.personalPicks.filter(pick => ids.has(pick.user_id)),
+    profiles: state.profiles.filter(profile => ids.has(profile.id)),
+  };
+}
+
+export function gotyAudienceView(state: GotyFullState, audience: GotyAudience, userId: string): GotyFullState {
+  return gotyAnswersOf(state, [userId, ...state.circle[audience]]);
+}
+
+export function withGotyPerson(state: GotyFullState, person: GotyPersonAnswers | null | undefined): GotyFullState {
+  if (!person) return state;
+  const others = gotyAnswersOf(state, state.profiles.filter(profile => profile.id !== person.profile.id).map(profile => profile.id));
+  return {
+    ...others,
+    bolaoVotes: [...others.bolaoVotes, ...person.votes],
+    bolaoSubmissions: person.submission ? [...others.bolaoSubmissions, person.submission] : others.bolaoSubmissions,
+    personalPicks: [...others.personalPicks, ...person.picks],
+    profiles: [...others.profiles, person.profile],
+  };
 }
 
 export interface ReleaseDateCandidate {

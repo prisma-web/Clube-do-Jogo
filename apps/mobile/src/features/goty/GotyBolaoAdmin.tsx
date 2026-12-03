@@ -90,7 +90,7 @@ export function GotyBolaoAdmin({ state, announcedCount }: { state: GotyFullState
         </View>
         <Text style={styles.title}>Abertura, encerramento e apuração oficial</Text>
         <Text style={styles.text}>
-          Controle quando o Bolão aceita palpites e registre os vencedores oficiais após a cerimônia. O placar do clube atualiza automaticamente.
+          Controle quando o Bolão aceita palpites e registre os vencedores oficiais após a cerimônia. O placar atualiza automaticamente.
         </Text>
         <GotyButton
           label={syncCovers.isPending ? 'Buscando capas…' : 'Sincronizar capas via IGDB'}

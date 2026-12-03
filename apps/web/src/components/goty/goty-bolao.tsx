@@ -97,10 +97,15 @@ function nextPending(ordered: readonly GotyCategory[], mine: Map<string, string>
   return null;
 }
 
+function leaderboardOf(state: GotyFullState) {
+  return computeBolaoLeaderboard(state.categories, state.bolaoVotes, state.bolaoSubmissions, state.profiles);
+}
+
 export function GotyBolao({
   state,
+  everyone,
+  audienceFilter,
   userId,
-  isAdmin,
   onOpenCategory,
   onSetConfirmation,
   onUpdateEvent,
@@ -108,8 +113,9 @@ export function GotyBolao({
   onSyncCovers,
 }: {
   state: GotyFullState;
+  everyone: GotyFullState;
+  audienceFilter: React.ReactNode;
   userId: string;
-  isAdmin: boolean;
   onOpenCategory: (slug: string) => void;
   onSetConfirmation: (confirm: boolean) => Promise<boolean>;
   onUpdateEvent: (patch: GotyEventPatch) => void;
@@ -120,22 +126,26 @@ export function GotyBolao({
   const phase = gotyPhase(state.event);
   const announced = state.categories.filter((category) => category.winner_nominee_id).length;
   const confirmedAt = state.bolaoSubmissions.find((item) => item.user_id === userId)?.confirmed_at ?? null;
-  const leaderboard = useMemo(
-    () => computeBolaoLeaderboard(state.categories, state.bolaoVotes, state.bolaoSubmissions, state.profiles),
-    [state.bolaoSubmissions, state.bolaoVotes, state.categories, state.profiles],
-  );
+  const leaderboard = useMemo(() => leaderboardOf(state), [state]);
   const me = leaderboard.find((entry) => entry.user_id === userId) ?? null;
   const inspect = useUrlDialog("palpites");
-  const inspected = inspect.open ? leaderboard.find((entry) => entry.user_id === inspect.getParam("item")) ?? null : null;
+  const inspectedId = inspect.open ? inspect.getParam("item") : null;
+  const inspected = useMemo(
+    () => (inspectedId ? leaderboardOf(everyone).find((entry) => entry.user_id === inspectedId) ?? null : null),
+    [everyone, inspectedId],
+  );
 
   const ranking = (
-    <Ranking
-      leaderboard={leaderboard}
-      announced={announced}
-      total={state.categories.length}
-      userId={userId}
-      onInspect={(entry) => inspect.show({ item: entry.user_id })}
-    />
+    <div className="space-y-3">
+      {audienceFilter}
+      <Ranking
+        leaderboard={leaderboard}
+        announced={announced}
+        total={state.categories.length}
+        userId={userId}
+        onInspect={(entry) => inspect.show({ item: entry.user_id })}
+      />
+    </div>
   );
 
   return (
@@ -200,7 +210,7 @@ export function GotyBolao({
         </p>
       )}
 
-      {isAdmin && (
+      {state.canManage && (
         <Apuracao
           state={state}
           announced={announced}
@@ -210,7 +220,7 @@ export function GotyBolao({
         />
       )}
 
-      <InspectSheet entry={inspected} state={state} onClose={inspect.close} />
+      <InspectSheet entry={inspected} state={everyone} onClose={inspect.close} />
     </div>
   );
 }
@@ -339,7 +349,7 @@ function Progress({
         open={confirming}
         onOpenChange={setConfirming}
         title="Confirmar com categorias em branco?"
-        message={`${missing === 1 ? "Falta 1 categoria" : `Faltam ${missing} categorias`}. Confirmar avisa o clube que você terminou; dá para reabrir até o prazo.`}
+        message={`${missing === 1 ? "Falta 1 categoria" : `Faltam ${missing} categorias`}. Confirmar mostra que você terminou; dá para reabrir até o prazo.`}
         confirmLabel="Confirmar"
         onConfirm={() => onSetConfirmation(true)}
       />
@@ -599,14 +609,14 @@ function Ranking({
   );
   if (!leaderboard.length)
     return (
-      <ListSection title={scored ? "Ranking do clube" : "Quem está palpitando"}>
+      <ListSection title={scored ? "Ranking" : "Quem está palpitando"}>
         <li className="px-4 py-3 text-subhead text-label-2">Ninguém deu palpites ainda.</li>
       </ListSection>
     );
   return (
     <div>
       <ListSection
-        title={scored ? "Ranking do clube" : "Quem está palpitando"}
+        title={scored ? "Ranking" : "Quem está palpitando"}
         action={scored ? <span className="tabular text-footnote text-label-3">{announced}/{total} apuradas</span> : undefined}
         footer={
           rest.length
@@ -734,7 +744,7 @@ function Apuracao({
       summary={
         <span className="min-w-0">
           <span className="block text-body text-label">Apuração</span>
-          <span className="block text-subhead text-label-2">Administradores do clube</span>
+          <span className="block text-subhead text-label-2">Administradores</span>
         </span>
       }
       meta={<span className="tabular text-subhead text-label-2">{announced}/{state.categories.length}</span>}

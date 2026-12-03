@@ -234,5 +234,5 @@ test('o teclado é observado por Will no iOS e por Did no Android', () => {
 test('o GotyFloatingBadge esconde o badge pelo estado do teclado', () => {
   const source = readFileSync(path.join(process.cwd(), 'apps/mobile/src/features/goty/GotyFloatingBadge.tsx'), 'utf8');
   assert.match(source, /const keyboardVisible = useKeyboardVisible\(\)/);
-  assert.match(source, /if \(!hasGoty \|\| !isGotyBadgeVisible\(pathname, keyboardVisible\)\) return null/);
+  assert.match(source, /if \(!signedIn \|\| !isGotyBadgeVisible\(pathname, keyboardVisible\)\) return null/);
 });

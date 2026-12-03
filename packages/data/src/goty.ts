@@ -1,4 +1,4 @@
-import { rpcArgsAcceptingNull, type DataSupabaseClient } from './supabase';
+import { rpcArgsAcceptingNull, uniqueTopic, type DataSupabaseClient } from './supabase';
 import {
   createDemoGotyState,
   GOTY_2026_DEFAULT_EVENT,
@@ -13,6 +13,7 @@ import {
   type GotyEventStatus,
   type GotyFullState,
   type GotyNominee,
+  type GotyPersonAnswers,
   type GotyPersonalCategory,
   type GotyPersonalPick,
   type GotySearchGameResult,
@@ -21,7 +22,7 @@ import {
 import type { DemoStore } from './demo';
 import { DataError, withDataErrors } from './errors';
 
-const DEMO_STORAGE_KEY = 'clube-do-jogo:goty-2026:demo-state:v1';
+const DEMO_STORAGE_KEY = 'clube-do-jogo:goty-2026:demo-state:v2';
 
 export interface GotyScope {
   userId: string;
@@ -140,6 +141,18 @@ export function resetDemoGotyState(): void {
   writeDemoStorage(inMemoryDemoState);
 }
 
+const PAGE_ROWS = 1000;
+
+async function everyRow<T>(page: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>): Promise<T[]> {
+  const rows: T[] = [];
+  for (;;) {
+    const { data, error } = await page(rows.length, rows.length + PAGE_ROWS - 1);
+    if (error) throw error;
+    rows.push(...(data || []));
+    if ((data || []).length < PAGE_ROWS) return rows;
+  }
+}
+
 function responseError(response: { error: unknown }): void {
   if (response.error) throw response.error;
 }
@@ -174,32 +187,38 @@ export class GotyDataClient {
         eventRes,
         categoriesRes,
         nomineesRes,
-        votesRes,
-        submissionsRes,
+        votes,
+        submissions,
         personalCategoriesRes,
-        personalPicksRes,
+        personalPicks,
+        clubmatesRes,
+        followingRes,
+        manageRes,
       ] = await Promise.all([
         client.from('goty_events').select('*').eq('edition_year', editionYear).maybeSingle(),
         client.from('goty_categories').select('*').eq('edition_year', editionYear).order('display_order', { ascending: true }),
         client.from('goty_nominees').select('*').eq('edition_year', editionYear).order('display_order', { ascending: true }),
-        client.from('goty_bolao_votes').select('*').eq('edition_year', editionYear),
-        client.from('goty_bolao_submissions').select('*').eq('edition_year', editionYear),
+        everyRow((from, to) => client.from('goty_bolao_votes').select('*').eq('edition_year', editionYear).order('id').range(from, to)),
+        everyRow((from, to) => client.from('goty_bolao_submissions').select('*').eq('edition_year', editionYear).order('user_id').range(from, to)),
         client.from('goty_personal_categories').select('*').eq('edition_year', editionYear).order('display_order', { ascending: true }),
-        client.from('goty_personal_picks').select('*').eq('edition_year', editionYear),
+        everyRow((from, to) => client.from('goty_personal_picks').select('*').eq('edition_year', editionYear).order('id').range(from, to)),
+        client.from('club_memberships').select('user_id').eq('status', 'active'),
+        client.rpc('my_followee_ids'),
+        client.rpc('goty_can_manage', { target_edition: editionYear }),
       ]);
 
       responseError(eventRes);
       responseError(categoriesRes);
       responseError(nomineesRes);
-      responseError(votesRes);
-      responseError(submissionsRes);
       responseError(personalCategoriesRes);
-      responseError(personalPicksRes);
+      responseError(clubmatesRes);
+      responseError(followingRes);
+      responseError(manageRes);
 
       const participantIds = Array.from(new Set([
-        ...((votesRes.data || []) as GotyBolaoVote[]).map(vote => vote.user_id),
-        ...((submissionsRes.data || []) as GotyBolaoSubmission[]).map(item => item.user_id),
-        ...((personalPicksRes.data || []) as GotyPersonalPick[]).map(pick => pick.user_id),
+        ...votes.map(vote => vote.user_id),
+        ...submissions.map(item => item.user_id),
+        ...personalPicks.map(pick => pick.user_id),
         scope.userId,
       ]));
       const profilesRes = await client
@@ -233,31 +252,54 @@ export class GotyDataClient {
       return {
         event,
         categories,
-        bolaoVotes: (votesRes.data || []) as GotyBolaoVote[],
-        bolaoSubmissions: (submissionsRes.data || []) as GotyBolaoSubmission[],
+        bolaoVotes: votes,
+        bolaoSubmissions: submissions,
         personalCategories,
-        personalPicks: ((personalPicksRes.data || []) as GotyPersonalPick[]).map(pick => ({
-          ...pick,
-          game_platforms: Array.isArray(pick.game_platforms) ? pick.game_platforms : [],
-          game_genres: Array.isArray(pick.game_genres) ? pick.game_genres : [],
-        })),
+        personalPicks: personalPicks as GotyPersonalPick[],
         profiles: (profilesRes.data || []) as Profile[],
+        circle: {
+          clubs: Array.from(new Set((clubmatesRes.data || []).map(member => member.user_id))).filter(id => id !== scope.userId),
+          following: followingRes.data || [],
+        },
+        canManage: manageRes.data === true,
       };
     });
   }
 
-  async readClubEdition(clubId: string): Promise<GotyEventConfig | null> {
-    return withDataErrors('carregar o GOTY do clube', 'Não foi possível carregar o GOTY do clube.', async () => {
-      const { data, error } = await this.client('carregar o GOTY do clube')
+  async readEdition(editionYear: number = GOTY_2026_EDITION_YEAR): Promise<GotyEventConfig> {
+    return withDataErrors('carregar o GOTY', 'Não foi possível carregar o GOTY.', async () => {
+      const { data, error } = await this.client('carregar o GOTY')
         .from('goty_events')
         .select('*')
-        .eq('club_id', clubId)
-        .order('edition_year', { ascending: false })
-        .limit(1)
+        .eq('edition_year', editionYear)
         .maybeSingle();
       if (error) throw error;
-      return (data as GotyEventConfig | null) ?? null;
+      return (data as GotyEventConfig | null) ?? { ...GOTY_2026_DEFAULT_EVENT };
     });
+  }
+
+  async readPerson(personId: string, scope: Pick<GotyScope, 'isDemo' | 'editionYear'>): Promise<GotyPersonAnswers | null> {
+    if (scope.isDemo) return null;
+    return withDataErrors('carregar o GOTY da pessoa', 'Não foi possível carregar o GOTY desta pessoa.', async () => {
+      const { data, error } = await this.client('carregar o GOTY da pessoa').rpc('profile_goty', {
+        target_user: personId,
+        target_edition: scope.editionYear ?? GOTY_2026_EDITION_YEAR,
+      });
+      if (error) throw error;
+      return data as GotyPersonAnswers | null;
+    });
+  }
+
+  watchEdition(editionYear: number, onChange: () => void): () => void {
+    const client = this.supabase;
+    if (!client) return () => undefined;
+    const change = { event: 'UPDATE', schema: 'public', filter: `edition_year=eq.${editionYear}` } as const;
+    const channel = client
+      .channel(uniqueTopic(`goty:${editionYear}`))
+      .on('postgres_changes', { ...change, table: 'goty_events' }, onChange)
+      .on('postgres_changes', { ...change, table: 'goty_categories' }, onChange)
+      .subscribe();
+    return () => void client.removeChannel(channel);
   }
 
   async saveBolaoVote(input: SaveBolaoVoteInput): Promise<GotyBolaoVote> {

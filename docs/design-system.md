@@ -94,7 +94,7 @@ metades com o status e as anotações, e o clube numa fila de até 7 rostos (✓
 começou; o toque abre a aba Membros). A metade de baixo do cartão recebe de leve a cor da capa, sobre a superfície
 do tema; atrás do título não há capa desfocada, halo ou sombra de texto.
 
-**Evento do clube (GOTY):** uma cerimônia dentro do clube, num `.card` comum: o título grande, a cerimônia e o
+**Evento (GOTY):** uma cerimônia da conta, fora dos clubes, num `.card` comum: o título grande, a cerimônia e o
 prazo em texto. Embaixo, os seis indicados a Jogo do Ano como uma fila de capas reais do catálogo (✓ no palpite, coroa no
 vencedor, os outros apagados depois do resultado) e os rostos de quem palpitou. Palpitar é **uma categoria por
 vez** numa sheet (`?modal=palpite&item=<slug>`; andar entre categorias substitui a entrada, o Voltar fecha):
@@ -102,7 +102,7 @@ indicados em três colunas de capas, para caber inteira num 360×740; responder 
 próxima categoria sem palpite; "Pular"/"Próxima" e "‹" no pé, com a contagem. A visão geral é uma lista agrupada
 por seção (capa do palpite, ou um quadro tracejado vazio; "Vencedor: …" e Acertou/Errou depois do resultado), com
 o progresso, "Continuar" e "Confirmar" no topo. Seu GOTY é uma estante (Meu GOTY grande, uma vaga por categoria;
-vaga vazia = quadro tracejado com o ícone da categoria) e o mural do clube fica logo abaixo dela, na mesma página.
+vaga vazia = quadro tracejado com o ícone da categoria) e o mural fica logo abaixo dela, na mesma página.
 Na página do clube, o cartão do evento mostra a mesma fila de capas e vem primeiro no celular enquanto os
 palpites estão abertos.
 
@@ -253,7 +253,7 @@ mesmo padrão apareça, de preferência no componente compartilhado.
 | `components/meetings` | encontros: `useMeetings`, folhas de criar/editar e as peças (`DateTile`, `RsvpButtons`, `RsvpMenu` para trocar a resposta no lugar, `MeetingFacts`, pílulas de estado). |
 | `components/conversation` | conversa do clube, do ciclo e do encontro: `Conversation`, `MessageBubble`, `MessageRow` + `MessageFrame` (o balão e o ritmo, também na prévia do clube), `Composer`, `useThread`. Agrupamento: `groupThreadMessages`. |
 | `components/notifications` | central de notificações da aba Atividade. |
-| `components/goty` | GOTY de um clube (docs/goty.md): `GotyScreen` (herói, Bolão e Seu GOTY), `GotyHero`, `GotyGuessSheet` (uma categoria por vez), `GotyClubCard` (cartão da página do clube), `GotyPickerSheet` e `NomineeArt` (capa do indicado ou, sem capa, ícone do tipo e nome sobre o fill; `compact` só o ícone). Só tokens do tema, sem dourado próprio. |
+| `components/goty` | GOTY da conta (docs/goty.md): `GotyScreen` (herói, Bolão e Seu GOTY), `GotyHero`, `GotyGuessSheet` (uma categoria por vez), `GotyClubCard` (cartão da página do clube), `GotyAudienceFilter` (Meus clubes / Quem eu sigo), `GotyPickerSheet` e `NomineeArt` (capa do indicado ou, sem capa, ícone do tipo e nome sobre o fill; `compact` só o ícone). Só tokens do tema, sem dourado próprio. |
 
 ### Imagem do clube
 

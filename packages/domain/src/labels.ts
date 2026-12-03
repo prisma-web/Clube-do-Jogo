@@ -1,7 +1,7 @@
 import type { ClubBadge, ClubBadgeKind } from './badges';
 import type { CycleNextStep } from './club-view';
 import { formatMonth } from './dates';
-import type { GotyCategorySection, GotyEventStatus } from './goty';
+import type { GotyAudience, GotyCategorySection, GotyEventStatus } from './goty';
 import type { LibraryQuickFilter, LibrarySortMode } from './library';
 import type { RetrospectiveHighlightKind, RetrospectiveScope } from './retrospective';
 import type { ProfileNumber, ProfileTab } from './profile-view';
@@ -109,6 +109,11 @@ export const gotyEventStatusLabels: Readonly<Record<GotyEventStatus, { readonly 
   open: { label: 'Aberto', description: 'Aceita votos' },
   locked: { label: 'Encerrado', description: 'Bloqueia edição' },
   results_published: { label: 'Apurado', description: 'Resultados finais' },
+};
+
+export const gotyAudienceLabels: Readonly<Record<GotyAudience, string>> = {
+  clubs: 'Meus clubes',
+  following: 'Quem eu sigo',
 };
 
 export const retrospectiveScopeLabels: Readonly<Record<RetrospectiveScope, string>> = {

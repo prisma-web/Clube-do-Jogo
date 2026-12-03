@@ -6,7 +6,10 @@ import {
   computePersonalCommunityWall,
   evaluate2026ReleaseEligibility,
   evaluateCatalogGotyEligibility,
+  gotyAudiences,
+  gotyAudienceView,
   isBolaoVotingOpen,
+  withGotyPerson,
 } from './goty';
 import {
   createDemoGotyState,
@@ -188,4 +191,32 @@ test('evaluateCatalogGotyEligibility reads the catalog release year and edition 
     eligibility: 'ineligible', eligible: false, effectiveYear: 2025, label: 'Lançado em 2025',
   });
   assert.equal(evaluateCatalogGotyEligibility({ releaseYear: null }).label, 'Sem data confirmada');
+});
+
+test('the comparison is a filter over people: my clubs or who I follow, always with me', () => {
+  const state = createDemoGotyState();
+  const [me, clubmate, followed, stranger] = state.profiles.map(profile => profile.id);
+  const circle = { clubs: [clubmate], following: [followed] };
+  const people = (view: typeof state) => Array.from(new Set(view.bolaoVotes.map(vote => vote.user_id))).sort();
+  const mine = { edition_year: 2026, user_id: me, category_id: state.categories[0].id, nominee_id: state.categories[0].nominees[0].id };
+  const full = { ...state, circle, bolaoVotes: [...state.bolaoVotes, mine] };
+  assert.deepEqual(people(gotyAudienceView(full, 'clubs', me)), [me, clubmate].sort());
+  assert.deepEqual(people(gotyAudienceView(full, 'following', me)), [me, followed].sort());
+  assert.ok(!gotyAudienceView(full, 'clubs', me).profiles.some(profile => profile.id === stranger));
+  assert.deepEqual(gotyAudiences(circle), ['clubs', 'following']);
+  assert.deepEqual(gotyAudiences({ clubs: [], following: [followed] }), ['following']);
+});
+
+test("someone outside the circle joins the state with their own answers, once", () => {
+  const state = createDemoGotyState();
+  const person = {
+    profile: { id: 'visitante', name: 'Visitante', avatar_url: null },
+    votes: [{ edition_year: 2026, user_id: 'visitante', category_id: state.categories[0].id, nominee_id: state.categories[0].nominees[0].id }],
+    submission: null,
+    picks: [],
+  };
+  const twice = withGotyPerson(withGotyPerson(state, person), person);
+  assert.equal(twice.profiles.filter(profile => profile.id === 'visitante').length, 1);
+  assert.equal(twice.bolaoVotes.length, state.bolaoVotes.length + 1);
+  assert.equal(withGotyPerson(state, null), state);
 });
