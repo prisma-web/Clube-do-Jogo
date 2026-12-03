@@ -5,9 +5,9 @@
   --bg-3: #f5e9c8;
   --bg-raised: #fffbf0;
   --label: #4a3726;
-  --label-2: #6b5640;
-  --label-3: #7a6450;
-  --label-4: rgb(74 55 38 / 30%);
+  --label-2: #5f4b37;
+  --label-3: #675240;
+  --label-4: rgb(74 55 38 / 60%);
   --accent: #17766c;
   --accent-solid: #17766c;
   --accent-hover: #12645b;
@@ -33,15 +33,13 @@
   --island-paper: #fff8e7;
   --island-rim: #fffdf7;
   --island-ink: #4a3726;
-  --island-wood: #8a5a34;
-  --island-wood-dark: #6b4423;
   --island-nook: #f7d154;
   --island-nook-step: #d4a72c;
   --island-bell: #f2c230;
   --island-bell-edge: #a8740f;
   --island-step: 0 4px 0 rgb(142 112 66 / 18%);
   --section: #8ed6d3;
-  --section-deep: #17766c;
+  --section-deep: #0f5e55;
 
   --theme-shadow: var(--island-step);
   --theme-pattern: none;
@@ -57,57 +55,26 @@
   --scrim: rgb(54 80 64 / 30%);
 }
 
-:root[data-theme='peaceful-island'] .theme-shell[data-section='clube'] { --section: #8ed6d3; --section-deep: #17766c; }
-:root[data-theme='peaceful-island'] .theme-shell[data-section='explorar'] { --section: #a9d97a; --section-deep: #2f7d32; }
-:root[data-theme='peaceful-island'] .theme-shell[data-section='diario'] { --section: #f7b96a; --section-deep: #a6560f; }
-:root[data-theme='peaceful-island'] .theme-shell[data-section='atividade'] { --section: #f7d154; --section-deep: #8a6410; }
-:root[data-theme='peaceful-island'] .theme-shell[data-section='perfil'] { --section: #f6b3c8; --section-deep: #b03f6b; }
+:root[data-theme='peaceful-island'] .theme-shell[data-section='clube'] { --section: #8ed6d3; --section-deep: #0f5e55; }
+:root[data-theme='peaceful-island'] .theme-shell[data-section='explorar'] { --section: #a9d97a; --section-deep: #2c5f1f; }
+:root[data-theme='peaceful-island'] .theme-shell[data-section='diario'] { --section: #f7b96a; --section-deep: #7a3d08; }
+:root[data-theme='peaceful-island'] .theme-shell[data-section='atividade'] { --section: #f7d154; --section-deep: #654703; }
+:root[data-theme='peaceful-island'] .theme-shell[data-section='perfil'] { --section: #f6b3c8; --section-deep: #84264c; }
 
 :root[data-theme='peaceful-island'] .theme-pattern {
   opacity: 1;
-  background-color: #bfe8e4;
-  background-repeat: no-repeat;
-  background-image:
-    radial-gradient(circle at 7% 92%, #fff 0 2.5px, #f08db0 3px 5.5px, transparent 6px),
-    radial-gradient(circle at 29% 95%, #fff 0 2px, #f7d154 2.5px 4.5px, transparent 5px),
-    radial-gradient(circle at 71% 94%, #fff 0 2.5px, #f6a5c0 3px 5.5px, transparent 6px),
-    radial-gradient(circle at 87% 90.5%, #fff 0 2px, #f7d154 2.5px 4.5px, transparent 5px),
-    radial-gradient(circle at 52% 97%, #fff 0 2px, #9fd4f2 2.5px 4.5px, transparent 5px),
-    radial-gradient(2.9vmax 2.9vmax at 94.5% 81.5%, #5aa64c 0 70%, transparent 71%),
-    radial-gradient(2.1vmax 2.1vmax at 92.6% 80%, #73bb60 0 70%, transparent 71%),
-    radial-gradient(0.7vmax 1.9vmax at 94.5% 85.8%, #9a6a40 0 70%, transparent 71%),
-    radial-gradient(2.5vmax 2.5vmax at 5.5% 81.5%, #5aa64c 0 70%, transparent 71%),
-    radial-gradient(1.8vmax 1.8vmax at 4% 80.3%, #73bb60 0 70%, transparent 71%),
-    radial-gradient(0.65vmax 1.7vmax at 5.5% 85.4%, #9a6a40 0 70%, transparent 71%),
-    radial-gradient(70vw 24vh at 8% 103%, #7cbd52 0 69.5%, transparent 70%),
-    radial-gradient(75vw 22vh at 94% 103%, #8ccb5f 0 69.5%, transparent 70%),
-    radial-gradient(90vw 20vh at 50% 106%, #a4d676 0 69.5%, transparent 70%),
-    radial-gradient(110vw 20vh at 50% 102%, #f5e4b4 0 69.5%, transparent 70%),
-    radial-gradient(5vmax 1vmax at 16.4% calc(17.5% + 0.9vmax), #e6f5f4 0 69%, transparent 70%),
-    radial-gradient(14vw 0.5vh at 22% 74%, rgb(255 255 255 / 70%) 0 60%, transparent 70%),
-    radial-gradient(10vw 0.45vh at 63% 78%, rgb(255 255 255 / 60%) 0 60%, transparent 70%),
-    radial-gradient(12vw 0.45vh at 84% 71.5%, rgb(255 255 255 / 55%) 0 60%, transparent 70%),
-    linear-gradient(180deg, transparent 66%, #6cc5cf 66.15%, #86d3d4 72%, #a6e0da 84%),
-    radial-gradient(5.2vmax 2.2vmax at 16% 17.5%, #fff 0 69%, transparent 70%),
-    radial-gradient(3.4vmax 3.4vmax at calc(16% + 2.8vmax) 15%, #fff 0 69%, transparent 70%),
-    radial-gradient(2.6vmax 2.6vmax at calc(16% - 1.4vmax) 15.8%, #fff 0 69%, transparent 70%),
-    radial-gradient(2vmax 2vmax at calc(16% - 4.2vmax) 17.3%, #fff 0 69%, transparent 70%),
-    radial-gradient(4.4vmax 1.6vmax at 82% 34.5%, rgb(255 255 255 / 85%) 0 69%, transparent 70%),
-    radial-gradient(2.6vmax 2.6vmax at calc(82% - 1.2vmax) 33%, rgb(255 255 255 / 85%) 0 69%, transparent 70%),
-    radial-gradient(1.9vmax 1.9vmax at calc(82% + 1.8vmax) 33.6%, rgb(255 255 255 / 85%) 0 69%, transparent 70%),
-    radial-gradient(34vmax 34vmax at 96% 0%, rgb(255 247 214 / 85%), rgb(255 247 214 / 0%) 70%),
-    linear-gradient(180deg, #86d4d5 0%, #a6e0dc 36%, #cfeee4 64%);
+  background:
+    url('/themes/peaceful-island/paper-grain.webp') 0 0 / 160px 160px,
+    #bfe8e4 url('/themes/peaceful-island/shore-mobile.webp') center bottom / cover no-repeat;
 }
-:root[data-theme='peaceful-island'] .theme-pattern::after {
-  position: absolute;
-  inset: 0;
-  background: url('/themes/peaceful-island/paper-grain.webp') 0 0 / 160px 160px;
-  content: '';
+@media (min-aspect-ratio: 1) {
+  :root[data-theme='peaceful-island'] .theme-pattern {
+    background-image: url('/themes/peaceful-island/paper-grain.webp'), url('/themes/peaceful-island/shore-desktop.webp');
+  }
 }
 
 :root[data-theme='peaceful-island'] :where(.rounded-\[30px\], .rounded-\[32px\], .rounded-\[28px\]) { border-radius: 28px !important; }
 :root[data-theme='peaceful-island'] :where(h1, h2, h3, .font-display) { font-family: var(--theme-font-display); font-weight: 600; }
-:root[data-theme='peaceful-island'] :focus-visible { outline: 2px dashed var(--accent); outline-offset: -2px; }
 
 :root[data-theme='peaceful-island'] .card { background: var(--island-paper); }
 :root[data-theme='peaceful-island'] main :where(article, section[class*='border']) {
@@ -124,40 +91,14 @@
   box-shadow: var(--island-step) !important;
 }
 :root[data-theme='peaceful-island'] :is(.favorite-game-card a, .discover-game-card a) { color: var(--label) !important; }
-:root[data-theme='peaceful-island'] .game-list-card::after {
-  position: absolute;
-  inset: 5px;
-  border: 2px dashed rgb(138 90 52 / 15%);
-  border-radius: calc(var(--r-card) - 8px);
-  content: '';
-  pointer-events: none;
-}
 
 :root[data-theme='peaceful-island'] .ui-section-title {
-  display: inline-flex;
-  align-items: center;
-  min-height: 1.6rem;
-  padding: 0 1.05rem 0.05rem;
-  border-radius: 9px;
-  background:
-    radial-gradient(circle at 0.45rem 50%, #d2a679 0 1.5px, transparent 2px),
-    radial-gradient(circle at calc(100% - 0.45rem) 50%, #d2a679 0 1.5px, transparent 2px),
-    linear-gradient(180deg, #9a6a40, var(--island-wood));
-  color: #fff8e7;
+  color: var(--section-deep);
   font-family: var(--theme-font-display);
-  font-size: 0.8125rem;
+  font-size: 1rem;
   font-weight: 600;
-  letter-spacing: 0.01em;
+  letter-spacing: 0;
   text-transform: none;
-  box-shadow: 0 2px 0 var(--island-wood-dark);
-  transform: rotate(-1.2deg);
-}
-:root[data-theme='peaceful-island'] .ui-section-header {
-  text-decoration: underline wavy var(--section);
-  text-decoration-thickness: 3px;
-  text-decoration-skip-ink: none;
-  text-underline-offset: 7px;
-  padding-bottom: 0.6rem;
 }
 
 :root[data-theme='peaceful-island'] .ui-button-filled {
@@ -182,26 +123,16 @@
   backdrop-filter: none;
   box-shadow: 0 3px 0 rgb(142 112 66 / 12%);
 }
-:root[data-theme='peaceful-island'] .shell-topbar::after {
-  position: absolute;
-  inset: auto 16px 5px;
-  border-bottom: 2px dashed rgb(138 90 52 / 24%);
-  content: '';
-  pointer-events: none;
-}
 :root[data-theme='peaceful-island'] :is(.shell-tabbar, .shell-sidebar) { border: 3px solid var(--island-rim); background: var(--island-paper); }
 :root[data-theme='peaceful-island'] .shell-tabbar { border-radius: 26px; }
 :root[data-theme='peaceful-island'] .shell-tabbar a { font-family: var(--theme-font-display); font-size: 11px; font-weight: 600; }
 :root[data-theme='peaceful-island'] .shell-tab-indicator {
   border-radius: 19px;
   background: var(--section);
-  box-shadow: inset 0 -3px 0 rgb(74 55 38 / 12%);
 }
 :root[data-theme='peaceful-island'] .shell-tabbar a[aria-current='page'] { color: var(--island-ink); }
 :root[data-theme='peaceful-island'] .shell-nav-indicator { background: color-mix(in srgb, var(--section) 55%, transparent); }
-:root[data-theme='peaceful-island'] .shell-tabbar-fade {
-  background: linear-gradient(to top, rgb(124 189 82 / 90%) 16%, rgb(124 189 82 / 0%));
-}
+:root[data-theme='peaceful-island'] .shell-tabbar-fade { background: none; }
 
 :root[data-theme='peaceful-island'] .cycle-hero {
   border: 4px solid var(--island-rim);
@@ -212,20 +143,10 @@
 :root[data-theme='peaceful-island'] .cycle-hero-backdrop img { opacity: 0.5; filter: saturate(1.15) blur(3px); }
 :root[data-theme='peaceful-island'] .cycle-hero-backdrop::after { display: none; }
 :root[data-theme='peaceful-island'] .cycle-hero-shade {
-  background: linear-gradient(180deg, rgb(255 248 231 / 42%), rgb(255 248 231 / 84%) 56%, #fff8e7 100%);
+  background: linear-gradient(180deg, rgb(255 248 231 / 66%), rgb(255 248 231 / 88%) 56%, #fff8e7 100%);
 }
-:root[data-theme='peaceful-island'] .cycle-hero-chip {
-  border: 2px solid var(--island-rim);
-  background: var(--island-nook);
-  color: var(--island-ink);
-  font-family: var(--theme-font-display);
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  box-shadow: 0 3px 0 var(--island-nook-step);
-  transform: rotate(-2deg);
-}
-:root[data-theme='peaceful-island'] .cycle-hero-crown { color: var(--island-ink); fill: rgb(74 55 38 / 16%); }
+:root[data-theme='peaceful-island'] .cycle-hero-chip { color: var(--section-deep); font-family: var(--theme-font-display); font-size: 1.0625rem; font-weight: 600; text-shadow: none; }
+:root[data-theme='peaceful-island'] .cycle-hero-crown { color: var(--island-bell-edge); fill: var(--island-nook); }
 :root[data-theme='peaceful-island'] .cycle-hero-cover {
   border: 5px solid var(--island-rim);
   border-radius: 20px;
@@ -234,3 +155,7 @@
 :root[data-theme='peaceful-island'] .cycle-hero-title { font-weight: 600; text-shadow: none; }
 :root[data-theme='peaceful-island'] .cycle-hero-description { text-shadow: none; }
 :root[data-theme='peaceful-island'] .cycle-hero-timing { background: #ffffff; box-shadow: 0 2px 0 rgb(142 112 66 / 14%); }
+:root[data-theme='peaceful-island'] .ui-button-filled:focus-visible { outline-color: var(--island-ink); }
+@layer base {
+  :root[data-theme='peaceful-island'] :focus-visible { outline-style: dashed; }
+}

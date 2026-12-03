@@ -56,9 +56,6 @@ export function CosmicSpaceflight() {
       <span ref={giantRef} className="spaceflight-body spaceflight-ocean-giant" />
       <span className="spaceflight-body spaceflight-copper-world" />
       <span className="spaceflight-body spaceflight-distant-moon" />
-      <span className="spaceflight-streak spaceflight-streak-a" />
-      <span className="spaceflight-streak spaceflight-streak-b" />
-      <span className="spaceflight-streak spaceflight-streak-c" />
     </div>
   );
 }

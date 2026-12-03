@@ -1,13 +1,15 @@
 :root[data-theme='cosmic-campfire'] {
   --bg: #010205;
-  --bg-2: #0b1117;
-  --bg-3: #141c24;
-  --bg-raised: #0f161d;
+  --bg-2: #16202a;
+  --bg-3: #202c38;
+  --bg-raised: #1b2631;
   --label: #f3ead9;
   --accent: #efa15a;
   --accent-fg: #1c1007;
   --accent-text: #f5c48d;
+  --label-4: color-mix(in srgb, var(--label) 42%, transparent);
   --separator: rgb(224 187 138 / 16%);
+  --card-shadow: 0 0 0 1px rgb(224 187 138 / 13%), 0 8px 20px rgb(0 4 10 / 45%);
   --theme-font-display: var(--font-nunito), var(--font-geist-sans), sans-serif;
   --display-tracking: -0.01em;
   --r-control: 10px;
@@ -34,13 +36,6 @@
   color: var(--accent-fg);
   box-shadow: none !important;
 }
-:root[data-theme='cosmic-campfire'] .theme-logo::after {
-  position: absolute;
-  inset: -6px;
-  border: 1px dashed rgb(118 201 212 / 32%);
-  border-radius: 50%;
-  content: '';
-}
 :root[data-theme='cosmic-campfire'] .theme-logo svg { width: 17px; height: 17px; }
 :root[data-theme='cosmic-campfire'] :where(h1, h2) {
   font-family: var(--font-nunito), var(--font-geist-sans), sans-serif;
@@ -50,24 +45,8 @@
 :root[data-theme='cosmic-campfire'] :where(.uppercase, [class*='tracking-']) { font-family: var(--font-geist-mono), monospace; }
 :root[data-theme='cosmic-campfire'] main :where(article, section[class*='border']) {
   border-color: rgb(228 188 136 / 17%) !important;
-  background-color: rgb(5 10 14 / 93%) !important;
+  background-color: var(--bg-2) !important;
   box-shadow: var(--theme-shadow) !important;
-}
-:root[data-theme='cosmic-campfire'] :where(.game-list-card) {
-  border-radius: 3px !important;
-}
-:root[data-theme='cosmic-campfire'] :where(.game-list-card) {
-  position: relative;
-}
-:root[data-theme='cosmic-campfire'] :where(.game-list-card)::after {
-  position: absolute;
-  top: -1px;
-  left: 18px;
-  width: 33px;
-  height: 2px;
-  background: var(--accent);
-  content: '';
-  pointer-events: none;
 }
 .cosmic-volume-slider {
   height: 20px;
@@ -161,7 +140,7 @@
   --still-x: 68vw;
   aspect-ratio: 1;
   background: url('/themes/cosmic-campfire/baked/hearth-planet.webp') center / contain no-repeat;
-  animation: hearth-planet 168s linear -72s infinite;
+  animation: hearth-planet 160s steps(1920) -72s infinite;
 }
 .hearth-fire {
   position: absolute;
@@ -180,7 +159,7 @@
   margin-left: -130px;
   opacity: .78;
   background: radial-gradient(ellipse at 50% 72%, rgb(255 140 50 / 30%), rgb(214 84 20 / 10%) 42%, transparent 70%);
-  animation: hearth-glow 2.8s ease-in-out infinite alternate;
+  animation: hearth-glow 2.8s steps(28) infinite alternate;
 }
 .hearth-log {
   position: absolute;
@@ -211,19 +190,19 @@
   width: 64px;
   height: 88px;
   background-image: url('/themes/cosmic-campfire/baked/hearth-flame-back.webp');
-  animation: hearth-flame-back 1.16s cubic-bezier(.45, 0, .55, 1) infinite alternate;
+  animation: hearth-flame-back 1.2s steps(24) infinite alternate;
 }
 .hearth-flame-main {
   width: 44px;
   height: 72px;
   background-image: url('/themes/cosmic-campfire/baked/hearth-flame-main.webp');
-  animation: hearth-flame-main .83s cubic-bezier(.45, 0, .55, 1) infinite alternate;
+  animation: hearth-flame-main .8s steps(16) infinite alternate;
 }
 .hearth-flame-front {
   width: 24px;
   height: 49px;
   background-image: url('/themes/cosmic-campfire/baked/hearth-flame-front.webp');
-  animation: hearth-flame-front .67s cubic-bezier(.45, 0, .55, 1) infinite alternate-reverse;
+  animation: hearth-flame-front .65s steps(13) infinite alternate-reverse;
 }
 .hearth-smoke {
   position: absolute;
@@ -233,7 +212,7 @@
   height: 88px;
   background: radial-gradient(ellipse at 55% 78%, rgb(186 188 178 / 9%), rgb(186 188 178 / 4%) 34%, transparent 62%);
   transform: translateX(50%);
-  animation: hearth-smoke 6.4s ease-in-out infinite;
+  animation: hearth-smoke 6.4s infinite;
 }
 .hearth-ember {
   position: absolute;
@@ -245,7 +224,7 @@
   background: #ffc469;
   box-shadow: 0 0 7px rgb(255 119 30 / 88%);
   opacity: 0;
-  animation: hearth-ember var(--ember-duration) ease-out var(--ember-delay) infinite;
+  animation: hearth-ember 5s var(--ember-delay) infinite;
 }
 
 .spaceflight-scene { display: none; }
@@ -262,7 +241,7 @@
   inset: -6%;
   background: url('/themes/cosmic-campfire/baked/spaceflight-stars.webp') 0 0 / 420px 420px repeat;
   opacity: .72;
-  animation: spaceflight-drift 140s linear infinite alternate;
+  animation: spaceflight-drift 140s steps(2800) infinite alternate;
 }
 .spaceflight-body {
   position: absolute;
@@ -279,7 +258,7 @@
   z-index: 1;
   width: clamp(34px, 4.8vmax, 74px);
   background-image: url('/themes/cosmic-campfire/baked/spaceflight-asteroid.webp');
-  animation: spaceflight-drifting-asteroid-pass 220s linear -116s infinite;
+  animation: spaceflight-drifting-asteroid-pass 220s steps(2464) -116s infinite;
 }
 .spaceflight-ember-world {
   --spaceflight-brittle-exit: calc(-52vw - 125%);
@@ -288,7 +267,7 @@
   z-index: 2;
   width: clamp(104px, 18vmax, 260px);
   background-image: url('/themes/cosmic-campfire/baked/spaceflight-ember-world.webp');
-  animation: spaceflight-brittle-pass 178s linear -104s infinite;
+  animation: spaceflight-brittle-pass 180s steps(1980) -104s infinite;
 }
 .spaceflight-ocean-giant {
   --spaceflight-giant-exit: calc(-45vw - 110%);
@@ -297,7 +276,7 @@
   z-index: 3;
   width: min(66vmax, 920px);
   background-image: url('/themes/cosmic-campfire/baked/spaceflight-giant.webp');
-  animation: spaceflight-giant-pass 220s linear -74s infinite;
+  animation: spaceflight-giant-pass 220s steps(2420) -74s infinite;
 }
 .spaceflight-copper-world {
   --still-x: 72vw;
@@ -305,7 +284,7 @@
   z-index: 4;
   width: clamp(68px, 11vmax, 170px);
   background-image: url('/themes/cosmic-campfire/baked/spaceflight-copper-world.webp');
-  animation: spaceflight-twins-pass 118s linear -72s infinite;
+  animation: spaceflight-twins-pass 120s steps(1344) -72s infinite;
 }
 .spaceflight-distant-moon {
   --still-x: 22vw;
@@ -313,7 +292,7 @@
   z-index: 5;
   width: clamp(20px, 3vmax, 46px);
   background-image: url('/themes/cosmic-campfire/baked/spaceflight-moon.webp');
-  animation: spaceflight-quantum-pass 86s linear -25s infinite;
+  animation: spaceflight-quantum-pass 85s steps(952) -25s infinite;
 }
 
 @media (max-width: 520px) {
@@ -335,17 +314,17 @@
 
 @media (prefers-reduced-motion: reduce) {
   :root[data-theme='cosmic-campfire'] :is(.hearth-passing-planet, .spaceflight-body) { animation: none !important; transform: translate3d(var(--still-x), 0, 0); }
-  :root[data-theme='cosmic-campfire'] :is(.hearth-fire-glow, .hearth-flame, .hearth-smoke, .hearth-ember, .spaceflight-stars, .spaceflight-streak) { animation: none !important; }
+  :root[data-theme='cosmic-campfire'] :is(.hearth-fire-glow, .hearth-flame, .hearth-smoke, .hearth-ember, .spaceflight-stars) { animation: none !important; }
 }
 :root[data-theme='cosmic-campfire'][data-reduce-motion='true'] :is(.hearth-passing-planet, .spaceflight-body) { animation: none !important; transform: translate3d(var(--still-x), 0, 0); }
-:root[data-theme='cosmic-campfire'][data-reduce-motion='true'] :is(.hearth-fire-glow, .hearth-flame, .hearth-smoke, .hearth-ember, .spaceflight-stars, .spaceflight-streak) { animation: none !important; }
+:root[data-theme='cosmic-campfire'][data-reduce-motion='true'] :is(.hearth-fire-glow, .hearth-flame, .hearth-smoke, .hearth-ember, .spaceflight-stars) { animation: none !important; }
 @keyframes hearth-planet {
   0%, 16% { transform: translate3d(-24vw, 0, 0); }
   76%, 100% { transform: translate3d(112vw, 0, 0); }
 }
 @keyframes hearth-glow {
   0% { opacity: .62; }
-  42% { opacity: .86; }
+  50% { opacity: .86; }
   100% { opacity: .72; }
 }
 @keyframes hearth-flame-back {
@@ -361,14 +340,14 @@
   to { transform: translateX(50%) rotate(5deg) scale(1.06, 1.08); }
 }
 @keyframes hearth-smoke {
-  from { opacity: 0; transform: translate3d(50%, 12px, 0) scale(.7); }
-  34% { opacity: .38; }
+  from { opacity: 0; transform: translate3d(50%, 12px, 0) scale(.7); animation-timing-function: steps(32); }
+  25% { opacity: .38; transform: translate3d(57%, -8px, 0) scale(.88); animation-timing-function: steps(96); }
   to { opacity: 0; transform: translate3d(76%, -58px, 0) scale(1.35); }
 }
 @keyframes hearth-ember {
-  0%, 14% { opacity: 0; transform: translate3d(0, 0, 0) scale(.5); }
-  24% { opacity: .9; }
-  76% { opacity: .32; }
+  0%, 15% { opacity: 0; transform: translate3d(0, 0, 0) scale(.5); animation-timing-function: steps(10); }
+  25% { opacity: .9; transform: translate3d(calc(var(--ember-drift) * .2), -26px, 0) scale(.46); animation-timing-function: steps(50); }
+  75% { opacity: .32; transform: translate3d(calc(var(--ember-drift) * .8), -82px, 0) scale(.22); animation-timing-function: steps(25); }
   100% { opacity: 0; transform: translate3d(var(--ember-drift), -96px, 0) scale(.15); }
 }
 @keyframes spaceflight-drift {
@@ -395,30 +374,11 @@
   0%, 16% { transform: translate3d(116vw, 0, 0); }
   72%, 100% { transform: translate3d(-24vw, 0, 0); }
 }
-@keyframes spaceflight-streak {
-  0%, 78%, 100% { opacity: 0; transform: translate3d(-18px, -18px, 0) rotate(43deg) scaleX(.5); }
-  84% { opacity: .55; }
-  94% { opacity: 0; transform: translate3d(42px, 42px, 0) rotate(43deg) scaleX(1.35); }
-}
 
 :root[data-theme='cosmic-campfire'] .cycle-hero {
   box-shadow: 0 0 0 1px rgb(224 187 138 / 18%), 0 20px 60px rgb(0 4 10 / 55%);
 }
-:root[data-theme='cosmic-campfire'] .cycle-hero::after {
-  position: absolute;
-  inset: 0 18% auto;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, rgb(119 201 212 / 70%), transparent);
-  content: '';
-  pointer-events: none;
-}
-:root[data-theme='cosmic-campfire'] .cycle-hero-chip {
-  border: 1px solid rgb(255 214 160 / 55%);
-  border-radius: 999px;
-  background: var(--accent);
-  color: #1c1007;
-}
-:root[data-theme='cosmic-campfire'] .cycle-hero-crown { color: #1c1007; fill: rgb(28 16 7 / 18%); }
+:root[data-theme='cosmic-campfire'] .cycle-hero-chip { color: var(--accent-text); }
 :root[data-theme='cosmic-campfire'] .cycle-hero-cover {
   box-shadow: 0 26px 50px -12px rgb(0 4 10 / 80%), 0 0 0 1px rgb(245 196 141 / 28%);
 }
@@ -428,41 +388,15 @@
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
-:root[data-theme='cosmic-campfire'] :focus-visible { outline: 2px dashed #76c8d1; outline-offset: -2px; }
-:root[data-theme='cosmic-campfire'] .ui-section-title {
-  display: inline-flex;
-  align-items: center;
-  gap: .5rem;
-  color: #a9dbe0;
-  font-family: var(--font-geist-mono), monospace;
-  letter-spacing: .14em;
-}
-:root[data-theme='cosmic-campfire'] .ui-section-title::before {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #76c8d1;
-  box-shadow: 0 0 0 3px rgb(118 200 209 / 16%);
-  content: '';
-}
-:root[data-theme='cosmic-campfire'] .ui-section-header {
-  padding-bottom: .35rem;
-  background: radial-gradient(circle, rgb(118 200 209 / 55%) 0 1px, transparent 1.5px) 0 100% / 7px 3px repeat-x;
-}
-:root[data-theme='cosmic-campfire'] .ui-button-filled {
-  box-shadow: inset 0 1px rgb(255 230 190 / 45%), inset 0 -2px rgb(120 60 20 / 35%);
-}
-:root[data-theme='cosmic-campfire'] .game-list-card {
-  background-image: linear-gradient(90deg, rgb(118 200 209 / 7%), transparent 34%) !important;
-}
+:root[data-theme='cosmic-campfire'] .ui-section-title { color: #a9dbe0; font-family: var(--font-geist-mono), monospace; }
 :root[data-theme='cosmic-campfire'] .shell-tabbar {
   border: 1px solid rgb(214 160 96 / 22%);
-  background: linear-gradient(180deg, #23160d, #160d07 70%);
-  box-shadow: inset 0 1px rgb(239 176 104 / 26%), 0 10px 28px rgb(0 0 0 / 55%);
+  background: #1c130c;
+  box-shadow: 0 10px 28px rgb(0 0 0 / 55%);
 }
-:root[data-theme='cosmic-campfire'] .shell-tab-indicator {
-  background: linear-gradient(180deg, rgb(239 161 90 / 18%), rgb(239 161 90 / 6%));
-  box-shadow: inset 0 -2px 0 #e9a15c, inset 0 1px rgb(255 214 160 / 18%);
-}
+:root[data-theme='cosmic-campfire'] .shell-tab-indicator { background: rgb(239 161 90 / 20%); }
 :root[data-theme='cosmic-campfire'] .shell-tabbar a[aria-current='page'] { color: #ffd6a0; }
-:root[data-theme='cosmic-campfire'] .shell-nav-indicator { background: rgb(239 161 90 / 12%); box-shadow: inset 2px 0 0 #efa15a; }
+:root[data-theme='cosmic-campfire'] .shell-nav-indicator { background: rgb(239 161 90 / 16%); }
+@layer base {
+  :root[data-theme='cosmic-campfire'] :focus-visible { outline-color: #76c8d1; outline-style: dashed; }
+}

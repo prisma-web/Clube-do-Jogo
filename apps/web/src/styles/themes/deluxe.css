@@ -1,9 +1,12 @@
 :root[data-theme='deluxe'] {
   --bg: #070807;
-  --bg-2: #10120f;
-  --bg-3: #1a1c17;
-  --bg-raised: #151712;
+  --bg-2: #1d1e18;
+  --bg-3: #292a22;
+  --bg-raised: #24251d;
   --label: #efe6cf;
+  --label-4: color-mix(in srgb, var(--label) 42%, transparent);
+  --separator: rgb(211 181 99 / 20%);
+  --card-shadow: 0 0 0 1px rgb(211 181 99 / 20%), 0 14px 30px -12px rgb(0 0 0 / 60%);
   --accent: #c9a24a;
   --accent-fg: #171006;
   --accent-text: #ead58e;
@@ -19,14 +22,14 @@
   --theme-shadow: 0 18px 46px rgb(0 0 0 / 42%);
   --theme-pattern: url('/patterns/deluxe-lattice.svg');
   --theme-pattern-size: 120px 120px;
-  --theme-pattern-opacity: 1;
+  --theme-pattern-opacity: .5;
   --theme-ambient: linear-gradient(180deg, rgb(197 160 64 / 6%), transparent 22%);
 }
 :root[data-theme='deluxe'] :where(.rounded-\[30px\], .rounded-\[32px\], .rounded-\[28px\]) { border-radius: 14px !important; }
 :root[data-theme='deluxe'] :where(h1, h2) { font-family: Georgia, 'Times New Roman', serif; letter-spacing: .01em; }
 :root[data-theme='deluxe'] main :where(article, section[class*='border']) {
   border-color: rgb(211 181 99 / 18%) !important;
-  background: #10120f !important;
+  background: var(--bg-2) !important;
   box-shadow: 0 18px 44px rgb(0 0 0 / 38%) !important;
 }
 :root[data-theme='deluxe'] .theme-logo {
@@ -35,21 +38,11 @@
   color: #d8ba69;
   box-shadow: none;
 }
-:root[data-theme='deluxe'] .game-list-card { background: #11130f !important; }
-:root[data-theme='deluxe'] .game-list-card::before {
-  position: absolute;
-  top: -1px;
-  left: 18px;
-  width: 24px;
-  height: 1px;
-  background: #d6b866;
-  content: '';
-  pointer-events: none;
-}
+:root[data-theme='deluxe'] .game-list-card { background: var(--bg-2) !important; }
 :root[data-theme='deluxe'] :is(.favorite-game-card, .discover-game-card, .platform-card) {
   border-color: rgb(211 181 99 / 22%) !important;
   border-radius: 12px !important;
-  background: #12140f !important;
+  background: var(--bg-2) !important;
   box-shadow: 0 16px 35px rgb(0 0 0 / 38%) !important;
 }
 
@@ -62,41 +55,21 @@
   content: '';
   pointer-events: none;
 }
-:root[data-theme='deluxe'] .cycle-hero-chip {
-  border: 1px solid rgb(255 236 170 / 55%);
-  border-radius: 4px;
-  background: linear-gradient(180deg, #e6c878, #c9a24a);
-  color: #171006;
-  letter-spacing: 0.2em;
-  box-shadow: 0 6px 16px rgb(0 0 0 / 45%), inset 0 1px 0 rgb(255 255 255 / 55%), inset 0 -1px 0 rgb(80 55 10 / 45%);
-}
-:root[data-theme='deluxe'] .cycle-hero-crown { color: #171006; fill: rgb(23 16 6 / 22%); }
+:root[data-theme='deluxe'] .cycle-hero-chip { color: #ead58e; font-family: Georgia, 'Times New Roman', serif; font-size: 1.0625rem; font-style: italic; }
+:root[data-theme='deluxe'] .cycle-hero-crown { color: #d8ba69; }
 :root[data-theme='deluxe'] .cycle-hero-cover {
   border-radius: 6px;
   box-shadow: 0 24px 48px -12px rgb(0 0 0 / 80%), 0 0 0 1px rgb(229 201 119 / 50%), 0 0 0 5px rgb(7 9 8 / 55%);
 }
 :root[data-theme='deluxe'] .cycle-hero-title { font-weight: 700; letter-spacing: 0.005em; }
 
-:root[data-theme='deluxe'] .shell-tab-indicator {
-  background: rgb(201 162 74 / 12%);
-  box-shadow: inset 0 -2px 0 #c9a24a;
-}
-:root[data-theme='deluxe'] .shell-nav-indicator { background: rgb(201 162 74 / 12%); box-shadow: inset 2px 0 0 #c9a24a; }
+:root[data-theme='deluxe'] .shell-tab-indicator { background: rgb(201 162 74 / 20%); }
 :root[data-theme='deluxe'] .shell-topbar { box-shadow: inset 0 -1px 0 rgb(211 181 99 / 22%); }
-:root[data-theme='deluxe'] :focus-visible { outline: 2px solid rgb(224 195 113 / 85%); outline-offset: -2px; }
 :root[data-theme='deluxe'] .ui-section-title {
   color: #d8ba69;
   font-family: Georgia, 'Times New Roman', serif;
   font-variant: small-caps;
   letter-spacing: .14em;
   text-transform: lowercase;
-}
-:root[data-theme='deluxe'] .ui-section-header::after {
-  display: block;
-  width: 28px;
-  height: 1px;
-  margin-top: .3rem;
-  background: linear-gradient(90deg, #d6b866, transparent);
-  content: '';
 }
 :root[data-theme='deluxe'] .rating-star { color: #d8ba69; }

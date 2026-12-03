@@ -7,7 +7,7 @@
 .tone-text {
   color: light-dark(
     color-mix(in srgb, var(--tone) 26%, var(--label)),
-    color-mix(in srgb, var(--tone) 82%, var(--label))
+    color-mix(in srgb, var(--tone) 70%, var(--label))
   );
 }
 .tone-soft { background: color-mix(in srgb, var(--tone) 16%, transparent); }
@@ -56,20 +56,13 @@
   }
 }
 .cycle-hero-chip {
-  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
-  min-height: 1.875rem;
-  padding: 0.25rem 0.9rem 0.25rem 0.7rem;
-  border: 1px solid color-mix(in srgb, var(--yellow) 42%, transparent);
-  border-radius: var(--r-button);
-  background: color-mix(in srgb, var(--yellow) 18%, rgb(0 0 0 / 55%));
   color: color-mix(in srgb, var(--yellow) 45%, white);
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.15em;
-  text-transform: uppercase;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  text-shadow: 0 1px 8px color-mix(in srgb, var(--bg-2) 85%, transparent);
 }
 .cycle-hero-crown { fill: color-mix(in srgb, var(--yellow) 40%, transparent); }
 .cycle-hero-cover {
@@ -134,4 +127,3 @@ body,
   background: color-mix(in srgb, var(--badge-tone) 28%, var(--bg-raised));
   box-shadow: 0 0 0 2px var(--bg-raised);
 }
-li.club-badge-card[data-badge-kind] { border-left: 3px solid color-mix(in srgb, var(--badge-tone) 60%, transparent); }
