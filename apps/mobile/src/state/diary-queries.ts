@@ -109,30 +109,6 @@ export function useShelves(userId?: string) {
   });
 }
 
-export interface ShelfGameFacts {
-  genres: string[] | null;
-  platform_ids: number[] | null;
-}
-
-export function useShelfGameFacts() {
-  const context = useAppInternal();
-  return useQuery<Record<string, ShelfGameFacts>, Error>({
-    queryKey: diaryKey(context, 'shelf-facts'),
-    enabled: live(context),
-    queryFn: async () => {
-      const { data, error } = await account()
-        .from('game_statuses')
-        .select('game_id,game:games(genres,platform_ids)')
-        .eq('user_id', me(context))
-        .order('updated_at', { ascending: false })
-        .limit(2000);
-      if (error) throw new Error(diaryErrorMessage(error));
-      const rows = (data || []) as unknown as Array<{ game_id: string; game: ShelfGameFacts | null }>;
-      return Object.fromEntries(rows.flatMap(row => (row.game ? [[row.game_id, row.game]] : [])));
-    },
-  });
-}
-
 export function useFavorites(userId?: string) {
   const context = useAppInternal();
   const target = userId || context.userId;

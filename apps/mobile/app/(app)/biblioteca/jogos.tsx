@@ -10,6 +10,7 @@ import {
   isGameStatus,
   shelfFacets,
   shelvesByStatus,
+  type FilterableShelfEntry,
   type ShelfFilters,
 } from '@clube-do-jogo/domain';
 import { gamePlatformIds, platformCatalog } from '@clube-do-jogo/domain/catalog-taxonomy';
@@ -24,9 +25,13 @@ import { PlatformPicker } from '@/features/profile/PlatformPicker';
 import { useLoadingHold } from '@/hooks/use-loader-visible';
 import { useSheetLayer } from '@/hooks/use-sheet-layer';
 import { useApp } from '@/state/app-provider';
-import { useFavorites, useShelfGameFacts, useShelves } from '@/state/diary-queries';
+import { useFavorites, useShelves, type DiaryGame } from '@/state/diary-queries';
 import { useUserPlatforms } from '@/state/profile-queries';
 import { pressedStyle, radii, spacing, themedStyles, useThemeColors } from '@/theme';
+
+function filterableGame(game: DiaryGame & FilterableShelfEntry['game']) {
+  return { ...game, platform_ids: gamePlatformIds(game) };
+}
 
 export default function LibraryGamesScreen() {
   const styles = useStyles();
@@ -46,7 +51,6 @@ function Games() {
   const styles = useStyles();
   const { situacao } = useLocalSearchParams<{ situacao?: string }>();
   const shelves = useShelves();
-  const facts = useShelfGameFacts();
   const favorites = useFavorites();
   const owned = useUserPlatforms();
   const handlers = useGameHandlers();
@@ -56,21 +60,17 @@ function Games() {
   const applied = useDeferredValue(filters);
   const meta = gameStatusMeta(colors);
 
-  const entries = useMemo(() => (shelves.data ?? []).map(entry => {
-    const extra = facts.data?.[entry.game.id];
-    return {
-      ...entry,
-      onShelf: true,
-      game: { ...entry.game, genres: extra?.genres, platform_ids: gamePlatformIds({ platforms: entry.game.platforms, platform_ids: extra?.platform_ids }) },
-    };
-  }), [facts.data, shelves.data]);
+  const entries = useMemo(
+    () => (shelves.data ?? []).map(entry => ({ ...entry, onShelf: true, game: filterableGame(entry.game) })),
+    [shelves.data],
+  );
 
   const favoriteIds = useMemo(() => new Set((favorites.data ?? []).map(({ game }) => game.id)), [favorites.data]);
 
   const favoritesOffShelf = useMemo(() => {
     const shelved = new Set(entries.map(({ game }) => game.id));
     return (favorites.data ?? []).filter(({ game }) => !shelved.has(game.id)).map(({ game, created_at }) => ({
-      game: { ...game, genres: null, platform_ids: gamePlatformIds(game) },
+      game: filterableGame(game),
       status: 'want' as const,
       updated_at: created_at,
       rating: null,
@@ -152,7 +152,7 @@ function Games() {
         {...handlers}
         items={items}
         refreshing={shelves.isRefetching}
-        onRefresh={() => void Promise.all([shelves.refetch(), facts.refetch(), favorites.refetch()])}
+        onRefresh={() => void Promise.all([shelves.refetch(), favorites.refetch()])}
         ListEmptyComponent={filtered
           ? <EmptyState icon="search-outline" title="Nenhum jogo com esses filtros" />
           : <EmptyState icon="library-outline" title="Nenhum jogo na biblioteca" description="Busque um jogo e escolha uma situação para guardar aqui." />}
