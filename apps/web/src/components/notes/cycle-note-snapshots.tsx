@@ -15,6 +15,7 @@ import type { Game, LocalNote } from "@/lib/types";
 import { formatDayHeading } from "@/lib/when";
 import { NotesTimelineSkeleton } from "./skeleton";
 import { NoteEntry } from "./note-entry";
+import { noteImages } from "./note-media";
 import { buildTimeline } from "./periods";
 
 const NO_NOTES: LocalNote[] = [];
@@ -52,10 +53,8 @@ export function CycleNoteSnapshots({ game, month }: { game: Pick<Game, "id" | "t
   );
   const notes = enabled ? query.data : NO_NOTES;
   const gallery = useUrlDialog("gallery", { source: `notes-${game.id}-${month}` });
-  const images = useMemo(
-    () => (notes || []).flatMap((note) => (note.imageDataUrl ? [note.imageDataUrl] : [])),
-    [notes],
-  );
+  const gallerySet = useMemo(() => noteImages(notes || []), [notes]);
+  const { images } = gallerySet;
   const requested = Number(gallery.getParam("image") || 0);
   const galleryIndex = Number.isInteger(requested) && requested >= 0 && requested < images.length ? requested : 0;
 
@@ -85,7 +84,7 @@ export function CycleNoteSnapshots({ game, month }: { game: Pick<Game, "id" | "t
                   <NoteEntry
                     key={note.id}
                     note={note}
-                    onOpenImage={(item) => gallery.show({ image: images.indexOf(item.imageDataUrl!) })}
+                    onOpenImage={(item) => gallery.show({ image: Math.max(0, gallerySet.indexOf(item.id)) })}
                   />
                 ))}
               </section>
