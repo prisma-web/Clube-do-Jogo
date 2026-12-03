@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { computeBolaoLeaderboard, GOTY_2026_SOURCE } from '@clube-do-jogo/domain';
 import { KeyboardAwareScrollView } from '@/components/Screen';
+import { SwipePanels } from '@/components/SwipeTabs';
 import { useApp } from '@/state/app-provider';
 import { useGotyAutoResolveCovers, useGotyState } from '@/state/goty-queries';
 import { formatCeremonyDate, parseGotyTab, type BolaoView, type GotyTab } from './goty-logic';
@@ -16,6 +17,7 @@ import { GotyButton, GotyFeedbackProvider, GotySegmented } from './GotyUi';
 import { TgaEmblem } from './TgaEmblem';
 
 const DOCK_HEIGHT = 74;
+const GOTY_TABS: readonly GotyTab[] = ['bolao', 'seu-goty'];
 
 export function GotyExperience() {
   const { userId, isAdmin } = useApp();
@@ -147,20 +149,22 @@ export function GotyExperience() {
                     { value: 'seu-goty', label: 'Seu GOTY', icon: 'heart' },
                   ]}
                 />
-                {activeTab === 'bolao' ? (
-                  <GotyBolaoTab
-                    state={state}
-                    userId={userId}
-                    isAdmin={isAdmin}
-                    view={bolaoView}
-                    onViewChange={setBolaoView}
-                    reviewOpen={reviewOpen}
-                    onReviewOpenChange={setReviewOpen}
-                    scrollToNode={scrollToNode}
-                  />
-                ) : (
-                  <GotyPersonalTab state={state} userId={userId} />
-                )}
+                <SwipePanels tabs={GOTY_TABS} value={activeTab} onChange={handleTabChange}>
+                  {tab => tab === 'bolao' ? (
+                    <GotyBolaoTab
+                      state={state}
+                      userId={userId}
+                      isAdmin={isAdmin}
+                      view={bolaoView}
+                      onViewChange={setBolaoView}
+                      reviewOpen={reviewOpen}
+                      onReviewOpenChange={setReviewOpen}
+                      scrollToNode={scrollToNode}
+                    />
+                  ) : (
+                    <GotyPersonalTab state={state} userId={userId} />
+                  )}
+                </SwipePanels>
               </View>
             ) : null}
           </View>

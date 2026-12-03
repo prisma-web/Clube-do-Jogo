@@ -1,8 +1,14 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import Reanimated from 'react-native-reanimated';
+import { useSlidingIndicator } from '@/components/SwipeTabs';
 import { Sheet, type SheetAppearance } from '@/components/Sheet';
 import { gotyColors, gotyShared } from './goty-theme';
+
+const SEGMENT_PADDING = 4;
+const SEGMENT_PADDING_LARGE = 5;
+const SEGMENT_GAP = 4;
 
 type IconName = keyof typeof Ionicons.glyphMap;
 
@@ -113,8 +119,24 @@ export function GotySegmented<T extends string>({
   size?: 'md' | 'lg';
   accessibilityLabel?: string;
 }) {
+  const [width, setWidth] = useState(0);
+  const padding = size === 'lg' ? SEGMENT_PADDING_LARGE : SEGMENT_PADDING;
+  const segmentWidth = Math.max(0, (width - padding * 2 - SEGMENT_GAP * (options.length - 1)) / Math.max(1, options.length));
+  const index = Math.max(0, options.findIndex(option => option.value === value));
+  const indicatorStyle = useSlidingIndicator(index, segmentWidth, segmentWidth + SEGMENT_GAP);
   return (
-    <View style={[styles.segmented, size === 'lg' && styles.segmentedLarge]} accessibilityRole="tablist" accessibilityLabel={accessibilityLabel}>
+    <View
+      style={[styles.segmented, size === 'lg' && styles.segmentedLarge]}
+      onLayout={event => setWidth(event.nativeEvent.layout.width)}
+      accessibilityRole="tablist"
+      accessibilityLabel={accessibilityLabel}
+    >
+      {width > 0 ? (
+        <Reanimated.View
+          pointerEvents="none"
+          style={[styles.segmentIndicator, { top: padding, bottom: padding, left: padding }, indicatorStyle]}
+        />
+      ) : null}
       {options.map(option => {
         const active = option.value === value;
         return (
@@ -126,7 +148,6 @@ export function GotySegmented<T extends string>({
             style={({ pressed }) => [
               styles.segment,
               size === 'lg' && styles.segmentLarge,
-              active && styles.segmentActive,
               pressed && !active && styles.segmentPressed,
             ]}
           >
@@ -297,14 +318,14 @@ const styles = StyleSheet.create({
   sheetFooter: { borderTopColor: gotyColors.goldBorderSoft, backgroundColor: '#0f0e14', paddingHorizontal: 18, paddingTop: 12 },
   segmented: {
     flexDirection: 'row',
-    gap: 4,
-    padding: 4,
+    gap: SEGMENT_GAP,
+    padding: SEGMENT_PADDING,
     borderRadius: 16,
     borderWidth: 1,
     borderColor: 'rgba(223,192,108,0.2)',
     backgroundColor: gotyColors.surface,
   },
-  segmentedLarge: { padding: 5, borderColor: 'rgba(223,192,108,0.25)' },
+  segmentedLarge: { padding: SEGMENT_PADDING_LARGE, borderColor: 'rgba(223,192,108,0.25)' },
   segment: {
     flex: 1,
     minHeight: 38,
@@ -316,7 +337,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
   },
   segmentLarge: { minHeight: 44 },
-  segmentActive: {
+  segmentIndicator: {
+    position: 'absolute',
+    borderRadius: 12,
     backgroundColor: gotyColors.goldStrong,
     shadowColor: '#dcb24a',
     shadowOpacity: 0.28,
