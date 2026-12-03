@@ -37,17 +37,6 @@ export function formatRelative(value: string | Date, now = new Date()) {
   return clean((date.getFullYear() === now.getFullYear() ? dayMonthFormat : dayMonthYearFormat).format(date));
 }
 
-export function formatMessageTime(value: string | Date, now = new Date()) {
-  const date = new Date(value);
-  const elapsed = now.getTime() - date.getTime();
-  if (elapsed < MINUTE) return "agora";
-  if (elapsed < HOUR) return `há ${Math.floor(elapsed / MINUTE)} min`;
-  const days = dayDistance(date, now);
-  if (days === 0) return formatClock(date);
-  if (days === -1) return `ontem ${formatClock(date)}`;
-  return `${clean(dayMonthFormat.format(date))} ${formatClock(date)}`;
-}
-
 export function formatDayHeading(value: string | Date, now = new Date()) {
   const date = new Date(value);
   const days = dayDistance(date, now);
@@ -70,7 +59,7 @@ export function formatEventDate(value: string | Date, now = new Date()) {
 
 export function formatWeekdayTime(value: string | Date) {
   const date = new Date(value);
-  return `${clean(weekdayFormat.format(date))} · ${formatClock(date)}`;
+  return `${clean(weekdayFormat.format(date))}, ${formatClock(date)}`;
 }
 
 export function formatEventDateLong(value: string | Date, now = new Date()) {

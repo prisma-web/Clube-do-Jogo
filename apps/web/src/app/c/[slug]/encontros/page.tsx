@@ -8,11 +8,11 @@ import { useApp } from "@/components/app-provider";
 import { useClub } from "@/components/club-provider";
 import {
   DateTile,
+  MeetingFacts,
   MeetingStatusPill,
   ChangedPill,
   Pill,
   RsvpPill,
-  meetingSummaryLine,
 } from "@/components/meetings/meeting-bits";
 import { MeetingCreateSheet } from "@/components/meetings/meeting-sheets";
 import { useMeetings } from "@/components/meetings/use-meetings";
@@ -78,7 +78,7 @@ export default function MeetingsPage() {
         <DateTile date={meeting.starts_at} />
         <span className="min-w-0 flex-1">
           <span className="line-clamp-2 text-body text-label [overflow-wrap:anywhere]">{meeting.label}</span>
-          <span className="mt-0.5 block truncate text-subhead text-label-2">{meetingSummaryLine(meeting, true)}</span>
+          <MeetingFacts meeting={meeting} />
           <span className="mt-1.5 flex flex-wrap items-center gap-1.5 min-[440px]:hidden">{trailing}</span>
         </span>
         <span className="hidden shrink-0 flex-col items-end gap-1 min-[440px]:flex">{trailing}</span>

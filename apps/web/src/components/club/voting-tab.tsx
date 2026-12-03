@@ -88,15 +88,12 @@ function RankingSkeleton() {
       {Array.from({ length: 3 }).map((_, index) => (
         <div key={index} className={GROUP_LAYOUT}>
           <Skeleton className="mb-2 size-11 rounded-button @2xl:mx-auto @2xl:mb-0 @2xl:mt-3" />
-          <div className="card p-3 @2xl:flex @2xl:items-center @2xl:gap-4">
-            <div className="flex flex-1 items-center gap-3">
-              <Skeleton className="aspect-[3/4] w-16 rounded-[8px]" />
-              <div className="flex-1 space-y-3">
-                <Skeleton className="h-4 w-2/3" />
-                <Skeleton className="h-7 w-24" />
-              </div>
+          <div className="card flex gap-3 p-3">
+            <Skeleton className="aspect-[3/4] w-[4.5rem] rounded-[8px]" />
+            <div className="flex flex-1 flex-col justify-between">
+              <Skeleton className="h-4 w-2/3" />
+              <Skeleton className="h-9 w-full rounded-button @2xl:w-[13.5rem]" />
             </div>
-            <Skeleton className="mt-3 h-14 w-full rounded-control @2xl:mt-0 @2xl:w-72" />
           </div>
         </div>
       ))}
@@ -128,32 +125,32 @@ function RankingRow({
     <li data-game={item.game.id} data-my-choice={item.myChoice || undefined} className="p-3">
       <PreferenceParticipantsDialog id={item.game.id} profiles={item.choiceProfiles}>
         {(openAt) => (
-          <div className="@2xl:flex @2xl:items-center @2xl:gap-4">
-            <div className="flex min-w-0 flex-1 gap-3">
-              <Link href={`/jogos/${item.game.id}`} tabIndex={-1} aria-hidden className="shrink-0">
-                <Poster thumb src={item.game.image_url} title={item.game.title} className="w-16" />
-              </Link>
-              <div className="flex min-w-0 flex-1 flex-col justify-center">
+          <div className="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-x-3 @2xl:grid-cols-[4.5rem_minmax(0,1fr)_13.5rem] @2xl:items-center">
+            <Link href={`/jogos/${item.game.id}`} tabIndex={-1} aria-hidden className="row-span-2 self-start @2xl:row-span-1">
+              <Poster thumb src={item.game.image_url} title={item.game.title} className="w-full" />
+            </Link>
+            <div className="flex min-w-0 items-start gap-1">
+              <div className="min-w-0 flex-1">
                 <Link href={`/jogos/${item.game.id}`} className="line-clamp-2 text-headline text-label [overflow-wrap:anywhere]">
                   {item.game.title}
                 </Link>
                 {customClubId && <CustomGameBadge compact game={{ custom_club_id: customClubId }} className="mt-1" />}
-                <div className="flex items-center gap-3">
-                  {showPoints && <Points value={item.totalPoints} className="text-callout font-semibold text-label" />}
+                <div className="flex h-9 items-center gap-3">
+                  {showPoints && <Points value={item.totalPoints} className="text-subhead font-semibold text-label" />}
                   <button
                     type="button"
                     onClick={() => openAt(voteChoices.findLast((choice) => item.choiceCounts[choice]) ?? "would_play")}
                     aria-label={`${item.votesCount} ${item.votesCount === 1 ? "voto" : "votos"}. Ver quem votou`}
-                    className="flex h-11 min-w-11 items-center rounded-button transition-opacity hover:opacity-80"
+                    className="hit flex h-7 min-w-7 items-center rounded-button transition-opacity hover:opacity-80"
                   >
-                    <AvatarStack people={item.voters} max={showPoints ? 3 : 4} size="size-7" />
+                    <AvatarStack people={item.voters} max={showPoints ? 3 : 5} size="size-6" avatarClassName="text-[9px]" />
                   </button>
                 </div>
               </div>
               {hasMenu && (
                 <Menu>
                   <MenuTrigger asChild>
-                    <IconButton label={`Opções de ${item.game.title}`} variant="plain" size="sm" className="-mr-1 shrink-0">
+                    <IconButton label={`Opções de ${item.game.title}`} variant="plain" size="sm" className="-mr-1 -mt-1 shrink-0">
                       <Ellipsis />
                     </IconButton>
                   </MenuTrigger>
@@ -182,7 +179,7 @@ function RankingRow({
               closed={historical}
               wouldPlayBlocked={wouldPlayBlocked}
               onChange={historical ? openAt : onChoose}
-              className="mt-3 @2xl:mt-0 @2xl:w-72 @2xl:shrink-0"
+              className="col-start-2 self-end @2xl:col-start-3 @2xl:self-auto"
             />
           </div>
         )}

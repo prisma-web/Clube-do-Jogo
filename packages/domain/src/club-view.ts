@@ -40,6 +40,15 @@ export function projectedProgress(status: GameStatus | null | undefined): Progre
   return null;
 }
 
+export type CycleNextStep = 'start' | 'resume' | 'log' | 'rate' | 'done';
+
+export function cycleNextStep(status: GameStatus | null, rated: boolean): CycleNextStep {
+  if (status === 'playing') return 'log';
+  if (status === 'paused') return 'resume';
+  if (status === 'finished' || status === 'completed') return rated ? 'done' : 'rate';
+  return 'start';
+}
+
 export const CLUB_PROGRESS_LABELS: Record<ProgressStatus, string> = {
   not_started: 'Não começou',
   started: 'Jogando',

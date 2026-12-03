@@ -33,10 +33,10 @@ test('kinds, groups and the Atividade line', () => {
   assert.equal(unreadCount([{ read_at: null }, { read_at: '2026-11-24T00:00:00Z' }, { read_at: null }]), 2);
 });
 
-test('chat grouping: same author within five minutes, replies start a new group', () => {
-  const message = (user_id: string, minute: number, parent_id: string | null = null) =>
-    ({ user_id, parent_id, created_at: new Date(Date.UTC(2026, 10, 24, 12, minute)).toISOString() });
-  const groups = groupThreadMessages([message('a', 0), message('a', 3), message('a', 9), message('b', 10), message('b', 11, 'x'), message('a', 12)]);
-  assert.deepEqual(groups.map(g => g.length), [2, 1, 1, 1, 1]);
+test('chat grouping: consecutive messages of one person on the same day stay together', () => {
+  const message = (user_id: string, day: number, hour: number) =>
+    ({ user_id, created_at: new Date(2026, 10, day, hour).toISOString() });
+  const groups = groupThreadMessages([message('a', 24, 8), message('a', 24, 20), message('a', 25, 9), message('b', 25, 9), message('b', 25, 22), message('a', 25, 23)]);
+  assert.deepEqual(groups.map(g => g.length), [2, 1, 2, 1]);
   assert.deepEqual(groupThreadMessages([]), []);
 });
