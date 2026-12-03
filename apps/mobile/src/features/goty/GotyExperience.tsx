@@ -46,7 +46,6 @@ export function GotyExperience() {
   const handleTabChange = useCallback((next: GotyTab) => {
     setActiveTab(next);
     router.setParams({ tab: next });
-    scrollRef.current?.scrollTo({ y: 0, animated: false });
   }, [router]);
 
   const scrollToNode = useCallback((node: View | null) => {

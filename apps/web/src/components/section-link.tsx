@@ -1,12 +1,12 @@
 "use client";
 
 import type { AnchorHTMLAttributes } from "react";
-import { prefersReducedMotion } from "@/lib/motion";
+import { revealElement } from "@/lib/scroll-restoration";
 
 export function scrollToSection(id: string, { focus = false }: { focus?: boolean } = {}) {
   const target = document.getElementById(id);
   if (!target) return false;
-  target.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "start" });
+  revealElement(target);
   if (window.location.hash !== `#${id}`)
     window.history.replaceState(window.history.state, "", `#${id}`);
   if (focus) {

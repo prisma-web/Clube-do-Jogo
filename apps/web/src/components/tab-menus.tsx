@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useRef } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Bell,
@@ -34,6 +33,7 @@ import type { QuickItem, QuickMenu } from "./ui/hold-press";
 import { useQuickMenu } from "./ui/quick-menu";
 import { clubHomeHref, clubTabHref, type Section } from "@/lib/sections";
 import { prefersReducedMotion } from "@/lib/motion";
+import { returnToPage, scrollToPageTop } from "@/lib/scroll-restoration";
 import { clientLocalDevelopment } from "@/lib/local-preview";
 
 const MAX_CLUBS = 12;
@@ -61,6 +61,7 @@ export function useTabMenuSpecs({
   const [savedOrder] = usePersistentState<DiscoverSource>("discover:source:v2", "recent");
   const order = exploreSource(savedOrder);
   const go = (to: string) => {
+    if (to.split("?")[0] === window.location.pathname && !to.includes("modal=")) scrollToPageTop();
     if (`${window.location.pathname}${window.location.search}` !== to) router.push(to, { scroll: false });
   };
 
@@ -154,25 +155,16 @@ export function useTabMenus(specs: MenuSpecs, key: "ArrowUp" | "menu") {
 export function useTabRetap() {
   const router = useRouter();
   const pathname = usePathname();
-  const toTop = useRef<string | null>(null);
 
-  useEffect(() => {
-    if (toTop.current !== pathname) return;
-    toTop.current = null;
-    window.scrollTo({ top: 0, behavior: "instant" });
-  }, [pathname]);
-
-  return (event: React.MouseEvent<HTMLAnchorElement>, href: string, inTab: boolean) => {
+  return (event: React.MouseEvent<HTMLAnchorElement>, href: string) => {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     const root = href.split(/[?#]/)[0];
     if (pathname === root) {
       event.preventDefault();
-      window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? "instant" : "smooth" });
+      scrollToPageTop(prefersReducedMotion() ? "instant" : "smooth");
       return;
     }
-    if (!inTab) return;
     event.preventDefault();
-    toTop.current = root;
-    router.push(href, { scroll: false });
+    router.push(returnToPage(root), { scroll: false });
   };
 }

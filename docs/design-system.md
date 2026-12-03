@@ -316,21 +316,14 @@ mesmo padrão apareça, de preferência no componente compartilhado.
 - **O tema é sempre o da pessoa.** Clube não tem tema: entrar, sair ou trocar de clube não muda cor nenhuma.
 - A votação rápida (baralho) só abre na aba Votação, nunca por cima das outras.
 - **Votar é responder:** "Não · Neutro · Jogaria" (`components/vote-choice-options.ts`). Neutro vale zero e não tem cor própria: fala a mesma língua das outras respostas no cinza do sistema (`tone-neutral`; marcado, `tone-soft tone-text`; no baralho, o mesmo botão tingido). Ele também é guardado, então o jogo sai do baralho rápido em qualquer aparelho. Só "Não" pede motivo.
-- **Voltar é exato** (`lib/scroll-restoration.ts`, montado no layout raiz): cada entrada do histórico guarda a
-  rolagem da janela (id em `history.state`, posições em sessionStorage); voltar/avançar reaplica a posição
-  quando a rota renderizou e a página tem altura, para se a pessoa rolar ou tocar e desiste em 3 s. Para a
-  posição achar o mesmo conteúdo, listas paginadas guardam as páginas carregadas no cache (`useStaleQuery`
-  com `merge`), busca e filtros moram na URL ou em estado persistente, e diálogos que precisam reabrir ao
-  voltar usam `useUrlDialog` (`?modal=`). Links para fora de um diálogo navegam com push normal: a entrada
-  anterior guarda o `?modal=` e o diálogo reabre. O "‹ Voltar" do app (`useAppBack`) só volta no histórico em
-  entradas alcançadas dentro do app; na entrada em que o app abriu, vai para a rota de reserva.
+- **Rolagem:** uma política só, em "Posição da rolagem".
 - **Links para uma seção da mesma página** usam `SectionLink` (`components/section-link.tsx`) ou
   `scrollToSection(id)`: rolam suavemente (pulo direto com Reduzir movimento), funcionam de novo depois de a
   pessoa rolar para longe (o hash não mudar não impede), trocam o hash sem empilhar histórico e param abaixo
-  da barra do topo pelo `scroll-margin-top` da seção (`scroll-mt-24`). Pelo teclado o foco vai para a seção.
+  da barra do topo pelo `scroll-padding` do `html` (não some um `scroll-mt-*` na seção). Pelo teclado o foco vai para a seção.
 - **Tocar de novo na aba em que se está** (tab bar e sidebar, `useTabRetap` em `components/tab-menus.tsx`),
   como no iOS: na página raiz da aba, rola suavemente até o topo (para a pessoa ver que é a mesma página;
-  pulo direto com Reduzir movimento); mais fundo na aba, volta para a raiz, já no topo.
+  pulo direto com Reduzir movimento); mais fundo na aba, volta para a raiz, onde ela estava.
 - **Menus por segurar** (adaptados da roda do Time Tracker): atalho, nunca o único caminho; o toque continua
   fazendo o que sempre fez. Segurar 350 ms abre (vibração curta onde há `navigator.vibrate`); deslizar e soltar
   escolhe; soltar sem deslizar deixa aberto como menu; soltar longe das opções cancela. Rolar nunca abre: dedo
@@ -435,6 +428,31 @@ mas não é otimizado.
   (`press:`, com transição e o atraso de 100 ms do `:active`); linhas só realçam.
 - **Fundo travado.** Sheets e diálogos Radix travam a rolagem do fundo sem mudar a posição (conferido: abrir
   e fechar não move a página).
+
+## Posição da rolagem
+
+Uma política para toda rota, aba, folha e lista, nos dois apps. Nenhuma tela decide sozinha.
+
+| Situação | Regra |
+| --- | --- |
+| Abrir uma página | começa no topo desde o primeiro quadro, mesmo com dados que chegam depois. `scroll={false}` não muda isso. |
+| Voltar e avançar | a posição exata da entrada do histórico, sem salto; a altura fica reservada enquanto os dados chegam (até 3 s) e um toque da pessoa encerra a espera. |
+| Seções da tab bar | cada uma guarda a posição e a aba, a lista e a busca da URL. Tocar na ativa sobe com animação. |
+| Abas de uma página (`TabBar` + `TabPanel`) | com a barra à vista, nada se move. Passada a barra, a aba nova começa no começo dela e a conhecida volta para onde estava. Trocar de aba não empilha histórico. |
+| Filtro, ordem ou lista trocada | começa no começo da lista. |
+| `#seção` | a página espera a seção existir e para abaixo da barra do topo (`scroll-padding`). |
+| Menu, folha, visualizador de imagem, teclado | não mexem na rolagem da página. |
+| Conversa e anotações | abrem no fim; ao voltar, ficam onde estavam. |
+
+- **Web:** `lib/scroll-restoration.ts`. Para mover a página use `scrollToPageTop`, `scrollToPageEnd`,
+  `revealElement` ou `moveWithinPage`; nunca `window.scrollTo`, `window.scrollBy` ou `scrollIntoView` na tela.
+  Para Voltar achar o mesmo conteúdo, listas paginadas guardam as páginas carregadas (`useStaleQuery` com
+  `merge`), busca e filtros moram na URL ou em estado persistente, e diálogos que reabrem ao voltar usam
+  `useUrlDialog`. O "‹ Voltar" do app (`useAppBack`) só volta no histórico em entradas alcançadas dentro do app.
+- **App:** a pilha e as abas do Expo Router guardam a posição. `Screen` já sobe ao tocar na aba ativa; lista
+  própria de uma aba recebe a ref de `useTabScrollToTop`. Lista reaproveitada para outro conteúdo leva `key`.
+- `tests/lint/scroll-policy.test.mjs` recusa tela que fuja disso; `tests/web/scroll-positions.spec.ts` mede as
+  rotas quadro a quadro.
 
 ## Rolagem horizontal
 

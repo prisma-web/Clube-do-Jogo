@@ -2,6 +2,7 @@
 
 import * as PopoverPrimitive from "@radix-ui/react-popover";
 import { useDismissableOpen } from "@/components/ui/menu";
+import { holdPageScroll } from "@/lib/scroll-restoration";
 import { cn } from "@/lib/utils";
 
 export function Popover(props: React.ComponentProps<typeof PopoverPrimitive.Root>) {
@@ -14,6 +15,7 @@ export function PopoverContent({
   className,
   align = "start",
   sideOffset = 6,
+  onCloseAutoFocus,
   ...props
 }: React.ComponentProps<typeof PopoverPrimitive.Content>) {
   return (
@@ -22,6 +24,10 @@ export function PopoverContent({
         align={align}
         sideOffset={sideOffset}
         collisionPadding={12}
+        onCloseAutoFocus={(event) => {
+          holdPageScroll();
+          onCloseAutoFocus?.(event);
+        }}
         className={cn(
           "ui-pop glass-strong z-[220] max-h-[var(--radix-popover-content-available-height)] overflow-y-auto overscroll-contain rounded-[calc(var(--r-control)+4px)] text-label outline-none",
           className,

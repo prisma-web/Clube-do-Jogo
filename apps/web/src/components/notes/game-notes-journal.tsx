@@ -17,7 +17,7 @@ import { useBottomAnchor, useKeyboardInset } from "@/hooks/use-keyboard-inset";
 import { useStaleQuery } from "@/hooks/use-stale-query";
 import { replaceUrlParams, useUrlDialog, useUrlParams } from "@/hooks/use-url-state";
 import { fetchGame } from "@/lib/data";
-import { prefersReducedMotion } from "@/lib/motion";
+import { distanceToPageEnd, isRestoringScroll, revealElement, scrollToPageEnd } from "@/lib/scroll-restoration";
 import { createClient } from "@/lib/supabase/client";
 import type { Game, LocalNote } from "@/lib/types";
 import { formatDayHeading } from "@/lib/when";
@@ -32,14 +32,6 @@ import { useGameNotes } from "./use-game-notes";
 const NEAR_END = 140;
 const UNDO_MS = 6000;
 const HIGHLIGHT_MS = 1600;
-
-function distanceToEnd() {
-  return document.documentElement.scrollHeight - (window.scrollY + window.innerHeight);
-}
-
-function scrollToEnd(behavior: ScrollBehavior = "instant") {
-  window.scrollTo({ top: document.documentElement.scrollHeight, behavior });
-}
 
 export function NotesJournalHeader({ gameId, game, count }: { gameId: string; game?: Game | null; count?: number }) {
   const back = useAppBack(`/jogos/${gameId}`);
@@ -172,7 +164,7 @@ function Journal({ gameId }: { gameId: string }) {
   const pinned = useRef(true);
   useEffect(() => {
     const onScroll = () => {
-      pinned.current = distanceToEnd() < NEAR_END;
+      pinned.current = distanceToPageEnd() < NEAR_END;
     };
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
@@ -181,20 +173,20 @@ function Journal({ gameId }: { gameId: string }) {
   useLayoutEffect(() => {
     if (opened.current || !notes?.length) return;
     opened.current = true;
-    if (new URLSearchParams(window.location.search).get("nota")) {
+    if (isRestoringScroll() || new URLSearchParams(window.location.search).get("nota")) {
       pinned.current = false;
       return;
     }
-    scrollToEnd();
+    scrollToPageEnd();
     requestAnimationFrame(() => {
-      if (pinned.current) scrollToEnd();
+      if (pinned.current) scrollToPageEnd();
     });
   }, [notes]);
   const keyboard = useKeyboardInset();
   useLayoutEffect(() => {
-    if (pinned.current && opened.current) scrollToEnd("auto");
+    if (pinned.current && opened.current) scrollToPageEnd("auto");
   }, [dockHeight, keyboard]);
-  useBottomAnchor(() => pinned.current && opened.current, scrollToEnd);
+  useBottomAnchor(() => pinned.current && opened.current, scrollToPageEnd);
 
   const { save, userId } = state;
   const submit = useCallback(
@@ -214,7 +206,7 @@ function Journal({ gameId }: { gameId: string }) {
       if (!editingNote) {
         pinned.current = true;
         opened.current = true;
-        requestAnimationFrame(() => scrollToEnd("smooth"));
+        requestAnimationFrame(() => scrollToPageEnd("smooth"));
       }
       return save(note, editingNote || undefined);
     },
@@ -232,7 +224,7 @@ function Journal({ gameId }: { gameId: string }) {
     const element = document.getElementById(`note-${id}`);
     if (!element) return false;
     pinned.current = false;
-    element.scrollIntoView({ block: "center", behavior: prefersReducedMotion() ? "instant" : "smooth" });
+    revealElement(element, "center");
     window.clearTimeout(highlightTimer.current);
     setHighlightedId(id);
     highlightTimer.current = window.setTimeout(() => setHighlightedId(null), HIGHLIGHT_MS);

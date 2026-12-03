@@ -4,6 +4,7 @@ import { Gesture, GestureDetector, type GestureType } from 'react-native-gesture
 import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { Ionicons } from '@expo/vector-icons';
+import { useScreenScroll } from './Screen';
 import { useUiSignal } from '@/features/themes/scene-context';
 import { RELEASE_SPRING, TAP_TIMING } from '@/lib/motion';
 import { radii, spacing, themedStyles, useNativeTheme, useThemeColors } from '@/theme';
@@ -116,6 +117,9 @@ export function SwipePanels<T extends string>({ tabs, value, onChange, fill = fa
   const offset = useSharedValue(0);
   const opacity = useSharedValue(1);
   const entrance = useSharedValue(0);
+  const screenScroll = useScreenScroll();
+  const panelsRef = useRef<View>(null);
+  const placed = useRef(value);
 
   if (seen !== value) {
     setSeen(value);
@@ -141,6 +145,12 @@ export function SwipePanels<T extends string>({ tabs, value, onChange, fill = fa
     offset.set(withSpring(0, RELEASE_SPRING));
     opacity.set(withSpring(1, RELEASE_SPRING));
   }, [entrance, offset, opacity, reduceMotion, value, width]);
+
+  useLayoutEffect(() => {
+    if (placed.current === value) return;
+    placed.current = value;
+    if (!fill) screenScroll?.revealPanel(panelsRef.current);
+  }, [fill, screenScroll, value]);
 
   const count = tabs.length;
   const screenWidth = screen.width;
@@ -191,6 +201,7 @@ export function SwipePanels<T extends string>({ tabs, value, onChange, fill = fa
     <SwipeParentContext.Provider value={pan}>
       <GestureDetector gesture={pan}>
         <View
+          ref={panelsRef}
           style={[fill && panelStyles.fill, style]}
           onLayout={event => width.set(event.nativeEvent.layout.width)}
           collapsable={false}

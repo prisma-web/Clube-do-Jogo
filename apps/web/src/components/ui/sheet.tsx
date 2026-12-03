@@ -5,6 +5,7 @@ import { X } from "lucide-react";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useBackDismiss } from "@/hooks/use-back-dismiss";
 import { TEXT_FIELD_SELECTOR, lastPointerWasTouch } from "@/lib/keyboard";
+import { holdPageScroll } from "@/lib/scroll-restoration";
 import { cn } from "@/lib/utils";
 import { IconButton } from "./button";
 import { Confirm } from "./confirm";
@@ -110,6 +111,7 @@ export function Sheet({
           <DialogPrimitive.Content
             {...(description ? {} : { "aria-describedby": undefined })}
             ref={content}
+            onCloseAutoFocus={holdPageScroll}
             onOpenAutoFocus={(event) => {
               const surface = content.current;
               if (!surface || !lastPointerWasTouch()) return;
