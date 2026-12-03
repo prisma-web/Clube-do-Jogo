@@ -11,6 +11,7 @@ export * from './explore';
 export * from './media';
 export * from './mfa';
 export * from './notes';
+export * from './noted-games';
 export * from './profiles';
 export * from './notification-images';
 export * from './profile-showcase';

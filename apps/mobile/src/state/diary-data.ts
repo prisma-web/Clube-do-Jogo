@@ -13,7 +13,7 @@ import {
   type UserNotification,
 } from '@clube-do-jogo/domain';
 
-export const DIARY_GAME_COLUMNS = 'id,title,image_url,release_year,platforms';
+export const DIARY_GAME_COLUMNS = 'id,title,image_url,release_year,platforms,genres,platform_ids';
 export const DIARY_PAGE_SIZE = 40;
 
 export interface DiaryGame {
@@ -22,6 +22,8 @@ export interface DiaryGame {
   image_url: string | null;
   release_year?: number | null;
   platforms?: string[] | null;
+  genres?: string[] | null;
+  platform_ids?: number[] | null;
 }
 
 export interface DiaryEntry extends GameLog {
