@@ -164,7 +164,7 @@ export function NotificationCenter() {
                 ? "1 não lida"
                 : `${unread.length} não lidas`}
         </p>
-        <Button variant="plain" size="sm" className="px-2" disabled={!unread.length} onClick={() => void markAll()}>
+        <Button variant="plain" size="sm" className={cn("px-2", !unread.length && "invisible")} onClick={() => void markAll()}>
           Marcar todas como lidas
         </Button>
       </div>
