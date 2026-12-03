@@ -188,3 +188,12 @@ export const monthClosingLabels = {
   openShelf: 'Ver na estante',
   noRatings: 'sem notas',
 } as const;
+
+export const CLUB_TABS = ['agora', 'votacao', 'membros', 'estante'] as const;
+export type ClubTab = (typeof CLUB_TABS)[number];
+export const clubTabLabels: Readonly<Record<ClubTab, string>> = {
+  agora: 'Agora',
+  votacao: 'Votação',
+  membros: 'Membros',
+  estante: 'Estante',
+};

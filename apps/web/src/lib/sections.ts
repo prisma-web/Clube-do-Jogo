@@ -1,13 +1,6 @@
-export type Section = "clube" | "explorar" | "diario" | "atividade" | "perfil";
+import { CLUB_TABS, type ClubTab } from "@clube-do-jogo/domain";
 
-export const CLUB_TABS = ["agora", "votacao", "membros", "estante"] as const;
-export type ClubTab = (typeof CLUB_TABS)[number];
-export const clubTabLabels: Record<ClubTab, string> = {
-  agora: "Agora",
-  votacao: "Votação",
-  membros: "Membros",
-  estante: "Estante",
-};
+export type Section = "clube" | "explorar" | "diario" | "atividade" | "perfil";
 
 export function clubHomeHref(slug: string) {
   return `/c/${slug}`;

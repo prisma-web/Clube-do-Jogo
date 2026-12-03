@@ -1,9 +1,11 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, Text, View, type LayoutChangeEvent } from 'react-native';
+import { useCallback, useMemo, useState } from 'react';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import {
   CLUB_PROGRESS_LABELS,
+  CLUB_TABS,
+  clubTabLabels,
   formatDateTime,
   projectedProgress,
   rankingPlacements,
@@ -11,6 +13,7 @@ import {
   spoilerTagLabel,
   startsPlacement,
   type ClubComment,
+  type ClubTab,
 } from '@clube-do-jogo/domain';
 import { isClubManager } from '@clube-do-jogo/data';
 import { Screen } from '@/components/Screen';
@@ -18,12 +21,12 @@ import { Avatar } from '@/components/Avatar';
 import { CountColumns } from '@/components/CountColumns';
 import { PlacementMedal } from '@/components/PlacementMedal';
 import { Sheet } from '@/components/Sheet';
+import { SwipeTabs } from '@/components/SwipeTabs';
 import { ErrorState, LoadingState } from '@/components/StateViews';
 import { NoClubState } from '@/features/clubs';
 import { ClubShelfEntry } from '@/features/month-closing';
 import { RetrospectiveHomeBanner } from '@/features/retrospective/RetrospectiveHomeBanner';
 import { CycleHero, type ProgressRow } from '@/features/club/CycleHero';
-import { useTabScrollToTop } from '@/hooks/use-tab-scroll-to-top';
 import { useGameActions } from '@/features/diary/GameActions';
 import { Stars } from '@/features/diary/Stars';
 import { gameStatusMeta } from '@/features/diary/status-meta';
@@ -34,6 +37,7 @@ import { useComments } from '@/state/discussion-queries';
 import { useProgress, useRanking } from '@/state/queries';
 import { radii, spacing, themedStyles, typography, useThemeColors, pressedStyle } from '@/theme';
 
+const TABS = CLUB_TABS.map(value => ({ value, label: clubTabLabels[value] }));
 const ROLE_LABELS = { owner: 'Dono', admin: 'Administrador', member: 'Membro' } as const;
 
 export default function ClubScreen() {
@@ -56,8 +60,7 @@ function ClubPage() {
   const router = useRouter();
   const { userId, club, clubs, isDemo, isAdmin, activeMonth, selectedMonth, setSelectedMonth } = useApp();
   const [pickerOpen, setPickerOpen] = useState(false);
-  const scrollRef = useTabScrollToTop<ScrollView>();
-  const progressY = useRef(0);
+  const [tab, setTab] = useState<ClubTab>('agora');
 
   useFocusEffect(useCallback(() => {
     if (selectedMonth !== activeMonth) setSelectedMonth(activeMonth);
@@ -93,26 +96,10 @@ function ClubPage() {
   );
 
   const title = club?.name ?? (isDemo ? 'Clube demonstração' : 'Clube');
-  const scrollToProgress = () => scrollRef.current?.scrollTo({ y: progressY.current, animated: true });
 
-  return (
-    <Screen scroll={false} contentContainerStyle={styles.noPad}>
-      <ScrollView
-        key={club?.id}
-        ref={scrollRef}
-        contentContainerStyle={styles.scroll}
-      >
-        <Pressable
-          onPress={() => setPickerOpen(true)}
-          disabled={isDemo || clubs.length === 0}
-          accessibilityRole="button"
-          accessibilityLabel={`${title}. Trocar de clube`}
-          style={pressedStyle(styles.titleMenu)}
-        >
-          <Text style={styles.pageTitle} numberOfLines={1}>{title}</Text>
-          {!isDemo && clubs.length ? <Ionicons name="chevron-down" size={20} color={colors.zinc400} /> : null}
-        </Pressable>
-
+  function panel(current: ClubTab) {
+    if (current === 'agora') return (
+      <View style={styles.panel}>
         <RetrospectiveHomeBanner />
 
         {cycles.isLoading ? (
@@ -124,7 +111,7 @@ function ClubPage() {
             game={game}
             cycle={cycle}
             rows={rows}
-            onPressProgress={scrollToProgress}
+            onPressProgress={() => setTab('membros')}
             actions={<CycleActions game={game} />}
           />
         ) : (
@@ -153,70 +140,71 @@ function ClubPage() {
             </Pressable>
           </Section>
         ) : null}
-
-        <Section title="Votação do próximo jogo" onPress={() => router.push('/(app)/clube/votacao')}>
-          {ranking.data?.length ? (
-            <>
-              {leaders.map((item, index) => (
-                <Pressable
-                  key={item.game.id}
-                  onPress={() => router.push({ pathname: '/(app)/jogos/[id]', params: { id: item.game.id } })}
-                  accessibilityRole="button"
-                  style={pressedStyle(styles.row, index > 0 && styles.separated)}
-                >
-                  <PlacementMedal size={32} value={item.rank} hidden={!startsPlacement(leaders, index)} />
-                  <Text style={styles.rowTitle} numberOfLines={1}>{item.game.title}</Text>
-                  <Text style={styles.rowMeta}>{item.totalPoints} {rankingPointsUnit(item.totalPoints)}</Text>
-                </Pressable>
-              ))}
-              <Text style={styles.footnote}>
-                {(() => {
-                  const marked = ranking.data.filter(item => item.myChoice === 'would_play').length;
-                  return marked ? `Você marcou Jogaria em ${marked} ${marked === 1 ? 'jogo' : 'jogos'}` : 'Você ainda não votou';
-                })()}
-              </Text>
-            </>
-          ) : ranking.isLoading ? (
-            <LoadingState label="Carregando votação…" />
-          ) : (
-            <Text style={styles.muted}>Nenhum jogo na votação ainda.</Text>
-          )}
-          <Pressable onPress={() => router.push('/(app)/clube/votacao')} accessibilityRole="button" style={pressedStyle(styles.cta)}>
-            <Text style={styles.ctaLabel}>Votar</Text>
-          </Pressable>
-        </Section>
-
-        {game ? (
-          <View onLayout={(event: LayoutChangeEvent) => { progressY.current = event.nativeEvent.layout.y; }}>
-            <Section title="Progresso do clube">
-              {rows?.length ? (
-                <>
-                  {rows.map((row, index) => (
-                    <Pressable
-                      key={row.user_id}
-                      onPress={() => router.push({ pathname: '/(app)/perfil/[id]', params: { id: row.user_id } })}
-                      accessibilityRole="button"
-                      accessibilityLabel={`${row.profile?.name || 'Membro'}, ${CLUB_PROGRESS_LABELS[row.status]}`}
-                      style={pressedStyle(styles.row, index > 0 && styles.separated)}
-                    >
-                      <Avatar uri={row.profile?.avatar_url} crop={row.profile?.avatar_crop as never} name={row.profile?.name} size={32} />
-                      <Text style={styles.rowTitle} numberOfLines={1}>{row.profile?.name || 'Membro'}</Text>
-                      {row.rating ? <Stars rating={Math.max(1, Math.round(Number(row.rating)))} size={11} /> : null}
-                      <ProgressLabel status={row.status} />
-                    </Pressable>
-                  ))}
-                </>
-              ) : progress.isLoading ? (
-                <LoadingState label="Carregando progresso…" />
-              ) : progress.isError ? (
-                <ErrorState message={progress.error.message} onRetry={() => void progress.refetch()} />
-              ) : (
-                <Text style={styles.muted}>Ninguém registrou o jogo ainda.</Text>
-              )}
-            </Section>
-          </View>
-        ) : null}
-
+      </View>
+    );
+    if (current === 'votacao') return (
+      <Section title="Votação do próximo jogo" onPress={() => router.push('/(app)/clube/votacao')}>
+        {ranking.data?.length ? (
+          <>
+            {leaders.map((item, index) => (
+              <Pressable
+                key={item.game.id}
+                onPress={() => router.push({ pathname: '/(app)/jogos/[id]', params: { id: item.game.id } })}
+                accessibilityRole="button"
+                style={pressedStyle(styles.row, index > 0 && styles.separated)}
+              >
+                <PlacementMedal size={32} value={item.rank} hidden={!startsPlacement(leaders, index)} />
+                <Text style={styles.rowTitle} numberOfLines={1}>{item.game.title}</Text>
+                <Text style={styles.rowMeta}>{item.totalPoints} {rankingPointsUnit(item.totalPoints)}</Text>
+              </Pressable>
+            ))}
+            <Text style={styles.footnote}>
+              {(() => {
+                const marked = ranking.data.filter(item => item.myChoice === 'would_play').length;
+                return marked ? `Você marcou Jogaria em ${marked} ${marked === 1 ? 'jogo' : 'jogos'}` : 'Você ainda não votou';
+              })()}
+            </Text>
+          </>
+        ) : ranking.isLoading ? (
+          <LoadingState label="Carregando votação…" />
+        ) : (
+          <Text style={styles.muted}>Nenhum jogo na votação ainda.</Text>
+        )}
+        <Pressable onPress={() => router.push('/(app)/clube/votacao')} accessibilityRole="button" style={pressedStyle(styles.cta)}>
+          <Text style={styles.ctaLabel}>Votar</Text>
+        </Pressable>
+      </Section>
+    );
+    if (current === 'membros') return (
+      <Section title="Progresso do clube">
+        {rows?.length ? (
+          <>
+            {rows.map((row, index) => (
+              <Pressable
+                key={row.user_id}
+                onPress={() => router.push({ pathname: '/(app)/perfil/[id]', params: { id: row.user_id } })}
+                accessibilityRole="button"
+                accessibilityLabel={`${row.profile?.name || 'Membro'}, ${CLUB_PROGRESS_LABELS[row.status]}`}
+                style={pressedStyle(styles.row, index > 0 && styles.separated)}
+              >
+                <Avatar uri={row.profile?.avatar_url} crop={row.profile?.avatar_crop as never} name={row.profile?.name} size={32} />
+                <Text style={styles.rowTitle} numberOfLines={1}>{row.profile?.name || 'Membro'}</Text>
+                {row.rating ? <Stars rating={Math.max(1, Math.round(Number(row.rating)))} size={11} /> : null}
+                <ProgressLabel status={row.status} />
+              </Pressable>
+            ))}
+          </>
+        ) : progress.isLoading ? (
+          <LoadingState label="Carregando progresso…" />
+        ) : progress.isError ? (
+          <ErrorState message={progress.error.message} onRetry={() => void progress.refetch()} />
+        ) : (
+          <Text style={styles.muted}>Ninguém registrou o jogo ainda.</Text>
+        )}
+      </Section>
+    );
+    return (
+      <View style={styles.panel}>
         <ClubShelfEntry />
 
         <Section title="Mais">
@@ -225,12 +213,35 @@ function ClubPage() {
             <MoreRow icon="settings-outline" label="Ajustes do clube" onPress={() => router.push({ pathname: '/(app)/configuracoes', params: { aba: 'clube' } })} separated />
           ) : null}
         </Section>
-      </ScrollView>
+      </View>
+    );
+  }
+
+  return (
+    <>
+      <Screen key={club?.id} contentContainerStyle={styles.scroll}>
+        <Pressable
+          onPress={() => setPickerOpen(true)}
+          disabled={isDemo || clubs.length === 0}
+          accessibilityRole="button"
+          accessibilityLabel={`${title}. Trocar de clube`}
+          style={pressedStyle(styles.titleMenu)}
+        >
+          <Text style={styles.pageTitle} numberOfLines={1}>{title}</Text>
+          {!isDemo && clubs.length ? <Ionicons name="chevron-down" size={20} color={colors.zinc400} /> : null}
+        </Pressable>
+
+        <View>
+          <SwipeTabs options={TABS} value={tab} onChange={setTab} accessibilityLabel="Seções do clube" style={styles.panels}>
+            {panel}
+          </SwipeTabs>
+        </View>
+      </Screen>
 
       <Sheet visible={pickerOpen} title="Clubes" onClose={() => setPickerOpen(false)}>
         <ClubPicker onDone={() => setPickerOpen(false)} />
       </Sheet>
-    </Screen>
+    </>
   );
 }
 
@@ -390,8 +401,9 @@ function ClubPicker({ onDone }: { onDone: () => void }) {
 }
 
 const useStyles = themedStyles(colors => ({
-  noPad: { paddingHorizontal: 0, paddingTop: 0 },
-  scroll: { paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: spacing.xxxl * 2, gap: spacing.xl },
+  scroll: { paddingTop: spacing.md, gap: spacing.lg },
+  panels: { marginTop: spacing.lg },
+  panel: { gap: spacing.xl },
   flex: { flex: 1, minWidth: 0 },
   titleMenu: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, alignSelf: 'flex-start', maxWidth: '100%', minHeight: 44 },
   pageTitle: { ...typography.h1, color: colors.foreground, flexShrink: 1 },

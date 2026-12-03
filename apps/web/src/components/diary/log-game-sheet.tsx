@@ -316,6 +316,7 @@ function LogForm({
         {showCustom && (
           <TextField
             label="Qual plataforma?"
+            autoFocus={customOpen}
             containerClassName="mt-2"
             value={platform}
             onChange={(event) => setPlatform(event.target.value)}

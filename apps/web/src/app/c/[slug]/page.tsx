@@ -11,7 +11,7 @@ import { useClubTab } from "@/components/club/use-club-tab";
 import { VotingTab } from "@/components/club/voting-tab";
 import { TabBar } from "@/components/ui/segmented";
 import { TabPanel } from "@/components/ui/tab-swipe";
-import { CLUB_TABS, clubTabLabels } from "@/lib/sections";
+import { CLUB_TABS, clubTabLabels } from "@clube-do-jogo/domain";
 
 const roleLabel = { owner: "Dono", admin: "Administrador", member: "Membro" } as const;
 const options = CLUB_TABS.map((value) => ({ value, label: clubTabLabels[value] }));

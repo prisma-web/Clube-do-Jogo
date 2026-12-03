@@ -206,21 +206,23 @@ export function SwipePanels<T extends string>({ tabs, value, onChange, fill = fa
           onLayout={event => width.set(event.nativeEvent.layout.width)}
           collapsable={false}
         >
-          {tabs.map(tab => {
-            if (!visited.has(tab)) return null;
-            const active = tab === value;
-            return (
-              <Animated.View
-                key={tab}
-                pointerEvents={active ? 'auto' : 'none'}
-                accessibilityElementsHidden={!active}
-                importantForAccessibility={active ? 'auto' : 'no-hide-descendants'}
-                style={active ? [fill && StyleSheet.absoluteFill, activeStyle] : [StyleSheet.absoluteFill, panelStyles.hidden]}
-              >
-                <SwipePanelActiveContext.Provider value={active}>{children(tab)}</SwipePanelActiveContext.Provider>
-              </Animated.View>
-            );
-          })}
+          <Animated.View style={[fill && panelStyles.fill, activeStyle]}>
+            {tabs.map(tab => {
+              if (!visited.has(tab)) return null;
+              const active = tab === value;
+              return (
+                <View
+                  key={tab}
+                  pointerEvents={active ? 'auto' : 'none'}
+                  accessibilityElementsHidden={!active}
+                  importantForAccessibility={active ? 'auto' : 'no-hide-descendants'}
+                  style={[(fill || !active) && StyleSheet.absoluteFill, !active && panelStyles.hidden]}
+                >
+                  <SwipePanelActiveContext.Provider value={active}>{children(tab)}</SwipePanelActiveContext.Provider>
+                </View>
+              );
+            })}
+          </Animated.View>
         </View>
       </GestureDetector>
     </SwipeParentContext.Provider>
