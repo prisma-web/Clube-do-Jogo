@@ -82,7 +82,11 @@
   }
   :focus-visible {
     outline: 2px solid color-mix(in srgb, var(--accent) 75%, transparent);
-    outline-offset: 2px;
+    outline-offset: -2px;
+  }
+  :is(.bg-accent, .bg-accent-solid, [data-focus-contrast]):focus-visible {
+    outline-color: var(--accent-fg);
+    outline-offset: -4px;
   }
   * {
     scrollbar-width: thin;
@@ -92,6 +96,10 @@
 
 :active {
   transition-delay: 100ms;
+}
+:is([aria-pressed], [aria-checked], [aria-selected], [data-on], [data-drag-handle], .touch-none, input, textarea, select, [contenteditable="true"], [data-typing-cell]):active,
+:is([aria-pressed], [aria-checked], [aria-selected], [data-on], [data-drag-handle], .touch-none, [data-typing-cell]) :active {
+  transition-delay: 0ms;
 }
 
 @layer utilities {
@@ -200,10 +208,10 @@
   transform-origin: var(--radix-popover-content-transform-origin, var(--radix-dropdown-menu-content-transform-origin, top));
 }
 .ui-pop[data-state="open"] {
-  animation: ui-fade-in 120ms ease-out, ui-pop-in var(--spring-quick-dur) var(--spring-quick);
+  animation: ui-fade-in 90ms ease-out, ui-pop-in 160ms var(--ease-out-expo);
 }
 .ui-pop[data-state="closed"] {
-  animation: ui-pop-out 150ms ease-out forwards;
+  animation: ui-pop-out 120ms var(--ease-out-soft) forwards;
 }
 @media (pointer: coarse) {
   .ui-pop {
@@ -211,10 +219,10 @@
     --pop-to: 0.8;
   }
   .ui-pop[data-state="open"] {
-    animation: ui-fade-in 140ms ease-out, ui-pop-in var(--spring-snappy-dur) var(--spring-snappy);
+    animation: ui-fade-in 110ms ease-out, ui-pop-in 240ms var(--ease-out-expo);
   }
   .ui-pop[data-state="closed"] {
-    animation: ui-pop-out 220ms var(--spring-fast) forwards;
+    animation: ui-pop-out 160ms var(--ease-out-soft) forwards;
   }
 }
 .ui-scrim[data-state="open"] {
@@ -244,10 +252,17 @@
   animation: ui-fade-out 150ms ease-out forwards;
 }
 .ui-toast[data-state="open"] {
-  animation: ui-toast-in var(--spring-bouncy-dur) var(--spring-bouncy);
+  animation: ui-toast-in var(--spring-smooth-dur) var(--spring-smooth);
 }
 .ui-toast[data-state="closed"] {
   animation: ui-toast-out 220ms var(--spring-fast) forwards;
+}
+@keyframes ui-tab-pop {
+  40% { transform: scale(0.86); }
+}
+.ui-tab-pop {
+  animation: ui-tab-pop 240ms ease-out both;
+  will-change: transform;
 }
 @media (max-width: 899px) {
   .ui-push {
@@ -271,10 +286,16 @@
   .ui-push {
     animation: ui-fade-in 200ms ease-out;
   }
+  .ui-tab-pop {
+    animation: none;
+  }
 }
 :root[data-reduce-motion="true"] :is(.ui-pop, .ui-sheet, .ui-alert, .ui-toast)[data-state="open"],
 :root[data-reduce-motion="true"] .ui-push {
   animation: ui-fade-in 200ms ease-out;
+}
+:root[data-reduce-motion="true"] .ui-tab-pop {
+  animation: none;
 }
 :root[data-reduce-motion="true"] :is(.ui-pop, .ui-sheet, .ui-alert, .ui-toast)[data-state="closed"] {
   animation: ui-fade-out 150ms ease-out forwards;

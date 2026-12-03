@@ -180,6 +180,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const lastClub = useLastClub(club, clubs);
   const badges = useNotificationBadges(accountId);
   const section = sectionOf(pathname);
+  const [shownSection, setShownSection] = useState(section);
+  const [iconPop, setIconPop] = useState(0);
+  if (section !== shownSection) {
+    setShownSection(section);
+    setIconPop((count) => count + 1);
+  }
   const links = useMemo(() => sectionLinks(lastClub), [lastClub]);
   const menuSpecs = useTabMenuSpecs({ clubs, current: club || lastClub, userId: user?.id ?? null, unread: badges.total });
   const tabMenus = useTabMenus(menuSpecs, "ArrowUp");
@@ -522,7 +528,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 )}
               >
                 <span className="relative">
-                  <Icon className="size-[22px]" strokeWidth={active ? 2.3 : 1.9} />
+                  <span
+                    key={active ? iconPop : 0}
+                    className={cn("block", active && iconPop > 0 && "ui-tab-pop")}
+                  >
+                    <Icon className="size-[22px]" strokeWidth={active ? 2.3 : 1.9} />
+                  </span>
                   {item.id === "atividade" && (
                     <Badge
                       count={badges.total}

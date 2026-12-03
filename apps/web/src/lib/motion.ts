@@ -12,7 +12,8 @@ export const motionTokens = {
   snappy: spring(0.5, 0.15),
   bouncy: spring(0.5, 0.3),
   fast: spring(0.35, 0),
-  disclosure: spring(0.35, 0),
+  disclose: { type: "tween", duration: 0.3, ease: [0.16, 1, 0.3, 1] },
+  discloseOut: { type: "tween", duration: 0.2, ease: [0.22, 1, 0.36, 1] },
   quick: spring(0.25, 0),
   snappyFast: spring(0.3, 0.05),
 } satisfies Record<string, Transition>;
