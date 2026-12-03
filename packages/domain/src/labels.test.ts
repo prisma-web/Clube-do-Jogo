@@ -7,6 +7,7 @@ import {
   clubBadgesEmptyLabel,
   clubBadgeTitle,
   discoverSourceLabels,
+  exploreSource,
   gameDescriptionFallback,
   gotyCategorySectionLabels,
   gotyEventStatusLabels,
@@ -59,7 +60,8 @@ test('pins the visible names of domain concepts', () => {
     rating_desc: 'Maior nota',
     rating_asc: 'Menor nota',
   });
-  assert.deepEqual(discoverSourceLabels, { popular: 'Populares', rated: 'Melhores notas', recent: 'Lançamentos', anticipated: 'Em breve' });
+  assert.deepEqual(discoverSourceLabels, { recent: 'Lançamentos', rated: 'Melhores notas', anticipated: 'Futuros' });
+  assert.deepEqual(['popular', 'rated', ''].map(exploreSource), ['recent', 'rated', 'recent']);
   assert.deepEqual(ratingCriterionLabels, { graphics: 'Gráficos', gameplay: 'Gameplay', story: 'História', music: 'Música', fun: 'Diversão' });
   assert.deepEqual(appRoleLabels, { admin: 'Admin', member: 'Usuário comum' });
   assert.deepEqual(gotyCategorySectionLabels, {

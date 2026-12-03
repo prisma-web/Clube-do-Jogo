@@ -65,13 +65,16 @@ export const librarySortModeLabels: Readonly<Record<LibrarySortMode, string>> = 
   rating_asc: 'Menor nota',
 };
 
-export type CatalogDiscoverSource = Exclude<DiscoverSource, 'friends' | 'ranking'>;
+export type CatalogDiscoverSource = Exclude<DiscoverSource, 'popular' | 'friends' | 'ranking'>;
+
+export function exploreSource(saved: string): CatalogDiscoverSource {
+  return saved in discoverSourceLabels ? (saved as CatalogDiscoverSource) : 'recent';
+}
 
 export const discoverSourceLabels: Readonly<Record<CatalogDiscoverSource, string>> = {
-  popular: 'Populares',
-  rated: 'Melhores notas',
   recent: 'Lançamentos',
-  anticipated: 'Em breve',
+  rated: 'Melhores notas',
+  anticipated: 'Futuros',
 };
 
 export const ratingCriterionLabels: Readonly<Record<RatingCriterion, string>> = {

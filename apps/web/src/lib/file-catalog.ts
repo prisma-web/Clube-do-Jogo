@@ -388,7 +388,10 @@ export function createFileCatalog(
             game.platforms.some((p) => platforms.includes(normalize(p)))) &&
           (!search.year || game.release_year === search.year) &&
           (search.sort !== "anticipated" ||
-            (game.release_year !== null && game.release_year > year)),
+            (game.release_year !== null && game.release_year > year)) &&
+          (search.sort !== "recent" ||
+            Boolean(term || search.year) ||
+            (game.release_year !== null && game.release_year <= year)),
       );
       rows.sort((a, b) => {
         const relevance = (ranks.get(a.game.id) ?? 0) - (ranks.get(b.game.id) ?? 0);

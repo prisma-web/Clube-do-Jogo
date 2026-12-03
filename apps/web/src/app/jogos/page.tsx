@@ -1,11 +1,12 @@
 "use client";
+import { discoverSourceLabels, exploreSource } from "@clube-do-jogo/domain";
 import { gamePlatformIds } from "@/lib/catalog-taxonomy";
 import { useClub } from "@/components/club-provider";
 import { GameMarksProvider } from "@/components/game/game-wheel";
 import { CatalogPending } from "@/components/catalog-pending";
 
 import { useEffect, useRef, useState } from "react";
-import { CalendarClock, CloudOff, Flame, LayoutGrid, List, Search, SlidersHorizontal, Sparkles, Star, X } from "lucide-react";
+import { CalendarClock, CloudOff, LayoutGrid, List, Search, SlidersHorizontal, Sparkles, Star, X } from "lucide-react";
 import { shiftMonth } from "@/lib/utils";
 import type { DiscoverItem, DiscoverSource } from "@/lib/types";
 import { useStaleQuery } from "@/hooks/use-stale-query";
@@ -39,12 +40,11 @@ import {
 const sources: Array<{
   value: DiscoverSource;
   label: string;
-  Icon: typeof Flame;
+  Icon: typeof Star;
 }> = [
-  { value: "popular", label: "Populares", Icon: Flame },
-  { value: "rated", label: "Melhores notas", Icon: Star },
-  { value: "recent", label: "Lançamentos", Icon: Sparkles },
-  { value: "anticipated", label: "Anos futuros", Icon: CalendarClock },
+  { value: "recent", label: discoverSourceLabels.recent, Icon: Sparkles },
+  { value: "rated", label: discoverSourceLabels.rated, Icon: Star },
+  { value: "anticipated", label: discoverSourceLabels.anticipated, Icon: CalendarClock },
 ];
 const localCatalogPreview =
   clientLocalDevelopment() &&
@@ -161,10 +161,9 @@ export default function AllGamesPage() {
   const [view, setView] = useExploreView();
   const [savedSource, setSource, sourceReady] = usePersistentState<DiscoverSource>(
     "discover:source:v2",
-    "popular",
+    "recent",
   );
-  const source =
-    localCatalogPreview && savedSource === "rated" ? "popular" : savedSource;
+  const source = localCatalogPreview && savedSource === "rated" ? "recent" : exploreSource(savedSource);
   const params = useUrlParams();
   const urlSearch = params.get("q") || "";
   const searchInput = useRef<HTMLInputElement>(null);

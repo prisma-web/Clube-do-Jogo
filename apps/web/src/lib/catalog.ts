@@ -27,7 +27,7 @@ const postgresCatalog: CatalogClient = {
       options.sort === "rated"
         ? "(p.payload->>'average_rating')::numeric DESC NULLS LAST"
         : options.sort === "recent"
-          ? "(p.payload->>'release_year')::int DESC NULLS LAST"
+          ? "(p.payload->>'release_year')::int DESC NULLS LAST,i.priority DESC"
           : "i.priority DESC";
     const { rows } = await (await catalogDatabase()).query(
       `SELECT p.payload FROM published_games p JOIN catalog_index i ON i.id=p.id
@@ -39,6 +39,7 @@ const postgresCatalog: CatalogClient = {
    AND ($5::text[] IS NULL OR EXISTS(SELECT 1 FROM jsonb_array_elements_text(p.payload->'platforms') g WHERE g ILIKE ANY($5)))
    AND ($6::int IS NULL OR (p.payload->>'release_year')::int=$6)
    AND ($7::boolean=false OR (p.payload->>'release_year')::int>extract(year FROM now()))
+   AND ($11::boolean=false OR (p.payload->>'release_year')::int<=extract(year FROM now()))
    ORDER BY CASE WHEN r.external THEN 0 ELSE COALESCE(r.rank,3) END,${sort},p.id LIMIT $2 OFFSET $3`,
       [
         `%${query.replace(/[\\%_]/g, "\\$&")}%`,
@@ -56,6 +57,7 @@ const postgresCatalog: CatalogClient = {
         query.trim(),
         normalized,
         normalized ? normalized.split(" ") : [],
+        options.sort === "recent" && !normalized && !options.year,
       ],
     );
     return rows.map((row) => row.payload as CatalogGame);

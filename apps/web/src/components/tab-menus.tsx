@@ -7,7 +7,6 @@ import {
   BookOpen,
   CalendarClock,
   CalendarDays,
-  Flame,
   Heart,
   LibraryBig,
   ListOrdered,
@@ -24,6 +23,7 @@ import {
   UserRound,
   UsersRound,
 } from "lucide-react";
+import { discoverSourceLabels, exploreSource } from "@clube-do-jogo/domain";
 import type { DiscoverSource } from "@/lib/types";
 import { usePersistentState } from "@/hooks/use-persistent-state";
 import { ClubMark } from "./club/club-mark";
@@ -58,7 +58,8 @@ export function useTabMenuSpecs({
 }): MenuSpecs {
   const router = useRouter();
   const pathname = usePathname();
-  const [order] = usePersistentState<DiscoverSource>("discover:source:v2", "popular");
+  const [savedOrder] = usePersistentState<DiscoverSource>("discover:source:v2", "recent");
+  const order = exploreSource(savedOrder);
   const go = (to: string) => {
     if (`${window.location.pathname}${window.location.search}` !== to) router.push(to, { scroll: false });
   };
@@ -93,10 +94,9 @@ export function useTabMenuSpecs({
     explorar: () => ({
       title: "Explorar",
       items: [
-        { key: "popular", label: "Populares", icon: icon(Flame) },
-        ...(localCatalogPreview ? [] : [{ key: "rated", label: "Melhores notas", icon: icon(Star) }]),
-        { key: "recent", label: "Lançamentos", icon: icon(Sparkles) },
-        { key: "anticipated", label: "Anos futuros", icon: icon(CalendarClock) },
+        { key: "recent", label: discoverSourceLabels.recent, icon: icon(Sparkles) },
+        ...(localCatalogPreview ? [] : [{ key: "rated", label: discoverSourceLabels.rated, icon: icon(Star) }]),
+        { key: "anticipated", label: discoverSourceLabels.anticipated, icon: icon(CalendarClock) },
         { key: "buscar", label: "Buscar", icon: icon(Search) },
         { key: "filtros", label: "Filtros", icon: icon(SlidersHorizontal) },
       ].map((item) => ({ ...item, active: item.key === order })),

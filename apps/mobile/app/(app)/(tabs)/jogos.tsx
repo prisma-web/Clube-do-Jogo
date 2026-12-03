@@ -16,13 +16,12 @@ import { useDiscoveryPages, type DiscoveryFilters } from '@/state/library-querie
 import { useDebouncedValue } from '@/hooks/use-debounced-value';
 import { usePersistentState } from '@/hooks/use-persistent-state';
 import { themedStyles, useThemeColors, radii, spacing, typography, pressedStyle } from '@/theme';
-import { discoverSourceLabels, type DiscoverItem, type DiscoverSource, type GameStatus } from '@clube-do-jogo/domain';
+import { discoverSourceLabels, exploreSource, type DiscoverItem, type DiscoverSource, type GameStatus } from '@clube-do-jogo/domain';
 import { useGotyBadgeClearance } from '@/features/goty/GotyFloatingBadge';
 
 const sources: Array<{ value: DiscoverSource; label: string; icon: keyof typeof Ionicons.glyphMap }> = [
-  { value: 'popular', label: discoverSourceLabels.popular, icon: 'flame-outline' },
-  { value: 'rated', label: discoverSourceLabels.rated, icon: 'star-outline' },
   { value: 'recent', label: discoverSourceLabels.recent, icon: 'sparkles-outline' },
+  { value: 'rated', label: discoverSourceLabels.rated, icon: 'star-outline' },
   { value: 'anticipated', label: discoverSourceLabels.anticipated, icon: 'time-outline' },
 ];
 
@@ -50,7 +49,8 @@ export default function DiscoverScreen() {
   const badgeClearance = useGotyBadgeClearance();
   const styles = useStyles();
   const router = useRouter();
-  const [source, setSource, sourceStatus] = usePersistentState<DiscoverSource>('clube-do-jogo:mobile:discover-source', 'popular');
+  const [savedSource, setSource, sourceStatus] = usePersistentState<DiscoverSource>('clube-do-jogo:mobile:discover-source', 'recent');
+  const source = exploreSource(savedSource);
   const [genre, setGenre, genreStatus] = usePersistentState<number | null>('clube-do-jogo:mobile:discover-genre', null);
   const [platform, setPlatform, platformStatus] = usePersistentState<number | null>('clube-do-jogo:mobile:discover-platform', null);
   const [yearDraft, setYearDraft, yearStatus] = usePersistentState<string>('clube-do-jogo:mobile:discover-year', '');
