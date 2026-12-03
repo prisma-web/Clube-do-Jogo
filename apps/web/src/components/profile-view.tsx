@@ -16,7 +16,8 @@ import { EmptyState } from "./ui/empty-state";
 import { Notice } from "./ui/form";
 import { PosterGrid } from "./ui/poster";
 import { PosterGridSkeleton } from "./ui/poster-card";
-import { Segmented } from "./ui/segmented";
+import { TabBar } from "./ui/segmented";
+import { TabPanel } from "./ui/tab-swipe";
 import { Sheet } from "./ui/sheet";
 import { DelayedSkeleton, Skeleton } from "./ui/skeleton";
 import { TextField } from "./ui/text-field";
@@ -35,6 +36,7 @@ import { mediaUploadsEnabled, uploadPicture } from "@/lib/media-upload";
 const NAME_MAX = 80;
 const BIO_MAX = 50;
 const AVATAR_URL_MAX = 2048;
+const PROFILE_TABS = ["backlog", "completed", "platforms"] as const;
 
 function avatarUrlProblem(value: string) {
   if (!value) return "";
@@ -96,11 +98,7 @@ function ProfileScreen({ profileId, own, audience }: { profileId: string; own: b
   const changeAudience = (next: ProfileAudience) =>
     router.replace(`${pathname}?visao=visitante&como=${audienceCode(next)}`, { scroll: false });
   const banner = audience && <ProfilePreviewBanner audience={audience} onChange={changeAudience} onLeave={leavePreview} />;
-  const [activeTab, setActiveTab] = useTabParam(
-    "list",
-    ["backlog", "completed", "platforms"] as const,
-    "backlog",
-  );
+  const [activeTab, setActiveTab] = useTabParam("list", PROFILE_TABS, "backlog");
   const initializedEdit = useRef(false);
 
   useEffect(() => {
@@ -246,7 +244,8 @@ function ProfileScreen({ profileId, own, audience }: { profileId: string; own: b
 
       <ProfileDiarySections profileId={profileId} own={own && !preview} name={displayName} />
 
-      <Segmented
+      <TabBar
+        id="profile-lists"
         label="Listas do perfil"
         value={activeTab}
         onChange={setActiveTab}
@@ -259,7 +258,7 @@ function ProfileScreen({ profileId, own, audience }: { profileId: string; own: b
         ]}
       />
 
-      <section className="min-h-[40dvh]">
+      <TabPanel id="profile-lists" tabs={PROFILE_TABS} value={activeTab} className="min-h-[40dvh]">
         {activeTab === "platforms" ? (
           data.platforms.length ? (
             <>
@@ -289,7 +288,7 @@ function ProfileScreen({ profileId, own, audience }: { profileId: string; own: b
         ) : (
           <EmptyState compact icon={lists[activeTab].icon} title={lists[activeTab].empty} />
         )}
-      </section>
+      </TabPanel>
 
       {own && (
         <Sheet
