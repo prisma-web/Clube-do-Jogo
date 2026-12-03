@@ -339,11 +339,13 @@ function MeetingContent({ detail, query }: { detail: ClubMeetingDetail; query: R
 
           {can("rsvp") && (
             <section aria-label="Sua presença" className="card space-y-3 p-4">
-              <div>
+              <div className="flex items-baseline justify-between gap-3">
                 <h2 className="text-headline text-label">Você vai?</h2>
-                <p className="mt-0.5 text-subhead text-label-2">{countsLine(detail.counts)}</p>
+                {detail.counts.pending > 0 && (
+                  <p className="tabular text-subhead text-label-2">{detail.counts.pending} sem resposta</p>
+                )}
               </div>
-              <RsvpButtons value={detail.my_rsvp?.status ?? null} onChange={(status) => void choose(status)} />
+              <RsvpButtons value={detail.my_rsvp?.status ?? null} counts={detail.counts} onChange={(status) => void choose(status)} />
               <div className="flex min-h-11 items-center gap-2">
                 <p className="min-w-0 flex-1 text-subhead text-label-2 [overflow-wrap:anywhere]">
                   {!detail.my_rsvp
@@ -508,16 +510,6 @@ function MeetingContent({ detail, query }: { detail: ClubMeetingDetail; query: R
       />
     </>
   );
-}
-
-function countsLine(counts: ClubMeetingDetail["counts"]) {
-  const parts = [
-    `${counts.going} ${counts.going === 1 ? "vai" : "vão"}`,
-    `${counts.maybe} talvez`,
-    `${counts.not_going} ${counts.not_going === 1 ? "não vai" : "não vão"}`,
-  ];
-  if (counts.pending) parts.push(`${counts.pending} sem resposta`);
-  return parts.join(" · ");
 }
 
 function InfoRow({
