@@ -11,15 +11,23 @@ export function ThemeBackdrop() {
   if (scene === 'none') return null;
 
   return (
-    <View style={StyleSheet.absoluteFill} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      {scene === 'crossing' ? <CrossingScene /> : null}
-      {scene === 'ori' ? <OriScene /> : null}
-      {scene === 'cosmic' ? <CosmicScene /> : null}
+    <View
+      style={StyleSheet.absoluteFill}
+      pointerEvents="none"
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+    >
+      {scene === 'crossing' ? <CrossingScene live={false} /> : null}
+      {scene === 'ori' ? <OriScene live={false} /> : null}
+      {scene === 'cosmic' ? <CosmicScene live={false} /> : null}
       <View style={styles.scrim} />
     </View>
   );
 }
 
 const useStyles = themedStyles(colors => ({
-  scrim: { ...StyleSheet.absoluteFill, backgroundColor: colors.background, opacity: 0.86 },
+  scrim: {
+    ...StyleSheet.absoluteFill,
+    experimental_backgroundImage: `linear-gradient(180deg, ${colors.background}a8 0%, ${colors.background}d6 34%, ${colors.background}e6 100%)`,
+  },
 }));
