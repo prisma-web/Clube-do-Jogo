@@ -1,3 +1,4 @@
+export * from './account-preferences';
 export * from './api';
 export * from './api-contracts';
 export * from './comments';

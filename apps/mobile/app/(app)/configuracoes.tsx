@@ -1,115 +1,89 @@
 import { useState } from 'react';
-import { Alert, Text, View } from 'react-native';
+import { Alert, Pressable, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useLocalSearchParams } from 'expo-router';
-import { Screen } from '@/components/Screen';
+import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
+import { themes } from '@clube-do-jogo/domain';
 import { Avatar } from '@/components/Avatar';
-import { Button } from '@/components/Button';
-import { SwipeTabs, type SwipeTabOption } from '@/components/SwipeTabs';
+import { Screen } from '@/components/Screen';
+import { requestProductUpdateReopen, useProductUpdateDigest } from '@/features/product-updates';
+import { PlatformPicker } from '@/features/profile/PlatformPicker';
+import { SettingsGroup, SettingsRow } from '@/features/settings';
+import { useMobilePreferences } from '@/hooks/use-mobile-preferences';
 import { useApp } from '@/state/app-provider';
-import { radii, spacing, themedStyles, typography, useThemeColors } from '@/theme';
-import { AdminPanel } from '@/features/admin';
-import { AppearanceSettings } from '@/features/settings';
-import { ReceivedRewards } from '@/features/rewards';
-import { NotificationSettings } from '@/features/notifications';
-import { ClubSwitcher } from '@/features/clubs';
-import { TwoFactorSettings } from '@/features/security';
-
-type SettingsTab = 'conta' | 'aparencia' | 'clube';
-
-const TABS: ReadonlyArray<SwipeTabOption<SettingsTab>> = [
-  { value: 'conta', label: 'Conta' },
-  { value: 'aparencia', label: 'Aparência' },
-  { value: 'clube', label: 'Clube' },
-];
+import { pressedStyle, radii, spacing, themedStyles, typography, useThemeColors } from '@/theme';
 
 export default function SettingsScreen() {
-  const { profile, userId, isDemo, isAdmin, clubId, signOut } = useApp();
   const colors = useThemeColors();
   const styles = useStyles();
+  const router = useRouter();
   const { aba } = useLocalSearchParams<{ aba?: string }>();
-  const [tab, setTab] = useState<SettingsTab>(() => TABS.find(option => option.value === aba)?.value ?? 'conta');
+  const { profile, signOut } = useApp();
+  const { themeId } = useMobilePreferences();
+  const productUpdate = useProductUpdateDigest();
+  const [platformsOpen, setPlatformsOpen] = useState(false);
+  const name = profile?.name ?? 'Membro';
+
+  if (aba) return <Redirect href={{ pathname: '/(app)/configuracoes/[secao]', params: { secao: aba } }} />;
+
+  const open = (secao: string) => router.push({ pathname: '/(app)/configuracoes/[secao]', params: { secao } });
+  const confirmSignOut = () => Alert.alert('Sair da conta?', undefined, [
+    { text: 'Cancelar', style: 'cancel' },
+    {
+      text: 'Sair',
+      style: 'destructive',
+      onPress: () => void signOut().catch(error => {
+        Alert.alert('Não foi possível sair', error instanceof Error ? error.message : 'Tente novamente.');
+      }),
+    },
+  ]);
 
   return (
-    <Screen edges={[]}>
-      <View style={styles.card}>
-        <View style={styles.profileRow}>
-          <Avatar uri={profile?.avatar_url ?? null} crop={profile?.avatar_crop} name={profile?.name ?? 'Membro'} size={56} />
-          <View style={styles.profileInfo}>
-            <Text style={styles.name}>{profile?.name ?? 'Membro'}</Text>
-            {profile?.email ? <Text style={styles.email}>{profile.email}</Text> : null}
-            {isDemo ? (
-              <View style={styles.demoBadge}>
-                <Ionicons name="flask-outline" size={11} color={colors.amber400} />
-                <Text style={styles.demoBadgeText}>Modo demonstração</Text>
-              </View>
-            ) : null}
-          </View>
+    <Screen edges={[]} contentContainerStyle={styles.content}>
+      <Pressable
+        onPress={() => router.push('/(app)/perfil')}
+        accessibilityRole="button"
+        accessibilityLabel={`${name}, ver meu perfil`}
+        style={pressedStyle(styles.profile)}
+      >
+        <Avatar uri={profile?.avatar_url} crop={profile?.avatar_crop} name={name} size={60} />
+        <View style={styles.profileText}>
+          <Text style={styles.name} numberOfLines={1}>{name}</Text>
+          <Text style={styles.profileLink}>Ver meu perfil</Text>
         </View>
-      </View>
+        <Ionicons name="chevron-forward" size={18} color={colors.zinc500} />
+      </Pressable>
 
-      <SwipeTabs options={TABS} value={tab} onChange={setTab} accessibilityLabel="Seções dos ajustes" style={styles.panels}>
-        {item => item === 'aparencia' ? (
-          <>
-            <AppearanceSettings />
-            <ReceivedRewards />
-          </>
-        ) : item === 'clube' ? (
-          <>
-            <ClubSwitcher />
-            {isAdmin ? <AdminPanel key={`${userId ?? 'anonymous'}:${clubId ?? 'demo'}`} /> : null}
-          </>
-        ) : (
-          <>
-            <NotificationSettings />
-            <TwoFactorSettings />
-            <View style={styles.card}>
-              <InfoRow label="ID do membro" value={userId ?? '—'} />
-            </View>
-            <Button
-              label="Sair da conta"
-              variant="danger"
-              icon={<Ionicons name="log-out-outline" size={16} color={colors.white} />}
-              onPress={() => void signOut().catch(error => {
-                Alert.alert('Não foi possível sair', error instanceof Error ? error.message : 'Tente novamente.');
-              })}
-              accessibilityLabel="Sair da conta"
-            />
-          </>
-        )}
-      </SwipeTabs>
+      <SettingsGroup>
+        <SettingsRow icon="color-palette-outline" label="Aparência" detail={themes.find(theme => theme.id === themeId)?.name} onPress={() => open('aparencia')} />
+        <SettingsRow icon="notifications-outline" label="Notificações" onPress={() => open('notificacoes')} />
+        <SettingsRow icon="game-controller-outline" label="Meus consoles" onPress={() => setPlatformsOpen(true)} />
+      </SettingsGroup>
+
+      <SettingsGroup>
+        <SettingsRow icon="lock-closed-outline" label="Privacidade" onPress={() => open('privacidade')} />
+        <SettingsRow icon="person-circle-outline" label="Conta" onPress={() => open('conta')} />
+        <SettingsRow icon="people-outline" label="Clubes" onPress={() => open('clube')} />
+      </SettingsGroup>
+
+      {productUpdate ? (
+        <SettingsGroup>
+          <SettingsRow icon="megaphone-outline" label="Novidades" onPress={requestProductUpdateReopen} testID="settings-product-update-reopen" />
+        </SettingsGroup>
+      ) : null}
+
+      <SettingsGroup>
+        <SettingsRow icon="log-out-outline" label="Sair" danger onPress={confirmSignOut} />
+      </SettingsGroup>
+
+      <PlatformPicker visible={platformsOpen} onClose={() => setPlatformsOpen(false)} />
     </Screen>
   );
 }
 
-function InfoRow({ label, value }: { label: string; value: string }) {
-  const styles = useStyles();
-  return (
-    <View style={styles.infoRow}>
-      <Text style={styles.infoLabel}>{label}</Text>
-      <Text style={styles.infoValue} numberOfLines={1}>{value}</Text>
-    </View>
-  );
-}
-
 const useStyles = themedStyles(colors => ({
-  card: {
-    borderRadius: radii.xxl,
-    borderWidth: 1,
-    borderColor: colors.hairline,
-    backgroundColor: colors.surfaceSofter,
-    padding: spacing.lg,
-    gap: spacing.md,
-    marginBottom: spacing.lg,
-  },
-  profileRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  profileInfo: { flex: 1, gap: 2 },
-  name: { ...typography.h3, color: colors.foreground },
-  email: { ...typography.small, color: colors.zinc500 },
-  demoBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', marginTop: 4, paddingHorizontal: spacing.sm, paddingVertical: 2, borderRadius: radii.full, backgroundColor: 'rgba(251,191,36,0.12)' },
-  demoBadgeText: { fontSize: 10, fontWeight: '800', color: colors.amber300 },
-  panels: { marginTop: spacing.lg },
-  infoRow: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.md },
-  infoLabel: { ...typography.small, color: colors.zinc500 },
-  infoValue: { ...typography.small, color: colors.zinc300, flexShrink: 1, textAlign: 'right' },
+  content: { gap: spacing.lg },
+  profile: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.lg, borderRadius: radii.xl, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.surfaceSofter },
+  profileText: { flex: 1, gap: 2 },
+  name: { ...typography.h2, color: colors.foreground },
+  profileLink: { fontSize: 14, color: colors.zinc400 },
 }));

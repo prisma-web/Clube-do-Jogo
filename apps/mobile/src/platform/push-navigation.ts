@@ -1,4 +1,4 @@
-import { DEFAULT_APP_ROUTE, GOTY_ROUTE, type PushNavIntent } from '../lib/nav-intent';
+import { DEFAULT_APP_ROUTE, GOTY_ROUTE, staticDestination, type PushNavIntent } from '../lib/nav-intent';
 import type { NativeNotificationResponse } from './push-controller';
 
 const SECTION_QUERY = /^\?section=(timeline|progress|notes)$/;
@@ -52,7 +52,7 @@ export function splitClubLink(rawUrl: string): { clubSlug: string | null; path: 
   if (!rawUrl.startsWith('/c/')) return { clubSlug: null, path: rawUrl };
   const match = rawUrl.match(CLUB_LINK);
   if (!match) return null;
-  return { clubSlug: match[1], path: match[2] || '/' };
+  return { clubSlug: match[1], path: match[2] || '/clube' };
 }
 
 export function pushDestinationClubSlug(rawUrl: unknown): string | null {
@@ -72,23 +72,13 @@ function parseAppPath(rawUrl: string): PushNavIntent | null {
   const queryAt = rawUrl.indexOf('?');
   const pathname = queryAt === -1 ? rawUrl : rawUrl.slice(0, queryAt);
   const search = queryAt === -1 ? '' : rawUrl.slice(queryAt);
-  if (pathname === '/jogo-do-mes') {
-    if (!search) return { pathname: DEFAULT_APP_ROUTE };
+  if (pathname === '/jogo-do-mes' && search) {
     if (search === '?section=timeline') return { pathname: '/(app)/clube/conversa' };
-    return SECTION_QUERY.test(search) ? { pathname: DEFAULT_APP_ROUTE } : null;
+    return SECTION_QUERY.test(search) ? staticDestination(pathname) : null;
   }
   if (search) return null;
-  if (pathname === '/' || pathname === '/clube') return { pathname: DEFAULT_APP_ROUTE };
-  if (pathname === '/ranking') return { pathname: '/(app)/clube/votacao' };
-  if (pathname === '/conversa') return { pathname: '/(app)/clube/conversa' };
-  if (pathname === '/perfil') return { pathname: '/(app)/(tabs)/perfil' };
-  if (pathname === '/diario') return { pathname: '/(app)/(tabs)/diario' };
-  if (pathname === '/atividade') return { pathname: '/(app)/(tabs)/atividade' };
-  if (pathname === '/seus-jogos') return { pathname: '/(app)/(tabs)/diario' };
-  if (pathname === '/jogos') return { pathname: '/(app)/(tabs)/jogos' };
-  if (pathname === '/configuracoes') return { pathname: '/(app)/configuracoes' };
   if (pathname === '/goty-2026') return { pathname: GOTY_ROUTE };
-  return dynamicIntent(pathname);
+  return staticDestination(pathname) ?? dynamicIntent(pathname);
 }
 
 export async function resolvePushDestination(rawUrl: unknown, exists: PushDestinationExists): Promise<PushNavIntent> {

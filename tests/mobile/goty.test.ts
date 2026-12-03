@@ -19,7 +19,6 @@ import {
   formatDeadlineInput,
   hasUnresolvedGameCovers,
   isGotyBadgeVisible,
-  isTabBarRoute,
   gotyBadgeBottomOffset,
   gotyBadgeClearance,
   parseDeadlineInput,
@@ -29,6 +28,7 @@ import {
   searchGotyDemoCatalog,
   shouldShowGotyBadge,
 } from '../../apps/mobile/src/features/goty/goty-logic';
+import { showsTabBar } from '../../apps/mobile/src/lib/main-tabs';
 import { keyboardEventNames } from '../../apps/mobile/src/hooks/keyboard-visibility-core';
 import {
   clearNavIntent,
@@ -76,9 +76,10 @@ test('badge flutuante some só na rota GOTY e sobe acima da tab bar nas abas', (
   assert.equal(shouldShowGotyBadge('/clube/conversa'), false);
   assert.equal(shouldShowGotyBadge('/ranking'), true);
   assert.equal(shouldShowGotyBadge('/jogos/abc'), true);
-  assert.equal(isTabBarRoute('/jogos'), true);
-  assert.equal(isTabBarRoute('/jogos/abc'), false);
-  assert.equal(isTabBarRoute('/configuracoes'), false);
+  assert.equal(showsTabBar('/jogos'), true);
+  assert.equal(showsTabBar('/jogos/abc'), true);
+  for (const path of ['/inicio', '/biblioteca', '/listas/l1', '/perfil/u1']) assert.equal(showsTabBar(path), true, path);
+  for (const path of ['/configuracoes', '/perfil', '/biblioteca/jogos', '/perfil/u1/jogos']) assert.equal(showsTabBar(path), false, path);
 });
 
 test('filtros e busca do Bolão seguem as regras da web', () => {
@@ -212,9 +213,9 @@ test('o fim das listas sai de baixo do badge GOTY nas abas e nas telas empilhada
   assert.equal(gotyBadgeBottomOffset('/clube', 24), 24 + 56 + 12);
   assert.equal(gotyBadgeClearance('/clube', 24), 12 + 48 + 12);
   assert.equal(gotyBadgeClearance('/clube', 0), gotyBadgeClearance('/clube', 48));
-  assert.equal(gotyBadgeBottomOffset('/jogos/abc', 24), 36);
-  assert.equal(gotyBadgeClearance('/jogos/abc', 24), 36 + 48 + 12);
-  assert.equal(gotyBadgeClearance('/jogos/abc', 0), 16 + 48 + 12);
+  assert.equal(gotyBadgeBottomOffset('/clube/votacao', 24), 36);
+  assert.equal(gotyBadgeClearance('/clube/votacao', 24), 36 + 48 + 12);
+  assert.equal(gotyBadgeClearance('/clube/votacao', 0), 16 + 48 + 12);
   assert.equal(gotyBadgeClearance('/goty-2026', 24), 0);
 });
 

@@ -5,6 +5,7 @@ import { DIARY_VISIBILITY_LABELS, countGames } from '@clube-do-jogo/domain';
 import type { GameItem } from '@/components/GameCard';
 import { GameCollection, GameViewToggle, useGameHandlers } from '@/components/GameCollection';
 import { Screen } from '@/components/Screen';
+import { WithTabBar } from '@/components/TabBar';
 import { EmptyState, ErrorState, LoadingState } from '@/components/StateViews';
 import { useGameActions } from '@/features/diary/GameActions';
 import { useApp } from '@/state/app-provider';
@@ -12,6 +13,10 @@ import { useListDetail, useToggleListItem, type DiaryGame } from '@/state/diary-
 import { spacing, themedStyles, typography } from '@/theme';
 
 export default function ListScreen() {
+  return <WithTabBar><ListDetail /></WithTabBar>;
+}
+
+function ListDetail() {
   const styles = useStyles();
   const { onPress, onMenu } = useGameHandlers();
   const { openMenu } = useGameActions();

@@ -21,9 +21,9 @@ export default function AppGroupLayout() {
         screenOptions={{
           headerStyle: { backgroundColor: theme.colors.background },
           headerTintColor: theme.colors.foreground,
-          headerTitleStyle: { fontWeight: '800' },
+          headerTitleStyle: { fontWeight: '800', fontSize: 17 },
           headerShadowVisible: false,
-          headerBackTitle: 'Voltar',
+          headerBackButtonDisplayMode: 'minimal',
           contentStyle: { backgroundColor: scenic ? 'transparent' : theme.colors.background },
         }}
       >
@@ -31,9 +31,17 @@ export default function AppGroupLayout() {
         <Stack.Screen name="jogos/[id]" options={{ headerShown: false }} />
         <Stack.Screen name="anotacoes/[id]" options={{ title: 'Anotações' }} />
         <Stack.Screen name="listas/[id]" options={{ title: 'Lista' }} />
+        <Stack.Screen name="atividade" options={{ title: 'Notificações' }} />
+        <Stack.Screen name="biblioteca/jogos" options={{ title: 'Jogos' }} />
+        <Stack.Screen name="biblioteca/diario" options={{ title: 'Diário' }} />
+        <Stack.Screen name="biblioteca/listas" options={{ title: 'Listas' }} />
+        <Stack.Screen name="biblioteca/anotacoes" options={{ title: 'Anotações' }} />
+        <Stack.Screen name="novidades/[id]" options={{ title: 'Novidade' }} />
+        <Stack.Screen name="perfil/index" options={{ title: 'Meu perfil' }} />
         <Stack.Screen name="perfil/[id]" options={{ title: 'Perfil' }} />
         <Stack.Screen name="perfil/[id]/jogos" options={{ title: 'Jogos' }} />
         <Stack.Screen name="configuracoes" options={{ title: 'Ajustes' }} />
+        <Stack.Screen name="configuracoes/[secao]" options={{ title: 'Ajustes' }} />
         <Stack.Screen name="clube/votacao" options={{ title: 'Votação' }} />
         <Stack.Screen name="clube/conversa" options={{ title: 'Conversa' }} />
         <Stack.Screen name="clube/ciclos/index" options={{ title: 'Ciclos anteriores' }} />
