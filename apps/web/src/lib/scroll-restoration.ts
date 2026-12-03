@@ -1,3 +1,5 @@
+import { prefersReducedMotion } from "./motion";
+
 const KEY_FIELD = "__clubeScrollKey";
 const STORAGE_KEY = "clube-do-jogo:scroll-positions";
 const MAX_ENTRIES = 150;
@@ -280,6 +282,20 @@ export function scrollBeforeUpdate() {
 export function moveWithinPage(y: number) {
   lastY = y;
   if (Math.abs(window.scrollY - y) > 1) window.scrollTo({ top: y, behavior: "instant" });
+}
+
+export function distanceToPageEnd() {
+  return document.documentElement.scrollHeight - (window.scrollY + window.innerHeight);
+}
+
+export function scrollToPageEnd(behavior: ScrollBehavior = "instant") {
+  window.scrollTo({ top: document.documentElement.scrollHeight, behavior: prefersReducedMotion() ? "instant" : behavior });
+}
+
+export function revealElement(element: Element | null | undefined, block: ScrollLogicalPosition = "start") {
+  if (!element) return;
+  stopRestoring();
+  element.scrollIntoView({ behavior: prefersReducedMotion() ? "instant" : "smooth", block });
 }
 
 export function holdPageScroll() {

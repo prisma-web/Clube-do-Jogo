@@ -72,7 +72,7 @@ export interface TabScrollInput {
 export function tabScrollTarget({ from, barTop, barBottom, headerBottom, kept, swiped }: TabScrollInput): number {
   const start = Math.max(0, barTop - headerBottom);
   const barHidden = from >= barBottom - headerBottom;
-  if (!barHidden && !(swiped && from >= start)) return from;
+  if (!barHidden && !(swiped && from >= start - 1)) return from;
   return Math.max(start, kept ?? start);
 }
 

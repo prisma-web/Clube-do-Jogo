@@ -98,5 +98,6 @@ test("a tab chosen on a visible bar leaves the page where it is", () => {
 test("past the bar, a new tab starts at its beginning and a known one where it was", () => {
   assert.equal(tabScrollTarget({ ...bar, from: 1500, kept: undefined, swiped: true }), 336);
   assert.equal(tabScrollTarget({ ...bar, from: 336, kept: 1500, swiped: true }), 1500);
+  assert.equal(tabScrollTarget({ ...bar, from: 335.6, kept: 1500, swiped: true }), 1500);
   assert.equal(tabScrollTarget({ ...bar, from: 1500, kept: 100, swiped: false }), 336);
 });

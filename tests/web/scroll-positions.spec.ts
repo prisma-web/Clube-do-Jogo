@@ -144,8 +144,9 @@ for (const [name, device] of Object.entries(devices)) {
 
     test('club, subpage and Back', async ({ page }) => {
       await open(page, CLUB, '#progresso', 0);
-      const last = await page.evaluate(() => document.documentElement.scrollHeight);
-      const { before } = await pushKeepsTop(page, last, `main a[href^="${CLUB}/"]`);
+      const link = `main a[href^="${CLUB}/"]:not([href*="/conversa"])`;
+      const place = await page.locator(link).last().evaluate((element) => element.getBoundingClientRect().top + window.scrollY);
+      const { before } = await pushKeepsTop(page, place - 400, link);
       await backReturns(page, CLUB, '#progresso', before);
     });
 

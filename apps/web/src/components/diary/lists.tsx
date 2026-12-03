@@ -25,6 +25,7 @@ import { VisibilityField, VisibilityTag } from "./parts";
 import { useAudienceKey, useProfileAudience } from "./profile-audience";
 import { personal, useDiary } from "./scope";
 import { useDiaryActions } from "./use-diary-actions";
+import { revealElement } from "@/lib/scroll-restoration";
 
 export function useLists(ownerId: string | null) {
   const { supabase, isDemo } = useDiary();
@@ -152,7 +153,7 @@ function ListForm({
   return (
     <form id={formId} onSubmit={submit} className="space-y-5">
       {error && (
-        <div ref={(node) => node?.scrollIntoView({ block: "nearest", behavior: "smooth" })}>
+        <div ref={(node) => revealElement(node, "nearest")}>
           <Notice tone="error">{error}</Notice>
         </div>
       )}
