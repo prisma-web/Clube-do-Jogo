@@ -7,7 +7,8 @@ import Link from "@/components/app-link";
 import { Bubble } from "@/components/ui/bubble";
 import { Poster } from "@/components/ui/poster";
 import { Segmented } from "@/components/ui/segmented";
-import { dayParts, formatDay, type DiaryEntry } from "@/lib/diary";
+import { useGradualList } from "@/hooks/use-gradual-list";
+import { dayParts, formatDay, groupByMonth, type DiaryEntry } from "@/lib/diary";
 import { cn } from "@/lib/utils";
 import { LikedMark, Stars } from "./stars";
 
@@ -156,6 +157,29 @@ export function DiaryRow({
       )}
     </li>
   );
+}
+
+export function DiaryMonths({ entries, onOpen }: { entries: readonly DiaryEntry[]; onOpen: (entry: DiaryEntry) => void }) {
+  const shown = useGradualList(entries, 10);
+  const totals = new Map(groupByMonth(entries).map((month) => [month.key, month.entries.length]));
+  return groupByMonth(shown).map((month) => {
+    const total = totals.get(month.key) ?? month.entries.length;
+    return (
+      <section key={month.key} aria-label={month.label}>
+        <div className="mb-1.5 flex items-end justify-between gap-3 px-4">
+          <h2 className="list-title">{month.label}</h2>
+          <span className="tabular text-footnote text-label-2">
+            {total} {total === 1 ? "registro" : "registros"}
+          </span>
+        </div>
+        <ul className="card divide-y divide-separator overflow-hidden">
+          {month.entries.map((entry) => (
+            <DiaryRow key={entry.id} entry={entry} onOpen={() => onOpen(entry)} />
+          ))}
+        </ul>
+      </section>
+    );
+  });
 }
 
 export function gameHref(gameId: string) {

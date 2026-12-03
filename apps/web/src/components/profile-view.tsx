@@ -15,8 +15,7 @@ import { Avatar } from "./ui/avatar";
 import { Button } from "./ui/button";
 import { EmptyState } from "./ui/empty-state";
 import { Notice } from "./ui/form";
-import { PosterGrid } from "./ui/poster";
-import { PosterGridSkeleton } from "./ui/poster-card";
+import { GameCollectionSkeleton } from "./game/game-card";
 import { Sheet } from "./ui/sheet";
 import { DelayedSkeleton, Skeleton } from "./ui/skeleton";
 import { TextField } from "./ui/text-field";
@@ -380,9 +379,7 @@ export function ProfileSkeleton() {
         <Skeleton className="mt-2 h-4 w-56 max-w-full" />
       </div>
       <Skeleton className="h-9 w-full rounded-button coarse:h-10" />
-      <PosterGrid>
-        <PosterGridSkeleton count={6} />
-      </PosterGrid>
+      <GameCollectionSkeleton count={6} />
     </div>
   );
 }

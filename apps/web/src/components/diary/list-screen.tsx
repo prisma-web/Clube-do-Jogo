@@ -14,7 +14,8 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { TextArea } from "@/components/ui/form";
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
 import { BackLink } from "@/components/ui/page";
-import { Poster } from "@/components/ui/poster";
+import { GameCollection, GameRowBody, type GameEntry } from "@/components/game/game-card";
+import { GameDisplayMenu } from "@/components/game/game-display";
 import { QueryState } from "@/components/ui/query-state";
 import { Sheet } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -25,7 +26,7 @@ import { cn } from "@/lib/utils";
 import { FollowButton } from "./follow-button";
 import { GamePicker } from "./game-picker";
 import { ListEditorSheet } from "./lists";
-import { VisibilityTag, gameHref } from "./parts";
+import { VisibilityTag } from "./parts";
 import { PersonalScope, useDiary } from "./scope";
 import { useDiaryActions } from "./use-diary-actions";
 
@@ -128,6 +129,17 @@ function Detail({ detail }: { detail: ListDetail }) {
   const rows = pending ? pending.flatMap((id) => byId.get(id) ?? []) : items;
   const taken = useMemo(() => new Set(items.map((item) => item.game.id)), [items]);
   const editMode = own && ordering;
+  const entries = rows.map<GameEntry>((entry, index) => ({
+    game: entry.game,
+    note: entry.note,
+    rank: list.ranked ? index + 1 : undefined,
+    actions: own
+      ? [
+          { key: "note", label: entry.note ? "Editar nota" : "Adicionar nota", short: "Nota", icon: <StickyNote aria-hidden />, onPick: () => setNoteFor(entry) },
+          { key: "remove-item", label: "Remover desta lista", short: "Tirar", icon: <Trash2 aria-hidden />, onPick: () => void actions.removeListItem(list, entry) },
+        ]
+      : undefined,
+  }));
   const sort = useSortable({
     items: rows.map((entry) => entry.game.id),
     onCommit: (order) => {
@@ -205,7 +217,7 @@ function Detail({ detail }: { detail: ListDetail }) {
         {list.description && <p className="mt-3 whitespace-pre-line text-callout text-label-2 [overflow-wrap:anywhere]">{list.description}</p>}
       </header>
 
-      <div className="flex h-11 items-center gap-2">
+      <div className="flex min-h-11 items-center gap-2">
         {editMode ? (
           <>
             <p className="sr-only" role="status">
@@ -236,70 +248,31 @@ function Detail({ detail }: { detail: ListDetail }) {
             )}
           </>
         )}
+        {!editMode && items.length > 0 && <GameDisplayMenu className="ml-auto" />}
       </div>
 
       {rows.length > 0 ? (
-        <ol className={cn("card relative divide-y divide-separator", sort.draggingId ? "overflow-visible" : "overflow-hidden")}>
-          {sort.render((id, index) => {
-            const entry = byId.get(id);
-            if (!entry) return null;
-            const body = (
-              <>
-                <Poster src={entry.game.image_url} title={entry.game.title} thumb className="w-12" />
-                <span className="min-w-0 flex-1">
-                  <span className="flex min-w-0 items-baseline gap-1.5">
-                    <span className="truncate text-body text-label">{entry.game.title}</span>
-                    {entry.game.release_year ? <span className="tabular shrink-0 text-footnote text-label-2">{entry.game.release_year}</span> : null}
-                  </span>
-                  {entry.note && <span className="mt-0.5 line-clamp-2 text-subhead text-label-2 [overflow-wrap:anywhere]">{entry.note}</span>}
-                </span>
-              </>
-            );
-            return (
-              <li key={id} ref={sort.itemRef(id)} className="flex min-h-[5.25rem] items-center gap-3 py-2.5 pl-4 pr-2">
-                {list.ranked && (
-                  <span className="tabular w-6 shrink-0 text-center text-title3 font-semibold text-label-2" aria-label={`Posição ${index + 1}`}>
-                    {index + 1}
-                  </span>
-                )}
-                {editMode ? (
-                  <span className="flex min-w-0 flex-1 items-center gap-3">{body}</span>
-                ) : (
-                  <Link href={gameHref(entry.game.id)} className="flex min-w-0 flex-1 items-center gap-3">
-                    {body}
-                  </Link>
-                )}
-                {editMode ? (
-                  <span className="-mr-1 flex shrink-0 items-center">
+        editMode ? (
+          <ol className={cn("card relative divide-y divide-separator", sort.draggingId ? "overflow-visible" : "overflow-hidden")}>
+            {sort.render((id, index) => {
+              const entry = byId.get(id);
+              if (!entry) return null;
+              return (
+                <li key={id} ref={sort.itemRef(id)} className="flex min-h-[67px] items-center gap-3 py-[6px] pl-4 pr-1">
+                  <GameRowBody game={entry.game} note={entry.note} rank={list.ranked ? index + 1 : undefined} />
+                  <span className="flex shrink-0 items-center">
                     <IconButton label={`Remover ${entry.game.title} da lista`} variant="plain" onClick={() => void actions.removeListItem(list, entry)}>
                       <X />
                     </IconButton>
                     <Grip label={`Mover ${entry.game.title}`} handle={sort.handle(id)} />
                   </span>
-                ) : own ? (
-                  <Menu>
-                    <MenuTrigger asChild>
-                      <IconButton label={`Opções de ${entry.game.title}`} variant="plain">
-                        <Ellipsis />
-                      </IconButton>
-                    </MenuTrigger>
-                    <MenuContent>
-                      <MenuItem onSelect={() => setNoteFor(entry)} icon={<StickyNote />}>
-                        {entry.note ? "Editar nota" : "Adicionar nota"}
-                      </MenuItem>
-                      <MenuSeparator />
-                      <MenuItem destructive onSelect={() => void actions.removeListItem(list, entry)} icon={<Trash2 />}>
-                        Remover da lista
-                      </MenuItem>
-                    </MenuContent>
-                  </Menu>
-                ) : (
-                  <span className="w-2" />
-                )}
-              </li>
-            );
-          }, "li")}
-        </ol>
+                </li>
+              );
+            }, "li")}
+          </ol>
+        ) : (
+          <GameCollection ordered entries={entries} />
+        )
       ) : (
         <div className="card">
           <EmptyState

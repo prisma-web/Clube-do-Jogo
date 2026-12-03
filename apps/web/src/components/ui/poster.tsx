@@ -44,27 +44,3 @@ export function Poster({
     </span>
   );
 }
-
-export function PosterGrid({
-  className,
-  layout = "shelf",
-  children,
-}: {
-  className?: string;
-  layout?: "shelf" | "browse";
-  children: React.ReactNode;
-}) {
-  return (
-    <ul
-      className={cn(
-        "grid gap-x-3 gap-y-5 sm:grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] sm:gap-x-4 sm:gap-y-6",
-        layout === "browse"
-          ? "grid-cols-2 gap-y-4 min-[480px]:grid-cols-3 sm:grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))]"
-          : "grid-cols-[repeat(auto-fill,minmax(6.25rem,1fr))]",
-        className,
-      )}
-    >
-      {children}
-    </ul>
-  );
-}

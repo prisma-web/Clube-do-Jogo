@@ -7,24 +7,35 @@ import { useApp } from "@/components/app-provider";
 import { BadgeShelf } from "@/components/club-badges";
 import { useClub } from "@/components/club-provider";
 import {
-  ClubShelf,
   MonthBackCover,
   MonthClosingSkeleton,
   MonthStoryTimeline,
   useMonthClosing,
 } from "@/components/month-closing";
+import { GameCollection, type GameEntry } from "@/components/game/game-card";
+import { GameDisplayMenu } from "@/components/game/game-display";
 import { ButtonLink } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { SectionHeader } from "@/components/ui/page";
 import { QueryState } from "@/components/ui/query-state";
-import { replaceUrlParams, useUrlParams } from "@/hooks/use-url-state";
+import { useUrlParams } from "@/hooks/use-url-state";
 
 export function ShelfTab() {
   const { user, cycles } = useApp();
   const { club } = useClub();
   const requested = useUrlParams().get("mes");
-  const boxes = useMemo(() => buildClubShelf(cycles), [cycles]);
-  const closed = boxes.filter((box) => box.closed && box.game).map((box) => box.month);
-  const month = requested && closed.includes(requested) ? requested : (closed.at(-1) ?? null);
+  const closed = useMemo(() => buildClubShelf(cycles).filter((box) => box.closed && box.game).reverse(), [cycles]);
+  const month = closed.find((box) => box.month === requested)?.month ?? closed[0]?.month ?? null;
+  const games = useMemo(
+    () =>
+      closed.map<GameEntry>((box) => ({
+        game: { ...box.game!, image_url: box.game!.image_url ?? null },
+        href: `/c/${club!.slug}?aba=estante&mes=${box.month}`,
+        hideYear: true,
+        meta: <span className="truncate">{box.label}</span>,
+      })),
+    [closed, club],
+  );
   const query = useMonthClosing(month);
 
   return (
@@ -32,7 +43,6 @@ export function ShelfTab() {
       <h2 className="sr-only">{monthClosingLabels.shelf}</h2>
       {month ? (
         <>
-          <ClubShelf boxes={boxes} selectedMonth={month} onSelect={(mes) => replaceUrlParams({ mes })} />
           <QueryState query={query} skeleton={<MonthClosingSkeleton />} errorTitle="Não foi possível abrir o fechamento">
             {(closing) =>
               closing ? (
@@ -51,6 +61,10 @@ export function ShelfTab() {
               )
             }
           </QueryState>
+          <section>
+            <SectionHeader title="Jogos do clube" action={<GameDisplayMenu />} />
+            <GameCollection entries={games} showStatus={false} className="mt-2" />
+          </section>
         </>
       ) : (
         <EmptyState icon={<Library />} title="A estante está vazia" message={monthClosingLabels.shelfEmpty} />

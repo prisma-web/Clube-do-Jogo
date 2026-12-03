@@ -2,34 +2,31 @@
 import { discoverSourceLabels, exploreSource } from "@clube-do-jogo/domain";
 import { gamePlatformIds } from "@/lib/catalog-taxonomy";
 import { useClub } from "@/components/club-provider";
-import { GameMarksProvider } from "@/components/game/game-wheel";
 import { CatalogPending } from "@/components/catalog-pending";
 
-import { useEffect, useRef, useState } from "react";
-import { CalendarClock, CloudOff, LayoutGrid, List, Search, SlidersHorizontal, Disc3, Star, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { CalendarClock, CloudOff, Search, SlidersHorizontal, Disc3, Star, Users, X } from "lucide-react";
 import { shiftMonth } from "@/lib/utils";
 import type { DiscoverItem, DiscoverSource } from "@/lib/types";
 import { useStaleQuery } from "@/hooks/use-stale-query";
 import { replaceUrlParams, useUrlParams } from "@/hooks/use-url-state";
 import { useApp } from "@/components/app-provider";
-import { DiscoverGameCard, DiscoverGameRow } from "@/components/discover-game-card";
+import { GameCollection, GameCollectionSkeleton, type GameEntry } from "@/components/game/game-card";
+import { GameViewSwitch } from "@/components/game/game-display";
 import { Badge } from "@/components/ui/badge";
 import { Button, IconButton } from "@/components/ui/button";
 import { Chip, ChipRow } from "@/components/ui/chip";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Select } from "@/components/ui/select";
 import { Page } from "@/components/ui/page";
-import { PosterGrid } from "@/components/ui/poster";
-import { PosterGridSkeleton } from "@/components/ui/poster-card";
 import { SearchField } from "@/components/ui/search-field";
 import { Sheet } from "@/components/ui/sheet";
-import { DelayedSkeleton, Skeleton } from "@/components/ui/skeleton";
-import { Segmented } from "@/components/ui/segmented";
+import { DelayedSkeleton } from "@/components/ui/skeleton";
 import { TextField } from "@/components/ui/text-field";
 import { cn } from "@/lib/utils";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { usePersistentState } from "@/hooks/use-persistent-state";
-import { useExploreView } from "@/hooks/use-explore-view";
+import { ratingForScale, useRatingScale, type RatingScale } from "@/hooks/use-rating-scale";
 import { clientLocalDevelopment } from "@/lib/local-preview";
 import {
   readJsonResponse,
@@ -154,11 +151,42 @@ function keepLoadedPages(fresh: DiscoverPage, current: DiscoverPage | undefined)
   return appendPage(fresh, { items: current.items.slice(fresh.items.length), hasMore: current.hasMore });
 }
 
+function discoverEntry({ game, activityCount, people }: DiscoverItem, scale: RatingScale): GameEntry {
+  const rating =
+    game.average_rating != null
+      ? ratingForScale(game.average_rating / 10, scale).toLocaleString("pt-BR", { maximumFractionDigits: 1 })
+      : null;
+  return {
+    game: { ...game, image_url: game.image_url ?? null },
+    meta: (
+      <>
+        {rating && (
+          <span role="img" className="inline-flex items-center gap-0.5" aria-label={`Nota ${rating} de ${scale}`}>
+            <Star aria-hidden className="rating-star size-3 fill-current" />
+            <span className="tabular">{rating}</span>
+          </span>
+        )}
+        {!!activityCount && (
+          <span
+            role="img"
+            className="inline-flex items-center gap-0.5"
+            title={people?.join(", ")}
+            aria-label={`${activityCount} ${activityCount === 1 ? "pessoa" : "pessoas"} do clube`}
+          >
+            <Users aria-hidden className="size-3" />
+            <span className="tabular">{activityCount}</span>
+          </span>
+        )}
+      </>
+    ),
+  };
+}
+
 export default function AllGamesPage() {
   const { clubId } = useClub();
   const { isDemo, selectedMonth, user } = useApp();
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [view, setView] = useExploreView();
+  const [scale] = useRatingScale();
   const [savedSource, setSource, sourceReady] = usePersistentState<DiscoverSource>(
     "discover:source:v2",
     "recent",
@@ -221,7 +249,8 @@ export default function AllGamesPage() {
     filtersReady,
     { keepPrevious: true, isEmpty: (page) => page.items.length === 0, merge: keepLoadedPages },
   );
-  const items = catalog.data?.items || [];
+  const items = useMemo(() => catalog.data?.items || [], [catalog.data]);
+  const entries = useMemo(() => items.map((item) => discoverEntry(item, scale)), [items, scale]);
   const hasMore = !catalog.isPlaceholder && Boolean(catalog.data?.hasMore);
 
   async function loadMore() {
@@ -328,40 +357,13 @@ export default function AllGamesPage() {
             }
           />
         ) : catalog.data === undefined || (catalog.isPlaceholder && !items.length) ? (
-          <DelayedSkeleton
-            loading
-            fallback={
-              view === "list" ? (
-                <DiscoverListSkeleton />
-              ) : (
-                <PosterGrid layout="browse">
-                  <PosterGridSkeleton titleLines={2} />
-                </PosterGrid>
-              )
-            }
-          />
+          <DelayedSkeleton loading fallback={<GameCollectionSkeleton count={12} />} />
         ) : items.length ? (
           <>
-            <GameMarksProvider>
-              {view === "list" ? (
-                <ul
-                  className={cn(
-                    "card divide-y divide-separator overflow-hidden transition-opacity duration-200",
-                    catalog.isPlaceholder && "opacity-50",
-                  )}
-                >
-                  {items.map((item) => (
-                    <DiscoverGameRow key={item.game.id} item={item} />
-                  ))}
-                </ul>
-              ) : (
-                <PosterGrid layout="browse" className={cn("transition-opacity duration-200", catalog.isPlaceholder && "opacity-50")}>
-                  {items.map((item) => (
-                    <DiscoverGameCard key={item.game.id} item={item} />
-                  ))}
-                </PosterGrid>
-              )}
-            </GameMarksProvider>
+            <GameCollection
+              entries={entries}
+              className={cn("transition-opacity duration-200", catalog.isPlaceholder && "opacity-50")}
+            />
             {loadMoreMessage && (
               <p role="alert" className="tone-negative tone-text mt-6 text-center text-subhead">
                 {loadMoreMessage}
@@ -404,16 +406,7 @@ export default function AllGamesPage() {
 
       <Sheet open={filtersOpen} onOpenChange={setFiltersOpen} title="Filtros e exibição">
         <div className="space-y-4 pt-1">
-          <Segmented
-            label="Ver como"
-            value={view}
-            onChange={setView}
-            className="flex w-full"
-            options={[
-              { value: "grid", label: <><LayoutGrid aria-hidden className="size-4" />Grade</> },
-              { value: "list", label: <><List aria-hidden className="size-4" />Lista</> },
-            ]}
-          />
+          <GameViewSwitch />
           <Select label="Gênero" value={genre} options={genres} onValueChange={setGenre} />
           <Select label="Plataforma" value={platform} options={platforms} onValueChange={setPlatform} />
           <TextField
@@ -446,21 +439,5 @@ export default function AllGamesPage() {
         </div>
       </Sheet>
     </Page>
-  );
-}
-
-function DiscoverListSkeleton() {
-  return (
-    <ul aria-hidden className="card divide-y divide-separator overflow-hidden">
-      {Array.from({ length: 10 }).map((_, index) => (
-        <li key={index} className="flex h-[5.25rem] items-center gap-3 py-2 pl-4 pr-12">
-          <Skeleton className="aspect-[3/4] w-12 shrink-0 rounded-[8px]" />
-          <span className="flex-1 space-y-2">
-            <Skeleton className="h-4 w-3/4" />
-            <Skeleton className="h-3 w-1/3" />
-          </span>
-        </li>
-      ))}
-    </ul>
   );
 }

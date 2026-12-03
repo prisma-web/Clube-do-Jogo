@@ -16,7 +16,6 @@ import {
   fetchDiaryPage,
   fetchFollowPeople,
   fetchPersonCard,
-  groupByMonth,
   type FollowDirection,
   type FollowPeople,
 } from "@/lib/diary";
@@ -24,7 +23,7 @@ import type { PersonCard } from "@clube-do-jogo/domain";
 import { FollowButton } from "./follow-button";
 import { ListCard, ListCardSkeleton, ListGrid, useLists } from "./lists";
 import { LogDetailSheet, useLogDetailUrl } from "./log-detail-sheet";
-import { DiaryRow } from "./parts";
+import { DiaryMonths } from "./parts";
 import { useDiaryLogs } from "./profile-diary-sections";
 import { personal, useDiary } from "./scope";
 
@@ -189,21 +188,7 @@ export const ProfileDiaryScreen = personal(function ProfileDiaryScreen({ profile
         >
           {(page) => (
             <div className="space-y-6">
-              {groupByMonth(page.entries).map((month) => (
-                <section key={month.key} aria-label={month.label}>
-                  <div className="mb-1.5 flex items-end justify-between gap-3 px-4">
-                    <h2 className="list-title">{month.label}</h2>
-                    <span className="tabular text-footnote text-label-2">
-                      {month.entries.length} {month.entries.length === 1 ? "registro" : "registros"}
-                    </span>
-                  </div>
-                  <ul className="card divide-y divide-separator overflow-hidden">
-                    {month.entries.map((entry) => (
-                      <DiaryRow key={entry.id} entry={entry} onOpen={() => detail.show(entry)} />
-                    ))}
-                  </ul>
-                </section>
-              ))}
+              <DiaryMonths entries={page.entries} onOpen={detail.show} />
               {page.hasMore && (
                 <div className="flex justify-center">
                   <Button variant="gray" loading={loadingMore} onClick={() => void loadMore()}>

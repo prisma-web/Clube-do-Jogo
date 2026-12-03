@@ -1,14 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Library, Lock } from "lucide-react";
 import { PROFILE_SHELF_PREVIEW, PROFILE_TABS, profileTabs } from "@clube-do-jogo/domain";
-import { FavoriteGameCard } from "@/components/favorite-game-card";
+import { GameCollection } from "@/components/game/game-card";
+import { GameDisplayMenu } from "@/components/game/game-display";
 import { PlatformCard } from "@/components/platform-card";
 import { ButtonLink } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SectionHeader } from "@/components/ui/page";
-import { PosterGrid } from "@/components/ui/poster";
 import { TabBar } from "@/components/ui/segmented";
 import { DelayedSkeleton, Skeleton } from "@/components/ui/skeleton";
 import { TabPanel } from "@/components/ui/tab-swipe";
@@ -108,8 +108,8 @@ function ProfileGames({ backlog, completed, platforms }: Pick<ProfileWithGames, 
     );
   return (
     <div className="space-y-8">
-      <Shelf title="Biblioteca" games={backlog} />
-      <Shelf title="Finalizados" games={completed} />
+      <Shelf title="Biblioteca" games={backlog} display />
+      <Shelf title="Finalizados" games={completed} display={!backlog.length} />
       {platforms.length > 0 && (
         <section aria-label="Consoles">
           <SectionHeader title={<Counted title="Consoles" count={platforms.length} />} />
@@ -132,26 +132,29 @@ function Counted({ title, count }: { title: string; count: number }) {
   );
 }
 
-function Shelf({ title, games }: { title: string; games: readonly Game[] }) {
+function Shelf({ title, games, display }: { title: string; games: readonly Game[]; display?: boolean }) {
   const [open, setOpen] = useState(false);
+  const entries = useMemo(
+    () => (open ? games : games.slice(0, PROFILE_SHELF_PREVIEW)).map((game) => ({ game: { ...game, image_url: game.image_url ?? null } })),
+    [games, open],
+  );
   if (!games.length) return null;
   return (
     <section aria-label={title}>
       <SectionHeader
         title={<Counted title={title} count={games.length} />}
         action={
-          games.length > PROFILE_SHELF_PREVIEW && (
-            <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className={textAction}>
-              {open ? "Ver menos" : "Ver todos"}
-            </button>
-          )
+          <span className="flex items-center gap-2">
+            {games.length > PROFILE_SHELF_PREVIEW && (
+              <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className={textAction}>
+                {open ? "Ver menos" : "Ver todos"}
+              </button>
+            )}
+            {display && <GameDisplayMenu />}
+          </span>
         }
       />
-      <PosterGrid className="mt-2">
-        {(open ? games : games.slice(0, PROFILE_SHELF_PREVIEW)).map((game) => (
-          <FavoriteGameCard key={game.id} game={game} />
-        ))}
-      </PosterGrid>
+      <GameCollection entries={entries} className="mt-2" />
     </section>
   );
 }

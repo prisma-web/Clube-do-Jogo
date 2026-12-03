@@ -14,7 +14,6 @@ import {
   monthClosingStillPlayingText,
   monthClosingSubtitle,
   monthStoryMilestoneText,
-  type ClubShelfBox,
   type MonthClosing,
   type MonthStoryMilestone,
   type MonthStoryMilestoneKind,
@@ -84,31 +83,6 @@ export function MonthClosingPost({ month }: { month: string }) {
         </ButtonLink>
       </article>
     </section>
-  );
-}
-
-export function ClubShelf({ boxes, selectedMonth, onSelect }: { boxes: ClubShelfBox[]; selectedMonth: string | null; onSelect: (month: string) => void }) {
-  return (
-    <div className="overflow-x-auto pb-1">
-      <ul className="flex min-w-max items-end gap-3 px-2 pt-4" aria-label={monthClosingLabels.shelf}>
-        {boxes.map(box => {
-          const selected = box.month === selectedMonth;
-          return (
-            <li key={box.month} className="flex flex-col items-center gap-1.5">
-              {box.closed && box.game ? (
-                <button type="button" onClick={() => onSelect(box.month)} aria-pressed={selected} aria-label={`${box.label}: ${box.game.title}`} className={cn('club-shelf-box block w-16 overflow-hidden rounded-lg transition duration-200 sm:w-20', selected ? '-translate-y-2 ring-2 ring-accent' : 'opacity-80 hover:-translate-y-1 hover:opacity-100')}>
-                  <img src={gameCoverUrl(box.game.image_url)} alt="" className="aspect-[3/4] w-full object-cover" />
-                </button>
-              ) : (
-                <span className="grid aspect-[3/4] w-16 place-items-center rounded-lg border border-dashed border-separator text-label-3 sm:w-20" aria-label={`${box.label}: em andamento`}>{box.game ? <Lock className="size-3.5" /> : null}</span>
-              )}
-              <span className={cn('text-footnote', selected ? 'font-semibold text-accent-text' : 'text-label-2')}>{box.shortLabel}</span>
-            </li>
-          );
-        })}
-      </ul>
-      <div className="club-shelf-plank mx-1 h-2 rounded-full bg-fill-3" aria-hidden="true" />
-    </div>
   );
 }
 
