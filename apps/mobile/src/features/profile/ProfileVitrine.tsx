@@ -71,6 +71,11 @@ export function ProfileVitrine({ userId, name, bio, avatarUrl, avatarCrop, actio
         </View>
       ) : null}
       {settled && hand.length ? hand.length > FAN_MAX ? <ScrollingHand games={hand} /> : <FavoritesHand games={hand} /> : null}
+      {vitrine.failed && onEditFavorites && !vitrine.favorites.length ? (
+        <Pressable onPress={vitrine.retry} accessibilityRole="button" hitSlop={6} style={pressedStyle(styles.organize)}>
+          <Text style={styles.organizeLabel}>Favoritos não carregaram. Tentar novamente</Text>
+        </Pressable>
+      ) : null}
       {settled && onEditFavorites && vitrine.favorites.length ? (
         <Pressable onPress={onEditFavorites} accessibilityRole="button" hitSlop={6} style={pressedStyle(styles.organize)}>
           <Text style={styles.organizeLabel}>Organizar favoritos</Text>
@@ -140,7 +145,7 @@ function ScrollingCard({ game, center, step, cardWidth, viewport, scrollX }: {
     return { transform: [{ translateY: offset * offset * 12 }, { rotate: `${offset * 5}deg` }] };
   });
   return (
-    <Animated.View style={[{ width: step }, lean]}>
+    <Animated.View style={[{ width: step, height: cardWidth * 1.33 }, lean]}>
       <HandCard game={game} style={{ width: cardWidth }} />
     </Animated.View>
   );

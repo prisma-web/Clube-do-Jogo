@@ -166,8 +166,10 @@ export const ProfileHero = personal(function ProfileHero({
             seed={profileId}
             frameRef={frameRef}
             games={games}
-            options={favorites.data && [...entries.map((entry) => entry.game), ...(entries.length ? [] : played)]}
+            options={loading ? undefined : favorites.data && [...entries.map((entry) => entry.game), ...(entries.length ? [] : played)]}
             showcase={showcase.data}
+            failed={favorites.status === "error" || showcase.status === "error"}
+            onRetry={() => Promise.all([favorites.data ? null : favorites.refresh(), showcase.data ? null : showcase.refresh()])}
             onSave={(next) => saveShowcase(next, "Capa salva")}
             onRestore={(next) => saveShowcase(next, "A capa voltou a acompanhar seus favoritos")}
           />

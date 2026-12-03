@@ -23,6 +23,7 @@ import { Grip, useSortable } from "@/components/ui/sortable";
 import type { ProfileShowcase, ShowcaseGame } from "@clube-do-jogo/data";
 import { cn } from "@/lib/utils";
 import { userErrorMessage } from "@/lib/user-errors";
+import { EditorPending } from "./editor-pending";
 import { ShowcaseStage, type StagePanel } from "./showcase-stage";
 
 const BACKDROP_MAX = 5;
@@ -298,7 +299,7 @@ function Editor({
         )}
       </section>
 
-      <div className="sticky bottom-0 z-30 -mx-4 -mb-5 mt-6 bg-bg px-4 pb-5 pt-3 shadow-[0_-0.5px_0_var(--separator)]">
+      <div className="sticky -bottom-5 z-30 -mx-4 -mb-5 mt-6 bg-bg px-4 pb-5 pt-3 shadow-[0_-0.5px_0_var(--separator)]">
         {error && (
           <Notice tone="error" className="mb-3">
             {error}
@@ -321,6 +322,8 @@ export function ShowcaseEditor({
   games,
   options,
   showcase,
+  failed,
+  onRetry,
   onSave,
   onRestore,
 }: {
@@ -331,6 +334,8 @@ export function ShowcaseEditor({
   games: readonly ShowcaseGame[];
   options: readonly ShowcaseGame[] | undefined;
   showcase: ProfileShowcase | undefined;
+  failed: boolean;
+  onRetry: () => Promise<unknown>;
   onSave: (showcase: ProfileShowcase) => Promise<void>;
   onRestore: (showcase: ProfileShowcase) => Promise<void>;
 }) {
@@ -359,7 +364,7 @@ export function ShowcaseEditor({
             onDirtyChange={setDirty}
           />
         ) : (
-          <div className="min-h-[24rem]" aria-busy="true" />
+          <EditorPending failed={failed} onRetry={onRetry} />
         )}
       </Sheet>
     </>

@@ -10,6 +10,7 @@ import { Sheet } from "@/components/ui/sheet";
 import { Grip, useSortable } from "@/components/ui/sortable";
 import { diaryKeys, fetchFavorites, type FavoriteEntry } from "@/lib/diary";
 import { cn } from "@/lib/utils";
+import { EditorPending } from "./editor-pending";
 import { useAudienceKey, useProfileAudience } from "./profile-audience";
 import { GamePicker } from "./game-picker";
 import { personal, useDiary } from "./scope";
@@ -109,7 +110,7 @@ function Editor({
           }, "li")}
         </ol>
       )}
-      <div className="sticky bottom-0 z-30 -mx-4 -mb-5 mt-4 bg-bg px-4 pb-5 pt-3 shadow-[0_-0.5px_0_var(--separator)]">
+      <div className="sticky -bottom-5 z-30 -mx-4 -mb-5 mt-4 bg-bg px-4 pb-5 pt-3 shadow-[0_-0.5px_0_var(--separator)]">
         <Button block disabled={!changed} onClick={() => onSave(draft, initial)}>
           Salvar favoritos
         </Button>
@@ -139,7 +140,7 @@ export const FavoritesEditor = personal(function FavoritesEditor({ open, onOpenC
           }}
         />
       ) : (
-        <div className="min-h-[24rem]" aria-busy="true" />
+        <EditorPending failed={favorites.status === "error"} onRetry={favorites.refresh} />
       )}
     </Sheet>
   );

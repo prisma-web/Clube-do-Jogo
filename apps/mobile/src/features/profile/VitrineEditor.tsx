@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react';
 import { ActivityIndicator, Modal, Pressable, Text, View, useWindowDimensions, type AccessibilityActionEvent } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
@@ -26,7 +26,7 @@ import {
   type BackdropFraming,
 } from '@clube-do-jogo/domain';
 import { confirmDiscard } from '@/components/Sheet';
-import { LoadingState } from '@/components/StateViews';
+import { ErrorState, LoadingState } from '@/components/StateViews';
 import { gameCoverUrl } from '@/lib/media';
 import { pressedStyle, radii, spacing, themedStyles, typography, useThemeColors } from '@/theme';
 import { useSaveProfileShowcase } from '@/state/diary-queries';
@@ -43,29 +43,46 @@ const THUMB = 28;
 
 type BandLayout = { ids: string[]; band: BackdropBand; images: Size[] };
 
+type EditorHandle = { requestClose: () => void };
+
 export function VitrineEditor({ userId, onClose }: { userId: string; onClose: () => void }) {
   const vitrine = useVitrineData(userId);
   const styles = useStyles();
-  if (!vitrine.settled) {
-    return (
-      <Modal visible animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose}>
-        <View style={[styles.page, styles.centered]}>
-          <LoadingState />
-        </View>
-      </Modal>
-    );
-  }
+  const insets = useSafeAreaInsets();
+  const editor = useRef<EditorHandle>(null);
   return (
-    <EditorBody
-      userId={userId}
-      options={vitrine.options}
-      fixed={Boolean(vitrine.showcase?.gameIds)}
-      initialGames={vitrine.games}
-      initialFraming={framingMap(vitrine.games, vitrine.showcase?.framing)}
-      initialTone={backdropTone(vitrine.showcase?.tone).key}
-      initialIntensity={backdropIntensity(vitrine.showcase?.intensity)}
-      onClose={onClose}
-    />
+    <Modal visible animationType="slide" presentationStyle="fullScreen" onRequestClose={() => (editor.current ? editor.current.requestClose() : onClose())}>
+      <GestureHandlerRootView style={styles.page}>
+        {vitrine.editable ? (
+          <EditorBody
+            ref={editor}
+            userId={userId}
+            options={vitrine.options}
+            fixed={Boolean(vitrine.showcase?.gameIds)}
+            initialGames={vitrine.games}
+            initialFraming={framingMap(vitrine.games, vitrine.showcase?.framing)}
+            initialTone={backdropTone(vitrine.showcase?.tone).key}
+            initialIntensity={backdropIntensity(vitrine.showcase?.intensity)}
+            onClose={onClose}
+          />
+        ) : (
+          <>
+            <View style={[styles.header, { paddingTop: insets.top + spacing.xs }]}>
+              <Pressable onPress={onClose} accessibilityRole="button" hitSlop={8} style={styles.headerButton}>
+                <Text style={styles.headerCancel}>Cancelar</Text>
+              </Pressable>
+              <Text style={styles.headerTitle} accessibilityRole="header">Capa do perfil</Text>
+              <View style={styles.headerButton} />
+            </View>
+            <View style={styles.pending}>
+              {vitrine.failed
+                ? <ErrorState message="Não foi possível carregar sua capa. Confira sua conexão." onRetry={vitrine.retry} />
+                : <LoadingState />}
+            </View>
+          </>
+        )}
+      </GestureHandlerRootView>
+    </Modal>
   );
 }
 
@@ -74,7 +91,8 @@ function payloadOf(games: readonly VitrineGame[], framing: Readonly<Record<strin
   return { gameIds: ids.length ? ids : null, games: [...games], tone, intensity, framing: framingToStore(framing, ids) };
 }
 
-function EditorBody({ userId, options, fixed, initialGames, initialFraming, initialTone, initialIntensity, onClose }: {
+function EditorBody({ ref, userId, options, fixed, initialGames, initialFraming, initialTone, initialIntensity, onClose }: {
+  ref: Ref<EditorHandle>;
   userId: string;
   options: VitrineGame[];
   fixed: boolean;
@@ -141,6 +159,8 @@ function EditorBody({ userId, options, fixed, initialGames, initialFraming, init
     }
     confirmDiscard(onClose);
   }
+
+  useImperativeHandle(ref, () => ({ requestClose }));
 
   function submit() {
     save.mutate(payload, { onSuccess: onClose });
@@ -248,137 +268,135 @@ function EditorBody({ userId, options, fixed, initialGames, initialFraming, init
   const bandGesture = Gesture.Simultaneous(Gesture.Simultaneous(pan, pinch), Gesture.Exclusive(doubleTap, tap));
 
   return (
-    <Modal visible animationType="slide" presentationStyle="fullScreen" onRequestClose={requestClose}>
-      <GestureHandlerRootView style={styles.page}>
-        <View style={[styles.header, { paddingTop: insets.top + spacing.xs }]}>
-          <Pressable onPress={requestClose} accessibilityRole="button" hitSlop={8} style={styles.headerButton}>
-            <Text style={styles.headerCancel}>Cancelar</Text>
-          </Pressable>
-          <Text style={styles.headerTitle} accessibilityRole="header">Capa do perfil</Text>
-          <Pressable
-            onPress={submit}
-            disabled={!canSave}
-            accessibilityRole="button"
-            accessibilityState={{ disabled: !canSave, busy: save.isPending }}
-            hitSlop={8}
-            style={[styles.headerButton, styles.headerTrailing]}
-          >
-            {save.isPending ? <ActivityIndicator color={colors.violet400} /> : (
-              <Text style={[styles.headerSave, !canSave && styles.headerSaveDisabled]}>Salvar</Text>
-            )}
-          </Pressable>
+    <>
+      <View style={[styles.header, { paddingTop: insets.top + spacing.xs }]}>
+        <Pressable onPress={requestClose} accessibilityRole="button" hitSlop={8} style={styles.headerButton}>
+          <Text style={styles.headerCancel}>Cancelar</Text>
+        </Pressable>
+        <Text style={styles.headerTitle} accessibilityRole="header">Capa do perfil</Text>
+        <Pressable
+          onPress={submit}
+          disabled={!canSave}
+          accessibilityRole="button"
+          accessibilityState={{ disabled: !canSave, busy: save.isPending }}
+          hitSlop={8}
+          style={[styles.headerButton, styles.headerTrailing]}
+        >
+          {save.isPending ? <ActivityIndicator color={colors.violet400} /> : (
+            <Text style={[styles.headerSave, !canSave && styles.headerSaveDisabled]}>Salvar</Text>
+          )}
+        </Pressable>
+      </View>
+      {save.error ? <Text style={styles.error}>{save.error.message}</Text> : null}
+
+      <GestureDetector gesture={bandGesture}>
+        <View accessibilityLabel="Prévia da capa" accessibilityHint="Arraste um jogo para enquadrar, pince para aproximar ou afastar e toque duas vezes para voltar ao enquadramento automático.">
+          <VitrineBand
+            seed={userId}
+            games={chosen}
+            framing={framing}
+            tone={tone}
+            intensity={intensity}
+            width={width}
+            live={live}
+            selectedId={selectedId}
+            revealOnLoad={false}
+            blank
+            onSizes={setImageSizes}
+          />
         </View>
-        {save.error ? <Text style={styles.error}>{save.error.message}</Text> : null}
+      </GestureDetector>
+      <Text style={styles.hint}>
+        {chosen.length ? 'Arraste para enquadrar, pince para aproximar ou afastar, toque duas vezes para voltar ao automático.' : 'Escolha pelo menos um jogo para a capa.'}
+      </Text>
 
-        <GestureDetector gesture={bandGesture}>
-          <View accessibilityLabel="Prévia da capa" accessibilityHint="Arraste um jogo para enquadrar, pince para aproximar ou afastar e toque duas vezes para voltar ao enquadramento automático.">
-            <VitrineBand
-              seed={userId}
-              games={chosen}
-              framing={framing}
-              tone={tone}
-              intensity={intensity}
-              width={width}
-              live={live}
-              selectedId={selectedId}
-              revealOnLoad={false}
-              blank
-              onSizes={setImageSizes}
-            />
-          </View>
-        </GestureDetector>
-        <Text style={styles.hint}>
-          {chosen.length ? 'Arraste para enquadrar, pince para aproximar ou afastar, toque duas vezes para voltar ao automático.' : 'Escolha pelo menos um jogo para a capa.'}
-        </Text>
+      <ScrollView style={styles.scroll} contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.xl }]} scrollEnabled={!dragging}>
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>Jogos na capa</Text>
+          <Text style={styles.sectionCount}>{chosen.length}/{FAVORITE_SLOTS}</Text>
+        </View>
+        {chosen.length ? (
+          <SortableGames
+            games={chosen}
+            selectedId={selectedId}
+            onReorder={setOrder}
+            renderAction={game => (
+              <Pressable onPress={() => remove(game.id)} accessibilityRole="button" accessibilityLabel={`Tirar ${game.title} da capa`} style={rowStyles.action}>
+                <Ionicons name="close" size={18} color={colors.zinc400} />
+              </Pressable>
+            )}
+            onDragging={setDragging}
+          />
+        ) : null}
+        {fixed ? (
+          <Pressable onPress={restore} disabled={save.isPending} accessibilityRole="button" style={pressedStyle(styles.restore)}>
+            <Ionicons name="refresh" size={18} color={colors.violet300} />
+            <Text style={styles.restoreLabel}>Restaurar capa automática</Text>
+          </Pressable>
+        ) : (
+          <Text style={styles.muted}>Automática: acompanha seus favoritos até você mudar algo aqui.</Text>
+        )}
 
-        <ScrollView style={styles.scroll} contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.xl }]} scrollEnabled={!dragging}>
-          <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>Jogos na capa</Text>
-            <Text style={styles.sectionCount}>{chosen.length}/{FAVORITE_SLOTS}</Text>
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>Outros jogos</Text>
+        </View>
+        {full && others.length ? <Text style={styles.muted}>A capa mostra até {FAVORITE_SLOTS} jogos. Tire um para adicionar outro.</Text> : null}
+        {others.length ? (
+          <View style={rowStyles.card}>
+            {others.map((game, index) => (
+              <Pressable
+                key={game.id}
+                onPress={() => add(game.id)}
+                disabled={full}
+                accessibilityRole="button"
+                accessibilityLabel={`Adicionar ${game.title} à capa`}
+                accessibilityState={{ disabled: full }}
+                style={[styles.row, index > 0 && styles.separated, full && styles.rowDisabled]}
+              >
+                <Image source={{ uri: gameCoverUrl(game.image_url) }} style={rowStyles.cover} contentFit="cover" />
+                <Text style={rowStyles.rowTitle} numberOfLines={1}>{game.title}</Text>
+                <Ionicons name="add-circle-outline" size={22} color={full ? colors.zinc600 : colors.violet400} />
+              </Pressable>
+            ))}
           </View>
-          {chosen.length ? (
-            <SortableGames
-              games={chosen}
-              selectedId={selectedId}
-              onReorder={setOrder}
-              renderAction={game => (
-                <Pressable onPress={() => remove(game.id)} accessibilityRole="button" accessibilityLabel={`Tirar ${game.title} da capa`} style={rowStyles.action}>
-                  <Ionicons name="close" size={18} color={colors.zinc400} />
-                </Pressable>
-              )}
-              onDragging={setDragging}
-            />
-          ) : null}
-          {fixed ? (
-            <Pressable onPress={restore} disabled={save.isPending} accessibilityRole="button" style={pressedStyle(styles.restore)}>
-              <Ionicons name="refresh" size={18} color={colors.violet300} />
-              <Text style={styles.restoreLabel}>Restaurar capa automática</Text>
-            </Pressable>
-          ) : (
-            <Text style={styles.muted}>Automática: acompanha seus favoritos até você mudar algo aqui.</Text>
-          )}
+        ) : byId.size ? null : (
+          <Text style={styles.muted}>Marque jogos como favoritos para usá-los na capa.</Text>
+        )}
 
-          <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>Outros jogos</Text>
-          </View>
-          {full && others.length ? <Text style={styles.muted}>A capa mostra até {FAVORITE_SLOTS} jogos. Tire um para adicionar outro.</Text> : null}
-          {others.length ? (
-            <View style={rowStyles.card}>
-              {others.map((game, index) => (
-                <Pressable
-                  key={game.id}
-                  onPress={() => add(game.id)}
-                  disabled={full}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Adicionar ${game.title} à capa`}
-                  accessibilityState={{ disabled: full }}
-                  style={[styles.row, index > 0 && styles.separated, full && styles.rowDisabled]}
-                >
-                  <Image source={{ uri: gameCoverUrl(game.image_url) }} style={rowStyles.cover} contentFit="cover" />
-                  <Text style={rowStyles.rowTitle} numberOfLines={1}>{game.title}</Text>
-                  <Ionicons name="add-circle-outline" size={22} color={full ? colors.zinc600 : colors.violet400} />
-                </Pressable>
-              ))}
-            </View>
-          ) : byId.size ? null : (
-            <Text style={styles.muted}>Marque jogos como favoritos para usá-los na capa.</Text>
-          )}
-
-          <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>Cor</Text>
-            <Text style={styles.sectionCount}>{tone.label}</Text>
-          </View>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.swatches}>
-            {BACKDROP_TONES.map(entry => {
-              const selected = entry.key === toneKey;
-              return (
-                <Pressable
-                  key={entry.key}
-                  onPress={() => setToneKey(entry.key)}
-                  accessibilityRole="radio"
-                  accessibilityLabel={entry.label}
-                  accessibilityState={{ checked: selected }}
-                  style={styles.swatchTarget}
-                >
-                  <View style={[styles.swatch, { backgroundColor: entry.saturation > 0 || entry.key === 'accent' ? toneColor(entry, colors.violet400) : `hsl(0, 0%, ${Math.round(42 * entry.depth)}%)` }]}>
-                    {selected ? <View style={styles.swatchRing} /> : null}
-                  </View>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
-          {tone.saturation > 0 || tone.key === 'accent' ? (
-            <View style={styles.intensity}>
-              <View style={styles.sectionHeader}>
-                <Text style={styles.sectionTitle}>Intensidade da cor</Text>
-                <Text style={styles.sectionCount}>{intensity}%</Text>
-              </View>
-              <IntensitySlider value={intensity} color={toneColor(tone, colors.violet400)} onChange={setIntensity} />
-            </View>
-          ) : null}
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>Cor</Text>
+          <Text style={styles.sectionCount}>{tone.label}</Text>
+        </View>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.swatches}>
+          {BACKDROP_TONES.map(entry => {
+            const selected = entry.key === toneKey;
+            return (
+              <Pressable
+                key={entry.key}
+                onPress={() => setToneKey(entry.key)}
+                accessibilityRole="radio"
+                accessibilityLabel={entry.label}
+                accessibilityState={{ checked: selected }}
+                style={styles.swatchTarget}
+              >
+                <View style={[styles.swatch, { backgroundColor: entry.saturation > 0 || entry.key === 'accent' ? toneColor(entry, colors.violet400) : `hsl(0, 0%, ${Math.round(42 * entry.depth)}%)` }]}>
+                  {selected ? <View style={styles.swatchRing} /> : null}
+                </View>
+              </Pressable>
+            );
+          })}
         </ScrollView>
-      </GestureHandlerRootView>
-    </Modal>
+        {tone.saturation > 0 || tone.key === 'accent' ? (
+          <View style={styles.intensity}>
+            <View style={styles.sectionHeader}>
+              <Text style={styles.sectionTitle}>Intensidade da cor</Text>
+              <Text style={styles.sectionCount}>{intensity}%</Text>
+            </View>
+            <IntensitySlider value={intensity} color={toneColor(tone, colors.violet400)} onChange={setIntensity} />
+          </View>
+        ) : null}
+      </ScrollView>
+    </>
   );
 }
 
@@ -460,7 +478,7 @@ function IntensitySlider({ value, color, onChange }: { value: number; color: str
 
 const useStyles = themedStyles(colors => ({
   page: { flex: 1, backgroundColor: colors.background },
-  centered: { alignItems: 'center', justifyContent: 'center' },
+  pending: { flex: 1, justifyContent: 'center', padding: spacing.lg },
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.sm, paddingBottom: spacing.xs },
   headerButton: { minWidth: 88, minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.sm },
   headerTrailing: { alignItems: 'flex-end' },

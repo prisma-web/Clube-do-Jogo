@@ -17,10 +17,13 @@ export interface ProfileShowcase {
 
 export const DEFAULT_SHOWCASE: ProfileShowcase = { gameIds: null, games: [], tone: null, framing: null, intensity: null };
 
+const UNDEFINED_COLUMN = '42703';
+
 export async function fetchProfileShowcase(supabase: DataSupabaseClient, userId: string): Promise<ProfileShowcase> {
   const showcase = await readShowcase(supabase, userId);
   if (!showcase.gameIds) return showcase;
-  const { data } = await supabase.from('games').select('id,title,image_url').in('id', showcase.gameIds);
+  const { data, error } = await supabase.from('games').select('id,title,image_url').in('id', showcase.gameIds);
+  if (error) throw error;
   return { ...showcase, games: data ?? [] };
 }
 
@@ -29,8 +32,8 @@ async function readShowcase(supabase: DataSupabaseClient, userId: string): Promi
   if (!publicProfile.error) return showcaseOf(publicProfile.data);
   const read = (columns: string) => supabase.from('profiles').select(columns).eq('id', userId).maybeSingle();
   let { data, error } = await read('backdrop_game_ids,backdrop_tone,backdrop_framing,backdrop_intensity');
-  if (error) ({ data, error } = await read('backdrop_game_ids,backdrop_tone,backdrop_framing'));
-  if (error) return DEFAULT_SHOWCASE;
+  if (error?.code === UNDEFINED_COLUMN) ({ data, error } = await read('backdrop_game_ids,backdrop_tone,backdrop_framing'));
+  if (error) throw error;
   return showcaseOf(data);
 }
 

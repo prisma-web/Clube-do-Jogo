@@ -60,13 +60,21 @@ export function useVitrineData(userId: string) {
     [entries, played, showcase.data],
   );
   const hand = useMemo(() => entries.filter(entry => !isFavoriteHidden(entry)).map(entry => entry.game), [entries]);
+  const settled = !favorites.isLoading && !showcase.isLoading && (games.length > 0 || (!logs.isLoading && !profile.isLoading));
+  const loaded = Boolean(favorites.data && showcase.data);
   return {
     favorites: entries,
     options: entries.length ? entries.map(entry => entry.game) : played,
     showcase: showcase.data,
     hand,
     games,
-    settled: !favorites.isLoading && !showcase.isLoading && (games.length > 0 || (!logs.isLoading && !profile.isLoading)),
+    settled,
+    editable: settled && loaded,
+    failed: [favorites, showcase].some(query => !query.data && !query.isFetching && (query.isError || query.isPaused)),
+    retry: () => {
+      if (!favorites.data) void favorites.refetch();
+      if (!showcase.data) void showcase.refetch();
+    },
   };
 }
 

@@ -69,7 +69,7 @@ test('an automatic cover asks for no games', async () => {
 test('falls back to the profile row, then to the columns before intensity existed', async () => {
   const { supabase, calls } = fakeSupabase({
     rpc: { error: { message: 'missing' } },
-    selects: [{ error: { message: 'column backdrop_intensity does not exist' } }, { data: { ...row, backdrop_intensity: undefined, backdrop_game_ids: [] } }],
+    selects: [{ error: { code: '42703', message: 'column backdrop_intensity does not exist' } }, { data: { ...row, backdrop_intensity: undefined, backdrop_game_ids: [] } }],
   });
   const showcase = await fetchProfileShowcase(supabase, 'u1');
   assert.equal(showcase.gameIds, null, 'an empty list means no chosen games');
@@ -79,9 +79,12 @@ test('falls back to the profile row, then to the columns before intensity existe
   assert.deepEqual(selects, ['backdrop_game_ids,backdrop_tone,backdrop_framing,backdrop_intensity', 'backdrop_game_ids,backdrop_tone,backdrop_framing']);
 });
 
-test('an unreadable profile shows the default showcase', async () => {
-  const { supabase } = fakeSupabase({ rpc: { error: { message: 'x' } }, selects: [{ error: { message: 'x' } }, { error: { message: 'x' } }] });
-  assert.deepEqual(await fetchProfileShowcase(supabase, 'u1'), DEFAULT_SHOWCASE);
+test('a failed read throws instead of passing for an empty showcase', async () => {
+  const offline = { error: { code: '', message: 'Failed to fetch' } };
+  const profile = fakeSupabase({ rpc: offline, selects: [offline, { data: row }] });
+  await assert.rejects(fetchProfileShowcase(profile.supabase, 'u1'), { message: 'Failed to fetch' });
+  const games = fakeSupabase({ rpc: { data: row }, selects: [offline] });
+  await assert.rejects(fetchProfileShowcase(games.supabase, 'u1'), { message: 'Failed to fetch' });
 });
 
 test('saving keeps at most five games and clears an empty choice', async () => {
