@@ -231,7 +231,7 @@ const crossing: ThemeColors = {
   surfaceSoft: '#fcf3dc',
   surfaceSofter: '#fffbef',
   surfaceDeep: '#f5e9c8',
-  bubble: '#cfe3ba',
+  bubble: '#d7e9c6',
   selected: '#fff8e7',
   card: '#fff8e7',
   hairline: 'rgba(138,90,52,0.22)',

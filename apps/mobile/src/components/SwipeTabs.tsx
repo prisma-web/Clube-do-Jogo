@@ -23,6 +23,7 @@ export type SwipeTabOption<T extends string> = {
   value: T;
   label: string;
   icon?: IconName;
+  count?: number;
   accessibilityLabel?: string;
 };
 
@@ -76,12 +77,13 @@ export function SegmentedTabs<T extends string>({ options, value, onChange, acce
               onChange(option.value);
             }}
             accessibilityRole="tab"
-            accessibilityLabel={option.accessibilityLabel ?? option.label}
+            accessibilityLabel={option.accessibilityLabel ?? (option.count ? `${option.label}, ${option.count}` : option.label)}
             accessibilityState={{ selected: active }}
             style={({ pressed }) => [styles.segment, pressed && !active && styles.segmentPressed]}
           >
             {option.icon ? <Ionicons name={option.icon} size={14} color={active ? colors.violet300 : colors.zinc500} /> : null}
             <Text style={[styles.label, active && styles.labelActive]} numberOfLines={1}>{option.label}</Text>
+            {option.count ? <Text style={[styles.count, active && styles.countActive]}>{option.count}</Text> : null}
           </Pressable>
         );
       })}
@@ -246,5 +248,7 @@ const useStyles = themedStyles(colors => ({
   segment: { flex: 1, minHeight: 40, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xs, paddingHorizontal: spacing.xs, borderRadius: radii.full },
   segmentPressed: { opacity: 0.7 },
   label: { fontSize: 13, fontWeight: '600', color: colors.zinc400, flexShrink: 1 },
+  count: { fontSize: 13, fontWeight: '800', color: colors.zinc400, fontVariant: ['tabular-nums'] },
+  countActive: { color: colors.violet300 },
   labelActive: { color: colors.foreground, fontWeight: '800' },
 }));

@@ -80,8 +80,8 @@ export function ClubShelfEntry() {
   return (
     <Pressable onPress={() => openShelf(router)} accessibilityRole="button" accessibilityLabel={`${monthClosingLabels.shelf}, ${closed.length} ${closed.length === 1 ? 'mês fechado' : 'meses fechados'}`} testID="club-shelf-entry" style={styles.entry}>
       <View style={styles.flex}>
-        <Text style={styles.entryTitle}>{monthClosingLabels.shelf}</Text>
-        <Text style={styles.muted} numberOfLines={1}>{closed.length} {closed.length === 1 ? 'mês fechado' : 'meses fechados'} · {last.game!.title} foi o último</Text>
+        <Text style={styles.entryTitle}>{monthClosingLabels.shelf} <Text style={styles.entryCount}>{closed.length}</Text></Text>
+        <Text style={styles.muted} numberOfLines={1}>Último: {last.game!.title}</Text>
       </View>
       <View style={styles.entryCovers}>
         {closed.slice(-3).map((box, index) => <Image key={box.month} source={{ uri: gameCoverUrl(box.game!.image_url) }} style={[styles.entryCover, index > 0 && styles.entryCoverOverlap]} contentFit="cover" />)}
@@ -237,6 +237,7 @@ const useStyles = themedStyles((colors, { decor }) => ({
   cta: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: spacing.xs, minHeight: 36, borderRadius: radii.full, backgroundColor: colors.violet600, paddingHorizontal: spacing.lg, ...decorInk(decor) },
   ctaText: { ...typography.small, fontWeight: '800', color: colors.primaryOn, ...decorInkText(decor) },
   entry: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, borderRadius: radii.xl, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.surfaceSoft, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, ...decorPanel(decor) },
+  entryCount: { fontWeight: '400', color: colors.zinc400 },
   entryTitle: { ...typography.small, fontWeight: '800', color: colors.foreground },
   entryCovers: { flexDirection: 'row' },
   entryCover: { width: 24, height: 32, borderRadius: 4, borderWidth: 1, borderColor: colors.hairline },

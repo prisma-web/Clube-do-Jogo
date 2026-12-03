@@ -104,6 +104,17 @@ export function ClubGameDecisionFlow({ decision, onDecision, onClose, onBusyChan
       {errorMessage ? <Text style={styles.error} accessibilityRole="alert">{errorMessage}</Text> : null}
       {redoChange.isError ? <Text style={styles.error} accessibilityRole="alert">{redoChange.error.message}</Text> : null}
       <View style={styles.actions}>
+        {canContinueUndo ? (
+          <Button
+            label="Continuar voltando"
+            variant="primary"
+            loading={previewUndo.isPending}
+            disabled={busy}
+            accessibilityLabel="Continuar voltando pelos ciclos anteriores"
+            style={styles.actionButton}
+            onPress={() => beginUndo(result.previousUndoEventId as string)}
+          />
+        ) : null}
         {canRedo ? (
           <Button
             label="Refazer"
@@ -115,17 +126,6 @@ export function ClubGameDecisionFlow({ decision, onDecision, onClose, onBusyChan
             onPress={() => redoChange.mutate({ eventId: result.redoEventId }, {
               onSuccess: redone => onDecision({ kind: 'applied', result: redone }),
             })}
-          />
-        ) : null}
-        {canContinueUndo ? (
-          <Button
-            label="Continuar voltando"
-            variant="primary"
-            loading={previewUndo.isPending}
-            disabled={busy}
-            accessibilityLabel="Continuar voltando pelos ciclos anteriores"
-            style={styles.actionButton}
-            onPress={() => beginUndo(result.previousUndoEventId as string)}
           />
         ) : null}
       </View>

@@ -185,7 +185,6 @@ export default function DiscoverScreen() {
                 ))}
               </View>
   
-              <Text style={styles.count}>{items.length} {items.length === 1 ? 'jogo' : 'jogos'}</Text>
             </View>
           }
           ListEmptyComponent={
@@ -297,7 +296,6 @@ const useStyles = themedStyles(colors => ({
   },
   filterBadgeText: { fontSize: 9, fontWeight: '900', color: colors.primaryOn },
   chipsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginBottom: spacing.md },
-  count: { ...typography.tiny, color: colors.zinc500, marginBottom: spacing.md },
   addButton: {
     width: 32,
     height: 32,

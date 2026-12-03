@@ -265,8 +265,12 @@ export default function GameDetailScreen() {
               <SummaryRow
                 icon="calendar-outline"
                 label={`Jogou em ${dayFormat.format(parseDay(lastLog.played_on)).replace('.', '')}`}
-                value={lastLog.liked ? '♥' : undefined}
-                extra={<Stars rating={lastLog.rating} size={13} />}
+                extra={(
+                  <>
+                    <Stars rating={lastLog.rating} size={13} />
+                    {lastLog.liked ? <Ionicons name="heart" size={13} color={colors.pink400} accessibilityLabel="Curti" /> : null}
+                  </>
+                )}
                 onPress={() => actions.openLog(diaryGame, lastLog)}
                 separated
               />
@@ -419,7 +423,7 @@ function relationTitle(relation: GameClubRelation) {
 function relationDetail(relation: GameClubRelation) {
   if (relation.kind === 'voting') {
     const count = relation.would_play ?? 0;
-    return `${count} ${count === 1 ? 'jogaria' : 'jogariam'}`;
+    return count ? `${count} ${count === 1 ? 'jogaria' : 'jogariam'}` : undefined;
   }
   return formatMonth(relation.month);
 }

@@ -13,7 +13,7 @@ import { FavoritesSheet } from '@/features/profile/FavoritesSheet';
 import { shareProfile } from '@/features/profile/share-profile';
 import { VitrineEditor } from '@/features/profile/VitrineEditor';
 import { RETROSPECTIVE_SEASON_HINT, retrospectiveViewParams } from '@/features/retrospective';
-import { getRetrospectiveAvailability } from '@clube-do-jogo/domain';
+import { getRetrospectiveAvailability, type AvatarCrop } from '@clube-do-jogo/domain';
 import { useApp } from '@/state/app-provider';
 import { useClubBadges } from '@/state/badge-queries';
 import { useFavorites } from '@/state/diary-queries';
@@ -46,13 +46,13 @@ export default function ProfileScreen() {
   }
   const person = data.profile;
 
-  function saveProfile(input: { name: string; bio: string; avatarUrl: string | null }) {
+  function saveProfile(input: { name: string; bio: string; avatarUrl: string | null; avatarCrop: AvatarCrop | null }) {
     updateProfile.mutate(
       {
         name: input.name.trim() || null,
         bio: input.bio.trim() || null,
         avatar_url: input.avatarUrl,
-        avatar_crop: input.avatarUrl === person.avatar_url ? person.avatar_crop ?? null : null,
+        avatar_crop: input.avatarCrop,
       },
       { onSuccess: () => setEditOpen(false) },
     );

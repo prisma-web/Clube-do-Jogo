@@ -63,6 +63,24 @@ for (const theme of themes) {
     assert.deepEqual(failures(colors, largeTextAndIcons, CONTRAST_LARGE_TEXT), []);
   });
 
+  test(`${theme.name}: cartões e balões se destacam do fundo onde estão`, () => {
+    const page = composed(colors, []);
+    const card = composed(colors, ['surfaceSofter']);
+    assert.ok(contrastRatio(card, page) >= 1.1, `cartão sobre a página: ${contrastRatio(card, page).toFixed(2)}`);
+    for (const back of [page, card]) {
+      const ratio = contrastRatio(colors.bubble, back);
+      assert.ok(ratio >= 1.1, `balão sobre ${back}: ${ratio.toFixed(2)}`);
+    }
+  });
+
+  test(`${theme.name}: texto do balão e da opção escolhida tem contraste 4,5:1`, () => {
+    const texts: readonly Token[] = ['foreground', 'zinc300', 'zinc400', 'violet300', 'amber300', 'red300'];
+    const found = (['bubble', 'selected'] as const).flatMap(back => texts
+      .filter(text => contrastRatio(colors[text], colors[back]) < CONTRAST_BODY_TEXT)
+      .map(text => `${text} sobre ${back}`));
+    assert.deepEqual(found, []);
+  });
+
   test(`${theme.name}: texto sobre botões e selos cheios tem contraste 4,5:1`, () => {
     const found = filledControls
       .map(([text, fill]) => [text, fill, contrastRatio(colors[text], colors[fill])] as const)

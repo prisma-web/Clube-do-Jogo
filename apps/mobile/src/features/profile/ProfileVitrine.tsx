@@ -12,6 +12,7 @@ import {
 import { imageArrival } from '@/lib/image-arrival';
 import { gameCoverUrl } from '@/lib/media';
 import { Avatar } from '@/components/Avatar';
+import { CountColumns } from '@/components/CountColumns';
 import { pressedStyle, radii, spacing, themedStyles, typography } from '@/theme';
 import { useProfileStats } from '@/state/diary-queries';
 import { VitrineBand, framingMap, useVitrineData, type VitrineGame } from './VitrineBand';
@@ -61,14 +62,7 @@ export function ProfileVitrine({ userId, name, bio, avatarUrl, avatarCrop, actio
       {actions ? <View style={styles.actions}>{actions}</View> : null}
       {bio ? <Text style={styles.bio}>{bio}</Text> : null}
       {stats.isLoading || numbers.length ? (
-        <View style={styles.numbers} accessibilityLabel="Números do perfil">
-          {numbers.map(({ key, value, label }) => (
-            <View key={key} style={styles.number} accessible accessibilityLabel={`${value} ${label}`}>
-              <Text style={styles.numberValue} numberOfLines={1}>{value}</Text>
-              <Text style={styles.numberLabel} numberOfLines={1}>{label}</Text>
-            </View>
-          ))}
-        </View>
+        <CountColumns counts={numbers} accessibilityLabel="Números do perfil" style={styles.numbers} />
       ) : null}
       {settled && hand.length ? hand.length > FAN_MAX ? <ScrollingHand games={hand} /> : <FavoritesHand games={hand} /> : null}
       {vitrine.failed && onEditFavorites && !vitrine.favorites.length ? (
@@ -189,10 +183,7 @@ const useStyles = themedStyles(colors => ({
   name: { ...typography.h2, fontSize: 24, color: colors.foreground },
   actions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
   bio: { fontSize: 14, lineHeight: 20, color: colors.zinc300, marginTop: spacing.md },
-  numbers: { flexDirection: 'row', justifyContent: 'center', minHeight: 48, marginTop: spacing.lg },
-  number: { flex: 1, maxWidth: 128, minWidth: 0, alignItems: 'center', justifyContent: 'center', gap: 1 },
-  numberValue: { fontSize: 18, fontWeight: '800', color: colors.foreground, fontVariant: ['tabular-nums'] },
-  numberLabel: { fontSize: 13, color: colors.zinc400 },
+  numbers: { marginTop: spacing.lg },
   scrollingHand: { marginTop: spacing.lg, marginHorizontal: -spacing.lg },
   organize: { alignSelf: 'center', minHeight: 36, justifyContent: 'center', paddingHorizontal: spacing.md },
   organizeLabel: { fontSize: 14, fontWeight: '600', color: colors.violet300 },

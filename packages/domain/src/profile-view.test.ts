@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { profileDiarySummary, profileNumbers, profileTabs } from './profile-view';
+import { profileDiaryNumbers, profileDiarySummary, profileNumbers, profileTabs } from './profile-view';
 
 const tabs = (input: Parameters<typeof profileTabs>[0]) => profileTabs(input).map(tab => tab.label);
 
@@ -36,4 +36,11 @@ test('the diary summary leaves zeros out and agrees in number', () => {
   assert.equal(profileDiarySummary({ games_this_year: 0, finished: 0, reviews: 0 }, 2026), '');
   assert.equal(profileDiarySummary({ games_this_year: 7, finished: 1, reviews: 0 }, 2026), '7 jogos em 2026 · 1 finalizado');
   assert.equal(profileDiarySummary({ games_this_year: 1, finished: 6, reviews: 2 }, 2026), '1 jogo em 2026 · 6 finalizados · 2 resenhas');
+});
+
+test('diary numbers pair each count with its label and leave zeros out', () => {
+  assert.deepEqual(profileDiaryNumbers({ games_this_year: 7, finished: 1, reviews: 0 }, 2026), [
+    { key: 'games_this_year', value: '7', label: 'jogos em 2026' },
+    { key: 'finished', value: '1', label: 'finalizado' },
+  ]);
 });

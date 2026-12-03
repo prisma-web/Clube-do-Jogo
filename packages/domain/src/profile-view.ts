@@ -26,17 +26,19 @@ export function profileNumbers(stats: Pick<VisibleProfileStats, ProfileNumber>) 
   }));
 }
 
-export function profileDiarySummary(
-  stats: Pick<VisibleProfileStats, 'games_this_year' | 'finished' | 'reviews'>,
-  year: number,
-): string {
-  const parts: ReadonlyArray<[number, string, string]> = [
-    [stats.games_this_year, `jogo em ${year}`, `jogos em ${year}`],
-    [stats.finished, 'finalizado', 'finalizados'],
-    [stats.reviews, 'resenha', 'resenhas'],
+type DiaryStats = Pick<VisibleProfileStats, 'games_this_year' | 'finished' | 'reviews'>;
+
+export function profileDiaryNumbers(stats: DiaryStats, year: number) {
+  const numbers: ReadonlyArray<[keyof DiaryStats, string, string]> = [
+    ['games_this_year', `jogo em ${year}`, `jogos em ${year}`],
+    ['finished', 'finalizado', 'finalizados'],
+    ['reviews', 'resenha', 'resenhas'],
   ];
-  return parts
-    .filter(([count]) => count > 0)
-    .map(([count, one, many]) => `${format(count)} ${count === 1 ? one : many}`)
-    .join(' · ');
+  return numbers
+    .filter(([key]) => stats[key] > 0)
+    .map(([key, one, many]) => ({ key, value: format(stats[key]), label: stats[key] === 1 ? one : many }));
+}
+
+export function profileDiarySummary(stats: DiaryStats, year: number): string {
+  return profileDiaryNumbers(stats, year).map(({ value, label }) => `${value} ${label}`).join(' · ');
 }

@@ -34,7 +34,7 @@ export default function ActivityScreen() {
   const notifications = useNotifications();
   const unread = notifications.data?.filter(item => !item.read_at).length ?? 0;
   const options: ReadonlyArray<SwipeTabOption<Tab>> = [
-    { value: 'notificacoes', label: unread ? `Notificações · ${unread}` : 'Notificações' },
+    { value: 'notificacoes', label: 'Notificações', count: unread },
     { value: 'amigos', label: 'Amigos' },
   ];
   return (

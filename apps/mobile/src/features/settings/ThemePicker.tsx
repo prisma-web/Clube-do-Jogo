@@ -35,11 +35,7 @@ export function ThemePicker({ value, unlockedThemeIds, saving, onSelect }: {
             style={[styles.option, selected && styles.optionSelected]}
             testID={`settings-theme-${theme.id}`}
           >
-            <View style={[styles.swatches, !unlocked && styles.swatchesLocked]} accessible={false}>
-              {theme.colors.map(color => (
-                <View key={color} style={[styles.swatch, { backgroundColor: color }]} />
-              ))}
-            </View>
+            <ThemeSwatches colors={theme.colors} locked={!unlocked} />
             <View style={styles.optionFooter}>
               <Text style={[styles.optionName, selected && styles.optionNameSelected]} numberOfLines={1}>
                 {theme.name}
@@ -51,6 +47,17 @@ export function ThemePicker({ value, unlockedThemeIds, saving, onSelect }: {
           </Pressable>
         );
       })}
+    </View>
+  );
+}
+
+export function ThemeSwatches({ colors, locked = false }: { colors: readonly string[]; locked?: boolean }) {
+  const styles = useStyles();
+  return (
+    <View style={[styles.swatches, locked && styles.swatchesLocked]} accessible={false}>
+      {colors.map(color => (
+        <View key={color} style={[styles.swatch, { backgroundColor: color }]} />
+      ))}
     </View>
   );
 }

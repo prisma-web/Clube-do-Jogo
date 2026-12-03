@@ -6,13 +6,14 @@ import { useRouter } from 'expo-router';
 import {
   PROFILE_SHELF_PREVIEW,
   parseDay,
-  profileDiarySummary,
+  profileDiaryNumbers,
   profileTabs,
   ratingDistribution,
   type Game,
   type ProfileTab,
   type ProfileWithGames,
 } from '@clube-do-jogo/domain';
+import { CountColumns } from '@/components/CountColumns';
 import { EmptyState, ErrorState, LoadingState } from '@/components/StateViews';
 import { SegmentedTabs, SwipePanels } from '@/components/SwipeTabs';
 import { BadgeShelf } from '@/features/badges/ClubBadges';
@@ -102,7 +103,7 @@ function Diary({ userId, own }: { userId: string; own: boolean }) {
   const logs = useDiaryLogs(userId);
   const numbers = stats.data?.visible ? stats.data : null;
   const recent = logs.data?.pages[0]?.entries.slice(0, 8) ?? [];
-  const summary = numbers ? profileDiarySummary(numbers, new Date().getFullYear()) : '';
+  const totals = numbers ? profileDiaryNumbers(numbers, new Date().getFullYear()) : [];
 
   if (logs.isLoading) return <LoadingState label="Carregando diário…" />;
   if (logs.isError) return <ErrorState message={logs.error.message} onRetry={() => void logs.refetch()} />;
@@ -118,7 +119,7 @@ function Diary({ userId, own }: { userId: string; own: boolean }) {
   return (
     <View style={styles.sections}>
       <Section title="Diário recente" action={own ? { label: 'Ver tudo', onPress: () => router.navigate('/(app)/(tabs)/diario') } : null}>
-        {summary ? <Text style={styles.summary}>{summary}</Text> : null}
+        {totals.length ? <CountColumns counts={totals} accessibilityLabel="Números do diário" /> : null}
         <View style={styles.card}>
           {recent.map((entry, index) => (
             <Pressable
@@ -232,7 +233,6 @@ const useStyles = themedStyles(colors => ({
   sectionCount: { fontWeight: '400', color: colors.zinc400, fontVariant: ['tabular-nums'] },
   action: { justifyContent: 'center' },
   actionLabel: { fontSize: 14, fontWeight: '700', color: colors.violet300 },
-  summary: { fontSize: 13, color: colors.zinc400, fontVariant: ['tabular-nums'] },
   card: { borderRadius: radii.xl, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.surfaceSofter, paddingHorizontal: spacing.md },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm },
   separated: { borderTopWidth: 1, borderTopColor: colors.hairline },
