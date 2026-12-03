@@ -45,7 +45,7 @@ export async function saveBlock(supabase: DataSupabaseClient, userId: string, pr
 }
 
 export async function fetchSharedClubs(supabase: DataSupabaseClient, profileId: string): Promise<string[]> {
-  const { data, error } = await supabase.from('club_memberships').select('club_id').eq('user_id', profileId);
+  const { data, error } = await supabase.from('club_memberships').select('club_id').eq('user_id', profileId).eq('status', 'active');
   if (error) throw error;
   return data.map(row => row.club_id);
 }
