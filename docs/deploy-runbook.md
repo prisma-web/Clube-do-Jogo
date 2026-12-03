@@ -240,7 +240,10 @@ com pouca gente usando e avise antes no grupo.
   - para previews da Vercel, `https://*-<time>.vercel.app/auth/**`.
 
 **Authentication → Sign In / Providers → Email**
-- [ ] "Confirm email" **ligado**. Localmente ele fica desligado de propósito.
+- [ ] "Confirm email" **ligado** só depois do SMTP próprio abaixo. Sem SMTP, o Supabase só entrega
+      e-mail para a equipe do projeto e todo cadastro novo ficaria preso esperando a confirmação; no
+      deploy de 2.0 (sem SMTP, decisão de 02/12/2026) ele fica **desligado**. Localmente ele também
+      fica desligado.
 
 **Authentication → SMTP Settings**
 - [ ] SMTP próprio, por exemplo o Resend: `smtp.resend.com`, porta 465, usuário `resend`, senha = API
