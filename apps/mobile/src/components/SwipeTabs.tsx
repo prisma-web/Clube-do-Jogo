@@ -91,6 +91,11 @@ export function SegmentedTabs<T extends string>({ options, value, onChange, acce
 }
 
 const SwipeParentContext = createContext<GestureType | null>(null);
+const SwipePanelActiveContext = createContext(true);
+
+export function useSwipePanelActive(): boolean {
+  return useContext(SwipePanelActiveContext);
+}
 
 export function SwipePanels<T extends string>({ tabs, value, onChange, fill = false, style, children }: {
   tabs: readonly T[];
@@ -200,7 +205,7 @@ export function SwipePanels<T extends string>({ tabs, value, onChange, fill = fa
                 importantForAccessibility={active ? 'auto' : 'no-hide-descendants'}
                 style={active ? [fill && StyleSheet.absoluteFill, activeStyle] : [StyleSheet.absoluteFill, panelStyles.hidden]}
               >
-                {children(tab)}
+                <SwipePanelActiveContext.Provider value={active}>{children(tab)}</SwipePanelActiveContext.Provider>
               </Animated.View>
             );
           })}

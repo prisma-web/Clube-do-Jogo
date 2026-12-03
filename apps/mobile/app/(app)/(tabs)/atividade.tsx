@@ -17,6 +17,7 @@ import { Screen } from '@/components/Screen';
 import { Avatar } from '@/components/Avatar';
 import { SwipeTabs, type SwipeTabOption } from '@/components/SwipeTabs';
 import { EmptyState, ErrorState, LoadingState } from '@/components/StateViews';
+import { useLoadingHold } from '@/hooks/use-loader-visible';
 import { Stars } from '@/features/diary/Stars';
 import { usePersistentState } from '@/hooks/use-persistent-state';
 import { parsePushDestination, pushDestinationClubSlug } from '@/platform/push-navigation';
@@ -73,7 +74,8 @@ function Notifications({ query }: { query: ReturnType<typeof useNotifications> }
     router.push(intent as Href);
   }
 
-  if (query.isLoading) return <LoadingState label="Carregando notificações…" />;
+  const loading = useLoadingHold(query.isLoading);
+  if (loading.hold) return <LoadingState label="Carregando notificações…" visible={loading.visible} />;
   if (query.isError) return <ErrorState message={query.error.message} onRetry={() => void query.refetch()} />;
   if (!items.length) return <EmptyState icon="notifications-outline" title="Nenhuma notificação" />;
   return (
@@ -124,7 +126,8 @@ function Friends() {
   const items = useMemo(() => feed.data?.pages.flatMap(page => page.items) ?? [], [feed.data]);
   const following = feed.data?.pages[0]?.following_count ?? 0;
 
-  if (feed.isLoading) return <LoadingState label="Carregando atividade…" />;
+  const loading = useLoadingHold(feed.isLoading);
+  if (loading.hold) return <LoadingState label="Carregando atividade…" visible={loading.visible} />;
   if (feed.isError) return <ErrorState message={feed.error.message} onRetry={() => void feed.refetch()} />;
   if (!items.length) {
     return (

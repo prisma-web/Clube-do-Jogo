@@ -17,6 +17,7 @@ import { Screen } from '@/components/Screen';
 import { Sheet } from '@/components/Sheet';
 import { SwipeTabs, type SwipeTabOption } from '@/components/SwipeTabs';
 import { EmptyState, ErrorState, LoadingState } from '@/components/StateViews';
+import { useLoadingHold } from '@/hooks/use-loader-visible';
 import { useGameActions } from '@/features/diary/GameActions';
 import { GamePoster } from '@/features/diary/GamePoster';
 import { Stars } from '@/features/diary/Stars';
@@ -82,7 +83,8 @@ function Entries() {
   const entries = useMemo(() => logs.data?.pages.flatMap(page => page.entries) ?? [], [logs.data]);
   const sections = useMemo(() => groupEntriesByMonth(entries).map(group => ({ title: group.label, key: group.key, data: group.entries })), [entries]);
 
-  if (logs.isLoading) return <LoadingState label="Carregando diário…" />;
+  const loading = useLoadingHold(logs.isLoading);
+  if (loading.hold) return <LoadingState label="Carregando diário…" visible={loading.visible} />;
   if (logs.isError) return <ErrorState message={logs.error.message} onRetry={() => void logs.refetch()} />;
   if (!entries.length) {
     return <EmptyState icon="book-outline" title="Seu diário está vazio" description="Toque em + ou em Registrar na ficha de um jogo." />;
@@ -142,7 +144,8 @@ function Shelves() {
   const columns = width < 380 ? 3 : 4;
   const size = (Math.min(width, 640) - spacing.lg * 2 - spacing.sm * (columns - 1)) / columns;
 
-  if (shelves.isLoading || !statusState.hydrated) return <LoadingState label="Carregando jogos…" />;
+  const loading = useLoadingHold(shelves.isLoading || !statusState.hydrated);
+  if (loading.hold) return <LoadingState label="Carregando jogos…" visible={loading.visible} />;
   if (shelves.isError) return <ErrorState message={shelves.error.message} onRetry={() => void shelves.refetch()} />;
   const items = grouped[status];
   return (
@@ -187,7 +190,8 @@ function Lists() {
   const styles = useStyles();
   const router = useRouter();
   const lists = useLists();
-  if (lists.isLoading) return <LoadingState label="Carregando listas…" />;
+  const loading = useLoadingHold(lists.isLoading);
+  if (loading.hold) return <LoadingState label="Carregando listas…" visible={loading.visible} />;
   if (lists.isError) return <ErrorState message={lists.error.message} onRetry={() => void lists.refetch()} />;
   if (!lists.data?.length) return <EmptyState icon="list-outline" title="Nenhuma lista" description="Crie uma pelo botão de lista na ficha de um jogo." />;
   return (
@@ -222,7 +226,8 @@ function Favorites() {
   const { width } = useWindowDimensions();
   const columns = width < 380 ? 3 : 4;
   const size = (Math.min(width, 640) - spacing.lg * 2 - spacing.sm * (columns - 1)) / columns;
-  if (favorites.isLoading) return <LoadingState label="Carregando favoritos…" />;
+  const loading = useLoadingHold(favorites.isLoading);
+  if (loading.hold) return <LoadingState label="Carregando favoritos…" visible={loading.visible} />;
   if (favorites.isError) return <ErrorState message={favorites.error.message} onRetry={() => void favorites.refetch()} />;
   if (!favorites.data?.length) return <EmptyState icon="heart-outline" title="Nenhum favorito" description="Toque no ♥ da ficha de um jogo." />;
   return (

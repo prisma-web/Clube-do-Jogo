@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { Screen } from '@/components/Screen';
 import { EmptyState, ErrorState, LoadingState } from '@/components/StateViews';
+import { useLoadingHold } from '@/hooks/use-loader-visible';
 import { ProfileEditSheet } from '@/features/profile/ProfileEditSheet';
 import { PlatformPicker } from '@/features/profile/PlatformPicker';
 import { ProfileVitrine } from '@/features/profile/ProfileVitrine';
@@ -27,7 +28,8 @@ export default function ProfileScreen() {
   const [editOpen, setEditOpen] = useState(false);
   const [platformsOpen, setPlatformsOpen] = useState(false);
 
-  if (profileQuery.isLoading) return <Screen><LoadingState label="Carregando perfil…" /></Screen>;
+  const loading = useLoadingHold(profileQuery.isLoading);
+  if (loading.hold) return <Screen><LoadingState label="Carregando perfil…" visible={loading.visible} /></Screen>;
   if (profileQuery.isError) {
     return <Screen><ErrorState message={profileQuery.error.message} onRetry={() => profileQuery.refetch()} /></Screen>;
   }

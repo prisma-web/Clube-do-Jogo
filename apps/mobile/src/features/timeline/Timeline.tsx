@@ -8,6 +8,7 @@ import { Chip } from '@/components/Chip';
 import { useKeepFormAboveKeyboard } from '@/components/Screen';
 import { Sheet } from '@/components/Sheet';
 import { EmptyState, ErrorState, LoadingState } from '@/components/StateViews';
+import { useLoadingHold } from '@/hooks/use-loader-visible';
 import { useAppInternal } from '@/state/app-provider';
 import {
   useComments,
@@ -170,7 +171,8 @@ function Discussion({ gameId, clubMonth }: TimelineProps) {
     router.push({ pathname: '/(app)/perfil/[id]', params: { id } });
   }
 
-  if (commentsQuery.isLoading) return <LoadingState label="Carregando conversa…" />;
+  const loading = useLoadingHold(commentsQuery.isLoading);
+  if (loading.hold) return <LoadingState label="Carregando conversa…" visible={loading.visible} />;
   if (commentsQuery.isError) {
     return <ErrorState message={commentsQuery.error.message} onRetry={() => commentsQuery.refetch()} />;
   }
