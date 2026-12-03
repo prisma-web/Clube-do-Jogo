@@ -22,7 +22,10 @@ import { useLibrary, useNotedGames } from "./use-library";
 
 const SHELF_PREVIEW = 12;
 const DIARY_PREVIEW = 5;
-const HOME_SHELVES: readonly GameStatus[] = ["playing", "want"];
+const HOME_SHELVES: ReadonlyArray<{ status: GameStatus; title: string }> = [
+  { status: "playing", title: "Jogando agora" },
+  { status: "want", title: GAME_STATUS_LABELS.want },
+];
 
 function Tile({ href, label, count, icon: Icon }: { href: string; label: string; count: number | undefined; icon: typeof BookOpen }) {
   return (
@@ -52,10 +55,10 @@ function SectionTitle({ href, children }: { href: string; children: string }) {
   );
 }
 
-function Shelf({ status, entries }: { status: GameStatus; entries: readonly ShelfEntry[] }) {
+function Shelf({ status, title, entries }: { status: GameStatus; title: string; entries: readonly ShelfEntry[] }) {
   return (
-    <section aria-label={GAME_STATUS_LABELS[status]}>
-      <SectionTitle href={`/biblioteca/jogos?status=${status}`}>{GAME_STATUS_LABELS[status]}</SectionTitle>
+    <section aria-label={title}>
+      <SectionTitle href={`/biblioteca/jogos?status=${status}`}>{title}</SectionTitle>
       <HorizontalScroller className="-mx-4 sm:mx-0" scrollerClassName="px-4 pb-1 sm:px-0" fade={24}>
         <GameCollection
           entries={entries.slice(0, SHELF_PREVIEW).map(({ game }) => ({ game }))}
@@ -97,37 +100,38 @@ export const LibraryHome = personal(function LibraryHome() {
 
   return (
     <Page width="lg">
-      <div className="flex items-center justify-between gap-3">
-        <h1 className="font-display hidden text-large-title text-label min-[900px]:block">Biblioteca</h1>
-        <Menu>
-          <MenuTrigger asChild>
-            <Button variant="tinted" className="max-[899px]:w-full">
-              <Plus aria-hidden />
-              Adicionar
-            </Button>
-          </MenuTrigger>
-          <MenuContent>
-            <MenuItem icon={<BookOpen />} onSelect={() => setLogging(true)}>
-              Registrar um jogo
-            </MenuItem>
-            <MenuItem icon={<LayoutList />} onSelect={() => setCreating(true)}>
-              Criar lista
-            </MenuItem>
-          </MenuContent>
-        </Menu>
+      <div className="flex flex-col gap-3 min-[900px]:gap-6">
+        <div className="flex items-center justify-between gap-3">
+          <h1 className="font-display hidden text-large-title text-label min-[900px]:block">Biblioteca</h1>
+          <Menu>
+            <MenuTrigger asChild>
+              <Button variant="tinted" className="max-[899px]:w-full">
+                <Plus aria-hidden />
+                Adicionar
+              </Button>
+            </MenuTrigger>
+            <MenuContent>
+              <MenuItem icon={<BookOpen />} onSelect={() => setLogging(true)}>
+                Registrar um jogo
+              </MenuItem>
+              <MenuItem icon={<LayoutList />} onSelect={() => setCreating(true)}>
+                Criar lista
+              </MenuItem>
+            </MenuContent>
+          </Menu>
+        </div>
+        <nav aria-label="Biblioteca" className="max-[899px]:order-first">
+          <ul className="grid grid-cols-2 gap-3 min-[900px]:grid-cols-4">
+            <Tile href="/biblioteca/jogos" label="Jogos" icon={Gamepad2} count={shelves.data && everything.length} />
+            <Tile href="/biblioteca/diario" label="Diário" icon={BookOpen} count={stats.data?.visible ? stats.data.logs : undefined} />
+            <Tile href="/biblioteca/listas" label="Listas" icon={LayoutList} count={lists.data?.length} />
+            <Tile href="/biblioteca/anotacoes" label="Anotações" icon={NotebookPen} count={noted.data?.length} />
+          </ul>
+        </nav>
       </div>
 
-      <nav aria-label="Biblioteca">
-        <ul className="grid grid-cols-2 gap-3 min-[900px]:grid-cols-4">
-          <Tile href="/biblioteca/jogos" label="Jogos" icon={Gamepad2} count={shelves.data && everything.length} />
-          <Tile href="/biblioteca/diario" label="Diário" icon={BookOpen} count={stats.data?.visible ? stats.data.logs : undefined} />
-          <Tile href="/biblioteca/listas" label="Listas" icon={LayoutList} count={lists.data?.length} />
-          <Tile href="/biblioteca/anotacoes" label="Anotações" icon={NotebookPen} count={noted.data?.length} />
-        </ul>
-      </nav>
-
       {!shelves.data && shelves.status === "loading" && <ShelfSkeleton />}
-      {HOME_SHELVES.map((status) => byStatus[status].length > 0 && <Shelf key={status} status={status} entries={byStatus[status]} />)}
+      {HOME_SHELVES.map(({ status, title }) => byStatus[status].length > 0 && <Shelf key={status} status={status} title={title} entries={byStatus[status]} />)}
 
       {recent.length > 0 && (
         <section aria-label="Últimos registros">
