@@ -167,17 +167,21 @@ export function SheetScrollView({ children, style, ...props }: Omit<ScrollViewPr
   const scrollRef = useRef<ScrollView>(null);
   const contentRef = useRef<View>(null) as RefObject<View>;
   const offset = useSharedValue(0);
-  const viewport = useSharedValue(0);
 
   const reveal = useCallback(() => {
-    const content = contentRef.current;
-    const target = TextInput.State.currentlyFocusedInput() as Pick<View, 'measureLayout'> | null;
-    if (!content || !target) return;
-    target.measureLayout(content, (_x, y, _width, height) => {
-      const next = revealOffset({ offset: offset.get(), viewport: viewport.get(), overlap: 0, top: y, bottom: y + height });
-      if (next !== null) scrollRef.current?.scrollTo({ y: next, animated: true });
-    }, () => undefined);
-  }, [offset, viewport]);
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      const scroll = scrollRef.current as unknown as View | null;
+      const content = contentRef.current;
+      const target = TextInput.State.currentlyFocusedInput() as Pick<View, 'measureLayout'> | null;
+      if (!scroll || !content || !target) return;
+      scroll.measureInWindow((_left, _top, _scrollWidth, viewport) => {
+        target.measureLayout(content, (_x, y, _width, height) => {
+          const next = revealOffset({ offset: offset.get(), viewport, overlap: 0, top: y, bottom: y + height });
+          if (next !== null) scrollRef.current?.scrollTo({ y: next, animated: true });
+        }, () => undefined);
+      });
+    }));
+  }, [offset]);
 
   useAnimatedReaction(
     () => keyboard.state.get(),
@@ -185,6 +189,10 @@ export function SheetScrollView({ children, style, ...props }: Omit<ScrollViewPr
       if (state !== previous && state === KeyboardState.OPEN) scheduleOnRN(reveal);
     },
   );
+
+  const revealWhileTyping = () => {
+    if (keyboard.state.get() === KeyboardState.OPEN) reveal();
+  };
 
   return (
     <ScrollView
@@ -199,8 +207,12 @@ export function SheetScrollView({ children, style, ...props }: Omit<ScrollViewPr
         props.onScroll?.(event);
       }}
       onLayout={event => {
-        viewport.set(event.nativeEvent.layout.height);
+        revealWhileTyping();
         props.onLayout?.(event);
+      }}
+      onContentSizeChange={(width, height) => {
+        revealWhileTyping();
+        props.onContentSizeChange?.(width, height);
       }}
     >
       {children}

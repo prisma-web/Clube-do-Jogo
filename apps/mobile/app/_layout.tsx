@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Appearance, StyleSheet, View } from 'react-native';
 import {
   DarkTheme,
   DefaultTheme,
@@ -92,6 +92,8 @@ function RootNavigator() {
       },
     };
   }, [theme]);
+
+  useEffect(() => Appearance.setColorScheme(theme.isLight ? 'light' : 'dark'), [theme.isLight]);
 
   return (
     <NavigationThemeProvider value={navigationTheme}>
