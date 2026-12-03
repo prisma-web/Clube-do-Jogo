@@ -479,7 +479,7 @@ export function GotyGuessSheet({
         <ul
           role="radiogroup"
           aria-label={current.name_pt}
-          className="mt-4 grid grid-cols-3 gap-x-2.5 gap-y-4 sm:gap-x-3"
+          className="mt-4 grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3"
         >
           {current.nominees.map((nominee) => {
             const chosen = nominee.id === chosenId;

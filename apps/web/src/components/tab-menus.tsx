@@ -29,15 +29,12 @@ import type { Club } from "./club-provider";
 import { openGameSheet } from "./game/game-wheel";
 import type { QuickItem, QuickMenu } from "./ui/hold-press";
 import { useQuickMenu } from "./ui/quick-menu";
+import { useHasRatedGames } from "@/hooks/use-has-rated-games";
 import { clubHomeHref, clubTabHref, type Section } from "@/lib/sections";
 import { prefersReducedMotion } from "@/lib/motion";
 import { returnToPage, scrollToPageTop } from "@/lib/scroll-restoration";
-import { clientLocalDevelopment } from "@/lib/local-preview";
 
 const MAX_CLUBS = 12;
-
-const localCatalogPreview =
-  clientLocalDevelopment() && process.env.NEXT_PUBLIC_LOCAL_CATALOG_FULLSTACK === "true";
 
 const icon = (Icon: typeof BookOpen) => <Icon aria-hidden strokeWidth={2.1} />;
 
@@ -56,6 +53,7 @@ export function useTabMenuSpecs({
 }): MenuSpecs {
   const router = useRouter();
   const pathname = usePathname();
+  const hasRatedGames = useHasRatedGames(pathname === "/jogos");
   const go = (to: string) => {
     if (to.split("?")[0] === window.location.pathname && !to.includes("modal=")) scrollToPageTop();
     if (`${window.location.pathname}${window.location.search}` !== to) router.push(to, { scroll: false });
@@ -92,7 +90,7 @@ export function useTabMenuSpecs({
       title: "Explorar",
       items: [
         { key: "recent", label: discoverSourceLabels.recent, icon: icon(Disc3) },
-        ...(localCatalogPreview ? [] : [{ key: "rated", label: discoverSourceLabels.rated, icon: icon(Star) }]),
+        ...(hasRatedGames ? [{ key: "rated", label: discoverSourceLabels.rated, icon: icon(Star) }] : []),
         { key: "anticipated", label: discoverSourceLabels.anticipated, icon: icon(CalendarClock) },
         { key: "buscar", label: "Buscar", icon: icon(Search) },
         { key: "filtros", label: "Filtros", icon: icon(SlidersHorizontal) },
