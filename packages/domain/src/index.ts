@@ -37,6 +37,7 @@ export * from './invites';
 export * from './meetings';
 export * from './mentions';
 export * from './notifications';
+export * from './notification-card';
 export * from './diary';
 export * from './log-platform';
 export * from './stable-errors';

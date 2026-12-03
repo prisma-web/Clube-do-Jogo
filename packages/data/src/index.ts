@@ -11,6 +11,7 @@ export * from './media';
 export * from './mfa';
 export * from './notes';
 export * from './profiles';
+export * from './notification-media';
 export * from './profile-showcase';
 export * from './rewards';
 export * from './goty';
