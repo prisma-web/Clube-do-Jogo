@@ -102,16 +102,21 @@ test("follow someone from their public profile and see what followers see", asyn
   ).toBeVisible();
 });
 
-test("'Ver como os outros veem' previews the profile for anyone and for a follower", async ({
+test("my profile shows what others see, and Privacidade previews it for anyone and for a follower", async ({
   page,
 }) => {
   const { person, reviews } = await diarist(page);
   await signIn(page, person);
   await page.goto("/perfil");
   await settle(page);
-  await expect(page.getByRole("main").getByText(reviews.private)).toBeVisible();
-  await page.getByRole("button", { name: "Mais opções do perfil" }).click();
-  await page.getByRole("menuitem", { name: "Ver como os outros veem" }).click();
+  await expect(
+    page.getByRole("main").getByText(reviews.followers),
+  ).toBeVisible();
+  await expect(page.getByRole("main").getByText(reviews.private)).toHaveCount(
+    0,
+  );
+  await page.goto("/conta/privacidade");
+  await page.getByRole("link", { name: "Ver perfil como visitante" }).click();
   const banner = page.getByRole("region", {
     name: "Visualização como visitante",
   });

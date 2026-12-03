@@ -2,8 +2,8 @@
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { getBrowserSiteUrl } from "@/lib/site-url";
-import { Copy, Download, MonitorSmartphone, ShieldCheck, ShieldPlus } from "lucide-react";
-import { useAccountExport } from "@/components/account-data-controls";
+import { Copy, MonitorSmartphone, ShieldCheck, ShieldPlus } from "lucide-react";
+import { AccountDataControls } from "@/components/account-data-controls";
 import { Button } from "@/components/ui/button";
 import { Confirm } from "@/components/ui/confirm";
 import { Notice } from "@/components/ui/form";
@@ -71,7 +71,6 @@ export default function Security() {
   const [removingFactor, setRemovingFactor] = useState<{ id: string; name: string } | null>(null);
   const [endingSessions, setEndingSessions] = useState(false);
   const [showAllSessions, setShowAllSessions] = useState(false);
-  const accountExport = useAccountExport(setMessage);
   useEffect(() => {
     const arrival = arrivalMessage(window.location.search);
     if (!arrival) return;
@@ -189,7 +188,7 @@ export default function Security() {
   const shownSessions = showAllSessions ? sessions : sessions.slice(0, 4);
   return (
     <Page width="sm">
-      <PageHeader back="/conta" backLabel="Ajustes" title="Segurança" />
+      <PageHeader back="/conta" backLabel="Ajustes" title="Conta e segurança" />
       <div role="status" aria-live="polite" className={message ? undefined : "hidden"}>
         {message && <Notice tone="info">{message}</Notice>}
       </div>
@@ -281,15 +280,6 @@ export default function Security() {
           Alterar e-mail
         </Button>
       </form>
-
-      <ListSection>
-        <ListRow
-          leading={<Download className="size-5" />}
-          title="Exportar meus dados"
-          trailing={accountExport.busy ? <span className="text-subhead">Preparando…</span> : undefined}
-          onClick={() => void accountExport.run()}
-        />
-      </ListSection>
 
       <ListSection
         title="Verificação em duas etapas"
@@ -430,6 +420,8 @@ export default function Security() {
           onClick={busy ? undefined : () => setEndingSessions(true)}
         />
       </ListSection>
+
+      <AccountDataControls />
 
       <Confirm
         open={Boolean(removingFactor)}

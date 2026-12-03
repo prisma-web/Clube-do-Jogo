@@ -19,7 +19,7 @@ function downloadBlob(blob: Blob, filename: string) {
   setTimeout(() => URL.revokeObjectURL(href), 1000);
 }
 
-export function useAccountExport(onMessage: (message: string, tone?: "error") => void) {
+function useAccountExport(onMessage: (message: string, tone?: "error") => void) {
   const [busy, setBusy] = useState(false);
   async function run() {
     if (busy) return;
@@ -47,14 +47,10 @@ export function useAccountExport(onMessage: (message: string, tone?: "error") =>
   return { busy, run };
 }
 
-export function AccountDataControls() {
+export function BlockedPeople() {
   const { user, isDemo } = useApp();
   const toast = useToast();
-  const [busy, setBusy] = useState(false);
-  const [deleting, setDeleting] = useState(false);
   const [blocked, setBlocked] = useState<{ id: string; name: string | null }[]>([]);
-  const say = (message: string, tone?: "error") => toast.show({ message, tone });
-  const accountExport = useAccountExport(say);
   useEffect(() => {
     if (!user || isDemo) return;
     let alive = true;
@@ -76,6 +72,59 @@ export function AccountDataControls() {
     };
   }, [user, isDemo]);
 
+  async function unblock(person: { id: string; name: string | null }) {
+    const previous = blocked;
+    setBlocked((current) => current.filter((item) => item.id !== person.id));
+    const { error } = await createClient()
+      .from("user_blocks")
+      .delete()
+      .eq("user_id", user!.id)
+      .eq("blocked_user_id", person.id);
+    if (error) {
+      setBlocked(previous);
+      toast.show({ message: "Não foi possível desbloquear.", tone: "error" });
+      return;
+    }
+    toast.show({
+      message: `${person.name || "Membro"} desbloqueado`,
+      undo: () => {
+        setBlocked(previous);
+        void createClient()
+          .from("user_blocks")
+          .upsert({ user_id: user!.id, blocked_user_id: person.id })
+          .then(({ error: undoError }) => {
+            if (undoError) setBlocked((current) => current.filter((item) => item.id !== person.id));
+          });
+      },
+    });
+  }
+
+  if (!blocked.length) return null;
+  return (
+    <ListSection title="Pessoas bloqueadas">
+      {blocked.map((person) => (
+        <ListRow
+          key={person.id}
+          title={person.name || "Membro"}
+          trailing={
+            <Button variant="gray" size="sm" onClick={() => void unblock(person)}>
+              Desbloquear
+            </Button>
+          }
+        />
+      ))}
+    </ListSection>
+  );
+}
+
+export function AccountDataControls() {
+  const { user, isDemo } = useApp();
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const say = (message: string, tone?: "error") => toast.show({ message, tone });
+  const accountExport = useAccountExport(say);
+
   async function exportNotes() {
     setBusy(true);
     try {
@@ -92,33 +141,6 @@ export function AccountDataControls() {
     } finally {
       setBusy(false);
     }
-  }
-
-  async function unblock(person: { id: string; name: string | null }) {
-    const previous = blocked;
-    setBlocked((current) => current.filter((item) => item.id !== person.id));
-    const { error } = await createClient()
-      .from("user_blocks")
-      .delete()
-      .eq("user_id", user!.id)
-      .eq("blocked_user_id", person.id);
-    if (error) {
-      setBlocked(previous);
-      say("Não foi possível desbloquear.", "error");
-      return;
-    }
-    toast.show({
-      message: `${person.name || "Membro"} desbloqueado`,
-      undo: () => {
-        setBlocked(previous);
-        void createClient()
-          .from("user_blocks")
-          .upsert({ user_id: user!.id, blocked_user_id: person.id })
-          .then(({ error: undoError }) => {
-            if (undoError) setBlocked((current) => current.filter((item) => item.id !== person.id));
-          });
-      },
-    });
   }
 
   return (
@@ -138,22 +160,6 @@ export function AccountDataControls() {
           onClick={user ? () => void exportNotes() : undefined}
         />
       </ListSection>
-
-      {blocked.length > 0 && (
-        <ListSection title="Pessoas bloqueadas">
-          {blocked.map((person) => (
-            <ListRow
-              key={person.id}
-              title={person.name || "Membro"}
-              trailing={
-                <Button variant="gray" size="sm" onClick={() => void unblock(person)}>
-                  Desbloquear
-                </Button>
-              }
-            />
-          ))}
-        </ListSection>
-      )}
 
       <ListSection footer="A solicitação é registrada para processamento. Antes da exclusão, a propriedade dos seus clubes e os registros de compras precisam ser tratados. Nada é apagado imediatamente.">
         <ListRow
