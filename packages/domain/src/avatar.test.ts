@@ -174,3 +174,11 @@ test('o zoom com pinça mantém o ponto entre os dedos no lugar', () => {
   }
   assert.equal(avatarCropAfterZoom({ x: 50, y: 50, zoom: 2 }, 9, { x: 0, y: 0 }, FRAME, SQUARE).zoom, 2.5);
 });
+
+test('a crop dragged in a wide frame follows the finger on each axis', () => {
+  const frame = { width: 360, height: 160 };
+  const image = { width: 1000, height: 1000 };
+  const start = { x: 50, y: 50, zoom: 1 };
+  assert.deepEqual(avatarCropAfterPan(start, { x: 0, y: 100 }, frame, image), { x: 50, y: 0, zoom: 1 });
+  assert.deepEqual(avatarCropAfterPan(start, { x: 40, y: 0 }, frame, image), start);
+});

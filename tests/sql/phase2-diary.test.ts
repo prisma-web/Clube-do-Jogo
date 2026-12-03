@@ -224,7 +224,7 @@ step('favorites: ordered highlights (up to five); other favorites are kept witho
   assert.equal(await failure('set_favorite_games($1)', [[w.id(900)]]), 'game_not_found');
   assert.deepEqual(await call('set_favorite_games($1)', [[]]), []);
   await asRoot();
-  assert.match((await attempt('UPDATE favorite_games SET position = 6 WHERE user_id = $1', [w.U.C])).error?.constraint || '', /favorite_games_position_range/);
+  assert.match((await attempt('UPDATE favorite_games SET position = 501 WHERE user_id = $1', [w.U.C])).error?.constraint || '', /favorite_games_position_range/);
 });
 
 step('lists: owner writes, visibility decides who reads, items keep their order', async () => {

@@ -16,6 +16,7 @@ import { ListRow, ListSection } from "@/components/ui/list";
 import { Segmented } from "@/components/ui/segmented";
 import { DiscardGuard, Sheet, SheetClose } from "@/components/ui/sheet";
 import { TextField } from "@/components/ui/text-field";
+import { useOnOpen } from "@/hooks/use-on-open";
 import { errorText } from "@/lib/club-rpc";
 import {
   MEETING_MODE_LABELS,
@@ -111,6 +112,15 @@ export function MeetingCreateSheet({
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  useOnOpen(open, () => {
+    setTitle("");
+    setMode("in_person");
+    setDate("");
+    setPlaceName("");
+    setPlaceUrl("");
+    setNotes("");
+    setError("");
+  });
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -125,11 +135,6 @@ export function MeetingCreateSheet({
         placeName,
         placeUrl,
       });
-      setTitle("");
-      setDate("");
-      setPlaceName("");
-      setPlaceUrl("");
-      setNotes("");
       onOpenChange(false);
       onCreated(meeting);
     } catch (reason) {
@@ -215,19 +220,15 @@ export function MeetingEditSheet({
   const [notes, setNotes] = useState(meeting.notes || "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [wasOpen, setWasOpen] = useState(open);
-  if (open !== wasOpen) {
-    setWasOpen(open);
-    if (open) {
-      setTitle(meeting.title || "");
-      setMode(meeting.mode);
-      setDate(toLocalInputValue(meeting.starts_at));
-      setPlaceName(meeting.location_name || "");
-      setPlaceUrl(meeting.location_url || "");
-      setNotes(meeting.notes || "");
-      setError("");
-    }
-  }
+  useOnOpen(open, () => {
+    setTitle(meeting.title || "");
+    setMode(meeting.mode);
+    setDate(toLocalInputValue(meeting.starts_at));
+    setPlaceName(meeting.location_name || "");
+    setPlaceUrl(meeting.location_url || "");
+    setNotes(meeting.notes || "");
+    setError("");
+  });
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -325,6 +326,12 @@ export function SuggestOptionSheet({
   const [error, setError] = useState("");
   const [shown, setShown] = useState<"time" | "place">("time");
   if (kind && kind !== shown) setShown(kind);
+  useOnOpen(Boolean(kind), () => {
+    setDate("");
+    setName("");
+    setUrl("");
+    setError("");
+  });
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -424,15 +431,14 @@ export function DecideSheet({
   const [placeUrl, setPlaceUrl] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [wasOpen, setWasOpen] = useState(open);
-  if (open !== wasOpen) {
-    setWasOpen(open);
-    if (open) {
-      setTime(leadingMeetingOption(detail.options, "time")?.id || OTHER);
-      setPlace(leadingMeetingOption(detail.options, "place")?.id || LATER);
-      setError("");
-    }
-  }
+  useOnOpen(open, () => {
+    setTime(leadingMeetingOption(detail.options, "time")?.id || OTHER);
+    setPlace(leadingMeetingOption(detail.options, "place")?.id || LATER);
+    setDate("");
+    setPlaceName("");
+    setPlaceUrl("");
+    setError("");
+  });
   const timeChoice = time === OTHER || times.some((option) => option.id === time) ? time : OTHER;
   const placeChoice =
     place === OTHER || place === LATER || places.some((option) => option.id === place) ? place : LATER;
@@ -555,6 +561,10 @@ export function CancelMeetingSheet({
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  useOnOpen(open, () => {
+    setReason("");
+    setError("");
+  });
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();

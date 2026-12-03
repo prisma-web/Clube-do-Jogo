@@ -23,7 +23,7 @@ seguem o `color-scheme` do tema.
 | Grupo | Tokens CSS | Utilitários Tailwind |
 |---|---|---|
 | Fundos | `--bg` (agrupado), `--bg-2` (cartão), `--bg-3` (campo/realce), `--bg-raised` | `bg-bg`, `bg-bg-2`, `bg-bg-3`, `bg-raised` |
-| Rótulos | `--label`, `--label-2` (70%), `--label-3` (56%), `--label-4` (26%) | `text-label` … `text-label-4` |
+| Rótulos | `--label`, `--label-2` (70%), `--label-3` (56%), `--label-4` (42%) | `text-label` … `text-label-4` |
 | Fills | `--fill` … `--fill-4` (17/13/9/6% da tinta) | `bg-fill` … `bg-fill-4` |
 | Separador | `--separator` | `border-separator`, `divide-separator`, `.hairline-t/-b` |
 | Sistema | `--red-solid` (fundo com texto branco em AA), `--red --orange --yellow --green --mint --teal --blue --indigo --purple --pink --gray` | `text-sys-red`, `bg-sys-green`, … |
@@ -41,7 +41,21 @@ Não há mais ponte legada (paleta Tailwind remapeada, `--surface`, `--hairline`
 (`zinc-*`, `violet-*`, `white/10`) não é tematizada e não deve entrar em código novo. `--theme-pattern`,
 `--theme-ambient` e `--theme-shadow` são o material do fundo de cada tema.
 
-**Contraste (AA):** temas de papel claro sobem `--label-2`/`--label-3` no próprio bloco de sementes; um tema
+**Contraste (AA), em todo tema e toda superfície** (cartão, aviso, notificação, chip, selo, campo, capa sem
+imagem, texto sobre foto):
+
+| O quê | Mínimo | Como garantir |
+|---|---|---|
+| Texto e placeholder | 4,5:1 | `label`, `label-2` ou `label-3`; nunca `opacity-*` sobre texto ativo |
+| Texto grande, ícone, estrela vazia, controle desativado | 3:1 | `label-4` é a tinta mais fraca que pode levar informação; `fill` é só fundo |
+| Cartão contra o fundo do tema | 1,1:1 | `--bg-2` claro o bastante, com `--card-shadow` de apoio |
+| Texto branco sobre foto ou arte | 4,5:1 | véu preto de 55% ou mais atrás do texto |
+| Botão desativado | 3:1 | a variante cinza, nunca o acento apagado |
+
+Conferir: `tests/api/theme-contrast.test.ts` mede os tokens de cada tema (`npm run test:api`), e
+`scripts/themes/contrast-audit.mts` mede as telas abertas ([themes-performance.md](themes-performance.md)).
+
+Temas de papel claro sobem `--label-2`/`--label-3` no próprio bloco de sementes; um tema
 cujo acento não segura 4,5:1 com `--accent-fg` aprofunda só `--accent-solid` (Ilha Pacífica). Um
 tema escuro de fundo muito saturado também pode subir rótulos, fills e separador (Bosque Luminoso: campos,
 chips e trilhos sumiam no azul-marinho). Vermelho em texto
@@ -59,7 +73,7 @@ Cada arquivo tem: (1) bloco de sementes (inclui os ajustes de contraste), (2) va
 | Clube Neon (`original`, padrão) | escuro | preto profundo, verde-limão de sinal chapado (a cor da marca), grade neutra sutil, vidro limpo. Sementes em `:root`. |
 | Deluxe | escuro | preto de colecionador, ouro, serifa Georgia nos títulos, raios contidos, treliça art déco contínua (losangos com estrela) no fundo. |
 | Retro Tech | claro | papel técnico, Geist Mono, raios de 2 px, sombras duras, caixa alta no conteúdo. |
-| Ilha Pacífica | claro | vida tranquila numa ilha: gramado com folhinhas, cadernetas creme com "degrau" chapado embaixo (sem vidro nem brilho), tinta marrom, verde-água e sol, Fredoka nos títulos, etiquetas de seção em cápsula, tab bar e sidebar como placas creme com bolha de sol na aba ativa. Original: nenhum nome, logo, personagem ou asset de franquia. |
+| Ilha Pacífica | claro | vida tranquila numa ilha: praia desfocada ao fundo, cadernetas creme com "degrau" chapado embaixo (sem vidro nem brilho), tinta marrom, verde-água e sol, Fredoka nos títulos, títulos e aba ativa na cor de cada seção, tab bar e sidebar como placas creme com bolha de sol na aba ativa. Original: nenhum nome, logo, personagem ou asset de franquia. |
 | Bosque Luminoso | escuro | noite azul, floresta pintada, vaga-lumes, luz ciano, títulos em Palatino. |
 | Fogueira Cósmica | escuro | observatório de campo: fogueira laranja contra o cosmos, ciano de sinal, Nunito nos títulos, cenas animadas (`cosmic-*`). Ver [theme-cosmic-campfire.md](theme-cosmic-campfire.md). |
 
@@ -195,12 +209,42 @@ capa nítida é o botão "Ampliar capa" (abre só ela); a Galeria mostra só cap
 - Tons de estado (`styles/components.css`): `tone-positive | negative | warning | info | accent | neutral` escolhem a
   cor; `tone-text` dá o texto AA sobre cartão em qualquer tema e `tone-soft` o fundo suave. Sempre com texto.
 
+### Padrões de toda tela
+
+Valem no site e no app. Uma tela nova segue todos; um defeito corrigido numa tela é corrigido onde quer que o
+mesmo padrão apareça, de preferência no componente compartilhado.
+
+1. **Ordem dos botões:** o negativo à esquerda, o positivo à direita ("Não vou · Talvez · Vou";
+   "Cancelar · Salvar"). Vale para votos, confirmações, rodapés de sheet e escolhas em fila.
+2. **Números não são frase:** contagens ficam junto do que contam (no botão, na aba, numa coluna com número em
+   cima e rótulo embaixo). Nunca "3 vão · 0 talvez · 1 não", que quebra em telas pequenas. Zero não aparece.
+3. **Tudo aparece, esconde-se o que não se quer:** listas pessoais (favoritos, capa) começam completas e com um
+   resultado automático bom. Nada fica vazio à espera de configuração. Um padrão automático pode ser restaurado.
+4. **Escolher é uma ação:** grades de opções (imagens, artes, temas, cores, ícones) não ficam abertas na tela de
+   ajustes. A tela mostra o que está em uso e um botão "Trocar…" que abre a escolha numa sheet.
+5. **Imagem escolhida pode ser enquadrada:** toda foto enviada passa por `ImageCropEditor` (site) ou o editor do
+   app, com arrastar, zoom e a prévia do lugar onde vai aparecer. O enquadramento é guardado separado da
+   imagem, para poder ser refeito.
+6. **Cada mensagem tem o seu contêiner:** mensagens, comentários, respostas e prévias deles têm balão ou cartão
+   próprio, com cor diferente do fundo onde estão. Um cartão em volta da conversa com a cor dos balões os apaga.
+7. **Só opções que valem:** listas de escolha trazem apenas o que se aplica ao item (os consoles em que o jogo
+   existe), mais "Outro" quando a pessoa pode saber mais que o catálogo.
+8. **Modo de exibição mora nos filtros:** grade ou lista, ordem e densidade ficam em "Filtros e exibição", não
+   numa fila própria da tela.
+9. **Página longa vira abas:** seções independentes viram `TabBar` + `TabPanel`; o que dá identidade à página
+   (capa, herói) fica acima das abas.
+10. **O tema é da pessoa:** nenhuma tela, clube ou jogo troca o tema do app.
+11. **Sem enfeite genérico:** nada de faixa colorida na borda seguindo o arredondamento, título de seção em
+    maiúsculas espaçadas, brilho atrás de cartão ou emoji como ícone.
+12. **Editar é direto:** arrastar o próprio item na prévia, alça para ordenar, pinça para o zoom. Sem botão
+    "reposicionar" antes.
+
 ### Famílias de componentes
 
 | Pasta | O que tem |
 |---|---|
 | `components/diary` | diário pessoal: `LogGameSheet` (registrar), `GameStatusMenu` (status do jogo), `FollowButton`, `ProfileHero` (vitrine, inteira no topo), `ProfileTabs` (o que vem abaixo dela), páginas do perfil (`profile-pages`: diário, listas, seguidores e seguindo de alguém), audiência da prévia de visitante (`profile-audience`), listas, favoritos e atividade de amigos. Tudo dentro de `PersonalScope` (cache da conta, não do clube); escritas em `useDiaryActions()`. |
-| `components/club` | `ClubMark` (ladrilho com a foto ou a arte do clube e as iniciais; só nome → monograma no acento), `ClubCover` / `ClubArtwork` / `useClubPicture` (imagem do clube, ver abaixo), `ClubShowcaseCard` (cartão grande da tela Clubes), `ClubPictureSettings` (foto e "Escolher arte" nos ajustes), `JoinClubSheet`, `CreateClubSheet`, `useOpenNewClub`, convite (`InviteSheet`, `InvitePreview`). |
+| `components/club` | `ClubMark` (ladrilho com a foto ou a arte do clube e as iniciais; só nome → monograma no acento), `ClubCover` / `ClubArtwork` / `useClubPicture` (imagem do clube, ver abaixo), `ClubShowcaseCard` (cartão grande da tela Clubes), `ClubPictureSettings` (imagem em uso, "Ajustar foto" e "Trocar imagem" nos ajustes), `JoinClubSheet`, `CreateClubSheet`, `useOpenNewClub`, convite (`InviteSheet`, `InvitePreview`). |
 | `components/meetings` | encontros: `useMeetings`, folhas de criar/editar e as peças (`DateTile`, `RsvpButtons`, pílulas de estado). |
 | `components/conversation` | conversa do clube, do ciclo e do encontro: `Conversation`, `MessageBubble`, `Composer`, `useThread`. |
 | `components/notifications` | central de notificações da aba Atividade. |
@@ -214,7 +258,8 @@ capa nítida é o botão "Ampliar capa" (abre só ela); a Galeria mostra só cap
   quadrados; campos de cor chapados e formas gráficas, no máximo uma faixa tonal do mesmo matiz, sem roxo
   nem dependência do acento do tema). A arte é a escolhida por um admin (`club_settings.art`) ou, sem escolha, sorteada pelo id do
   clube: a mesma para todos os membros. `clubArt(club)` e `hasClubPicture(club)` (`lib/club-art.ts`) dizem
-  qual mostrar; o `Club` do `useClub()` já traz `art` e `pictureVersion`.
+  qual mostrar; o `Club` do `useClub()` já traz `art` e `pictureVersion`. O enquadramento da foto fica em
+  `club_pictures.crop` (o mesmo formato do avatar) e some quando a foto é trocada.
 - A foto é baixada uma vez por clube e versão (`useClubPicture`, cache do módulo); a arte aparece enquanto
   ela carrega.
 - As artes e as fotos têm cores próprias, como uma imagem: **texto sobre elas é branco sobre véu escuro em
@@ -235,12 +280,18 @@ capa nítida é o botão "Ampliar capa" (abre só ela); a Galeria mostra só cap
   botão: aí só o destino da linha (ex.: a pilha do herói do ciclo leva ao progresso, onde cada linha leva ao
   perfil).
 - O perfil é público e é o mesmo para todos, com ou sem conta, sem depender de clube (docs/public-profiles.md):
-  nome, avatar, bio, favoritos de destaque, fundo exatamente como a pessoa montou e os números do que o
+  nome, avatar, bio, favoritos, capa e os números do que o
   leitor pode ver. Registros e listas seguem a própria visibilidade (pública, seguidores, privada); a
   biblioteca (jogos, status, consoles) segue a própria regra e, fechada, diz "Biblioteca privada", não
   "vazio". "Ver como os outros veem" (`?visao=visitante&como=publico|seguidor`) é o próprio perfil desenhado
   como o de outra pessoa, com os dados pedidos ao servidor para a audiência escolhida (`profile_preview_*`),
   nunca filtrados no cliente.
+- Todo favorito aparece no perfil, sem configurar nada: até cinco em leque, mais que isso numa mão de cartas
+  que rola de lado. "Editar favoritos" lista todos, com um olho para esconder e a alça para ordenar.
+- Todo perfil tem capa. Sem edição ela é automática (`automaticCover`: os cinco primeiros favoritos visíveis,
+  depois jogos do diário e da biblioteca, depois uma faixa só com a cor) e acompanha as mudanças. Salvar
+  qualquer mudança em "Editar capa" a deixa fixa; "Restaurar capa automática" apaga jogos e enquadramento e
+  mantém a cor.
 - Abaixo da vitrine o perfil tem um só conjunto de abas: Diário, Jogos, Listas (`?aba=`; `?list=` antigo abre
   Jogos), no site e no app, pelas regras de `packages/domain/src/profile-view.ts`. No próprio perfil as três
   sempre existem; no de outra pessoa só as que têm conteúdo, e com uma só não há barra. Biblioteca fechada é uma
@@ -454,6 +505,7 @@ de um dedo que soltou (`motionTokens.release`, `RELEASE_SPRING`), sempre sem qui
 | Drill-down (lista → detalhe) | push lateral no celular (`.ui-push`, via `PageTransition`); instantâneo no desktop. |
 | Sheet | sobe em 400 ms com `--ease-sheet`; sai em 260 ms. Desktop: fade + escala 0,96 → 1 em 260 ms, sai em 150 ms. |
 | Alerta | zoom de 1,05 → 1 em 240 ms, sem quique; sai com fade. |
+| Galeria de imagens | cada imagem volta para a própria miniatura, com o recorte e o raio dela; a faixa rola sem animação por trás do visor e a miniatura fica escondida enquanto a imagem está fora. Toque: `motionTokens.zoomOut`; arrastar para baixo: segue o dedo e continua com a velocidade dele, sem quique. Sem miniatura na tela (e no app): encolhe para 0,92 e some onde está. Reduce Motion: só o fade. |
 | Toast | entra em 300 ms, sai em 180 ms. |
 | Pressão | só no toque, e só controles compactos encolhem (`press:`); linhas e cartões largos só realçam; com mouse muda só o realce. O realce de `:active` espera 100 ms (um toque para rolar não pisca), exceto em escolhas (`aria-pressed/checked/selected`, `data-on`), alças de arrastar, `.touch-none` e campos de digitação, que respondem na hora. |
 | Disclosure | altura + esmaecimento e chevron girando com `motionTokens.disclose` (ease-out expo, 300 ms); fecha com `discloseOut` (200 ms). |

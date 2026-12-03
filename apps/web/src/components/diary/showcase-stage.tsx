@@ -274,7 +274,7 @@ export function ShowcaseStage({
               </p>
             </>
           ) : (
-            <p className="grid size-full place-items-center px-6 text-center text-subhead text-label-2">Escolha jogos para o fundo.</p>
+            <ProfileBackdrop panels={panels} seed={seed} tone={tone} intensity={intensity} className={cn("inset-0", HERO_DISSOLVE)} />
           )}
         </div>
       </div>

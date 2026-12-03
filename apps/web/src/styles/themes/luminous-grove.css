@@ -8,7 +8,7 @@
   --accent-fg: #03111e;
   --accent-text: #b7f3fb;
   --label-2: color-mix(in srgb, var(--label) 76%, transparent);
-  --label-4: color-mix(in srgb, var(--label) 42%, transparent);
+  --label-3: color-mix(in srgb, var(--label) 62%, transparent);
   --fill: color-mix(in srgb, var(--label) 21%, transparent);
   --fill-2: color-mix(in srgb, var(--label) 16%, transparent);
   --fill-3: color-mix(in srgb, var(--label) 12%, transparent);

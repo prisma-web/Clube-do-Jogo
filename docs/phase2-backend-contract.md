@@ -172,7 +172,8 @@ padrão.
 | `game_statuses` | `user_id, game_id, status, created_at, updated_at` | Upsert com `onConflict: "user_id,game_id"`. `want` ⇄ backlog antigo; progresso do ciclo alimenta `playing`/`finished`. Leitura: dono e, se ele liberou a biblioteca, colegas de clube. |
 | `game_lists` | `id, owner_id, title, description, ranked, visibility, created_at, updated_at` | |
 | `game_list_items` | `list_id, game_id, position, note, added_at` | Insert sem `position` vai para o fim. Em upsert use `onConflict: "list_id,game_id"`. Ordem: `reorder_game_list`. |
-| `favorite_games.position` | 1–4 ou `null` | Destaques do perfil; `favoriteSlots()` monta as 4 casas. |
+| `favorite_games.position` | 1–500 ou `null` | Ordem no perfil; sem lugar, vem depois, do mais novo ao mais antigo. |
+| `favorite_games.hidden` | `boolean` | Fora do perfil quando `true` e sem `position` (`isFavoriteHidden`). |
 | `user_follows` | `follower_id, followee_id, created_at` | Leitura só das próprias relações. Escrita por RPC. |
 
 Status: `want, playing, paused, finished, completed, abandoned` (`GAME_STATUS_LABELS`).
@@ -181,7 +182,8 @@ Visibilidade: `public` (qualquer pessoa logada), `followers`, `private`. Nota: `
 
 | RPC | Retorno |
 |---|---|
-| `set_favorite_games(game_ids)` | `[{ game_id, position }]` (até 4, na ordem enviada; `[]` limpa) |
+| `arrange_favorite_games(shown_ids, hidden_ids)` | nada; grava a ordem e os escondidos de todos os favoritos |
+| `set_favorite_games(game_ids)` (só clientes antigos) | `[{ game_id, position }]` (até 4, na ordem enviada; `[]` limpa) |
 | `reorder_game_list(target_list, game_ids)` | `void` (todos os jogos da lista, na nova ordem) |
 | `follow_user(target_user)` / `unfollow_user(target_user)` / `remove_follower(target_user)` | `boolean` |
 | `friend_activity(before?, page_size = 20)` | `{ items, following_count, next_before }`; item `{ kind: 'log', id, created_at, user: card, game: { id, title, image_url, release_year }, log: {…} }` ou `{ kind: 'list', id, created_at, user: card, list: { id, title, description, ranked, visibility, item_count, covers: [{ game_id, title, image_url }] } }` |

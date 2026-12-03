@@ -14,7 +14,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
-import Animated, { useAnimatedReaction, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { useAnimatedReaction, useAnimatedStyle, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -24,6 +24,8 @@ import { KeyboardState, useModalKeyboardHeight } from '@/hooks/use-keyboard-heig
 import { RELEASE_SPRING } from '@/lib/motion';
 import { sheetDragOffset, shouldDismissSheet } from '@/hooks/sheet-drag';
 import { decorPanel, radii, spacing, themedStyles, typography, useNativeTheme } from '@/theme';
+
+const CLOSE_MS = 400;
 
 export type SheetAppearance = {
   backdrop?: StyleProp<ViewStyle>;
@@ -88,6 +90,7 @@ export function Sheet({
   const requestClose = useCallback(() => {
     if (!dirty) {
       onClose();
+      drag.set(withDelay(CLOSE_MS, withTiming(0, { duration: 120 })));
       return;
     }
     drag.set(theme.reduceMotion ? withTiming(0, { duration: 120 }) : withSpring(0, RELEASE_SPRING));

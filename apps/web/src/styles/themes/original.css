@@ -1,8 +1,4 @@
 :root:is(:not([data-theme]), [data-theme='original']) {
-  --bg-2: #1c1c24;
-  --bg-3: #272731;
-  --bg-raised: #222229;
-  --label-4: color-mix(in srgb, var(--label) 42%, transparent);
   --theme-pattern: url('/patterns/original-grid.svg');
   --theme-pattern-size: 56px 56px;
   --theme-pattern-opacity: .16;

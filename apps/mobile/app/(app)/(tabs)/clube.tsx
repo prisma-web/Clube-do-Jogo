@@ -8,6 +8,7 @@ import {
   progressSummary,
   projectedProgress,
   ratingToStars,
+  spoilerTagLabel,
   type ClubComment,
 } from '@clube-do-jogo/domain';
 import { isClubManager } from '@clube-do-jogo/data';
@@ -295,9 +296,9 @@ function ConversationPreview({ comments, loading }: { comments: ClubComment[] | 
       {latest.map(comment => (
         <View key={comment.id} style={styles.message}>
           <Avatar uri={comment.profile?.avatar_url} crop={comment.profile?.avatar_crop} name={comment.profile?.name} size={28} />
-          <View style={styles.flex}>
+          <View style={styles.messageBubble}>
             <Text style={styles.messageAuthor} numberOfLines={1}>{comment.profile?.name || 'Membro'}</Text>
-            <Text style={styles.messageBody} numberOfLines={2}>{comment.body}</Text>
+            <Text style={styles.messageBody} numberOfLines={2}>{comment.spoiler ? spoilerTagLabel(comment.spoiler.hint) : comment.body}</Text>
           </View>
         </View>
       ))}
@@ -403,6 +404,15 @@ const useStyles = themedStyles(colors => ({
   ctaLabel: { fontSize: 15, fontWeight: '800', color: colors.violet300 },
   messages: { gap: spacing.md },
   message: { flexDirection: 'row', gap: spacing.sm },
+  messageBubble: {
+    flexShrink: 1,
+    borderRadius: radii.lg,
+    borderWidth: 1,
+    borderColor: colors.hairline,
+    backgroundColor: colors.surface,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+  },
   messageAuthor: { fontSize: 13, fontWeight: '700', color: colors.zinc300 },
   messageBody: { fontSize: 14, color: colors.foreground, marginTop: 1 },
   composeFake: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', height: 42, borderRadius: radii.full, paddingHorizontal: spacing.md, backgroundColor: colors.surfaceDeep, marginTop: spacing.xs },

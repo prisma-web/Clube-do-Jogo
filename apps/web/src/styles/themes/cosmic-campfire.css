@@ -7,7 +7,6 @@
   --accent: #efa15a;
   --accent-fg: #1c1007;
   --accent-text: #f5c48d;
-  --label-4: color-mix(in srgb, var(--label) 42%, transparent);
   --separator: rgb(224 187 138 / 16%);
   --card-shadow: 0 0 0 1px rgb(224 187 138 / 13%), 0 8px 20px rgb(0 4 10 / 45%);
   --theme-font-display: var(--font-nunito), var(--font-geist-sans), sans-serif;
@@ -262,7 +261,6 @@
   animation: spaceflight-drifting-asteroid-pass 220s steps(2464) -116s infinite;
 }
 .spaceflight-ember-world {
-  --spaceflight-brittle-exit: calc(-52vw - 125%);
   --still-x: 6vw;
   top: 58%;
   z-index: 2;
@@ -271,7 +269,6 @@
   animation: spaceflight-brittle-pass 180s steps(1980) -104s infinite;
 }
 .spaceflight-ocean-giant {
-  --spaceflight-giant-exit: calc(-45vw - 110%);
   --still-x: 58vw;
   top: -7vmax;
   z-index: 3;
@@ -295,6 +292,8 @@
   background-image: url('/themes/cosmic-campfire/baked/spaceflight-moon.webp');
   animation: spaceflight-quantum-pass 85s steps(952) -25s infinite;
 }
+
+.hearth-ember:nth-of-type(odd) { animation-name: hearth-ember-left; }
 
 @media (max-width: 520px) {
   :root[data-theme='cosmic-campfire'][data-cosmic-backdrop='hearth'] .hearth-scene {
@@ -347,9 +346,15 @@
 }
 @keyframes hearth-ember {
   0%, 15% { opacity: 0; transform: translate3d(0, 0, 0) scale(.5); animation-timing-function: steps(10); }
-  25% { opacity: .9; transform: translate3d(calc(var(--ember-drift) * .2), -26px, 0) scale(.46); animation-timing-function: steps(50); }
-  75% { opacity: .32; transform: translate3d(calc(var(--ember-drift) * .8), -82px, 0) scale(.22); animation-timing-function: steps(25); }
-  100% { opacity: 0; transform: translate3d(var(--ember-drift), -96px, 0) scale(.15); }
+  25% { opacity: .9; transform: translate3d(3px, -26px, 0) scale(.46); animation-timing-function: steps(50); }
+  75% { opacity: .32; transform: translate3d(12px, -82px, 0) scale(.22); animation-timing-function: steps(25); }
+  100% { opacity: 0; transform: translate3d(15px, -96px, 0) scale(.15); }
+}
+@keyframes hearth-ember-left {
+  0%, 15% { opacity: 0; transform: translate3d(0, 0, 0) scale(.5); animation-timing-function: steps(10); }
+  25% { opacity: .9; transform: translate3d(-3px, -26px, 0) scale(.46); animation-timing-function: steps(50); }
+  75% { opacity: .32; transform: translate3d(-12px, -82px, 0) scale(.22); animation-timing-function: steps(25); }
+  100% { opacity: 0; transform: translate3d(-15px, -96px, 0) scale(.15); }
 }
 @keyframes spaceflight-drift {
   from { transform: translate3d(2%, -1%, 0); }
@@ -361,11 +366,11 @@
 }
 @keyframes spaceflight-giant-pass {
   0%, 18% { transform: translate3d(130vw, 0, 0); }
-  73%, 100% { transform: translate3d(var(--spaceflight-giant-exit), 0, 0); }
+  73%, 100% { transform: translate3d(calc(-45vw - 110%), 0, 0); }
 }
 @keyframes spaceflight-brittle-pass {
   0%, 19% { transform: translate3d(124vw, 0, 0); }
-  74%, 100% { transform: translate3d(var(--spaceflight-brittle-exit), 0, 0); }
+  74%, 100% { transform: translate3d(calc(-52vw - 125%), 0, 0); }
 }
 @keyframes spaceflight-twins-pass {
   0%, 17% { transform: translate3d(122vw, 0, 0); }

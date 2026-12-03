@@ -16,7 +16,7 @@ function StarGlyph({ fill, outlined, className }: { fill: "full" | "half" | "emp
       {outlined ? (
         <Star aria-hidden className={cn("size-full text-label-2", fill === "full" && "invisible")} strokeWidth={1.5} />
       ) : (
-        <Star aria-hidden className="size-full fill-current text-fill" strokeWidth={0} />
+        <Star aria-hidden className="size-full fill-current text-label-4" strokeWidth={0} />
       )}
       {fill !== "empty" && (
         <Star

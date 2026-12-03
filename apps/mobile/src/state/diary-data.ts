@@ -43,6 +43,7 @@ export interface ShelfEntry {
 export interface FavoriteEntry {
   game: DiaryGame;
   position: number | null;
+  hidden?: boolean;
   created_at: string;
 }
 
@@ -82,7 +83,6 @@ export interface GameClubRelation {
 
 const DIARY_ERROR_TEXT: Record<string, string> = {
   log_date_future: 'A data do registro não pode estar no futuro.',
-  favorites_limit: 'Escolha até cinco jogos diferentes para o destaque.',
   game_not_found: 'Este jogo não está mais no catálogo.',
   list_limit_reached: 'Você chegou ao limite de 100 listas.',
   list_item_limit_reached: 'Uma lista aceita até 500 jogos.',
@@ -151,7 +151,7 @@ export async function fetchShelves(supabase: SupabaseClient, userId: string): Pr
 }
 
 export async function fetchFavorites(supabase: SupabaseClient, userId: string): Promise<FavoriteEntry[]> {
-  const { data, error } = await supabase.from('favorite_games').select(`position,created_at,game:games(${DIARY_GAME_COLUMNS})`).eq('user_id', userId).limit(500);
+  const { data, error } = await supabase.from('favorite_games').select(`*, game:games(${DIARY_GAME_COLUMNS})`).eq('user_id', userId).limit(500);
   if (error) fail(error);
   return sortFavorites(((data || []) as unknown as Array<GameRow & Omit<FavoriteEntry, 'game'>>).filter(row => row.game) as FavoriteEntry[]);
 }

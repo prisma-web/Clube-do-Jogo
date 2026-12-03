@@ -4,7 +4,6 @@
   --bg-3: #292a22;
   --bg-raised: #24251d;
   --label: #efe6cf;
-  --label-4: color-mix(in srgb, var(--label) 42%, transparent);
   --separator: rgb(211 181 99 / 20%);
   --card-shadow: 0 0 0 1px rgb(211 181 99 / 20%), 0 14px 30px -12px rgb(0 0 0 / 60%);
   --accent: #c9a24a;

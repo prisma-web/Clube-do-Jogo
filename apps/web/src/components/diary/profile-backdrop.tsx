@@ -84,6 +84,14 @@ function WholeCover({ url, framing, filter }: { url: string; framing: BackdropFr
   );
 }
 
+const BLANK_SHADES = [0.5, 0.82, 0.62, 1, 0.55];
+
+function BlankCover({ tone, shade }: { tone: BackdropTone; shade: number }) {
+  const color = backdropToneTints(tone) ? toneColor(tone) : "hsl(0 0% 50%)";
+  const tint = (amount: number) => `color-mix(in oklab, ${color} ${Math.round(amount * shade)}%, hsl(198 20% 9%))`;
+  return <span className="absolute inset-0" style={{ background: `linear-gradient(160deg, ${tint(95)}, ${tint(38)} 85%)` }} />;
+}
+
 export interface BackdropPanel {
   id?: string;
   url: string;
@@ -106,8 +114,8 @@ export function ProfileBackdrop({
   const covers = panels.map((panel) => panel.url);
   const tones = useCoverTones(covers);
   const color = toneColor(tone);
-  const count = covers.length;
-  if (!count) return null;
+  const slots: ReadonlyArray<Partial<BackdropPanel>> = panels.length ? panels : BLANK_SHADES.map(() => ({}));
+  const count = slots.length;
   const leans = backdropLeans(count, seed);
   const width = 100 / count;
   return (
@@ -120,7 +128,7 @@ export function ProfileBackdrop({
       )}
       style={DISSOLVE}
     >
-      {panels.map(({ id, url, framing = DEFAULT_FRAMING }, index) => {
+      {slots.map(({ id, url, framing = DEFAULT_FRAMING }, index) => {
         const sample = tones[index];
         const filter = grade(sample, tone.depth);
         const gaps = backdropLeavesGaps(framing.zoom);
@@ -143,24 +151,30 @@ export function ProfileBackdrop({
                 className="absolute inset-y-0 [container-type:size]"
                 style={{ left: `calc(${index * width}% - 2 * var(--cut))`, width: `calc(${width}% + 4 * var(--cut))` }}
               >
-                <img
-                  src={url}
-                  alt=""
-                  decoding="async"
-                  className={cn(
-                    "size-full object-cover transition-opacity duration-300 motion-reduce:transition-none",
-                    sample === undefined && "opacity-0",
-                  )}
-                  style={
-                    gaps
-                      ? { filter: `${filter} blur(12px) brightness(0.55)`, transform: `scale(${BACKDROP_BASE_SCALE})` }
-                      : { filter, ...imagePlacement(framing) }
-                  }
-                />
-                {gaps && sample !== undefined ? <WholeCover url={url} framing={framing} filter={filter} /> : null}
-                {backdropToneTints(tone) && intensity > 0 ? (
-                  <span className="absolute inset-0 mix-blend-color" style={{ background: color, opacity: intensity / 100 }} />
-                ) : null}
+                {url ? (
+                  <>
+                    <img
+                      src={url}
+                      alt=""
+                      decoding="async"
+                      className={cn(
+                        "size-full object-cover transition-opacity duration-300 motion-reduce:transition-none",
+                        sample === undefined && "opacity-0",
+                      )}
+                      style={
+                        gaps
+                          ? { filter: `${filter} blur(12px) brightness(0.55)`, transform: `scale(${BACKDROP_BASE_SCALE})` }
+                          : { filter, ...imagePlacement(framing) }
+                      }
+                    />
+                    {gaps && sample !== undefined ? <WholeCover url={url} framing={framing} filter={filter} /> : null}
+                    {backdropToneTints(tone) && intensity > 0 ? (
+                      <span className="absolute inset-0 mix-blend-color" style={{ background: color, opacity: intensity / 100 }} />
+                    ) : null}
+                  </>
+                ) : (
+                  <BlankCover tone={tone} shade={BLANK_SHADES[index]} />
+                )}
                 <span className="absolute inset-0 bg-[hsl(198_50%_9%)] mix-blend-lighten" />
                 <span className="absolute inset-0 bg-[radial-gradient(ellipse_70%_65%_at_50%_45%,transparent_40%,rgb(0_0_0/0.6))]" />
               </div>

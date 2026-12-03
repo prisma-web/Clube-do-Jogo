@@ -14,6 +14,25 @@
 
 .rating-star { color: light-dark(color-mix(in srgb, var(--orange) 78%, var(--label)), var(--yellow)); }
 
+.favorite-hand-card:nth-child(odd) { rotate: -1.4deg; }
+.favorite-hand-card:nth-child(even) { rotate: 1.4deg; }
+@supports (animation-timeline: view(inline)) {
+  @media (prefers-reduced-motion: no-preference) {
+    .favorite-hand-card:nth-child(n) {
+      rotate: none;
+      animation: favorite-hand linear both;
+      animation-timeline: view(inline);
+    }
+  }
+}
+@keyframes favorite-hand {
+  0% { transform: translateY(16px) rotate(6deg); }
+  25% { transform: translateY(4px) rotate(3deg); }
+  50% { transform: none; }
+  75% { transform: translateY(4px) rotate(-3deg); }
+  100% { transform: translateY(16px) rotate(-6deg); }
+}
+
 .media-stage { background: rgb(0 0 0 / 0.92); }
 .media-control {
   color: rgb(255 255 255 / 0.92);
