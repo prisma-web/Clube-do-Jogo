@@ -1,6 +1,15 @@
 "use client";
 
-import { backdropCuts, DEFAULT_BACKDROP_INTENSITY, DEFAULT_FRAMING, type BackdropFraming, type BackdropTone, type CoverTone } from "@clube-do-jogo/domain";
+import {
+  backdropLeans,
+  backdropScale,
+  backdropToneTints,
+  DEFAULT_BACKDROP_INTENSITY,
+  DEFAULT_FRAMING,
+  type BackdropFraming,
+  type BackdropTone,
+  type CoverTone,
+} from "@clube-do-jogo/domain";
 import { useCoverTones } from "@/lib/cover-tone";
 import { cn } from "@/lib/utils";
 
@@ -19,6 +28,9 @@ const DISSOLVE: React.CSSProperties = {
   WebkitMaskComposite: "source-in, source-in",
 };
 
+export const BACKDROP_CUT = "[--cut:3rem] sm:[--cut:5rem]";
+export const HERO_DISSOLVE = "[--dissolve-rx:230px] [--dissolve-ry:94px] sm:[--dissolve-rx:250px] sm:[--dissolve-ry:123px]";
+
 const TARGET_LUMINANCE = 0.3;
 
 function grade(sample: CoverTone | null | undefined, depth: number) {
@@ -34,6 +46,7 @@ const at = (center: number, lean: number, sign: 1 | -1, extra = "0px") =>
   `calc(${center}% + ${sign * lean} * var(--cut) + ${extra})`;
 
 export interface BackdropPanel {
+  id?: string;
   url: string;
   framing?: BackdropFraming;
 }
@@ -56,20 +69,20 @@ export function ProfileBackdrop({
   const color = toneColor(tone);
   const count = covers.length;
   if (!count) return null;
-  const leans = backdropCuts(count, seed);
+  const leans = backdropLeans(count, seed);
   const width = 100 / count;
   return (
     <div
       aria-hidden
       className={cn(
-        "pointer-events-none absolute isolate overflow-hidden transition-opacity duration-700 [--cut:3rem] motion-reduce:transition-none sm:[--cut:5rem]",
-        tones ? "opacity-100" : "opacity-0",
+        "pointer-events-none absolute isolate overflow-hidden",
+        BACKDROP_CUT,
         className,
       )}
       style={DISSOLVE}
     >
-      {panels.map(({ url, framing = DEFAULT_FRAMING }, index) => {
-        const sample = tones?.[index];
+      {panels.map(({ id, url, framing = DEFAULT_FRAMING }, index) => {
+        const sample = tones[index];
         const focus = `${framing.x * 100}% ${framing.y * 100}%`;
         const left = leans[index - 1];
         const right = leans[index];
@@ -81,7 +94,7 @@ export function ProfileBackdrop({
         ].join(", ");
         return (
           <div
-            key={`${index}-${url}`}
+            key={id ?? `${index}-${url}`}
             className="absolute inset-0"
             style={index ? { filter: "drop-shadow(-5px 0 9px rgb(0 0 0 / 0.6))" } : undefined}
           >
@@ -94,15 +107,18 @@ export function ProfileBackdrop({
                   src={url}
                   alt=""
                   decoding="async"
-                  className="size-full object-cover"
+                  className={cn(
+                    "size-full object-cover transition-opacity duration-300 motion-reduce:transition-none",
+                    sample === undefined && "opacity-0",
+                  )}
                   style={{
                     filter: grade(sample, tone.depth),
                     objectPosition: focus,
                     transformOrigin: focus,
-                    transform: `scale(${(1.1 * framing.zoom).toFixed(3)})`,
+                    transform: `scale(${backdropScale(framing.zoom).toFixed(3)})`,
                   }}
                 />
-                {(tone.saturation > 0 || tone.key === "accent") && intensity > 0 ? (
+                {backdropToneTints(tone) && intensity > 0 ? (
                   <span className="absolute inset-0 mix-blend-color" style={{ background: color, opacity: intensity / 100 }} />
                 ) : null}
                 <span className="absolute inset-0 bg-[hsl(198_50%_9%)] mix-blend-lighten" />

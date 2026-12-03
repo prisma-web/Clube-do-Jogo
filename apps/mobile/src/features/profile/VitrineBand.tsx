@@ -5,7 +5,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withTiming, type SharedValu
 import {
   DEFAULT_FRAMING,
   FAVORITE_SLOTS,
-  backdropCuts,
+  backdropLeans,
   backdropFraming,
   backdropGames,
   type BackdropFraming,
@@ -81,7 +81,7 @@ export function VitrineBand({ seed, games, framing, tone, intensity, width, live
   const colors = useThemeColors();
   const theme = useNativeTheme();
   const urls = games.map(game => gameCoverUrl(game.image_url));
-  const geometry = useMemo(() => vitrinePanels(backdropCuts(games.length, seed), width, VITRINE_HEIGHT), [games.length, seed, width]);
+  const geometry = useMemo(() => vitrinePanels(backdropLeans(games.length, seed), width, VITRINE_HEIGHT), [games.length, seed, width]);
   const [sizes, setSizes] = useState<Record<string, Size | 'failed'>>({});
   const ready = urls.every(url => sizes[url]);
   const reveal = useSharedValue(revealOnLoad ? 0 : 1);

@@ -1,13 +1,16 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { ArrowDown, ArrowUp, ChevronLeft, Plus, X } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { ChevronLeft, Plus, X } from "lucide-react";
 import { FAVORITE_SLOTS } from "@clube-do-jogo/domain";
 import { useStaleQuery } from "@/hooks/use-stale-query";
 import { Button, IconButton } from "@/components/ui/button";
 import { Poster } from "@/components/ui/poster";
 import { Sheet } from "@/components/ui/sheet";
+import { Grip, useSortable } from "@/components/ui/sortable";
 import { diaryKeys, fetchFavorites, type DiaryGame, type FavoriteEntry } from "@/lib/diary";
+import { cn } from "@/lib/utils";
+import { useDiscardGuard } from "./discard-guard";
 import { useAudienceKey, useProfileAudience } from "./profile-audience";
 import { GamePicker } from "./game-picker";
 import { personal, useDiary } from "./scope";
@@ -25,17 +28,31 @@ export function useFavorites(userId: string | null) {
   );
 }
 
-function Editor({ initial, others, onSave }: { initial: DiaryGame[]; others: DiaryGame[]; onSave: (games: DiaryGame[]) => void }) {
+function Editor({
+  initial,
+  others,
+  onSave,
+  onDirtyChange,
+}: {
+  initial: DiaryGame[];
+  others: DiaryGame[];
+  onSave: (games: DiaryGame[]) => void;
+  onDirtyChange: (dirty: boolean) => void;
+}) {
   const [draft, setDraft] = useState(initial);
   const [picking, setPicking] = useState(false);
   const taken = useMemo(() => new Set(draft.map((game) => game.id)), [draft]);
   const changed = draft.length !== initial.length || draft.some((game, index) => game.id !== initial[index]?.id);
-  const move = (index: number, step: -1 | 1) =>
-    setDraft((games) => {
-      const next = [...games];
-      [next[index], next[index + step]] = [next[index + step], next[index]];
-      return next;
-    });
+  const byId = new Map([...initial, ...others, ...draft].map((game) => [game.id, game]));
+  const sort = useSortable({
+    items: draft.map((game) => game.id),
+    onCommit: (order) => setDraft(order.flatMap((id) => byId.get(id) ?? [])),
+  });
+
+  useEffect(() => {
+    onDirtyChange(changed);
+  }, [changed, onDirtyChange]);
+  useEffect(() => () => onDirtyChange(false), [onDirtyChange]);
 
   if (picking)
     return (
@@ -59,43 +76,39 @@ function Editor({ initial, others, onSave }: { initial: DiaryGame[]; others: Dia
   return (
     <div className="space-y-4">
       <p className="px-1 text-subhead text-label-2">Aparecem no topo do seu perfil, nesta ordem.</p>
-      <ol className="card divide-y divide-separator overflow-hidden">
-        {Array.from({ length: FAVORITE_SLOTS }).map((_, index) => {
-          const game = draft[index];
+      <ol className={cn("card relative divide-y divide-separator", sort.draggingId ? "overflow-visible" : "overflow-hidden")}>
+        {sort.render((id, index) => {
+          const game = byId.get(id);
+          if (!game) return null;
           return (
-            <li key={game?.id || `slot-${index}`} className="flex min-h-[4.5rem] items-center gap-3 px-4 py-2">
+            <li key={id} ref={sort.itemRef(id)} className="flex min-h-[4.5rem] items-center gap-3 py-2 pl-4 pr-1">
               <span aria-hidden className="tabular w-4 shrink-0 text-center text-subhead text-label-2">
                 {index + 1}
               </span>
-              {game ? (
-                <>
-                  <Poster src={game.image_url} title={game.title} thumb className="w-10" />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-body text-label">{game.title}</span>
-                    <span className="block h-[1.125rem] text-footnote text-label-2">{game.release_year || ""}</span>
-                  </span>
-                  <IconButton label={`Subir ${game.title}`} variant="plain" size="sm" disabled={index === 0} onClick={() => move(index, -1)}>
-                    <ArrowUp />
-                  </IconButton>
-                  <IconButton
-                    label={`Descer ${game.title}`}
-                    variant="plain"
-                    size="sm"
-                    disabled={index >= draft.length - 1}
-                    onClick={() => move(index, 1)}
-                  >
-                    <ArrowDown />
-                  </IconButton>
-                  <IconButton
-                    label={`Tirar ${game.title} dos destaques`}
-                    variant="plain"
-                    size="sm"
-                    onClick={() => setDraft((games) => games.filter((item) => item.id !== game.id))}
-                  >
-                    <X />
-                  </IconButton>
-                </>
-              ) : index === draft.length ? (
+              <Poster src={game.image_url} title={game.title} thumb className="w-10" />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-body text-label">{game.title}</span>
+                <span className="block h-[1.125rem] text-footnote text-label-2">{game.release_year || ""}</span>
+              </span>
+              <IconButton
+                label={`Tirar ${game.title} dos destaques`}
+                variant="plain"
+                onClick={() => setDraft((games) => games.filter((item) => item.id !== game.id))}
+              >
+                <X />
+              </IconButton>
+              <Grip label={`Mover ${game.title}`} handle={sort.handle(id)} className="-ml-2" />
+            </li>
+          );
+        }, "li")}
+        {Array.from({ length: Math.max(0, FAVORITE_SLOTS - draft.length) }, (_, offset) => {
+          const index = draft.length + offset;
+          return (
+            <li key={`slot-${index}`} className="flex min-h-[4.5rem] items-center gap-3 px-4 py-2">
+              <span aria-hidden className="tabular w-4 shrink-0 text-center text-subhead text-label-2">
+                {index + 1}
+              </span>
+              {offset === 0 ? (
                 <button
                   type="button"
                   onClick={() => setPicking(true)}
@@ -130,20 +143,30 @@ export const FavoritesEditor = personal(function FavoritesEditor({ open, onOpenC
   const entries = favorites.data || [];
   const highlights = entries.filter((entry) => entry.position).map((entry) => entry.game);
   const others = entries.filter((entry) => !entry.position).map((entry) => entry.game);
+  const [dirty, setDirty] = useState(false);
+  const close = () => {
+    setDirty(false);
+    onOpenChange(false);
+  };
+  const guard = useDiscardGuard(dirty, close);
   return (
-    <Sheet open={open} onOpenChange={onOpenChange} title="Favoritos do perfil">
-      {favorites.data ? (
-        <Editor
-          initial={highlights}
-          others={others}
-          onSave={(games) => {
-            onOpenChange(false);
-            void actions.setHighlights(games, highlights);
-          }}
-        />
-      ) : (
-        <div className="min-h-[24rem]" aria-busy="true" />
-      )}
-    </Sheet>
+    <>
+      <Sheet open={open} onOpenChange={(next) => (next ? onOpenChange(true) : guard.onOpenChange(false))} title="Favoritos do perfil">
+        {favorites.data ? (
+          <Editor
+            initial={highlights}
+            others={others}
+            onDirtyChange={setDirty}
+            onSave={(games) => {
+              close();
+              void actions.setHighlights(games, highlights);
+            }}
+          />
+        ) : (
+          <div className="min-h-[24rem]" aria-busy="true" />
+        )}
+      </Sheet>
+      {guard.dialog}
+    </>
   );
 });

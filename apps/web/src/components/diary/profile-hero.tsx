@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ChevronLeft, Ellipsis, Eye, Heart, Palette, Pencil, Share2 } from "lucide-react";
 import { backdropFraming, backdropGames, backdropIntensity, backdropTone, FAVORITE_SLOTS } from "@clube-do-jogo/domain";
 import { overMediaButton } from "@/components/game-hero";
@@ -19,10 +19,14 @@ import {
 import { cn } from "@/lib/utils";
 import { FavoritesEditor, useFavorites } from "./favorites-editor";
 import { FavoritesShowcase, FavoritesShowcaseSkeleton } from "./favorites-showcase";
-import { ProfileBackdrop } from "./profile-backdrop";
+import { HERO_DISSOLVE, ProfileBackdrop } from "./profile-backdrop";
 import { useProfileStats } from "./profile-diary-sections";
 import { personal, useDiary } from "./scope";
 import { ShowcaseEditor } from "./showcase-editor";
+
+const BAND =
+  "-mx-4 -mt-3 h-[clamp(8.5rem,21svh,11rem)] sm:-mx-8 sm:h-56 min-[900px]:mx-0 min-[900px]:mt-0 min-[900px]:h-64";
+const BACKDROP_BOX = "inset-x-0 top-0 h-[calc(100%+3rem)] sm:h-[calc(100%+4rem)]";
 
 export const ProfileHero = personal(function ProfileHero({
   profileId,
@@ -50,11 +54,13 @@ export const ProfileHero = personal(function ProfileHero({
   const [editingFavorites, setEditingFavorites] = useState(false);
   const [editingShowcase, setEditingShowcase] = useState(false);
   const goBack = useAppBack(backHref || "/perfil");
+  const frameRef = useRef<HTMLDivElement>(null);
 
   const hidden = stats.data?.visible === false;
   const entries = hidden ? [] : favorites.data || [];
   const highlights = entries.filter((entry) => entry.position).slice(0, FAVORITE_SLOTS);
-  const loading = !hidden && favorites.data === undefined && favorites.status !== "error";
+  const loading =
+    stats.isInitialLoading || (!hidden && (favorites.isInitialLoading || showcase.isInitialLoading));
   const games = backdropGames(
     showcase.data?.gameIds,
     entries.map((entry) => entry.game),
@@ -62,9 +68,12 @@ export const ProfileHero = personal(function ProfileHero({
   );
   const panels = games.flatMap((game) => {
     const url = game.image_url?.trim();
-    return url ? [{ url, framing: backdropFraming(showcase.data?.framing, game.id) }] : [];
+    return url ? [{ id: game.id, url, framing: backdropFraming(showcase.data?.framing, game.id) }] : [];
   });
   const band = loading || panels.length > 0;
+  const frame = (
+    <div ref={frameRef} aria-hidden className={cn("pointer-events-none invisible absolute", BACKDROP_BOX)} />
+  );
 
   async function shareProfile() {
     const url = `${window.location.origin}/perfil/${encodeURIComponent(profileId)}`;
@@ -129,14 +138,15 @@ export const ProfileHero = personal(function ProfileHero({
   return (
     <div className="relative">
       {band ? (
-        <div className="relative -mx-4 -mt-3 h-[clamp(8.5rem,21svh,11rem)] sm:-mx-8 sm:h-56 min-[900px]:mx-0 min-[900px]:mt-0 min-[900px]:h-64">
-          {panels.length > 0 && (
+        <div className={cn("relative", BAND)}>
+          {frame}
+          {!loading && panels.length > 0 && (
             <ProfileBackdrop
               panels={panels}
               seed={profileId}
               tone={backdropTone(showcase.data?.tone)}
               intensity={backdropIntensity(showcase.data?.intensity)}
-              className="inset-x-0 top-0 h-[calc(100%+3rem)] [--dissolve-rx:230px] [--dissolve-ry:94px] sm:h-[calc(100%+4rem)] sm:[--dissolve-rx:250px] sm:[--dissolve-ry:123px] min-[900px]:rounded-t-card"
+              className={cn(BACKDROP_BOX, HERO_DISSOLVE, "min-[900px]:rounded-t-card")}
             />
           )}
           <div className="absolute inset-x-0 top-0 flex items-start justify-between p-3 sm:px-8 min-[900px]:px-4">
@@ -148,6 +158,7 @@ export const ProfileHero = personal(function ProfileHero({
         <div className="flex min-h-11 items-center justify-between">
           {back}
           {menu}
+          {editingShowcase && <div className={cn("pointer-events-none invisible absolute inset-x-0 top-0", BAND)}>{frame}</div>}
         </div>
       )}
       <div className={cn("relative", band && "-mt-11 sm:-mt-14")}>{identity}</div>
@@ -159,14 +170,23 @@ export const ProfileHero = personal(function ProfileHero({
             open={editingShowcase}
             onOpenChange={setEditingShowcase}
             seed={profileId}
+            frameRef={frameRef}
             favorites={favorites.data?.map((entry) => entry.game)}
             highlights={highlights.map((entry) => entry.game)}
             showcase={showcase.data}
             onSave={async (next) => {
+              const previous = showcase.data ?? DEFAULT_SHOWCASE;
               await saveProfileShowcase(supabase, userId!, next);
               showcase.setData(next);
               setEditingShowcase(false);
-              toast.show({ message: "Vitrine salva" });
+              toast.show({
+                message: "Vitrine salva",
+                undo: () =>
+                  void saveProfileShowcase(supabase, userId!, previous).then(
+                    () => showcase.setData(previous),
+                    () => toast.show({ message: "Não foi possível desfazer.", tone: "error" }),
+                  ),
+              });
             }}
           />
         </>

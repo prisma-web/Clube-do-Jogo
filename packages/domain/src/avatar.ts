@@ -1,3 +1,4 @@
+import { coverPanRoom, focusAfterZoom } from './cover-framing';
 import type { AvatarCrop } from './types';
 
 export const DEFAULT_AVATAR_CROP: AvatarCrop = { x: 50, y: 50, zoom: 1 };
@@ -40,15 +41,8 @@ export function avatarImageStyle(crop?: Partial<AvatarCrop> | null) {
 export type AvatarImageSize = { width: number; height: number };
 type Offset = { x: number; y: number };
 
-function coverSize(frame: number, image: AvatarImageSize | null | undefined) {
-  if (!image || !(image.width > 0) || !(image.height > 0)) return { width: frame, height: frame };
-  const ratio = image.width / image.height;
-  return ratio >= 1 ? { width: frame * ratio, height: frame } : { width: frame, height: frame / ratio };
-}
-
 function overflow(frame: number, image: AvatarImageSize | null | undefined, zoom: number): Offset {
-  const cover = coverSize(frame, image);
-  return { x: cover.width * zoom - frame, y: cover.height * zoom - frame };
+  return coverPanRoom({ width: frame, height: frame }, image, zoom);
 }
 
 const round = (value: number) => Math.round(value * 1e6) / 1e6 + 0;
@@ -64,4 +58,17 @@ export function avatarCropAfterPan(start: Partial<AvatarCrop>, translation: Offs
   const room = overflow(frame, image, next.zoom);
   const move = (value: number, delta: number, space: number) => (space > 1e-6 ? value - (delta / space) * 100 : value);
   return normalizeAvatarCrop({ ...next, x: move(next.x, translation.x, room.x), y: move(next.y, translation.y, room.y) });
+}
+
+export function avatarCropAfterZoom(
+  start: Partial<AvatarCrop>,
+  zoom: number,
+  at: Offset,
+  frame: number,
+  image: AvatarImageSize | null | undefined,
+): AvatarCrop {
+  const next = normalizeAvatarCrop(start);
+  const target = normalizeAvatarCrop({ ...next, zoom }).zoom;
+  const focus = focusAfterZoom({ x: next.x / 100, y: next.y / 100 }, next.zoom, target, at, { width: frame, height: frame }, image);
+  return normalizeAvatarCrop({ x: round(focus.x * 100), y: round(focus.y * 100), zoom: target });
 }

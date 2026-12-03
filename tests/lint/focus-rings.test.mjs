@@ -6,7 +6,6 @@ import { test } from "node:test";
 const ROOT = new URL("../../apps/web/src/", import.meta.url).pathname;
 
 const TEMPORARY_ALLOWLIST_OTHER_STREAMS = new Set([
-  "components/diary/showcase-editor.tsx",
   "styles/themes/cosmic-campfire.css",
 ]);
 

@@ -16,7 +16,7 @@ import {
   BACKDROP_TONES,
   DEFAULT_FRAMING,
   FAVORITE_SLOTS,
-  backdropCuts,
+  backdropLeans,
   backdropIntensity,
   backdropTone,
   framingToStore,
@@ -126,7 +126,7 @@ function EditorBody({ userId, favorites, initialGames, initialFraming, initialTo
   useEffect(() => {
     layout.set({
       ids: chosen.map(game => game.id),
-      geometry: vitrinePanels(backdropCuts(chosen.length, userId), width, VITRINE_HEIGHT),
+      geometry: vitrinePanels(backdropLeans(chosen.length, userId), width, VITRINE_HEIGHT),
       images: chosen.map(game => imageSizes[gameCoverUrl(game.image_url)] ?? VITRINE_COVER_SIZE),
     });
   }, [chosen, imageSizes, layout, userId, width]);

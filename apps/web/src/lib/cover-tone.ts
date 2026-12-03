@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { coverTone, type CoverTone } from "@clube-do-jogo/domain";
+import { useHydrated } from "@/hooks/use-hydrated";
 
 const STORAGE_KEY = "clube-do-jogo:cover-tones:v1";
 const STORED_MAX = 200;
@@ -66,18 +67,22 @@ export function readCoverTone(url: string): Promise<CoverTone | null> {
   return request;
 }
 
-export function useCoverTones(urls: readonly string[]): Array<CoverTone | null> | undefined {
+export function useCoverTones(urls: readonly string[]): Array<CoverTone | null | undefined> {
+  const hydrated = useHydrated();
   const key = urls.join("\n");
-  const [result, setResult] = useState<{ key: string; tones: Array<CoverTone | null> }>();
+  const [sampled, setSampled] = useState<Record<string, CoverTone | null>>({});
   useEffect(() => {
     let current = true;
-    const list = key ? key.split("\n") : [];
-    void Promise.all(list.map(readCoverTone)).then((tones) => {
-      if (current) setResult({ key, tones });
-    });
+    for (const url of key ? key.split("\n") : []) {
+      if (storedTones()[url]) continue;
+      void readCoverTone(url).then((tone) => {
+        if (current) setSampled((known) => (url in known ? known : { ...known, [url]: tone }));
+      });
+    }
     return () => {
       current = false;
     };
   }, [key]);
-  return result?.key === key ? result.tones : undefined;
+  if (!hydrated) return urls.map(() => undefined);
+  return urls.map((url) => storedTones()[url] ?? (url in sampled ? sampled[url] : undefined));
 }

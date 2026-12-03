@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { BACKDROP_TONES, backdropCuts, DEFAULT_BACKDROP_INTENSITY, DEFAULT_BACKDROP_TONE, backdropIntensity, DEFAULT_FRAMING, FRAMING_ZOOM_MAX, backdropFraming, backdropGames, backdropTone, framingToStore } from './backdrop-tones';
+import { backdropLeans } from './backdrop-layout';
+import { BACKDROP_TONES, DEFAULT_BACKDROP_INTENSITY, DEFAULT_BACKDROP_TONE, backdropIntensity, backdropToneTints, DEFAULT_FRAMING, FRAMING_ZOOM_MAX, backdropFraming, backdropGames, backdropTone, framingToStore } from './backdrop-tones';
 
 test('the palette keys are unique and fit the database check', () => {
   const keys = BACKDROP_TONES.map((tone) => tone.key);
@@ -45,12 +46,18 @@ test('intensity: 0 to 100, the default when missing', () => {
   assert.equal(backdropIntensity(41.6), 42);
 });
 
+test('tint: the app colour and every coloured tone tint the covers, graphite stays grey', () => {
+  assert.equal(backdropToneTints(backdropTone('accent')), true);
+  assert.equal(backdropToneTints(backdropTone('wine')), true);
+  assert.equal(backdropToneTints(backdropTone('graphite')), false);
+});
+
 test('cuts: one lean per boundary, alternating sides, same for the same seed', () => {
-  const leans = backdropCuts(5, 'user-1');
+  const leans = backdropLeans(5, 'user-1');
   assert.equal(leans.length, 4);
-  assert.deepEqual(backdropCuts(5, 'user-1'), leans);
+  assert.deepEqual(backdropLeans(5, 'user-1'), leans);
   for (const lean of leans) assert.ok(Math.abs(lean) >= 0.45 && Math.abs(lean) <= 1.55);
   for (let index = 1; index < leans.length; index += 1) assert.equal(Math.sign(leans[index]), -Math.sign(leans[index - 1]));
-  assert.deepEqual(backdropCuts(1, 'user-1'), []);
-  assert.deepEqual(backdropCuts(0, 'user-1'), []);
+  assert.deepEqual(backdropLeans(1, 'user-1'), []);
+  assert.deepEqual(backdropLeans(0, 'user-1'), []);
 });
