@@ -40,12 +40,12 @@ test('the tab bar steps aside while typing and comes back when the keyboard is p
 });
 
 test('a sheet ends right above the keyboard, with its field in view', async ({ page }) => {
-  await page.goto('/jogos');
-  await page.getByRole('button', { name: 'Filtros' }).click();
-  const sheet = page.getByRole('dialog', { name: 'Filtros' });
+  await page.goto('/jogos/hades');
+  await page.getByRole('button', { name: 'Registrar', exact: true }).click();
+  const sheet = page.getByRole('dialog', { name: 'Registrar' });
   await expect(sheet).toBeVisible({ timeout: 30_000 });
-  const year = sheet.getByRole('spinbutton', { name: 'Ano de lançamento' });
-  await year.tap();
+  const review = sheet.getByRole('textbox').first();
+  await review.tap();
   await keyboard(page, true);
 
   const visible = HEIGHT - KEYBOARD;
@@ -57,7 +57,7 @@ test('a sheet ends right above the keyboard, with its field in view', async ({ p
     .toBe(visible);
   const box = (await sheet.boundingBox())!;
   expect(box.height).toBeLessThanOrEqual(visible * 0.92 + 1);
-  const field = (await year.boundingBox())!;
+  const field = (await review.boundingBox())!;
   expect(field.y).toBeGreaterThanOrEqual(box.y);
   expect(field.y + field.height).toBeLessThanOrEqual(visible);
   await expect(sheet.getByRole('button', { name: 'Fechar' })).toBeInViewport();
