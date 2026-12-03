@@ -2,133 +2,20 @@
 
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import {
-  TEXT_FIELD_SELECTOR,
-  createKeyboardTracker,
-  nextTypingState,
-  type KeyboardReading,
-  type TypingState,
+  installKeyboard,
+  keyboardCover,
+  keyboardHeight,
+  overlayKeyboardActive,
+  subscribeKeyboard,
 } from "@/lib/keyboard";
-
-const closed: KeyboardReading = { open: false, overlay: 0, shrink: 0 };
-let reading = closed;
-const listeners = new Set<() => void>();
-
-function subscribe(listener: () => void) {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
-}
+import { prefersReducedMotion } from "@/lib/motion";
 
 export function useKeyboardInset() {
-  return useSyncExternalStore(
-    subscribe,
-    () => reading.overlay,
-    () => 0,
-  );
-}
-
-function focusedTextField() {
-  const element = document.activeElement;
-  return element instanceof HTMLElement && element.matches(TEXT_FIELD_SELECTOR) ? element : null;
-}
-
-function revealFocusedField() {
-  const field = focusedTextField();
-  if (!field) return;
-  const viewport = window.visualViewport;
-  let top = viewport ? viewport.offsetTop : 0;
-  let bottom = top + (viewport ? viewport.height : window.innerHeight);
-  for (let parent = field.parentElement; parent && parent !== document.body; parent = parent.parentElement) {
-    const { overflowY } = getComputedStyle(parent);
-    if (overflowY !== "auto" && overflowY !== "scroll") continue;
-    const rect = parent.getBoundingClientRect();
-    top = Math.max(top, rect.top);
-    bottom = Math.min(bottom, rect.bottom);
-  }
-  const rect = field.getBoundingClientRect();
-  if (rect.top >= top && rect.bottom <= bottom) return;
-  field.scrollIntoView({ block: rect.height <= bottom - top ? "nearest" : "start" });
+  return useSyncExternalStore(subscribeKeyboard, keyboardCover, () => 0);
 }
 
 export function KeyboardState() {
-  useEffect(() => {
-    const root = document.documentElement;
-    const touch = window.matchMedia("(pointer: coarse)");
-    const read = createKeyboardTracker();
-    let typing: TypingState = { typing: false, seen: false };
-    let width = root.clientWidth;
-    let reveal = 0;
-    let settle = 0;
-
-    const published = new Map<string, number>();
-    const publish = (name: string, value: number) => {
-      if ((published.get(name) ?? 0) === value) return;
-      published.set(name, value);
-      if (value) root.style.setProperty(name, `${value}px`);
-      else root.style.removeProperty(name);
-    };
-
-    const update = () => {
-      const viewport = window.visualViewport;
-      const previous = reading;
-      const next = read({
-        width: root.clientWidth,
-        height: root.clientHeight,
-        visualHeight: viewport ? viewport.height : root.clientHeight,
-        visualTop: viewport ? viewport.offsetTop : 0,
-        scale: viewport ? viewport.scale : 1,
-      });
-      const rotated = root.clientWidth !== width;
-      width = root.clientWidth;
-
-      const wasTyping = typing.typing;
-      typing = nextTypingState(typing, touch.matches && Boolean(focusedTextField()), next.open);
-      if (typing.typing !== wasTyping) {
-        if (typing.typing) root.dataset.typing = "";
-        else delete root.dataset.typing;
-      }
-
-      publish("--keyboard-inset", next.overlay);
-      publish("--visible-height", next.overlay && viewport ? Math.round(viewport.height) : 0);
-      publish("--keyboard-shrink", touch.matches ? next.shrink : 0);
-
-      if (next.open !== previous.open || next.overlay !== previous.overlay || next.shrink !== previous.shrink) {
-        reading = next.open ? next : closed;
-        listeners.forEach((listener) => listener());
-      }
-      if ((next.open && (!previous.open || next.overlay !== previous.overlay)) || (rotated && next.open)) {
-        cancelAnimationFrame(reveal);
-        window.clearTimeout(settle);
-        reveal = requestAnimationFrame(revealFocusedField);
-        settle = window.setTimeout(revealFocusedField, 320);
-      }
-    };
-    const later = () => window.setTimeout(update, 0);
-
-    update();
-    const viewport = window.visualViewport;
-    viewport?.addEventListener("resize", update);
-    viewport?.addEventListener("scroll", update);
-    window.addEventListener("resize", update);
-    window.addEventListener("pageshow", update);
-    document.addEventListener("visibilitychange", update);
-    document.addEventListener("focusin", update);
-    document.addEventListener("focusout", later);
-    touch.addEventListener("change", update);
-    return () => {
-      viewport?.removeEventListener("resize", update);
-      viewport?.removeEventListener("scroll", update);
-      window.removeEventListener("resize", update);
-      window.removeEventListener("pageshow", update);
-      document.removeEventListener("visibilitychange", update);
-      document.removeEventListener("focusin", update);
-      document.removeEventListener("focusout", later);
-      touch.removeEventListener("change", update);
-      cancelAnimationFrame(reveal);
-      window.clearTimeout(settle);
-      delete root.dataset.typing;
-      for (const name of ["--keyboard-inset", "--visible-height", "--keyboard-shrink"]) root.style.removeProperty(name);
-    };
-  }, []);
+  useEffect(() => installKeyboard(), []);
   return null;
 }
 
@@ -141,21 +28,36 @@ export function useBottomAnchor(atEnd: () => boolean, scrollToEnd: () => void) {
     const root = document.documentElement;
     let width = root.clientWidth;
     let height = root.clientHeight;
+    let keyboard = keyboardHeight();
+    let frame = 0;
     const onResize = () => {
       const change = height - root.clientHeight;
       const sameWidth = root.clientWidth === width;
       width = root.clientWidth;
       height = root.clientHeight;
+      if (overlayKeyboardActive() && sameWidth) return;
       if (latest.current.atEnd()) latest.current.scrollToEnd();
       else if (sameWidth && change) window.scrollBy({ top: change, behavior: "instant" });
     };
     const typing = new MutationObserver(() => {
-      if (latest.current.atEnd()) latest.current.scrollToEnd();
+      if (!overlayKeyboardActive() && latest.current.atEnd()) latest.current.scrollToEnd();
     });
-    typing.observe(root, { attributes: true, attributeFilter: ["data-typing"] });
+    const unsubscribe = subscribeKeyboard(() => {
+      const next = keyboardHeight();
+      const rose = next > keyboard;
+      keyboard = next;
+      if (!rose || !overlayKeyboardActive() || !latest.current.atEnd()) return;
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        window.scrollTo({ top: root.scrollHeight, behavior: prefersReducedMotion() ? "instant" : "smooth" });
+      });
+    });
+    typing.observe(root, { attributes: true, attributeFilter: ["data-typing", "data-kb-open"] });
     window.addEventListener("resize", onResize);
     return () => {
       typing.disconnect();
+      unsubscribe();
+      cancelAnimationFrame(frame);
       window.removeEventListener("resize", onResize);
     };
   }, []);

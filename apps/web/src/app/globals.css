@@ -3,6 +3,7 @@
 @import "../styles/base.css";
 @import "../styles/components.css";
 @import "../styles/shell.css";
+@import "../styles/keyboard.css";
 @import "../styles/themes/original.css";
 @import "../styles/themes/deluxe.css";
 @import "../styles/themes/retro-tech.css";
