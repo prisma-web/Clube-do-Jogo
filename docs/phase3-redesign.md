@@ -21,13 +21,13 @@ Decidido em 24/11/2026 a partir da revisão do Paulo. Complementa `docs/product-
 
 ## Princípios
 
-- **O clube ativo só existe dentro da aba Clube.** Explorar, ficha do jogo, Diário, Anotações e Perfil nunca
+- **O clube ativo só existe dentro da aba Clube.** Buscar, ficha do jogo, Biblioteca, Anotações e perfil nunca
   leem o clube selecionado. Relações com clubes aparecem como resumo de *todos* os clubes da pessoa, com
   link para a tela do clube.
 - **O diário é a única entrada pessoal.** Status, nota, ♥, resenha e notas por critério se registram uma
   vez; o progresso de cada clube é uma projeção disso (gatilho no banco), não um segundo formulário.
-- **Uma tela por intenção, sem abas dentro de abas.** Telas de clube são uma página rolável com seções;
-  o que precisa de espaço vira página própria (push), não aba.
+- **Uma tela por intenção, sem abas dentro de abas.** Abas só para ângulos da mesma coisa; o que precisa de
+  espaço vira página própria (push).
 - **Voltar é contextual e exato:** mesma rolagem, mesmo conteúdo carregado, mesmo diálogo aberto.
 
 ## 1. Ficha do jogo (catálogo primeiro)
@@ -82,9 +82,9 @@ informações → personagens → nos seus clubes.
 - As anotações compartilhadas no fechamento do ciclo (`cycle_note_snapshots`) aparecem na página do ciclo
   passado do clube, não aqui.
 
-## 4. Clube (uma página, sem abas)
+## 4. Clube
 
-A aba Clube vira **uma página rolável** do clube ativo. Sem o segmented Início / Ciclo / Ranking.
+A aba Clube é o clube ativo em quatro abas (design-system.md › Shell e navegação). Peças:
 
 1. **Herói do ciclo** (o destaque do app, com o sabor antigo de volta): capa desfocada ocupando o cartão,
    selo com coroa "Jogo do ciclo · Novembro", capa grande, título grande, "faltam 6 dias", faixa de
@@ -94,18 +94,16 @@ A aba Clube vira **uma página rolável** do clube ativo. Sem o segmented Iníci
 3. **Conversa:** últimas mensagens e um campo "Escrever…" que abre a página da conversa.
 4. **Votação do próximo jogo:** seus votos restantes, top 3, "Votar" → página Votação (ex-Ranking).
 5. **Progresso do clube:** cada membro com status e nota, só leitura (vem do diário de cada um).
-6. **Mais:** Ciclos anteriores, Membros, Convites, Ajustes do clube (lista com chevrons).
 
-Páginas próprias (push, com URL): Conversa, Votação, Encontros, **Ciclos anteriores** (lista) e a página de
-um ciclo (herói daquele ciclo, progresso final do clube, conversa arquivada, anotações compartilhadas).
-`/c/<slug>/jogo-do-mes` deixa de ser a tela com abas: sem mês, vai para a página do clube; com mês, para a
-página daquele ciclo.
+Páginas próprias (push, com URL): Conversa, Encontros, Convites, Ajustes do clube e a página de um ciclo
+passado (herói daquele ciclo, progresso final do clube, conversa arquivada, anotações compartilhadas).
+`/c/<slug>/jogo-do-mes` sem mês vai para a página do clube; com mês, para a página daquele ciclo.
 
 ## 5. Navegação
 
 - **Rolagem restaurada** ao voltar/avançar em qualquer tela: posição salva por entrada do histórico
   (sessionStorage), restaurada quando o conteúdo tiver altura suficiente (para de tentar se a pessoa rolar).
-- Listas paginadas (Explorar, diário) mantêm em cache as páginas já carregadas, para a restauração achar o
+- Listas paginadas (Buscar, diário) mantêm em cache as páginas já carregadas, para a restauração achar o
   conteúdo.
 - Diálogos e sheets que vivem na URL (`?modal=`) reabrem ao voltar.
 - O Voltar do celular fecha primeiro a camada do topo (menu, sheet, alerta, roda, galeria) e só depois navega;
@@ -117,15 +115,9 @@ página daquele ciclo.
 
 - O perfil é público (docs/public-profiles.md): qualquer pessoa, com conta ou sem, abre `/perfil/<id>`.
 - `/perfil/<id>`: fundo e vitrine exatamente como a pessoa montou (mesmo tom, intensidade, enquadramento e
-  jogos), favoritos, números (seguidores e seguindo levam às listas de pessoas), **Jogando agora** (status da
-  biblioteca quando o leitor pode vê-la; senão, o último registro visível de cada jogo), **Resenhas
-  recentes**, diário recente, listas, notas e a biblioteca. Subpáginas: `/diario`, `/listas`,
-  `/seguidores`, `/seguindo` (cada pessoa com Seguir). Tudo vem filtrado pelo banco.
+  jogos), favoritos, seguidores e seguindo (levam às listas de pessoas), **Últimos jogos**, **Resenhas** e
+  **Listas**. Subpáginas: `/diario`, `/resenhas`, `/listas`, `/seguidores`, `/seguindo` (cada pessoa com Seguir).
+  Tudo vem filtrado pelo banco.
 - **Ver como os outros veem**: o seu perfil no formato do perfil de outra pessoa, sem nada extra. A barra
   escolhe o visitante: Qualquer pessoa (padrão: sem conta ou sem seguir você) ou Um seguidor. Os números da
   prévia são os que esse visitante recebe.
-
-## Fora deste passo
-
-Explorar, Perfil e a barra superior ficam para depois desta rodada, com o mesmo princípio (catálogo
-primeiro, menos aninhamento).

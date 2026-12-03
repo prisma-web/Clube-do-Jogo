@@ -179,7 +179,7 @@ Degradê só quando faz um trabalho, como a Apple usa:
 | `Menu`, `MenuTrigger`, `MenuContent`, `MenuItem`, `MenuLabel`, `MenuSeparator` | menu pull-down de vidro, itens de 44 pt. `MenuItem`: `icon`, `destructive`, `onSelect` ou `href` (link). |
 | `SearchField` | campo de busca com lupa e limpar; `value`, `onValueChange`, `label`; anel de foco por dentro, como o `TextField`. |
 | `Poster` | capa 3:4 com espaço reservado. |
-| `GameCollection` (`components/game/game-card.tsx`) | toda página que mostra jogos. Desenha a grade (o cartão do Explorar: duas colunas até 640 px) ou a lista (linhas de 68 px), conforme a preferência única `useGameView`, com o menu rápido nos três pontos e no toque longo. Cada `GameEntry` traz `meta`, `note`, `rank` e `actions` próprias. `GameCollectionSkeleton` reserva o espaço e `GameRowBody` é a mesma linha dentro de seletores e listas editáveis. Só a vitrine de favoritos do perfil tem capa própria. |
+| `GameCollection` (`components/game/game-card.tsx`) | toda página que mostra jogos. Desenha a grade (o cartão de Buscar: duas colunas até 640 px) ou a lista (linhas de 68 px), conforme a preferência única `useGameView`, com o menu rápido nos três pontos e no toque longo. Cada `GameEntry` traz `meta`, `note`, `rank` e `actions` próprias. `GameCollectionSkeleton` reserva o espaço e `GameRowBody` é a mesma linha dentro de seletores e listas editáveis. Só a vitrine de favoritos do perfil tem capa própria. |
 | `GameDisplayMenu`, `GameViewSwitch` (`components/game/game-display.tsx`) | grade ou lista, e a ordem quando houver: o menu para as telas sem filtros, o seletor dentro de "Filtros e exibição". |
 | `useGradualList` | listas longas: a primeira tela aparece na hora e o resto entra aos poucos, sem travar a troca de aba. Nada de `glass` (desfoque) em itens que rolam. |
 | `QuickMenu`, `useHoldPress` (`ui/hold-press.ts`), `useQuickMenu` (`ui/quick-menu.ts`) | menu rápido por segurar: o formato comum (`title`, `items` com `label`, `short`, `hint`, `icon`, `active`; `onPick(key, next)`, em que `next(menu)` abre um segundo passo no mesmo lugar) e o gesto (segurar, deslizar, soltar; botão direito; tecla de menu ou ↑). `useQuickMenu(spec, { hold: "list" \| "wheel", anchor, key })` dá os props do gatilho (+ `holdTriggerClass`): o segurar abre o tipo pedido; botão direito e teclado sempre abrem a lista. Ver Shell › Menus por segurar. |
@@ -236,23 +236,32 @@ mesmo padrão apareça, de preferência no componente compartilhado.
    existe), mais "Outro" quando a pessoa pode saber mais que o catálogo.
 8. **Modo de exibição mora nos filtros:** grade ou lista, ordem e densidade ficam em "Filtros e exibição", não
    numa fila própria da tela.
-9. **Página longa vira abas:** seções independentes viram `TabBar` + `TabPanel`; o que dá identidade à página
-   (capa, herói) fica acima das abas.
+9. **Abas só para ângulos da mesma coisa** (`TabBar` + `TabPanel`), e reabrem na primeira; o que dá identidade
+   à página (capa, herói) fica acima delas.
 10. **O tema é da pessoa:** nenhuma tela, clube ou jogo troca o tema do app.
 11. **Sem enfeite genérico:** nada de faixa colorida na borda seguindo o arredondamento, título de seção em
     maiúsculas espaçadas, brilho atrás de cartão ou emoji como ícone.
 12. **Editar é direto:** arrastar o próprio item na prévia, alça para ordenar, pinça para o zoom. Sem botão
     "reposicionar" antes.
+13. **Um cabeçalho por tela:** tela principal com título, sino e foto; página interna com voltar, título e até
+    duas ações.
+14. **Cada coisa mora em um lugar só;** os outros têm um link para lá. Tela principal com seções → página
+    completa com filtros → o item.
+15. **Entradas em cima, conteúdo embaixo:** nenhuma página termina numa pilha de links ou opções. A ação
+    principal fica perto do título; as raras, em "…".
+16. **A tab bar do celular some nas páginas internas,** menos na de um jogo, de uma lista e no perfil de outra
+    pessoa.
+17. **Ajustes abrem pela foto.**
 
 ### Famílias de componentes
 
 | Pasta | O que tem |
 |---|---|
-| `components/diary` | diário pessoal: `LogGameSheet` (registrar), `GameStatusMenu` (status do jogo), `FollowButton`, `ProfileHero` (vitrine, inteira no topo), `ProfileTabs` (o que vem abaixo dela), páginas do perfil (`profile-pages`: diário, listas, seguidores e seguindo de alguém), audiência da prévia de visitante (`profile-audience`), listas, favoritos e atividade de amigos. Tudo dentro de `PersonalScope` (cache da conta, não do clube); escritas em `useDiaryActions()`. |
+| `components/diary` | diário pessoal: `LogGameSheet` (registrar), `GameStatusMenu` (status do jogo), `FollowButton`, `ProfileHero` (vitrine, inteira no topo), `ProfileSections` (o que vem abaixo dela), páginas do perfil (`profile-pages`: diário, resenhas, listas, seguidores e seguindo de alguém), audiência da prévia de visitante (`profile-audience`), listas, favoritos e atividade de amigos. Tudo dentro de `PersonalScope` (cache da conta, não do clube); escritas em `useDiaryActions()`. |
 | `components/club` | `ClubMark` (ladrilho com a foto ou a arte do clube e as iniciais; só nome → monograma no acento), `ClubCover` / `ClubArtwork` / `useClubPicture` (imagem do clube, ver abaixo), `ClubShowcaseCard` (cartão grande da tela Clubes), `ClubPictureSettings` (imagem em uso, "Ajustar foto" e "Trocar imagem" nos ajustes), `JoinClubSheet`, `CreateClubSheet`, `useOpenNewClub`, convite (`InviteSheet`, `InvitePreview`). |
 | `components/meetings` | encontros: `useMeetings`, folhas de criar/editar e as peças (`DateTile`, `RsvpButtons`, `RsvpMenu` para trocar a resposta no lugar, `MeetingFacts`, pílulas de estado). |
 | `components/conversation` | conversa do clube, do ciclo e do encontro: `Conversation`, `MessageBubble`, `MessageRow` + `MessageFrame` (o balão e o ritmo, também na prévia do clube), `Composer`, `useThread`. Agrupamento: `groupThreadMessages`. |
-| `components/notifications` | central de notificações da aba Atividade. |
+| `components/notifications` | central de notificações (o sino). |
 | `components/goty` | GOTY da conta (docs/goty.md): `GotyScreen` (herói, Bolão e Seu GOTY), `GotyHero`, `GotyGuessSheet` (uma categoria por vez), `GotyClubCard` (cartão da página do clube), `GotyAudienceFilter` (Meus clubes / Quem eu sigo), `GotyPickerSheet` e `NomineeArt` (capa do indicado ou, sem capa, ícone do tipo e nome sobre o fill; `compact` só o ícone). Só tokens do tema, sem dourado próprio. |
 
 ### Imagem do clube
@@ -284,26 +293,23 @@ mesmo padrão apareça, de preferência no componente compartilhado.
   abre o menu), mas não os eventos de ponteiro (segurar e deslizar continuam). Nunca dentro de outro link ou
   botão: aí só o destino da linha (ex.: a pilha do herói do ciclo leva ao progresso, onde cada linha leva ao
   perfil).
-- O perfil é público e é o mesmo para todos, com ou sem conta, sem depender de clube (docs/public-profiles.md):
-  nome, avatar, bio, favoritos, capa e os números do que o
-  leitor pode ver. Registros e listas seguem a própria visibilidade (pública, seguidores, privada); a
-  biblioteca (jogos, status, consoles) segue a própria regra e, fechada, diz "Biblioteca privada", não
-  "vazio". "Ver como os outros veem" (`?visao=visitante&como=publico|seguidor`) é o próprio perfil desenhado
-  como o de outra pessoa, com os dados pedidos ao servidor para a audiência escolhida (`profile_preview_*`),
-  nunca filtrados no cliente.
+- O perfil é público e é o mesmo para todos, com ou sem conta, sem depender de clube (docs/public-profiles.md).
+  Registros e listas seguem a própria visibilidade (pública, seguidores, privada); a biblioteca (jogos, status,
+  consoles) segue a própria regra. "Ver como os outros veem" (`?visao=visitante&como=publico|seguidor`) é o
+  próprio perfil desenhado como o de outra pessoa, com os dados pedidos ao servidor para a audiência escolhida
+  (`profile_preview_*`), nunca filtrados no cliente.
+- O perfil é uma vitrine: capa, foto, nome, frase e favoritos. Abaixo, seguidores e seguindo (sem zeros) e as
+  seções Últimos jogos, Resenhas e Listas, sem abas; seção vazia não aparece. No próprio, o lápis "Editar
+  vitrine" e compartilhar; no de outra pessoa, Seguir e "…".
 - Todo favorito aparece no perfil, sem configurar nada: até cinco em leque, mais que isso numa mão de cartas
   que rola de lado. "Editar favoritos" lista todos, com um olho para esconder e a alça para ordenar.
 - Todo perfil tem capa. Sem edição ela é automática (`automaticCover`: os cinco primeiros favoritos visíveis,
   depois jogos do diário e da biblioteca, depois uma faixa só com a cor) e acompanha as mudanças. Salvar
   qualquer mudança em "Editar capa" a deixa fixa; "Restaurar capa automática" apaga jogos e enquadramento e
   mantém a cor.
-- Abaixo da vitrine o perfil tem um só conjunto de abas: Diário, Jogos, Listas (`?aba=`; `?list=` antigo abre
-  Jogos), no site e no app, pelas regras de `packages/domain/src/profile-view.ts`. No próprio perfil as três
-  sempre existem; no de outra pessoa só as que têm conteúdo, e com uma só não há barra. Biblioteca fechada é uma
-  linha no fim do Diário. Os números da vitrine são no máximo três (registros, seguidores, seguindo), sem zeros.
 - Sem conta, ações levam à entrada e voltam à página: `signInHref(path)` / `useSignInHref()`
   (`components/public-chrome.tsx`), ex.: o "Seguir" vira um link para `/entrar?next=<página>`. Páginas
-  públicas sem conta (`isPublicBrowsePath`) abrem em `PublicChrome` (marca, Explorar, Entrar), sem tab bar.
+  públicas sem conta (`isPublicBrowsePath`) abrem em `PublicChrome` (marca, Início, Buscar, Entrar), sem tab bar.
 
 ### Palavras
 
@@ -312,25 +318,36 @@ mesmo padrão apareça, de preferência no componente compartilhado.
 
 ## Shell e navegação
 
-- **Celular (< 900 px):** barra superior com material do fundo; tab bar flutuante de vidro com Clube,
-  Explorar, Diário, Atividade (badge) e Perfil. Na aba Clube o título é um `TitleMenu` que abre a sheet de
-  clubes (clubes com monograma, papel e badge; "Criar clube" e "Entrar com código" abrem folhas). Na
-  página do clube a barra tem também a engrenagem "Ajustes do clube".
+- **Quatro lugares:** Início, Clube, Buscar, Biblioteca. O app abre no Início. Sem conta, o site mostra Início
+  e Buscar.
+  - **Início** (`/inicio`): Todos | Amigos (`?ver=amigos`). Todos: faixa do meu clube, GOTY, texto da equipe,
+    Lançamentos, Em alta, Resenhas, Listas, Vêm aí, Pessoas para seguir.
+  - **Clube** (`/c/[slug]`, sem clube `/clubes`): o grupo.
+  - **Buscar** (`/jogos`): Jogos (padrão), Tudo, Listas, Pessoas (`?em=`). Sem texto, navega com filtros;
+    digitando, filtra a mesma tela.
+  - **Biblioteca** (`/biblioteca`): o que é meu, privado. Em cima, Jogos, Diário (com os números do ano e a
+    retrospectiva), Listas e Anotações (`/biblioteca/<página>`); abaixo, Jogando agora, Quero jogar e últimos
+    registros. "Adicionar" registra um jogo ou cria uma lista.
+- **Celular (< 900 px):** nas telas principais, barra superior com o título, o sino (badge; `/atividade`,
+  Notificações) e a foto (`/conta`, Ajustes); na página do clube, também a engrenagem "Ajustes do clube". Tab bar
+  flutuante de vidro com os quatro lugares. Na aba Clube o título é um `TitleMenu` que abre a sheet de clubes
+  (monograma, papel e badge; "Criar clube" e "Entrar com código" abrem folhas).
+- **Perfil e ajustes:** a foto abre Ajustes, cujo primeiro item é o cartão do perfil (`/perfil`); depois
+  Aparência, Notificações, Meus consoles, Privacidade e conta.
 - **Página do clube (`/c/[slug]`):** quatro abas (`TabBar`, `?aba=`, nomes em `clubTabLabels`). **Agora**: jogo do
   ciclo, GOTY, próximo encontro e conversa. **Votação**: a votação inteira. **Membros**: quem é do clube, como
   está no jogo do ciclo, convidar e administrar. **Estante**: meses fechados e selos. Só a aba aberta busca
   dados. Trocar de clube mantém a aba. Encontros, conversa, convites, ajustes, GOTY e um ciclo passado são
   páginas próprias.
-- **Desktop (≥ 900 px):** sidebar flutuante de vidro: "Clubes" (badges e "+"), o clube atual (abre a página do
-  clube), depois Explorar, Diário, Atividade, Perfil; menu
-  da conta no rodapé.
-- **Rotas:** Clube → `/c/[slug]` (`clubHomeHref`), abas com `clubTabHref`, ciclo passado em
-  `/c/[slug]/ciclos/<AAAA-MM>` · Explorar → `/jogos` · Diário → `/diario` · Atividade → `/atividade` ·
-  Perfil → `/perfil`. Seções em `lib/sections.ts` (`/listas/*` conta como Diário, `/conta/*` como Perfil).
-  `/ranking`, `/jogo-do-mes` e `/admin` redirecionam no cliente para o último clube.
-  `/c/[slug]/ranking`, `/membros`, `/estante` e `/ciclos` redirecionam para a aba (`next.config.ts`).
-- **O clube selecionado só vale na aba Clube.** Ele vem da URL (`/c/[slug]`); Explorar, ficha do jogo, Diário e
-  Perfil não o leem, links para `/jogos/<id>` nunca ganham o prefixo do clube (`AppLink`).
+- **Desktop (≥ 900 px):** sidebar flutuante de vidro: sino no topo, Início, "Clubes" (badges e "+"), Buscar,
+  Biblioteca; menu da conta no rodapé.
+- **Rotas:** abas do clube com `clubTabHref`, ciclo passado em `/c/[slug]/ciclos/<AAAA-MM>`. Seções em
+  `lib/sections.ts` (`/listas/*` conta como Biblioteca; GOTY e novidades como Início). `/diario`, `/meus-jogos` e
+  `/seus-jogos` redirecionam para a Biblioteca; `/ranking`, `/jogo-do-mes` e `/admin`, no cliente, para o último
+  clube; `/c/[slug]/ranking`, `/membros`, `/estante` e `/ciclos`, para a aba (`next.config.ts`). No app, as abas
+  estão em `lib/main-tabs.ts`.
+- **O clube selecionado só vale na aba Clube.** Ele vem da URL (`/c/[slug]`); Buscar, ficha do jogo, Biblioteca e
+  perfil não o leem, links para `/jogos/<id>` nunca ganham o prefixo do clube (`AppLink`).
 - **O tema é sempre o da pessoa.** Clube não tem tema: entrar, sair ou trocar de clube não muda cor nenhuma.
 - **Voto e colocação, em qualquer tela** (votação, votação rápida, aba Agora, GOTY, retrospectiva): da esquerda para a
   direita, do pior para o melhor (`voteChoices`, `voteChoicesByEra`); botões de voto sempre iguais entre si
@@ -367,18 +384,18 @@ mesmo padrão apareça, de preferência no componente compartilhado.
     desenhada inteira na tela: perto da borda o centro vai para dentro, e a fatia acesa é a mais próxima do dedo
     (pelo ângulo a partir do centro, não pela direção do primeiro movimento), então toda opção é alcançável.
     Nada acende antes de o dedo deslizar; voltar ao centro não escolhe nada. Teclas: ← → (↑ ↓ na roda inteira).
-  - **Abas (lista; `components/tab-menus.tsx`):** segurar a aba no celular, ou botão direito / tecla de menu no
-    item da sidebar. Clube → os clubes da pessoa (com um clube só, as abas e páginas dele; na sidebar os clubes já estão listados, então lá não há menu); Explorar → Populares,
-    Melhores notas, Lançamentos, Anos futuros, Buscar e Filtros (`/jogos?ordem=`, `?buscar=1`, `?filtros=1`,
-    aplicados uma vez e tirados da URL); Diário → Registrar e as quatro seções (`?aba=`); Atividade →
-    Notificações (com as novas) e Amigos (`?aba=`); Perfil → Seu perfil, Editar perfil, Suas listas, Seus
-    favoritos, Ajustes. A roda não serve aqui: nas abas da ponta não há para onde deslizar.
-  - **Capas de jogo (Explorar e prateleiras do Diário):** Registrar · Status (→ os seis status, + Remover) ·
+  - **Abas (lista; site, `components/tab-menus.tsx`):** segurar a aba no celular, ou botão direito / tecla de
+    menu no item da sidebar. Início → Todos, Amigos, Notificações (com as novas); Clube → os clubes da pessoa
+    (com um clube só, as abas e páginas dele; na sidebar os clubes já estão listados, então lá não há menu);
+    Buscar → Buscar e Filtros (`/jogos?buscar=1`, `?filtros=1`, aplicados uma vez e tirados da URL); Biblioteca →
+    Registrar um jogo, Jogos, Diário, Listas, Anotações. A roda não serve aqui: nas abas da ponta não há para
+    onde deslizar.
+  - **Capas de jogo (Buscar, Início e prateleiras da Biblioteca):** Registrar · Status (→ os seis status, + Remover) ·
     Favorito · Lista · Votação ("Jogaria" no ciclo aberto; com mais de um clube com votação aberta, um segundo
     passo escolhe o clube). Segurar no toque abre a roda inteira (numa grade a capa raramente está colada na
     borda, e o centro se ajusta quando está); botão direito, teclado e o "…" abrem a lista. `useGameWheel(game)`
     e `GameMarksProvider` em `components/game/game-wheel.tsx`; as sheets de Registrar e Lista ficam no
-    `GameSheetsLayer` do shell. No Explorar a capa mostra o status da pessoa no canto e o "…" discreto no fim da
+    `GameSheetsLayer` do shell. Em Buscar a capa mostra o status da pessoa no canto e o "…" discreto no fim da
     linha de apoio (no mouse ele só aparece no hover ou com foco).
 - **Voltar fecha a camada do topo** (Android: botão ou gesto; Esc no teclado), como o Time Tracker:
   - menus, sheets, alertas, a roda e a lista de atalhos, o visualizador de imagens e diálogos fecham um por Voltar, o mais novo
@@ -410,12 +427,12 @@ mas não é otimizado.
   "Na lista") viram marca (+, ✓) e pílulas de estado descem para baixo do texto abaixo de 440 px (lista de
   encontros); "nome + verbo" quebra como uma frase em vez de cortar o nome. Placeholders cabem inteiros em
   360 px (o campo de busca vazio não reserva o espaço do botão de limpar).
-- **Grades de capas.** Cartões com título e linha de apoio (Explorar) ficam em 2 colunas no celular; com 3, o
+- **Grades de capas.** Cartões com título e linha de apoio (Buscar) ficam em 2 colunas no celular; com 3, o
   título tinha ~70 px e quase todo nome saía cortado. Prateleiras (capa identifica, título de uma linha)
-  continuam com 3. O Explorar também tem a **vista em lista** (Grade/Lista ao lado das ordens; capa de 48 px,
+  continuam com 3. Buscar também tem a **vista em lista** (botão ao lado do campo; capa de 48 px,
   título em duas linhas, a mesma roda e o "…"), preferência do aparelho em localStorage
-  (`hooks/use-explore-view.ts`, lida antes da primeira pintura); a grade é o padrão. As linhas têm altura
-  fixa, então o Voltar devolve a posição exata nas duas vistas.
+  (`hooks/use-game-view.ts`); a grade é o padrão. As linhas têm altura fixa, então o Voltar devolve a posição
+  exata nas duas vistas.
 - **Camadas flutuantes ficam na tela.** `Menu`, `Popover` (e com eles `Select` e `DatePicker`) usam a colisão
   do Radix: viram de lado, andam para dentro até 12 px da borda e, se nenhum lado tem altura para tudo, param
   na altura disponível (`--radix-*-content-available-height`) e rolam por dentro. O calendário perde o
@@ -463,7 +480,7 @@ Uma política para toda rota, aba, folha e lista, nos dois apps. Nenhuma tela de
 | --- | --- |
 | Abrir uma página | começa no topo desde o primeiro quadro, mesmo com dados que chegam depois. `scroll={false}` não muda isso. |
 | Voltar e avançar | a posição exata da entrada do histórico, sem salto; a altura fica reservada enquanto os dados chegam (até 3 s) e um toque da pessoa encerra a espera. |
-| Seções da tab bar | cada uma guarda a posição e a aba, a lista e a busca da URL. Tocar na ativa sobe com animação. |
+| Seções da tab bar | site: tocar em outra abre a raiz dela, sem filtros nem aba da URL, na posição em que ficou (no topo, se saiu com filtros ou outra aba). App: cada uma guarda a posição; as abas internas reabrem na primeira. Tocar na ativa sobe com animação. |
 | Abas de uma página (`TabBar` + `TabPanel`) | com a barra à vista, nada se move. Passada a barra, a aba nova começa no começo dela e a conhecida volta para onde estava. Trocar de aba não empilha histórico. |
 | Filtro, ordem ou lista trocada | começa no começo da lista. |
 | `#seção` | a página espera a seção existir e para abaixo da barra do topo (`scroll-padding`). |
@@ -515,7 +532,7 @@ Toda fila que rola de lado (chips, carrossel de imagens, faixas) usa `Horizontal
   (a barra fica, é conteúdo bidimensional). O app nativo (`apps/mobile`) já usa `ScrollView horizontal` com
   `showsHorizontalScrollIndicator={false}`: só gesto, nada a mudar.
 
-Usos: `ChipRow` (Explorar, Diário › Jogos, convite, sugestões de plataforma em Registrar) e a galeria do jogo.
+Usos: `ChipRow` (Buscar, Biblioteca › Jogos, convite, sugestões de plataforma em Registrar) e a galeria do jogo.
 
 Para levar a outro projeto React + Tailwind v4: copie `ui/horizontal-scroller.tsx` (depende só de React,
 lucide-react e `cn`) e troque o que o comentário do topo lista (import do `cn`, aparência das setas, rótulos
@@ -547,7 +564,7 @@ de um dedo que soltou (`motionTokens.release`, `RELEASE_SPRING`), sempre sem qui
 ## Anti-piscada
 
 0. **Estado do clube em cache:** a lista de clubes (`club-provider`) e os ciclos de cada clube (`app-provider`)
-   ficam em memória e em sessionStorage, por conta; voltar de uma aba pessoal ao clube renderiza na hora.
+   ficam em memória e em sessionStorage, por conta; voltar de outra seção ao clube renderiza na hora.
 1. **SWR entre navegações:** `useStaleQuery` guarda o cache no módulo (sobrevive à navegação); `persist`
    guarda também em sessionStorage; `keepPrevious` mantém os dados da chave anterior enquanto a nova carrega.
 2. **Estado explícito:** `status` = `loading` · `empty` (com `isEmpty`, só após resposta) · `error` · `ready`.

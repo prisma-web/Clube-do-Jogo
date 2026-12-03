@@ -24,7 +24,7 @@ Bloqueios continuam escondendo os registros e as listas de cada lado e impedem s
   (nem para `anon`), então as contas não podem ser listadas; e-mail e cargos continuam privados.
 - `search_people` e `search_lists` só listam quem já publicou um registro ou uma lista com jogo do catálogo (os
   mesmos dados que `anon` já lê). Quem não publicou nada só aparece para quem segue, para quem essa pessoa
-  segue e para colegas de clube. Bloqueios escondem cada lado do outro. As seções do Explorar (`explore_home`,
+  segue e para colegas de clube. Bloqueios escondem cada lado do outro. As seções do Início (`explore_home`,
   `explore_friends`, `trending_games`) contam só o que o leitor lê e nunca mostram jogo personalizado de clube
   (`supabase/migrations/20261203220000_explore_community.sql`).
 - `anon` lê os jogos do catálogo, os registros e as listas públicos e os favoritos do perfil por políticas
@@ -34,7 +34,7 @@ Bloqueios continuam escondendo os registros e as listas de cada lado e impedem s
 - A prévia "Ver como os outros veem" usa `profile_preview_*`, que leem só as próprias linhas e aplicam a mesma
   regra do RLS para a audiência escolhida (Qualquer pessoa ou Um seguidor).
 - Testes: `tests/sql/profile-audience.test.ts` (sem conta, estranho, seguidor, membro e dono) e
-  `tests/sql/explore-community.test.ts` (busca, Explorar, amigos, bloqueios e textos da equipe). Rodam em um
+  `tests/sql/explore-community.test.ts` (busca, Início, amigos, bloqueios e textos da equipe). Rodam em um
   Postgres descartável com `npm run test:sql -- <arquivo>`.
 - O catálogo sem conta passa pela API só em leituras `GET` (`lib/public-catalog.ts`: `/api/discover` nas
   ordens do catálogo, `/api/explore`, `/api/search`, `/api/search/all`, `/api/platforms/search`, `/api/games/<id>` e os personagens). O proxy
@@ -46,9 +46,9 @@ Bloqueios continuam escondendo os registros e as listas de cada lado e impedem s
 
 ## No app
 
-- Sem conta, perfis, subpáginas do perfil, listas, Explorar e páginas de jogo abrem em `PublicChrome`;
-  clubes, diário, anotações e conta pedem entrada. Ações (seguir, registrar, listas) levam a
+- Sem conta, perfis, subpáginas do perfil, listas, Início, Buscar e páginas de jogo abrem em `PublicChrome`;
+  clubes, biblioteca, anotações e conta pedem entrada. Ações (seguir, registrar, listas) levam a
   `/entrar?next=<página>` e voltam.
 - Na ficha do jogo sem conta, Registrar, ♥ e lista viram um só "Entrar para registrar"; não há resumo, notas
-  nem "Nos seus clubes", e as imagens da galeria e dos personagens não oferecem "usar como avatar". No
-  Explorar sem conta os cartões só abrem a ficha (sem a roda nem o "…") e não há pedido de jogo ao catálogo.
+  nem "Nos seus clubes", e as imagens da galeria e dos personagens não oferecem "usar como avatar". Em
+  Buscar sem conta os cartões só abrem a ficha (sem a roda nem o "…") e não há pedido de jogo ao catálogo.

@@ -38,8 +38,8 @@ nenhuma linha muda e não há duplicata a resolver.
 ## Site e app
 
 - Site `/goty-2026` (`?aba=seu-goty`) e app `/goty-2026` (`?tab=seu-goty`). `/c/<slug>/goty` e
-  `/goty-2026?tab=seu-goty` redirecionam. O lugar da entrada no app ainda vai ser decidido; por enquanto, o
-  cartão da aba Agora do clube (site) e o selo dourado (app).
+  `/goty-2026?tab=seu-goty` redirecionam. A entrada é o cartão no Início (site e app); no site, também o cartão da
+  aba Agora do clube.
 - O GOTY de uma pessoa abre por link: site `?modal=palpites&item=<id>` e
   `?aba=seu-goty&modal=goty-membro&item=<id>`; app `?pessoa=<id>` (Bolão).
 - Ranking e mural têm o filtro "Meus clubes" ou "Quem eu sigo" (`gotyAudienceView`), que só aparece quando a
@@ -48,6 +48,6 @@ nenhuma linha muda e não há duplicata a resolver.
   (vira "Ranking", no topo, depois do resultado) e a Apuração, para administradores.
 - Seu GOTY: a estante da pessoa (Meu GOTY e uma vaga por categoria) e, embaixo, o mural. Uma escolha guardada
   sem capa mostra a capa do indicado quando é o mesmo jogo.
-- O seletor do Seu GOTY e as capas dos indicados vêm do catálogo (o mesmo do Explorar):
+- O seletor do Seu GOTY e as capas dos indicados vêm do catálogo (o mesmo de Buscar):
   `/api/goty/search-games` (lançamentos de 2026; "Outros anos" abre os demais) e `/api/goty/resolve-covers`
   (só título exato; grava com o service role). Sem catálogo, o seletor usa a lista curada de 2026.
