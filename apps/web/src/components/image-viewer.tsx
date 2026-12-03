@@ -8,7 +8,8 @@ import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { useBackDismiss } from '@/hooks/use-back-dismiss';
 import { motionTokens, prefersReducedMotion } from '@/lib/motion';
 import { cn } from '@/lib/utils';
-import { isDoubleTap, swipeTarget, TAP_DELAY_MS, verticalRelease } from './viewer-gestures';
+import { carriedSpeed, dismissFrame, isDoubleTap, swipeTarget, TAP_DELAY_MS, verticalRelease } from './viewer-gestures';
+import { findThumbnail, isOnScreen, revealInStrip, thumbnailFlight, thumbnailRadius, type Crop } from './viewer-thumbnail';
 
 type Props = {
   title: string;
@@ -27,7 +28,11 @@ const GAP = 24;
 const MAX_ZOOM = 4;
 const FRAME_MARGIN = 72;
 const DOUBLE_TAP_ZOOM = 2.5;
-const { zoom: glide, zoomOut: flyOut, release: settle } = motionTokens;
+const FADED_SCALE = 0.92;
+const COAST_SECONDS = 0.08;
+const LANDED = { restDelta: 1, restSpeed: 20 };
+const NO_CROP: Crop = { x: 0, y: 0, radius: 0 };
+const { zoom: glide, zoomOut: flyOut, discloseOut: fadeOut, release: settle } = motionTokens;
 
 export function ImageViewer(props: Props) {
   const [session, setSession] = useState<number | null>(props.open ? 1 : null);
@@ -42,9 +47,6 @@ export function ImageViewer(props: Props) {
     props.onClosed?.();
   }} />;
 }
-
-type Geometry = { x: number; y: number; scale: number; clipX: number; clipY: number; radius: number; fade: boolean };
-const AT_REST: Geometry = { x: 0, y: 0, scale: 1, clipX: 0, clipY: 0, radius: 0, fade: false };
 
 function Viewer({ title, images, open, onOpenChange, activeIndex, onActiveIndexChange, captions, onCaption, action, onExited }: Props & { onExited: () => void }) {
   const last = images.length - 1;
@@ -66,29 +68,24 @@ function Viewer({ title, images, open, onOpenChange, activeIndex, onActiveIndexC
   const indexRef = useRef(index);
 
   const trackX = useMotionValue(0);
-  const dragY = useMotionValue(0);
+  const slideX = useMotionValue(0);
+  const slideY = useMotionValue(0);
+  const slideScale = useMotionValue(1);
+  const slideOpacity = useMotionValue(1);
+  const shade = useMotionValue(0);
+  const cropped = useMotionValue(0);
+  const crop = useRef(NO_CROP);
   const zoom = useMotionValue(1);
   const panX = useMotionValue(0);
   const panY = useMotionValue(0);
-  const flight = useMotionValue(0);
-  const from = useRef<Geometry>(AT_REST);
   const [zoomed, setZoomed] = useState(false);
   useMotionValueEvent(zoom, 'change', value => setZoomed(value > 1.01));
 
-  const dismissProgress = useTransform(() => Math.min(1, Math.abs(dragY.get()) / Math.max(1, sizeRef.current.h * 0.45)));
-  const backdrop = useTransform(() => flight.get() * (1 - dismissProgress.get() * 0.85));
-  const slideX = useTransform(() => from.current.x * (1 - flight.get()));
-  const slideY = useTransform(() => from.current.y * (1 - flight.get()) + dragY.get());
-  const slideScale = useTransform(() => {
-    const f = flight.get();
-    return (from.current.scale + (1 - from.current.scale) * f) * (1 - dismissProgress.get() * 0.25);
-  });
-  const slideOpacity = useTransform(() => (from.current.fade ? flight.get() : 1));
-  const clipPath = useTransform(() => {
-    const t = 1 - flight.get();
-    const g = from.current;
-    if (t <= 0.001 || (!g.clipX && !g.clipY && !g.radius)) return 'none';
-    return `inset(${g.clipY * t}px ${g.clipX * t}px round ${(g.radius / g.scale) * t}px)`;
+  const chromeOpacity = useTransform(shade, [0.6, 1], [0, 1]);
+  const clipPath = useTransform(cropped, amount => {
+    const { x, y, radius } = crop.current;
+    if (amount <= 0.001 || (!x && !y && !radius)) return 'none';
+    return `inset(${y * amount}px ${x * amount}px round ${radius * amount}px)`;
   });
 
   useLayoutEffect(() => {
@@ -109,34 +106,128 @@ function Viewer({ title, images, open, onOpenChange, activeIndex, onActiveIndexC
     return () => observer.disconnect();
   }, [panX, panY, stage, zoom]);
 
-  const closing = !open;
+  const lifted = useRef<{ image: HTMLImageElement; visibility: string } | null>(null);
+  const putBack = useCallback(() => {
+    if (lifted.current) lifted.current.image.style.visibility = lifted.current.visibility;
+    lifted.current = null;
+  }, []);
+  const lift = useCallback(() => {
+    const image = findThumbnail(images, indexRef.current);
+    if (image && image === lifted.current?.image) return image;
+    putBack();
+    if (!image) return null;
+    revealInStrip(image);
+    lifted.current = { image, visibility: image.style.visibility };
+    image.style.visibility = 'hidden';
+    return image;
+  }, [images, putBack]);
+  useEffect(() => putBack, [putBack]);
+
+  const flightTo = useCallback((thumb: HTMLImageElement | null) => {
+    const { w, h, pad } = sizeRef.current;
+    const shown = activeImage.current;
+    const source = shown?.naturalWidth ? shown : thumb;
+    if (!thumb || !source?.naturalWidth || !w || !isOnScreen(thumb)) return null;
+    return thumbnailFlight(
+      { width: source.naturalWidth, height: source.naturalHeight },
+      { width: w - 2 * pad, height: h - 2 * pad },
+      { width: w, height: h },
+      thumb.getBoundingClientRect(),
+      thumbnailRadius(thumb),
+    );
+  }, []);
+
+  const [leaving, setLeaving] = useState(false);
+  const closing = !open || leaving;
   const exiting = useRef(false);
   const opened = useRef(false);
+  const settled = useRef(false);
   useLayoutEffect(() => {
     if (!stage || opened.current) return;
     opened.current = true;
-    from.current = reduced ? { ...AT_REST, fade: true } : geometryFor(images[indexRef.current], sizeRef.current);
-    flight.set(0);
-    animate(flight, 1, reduced ? { duration: 0.16 } : glide);
+    const flight = reduced ? null : flightTo(findThumbnail(images, indexRef.current));
+    if (flight) {
+      crop.current = flight.crop;
+      cropped.set(1);
+      slideX.set(flight.x);
+      slideY.set(flight.y);
+      slideScale.set(flight.scale);
+    } else {
+      slideOpacity.set(0);
+      slideScale.set(reduced ? 1 : FADED_SCALE);
+    }
+    const arrive = reduced ? { duration: 0.16 } : glide;
+    for (const value of [slideX, slideY, cropped]) animate(value, 0, arrive);
+    for (const value of [slideScale, slideOpacity]) animate(value, 1, arrive);
+    animate(shade, 1, arrive).then(() => {
+      if (exiting.current || !stage.isConnected) return;
+      settled.current = true;
+      lift();
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stage]);
   useEffect(() => {
-    if (!closing || exiting.current) return;
-    exiting.current = true;
-    revealThumbnail(images[indexRef.current]);
-    const target = reduced ? { ...AT_REST, fade: true } : geometryFor(images[indexRef.current], sizeRef.current, zoom.get() > 1.01);
-    from.current = target;
-    trackX.stop();
-    const leave = reduced ? { duration: 0.14 } : flyOut;
-    for (const value of [trackX, panX, panY, dragY]) animate(value, 0, leave);
-    animate(zoom, 1, leave);
-    animate(flight, 0, leave).then(onExited);
-  }, [closing, dragY, flight, images, onExited, panX, panY, reduced, trackX, zoom]);
+    if (settled.current && !exiting.current) lift();
+  }, [index, lift]);
 
-  const requestClose = useCallback(() => {
-    if (!exiting.current) onOpenChange(false);
-  }, [onOpenChange]);
+  const latest = useRef({ open, onOpenChange, onExited });
+  useEffect(() => {
+    latest.current = { open, onOpenChange, onExited };
+  });
+
+  const leave = useCallback(async (speed?: { x: number; y: number }) => {
+    if (exiting.current) return;
+    exiting.current = true;
+    setLeaving(true);
+    for (const value of [trackX, slideX, slideY, slideScale, slideOpacity, shade, cropped, zoom, panX, panY]) value.stop();
+    const thumb = reduced ? null : lift();
+    const flight = flightTo(thumb);
+    if (flight) {
+      crop.current = flight.crop;
+      const move = speed ? settle : flyOut;
+      const carry = (value: MotionValue<number>, to: number, velocity = 0) =>
+        animate(value, to, speed ? { ...settle, ...LANDED, velocity: carriedSpeed(velocity, to - value.get()) } : flyOut);
+      for (const value of [trackX, panX, panY, shade]) animate(value, 0, move);
+      animate(zoom, 1, move);
+      animate(cropped, 1, move);
+      animate(slideScale, flight.scale, move);
+      await Promise.all([carry(slideX, flight.x, speed?.x), carry(slideY, flight.y, speed?.y)]);
+      putBack();
+      await Promise.race([thumb?.decode().catch(() => {}), new Promise(resolve => window.setTimeout(resolve, 100))]);
+    } else {
+      putBack();
+      const { x, y } = speed ?? { x: 0, y: 0 };
+      if (!reduced) {
+        animate(slideX, slideX.get() + x * COAST_SECONDS, fadeOut);
+        animate(slideY, slideY.get() + y * COAST_SECONDS, fadeOut);
+        animate(slideScale, slideScale.get() * FADED_SCALE, fadeOut);
+      }
+      animate(slideOpacity, 0, fadeOut);
+      await animate(shade, 0, fadeOut);
+    }
+    if (!stageRef.current) return;
+    if (latest.current.open) latest.current.onOpenChange(false);
+    if (flight) await animate(slideOpacity, 0, { duration: 0.09, ease: 'linear' });
+    if (stageRef.current) latest.current.onExited();
+  }, [cropped, flightTo, lift, panX, panY, putBack, reduced, shade, slideOpacity, slideScale, slideX, slideY, trackX, zoom]);
+
+  useEffect(() => {
+    if (!open) void leave();
+  }, [leave, open]);
+  const requestClose = useCallback(() => void leave(), [leave]);
   useBackDismiss(open, requestClose);
+
+  const returnToRest = useCallback((speed = { x: 0, y: 0 }) => {
+    if (reduced) {
+      for (const value of [slideX, slideY]) value.set(0);
+      for (const value of [slideScale, shade]) value.set(1);
+      return;
+    }
+    animate(slideX, 0, { ...settle, velocity: carriedSpeed(speed.x, -slideX.get()) });
+    animate(slideY, 0, { ...settle, velocity: carriedSpeed(speed.y, -slideY.get()) });
+    animate(slideScale, 1, settle);
+    animate(shade, 1, settle);
+  }, [reduced, shade, slideScale, slideX, slideY]);
 
   const resetZoom = useCallback((animated: boolean) => {
     if (animated && !reduced) {
@@ -242,6 +333,7 @@ function Viewer({ title, images, open, onOpenChange, activeIndex, onActiveIndexC
     mode: 'idle' as 'idle' | 'pending' | 'swipe' | 'dismiss' | 'pan' | 'pinch',
     start: { x: 0, y: 0 },
     base: { x: 0, y: 0, track: 0 },
+    slide: { x: 0, y: 0 },
     samples: [] as Array<{ x: number; y: number; t: number }>,
     pinch: { distance: 1, zoom: 1, point: { x: 0, y: 0 }, pan: { x: 0, y: 0 } },
     lastTap: null as { t: number; x: number; y: number } | null,
@@ -257,19 +349,19 @@ function Viewer({ title, images, open, onOpenChange, activeIndex, onActiveIndexC
   };
 
   const onPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
-    if (closing || (event.pointerType === 'mouse' && event.button !== 0)) return;
+    if (exiting.current || (event.pointerType === 'mouse' && event.button !== 0)) return;
     if ((event.target as Element).closest('[data-viewer-control]')) return;
     const g = gesture.current;
     event.currentTarget.setPointerCapture(event.pointerId);
     g.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
-    for (const value of [trackX, dragY, zoom, panX, panY]) value.stop();
+    for (const value of [trackX, zoom, panX, panY]) value.stop();
     if (g.pointers.size === 1) {
       g.mode = 'pending';
       g.moved = false;
       beginSingle(event.clientX, event.clientY);
     } else if (g.pointers.size === 2) {
       if (trackX.get()) animate(trackX, 0, settle);
-      if (dragY.get()) animate(dragY, 0, settle);
+      if (slideY.get()) returnToRest();
       const [a, b] = Array.from(g.pointers.values());
       g.mode = 'pinch';
       g.moved = true;
@@ -284,7 +376,7 @@ function Viewer({ title, images, open, onOpenChange, activeIndex, onActiveIndexC
 
   const onPointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
     const g = gesture.current;
-    if (!g.pointers.has(event.pointerId)) return;
+    if (exiting.current || !g.pointers.has(event.pointerId)) return;
     g.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
     if (g.mode === 'pinch') {
       if (g.pointers.size < 2) return;
@@ -309,7 +401,13 @@ function Viewer({ title, images, open, onOpenChange, activeIndex, onActiveIndexC
       g.moved = true;
       if (zoom.get() > 1.01) g.mode = 'pan';
       else if (Math.abs(dx) > Math.abs(dy)) g.mode = images.length > 1 ? 'swipe' : 'idle';
-      else g.mode = 'dismiss';
+      else {
+        g.mode = 'dismiss';
+        g.start = { x: event.clientX, y: event.clientY };
+        g.slide = { x: slideX.get(), y: slideY.get() };
+        for (const value of [slideX, slideY, slideScale, shade]) value.stop();
+        if (trackX.get()) animate(trackX, 0, settle);
+      }
     }
     if (g.mode === 'pan') {
       const limit = bounds(zoom.get());
@@ -319,7 +417,12 @@ function Viewer({ title, images, open, onOpenChange, activeIndex, onActiveIndexC
       const atEdge = (index === 0 && g.base.track + dx > 0) || (index === last && g.base.track + dx < 0);
       trackX.set(atEdge ? (g.base.track + dx) * 0.28 : g.base.track + dx);
     } else if (g.mode === 'dismiss') {
-      dragY.set(dy > 0 ? dy : dy * 0.3);
+      const grab = toStage(g.start.x, g.start.y);
+      const frame = dismissFrame(g.slide.x + event.clientX - g.start.x, g.slide.y + event.clientY - g.start.y, grab, sizeRef.current.h);
+      slideX.set(frame.x);
+      slideY.set(frame.y);
+      slideScale.set(frame.scale);
+      shade.set(frame.shade);
     }
   };
 
@@ -333,7 +436,7 @@ function Viewer({ title, images, open, onOpenChange, activeIndex, onActiveIndexC
 
   const onPointerUp = (event: React.PointerEvent<HTMLDivElement>) => {
     const g = gesture.current;
-    if (!g.pointers.has(event.pointerId)) return;
+    if (exiting.current || !g.pointers.has(event.pointerId)) return;
     g.pointers.delete(event.pointerId);
     if (g.mode === 'pinch') {
       if (g.pointers.size === 1) {
@@ -360,10 +463,11 @@ function Viewer({ title, images, open, onOpenChange, activeIndex, onActiveIndexC
       else animate(trackX, 0, { ...settle, velocity: speed.x * 1000 });
     } else if (mode === 'dismiss') {
       const release = verticalRelease(event.clientY - g.start.y, speed.y);
-      if (release === 'close') requestClose();
+      const carried = { x: speed.x * 1000, y: speed.y * 1000 };
+      if (release === 'close') void leave(carried);
       else {
         if (release === 'info') setChrome(true);
-        animate(dragY, 0, { ...settle, velocity: speed.y * 1000 });
+        returnToRest(carried);
       }
     }
   };
@@ -374,7 +478,7 @@ function Viewer({ title, images, open, onOpenChange, activeIndex, onActiveIndexC
     if (g.pointers.size) return;
     g.mode = 'idle';
     animate(trackX, 0, settle);
-    animate(dragY, 0, settle);
+    returnToRest();
     settleZoom();
   };
 
@@ -434,7 +538,7 @@ function Viewer({ title, images, open, onOpenChange, activeIndex, onActiveIndexC
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.altKey || event.metaKey || event.ctrlKey) return;
+      if (exiting.current || event.defaultPrevented || event.altKey || event.metaKey || event.ctrlKey) return;
       if (event.key === 'ArrowLeft') go(-1);
       else if (event.key === 'ArrowRight') go(1);
       else if (event.key === '+' || event.key === '=') zoomAt(zoom.get() * 1.6, { x: 0, y: 0 }, true);
@@ -469,7 +573,7 @@ function Viewer({ title, images, open, onOpenChange, activeIndex, onActiveIndexC
         >
           <Dialog.Title className="sr-only">Galeria de {title}</Dialog.Title>
           <Dialog.Description id="image-viewer-description" className="sr-only">{description}</Dialog.Description>
-          <motion.div aria-hidden className="media-stage absolute inset-0" style={{ opacity: backdrop }} />
+          <motion.div aria-hidden className="media-stage absolute inset-0" style={{ opacity: shade }} />
           <div
             ref={attachStage}
             className="absolute inset-0 touch-none overflow-hidden"
@@ -497,7 +601,7 @@ function Viewer({ title, images, open, onOpenChange, activeIndex, onActiveIndexC
                         />
                       </motion.div>
                     ) : (
-                      <img src={images[i]} alt="" draggable={false} decoding="async" className="max-h-full max-w-full object-contain" />
+                      <motion.img src={images[i]} alt="" draggable={false} decoding="async" className="max-h-full max-w-full object-contain" style={{ opacity: shade }} />
                     )}
                   </div>
                 );
@@ -505,7 +609,7 @@ function Viewer({ title, images, open, onOpenChange, activeIndex, onActiveIndexC
             </motion.div>
           </div>
 
-          <motion.div className="pointer-events-none absolute inset-0" style={{ opacity: backdrop }}>
+          <motion.div className="pointer-events-none absolute inset-0" style={{ opacity: chromeOpacity }}>
            <div className={cn('absolute inset-0 transition-[opacity,visibility] duration-200', !chrome && 'invisible opacity-0')}>
             <div className="flex items-center justify-between gap-3 px-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
               {images.length > 1 ? (
@@ -594,71 +698,4 @@ function isOnImage(image: HTMLImageElement | null, point: { x: number; y: number
   if (!image) return false;
   const rect = image.getBoundingClientRect();
   return point.x >= rect.left && point.x <= rect.right && point.y >= rect.top && point.y <= rect.bottom;
-}
-
-function findThumbnail(url: string): HTMLImageElement | null {
-  let best: { image: HTMLImageElement; score: number } | null = null;
-  for (const image of Array.from(document.images)) {
-    if (image.closest('[data-image-viewer]')) continue;
-    if (image.getAttribute('src') !== url && image.currentSrc !== url && image.src !== url) continue;
-    const rect = image.getBoundingClientRect();
-    const visible = visibleArea(image, rect);
-    if (rect.width < 8 || visible < 0.6) continue;
-    const score = visible + (image.closest('button, a, [role="button"]') ? 1 : 0);
-    if (!best || score > best.score) best = { image, score };
-  }
-  return best?.image ?? null;
-}
-
-function visibleArea(element: Element, rect: DOMRect) {
-  let left = Math.max(rect.left, 0);
-  let top = Math.max(rect.top, 0);
-  let right = Math.min(rect.right, window.innerWidth);
-  let bottom = Math.min(rect.bottom, window.innerHeight);
-  for (let node = element.parentElement; node && node !== document.body; node = node.parentElement) {
-    const style = getComputedStyle(node);
-    if (style.overflowX === 'visible' && style.overflowY === 'visible') continue;
-    const clip = node.getBoundingClientRect();
-    left = Math.max(left, clip.left);
-    top = Math.max(top, clip.top);
-    right = Math.min(right, clip.right);
-    bottom = Math.min(bottom, clip.bottom);
-  }
-  const area = Math.max(0, right - left) * Math.max(0, bottom - top);
-  return area / Math.max(1, rect.width * rect.height);
-}
-
-function revealThumbnail(url: string) {
-  const image = Array.from(document.images).find(item => !item.closest('[data-image-viewer]') && item.getAttribute('src') === url && item.closest('button'));
-  if (!image) return;
-  for (let node = image.parentElement; node && node !== document.body; node = node.parentElement) {
-    const style = getComputedStyle(node);
-    if (!/(auto|scroll)/.test(style.overflowX) || node.scrollWidth <= node.clientWidth) continue;
-    const box = node.getBoundingClientRect();
-    const rect = image.getBoundingClientRect();
-    if (rect.left < box.left || rect.right > box.right) node.scrollLeft += rect.left - box.left - (box.width - rect.width) / 2;
-    return;
-  }
-}
-
-function geometryFor(url: string, stage: { w: number; h: number; pad: number }, zoomed = false): Geometry {
-  const fallback: Geometry = { ...AT_REST, scale: 0.92, fade: true };
-  const thumb = zoomed ? null : findThumbnail(url);
-  if (!thumb || !thumb.naturalWidth || !stage.w) return fallback;
-  const rect = thumb.getBoundingClientRect();
-  const k = Math.min(1, (stage.w - 2 * stage.pad) / thumb.naturalWidth, (stage.h - 2 * stage.pad) / thumb.naturalHeight);
-  const width = thumb.naturalWidth * k;
-  const height = thumb.naturalHeight * k;
-  const scale = Math.max(rect.width / width, rect.height / height);
-  const frame = thumb.closest('button') ?? thumb;
-  const radius = parseFloat(getComputedStyle(frame).borderTopLeftRadius) || 0;
-  return {
-    x: rect.left + rect.width / 2 - window.innerWidth / 2,
-    y: rect.top + rect.height / 2 - window.innerHeight / 2,
-    scale,
-    clipX: Math.max(0, (width - rect.width / scale) / 2),
-    clipY: Math.max(0, (height - rect.height / scale) / 2),
-    radius,
-    fade: false,
-  };
 }

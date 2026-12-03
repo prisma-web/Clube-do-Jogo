@@ -454,6 +454,7 @@ de um dedo que soltou (`motionTokens.release`, `RELEASE_SPRING`), sempre sem qui
 | Drill-down (lista → detalhe) | push lateral no celular (`.ui-push`, via `PageTransition`); instantâneo no desktop. |
 | Sheet | sobe em 400 ms com `--ease-sheet`; sai em 260 ms. Desktop: fade + escala 0,94 → 1 em 260 ms, sai em 150 ms. |
 | Alerta | zoom de 1,1 → 1 em 240 ms, sem quique; sai com fade. |
+| Galeria de imagens | cada imagem volta para a própria miniatura, com o recorte e o raio dela; a faixa rola sem animação por trás do visor e a miniatura fica escondida enquanto a imagem está fora. Toque: `motionTokens.zoomOut`; arrastar para baixo: segue o dedo e continua com a velocidade dele, sem quique. Sem miniatura na tela (e no app): encolhe para 0,92 e some onde está. Reduce Motion: só o fade. |
 | Toast | entra em 300 ms, sai em 180 ms. |
 | Pressão | só no toque, e só controles compactos encolhem (`press:`); linhas e cartões largos só realçam; com mouse muda só o realce. O realce de `:active` espera 100 ms (um toque para rolar não pisca), exceto em escolhas (`aria-pressed/checked/selected`, `data-on`), alças de arrastar, `.touch-none` e campos de digitação, que respondem na hora. |
 | Disclosure | altura + esmaecimento e chevron girando com `motionTokens.disclose` (ease-out expo, 300 ms); fecha com `discloseOut` (200 ms). |
