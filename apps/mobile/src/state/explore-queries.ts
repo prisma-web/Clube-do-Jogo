@@ -3,14 +3,11 @@ import { useQuery } from '@tanstack/react-query';
 import type { ExploreFriends, ExploreHome, StaffPost } from '@clube-do-jogo/domain';
 import { useAppInternal } from './app-provider';
 import { useFollow } from './diary-queries';
+import { exploreKey, markHomeFollow } from './explore-cache';
 
 type Context = ReturnType<typeof useAppInternal>;
 
 const STALE_TIME = 60_000;
-
-function exploreKey({ sessionEpoch, userId }: Pick<Context, 'sessionEpoch' | 'userId'>, ...parts: string[]) {
-  return ['explore', sessionEpoch, userId, ...parts] as const;
-}
 
 function live(context: Context) {
   return context.ready && Boolean(context.userId) && !context.isDemo;
@@ -51,16 +48,11 @@ export function useFollowSuggestion() {
   const { mutateAsync } = useFollow();
   return useCallback(async (personId: string, follow: boolean) => {
     const scope = { sessionEpoch, userId };
-    const mark = (following: boolean) => queryClient.setQueryData<ExploreHome>(exploreKey(scope, 'home'), home => home && {
-      ...home,
-      people: home.people.map(person => (person.id === personId ? { ...person, i_follow: following } : person)),
-    });
-    mark(follow);
+    markHomeFollow(queryClient, scope, personId, follow);
     try {
       await mutateAsync({ userId: personId, follow });
-      await queryClient.invalidateQueries({ queryKey: exploreKey(scope, 'friends') });
     } catch {
-      mark(!follow);
+      markHomeFollow(queryClient, scope, personId, !follow);
     }
   }, [mutateAsync, queryClient, sessionEpoch, userId]);
 }
