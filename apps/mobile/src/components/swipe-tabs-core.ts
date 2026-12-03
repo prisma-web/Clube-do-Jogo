@@ -44,7 +44,7 @@ export function swipeEntranceOffset(width: number, direction: 1 | -1): number {
   return direction * Math.min(SWIPE_ENTRANCE, width * 0.2);
 }
 
-const TAB_BAR_ROOM = 64;
+const TAB_BAR_ROOM = 80;
 
 export function panelStartOffset(offset: number, panelTop: number): number | null {
   return offset > panelTop ? Math.max(0, panelTop - TAB_BAR_ROOM) : null;
