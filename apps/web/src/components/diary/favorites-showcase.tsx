@@ -1,13 +1,14 @@
 "use client";
 
-import { FAVORITE_SLOTS } from "@clube-do-jogo/domain";
 import Link from "@/components/app-link";
+import { HorizontalScroller } from "@/components/ui/horizontal-scroller";
 import { Poster } from "@/components/ui/poster";
 import { Skeleton } from "@/components/ui/skeleton";
-import type { FavoriteEntry } from "@/lib/diary";
+import type { DiaryGame } from "@/lib/diary";
 import { cn } from "@/lib/utils";
 import { gameHref } from "./parts";
 
+const FAN_MAX = 5;
 const coverRadius = "rounded-[calc(var(--r-card)-4px)]";
 const coverDepth = "shadow-[0_16px_30px_-12px_rgb(0_0_0/0.6),0_2px_6px_rgb(0_0_0/0.22)]";
 
@@ -33,38 +34,54 @@ const row = "flex justify-center px-1.5 pb-3 pt-1 [--gap:0.75rem] [--lean:1] sm:
 const card =
   "relative w-[var(--card)] shrink-0 origin-bottom [transform:translateY(calc(var(--drop)*var(--lean)*1px))_rotate(calc(var(--tilt)*var(--lean)*1deg))] transition-transform duration-200 hover:z-10 hover:[transform:translateY(-6px)] focus-within:z-10 focus-within:[transform:translateY(-6px)] motion-reduce:transition-none";
 
-export function FavoritesShowcase({ entries }: { entries: readonly FavoriteEntry[] }) {
-  const shown = entries.slice(0, FAVORITE_SLOTS);
-  const count = shown.length;
+function Card({ game, titled }: { game: DiaryGame; titled: boolean }) {
+  return (
+    <Link href={gameHref(game.id)} className={cn("block", coverRadius)} title={game.title} aria-label={game.title} draggable={false}>
+      <Poster
+        src={game.image_url}
+        title={game.title}
+        className={cn("w-full ring-1 ring-[rgb(255_255_255/0.1)] press:scale-[0.97]", coverDepth)}
+      />
+      <span className={cn("mt-2 block text-center", !titled && "max-sm:sr-only")}>
+        <span className="line-clamp-2 text-footnote font-medium leading-tight text-label [overflow-wrap:anywhere] sm:text-subhead">
+          {game.title}
+        </span>
+        {game.release_year && (
+          <span className="tabular mt-0.5 block text-caption text-label-2 sm:text-footnote">{game.release_year}</span>
+        )}
+      </span>
+    </Link>
+  );
+}
+
+export function FavoritesShowcase({ games }: { games: readonly DiaryGame[] }) {
+  const count = games.length;
   if (!count) return null;
-  const titled = count <= 2;
+  if (count > FAN_MAX)
+    return (
+      <section aria-label="Jogos favoritos">
+        <HorizontalScroller className="-mx-4 sm:mx-0" scrollerClassName={cn("pb-5 pt-3", cardWidth[FAN_MAX])} fade={28}>
+          <ul className="flex px-5 sm:px-3">
+            {games.map((game) => (
+              <li
+                key={game.id}
+                className="favorite-hand-card relative w-[var(--card)] shrink-0 origin-bottom hover:z-10 focus-within:z-10 [&+&]:-ml-3 sm:[&+&]:ml-3"
+              >
+                <div className="transition-transform duration-200 hover:-translate-y-1.5 focus-within:-translate-y-1.5 motion-reduce:transition-none">
+                  <Card game={game} titled={false} />
+                </div>
+              </li>
+            ))}
+          </ul>
+        </HorizontalScroller>
+      </section>
+    );
   return (
     <section aria-label="Jogos favoritos">
       <ul className={cn(row, cardWidth[count])}>
-        {shown.map((entry, index) => (
-          <li key={entry.game.id} className={card} style={fan(index, count)}>
-            <Link
-              href={gameHref(entry.game.id)}
-              className={cn("block", coverRadius)}
-              title={entry.game.title}
-              aria-label={entry.game.title}
-            >
-              <Poster
-                src={entry.game.image_url}
-                title={entry.game.title}
-                className={cn("w-full ring-1 ring-[rgb(255_255_255/0.1)] press:scale-[0.97]", coverDepth)}
-              />
-              <span className={cn("mt-2 block text-center", !titled && "max-sm:sr-only")}>
-                <span className="line-clamp-2 text-footnote font-medium leading-tight text-label [overflow-wrap:anywhere] sm:text-subhead">
-                  {entry.game.title}
-                </span>
-                {entry.game.release_year && (
-                  <span className="tabular mt-0.5 block text-caption text-label-2 sm:text-footnote">
-                    {entry.game.release_year}
-                  </span>
-                )}
-              </span>
-            </Link>
+        {games.map((game, index) => (
+          <li key={game.id} className={card} style={fan(index, count)}>
+            <Card game={game} titled={count <= 2} />
           </li>
         ))}
       </ul>

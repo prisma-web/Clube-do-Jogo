@@ -43,7 +43,7 @@ const row = {
 };
 
 test('reads the showcase from the public profile, with its games even when they are no longer favorites', async () => {
-  const games = [{ id: 'a', title: 'A', image_url: null, release_year: 2020 }];
+  const games = [{ id: 'a', title: 'A', image_url: null }];
   const { supabase, calls } = fakeSupabase({ rpc: { data: row }, selects: [{ data: games }] });
   assert.deepEqual(await fetchProfileShowcase(supabase, 'u1'), {
     gameIds: ['a', 'b'],
@@ -55,7 +55,7 @@ test('reads the showcase from the public profile, with its games even when they 
   assert.deepEqual(calls, [
     ['rpc', 'public_profile', { target_user: 'u1' }],
     ['from', 'games'],
-    ['select', 'id,title,image_url,release_year'],
+    ['select', 'id,title,image_url'],
     ['in', 'id', ['a', 'b']],
   ]);
 });

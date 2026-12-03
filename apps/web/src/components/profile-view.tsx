@@ -187,6 +187,8 @@ function ProfileScreen({ profileId, own, audience }: { profileId: string; own: b
       <ProfileHero
         profileId={profileId}
         mine={own && !preview}
+        name={displayName}
+        library={data.library}
         backHref={own ? undefined : "/perfil"}
         onEditProfile={() => editDialog.show()}
         onPreview={() => router.push(`${pathname}?visao=visitante`)}

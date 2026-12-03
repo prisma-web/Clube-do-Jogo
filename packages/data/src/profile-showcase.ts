@@ -5,7 +5,6 @@ export interface ShowcaseGame {
   id: string;
   title: string;
   image_url: string | null;
-  release_year: number | null;
 }
 
 export interface ProfileShowcase {
@@ -21,7 +20,7 @@ export const DEFAULT_SHOWCASE: ProfileShowcase = { gameIds: null, games: [], ton
 export async function fetchProfileShowcase(supabase: DataSupabaseClient, userId: string): Promise<ProfileShowcase> {
   const showcase = await readShowcase(supabase, userId);
   if (!showcase.gameIds) return showcase;
-  const { data } = await supabase.from('games').select('id,title,image_url,release_year').in('id', showcase.gameIds);
+  const { data } = await supabase.from('games').select('id,title,image_url').in('id', showcase.gameIds);
   return { ...showcase, games: data ?? [] };
 }
 
