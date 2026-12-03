@@ -6,7 +6,8 @@ import {
   noteImages,
   noteThumbRatio,
 } from '../../apps/web/src/components/notes/note-media';
-import { isDoubleTap, swipeTarget, verticalRelease } from '../../apps/web/src/components/viewer-gestures';
+import { carriedSpeed, dismissFrame, isDoubleTap, swipeTarget, verticalRelease } from '../../apps/web/src/components/viewer-gestures';
+import { thumbnailFlight } from '../../apps/web/src/components/viewer-thumbnail';
 
 test('note thumbnails keep the picture shape inside 0.6 to 1.8', () => {
   assert.equal(noteThumbRatio(1080, 2400), 0.6);
@@ -62,4 +63,25 @@ test('a second tap within 260 ms and 40 px is a double tap', () => {
   assert.equal(isDoubleTap(first, { t: 1270, x: 100, y: 100 }), false);
   assert.equal(isDoubleTap(first, { t: 1100, x: 160, y: 100 }), false);
   assert.equal(isDoubleTap(null, first), false);
+});
+
+test('the image lands exactly on its thumbnail, cropped like object-fit: cover', () => {
+  const stage = { width: 400, height: 800 };
+  const flight = thumbnailFlight({ width: 1600, height: 800 }, stage, stage, { left: 20, top: 500, width: 100, height: 100 }, 10);
+  assert.deepEqual(flight, { x: -130, y: 150, scale: 0.5, crop: { x: 100, y: 0, radius: 20 } });
+});
+
+test('the dragged image keeps the grabbed point under the finger while it shrinks', () => {
+  const grab = { x: 100, y: -40 };
+  const frame = dismissFrame(30, 180, grab, 800);
+  assert.equal(frame.scale, 0.875);
+  assert.equal(frame.x + grab.x * frame.scale, grab.x + 30);
+  assert.equal(frame.y + grab.y * frame.scale, grab.y + 180);
+});
+
+test('the release speed is carried without overshooting the target', () => {
+  assert.equal(carriedSpeed(1000, 10), 160);
+  assert.equal(carriedSpeed(-1000, -10), -160);
+  assert.equal(carriedSpeed(500, 300), 500);
+  assert.equal(carriedSpeed(5000, -100), 1200);
 });

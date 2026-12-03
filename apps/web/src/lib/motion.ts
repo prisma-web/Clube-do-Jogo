@@ -10,7 +10,7 @@ export const motionTokens = {
   disclose: { type: "tween", duration: 0.3, ease: easeOutExpo },
   discloseOut: { type: "tween", duration: 0.2, ease: easeOutSoft },
   zoom: { type: "tween", duration: 0.34, ease: easeSheet },
-  zoomOut: { type: "tween", duration: 0.26, ease: easeSheet },
+  zoomOut: { type: "tween", duration: 0.3, ease: easeOutSoft },
   release: { type: "spring", visualDuration: 0.32, bounce: 0 },
 } satisfies Record<string, Transition>;
 
