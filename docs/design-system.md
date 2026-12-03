@@ -277,8 +277,7 @@ mesmo padrão apareça, de preferência no componente compartilhado.
 - Todo perfil tem capa. Sem edição ela é automática (`automaticCover`: os cinco primeiros favoritos visíveis,
   depois jogos do diário e da biblioteca, depois uma faixa só com a cor) e acompanha as mudanças. Salvar
   qualquer mudança em "Editar capa" a deixa fixa; "Restaurar capa automática" apaga jogos e enquadramento e
-  mantém a cor. Se há favoritos com posição, só eles e os favoritados depois que a capa automática existe entram:
-  assim as capas antigas, feitas dos destaques, não mudaram.
+  mantém a cor.
 - Abaixo da vitrine o perfil tem um só conjunto de abas: Diário, Jogos, Listas (`?aba=`; `?list=` antigo abre
   Jogos), no site e no app, pelas regras de `packages/domain/src/profile-view.ts`. No próprio perfil as três
   sempre existem; no de outra pessoa só as que têm conteúdo, e com uma só não há barra. Biblioteca fechada é uma

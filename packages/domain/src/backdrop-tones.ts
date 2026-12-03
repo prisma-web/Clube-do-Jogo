@@ -66,21 +66,14 @@ interface CoverGame {
   image_url?: string | null;
 }
 
-export const COVER_FOLLOWS_NEW_FAVORITES_SINCE = '2026-12-04T03:00:00';
-
 export function automaticCover<T extends CoverGame>(
-  favorites: ReadonlyArray<{ game: T; position: number | null; created_at: string; hidden?: boolean }>,
+  favorites: ReadonlyArray<{ game: T; position: number | null; hidden?: boolean }>,
   library: readonly T[] = [],
 ): T[] {
   const pick = (games: readonly T[]) =>
     [...new Map(games.filter((game) => game.image_url?.trim()).map((game) => [game.id, game])).values()].slice(0, FAVORITE_SLOTS);
   const visible = favorites.filter((entry) => !isFavoriteHidden(entry));
-  const placed = visible.some((entry) => entry.position);
-  const shown = pick(
-    visible
-      .filter((entry) => !placed || entry.position || entry.created_at >= COVER_FOLLOWS_NEW_FAVORITES_SINCE)
-      .map((entry) => entry.game),
-  );
+  const shown = pick(visible.map((entry) => entry.game));
   if (shown.length) return shown;
   const known = new Set(favorites.map((entry) => entry.game.id));
   return pick(library.filter((game) => !known.has(game.id)));
