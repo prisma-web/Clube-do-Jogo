@@ -2,8 +2,9 @@
 
 Passo a passo para levar esta branch (`refactor/technical-sweep`, com a fase 1, a fase 2, o catálogo e
 a `master` de 02/12/2026) para produção. Foi escrito para quem chega sem contexto, pessoa ou agente.
-O deploy ainda não foi feito; o backup e o ensaio das migrações foram (passos 1 e 2). Siga na ordem e
-marque cada item.
+**Feito em 03/12/2026:** passos 1, 2, 4 e 5, com 71 versões registradas em produção, 6.856 fichas no
+catálogo, 295 jogos ligados e 10 avatares copiados. Ficam pendentes os itens do painel do Supabase e os de
+SMTP (passo 3), e os testes com conta do passo 6.
 
 **Produção hoje:**
 - Web: Vercel, `https://clubedojogo.prismasoft.net` e `https://clube-do-jogo-coral.vercel.app` (o mesmo
