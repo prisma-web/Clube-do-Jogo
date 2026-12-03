@@ -50,5 +50,12 @@ export function useNotedGames({ fresh = false }: { fresh?: boolean } = {}) {
     }),
     [counts.data, games],
   );
-  return { data, error: counts.error ?? shelves.error, isLoading: !loaded || counts.isLoading, isRefetching: counts.isRefetching, refetch: counts.refetch };
+  return {
+    data,
+    error: counts.error ?? shelves.error,
+    isLoading: !loaded || counts.isLoading,
+    isOffline: !data && [shelves, favorites, logs, counts].some(query => query.fetchStatus === 'paused'),
+    isRefetching: counts.isRefetching,
+    refetch: counts.refetch,
+  };
 }

@@ -149,6 +149,7 @@ function Games() {
         ))}
       </ScrollView>
       <GameCollection
+        key={JSON.stringify(applied)}
         {...handlers}
         items={items}
         refreshing={shelves.isRefetching}
