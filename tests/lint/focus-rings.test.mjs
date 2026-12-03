@@ -7,8 +7,6 @@ const ROOT = new URL("../../apps/web/src/", import.meta.url).pathname;
 
 const TEMPORARY_ALLOWLIST_OTHER_STREAMS = new Set([
   "components/diary/showcase-editor.tsx",
-  "components/notes/note-composer.tsx",
-  "components/notes/note-entry.tsx",
   "styles/themes/cosmic-campfire.css",
 ]);
 
