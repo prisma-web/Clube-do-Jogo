@@ -1,4 +1,4 @@
-import { DEFAULT_APP_ROUTE, type PushNavIntent } from '../lib/nav-intent';
+import { DEFAULT_APP_ROUTE, GOTY_ROUTE, type PushNavIntent } from '../lib/nav-intent';
 import type { NativeNotificationResponse } from './push-controller';
 
 const SECTION_QUERY = /^\?section=(timeline|progress|notes)$/;
@@ -87,7 +87,7 @@ function parseAppPath(rawUrl: string): PushNavIntent | null {
   if (pathname === '/seus-jogos') return { pathname: '/(app)/(tabs)/diario' };
   if (pathname === '/jogos') return { pathname: '/(app)/(tabs)/jogos' };
   if (pathname === '/configuracoes') return { pathname: '/(app)/configuracoes' };
-  if (pathname === '/goty-2026') return { pathname: DEFAULT_APP_ROUTE };
+  if (pathname === '/goty-2026') return { pathname: GOTY_ROUTE };
   return dynamicIntent(pathname);
 }
 

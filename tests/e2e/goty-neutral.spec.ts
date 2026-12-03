@@ -50,7 +50,7 @@ test("Neutro from the quick deck is stored, counted, and the game is not asked a
   await memberPage.context().close();
 });
 
-test("GOTY 2026 is for members of the legacy club: they guess, everyone else is turned away", async ({ page, browser }) => {
+test("GOTY 2026 belongs to the account: an old club link opens it, and someone without a club guesses too", async ({ page, browser }) => {
   test.setTimeout(180000);
   const insider = await createAccount("Palpiteira");
   const outsider = await createAccount("De fora");
@@ -59,8 +59,8 @@ test("GOTY 2026 is for members of the legacy club: they guess, everyone else is 
   const [{ open }] = await sql<{ open: boolean }>("select public.is_goty_bolao_open(2026) as open");
 
   await signIn(page, insider);
-  await page.goto("/goty-2026", NAVIGATION);
-  await expect(page).toHaveURL(new RegExp(`/c/${slug}/goty$`), NAVIGATION);
+  await page.goto(`/c/${slug}/goty`, NAVIGATION);
+  await expect(page).toHaveURL(/\/goty-2026$/, NAVIGATION);
   await expect(page.getByRole("heading", { level: 1, name: "GOTY 2026" })).toBeVisible();
   await page.getByRole("button", { name: /Abrir Jogo do Ano/ }).click();
   const sheet = page.getByRole("dialog", { name: "Jogo do Ano" });
@@ -80,10 +80,17 @@ test("GOTY 2026 is for members of the legacy club: they guess, everyone else is 
   }
 
   const outsiderPage = await signedInPage(browser, outsider);
-  await outsiderPage.goto("/goty-2026", NAVIGATION);
-  await expect(outsiderPage).toHaveURL(/\/clubes$/, NAVIGATION);
-  await outsiderPage.goto(`/c/${slug}/goty`, NAVIGATION);
+  await outsiderPage.goto(`/goty-2026?modal=palpites&item=${insider.id}`, NAVIGATION);
   await settle(outsiderPage);
-  await expect(outsiderPage.getByRole("heading", { name: "GOTY 2026" })).toHaveCount(0);
+  await expect(outsiderPage.getByRole("dialog", { name: "Palpites de Palpiteira" })).toBeVisible({ visible: open });
+  await outsiderPage.goto("/goty-2026", NAVIGATION);
+  await expect(outsiderPage.getByRole("heading", { level: 1, name: "GOTY 2026" })).toBeVisible();
+  if (open) {
+    await outsiderPage.getByRole("button", { name: /Abrir Jogo do Ano/ }).click();
+    await outsiderPage.getByRole("dialog", { name: "Jogo do Ano" }).getByRole("radio", { name: /Grand Theft Auto VI/ }).click();
+    await expect
+      .poll(async () => (await admin.from("goty_bolao_votes").select("nominee_id").eq("user_id", outsider.id)).data)
+      .toEqual([{ nominee_id: "tga2026:game-of-the-year:grand-theft-auto-vi" }]);
+  }
   await outsiderPage.context().close();
 });

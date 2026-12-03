@@ -217,7 +217,7 @@ for (const [name, device] of Object.entries(devices)) {
     });
 
     test('view tabs do not move the page', async ({ page }) => {
-      await open(page, `${CLUB}/goty`, '[role="tab"]', 0);
+      await open(page, '/goty-2026', '[role="tab"]', 0);
       const tabs = page.getByRole('tablist', { name: /GOTY|Seções|Visões/i }).first().getByRole('tab');
       const bar = () => tabs.first().evaluate((element) => Math.round(element.getBoundingClientRect().top));
       const natural = await bar();
@@ -226,7 +226,7 @@ for (const [name, device] of Object.entries(devices)) {
       await record(page);
       await tabs.nth(1).click();
       await page.waitForTimeout(600);
-      expect(new Set(await framesOn(page, `${CLUB}/goty`))).toEqual(new Set([before.y]));
+      expect(new Set(await framesOn(page, '/goty-2026'))).toEqual(new Set([before.y]));
       expect(await bar()).toBe(before.bar);
       await tabs.first().click();
       await page.waitForTimeout(600);
@@ -235,7 +235,7 @@ for (const [name, device] of Object.entries(devices)) {
 
     if (name === 'phone')
       test('a tab reached by swiping starts at its beginning, and the first one keeps its place', async ({ page }) => {
-        await open(page, `${CLUB}/goty`, '[role="tab"]', 0);
+        await open(page, '/goty-2026', '[role="tab"]', 0);
         const before = await scrollTo(page, 1800);
         await swipe(page, -1);
         const bar = page.getByRole('tablist').first();

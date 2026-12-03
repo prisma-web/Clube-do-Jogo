@@ -1,55 +1,53 @@
-# GOTY 2026 com vários clubes
+# GOTY 2026
 
-O GOTY 2026 (Bolão do The Game Awards, Seu GOTY e o mural) chegou pela `master` (PRs #4, #7 e #10) e
-está em produção desde 23/11/2026, com a comunidade única de então. Esta nota registra como ele entra no
-modelo de clubes desta branch.
+O GOTY 2026 (Bolão do The Game Awards, Seu GOTY e o mural) é **da conta**: cada pessoa preenche uma vez e
+vale em todo lugar, com ou sem clube (decisão de 03/12/2026; antes era do clube legado). O clube deixa de
+guardar respostas e vira um filtro sobre pessoas.
 
-## Decisão
+## Quem vê o quê
 
-- **O GOTY 2026 é do clube legado** (`00000000-0000-4000-8000-000000000001`, "Clube do Jogo"). Na
-  migração para clubes, todo perfil existente vira membro desse clube, então quem participa hoje continua
-  participando, com os mesmos palpites e escolhas. Nenhuma linha muda.
-- **Só membros ativos do clube veem e participam.** Antes, qualquer conta logada lia tudo; com cadastro
-  aberto e vários clubes, isso exporia palpites e escolhas da comunidade a estranhos. Quem não é membro
-  não vê nem quem participou. Contas criadas depois do deploy só entram se forem convidadas ao clube
-  legado.
-- **Quem administra:** os administradores da plataforma (`is_admin`, como antes) e o dono e os
-  administradores do clube. Hoje são as mesmas pessoas (os papéis do clube legado vêm de `user_roles`).
-- **GOTY por clube fica para depois.** O banco já tem `goty_events.club_id`; abrir uma edição para outro
-  clube (ou uma edição sem clube) é decisão de produto, não desta entrega.
+| | Não segue, sem clube em comum | Seguidor | Membro de um clube em comum | Bloqueio (dos dois lados) |
+|---|---|---|---|---|
+| Edição, categorias, indicados, vencedores | sim | sim | sim | sim |
+| Nos rankings e no mural | não | sim | sim | não |
+| Palpites e escolhas de uma pessoa, pelo id dela | sim | sim | sim | não |
+
+- Segue o perfil público (docs/public-profiles.md): quem abre um perfil abre o GOTY da pessoa, mas ninguém
+  lista as contas que participaram. O GOTY pede conta; sem conta nada é lido.
+- Os palpites dos outros aparecem desde que são dados, como sempre foi: não há trava de revelação. Depois do
+  prazo ninguém muda os próprios palpites; Seu GOTY tem a própria chave.
+- Quem administra (estado, prazo, vencedores): só administradores da plataforma (`is_admin`). Dono e
+  administradores de clube não mexem num resultado que vale para todo mundo.
 
 ## Banco
 
-`supabase/migrations/20261130080000_goty_neutral_multi_club.sql`, sobre as duas migrações da `master`
-que produção já rodou (`20261123180000_goty_2026_experience`, `20261123200000_neutral_vote_choice`,
-mantidas byte a byte):
+`supabase/migrations/20261203190000_goty_account.sql`. As respostas já tinham uma linha por pessoa e categoria
+(`UNIQUE (edition_year, user_id, category_id)`), sem clube: quem está em dois clubes nunca teve duas, então
+nenhuma linha muda e não há duplicata a resolver.
 
-- `goty_events.club_id` (NOT NULL, FK `clubs`), preenchido com o clube legado.
-- Leitura e escrita das sete tabelas `goty_*` exigem `club_role` no clube da edição (sessão garantida,
-  membro ativo, clube não arquivado). As regras antigas continuam: só as próprias linhas, Bolão dentro do
-  prazo, Seu GOTY aberto.
-- `set_goty_event_settings` e `set_goty_category_winner`: `is_admin` ou dono/admin do clube.
-  `update_goty_nominee_cover`: qualquer membro (só preenche colunas vazias, como antes).
+- `private.goty_circle_ids()`: membros ativos dos meus clubes e quem eu sigo, menos bloqueios. É a regra de
+  leitura de `goty_bolao_votes`, `goty_bolao_submissions` e `goty_personal_picks`.
+- `profile_goty(pessoa, edição)`: perfil, palpites, confirmação e escolhas de uma pessoa; `NULL` com bloqueio.
+- Escrita: só as próprias linhas, com o Bolão ou o Seu GOTY aberto.
+- `goty_events` e `goty_categories` entram no realtime: o resultado aparece sem recarregar.
+- `goty_events.club_id` (agora opcional), `goty_edition_role` e `update_goty_nominee_cover` ficam só para as
+  versões antigas do site e do app. O código novo não os usa; podem sair numa migração futura.
 - Indicados e escolhas só apontam para jogos do catálogo; um jogo personalizado de clube nunca entra.
-- Grants explícitos, `anon` e `PUBLIC` sem acesso às funções, e a política `session_assurance` nas sete
-  tabelas.
+- Testes: `tests/sql/goty-neutral.test.ts` (estranho, seguidor, colega de clube, bloqueado, ex-membro, banido).
 
-## App
+## Site e app
 
-- Web: `/c/<slug>/goty` (aba Clube), um evento dentro do clube (docs/design-system.md, "Evento do clube"):
-  o herói da cerimônia com os indicados a Jogo do Ano, depois Bolão e Seu GOTY (`?aba=seu-goty`).
-  - Bolão: progresso ("Continuar", "Confirmar"), as 30 categorias agrupadas por seção, "Quem está
-    palpitando" (vira "Ranking do clube", no topo, depois do resultado) e a Apuração, recolhida, para
-    administradores. Cada categoria abre a sheet de palpite, uma por vez (`?modal=palpite&item=<slug>`);
-    os palpites de alguém abrem em `?modal=palpites&item=<id>`.
-  - Seu GOTY: a estante da pessoa (Meu GOTY e uma vaga por categoria) e, embaixo, o mural do clube (mais
-    escolhidos, escolhas de cada membro; `?modal=goty-jogo` e `?modal=goty-membro`). Uma escolha guardada
-    sem capa mostra a capa do indicado quando é o mesmo jogo.
-  - Na página do clube, o cartão "GOTY 2026" (só no clube que tem edição) mostra a fila de indicados, os
-    palpites dados e o prazo; no celular vem primeiro enquanto os palpites estão abertos.
-  - O endereço do lançamento, `/goty-2026` (`?tab=seu-goty`), abre o GOTY do clube legado para os membros e
-    leva os demais a `/clubes`.
-- O seletor do Seu GOTY e as capas dos indicados vêm do catálogo do clube (o mesmo do Explorar), não mais
-  da IGDB direto: `/api/goty/search-games` (lançamentos de 2026; "Outros anos" abre os demais) e
-  `/api/goty/resolve-covers` (só título exato). Sem catálogo, o seletor usa a lista curada de 2026.
-- O app mobile não tinha GOTY na `master` e continua sem.
+- Site `/goty-2026` (`?aba=seu-goty`) e app `/goty-2026` (`?tab=seu-goty`). `/c/<slug>/goty` e
+  `/goty-2026?tab=seu-goty` redirecionam. O lugar da entrada no app ainda vai ser decidido; por enquanto, o
+  cartão da aba Agora do clube (site) e o selo dourado (app).
+- O GOTY de uma pessoa abre por link: site `?modal=palpites&item=<id>` e
+  `?aba=seu-goty&modal=goty-membro&item=<id>`; app `?pessoa=<id>` (Bolão).
+- Ranking e mural têm o filtro "Meus clubes" ou "Quem eu sigo" (`gotyAudienceView`), que só aparece quando a
+  pessoa tem os dois.
+- Bolão: progresso ("Continuar", "Confirmar"), as 30 categorias agrupadas por seção, "Quem está palpitando"
+  (vira "Ranking", no topo, depois do resultado) e a Apuração, para administradores.
+- Seu GOTY: a estante da pessoa (Meu GOTY e uma vaga por categoria) e, embaixo, o mural. Uma escolha guardada
+  sem capa mostra a capa do indicado quando é o mesmo jogo.
+- O seletor do Seu GOTY e as capas dos indicados vêm do catálogo (o mesmo do Explorar):
+  `/api/goty/search-games` (lançamentos de 2026; "Outros anos" abre os demais) e `/api/goty/resolve-covers`
+  (só título exato; grava com o service role). Sem catálogo, o seletor usa a lista curada de 2026.

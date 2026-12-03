@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ScrollView as GestureScrollView } from 'react-native-gesture-handler';
 import { SwipePanels } from '@/components/SwipeTabs';
@@ -50,7 +50,7 @@ function categoryIcon(slug: string): IconName {
   return CATEGORY_ICONS[slug] ?? 'flame';
 }
 
-export function GotyPersonalTab({ state, userId }: { state: GotyFullState; userId: string }) {
+export function GotyPersonalTab({ state, audienceFilter, userId }: { state: GotyFullState; audienceFilter: ReactNode; userId: string }) {
   const router = useRouter();
   const notify = useGotyNotify();
   const savePick = useSavePersonalPick();
@@ -117,7 +117,7 @@ export function GotyPersonalTab({ state, userId }: { state: GotyFullState; userI
         onChange={setSubView}
         options={[
           { value: 'mine', label: 'Minhas escolhas', icon: 'heart', badge: `${myPicks.length}/${state.personalCategories.length}` },
-          { value: 'wall', label: 'Mural do clube', icon: 'grid', badge: fullWall.totalParticipants },
+          { value: 'wall', label: 'Mural', icon: 'grid', badge: fullWall.totalParticipants },
         ]}
       />
       <Text style={styles.note}>Votação afetiva e independente do Bolão · Priorizando lançamentos comerciais de 2026</Text>
@@ -161,7 +161,7 @@ export function GotyPersonalTab({ state, userId }: { state: GotyFullState; userI
                     {mainPick ? (
                       <GotyButton label="Remover" icon="trash" variant="quiet" onPress={() => void handleClear(mainCategory.id)} />
                     ) : null}
-                    <GotyButton label="Ver mural do clube" icon="grid" variant="ghost" onPress={() => setSubView('wall')} />
+                    <GotyButton label="Ver mural" icon="grid" variant="ghost" onPress={() => setSubView('wall')} />
                   </View>
                 ) : null}
               </View>
@@ -232,13 +232,14 @@ export function GotyPersonalTab({ state, userId }: { state: GotyFullState; userI
           </View>
         ) : (
           <View style={styles.stackLarge}>
+            {audienceFilter}
             <View style={[gotyShared.card, styles.wallIntro]}>
-              <Text style={styles.wallTitle}>Os GOTYs do Clube</Text>
+              <Text style={styles.wallTitle}>Mural</Text>
               <Text style={styles.wallText}>
-                Os jogos mais escolhidos pelo clube. Toque numa capa ou num membro para ver quem combinou.
+                Toque numa capa ou numa pessoa para ver quem combinou.
               </Text>
               <View style={styles.statsRow}>
-                <GotyStat label="Membros" value={fullWall.totalParticipants} tone="gold" />
+                <GotyStat label="Pessoas" value={fullWall.totalParticipants} tone="gold" />
                 <GotyStat label="Escolhas" value={fullWall.totalPicks} />
                 <GotyStat label="Jogos" value={fullWall.topGames.length} tone="muted" />
               </View>
@@ -277,7 +278,7 @@ export function GotyPersonalTab({ state, userId }: { state: GotyFullState; userI
                         key={summary.key}
                         onPress={() => setSelectedGame(summary)}
                         accessibilityRole="button"
-                        accessibilityLabel={`${summary.title}, escolhido por ${summary.uniqueMembersCount} ${summary.uniqueMembersCount === 1 ? 'membro' : 'membros'}`}
+                        accessibilityLabel={`${summary.title}, escolhido por ${summary.uniqueMembersCount} ${summary.uniqueMembersCount === 1 ? 'pessoa' : 'pessoas'}`}
                         style={({ pressed }) => [styles.mosaicCard, spotlight && styles.mosaicSpotlight, pressed && gotyShared.pressed]}
                       >
                         <View style={spotlight ? styles.posterWide : styles.posterTall}>
@@ -291,7 +292,7 @@ export function GotyPersonalTab({ state, userId }: { state: GotyFullState; userI
                             <View style={styles.countBadge}>
                               {index === 0 ? <Ionicons name="ribbon" size={11} color={gotyColors.onGold} /> : null}
                               <Text style={styles.countBadgeText}>
-                                {summary.uniqueMembersCount} {summary.uniqueMembersCount === 1 ? 'membro' : 'membros'}
+                                {summary.uniqueMembersCount} {summary.uniqueMembersCount === 1 ? 'pessoa' : 'pessoas'}
                               </Text>
                             </View>
                             {shared ? <GotyPill tone="emerald" label="Você também" /> : null}
@@ -328,8 +329,8 @@ export function GotyPersonalTab({ state, userId }: { state: GotyFullState; userI
 
             <View style={styles.stack}>
               <View>
-                <Text style={styles.sectionTitle}>GOTYs pessoais de cada membro</Text>
-                <Text style={styles.sectionText}>Explore a seleção completa de cada pessoa do clube e descubra jogos em comum.</Text>
+                <Text style={styles.sectionTitle}>GOTYs de cada pessoa</Text>
+                <Text style={styles.sectionText}>Explore a seleção completa de cada pessoa e descubra jogos em comum.</Text>
               </View>
               {fullWall.memberShowcases.length === 0 ? (
                 <GotyEmpty title="Ainda ninguém preencheu o Seu GOTY 2026. Seja o primeiro!" />
@@ -397,7 +398,7 @@ export function GotyPersonalTab({ state, userId }: { state: GotyFullState; userI
         onClose={() => setSelectedGame(null)}
         title={selectedGame?.title || 'Jogo no mural'}
         description={selectedGame
-          ? `Escolhido por ${selectedGame.uniqueMembersCount} ${selectedGame.uniqueMembersCount === 1 ? 'membro' : 'membros'} em ${selectedGame.totalPicks} ${selectedGame.totalPicks === 1 ? 'categoria' : 'categorias'}`
+          ? `Escolhido por ${selectedGame.uniqueMembersCount} ${selectedGame.uniqueMembersCount === 1 ? 'pessoa' : 'pessoas'} em ${selectedGame.totalPicks} ${selectedGame.totalPicks === 1 ? 'categoria' : 'categorias'}`
           : undefined}
       >
         {selectedGame ? (
@@ -417,7 +418,7 @@ export function GotyPersonalTab({ state, userId }: { state: GotyFullState; userI
                     accessibilityRole="link"
                     style={({ pressed }) => [styles.linkRow, pressed && gotyShared.pressed]}
                   >
-                    <Text style={styles.linkText}>Ver página do jogo no clube</Text>
+                    <Text style={styles.linkText}>Ver página do jogo</Text>
                     <Ionicons name="arrow-forward" size={13} color="#f2d687" />
                   </Pressable>
                 ) : null}
@@ -440,7 +441,7 @@ export function GotyPersonalTab({ state, userId }: { state: GotyFullState; userI
       <GotySheet
         visible={Boolean(selectedMember)}
         onClose={() => setSelectedMember(null)}
-        title={selectedMember ? `GOTYs 2026 de ${selectedMember.profile.name || 'Membro'}` : 'GOTYs do membro'}
+        title={selectedMember ? `GOTYs 2026 de ${selectedMember.profile.name || 'Membro'}` : 'GOTYs da pessoa'}
         description={selectedMember ? `${selectedMember.picksCount} categorias preenchidas no Seu GOTY` : undefined}
       >
         {selectedMember ? (

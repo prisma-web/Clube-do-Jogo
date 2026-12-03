@@ -36,7 +36,7 @@ npm run test:e2e -- --grep "quick deck"  # one journey by name
 | `clubs.spec.ts` | create a club and set its cycle game from the game page; hero named by cycle length (month, week, "da vez"); invite with a code and join from a second browser; invite link through sign-in; voting (add, "Jogaria", quick deck); conversation in real time; clubs closed to visitors and non-members; removed member |
 | `diary.spec.ts` | Registrar (status, stars, review) on the game page and the club progress projection; "Nos seus clubes"; notes page; favorites (five, ordered) and vitrine; add to a new list |
 | `profiles.spec.ts` | follow from a public profile (followers see more, private never); "Ver como os outros veem"; signed-out profile, list, Explorar and game page; sign in from a game page and sign out |
-| `goty-neutral.spec.ts` | "Neutro" from the quick deck is stored and not asked again; GOTY 2026 only for legacy-club members (a guess saved; `/goty-2026` and the club page closed to others) |
+| `goty-neutral.spec.ts` | "Neutro" from the quick deck is stored and not asked again; GOTY 2026 for any account (an old club link opens `/goty-2026`, a guess saved with and without a club, someone's guesses opened by id) |
 | `custom-games.spec.ts` | custom club game from the voting search, badge, members only (outsider and visitor get "Jogo não encontrado") |
 | `navigation.spec.ts` | Back closes sheet, menu and hold menu; `?modal=` dialog closes on Back and reopens; "Port" ranks Portal first |
 | `email-auth.spec.ts` | sign-up keeps `next`; password recovery and reauthentication code through Mailpit |

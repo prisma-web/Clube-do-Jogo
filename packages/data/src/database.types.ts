@@ -2056,7 +2056,7 @@ export type Database = {
       goty_events: {
         Row: {
           ceremony_at: string | null
-          club_id: string
+          club_id: string | null
           created_at: string
           edition_year: number
           personal_voting_open: boolean
@@ -2072,7 +2072,7 @@ export type Database = {
         }
         Insert: {
           ceremony_at?: string | null
-          club_id: string
+          club_id?: string | null
           created_at?: string
           edition_year: number
           personal_voting_open?: boolean
@@ -2088,7 +2088,7 @@ export type Database = {
         }
         Update: {
           ceremony_at?: string | null
-          club_id?: string
+          club_id?: string | null
           created_at?: string
           edition_year?: number
           personal_voting_open?: boolean
@@ -3682,6 +3682,10 @@ export type Database = {
         Args: { direction?: string; max_results?: number; target_user: string }
         Returns: Json
       }
+      profile_goty: {
+        Args: { target_edition: number; target_user: string }
+        Returns: Json
+      }
       profile_preview_access: { Args: { as_follower?: boolean }; Returns: Json }
       profile_preview_favorites: {
         Args: { as_follower?: boolean }
@@ -3894,7 +3898,7 @@ export type Database = {
         }
         Returns: {
           ceremony_at: string | null
-          club_id: string
+          club_id: string | null
           created_at: string
           edition_year: number
           personal_voting_open: boolean

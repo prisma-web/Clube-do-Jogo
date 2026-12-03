@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { configureGotyDemoStorage, createDataClient, GotyDataClient, resetDemoGotyState } from '@clube-do-jogo/data';
+import { configureGotyDemoStorage, createDataClient, GotyDataClient, resetDemoGotyState, type DataSupabaseClient } from '@clube-do-jogo/data';
 import { computeBolaoLeaderboard, GOTY_2026_CURATED_CATALOG } from '@clube-do-jogo/domain';
 
 test('GotyDataClient demo mode enforces bolao lock while keeping Seu GOTY independent', async () => {
@@ -134,4 +134,44 @@ test('o Placar do GOTY demo mostra o perfil atual do demo, não um snapshot anti
   } finally {
     resetDemoGotyState();
   }
+});
+
+test('the account state reads every answer past the 1000-row page, the circle and the admin right, with no club', async () => {
+  const votes = Array.from({ length: 1503 }, (_, index) => ({ id: String(index), edition_year: 2026, user_id: index < 1500 ? 'mate' : 'me', category_id: 'c', nominee_id: 'n' }));
+  const tables: Record<string, unknown[]> = {
+    goty_bolao_votes: votes,
+    club_memberships: [{ user_id: 'me' }, { user_id: 'mate' }, { user_id: 'mate' }],
+    profiles: [{ id: 'me', name: 'Eu' }, { id: 'mate', name: 'Colega' }],
+  };
+  const filters: string[] = [];
+  const supabase = {
+    from(table: string) {
+      let data = tables[table] ?? [];
+      const query = {
+        select: () => query,
+        order: () => query,
+        in: () => query,
+        eq: (column: string) => {
+          filters.push(`${table}.${column}`);
+          return query;
+        },
+        range: (from: number, to: number) => {
+          data = data.slice(from, Math.min(to + 1, from + 1000));
+          return query;
+        },
+        maybeSingle: async () => ({ data: null, error: null }),
+        then: (done: (result: { data: unknown[]; error: null }) => unknown) => Promise.resolve({ data, error: null }).then(done),
+      };
+      return query;
+    },
+    rpc: async (name: string) => ({ data: name === 'my_followee_ids' ? ['idol'] : true, error: null }),
+  } as unknown as DataSupabaseClient;
+
+  const state = await new GotyDataClient(supabase).readFullState({ userId: 'me', isDemo: false });
+  assert.equal(state.bolaoVotes.length, 1503);
+  assert.equal(state.bolaoVotes.filter(vote => vote.user_id === 'me').length, 3);
+  assert.deepEqual(state.circle, { clubs: ['mate'], following: ['idol'] });
+  assert.equal(state.canManage, true);
+  assert.equal(state.categories.length, 30, 'the edition opens before the migration lets an account outside the club read it');
+  assert.ok(!filters.some(filter => filter.endsWith('.club_id')));
 });

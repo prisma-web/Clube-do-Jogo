@@ -67,7 +67,7 @@ test('accepts every old game-of-month section and the remaining in-app destinati
   assert.deepEqual(parsePushDestination('/configuracoes'), { pathname: '/(app)/configuracoes' });
   assert.deepEqual(parsePushDestination('/seus-jogos'), { pathname: '/(app)/(tabs)/diario' });
   assert.deepEqual(parsePushDestination('/jogos'), { pathname: '/(app)/(tabs)/jogos' });
-  assert.deepEqual(parsePushDestination('/goty-2026'), { pathname: '/(app)/(tabs)/clube' });
+  assert.deepEqual(parsePushDestination('/goty-2026'), { pathname: '/(app)/goty-2026' });
   for (const rejected of [
     '/jogo-do-mes?section=other', '/jogo-do-mes?section=notes&next=evil', '/jogo-do-mes?section=',
     '/configuracoes?next=https://evil.test', '/seus-jogos?x=1', '/jogos?q=a', '/goty-2026?x=1',

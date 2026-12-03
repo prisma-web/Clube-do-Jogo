@@ -3,7 +3,7 @@ import { usePathname, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useKeyboardVisible } from '@/hooks/use-keyboard-visible';
 import { GOTY_ROUTE } from '@/lib/nav-intent';
-import { useClubHasGoty } from '@/state/goty-queries';
+import { useApp } from '@/state/app-provider';
 import { gotyBadgeBottomOffset, gotyBadgeClearance, isGotyBadgeVisible } from './goty-logic';
 import { gotyColors } from './goty-theme';
 import { TgaEmblem } from './TgaEmblem';
@@ -11,18 +11,18 @@ import { TgaEmblem } from './TgaEmblem';
 export function useGotyBadgeClearance(): number {
   const pathname = usePathname();
   const insets = useSafeAreaInsets();
-  const hasGoty = useClubHasGoty();
-  return hasGoty ? gotyBadgeClearance(pathname, insets.bottom) : 0;
+  const signedIn = Boolean(useApp().userId);
+  return signedIn ? gotyBadgeClearance(pathname, insets.bottom) : 0;
 }
 
 export function GotyFloatingBadge() {
   const pathname = usePathname();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const hasGoty = useClubHasGoty();
+  const signedIn = Boolean(useApp().userId);
   const keyboardVisible = useKeyboardVisible();
 
-  if (!hasGoty || !isGotyBadgeVisible(pathname, keyboardVisible)) return null;
+  if (!signedIn || !isGotyBadgeVisible(pathname, keyboardVisible)) return null;
 
   const bottom = gotyBadgeBottomOffset(pathname, insets.bottom);
 

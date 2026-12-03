@@ -86,7 +86,7 @@ export function NowTab({ onOpenMembers }: { onOpenMembers: () => void }) {
           <ConversationCard base={base} thread={thread} open={Boolean(activeCycle)} />
         </div>
         <div className="flex min-w-0 flex-col gap-4 min-[900px]:gap-5">
-          <GotyClubCard base={base} />
+          <GotyClubCard />
           <NextMeetingCard base={base} meetings={meetings} onCreate={() => setCreateOpen(true)} />
         </div>
       </div>

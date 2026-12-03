@@ -77,11 +77,14 @@ const nextConfig: NextConfig = {
     : {}),
   async redirects() {
     const tabs = { ranking: "votacao", membros: "membros", estante: "estante", ciclos: "estante" };
-    return Object.entries(tabs).map(([route, tab]) => ({
-      source: `/c/:slug/${route}`,
-      destination: `/c/:slug?aba=${tab}`,
-      permanent: false,
-    }));
+    return [
+      ...Object.entries(tabs).map(([route, tab]) => ({
+        source: `/c/:slug/${route}`,
+        destination: `/c/:slug?aba=${tab}`,
+        permanent: false,
+      })),
+      { source: "/c/:slug/goty", destination: "/goty-2026", permanent: false },
+    ];
   },
   async headers() {
     return [
