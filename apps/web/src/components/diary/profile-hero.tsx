@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { ChevronLeft, Ellipsis, Eye, Heart, Palette, Pencil, Share2 } from "lucide-react";
+import { ChevronLeft, Heart, Palette, Pencil, Share2, UserRound } from "lucide-react";
 import { DEFAULT_SHOWCASE, fetchProfileShowcase, saveProfileShowcase, type ProfileShowcase } from "@clube-do-jogo/data";
 import { automaticCover, backdropFraming, backdropGames, backdropIntensity, backdropTone, isFavoriteHidden } from "@clube-do-jogo/domain";
 import { overMediaButton } from "@/components/game-hero";
@@ -16,12 +16,14 @@ import { FavoritesEditor, useFavorites } from "./favorites-editor";
 import { FavoritesShowcase, FavoritesShowcaseSkeleton } from "./favorites-showcase";
 import { BACKDROP_OVERHANG, IDENTITY_OVER_BAND, ProfileBackdrop } from "./profile-backdrop";
 import { useDiaryLogs, useProfileStats } from "./profile-diary-sections";
-import { ProfileNumbers } from "./profile-numbers";
+import { ProfileMenu } from "./profile-menu";
 import { personal, useDiary } from "./scope";
 import { ShowcaseEditor } from "./showcase-editor";
 
 const BAND =
-  "-mx-4 -mt-3 h-[clamp(8.5rem,21svh,11rem)] sm:-mx-8 sm:h-56 min-[900px]:mx-0 min-[900px]:mt-0 min-[900px]:h-64";
+  "shrink-0 -mx-4 -mt-[calc(0.75rem+var(--page-header-safe,0px))] h-[clamp(9rem,calc(28*var(--svh)),16rem)] sm:-mx-8 sm:h-56 min-[900px]:mx-0 min-[900px]:mt-0 min-[900px]:h-64";
+const OWN_SCREEN = "[--fan-row:calc(20*var(--svh))] max-sm:min-h-[calc(100*var(--svh)-1rem)]";
+const SHARED_SCREEN = "[--fan-row:calc(15.5*var(--svh))] max-sm:min-h-[calc(100*var(--svh)-var(--tabbar-h)-2rem)]";
 const BACKDROP_BOX = cn("inset-x-0 top-0", BACKDROP_OVERHANG);
 
 export const ProfileHero = personal(function ProfileHero({
@@ -32,16 +34,14 @@ export const ProfileHero = personal(function ProfileHero({
   identity,
   backHref,
   onEditProfile,
-  onPreview,
 }: {
   profileId: string;
   mine: boolean;
   name: string;
   library: ProfileWithGames["library"];
   identity: React.ReactNode;
-  backHref?: string;
+  backHref: string;
   onEditProfile?: () => void;
-  onPreview?: () => void;
 }) {
   const { supabase, userId, isDemo } = useDiary();
   const toast = useToast();
@@ -53,7 +53,7 @@ export const ProfileHero = personal(function ProfileHero({
   );
   const [editingFavorites, setEditingFavorites] = useState(false);
   const [editingShowcase, setEditingShowcase] = useState(false);
-  const goBack = useAppBack(backHref || "/perfil");
+  const goBack = useAppBack(backHref);
   const frameRef = useRef<HTMLDivElement>(null);
 
   const entries = stats.data?.visible === false ? [] : favorites.data || [];
@@ -96,7 +96,7 @@ export const ProfileHero = personal(function ProfileHero({
   }
 
   return (
-    <div className="relative">
+    <div className={cn("relative flex flex-col", profileId === userId ? OWN_SCREEN : SHARED_SCREEN)}>
       <div className={cn("relative", BAND)}>
         <div ref={frameRef} aria-hidden className={cn("pointer-events-none invisible absolute", BACKDROP_BOX)} />
         {!loading && (
@@ -108,34 +108,21 @@ export const ProfileHero = personal(function ProfileHero({
             className={cn(BACKDROP_BOX, "min-[900px]:rounded-t-card")}
           />
         )}
-        <div className="absolute inset-x-0 top-0 flex items-start justify-between p-3 sm:px-8 min-[900px]:px-4">
-          {backHref ? (
-            <button type="button" aria-label="Voltar" onClick={goBack} className={overMediaButton}>
-              <ChevronLeft aria-hidden strokeWidth={2.4} />
-            </button>
-          ) : (
-            <span />
-          )}
-          <div className="flex gap-3">
-            <button
-              type="button"
-              aria-label="Compartilhar perfil"
-              title="Compartilhar perfil"
-              onClick={() => void shareProfile()}
-              className={overMediaButton}
-            >
-              <Share2 aria-hidden />
-            </button>
-            {mine && (
+        <div className="absolute inset-x-0 top-0 flex items-start justify-between p-3 pt-[calc(0.75rem+var(--page-header-safe,0px))] sm:px-8 min-[900px]:px-4">
+          <button type="button" aria-label="Voltar" onClick={goBack} className={cn("hit", overMediaButton)}>
+            <ChevronLeft aria-hidden strokeWidth={2.4} />
+          </button>
+          {mine ? (
+            <div className="flex gap-3">
               <Menu>
                 <MenuTrigger asChild>
-                  <button type="button" aria-label="Mais opções do perfil" className={overMediaButton}>
-                    <Ellipsis aria-hidden />
+                  <button type="button" aria-label="Editar vitrine" title="Editar vitrine" className={cn("hit", overMediaButton)}>
+                    <Pencil aria-hidden />
                   </button>
                 </MenuTrigger>
                 <MenuContent align="end">
-                  <MenuItem icon={<Pencil />} onSelect={() => onEditProfile?.()}>
-                    Editar perfil
+                  <MenuItem icon={<UserRound />} onSelect={() => onEditProfile?.()}>
+                    Foto, nome e frase
                   </MenuItem>
                   <MenuItem icon={<Heart />} onSelect={() => setEditingFavorites(true)}>
                     Editar favoritos
@@ -143,20 +130,21 @@ export const ProfileHero = personal(function ProfileHero({
                   <MenuItem icon={<Palette />} onSelect={() => setEditingShowcase(true)}>
                     Editar capa
                   </MenuItem>
-                  <MenuItem icon={<Eye />} onSelect={() => onPreview?.()}>
-                    Ver como os outros veem
-                  </MenuItem>
                 </MenuContent>
               </Menu>
-            )}
-          </div>
+              <button type="button" aria-label="Compartilhar perfil" title="Compartilhar perfil" onClick={() => void shareProfile()} className={cn("hit", overMediaButton)}>
+                <Share2 aria-hidden />
+              </button>
+            </div>
+          ) : (
+            profileId !== userId && <ProfileMenu profileId={profileId} name={name} onShare={() => void shareProfile()} />
+          )}
         </div>
       </div>
       <div className={cn("relative", IDENTITY_OVER_BAND)}>
         {identity}
-        <ProfileNumbers profileId={profileId} mine={mine} />
       </div>
-      <div className="mt-4 sm:mt-6">{loading ? <FavoritesShowcaseSkeleton /> : <FavoritesShowcase games={shown} />}</div>
+      <div className="my-auto pt-4 sm:pt-6">{loading ? <FavoritesShowcaseSkeleton /> : <FavoritesShowcase games={shown} />}</div>
       {mine && (
         <>
           <FavoritesEditor open={editingFavorites} onOpenChange={setEditingFavorites} />

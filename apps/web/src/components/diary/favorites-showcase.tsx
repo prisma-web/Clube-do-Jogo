@@ -8,31 +8,34 @@ import type { DiaryGame } from "@/lib/diary";
 import { cn } from "@/lib/utils";
 import { gameHref } from "./parts";
 
-const FAN_MAX = 5;
+const FAN_MAX = 6;
 const coverRadius = "rounded-[calc(var(--r-card)-4px)]";
 const coverDepth = "shadow-[0_16px_30px_-12px_rgb(0_0_0/0.6),0_2px_6px_rgb(0_0_0/0.22)]";
 
 const cardWidth: Record<number, string> = {
-  1: "[--card:min(36vw,calc(16*var(--svh)),10rem)] sm:[--card:12.5rem]",
-  2: "[--card:min(34vw,calc(16*var(--svh)),9.5rem)] sm:[--card:11.5rem]",
-  3: "[--card:min(31vw,calc(16.5*var(--svh)),8.75rem)] sm:[--card:10.5rem]",
-  4: "[--card:min(27vw,calc(16.5*var(--svh)),8rem)] sm:[--card:9.75rem]",
-  5: "[--card:min(24vw,calc(16.5*var(--svh)),7.25rem)] sm:[--card:8.75rem]",
+  1: "[--card:min(50vw,calc(1.3*var(--fan-row,20svh)))] sm:[--card:12.5rem]",
+  2: "[--card:min(40vw,calc(1.1*var(--fan-row,20svh)))] sm:[--card:11.5rem]",
+  3: "[--card:min(27vw,var(--fan-row,20svh))] sm:[--card:10.5rem]",
+  4: "max-sm:[--lean:0] [--card:min(40vw,calc(0.75*var(--fan-row,20svh)))] sm:[--card:9.75rem]",
+  5: "max-sm:[--lean:0] [--card:min(27vw,calc(0.75*var(--fan-row,20svh)))] sm:[--card:8.75rem]",
+  6: "max-sm:[--lean:0] [--card:min(27vw,calc(0.75*var(--fan-row,20svh)))] sm:[--card:7.5rem]",
 };
+
+const handWidth = "[--card:min(36vw,var(--fan-row,20svh))] sm:[--card:8.75rem]";
 
 function fan(index: number, count: number) {
   const offset = index - (count - 1) / 2;
-  const tilt = count === 1 ? -2 : offset * (count === 2 ? 3 : count === 5 ? 2.2 : 2.6);
+  const tilt = count === 1 ? -2 : offset * (count === 2 ? 3 : count >= 5 ? 2.2 : 2.6);
   return {
     "--tilt": tilt,
-    "--drop": offset * offset * (count === 5 ? 3 : 4),
-    marginLeft: index ? `min(var(--gap), calc((100% - ${count} * var(--card)) / ${count - 1}))` : undefined,
+    "--drop": offset * offset * (count >= 5 ? 3 : 4),
+    "--shift": index ? `min(var(--gap), calc((100% - ${count} * var(--card)) / ${count - 1}))` : undefined,
   } as React.CSSProperties;
 }
 
-const row = "flex justify-center px-1.5 pb-3 pt-1 [--gap:0.75rem] [--lean:1] sm:px-0 sm:[--gap:1.25rem] sm:[--lean:0.5]";
+const row = "flex justify-center pb-3 pt-1 [--gap:1.25rem] max-sm:flex-wrap max-sm:gap-3 sm:[--lean:0.5]";
 const card =
-  "relative w-[var(--card)] shrink-0 origin-bottom [transform:translateY(calc(var(--drop)*var(--lean)*1px))_rotate(calc(var(--tilt)*var(--lean)*1deg))] transition-transform duration-200 hover:z-10 hover:[transform:translateY(-6px)] focus-within:z-10 focus-within:[transform:translateY(-6px)] motion-reduce:transition-none";
+  "relative w-[var(--card)] shrink-0 origin-bottom sm:ml-[var(--shift,0px)] [transform:translateY(calc(var(--drop)*var(--lean,1)*1px))_rotate(calc(var(--tilt)*var(--lean,1)*1deg))] transition-transform duration-200 hover:z-10 hover:[transform:translateY(-6px)] focus-within:z-10 focus-within:[transform:translateY(-6px)] motion-reduce:transition-none";
 
 function Card({ game, titled }: { game: DiaryGame; titled: boolean }) {
   return (
@@ -60,7 +63,7 @@ export function FavoritesShowcase({ games }: { games: readonly DiaryGame[] }) {
   if (count > FAN_MAX)
     return (
       <section aria-label="Jogos favoritos">
-        <HorizontalScroller className="-mx-4 sm:mx-0" scrollerClassName={cn("pb-5 pt-3", cardWidth[FAN_MAX])} fade={28}>
+        <HorizontalScroller className="-mx-4 sm:mx-0" scrollerClassName={cn("pb-5 pt-3", handWidth)} fade={28}>
           <ul className="flex px-5">
             {games.map((game) => (
               <li
