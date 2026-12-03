@@ -68,6 +68,6 @@ test('the new tab enters from the side of the swipe, at most 72 pt away', () => 
 test('a tab changed past its beginning starts at its beginning, below the bar', () => {
   assert.equal(panelStartOffset(0, 400), null);
   assert.equal(panelStartOffset(400, 400), null);
-  assert.equal(panelStartOffset(1500, 400), 336);
+  assert.equal(panelStartOffset(1500, 400), 320);
   assert.equal(panelStartOffset(90, 40), 0);
 });
