@@ -30,9 +30,9 @@ CREATE TABLE IF NOT EXISTS public.staff_posts (
  published_at timestamptz,
  CONSTRAINT staff_posts_title_limit CHECK (char_length(btrim(title)) BETWEEN 1 AND 140),
  CONSTRAINT staff_posts_summary_limit CHECK (char_length(summary) <= 400),
- CONSTRAINT staff_posts_cover_valid CHECK (char_length(cover_url) <= 2048 AND cover_url ~ '^(https:/)?/[^[:space:]]+$'),
+ CONSTRAINT staff_posts_cover_valid CHECK (char_length(cover_url) <= 2048 AND cover_url ~ '^(https://[^[:space:]]|/[^/\\[:space:]])[^[:space:]]*$'),
  CONSTRAINT staff_posts_body_limit CHECK (char_length(body) <= 50000),
- CONSTRAINT staff_posts_link_valid CHECK (char_length(link) <= 2048 AND link ~ '^(https:/)?/[^[:space:]]+$')
+ CONSTRAINT staff_posts_link_valid CHECK (char_length(link) <= 2048 AND link ~ '^(https://[^[:space:]]|/[^/\\[:space:]])[^[:space:]]*$')
 );
 CREATE INDEX IF NOT EXISTS staff_posts_published ON public.staff_posts (published_at DESC) WHERE published_at IS NOT NULL;
 ALTER TABLE public.staff_posts ENABLE ROW LEVEL SECURITY;
