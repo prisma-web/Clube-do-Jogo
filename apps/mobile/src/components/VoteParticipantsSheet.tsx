@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { Avatar } from './Avatar';
-import { Sheet } from './Sheet';
+import { Sheet, SheetScrollView } from './Sheet';
 import { SwipeTabs } from './SwipeTabs';
 import { voteReasonLabel } from './VoteReasonSheet';
 import { radii, spacing, themedStyles, typography, useThemeColors } from '@/theme';
@@ -67,7 +67,7 @@ export function VoteParticipantsSheet({ visible, onClose, profiles, initialChoic
       <View style={styles.body}>
         <SwipeTabs options={options} value={active} onChange={setActive} accessibilityLabel="Escolhas">
           {choice => (
-            <ScrollView style={styles.list} contentContainerStyle={styles.listContent}>
+            <SheetScrollView style={styles.list} contentContainerStyle={styles.listContent}>
               {profiles[choice].length === 0 ? (
                 <Text style={styles.emptyText}>Ninguém escolheu esta opção.</Text>
               ) : (
@@ -98,7 +98,7 @@ export function VoteParticipantsSheet({ visible, onClose, profiles, initialChoic
                   </Pressable>
                 ))
               )}
-            </ScrollView>
+            </SheetScrollView>
           )}
         </SwipeTabs>
       </View>

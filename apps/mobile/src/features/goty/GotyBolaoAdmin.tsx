@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { SheetScrollView } from '@/components/Sheet';
 import type { GotyCategory, GotyFullState } from '@clube-do-jogo/domain';
 import { useSetGotyCategoryWinner, useSyncGotyCovers, useUpdateGotyEvent } from '@/state/goty-queries';
 import {
@@ -220,7 +221,7 @@ export function GotyBolaoAdmin({ state, announcedCount }: { state: GotyFullState
         description={winnerCategory?.name}
       >
         {winnerCategory ? (
-          <ScrollView contentContainerStyle={styles.sheetList}>
+          <SheetScrollView contentContainerStyle={styles.sheetList}>
             <WinnerOption
               label="— Ainda não definido —"
               active={!winnerCategory.winner_nominee_id}
@@ -235,7 +236,7 @@ export function GotyBolaoAdmin({ state, announcedCount }: { state: GotyFullState
                 onPress={() => void chooseWinner(winnerCategory, nominee.id)}
               />
             ))}
-          </ScrollView>
+          </SheetScrollView>
         ) : null}
       </GotySheet>
     </View>

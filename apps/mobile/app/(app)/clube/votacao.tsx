@@ -9,7 +9,7 @@ import { Chip } from '@/components/Chip';
 import { SwipePanels } from '@/components/SwipeTabs';
 import { PlacementMedal } from '@/components/PlacementMedal';
 import { PreferenceButtons } from '@/components/PreferenceButtons';
-import { Sheet } from '@/components/Sheet';
+import { Sheet, SheetScrollView } from '@/components/Sheet';
 import { VoteParticipantsSheet } from '@/components/VoteParticipantsSheet';
 import { VoteReasonSheet, voteReasonLabel } from '@/components/VoteReasonSheet';
 import { EmptyState, ErrorState, LoadingState } from '@/components/StateViews';
@@ -361,7 +361,7 @@ function RankingContent() {
 
         <Sheet visible={Boolean(actionsTarget)} title={actionsTarget?.game.title ?? ''} onClose={() => setActionsTarget(null)}>
           {actionsTarget ? (
-            <View style={styles.sheetBody}>
+            <SheetScrollView contentContainerStyle={styles.sheetBody}>
               {!isHistorical ? (
                 <Pressable
                   disabled={actionsTarget.inBacklog}
@@ -391,7 +391,7 @@ function RankingContent() {
                   <Text style={styles.sheetItemLabel}>Gerenciar jogo do clube</Text>
                 </Pressable>
               ) : null}
-            </View>
+            </SheetScrollView>
           ) : null}
         </Sheet>
 

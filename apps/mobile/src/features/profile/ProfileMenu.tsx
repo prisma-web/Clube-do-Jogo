@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, Text, TextInput, View } from 'react-native';
+import { Alert, Text, TextInput } from 'react-native';
 import { Button } from '@/components/Button';
 import { Sheet, SheetScrollView } from '@/components/Sheet';
 import { SheetRow } from '@/components/SheetRow';
@@ -35,11 +35,11 @@ export function ProfileMenu({ profileId, name, onClose }: { profileId: string; n
   if (layer !== 'menu') return null;
   return (
     <Sheet visible title={name} onClose={onClose}>
-      <View style={styles.rows}>
+      <SheetScrollView contentContainerStyle={styles.rows}>
         <SheetRow icon="share-outline" label="Compartilhar perfil" onPress={() => void shareProfile(profileId)} />
         <SheetRow icon="ban-outline" label="Bloquear" disabled={block.isPending} onPress={confirmBlock} />
         {club.data ? <SheetRow icon="flag-outline" label="Denunciar" onPress={() => open('report')} /> : null}
-      </View>
+      </SheetScrollView>
     </Sheet>
   );
 }

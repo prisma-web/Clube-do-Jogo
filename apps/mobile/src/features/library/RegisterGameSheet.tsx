@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { FlatList, TextInput, View } from 'react-native';
+import { TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { GameListRow } from '@/components/GameListRow';
-import { Sheet } from '@/components/Sheet';
+import { Sheet, SheetFlatList } from '@/components/Sheet';
 import { LoadingState } from '@/components/StateViews';
 import { useGameActions } from '@/features/diary/GameActions';
 import { useDebouncedValue } from '@/hooks/use-debounced-value';
@@ -46,7 +46,7 @@ function GamePicker({ onPick }: { onPick: () => void }) {
         />
       </View>
       {results.isLoading ? <LoadingState /> : null}
-      <FlatList
+      <SheetFlatList
         data={items}
         keyboardShouldPersistTaps="handled"
         keyExtractor={item => item.game.id}

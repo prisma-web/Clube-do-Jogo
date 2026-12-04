@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react';
-import { ScrollView, Text, TextInput, View } from 'react-native';
+import { Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { GameListRow } from './GameListRow';
 import { PreferenceButtons } from './PreferenceButtons';
-import { Sheet } from './Sheet';
+import { Sheet, SheetScrollView } from './Sheet';
 import { ErrorState, LoadingState } from './StateViews';
 import { useGameSearch } from '@/state/queries';
 import { normalizeSearchQuery } from '@clube-do-jogo/data';
@@ -41,7 +41,7 @@ export function AddGameToVoteSheet({ visible, onClose, ranking, onChoose }: {
           />
         </View>
 
-        <ScrollView style={styles.results} contentContainerStyle={styles.resultsContent} keyboardShouldPersistTaps="handled">
+        <SheetScrollView style={styles.results} contentContainerStyle={styles.resultsContent} keyboardShouldPersistTaps="handled">
           {!hasQuery ? (
             <Text style={styles.emptyText}>Busque pelo nome do jogo.</Text>
           ) : searchQuery.isLoading ? (
@@ -64,7 +64,7 @@ export function AddGameToVoteSheet({ visible, onClose, ranking, onChoose }: {
               );
             })
           )}
-        </ScrollView>
+        </SheetScrollView>
       </View>
     </Sheet>
   );

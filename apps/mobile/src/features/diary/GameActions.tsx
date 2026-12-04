@@ -1,5 +1,5 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, Vibration, View } from 'react-native';
+import { ActivityIndicator, Pressable, Text, TextInput, Vibration, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { GAME_STATUSES, countGames, type GameLog, type GameStatus } from '@clube-do-jogo/domain';
@@ -93,7 +93,7 @@ function StatusSheet({ game, onClose }: { game: DiaryGame; onClose: () => void }
   };
   return (
     <Sheet visible title="Status" onClose={onClose}>
-      <ScrollView contentContainerStyle={styles.list}>
+      <SheetScrollView contentContainerStyle={styles.list}>
         <Text style={styles.subtitle} numberOfLines={1}>{game.title}</Text>
         {GAME_STATUSES.map(status => (
           <SheetRow
@@ -106,7 +106,7 @@ function StatusSheet({ game, onClose }: { game: DiaryGame; onClose: () => void }
           />
         ))}
         {current ? <SheetRow icon="remove-circle-outline" iconColor={colors.red400} label="Remover status" onPress={() => choose(null)} /> : null}
-      </ScrollView>
+      </SheetScrollView>
     </Sheet>
   );
 }
@@ -193,7 +193,7 @@ function MenuSheet({ game, extra, actions, onClose }: { game: DiaryGame; extra?:
   const isFavorite = favorite.data ?? false;
   return (
     <Sheet visible title={game.title} onClose={onClose}>
-      <View style={styles.list}>
+      <SheetScrollView contentContainerStyle={styles.list}>
         <SheetRow icon="create-outline" label="Registrar" onPress={() => actions.openLog(game)} />
         <SheetRow
           icon={status ? meta[status].icon : 'ellipse-outline'}
@@ -231,7 +231,7 @@ function MenuSheet({ game, extra, actions, onClose }: { game: DiaryGame; extra?:
             router.push({ pathname: '/(app)/jogos/[id]', params: { id: game.id } });
           }}
         />
-      </View>
+      </SheetScrollView>
     </Sheet>
   );
 }

@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { SheetFlatList } from '@/components/Sheet';
 import type { GotyPersonalCategory, GotySearchGameResult } from '@clube-do-jogo/domain';
 import { useDebouncedValue } from '@/hooks/use-debounced-value';
 import { useGotyGameSearch } from '@/state/goty-queries';
@@ -109,7 +110,7 @@ export function GotyGamePickerSheet({
           </Text>
         </View>
       ) : (
-        <FlatList
+        <SheetFlatList
           data={results}
           keyExtractor={game => `${game.id}:${game.igdb_id ?? ''}`}
           keyboardShouldPersistTaps="handled"

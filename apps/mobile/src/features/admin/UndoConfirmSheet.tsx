@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { ClubGameUndoPreview, ClubGameUndoResult } from '@clube-do-jogo/data';
 import { formatMonth } from '@/lib/format';
 import { Button } from '@/components/Button';
-import { Sheet } from '@/components/Sheet';
+import { Sheet, SheetScrollView } from '@/components/Sheet';
 import { useUndoClubGameChange } from '@/state/admin-queries';
 import { themedStyles, useThemeColors, radii, spacing, typography } from '@/theme';
 
@@ -54,7 +54,7 @@ export function UndoConfirmBody({ preview, onCancel, onUndone, onPendingChange }
   const affectedTotal = AFFECTED_LABELS.reduce((sum, item) => sum + preview[item.key], 0);
 
   return (
-    <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+    <SheetScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
       <Text style={styles.description}>
         {willDelete
           ? `O ciclo de ${formatMonth(preview.cycle_month)} será removido junto com tudo o que foi registrado nele.`
@@ -116,7 +116,7 @@ export function UndoConfirmBody({ preview, onCancel, onUndone, onPendingChange }
           )}
         />
       </View>
-    </ScrollView>
+    </SheetScrollView>
   );
 }
 

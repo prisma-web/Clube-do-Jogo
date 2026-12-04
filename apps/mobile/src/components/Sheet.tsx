@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useRef, type ReactNode, type RefObject } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, type ReactNode, type RefObject } from 'react';
 import {
   Alert,
+  FlatList,
   Modal,
   Pressable,
   ScrollView,
@@ -8,13 +9,16 @@ import {
   Text,
   TextInput,
   View,
+  type FlatListProps,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
   type ScrollViewProps,
   type StyleProp,
   type TextStyle,
   type ViewStyle,
 } from 'react-native';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
-import Animated, { useAnimatedReaction, useAnimatedStyle, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { useAnimatedReaction, useAnimatedStyle, useSharedValue, withDelay, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -22,7 +26,7 @@ import { useUiSignal } from '@/features/themes/scene-context';
 import { revealOffset } from '@/hooks/keyboard-core';
 import { KeyboardState, useModalKeyboardHeight } from '@/hooks/use-keyboard-height';
 import { RELEASE_SPRING } from '@/lib/motion';
-import { sheetDragOffset, shouldDismissSheet } from '@/hooks/sheet-drag';
+import { SHEET_CONTENT_ACTIVATE, contentDragsSheet, sheetDragOffset, shouldDismissSheet } from '@/hooks/sheet-drag';
 import { decorPanel, radii, spacing, themedStyles, typography, useNativeTheme } from '@/theme';
 
 const CLOSE_MS = 400;
@@ -44,6 +48,49 @@ export function confirmDiscard(onDiscard: () => void) {
     { text: 'Continuar editando', style: 'cancel' },
     { text: 'Descartar', style: 'destructive', onPress: onDiscard },
   ]);
+}
+
+type SheetDrag = {
+  drag: SharedValue<number>;
+  sheetHeight: SharedValue<number>;
+  keyboardHeight: SharedValue<number>;
+  reduceMotion: boolean;
+  requestClose: () => void;
+};
+
+const SheetDragContext = createContext<SheetDrag | null>(null);
+
+function useSheetPan(sheet: SheetDrag | null) {
+  const start = useSharedValue(0);
+  const pan = Gesture.Pan();
+  if (!sheet) return pan;
+  const { drag, sheetHeight, reduceMotion, requestClose } = sheet;
+  return pan
+    .onStart(event => start.set(drag.get() - event.translationY))
+    .onUpdate(event => drag.set(sheetDragOffset(start.get() + event.translationY)))
+    .onEnd(event => {
+      if (shouldDismissSheet(start.get() + event.translationY, event.velocityY, sheetHeight.get())) {
+        scheduleOnRN(requestClose);
+        return;
+      }
+      drag.set(reduceMotion ? withTiming(0, { duration: 120 }) : withSpring(0, RELEASE_SPRING));
+    });
+}
+
+function useSheetContentDrag(enabled = true) {
+  const sheet = useContext(SheetDragContext);
+  const keyboardHeight = sheet?.keyboardHeight;
+  const offset = useSharedValue(0);
+  const pan = useSheetPan(sheet)
+    .enabled(enabled && sheet !== null)
+    .activeOffsetY(SHEET_CONTENT_ACTIVATE)
+    .failOffsetY(-SHEET_CONTENT_ACTIVATE)
+    .failOffsetX([-SHEET_CONTENT_ACTIVATE, SHEET_CONTENT_ACTIVATE])
+    .onTouchesDown((event, manager) => {
+      if (event.numberOfTouches > 1 || !contentDragsSheet(offset.get(), keyboardHeight?.get() ?? 0)) manager.fail();
+    });
+  const onScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => offset.set(event.nativeEvent.contentOffset.y);
+  return { pan, offset, onScroll };
 }
 
 export function Sheet({
@@ -98,19 +145,12 @@ export function Sheet({
   }, [dirty, drag, onClose, theme.reduceMotion]);
 
   const reduceMotion = theme.reduceMotion;
-  const pan = Gesture.Pan()
-    .activeOffsetY([-8, 8])
-    .failOffsetX([-24, 24])
-    .onUpdate(event => {
-      drag.set(sheetDragOffset(event.translationY));
-    })
-    .onEnd(event => {
-      if (shouldDismissSheet(event.translationY, event.velocityY, sheetHeight.get())) {
-        scheduleOnRN(requestClose);
-        return;
-      }
-      drag.set(reduceMotion ? withTiming(0, { duration: 120 }) : withSpring(0, RELEASE_SPRING));
-    });
+  const keyboardHeight = keyboard.height;
+  const sheetDrag = useMemo(
+    () => ({ drag, sheetHeight, keyboardHeight, reduceMotion, requestClose }),
+    [drag, keyboardHeight, reduceMotion, requestClose, sheetHeight],
+  );
+  const pan = useSheetPan(sheetDrag).activeOffsetY([-8, 8]).failOffsetX([-24, 24]);
 
   const keyboardStyle = useAnimatedStyle(() => ({ paddingBottom: Math.max(0, keyboard.height.get() - bottomInset) }));
   const dragStyle = useAnimatedStyle(() => ({ transform: [{ translateY: drag.get() }] }));
@@ -151,7 +191,9 @@ export function Sheet({
                 </View>
               </View>
             </GestureDetector>
-            <View style={fullHeight ? styles.flex : styles.body}>{children}</View>
+            <View style={fullHeight ? styles.flex : styles.body}>
+              <SheetDragContext.Provider value={sheetDrag}>{children}</SheetDragContext.Provider>
+            </View>
             {footer ? (
               <View style={[styles.footer, { paddingBottom: Math.max(spacing.md, insets.bottom + spacing.xs) }, appearance?.footer]}>{footer}</View>
             ) : null}
@@ -166,7 +208,7 @@ export function SheetScrollView({ children, style, ...props }: Omit<ScrollViewPr
   const keyboard = useModalKeyboardHeight();
   const scrollRef = useRef<ScrollView>(null);
   const contentRef = useRef<View>(null) as RefObject<View>;
-  const offset = useSharedValue(0);
+  const { pan, offset, onScroll } = useSheetContentDrag(props.scrollEnabled !== false);
 
   const reveal = useCallback(() => {
     requestAnimationFrame(() => requestAnimationFrame(() => {
@@ -195,28 +237,39 @@ export function SheetScrollView({ children, style, ...props }: Omit<ScrollViewPr
   };
 
   return (
-    <ScrollView
-      keyboardShouldPersistTaps="handled"
-      scrollEventThrottle={16}
-      {...props}
-      ref={scrollRef}
-      innerViewRef={contentRef}
-      style={[sheetScrollStyles.shrink, style]}
-      onScroll={event => {
-        offset.set(event.nativeEvent.contentOffset.y);
-        props.onScroll?.(event);
-      }}
-      onLayout={event => {
-        revealWhileTyping();
-        props.onLayout?.(event);
-      }}
-      onContentSizeChange={(width, height) => {
-        revealWhileTyping();
-        props.onContentSizeChange?.(width, height);
-      }}
-    >
-      {children}
-    </ScrollView>
+    <GestureDetector gesture={pan}>
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        scrollEventThrottle={16}
+        {...props}
+        ref={scrollRef}
+        innerViewRef={contentRef}
+        style={[sheetScrollStyles.shrink, style]}
+        onScroll={event => {
+          onScroll(event);
+          props.onScroll?.(event);
+        }}
+        onLayout={event => {
+          revealWhileTyping();
+          props.onLayout?.(event);
+        }}
+        onContentSizeChange={(width, height) => {
+          revealWhileTyping();
+          props.onContentSizeChange?.(width, height);
+        }}
+      >
+        {children}
+      </ScrollView>
+    </GestureDetector>
+  );
+}
+
+export function SheetFlatList<T>(props: FlatListProps<T>) {
+  const { pan, onScroll } = useSheetContentDrag();
+  return (
+    <GestureDetector gesture={pan}>
+      <FlatList keyboardShouldPersistTaps="handled" scrollEventThrottle={16} {...props} onScroll={onScroll} />
+    </GestureDetector>
   );
 }
 

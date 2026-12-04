@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
+import { SheetScrollView } from '@/components/Sheet';
 import {
   gameCoverUrl,
   progressStatusLabels,
@@ -49,20 +50,16 @@ export function RetrospectiveStageView({ stages, index, member, scale, onChangeI
   onSelectMember: (memberId: string) => void;
 }) {
   const styles = useStyles();
-  const scrollRef = useRef<ScrollView>(null);
   const [shown, setShown] = useState<{ index: number; direction: 1 | -1 }>({ index, direction: 1 });
   if (shown.index !== index) setShown({ index, direction: index > shown.index ? 1 : -1 });
   const entering = useStepEntrance(shown.direction);
-  useEffect(() => {
-    scrollRef.current?.scrollTo({ y: 0, animated: false });
-  }, [index]);
   const stage = stages[index];
   if (!stage) return null;
   const personalStage = member?.stages.find(item => item.month === stage.month) ?? null;
   return (
     <>
-      <ScrollView
-        ref={scrollRef}
+      <SheetScrollView
+        key={index}
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator
@@ -79,7 +76,7 @@ export function RetrospectiveStageView({ stages, index, member, scale, onChangeI
           <MemberPills stage={stage} highlightId={member?.profile.id ?? null} scale={scale} onSelect={onSelectMember} />
           <TimelineCounts stage={stage} />
         </Animated.View>
-      </ScrollView>
+      </SheetScrollView>
       <StageStepper index={index} total={stages.length} onChangeIndex={onChangeIndex} />
     </>
   );
