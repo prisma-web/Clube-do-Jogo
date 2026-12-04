@@ -28,7 +28,7 @@ import { useLastClub } from "@/hooks/use-last-club";
 import { useNotificationBadges } from "@/hooks/use-notification-badges";
 import { useModalCloseFallback } from "@/hooks/use-back-dismiss";
 import { CosmicAmbienceController } from "./cosmic-ambience-controller";
-import { CosmicBackdrop } from "./cosmic-backdrop";
+import { CosmicHearthScene } from "./cosmic-hearth-scene";
 import { CosmicInteractionSounds } from "./cosmic-interaction-sounds";
 import { ThemeScene } from "./theme-scene";
 import { useClub, type Club } from "./club-provider";
@@ -211,7 +211,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   if (backgroundOnly && theme === "cosmic-campfire") {
     return (
       <div className="theme-shell cosmic-background-only relative isolate min-h-svh overflow-hidden">
-        <CosmicBackdrop />
+        <CosmicHearthScene />
         <CosmicAmbienceController />
         <CosmicInteractionSounds />
         <button
@@ -255,7 +255,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="theme-shell relative isolate min-h-svh text-label" data-section={section} data-phone-tabbar={phoneTabBar}>
-      <CosmicBackdrop />
+      {theme === "cosmic-campfire" && <CosmicHearthScene />}
       <CosmicAmbienceController />
       <CosmicInteractionSounds />
       <QuickVotingDeck />

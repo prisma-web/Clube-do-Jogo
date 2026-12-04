@@ -19,6 +19,17 @@ export interface QuickMenu {
   onPick: (key: string, next: (menu: QuickMenu) => void) => void;
 }
 
+export function pickItem(menu: QuickMenu, key: string, later: (menu: QuickMenu) => void): QuickMenu | null {
+  const picked: { next: QuickMenu | null; done: boolean } = { next: null, done: false };
+  menu.onPick(key, (next) => {
+    if (!next.items.length) return;
+    if (picked.done) later(next);
+    else picked.next = next;
+  });
+  picked.done = true;
+  return picked.next;
+}
+
 export function vibrate(ms: number) {
   try {
     if (window.matchMedia("(pointer: coarse)").matches) navigator.vibrate?.(ms);

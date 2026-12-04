@@ -28,6 +28,7 @@ import {
   DEFAULT_THEME,
   isThemeId,
   resolveTheme,
+  REWARD_THEME_IDS,
   THEME_STORAGE_KEY,
   type ThemeId,
 } from "@/lib/themes";
@@ -576,7 +577,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       isDemo ||
       (clientLocalDevelopment() &&
         process.env.NEXT_PUBLIC_UNLOCK_ALL_THEMES === "true");
-    if (unlockAll) ids.push("peaceful-island", "luminous-grove", "cosmic-campfire");
+    if (unlockAll) ids.push(...REWARD_THEME_IDS);
     return Array.from(new Set(ids));
   }, [isDemo, rewardGrants]);
   const pendingReward = rewardGrants.find((grant) => !grant.seen_at) || null;

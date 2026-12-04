@@ -6,13 +6,13 @@
   --bg-raised: #fffbf0;
   --label: #4a3726;
   --label-2: #5f4b37;
-  --label-3: #675240;
+  --label-3: #614c3a;
   --label-4: rgb(74 55 38 / 60%);
   --accent: #17766c;
   --accent-solid: #17766c;
   --accent-fg: #ffffff;
-  --accent-text: #0f5e55;
-  --accent-soft: rgb(23 118 108 / 14%);
+  --accent-text: #0c574e;
+  --accent-soft: #d3e8da;
   --fill: #e8d8c0;
   --fill-2: #eee0c9;
   --fill-3: #f2e7d3;
@@ -40,6 +40,7 @@
   --section: #8ed6d3;
   --section-deep: #0f5e55;
 
+  --bubble-mine: #d3ecbd;
   --theme-shadow: var(--island-step);
   --theme-pattern: none;
   --theme-ambient: none;
@@ -76,13 +77,11 @@
 
 :root[data-theme='peaceful-island'] .theme-pattern {
   opacity: 1;
-  background:
-    url('/themes/peaceful-island/paper-grain.webp') 0 0 / 160px 160px,
-    #bfe8e4 url('/themes/peaceful-island/shore-mobile.webp') center bottom / cover no-repeat;
+  background: #bfe8e4 url('/themes/peaceful-island/shore-mobile.webp') center bottom / cover no-repeat;
 }
 @media (min-aspect-ratio: 1) {
   :root[data-theme='peaceful-island'] .theme-pattern {
-    background-image: url('/themes/peaceful-island/paper-grain.webp'), url('/themes/peaceful-island/shore-desktop.webp');
+    background-image: url('/themes/peaceful-island/shore-desktop.webp');
   }
 }
 
@@ -120,7 +119,17 @@
   background: var(--island-paper);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
-  box-shadow: 0 3px 0 rgb(142 112 66 / 12%);
+  box-shadow: none;
+}
+:root[data-theme='peaceful-island'] .shell-topbar::after {
+  position: absolute;
+  inset: 100% 0 auto;
+  height: 8px;
+  background:
+    radial-gradient(circle at 50% -2px, var(--island-paper) 7.5px, transparent 8px) 50% 0 / 15px 8px repeat-x,
+    radial-gradient(circle at 50% 0, rgb(142 112 66 / 16%) 7.5px, transparent 8px) 50% 0 / 15px 8px repeat-x;
+  content: '';
+  pointer-events: none;
 }
 :root[data-theme='peaceful-island'] :is(.shell-tabbar, .shell-sidebar) { border: 3px solid var(--island-rim); background: var(--island-paper); }
 :root[data-theme='peaceful-island'] .shell-tabbar { border-radius: 26px; }

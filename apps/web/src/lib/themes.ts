@@ -4,6 +4,7 @@ export {
   isThemeId,
   legacyThemeAliases,
   resolveTheme,
+  REWARD_THEME_IDS,
   themes,
   THEME_STORAGE_KEY,
 } from "@clube-do-jogo/domain/themes";

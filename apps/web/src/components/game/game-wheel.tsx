@@ -243,7 +243,6 @@ function gameMenu(
         label: "Status",
         hint: status ? GAME_STATUS_LABELS[status] : undefined,
         icon: icon(StatusIcon),
-        active: Boolean(status),
       },
       {
         key: "favorite",

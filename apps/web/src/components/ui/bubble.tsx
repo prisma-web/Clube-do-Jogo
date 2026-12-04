@@ -2,8 +2,8 @@ import { cn } from "@/lib/utils";
 
 const tones = {
   quote: "bg-fill-3",
-  theirs: "bg-[var(--surface-card,var(--bg-2))]",
-  mine: "bg-[color-mix(in_srgb,var(--accent)_26%,var(--bg-2))]",
+  theirs: "bg-bg-2",
+  mine: "bg-[var(--bubble-mine)]",
 } as const;
 
 export function Bubble({
