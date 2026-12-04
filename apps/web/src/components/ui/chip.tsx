@@ -80,7 +80,14 @@ export function ChipTabs<T extends string>({
     if (shown.current === value) return;
     shown.current = value;
     const chip = row.current?.querySelector('[aria-selected="true"]');
-    chip?.scrollIntoView({ behavior: prefersReducedMotion() ? "instant" : "smooth", block: "nearest", inline: "center" });
+    const scroller = row.current?.parentElement;
+    if (!chip || !scroller) return;
+    const from = scroller.getBoundingClientRect();
+    const to = chip.getBoundingClientRect();
+    scroller.scrollBy({
+      left: to.left + to.width / 2 - (from.left + from.width / 2),
+      behavior: prefersReducedMotion() ? "instant" : "smooth",
+    });
   }, [value]);
   return (
     <div ref={bar} className="min-w-0">
