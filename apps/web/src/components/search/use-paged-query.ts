@@ -14,7 +14,7 @@ function appendPage<T extends Identified>(current: ExplorePage<T> | undefined, p
 }
 
 function keepLoadedPages<T extends Identified>(fresh: ExplorePage<T>, current: ExplorePage<T> | undefined): ExplorePage<T> {
-  if (!current || current.items.length <= fresh.items.length) return fresh;
+  if (!current || !fresh.hasMore || current.items.length <= fresh.items.length) return fresh;
   return appendPage(fresh, { items: current.items.slice(fresh.items.length), hasMore: current.hasMore });
 }
 
