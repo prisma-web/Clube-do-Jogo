@@ -59,7 +59,7 @@ const legacy: Array<{ table: string; policy: string; kind: 'qual' | 'with_check'
   { table: 'club_reports', policy: 'reports_resolve', kind: 'qual', expr: "club_role(club_id) = ANY (ARRAY['owner', 'admin'])" },
   { table: 'club_reports', policy: 'reports_resolve', kind: 'with_check', expr: "club_role(club_id) = ANY (ARRAY['owner', 'admin'])" },
   { table: 'checkout_orders', policy: 'orders_read', kind: 'qual', expr: "buyer_id = auth.uid() OR club_role(club_id) = 'owner'" },
-  ...['backlogs', 'game_progress', 'favorite_games', 'completed_games', 'user_platforms'].map(table => (
+  ...['backlogs', 'game_progress', 'completed_games', 'user_platforms'].map(table => (
     { table, policy: 'personal_read', kind: 'qual' as const, expr: 'can_read_library(user_id)' })),
 ];
 

@@ -82,17 +82,18 @@ step('favorites: the owner orders all of them and hides some, in one step', asyn
   ], 'an old tab that saves five places keeps the order after them');
 });
 
+const backdrop = async (...keys: string[]) => {
+  const card = await call<Record<string, unknown>>('public_profile($1)', [w.U.C]);
+  return Object.fromEntries(keys.map((key) => [`backdrop_${key}`, card[`backdrop_${key}`]]));
+};
+
 step('backdrop: the owner sets games and tone; co-members read them; nobody else writes them', async () => {
   await as('C');
-  const { rows: saved } = await attempt(
-    'UPDATE profiles SET backdrop_game_ids = $2, backdrop_tone = $3 WHERE id = $1 RETURNING backdrop_game_ids, backdrop_tone',
-    [w.U.C, [G2, G0], 'teal'],
-  );
-  assert.deepEqual(saved, [{ backdrop_game_ids: [G2, G0], backdrop_tone: 'teal' }]);
+  const { error } = await attempt('UPDATE profiles SET backdrop_game_ids = $2, backdrop_tone = $3 WHERE id = $1', [w.U.C, [G2, G0], 'teal']);
+  assert.equal(error, null);
   await as('D');
-  assert.deepEqual(await rows('SELECT backdrop_game_ids, backdrop_tone FROM profiles WHERE id = $1', [w.U.C]), [
-    { backdrop_game_ids: [G2, G0], backdrop_tone: 'teal' },
-  ], 'a co-member reads it like the name');
+  assert.deepEqual(await backdrop('game_ids', 'tone'), { backdrop_game_ids: [G2, G0], backdrop_tone: 'teal' });
+  assert.equal((await attempt('SELECT backdrop_game_ids FROM profiles WHERE id = $1', [w.U.C])).error?.code, '42501', 'only the profile card gives the cover');
   const { rows: other } = await attempt('UPDATE profiles SET backdrop_tone = $2 WHERE id = $1 RETURNING id', [w.U.C, 'red']);
   assert.equal(other.length, 0, 'nobody else can change it');
   await as('F');
@@ -109,17 +110,16 @@ step('backdrop: tone is a palette key and at most five games, no nulls', async (
   assert.equal(error?.constraint, 'profiles_backdrop_games_limit');
   ({ error } = await attempt('UPDATE profiles SET backdrop_game_ids = ARRAY[$2::uuid, NULL] WHERE id = $1', [w.U.C, G0]));
   assert.equal(error?.constraint, 'profiles_backdrop_games_limit');
-  const { rows: cleared } = await attempt('UPDATE profiles SET backdrop_game_ids = NULL, backdrop_tone = NULL WHERE id = $1 RETURNING backdrop_tone', [w.U.C]);
-  assert.deepEqual(cleared, [{ backdrop_tone: null }], 'back to the defaults');
+  await db.query('UPDATE profiles SET backdrop_game_ids = NULL, backdrop_tone = NULL WHERE id = $1', [w.U.C]);
+  assert.deepEqual(await backdrop('game_ids', 'tone'), { backdrop_game_ids: null, backdrop_tone: null }, 'back to the defaults');
 });
 
 step('backdrop: framing is one small object per profile, readable like the rest', async () => {
   await as('C');
   const framing = { [G0]: { x: 0.2, y: 0.7, zoom: 1.6 } };
-  const { rows: saved } = await attempt('UPDATE profiles SET backdrop_framing = $2 WHERE id = $1 RETURNING backdrop_framing', [w.U.C, framing]);
-  assert.deepEqual(saved, [{ backdrop_framing: framing }]);
+  await db.query('UPDATE profiles SET backdrop_framing = $2 WHERE id = $1', [w.U.C, framing]);
   await as('D');
-  assert.deepEqual(await rows('SELECT backdrop_framing FROM profiles WHERE id = $1', [w.U.C]), [{ backdrop_framing: framing }]);
+  assert.deepEqual(await backdrop('framing'), { backdrop_framing: framing });
   await as('C');
   let { error } = await attempt('UPDATE profiles SET backdrop_framing = $2 WHERE id = $1', [w.U.C, JSON.stringify([1, 2])]);
   assert.equal(error?.constraint, 'profiles_backdrop_framing_shape', 'not an object');
@@ -129,14 +129,13 @@ step('backdrop: framing is one small object per profile, readable like the rest'
 
 step('backdrop: intensity is 0 to 100 or the default, set by the owner only', async () => {
   await as('C');
-  const { rows: saved } = await attempt('UPDATE profiles SET backdrop_intensity = 35 WHERE id = $1 RETURNING backdrop_intensity', [w.U.C]);
-  assert.deepEqual(saved, [{ backdrop_intensity: 35 }]);
+  await db.query('UPDATE profiles SET backdrop_intensity = 35 WHERE id = $1', [w.U.C]);
   for (const value of [-1, 101]) {
     const { error } = await attempt('UPDATE profiles SET backdrop_intensity = $2 WHERE id = $1', [w.U.C, value]);
     assert.equal(error?.constraint, 'profiles_backdrop_intensity_range', String(value));
   }
   await as('D');
-  assert.deepEqual(await rows('SELECT backdrop_intensity FROM profiles WHERE id = $1', [w.U.C]), [{ backdrop_intensity: 35 }], 'a co-member reads it');
+  assert.deepEqual(await backdrop('intensity'), { backdrop_intensity: 35 });
   assert.equal((await attempt('UPDATE profiles SET backdrop_intensity = 0 WHERE id = $1 RETURNING id', [w.U.C])).rows.length, 0, 'nobody else writes it');
   await as('C');
   assert.equal((await attempt('UPDATE profiles SET backdrop_intensity = NULL WHERE id = $1 RETURNING id', [w.U.C])).rows.length, 1, 'back to the default');
