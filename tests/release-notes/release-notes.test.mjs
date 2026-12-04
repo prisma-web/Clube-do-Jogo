@@ -85,6 +85,18 @@ test('check passes without a note when the PR opts out', () => {
   assert.match(result.stdout, /sem-novidade/);
 });
 
+test('check accepts a minor note and refuses more than five featured ones', () => {
+  const dir = createRepo();
+  const base = branchFromMaster(dir);
+  const featured = count => Object.fromEntries(Array.from({ length: count }, (_, index) => [`updates/notes/nota-${index}.json`, note(`${index}`)]));
+  commit(dir, { ...featured(5), 'updates/notes/outras.json': { minor: ['Uma mudança.'] } }, 'notes');
+  assert.equal(run(dir, 'check', base, 'HEAD').status, 0);
+  commit(dir, featured(6), 'one more');
+  const result = run(dir, 'check', base, 'HEAD');
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /6 destaques e o limite é 5/);
+});
+
 test('check fails a PR without a note and says what to add or which label to use', () => {
   const dir = createRepo();
   const base = branchFromMaster(dir);

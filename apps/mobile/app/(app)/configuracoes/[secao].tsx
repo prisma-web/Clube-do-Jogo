@@ -19,11 +19,12 @@ const SECTIONS = {
 };
 
 export default function SettingsSectionScreen() {
+  const styles = useStyles();
   const { secao } = useLocalSearchParams<{ secao: string }>();
   if (!Object.hasOwn(SECTIONS, secao)) return <Redirect href="/(app)/configuracoes" />;
   const { title, Content } = SECTIONS[secao as keyof typeof SECTIONS];
   return (
-    <Screen edges={[]}>
+    <Screen edges={[]} contentContainerStyle={styles.content}>
       <Stack.Screen options={{ title }} />
       <Content />
     </Screen>
@@ -75,7 +76,8 @@ function InfoRow({ label, value }: { label: string; value: string }) {
 }
 
 const useStyles = themedStyles(colors => ({
-  card: { borderRadius: radii.xl, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.surfaceSofter, padding: spacing.lg, gap: spacing.md, marginBottom: spacing.lg },
+  content: { gap: spacing.lg },
+  card: { borderRadius: radii.xl, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.surfaceSofter, padding: spacing.lg, gap: spacing.md },
   infoRow: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.md },
   infoLabel: { ...typography.small, color: colors.zinc400 },
   infoValue: { ...typography.small, color: colors.foreground, flexShrink: 1, textAlign: 'right' },

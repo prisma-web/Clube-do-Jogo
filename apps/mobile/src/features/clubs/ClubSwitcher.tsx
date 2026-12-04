@@ -16,7 +16,7 @@ export function ClubSwitcher() {
   const [error, setError] = useState<string | null>(null);
 
   if (isDemo) return null;
-  if (!clubs.length) return <View style={styles.spacer}><NoClubState /></View>;
+  if (!clubs.length) return <NoClubState />;
 
   const choose = (id: string) => {
     if (id === clubId || pendingId) return;
@@ -62,7 +62,6 @@ export function ClubSwitcher() {
 }
 
 const useStyles = themedStyles(colors => ({
-  spacer: { marginBottom: spacing.lg },
   card: {
     borderRadius: radii.xxl,
     borderWidth: 1,
@@ -70,7 +69,6 @@ const useStyles = themedStyles(colors => ({
     backgroundColor: colors.surfaceSofter,
     padding: spacing.lg,
     gap: spacing.md,
-    marginBottom: spacing.lg,
   },
   title: { ...typography.h3, color: colors.foreground },
   hint: { ...typography.small, color: colors.zinc500 },

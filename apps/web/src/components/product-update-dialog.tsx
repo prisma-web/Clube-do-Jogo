@@ -7,9 +7,10 @@ import { useBackDismiss } from '@/hooks/use-back-dismiss';
 import { AnimatePresence, motion } from 'motion/react';
 import { CheckCircle2, X } from 'lucide-react';
 import {
+  MINOR_CHANGES_TITLE,
   moreProductUpdatesLabel,
   productUpdateStorageKey,
-  productUpdateSteps,
+  productUpdateSlides,
   productUpdateTitle,
   type ProductUpdateDigest,
   type ProductUpdateImage,
@@ -39,13 +40,13 @@ export function ProductUpdateDialog({ digest }: { digest: ProductUpdateDigest })
   const [stepIndex, setStepIndex] = useState(0);
   const lastPage = digest.pages.length - 1;
   const page = digest.pages[Math.min(pageIndex, lastPage)];
-  const steps = productUpdateSteps(page);
+  const slides = productUpdateSlides(page);
   const title = productUpdateTitle(page);
-  const step = steps[Math.min(stepIndex, steps.length - 1)];
-  const finalStep = stepIndex >= steps.length - 1;
+  const { version, step, minor } = slides[Math.min(stepIndex, slides.length - 1)];
+  const finalStep = stepIndex >= slides.length - 1;
   const more = finalStep ? moreProductUpdatesLabel(digest.pages.slice(pageIndex + 1)) : null;
-  const firstPageSteps = digest.pages[0].reduce((total, release) => total + release.steps.length, 0);
-  const withImages = steps.some(item => item.image);
+  const firstPageSlides = productUpdateSlides(digest.pages[0]).length;
+  const withImages = slides.some(slide => slide.step?.image);
 
   const showUpdate = useCallback(() => {
     setPageIndex(0);
@@ -59,7 +60,7 @@ export function ProductUpdateDialog({ digest }: { digest: ProductUpdateDigest })
     if (requestedUpdate === digest.id || requestedUpdate === 'atual') {
       const requestedStep = Number(searchParams.get('passo'));
       const initialStep = Number.isInteger(requestedStep) && requestedStep > 0
-        ? Math.min(firstPageSteps - 1, requestedStep - 1)
+        ? Math.min(firstPageSlides - 1, requestedStep - 1)
         : 0;
       queueMicrotask(() => {
         setPageIndex(0);
@@ -71,7 +72,7 @@ export function ProductUpdateDialog({ digest }: { digest: ProductUpdateDigest })
     }
     window.addEventListener(PRODUCT_UPDATE_EVENT, showUpdate);
     return () => window.removeEventListener(PRODUCT_UPDATE_EVENT, showUpdate);
-  }, [showUpdate, digest.id, digest.pending, firstPageSteps]);
+  }, [showUpdate, digest.id, digest.pending, firstPageSlides]);
 
   useEffect(() => {
     if (!open) return;
@@ -109,7 +110,7 @@ export function ProductUpdateDialog({ digest }: { digest: ProductUpdateDigest })
           <header className="flex min-h-14 shrink-0 items-center gap-3 px-4 sm:px-6">
             <div className="min-w-0 flex-1">
               <strong className="block truncate text-headline text-label">{title}</strong>
-              <span className="block text-footnote text-label-2">Novidades da {step.version}</span>
+              <span className="block text-footnote text-label-2">Novidades da {version}</span>
             </div>
             <Dialog.Close asChild>
               <IconButton label="Fechar novidades" size="sm">
@@ -126,14 +127,27 @@ export function ProductUpdateDialog({ digest }: { digest: ProductUpdateDigest })
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.16 }}
-                className={cn('grid min-h-full', step.image && 'lg:grid-cols-[1.12fr_.88fr]')}
+                className={cn('grid min-h-full', step?.image && 'lg:grid-cols-[1.12fr_.88fr]')}
               >
-                {step.image && (
+                {step?.image && (
                   <div className="min-h-[240px] px-4 pb-1 pt-1 sm:min-h-[310px] sm:px-6 lg:min-h-[480px] lg:pb-4">
                     <UpdateSnapshot image={step.image} />
                   </div>
                 )}
-                <div className={cn('flex flex-col px-5 pb-6 sm:px-8', step.image ? 'justify-center pt-4 lg:py-10' : 'min-h-[24rem] pt-2 sm:pt-4')}>
+                {minor && (
+                  <div className="space-y-4 px-5 pb-6 pt-2 sm:px-8 sm:pt-4">
+                    <h2 className="text-headline text-label">{MINOR_CHANGES_TITLE}</h2>
+                    {minor.map(release => (
+                      <section key={release.version}>
+                        {minor.length > 1 && <h3 className="mb-1 text-footnote text-label-2">{release.version}</h3>}
+                        <ul className="list-disc space-y-1.5 pl-5 text-subhead text-label-2">
+                          {release.changes.map(change => <li key={change}>{change}</li>)}
+                        </ul>
+                      </section>
+                    ))}
+                  </div>
+                )}
+                {step && <div className={cn('flex flex-col px-5 pb-6 sm:px-8', step.image ? 'justify-center pt-4 lg:py-10' : 'min-h-[24rem] pt-2 sm:pt-4')}>
                   <span className="text-footnote font-medium text-accent-text">{step.eyebrow}</span>
                   <h2 className="font-display mt-1.5 text-balance text-title1 text-label">{step.title}</h2>
                   <p className="mt-3 text-body text-label-2">{step.body}</p>
@@ -147,19 +161,19 @@ export function ProductUpdateDialog({ digest }: { digest: ProductUpdateDigest })
                       ))}
                     </ul>
                   )}
-                </div>
+                </div>}
               </motion.div>
             </AnimatePresence>
           </div>
 
           <footer className="shrink-0 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 hairline-t sm:px-6">
-            <div className="mb-3 flex justify-center gap-1.5" role="group" aria-label={`Passo ${stepIndex + 1} de ${steps.length}`}>
-              {steps.map((item, index) => (
+            <div className="mb-3 flex justify-center gap-1.5" role="group" aria-label={`Passo ${stepIndex + 1} de ${slides.length}`}>
+              {slides.map((slide, index) => (
                 <button
                   key={`${pageIndex}-${index}`}
                   type="button"
                   onClick={() => setStepIndex(index)}
-                  aria-label={`Ir para o passo ${index + 1}: ${item.version}, ${item.eyebrow}`}
+                  aria-label={`Ir para o passo ${index + 1}: ${slide.version}, ${slide.label}`}
                   aria-current={index === stepIndex ? 'step' : undefined}
                   className={cn('hit h-2 rounded-full transition-[width,background-color] duration-200', index === stepIndex ? 'w-5 bg-accent' : 'w-2 bg-fill')}
                 />
@@ -177,7 +191,7 @@ export function ProductUpdateDialog({ digest }: { digest: ProductUpdateDigest })
               {finalStep ? (
                 <Button onClick={finishUpdate}>Começar</Button>
               ) : (
-                <Button onClick={() => setStepIndex(index => Math.min(steps.length - 1, index + 1))}>Próximo</Button>
+                <Button onClick={() => setStepIndex(index => Math.min(slides.length - 1, index + 1))}>Próximo</Button>
               )}
             </div>
           </footer>

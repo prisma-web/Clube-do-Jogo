@@ -15,7 +15,7 @@ import {
   productUpdateHistoryTags,
   productUpdatePages,
   productUpdateSeenTag,
-  productUpdateSteps,
+  productUpdateSlides,
   productUpdateStorageKey,
   productUpdateTitle,
   releaseAssetUrl,
@@ -253,7 +253,7 @@ test('coming from v1.2.0, the member sees every later version, newest first, ten
   assert.deepEqual(pageIds(digest.pages), [['v1.3.6', 'v1.3.5', 'v1.3.4', 'v1.3.3', 'v1.3.2', 'v1.3.1'], ['v1.3.0']]);
   assert.equal(productUpdateTitle(digest.pages[0]), 'Novidades da v1.3.1 à v1.3.6');
   assert.equal(moreProductUpdatesLabel(digest.pages.slice(1)), 'Mais 4 novidades da v1.3.0');
-  assert.deepEqual(productUpdateSteps(digest.pages[0]).map(step => step.version), ['v1.3.6', 'v1.3.5', 'v1.3.4', 'v1.3.3', 'v1.3.2', 'v1.3.1', 'v1.3.1']);
+  assert.deepEqual(productUpdateSlides(digest.pages[0]).map(slide => slide.version), ['v1.3.6', 'v1.3.5', 'v1.3.4', 'v1.3.3', 'v1.3.2', 'v1.3.1', 'v1.3.1']);
 });
 
 test('the newest seen version wins, whatever order the flags come in', () => {
@@ -355,4 +355,18 @@ test('gives up on a server that never answers after 3 seconds', { timeout: 4000 
   assert.deepEqual(await downloadProductUpdate(URL_V12, 'v1.2.0', hanging), { status: 'failed' });
   const elapsed = performance.now() - started;
   assert.ok(elapsed >= 2950 && elapsed < 3500, `gave up after ${elapsed} ms`);
+});
+
+test('minor notes become one plain list after the featured steps', () => {
+  const minor = parseReleaseNote({ minor: ['Um.', 'Dois.'] }, 'outras');
+  assert.ok(minor.ok);
+  assert.equal(parseReleaseNote({ minor: [] }, 'outras').ok, false);
+  assert.equal(parseReleaseNote({ minor: ['Um.'], title: 'Uau' }, 'outras').ok, false);
+  const onlyMinor = assembleProductUpdate('v9.0.0', [minor.value], 'a/b');
+  assert.deepEqual(parseProductUpdate(onlyMinor), { ok: true, value: onlyMinor });
+  const featured = { ...onlyMinor, id: 'v9.1.0', version: 'v9.1.0', steps: [{ eyebrow: 'A', title: 'B', body: 'C' }] };
+  const slides = productUpdateSlides([featured, onlyMinor]);
+  assert.deepEqual(slides.map(slide => slide.label), ['A', 'Outras mudanças']);
+  assert.deepEqual(slides[1].minor, [{ version: 'v9.1.0', changes: ['Um.', 'Dois.'] }, { version: 'v9.0.0', changes: ['Um.', 'Dois.'] }]);
+  assert.equal(moreProductUpdatesLabel([[featured]]), 'Mais 3 novidades da v9.1.0');
 });

@@ -108,7 +108,6 @@ const useStyles = themedStyles(colors => ({
     backgroundColor: colors.surfaceSofter,
     padding: spacing.lg,
     gap: spacing.md,
-    marginBottom: spacing.lg,
   },
   header: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
   headerText: { flex: 1, gap: 2 },

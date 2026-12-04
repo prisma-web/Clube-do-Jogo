@@ -97,7 +97,7 @@ export async function signIn(page: Page, account: Account, next?: string) {
     )
     .toBe(true);
   if (next) await expect(page).toHaveURL(new RegExp(escape(next) + "$"));
-  else await expect(page).toHaveURL(/\/clubes$/, { timeout: 30000 });
+  else await expect(page).toHaveURL(/\/inicio$/, { timeout: 30000 });
 }
 
 export async function signedInPage(browser: Browser, account: Account) {

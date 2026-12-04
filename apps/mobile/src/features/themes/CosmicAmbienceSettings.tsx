@@ -72,11 +72,11 @@ export function CosmicAmbienceSettings() {
 const useStyles = themedStyles(colors => ({
   card: {
     gap: spacing.md,
-    borderRadius: radii.lg,
+    borderRadius: radii.xxl,
     borderWidth: 1,
     borderColor: colors.hairline,
-    backgroundColor: colors.surfaceSoft,
-    padding: spacing.md,
+    backgroundColor: colors.surfaceSofter,
+    padding: spacing.lg,
   },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   rowIcon: {

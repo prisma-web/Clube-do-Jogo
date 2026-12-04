@@ -47,9 +47,9 @@ export function PrivacySettings() {
 }
 
 const useStyles = themedStyles(colors => ({
-  title: { ...typography.h3, color: colors.foreground, marginBottom: spacing.md },
+  title: { ...typography.h3, color: colors.foreground },
   row: { flexDirection: 'row', alignItems: 'center', minHeight: 52, paddingHorizontal: spacing.lg },
   label: { flex: 1, fontSize: 16, color: colors.foreground },
-  hint: { ...typography.small, color: colors.zinc400, marginTop: spacing.md },
-  error: { ...typography.small, color: colors.red300, marginTop: spacing.md },
+  hint: { ...typography.small, color: colors.zinc400 },
+  error: { ...typography.small, color: colors.red300 },
 }));
