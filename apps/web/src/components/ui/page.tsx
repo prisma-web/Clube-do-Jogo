@@ -1,7 +1,8 @@
 "use client";
 
 import { ChevronLeft } from "lucide-react";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
+import { useAppRouter } from "@/hooks/use-app-router";
 import { hasAppBack } from "@/lib/scroll-restoration";
 import { isMainScreen } from "@/lib/sections";
 import { cn } from "@/lib/utils";
@@ -26,7 +27,7 @@ export function Page({
 }
 
 export function useAppBack(fallbackHref: string) {
-  const router = useRouter();
+  const router = useAppRouter();
   return () => {
     if (hasAppBack()) router.back();
     else router.replace(fallbackHref);

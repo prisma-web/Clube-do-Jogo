@@ -108,13 +108,13 @@ export default function Home() {
       </section>
 
       <footer className="flex flex-wrap items-center gap-x-5 gap-y-1 pt-5 text-footnote text-label-2 hairline-t">
-        <Link className="inline-flex min-h-11 items-center hover:text-label" href="/legal/privacidade">
+        <Link scroll={false} className="inline-flex min-h-11 items-center hover:text-label" href="/legal/privacidade">
           Privacidade
         </Link>
-        <Link className="inline-flex min-h-11 items-center hover:text-label" href="/legal/termos">
+        <Link scroll={false} className="inline-flex min-h-11 items-center hover:text-label" href="/legal/termos">
           Termos
         </Link>
-        <Link className="inline-flex min-h-11 items-center hover:text-label" href="/legal/comunidade">
+        <Link scroll={false} className="inline-flex min-h-11 items-center hover:text-label" href="/legal/comunidade">
           Comunidade
         </Link>
         <span className="text-label-3 sm:ml-auto">Versão em preparação para beta</span>

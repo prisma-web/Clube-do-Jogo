@@ -26,7 +26,7 @@ import { useDiaryActions } from "@/components/diary/use-diary-actions";
 import { GameCollection, GameCollectionSkeleton, type GameEntry } from "@/components/game/game-card";
 import { GameDisplayMenu } from "@/components/game/game-display";
 import { Button, IconButton } from "@/components/ui/button";
-import { Chip, ChipRow } from "@/components/ui/chip";
+import { ChipTabs } from "@/components/ui/chip";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ListRow, ListSection } from "@/components/ui/list";
 import { Page, PageHeader } from "@/components/ui/page";
@@ -34,6 +34,7 @@ import { QueryState } from "@/components/ui/query-state";
 import { SearchField } from "@/components/ui/search-field";
 import { RowSelect, type SelectOption } from "@/components/ui/select";
 import { Sheet } from "@/components/ui/sheet";
+import { TabPanel } from "@/components/ui/tab-swipe";
 import { replaceUrlParams, useUrlParams } from "@/hooks/use-url-state";
 import { countGames, type DiaryGame } from "@/lib/diary";
 import { useLibrary } from "./use-library";
@@ -161,6 +162,8 @@ function FilterSheet({
   );
 }
 
+type ShelfSection = GameStatus | "all" | "favorites";
+
 export const LibraryGames = personal(function LibraryGames() {
   const actions = useDiaryActions();
   const { shelves, favorites, entries, everything, favoriteIds } = useLibrary();
@@ -184,16 +187,11 @@ export const LibraryGames = personal(function LibraryGames() {
     () => (filters.favorites ? favoriteIds : new Set(entries.filter((entry) => !filters.status || entry.status === filters.status).map((entry) => entry.game.id))),
     [entries, favoriteIds, filters.favorites, filters.status],
   );
-  const sections: Array<{ key: string; label: string; count: number; selected: boolean; params: { status: GameStatus | null; favoritos: string | null } }> = [
-    { key: "all", label: "Todos", count: everything.length, selected: !filters.status && !filters.favorites, params: { status: null, favoritos: null } },
-    ...GAME_STATUSES.map((status) => ({
-      key: status,
-      label: GAME_STATUS_LABELS[status],
-      count: counts.get(status) || 0,
-      selected: filters.status === status,
-      params: { status, favoritos: null },
-    })),
-    { key: "favorites", label: "Favoritos", count: favoriteIds.size, selected: filters.favorites, params: { status: null, favoritos: "1" } },
+  const section: ShelfSection = filters.favorites ? "favorites" : (filters.status ?? "all");
+  const sections: Array<{ value: ShelfSection; name: string; count: number }> = [
+    { value: "all", name: "Todos", count: everything.length },
+    ...GAME_STATUSES.map((status) => ({ value: status, name: GAME_STATUS_LABELS[status], count: counts.get(status) || 0 })),
+    { value: "favorites", name: "Favoritos", count: favoriteIds.size },
   ];
   const addTitle = filters.favorites ? "Adicionar favorito" : `Adicionar a ${GAME_STATUS_LABELS[target]}`;
 
@@ -208,14 +206,23 @@ export const LibraryGames = personal(function LibraryGames() {
           </IconButton>
         }
       />
-      <ChipRow label="Situação" exclusive>
-        {sections.map(({ key, label, count, selected, params }) => (
-          <Chip key={key} role="radio" selected={selected} onClick={() => replaceUrlParams(params)}>
-            {label}
-            <span className="tabular min-w-[1ch] text-footnote opacity-80">{shelves.data ? count : ""}</span>
-          </Chip>
-        ))}
-      </ChipRow>
+      <ChipTabs
+        id="biblioteca-jogos"
+        label="Situação"
+        value={section}
+        onChange={(next) =>
+          replaceUrlParams({ status: next === "all" || next === "favorites" ? null : next, favoritos: next === "favorites" ? "1" : null })
+        }
+        options={sections.map(({ value, name, count }) => ({
+          value,
+          label: (
+            <>
+              {name}
+              <span className="tabular min-w-[1ch] text-footnote opacity-80">{shelves.data ? count : ""}</span>
+            </>
+          ),
+        }))}
+      />
       <div className="flex items-center gap-2">
         <SearchField
           value={filters.text}
@@ -237,43 +244,45 @@ export const LibraryGames = personal(function LibraryGames() {
         />
       </div>
 
-      {shelves.data && (narrowed || filters.favorites) && (
-        <div className="flex min-h-9 items-center justify-between gap-3">
-          <p role="status" className="tabular text-subhead text-label-2">
-            {countGames(games.length)}
-          </p>
-          {narrowed ? (
-            <Button variant="plain" size="sm" onClick={clear}>
-              Limpar filtros
-            </Button>
-          ) : (
-            <Button variant="plain" size="sm" disabled={!favorites.data?.length} onClick={() => setOrganizing(true)}>
-              Organizar
-            </Button>
-          )}
-        </div>
-      )}
+      <TabPanel id="biblioteca-jogos" group="biblioteca-jogos" value={section} className="min-h-[60svh] space-y-4">
+        {shelves.data && (narrowed || filters.favorites) && (
+          <div className="flex min-h-9 items-center justify-between gap-3">
+            <p role="status" className="tabular text-subhead text-label-2">
+              {countGames(games.length)}
+            </p>
+            {narrowed ? (
+              <Button variant="plain" size="sm" onClick={clear}>
+                Limpar filtros
+              </Button>
+            ) : (
+              <Button variant="plain" size="sm" disabled={!favorites.data?.length} onClick={() => setOrganizing(true)}>
+                Organizar
+              </Button>
+            )}
+          </div>
+        )}
 
-      <QueryState query={shelves} skeleton={<GameCollectionSkeleton />}>
-        {() =>
-          games.length > 0 ? (
-            <GameCollection key={`${filters.status}:${filters.favorites}`} entries={games} showStatus={!filters.status} />
-          ) : narrowed ? (
-            <EmptyState icon={<SearchX />} title="Nenhum jogo com esses filtros" />
-          ) : (
-            <EmptyState
-              icon={filters.favorites ? <Heart /> : <Gamepad2 />}
-              title={filters.favorites ? "Nenhum favorito ainda" : filters.status ? `Nada em ${GAME_STATUS_LABELS[filters.status]}` : "Nenhum jogo ainda"}
-              action={
-                <Button variant="tinted" onClick={() => setAdding(true)}>
-                  <Plus aria-hidden />
-                  Adicionar jogo
-                </Button>
-              }
-            />
-          )
-        }
-      </QueryState>
+        <QueryState query={shelves} skeleton={<GameCollectionSkeleton />}>
+          {() =>
+            games.length > 0 ? (
+              <GameCollection key={`${filters.status}:${filters.favorites}`} entries={games} showStatus={!filters.status} />
+            ) : narrowed ? (
+              <EmptyState icon={<SearchX />} title="Nenhum jogo com esses filtros" />
+            ) : (
+              <EmptyState
+                icon={filters.favorites ? <Heart /> : <Gamepad2 />}
+                title={filters.favorites ? "Nenhum favorito ainda" : filters.status ? `Nada em ${GAME_STATUS_LABELS[filters.status]}` : "Nenhum jogo ainda"}
+                action={
+                  <Button variant="tinted" onClick={() => setAdding(true)}>
+                    <Plus aria-hidden />
+                    Adicionar jogo
+                  </Button>
+                }
+              />
+            )
+          }
+        </QueryState>
+      </TabPanel>
 
       <FilterSheet
         open={filtering}

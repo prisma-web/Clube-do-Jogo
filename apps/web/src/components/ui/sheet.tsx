@@ -9,6 +9,7 @@ import { holdPageScroll } from "@/lib/scroll-restoration";
 import { cn } from "@/lib/utils";
 import { IconButton } from "./button";
 import { Confirm } from "./confirm";
+import { useSheetMotion } from "./sheet-motion";
 
 let openSheets = 0;
 const sheetListeners = new Set<() => void>();
@@ -50,6 +51,14 @@ export function useDiscardGuard(value: unknown) {
   }, [dirty, key, report]);
   useEffect(() => () => report?.(key, false), [key, report]);
   return dirty;
+}
+
+export function SheetHandle() {
+  return (
+    <div data-sheet-handle="" aria-hidden className="flex shrink-0 cursor-grab justify-center pt-2 active:cursor-grabbing sm:hidden">
+      <div className="h-1.5 w-9 rounded-full bg-fill" />
+    </div>
+  );
 }
 
 export const SheetClose = DialogPrimitive.Close;
@@ -99,6 +108,14 @@ export function Sheet({
     else onOpenChange(false);
   }, [onOpenChange]);
   const content = useRef<HTMLDivElement>(null);
+  const { forceMount, sheetRef, scrimRef, moves } = useSheetMotion(open, requestClose);
+  const attachContent = useCallback(
+    (node: HTMLDivElement | null) => {
+      content.current = node;
+      sheetRef(node);
+    },
+    [sheetRef],
+  );
 
   useBackDismiss(open && !asking, requestClose);
   useOpenSheetCount(open);
@@ -106,11 +123,12 @@ export function Sheet({
     <>
       <DialogPrimitive.Root open={open} onOpenChange={(next) => (next ? onOpenChange(true) : requestClose())}>
         {trigger && <DialogPrimitive.Trigger asChild>{trigger}</DialogPrimitive.Trigger>}
-        <DialogPrimitive.Portal>
-          <DialogPrimitive.Overlay className="ui-scrim fixed inset-0 z-[201] bg-[var(--scrim)]" />
+        <DialogPrimitive.Portal forceMount={forceMount}>
+          <DialogPrimitive.Overlay ref={scrimRef} data-moves={moves} className="ui-scrim fixed inset-0 z-[201] bg-[var(--scrim)]" />
           <DialogPrimitive.Content
             {...(description ? {} : { "aria-describedby": undefined })}
-            ref={content}
+            ref={attachContent}
+            data-moves={moves}
             onCloseAutoFocus={holdPageScroll}
             onOpenAutoFocus={(event) => {
               const surface = content.current;
@@ -128,7 +146,7 @@ export function Sheet({
               className,
             )}
           >
-            <div aria-hidden className="mx-auto mt-2 h-1.5 w-9 shrink-0 rounded-full bg-fill sm:hidden" />
+            <SheetHandle />
             <header className={cn("flex min-h-14 shrink-0 items-center gap-3 px-4", hideTitle && "sr-only")}>
               <div className="min-w-0 flex-1">
                 <DialogPrimitive.Title className="truncate text-headline text-label">{title}</DialogPrimitive.Title>

@@ -205,14 +205,14 @@ function wedgePath(g: Geo, a: number) {
 }
 
 const ringVariants: Variants = {
-  hidden: (reduced: boolean) => (reduced ? { opacity: 0 } : { opacity: 0, scale: 0.4, rotate: -24 }),
-  shown: { opacity: 1, scale: 1, rotate: 0, transition: { ...motionTokens.open, opacity: { duration: 0.1 } } },
+  hidden: (reduced: boolean) => (reduced ? { opacity: 0 } : { opacity: 0, transform: "scale(0.4) rotate(-24deg)" }),
+  shown: { opacity: 1, transform: "scale(1) rotate(0deg)", transition: { ...motionTokens.open, opacity: { duration: 0.1 } } },
   gone: ({ picked, reduced }: { picked: boolean; reduced: boolean }) =>
     reduced
       ? { opacity: 0, transition: { duration: 0.12 } }
       : picked
         ? { opacity: 0, transition: { duration: 0.15, ease: "easeOut" } }
-        : { opacity: 0, scale: 0.6, transition: { duration: 0.13, ease: "easeOut" } },
+        : { opacity: 0, transform: "scale(0.6) rotate(0deg)", transition: { duration: 0.13, ease: "easeOut" } },
 };
 
 export function HoldWheelLayer() {
@@ -348,7 +348,9 @@ function Wheel({ req, hl, reduced }: { req: WheelRequest; hl: number | null; red
         </svg>
         {spec.items.map((item, i) => {
           const on = hl === i;
-          const [x, y] = pt((g.R0 + g.R1) / 2 + OUT + (on && !reduced ? PUSH : 0), angleOf(g, i));
+          const angle = (angleOf(g, i) * Math.PI) / 180;
+          const push = on && !reduced ? PUSH : 0;
+          const [x, y] = pt((g.R0 + g.R1) / 2 + OUT, angleOf(g, i));
           return (
             <span
               key={item.key}
@@ -356,10 +358,15 @@ function Wheel({ req, hl, reduced }: { req: WheelRequest; hl: number | null; red
               role="menuitem"
               aria-label={item.hint ? `${item.label}, ${item.hint}` : item.label}
               className={cn(
-                "hold-wheel-glyph pointer-events-none absolute flex -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-1 leading-none [&_svg]:size-[22px] [&_svg]:shrink-0",
+                "hold-wheel-glyph pointer-events-none absolute flex flex-col items-center gap-1 leading-none [&_svg]:size-[22px] [&_svg]:shrink-0",
                 on ? "text-accent-fg" : item.active ? "text-accent-text" : "text-label",
               )}
-              style={{ left: x, top: y, transition: "left 160ms ease-out, top 160ms ease-out" }}
+              style={{
+                left: x,
+                top: y,
+                transform: `translate(calc(-50% + ${push * Math.cos(angle)}px), calc(-50% - ${push * Math.sin(angle)}px))`,
+                transition: "transform 160ms ease-out",
+              }}
             >
               {item.icon}
               <span
@@ -387,8 +394,8 @@ function Wheel({ req, hl, reduced }: { req: WheelRequest; hl: number | null; red
         aria-hidden
         className="pointer-events-none absolute flex justify-center"
         style={{ left: Math.max(8, Math.min(window.innerWidth - 308, cx - 150)), width: 300, top: captionTop }}
-        initial={{ opacity: 0, y: reduced ? 0 : 6 }}
-        animate={{ opacity: 1, y: 0, transition: motionTokens.open }}
+        initial={{ opacity: 0, transform: `translateY(${reduced ? 0 : 6}px)` }}
+        animate={{ opacity: 1, transform: "translateY(0px)", transition: motionTokens.open }}
         exit={{ opacity: 0, transition: { duration: 0.12 } }}
       >
         <span className="glass-strong flex h-8 max-w-full items-center gap-1.5 rounded-button px-3.5 text-subhead text-label">

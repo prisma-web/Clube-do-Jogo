@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useAppRouter } from "@/hooks/use-app-router";
 import { useClub } from "./club-provider";
 import { createClient } from "@/lib/supabase/client";
 import { Confirm } from "./ui/confirm";
@@ -10,7 +10,7 @@ import { useApp } from "./app-provider";
 export function ArchiveClub() {
   const { club, refresh } = useClub();
   const { showError } = useApp();
-  const router = useRouter();
+  const router = useAppRouter();
   const [open, setOpen] = useState(false);
   if (!club || club.role !== "owner") return null;
   return (

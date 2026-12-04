@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useAppRouter } from "@/hooks/use-app-router";
 import { Ellipsis, ListOrdered, ListX, Pencil, Plus, Share2, StickyNote, Trash2, X } from "lucide-react";
 import { LIST_ITEM_NOTE_MAX_LENGTH } from "@clube-do-jogo/domain";
 import Link from "@/components/app-link";
@@ -112,7 +112,7 @@ function Detail({ detail }: { detail: ListDetail }) {
   const { list, owner, items } = detail;
   const { userId } = useDiary();
   const actions = useDiaryActions();
-  const router = useRouter();
+  const router = useAppRouter();
   const { show } = useToast();
   const own = list.owner_id === userId;
   const [ordering, setOrdering] = useState(false);

@@ -93,7 +93,7 @@ export default async function Legal({
   return (
     <main className="mx-auto min-h-svh max-w-2xl px-5 pb-16 pt-[max(1rem,env(safe-area-inset-top))] sm:px-8">
       <nav aria-label="Clube do Jogo" className="flex h-14 items-center justify-between gap-3">
-        <Link href="/" className="-ml-2 inline-flex min-h-11 items-center gap-0.5 rounded-button pl-1 pr-3 text-body text-accent-text transition-colors hover:bg-fill-4">
+        <Link scroll={false} href="/" className="-ml-2 inline-flex min-h-11 items-center gap-0.5 rounded-button pl-1 pr-3 text-body text-accent-text transition-colors hover:bg-fill-4">
           <ChevronLeft aria-hidden className="size-5" strokeWidth={2.4} />
           Clube do Jogo
         </Link>
@@ -113,7 +113,7 @@ export default async function Legal({
         {Object.entries(documents)
           .filter(([key]) => key !== page)
           .map(([key, other]) => (
-            <Link key={key} href={`/legal/${key}`} className="inline-flex min-h-11 items-center hover:text-label">
+            <Link scroll={false} key={key} href={`/legal/${key}`} className="inline-flex min-h-11 items-center hover:text-label">
               {other.title}
             </Link>
           ))}

@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter, usePathname } from "next/navigation";
+import { usePathname } from "next/navigation";
+import { useAppRouter } from "@/hooks/use-app-router";
 import { Check, KeyRound, Plus } from "lucide-react";
 import { useClub, type Club } from "./club-provider";
 import { Sheet } from "./ui/sheet";
@@ -36,7 +37,7 @@ export function ClubSwitcherSheet({
   badges: Record<string, number>;
 }) {
   const { clubs, club } = useClub();
-  const router = useRouter();
+  const router = useAppRouter();
   const pathname = usePathname();
   const [flow, setFlow] = useState<"create" | "join" | null>(null);
   const go = (href: string) => {
