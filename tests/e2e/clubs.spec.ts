@@ -274,7 +274,6 @@ test("voting: add a game, vote 'Jogaria', and another member votes from the quic
   await expect(page).toHaveURL(/[?&]modal=vote-game/, NAVIGATION);
   const add = page.getByRole("dialog", { name: "Adicionar jogo à votação" });
   await add.getByRole("searchbox", { name: "Nome do jogo" }).fill("Hades");
-  await add.getByRole("button", { name: "Buscar", exact: true }).click();
   const row = add.getByRole("listitem").filter({ hasText: /^Hades\s*2020/ });
   await row.getByRole("button", { name: "Jogaria" }).click();
   await add.getByRole("button", { name: "Fechar" }).click();

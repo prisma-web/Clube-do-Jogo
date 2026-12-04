@@ -36,10 +36,9 @@ test("a custom club game: created from the voting search, badged, and seen only 
   await page.getByRole("button", { name: "Adicionar jogo à votação" }).click();
   const add = page.getByRole("dialog", { name: "Adicionar jogo à votação" });
   await add.getByRole("searchbox", { name: "Nome do jogo" }).fill(title);
-  await add.getByRole("button", { name: "Buscar", exact: true }).click();
   await expect(add.getByText("Nenhum jogo encontrado")).toBeVisible();
   await add
-    .getByRole("button", { name: "Adicionar jogo personalizado ao clube" })
+    .getByRole("button", { name: `Adicionar jogo personalizado ao ${club.name}` })
     .click();
   const form = page.getByRole("dialog", {
     name: "Adicionar jogo personalizado",

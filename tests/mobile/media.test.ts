@@ -19,13 +19,13 @@ test('trailers accept YouTube links and never carry input credentials or query p
 });
 
 test('native sharing uses the configured HTTPS site and encodes each route identifier', () => {
-  const script = `import { getCanonicalGameUrl, getCanonicalProfileUrl } from './apps/mobile/src/features/media/canonical-url.ts'; console.log(JSON.stringify([getCanonicalGameUrl('game/id'), getCanonicalProfileUrl('profile?id')]));`;
+  const script = `import { getCanonicalGameUrl, getCanonicalMeetingUrl, getCanonicalProfileUrl } from './apps/mobile/src/features/media/canonical-url.ts'; console.log(JSON.stringify([getCanonicalGameUrl('game/id'), getCanonicalProfileUrl('profile?id'), getCanonicalMeetingUrl('meu clube', 'meeting/id')]));`;
   const cases: Array<[string, Array<string | null>]> = [
-    ['https://club.example.test/', ['https://club.example.test/jogos/game%2Fid', 'https://club.example.test/perfil/profile%3Fid']],
-    ['http://127.0.0.1:3101', [null, null]],
-    ['https://user:password@club.example.test', [null, null]],
-    ['javascript:alert(1)', [null, null]],
-    ['', [null, null]],
+    ['https://club.example.test/', ['https://club.example.test/jogos/game%2Fid', 'https://club.example.test/perfil/profile%3Fid', 'https://club.example.test/c/meu%20clube/encontros/meeting%2Fid']],
+    ['http://127.0.0.1:3101', [null, null, null]],
+    ['https://user:password@club.example.test', [null, null, null]],
+    ['javascript:alert(1)', [null, null, null]],
+    ['', [null, null, null]],
   ];
   for (const [site, expected] of cases) {
     const result = spawnSync(process.execPath, ['--import', 'tsx', '--input-type=module', '-e', script], {

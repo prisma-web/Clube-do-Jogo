@@ -248,6 +248,7 @@ export function SheetScrollView({ children, style, ...props }: Omit<ScrollViewPr
     <GestureDetector gesture={pan}>
       <ScrollView
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
         scrollEventThrottle={16}
         {...props}
         ref={scrollRef}
@@ -276,7 +277,7 @@ export function SheetFlatList<T>(props: FlatListProps<T>) {
   const { pan, onScroll } = useSheetContentDrag();
   return (
     <GestureDetector gesture={pan}>
-      <FlatList keyboardShouldPersistTaps="handled" scrollEventThrottle={16} {...props} onScroll={onScroll} />
+      <FlatList keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" scrollEventThrottle={16} {...props} onScroll={onScroll} />
     </GestureDetector>
   );
 }
