@@ -5,6 +5,7 @@ import { useRouter } from 'expo-router';
 import { GAME_STATUSES, countGames, type GameLog, type GameStatus } from '@clube-do-jogo/domain';
 import { Sheet, SheetScrollView } from '@/components/Sheet';
 import { SheetRow } from '@/components/SheetRow';
+import { useLoadingHold } from '@/hooks/use-loader-visible';
 import { useSheetLayer } from '@/hooks/use-sheet-layer';
 import { radii, spacing, themedStyles, typography, useThemeColors } from '@/theme';
 import {
@@ -119,6 +120,7 @@ function ListSheet({ game, onClose }: { game: DiaryGame; onClose: () => void }) 
   const toggle = useToggleListItem();
   const create = useCreateList();
   const [title, setTitle] = useState('');
+  const loading = useLoadingHold(lists.isLoading || memberships.isLoading);
   const inList = new Set(memberships.data ?? []);
 
   function addNew() {
@@ -136,8 +138,9 @@ function ListSheet({ game, onClose }: { game: DiaryGame; onClose: () => void }) 
     <Sheet visible title="Adicionar a uma lista" onClose={onClose} dirty={Boolean(title.trim())}>
       <SheetScrollView contentContainerStyle={styles.list}>
         <Text style={styles.subtitle} numberOfLines={1}>{game.title}</Text>
-        {lists.isLoading || memberships.isLoading ? <ActivityIndicator color={colors.violet400} style={styles.loading} /> : null}
-        {(lists.data ?? []).map(list => {
+        {loading.hold ? (
+          <View style={styles.loading}>{loading.visible ? <ActivityIndicator color={colors.violet400} /> : null}</View>
+        ) : (lists.data ?? []).map(list => {
           const added = inList.has(list.id);
           return (
             <SheetRow
@@ -199,7 +202,7 @@ function MenuSheet({ game, extra, actions, onClose }: { game: DiaryGame; extra?:
           icon={status ? meta[status].icon : 'ellipse-outline'}
           iconColor={status ? meta[status].color : undefined}
           label="Status"
-          detail={status ? meta[status].label : 'Definir'}
+          detail={status ? meta[status].label : diary.isLoading ? undefined : 'Definir'}
           onPress={() => actions.openStatus(game)}
         />
         <SheetRow
@@ -239,7 +242,7 @@ function MenuSheet({ game, extra, actions, onClose }: { game: DiaryGame; extra?:
 const useStyles = themedStyles(colors => ({
   list: { paddingHorizontal: spacing.sm, paddingVertical: spacing.sm },
   subtitle: { ...typography.small, color: colors.zinc500, paddingHorizontal: spacing.md, paddingBottom: spacing.sm },
-  loading: { paddingVertical: spacing.md },
+  loading: { height: 144, alignItems: 'center', justifyContent: 'center' },
   newList: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, padding: spacing.md },
   input: { flex: 1, height: 44, borderRadius: radii.md, backgroundColor: colors.surfaceDeep, color: colors.foreground, paddingHorizontal: spacing.md, fontSize: 14 },
   addButton: { width: 44, height: 44, borderRadius: radii.full, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.violet500 },

@@ -7,6 +7,7 @@ import { imageArrival } from '@/lib/image-arrival';
 import { gameCoverUrl } from '@/lib/media';
 import { pressedStyle, radii, spacing, themedStyles, useThemeColors } from '@/theme';
 import type { GameItem, GameItemHandlers } from './GameCard';
+import { HOLD_MS } from '@/lib/motion';
 import { GameMeta } from './GameMeta';
 
 export const GameListRow = memo(function GameListRow({ game, status, rating, liked, rank, note, leading, meta, trailing, onPress, onMenu, accessibilityLabel, testID }: Omit<GameItem, 'key'> & GameItemHandlers & {
@@ -38,6 +39,7 @@ export const GameListRow = memo(function GameListRow({ game, status, rating, lik
       {onPress ? (
         <Pressable
           onPress={() => onPress(game)}
+          delayLongPress={HOLD_MS}
           onLongPress={onMenu ? () => onMenu(game) : undefined}
           testID={testID}
           accessibilityRole="button"
