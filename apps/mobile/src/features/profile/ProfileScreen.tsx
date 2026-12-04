@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { Alert, Pressable, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { followActionLabel, followLabels, isFollowActive, lockedProfileLabels } from '@clube-do-jogo/domain';
 import { Stack, useRouter } from 'expo-router';
 import Animated, { interpolate, useAnimatedReaction, useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -10,12 +11,13 @@ import { EmptyState, ErrorState, LoadingState } from '@/components/StateViews';
 import { useLoadingHold } from '@/hooks/use-loader-visible';
 import { DEFAULT_APP_ROUTE } from '@/lib/nav-intent';
 import { useApp } from '@/state/app-provider';
-import { useFollow, useProfileShowcase, useProfileStats } from '@/state/diary-queries';
+import { useProfileShowcase, useProfileStats } from '@/state/diary-queries';
+import { useProfileFollow } from '@/state/follow-queries';
 import { useProfile } from '@/state/profile-queries';
 import { pressedStyle, radii, spacing, themedStyles } from '@/theme';
 import { ProfileMenu } from './ProfileMenu';
 import { ProfileSections } from './ProfileSections';
-import { ProfileVitrine } from './ProfileVitrine';
+import { ClosedVitrine, ProfileVitrine } from './ProfileVitrine';
 import { VitrineEditing } from './VitrineEditing';
 import { shareProfile } from './share-profile';
 import { useBlock, useIsBlocked } from './use-profile-safety';
@@ -38,6 +40,8 @@ export function ProfileScreen({ profileId }: { profileId: string }) {
   const profile = profileQuery.data?.profile;
   const name = profile?.name || 'Membro';
   const close = () => setLayer(null);
+  const closed = !own && showcase.data?.canView === false;
+  const Vitrine = closed ? ClosedVitrine : ProfileVitrine;
 
   let content: ReactNode;
   if (loading.hold) content = <Message><LoadingState label="Carregando perfil…" visible={loading.visible} /></Message>;
@@ -57,19 +61,19 @@ export function ProfileScreen({ profileId }: { profileId: string }) {
       <Screen
         edges={[]}
         contentContainerStyle={{ paddingTop: 0 }}
-        onRefresh={() => { void profileQuery.refetch(); void stats.refetch(); }}
+        onRefresh={() => { void profileQuery.refetch(); void stats.refetch(); void showcase.refetch(); }}
         refreshing={profileQuery.isRefetching}
       >
         <ScrollOffset to={offset} />
-        <ProfileVitrine
+        <Vitrine
           userId={profileId}
           name={name}
           bio={profile.bio}
           avatarUrl={profile.avatar_url}
           avatarCrop={profile.avatar_crop}
         >
-          <ProfileSections userId={profileId} />
-        </ProfileVitrine>
+          {closed ? <ClosedProfile profileId={profileId} name={name} locked={showcase.data?.locked === true} /> : <ProfileSections userId={profileId} />}
+        </Vitrine>
       </Screen>
     );
   }
@@ -92,7 +96,7 @@ export function ProfileScreen({ profileId }: { profileId: string }) {
           </>
         ) : (
           <>
-            <FollowPill profileId={profileId} />
+            {closed ? null : <FollowPill profileId={profileId} name={name} />}
             <Pressable onPress={() => setLayer('menu')} accessibilityRole="button" accessibilityLabel={`Mais opções de ${name}`} style={pressedStyle(styles.round)}>
               <Ionicons name="ellipsis-horizontal" size={20} color="#fff" />
             </Pressable>
@@ -134,25 +138,44 @@ function Bar({ title, offset, children }: { title: string; offset: SharedValue<n
   );
 }
 
-function FollowPill({ profileId }: { profileId: string }) {
+function followFailed(error: Error) {
+  Alert.alert('Não foi possível salvar', error.message);
+}
+
+function FollowPill({ profileId, name }: { profileId: string; name: string }) {
   const styles = useStyles();
-  const stats = useProfileStats(profileId);
-  const follow = useFollow();
-  if (stats.isLoading) return <View style={styles.followWidth} />;
-  if (!stats.data?.visible) return null;
-  const following = stats.data.is_following;
+  const { state, loading, toggle } = useProfileFollow(profileId);
+  if (loading) return <View style={styles.followWidth} />;
+  if (!state) return null;
   return (
     <Pressable
-      onPress={() => follow.mutate({ userId: profileId, follow: !following }, {
-        onError: error => Alert.alert(following ? 'Não foi possível deixar de seguir' : 'Não foi possível seguir', error.message),
-      })}
-      disabled={follow.isPending}
+      onPress={() => toggle(followFailed)}
       accessibilityRole="button"
-      accessibilityState={{ selected: following, disabled: follow.isPending }}
+      accessibilityLabel={followActionLabel(state, name)}
+      accessibilityState={{ selected: isFollowActive(state) }}
       style={pressedStyle(styles.round, styles.pill, styles.followWidth)}
     >
-      <Text style={styles.pillLabel}>{following ? 'Seguindo' : 'Seguir'}</Text>
+      <Text style={styles.pillLabel} numberOfLines={1} adjustsFontSizeToFit>{followLabels[state]}</Text>
     </Pressable>
+  );
+}
+
+function ClosedProfile({ profileId, name, locked }: { profileId: string; name: string; locked: boolean }) {
+  const styles = useStyles();
+  const { state, toggle } = useProfileFollow(profileId);
+  if (!locked) return <EmptyState icon="person-outline" title={lockedProfileLabels.unavailableTitle} description={lockedProfileLabels.unavailable} />;
+  return (
+    <View style={styles.closed}>
+      <EmptyState icon="lock-closed-outline" title={lockedProfileLabels.title} description={lockedProfileLabels.message} />
+      {state ? (
+        <Button
+          label={followLabels[state]}
+          variant={isFollowActive(state) ? 'secondary' : 'primary'}
+          accessibilityLabel={followActionLabel(state, name)}
+          onPress={() => toggle(followFailed)}
+        />
+      ) : null}
+    </View>
   );
 }
 
@@ -165,4 +188,5 @@ const useStyles = themedStyles(colors => ({
   pill: { paddingHorizontal: spacing.lg },
   pillLabel: { fontSize: 14, fontWeight: '600', color: '#fff' },
   followWidth: { width: 100 },
+  closed: { marginTop: spacing.lg, gap: spacing.md },
 }));

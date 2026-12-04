@@ -5,7 +5,7 @@ import { DIARY_VISIBILITY_LABELS, type DiaryVisibility } from '@clube-do-jogo/do
 import { Button } from '@/components/Button';
 import { Chip } from '@/components/Chip';
 import { Sheet, SheetScrollView } from '@/components/Sheet';
-import { useCreateList } from '@/state/diary-queries';
+import { useCreateList, useDiaryVisibility } from '@/state/diary-queries';
 import { radii, spacing, themedStyles } from '@/theme';
 
 const VISIBILITIES = Object.keys(DIARY_VISIBILITY_LABELS) as DiaryVisibility[];
@@ -15,11 +15,14 @@ export function CreateListSheet({ visible, onClose }: { visible: boolean; onClos
   const router = useRouter();
   const create = useCreateList();
   const [title, setTitle] = useState('');
-  const [visibility, setVisibility] = useState<DiaryVisibility>('followers');
+  const preferred = useDiaryVisibility();
+  const [choice, setChoice] = useState<DiaryVisibility | null>(null);
+  const visibility = choice ?? preferred.data ?? 'followers';
   const name = title.trim();
 
   function close() {
     setTitle('');
+    setChoice(null);
     create.reset();
     onClose();
   }
@@ -57,7 +60,7 @@ export function CreateListSheet({ visible, onClose }: { visible: boolean; onClos
         <Text style={styles.label}>Quem pode ver</Text>
         <View style={styles.chips}>
           {VISIBILITIES.map(value => (
-            <Chip key={value} label={DIARY_VISIBILITY_LABELS[value]} selected={visibility === value} onPress={() => setVisibility(value)} />
+            <Chip key={value} label={DIARY_VISIBILITY_LABELS[value]} selected={visibility === value} onPress={() => setChoice(value)} />
           ))}
         </View>
         {create.error ? <Text style={styles.error}>{create.error.message}</Text> : null}
