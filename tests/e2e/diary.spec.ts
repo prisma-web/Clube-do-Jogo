@@ -118,7 +118,9 @@ test("a note written on the game's notes page stays there", async ({
   );
   const note = `Zagreus: usar o escudo contra o Hidra ${Date.now().toString(36)}`;
   await page.getByRole("textbox", { name: "Nova anotação" }).fill(note);
+  const sent = page.waitForResponse((response) => response.url().includes("/rest/v1/game_notes") && response.request().method() === "POST");
   await page.getByRole("button", { name: "Adicionar", exact: true }).click();
+  await sent;
   const timeline = page.getByRole("list", {
     name: "Linha do tempo das anotações",
   });

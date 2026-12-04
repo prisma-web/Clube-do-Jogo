@@ -284,7 +284,7 @@ test("voting: add a game, vote 'Jogaria', and another member votes from the quic
 
   const memberPage = await signedInPage(browser, member);
   await memberPage.goto(`/c/${club.slug}?aba=votacao`);
-  const deck = memberPage.locator('[aria-labelledby="quick-voting-title"]');
+  const deck = memberPage.getByRole("dialog", { name: "Votação rápida" });
   await expect(deck).toBeVisible({ timeout: 30000 });
   await expect(deck.getByRole("heading", { name: "Hades" })).toBeVisible();
   await deck.getByRole("button", { name: "Jogaria" }).click();
