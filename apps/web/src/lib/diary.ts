@@ -1,9 +1,9 @@
-import { type TablesInsert } from "@clube-do-jogo/data";
-import type { DataSupabaseClient } from "@clube-do-jogo/data";
+import { fetchAccountPreferences, type DataSupabaseClient, type TablesInsert } from "@clube-do-jogo/data";
 import {
   sortFavorites,
   stableError,
   type DiaryVisibility,
+  type FollowPersonState,
   type GameList,
   type GameLog,
   type GameStatus,
@@ -73,21 +73,15 @@ export interface GameDiary {
   logs: GameLog[];
 }
 
-export interface FollowGraph {
-  following: string[];
-  followers: string[];
-}
-
 export interface ProfileAudience {
   follower: boolean;
 }
 
 export type FollowDirection = "followers" | "following";
 
-export interface FollowPerson extends PersonCard {
+export interface FollowPerson extends PersonCard, FollowPersonState {
   bio: string | null;
   is_self: boolean;
-  i_follow: boolean;
 }
 
 export interface FollowPeople {
@@ -152,6 +146,7 @@ export const diaryKeys = {
   publicProfile: (profileId: string) => `profile:public:${profileId}`,
   favorite: (gameId: string) => `diary:favorite:${gameId}`,
   follows: "diary:follows",
+  followRequests: "diary:follow-requests",
   visibility: "diary:visibility",
   platforms: "diary:platforms",
 } as const;
@@ -445,20 +440,8 @@ export async function fetchListMemberships(supabase: DataSupabaseClient, userId:
   return ((data || []) as unknown as ListMembership[]).map(({ list_id, position, note }) => ({ list_id, position, note }));
 }
 
-export async function fetchFollowGraph(supabase: DataSupabaseClient, userId: string): Promise<FollowGraph> {
-  const { data, error } = await supabase.from("user_follows").select("follower_id,followee_id").limit(4000);
-  if (error) fail(error);
-  const rows = (data || []) as Array<{ follower_id: string; followee_id: string }>;
-  return {
-    following: rows.filter((row) => row.follower_id === userId).map((row) => row.followee_id),
-    followers: rows.filter((row) => row.followee_id === userId).map((row) => row.follower_id),
-  };
-}
-
 export async function fetchDiaryVisibility(supabase: DataSupabaseClient, userId: string): Promise<DiaryVisibility> {
-  const { data, error } = await supabase.from("account_preferences").select("diary_visibility").eq("user_id", userId).maybeSingle();
-  if (error) fail(error);
-  return (data?.diary_visibility as DiaryVisibility | undefined) || "followers";
+  return (await fetchAccountPreferences(supabase, userId)).diary_visibility;
 }
 
 export interface PublicProfile {
@@ -474,6 +457,9 @@ export interface PublicProfile {
   backdrop_intensity: number | null;
   profile_theme?: string | null;
   profile_themes?: boolean;
+  can_view?: boolean;
+  profile_locked?: boolean;
+  follow_requested?: boolean;
 }
 
 export async function fetchPublicProfile(supabase: DataSupabaseClient, userId: string): Promise<PublicProfile | null> {
@@ -549,8 +535,4 @@ export function saveListItemNote(supabase: DataSupabaseClient, listId: string, g
 
 export function reorderList(supabase: DataSupabaseClient, listId: string, gameIds: string[]) {
   return done(supabase.rpc("reorder_game_list", { target_list: listId, game_ids: gameIds }));
-}
-
-export function saveFollow(supabase: DataSupabaseClient, userId: string, follow: boolean) {
-  return done(supabase.rpc(follow ? "follow_user" : "unfollow_user", { target_user: userId }));
 }

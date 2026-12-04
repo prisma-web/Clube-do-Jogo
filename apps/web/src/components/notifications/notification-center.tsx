@@ -26,6 +26,7 @@ import {
 } from "@/lib/notifications";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
+import { FollowRequests } from "./follow-requests";
 import { NotificationRow } from "./notification-row";
 
 function NotificationsSkeleton() {
@@ -68,13 +69,14 @@ export function NotificationCenter() {
     {
       staleTime: 0,
       persist: true,
-      isEmpty: (items) => items.length === 0,
+      isEmpty: (items) => items.every((item) => item.kind === "follow_request"),
     },
   );
   const { refresh, setData } = query;
   useEffect(() => onNotificationsChanged(() => void refresh()), [refresh]);
 
   const unread = (query.data || []).filter((notification) => !notification.read_at);
+  const requests = (query.data || []).filter((notification) => notification.kind === "follow_request").length;
 
   const markOpened = (notification: NotificationEntry) => {
     if (notification.read_at) return;
@@ -135,22 +137,25 @@ export function NotificationCenter() {
           Marcar todas como lidas
         </Button>
       </div>
-      <div className="min-h-[50svh]">
+      <div className="min-h-[50svh] space-y-6">
+        <FollowRequests revision={requests} />
         <QueryState
           query={query}
           skeleton={<NotificationsSkeleton />}
           errorTitle="Não foi possível carregar as notificações"
           empty={
-            <EmptyState
-              icon={<Bell />}
-              title="Nenhuma notificação"
-              message="Encontros, respostas, menções e novidades dos seus clubes aparecem aqui."
-            />
+            requests === 0 && (
+              <EmptyState
+                icon={<Bell />}
+                title="Nenhuma notificação"
+                message="Encontros, respostas, menções e novidades dos seus clubes aparecem aqui."
+              />
+            )
           }
         >
           {(items) => (
             <div className="space-y-6">
-              {groupByDay(items).map((group) => (
+              {groupByDay(items.filter((item) => item.kind !== "follow_request")).map((group) => (
                 <section key={group.key} aria-label={group.heading}>
                   <h2 className="list-title mb-1.5 px-3">
                     {group.heading}

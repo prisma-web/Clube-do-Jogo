@@ -8,6 +8,10 @@ import {
   clubBadgeTitle,
   discoverSourceLabels,
   exploreSource,
+  followActionLabel,
+  followLabels,
+  followRequestLabels,
+  followResultLabel,
   gameDescriptionFallback,
   gotyAudienceLabels,
   gotyCategorySectionLabels,
@@ -31,6 +35,7 @@ import {
   voteReasonLabels,
 } from './labels';
 import type { ClubBadge } from './badges';
+import { DIARY_VISIBILITY_LABELS } from './diary';
 import type { VoteReason } from './types';
 
 test('pins the visible names of domain concepts', () => {
@@ -153,4 +158,18 @@ test('pins how badges are named and explained', () => {
     'Comentário que recebeu reações de mais gente em setembro de 2026: 4 pessoas.',
   ]);
   assert.equal(clubBadgesEmptyLabel, 'Nenhum selo ainda. Termine o jogo do mês, de preferência antes de todo mundo.');
+});
+
+test('pins how following and asking to follow are named', () => {
+  assert.deepEqual(followLabels, { open: 'Seguir', locked: 'Pedir para seguir', requested: 'Pedido enviado', following: 'Seguindo' });
+  assert.deepEqual([followRequestLabels.refuse, followRequestLabels.accept], ['Recusar', 'Aceitar']);
+  assert.equal(followActionLabel('requested', 'Ana'), 'Pedido enviado para Ana. Cancelar pedido');
+  assert.equal(followResultLabel('open', 'following', 'Ana'), 'Você segue Ana');
+  assert.equal(followResultLabel('locked', 'requested', 'Ana'), 'Pedido enviado para Ana');
+  assert.equal(followResultLabel('requested', 'locked', 'Ana'), 'Pedido cancelado');
+  assert.equal(followResultLabel('following', 'locked', 'Ana'), 'Você deixou de seguir Ana');
+});
+
+test('pins who can see a record or a list', () => {
+  assert.deepEqual(DIARY_VISIBILITY_LABELS, { public: 'Todos', followers: 'Seguidores', private: 'Só eu' });
 });

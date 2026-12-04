@@ -40,6 +40,7 @@ export * from './mentions';
 export * from './notifications';
 export * from './diary';
 export * from './explore';
+export * from './follow';
 export * from './log-platform';
 export * from './stable-errors';
 export * from './diary-view';

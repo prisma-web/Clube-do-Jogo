@@ -7,43 +7,38 @@ export interface ShowcaseGame {
   image_url: string | null;
 }
 
-export interface ProfileShowcase {
+export interface ProfileCover {
   gameIds: string[] | null;
   games: ShowcaseGame[];
   tone: string | null;
   framing: Record<string, BackdropFraming> | null;
   intensity: number | null;
   cuts: number[] | null;
+}
+
+export interface ProfileShowcase extends ProfileCover {
   genres: ProfileGenre[];
   theme: ThemeId | null;
   themesEnabled: boolean;
+  canView: boolean;
+  locked: boolean;
+  requested: boolean;
 }
 
-export type ProfileCover = Omit<ProfileShowcase, 'genres' | 'theme' | 'themesEnabled'>;
-
 export const NO_COVER: ProfileCover = { gameIds: null, games: [], tone: null, framing: null, intensity: null, cuts: null };
-export const DEFAULT_SHOWCASE: ProfileShowcase = { ...NO_COVER, genres: [], theme: null, themesEnabled: false };
+export const DEFAULT_SHOWCASE: ProfileShowcase = { ...NO_COVER, genres: [], theme: null, themesEnabled: false, canView: true, locked: false, requested: false };
 
-const UNDEFINED_COLUMN = '42703';
 const UNKNOWN_FIELD = 'PGRST204';
 const UNIQUE_VIOLATION = '23505';
 
 export async function fetchProfileShowcase(supabase: DataSupabaseClient, userId: string): Promise<ProfileShowcase> {
-  const showcase = await readShowcase(supabase, userId);
+  const profile = await supabase.rpc('public_profile', { target_user: userId });
+  if (profile.error) throw profile.error;
+  const showcase = showcaseOf(profile.data);
   if (!showcase.gameIds?.length) return showcase;
   const { data, error } = await supabase.from('games').select('id,title,image_url').in('id', showcase.gameIds);
   if (error) throw error;
   return { ...showcase, games: data ?? [] };
-}
-
-async function readShowcase(supabase: DataSupabaseClient, userId: string): Promise<ProfileShowcase> {
-  const publicProfile = await supabase.rpc('public_profile', { target_user: userId });
-  if (!publicProfile.error) return showcaseOf(publicProfile.data);
-  const read = (columns: string) => supabase.from('profiles').select(columns).eq('id', userId).maybeSingle();
-  let { data, error } = await read('backdrop_game_ids,backdrop_tone,backdrop_framing,backdrop_intensity');
-  if (error?.code === UNDEFINED_COLUMN) ({ data, error } = await read('backdrop_game_ids,backdrop_tone,backdrop_framing'));
-  if (error) throw error;
-  return showcaseOf(data);
 }
 
 function showcaseOf(data: unknown): ProfileShowcase {
@@ -57,6 +52,9 @@ function showcaseOf(data: unknown): ProfileShowcase {
     favorite_genres?: string[] | null;
     profile_theme?: string | null;
     profile_themes?: boolean;
+    can_view?: boolean;
+    profile_locked?: boolean;
+    follow_requested?: boolean;
   };
   return {
     gameIds: row.backdrop_game_ids ?? null,
@@ -68,6 +66,9 @@ function showcaseOf(data: unknown): ProfileShowcase {
     genres: favoriteGenres(row.favorite_genres),
     theme: resolveTheme(row.profile_theme),
     themesEnabled: row.profile_themes === true,
+    canView: row.can_view !== false,
+    locked: row.profile_locked === true,
+    requested: row.follow_requested === true,
   };
 }
 

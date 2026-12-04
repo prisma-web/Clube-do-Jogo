@@ -1,24 +1,32 @@
 "use client";
 
+import { DEFAULT_ACCOUNT_PREFERENCES, fetchAccountPreferences, type AccountPreferences } from "@clube-do-jogo/data";
 import { Check, ChevronDown, Eye } from "lucide-react";
 import Link from "@/components/app-link";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { useStaleQuery } from "@/hooks/use-stale-query";
 import { audienceCode, type ProfileAudience } from "@/lib/diary";
+import { cn } from "@/lib/utils";
 import { AUDIENCES } from "./profile-audience";
 import { useDiary } from "./scope";
 
-function useLibraryVisibility() {
+const CLOSED_HINT = "Seu perfil é fechado: quem não segue você vê só isto.";
+
+function usePreferences() {
   const { supabase, userId, isDemo } = useDiary();
-  return useStaleQuery<string>(
-    `account:library-visibility:${userId}`,
-    async () => {
-      if (isDemo) return "club_members";
-      const { data } = await supabase.from("account_preferences").select("library_visibility").eq("user_id", userId!).maybeSingle();
-      return (data?.library_visibility as string | undefined) || "private";
-    },
+  return useStaleQuery<AccountPreferences>(
+    `account:preferences:${userId}`,
+    () => (isDemo ? Promise.resolve(DEFAULT_ACCOUNT_PREFERENCES) : fetchAccountPreferences(supabase, userId!)),
     Boolean(userId),
+    { staleTime: 0 },
   );
+}
+
+function libraryNote({ library_visibility, profile_locked }: AccountPreferences) {
+  if (library_visibility === "private") return "Seus status e consoles não aparecem para ninguém.";
+  return profile_locked
+    ? "Seus status e consoles aparecem só para seguidores que estão nos seus clubes."
+    : "Seus status e consoles aparecem só para quem está nos seus clubes.";
 }
 
 export function ProfilePreviewBanner({
@@ -30,9 +38,9 @@ export function ProfilePreviewBanner({
   onChange: (audience: ProfileAudience) => void;
   onLeave: () => void;
 }) {
-  const library = useLibraryVisibility();
+  const preferences = usePreferences().data;
   const current = AUDIENCES.find((entry) => audienceCode(entry.audience) === audienceCode(audience)) ?? AUDIENCES[0];
-  const closed = library.data === "private";
+  const closed = preferences?.profile_locked && !audience.follower;
   return (
     <div role="region" aria-label="Visualização como visitante" className="rounded-card bg-fill-3 px-3.5 py-3">
       <div className="flex min-h-11 items-center gap-2">
@@ -73,10 +81,10 @@ export function ProfilePreviewBanner({
           Sair
         </button>
       </div>
-      <p className="pb-0.5 pl-6 text-footnote text-label-2">{current.hint}</p>
-      <p className={library.data ? "mt-1.5 pl-6 text-footnote text-label-2" : "invisible mt-1.5 pl-6 text-footnote text-label-2"} aria-hidden={library.data ? undefined : true}>
-        {closed ? "Seus jogos e status (biblioteca) não aparecem para ninguém." : "Seus jogos e status (biblioteca) aparecem só para quem está nos seus clubes."}{" "}
-        <Link href="/conta/privacidade" tabIndex={library.data ? undefined : -1} className="font-semibold text-accent-text">
+      <p className="pb-0.5 pl-6 text-footnote text-label-2">{closed ? CLOSED_HINT : current.hint}</p>
+      <p className={cn("mt-1.5 pl-6 text-footnote text-label-2", !preferences && "invisible")} aria-hidden={preferences ? undefined : true}>
+        {libraryNote(preferences ?? DEFAULT_ACCOUNT_PREFERENCES)}{" "}
+        <Link href="/conta/privacidade" tabIndex={preferences ? undefined : -1} className="font-semibold text-accent-text">
           Privacidade
         </Link>
       </p>
