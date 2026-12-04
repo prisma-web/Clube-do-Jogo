@@ -98,6 +98,8 @@ test("create a club, set its cycle game, invite with a code and join from anothe
   ).toBeVisible();
 
   const guestPage = await signedInPage(browser, guest);
+  await guestPage.goto("/clubes");
+  await settle(guestPage);
   await guestPage.getByRole("button", { name: /Entrar com código/ }).click();
   await guestPage
     .getByRole("textbox", { name: "Código do convite" })
