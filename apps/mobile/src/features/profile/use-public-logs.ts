@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
+import { isFinishedStatus } from '@clube-do-jogo/domain';
 import { PUBLIC_LOGS_PAGE_SIZE, fetchPublicLogs } from '@clube-do-jogo/data';
 import { getMobileSupabaseClient } from '@/platform';
 import { useApp } from '@/state/app-provider';
@@ -22,16 +23,31 @@ function usePublicLogs(userId: string, reviews: boolean) {
   });
 }
 
+type PublicLog = Awaited<ReturnType<typeof readPublicLogs>>['entries'][number];
+
+function latestPerGame(entries: readonly PublicLog[]): DiaryEntry[] {
+  const seen = new Map<string, DiaryEntry>();
+  for (const entry of entries) {
+    if (entry.game && !seen.has(entry.game.id)) seen.set(entry.game.id, { ...entry, game: entry.game });
+  }
+  return [...seen.values()];
+}
+
 export function useRecentGames(userId: string) {
   const query = usePublicLogs(userId, false);
-  const games = useMemo(() => {
-    const seen = new Map<string, DiaryEntry>();
-    for (const entry of query.data?.pages.flatMap(page => page.entries) ?? []) {
-      if (entry.game && !seen.has(entry.game.id)) seen.set(entry.game.id, { ...entry, game: entry.game });
-    }
-    return [...seen.values()].map(({ game, rating, liked }) => ({ game, rating, liked }));
-  }, [query.data]);
+  const games = useMemo(
+    () => latestPerGame(query.data?.pages.flatMap(page => page.entries) ?? []).map(({ game, rating, liked }) => ({ game, rating, liked })),
+    [query.data],
+  );
   return { query, games };
+}
+
+export function useFinishedGames(userId: string) {
+  const { data } = usePublicLogs(userId, false);
+  return useMemo(
+    () => latestPerGame((data?.pages.flatMap(page => page.entries) ?? []).filter(entry => isFinishedStatus(entry.status_after))).map(entry => entry.game),
+    [data],
+  );
 }
 
 export function useReviews(userId: string) {

@@ -2,8 +2,9 @@ import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { profileNumbers, type PersonCard } from '@clube-do-jogo/domain';
+import { profileNumbers, type PersonCard, type ProfileNumber } from '@clube-do-jogo/domain';
 import { Avatar } from '@/components/Avatar';
+import { CountColumns } from '@/components/CountColumns';
 import { Sheet, SheetScrollView } from '@/components/Sheet';
 import { ErrorState, LoadingState } from '@/components/StateViews';
 import { getMobileSupabaseClient } from '@/platform';
@@ -11,28 +12,22 @@ import { useApp } from '@/state/app-provider';
 import { useProfileStats } from '@/state/diary-queries';
 import { pressedStyle, spacing, themedStyles } from '@/theme';
 
-type Direction = 'followers' | 'following';
-
-const TITLES: Record<Direction, string> = { followers: 'Seguidores', following: 'Seguindo' };
+const TITLES: Record<ProfileNumber, string> = { followers: 'Seguidores', following: 'Seguindo' };
 
 export function FollowNumbers({ userId }: { userId: string }) {
   const styles = useStyles();
   const stats = useProfileStats(userId);
-  const [open, setOpen] = useState<Direction | null>(null);
-  if (!stats.data?.visible) return null;
+  const [open, setOpen] = useState<ProfileNumber | null>(null);
+  if (!stats.data?.visible && !stats.isLoading) return null;
   return (
-    <View style={styles.row}>
-      {profileNumbers({ ...stats.data, logs: 0 }).map(({ key, value, label }) => (
-        <Pressable key={key} onPress={() => setOpen(key as Direction)} accessibilityRole="button" style={pressedStyle(styles.number)}>
-          <Text style={styles.label}><Text style={styles.value}>{value}</Text> {label}</Text>
-        </Pressable>
-      ))}
+    <View style={styles.numbers}>
+      <CountColumns counts={stats.data?.visible ? profileNumbers(stats.data) : []} onPress={setOpen} />
       {open ? <PeopleSheet userId={userId} direction={open} onClose={() => setOpen(null)} /> : null}
     </View>
   );
 }
 
-function PeopleSheet({ userId, direction, onClose }: { userId: string; direction: Direction; onClose: () => void }) {
+function PeopleSheet({ userId, direction, onClose }: { userId: string; direction: ProfileNumber; onClose: () => void }) {
   const styles = useStyles();
   const router = useRouter();
   const { userId: viewerId } = useApp();
@@ -73,10 +68,7 @@ function PeopleSheet({ userId, direction, onClose }: { userId: string; direction
 }
 
 const useStyles = themedStyles(colors => ({
-  row: { flexDirection: 'row', justifyContent: 'center', gap: spacing.xl },
-  number: { minHeight: 44, justifyContent: 'center' },
-  label: { fontSize: 14, color: colors.zinc400 },
-  value: { fontWeight: '700', color: colors.zinc300, fontVariant: ['tabular-nums'] },
+  numbers: { marginTop: spacing.sm },
   people: { paddingHorizontal: spacing.lg, paddingVertical: spacing.sm },
   person: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 56 },
   personName: { flex: 1, fontSize: 16, fontWeight: '600', color: colors.foreground },

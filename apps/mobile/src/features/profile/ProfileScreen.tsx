@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { Pressable, Text, View, useWindowDimensions } from 'react-native';
+import { Alert, Pressable, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Stack, useRouter } from 'expo-router';
 import Animated, { interpolate, useAnimatedReaction, useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
@@ -12,8 +12,7 @@ import { DEFAULT_APP_ROUTE } from '@/lib/nav-intent';
 import { useApp } from '@/state/app-provider';
 import { useFollow, useProfileStats } from '@/state/diary-queries';
 import { useProfile } from '@/state/profile-queries';
-import { pressedStyle, radii, spacing, themedStyles, useThemeColors } from '@/theme';
-import { FollowNumbers } from './FollowNumbers';
+import { pressedStyle, radii, spacing, themedStyles } from '@/theme';
 import { ProfileMenu } from './ProfileMenu';
 import { ProfileSections } from './ProfileSections';
 import { ProfileVitrine } from './ProfileVitrine';
@@ -26,7 +25,6 @@ const BAR_HEIGHT = 52;
 
 export function ProfileScreen({ profileId }: { profileId: string }) {
   const styles = useStyles();
-  const window = useWindowDimensions();
   const { userId, isDemo } = useApp();
   const own = profileId === userId;
   const profileQuery = useProfile(profileId);
@@ -34,7 +32,6 @@ export function ProfileScreen({ profileId }: { profileId: string }) {
   const blocked = useIsBlocked(profileId);
   const block = useBlock(profileId);
   const offset = useSharedValue(0);
-  const [viewport, setViewport] = useState(window.height);
   const [layer, setLayer] = useState<'edit' | 'menu' | null>(null);
   const loading = useLoadingHold(profileQuery.isLoading || blocked.isLoading);
   const profile = profileQuery.data?.profile;
@@ -69,17 +66,15 @@ export function ProfileScreen({ profileId }: { profileId: string }) {
           bio={profile.bio}
           avatarUrl={profile.avatar_url}
           avatarCrop={profile.avatar_crop}
-          height={viewport}
-          action={own ? null : <FollowButton profileId={profileId} />}
-        />
-        <FollowNumbers userId={profileId} />
-        <ProfileSections userId={profileId} />
+        >
+          <ProfileSections userId={profileId} />
+        </ProfileVitrine>
       </Screen>
     );
   }
 
   return (
-    <View style={styles.page} onLayout={event => setViewport(event.nativeEvent.layout.height)}>
+    <View style={styles.page}>
       <Stack.Screen options={{ headerShown: false, title: name }} />
       {content}
       <Bar title={profile && !blocked.data ? name : ''} offset={offset}>
@@ -90,14 +85,17 @@ export function ProfileScreen({ profileId }: { profileId: string }) {
                 <Ionicons name="share-social-outline" size={20} color="#fff" />
               </Pressable>
             )}
-            <Pressable onPress={() => setLayer('edit')} accessibilityRole="button" style={pressedStyle(styles.round, styles.edit)}>
-              <Text style={styles.editLabel}>Editar vitrine</Text>
+            <Pressable onPress={() => setLayer('edit')} accessibilityRole="button" style={pressedStyle(styles.round, styles.pill)}>
+              <Text style={styles.pillLabel}>Editar vitrine</Text>
             </Pressable>
           </>
         ) : (
-          <Pressable onPress={() => setLayer('menu')} accessibilityRole="button" accessibilityLabel={`Mais opções de ${name}`} style={pressedStyle(styles.round)}>
-            <Ionicons name="ellipsis-horizontal" size={20} color="#fff" />
-          </Pressable>
+          <>
+            <FollowPill profileId={profileId} />
+            <Pressable onPress={() => setLayer('menu')} accessibilityRole="button" accessibilityLabel={`Mais opções de ${name}`} style={pressedStyle(styles.round)}>
+              <Ionicons name="ellipsis-horizontal" size={20} color="#fff" />
+            </Pressable>
+          </>
         ) : null}
       </Bar>
       {layer === 'edit' && profile ? <VitrineEditing profile={profile} onClose={close} /> : null}
@@ -135,27 +133,25 @@ function Bar({ title, offset, children }: { title: string; offset: SharedValue<n
   );
 }
 
-function FollowButton({ profileId }: { profileId: string }) {
-  const colors = useThemeColors();
+function FollowPill({ profileId }: { profileId: string }) {
   const styles = useStyles();
   const stats = useProfileStats(profileId);
   const follow = useFollow();
-  if (!stats.data?.visible) return <View style={styles.followSpace} />;
+  if (stats.isLoading) return <View style={styles.followWidth} />;
+  if (!stats.data?.visible) return null;
   const following = stats.data.is_following;
   return (
-    <>
-      <Pressable
-        onPress={() => follow.mutate({ userId: profileId, follow: !following })}
-        disabled={follow.isPending}
-        accessibilityRole="button"
-        accessibilityState={{ selected: following, disabled: follow.isPending }}
-        style={pressedStyle(styles.follow, !following && styles.followPrimary)}
-      >
-        {following ? <Ionicons name="checkmark" size={16} color={colors.zinc300} /> : null}
-        <Text style={[styles.followLabel, !following && styles.followLabelPrimary]}>{following ? 'Seguindo' : 'Seguir'}</Text>
-      </Pressable>
-      {follow.error ? <Text style={styles.error}>{follow.error.message}</Text> : null}
-    </>
+    <Pressable
+      onPress={() => follow.mutate({ userId: profileId, follow: !following }, {
+        onError: error => Alert.alert(following ? 'Não foi possível deixar de seguir' : 'Não foi possível seguir', error.message),
+      })}
+      disabled={follow.isPending}
+      accessibilityRole="button"
+      accessibilityState={{ selected: following, disabled: follow.isPending }}
+      style={pressedStyle(styles.round, styles.pill, styles.followWidth)}
+    >
+      <Text style={styles.pillLabel}>{following ? 'Seguindo' : 'Seguir'}</Text>
+    </Pressable>
   );
 }
 
@@ -165,12 +161,7 @@ const useStyles = themedStyles(colors => ({
   barFill: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: colors.background },
   barTitle: { flex: 1, fontSize: 17, fontWeight: '800', color: colors.foreground },
   round: { minWidth: 44, height: 44, borderRadius: radii.full, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.45)' },
-  edit: { paddingHorizontal: spacing.lg },
-  editLabel: { fontSize: 14, fontWeight: '600', color: '#fff' },
-  follow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minWidth: 128, height: 44, marginTop: spacing.md, paddingHorizontal: spacing.xl, borderRadius: radii.full, backgroundColor: colors.surfaceSoft, borderWidth: 1, borderColor: colors.hairline },
-  followPrimary: { backgroundColor: colors.violet500, borderColor: colors.violet500 },
-  followSpace: { height: 44, marginTop: spacing.md },
-  followLabel: { fontSize: 15, fontWeight: '700', color: colors.foreground },
-  followLabelPrimary: { color: colors.primaryOn },
-  error: { marginTop: spacing.sm, fontSize: 13, textAlign: 'center', color: colors.red300 },
+  pill: { paddingHorizontal: spacing.lg },
+  pillLabel: { fontSize: 14, fontWeight: '600', color: '#fff' },
+  followWidth: { width: 100 },
 }));

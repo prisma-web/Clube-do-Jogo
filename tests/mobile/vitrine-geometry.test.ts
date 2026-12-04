@@ -3,6 +3,8 @@ import { test } from 'node:test';
 import { BACKDROP_BASE_SCALE, backdropPanelOutline, framingAfterPan, type BackdropBand } from '@clube-do-jogo/domain';
 import {
   coverTransform,
+  edgeClip,
+  handLayout,
   movePositions,
   orderFromPositions,
   reorderSlot,
@@ -28,8 +30,49 @@ test('panels split the band with the same slanted cuts as the domain outline', (
   close(edgeXAt(cut, 0, 160), outline[0].x, 'top of the cut sits on the outline');
   close(edgeXAt(cut, 160, 160), outline[3].x, 'bottom of the cut sits on the outline');
   close(edgeXAt(cut, 0, 160), 140, 'top of the first cut leans right by lean x cut');
-  close(Math.tan((cut.skewDeg * Math.PI) / 180) * -80, 40, 'the skew reproduces the top offset from the centre');
+  close(Math.tan(cut.angle) * 80, 40, 'the angle reproduces the top offset from the centre');
   assert.equal(panels[0].right!.x, 101, 'the right edge overlaps by one pixel');
+});
+
+const rotate = (point: { x: number; y: number }, angle: number) => ({
+  x: point.x * Math.cos(angle) - point.y * Math.sin(angle),
+  y: point.x * Math.sin(angle) + point.y * Math.cos(angle),
+});
+
+const place = (point: { x: number; y: number }, size: { width: number; height: number }, at: { x: number; y: number }, angle: number) => {
+  const turned = rotate({ x: point.x - size.width / 2, y: point.y - size.height / 2 }, angle);
+  return { x: at.x + size.width / 2 + turned.x, y: at.y + size.height / 2 + turned.y };
+};
+
+test('a rotated clip keeps the picture in place and cuts exactly along the slanted edge', () => {
+  const band: BackdropBand = { width: 384, height: 224, cut: 56, leans: [1.4, -0.6] };
+  for (const { left, right } of vitrinePanels(band)) {
+    for (const [edge, side] of [[left, 'left'], [right, 'right']] as const) {
+      if (!edge) continue;
+      const clip = edgeClip(edge, side, band);
+      for (const point of [{ x: 0, y: 0 }, { x: 384, y: 0 }, { x: 384, y: 224 }, { x: 0, y: 224 }, { x: 150, y: 90 }]) {
+        const inClip = place(point, band, clip.inner, -edge.angle);
+        const onScreen = place(inClip, clip, clip.outer, edge.angle);
+        close(onScreen.x, point.x);
+        close(onScreen.y, point.y);
+        const cutX = edgeXAt(edge, point.y, band.height);
+        const kept = inClip.x >= 0 && inClip.x <= clip.width && inClip.y >= 0 && inClip.y <= clip.height;
+        assert.equal(kept, side === 'left' ? point.x >= cutX : point.x <= cutX, `${side} ${point.x},${point.y}`);
+      }
+      const top = place({ x: edgeXAt(edge, 0, band.height), y: 0 }, band, clip.inner, -edge.angle);
+      close(top.x, side === 'left' ? 0 : clip.width, 'the seam is the border of the clip');
+    }
+  }
+});
+
+test('up to three favourites are centred; more of them scroll with the fourth peeking', () => {
+  const three = handLayout(3, 384);
+  assert.equal(three.scrolls, false);
+  close(three.inset * 2 + three.cardWidth + three.step * 2, 384);
+  const four = handLayout(4, 384);
+  assert.equal(four.scrolls, true);
+  const fourthStart = four.inset + four.step * 3;
+  assert.ok(fourthStart < 384 && fourthStart + four.cardWidth > 384);
 });
 
 test('cover framing matches CSS object-position with scale around the focus', () => {
