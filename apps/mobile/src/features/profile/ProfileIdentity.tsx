@@ -1,22 +1,29 @@
-import { Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import type { AvatarCrop } from '@clube-do-jogo/domain';
 import { Avatar } from '@/components/Avatar';
-import { radii, spacing, themedStyles, typography } from '@/theme';
+import { pressedStyle, radii, spacing, themedStyles, typography } from '@/theme';
 import { PORTRAIT_BELOW, PORTRAIT_SIZE } from './vitrine-geometry';
 
 const AVATAR_RING = 4;
 
-export function ProfileIdentity({ name, avatarUrl, avatarCrop }: {
+export function ProfileIdentity({ name, avatarUrl, avatarCrop, onOpenPhoto }: {
   name: string | null | undefined;
   avatarUrl: string | null | undefined;
   avatarCrop?: AvatarCrop | null;
+  onOpenPhoto?: () => void;
 }) {
   const styles = useStyles();
   return (
     <View style={styles.identity}>
-      <View style={styles.avatarRing}>
+      <Pressable
+        onPress={onOpenPhoto}
+        disabled={!onOpenPhoto}
+        accessibilityRole={onOpenPhoto ? 'imagebutton' : undefined}
+        accessibilityLabel={onOpenPhoto ? `Ampliar foto de ${name || 'membro'}` : undefined}
+        style={pressedStyle(styles.avatarRing)}
+      >
         <Avatar uri={avatarUrl} crop={avatarCrop} name={name} size={PORTRAIT_SIZE} />
-      </View>
+      </Pressable>
       <Text style={styles.name} numberOfLines={2} accessibilityRole="header">{name || 'Membro'}</Text>
     </View>
   );
