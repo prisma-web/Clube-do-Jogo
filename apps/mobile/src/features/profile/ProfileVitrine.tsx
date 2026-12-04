@@ -5,7 +5,7 @@ import { useRouter } from 'expo-router';
 import Animated, { useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import {
   backdropIntensity,
-  backdropTone,
+  profileCoverTone,
   type AvatarCrop,
 } from '@clube-do-jogo/domain';
 import { imageArrival } from '@/lib/image-arrival';
@@ -41,7 +41,7 @@ export function ProfileVitrine({ userId, name, bio, avatarUrl, avatarCrop, child
           cuts={showcase?.cuts}
           games={games}
           framing={framing}
-          tone={backdropTone(showcase?.tone)}
+          tone={profileCoverTone(showcase)}
           intensity={backdropIntensity(showcase?.intensity)}
           width={width}
           blank={settled}

@@ -19,7 +19,8 @@ export interface ProfileShowcase {
 
 export type ProfileCover = Omit<ProfileShowcase, 'genres'>;
 
-export const DEFAULT_SHOWCASE: ProfileShowcase = { gameIds: null, games: [], tone: null, framing: null, intensity: null, cuts: null, genres: [] };
+export const NO_COVER: ProfileCover = { gameIds: null, games: [], tone: null, framing: null, intensity: null, cuts: null };
+export const DEFAULT_SHOWCASE: ProfileShowcase = { ...NO_COVER, genres: [] };
 
 const UNDEFINED_COLUMN = '42703';
 const UNKNOWN_FIELD = 'PGRST204';
@@ -27,7 +28,7 @@ const UNIQUE_VIOLATION = '23505';
 
 export async function fetchProfileShowcase(supabase: DataSupabaseClient, userId: string): Promise<ProfileShowcase> {
   const showcase = await readShowcase(supabase, userId);
-  if (!showcase.gameIds) return showcase;
+  if (!showcase.gameIds?.length) return showcase;
   const { data, error } = await supabase.from('games').select('id,title,image_url').in('id', showcase.gameIds);
   if (error) throw error;
   return { ...showcase, games: data ?? [] };
@@ -54,7 +55,7 @@ function showcaseOf(data: unknown): ProfileShowcase {
     favorite_genres?: string[] | null;
   };
   return {
-    gameIds: row.backdrop_game_ids?.length ? row.backdrop_game_ids : null,
+    gameIds: row.backdrop_game_ids ?? null,
     games: [],
     tone: row.backdrop_tone ?? null,
     framing: row.backdrop_framing && typeof row.backdrop_framing === 'object' ? row.backdrop_framing : null,
@@ -66,7 +67,7 @@ function showcaseOf(data: unknown): ProfileShowcase {
 
 export async function saveProfileShowcase(supabase: DataSupabaseClient, userId: string, showcase: ProfileCover): Promise<void> {
   const cover = {
-    backdrop_game_ids: showcase.gameIds?.length ? showcase.gameIds.slice(0, FAVORITE_SLOTS) : null,
+    backdrop_game_ids: showcase.gameIds?.slice(0, FAVORITE_SLOTS) ?? null,
     backdrop_tone: showcase.tone,
     backdrop_framing: showcase.framing as Json,
     backdrop_intensity: showcase.intensity,

@@ -181,6 +181,7 @@ test("favorites (all shown, in order, hideable) and the profile cover", async ({
   await page.getByRole("button", { name: "Editar vitrine" }).click();
   await page.getByRole("menuitem", { name: "Editar capa" }).click();
   const vitrine = page.getByRole("dialog", { name: "Editar capa" });
+  await vitrine.getByRole("button", { name: "Usar meus favoritos" }).click();
   await expect(
     vitrine.getByRole("button", { name: "Tirar Portal do fundo" }),
   ).toBeVisible();

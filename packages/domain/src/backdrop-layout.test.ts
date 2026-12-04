@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  COVER_CURVE,
   backdropLeans,
   backdropPanelAt,
   backdropPanelFrame,
@@ -21,6 +22,12 @@ import { coverSize, type FrameSize } from './cover-framing';
 
 const near = (actual: number, expected: number, label: string) =>
   assert.ok(Math.abs(actual - expected) < 1e-6, `${label}: ${actual} ≠ ${expected}`);
+
+test('the curve under the cover clears the avatar at three quarters of its height, and starts below its top', () => {
+  const { below, radiusY, clear } = COVER_CURVE;
+  assert.ok(Math.abs(1 + below - radiusY * clear - 0.75) < 0.01);
+  assert.ok(1 + below - radiusY > 0.4);
+});
 
 test('leans: one per seam, alternating sides, stable for a seed', () => {
   assert.deepEqual(backdropLeans(1, 'perfil'), []);

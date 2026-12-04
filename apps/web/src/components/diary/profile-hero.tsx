@@ -2,8 +2,8 @@
 
 import { useRef, useState } from "react";
 import { ChevronLeft, Gamepad2, Heart, Palette, Pencil, Share2, Tags, UserRound } from "lucide-react";
-import { DEFAULT_SHOWCASE, fetchProfileShowcase, saveProfileShowcase, type ProfileCover, type ProfileShowcase } from "@clube-do-jogo/data";
-import { automaticCover, backdropFraming, backdropGames, backdropIntensity, backdropTone, isFavoriteHidden } from "@clube-do-jogo/domain";
+import { DEFAULT_SHOWCASE, NO_COVER, fetchProfileShowcase, saveProfileShowcase, type ProfileCover, type ProfileShowcase } from "@clube-do-jogo/data";
+import { automaticCover, backdropFraming, backdropIntensity, profileCoverFollowsFavorites, profileCoverGames, profileCoverTone, isFavoriteHidden } from "@clube-do-jogo/domain";
 import { overMediaButton } from "@/components/game-hero";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { useAppBack } from "@/components/ui/page";
@@ -69,13 +69,15 @@ export const ProfileHero = personal(function ProfileHero({
 
   const entries = stats.data?.visible === false ? [] : favorites.data || [];
   const shown = entries.filter((entry) => !isFavoriteHidden(entry)).map((entry) => entry.game);
-  const needsLibrary = showcase.data?.gameIds === null && favorites.data !== undefined && !automaticCover(entries).length;
+  const suggested = automaticCover(entries);
+  const followsFavorites = profileCoverFollowsFavorites(showcase.data);
+  const needsLibrary = (mine || followsFavorites) && favorites.data !== undefined && !suggested.length;
   const logs = useDiaryLogs(needsLibrary ? profileId : null);
   const played = [...(logs.data?.entries ?? []), ...library].map((entry) => entry.game);
   const loading =
     stats.isInitialLoading || favorites.isInitialLoading || showcase.isInitialLoading || (needsLibrary && logs.isInitialLoading);
-  const games = backdropGames(
-    showcase.data?.gameIds,
+  const games = profileCoverGames(
+    showcase.data,
     [...entries.map((entry) => entry.game), ...(showcase.data?.games ?? [])],
     automaticCover(entries, played),
   );
@@ -115,7 +117,7 @@ export const ProfileHero = personal(function ProfileHero({
             panels={panels}
             seed={profileId}
             cuts={showcase.data?.cuts}
-            tone={backdropTone(showcase.data?.tone)}
+            tone={profileCoverTone(showcase.data)}
             intensity={backdropIntensity(showcase.data?.intensity)}
             className={cn(BACKDROP_BOX, "min-[900px]:rounded-t-card")}
           />
@@ -202,11 +204,12 @@ export const ProfileHero = personal(function ProfileHero({
             frameRef={frameRef}
             identity={identity}
             games={games}
+            suggested={suggested}
             options={loading ? undefined : favorites.data && [...entries.map((entry) => entry.game), ...(entries.length ? [] : played)]}
             showcase={showcase.data}
             read={async () => (await Promise.all([favorites.refresh(), showcase.refresh()])).every(Boolean)}
             onSave={(next) => saveShowcase(next, "Capa salva")}
-            onRestore={(next) => saveShowcase(next, "A capa voltou a acompanhar seus favoritos")}
+            onRestore={() => saveShowcase(NO_COVER, "Capa padrão de volta")}
           />
         </>
       )}

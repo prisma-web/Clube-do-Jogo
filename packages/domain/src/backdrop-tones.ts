@@ -7,9 +7,11 @@ export interface BackdropTone {
   hue: number;
   saturation: number;
   depth: number;
+  lightness: number;
 }
 
-export const DEFAULT_BACKDROP_TONE = 'accent';
+export const DEFAULT_BACKDROP_TONE = 'light-gray';
+const ACCENT_TONE = 'accent';
 export const DEFAULT_BACKDROP_INTENSITY = 90;
 
 export function backdropIntensity(value: unknown): number {
@@ -18,16 +20,18 @@ export function backdropIntensity(value: unknown): number {
     : DEFAULT_BACKDROP_INTENSITY;
 }
 
-const tone = (key: string, label: string, hue: number, saturation: number, depth = 1): BackdropTone => ({
+const tone = (key: string, label: string, hue: number, saturation: number, depth = 1, lightness = 50): BackdropTone => ({
   key,
   label,
   hue,
   saturation,
   depth,
+  lightness,
 });
 
 export const BACKDROP_TONES: readonly BackdropTone[] = [
-  tone('accent', 'Cor do app', 0, 0),
+  tone(DEFAULT_BACKDROP_TONE, 'Cinza claro', 0, 0, 1.1, 88),
+  tone(ACCENT_TONE, 'Cor do app', 0, 0),
   tone('red', 'Vermelho', 0, 70),
   tone('orange', 'Laranja', 24, 80),
   tone('amber', 'Âmbar', 40, 85),
@@ -54,11 +58,35 @@ export const BACKDROP_TONES: readonly BackdropTone[] = [
 ];
 
 export function backdropTone(key: string | null | undefined): BackdropTone {
-  return BACKDROP_TONES.find((entry) => entry.key === key) ?? BACKDROP_TONES[0];
+  return (BACKDROP_TONES.find((entry) => entry.key === key) ?? BACKDROP_TONES.find((entry) => entry.key === ACCENT_TONE))!;
 }
 
 export function backdropToneTints(tone: BackdropTone): boolean {
-  return tone.key === DEFAULT_BACKDROP_TONE || tone.saturation > 0;
+  return tone.key === ACCENT_TONE || tone.saturation > 0;
+}
+
+export function backdropToneColor(tone: BackdropTone, accent: string, shade = 1): string {
+  return tone.key === ACCENT_TONE ? accent : `hsl(${tone.hue}, ${tone.saturation}%, ${Math.round(tone.lightness * shade)}%)`;
+}
+
+export interface SavedCover {
+  gameIds: readonly string[] | null;
+  tone: string | null;
+  framing: unknown;
+  intensity: number | null;
+  cuts: readonly number[] | null;
+}
+
+export function hasProfileCover(saved: SavedCover | null | undefined): boolean {
+  return Boolean(saved && [saved.gameIds, saved.tone, saved.framing, saved.intensity, saved.cuts].some((value) => value !== null));
+}
+
+export function profileCoverTone(saved: SavedCover | null | undefined): BackdropTone {
+  return backdropTone(hasProfileCover(saved) ? saved!.tone : DEFAULT_BACKDROP_TONE);
+}
+
+export function profileCoverFollowsFavorites(saved: SavedCover | null | undefined): boolean {
+  return hasProfileCover(saved) && saved!.gameIds === null;
 }
 
 interface CoverGame {
@@ -79,13 +107,14 @@ export function automaticCover<T extends CoverGame>(
   return pick(library.filter((game) => !known.has(game.id)));
 }
 
-export function backdropGames<T extends { id: string }>(
-  chosen: readonly string[] | null | undefined,
+export function profileCoverGames<T extends { id: string }>(
+  saved: SavedCover | null | undefined,
   known: readonly T[],
   automatic: readonly T[],
 ): T[] {
+  if (!hasProfileCover(saved) || saved!.gameIds?.length === 0) return [];
   const byId = new Map(known.map((game) => [game.id, game]));
-  const picked = (chosen || []).map((id) => byId.get(id)).filter((game): game is T => Boolean(game));
+  const picked = (saved!.gameIds ?? []).map((id) => byId.get(id)).filter((game): game is T => Boolean(game));
   return (picked.length ? picked : [...automatic]).slice(0, FAVORITE_SLOTS);
 }
 

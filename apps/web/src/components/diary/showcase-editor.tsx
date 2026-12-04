@@ -1,17 +1,20 @@
 "use client";
 
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
-import { Check, Plus, RotateCcw, X } from "lucide-react";
+import { Check, Heart, Plus, RotateCcw, X } from "lucide-react";
 import {
   BACKDROP_TONES,
   backdropFraming,
   backdropIntensity,
   backdropTone,
+  backdropToneColor,
   backdropToneTints,
+  profileCoverFollowsFavorites,
+  profileCoverTone,
   DEFAULT_BACKDROP_INTENSITY,
-  DEFAULT_BACKDROP_TONE,
   DEFAULT_FRAMING,
   framingToStore,
+  hasProfileCover,
   type BackdropFraming,
   type BackdropTone,
 } from "@clube-do-jogo/domain";
@@ -28,8 +31,7 @@ import { ShowcaseStage, type StagePanel } from "./showcase-stage";
 
 const BACKDROP_MAX = 5;
 
-const swatchColor = (tone: BackdropTone) =>
-  tone.key === "accent" ? "var(--accent)" : `hsl(${tone.hue} ${tone.saturation}% ${Math.round(46 * tone.depth)}%)`;
+const swatchColor = (tone: BackdropTone) => backdropToneColor(tone, "var(--accent)", 0.92 * tone.depth);
 
 function showcaseOf(
   games: readonly ShowcaseGame[],
@@ -40,12 +42,12 @@ function showcaseOf(
 ): ProfileCover {
   const ids = games.map((game) => game.id);
   return {
-    gameIds: ids.length ? ids : null,
+    gameIds: ids,
     games: [...games],
-    tone: tone === DEFAULT_BACKDROP_TONE ? null : tone,
+    tone,
     intensity: intensity === DEFAULT_BACKDROP_INTENSITY ? null : intensity,
     framing: framingToStore(framing, ids),
-    cuts,
+    cuts: ids.length ? cuts : null,
   };
 }
 
@@ -108,6 +110,7 @@ function Editor({
   frameRef,
   identity,
   startingGames,
+  suggested,
   options,
   initial,
   onSave,
@@ -118,14 +121,15 @@ function Editor({
   frameRef?: RefObject<HTMLElement | null>;
   identity: ReactNode;
   startingGames: readonly ShowcaseGame[];
+  suggested: readonly ShowcaseGame[];
   options: readonly ShowcaseGame[];
   initial: ProfileCover;
   onSave: (showcase: ProfileCover) => Promise<void>;
-  onRestore: (showcase: ProfileCover) => Promise<void>;
+  onRestore: () => Promise<void>;
   onDirtyChange: (dirty: boolean) => void;
 }) {
   const [games, setGames] = useState(startingGames);
-  const [tone, setTone] = useState(backdropTone(initial.tone).key);
+  const [tone, setTone] = useState(profileCoverTone(initial).key);
   const [intensity, setIntensity] = useState(backdropIntensity(initial.intensity));
   const [framing, setFraming] = useState<Record<string, BackdropFraming>>(() =>
     Object.fromEntries(startingGames.map((game) => [game.id, backdropFraming(initial.framing, game.id)])),
@@ -146,7 +150,6 @@ function Editor({
   const byId = new Map([...startingGames, ...options].map((game) => [game.id, game]));
   const chosen = new Set(games.map((game) => game.id));
   const rest = [...byId.values()].filter((game) => !chosen.has(game.id));
-  const empty = !games.length && rest.length > 0;
   const full = games.length >= BACKDROP_MAX;
   const currentTone = backdropTone(tone);
   const sort = useSortable({
@@ -180,9 +183,9 @@ function Editor({
     }
   }
   const save = async () => {
-    if (dirty && !empty) await submit(() => onSave(next));
+    if (dirty) await submit(() => onSave(next));
   };
-  const restore = () => submit(() => onRestore({ ...next, gameIds: null, games: [], framing: null, cuts: null }));
+  const restore = () => submit(onRestore);
 
   return (
     <form
@@ -220,14 +223,23 @@ function Editor({
             {games.length}/{BACKDROP_MAX}
           </span>
         </h3>
-        {initial.gameIds ? (
-          <Button variant="tinted" size="sm" className="mb-3 sm:ml-4" disabled={saving} onClick={() => void restore()}>
-            <RotateCcw aria-hidden />
-            Restaurar capa automática
-          </Button>
-        ) : (
-          <p className="list-note mb-2 px-4 text-footnote text-label-2">Automática: acompanha seus favoritos até você mudar algo aqui.</p>
+        {profileCoverFollowsFavorites(initial) && (
+          <p className="list-note mb-2 px-4 text-footnote text-label-2">Acompanha seus favoritos até você mudar algo aqui.</p>
         )}
+        <div className="mb-3 flex flex-wrap gap-2 empty:hidden sm:ml-4">
+          {!games.length && suggested.length > 0 && (
+            <Button variant="tinted" size="sm" disabled={saving} onClick={() => setGames(suggested)}>
+              <Heart aria-hidden />
+              Usar meus favoritos
+            </Button>
+          )}
+          {hasProfileCover(initial) && (
+            <Button variant="tinted" size="sm" disabled={saving} onClick={() => void restore()}>
+              <RotateCcw aria-hidden />
+              Voltar à capa padrão
+            </Button>
+          )}
+        </div>
         {games.length > 0 && (
           <ol className={cn("card relative divide-y divide-separator", sort.draggingId ? "overflow-visible" : "overflow-hidden")}>
             {sort.render((id) => {
@@ -313,8 +325,7 @@ function Editor({
             {error}
           </Notice>
         )}
-        {empty && <p className="mb-2 text-center text-footnote text-label-2">Escolha pelo menos um jogo para o fundo.</p>}
-        <Button type="submit" block loading={saving} disabled={!dirty || empty}>
+        <Button type="submit" block loading={saving} disabled={!dirty}>
           Salvar capa
         </Button>
       </div>
@@ -329,6 +340,7 @@ export function ShowcaseEditor({
   frameRef,
   identity,
   games,
+  suggested,
   options,
   showcase,
   read,
@@ -341,11 +353,12 @@ export function ShowcaseEditor({
   frameRef?: RefObject<HTMLElement | null>;
   identity: ReactNode;
   games: readonly ShowcaseGame[];
+  suggested: readonly ShowcaseGame[];
   options: readonly ShowcaseGame[] | undefined;
   showcase: ProfileCover | undefined;
   read: () => Promise<boolean>;
   onSave: (showcase: ProfileCover) => Promise<void>;
-  onRestore: (showcase: ProfileCover) => Promise<void>;
+  onRestore: () => Promise<void>;
 }) {
   const [dirty, setDirty] = useState(false);
   return (
@@ -367,6 +380,7 @@ export function ShowcaseEditor({
               frameRef={frameRef}
               identity={identity}
               startingGames={games}
+              suggested={suggested}
               options={options}
               initial={showcase}
               onSave={onSave}
