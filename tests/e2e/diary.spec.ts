@@ -14,7 +14,7 @@ test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
 });
 
-test("logging the cycle game from its page (status and stars) updates the club progress", async ({
+test("starting and finishing the cycle game from its page updates the club progress", async ({
   page,
 }) => {
   const player = await createAccount("Jogadora");
@@ -35,11 +35,19 @@ test("logging the cycle game from its page (status and stars) updates the club p
       name: new RegExp(`^Jogo de \\S+ ${club.name} · Ciclo atual`),
     }),
   ).toHaveAttribute("href", new RegExp(`/c/${club.slug}`));
-  await page.getByRole("button", { name: "Definir status do jogo" }).click();
-  await page.getByRole("menuitem", { name: "Jogando" }).click();
-  await expect(
-    page.getByRole("button", { name: "Status: Jogando. Alterar" }),
-  ).toBeVisible();
+  const actions = page.getByRole("group", { name: "Registrar Portal" });
+  await actions.getByRole("button", { name: "Comecei a jogar" }).click();
+  await expect(actions.getByRole("button", { name: "Pausei" })).toBeVisible();
+  await expect
+    .poll(async () => {
+      const { data } = await admin
+        .from("game_statuses")
+        .select("status")
+        .eq("user_id", player.id)
+        .maybeSingle();
+      return data?.status;
+    })
+    .toBe("playing");
 
   await page.goto(`/c/${club.slug}?aba=membros`);
   await settle(page);
@@ -47,27 +55,31 @@ test("logging the cycle game from its page (status and stars) updates the club p
   await expect(progress.getByText("Jogando", { exact: true })).toBeVisible();
 
   await openGame(page, portal);
-  await page.getByRole("button", { name: "Registrar", exact: true }).click();
-  const sheet = page.getByRole("dialog", { name: "Registrar" });
-  const stars = sheet.getByRole("slider", { name: "Nota" });
+  await actions.getByRole("button", { name: "Terminei" }).click();
+  const sheet = page.getByRole("dialog", { name: "Terminei" });
+  const stars = sheet.getByRole("slider", { name: "Nota", exact: true });
   await stars.focus();
   for (let step = 0; step < 8; step++) await stars.press("ArrowRight");
   await expect(stars).toHaveAttribute("aria-valuetext", "4 de 5 estrelas");
   await sheet
-    .getByRole("combobox", { name: "Status depois da sessão" })
-    .click();
-  await page.getByRole("option", { name: "Finalizado" }).click();
-  await sheet
-    .getByRole("textbox", { name: "Resenha" })
+    .getByRole("textbox", { name: "O que você achou?" })
     .fill("As câmaras finais são as melhores.");
   await sheet.getByRole("button", { name: "Salvar" }).click();
   await expect(sheet).toBeHidden();
+  const latest = page.getByRole("region", { name: "Seus registros" });
+  await expect(latest).toContainText("As câmaras finais são as melhores.");
   await expect(
-    page.getByRole("button", { name: "Status: Finalizado. Alterar" }),
+    latest.getByRole("img", { name: "4 de 5 estrelas" }),
   ).toBeVisible();
-  await expect(
-    page.getByRole("img", { name: "4 de 5 estrelas" }).first(),
-  ).toBeVisible();
+  await expect
+    .poll(async () => {
+      const { data } = await admin
+        .from("game_logs")
+        .select("status_after")
+        .eq("user_id", player.id);
+      return data;
+    })
+    .toEqual([{ status_after: "finished" }]);
 
   const { data: row } = await admin
     .from("game_progress")
@@ -92,14 +104,14 @@ test("logging the cycle game from its page (status and stars) updates the club p
   ).toBeVisible();
 });
 
-test("a note written on the game's notes page stays there and is counted on the game page", async ({
+test("a note written on the game's notes page stays there", async ({
   page,
 }) => {
   const writer = await createAccount("Anotadora");
   await signIn(page, writer);
   const hades = await catalogGame(page, "Hades");
   await openGame(page, hades);
-  await page.getByRole("link", { name: "Anotações" }).click();
+  await page.getByRole("link", { name: "Anotar" }).click();
   await expect(page).toHaveURL(
     new RegExp(`/jogos/${hades.id}/anotacoes$`),
     NAVIGATION,
@@ -113,8 +125,6 @@ test("a note written on the game's notes page stays there and is counted on the 
   await expect(timeline.getByText(note)).toBeVisible();
   await page.reload();
   await expect(timeline.getByText(note)).toBeVisible();
-  await openGame(page, hades);
-  await expect(page.getByRole("link", { name: /Anotações\s*1/ })).toBeVisible();
 });
 
 test("favorites (all shown, in order, hideable) and the profile cover", async ({
@@ -138,10 +148,9 @@ test("favorites (all shown, in order, hideable) and the profile cover", async ({
   if (error) throw error;
   const portal = await catalogGame(page, "Portal");
   await openGame(page, portal);
-  await page.getByRole("button", { name: "Adicionar aos favoritos" }).click();
-  await expect(
-    page.getByRole("button", { name: "Remover dos favoritos" }),
-  ).toBeVisible();
+  const favorite = page.getByRole("button", { name: "Favorito", exact: true });
+  await favorite.click();
+  await expect(favorite).toHaveAttribute("aria-pressed", "true");
 
   await page.goto("/perfil");
   await settle(page);
@@ -219,7 +228,7 @@ test("add a game to a new list from its page", async ({ page }) => {
   await signIn(page, person);
   const celeste = await catalogGame(page, "Celeste");
   await openGame(page, celeste);
-  await page.getByRole("button", { name: "Adicionar a uma lista" }).click();
+  await page.getByRole("button", { name: "Lista", exact: true }).click();
   const sheet = page.getByRole("dialog", { name: "Adicionar a uma lista" });
   await expect(sheet.getByText("Você ainda não tem listas")).toBeVisible();
   await sheet.getByRole("button", { name: "Nova lista" }).click();

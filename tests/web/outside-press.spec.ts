@@ -54,13 +54,13 @@ for (const touch of [true, false]) {
 
     test("inside a sheet, a press outside a select or calendar closes only that panel", async ({ page }) => {
       await page.goto("/jogos/hades");
-      await page.getByRole("button", { name: "Registrar", exact: true }).click();
-      const sheet = page.getByRole("dialog", { name: "Registrar" });
+      await page.getByRole("button", { name: "Já joguei", exact: true }).click();
+      const sheet = page.getByRole("dialog", { name: "Já joguei" });
       await expect(sheet).toBeVisible({ timeout: 30_000 });
       await page.waitForTimeout(OPEN_MS);
       const panels = [
-        { trigger: sheet.getByRole("combobox", { name: "Status depois da sessão" }), panel: page.getByRole("listbox") },
-        { trigger: sheet.locator('[aria-haspopup="dialog"]').first(), panel: page.getByRole("dialog", { name: "Calendário" }) },
+        { trigger: sheet.getByRole("combobox", { name: "Plataforma" }), panel: page.getByRole("listbox") },
+        { trigger: sheet.getByRole("button", { name: "Outro dia" }), panel: page.getByRole("dialog", { name: "Outro dia" }) },
       ];
       for (const { trigger, panel } of panels) {
         await press(page, await centre(trigger));

@@ -23,15 +23,15 @@ test("Back closes the top layer (sheet, menu, hold menu) before navigating; URL 
   await openGame(page, portal);
   const gameUrl = page.url();
 
-  await page.getByRole("button", { name: "Registrar", exact: true }).click();
-  const sheet = page.getByRole("dialog", { name: "Registrar" });
+  await page.getByRole("button", { name: "Já joguei", exact: true }).click();
+  const sheet = page.getByRole("dialog", { name: "Já joguei" });
   await expect(sheet).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(sheet).toBeHidden();
   expect(page.url()).toBe(gameUrl);
 
-  await page.getByRole("button", { name: "Definir status do jogo" }).click();
-  const menu = page.getByRole("menu", { name: "Definir status do jogo" });
+  await page.getByRole("button", { name: "Abrir menu da conta" }).click();
+  const menu = page.getByRole("menu", { name: "Abrir menu da conta" });
   await expect(menu).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(menu).toBeHidden();
