@@ -3,6 +3,7 @@ import { FlatList, Pressable, View, useWindowDimensions, type FlatListProps } fr
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useGameActions } from '@/features/diary/GameActions';
+import { useScrollBottomSpace } from '@/hooks/use-scroll-bottom-space';
 import { useGameView } from '@/hooks/use-game-view';
 import type { DiaryGame } from '@/state/diary-queries';
 import { pressedStyle, radii, spacing, themedStyles, useThemeColors } from '@/theme';
@@ -46,6 +47,7 @@ export function GameCollection({ items, listRef, onPress, onMenu, contentContain
   const styles = useStyles();
   const { width } = useWindowDimensions();
   const [view, , { hydrated }] = useGameView();
+  const paddingBottom = useScrollBottomSpace();
   const inner = width - spacing.lg * 2;
   const columns = view === 'grid' ? gameColumns(inner) : 1;
   const cardWidth = gameCardWidth(inner, spacing.md);
@@ -70,7 +72,7 @@ export function GameCollection({ items, listRef, onPress, onMenu, contentContain
       numColumns={columns}
       keyExtractor={itemKey}
       columnWrapperStyle={columns > 1 ? styles.gridRow : undefined}
-      contentContainerStyle={[styles.content, contentContainerStyle]}
+      contentContainerStyle={[styles.content, { paddingBottom }, contentContainerStyle]}
       renderItem={renderItem}
     />
   );
@@ -94,7 +96,7 @@ export function GamePreview({ items, onPress, onMenu }: GameItemHandlers & { ite
 
 const useStyles = themedStyles(() => ({
   list: { flex: 1 },
-  content: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xxxl * 2 },
+  content: { paddingHorizontal: spacing.lg },
   gridRow: { gap: spacing.md, marginBottom: spacing.lg },
   preview: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.md, rowGap: spacing.lg },
   toggle: { width: 44, height: 44, borderRadius: radii.full, alignItems: 'center', justifyContent: 'center' },

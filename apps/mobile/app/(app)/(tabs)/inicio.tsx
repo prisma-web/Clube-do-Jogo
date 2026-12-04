@@ -9,6 +9,7 @@ import { ClubStrip, GotyCard, LogCard, PostCard } from '@/features/home/HomeCard
 import { SectionSkeleton, SectionTitle } from '@/features/home/HomeSection';
 import { GamesShelf, ListsShelf, PeopleShelf } from '@/features/home/HomeShelves';
 import { friendRows, homeRows, type HomeFilter, type HomeRow } from '@/features/home/home-rows';
+import { useScrollBottomSpace } from '@/hooks/use-scroll-bottom-space';
 import { useSectionTab } from '@/hooks/use-section-tab';
 import { useTabScrollToTop } from '@/hooks/use-tab-scroll-to-top';
 import { useApp } from '@/state/app-provider';
@@ -23,6 +24,7 @@ const FILTERS: ReadonlyArray<SwipeTabOption<HomeFilter>> = [
 export default function HomeScreen() {
   const styles = useStyles();
   const router = useRouter();
+  const paddingBottom = useScrollBottomSpace();
   const { ver } = useLocalSearchParams<{ ver?: string }>();
   const { isDemo } = useApp();
   const [filter, setFilter] = useSectionTab<HomeFilter>('todos');
@@ -81,7 +83,7 @@ export default function HomeScreen() {
         windowSize={7}
         refreshing={pulling}
         onRefresh={isDemo ? undefined : () => void refresh()}
-        contentContainerStyle={styles.list}
+        contentContainerStyle={[styles.list, { paddingBottom }]}
         ListHeaderComponent={
           <SegmentedTabs options={FILTERS} value={filter} onChange={setFilter} accessibilityLabel="De quem" style={styles.filter} />
         }
@@ -103,7 +105,7 @@ export default function HomeScreen() {
 
 const useStyles = themedStyles(() => ({
   noPad: { paddingHorizontal: 0, paddingTop: 0 },
-  list: { paddingHorizontal: spacing.lg, paddingTop: spacing.lg, paddingBottom: spacing.xxxl },
+  list: { paddingHorizontal: spacing.lg, paddingTop: spacing.lg },
   filter: { marginBottom: spacing.lg },
   empty: { gap: spacing.lg },
 }));

@@ -18,6 +18,7 @@ import { gameCoverUrl, mediaUrl } from '@/lib/media';
 import { ErrorState, EmptyState, LoadingState } from '@/components/StateViews';
 import { Fade } from '@/components/Fade';
 import { WithTabBar } from '@/components/TabBar';
+import { useScrollBottomSpace } from '@/hooks/use-scroll-bottom-space';
 import { useApp } from '@/state/app-provider';
 import { useGame, useLibrary } from '@/state/queries';
 import { useGameMedia, useGameMugshots, useUpdateProfile } from '@/state/profile-queries';
@@ -56,6 +57,7 @@ function GameDetail() {
   const styles = useStyles();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const paddingBottom = useScrollBottomSpace();
   const { id } = useLocalSearchParams<{ id: string }>();
   const gameId = String(id);
   const { isAdmin, isDemo, club, clubId, selectClub } = useApp();
@@ -183,7 +185,7 @@ function GameDetail() {
   return (
     <View style={styles.page}>
       <ScrollView
-        contentContainerStyle={{ paddingBottom: insets.bottom + spacing.xxxl * 2 }}
+        contentContainerStyle={{ paddingBottom }}
         refreshControl={<RefreshControl refreshing={gameQuery.isRefetching} onRefresh={() => { void gameQuery.refetch(); void diary.refetch(); }} tintColor={colors.violet400} progressViewOffset={insets.top} />}
       >
         <View style={styles.backdrop}>

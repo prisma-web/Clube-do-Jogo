@@ -9,6 +9,7 @@ import type { GameItem } from '@/components/GameCard';
 import { GameCollection, GamePreview, GameViewToggle, useGameHandlers } from '@/components/GameCollection';
 import { EmptyState, ErrorState, LoadingState } from '@/components/StateViews';
 import { useKeyboardHeight } from '@/hooks/use-keyboard-height';
+import { useScrollBottomSpace } from '@/hooks/use-scroll-bottom-space';
 import { useTabScrollToTop } from '@/hooks/use-tab-scroll-to-top';
 import { useShelves } from '@/state/diary-queries';
 import { useDiscoveryPages } from '@/state/library-queries';
@@ -107,7 +108,6 @@ export function GamesPanel({ search, order, onOrder, filters, onFilters, onKind 
   onOrder: (order: CatalogDiscoverSource) => void;
   onKind: OpenKind;
 }) {
-  const paddingBottom = spacing.xxxl;
   const listRef = useResultsList<GameItem>(search);
   const handlers = useGameHandlers();
   const query = useDiscoveryPages(order, {
@@ -124,7 +124,6 @@ export function GamesPanel({ search, order, onOrder, filters, onFilters, onKind 
       {...scrolling}
       listRef={listRef}
       items={items}
-      contentContainerStyle={{ paddingBottom }}
       onEndReached={() => loadMore(query)}
       onEndReachedThreshold={0.4}
       refreshing={query.isRefetching && !query.isFetchingNextPage}
@@ -159,7 +158,7 @@ function RowsPanel<T extends { id: string }>({ search, query, renderItem, header
   loading: string;
 }) {
   const styles = useStyles();
-  const paddingBottom = spacing.xxxl;
+  const paddingBottom = useScrollBottomSpace();
   const listRef = useResultsList<T>(search);
   return (
     <FlatList
@@ -244,7 +243,7 @@ const NO_GAMES: Game[] = [];
 export function OverviewPanel({ search, onKind }: { search: string; onKind: OpenKind }) {
   const colors = useThemeColors();
   const styles = useStyles();
-  const paddingBottom = spacing.xxxl;
+  const paddingBottom = useScrollBottomSpace();
   const scrollRef = useTabScrollToTop<ScrollView>();
   const handlers = useGameHandlers();
   const query = useSearchOverview(search);

@@ -18,10 +18,9 @@ import { spacing, themedStyles, useNativeTheme } from '@/theme';
 import { NierBackdrop } from '@/features/themes/NierBackdrop';
 import { keyboardOverlap, revealOffset } from '@/hooks/keyboard-core';
 import { panelStartOffset } from './swipe-tabs-core';
+import { useScrollBottomSpace } from '@/hooks/use-scroll-bottom-space';
 import { usePressCancelledByDrag } from '@/hooks/use-press-cancelled-by-drag';
 import { KeyboardState, useKeyboardHeight } from '@/hooks/use-keyboard-height';
-
-const SCROLL_BOTTOM_PADDING = spacing.xxxl * 2;
 
 type FormTarget = RefObject<View | null>;
 type Measurable = Pick<View, 'measureLayout'>;
@@ -91,11 +90,12 @@ function ScreenScrollBody({ children, contentContainerStyle, onRefresh, refreshi
   const theme = useNativeTheme();
   const styles = useStyles();
   const scrollRef = useRef<ScrollView | null>(null);
+  const paddingBottom = useScrollBottomSpace();
   useScrollToTop(scrollRef);
   return (
     <KeyboardAwareScrollView
       ref={scrollRef}
-      contentContainerStyle={[styles.content, { paddingBottom: SCROLL_BOTTOM_PADDING }, contentContainerStyle as object]}
+      contentContainerStyle={[styles.content, { paddingBottom }, contentContainerStyle as object]}
       refreshControl={onRefresh ? <RefreshControl refreshing={Boolean(refreshing)} onRefresh={onRefresh} tintColor={theme.colors.violet400} /> : undefined}
     >
       {children}
