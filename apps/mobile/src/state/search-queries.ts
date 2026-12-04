@@ -78,7 +78,7 @@ export function useSearchOverview(search: string) {
       const [games, lists, people] = await Promise.all([
         dataClient.readDiscoveryPage({ userId: userId!, isDemo, source: 'recent', filters: { search: search || undefined }, offset: 0, limit: OVERVIEW_GAMES }),
         isDemo ? { items: [], hasMore: false } : dataClient.explore.searchLists(others),
-        isDemo ? { items: [], hasMore: false } : dataClient.explore.searchPeople(others),
+        isDemo ? { items: [], hasMore: false } : dataClient.explore.searchPeople({ ...others, sort: search ? undefined : 'suggested' }),
       ]);
       return { games: { items: games.items.map(({ game }) => game), hasMore: games.hasMore }, lists, people };
     },
