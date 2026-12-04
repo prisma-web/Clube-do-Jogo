@@ -1,9 +1,9 @@
 import { useCallback } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import type { ExploreFriends, ExploreHome, StaffPost } from '@clube-do-jogo/domain';
+import { isFollowActive, personFollowState, toggledFollowState, type CommunityPerson, type ExploreFriends, type ExploreHome, type StaffPost } from '@clube-do-jogo/domain';
 import { useAppInternal } from './app-provider';
-import { useFollow } from './diary-queries';
 import { exploreKey, markHomeFollow } from './explore-cache';
+import { useFollow } from './follow-queries';
 
 type Context = ReturnType<typeof useAppInternal>;
 
@@ -46,13 +46,14 @@ export function useStaffPost(postId: string) {
 export function useFollowSuggestion() {
   const { queryClient, sessionEpoch, userId } = useAppInternal();
   const { mutateAsync } = useFollow();
-  return useCallback(async (personId: string, follow: boolean) => {
+  return useCallback(async (person: CommunityPerson) => {
     const scope = { sessionEpoch, userId };
-    markHomeFollow(queryClient, scope, personId, follow);
+    const state = personFollowState(person);
+    markHomeFollow(queryClient, scope, person.id, toggledFollowState(state, person.profile_locked === true));
     try {
-      await mutateAsync({ userId: personId, follow });
+      await mutateAsync({ userId: person.id, follow: !isFollowActive(state) });
     } catch {
-      markHomeFollow(queryClient, scope, personId, !follow);
+      markHomeFollow(queryClient, scope, person.id, state);
     }
   }, [mutateAsync, queryClient, sessionEpoch, userId]);
 }

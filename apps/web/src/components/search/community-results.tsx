@@ -53,7 +53,11 @@ function PersonRow({ person }: { person: CommunityPerson }) {
           {detail && <span className="block truncate text-footnote text-label-2">{detail}</span>}
         </span>
       </Link>
+<<<<<<< HEAD
       {user && <FollowButton userId={person.id} name={person.name} size="sm" />}
+=======
+      <FollowButton userId={person.id} name={person.name} locked={person.profile_locked} size="sm" />
+>>>>>>> t3/privacy-section-follow-requests
     </li>
   );
 }

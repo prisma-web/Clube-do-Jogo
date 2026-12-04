@@ -1,9 +1,9 @@
 import { useCallback } from 'react';
 import { useInfiniteQuery, useQuery, type InfiniteData } from '@tanstack/react-query';
 import { isSearchableQuery, type ListSearch, type PeopleSearch } from '@clube-do-jogo/data';
-import { PEOPLE_SUGGESTIONS, type CommunityList, type CommunityPerson, type ExplorePage, type ExploreSearch } from '@clube-do-jogo/domain';
+import { isFollowActive, PEOPLE_SUGGESTIONS, personFollowState, toggledFollowState, withFollowState, type CommunityList, type CommunityPerson, type ExplorePage, type ExploreSearch } from '@clube-do-jogo/domain';
 import { useAppInternal } from './app-provider';
-import { useFollow } from './diary-queries';
+import { useFollow } from './follow-queries';
 
 const PAGE_SIZE = 24;
 const OVERVIEW_GAMES = 6;
@@ -89,13 +89,13 @@ export function useFollowPerson(person: CommunityPerson) {
   const context = useAppInternal();
   const follow = useFollow();
   const { mutate } = follow;
-  const following = follow.isPending ? follow.variables.follow : person.i_follow;
+  const saved = personFollowState(person);
+  const state = follow.isPending ? toggledFollowState(saved, person.profile_locked === true) : saved;
   const { queryClient } = context;
   const toggle = useCallback(() => {
-    const next = !person.i_follow;
-    const patch = (item: CommunityPerson) => (item.id === person.id ? { ...item, i_follow: next } : item);
-    mutate({ userId: person.id, follow: next }, {
-      onSuccess: () => {
+    mutate({ userId: person.id, follow: !isFollowActive(personFollowState(person)) }, {
+      onSuccess: next => {
+        const patch = (item: CommunityPerson) => (item.id === person.id ? withFollowState(item, next) : item);
         for (const queryKey of [searchKey(context, 'people'), suggestionsKey(context)])
           queryClient.setQueriesData<PeoplePages>({ queryKey }, data => data && {
             ...data,
@@ -108,5 +108,5 @@ export function useFollowPerson(person: CommunityPerson) {
       },
     });
   }, [context, mutate, person, queryClient]);
-  return { following, toggle, pending: follow.isPending, failed: follow.isError };
+  return { state, toggle, pending: follow.isPending, failed: follow.isError };
 }

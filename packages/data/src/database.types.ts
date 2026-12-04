@@ -31,6 +31,7 @@ export type Database = {
         Row: {
           diary_visibility: string
           library_visibility: string
+          profile_locked: boolean
           push_enabled: boolean
           rating_scale: number
           use_club_theme: boolean
@@ -39,6 +40,7 @@ export type Database = {
         Insert: {
           diary_visibility?: string
           library_visibility?: string
+          profile_locked?: boolean
           push_enabled?: boolean
           rating_scale?: number
           use_club_theme?: boolean
@@ -47,6 +49,7 @@ export type Database = {
         Update: {
           diary_visibility?: string
           library_visibility?: string
+          profile_locked?: boolean
           push_enabled?: boolean
           rating_scale?: number
           use_club_theme?: boolean
@@ -1558,6 +1561,24 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      follow_requests: {
+        Row: {
+          created_at: string
+          requester_id: string
+          target_id: string
+        }
+        Insert: {
+          created_at?: string
+          requester_id: string
+          target_id: string
+        }
+        Update: {
+          created_at?: string
+          requester_id?: string
+          target_id?: string
+        }
+        Relationships: []
       }
       game_list_items: {
         Row: {
@@ -3344,6 +3365,10 @@ export type Database = {
         }
         Returns: Json
       }
+      answer_follow_request: {
+        Args: { accept: boolean; requester: string }
+        Returns: boolean
+      }
       api_gate: { Args: { bucket_name?: string }; Returns: string }
       approve_club_meeting: { Args: { target_meeting: string }; Returns: Json }
       archive_club: { Args: { target_club: string }; Returns: undefined }
@@ -3694,6 +3719,7 @@ export type Database = {
       }
       my_club_cards: { Args: never; Returns: Json }
       my_club_ids: { Args: { roles?: string[] }; Returns: string[] }
+      my_follow_requests: { Args: never; Returns: Json }
       my_followee_ids: { Args: never; Returns: string[] }
       normalize_invite_code: { Args: { raw: string }; Returns: string }
       normalized_spoiler_hint: {

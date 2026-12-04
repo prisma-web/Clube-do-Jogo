@@ -8,7 +8,7 @@ import { useAppRouter } from "@/hooks/use-app-router";
 import { largestImageUrl } from "@clube-do-jogo/domain";
 import { createClient } from "@/lib/supabase/client";
 import { fetchProfileWithGames } from "@/lib/data";
-import { audienceCode, diaryKeys, fetchPublicProfile, type ProfileAudience } from "@/lib/diary";
+import { audienceCode, diaryKeys, fetchPublicProfile, type ProfileAudience, type PublicProfile } from "@/lib/diary";
 import type { AvatarCrop, ProfileWithGames } from "@/lib/types";
 import { prefetchStaleQuery, queryKey, useStaleQuery } from "@/hooks/use-stale-query";
 import { useApp } from "./app-provider";
@@ -23,7 +23,7 @@ import { DelayedSkeleton, Skeleton } from "./ui/skeleton";
 import { TextField } from "./ui/text-field";
 import { FavoritesShowcaseSkeleton } from "./diary/favorites-showcase";
 import { ProfileSections } from "./diary/profile-diary-sections";
-import { ProfileHero } from "./diary/profile-hero";
+import { ClosedProfileHero, ProfileHero } from "./diary/profile-hero";
 import { ProfileAudienceProvider, SharedView, parseAudience } from "./diary/profile-audience";
 import { ProfilePreviewBanner } from "./diary/profile-preview-banner";
 import { useUrlDialog } from "@/hooks/use-url-state";
@@ -61,6 +61,14 @@ function ProfileScreen({ profileId, own, audience }: { profileId: string; own: b
   const supabase = useMemo(() => createClient(clubId), [clubId]);
   const { isDemo, user, refreshProfile, updateProfile } = useApp();
   const signedIn = Boolean(user);
+  const card = useStaleQuery<PublicProfile | null>(
+    diaryKeys.publicProfile(profileId),
+    () => fetchPublicProfile(supabase, profileId),
+    !isDemo,
+    { staleTime: SAME_READ_MS },
+  );
+  const locked = card.data?.profile_locked === true;
+  const closed = audience ? locked && !audience.follower : card.data?.can_view === false;
   const query = useStaleQuery(
     audience ? `profile-games:${profileId}:como:${audienceCode(audience)}` : `profile-games:${profileId}:${signedIn ? "in" : "out"}`,
     async (): Promise<ProfileWithGames> => {
@@ -75,7 +83,7 @@ function ProfileScreen({ profileId, own, audience }: { profileId: string; own: b
       };
     },
     true,
-    { staleTime: 120_000 },
+    { staleTime: 120_000, revision: closed },
   );
   const [name, setName] = useState("");
   const [bio, setBio] = useState("");
@@ -214,6 +222,42 @@ function ProfileScreen({ profileId, own, audience }: { profileId: string; own: b
   const person = data.profile;
   const photo = person.avatar_url === brokenPhoto ? null : person.avatar_url;
   const displayName = person.name?.trim() || "Membro do clube";
+  const identity = (
+    <header className="flex flex-col items-center text-center">
+      <ZoomableImage
+        source="profile-photo"
+        src={photo}
+        largeSrc={photo && largestImageUrl(photo)}
+        label={`Ampliar foto de ${displayName}`}
+        title={`foto de ${displayName}`}
+        className="flex rounded-full"
+      >
+        <Avatar
+          src={person.avatar_url}
+          crop={person.avatar_crop}
+          name={person.name}
+          onImageError={setBrokenPhoto}
+          className="size-[5.5rem] text-title2 ring-4 ring-[var(--bg)] sm:size-28"
+        />
+      </ZoomableImage>
+      <h1 className="font-display mt-2 max-w-full text-title2 text-label [overflow-wrap:anywhere] sm:text-large-title">
+        {displayName}
+      </h1>
+      {person.bio && (
+        <p className="mt-0.5 max-w-md truncate text-subhead text-label-2" title={person.bio}>
+          {person.bio}
+        </p>
+      )}
+    </header>
+  );
+  const backHref = own ? "/conta" : "/inicio";
+  if (closed)
+    return (
+      <div className="mx-auto w-full max-w-3xl space-y-8">
+        {banner}
+        <ClosedProfileHero profileId={profileId} locked={locked} name={displayName} identity={identity} backHref={backHref} />
+      </div>
+    );
   return (
     <div className="mx-auto w-full max-w-3xl space-y-8">
       {banner}
@@ -223,36 +267,9 @@ function ProfileScreen({ profileId, own, audience }: { profileId: string; own: b
         name={displayName}
         library={data.library}
         platforms={data.platforms}
-        backHref={own ? "/conta" : "/inicio"}
+        backHref={backHref}
         onEditProfile={() => editDialog.show()}
-        identity={
-          <header className="flex flex-col items-center text-center">
-            <ZoomableImage
-              source="profile-photo"
-              src={photo}
-              largeSrc={photo && largestImageUrl(photo)}
-              label={`Ampliar foto de ${displayName}`}
-              title={`foto de ${displayName}`}
-              className="flex rounded-full"
-            >
-              <Avatar
-                src={person.avatar_url}
-                crop={person.avatar_crop}
-                name={person.name}
-                onImageError={setBrokenPhoto}
-                className="size-[5.5rem] text-title2 ring-4 ring-[var(--bg)] sm:size-28"
-              />
-            </ZoomableImage>
-            <h1 className="font-display mt-2 max-w-full text-title2 text-label [overflow-wrap:anywhere] sm:text-large-title">
-              {displayName}
-            </h1>
-            {person.bio && (
-              <p className="mt-0.5 max-w-md truncate text-subhead text-label-2" title={person.bio}>
-                {person.bio}
-              </p>
-            )}
-          </header>
-        }
+        identity={identity}
       />
 
       <SharedView profileId={profileId}>

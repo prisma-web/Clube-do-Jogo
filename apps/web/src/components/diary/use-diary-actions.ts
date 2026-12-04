@@ -3,13 +3,16 @@
 import { useMemo } from "react";
 import {
   GAME_STATUS_LABELS,
+  followResultLabel,
+  followState,
   sortFavorites,
+  type FollowState,
   type GameList,
   type GameLog,
   type GameStatus,
   type ProfileStats,
 } from "@clube-do-jogo/domain";
-import { addFavorite, removeFavorite, saveFavoriteArrangement, type FavoritePlace } from "@clube-do-jogo/data";
+import { addFavorite, removeFavorite, saveFavoriteArrangement, saveFollow, type FavoritePlace, type FollowGraph } from "@clube-do-jogo/data";
 import { useToast } from "@/components/ui/toast";
 import {
   createList,
@@ -21,12 +24,12 @@ import {
   fetchFavorites,
   fetchGameDiary,
   fetchProfileStats,
+  fetchPublicProfile,
   fetchShelves,
   insertListItem,
   insertLog,
   logSetsStatus,
   reorderList,
-  saveFollow,
   saveListItemNote,
   saveStatus,
   updateList,
@@ -36,13 +39,13 @@ import {
   type DiaryGame,
   type DiaryPage,
   type FavoriteEntry,
-  type FollowGraph,
   type GameDiary,
   type ListDetail,
   type ListEntry,
   type ListInput,
   type ListSummary,
   type LogInput,
+  type PublicProfile,
   type ShelfEntry,
 } from "@/lib/diary";
 import { invalidateStaleQueries, setQueryData } from "@/hooks/use-stale-query";
@@ -266,43 +269,53 @@ export function useDiaryActions() {
       return { removed: place };
     }
 
-    async function setFollow(person: { id: string; name?: string | null }, follow: boolean, { quiet }: Quiet = {}): Promise<boolean> {
+    async function setFollow(person: { id: string; name?: string | null; locked?: boolean }, follow: boolean, { quiet }: Quiet = {}): Promise<boolean> {
       if (!me || person.id === me) return false;
-      const apply = async (following: boolean) => {
-        let changed = false;
+      const { id, locked } = person;
+      const apply = async (next: FollowState): Promise<FollowState> => {
+        const following = next === "following";
+        let before: FollowState | null = null;
         await patchQuery<FollowGraph>(cacheKey(diaryKeys.follows), (graph) => {
-          changed = graph.following.includes(person.id) !== following;
-          const rest = graph.following.filter((id) => id !== person.id);
-          return { ...graph, following: following ? [...rest, person.id] : rest };
+          before = followState({ following: graph.following.includes(id), requested: graph.requested.includes(id), locked });
+          const place = (ids: string[], placed: boolean) => [...ids.filter((other) => other !== id), ...(placed ? [id] : [])];
+          return { ...graph, following: place(graph.following, following), requested: place(graph.requested, next === "requested") };
         });
         const step = following ? 1 : -1;
-        await patchQuery<ProfileStats>(cacheKey(diaryKeys.stats(person.id)), (stats) =>
+        await patchQuery<ProfileStats>(cacheKey(diaryKeys.stats(id)), (stats) =>
           stats.visible && stats.is_following !== following
             ? { ...stats, is_following: following, followers: Math.max(0, stats.followers + step) }
             : stats,
         );
-        if (changed)
+        if (before && (before === "following") !== following)
           await patchQuery<ProfileStats>(cacheKey(diaryKeys.stats(me)), (stats) =>
             stats.visible ? { ...stats, following: Math.max(0, stats.following + step) } : stats,
           );
+        await patchQuery<PublicProfile | null>(cacheKey(diaryKeys.publicProfile(id)), (card) =>
+          card?.profile_locked && !following ? { ...card, can_view: false } : card,
+        );
+        return before ?? next;
       };
-      await apply(follow);
+      const closed = followState({ following: false, locked });
+      const expected = !follow ? closed : locked ? "requested" : "following";
+      const before = await apply(expected);
+      let after: FollowState = expected;
       try {
-        if (!isDemo) await saveFollow(supabase, person.id, follow);
+        if (!isDemo) after = (await saveFollow(supabase, id, follow)) ?? closed;
       } catch (error) {
-        await apply(!follow);
+        await apply(before);
         report(error);
         return false;
       }
-      const name = person.name || "esta pessoa";
-      if (!quiet)
+      if (after !== expected) await apply(after);
+      if (!quiet || after === "requested")
         show({
-          message: follow ? `Você segue ${name}` : `Você deixou de seguir ${name}`,
+          message: followResultLabel(before, after, person.name || "esta pessoa"),
           undo: () => void setFollow(person, !follow, { quiet: true }),
         });
       if (!isDemo) {
         invalidateStaleQueries("explore-friends");
-        refreshStats(person.id);
+        refreshStats(id);
+        void refreshQuery(cacheKey(diaryKeys.publicProfile(id)), () => fetchPublicProfile(supabase, id));
       }
       return true;
     }

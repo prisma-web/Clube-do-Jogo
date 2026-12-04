@@ -15,11 +15,12 @@ import {
   diaryKeys,
   fetchDiaryPage,
   fetchFollowPeople,
-  fetchPersonCard,
+  fetchPublicProfile,
   type FollowDirection,
   type FollowPeople,
+  type PublicProfile,
 } from "@/lib/diary";
-import type { PersonCard } from "@clube-do-jogo/domain";
+import { ClosedProfileNotice } from "./closed-profile";
 import { FollowButton } from "./follow-button";
 import { ListCard, ListCardSkeleton, ListGrid, useLists } from "./lists";
 import { LogDetailSheet, useLogDetailUrl } from "./log-detail-sheet";
@@ -30,14 +31,15 @@ import { personal, useDiary } from "./scope";
 
 function usePerson(profileId: string) {
   const { supabase, isDemo } = useDiary();
-  return useStaleQuery<PersonCard | null>(
-    `profile:card:${profileId}`,
-    () => (isDemo ? Promise.resolve({ id: profileId, name: "Membro", avatar_url: null }) : fetchPersonCard(supabase, profileId)),
+  return useStaleQuery<PublicProfile | null>(
+    diaryKeys.publicProfile(profileId),
+    () => fetchPublicProfile(supabase, profileId),
+    !isDemo,
   );
 }
 
-function Header({ profileId, title, person }: { profileId: string; title: string; person: PersonCard | null | undefined }) {
-  const { userId } = useDiary();
+function Header({ profileId, title, person }: { profileId: string; title: string; person: PublicProfile | null | undefined }) {
+  const { userId, isDemo } = useDiary();
   const back = profilePath(profileId, userId);
   return (
     <PageHeader
@@ -47,9 +49,9 @@ function Header({ profileId, title, person }: { profileId: string; title: string
       subtitle={
         person ? (
           <PersonLink person={person} className="font-medium text-label-2">
-            {person.id === userId ? "Você" : person.name}
+            {person.id === userId ? "Você" : person.name || "Membro"}
           </PersonLink>
-        ) : person === undefined ? (
+        ) : person === undefined && !isDemo ? (
           <span aria-hidden className="ui-skeleton inline-block h-4 w-32 rounded-control bg-fill-3 align-middle" />
         ) : null
       }
@@ -57,10 +59,12 @@ function Header({ profileId, title, person }: { profileId: string; title: string
   );
 }
 
-function Unavailable() {
-  return (
-    <EmptyState icon={<UserRound />} title="Perfil não encontrado" message="Este perfil não existe ou foi removido." />
-  );
+function ProfileContent({ person, children }: { person: PublicProfile | null | undefined; children: React.ReactNode }) {
+  if (person === null)
+    return <EmptyState icon={<UserRound />} title="Perfil não encontrado" message="Este perfil não existe ou foi removido." />;
+  if (person?.can_view === false)
+    return <ClosedProfileNotice profileId={person.id} name={person.name || "Membro"} locked={person.profile_locked === true} />;
+  return children;
 }
 
 function PeopleSkeleton() {
@@ -88,52 +92,52 @@ export const ProfilePeopleScreen = personal(function ProfilePeopleScreen({ profi
   return (
     <Page width="sm">
       <Header profileId={profileId} title={direction === "followers" ? "Seguidores" : "Seguindo"} person={person.data} />
-      <QueryState query={people} skeleton={<PeopleSkeleton />}>
-        {(page) =>
-          !page ? (
-            <Unavailable />
-          ) : page.total === 0 ? (
-            <EmptyState
-              icon={<UsersRound />}
-              title={
-                direction === "followers"
-                  ? self
-                    ? "Ninguém segue você ainda"
-                    : `Ninguém segue ${name} ainda`
-                  : self
-                    ? "Você ainda não segue ninguém"
-                    : `${name} ainda não segue ninguém`
-              }
-              message={self && direction === "following" ? "Encontre pessoas em Buscar › Pessoas." : undefined}
-            />
-          ) : (
-            <div className="space-y-2">
-              {page.people.length > 0 && (
-                <ul className="card divide-y divide-separator overflow-hidden">
-                  {page.people.map((entry) => (
-                    <li key={entry.id} className="flex min-h-[4rem] items-center gap-3 px-4 py-2">
-                      <PersonAvatar person={entry} decorative avatarClassName="size-10" />
-                      <span className="min-w-0 flex-1">
-                        <PersonLink person={entry} className="block truncate text-body text-label">
-                          {entry.is_self ? "Você" : entry.name}
-                        </PersonLink>
-                        {entry.bio && <span className="block truncate text-footnote text-label-2">{entry.bio}</span>}
-                      </span>
-                      {!entry.is_self && <FollowButton userId={entry.id} name={entry.name} size="sm" />}
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {page.hidden > 0 && (
-                <p className="px-4 text-footnote text-label-2">
-                  {page.people.length ? "E mais" : "São"} <span className="tabular">{page.hidden}</span>{" "}
-                  {page.hidden === 1 ? "pessoa cujo perfil você não vê" : "pessoas cujos perfis você não vê"}.
-                </p>
-              )}
-            </div>
-          )
-        }
-      </QueryState>
+      <ProfileContent person={person.data}>
+        <QueryState query={people} skeleton={<PeopleSkeleton />}>
+          {(page) =>
+            !page || page.total === 0 ? (
+              <EmptyState
+                icon={<UsersRound />}
+                title={
+                  direction === "followers"
+                    ? self
+                      ? "Ninguém segue você ainda"
+                      : `Ninguém segue ${name} ainda`
+                    : self
+                      ? "Você ainda não segue ninguém"
+                      : `${name} ainda não segue ninguém`
+                }
+                message={self && direction === "following" ? "Encontre pessoas em Buscar › Pessoas." : undefined}
+              />
+            ) : (
+              <div className="space-y-2">
+                {page.people.length > 0 && (
+                  <ul className="card divide-y divide-separator overflow-hidden">
+                    {page.people.map((entry) => (
+                      <li key={entry.id} className="flex min-h-[4rem] items-center gap-3 px-4 py-2">
+                        <PersonAvatar person={entry} decorative avatarClassName="size-10" />
+                        <span className="min-w-0 flex-1">
+                          <PersonLink person={entry} className="block truncate text-body text-label">
+                            {entry.is_self ? "Você" : entry.name}
+                          </PersonLink>
+                          {entry.bio && <span className="block truncate text-footnote text-label-2">{entry.bio}</span>}
+                        </span>
+                        {!entry.is_self && <FollowButton userId={entry.id} name={entry.name} locked={entry.profile_locked} size="sm" />}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {page.hidden > 0 && (
+                  <p className="px-4 text-footnote text-label-2">
+                    {page.people.length ? "E mais" : "São"} <span className="tabular">{page.hidden}</span>{" "}
+                    {page.hidden === 1 ? "pessoa cujo perfil você não vê" : "pessoas cujos perfis você não vê"}.
+                  </p>
+                )}
+              </div>
+            )
+          }
+        </QueryState>
+      </ProfileContent>
     </Page>
   );
 });
@@ -190,9 +194,7 @@ function LogsScreen({ profileId, title, reviews }: { profileId: string; title: s
   return (
     <Page width="md">
       <Header profileId={profileId} title={title} person={person.data} />
-      {person.data === null ? (
-        <Unavailable />
-      ) : (
+      <ProfileContent person={person.data}>
         <QueryState
           query={diary}
           skeleton={<DiarySkeleton />}
@@ -215,8 +217,8 @@ function LogsScreen({ profileId, title, reviews }: { profileId: string; title: s
             </div>
           )}
         </QueryState>
-      )}
-      <LogDetailSheet entry={detail.entry} onClose={detail.close} author={person.data?.name} />
+      </ProfileContent>
+      <LogDetailSheet entry={detail.entry} onClose={detail.close} author={person.data?.name || undefined} />
     </Page>
   );
 }
@@ -235,9 +237,7 @@ export const ProfileListsScreen = shared(function ProfileListsScreen({ profileId
   return (
     <Page width="lg">
       <Header profileId={profileId} title="Listas" person={person.data} />
-      {person.data === null ? (
-        <Unavailable />
-      ) : (
+      <ProfileContent person={person.data}>
         <QueryState
           query={lists}
           skeleton={
@@ -256,7 +256,7 @@ export const ProfileListsScreen = shared(function ProfileListsScreen({ profileId
             </ListGrid>
           )}
         </QueryState>
-      )}
+      </ProfileContent>
     </Page>
   );
 });

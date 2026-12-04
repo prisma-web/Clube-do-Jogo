@@ -1,16 +1,17 @@
 "use client";
 
+import {
+  DEFAULT_ACCOUNT_PREFERENCES,
+  fetchAccountPreferences,
+  saveAccountPreferences,
+  type AccountPreferences,
+  type AccountPreferencesChange,
+} from "@clube-do-jogo/data";
 import { useEffect, useState } from "react";
 import { useApp } from "@/components/app-provider";
 import { Notice } from "@/components/ui/form";
 import { useToast } from "@/components/ui/toast";
-import { fetchAccountPreferences, saveAccountPreferences, type AccountPreferences } from "@/lib/account";
 import { createClient } from "@/lib/supabase/client";
-
-const DEFAULT_PREFERENCES: AccountPreferences = {
-  library_visibility: "private",
-  push_enabled: true,
-};
 
 export function useAccountPreferences() {
   const { user, isDemo } = useApp();
@@ -25,7 +26,7 @@ export function useAccountPreferences() {
     fetchAccountPreferences(createClient(), user.id).then(
       (data) => {
         if (!alive) return;
-        setSaved({ ...DEFAULT_PREFERENCES, ...data });
+        setSaved(data);
         setLoadFailed(false);
       },
       () => {
@@ -37,8 +38,8 @@ export function useAccountPreferences() {
     };
   }, [user, isDemo, attempt]);
 
-  async function update(change: Partial<AccountPreferences>, message?: string) {
-    if (!user || !saved) return;
+  async function update(change: AccountPreferencesChange, message?: string): Promise<boolean> {
+    if (!user || !saved) return false;
     const previous = saved;
     setSaved({ ...saved, ...change });
     try {
@@ -46,13 +47,14 @@ export function useAccountPreferences() {
     } catch {
       setSaved(previous);
       toast.show({ message: "Não foi possível salvar a preferência.", tone: "error" });
-      return;
+      return false;
     }
     if (message) toast.show({ message });
+    return true;
   }
 
   return {
-    preferences: saved || DEFAULT_PREFERENCES,
+    preferences: saved || DEFAULT_ACCOUNT_PREFERENCES,
     locked: !saved || isDemo,
     loading: !saved && !isDemo && !loadFailed,
     loadFailed,

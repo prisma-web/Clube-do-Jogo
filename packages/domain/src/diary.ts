@@ -16,9 +16,9 @@ export const GAME_STATUS_LABELS: Record<GameStatus, string> = {
 };
 
 export const DIARY_VISIBILITY_LABELS: Record<DiaryVisibility, string> = {
-  public: 'Pública',
+  public: 'Todos',
   followers: 'Seguidores',
-  private: 'Privada',
+  private: 'Só eu',
 };
 
 export function isGameStatus(value: unknown): value is GameStatus {

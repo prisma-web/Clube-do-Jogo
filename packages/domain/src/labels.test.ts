@@ -9,6 +9,10 @@ import {
   dateChoiceLabels,
   discoverSourceLabels,
   exploreSource,
+  followActionLabel,
+  followLabels,
+  followRequestLabels,
+  followResultLabel,
   gameActionLabels,
   gameDescriptionFallback,
   gotyAudienceLabels,
@@ -35,6 +39,7 @@ import {
   voteReasonLabels,
 } from './labels';
 import type { ClubBadge } from './badges';
+import { DIARY_VISIBILITY_LABELS } from './diary';
 import type { VoteReason } from './types';
 
 test('pins the visible names of domain concepts', () => {
@@ -164,4 +169,18 @@ test('registro wording', () => {
   assert.deepEqual(Object.values(dateChoiceLabels), ['Hoje', 'Ontem', 'Outro dia', 'Só o mês', 'Só o ano', 'Não lembro']);
   assert.deepEqual(ratingScaleLabels, { 5: 'Estrelas', 10: 'De 0 a 10' });
   assert.deepEqual([registroLabels.section, registroLabels.undated, registroLabels.undo], ['Seus registros', 'Sem data', 'Desfazer']);
+});
+
+test('pins how following and asking to follow are named', () => {
+  assert.deepEqual(followLabels, { open: 'Seguir', locked: 'Pedir para seguir', requested: 'Pedido enviado', following: 'Seguindo' });
+  assert.deepEqual([followRequestLabels.refuse, followRequestLabels.accept], ['Recusar', 'Aceitar']);
+  assert.equal(followActionLabel('requested', 'Ana'), 'Pedido enviado para Ana. Cancelar pedido');
+  assert.equal(followResultLabel('open', 'following', 'Ana'), 'Você segue Ana');
+  assert.equal(followResultLabel('locked', 'requested', 'Ana'), 'Pedido enviado');
+  assert.equal(followResultLabel('requested', 'locked', 'Ana'), 'Pedido cancelado');
+  assert.equal(followResultLabel('following', 'locked', 'Ana'), 'Você deixou de seguir Ana');
+});
+
+test('pins who can see a record or a list', () => {
+  assert.deepEqual(DIARY_VISIBILITY_LABELS, { public: 'Todos', followers: 'Seguidores', private: 'Só eu' });
 });

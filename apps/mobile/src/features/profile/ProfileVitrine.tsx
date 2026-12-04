@@ -20,25 +20,29 @@ import { ProfileIdentity } from './ProfileIdentity';
 import { VitrineBand, framingMap, useVitrineData, type VitrineGame } from './VitrineBand';
 import { handLayout } from './vitrine-geometry';
 
-export function ProfileVitrine({ userId, name, bio, avatarUrl, avatarCrop, children }: {
+type VitrinePerson = {
   userId: string;
   name: string | null | undefined;
   bio?: string | null;
   avatarUrl: string | null | undefined;
   avatarCrop?: AvatarCrop | null;
   children: ReactNode;
-}) {
+};
+
+export function ProfileVitrine({ children, ...person }: VitrinePerson) {
   const styles = useStyles();
   const { width } = useWindowDimensions();
+  const { userId } = person;
   const stats = useProfileStats(userId);
-  const [photoOpen, setPhotoOpen] = useState(false);
   const { hand, settled, games: cover, showcase } = useVitrineData(userId);
   const games = useMemo(() => (settled ? cover : []), [cover, settled]);
   const framing = useMemo(() => framingMap(games, showcase?.framing), [games, showcase?.framing]);
 
   return (
-    <View>
-      <View style={styles.backdrop} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+    <VitrineFrame
+      {...person}
+      linked
+      band={
         <VitrineBand
           seed={userId}
           cuts={showcase?.cuts}
@@ -49,6 +53,37 @@ export function ProfileVitrine({ userId, name, bio, avatarUrl, avatarCrop, child
           width={width}
           blank={settled}
         />
+      }
+    >
+      <View style={(!settled || stats.isLoading) && styles.pending}>
+        {hand.length ? <FavoritesHand games={hand} /> : null}
+        <ProfileFinished userId={userId} />
+        {children}
+      </View>
+    </VitrineFrame>
+  );
+}
+
+export function ClosedVitrine({ children, ...person }: VitrinePerson) {
+  const { width } = useWindowDimensions();
+  return (
+    <VitrineFrame
+      {...person}
+      linked={false}
+      band={<VitrineBand seed={person.userId} games={[]} framing={{}} tone={profileCoverTone(null)} intensity={backdropIntensity(null)} width={width} blank />}
+    >
+      {children}
+    </VitrineFrame>
+  );
+}
+
+function VitrineFrame({ userId, name, bio, avatarUrl, avatarCrop, band, linked, children }: VitrinePerson & { band: ReactNode; linked: boolean }) {
+  const styles = useStyles();
+  const [photoOpen, setPhotoOpen] = useState(false);
+  return (
+    <View>
+      <View style={styles.backdrop} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        {band}
         <View style={styles.settle} />
       </View>
       <View style={styles.identity}>
@@ -65,12 +100,8 @@ export function ProfileVitrine({ userId, name, bio, avatarUrl, avatarCrop, child
           onClose={() => setPhotoOpen(false)}
         />
       ) : null}
-      <FollowNumbers userId={userId} />
-      <View style={(!settled || stats.isLoading) && styles.pending}>
-        {hand.length ? <FavoritesHand games={hand} /> : null}
-        <ProfileFinished userId={userId} />
-        {children}
-      </View>
+      <FollowNumbers userId={userId} linked={linked} />
+      {children}
     </View>
   );
 }
