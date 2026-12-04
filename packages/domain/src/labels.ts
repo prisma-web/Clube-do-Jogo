@@ -224,7 +224,7 @@ export function followActionLabel(state: FollowState, name: string): string {
 
 export function followResultLabel(before: FollowState, after: FollowState, name: string): string {
   if (after === 'following') return `Você segue ${name}`;
-  if (after === 'requested') return `Pedido enviado para ${name}`;
+  if (after === 'requested') return followLabels.requested;
   return before === 'requested' ? 'Pedido cancelado' : `Você deixou de seguir ${name}`;
 }
 
@@ -232,18 +232,18 @@ export const followRequestLabels = {
   title: 'Pedidos para seguir',
   refuse: 'Recusar',
   accept: 'Aceitar',
+  accepted: 'Pedido aceito',
   refused: 'Pedido recusado',
   remove: 'Remover dos meus seguidores',
 } as const;
 
-export function followerLabel(name: string, follows: boolean): string {
-  return follows ? `${name} agora segue você` : `${name} não segue mais você`;
+export function followerRemovedLabel(name: string): string {
+  return `${name} não segue mais você`;
 }
 
 export const lockedProfileLabels = {
   title: 'Este perfil é fechado',
-  message: 'Peça para seguir e veja jogos, listas e favoritos.',
-  requested: 'Quando seu pedido for aceito, você verá jogos, listas e favoritos.',
+  message: 'Só seguidores veem jogos, listas e favoritos.',
   unavailableTitle: 'Perfil indisponível',
   unavailable: 'Você não pode ver este perfil.',
 } as const;

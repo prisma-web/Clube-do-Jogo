@@ -138,7 +138,7 @@ export function NotificationCenter() {
         </Button>
       </div>
       <div className="min-h-[50svh] space-y-6">
-        <FollowRequests revision={requests} />
+        <FollowRequests revision={requests} onAnswered={() => void refresh()} />
         <QueryState
           query={query}
           skeleton={<NotificationsSkeleton />}

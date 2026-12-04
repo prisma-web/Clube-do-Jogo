@@ -42,7 +42,7 @@ export function ProfilePreviewBanner({
   const current = AUDIENCES.find((entry) => audienceCode(entry.audience) === audienceCode(audience)) ?? AUDIENCES[0];
   const closed = preferences?.profile_locked && !audience.follower;
   return (
-    <div role="region" aria-label="Visualização como visitante" className="rounded-card bg-fill-3 px-3.5 py-3">
+    <div role="region" aria-label="Visualização como visitante" className="rounded-card bg-fill-3 px-3.5 py-3 max-[900px]:mt-12">
       <div className="flex min-h-11 items-center gap-2">
         <Eye aria-hidden className="size-4 shrink-0 text-label-2" />
         <span className="min-w-0 truncate text-subhead text-label-2">

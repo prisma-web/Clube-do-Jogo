@@ -1,7 +1,7 @@
 "use client";
 
 import { answerFollowRequest, fetchFollowRequests, removeFollower, type FollowRequest } from "@clube-do-jogo/data";
-import { followerLabel, followRequestLabels } from "@clube-do-jogo/domain";
+import { followerRemovedLabel, followRequestLabels } from "@clube-do-jogo/domain";
 import { personal, useDiary } from "@/components/diary/scope";
 import { PersonAvatar, PersonLink } from "@/components/person-link";
 import { Button } from "@/components/ui/button";
@@ -20,7 +20,7 @@ export function useFollowRequests(revision?: unknown) {
   );
 }
 
-export const FollowRequests = personal(function FollowRequests({ revision }: { revision: unknown }) {
+export const FollowRequests = personal(function FollowRequests({ revision, onAnswered }: { revision: unknown; onAnswered: () => void }) {
   const { supabase } = useDiary();
   const { show } = useToast();
   const requests = useFollowRequests(revision);
@@ -36,11 +36,12 @@ export const FollowRequests = personal(function FollowRequests({ revision }: { r
       }
       invalidateStaleQueries(diaryKeys.follows);
       refreshNotificationBadges();
+      onAnswered();
       void requests.refresh();
     };
     await (accept
-      ? settle(answerFollowRequest(supabase, person.id, true), followerLabel(person.name, true), () =>
-          void settle(removeFollower(supabase, person.id), followerLabel(person.name, false)),
+      ? settle(answerFollowRequest(supabase, person.id, true), followRequestLabels.accepted, () =>
+          void settle(removeFollower(supabase, person.id), followerRemovedLabel(person.name)),
         )
       : settle(answerFollowRequest(supabase, person.id, false), followRequestLabels.refused));
   }
@@ -51,22 +52,24 @@ export const FollowRequests = personal(function FollowRequests({ revision }: { r
       <h2 className="list-title mb-1.5 px-3">{followRequestLabels.title}</h2>
       <ul className="card divide-y divide-separator overflow-hidden">
         {requests.data.map((person) => (
-          <li key={person.id} className="flex min-h-[4.25rem] items-center gap-3 px-3 py-2.5">
+          <li key={person.id} className="flex min-h-[4.25rem] gap-3 px-3 py-2.5">
             <PersonAvatar person={person} decorative avatarClassName="size-11" />
-            <span className="min-w-0 flex-1">
-              <PersonLink person={person} className="block truncate text-callout font-medium text-label">
-                {person.name}
-              </PersonLink>
-              {person.bio && <span className="block truncate text-footnote text-label-2">{person.bio}</span>}
-            </span>
-            <span className="flex shrink-0 gap-2">
-              <Button size="sm" variant="gray" aria-label={`${followRequestLabels.refuse} pedido de ${person.name}`} onClick={() => void answer(person, false)}>
-                {followRequestLabels.refuse}
-              </Button>
-              <Button size="sm" aria-label={`${followRequestLabels.accept} pedido de ${person.name}`} onClick={() => void answer(person, true)}>
-                {followRequestLabels.accept}
-              </Button>
-            </span>
+            <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
+              <span className="min-w-0 flex-1">
+                <PersonLink person={person} className="block truncate text-callout font-medium text-label">
+                  {person.name}
+                </PersonLink>
+                {person.bio && <span className="block truncate text-footnote text-label-2">{person.bio}</span>}
+              </span>
+              <span className="grid shrink-0 grid-cols-2 gap-2">
+                <Button size="sm" variant="gray" aria-label={`${followRequestLabels.refuse} pedido de ${person.name}`} onClick={() => void answer(person, false)}>
+                  {followRequestLabels.refuse}
+                </Button>
+                <Button size="sm" aria-label={`${followRequestLabels.accept} pedido de ${person.name}`} onClick={() => void answer(person, true)}>
+                  {followRequestLabels.accept}
+                </Button>
+              </span>
+            </div>
           </li>
         ))}
       </ul>

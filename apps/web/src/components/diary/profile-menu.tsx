@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Ban, Ellipsis, Flag, Share2, UserMinus } from "lucide-react";
 import { fetchIsBlocked, fetchSharedClubs, removeFollower, reportMember, saveBlock } from "@clube-do-jogo/data";
-import { followerLabel, followRequestLabels } from "@clube-do-jogo/domain";
+import { followerRemovedLabel, followRequestLabels } from "@clube-do-jogo/domain";
 import { useClub } from "@/components/club-context";
 import { overMediaButton } from "@/components/game-hero";
 import { Button } from "@/components/ui/button";
@@ -50,7 +50,7 @@ export const ProfileMenu = personal(function ProfileMenu({ profileId, name, onSh
       return;
     }
     void graph.refresh();
-    show({ message: followerLabel(name, false) });
+    show({ message: followerRemovedLabel(name) });
   }
 
   async function setBlocked(next: boolean) {

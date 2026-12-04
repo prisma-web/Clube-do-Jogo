@@ -165,7 +165,7 @@ test('pins how following and asking to follow are named', () => {
   assert.deepEqual([followRequestLabels.refuse, followRequestLabels.accept], ['Recusar', 'Aceitar']);
   assert.equal(followActionLabel('requested', 'Ana'), 'Pedido enviado para Ana. Cancelar pedido');
   assert.equal(followResultLabel('open', 'following', 'Ana'), 'Você segue Ana');
-  assert.equal(followResultLabel('locked', 'requested', 'Ana'), 'Pedido enviado para Ana');
+  assert.equal(followResultLabel('locked', 'requested', 'Ana'), 'Pedido enviado');
   assert.equal(followResultLabel('requested', 'locked', 'Ana'), 'Pedido cancelado');
   assert.equal(followResultLabel('following', 'locked', 'Ana'), 'Você deixou de seguir Ana');
 });
