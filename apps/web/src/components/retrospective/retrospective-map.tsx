@@ -4,6 +4,8 @@ import { useMemo } from 'react';
 import { motion } from 'motion/react';
 import { CheckCircle2, Gift } from 'lucide-react';
 import {
+  formatAverageRating,
+  formatRating,
   computeRetrospectiveMapPoints,
   gameCoverUrl,
   progressStatusLabels,
@@ -15,7 +17,7 @@ import {
 } from '@clube-do-jogo/domain';
 import { cn } from '@/lib/utils';
 import { revealTransition, useRetrospectiveReducedMotion } from './retrospective-motion';
-import { comparisonMember, CoverImage, formatRating, memberName, originLabel, ProgressRing, stageTone, type ResolvedComparison, type StageTone } from './retrospective-shared';
+import { comparisonMember, CoverImage, memberName, originLabel, ProgressRing, stageTone, type ResolvedComparison, type StageTone } from './retrospective-shared';
 
 interface MapNode {
   stage: RetrospectiveStage;
@@ -63,7 +65,7 @@ function buildNodes(stages: RetrospectiveStage[], scope: RetrospectiveScope, per
       stage,
       ratio: stage.completionRatio,
       tone: stage.finishersCount > 0 ? 'finished' : 'skipped',
-      against: stage.averageRating === null ? null : `Média ${formatRating(stage.averageRating, scale)}`,
+      against: stage.averageRating === null ? null : `Média ${formatAverageRating(stage.averageRating, scale)}`,
       meta: `${percent}% zeraram`,
     };
   });

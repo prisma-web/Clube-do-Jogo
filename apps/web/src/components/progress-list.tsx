@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import { useStaleQuery } from "@/hooks/use-stale-query";
 import { useApp } from "./app-provider";
 import { Stars } from "./diary/stars";
+import { useSavedRegistros } from "./registros/use-registros";
 import { PersonAvatar, PersonLink } from "./person-link";
 import { Button } from "./ui/button";
 import { Counts } from "./ui/counts";
@@ -44,6 +45,7 @@ export function useClassProgress(gameId: string | null | undefined, snapshotMont
   const { clubId } = useClub();
   const supabase = useMemo(() => createClient(clubId), [clubId]);
   const { user, isDemo } = useApp();
+  const revision = useSavedRegistros(snapshotMonth ? null : gameId);
   return useStaleQuery<ClassProgressRow[]>(
     `class-progress:${gameId}:${snapshotMonth || "live"}`,
     async () => {
@@ -103,6 +105,7 @@ export function useClassProgress(gameId: string | null | undefined, snapshotMont
       );
     },
     Boolean(gameId && user),
+    { revision },
   );
 }
 
@@ -170,7 +173,6 @@ export function ProgressList({
       {query.data.map((row) => {
         const meta = progressMeta[row.status];
         const Icon = meta.icon;
-        const rating = row.rating ? Math.max(1, Math.round(Number(row.rating))) : null;
         return (
           <li key={row.user_id} className="flex min-h-[3.25rem] min-w-0 items-center gap-3 px-4 py-1.5">
             <PersonAvatar
@@ -192,7 +194,7 @@ export function ProgressList({
                 <Icon aria-hidden className="size-4" />
                 {meta.label}
               </span>
-              {rating && <Stars rating={rating} compact size="sm" />}
+              <Stars rating={row.rating} size="sm" />
             </span>
           </li>
         );

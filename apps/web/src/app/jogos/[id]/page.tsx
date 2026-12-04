@@ -1,6 +1,5 @@
 "use client";
 
-import type { FavoritePlace } from "@clube-do-jogo/data";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import { useAppRouter } from "@/hooks/use-app-router";
@@ -11,30 +10,18 @@ import {
   Crown,
   Ellipsis,
   Gamepad2,
-  ListPlus,
   LogIn,
-  NotebookPen,
   Pencil,
   Share2,
   Trash2,
 } from "lucide-react";
-import { gameDescriptionPreview, genreLabels, platformLabel } from "@clube-do-jogo/domain";
+import { GAME_STATUS_LABELS, gameDescriptionPreview, genreLabels, latestRegistro, platformLabel, registroLabels } from "@clube-do-jogo/domain";
 import { platformId } from "@clube-do-jogo/domain/catalog-taxonomy";
 import { fetchGame, fetchUserPlatforms } from "@/lib/data";
 import { clientLocalDevelopment } from "@/lib/local-preview";
 import type { Game, UserPlatform } from "@/lib/types";
 import { cn, youtubeEmbedUrl } from "@/lib/utils";
-import {
-  diaryKeys,
-  fetchGameClubRelations,
-  fetchGameDiary,
-  fetchGameNotesCount,
-  fetchIsFavorite,
-  type DiaryEntry,
-  type DiaryGame,
-  type GameClubRelation,
-  type GameDiary,
-} from "@/lib/diary";
+import { diaryKeys, fetchGameClubRelations, type DiaryGame, type GameClubRelation } from "@/lib/diary";
 import { useStaleQuery } from "@/hooks/use-stale-query";
 import { useUrlDialog } from "@/hooks/use-url-state";
 import { useClub, type Club } from "@/components/club-provider";
@@ -42,28 +29,30 @@ import { GameGallery } from "@/components/game-gallery";
 import { GameMugshots } from "@/components/game-mugshots";
 import { ZoomableImage } from "@/components/zoomable-image";
 import { GameCover } from "@/components/game-cover";
-import { RatingDisplay } from "@/components/rating-slider";
 import { GameHero, overMediaButton } from "@/components/game-hero";
 import { ClubGameAdminDialog, clubGameDialogId } from "@/components/club-game-admin-dialog";
 import { CustomGameBadge } from "@/components/custom-game/custom-game-badge";
 import { CustomGameSheet } from "@/components/custom-game/custom-game-sheet";
 import { Confirm } from "@/components/ui/confirm";
 import { deleteCustomGame } from "@/lib/custom-games";
-import { Button, ButtonLink, buttonClass } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { useSignInHref } from "@/components/public-chrome";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SectionHeader, useAppBack } from "@/components/ui/page";
 import { Menu, MenuContent, MenuItem, MenuLabel, MenuTrigger } from "@/components/ui/menu";
 import { DelayedSkeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
-import { LogDetailSheet } from "@/components/diary/log-detail-sheet";
-import { LogGameSheet } from "@/components/diary/log-game-sheet";
+import Link from "@/components/app-link";
+import { registrosHref } from "@/components/diary/parts";
 import { personal, useDiary } from "@/components/diary/scope";
-import { LikeButton, heartColor } from "@/components/ui/like";
-import { useDiaryActions } from "@/components/diary/use-diary-actions";
+import { AverageRating } from "@/components/diary/stars";
 import { AddToListSheet } from "@/components/game/add-to-list-sheet";
 import { ClubRelations } from "@/components/game/club-relations";
-import { YourSummary } from "@/components/game/your-summary";
+import { GameTiles } from "@/components/game/game-tiles";
+import { RegistroActions } from "@/components/registros/registro-actions";
+import { RegistroRow } from "@/components/registros/registro-row";
+import { useGameActions } from "@/components/registros/use-game-actions";
+import { useGameRegistros } from "@/components/registros/use-registros";
 import { userErrorMessage } from "@/lib/user-errors";
 import { GameSkeleton } from "./skeleton";
 
@@ -94,26 +83,12 @@ function GamePage() {
   const router = useAppRouter();
   const goBack = useAppBack("/jogos");
   const toast = useToast();
-  const diary = useDiaryActions();
+  const { edit } = useGameActions();
   const signedIn = Boolean(userId);
   const signIn = useSignInHref();
 
   const gameQuery = useStaleQuery(`game:${params.id}`, () => fetchGame(supabase, params.id, isDemo, { signedIn }));
-  const mineQuery = useStaleQuery<GameDiary>(
-    diaryKeys.game(params.id),
-    () => (isDemo ? Promise.resolve({ status: null, logs: [] }) : fetchGameDiary(supabase, userId!, params.id)),
-    signedIn,
-  );
-  const favoriteQuery = useStaleQuery<boolean>(
-    diaryKeys.favorite(params.id),
-    () => (isDemo ? Promise.resolve(false) : fetchIsFavorite(supabase, userId!, params.id)),
-    signedIn,
-  );
-  const notesQuery = useStaleQuery<number>(
-    diaryKeys.gameNotes(params.id),
-    () => (isDemo ? Promise.resolve(0) : fetchGameNotesCount(supabase, userId!, params.id)),
-    signedIn && !isPreview,
-  );
+  const mineQuery = useGameRegistros(params.id);
   const relationsQuery = useStaleQuery<GameClubRelation[]>(
     diaryKeys.gameClubs(params.id),
     () => (isDemo ? Promise.resolve([]) : fetchGameClubRelations(supabase, params.id)),
@@ -159,9 +134,7 @@ function GamePage() {
     if (game?.merged_into) router.replace(`/jogos/${encodeURIComponent(game.merged_into)}`);
   }, [game?.merged_into, router]);
   const [descriptionExpanded, setDescriptionExpanded] = useState(false);
-  const [logOpen, setLogOpen] = useState(false);
   const [listOpen, setListOpen] = useState(false);
-  const [openedLog, setOpenedLog] = useState<DiaryEntry | null>(null);
 
   useEffect(() => {
     if (
@@ -185,19 +158,6 @@ function GamePage() {
       })
       .catch(() => undefined);
   }, [game, gameQuery, isDemo, signedIn]);
-
-  const favorite = favoriteQuery.data ?? false;
-  async function toggleFavorite(next: boolean, undoing?: { restored: FavoritePlace | null }) {
-    if (!diaryGame) return;
-    favoriteQuery.setData(next);
-    const saved = await diary.setFavorite(diaryGame, next, { quiet: true, ...undoing });
-    if (!saved) return favoriteQuery.setData(!next);
-    if (!undoing)
-      toast.show({
-        message: next ? "Adicionado aos favoritos" : "Removido dos favoritos",
-        undo: () => void toggleFavorite(!next, { restored: saved.removed }),
-      });
-  }
 
   async function shareGame() {
     if (!game) return;
@@ -224,8 +184,8 @@ function GamePage() {
         }
       />
     );
-  const mine = mineQuery.data;
-  const mineReady = !signedIn || isPreview || mine !== undefined || mineQuery.status === "error";
+  const mine = mineQuery.data ?? (mineQuery.status === "error" ? { status: null, registros: [] } : undefined);
+  const mineReady = !signedIn || isPreview || mine !== undefined;
   if (game === undefined || !mineReady) return <DelayedSkeleton loading fallback={<GameSkeleton />} />;
   if (!game || !diaryGame) return <EmptyState icon={<Gamepad2 />} title="Jogo não encontrado" />;
 
@@ -258,6 +218,7 @@ function GamePage() {
   const hasInformation = Boolean(game.release_year || game.duration_hours || genres.length || orderedPlatforms.length);
 
   const personalUi = signedIn && !isPreview;
+  const latest = mine && (latestRegistro(mine.registros) ?? mine.registros[0]);
 
   return (
     <div className="game-detail-page">
@@ -330,42 +291,20 @@ function GamePage() {
               {ratingValue !== null && (
                 <>
                   {facts.length > 0 && <span aria-hidden>·</span>}
-                  <RatingDisplay value={ratingValue} />
+                  <AverageRating value={ratingValue} />
                 </>
               )}
             </p>
+            {personalUi && (
+              <p className="min-h-5 text-subhead font-semibold text-label">{mine?.status && GAME_STATUS_LABELS[mine.status]}</p>
+            )}
           </div>
         </header>
 
-        {personalUi && (
-          <div className="mt-5 grid grid-cols-[minmax(0,1fr)_auto_auto] gap-2 min-[900px]:mt-4 min-[900px]:grid-cols-2 min-[900px]:self-start min-[900px]:[grid-area:actions]">
-            <Button onClick={() => setLogOpen(true)} className="min-[900px]:col-span-2">
-              <NotebookPen aria-hidden />
-              Registrar
-            </Button>
-            <LikeButton
-              liked={favorite}
-              onLikedChange={(next) => void toggleFavorite(next)}
-              aria-label={favorite ? "Remover dos favoritos" : "Adicionar aos favoritos"}
-              title={favorite ? "Remover dos favoritos" : "Adicionar aos favoritos"}
-              disabled={favoriteQuery.data === undefined && favoriteQuery.status !== "error"}
-              className={buttonClass({
-                variant: "gray",
-                className: cn("w-11 px-0 min-[900px]:w-auto min-[900px]:px-3", favorite && heartColor),
-              })}
-            >
-              <span className="hidden text-subhead min-[900px]:inline">Favorito</span>
-            </LikeButton>
-            <Button
-              variant="gray"
-              aria-label="Adicionar a uma lista"
-              title="Adicionar a uma lista"
-              onClick={() => setListOpen(true)}
-              className="w-11 px-0 min-[900px]:w-auto min-[900px]:px-3"
-            >
-              <ListPlus aria-hidden />
-              <span className="hidden text-subhead min-[900px]:inline">Lista</span>
-            </Button>
+        {personalUi && mine && (
+          <div className="mt-4 space-y-2.5 min-[900px]:self-start min-[900px]:[grid-area:actions]">
+            <RegistroActions game={diaryGame} registros={mine} />
+            <GameTiles game={diaryGame} status={mine.status} onAddToList={() => setListOpen(true)} />
           </div>
         )}
 
@@ -381,14 +320,18 @@ function GamePage() {
           </div>
         )}
 
-        {personalUi && (
-          <YourSummary
-            game={diaryGame}
-            diary={mine || { status: null, logs: [] }}
-            notes={notesQuery.data}
-            onOpenLog={setOpenedLog}
-            className="mt-3 min-[900px]:self-start min-[900px]:[grid-area:summary]"
-          />
+        {personalUi && latest && (
+          <section aria-labelledby="seus-registros" className="mt-3 min-[900px]:self-start min-[900px]:[grid-area:summary]">
+            <Link href={registrosHref(game.id)} className="flex min-h-11 items-center justify-between gap-3 rounded-button px-4">
+              <h2 id="seus-registros" className="list-title">
+                {registroLabels.section}
+              </h2>
+              <span className="text-subhead font-medium text-accent-text">{registroLabels.all}</span>
+            </Link>
+            <ul className="card overflow-hidden">
+              <RegistroRow registro={latest} onOpen={() => void edit(diaryGame, latest)} />
+            </ul>
+          </section>
         )}
 
         <div className="mt-6 min-w-0 space-y-8 min-[900px]:mt-4 min-[900px]:[grid-area:main]">
@@ -527,11 +470,7 @@ function GamePage() {
         </>
       )}
       {personalUi && (
-        <>
-          <LogGameSheet open={logOpen} onOpenChange={setLogOpen} game={diaryGame} />
-          <AddToListSheet open={listOpen} onOpenChange={setListOpen} game={diaryGame} />
-          <LogDetailSheet entry={openedLog} onClose={() => setOpenedLog(null)} />
-        </>
+        <AddToListSheet open={listOpen} onOpenChange={setListOpen} game={diaryGame} />
       )}
     </div>
   );

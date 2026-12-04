@@ -1,17 +1,21 @@
 import { type TablesInsert } from "@clube-do-jogo/data";
 import type { DataSupabaseClient } from "@clube-do-jogo/data";
 import {
-  isUndated,
+  currentRating,
+  latestRegistro,
+  registroEnd,
   registroLabels,
+  registroStart,
   sortFavorites,
   stableError,
   type DiaryVisibility,
   type GameList,
   type GameLog,
+  type LogActivity,
   type GameStatus,
+  type LocalNote,
   type PersonCard,
   type ProfileStats,
-  type RatingDetails,
 } from "@clube-do-jogo/domain";
 import { userErrorMessage } from "./user-errors";
 
@@ -43,7 +47,7 @@ export interface ShelfEntry {
   status: GameStatus;
   updated_at: string;
   rating: number | null;
-  liked: boolean;
+  latestRating: number | null;
 }
 
 export interface FavoriteEntry {
@@ -70,11 +74,6 @@ export interface ListDetail {
   items: ListEntry[];
 }
 
-export interface GameDiary {
-  status: GameStatus | null;
-  logs: GameLog[];
-}
-
 export interface FollowGraph {
   following: string[];
   followers: string[];
@@ -96,19 +95,6 @@ export interface FollowPeople {
   people: FollowPerson[];
   total: number;
   hidden: number;
-}
-
-export interface LogInput {
-  played_on: string;
-  status_after: GameStatus | null;
-  rating: number | null;
-  rating_details: RatingDetails | null;
-  liked: boolean;
-  review: string | null;
-  spoiler: boolean;
-  platform: string | null;
-  replay: boolean;
-  visibility: DiaryVisibility;
 }
 
 export interface GameClubRelation {
@@ -146,9 +132,9 @@ export const diaryKeys = {
   stats: (userId: string) => `diary:stats:${userId}`,
   people: (userId: string, direction: FollowDirection) => `diary:people:${direction}:${userId}`,
   preview: (audience: ProfileAudience, rawKey: string) => `preview:${audienceCode(audience)}:${rawKey}`,
-  game: (gameId: string) => `diary:game:${gameId}`,
+  registros: (gameId: string) => `diary:registros:${gameId}`,
   notedGames: (userId: string) => `diary:noted-games:${userId}`,
-  gameNotes: (gameId: string) => `diary:game-notes:${gameId}`,
+  noteTimes: (gameId: string) => `diary:note-times:${gameId}`,
   gameClubs: (gameId: string) => `diary:game-clubs:${gameId}`,
   gameLists: (gameId: string) => `diary:game-lists:${gameId}`,
   publicProfile: (profileId: string) => `profile:public:${profileId}`,
@@ -185,34 +171,31 @@ export function diaryErrorMessage(error: unknown, fallback = "Não foi possível
   return stable?.text || userErrorMessage(error, fallback);
 }
 
-export function todayISO(now = new Date()): string {
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const day = String(now.getDate()).padStart(2, "0");
-  return `${now.getFullYear()}-${month}-${day}`;
-}
-
 export function parseDay(value: string): Date {
   const [year, month, day] = value.split("-").map(Number);
   return new Date(year, (month || 1) - 1, day || 1);
 }
 
-const monthFormat = new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric" });
+const shortMonthFormat = new Intl.DateTimeFormat("pt-BR", { month: "short", year: "numeric" });
 const weekdayFormat = new Intl.DateTimeFormat("pt-BR", { weekday: "short" });
-const fullDayFormat = new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "long", year: "numeric" });
 const shortDayFormat = new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "short" });
 
-export function formatDay(value: string): string {
-  return isUndated({ played_on: value }) ? registroLabels.undated : fullDayFormat.format(parseDay(value));
-}
-
 export function formatShortDay(value: string): string {
-  return isUndated({ played_on: value }) ? registroLabels.undated : shortDayFormat.format(parseDay(value));
+  return shortDayFormat.format(parseDay(value));
 }
 
-export function dayParts(value: string): { day: string; weekday: string } {
-  if (isUndated({ played_on: value })) return { day: "–", weekday: "" };
-  const date = parseDay(value);
-  return { day: String(date.getDate()), weekday: weekdayFormat.format(date).replace(".", "") };
+export function formatRegistroDay(registro: GameLog | LogActivity["log"]): string {
+  const date = registroEnd(registro) ?? registroStart(registro);
+  if (!date) return registroLabels.undated;
+  if (date.precision === "year") return date.date.slice(0, 4);
+  return date.precision === "month" ? shortMonthFormat.format(parseDay(date.date)).replace(" de ", " ") : formatShortDay(date.date);
+}
+
+export function dayParts(registro: GameLog): { day: string; weekday: string } {
+  const date = registroEnd(registro) ?? registroStart(registro);
+  if (date?.precision !== "day") return { day: "–", weekday: "" };
+  const day = parseDay(date.date);
+  return { day: String(day.getDate()), weekday: weekdayFormat.format(day).replace(".", "") };
 }
 
 export function formatAgo(value: string, now = new Date()): string {
@@ -229,36 +212,6 @@ export function formatAgo(value: string, now = new Date()): string {
   if (days === 1) return "ontem";
   if (days < 7) return `há ${days} dias`;
   return shortDayFormat.format(date);
-}
-
-export interface DiaryMonth {
-  key: string;
-  label: string;
-  entries: DiaryEntry[];
-}
-
-export function groupByMonth(entries: readonly DiaryEntry[]): DiaryMonth[] {
-  const months: DiaryMonth[] = [];
-  for (const entry of entries) {
-    const key = entry.played_on.slice(0, 7);
-    const last = months[months.length - 1];
-    if (last?.key === key) last.entries.push(entry);
-    else months.push({ key, label: isUndated(entry) ? registroLabels.undated : monthFormat.format(parseDay(`${key}-01`)), entries: [entry] });
-  }
-  return months;
-}
-
-export function compareEntries(a: Pick<GameLog, "played_on" | "created_at">, b: Pick<GameLog, "played_on" | "created_at">): number {
-  return b.played_on.localeCompare(a.played_on) || b.created_at.localeCompare(a.created_at);
-}
-
-export function upsertEntry<T extends GameLog>(entries: readonly T[], entry: T): T[] {
-  return [...entries.filter((item) => item.id !== entry.id), entry].sort(compareEntries);
-}
-
-export function logSetsStatus(log: Pick<GameLog, "id" | "played_on" | "created_at" | "status_after">, others: readonly GameLog[]): boolean {
-  if (!log.status_after) return false;
-  return !others.some((other) => other.id !== log.id && other.status_after && compareEntries(other, log) < 0);
 }
 
 export function audienceCode(audience: ProfileAudience): string {
@@ -298,6 +251,10 @@ export async function fetchDiaryPage(
   return { entries: rows.slice(0, limit), hasMore: rows.length > limit };
 }
 
+export function shelfRatings(registros: Parameters<typeof currentRating>[0]): Pick<ShelfEntry, "rating" | "latestRating"> {
+  return { rating: currentRating(registros), latestRating: latestRegistro(registros)?.rating ?? null };
+}
+
 export async function fetchShelves(supabase: DataSupabaseClient, userId: string): Promise<ShelfEntry[]> {
   const [statuses, ratings] = await Promise.all([
     supabase
@@ -308,7 +265,7 @@ export async function fetchShelves(supabase: DataSupabaseClient, userId: string)
       .limit(2000),
     supabase
       .from("game_logs")
-      .select("game_id,rating,liked,played_on,created_at")
+      .select("id,game_id,status_after,rating,played_on,created_at")
       .eq("user_id", userId)
       .order("played_on", { ascending: false })
       .order("created_at", { ascending: false })
@@ -316,24 +273,12 @@ export async function fetchShelves(supabase: DataSupabaseClient, userId: string)
   ]);
   if (statuses.error) fail(statuses.error);
   if (ratings.error) fail(ratings.error);
-  const marks = new Map<string, { rating: number | null; liked: boolean }>();
-  for (const row of (ratings.data || []) as Array<{ game_id: string; rating: number | null; liked: boolean }>) {
-    const mark = marks.get(row.game_id);
-    if (!mark) marks.set(row.game_id, { rating: row.rating, liked: row.liked });
-    else {
-      mark.rating ??= row.rating;
-      mark.liked ||= row.liked;
-    }
-  }
+  type Rated = Pick<GameLog, "id" | "game_id" | "status_after" | "rating" | "played_on" | "created_at">;
+  const registros = new Map<string, Rated[]>();
+  for (const row of (ratings.data || []) as Rated[]) registros.set(row.game_id, [...(registros.get(row.game_id) ?? []), row]);
   return ((statuses.data || []) as unknown as Array<GameRow & { status: GameStatus; updated_at: string }>)
     .filter((row) => row.game)
-    .map((row) => ({
-      game: row.game!,
-      status: row.status,
-      updated_at: row.updated_at,
-      rating: marks.get(row.game!.id)?.rating ?? null,
-      liked: marks.get(row.game!.id)?.liked ?? false,
-    }));
+    .map(({ game, status, updated_at }) => ({ game: game!, status, updated_at, ...shelfRatings(registros.get(game!.id) ?? []) }));
 }
 
 export async function fetchFavorites(supabase: DataSupabaseClient, userId: string, audience?: ProfileAudience | null): Promise<FavoriteEntry[]> {
@@ -399,31 +344,12 @@ export async function fetchFollowPeople(supabase: DataSupabaseClient, userId: st
   return { people: page.people || [], total: page.total || 0, hidden: page.hidden || 0 };
 }
 
-export async function fetchGameDiary(supabase: DataSupabaseClient, userId: string, gameId: string): Promise<GameDiary> {
-  const [status, logs] = await Promise.all([
-    supabase.from("game_statuses").select("status").eq("user_id", userId).eq("game_id", gameId).maybeSingle(),
-    supabase
-      .from("game_logs")
-      .select("*")
-      .eq("user_id", userId)
-      .eq("game_id", gameId)
-      .order("played_on", { ascending: false })
-      .order("created_at", { ascending: false })
-      .limit(100),
-  ]);
-  if (status.error) fail(status.error);
-  if (logs.error) fail(logs.error);
-  return { status: (status.data?.status as GameStatus | undefined) ?? null, logs: (logs.data || []) as GameLog[] };
-}
+export type NoteTime = Pick<LocalNote, "id" | "createdAt">;
 
-export async function fetchGameNotesCount(supabase: DataSupabaseClient, userId: string, gameId: string): Promise<number> {
-  const { count, error } = await supabase
-    .from("game_notes")
-    .select("id", { count: "exact", head: true })
-    .eq("user_id", userId)
-    .eq("game_id", gameId);
+export async function fetchGameNoteTimes(supabase: DataSupabaseClient, userId: string, gameId: string): Promise<NoteTime[]> {
+  const { data, error } = await supabase.from("game_notes").select("id,created_at").eq("user_id", userId).eq("game_id", gameId);
   if (error) fail(error);
-  return count || 0;
+  return data.map((note) => ({ id: note.id, createdAt: note.created_at }));
 }
 
 export async function fetchIsFavorite(supabase: DataSupabaseClient, userId: string, gameId: string): Promise<boolean> {
@@ -461,7 +387,7 @@ export async function fetchFollowGraph(supabase: DataSupabaseClient, userId: str
 export async function fetchDiaryVisibility(supabase: DataSupabaseClient, userId: string): Promise<DiaryVisibility> {
   const { data, error } = await supabase.from("account_preferences").select("diary_visibility").eq("user_id", userId).maybeSingle();
   if (error) fail(error);
-  return (data?.diary_visibility as DiaryVisibility | undefined) || "followers";
+  return (data?.diary_visibility as DiaryVisibility | undefined) || "public";
 }
 
 export interface PublicProfile {
@@ -493,35 +419,9 @@ export async function fetchPersonCard(supabase: DataSupabaseClient, userId: stri
     : null;
 }
 
-function logFields(log: Omit<LogInput, "rating_details"> & { rating_details?: RatingDetails | null }): LogInput {
-  const { played_on, status_after, rating, rating_details, liked, review, spoiler, platform, replay, visibility } = log;
-  return { played_on, status_after, rating, rating_details: rating_details ?? null, liked, review, spoiler, platform, replay, visibility };
-}
-
 async function done(request: PromiseLike<{ error: unknown }>) {
   const { error } = await request;
   if (error) fail(error);
-}
-
-export function insertLog(supabase: DataSupabaseClient, log: Omit<GameLog, "updated_at">) {
-  const { id, user_id, game_id, created_at } = log;
-  return done(supabase.from("game_logs").insert({ id, user_id, game_id, created_at, ...logFields(log) }));
-}
-
-export function updateLog(supabase: DataSupabaseClient, logId: string, input: LogInput) {
-  return done(supabase.from("game_logs").update(logFields(input)).eq("id", logId));
-}
-
-export function deleteLog(supabase: DataSupabaseClient, logId: string) {
-  return done(supabase.from("game_logs").delete().eq("id", logId));
-}
-
-export function saveStatus(supabase: DataSupabaseClient, userId: string, gameId: string, status: GameStatus | null) {
-  return done(
-    status
-      ? supabase.from("game_statuses").upsert({ user_id: userId, game_id: gameId, status }, { onConflict: "user_id,game_id" })
-      : supabase.from("game_statuses").delete().eq("user_id", userId).eq("game_id", gameId),
-  );
 }
 
 export async function createList(supabase: DataSupabaseClient, input: ListInput): Promise<GameList> {

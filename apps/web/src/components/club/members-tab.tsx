@@ -36,11 +36,10 @@ const progressOrder = { finished: 0, started: 1, not_started: 2 } as const;
 
 function ProgressLine({ row }: { row: ClassProgressRow }) {
   const meta = progressMeta[row.status];
-  const rating = row.rating ? Math.max(1, Math.round(Number(row.rating))) : null;
   return (
     <span className="mt-0.5 flex flex-wrap items-center gap-x-2 text-subhead">
       <span className={cn("shrink-0", meta.tone ? cn(meta.tone, "tone-text") : "text-label-2")}>{meta.label}</span>
-      {rating && <Stars rating={rating} compact size="sm" />}
+      <Stars rating={row.rating} size="sm" />
     </span>
   );
 }

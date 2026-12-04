@@ -88,6 +88,10 @@ export function clearQueryCache() {
   keys.forEach(emit);
 }
 
+export function getQueryData<T>(key: string): T | undefined {
+  return cache.get(key)?.data as T | undefined;
+}
+
 export function setQueryData<T>(
   key: string,
   next: T | ((current: T | undefined) => T),

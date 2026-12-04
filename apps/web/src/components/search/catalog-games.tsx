@@ -2,10 +2,10 @@
 
 import { useMemo } from "react";
 import { Star } from "lucide-react";
-import type { CatalogDiscoverSource, ExplorePage } from "@clube-do-jogo/domain";
+import { formatAverageRating, type CatalogDiscoverSource, type ExplorePage, type RatingScale } from "@clube-do-jogo/domain";
 import { gamePlatformIds, genreFilters } from "@clube-do-jogo/domain/catalog-taxonomy";
 import { GameCollection, type GameEntry } from "@/components/game/game-card";
-import { ratingForScale, useRatingScale, type RatingScale } from "@/hooks/use-rating-scale";
+import { useRatingScale } from "@/hooks/use-rating-scale";
 import type { DiscoverItem, Game } from "@/lib/types";
 import { readJsonResponse, UserFacingError } from "@/lib/user-errors";
 
@@ -57,10 +57,7 @@ export async function readGamesPage(filters: GameSearch, { isDemo, offset = 0, l
 }
 
 function gameEntry(game: Game, scale: RatingScale): GameEntry {
-  const rating =
-    game.average_rating != null
-      ? ratingForScale(game.average_rating / 10, scale).toLocaleString("pt-BR", { maximumFractionDigits: 1 })
-      : null;
+  const rating = game.average_rating != null ? formatAverageRating(game.average_rating / 10, scale) : null;
   return {
     game: { ...game, image_url: game.image_url ?? null },
     meta: rating && (

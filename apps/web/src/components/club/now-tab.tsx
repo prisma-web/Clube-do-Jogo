@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { useAppRouter } from "@/hooks/use-app-router";
 import { projectedProgress, type GameStatus } from "@clube-do-jogo/domain";
 import { useApp } from "@/components/app-provider";
@@ -27,7 +27,6 @@ export function NowTab({ onOpenMembers }: { onOpenMembers: () => void }) {
   const month = activeCycle?.month || null;
   const [createOpen, setCreateOpen] = useState(false);
   const [diaryStatus, setDiaryStatus] = useState<{ gameId: string; status: GameStatus | null } | null>(null);
-  const lastStatus = useRef(diaryStatus);
 
   const meetings = useMeetings();
   const thread = useThread("cycle", activeCycle?.id || (isDemo && month ? `demo-${month}` : null));
@@ -46,19 +45,7 @@ export function NowTab({ onOpenMembers }: { onOpenMembers: () => void }) {
           cycle={activeCycle}
           rows={rows}
           onOpenProgress={onOpenMembers}
-          actions={
-            <CycleActions
-              game={game}
-              onStatus={(status) => {
-                const previous = lastStatus.current;
-                lastStatus.current = { gameId: game.id, status };
-                setDiaryStatus(lastStatus.current);
-                if (previous && previous.gameId === game.id && previous.status !== status)
-                  window.setTimeout(() => void progress.refresh(), 800);
-              }}
-              onLogged={() => window.setTimeout(() => void progress.refresh(), 800)}
-            />
-          }
+          actions={<CycleActions game={game} onStatus={(status) => setDiaryStatus({ gameId: game.id, status })} />}
         />
       ) : (
         <section aria-label="Jogo do ciclo" className="card flex min-h-[13rem] flex-col justify-center px-5 py-6">

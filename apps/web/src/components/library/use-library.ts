@@ -6,20 +6,17 @@ import { genreLabels, libraryEntries } from "@clube-do-jogo/domain";
 import { gamePlatformIds } from "@clube-do-jogo/domain/catalog-taxonomy";
 import { useFavorites } from "@/components/diary/favorites-editor";
 import { useDiary } from "@/components/diary/scope";
+import { useShelves } from "@/components/diary/use-shelves";
 import { useStaleQuery } from "@/hooks/use-stale-query";
-import { diaryKeys, fetchShelves, type DiaryGame, type ShelfEntry } from "@/lib/diary";
+import { diaryKeys, type DiaryGame } from "@/lib/diary";
 
 function withFacets(game: DiaryGame): DiaryGame {
   return { ...game, genres: genreLabels(game.genres), platform_ids: gamePlatformIds(game) };
 }
 
 export function useLibrary() {
-  const { supabase, userId, isDemo } = useDiary();
-  const shelves = useStaleQuery<ShelfEntry[]>(
-    diaryKeys.shelves(userId || ""),
-    () => (isDemo ? Promise.resolve([]) : fetchShelves(supabase, userId!)),
-    Boolean(userId),
-  );
+  const { userId } = useDiary();
+  const shelves = useShelves();
   const favorites = useFavorites(userId);
 
   const entries = useMemo(() => (shelves.data || []).map((entry) => ({ ...entry, game: withFacets(entry.game) })), [shelves.data]);

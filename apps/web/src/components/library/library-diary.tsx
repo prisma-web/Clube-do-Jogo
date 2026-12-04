@@ -4,12 +4,12 @@ import { useState } from "react";
 import { NotebookPen, Plus, Sparkles } from "lucide-react";
 import { getRetrospectiveAvailability, profileDiaryNumbers } from "@clube-do-jogo/domain";
 import { useClub } from "@/components/club-provider";
-import { LogDetailSheet, useLogDetailUrl } from "@/components/diary/log-detail-sheet";
-import { LogGameSheet } from "@/components/diary/log-game-sheet";
 import { DiaryMonths } from "@/components/diary/parts";
 import { useDiaryLogs, useProfileStats } from "@/components/diary/profile-diary-sections";
 import { personal, useDiary } from "@/components/diary/scope";
 import { retrospectiveHref } from "@/components/retrospective/retrospective-banner";
+import { openRegistroSheet } from "@/components/registros/registro-store";
+import { useGameActions } from "@/components/registros/use-game-actions";
 import { Button, IconButton } from "@/components/ui/button";
 import { Counts } from "@/components/ui/counts";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -72,9 +72,8 @@ export const LibraryDiary = personal(function LibraryDiary() {
   const { supabase, userId } = useDiary();
   const { show } = useToast();
   const diary = useDiaryLogs(userId);
-  const detail = useLogDetailUrl(diary.data?.entries);
+  const { edit } = useGameActions();
   const [loadingMore, setLoadingMore] = useState(false);
-  const [logging, setLogging] = useState(false);
 
   async function loadMore() {
     if (!diary.data || loadingMore) return;
@@ -98,7 +97,7 @@ export const LibraryDiary = personal(function LibraryDiary() {
         title="Diário"
         back="/biblioteca"
         trailing={
-          <IconButton label="Registrar um jogo" variant="tinted" onClick={() => setLogging(true)}>
+          <IconButton label="Registrar um jogo" variant="tinted" onClick={() => openRegistroSheet({ kind: "pick" })}>
             <Plus />
           </IconButton>
         }
@@ -112,7 +111,7 @@ export const LibraryDiary = personal(function LibraryDiary() {
             icon={<NotebookPen />}
             title="Seu diário está vazio"
             action={
-              <Button onClick={() => setLogging(true)}>
+              <Button onClick={() => openRegistroSheet({ kind: "pick" })}>
                 <Plus aria-hidden />
                 Registrar um jogo
               </Button>
@@ -122,7 +121,7 @@ export const LibraryDiary = personal(function LibraryDiary() {
       >
         {(page) => (
           <div className="space-y-6">
-            <DiaryMonths entries={page.entries} onOpen={detail.show} />
+            <DiaryMonths entries={page.entries} onOpen={(entry) => void edit(entry.game, entry)} />
             {page.hasMore && (
               <div className="flex justify-center">
                 <Button variant="gray" loading={loadingMore} onClick={() => void loadMore()}>
@@ -133,8 +132,6 @@ export const LibraryDiary = personal(function LibraryDiary() {
           </div>
         )}
       </QueryState>
-      <LogDetailSheet entry={detail.entry} onClose={detail.close} />
-      <LogGameSheet open={logging} onOpenChange={setLogging} game={null} />
     </Page>
   );
 });

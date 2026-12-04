@@ -6,12 +6,12 @@ import { BookOpen, ChevronRight, Gamepad2, LayoutList, NotebookPen, Plus } from 
 import { GAME_STATUS_LABELS, shelvesByStatus, type GameStatus, type LibraryEntry } from "@clube-do-jogo/domain";
 import Link from "@/components/app-link";
 import { ListEditorSheet, useLists } from "@/components/diary/lists";
-import { LogDetailSheet, useLogDetailUrl } from "@/components/diary/log-detail-sheet";
-import { LogGameSheet } from "@/components/diary/log-game-sheet";
 import { DiaryRow } from "@/components/diary/parts";
 import { useDiaryLogs, useProfileStats } from "@/components/diary/profile-diary-sections";
 import { personal, useDiary } from "@/components/diary/scope";
 import { GameCollection } from "@/components/game/game-card";
+import { openRegistroSheet } from "@/components/registros/registro-store";
+import { useGameActions } from "@/components/registros/use-game-actions";
 import { Button } from "@/components/ui/button";
 import { HorizontalScroller } from "@/components/ui/horizontal-scroller";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
@@ -92,8 +92,7 @@ export const LibraryHome = personal(function LibraryHome() {
   const lists = useLists(userId);
   const noted = useNotedGames();
   const diary = useDiaryLogs(userId);
-  const detail = useLogDetailUrl(diary.data?.entries);
-  const [logging, setLogging] = useState(false);
+  const { edit } = useGameActions();
   const [creating, setCreating] = useState(false);
   const byStatus = shelvesByStatus(entries);
   const recent = (diary.data?.entries || []).slice(0, DIARY_PREVIEW);
@@ -111,7 +110,7 @@ export const LibraryHome = personal(function LibraryHome() {
               </Button>
             </MenuTrigger>
             <MenuContent>
-              <MenuItem icon={<BookOpen />} onSelect={() => setLogging(true)}>
+              <MenuItem icon={<BookOpen />} onSelect={() => openRegistroSheet({ kind: "pick" })}>
                 Registrar um jogo
               </MenuItem>
               <MenuItem icon={<LayoutList />} onSelect={() => setCreating(true)}>
@@ -138,14 +137,12 @@ export const LibraryHome = personal(function LibraryHome() {
           <SectionTitle href="/biblioteca/diario">Últimos registros</SectionTitle>
           <ul className="card mt-1 divide-y divide-separator overflow-hidden">
             {recent.map((entry) => (
-              <DiaryRow key={entry.id} entry={entry} onOpen={() => detail.show(entry)} />
+              <DiaryRow key={entry.id} entry={entry} onOpen={() => void edit(entry.game, entry)} />
             ))}
           </ul>
         </section>
       )}
 
-      <LogDetailSheet entry={detail.entry} onClose={detail.close} />
-      <LogGameSheet open={logging} onOpenChange={setLogging} game={null} />
       <ListEditorSheet open={creating} onOpenChange={setCreating} onSaved={(list) => router.push(listPath(list.id))} />
     </Page>
   );

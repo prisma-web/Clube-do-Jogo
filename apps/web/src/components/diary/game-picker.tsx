@@ -3,15 +3,15 @@
 import { useMemo, useRef, useState } from "react";
 import { Check, SearchX } from "lucide-react";
 import { useGameSearch } from "@/hooks/use-game-search";
-import { useStaleQuery } from "@/hooks/use-stale-query";
 import { CustomGameBadge } from "@/components/custom-game/custom-game-badge";
 import { GameRowBody } from "@/components/game/game-card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SearchField } from "@/components/ui/search-field";
 import { Skeleton } from "@/components/ui/skeleton";
-import { diaryKeys, fetchShelves, type DiaryGame } from "@/lib/diary";
+import type { DiaryGame } from "@/lib/diary";
 import { cn } from "@/lib/utils";
 import { useDiary } from "./scope";
+import { useShelves } from "./use-shelves";
 
 function Rows({
   games,
@@ -71,11 +71,11 @@ export function GamePicker({
   | { onPick: (game: DiaryGame) => void; onRemove?: never; taken?: never }
   | { onPick: (game: DiaryGame) => unknown; onRemove: (game: DiaryGame) => unknown; taken: ReadonlySet<string> }
 )) {
-  const { supabase, userId, isDemo } = useDiary();
+  const { isDemo } = useDiary();
   const [text, setText] = useState("");
   const saving = useRef(new Set<string>());
   const { active, search, waiting, busy } = useGameSearch(text, { isDemo });
-  const shelves = useStaleQuery(diaryKeys.shelves(userId || ""), () => (isDemo ? Promise.resolve([]) : fetchShelves(supabase, userId!)), Boolean(userId) && !suggestions);
+  const shelves = useShelves(!suggestions);
   const offered = useMemo(
     () => (suggestions ? [...suggestions] : (shelves.data || []).map((entry) => entry.game)).slice(0, 8),
     [shelves.data, suggestions],
