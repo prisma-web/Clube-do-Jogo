@@ -6,18 +6,16 @@ import {
   type QueryClient,
 } from '@tanstack/react-query';
 import { randomUUID } from 'expo-crypto';
-import { DEFAULT_SHOWCASE, fetchProfileShowcase, saveFavoriteArrangement, saveFavoriteGenres, saveProfileShowcase, saveProfileTheme, type NotificationEntry, type ProfileCover, type ProfileShowcase } from '@clube-do-jogo/data';
+import { DEFAULT_SHOWCASE, fetchAccountPreferences, fetchProfileShowcase, saveFavoriteArrangement, saveFavoriteGenres, saveProfileShowcase, saveProfileTheme, type NotificationEntry, type ProfileCover, type ProfileShowcase } from '@clube-do-jogo/data';
 import type { DiaryVisibility, GameStatus, ProfileGenre, ProfileStats, ThemeId } from '@clube-do-jogo/domain';
 import { getMobileSupabaseClient } from '@/platform';
 import { useAppInternal } from './app-provider';
-import { exploreKey, markHomeFollow } from './explore-cache';
 import {
   createList,
   deleteListItem,
   deleteLog,
   diaryErrorMessage,
   fetchDiaryPage,
-  fetchDiaryVisibility,
   fetchFavorites,
   fetchGameClubRelations,
   fetchGameDiary,
@@ -33,7 +31,6 @@ import {
   insertLog,
   markNotificationsRead,
   saveFavorite,
-  saveFollow,
   saveStatus,
   updateLog,
   type DiaryEntry,
@@ -181,7 +178,7 @@ export function useDiaryVisibility() {
     queryKey: diaryKey(context, 'visibility'),
     enabled: live(context),
     staleTime: 5 * 60_000,
-    queryFn: () => fetchDiaryVisibility(account(), me(context)),
+    queryFn: async () => (await fetchAccountPreferences(account(), me(context))).diary_visibility,
   });
 }
 
@@ -308,7 +305,7 @@ export function useProfileShowcase(userId?: string) {
   return useQuery<ProfileShowcase, Error>({
     queryKey: diaryKey(context, 'showcase', target),
     enabled: live(context) && Boolean(target),
-    staleTime: 5 * 60_000,
+    staleTime: query => (query.state.data?.canView === false ? 0 : 5 * 60_000),
     queryFn: () => fetchProfileShowcase(account(), target!),
   });
 }
@@ -366,18 +363,6 @@ export function useArrangeFavorites() {
         throw new Error(diaryErrorMessage(error));
       }),
     onSuccess: () => context.queryClient.invalidateQueries({ queryKey: diaryKey(context, 'favorites', me(context)) }),
-  });
-}
-
-export function useFollow() {
-  const context = useAppInternal();
-  return useMutation<void, Error, { userId: string; follow: boolean }>({
-    mutationFn: ({ userId, follow }) => saveFollow(account(), userId, follow),
-    onSuccess: (_result, { userId, follow }) => markHomeFollow(context.queryClient, context, userId, follow),
-    onSettled: () => {
-      void context.queryClient.invalidateQueries({ queryKey: [DIARY] });
-      void context.queryClient.invalidateQueries({ queryKey: exploreKey(context, 'friends') });
-    },
   });
 }
 

@@ -1,4 +1,5 @@
 import type { FriendActivityItem, PersonCard } from './diary';
+import type { FollowPersonState } from './follow';
 import type { Game } from './types';
 
 export type CommunityLog = Extract<FriendActivityItem, { kind: 'log' }>;
@@ -11,10 +12,9 @@ export type SuggestionReason =
   | { kind: 'followed_by'; name: string; others: number }
   | { kind: 'favorite'; title: string };
 
-export interface CommunityPerson extends PersonCard {
+export interface CommunityPerson extends PersonCard, FollowPersonState {
   bio: string | null;
   is_self: boolean;
-  i_follow: boolean;
   follows_me: boolean;
   favorites: CommunityList['list']['covers'];
   reason?: SuggestionReason | null;

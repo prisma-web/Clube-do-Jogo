@@ -60,6 +60,9 @@ test('reads the showcase from the public profile, with its games even when they 
     genres: ['horror', 'rpg'],
     theme: 'deluxe',
     themesEnabled: true,
+    canView: true,
+    locked: false,
+    requested: false,
   });
   assert.deepEqual(calls, [
     ['rpc', 'public_profile', { target_user: 'u1' }],
@@ -75,22 +78,15 @@ test('a cover without chosen games asks for no games', async () => {
   assert.equal(calls.length, 1);
 });
 
-test('falls back to the profile row, then to the columns before intensity existed', async () => {
-  const { supabase, calls } = fakeSupabase({
-    rpc: { error: { message: 'missing' } },
-    selects: [{ error: { code: '42703', message: 'column backdrop_intensity does not exist' } }, { data: { ...row, backdrop_intensity: undefined, backdrop_game_ids: [] } }],
-  });
-  const showcase = await fetchProfileShowcase(supabase, 'u1');
-  assert.deepEqual(showcase.gameIds, [], 'an empty list is a cover saved without games');
-  assert.equal(showcase.intensity, null);
-  assert.equal(showcase.tone, 'ember');
-  const selects = calls.filter(call => call[0] === 'select').map(call => call[1]);
-  assert.deepEqual(selects, ['backdrop_game_ids,backdrop_tone,backdrop_framing,backdrop_intensity', 'backdrop_game_ids,backdrop_tone,backdrop_framing']);
+test('a locked profile comes without anything to show', async () => {
+  const { supabase, calls } = fakeSupabase({ rpc: { data: { ...Object.fromEntries(Object.keys(row).map(key => [key, null])), can_view: false, profile_locked: true, follow_requested: true } } });
+  assert.deepEqual(await fetchProfileShowcase(supabase, 'u1'), { ...DEFAULT_SHOWCASE, canView: false, locked: true, requested: true });
+  assert.equal(calls.length, 1);
 });
 
 test('a failed read throws instead of passing for an empty showcase', async () => {
   const offline = { error: { code: '', message: 'Failed to fetch' } };
-  const profile = fakeSupabase({ rpc: offline, selects: [offline, { data: row }] });
+  const profile = fakeSupabase({ rpc: offline });
   await assert.rejects(fetchProfileShowcase(profile.supabase, 'u1'), { message: 'Failed to fetch' });
   const games = fakeSupabase({ rpc: { data: row }, selects: [offline] });
   await assert.rejects(fetchProfileShowcase(games.supabase, 'u1'), { message: 'Failed to fetch' });

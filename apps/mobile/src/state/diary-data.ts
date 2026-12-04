@@ -221,12 +221,6 @@ export async function fetchListMemberships(supabase: SupabaseClient, userId: str
   return ((data || []) as Array<{ list_id: string }>).map(row => row.list_id);
 }
 
-export async function fetchDiaryVisibility(supabase: SupabaseClient, userId: string): Promise<DiaryVisibility> {
-  const { data, error } = await supabase.from('account_preferences').select('diary_visibility').eq('user_id', userId).maybeSingle();
-  if (error) fail(error);
-  return (data?.diary_visibility as DiaryVisibility | undefined) || 'followers';
-}
-
 export async function fetchNotifications(supabase: SupabaseClient, limit = 60): Promise<NotificationEntry[]> {
   const { data, error } = await supabase
     .from('user_notifications')
@@ -287,10 +281,6 @@ export async function createList(supabase: SupabaseClient, title: string, visibi
   const { data, error } = await supabase.from('game_lists').insert({ title, description: null, ranked: false, visibility }).select('*').single();
   if (error) fail(error);
   return data as GameList;
-}
-
-export function saveFollow(supabase: SupabaseClient, userId: string, follow: boolean) {
-  return done(supabase.rpc(follow ? 'follow_user' : 'unfollow_user', { target_user: userId }));
 }
 
 export interface ListDetail {

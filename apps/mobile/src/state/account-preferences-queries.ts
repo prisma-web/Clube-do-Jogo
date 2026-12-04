@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { fetchLibraryVisibility, saveLibraryVisibility, type LibraryVisibility } from '@clube-do-jogo/data';
+import { fetchAccountPreferences, saveAccountPreferences, type AccountPreferences, type AccountPreferencesChange } from '@clube-do-jogo/data';
 import { getMobileSupabaseClient } from '@/platform';
 import { useAppInternal } from './app-provider';
 
@@ -10,19 +10,23 @@ function useAccount() {
     if (!client || !userId) throw new Error('Entre na sua conta para continuar.');
     return [client, userId] as const;
   };
-  return { enabled: Boolean(userId) && !isDemo, signedIn, queryKey: ['library-visibility', sessionEpoch, userId] as const };
+  return { enabled: Boolean(userId) && !isDemo, signedIn, queryKey: ['account-preferences', sessionEpoch, userId] as const };
 }
 
-export function useLibraryVisibility() {
+export function useAccountPreferences() {
   const { enabled, signedIn, queryKey } = useAccount();
-  return useQuery<LibraryVisibility, Error>({ queryKey, enabled, queryFn: () => fetchLibraryVisibility(...signedIn()) });
+  return useQuery<AccountPreferences, Error>({ queryKey, enabled, queryFn: () => fetchAccountPreferences(...signedIn()) });
 }
 
-export function useSetLibraryVisibility() {
+export function useSaveAccountPreferences() {
   const queryClient = useQueryClient();
   const { signedIn, queryKey } = useAccount();
-  return useMutation<void, Error, LibraryVisibility>({
-    mutationFn: async value => saveLibraryVisibility(...signedIn(), value),
-    onSuccess: (_result, value) => queryClient.setQueryData(queryKey, value),
+  return useMutation<void, Error, AccountPreferencesChange>({
+    mutationFn: async change => saveAccountPreferences(...signedIn(), change),
+    onSuccess: (_result, change) => {
+      queryClient.setQueryData<AccountPreferences>(queryKey, current => current && { ...current, ...change });
+      void queryClient.invalidateQueries({ queryKey: ['diary'] });
+      void queryClient.invalidateQueries({ queryKey: ['notifications'] });
+    },
   });
 }

@@ -1,9 +1,12 @@
 import { useState } from 'react';
 import { Alert, Text, TextInput } from 'react-native';
+import { followRequestLabels } from '@clube-do-jogo/domain';
 import { Button } from '@/components/Button';
 import { Sheet, SheetScrollView } from '@/components/Sheet';
 import { SheetRow } from '@/components/SheetRow';
 import { useSheetLayer } from '@/hooks/use-sheet-layer';
+import { useProfileStats } from '@/state/diary-queries';
+import { useRemoveFollower } from '@/state/follow-queries';
 import { radii, spacing, themedStyles, useThemeColors } from '@/theme';
 import { shareProfile } from './share-profile';
 import { useBlock, useReport, useSharedClub } from './use-profile-safety';
@@ -15,6 +18,8 @@ export function ProfileMenu({ profileId, name, onClose }: { profileId: string; n
   const styles = useStyles();
   const block = useBlock(profileId);
   const club = useSharedClub(profileId);
+  const stats = useProfileStats(profileId);
+  const remove = useRemoveFollower();
   const { layer, open } = useSheetLayer<'menu' | 'report'>('menu');
 
   function confirmBlock() {
@@ -37,6 +42,17 @@ export function ProfileMenu({ profileId, name, onClose }: { profileId: string; n
     <Sheet visible title={name} onClose={onClose}>
       <SheetScrollView contentContainerStyle={styles.rows}>
         <SheetRow icon="share-outline" label="Compartilhar perfil" onPress={() => void shareProfile(profileId)} />
+        {stats.data?.visible && stats.data.follows_me ? (
+          <SheetRow
+            icon="person-remove-outline"
+            label={followRequestLabels.remove}
+            disabled={remove.isPending}
+            onPress={() => remove.mutate(profileId, {
+              onSuccess: onClose,
+              onError: () => Alert.alert('Não foi possível remover', 'Tente novamente em instantes.'),
+            })}
+          />
+        ) : null}
         <SheetRow icon="ban-outline" label="Bloquear" disabled={block.isPending} onPress={confirmBlock} />
         {club.data ? <SheetRow icon="flag-outline" label="Denunciar" onPress={() => open('report')} /> : null}
       </SheetScrollView>

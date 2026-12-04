@@ -9,6 +9,7 @@ export * from './clubs';
 export * from './demo';
 export * from './errors';
 export * from './explore';
+export * from './follows';
 export * from './media';
 export * from './mfa';
 export * from './notes';

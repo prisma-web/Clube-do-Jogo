@@ -1,6 +1,7 @@
 import type { ClubBadge, ClubBadgeKind } from './badges';
 import type { CycleNextStep } from './club-view';
 import { formatMonth } from './dates';
+import type { FollowState } from './follow';
 import type { GotyAudience, GotyCategorySection, GotyEventStatus } from './goty';
 import type { LibraryQuickFilter, LibrarySortMode } from './library';
 import type { DateChoice, GameActionId } from './registros';
@@ -261,4 +262,60 @@ export const clubTabLabels: Readonly<Record<ClubTab, string>> = {
   votacao: 'Votação',
   membros: 'Membros',
   estante: 'Estante',
+};
+
+export const followLabels: Readonly<Record<FollowState, string>> = {
+  open: 'Seguir',
+  locked: 'Pedir para seguir',
+  requested: 'Pedido enviado',
+  following: 'Seguindo',
+};
+
+export function followActionLabel(state: FollowState, name: string): string {
+  switch (state) {
+    case 'open': return `Seguir ${name}`;
+    case 'locked': return `Pedir para seguir ${name}`;
+    case 'requested': return `Pedido enviado para ${name}. Cancelar pedido`;
+    case 'following': return `Seguindo ${name}. Deixar de seguir`;
+  }
+}
+
+export function followResultLabel(before: FollowState, after: FollowState, name: string): string {
+  if (after === 'following') return `Você segue ${name}`;
+  if (after === 'requested') return followLabels.requested;
+  return before === 'requested' ? 'Pedido cancelado' : `Você deixou de seguir ${name}`;
+}
+
+export const followRequestLabels = {
+  title: 'Pedidos para seguir',
+  refuse: 'Recusar',
+  accept: 'Aceitar',
+  accepted: 'Pedido aceito',
+  refused: 'Pedido recusado',
+  remove: 'Remover dos meus seguidores',
+} as const;
+
+export function followerRemovedLabel(name: string): string {
+  return `${name} não segue mais você`;
+}
+
+export const lockedProfileLabels = {
+  title: 'Este perfil é fechado',
+  message: 'Só seguidores veem jogos, listas e favoritos.',
+  unavailableTitle: 'Perfil indisponível',
+  unavailable: 'Você não pode ver este perfil.',
+} as const;
+
+export const privacyLabels = {
+  locked: 'Perfil fechado',
+  lockedNote: 'Só quem você aceitar vê seu perfil. Os outros veem foto, nome, frase e número de seguidores. Nada muda nos seus clubes.',
+  audience: 'Quem pode ver',
+  newItems: 'Novos registros e listas',
+  library: 'Status e consoles',
+  notes: 'Anotações são sempre privadas.',
+} as const;
+
+export const libraryVisibilityLabels: Readonly<Record<'private' | 'club_members', string>> = {
+  club_members: 'Meus clubes',
+  private: 'Só eu',
 };

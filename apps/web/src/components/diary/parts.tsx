@@ -15,7 +15,7 @@ import { LikedMark, Stars } from "./stars";
 const visibilityIcons = { public: Globe, followers: UsersRound, private: Lock } as const;
 
 const visibilityHints: Record<DiaryVisibility, string> = {
-  public: "Qualquer pessoa com conta pode ver.",
+  public: "Quem pode ver seu perfil vê.",
   followers: "Só quem segue você pode ver.",
   private: "Só você vê.",
 };

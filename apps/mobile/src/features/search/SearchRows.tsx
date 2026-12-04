@@ -2,7 +2,7 @@ import { memo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
-import { countGames, personDetail, type CommunityList, type CommunityPerson } from '@clube-do-jogo/domain';
+import { countGames, followActionLabel, followLabels, isFollowActive, personDetail, type CommunityList, type CommunityPerson } from '@clube-do-jogo/domain';
 import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/Button';
 import { imageArrival } from '@/lib/image-arrival';
@@ -13,7 +13,7 @@ import { pressedStyle, radii, spacing, themedStyles } from '@/theme';
 export const PersonRow = memo(function PersonRow({ person }: { person: CommunityPerson }) {
   const styles = useStyles();
   const { push } = useRouter();
-  const { following, toggle, pending, failed } = useFollowPerson(person);
+  const { state, toggle, pending, failed } = useFollowPerson(person);
   const detail = failed ? 'Não foi possível salvar. Tente de novo.' : personDetail(person);
   return (
     <View style={styles.row}>
@@ -31,10 +31,10 @@ export const PersonRow = memo(function PersonRow({ person }: { person: Community
       </Pressable>
       {person.is_self ? null : (
         <Button
-          label={following ? 'Seguindo' : 'Seguir'}
-          variant={following ? 'secondary' : 'primary'}
+          label={followLabels[state]}
+          variant={isFollowActive(state) ? 'secondary' : 'primary'}
           onPress={pending ? () => undefined : toggle}
-          accessibilityLabel={following ? `Deixar de seguir ${person.name}` : `Seguir ${person.name}`}
+          accessibilityLabel={followActionLabel(state, person.name)}
           style={styles.follow}
         />
       )}
