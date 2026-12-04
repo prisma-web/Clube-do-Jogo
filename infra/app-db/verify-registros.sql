@@ -1,5 +1,6 @@
 WITH logs AS (
  SELECT l.*, coalesce((to_jsonb(l)->>'implied')::boolean, false) AS created_by_migration FROM public.game_logs l
+ WHERE l.status_after IS DISTINCT FROM 'want' OR l.rating IS NOT NULL OR l.review IS NOT NULL OR l.liked OR l.platform IS NOT NULL
 ), latest AS (
  SELECT DISTINCT ON (user_id, game_id) user_id, game_id, status_after FROM logs WHERE status_after IS NOT NULL
  ORDER BY user_id, game_id, status_after IN ('playing', 'paused') DESC, played_on DESC, created_at DESC, id

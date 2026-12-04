@@ -1,4 +1,4 @@
--- ci: destructive-approved replaces the triggers apply_log_status and project_log_to_progress with one trigger that does both jobs; every function that deletes touches one person's rows of one game, and only when that person asks; the updates of this file fill the new columns and never delete a row
+-- ci: destructive-approved replaces the triggers apply_log_status and project_log_to_progress with one trigger that does both jobs; every function that deletes touches one person's rows of one game, and only when that person asks; the updates of this file fill the new columns, and the one delete removes logs that only said 'want' (no rating, review, like or platform), which game_statuses already holds
 BEGIN;
 
 LOCK TABLE public.game_logs IN ACCESS EXCLUSIVE MODE;
@@ -570,6 +570,10 @@ BEGIN
 END $$;
 
 SELECT set_config('clube.registro', 'restore', true);
+
+DELETE FROM public.game_logs l
+WHERE l.status_after = 'want' AND l.rating IS NULL AND l.review IS NULL AND NOT l.liked AND l.platform IS NULL
+ AND EXISTS (SELECT 1 FROM public.game_statuses s WHERE s.user_id = l.user_id AND s.game_id = l.game_id);
 
 UPDATE public.game_logs l SET feed_at = l.created_at
 WHERE l.feed_at IS NULL AND NOT l.implied AND (l.rating IS NOT NULL OR l.review IS NOT NULL OR l.status_after IN ('finished', 'completed', 'abandoned'));
