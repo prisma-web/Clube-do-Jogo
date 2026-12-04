@@ -114,6 +114,7 @@ export const ProfileHero = personal(function ProfileHero({
           <ProfileBackdrop
             panels={panels}
             seed={profileId}
+            cuts={showcase.data?.cuts}
             tone={backdropTone(showcase.data?.tone)}
             intensity={backdropIntensity(showcase.data?.intensity)}
             className={cn(BACKDROP_BOX, "min-[900px]:rounded-t-card")}

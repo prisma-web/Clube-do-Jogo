@@ -26,7 +26,7 @@ import { fetchGameOfMonth, fetchRankingData } from "@/lib/data";
 import { prefetchStaleQuery, queryKey } from "@/hooks/use-stale-query";
 import { useLastClub } from "@/hooks/use-last-club";
 import { useNotificationBadges } from "@/hooks/use-notification-badges";
-import { useModalCloseFallback } from "@/hooks/use-close-request";
+import { useModalCloseFallback } from "@/hooks/use-back-dismiss";
 import { CosmicAmbienceController } from "./cosmic-ambience-controller";
 import { CosmicBackdrop } from "./cosmic-backdrop";
 import { CosmicInteractionSounds } from "./cosmic-interaction-sounds";

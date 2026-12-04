@@ -103,12 +103,14 @@ export interface BackdropPanel {
 export function ProfileBackdrop({
   panels,
   seed,
+  cuts,
   tone,
   intensity = DEFAULT_BACKDROP_INTENSITY,
   className,
 }: {
   panels: readonly BackdropPanel[];
   seed: string;
+  cuts?: readonly number[] | null;
   tone: BackdropTone;
   intensity?: number;
   className?: string;
@@ -118,7 +120,7 @@ export function ProfileBackdrop({
   const color = toneColor(tone);
   const slots: ReadonlyArray<Partial<BackdropPanel>> = panels.length ? panels : BLANK_SHADES.map(() => ({}));
   const count = slots.length;
-  const leans = backdropLeans(count, seed);
+  const leans = backdropLeans(count, seed, cuts);
   const width = 100 / count;
   return (
     <div
