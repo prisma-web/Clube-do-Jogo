@@ -91,7 +91,7 @@ type Undo = () => Promise<unknown>;
 
 export function useRegistroActions() {
   const { supabase, userId, isDemo, cacheKey } = useDiary();
-  const { show } = useToast();
+  const { show, dismiss } = useToast();
 
   return useMemo(() => {
     const me = userId || "";
@@ -146,7 +146,11 @@ export function useRegistroActions() {
     ): Undo {
       const fail = (error: unknown) => show({ message: diaryErrorMessage(error), tone: "error" });
       const sending = commit(game, before, next, isDemo ? () => Promise.resolve({ ...next, undo: null }) : send, (result) => result);
-      sending.catch((error) => (onFail ? onFail(diaryErrorMessage(error)) : fail(error)));
+      sending.catch((error) => {
+        if (!onFail) return fail(error);
+        dismiss();
+        onFail(diaryErrorMessage(error));
+      });
       const undo = () =>
         commit(
           game,
@@ -214,5 +218,5 @@ export function useRegistroActions() {
         : prefetchStaleQuery(cacheKey(diaryKeys.visibility), () => fetchDiaryVisibility(supabase, me), 300_000).catch((): DiaryVisibility => "public");
 
     return { load, cached, act, saveForm, remove, setWant, defaultVisibility };
-  }, [cacheKey, isDemo, show, supabase, userId]);
+  }, [cacheKey, dismiss, isDemo, show, supabase, userId]);
 }

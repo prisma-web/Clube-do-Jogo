@@ -8,6 +8,7 @@ import {
   registroStart,
   sortFavorites,
   stableError,
+  todayISO,
   type DiaryVisibility,
   type GameList,
   type GameLog,
@@ -188,7 +189,8 @@ export function formatRegistroDay(registro: GameLog | LogActivity["log"]): strin
   const date = registroEnd(registro) ?? registroStart(registro);
   if (!date) return registroLabels.undated;
   if (date.precision === "year") return date.date.slice(0, 4);
-  return date.precision === "month" ? shortMonthFormat.format(parseDay(date.date)).replace(" de ", " ") : formatShortDay(date.date);
+  const otherYear = date.date.slice(0, 4) !== todayISO().slice(0, 4);
+  return date.precision === "month" || otherYear ? shortMonthFormat.format(parseDay(date.date)).replace(" de ", " ") : formatShortDay(date.date);
 }
 
 export function dayParts(registro: GameLog): { day: string; weekday: string } {

@@ -24,15 +24,18 @@ export function useShelfMove() {
           show({ message: `Você já jogou ${game.title}` });
           return null;
         }
-        await setWant(game, true);
+        await setWant(game, true, { quiet: true });
         return () => setWant(game, false, { quiet: true });
       }
       if (target === "playing" || target === "paused") {
         const continues = latest && (isOpenRegistro(latest) || latest.status_after === "abandoned");
-        return act(game, continues ? (target === "playing" ? "resume" : "pause") : "start", target === "paused" ? { status: "paused" } : {});
+        return act(game, continues ? (target === "playing" ? "resume" : "pause") : "start", {
+          quiet: true,
+          ...(target === "paused" && { status: "paused" }),
+        });
       }
       const form = actionForm(latest ? "finish" : "add", { latest, newId: crypto.randomUUID(), today: todayISO(), visibility });
-      return saveForm(game, { ...form, status: target }, before);
+      return saveForm(game, { ...form, status: target }, before, { quiet: true });
     }
 
     const report = (error: unknown) => void show({ message: diaryErrorMessage(error), tone: "error" });
