@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useAppRouter } from "@/hooks/use-app-router";
 import styles from "./studio.module.css";
 
 type Option = readonly [value: string, label: string];
@@ -18,7 +18,7 @@ export function StudioFilters({
   query: string;
   fields: FilterField[];
 }) {
-  const router = useRouter();
+  const router = useAppRouter();
   const submit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const query = new URLSearchParams();

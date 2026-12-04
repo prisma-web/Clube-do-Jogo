@@ -29,7 +29,7 @@ export function useSearchAll(search: string, enabled = true) {
       const [games, lists, people] = await Promise.all([
         readGamesPage({ search, source: "recent", genre: "", platform: "", year: "" }, { isDemo, limit: GAMES }),
         isDemo ? nothing<never>() : dataClient.explore.searchLists({ search, limit: OTHERS }).catch(() => nothing<never>()),
-        isDemo ? nothing<never>() : dataClient.explore.searchPeople({ search, limit: OTHERS }).catch(() => nothing<never>()),
+        isDemo ? nothing<never>() : dataClient.explore.searchPeople({ search, sort: search ? undefined : "suggested", limit: OTHERS }).catch(() => nothing<never>()),
       ]);
       return { games, lists, people };
     },

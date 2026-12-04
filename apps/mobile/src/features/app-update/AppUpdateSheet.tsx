@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { ScrollView, Text, View } from 'react-native';
-import { Sheet } from '@/components/Sheet';
+import { Text, View } from 'react-native';
+import { Sheet, SheetScrollView } from '@/components/Sheet';
 import { Button } from '@/components/Button';
 import { radii, spacing, themedStyles, typography } from '@/theme';
 import { formatSemver } from './release';
@@ -24,7 +24,7 @@ export function AppUpdateSheet({ flow, onAccept, onDismiss }: {
 
   return (
     <Sheet visible={flow.phase !== 'idle'} title="Atualização do app" onClose={onDismiss}>
-      <ScrollView style={styles.scroll} contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
+      <SheetScrollView style={styles.scroll} contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
         <Text style={styles.title} accessibilityRole="header">Versão {formatSemver(release.version)} disponível</Text>
         <Text style={styles.description}>
           Você está na {formatSemver(installed)}. A atualização baixa a nova versão e abre o instalador do Android.
@@ -35,7 +35,7 @@ export function AppUpdateSheet({ flow, onAccept, onDismiss }: {
             <Text style={styles.notes}>{release.notes}</Text>
           </>
         ) : null}
-      </ScrollView>
+      </SheetScrollView>
 
       <View style={styles.footer}>
         {shown.phase === 'available' ? (

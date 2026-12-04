@@ -4,11 +4,13 @@ import {
   SWIPE_EDGE,
   SWIPE_ENTRANCE,
   SWIPE_FOLLOW,
+  SWIPE_LEAVE,
   isNearScreenEdge,
   isSidewaysDrag,
   panelStartOffset,
   swipeCommitIndex,
   swipeEntranceOffset,
+  swipeLeaveOffset,
   swipeNeighbour,
   swipePanelOffset,
   swipePanelOpacity,
@@ -64,6 +66,11 @@ test('the new tab enters from the side of the swipe, at most 72 pt away', () => 
   assert.equal(swipeEntranceOffset(WIDTH, 1), SWIPE_ENTRANCE);
   assert.equal(swipeEntranceOffset(WIDTH, -1), -SWIPE_ENTRANCE);
   assert.equal(swipeEntranceOffset(200, 1), 40);
+});
+
+test('on release the old tab keeps going the way the finger went', () => {
+  assert.equal(swipeLeaveOffset(-60, 1), -60 - SWIPE_LEAVE);
+  assert.equal(swipeLeaveOffset(60, -1), 60 + SWIPE_LEAVE);
 });
 
 test('a tab changed past its beginning starts at its beginning, below the bar', () => {

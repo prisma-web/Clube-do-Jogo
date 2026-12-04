@@ -7,6 +7,7 @@ export const SWIPE_COMMIT_RATIO = 0.3;
 export const SWIPE_FLICK_VELOCITY = 350;
 export const SWIPE_FLICK_MIN_DISTANCE = 32;
 export const SWIPE_ENTRANCE = 72;
+export const SWIPE_LEAVE = 48;
 
 export function isNearScreenEdge(x: number, screenWidth: number): boolean {
   'worklet';
@@ -47,6 +48,11 @@ export function swipeCommitIndex(index: number, count: number, dx: number, veloc
 export function swipeEntranceOffset(width: number, direction: 1 | -1): number {
   'worklet';
   return direction * Math.min(SWIPE_ENTRANCE, width * 0.2);
+}
+
+export function swipeLeaveOffset(offset: number, direction: 1 | -1): number {
+  'worklet';
+  return offset - direction * SWIPE_LEAVE;
 }
 
 const TAB_BAR_ROOM = 80;

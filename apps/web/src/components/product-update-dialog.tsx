@@ -18,6 +18,8 @@ import {
 import { markProductUpdateSeen } from '@/lib/product-update-release';
 import { cn } from '@/lib/utils';
 import { Button, IconButton } from './ui/button';
+import { SheetHandle } from './ui/sheet';
+import { useSheetMotion } from './ui/sheet-motion';
 
 function alreadySeen(storageKey: string) {
   try {
@@ -92,7 +94,9 @@ export function ProductUpdateDialog({ digest }: { digest: ProductUpdateDigest })
     setStepIndex(0);
   }
 
-  useBackDismiss(open, () => changeOpen(false));
+  const close = useCallback(() => changeOpen(false), [changeOpen]);
+  const { forceMount, sheetRef, scrimRef, moves } = useSheetMotion(open, close);
+  useBackDismiss(open, close);
 
   function finishUpdate() {
     changeOpen(false);
@@ -100,13 +104,13 @@ export function ProductUpdateDialog({ digest }: { digest: ProductUpdateDigest })
 
   return (
     <Dialog.Root open={open} onOpenChange={changeOpen}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="ui-scrim fixed inset-0 z-[380] bg-[var(--scrim)]" />
-        <Dialog.Content className={`ui-sheet fixed inset-x-0 bottom-0 z-[381] flex max-h-[92dvh] flex-col overflow-hidden rounded-t-sheet bg-bg text-label shadow-[var(--glass-shadow-lg)] outline-none sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:max-h-[min(92dvh,820px)] ${withImages ? 'sm:w-[min(56rem,calc(100vw-2rem))]' : 'sm:w-[min(36rem,calc(100vw-2rem))]'} sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-sheet`}>
+      <Dialog.Portal forceMount={forceMount}>
+        <Dialog.Overlay ref={scrimRef} data-moves={moves} className="ui-scrim fixed inset-0 z-[380] bg-[var(--scrim)]" />
+        <Dialog.Content ref={sheetRef} data-moves={moves} className={`ui-sheet fixed inset-x-0 bottom-0 z-[381] flex max-h-[92dvh] flex-col overflow-hidden rounded-t-sheet bg-bg text-label shadow-[var(--glass-shadow-lg)] outline-none sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:max-h-[min(92dvh,820px)] ${withImages ? 'sm:w-[min(56rem,calc(100vw-2rem))]' : 'sm:w-[min(36rem,calc(100vw-2rem))]'} sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-sheet`}>
           <Dialog.Title className="sr-only">{title}</Dialog.Title>
           <Dialog.Description className="sr-only">Conheça as novidades desta versão do Clube do Jogo.</Dialog.Description>
 
-          <div aria-hidden className="mx-auto mt-2 h-1.5 w-9 shrink-0 rounded-full bg-fill sm:hidden" />
+          <SheetHandle />
           <header className="flex min-h-14 shrink-0 items-center gap-3 px-4 sm:px-6">
             <div className="min-w-0 flex-1">
               <strong className="block truncate text-headline text-label">{title}</strong>

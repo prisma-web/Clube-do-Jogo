@@ -82,8 +82,9 @@ export function toneColor(tone: BackdropTone, accent: string) {
   return tone.key === 'accent' ? accent : `hsl(${tone.hue}, ${tone.saturation}%, 50%)`;
 }
 
-export function VitrineBand({ seed, games, framing, tone, intensity, width, live, selectedId, revealOnLoad = true, blank = false, onSizes, children }: {
+export function VitrineBand({ seed, cuts, games, framing, tone, intensity, width, live, selectedId, revealOnLoad = true, blank = false, onSizes, children }: {
   seed: string;
+  cuts?: readonly number[] | null;
   games: readonly VitrineGame[];
   framing: Readonly<Record<string, BackdropFraming>>;
   tone: BackdropTone;
@@ -99,7 +100,7 @@ export function VitrineBand({ seed, games, framing, tone, intensity, width, live
   const colors = useThemeColors();
   const theme = useNativeTheme();
   const urls = games.map(game => gameCoverUrl(game.image_url));
-  const geometry = useMemo(() => vitrinePanels(vitrineBand(backdropLeans(games.length, seed), width)), [games.length, seed, width]);
+  const geometry = useMemo(() => vitrinePanels(vitrineBand(backdropLeans(games.length, seed, cuts), width)), [cuts, games.length, seed, width]);
   const [sizes, setSizes] = useState<Record<string, Size | 'failed'>>({});
   const ready = urls.every(url => sizes[url]);
   const reveal = useSharedValue(revealOnLoad ? 0 : 1);

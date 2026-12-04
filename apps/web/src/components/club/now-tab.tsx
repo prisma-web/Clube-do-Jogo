@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useAppRouter } from "@/hooks/use-app-router";
 import { projectedProgress, type GameStatus } from "@clube-do-jogo/domain";
 import { useApp } from "@/components/app-provider";
 import { ConversationCard, NextMeetingCard } from "@/components/club/club-cards";
@@ -19,7 +19,7 @@ import { createClient } from "@/lib/supabase/client";
 export function NowTab({ onOpenMembers }: { onOpenMembers: () => void }) {
   const { club, clubId } = useClub();
   const { user, activeCycle, isAdmin, isDemo } = useApp();
-  const router = useRouter();
+  const router = useAppRouter();
   const toast = useToast();
   const supabase = useMemo(() => createClient(clubId), [clubId]);
   const base = `/c/${club!.slug}`;

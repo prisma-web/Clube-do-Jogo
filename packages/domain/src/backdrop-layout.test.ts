@@ -6,6 +6,10 @@ import {
   backdropPanelFrame,
   backdropPanelOutline,
   backdropScale,
+  cutGrip,
+  cutGripAt,
+  leanAfterDrag,
+  leanCut,
   framingAfterPan,
   framingAfterZoom,
   framingZoomMin,
@@ -25,6 +29,13 @@ test('leans: one per seam, alternating sides, stable for a seed', () => {
   assert.deepEqual(backdropLeans(5, 'perfil'), leans);
   for (let index = 1; index < leans.length; index++) assert.ok(Math.sign(leans[index]) === -Math.sign(leans[index - 1]));
   for (const lean of leans) assert.ok(Math.abs(lean) >= 0.45 && Math.abs(lean) <= 1.55);
+});
+
+test('cuts: chosen ones replace the automatic lean, the others stay', () => {
+  const leans = backdropLeans(5, 'perfil');
+  assert.deepEqual(backdropLeans(5, 'perfil', [0, -120]), [0, -1.2, leans[2], leans[3]]);
+  assert.deepEqual(backdropLeans(2, 'perfil', [150, 20, 30]), [1.5]);
+  assert.deepEqual(leanCut([0.5, -1.234], 0, 9), [200, -123]);
 });
 
 const band: BackdropBand = { width: 400, height: 200, cut: 48, leans: [1, -1] };
@@ -100,4 +111,12 @@ test('zooming out stops when the whole cover shows inside the visible slot', () 
     near(backdropScale(0.1, FRAME, image), scale, 'a smaller saved zoom is drawn at the same size');
   }
   assert.equal(framingZoomMin(FRAME, null), 1);
+});
+
+test('grips: each sits on its cut, the nearest one answers and follows the finger', () => {
+  const grip = cutGrip(band, 0);
+  assert.equal(cutGripAt(band, { x: grip.x + 10, y: grip.y }, 24), 0);
+  assert.equal(cutGripAt(band, { x: grip.x, y: band.height }, 24), null);
+  const leans = [leanAfterDrag(band, band.leans[0], 20), band.leans[1]];
+  assert.ok(Math.abs(cutGrip({ ...band, leans }, 0).x - grip.x - 20) < 1e-9);
 });

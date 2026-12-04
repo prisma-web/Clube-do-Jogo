@@ -6,10 +6,10 @@ import {
   followFinger,
   lockDirection,
   nextTabIndex,
-  releaseVelocity,
   shouldCommit,
   tabScrollTarget,
 } from "../../apps/web/src/components/ui/tab-swipe-gesture";
+import { FingerSpeed } from "../../apps/web/src/lib/touch";
 
 const width = 390;
 
@@ -61,16 +61,18 @@ test("release commits past 30% of the width or on a flick in the drag direction"
   assert.equal(shouldCommit({ dx: -width, velocity: -2, width, can: false }), false);
 });
 
-test("release velocity uses the last 100 ms of samples", () => {
-  const samples: Array<[number, number]> = [
+test("finger speed uses the last 100 ms of samples", () => {
+  const finger = new FingerSpeed();
+  assert.equal(finger.at(0), 0);
+  for (const [at, position] of [
     [0, 300],
     [50, 290],
     [150, 250],
     [200, 200],
-  ];
-  assert.equal(releaseVelocity(samples, 220), (200 - 250) / (200 - 150));
-  assert.equal(releaseVelocity([], 220), 0);
-  assert.equal(releaseVelocity([[10, 100]], 20), 0);
+  ] as const)
+    finger.add(at, position);
+  assert.equal(finger.at(220), (200 - 250) / (200 - 150));
+  assert.equal(finger.at(400), 0);
 });
 
 test("the new tab enters from the swipe side, at most 72 px away", () => {

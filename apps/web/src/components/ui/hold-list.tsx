@@ -204,12 +204,12 @@ export function openListFor(
 }
 
 const panelVariants: Variants = {
-  hidden: (reduced: boolean) => (reduced ? { opacity: 0 } : { opacity: 0, scale: 0.9, y: 6 }),
-  shown: { opacity: 1, scale: 1, y: 0, transition: { ...motionTokens.open, opacity: { duration: 0.1 } } },
+  hidden: (reduced: boolean) => (reduced ? { opacity: 0 } : { opacity: 0, transform: "translateY(6px) scale(0.9)" }),
+  shown: { opacity: 1, transform: "translateY(0px) scale(1)", transition: { ...motionTokens.open, opacity: { duration: 0.1 } } },
   gone: ({ picked, reduced }: { picked: boolean; reduced: boolean }) =>
     reduced || picked
       ? { opacity: 0, transition: { duration: 0.14, ease: "easeOut" } }
-      : { opacity: 0, scale: 0.94, transition: { duration: 0.13, ease: "easeOut" } },
+      : { opacity: 0, transform: "translateY(0px) scale(0.94)", transition: { duration: 0.13, ease: "easeOut" } },
 };
 
 export function HoldListLayer() {
@@ -341,8 +341,8 @@ function List({ req, hl, reduced }: { req: ListRequest; hl: number | null; reduc
             };
           }}
           className="no-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain"
-          initial={depth > 1 && !reduced ? { opacity: 0, x: 18 } : false}
-          animate={{ opacity: 1, x: 0, transition: motionTokens.open }}
+          initial={depth > 1 && !reduced ? { opacity: 0, transform: "translateX(18px)" } : false}
+          animate={{ opacity: 1, transform: "translateX(0px)", transition: motionTokens.open }}
         >
           {rows.map((item, i) => {
             const lit = hl === i;

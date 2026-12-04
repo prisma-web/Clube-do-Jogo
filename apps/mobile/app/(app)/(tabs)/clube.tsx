@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import {
@@ -18,7 +18,7 @@ import { isClubManager } from '@clube-do-jogo/data';
 import { Screen } from '@/components/Screen';
 import { Avatar } from '@/components/Avatar';
 import { PlacementMedal } from '@/components/PlacementMedal';
-import { Sheet } from '@/components/Sheet';
+import { Sheet, SheetScrollView } from '@/components/Sheet';
 import { SwipeTabs } from '@/components/SwipeTabs';
 import { ErrorState, LoadingState } from '@/components/StateViews';
 import { NoClubState } from '@/features/clubs';
@@ -313,7 +313,7 @@ function ClubPicker({ onDone }: { onDone: () => void }) {
   const [pending, setPending] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   return (
-    <ScrollView contentContainerStyle={styles.pickerList}>
+    <SheetScrollView contentContainerStyle={styles.pickerList}>
       {clubs.map(item => {
         const selected = item.id === clubId;
         return (
@@ -343,7 +343,7 @@ function ClubPicker({ onDone }: { onDone: () => void }) {
         );
       })}
       {error ? <Text style={styles.error}>{error}</Text> : null}
-    </ScrollView>
+    </SheetScrollView>
   );
 }
 

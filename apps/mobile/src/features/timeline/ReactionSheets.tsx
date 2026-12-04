@@ -1,6 +1,6 @@
-import { ScrollView, Text, View, useWindowDimensions } from 'react-native';
+import { Text, View, useWindowDimensions } from 'react-native';
 import { EmojiKeyboard } from 'rn-emoji-keyboard';
-import { Sheet } from '@/components/Sheet';
+import { Sheet, SheetScrollView } from '@/components/Sheet';
 import { Avatar } from '@/components/Avatar';
 import { themedStyles, useThemeColors, radii, spacing, typography } from '@/theme';
 import type { ClubComment } from '@clube-do-jogo/domain';
@@ -43,7 +43,7 @@ export function ReactionsListSheet({ visible, comment, onClose }: {
   const people = comment?.reactions.flatMap(reaction => reaction.users.map(user => ({ user, emoji: reaction.emoji }))) ?? [];
   return (
     <Sheet visible={visible} title="Reações" onClose={onClose}>
-      <ScrollView style={styles.list} contentContainerStyle={styles.listContent}>
+      <SheetScrollView style={styles.list} contentContainerStyle={styles.listContent}>
         {people.length === 0 ? (
           <Text style={styles.empty}>Ninguém reagiu ainda.</Text>
         ) : people.map(({ user, emoji }, index) => (
@@ -53,7 +53,7 @@ export function ReactionsListSheet({ visible, comment, onClose }: {
             <Text style={styles.personEmoji}>{emoji}</Text>
           </View>
         ))}
-      </ScrollView>
+      </SheetScrollView>
     </Sheet>
   );
 }

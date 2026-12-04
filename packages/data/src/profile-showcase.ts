@@ -13,14 +13,16 @@ export interface ProfileShowcase {
   tone: string | null;
   framing: Record<string, BackdropFraming> | null;
   intensity: number | null;
+  cuts: number[] | null;
   genres: ProfileGenre[];
 }
 
 export type ProfileCover = Omit<ProfileShowcase, 'genres'>;
 
-export const DEFAULT_SHOWCASE: ProfileShowcase = { gameIds: null, games: [], tone: null, framing: null, intensity: null, genres: [] };
+export const DEFAULT_SHOWCASE: ProfileShowcase = { gameIds: null, games: [], tone: null, framing: null, intensity: null, cuts: null, genres: [] };
 
 const UNDEFINED_COLUMN = '42703';
+const UNKNOWN_FIELD = 'PGRST204';
 const UNIQUE_VIOLATION = '23505';
 
 export async function fetchProfileShowcase(supabase: DataSupabaseClient, userId: string): Promise<ProfileShowcase> {
@@ -48,6 +50,7 @@ function showcaseOf(data: unknown): ProfileShowcase {
     backdrop_tone?: string | null;
     backdrop_framing?: Record<string, BackdropFraming> | null;
     backdrop_intensity?: number | null;
+    backdrop_cuts?: number[] | null;
     favorite_genres?: string[] | null;
   };
   return {
@@ -56,20 +59,21 @@ function showcaseOf(data: unknown): ProfileShowcase {
     tone: row.backdrop_tone ?? null,
     framing: row.backdrop_framing && typeof row.backdrop_framing === 'object' ? row.backdrop_framing : null,
     intensity: typeof row.backdrop_intensity === 'number' ? row.backdrop_intensity : null,
+    cuts: row.backdrop_cuts?.length ? row.backdrop_cuts : null,
     genres: favoriteGenres(row.favorite_genres),
   };
 }
 
 export async function saveProfileShowcase(supabase: DataSupabaseClient, userId: string, showcase: ProfileCover): Promise<void> {
-  const { error } = await supabase
-    .from('profiles')
-    .update({
-      backdrop_game_ids: showcase.gameIds?.length ? showcase.gameIds.slice(0, FAVORITE_SLOTS) : null,
-      backdrop_tone: showcase.tone,
-      backdrop_framing: showcase.framing as Json,
-      backdrop_intensity: showcase.intensity,
-    })
-    .eq('id', userId);
+  const cover = {
+    backdrop_game_ids: showcase.gameIds?.length ? showcase.gameIds.slice(0, FAVORITE_SLOTS) : null,
+    backdrop_tone: showcase.tone,
+    backdrop_framing: showcase.framing as Json,
+    backdrop_intensity: showcase.intensity,
+  };
+  const update = (values: typeof cover & { backdrop_cuts?: number[] | null }) => supabase.from('profiles').update(values).eq('id', userId);
+  let { error } = await update({ ...cover, backdrop_cuts: showcase.cuts });
+  if (error?.code === UNKNOWN_FIELD) ({ error } = await update(cover));
   if (error) throw error;
 }
 

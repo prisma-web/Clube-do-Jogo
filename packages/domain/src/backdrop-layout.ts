@@ -35,10 +35,21 @@ function random(seed: string) {
   };
 }
 
-export function backdropLeans(count: number, seed: string): number[] {
+export const CUT_LIMIT = 200;
+const CUT_GRIP_DEPTH = 0.16;
+
+export function backdropLeans(count: number, seed: string, cuts?: readonly number[] | null): number[] {
   const next = random(seed);
   const first = next() < 0.5 ? 1 : -1;
-  return Array.from({ length: Math.max(0, count - 1) }, (_, index) => (index % 2 ? -first : first) * (0.45 + next() * 1.1));
+  return Array.from({ length: Math.max(0, count - 1) }, (_, index) => {
+    const automatic = (index % 2 ? -first : first) * (0.45 + next() * 1.1);
+    const chosen = cuts?.[index];
+    return chosen === undefined ? automatic : chosen / 100;
+  });
+}
+
+export function leanCut(leans: readonly number[], index: number, lean: number): number[] {
+  return leans.map((current, at) => Math.round(Math.min(CUT_LIMIT, Math.max(-CUT_LIMIT, (at === index ? lean : current) * 100))));
 }
 
 export interface BackdropBand {
@@ -54,6 +65,30 @@ function seam(band: BackdropBand, index: number, depth: number) {
   if (index <= 0) return 0;
   if (index >= count) return band.width;
   return (index * band.width) / count + band.leans[index - 1] * band.cut * (1 - 2 * depth);
+}
+
+export function cutGrip(band: BackdropBand, index: number): FramePoint {
+  'worklet';
+  return { x: seam(band, index + 1, CUT_GRIP_DEPTH), y: band.height * CUT_GRIP_DEPTH };
+}
+
+export function cutGripAt(band: BackdropBand, point: FramePoint, reach: number): number | null {
+  'worklet';
+  let nearest: number | null = null;
+  let closest = reach;
+  for (let index = 0; index < band.leans.length; index++) {
+    const grip = cutGrip(band, index);
+    const away = Math.hypot(grip.x - point.x, grip.y - point.y);
+    if (away > closest) continue;
+    closest = away;
+    nearest = index;
+  }
+  return nearest;
+}
+
+export function leanAfterDrag(band: BackdropBand, lean: number, dx: number): number {
+  'worklet';
+  return lean + dx / (band.cut * (1 - 2 * CUT_GRIP_DEPTH));
 }
 
 export function backdropPanelOutline(band: BackdropBand, index: number): FramePoint[] {

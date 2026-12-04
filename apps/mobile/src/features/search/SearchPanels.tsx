@@ -1,18 +1,20 @@
 import { useEffect, useMemo, type ComponentProps, type ReactNode } from 'react';
 import { FlatList, Pressable, RefreshControl, ScrollView, Text, View, type ListRenderItem } from 'react-native';
+import { ScrollView as SidewaysScrollView } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import type { UseInfiniteQueryResult } from '@tanstack/react-query';
 import type { ListSort } from '@clube-do-jogo/data';
-import type { CatalogDiscoverSource, CommunityList, CommunityPerson, Game, GameStatus } from '@clube-do-jogo/domain';
+import { PEOPLE_SUGGESTIONS, type CatalogDiscoverSource, type CommunityList, type CommunityPerson, type Game, type GameStatus } from '@clube-do-jogo/domain';
 import { Button } from '@/components/Button';
 import type { GameItem } from '@/components/GameCard';
 import { GameCollection, GamePreview, GameViewToggle, useGameHandlers } from '@/components/GameCollection';
 import { EmptyState, ErrorState, LoadingState } from '@/components/StateViews';
 import { useKeyboardHeight } from '@/hooks/use-keyboard-height';
+import { useScrollBottomSpace } from '@/hooks/use-scroll-bottom-space';
 import { useTabScrollToTop } from '@/hooks/use-tab-scroll-to-top';
 import { useShelves } from '@/state/diary-queries';
 import { useDiscoveryPages } from '@/state/library-queries';
-import { useListSearch, usePeopleSearch, useSearchOverview } from '@/state/search-queries';
+import { useListSearch, usePeopleSearch, useSearchOverview, useSuggestedPeople } from '@/state/search-queries';
 import { pressedStyle, spacing, themedStyles, typography, useThemeColors } from '@/theme';
 import { FilterMenu } from './FilterMenu';
 import { CommunityListRow, PersonRow } from './SearchRows';
@@ -51,9 +53,9 @@ function FilterRow({ children, end }: { children: ReactNode; end?: ReactNode }) 
   const styles = useStyles();
   return (
     <View style={styles.filterRow}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={styles.filterScroll} contentContainerStyle={styles.filters}>
+      <SidewaysScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={styles.filterScroll} contentContainerStyle={styles.filters}>
         {children}
-      </ScrollView>
+      </SidewaysScrollView>
       {end}
     </View>
   );
@@ -107,7 +109,6 @@ export function GamesPanel({ search, order, onOrder, filters, onFilters, onKind 
   onOrder: (order: CatalogDiscoverSource) => void;
   onKind: OpenKind;
 }) {
-  const paddingBottom = spacing.xxxl;
   const listRef = useResultsList<GameItem>(search);
   const handlers = useGameHandlers();
   const query = useDiscoveryPages(order, {
@@ -124,7 +125,6 @@ export function GamesPanel({ search, order, onOrder, filters, onFilters, onKind 
       {...scrolling}
       listRef={listRef}
       items={items}
-      contentContainerStyle={{ paddingBottom }}
       onEndReached={() => loadMore(query)}
       onEndReachedThreshold={0.4}
       refreshing={query.isRefetching && !query.isFetchingNextPage}
@@ -159,7 +159,7 @@ function RowsPanel<T extends { id: string }>({ search, query, renderItem, header
   loading: string;
 }) {
   const styles = useStyles();
-  const paddingBottom = spacing.xxxl;
+  const paddingBottom = useScrollBottomSpace();
   const listRef = useResultsList<T>(search);
   return (
     <FlatList
@@ -219,8 +219,27 @@ export function ListsPanel({ search, order, onOrder, filters, onFilters }: Filte
   );
 }
 
+function SuggestedPeoplePanel() {
+  const styles = useStyles();
+  const query = useSuggestedPeople();
+  return (
+    <RowsPanel
+      search=""
+      query={query}
+      renderItem={renderPerson}
+      loading="Carregando sugestões…"
+      empty={<EmptyState icon="people-outline" title="Nenhuma sugestão agora" description="Busque pelo nome para encontrar alguém." />}
+      header={query.data?.length ? <Text style={styles.sectionTitle} accessibilityRole="header">{PEOPLE_SUGGESTIONS.title}</Text> : null}
+    />
+  );
+}
+
 export function PeoplePanel({ search }: { search: string }) {
-  const query = usePeopleSearch({ search: search || undefined });
+  return search ? <PeopleFound search={search} /> : <SuggestedPeoplePanel />;
+}
+
+function PeopleFound({ search }: { search: string }) {
+  const query = usePeopleSearch({ search });
   return <RowsPanel search={search} query={query} renderItem={renderPerson} loading="Carregando pessoas…" empty={<NothingFound title="Ninguém encontrado" />} />;
 }
 
@@ -244,7 +263,7 @@ const NO_GAMES: Game[] = [];
 export function OverviewPanel({ search, onKind }: { search: string; onKind: OpenKind }) {
   const colors = useThemeColors();
   const styles = useStyles();
-  const paddingBottom = spacing.xxxl;
+  const paddingBottom = useScrollBottomSpace();
   const scrollRef = useTabScrollToTop<ScrollView>();
   const handlers = useGameHandlers();
   const query = useSearchOverview(search);

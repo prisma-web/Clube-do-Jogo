@@ -5,6 +5,7 @@ import {
   SHEET_DISMISS_DISTANCE,
   SHEET_DISMISS_VELOCITY,
   SHEET_UPWARD_RESISTANCE,
+  contentDragsSheet,
   sheetDragOffset,
   shouldDismissSheet,
 } from '../../apps/mobile/src/hooks/sheet-drag';
@@ -49,15 +50,22 @@ test('dragging the sheet down follows the finger and dragging up resists', () =>
   assert.equal(sheetDragOffset(-100), -100 * SHEET_UPWARD_RESISTANCE);
 });
 
-test('the sheet closes past the distance threshold or on a downward flick, and springs back otherwise', () => {
-  assert.equal(shouldDismissSheet(SHEET_DISMISS_DISTANCE, 0, 600), true);
-  assert.equal(shouldDismissSheet(SHEET_DISMISS_DISTANCE - 1, 0, 600), false);
-  assert.equal(shouldDismissSheet(20, SHEET_DISMISS_VELOCITY, 600), true);
-  assert.equal(shouldDismissSheet(-40, SHEET_DISMISS_VELOCITY, 600), false);
-  assert.equal(shouldDismissSheet(SHEET_DISMISS_DISTANCE + 40, -SHEET_DISMISS_VELOCITY, 600), false);
+test('the sheet closes past the distance or on a downward flick, and springs back otherwise', () => {
+  assert.equal(shouldDismissSheet(SHEET_DISMISS_DISTANCE + 1, 0, 900), true);
+  assert.equal(shouldDismissSheet(SHEET_DISMISS_DISTANCE, 0, 900), false);
+  assert.equal(shouldDismissSheet(20, SHEET_DISMISS_VELOCITY, 900), true);
+  assert.equal(shouldDismissSheet(-40, SHEET_DISMISS_VELOCITY, 900), false);
+  assert.equal(shouldDismissSheet(SHEET_DISMISS_DISTANCE + 40, -SHEET_DISMISS_VELOCITY, 900), false);
 });
 
-test('a short sheet closes after a quarter of its height', () => {
-  assert.equal(shouldDismissSheet(50, 0, 200), true);
-  assert.equal(shouldDismissSheet(49, 0, 200), false);
+test('a short sheet closes after a third of its height', () => {
+  assert.equal(shouldDismissSheet(101, 0, 300), true);
+  assert.equal(shouldDismissSheet(99, 0, 300), false);
+});
+
+test('the content drags the sheet only from its top and with the keyboard closed', () => {
+  assert.equal(contentDragsSheet(0, 0), true);
+  assert.equal(contentDragsSheet(-12, 0), true);
+  assert.equal(contentDragsSheet(40, 0), false);
+  assert.equal(contentDragsSheet(0, 280), false);
 });

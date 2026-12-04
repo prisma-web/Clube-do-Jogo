@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, Text, TextInput, View } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import type { UseMutationResult } from '@tanstack/react-query';
@@ -9,7 +9,7 @@ import { gameCoverUrl } from '@/lib/media';
 import { formatMonth } from '@/lib/format';
 import { Button } from '@/components/Button';
 import { GameListRow } from '@/components/GameListRow';
-import { Sheet } from '@/components/Sheet';
+import { Sheet, SheetScrollView } from '@/components/Sheet';
 import { EmptyState } from '@/components/StateViews';
 import { useDebouncedValue } from '@/hooks/use-debounced-value';
 import { useApp } from '@/state/app-provider';
@@ -91,7 +91,7 @@ function GamePicker({ onSelect }: { onSelect: (game: Game) => void }) {
         testID="admin-club-game-search"
         returnKeyType="search"
       />
-      <ScrollView style={styles.pickerList} keyboardShouldPersistTaps="handled">
+      <SheetScrollView style={styles.pickerList} keyboardShouldPersistTaps="handled">
         {catalog.isLoading ? (
           <ActivityIndicator color={colors.violet400} style={styles.pickerLoading} />
         ) : catalog.isError ? (
@@ -110,7 +110,7 @@ function GamePicker({ onSelect }: { onSelect: (game: Game) => void }) {
             />
           ))
         )}
-      </ScrollView>
+      </SheetScrollView>
     </View>
   );
 }
@@ -219,7 +219,7 @@ function ConfirmChange({ game, preview, setClubGame, onBack, onApplied }: {
       : `${game.title} será o jogo deste ciclo.`;
 
   return (
-    <ScrollView contentContainerStyle={styles.confirmBody} keyboardShouldPersistTaps="handled">
+    <SheetScrollView contentContainerStyle={styles.confirmBody} keyboardShouldPersistTaps="handled">
       <View style={styles.selectedGameRow}>
         <Image source={{ uri: gameCoverUrl(game.image_url) }} style={styles.gameCover} contentFit="cover" />
         <Text style={styles.selectedGameTitle} numberOfLines={2}>{game.title}</Text>
@@ -249,7 +249,7 @@ function ConfirmChange({ game, preview, setClubGame, onBack, onApplied }: {
           onPress={() => setClubGame.mutate({ preview }, { onSuccess: onApplied })}
         />
       </View>
-    </ScrollView>
+    </SheetScrollView>
   );
 }
 

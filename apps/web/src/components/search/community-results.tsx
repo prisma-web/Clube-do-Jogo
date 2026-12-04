@@ -1,6 +1,6 @@
 "use client";
 
-import type { CommunityList, CommunityPerson } from "@clube-do-jogo/domain";
+import { personDetail, type CommunityList, type CommunityPerson } from "@clube-do-jogo/domain";
 import Link from "@/components/app-link";
 import { FollowButton } from "@/components/diary/follow-button";
 import { ListCard, ListCardSkeleton, ListGrid } from "@/components/diary/lists";
@@ -41,7 +41,7 @@ export function CommunityListsSkeleton({ count = 6 }: { count?: number }) {
 
 function PersonRow({ person }: { person: CommunityPerson }) {
   const href = useProfileLink(person.id);
-  const detail = person.bio || (person.follows_me ? "Segue você" : "");
+  const detail = personDetail(person);
   return (
     <li className="flex min-h-16 items-center gap-3 pr-4 transition-colors hover:bg-fill-4">
       <Link href={href} className="flex min-h-16 min-w-0 flex-1 items-center gap-3 py-2 pl-4">

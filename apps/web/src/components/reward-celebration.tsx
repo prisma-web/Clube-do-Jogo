@@ -2,6 +2,7 @@
 
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { motion } from 'motion/react';
+import { useCallback, useEffect, useEffectEvent, useState } from 'react';
 import { X } from 'lucide-react';
 import type { RewardGrant } from '@/lib/types';
 import { formatMonth } from '@/lib/utils';
@@ -9,6 +10,8 @@ import { isThemeId } from '@/lib/themes';
 import { easeOutExpo } from '@/lib/motion';
 import { useBackDismiss } from '@/hooks/use-back-dismiss';
 import { Button, IconButton } from './ui/button';
+import { SheetHandle } from './ui/sheet';
+import { useSheetMotion } from './ui/sheet-motion';
 
 const confetti = [
   { x: '8%', delay: 0, color: 'var(--accent)' },
@@ -34,15 +37,21 @@ export function RewardCelebration({
   const gameTitle = grant.reward.cycle?.game?.title;
   const canUseTheme = grant.reward.kind === 'theme' && isThemeId(grant.reward.theme_id);
   const imageUrl = grant.reward.image_url || '/reward-unlock.svg';
-  useBackDismiss(true, () => void onAcknowledge());
+  const [open, setOpen] = useState(true);
+  const close = useCallback(() => setOpen(false), []);
+  const { forceMount, sheetRef, scrimRef, moves } = useSheetMotion(open, close);
+  const gone = !open && !forceMount;
+  const acknowledge = useEffectEvent(() => void onAcknowledge());
+  useEffect(() => {
+    if (gone) acknowledge();
+  }, [gone]);
+  useBackDismiss(open, close);
 
   return (
-    <DialogPrimitive.Root open onOpenChange={open => {
-      if (!open) void onAcknowledge();
-    }}>
-      <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="ui-scrim fixed inset-0 z-[320] bg-[var(--scrim)]" />
-        <DialogPrimitive.Content className="ui-sheet fixed inset-x-0 bottom-0 z-[321] max-h-[92dvh] overflow-y-auto rounded-t-sheet bg-bg px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-6 text-center text-label shadow-[var(--glass-shadow-lg)] outline-none sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:max-h-[min(92dvh,760px)] sm:w-[min(28rem,calc(100vw-2rem))] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-sheet sm:px-8 sm:pb-7 sm:pt-8">
+    <DialogPrimitive.Root open={open} onOpenChange={setOpen}>
+      <DialogPrimitive.Portal forceMount={forceMount}>
+        <DialogPrimitive.Overlay ref={scrimRef} data-moves={moves} className="ui-scrim fixed inset-0 z-[320] bg-[var(--scrim)]" />
+        <DialogPrimitive.Content ref={sheetRef} data-moves={moves} className="ui-sheet fixed inset-x-0 bottom-0 z-[321] max-h-[92dvh] overflow-y-auto rounded-t-sheet bg-bg px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-2 text-center text-label shadow-[var(--glass-shadow-lg)] outline-none sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:max-h-[min(92dvh,760px)] sm:w-[min(28rem,calc(100vw-2rem))] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-sheet sm:px-8 sm:pb-7 sm:pt-8">
           <div className="pointer-events-none absolute inset-x-0 top-0 h-44 overflow-hidden motion-reduce:hidden" aria-hidden="true">
             {confetti.map((piece, index) => (
               <motion.span
@@ -56,13 +65,14 @@ export function RewardCelebration({
             ))}
           </div>
 
+          <SheetHandle />
           <DialogPrimitive.Close asChild>
             <IconButton label="Fechar" size="sm" className="absolute right-3 top-3 z-20">
               <X />
             </IconButton>
           </DialogPrimitive.Close>
 
-          <div className="relative z-10">
+          <div className="relative z-10 pt-4">
             <DialogPrimitive.Title className="font-display mx-auto max-w-sm px-8 text-title1 text-label">
               {grant.reward.name}
             </DialogPrimitive.Title>
@@ -87,7 +97,7 @@ export function RewardCelebration({
                   Usar tema agora
                 </Button>
               )}
-              <Button block variant={canUseTheme ? 'plain' : 'filled'} size={canUseTheme ? 'md' : 'lg'} onClick={() => void onAcknowledge()}>
+              <Button block variant={canUseTheme ? 'plain' : 'filled'} size={canUseTheme ? 'md' : 'lg'} onClick={close}>
                 {canUseTheme ? 'Agora não' : 'Fechar'}
               </Button>
             </div>

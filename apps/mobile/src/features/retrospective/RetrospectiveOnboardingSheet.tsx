@@ -3,7 +3,7 @@ import { Pressable, Text, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import { RETROSPECTIVE_ONBOARDING_STEPS, type RetrospectiveOnboardingStep } from '@clube-do-jogo/domain';
-import { Sheet } from '@/components/Sheet';
+import { Sheet, SheetScrollView } from '@/components/Sheet';
 import { radii, spacing, themedStyles, typography, useThemeColors } from '@/theme';
 import { useDotWidth, useStepEntrance } from './retrospective-motion';
 
@@ -37,7 +37,7 @@ function OnboardingSteps({ onDone }: { onDone: () => void }) {
   }
 
   return (
-    <View style={styles.body}>
+    <SheetScrollView contentContainerStyle={styles.body}>
       <Animated.View key={step.id} entering={entering} style={styles.step}>
         <View style={styles.icon}>
           <Ionicons name={STEP_ICONS[step.id]} size={28} color={colors.violet300} />
@@ -71,7 +71,7 @@ function OnboardingSteps({ onDone }: { onDone: () => void }) {
           <Ionicons name={isLast ? 'checkmark' : 'chevron-forward'} size={16} color={colors.primaryOn} />
         </Pressable>
       </View>
-    </View>
+    </SheetScrollView>
   );
 }
 

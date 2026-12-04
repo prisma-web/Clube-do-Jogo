@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useNavigation, useRoute } from 'expo-router';
 import type { NavigationProp } from 'expo-router/react-navigation';
 import { Screen } from '@/components/Screen';
-import { SegmentedTabs } from '@/components/SwipeTabs';
+import { SwipeTabs } from '@/components/SwipeTabs';
 import { GamesPanel, ListsPanel, OverviewPanel, PeoplePanel } from '@/features/search/SearchPanels';
 import { GAME_ORDERS, LIST_ORDERS, NO_FILTERS, SEARCH_KINDS, pickOption, type SearchKind } from '@/features/search/search-filters';
 import { leftTabSection } from '@/hooks/section-tab-core';
@@ -62,24 +62,26 @@ export default function SearchScreen() {
             </Pressable>
           ) : null}
         </View>
-        <SegmentedTabs options={SEARCH_KINDS} value={kind} onChange={openKind} accessibilityLabel="O que buscar" />
       </View>
-      {kind === 'jogos' ? (
-        <GamesPanel search={search} order={pickOption(GAME_ORDERS, ordem)} onOrder={setOrder} filters={filters} onFilters={setFilters} onKind={openKind} />
-      ) : kind === 'listas' ? (
-        <ListsPanel search={search} order={pickOption(LIST_ORDERS, ordem)} onOrder={setOrder} filters={filters} onFilters={setFilters} />
-      ) : kind === 'pessoas' ? (
-        <PeoplePanel search={search} />
-      ) : (
-        <OverviewPanel search={search} onKind={openKind} />
-      )}
+      <SwipeTabs fill options={SEARCH_KINDS} value={kind} onChange={openKind} accessibilityLabel="O que buscar" barStyle={styles.kinds}>
+        {tab => {
+          const order = tab === kind ? ordem : undefined;
+          switch (tab) {
+            case 'jogos': return <GamesPanel search={search} order={pickOption(GAME_ORDERS, order)} onOrder={setOrder} filters={filters} onFilters={setFilters} onKind={openKind} />;
+            case 'listas': return <ListsPanel search={search} order={pickOption(LIST_ORDERS, order)} onOrder={setOrder} filters={filters} onFilters={setFilters} />;
+            case 'pessoas': return <PeoplePanel search={search} />;
+            default: return <OverviewPanel search={search} onKind={openKind} />;
+          }
+        }}
+      </SwipeTabs>
     </Screen>
   );
 }
 
 const useStyles = themedStyles(colors => ({
   screen: { paddingHorizontal: 0, paddingTop: 0 },
-  header: { paddingHorizontal: spacing.lg, paddingTop: spacing.lg, paddingBottom: spacing.sm, gap: spacing.sm },
+  header: { paddingHorizontal: spacing.lg, paddingTop: spacing.lg },
+  kinds: { marginHorizontal: spacing.lg, marginVertical: spacing.sm },
   field: {
     flexDirection: 'row',
     alignItems: 'center',

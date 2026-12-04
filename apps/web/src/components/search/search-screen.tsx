@@ -5,7 +5,8 @@ import { LayoutGrid, List } from "lucide-react";
 import { IconButton } from "@/components/ui/button";
 import { Page } from "@/components/ui/page";
 import { SearchField } from "@/components/ui/search-field";
-import { Segmented } from "@/components/ui/segmented";
+import { TabBar } from "@/components/ui/segmented";
+import { TabPanel } from "@/components/ui/tab-swipe";
 import { useTabParam } from "@/components/ui/use-tab-param";
 import { useGameView } from "@/hooks/use-game-view";
 import { replaceUrlParams, useUrlParams } from "@/hooks/use-url-state";
@@ -64,11 +65,13 @@ export function SearchScreen() {
         <SearchField ref={field} label={label} placeholder={placeholder} value={text} onValueChange={setText} containerClassName="flex-1" />
         {(kind === "jogos" || kind === "tudo") && <ViewToggle />}
       </div>
-      <Segmented label="Buscar em" value={kind} onChange={changeKind} options={KIND_OPTIONS} className="flex w-full sm:max-w-md" />
-      {kind === "jogos" && <GamesResults search={search} onKind={openKind} />}
-      {kind === "tudo" && <AllResults search={search} onKind={openKind} />}
-      {kind === "listas" && <ListsResults search={search} />}
-      {kind === "pessoas" && <PeopleResults search={search} />}
+      <TabBar id="buscar" label="Buscar em" value={kind} onChange={changeKind} options={KIND_OPTIONS} className="flex w-full sm:max-w-md" />
+      <TabPanel id="buscar" tabs={SEARCH_KINDS} value={kind} className="min-h-[60svh] space-y-4">
+        {kind === "jogos" && <GamesResults search={search} onKind={openKind} />}
+        {kind === "tudo" && <AllResults search={search} onKind={openKind} />}
+        {kind === "listas" && <ListsResults search={search} />}
+        {kind === "pessoas" && <PeopleResults search={search} />}
+      </TabPanel>
     </Page>
   );
 }

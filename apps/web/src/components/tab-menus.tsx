@@ -1,6 +1,7 @@
 "use client";
 
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
+import { useAppRouter } from "@/hooks/use-app-router";
 import {
   Bell,
   BookOpen,
@@ -41,7 +42,7 @@ export function useTabMenuSpecs({
   current: Club | null;
   unread: number;
 }): MenuSpecs {
-  const router = useRouter();
+  const router = useAppRouter();
   const pathname = usePathname();
   const go = (to: string) => {
     if (to.split("?")[0] === window.location.pathname && !to.includes("modal=")) scrollToPageTop();
@@ -121,7 +122,7 @@ export function useTabMenus(specs: MenuSpecs, key: "ArrowUp" | "menu") {
 }
 
 export function useTabRetap() {
-  const router = useRouter();
+  const router = useAppRouter();
   const pathname = usePathname();
 
   return (event: React.MouseEvent<HTMLAnchorElement>, href: string) => {

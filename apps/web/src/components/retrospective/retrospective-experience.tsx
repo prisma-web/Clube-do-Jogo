@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useAppRouter } from '@/hooks/use-app-router';
 import { CalendarClock, Compass, Globe, IdCard, Pause, Play, SkipBack, SkipForward, TriangleAlert, UserRound, X } from 'lucide-react';
 import {
   getRetrospectiveAvailability,
@@ -99,7 +99,7 @@ function ViewTabs({ view, onChange }: { view: RetrospectiveView; onChange: (view
 export function RetrospectiveExperience({ initialYear }: { initialYear: number }) {
   const { user, authLoading, isDemo, dataClient, notify } = useApp();
   const [scale] = useRatingScale();
-  const router = useRouter();
+  const router = useAppRouter();
   const [params, setParams] = useUrlQuery();
   const year = initialYear;
   const availability = getRetrospectiveAvailability();

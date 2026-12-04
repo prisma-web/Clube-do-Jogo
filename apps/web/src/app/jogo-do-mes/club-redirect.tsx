@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { useAppRouter } from "@/hooks/use-app-router";
 import { useClub } from "@/components/club-provider";
 import { useLastClub } from "@/hooks/use-last-club";
 import { legacyCyclePath } from "./cycle-path";
@@ -9,7 +9,7 @@ import { legacyCyclePath } from "./cycle-path";
 export function ClubRedirect({ to }: { to: "jogo-do-mes" | "ranking" | "membros" | "estante" | `retrospectiva/${number}` }) {
   const { clubs, loading } = useClub();
   const club = useLastClub(null, clubs);
-  const router = useRouter();
+  const router = useAppRouter();
   const slug = loading ? undefined : club?.slug || null;
   useEffect(() => {
     if (slug === undefined) return;

@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
 import { useInfiniteQuery, useQuery, type InfiniteData } from '@tanstack/react-query';
 import { isSearchableQuery, type ListSearch, type PeopleSearch } from '@clube-do-jogo/data';
-import type { CommunityList, CommunityPerson, ExplorePage, ExploreSearch } from '@clube-do-jogo/domain';
+import { PEOPLE_SUGGESTIONS, type CommunityList, type CommunityPerson, type ExplorePage, type ExploreSearch } from '@clube-do-jogo/domain';
 import { useAppInternal } from './app-provider';
 import { useFollow } from './diary-queries';
 
@@ -14,6 +14,10 @@ type PeoplePages = InfiniteData<ExplorePage<CommunityPerson>, number>;
 
 function searchKey(context: Context, ...parts: unknown[]) {
   return ['diary', context.sessionEpoch, context.userId, 'search', ...parts] as const;
+}
+
+function suggestionsKey(context: Context) {
+  return ['people-suggestions', context.sessionEpoch, context.userId] as const;
 }
 
 function nextOffset<T>(last: ExplorePage<T>, pages: ReadonlyArray<ExplorePage<T>>) {
@@ -48,6 +52,20 @@ export function usePeopleSearch(query: Omit<PeopleSearch, 'offset' | 'limit'>, e
   });
 }
 
+export function useSuggestedPeople() {
+  const context = useAppInternal();
+  return useInfiniteQuery<ExplorePage<CommunityPerson>, Error, CommunityPerson[], readonly unknown[], number>({
+    queryKey: suggestionsKey(context),
+    enabled: context.ready && Boolean(context.userId) && !context.isDemo,
+    initialPageParam: 0,
+    queryFn: () => context.dataClient.explore.searchPeople({ sort: 'suggested', limit: PEOPLE_SUGGESTIONS.limit }),
+    getNextPageParam: () => undefined,
+    select: uniqueItems,
+    staleTime: Infinity,
+    gcTime: 0,
+  });
+}
+
 export function useSearchOverview(search: string) {
   const context = useAppInternal();
   return useQuery<ExploreSearch, Error>({
@@ -60,7 +78,7 @@ export function useSearchOverview(search: string) {
       const [games, lists, people] = await Promise.all([
         dataClient.readDiscoveryPage({ userId: userId!, isDemo, source: 'recent', filters: { search: search || undefined }, offset: 0, limit: OVERVIEW_GAMES }),
         isDemo ? { items: [], hasMore: false } : dataClient.explore.searchLists(others),
-        isDemo ? { items: [], hasMore: false } : dataClient.explore.searchPeople(others),
+        isDemo ? { items: [], hasMore: false } : dataClient.explore.searchPeople({ ...others, sort: search ? undefined : 'suggested' }),
       ]);
       return { games: { items: games.items.map(({ game }) => game), hasMore: games.hasMore }, lists, people };
     },
@@ -78,10 +96,11 @@ export function useFollowPerson(person: CommunityPerson) {
     const patch = (item: CommunityPerson) => (item.id === person.id ? { ...item, i_follow: next } : item);
     mutate({ userId: person.id, follow: next }, {
       onSuccess: () => {
-        queryClient.setQueriesData<PeoplePages>({ queryKey: searchKey(context, 'people') }, data => data && {
-          ...data,
-          pages: data.pages.map(page => ({ ...page, items: page.items.map(patch) })),
-        });
+        for (const queryKey of [searchKey(context, 'people'), suggestionsKey(context)])
+          queryClient.setQueriesData<PeoplePages>({ queryKey }, data => data && {
+            ...data,
+            pages: data.pages.map(page => ({ ...page, items: page.items.map(patch) })),
+          });
         queryClient.setQueriesData<ExploreSearch>({ queryKey: searchKey(context, 'overview') }, data => data && {
           ...data,
           people: { ...data.people, items: data.people.items.map(patch) },

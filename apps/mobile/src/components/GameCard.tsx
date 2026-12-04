@@ -8,6 +8,7 @@ import { imageArrival } from '@/lib/image-arrival';
 import { gameCoverUrl } from '@/lib/media';
 import type { DiaryGame } from '@/state/diary-queries';
 import { pressedStyle, radii, spacing, themedStyles, useThemeColors } from '@/theme';
+import { HOLD_MS } from '@/lib/motion';
 import { GameMeta } from './GameMeta';
 
 export interface GameItem {
@@ -34,6 +35,7 @@ export const GameCard = memo(function GameCard({ game, status, rating, liked, ra
     <View style={{ width }}>
       <Pressable
         onPress={() => onPress?.(game)}
+        delayLongPress={HOLD_MS}
         onLongPress={onMenu ? () => onMenu(game) : undefined}
         accessibilityRole="button"
         accessibilityLabel={[rank ? `${rank}º` : null, game.title, meta?.label].filter(Boolean).join(', ')}

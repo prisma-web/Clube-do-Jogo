@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BACKDROP_BASE_SCALE, backdropPanelOutline, framingAfterPan, type BackdropBand } from '@clube-do-jogo/domain';
+import { BACKDROP_BASE_SCALE, backdropPanelOutline, cutGrip, cutGripAt, framingAfterPan, leanAfterDrag, type BackdropBand } from '@clube-do-jogo/domain';
 import {
   coverTransform,
   edgeClip,
@@ -9,6 +9,7 @@ import {
   orderFromPositions,
   reorderSlot,
   steppedValue,
+  vitrineBand,
   vitrinePanels,
   type VitrineEdge,
 } from '../../apps/mobile/src/features/profile/vitrine-geometry';
@@ -130,4 +131,14 @@ test('intensity slider snaps to steps of 5 between 0 and 100', () => {
   assert.equal(steppedValue(-20, 200), 0);
   assert.equal(steppedValue(260, 200), 100);
   assert.equal(steppedValue(50, 0), 0);
+});
+
+test('dragging a grip on the cover moves it with the finger', () => {
+  const band = vitrineBand([0.5, -0.8], 390);
+  const before = cutGrip(band, 1);
+  assert.equal(cutGripAt(band, { x: before.x + 20, y: before.y }, 24), 1);
+  assert.equal(cutGripAt(band, { x: before.x + 30, y: before.y }, 24), null);
+  const tilted = vitrineBand([0.5, leanAfterDrag(band, band.leans[1], 30)], 390);
+  assert.ok(Math.abs(cutGrip(tilted, 1).x - before.x - 30) < 1e-6);
+  assert.deepEqual(cutGrip(tilted, 0), cutGrip(band, 0));
 });

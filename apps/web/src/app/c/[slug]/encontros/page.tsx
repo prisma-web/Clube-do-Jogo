@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useAppRouter } from "@/hooks/use-app-router";
 import { CalendarDays, ChevronRight, Plus } from "lucide-react";
 import Link from "@/components/app-link";
 import { useApp } from "@/components/app-provider";
@@ -63,7 +63,7 @@ function planningTrailing(meeting: ClubMeetingSummary) {
 export default function MeetingsPage() {
   const { club, clubId } = useClub();
   const { isAdmin, activeCycle } = useApp();
-  const router = useRouter();
+  const router = useAppRouter();
   const toast = useToast();
   const meetings = useMeetings();
   const [createOpen, setCreateOpen] = useState(false);

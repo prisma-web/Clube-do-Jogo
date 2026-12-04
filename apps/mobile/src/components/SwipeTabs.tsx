@@ -1,7 +1,7 @@
-import { createContext, useContext, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, memo, useContext, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View, useWindowDimensions, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native';
 import { Gesture, GestureDetector, type GestureType } from 'react-native-gesture-handler';
-import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useSharedValue, withDelay, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { Ionicons } from '@expo/vector-icons';
 import { useScreenScroll } from './Screen';
@@ -15,6 +15,7 @@ import {
   isNearScreenEdge,
   swipeCommitIndex,
   swipeEntranceOffset,
+  swipeLeaveOffset,
   swipeNeighbour,
   swipePanelOffset,
   swipePanelOpacity,
@@ -31,6 +32,8 @@ export type SwipeTabOption<T extends string> = {
 };
 
 const QUICK = { duration: 200 } as const;
+const LEAVE = { duration: 110 } as const;
+const ENTRANCE_LIMIT_MS = 900;
 
 export function useSlidingIndicator(index: number, segmentWidth: number, step = segmentWidth) {
   const { reduceMotion } = useNativeTheme();
@@ -101,6 +104,13 @@ export function useSwipePanelActive(): boolean {
   return useContext(SwipePanelActiveContext);
 }
 
+const PanelContent = memo(
+  function PanelContent({ render }: { live: boolean; render: () => ReactNode }) {
+    return render();
+  },
+  (_previous, next) => !next.live,
+);
+
 export function SwipePanels<T extends string>({ tabs, value, onChange, fill = false, style, children }: {
   tabs: readonly T[];
   value: T;
@@ -113,24 +123,23 @@ export function SwipePanels<T extends string>({ tabs, value, onChange, fill = fa
   const screen = useWindowDimensions();
   const parent = useContext(SwipeParentContext);
   const index = Math.max(0, tabs.indexOf(value));
+  const shown = useDeferredValue(value);
+  const settled = shown === value;
   const [visited, setVisited] = useState<ReadonlySet<T>>(() => new Set([value]));
   const mounted = useDeferredValue(visited);
-  const [seen, setSeen] = useState(value);
   const width = useSharedValue(screen.width);
   const offset = useSharedValue(0);
   const opacity = useSharedValue(1);
   const entrance = useSharedValue(0);
   const screenScroll = useScreenScroll();
   const panelsRef = useRef<View>(null);
-  const placed = useRef(value);
+  const placed = useRef(shown);
   const pressGuard = usePressCancelledByDrag();
 
-  if (seen !== value) {
-    setSeen(value);
-    if (!visited.has(value)) setVisited(new Set([...visited, value]));
-  }
+  if (!visited.has(shown)) setVisited(new Set([...visited, shown]));
 
   useLayoutEffect(() => {
+    if (!settled) return;
     const direction = entrance.get();
     entrance.set(0);
     if (direction === 0) {
@@ -148,13 +157,13 @@ export function SwipePanels<T extends string>({ tabs, value, onChange, fill = fa
     opacity.set(0);
     offset.set(withSpring(0, RELEASE_SPRING));
     opacity.set(withSpring(1, RELEASE_SPRING));
-  }, [entrance, offset, opacity, reduceMotion, value, width]);
+  }, [entrance, offset, opacity, reduceMotion, settled, value, width]);
 
   useLayoutEffect(() => {
-    if (placed.current === value) return;
-    placed.current = value;
+    if (placed.current === shown) return;
+    placed.current = shown;
     if (!fill) screenScroll?.revealPanel(panelsRef.current);
-  }, [fill, screenScroll, value]);
+  }, [fill, screenScroll, shown]);
 
   const count = tabs.length;
   const screenWidth = screen.width;
@@ -190,7 +199,15 @@ export function SwipePanels<T extends string>({ tabs, value, onChange, fill = fa
     .onEnd(event => {
       const next = swipeCommitIndex(index, count, event.translationX, event.velocityX, width.get());
       if (next !== index) {
-        entrance.set(event.translationX < 0 ? 1 : -1);
+        const direction = event.translationX < 0 ? 1 : -1;
+        entrance.set(direction);
+        opacity.set(withSequence(withTiming(0, LEAVE), withDelay(ENTRANCE_LIMIT_MS, withTiming(1, QUICK))));
+        if (!reduceMotion) {
+          offset.set(withSequence(
+            withTiming(swipeLeaveOffset(offset.get(), direction), LEAVE),
+            withDelay(ENTRANCE_LIMIT_MS, withTiming(0, QUICK)),
+          ));
+        }
         scheduleOnRN(commit, next);
         return;
       }
@@ -213,8 +230,8 @@ export function SwipePanels<T extends string>({ tabs, value, onChange, fill = fa
         >
           <Animated.View style={[fill && panelStyles.fill, activeStyle]}>
             {tabs.map(tab => {
-              if (!mounted.has(tab)) return null;
-              const active = tab === value;
+              const active = tab === shown;
+              if (!active && !mounted.has(tab)) return null;
               return (
                 <View
                   key={tab}
@@ -223,7 +240,9 @@ export function SwipePanels<T extends string>({ tabs, value, onChange, fill = fa
                   importantForAccessibility={active ? 'auto' : 'no-hide-descendants'}
                   style={[(fill || !active) && StyleSheet.absoluteFill, !active && panelStyles.hidden]}
                 >
-                  <SwipePanelActiveContext.Provider value={active}>{children(tab)}</SwipePanelActiveContext.Provider>
+                  <SwipePanelActiveContext.Provider value={active}>
+                    <PanelContent live={active && settled} render={() => children(tab)} />
+                  </SwipePanelActiveContext.Provider>
                 </View>
               );
             })}

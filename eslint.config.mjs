@@ -125,6 +125,11 @@ const boundaryConfigs = [
     { regex: escapesRoot(depth + 1, "mobile/"), message: webImportsApps },
     { regex: "^@clube-do-jogo/mobile(/|$)", message: webImportsApps },
     {
+      regex: "^next/navigation$",
+      importNames: ["useRouter"],
+      message: "Use useAppRouter (hooks/use-app-router.ts): the app owns the scroll, and Next would reset it later.",
+    },
+    {
       regex: escapesRoot(depth + 2, "packages/"),
       message: "Import shared packages by name (@clube-do-jogo/domain, @clube-do-jogo/data), not by path.",
     },

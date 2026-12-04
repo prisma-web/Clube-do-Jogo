@@ -38,6 +38,7 @@ export function ProfileVitrine({ userId, name, bio, avatarUrl, avatarCrop, child
       <View style={styles.backdrop} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         <VitrineBand
           seed={userId}
+          cuts={showcase?.cuts}
           games={games}
           framing={framing}
           tone={backdropTone(showcase?.tone)}

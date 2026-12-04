@@ -18,7 +18,7 @@ import { Button, ButtonPair } from '@/components/Button';
 import { useKeepFormAboveKeyboard } from '@/components/Screen';
 import { keyboardOverlap } from '@/hooks/keyboard-core';
 import { useKeyboardHeight } from '@/hooks/use-keyboard-height';
-import { Sheet } from '@/components/Sheet';
+import { Sheet, SheetScrollView } from '@/components/Sheet';
 import { EmptyState, ErrorState, LoadingState } from '@/components/StateViews';
 import { ImageGalleryModal } from '@/features/media/ImageGalleryModal';
 import { useAppInternal } from '@/state/app-provider';
@@ -406,7 +406,7 @@ function NotesEditor({ gameId, snapshotMonth, personal, markers }: PrivateNotesP
       ) : null}
 
       <Sheet visible={Boolean(actionsTarget)} title="Anotação" onClose={() => setActionsTarget(null)}>
-        <View style={styles.actionsBody}>
+        <SheetScrollView contentContainerStyle={styles.actionsBody}>
           <ButtonPair
             negative={{
               label: 'Excluir',
@@ -418,18 +418,18 @@ function NotesEditor({ gameId, snapshotMonth, personal, markers }: PrivateNotesP
             }}
             positive={{ label: 'Editar', variant: 'secondary', onPress: () => actionsTarget && beginEdit(actionsTarget) }}
           />
-        </View>
+        </SheetScrollView>
       </Sheet>
 
       <Sheet visible={Boolean(deleteTarget)} title="Apagar anotação?" onClose={() => setDeleteTarget(null)}>
-        <View style={styles.actionsBody}>
+        <SheetScrollView contentContainerStyle={styles.actionsBody}>
           <Text style={styles.deleteText}>Esta ação não pode ser desfeita.</Text>
           {deleteNote.isError ? <Text style={styles.formError}>{deleteNote.error?.message}</Text> : null}
           <ButtonPair
             negative={{ label: 'Cancelar', onPress: () => setDeleteTarget(null) }}
             positive={{ label: 'Apagar', variant: 'danger', loading: deleteNote.isPending, onPress: confirmDelete }}
           />
-        </View>
+        </SheetScrollView>
       </Sheet>
 
       {imageEncoder.encoder}

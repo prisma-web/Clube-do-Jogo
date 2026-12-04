@@ -1,8 +1,8 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState } from "react";
-import { animate, motion, useMotionValue, useTransform } from "motion/react";
-import { indicatorLead, indicatorTrail, prefersReducedMotion } from "@/lib/motion";
+import { cubicBezier } from "motion";
+import { useLayoutEffect, useRef } from "react";
+import { easeOutExpo, prefersReducedMotion } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
 interface Box {
@@ -30,6 +30,31 @@ function boxWithin(el: HTMLElement, root: HTMLElement): Box {
   return { l: x, t: y, r: x + el.offsetWidth, b: y + el.offsetHeight };
 }
 
+const LEAD_MS = 240;
+const TRAIL_MS = 340;
+const FRAMES = 20;
+const ease = cubicBezier(...easeOutExpo);
+
+type Path = (ms: number) => Box;
+
+function stretch(from: Box, to: Box): Path {
+  const edge = (a: number, b: number, leads: boolean, ms: number) => a + (b - a) * ease(Math.min(1, ms / (leads ? LEAD_MS : TRAIL_MS)));
+  const dx = to.l - from.l || to.r - from.r;
+  const dy = to.t - from.t || to.b - from.b;
+  return (ms) => ({
+    l: edge(from.l, to.l, dx < 0, ms),
+    r: edge(from.r, to.r, dx > 0, ms),
+    t: edge(from.t, to.t, dy < 0, ms),
+    b: edge(from.b, to.b, dy > 0, ms),
+  });
+}
+
+function fit(shown: Box, box: Box) {
+  const ratio = (a: number, b: number) => (b > 0 ? a / b : 1);
+  const scale = `${ratio(shown.r - shown.l, box.r - box.l)}, ${ratio(shown.b - shown.t, box.b - box.t)}`;
+  return `translate(${shown.l - box.l}px, ${shown.t - box.t}px) scale(${scale})`;
+}
+
 export function SlidingIndicator({
   find,
   watch,
@@ -39,69 +64,65 @@ export function SlidingIndicator({
   watch: unknown;
   className?: string;
 }) {
-  const l = useMotionValue(0);
-  const t = useMotionValue(0);
-  const r = useMotionValue(0);
-  const b = useMotionValue(0);
-  const width = useTransform(() => r.get() - l.get());
-  const height = useTransform(() => b.get() - t.get());
-  const [shown, setShown] = useState(false);
-  const placed = useRef(false);
   const self = useRef<HTMLSpanElement>(null);
+  const target = useRef<Box | null>(null);
+  const run = useRef<{ animation: Animation; path: Path } | null>(null);
   const findRef = useRef(find);
   useLayoutEffect(() => {
     findRef.current = find;
   });
 
   useLayoutEffect(() => {
-    const root = self.current?.parentElement;
-    if (!root) return;
-    const jump = (box: Box) => {
-      l.jump(box.l);
-      t.jump(box.t);
-      r.jump(box.r);
-      b.jump(box.b);
-    };
-    let target: Box | null = null;
+    const span = self.current;
+    const root = span?.parentElement;
+    if (!span || !root) return;
     const place = (move: boolean) => {
       const el = findRef.current(root);
+      const moving = run.current;
+      const from = moving ? moving.path(Number(moving.animation.currentTime ?? 0)) : target.current;
+      moving?.animation.cancel();
+      run.current = null;
       if (!el) {
-        placed.current = false;
-        setShown(false);
+        target.current = null;
+        span.style.visibility = "hidden";
         return;
       }
       const box = boxWithin(el, root);
-      target = box;
-      if (!placed.current || !move || prefersReducedMotion()) {
-        placed.current = true;
-        setShown(true);
-        jump(box);
-        return;
-      }
-      const dx = box.l - l.get() || box.r - r.get();
-      const dy = box.t - t.get() || box.b - b.get();
-      void animate(l, box.l, dx < 0 ? indicatorLead : indicatorTrail);
-      void animate(r, box.r, dx > 0 ? indicatorLead : indicatorTrail);
-      void animate(t, box.t, dy < 0 ? indicatorLead : indicatorTrail);
-      void animate(b, box.b, dy > 0 ? indicatorLead : indicatorTrail);
+      target.current = box;
+      Object.assign(span.style, {
+        left: `${box.l}px`,
+        top: `${box.t}px`,
+        width: `${box.r - box.l}px`,
+        height: `${box.b - box.t}px`,
+        visibility: "visible",
+      });
+      if (!from || !move || prefersReducedMotion()) return;
+      const path = stretch(from, box);
+      const frames = Array.from({ length: FRAMES + 1 }, (_, i) => ({ transform: fit(path((i / FRAMES) * TRAIL_MS), box) }));
+      const animation = span.animate(frames, { duration: TRAIL_MS });
+      run.current = { animation, path };
+      animation.onfinish = () => {
+        if (run.current?.animation === animation) run.current = null;
+      };
     };
-    const ro = new ResizeObserver(() => {
+    const observer = new ResizeObserver(() => {
       const el = findRef.current(root);
-      if (!el || !target) return place(false);
+      const known = target.current;
+      if (!el || !known) return place(false);
       const box = boxWithin(el, root);
-      if (box.l !== target.l || box.t !== target.t || box.r !== target.r || box.b !== target.b) place(false);
+      if (box.l !== known.l || box.t !== known.t || box.r !== known.r || box.b !== known.b) place(false);
     });
     place(true);
-    ro.observe(root);
-    return () => ro.disconnect();
-  }, [watch, l, t, r, b]);
+    observer.observe(root);
+    return () => observer.disconnect();
+  }, [watch]);
 
   return (
-    <motion.span
+    <span
       ref={self}
       aria-hidden
-      className={cn("pointer-events-none absolute left-0 top-0", className)}
-      style={{ x: l, y: t, width, height, visibility: shown ? "visible" : "hidden" }}
+      className={cn("pointer-events-none absolute left-0 top-0 origin-top-left", className)}
+      style={{ visibility: "hidden" }}
     />
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useAppRouter } from "@/hooks/use-app-router";
 import { useState, useTransition } from "react";
 import styles from "./studio.module.css";
 
@@ -34,7 +34,7 @@ export function SynopsisActions({
   text: string;
   updatedAt: string;
 }) {
-  const router = useRouter();
+  const router = useAppRouter();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(text);
   const [note, setNote] = useState("");

@@ -1,9 +1,10 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ScrollView as GestureScrollView } from 'react-native-gesture-handler';
 import { SwipePanels } from '@/components/SwipeTabs';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { SheetScrollView } from '@/components/Sheet';
 import {
   computePersonalCommunityWall,
   type GotyCommunityGameSummary,
@@ -402,7 +403,7 @@ export function GotyPersonalTab({ state, audienceFilter, userId }: { state: Goty
           : undefined}
       >
         {selectedGame ? (
-          <ScrollView contentContainerStyle={styles.sheetList}>
+          <SheetScrollView contentContainerStyle={styles.sheetList}>
             <View style={styles.gameHeader}>
               <GotyPosterArt title={selectedGame.title} imageUrl={selectedGame.image_url} compact style={styles.smallPoster} />
               <View style={styles.flex1}>
@@ -434,7 +435,7 @@ export function GotyPersonalTab({ state, audienceFilter, userId }: { state: Goty
                 <Ionicons name={categoryIcon(detail.category_slug)} size={16} color="#c7b483" />
               </View>
             ))}
-          </ScrollView>
+          </SheetScrollView>
         ) : null}
       </GotySheet>
 
@@ -445,7 +446,7 @@ export function GotyPersonalTab({ state, audienceFilter, userId }: { state: Goty
         description={selectedMember ? `${selectedMember.picksCount} categorias preenchidas no Seu GOTY` : undefined}
       >
         {selectedMember ? (
-          <ScrollView contentContainerStyle={styles.sheetList}>
+          <SheetScrollView contentContainerStyle={styles.sheetList}>
             {selectedMember.picks.map(({ category, pick }) => {
               const shared = selectedMember.user_id !== userId && myTitles.has(titleKey(pick.game_title));
               return (
@@ -462,7 +463,7 @@ export function GotyPersonalTab({ state, audienceFilter, userId }: { state: Goty
                 </View>
               );
             })}
-          </ScrollView>
+          </SheetScrollView>
         ) : null}
       </GotySheet>
     </View>
