@@ -66,9 +66,16 @@ function useSheetPan(sheet: SheetDrag | null) {
   if (!sheet) return pan;
   const { drag, sheetHeight, reduceMotion, requestClose } = sheet;
   return pan
-    .onStart(event => start.set(drag.get() - event.translationY))
-    .onUpdate(event => drag.set(sheetDragOffset(start.get() + event.translationY)))
+    .onStart(event => {
+      'worklet';
+      start.set(drag.get() - event.translationY);
+    })
+    .onUpdate(event => {
+      'worklet';
+      drag.set(sheetDragOffset(start.get() + event.translationY));
+    })
     .onEnd(event => {
+      'worklet';
       if (shouldDismissSheet(start.get() + event.translationY, event.velocityY, sheetHeight.get())) {
         scheduleOnRN(requestClose);
         return;
@@ -87,6 +94,7 @@ function useSheetContentDrag(enabled = true) {
     .failOffsetY(-SHEET_CONTENT_ACTIVATE)
     .failOffsetX([-SHEET_CONTENT_ACTIVATE, SHEET_CONTENT_ACTIVATE])
     .onTouchesDown((event, manager) => {
+      'worklet';
       if (event.numberOfTouches > 1 || !contentDragsSheet(offset.get(), keyboardHeight?.get() ?? 0)) manager.fail();
     });
   const onScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => offset.set(event.nativeEvent.contentOffset.y);
