@@ -7,7 +7,7 @@ import { X } from "lucide-react";
 import { useBackDismiss } from "@/hooks/use-back-dismiss";
 import { motionTokens, prefersReducedMotion } from "@/lib/motion";
 import { cn } from "@/lib/utils";
-import { centreOf, restoreFocus, swallowNextClick, useHoldPress, vibrate, type HoldPressOptions, type QuickItem, type QuickMenu } from "./hold-press";
+import { centreOf, pickItem, restoreFocus, swallowNextClick, useHoldPress, vibrate, type HoldPressOptions, type QuickItem, type QuickMenu } from "./hold-press";
 
 export type WheelItem = QuickItem;
 export type WheelSpec = QuickMenu;
@@ -20,6 +20,7 @@ const MARGIN = 8;
 const PUSH = 6;
 const OUT = 5;
 const CAPTION = 48;
+const PUSH_TRANSITION = "transform 160ms var(--ease-out-expo)";
 const REACH = 64;
 
 interface Geo {
@@ -36,7 +37,7 @@ function geometry(shape: QuickMenu["shape"], n: number): Geo {
   const full = shape === "full";
   const span = (full ? 360 : 180) / Math.max(1, n);
   const fit = window.innerWidth / 2 - MARGIN - PUSH - 2 - BAND / 2;
-  const mid = Math.max(full ? 82 : 86, Math.min(136, fit, (76 * n) / (full ? 2 * Math.PI : Math.PI)));
+  const mid = Math.max(86, Math.min(136, fit, (76 * n) / (full ? 2 * Math.PI : Math.PI)));
   const R0 = mid - BAND / 2;
   const R1 = mid + BAND / 2;
   const chord = 2 * (mid + OUT) * Math.sin(((Math.min(span, 120) / 2) * Math.PI) / 180);
@@ -60,6 +61,12 @@ function nearestWedge(g: Geo, dx: number, dy: number): number | null {
     else return null;
   }
   return indexAt(g, a);
+}
+
+function aim(g: Geo, req: WheelRequest, x: number, y: number) {
+  const { cx, cy } = hubOf(g, req.x, req.y);
+  const reached = Math.min(1, Math.hypot(x - req.x, y - req.y) / g.R0);
+  return nearestWedge(g, x - req.x - (cx - req.x) * reached, y - req.y - (cy - req.y) * reached);
 }
 
 function wedgeAt(g: Geo, dx: number, dy: number): number | null {
@@ -90,11 +97,12 @@ interface WheelRequest {
 interface WheelState {
   req: WheelRequest | null;
   seq: number;
+  level: number;
   hl: number | null;
   picked: boolean;
 }
 
-let state: WheelState = { req: null, seq: 0, hl: null, picked: false };
+let state: WheelState = { req: null, seq: 0, level: 0, hl: null, picked: false };
 const listeners = new Set<() => void>();
 const set = (patch: Partial<WheelState>) => {
   state = { ...state, ...patch };
@@ -107,14 +115,13 @@ const subscribe = (callback: () => void) => {
 const getState = () => state;
 let committing = 0;
 
-function close(picked: boolean, giveFocusBack = true) {
+function close(picked: boolean) {
   const req = state.req;
   if (!req) return;
   cancelAnimationFrame(committing);
   committing = 0;
   set({ req: null, picked });
-  const el = req.returnFocus;
-  if (giveFocusBack && el?.isConnected) el.focus({ preventScroll: true });
+  restoreFocus(req.returnFocus, ".hold-wheel");
 }
 
 export const holdWheel = {
@@ -124,14 +131,12 @@ export const holdWheel = {
   },
   open(req: WheelRequest) {
     if (!req.spec.items.length) return;
-    set({ req, seq: state.seq + 1, hl: req.keyboard ? 0 : null, picked: false });
+    set({ req, seq: state.seq + 1, level: 0, hl: req.keyboard ? 0 : null, picked: false });
   },
   drag(x: number, y: number, slid: boolean) {
     const req = state.req;
     if (!req || !slid) return;
-    const g = geometry(req.spec.shape, req.spec.items.length);
-    const { cx, cy } = hubOf(g, req.x, req.y);
-    holdWheel.highlight(nearestWedge(g, x - cx, y - cy));
+    holdWheel.highlight(aim(geometry(req.spec.shape, req.spec.items.length), req, x, y));
   },
   highlight(i: number | null) {
     if (i === state.hl) return;
@@ -143,13 +148,15 @@ export const holdWheel = {
     if (!req || committing) return;
     const item = i === null ? undefined : req.spec.items[i];
     if (!item) return close(false);
-    const g = geometry(req.spec.shape, req.spec.items.length);
-    const { cx, cy } = hubOf(g, req.x, req.y);
-    set({ hl: i });
-    close(true, false);
+    const { cx, cy } = hubOf(geometry(req.spec.shape, req.spec.items.length), req.x, req.y);
     vibrate(8);
-    req.spec.onPick(item.key, (menu) => holdWheel.openAt(menu, cx, cy, { returnFocus: req.returnFocus, keyboard: req.keyboard }));
-    if (!state.req) restoreFocus(req.returnFocus, ".hold-wheel");
+    const step = pickItem(req.spec, item.key, (menu) =>
+      holdWheel.openAt(menu, cx, cy, { returnFocus: req.returnFocus, keyboard: req.keyboard }),
+    );
+    if (step)
+      return set({ req: { ...req, spec: step, mode: "tap", x: cx, y: cy }, level: state.level + 1, hl: req.keyboard ? 0 : null });
+    set({ hl: i });
+    close(true);
   },
   tapCommit(i: number) {
     if (!state.req || committing) return;
@@ -205,14 +212,14 @@ function wedgePath(g: Geo, a: number) {
 }
 
 const ringVariants: Variants = {
-  hidden: (reduced: boolean) => (reduced ? { opacity: 0 } : { opacity: 0, transform: "scale(0.4) rotate(-24deg)" }),
-  shown: { opacity: 1, transform: "scale(1) rotate(0deg)", transition: { ...motionTokens.open, opacity: { duration: 0.1 } } },
+  hidden: (reduced: boolean) => (reduced ? { opacity: 0 } : { opacity: 0, transform: "scale(0.55) rotate(-14deg)" }),
+  shown: { opacity: 1, transform: "scale(1) rotate(0deg)", transition: { ...motionTokens.open, opacity: { duration: 0.07, ease: "linear" } } },
   gone: ({ picked, reduced }: { picked: boolean; reduced: boolean }) =>
     reduced
       ? { opacity: 0, transition: { duration: 0.12 } }
       : picked
         ? { opacity: 0, transition: { duration: 0.15, ease: "easeOut" } }
-        : { opacity: 0, transform: "scale(0.6) rotate(0deg)", transition: { duration: 0.13, ease: "easeOut" } },
+        : { opacity: 0, transform: "scale(0.9) rotate(0deg)", transition: { duration: 0.12, ease: "easeOut" } },
 };
 
 export function HoldWheelLayer() {
@@ -248,13 +255,13 @@ export function HoldWheelLayer() {
   const reduced = prefersReducedMotion();
   return createPortal(
     <AnimatePresence custom={{ picked: s.picked, reduced }}>
-      {s.req && <Wheel key={s.seq} req={s.req} hl={s.hl} reduced={reduced} />}
+      {s.req && <Wheel key={s.seq} req={s.req} hl={s.hl} level={s.level} reduced={reduced} />}
     </AnimatePresence>,
     document.body,
   );
 }
 
-function Wheel({ req, hl, reduced }: { req: WheelRequest; hl: number | null; reduced: boolean }) {
+function Wheel({ req, hl, level, reduced }: { req: WheelRequest; hl: number | null; level: number; reduced: boolean }) {
   const present = useIsPresent();
   const menu = useRef<HTMLDivElement>(null);
   const { spec } = req;
@@ -267,7 +274,7 @@ function Wheel({ req, hl, reduced }: { req: WheelRequest; hl: number | null; red
     g.R + r * Math.cos((a * Math.PI) / 180),
     g.R - r * Math.sin((a * Math.PI) / 180),
   ];
-  const small = g.labelW < 60;
+  const small = g.labelW < 78;
   const idBase = `hold-wheel-${req.x | 0}-${req.y | 0}`;
 
   useEffect(() => {
@@ -312,7 +319,7 @@ function Wheel({ req, hl, reduced }: { req: WheelRequest; hl: number | null; red
       />
       <motion.div
         className="absolute"
-        style={{ left: cx - g.R, top: cy - g.R, width: 2 * g.R, height: H, transformOrigin: `${g.R}px ${g.R}px` }}
+        style={{ left: cx - g.R, top: cy - g.R, width: 2 * g.R, height: H, transformOrigin: `${req.x - cx + g.R}px ${req.y - cy + g.R}px` }}
         variants={ringVariants}
         custom={reduced}
         initial="hidden"
@@ -329,59 +336,68 @@ function Wheel({ req, hl, reduced }: { req: WheelRequest; hl: number | null; red
             borderRadius: g.full ? "50%" : `${g.R1 + 6}px ${g.R1 + 6}px 0 0`,
           }}
         />
-        <svg width={2 * g.R} height={H} viewBox={`0 0 ${2 * g.R} ${H}`} className="absolute inset-0 overflow-visible" aria-hidden>
+        <motion.div
+          key={level}
+          className="absolute inset-0"
+          style={{ transformOrigin: `${g.R}px ${g.R}px` }}
+          initial={level && !reduced ? { transform: "scale(0.86)" } : false}
+          animate={{ transform: "scale(1)" }}
+          transition={motionTokens.open}
+        >
+          <svg width={2 * g.R} height={H} viewBox={`0 0 ${2 * g.R} ${H}`} className="absolute inset-0 overflow-visible" aria-hidden>
+            {spec.items.map((item, i) => {
+              const a = angleOf(g, i);
+              const push = hl === i && !reduced ? PUSH : 0;
+              return (
+                <path
+                  key={item.key}
+                  d={wedgePath(g, a)}
+                  className={hl === i ? "fill-accent" : item.active ? "fill-accent-soft" : "fill-fill-3"}
+                  style={{
+                    transition: PUSH_TRANSITION,
+                    transform: `translate(${push * Math.cos((a * Math.PI) / 180)}px, ${-push * Math.sin((a * Math.PI) / 180)}px)`,
+                  }}
+                />
+              );
+            })}
+          </svg>
           {spec.items.map((item, i) => {
-            const a = angleOf(g, i);
-            const push = hl === i && !reduced ? PUSH : 0;
+            const on = hl === i;
+            const angle = (angleOf(g, i) * Math.PI) / 180;
+            const push = on && !reduced ? PUSH : 0;
+            const [x, y] = pt((g.R0 + g.R1) / 2 + OUT * Math.abs(Math.sin(angle)), angleOf(g, i));
             return (
-              <path
+              <span
                 key={item.key}
-                d={wedgePath(g, a)}
-                className={hl === i ? "fill-accent" : item.active ? "fill-accent-soft" : "fill-fill-3"}
+                id={`${idBase}-${i}`}
+                role="menuitem"
+                aria-label={item.hint ? `${item.label}, ${item.hint}` : item.label}
+                className={cn(
+                  "hold-wheel-glyph pointer-events-none absolute flex flex-col items-center gap-1 leading-none [&_svg]:size-[22px] [&_svg]:shrink-0",
+                  on ? "text-accent-fg" : item.active ? "text-accent-text" : "text-label",
+                )}
                 style={{
-                  transition: "fill 120ms ease-out, transform 160ms ease-out",
-                  transform: `translate(${push * Math.cos((a * Math.PI) / 180)}px, ${-push * Math.sin((a * Math.PI) / 180)}px)`,
+                  left: x,
+                  top: y,
+                  transform: `translate(calc(-50% + ${push * Math.cos(angle)}px), calc(-50% - ${push * Math.sin(angle)}px))`,
+                  transition: PUSH_TRANSITION,
                 }}
-              />
+              >
+                {item.icon}
+                <span
+                  className={cn(
+                    "truncate font-semibold",
+                    small ? "text-[0.625rem] tracking-[-0.01em]" : "text-[0.6875rem]",
+                    !on && "text-label",
+                  )}
+                  style={{ maxWidth: g.labelW }}
+                >
+                  {item.short ?? item.label}
+                </span>
+              </span>
             );
           })}
-        </svg>
-        {spec.items.map((item, i) => {
-          const on = hl === i;
-          const angle = (angleOf(g, i) * Math.PI) / 180;
-          const push = on && !reduced ? PUSH : 0;
-          const [x, y] = pt((g.R0 + g.R1) / 2 + OUT, angleOf(g, i));
-          return (
-            <span
-              key={item.key}
-              id={`${idBase}-${i}`}
-              role="menuitem"
-              aria-label={item.hint ? `${item.label}, ${item.hint}` : item.label}
-              className={cn(
-                "hold-wheel-glyph pointer-events-none absolute flex flex-col items-center gap-1 leading-none [&_svg]:size-[22px] [&_svg]:shrink-0",
-                on ? "text-accent-fg" : item.active ? "text-accent-text" : "text-label",
-              )}
-              style={{
-                left: x,
-                top: y,
-                transform: `translate(calc(-50% + ${push * Math.cos(angle)}px), calc(-50% - ${push * Math.sin(angle)}px))`,
-                transition: "transform 160ms ease-out",
-              }}
-            >
-              {item.icon}
-              <span
-                className={cn(
-                  "truncate font-semibold",
-                  small ? "text-[0.625rem] tracking-[-0.01em]" : "text-[0.6875rem]",
-                  !on && "text-label",
-                )}
-                style={{ maxWidth: g.labelW }}
-              >
-                {item.short ?? item.label}
-              </span>
-            </span>
-          );
-        })}
+        </motion.div>
         <div
           aria-hidden
           className="absolute flex items-center justify-center overflow-hidden rounded-[min(var(--r-button),50%)] bg-accent text-accent-fg shadow-[0_2px_10px_rgb(0_0_0/0.18),inset_0_1px_0_rgb(255_255_255/0.22)] [&_svg]:size-6"

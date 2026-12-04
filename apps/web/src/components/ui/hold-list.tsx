@@ -7,7 +7,7 @@ import { Check, ChevronLeft } from "lucide-react";
 import { useBackDismiss } from "@/hooks/use-back-dismiss";
 import { motionTokens, prefersReducedMotion } from "@/lib/motion";
 import { cn } from "@/lib/utils";
-import { restoreFocus, swallowNextClick, useHoldPress, vibrate, type HoldPressOptions, type QuickItem, type QuickMenu } from "./hold-press";
+import { pickItem, restoreFocus, swallowNextClick, useHoldPress, vibrate, type HoldPressOptions, type QuickItem, type QuickMenu } from "./hold-press";
 
 const ROW = 44;
 const MAX_ROWS = 6;
@@ -128,16 +128,8 @@ export const holdList = {
     if (!item) return close(false);
     vibrate(8);
     if (item.key === BACK) return holdList.back();
-    let next: QuickMenu | null = null;
-    let sync = true;
-    const menu = req.stack[req.stack.length - 1];
-    menu.onPick(item.key, (follow) => {
-      if (sync) next = follow;
-      else if (follow.items.length) holdList.open({ ...req, menu: follow, mode: "tap" });
-    });
-    sync = false;
-    const step = next as QuickMenu | null;
-    if (step?.items.length) {
+    const step = pickItem(req.stack[req.stack.length - 1], item.key, (menu) => holdList.open({ ...req, menu, mode: "tap" }));
+    if (step) {
       finger = null;
       set({ req: { ...req, stack: [...req.stack, step], mode: "tap" }, hl: req.keyboard ? 1 : null });
       return;
