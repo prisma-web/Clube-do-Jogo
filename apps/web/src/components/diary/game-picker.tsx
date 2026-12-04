@@ -7,10 +7,10 @@ import { useDelayedFlag } from "@/hooks/use-delayed-flag";
 import { useStaleQuery } from "@/hooks/use-stale-query";
 import { useClub } from "@/components/club-provider";
 import { CustomGameBadge } from "@/components/custom-game/custom-game-badge";
+import { GameRowBody } from "@/components/game/game-card";
 import { CustomGameSheet } from "@/components/custom-game/custom-game-sheet";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Poster } from "@/components/ui/poster";
 import { SearchField } from "@/components/ui/search-field";
 import { Skeleton } from "@/components/ui/skeleton";
 import { searchCustomGames, withCustomGames } from "@/lib/custom-games";
@@ -33,19 +33,11 @@ function Rows({ games, taken, onPick }: { games: readonly DiaryGame[]; taken?: R
               aria-disabled={used || undefined}
               onClick={() => !used && onPick(game)}
               className={cn(
-                "flex min-h-[3.75rem] w-full items-center gap-3 px-4 py-2 text-left transition-colors duration-100",
+                "flex min-h-[67px] w-full items-center gap-3 px-4 py-[6px] text-left transition-colors duration-100",
                 used ? "cursor-default" : "hover:bg-fill-4 active:bg-fill-3",
               )}
             >
-              <Poster src={game.image_url} title={game.title} thumb className="w-9" />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-body text-label">{game.title}</span>
-                {game.custom_club_id ? (
-                  <CustomGameBadge game={game} className="mt-0.5" />
-                ) : (
-                  <span className="block h-[1.125rem] text-footnote text-label-2">{game.release_year || ""}</span>
-                )}
-              </span>
+              <GameRowBody game={game} meta={game.custom_club_id && <CustomGameBadge game={game} />} />
               {used && (
                 <span className="inline-flex shrink-0 items-center gap-1 text-footnote text-label-2">
                   <Check aria-hidden className="size-4" />
@@ -64,8 +56,8 @@ function RowsSkeleton() {
   return (
     <div className="card divide-y divide-separator overflow-hidden" aria-busy="true" aria-label="Buscando jogos">
       {[0, 1, 2, 3].map((index) => (
-        <div key={index} className="flex min-h-[3.75rem] items-center gap-3 px-4 py-2">
-          <Skeleton className="aspect-[3/4] w-9 rounded-[8px]" />
+        <div key={index} className="flex min-h-[67px] items-center gap-3 px-4 py-[6px]">
+          <Skeleton className="aspect-[3/4] w-[40px] rounded-[8px]" />
           <div className="flex-1 space-y-2">
             <Skeleton className="h-4 w-3/5" />
             <Skeleton className="h-3 w-1/4" />
@@ -145,7 +137,7 @@ export function GamePicker({
               <Rows games={offered} taken={taken} onPick={onPick} />
             </section>
           ) : (
-            <p className="px-4 pt-2 text-subhead text-label-2">Digite pelo menos duas letras do nome do jogo.</p>
+            <p className="list-note px-4 pt-2 text-subhead text-label-2">Digite pelo menos duas letras do nome do jogo.</p>
           )
         ) : search && (search.games.length > 0 || !waiting) ? (
           search.error ? (

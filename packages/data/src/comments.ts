@@ -361,7 +361,7 @@ class DemoCommentsStore {
     const body = normalizeBody(input.body, 'publicar comentário');
     const spoiler = spoilerFromRow(spoilerColumns(input.spoiler, 'publicar comentário'));
     const items = this.current(input);
-    const all = flatten(items);
+    const all = flattenComments(items);
     if (input.parentId && !all.some(comment => comment.id === input.parentId)) {
       throw new DataError('publicar comentário', 'A mensagem respondida não existe neste ciclo.');
     }
@@ -390,7 +390,7 @@ class DemoCommentsStore {
   update(input: CommentUpdateInput) {
     const body = normalizeBody(input.body, 'editar comentário');
     const spoiler = spoilerFromRow(spoilerColumns(input.spoiler, 'editar comentário'));
-    const comment = flatten(this.current(input)).find(item => item.id === input.commentId && item.user_id === input.userId);
+    const comment = flattenComments(this.current(input)).find(item => item.id === input.commentId && item.user_id === input.userId);
     if (!comment) throw new DataError('editar comentário', 'O comentário não foi encontrado.');
     if (comment.updated_at !== input.expectedUpdatedAt) throw new DataError('editar comentário', 'O comentário mudou. Atualize a conversa e tente novamente.');
     comment.body = body;
@@ -401,7 +401,7 @@ class DemoCommentsStore {
 
   remove(input: CommentDeleteInput) {
     const items = this.current(input);
-    const target = flatten(items).find(item => item.id === input.commentId && item.user_id === input.userId);
+    const target = flattenComments(items).find(item => item.id === input.commentId && item.user_id === input.userId);
     if (!target) return;
     if (input.expectedUpdatedAt && target.updated_at !== input.expectedUpdatedAt) throw new DataError('apagar comentário', 'O comentário mudou. Atualize a conversa e tente novamente.');
     const removeFrom = (list: ClubComment[]) => {
@@ -415,7 +415,7 @@ class DemoCommentsStore {
 
   setReaction(input: CommentReactionInput) {
     const emoji = normalizeEmoji(input.emoji, 'salvar reação');
-    const target = flatten(this.current(input)).find(item => item.id === input.commentId);
+    const target = flattenComments(this.current(input)).find(item => item.id === input.commentId);
     if (!target) throw new DataError('salvar reação', 'O comentário não foi encontrado.');
     const reaction = target.reactions.find(item => item.emoji === emoji);
     if (input.enabled) {
@@ -434,8 +434,8 @@ class DemoCommentsStore {
   }
 }
 
-function flatten(items: ClubComment[]): ClubComment[] {
-  return items.flatMap(item => [item, ...flatten(item.replies)]);
+export function flattenComments(items: ClubComment[]): ClubComment[] {
+  return items.flatMap(item => [item, ...flattenComments(item.replies)]);
 }
 
 function eventFromPayload(

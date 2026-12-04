@@ -1,14 +1,12 @@
 import { NextResponse } from "next/server";
 import { createClient, getRequestClaims } from "@/lib/supabase/server";
-import { catalog } from "@/lib/catalog";
-import { projectCatalogGames } from "@/lib/catalog-projection";
-import { publicCatalogGame } from "@/lib/public-catalog";
+import { readCatalogPage } from "@/lib/catalog-page";
 import type { DiscoverItem, DiscoverSource, Game } from "@/lib/types";
 import {
   gamePlatformIds,
   genrePatterns,
   platformCatalog,
-} from "@/lib/catalog-taxonomy";
+} from "@clube-do-jogo/domain/catalog-taxonomy";
 
 const catalogSources = new Set<DiscoverSource>([
   "popular",
@@ -87,21 +85,23 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
 
     if (catalogSources.has(source)) {
-      const external = await catalog.search(query, {
-        sort: source,
-        offset,
-        limit,
-        genre: genre ? genreNames.get(genre) : undefined,
-        platform: platform
-          ? platformCatalog.find((p) => p.id === platform)?.name
-          : undefined,
-        year,
-      });
-      const projected = await projectCatalogGames(external);
-      const games = claims ? projected : projected.map(publicCatalogGame);
+      const page = await readCatalogPage(
+        query,
+        {
+          sort: source,
+          offset,
+          limit,
+          genre: genre ? genreNames.get(genre) : undefined,
+          platform: platform
+            ? platformCatalog.find((p) => p.id === platform)?.name
+            : undefined,
+          year,
+        },
+        Boolean(claims),
+      );
       return NextResponse.json({
-        items: games.map((game) => ({ game }) satisfies DiscoverItem),
-        hasMore: external.length === limit,
+        items: page.items.map((game) => ({ game }) satisfies DiscoverItem),
+        hasMore: page.hasMore,
       });
     }
 

@@ -243,3 +243,24 @@ export function leadingMeetingOption<T extends Pick<MeetingOption, 'kind' | 'sta
     return order < 0 ? option : best;
   });
 }
+
+type RsvpCounts = Record<RsvpStatus, number>;
+
+export function moveRsvpCount<T extends RsvpCounts>(counts: T, from: RsvpStatus | null, to: RsvpStatus | null): T {
+  const next = { ...counts };
+  if (from) next[from] = Math.max(0, next[from] - 1);
+  if (to) next[to] = next[to] + 1;
+  return next;
+}
+
+export function withSummaryRsvp(
+  meetings: readonly ClubMeetingSummary[],
+  meetingId: string,
+  status: RsvpStatus | null,
+): ClubMeetingSummary[] {
+  return meetings.map(meeting =>
+    meeting.id === meetingId
+      ? { ...meeting, my_rsvp: status, counts: moveRsvpCount(meeting.counts, meeting.my_rsvp, status) }
+      : meeting,
+  );
+}

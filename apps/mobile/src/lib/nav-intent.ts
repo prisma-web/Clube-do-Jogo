@@ -5,9 +5,40 @@ export const GOTY_ROUTE = '/(app)/goty-2026' as const;
 export type NavIntent =
   | { pathname: '/(app)/jogos/[id]'; params: { id: string } }
   | { pathname: '/(app)/perfil/[id]'; params: { id: string } }
-  | { pathname: typeof GOTY_ROUTE; params?: { tab: GotyTabParam } };
+  | { pathname: typeof GOTY_ROUTE; params?: { tab: GotyTabParam } }
+  | { pathname: StaticAppRoute };
 
-export const DEFAULT_APP_ROUTE = '/(app)/(tabs)/clube' as const;
+export const STATIC_DESTINATIONS = {
+  '/': '/(app)/(tabs)/inicio',
+  '/inicio': '/(app)/(tabs)/inicio',
+  '/clube': '/(app)/(tabs)/clube',
+  '/clubes': '/(app)/(tabs)/clube',
+  '/jogo-do-mes': '/(app)/(tabs)/clube',
+  '/ranking': '/(app)/clube/votacao',
+  '/conversa': '/(app)/clube/conversa',
+  '/jogos': '/(app)/(tabs)/jogos',
+  '/biblioteca': '/(app)/(tabs)/biblioteca',
+  '/biblioteca/jogos': '/(app)/biblioteca/jogos',
+  '/biblioteca/diario': '/(app)/biblioteca/diario',
+  '/biblioteca/listas': '/(app)/biblioteca/listas',
+  '/biblioteca/anotacoes': '/(app)/biblioteca/anotacoes',
+  '/seus-jogos': '/(app)/biblioteca/jogos',
+  '/diario': '/(app)/biblioteca/diario',
+  '/atividade': '/(app)/atividade',
+  '/perfil': '/(app)/perfil',
+  '/conta': '/(app)/configuracoes',
+  '/configuracoes': '/(app)/configuracoes',
+} as const;
+
+export type StaticAppRoute = (typeof STATIC_DESTINATIONS)[keyof typeof STATIC_DESTINATIONS];
+
+export function staticDestination(path: string): { pathname: StaticAppRoute } | null {
+  return Object.hasOwn(STATIC_DESTINATIONS, path)
+    ? { pathname: STATIC_DESTINATIONS[path as keyof typeof STATIC_DESTINATIONS] }
+    : null;
+}
+
+export const DEFAULT_APP_ROUTE = '/(app)/(tabs)/inicio' as const;
 export const MFA_ROUTE = '/verificar' as const;
 export const APP_STACK_ANCHOR = '(tabs)' as const;
 export const AUTHENTICATED_INTENT_NAVIGATION_OPTIONS = { withAnchor: true } as const;
@@ -15,17 +46,10 @@ export const AUTHENTICATED_INTENT_NAVIGATION_OPTIONS = { withAnchor: true } as c
 export type PushGameOfMonthSection = 'timeline' | 'progress' | 'notes';
 
 export type PushNavIntent = NavIntent
-  | { pathname: typeof DEFAULT_APP_ROUTE }
-  | { pathname: '/(app)/clube/votacao' }
-  | { pathname: '/(app)/clube/conversa' }
   | { pathname: '/(app)/clube/ciclos/[month]'; params: { month: string } }
   | { pathname: '/(app)/anotacoes/[id]'; params: { id: string } }
   | { pathname: '/(app)/listas/[id]'; params: { id: string } }
-  | { pathname: '/(app)/(tabs)/perfil' }
-  | { pathname: '/(app)/(tabs)/diario' }
-  | { pathname: '/(app)/(tabs)/atividade' }
-  | { pathname: '/(app)/(tabs)/jogos' }
-  | { pathname: '/(app)/configuracoes' };
+  | { pathname: '/(app)/novidades/[id]'; params: { id: string } };
 
 export type RootNavigationAction =
   | { type: 'none' }
@@ -90,6 +114,8 @@ function extractRoute(rawUrl: string): { path: string; search: URLSearchParams }
 export function resolveNavIntent(rawUrl: string): NavIntent | null {
   const route = extractRoute(rawUrl);
   if (!route) return null;
+  const fixed = route.path === '/' ? null : staticDestination(route.path);
+  if (fixed) return fixed;
   for (const matcher of ROUTE_MATCHERS) {
     const match = route.path.match(matcher.pattern);
     if (!match) continue;
@@ -100,6 +126,14 @@ export function resolveNavIntent(rawUrl: string): NavIntent | null {
     }
   }
   return null;
+}
+
+export function currentAppPath(rawUrl: string): string {
+  const route = extractRoute(rawUrl);
+  const fixed = route && staticDestination(route.path);
+  if (!fixed || route.path === '/') return rawUrl;
+  const search = route.search.toString();
+  return `${fixed.pathname.replace(/\/\([^)]+\)/g, '')}${search ? `?${search}` : ''}`;
 }
 
 export function captureNavIntent(rawUrl: string): void {

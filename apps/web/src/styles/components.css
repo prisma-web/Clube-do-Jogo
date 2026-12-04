@@ -12,10 +12,38 @@
 }
 .tone-soft { background: color-mix(in srgb, var(--tone) 16%, transparent); }
 
-.placement-medal { background: var(--fill-2); color: var(--label); }
-.placement-medal[data-placement='1'] { background: var(--medal-gold); color: var(--medal-ink); }
-.placement-medal[data-placement='2'] { background: var(--medal-silver); color: var(--medal-ink); }
-.placement-medal[data-placement='3'] { background: var(--medal-bronze); color: var(--medal-ink); }
+@layer components {
+  .ui-button-filled {
+    background: var(--button-fill);
+    color: var(--button-ink);
+    box-shadow: var(--button-shadow);
+  }
+  @media (hover: hover) {
+    .ui-button-filled:hover { filter: brightness(1.07); }
+  }
+  [data-choice] { box-shadow: var(--choice-shadow); }
+  [data-choice].tone-soft { box-shadow: inset 0 0 0 var(--choice-on-edge) color-mix(in srgb, var(--tone) 48%, transparent); }
+}
+
+.placement-medal {
+  border-radius: var(--medal-radius);
+  background: var(--medal-rest);
+  color: var(--medal-rest-ink);
+}
+.placement-medal:is([data-placement='1'], [data-placement='2'], [data-placement='3']) {
+  position: relative;
+  box-shadow: var(--medal-shadow);
+}
+.placement-medal:is([data-placement='1'], [data-placement='2'], [data-placement='3'])::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border: var(--medal-ring);
+  border-radius: inherit;
+}
+.placement-medal[data-placement='1'] { background: var(--medal-1); color: var(--medal-1-ink); }
+.placement-medal[data-placement='2'] { background: var(--medal-2); color: var(--medal-2-ink); }
+.placement-medal[data-placement='3'] { background: var(--medal-3); color: var(--medal-3-ink); }
 
 .rating-star { color: light-dark(color-mix(in srgb, var(--orange) 78%, var(--label)), var(--yellow)); }
 

@@ -1,6 +1,7 @@
 import type { ImageStyle, TextStyle, ViewStyle } from 'react-native';
 import type { ThemeControlText, ThemeFont, ThemeShape, ThemeTitleText } from '@clube-do-jogo/domain';
 import { decorPanel } from './decor';
+import type { ThemeFinish } from './finish';
 import type { ThemeColors } from './palette';
 import { radii } from './tokens';
 
@@ -36,11 +37,21 @@ function isCard(style: Style, surfaces: ReadonlySet<string>): boolean {
     && typeof backgroundColor === 'string' && surfaces.has(backgroundColor) && !isCircle(style, borderRadius);
 }
 
-function shapeStyle(style: Style, shape: ThemeShape, fontFamily: string | undefined, surfaces: ReadonlySet<string>): Style {
+function isPrimary(style: Style, colors: ThemeColors): boolean {
+  return style.backgroundColor === colors.violet500 || style.backgroundColor === colors.violet600;
+}
+
+function finishStyle(style: Style, finish: ViewStyle | null): ViewStyle {
+  if (!finish?.experimental_backgroundImage || 'borderWidth' in style || 'borderColor' in style) return finish ?? {};
+  return { borderWidth: 0, ...finish };
+}
+
+function shapeStyle(style: Style, shape: ThemeShape, finish: ThemeFinish, fontFamily: string | undefined, surfaces: ReadonlySet<string>, colors: ThemeColors): Style {
   const values = style as Record<string, unknown>;
   let next: Record<string, unknown> | null = null;
   const edit = () => (next ??= { ...style });
-  if (shape.decor && isCard(style, surfaces)) Object.assign(edit(), decorPanel(shape.decor));
+  if ((shape.decor || finish.card) && isCard(style, surfaces)) Object.assign(edit(), decorPanel(shape.decor), finishStyle(style, finish.card));
+  if (finish.primary && isPrimary(style, colors)) Object.assign(edit(), finishStyle(style, finish.primary));
   const { corners } = shape;
   if (corners) {
     for (const key of radiusKeys) {
@@ -52,12 +63,12 @@ function shapeStyle(style: Style, shape: ThemeShape, fontFamily: string | undefi
   return (next ?? style) as Style;
 }
 
-export function applyThemeShape<T extends Record<string, Style>>(sheet: T, shape: ThemeShape, colors: ThemeColors): T {
+export function applyThemeShape<T extends Record<string, Style>>(sheet: T, shape: ThemeShape, colors: ThemeColors, finish: ThemeFinish): T {
   const fontFamily = fontFamilies[shape.font];
-  if (!shape.corners && !fontFamily && !shape.decor) return sheet;
+  if (!shape.corners && !fontFamily && !shape.decor && !finish.card && !finish.primary) return sheet;
   const surfaces = new Set([colors.surface, colors.surfaceSoft, colors.surfaceSofter, colors.card, colors.bubble]);
   const shaped = {} as Record<string, Style>;
-  for (const [name, style] of Object.entries(sheet)) shaped[name] = shapeStyle(style, shape, fontFamily, surfaces);
+  for (const [name, style] of Object.entries(sheet)) shaped[name] = shapeStyle(style, shape, finish, fontFamily, surfaces, colors);
   return shaped as T;
 }
 

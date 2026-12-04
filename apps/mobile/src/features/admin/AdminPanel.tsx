@@ -40,7 +40,7 @@ export function AdminPanel() {
 }
 
 const useStyles = themedStyles(colors => ({
-  container: { gap: spacing.md, marginBottom: spacing.lg },
+  container: { gap: spacing.md },
   header: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   title: { ...typography.h2, color: colors.foreground },
 }));

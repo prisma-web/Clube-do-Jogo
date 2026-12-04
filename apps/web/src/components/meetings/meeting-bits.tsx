@@ -1,9 +1,10 @@
 "use client";
 
-import { Check, CircleHelp, X } from "lucide-react";
+import { Check, ChevronsUpDown, CircleHelp, Clock3, MapPin, Video, X } from "lucide-react";
 import { MEETING_STATUS_LABELS, RSVP_LABELS, isMeetingChanged } from "@clube-do-jogo/domain/meetings";
+import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import type { ClubMeeting, MeetingStatus, RsvpStatus } from "@/lib/meetings";
-import { calendarTile, formatEventDate, formatWeekdayTime } from "@/lib/when";
+import { calendarTile, formatWeekdayTime } from "@/lib/when";
 import { cn } from "@/lib/utils";
 
 const TONES = {
@@ -92,16 +93,75 @@ export function DateTile({ date, className }: { date: string | null; className?:
   );
 }
 
-export function meetingSummaryLine(
-  meeting: Pick<ClubMeeting, "starts_at" | "location_name" | "mode" | "status">,
-  short = false,
-) {
-  const parts: string[] = [];
-  if (meeting.starts_at) parts.push(short ? formatWeekdayTime(meeting.starts_at) : formatEventDate(meeting.starts_at));
-  else if (meeting.status === "planning" || meeting.status === "proposed") parts.push("Data a definir");
-  if (meeting.location_name) parts.push(meeting.location_name);
-  else if (meeting.mode === "online") parts.push("Online");
-  return parts.join(" · ");
+export function MeetingFacts({ meeting }: { meeting: Pick<ClubMeeting, "starts_at" | "location_name" | "mode" | "status"> }) {
+  const when = meeting.starts_at ? formatWeekdayTime(meeting.starts_at) : "Data a definir";
+  const Place = meeting.location_name ? MapPin : Video;
+  const place = meeting.location_name || (meeting.mode === "online" ? "Online" : null);
+  return (
+    <span className="mt-1 flex min-w-0 flex-wrap gap-x-4 gap-y-0.5 text-subhead text-label-2 [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-label-3">
+      <span className="tabular inline-flex items-center gap-1.5 whitespace-nowrap">
+        <Clock3 aria-hidden />
+        {when}
+      </span>
+      {place && (
+        <span className="inline-flex min-w-0 items-center gap-1.5">
+          <Place aria-hidden />
+          <span className="truncate">{place}</span>
+        </span>
+      )}
+    </span>
+  );
+}
+
+const RSVP_ORDER = ["not_going", "maybe", "going"] as const satisfies readonly RsvpStatus[];
+
+export function RsvpMenu({ value, onChange }: { value: RsvpStatus; onChange: (status: RsvpStatus) => void }) {
+  const Icon = RSVP_ICON[value];
+  return (
+    <Menu>
+      <MenuTrigger asChild>
+        <button
+          type="button"
+          aria-label={`Sua resposta: ${RSVP_LABELS[value]}. Alterar`}
+          style={{ "--tone": TONES[RSVP_TONE[value]] } as React.CSSProperties}
+          className="flex h-12 w-full min-w-0 items-center gap-2.5 rounded-button bg-[color-mix(in_srgb,var(--tone)_15%,transparent)] pl-2 pr-4 text-left transition-[background-color,transform] duration-150 hover:bg-[color-mix(in_srgb,var(--tone)_22%,transparent)] press:scale-[0.98]"
+        >
+          <span
+            style={{ color: TONE_INK }}
+            className="grid size-8 shrink-0 place-items-center rounded-button bg-[color-mix(in_srgb,var(--tone)_22%,transparent)]"
+          >
+            <Icon aria-hidden className="size-[1.1rem]" strokeWidth={2.6} />
+          </span>
+          <span style={{ color: TONE_INK }} className="min-w-0 flex-1 truncate text-headline">
+            {RSVP_LABELS[value]}
+          </span>
+          <span className="text-subhead text-label-2">Alterar</span>
+          <ChevronsUpDown aria-hidden className="size-4 shrink-0 text-label-2" />
+        </button>
+      </MenuTrigger>
+      <MenuContent className="min-w-48">
+        {RSVP_ORDER.map((status) => {
+          const OptionIcon = RSVP_ICON[status];
+          return (
+            <MenuItem
+              key={status}
+              role="menuitemradio"
+              aria-checked={status === value}
+              className={status === value ? "font-semibold" : undefined}
+              icon={
+                <span style={{ "--tone": TONES[RSVP_TONE[status]], color: TONE_INK } as React.CSSProperties}>
+                  <OptionIcon strokeWidth={2.4} />
+                </span>
+              }
+              onSelect={() => status !== value && onChange(status)}
+            >
+              {RSVP_LABELS[status]}
+            </MenuItem>
+          );
+        })}
+      </MenuContent>
+    </Menu>
+  );
 }
 
 export function RsvpButtons({
@@ -121,7 +181,7 @@ export function RsvpButtons({
 }) {
   return (
     <div role="group" aria-label="Sua presença" className={cn("flex gap-2", className)}>
-      {(["not_going", "maybe", "going"] as const).map((status) => {
+      {RSVP_ORDER.map((status) => {
         const selected = value === status;
         const Icon = RSVP_ICON[status];
         return (
@@ -137,7 +197,7 @@ export function RsvpButtons({
             }
             className={cn(
               "inline-flex min-w-0 items-center justify-center whitespace-nowrap font-medium transition-[background-color,color,transform] duration-150 press:scale-[0.96] disabled:pointer-events-none disabled:opacity-70 [&_svg]:size-4 [&_svg]:shrink-0",
-              counts ? "h-16 flex-1 flex-col rounded-control px-1 text-subhead" : "flex-auto gap-1.5 rounded-full px-2.5",
+              counts ? "h-16 flex-1 flex-col rounded-control px-1 text-subhead" : "min-w-fit flex-1 gap-1.5 rounded-full px-1.5",
               !counts && (size === "sm" ? "h-11 text-subhead" : "h-12 text-body"),
               selected
                 ? "bg-[color-mix(in_srgb,var(--tone)_24%,transparent)] font-semibold shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--tone)_60%,transparent)]"

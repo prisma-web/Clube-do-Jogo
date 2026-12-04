@@ -26,7 +26,7 @@ export function ListSection({
       <div className="card overflow-hidden">
         <ul className="divide-y divide-separator [&>li]:min-w-0">{children}</ul>
       </div>
-      {footer && <p className="mt-1.5 px-4 text-footnote text-label-3">{footer}</p>}
+      {footer && <p className="list-note mt-1.5 px-4 text-footnote text-label-3">{footer}</p>}
     </section>
   );
 }

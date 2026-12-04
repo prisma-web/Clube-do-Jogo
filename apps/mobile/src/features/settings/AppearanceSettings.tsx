@@ -104,7 +104,6 @@ const useStyles = themedStyles(colors => ({
     backgroundColor: colors.surfaceSofter,
     padding: spacing.lg,
     gap: spacing.md,
-    marginBottom: spacing.lg,
   },
   current: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 32 },
   currentName: { ...typography.body, flex: 1, fontWeight: '700', color: colors.foreground },

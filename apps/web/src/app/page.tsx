@@ -72,7 +72,7 @@ export default function Home() {
           <ButtonLink href="/clubes" size="lg">
             Criar meu clube
           </ButtonLink>
-          <ButtonLink href="/meus-jogos" variant="gray" size="lg">
+          <ButtonLink href="/biblioteca" variant="gray" size="lg">
             Organizar meus jogos
           </ButtonLink>
         </div>

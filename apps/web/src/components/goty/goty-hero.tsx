@@ -91,7 +91,7 @@ export function GotyHero({
             <PersonAvatarStack people={guessers} max={5} size="size-7" />
             <span className="text-footnote text-label-2">
               <span className="tabular font-semibold text-label">{guessers.length}</span>{" "}
-              {guessers.length === 1 ? "membro palpitou" : "membros palpitaram"}
+              {guessers.length === 1 ? "pessoa palpitou" : "pessoas palpitaram"}
             </span>
           </>
         )}

@@ -84,7 +84,7 @@
     outline: 2px solid color-mix(in srgb, var(--accent) 75%, transparent);
     outline-offset: -2px;
   }
-  :is(.bg-accent, .bg-accent-solid, [data-focus-contrast]):focus-visible {
+  :is(.bg-accent, .bg-accent-solid, .ui-button-filled, [data-focus-contrast]):focus-visible {
     outline-color: var(--accent-fg);
     outline-offset: -4px;
   }
@@ -124,7 +124,7 @@
     border: 0.5px solid var(--glass-edge);
   }
   .card {
-    background: var(--bg-2);
+    background: var(--surface-card);
     box-shadow: var(--card-shadow);
     border-radius: var(--r-card);
   }
@@ -237,6 +237,22 @@
 }
 .ui-scrim[data-state="closed"] {
   animation: ui-fade-out 220ms ease-out forwards;
+}
+@media (width < 40rem) {
+  .ui-sheet [data-sheet-body] {
+    :is(ul, ol).card,
+    .card:has(> :is(ul, ol)) {
+      margin-inline: -1rem;
+      border-radius: 0;
+      background: none;
+      box-shadow:
+        0 -0.5px 0 var(--separator),
+        0 0.5px 0 var(--separator);
+    }
+    :is(.list-title, .list-note) {
+      margin-left: -1rem;
+    }
+  }
 }
 .ui-sheet[data-state="open"] {
   animation: ui-sheet-in 400ms var(--ease-sheet);

@@ -16,7 +16,7 @@ async function localEmailLink(email: string) {
       { timeout: 30000 },
     )
     .toBe(true);
-  expect(["http://127.0.0.1:43122", "http://127.0.0.1:54381"]).toContain(
+  expect([process.env.CLUBE_E2E_URL || "http://127.0.0.1:43122", "http://127.0.0.1:54381"]).toContain(
     new URL(link).origin,
   );
   return link;

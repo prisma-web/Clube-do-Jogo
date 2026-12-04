@@ -1,12 +1,12 @@
 "use client";
 
-import { useState } from "react";
-import { BookOpen, CloudOff, ListPlus, Star } from "lucide-react";
-import { formatStarsNumber, loadedTail, profileDiarySummary, ratingDistribution, shouldHideReview, type ProfileStats } from "@clube-do-jogo/domain";
+import { ChevronRight, CloudOff } from "lucide-react";
+import { loadedTail, shouldHideReview, type ProfileStats } from "@clube-do-jogo/domain";
 import Link from "@/components/app-link";
 import { useStaleQuery } from "@/hooks/use-stale-query";
-import { Button, ButtonLink } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { GameCollection } from "@/components/game/game-card";
 import { HorizontalScroller } from "@/components/ui/horizontal-scroller";
 import { SectionHeader } from "@/components/ui/page";
 import { Poster } from "@/components/ui/poster";
@@ -17,18 +17,14 @@ import {
   fetchDiaryPage,
   fetchProfileStats,
   formatShortDay,
-  playingNow,
   type DiaryEntry,
   type DiaryPage,
-  type PlayingEntry,
 } from "@/lib/diary";
-import { cn } from "@/lib/utils";
-import { ListCard, ListCardSkeleton, ListGrid, useLists } from "./lists";
-import { LogGameSheet } from "./log-game-sheet";
+import { ListCard, ListGrid, useLists } from "./lists";
 import { LogDetailSheet, useLogDetailUrl } from "./log-detail-sheet";
-import { DiaryRow, LogMarks, ReviewText, gameHref } from "./parts";
-import { useAudienceKey, usePlayingStatuses, useProfileAudience } from "./profile-audience";
-import { useDiary } from "./scope";
+import { LogMarks, ReviewText } from "./parts";
+import { useAudienceKey, useProfileAudience } from "./profile-audience";
+import { personal, useDiary } from "./scope";
 
 export function useProfileStats(profileId: string | null) {
   const { supabase, isDemo } = useDiary();
@@ -62,232 +58,130 @@ export function useDiaryLogs(profileId: string | null) {
   );
 }
 
-function formatAverage(average: number) {
-  return (average / 2).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-}
-
-export const textAction = "hit inline-flex min-h-8 items-center rounded-button px-1 text-subhead font-medium text-accent-text";
-
-export function RatingHistogram({ distribution, average }: { distribution: Record<string, number>; average: number | null }) {
-  const buckets = ratingDistribution(distribution);
-  const total = buckets.reduce((sum, count) => sum + count, 0);
-  const peak = Math.max(1, ...buckets);
-  const summary = total
-    ? `Distribuição de ${total} ${total === 1 ? "nota" : "notas"}: ${buckets
-        .map((count, index) => (count ? `${formatStarsNumber(index + 1)} estrelas, ${count}` : ""))
-        .filter(Boolean)
-        .join("; ")}.`
-    : "Ainda sem notas.";
-  return (
-    <div className="card p-4">
-      <div className="flex items-baseline justify-between gap-3">
-        <p className="tabular flex items-center gap-1.5 text-title2 font-semibold text-label">
-          <Star aria-hidden className="size-5 fill-current text-accent-text" strokeWidth={0} />
-          {average ? formatAverage(average) : "–"}
-        </p>
-        <p className="tabular text-footnote text-label-2">{total ? `${total} ${total === 1 ? "nota" : "notas"}` : "Sem notas ainda"}</p>
-      </div>
-      <div role="img" aria-label={summary} className="mt-3 flex h-24 items-end gap-1">
-        {buckets.map((count, index) => (
-          <div key={index} title={`${formatStarsNumber(index + 1)} ★: ${count}`} className="flex h-full min-w-0 flex-1 items-end">
-            <div
-              className={cn("w-full rounded-t-[4px]", count ? "bg-accent" : "bg-fill-3")}
-              style={{ height: count ? `${Math.max(8, (count / peak) * 100)}%` : "3px" }}
-            />
-          </div>
-        ))}
-      </div>
-      <div aria-hidden className="mt-1.5 flex justify-between text-caption text-label-2">
-        <span>½</span>
-        <span>★★★★★</span>
-      </div>
-    </div>
-  );
-}
-
-export function profileSubPath(profileId: string, page: "seguidores" | "seguindo" | "diario" | "listas") {
+export function profileSubPath(profileId: string, page: "seguidores" | "seguindo" | "diario" | "resenhas" | "listas") {
   return `/perfil/${encodeURIComponent(profileId)}/${page}`;
 }
 
-function PlayingStrip({ entries }: { entries: readonly PlayingEntry[] }) {
+function ProfileSection({ title, href, children }: { title: string; href?: string | false; children: React.ReactNode }) {
   return (
-    <section aria-label="Jogando agora">
-      <SectionHeader title="Jogando agora" />
-      <HorizontalScroller
-        className="-mx-4 mt-2 sm:mx-0"
-        scrollerClassName="gap-3 px-4 pb-1 sm:px-0"
-        fade={24}
-      >
-        {entries.map((entry) => (
-          <Link
-            key={entry.game.id}
-            href={gameHref(entry.game.id)}
-            className="block w-[5.75rem] shrink-0 press:scale-[0.97] sm:w-28"
-            title={entry.game.title}
-          >
-            <Poster src={entry.game.image_url} title={entry.game.title} className="w-full" />
-            <span className="mt-1.5 block truncate text-footnote font-medium text-label">{entry.game.title}</span>
-            <span className="tabular block text-caption text-label-2">desde {formatShortDay(entry.since.slice(0, 10))}</span>
-          </Link>
-        ))}
-      </HorizontalScroller>
+    <section aria-label={title}>
+      <SectionHeader
+        title={
+          href ? (
+            <Link href={href} className="-my-1.5 flex min-h-11 items-center gap-0.5 rounded-button">
+              {title}
+              <ChevronRight aria-hidden className="size-5 shrink-0 text-label-3" />
+            </Link>
+          ) : (
+            title
+          )
+        }
+      />
+      <div className="mt-2">{children}</div>
     </section>
   );
 }
 
-function RecentReviews({ entries, viewerId, onOpen }: { entries: readonly DiaryEntry[]; viewerId: string | null; onOpen: (entry: DiaryEntry) => void }) {
-  const audience = useProfileAudience();
-  return (
-    <section aria-label="Resenhas recentes">
-      <SectionHeader title="Resenhas recentes" />
-      <ul className="card mt-2 divide-y divide-separator overflow-hidden">
-        {entries.map((entry) => (
-          <li key={entry.id} className="px-4 py-3">
-            <button type="button" onClick={() => onOpen(entry)} className="flex w-full min-w-0 items-center gap-3 text-left">
-              <Poster src={entry.game.image_url} title={entry.game.title} thumb className="w-10" />
-              <span className="min-w-0 flex-1">
-                <span className="flex min-w-0 items-baseline gap-1.5">
-                  <span className="truncate text-headline text-label">{entry.game.title}</span>
-                  {entry.game.release_year ? <span className="tabular shrink-0 text-footnote text-label-2">{entry.game.release_year}</span> : null}
-                </span>
-                <span className="mt-0.5 flex min-w-0 items-center gap-2 text-footnote text-label-2">
-                  <LogMarks log={{ ...entry, review: null }} />
-                  <span className="tabular">{formatShortDay(entry.played_on)}</span>
-                </span>
-              </span>
-            </button>
-            <ReviewText
-              text={entry.review!}
-              masked={audience ? entry.spoiler : shouldHideReview(entry, viewerId)}
-              clamp
-              className="mt-2.5"
-            />
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
-function LoadFailed({ what, onRetry }: { what: string; onRetry: () => unknown }) {
-  return (
-    <EmptyState
-      compact
-      icon={<CloudOff />}
-      title={`Não foi possível carregar ${what}`}
-      action={
-        <Button variant="tinted" onClick={() => void onRetry()}>
-          Tentar de novo
-        </Button>
-      }
-    />
-  );
-}
-
-export function ProfileDiary({ profileId, mine, name }: { profileId: string; mine: boolean; name: string }) {
+export function ReviewCards({ entries, onOpen }: { entries: readonly DiaryEntry[]; onOpen: (entry: DiaryEntry) => void }) {
   const { userId } = useDiary();
   const audience = useProfileAudience();
-  const stats = useProfileStats(profileId);
-  const statuses = usePlayingStatuses(profileId);
+  return (
+    <ul className="card divide-y divide-separator overflow-hidden">
+      {entries.map((entry) => (
+        <li key={entry.id} className="px-4 py-3">
+          <button type="button" onClick={() => onOpen(entry)} className="flex w-full min-w-0 items-center gap-3 text-left">
+            <Poster src={entry.game.image_url} title={entry.game.title} thumb className="w-10" />
+            <span className="min-w-0 flex-1">
+              <span className="flex min-w-0 items-baseline gap-1.5">
+                <span className="truncate text-headline text-label">{entry.game.title}</span>
+                {entry.game.release_year ? <span className="tabular shrink-0 text-footnote text-label-2">{entry.game.release_year}</span> : null}
+              </span>
+              <span className="mt-0.5 flex min-w-0 items-center gap-2 text-footnote text-label-2">
+                <LogMarks log={{ ...entry, review: null }} />
+                <span className="tabular">{formatShortDay(entry.played_on)}</span>
+              </span>
+            </span>
+          </button>
+          <ReviewText
+            text={entry.review!}
+            masked={audience ? entry.spoiler : shouldHideReview(entry, userId)}
+            clamp
+            className="mt-2.5"
+          />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+const RECENT_GAMES = 10;
+const RECENT_REVIEWS = 3;
+const RECENT_LISTS = 4;
+
+function latestPerGame(entries: readonly DiaryEntry[]) {
+  const seen = new Set<string>();
+  return entries.filter((entry) => !seen.has(entry.game.id) && Boolean(seen.add(entry.game.id)));
+}
+
+export const ProfileSections = personal(function ProfileSections({ profileId, name, linked }: { profileId: string; name: string; linked: boolean }) {
   const diary = useDiaryLogs(profileId);
+  const lists = useLists(profileId);
   const detail = useLogDetailUrl(diary.data?.entries);
-  const [logging, setLogging] = useState(false);
 
   const settled = (query: { data: unknown; status: string }) => query.data !== undefined || query.status === "error";
-  if (!settled(statuses) || !settled(diary)) return <Skeleton className="h-[21rem] w-full rounded-card" />;
-  const numbers = stats.data?.visible ? stats.data : null;
+  if (!settled(diary) || !settled(lists)) return <Skeleton className="h-64 w-full rounded-card" />;
   const entries = diary.data?.entries || [];
-  const recent = entries.slice(0, 5);
-  const reviews = entries.filter((entry) => entry.review).slice(0, 3);
-  const playing = playingNow(statuses.data ?? null, entries).slice(0, 12);
-  const summary = numbers && profileDiarySummary(numbers, new Date().getFullYear());
+  const more = diary.data?.hasMore;
+  const games = latestPerGame(entries);
+  const reviews = entries.filter((entry) => entry.review);
+  const shared = lists.data || [];
+  const href = (page: "diario" | "resenhas" | "listas", hasMore: boolean | undefined) => linked && hasMore && profileSubPath(profileId, page);
 
   return (
     <div className="space-y-8">
-      {playing.length > 0 && <PlayingStrip entries={playing} />}
-
-      {reviews.length > 0 && <RecentReviews entries={reviews} viewerId={userId} onOpen={detail.show} />}
-
-      {recent.length > 0 && (
-        <section aria-label="Diário recente">
-          <SectionHeader
-            title="Diário recente"
-            action={
-              !audience && (
-                <Link href={mine ? "/diario" : profileSubPath(profileId, "diario")} className={textAction}>
-                  Ver tudo
-                </Link>
-              )
-            }
-          />
-          {summary && <p className="tabular text-footnote text-label-2">{summary}</p>}
-          <ul className="card mt-2 divide-y divide-separator overflow-hidden">
-            {recent.map((entry) => (
-              <DiaryRow key={entry.id} entry={entry} onOpen={() => detail.show(entry)} />
-            ))}
-          </ul>
-        </section>
+      {games.length > 0 && (
+        <ProfileSection title="Últimos jogos" href={href("diario", more || entries.length > Math.min(games.length, RECENT_GAMES))}>
+          <HorizontalScroller className="-mx-4 sm:mx-0" scrollerClassName="gap-3 px-4 pb-1 sm:px-0" fade={24}>
+            <GameCollection
+              entries={games.slice(0, RECENT_GAMES).map((entry) => ({
+                game: entry.game,
+                hideYear: true,
+                meta: entry.rating || entry.liked ? <LogMarks log={{ ...entry, review: null }} /> : <span className="tabular">{formatShortDay(entry.played_on)}</span>,
+              }))}
+              view="grid"
+              showStatus={false}
+              className="flex sm:gap-3 [&>li]:w-28 [&>li]:shrink-0 sm:[&>li]:w-36"
+            />
+          </HorizontalScroller>
+        </ProfileSection>
       )}
-
-      {!diary.data && <LoadFailed what="o diário" onRetry={diary.refresh} />}
-      {diary.data && !recent.length && (
+      {reviews.length > 0 && (
+        <ProfileSection title="Resenhas" href={href("resenhas", more || reviews.length > RECENT_REVIEWS)}>
+          <ReviewCards entries={reviews.slice(0, RECENT_REVIEWS)} onOpen={detail.show} />
+        </ProfileSection>
+      )}
+      {shared.length > 0 && (
+        <ProfileSection title={shared.every((list) => list.visibility === "public") ? "Listas públicas" : "Listas"} href={href("listas", shared.length > RECENT_LISTS)}>
+          <ListGrid>
+            {shared.slice(0, RECENT_LISTS).map((list) => (
+              <ListCard key={list.id} list={list} />
+            ))}
+          </ListGrid>
+        </ProfileSection>
+      )}
+      {(!diary.data || !lists.data) && (
         <EmptyState
           compact
-          icon={<BookOpen />}
-          title={mine ? "Seu diário está vazio" : "Nenhum registro por aqui"}
+          icon={<CloudOff />}
+          title="Não foi possível carregar tudo"
           action={
-            mine && (
-              <Button variant="tinted" onClick={() => setLogging(true)}>
-                Registrar o primeiro jogo
-              </Button>
-            )
+            <Button variant="tinted" onClick={() => void Promise.all([diary.refresh(), lists.refresh()])}>
+              Tentar de novo
+            </Button>
           }
         />
       )}
-
-      {numbers?.average_rating ? (
-        <section aria-label="Distribuição de notas">
-          <SectionHeader title="Notas" />
-          <div className="mt-2">
-            <RatingHistogram distribution={numbers.rating_distribution} average={numbers.average_rating} />
-          </div>
-        </section>
-      ) : null}
-
-      {mine && <LogGameSheet open={logging} onOpenChange={setLogging} game={null} />}
-      <LogDetailSheet entry={detail.entry} onClose={detail.close} author={mine ? null : name} />
+      <LogDetailSheet entry={detail.entry} onClose={detail.close} author={name} />
     </div>
   );
-}
-
-export function ProfileLists({ profileId, mine }: { profileId: string; mine: boolean }) {
-  const lists = useLists(profileId);
-  if (!lists.data)
-    return lists.status === "error" ? (
-      <LoadFailed what="as listas" onRetry={lists.refresh} />
-    ) : (
-      <ListGrid>
-        <ListCardSkeleton />
-      </ListGrid>
-    );
-  return lists.data.length ? (
-    <ListGrid>
-      {lists.data.map((list) => (
-        <ListCard key={list.id} list={list} />
-      ))}
-    </ListGrid>
-  ) : (
-    <EmptyState
-      compact
-      icon={<ListPlus />}
-      title="Nenhuma lista ainda"
-      action={
-        mine && (
-          <ButtonLink href="/diario?aba=listas" variant="tinted">
-            Criar uma lista
-          </ButtonLink>
-        )
-      }
-    />
-  );
-}
+});

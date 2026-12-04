@@ -2,8 +2,10 @@ import "server-only";
 import { localDevelopment } from "./local-preview";
 import pg from "pg";
 import type { CatalogClient, CatalogGame } from "@clube/catalog-contracts";
+import { dayKey } from "@clube-do-jogo/domain/dates";
+import { periodEnd, releaseSql } from "@clube-do-jogo/domain/release-date";
 import { catalogRankSql, normalizeSearch } from "@clube-do-jogo/domain/search";
-import { genrePatterns, platformCatalog } from "./catalog-taxonomy";
+import { genrePatterns, platformCatalog } from "@clube-do-jogo/domain/catalog-taxonomy";
 import { createFileCatalog } from "./file-catalog";
 import { localCatalogDirectory } from "./local-catalog";
 import { catalogPoolConfig } from "./catalog-pool";
@@ -19,16 +21,20 @@ export async function catalogDatabase() {
   return (pool ||= new pg.Pool(catalogPoolConfig(url)));
 }
 const RANK_SQL = catalogRankSql("i.title", "i.aliases", "$9::text", "$10");
+const RELEASE = releaseSql("p.payload");
 
 const postgresCatalog: CatalogClient = {
   async search(query, options = {}) {
     const normalized = normalizeSearch(query);
     const sort =
       options.sort === "rated"
-        ? "(p.payload->>'average_rating')::numeric DESC NULLS LAST"
+        ? "(p.payload->>'average_rating')::numeric DESC NULLS LAST,i.priority DESC"
         : options.sort === "recent"
-          ? "(p.payload->>'release_year')::int DESC NULLS LAST,i.priority DESC"
-          : "i.priority DESC";
+          ? `${RELEASE.starts} DESC NULLS LAST,i.priority DESC`
+          : options.sort === "anticipated"
+            ? `${RELEASE.ends},i.priority DESC`
+            : "i.priority DESC";
+    const relevance = query.trim() ? "CASE WHEN r.external THEN 0 ELSE COALESCE(r.rank,3) END," : "";
     const { rows } = await (await catalogDatabase()).query(
       `SELECT p.payload FROM published_games p JOIN catalog_index i ON i.id=p.id
    CROSS JOIN LATERAL (SELECT CASE WHEN $9::text='' THEN 0 ELSE ${RANK_SQL} END AS rank,
@@ -38,9 +44,9 @@ const postgresCatalog: CatalogClient = {
    AND ($4::text[] IS NULL OR EXISTS(SELECT 1 FROM jsonb_array_elements_text(p.payload->'genres') g WHERE g ILIKE ANY($4)))
    AND ($5::text[] IS NULL OR EXISTS(SELECT 1 FROM jsonb_array_elements_text(p.payload->'platforms') g WHERE g ILIKE ANY($5)))
    AND ($6::int IS NULL OR (p.payload->>'release_year')::int=$6)
-   AND ($7::boolean=false OR (p.payload->>'release_year')::int>extract(year FROM now()))
-   AND ($11::boolean=false OR (p.payload->>'release_year')::int<=extract(year FROM now()))
-   ORDER BY CASE WHEN r.external THEN 0 ELSE COALESCE(r.rank,3) END,${sort},p.id LIMIT $2 OFFSET $3`,
+   AND ($7::boolean=false OR ${RELEASE.ends}>$12::text)
+   AND ($11::boolean=false OR ${RELEASE.ends}<=$12::text)
+   ORDER BY ${relevance}${sort},p.id LIMIT $2 OFFSET $3`,
       [
         `%${query.replace(/[\\%_]/g, "\\$&")}%`,
         Math.floor(Math.min(40, Math.max(1, options.limit || 24))),
@@ -58,6 +64,7 @@ const postgresCatalog: CatalogClient = {
         normalized,
         normalized ? normalized.split(" ") : [],
         options.sort === "recent" && !normalized && !options.year,
+        periodEnd(dayKey(new Date())),
       ],
     );
     return rows.map((row) => row.payload as CatalogGame);

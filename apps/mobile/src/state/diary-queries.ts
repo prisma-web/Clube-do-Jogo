@@ -6,10 +6,11 @@ import {
   type QueryClient,
 } from '@tanstack/react-query';
 import { randomUUID } from 'expo-crypto';
-import { fetchProfileShowcase, saveFavoriteArrangement, saveProfileShowcase, type ProfileShowcase } from '@clube-do-jogo/data';
-import type { DiaryVisibility, FriendActivityPage, GameStatus, ProfileStats, UserNotification } from '@clube-do-jogo/domain';
+import { fetchProfileShowcase, saveFavoriteArrangement, saveProfileShowcase, type NotificationEntry, type ProfileShowcase } from '@clube-do-jogo/data';
+import type { DiaryVisibility, GameStatus, ProfileStats } from '@clube-do-jogo/domain';
 import { getMobileSupabaseClient } from '@/platform';
 import { useAppInternal } from './app-provider';
+import { exploreKey, markHomeFollow } from './explore-cache';
 import {
   createList,
   deleteListItem,
@@ -18,7 +19,6 @@ import {
   fetchDiaryPage,
   fetchDiaryVisibility,
   fetchFavorites,
-  fetchFriendActivity,
   fetchGameClubRelations,
   fetchGameDiary,
   fetchGameNotesCount,
@@ -185,20 +185,9 @@ export function useDiaryVisibility() {
   });
 }
 
-export function useFriendActivity() {
-  const context = useAppInternal();
-  return useInfiniteQuery<FriendActivityPage, Error, InfiniteData<FriendActivityPage>, readonly unknown[], string | null>({
-    queryKey: diaryKey(context, 'friends'),
-    enabled: live(context),
-    initialPageParam: null,
-    queryFn: ({ pageParam }) => fetchFriendActivity(account(), pageParam),
-    getNextPageParam: last => last.next_before ?? undefined,
-  });
-}
-
 export function useNotifications() {
   const context = useAppInternal();
-  return useQuery<UserNotification[], Error>({
+  return useQuery<NotificationEntry[], Error>({
     queryKey: ['notifications', context.sessionEpoch, context.userId],
     enabled: live(context),
     queryFn: () => fetchNotifications(account()),
@@ -354,7 +343,11 @@ export function useFollow() {
   const context = useAppInternal();
   return useMutation<void, Error, { userId: string; follow: boolean }>({
     mutationFn: ({ userId, follow }) => saveFollow(account(), userId, follow),
-    onSettled: () => void context.queryClient.invalidateQueries({ queryKey: [DIARY] }),
+    onSuccess: (_result, { userId, follow }) => markHomeFollow(context.queryClient, context, userId, follow),
+    onSettled: () => {
+      void context.queryClient.invalidateQueries({ queryKey: [DIARY] });
+      void context.queryClient.invalidateQueries({ queryKey: exploreKey(context, 'friends') });
+    },
   });
 }
 

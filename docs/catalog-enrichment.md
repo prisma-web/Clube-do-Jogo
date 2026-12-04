@@ -33,6 +33,8 @@ em `.local/catalog-mvp/enrich/measure-before.json` e `measure-after.json`.
   ficavam sem ano tendo datas de publicação no registro. Agora, sem lançamento completo, vale a data
   de publicação (Wikidata P577) mais antiga que não seja pré-lançamento (acesso antecipado, alfa,
   beta, demo, anúncio). A proveniência registra a base usada.
+- **Data.** `release_date` é calculada na projeção (`packages/domain/src/release-date.ts`) a partir das mesmas
+  datas: a mais próxima dentro do ano da ficha, com a precisão da fonte. Ordena Lançamentos e Futuros.
 - **Capas verticais.** `enrich.mjs covers` procura, para cada capa horizontal, quadrada ou ausente:
   cápsula de biblioteca da Steam indicada pelo manifesto da loja (com conferência do nome) e, na
   falta do manifesto, o caminho convencional `library_600x900_2x.jpg`; capa vertical da GOG pelo ID

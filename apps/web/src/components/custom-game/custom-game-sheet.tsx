@@ -228,7 +228,7 @@ export function CustomGameSheet({
           />
           {error && <Notice tone="error">{error}</Notice>}
           {!game && (
-            <p className="px-4 text-footnote text-label-2">
+            <p className="list-note px-4 text-footnote text-label-2">
               Só membros do clube veem este jogo. Ele também vira um pedido para o catálogo: quando o jogo entrar
               lá, a ficha oficial substitui esta em votos, ciclos e diários.
             </p>

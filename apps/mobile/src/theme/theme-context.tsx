@@ -2,6 +2,7 @@ import * as React from 'react';
 import type { ThemeId, ThemeShape } from '@clube-do-jogo/domain';
 import { DEFAULT_THEME, themeShapes } from '@clube-do-jogo/domain';
 import { useMobilePreferences } from '@/hooks/use-mobile-preferences';
+import { themeFinishes, type ThemeFinish } from './finish';
 import { lightThemeIds, themePalettes, type ThemeColors } from './palette';
 import { useAppActive, useSystemReduceMotion } from './system-state';
 
@@ -87,4 +88,8 @@ export function useThemeDecor(): ThemeShape['decor'] {
 
 export function useThemeId(): ThemeId {
   return React.useContext(ThemeContext).id;
+}
+
+export function useThemeFinish(): ThemeFinish {
+  return themeFinishes[React.useContext(ThemeContext).id];
 }

@@ -8,11 +8,11 @@ import { useStaleQuery } from "@/hooks/use-stale-query";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import { NomineeArt } from "./goty-art";
-import { GOTY_MAIN_CATEGORY, gotyPhase, gotyTiming, useGotyClient, useGotyEdition } from "./use-goty";
+import { GOTY_MAIN_CATEGORY, GOTY_PATH, gotyPhase, gotyTiming, useGotyClient, useGotyEdition } from "./use-goty";
 
 type CardData = { answered: number; nominees: Pick<GotyNominee, "id" | "title" | "image_url" | "nominee_kind">[] };
 
-export function GotyClubCard({ base }: { base: string }) {
+export function GotyClubCard() {
   const { user, isDemo } = useApp();
   const edition = useGotyEdition();
   const goty = useGotyClient();
@@ -48,14 +48,13 @@ export function GotyClubCard({ base }: { base: string }) {
   const phase = gotyPhase(event);
   const total = GOTY_2026_OFFICIAL_CATEGORIES.length;
   const answered = data.data?.answered;
-  const href = `${base}/goty`;
   const lineup = data.data?.nominees.slice(0, 6) ?? [];
   return (
     <section
       aria-label={event.title}
       className={cn("card flex min-w-0 flex-col overflow-hidden", phase !== "open" && "order-last")}
     >
-      <Link href={href} className="block px-4 pb-3 pt-4 transition-colors hover:bg-fill-4">
+      <Link href={GOTY_PATH} className="block px-4 pb-3 pt-4 transition-colors hover:bg-fill-4">
         <span className="flex items-center justify-between gap-3">
           <span className="text-headline text-label">{event.title}</span>
           <span className="text-footnote text-label-2">The Game Awards</span>
@@ -77,11 +76,11 @@ export function GotyClubCard({ base }: { base: string }) {
           <p className="mt-0.5 truncate text-subhead text-label-2">{gotyTiming(event)}</p>
         </div>
         {phase === "open" && answered !== undefined && answered < total ? (
-          <ButtonLink href={href} size="sm" className="shrink-0 px-5">
+          <ButtonLink href={GOTY_PATH} size="sm" className="shrink-0 px-5">
             {answered === 0 ? "Palpitar" : "Continuar"}
           </ButtonLink>
         ) : (
-          <ButtonLink href={href} size="sm" variant="tinted" className="shrink-0 px-4">
+          <ButtonLink href={GOTY_PATH} size="sm" variant="tinted" className="shrink-0 px-4">
             {phase === "results" ? "Resultados" : "Abrir"}
           </ButtonLink>
         )}

@@ -106,7 +106,7 @@ test("a note written on the game's notes page stays there and is counted on the 
   );
   const note = `Zagreus: usar o escudo contra o Hidra ${Date.now().toString(36)}`;
   await page.getByRole("textbox", { name: "Nova anotação" }).fill(note);
-  await page.getByRole("button", { name: "Salvar anotação" }).click();
+  await page.getByRole("button", { name: "Adicionar", exact: true }).click();
   const timeline = page.getByRole("list", {
     name: "Linha do tempo das anotações",
   });
@@ -145,7 +145,7 @@ test("favorites (all shown, in order, hideable) and the profile cover", async ({
 
   await page.goto("/perfil");
   await settle(page);
-  await page.getByRole("button", { name: "Mais opções do perfil" }).click();
+  await page.getByRole("button", { name: "Editar vitrine" }).click();
   await page.getByRole("menuitem", { name: "Editar favoritos" }).click();
   const editor = page.getByRole("dialog", { name: "Favoritos do perfil" });
   for (const title of ["Portal", ...titles])
@@ -178,7 +178,7 @@ test("favorites (all shown, in order, hideable) and the profile cover", async ({
       .getByRole("listitem"),
   ).toHaveCount(5);
 
-  await page.getByRole("button", { name: "Mais opções do perfil" }).click();
+  await page.getByRole("button", { name: "Editar vitrine" }).click();
   await page.getByRole("menuitem", { name: "Editar capa" }).click();
   const vitrine = page.getByRole("dialog", { name: "Editar capa" });
   await expect(

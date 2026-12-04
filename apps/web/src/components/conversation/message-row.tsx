@@ -1,0 +1,75 @@
+import { Clock3 } from "lucide-react";
+import { PersonAvatar, PersonLink, type PersonRef } from "@/components/person-link";
+import { Bubble } from "@/components/ui/bubble";
+import { formatClock } from "@/lib/when";
+import { cn } from "@/lib/utils";
+
+export function MessageRow({
+  mine,
+  first,
+  author,
+  className,
+  children,
+  ...props
+}: Omit<React.ComponentProps<"li">, "ref"> & { mine: boolean; first: boolean; author: PersonRef }) {
+  return (
+    <li
+      className={cn("flex min-w-0 items-start gap-2", mine && "flex-row-reverse", first ? "mt-3 first:mt-0" : "mt-0.5", className)}
+      {...props}
+    >
+      {!mine && (
+        <span className="w-8 shrink-0">
+          {first && <PersonAvatar person={author} decorative className="relative z-10" avatarClassName="size-8 text-[11px]" />}
+        </span>
+      )}
+      {children}
+    </li>
+  );
+}
+
+export function MessageFrame({
+  mine,
+  first,
+  inCard = false,
+  author,
+  badge,
+  time,
+  timeLabel = formatClock(time),
+  edited = false,
+  pending = false,
+  className,
+  children,
+  ...props
+}: React.ComponentProps<"span"> & {
+  mine: boolean;
+  first: boolean;
+  inCard?: boolean;
+  author: PersonRef;
+  badge?: React.ReactNode;
+  time: string;
+  timeLabel?: string;
+  edited?: boolean;
+  pending?: boolean;
+}) {
+  return (
+    <Bubble
+      tone={mine ? "mine" : inCard ? "quote" : "theirs"}
+      className={cn("text-body text-label", first && (mine ? "rounded-tr-[4px]" : "rounded-tl-[4px]"), className)}
+      {...props}
+    >
+      {first && !mine && (
+        <span className="flex min-w-0 items-center gap-1.5 text-footnote leading-5">
+          <PersonLink person={author} className="relative z-10 truncate font-semibold text-accent-text" />
+          {badge}
+        </span>
+      )}
+      <span className="flow-root">
+        {children}
+        <span className="tabular relative top-0.5 float-right ml-2.5 mt-1.5 flex items-center gap-1 text-caption2 leading-4 text-label-2">
+          {edited && <span>editada</span>}
+          {pending ? <Clock3 role="img" aria-label="Enviando" className="size-3" /> : <time dateTime={time}>{timeLabel}</time>}
+        </span>
+      </span>
+    </Bubble>
+  );
+}

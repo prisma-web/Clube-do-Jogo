@@ -1,9 +1,9 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { withNotificationImages, type NotificationEntry } from '@clube-do-jogo/data';
 import {
   sortFavorites,
   stableError,
   type DiaryVisibility,
-  type FriendActivityPage,
   type GameList,
   type GameLog,
   type GameStatus,
@@ -12,7 +12,7 @@ import {
   type UserNotification,
 } from '@clube-do-jogo/domain';
 
-export const DIARY_GAME_COLUMNS = 'id,title,image_url,release_year,platforms';
+export const DIARY_GAME_COLUMNS = 'id,title,image_url,release_year,platforms,genres,platform_ids';
 export const DIARY_PAGE_SIZE = 40;
 
 export interface DiaryGame {
@@ -21,6 +21,8 @@ export interface DiaryGame {
   image_url: string | null;
   release_year?: number | null;
   platforms?: string[] | null;
+  genres?: string[] | null;
+  platform_ids?: number[] | null;
 }
 
 export interface DiaryEntry extends GameLog {
@@ -151,7 +153,13 @@ export async function fetchShelves(supabase: SupabaseClient, userId: string): Pr
 }
 
 export async function fetchFavorites(supabase: SupabaseClient, userId: string): Promise<FavoriteEntry[]> {
-  const { data, error } = await supabase.from('favorite_games').select(`*, game:games(${DIARY_GAME_COLUMNS})`).eq('user_id', userId).limit(500);
+  const { data, error } = await supabase
+    .from('favorite_games')
+    .select(`*, game:games(${DIARY_GAME_COLUMNS})`)
+    .eq('user_id', userId)
+    .order('position', { nullsFirst: false })
+    .order('created_at', { ascending: false })
+    .limit(500);
   if (error) fail(error);
   return sortFavorites(((data || []) as unknown as Array<GameRow & Omit<FavoriteEntry, 'game'>>).filter(row => row.game) as FavoriteEntry[]);
 }
@@ -213,27 +221,20 @@ export async function fetchListMemberships(supabase: SupabaseClient, userId: str
   return ((data || []) as Array<{ list_id: string }>).map(row => row.list_id);
 }
 
-export async function fetchFriendActivity(supabase: SupabaseClient, before: string | null = null): Promise<FriendActivityPage> {
-  const { data, error } = await supabase.rpc('friend_activity', { before, page_size: 20 });
-  if (error) fail(error);
-  const page = (data || {}) as Partial<FriendActivityPage>;
-  return { items: page.items || [], following_count: page.following_count || 0, next_before: page.next_before || null };
-}
-
 export async function fetchDiaryVisibility(supabase: SupabaseClient, userId: string): Promise<DiaryVisibility> {
   const { data, error } = await supabase.from('account_preferences').select('diary_visibility').eq('user_id', userId).maybeSingle();
   if (error) fail(error);
   return (data?.diary_visibility as DiaryVisibility | undefined) || 'followers';
 }
 
-export async function fetchNotifications(supabase: SupabaseClient, limit = 60): Promise<UserNotification[]> {
+export async function fetchNotifications(supabase: SupabaseClient, limit = 60): Promise<NotificationEntry[]> {
   const { data, error } = await supabase
     .from('user_notifications')
     .select('id,user_id,club_id,kind,actor_id,payload,href,read_at,created_at')
     .order('created_at', { ascending: false })
     .limit(limit);
   if (error) fail(error);
-  return (data || []) as UserNotification[];
+  return withNotificationImages(supabase, (data || []) as UserNotification[]);
 }
 
 export async function markNotificationsRead(supabase: SupabaseClient, ids?: string[]) {

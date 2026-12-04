@@ -8,6 +8,7 @@ import { type Game } from '@clube-do-jogo/domain';
 import { gameCoverUrl } from '@/lib/media';
 import { formatMonth } from '@/lib/format';
 import { Button } from '@/components/Button';
+import { GameListRow } from '@/components/GameListRow';
 import { Sheet } from '@/components/Sheet';
 import { EmptyState } from '@/components/StateViews';
 import { useDebouncedValue } from '@/hooks/use-debounced-value';
@@ -99,18 +100,14 @@ function GamePicker({ onSelect }: { onSelect: (game: Game) => void }) {
           <EmptyState icon="game-controller-outline" title="Nenhum jogo encontrado" description="Busque por outro título." />
         ) : (
           results.map(item => (
-            <Pressable
+            <GameListRow
               key={item.id}
+              game={item}
               onPress={() => onSelect(item)}
-              accessibilityRole="button"
               accessibilityLabel={`Selecionar ${item.title} como jogo do clube`}
               testID={`admin-club-game-${item.id}`}
-              style={({ pressed }) => [styles.gameRow, pressed && styles.gameRowPressed]}
-            >
-              <Image source={{ uri: gameCoverUrl(item.image_url) }} style={styles.gameCover} contentFit="cover" />
-              <Text style={styles.gameTitle} numberOfLines={2}>{item.title}</Text>
-              <Ionicons name="chevron-forward" size={18} color={colors.zinc600} />
-            </Pressable>
+              trailing={<Ionicons name="chevron-forward" size={18} color={colors.zinc600} />}
+            />
           ))
         )}
       </ScrollView>
@@ -270,20 +267,7 @@ const useStyles = themedStyles(colors => ({
   },
   pickerList: { gap: spacing.sm },
   pickerLoading: { marginTop: spacing.lg },
-  gameRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    borderRadius: radii.lg,
-    borderWidth: 1,
-    borderColor: colors.hairlineSoft,
-    backgroundColor: colors.surfaceSofter,
-    padding: spacing.sm,
-    marginBottom: spacing.sm,
-  },
-  gameRowPressed: { opacity: 0.8 },
   gameCover: { width: 40, height: 54, borderRadius: radii.sm, backgroundColor: colors.zinc900 },
-  gameTitle: { flex: 1, ...typography.small, color: colors.foreground, fontWeight: '700' },
   modeBody: { padding: spacing.lg, gap: spacing.md },
   selectedGameRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   selectedGameTitle: { flex: 1, ...typography.h3, color: colors.foreground },

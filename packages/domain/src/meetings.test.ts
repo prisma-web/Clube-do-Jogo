@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   canMeetingAction, canTransitionMeeting, isMeetingChanged, isMeetingOpen, leadingMeetingOption, meetingActions, meetingLabel,
-  meetingReminderSchedule, meetingTransitions, nextMeetingReminder, rsvpReasonSuggested, sortMeetingOptions,
-  type MeetingStatus,
+  meetingReminderSchedule, meetingTransitions, nextMeetingReminder, rsvpReasonSuggested, sortMeetingOptions, withSummaryRsvp,
+  type ClubMeetingSummary, type MeetingStatus,
 } from './meetings';
 
 const now = new Date('2026-11-24T12:00:00Z');
@@ -81,4 +81,17 @@ test('poll ordering and the leading suggestion', () => {
   assert.equal(leadingMeetingOption(options, 'time')?.id, 't1', 'most votes, earliest date on a tie');
   assert.equal(leadingMeetingOption(options, 'place')?.id, 'p2');
   assert.equal(leadingMeetingOption([], 'time'), null);
+});
+
+test('changing an answer moves one person between the counts of that meeting only', () => {
+  const summary = (id: string): ClubMeetingSummary => ({
+    id, club_id: 'club', cycle_id: null, title: null, status: 'scheduled', mode: 'online', starts_at: at(2),
+    location_name: null, location_url: null, notes: null, created_by: null, decided_by: null, decided_at: null,
+    changed_at: null, cancelled_at: null, cancel_reason: null, completed_at: null, created_at: at(-1), updated_at: at(-1),
+    label: 'Encontro', counts: { going: 2, maybe: 1, not_going: 0 }, my_rsvp: 'going', option_count: 0, my_vote_count: 0,
+  });
+  const [changed, other] = withSummaryRsvp([summary('a'), summary('b')], 'a', 'not_going');
+  assert.equal(changed.my_rsvp, 'not_going');
+  assert.deepEqual(changed.counts, { going: 1, maybe: 1, not_going: 1 });
+  assert.deepEqual(other, summary('b'));
 });

@@ -1,19 +1,22 @@
 "use client";
 
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Heart, Trophy } from "lucide-react";
-import type {
-  GotyEventConfig,
-  GotyEventStatus,
-  GotyFullState,
-  GotyPersonalPick,
-  GotySearchGameResult,
+import {
+  gotyAudiences,
+  gotyAudienceView,
+  withGotyPerson,
+  type GotyAudience,
+  type GotyEventConfig,
+  type GotyEventStatus,
+  type GotyFullState,
+  type GotyPersonalPick,
+  type GotyPersonAnswers,
+  type GotySearchGameResult,
 } from "@clube-do-jogo/domain";
 import { useApp } from "@/components/app-provider";
-import { useClub } from "@/components/club-provider";
-import { EmptyState } from "@/components/ui/empty-state";
 import { useQuietOptimistic } from "@/components/ui/optimistic";
-import { BackLink, Page, PageHeader } from "@/components/ui/page";
+import { BackLink, Page } from "@/components/ui/page";
 import { QueryState } from "@/components/ui/query-state";
 import { TabBar } from "@/components/ui/segmented";
 import { TabPanel } from "@/components/ui/tab-swipe";
@@ -21,8 +24,9 @@ import { ListSkeleton, Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import { useTabParam } from "@/components/ui/use-tab-param";
 import { useStaleQuery } from "@/hooks/use-stale-query";
-import { useUrlDialog } from "@/hooks/use-url-state";
+import { useUrlDialog, useUrlParams } from "@/hooks/use-url-state";
 import { apiFetch } from "@/lib/api-client";
+import { GotyAudienceFilter } from "./goty-audience";
 import { GotyBolao, GotyGuessSheet } from "./goty-bolao";
 import { GotyHero } from "./goty-hero";
 import { GotyPersonal } from "./goty-personal";
@@ -31,48 +35,28 @@ import { GOTY_MAIN_CATEGORY, useGotyClient, useGotyEdition } from "./use-goty";
 const TABS = ["bolao", "seu-goty"] as const;
 type Tab = (typeof TABS)[number];
 
+const PERSON_DIALOGS = new Set(["palpites", "goty-membro"]);
+
 export type GotyEventPatch = { status?: GotyEventStatus; votingClosesAt?: string | null; personalVotingOpen?: boolean };
 
 export function GotyScreen() {
-  const { club } = useClub();
   const edition = useGotyEdition();
-  const base = club ? `/c/${club.slug}` : "/clubes";
   return (
     <Page width="lg" className="space-y-4">
+      <BackLink fallbackHref="/inicio" />
       <QueryState
         query={edition}
-        skeleton={
-          <div className="space-y-4">
-            <BackLink fallbackHref={base} label={club?.name} />
-            <Skeleton className="h-[27rem] rounded-[calc(var(--r-card)+6px)]" />
-          </div>
-        }
+        skeleton={<Skeleton className="h-[27rem] rounded-[calc(var(--r-card)+6px)]" />}
         errorTitle="Não foi possível abrir o GOTY"
       >
-        {(event) =>
-          event ? (
-            <>
-              <BackLink fallbackHref={base} label={club?.name} />
-              <GotyEdition event={event} />
-            </>
-          ) : (
-            <>
-              <PageHeader back={base} backLabel={club?.name} title="GOTY" />
-              <EmptyState
-                icon={<Trophy />}
-                title="Este clube não tem GOTY"
-                message="O Bolão e o Seu GOTY 2026 são do clube original do Clube do Jogo."
-              />
-            </>
-          )
-        }
+        {(event) => <GotyEdition event={event} />}
       </QueryState>
     </Page>
   );
 }
 
 function GotyEdition({ event }: { event: GotyEventConfig }) {
-  const { user, isDemo, isAdmin } = useApp();
+  const { user, isDemo } = useApp();
   const goty = useGotyClient();
   const optimistic = useQuietOptimistic();
   const toast = useToast();
@@ -91,6 +75,37 @@ function GotyEdition({ event }: { event: GotyEventConfig }) {
       setData((current) => (current ? change(current) : (current as unknown as GotyFullState))),
     [setData],
   );
+
+  useEffect(() => {
+    if (isDemo) return;
+    let timer: number | undefined;
+    const unwatch = goty.watchEdition(editionYear, () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => void refresh(), 500);
+    });
+    return () => {
+      window.clearTimeout(timer);
+      unwatch();
+    };
+  }, [editionYear, goty, isDemo, refresh]);
+
+  const params = useUrlParams();
+  const personId = PERSON_DIALOGS.has(params.get("modal") ?? "") ? params.get("item") : null;
+  const known = !personId || !query.data || query.data.profiles.some((profile) => profile.id === personId);
+  const person = useStaleQuery<GotyPersonAnswers | null>(
+    `goty-person:${editionYear}:${personId}`,
+    () => goty.readPerson(personId!, { isDemo, editionYear }),
+    !known,
+  );
+  const guest = known ? null : person.data;
+  const everyone = useMemo(() => query.data && withGotyPerson(query.data, guest), [guest, query.data]);
+
+  const [picked, setPicked] = useState<GotyAudience | null>(null);
+  const audiences = useMemo(() => (query.data ? gotyAudiences(query.data.circle) : []), [query.data]);
+  const audience = picked && audiences.includes(picked) ? picked : audiences[0] ?? "clubs";
+  const view = useMemo(() => query.data && gotyAudienceView(query.data, audience, userId), [audience, query.data, userId]);
+  const shown = { ...query, data: view };
+  const audienceFilter = <GotyAudienceFilter audiences={audiences} value={audience} onChange={setPicked} />;
 
   const coversTried = useRef(false);
   const hasMissingCovers = Boolean(
@@ -315,7 +330,7 @@ function GotyEdition({ event }: { event: GotyEventConfig }) {
 
   return (
     <div className="space-y-5">
-      <GotyHero event={query.data?.event ?? event} state={query.data} userId={userId} onOpenMain={() => openCategory(GOTY_MAIN_CATEGORY)} />
+      <GotyHero event={query.data?.event ?? event} state={view} userId={userId} onOpenMain={() => openCategory(GOTY_MAIN_CATEGORY)} />
       <TabBar
         id="goty-sections"
         label="Seção do GOTY"
@@ -328,14 +343,15 @@ function GotyEdition({ event }: { event: GotyEventConfig }) {
         ]}
       />
       <TabPanel id="goty-sections" tabs={TABS} value={tab}>
-      <QueryState query={query} skeleton={<ListSkeleton count={6} />} errorTitle="Não foi possível carregar o GOTY">
+      <QueryState query={shown} skeleton={<ListSkeleton count={6} />} errorTitle="Não foi possível carregar o GOTY">
         {(state) => (
           <>
             {tab === "bolao" ? (
               <GotyBolao
                 state={state}
                 userId={userId}
-                isAdmin={isAdmin}
+                everyone={everyone!}
+                audienceFilter={audienceFilter}
                 onOpenCategory={openCategory}
                 onSetConfirmation={setConfirmation}
                 onUpdateEvent={updateEvent}
@@ -343,7 +359,7 @@ function GotyEdition({ event }: { event: GotyEventConfig }) {
                 onSyncCovers={isDemo ? undefined : syncCovers}
               />
             ) : (
-              <GotyPersonal state={state} userId={userId} onSavePick={savePick} onClearPick={clearPick} />
+              <GotyPersonal state={state} everyone={everyone!} audienceFilter={audienceFilter} userId={userId} onSavePick={savePick} onClearPick={clearPick} />
             )}
             <GotyGuessSheet state={state} userId={userId} onSelectVote={selectVote} />
           </>

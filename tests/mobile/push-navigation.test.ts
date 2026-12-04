@@ -8,6 +8,7 @@ import {
   PushResponseInbox,
   resolvePushDestination,
 } from '../../apps/mobile/src/platform/push-navigation';
+import { currentAppPath, resolveNavIntent } from '../../apps/mobile/src/lib/nav-intent';
 import type { NativeNotificationResponse } from '../../apps/mobile/src/platform/push-controller';
 
 const DEFAULT_ACTION = 'expo.modules.notifications.actions.DEFAULT';
@@ -20,9 +21,10 @@ test('accepts only known internal destinations; the old cycle conversation opens
   assert.deepEqual(parsePushDestination('/jogo-do-mes?section=timeline'), { pathname: '/(app)/clube/conversa' });
   assert.deepEqual(parsePushDestination('/jogo-do-mes'), { pathname: '/(app)/(tabs)/clube' });
   assert.deepEqual(parsePushDestination('/ranking'), { pathname: '/(app)/clube/votacao' });
-  assert.deepEqual(parsePushDestination('/perfil'), { pathname: '/(app)/(tabs)/perfil' });
-  assert.deepEqual(parsePushDestination('/diario'), { pathname: '/(app)/(tabs)/diario' });
-  assert.deepEqual(parsePushDestination('/atividade'), { pathname: '/(app)/(tabs)/atividade' });
+  assert.deepEqual(parsePushDestination('/perfil'), { pathname: '/(app)/perfil' });
+  assert.deepEqual(parsePushDestination('/diario'), { pathname: '/(app)/biblioteca/diario' });
+  assert.deepEqual(parsePushDestination('/atividade'), { pathname: '/(app)/atividade' });
+  assert.deepEqual(parsePushDestination('/novidades/post-1'), { pathname: '/(app)/novidades/[id]', params: { id: 'post-1' } });
   assert.deepEqual(parsePushDestination('/jogos/game-1/anotacoes'), { pathname: '/(app)/anotacoes/[id]', params: { id: 'game-1' } });
   assert.equal(parsePushDestination('/jogos/%2F/anotacoes'), null);
   assert.deepEqual(parsePushDestination('/listas/list-1'), { pathname: '/(app)/listas/[id]', params: { id: 'list-1' } });
@@ -65,9 +67,9 @@ test('accepts every old game-of-month section and the remaining in-app destinati
     });
   }
   assert.deepEqual(parsePushDestination('/configuracoes'), { pathname: '/(app)/configuracoes' });
-  assert.deepEqual(parsePushDestination('/seus-jogos'), { pathname: '/(app)/(tabs)/diario' });
+  assert.deepEqual(parsePushDestination('/seus-jogos'), { pathname: '/(app)/biblioteca/jogos' });
   assert.deepEqual(parsePushDestination('/jogos'), { pathname: '/(app)/(tabs)/jogos' });
-  assert.deepEqual(parsePushDestination('/goty-2026'), { pathname: '/(app)/(tabs)/clube' });
+  assert.deepEqual(parsePushDestination('/goty-2026'), { pathname: '/(app)/goty-2026' });
   for (const rejected of [
     '/jogo-do-mes?section=other', '/jogo-do-mes?section=notes&next=evil', '/jogo-do-mes?section=',
     '/configuracoes?next=https://evil.test', '/seus-jogos?x=1', '/jogos?q=a', '/goty-2026?x=1',
@@ -83,13 +85,30 @@ test('new destinations are accepted by the inbox and resolve without existence l
   }
 });
 
+test('old and site links open the screens that replaced them', () => {
+  for (const [link, pathname, path] of [
+    ['clubedojogo://diario', '/(app)/biblioteca/diario', '/biblioteca/diario'],
+    ['/seus-jogos', '/(app)/biblioteca/jogos', '/biblioteca/jogos'],
+    ['/jogo-do-mes', '/(app)/(tabs)/clube', '/clube'],
+    ['/ranking', '/(app)/clube/votacao', '/clube/votacao'],
+    ['/conta', '/(app)/configuracoes', '/configuracoes'],
+    ['/atividade', '/(app)/atividade', '/atividade'],
+  ]) {
+    assert.deepEqual(resolveNavIntent(link), { pathname }, link);
+    assert.equal(currentAppPath(link), path, link);
+  }
+  for (const untouched of ['/', '/jogos/abc', 'clubedojogo://auth/callback?code=1', 'https://evil.test/diario']) {
+    assert.equal(currentAppPath(untouched), untouched);
+  }
+});
+
 test('removed game/profile destinations fall back to a recoverable home route', async () => {
   const missing = { game: async () => false, profile: async () => false };
   assert.deepEqual(await resolvePushDestination('/jogos/old-game', missing), {
-    pathname: '/(app)/(tabs)/clube',
+    pathname: '/(app)/(tabs)/inicio',
   });
   assert.deepEqual(await resolvePushDestination('/perfil/old-profile', missing), {
-    pathname: '/(app)/(tabs)/clube',
+    pathname: '/(app)/(tabs)/inicio',
   });
   const present = { game: async (id: string) => id === 'game-1', profile: async () => true };
   assert.deepEqual(await resolvePushDestination('/jogos/game-1', present), {

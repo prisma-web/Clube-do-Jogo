@@ -28,26 +28,22 @@ Decisão: separar **"meu clube agora"** de **"eu"**.
 
 | Aba (celular) | Conteúdo |
 |---|---|
-| **Clube** | Hub do clube atual: ciclo, votação, ranking, encontros, conversa e membros. O título é um *title menu*: o nome do clube com uma seta abre a lista de clubes. |
-| **Explorar** | Catálogo e busca. Daqui o jogo vai para a biblioteca ou é sugerido ao clube. |
-| **Diário** | Biblioteca pessoal estilo Letterboxd: registros, status, listas e favoritos. |
-| **Atividade** | Central de notificações (do clube e menções) e atividade de quem você segue. Tem badge. |
-| **Perfil** | Perfil público, conta, temas e configurações. |
+| **Início** | O que é público: Todos ou Amigos, destaques, GOTY, lançamentos, resenhas, listas e pessoas. |
+| **Clube** | O clube atual: jogo do ciclo, votação, membros, estante, encontros e conversa. O título é um *title menu*: o nome do clube com uma seta abre a lista de clubes. |
+| **Buscar** | Catálogo e busca de jogos, listas e pessoas. |
+| **Biblioteca** | O que é meu: jogos, diário, listas e anotações. |
 
-- **Desktop (≥ 900 px):** barra lateral flutuante. No topo fica a seção "Clubes", com os clubes, badges
-  de não lidos e "+". Abaixo vêm Explorar, Diário, Atividade e Perfil.
+Notificações ficam no sino; perfil, temas e conta ficam em Ajustes, aberto pela foto.
+
+- **Desktop (≥ 900 px):** barra lateral flutuante com Início, a seção "Clubes" (badges de não lidos e "+"),
+  Buscar e Biblioteca.
 - **Trocar de clube não recarrega a página.** O seletor é uma sheet com os clubes (avatar, nome, badge,
   próximo encontro), "Criar clube" e "Entrar com código". O último clube usado é lembrado.
 - **Rotas:** `/c/[slug]` passa a ser o hub (visão geral). As sub-rotas existentes continuam e ganham
   `/c/[slug]/encontros`, `/c/[slug]/encontros/[id]` e `/c/[slug]/conversa`. As rotas de topo antigas
   (`/ranking`, `/jogo-do-mes`) redirecionam para o clube atual.
-- **O hub do clube** é uma pilha de cards:
-  - jogo do ciclo, com o progresso dos membros;
-  - próximo encontro, com RSVP em um toque;
-  - votação aberta, mostrando quantos votos restam;
-  - top 3 do ranking;
-  - últimas mensagens da conversa.
-  Cada card leva à tela completa.
+- **A página do clube** tem quatro abas: Agora, Votação, Membros e Estante (design-system.md › Shell e
+  navegação).
 
 ## 3. Clubes e convites (estilo Discord)
 
@@ -104,7 +100,7 @@ O encontro tem duas fases: **planejamento** (sugestões) e **marcado** (decisão
   - **Só menções**;
   - **Silenciada**.
   Fica no menu "…" da conversa; o padrão do clube fica nas configurações do clube.
-- **Canais:** in-app (central em Atividade, com badge) e push. **Sem e-mail.**
+- **Canais:** in-app (central no sino, com badge) e push. **Sem e-mail.**
 - **Tipos de notificação:**
   - encontro criado, marcado, alterado ou cancelado;
   - lembrete de RSVP e lembrete do encontro;
@@ -120,7 +116,7 @@ O encontro tem duas fases: **planejamento** (sugestões) e **marcado** (decisão
 O que se aproveita do Letterboxd, filtrado pelo HIG (navegação simples, ações em sheets, nada escondido
 em gestos):
 
-- **Registrar** (o botão "+" do Diário e a ação na ficha do jogo):
+- **Registrar** ("Adicionar" na Biblioteca e a ação na ficha do jogo):
   - data em que jogou (hoje por padrão);
   - status depois da sessão;
   - nota em meias estrelas (0,5–5);
@@ -132,14 +128,13 @@ em gestos):
 - **Status por jogo:** Quero jogar, Jogando, Pausado, Finalizado, 100%, Abandonado. O backlog atual vira
   "Quero jogar" e os concluídos viram "Finalizado". O progresso do jogo do ciclo continua existindo e
   alimenta o status.
-- **Favoritos:** os quatro jogos de destaque no perfil, com ordem escolhida pela pessoa.
+- **Favoritos:** os jogos de destaque no perfil, com ordem escolhida pela pessoa.
 - **Listas:** título, descrição, ranqueada ou não, e visibilidade (pública, seguidores ou privada).
   Itens com nota curta. Listas públicas têm link compartilhável.
 - **Seguir pessoas:** seguir é unilateral, como no Letterboxd. A atividade de quem você segue
-  (registros, notas, resenhas, listas novas) aparece em Atividade → Amigos. Há sugestões de quem seguir
+  (registros, notas, resenhas, listas novas) aparece em Início → Amigos. Há sugestões de quem seguir
   a partir dos clubes em comum.
-- **Perfil:** cabeçalho (avatar, nome, bio), 4 favoritos, estatísticas (jogos no ano, finalizados, nota
-  média), diário recente, listas e um gráfico de distribuição de notas.
+- **Perfil:** vitrine (capa, foto, nome, frase, favoritos), seguidores, últimos jogos, resenhas e listas.
 - **Privacidade:** visibilidade por registro e por lista. O perfil mostra a quem não é seguidor só o que
   é público.
 

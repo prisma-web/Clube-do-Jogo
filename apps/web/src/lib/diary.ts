@@ -1,12 +1,9 @@
-import { rpcArgsWithNulls, type TablesInsert } from "@clube-do-jogo/data";
+import { type TablesInsert } from "@clube-do-jogo/data";
 import type { DataSupabaseClient } from "@clube-do-jogo/data";
 import {
-  GAME_STATUSES,
   sortFavorites,
   stableError,
   type DiaryVisibility,
-  type FollowSuggestion,
-  type FriendActivityPage,
   type GameList,
   type GameLog,
   type GameStatus,
@@ -17,6 +14,7 @@ import {
 import { userErrorMessage } from "./user-errors";
 
 export const DIARY_GAME_COLUMNS = "id,title,image_url,release_year,platforms,custom_club_id";
+const LIBRARY_GAME_COLUMNS = `${DIARY_GAME_COLUMNS},genres,platform_ids`;
 
 export interface DiaryGame {
   id: string;
@@ -25,6 +23,8 @@ export interface DiaryGame {
   release_year?: number | null;
   platforms?: string[] | null;
   custom_club_id?: string | null;
+  genres?: string[] | null;
+  platform_ids?: number[] | null;
 }
 
 export interface DiaryEntry extends GameLog {
@@ -82,11 +82,6 @@ export interface ProfileAudience {
   follower: boolean;
 }
 
-export interface PreviewAccess {
-  profile: boolean;
-  library: boolean;
-}
-
 export type FollowDirection = "followers" | "following";
 
 export interface FollowPerson extends PersonCard {
@@ -99,11 +94,6 @@ export interface FollowPeople {
   people: FollowPerson[];
   total: number;
   hidden: number;
-}
-
-export interface PlayingEntry {
-  game: DiaryGame;
-  since: string;
 }
 
 export interface LogInput {
@@ -144,7 +134,6 @@ export interface ListInput {
 }
 
 export const DIARY_PAGE_SIZE = 50;
-export const FRIEND_PAGE_SIZE = 20;
 
 export const diaryKeys = {
   logs: (userId: string) => `diary:logs:${userId}`,
@@ -153,18 +142,15 @@ export const diaryKeys = {
   lists: (userId: string) => `diary:lists:${userId}`,
   list: (listId: string) => `diary:list:${listId}`,
   stats: (userId: string) => `diary:stats:${userId}`,
-  playing: (userId: string) => `diary:playing:${userId}`,
-  library: (userId: string) => `diary:library-access:${userId}`,
   people: (userId: string, direction: FollowDirection) => `diary:people:${direction}:${userId}`,
   preview: (audience: ProfileAudience, rawKey: string) => `preview:${audienceCode(audience)}:${rawKey}`,
   game: (gameId: string) => `diary:game:${gameId}`,
+  notedGames: (userId: string) => `diary:noted-games:${userId}`,
   gameNotes: (gameId: string) => `diary:game-notes:${gameId}`,
   gameClubs: (gameId: string) => `diary:game-clubs:${gameId}`,
   gameLists: (gameId: string) => `diary:game-lists:${gameId}`,
   favorite: (gameId: string) => `diary:favorite:${gameId}`,
   follows: "diary:follows",
-  friends: "diary:friends",
-  suggestions: "diary:suggestions",
   visibility: "diary:visibility",
   platforms: "diary:platforms",
 } as const;
@@ -271,23 +257,8 @@ export function logSetsStatus(log: Pick<GameLog, "id" | "played_on" | "created_a
   return !others.some((other) => other.id !== log.id && other.status_after && compareEntries(other, log) < 0);
 }
 
-export function shelvesByStatus(entries: readonly ShelfEntry[]): Record<GameStatus, ShelfEntry[]> {
-  const shelves = Object.fromEntries(GAME_STATUSES.map((status) => [status, [] as ShelfEntry[]])) as Record<GameStatus, ShelfEntry[]>;
-  for (const entry of entries) shelves[entry.status]?.push(entry);
-  return shelves;
-}
-
 export function audienceCode(audience: ProfileAudience): string {
   return audience.follower ? "seguidor" : "publico";
-}
-
-export function playingNow(statuses: readonly PlayingEntry[] | null, entries: readonly DiaryEntry[]): PlayingEntry[] {
-  if (statuses) return [...statuses];
-  const latest = new Map<string, DiaryEntry>();
-  for (const entry of entries) if (entry.status_after && !latest.has(entry.game.id)) latest.set(entry.game.id, entry);
-  return [...latest.values()]
-    .filter((entry) => entry.status_after === "playing")
-    .map((entry) => ({ game: entry.game, since: entry.played_on }));
 }
 
 export function listPath(listId: string): string {
@@ -327,7 +298,7 @@ export async function fetchShelves(supabase: DataSupabaseClient, userId: string)
   const [statuses, ratings] = await Promise.all([
     supabase
       .from("game_statuses")
-      .select(`status,updated_at,game:games(${DIARY_GAME_COLUMNS})`)
+      .select(`status,updated_at,game:games(${LIBRARY_GAME_COLUMNS})`)
       .eq("user_id", userId)
       .order("updated_at", { ascending: false })
       .limit(2000),
@@ -362,11 +333,14 @@ export async function fetchShelves(supabase: DataSupabaseClient, userId: string)
 }
 
 export async function fetchFavorites(supabase: DataSupabaseClient, userId: string, audience?: ProfileAudience | null): Promise<FavoriteEntry[]> {
-  const columns = `*, game:games(${DIARY_GAME_COLUMNS})`;
+  const columns = `*, game:games(${LIBRARY_GAME_COLUMNS})`;
   const { data, error } = await (audience
     ? supabase.rpc("profile_preview_favorites", { as_follower: audience.follower }).select(columns)
     : supabase.from("favorite_games").select(columns).eq("user_id", userId)
-  ).limit(500);
+  )
+    .order("position", { nullsFirst: false })
+    .order("created_at", { ascending: false })
+    .limit(500);
   if (error) fail(error);
   return sortFavorites(((data || []) as unknown as Array<GameRow & Omit<FavoriteEntry, "game">>).filter((row) => row.game) as FavoriteEntry[]);
 }
@@ -411,33 +385,6 @@ export async function fetchProfileStats(supabase: DataSupabaseClient, userId: st
     : await supabase.rpc("profile_stats", { target_user: userId });
   if (error) fail(error);
   return data as ProfileStats;
-}
-
-export async function fetchPreviewAccess(supabase: DataSupabaseClient, audience: ProfileAudience): Promise<PreviewAccess> {
-  const { data, error } = await supabase.rpc("profile_preview_access", { as_follower: audience.follower });
-  if (error) fail(error);
-  const access = (data || {}) as Partial<PreviewAccess>;
-  return { profile: Boolean(access.profile), library: Boolean(access.library) };
-}
-
-export async function fetchCanReadLibrary(supabase: DataSupabaseClient, userId: string): Promise<boolean> {
-  const { data, error } = await supabase.rpc("can_read_library", { target_user: userId });
-  if (error) fail(error);
-  return Boolean(data);
-}
-
-export async function fetchPlayingStatuses(supabase: DataSupabaseClient, userId: string): Promise<PlayingEntry[]> {
-  const { data, error } = await supabase
-    .from("game_statuses")
-    .select(`updated_at,game:games(${DIARY_GAME_COLUMNS})`)
-    .eq("user_id", userId)
-    .eq("status", "playing")
-    .order("updated_at", { ascending: false })
-    .limit(12);
-  if (error) fail(error);
-  return ((data || []) as unknown as Array<GameRow & { updated_at: string }>)
-    .filter((row) => row.game)
-    .map((row) => ({ game: row.game!, since: row.updated_at }));
 }
 
 export async function fetchFollowPeople(supabase: DataSupabaseClient, userId: string, direction: FollowDirection): Promise<FollowPeople | null> {
@@ -505,19 +452,6 @@ export async function fetchFollowGraph(supabase: DataSupabaseClient, userId: str
     following: rows.filter((row) => row.follower_id === userId).map((row) => row.followee_id),
     followers: rows.filter((row) => row.followee_id === userId).map((row) => row.follower_id),
   };
-}
-
-export async function fetchFriendActivity(supabase: DataSupabaseClient, before: string | null = null): Promise<FriendActivityPage> {
-  const { data, error } = await supabase.rpc("friend_activity", rpcArgsWithNulls<"friend_activity">({ before, page_size: FRIEND_PAGE_SIZE }));
-  if (error) fail(error);
-  const page = (data || {}) as unknown as Partial<FriendActivityPage>;
-  return { items: page.items || [], following_count: page.following_count || 0, next_before: page.next_before || null };
-}
-
-export async function fetchFollowSuggestions(supabase: DataSupabaseClient): Promise<FollowSuggestion[]> {
-  const { data, error } = await supabase.rpc("follow_suggestions", { max_results: 12 });
-  if (error) fail(error);
-  return (data || []) as unknown as FollowSuggestion[];
 }
 
 export async function fetchDiaryVisibility(supabase: DataSupabaseClient, userId: string): Promise<DiaryVisibility> {

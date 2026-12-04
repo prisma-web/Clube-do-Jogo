@@ -1,19 +1,18 @@
 import { prefersReducedMotion } from "./motion";
 
 const KEY_FIELD = "__clubeScrollKey";
+const APP_BACK_FIELD = "__clubeHasAppBack";
 const STORAGE_KEY = "clube-do-jogo:scroll-positions";
 const MAX_ENTRIES = 150;
 const GIVE_UP_MS = 3_000;
 const SECTION_GIVE_UP_MS = 8_000;
 const SETTLE_MS = 600;
-const VIEW_PARAMS = ["aba", "list", "q"];
 
 type Goal = { y: number; keepRoom: boolean } | { section: string };
 type Pending = { goal: Goal; path: string; until: number; reachedAt: number | null; frame: number };
 type Visit = { search: string; y: number };
 
 let installed = false;
-let landingKey: string | null = null;
 let positions: Map<string, number> | null = null;
 let pending: Pending | null = null;
 let renderedPath: string | null = null;
@@ -195,18 +194,27 @@ function onPopState(event: PopStateEvent) {
   restore({ y: saved ?? 0, keepRoom: true });
 }
 
-function wrapPushState() {
+function withAppBack(data: unknown): Record<string, unknown> {
+  return { ...(data as Record<string, unknown> | null), [APP_BACK_FIELD]: true };
+}
+
+export function hasAppBack() {
+  return Boolean((window.history.state as Record<string, unknown> | null)?.[APP_BACK_FIELD]);
+}
+
+function wrapHistory() {
   const original = window.history.pushState;
+  const originalReplace = window.history.replaceState;
+  window.history.replaceState = function replaceState(this: History, data: unknown, unused: string, url?: string | URL | null) {
+    return originalReplace.call(this, hasAppBack() ? withAppBack(data) : data, unused, url);
+  };
   window.history.pushState = function pushState(this: History, data: unknown, unused: string, url?: string | URL | null) {
     if (pending) stopRestoring();
     else if (!currentKey(false)) save(currentKey(true), lastY);
     remember();
     persist();
-    let next = data;
-    if (next && typeof next === "object" && KEY_FIELD in next) {
-      next = { ...(next as Record<string, unknown>) };
-      delete (next as Record<string, unknown>)[KEY_FIELD];
-    }
+    const next = withAppBack(data);
+    delete next[KEY_FIELD];
     return original.call(this, next, unused, url);
   };
 }
@@ -217,13 +225,12 @@ export function installScrollRestoration() {
   if (installed) return;
   installed = true;
   window.history.scrollRestoration = "manual";
-  wrapPushState();
+  wrapHistory();
   window.addEventListener("scroll", onScroll, { passive: true });
   window.addEventListener("popstate", onPopState);
   window.addEventListener("pagehide", persist);
   for (const type of INTERACTIONS) window.addEventListener(type, onInteraction, { capture: true, passive: true });
   const key = currentKey(true);
-  landingKey = key;
   lastY = window.scrollY;
   const saved = store().get(key);
   const section = hashSection();
@@ -255,14 +262,7 @@ export function startPage(path: string) {
 
 export function returnToPage(path: string) {
   const visit = visits.get(path);
-  arrival = { path, y: visit?.y ?? 0 };
-  const current = new URLSearchParams(visit?.search);
-  const search = new URLSearchParams();
-  for (const name of VIEW_PARAMS) {
-    const value = current.get(name);
-    if (value) search.set(name, value);
-  }
-  return search.size ? `${path}?${search}` : path;
+  arrival = { path, y: visit && !visit.search ? visit.y : 0 };
 }
 
 export function scrollToPageTop(behavior: ScrollBehavior = "instant") {
@@ -301,8 +301,4 @@ export function revealElement(element: Element | null | undefined, block: Scroll
 export function holdPageScroll() {
   const y = window.scrollY;
   queueMicrotask(() => moveWithinPage(y));
-}
-
-export function isLandingEntry() {
-  return landingKey !== null && currentKey(false) === landingKey;
 }

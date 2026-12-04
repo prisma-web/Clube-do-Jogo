@@ -1823,6 +1823,7 @@ export type Database = {
           merged_into: string | null
           platform_ids: number[]
           platforms: string[] | null
+          release_date: string | null
           release_year: number | null
           screenshot_urls: string[] | null
           title: string
@@ -1844,6 +1845,7 @@ export type Database = {
           merged_into?: string | null
           platform_ids?: number[]
           platforms?: string[] | null
+          release_date?: string | null
           release_year?: number | null
           screenshot_urls?: string[] | null
           title: string
@@ -1865,6 +1867,7 @@ export type Database = {
           merged_into?: string | null
           platform_ids?: number[]
           platforms?: string[] | null
+          release_date?: string | null
           release_year?: number | null
           screenshot_urls?: string[] | null
           title?: string
@@ -2056,7 +2059,7 @@ export type Database = {
       goty_events: {
         Row: {
           ceremony_at: string | null
-          club_id: string
+          club_id: string | null
           created_at: string
           edition_year: number
           personal_voting_open: boolean
@@ -2072,7 +2075,7 @@ export type Database = {
         }
         Insert: {
           ceremony_at?: string | null
-          club_id: string
+          club_id?: string | null
           created_at?: string
           edition_year: number
           personal_voting_open?: boolean
@@ -2088,7 +2091,7 @@ export type Database = {
         }
         Update: {
           ceremony_at?: string | null
-          club_id?: string
+          club_id?: string | null
           created_at?: string
           edition_year?: number
           personal_voting_open?: boolean
@@ -2918,6 +2921,36 @@ export type Database = {
           },
         ]
       }
+      staff_posts: {
+        Row: {
+          body: string
+          cover_url: string | null
+          id: string
+          link: string | null
+          published_at: string | null
+          summary: string | null
+          title: string
+        }
+        Insert: {
+          body?: string
+          cover_url?: string | null
+          id?: string
+          link?: string | null
+          published_at?: string | null
+          summary?: string | null
+          title: string
+        }
+        Update: {
+          body?: string
+          cover_url?: string | null
+          id?: string
+          link?: string | null
+          published_at?: string | null
+          summary?: string | null
+          title?: string
+        }
+        Relationships: []
+      }
       theme_catalog: {
         Row: {
           active: boolean
@@ -3454,6 +3487,7 @@ export type Database = {
           merged_into: string | null
           platform_ids: number[]
           platforms: string[] | null
+          release_date: string | null
           release_year: number | null
           screenshot_urls: string[] | null
           title: string
@@ -3523,6 +3557,8 @@ export type Database = {
         }
         Returns: number
       }
+      explore_friends: { Args: never; Returns: Json }
+      explore_home: { Args: never; Returns: Json }
       finalize_closed_club_months: { Args: never; Returns: undefined }
       follow_counts: { Args: { target_user: string }; Returns: Json }
       follow_suggestions: { Args: { max_results?: number }; Returns: Json }
@@ -3682,6 +3718,10 @@ export type Database = {
         Args: { direction?: string; max_results?: number; target_user: string }
         Returns: Json
       }
+      profile_goty: {
+        Args: { target_edition: number; target_user: string }
+        Returns: Json
+      }
       profile_preview_access: { Args: { as_follower?: boolean }; Returns: Json }
       profile_preview_favorites: {
         Args: { as_follower?: boolean }
@@ -3764,6 +3804,7 @@ export type Database = {
           merged_into: string | null
           platform_ids: number[]
           platforms: string[] | null
+          release_date: string | null
           release_year: number | null
           screenshot_urls: string[] | null
           title: string
@@ -3861,6 +3902,28 @@ export type Database = {
         Args: { change_event_id: string }
         Returns: Json
       }
+      search_lists: {
+        Args: {
+          genre_patterns?: string[]
+          page_offset?: number
+          page_size?: number
+          platform_patterns?: string[]
+          search?: string
+          sort?: string
+          year_from?: number
+          year_to?: number
+        }
+        Returns: Json
+      }
+      search_people: {
+        Args: {
+          page_offset?: number
+          page_size?: number
+          search?: string
+          sort?: string
+        }
+        Returns: Json
+      }
       server_secret: { Args: { secret_name: string }; Returns: string }
       session_assured: { Args: never; Returns: boolean }
       set_club_game: {
@@ -3894,7 +3957,7 @@ export type Database = {
         }
         Returns: {
           ceremony_at: string | null
-          club_id: string
+          club_id: string | null
           created_at: string
           edition_year: number
           personal_voting_open: boolean
@@ -3976,6 +4039,7 @@ export type Database = {
         }
         Returns: Json
       }
+      trending_games: { Args: { page_size?: number }; Returns: Json }
       undo_club_game_change: {
         Args: { change_event_id: string; force_delete?: boolean }
         Returns: Json
@@ -4018,6 +4082,7 @@ export type Database = {
           merged_into: string | null
           platform_ids: number[]
           platforms: string[] | null
+          release_date: string | null
           release_year: number | null
           screenshot_urls: string[] | null
           title: string

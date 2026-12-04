@@ -6,7 +6,7 @@ import { useStaleQuery } from "@/hooks/use-stale-query";
 import { SearchField } from "@/components/ui/search-field";
 import { Sheet } from "@/components/ui/sheet";
 import { useToast } from "@/components/ui/toast";
-import { platformCatalog } from "@/lib/catalog-taxonomy";
+import { platformCatalog } from "@clube-do-jogo/domain/catalog-taxonomy";
 import { fetchUserPlatforms } from "@/lib/data";
 import { diaryErrorMessage, diaryKeys } from "@/lib/diary";
 import type { UserPlatform } from "@/lib/types";

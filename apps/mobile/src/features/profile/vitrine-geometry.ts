@@ -8,8 +8,8 @@ import {
   type FrameSize,
 } from '@clube-do-jogo/domain';
 
-export const VITRINE_HEIGHT = 168;
-export const VITRINE_CUT = 48;
+export const VITRINE_HEIGHT = 248;
+export const VITRINE_CUT = 64;
 export const VITRINE_COVER_SIZE = { width: 264, height: 374 } as const;
 
 export type Size = FrameSize;

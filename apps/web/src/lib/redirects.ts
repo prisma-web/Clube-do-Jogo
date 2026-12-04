@@ -2,7 +2,7 @@ const PROBE_ORIGIN = "https://clube.invalid";
 
 export function safeNext(
   value: string | null | undefined,
-  fallback = "/clubes",
+  fallback = "/inicio",
 ) {
   if (
     !value ||
@@ -52,6 +52,6 @@ export function loginReturnPath(
   const next = new URLSearchParams(location.search).get("next");
   if (next) return safeNext(next);
   if (location.pathname === "/entrar" || location.pathname === "/")
-    return "/clubes";
+    return "/inicio";
   return safeNext(location.pathname + location.search + location.hash);
 }

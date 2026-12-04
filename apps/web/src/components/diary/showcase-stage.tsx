@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { Minus, Plus, RotateCcw, X } from "lucide-react";
 import {
   backdropLeans,
@@ -21,7 +21,7 @@ import {
 import { IconButton } from "@/components/ui/button";
 import { usePanZoom } from "@/hooks/use-pan-zoom";
 import { cn } from "@/lib/utils";
-import { BACKDROP_CUT, HERO_DISSOLVE, ProfileBackdrop } from "./profile-backdrop";
+import { BACKDROP_CUT, IDENTITY_IN_BACKDROP, ProfileBackdrop } from "./profile-backdrop";
 
 export interface StagePanel {
   id: string;
@@ -57,23 +57,32 @@ function useImageSizes(urls: readonly string[]) {
   return sizes;
 }
 
-function useStageSize(outer: RefObject<HTMLElement | null>, frameRef: RefObject<HTMLElement | null> | undefined) {
-  const [size, setSize] = useState({ outer: 0, frame: { width: 0, height: 0 } });
+function useStageSize(
+  outer: RefObject<HTMLElement | null>,
+  identity: RefObject<HTMLElement | null>,
+  frameRef: RefObject<HTMLElement | null> | undefined,
+) {
+  const [size, setSize] = useState({ outer: 0, bottom: 0, frame: { width: 0, height: 0 } });
   useLayoutEffect(() => {
     const read = () => {
       const width = outer.current?.getBoundingClientRect().width ?? 0;
       const rect = frameRef?.current?.getBoundingClientRect();
       const frame = rect && rect.width > 0 && rect.height > 0 ? { width: rect.width, height: rect.height } : { width, height: FALLBACK_HEIGHT };
+      const name = identity.current;
+      const bottom = Math.max(frame.height, name ? name.offsetTop + name.offsetHeight : 0);
       setSize((last) =>
-        last.outer === width && last.frame.width === frame.width && last.frame.height === frame.height ? last : { outer: width, frame },
+        last.outer === width && last.bottom === bottom && last.frame.width === frame.width && last.frame.height === frame.height
+          ? last
+          : { outer: width, bottom, frame },
       );
     };
     read();
     const observer = new ResizeObserver(read);
     if (outer.current) observer.observe(outer.current);
+    if (identity.current) observer.observe(identity.current);
     if (frameRef?.current) observer.observe(frameRef.current);
     return () => observer.disconnect();
-  }, [outer, frameRef]);
+  }, [outer, identity, frameRef]);
   return size;
 }
 
@@ -84,6 +93,7 @@ export function ShowcaseStage({
   intensity,
   selected,
   frameRef,
+  identity,
   onSelect,
   onFraming,
   onRemove,
@@ -94,6 +104,7 @@ export function ShowcaseStage({
   intensity: number;
   selected: string | null;
   frameRef?: RefObject<HTMLElement | null>;
+  identity: ReactNode;
   onSelect: (id: string | null) => void;
   onFraming: (id: string, framing: BackdropFraming) => void;
   onRemove: (id: string) => void;
@@ -104,7 +115,8 @@ export function ShowcaseStage({
   const inner = useRef<HTMLDivElement>(null);
   const cutProbe = useRef<HTMLSpanElement>(null);
   const buttons = useRef(new Map<string, HTMLButtonElement>());
-  const size = useStageSize(outer, frameRef);
+  const identityRef = useRef<HTMLDivElement>(null);
+  const size = useStageSize(outer, identityRef, frameRef);
   const [cut, setCut] = useState(48);
   const images = useImageSizes(panels.map((panel) => panel.url));
   const scale = size.frame.width > 0 && size.outer > 0 ? size.outer / size.frame.width : 1;
@@ -216,8 +228,8 @@ export function ShowcaseStage({
   const slot = panels.length ? band.width / panels.length : 0;
 
   return (
-    <div className="sticky top-0 z-30 -mx-4 bg-bg shadow-[0_0.5px_0_var(--separator)]">
-      <div ref={outer} className="relative w-full overflow-hidden" style={{ height: size.frame.height * scale || FALLBACK_HEIGHT }}>
+    <div className="relative z-30 -mx-4 bg-bg [@media(min-height:800px)]:sticky [@media(min-height:800px)]:top-0 shadow-[0_0.5px_0_var(--separator)]">
+      <div ref={outer} className="relative w-full overflow-hidden" style={{ height: size.bottom * scale || FALLBACK_HEIGHT }}>
         <div
           ref={inner}
           className={cn("absolute left-0 top-0 origin-top-left", BACKDROP_CUT)}
@@ -231,7 +243,7 @@ export function ShowcaseStage({
                 seed={seed}
                 tone={tone}
                 intensity={intensity}
-                className={cn("inset-0", HERO_DISSOLVE)}
+                className="inset-0"
               />
               {points && (
                 <svg
@@ -274,8 +286,16 @@ export function ShowcaseStage({
               </p>
             </>
           ) : (
-            <ProfileBackdrop panels={panels} seed={seed} tone={tone} intensity={intensity} className={cn("inset-0", HERO_DISSOLVE)} />
+            <ProfileBackdrop panels={panels} seed={seed} tone={tone} intensity={intensity} className="inset-0" />
           )}
+          <div
+            ref={identityRef}
+            inert
+            aria-hidden
+            className={cn("pointer-events-none absolute inset-x-0 px-4 pb-2 sm:px-8", IDENTITY_IN_BACKDROP)}
+          >
+            {identity}
+          </div>
         </div>
       </div>
       <div className="flex min-h-12 items-center gap-1 pl-4 pr-2">

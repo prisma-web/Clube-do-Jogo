@@ -1,3 +1,3 @@
 export { AppearanceSettings } from './AppearanceSettings';
-export { PreferencesPanel } from './PreferencesPanel';
-export { ThemePicker } from './ThemePicker';
+export { PrivacySettings } from './PrivacySettings';
+export { SettingsGroup, SettingsRow } from './SettingsRow';

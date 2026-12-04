@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View, useWindowDimensions, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native';
 import { Gesture, GestureDetector, type GestureType } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
@@ -6,10 +6,12 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { Ionicons } from '@expo/vector-icons';
 import { useScreenScroll } from './Screen';
 import { useUiSignal } from '@/features/themes/scene-context';
+import { usePressCancelledByDrag } from '@/hooks/use-press-cancelled-by-drag';
 import { RELEASE_SPRING, TAP_TIMING } from '@/lib/motion';
 import { radii, spacing, themedStyles, useNativeTheme, useThemeColors } from '@/theme';
 import {
   SWIPE_ACTIVATE,
+  SWIPE_FAIL,
   isNearScreenEdge,
   swipeCommitIndex,
   swipeEntranceOffset,
@@ -112,6 +114,7 @@ export function SwipePanels<T extends string>({ tabs, value, onChange, fill = fa
   const parent = useContext(SwipeParentContext);
   const index = Math.max(0, tabs.indexOf(value));
   const [visited, setVisited] = useState<ReadonlySet<T>>(() => new Set([value]));
+  const mounted = useDeferredValue(visited);
   const [seen, setSeen] = useState(value);
   const width = useSharedValue(screen.width);
   const offset = useSharedValue(0);
@@ -120,6 +123,7 @@ export function SwipePanels<T extends string>({ tabs, value, onChange, fill = fa
   const screenScroll = useScreenScroll();
   const panelsRef = useRef<View>(null);
   const placed = useRef(value);
+  const pressGuard = usePressCancelledByDrag();
 
   if (seen !== value) {
     setSeen(value);
@@ -167,7 +171,7 @@ export function SwipePanels<T extends string>({ tabs, value, onChange, fill = fa
 
   const gesture = Gesture.Pan()
     .activeOffsetX([-SWIPE_ACTIVATE, SWIPE_ACTIVATE])
-    .failOffsetY([-SWIPE_ACTIVATE, SWIPE_ACTIVATE])
+    .failOffsetY([-SWIPE_FAIL, SWIPE_FAIL])
     .onTouchesDown((event, manager) => {
       const touch = event.allTouches[0];
       if (event.numberOfTouches > 1 || (touch && isNearScreenEdge(touch.absoluteX, screenWidth))) manager.fail();
@@ -202,13 +206,14 @@ export function SwipePanels<T extends string>({ tabs, value, onChange, fill = fa
       <GestureDetector gesture={pan}>
         <View
           ref={panelsRef}
+          {...pressGuard}
           style={[fill ? panelStyles.fill : panelStyles.grow, style]}
           onLayout={event => width.set(event.nativeEvent.layout.width)}
           collapsable={false}
         >
           <Animated.View style={[fill && panelStyles.fill, activeStyle]}>
             {tabs.map(tab => {
-              if (!visited.has(tab)) return null;
+              if (!mounted.has(tab)) return null;
               const active = tab === value;
               return (
                 <View

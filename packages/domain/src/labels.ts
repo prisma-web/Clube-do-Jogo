@@ -1,9 +1,10 @@
 import type { ClubBadge, ClubBadgeKind } from './badges';
+import type { CycleNextStep } from './club-view';
 import { formatMonth } from './dates';
-import type { GotyCategorySection, GotyEventStatus } from './goty';
+import type { GotyAudience, GotyCategorySection, GotyEventStatus } from './goty';
 import type { LibraryQuickFilter, LibrarySortMode } from './library';
 import type { RetrospectiveHighlightKind, RetrospectiveScope } from './retrospective';
-import type { ProfileNumber, ProfileTab } from './profile-view';
+import type { ProfileNumber } from './profile-view';
 import type { AppRole, DiscoverSource, ProgressStatus, RatingCriterion, VoteChoice, VoteReason } from './types';
 
 export const voteChoiceLabels: Readonly<Record<VoteChoice, string>> = {
@@ -33,10 +34,12 @@ export const progressStatusLabels: Readonly<Record<ProgressStatus, string>> = {
   finished: 'Finalizado',
 };
 
-export const profileTabLabels: Readonly<Record<ProfileTab, string>> = {
-  diario: 'Diário',
-  jogos: 'Jogos',
-  listas: 'Listas',
+export const cycleNextStepLabels: Readonly<Record<CycleNextStep, string>> = {
+  start: 'Começar a jogar',
+  resume: 'Voltar a jogar',
+  log: 'Registrar',
+  rate: 'Dar minha nota',
+  done: 'Registrar',
 };
 
 export const profileNumberLabels: Readonly<Record<ProfileNumber, { one: string; many: string }>> = {
@@ -100,6 +103,11 @@ export const gotyEventStatusLabels: Readonly<Record<GotyEventStatus, { readonly 
   open: { label: 'Aberto', description: 'Aceita votos' },
   locked: { label: 'Encerrado', description: 'Bloqueia edição' },
   results_published: { label: 'Apurado', description: 'Resultados finais' },
+};
+
+export const gotyAudienceLabels: Readonly<Record<GotyAudience, string>> = {
+  clubs: 'Meus clubes',
+  following: 'Quem eu sigo',
 };
 
 export const retrospectiveScopeLabels: Readonly<Record<RetrospectiveScope, string>> = {

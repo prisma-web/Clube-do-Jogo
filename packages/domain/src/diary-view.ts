@@ -66,9 +66,9 @@ export function groupEntriesByMonth<T extends Pick<GameLog, 'played_on'>>(entrie
   return months;
 }
 
-export function shelvesByStatus<T extends { status: GameStatus }>(entries: readonly T[]): Record<GameStatus, T[]> {
+export function shelvesByStatus<T extends { status: GameStatus | null }>(entries: readonly T[]): Record<GameStatus, T[]> {
   const shelves = Object.fromEntries(GAME_STATUSES.map(status => [status, [] as T[]])) as Record<GameStatus, T[]>;
-  for (const entry of entries) shelves[entry.status]?.push(entry);
+  for (const entry of entries) if (entry.status) shelves[entry.status]?.push(entry);
   return shelves;
 }
 

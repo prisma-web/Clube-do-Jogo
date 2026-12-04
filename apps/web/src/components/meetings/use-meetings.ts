@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef } from "react";
-import { RSVP_LABELS } from "@clube-do-jogo/domain/meetings";
+import { RSVP_LABELS, withSummaryRsvp } from "@clube-do-jogo/domain/meetings";
 import { useApp } from "@/components/app-provider";
 import { useClub } from "@/components/club-provider";
 import { useToast } from "@/components/ui/toast";
@@ -16,7 +16,6 @@ import {
   setRsvp,
   withDetailRsvp,
   withOptionVote,
-  withSummaryRsvp,
   type ClubMeetingDetail,
   type ClubMeetingSummary,
   type MeetingOption,

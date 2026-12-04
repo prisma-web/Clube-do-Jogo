@@ -5,7 +5,7 @@ import { ChevronLeft, Eye, EyeOff, Plus } from "lucide-react";
 import { isFavoriteHidden } from "@clube-do-jogo/domain";
 import { useStaleQuery } from "@/hooks/use-stale-query";
 import { Button, IconButton } from "@/components/ui/button";
-import { Poster } from "@/components/ui/poster";
+import { GameRowBody } from "@/components/game/game-card";
 import { Sheet } from "@/components/ui/sheet";
 import { Grip, useSortable } from "@/components/ui/sortable";
 import { diaryKeys, fetchFavorites, type FavoriteEntry } from "@/lib/diary";
@@ -87,13 +87,9 @@ function Editor({
             if (!entry) return null;
             const { game, hidden } = entry;
             return (
-              <li key={id} ref={sort.itemRef(id)} className="flex min-h-[4.25rem] items-center gap-3 py-2 pl-4 pr-1">
+              <li key={id} ref={sort.itemRef(id)} className="flex min-h-[67px] items-center gap-3 py-[6px] pl-4 pr-1">
                 <span className={cn("flex min-w-0 flex-1 items-center gap-3 transition-opacity duration-150", hidden && "opacity-45")}>
-                  <Poster src={game.image_url} title={game.title} thumb className="w-10" />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-body text-label">{game.title}</span>
-                    <span className="block h-[1.125rem] text-footnote text-label-2">{hidden ? "Escondido" : game.release_year || ""}</span>
-                  </span>
+                  <GameRowBody game={game} meta={hidden && "Escondido"} />
                 </span>
                 <IconButton
                   label={`Mostrar ${game.title} no perfil`}

@@ -497,6 +497,20 @@ quem carrega: usuário `postgres.<ref>`, **Session pooler** do mesmo painel (por
 - [ ] **C7.** No site: `/api/discover?source=popular` e `/api/search?q=hades` respondem 200; a ficha de
       um jogo de um mês antigo mostra capa do R2 e os votos de sempre; o GOTY abre com os indicados.
 
+### Datas de lançamento (2.2)
+
+A migração `20261203200000_release_dates.sql` (o CI a aplica no merge) cria `games.release_date` e o índice do
+Explorar. As datas vêm do `catalog.json` local (Wikidata, já coletadas) e entram com um comando, depois do merge:
+
+- [ ] `npm run catalog:release-dates -- --dir <.local/catalog-mvp>`, com `CGDB_DATABASE_URL` como em C3: simulação,
+      numa transação desfeita. Esperado: 6.803 fichas em `updated.catalog`, e em `updated.games` os jogos já ligados.
+- [ ] O mesmo comando com `--execute`. Rodar de novo deve dar `updated` zero nos dois.
+- [ ] No Explorar, Lançamentos começa pelo jogo mais recente e Futuros pelo mais próximo.
+
+O comando só preenche `release_date` (`AAAA-MM-DD`, `AAAA-MM` ou `AAAA`, conforme a fonte), e só quando o ano
+bate com o da ficha. Sem ele, o Explorar continua pelo ano. As próximas cargas (`catalog:load-cgdb`) já levam a data.
+Nas 53 fichas sem data, e só nelas, `catalog:load-cgdb` passa a contar `sameRevisionChanged` sem gravar nada.
+
 **Voltar atrás.** `ALTER ROLE catalog_web NOLOGIN;` desliga o catálogo (503, o resto do app segue).
 `npm run catalog:link-production -- --revert` (simulação) e `--revert --execute` restauram o conteúdo
 anterior das linhas de `games` e apagam as ligações gravadas por C4; as fichas do `cgdb` podem ficar.
@@ -520,9 +534,8 @@ produção, não para uma cópia. Não ensaiado: o pooler real (só no dia, em C
 - [ ] Os membros antigos veem o clube legado com os meses passados, o ranking e os comentários.
 - [ ] Votar (inclusive "Neutro", que tira o jogo da votação rápida), comentar, reagir, criar um convite
       com código e entrar com outro usuário.
-- [ ] GOTY: um membro antigo abre o clube legado, vê o cartão "GOTY 2026" e, em `/c/<slug>/goty`, os
-      próprios palpites e escolhas e o ranking; `/goty-2026` leva para lá. Uma conta nova fora do clube
-      vai para `/clubes` e não vê o GOTY.
+- [ ] GOTY: um membro antigo abre `/goty-2026` e vê os próprios palpites e escolhas e o ranking dos seus
+      clubes; `/c/<slug>/goty` leva para lá. Uma conta nova, sem clube, também abre e dá um palpite.
 - [ ] Criar um encontro, sugerir datas, decidir e responder o RSVP. As notificações aparecem em
       Atividade e chegam por push.
 - [ ] Clubes: a tela `/clubes` mostra cada clube num cartão com a arte; nos ajustes de um clube (admin),

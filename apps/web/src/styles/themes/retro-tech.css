@@ -20,10 +20,21 @@
   --r-card: 2px;
   --r-sheet: 4px;
   --r-button: 2px;
-  --medal-gold: #4b413d;
-  --medal-silver: #665c55;
-  --medal-bronze: #805746;
-  --medal-ink: #f4efdc;
+  --button-fill: #4b413d;
+  --button-ink: #f4efdc;
+  --button-shadow: 3px 3px 0 rgb(75 65 61 / 26%);
+  --choice-shadow: inset 0 0 0 1px rgb(75 65 61 / 34%);
+  --choice-on-edge: 2px;
+  --medal-1: #4b413d;
+  --medal-1-ink: #f4efdc;
+  --medal-2: #665c55;
+  --medal-2-ink: #f4efdc;
+  --medal-3: #805746;
+  --medal-3-ink: #f4efdc;
+  --medal-rest: transparent;
+  --medal-rest-ink: #4b413d;
+  --medal-radius: 0;
+  --medal-shadow: inset 0 0 0 2px rgb(244 239 220 / 34%), 3px 3px 0 rgb(75 65 61 / 22%);
 }
 
 :root[data-theme='retro-tech'] {
@@ -45,15 +56,6 @@
   box-shadow: 5px 5px 0 rgb(75 65 61 / 16%) !important;
 }
 :root[data-theme='retro-tech'] .theme-logo { border: 0; border-radius: 0 !important; background: #4b413d; color: #d8d2bc; box-shadow: 3px 3px 0 rgb(75 65 61 / 20%); }
-:root[data-theme='retro-tech'] .game-list-card { border: 0 !important; background: var(--bg-2) !important; }
-:root[data-theme='retro-tech'] :is(.favorite-game-card, .discover-game-card, .platform-card) {
-  border: 0 !important;
-  border-radius: 0 !important;
-  background: var(--bg-2) !important;
-  color: #332d2a !important;
-  box-shadow: 5px 5px 0 rgb(75 65 61 / 18%) !important;
-}
-:root[data-theme='retro-tech'] :is(.favorite-game-card a, .discover-game-card a) { color: #332d2a !important; }
 
 :root[data-theme='retro-tech'] :is(.shell-topbar, .shell-tabbar, .shell-sidebar, [role='radiogroup'], .ui-toast, [role='alertdialog']) :is(button, a) {
   text-transform: none;

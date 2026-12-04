@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { transitionProgress } from './progress';
+import { compareClassProgress, transitionProgress } from './progress';
 import type { StoredProgress } from './progress';
 
 const existing: StoredProgress = {
@@ -43,4 +43,10 @@ test('resetting progress clears dates, rating, and details', () => {
     started_at: null,
     finished_at: null,
   });
+});
+
+test('the club progress starts with who finished, then who is playing, each by name', () => {
+  const row = (name: string, status: 'finished' | 'started' | 'not_started') => ({ status, profile: { name } });
+  const rows = [row('Ana', 'not_started'), row('Érica', 'started'), row('Zeca', 'finished'), row('Fábio', 'started'), row('Bia', 'finished')];
+  assert.deepEqual(rows.sort(compareClassProgress).map(item => item.profile.name), ['Bia', 'Zeca', 'Érica', 'Fábio', 'Ana']);
 });

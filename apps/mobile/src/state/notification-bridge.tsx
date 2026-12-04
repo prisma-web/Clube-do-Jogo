@@ -1,6 +1,5 @@
 import * as React from 'react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react';
-import { useRouter } from 'expo-router';
 import { createMobileApiTransport, getMobileSupabaseClient, mobileSessionAssured, nativeStorage } from '@/platform';
 import { createExpoNotificationsAdapter } from '@/platform/notifications';
 import { createNativePushApi } from '@/platform/push-api';
@@ -10,6 +9,7 @@ import {
   type PushNotificationsSnapshot,
 } from '@/platform/push-controller';
 import { findClubBySlug } from '@clube-do-jogo/data';
+import { useOpenRoute } from '@/hooks/use-open-route';
 import { DEFAULT_APP_ROUTE } from '@/lib/nav-intent';
 import {
   PushNavigationCoordinator,
@@ -30,7 +30,7 @@ export function NotificationBridge({ children }: { children: React.ReactNode }):
   const { ready, userId, mfaChallenge, isDemo, sessionEpoch, dataClient, clubs, clubId, selectClub } = useAppInternal();
   const boundaryReady = ready && !mfaChallenge;
   const boundaryUserId = userId ?? mfaChallenge?.userId ?? null;
-  const router = useRouter();
+  const openRoute = useOpenRoute();
   const adapter = useMemo(() => createExpoNotificationsAdapter(), []);
   const controller = useMemo<PushController>(() => {
     const client = getMobileSupabaseClient();
@@ -93,12 +93,12 @@ export function NotificationBridge({ children }: { children: React.ReactNode }):
     if (clubSlug) {
       const club = findClubBySlug(clubs, clubSlug);
       if (!club) {
-        if (navigation.consume(resolution, currentBoundaryRef.current)) router.push(DEFAULT_APP_ROUTE);
+        if (navigation.consume(resolution, currentBoundaryRef.current)) openRoute({ pathname: DEFAULT_APP_ROUTE });
         return;
       }
       if (club.id !== clubId) {
         void selectClub(club.id).catch(() => {
-          if (navigation.consume(resolution, currentBoundaryRef.current)) router.push(DEFAULT_APP_ROUTE);
+          if (navigation.consume(resolution, currentBoundaryRef.current)) openRoute({ pathname: DEFAULT_APP_ROUTE });
         });
         return;
       }
@@ -108,12 +108,12 @@ export function NotificationBridge({ children }: { children: React.ReactNode }):
       profile: async id => Boolean(await dataClient.readProfile(id, false)),
     }).then(intent => {
       if (!navigation.consume(resolution, currentBoundaryRef.current)) return;
-      router.push(intent);
+      openRoute(intent);
     }).catch(() => {
       if (!navigation.consume(resolution, currentBoundaryRef.current)) return;
-      router.push(DEFAULT_APP_ROUTE);
+      openRoute({ pathname: DEFAULT_APP_ROUTE });
     });
-  }, [boundaryReady, boundaryUserId, clubId, clubs, dataClient, isDemo, navigation, responseVersion, router, selectClub, sessionEpoch, userId]);
+  }, [boundaryReady, boundaryUserId, clubId, clubs, dataClient, isDemo, navigation, openRoute, responseVersion, selectClub, sessionEpoch, userId]);
 
   const requestPermission = useCallback(
     () => isDemo ? Promise.resolve() : controller.requestPermission(),

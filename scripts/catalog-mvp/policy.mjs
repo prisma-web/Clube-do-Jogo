@@ -1,4 +1,5 @@
 import { isIP } from "node:net";
+import { releaseDates } from "../../packages/domain/src/release-date.ts";
 import { values, releaseRows } from "../catalog-pilot/model.mjs";
 
 export const normalize = (s) =>
@@ -77,23 +78,13 @@ export function nextCheck(game, now = Date.now()) {
     now + (future ? 3 : recent || unknown ? 7 : 180) * day,
   ).toISOString();
 }
-export function fullReleaseYear(releases) {
-  const years = releases
-    .filter((r) => r.event === "Lançamento completo" && r.precision >= 9)
-    .map((r) => Number(/^\+?(\d{4})/.exec(r.date || "")?.[1]))
-    .filter(Number.isFinite);
-  return years.length ? Math.min(...years) : null;
-}
-const PRE_RELEASE = /acesso antecipado|early access|alfa|alpha|beta|demo|an[uú]ncio|announce/i;
 export function releaseYear(releases) {
-  const full = fullReleaseYear(releases);
-  if (full) return { year: full, basis: "full-release" };
-  const years = (releases || [])
-    .filter((r) => r.precision >= 9 && !PRE_RELEASE.test(r.event || ""))
-    .map((r) => Number(/^\+?(\d{4})/.exec(r.date || "")?.[1]))
-    .filter((year) => Number.isInteger(year) && year >= 1950 && year <= 2100);
-  return years.length
-    ? { year: Math.min(...years), basis: "earliest-publication" }
+  const { dates, full } = releaseDates(releases || []);
+  return dates.length
+    ? {
+        year: Math.min(...dates.map((date) => Number(date.slice(0, 4)))),
+        basis: full ? "full-release" : "earliest-publication",
+      }
     : null;
 }
 export const RELEASE_YEAR_BASIS = {

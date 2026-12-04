@@ -119,7 +119,6 @@ const useStyles = themedStyles(colors => ({
     backgroundColor: colors.surfaceSofter,
     padding: spacing.lg,
     gap: spacing.md,
-    marginBottom: spacing.lg,
   },
   title: { ...typography.h3, color: colors.foreground },
   state: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.sm },

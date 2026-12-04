@@ -1,4 +1,14 @@
-import type { GameProgress, ProgressStatus } from './types';
+import type { GameProgress, Profile, ProgressStatus } from './types';
+
+const STANDING: Readonly<Record<ProgressStatus, number>> = { finished: 0, started: 1, not_started: 2 };
+
+export function compareClassProgress(
+  left: { status: ProgressStatus; profile?: Pick<Profile, 'name'> | null },
+  right: { status: ProgressStatus; profile?: Pick<Profile, 'name'> | null },
+): number {
+  return STANDING[left.status] - STANDING[right.status]
+    || (left.profile?.name || '').localeCompare(right.profile?.name || '', 'pt-BR');
+}
 
 export type StoredProgress = Pick<GameProgress, 'status' | 'rating' | 'rating_mode' | 'rating_details' | 'started_at' | 'finished_at'>;
 

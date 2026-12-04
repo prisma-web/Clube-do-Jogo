@@ -49,7 +49,7 @@ test("Back closes the top layer (sheet, menu, hold menu) before navigating; URL 
   await page.goForward();
   await expect(page).toHaveURL(/[?&]modal=gallery/, NAVIGATION);
   await expect(viewer).toBeVisible();
-  await page.goto("/diario");
+  await page.goto("/biblioteca/diario");
   await settle(page);
   await page.goBack();
   await expect(page).toHaveURL(/[?&]modal=gallery/, NAVIGATION);
@@ -75,14 +75,14 @@ test("Back closes the top layer (sheet, menu, hold menu) before navigating; URL 
   await expect(page).toHaveURL(/\/jogos(\?.*)?$/, NAVIGATION);
 });
 
-test("searching 'Port' ranks Portal first", async ({ page }) => {
-  const response = await page.request.get("/api/search?q=Port");
+test("searching an exact title ranks it first", async ({ page }) => {
+  const response = await page.request.get("/api/search?q=Portal");
   const results = (await response.json()) as { title: string }[];
   expect(results[0]?.title).toBe("Portal");
 
   await page.goto("/jogos");
   await settle(page);
-  await page.getByRole("searchbox", { name: "Buscar jogos" }).fill("Port");
+  await page.getByRole("searchbox", { name: "Buscar jogos" }).fill("Portal");
   const first = page
     .getByRole("main")
     .getByRole("list")

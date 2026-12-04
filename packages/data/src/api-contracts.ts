@@ -1,6 +1,8 @@
 import type {
   DiscoverItem,
   DiscoverSource,
+  ExploreHome,
+  ExploreSearch,
   Game,
   GameMugshot,
   GotySearchGameResult,
@@ -186,6 +188,8 @@ interface RouteTypes<Query, Body, Response, ErrorStatus extends number> {
 export interface ApiContracts {
   discover: RouteTypes<DiscoverRequestQuery, never, DiscoverResponse, 401 | 500>;
   searchGames: RouteTypes<SearchGamesRequestQuery, never, Game[], 400 | 401 | 500>;
+  searchAll: RouteTypes<SearchGamesRequestQuery, never, ExploreSearch, 400 | 503>;
+  exploreHome: RouteTypes<never, never, ExploreHome, 503>;
   searchPlatforms: RouteTypes<PlatformSearchRequestQuery, never, PlatformSearchResult[], 400 | 401 | 500>;
   gameMedia: RouteTypes<never, never, Game, 401 | 404>;
   gameMugshots: RouteTypes<never, never, GameMugshotsResponse, 401 | 404>;
@@ -224,6 +228,10 @@ export interface ApiSearchParams<K extends ApiRouteKey> {
   get(name: Extract<keyof ApiRequestQuery<K>, string>): string | null;
 }
 
+export function isSearchableQuery(query: string): boolean {
+  return query.length >= 2 && query.length <= 120;
+}
+
 export function normalizeSearchQuery(value: unknown): string {
   return typeof value === 'string' ? value.trim().replace(/\s+/g, ' ') : '';
 }
@@ -243,6 +251,8 @@ function gamePath(gameId: string, leaf: 'media' | 'mugshots') {
 export const apiRoutes = {
   discover: { method: 'GET', path: (query: DiscoverRequestQuery) => withQuery('/api/discover', query) },
   searchGames: { method: 'GET', path: (query: SearchGamesRequestQuery) => withQuery('/api/search', { q: normalizeSearchQuery(query.q) }) },
+  searchAll: { method: 'GET', path: (query: SearchGamesRequestQuery) => withQuery('/api/search/all', { q: normalizeSearchQuery(query.q) }) },
+  exploreHome: { method: 'GET', path: '/api/explore' },
   searchPlatforms: { method: 'GET', path: (query: PlatformSearchRequestQuery) => withQuery('/api/platforms/search', { q: normalizeSearchQuery(query.q) }) },
   gameMedia: { method: 'POST', path: (gameId: string) => gamePath(gameId, 'media') },
   gameMugshots: { method: 'GET', path: (gameId: string) => gamePath(gameId, 'mugshots') },

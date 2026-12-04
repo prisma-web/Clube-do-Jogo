@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { after, before } from 'node:test';
-import { connect, helpers, setup, teardown, world } from './phase2-helpers';
+import { connect, helpers, setup, teardown, world, type UserKey } from './phase2-helpers';
 
 const w = world(9701);
 const db = connect();
-const { as, asRoot, attempt, call, failure, rows, step } = helpers(db, w);
+const { as, asRoot, attempt, call, failure, resetLimits, rows, step } = helpers(db, w);
 
 before(async () => {
   await setup(db, w);
@@ -12,108 +12,165 @@ before(async () => {
 });
 after(() => teardown(db));
 
-async function gotyInThisClub() {
+const GOTY = 'tga2026:game-of-the-year';
+const NOMINEE = `${GOTY}:control-resonant`;
+
+const vote = (user: string, nominee = NOMINEE) =>
+  attempt('INSERT INTO goty_bolao_votes(edition_year, user_id, category_id, nominee_id) VALUES (2026, $1, $2, $3)', [user, GOTY, nominee]);
+const pick = (user: string) =>
+  attempt("INSERT INTO goty_personal_picks(edition_year, user_id, category_id, game_title) VALUES (2026, $1, 'personal2026:meu-goty', 'Jogo')", [user]);
+
+async function answers(...keys: UserKey[]) {
   await asRoot();
-  await db.query('UPDATE goty_events SET club_id = $1 WHERE edition_year = 2026', [w.CLUB]);
+  for (const key of keys) {
+    assert.equal((await vote(w.U[key])).error, null);
+    assert.equal((await pick(w.U[key])).error, null);
+    await db.query('INSERT INTO goty_bolao_submissions(edition_year, user_id, confirmed_at) VALUES (2026, $1, now())', [w.U[key]]);
+  }
 }
 
-async function visible() {
-  const [row] = await rows<{ events: number; categories: number; nominees: number; votes: number; picks: number }>(
-    `SELECT (SELECT count(*) FROM goty_events)::int AS events, (SELECT count(*) FROM goty_categories)::int AS categories,
-            (SELECT count(*) FROM goty_nominees)::int AS nominees, (SELECT count(*) FROM goty_bolao_votes)::int AS votes,
-            (SELECT count(*) FROM goty_personal_picks)::int AS picks`,
-  );
-  return row;
+async function listed() {
+  const people = async (table: string) =>
+    (await rows<{ user_id: string }>(`SELECT DISTINCT user_id FROM ${table} WHERE user_id = ANY ($1)`, [Object.values(w.U)]))
+      .map((row) => (Object.keys(w.U) as UserKey[]).find((key) => w.U[key] === row.user_id)!)
+      .sort();
+  const votes = await people('goty_bolao_votes');
+  assert.deepEqual(await people('goty_bolao_submissions'), votes);
+  assert.deepEqual(await people('goty_personal_picks'), votes);
+  return votes;
 }
 
-const vote = (user: string, nominee = 'tga2026:game-of-the-year:control-resonant') =>
-  attempt(
-    "INSERT INTO goty_bolao_votes(edition_year, user_id, category_id, nominee_id) VALUES (2026, $1, 'tga2026:game-of-the-year', $2)",
-    [user, nominee],
-  );
+type PersonGoty = { profile: { id: string; name: string }; votes: Array<{ nominee_id: string }>; submission: { confirmed_at: string } | null; picks: Array<{ game_title: string }> };
+const personGoty = (key: UserKey) => call<PersonGoty | null>('profile_goty($1, 2026)', [w.U[key]]);
 
-step('the 2026 edition belongs to the legacy club and its policies no longer open it to every account', async () => {
+async function admin(key: UserKey) {
   await asRoot();
-  const [event] = await rows<{ club_id: string }>('SELECT club_id FROM goty_events WHERE edition_year = 2026');
-  assert.equal(event.club_id, '00000000-0000-4000-8000-000000000001');
-  const policies = await rows<{ qual: string | null; with_check: string | null }>(
-    "SELECT qual, with_check FROM pg_policies WHERE tablename LIKE 'goty_%' AND permissive = 'PERMISSIVE' AND policyname NOT LIKE 'Admins%'",
-  );
-  assert.ok(policies.length >= 13);
-  for (const policy of policies) assert.doesNotMatch(`${policy.qual} ${policy.with_check}`, /auth\.role\(\)/);
-});
+  await db.query("INSERT INTO user_roles(user_id, role) VALUES ($1, 'admin') ON CONFLICT (user_id) DO UPDATE SET role = 'admin'", [w.U[key]]);
+}
 
-step('only active members of the edition club read GOTY; strangers, banned and former members read nothing', async () => {
-  await gotyInThisClub();
-  await db.query(
-    "INSERT INTO goty_bolao_votes(edition_year, user_id, category_id, nominee_id) VALUES (2026, $1, 'tga2026:game-of-the-year', 'tga2026:game-of-the-year:control-resonant')",
-    [w.U.D],
-  );
-  const all = await visible();
-  await as('C');
-  assert.deepEqual(await visible(), all, 'a member sees the whole edition');
-  assert.ok(all.categories === 30 && all.nominees > 100 && all.votes >= 1);
-  for (const key of ['E', 'F', 'G', 'H'] as const) {
+step('the edition, its categories and nominees are open to every account, in a club or not', async () => {
+  for (const key of ['C', 'E', 'F', 'G', 'H'] as const) {
     await as(key);
-    assert.deepEqual(await visible(), { events: 0, categories: 0, nominees: 0, votes: 0, picks: 0 }, key);
+    const [row] = await rows<{ events: number; categories: number; nominees: number; personal: number }>(
+      `SELECT (SELECT count(*) FROM goty_events)::int AS events, (SELECT count(*) FROM goty_categories)::int AS categories,
+              (SELECT count(*) FROM goty_nominees)::int AS nominees, (SELECT count(*) FROM goty_personal_categories)::int AS personal`,
+    );
+    assert.equal(row.events, 1, key);
+    assert.equal(row.categories, 30, key);
+    assert.ok(row.nominees > 100, key);
+    assert.equal(row.personal, 9, key);
   }
   await as(null);
-  assert.ok((await failure('(SELECT count(*) FROM goty_bolao_votes)')) !== null, 'anon has no table privilege');
+  assert.ok((await attempt('SELECT count(*) FROM goty_bolao_votes')).error, 'signed out has no table privilege');
+  assert.ok(await failure('profile_goty($1, 2026)', [w.U.C]), 'signed out has no function privilege');
 });
 
-step('members guess and pick for themselves; nobody outside the club writes', async () => {
-  await gotyInThisClub();
+step('lists show my clubs and the people I follow; a stranger, a banned and a former member see only themselves', async () => {
+  await answers('A', 'C', 'D', 'F', 'G', 'H');
   await as('C');
-  assert.equal((await vote(w.U.C)).error, null);
-  assert.ok((await vote(w.U.D)).error, 'not for someone else');
-  assert.equal(
-    (await attempt("INSERT INTO goty_personal_picks(edition_year, user_id, category_id, game_title) VALUES (2026, $1, 'personal2026:meu-goty', 'Jogo')", [w.U.C])).error,
-    null,
-  );
-  for (const key of ['F', 'H', 'E'] as const) {
+  assert.deepEqual(await listed(), ['A', 'C', 'D'], 'a clubmate');
+  await as('F');
+  assert.deepEqual(await listed(), ['F'], 'a stranger');
+  await as('G');
+  assert.deepEqual(await listed(), ['G'], 'a former member');
+  await as('E');
+  assert.deepEqual(await listed(), [], 'a banned member');
+  await as('F');
+  await resetLimits();
+  await call('follow_user($1)', [w.U.C]);
+  assert.deepEqual(await listed(), ['C', 'F'], 'a follower');
+  await as('C');
+  assert.deepEqual(await listed(), ['A', 'C', 'D'], 'being followed does not list the follower');
+});
+
+step("one person's GOTY opens by id to any account, like the profile", async () => {
+  await answers('C');
+  for (const key of ['C', 'D', 'F', 'H'] as const) {
     await as(key);
-    assert.ok((await vote(w.U[key])).error, key);
+    const goty = await personGoty('C');
+    assert.equal(goty?.profile.name, 'Pessoa C', key);
+    assert.deepEqual(goty?.votes.map((item) => item.nominee_id), [NOMINEE], key);
+    assert.deepEqual(goty?.picks.map((item) => item.game_title), ['Jogo'], key);
+    assert.ok(goty?.submission?.confirmed_at, key);
+  }
+  assert.deepEqual((await personGoty('F'))?.votes, [], 'nobody is left out for having no answers');
+  assert.equal(await call('profile_goty($1, 2026)', [w.id(999)]), null);
+});
+
+step('a block hides both sides, in the lists and by id, clubmates and followers included', async () => {
+  await answers('C', 'D', 'F');
+  await as('F');
+  await resetLimits();
+  await call('follow_user($1)', [w.U.C]);
+  await asRoot();
+  await db.query('INSERT INTO user_blocks(user_id, blocked_user_id) VALUES ($1, $2), ($1, $3)', [w.U.C, w.U.D, w.U.F]);
+  await as('C');
+  assert.deepEqual(await listed(), ['C']);
+  assert.equal(await personGoty('D'), null);
+  for (const key of ['D', 'F'] as const) {
+    await as(key);
+    assert.deepEqual(await listed(), [key]);
+    assert.equal(await personGoty('C'), null, key);
+  }
+});
+
+step('each person answers once, for themselves, with or without a club', async () => {
+  for (const key of ['C', 'F', 'H'] as const) {
+    await as(key);
+    assert.equal((await vote(w.U[key])).error, null, key);
+    assert.equal((await pick(w.U[key])).error, null, key);
+    assert.ok((await vote(w.U.D)).error, 'not for someone else');
+    assert.ok((await pick(w.U.D)).error, 'not for someone else');
+    assert.equal((await vote(w.U[key])).error?.code, '23505', 'one guess per category, however many clubs');
   }
 });
 
 step('a closed Bolão refuses new guesses; Seu GOTY follows its own switch', async () => {
-  await gotyInThisClub();
+  await asRoot();
   await db.query("UPDATE goty_events SET status = 'locked' WHERE edition_year = 2026");
   await as('C');
   assert.ok((await vote(w.U.C)).error);
-  assert.equal(
-    (await attempt("INSERT INTO goty_personal_picks(edition_year, user_id, category_id, game_title) VALUES (2026, $1, 'personal2026:meu-goty', 'Jogo')", [w.U.C])).error,
-    null,
-  );
+  assert.equal((await pick(w.U.C)).error, null);
+  await asRoot();
+  await db.query('UPDATE goty_events SET personal_voting_open = false WHERE edition_year = 2026');
+  await as('D');
+  assert.ok((await pick(w.U.D)).error);
 });
 
-step('winners and settings: club owner and admins (or platform admins), never members or strangers', async () => {
-  await gotyInThisClub();
-  for (const key of ['C', 'F'] as const) {
+step('winners and settings: platform admins only, never the owner of a club', async () => {
+  const winner = `set_goty_category_winner('${GOTY}', '${NOMINEE}')`;
+  for (const key of ['A', 'C', 'F'] as const) {
     await as(key);
-    assert.match((await failure("set_goty_category_winner('tga2026:game-of-the-year', 'tga2026:game-of-the-year:control-resonant')")) || '', /administradores/, key);
+    assert.equal(await call('goty_can_manage(2026)'), false, key);
+    assert.match((await failure(winner)) || '', /administradores/, key);
     assert.match((await failure("set_goty_event_settings(2026, 'locked')")) || '', /administradores/, key);
   }
-  for (const key of ['A', 'B'] as const) {
-    await as(key);
-    assert.equal(await failure("set_goty_category_winner('tga2026:game-of-the-year', 'tga2026:game-of-the-year:control-resonant')"), null, key);
-    assert.equal(await call<string>("(set_goty_event_settings(2026, 'locked')).status"), 'locked', key);
-  }
+  await admin('F');
+  await as('F');
+  assert.equal(await call('goty_can_manage(2026)'), true);
+  assert.equal(await failure(winner), null);
+  assert.equal(await call<string>("(set_goty_event_settings(2026, 'locked')).status"), 'locked');
 });
 
-step('nominee covers: members fill empty ones; outsiders cannot', async () => {
-  await gotyInThisClub();
-  await db.query("UPDATE goty_nominees SET image_url = NULL WHERE id = 'tga2026:best-narrative:mixtape' OR id = 'tga2026:best-score-and-music:mixtape'");
-  await as('F');
-  assert.ok(await failure("update_goty_nominee_cover('tga2026:best-score-and-music:mixtape', 'https://x.test/a.jpg')"));
-  await as('C');
-  assert.equal(await failure("update_goty_nominee_cover('tga2026:best-score-and-music:mixtape', 'https://x.test/a.jpg')"), null);
+step('the cover function of the older app still fills empty covers for members of the edition club only', async () => {
   await asRoot();
-  assert.deepEqual(await rows("SELECT image_url FROM goty_nominees WHERE id = 'tga2026:best-score-and-music:mixtape'"), [{ image_url: 'https://x.test/a.jpg' }]);
+  await db.query('UPDATE goty_events SET club_id = $1 WHERE edition_year = 2026', [w.CLUB]);
+  await db.query('UPDATE goty_nominees SET image_url = NULL WHERE id = $1', [NOMINEE]);
+  await as('F');
+  assert.ok(await failure("update_goty_nominee_cover($1, 'https://x.test/a.jpg')", [NOMINEE]));
+  await as('C');
+  assert.equal(await failure("update_goty_nominee_cover($1, 'https://x.test/a.jpg')", [NOMINEE]), null);
+});
+
+step('an open edition can exist without a club', async () => {
+  await asRoot();
+  await db.query('UPDATE goty_events SET club_id = NULL WHERE edition_year = 2026');
+  await as('F');
+  assert.equal((await vote(w.U.F)).error, null);
 });
 
 step("a club's custom game never enters GOTY", async () => {
-  await gotyInThisClub();
+  await asRoot();
   await db.query("SELECT set_config('clube.custom_game_write', 'on', true)");
   const [custom] = await rows<{ id: string }>(
     "INSERT INTO games(title, duration_hours, custom_club_id, created_by) VALUES ('Jogo da casa GOTY', 10, $1, $2) RETURNING id",
@@ -121,11 +178,11 @@ step("a club's custom game never enters GOTY", async () => {
   );
   await db.query("SELECT set_config('clube.custom_game_write', '', true)");
   await as('C');
-  const pick = await attempt(
+  const customPick = await attempt(
     "INSERT INTO goty_personal_picks(edition_year, user_id, category_id, game_id, game_title) VALUES (2026, $1, 'personal2026:meu-goty', $2, 'Jogo da casa GOTY')",
     [w.U.C, custom.id],
   );
-  assert.equal(pick.error?.message, 'custom_game_scope');
+  assert.equal(customPick.error?.message, 'custom_game_scope');
 });
 
 step('neutral: an answer in club_ranking (live), zero points, my_choice neutral', async () => {

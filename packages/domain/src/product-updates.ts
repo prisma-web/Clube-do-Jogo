@@ -32,7 +32,11 @@ interface StepCopy<Image> {
   android?: AndroidCopy;
 }
 
-export type ReleaseNote = StepCopy<ReleaseNoteImage>;
+export type FeaturedNote = StepCopy<ReleaseNoteImage>;
+export interface MinorNote {
+  minor: string[];
+}
+export type ReleaseNote = FeaturedNote | MinorNote;
 export type ProductUpdateStep = StepCopy<ProductUpdateImage>;
 
 export interface ProductUpdate {
@@ -40,6 +44,7 @@ export interface ProductUpdate {
   version: string;
   title: string;
   steps: ProductUpdateStep[];
+  minor?: string[];
 }
 
 export interface ProductUpdateHistory {
@@ -177,10 +182,18 @@ function readImageSize(reader: Reader, fields: Fields, path: string) {
   };
 }
 
+export function isMinorNote(note: object): note is MinorNote {
+  return 'minor' in note;
+}
+
 export function parseReleaseNote(json: unknown, slug: string): Parsed<ReleaseNote> {
   const reader = new Reader();
   if (!NOTE_SLUG.test(slug)) {
     reader.errors.push(`O nome "${slug}" precisa ser kebab-case (a-z, 0-9 e hífens), como "ranking-empates".`);
+  }
+  if (typeof json === 'object' && json !== null && isMinorNote(json)) {
+    const fields = reader.object(json, 'A nota', ['minor'])!;
+    return reader.result({ minor: reader.texts(fields, 'minor', '') as string[] });
   }
   const note = readStep<ReleaseNoteImage>(reader, json, 'A nota', value => {
     const fields = reader.object(value, '"image"', ['file', 'alt', 'width', 'height', 'position']);
@@ -189,18 +202,19 @@ export function parseReleaseNote(json: unknown, slug: string): Parsed<ReleaseNot
     if (fields.file !== file) reader.errors.push(`"image.file" precisa ser "${file}", o nome da nota com .webp.`);
     return withoutUndefined({ file: fields.file as string, ...readImageSize(reader, fields, 'image.') });
   });
-  return reader.result(note as ReleaseNote);
+  return reader.result<ReleaseNote>(note as FeaturedNote);
 }
 
 export function parseProductUpdate(json: unknown): Parsed<ProductUpdate> {
   const reader = new Reader();
-  const fields = reader.object(json, 'A novidade', ['id', 'version', 'title', 'steps']);
+  const fields = reader.object(json, 'A novidade', ['id', 'version', 'title', 'steps', 'minor']);
   if (!fields) return reader.result(json as ProductUpdate);
   if (typeof fields.id !== 'string' || !RELEASE_TAG.test(fields.id)) reader.errors.push('"id" precisa ser uma tag vX.Y.Z.');
   const version = reader.text(fields, 'version', '');
   const title = reader.text(fields, 'title', '');
   const steps = Array.isArray(fields.steps) ? fields.steps : [];
-  if (steps.length === 0) reader.errors.push('"steps" precisa ser uma lista com pelo menos um passo.');
+  const minor = reader.texts(fields, 'minor', '');
+  if (steps.length === 0 && !minor) reader.errors.push('"steps" precisa ser uma lista com pelo menos um passo, ou "minor" ter mudanças.');
   const parsedSteps = steps.map((step, index) => readStep<ProductUpdateImage>(reader, step, `steps[${index}]`, value => {
     const path = `steps[${index}].image.`;
     const image = reader.object(value, `"${path.slice(0, -1)}"`, ['src', 'alt', 'width', 'height', 'position']);
@@ -208,7 +222,7 @@ export function parseProductUpdate(json: unknown): Parsed<ProductUpdate> {
     if (typeof image.src !== 'string' || !image.src.startsWith('https://')) reader.errors.push(`"${path}src" precisa ser uma URL https.`);
     return withoutUndefined({ src: image.src as string, ...readImageSize(reader, image, path) });
   }));
-  return reader.result({ id: fields.id as string, version, title, steps: parsedSteps as ProductUpdateStep[] });
+  return reader.result(withoutUndefined({ id: fields.id as string, version, title, steps: parsedSteps as ProductUpdateStep[], minor }));
 }
 
 export function parseProductUpdateHistory(json: unknown): Parsed<ProductUpdateHistory> {
@@ -228,15 +242,19 @@ export function releaseNoteImageUrl(repo: string, tag: string, file: string) {
 }
 
 export function assembleProductUpdate(tag: string, notes: readonly ReleaseNote[], repo: string): ProductUpdate {
+  const minor = notes.flatMap(note => (isMinorNote(note) ? note.minor : []));
   return {
     id: tag,
     version: tag,
     title: `Novidades da ${tag}`,
-    steps: notes.map(({ image, ...note }) => {
-      if (!image) return note;
+    steps: notes.flatMap(entry => {
+      if (isMinorNote(entry)) return [];
+      const { image, ...note } = entry;
+      if (!image) return [note];
       const { file, ...size } = image;
-      return { ...note, image: { src: releaseNoteImageUrl(repo, tag, file), ...size } };
+      return [{ ...note, image: { src: releaseNoteImageUrl(repo, tag, file), ...size } }];
     }),
+    ...(minor.length ? { minor } : {}),
   };
 }
 
@@ -317,14 +335,25 @@ export function productUpdateTitle(releases: readonly ProductUpdate[]): string {
   return `Novidades da ${productUpdateVersions(releases)}`;
 }
 
-export function productUpdateSteps(releases: readonly ProductUpdate[]): (ProductUpdateStep & { version: string })[] {
-  return releases.flatMap(release => release.steps.map(step => ({ ...step, version: release.version })));
+export interface ProductUpdateSlide {
+  version: string;
+  label: string;
+  step?: ProductUpdateStep;
+  minor?: { version: string; changes: string[] }[];
+}
+
+export const MINOR_CHANGES_TITLE = 'Outras mudanças';
+
+export function productUpdateSlides(releases: readonly ProductUpdate[]): ProductUpdateSlide[] {
+  const slides: ProductUpdateSlide[] = releases.flatMap(({ steps, version }) => steps.map(step => ({ version, label: step.eyebrow, step })));
+  const minor = releases.flatMap(({ version, minor: changes }) => (changes ? [{ version, changes }] : []));
+  return minor.length ? [...slides, { version: productUpdateVersions(releases), label: MINOR_CHANGES_TITLE, minor }] : slides;
 }
 
 export function moreProductUpdatesLabel(pages: readonly ProductUpdate[][]): string | null {
   const releases = pages.flat();
   if (releases.length === 0) return null;
-  const notes = releases.reduce((total, release) => total + release.steps.length, 0);
+  const notes = releases.reduce((total, release) => total + release.steps.length + (release.minor?.length ?? 0), 0);
   const versions = releases.length === 1 ? `da ${releases[0].version}` : `de ${releases.length} versões anteriores (${productUpdateVersions(releases)})`;
   return `Mais ${notes} ${notes === 1 ? 'novidade' : 'novidades'} ${versions}`;
 }

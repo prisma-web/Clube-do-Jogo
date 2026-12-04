@@ -1,14 +1,12 @@
-import type { DataSupabaseClient } from "@clube-do-jogo/data";
+import { type DataSupabaseClient, type NotificationEntry, withNotificationImages } from "@clube-do-jogo/data";
 import {
-  isNotificationKind,
-  notificationText,
   type NotificationKind,
   type UserNotification,
 } from "@clube-do-jogo/domain/notifications";
 import { callRpc } from "./club-rpc";
-import { dayKey, formatDayHeading, formatEventDate } from "./when";
+import { dayKey, formatDayHeading } from "./when";
 
-export type { NotificationKind, UserNotification };
+export type { NotificationEntry, NotificationKind, UserNotification };
 
 export const NOTIFICATIONS_KEY = "notifications";
 export const NOTIFICATIONS_PAGE = 60;
@@ -25,7 +23,7 @@ export async function fetchNotifications(supabase: DataSupabaseClient, limit = N
     .order("created_at", { ascending: false })
     .limit(limit);
   if (error) throw error;
-  return (data || []) as UserNotification[];
+  return withNotificationImages(supabase, (data || []) as UserNotification[]);
 }
 
 export function fetchUnreadSummary(supabase: DataSupabaseClient) {
@@ -57,31 +55,8 @@ export function groupByDay(notifications: readonly UserNotification[], now = new
   return groups;
 }
 
-export function notificationTitle(notification: UserNotification) {
-  return isNotificationKind(notification.kind) ? notificationText(notification) : "Novidade no clube";
-}
-
-export function notificationMessage({ payload, kind }: UserNotification) {
-  if (kind.startsWith("message_") && payload.preview) return String(payload.preview);
-  if (kind === "meeting_cancelled" && payload.reason) return String(payload.reason);
-  return null;
-}
-
-export function notificationDetail(notification: UserNotification) {
-  const { payload, kind } = notification;
-  const parts: string[] = [];
-  if (kind.startsWith("message_")) {
-    if (!payload.preview && payload.title) parts.push(String(payload.title));
-  } else if (kind.startsWith("meeting_") && kind !== "meeting_cancelled") {
-    if (payload.starts_at) parts.push(formatEventDate(payload.starts_at));
-    if (payload.location_name) parts.push(String(payload.location_name));
-  }
-  if (payload.club_name) parts.push(String(payload.club_name));
-  return parts.join(" · ");
-}
-
 export function notificationHref(notification: UserNotification) {
   const href = notification.href;
   if (typeof href === "string" && href.startsWith("/") && !href.startsWith("//")) return href;
-  return notification.payload.club_slug ? `/c/${notification.payload.club_slug}` : "/atividade";
+  return notification.payload.club_slug ? `/c/${notification.payload.club_slug}` : "/inicio";
 }

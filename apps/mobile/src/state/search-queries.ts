@@ -1,0 +1,93 @@
+import { useCallback } from 'react';
+import { useInfiniteQuery, useQuery, type InfiniteData } from '@tanstack/react-query';
+import { isSearchableQuery, type ListSearch, type PeopleSearch } from '@clube-do-jogo/data';
+import type { CommunityList, CommunityPerson, ExplorePage, ExploreSearch } from '@clube-do-jogo/domain';
+import { useAppInternal } from './app-provider';
+import { useFollow } from './diary-queries';
+
+const PAGE_SIZE = 24;
+const OVERVIEW_GAMES = 6;
+const OVERVIEW_OTHERS = 4;
+
+type Context = ReturnType<typeof useAppInternal>;
+type PeoplePages = InfiniteData<ExplorePage<CommunityPerson>, number>;
+
+function searchKey(context: Context, ...parts: unknown[]) {
+  return ['diary', context.sessionEpoch, context.userId, 'search', ...parts] as const;
+}
+
+function nextOffset<T>(last: ExplorePage<T>, pages: ReadonlyArray<ExplorePage<T>>) {
+  return last.hasMore ? pages.length * PAGE_SIZE : undefined;
+}
+
+function uniqueItems<T extends { id: string }>(data: InfiniteData<ExplorePage<T>, number>): T[] {
+  return [...new Map(data.pages.flatMap(page => page.items).map(item => [item.id, item])).values()];
+}
+
+export function useListSearch(query: Omit<ListSearch, 'offset' | 'limit'>, enabled = true) {
+  const context = useAppInternal();
+  return useInfiniteQuery<ExplorePage<CommunityList>, Error, CommunityList[], readonly unknown[], number>({
+    queryKey: searchKey(context, 'lists', query),
+    enabled: enabled && context.ready && Boolean(context.userId) && !context.isDemo,
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) => context.dataClient.explore.searchLists({ ...query, offset: pageParam, limit: PAGE_SIZE }),
+    getNextPageParam: nextOffset,
+    select: uniqueItems,
+  });
+}
+
+export function usePeopleSearch(query: Omit<PeopleSearch, 'offset' | 'limit'>, enabled = true) {
+  const context = useAppInternal();
+  return useInfiniteQuery<ExplorePage<CommunityPerson>, Error, CommunityPerson[], readonly unknown[], number>({
+    queryKey: searchKey(context, 'people', query),
+    enabled: enabled && context.ready && Boolean(context.userId) && !context.isDemo,
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) => context.dataClient.explore.searchPeople({ ...query, offset: pageParam, limit: PAGE_SIZE }),
+    getNextPageParam: nextOffset,
+    select: uniqueItems,
+  });
+}
+
+export function useSearchOverview(search: string) {
+  const context = useAppInternal();
+  return useQuery<ExploreSearch, Error>({
+    queryKey: searchKey(context, 'overview', search),
+    enabled: context.ready && Boolean(context.userId),
+    queryFn: async () => {
+      const { dataClient, isDemo, userId } = context;
+      if (!isDemo && isSearchableQuery(search)) return dataClient.explore.searchAll(search);
+      const others = { search: search || undefined, limit: OVERVIEW_OTHERS };
+      const [games, lists, people] = await Promise.all([
+        dataClient.readDiscoveryPage({ userId: userId!, isDemo, source: 'recent', filters: { search: search || undefined }, offset: 0, limit: OVERVIEW_GAMES }),
+        isDemo ? { items: [], hasMore: false } : dataClient.explore.searchLists(others),
+        isDemo ? { items: [], hasMore: false } : dataClient.explore.searchPeople(others),
+      ]);
+      return { games: { items: games.items.map(({ game }) => game), hasMore: games.hasMore }, lists, people };
+    },
+  });
+}
+
+export function useFollowPerson(person: CommunityPerson) {
+  const context = useAppInternal();
+  const follow = useFollow();
+  const { mutate } = follow;
+  const following = follow.isPending ? follow.variables.follow : person.i_follow;
+  const { queryClient } = context;
+  const toggle = useCallback(() => {
+    const next = !person.i_follow;
+    const patch = (item: CommunityPerson) => (item.id === person.id ? { ...item, i_follow: next } : item);
+    mutate({ userId: person.id, follow: next }, {
+      onSuccess: () => {
+        queryClient.setQueriesData<PeoplePages>({ queryKey: searchKey(context, 'people') }, data => data && {
+          ...data,
+          pages: data.pages.map(page => ({ ...page, items: page.items.map(patch) })),
+        });
+        queryClient.setQueriesData<ExploreSearch>({ queryKey: searchKey(context, 'overview') }, data => data && {
+          ...data,
+          people: { ...data.people, items: data.people.items.map(patch) },
+        });
+      },
+    });
+  }, [context, mutate, person, queryClient]);
+  return { following, toggle, pending: follow.isPending, failed: follow.isError };
+}

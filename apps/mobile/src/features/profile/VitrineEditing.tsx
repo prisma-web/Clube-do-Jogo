@@ -1,0 +1,48 @@
+import { View } from 'react-native';
+import type { Profile } from '@clube-do-jogo/domain';
+import { Sheet } from '@/components/Sheet';
+import { SheetRow } from '@/components/SheetRow';
+import { useSheetLayer } from '@/hooks/use-sheet-layer';
+import { useApp } from '@/state/app-provider';
+import { useUpdateProfile } from '@/state/profile-queries';
+import { spacing, themedStyles } from '@/theme';
+import { FavoritesSheet } from './FavoritesSheet';
+import { ProfileEditSheet } from './ProfileEditSheet';
+import { VitrineEditor } from './VitrineEditor';
+
+export function VitrineEditing({ profile, onClose }: { profile: Profile; onClose: () => void }) {
+  const styles = useStyles();
+  const { isDemo } = useApp();
+  const update = useUpdateProfile();
+  const { layer, open } = useSheetLayer<'menu' | 'person' | 'cover' | 'favorites'>('menu');
+
+  if (layer === 'person') {
+    return (
+      <ProfileEditSheet
+        visible
+        profile={profile}
+        saving={update.isPending}
+        error={update.error?.message}
+        onClose={onClose}
+        onSave={({ name, bio, avatarUrl, avatarCrop }) => update.mutate(
+          { name: name.trim() || null, bio: bio.trim() || null, avatar_url: avatarUrl, avatar_crop: avatarCrop },
+          { onSuccess: onClose },
+        )}
+      />
+    );
+  }
+  if (layer === 'cover') return <VitrineEditor userId={profile.id} onClose={onClose} />;
+  if (layer === 'favorites') return <FavoritesSheet onClose={onClose} />;
+  if (layer !== 'menu') return null;
+  return (
+    <Sheet visible title="Editar vitrine" onClose={onClose}>
+      <View style={styles.rows}>
+        <SheetRow icon="person-outline" label="Foto, nome e frase" onPress={() => open('person')} />
+        {!isDemo ? <SheetRow icon="images-outline" label="Capa" onPress={() => open('cover')} /> : null}
+        {!isDemo ? <SheetRow icon="heart-outline" label="Favoritos" onPress={() => open('favorites')} /> : null}
+      </View>
+    </Sheet>
+  );
+}
+
+const useStyles = themedStyles(() => ({ rows: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm } }));

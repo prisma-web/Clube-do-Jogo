@@ -4,6 +4,7 @@ import normalizeColor from '@react-native/normalize-colors';
 import { themes, themeShapes } from '@clube-do-jogo/domain';
 import { applyThemeShape, controlTextStyle, titleTextStyle } from '../../apps/mobile/src/theme/shape';
 import { decorInk, decorOutline, decorPanel, decorSquare } from '../../apps/mobile/src/theme/decor';
+import { themeFinishes } from '../../apps/mobile/src/theme/finish';
 import { themePalettes } from '../../apps/mobile/src/theme/palette';
 import { radii } from '../../apps/mobile/src/theme/tokens';
 
@@ -21,13 +22,13 @@ const sheet = {
 };
 
 test('Retro Tech põe a fonte monoespaçada em todo texto e deixa o resto sem fonte', () => {
-  const shaped = applyThemeShape(sheet, retro, retroColors);
+  const shaped = applyThemeShape(sheet, retro, retroColors, themeFinishes['retro-tech']);
   assert.equal(shaped.title.fontFamily, 'Geist Mono');
   assert.equal('fontFamily' in shaped.row, false);
 });
 
 test('Retro Tech reduz cantos de 12px para cima a 2px e mantém círculos, pílulas e cantos pequenos', () => {
-  const shaped = applyThemeShape(sheet, retro, retroColors);
+  const shaped = applyThemeShape(sheet, retro, retroColors, themeFinishes['retro-tech']);
   assert.equal(shaped.input.borderRadius, 2);
   assert.equal(shaped.chip.borderRadius, radii.sm);
   assert.equal(shaped.pill.borderRadius, radii.full);
@@ -35,7 +36,7 @@ test('Retro Tech reduz cantos de 12px para cima a 2px e mantém círculos, pílu
 });
 
 test('Retro Tech transforma cartão de superfície em painel reto com sombra sólida', () => {
-  const shaped = applyThemeShape(sheet, retro, retroColors);
+  const shaped = applyThemeShape(sheet, retro, retroColors, themeFinishes['retro-tech']);
   assert.deepEqual(shaped.card, {
     borderRadius: 0,
     borderWidth: 0,
@@ -44,10 +45,8 @@ test('Retro Tech transforma cartão de superfície em painel reto com sombra só
   });
 });
 
-test('temas sem forma própria recebem a folha de estilo intacta', () => {
-  for (const theme of themes.filter(item => !themeShapes[item.id].decor)) {
-    assert.equal(applyThemeShape(sheet, themeShapes[theme.id], themePalettes[theme.id]), sheet, theme.id);
-  }
+test('tema sem forma própria não muda cartões, campos nem textos', () => {
+  assert.deepEqual(applyThemeShape(sheet, themeShapes.original, themePalettes.original, themeFinishes.original), sheet);
 });
 
 test('botão do Retro Tech fica em caixa alta com espaçamento proporcional ao tamanho', () => {
@@ -67,7 +66,7 @@ test('toda cor e sombra das decorações é entendida pelo React Native', () => 
   for (const theme of themes) {
     const decor = themeShapes[theme.id].decor;
     if (!decor) continue;
-    const colors = [decor.ink, decor.onInk, decor.panel, decor.panelDeep, decor.ownedPanel, decor.line, decor.medalEdge, ...decor.medals];
+    const colors = [decor.ink, decor.onInk, decor.panel, decor.panelDeep, decor.ownedPanel, decor.line];
     if (decor.rim) colors.push(decor.rim.color);
     for (const color of colors) assert.notEqual(normalizeColor(color), null, `${theme.id} ${color}`);
     for (const shadow of Object.values(decor.shadows)) {
@@ -77,13 +76,51 @@ test('toda cor e sombra das decorações é entendida pelo React Native', () => 
   }
 });
 
+test('cartões e botões principais do Deluxe recebem o acabamento do tema; o resto da folha, não', () => {
+  const deluxe = themePalettes.deluxe;
+  const finish = themeFinishes.deluxe;
+  const shaped = applyThemeShape(
+    {
+      card: { borderRadius: radii.xl, backgroundColor: deluxe.surfaceSofter },
+      save: { height: 46, backgroundColor: deluxe.violet500 },
+      row: { minHeight: 44 },
+    },
+    themeShapes.deluxe,
+    deluxe,
+    finish,
+  );
+  assert.deepEqual(shaped.card, { borderRadius: radii.xl, backgroundColor: deluxe.surfaceSofter, borderWidth: 0, ...finish.card });
+  assert.deepEqual(shaped.save, { height: 46, backgroundColor: deluxe.violet500, borderWidth: 0, ...finish.primary });
+  assert.deepEqual(shaped.row, { minHeight: 44 });
+});
+
+test('superfície com gradiente sempre declara a borda: no Android, trocar borda por gradiente sem ela fecha o app', () => {
+  for (const { id } of themes) {
+    const colors = themePalettes[id];
+    const shaped = applyThemeShape(
+      {
+        save: { backgroundColor: colors.violet600 },
+        outlined: { borderWidth: 1, backgroundColor: colors.violet600 },
+        selected: { borderColor: colors.violet400, backgroundColor: colors.violet600 },
+      },
+      themeShapes[id],
+      colors,
+      themeFinishes[id],
+    );
+    if (!('experimental_backgroundImage' in shaped.save)) continue;
+    assert.equal(shaped.save.borderWidth, 0, id);
+    assert.equal(shaped.outlined.borderWidth, 1, id);
+    assert.equal('borderWidth' in shaped.selected, false, id);
+  }
+});
+
 const island = themeShapes['peaceful-island'];
 const islandColors = themePalettes['peaceful-island'];
 const islandDecor = island.decor;
 assert.ok(islandDecor);
 
 test('Ilha Pacífica transforma cartão de superfície em bolha de papel com aro branco e sombra em degrau', () => {
-  const shaped = applyThemeShape({ ...sheet, card: { ...sheet.card, backgroundColor: islandColors.surfaceSofter } }, island, islandColors);
+  const shaped = applyThemeShape({ ...sheet, card: { ...sheet.card, backgroundColor: islandColors.surfaceSofter } }, island, islandColors, themeFinishes['peaceful-island']);
   assert.deepEqual(shaped.card, {
     borderRadius: 28,
     borderWidth: 3,
@@ -98,6 +135,7 @@ test('Ilha Pacífica arredonda cantos grandes, preserva os pequenos e não troca
     { ...sheet, input: { borderRadius: radii.xxl, backgroundColor: '#123456' }, chip: { borderRadius: radii.md } },
     island,
     islandColors,
+    themeFinishes['peaceful-island'],
   );
   assert.equal(shaped.input.borderRadius, 28);
   assert.equal(shaped.chip.borderRadius, radii.md);

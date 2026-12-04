@@ -47,17 +47,21 @@ const isUuid = (value: string | null | undefined): value is string =>
 const titleKey = (title: string) => title.trim().toLocaleLowerCase("pt-BR");
 const facts = (year: number | null, genres: string[], platforms: string[]) =>
   [year ? String(year) : null, ...genres.slice(0, 2), ...platforms.slice(0, 1)].filter(Boolean).join(" · ");
-const people = (count: number) => `${count} ${count === 1 ? "membro" : "membros"}`;
+const people = (count: number) => `${count} ${count === 1 ? "pessoa" : "pessoas"}`;
 
 const TOP_GAMES = 6;
 
 export function GotyPersonal({
   state,
+  everyone,
+  audienceFilter,
   userId,
   onSavePick,
   onClearPick,
 }: {
   state: GotyFullState;
+  everyone: GotyFullState;
+  audienceFilter: React.ReactNode;
   userId: string;
   onSavePick: (categoryId: string, game: GotySearchGameResult) => Promise<boolean>;
   onClearPick: (categoryId: string) => Promise<void>;
@@ -119,7 +123,7 @@ export function GotyPersonal({
           </div>
         )}
 
-        <ul className="grid grid-cols-3 gap-x-3 gap-y-5 pt-2 sm:grid-cols-4 lg:grid-cols-8">
+        <ul className="grid grid-cols-2 gap-x-3 gap-y-5 pt-2 sm:grid-cols-4 lg:grid-cols-8">
           {others.map((category) => {
             const pick = myPick.get(category.id) ?? null;
             return (
@@ -152,7 +156,7 @@ export function GotyPersonal({
         </ul>
       </section>
 
-      <Wall state={state} userId={userId} cover={cover} myPicks={myPicks} onChoose={choose ? () => main && choose(main) : undefined} />
+      <Wall state={state} everyone={everyone} audienceFilter={audienceFilter} userId={userId} cover={cover} myPicks={myPicks} onChoose={choose ? () => main && choose(main) : undefined} />
 
       <GotyPickerSheet
         category={picking}
@@ -187,12 +191,16 @@ function Slot({ slug, large }: { slug: string; large?: boolean }) {
 
 function Wall({
   state,
+  everyone,
+  audienceFilter,
   userId,
   cover,
   myPicks,
   onChoose,
 }: {
   state: GotyFullState;
+  everyone: GotyFullState;
+  audienceFilter: React.ReactNode;
   userId: string;
   cover: ReturnType<typeof coverIndex>;
   myPicks: GotyPersonalPick[];
@@ -219,9 +227,16 @@ function Wall({
   );
   const total = state.personalCategories.length;
   const game = gameDialog.open ? fullWall.topGames.find((item) => item.key === gameDialog.getParam("item")) ?? null : null;
-  const member = memberDialog.open
-    ? fullWall.memberShowcases.find((item) => item.user_id === memberDialog.getParam("item")) ?? null
-    : null;
+  const memberId = memberDialog.open ? memberDialog.getParam("item") : null;
+  const member = useMemo(
+    () =>
+      memberId
+        ? computePersonalCommunityWall(everyone.personalPicks, everyone.personalCategories, everyone.profiles).memberShowcases.find(
+            (item) => item.user_id === memberId,
+          ) ?? null
+        : null,
+    [everyone, memberId],
+  );
   const head = wall.topGames.slice(0, TOP_GAMES);
   const rest = wall.topGames.slice(TOP_GAMES);
 
@@ -251,20 +266,22 @@ function Wall({
     <section aria-labelledby="goty-wall" className="space-y-4">
       <div className="px-1">
         <h2 id="goty-wall" className="font-display text-title3 text-label">
-          Mural do clube
+          Mural
         </h2>
         {fullWall.totalParticipants ? (
           <Counts
             className="mt-2"
             items={[
-              { value: fullWall.totalParticipants, label: fullWall.totalParticipants === 1 ? "membro" : "membros" },
+              { value: fullWall.totalParticipants, label: fullWall.totalParticipants === 1 ? "pessoa" : "pessoas" },
               { value: fullWall.totalPicks, label: fullWall.totalPicks === 1 ? "escolha" : "escolhas" },
             ]}
           />
         ) : (
-          <p className="mt-0.5 text-subhead text-label-2">As escolhas do clube aparecem aqui.</p>
+          <p className="mt-0.5 text-subhead text-label-2">As escolhas dos seus clubes e de quem você segue aparecem aqui.</p>
         )}
       </div>
+
+      {audienceFilter}
 
       {fullWall.totalPicks > 0 && (
         <ChipRow label="Categoria do mural" exclusive>
@@ -294,7 +311,7 @@ function Wall({
       ) : (
         <div>
           <h3 className="list-title mb-2 px-1">Mais escolhidos</h3>
-          <ul className="grid grid-cols-3 gap-x-3 gap-y-5 sm:grid-cols-4 lg:grid-cols-6">{head.map(gameCard)}</ul>
+          <ul className="grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-4 lg:grid-cols-6">{head.map(gameCard)}</ul>
           {rest.length > 0 && (
             <Disclosure
               summary={<span className="text-subhead font-medium text-accent-text">Ver mais {rest.length}</span>}
@@ -302,7 +319,7 @@ function Wall({
               chevronClassName="text-accent-text"
               contentClassName="pt-3"
             >
-              <ul className="grid grid-cols-3 gap-x-3 gap-y-5 sm:grid-cols-4 lg:grid-cols-6">
+              <ul className="grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-4 lg:grid-cols-6">
                 {rest.map((summary, index) => gameCard(summary, index + TOP_GAMES))}
               </ul>
             </Disclosure>
@@ -311,7 +328,7 @@ function Wall({
       )}
 
       {fullWall.memberShowcases.length > 0 && (
-        <ListSection title="Escolhas de cada membro">
+        <ListSection title="Escolhas de cada pessoa">
           {fullWall.memberShowcases.map((showcase) => {
             const shared =
               showcase.user_id === userId

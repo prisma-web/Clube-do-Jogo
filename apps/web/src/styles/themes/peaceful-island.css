@@ -10,7 +10,6 @@
   --label-4: rgb(74 55 38 / 60%);
   --accent: #17766c;
   --accent-solid: #17766c;
-  --accent-hover: #12645b;
   --accent-fg: #ffffff;
   --accent-text: #0f5e55;
   --accent-soft: rgb(23 118 108 / 14%);
@@ -53,13 +52,27 @@
   --glass-shadow: 0 4px 0 rgb(142 112 66 / 18%), 0 14px 24px -14px rgb(46 92 70 / 30%);
   --glass-shadow-lg: 0 5px 0 rgb(142 112 66 / 18%), 0 22px 40px -18px rgb(46 92 70 / 34%);
   --scrim: rgb(54 80 64 / 30%);
+
+  --button-fill: repeating-linear-gradient(135deg, #f7d154 0 10px, #f9d965 10px 20px) #f7d154;
+  --button-ink: var(--island-ink);
+  --button-shadow: 0 3px 0 var(--island-nook-step);
+  --choice-shadow: 0 2px 0 rgb(142 112 66 / 16%);
+  --medal-1: linear-gradient(145deg, #ffe781, #efb83b);
+  --medal-1-ink: #553806;
+  --medal-2: linear-gradient(145deg, #f5f4ec, #b3c2bb);
+  --medal-2-ink: #35463e;
+  --medal-3: linear-gradient(145deg, #f3bd88, #cf8650);
+  --medal-3-ink: #3d1c06;
+  --medal-rest: var(--island-paper);
+  --medal-rest-ink: var(--island-ink);
+  --medal-radius: 45% 55% 48% 52%;
+  --medal-shadow: inset 0 0 0 3px #fff9e8, 0 4px 0 rgb(105 92 55 / 22%);
 }
 
 :root[data-theme='peaceful-island'] .theme-shell[data-section='clube'] { --section: #8ed6d3; --section-deep: #0f5e55; }
-:root[data-theme='peaceful-island'] .theme-shell[data-section='explorar'] { --section: #a9d97a; --section-deep: #2c5f1f; }
-:root[data-theme='peaceful-island'] .theme-shell[data-section='diario'] { --section: #f7b96a; --section-deep: #7a3d08; }
-:root[data-theme='peaceful-island'] .theme-shell[data-section='atividade'] { --section: #f7d154; --section-deep: #654703; }
-:root[data-theme='peaceful-island'] .theme-shell[data-section='perfil'] { --section: #f6b3c8; --section-deep: #84264c; }
+:root[data-theme='peaceful-island'] .theme-shell[data-section='buscar'] { --section: #a9d97a; --section-deep: #2c5f1f; }
+:root[data-theme='peaceful-island'] .theme-shell[data-section='biblioteca'] { --section: #f7b96a; --section-deep: #7a3d08; }
+:root[data-theme='peaceful-island'] .theme-shell[data-section='inicio'] { --section: #f7d154; --section-deep: #654703; }
 
 :root[data-theme='peaceful-island'] .theme-pattern {
   opacity: 1;
@@ -83,14 +96,6 @@
   box-shadow: var(--island-step) !important;
 }
 :root[data-theme='peaceful-island'] main .card { border: 3px solid var(--island-rim); box-shadow: var(--island-step); }
-:root[data-theme='peaceful-island'] :is(.favorite-game-card, .discover-game-card, .platform-card) {
-  border: 3px solid var(--island-rim) !important;
-  border-radius: 24px !important;
-  background: var(--island-paper) !important;
-  color: var(--label) !important;
-  box-shadow: var(--island-step) !important;
-}
-:root[data-theme='peaceful-island'] :is(.favorite-game-card a, .discover-game-card a) { color: var(--label) !important; }
 
 :root[data-theme='peaceful-island'] .list-title {
   color: var(--section-deep);
@@ -101,12 +106,6 @@
   text-transform: none;
 }
 
-:root[data-theme='peaceful-island'] .ui-button-filled {
-  background: var(--island-nook) !important;
-  color: var(--island-ink) !important;
-  box-shadow: 0 3px 0 var(--island-nook-step);
-}
-:root[data-theme='peaceful-island'] .ui-button-filled:hover { background: #f9d968 !important; }
 :root[data-theme='peaceful-island'] .ui-button-filled:active { box-shadow: 0 1px 0 var(--island-nook-step); transform: translateY(2px); }
 :root[data-theme='peaceful-island'] :is(.rating-star, .rating-star svg) { color: var(--island-bell); fill: var(--island-bell); stroke: var(--island-bell-edge); }
 

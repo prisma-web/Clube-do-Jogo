@@ -122,14 +122,14 @@ for (const [name, device] of Object.entries(devices)) {
     test.use(device);
 
     for (const from of [30, 60, 130, 420, 1200]) {
-      test(`Explorar scrolled ${from} px opens a game at the top`, async ({ page }) => {
+      test(`Buscar scrolled ${from} px opens a game at the top`, async ({ page }) => {
         await open(page, '/jogos', 'main a[href^="/jogos/"]', from > 900 ? 0 : 2400);
         await pushKeepsTop(page, Math.min(from, 900), 'main a[href^="/jogos/"]');
       });
     }
 
     for (const how of ['browser', 'app'] as const) {
-      test(`Explorar, game and Back (${how})`, async ({ page }) => {
+      test(`Buscar, game and Back (${how})`, async ({ page }) => {
         await open(page, '/jogos', 'main a[href^="/jogos/"]', 0);
         const { before } = await pushKeepsTop(page, 500, 'main a[href^="/jogos/"]');
         await backReturns(page, '/jogos', 'main a[href="/jogos/gris"]', before, how);
@@ -178,31 +178,51 @@ for (const [name, device] of Object.entries(devices)) {
 
     test('main sections keep their own position', async ({ page }) => {
       await open(page, '/jogos', 'main a[href^="/jogos/"]');
-      const explorar = await scrollTo(page, 700);
+      const buscar = await scrollTo(page, 700);
       await record(page);
-      await tabLink(page, 'Perfil').click();
-      await page.waitForURL('**/perfil');
+      await tabLink(page, 'Biblioteca').click();
+      await page.waitForURL('**/biblioteca');
       await page.waitForTimeout(700);
-      expect(Math.max(...(await framesOn(page, '/perfil'))), 'a section opened for the first time starts at the top').toBe(0);
-      const perfil = await scrollTo(page, 260);
+      expect(Math.max(...(await framesOn(page, '/biblioteca'))), 'a section opened for the first time starts at the top').toBe(0);
+      const biblioteca = await scrollTo(page, 260);
 
       await record(page, 'main a[href="/jogos/gris"]');
-      await tabLink(page, 'Explorar').click();
+      await tabLink(page, 'Buscar').click();
       await page.waitForURL('**/jogos');
       await page.waitForTimeout(700);
       const back = await framesOn(page, '/jogos');
-      expect(back.filter((y) => Math.abs(y - explorar) > BACK_TOLERANCE)).toEqual([]);
+      expect(back.filter((y) => Math.abs(y - buscar) > BACK_TOLERANCE)).toEqual([]);
 
-      await tabLink(page, 'Perfil').click();
-      await page.waitForURL('**/perfil');
-      await expect.poll(() => scrollY(page)).toBe(perfil);
+      await tabLink(page, 'Biblioteca').click();
+      await page.waitForURL('**/biblioteca');
+      await expect.poll(() => scrollY(page)).toBe(biblioteca);
+    });
+
+    test('a section entered again starts on its first tab; Back returns to the tab that was left', async ({ page }) => {
+      await open(page, CLUB, '[role="tab"]');
+      const tab = page.locator('main [role="tab"]');
+      await tab.filter({ hasText: 'Membros' }).click();
+      await expect(page).toHaveURL(/aba=membros/);
+      const before = await scrollTo(page, 600);
+      await tabLink(page, 'Buscar').click();
+      await page.waitForURL('**/jogos');
+      await page.getByRole('navigation', { name: 'Navegação principal' }).locator(`a[href="${CLUB}"]`).locator('visible=true').click();
+      await page.waitForURL(`**${CLUB}`);
+      await expect(page.locator('main [role="tab"][aria-selected="true"]')).toHaveText('Agora');
+      expect(await scrollY(page)).toBe(0);
+      await page.goBack();
+      await page.waitForURL('**/jogos');
+      await page.goBack();
+      await page.waitForURL(/clube-do-jogo\?aba=membros/);
+      await expect(page.locator('main [role="tab"][aria-selected="true"]')).toHaveText('Membros');
+      await expect.poll(() => scrollY(page)).toBe(before);
     });
 
     test('the active section scrolls to the top, smoothly', async ({ page }) => {
       await open(page, '/jogos', 'main a[href^="/jogos/"]');
       await scrollTo(page, 900);
       await record(page);
-      await tabLink(page, 'Explorar').click();
+      await tabLink(page, 'Buscar').click();
       await expect.poll(() => scrollY(page)).toBe(0);
       const steps = new Set(await framesOn(page, '/jogos'));
       expect(steps.size).toBeGreaterThan(3);
@@ -211,13 +231,13 @@ for (const [name, device] of Object.entries(devices)) {
     test('the active section, from a page inside it, returns to where the section was', async ({ page }) => {
       await open(page, '/jogos', 'main a[href^="/jogos/"]');
       const { before } = await pushKeepsTop(page, 500, 'main a[href^="/jogos/"]');
-      await tabLink(page, 'Explorar').click();
+      await tabLink(page, 'Buscar').click();
       await page.waitForURL('**/jogos');
       await expect.poll(() => scrollY(page)).toBe(before);
     });
 
     test('view tabs do not move the page', async ({ page }) => {
-      await open(page, `${CLUB}/goty`, '[role="tab"]', 0);
+      await open(page, '/goty-2026', '[role="tab"]', 0);
       const tabs = page.getByRole('tablist', { name: /GOTY|Seções|Visões/i }).first().getByRole('tab');
       const bar = () => tabs.first().evaluate((element) => Math.round(element.getBoundingClientRect().top));
       const natural = await bar();
@@ -226,7 +246,7 @@ for (const [name, device] of Object.entries(devices)) {
       await record(page);
       await tabs.nth(1).click();
       await page.waitForTimeout(600);
-      expect(new Set(await framesOn(page, `${CLUB}/goty`))).toEqual(new Set([before.y]));
+      expect(new Set(await framesOn(page, '/goty-2026'))).toEqual(new Set([before.y]));
       expect(await bar()).toBe(before.bar);
       await tabs.first().click();
       await page.waitForTimeout(600);
@@ -235,7 +255,7 @@ for (const [name, device] of Object.entries(devices)) {
 
     if (name === 'phone')
       test('a tab reached by swiping starts at its beginning, and the first one keeps its place', async ({ page }) => {
-        await open(page, `${CLUB}/goty`, '[role="tab"]', 0);
+        await open(page, '/goty-2026', '[role="tab"]', 0);
         const before = await scrollTo(page, 1800);
         await swipe(page, -1);
         const bar = page.getByRole('tablist').first();
@@ -262,16 +282,16 @@ for (const [name, device] of Object.entries(devices)) {
     });
 
     test('a sheet keeps the page where it is', async ({ page }) => {
-      await open(page, '/jogos', 'main a[href^="/jogos/"]');
+      await open(page, '/jogos/hades', '.game-detail-page');
       const before = await scrollTo(page, 4);
       await record(page);
-      await page.getByRole('button', { name: 'Filtros' }).click();
+      await page.getByRole('button', { name: 'Registrar', exact: true }).click();
       await expect(page.getByRole('dialog')).toBeVisible();
       await page.waitForTimeout(500);
       await page.keyboard.press('Escape');
       await expect(page.getByRole('dialog')).toHaveCount(0);
       await page.waitForTimeout(500);
-      expect(new Set(await framesOn(page, '/jogos'))).toEqual(new Set([before]));
+      expect(new Set(await framesOn(page, '/jogos/hades'))).toEqual(new Set([before]));
     });
 
     test('the image viewer keeps the page where it is', async ({ page }) => {

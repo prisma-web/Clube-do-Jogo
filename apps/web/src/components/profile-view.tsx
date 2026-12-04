@@ -15,15 +15,15 @@ import { Avatar } from "./ui/avatar";
 import { Button } from "./ui/button";
 import { EmptyState } from "./ui/empty-state";
 import { Notice } from "./ui/form";
-import { PosterGrid } from "./ui/poster";
-import { PosterGridSkeleton } from "./ui/poster-card";
 import { Sheet } from "./ui/sheet";
 import { DelayedSkeleton, Skeleton } from "./ui/skeleton";
 import { TextField } from "./ui/text-field";
+import { FavoritesShowcaseSkeleton } from "./diary/favorites-showcase";
 import { FollowButton } from "./diary/follow-button";
-import { ProfileTabs } from "./diary/profile-tabs";
+import { ProfileSections } from "./diary/profile-diary-sections";
 import { ProfileHero } from "./diary/profile-hero";
-import { ProfileAudienceProvider, parseAudience } from "./diary/profile-audience";
+import { ProfileAudienceProvider, SharedView, parseAudience } from "./diary/profile-audience";
+import { ProfileNumbers } from "./diary/profile-numbers";
 import { ProfilePreviewBanner } from "./diary/profile-preview-banner";
 import { useUrlDialog } from "@/hooks/use-url-state";
 import { AVATAR_IMAGE, MEDIA_IMAGE_TYPES } from "@/lib/media-image";
@@ -218,9 +218,8 @@ function ProfileScreen({ profileId, own, audience }: { profileId: string; own: b
         mine={own && !preview}
         name={displayName}
         library={data.library}
-        backHref={own ? undefined : "/perfil"}
+        backHref={own ? "/conta" : "/inicio"}
         onEditProfile={() => editDialog.show()}
-        onPreview={() => router.push(`${pathname}?visao=visitante`)}
         identity={
           <header className="flex flex-col items-center text-center">
             <Avatar
@@ -252,13 +251,16 @@ function ProfileScreen({ profileId, own, audience }: { profileId: string; own: b
         }
       />
 
-      <ProfileTabs profileId={profileId} mine={own && !preview} name={displayName} library={data} />
+      <ProfileNumbers profileId={profileId} />
+      <SharedView profileId={profileId}>
+        <ProfileSections profileId={profileId} name={displayName} linked={!preview} />
+      </SharedView>
 
       {own && (
         <Sheet
           open={editDialog.open}
           onOpenChange={(open) => (open ? editDialog.show() : editDialog.close())}
-          title="Editar perfil"
+          title="Foto, nome e frase"
           dirty={
             Boolean(data?.profile) &&
             (name !== (data?.profile?.name || "") ||
@@ -294,7 +296,7 @@ function ProfileScreen({ profileId, own, audience }: { profileId: string; own: b
               }}
             />
             <TextField
-              label="Sobre você"
+              label="Frase"
               value={bio}
               maxLength={Math.max(BIO_MAX, savedBio.length)}
               onChange={(event) => setBio(event.target.value.slice(0, Math.max(BIO_MAX, savedBio.length)))}
@@ -374,15 +376,12 @@ export function ProfileSkeleton() {
   return (
     <div className="mx-auto w-full max-w-3xl space-y-6" aria-label="Carregando perfil">
       <div className="flex flex-col items-center">
-        <Skeleton className="-mx-4 -mt-3 h-[clamp(8.5rem,21svh,11rem)] w-[calc(100%+2rem)] rounded-none sm:-mx-8 sm:h-56 sm:w-[calc(100%+4rem)] min-[900px]:mx-0 min-[900px]:mt-0 min-[900px]:h-64 min-[900px]:w-full min-[900px]:rounded-t-card" />
+        <Skeleton className="-mx-4 -mt-[calc(0.75rem+var(--page-header-safe,0px))] h-[clamp(9rem,calc(28*var(--svh)),16rem)] w-[calc(100%+2rem)] rounded-none sm:-mx-8 sm:h-56 sm:w-[calc(100%+4rem)] min-[900px]:mx-0 min-[900px]:mt-0 min-[900px]:h-64 min-[900px]:w-full min-[900px]:rounded-t-card" />
         <Skeleton className="-mt-11 size-[5.5rem] rounded-full ring-4 ring-[var(--bg)] sm:-mt-14 sm:size-28" />
         <Skeleton className="mt-3 h-7 w-44 sm:h-8 sm:w-52" />
         <Skeleton className="mt-2 h-4 w-56 max-w-full" />
       </div>
-      <Skeleton className="h-9 w-full rounded-button coarse:h-10" />
-      <PosterGrid>
-        <PosterGridSkeleton count={6} />
-      </PosterGrid>
+      <FavoritesShowcaseSkeleton />
     </div>
   );
 }

@@ -1,170 +1,43 @@
 "use client";
+
+import { useState } from "react";
 import { productUpdateTitle } from "@clube-do-jogo/domain";
-import { useEffect, useState, useSyncExternalStore } from "react";
-import { LogOut, Megaphone, ShieldCheck } from "lucide-react";
-import { AccountDataControls } from "@/components/account-data-controls";
+import { Bell, FileText, Gamepad2, HeartHandshake, Lock, LogOut, Megaphone, Palette, ScrollText, ShieldCheck } from "lucide-react";
+import Link from "@/components/app-link";
 import { useApp } from "@/components/app-provider";
+import { PlatformsSheet } from "@/components/diary/platforms-sheet";
 import { openProductUpdate } from "@/components/product-update-dialog";
-import { PushNotificationButton } from "@/components/push-notification-button";
-import { ThemeSelector } from "@/components/theme-selector";
-import { useRatingScale } from "@/hooks/use-rating-scale";
-import { releaseBrowserPush } from "@/lib/push-client";
-import { createClient } from "@/lib/supabase/client";
-import { Notice } from "@/components/ui/form";
-import { RowSelect } from "@/components/ui/select";
+import { Avatar } from "@/components/ui/avatar";
 import { ListRow, ListSection } from "@/components/ui/list";
 import { Page, PageHeader } from "@/components/ui/page";
-import { Segmented } from "@/components/ui/segmented";
-import { Switch } from "@/components/ui/switch";
-import { useToast } from "@/components/ui/toast";
-
-const LIBRARY_VISIBILITY = [
-  { value: "private", label: "Somente eu" },
-  { value: "club_members", label: "Meus clubes" },
-];
-
-type Preferences = { library_visibility: string; push_enabled: boolean };
-const DEFAULT_PREFERENCES: Preferences = {
-  library_visibility: "private",
-  push_enabled: true,
-};
-
-const motionEvent = "clube-reduce-motion";
-function useReduceMotion() {
-  const enabled = useSyncExternalStore(
-    (callback) => {
-      window.addEventListener(motionEvent, callback);
-      return () => window.removeEventListener(motionEvent, callback);
-    },
-    () => localStorage.getItem("clube-do-jogo:reduce-motion") === "true",
-    () => false,
-  );
-  const set = (value: boolean) => {
-    document.documentElement.dataset.reduceMotion = value ? "true" : "false";
-    localStorage.setItem("clube-do-jogo:reduce-motion", String(value));
-    window.dispatchEvent(new Event(motionEvent));
-  };
-  return [enabled, set] as const;
-}
+import { releaseBrowserPush } from "@/lib/push-client";
+import { getSelectableThemes } from "@/lib/themes";
 
 export default function AccountSettings() {
-  const { user, isDemo, signOut, productUpdate } = useApp();
-  const toast = useToast();
-  const [saved, setSaved] = useState<Preferences | null>(null);
-  const [loadFailed, setLoadFailed] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-  const [scale, setScale] = useRatingScale();
-  const [reduceMotion, setReduceMotion] = useReduceMotion();
-
-  useEffect(() => {
-    if (!user || isDemo) return;
-    let alive = true;
-    void createClient()
-      .from("account_preferences")
-      .select("library_visibility,push_enabled")
-      .eq("user_id", user.id)
-      .maybeSingle()
-      .then(
-        ({ data, error }) => {
-          if (!alive) return;
-          if (error) {
-            setLoadFailed(true);
-            return;
-          }
-          setSaved({ ...DEFAULT_PREFERENCES, ...(data || {}) });
-          setLoadFailed(false);
-        },
-        () => {
-          if (alive) setLoadFailed(true);
-        },
-      );
-    return () => {
-      alive = false;
-    };
-  }, [user, isDemo, attempt]);
-
-  const preferences = saved || DEFAULT_PREFERENCES;
-  const locked = !saved || isDemo;
-  const hidden = !saved && !isDemo && !loadFailed ? "invisible" : undefined;
-
-  async function update(change: Partial<Preferences>, message?: string) {
-    if (!user || !saved) return;
-    const previous = saved;
-    setSaved({ ...saved, ...change });
-    const { error } = await createClient()
-      .from("account_preferences")
-      .upsert({ user_id: user.id, ...change });
-    if (error) {
-      setSaved(previous);
-      toast.show({ message: "Não foi possível salvar a preferência.", tone: "error" });
-      return;
-    }
-    if (message) toast.show({ message });
-  }
-
+  const { profile, theme, unlockedThemeIds, signOut, productUpdate } = useApp();
+  const [consolesOpen, setConsolesOpen] = useState(false);
+  const themeName = getSelectableThemes(unlockedThemeIds).find((option) => option.id === theme)?.name;
   return (
     <Page width="sm">
-      <PageHeader back="/perfil" backLabel="Perfil" title="Ajustes" />
+      <PageHeader back="/inicio" title="Ajustes" />
 
-      {loadFailed && (
-        <Notice
-          tone="error"
-          title="Não foi possível carregar suas preferências"
-          action={
-            <button
-              type="button"
-              className="hit shrink-0 text-subhead font-medium text-accent-text"
-              onClick={() => {
-                setLoadFailed(false);
-                setAttempt((value) => value + 1);
-              }}
-            >
-              Tentar de novo
-            </button>
-          }
-        />
-      )}
+      <Link href="/perfil" className="card flex min-h-20 items-center gap-4 p-4 transition-colors duration-100 hover:bg-fill-4 active:bg-fill-3">
+        <Avatar src={profile?.avatar_url} crop={profile?.avatar_crop} name={profile?.name} className="size-16 shrink-0 text-title3" />
+        <span className="min-w-0">
+          <span className="block truncate text-title3 text-label">{profile?.name || "Meu perfil"}</span>
+          <span className="mt-0.5 block text-subhead text-accent-text">Ver meu perfil</span>
+        </span>
+      </Link>
 
-      <ThemeSelector />
-
-      <ListSection title="Notificações">
-        <ListRow title="Neste aparelho" subtitle="Mesmo com o app fechado" trailing={<PushNotificationButton />} />
-        <ListRow
-          title="Avisos dos meus clubes"
-          trailing={
-            <span className={hidden}>
-              <Switch
-                label="Receber notificações dos meus clubes"
-                checked={preferences.push_enabled}
-                disabled={locked}
-                onCheckedChange={(push_enabled) => void update({ push_enabled })}
-              />
-            </span>
-          }
-        />
+      <ListSection>
+        <ListRow leading={<Palette className="size-5" />} title="Aparência" trailing={themeName} href="/conta/aparencia" />
+        <ListRow leading={<Bell className="size-5" />} title="Notificações" href="/conta/notificacoes" />
+        <ListRow leading={<Gamepad2 className="size-5" />} title="Meus consoles" chevron onClick={() => setConsolesOpen(true)} />
+        <ListRow leading={<Lock className="size-5" />} title="Privacidade" href="/conta/privacidade" />
+        <ListRow leading={<ShieldCheck className="size-5" />} title="Conta e segurança" href="/conta/seguranca" />
       </ListSection>
 
-      <ListSection title="Preferências">
-        <ListRow
-          title="Escala das notas"
-          trailing={
-            <Segmented
-              label="Escala das notas"
-              size="sm"
-              value={String(scale) as "10" | "5"}
-              onChange={(value) => setScale(value === "5" ? 5 : 10)}
-              options={[
-                { value: "10", label: "0–10" },
-                { value: "5", label: "5 estrelas" },
-              ]}
-            />
-          }
-        />
-        <ListRow
-          title="Reduzir movimento"
-          subtitle="Troca deslizes e zooms por dissolves"
-          trailing={<Switch label="Reduzir movimento" checked={reduceMotion} onCheckedChange={setReduceMotion} />}
-        />
+      <ListSection>
         {productUpdate ? (
           <ListRow
             leading={<Megaphone className="size-5" />}
@@ -173,35 +46,10 @@ export default function AccountSettings() {
             onClick={openProductUpdate}
           />
         ) : null}
+        <ListRow leading={<HeartHandshake className="size-5" />} title="Regras da comunidade" href="/legal/comunidade" />
+        <ListRow leading={<ScrollText className="size-5" />} title="Termos de uso" href="/legal/termos" />
+        <ListRow leading={<FileText className="size-5" />} title="Política de privacidade" href="/legal/privacidade" />
       </ListSection>
-
-      <ListSection title="Privacidade" footer="Anotações são sempre privadas.">
-        <ListRow
-          title="Biblioteca"
-          subtitle="Quem pode ver seus jogos"
-          trailing={
-            <span className={hidden}>
-              <RowSelect
-                label="Visibilidade da biblioteca"
-                disabled={locked}
-                value={preferences.library_visibility}
-                options={LIBRARY_VISIBILITY}
-                onValueChange={(library_visibility) => void update({ library_visibility }, "Visibilidade atualizada")}
-              />
-            </span>
-          }
-        />
-      </ListSection>
-
-      <ListSection title="Conta">
-        <ListRow
-          leading={<ShieldCheck className="size-5" />}
-          title="Senha, e-mail e duas etapas"
-          href="/conta/seguranca"
-        />
-      </ListSection>
-
-      <AccountDataControls />
 
       <ListSection>
         <ListRow
@@ -210,6 +58,8 @@ export default function AccountSettings() {
           onClick={() => void releaseBrowserPush().then(signOut)}
         />
       </ListSection>
+
+      <PlatformsSheet open={consolesOpen} onOpenChange={setConsolesOpen} />
     </Page>
   );
 }

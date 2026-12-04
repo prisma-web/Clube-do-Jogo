@@ -1,7 +1,9 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
+import { Suspense, useLayoutEffect } from "react";
+import { emitUrlChange } from "@/hooks/use-url-state";
 
 const AuthenticatedApp = dynamic(() =>
   import("./authenticated-app").then((mod) => mod.AuthenticatedApp),
@@ -16,8 +18,21 @@ function isPublicPath(pathname: string) {
   );
 }
 
+function UrlChanges() {
+  const navigation = useSearchParams();
+  useLayoutEffect(emitUrlChange, [navigation]);
+  return null;
+}
+
 export function AppFrame({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   if (isPublicPath(pathname)) return <>{children}</>;
-  return <AuthenticatedApp>{children}</AuthenticatedApp>;
+  return (
+    <>
+      <Suspense fallback={null}>
+        <UrlChanges />
+      </Suspense>
+      <AuthenticatedApp>{children}</AuthenticatedApp>
+    </>
+  );
 }

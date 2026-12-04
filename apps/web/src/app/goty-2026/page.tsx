@@ -1,22 +1,14 @@
-"use client";
+import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { GotyScreen } from "@/components/goty/goty-screen";
 
-import { useEffect } from "react";
-import { useRouter } from "next/navigation";
-import { useClub } from "@/components/club-provider";
-import { LEGACY_CLUB_ID } from "@clube-do-jogo/data";
+export const metadata: Metadata = { title: "GOTY 2026" };
 
-export default function Goty2026Redirect() {
-  const { clubs, loading } = useClub();
-  const router = useRouter();
-  const slug = loading ? undefined : clubs.find((club) => club.id === LEGACY_CLUB_ID)?.slug || null;
-  useEffect(() => {
-    if (slug === undefined) return;
-    if (!slug) {
-      router.replace("/clubes");
-      return;
-    }
-    const tab = new URLSearchParams(window.location.search).get("tab");
-    router.replace(`/c/${slug}/goty${tab === "seu-goty" ? "?aba=seu-goty" : ""}`);
-  }, [router, slug]);
-  return <div className="min-h-[60svh]" role="status" aria-label="Abrindo o GOTY" />;
+export default async function Goty2026Page({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  if ((await searchParams).tab === "seu-goty") redirect("/goty-2026?aba=seu-goty");
+  return <GotyScreen />;
 }

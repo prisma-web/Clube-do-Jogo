@@ -1,0 +1,231 @@
+"use client";
+
+import { memo } from "react";
+import { Ellipsis } from "lucide-react";
+import { GAME_STATUS_LABELS, type GameStatus } from "@clube-do-jogo/domain";
+import Link from "@/components/app-link";
+import { statusIcons } from "@/components/diary/game-status-menu";
+import { gameHref } from "@/components/diary/parts";
+import { personal, useDiary } from "@/components/diary/scope";
+import { holdList } from "@/components/ui/hold-list";
+import { holdTriggerClass, type QuickMenu } from "@/components/ui/hold-press";
+import { Poster } from "@/components/ui/poster";
+import { useQuickMenu } from "@/components/ui/quick-menu";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useGameView, type GameView } from "@/hooks/use-game-view";
+import { useGradualList } from "@/hooks/use-gradual-list";
+import type { DiaryGame } from "@/lib/diary";
+import { cn } from "@/lib/utils";
+import { useGameMarks, useGameMenu, type GameAction, type GameMenuSubject } from "./game-wheel";
+
+export interface GameEntry {
+  game: DiaryGame;
+  href?: string;
+  hideYear?: boolean;
+  meta?: React.ReactNode;
+  note?: string | null;
+  rank?: number;
+  actions?: readonly GameAction[];
+}
+
+const FIRST_PAINT = { grid: 8, list: 14 } as const;
+const gridClass = "grid grid-cols-2 gap-x-3 gap-y-4 sm:grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] sm:gap-x-4 sm:gap-y-6";
+const rowsClass = "card divide-y divide-separator overflow-hidden";
+const coverRadius = "rounded-[clamp(0px,calc(var(--r-card)-6px),12px)]";
+const rowClass = "flex min-h-[67px] min-w-0 flex-1 items-center gap-3 py-[6px] pl-4";
+const coverMark = "pointer-events-none absolute top-1.5 grid size-6 place-items-center rounded-full bg-black/65 text-white";
+
+type ItemProps = {
+  entry: GameEntry;
+  status: GameStatus | null;
+  favorite: boolean;
+  showStatus: boolean;
+  menu: ((subject: GameMenuSubject) => QuickMenu) | null;
+};
+
+function useItem({ entry, status, favorite, menu }: ItemProps) {
+  const { game, actions } = entry;
+  const spec = () => (menu ? menu({ game, status, favorite, extra: actions }) : null);
+  const hold = useQuickMenu(spec, { hold: "wheel", anchor: "pointer", key: "menu" });
+  return {
+    link: {
+      href: entry.href ?? gameHref(game.id),
+      draggable: false,
+      ...(menu && { ...hold, "aria-keyshortcuts": "Shift+F10" }),
+    },
+    more: (className: string) =>
+      menu && (
+        <button
+          type="button"
+          aria-label={`Ações rápidas de ${game.title}`}
+          aria-haspopup="menu"
+          onClick={(event) => holdList.openFrom(menu({ game, status, favorite, extra: actions }), event.currentTarget)}
+          className={cn(
+            "grid place-items-center rounded-full text-label-3 outline-none transition-[color,background-color,opacity] duration-150 hover:bg-fill-3 hover:text-label focus-visible:bg-fill-3 focus-visible:text-label focus-visible:opacity-100 press:scale-90 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-focus-within:opacity-100",
+            className,
+          )}
+        >
+          <Ellipsis aria-hidden className="size-4" />
+        </button>
+      ),
+  };
+}
+
+function StatusMark({ status, className, iconClassName }: { status: GameStatus; className?: string; iconClassName: string }) {
+  const Icon = statusIcons[status];
+  return (
+    <span role="img" aria-label={`Status: ${GAME_STATUS_LABELS[status]}`} className={className}>
+      <Icon aria-hidden className={iconClassName} strokeWidth={2.4} />
+    </span>
+  );
+}
+
+const GameCard = memo(function GameCard(props: ItemProps) {
+  const { entry, status, showStatus } = props;
+  const { game, hideYear, meta, note, rank } = entry;
+  const { link, more } = useItem(props);
+  return (
+    <li className="@container group relative min-w-0">
+      <Link {...link} className={cn(holdTriggerClass, "block", coverRadius)}>
+        <Poster
+          src={game.image_url}
+          title={game.title}
+          className={cn(
+            "aspect-[264/374] w-full shadow-[0_10px_22px_-12px_rgb(0_0_0/0.7),inset_0_0_0_0.5px_var(--separator)] transition-transform duration-200 press:scale-[0.97] [@media(hover:hover)]:motion-safe:group-hover:-translate-y-0.5",
+            coverRadius,
+          )}
+        />
+        <span className="block pr-8 pt-2">
+          <span className="line-clamp-2 text-footnote font-semibold leading-tight text-label [overflow-wrap:anywhere]">{game.title}</span>
+          <span className="mt-0.5 flex min-h-4 min-w-0 items-center gap-2 text-caption text-label-2">
+            {!hideYear && game.release_year ? <span className="tabular">{game.release_year}</span> : null}
+            {meta}
+          </span>
+        </span>
+        {note && <span className="mt-1 line-clamp-2 text-caption text-label-2 [overflow-wrap:anywhere]">{note}</span>}
+      </Link>
+      <span className="absolute -right-0.5 top-[calc(141.667cqw+0.25rem)]">{more("hit size-7")}</span>
+      {rank && (
+        <span className={cn(coverMark, "tabular left-1.5 text-footnote font-semibold")} aria-label={`Posição ${rank}`}>
+          {rank}
+        </span>
+      )}
+      {showStatus && status && <StatusMark status={status} className={cn(coverMark, "right-1.5")} iconClassName="size-3.5" />}
+    </li>
+  );
+});
+
+export function GameRowBody({ game, hideYear, meta, note, rank }: Omit<GameEntry, "href" | "actions">) {
+  return (
+    <>
+      {rank && (
+        <span className="tabular w-6 shrink-0 text-center text-headline text-label-2" aria-label={`Posição ${rank}`}>
+          {rank}
+        </span>
+      )}
+      <Poster src={game.image_url} title={game.title} thumb className="w-[40px]" />
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-subhead font-medium text-label">{game.title}</span>
+        <span className="mt-0.5 flex h-[1.125rem] min-w-0 items-center gap-2 text-footnote text-label-2">
+          {!hideYear && game.release_year ? <span className="tabular">{game.release_year}</span> : null}
+          {meta}
+        </span>
+        {note && <span className="mt-0.5 line-clamp-2 text-footnote text-label-2 [overflow-wrap:anywhere]">{note}</span>}
+      </span>
+    </>
+  );
+}
+
+const GameRow = memo(function GameRow(props: ItemProps) {
+  const { entry, status, showStatus } = props;
+  const { link, more } = useItem(props);
+  return (
+    <li className="group relative flex items-center">
+      <Link
+        {...link}
+        className={cn(holdTriggerClass, rowClass, "pr-12 outline-offset-[-2px] transition-colors duration-100 hover:bg-fill-4 active:bg-fill-3")}
+      >
+        <GameRowBody
+          game={entry.game}
+          hideYear={entry.hideYear}
+          rank={entry.rank}
+          note={entry.note}
+          meta={
+            <>
+              {entry.meta}
+              {showStatus && status && <StatusMark status={status} iconClassName="size-3.5" />}
+            </>
+          }
+        />
+      </Link>
+      {more("absolute right-1 top-1/2 size-11 -translate-y-1/2")}
+    </li>
+  );
+});
+
+export const GameCollection = personal(function GameCollection({
+  entries,
+  view: fixed,
+  showStatus = true,
+  ordered,
+  className,
+}: {
+  entries: readonly GameEntry[];
+  view?: GameView;
+  showStatus?: boolean;
+  ordered?: boolean;
+  className?: string;
+}) {
+  const { userId } = useDiary();
+  const [chosen] = useGameView();
+  const view = fixed ?? chosen;
+  const marks = useGameMarks();
+  const menu = useGameMenu();
+  const shown = useGradualList(entries, FIRST_PAINT[view]);
+  const Item = view === "list" ? GameRow : GameCard;
+  const List = ordered ? "ol" : "ul";
+  return (
+    <List className={cn(view === "list" ? rowsClass : gridClass, className)}>
+      {shown.map((entry) => (
+        <Item
+          key={entry.game.id}
+          entry={entry}
+          status={marks.status.get(entry.game.id) ?? null}
+          favorite={marks.favorites.has(entry.game.id)}
+          showStatus={showStatus}
+          menu={userId ? menu : null}
+        />
+      ))}
+    </List>
+  );
+});
+
+export function GameCollectionSkeleton({ count = 8 }: { count?: number }) {
+  const [view] = useGameView();
+  const items = Array.from({ length: count });
+  if (view === "list")
+    return (
+      <ul aria-hidden className={rowsClass}>
+        {items.map((_, index) => (
+          <li key={index} className={rowClass}>
+            <Skeleton className="aspect-[3/4] w-[40px] shrink-0 rounded-[8px]" />
+            <span className="flex-1 space-y-2">
+              <Skeleton className="h-4 w-3/5" />
+              <Skeleton className="h-3 w-1/4" />
+            </span>
+          </li>
+        ))}
+      </ul>
+    );
+  return (
+    <ul aria-hidden className={gridClass}>
+      {items.map((_, index) => (
+        <li key={index}>
+          <Skeleton className={cn("aspect-[264/374] w-full", coverRadius)} />
+          <Skeleton className="mt-2 h-4 w-4/5" />
+          <Skeleton className="mt-1 h-3.5 w-1/3" />
+        </li>
+      ))}
+    </ul>
+  );
+}

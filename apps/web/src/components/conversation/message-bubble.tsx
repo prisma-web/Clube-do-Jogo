@@ -6,12 +6,12 @@ import { Copy, CornerUpLeft, Ellipsis, Pencil, SmilePlus, Trash2 } from "lucide-
 import { parseMentions } from "@clube-do-jogo/domain/mentions";
 import { maskSpoiler, spoilerTagLabel, spoilerVeilLabel, type ClubBadgesByMember, type SpoilerVisibility } from "@clube-do-jogo/domain";
 import { BadgeMedal } from "@/components/club-badges";
-import { PersonAvatar, PersonLink } from "@/components/person-link";
+import { PersonLink } from "@/components/person-link";
 import { useBackDismiss } from "@/hooks/use-back-dismiss";
 import { MenuContent, MenuItem, MenuSeparator } from "@/components/ui/menu";
 import { isPendingMessage, type ThreadMessage } from "@/lib/conversation";
-import { formatMessageTime } from "@/lib/when";
 import { cn } from "@/lib/utils";
+import { MessageFrame, MessageRow } from "./message-row";
 
 export const QUICK_REACTIONS = ["👍", "❤️", "😂", "😮", "😢", "🔥"] as const;
 
@@ -54,12 +54,10 @@ export const MessageBubble = memo(function MessageBubble({
   message,
   myId,
   first,
-  last,
   canWrite,
   canDelete,
   menuOpen,
   highlighted,
-  now,
   spoiler,
   badges,
   actions,
@@ -67,12 +65,10 @@ export const MessageBubble = memo(function MessageBubble({
   message: ThreadMessage;
   myId: string;
   first: boolean;
-  last: boolean;
   canWrite: boolean;
   canDelete: boolean;
   menuOpen: boolean;
   highlighted: boolean;
-  now: number;
   spoiler: SpoilerVisibility;
   badges: ClubBadgesByMember | undefined;
   actions: BubbleActions;
@@ -81,48 +77,30 @@ export const MessageBubble = memo(function MessageBubble({
   const pending = isPendingMessage(message);
   const deleted = Boolean(message.deleted_at);
   const interactive = !pending && !deleted;
-  const time = formatMessageTime(message.created_at, new Date(now));
   useBackDismiss(menuOpen && interactive, () => actions.onMenuChange(null));
 
   return (
-    <li
+    <MessageRow
       id={`message-${message.id}`}
       data-message-id={message.id}
-      className={cn("flex flex-col", mine ? "items-end" : "items-start", first ? "mt-3 first:mt-0" : "mt-0.5")}
+      mine={mine}
+      first={first}
+      author={message.author}
     >
-      {first && !mine && (
-        <p className="mb-1 flex max-w-full items-baseline gap-1.5 pl-[3.25rem] pr-3 text-caption text-label-2">
-          <PersonLink person={message.author} className="truncate font-medium text-label" />
-          <span className="self-center"><BadgeMedal badges={badges} userId={message.user_id} /></span>
-          <time dateTime={message.created_at} className="shrink-0 tabular">
-            {time}
-          </time>
-        </p>
-      )}
-      <div className={cn("flex w-full min-w-0 items-end gap-2", mine && "flex-row-reverse")}>
-        {!mine && (
-          <span className="w-8 shrink-0">
-            {last && (
-              <PersonAvatar person={message.author} decorative avatarClassName="size-8 text-[11px]" />
-            )}
-          </span>
-        )}
-        <div
-          className={cn(
-            "group/bubble flex min-w-0 max-w-[min(88%,34rem)] items-center gap-1",
-            mine && "flex-row-reverse",
-          )}
-        >
-          <div
+      <div className={cn("flex min-w-0 max-w-[min(80%,34rem)] flex-col", mine ? "items-end" : "items-start")}>
+        <div className={cn("group/bubble flex min-w-0 max-w-full items-center gap-1", mine && "flex-row-reverse")}>
+          <MessageFrame
+            mine={mine}
+            first={first}
+            author={message.author}
+            badge={<BadgeMedal badges={badges} userId={message.user_id} />}
+            time={message.created_at}
+            edited={Boolean(message.edited_at) && !deleted}
+            pending={pending}
             onClick={() => {
               if (interactive && window.matchMedia("(pointer: coarse)").matches) actions.onMenuChange(message.id);
             }}
-            className={cn(
-              "min-w-0 rounded-card px-3.5 py-2 text-body text-label transition-shadow duration-300",
-              mine ? "bg-[color-mix(in_srgb,var(--accent)_26%,var(--bg-2))]" : "bg-bg-2 shadow-[var(--card-shadow)]",
-              pending && "opacity-60",
-              highlighted && "shadow-[0_0_0_2px_var(--accent)]",
-            )}
+            className={cn("transition-shadow duration-300", highlighted && "shadow-[inset_0_0_0_2px_var(--accent)]")}
           >
             {message.parent && !deleted && (
               <a
@@ -132,7 +110,7 @@ export const MessageBubble = memo(function MessageBubble({
                   event.stopPropagation();
                   actions.onJump(message.parent!.id);
                 }}
-                className="mb-1.5 block w-full min-w-0 whitespace-normal rounded-[max(0px,calc(var(--r-card)-0.5rem))] bg-fill-3 px-2.5 py-1.5 text-left"
+                className="mb-1.5 mt-0.5 block min-w-0 whitespace-normal rounded-[min(var(--r-card),0.625rem)] bg-fill-3 px-2.5 py-1.5 text-left"
               >
                 <span className="block truncate text-footnote font-medium text-accent-text">
                   {message.parent.user_id === myId ? "Você" : message.parent.name}
@@ -143,7 +121,7 @@ export const MessageBubble = memo(function MessageBubble({
               </a>
             )}
             {deleted ? (
-              <p className="text-callout italic text-label-2">Mensagem apagada</p>
+              <span className="text-callout italic text-label-2">Mensagem apagada</span>
             ) : spoiler === "hidden" ? (
               <button
                 type="button"
@@ -160,15 +138,14 @@ export const MessageBubble = memo(function MessageBubble({
                 </span>
               </button>
             ) : (
-              <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">
+              <span className="whitespace-pre-wrap [overflow-wrap:anywhere]">
                 {spoiler === "revealed" && (
                   <span className="mb-0.5 block text-caption font-semibold text-label-2">{spoilerTagLabel(message.spoiler_hint ?? null)}</span>
                 )}
                 <Body message={message} myId={myId} />
-                {message.edited_at && <span className="ml-1.5 text-caption text-label-2">editada</span>}
-              </p>
+              </span>
             )}
-          </div>
+          </MessageFrame>
           {interactive && (
             <DropdownMenu.Root open={menuOpen} onOpenChange={(open) => actions.onMenuChange(open ? message.id : null)}>
               <DropdownMenu.Trigger
@@ -235,35 +212,30 @@ export const MessageBubble = memo(function MessageBubble({
             </DropdownMenu.Root>
           )}
         </div>
+        {message.reactions.length > 0 && (
+          <div className="relative z-10 -mt-1.5 mb-1 flex flex-wrap gap-1 self-start px-2">
+            {message.reactions.map((reaction) => (
+              <button
+                key={reaction.emoji}
+                type="button"
+                disabled={!canWrite || pending}
+                aria-pressed={reaction.mine}
+                aria-label={`${reaction.emoji} ${reaction.count} ${reaction.count === 1 ? "reação" : "reações"}${reaction.mine ? ", você reagiu" : ""}`}
+                onClick={() => actions.onReact(message, reaction.emoji)}
+                className={cn(
+                  "hit tabular inline-flex h-7 items-center gap-1 rounded-button px-2 text-caption shadow-[0_0_0_2px_var(--bg)] transition-transform press:scale-[0.94]",
+                  reaction.mine
+                    ? "bg-[color-mix(in_srgb,var(--accent)_40%,var(--bg-2))] font-semibold text-label"
+                    : "bg-[color-mix(in_srgb,var(--label)_13%,var(--bg-2))] text-label-2",
+                )}
+              >
+                <span className="text-[0.85rem] leading-none">{reaction.emoji}</span>
+                {reaction.count}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
-      {message.reactions.length > 0 && (
-        <div className={cn("mt-1 flex flex-wrap gap-1", mine ? "justify-end" : "pl-10")}>
-          {message.reactions.map((reaction) => (
-            <button
-              key={reaction.emoji}
-              type="button"
-              disabled={!canWrite || pending}
-              aria-pressed={reaction.mine}
-              aria-label={`${reaction.emoji} ${reaction.count} ${reaction.count === 1 ? "reação" : "reações"}${reaction.mine ? ", você reagiu" : ""}`}
-              onClick={() => actions.onReact(message, reaction.emoji)}
-              className={cn(
-                "hit inline-flex h-7 items-center gap-1 rounded-button px-2 text-footnote tabular transition-colors press:scale-[0.94]",
-                reaction.mine
-                  ? "bg-[color-mix(in_srgb,var(--accent)_26%,var(--bg-2))] font-semibold text-label"
-                  : "bg-fill-3 text-label-2 hover:bg-fill-2",
-              )}
-            >
-              <span className="text-[0.95rem] leading-none">{reaction.emoji}</span>
-              {reaction.count}
-            </button>
-          ))}
-        </div>
-      )}
-      {last && mine && (
-        <p className="mt-1 px-1 text-caption tabular text-label-2">
-          {pending ? "Enviando…" : <time dateTime={message.created_at}>{time}</time>}
-        </p>
-      )}
-    </li>
+    </MessageRow>
   );
 });

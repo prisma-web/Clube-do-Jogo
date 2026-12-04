@@ -48,15 +48,30 @@
   --purple: light-dark(#af52de, #bf5af2);
   --pink: light-dark(#ff2d55, #ff375f);
   --gray: #8e8e93;
-  --medal-gold: #e8bb45;
-  --medal-silver: #cfd5da;
-  --medal-bronze: #dc9d66;
-  --medal-ink: #2b2118;
   --red-solid: light-dark(#d70015, #d92d20);
 
   --accent-solid: var(--accent);
-  --accent-hover: color-mix(in oklab, var(--accent-solid) 88%, var(--label));
   --accent-soft: color-mix(in srgb, var(--accent) 18%, transparent);
+
+  --surface-card: var(--bg-2);
+
+  --button-fill: linear-gradient(180deg, #6feeff, #18e0ff 45%, #10c3e2) #18e0ff;
+  --button-ink: var(--accent-fg);
+  --button-shadow: inset 0 1px 0 rgb(255 255 255 / 55%), 0 0 14px rgb(24 224 255 / 22%);
+  --choice-shadow: none;
+  --choice-on-edge: 0px;
+
+  --medal-1: linear-gradient(145deg, #fff0b3, #f5b82e 55%, #c97f0a);
+  --medal-1-ink: #2a1600;
+  --medal-2: linear-gradient(145deg, #ffffff, #bcc4d4 55%, #858fa3);
+  --medal-2-ink: #12151d;
+  --medal-3: linear-gradient(145deg, #ffc79a, #d9793a 55%, #a34f1c);
+  --medal-3-ink: #210b00;
+  --medal-rest: var(--fill-2);
+  --medal-rest-ink: var(--label);
+  --medal-radius: 999px;
+  --medal-shadow: inset 0 0 0 1px rgb(255 255 255 / 38%), 0 4px 12px rgb(0 0 0 / 38%);
+  --medal-ring: none;
 
   --glass-bg: color-mix(in srgb, var(--bg-raised) 74%, transparent);
   --glass-bg-strong: color-mix(in srgb, var(--bg-raised) 90%, transparent);
@@ -107,7 +122,6 @@
   --color-separator: var(--separator);
   --color-accent: var(--accent);
   --color-accent-solid: var(--accent-solid);
-  --color-accent-hover: var(--accent-hover);
   --color-accent-fg: var(--accent-fg);
   --color-accent-soft: var(--accent-soft);
   --color-accent-text: var(--accent-text);

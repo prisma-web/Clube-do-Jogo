@@ -9,6 +9,7 @@ import {
   discoverSourceLabels,
   exploreSource,
   gameDescriptionFallback,
+  gotyAudienceLabels,
   gotyCategorySectionLabels,
   gotyEventStatusLabels,
   libraryQuickFilterLabels,
@@ -63,6 +64,7 @@ test('pins the visible names of domain concepts', () => {
   assert.deepEqual(['popular', 'rated', ''].map(exploreSource), ['recent', 'rated', 'recent']);
   assert.deepEqual(ratingCriterionLabels, { graphics: 'Gráficos', gameplay: 'Gameplay', story: 'História', music: 'Música', fun: 'Diversão' });
   assert.deepEqual(appRoleLabels, { admin: 'Admin', member: 'Usuário comum' });
+  assert.deepEqual(gotyAudienceLabels, { clubs: 'Meus clubes', following: 'Quem eu sigo' });
   assert.deepEqual(gotyCategorySectionLabels, {
     main: 'Principais',
     craft: 'Arte & Técnica',

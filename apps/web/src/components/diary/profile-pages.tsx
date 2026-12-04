@@ -16,7 +16,6 @@ import {
   fetchDiaryPage,
   fetchFollowPeople,
   fetchPersonCard,
-  groupByMonth,
   type FollowDirection,
   type FollowPeople,
 } from "@/lib/diary";
@@ -24,8 +23,9 @@ import type { PersonCard } from "@clube-do-jogo/domain";
 import { FollowButton } from "./follow-button";
 import { ListCard, ListCardSkeleton, ListGrid, useLists } from "./lists";
 import { LogDetailSheet, useLogDetailUrl } from "./log-detail-sheet";
-import { DiaryRow } from "./parts";
-import { useDiaryLogs } from "./profile-diary-sections";
+import { DiaryMonths } from "./parts";
+import { SharedView, useProfileAudience } from "./profile-audience";
+import { ReviewCards, useDiaryLogs } from "./profile-diary-sections";
 import { personal, useDiary } from "./scope";
 
 function usePerson(profileId: string) {
@@ -104,7 +104,7 @@ export const ProfilePeopleScreen = personal(function ProfilePeopleScreen({ profi
                     ? "Você ainda não segue ninguém"
                     : `${name} ainda não segue ninguém`
               }
-              message={self && direction === "following" ? "Em Atividade › Amigos há sugestões das pessoas dos seus clubes." : undefined}
+              message={self && direction === "following" ? "Encontre pessoas em Buscar › Pessoas." : undefined}
             />
           ) : (
             <div className="space-y-2">
@@ -152,8 +152,19 @@ function DiarySkeleton() {
   );
 }
 
-export const ProfileDiaryScreen = personal(function ProfileDiaryScreen({ profileId }: { profileId: string }) {
+function shared<P extends { profileId: string }>(Screen: React.ComponentType<P>) {
+  return personal(function SharedScreen(props: P) {
+    return (
+      <SharedView profileId={props.profileId}>
+        <Screen {...props} />
+      </SharedView>
+    );
+  });
+}
+
+function LogsScreen({ profileId, title, reviews }: { profileId: string; title: string; reviews?: boolean }) {
   const { supabase } = useDiary();
+  const audience = useProfileAudience();
   const { show } = useToast();
   const person = usePerson(profileId);
   const diary = useDiaryLogs(profileId);
@@ -164,7 +175,7 @@ export const ProfileDiaryScreen = personal(function ProfileDiaryScreen({ profile
     if (!diary.data || loadingMore) return;
     setLoadingMore(true);
     try {
-      const page = await fetchDiaryPage(supabase, profileId, { offset: diary.data.entries.length });
+      const page = await fetchDiaryPage(supabase, profileId, { offset: diary.data.entries.length }, audience);
       diary.setData((current) => {
         const known = new Set((current?.entries || []).map((entry) => entry.id));
         return { entries: [...(current?.entries || []), ...page.entries.filter((entry) => !known.has(entry.id))], hasMore: page.hasMore };
@@ -178,32 +189,22 @@ export const ProfileDiaryScreen = personal(function ProfileDiaryScreen({ profile
 
   return (
     <Page width="md">
-      <Header profileId={profileId} title="Diário" person={person.data} />
+      <Header profileId={profileId} title={title} person={person.data} />
       {person.data === null ? (
         <Unavailable />
       ) : (
         <QueryState
           query={diary}
           skeleton={<DiarySkeleton />}
-          empty={<EmptyState icon={<BookOpen />} title="Nenhum registro por aqui" message="Só aparecem os registros que a pessoa compartilha com você." />}
+          empty={<EmptyState icon={<BookOpen />} title="Nada por aqui" message="Só aparece o que a pessoa compartilha com você." />}
         >
           {(page) => (
             <div className="space-y-6">
-              {groupByMonth(page.entries).map((month) => (
-                <section key={month.key} aria-label={month.label}>
-                  <div className="mb-1.5 flex items-end justify-between gap-3 px-4">
-                    <h2 className="list-title">{month.label}</h2>
-                    <span className="tabular text-footnote text-label-2">
-                      {month.entries.length} {month.entries.length === 1 ? "registro" : "registros"}
-                    </span>
-                  </div>
-                  <ul className="card divide-y divide-separator overflow-hidden">
-                    {month.entries.map((entry) => (
-                      <DiaryRow key={entry.id} entry={entry} onOpen={() => detail.show(entry)} />
-                    ))}
-                  </ul>
-                </section>
-              ))}
+              {reviews ? (
+                <ReviewCards entries={page.entries.filter((entry) => entry.review)} onOpen={detail.show} />
+              ) : (
+                <DiaryMonths entries={page.entries} onOpen={detail.show} />
+              )}
               {page.hasMore && (
                 <div className="flex justify-center">
                   <Button variant="gray" loading={loadingMore} onClick={() => void loadMore()}>
@@ -218,9 +219,17 @@ export const ProfileDiaryScreen = personal(function ProfileDiaryScreen({ profile
       <LogDetailSheet entry={detail.entry} onClose={detail.close} author={person.data?.name} />
     </Page>
   );
+}
+
+export const ProfileDiaryScreen = shared(function ProfileDiaryScreen({ profileId }: { profileId: string }) {
+  return <LogsScreen profileId={profileId} title="Últimos jogos" />;
 });
 
-export const ProfileListsScreen = personal(function ProfileListsScreen({ profileId }: { profileId: string }) {
+export const ProfileReviewsScreen = shared(function ProfileReviewsScreen({ profileId }: { profileId: string }) {
+  return <LogsScreen profileId={profileId} title="Resenhas" reviews />;
+});
+
+export const ProfileListsScreen = shared(function ProfileListsScreen({ profileId }: { profileId: string }) {
   const person = usePerson(profileId);
   const lists = useLists(profileId);
   return (

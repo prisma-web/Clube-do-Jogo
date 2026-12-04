@@ -41,6 +41,17 @@ test('a member who skipped versions gets every version since the last one seen, 
   expect(await page.evaluate(key => window.localStorage.getItem(key), seenKey(history.id))).toBe('true');
 });
 
+test('minor changes are a plain list on the last step', async ({ page }) => {
+  const minor = ['Lançamentos começa pelo jogo mais recente.', 'As mensagens têm mais espaço.'];
+  await page.route('**/api/product-update', route => route.fulfill({ json: { update: { ...current, minor } } }));
+  await page.goto('/c/clube-do-jogo?novidades=atual');
+  const dialog = page.getByRole('dialog', { name: `Novidades da ${current.version}` });
+  await dialog.getByRole('button', { name: /Outras mudanças$/ }).click();
+  await expect(dialog.getByRole('heading', { name: 'Outras mudanças' })).toBeVisible();
+  await expect(dialog.getByRole('listitem')).toHaveText(minor);
+  await expect(dialog.getByRole('button', { name: 'Começar' })).toBeVisible();
+});
+
 test('settings reopens the latest release notes', async ({ page }) => {
   await page.goto('/conta');
   await page.getByRole('button', { name: new RegExp(`Novidades da ${current.version}`) }).click();
@@ -60,7 +71,7 @@ test('without release notes there is no dialog and no settings entry', async ({ 
     const answered = page.waitForEvent(answer === 'abort' ? 'requestfailed' : 'requestfinished', request => request.url().endsWith('/api/product-update'));
     await page.goto('/conta?novidades=atual');
     await answered;
-    await expect(page.getByRole('heading', { name: 'Preferências' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Ajustes' })).toBeVisible();
     await expect(page.getByRole('button', { name: /Novidades da/ })).toHaveCount(0);
     await expect(page.getByRole('dialog', { name: /^Novidades da/ })).toHaveCount(0);
   }

@@ -1,20 +1,20 @@
 import type { ReactNode } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
+import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import {
   CLUB_PROGRESS_LABELS,
   cycleGameName,
   cycleTiming,
   groupProgress,
-  progressGroupLabel,
   type ClubCycle,
   type Game,
   type ProgressStatus,
 } from '@clube-do-jogo/domain';
 import { gameCoverUrl } from '@/lib/media';
 import { Avatar } from '@/components/Avatar';
-import { decorPanel, radii, spacing, themedStyles, typography, useThemeColors } from '@/theme';
+import { decorPanel, decorSquare, pressedStyle, radii, spacing, themedStyles, typography, useThemeColors, useThemeFinish } from '@/theme';
 
 export interface ProgressRow {
   user_id: string;
@@ -47,25 +47,30 @@ export function AvatarStack({ people, max = 4, size = 30 }: {
   );
 }
 
-function statusColor(status: ProgressStatus, colors: ReturnType<typeof useThemeColors>) {
-  return status === 'finished' ? colors.emerald400 : status === 'started' ? colors.sky400 : colors.zinc500;
-}
+const FACE = 34;
+const MAX_FACES = 7;
 
-function MemberStrip({ rows, onPress }: { rows: readonly ProgressRow[]; onPress?: () => void }) {
+function MemberFaces({ rows, onPress }: { rows: readonly ProgressRow[]; onPress?: () => void }) {
   const colors = useThemeColors();
   const styles = useStyles();
-  const label = `Progresso do clube: ${rows.map(row => `${row.profile?.name || 'Membro'}, ${CLUB_PROGRESS_LABELS[row.status].toLowerCase()}`).join('; ')}`;
+  const ordered = groupProgress(rows).flatMap(group => group.rows);
+  const shown = ordered.slice(0, ordered.length > MAX_FACES ? MAX_FACES - 1 : MAX_FACES);
+  const rest = ordered.length - shown.length;
+  const label = `Progresso do clube: ${ordered.map(row => `${row.profile?.name || 'Membro'}, ${CLUB_PROGRESS_LABELS[row.status].toLowerCase()}`).join('; ')}`;
   return (
-    <Pressable onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? 'button' : 'summary'} accessibilityLabel={label} style={styles.strip}>
-      {groupProgress(rows).map(group => (
-        <View key={group.status} style={styles.group} importantForAccessibility="no-hide-descendants">
-          <AvatarStack people={group.rows.map(row => ({ ...(row.profile || {}), id: row.user_id }))} />
-          <View style={styles.groupLabelRow}>
-            <View style={[styles.dot, { backgroundColor: statusColor(group.status, colors) }]} />
-            <Text style={styles.groupLabel}>{progressGroupLabel(group.status, group.rows.length)}</Text>
-          </View>
+    <Pressable onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? 'button' : 'summary'} accessibilityLabel={label} style={pressedStyle(styles.faces)}>
+      {shown.map(row => (
+        <View key={row.user_id}>
+          <Avatar uri={row.profile?.avatar_url} crop={row.profile?.avatar_crop as never} name={row.profile?.name} size={FACE} />
+          {row.status === 'not_started' ? null : (
+            <View style={[styles.mark, { backgroundColor: row.status === 'finished' ? colors.emerald400 : colors.sky400 }]}>
+              <Ionicons name={row.status === 'finished' ? 'checkmark' : 'play'} size={10} color={colors.card} />
+            </View>
+          )}
         </View>
       ))}
+      {rest > 0 ? <View style={styles.moreFaces}><Text style={styles.moreFacesText}>+{rest}</Text></View> : null}
+      {onPress ? <Ionicons name="chevron-forward" size={16} color={colors.zinc400} style={styles.facesArrow} /> : null}
     </Pressable>
   );
 }
@@ -79,6 +84,7 @@ export function CycleHero({ game, cycle, past = false, rows, onPressProgress, ac
   actions?: ReactNode;
 }) {
   const styles = useStyles();
+  const finish = useThemeFinish();
   const router = useRouter();
   const cover = game.image_url?.trim() || null;
   const name = cycleGameName(cycle, { withYear: past });
@@ -87,6 +93,11 @@ export function CycleHero({ game, cycle, past = false, rows, onPressProgress, ac
 
   return (
     <View style={styles.hero} accessibilityLabel={`${name}: ${game.title}`}>
+      <View style={[styles.backdrop, styles.panel]} pointerEvents="none">
+        {cover ? <Image source={{ uri: gameCoverUrl(cover) }} style={styles.glow} contentFit="cover" blurRadius={40} accessible={false} /> : null}
+        <View style={styles.shade} />
+        <View style={[StyleSheet.absoluteFill, finish.card]} />
+      </View>
       <View style={styles.top}>
         <Pressable onPress={openGame} accessibilityRole="button" accessibilityLabel={`Ficha de ${game.title}`} style={styles.coverWrap}>
           {cover ? (
@@ -101,14 +112,18 @@ export function CycleHero({ game, cycle, past = false, rows, onPressProgress, ac
           {timing ? <Text style={styles.timing}>{timing}</Text> : null}
         </View>
       </View>
-      <View style={styles.stripSlot}>{rows && rows.length ? <MemberStrip rows={rows} onPress={onPressProgress} /> : null}</View>
       {actions}
+      {rows?.length ? <MemberFaces rows={rows} onPress={onPressProgress} /> : actions ? <View style={styles.faces} /> : null}
     </View>
   );
 }
 
 const useStyles = themedStyles((colors, { decor }) => ({
-  hero: { gap: spacing.lg, borderRadius: radii.xxl, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.card, padding: spacing.lg, ...decorPanel(decor, 'hero') },
+  hero: { gap: spacing.lg, borderRadius: radii.xxl, borderWidth: 1, borderColor: colors.hairline, padding: spacing.lg, ...decorPanel(decor, 'hero') },
+  backdrop: { ...StyleSheet.absoluteFill, overflow: 'hidden', borderRadius: radii.xxl, ...decorSquare(decor) },
+  panel: { backgroundColor: decor?.panel ?? colors.card },
+  glow: { ...StyleSheet.absoluteFill, opacity: 0.22 },
+  shade: { ...StyleSheet.absoluteFill, experimental_backgroundImage: `linear-gradient(180deg, ${decor?.panel ?? colors.card} 40%, ${decor?.panel ?? colors.card}00)` },
   top: { flexDirection: 'row', gap: spacing.lg },
   coverWrap: { width: 116, alignSelf: 'flex-start', borderRadius: radii.lg, overflow: 'hidden', backgroundColor: colors.zinc900 },
   cover: { width: '100%', aspectRatio: 3 / 4 },
@@ -118,12 +133,11 @@ const useStyles = themedStyles((colors, { decor }) => ({
   name: { fontSize: 14, color: colors.zinc400 },
   title: { ...typography.h1, fontSize: 26, lineHeight: 30, color: colors.foreground },
   timing: { fontSize: 14, fontWeight: '600', color: colors.foreground },
-  stripSlot: { minHeight: 56 },
-  strip: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.xl, rowGap: spacing.md },
-  group: { alignItems: 'flex-start', gap: 6 },
-  groupLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  dot: { width: 8, height: 8, borderRadius: 4 },
-  groupLabel: { fontSize: 13, color: colors.zinc300, fontWeight: '600' },
+  faces: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44 },
+  mark: { position: 'absolute', right: -3, bottom: -3, width: 16, height: 16, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  moreFaces: { width: FACE, height: FACE, borderRadius: FACE / 2, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.zinc800 },
+  moreFacesText: { fontSize: 12, fontWeight: '700', color: colors.zinc300 },
+  facesArrow: { marginLeft: 'auto' },
   stack: { flexDirection: 'row', alignItems: 'center' },
   stackItem: { borderWidth: 2, borderColor: colors.card },
   stackMore: { borderRadius: radii.full, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.zinc800, borderWidth: 2, borderColor: colors.card },

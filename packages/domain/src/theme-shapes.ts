@@ -46,8 +46,6 @@ export interface ThemeDecor {
   readonly panelDeep: string;
   readonly ownedPanel: string;
   readonly line: string;
-  readonly medals: readonly [string, string, string];
-  readonly medalEdge: string;
   readonly shadows: ThemeDecorShadows;
 }
 
@@ -89,8 +87,6 @@ export const themeShapes: Record<ThemeId, ThemeShape> = {
       panelDeep: '#c9c3ad',
       ownedPanel: '#bfc1aa',
       line: 'rgba(75, 65, 61, 0.42)',
-      medals: ['#4b413d', '#665c55', '#805746'],
-      medalEdge: '#c7c1aa',
       shadows: {
         card: inkShadow(5, 16),
         control: inkShadow(3, 18),
@@ -117,8 +113,6 @@ export const themeShapes: Record<ThemeId, ThemeShape> = {
       panelDeep: '#f5e9c8',
       ownedPanel: '#e6f2d2',
       line: '#9c7650',
-      medals: ['#e3b341', '#d5dde2', '#e0a46c'],
-      medalEdge: '#ffffff',
       shadows: {
         card: stepShadow(4, 22),
         control: stepShadow(3, 26),

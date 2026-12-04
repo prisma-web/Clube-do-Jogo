@@ -1,6 +1,6 @@
 import { removeTestData } from "./cleanup";
 
-const BASE = "http://127.0.0.1:43122";
+const BASE = process.env.CLUBE_E2E_URL || "http://127.0.0.1:43122";
 
 async function warmUp() {
   const health = await fetch(`${BASE}/api/health`).catch(() => null);
@@ -21,7 +21,10 @@ async function warmUp() {
     "/jogos",
     `/jogos/${game}`,
     `/jogos/${game}/anotacoes`,
-    "/diario",
+    "/inicio",
+    "/biblioteca",
+    "/biblioteca/jogos",
+    "/biblioteca/diario",
     "/atividade",
     "/perfil",
     `/perfil/${id}`,

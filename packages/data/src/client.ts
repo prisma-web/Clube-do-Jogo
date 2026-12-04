@@ -4,6 +4,7 @@ import {
   buildMonthClosing,
   byChoice,
   choiceParticipants,
+  compareClassProgress,
   compareRankingItems,
   countChoices,
   isVoteChoice,
@@ -41,6 +42,7 @@ import { readApiJson, type ApiTransport } from './api';
 import { CLUB_REQUIRED_MESSAGE } from './club-scope';
 import { isClubManager, readActiveMemberIds, type ClubRole } from './clubs';
 import { readComments } from './comments';
+import { ExploreDataClient } from './explore';
 import { GotyDataClient } from './goty';
 import { RetrospectiveDataClient } from './retrospective';
 import { readClubBadges, type ClubBadgesQuery } from './badges';
@@ -676,6 +678,7 @@ function libraryFromRows(
 
 export class DataClient {
   readonly demo: DemoStore;
+  readonly explore: ExploreDataClient;
   readonly goty: GotyDataClient;
   readonly retrospective: RetrospectiveDataClient;
   readonly rankingFormula: RankingFormula;
@@ -689,6 +692,7 @@ export class DataClient {
     this.demo = options.demo || new DemoStore();
     this.rankingFormula = options.rankingFormula || 'preference';
     this.clubId = options.clubId || null;
+    this.explore = new ExploreDataClient(this.supabase, this.api);
     this.goty = new GotyDataClient(this.supabase, this.demo);
     this.retrospective = new RetrospectiveDataClient(this.supabase, this.demo, this.clubId);
   }
@@ -1065,11 +1069,11 @@ export class DataClient {
           .eq('cycle_month', input.month)
           .eq('game_id', input.gameId);
         if (error) throw error;
-        return (data || []) as unknown as GameProgress[];
+        return ((data || []) as unknown as GameProgress[]).sort(compareClassProgress);
       }
       const memberIds = this.clubId ? await readActiveMemberIds(client, this.clubId) : [input.userId];
       const [{ data: profiles, error: profilesError }, { data: progress, error: progressError }] = await Promise.all([
-        client.from('profiles').select('id, name, avatar_url, avatar_crop').in('id', memberIds).order('name'),
+        client.from('profiles').select('id, name, avatar_url, avatar_crop').in('id', memberIds),
         client.from('game_progress').select('*').eq('game_id', input.gameId).in('user_id', memberIds),
       ]);
       if (profilesError) throw profilesError;
@@ -1089,7 +1093,7 @@ export class DataClient {
           finished_at: row?.finished_at || null,
           profile,
         } satisfies GameProgress;
-      });
+      }).sort(compareClassProgress);
     });
   }
 
