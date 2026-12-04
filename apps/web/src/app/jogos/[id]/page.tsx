@@ -503,7 +503,7 @@ function GamePage() {
           <CustomGameSheet
             open={customEditOpen}
             onOpenChange={setCustomEditOpen}
-            clubs={[customClub]}
+            club={customClub}
             game={game}
             onSaved={(saved) => gameQuery.setData(saved)}
           />

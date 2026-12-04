@@ -100,6 +100,22 @@ export function glideTarget(scrollHeight: number, clientHeight: number, room: nu
   return Math.max(0, scrollHeight - clientHeight - room + keyboard);
 }
 
+export const SHEET_READABLE = 120;
+
+export interface SheetBox {
+  height: number;
+  bodyTop: number;
+  bodyHeight: number;
+  footer: number;
+  edge: number;
+}
+
+export function sheetLift(sheet: SheetBox, keyboard: number, screen: number, raised: boolean) {
+  const left = sheet.height - keyboard - sheet.footer - sheet.bodyTop;
+  if (!raised && left >= Math.min(sheet.bodyHeight, SHEET_READABLE)) return 0;
+  return Math.round(Math.max(0, Math.min(keyboard - sheet.edge, screen * 0.92 - sheet.height)));
+}
+
 export interface Band {
   top: number;
   bottom: number;
@@ -121,6 +137,8 @@ let cover = 0;
 let moving = false;
 let steadyHeight = 0;
 let lastPointer = "";
+let raised: { sheet: HTMLElement; by: number } | null = null;
+let raisedSize: ResizeObserver | null = null;
 const subscribers = new Set<() => void>();
 const notify = () => subscribers.forEach((subscriber) => subscriber());
 
@@ -171,6 +189,41 @@ function visibleBand(): Band {
   return { top: viewport.offsetTop, bottom: viewport.offsetTop + viewport.height };
 }
 
+function lowerSheet() {
+  raised?.sheet.style.removeProperty("--sheet-lift");
+  raised = null;
+  raisedSize?.disconnect();
+  raisedSize = null;
+}
+
+function liftSheet() {
+  if (height === 0 || !window.matchMedia("(width < 40rem)").matches) return lowerSheet();
+  const field = focusedTextField();
+  const sheet = field?.closest("[data-kb-ride]") ? null : field?.closest<HTMLElement>(".ui-sheet");
+  const body = sheet?.querySelector<HTMLElement>("[data-kb-pad]");
+  if (!sheet || !body) return;
+  if (raised && raised.sheet !== sheet) lowerSheet();
+  const by = sheetLift(
+    {
+      height: sheet.offsetHeight,
+      bodyTop: body.offsetTop,
+      bodyHeight: body.clientHeight,
+      footer: sheet.querySelector<HTMLElement>("[data-kb-ride]")?.offsetHeight ?? 0,
+      edge: parseFloat(getComputedStyle(sheet).paddingBottom) || 0,
+    },
+    height,
+    steadyHeight,
+    Boolean(raised),
+  );
+  if (!by && !raised) return;
+  if (!raised) {
+    raisedSize = new ResizeObserver(liftSheet);
+    raisedSize.observe(sheet);
+  }
+  raised = { sheet, by };
+  sheet.style.setProperty("--sheet-lift", `${by}px`);
+}
+
 export function revealField(field: HTMLElement) {
   if (document.activeElement !== field) return;
   if (field.closest("[data-composer-dock], [data-radix-popper-content-wrapper]")) return;
@@ -181,15 +234,17 @@ export function revealField(field: HTMLElement) {
     const rider = field.closest(".ui-sheet")?.querySelector<HTMLElement>("[data-kb-ride]");
     if (rider) band.bottom -= rider.offsetHeight;
   }
+  const rising = raised?.sheet.contains(field) ? steadyHeight - raised.by - raised.sheet.getBoundingClientRect().bottom : 0;
   if (scroller !== document.scrollingElement) {
     const box = scroller.getBoundingClientRect();
-    band.top = Math.max(band.top, box.top);
-    band.bottom = Math.min(band.bottom, box.bottom);
+    band.top = Math.max(band.top, box.top + rising);
+    band.bottom = Math.min(band.bottom, box.bottom + rising);
   }
   const style = getComputedStyle(scroller);
   band.top += parseFloat(style.scrollPaddingTop) || 0;
   band.bottom -= (parseFloat(style.scrollPaddingBottom) || 0) + REVEAL_GAP;
-  const delta = revealDelta(field.getBoundingClientRect(), band);
+  const { top, bottom } = field.getBoundingClientRect();
+  const delta = revealDelta({ top: top + rising, bottom: bottom + rising }, band);
   if (Math.abs(delta) >= 1) scroller.scrollBy({ top: delta, behavior: prefersReducedMotion() ? "instant" : "smooth" });
 }
 
@@ -340,6 +395,7 @@ function installOverlayPath(vk: VirtualKeyboard, root: HTMLElement, touch: Media
     if (next === height) return;
     const rising = next > height;
     height = next;
+    liftSheet();
     style.setProperty("--kb", `${next}px`);
     style.setProperty("--kb-ride", `${next}px`);
     setMoving(timers);
@@ -386,6 +442,7 @@ function installOverlayPath(vk: VirtualKeyboard, root: HTMLElement, touch: Media
     delete root.dataset.kbOpen;
     vk.overlaysContent = false;
     height = 0;
+    lowerSheet();
     steadyHeight = 0;
     moving = false;
     notify();
@@ -396,7 +453,10 @@ function installOverlayPath(vk: VirtualKeyboard, root: HTMLElement, touch: Media
     const field =
       event.target instanceof HTMLElement && event.target.matches(TEXT_FIELD_SELECTOR) ? event.target : null;
     if (!field) return;
-    if (height > 0) revealField(field);
+    if (height > 0) {
+      liftSheet();
+      revealField(field);
+    }
     if (heard) return;
     window.clearTimeout(timers.probe);
     timers.probe = window.setTimeout(() => {

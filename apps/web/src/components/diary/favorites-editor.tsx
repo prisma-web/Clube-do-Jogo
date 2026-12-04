@@ -63,10 +63,8 @@ function Editor({
         </Button>
         <GamePicker
           taken={new Set(byId.keys())}
-          onPick={(game) => {
-            setDraft((list) => [{ game, position: null, hidden: false, created_at: new Date().toISOString() }, ...list]);
-            setPicking(false);
-          }}
+          onPick={(game) => setDraft((list) => [{ game, position: null, hidden: false, created_at: new Date().toISOString() }, ...list])}
+          onRemove={(game) => setDraft((list) => list.filter((entry) => entry.game.id !== game.id))}
         />
       </div>
     );

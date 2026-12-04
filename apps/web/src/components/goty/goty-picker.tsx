@@ -19,6 +19,7 @@ import { Sheet } from "@/components/ui/sheet";
 import { ListSkeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { useDelayedFlag } from "@/hooks/use-delayed-flag";
 import { apiFetch } from "@/lib/api-client";
 
 const fold = (value: string) => value.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().trim();
@@ -78,6 +79,7 @@ export function GotyPickerSheet({
   }, [allYears, debounced, isDemo, key, open]);
 
   const loading = !results || results.key !== key;
+  const searching = useDelayedFlag(open && loading);
 
   function close() {
     setQuery("");
@@ -99,8 +101,15 @@ export function GotyPickerSheet({
       title={category ? category.name : "Escolher jogo"}
     >
       <div className="space-y-4 pb-2 pt-1">
-        {category?.description && <p className="text-subhead text-label-2">{category.description}</p>}
-        {current && (
+        <SearchField
+          value={query}
+          onValueChange={setQuery}
+          busy={searching}
+          label={allYears ? "Buscar jogo" : "Buscar jogo de 2026"}
+          placeholder={allYears ? "Buscar jogo" : "Jogos de 2026"}
+        />
+        {!query && category?.description && <p className="text-subhead text-label-2">{category.description}</p>}
+        {!query && current && (
           <ListSection title="Sua escolha">
             <ListRow
               leading={<Poster thumb src={currentCover ?? current.game_image_url} title={current.game_title} className="my-1.5 w-10" />}
@@ -113,14 +122,6 @@ export function GotyPickerSheet({
             />
           </ListSection>
         )}
-        <SearchField value={query} onValueChange={setQuery} label={allYears ? "Buscar jogo" : "Buscar jogo de 2026"} placeholder={allYears ? "Buscar jogo" : "Jogos de 2026"} />
-        <ListSection>
-          <ListRow
-            title="Outros anos"
-            subtitle="Para um jogo de 2026 que o catálogo registra em outro ano"
-            trailing={<Switch label="Outros anos" checked={allYears} onCheckedChange={setAllYears} />}
-          />
-        </ListSection>
         {results?.error && <Notice tone="error">{results.error}</Notice>}
         {loading ? (
           <ListSkeleton count={4} />
@@ -153,6 +154,13 @@ export function GotyPickerSheet({
             })}
           </ListSection>
         )}
+        <ListSection>
+          <ListRow
+            title="Outros anos"
+            subtitle="Para um jogo de 2026 que o catálogo registra em outro ano"
+            trailing={<Switch label="Outros anos" checked={allYears} onCheckedChange={setAllYears} />}
+          />
+        </ListSection>
       </div>
     </Sheet>
   );

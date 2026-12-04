@@ -27,7 +27,7 @@ export function AddGameToVoteSheet({ visible, onClose, ranking, onChoose }: {
   const games = useMemo(() => (hasQuery ? searchQuery.data ?? [] : []), [hasQuery, searchQuery.data]);
 
   return (
-    <Sheet visible={visible} title="Adicionar jogo à votação" onClose={onClose}>
+    <Sheet visible={visible} title="Adicionar jogo à votação" onClose={onClose} fullHeight>
       <View style={styles.body}>
         <View style={styles.searchField}>
           <Ionicons name="search" size={16} color={colors.zinc600} />
@@ -71,7 +71,7 @@ export function AddGameToVoteSheet({ visible, onClose, ranking, onChoose }: {
 }
 
 const useStyles = themedStyles(colors => ({
-  body: { padding: spacing.lg, gap: spacing.md },
+  body: { flex: 1, padding: spacing.lg, gap: spacing.md },
   searchField: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -84,7 +84,7 @@ const useStyles = themedStyles(colors => ({
     paddingHorizontal: spacing.md,
   },
   searchInput: { flex: 1, color: colors.foreground, fontSize: 14 },
-  results: { maxHeight: 420 },
+  results: { flex: 1 },
   resultsContent: { gap: spacing.sm },
   resultCard: { gap: spacing.sm },
   emptyText: { ...typography.small, color: colors.zinc500, textAlign: 'center', paddingVertical: spacing.xxl },

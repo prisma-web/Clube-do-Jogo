@@ -286,7 +286,14 @@ function Detail({ detail }: { detail: ListDetail }) {
       )}
 
       <Sheet open={adding} onOpenChange={setAdding} title="Adicionar à lista" description={list.title}>
-        <GamePicker taken={taken} onPick={(game) => void actions.addListItem(list, game, { quiet: true })} />
+        <GamePicker
+          taken={taken}
+          onPick={(game) => actions.addListItem(list, game, { quiet: true })}
+          onRemove={(game) => {
+            const entry = byId.get(game.id);
+            return entry && actions.removeListItem(list, entry, { quiet: !entry.note });
+          }}
+        />
       </Sheet>
       <ListEditorSheet open={editing} onOpenChange={setEditing} list={list} />
       <NoteSheet entry={noteFor} onClose={() => setNoteFor(null)} onSave={(entry, note) => void actions.setListItemNote(list, entry, note)} />

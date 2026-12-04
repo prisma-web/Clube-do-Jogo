@@ -100,6 +100,9 @@ export async function searchCustomGames(
   return (data || []) as Game[];
 }
 
+export const matchesSearch = (game: Pick<Game, "title">, term: string) =>
+  game.title.toLocaleLowerCase("pt-BR").includes(term.toLocaleLowerCase("pt-BR"));
+
 export function withCustomGames<T extends { id: string }>(custom: readonly T[], catalog: readonly T[]): T[] {
   const seen = new Set(custom.map((game) => game.id));
   return [...custom, ...catalog.filter((game) => !seen.has(game.id))];

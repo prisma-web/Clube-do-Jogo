@@ -70,7 +70,7 @@ export function EveryoneFeed() {
                 <GameShelf label="Vêm aí" entries={upcoming.map(datedEntry)} />
               </HomeSection>
             )}
-            {people.length > 0 && (
+            {user && people.length > 0 && (
               <HomeSection title="Pessoas para seguir" href="/jogos?em=pessoas">
                 <CommunityPeople people={people.slice(0, PEOPLE)} />
               </HomeSection>

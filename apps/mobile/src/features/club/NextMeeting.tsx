@@ -4,8 +4,10 @@ import { Ionicons } from '@expo/vector-icons';
 import { RSVP_LABELS, dayKey, formatDayMonth, formatTime, type ClubMeetingSummary, type RsvpStatus } from '@clube-do-jogo/domain';
 import { Sheet, SheetScrollView } from '@/components/Sheet';
 import { SheetRow } from '@/components/SheetRow';
+import { useApp } from '@/state/app-provider';
 import { useMeetingAnswer } from '@/state/club-queries';
 import { decorOutline, pressedStyle, radii, spacing, themedStyles, useThemeColors, type ThemeColors } from '@/theme';
+import { shareMeeting } from './share-meeting';
 
 type AnswerLook = { icon: keyof typeof Ionicons.glyphMap; accent: (colors: ThemeColors) => string; ink: (colors: ThemeColors) => string };
 
@@ -20,6 +22,7 @@ const looks: Record<RsvpStatus, AnswerLook> = {
 export function NextMeeting({ meeting }: { meeting: ClubMeetingSummary }) {
   const colors = useThemeColors();
   const styles = useStyles();
+  const { club } = useApp();
   const [day, month] = meeting.starts_at ? formatDayMonth(dayKey(meeting.starts_at)).split(' ') : ['?', ''];
   return (
     <View style={styles.meeting}>
@@ -38,6 +41,16 @@ export function NextMeeting({ meeting }: { meeting: ClubMeetingSummary }) {
             {meeting.counts.going ? <Piece icon="people-outline" label={`${meeting.counts.going} ${meeting.counts.going === 1 ? 'vai' : 'vão'}`} /> : null}
           </View>
         </View>
+        {club ? (
+          <Pressable
+            onPress={() => void shareMeeting(club.slug, meeting.id)}
+            accessibilityRole="button"
+            accessibilityLabel="Compartilhar encontro"
+            style={pressedStyle(styles.share)}
+          >
+            <Ionicons name="share-social-outline" size={20} color={colors.zinc300} />
+          </Pressable>
+        ) : null}
       </View>
       {meeting.status === 'scheduled' ? <MyAnswer meeting={meeting} colors={colors} /> : null}
     </View>
@@ -118,6 +131,7 @@ const useStyles = themedStyles((colors, { decor }) => ({
   date: { width: 52, height: 52, borderRadius: radii.md, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surfaceDeep },
   month: { fontSize: 12, lineHeight: 14, fontWeight: '700', color: colors.violet300 },
   day: { fontSize: 20, lineHeight: 24, fontWeight: '800', color: colors.foreground },
+  share: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   info: { flex: 1, minWidth: 0, gap: spacing.xs },
   title: { fontSize: 16, fontWeight: '700', color: colors.foreground },
   pieces: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.md, rowGap: spacing.xs },

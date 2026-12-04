@@ -12,7 +12,7 @@ import { radii, spacing, themedStyles, useThemeColors } from '@/theme';
 
 export function RegisterGameSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   return (
-    <Sheet visible={visible} title="Registrar um jogo" onClose={onClose}>
+    <Sheet visible={visible} title="Registrar um jogo" onClose={onClose} fullHeight>
       <GamePicker onPick={onClose} />
     </Sheet>
   );
@@ -58,8 +58,8 @@ function GamePicker({ onPick }: { onPick: () => void }) {
 }
 
 const useStyles = themedStyles(colors => ({
-  picker: { padding: spacing.lg, gap: spacing.md, minHeight: 420 },
+  picker: { padding: spacing.lg, gap: spacing.md, flex: 1 },
   search: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, height: 44, borderRadius: radii.full, paddingHorizontal: spacing.md, backgroundColor: colors.surfaceDeep },
   input: { flex: 1, color: colors.foreground, fontSize: 15 },
-  results: { maxHeight: 460 },
+  results: { flex: 1 },
 }));

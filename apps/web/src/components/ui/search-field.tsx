@@ -10,12 +10,21 @@ export const SearchField = forwardRef<
     value: string;
     onValueChange: (value: string) => void;
     label: string;
+    busy?: boolean;
     containerClassName?: string;
   }
->(function SearchField({ value, onValueChange, label, className, containerClassName, ...props }, ref) {
+>(function SearchField({ value, onValueChange, label, busy = false, className, containerClassName, ...props }, ref) {
   return (
-    <div className={cn("relative min-w-0", containerClassName)}>
-      <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 size-[1.125rem] -translate-y-1/2 text-label-3" />
+    <div data-search-field="" className={cn("relative min-w-0", containerClassName)}>
+      {busy ? (
+        <span
+          role="status"
+          aria-label="Buscando"
+          className="pointer-events-none absolute left-3 top-[calc(50%-0.5625rem)] z-10 size-[1.125rem] animate-spin rounded-full border-2 border-label-3 border-r-transparent"
+        />
+      ) : (
+        <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 z-10 size-[1.125rem] -translate-y-1/2 text-label-3" />
+      )}
       <input
         ref={ref}
         type="search"
@@ -24,7 +33,7 @@ export const SearchField = forwardRef<
         value={value}
         onChange={(event) => onValueChange(event.target.value)}
         className={cn(
-          "h-11 w-full appearance-none rounded-field bg-fill-3 pl-10 text-body text-label outline-none transition-shadow placeholder:text-label-3 focus-visible:shadow-[inset_0_0_0_2px_var(--accent)] [&::-webkit-search-cancel-button]:hidden",
+          "relative h-11 w-full appearance-none rounded-field bg-fill-3 pl-10 text-body text-label outline-none transition-shadow placeholder:text-label-3 focus-visible:shadow-[inset_0_0_0_2px_var(--accent)] [&::-webkit-search-cancel-button]:hidden",
           value ? "pr-10" : "pr-3",
           className,
         )}
