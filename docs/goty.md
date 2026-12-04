@@ -38,8 +38,7 @@ nenhuma linha muda e não há duplicata a resolver.
 ## Site e app
 
 - Site `/goty-2026` (`?aba=seu-goty`) e app `/goty-2026` (`?tab=seu-goty`). `/c/<slug>/goty` e
-  `/goty-2026?tab=seu-goty` redirecionam. A entrada é o cartão no Início (site e app); no site, também o cartão da
-  aba Agora do clube.
+  `/goty-2026?tab=seu-goty` redirecionam. A entrada é o cartão no Início (site e app).
 - O GOTY de uma pessoa abre por link: site `?modal=palpites&item=<id>` e
   `?aba=seu-goty&modal=goty-membro&item=<id>`; app `?pessoa=<id>` (Bolão).
 - Ranking e mural têm o filtro "Meus clubes" ou "Quem eu sigo" (`gotyAudienceView`), que só aparece quando a
