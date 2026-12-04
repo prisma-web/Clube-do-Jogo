@@ -5,12 +5,19 @@ export type CommunityLog = Extract<FriendActivityItem, { kind: 'log' }>;
 export type CommunityList = Extract<FriendActivityItem, { kind: 'list' }>;
 export type GameCardData = CommunityLog['game'];
 
+export type SuggestionReason =
+  | { kind: 'follows_me' }
+  | { kind: 'club'; name: string }
+  | { kind: 'followed_by'; name: string; others: number }
+  | { kind: 'favorite'; title: string };
+
 export interface CommunityPerson extends PersonCard {
   bio: string | null;
   is_self: boolean;
   i_follow: boolean;
   follows_me: boolean;
   favorites: CommunityList['list']['covers'];
+  reason?: SuggestionReason | null;
 }
 
 export interface TrendingGame {
@@ -65,6 +72,23 @@ export interface ExploreFriends {
   playing: PlayingNow[];
   activity: CommunityLog[];
   lists: CommunityList[];
+}
+
+export const PEOPLE_SUGGESTIONS = { title: 'Sugestões para você', limit: 30 } as const;
+export const ACTIVE_PEOPLE = { title: 'Ativos recentemente', limit: 12 } as const;
+
+function suggestionReasonLabel(reason: SuggestionReason): string {
+  switch (reason.kind) {
+    case 'follows_me': return 'Segue você';
+    case 'club': return `Do clube ${reason.name}`;
+    case 'followed_by': return `Seguido por ${reason.name}${reason.others > 0 ? ` e mais ${reason.others}` : ''}`;
+    case 'favorite': return `Também gosta de ${reason.title}`;
+  }
+}
+
+export function personDetail({ reason, bio, follows_me }: Pick<CommunityPerson, 'reason' | 'bio' | 'follows_me'>): string | null {
+  if (reason) return suggestionReasonLabel(reason);
+  return bio || (follows_me ? suggestionReasonLabel({ kind: 'follows_me' }) : null);
 }
 
 export const HOME_SECTION_MINIMUM: Record<keyof ExploreHome, number> = {

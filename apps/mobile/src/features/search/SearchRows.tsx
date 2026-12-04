@@ -2,7 +2,7 @@ import { memo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
-import { countGames, type CommunityList, type CommunityPerson } from '@clube-do-jogo/domain';
+import { countGames, personDetail, type CommunityList, type CommunityPerson } from '@clube-do-jogo/domain';
 import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/Button';
 import { imageArrival } from '@/lib/image-arrival';
@@ -14,7 +14,7 @@ export const PersonRow = memo(function PersonRow({ person }: { person: Community
   const styles = useStyles();
   const { push } = useRouter();
   const { following, toggle, pending, failed } = useFollowPerson(person);
-  const detail = failed ? 'Não foi possível salvar. Tente de novo.' : person.bio || (person.follows_me ? 'Segue você' : null);
+  const detail = failed ? 'Não foi possível salvar. Tente de novo.' : personDetail(person);
   return (
     <View style={styles.row}>
       <Pressable
