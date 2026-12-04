@@ -228,7 +228,7 @@ export function ShowcaseStage({
   const slot = panels.length ? band.width / panels.length : 0;
 
   return (
-    <div className="sticky top-0 z-30 -mx-4 bg-bg shadow-[0_0.5px_0_var(--separator)]">
+    <div className="relative z-30 -mx-4 bg-bg [@media(min-height:800px)]:sticky [@media(min-height:800px)]:top-0 shadow-[0_0.5px_0_var(--separator)]">
       <div ref={outer} className="relative w-full overflow-hidden" style={{ height: size.bottom * scale || FALLBACK_HEIGHT }}>
         <div
           ref={inner}
