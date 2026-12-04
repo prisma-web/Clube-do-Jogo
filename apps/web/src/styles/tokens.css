@@ -54,6 +54,7 @@
   --accent-soft: color-mix(in srgb, var(--accent) 18%, transparent);
 
   --surface-card: var(--bg-2);
+  --bubble-mine: color-mix(in srgb, var(--accent) 26%, var(--bg-2));
 
   --button-fill: linear-gradient(180deg, #6feeff, #18e0ff 45%, #10c3e2) #18e0ff;
   --button-ink: var(--accent-fg);
