@@ -1,4 +1,4 @@
-import { FAVORITE_SLOTS, type BackdropFraming } from '@clube-do-jogo/domain';
+import { FAVORITE_SLOTS, favoriteGenres, type BackdropFraming, type ProfileGenre } from '@clube-do-jogo/domain';
 import type { DataSupabaseClient, Json } from './supabase';
 
 export interface ShowcaseGame {
@@ -13,9 +13,12 @@ export interface ProfileShowcase {
   tone: string | null;
   framing: Record<string, BackdropFraming> | null;
   intensity: number | null;
+  genres: ProfileGenre[];
 }
 
-export const DEFAULT_SHOWCASE: ProfileShowcase = { gameIds: null, games: [], tone: null, framing: null, intensity: null };
+export type ProfileCover = Omit<ProfileShowcase, 'genres'>;
+
+export const DEFAULT_SHOWCASE: ProfileShowcase = { gameIds: null, games: [], tone: null, framing: null, intensity: null, genres: [] };
 
 const UNDEFINED_COLUMN = '42703';
 const UNIQUE_VIOLATION = '23505';
@@ -45,6 +48,7 @@ function showcaseOf(data: unknown): ProfileShowcase {
     backdrop_tone?: string | null;
     backdrop_framing?: Record<string, BackdropFraming> | null;
     backdrop_intensity?: number | null;
+    favorite_genres?: string[] | null;
   };
   return {
     gameIds: row.backdrop_game_ids?.length ? row.backdrop_game_ids : null,
@@ -52,10 +56,11 @@ function showcaseOf(data: unknown): ProfileShowcase {
     tone: row.backdrop_tone ?? null,
     framing: row.backdrop_framing && typeof row.backdrop_framing === 'object' ? row.backdrop_framing : null,
     intensity: typeof row.backdrop_intensity === 'number' ? row.backdrop_intensity : null,
+    genres: favoriteGenres(row.favorite_genres),
   };
 }
 
-export async function saveProfileShowcase(supabase: DataSupabaseClient, userId: string, showcase: ProfileShowcase): Promise<void> {
+export async function saveProfileShowcase(supabase: DataSupabaseClient, userId: string, showcase: ProfileCover): Promise<void> {
   const { error } = await supabase
     .from('profiles')
     .update({
@@ -65,6 +70,11 @@ export async function saveProfileShowcase(supabase: DataSupabaseClient, userId: 
       backdrop_intensity: showcase.intensity,
     })
     .eq('id', userId);
+  if (error) throw error;
+}
+
+export async function saveFavoriteGenres(supabase: DataSupabaseClient, userId: string, genres: readonly ProfileGenre[]): Promise<void> {
+  const { error } = await supabase.from('profiles').update({ favorite_genres: genres.length ? [...genres] : null }).eq('id', userId);
   if (error) throw error;
 }
 

@@ -6,8 +6,8 @@ import {
   type QueryClient,
 } from '@tanstack/react-query';
 import { randomUUID } from 'expo-crypto';
-import { fetchProfileShowcase, saveFavoriteArrangement, saveProfileShowcase, type NotificationEntry, type ProfileShowcase } from '@clube-do-jogo/data';
-import type { DiaryVisibility, GameStatus, ProfileStats } from '@clube-do-jogo/domain';
+import { DEFAULT_SHOWCASE, fetchProfileShowcase, saveFavoriteArrangement, saveFavoriteGenres, saveProfileShowcase, type NotificationEntry, type ProfileCover, type ProfileShowcase } from '@clube-do-jogo/data';
+import type { DiaryVisibility, GameStatus, ProfileGenre, ProfileStats } from '@clube-do-jogo/domain';
 import { getMobileSupabaseClient } from '@/platform';
 import { useAppInternal } from './app-provider';
 import { exploreKey, markHomeFollow } from './explore-cache';
@@ -315,7 +315,7 @@ export function useProfileShowcase(userId?: string) {
 
 export function useSaveProfileShowcase() {
   const context = useAppInternal();
-  return useMutation<void, Error, ProfileShowcase>({
+  return useMutation<void, Error, ProfileCover>({
     mutationFn: async showcase => {
       if (context.isDemo) return;
       await saveProfileShowcase(account(), me(context), showcase).catch((error: unknown) => {
@@ -323,9 +323,26 @@ export function useSaveProfileShowcase() {
       });
     },
     onSuccess: (_data, showcase) => {
-      context.queryClient.setQueryData(diaryKey(context, 'showcase', me(context)), showcase);
+      patchShowcase(context, showcase);
     },
   });
+}
+
+export function useSaveFavoriteGenres() {
+  const context = useAppInternal();
+  return useMutation<void, Error, ProfileGenre[]>({
+    mutationFn: genres =>
+      saveFavoriteGenres(account(), me(context), genres).catch((error: unknown) => {
+        throw new Error(diaryErrorMessage(error));
+      }),
+    onSuccess: (_data, genres) => {
+      patchShowcase(context, { genres });
+    },
+  });
+}
+
+function patchShowcase(context: ReturnType<typeof useAppInternal>, patch: Partial<ProfileShowcase>) {
+  context.queryClient.setQueryData<ProfileShowcase>(diaryKey(context, 'showcase', me(context)), current => ({ ...DEFAULT_SHOWCASE, ...current, ...patch }));
 }
 
 export function useArrangeFavorites() {

@@ -1,8 +1,8 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { ChevronLeft, Heart, Palette, Pencil, Share2, UserRound } from "lucide-react";
-import { DEFAULT_SHOWCASE, fetchProfileShowcase, saveProfileShowcase, type ProfileShowcase } from "@clube-do-jogo/data";
+import { ChevronLeft, Gamepad2, Heart, Palette, Pencil, Share2, Tags, UserRound } from "lucide-react";
+import { DEFAULT_SHOWCASE, fetchProfileShowcase, saveProfileShowcase, type ProfileCover, type ProfileShowcase } from "@clube-do-jogo/data";
 import { automaticCover, backdropFraming, backdropGames, backdropIntensity, backdropTone, isFavoriteHidden } from "@clube-do-jogo/domain";
 import { overMediaButton } from "@/components/game-hero";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
@@ -14,16 +14,20 @@ import type { ProfileWithGames } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { FavoritesEditor, useFavorites } from "./favorites-editor";
 import { FavoritesShowcase, FavoritesShowcaseSkeleton } from "./favorites-showcase";
+import { followPill, FollowPill } from "./follow-button";
+import { GenresSheet } from "./genres-sheet";
+import { PlatformsSheet, useMyPlatforms } from "./platforms-sheet";
+import { ProfileFinished, ProfileTastes } from "./profile-about";
+import { useProfileAudience } from "./profile-audience";
 import { BACKDROP_OVERHANG, IDENTITY_OVER_BAND, ProfileBackdrop } from "./profile-backdrop";
 import { useDiaryLogs, useProfileStats } from "./profile-diary-sections";
 import { ProfileMenu } from "./profile-menu";
+import { ProfileNumbers } from "./profile-numbers";
 import { personal, useDiary } from "./scope";
 import { ShowcaseEditor } from "./showcase-editor";
 
 const BAND =
-  "shrink-0 -mx-4 -mt-[calc(0.75rem+var(--page-header-safe,0px))] h-[clamp(9rem,calc(28*var(--svh)),16rem)] sm:-mx-8 sm:h-56 min-[900px]:mx-0 min-[900px]:mt-0 min-[900px]:h-64";
-const OWN_SCREEN = "[--fan-row:calc(20*var(--svh))] max-sm:min-h-[calc(100*var(--svh)-1rem)]";
-const SHARED_SCREEN = "[--fan-row:calc(15.5*var(--svh))] max-sm:min-h-[calc(100*var(--svh)-var(--tabbar-h)-2rem)]";
+  "shrink-0 -mx-4 -mt-[calc(0.75rem+var(--page-header-safe,0px))] h-[clamp(9rem,calc(22*var(--svh)),13rem)] sm:-mx-8 sm:h-56 min-[900px]:mx-0 min-[900px]:mt-0 min-[900px]:h-64";
 const BACKDROP_BOX = cn("inset-x-0 top-0", BACKDROP_OVERHANG);
 
 export const ProfileHero = personal(function ProfileHero({
@@ -31,6 +35,7 @@ export const ProfileHero = personal(function ProfileHero({
   mine,
   name,
   library,
+  platforms,
   identity,
   backHref,
   onEditProfile,
@@ -39,6 +44,7 @@ export const ProfileHero = personal(function ProfileHero({
   mine: boolean;
   name: string;
   library: ProfileWithGames["library"];
+  platforms: ProfileWithGames["platforms"];
   identity: React.ReactNode;
   backHref: string;
   onEditProfile?: () => void;
@@ -53,6 +59,11 @@ export const ProfileHero = personal(function ProfileHero({
   );
   const [editingFavorites, setEditingFavorites] = useState(false);
   const [editingShowcase, setEditingShowcase] = useState(false);
+  const [editingGenres, setEditingGenres] = useState(false);
+  const [editingPlatforms, setEditingPlatforms] = useState(false);
+  const audience = useProfileAudience();
+  const myPlatforms = useMyPlatforms();
+  const genres = showcase.data?.genres ?? [];
   const goBack = useAppBack(backHref);
   const frameRef = useRef<HTMLDivElement>(null);
 
@@ -80,10 +91,10 @@ export const ProfileHero = personal(function ProfileHero({
     if (result === "failed") toast.show({ message: "Não foi possível compartilhar agora.", tone: "error" });
   }
 
-  async function saveShowcase(next: ProfileShowcase, message: string) {
+  async function saveShowcase(next: ProfileCover, message: string) {
     const previous = showcase.data ?? DEFAULT_SHOWCASE;
     await saveProfileShowcase(supabase, userId!, next);
-    showcase.setData(next);
+    showcase.setData({ ...next, genres });
     setEditingShowcase(false);
     toast.show({
       message,
@@ -96,7 +107,7 @@ export const ProfileHero = personal(function ProfileHero({
   }
 
   return (
-    <div className={cn("relative flex flex-col", profileId === userId ? OWN_SCREEN : SHARED_SCREEN)}>
+    <div className="relative">
       <div className={cn("relative", BAND)}>
         <div ref={frameRef} aria-hidden className={cn("pointer-events-none invisible absolute", BACKDROP_BOX)} />
         {!loading && (
@@ -108,7 +119,7 @@ export const ProfileHero = personal(function ProfileHero({
             className={cn(BACKDROP_BOX, "min-[900px]:rounded-t-card")}
           />
         )}
-        <div className="absolute inset-x-0 top-0 z-30 flex items-start justify-between p-3 max-[900px]:fixed pt-[calc(0.75rem+var(--page-header-safe,0px))] sm:px-8 min-[900px]:px-4">
+        <div className="profile-bar pointer-events-none absolute inset-x-0 top-0 z-30 flex items-start [&>*]:pointer-events-auto justify-between p-3 max-[900px]:fixed pt-[calc(0.75rem+var(--page-header-safe,0px))] sm:px-8 min-[900px]:px-4">
           <button type="button" aria-label="Voltar" onClick={goBack} className={cn("hit", overMediaButton)}>
             <ChevronLeft aria-hidden strokeWidth={2.4} />
           </button>
@@ -130,6 +141,12 @@ export const ProfileHero = personal(function ProfileHero({
                   <MenuItem icon={<Palette />} onSelect={() => setEditingShowcase(true)}>
                     Editar capa
                   </MenuItem>
+                  <MenuItem icon={<Tags />} onSelect={() => setEditingGenres(true)}>
+                    Gêneros preferidos
+                  </MenuItem>
+                  <MenuItem icon={<Gamepad2 />} onSelect={() => setEditingPlatforms(true)}>
+                    Meus consoles
+                  </MenuItem>
                 </MenuContent>
               </Menu>
               <button type="button" aria-label="Compartilhar perfil" title="Compartilhar perfil" onClick={() => void shareProfile()} className={cn("hit", overMediaButton)}>
@@ -137,17 +154,46 @@ export const ProfileHero = personal(function ProfileHero({
               </button>
             </div>
           ) : (
-            profileId !== userId && <ProfileMenu profileId={profileId} name={name} onShare={() => void shareProfile()} />
+            <div className="flex gap-3">
+              {audience ? (
+                <span className={followPill}>{audience.follower ? "Seguindo" : "Seguir"}</span>
+              ) : (
+                profileId !== userId && (
+                  <>
+                    <FollowPill userId={profileId} name={name} />
+                    <ProfileMenu profileId={profileId} name={name} onShare={() => void shareProfile()} />
+                  </>
+                )
+              )}
+            </div>
           )}
         </div>
       </div>
       <div className={cn("relative", IDENTITY_OVER_BAND)}>
         {identity}
+        <ProfileNumbers profileId={profileId} />
       </div>
-      <div className="my-auto pt-4 sm:pt-6">{loading ? <FavoritesShowcaseSkeleton /> : <FavoritesShowcase games={shown} />}</div>
+      <div className="mt-3 space-y-4 sm:mt-5">
+        {loading ? <FavoritesShowcaseSkeleton /> : <FavoritesShowcase games={shown} />}
+        <ProfileFinished profileId={profileId} />
+      </div>
+      <div className="mt-8 empty:hidden">
+        <ProfileTastes genres={genres} platforms={mine ? (myPlatforms.data ?? platforms) : platforms} />
+      </div>
       {mine && (
         <>
           <FavoritesEditor open={editingFavorites} onOpenChange={setEditingFavorites} />
+          <PlatformsSheet open={editingPlatforms} onOpenChange={setEditingPlatforms} />
+          <GenresSheet
+            open={editingGenres}
+            onOpenChange={setEditingGenres}
+            genres={genres}
+            onSaved={(next) => {
+              showcase.setData({ ...(showcase.data ?? DEFAULT_SHOWCASE), genres: next });
+              setEditingGenres(false);
+              toast.show({ message: "Gêneros salvos" });
+            }}
+          />
           <ShowcaseEditor
             open={editingShowcase}
             onOpenChange={setEditingShowcase}

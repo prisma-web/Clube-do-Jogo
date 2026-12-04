@@ -66,6 +66,22 @@
   100% { transform: translateY(16px) rotate(-6deg); }
 }
 
+@supports (animation-timeline: scroll()) {
+  @media (max-width: 899.98px) {
+    .profile-bar::before {
+      content: "";
+      position: absolute;
+      inset: 0 0 -0.75rem;
+      z-index: -1;
+      background: linear-gradient(to bottom, var(--bg) 70%, transparent);
+      animation: profile-bar linear both;
+      animation-timeline: scroll(root);
+      animation-range: 9rem 14rem;
+    }
+  }
+}
+@keyframes profile-bar { from { opacity: 0; } }
+
 .media-stage { background: rgb(0 0 0 / 0.92); }
 .media-control {
   color: rgb(255 255 255 / 0.92);

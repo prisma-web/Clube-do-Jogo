@@ -7,6 +7,8 @@ import { useApp } from '@/state/app-provider';
 import { useUpdateProfile } from '@/state/profile-queries';
 import { spacing, themedStyles } from '@/theme';
 import { FavoritesSheet } from './FavoritesSheet';
+import { GenresSheet } from './GenresSheet';
+import { PlatformPicker } from './PlatformPicker';
 import { ProfileEditSheet } from './ProfileEditSheet';
 import { VitrineEditor } from './VitrineEditor';
 
@@ -14,7 +16,7 @@ export function VitrineEditing({ profile, onClose }: { profile: Profile; onClose
   const styles = useStyles();
   const { isDemo } = useApp();
   const update = useUpdateProfile();
-  const { layer, open } = useSheetLayer<'menu' | 'person' | 'cover' | 'favorites'>('menu');
+  const { layer, open } = useSheetLayer<'menu' | 'person' | 'cover' | 'favorites' | 'genres' | 'platforms'>('menu');
 
   if (layer === 'person') {
     return (
@@ -33,6 +35,8 @@ export function VitrineEditing({ profile, onClose }: { profile: Profile; onClose
   }
   if (layer === 'cover') return <VitrineEditor userId={profile.id} onClose={onClose} />;
   if (layer === 'favorites') return <FavoritesSheet onClose={onClose} />;
+  if (layer === 'genres') return <GenresSheet onClose={onClose} />;
+  if (layer === 'platforms') return <PlatformPicker visible onClose={onClose} />;
   if (layer !== 'menu') return null;
   return (
     <Sheet visible title="Editar vitrine" onClose={onClose}>
@@ -40,6 +44,8 @@ export function VitrineEditing({ profile, onClose }: { profile: Profile; onClose
         <SheetRow icon="person-outline" label="Foto, nome e frase" onPress={() => open('person')} />
         {!isDemo ? <SheetRow icon="images-outline" label="Capa" onPress={() => open('cover')} /> : null}
         {!isDemo ? <SheetRow icon="heart-outline" label="Favoritos" onPress={() => open('favorites')} /> : null}
+        {!isDemo ? <SheetRow icon="pricetags-outline" label="Gêneros preferidos" onPress={() => open('genres')} /> : null}
+        <SheetRow icon="game-controller-outline" label="Meus consoles" onPress={() => open('platforms')} />
       </View>
     </Sheet>
   );

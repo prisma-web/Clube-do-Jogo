@@ -15,7 +15,6 @@ import {
 } from '@clube-do-jogo/domain';
 import { imageArrival } from '@/lib/image-arrival';
 import { gameCoverUrl } from '@/lib/media';
-import { Fade } from '@/components/Fade';
 import { FilterView } from '@/features/themes/FilterView';
 import { useNativeTheme, useThemeColors } from '@/theme';
 import { useDiaryLogs, useFavorites, useProfileShowcase } from '@/state/diary-queries';
@@ -24,6 +23,7 @@ import {
   VITRINE_COVER_SIZE,
   VITRINE_HEIGHT,
   coverTransform,
+  edgeClip,
   vitrineBand,
   vitrinePanels,
   type Size,
@@ -152,7 +152,7 @@ export function VitrineBand({ seed, games, framing, tone, intensity, width, live
           })}
           <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.background, opacity: 0.1 }]} />
           {theme.isLight ? <View style={[StyleSheet.absoluteFill, styles.lightWash]} /> : null}
-          <View style={[StyleSheet.absoluteFill, theme.isLight ? styles.vignetteLight : styles.vignette]} />
+          {theme.isLight ? null : <View style={[StyleSheet.absoluteFill, styles.depth]} />}
         </Animated.View>
       ) : blank ? (
         <>
@@ -161,7 +161,7 @@ export function VitrineBand({ seed, games, framing, tone, intensity, width, live
           {theme.isLight ? <View style={[StyleSheet.absoluteFill, styles.lightWash]} /> : null}
         </>
       ) : null}
-      <Fade color={colors.background} height={96} />
+      <Dissolve color={colors.background} />
       {children}
     </View>
   );
@@ -238,20 +238,33 @@ function Panel({ id, url, geometry, bandWidth, image, framing, live, dimmed, dep
 
 function EdgeClip({ edge, side, bandWidth, children }: { edge: VitrineEdge | null; side: 'left' | 'right'; bandWidth: number; children: ReactNode }) {
   if (!edge) return <>{children}</>;
-  const span = bandWidth * 3;
-  const left = side === 'left' ? edge.x : edge.x - span;
+  const { width, height, outer, inner } = edgeClip(edge, side, { width: bandWidth, height: VITRINE_HEIGHT });
   return (
-    <View style={[styles.clip, { left, width: span, transform: [{ skewX: `${edge.skewDeg}deg` }] }]}>
-      <View style={[styles.clip, { left: -left, width: bandWidth, transform: [{ skewX: `${-edge.skewDeg}deg` }] }]}>
+    <View style={[styles.clip, { width, height, transform: [{ translateX: outer.x }, { translateY: outer.y }, { rotate: `${edge.angle}rad` }] }]}>
+      <View style={[styles.unclip, { width: bandWidth, transform: [{ translateX: inner.x }, { translateY: inner.y }, { rotate: `${-edge.angle}rad` }] }]}>
         {children}
       </View>
+      {side === 'right' ? <View style={styles.seam} /> : null}
     </View>
+  );
+}
+
+function Dissolve({ color }: { color: string }) {
+  return (
+    <View
+      pointerEvents="none"
+      style={[StyleSheet.absoluteFill, {
+        experimental_backgroundImage: `linear-gradient(to top, ${color}, ${color}00 52px), radial-gradient(ellipse 230px 94px at 50% 100%, ${color} 52%, ${color}80 76%, ${color}00 100%)`,
+      }]}
+    />
   );
 }
 
 const styles = StyleSheet.create({
   band: { height: VITRINE_HEIGHT, overflow: 'hidden' },
-  clip: { position: 'absolute', top: 0, height: VITRINE_HEIGHT, overflow: 'hidden' },
+  clip: { position: 'absolute', left: 0, top: 0, overflow: 'hidden' },
+  unclip: { position: 'absolute', left: 0, top: 0, height: VITRINE_HEIGHT },
+  seam: { position: 'absolute', top: 0, bottom: 0, right: 0, width: 16, experimental_backgroundImage: 'linear-gradient(to right, rgba(0,0,0,0), rgba(0,0,0,0.5))' },
   box: { position: 'absolute', top: 0, height: VITRINE_HEIGHT, overflow: 'hidden', isolation: 'isolate' },
   imageFrame: { position: 'absolute', left: 0, top: 0, boxShadow: '0 0 28px rgba(0,0,0,0.7)' },
   fill: { ...StyleSheet.absoluteFill, opacity: 0.55 },
@@ -260,7 +273,6 @@ const styles = StyleSheet.create({
   lighten: { backgroundColor: 'hsl(198, 50%, 9%)', mixBlendMode: 'lighten' },
   panelVignette: { experimental_backgroundImage: 'radial-gradient(ellipse 80% 80% at 50% 45%, transparent 55%, rgba(0,0,0,0.25))' },
   lightWash: { backgroundColor: 'rgba(255,255,255,0.5)' },
-  vignette: { experimental_backgroundImage: 'radial-gradient(ellipse at 50% 40%, transparent 60%, rgba(0,0,0,0.22) 100%)' },
-  vignetteLight: { experimental_backgroundImage: 'radial-gradient(ellipse at 50% 40%, transparent 60%, rgba(0,0,0,0.06) 100%)' },
+  depth: { experimental_backgroundImage: 'linear-gradient(to bottom, rgba(0,0,0,0.35), rgba(0,0,0,0) 50%)' },
   dimmed: { opacity: 0.55 },
 });

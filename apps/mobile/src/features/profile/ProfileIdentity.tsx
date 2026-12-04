@@ -3,7 +3,8 @@ import type { AvatarCrop } from '@clube-do-jogo/domain';
 import { Avatar } from '@/components/Avatar';
 import { radii, spacing, themedStyles, typography } from '@/theme';
 
-const AVATAR_SIZE = 112;
+const AVATAR_SIZE = 96;
+const AVATAR_RING = 4;
 
 export function ProfileIdentity({ name, avatarUrl, avatarCrop }: {
   name: string | null | undefined;
@@ -22,7 +23,7 @@ export function ProfileIdentity({ name, avatarUrl, avatarCrop }: {
 }
 
 const useStyles = themedStyles(colors => ({
-  identity: { alignItems: 'center', marginTop: -(AVATAR_SIZE / 2 + spacing.lg) },
-  avatarRing: { borderRadius: radii.full, borderWidth: 4, borderColor: colors.background },
-  name: { ...typography.h1, marginTop: spacing.sm, textAlign: 'center', color: colors.foreground },
+  identity: { alignItems: 'center', marginTop: -(AVATAR_SIZE + AVATAR_RING) },
+  avatarRing: { borderRadius: radii.full, borderWidth: AVATAR_RING, borderColor: colors.background },
+  name: { ...typography.h1, fontSize: 27, marginTop: spacing.xs, textAlign: 'center', color: colors.foreground },
 }));

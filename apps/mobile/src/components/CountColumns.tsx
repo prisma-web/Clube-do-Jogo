@@ -1,22 +1,32 @@
-import { Text, View, type StyleProp, type ViewStyle } from 'react-native';
-import { themedStyles } from '@/theme';
+import { Pressable, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { pressedStyle, themedStyles } from '@/theme';
 
-export type Count = { key: string; value: string; label: string };
+export type Count<Key extends string = string> = { key: Key; value: string; label: string };
 
-export function CountColumns({ counts, accessibilityLabel, style }: {
-  counts: readonly Count[];
+export function CountColumns<Key extends string>({ counts, onPress, accessibilityLabel, style }: {
+  counts: readonly Count<Key>[];
+  onPress?: (key: Key) => void;
   accessibilityLabel?: string;
   style?: StyleProp<ViewStyle>;
 }) {
   const styles = useStyles();
   return (
     <View style={[styles.row, style]} accessibilityLabel={accessibilityLabel}>
-      {counts.map(({ key, value, label }) => (
-        <View key={key} style={styles.count} accessible accessibilityLabel={`${value} ${label}`}>
-          <Text style={styles.value} numberOfLines={1}>{value}</Text>
-          <Text style={styles.label} numberOfLines={1}>{label}</Text>
-        </View>
-      ))}
+      {counts.map(({ key, value, label }) => {
+        const content = (
+          <>
+            <Text style={styles.value} numberOfLines={1}>{value}</Text>
+            <Text style={styles.label} numberOfLines={1}>{label}</Text>
+          </>
+        );
+        return onPress ? (
+          <Pressable key={key} onPress={() => onPress(key)} accessibilityRole="button" accessibilityLabel={`${value} ${label}`} style={pressedStyle(styles.count)}>
+            {content}
+          </Pressable>
+        ) : (
+          <View key={key} style={styles.count} accessible accessibilityLabel={`${value} ${label}`}>{content}</View>
+        );
+      })}
     </View>
   );
 }

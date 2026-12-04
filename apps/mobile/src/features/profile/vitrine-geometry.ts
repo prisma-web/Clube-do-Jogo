@@ -5,19 +5,30 @@ import {
   type BackdropBand,
   type BackdropFrame,
   type BackdropFraming,
+  type FramePoint,
   type FrameSize,
 } from '@clube-do-jogo/domain';
 
-export const VITRINE_HEIGHT = 248;
-export const VITRINE_CUT = 64;
+export const VITRINE_HEIGHT = 224;
+export const VITRINE_CUT = 56;
 export const VITRINE_COVER_SIZE = { width: 264, height: 374 } as const;
+
+const HAND_OVERLAP = 16;
+const HAND_MARGIN = 16;
 
 export type Size = FrameSize;
 
 export interface VitrineEdge {
   x: number;
   topOffset: number;
-  skewDeg: number;
+  angle: number;
+}
+
+export interface EdgeClipGeometry {
+  width: number;
+  height: number;
+  outer: FramePoint;
+  inner: FramePoint;
 }
 
 export interface VitrinePanelGeometry {
@@ -38,7 +49,7 @@ export interface CoverTransform {
 
 function edge(x: number, lean: number, cut: number, height: number): VitrineEdge {
   const topOffset = lean * cut;
-  return { x, topOffset, skewDeg: (Math.atan((-2 * topOffset) / height) * 180) / Math.PI };
+  return { x, topOffset, angle: Math.atan((2 * topOffset) / height) };
 }
 
 export function vitrineBand(leans: readonly number[], width: number): BackdropBand {
@@ -60,6 +71,24 @@ export function vitrinePanels(band: BackdropBand): VitrinePanelGeometry[] {
   });
 }
 
+export function edgeClip(edge: VitrineEdge, side: 'left' | 'right', band: Size): EdgeClipGeometry {
+  const reach = Math.ceil(Math.hypot(band.width, band.height / 2));
+  const cos = Math.cos(edge.angle);
+  const sin = Math.sin(edge.angle);
+  const inward = (side === 'left' ? reach : -reach) / 2;
+  const center = { x: edge.x + inward * cos, y: band.height / 2 + inward * sin };
+  const toBand = { x: band.width / 2 - center.x, y: band.height / 2 - center.y };
+  return {
+    width: reach,
+    height: reach * 2,
+    outer: { x: center.x - reach / 2, y: center.y - reach },
+    inner: {
+      x: toBand.x * cos + toBand.y * sin + reach / 2 - band.width / 2,
+      y: toBand.y * cos - toBand.x * sin + reach - band.height / 2,
+    },
+  };
+}
+
 export function coverTransform(box: BackdropFrame, image: Size, framing: BackdropFraming): CoverTransform {
   'worklet';
   const { width, height } = coverSize(box, image);
@@ -73,6 +102,13 @@ export function coverTransform(box: BackdropFrame, image: Size, framing: Backdro
     translateY: top + (scale * height) / 2 - height / 2,
     scale,
   };
+}
+
+export function handLayout(count: number, width: number) {
+  const cardWidth = Math.min(150, width * 0.31);
+  const step = cardWidth - HAND_OVERLAP;
+  const total = cardWidth + step * (count - 1);
+  return { cardWidth, step, inset: Math.max(HAND_MARGIN, (width - total) / 2), scrolls: total > width - HAND_MARGIN * 2 };
 }
 
 export function reorderSlot(startSlot: number, dy: number, rowHeight: number, count: number): number {

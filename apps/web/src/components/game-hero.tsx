@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 export const overMediaButton =
   "grid size-9 place-items-center rounded-full bg-[rgb(0_0_0/0.42)] text-[rgb(255_255_255)] backdrop-blur-md transition-[background-color,transform] duration-150 hover:bg-[rgb(0_0_0/0.55)] press:scale-[0.94] [&_svg]:size-[1.15rem]";
 
-const overMediaPill =
+export const overMediaPill =
   "inline-flex h-11 items-center gap-2 rounded-full bg-[rgb(0_0_0/0.45)] px-4 text-body font-semibold text-[rgb(255_255_255)] backdrop-blur-md transition-[background-color,transform] duration-150 hover:bg-[rgb(0_0_0/0.6)] press:scale-[0.96]";
 
 function videoId(url: string | null | undefined) {

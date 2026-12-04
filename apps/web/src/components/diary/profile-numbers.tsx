@@ -6,30 +6,30 @@ import { useProfileAudience } from "./profile-audience";
 import { profileSubPath, useProfileStats } from "./profile-diary-sections";
 import { personal } from "./scope";
 
-const item = "inline-flex min-h-11 items-center gap-1 rounded-button px-3 text-subhead text-label-2";
+const row = "mx-auto mt-2 grid min-h-[3.25rem] w-60 grid-cols-2";
+const cell = "flex min-h-[3.25rem] flex-col items-center justify-center rounded-control text-center";
 const pages = { followers: "seguidores", following: "seguindo" } as const;
 
 export const ProfileNumbers = personal(function ProfileNumbers({ profileId }: { profileId: string }) {
   const audience = useProfileAudience();
   const stats = useProfileStats(profileId);
-  const numbers = stats.data?.visible ? profileNumbers(stats.data) : [];
-  if (stats.isInitialLoading) return <div aria-hidden className="h-11" />;
-  if (!numbers.some(({ key }) => key !== "logs")) return null;
+  if (stats.isInitialLoading) return <div aria-hidden className={row} />;
+  if (!stats.data?.visible) return null;
   return (
-    <ul aria-label="Seguidores" className="flex justify-center">
-      {numbers.map(({ key, value, label }) => {
-        if (key === "logs") return null;
+    <ul aria-label="Seguidores" className={row}>
+      {profileNumbers(stats.data).map(({ key, value, label }) => {
         const content = (
           <>
-            <span className="tabular font-semibold text-label">{value}</span> {label}
+            <span className="tabular text-title3 leading-6 text-label">{value}</span>{" "}
+            <span className="text-footnote text-label-2">{label}</span>
           </>
         );
         return (
           <li key={key}>
             {audience ? (
-              <span className={item}>{content}</span>
+              <span className={cell}>{content}</span>
             ) : (
-              <Link href={profileSubPath(profileId, pages[key])} className={`${item} hover:bg-fill-4 active:bg-fill-4`}>
+              <Link href={profileSubPath(profileId, pages[key])} className={`${cell} hover:bg-fill-4 active:bg-fill-4`}>
                 {content}
               </Link>
             )}

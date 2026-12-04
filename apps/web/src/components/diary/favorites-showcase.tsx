@@ -8,34 +8,31 @@ import type { DiaryGame } from "@/lib/diary";
 import { cn } from "@/lib/utils";
 import { gameHref } from "./parts";
 
-const FAN_MAX = 6;
+const FAN_MAX = 3;
 const coverRadius = "rounded-[calc(var(--r-card)-4px)]";
 const coverDepth = "shadow-[0_16px_30px_-12px_rgb(0_0_0/0.6),0_2px_6px_rgb(0_0_0/0.22)]";
 
 const cardWidth: Record<number, string> = {
-  1: "[--card:min(50vw,calc(1.3*var(--fan-row,20svh)))] sm:[--card:12.5rem]",
-  2: "[--card:min(40vw,calc(1.1*var(--fan-row,20svh)))] sm:[--card:11.5rem]",
-  3: "[--card:min(27vw,var(--fan-row,20svh))] sm:[--card:10.5rem]",
-  4: "max-sm:px-[calc(50%-var(--card)-0.5rem)] max-sm:[--lean:0] [--card:min(40vw,calc(0.75*var(--fan-row,20svh)))] sm:[--card:9.75rem]",
-  5: "max-sm:[--lean:0] [--card:min(27vw,calc(0.75*var(--fan-row,20svh)))] sm:[--card:8.75rem]",
-  6: "max-sm:[--lean:0] [--card:min(27vw,calc(0.75*var(--fan-row,20svh)))] sm:[--card:7.5rem]",
+  1: "[--card:min(36vw,calc(17*var(--svh)),10rem)] sm:[--card:12.5rem]",
+  2: "[--card:min(34vw,calc(17*var(--svh)),9.5rem)] sm:[--card:11.5rem]",
+  3: "[--card:min(32.5vw,calc(17*var(--svh)),8.75rem)] sm:[--card:10.5rem]",
 };
 
-const handWidth = "[--card:min(40vw,calc(1.15*var(--fan-row,20svh)))] sm:[--card:8.75rem]";
+const handWidth = "[--card:min(32.5vw,calc(17*var(--svh)),8.75rem)] sm:[--card:8.75rem]";
 
 function fan(index: number, count: number) {
   const offset = index - (count - 1) / 2;
-  const tilt = count === 1 ? -2 : offset * (count === 2 ? 3 : count >= 5 ? 2.2 : 2.6);
+  const tilt = count === 1 ? -2 : offset * 3;
   return {
     "--tilt": tilt,
-    "--drop": offset * offset * (count >= 5 ? 3 : 4),
-    "--shift": index ? `min(var(--gap), calc((100% - ${count} * var(--card)) / ${count - 1}))` : undefined,
+    "--drop": offset * offset * 4,
+    marginLeft: index ? `min(var(--gap), calc((100% - ${count} * var(--card)) / ${count - 1}))` : undefined,
   } as React.CSSProperties;
 }
 
-const row = "flex justify-center pb-3 pt-1 [--gap:1.25rem] max-sm:flex-wrap max-sm:gap-3 sm:[--lean:0.5]";
+const row = "flex justify-center pb-2 pt-1 [--gap:0.75rem] sm:[--gap:1.25rem]";
 const card =
-  "relative w-[var(--card)] shrink-0 origin-bottom sm:ml-[var(--shift,0px)] [transform:translateY(calc(var(--drop)*var(--lean,1)*1px))_rotate(calc(var(--tilt)*var(--lean,1)*1deg))] transition-transform duration-200 hover:z-10 hover:[transform:translateY(-6px)] focus-within:z-10 focus-within:[transform:translateY(-6px)] motion-reduce:transition-none";
+  "relative w-[var(--card)] shrink-0 origin-bottom [transform:translateY(calc(var(--drop)*1px))_rotate(calc(var(--tilt)*1deg))] transition-transform duration-200 hover:[transform:translateY(-6px)] focus-within:[transform:translateY(-6px)] motion-reduce:transition-none";
 
 function Card({ game, titled }: { game: DiaryGame; titled: boolean }) {
   return (
@@ -63,12 +60,12 @@ export function FavoritesShowcase({ games }: { games: readonly DiaryGame[] }) {
   if (count > FAN_MAX)
     return (
       <section aria-label="Jogos favoritos">
-        <HorizontalScroller className="-mx-4 sm:mx-0" scrollerClassName={cn("pb-5 pt-3", handWidth)} fade={28}>
-          <ul className="flex px-5">
+        <HorizontalScroller className="-mx-4 sm:mx-0" scrollerClassName={cn("pb-4 pt-1", handWidth)} fade={28}>
+          <ul className="mx-auto flex w-max px-4">
             {games.map((game) => (
               <li
                 key={game.id}
-                className="favorite-hand-card relative w-[var(--card)] shrink-0 origin-bottom hover:z-10 focus-within:z-10 [&+&]:-ml-3 sm:[&+&]:ml-3"
+                className="favorite-hand-card relative w-[var(--card)] shrink-0 origin-bottom [&+&]:-ml-3.5"
               >
                 <div className="transition-transform duration-200 hover:-translate-y-1.5 focus-within:-translate-y-1.5 motion-reduce:transition-none">
                   <Card game={game} titled={false} />
@@ -94,9 +91,9 @@ export function FavoritesShowcase({ games }: { games: readonly DiaryGame[] }) {
 
 export function FavoritesShowcaseSkeleton() {
   return (
-    <div aria-busy="true" aria-label="Carregando favoritos" className={cn(row, cardWidth[4])}>
-      {Array.from({ length: 4 }).map((_, index) => (
-        <div key={index} className={card} style={fan(index, 4)}>
+    <div aria-busy="true" aria-label="Carregando favoritos" className={cn(row, cardWidth[3])}>
+      {Array.from({ length: 3 }).map((_, index) => (
+        <div key={index} className={card} style={fan(index, 3)}>
           <Skeleton className={cn("aspect-[3/4] w-full", coverRadius)} />
         </div>
       ))}
