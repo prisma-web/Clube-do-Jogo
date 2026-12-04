@@ -21,16 +21,22 @@ import {
   backdropPanelAt,
   backdropPanelFrame,
   backdropTone,
+  backdropToneColor,
+  backdropToneTints,
   cutGrip,
   cutGripAt,
   framingAfterPan,
   framingAfterZoom,
   framingToStore,
+  hasProfileCover,
   leanAfterDrag,
   leanCut,
+  profileCoverFollowsFavorites,
+  profileCoverTone,
   type BackdropBand,
   type BackdropFraming,
 } from '@clube-do-jogo/domain';
+import { NO_COVER } from '@clube-do-jogo/data';
 import { GameListRow } from '@/components/GameListRow';
 import { confirmDiscard } from '@/components/Sheet';
 import { ErrorState, LoadingState } from '@/components/StateViews';
@@ -41,7 +47,7 @@ import { useProfile } from '@/state/profile-queries';
 import { ProfileIdentity } from './ProfileIdentity';
 import { SortableGames, useGameRowStyles } from './SortableGames';
 import { useFreshRead } from './use-fresh-read';
-import { VitrineBand, framingMap, toneColor, useVitrineData, type LiveFraming, type VitrineGame } from './VitrineBand';
+import { VitrineBand, framingMap, useVitrineData, type LiveFraming, type VitrineGame } from './VitrineBand';
 import {
   VITRINE_COVER_SIZE,
   steppedValue,
@@ -74,11 +80,13 @@ export function VitrineEditor({ userId, onClose }: { userId: string; onClose: ()
             ref={editor}
             userId={userId}
             options={vitrine.options}
-            fixed={Boolean(vitrine.showcase?.gameIds)}
+            suggested={vitrine.suggested}
+            made={hasProfileCover(vitrine.showcase)}
+            followsFavorites={profileCoverFollowsFavorites(vitrine.showcase)}
             initialGames={vitrine.games}
             initialFraming={framingMap(vitrine.games, vitrine.showcase?.framing)}
             initialCuts={vitrine.showcase?.cuts ?? null}
-            initialTone={backdropTone(vitrine.showcase?.tone).key}
+            initialTone={profileCoverTone(vitrine.showcase).key}
             initialIntensity={backdropIntensity(vitrine.showcase?.intensity)}
             onClose={onClose}
           />
@@ -105,14 +113,16 @@ export function VitrineEditor({ userId, onClose }: { userId: string; onClose: ()
 
 function payloadOf(games: readonly VitrineGame[], framing: Readonly<Record<string, BackdropFraming>>, tone: string, intensity: number, cuts: number[] | null) {
   const ids = games.map(game => game.id);
-  return { gameIds: ids.length ? ids : null, games: [...games], tone, intensity, framing: framingToStore(framing, ids), cuts };
+  return { gameIds: ids, games: [...games], tone, intensity, framing: framingToStore(framing, ids), cuts: ids.length ? cuts : null };
 }
 
-function EditorBody({ ref, userId, options, fixed, initialGames, initialFraming, initialCuts, initialTone, initialIntensity, onClose }: {
+function EditorBody({ ref, userId, options, suggested, made, followsFavorites, initialGames, initialFraming, initialCuts, initialTone, initialIntensity, onClose }: {
   ref: Ref<EditorHandle>;
   userId: string;
   options: VitrineGame[];
-  fixed: boolean;
+  suggested: VitrineGame[];
+  made: boolean;
+  followsFavorites: boolean;
   initialGames: VitrineGame[];
   initialFraming: Record<string, BackdropFraming>;
   initialCuts: number[] | null;
@@ -142,11 +152,10 @@ function EditorBody({ ref, userId, options, fixed, initialGames, initialFraming,
   const others = [...byId.values()].filter(game => !order.includes(game.id));
   const tone = backdropTone(toneKey);
   const full = order.length >= FAVORITE_SLOTS;
-  const empty = !chosen.length && others.length > 0;
   const payload = payloadOf(chosen, framing, toneKey, intensity, cuts);
   const dirty = JSON.stringify(payload) !== initial;
   const leans = useMemo(() => backdropLeans(chosen.length, userId, cuts), [chosen.length, cuts, userId]);
-  const canSave = dirty && !empty && !save.isPending;
+  const canSave = dirty && !save.isPending;
 
   const live = useSharedValue<LiveFraming>({ id: null, ...DEFAULT_FRAMING });
   const framingShared = useSharedValue(framing);
@@ -191,7 +200,12 @@ function EditorBody({ ref, userId, options, fixed, initialGames, initialFraming,
   }
 
   function restore() {
-    save.mutate({ ...payload, gameIds: null, games: [], framing: null, cuts: null }, { onSuccess: onClose });
+    save.mutate(NO_COVER, { onSuccess: onClose });
+  }
+
+  function fillWithFavorites() {
+    setOrder(suggested.map(game => game.id));
+    setFraming(current => ({ ...framingMap(suggested, null), ...current }));
   }
 
   function remove(id: string) {
@@ -362,7 +376,7 @@ function EditorBody({ ref, userId, options, fixed, initialGames, initialFraming,
             ? 'Arraste um jogo para enquadrar e um ponto para inclinar o corte. Pince para aproximar, toque duas vezes para voltar ao automático.'
             : chosen.length
               ? 'Arraste para enquadrar, pince para aproximar ou afastar, toque duas vezes para voltar ao automático.'
-              : 'Escolha pelo menos um jogo para a capa.'}
+              : 'Capa só com a cor. Escolha jogos para pôr os desenhos deles.'}
         </Text>
         {cuts && chosen.length > 1 ? (
           <Pressable onPress={() => setCuts(null)} accessibilityRole="button" accessibilityLabel="Voltar aos cortes automáticos" style={pressedStyle(styles.resetCuts)}>
@@ -389,14 +403,19 @@ function EditorBody({ ref, userId, options, fixed, initialGames, initialFraming,
             onDragging={setDragging}
           />
         ) : null}
-        {fixed ? (
+        {followsFavorites ? <Text style={styles.muted}>Acompanha seus favoritos até você mudar algo aqui.</Text> : null}
+        {!chosen.length && suggested.length ? (
+          <Pressable onPress={fillWithFavorites} disabled={save.isPending} accessibilityRole="button" style={pressedStyle(styles.restore)}>
+            <Ionicons name="heart-outline" size={18} color={colors.violet300} />
+            <Text style={styles.restoreLabel}>Usar meus favoritos</Text>
+          </Pressable>
+        ) : null}
+        {made ? (
           <Pressable onPress={restore} disabled={save.isPending} accessibilityRole="button" style={pressedStyle(styles.restore)}>
             <Ionicons name="refresh" size={18} color={colors.violet300} />
-            <Text style={styles.restoreLabel}>Restaurar capa automática</Text>
+            <Text style={styles.restoreLabel}>Voltar à capa padrão</Text>
           </Pressable>
-        ) : (
-          <Text style={styles.muted}>Automática: acompanha seus favoritos até você mudar algo aqui.</Text>
-        )}
+        ) : null}
 
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionTitle}>Outros jogos</Text>
@@ -434,20 +453,20 @@ function EditorBody({ ref, userId, options, fixed, initialGames, initialFraming,
                 accessibilityState={{ checked: selected }}
                 style={styles.swatchTarget}
               >
-                <View style={[styles.swatch, { backgroundColor: entry.saturation > 0 || entry.key === 'accent' ? toneColor(entry, colors.violet400) : `hsl(0, 0%, ${Math.round(42 * entry.depth)}%)` }]}>
+                <View style={[styles.swatch, { backgroundColor: backdropToneColor(entry, colors.violet400, 0.92 * entry.depth) }]}>
                   {selected ? <View style={styles.swatchRing} /> : null}
                 </View>
               </Pressable>
             );
           })}
         </ScrollView>
-        {tone.saturation > 0 || tone.key === 'accent' ? (
+        {backdropToneTints(tone) ? (
           <View style={styles.intensity}>
             <View style={styles.sectionHeader}>
               <Text style={styles.sectionTitle}>Intensidade da cor</Text>
               <Text style={styles.sectionCount}>{intensity}%</Text>
             </View>
-            <IntensitySlider value={intensity} color={toneColor(tone, colors.violet400)} onChange={setIntensity} />
+            <IntensitySlider value={intensity} color={backdropToneColor(tone, colors.violet400)} onChange={setIntensity} />
           </View>
         ) : null}
       </ScrollView>

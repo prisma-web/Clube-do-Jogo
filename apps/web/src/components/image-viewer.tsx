@@ -14,6 +14,7 @@ import { findThumbnail, isOnScreen, revealInStrip, thumbnailFlight, thumbnailRad
 type Props = {
   title: string;
   images: string[];
+  thumbnails?: string[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
   activeIndex: number;
@@ -48,7 +49,7 @@ export function ImageViewer(props: Props) {
   }} />;
 }
 
-function Viewer({ title, images, open, onOpenChange, activeIndex, onActiveIndexChange, captions, onCaption, action, onExited }: Props & { onExited: () => void }) {
+function Viewer({ title, images, thumbnails = images, open, onOpenChange, activeIndex, onActiveIndexChange, captions, onCaption, action, onExited }: Props & { onExited: () => void }) {
   const last = images.length - 1;
   const clampIndex = (value: number) => Math.max(0, Math.min(last, value));
   const [index, setIndex] = useState(() => clampIndex(activeIndex));
@@ -112,7 +113,7 @@ function Viewer({ title, images, open, onOpenChange, activeIndex, onActiveIndexC
     lifted.current = null;
   }, []);
   const lift = useCallback(() => {
-    const image = findThumbnail(images, indexRef.current);
+    const image = findThumbnail(thumbnails, indexRef.current);
     if (image && image === lifted.current?.image) return image;
     putBack();
     if (!image) return null;
@@ -120,7 +121,7 @@ function Viewer({ title, images, open, onOpenChange, activeIndex, onActiveIndexC
     lifted.current = { image, visibility: image.style.visibility };
     image.style.visibility = 'hidden';
     return image;
-  }, [images, putBack]);
+  }, [thumbnails, putBack]);
   useEffect(() => putBack, [putBack]);
 
   const flightTo = useCallback((thumb: HTMLImageElement | null) => {
@@ -145,7 +146,7 @@ function Viewer({ title, images, open, onOpenChange, activeIndex, onActiveIndexC
   useLayoutEffect(() => {
     if (!stage || opened.current) return;
     opened.current = true;
-    const flight = reduced ? null : flightTo(findThumbnail(images, indexRef.current));
+    const flight = reduced ? null : flightTo(findThumbnail(thumbnails, indexRef.current));
     if (flight) {
       crop.current = flight.crop;
       cropped.set(1);

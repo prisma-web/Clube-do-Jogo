@@ -47,7 +47,7 @@ export function ClubGameChangeSheet({ visible, initialGame, onClose, onDecision 
   };
 
   return (
-    <Sheet visible={visible} title={title} onClose={guardedClose}>
+    <Sheet visible={visible} title={title} onClose={guardedClose} fullHeight={!decision && phase.step === 'pick-game'}>
       {decision ? (
         <ClubGameDecisionFlow decision={decision} onDecision={record} onClose={guardedClose} onBusyChange={setFlowBusy} />
       ) : phase.step === 'pick-game' ? (
@@ -254,7 +254,7 @@ function ConfirmChange({ game, preview, setClubGame, onBack, onApplied }: {
 }
 
 const useStyles = themedStyles(colors => ({
-  pickerBody: { padding: spacing.lg, gap: spacing.md, maxHeight: '100%' },
+  pickerBody: { padding: spacing.lg, gap: spacing.md, flex: 1 },
   search: {
     height: 44,
     borderRadius: radii.md,

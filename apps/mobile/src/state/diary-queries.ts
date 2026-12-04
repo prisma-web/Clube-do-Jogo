@@ -6,8 +6,8 @@ import {
   type QueryClient,
 } from '@tanstack/react-query';
 import { randomUUID } from 'expo-crypto';
-import { DEFAULT_SHOWCASE, fetchProfileShowcase, saveFavoriteArrangement, saveFavoriteGenres, saveProfileShowcase, type NotificationEntry, type ProfileCover, type ProfileShowcase } from '@clube-do-jogo/data';
-import type { DiaryVisibility, GameStatus, ProfileGenre, ProfileStats } from '@clube-do-jogo/domain';
+import { DEFAULT_SHOWCASE, fetchProfileShowcase, saveFavoriteArrangement, saveFavoriteGenres, saveProfileShowcase, saveProfileTheme, type NotificationEntry, type ProfileCover, type ProfileShowcase } from '@clube-do-jogo/data';
+import type { DiaryVisibility, GameStatus, ProfileGenre, ProfileStats, ThemeId } from '@clube-do-jogo/domain';
 import { getMobileSupabaseClient } from '@/platform';
 import { useAppInternal } from './app-provider';
 import { exploreKey, markHomeFollow } from './explore-cache';
@@ -337,6 +337,19 @@ export function useSaveFavoriteGenres() {
       }),
     onSuccess: (_data, genres) => {
       patchShowcase(context, { genres });
+    },
+  });
+}
+
+export function useSaveProfileTheme() {
+  const context = useAppInternal();
+  return useMutation<void, Error, ThemeId | null>({
+    mutationFn: theme =>
+      saveProfileTheme(account(), theme).catch((error: unknown) => {
+        throw new Error(diaryErrorMessage(error));
+      }),
+    onSuccess: (_data, theme) => {
+      patchShowcase(context, { theme });
     },
   });
 }

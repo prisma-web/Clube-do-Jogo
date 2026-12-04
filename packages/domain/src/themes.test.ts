@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { DEFAULT_THEME, getSelectableThemes, isThemeId, resolveTheme, themes } from "./themes";
+import { DEFAULT_THEME, getSelectableThemes, isThemeId, resolveTheme, REWARD_THEME_IDS, themes } from "./themes";
 
 test("keeps the six brand-neutral theme ids", () => {
   assert.deepEqual(
@@ -11,11 +11,13 @@ test("keeps the six brand-neutral theme ids", () => {
 });
 
 test("selectable themes expose public entries and only confirmed rewards", () => {
-  assert.deepEqual(getSelectableThemes([]).map((theme) => theme.id), ["original", "deluxe", "retro-tech"]);
+  assert.deepEqual(getSelectableThemes([]).map((theme) => theme.id), ["original", "deluxe", "retro-tech", "peaceful-island"]);
   assert.deepEqual(
     getSelectableThemes(["luminous-grove", "luminous-grove"]).map((theme) => theme.id),
-    ["original", "deluxe", "retro-tech", "luminous-grove"],
+    ["original", "deluxe", "retro-tech", "peaceful-island", "luminous-grove"],
   );
+  assert.deepEqual(getSelectableThemes(["crossing"]), getSelectableThemes([]));
+  assert.deepEqual(REWARD_THEME_IDS, ["luminous-grove", "cosmic-campfire"]);
   assert.equal(isThemeId("peaceful-island"), true);
   assert.equal(isThemeId("missing"), false);
   assert.equal(isThemeId(null), false);

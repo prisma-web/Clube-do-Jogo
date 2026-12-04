@@ -8,6 +8,7 @@ import {
   avatarPreviewOffset,
   DEFAULT_AVATAR_CROP,
   normalizeAvatarCrop,
+  largestImageUrl,
 } from './avatar';
 import type { AvatarCrop } from './types';
 
@@ -187,4 +188,14 @@ test('a área cortada da imagem é a mesma que o editor mostra na moldura', () =
   const frame = { width: 300, height: 400 };
   assert.deepEqual(croppedImageArea({ x: 50, y: 50, zoom: 1 }, frame, { width: 1000, height: 400 }), { x: 350, y: 0, width: 300, height: 400 });
   assert.deepEqual(croppedImageArea({ x: 100, y: 0, zoom: 2 }, frame, { width: 300, height: 400 }), { x: 150, y: 0, width: 150, height: 200 });
+});
+
+test('the enlarged photo asks the host for its large version, and leaves other links alone', () => {
+  for (const [small, large] of [
+    ['https://images.igdb.com/igdb/image/upload/t_cover_big/co65ac.jpg', 'https://images.igdb.com/igdb/image/upload/t_1080p/co65ac.jpg'],
+    ['https://lh3.googleusercontent.com/a/AbC-12=s96-c', 'https://lh3.googleusercontent.com/a/AbC-12=s1024'],
+    ['https://cdn.discordapp.com/avatars/1/a.png?size=128', 'https://cdn.discordapp.com/avatars/1/a.png?size=1024'],
+    ['https://cdn.discordapp.com/avatars/1/a.png', 'https://cdn.discordapp.com/avatars/1/a.png'],
+    ['https://example.com/t_thumb/a.webp', 'https://example.com/t_thumb/a.webp'],
+  ]) assert.equal(largestImageUrl(small), large);
 });

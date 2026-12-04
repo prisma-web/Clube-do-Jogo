@@ -10,7 +10,6 @@ import { DEFAULT_AVATAR_CROP } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Notice, TextArea } from "@/components/ui/form";
 import { Poster } from "@/components/ui/poster";
-import { Select } from "@/components/ui/select";
 import { DiscardGuard, Sheet } from "@/components/ui/sheet";
 import { TextField } from "@/components/ui/text-field";
 import { useToast } from "@/components/ui/toast";
@@ -33,14 +32,14 @@ const THIS_YEAR = new Date().getFullYear();
 export function CustomGameSheet({
   open,
   onOpenChange,
-  clubs,
+  club,
   initialTitle = "",
   game,
   onSaved,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  clubs: readonly Pick<Club, "id" | "name">[];
+  club: Pick<Club, "id" | "name">;
   initialTitle?: string;
   game?: Game | null;
   onSaved: (game: Game) => void;
@@ -48,7 +47,6 @@ export function CustomGameSheet({
   const { isDemo } = useApp();
   const toast = useToast();
   const input = useRef<HTMLInputElement>(null);
-  const [clubId, setClubId] = useState("");
   const [title, setTitle] = useState("");
   const [year, setYear] = useState("");
   const [platform, setPlatform] = useState("");
@@ -63,7 +61,6 @@ export function CustomGameSheet({
   if (open !== wasOpen) {
     setWasOpen(open);
     if (open) {
-      setClubId(game?.custom_club_id || clubs[0]?.id || "");
       setTitle(game?.title || initialTitle.trim());
       setYear(game?.release_year ? String(game.release_year) : "");
       setPlatform(game?.platforms?.[0] || "");
@@ -117,7 +114,6 @@ export function CustomGameSheet({
     if (!cleanTitle) return setError("Dê um nome ao jogo.");
     if (parsedYear !== null && (!Number.isInteger(parsedYear) || parsedYear < 1950 || parsedYear > 2100))
       return setError("Use um ano entre 1950 e 2100.");
-    if (!game && !clubId) return setError("Escolha o clube.");
     setBusy(true);
     setError("");
     try {
@@ -130,7 +126,7 @@ export function CustomGameSheet({
       };
       const saved = game
         ? await updateCustomGame(createClient(), game.id, { ...fields, cover })
-        : await createCustomGame(createClient(), clubId, { ...fields, cover: cover || null });
+        : await createCustomGame(createClient(), club.id, { ...fields, cover: cover || null });
       toast.show({ message: game ? "Jogo atualizado" : `${saved.title} adicionado ao clube` });
       onOpenChange(false);
       onSaved(saved);
@@ -150,15 +146,7 @@ export function CustomGameSheet({
         description={game ? undefined : "Para um jogo que o catálogo ainda não tem."}
       >
         <form onSubmit={save} className="space-y-4 pt-1">
-          <DiscardGuard value={{ clubId, title, year, platform, description, cover }} />
-          {!game && clubs.length > 1 && (
-            <Select
-              label="Clube"
-              value={clubId}
-              onValueChange={setClubId}
-              options={clubs.map((club) => ({ value: club.id, label: club.name }))}
-            />
-          )}
+          <DiscardGuard value={{ title, year, platform, description, cover }} />
           <TextField
             label="Nome do jogo"
             value={title}

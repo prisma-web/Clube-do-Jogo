@@ -2,8 +2,10 @@
 
 import {
   BACKDROP_BASE_SCALE,
+  COVER_CURVE,
   backdropLeans,
   backdropLeavesGaps,
+  backdropToneColor,
   backdropToneTints,
   DEFAULT_BACKDROP_INTENSITY,
   DEFAULT_FRAMING,
@@ -18,9 +20,10 @@ import { cn } from "@/lib/utils";
 const GRAIN =
   "url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.5 0 0 0 0 0.5 0 0 0 0 0.5 0 0 0 0.9 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>\")";
 
+const ofAvatar = (share: number) => `calc(var(--avatar) * ${share})`;
 const DISSOLVE_LAYERS = [
-  "linear-gradient(to bottom, #000 calc(100% - 52px), transparent 100%)",
-  "radial-gradient(var(--dissolve-rx) var(--dissolve-ry) at 50% 100%, transparent 52%, rgb(0 0 0 / 0.5) 76%, #000 100%)",
+  `linear-gradient(to top, transparent, #000 ${ofAvatar(COVER_CURVE.side)})`,
+  `radial-gradient(${ofAvatar(COVER_CURVE.radiusX)} ${ofAvatar(COVER_CURVE.radiusY)} at 50% 100%, transparent ${COVER_CURVE.clear * 100}%, #000 100%)`,
 ].join(", ");
 const DISSOLVE: React.CSSProperties = {
   maskImage: DISSOLVE_LAYERS,
@@ -28,11 +31,11 @@ const DISSOLVE: React.CSSProperties = {
   WebkitMaskImage: DISSOLVE_LAYERS,
   WebkitMaskComposite: "source-in",
 };
-const DISSOLVE_ARC = "[--dissolve-rx:230px] [--dissolve-ry:94px] sm:[--dissolve-rx:250px] sm:[--dissolve-ry:123px]";
 
+export const PORTRAIT_SIZE = "[--avatar:5.5rem] sm:[--avatar:7rem]";
 export const BACKDROP_CUT = "[--cut:3rem] sm:[--cut:5rem]";
-export const BACKDROP_OVERHANG = "h-[calc(100%+3rem)] sm:h-[calc(100%+4rem)]";
-export const IDENTITY_IN_BACKDROP = "top-[calc(100%-5.75rem)] sm:top-[calc(100%-7.5rem)]";
+export const BACKDROP_OVERHANG = `${PORTRAIT_SIZE} h-[calc(100%+var(--avatar)*0.64)]`;
+export const IDENTITY_IN_BACKDROP = `${PORTRAIT_SIZE} top-[calc(100%-var(--avatar)*1.14)]`;
 export const IDENTITY_OVER_BAND = "-mt-11 sm:-mt-14";
 
 const TARGET_LUMINANCE = 0.3;
@@ -40,10 +43,6 @@ const TARGET_LUMINANCE = 0.3;
 function grade(sample: CoverTone | null | undefined, depth: number) {
   const level = sample ? Math.min(1.7, Math.max(0.6, TARGET_LUMINANCE / Math.max(0.04, sample.luminance))) : 0.9;
   return `grayscale(1) brightness(${(level * depth).toFixed(2)}) contrast(1.3)`;
-}
-
-export function toneColor(tone: BackdropTone) {
-  return tone.key === "accent" ? "var(--accent)" : `hsl(${tone.hue} ${tone.saturation}% 50%)`;
 }
 
 const at = (center: number, lean: number, sign: 1 | -1, extra = "0px") =>
@@ -89,7 +88,7 @@ function WholeCover({ url, framing, filter }: { url: string; framing: BackdropFr
 const BLANK_SHADES = [0.5, 0.82, 0.62, 1, 0.55];
 
 function BlankCover({ tone, shade }: { tone: BackdropTone; shade: number }) {
-  const color = backdropToneTints(tone) ? toneColor(tone) : "hsl(0 0% 50%)";
+  const color = backdropToneColor(tone, "var(--accent)");
   const tint = (amount: number) => `color-mix(in oklab, ${color} ${Math.round(amount * shade)}%, hsl(198 20% 9%))`;
   return <span className="absolute inset-0" style={{ background: `linear-gradient(160deg, ${tint(95)}, ${tint(38)} 85%)` }} />;
 }
@@ -117,7 +116,7 @@ export function ProfileBackdrop({
 }) {
   const covers = panels.map((panel) => panel.url);
   const tones = useCoverTones(covers);
-  const color = toneColor(tone);
+  const color = backdropToneColor(tone, "var(--accent)");
   const slots: ReadonlyArray<Partial<BackdropPanel>> = panels.length ? panels : BLANK_SHADES.map(() => ({}));
   const count = slots.length;
   const leans = backdropLeans(count, seed, cuts);
@@ -128,7 +127,7 @@ export function ProfileBackdrop({
       className={cn(
         "pointer-events-none absolute isolate overflow-hidden",
         BACKDROP_CUT,
-        DISSOLVE_ARC,
+        PORTRAIT_SIZE,
         className,
       )}
       style={DISSOLVE}

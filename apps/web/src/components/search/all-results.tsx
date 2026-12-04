@@ -21,15 +21,16 @@ const OTHERS = 4;
 const nothing = <T,>(): ExplorePage<T> => ({ items: [], hasMore: false });
 
 export function useSearchAll(search: string, enabled = true) {
-  const { dataClient, isDemo } = useApp();
+  const { dataClient, isDemo, user } = useApp();
+  const withPeople = !isDemo && Boolean(search || user);
   return useStaleQuery<ExploreSearch>(
-    `search-all:${search}`,
+    `search-all:${withPeople}:${search}`,
     async () => {
       if (!isDemo && isSearchableQuery(search)) return dataClient.explore.searchAll(search);
       const [games, lists, people] = await Promise.all([
         readGamesPage({ search, source: "recent", genre: "", platform: "", year: "" }, { isDemo, limit: GAMES }),
         isDemo ? nothing<never>() : dataClient.explore.searchLists({ search, limit: OTHERS }).catch(() => nothing<never>()),
-        isDemo ? nothing<never>() : dataClient.explore.searchPeople({ search, sort: search ? undefined : "suggested", limit: OTHERS }).catch(() => nothing<never>()),
+        withPeople ? dataClient.explore.searchPeople({ search, sort: search ? undefined : "suggested", limit: OTHERS }).catch(() => nothing<never>()) : nothing<never>(),
       ]);
       return { games, lists, people };
     },

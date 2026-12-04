@@ -1,13 +1,7 @@
 import { useLayoutEffect, useState, useSyncExternalStore } from 'react';
 import { createAudioPlayer, setAudioModeAsync } from 'expo-audio';
-import {
-  createThemeAudioController,
-  type CosmicSceneMode,
-  type ThemeAudioPlatform,
-} from './audio-controller';
+import { createThemeAudioController, type ThemeAudioPlatform } from './audio-controller';
 import { signalSources, themeAudio, type ThemeSignal } from './assets';
-
-export type { CosmicSceneMode } from './audio-controller';
 
 export interface ThemeAudioState {
   active: boolean;
@@ -33,13 +27,11 @@ const platform: ThemeAudioPlatform = {
 
 export function useThemeAudioEngine({
   active,
-  mode,
   ambienceEnabled,
   ambienceVolume,
   signalsEnabled,
 }: {
   active: boolean;
-  mode: CosmicSceneMode;
   ambienceEnabled: boolean;
   ambienceVolume: number;
   signalsEnabled: boolean;
@@ -47,10 +39,7 @@ export function useThemeAudioEngine({
   const [controller] = useState(() =>
     createThemeAudioController({
       platform,
-      ambienceSources: {
-        hearth: themeAudio.ambienceHearth,
-        spaceflight: themeAudio.ambienceSpaceflight,
-      },
+      ambienceSource: themeAudio.ambienceHearth,
       signalSources,
     }),
   );
@@ -68,11 +57,11 @@ export function useThemeAudioEngine({
 
   useLayoutEffect(() => {
     if (active) {
-      controller.activate(mode);
+      controller.activate();
     } else {
       controller.deactivate();
     }
-  }, [active, controller, mode]);
+  }, [active, controller]);
 
   useLayoutEffect(() => {
     return () => {
@@ -80,11 +69,10 @@ export function useThemeAudioEngine({
     };
   }, [controller]);
 
-  const current = active && controller.isModeActive(mode);
   return {
     active,
-    ready: current && snapshot.ready,
-    error: current ? snapshot.error : null,
+    ready: active && snapshot.ready,
+    error: active ? snapshot.error : null,
     retry: controller.retry,
     playSignal: (signal: ThemeSignal) => {
       if (signalsEnabled) controller.playSignal(signal);

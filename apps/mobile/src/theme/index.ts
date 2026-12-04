@@ -5,7 +5,7 @@ export type { ThemeColors } from './palette';
 export { themedStyles } from './themed-styles';
 export { controlTextStyle, themeFontStyle, titleTextStyle } from './shape';
 export { decorInk, decorInkText, decorOutline, decorPanel, decorSquare } from './decor';
-export { ThemeProvider, useNativeTheme, useThemeColors, useThemeDecor, useThemeFinish, useThemeId } from './theme-context';
+export { ThemeProvider, ThemeScope, useNativeTheme, useThemeColors, useThemeDecor, useThemeFinish, useThemeId } from './theme-context';
 export type { NativeTheme, ThemeSceneId } from './theme-context';
 export { useAppActive, useSystemReduceMotion } from './system-state';
 export { PRESSED_OPACITY, pressedStyle } from './pressed';

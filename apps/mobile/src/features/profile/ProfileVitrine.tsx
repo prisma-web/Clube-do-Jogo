@@ -1,13 +1,15 @@
-import { useMemo, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import Animated, { useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import {
   backdropIntensity,
-  backdropTone,
+  largestImageUrl,
+  profileCoverTone,
   type AvatarCrop,
 } from '@clube-do-jogo/domain';
+import { ImageGalleryModal } from '@/features/media/ImageGalleryModal';
 import { imageArrival } from '@/lib/image-arrival';
 import { gameCoverUrl } from '@/lib/media';
 import { useProfileStats } from '@/state/diary-queries';
@@ -29,6 +31,7 @@ export function ProfileVitrine({ userId, name, bio, avatarUrl, avatarCrop, child
   const styles = useStyles();
   const { width } = useWindowDimensions();
   const stats = useProfileStats(userId);
+  const [photoOpen, setPhotoOpen] = useState(false);
   const { hand, settled, games: cover, showcase } = useVitrineData(userId);
   const games = useMemo(() => (settled ? cover : []), [cover, settled]);
   const framing = useMemo(() => framingMap(games, showcase?.framing), [games, showcase?.framing]);
@@ -41,7 +44,7 @@ export function ProfileVitrine({ userId, name, bio, avatarUrl, avatarCrop, child
           cuts={showcase?.cuts}
           games={games}
           framing={framing}
-          tone={backdropTone(showcase?.tone)}
+          tone={profileCoverTone(showcase)}
           intensity={backdropIntensity(showcase?.intensity)}
           width={width}
           blank={settled}
@@ -49,9 +52,19 @@ export function ProfileVitrine({ userId, name, bio, avatarUrl, avatarCrop, child
         <View style={styles.settle} />
       </View>
       <View style={styles.identity}>
-        <ProfileIdentity name={name} avatarUrl={avatarUrl} avatarCrop={avatarCrop} />
+        <ProfileIdentity name={name} avatarUrl={avatarUrl} avatarCrop={avatarCrop} onOpenPhoto={avatarUrl ? () => setPhotoOpen(true) : undefined} />
         {bio ? <Text style={styles.bio}>{bio}</Text> : null}
       </View>
+      {photoOpen && avatarUrl ? (
+        <ImageGalleryModal
+          visible
+          title={`Foto de ${name || 'membro'}`}
+          images={[largestImageUrl(avatarUrl)]}
+          activeIndex={0}
+          onActiveIndexChange={() => undefined}
+          onClose={() => setPhotoOpen(false)}
+        />
+      ) : null}
       <FollowNumbers userId={userId} />
       <View style={(!settled || stats.isLoading) && styles.pending}>
         {hand.length ? <FavoritesHand games={hand} /> : null}

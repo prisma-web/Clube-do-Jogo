@@ -2,6 +2,7 @@
 
 import { useApp } from "@/components/app-provider";
 import { useClub } from "@/components/club-provider";
+import { useClubPicture } from "@/components/club/club-art";
 import { ClubMark } from "@/components/club/club-mark";
 import { ClubSettingsLink } from "@/components/club/club-settings-link";
 import { MembersTab } from "@/components/club/members-tab";
@@ -11,6 +12,7 @@ import { useClubTab } from "@/components/club/use-club-tab";
 import { VotingTab } from "@/components/club/voting-tab";
 import { TabBar } from "@/components/ui/segmented";
 import { TabPanel } from "@/components/ui/tab-swipe";
+import { ZoomableImage } from "@/components/zoomable-image";
 import { CLUB_TABS, clubTabLabels } from "@clube-do-jogo/domain";
 
 const roleLabel = { owner: "Dono", admin: "Administrador", member: "Membro" } as const;
@@ -20,12 +22,21 @@ export default function ClubPage() {
   const { club } = useClub();
   const { activeCycle } = useApp();
   const [tab, setTab] = useClubTab();
+  const picture = useClubPicture(club);
 
   return (
     <div className="mx-auto w-full max-w-5xl space-y-4 min-[900px]:space-y-5">
       <h1 className="sr-only min-[900px]:hidden">{club!.name}</h1>
       <header className="hidden items-center gap-3.5 min-[900px]:flex">
-        <ClubMark club={club!} className="size-14 text-title3" />
+        <ZoomableImage
+          source="club-picture"
+          src={picture?.url}
+          label={`Ampliar foto de ${club!.name}`}
+          title={`foto de ${club!.name}`}
+          className="flex rounded-[30%]"
+        >
+          <ClubMark club={club!} className="size-14 text-title3" />
+        </ZoomableImage>
         <div className="min-w-0 flex-1">
           <h1 className="font-display truncate text-large-title text-label">{club!.name}</h1>
           <p className="mt-1 text-subhead text-label-2">{roleLabel[club!.role]}</p>

@@ -12,6 +12,7 @@ import {
   MapPin,
   Pencil,
   Plus,
+  Share2,
   Trash2,
   Video,
   XCircle,
@@ -59,6 +60,7 @@ import {
   type MeetingOption,
   type RsvpStatus,
 } from "@/lib/meetings";
+import { shareLink } from "@/lib/share-link";
 import { formatDayHeading, formatEventDate, formatEventDateLong, formatEventDistance } from "@/lib/when";
 import { cn } from "@/lib/utils";
 
@@ -200,6 +202,13 @@ function MeetingContent({ detail, query }: { detail: ClubMeetingDetail; query: R
     }
   };
 
+  const share = async () => {
+    const url = `${window.location.origin}${window.location.pathname}`;
+    const result = await shareLink({ title: meeting.label, url });
+    if (result === "copied") toast.show({ message: "Link do encontro copiado" });
+    if (result === "failed") toast.show({ message: "Não foi possível compartilhar agora.", tone: "error" });
+  };
+
   const menuItems = [
     can("edit") && (
       <MenuItem key="edit" icon={<Pencil />} onSelect={() => setEditOpen(true)}>
@@ -234,16 +243,21 @@ function MeetingContent({ detail, query }: { detail: ClubMeetingDetail; query: R
             <Pill>{MEETING_MODE_LABELS[meeting.mode]}</Pill>
           </div>
         </div>
-        {menuItems.length > 0 && (
-          <Menu>
-            <MenuTrigger asChild>
-              <IconButton label="Ações do encontro">
-                <Ellipsis />
-              </IconButton>
-            </MenuTrigger>
-            <MenuContent>{menuItems}</MenuContent>
-          </Menu>
-        )}
+        <div className="flex shrink-0 items-center gap-2">
+          <IconButton label="Compartilhar" onClick={() => void share()}>
+            <Share2 />
+          </IconButton>
+          {menuItems.length > 0 && (
+            <Menu>
+              <MenuTrigger asChild>
+                <IconButton label="Ações do encontro">
+                  <Ellipsis />
+                </IconButton>
+              </MenuTrigger>
+              <MenuContent>{menuItems}</MenuContent>
+            </Menu>
+          )}
+        </div>
       </header>
 
       <TabBar id="meeting-sections" label="Seções do encontro" value={tab} onChange={setTab} options={TABS} className="flex w-full" />

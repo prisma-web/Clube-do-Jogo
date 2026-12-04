@@ -28,7 +28,7 @@ export * from './retrospective-demo';
 export * from './month-closing';
 export * from './badges';
 export * from './badges-demo';
-export { DEFAULT_THEME, getSelectableThemes, isThemeId, legacyThemeAliases, resolveTheme, themes, THEME_STORAGE_KEY } from './themes';
+export { DEFAULT_THEME, getSelectableThemes, isThemeId, legacyThemeAliases, resolveTheme, REWARD_THEME_IDS, themes, THEME_STORAGE_KEY } from './themes';
 export type { ThemeAvailability, ThemeDefinition, ThemeId, ThemeScheme } from './themes';
 export { themeShapes } from './theme-shapes';
 export type { ThemeControlText, ThemeCorners, ThemeDecor, ThemeDecorOutline, ThemeDecorRim, ThemeDecorShadows, ThemeFont, ThemeShape, ThemeTitleText } from './theme-shapes';

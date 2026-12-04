@@ -3,13 +3,17 @@ import { StyleSheet, View } from 'react-native';
 import { Image } from 'expo-image';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import {
+  COVER_CURVE,
   DEFAULT_FRAMING,
   automaticCover,
   backdropLeans,
   backdropLeavesGaps,
   backdropFraming,
-  backdropGames,
+  backdropToneColor,
+  backdropToneTints,
   isFavoriteHidden,
+  profileCoverFollowsFavorites,
+  profileCoverGames,
   type BackdropFraming,
   type BackdropTone,
 } from '@clube-do-jogo/domain';
@@ -20,6 +24,7 @@ import { useNativeTheme, useThemeColors } from '@/theme';
 import { useDiaryLogs, useFavorites, useProfileShowcase } from '@/state/diary-queries';
 import { useProfile } from '@/state/profile-queries';
 import {
+  PORTRAIT_SIZE,
   VITRINE_COVER_SIZE,
   VITRINE_HEIGHT,
   coverTransform,
@@ -52,8 +57,8 @@ export function useVitrineData(userId: string) {
     [logs.data, profile.data],
   );
   const games = useMemo(
-    () => backdropGames<VitrineGame>(
-      showcase.data?.gameIds,
+    () => profileCoverGames<VitrineGame>(
+      showcase.data,
       [...entries.map(entry => entry.game), ...(showcase.data?.games ?? [])],
       automaticCover<VitrineGame>(entries, played),
     ),
@@ -61,9 +66,10 @@ export function useVitrineData(userId: string) {
   );
   const hand = useMemo(() => entries.filter(entry => !isFavoriteHidden(entry)).map(entry => entry.game), [entries]);
   const refresh = async () => (await Promise.all([favorites.refetch(), showcase.refetch()])).every(result => result.isSuccess);
-  const settled = !favorites.isLoading && !showcase.isLoading && (games.length > 0 || (!logs.isLoading && !profile.isLoading));
+  const settled = !favorites.isLoading && !showcase.isLoading && (games.length > 0 || !profileCoverFollowsFavorites(showcase.data) || (!logs.isLoading && !profile.isLoading));
   return {
     favorites: entries,
+    suggested: automaticCover<VitrineGame>(entries),
     options: entries.length ? entries.map(entry => entry.game) : played,
     showcase: showcase.data,
     hand,
@@ -76,10 +82,6 @@ export function useVitrineData(userId: string) {
 
 export function framingMap(games: readonly VitrineGame[], stored: unknown): Record<string, BackdropFraming> {
   return Object.fromEntries(games.map(game => [game.id, backdropFraming(stored, game.id)]));
-}
-
-export function toneColor(tone: BackdropTone, accent: string) {
-  return tone.key === 'accent' ? accent : `hsl(${tone.hue}, ${tone.saturation}%, 50%)`;
 }
 
 export function VitrineBand({ seed, cuts, games, framing, tone, intensity, width, live, selectedId, revealOnLoad = true, blank = false, onSizes, children }: {
@@ -124,8 +126,8 @@ export function VitrineBand({ seed, cuts, games, framing, tone, intensity, width
   }, [setSizes]);
 
   const revealStyle = useAnimatedStyle(() => ({ opacity: reveal.value }));
-  const tinted = (tone.saturation > 0 || tone.key === 'accent') && intensity > 0;
-  const tint = toneColor(tone, colors.violet400);
+  const tinted = backdropToneTints(tone) && intensity > 0;
+  const tint = backdropToneColor(tone, colors.violet400);
 
   return (
     <View style={[styles.band, { width, backgroundColor: colors.surface }]}>
@@ -157,7 +159,7 @@ export function VitrineBand({ seed, cuts, games, framing, tone, intensity, width
         </Animated.View>
       ) : blank ? (
         <>
-          <BlankPanels seed={seed} width={width} tint={tone.saturation > 0 || tone.key === 'accent' ? tint : 'hsl(0, 0%, 50%)'} />
+          <BlankPanels seed={seed} width={width} tint={tint} />
           <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.background, opacity: 0.1 }]} />
           {theme.isLight ? <View style={[StyleSheet.absoluteFill, styles.lightWash]} /> : null}
         </>
@@ -250,12 +252,14 @@ function EdgeClip({ edge, side, bandWidth, children }: { edge: VitrineEdge | nul
   );
 }
 
+const ofPortrait = (share: number) => `${Math.round(PORTRAIT_SIZE * share)}px`;
+
 function Dissolve({ color }: { color: string }) {
   return (
     <View
       pointerEvents="none"
       style={[StyleSheet.absoluteFill, {
-        experimental_backgroundImage: `linear-gradient(to top, ${color}, ${color}00 52px), radial-gradient(ellipse 230px 94px at 50% 100%, ${color} 52%, ${color}80 76%, ${color}00 100%)`,
+        experimental_backgroundImage: `linear-gradient(to top, ${color}, ${color}00 ${ofPortrait(COVER_CURVE.side)}), radial-gradient(ellipse ${ofPortrait(COVER_CURVE.radiusX)} ${ofPortrait(COVER_CURVE.radiusY)} at 50% 100%, ${color} ${COVER_CURVE.clear * 100}%, ${color}00 100%)`,
       }]}
     />
   );

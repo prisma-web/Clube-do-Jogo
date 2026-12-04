@@ -4,15 +4,13 @@ import { useEffect, useState } from 'react';
 import { Check, Volume2 } from 'lucide-react';
 import { getSelectableThemes } from '@/lib/themes';
 import { COSMIC_AMBIENCE_EVENT, COSMIC_AMBIENCE_VOLUME_EVENT, getCosmicAmbienceVolume, isCosmicAmbienceEnabled, setCosmicAmbienceEnabled, setCosmicAmbienceVolume } from '@/lib/cosmic-ambience';
-import { COSMIC_BACKDROP_EVENT, getCosmicBackdrop, setCosmicBackdrop, type CosmicBackdropMode } from '@/lib/cosmic-backdrop';
 import { COSMIC_SOUND_EVENT, isCosmicSoundEnabled, playCosmicSignal, setCosmicSoundEnabled } from '@/lib/cosmic-sound';
 import { cn } from '@/lib/utils';
 import { useApp } from './app-provider';
 import { ListRow, ListSection } from './ui/list';
-import { Segmented } from './ui/segmented';
 import { Switch } from './ui/switch';
 
-function ThemeColors({ colors, className }: { colors: readonly string[]; className?: string }) {
+export function ThemeColors({ colors, className }: { colors: readonly string[]; className?: string }) {
   return (
     <span className={cn('flex gap-1.5', className)} aria-hidden="true">
       {colors.map((color) => (
@@ -28,7 +26,6 @@ export function ThemeSelector() {
   const [soundEnabled, setSoundEnabled] = useState(false);
   const [ambienceEnabled, setAmbienceEnabled] = useState(false);
   const [ambienceVolume, setAmbienceVolumeState] = useState(0.8);
-  const [backdrop, setBackdropState] = useState<CosmicBackdropMode>('hearth');
 
   useEffect(() => {
     const syncSound = () => setSoundEnabled(isCosmicSoundEnabled());
@@ -45,17 +42,14 @@ export function ThemeSelector() {
     const sync = () => {
       setAmbienceEnabled(isCosmicAmbienceEnabled());
       setAmbienceVolumeState(getCosmicAmbienceVolume());
-      setBackdropState(getCosmicBackdrop());
     };
     sync();
     window.addEventListener(COSMIC_AMBIENCE_EVENT, sync);
     window.addEventListener(COSMIC_AMBIENCE_VOLUME_EVENT, sync);
-    window.addEventListener(COSMIC_BACKDROP_EVENT, sync);
     window.addEventListener('storage', sync);
     return () => {
       window.removeEventListener(COSMIC_AMBIENCE_EVENT, sync);
       window.removeEventListener(COSMIC_AMBIENCE_VOLUME_EVENT, sync);
-      window.removeEventListener(COSMIC_BACKDROP_EVENT, sync);
       window.removeEventListener('storage', sync);
     };
   }, []);
@@ -66,12 +60,6 @@ export function ThemeSelector() {
     if (next) playCosmicSignal('enable');
   };
 
-  const selectBackdrop = (mode: CosmicBackdropMode) => {
-    setCosmicBackdrop(mode);
-    setBackdropState(mode);
-  };
-
-  const ambienceLabel = backdrop === 'hearth' ? 'Fogueira ambiente' : 'Ambiente espacial';
   const toggleAmbience = (next: boolean) => {
     setCosmicAmbienceEnabled(next);
     setAmbienceEnabled(next);
@@ -116,22 +104,12 @@ export function ThemeSelector() {
         </div>
       </li>
       {theme === "cosmic-campfire" && (
-        <li className="space-y-3 p-3">
-          <Segmented
-            label="Plano de fundo da Fogueira Cósmica"
-            value={backdrop}
-            onChange={selectBackdrop}
-            className="flex w-full"
-            options={[
-              { value: "hearth", label: "Recanto" },
-              { value: "spaceflight", label: "Travessia" },
-            ]}
-          />
+        <li className="p-3">
           <ul className="divide-y divide-separator overflow-hidden rounded-control bg-fill-4">
             <ListRow
-              title={ambienceLabel}
-              subtitle={backdrop === "hearth" ? "Crepitar baixo e orgânico" : "Um vazio calmo e inquietante"}
-              trailing={<Switch label={ambienceLabel} checked={ambienceEnabled} onCheckedChange={toggleAmbience} />}
+              title="Fogueira ambiente"
+              subtitle="Crepitar baixo e orgânico"
+              trailing={<Switch label="Fogueira ambiente" checked={ambienceEnabled} onCheckedChange={toggleAmbience} />}
             />
             <li className="flex min-h-11 items-center gap-3 px-4 text-label-2">
               <Volume2 aria-hidden className="size-4 shrink-0" />

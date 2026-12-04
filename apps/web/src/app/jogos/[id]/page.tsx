@@ -40,6 +40,7 @@ import { useUrlDialog } from "@/hooks/use-url-state";
 import { useClub, type Club } from "@/components/club-provider";
 import { GameGallery } from "@/components/game-gallery";
 import { GameMugshots } from "@/components/game-mugshots";
+import { ZoomableImage } from "@/components/zoomable-image";
 import { GameCover } from "@/components/game-cover";
 import { RatingDisplay } from "@/components/rating-slider";
 import { GameHero, overMediaButton } from "@/components/game-hero";
@@ -64,7 +65,6 @@ import { AddToListSheet } from "@/components/game/add-to-list-sheet";
 import { ClubRelations } from "@/components/game/club-relations";
 import { YourSummary } from "@/components/game/your-summary";
 import { userErrorMessage } from "@/lib/user-errors";
-import { ImageViewer } from "@/components/image-viewer";
 import { GameSkeleton } from "./skeleton";
 
 function Fact({ label, wide, children }: { label: string; wide?: boolean; children: React.ReactNode }) {
@@ -82,33 +82,6 @@ function AdminClubItem({ club, gameId }: { club: Club; gameId: string }) {
     <MenuItem icon={<Crown />} onSelect={() => dialog.show()}>
       {club.name}
     </MenuItem>
-  );
-}
-
-function ZoomableCover({ src, title, className, children }: { src: string | null | undefined; title: string; className: string; children: React.ReactNode }) {
-  const viewer = useUrlDialog("gallery", { source: "game-cover" });
-  if (!src || src === "/game-placeholder.svg") return <div className={className}>{children}</div>;
-  return (
-    <>
-      <button
-        type="button"
-        onClick={() => viewer.show()}
-        aria-label="Ampliar capa"
-        className={cn("block cursor-zoom-in text-left transition-transform duration-150 press:scale-[0.97]", className)}
-      >
-        {children}
-      </button>
-      <ImageViewer
-        title={`capa de ${title}`}
-        images={[src]}
-        open={viewer.open}
-        onOpenChange={(open) => {
-          if (!open) viewer.close();
-        }}
-        activeIndex={0}
-        onActiveIndexChange={() => {}}
-      />
-    </>
   );
 }
 
@@ -333,9 +306,11 @@ function GamePage() {
 
       <div className="relative mx-auto max-w-3xl min-[900px]:grid min-[900px]:max-w-5xl min-[900px]:grid-cols-[13.5rem_minmax(0,1fr)] min-[900px]:grid-rows-[auto_auto_auto_auto_1fr] min-[900px]:gap-x-10 min-[900px]:px-4 min-[900px]:[grid-template-areas:'poster_title'_'poster_main'_'actions_main'_'summary_main'_'._main']">
         <header className="relative -mt-16 flex items-end gap-4 sm:-mt-20 min-[900px]:contents">
-          <ZoomableCover
-            src={game.image_url}
-            title={game.title}
+          <ZoomableImage
+            source="game-cover"
+            src={game.image_url === "/game-placeholder.svg" ? null : game.image_url}
+            label="Ampliar capa"
+            title={`capa de ${game.title}`}
             className="w-[6.5rem] shrink-0 self-start overflow-hidden rounded-[calc(var(--r-card)-4px)] shadow-[0_10px_30px_rgb(0_0_0/0.45)] ring-1 ring-[rgb(255_255_255/0.08)] sm:w-32 min-[900px]:relative min-[900px]:-mt-32 min-[900px]:!w-full min-[900px]:[grid-area:poster]"
           >
             <GameCover
@@ -344,7 +319,7 @@ function GamePage() {
               loading="eager"
               className="aspect-[2/3] w-full object-cover"
             />
-          </ZoomableCover>
+          </ZoomableImage>
           <div className="min-w-0 flex-1 pb-0.5 min-[900px]:self-end min-[900px]:pb-0 min-[900px]:[grid-area:title]">
             <h1 className="font-display text-title2 text-label [overflow-wrap:anywhere] sm:text-title1 min-[900px]:text-large-title">
               {game.title}
@@ -528,7 +503,7 @@ function GamePage() {
           <CustomGameSheet
             open={customEditOpen}
             onOpenChange={setCustomEditOpen}
-            clubs={[customClub]}
+            club={customClub}
             game={game}
             onSaved={(saved) => gameQuery.setData(saved)}
           />

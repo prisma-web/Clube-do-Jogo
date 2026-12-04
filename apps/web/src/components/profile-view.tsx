@@ -5,13 +5,15 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { CloudOff, Crop, ImagePlus, UserRound } from "lucide-react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useAppRouter } from "@/hooks/use-app-router";
+import { largestImageUrl } from "@clube-do-jogo/domain";
 import { createClient } from "@/lib/supabase/client";
 import { fetchProfileWithGames } from "@/lib/data";
-import { audienceCode, fetchPublicProfile, type ProfileAudience } from "@/lib/diary";
+import { audienceCode, diaryKeys, fetchPublicProfile, type ProfileAudience } from "@/lib/diary";
 import type { AvatarCrop, ProfileWithGames } from "@/lib/types";
-import { useStaleQuery } from "@/hooks/use-stale-query";
+import { prefetchStaleQuery, queryKey, useStaleQuery } from "@/hooks/use-stale-query";
 import { useApp } from "./app-provider";
 import { AvatarCropEditor, DEFAULT_AVATAR_SELECTION_CROP } from "./avatar-crop-editor";
+import { ZoomableImage } from "./zoomable-image";
 import { Avatar } from "./ui/avatar";
 import { Button } from "./ui/button";
 import { EmptyState } from "./ui/empty-state";
@@ -28,6 +30,7 @@ import { useUrlDialog } from "@/hooks/use-url-state";
 import { AVATAR_IMAGE, MEDIA_IMAGE_TYPES } from "@/lib/media-image";
 import { mediaUploadsEnabled, uploadPicture } from "@/lib/media-upload";
 
+const SAME_READ_MS = 3_000;
 const NAME_MAX = 80;
 const BIO_MAX = 50;
 const AVATAR_URL_MAX = 2048;
@@ -54,7 +57,7 @@ export function ProfileView({ profileId, own = false }: { profileId: string; own
 }
 
 function ProfileScreen({ profileId, own, audience }: { profileId: string; own: boolean; audience: ProfileAudience | null }) {
-  const { clubId } = useClub();
+  const { accountId, clubId } = useClub();
   const supabase = useMemo(() => createClient(clubId), [clubId]);
   const { isDemo, user, refreshProfile, updateProfile } = useApp();
   const signedIn = Boolean(user);
@@ -63,7 +66,7 @@ function ProfileScreen({ profileId, own, audience }: { profileId: string; own: b
     async (): Promise<ProfileWithGames> => {
       if (isDemo) return fetchProfileWithGames(supabase, profileId, isDemo);
       const [profile, library] = await Promise.all([
-        fetchPublicProfile(supabase, profileId),
+        prefetchStaleQuery(queryKey(accountId, clubId, diaryKeys.publicProfile(profileId)), () => fetchPublicProfile(supabase, profileId), SAME_READ_MS),
         signedIn && !audience ? fetchProfileWithGames(supabase, profileId, isDemo) : Promise.resolve(null),
       ]);
       return {
@@ -85,6 +88,7 @@ function ProfileScreen({ profileId, own, audience }: { profileId: string; own: b
   const avatarFile = useRef<HTMLInputElement>(null);
   const [formError, setFormError] = useState("");
   const [brokenAvatar, setBrokenAvatar] = useState<string | null>(null);
+  const [brokenPhoto, setBrokenPhoto] = useState<string | null>(null);
   const data = query.data;
   const editDialog = useUrlDialog("edit-profile", { item: profileId });
   const router = useAppRouter();
@@ -208,6 +212,7 @@ function ProfileScreen({ profileId, own, audience }: { profileId: string; own: b
     );
 
   const person = data.profile;
+  const photo = person.avatar_url === brokenPhoto ? null : person.avatar_url;
   const displayName = person.name?.trim() || "Membro do clube";
   return (
     <div className="mx-auto w-full max-w-3xl space-y-8">
@@ -222,12 +227,22 @@ function ProfileScreen({ profileId, own, audience }: { profileId: string; own: b
         onEditProfile={() => editDialog.show()}
         identity={
           <header className="flex flex-col items-center text-center">
-            <Avatar
-              src={person.avatar_url}
-              crop={person.avatar_crop}
-              name={person.name}
-              className="size-[5.5rem] text-title2 ring-4 ring-[var(--bg)] sm:size-28"
-            />
+            <ZoomableImage
+              source="profile-photo"
+              src={photo}
+              largeSrc={photo && largestImageUrl(photo)}
+              label={`Ampliar foto de ${displayName}`}
+              title={`foto de ${displayName}`}
+              className="flex rounded-full"
+            >
+              <Avatar
+                src={person.avatar_url}
+                crop={person.avatar_crop}
+                name={person.name}
+                onImageError={setBrokenPhoto}
+                className="size-[5.5rem] text-title2 ring-4 ring-[var(--bg)] sm:size-28"
+              />
+            </ZoomableImage>
             <h1 className="font-display mt-2 max-w-full text-title2 text-label [overflow-wrap:anywhere] sm:text-large-title">
               {displayName}
             </h1>

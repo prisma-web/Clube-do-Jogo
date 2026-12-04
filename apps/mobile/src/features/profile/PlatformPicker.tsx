@@ -25,7 +25,7 @@ export function PlatformPicker({ visible, onClose }: { visible: boolean; onClose
   const results = (searchQuery.data ?? []).filter(platform => !ownedIds.has(platform.igdb_platform_id));
 
   return (
-    <Sheet visible={visible} title="Meus consoles" onClose={onClose}>
+    <Sheet visible={visible} title="Meus consoles" onClose={onClose} fullHeight>
       <SheetScrollView contentContainerStyle={styles.content}>
         <TextInput
           value={query}

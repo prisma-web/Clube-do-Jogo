@@ -195,10 +195,6 @@ function SelectPopup({
     <PopoverContent
       align={align}
       onOpenAutoFocus={state.onOpenAutoFocus}
-      onInteractOutside={(event) => {
-        const target = event.target as Element | null;
-        if (target?.closest?.("[data-select-trigger]")) event.preventDefault();
-      }}
       className={cn(
         "max-h-[min(22rem,var(--radix-popover-content-available-height))] min-w-[max(12rem,var(--radix-popover-trigger-width))] max-w-[min(20rem,calc(100vw-1.5rem))] overflow-y-auto overscroll-contain",
         className,
@@ -230,7 +226,6 @@ export function Select<T extends string>({
         <PopoverAnchor asChild>
           <button
             id={triggerId}
-            data-select-trigger=""
             aria-labelledby={`${triggerId}-label`}
             aria-describedby={hint ? `${triggerId}-hint` : undefined}
             {...state.triggerProps}
@@ -265,7 +260,6 @@ export function RowSelect<T extends string>({
     <Popover open={state.open} onOpenChange={state.setOpen}>
       <PopoverAnchor asChild>
         <button
-          data-select-trigger=""
           aria-label={label}
           {...state.triggerProps}
           className={cn(

@@ -6,7 +6,6 @@ import { CosmicScene } from './scenes/CosmicScene';
 import { CrossingScene } from './scenes/CrossingScene';
 import { OriScene } from './scenes/OriScene';
 import { useThemeScene } from './scene-context';
-import type { CosmicSceneMode } from './audio';
 
 const copy = {
   crossing: {
@@ -18,21 +17,16 @@ const copy = {
     description: 'Toque ou arraste para guiar a luz espiritual entre as raízes.',
   },
   cosmic: {
-    title: 'O sistema solar',
-    description: 'Alterne entre acampamento e travessia e consulte cada corpo celeste.',
+    title: 'O recanto',
+    description: 'A fogueira do clube e o mapa dos corpos celestes.',
   },
 };
-
-const modes: { id: CosmicSceneMode; label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
-  { id: 'hearth', label: 'Recanto', icon: 'flame-outline' },
-  { id: 'spaceflight', label: 'Travessia', icon: 'planet-outline' },
-];
 
 export function ThemeSceneCard() {
   const theme = useNativeTheme();
   const colors = useThemeColors();
   const styles = useStyles();
-  const { mode, setMode, audio } = useThemeScene();
+  const { audio } = useThemeScene();
   const focused = useIsFocused();
 
   if (theme.scene === 'none') return null;
@@ -58,28 +52,6 @@ export function ThemeSceneCard() {
         {theme.scene === 'ori' ? <OriScene interactive live={focused} /> : null}
         {theme.scene === 'cosmic' ? <CosmicScene interactive live={focused} /> : null}
       </View>
-
-      {theme.scene === 'cosmic' ? (
-        <View style={styles.modeRow} accessibilityRole="radiogroup" accessibilityLabel="Plano de fundo da Fogueira Cósmica">
-          {modes.map(option => {
-            const active = option.id === mode;
-            return (
-              <Pressable
-                key={option.id}
-                onPress={() => setMode(option.id)}
-                accessibilityRole="radio"
-                accessibilityState={{ selected: active, checked: active }}
-                accessibilityLabel={option.label}
-                style={[styles.modeButton, active && styles.modeButtonActive]}
-                testID={`theme-scene-mode-${option.id}`}
-              >
-                <Ionicons name={option.icon} size={14} color={active ? colors.violet300 : colors.zinc400} />
-                <Text style={[styles.modeLabel, active && styles.modeLabelActive]}>{option.label}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      ) : null}
 
       {audio.error ? (
         <View style={styles.audioError} accessibilityRole="alert">
@@ -130,22 +102,6 @@ const useStyles = themedStyles(colors => ({
     borderWidth: 1,
     borderColor: colors.hairlineSoft,
   },
-  modeRow: { flexDirection: 'row', gap: spacing.sm },
-  modeButton: {
-    flex: 1,
-    minHeight: 44,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.xs,
-    borderRadius: radii.md,
-    borderWidth: 1,
-    borderColor: colors.hairline,
-    backgroundColor: colors.surfaceSoft,
-  },
-  modeButtonActive: { borderColor: colors.violet400, backgroundColor: colors.selected },
-  modeLabel: { ...typography.small, color: colors.zinc400 },
-  modeLabelActive: { color: colors.violet300, fontWeight: '800' },
   audioError: {
     flexDirection: 'row',
     alignItems: 'center',

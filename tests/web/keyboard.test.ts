@@ -6,6 +6,7 @@ import {
   keyboardPixels,
   nextTypingState,
   revealDelta,
+  sheetLift,
   steadyOnResize,
   steadyOnSettle,
   type TypingState,
@@ -127,4 +128,14 @@ test('typing in the overlay mode: hiding the keyboard with the field still focus
   expect(step(true, false)).toBe(true);
   expect(step(true, true)).toBe(true);
   expect(step(true, false)).toBe(false);
+});
+
+test('a sheet shorter than the keyboard rests on it; one with room to read stays where it is', () => {
+  const short = { height: 261, bodyTop: 70, bodyHeight: 170, footer: 0, edge: 20 };
+  expect(sheetLift(short, 375, 832, false)).toBe(355);
+  const tall = { height: 765, bodyTop: 70, bodyHeight: 675, footer: 0, edge: 20 };
+  expect(sheetLift(tall, 375, 832, false)).toBe(0);
+  const middle = { height: 520, bodyTop: 70, bodyHeight: 430, footer: 0, edge: 20 };
+  expect(sheetLift(middle, 375, 832, false)).toBe(245);
+  expect(sheetLift({ ...middle, height: 600 }, 375, 832, true)).toBe(165);
 });

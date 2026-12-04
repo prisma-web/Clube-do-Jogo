@@ -61,7 +61,7 @@ export function thumbnailRadius(image: HTMLElement) {
     const rect = node.getBoundingClientRect();
     if (rect.width > size.width + 4 || rect.height > size.height + 4) return 0;
     const radius = parseFloat(getComputedStyle(node).borderTopLeftRadius);
-    if (radius) return radius;
+    if (radius) return Math.min(radius, size.width / 2, size.height / 2);
   }
   return 0;
 }
