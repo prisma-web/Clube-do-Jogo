@@ -104,6 +104,10 @@ test('the current registro is the open one, then the latest; undated ones come l
   assert.equal(latestRegistro([registro('session', { status_after: null })]), null);
   assert.equal(currentRating(all), 9);
   assert.deepEqual(groupEntriesByMonth([registro('a'), undated('b')]).map(({ label }) => label), ['dezembro de 2026', 'Sem data']);
+  const inYear = (id: string, date: string, precision: 'day' | 'year') => registro(id, { played_on: date, ended_precision: precision });
+  assert.deepEqual(
+    groupEntriesByMonth([inYear('jan', '2014-01-01', 'day'), inYear('year', '2014-01-01', 'year'), inYear('new year', '2014-01-01', 'day')]).map(({ label, entries }) => [label, entries.length]),
+    [['janeiro de 2014', 2], ['2014', 1]], 'a registro known only by its year is not in January');
 });
 
 test('notes are divided where a registro started and ended', () => {
