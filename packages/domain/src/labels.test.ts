@@ -6,8 +6,10 @@ import {
   clubBadgeKindLabels,
   clubBadgesEmptyLabel,
   clubBadgeTitle,
+  dateChoiceLabels,
   discoverSourceLabels,
   exploreSource,
+  gameActionLabels,
   gameDescriptionFallback,
   gotyAudienceLabels,
   gotyCategorySectionLabels,
@@ -18,6 +20,8 @@ import {
   monthClosingLabels,
   progressStatusLabels,
   ratingCriterionLabels,
+  ratingScaleLabels,
+  registroLabels,
   RETROSPECTIVE_AFFINITY_EXPLANATION,
   retrospectiveAffinityRoleLabels,
   retrospectiveHighlightLabels,
@@ -153,4 +157,11 @@ test('pins how badges are named and explained', () => {
     'Comentário que recebeu reações de mais gente em setembro de 2026: 4 pessoas.',
   ]);
   assert.equal(clubBadgesEmptyLabel, 'Nenhum selo ainda. Termine o jogo do mês, de preferência antes de todo mundo.');
+});
+
+test('registro wording', () => {
+  assert.deepEqual(Object.values(gameActionLabels), ['Comecei a jogar', 'Já joguei', 'Larguei', 'Pausei', 'Terminei', 'Voltei a jogar', 'Fiz 100%', 'Jogar de novo', 'Jogar do zero', 'Dar nota']);
+  assert.deepEqual(Object.values(dateChoiceLabels), ['Hoje', 'Ontem', 'Outro dia', 'Só o mês', 'Só o ano', 'Não lembro']);
+  assert.deepEqual(ratingScaleLabels, { 5: 'Estrelas', 10: 'De 0 a 10' });
+  assert.deepEqual([registroLabels.section, registroLabels.undated, registroLabels.undo], ['Seus registros', 'Sem data', 'Desfazer']);
 });
