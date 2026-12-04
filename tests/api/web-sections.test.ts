@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isMainScreen, libraryHrefForDiaryTab, sectionOf, showsPhoneTabBar } from "../../apps/web/src/lib/sections";
+import { isMainScreen, libraryHrefForDiary, sectionOf, showsPhoneTabBar } from "../../apps/web/src/lib/sections";
 
 test("the phone tab bar shows on main screens and where people keep wandering", () => {
   for (const path of [
@@ -42,10 +42,11 @@ test("each place belongs to one bar item", () => {
   assert.equal(sectionOf("/conta"), null);
 });
 
-test("old diary tabs open the matching library page", () => {
-  assert.equal(libraryHrefForDiaryTab("jogos"), "/biblioteca/jogos");
-  assert.equal(libraryHrefForDiaryTab("favoritos"), "/biblioteca/jogos");
-  assert.equal(libraryHrefForDiaryTab("listas"), "/biblioteca/listas");
-  assert.equal(libraryHrefForDiaryTab("diario"), "/biblioteca/diario");
-  assert.equal(libraryHrefForDiaryTab(null), "/biblioteca/diario");
+test("old diary tabs open the matching library page and keep their filters", () => {
+  assert.equal(libraryHrefForDiary({ aba: "jogos" }), "/biblioteca/jogos");
+  assert.equal(libraryHrefForDiary({ aba: "jogos", prateleira: "playing" }), "/biblioteca/jogos?status=playing");
+  assert.equal(libraryHrefForDiary({ aba: "favoritos" }), "/biblioteca/jogos?favoritos=1");
+  assert.equal(libraryHrefForDiary({ aba: "listas" }), "/biblioteca/listas");
+  assert.equal(libraryHrefForDiary({ aba: "diario", registro: "abc" }), "/biblioteca/diario?registro=abc");
+  assert.equal(libraryHrefForDiary({}), "/biblioteca/diario");
 });

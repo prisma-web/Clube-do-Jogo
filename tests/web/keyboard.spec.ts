@@ -57,8 +57,11 @@ test('a sheet ends right above the keyboard, with its field in view', async ({ p
     .toBe(visible);
   const box = (await sheet.boundingBox())!;
   expect(box.height).toBeLessThanOrEqual(visible * 0.92 + 1);
-  const field = (await review.boundingBox())!;
-  expect(field.y).toBeGreaterThanOrEqual(box.y);
-  expect(field.y + field.height).toBeLessThanOrEqual(visible);
+  await expect
+    .poll(async () => {
+      const field = await review.boundingBox();
+      return Boolean(field && field.y >= box.y && field.y + field.height <= visible);
+    })
+    .toBe(true);
   await expect(sheet.getByRole('button', { name: 'Fechar' })).toBeInViewport();
 });
