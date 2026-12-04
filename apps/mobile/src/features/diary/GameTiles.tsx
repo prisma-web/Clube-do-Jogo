@@ -74,14 +74,14 @@ function Tile({ icon, color, label, count, checked, disabled, onPress }: {
       style={pressedStyle(styles.tile)}
     >
       <Ionicons name={icon} size={22} color={color ?? colors.zinc300} />
-      <Text style={styles.label} numberOfLines={1}>{label}</Text>
+      <Text style={styles.label} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{label}</Text>
       {count ? <Text style={styles.count}>{count}</Text> : null}
     </Pressable>
   );
 }
 
 const useStyles = themedStyles((colors, { decor }) => ({
-  row: { flexDirection: 'row', gap: spacing.sm },
+  row: { flexDirection: 'row', gap: 6 },
   tile: {
     flex: 1,
     height: 60,

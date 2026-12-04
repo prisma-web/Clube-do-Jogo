@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, Text, TextInput, Vibration, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { usePathname, useRouter } from 'expo-router';
 import { randomUUID } from 'expo-crypto';
 import {
   GAME_STATUS_LABELS,
@@ -51,8 +51,14 @@ export function GameActionsProvider({ children }: { children: ReactNode }) {
   const visibility: DiaryVisibility = isDemo ? 'public' : preferred ?? 'private';
   const [form, setForm] = useState<Extract<Layer, { kind: 'form' }> | null>(null);
   const [message, setMessage] = useState<SnackbarMessage | null>(null);
+  const pathname = usePathname();
+  const [messagePath, setMessagePath] = useState(pathname);
   const closeMessage = useCallback(() => setMessage(null), []);
   if (layer?.kind === 'form' && layer !== form) setForm(layer);
+  if (pathname !== messagePath) {
+    setMessagePath(pathname);
+    setMessage(null);
+  }
 
   const value = useMemo<GameActions>(() => {
     const openForm = (draft: RegistroDraft) => open({ kind: 'form', draft, opened: randomUUID() });

@@ -6,6 +6,7 @@ import { Chip } from '@/components/Chip';
 import { decorInk, decorInkText, pressedStyle, radii, spacing, themedStyles, useThemeColors } from '@/theme';
 import { pickerPage, turnPage } from './date-picker-core';
 
+const WEEKDAYS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'] as const;
 const CHOICES = Object.keys(dateChoiceLabels) as DateChoice[];
 const ZOOM_OUT: Record<DatePrecision, DatePrecision> = { day: 'month', month: 'year', year: 'year' };
 const ZOOM_IN: Record<DatePrecision, DatePrecision> = { year: 'month', month: 'day', day: 'day' };
@@ -67,6 +68,11 @@ function DatePicker({ precision, value, today, onPick }: {
         </Pressable>
         <PageButton icon="chevron-forward" label={NEXT[level]} disabled={!page.hasNext} onPress={() => setShown(turnPage(level, shown, 1))} />
       </View>
+      {level === 'day' ? (
+        <View style={styles.grid} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          {WEEKDAYS.map((letter, index) => <Text key={index} style={styles.weekday}>{letter}</Text>)}
+        </View>
+      ) : null}
       <View style={styles.grid}>
         {page.cells.map((cell, index) => cell ? (
           <Pressable
@@ -111,6 +117,7 @@ const useStyles = themedStyles((colors, { decor }) => ({
   titleText: { fontSize: 15, fontWeight: '700', color: colors.foreground, fontVariant: ['tabular-nums'] },
   pageButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
+  weekday: { width: '14.28%', height: 20, textAlign: 'center', fontSize: 12, fontWeight: '600', color: colors.zinc500 },
   cell: { width: '14.28%', height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: radii.md },
   wideCell: { width: '25%', height: 44 },
   selected: { backgroundColor: colors.violet600, ...decorInk(decor) },
