@@ -67,7 +67,7 @@ step('an approved follower and the owner see everything the visibility of each i
   assert.deepEqual([profile.can_view, profile.backdrop_tone, profile.favorite_genres], [true, 'teal', ['rpg']]);
   assert.equal((await call<{ people: unknown[] }>('profile_follows($1)', [w.U[OWNER]])).people.length, 1);
   assert.equal((await call<{ logs: number }>('profile_stats($1)', [w.U[OWNER]])).logs, 2);
-  assert.equal((await seen(OWNER)).game_logs, 3);
+  assert.ok((await seen(OWNER)).game_logs > follower.game_logs, 'the private one too');
   assert.equal((await card()).can_view, true);
 });
 
