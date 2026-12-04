@@ -1,5 +1,5 @@
-import { FAVORITE_SLOTS, favoriteGenres, type BackdropFraming, type ProfileGenre } from '@clube-do-jogo/domain';
-import type { DataSupabaseClient, Json } from './supabase';
+import { FAVORITE_SLOTS, favoriteGenres, resolveTheme, type BackdropFraming, type ProfileGenre, type ThemeId } from '@clube-do-jogo/domain';
+import { rpcArgsWithNulls, type DataSupabaseClient, type Json } from './supabase';
 
 export interface ShowcaseGame {
   id: string;
@@ -15,12 +15,14 @@ export interface ProfileShowcase {
   intensity: number | null;
   cuts: number[] | null;
   genres: ProfileGenre[];
+  theme: ThemeId | null;
+  themesEnabled: boolean;
 }
 
-export type ProfileCover = Omit<ProfileShowcase, 'genres'>;
+export type ProfileCover = Omit<ProfileShowcase, 'genres' | 'theme' | 'themesEnabled'>;
 
 export const NO_COVER: ProfileCover = { gameIds: null, games: [], tone: null, framing: null, intensity: null, cuts: null };
-export const DEFAULT_SHOWCASE: ProfileShowcase = { ...NO_COVER, genres: [] };
+export const DEFAULT_SHOWCASE: ProfileShowcase = { ...NO_COVER, genres: [], theme: null, themesEnabled: false };
 
 const UNDEFINED_COLUMN = '42703';
 const UNKNOWN_FIELD = 'PGRST204';
@@ -53,6 +55,8 @@ function showcaseOf(data: unknown): ProfileShowcase {
     backdrop_intensity?: number | null;
     backdrop_cuts?: number[] | null;
     favorite_genres?: string[] | null;
+    profile_theme?: string | null;
+    profile_themes?: boolean;
   };
   return {
     gameIds: row.backdrop_game_ids ?? null,
@@ -62,6 +66,8 @@ function showcaseOf(data: unknown): ProfileShowcase {
     intensity: typeof row.backdrop_intensity === 'number' ? row.backdrop_intensity : null,
     cuts: row.backdrop_cuts?.length ? row.backdrop_cuts : null,
     genres: favoriteGenres(row.favorite_genres),
+    theme: resolveTheme(row.profile_theme),
+    themesEnabled: row.profile_themes === true,
   };
 }
 
@@ -125,4 +131,9 @@ export async function removeFavorite(supabase: DataSupabaseClient, userId: strin
   const { data, error } = await supabase.from('favorite_games').delete().eq('user_id', userId).eq('game_id', gameId).select('*').maybeSingle();
   if (error) throw error;
   return data;
+}
+
+export async function saveProfileTheme(supabase: DataSupabaseClient, theme: ThemeId | null): Promise<void> {
+  const { error } = await supabase.rpc('set_profile_theme', rpcArgsWithNulls<'set_profile_theme'>({ new_theme: theme }));
+  if (error) throw error;
 }

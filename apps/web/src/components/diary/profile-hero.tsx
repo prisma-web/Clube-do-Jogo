@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { ChevronLeft, Gamepad2, Heart, Palette, Pencil, Share2, Tags, UserRound } from "lucide-react";
+import { ChevronLeft, Gamepad2, Heart, Palette, Pencil, Share2, SwatchBook, Tags, UserRound } from "lucide-react";
 import { DEFAULT_SHOWCASE, NO_COVER, fetchProfileShowcase, saveProfileShowcase, type ProfileCover, type ProfileShowcase } from "@clube-do-jogo/data";
 import { automaticCover, backdropFraming, backdropIntensity, profileCoverFollowsFavorites, profileCoverGames, profileCoverTone, isFavoriteHidden } from "@clube-do-jogo/domain";
 import { overMediaButton } from "@/components/game-hero";
@@ -23,6 +23,7 @@ import { BACKDROP_OVERHANG, IDENTITY_OVER_BAND, ProfileBackdrop } from "./profil
 import { useDiaryLogs, useProfileStats } from "./profile-diary-sections";
 import { ProfileMenu } from "./profile-menu";
 import { ProfileNumbers } from "./profile-numbers";
+import { ProfileThemeSheet, useOwnProfileTheme } from "./profile-theme-sheet";
 import { personal, useDiary } from "./scope";
 import { ShowcaseEditor } from "./showcase-editor";
 
@@ -61,6 +62,8 @@ export const ProfileHero = personal(function ProfileHero({
   const [editingShowcase, setEditingShowcase] = useState(false);
   const [editingGenres, setEditingGenres] = useState(false);
   const [editingPlatforms, setEditingPlatforms] = useState(false);
+  const [editingTheme, setEditingTheme] = useState(false);
+  const themesOn = useOwnProfileTheme(mine).data?.profile_themes === true;
   const audience = useProfileAudience();
   const myPlatforms = useMyPlatforms();
   const genres = showcase.data?.genres ?? [];
@@ -96,7 +99,7 @@ export const ProfileHero = personal(function ProfileHero({
   async function saveShowcase(next: ProfileCover, message: string) {
     const previous = showcase.data ?? DEFAULT_SHOWCASE;
     await saveProfileShowcase(supabase, userId!, next);
-    showcase.setData({ ...next, genres });
+    showcase.setData({ ...previous, ...next });
     setEditingShowcase(false);
     toast.show({
       message,
@@ -150,6 +153,11 @@ export const ProfileHero = personal(function ProfileHero({
                   <MenuItem icon={<Gamepad2 />} onSelect={() => setEditingPlatforms(true)}>
                     Meus consoles
                   </MenuItem>
+                  {themesOn && (
+                    <MenuItem icon={<SwatchBook />} onSelect={() => setEditingTheme(true)}>
+                      Tema do perfil
+                    </MenuItem>
+                  )}
                 </MenuContent>
               </Menu>
               <button type="button" aria-label="Compartilhar perfil" title="Compartilhar perfil" onClick={() => void shareProfile()} className={cn("hit", overMediaButton)}>
@@ -186,6 +194,7 @@ export const ProfileHero = personal(function ProfileHero({
       {mine && (
         <>
           <FavoritesEditor open={editingFavorites} onOpenChange={setEditingFavorites} />
+          {themesOn && <ProfileThemeSheet open={editingTheme} onOpenChange={setEditingTheme} />}
           <PlatformsSheet open={editingPlatforms} onOpenChange={setEditingPlatforms} />
           <GenresSheet
             open={editingGenres}

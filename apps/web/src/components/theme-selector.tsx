@@ -12,7 +12,7 @@ import { ListRow, ListSection } from './ui/list';
 import { Segmented } from './ui/segmented';
 import { Switch } from './ui/switch';
 
-function ThemeColors({ colors, className }: { colors: readonly string[]; className?: string }) {
+export function ThemeColors({ colors, className }: { colors: readonly string[]; className?: string }) {
   return (
     <span className={cn('flex gap-1.5', className)} aria-hidden="true">
       {colors.map((color) => (

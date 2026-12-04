@@ -2622,16 +2622,19 @@ export type Database = {
         Row: {
           free_members: number
           premium_grace_days: number
+          profile_themes: boolean
           singleton: boolean
         }
         Insert: {
           free_members?: number
           premium_grace_days?: number
+          profile_themes?: boolean
           singleton?: boolean
         }
         Update: {
           free_members?: number
           premium_grace_days?: number
+          profile_themes?: boolean
           singleton?: boolean
         }
         Relationships: []
@@ -2669,6 +2672,7 @@ export type Database = {
           favorite_genres: string[] | null
           id: string
           name: string | null
+          profile_theme: string | null
           updated_at: string
         }
         Insert: {
@@ -2685,6 +2689,7 @@ export type Database = {
           favorite_genres?: string[] | null
           id: string
           name?: string | null
+          profile_theme?: string | null
           updated_at?: string
         }
         Update: {
@@ -2701,6 +2706,7 @@ export type Database = {
           favorite_genres?: string[] | null
           id?: string
           name?: string | null
+          profile_theme?: string | null
           updated_at?: string
         }
         Relationships: []
@@ -3996,6 +4002,7 @@ export type Database = {
         }
         Returns: Json
       }
+      set_profile_theme: { Args: { new_theme: string }; Returns: undefined }
       set_scoped_club_game: {
         Args: { mode: string; selected_game_id: string; target_club: string }
         Returns: Json

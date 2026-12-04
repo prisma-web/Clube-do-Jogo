@@ -149,6 +149,7 @@ export const diaryKeys = {
   gameNotes: (gameId: string) => `diary:game-notes:${gameId}`,
   gameClubs: (gameId: string) => `diary:game-clubs:${gameId}`,
   gameLists: (gameId: string) => `diary:game-lists:${gameId}`,
+  publicProfile: (profileId: string) => `profile:public:${profileId}`,
   favorite: (gameId: string) => `diary:favorite:${gameId}`,
   follows: "diary:follows",
   visibility: "diary:visibility",
@@ -471,6 +472,8 @@ export interface PublicProfile {
   backdrop_tone: string | null;
   backdrop_framing: Record<string, unknown> | null;
   backdrop_intensity: number | null;
+  profile_theme?: string | null;
+  profile_themes?: boolean;
 }
 
 export async function fetchPublicProfile(supabase: DataSupabaseClient, userId: string): Promise<PublicProfile | null> {

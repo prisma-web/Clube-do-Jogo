@@ -39,10 +39,11 @@ function classify(element: HTMLElement): CosmicSignalKind {
 }
 
 export function CosmicInteractionSounds() {
-  const { theme } = useApp();
+  const { theme, ownTheme } = useApp();
+  const audible = theme === 'cosmic-campfire' && ownTheme === theme;
 
   useEffect(() => {
-    if (theme !== 'cosmic-campfire') return;
+    if (!audible) return;
     let pending = 0;
 
     const activate = (event: Event) => {
@@ -72,7 +73,7 @@ export function CosmicInteractionSounds() {
       document.removeEventListener('pointerdown', onPointerDown);
       document.removeEventListener('keydown', onKeyDown);
     };
-  }, [theme]);
+  }, [audible]);
 
   return null;
 }

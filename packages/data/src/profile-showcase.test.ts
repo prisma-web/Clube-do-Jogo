@@ -43,6 +43,8 @@ const row = {
   backdrop_intensity: 60,
   backdrop_cuts: [40, -90],
   favorite_genres: ['horror', 'unknown', 'rpg'],
+  profile_theme: 'deluxe',
+  profile_themes: true,
 };
 
 test('reads the showcase from the public profile, with its games even when they are no longer favorites', async () => {
@@ -56,6 +58,8 @@ test('reads the showcase from the public profile, with its games even when they 
     intensity: 60,
     cuts: [40, -90],
     genres: ['horror', 'rpg'],
+    theme: 'deluxe',
+    themesEnabled: true,
   });
   assert.deepEqual(calls, [
     ['rpc', 'public_profile', { target_user: 'u1' }],

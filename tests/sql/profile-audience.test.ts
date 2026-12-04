@@ -143,8 +143,8 @@ step('profiles cannot be listed; the card is read by id; club data stays with me
   await as(null);
   assert.match((await attempt('SELECT name FROM profiles')).error?.message || '', /permission denied/, 'signed out: no table access');
   const card = await call<Record<string, unknown>>('public_profile($1)', [w.U.C]);
-  assert.deepEqual(Object.keys(card).sort(), ['avatar_crop', 'avatar_url', 'backdrop_framing', 'backdrop_game_ids', 'backdrop_intensity',
-    'backdrop_tone', 'bio', 'created_at', 'id', 'name'], 'never the e-mail or anything else');
+  assert.deepEqual(Object.keys(card).sort(), ['avatar_crop', 'avatar_url', 'backdrop_cuts', 'backdrop_framing', 'backdrop_game_ids', 'backdrop_intensity',
+    'backdrop_tone', 'bio', 'created_at', 'favorite_genres', 'id', 'name', 'profile_theme', 'profile_themes'], 'never the e-mail or anything else');
   assert.equal(await call('public_profile($1)', [w.id(999)]), null);
   for (const table of ['clubs', 'club_memberships', 'club_cycles', 'votes', 'club_comments', 'user_follows', 'account_preferences'])
     assert.match((await attempt(`SELECT 1 FROM ${table} LIMIT 1`)).error?.message || '', /permission denied/, `${table} signed out`);

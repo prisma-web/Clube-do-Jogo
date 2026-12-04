@@ -6,12 +6,17 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useEffectEvent,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 import { usePathname } from "next/navigation";
-import { clearQueryCache } from "@/hooks/use-stale-query";
+import { clearQueryCache, useStaleQuery } from "@/hooks/use-stale-query";
+import { diaryKeys, fetchPublicProfile, type PublicProfile } from "@/lib/diary";
+import { bootProfileTheme, OWN_PROFILE, profileInPath } from "@/lib/profile-theme";
 import type { User } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
 import { subscribeChannel } from "@/lib/realtime";
@@ -47,6 +52,7 @@ interface AccountContextValue {
   profile: Profile | null;
   isDemo: boolean;
   theme: ThemeId;
+  ownTheme: ThemeId;
   unlockedThemeIds: ThemeId[];
   setTheme: (theme: ThemeId) => void;
   signOut: () => Promise<void>;
@@ -129,6 +135,18 @@ const ORI_REWARD_MONTH = "2026-07";
 const isDemoEnvironment =
   !process.env.NEXT_PUBLIC_SUPABASE_URL ||
   !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+
+const noSubscription = () => () => {};
+
+function paintTheme(theme: ThemeId) {
+  document.documentElement.dataset.theme = theme;
+  const color = getComputedStyle(document.documentElement)
+    .getPropertyValue("--background")
+    .trim();
+  document
+    .querySelector('meta[name="theme-color"]')
+    ?.setAttribute("content", color);
+}
 
 const loadDemoData = () => import("@/lib/demo-data");
 
@@ -492,20 +510,40 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [isDemo, profile, runOptimistic, user],
   );
 
+  const profileOnScreen = profileInPath(pathname);
+  const profileId = profileOnScreen === OWN_PROFILE ? userId : profileOnScreen;
+  const profileCard = useStaleQuery<PublicProfile | null>(
+    diaryKeys.publicProfile(profileId ?? ""),
+    () => fetchPublicProfile(supabase, profileId!),
+    Boolean(profileId) && sessionKnown && !isDemo,
+  );
+  const bootTheme = useSyncExternalStore(
+    noSubscription,
+    () => bootProfileTheme(profileOnScreen),
+    () => null,
+  );
+  const profileTheme =
+    !profileOnScreen || forceDefaultTheme
+      ? null
+      : profileCard.data === undefined
+        ? bootTheme
+        : resolveTheme(profileCard.data?.profile_theme);
+  const paintedProfileTheme = useRef<ThemeId | null>(null);
+  const paintOwnOrProfile = useEffectEvent((next: ThemeId | null) => {
+    if (next === paintedProfileTheme.current) return;
+    paintedProfileTheme.current = next;
+    paintTheme(next ?? resolveTheme(window.localStorage.getItem(THEME_STORAGE_KEY)) ?? DEFAULT_THEME);
+  });
+  useLayoutEffect(() => paintOwnOrProfile(profileTheme), [profileTheme]);
+
   const setTheme = useCallback(
     (value: ThemeId) => {
       if (forceDefaultTheme) return;
       setThemeState(value);
-      document.documentElement.dataset.theme = value;
       window.localStorage.setItem(THEME_STORAGE_KEY, value);
-      const color = getComputedStyle(document.documentElement)
-        .getPropertyValue("--background")
-        .trim();
-      document
-        .querySelector('meta[name="theme-color"]')
-        ?.setAttribute("content", color);
+      if (!profileTheme) paintTheme(value);
     },
-    [forceDefaultTheme],
+    [forceDefaultTheme, profileTheme],
   );
 
   const acknowledgeReward = useCallback(
@@ -586,7 +624,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       user,
       profile,
       isDemo,
-      theme,
+      theme: profileTheme ?? theme,
+      ownTheme: theme,
       unlockedThemeIds,
       setTheme,
       signOut,
@@ -604,6 +643,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       productUpdate,
       notify,
       profile,
+      profileTheme,
       refreshProfile,
       runOperation,
       runOptimistic,

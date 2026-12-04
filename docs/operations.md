@@ -138,3 +138,15 @@ Table Editor do Supabase (Insert row).
 - `body`: o texto da página; quebras de linha são mantidas.
 - `cover_url` e `link` (opcionais): endereço `https://…` ou caminho do site (`/goty-2026`).
 - `published_at`: vazio é rascunho; com data, aparece para todos a partir dela.
+
+## Desligar o tema do perfil
+
+O tema do perfil é uma experiência e tem um desligamento único, para o site e o app, sem deploy. No SQL Editor do
+Supabase:
+
+```sql
+UPDATE public.platform_settings SET profile_themes = false;
+```
+
+A opção some da edição do perfil e todo perfil volta ao tema de quem visita na próxima vez que for aberto. As escolhas
+ficam guardadas; `true` religa tudo como estava.
