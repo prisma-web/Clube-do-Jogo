@@ -386,7 +386,7 @@ function Wheel({ req, hl, level, reduced }: { req: WheelRequest; hl: number | nu
                 {item.icon}
                 <span
                   className={cn(
-                    "truncate font-semibold",
+                    "truncate font-semibold leading-tight",
                     small ? "text-[0.625rem] tracking-[-0.01em]" : "text-[0.6875rem]",
                     !on && "text-label",
                   )}

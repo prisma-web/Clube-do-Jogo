@@ -105,7 +105,7 @@ export const CycleActions = personal(function CycleActions({ game, onStatus }: {
   }, [status]);
   const linkClass = "flex min-h-11 min-w-0 items-center gap-2 rounded-control text-subhead font-medium text-label transition-opacity hover:opacity-85";
   return (
-    <div className="max-w-xl space-y-1">
+    <div className="-mb-1.5 max-w-xl space-y-1">
       <div className="min-h-11">{mine.data && <RegistroActions game={game} registros={mine.data} />}</div>
       <div className="flex items-center justify-between gap-4">
         {status && mine.data!.registros.length > 0 ? (

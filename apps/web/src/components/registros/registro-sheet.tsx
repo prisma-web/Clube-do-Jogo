@@ -1,6 +1,7 @@
 "use client";
 
-import { useId } from "react";
+import { useEffect, useId } from "react";
+import { usePathname } from "next/navigation";
 import { GAME_STATUS_LABELS, canWant } from "@clube-do-jogo/domain";
 import { GamePicker } from "@/components/diary/game-picker";
 import { personal } from "@/components/diary/scope";
@@ -62,6 +63,8 @@ function GameMoment({ game }: { game: DiaryGame }) {
 export const RegistroSheet = personal(function RegistroSheet() {
   const { open, step, seq } = useRegistroSheet();
   const formId = useId();
+  const pathname = usePathname();
+  useEffect(() => closeRegistroSheet, [pathname]);
   const { saveForm, remove } = useRegistroActions();
   const { setFavorite } = useDiaryActions();
 

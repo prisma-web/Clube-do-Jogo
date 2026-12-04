@@ -6,6 +6,7 @@ import {
   canWant,
   GAME_STATUS_LABELS,
   gameActions,
+  gameActionShortLabels,
   latestRegistro,
   registroLabels,
   type GameRegistros,
@@ -163,7 +164,7 @@ function gameMenu(
       items: [
         ...(canWant(state.status) ? [{ key: "want", label: GAME_STATUS_LABELS.want, icon: icon(Bookmark, { fill: wanted }), active: wanted }] : []),
         ...(state.registros.length ? [{ key: "registros", label: registroLabels.section, short: "Registros", icon: icon(History) }] : []),
-        ...choices.map<QuickItem>(({ id, label }) => ({ key: id, label, icon: icon(actionIcons[id]) })),
+        ...choices.map<QuickItem>(({ id, label }) => ({ key: id, label, short: gameActionShortLabels[id], icon: icon(actionIcons[id]) })),
       ],
       onPick: (key) => {
         const action = choices.find(({ id }) => id === key);

@@ -14,10 +14,10 @@ import { easeOutExpo } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
 const tileClass =
-  "flex h-[3.75rem] w-full flex-col items-center justify-center gap-1 whitespace-nowrap text-caption text-label-2 transition-colors duration-100 hover:bg-fill-4 active:bg-fill-3";
+  "flex h-[3.75rem] w-full flex-col items-center justify-center gap-1 whitespace-nowrap !normal-case !tracking-normal text-caption text-label-2 transition-colors duration-100 hover:bg-fill-4 active:bg-fill-3";
 const move = { duration: 0.25, ease: easeOutExpo } as const;
 
-function Tile({ children }: { children: React.ReactNode }) {
+function Tile({ wide, children }: { wide?: boolean; children: React.ReactNode }) {
   return (
     <motion.li
       layout="position"
@@ -25,7 +25,7 @@ function Tile({ children }: { children: React.ReactNode }) {
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={move}
-      className="min-w-0 flex-1 basis-0"
+      className={cn("min-w-0 basis-0", wide ? "grow-[1.25]" : "grow")}
     >
       {children}
     </motion.li>
@@ -41,7 +41,7 @@ export function GameTiles({ game, status, onAddToList, className }: { game: Diar
     <ul className={cn("card flex overflow-hidden", className)}>
       <AnimatePresence initial={false} mode="popLayout">
         {canWant(status) && (
-          <Tile key="want">
+          <Tile key="want" wide>
             <button type="button" aria-pressed={wanted} onClick={() => void want(game, !wanted)} className={tileClass}>
               <Bookmark aria-hidden className={cn("size-[1.375rem]", wanted ? "fill-current text-accent-text" : "text-label")} />
               {GAME_STATUS_LABELS.want}

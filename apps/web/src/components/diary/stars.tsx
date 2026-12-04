@@ -86,7 +86,7 @@ export function RatingInput({
   };
 
   return (
-    <div className="flex min-w-0 items-center gap-1">
+    <div className={cn("flex min-w-0 items-center gap-1", numbers && "w-full")}>
       <div
         ref={track}
         role="slider"
@@ -98,7 +98,7 @@ export function RatingInput({
         aria-valuetext={value ? spokenRating(value, scale) : "Sem nota"}
         className={cn(
           "flex h-11 cursor-pointer touch-pan-y select-none items-center rounded-control outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--accent)]",
-          numbers ? cn("min-w-0 flex-1", compact ? "max-w-52" : "max-w-96") : "shrink-0",
+          numbers ? cn("min-w-0 flex-1", compact ? "max-w-64" : "max-w-96") : "shrink-0",
         )}
         onPointerDown={(event) => {
           event.currentTarget.setPointerCapture(event.pointerId);

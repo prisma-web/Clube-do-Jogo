@@ -122,7 +122,7 @@ export function DiaryRow({
     <>
       {showDay && (
         <span className="flex w-9 shrink-0 flex-col items-center" aria-label={registroDateLabel(entry, todayISO())}>
-          <span aria-hidden className="tabular text-title2 font-semibold leading-6 text-label">
+          <span aria-hidden className={cn("tabular text-title2 font-semibold leading-6", weekday ? "text-label" : "text-label-4")}>
             {day}
           </span>
           <span aria-hidden className="text-caption text-label-2">

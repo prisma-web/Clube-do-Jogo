@@ -265,7 +265,7 @@ function GamePage() {
         }
       />
 
-      <div className="relative mx-auto max-w-3xl min-[900px]:grid min-[900px]:max-w-5xl min-[900px]:grid-cols-[13.5rem_minmax(0,1fr)] min-[900px]:grid-rows-[auto_auto_auto_auto_1fr] min-[900px]:gap-x-10 min-[900px]:px-4 min-[900px]:[grid-template-areas:'poster_title'_'poster_main'_'actions_main'_'summary_main'_'._main']">
+      <div className="relative mx-auto max-w-3xl min-[900px]:grid min-[900px]:max-w-5xl min-[900px]:grid-cols-[16.5rem_minmax(0,1fr)] min-[900px]:grid-rows-[auto_auto_auto_auto_1fr] min-[900px]:gap-x-10 min-[900px]:px-4 min-[900px]:[grid-template-areas:'poster_title'_'poster_main'_'actions_main'_'summary_main'_'._main']">
         <header className="relative -mt-16 flex items-end gap-4 sm:-mt-20 min-[900px]:contents">
           <ZoomableImage
             source="game-cover"
@@ -303,7 +303,7 @@ function GamePage() {
 
         {personalUi && mine && (
           <div className="mt-4 space-y-2.5 min-[900px]:self-start min-[900px]:[grid-area:actions]">
-            <RegistroActions game={diaryGame} registros={mine} />
+            <RegistroActions game={diaryGame} registros={mine} className="min-[900px]:gap-1.5 min-[900px]:[&>button]:text-footnote" />
             <GameTiles game={diaryGame} status={mine.status} onAddToList={() => setListOpen(true)} />
           </div>
         )}

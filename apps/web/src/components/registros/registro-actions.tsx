@@ -23,12 +23,12 @@ export function RegistroActions({
   const { run } = useGameActions();
   const lastTap = useRef(Number.NEGATIVE_INFINITY);
   return (
-    <div role="group" aria-label={`Registrar ${game.title}`} className={cn("flex gap-2", className)}>
+    <div role="group" aria-label={`Registrar ${game.title}`} className={cn("flex flex-wrap gap-2", className)}>
       {gameActions(registros.status, latestRegistro(registros.registros)).map((action) => (
         <Button
           key={action.id}
           variant={action.primary ? "filled" : "gray"}
-          className={cn("min-w-0 flex-auto px-3 text-subhead font-semibold", action.primary && "grow-[1.6]")}
+          className={cn("min-w-0 flex-auto px-2 text-subhead font-semibold", action.primary && "grow-[1.6]")}
           onClick={(event) => {
             if (event.timeStamp - lastTap.current < SECOND_TAP_MS) return;
             lastTap.current = event.timeStamp;
