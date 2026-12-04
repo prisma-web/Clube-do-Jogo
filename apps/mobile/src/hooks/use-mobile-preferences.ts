@@ -1,5 +1,5 @@
 import * as React from 'react';
-import type { RatingScale, ThemeId } from '@clube-do-jogo/domain';
+import type { ThemeId } from '@clube-do-jogo/domain';
 import { DEFAULT_THEME, getSelectableThemes, isThemeId } from '@clube-do-jogo/domain';
 import { useRewardGrants } from '../state/reward-queries';
 import { useAppInternal } from '../state/app-provider';
@@ -26,8 +26,8 @@ export interface MobilePreferencesState extends MobilePreferences {
   setThemeId(themeId: ThemeId): void;
   setReduceMotion(value: boolean): void;
   setAudioEnabled(value: boolean): void;
-  setRatingScale(value: RatingScale): void;
 }
+
 function selectableTheme(unlockedThemeIds: readonly ThemeId[], themeId: ThemeId) {
   return getSelectableThemes(unlockedThemeIds).some(theme => theme.id === themeId);
 }
@@ -66,19 +66,13 @@ export function useMobilePreferences(): MobilePreferencesState {
     if (!canWrite || !context.isSessionCurrent(epoch) || typeof audioEnabled !== 'boolean') return;
     setStored(current => ({ ...current, audioEnabled }));
   }, [canWrite, context, epoch, setStored]);
-  const setRatingScale = React.useCallback((ratingScale: RatingScale) => {
-    if (!canWrite || !context.isSessionCurrent(epoch) || (ratingScale !== 5 && ratingScale !== 10)) return;
-    setStored(current => ({ ...current, ratingScale }));
-  }, [canWrite, context, epoch, setStored]);
   return {
     themeId: visibleThemeId,
     reduceMotion: stored.reduceMotion,
     audioEnabled: stored.audioEnabled,
-    ratingScale: stored.ratingScale,
     ...statusValues(status),
     setThemeId,
     setReduceMotion,
     setAudioEnabled,
-    setRatingScale,
   };
 }

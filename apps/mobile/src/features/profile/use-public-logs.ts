@@ -28,7 +28,9 @@ type PublicLog = Awaited<ReturnType<typeof readPublicLogs>>['entries'][number];
 function latestPerGame(entries: readonly PublicLog[]): DiaryEntry[] {
   const seen = new Map<string, DiaryEntry>();
   for (const entry of entries) {
-    if (entry.game && !seen.has(entry.game.id)) seen.set(entry.game.id, { ...entry, game: entry.game });
+    const latest = entry.game && seen.get(entry.game.id);
+    if (latest) latest.rating ??= entry.rating;
+    else if (entry.game) seen.set(entry.game.id, { ...entry, game: entry.game });
   }
   return [...seen.values()];
 }
@@ -36,7 +38,7 @@ function latestPerGame(entries: readonly PublicLog[]): DiaryEntry[] {
 export function useRecentGames(userId: string) {
   const query = usePublicLogs(userId, false);
   const games = useMemo(
-    () => latestPerGame(query.data?.pages.flatMap(page => page.entries) ?? []).map(({ game, rating, liked }) => ({ game, rating, liked })),
+    () => latestPerGame(query.data?.pages.flatMap(page => page.entries) ?? []).map(({ game, rating }) => ({ game, rating })),
     [query.data],
   );
   return { query, games };

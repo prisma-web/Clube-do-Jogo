@@ -26,7 +26,8 @@ import { summarizeNotesSync, type NotesSyncSummary } from '@/state/notes-offline
 import { useNotesOfflineCache } from '@/state/use-notes-offline-cache';
 import { createNativeNoteId, mergePendingIntoList, useDeleteNote, useNoteDraft, useNotes, useNotesPendingQueue, type NoteConflict } from '@/state/discussion-queries';
 import { themedStyles, useThemeColors, radii, spacing, typography } from '@/theme';
-import { formatDate, formatShortDate, formatTime, type LocalNote } from '@clube-do-jogo/domain';
+import { formatDate, formatPartialDate, formatShortDate, formatTime, notesTimeline, todayISO, type GameLog, type LocalNote, type NoteSeparator } from '@clube-do-jogo/domain';
+import { Stars } from '@/features/diary/Rating';
 import { shouldShowDateSeparator } from './date-grouping';
 import { planNoteImage, settleNoteImage } from './note-image';
 import { useNoteImageEncoder } from './NoteImageEncoder';
@@ -48,6 +49,7 @@ type PrivateNotesProps = {
   snapshotMonth?: string;
   personal?: boolean;
   markers?: readonly NoteCycleMarker[];
+  registros?: readonly GameLog[];
 };
 
 export function PrivateNotes(props: PrivateNotesProps) {
@@ -56,11 +58,23 @@ export function PrivateNotes(props: PrivateNotesProps) {
   return <NotesEditor key={`${sessionEpoch}:${props.gameId}:${scope}`} {...props} />;
 }
 
+function RegistroSeparator({ separator }: { separator: NoteSeparator }) {
+  const styles = useStyles();
+  return (
+    <View style={styles.cycleMarker}>
+      <View style={styles.cycleMarkerLine} />
+      <Text style={styles.cycleMarkerText} numberOfLines={1}>{`${separator.label} · ${formatPartialDate(separator.date, todayISO())}`}</Text>
+      <Stars rating={separator.rating} size={11} />
+      <View style={styles.cycleMarkerLine} />
+    </View>
+  );
+}
+
 function markerAt(markers: readonly NoteCycleMarker[] | undefined, createdAt: string) {
   return markers?.find(marker => createdAt >= marker.start && (!marker.end || createdAt <= marker.end)) ?? null;
 }
 
-function NotesEditor({ gameId, snapshotMonth, personal, markers }: PrivateNotesProps) {
+function NotesEditor({ gameId, snapshotMonth, personal, markers, registros }: PrivateNotesProps) {
   const colors = useThemeColors();
   const styles = useStyles();
   const { isDemo, isHistorical, userId } = useAppInternal();
@@ -199,6 +213,7 @@ function NotesEditor({ gameId, snapshotMonth, personal, markers }: PrivateNotesP
   }
 
   const noteImages = noteImageGallery(notes);
+  const previousNotes = new Map(notes.map((note, index) => [note.id, notes[index - 1]]));
 
   if (!notesQuery.data && !offline.cache && (notesQuery.isLoading || offline.loading)) {
     return <LoadingState label="Carregando anotações…" />;
@@ -266,9 +281,12 @@ function NotesEditor({ gameId, snapshotMonth, personal, markers }: PrivateNotesP
           onContentSizeChange={onListContentSize}
           onLayout={onListLayout}
         >
-          {notes.map((note, index) => {
+          {notesTimeline(notes, registros ?? []).map(item => {
+            if (item.kind === 'separator') return <RegistroSeparator key={item.id} separator={item} />;
+            const { note } = item;
+            const previous = previousNotes.get(note.id);
             const marker = markerAt(markers, note.createdAt);
-            const showMarker = Boolean(marker) && marker !== markerAt(markers, notes[index - 1]?.createdAt ?? '');
+            const showMarker = Boolean(marker) && marker !== markerAt(markers, previous?.createdAt ?? '');
             return (
             <View key={note.id}>
               {showMarker ? (
@@ -278,7 +296,7 @@ function NotesEditor({ gameId, snapshotMonth, personal, markers }: PrivateNotesP
                   <View style={styles.cycleMarkerLine} />
                 </View>
               ) : null}
-              {shouldShowDateSeparator(notes[index - 1]?.createdAt, note.createdAt) ? (
+              {shouldShowDateSeparator(previous?.createdAt, note.createdAt) ? (
                 <View style={styles.dateSeparator}>
                   <Text style={styles.dateSeparatorText}>{formatDate(note.createdAt)}</Text>
                 </View>

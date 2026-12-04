@@ -1,32 +1,31 @@
 import type { ReactNode } from 'react';
 import { Pressable, Switch, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { ratingScaleLabels, type RatingScale } from '@clube-do-jogo/domain';
+import { useRatingScale } from '@/hooks/use-rating-scale';
 import { useThemeScene } from '@/features/themes/scene-context';
 import { radii, spacing, themedStyles, typography, useNativeTheme, useThemeColors } from '@/theme';
 
-const scales: (5 | 10)[] = [5, 10];
+const scales: RatingScale[] = [5, 10];
 
 export function PreferencesPanel({
   reduceMotion,
   audioEnabled,
-  ratingScale,
   saving,
   onReduceMotion,
   onAudioEnabled,
-  onRatingScale,
 }: {
   reduceMotion: boolean;
   audioEnabled: boolean;
-  ratingScale: 5 | 10;
   saving: boolean;
   onReduceMotion(value: boolean): void;
   onAudioEnabled(value: boolean): void;
-  onRatingScale(value: 5 | 10): void;
 }) {
   const theme = useNativeTheme();
   const colors = useThemeColors();
   const styles = useStyles();
   const { audio } = useThemeScene();
+  const [ratingScale, setRatingScale] = useRatingScale();
   const toggleAudio = (value: boolean) => {
     onAudioEnabled(value);
     if (value) audio.queueSignal('enable');
@@ -86,9 +85,9 @@ export function PreferencesPanel({
           <Ionicons name="star-outline" size={16} color={colors.violet300} />
         </View>
         <View style={styles.rowText}>
-          <Text style={styles.rowTitle}>Escala de avaliação</Text>
-          <Text style={styles.rowHint}>Define como suas notas aparecem e são digitadas.</Text>
-          <View style={styles.scaleRow} accessibilityRole="radiogroup" accessibilityLabel="Escala de avaliação">
+          <Text style={styles.rowTitle}>Notas</Text>
+          <Text style={styles.rowHint}>Como as notas aparecem no app e no site.</Text>
+          <View style={styles.scaleRow} accessibilityRole="radiogroup" accessibilityLabel="Notas">
             {scales.map(scale => {
               const active = scale === ratingScale;
               return (
@@ -96,16 +95,15 @@ export function PreferencesPanel({
                   key={scale}
                   onPress={() => {
                     audio.playSignal('select');
-                    onRatingScale(scale);
+                    setRatingScale(scale);
                   }}
-                  disabled={saving}
                   accessibilityRole="radio"
-                  accessibilityState={{ selected: active, checked: active, disabled: saving }}
-                  accessibilityLabel={`Notas de 0 a ${scale}`}
+                  accessibilityState={{ selected: active, checked: active }}
+                  accessibilityLabel={ratingScaleLabels[scale]}
                   style={[styles.scaleButton, active && styles.scaleButtonActive]}
                   testID={`settings-rating-${scale}`}
                 >
-                  <Text style={[styles.scaleLabel, active && styles.scaleLabelActive]}>0–{scale}</Text>
+                  <Text style={[styles.scaleLabel, active && styles.scaleLabelActive]}>{ratingScaleLabels[scale]}</Text>
                 </Pressable>
               );
             })}
@@ -155,7 +153,7 @@ const useStyles = themedStyles(colors => ({
   scaleRow: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.sm },
   scaleButton: {
     minHeight: 44,
-    minWidth: 76,
+    paddingHorizontal: spacing.lg,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: radii.md,

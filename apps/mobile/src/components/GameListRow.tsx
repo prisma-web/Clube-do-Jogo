@@ -10,7 +10,7 @@ import type { GameItem, GameItemHandlers } from './GameCard';
 import { HOLD_MS } from '@/lib/motion';
 import { GameMeta } from './GameMeta';
 
-export const GameListRow = memo(function GameListRow({ game, status, rating, liked, rank, note, leading, meta, trailing, onPress, onMenu, accessibilityLabel, testID }: Omit<GameItem, 'key'> & GameItemHandlers & {
+export const GameListRow = memo(function GameListRow({ game, status, rating, rank, note, leading, meta, trailing, onPress, onMenu, accessibilityLabel, testID }: Omit<GameItem, 'key'> & GameItemHandlers & {
   leading?: ReactNode;
   meta?: ReactNode;
   trailing?: ReactNode;
@@ -28,7 +28,7 @@ export const GameListRow = memo(function GameListRow({ game, status, rating, lik
       <Image source={{ uri: cover }} recyclingKey={game.id} style={styles.cover} contentFit="cover" {...imageArrival(cover)} />
       <View style={styles.text}>
         <Text style={styles.title} numberOfLines={1}>{game.title}</Text>
-        {meta ?? <GameMeta year={game.release_year} rating={rating} liked={liked} note={note} />}
+        {meta ?? <GameMeta year={game.release_year} rating={rating} note={note} />}
       </View>
       {state ? <Ionicons name={state.icon} size={17} color={state.color} accessibilityLabel={state.label} /> : null}
       {trailing}

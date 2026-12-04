@@ -6,6 +6,7 @@ import {
   CLUB_PROGRESS_LABELS,
   CLUB_TABS,
   clubTabLabels,
+  currentRating,
   projectedProgress,
   rankingPlacements,
   rankingPointsUnit,
@@ -27,14 +28,14 @@ import { RetrospectiveHomeBanner } from '@/features/retrospective/RetrospectiveH
 import { CycleActions } from '@/features/club/CycleActions';
 import { CycleHero, type ProgressRow } from '@/features/club/CycleHero';
 import { NextMeeting } from '@/features/club/NextMeeting';
-import { Stars } from '@/features/diary/Stars';
+import { Stars } from '@/features/diary/Rating';
 import { MessageBubble } from '@/features/timeline/MessageBubble';
 import { useSectionTab } from '@/hooks/use-section-tab';
 import { useApp } from '@/state/app-provider';
 import { nextMeeting, useClubCycles, useClubMeetings } from '@/state/club-queries';
-import { useGameDiary } from '@/state/diary-queries';
 import { useComments } from '@/state/discussion-queries';
 import { useProgress, useRanking } from '@/state/queries';
+import { useGameRegistros } from '@/state/registro-queries';
 import { radii, spacing, themedStyles, typography, useThemeColors, pressedStyle } from '@/theme';
 
 const TABS = CLUB_TABS.map(value => ({ value, label: clubTabLabels[value] }));
@@ -72,7 +73,7 @@ function ClubPage() {
   const game = cycle?.game ?? null;
   const pastCount = cycles.data?.cycles.filter(item => item.status === 'closed').length ?? 0;
   const progress = useProgress(game?.id ?? '');
-  const diary = useGameDiary(game?.id);
+  const registros = useGameRegistros(game?.id).data;
   const meeting = nextMeeting(useClubMeetings().data);
   const ranking = useRanking();
   const leaders = useMemo(() => {
@@ -82,15 +83,16 @@ function ClubPage() {
   }, [ranking.data]);
   const comments = useComments(game?.id ?? '', activeMonth);
 
-  const mine = projectedProgress(diary.data?.status);
+  const mine = projectedProgress(registros?.status);
+  const myRating = registros ? currentRating(registros.registros) : null;
   const rows: ProgressRow[] | undefined = useMemo(
     () => progress.data?.map(row => ({
       user_id: row.user_id,
       status: row.user_id === userId && mine ? mine : row.status,
-      rating: row.rating,
+      rating: (row.user_id === userId && myRating) || row.rating,
       profile: row.profile,
     })),
-    [mine, progress.data, userId],
+    [mine, myRating, progress.data, userId],
   );
 
   const title = club?.name ?? (isDemo ? 'Clube demonstração' : 'Clube');
@@ -187,7 +189,7 @@ function ClubPage() {
               >
                 <Avatar uri={row.profile?.avatar_url} crop={row.profile?.avatar_crop as never} name={row.profile?.name} size={32} />
                 <Text style={styles.rowTitle} numberOfLines={1}>{row.profile?.name || 'Membro'}</Text>
-                {row.rating ? <Stars rating={Math.max(1, Math.round(Number(row.rating)))} size={11} /> : null}
+                <Stars rating={row.rating} size={11} />
                 <ProgressLabel status={row.status} />
               </Pressable>
             ))}

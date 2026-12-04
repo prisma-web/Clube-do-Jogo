@@ -1,7 +1,8 @@
 import { Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
-import { profileHighlights } from '@clube-do-jogo/domain';
+import { formatAverageRating, profileHighlights } from '@clube-do-jogo/domain';
+import { useRatingScale } from '@/hooks/use-rating-scale';
 import { imageArrival } from '@/lib/image-arrival';
 import { gameCoverUrl } from '@/lib/media';
 import { useProfileStats } from '@/state/diary-queries';
@@ -14,23 +15,25 @@ export function ProfileFinished({ userId }: { userId: string }) {
   const colors = useThemeColors();
   const styles = useStyles();
   const stats = useProfileStats(userId);
+  const [scale] = useRatingScale();
   const games = useFinishedGames(userId);
   if (!stats.data?.visible) return null;
-  const { finished, averageStars } = profileHighlights(stats.data);
+  const { finished } = profileHighlights(stats.data);
+  const average = stats.data.average_rating === null ? null : formatAverageRating(stats.data.average_rating, scale);
   if (!finished) return null;
   return (
     <View
       accessible
-      accessibilityLabel={`${finished.value} ${finished.label}${averageStars ? `, ${averageStars} estrelas de média` : ''}`}
+      accessibilityLabel={`${finished.value} ${finished.label}${average ? `, média ${average} de ${scale}` : ''}`}
       style={styles.card}
     >
       <Text style={styles.value}>{finished.value}</Text>
       <View style={styles.text}>
         <Text style={styles.label} numberOfLines={1}>{finished.label}</Text>
-        {averageStars ? (
+        {average ? (
           <View style={styles.average}>
             <Ionicons name="star" size={13} color={colors.violet400} />
-            <Text style={styles.averageLabel}>{averageStars} de média</Text>
+            <Text style={styles.averageLabel}>{average} de média</Text>
           </View>
         ) : null}
       </View>

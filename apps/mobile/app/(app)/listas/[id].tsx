@@ -7,7 +7,7 @@ import { GameCollection, GameViewToggle, useGameHandlers } from '@/components/Ga
 import { Screen } from '@/components/Screen';
 import { WithTabBar } from '@/components/TabBar';
 import { EmptyState, ErrorState, LoadingState } from '@/components/StateViews';
-import { useGameActions } from '@/features/diary/GameActions';
+import { useGameActions } from '@/features/diary/game-actions-context';
 import { useApp } from '@/state/app-provider';
 import { useListDetail, useToggleListItem, type DiaryGame } from '@/state/diary-queries';
 import { spacing, themedStyles, typography } from '@/theme';

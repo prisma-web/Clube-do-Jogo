@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 
-const SWITCH_MS = 320;
+export const SHEET_SWITCH_MS = 320;
 
 export function useSheetLayer<T>(initial: T | null = null): { layer: T | null; open: (next: T) => void; close: () => void } {
   const [layer, setLayerState] = useState<T | null>(initial);
@@ -18,7 +18,7 @@ export function useSheetLayer<T>(initial: T | null = null): { layer: T | null; o
       return;
     }
     setLayer(null);
-    switching.current = setTimeout(() => setLayer(next), SWITCH_MS);
+    switching.current = setTimeout(() => setLayer(next), SHEET_SWITCH_MS);
   }, [setLayer]);
   return { layer, open, close };
 }

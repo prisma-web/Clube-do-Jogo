@@ -2,8 +2,9 @@ import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { SheetFlatList } from '@/components/Sheet';
-import type { GotyPersonalCategory, GotySearchGameResult } from '@clube-do-jogo/domain';
+import { formatAverageRating, type GotyPersonalCategory, type GotySearchGameResult } from '@clube-do-jogo/domain';
 import { useDebouncedValue } from '@/hooks/use-debounced-value';
+import { useRatingScale } from '@/hooks/use-rating-scale';
 import { useGotyGameSearch } from '@/state/goty-queries';
 import { gotyColors, gotyShared } from './goty-theme';
 import { GotyPosterArt } from './GotyPosterArt';
@@ -21,6 +22,7 @@ export function GotyGamePickerSheet({
   onSelect: (game: GotySearchGameResult) => Promise<boolean>;
 }) {
   const open = Boolean(category);
+  const [scale] = useRatingScale();
   const [draftQuery, setDraftQuery] = useState('');
   const [includeAllYears, setIncludeAllYears] = useState(false);
   const [savingId, setSavingId] = useState<string | null>(null);
@@ -144,7 +146,7 @@ export function GotyGamePickerSheet({
                     {game.average_rating != null ? (
                       <View style={styles.rating}>
                         <Ionicons name="star" size={10} color={gotyColors.goldStrong} />
-                        <Text style={styles.ratingText}>{game.average_rating}</Text>
+                        <Text style={styles.ratingText}>{formatAverageRating(game.average_rating / 10, scale)}</Text>
                       </View>
                     ) : null}
                   </View>

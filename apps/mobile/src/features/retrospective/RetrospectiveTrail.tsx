@@ -3,6 +3,7 @@ import { Pressable, Text, View, type LayoutChangeEvent } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import {
+  formatRating,
   gameCoverUrl,
   progressStatusLabels,
   type ProgressStatus,
@@ -115,6 +116,7 @@ function TrailStop({ index, stage, point, width, member, compare, scale, onPress
   const theirs = compareSummary?.stages.find(item => item.month === stage.month) ?? null;
   const entering = useStaggeredEntrance(index);
   const score = member ? mine?.rating ?? null : stage.averageRating;
+  const scoreText = score === null ? null : member ? formatRating(score, scale) : formatScore(score, scale);
   const ringColor = mine
     ? statusColor(mine.status, colors)
     : stage.status === 'active' ? colors.emerald300 : stage.completionRatio >= 0.5 ? colors.violet400 : colors.zinc600;
@@ -124,8 +126,8 @@ function TrailStop({ index, stage, point, width, member, compare, scale, onPress
   const meta = mine ? progressStatusLabels[mine.status] : `${stage.finishersCount}/${stage.memberCount} zeraram`;
   const compareText = compare.kind === 'club' && stage.averageRating !== null
     ? `. Média do clube ${formatScore(stage.averageRating, scale)}`
-    : compareSummary && theirs ? `. ${compareSummary.profile.name ?? 'Membro'}: ${theirs.rating !== null ? formatScore(theirs.rating, scale) : 'sem nota'}` : '';
-  const accessibility = `${stage.label}: ${stage.game.title}. ${meta}${score !== null ? `. Nota ${formatScore(score, scale)}` : ''}${compareText}`;
+    : compareSummary && theirs ? `. ${compareSummary.profile.name ?? 'Membro'}: ${theirs.rating !== null ? formatRating(theirs.rating, scale) : 'sem nota'}` : '';
+  const accessibility = `${stage.label}: ${stage.game.title}. ${meta}${scoreText ? `. Nota ${scoreText}` : ''}${compareText}`;
   return (
     <>
       {stage.status === 'active' ? (
@@ -145,9 +147,9 @@ function TrailStop({ index, stage, point, width, member, compare, scale, onPress
           <View style={[styles.badge, styles.badgeActive]}>
             <Text style={styles.badgeActiveLabel}>Ativo</Text>
           </View>
-        ) : score !== null ? (
+        ) : scoreText ? (
           <View style={styles.badge}>
-            <Text style={styles.badgeLabel}>{formatScore(score, scale)}</Text>
+            <Text style={styles.badgeLabel}>{scoreText}</Text>
           </View>
         ) : null}
         {stage.reward ? (
@@ -158,7 +160,7 @@ function TrailStop({ index, stage, point, width, member, compare, scale, onPress
         {compareSummary && theirs ? (
           <View style={styles.comparePip}>
             <Avatar uri={compareSummary.profile.avatar_url} crop={compareSummary.profile.avatar_crop} name={compareSummary.profile.name} size={18} />
-            <Text style={styles.compareLabel}>{theirs.rating !== null ? formatScore(theirs.rating, scale) : '–'}</Text>
+            <Text style={styles.compareLabel}>{theirs.rating !== null ? formatRating(theirs.rating, scale) : '–'}</Text>
           </View>
         ) : null}
         {compare.kind === 'club' && stage.averageRating !== null ? (

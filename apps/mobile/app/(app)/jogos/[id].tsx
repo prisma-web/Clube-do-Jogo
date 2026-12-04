@@ -6,11 +6,10 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   cycleGameName,
+  formatAverageRating,
   formatMonth,
   gameDescriptionPreview,
   genreLabels,
-  isUndated,
-  parseDay,
   platformLabel,
   registroLabels,
   type AvatarCrop,
@@ -22,17 +21,15 @@ import { Fade } from '@/components/Fade';
 import { WithTabBar } from '@/components/TabBar';
 import { useLoaderVisible } from '@/hooks/use-loader-visible';
 import { useScrollBottomSpace } from '@/hooks/use-scroll-bottom-space';
+import { useRatingScale } from '@/hooks/use-rating-scale';
 import { useApp } from '@/state/app-provider';
 import { useGame, useLibrary } from '@/state/queries';
 import { useGameMedia, useGameMugshots, useUpdateProfile } from '@/state/profile-queries';
 import {
   useGameClubRelations,
-  useGameDiary,
-  useGameNotesCount,
-  useIsFavorite,
-  useSetFavorite,
   type GameClubRelation,
 } from '@/state/diary-queries';
+import { useGameRegistros } from '@/state/registro-queries';
 import { ScreenshotsCarousel } from '@/features/media/ScreenshotsCarousel';
 import { ImageGalleryModal } from '@/features/media/ImageGalleryModal';
 import { MugshotsGrid } from '@/features/media/MugshotsGrid';
@@ -41,14 +38,15 @@ import { youtubeVideoId } from '@/features/media/youtube';
 import { AvatarCropEditor, DEFAULT_AVATAR_SELECTION_CROP } from '@/features/profile/AvatarCropEditor';
 import { useClubGameAdminAction } from '@/features/admin';
 import { getCanonicalGameUrl } from '@/features/media/canonical-url';
-import { useGameActions } from '@/features/diary/GameActions';
-import { Stars } from '@/features/diary/Stars';
+import { useGameActions } from '@/features/diary/game-actions-context';
+import { GameTiles } from '@/features/diary/GameTiles';
+import { RegistroActions } from '@/features/diary/RegistroActions';
+import { RegistroRow } from '@/features/diary/RegistroRow';
 import { gameStatusMeta } from '@/features/diary/status-meta';
-import { radii, spacing, themedStyles, typography, useThemeColors } from '@/theme';
+import { pressedStyle, radii, spacing, themedStyles, typography, useThemeColors } from '@/theme';
 
 const DESCRIPTION_EXPAND_THRESHOLD = 220;
 const BACKDROP_HEIGHT = 220;
-const dayFormat = new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'short' });
 
 export default function GameDetailScreen() {
   return <WithTabBar><GameDetail /></WithTabBar>;
@@ -65,15 +63,13 @@ function GameDetail() {
   const { isAdmin, isDemo, club, clubId, selectClub } = useApp();
   const clubGameAdmin = useClubGameAdminAction();
   const actions = useGameActions();
+  const [scale] = useRatingScale();
 
   const gameQuery = useGame(gameId);
   const mediaQuery = useGameMedia(gameId);
   const libraryQuery = useLibrary();
   const mugshotsQuery = useGameMugshots(gameId);
-  const diary = useGameDiary(gameId);
-  const notes = useGameNotesCount(gameId);
-  const favorite = useIsFavorite(gameId);
-  const setFavorite = useSetFavorite();
+  const registros = useGameRegistros(gameId);
   const relations = useGameClubRelations(gameId);
   const updateProfile = useUpdateProfile();
 
@@ -101,7 +97,7 @@ function GameDetail() {
     return [...byLabel.values()].sort((a, b) => Number(b.owned) - Number(a.owned) || a.index - b.index);
   }, [game?.platforms, game?.platform_ids, ownedPlatformIds]);
 
-  const detailsPending = mediaQuery.isLoading || diary.isLoading || relations.isLoading;
+  const detailsPending = mediaQuery.isLoading || registros.isLoading || relations.isLoading;
   const detailsLate = useLoaderVisible(detailsPending);
   const [openedId, setOpenedId] = useState<string | null>(null);
   if (openedId !== gameId && !gameQuery.isLoading && (!detailsPending || detailsLate)) setOpenedId(gameId);
@@ -144,12 +140,11 @@ function GameDetail() {
   const allImages = [...(game.image_url ? [gameCoverUrl(game.image_url)] : []), ...galleryImages, ...mugshots.map(mugshot => mugshot.image_url)];
   const coverOffset = game.image_url ? 1 : 0;
   const genres = genreLabels(game.genres);
-  const rating = game.average_rating ? Math.max(0, Math.min(10, game.average_rating / 10)) : null;
+  const rating = game.average_rating ? formatAverageRating(Math.min(10, game.average_rating / 10), scale) : null;
   const facts = [game.release_year, game.duration_hours ? `${game.duration_hours} h` : null].filter(Boolean).join(' · ');
-  const status = diary.data?.status ?? null;
-  const lastLog = diary.data?.logs[0] ?? null;
-  const statusMeta = gameStatusMeta(colors);
-  const isFavorite = favorite.data ?? false;
+  const status = registros.data?.status;
+  const statusLook = status ? gameStatusMeta(colors)[status] : null;
+  const latest = registros.data?.registros[0];
   const hasInformation = Boolean(game.release_year || game.duration_hours || genres.length || platforms.length);
 
   async function shareGame() {
@@ -194,7 +189,7 @@ function GameDetail() {
       <ScrollView
         scrollsChildToFocus={false}
         contentContainerStyle={{ paddingBottom }}
-        refreshControl={<RefreshControl refreshing={gameQuery.isRefetching} onRefresh={() => { void gameQuery.refetch(); void diary.refetch(); }} tintColor={colors.violet400} progressViewOffset={insets.top} />}
+        refreshControl={<RefreshControl refreshing={gameQuery.isRefetching} onRefresh={() => { void gameQuery.refetch(); void registros.refetch(); }} tintColor={colors.violet400} progressViewOffset={insets.top} />}
       >
         <View style={styles.backdrop}>
           {thumbnail ? (
@@ -227,77 +222,46 @@ function GameDetail() {
               <View style={styles.factsRow}>
                 {facts ? <Text style={styles.facts}>{facts}</Text> : null}
                 {rating !== null ? (
-                  <View style={styles.ratingFact} accessibilityLabel={`Nota da crítica ${rating.toFixed(1)} de 10`}>
+                  <View style={styles.ratingFact} accessibilityLabel={`Nota da crítica: ${rating} de ${scale}`}>
                     <Ionicons name="star" size={12} color={colors.amber400} />
-                    <Text style={styles.facts}>{rating.toLocaleString('pt-BR', { maximumFractionDigits: 1, minimumFractionDigits: 1 })}</Text>
+                    <Text style={styles.facts}>{rating}</Text>
                   </View>
                 ) : null}
               </View>
             ) : null}
+            <View style={styles.statusRow}>
+              {statusLook ? (
+                <>
+                  <Ionicons name={statusLook.icon} size={15} color={statusLook.color} />
+                  <Text style={styles.status}>{statusLook.label}</Text>
+                </>
+              ) : null}
+            </View>
           </View>
         </View>
 
         <View style={styles.content}>
           <View style={styles.actions}>
-            <Pressable
-              onPress={() => actions.openLog(diaryGame)}
-              accessibilityRole="button"
-              style={({ pressed }) => [styles.primary, pressed && styles.pressed]}
-            >
-              <Ionicons name="create-outline" size={18} color={colors.primaryOn} />
-              <Text style={styles.primaryLabel}>Registrar</Text>
-            </Pressable>
-            <Pressable
-              onPress={() => setFavorite.mutate({ gameId, favorite: !isFavorite })}
-              disabled={favorite.data === undefined && !isDemo}
-              accessibilityRole="button"
-              accessibilityLabel={isFavorite ? 'Remover dos favoritos' : 'Adicionar aos favoritos'}
-              accessibilityState={{ selected: isFavorite }}
-              style={({ pressed }) => [styles.round, pressed && styles.pressed]}
-            >
-              <Ionicons name={isFavorite ? 'heart' : 'heart-outline'} size={20} color={isFavorite ? colors.pink400 : colors.zinc300} />
-            </Pressable>
-            <Pressable
-              onPress={() => actions.openList(diaryGame)}
-              accessibilityRole="button"
-              accessibilityLabel="Adicionar a uma lista"
-              style={({ pressed }) => [styles.round, pressed && styles.pressed]}
-            >
-              <Ionicons name="list" size={20} color={colors.zinc300} />
-            </Pressable>
+            <RegistroActions game={diaryGame} />
+            <GameTiles game={diaryGame} />
           </View>
 
-          <View style={styles.card}>
-            <SummaryRow
-              icon={status ? statusMeta[status].icon : 'ellipse-outline'}
-              iconColor={status ? statusMeta[status].color : undefined}
-              label="Status"
-              value={status ? statusMeta[status].label : diary.isLoading ? undefined : 'Definir'}
-              trailingIcon="chevron-expand"
-              onPress={() => actions.openStatus(diaryGame)}
-            />
-            {lastLog ? (
-              <SummaryRow
-                icon="calendar-outline"
-                label={isUndated(lastLog) ? registroLabels.undated : `Jogou em ${dayFormat.format(parseDay(lastLog.played_on)).replace('.', '')}`}
-                extra={(
-                  <>
-                    <Stars rating={lastLog.rating} size={13} />
-                    {lastLog.liked ? <Ionicons name="heart" size={13} color={colors.pink400} accessibilityLabel="Curti" /> : null}
-                  </>
-                )}
-                onPress={() => actions.openLog(diaryGame, lastLog)}
-                separated
-              />
-            ) : null}
-            <SummaryRow
-              icon="document-text-outline"
-              label="Anotações"
-              value={notes.data ? String(notes.data) : undefined}
-              onPress={() => router.push({ pathname: '/(app)/anotacoes/[id]', params: { id: gameId, title: game.title } })}
-              separated
-            />
-          </View>
+          {latest ? (
+            <View style={styles.section}>
+              <Pressable
+                onPress={() => router.push({ pathname: '/(app)/jogos/[id]/registros', params: { id: gameId } })}
+                accessibilityRole="link"
+                accessibilityLabel={`${registroLabels.section}. ${registroLabels.all}`}
+                style={pressedStyle(styles.sectionLink)}
+              >
+                <Text style={styles.sectionTitle}>{registroLabels.section}</Text>
+                <Text style={styles.moreLabel}>{registroLabels.all}</Text>
+              </Pressable>
+              <View style={styles.card}>
+                <RegistroRow registro={latest} onPress={() => actions.edit(diaryGame, latest)} />
+              </View>
+            </View>
+          ) : null}
 
           <View>
             <Text style={styles.description} numberOfLines={descriptionExpanded ? undefined : 4}>
@@ -443,14 +407,10 @@ function relationDetail(relation: GameClubRelation) {
   return formatMonth(relation.month);
 }
 
-function SummaryRow({ icon, iconColor, label, value, detail, extra, trailingIcon = 'chevron-forward', onPress, separated }: {
+function SummaryRow({ icon, label, detail, onPress, separated }: {
   icon: React.ComponentProps<typeof Ionicons>['name'];
-  iconColor?: string;
   label: string;
-  value?: string;
   detail?: string;
-  extra?: React.ReactNode;
-  trailingIcon?: React.ComponentProps<typeof Ionicons>['name'];
   onPress: () => void;
   separated?: boolean;
 }) {
@@ -460,17 +420,15 @@ function SummaryRow({ icon, iconColor, label, value, detail, extra, trailingIcon
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={[label, value, detail].filter(Boolean).join(', ')}
+      accessibilityLabel={[label, detail].filter(Boolean).join(', ')}
       style={({ pressed }) => [styles.summaryRow, separated && styles.separated, pressed && styles.pressedRow]}
     >
-      <Ionicons name={icon} size={18} color={iconColor || colors.zinc400} />
+      <Ionicons name={icon} size={18} color={colors.zinc400} />
       <View style={styles.summaryText}>
         <Text style={styles.summaryLabel} numberOfLines={1}>{label}</Text>
         {detail ? <Text style={styles.summaryDetail} numberOfLines={1}>{detail}</Text> : null}
       </View>
-      {extra}
-      {value ? <Text style={styles.summaryValue} numberOfLines={1}>{value}</Text> : null}
-      <Ionicons name={trailingIcon} size={16} color={colors.zinc600} />
+      <Ionicons name="chevron-forward" size={16} color={colors.zinc600} />
     </Pressable>
   );
 }
@@ -507,12 +465,10 @@ const useStyles = themedStyles(colors => ({
   factsRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm, marginTop: 4 },
   facts: { fontSize: 14, color: colors.zinc400, fontVariant: ['tabular-nums'] },
   ratingFact: { flexDirection: 'row', alignItems: 'center', gap: 3 },
+  statusRow: { height: 20, flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 },
+  status: { fontSize: 14, fontWeight: '600', color: colors.zinc300 },
   content: { paddingHorizontal: spacing.lg, paddingTop: spacing.lg, gap: spacing.lg },
-  actions: { flexDirection: 'row', gap: spacing.sm },
-  primary: { flex: 1, height: 46, borderRadius: radii.full, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, backgroundColor: colors.violet500 },
-  primaryLabel: { fontSize: 15, fontWeight: '800', color: colors.primaryOn },
-  round: { width: 46, height: 46, borderRadius: radii.full, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surfaceSoft, borderWidth: 1, borderColor: colors.hairline },
-  pressed: { opacity: 0.8 },
+  actions: { gap: spacing.sm },
   card: { borderRadius: radii.xl, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.surfaceSofter, overflow: 'hidden' },
   summaryRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 50, paddingHorizontal: spacing.md },
   separated: { borderTopWidth: 1, borderTopColor: colors.hairline },
@@ -520,11 +476,11 @@ const useStyles = themedStyles(colors => ({
   summaryText: { flex: 1, minWidth: 0 },
   summaryLabel: { fontSize: 15, color: colors.foreground, fontWeight: '600' },
   summaryDetail: { fontSize: 12, color: colors.zinc500, marginTop: 1 },
-  summaryValue: { fontSize: 14, color: colors.zinc400, maxWidth: '45%' },
   description: { fontSize: 15, lineHeight: 22, color: colors.zinc300 },
   more: { alignSelf: 'flex-start', marginTop: 2 },
   moreLabel: { fontSize: 14, fontWeight: '700', color: colors.violet300 },
   section: { gap: spacing.sm },
+  sectionLink: { minHeight: 32, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   sectionTitle: { ...typography.h3, color: colors.foreground },
   facts2: { flexDirection: 'row', flexWrap: 'wrap', padding: spacing.md, rowGap: spacing.md },
   fact: { width: '50%', gap: 2 },

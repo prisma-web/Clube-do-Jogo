@@ -37,7 +37,7 @@ function filterableGame(game: DiaryGame & FilterableShelfEntry['game']) {
 
 function sectionItems(section: LibrarySection, entries: ReadonlyArray<LibraryEntry<DiaryGame>>): GameItem[] {
   const mixed = section === 'all' || section === 'favorites';
-  return entries.map(({ game, rating, liked, status }) => ({ game, rating, liked, status: mixed ? status : null }));
+  return entries.map(({ game, rating, status }) => ({ game, rating, status: mixed ? status : null }));
 }
 
 export default function LibraryGamesScreen() {
