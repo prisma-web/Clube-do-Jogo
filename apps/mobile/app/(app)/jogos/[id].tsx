@@ -9,8 +9,10 @@ import {
   formatMonth,
   gameDescriptionPreview,
   genreLabels,
+  isUndated,
   parseDay,
   platformLabel,
+  registroLabels,
   type AvatarCrop,
   type GameMugshot,
 } from '@clube-do-jogo/domain';
@@ -277,7 +279,7 @@ function GameDetail() {
             {lastLog ? (
               <SummaryRow
                 icon="calendar-outline"
-                label={`Jogou em ${dayFormat.format(parseDay(lastLog.played_on)).replace('.', '')}`}
+                label={isUndated(lastLog) ? registroLabels.undated : `Jogou em ${dayFormat.format(parseDay(lastLog.played_on)).replace('.', '')}`}
                 extra={(
                   <>
                     <Stars rating={lastLog.rating} size={13} />

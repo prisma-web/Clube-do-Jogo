@@ -14,6 +14,7 @@ export * from './mfa';
 export * from './notes';
 export * from './noted-games';
 export * from './public-profile';
+export * from './registros';
 export * from './profiles';
 export * from './notification-images';
 export * from './profile-showcase';

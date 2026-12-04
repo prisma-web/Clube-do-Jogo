@@ -1,7 +1,7 @@
 import { memo } from 'react';
 import { Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { parseDay } from '@clube-do-jogo/domain';
+import { isUndated, parseDay, registroLabels } from '@clube-do-jogo/domain';
 import { GameListRow } from '@/components/GameListRow';
 import { useGameActions } from '@/features/diary/GameActions';
 import { Stars } from '@/features/diary/Stars';
@@ -16,16 +16,17 @@ export const EntryRow = memo(function EntryRow({ entry, caption = 'weekday' }: {
   const styles = useStyles();
   const actions = useGameActions();
   const day = parseDay(entry.played_on);
+  const undated = isUndated(entry);
   return (
     <GameListRow
       game={entry.game}
       onPress={game => actions.openLog(game, entry)}
       onMenu={actions.openMenu}
-      accessibilityLabel={`${entry.game.title}, ${day.getDate()} ${shortMonth.format(day)}`}
+      accessibilityLabel={`${entry.game.title}, ${undated ? registroLabels.undated : `${day.getDate()} ${shortMonth.format(day)}`}`}
       leading={
         <View style={styles.day}>
-          <Text style={styles.dayNumber}>{day.getDate()}</Text>
-          <Text style={styles.dayCaption}>{(caption === 'month' ? shortMonth : weekday).format(day).replace('.', '')}</Text>
+          <Text style={styles.dayNumber}>{undated ? '–' : day.getDate()}</Text>
+          <Text style={styles.dayCaption}>{undated ? '' : (caption === 'month' ? shortMonth : weekday).format(day).replace('.', '')}</Text>
         </View>
       }
       meta={

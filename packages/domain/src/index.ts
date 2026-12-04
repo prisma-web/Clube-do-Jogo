@@ -43,6 +43,7 @@ export * from './explore';
 export * from './log-platform';
 export * from './stable-errors';
 export * from './diary-view';
+export * from './registros';
 export * from './profile-genres';
 export * from './profile-view';
 export * from './club-view';

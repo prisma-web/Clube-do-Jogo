@@ -29,12 +29,16 @@ export async function GET() {
     ["game_progress", "user_id", "id"],
     ["user_platforms", "user_id", "id"],
     ["game_notes", "user_id", "id"],
+    ["game_logs", "user_id", "id"],
+    ["game_statuses", "user_id", "game_id"],
+    ["game_lists", "owner_id", "id"],
+    ["game_list_items", "game_lists.owner_id", "list_id,game_id"],
     ["account_preferences", "user_id", "user_id"],
     ["club_memberships", "user_id", "club_id"],
     ["votes", "user_id", "id"],
     ["club_comments", "user_id", "id"],
     ["comment_reactions", "user_id", "id"],
-    ["cycle_note_snapshots", "user_id", "id"],
+    ["cycle_note_snapshots", "user_id", "club_id,cycle_month,note_id"],
     ["cycle_progress_snapshots", "user_id", "id"],
     ["user_reward_grants", "user_id", "id"],
     ["user_blocks", "user_id", "blocked_user_id"],
@@ -46,10 +50,12 @@ export async function GET() {
   for (const [table, column, sort] of tables) {
     const rows: unknown[] = [];
     for (let from = 0; ; from += 10) {
-      let query = untypedClient(db).from(table).select("*").eq(column, user.id);
-      if (table === "cycle_note_snapshots")
-        query = query.order("club_id").order("cycle_month").order("note_id");
-      else query = query.order(sort);
+      const owner = column.split(".").slice(0, -1);
+      let query = untypedClient(db)
+        .from(table)
+        .select(["*", ...owner.map((parent) => `${parent}!inner()`)].join())
+        .eq(column, user.id);
+      for (const key of sort.split(",")) query = query.order(key);
       const { data, error } = await query.range(from, from + 9);
       if (error)
         return Response.json(

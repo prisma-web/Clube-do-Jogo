@@ -3,6 +3,8 @@ import type { CycleNextStep } from './club-view';
 import { formatMonth } from './dates';
 import type { GotyAudience, GotyCategorySection, GotyEventStatus } from './goty';
 import type { LibraryQuickFilter, LibrarySortMode } from './library';
+import type { DateChoice, GameActionId } from './registros';
+import type { RatingScale } from './ratings';
 import type { RetrospectiveHighlightKind, RetrospectiveScope } from './retrospective';
 import type { ProfileNumber } from './profile-view';
 import type { AppRole, DiscoverSource, ProgressStatus, RatingCriterion, VoteChoice, VoteReason } from './types';
@@ -41,6 +43,52 @@ export const cycleNextStepLabels: Readonly<Record<CycleNextStep, string>> = {
   rate: 'Dar minha nota',
   done: 'Registrar',
 };
+
+export const gameActionLabels: Readonly<Record<GameActionId, string>> = {
+  start: 'Comecei a jogar',
+  add: 'Já joguei',
+  drop: 'Larguei',
+  pause: 'Pausei',
+  finish: 'Terminei',
+  resume: 'Voltei a jogar',
+  complete: 'Fiz 100%',
+  replay: 'Jogar de novo',
+  restart: 'Jogar do zero',
+  rate: 'Dar nota',
+};
+
+export const dateChoiceLabels: Readonly<Record<DateChoice, string>> = {
+  today: 'Hoje',
+  yesterday: 'Ontem',
+  day: 'Outro dia',
+  month: 'Só o mês',
+  year: 'Só o ano',
+  none: 'Não lembro',
+};
+
+export const ratingScaleLabels: Readonly<Record<RatingScale, string>> = {
+  5: 'Estrelas',
+  10: 'De 0 a 10',
+};
+
+export const registroLabels = {
+  section: 'Seus registros',
+  all: 'Ver todos',
+  add: 'Adicionar',
+  edit: 'Editar registro',
+  remove: 'Apagar registro',
+  undo: 'Desfazer',
+  undated: 'Sem data',
+  started: 'Comecei',
+  finished: 'Terminei',
+  dropped: 'Larguei',
+  result: 'Até onde fui',
+  rating: 'Nota',
+  review: 'O que você achou?',
+  dropReview: 'O que fez você parar?',
+  platform: 'Plataforma',
+  visibility: 'Quem vê',
+} as const;
 
 export const profileNumberLabels: Readonly<Record<ProfileNumber, { one: string; many: string }>> = {
   followers: { one: 'seguidor', many: 'seguidores' },

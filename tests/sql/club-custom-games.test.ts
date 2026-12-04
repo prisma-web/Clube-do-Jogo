@@ -138,11 +138,11 @@ step('diary: entries about a club-private game are hidden from people outside th
     await as(key);
     const ids = async (sql: string) => (await rows<{ game_id: string }>(sql, [w.U.C])).map(r => r.game_id).sort();
     return {
-      logs: await ids('SELECT game_id FROM game_logs WHERE user_id = $1'),
+      logs: await ids('SELECT DISTINCT game_id FROM game_logs WHERE user_id = $1'),
       statuses: await ids('SELECT game_id FROM game_statuses WHERE user_id = $1'),
       favorites: await ids('SELECT game_id FROM favorite_games WHERE user_id = $1'),
       items: (await rows<{ game_id: string }>('SELECT game_id FROM game_list_items WHERE list_id = $1', [LIST])).map(r => r.game_id).sort(),
-      embedded: (await rows<{ title: string | null }>('SELECT g.title FROM game_logs l LEFT JOIN games g ON g.id = l.game_id WHERE l.user_id = $1', [w.U.C]))
+      embedded: (await rows<{ title: string | null }>('SELECT DISTINCT g.title FROM game_logs l LEFT JOIN games g ON g.id = l.game_id WHERE l.user_id = $1', [w.U.C]))
         .map(r => r.title),
     };
   };

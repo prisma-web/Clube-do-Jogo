@@ -1,5 +1,6 @@
 import { shiftDay } from './dates';
-import { GAME_STATUSES, type GameLog, type GameStatus } from './diary';
+import { GAME_STATUSES, isUndated, type GameLog, type GameStatus } from './diary';
+import { registroLabels } from './labels';
 
 export function todayISO(now = new Date()): string {
   const month = String(now.getMonth() + 1).padStart(2, '0');
@@ -60,7 +61,7 @@ export function groupEntriesByMonth<T extends Pick<GameLog, 'played_on'>>(entrie
     if (last?.key === key) last.entries.push(entry);
     else {
       const [year, month] = key.split('-').map(Number);
-      months.push({ key, label: `${MONTH_NAMES[(month || 1) - 1]} de ${year}`, entries: [entry] });
+      months.push({ key, label: isUndated(entry) ? registroLabels.undated : `${MONTH_NAMES[(month || 1) - 1]} de ${year}`, entries: [entry] });
     }
   }
   return months;

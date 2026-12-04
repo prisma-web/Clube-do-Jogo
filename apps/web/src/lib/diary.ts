@@ -1,6 +1,8 @@
 import { type TablesInsert } from "@clube-do-jogo/data";
 import type { DataSupabaseClient } from "@clube-do-jogo/data";
 import {
+  isUndated,
+  registroLabels,
   sortFavorites,
   stableError,
   type DiaryVisibility,
@@ -200,14 +202,15 @@ const fullDayFormat = new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: 
 const shortDayFormat = new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "short" });
 
 export function formatDay(value: string): string {
-  return fullDayFormat.format(parseDay(value));
+  return isUndated({ played_on: value }) ? registroLabels.undated : fullDayFormat.format(parseDay(value));
 }
 
 export function formatShortDay(value: string): string {
-  return shortDayFormat.format(parseDay(value));
+  return isUndated({ played_on: value }) ? registroLabels.undated : shortDayFormat.format(parseDay(value));
 }
 
 export function dayParts(value: string): { day: string; weekday: string } {
+  if (isUndated({ played_on: value })) return { day: "–", weekday: "" };
   const date = parseDay(value);
   return { day: String(date.getDate()), weekday: weekdayFormat.format(date).replace(".", "") };
 }
@@ -240,7 +243,7 @@ export function groupByMonth(entries: readonly DiaryEntry[]): DiaryMonth[] {
     const key = entry.played_on.slice(0, 7);
     const last = months[months.length - 1];
     if (last?.key === key) last.entries.push(entry);
-    else months.push({ key, label: monthFormat.format(parseDay(`${key}-01`)), entries: [entry] });
+    else months.push({ key, label: isUndated(entry) ? registroLabels.undated : monthFormat.format(parseDay(`${key}-01`)), entries: [entry] });
   }
   return months;
 }
