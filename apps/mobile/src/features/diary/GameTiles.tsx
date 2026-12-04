@@ -5,7 +5,7 @@ import { GAME_STATUS_LABELS, canWant } from '@clube-do-jogo/domain';
 import { useApp } from '@/state/app-provider';
 import { useGameNotesCount, useIsFavorite, useSetFavorite, type DiaryGame } from '@/state/diary-queries';
 import { useGameRegistros } from '@/state/registro-queries';
-import { decorOutline, pressedStyle, radii, spacing, themedStyles, useThemeColors } from '@/theme';
+import { decorOutline, pressedStyle, radii, themedStyles, useThemeColors } from '@/theme';
 import { useGameActions } from './game-actions-context';
 import type { IconName } from './status-meta';
 

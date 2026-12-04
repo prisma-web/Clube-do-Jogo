@@ -271,8 +271,14 @@ type Note = Pick<LocalNote, 'id' | 'createdAt'>;
 export type NoteTimelineItem<T extends Note> = NoteSeparator | { kind: 'note'; id: string; note: T };
 
 export function notesTimeline<T extends Note>(notes: readonly T[], registros: readonly GameLog[]): NoteTimelineItem<T>[] {
+  let last = { day: '', order: 0 };
   const placed: Array<{ day: string; order: number; at: string; item: NoteTimelineItem<T> }> = [
-    ...noteSeparators(registros).map(item => ({ day: item.edge === 'start' ? firstDay(item.date) : lastDay(item.date), order: item.edge === 'start' ? 0 : 2, at: '', item })),
+    ...noteSeparators(registros).map(item => {
+      const day = item.edge === 'start' ? firstDay(item.date) : lastDay(item.date);
+      const order = item.edge === 'start' ? 0 : 2;
+      last = { day, order: day === last.day && order <= last.order ? last.order + 1 : order };
+      return { ...last, at: '', item };
+    }),
     ...notes.map(note => ({ day: dayKey(note.createdAt), order: 1, at: note.createdAt, item: { kind: 'note' as const, id: note.id, note } })),
   ];
   return placed.sort((a, b) => a.day.localeCompare(b.day) || a.order - b.order || a.at.localeCompare(b.at)).map(({ item }) => item);

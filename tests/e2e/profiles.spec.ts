@@ -204,9 +204,9 @@ test.describe("signed out", () => {
     ).toBeVisible();
 
     await openGame(page, games.hades);
-    await expect(page.getByRole("button", { name: "Registrar" })).toHaveCount(
-      0,
-    );
+    await expect(
+      page.getByRole("button", { name: "Comecei a jogar" }),
+    ).toHaveCount(0);
     await expect(page.getByText("Nos seus clubes")).toHaveCount(0);
     const enter = page.getByRole("link", { name: "Entrar para registrar" });
     await expect(enter).toHaveAttribute(
@@ -241,7 +241,7 @@ test("signing in from a game page returns to it, and signing out ends the sessio
   await page.getByRole("button", { name: "Entrar", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/jogos/${hades.id}$`), NAVIGATION);
   await expect(
-    page.getByRole("button", { name: "Registrar", exact: true }),
+    page.getByRole("button", { name: "Comecei a jogar" }),
   ).toBeVisible();
 
   await page.getByRole("button", { name: "Abrir menu da conta" }).click();

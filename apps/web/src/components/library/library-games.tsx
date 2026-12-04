@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { Gamepad2, Heart, ListFilter, Plus, SearchX } from "lucide-react";
 import {
   EMPTY_SHELF_FILTERS,
@@ -9,7 +9,7 @@ import {
   SHELF_ORDER_LABELS,
   activeShelfFilters,
   filterShelf,
-  formatStarsNumber,
+  formatRating,
   shelfFacets,
   type GameStatus,
   type LibraryEntry,
@@ -21,8 +21,9 @@ import { FavoritesEditor } from "@/components/diary/favorites-editor";
 import { GamePicker } from "@/components/diary/game-picker";
 import { PlatformsSheet, useMyPlatforms } from "@/components/diary/platforms-sheet";
 import { personal } from "@/components/diary/scope";
-import { LikedMark, Stars } from "@/components/diary/stars";
+import { Stars } from "@/components/diary/stars";
 import { useDiaryActions } from "@/components/diary/use-diary-actions";
+import { useShelfMove } from "@/components/registros/use-shelf-move";
 import { GameCollection, GameCollectionSkeleton, type GameEntry } from "@/components/game/game-card";
 import { GameDisplayMenu } from "@/components/game/game-display";
 import { Button, IconButton } from "@/components/ui/button";
@@ -35,6 +36,7 @@ import { SearchField } from "@/components/ui/search-field";
 import { RowSelect, type SelectOption } from "@/components/ui/select";
 import { Sheet } from "@/components/ui/sheet";
 import { TabPanel } from "@/components/ui/tab-swipe";
+import { useRatingScale } from "@/hooks/use-rating-scale";
 import { replaceUrlParams, useUrlParams } from "@/hooks/use-url-state";
 import { countGames, type DiaryGame } from "@/lib/diary";
 import { useLibrary } from "./use-library";
@@ -76,16 +78,8 @@ function useFilters() {
   };
 }
 
-function shelfEntry({ game, rating, liked }: LibraryEntry<DiaryGame>): GameEntry {
-  return {
-    game,
-    meta: (rating || liked) && (
-      <>
-        <Stars rating={rating} size="sm" compact />
-        {liked && <LikedMark />}
-      </>
-    ),
-  };
+function shelfEntry({ game, rating }: LibraryEntry<DiaryGame>): GameEntry {
+  return { game, meta: <Stars rating={rating} size="sm" /> };
 }
 
 function FilterRow({ label, param, value, options }: { label: string; param: string; value: string | number | null; options: SelectOption[] }) {
@@ -120,6 +114,7 @@ function FilterSheet({
   onEditConsoles: () => void;
 }) {
   const mine = useMyPlatforms();
+  const [scale] = useRatingScale();
   const facets = useMemo(() => shelfFacets(entries), [entries]);
   const consoles = useMemo(() => {
     const owned = new Set((mine.data || []).map((item) => item.igdb_platform_id));
@@ -154,7 +149,7 @@ function FilterSheet({
             label="Nota mínima"
             param="nota"
             value={filters.minRating}
-            options={MIN_RATINGS.map((rating) => ({ value: String(rating), label: `${formatStarsNumber(rating)} ★` }))}
+            options={MIN_RATINGS.map((rating) => ({ value: String(rating), label: scale === 5 ? `${formatRating(rating, scale)} ★` : formatRating(rating, scale) }))}
           />
         </ListSection>
       </div>
@@ -171,15 +166,14 @@ export const LibraryGames = personal(function LibraryGames() {
   const [filtering, setFiltering] = useState(false);
   const [consolesOpen, setConsolesOpen] = useState(false);
   const [adding, setAdding] = useState(false);
-  const movedFrom = useRef(new Map<string, GameStatus | null>());
+  const shelf = useShelfMove();
   const openAdding = (open: boolean) => {
-    movedFrom.current.clear();
+    shelf.start();
     setAdding(open);
   };
   const [organizing, setOrganizing] = useState(false);
 
   const games = useMemo(() => filterShelf(everything, filters, favoriteIds).map(shelfEntry), [everything, favoriteIds, filters]);
-  const statusOf = useMemo(() => new Map(entries.map((entry) => [entry.game.id, entry.status])), [entries]);
   const counts = useMemo(() => {
     const totals = new Map<GameStatus, number>();
     for (const { status } of entries) totals.set(status, (totals.get(status) || 0) + 1);
@@ -306,15 +300,8 @@ export const LibraryGames = personal(function LibraryGames() {
         <GamePicker
           taken={taken}
           suggestions={filters.favorites ? undefined : []}
-          onPick={(game) => {
-            if (filters.favorites) return actions.setFavorite(game, true);
-            const previous = statusOf.get(game.id) ?? null;
-            movedFrom.current.set(game.id, previous);
-            return actions.setStatus(game, target, previous);
-          }}
-          onRemove={(game) =>
-            filters.favorites ? actions.setFavorite(game, false) : actions.setStatus(game, movedFrom.current.get(game.id) ?? null, target)
-          }
+          onPick={(game) => (filters.favorites ? actions.setFavorite(game, true) : shelf.add(game, target))}
+          onRemove={(game) => (filters.favorites ? actions.setFavorite(game, false) : shelf.takeBack(game))}
         />
       </Sheet>
     </Page>

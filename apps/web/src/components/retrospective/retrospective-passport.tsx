@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import { Download, Share2, Users } from 'lucide-react';
 import {
+  formatAverageRating,
   gameCoverUrl,
   type AvatarCrop,
   type RatingScale,
@@ -15,7 +16,7 @@ import { Button } from '@/components/ui/button';
 import { Segmented } from '@/components/ui/segmented';
 import { Switch } from '@/components/ui/switch';
 import { initials } from '@/lib/utils';
-import { CoverImage, formatCount, formatRating, memberName, MemberPicker } from './retrospective-shared';
+import { CoverImage, formatCount, memberName, MemberPicker } from './retrospective-shared';
 
 type PassportSubject = 'member' | 'club';
 
@@ -81,7 +82,7 @@ function buildModel(data: RetrospectiveYearData, personal: RetrospectivePersonal
       { label: 'Sequência', value: String(personal.longestStreak) },
       { label: 'Comentários', value: formatCount(personal.commentsCount) },
     ];
-    if (showRating && personal.averageRating !== null) stats.push({ label: 'Nota média', value: formatRating(personal.averageRating, scale) });
+    if (showRating && personal.averageRating !== null) stats.push({ label: 'Nota média', value: formatAverageRating(personal.averageRating, scale) });
     const name = memberName(personal.profile);
     return {
       title: name,
@@ -91,7 +92,7 @@ function buildModel(data: RetrospectiveYearData, personal: RetrospectivePersonal
       isClub: false,
       covers: played.slice(0, COVER_LIMIT).map(stage => ({ title: stage.game.title, url: gameCoverUrl(stage.game.image_url) })),
       stats,
-      shareText: `${name} na Retrospectiva ${data.year} do Clube do Jogo: ${personal.finishedCount} de ${personal.totalCycles} jogos finalizados, ${formatCount(personal.estimatedHours)} h de jornada${showRating && personal.averageRating !== null ? ` e nota média ${formatRating(personal.averageRating, scale)}` : ''}.`,
+      shareText: `${name} na Retrospectiva ${data.year} do Clube do Jogo: ${personal.finishedCount} de ${personal.totalCycles} jogos finalizados, ${formatCount(personal.estimatedHours)} h de jornada${showRating && personal.averageRating !== null ? ` e nota média ${formatAverageRating(personal.averageRating, scale)}` : ''}.`,
       fileName: `retrospectiva-${data.year}-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'membro'}.png`,
     };
   }
@@ -104,7 +105,7 @@ function buildModel(data: RetrospectiveYearData, personal: RetrospectivePersonal
     { label: 'Horas', value: `${formatCount(data.totalEstimatedHours)} h` },
     { label: 'Comentários', value: formatCount(data.totalComments) },
   ];
-  if (showRating && clubAverage !== null) stats.push({ label: 'Nota média', value: formatRating(clubAverage, scale) });
+  if (showRating && clubAverage !== null) stats.push({ label: 'Nota média', value: formatAverageRating(clubAverage, scale) });
   return {
     title: 'Clube do Jogo',
     subtitle: `Retrospectiva ${data.year} · ${data.members.length} membros`,

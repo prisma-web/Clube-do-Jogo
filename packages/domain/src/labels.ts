@@ -58,6 +58,13 @@ export const gameActionLabels: Readonly<Record<GameActionId, string>> = {
   rate: 'Dar nota',
 };
 
+export const gameActionShortLabels: Partial<Record<GameActionId, string>> = {
+  start: 'Comecei',
+  replay: 'De novo',
+  restart: 'Do zero',
+  resume: 'Voltei',
+};
+
 export const dateChoiceLabels: Readonly<Record<DateChoice, string>> = {
   today: 'Hoje',
   yesterday: 'Ontem',

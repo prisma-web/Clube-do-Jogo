@@ -123,6 +123,9 @@ test('notes are divided where a registro started and ended', () => {
   assert.deepEqual(notesOfRegistro(notes, second, all).map(({ id }) => id), ['again']);
   assert.deepEqual(notesOfRegistro(notes, playing('no start', null), [first]).map(({ id }) => id), ['again']);
   assert.deepEqual(notesOfRegistro(notes, undated('unknown'), all), []);
+
+  const sameDay = [playing('again', '2026-10-01'), registro('done', { started_on: '2026-10-01', started_precision: 'day', played_on: '2026-10-01' })];
+  assert.deepEqual(notesTimeline([], sameDay).map(item => item.kind === 'note' ? item.id : item.label), ['Começou', 'Terminou', 'Começou de novo']);
 });
 
 test('ratings read in the scale the person prefers', () => {

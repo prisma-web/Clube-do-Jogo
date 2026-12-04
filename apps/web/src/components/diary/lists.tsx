@@ -120,7 +120,7 @@ function ListForm({
   const actions = useDiaryActions();
   const preferred = useStaleQuery<DiaryVisibility>(
     diaryKeys.visibility,
-    () => (isDemo ? Promise.resolve("followers") : fetchDiaryVisibility(supabase, userId!)),
+    () => (isDemo ? Promise.resolve("public") : fetchDiaryVisibility(supabase, userId!)),
     Boolean(userId) && !list,
     { staleTime: 300_000, persist: true },
   );
@@ -130,7 +130,7 @@ function ListForm({
   const [visibilityChoice, setVisibilityChoice] = useState<DiaryVisibility | null>(list?.visibility ?? null);
   const [error, setError] = useState("");
   useDiscardGuard({ title, description, ranked, visibilityChoice });
-  const visibility = visibilityChoice ?? preferred.data ?? "followers";
+  const visibility = visibilityChoice ?? preferred.data ?? "public";
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();

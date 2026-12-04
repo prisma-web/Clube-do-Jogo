@@ -1,3 +1,4 @@
+import { notesTimeline, type GameLog, type NoteSeparator } from "@clube-do-jogo/domain";
 import { dayKey } from "../../lib/when";
 
 export interface CyclePeriod {
@@ -14,6 +15,7 @@ export interface TimelineNote {
 }
 
 export interface TimelineDay<T> {
+  kind: "day";
   key: string;
   date: string;
   notes: T[];
@@ -22,7 +24,7 @@ export interface TimelineDay<T> {
 export interface TimelineSegment<T> {
   key: string;
   label: string | null;
-  days: TimelineDay<T>[];
+  entries: Array<TimelineDay<T> | NoteSeparator>;
 }
 
 const monthNames = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
@@ -56,23 +58,30 @@ export function periodLabel(periods: readonly CyclePeriod[]) {
 export function buildTimeline<T extends TimelineNote>(
   notes: readonly T[],
   periods: readonly CyclePeriod[],
+  registros: readonly GameLog[] = [],
 ): TimelineSegment<T>[] {
   const segments: TimelineSegment<T>[] = [];
-  for (const note of [...notes].sort((a, b) => a.createdAt.localeCompare(b.createdAt))) {
-    const inside = periodsAt(Date.parse(note.createdAt), periods);
-    const periodKey = inside.map((period) => `${period.clubId}:${period.month}`).join("|");
+  const keyOf = (inside: readonly CyclePeriod[]) => inside.map((period) => `${period.clubId}:${period.month}`).join("|");
+  const items = notesTimeline(notes, registros).map((item) => {
+    const inside = periodsAt(Date.parse(item.kind === "note" ? item.note.createdAt : `${item.date.date}T12:00`), periods);
+    return { item, inside, key: keyOf(inside) };
+  });
+  const noted = new Set(items.filter(({ item }) => item.kind === "note").map(({ key }) => key));
+  for (const { item, inside, key } of items) {
+    const periodKey = noted.has(key) ? key : "";
     let segment = segments.at(-1);
     if (!segment || segment.key.split("#")[0] !== periodKey) {
-      segment = { key: `${periodKey}#${segments.length}`, label: inside.length ? periodLabel(inside) : null, days: [] };
+      segment = { key: `${periodKey}#${segments.length}`, label: periodKey ? periodLabel(inside) : null, entries: [] };
       segments.push(segment);
     }
-    const day = dayKey(note.createdAt);
-    let bucket = segment.days.at(-1);
-    if (!bucket || bucket.key !== day) {
-      bucket = { key: day, date: note.createdAt, notes: [] };
-      segment.days.push(bucket);
+    if (item.kind === "separator") {
+      segment.entries.push(item);
+      continue;
     }
-    bucket.notes.push(note);
+    const day = dayKey(item.note.createdAt);
+    const last = segment.entries.at(-1);
+    if (last?.kind === "day" && last.key === day) last.notes.push(item.note);
+    else segment.entries.push({ kind: "day", key: day, date: item.note.createdAt, notes: [item.note] });
   }
   return segments;
 }

@@ -1,28 +1,27 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronRight, NotebookPen, Play, Star } from "lucide-react";
+import { Check, ChevronRight, Play } from "lucide-react";
 import Link from "@/components/app-link";
 import { SectionLink } from "@/components/section-link";
 import { CustomGameBadge } from "@/components/custom-game/custom-game-badge";
-import { GameStatusMenu } from "@/components/diary/game-status-menu";
-import { LogGameSheet } from "@/components/diary/log-game-sheet";
-import { personal, useDiary } from "@/components/diary/scope";
-import { useDiaryActions } from "@/components/diary/use-diary-actions";
-import { notesHref } from "@/components/game/your-summary";
+import { notesHref, registrosHref } from "@/components/diary/parts";
+import { personal } from "@/components/diary/scope";
+import { Stars } from "@/components/diary/stars";
+import { useNoteTimes } from "@/components/notes/use-note-times";
 import { progressMeta, type ClassProgressRow } from "@/components/progress-list";
+import { RegistroActions } from "@/components/registros/registro-actions";
+import { useGameRegistros } from "@/components/registros/use-registros";
 import { Avatar } from "@/components/ui/avatar";
-import { Button, ButtonLink } from "@/components/ui/button";
 import { Poster } from "@/components/ui/poster";
-import { useStaleQuery } from "@/hooks/use-stale-query";
-import { diaryKeys, fetchGameDiary, fetchGameNotesCount, type DiaryGame, type GameDiary } from "@/lib/diary";
+import type { DiaryGame } from "@/lib/diary";
 import type { ClubCycle, Game } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import {
+  currentRating,
   cycleGameName,
-  cycleNextStep,
-  cycleNextStepLabels,
   cycleTiming,
+  GAME_STATUS_LABELS,
   gameCoverUrl,
   groupProgress,
   type GameStatus,
@@ -93,29 +92,10 @@ function ClubFaces({ rows, href, onOpen }: { rows: readonly ClassProgressRow[]; 
   );
 }
 
-export const CycleActions = personal(function CycleActions({
-  game,
-  onStatus,
-  onLogged,
-}: {
-  game: DiaryGame;
-  onStatus?: (status: GameStatus | null) => void;
-  onLogged?: () => void;
-}) {
-  const { supabase, userId, isDemo } = useDiary();
-  const { setStatus } = useDiaryActions();
-  const [logOpen, setLogOpen] = useState(false);
-  const diary = useStaleQuery<GameDiary>(
-    diaryKeys.game(game.id),
-    () => (isDemo ? Promise.resolve({ status: null, logs: [] }) : fetchGameDiary(supabase, userId!, game.id)),
-    Boolean(userId),
-  );
-  const notes = useStaleQuery<number>(
-    diaryKeys.gameNotes(game.id),
-    () => (isDemo ? Promise.resolve(0) : fetchGameNotesCount(supabase, userId!, game.id)),
-    Boolean(userId),
-  );
-  const status = diary.data ? diary.data.status : undefined;
+export const CycleActions = personal(function CycleActions({ game, onStatus }: { game: DiaryGame; onStatus?: (status: GameStatus | null) => void }) {
+  const mine = useGameRegistros(game.id);
+  const notes = useNoteTimes(game.id);
+  const status = mine.data?.status;
   const report = useRef(onStatus);
   useEffect(() => {
     report.current = onStatus;
@@ -123,30 +103,25 @@ export const CycleActions = personal(function CycleActions({
   useEffect(() => {
     if (status !== undefined) report.current?.(status);
   }, [status]);
-  const step = cycleNextStep(status ?? null, Boolean(diary.data?.logs.some((log) => log.rating)));
-  const starts = step === "start" || step === "resume";
-  const StepIcon = starts ? Play : step === "rate" ? Star : NotebookPen;
-  const half = "min-w-0 justify-between bg-fill-3 px-4 text-callout text-label hover:bg-fill-2";
+  const linkClass = "flex min-h-11 min-w-0 items-center gap-2 rounded-control text-subhead font-medium text-label transition-opacity hover:opacity-85";
   return (
-    <div className="grid max-w-xl grid-cols-2 gap-2 min-[720px]:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)_minmax(0,1fr)]">
-      {diary.data === undefined && diary.status !== "error" ? (
-        <span className="col-span-2 h-12 min-[720px]:col-span-1 min-[720px]:h-11" />
-      ) : (
-        <Button
-          variant={step === "done" ? "tinted" : "filled"}
-          onClick={() => (starts ? void setStatus(game, "playing", status ?? null) : setLogOpen(true))}
-          className="col-span-2 h-12 px-3 min-[720px]:col-span-1 min-[720px]:h-11"
-        >
-          <StepIcon aria-hidden className={starts ? "fill-current" : undefined} />
-          {cycleNextStepLabels[step]}
-        </Button>
-      )}
-      <GameStatusMenu game={game} className={cn(half, "[&>span>svg]:hidden")} />
-      <ButtonLink href={notesHref(game.id)} variant="gray" className={half}>
-        <span className="truncate">Anotações</span>
-        {notes.data ? <span className="tabular font-medium text-label-2">{notes.data}</span> : <ChevronRight aria-hidden className="text-label-2" />}
-      </ButtonLink>
-      <LogGameSheet open={logOpen} onOpenChange={setLogOpen} game={game} onSaved={() => onLogged?.()} />
+    <div className="-mb-1.5 max-w-xl space-y-1">
+      <div className="min-h-11">{mine.data && <RegistroActions game={game} registros={mine.data} />}</div>
+      <div className="flex items-center justify-between gap-4">
+        {status && mine.data!.registros.length > 0 ? (
+          <Link href={registrosHref(game.id)} className={linkClass}>
+            <span className="truncate">{GAME_STATUS_LABELS[status]}</span>
+            <Stars rating={currentRating(mine.data!.registros)} size="sm" />
+          </Link>
+        ) : (
+          <span className={linkClass}>{status && GAME_STATUS_LABELS[status]}</span>
+        )}
+        <Link href={notesHref(game.id)} className={linkClass}>
+          Anotações
+          {notes.data?.length ? <span className="tabular text-label-2">{notes.data.length}</span> : null}
+          <ChevronRight aria-hidden className="size-4 shrink-0 text-label-3" />
+        </Link>
+      </div>
     </div>
   );
 });

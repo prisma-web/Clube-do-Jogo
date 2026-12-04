@@ -1,67 +1,35 @@
 "use client";
 
 import { useMemo } from "react";
-import {
-  GAME_STATUS_LABELS,
-  followResultLabel,
-  followState,
-  sortFavorites,
-  type FollowState,
-  type GameList,
-  type GameLog,
-  type GameStatus,
-  type ProfileStats,
-} from "@clube-do-jogo/domain";
+import { followResultLabel, followState, sortFavorites, type FollowState, type GameList, type ProfileStats } from "@clube-do-jogo/domain";
 import { addFavorite, removeFavorite, saveFavoriteArrangement, saveFollow, type FavoritePlace, type FollowGraph } from "@clube-do-jogo/data";
 import { useToast } from "@/components/ui/toast";
 import {
   createList,
   deleteList,
   deleteListItem,
-  deleteLog,
   diaryErrorMessage,
   diaryKeys,
   fetchFavorites,
-  fetchGameDiary,
   fetchProfileStats,
   fetchPublicProfile,
-  fetchShelves,
   insertListItem,
-  insertLog,
-  logSetsStatus,
   reorderList,
   saveListItemNote,
-  saveStatus,
   updateList,
-  updateLog,
-  upsertEntry,
-  type DiaryEntry,
   type DiaryGame,
-  type DiaryPage,
   type FavoriteEntry,
-  type GameDiary,
   type ListDetail,
   type ListEntry,
   type ListInput,
   type ListSummary,
-  type LogInput,
   type PublicProfile,
-  type ShelfEntry,
 } from "@/lib/diary";
 import { invalidateStaleQueries, setQueryData } from "@/hooks/use-stale-query";
 import { patchQuery, refreshQuery, useDiary } from "./scope";
+import { keepDemoFavorite } from "./use-favorite";
 
 type Quiet = { quiet?: boolean };
-
-function shelfWith(entries: ShelfEntry[], game: DiaryGame, status: GameStatus | null, marks: Partial<ShelfEntry> = {}): ShelfEntry[] {
-  const existing = entries.find((entry) => entry.game.id === game.id);
-  const rest = entries.filter((entry) => entry.game.id !== game.id);
-  if (!status) return rest;
-  return [
-    { game, rating: existing?.rating ?? null, liked: existing?.liked ?? false, ...marks, status, updated_at: new Date().toISOString() },
-    ...rest,
-  ];
-}
 
 function arranged(entries: readonly FavoriteEntry[]): FavoriteEntry[] {
   let place = 0;
@@ -83,17 +51,6 @@ export function useDiaryActions() {
       if (id === me) invalidateStaleQueries("club-badges:");
       void refreshQuery(cacheKey(diaryKeys.stats(id)), () => fetchProfileStats(supabase, id));
     };
-    const refreshGame = (gameId: string) => {
-      if (isDemo) return;
-      void refreshQuery(cacheKey(diaryKeys.game(gameId)), () => fetchGameDiary(supabase, me, gameId));
-      void refreshQuery(cacheKey(diaryKeys.shelves(me)), () => fetchShelves(supabase, me));
-    };
-    const patchLogs = (update: (entries: DiaryEntry[]) => DiaryEntry[]) =>
-      patchQuery<DiaryPage>(cacheKey(diaryKeys.logs(me)), (page) => ({ ...page, entries: update(page.entries) }));
-    const patchGame = (gameId: string, update: (diary: GameDiary) => GameDiary) =>
-      patchQuery<GameDiary>(cacheKey(diaryKeys.game(gameId)), update);
-    const patchShelves = (update: (entries: ShelfEntry[]) => ShelfEntry[]) =>
-      patchQuery<ShelfEntry[]>(cacheKey(diaryKeys.shelves(me)), update);
     const patchLists = (update: (lists: ListSummary[]) => ListSummary[]) =>
       patchQuery<ListSummary[]>(cacheKey(diaryKeys.lists(me)), update);
     const patchList = (listId: string, update: (detail: ListDetail) => ListDetail) =>
@@ -112,92 +69,6 @@ export function useDiaryActions() {
           ),
         );
     };
-
-    async function placeLog(entry: DiaryEntry) {
-      await patchLogs((entries) => upsertEntry(entries, entry));
-      let applies = Boolean(entry.status_after);
-      await patchGame(entry.game_id, (diary) => {
-        applies = logSetsStatus(entry, diary.logs);
-        return { status: applies ? entry.status_after : diary.status, logs: upsertEntry(diary.logs, entry as GameLog) };
-      });
-      if (applies && entry.status_after)
-        await patchShelves((entries) => shelfWith(entries, entry.game, entry.status_after, { rating: entry.rating, liked: entry.liked }));
-    }
-
-    async function setStatus(game: DiaryGame, next: GameStatus | null, previous: GameStatus | null, { quiet }: Quiet = {}): Promise<boolean> {
-      if (!me || next === previous) return false;
-      const apply = async (status: GameStatus | null) => {
-        await patchShelves((entries) => shelfWith(entries, game, status));
-        await patchGame(game.id, (diary) => ({ ...diary, status }));
-      };
-      await apply(next);
-      try {
-        if (!isDemo) await saveStatus(supabase, me, game.id, next);
-      } catch (error) {
-        await apply(previous);
-        report(error);
-        return false;
-      }
-      if (!quiet)
-        show({
-          message: next ? `${GAME_STATUS_LABELS[next]}: ${game.title}` : `Status removido: ${game.title}`,
-          undo: () => void setStatus(game, previous, next, { quiet: true }),
-        });
-      refreshStats();
-      return true;
-    }
-
-    async function removeLog(entry: DiaryEntry, { quiet, restoreStatus }: Quiet & { restoreStatus?: GameStatus | null } = {}): Promise<boolean> {
-      await patchLogs((entries) => entries.filter((item) => item.id !== entry.id));
-      await patchGame(entry.game_id, (diary) => ({ ...diary, logs: diary.logs.filter((item) => item.id !== entry.id) }));
-      try {
-        if (!isDemo) await deleteLog(supabase, entry.id);
-        if (restoreStatus !== undefined) await setStatus(entry.game, restoreStatus, entry.status_after, { quiet: true });
-      } catch (error) {
-        await placeLog(entry);
-        report(error);
-        return false;
-      }
-      if (!quiet) show({ message: "Registro excluído", undo: () => void restoreLog(entry) });
-      refreshStats();
-      refreshGame(entry.game_id);
-      return true;
-    }
-
-    async function restoreLog(entry: DiaryEntry) {
-      try {
-        if (!isDemo) await insertLog(supabase, entry);
-        await placeLog(entry);
-        refreshStats();
-        refreshGame(entry.game_id);
-      } catch (error) {
-        report(error);
-      }
-    }
-
-    async function createLog(game: DiaryGame, input: LogInput, previousStatus: GameStatus | null): Promise<DiaryEntry> {
-      const now = new Date().toISOString();
-      const entry: DiaryEntry = { id: crypto.randomUUID(), user_id: me, game_id: game.id, ...input, created_at: now, updated_at: now, game };
-      if (!isDemo) await insertLog(supabase, entry);
-      await placeLog(entry);
-      show({
-        message: `Registrado: ${game.title}`,
-        undo: () => void removeLog(entry, { quiet: true, restoreStatus: entry.status_after ? previousStatus : undefined }),
-      });
-      refreshStats();
-      refreshGame(game.id);
-      return entry;
-    }
-
-    async function editLog(entry: DiaryEntry, input: LogInput): Promise<DiaryEntry> {
-      if (!isDemo) await updateLog(supabase, entry.id, input);
-      const next: DiaryEntry = { ...entry, ...input, updated_at: new Date().toISOString() };
-      await placeLog(next);
-      show({ message: "Registro atualizado" });
-      refreshStats();
-      refreshGame(entry.game_id);
-      return next;
-    }
 
     async function arrangeFavorites(next: readonly FavoriteEntry[], previous: readonly FavoriteEntry[], { quiet }: Quiet = {}): Promise<boolean> {
       const key = cacheKey(diaryKeys.favorites(me));
@@ -242,8 +113,11 @@ export function useDiaryActions() {
       { quiet, restored }: Quiet & { restored?: FavoritePlace | null } = {},
     ): Promise<{ removed: FavoritePlace | null } | false> {
       const key = cacheKey(diaryKeys.favorites(me));
+      const mark = (value: boolean) => setQueryData<boolean>(cacheKey(diaryKeys.favorite(game.id)), value);
       let removed: FavoriteEntry | undefined;
       let place: FavoritePlace | null = null;
+      mark(favorite);
+      if (isDemo) keepDemoFavorite(game.id, favorite);
       await patchQuery<FavoriteEntry[]>(key, (entries) => {
         removed = entries.find((entry) => entry.game.id === game.id);
         const rest = entries.filter((entry) => entry.game.id !== game.id);
@@ -254,6 +128,7 @@ export function useDiaryActions() {
         else if (favorite) await addFavorite(supabase, me, game.id, restored);
         else place = await removeFavorite(supabase, me, game.id);
       } catch (error) {
+        mark(!favorite);
         await patchQuery<FavoriteEntry[]>(key, (entries) => {
           const rest = entries.filter((entry) => entry.game.id !== game.id);
           return favorite ? rest : sortFavorites(removed ? [...rest, removed] : rest);
@@ -431,10 +306,6 @@ export function useDiaryActions() {
     }
 
     return {
-      createLog,
-      editLog,
-      removeLog,
-      setStatus,
       arrangeFavorites,
       setFavorite,
       setFollow,

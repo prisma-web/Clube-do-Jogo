@@ -1,16 +1,24 @@
 "use client";
 
 import { useState } from "react";
-import { EyeOff, Globe, Lock, MessageSquareText, RotateCcw, UsersRound } from "lucide-react";
-import { DIARY_VISIBILITY_LABELS, GAME_STATUS_LABELS, type DiaryVisibility, type GameLog } from "@clube-do-jogo/domain";
+import { EyeOff, Globe, Lock, MessageSquareText, UsersRound } from "lucide-react";
+import {
+  DIARY_VISIBILITY_LABELS,
+  GAME_STATUS_LABELS,
+  groupEntriesByMonth,
+  registroDateLabel,
+  todayISO,
+  type DiaryVisibility,
+  type GameLog,
+} from "@clube-do-jogo/domain";
 import Link from "@/components/app-link";
 import { Bubble } from "@/components/ui/bubble";
 import { Poster } from "@/components/ui/poster";
 import { Segmented } from "@/components/ui/segmented";
 import { useGradualList } from "@/hooks/use-gradual-list";
-import { dayParts, formatDay, groupByMonth, type DiaryEntry } from "@/lib/diary";
+import { dayParts, type DiaryEntry } from "@/lib/diary";
 import { cn } from "@/lib/utils";
-import { LikedMark, Stars } from "./stars";
+import { Stars } from "./stars";
 
 const visibilityIcons = { public: Globe, followers: UsersRound, private: Lock } as const;
 
@@ -84,17 +92,11 @@ export function ReviewText({ text, masked, clamp, className }: { text: string; m
   );
 }
 
-export function LogMarks({ log, className }: { log: Pick<GameLog, "rating" | "liked" | "replay" | "review">; className?: string }) {
-  if (!log.rating && !log.liked && !log.replay && !log.review) return null;
+export function LogMarks({ log, className }: { log: Pick<GameLog, "rating" | "review">; className?: string }) {
+  if (!log.rating && !log.review) return null;
   return (
     <span className={cn("flex min-w-0 items-center gap-2 text-label-2", className)}>
-      <Stars rating={log.rating} size="sm" compact />
-      {log.liked && <LikedMark />}
-      {log.replay && (
-        <span role="img" aria-label="Rejogando" className="inline-flex">
-          <RotateCcw aria-hidden className="size-3.5" />
-        </span>
-      )}
+      <Stars rating={log.rating} size="sm" />
       {log.review && (
         <span role="img" aria-label="Tem resenha" className="inline-flex">
           <MessageSquareText aria-hidden className="size-3.5" />
@@ -115,12 +117,12 @@ export function DiaryRow({
   href?: string;
   showDay?: boolean;
 }) {
-  const { day, weekday } = dayParts(entry.played_on);
+  const { day, weekday } = dayParts(entry);
   const body = (
     <>
       {showDay && (
-        <span className="flex w-9 shrink-0 flex-col items-center" aria-label={formatDay(entry.played_on)}>
-          <span aria-hidden className="tabular text-title2 font-semibold leading-6 text-label">
+        <span className="flex w-9 shrink-0 flex-col items-center" aria-label={registroDateLabel(entry, todayISO())}>
+          <span aria-hidden className={cn("tabular text-title2 font-semibold leading-6", weekday ? "text-label" : "text-label-4")}>
             {day}
           </span>
           <span aria-hidden className="text-caption text-label-2">
@@ -161,8 +163,8 @@ export function DiaryRow({
 
 export function DiaryMonths({ entries, onOpen }: { entries: readonly DiaryEntry[]; onOpen: (entry: DiaryEntry) => void }) {
   const shown = useGradualList(entries, 10);
-  const totals = new Map(groupByMonth(entries).map((month) => [month.key, month.entries.length]));
-  return groupByMonth(shown).map((month) => {
+  const totals = new Map(groupEntriesByMonth(entries).map((month) => [month.key, month.entries.length]));
+  return groupEntriesByMonth(shown).map((month) => {
     const total = totals.get(month.key) ?? month.entries.length;
     return (
       <section key={month.key} aria-label={month.label}>
@@ -184,6 +186,14 @@ export function DiaryMonths({ entries, onOpen }: { entries: readonly DiaryEntry[
 
 export function gameHref(gameId: string) {
   return `/jogos/${gameId}`;
+}
+
+export function notesHref(gameId: string) {
+  return `${gameHref(encodeURIComponent(gameId))}/anotacoes`;
+}
+
+export function registrosHref(gameId: string) {
+  return `${gameHref(encodeURIComponent(gameId))}/registros`;
 }
 
 export function profileHref(userId: string) {

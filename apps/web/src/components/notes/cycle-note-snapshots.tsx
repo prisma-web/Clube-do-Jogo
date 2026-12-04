@@ -77,7 +77,7 @@ export function CycleNoteSnapshots({ game, month }: { game: Pick<Game, "id" | "t
       {notes?.length ? (
         <div className="space-y-6">
           {buildTimeline(notes, []).flatMap((segment) =>
-            segment.days.map((day) => (
+            segment.entries.flatMap((day) => day.kind === "separator" ? [] : (
               <section key={day.key} aria-label={formatDayHeading(day.date)} className="space-y-2.5">
                 <h3 className="px-1 text-footnote font-semibold text-label-2">{formatDayHeading(day.date)}</h3>
                 {day.notes.map((note) => (

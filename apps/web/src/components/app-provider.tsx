@@ -14,6 +14,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { usePathname } from "next/navigation";
+import { useAccountRatingScale } from "@/hooks/use-rating-scale";
 import { clearQueryCache, useStaleQuery } from "@/hooks/use-stale-query";
 import { diaryKeys, fetchPublicProfile, type PublicProfile } from "@/lib/diary";
 import { bootProfileTheme, OWN_PROFILE, profileInPath } from "@/lib/profile-theme";
@@ -408,6 +409,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     },
     [isDemo],
   );
+
+  useAccountRatingScale(isDemo ? null : userId);
 
   useEffect(() => {
     if (!isDemo) return;

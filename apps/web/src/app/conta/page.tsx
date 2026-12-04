@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { productUpdateTitle } from "@clube-do-jogo/domain";
-import { Bell, FileText, Gamepad2, HeartHandshake, Lock, LogOut, Megaphone, Palette, ScrollText, ShieldCheck } from "lucide-react";
+import { Bell, FileText, Gamepad2, HeartHandshake, Lock, LogOut, Megaphone, Palette, ScrollText, ShieldCheck, SlidersHorizontal } from "lucide-react";
 import Link from "@/components/app-link";
 import { useApp } from "@/components/app-provider";
 import { PlatformsSheet } from "@/components/diary/platforms-sheet";
@@ -32,6 +32,7 @@ export default function AccountSettings() {
       <ListSection>
         <ListRow leading={<Palette className="size-5" />} title="Aparência" trailing={themeName} href="/conta/aparencia" />
         <ListRow leading={<Bell className="size-5" />} title="Notificações" href="/conta/notificacoes" />
+        <ListRow leading={<SlidersHorizontal className="size-5" />} title="Preferências" href="/conta/preferencias" />
         <ListRow leading={<Gamepad2 className="size-5" />} title="Meus consoles" chevron onClick={() => setConsolesOpen(true)} />
         <ListRow leading={<Lock className="size-5" />} title="Privacidade" href="/conta/privacidade" />
         <ListRow leading={<ShieldCheck className="size-5" />} title="Conta e segurança" href="/conta/seguranca" />

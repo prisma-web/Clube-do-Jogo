@@ -1,64 +1,64 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
-import { Bookmark, Gamepad2, Heart, ListPlus, NotebookPen, ThumbsUp, Trash2 } from "lucide-react";
-import { GAME_STATUSES, GAME_STATUS_LABELS, type GameStatus } from "@clube-do-jogo/domain";
+import { Bookmark, Gamepad2, Heart, History, ListPlus, NotebookPen, ThumbsUp } from "lucide-react";
+import {
+  canWant,
+  GAME_STATUS_LABELS,
+  gameActions,
+  gameActionShortLabels,
+  latestRegistro,
+  registroLabels,
+  type GameRegistros,
+  type GameStatus,
+} from "@clube-do-jogo/domain";
 import { useApp } from "@/components/app-provider";
 import { ClubMark } from "@/components/club/club-mark";
 import { useClub, type Club } from "@/components/club-context";
-import { statusIcons } from "@/components/diary/game-status-menu";
-import { LogGameSheet } from "@/components/diary/log-game-sheet";
-import { patchQuery, personal, useDiary } from "@/components/diary/scope";
+import { actionIcons } from "@/components/diary/game-icons";
+import { registrosHref } from "@/components/diary/parts";
+import { personal, useDiary } from "@/components/diary/scope";
 import { useDiaryActions } from "@/components/diary/use-diary-actions";
+import { useShelves } from "@/components/diary/use-shelves";
 import { AddToListSheet } from "@/components/game/add-to-list-sheet";
+import { RegistroSheet } from "@/components/registros/registro-sheet";
+import { useGameActions } from "@/components/registros/use-game-actions";
+import { useRegistroActions } from "@/components/registros/use-registros";
 import type { QuickItem, QuickMenu } from "@/components/ui/hold-press";
 import { useToast } from "@/components/ui/toast";
+import { useAppRouter } from "@/hooks/use-app-router";
 import { useStaleQuery } from "@/hooks/use-stale-query";
 import { apiFetch } from "@/lib/api-client";
-import { diaryKeys, fetchFavorites, fetchShelves, type DiaryGame, type FavoriteEntry, type ShelfEntry } from "@/lib/diary";
+import { diaryKeys, fetchFavorites, type DiaryGame, type FavoriteEntry } from "@/lib/diary";
 import { createClient } from "@/lib/supabase/client";
 import { shiftMonth } from "@/lib/utils";
 
-type SheetRequest = { kind: "log" | "list"; game: DiaryGame | null; seq: number };
-let sheet: SheetRequest | null = null;
-let shownGame: DiaryGame | null = null;
-let sheetSeq = 0;
-const sheetListeners = new Set<() => void>();
-const emitSheet = () => sheetListeners.forEach((listener) => listener());
-const subscribeSheet = (callback: () => void) => {
-  sheetListeners.add(callback);
-  return () => void sheetListeners.delete(callback);
+type ListRequest = { game: DiaryGame | null; open: boolean };
+let listRequest: ListRequest = { game: null, open: false };
+const listListeners = new Set<() => void>();
+const setListRequest = (next: ListRequest) => {
+  listRequest = next;
+  listListeners.forEach((listener) => listener());
 };
-const getSheet = () => sheet;
-
-export function openGameSheet(kind: "log" | "list", game: DiaryGame | null) {
-  if (kind === "list" && !game) return;
-  shownGame = game;
-  sheet = { kind, game, seq: ++sheetSeq };
-  emitSheet();
-}
-
-function closeGameSheet() {
-  if (!sheet) return;
-  sheet = null;
-  emitSheet();
-}
+const subscribeList = (callback: () => void) => {
+  listListeners.add(callback);
+  return () => void listListeners.delete(callback);
+};
+const getListRequest = () => listRequest;
 
 export const GameSheetsLayer = personal(function GameSheetsLayer() {
-  const request = useSyncExternalStore(subscribeSheet, getSheet, () => null);
-  const game = request?.game ?? (request ? null : shownGame);
-  const onOpenChange = (open: boolean) => {
-    if (!open) closeGameSheet();
-  };
+  const { game, open } = useSyncExternalStore(subscribeList, getListRequest, getListRequest);
   return (
     <>
-      <LogGameSheet open={request?.kind === "log"} onOpenChange={onOpenChange} game={request?.kind === "log" ? request.game : game} />
-      {game && <AddToListSheet key={game.id} open={request?.kind === "list"} onOpenChange={onOpenChange} game={game} />}
+      <RegistroSheet />
+      {game && (
+        <AddToListSheet key={game.id} open={open} onOpenChange={(next) => !next && setListRequest({ game, open: false })} game={game} />
+      )}
     </>
   );
 });
 
-export interface GameAction {
+export interface ExtraGameAction {
   key: string;
   label: string;
   short?: string;
@@ -70,16 +70,12 @@ export interface GameMenuSubject {
   game: DiaryGame;
   status: GameStatus | null;
   favorite: boolean;
-  extra?: readonly GameAction[];
+  extra?: readonly ExtraGameAction[];
 }
 
 export function useGameMarks() {
   const { supabase, userId, isDemo } = useDiary();
-  const shelves = useStaleQuery<ShelfEntry[]>(
-    diaryKeys.shelves(userId || ""),
-    () => (isDemo ? Promise.resolve([]) : fetchShelves(supabase, userId!)),
-    Boolean(userId),
-  );
+  const shelves = useShelves();
   const favorites = useStaleQuery<FavoriteEntry[]>(
     diaryKeys.favorites(userId || ""),
     () => (isDemo ? Promise.resolve([]) : fetchFavorites(supabase, userId!)),
@@ -144,36 +140,40 @@ function Hub({ game }: { game: DiaryGame }) {
 
 function useMenuTools() {
   const actions = useDiaryActions();
-  const { cacheKey, userId, isDemo } = useDiary();
+  const registros = useRegistroActions();
+  const { run, want } = useGameActions();
+  const router = useAppRouter();
+  const { userId, isDemo } = useDiary();
   const { clubs } = useClub();
   const { showError } = useApp();
   const { show } = useToast();
-  return { actions, cacheKey, userId, isDemo, clubs, showError, show };
+  return { actions, registros, run, want, router, userId, isDemo, clubs, showError, show };
 }
 
 function gameMenu(
   { game, status, favorite, extra = [] }: GameMenuSubject,
-  { actions, cacheKey, userId, isDemo, clubs, showError, show }: ReturnType<typeof useMenuTools>,
+  { actions, registros, run, want, router, userId, isDemo, clubs, showError, show }: ReturnType<typeof useMenuTools>,
 ): QuickMenu {
-  const statusMenu = (current: GameStatus | null): QuickMenu => ({
-    shape: "full",
-    title: current ? `Status: ${GAME_STATUS_LABELS[current]}` : "Status no seu diário",
-    hub: icon(Bookmark),
-    items: [
-      ...GAME_STATUSES.map<QuickItem>((option) => ({
-        key: option,
-        label: GAME_STATUS_LABELS[option],
-        icon: icon(statusIcons[option]),
-        active: option === current,
-        hint: option === current ? "atual" : undefined,
-      })),
-      ...(current ? [{ key: "remove", label: "Remover status", short: "Remover", icon: icon(Trash2) }] : []),
-    ],
-    onPick: (key) => {
-      if (key === "remove") void actions.setStatus(game, null, current);
-      else if (key !== current) void actions.setStatus(game, key as GameStatus, current);
-    },
-  });
+  const registroMenu = (state: GameRegistros): QuickMenu => {
+    const choices = gameActions(state.status, latestRegistro(state.registros));
+    const wanted = state.status === "want";
+    return {
+      shape: "half",
+      title: state.status ? GAME_STATUS_LABELS[state.status] : "Registrar",
+      hub: <Hub game={game} />,
+      items: [
+        ...(canWant(state.status) ? [{ key: "want", label: GAME_STATUS_LABELS.want, icon: icon(Bookmark, { fill: wanted }), active: wanted }] : []),
+        ...(state.registros.length ? [{ key: "registros", label: registroLabels.section, short: "Registros", icon: icon(History) }] : []),
+        ...choices.map<QuickItem>(({ id, label }) => ({ key: id, label, short: gameActionShortLabels[id], icon: icon(actionIcons[id]) })),
+      ],
+      onPick: (key) => {
+        const action = choices.find(({ id }) => id === key);
+        if (action) void run(game, action);
+        else if (key === "want") void want(game, !wanted);
+        else router.push(registrosHref(game.id));
+      },
+    };
+  };
 
   async function vote(club: Club, month: string) {
     const voteMonth = shiftMonth(month, 1);
@@ -231,19 +231,14 @@ function gameMenu(
   }
 
   if (clubs.length && !isDemo) void loadOpenVotes(clubs).catch(() => undefined);
-  const StatusIcon = status ? statusIcons[status] : Bookmark;
+  const loading = registros.load(game.id);
+  loading.catch(() => undefined);
   return {
     shape: "full",
     title: game.title,
     hub: <Hub game={game} />,
     items: [
-      { key: "log", label: "Registrar", icon: icon(NotebookPen) },
-      {
-        key: "status",
-        label: "Status",
-        hint: status ? GAME_STATUS_LABELS[status] : undefined,
-        icon: icon(StatusIcon),
-      },
+      { key: "log", label: "Registrar", hint: status ? GAME_STATUS_LABELS[status] : undefined, icon: icon(NotebookPen) },
       {
         key: "favorite",
         label: favorite ? "Remover dos favoritos" : "Favoritar",
@@ -260,15 +255,13 @@ function gameMenu(
     onPick: (key, next) => {
       const own = extra.find((action) => action.key === key);
       if (own) own.onPick();
-      else if (key === "log") openGameSheet("log", game);
-      else if (key === "list") openGameSheet("list", game);
-      else if (key === "status") next(statusMenu(status));
-      else if (key === "favorite") {
-        const next = !favorite;
-        void actions.setFavorite(game, next).then((saved) => {
-          if (saved) void patchQuery<boolean>(cacheKey(diaryKeys.favorite(game.id)), () => next);
-        });
-      } else if (key === "vote") void suggest(next);
+      else if (key === "log") {
+        const known = registros.cached(game.id);
+        if (known) next(registroMenu(known));
+        else loading.then((state) => next(registroMenu(state)), showError);
+      } else if (key === "list") setListRequest({ game, open: true });
+      else if (key === "favorite") void actions.setFavorite(game, !favorite);
+      else if (key === "vote") void suggest(next);
     },
   };
 }

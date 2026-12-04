@@ -2,10 +2,14 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, CloudOff, Crown, NotebookPen } from "lucide-react";
+import { formatPartialDate, todayISO, type NoteSeparator } from "@clube-do-jogo/domain";
 import Link from "@/components/app-link";
 import { useApp } from "@/components/app-provider";
 import { ComposerDock } from "@/components/conversation/composer";
+import { personal } from "@/components/diary/scope";
+import { Stars } from "@/components/diary/stars";
 import { ImageGalleryDialog } from "@/components/game-gallery";
+import { useGameRegistros } from "@/components/registros/use-registros";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useAppBack } from "@/components/ui/page";
@@ -64,6 +68,21 @@ export function NotesJournalHeader({ gameId, game, count }: { gameId: string; ga
   );
 }
 
+function RegistroSeparator({ separator }: { separator: NoteSeparator }) {
+  return (
+    <p className="flex items-center gap-3 text-footnote text-label-2">
+      <span aria-hidden className="h-px min-w-4 flex-1 bg-separator" />
+      <span className="flex min-w-0 items-center gap-1.5">
+        <span>
+          <span className="font-semibold text-label">{separator.label}</span> · {formatPartialDate(separator.date, todayISO())}
+        </span>
+        <Stars rating={separator.rating} size="sm" />
+      </span>
+      <span aria-hidden className="h-px min-w-4 flex-1 bg-separator" />
+    </p>
+  );
+}
+
 function Timeline({
   segments,
   pendingIds,
@@ -84,10 +103,13 @@ function Timeline({
   return (
     <ol className="space-y-7" aria-label="Linha do tempo das anotações">
       {segments.map((segment) => {
-        const days = segment.days.map((day) => (
-          <section key={day.key} aria-label={formatDayHeading(day.date)} className="space-y-2.5">
-            <h2 className="px-1 text-footnote font-semibold text-label-2">{formatDayHeading(day.date)}</h2>
-            {day.notes.map((note) => (
+        const entries = segment.entries.map((entry) =>
+          entry.kind === "separator" ? (
+            <RegistroSeparator key={entry.id} separator={entry} />
+          ) : (
+          <section key={entry.key} aria-label={formatDayHeading(entry.date)} className="space-y-2.5">
+            <h2 className="px-1 text-footnote font-semibold text-label-2">{formatDayHeading(entry.date)}</h2>
+            {entry.notes.map((note) => (
               <NoteEntry
                 key={note.id}
                 note={note}
@@ -100,7 +122,8 @@ function Timeline({
               />
             ))}
           </section>
-        ));
+          ),
+        );
         return (
           <li key={segment.key}>
             {segment.label ? (
@@ -110,10 +133,10 @@ function Timeline({
                   <Crown aria-hidden className="size-4 shrink-0" />
                   <span className="min-w-0">{segment.label}</span>
                 </p>
-                <div className="space-y-6">{days}</div>
+                <div className="space-y-6">{entries}</div>
               </div>
             ) : (
-              <div className="space-y-6">{days}</div>
+              <div className="space-y-6">{entries}</div>
             )}
           </li>
         );
@@ -122,16 +145,17 @@ function Timeline({
   );
 }
 
-export function GameNotesJournal({ gameId }: { gameId: string }) {
+export const GameNotesJournal = personal(function GameNotesJournal({ gameId }: { gameId: string }) {
   const { user, isDemo } = useApp();
   return <Journal key={`${user?.id}:${isDemo}:${gameId}`} gameId={gameId} />;
-}
+});
 
 function Journal({ gameId }: { gameId: string }) {
   const { isDemo } = useApp();
   const state = useGameNotes(gameId);
   const { notes, sync } = state;
   const periods = useCyclePeriods(gameId);
+  const registros = useGameRegistros(gameId).data?.registros;
   const gameQuery = useStaleQuery(`game:${gameId}`, () => fetchGame(createClient(), gameId, isDemo));
   const game = gameQuery.data;
   const [column, setColumn] = useState<HTMLElement | null>(null);
@@ -146,7 +170,7 @@ function Journal({ gameId }: { gameId: string }) {
     () => (notes && hidden.size ? notes.filter((note) => !hidden.has(note.id)) : notes),
     [hidden, notes],
   );
-  const segments = useMemo(() => buildTimeline(visibleNotes || [], periods), [visibleNotes, periods]);
+  const segments = useMemo(() => buildTimeline(visibleNotes || [], periods, registros), [periods, registros, visibleNotes]);
   const gallerySet = useMemo(() => noteImages(visibleNotes || []), [visibleNotes]);
   const { images } = gallerySet;
   const captions = useMemo(
