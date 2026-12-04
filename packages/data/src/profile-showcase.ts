@@ -1,5 +1,5 @@
-import { FAVORITE_SLOTS, favoriteGenres, type BackdropFraming, type ProfileGenre } from '@clube-do-jogo/domain';
-import type { DataSupabaseClient, Json } from './supabase';
+import { FAVORITE_SLOTS, favoriteGenres, resolveTheme, type BackdropFraming, type ProfileGenre, type ThemeId } from '@clube-do-jogo/domain';
+import { rpcArgsWithNulls, type DataSupabaseClient, type Json } from './supabase';
 
 export interface ShowcaseGame {
   id: string;
@@ -15,11 +15,14 @@ export interface ProfileShowcase {
   intensity: number | null;
   cuts: number[] | null;
   genres: ProfileGenre[];
+  theme: ThemeId | null;
+  themesEnabled: boolean;
 }
 
-export type ProfileCover = Omit<ProfileShowcase, 'genres'>;
+export type ProfileCover = Omit<ProfileShowcase, 'genres' | 'theme' | 'themesEnabled'>;
 
-export const DEFAULT_SHOWCASE: ProfileShowcase = { gameIds: null, games: [], tone: null, framing: null, intensity: null, cuts: null, genres: [] };
+export const NO_COVER: ProfileCover = { gameIds: null, games: [], tone: null, framing: null, intensity: null, cuts: null };
+export const DEFAULT_SHOWCASE: ProfileShowcase = { ...NO_COVER, genres: [], theme: null, themesEnabled: false };
 
 const UNDEFINED_COLUMN = '42703';
 const UNKNOWN_FIELD = 'PGRST204';
@@ -27,7 +30,7 @@ const UNIQUE_VIOLATION = '23505';
 
 export async function fetchProfileShowcase(supabase: DataSupabaseClient, userId: string): Promise<ProfileShowcase> {
   const showcase = await readShowcase(supabase, userId);
-  if (!showcase.gameIds) return showcase;
+  if (!showcase.gameIds?.length) return showcase;
   const { data, error } = await supabase.from('games').select('id,title,image_url').in('id', showcase.gameIds);
   if (error) throw error;
   return { ...showcase, games: data ?? [] };
@@ -52,21 +55,25 @@ function showcaseOf(data: unknown): ProfileShowcase {
     backdrop_intensity?: number | null;
     backdrop_cuts?: number[] | null;
     favorite_genres?: string[] | null;
+    profile_theme?: string | null;
+    profile_themes?: boolean;
   };
   return {
-    gameIds: row.backdrop_game_ids?.length ? row.backdrop_game_ids : null,
+    gameIds: row.backdrop_game_ids ?? null,
     games: [],
     tone: row.backdrop_tone ?? null,
     framing: row.backdrop_framing && typeof row.backdrop_framing === 'object' ? row.backdrop_framing : null,
     intensity: typeof row.backdrop_intensity === 'number' ? row.backdrop_intensity : null,
     cuts: row.backdrop_cuts?.length ? row.backdrop_cuts : null,
     genres: favoriteGenres(row.favorite_genres),
+    theme: resolveTheme(row.profile_theme),
+    themesEnabled: row.profile_themes === true,
   };
 }
 
 export async function saveProfileShowcase(supabase: DataSupabaseClient, userId: string, showcase: ProfileCover): Promise<void> {
   const cover = {
-    backdrop_game_ids: showcase.gameIds?.length ? showcase.gameIds.slice(0, FAVORITE_SLOTS) : null,
+    backdrop_game_ids: showcase.gameIds?.slice(0, FAVORITE_SLOTS) ?? null,
     backdrop_tone: showcase.tone,
     backdrop_framing: showcase.framing as Json,
     backdrop_intensity: showcase.intensity,
@@ -124,4 +131,9 @@ export async function removeFavorite(supabase: DataSupabaseClient, userId: strin
   const { data, error } = await supabase.from('favorite_games').delete().eq('user_id', userId).eq('game_id', gameId).select('*').maybeSingle();
   if (error) throw error;
   return data;
+}
+
+export async function saveProfileTheme(supabase: DataSupabaseClient, theme: ThemeId | null): Promise<void> {
+  const { error } = await supabase.rpc('set_profile_theme', rpcArgsWithNulls<'set_profile_theme'>({ new_theme: theme }));
+  if (error) throw error;
 }

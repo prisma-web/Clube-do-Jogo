@@ -3,6 +3,8 @@ import { coverSize, focusAfterPan, focusAfterZoom, type FramePoint, type FrameSi
 
 export const BACKDROP_BASE_SCALE = 1.1;
 
+export const COVER_CURVE = { below: 0.14, side: 0.45, radiusX: 2.6, radiusY: 0.69, clear: 0.565 } as const;
+
 export interface BackdropFrame extends FrameSize {
   slot: number;
 }

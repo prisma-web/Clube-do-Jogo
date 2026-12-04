@@ -43,6 +43,8 @@ const row = {
   backdrop_intensity: 60,
   backdrop_cuts: [40, -90],
   favorite_genres: ['horror', 'unknown', 'rpg'],
+  profile_theme: 'deluxe',
+  profile_themes: true,
 };
 
 test('reads the showcase from the public profile, with its games even when they are no longer favorites', async () => {
@@ -56,6 +58,8 @@ test('reads the showcase from the public profile, with its games even when they 
     intensity: 60,
     cuts: [40, -90],
     genres: ['horror', 'rpg'],
+    theme: 'deluxe',
+    themesEnabled: true,
   });
   assert.deepEqual(calls, [
     ['rpc', 'public_profile', { target_user: 'u1' }],
@@ -65,7 +69,7 @@ test('reads the showcase from the public profile, with its games even when they 
   ]);
 });
 
-test('an automatic cover asks for no games', async () => {
+test('a cover without chosen games asks for no games', async () => {
   const { supabase, calls } = fakeSupabase({ rpc: { data: { ...row, backdrop_game_ids: null } } });
   assert.deepEqual((await fetchProfileShowcase(supabase, 'u1')).games, []);
   assert.equal(calls.length, 1);
@@ -77,7 +81,7 @@ test('falls back to the profile row, then to the columns before intensity existe
     selects: [{ error: { code: '42703', message: 'column backdrop_intensity does not exist' } }, { data: { ...row, backdrop_intensity: undefined, backdrop_game_ids: [] } }],
   });
   const showcase = await fetchProfileShowcase(supabase, 'u1');
-  assert.equal(showcase.gameIds, null, 'an empty list means no chosen games');
+  assert.deepEqual(showcase.gameIds, [], 'an empty list is a cover saved without games');
   assert.equal(showcase.intensity, null);
   assert.equal(showcase.tone, 'ember');
   const selects = calls.filter(call => call[0] === 'select').map(call => call[1]);
@@ -92,14 +96,14 @@ test('a failed read throws instead of passing for an empty showcase', async () =
   await assert.rejects(fetchProfileShowcase(games.supabase, 'u1'), { message: 'Failed to fetch' });
 });
 
-test('saving keeps at most five games and clears an empty choice', async () => {
+test('saving keeps at most five games, and tells a cover without games from no cover', async () => {
   const { supabase, calls } = fakeSupabase({ rpc: {} });
   await saveProfileShowcase(supabase, 'u1', { ...DEFAULT_SHOWCASE, gameIds: ['1', '2', '3', '4', '5', '6'], tone: null, framing: null, intensity: 40, cuts: [0, -80] });
   await saveProfileShowcase(supabase, 'u1', { ...DEFAULT_SHOWCASE, gameIds: [], tone: 'ember', framing: null, intensity: null });
   const updates = calls.filter(call => call[0] === 'update').map(call => call[1]);
   assert.deepEqual(updates, [
     { backdrop_game_ids: ['1', '2', '3', '4', '5'], backdrop_tone: null, backdrop_framing: null, backdrop_intensity: 40, backdrop_cuts: [0, -80] },
-    { backdrop_game_ids: null, backdrop_tone: 'ember', backdrop_framing: null, backdrop_intensity: null, backdrop_cuts: null },
+    { backdrop_game_ids: [], backdrop_tone: 'ember', backdrop_framing: null, backdrop_intensity: null, backdrop_cuts: null },
   ]);
   assert.deepEqual(calls.filter(call => call[0] === 'eq'), [['eq', 'id', 'u1'], ['eq', 'id', 'u1']]);
 });

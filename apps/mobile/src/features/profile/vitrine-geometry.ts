@@ -1,4 +1,5 @@
 import {
+  COVER_CURVE,
   backdropPanelFrame,
   backdropScale,
   coverSize,
@@ -9,7 +10,9 @@ import {
   type FrameSize,
 } from '@clube-do-jogo/domain';
 
-export const VITRINE_HEIGHT = 224;
+export const PORTRAIT_SIZE = 96;
+export const PORTRAIT_BELOW = Math.round(PORTRAIT_SIZE * COVER_CURVE.below);
+export const VITRINE_HEIGHT = 224 + PORTRAIT_BELOW;
 export const VITRINE_CUT = 56;
 export const VITRINE_COVER_SIZE = { width: 264, height: 374 } as const;
 

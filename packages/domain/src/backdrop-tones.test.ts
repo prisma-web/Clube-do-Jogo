@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { backdropLeans } from './backdrop-layout';
-import { automaticCover, BACKDROP_TONES, DEFAULT_BACKDROP_INTENSITY, DEFAULT_BACKDROP_TONE, backdropIntensity, backdropToneTints, DEFAULT_FRAMING, FRAMING_ZOOM_MAX, backdropFraming, backdropGames, backdropTone, framingToStore } from './backdrop-tones';
+import { automaticCover, BACKDROP_TONES, DEFAULT_BACKDROP_INTENSITY, DEFAULT_BACKDROP_TONE, backdropIntensity, backdropToneTints, DEFAULT_FRAMING, FRAMING_ZOOM_MAX, backdropFraming, backdropTone, profileCoverFollowsFavorites, profileCoverGames, profileCoverTone, framingToStore, hasProfileCover, type SavedCover } from './backdrop-tones';
 
 test('the palette keys are unique and fit the database check', () => {
   const keys = BACKDROP_TONES.map((tone) => tone.key);
@@ -17,12 +17,36 @@ test('a missing or retired key falls back to the app accent', () => {
   assert.equal(backdropTone('wine').label, 'Vinho');
 });
 
-test('the backdrop shows the chosen games in order, or the automatic cover', () => {
+const NO_COVER: SavedCover = { gameIds: null, tone: null, framing: null, intensity: null, cuts: null };
+
+test('someone who never made a cover gets the neutral one, without games', () => {
+  const [a, b] = ['a', 'b'].map((id) => ({ id }));
+  for (const saved of [undefined, null, NO_COVER]) {
+    assert.equal(hasProfileCover(saved), false);
+    assert.equal(profileCoverTone(saved).key, DEFAULT_BACKDROP_TONE);
+    assert.deepEqual(profileCoverGames(saved, [a, b], [a, b]), []);
+    assert.equal(profileCoverFollowsFavorites(saved), false);
+  }
+  assert.equal(backdropToneTints(profileCoverTone(null)), false);
+});
+
+test('a saved cover keeps its games in order, and its colour', () => {
   const [a, b, c, d] = ['a', 'b', 'c', 'd'].map((id) => ({ id }));
-  assert.deepEqual(backdropGames(['c', 'a'], [a, b, c, d], [a, b]), [c, a]);
-  assert.deepEqual(backdropGames(['gone', 'b'], [a, b, c], [a]), [b], 'no longer readable: skipped');
-  assert.deepEqual(backdropGames(['gone'], [a, b], [a, b]), [a, b], 'nothing left: the automatic cover');
-  assert.deepEqual(backdropGames(null, [a, b], [b]), [b]);
+  const games = (gameIds: string[], known: Array<{ id: string }>, automatic: Array<{ id: string }>) => profileCoverGames({ ...NO_COVER, gameIds }, known, automatic);
+  assert.deepEqual(games(['c', 'a'], [a, b, c, d], [a, b]), [c, a]);
+  assert.deepEqual(games(['gone', 'b'], [a, b, c], [a]), [b], 'no longer readable: skipped');
+  assert.deepEqual(games(['gone'], [a, b], [a, b]), [a, b], 'nothing left: the favorites');
+  assert.deepEqual(games([], [a, b], [a, b]), [], 'a cover saved without games stays without games');
+  assert.equal(profileCoverTone({ ...NO_COVER, gameIds: ['a'] }).key, 'accent', 'covers saved before the neutral colour keep the app colour');
+  assert.equal(profileCoverTone({ ...NO_COVER, gameIds: ['a'], tone: 'wine' }).key, 'wine');
+});
+
+test('a cover saved without a game choice keeps following the favorites', () => {
+  const a = { id: 'a' };
+  for (const part of [{ tone: 'wine' }, { intensity: 40 }, { framing: {} }, { cuts: [10] }]) {
+    assert.deepEqual(profileCoverGames({ ...NO_COVER, ...part }, [], [a]), [a]);
+    assert.equal(profileCoverFollowsFavorites({ ...NO_COVER, ...part }), true);
+  }
 });
 
 test('the automatic cover is the first five visible favorites, or games from the library', () => {

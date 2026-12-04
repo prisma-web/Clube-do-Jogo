@@ -6,10 +6,11 @@ import { setCosmicSignalsSuspended } from '@/lib/cosmic-sound';
 import { useApp } from './app-provider';
 
 export function CosmicAmbienceController() {
-  const { theme } = useApp();
+  const { theme, ownTheme } = useApp();
+  const audible = theme === 'cosmic-campfire' && ownTheme === theme;
 
   useEffect(() => {
-    if (theme !== 'cosmic-campfire') {
+    if (!audible) {
       stopCosmicAmbience();
       return;
     }
@@ -35,7 +36,7 @@ export function CosmicAmbienceController() {
       window.removeEventListener('keydown', sync);
       stopCosmicAmbience();
     };
-  }, [theme]);
+  }, [audible]);
 
   return null;
 }

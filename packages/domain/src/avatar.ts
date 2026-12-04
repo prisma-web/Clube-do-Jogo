@@ -82,3 +82,10 @@ export function avatarCropAfterZoom(
   const focus = focusAfterZoom({ x: next.x / 100, y: next.y / 100 }, next.zoom, target, at, frameSize(frame), image);
   return normalizeAvatarCrop({ x: round(focus.x * 100), y: round(focus.y * 100), zoom: target });
 }
+
+export function largestImageUrl(url: string): string {
+  return url
+    .replace(/^(https:\/\/images\.igdb\.com\/igdb\/image\/upload\/)t_[a-z0-9_]+\//, '$1t_1080p/')
+    .replace(/^(https:\/\/lh3\.googleusercontent\.com\/.+)=s\d+(-c)?$/, '$1=s1024')
+    .replace(/^(https:\/\/cdn\.discordapp\.com\/[^?]+\?(?:.*&)?size=)\d+/, (_, start: string) => `${start}1024`);
+}

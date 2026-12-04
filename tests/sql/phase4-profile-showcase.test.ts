@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { after, before } from 'node:test';
+import { getSelectableThemes } from '@clube-do-jogo/domain';
 import { connect, helpers, setup, teardown, world } from './phase2-helpers';
 
 const w = world(9402);
@@ -145,4 +146,40 @@ step('backdrop: members cannot touch columns outside their grants', async () => 
   await as('C');
   const { error } = await attempt('UPDATE profiles SET updated_at = now() WHERE id = $1', [w.U.C]);
   assert.equal(error?.code, '42501');
+});
+
+step('profile theme: only available themes, shown to everyone, and off for all with one setting', async () => {
+  const card = () => call<{ profile_theme: string | null; profile_themes: boolean }>('public_profile($1)', [w.U.C]);
+  await as('C');
+  await resetLimits();
+  for (const theme of getSelectableThemes([])) assert.equal(await failure('set_profile_theme($1)', [theme.id]), null, theme.id);
+  assert.equal(await failure('set_profile_theme($1)', ['cosmic-campfire']), 'profile_theme_unavailable');
+  assert.equal(await failure('set_profile_theme($1)', ['unknown']), 'profile_theme_unavailable');
+  assert.match((await attempt("UPDATE profiles SET profile_theme = 'cosmic-campfire' WHERE id = $1", [w.U.C])).error?.message || '', /permission denied/);
+  await call('set_profile_theme($1)', ['deluxe']);
+
+  await as(null);
+  assert.match((await attempt("SELECT set_profile_theme('deluxe')")).error?.message || '', /permission denied/);
+  const shown = await card();
+  assert.deepEqual([shown.profile_theme, shown.profile_themes], ['deluxe', true]);
+
+  await asRoot();
+  await db.query('UPDATE platform_settings SET profile_themes = false');
+  await as(null);
+  const off = await card();
+  assert.deepEqual([off.profile_theme, off.profile_themes], [null, false]);
+  await as('C');
+  assert.equal(await failure('set_profile_theme($1)', ['retro-tech']), 'profile_themes_off');
+  assert.match((await attempt('UPDATE platform_settings SET profile_themes = true')).error?.message || '', /permission denied/);
+
+  await asRoot();
+  await db.query('UPDATE platform_settings SET profile_themes = true');
+  assert.equal((await card()).profile_theme, 'deluxe', 'the choice was kept');
+  const reward = await rows<{ id: string }>(
+    `INSERT INTO club_rewards (club_id, club_month, code, kind, name, theme_id) VALUES ($1, '2031-01', 'teste-tema-perfil', 'theme', 'Tema', 'cosmic-campfire') RETURNING id`, [w.CLUB]);
+  await db.query('INSERT INTO user_reward_grants (user_id, reward_id) VALUES ($1, $2)', [w.U.C, reward[0].id]);
+  await as('C');
+  await call('set_profile_theme($1)', ['cosmic-campfire']);
+  await call('set_profile_theme($1)', [null]);
+  assert.equal((await card()).profile_theme, null);
 });

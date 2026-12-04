@@ -5,7 +5,7 @@ import { useUiSignal } from '@/features/themes/scene-context';
 import { radii, spacing, themedStyles, typography, useThemeColors } from '@/theme';
 
 export function ThemePicker({ value, unlockedThemeIds, saving, onSelect }: {
-  value: ThemeId;
+  value: ThemeId | null;
   unlockedThemeIds: readonly ThemeId[];
   saving: boolean;
   onSelect(themeId: ThemeId): void;
