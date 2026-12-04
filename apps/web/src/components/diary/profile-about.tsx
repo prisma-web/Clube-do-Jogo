@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { formatStarsNumber, isFinishedStatus, profileGenreLabel, profileHighlights, type ProfileGenre } from "@clube-do-jogo/domain";
+import { isFinishedStatus, profileGenreLabel, profileHighlights, type ProfileGenre } from "@clube-do-jogo/domain";
 import { Star } from "lucide-react";
 import { Chip } from "@/components/ui/chip";
 import { Poster } from "@/components/ui/poster";
@@ -16,7 +16,7 @@ export const ProfileFinished = personal(function ProfileFinished({ profileId }: 
   const stats = useProfileStats(profileId);
   const diary = useDiaryLogs(profileId);
   if (!stats.data?.visible) return null;
-  const { finished, averageRating } = profileHighlights(stats.data);
+  const { finished, averageStars } = profileHighlights(stats.data);
   if (!finished) return null;
   const covers = latestPerGame((diary.data?.entries ?? []).filter((entry) => isFinishedStatus(entry.status_after)))
     .filter((entry) => entry.game.image_url)
@@ -26,10 +26,10 @@ export const ProfileFinished = personal(function ProfileFinished({ profileId }: 
       <span className="font-display tabular text-large-title leading-none text-label">{finished.value}</span>
       <span className="min-w-0 flex-1">
         <span className="block text-subhead font-medium text-label">{finished.label}</span>
-        {averageRating !== null && (
+        {averageStars && (
           <span className="tabular flex items-center gap-1 text-footnote text-label-2">
             <Star aria-hidden className="size-3 fill-current text-accent-text" strokeWidth={0} />
-            {formatStarsNumber(averageRating)} de média
+            {averageStars} de média
           </span>
         )}
       </span>

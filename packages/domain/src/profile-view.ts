@@ -20,7 +20,9 @@ export function profileNumbers(stats: Pick<VisibleProfileStats, ProfileNumber>) 
 export function profileHighlights(stats: Pick<VisibleProfileStats, 'finished' | 'average_rating'>) {
   return {
     finished: stats.finished > 0 ? { value: format(stats.finished), label: stats.finished === 1 ? 'jogo finalizado' : 'jogos finalizados' } : null,
-    averageRating: stats.average_rating,
+    averageStars: stats.average_rating === null
+      ? null
+      : (stats.average_rating / 2).toLocaleString('pt-BR', { maximumFractionDigits: 1 }),
   };
 }
 

@@ -14,8 +14,8 @@ test('profile numbers always show both sides, agree in number and group thousand
 });
 
 test('finished games stand out only when there are some', () => {
-  assert.deepEqual(profileHighlights({ finished: 0, average_rating: null }), { finished: null, averageRating: null });
-  assert.deepEqual(profileHighlights({ finished: 1, average_rating: 8.4 }), { finished: { value: '1', label: 'jogo finalizado' }, averageRating: 8.4 });
+  assert.deepEqual(profileHighlights({ finished: 0, average_rating: null }), { finished: null, averageStars: null });
+  assert.deepEqual(profileHighlights({ finished: 1, average_rating: 8.4 }), { finished: { value: '1', label: 'jogo finalizado' }, averageStars: '4,2' });
   assert.equal(profileHighlights({ finished: 1200, average_rating: 7 }).finished?.value, '1.200');
 });
 
