@@ -40,6 +40,7 @@ const row = {
   backdrop_tone: 'ember',
   backdrop_framing: { a: { x: 0.2, y: 0.4, zoom: 1.5 } },
   backdrop_intensity: 60,
+  favorite_genres: ['horror', 'unknown', 'rpg'],
 };
 
 test('reads the showcase from the public profile, with its games even when they are no longer favorites', async () => {
@@ -51,6 +52,7 @@ test('reads the showcase from the public profile, with its games even when they 
     tone: 'ember',
     framing: { a: { x: 0.2, y: 0.4, zoom: 1.5 } },
     intensity: 60,
+    genres: ['horror', 'rpg'],
   });
   assert.deepEqual(calls, [
     ['rpc', 'public_profile', { target_user: 'u1' }],

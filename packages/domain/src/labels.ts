@@ -43,7 +43,6 @@ export const cycleNextStepLabels: Readonly<Record<CycleNextStep, string>> = {
 };
 
 export const profileNumberLabels: Readonly<Record<ProfileNumber, { one: string; many: string }>> = {
-  logs: { one: 'registro', many: 'registros' },
   followers: { one: 'seguidor', many: 'seguidores' },
   following: { one: 'seguindo', many: 'seguindo' },
 };

@@ -1,18 +1,22 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { profileDiaryNumbers, profileDiarySummary, profileNumbers } from './profile-view';
+import { profileDiaryNumbers, profileDiarySummary, profileHighlights, profileNumbers } from './profile-view';
 
-test('profile numbers leave zeros out, agree in number and group thousands', () => {
-  assert.deepEqual(profileNumbers({ logs: 0, followers: 0, following: 0 }), []);
-  assert.deepEqual(profileNumbers({ logs: 1, followers: 0, following: 3 }), [
-    { key: 'logs', value: '1', label: 'registro' },
+test('profile numbers always show both sides, agree in number and group thousands', () => {
+  assert.deepEqual(profileNumbers({ followers: 0, following: 3 }), [
+    { key: 'followers', value: '0', label: 'seguidores' },
     { key: 'following', value: '3', label: 'seguindo' },
   ]);
-  assert.deepEqual(profileNumbers({ logs: 1234, followers: 1, following: 9876 }).map(item => `${item.value} ${item.label}`), [
-    '1.234 registros',
+  assert.deepEqual(profileNumbers({ followers: 1, following: 9876 }).map(item => `${item.value} ${item.label}`), [
     '1 seguidor',
     '9.876 seguindo',
   ]);
+});
+
+test('finished games stand out only when there are some', () => {
+  assert.deepEqual(profileHighlights({ finished: 0, average_rating: null }), { finished: null, averageRating: null });
+  assert.deepEqual(profileHighlights({ finished: 1, average_rating: 8.4 }), { finished: { value: '1', label: 'jogo finalizado' }, averageRating: 8.4 });
+  assert.equal(profileHighlights({ finished: 1200, average_rating: 7 }).finished?.value, '1.200');
 });
 
 test('the diary summary leaves zeros out and agrees in number', () => {

@@ -2665,6 +2665,7 @@ export type Database = {
           bio: string | null
           created_at: string | null
           email: string | null
+          favorite_genres: string[] | null
           id: string
           name: string | null
           updated_at: string
@@ -2679,6 +2680,7 @@ export type Database = {
           bio?: string | null
           created_at?: string | null
           email?: string | null
+          favorite_genres?: string[] | null
           id: string
           name?: string | null
           updated_at?: string
@@ -2693,6 +2695,7 @@ export type Database = {
           bio?: string | null
           created_at?: string | null
           email?: string | null
+          favorite_genres?: string[] | null
           id?: string
           name?: string | null
           updated_at?: string
