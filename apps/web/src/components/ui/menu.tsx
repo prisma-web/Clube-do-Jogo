@@ -6,6 +6,7 @@ import Link from "@/components/app-link";
 import { useBackDismiss } from "@/hooks/use-back-dismiss";
 import { holdPageScroll } from "@/lib/scroll-restoration";
 import { cn } from "@/lib/utils";
+import { PressShield } from "./press-shield";
 
 export function useDismissableOpen(props: {
   open?: boolean;
@@ -29,6 +30,7 @@ export function Menu(props: React.ComponentProps<typeof DropdownMenu.Root>) {
   return (
     <ToggleMenuContext.Provider value={() => state.onOpenChange(!state.open)}>
       <DropdownMenu.Root {...props} {...state} />
+      <PressShield open={state.open} onPress={() => state.onOpenChange(false)} />
     </ToggleMenuContext.Provider>
   );
 }
@@ -72,7 +74,7 @@ export function MenuContent({
           onCloseAutoFocus?.(event);
         }}
         className={cn(
-          "ui-pop glass-strong z-[220] max-h-[var(--radix-dropdown-menu-content-available-height)] min-w-56 max-w-[min(20rem,calc(100vw-1.5rem))] overflow-y-auto overscroll-contain rounded-[calc(var(--r-control)+4px)] p-1 text-label outline-none",
+          "ui-pop glass-strong z-[410] max-h-[var(--radix-dropdown-menu-content-available-height)] min-w-56 max-w-[min(20rem,calc(100vw-1.5rem))] overflow-y-auto overscroll-contain rounded-[calc(var(--r-control)+4px)] p-1 text-label outline-none",
           className,
         )}
         {...props}

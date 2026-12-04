@@ -108,6 +108,7 @@ export function Sheet({
     else onOpenChange(false);
   }, [onOpenChange]);
   const content = useRef<HTMLDivElement>(null);
+  const keyboard = usePutKeyboardAway(content);
   const { forceMount, sheetRef, scrimRef, moves } = useSheetMotion(open, requestClose);
   const attachContent = useCallback(
     (node: HTMLDivElement | null) => {
@@ -166,6 +167,7 @@ export function Sheet({
             <div
               data-kb-pad=""
               data-sheet-body=""
+              {...keyboard}
               className={cn("min-h-0 flex-1 overflow-y-auto overscroll-contain px-4", !footer && "pb-5")}
             >
               <DirtyContext.Provider value={report}>{children}</DirtyContext.Provider>
@@ -196,10 +198,40 @@ export function Sheet({
   );
 }
 
+const DRAG_SLOP = 10;
+
+function usePutKeyboardAway(surface: React.RefObject<HTMLDivElement | null>) {
+  const start = useRef<{ x: number; y: number } | null>(null);
+  const focusedField = () => {
+    const field = document.activeElement;
+    return field instanceof HTMLElement && field.matches(TEXT_FIELD_SELECTOR) && surface.current?.contains(field) ? field : null;
+  };
+  const putAway = () => surface.current?.focus({ preventScroll: true });
+  return {
+    onKeyUp(event: React.KeyboardEvent) {
+      if (event.key === "Enter" && event.target instanceof HTMLInputElement && event.target === focusedField() && lastPointerWasTouch()) putAway();
+    },
+    onTouchStart(event: React.TouchEvent) {
+      const field = focusedField();
+      const target = event.target as Node;
+      const scrolls = field && event.touches.length === 1 && event.currentTarget.contains(target) && !field.contains(target);
+      start.current = scrolls ? { x: event.touches[0].clientX, y: event.touches[0].clientY } : null;
+    },
+    onTouchMove(event: React.TouchEvent) {
+      if (!start.current) return;
+      const across = Math.abs(event.touches[0].clientX - start.current.x);
+      const along = Math.abs(event.touches[0].clientY - start.current.y);
+      if (Math.max(across, along) < DRAG_SLOP) return;
+      start.current = null;
+      if (along > across) putAway();
+    },
+  };
+}
+
 function KeyboardRoom() {
   return (
     <div aria-hidden className="relative h-0">
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-[var(--kb-pad,0px)]" />
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-[max(0px,calc(var(--kb-pad,0px)-var(--sheet-lift,0px)))]" />
     </div>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Gamepad2, Heart, ListFilter, Plus, SearchX } from "lucide-react";
 import {
   EMPTY_SHELF_FILTERS,
@@ -171,6 +171,11 @@ export const LibraryGames = personal(function LibraryGames() {
   const [filtering, setFiltering] = useState(false);
   const [consolesOpen, setConsolesOpen] = useState(false);
   const [adding, setAdding] = useState(false);
+  const movedFrom = useRef(new Map<string, GameStatus | null>());
+  const openAdding = (open: boolean) => {
+    movedFrom.current.clear();
+    setAdding(open);
+  };
   const [organizing, setOrganizing] = useState(false);
 
   const games = useMemo(() => filterShelf(everything, filters, favoriteIds).map(shelfEntry), [everything, favoriteIds, filters]);
@@ -184,8 +189,8 @@ export const LibraryGames = personal(function LibraryGames() {
   const narrowed = active > 0 || Boolean(filters.text.trim());
   const target = filters.status ?? "want";
   const taken = useMemo(
-    () => (filters.favorites ? favoriteIds : new Set(entries.filter((entry) => !filters.status || entry.status === filters.status).map((entry) => entry.game.id))),
-    [entries, favoriteIds, filters.favorites, filters.status],
+    () => (filters.favorites ? favoriteIds : new Set(entries.filter((entry) => entry.status === target).map((entry) => entry.game.id))),
+    [entries, favoriteIds, filters.favorites, target],
   );
   const section: ShelfSection = filters.favorites ? "favorites" : (filters.status ?? "all");
   const sections: Array<{ value: ShelfSection; name: string; count: number }> = [
@@ -201,7 +206,7 @@ export const LibraryGames = personal(function LibraryGames() {
         title="Jogos"
         back="/biblioteca"
         trailing={
-          <IconButton label="Adicionar jogo" variant="tinted" onClick={() => setAdding(true)}>
+          <IconButton label="Adicionar jogo" variant="tinted" onClick={() => openAdding(true)}>
             <Plus />
           </IconButton>
         }
@@ -273,7 +278,7 @@ export const LibraryGames = personal(function LibraryGames() {
                 icon={filters.favorites ? <Heart /> : <Gamepad2 />}
                 title={filters.favorites ? "Nenhum favorito ainda" : filters.status ? `Nada em ${GAME_STATUS_LABELS[filters.status]}` : "Nenhum jogo ainda"}
                 action={
-                  <Button variant="tinted" onClick={() => setAdding(true)}>
+                  <Button variant="tinted" onClick={() => openAdding(true)}>
                     <Plus aria-hidden />
                     Adicionar jogo
                   </Button>
@@ -297,15 +302,19 @@ export const LibraryGames = personal(function LibraryGames() {
       />
       <PlatformsSheet open={consolesOpen} onOpenChange={setConsolesOpen} />
       <FavoritesEditor open={organizing} onOpenChange={setOrganizing} />
-      <Sheet open={adding} onOpenChange={setAdding} title={addTitle}>
+      <Sheet open={adding} onOpenChange={openAdding} title={addTitle}>
         <GamePicker
           taken={taken}
           suggestions={filters.favorites ? undefined : []}
           onPick={(game) => {
-            setAdding(false);
-            if (filters.favorites) void actions.setFavorite(game, true);
-            else void actions.setStatus(game, target, statusOf.get(game.id) ?? null);
+            if (filters.favorites) return actions.setFavorite(game, true);
+            const previous = statusOf.get(game.id) ?? null;
+            movedFrom.current.set(game.id, previous);
+            return actions.setStatus(game, target, previous);
           }}
+          onRemove={(game) =>
+            filters.favorites ? actions.setFavorite(game, false) : actions.setStatus(game, movedFrom.current.get(game.id) ?? null, target)
+          }
         />
       </Sheet>
     </Page>

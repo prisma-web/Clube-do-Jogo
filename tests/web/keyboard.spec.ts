@@ -65,3 +65,72 @@ test('a sheet ends right above the keyboard, with its field in view', async ({ p
     .toBe(true);
   await expect(sheet.getByRole('button', { name: 'Fechar' })).toBeInViewport();
 });
+
+async function installedApp(page: Page) {
+  await page.addInitScript(() => {
+    const keyboard = Object.assign(new EventTarget(), { overlaysContent: false, boundingRect: { height: 0 } });
+    Object.defineProperty(navigator, 'virtualKeyboard', { value: keyboard, configurable: true });
+    const matchMedia = window.matchMedia.bind(window);
+    window.matchMedia = (query) => {
+      const result = matchMedia(query);
+      if (query.includes('display-mode: standalone')) Object.defineProperty(result, 'matches', { value: true });
+      return result;
+    };
+    Object.assign(window, {
+      slideKeyboard(height: number) {
+        keyboard.boundingRect = { height };
+        keyboard.dispatchEvent(new Event('geometrychange'));
+      },
+    });
+  });
+}
+const slide = (page: Page, height: number) =>
+  page.evaluate((value) => (window as unknown as { slideKeyboard: (height: number) => void }).slideKeyboard(value), height);
+const focusedTag = (page: Page) => page.evaluate(() => document.activeElement?.tagName);
+
+test('installed app: a search sheet stays still and shows its results above the keyboard', async ({ page }) => {
+  await installedApp(page);
+  await page.goto('/biblioteca/jogos');
+  await page.getByRole('button', { name: 'Adicionar jogo' }).first().tap({ timeout: 30_000 });
+  const sheet = page.getByRole('dialog', { name: /^Adicionar a/ });
+  const search = sheet.getByRole('searchbox');
+  await expect(search).toBeVisible();
+  await page.waitForTimeout(700);
+  const resting = await sheet.boundingBox();
+  await search.tap();
+  await slide(page, KEYBOARD);
+  await search.fill('ha');
+  const result = sheet.getByRole('listitem').first();
+  await expect(result).toBeVisible();
+  await page.waitForTimeout(400);
+  expect(await sheet.boundingBox()).toEqual(resting);
+  const box = (await result.boundingBox())!;
+  expect(box.y + box.height).toBeLessThan(HEIGHT - KEYBOARD);
+
+  await search.press('Enter');
+  expect(await focusedTag(page)).not.toBe('INPUT');
+});
+
+test('installed app: a sheet shorter than the keyboard rests on it, and goes back', async ({ page }) => {
+  await installedApp(page);
+  await page.goto('/jogos');
+  await expect(page.locator('html')).toHaveAttribute('data-kb-overlay', '', { timeout: 30_000 });
+  await page.evaluate(() => {
+    const sheet = document.createElement('div');
+    sheet.className = 'ui-sheet';
+    sheet.style.cssText = 'position:fixed;left:0;right:0;height:240px;z-index:999';
+    sheet.innerHTML = '<div data-kb-pad="" style="margin-top:60px;height:180px"><input aria-label="Código"></div>';
+    document.body.append(sheet);
+  });
+  const sheet = page.locator('.ui-sheet');
+  const bottom = async () => {
+    const box = (await sheet.boundingBox())!;
+    return Math.round(box.y + box.height);
+  };
+  expect(await bottom()).toBe(HEIGHT);
+  await page.getByLabel('Código').focus();
+  await slide(page, KEYBOARD);
+  await expect.poll(bottom).toBe(HEIGHT - KEYBOARD);
+  await slide(page, 0);
+  await expect.poll(bottom).toBe(HEIGHT);
+});

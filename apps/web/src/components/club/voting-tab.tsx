@@ -8,9 +8,9 @@ import { animate, motion, useMotionValue, useTransform } from "motion/react";
 import { Check, Crown, Ellipsis, Library, Plus, Search, Trophy } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { apiFetch } from "@/lib/api-client";
+import { useGameSearch } from "@/hooks/use-game-search";
 import { fetchRankingData, usedWouldPlayVotes } from "@/lib/data";
 import { motionTokens } from "@/lib/motion";
-import { readJsonResponse } from "@/lib/user-errors";
 import {
   ACTIVE_RANKING_FORMULA,
   applyMyVote,
@@ -32,7 +32,7 @@ import { useUrlDialog } from "@/hooks/use-url-state";
 import { ClubGameAdminDialog } from "@/components/club-game-admin-dialog";
 import { CustomGameBadge } from "@/components/custom-game/custom-game-badge";
 import { CustomGameSheet } from "@/components/custom-game/custom-game-sheet";
-import { searchCustomGames, withCustomGames } from "@/lib/custom-games";
+import { matchesSearch, withCustomGames } from "@/lib/custom-games";
 import { VoteReasonDialog } from "@/components/vote-reason-dialog";
 import { usePersistentState } from "@/hooks/use-persistent-state";
 import { Button, ButtonLink, IconButton } from "@/components/ui/button";
@@ -220,10 +220,10 @@ export function VotingTab() {
     "ranking",
   );
   const [searchQuery, setSearchQuery] = useState("");
-  const [searching, setSearching] = useState(false);
-  const [results, setResults] = useState<Game[]>([]);
-  const [searchError, setSearchError] = useState("");
-  const [searchedQuery, setSearchedQuery] = useState("");
+  const { search, waiting: searching, busy: searchBusy } = useGameSearch(searchQuery, { isDemo, clubId: clubId ?? undefined });
+  const [createdGames, setCreatedGames] = useState<readonly Game[]>([]);
+  const searchedQuery = search?.term ?? "";
+  const results = search ? withCustomGames(createdGames.filter((game) => matchesSearch(game, searchedQuery)), search.games) : [];
   const [customSheetOpen, setCustomSheetOpen] = useState(false);
   const [customIds, setCustomIds] = useState<ReadonlySet<string>>(() => new Set());
   const [reasonTarget, setReasonTarget] = useState<{
@@ -403,43 +403,6 @@ export function VotingTab() {
       offerUndo();
       notifyRankingLeader(leaderOf(previous), leaderOf(next));
       if (choice && !item.myChoice) notifyVotingThreshold(item.game.id);
-    }
-  }
-
-  async function searchGames(event: React.FormEvent) {
-    event.preventDefault();
-    if (!searchQuery.trim()) return;
-    setSearching(true);
-    setSearchError("");
-    if (isDemo) {
-      const normalized = searchQuery.toLocaleLowerCase("pt-BR");
-      const { demoGames } = await import("@/lib/demo-data");
-      setResults(
-        demoGames.filter((game) =>
-          game.title.toLocaleLowerCase("pt-BR").includes(normalized),
-        ),
-      );
-      setSearching(false);
-      return;
-    }
-    try {
-      const [custom, catalog] = await Promise.all([
-        clubId ? searchCustomGames(supabase, searchQuery, [clubId]).catch(() => []) : Promise.resolve([]),
-        readJsonResponse<Game[]>(
-          apiFetch(`/api/search?q=${encodeURIComponent(searchQuery)}`),
-          "Não foi possível buscar jogos. Tente novamente.",
-        ),
-      ]);
-      setResults(withCustomGames(custom, catalog));
-      setSearchedQuery(searchQuery.trim());
-    } catch (value) {
-      setSearchError(
-        value instanceof Error
-          ? value.message
-          : "Não foi possível buscar jogos.",
-      );
-    } finally {
-      setSearching(false);
     }
   }
 
@@ -722,35 +685,27 @@ export function VotingTab() {
         onOpenChange={(open) => (open ? voteDialog.show() : voteDialog.close())}
         title="Adicionar jogo à votação"
       >
-        <form onSubmit={searchGames} className="flex gap-2 pt-1">
-          <SearchField
-            autoFocus
-            label="Nome do jogo"
-            placeholder="Nome do jogo"
-            value={searchQuery}
-            onValueChange={setSearchQuery}
-            containerClassName="flex-1"
-          />
-          <Button type="submit" loading={searching} disabled={!searchQuery.trim()}>
-            Buscar
-          </Button>
-        </form>
+        <SearchField
+          autoFocus
+          label="Nome do jogo"
+          placeholder="Nome do jogo"
+          value={searchQuery}
+          onValueChange={setSearchQuery}
+          busy={searchBusy}
+        />
         <div className="mt-4 min-h-64">
-          {searching ? (
-            <DelayedSkeleton
-              loading
-              fallback={
-                <div className="space-y-3">
-                  {Array.from({ length: 3 }).map((_, index) => (
-                    <Skeleton key={index} className="h-28 w-full rounded-card" />
-                  ))}
-                </div>
-              }
-            />
-          ) : searchError ? (
-            <Notice tone="error">{searchError}</Notice>
+          {searching && !results.length ? (
+            searchBusy && (
+              <div className="space-y-3">
+                {Array.from({ length: 3 }).map((_, index) => (
+                  <Skeleton key={index} className="h-28 w-full rounded-card" />
+                ))}
+              </div>
+            )
+          ) : search?.error ? (
+            <Notice tone="error">{search.error}</Notice>
           ) : results.length ? (
-            <div className="card overflow-hidden">
+            <div className={cn("card overflow-hidden", searching && "opacity-60 transition-opacity")}>
               <ul className="divide-y divide-separator">
                 {results.map((game) => {
                   const existing = ranking.find((item) => item.game.id === game.id);
@@ -793,7 +748,7 @@ export function VotingTab() {
               }
             />
           )}
-          {searchedQuery && !searching && !isDemo && club && (
+          {searchedQuery && !search?.error && !searching && !isDemo && club && (
             <div className="mt-4 text-center">
               {results.length > 0 && <p className="mb-2 text-footnote text-label-2">Não achou o jogo?</p>}
               <Button
@@ -803,23 +758,25 @@ export function VotingTab() {
                 onClick={() => setCustomSheetOpen(true)}
               >
                 <Plus aria-hidden className="size-4" />
-                Adicionar jogo personalizado ao clube
+                Adicionar jogo personalizado ao {club.name}
               </Button>
             </div>
           )}
         </div>
       </Sheet>
 
-      <CustomGameSheet
-        open={customSheetOpen}
-        onOpenChange={setCustomSheetOpen}
-        clubs={club ? [club] : []}
-        initialTitle={searchedQuery}
-        onSaved={(game) => {
-          setCustomIds((current) => new Set([...current, game.id]));
-          setResults((current) => withCustomGames([game], current));
-        }}
-      />
+      {club && (
+        <CustomGameSheet
+          open={customSheetOpen}
+          onOpenChange={setCustomSheetOpen}
+          club={club}
+          initialTitle={searchedQuery}
+          onSaved={(game) => {
+            setCustomIds((current) => new Set([...current, game.id]));
+            setCreatedGames((current) => [game, ...current]);
+          }}
+        />
+      )}
 
       <VoteReasonDialog
         open={Boolean(reasonTarget)}

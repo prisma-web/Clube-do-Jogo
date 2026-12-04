@@ -7,8 +7,7 @@ import { parseMentions } from "@clube-do-jogo/domain/mentions";
 import { maskSpoiler, spoilerTagLabel, spoilerVeilLabel, type ClubBadgesByMember, type SpoilerVisibility } from "@clube-do-jogo/domain";
 import { BadgeMedal } from "@/components/club-badges";
 import { PersonLink } from "@/components/person-link";
-import { useBackDismiss } from "@/hooks/use-back-dismiss";
-import { MenuContent, MenuItem, MenuSeparator } from "@/components/ui/menu";
+import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
 import { isPendingMessage, type ThreadMessage } from "@/lib/conversation";
 import { cn } from "@/lib/utils";
 import { MessageFrame, MessageRow } from "./message-row";
@@ -77,7 +76,6 @@ export const MessageBubble = memo(function MessageBubble({
   const pending = isPendingMessage(message);
   const deleted = Boolean(message.deleted_at);
   const interactive = !pending && !deleted;
-  useBackDismiss(menuOpen && interactive, () => actions.onMenuChange(null));
 
   return (
     <MessageRow
@@ -147,8 +145,8 @@ export const MessageBubble = memo(function MessageBubble({
             )}
           </MessageFrame>
           {interactive && (
-            <DropdownMenu.Root open={menuOpen} onOpenChange={(open) => actions.onMenuChange(open ? message.id : null)}>
-              <DropdownMenu.Trigger
+            <Menu open={menuOpen} onOpenChange={(open) => actions.onMenuChange(open ? message.id : null)}>
+              <MenuTrigger
                 aria-label={`Ações da mensagem de ${mine ? "você" : message.author.name}`}
                 className={cn(
                   "grid size-8 shrink-0 place-items-center rounded-full text-label-2 outline-none transition-opacity duration-100 hover:bg-fill-3 hover:text-label focus-visible:bg-fill-3 focus-visible:opacity-100",
@@ -156,7 +154,7 @@ export const MessageBubble = memo(function MessageBubble({
                 )}
               >
                 <Ellipsis aria-hidden className="size-4" />
-              </DropdownMenu.Trigger>
+              </MenuTrigger>
               <MenuContent align={mine ? "end" : "start"} className="min-w-60">
                 {canWrite && (
                   <>
@@ -209,7 +207,7 @@ export const MessageBubble = memo(function MessageBubble({
                   </MenuItem>
                 )}
               </MenuContent>
-            </DropdownMenu.Root>
+            </Menu>
           )}
         </div>
         {message.reactions.length > 0 && (
