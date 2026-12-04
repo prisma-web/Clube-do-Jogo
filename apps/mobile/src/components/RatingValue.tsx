@@ -1,19 +1,22 @@
 import { Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { ratingForScale } from '@clube-do-jogo/domain';
+import { formatAverageRating, formatRating, type RatingScale } from '@clube-do-jogo/domain';
 import { spacing, themedStyles, useThemeColors } from '@/theme';
 import { useRatingScale } from '@/hooks/use-rating-scale';
-import { formatRatingValue } from '@/lib/format';
+
+function ratingText(value: number, scale: RatingScale) {
+  return Number.isInteger(value) ? formatRating(value, scale) : formatAverageRating(value, scale);
+}
 
 export function RatingValue({ value, size = 13 }: { value: number; size?: number }) {
   const [scale] = useRatingScale();
   const colors = useThemeColors();
   const styles = useStyles();
-  const shown = ratingForScale(value, scale);
+  const text = ratingText(value, scale);
   return (
-    <View style={styles.row} accessible accessibilityRole="text" accessibilityLabel={`Nota ${formatRatingValue(shown)} de ${scale}`}>
+    <View style={styles.row} accessible accessibilityRole="text" accessibilityLabel={`Nota ${text} de ${scale}`}>
       <Ionicons name="star" size={size} color={colors.amber400} />
-      <Text style={[styles.text, { fontSize: size - 1 }]}>{formatRatingValue(shown)}</Text>
+      <Text style={[styles.text, { fontSize: size - 1 }]}>{text}</Text>
     </View>
   );
 }

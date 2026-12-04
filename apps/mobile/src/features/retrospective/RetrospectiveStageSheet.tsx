@@ -5,6 +5,7 @@ import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { SheetScrollView } from '@/components/Sheet';
 import {
+  formatRating,
   gameCoverUrl,
   progressStatusLabels,
   ratingCriterionLabels,
@@ -196,7 +197,7 @@ function PersonalDetails({ member, stage, scale }: { member: RetrospectivePerson
         label="Nota"
         value={stage.rating === null
           ? 'Sem nota'
-          : `${formatScore(stage.rating, scale)}${stage.ratingDelta !== null ? ` (${formatSignedScore(stage.ratingDelta, scale)} vs clube)` : ''}`}
+          : `${formatRating(stage.rating, scale)}${stage.ratingDelta !== null ? ` (${formatSignedScore(stage.ratingDelta, scale)} vs clube)` : ''}`}
       />
       <DetailRow icon="checkbox-outline" label="Voto" value={showReason ? `${voteLabel} · ${voteReasonLabel(stage.myVoteReason)}` : voteLabel} />
       {member.isSelf ? (
@@ -294,7 +295,7 @@ function MemberPills({ stage, highlightId, scale, onSelect }: {
       <View style={styles.pills}>
         {members.map(member => {
           const name = firstName(member.profile);
-          const score = member.rating !== null ? formatScore(member.rating, scale) : progressStatusLabels[member.status];
+          const score = member.rating !== null ? formatRating(member.rating, scale) : progressStatusLabels[member.status];
           return (
             <Pressable
               key={member.profile.id}
@@ -306,7 +307,7 @@ function MemberPills({ stage, highlightId, scale, onSelect }: {
               <Avatar uri={member.profile.avatar_url} crop={member.profile.avatar_crop} name={member.profile.name} size={24} />
               <Text style={styles.memberName} numberOfLines={1}>{name}</Text>
               {member.rating !== null ? (
-                <Text style={styles.memberScore}>{formatScore(member.rating, scale)}</Text>
+                <Text style={styles.memberScore}>{formatRating(member.rating, scale)}</Text>
               ) : (
                 <Ionicons name={statusIcon(member.status)} size={13} color={colors.zinc500} />
               )}

@@ -1,18 +1,16 @@
-import type { RatingScale, ThemeId } from '@clube-do-jogo/domain';
+import type { ThemeId } from '@clube-do-jogo/domain';
 import { DEFAULT_THEME, resolveTheme } from '@clube-do-jogo/domain';
 
 export interface MobilePreferences {
   themeId: ThemeId;
   reduceMotion: boolean;
   audioEnabled: boolean;
-  ratingScale: RatingScale;
 }
 
 export const DEFAULT_MOBILE_PREFERENCES: MobilePreferences = {
   themeId: DEFAULT_THEME,
   reduceMotion: false,
   audioEnabled: false,
-  ratingScale: 10,
 };
 
 const MOBILE_PREFERENCES_PREFIX = '@clube-do-jogo/mobile/preferences';
@@ -33,7 +31,6 @@ export function normalizeMobilePreferences(value: unknown): MobilePreferences {
     themeId: resolveTheme(row.themeId) ?? DEFAULT_THEME,
     reduceMotion: typeof row.reduceMotion === 'boolean' ? row.reduceMotion : DEFAULT_MOBILE_PREFERENCES.reduceMotion,
     audioEnabled: typeof row.audioEnabled === 'boolean' ? row.audioEnabled : DEFAULT_MOBILE_PREFERENCES.audioEnabled,
-    ratingScale: row.ratingScale === 5 || row.ratingScale === 10 ? row.ratingScale : DEFAULT_MOBILE_PREFERENCES.ratingScale,
   };
 }
 

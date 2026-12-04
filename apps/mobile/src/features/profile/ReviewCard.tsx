@@ -1,16 +1,14 @@
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { shouldHideReview } from '@clube-do-jogo/domain';
+import { registroDateLabel, shouldHideReview, todayISO } from '@clube-do-jogo/domain';
 import { GameListRow } from '@/components/GameListRow';
 import { useGameHandlers } from '@/components/GameCollection';
-import { Stars } from '@/features/diary/Stars';
+import { Stars } from '@/features/diary/Rating';
 import { useApp } from '@/state/app-provider';
 import type { DiaryEntry } from '@/state/diary-queries';
-import { pressedStyle, spacing, themedStyles, useThemeColors } from '@/theme';
+import { pressedStyle, spacing, themedStyles } from '@/theme';
 
 export function ReviewCard({ entry }: { entry: DiaryEntry }) {
-  const colors = useThemeColors();
   const styles = useStyles();
   const { userId } = useApp();
   const { onPress } = useGameHandlers();
@@ -24,7 +22,7 @@ export function ReviewCard({ entry }: { entry: DiaryEntry }) {
         meta={
           <View style={styles.marks}>
             <Stars rating={entry.rating} size={12} />
-            {entry.liked ? <Ionicons name="heart" size={12} color={colors.pink400} /> : null}
+            <Text style={styles.date}>{registroDateLabel(entry, todayISO())}</Text>
           </View>
         }
       />
@@ -44,6 +42,7 @@ export function ReviewCard({ entry }: { entry: DiaryEntry }) {
 
 const useStyles = themedStyles(colors => ({
   marks: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 14 },
+  date: { fontSize: 13, color: colors.zinc400 },
   body: { minHeight: 44, paddingVertical: spacing.md },
   review: { fontSize: 15, lineHeight: 22, color: colors.zinc300 },
   spoiler: { fontSize: 15, lineHeight: 22, color: colors.zinc400 },

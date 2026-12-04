@@ -144,7 +144,7 @@ function Shelf({ title, status, entries }: { title: string; status: GameStatus; 
         initialNumToRender={4}
         style={styles.shelf}
         contentContainerStyle={styles.shelfContent}
-        renderItem={({ item }) => <GameCard game={item.game} rating={item.rating} liked={item.liked} width={cardWidth} {...handlers} />}
+        renderItem={({ item }) => <GameCard game={item.game} rating={item.rating} width={cardWidth} {...handlers} />}
       />
     </Section>
   );

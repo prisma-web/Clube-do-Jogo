@@ -91,6 +91,16 @@ export const registroLabels = {
   visibility: 'Quem vê',
 } as const;
 
+export const registroMessages = {
+  start: 'Começou hoje',
+  replay: 'Começou de novo',
+  restart: 'Começou do zero',
+  pause: 'Pausado',
+  resume: 'De volta ao jogo',
+  saved: 'Registro salvo',
+  removed: 'Registro apagado',
+} as const;
+
 export const profileNumberLabels: Readonly<Record<ProfileNumber, { one: string; many: string }>> = {
   followers: { one: 'seguidor', many: 'seguidores' },
   following: { one: 'seguindo', many: 'seguindo' },

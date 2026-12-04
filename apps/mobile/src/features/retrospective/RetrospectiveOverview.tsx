@@ -5,6 +5,7 @@ import Animated from 'react-native-reanimated';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import {
+  formatRating,
   formatMonth,
   gameCoverUrl,
   progressStatusLabels,
@@ -343,7 +344,7 @@ function ClubCompareCard({ member, club, scale, onOpenMonth }: {
               month={stage.month}
               title={stage.gameTitle}
               coverUrl={stage.coverUrl}
-              left={`${subject}: ${progressStatusLabels[stage.myStatus]}${stage.myRating !== null ? ` · ${formatScore(stage.myRating, scale)}` : ''}`}
+              left={`${subject}: ${progressStatusLabels[stage.myStatus]}${stage.myRating !== null ? ` · ${formatRating(stage.myRating, scale)}` : ''}`}
               right={`Clube: ${stage.clubAverageRating !== null ? `${formatScore(stage.clubAverageRating, scale)} · ` : ''}${stage.clubFinishersCount}/${stage.clubMemberCount} zeraram`}
               delta={stage.ratingDelta === null ? null : formatSignedScore(stage.ratingDelta, scale)}
               onPress={() => onOpenMonth(stage.month)}
@@ -435,8 +436,8 @@ function MemberCompareCard({ member, compare, comparison, scale, onOpenMonth, on
               month={stage.month}
               title={stage.gameTitle}
               coverUrl={stage.coverUrl}
-              left={`${leftName}: ${progressStatusLabels[stage.leftStatus]}${stage.leftRating !== null ? ` · ${formatScore(stage.leftRating, scale)}` : ''}`}
-              right={`${rightName}: ${progressStatusLabels[stage.rightStatus]}${stage.rightRating !== null ? ` · ${formatScore(stage.rightRating, scale)}` : ''}`}
+              left={`${leftName}: ${progressStatusLabels[stage.leftStatus]}${stage.leftRating !== null ? ` · ${formatRating(stage.leftRating, scale)}` : ''}`}
+              right={`${rightName}: ${progressStatusLabels[stage.rightStatus]}${stage.rightRating !== null ? ` · ${formatRating(stage.rightRating, scale)}` : ''}`}
               delta={stage.ratingDelta === null ? null : formatSignedScore(stage.ratingDelta, scale)}
               onPress={() => onOpenMonth(stage.month)}
             />
@@ -568,7 +569,7 @@ export function PersonalOverview({ member, comparison, scale, onOpenMonth, onOpe
           </View>
           <Text style={styles.rowTitle}>{outlier.gameTitle}</Text>
           <Text style={styles.rowMeta}>
-            Nota {formatScore(outlier.myRating, scale)} contra {formatScore(outlier.clubAverage, scale)} do clube ({formatSignedScore(outlier.delta, scale)})
+            Nota {formatRating(outlier.myRating, scale)} contra {formatScore(outlier.clubAverage, scale)} do clube ({formatSignedScore(outlier.delta, scale)})
           </Text>
         </AnimatedPressable>
       ) : null}

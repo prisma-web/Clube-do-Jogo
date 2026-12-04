@@ -1,4 +1,3 @@
-import { shiftDay } from './dates';
 import { GAME_STATUSES, isUndated, type GameLog, type GameStatus } from './diary';
 import { registroLabels } from './labels';
 
@@ -11,12 +10,6 @@ export function todayISO(now = new Date()): string {
 export function parseDay(value: string): Date {
   const [year, month, day] = value.split('-').map(Number);
   return new Date(year, (month || 1) - 1, day || 1);
-}
-
-export function shiftPlayedDay(value: string, days: number, now = new Date()): string {
-  const next = shiftDay(value, days);
-  const today = todayISO(now);
-  return next > today ? today : next;
 }
 
 export function compareEntries(
@@ -38,10 +31,6 @@ export function logSetsStatus(
   return !others.some(other => other.id !== log.id && other.status_after && compareEntries(other, log) < 0);
 }
 
-export function suggestedLogStatus(current: GameStatus | null | undefined): GameStatus {
-  return current && current !== 'want' ? current : 'playing';
-}
-
 export interface DiaryMonthGroup<T> {
   key: string;
   label: string;
@@ -53,18 +42,26 @@ const MONTH_NAMES = [
   'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro',
 ] as const;
 
-export function groupEntriesByMonth<T extends Pick<GameLog, 'played_on'>>(entries: readonly T[]): DiaryMonthGroup<T>[] {
-  const months: DiaryMonthGroup<T>[] = [];
+type MonthEntry = Pick<GameLog, 'played_on'> & Partial<Pick<GameLog, 'started_precision' | 'ended_precision'>>;
+
+function monthKey(entry: MonthEntry): string {
+  const precision = entry.ended_precision === null ? entry.started_precision : entry.ended_precision;
+  return entry.played_on.slice(0, precision === 'year' && !isUndated(entry) ? 4 : 7);
+}
+
+export function groupEntriesByMonth<T extends MonthEntry>(entries: readonly T[]): DiaryMonthGroup<T>[] {
+  const months = new Map<string, DiaryMonthGroup<T>>();
   for (const entry of entries) {
-    const key = entry.played_on.slice(0, 7);
-    const last = months[months.length - 1];
-    if (last?.key === key) last.entries.push(entry);
+    const key = monthKey(entry);
+    const known = months.get(key);
+    if (known) known.entries.push(entry);
     else {
-      const [year, month] = key.split('-').map(Number);
-      months.push({ key, label: isUndated(entry) ? registroLabels.undated : `${MONTH_NAMES[(month || 1) - 1]} de ${year}`, entries: [entry] });
+      const [year, month] = key.split('-');
+      const label = isUndated(entry) ? registroLabels.undated : month ? `${MONTH_NAMES[Number(month) - 1]} de ${year}` : year;
+      months.set(key, { key, label, entries: [entry] });
     }
   }
-  return months;
+  return [...months.values()];
 }
 
 export function shelvesByStatus<T extends { status: GameStatus | null }>(entries: readonly T[]): Record<GameStatus, T[]> {

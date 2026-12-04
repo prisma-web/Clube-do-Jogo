@@ -16,7 +16,6 @@ export interface GameItem {
   key?: string;
   status?: GameStatus | null;
   rating?: number | null;
-  liked?: boolean;
   rank?: number | null;
   note?: string | null;
 }
@@ -26,7 +25,7 @@ export interface GameItemHandlers {
   onMenu?: (game: DiaryGame) => void;
 }
 
-export const GameCard = memo(function GameCard({ game, status, rating, liked, rank, note, width, onPress, onMenu }: Omit<GameItem, 'key'> & GameItemHandlers & { width: number }) {
+export const GameCard = memo(function GameCard({ game, status, rating, rank, note, width, onPress, onMenu }: Omit<GameItem, 'key'> & GameItemHandlers & { width: number }) {
   const colors = useThemeColors();
   const styles = useStyles();
   const meta = status ? gameStatusMeta(colors)[status] : null;
@@ -52,7 +51,7 @@ export const GameCard = memo(function GameCard({ game, status, rating, liked, ra
         </View>
         <View style={[styles.caption, Boolean(onMenu) && styles.captionMenu]}>
           <Text style={styles.title} numberOfLines={2}>{game.title}</Text>
-          <GameMeta year={game.release_year} rating={rating} liked={liked} note={note} noteLines={2} />
+          <GameMeta year={game.release_year} rating={rating} note={note} noteLines={2} />
         </View>
       </Pressable>
       {onMenu ? (

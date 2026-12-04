@@ -2,13 +2,13 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { withNotificationImages, type NotificationEntry } from '@clube-do-jogo/data';
 import {
   sortFavorites,
+  sortRegistros,
   stableError,
   type DiaryVisibility,
   type GameList,
   type GameLog,
   type GameStatus,
   type ProfileStats,
-  type RatingDetails,
   type UserNotification,
 } from '@clube-do-jogo/domain';
 
@@ -39,7 +39,6 @@ export interface ShelfEntry {
   status: GameStatus;
   updated_at: string;
   rating: number | null;
-  liked: boolean;
 }
 
 export interface FavoriteEntry {
@@ -52,24 +51,6 @@ export interface FavoriteEntry {
 export interface ListSummary extends GameList {
   item_count: number;
   covers: DiaryGame[];
-}
-
-export interface GameDiary {
-  status: GameStatus | null;
-  logs: GameLog[];
-}
-
-export interface LogInput {
-  played_on: string;
-  status_after: GameStatus | null;
-  rating: number | null;
-  rating_details: RatingDetails | null;
-  liked: boolean;
-  review: string | null;
-  spoiler: boolean;
-  platform: string | null;
-  replay: boolean;
-  visibility: DiaryVisibility;
 }
 
 export interface GameClubRelation {
@@ -111,6 +92,7 @@ async function done(request: PromiseLike<{ error: unknown }>) {
 }
 
 type GameRow = { game: DiaryGame | null };
+type RatedLog = Pick<GameLog, 'id' | 'game_id' | 'rating' | 'status_after' | 'played_on' | 'created_at'>;
 
 export async function fetchDiaryPage(supabase: SupabaseClient, userId: string, offset = 0, limit = DIARY_PAGE_SIZE): Promise<DiaryPage> {
   const { data, error } = await supabase
@@ -126,30 +108,17 @@ export async function fetchDiaryPage(supabase: SupabaseClient, userId: string, o
 }
 
 export async function fetchShelves(supabase: SupabaseClient, userId: string): Promise<ShelfEntry[]> {
-  const [statuses, ratings] = await Promise.all([
+  const [statuses, rated] = await Promise.all([
     supabase.from('game_statuses').select(`status,updated_at,game:games(${DIARY_GAME_COLUMNS})`).eq('user_id', userId).order('updated_at', { ascending: false }).limit(2000),
-    supabase.from('game_logs').select('game_id,rating,liked,played_on,created_at').eq('user_id', userId).order('played_on', { ascending: false }).order('created_at', { ascending: false }).limit(2000),
+    supabase.from('game_logs').select('id,game_id,rating,status_after,played_on,created_at').eq('user_id', userId).not('rating', 'is', null).order('played_on', { ascending: false }).limit(2000),
   ]);
   if (statuses.error) fail(statuses.error);
-  if (ratings.error) fail(ratings.error);
-  const marks = new Map<string, { rating: number | null; liked: boolean }>();
-  for (const row of (ratings.data || []) as Array<{ game_id: string; rating: number | null; liked: boolean }>) {
-    const mark = marks.get(row.game_id);
-    if (!mark) marks.set(row.game_id, { rating: row.rating, liked: row.liked });
-    else {
-      mark.rating ??= row.rating;
-      mark.liked ||= row.liked;
-    }
-  }
+  if (rated.error) fail(rated.error);
+  const ratings = new Map<string, number | null>();
+  for (const log of sortRegistros(rated.data as RatedLog[])) if (!ratings.has(log.game_id)) ratings.set(log.game_id, log.rating);
   return ((statuses.data || []) as unknown as Array<GameRow & { status: GameStatus; updated_at: string }>)
     .filter(row => row.game)
-    .map(row => ({
-      game: row.game!,
-      status: row.status,
-      updated_at: row.updated_at,
-      rating: marks.get(row.game!.id)?.rating ?? null,
-      liked: marks.get(row.game!.id)?.liked ?? false,
-    }));
+    .map(row => ({ game: row.game!, status: row.status, updated_at: row.updated_at, rating: ratings.get(row.game!.id) ?? null }));
 }
 
 export async function fetchFavorites(supabase: SupabaseClient, userId: string): Promise<FavoriteEntry[]> {
@@ -181,16 +150,6 @@ export async function fetchProfileStats(supabase: SupabaseClient, userId: string
   const { data, error } = await supabase.rpc('profile_stats', { target_user: userId });
   if (error) fail(error);
   return data as ProfileStats;
-}
-
-export async function fetchGameDiary(supabase: SupabaseClient, userId: string, gameId: string): Promise<GameDiary> {
-  const [status, logs] = await Promise.all([
-    supabase.from('game_statuses').select('status').eq('user_id', userId).eq('game_id', gameId).maybeSingle(),
-    supabase.from('game_logs').select('*').eq('user_id', userId).eq('game_id', gameId).order('played_on', { ascending: false }).order('created_at', { ascending: false }).limit(100),
-  ]);
-  if (status.error) fail(status.error);
-  if (logs.error) fail(logs.error);
-  return { status: (status.data?.status as GameStatus | undefined) ?? null, logs: (logs.data || []) as GameLog[] };
 }
 
 export async function fetchGameNotesCount(supabase: SupabaseClient, userId: string, gameId: string): Promise<number> {
@@ -233,32 +192,6 @@ export async function fetchNotifications(supabase: SupabaseClient, limit = 60): 
 
 export async function markNotificationsRead(supabase: SupabaseClient, ids?: string[]) {
   await done(supabase.rpc('mark_notifications_read', ids ? { ids } : undefined));
-}
-
-function logFields(log: LogInput): LogInput {
-  const { played_on, status_after, rating, rating_details, liked, review, spoiler, platform, replay, visibility } = log;
-  return { played_on, status_after, rating, rating_details: rating_details ?? null, liked, review, spoiler, platform, replay, visibility };
-}
-
-export function insertLog(supabase: SupabaseClient, log: Omit<GameLog, 'updated_at'> & LogInput) {
-  const { id, user_id, game_id, created_at } = log;
-  return done(supabase.from('game_logs').insert({ id, user_id, game_id, created_at, ...logFields(log) }));
-}
-
-export function updateLog(supabase: SupabaseClient, logId: string, input: LogInput) {
-  return done(supabase.from('game_logs').update(logFields(input)).eq('id', logId));
-}
-
-export function deleteLog(supabase: SupabaseClient, logId: string) {
-  return done(supabase.from('game_logs').delete().eq('id', logId));
-}
-
-export function saveStatus(supabase: SupabaseClient, userId: string, gameId: string, status: GameStatus | null) {
-  return done(
-    status
-      ? supabase.from('game_statuses').upsert({ user_id: userId, game_id: gameId, status }, { onConflict: 'user_id,game_id' })
-      : supabase.from('game_statuses').delete().eq('user_id', userId).eq('game_id', gameId),
-  );
 }
 
 export function saveFavorite(supabase: SupabaseClient, userId: string, gameId: string, favorite: boolean) {
