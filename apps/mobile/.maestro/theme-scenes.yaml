@@ -72,18 +72,15 @@ appId: com.clubedojogo.mobile.dev
     selected: true
 - scrollUntilVisible:
     element:
-      id: theme-scene-mode-spaceflight
+      id: theme-scene-cosmic-body-giants-deep
     direction: DOWN
     waitToSettleTimeoutMs: 500
     timeout: 60000
     centerElement: true
 - tapOn:
-    id: theme-scene-mode-spaceflight
-- assertVisible: Travessia em curso. Escolha um corpo celeste para consultar o mapa.
-- tapOn:
     id: theme-scene-cosmic-body-giants-deep
 - assertVisible: Tempestades elétricas escondem ilhas que sobem e afundam sem aviso.
-- takeScreenshot: cena-cosmic-travessia
+- takeScreenshot: cena-cosmic-recanto
 - scrollUntilVisible:
     element:
       id: settings-reduce-motion

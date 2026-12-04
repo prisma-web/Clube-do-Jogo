@@ -130,14 +130,12 @@
   width: 100vw;
   height: 100dvh;
 }
-.hearth-scene { display: none; }
-:root[data-theme='cosmic-campfire'][data-cosmic-backdrop='hearth'] .hearth-scene {
+.hearth-scene {
   --hearth-image: url('/themes/cosmic-campfire/hearth-desktop-v2.webp');
   --hearth-lift: 42px;
   --hearth-dim: 20%;
   --hearth-glow-y: calc(100% - 10.5vh);
   --hearth-glow-size: 52vw 53vh;
-  display: block;
   background-color: #010205;
   background-image:
     radial-gradient(ellipse at 50% 76%, transparent 0 25%, rgb(0 0 0 / 10%) 59%, rgb(0 0 0 / 48%) 100%),
@@ -246,76 +244,10 @@
   animation: hearth-ember 5s var(--ember-delay) infinite;
 }
 
-.spaceflight-scene { display: none; }
-:root[data-theme='cosmic-campfire'][data-cosmic-backdrop='spaceflight'] .spaceflight-scene {
-  display: block;
-  background:
-    radial-gradient(ellipse at 50% 42%, transparent 24%, rgb(0 0 0 / 28%) 75%, rgb(0 0 0 / 68%)),
-    linear-gradient(180deg, rgb(0 0 0 / 8%), transparent 39%, rgb(0 0 0 / 39%)),
-    linear-gradient(180deg, rgb(3 9 16 / 24%), rgb(0 0 0 / 3%) 46%, rgb(0 0 0 / 38%) 72%, rgb(0 0 0 / 72%)),
-    #010205;
-}
-.spaceflight-stars {
-  position: absolute;
-  inset: -6%;
-  background: url('/themes/cosmic-campfire/baked/spaceflight-stars.webp') 0 0 / 420px 420px repeat;
-  opacity: .72;
-  animation: spaceflight-drift 140s steps(2800) infinite alternate;
-}
-.spaceflight-body {
-  position: absolute;
-  left: 0;
-  display: block;
-  aspect-ratio: 1;
-  background-position: center;
-  background-repeat: no-repeat;
-  background-size: contain;
-}
-.spaceflight-drifting-asteroid {
-  --still-x: 34vw;
-  top: 19%;
-  z-index: 1;
-  width: clamp(34px, 4.8vmax, 74px);
-  background-image: url('/themes/cosmic-campfire/baked/spaceflight-asteroid.webp');
-  animation: spaceflight-drifting-asteroid-pass 220s steps(2464) -116s infinite;
-}
-.spaceflight-ember-world {
-  --still-x: 6vw;
-  top: 58%;
-  z-index: 2;
-  width: clamp(104px, 18vmax, 260px);
-  background-image: url('/themes/cosmic-campfire/baked/spaceflight-ember-world.webp');
-  animation: spaceflight-brittle-pass 180s steps(1980) -104s infinite;
-}
-.spaceflight-ocean-giant {
-  --still-x: 58vw;
-  top: -7vmax;
-  z-index: 3;
-  width: min(66vmax, 920px);
-  background-image: url('/themes/cosmic-campfire/baked/spaceflight-giant.webp');
-  animation: spaceflight-giant-pass 220s steps(2420) -74s infinite;
-}
-.spaceflight-copper-world {
-  --still-x: 72vw;
-  top: 72%;
-  z-index: 4;
-  width: clamp(68px, 11vmax, 170px);
-  background-image: url('/themes/cosmic-campfire/baked/spaceflight-copper-world.webp');
-  animation: spaceflight-twins-pass 120s steps(1344) -72s infinite;
-}
-.spaceflight-distant-moon {
-  --still-x: 22vw;
-  top: 42%;
-  z-index: 5;
-  width: clamp(20px, 3vmax, 46px);
-  background-image: url('/themes/cosmic-campfire/baked/spaceflight-moon.webp');
-  animation: spaceflight-quantum-pass 85s steps(952) -25s infinite;
-}
-
 .hearth-ember:nth-of-type(odd) { animation-name: hearth-ember-left; }
 
 @media (max-width: 520px) {
-  :root[data-theme='cosmic-campfire'][data-cosmic-backdrop='hearth'] .hearth-scene {
+  .hearth-scene {
     --hearth-image: url('/themes/cosmic-campfire/hearth-mobile-v2.webp');
     --hearth-lift: 58px;
     --hearth-dim: 26%;
@@ -324,19 +256,14 @@
   }
   .hearth-fire { bottom: calc(7.4rem + env(safe-area-inset-bottom)); transform: translateX(50%) scale(.82); }
   .hearth-passing-planet { top: 16%; width: 19vw; }
-  .spaceflight-drifting-asteroid { top: 13%; animation-delay: -22s; }
-  .spaceflight-ocean-giant { --still-x: 40vw; top: -6vmax; width: 94vmax; animation-delay: -77s; }
-  .spaceflight-ember-world { top: 76%; width: 29vmax; animation-delay: -142s; }
-  .spaceflight-copper-world { top: 57%; animation-delay: -59s; }
-  .spaceflight-distant-moon { top: 34%; animation-delay: -82s; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :root[data-theme='cosmic-campfire'] :is(.hearth-passing-planet, .spaceflight-body) { animation: none !important; transform: translate3d(var(--still-x), 0, 0); }
-  :root[data-theme='cosmic-campfire'] :is(.hearth-fire-glow, .hearth-flame, .hearth-smoke, .hearth-ember, .spaceflight-stars) { animation: none !important; }
+  :root[data-theme='cosmic-campfire'] .hearth-passing-planet { animation: none !important; transform: translate3d(var(--still-x), 0, 0); }
+  :root[data-theme='cosmic-campfire'] :is(.hearth-fire-glow, .hearth-flame, .hearth-smoke, .hearth-ember) { animation: none !important; }
 }
-:root[data-theme='cosmic-campfire'][data-reduce-motion='true'] :is(.hearth-passing-planet, .spaceflight-body) { animation: none !important; transform: translate3d(var(--still-x), 0, 0); }
-:root[data-theme='cosmic-campfire'][data-reduce-motion='true'] :is(.hearth-fire-glow, .hearth-flame, .hearth-smoke, .hearth-ember, .spaceflight-stars) { animation: none !important; }
+:root[data-theme='cosmic-campfire'][data-reduce-motion='true'] .hearth-passing-planet { animation: none !important; transform: translate3d(var(--still-x), 0, 0); }
+:root[data-theme='cosmic-campfire'][data-reduce-motion='true'] :is(.hearth-fire-glow, .hearth-flame, .hearth-smoke, .hearth-ember) { animation: none !important; }
 @keyframes hearth-planet {
   0%, 16% { transform: translate3d(-24vw, 0, 0); }
   76%, 100% { transform: translate3d(112vw, 0, 0); }
@@ -375,31 +302,6 @@
   75% { opacity: .32; transform: translate3d(-12px, -82px, 0) scale(.22); animation-timing-function: steps(25); }
   100% { opacity: 0; transform: translate3d(-15px, -96px, 0) scale(.15); }
 }
-@keyframes spaceflight-drift {
-  from { transform: translate3d(2%, -1%, 0); }
-  to { transform: translate3d(-3%, 1%, 0); }
-}
-@keyframes spaceflight-drifting-asteroid-pass {
-  0%, 18% { transform: translate3d(125vw, 0, 0); }
-  74%, 100% { transform: translate3d(-32vw, 0, 0); }
-}
-@keyframes spaceflight-giant-pass {
-  0%, 18% { transform: translate3d(130vw, 0, 0); }
-  73%, 100% { transform: translate3d(calc(-45vw - 110%), 0, 0); }
-}
-@keyframes spaceflight-brittle-pass {
-  0%, 19% { transform: translate3d(124vw, 0, 0); }
-  74%, 100% { transform: translate3d(calc(-52vw - 125%), 0, 0); }
-}
-@keyframes spaceflight-twins-pass {
-  0%, 17% { transform: translate3d(122vw, 0, 0); }
-  73%, 100% { transform: translate3d(-38vw, 0, 0); }
-}
-@keyframes spaceflight-quantum-pass {
-  0%, 16% { transform: translate3d(116vw, 0, 0); }
-  72%, 100% { transform: translate3d(-24vw, 0, 0); }
-}
-
 :root[data-theme='cosmic-campfire'] .shell-topbar {
   background: var(--bg);
   -webkit-backdrop-filter: none;

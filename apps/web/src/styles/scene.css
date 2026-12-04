@@ -1,9 +1,9 @@
-:root[data-scene='still'] :is(.theme-effects, .hearth-scene, .spaceflight-scene) :is(*, *::before, *::after),
-body[data-scroll-locked] :is(.theme-effects, .hearth-scene, .spaceflight-scene) :is(*, *::before, *::after) {
+:root[data-scene='still'] :is(.theme-effects, .hearth-scene) :is(*, *::before, *::after),
+body[data-scroll-locked] :is(.theme-effects, .hearth-scene) :is(*, *::before, *::after) {
   animation-play-state: paused !important;
 }
 @media (prefers-reduced-motion: no-preference) {
-  :root[data-cosmic-background-only='true']:not([data-reduce-motion='true']) :is(.hearth-scene, .spaceflight-scene) :is(*, *::before, *::after) {
+  :root[data-cosmic-background-only='true']:not([data-reduce-motion='true']) .hearth-scene :is(*, *::before, *::after) {
     animation-play-state: running !important;
   }
 }

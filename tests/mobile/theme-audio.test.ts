@@ -96,7 +96,7 @@ function fixture(configureMode: () => Promise<void> = async () => undefined, now
   };
   const controller = createThemeAudioController({
     platform,
-    ambienceSources: { hearth: 1, spaceflight: 2 },
+    ambienceSource: 1,
     signalSources: { enable: 3, press: 4, select: 5, open: 6, close: 7, navigate: 8 },
     now,
   });
@@ -108,7 +108,7 @@ test('configura o modo antes de criar ou tocar players e cancelamento impede con
   const mode = new Deferred<void>();
   const { controller, players } = fixture(() => mode.promise);
 
-  controller.activate('hearth');
+  controller.activate();
   assert.deepEqual(controller.getSnapshot(), { ready: false, error: null });
   assert.equal(players.length, 0);
 
@@ -122,7 +122,7 @@ test('configura o modo antes de criar ou tocar players e cancelamento impede con
 
 test('seek antigo não toca nem publica erro depois de off e nova ativação', async () => {
   const { controller, players, bySource } = fixture();
-  controller.activate('hearth');
+  controller.activate();
   await flush();
   loadPlayers(players);
   const oldSignal = bySource(4)[0];
@@ -132,7 +132,7 @@ test('seek antigo não toca nem publica erro depois de off e nova ativação', a
   controller.playSignal('press');
   assert.equal(oldSignal.seekRequests.length, 2);
   controller.deactivate();
-  controller.activate('spaceflight');
+  controller.activate();
   await flush();
   loadPlayers(players.slice(7));
   const newSignal = bySource(4)[1];
@@ -155,7 +155,7 @@ test('seek antigo não toca nem publica erro depois de off e nova ativação', a
 
 test('somente o sinal sobreposto mais recente pode tocar', async () => {
   const { controller, players, bySource } = fixture();
-  controller.activate('hearth');
+  controller.activate();
   await flush();
   loadPlayers(players);
   const signal = bySource(5)[0];
@@ -172,7 +172,7 @@ test('somente o sinal sobreposto mais recente pode tocar', async () => {
 
 test('falha antes do carregamento é recuperável e retry cria e toca uma sessão nova', async () => {
   const { controller, players, bySource } = fixture();
-  controller.activate('hearth');
+  controller.activate();
   await flush();
   const firstAmbience = bySource(1)[0];
   firstAmbience.emit({ isLoaded: false, error: 'falha do decoder' });
@@ -195,7 +195,7 @@ test('retry repete configuração que falhou antes de criar players', async () =
     if (attempts === 1) throw new Error('modo indisponível');
   });
 
-  controller.activate('hearth');
+  controller.activate();
   await flush();
   assert.deepEqual(controller.getSnapshot(), { ready: false, error: 'modo indisponível' });
   assert.equal(players.length, 0);
@@ -221,11 +221,11 @@ test('exceção síncrona de play libera a sessão e fica recuperável', async (
         return player;
       },
     },
-    ambienceSources: { hearth: 1, spaceflight: 2 },
+    ambienceSource: 1,
     signalSources: { enable: 3, press: 4, select: 5, open: 6, close: 7, navigate: 8 },
   });
 
-  controller.activate('hearth');
+  controller.activate();
   await flush();
   loadPlayers(players);
   assert.deepEqual(controller.getSnapshot(), { ready: false, error: 'play falhou' });
@@ -240,7 +240,7 @@ test('exceção síncrona de play libera a sessão e fica recuperável', async (
 
 test('falha de seek atual aparece e rejeição obsoleta é descartada', async () => {
   const { controller, players, bySource } = fixture();
-  controller.activate('hearth');
+  controller.activate();
   await flush();
   loadPlayers(players);
   const signal = bySource(3)[0];
@@ -270,11 +270,11 @@ test('criação parcial e dispose liberam todos os players criados', async () =>
         return player;
       },
     },
-    ambienceSources: { hearth: 1, spaceflight: 2 },
+    ambienceSource: 1,
     signalSources: { enable: 3, press: 4, select: 5, open: 6, close: 7, navigate: 8 },
   });
 
-  controller.activate('hearth');
+  controller.activate();
   await flush();
   assert.deepEqual(controller.getSnapshot(), { ready: false, error: 'sem recurso nativo' });
   assert.equal(players.length, 3);
@@ -291,7 +291,7 @@ test('criação parcial e dispose liberam todos os players criados', async () =>
 test('publica ready somente após a ambiência carregar e exige carregamento do sinal', async () => {
   const { controller, bySource } = fixture();
 
-  controller.activate('hearth');
+  controller.activate();
   await flush();
 
   assert.deepEqual(controller.getSnapshot(), { ready: false, error: null });
@@ -312,48 +312,21 @@ test('publica ready somente após a ambiência carregar e exige carregamento do 
   assert.equal(press.seekRequests.length, 1);
 });
 
-test('ativar o mesmo modo novamente não recria a sessão', async () => {
+test('ativar de novo não recria a sessão', async () => {
   const { controller, players } = fixture();
 
-  controller.activate('hearth');
+  controller.activate();
   await flush();
-  controller.activate('hearth');
+  controller.activate();
   await flush();
 
   assert.equal(players.length, 7);
 });
 
-test('troca de modo toca navigate uma vez somente após o player novo ficar pronto', async () => {
-  const { controller, players, bySource } = fixture();
-
-  controller.activate('hearth');
-  await flush();
-  loadPlayers(players);
-  controller.activate('spaceflight');
-  await flush();
-
-  const ambience = bySource(2)[0];
-  const navigate = bySource(8)[1];
-  assert.deepEqual(controller.getSnapshot(), { ready: false, error: null });
-  assert.equal(navigate.seekRequests.length, 0);
-
-  navigate.emit({ isLoaded: true, error: null });
-  assert.equal(navigate.seekRequests.length, 0);
-  ambience.emit({ isLoaded: true, error: null });
-  assert.deepEqual(controller.getSnapshot(), { ready: true, error: null });
-  assert.equal(navigate.seekRequests.length, 1);
-
-  navigate.seekRequests[0].resolve();
-  await flush();
-  navigate.emit({ isLoaded: true, error: null });
-  assert.equal(navigate.plays, 1);
-  assert.equal(navigate.seekRequests.length, 1);
-});
-
 test('desativação antes do carregamento libera e bloqueia status tardio', async () => {
   const { controller, players, bySource } = fixture();
 
-  controller.activate('hearth');
+  controller.activate();
   await flush();
   const ambience = bySource(1)[0];
   controller.deactivate();
@@ -364,33 +337,10 @@ test('desativação antes do carregamento libera e bloqueia status tardio', asyn
   assert.ok(players.every(player => player.releases === 1));
 });
 
-test('troca de modo não toca navigate com os sons do comunicador desligados, mesmo com a ambiência ligada', async () => {
-  const { controller, players, bySource } = fixture();
-
-  controller.setSignalsEnabled(false);
-  controller.setAmbienceEnabled(true);
-  controller.activate('hearth');
-  await flush();
-  loadPlayers(players);
-  controller.activate('spaceflight');
-  await flush();
-  loadPlayers(players.slice(7));
-
-  const ambience = bySource(2)[0];
-  const navigate = bySource(8)[1];
-  assert.equal(ambience.plays, 1);
-  assert.deepEqual(controller.getSnapshot(), { ready: true, error: null });
-  assert.equal(navigate.seekRequests.length, 0);
-
-  controller.setSignalsEnabled(true);
-  navigate.emit({ isLoaded: true, error: null });
-  assert.equal(navigate.seekRequests.length, 0);
-});
-
 test('playSignal é ignorado com os sinais desligados e volta a tocar ao religar', async () => {
   const { controller, players, bySource } = fixture();
 
-  controller.activate('hearth');
+  controller.activate();
   await flush();
   loadPlayers(players);
   const press = bySource(4)[0];
@@ -410,7 +360,7 @@ test('queueSignal toca enable uma vez quando a sessão recém-ligada fica pronta
   controller.setSignalsEnabled(false);
   controller.queueSignal('enable');
   controller.setSignalsEnabled(true);
-  controller.activate('hearth');
+  controller.activate();
   await flush();
   const enable = bySource(3)[0];
   assert.equal(enable.seekRequests.length, 0);
@@ -430,7 +380,7 @@ test('queueSignal expira se a sessão não ficar pronta a tempo', async () => {
   const { controller, players, bySource } = fixture(async () => undefined, () => clock);
 
   controller.queueSignal('enable');
-  controller.activate('hearth');
+  controller.activate();
   await flush();
   clock += 60_000;
   loadPlayers(players);
