@@ -337,7 +337,7 @@ export function Conversation({
               </div>
             )}
             <div role="log" aria-label="Mensagens" aria-relevant="additions">
-              <ol>
+              <ol data-from-end="">
                 {groups.map(({ items, newDay }) => (
                   <Fragment key={items[0].id}>
                     {newDay && (

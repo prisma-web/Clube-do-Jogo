@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useState } from "react";
 import NextLink from "next/link";
 import dynamic from "next/dynamic";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
+import { useAppRouter } from "@/hooks/use-app-router";
 import {
   ArrowLeft,
   Bell,
@@ -25,7 +26,7 @@ import { fetchGameOfMonth, fetchRankingData } from "@/lib/data";
 import { prefetchStaleQuery, queryKey } from "@/hooks/use-stale-query";
 import { useLastClub } from "@/hooks/use-last-club";
 import { useNotificationBadges } from "@/hooks/use-notification-badges";
-import { useModalCloseFallback } from "@/hooks/use-close-request";
+import { useModalCloseFallback } from "@/hooks/use-back-dismiss";
 import { CosmicAmbienceController } from "./cosmic-ambience-controller";
 import { CosmicBackdrop } from "./cosmic-backdrop";
 import { CosmicInteractionSounds } from "./cosmic-interaction-sounds";
@@ -77,7 +78,7 @@ const BARE_ROUTES = ["/", "/entrar", "/recuperar-senha", "/verificar"];
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { clubId, club, clubs, loading: clubsLoading, accountId } = useClub();
   const pathname = usePathname();
-  const router = useRouter();
+  const router = useAppRouter();
   const {
     user,
     authLoading,
@@ -110,6 +111,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const sideMenus = useTabMenus(menuSpecs, "menu");
   const retap = useTabRetap();
   useModalCloseFallback();
+
+  useEffect(() => {
+    const root = document.documentElement;
+    root.dataset.phoneTabbar = String(phoneTabBar);
+    return () => {
+      delete root.dataset.phoneTabbar;
+    };
+  }, [phoneTabBar]);
 
   useEffect(() => {
     if (!backgroundOnly) return;
@@ -385,7 +394,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <div className="shell-tabbar-fade pointer-events-none fixed inset-x-0 bottom-0 z-40 h-[calc(var(--tabbar-h)+env(safe-area-inset-bottom)+2.5rem)] min-[900px]:hidden" aria-hidden />
           <nav
             aria-label="Navegação principal"
-            className="shell-tabbar glass fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-50 mx-auto h-[var(--tabbar-h)] max-w-md rounded-button p-1 min-[900px]:hidden"
+            className="shell-tabbar glass fixed inset-x-3 bottom-[var(--tabbar-gap)] z-50 mx-auto h-[var(--tabbar-h)] max-w-[20rem] rounded-button p-1 min-[900px]:hidden"
           >
             <div className="relative grid h-full grid-cols-4">
               <SlidingIndicator
@@ -409,7 +418,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     aria-current={active ? "page" : undefined}
                     className={cn(
                       holdTriggerClass,
-                      "relative z-10 flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-[max(0px,calc(var(--r-button)-4px))] text-[10px] font-medium leading-3 transition-colors",
+                      "relative z-10 flex min-w-0 flex-col items-center justify-center gap-px rounded-[max(0px,calc(var(--r-button)-4px))] text-[10px] font-medium leading-3 transition-colors",
                       active ? "text-accent-text" : "text-label-2",
                     )}
                   >
@@ -418,7 +427,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         key={active ? iconPop : 0}
                         className={cn("block", active && iconPop > 0 && "ui-tab-pop")}
                       >
-                        <Icon className="size-[22px]" strokeWidth={active ? 2.3 : 1.9} />
+                        <Icon className="size-[21px]" strokeWidth={active ? 2.3 : 1.9} />
                       </span>
                     </span>
                     <span className="max-w-full truncate">{item.label}</span>

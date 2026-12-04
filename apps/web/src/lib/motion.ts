@@ -14,8 +14,6 @@ export const motionTokens = {
   release: { type: "spring", visualDuration: 0.32, bounce: 0 },
 } satisfies Record<string, Transition>;
 
-export const indicatorLead: Transition = { type: "tween", duration: 0.24, ease: easeOutExpo };
-export const indicatorTrail: Transition = { type: "tween", duration: 0.34, ease: easeOutExpo };
 
 export function prefersReducedMotion() {
   if (typeof window === "undefined") return false;

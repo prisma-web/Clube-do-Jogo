@@ -2658,6 +2658,7 @@ export type Database = {
         Row: {
           avatar_crop: Json | null
           avatar_url: string | null
+          backdrop_cuts: number[] | null
           backdrop_framing: Json | null
           backdrop_game_ids: string[] | null
           backdrop_intensity: number | null
@@ -2673,6 +2674,7 @@ export type Database = {
         Insert: {
           avatar_crop?: Json | null
           avatar_url?: string | null
+          backdrop_cuts?: number[] | null
           backdrop_framing?: Json | null
           backdrop_game_ids?: string[] | null
           backdrop_intensity?: number | null
@@ -2688,6 +2690,7 @@ export type Database = {
         Update: {
           avatar_crop?: Json | null
           avatar_url?: string | null
+          backdrop_cuts?: number[] | null
           backdrop_framing?: Json | null
           backdrop_game_ids?: string[] | null
           backdrop_intensity?: number | null

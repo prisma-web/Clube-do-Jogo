@@ -9,7 +9,6 @@ export const TAB_SWIPE = {
   flickDistance: 32,
   lockRatio: 1.5,
   scrollTolerance: 2,
-  velocityWindow: 100,
 } as const;
 
 export interface FollowInput {
@@ -41,13 +40,6 @@ export function lockDirection(dx: number, dy: number, scrolled: number): SwipeLo
   if (Math.hypot(dx, dy) < TAB_SWIPE.slop) return "pending";
   if (Math.abs(dx) < Math.abs(dy) * TAB_SWIPE.lockRatio || Math.abs(scrolled) > TAB_SWIPE.scrollTolerance) return "abandon";
   return "horizontal";
-}
-
-export function releaseVelocity(samples: ReadonlyArray<readonly [number, number]>, now: number): number {
-  const first = samples.find(([ts]) => now - ts < TAB_SWIPE.velocityWindow) ?? samples[0];
-  const last = samples[samples.length - 1];
-  if (!first || !last || last[0] <= first[0]) return 0;
-  return (last[1] - first[1]) / (last[0] - first[0]);
 }
 
 export function shouldCommit({ dx, velocity, width, can }: { dx: number; velocity: number; width: number; can: boolean }): boolean {

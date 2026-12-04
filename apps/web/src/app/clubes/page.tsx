@@ -1,6 +1,7 @@
 "use client";
 import { Suspense, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
+import { useAppRouter } from "@/hooks/use-app-router";
 import { CloudOff, KeyRound, Plus } from "lucide-react";
 import { useApp } from "@/components/app-provider";
 import { useClub } from "@/components/club-provider";
@@ -52,7 +53,7 @@ function ClubsPage() {
     { persist: true, keepPrevious: true },
   );
   const summaries = new Map((cards.data || []).map((card) => [card.club_id, card]));
-  const router = useRouter();
+  const router = useAppRouter();
   const wantsCode = useSearchParams().get("entrar") === "codigo";
   const [flow, setFlow] = useState<"join" | "create" | null>(wantsCode ? "join" : null);
 

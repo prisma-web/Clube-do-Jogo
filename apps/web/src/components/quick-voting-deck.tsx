@@ -1,13 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { usePathname } from "next/navigation";
 import { useUrlParams } from "@/hooks/use-url-state";
 import { isClubHome } from "@/lib/sections";
 import Link from "./app-link";
 import { motion } from "motion/react";
-import { X } from "lucide-react";
 import type { VoteChoice } from "@/lib/types";
 import { createClient } from "@/lib/supabase/client";
 import { fetchRankingData, usedWouldPlayVotes } from "@/lib/data";
@@ -18,10 +16,9 @@ import { useApp } from "./app-provider";
 import { useClub } from "./club-provider";
 import { shiftMonth } from "@/lib/utils";
 import { apiFetch } from "@/lib/api-client";
-import { useCloseRequest } from "@/hooks/use-close-request";
-import { IconButton } from "./ui/button";
 import { useQuietOptimistic } from "./ui/optimistic";
 import { Poster } from "./ui/poster";
+import { Sheet } from "./ui/sheet";
 import { VoteButtons } from "@/components/vote-buttons";
 
 const SWIPE_THRESHOLD = 90;
@@ -204,10 +201,11 @@ export function QuickVotingDeck() {
   }
 
   const visible = Boolean(clubId && card && !isHistorical);
-  useCloseRequest(visible, close);
+  const [shown, setShown] = useState(card);
+  if (visible && card !== shown) setShown(card);
 
-  if (!clubId || !card || isHistorical) return null;
-  const current = card;
+  if (!clubId || !shown) return null;
+  const current = shown;
 
   const review = (gameId: string) =>
     setReviewedGameIds((current) => new Set([...current, gameId]));
@@ -264,38 +262,20 @@ export function QuickVotingDeck() {
   const position = reviewedGameIds.size + 1;
   const total = reviewedGameIds.size + cards.length;
 
-  const facts = [card.game.release_year, card.game.duration_hours ? `${card.game.duration_hours} h` : null].filter(
+  const facts = [current.game.release_year, current.game.duration_hours ? `${current.game.duration_hours} h` : null].filter(
     Boolean,
   );
-  return createPortal(
-    <div
-      className="ui-scrim fixed inset-0 z-[300] flex items-end justify-center bg-[var(--scrim)] sm:items-center sm:p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="quick-voting-title"
-      data-state="open"
-      onPointerDown={(event) => {
-        if (event.target === event.currentTarget) close();
+  return (
+    <Sheet
+      open={visible}
+      onOpenChange={(open) => {
+        if (!open) close();
       }}
+      title="Votação rápida"
+      className="sm:w-[min(24rem,calc(100vw-2rem))]"
     >
-      <section
-        data-state="open"
-        className="ui-sheet relative w-full max-w-sm rounded-t-sheet bg-bg px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-3 text-label shadow-[var(--glass-shadow-lg)] sm:rounded-sheet sm:pt-5"
-      >
-        <div aria-hidden className="mx-auto mb-2 h-1.5 w-9 rounded-full bg-fill sm:hidden" />
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h2 id="quick-voting-title" className="text-headline text-label">
-              Votação rápida
-            </h2>
-          </div>
-          <IconButton label="Fechar votação rápida" size="sm" onClick={close}>
-            <X />
-          </IconButton>
-        </div>
-
         <motion.div
-          key={card.game.id}
+          key={current.game.id}
           drag="x"
           dragConstraints={{ left: 0, right: 0 }}
           dragElastic={0.84}
@@ -303,18 +283,18 @@ export function QuickVotingDeck() {
             if (info.offset.x >= SWIPE_THRESHOLD) choose("would_play");
             else if (info.offset.x <= -SWIPE_THRESHOLD) choose("would_not_play");
           }}
-          className="card mt-4 flex touch-pan-y items-center gap-4 p-3"
+          className="card flex touch-pan-y items-center gap-4 p-3"
         >
-          <Link href={`/jogos/${card.game.id}`} onClick={close} className="shrink-0" aria-label={`Abrir ${card.game.title}`}>
-            <Poster eager src={card.game.image_url} title={card.game.title} className="w-28" />
+          <Link href={`/jogos/${current.game.id}`} onClick={close} className="shrink-0" aria-label={`Abrir ${current.game.title}`}>
+            <Poster eager src={current.game.image_url} title={current.game.title} className="w-28" />
           </Link>
           <div className="min-w-0 flex-1">
             <h3 className="font-display line-clamp-3 text-title3 text-label [overflow-wrap:anywhere]">
-              {card.game.title}
+              {current.game.title}
             </h3>
             {facts.length > 0 && <p className="tabular mt-1 text-subhead text-label-2">{facts.join(" · ")}</p>}
             <Link
-              href={`/jogos/${card.game.id}`}
+              href={`/jogos/${current.game.id}`}
               onClick={close}
               className="mt-1 inline-flex min-h-11 items-center text-subhead font-medium text-accent-text"
             >
@@ -334,8 +314,6 @@ export function QuickVotingDeck() {
         <p className="tabular mt-1 text-center text-caption text-label-3" aria-label={`Jogo ${position} de ${total}`}>
           {position} de {total}
         </p>
-      </section>
-    </div>,
-    document.body,
+    </Sheet>
   );
 }

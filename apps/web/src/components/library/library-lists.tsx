@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useAppRouter } from "@/hooks/use-app-router";
 import { LayoutList, Plus } from "lucide-react";
 import { ListCard, ListCardSkeleton, ListEditorSheet, ListGrid, useLists } from "@/components/diary/lists";
 import { personal, useDiary } from "@/components/diary/scope";
@@ -13,7 +13,7 @@ import { listPath } from "@/lib/diary";
 
 export const LibraryLists = personal(function LibraryLists() {
   const { userId } = useDiary();
-  const router = useRouter();
+  const router = useAppRouter();
   const lists = useLists(userId);
   const [creating, setCreating] = useState(false);
   return (

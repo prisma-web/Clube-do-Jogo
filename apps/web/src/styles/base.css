@@ -260,6 +260,14 @@
 .ui-sheet[data-state="closed"] {
   animation: ui-sheet-out 260ms var(--ease-sheet) forwards;
 }
+@media (max-width: 639.98px) {
+  :is(.ui-sheet, .ui-scrim)[data-moves][data-state] {
+    animation: none !important;
+  }
+  :is(.ui-sheet, .ui-scrim)[data-swiped] {
+    pointer-events: none !important;
+  }
+}
 @media (min-width: 640px) {
   .ui-sheet[data-state="open"] {
     animation: ui-dialog-in 260ms var(--ease-out-expo);
@@ -347,4 +355,13 @@ img[data-arrival="late"],
 }
 :root[data-reduce-motion="true"] .ui-skeleton {
   animation: ui-fade-in 160ms ease-out 400ms both;
+}
+@supports (overflow-clip-margin: 2rem) {
+  main :is(ul, ol):not(.overflow-x-auto, .flex:not(.flex-col), [data-from-end]) > li {
+    contain-intrinsic-block-size: auto 10rem;
+    :root:not([data-restoring-scroll]) &:not(:focus-within) {
+      content-visibility: auto;
+      overflow-clip-margin: 2rem;
+    }
+  }
 }

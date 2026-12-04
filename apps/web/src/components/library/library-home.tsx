@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useAppRouter } from "@/hooks/use-app-router";
 import { BookOpen, ChevronRight, Gamepad2, LayoutList, NotebookPen, Plus } from "lucide-react";
 import { GAME_STATUS_LABELS, shelvesByStatus, type GameStatus, type LibraryEntry } from "@clube-do-jogo/domain";
 import Link from "@/components/app-link";
@@ -85,7 +85,7 @@ function ShelfSkeleton() {
 }
 
 export const LibraryHome = personal(function LibraryHome() {
-  const router = useRouter();
+  const router = useAppRouter();
   const { userId } = useDiary();
   const { shelves, everything, entries } = useLibrary();
   const stats = useProfileStats(userId);

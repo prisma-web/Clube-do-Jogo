@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useMemo } from "react";
-import { useParams, useRouter } from "next/navigation";
+import { useParams } from "next/navigation";
+import { useAppRouter } from "@/hooks/use-app-router";
 import { CalendarX2 } from "lucide-react";
 import { useApp } from "@/components/app-provider";
 import { useClub } from "@/components/club-provider";
@@ -23,7 +24,7 @@ export default function CyclePage() {
   const { month } = useParams<{ month: string }>();
   const { club, clubId } = useClub();
   const { cycles, isDemo } = useApp();
-  const router = useRouter();
+  const router = useAppRouter();
   const base = clubHomeHref(club!.slug);
   const shelf = clubTabHref(club!.slug, "estante");
   const cycle = cycles.find((item) => item.month === month) || null;

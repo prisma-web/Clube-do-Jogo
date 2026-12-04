@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useAppRouter } from "@/hooks/use-app-router";
 import { maskInviteCodeInput, parseInviteInput } from "@clube-do-jogo/domain/invites";
 import { useApp } from "@/components/app-provider";
 import { useClub } from "@/components/club-provider";
@@ -22,7 +22,7 @@ import { InvitePreview, inviteBlockText } from "./invite-preview";
 
 export function useOpenNewClub() {
   const { clubs, refresh } = useClub();
-  const router = useRouter();
+  const router = useAppRouter();
   const [pending, setPending] = useState<string | null>(null);
   const arrived = Boolean(pending && clubs.some((club) => club.slug === pending));
   useEffect(() => {

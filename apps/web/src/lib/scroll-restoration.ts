@@ -113,6 +113,7 @@ function dropPending() {
   if (pending) window.cancelAnimationFrame(pending.frame);
   pending = null;
   document.body.style.minHeight = "";
+  document.documentElement.removeAttribute("data-restoring-scroll");
 }
 
 function stopRestoring() {
@@ -163,6 +164,7 @@ function tick() {
 
 function restore(goal: Goal) {
   dropPending();
+  document.documentElement.setAttribute("data-restoring-scroll", "");
   pending = {
     goal,
     path: window.location.pathname,
@@ -250,11 +252,12 @@ export function startPage(path: string) {
   dropPending();
   const target = arrival?.path === path ? arrival.y : 0;
   const section = hashSection();
+  const scrolled = lastY > 0;
   arrival = null;
   lastY = target;
   if (target) restore({ y: target, keepRoom: true });
   else {
-    window.scrollTo({ top: 0, behavior: "instant" });
+    if (scrolled) window.scrollTo({ top: 0, behavior: "instant" });
     if (section) restore({ section });
   }
   if (pending) approach(pending);

@@ -5,9 +5,10 @@ import { addFavorite, DEFAULT_SHOWCASE, fetchProfileShowcase, removeFavorite, sa
 
 type Result = { data?: unknown; error?: unknown };
 
-function fakeSupabase({ rpc, selects = [], update = {} }: { rpc: Result; selects?: Result[]; update?: Result }) {
+function fakeSupabase({ rpc, selects = [], update = {} }: { rpc: Result; selects?: Result[]; update?: Result | Result[] }) {
   const calls: unknown[][] = [];
   const queue = [...selects];
+  const updates = [update].flat();
   const chain = (outcome: () => Result) => {
     const query: unknown = new Proxy({}, {
       get(_target, prop) {
@@ -29,7 +30,7 @@ function fakeSupabase({ rpc, selects = [], update = {} }: { rpc: Result; selects
     },
     from: (table: string) => {
       calls.push(['from', table]);
-      return chain(() => (calls.some(call => call[0] === 'update') ? update : queue.shift() ?? {}));
+      return chain(() => (calls.some(call => call[0] === 'update') ? (updates.length > 1 ? updates.shift()! : updates[0]) : queue.shift() ?? {}));
     },
   } as unknown as DataSupabaseClient;
   return { supabase, calls };
@@ -40,6 +41,7 @@ const row = {
   backdrop_tone: 'ember',
   backdrop_framing: { a: { x: 0.2, y: 0.4, zoom: 1.5 } },
   backdrop_intensity: 60,
+  backdrop_cuts: [40, -90],
   favorite_genres: ['horror', 'unknown', 'rpg'],
 };
 
@@ -52,6 +54,7 @@ test('reads the showcase from the public profile, with its games even when they 
     tone: 'ember',
     framing: { a: { x: 0.2, y: 0.4, zoom: 1.5 } },
     intensity: 60,
+    cuts: [40, -90],
     genres: ['horror', 'rpg'],
   });
   assert.deepEqual(calls, [
@@ -91,14 +94,21 @@ test('a failed read throws instead of passing for an empty showcase', async () =
 
 test('saving keeps at most five games and clears an empty choice', async () => {
   const { supabase, calls } = fakeSupabase({ rpc: {} });
-  await saveProfileShowcase(supabase, 'u1', { ...DEFAULT_SHOWCASE, gameIds: ['1', '2', '3', '4', '5', '6'], tone: null, framing: null, intensity: 40 });
+  await saveProfileShowcase(supabase, 'u1', { ...DEFAULT_SHOWCASE, gameIds: ['1', '2', '3', '4', '5', '6'], tone: null, framing: null, intensity: 40, cuts: [0, -80] });
   await saveProfileShowcase(supabase, 'u1', { ...DEFAULT_SHOWCASE, gameIds: [], tone: 'ember', framing: null, intensity: null });
   const updates = calls.filter(call => call[0] === 'update').map(call => call[1]);
   assert.deepEqual(updates, [
-    { backdrop_game_ids: ['1', '2', '3', '4', '5'], backdrop_tone: null, backdrop_framing: null, backdrop_intensity: 40 },
-    { backdrop_game_ids: null, backdrop_tone: 'ember', backdrop_framing: null, backdrop_intensity: null },
+    { backdrop_game_ids: ['1', '2', '3', '4', '5'], backdrop_tone: null, backdrop_framing: null, backdrop_intensity: 40, backdrop_cuts: [0, -80] },
+    { backdrop_game_ids: null, backdrop_tone: 'ember', backdrop_framing: null, backdrop_intensity: null, backdrop_cuts: null },
   ]);
   assert.deepEqual(calls.filter(call => call[0] === 'eq'), [['eq', 'id', 'u1'], ['eq', 'id', 'u1']]);
+});
+
+test('a save still works while the database has no cuts column', async () => {
+  const { supabase, calls } = fakeSupabase({ rpc: {}, update: [{ error: { code: 'PGRST204', message: 'no backdrop_cuts' } }, {}] });
+  await saveProfileShowcase(supabase, 'u1', { ...DEFAULT_SHOWCASE, cuts: [10] });
+  const updates = calls.filter(call => call[0] === 'update').map(call => Object.keys(call[1] as object).includes('backdrop_cuts'));
+  assert.deepEqual(updates, [true, false]);
 });
 
 test('a failed save throws the server error', async () => {

@@ -2,7 +2,8 @@
 
 import type { FavoritePlace } from "@clube-do-jogo/data";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
+import { useAppRouter } from "@/hooks/use-app-router";
 import {
   CheckCircle2,
   ChevronLeft,
@@ -117,7 +118,7 @@ function GamePage() {
   const isPreview = searchParams.get("preview") === "1";
   const { supabase, userId, isDemo } = useDiary();
   const { clubs } = useClub();
-  const router = useRouter();
+  const router = useAppRouter();
   const goBack = useAppBack("/jogos");
   const toast = useToast();
   const diary = useDiaryActions();

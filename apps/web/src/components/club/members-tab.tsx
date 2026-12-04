@@ -1,6 +1,6 @@
 "use client";
 import { useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useAppRouter } from "@/hooks/use-app-router";
 import { CloudOff, Ellipsis, UserPlus } from "lucide-react";
 import Link from "@/components/app-link";
 import { useClub, type Club } from "@/components/club-provider";
@@ -97,7 +97,7 @@ function MembersSkeleton() {
 export function MembersTab({ gameId }: { gameId?: string }) {
   const { club, refresh } = useClub();
   const { user, isDemo, showError } = useApp();
-  const router = useRouter();
+  const router = useAppRouter();
   const toast = useToast();
   const clubId = club?.id;
   const manager = club?.role === "owner" || club?.role === "admin";

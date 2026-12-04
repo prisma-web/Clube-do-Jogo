@@ -96,7 +96,8 @@
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
 
-  --tabbar-h: 64px;
+  --tabbar-h: 52px;
+  --tabbar-gap: max(0.5rem, calc(env(safe-area-inset-bottom) - 0.5rem));
   --sidebar-w: 248px;
 }
 

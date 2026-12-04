@@ -3,7 +3,8 @@ import { useClub } from "@/components/club-provider";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CloudOff, Crop, ImagePlus, UserRound } from "lucide-react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
+import { useAppRouter } from "@/hooks/use-app-router";
 import { createClient } from "@/lib/supabase/client";
 import { fetchProfileWithGames } from "@/lib/data";
 import { audienceCode, fetchPublicProfile, type ProfileAudience } from "@/lib/diary";
@@ -86,7 +87,7 @@ function ProfileScreen({ profileId, own, audience }: { profileId: string; own: b
   const [brokenAvatar, setBrokenAvatar] = useState<string | null>(null);
   const data = query.data;
   const editDialog = useUrlDialog("edit-profile", { item: profileId });
-  const router = useRouter();
+  const router = useAppRouter();
   const pathname = usePathname();
   const preview = Boolean(audience);
   const leavePreview = () => router.replace(pathname);

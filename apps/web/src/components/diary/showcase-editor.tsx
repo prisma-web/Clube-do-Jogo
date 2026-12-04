@@ -36,6 +36,7 @@ function showcaseOf(
   tone: string,
   intensity: number,
   framing: Readonly<Record<string, BackdropFraming>>,
+  cuts: number[] | null,
 ): ProfileCover {
   const ids = games.map((game) => game.id);
   return {
@@ -44,6 +45,7 @@ function showcaseOf(
     tone: tone === DEFAULT_BACKDROP_TONE ? null : tone,
     intensity: intensity === DEFAULT_BACKDROP_INTENSITY ? null : intensity,
     framing: framingToStore(framing, ids),
+    cuts,
   };
 }
 
@@ -128,11 +130,12 @@ function Editor({
   const [framing, setFraming] = useState<Record<string, BackdropFraming>>(() =>
     Object.fromEntries(startingGames.map((game) => [game.id, backdropFraming(initial.framing, game.id)])),
   );
+  const [cuts, setCuts] = useState(initial.cuts);
   const [selected, setSelected] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const [opening] = useState(() => JSON.stringify(showcaseOf(games, tone, intensity, framing)));
-  const next = showcaseOf(games, tone, intensity, framing);
+  const [opening] = useState(() => JSON.stringify(showcaseOf(games, tone, intensity, framing, cuts)));
+  const next = showcaseOf(games, tone, intensity, framing, cuts);
   const dirty = JSON.stringify(next) !== opening;
 
   useEffect(() => {
@@ -179,7 +182,7 @@ function Editor({
   const save = async () => {
     if (dirty && !empty) await submit(() => onSave(next));
   };
-  const restore = () => submit(() => onRestore({ ...next, gameIds: null, games: [], framing: null }));
+  const restore = () => submit(() => onRestore({ ...next, gameIds: null, games: [], framing: null, cuts: null }));
 
   return (
     <form
@@ -198,6 +201,7 @@ function Editor({
       <ShowcaseStage
         panels={panels}
         seed={seed}
+        cuts={cuts}
         tone={currentTone}
         intensity={intensity}
         selected={selected}
@@ -205,6 +209,7 @@ function Editor({
         identity={identity}
         onSelect={setSelected}
         onFraming={(id, value) => setFraming((map) => ({ ...map, [id]: value }))}
+        onCuts={setCuts}
         onRemove={remove}
       />
 
