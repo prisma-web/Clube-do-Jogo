@@ -6,7 +6,7 @@ import { libraryEntries, shelvesByStatus, type GameStatus } from '@clube-do-jogo
 import { GameCard } from '@/components/GameCard';
 import { useGameHandlers } from '@/components/GameCollection';
 import { Screen } from '@/components/Screen';
-import { Sheet } from '@/components/Sheet';
+import { Sheet, SheetScrollView } from '@/components/Sheet';
 import { SheetRow } from '@/components/SheetRow';
 import { EmptyState, ErrorState, LoadingState } from '@/components/StateViews';
 import { CreateListSheet } from '@/features/library/CreateListSheet';
@@ -84,10 +84,10 @@ export default function LibraryScreen() {
         )}
       </Screen>
       <Sheet visible={layer === 'menu'} title="Adicionar" onClose={close}>
-        <View style={styles.menu}>
+        <SheetScrollView contentContainerStyle={styles.menu}>
           <SheetRow icon="create-outline" label="Registrar um jogo" onPress={() => open('register')} />
           <SheetRow icon="list-outline" label="Criar lista" onPress={() => open('list')} />
-        </View>
+        </SheetScrollView>
       </Sheet>
       <RegisterGameSheet visible={layer === 'register'} onClose={close} />
       <CreateListSheet visible={layer === 'list'} onClose={close} />

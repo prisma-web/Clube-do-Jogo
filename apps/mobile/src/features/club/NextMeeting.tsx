@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { RSVP_LABELS, dayKey, formatDayMonth, formatTime, type ClubMeetingSummary, type RsvpStatus } from '@clube-do-jogo/domain';
-import { Sheet } from '@/components/Sheet';
+import { Sheet, SheetScrollView } from '@/components/Sheet';
 import { SheetRow } from '@/components/SheetRow';
 import { useMeetingAnswer } from '@/state/club-queries';
 import { decorOutline, pressedStyle, radii, spacing, themedStyles, useThemeColors, type ThemeColors } from '@/theme';
@@ -95,7 +95,7 @@ function MyAnswer({ meeting, colors }: { meeting: ClubMeetingSummary; colors: Th
       )}
       {answer.error ? <Text style={styles.error} accessibilityRole="alert">{answer.error.message}</Text> : null}
       <Sheet visible={choosing} title="Sua resposta" onClose={() => setChoosing(false)}>
-        <View style={styles.menu}>
+        <SheetScrollView contentContainerStyle={styles.menu}>
           {ANSWERS.map(status => (
             <SheetRow
               key={status}
@@ -106,7 +106,7 @@ function MyAnswer({ meeting, colors }: { meeting: ClubMeetingSummary; colors: Th
               onPress={() => choose(status)}
             />
           ))}
-        </View>
+        </SheetScrollView>
       </Sheet>
     </>
   );

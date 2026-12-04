@@ -1,16 +1,19 @@
-import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react';
+import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type ComponentProps, type Ref } from 'react';
 import { ActivityIndicator, Modal, Pressable, Text, View, useWindowDimensions, type AccessibilityActionEvent } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Gesture, GestureDetector, GestureHandlerRootView, ScrollView } from 'react-native-gesture-handler';
 import Animated, {
   runOnJS,
+  useAnimatedReaction,
   useAnimatedStyle,
   useSharedValue,
   withTiming,
+  type SharedValue,
 } from 'react-native-reanimated';
 import {
   BACKDROP_TONES,
+  CUT_LIMIT,
   DEFAULT_FRAMING,
   FAVORITE_SLOTS,
   backdropLeans,
@@ -18,9 +21,13 @@ import {
   backdropPanelAt,
   backdropPanelFrame,
   backdropTone,
+  cutGrip,
+  cutGripAt,
   framingAfterPan,
   framingAfterZoom,
   framingToStore,
+  leanAfterDrag,
+  leanCut,
   type BackdropBand,
   type BackdropFraming,
 } from '@clube-do-jogo/domain';
@@ -43,6 +50,11 @@ import {
 } from './vitrine-geometry';
 
 const THUMB = 28;
+const GRIP = 24;
+const GRIP_REACH = 24;
+const CUT_STEP = 0.1;
+
+type Turn = { index: number; from: number; lean: number };
 
 type BandLayout = { ids: string[]; band: BackdropBand; images: Size[] };
 
@@ -65,6 +77,7 @@ export function VitrineEditor({ userId, onClose }: { userId: string; onClose: ()
             fixed={Boolean(vitrine.showcase?.gameIds)}
             initialGames={vitrine.games}
             initialFraming={framingMap(vitrine.games, vitrine.showcase?.framing)}
+            initialCuts={vitrine.showcase?.cuts ?? null}
             initialTone={backdropTone(vitrine.showcase?.tone).key}
             initialIntensity={backdropIntensity(vitrine.showcase?.intensity)}
             onClose={onClose}
@@ -90,18 +103,19 @@ export function VitrineEditor({ userId, onClose }: { userId: string; onClose: ()
   );
 }
 
-function payloadOf(games: readonly VitrineGame[], framing: Readonly<Record<string, BackdropFraming>>, tone: string, intensity: number) {
+function payloadOf(games: readonly VitrineGame[], framing: Readonly<Record<string, BackdropFraming>>, tone: string, intensity: number, cuts: number[] | null) {
   const ids = games.map(game => game.id);
-  return { gameIds: ids.length ? ids : null, games: [...games], tone, intensity, framing: framingToStore(framing, ids) };
+  return { gameIds: ids.length ? ids : null, games: [...games], tone, intensity, framing: framingToStore(framing, ids), cuts };
 }
 
-function EditorBody({ ref, userId, options, fixed, initialGames, initialFraming, initialTone, initialIntensity, onClose }: {
+function EditorBody({ ref, userId, options, fixed, initialGames, initialFraming, initialCuts, initialTone, initialIntensity, onClose }: {
   ref: Ref<EditorHandle>;
   userId: string;
   options: VitrineGame[];
   fixed: boolean;
   initialGames: VitrineGame[];
   initialFraming: Record<string, BackdropFraming>;
+  initialCuts: number[] | null;
   initialTone: string;
   initialIntensity: number;
   onClose: () => void;
@@ -115,12 +129,13 @@ function EditorBody({ ref, userId, options, fixed, initialGames, initialFraming,
   const person = useProfile(userId).data?.profile;
   const [order, setOrder] = useState(() => initialGames.map(game => game.id));
   const [framing, setFraming] = useState(initialFraming);
+  const [cuts, setCuts] = useState(initialCuts);
   const [toneKey, setToneKey] = useState(initialTone);
   const [intensity, setIntensity] = useState(initialIntensity);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const [imageSizes, setImageSizes] = useState<Record<string, Size>>({});
-  const [initial] = useState(() => JSON.stringify(payloadOf(initialGames, initialFraming, initialTone, initialIntensity)));
+  const [initial] = useState(() => JSON.stringify(payloadOf(initialGames, initialFraming, initialTone, initialIntensity, initialCuts)));
 
   const byId = useMemo(() => new Map([...initialGames, ...options].map(game => [game.id, game])), [initialGames, options]);
   const chosen = order.map(id => byId.get(id)).filter((game): game is VitrineGame => Boolean(game));
@@ -128,8 +143,9 @@ function EditorBody({ ref, userId, options, fixed, initialGames, initialFraming,
   const tone = backdropTone(toneKey);
   const full = order.length >= FAVORITE_SLOTS;
   const empty = !chosen.length && others.length > 0;
-  const payload = payloadOf(chosen, framing, toneKey, intensity);
+  const payload = payloadOf(chosen, framing, toneKey, intensity, cuts);
   const dirty = JSON.stringify(payload) !== initial;
+  const leans = useMemo(() => backdropLeans(chosen.length, userId, cuts), [chosen.length, cuts, userId]);
   const canSave = dirty && !empty && !save.isPending;
 
   const live = useSharedValue<LiveFraming>({ id: null, ...DEFAULT_FRAMING });
@@ -139,23 +155,26 @@ function EditorBody({ ref, userId, options, fixed, initialGames, initialFraming,
   const start = useSharedValue<BackdropFraming>(DEFAULT_FRAMING);
   const panning = useSharedValue(false);
   const pinching = useSharedValue(false);
+  const turn = useSharedValue<Turn | null>(null);
 
   useEffect(() => {
     framingShared.set(framing);
   }, [framing, framingShared]);
 
   useEffect(() => {
-    const band = vitrineBand(backdropLeans(chosen.length, userId), width);
+    const band = vitrineBand(leans, width);
     layout.set({
       ids: chosen.map(game => game.id),
       band,
       images: chosen.map(game => imageSizes[gameCoverUrl(game.image_url)] ?? VITRINE_COVER_SIZE),
     });
-  }, [chosen, imageSizes, layout, userId, width]);
+  }, [chosen, imageSizes, layout, leans, width]);
 
   const commitFraming = useCallback((id: string, x: number, y: number, zoom: number) => {
     setFraming(current => ({ ...current, [id]: { x, y, zoom } }));
   }, []);
+
+  const tiltCut = (index: number, lean: number) => setCuts(leanCut(leans, index, lean));
 
   function requestClose() {
     if (!dirty) {
@@ -172,7 +191,7 @@ function EditorBody({ ref, userId, options, fixed, initialGames, initialFraming,
   }
 
   function restore() {
-    save.mutate({ ...payload, gameIds: null, games: [], framing: null }, { onSuccess: onClose });
+    save.mutate({ ...payload, gameIds: null, games: [], framing: null, cuts: null }, { onSuccess: onClose });
   }
 
   function remove(id: string) {
@@ -213,9 +232,22 @@ function EditorBody({ ref, userId, options, fixed, initialGames, initialFraming,
     .minDistance(4)
     .onStart(event => {
       panning.set(true);
-      begin(event.x, event.y);
+      const { band } = layout.value;
+      const grip = cutGripAt(band, { x: event.x - event.translationX, y: event.y - event.translationY }, GRIP_REACH);
+      if (grip === null) {
+        begin(event.x, event.y);
+        return;
+      }
+      target.set(null);
+      turn.set({ index: grip, from: band.leans[grip], lean: band.leans[grip] });
+      runOnJS(setSelectedId)(null);
     })
     .onUpdate(event => {
+      const turning = turn.value;
+      if (turning) {
+        turn.set({ ...turning, lean: leanAfterDrag(layout.value.band, turning.from, event.translationX) });
+        return;
+      }
       const id = target.value;
       if (!id || pinching.value) return;
       const current = layout.value;
@@ -225,8 +257,13 @@ function EditorBody({ ref, userId, options, fixed, initialGames, initialFraming,
       const next = framingAfterPan(start.value, { x: event.translationX, y: event.translationY }, frame, current.images[index]);
       live.set({ id, x: next.x, y: next.y, zoom: live.value.zoom });
     })
-    .onEnd(() => commit())
+    .onEnd(() => {
+      const turning = turn.value;
+      if (turning) runOnJS(tiltCut)(turning.index, turning.lean);
+      else commit();
+    })
     .onFinalize(() => {
+      turn.set(null);
       panning.set(false);
     });
 
@@ -256,6 +293,7 @@ function EditorBody({ ref, userId, options, fixed, initialGames, initialFraming,
     .maxDelay(300)
     .maxDistance(40)
     .onEnd(event => {
+      if (cutGripAt(layout.value.band, event, GRIP_REACH) !== null) return;
       begin(event.x, event.y);
       const id = target.value;
       if (!id) return;
@@ -267,7 +305,8 @@ function EditorBody({ ref, userId, options, fixed, initialGames, initialFraming,
     .maxDistance(12)
     .requireExternalGestureToFail(doubleTap)
     .onEnd(event => {
-      begin(event.x, event.y);
+      if (cutGripAt(layout.value.band, event, GRIP_REACH) === null) begin(event.x, event.y);
+      else runOnJS(setSelectedId)(null);
     });
 
   const bandGesture = Gesture.Simultaneous(Gesture.Simultaneous(pan, pinch), Gesture.Exclusive(doubleTap, tap));
@@ -296,8 +335,11 @@ function EditorBody({ ref, userId, options, fixed, initialGames, initialFraming,
 
       <GestureDetector gesture={bandGesture}>
         <View accessibilityLabel="Prévia da capa" accessibilityHint="Arraste um jogo para enquadrar, pince para aproximar ou afastar e toque duas vezes para voltar ao enquadramento automático.">
-          <VitrineBand
+          <TiltableBand
+            turn={turn}
+            onTilt={tiltCut}
             seed={userId}
+            cuts={cuts}
             games={chosen}
             framing={framing}
             tone={tone}
@@ -314,9 +356,20 @@ function EditorBody({ ref, userId, options, fixed, initialGames, initialFraming,
       <View style={styles.identity} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         <ProfileIdentity name={person?.name} avatarUrl={person?.avatar_url} avatarCrop={person?.avatar_crop} />
       </View>
-      <Text style={styles.hint}>
-        {chosen.length ? 'Arraste para enquadrar, pince para aproximar ou afastar, toque duas vezes para voltar ao automático.' : 'Escolha pelo menos um jogo para a capa.'}
-      </Text>
+      <View style={styles.hintRow}>
+        <Text style={styles.hint}>
+          {chosen.length > 1
+            ? 'Arraste um jogo para enquadrar e um ponto para inclinar o corte. Pince para aproximar, toque duas vezes para voltar ao automático.'
+            : chosen.length
+              ? 'Arraste para enquadrar, pince para aproximar ou afastar, toque duas vezes para voltar ao automático.'
+              : 'Escolha pelo menos um jogo para a capa.'}
+        </Text>
+        {cuts && chosen.length > 1 ? (
+          <Pressable onPress={() => setCuts(null)} accessibilityRole="button" accessibilityLabel="Voltar aos cortes automáticos" style={pressedStyle(styles.resetCuts)}>
+            <Ionicons name="refresh" size={20} color={colors.violet300} />
+          </Pressable>
+        ) : null}
+      </View>
 
       <ScrollView style={styles.scroll} contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.xl }]} scrollEnabled={!dragging}>
         <View style={styles.sectionHeader}>
@@ -399,6 +452,45 @@ function EditorBody({ ref, userId, options, fixed, initialGames, initialFraming,
         ) : null}
       </ScrollView>
     </>
+  );
+}
+
+function TiltableBand({ turn, onTilt, cuts, ...band }: Omit<ComponentProps<typeof VitrineBand>, 'cuts' | 'children'> & {
+  turn: SharedValue<Turn | null>;
+  onTilt: (index: number, lean: number) => void;
+  cuts: number[] | null;
+}) {
+  const styles = useStyles();
+  const [turning, setTurning] = useState<Turn | null>(null);
+  useAnimatedReaction(() => turn.get(), (current, previous) => {
+    if (current !== previous) runOnJS(setTurning)(current);
+  });
+  const count = band.games.length;
+  const saved = useMemo(() => backdropLeans(count, band.seed, cuts), [band.seed, count, cuts]);
+  const shown = useMemo(() => (turning ? leanCut(saved, turning.index, turning.lean) : cuts), [cuts, saved, turning]);
+  const leans = backdropLeans(count, band.seed, shown);
+  const geometry = vitrineBand(leans, band.width);
+  return (
+    <VitrineBand {...band} cuts={shown}>
+      {leans.map((lean, index) => {
+        const { x, y } = cutGrip(geometry, index);
+        return (
+          <View
+            key={index}
+            pointerEvents="none"
+            accessible
+            accessibilityRole="adjustable"
+            accessibilityLabel={`Inclinação do corte ${index + 1}`}
+            accessibilityValue={{ min: -CUT_LIMIT, max: CUT_LIMIT, now: Math.round(lean * 100) }}
+            accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+            onAccessibilityAction={event => onTilt(index, lean + (event.nativeEvent.actionName === 'increment' ? CUT_STEP : -CUT_STEP))}
+            style={[styles.grip, { left: x - GRIP / 2, top: y - GRIP / 2 }]}
+          >
+            <Ionicons name="swap-horizontal" size={14} color="#fff" />
+          </View>
+        );
+      })}
+    </VitrineBand>
   );
 }
 
@@ -490,7 +582,10 @@ const useStyles = themedStyles(colors => ({
   headerSaveDisabled: { color: colors.zinc600 },
   error: { ...typography.small, color: colors.red300, paddingHorizontal: spacing.lg, paddingBottom: spacing.xs },
   identity: { paddingHorizontal: spacing.lg },
-  hint: { ...typography.small, color: colors.zinc500, textAlign: 'center', paddingHorizontal: spacing.lg, marginTop: spacing.xs },
+  hintRow: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 52, marginTop: spacing.xs },
+  hint: { ...typography.small, color: colors.zinc500, textAlign: 'center' },
+  resetCuts: { position: 'absolute', right: spacing.xs, top: 0, bottom: 0, width: 44, alignItems: 'center', justifyContent: 'center' },
+  grip: { position: 'absolute', width: GRIP, height: GRIP, borderRadius: GRIP / 2, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.85)', backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center' },
   scroll: { flex: 1 },
   content: { paddingHorizontal: spacing.lg, paddingTop: spacing.md, gap: spacing.sm },
   sectionHeader: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginTop: spacing.md },

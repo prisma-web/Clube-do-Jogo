@@ -1,5 +1,6 @@
 import { useEffect, useMemo, type ComponentProps, type ReactNode } from 'react';
 import { FlatList, Pressable, RefreshControl, ScrollView, Text, View, type ListRenderItem } from 'react-native';
+import { ScrollView as SidewaysScrollView } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import type { UseInfiniteQueryResult } from '@tanstack/react-query';
 import type { ListSort } from '@clube-do-jogo/data';
@@ -9,6 +10,7 @@ import type { GameItem } from '@/components/GameCard';
 import { GameCollection, GamePreview, GameViewToggle, useGameHandlers } from '@/components/GameCollection';
 import { EmptyState, ErrorState, LoadingState } from '@/components/StateViews';
 import { useKeyboardHeight } from '@/hooks/use-keyboard-height';
+import { useScrollBottomSpace } from '@/hooks/use-scroll-bottom-space';
 import { useTabScrollToTop } from '@/hooks/use-tab-scroll-to-top';
 import { useShelves } from '@/state/diary-queries';
 import { useDiscoveryPages } from '@/state/library-queries';
@@ -51,9 +53,9 @@ function FilterRow({ children, end }: { children: ReactNode; end?: ReactNode }) 
   const styles = useStyles();
   return (
     <View style={styles.filterRow}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={styles.filterScroll} contentContainerStyle={styles.filters}>
+      <SidewaysScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={styles.filterScroll} contentContainerStyle={styles.filters}>
         {children}
-      </ScrollView>
+      </SidewaysScrollView>
       {end}
     </View>
   );
@@ -107,7 +109,6 @@ export function GamesPanel({ search, order, onOrder, filters, onFilters, onKind 
   onOrder: (order: CatalogDiscoverSource) => void;
   onKind: OpenKind;
 }) {
-  const paddingBottom = spacing.xxxl;
   const listRef = useResultsList<GameItem>(search);
   const handlers = useGameHandlers();
   const query = useDiscoveryPages(order, {
@@ -124,7 +125,6 @@ export function GamesPanel({ search, order, onOrder, filters, onFilters, onKind 
       {...scrolling}
       listRef={listRef}
       items={items}
-      contentContainerStyle={{ paddingBottom }}
       onEndReached={() => loadMore(query)}
       onEndReachedThreshold={0.4}
       refreshing={query.isRefetching && !query.isFetchingNextPage}
@@ -159,7 +159,7 @@ function RowsPanel<T extends { id: string }>({ search, query, renderItem, header
   loading: string;
 }) {
   const styles = useStyles();
-  const paddingBottom = spacing.xxxl;
+  const paddingBottom = useScrollBottomSpace();
   const listRef = useResultsList<T>(search);
   return (
     <FlatList
@@ -263,7 +263,7 @@ const NO_GAMES: Game[] = [];
 export function OverviewPanel({ search, onKind }: { search: string; onKind: OpenKind }) {
   const colors = useThemeColors();
   const styles = useStyles();
-  const paddingBottom = spacing.xxxl;
+  const paddingBottom = useScrollBottomSpace();
   const scrollRef = useTabScrollToTop<ScrollView>();
   const handlers = useGameHandlers();
   const query = useSearchOverview(search);

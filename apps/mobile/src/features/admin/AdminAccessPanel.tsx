@@ -5,7 +5,7 @@ import type { ClubAdminUser } from '@clube-do-jogo/data';
 import { Avatar } from '@/components/Avatar';
 import { CountColumns } from '@/components/CountColumns';
 import { Button } from '@/components/Button';
-import { Sheet } from '@/components/Sheet';
+import { Sheet, SheetScrollView } from '@/components/Sheet';
 import { EmptyState, ErrorState, LoadingState } from '@/components/StateViews';
 import { useAdminUsers, useModerateAdminMember, useSetAdminUserRole } from '@/state/admin-queries';
 import { useApp } from '@/state/app-provider';
@@ -208,7 +208,7 @@ function RoleChangeSheet({ target, locked, onClose }: {
 
   return (
     <Sheet visible title={nextRole === 'admin' ? 'Conceder cargo de admin?' : 'Remover cargo de admin?'} onClose={guardedClose}>
-      <View style={styles.sheetBody}>
+      <SheetScrollView contentContainerStyle={styles.sheetBody}>
         <View style={styles.sheetUserRow}>
           <Avatar uri={target.avatar_url} crop={target.avatar_crop} name={target.name} size={48} />
           <View style={styles.userInfo}>
@@ -243,7 +243,7 @@ function RoleChangeSheet({ target, locked, onClose }: {
             })}
           />
         </View>
-      </View>
+      </SheetScrollView>
     </Sheet>
   );
 }
@@ -261,7 +261,7 @@ function MemberModerationSheet({ target, onClose }: {
   };
   return (
     <Sheet visible title={unban ? 'Remover banimento?' : 'Banir membro?'} onClose={guardedClose}>
-      <View style={styles.sheetBody}>
+      <SheetScrollView contentContainerStyle={styles.sheetBody}>
         <View style={styles.sheetUserRow}>
           <Avatar uri={target.user.avatar_url} crop={target.user.avatar_crop} name={target.user.name} size={48} />
           <View style={styles.userInfo}><Text style={styles.userName}>{target.user.name || 'Membro'}</Text></View>
@@ -281,7 +281,7 @@ function MemberModerationSheet({ target, onClose }: {
             onPress={() => moderate.mutate({ targetUserId: target.user.id, action: target.action }, { onSuccess: onClose })}
           />
         </View>
-      </View>
+      </SheetScrollView>
     </Sheet>
   );
 }

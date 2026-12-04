@@ -3,7 +3,7 @@ import { ActivityIndicator, Pressable, Text, TextInput, View } from 'react-nativ
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import type { UserPlatform } from '@clube-do-jogo/domain';
-import { Sheet } from '@/components/Sheet';
+import { Sheet, SheetScrollView } from '@/components/Sheet';
 import { EmptyState } from '@/components/StateViews';
 import { useDebouncedValue } from '@/hooks/use-debounced-value';
 import { useAddUserPlatform, useRemoveUserPlatform, useSearchPlatforms, useUserPlatforms } from '@/state/profile-queries';
@@ -26,7 +26,7 @@ export function PlatformPicker({ visible, onClose }: { visible: boolean; onClose
 
   return (
     <Sheet visible={visible} title="Meus consoles" onClose={onClose}>
-      <View style={styles.content}>
+      <SheetScrollView contentContainerStyle={styles.content}>
         <TextInput
           value={query}
           onChangeText={setQuery}
@@ -99,7 +99,7 @@ export function PlatformPicker({ visible, onClose }: { visible: boolean; onClose
 
         {addPlatform.error ? <Text style={styles.error}>{addPlatform.error.message}</Text> : null}
         {removePlatform.error ? <Text style={styles.error}>{removePlatform.error.message}</Text> : null}
-      </View>
+      </SheetScrollView>
     </Sheet>
   );
 }

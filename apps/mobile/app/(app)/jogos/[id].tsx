@@ -18,6 +18,8 @@ import { gameCoverUrl, mediaUrl } from '@/lib/media';
 import { ErrorState, EmptyState, LoadingState } from '@/components/StateViews';
 import { Fade } from '@/components/Fade';
 import { WithTabBar } from '@/components/TabBar';
+import { useLoaderVisible } from '@/hooks/use-loader-visible';
+import { useScrollBottomSpace } from '@/hooks/use-scroll-bottom-space';
 import { useApp } from '@/state/app-provider';
 import { useGame, useLibrary } from '@/state/queries';
 import { useGameMedia, useGameMugshots, useUpdateProfile } from '@/state/profile-queries';
@@ -40,7 +42,7 @@ import { getCanonicalGameUrl } from '@/features/media/canonical-url';
 import { useGameActions } from '@/features/diary/GameActions';
 import { Stars } from '@/features/diary/Stars';
 import { gameStatusMeta } from '@/features/diary/status-meta';
-import { radii, spacing, themedStyles, typography, useNativeTheme, useThemeColors } from '@/theme';
+import { radii, spacing, themedStyles, typography, useThemeColors } from '@/theme';
 
 const DESCRIPTION_EXPAND_THRESHOLD = 220;
 const BACKDROP_HEIGHT = 220;
@@ -52,10 +54,10 @@ export default function GameDetailScreen() {
 
 function GameDetail() {
   const colors = useThemeColors();
-  const theme = useNativeTheme();
   const styles = useStyles();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const paddingBottom = useScrollBottomSpace();
   const { id } = useLocalSearchParams<{ id: string }>();
   const gameId = String(id);
   const { isAdmin, isDemo, club, clubId, selectClub } = useApp();
@@ -97,6 +99,11 @@ function GameDetail() {
     return [...byLabel.values()].sort((a, b) => Number(b.owned) - Number(a.owned) || a.index - b.index);
   }, [game?.platforms, game?.platform_ids, ownedPlatformIds]);
 
+  const detailsPending = mediaQuery.isLoading || diary.isLoading || relations.isLoading;
+  const detailsLate = useLoaderVisible(detailsPending);
+  const [openedId, setOpenedId] = useState<string | null>(null);
+  if (openedId !== gameId && !gameQuery.isLoading && (!detailsPending || detailsLate)) setOpenedId(gameId);
+
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/(app)/(tabs)/jogos'));
   const overlay = (
     <View style={[styles.overMedia, { top: insets.top + spacing.sm }]} pointerEvents="box-none">
@@ -106,7 +113,7 @@ function GameDetail() {
     </View>
   );
 
-  if (gameQuery.isLoading) {
+  if (gameQuery.isLoading || openedId !== gameId) {
     return <View style={[styles.page, { paddingTop: insets.top + 64 }]}>{overlay}<LoadingState label="Carregando jogo…" /></View>;
   }
   if (gameQuery.isError) {
@@ -183,7 +190,8 @@ function GameDetail() {
   return (
     <View style={styles.page}>
       <ScrollView
-        contentContainerStyle={{ paddingBottom: insets.bottom + spacing.xxxl * 2 }}
+        scrollsChildToFocus={false}
+        contentContainerStyle={{ paddingBottom }}
         refreshControl={<RefreshControl refreshing={gameQuery.isRefetching} onRefresh={() => { void gameQuery.refetch(); void diary.refetch(); }} tintColor={colors.violet400} progressViewOffset={insets.top} />}
       >
         <View style={styles.backdrop}>
@@ -198,7 +206,7 @@ function GameDetail() {
           ) : game.image_url ? (
             <Image source={{ uri: gameCoverUrl(game.image_url) }} style={[styles.fill, styles.blurred]} contentFit="cover" blurRadius={24} />
           ) : null}
-          <Fade color={theme.colors.background} height={BACKDROP_HEIGHT * 0.7} to={1} />
+          <Fade color={colors.background} height={BACKDROP_HEIGHT * 0.7} />
         </View>
 
         <View style={styles.headerRow}>
@@ -262,7 +270,7 @@ function GameDetail() {
               icon={status ? statusMeta[status].icon : 'ellipse-outline'}
               iconColor={status ? statusMeta[status].color : undefined}
               label="Status"
-              value={status ? statusMeta[status].label : 'Definir'}
+              value={status ? statusMeta[status].label : diary.isLoading ? undefined : 'Definir'}
               trailingIcon="chevron-expand"
               onPress={() => actions.openStatus(diaryGame)}
             />

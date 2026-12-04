@@ -16,7 +16,7 @@ import {
   type SpoilerVisibility,
 } from '@clube-do-jogo/domain';
 import { ButtonPair } from '@/components/Button';
-import { Sheet } from '@/components/Sheet';
+import { Sheet, SheetScrollView } from '@/components/Sheet';
 import { SheetRow } from '@/components/SheetRow';
 import { EmptyState, ErrorState, LoadingState } from '@/components/StateViews';
 import { BadgeMedal } from '@/features/badges/ClubBadges';
@@ -161,7 +161,7 @@ function Discussion({ gameId, clubMonth, fill = false }: TimelineProps) {
     <>
       {layer.kind === 'menu' ? (
         <Sheet visible title={selected.user_id === userId ? 'Sua mensagem' : authorName(selected)} onClose={close}>
-          <View style={styles.menu}>
+          <SheetScrollView contentContainerStyle={styles.menu}>
             <View style={styles.quickReactions}>
               {QUICK_REACTIONS.map(emoji => (
                 <Pressable key={emoji} onPress={() => react(selected, emoji)} accessibilityRole="button" accessibilityLabel={`Reagir com ${emoji}`} style={pressedStyle(styles.quickReaction)}>
@@ -179,13 +179,13 @@ function Discussion({ gameId, clubMonth, fill = false }: TimelineProps) {
                 <SheetRow icon="trash-outline" iconColor={colors.red400} label="Apagar" onPress={() => open({ kind: 'delete', comment: selected })} />
               </>
             ) : null}
-          </View>
+          </SheetScrollView>
         </Sheet>
       ) : null}
       <ReactionPickerSheet visible={layer.kind === 'react'} notice={reactionNotice} onClose={close} onSelect={emoji => react(selected, emoji)} />
       <ReactionsListSheet visible={layer.kind === 'reactions'} comment={selected} onClose={close} />
       <Sheet visible={layer.kind === 'delete'} title="Apagar mensagem?" onClose={close}>
-        <View style={styles.deleteBody}>
+        <SheetScrollView contentContainerStyle={styles.deleteBody}>
           <Text style={styles.deleteText}>{selected.replies.length ? 'As respostas também serão apagadas.' : 'Esta ação não pode ser desfeita.'}</Text>
           {deleteComment.isError ? <Text style={styles.error}>{deleteComment.error.message}</Text> : null}
           <ButtonPair
@@ -200,7 +200,7 @@ function Discussion({ gameId, clubMonth, fill = false }: TimelineProps) {
               ),
             }}
           />
-        </View>
+        </SheetScrollView>
       </Sheet>
     </>
   ) : null;

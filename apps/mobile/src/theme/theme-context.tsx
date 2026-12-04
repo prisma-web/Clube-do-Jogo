@@ -57,6 +57,7 @@ const fallbackTheme = buildTheme(DEFAULT_THEME, {
 });
 
 const ThemeContext = React.createContext<NativeTheme>(fallbackTheme);
+const ThemeIdContext = React.createContext<ThemeId>(DEFAULT_THEME);
 
 export function ThemeProvider({ children }: { children: React.ReactNode }): React.ReactElement {
   const preferences = useMobilePreferences();
@@ -71,7 +72,11 @@ export function ThemeProvider({ children }: { children: React.ReactNode }): Reac
     }),
     [appActive, preferences.audioEnabled, preferences.reduceMotion, preferences.themeId, systemReduceMotion],
   );
-  return <ThemeContext.Provider value={theme}>{children}</ThemeContext.Provider>;
+  return (
+    <ThemeIdContext.Provider value={theme.id}>
+      <ThemeContext.Provider value={theme}>{children}</ThemeContext.Provider>
+    </ThemeIdContext.Provider>
+  );
 }
 
 export function useNativeTheme(): NativeTheme {
@@ -79,17 +84,17 @@ export function useNativeTheme(): NativeTheme {
 }
 
 export function useThemeColors(): ThemeColors {
-  return React.useContext(ThemeContext).colors;
+  return themePalettes[useThemeId()];
 }
 
 export function useThemeDecor(): ThemeShape['decor'] {
-  return React.useContext(ThemeContext).shape.decor;
+  return themeShapes[useThemeId()].decor;
 }
 
 export function useThemeId(): ThemeId {
-  return React.useContext(ThemeContext).id;
+  return React.useContext(ThemeIdContext);
 }
 
 export function useThemeFinish(): ThemeFinish {
-  return themeFinishes[React.useContext(ThemeContext).id];
+  return themeFinishes[useThemeId()];
 }

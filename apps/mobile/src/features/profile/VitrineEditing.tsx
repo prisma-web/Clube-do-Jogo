@@ -1,6 +1,5 @@
-import { View } from 'react-native';
 import type { Profile } from '@clube-do-jogo/domain';
-import { Sheet } from '@/components/Sheet';
+import { Sheet, SheetScrollView } from '@/components/Sheet';
 import { SheetRow } from '@/components/SheetRow';
 import { useSheetLayer } from '@/hooks/use-sheet-layer';
 import { useApp } from '@/state/app-provider';
@@ -40,13 +39,13 @@ export function VitrineEditing({ profile, onClose }: { profile: Profile; onClose
   if (layer !== 'menu') return null;
   return (
     <Sheet visible title="Editar vitrine" onClose={onClose}>
-      <View style={styles.rows}>
+      <SheetScrollView contentContainerStyle={styles.rows}>
         <SheetRow icon="person-outline" label="Foto, nome e frase" onPress={() => open('person')} />
         {!isDemo ? <SheetRow icon="images-outline" label="Capa" onPress={() => open('cover')} /> : null}
         {!isDemo ? <SheetRow icon="heart-outline" label="Favoritos" onPress={() => open('favorites')} /> : null}
         {!isDemo ? <SheetRow icon="pricetags-outline" label="Gêneros preferidos" onPress={() => open('genres')} /> : null}
         <SheetRow icon="game-controller-outline" label="Meus consoles" onPress={() => open('platforms')} />
-      </View>
+      </SheetScrollView>
     </Sheet>
   );
 }

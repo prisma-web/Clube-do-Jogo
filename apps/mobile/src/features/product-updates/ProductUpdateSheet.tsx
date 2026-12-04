@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import {
@@ -10,7 +10,7 @@ import {
   type ProductUpdateDigest,
   type ProductUpdateImage,
 } from '@clube-do-jogo/domain';
-import { Sheet } from '@/components/Sheet';
+import { Sheet, SheetScrollView } from '@/components/Sheet';
 import { Button } from '@/components/Button';
 import { radii, spacing, themedStyles, typography, useThemeColors } from '@/theme';
 
@@ -46,7 +46,7 @@ export function ProductUpdateSheet({ digest, visible, onClose, onFinish }: {
 
   return (
     <Sheet visible={visible} title={productUpdateTitle(page)} onClose={onClose}>
-      <ScrollView
+      <SheetScrollView
         style={styles.scroll}
         contentContainerStyle={styles.body}
         showsVerticalScrollIndicator={false}
@@ -86,7 +86,7 @@ export function ProductUpdateSheet({ digest, visible, onClose, onFinish }: {
             ))}
           </View>
         ) : null}
-      </ScrollView>
+      </SheetScrollView>
 
       <View style={styles.footer}>
         <View style={styles.dots} accessibilityLabel={`Passo ${stepIndex + 1} de ${slides.length}`}>

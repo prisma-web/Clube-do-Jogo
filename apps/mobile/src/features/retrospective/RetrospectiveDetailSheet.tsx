@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
+import { SheetScrollView } from '@/components/Sheet';
 import {
   formatMonth,
   gameCoverUrl,
@@ -40,7 +41,7 @@ export function RetrospectiveDetailView({ detail, scale, onOpenMonth, onCompare 
 }) {
   const styles = useStyles();
   return (
-    <ScrollView
+    <SheetScrollView
       style={styles.scroll}
       contentContainerStyle={styles.scrollContent}
       showsVerticalScrollIndicator
@@ -53,7 +54,7 @@ export function RetrospectiveDetailView({ detail, scale, onOpenMonth, onCompare 
       ) : (
         <AffinityDetail detail={detail} scale={scale} onOpenMonth={onOpenMonth} onCompare={onCompare} />
       )}
-    </ScrollView>
+    </SheetScrollView>
   );
 }
 

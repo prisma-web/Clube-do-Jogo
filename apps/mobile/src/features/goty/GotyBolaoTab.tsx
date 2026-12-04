@@ -1,9 +1,10 @@
 import { memo, useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { startsPlacement } from '@clube-do-jogo/domain';
 import { ScrollView as GestureScrollView } from 'react-native-gesture-handler';
 import { SwipePanels } from '@/components/SwipeTabs';
 import { Ionicons } from '@expo/vector-icons';
+import { SheetScrollView } from '@/components/Sheet';
 import {
   computeBolaoLeaderboard,
   computeBolaoProgress,
@@ -267,7 +268,7 @@ export function GotyBolaoTab({
           </View>
         )}
       >
-        <ScrollView contentContainerStyle={styles.sheetList}>
+        <SheetScrollView contentContainerStyle={styles.sheetList}>
           {!progress.isComplete && votingOpen ? (
             <View style={styles.warning}>
               <Text style={styles.warningText}>
@@ -292,7 +293,7 @@ export function GotyBolaoTab({
               />
             );
           })}
-        </ScrollView>
+        </SheetScrollView>
       </GotySheet>
 
       <GotySheet
@@ -303,14 +304,14 @@ export function GotyBolaoTab({
         fullHeight
       >
         {inspectEntry ? (
-          <ScrollView contentContainerStyle={styles.sheetList}>
+          <SheetScrollView contentContainerStyle={styles.sheetList}>
             {state.categories.map(category => {
               const vote = everyone.bolaoVotes.find(item => item.user_id === inspectEntry.user_id && item.category_id === category.id);
               const pick = category.nominees.find(nominee => nominee.id === vote?.nominee_id) ?? null;
               const winner = category.nominees.find(nominee => nominee.id === category.winner_nominee_id) ?? null;
               return <PickRow key={category.id} category={category} pick={pick} winner={winner} emptyLabel="Sem palpite" verbose />;
             })}
-          </ScrollView>
+          </SheetScrollView>
         ) : null}
       </GotySheet>
     </View>
