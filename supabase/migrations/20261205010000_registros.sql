@@ -158,6 +158,7 @@ BEGIN
   open := coalesce(NEW.status_after IN ('playing', 'paused'), false);
  END IF;
 
+ NEW.started_on := date_trunc(NEW.started_precision, NEW.started_on::timestamp)::date;
  IF open THEN
   NEW.ended_precision := NULL;
   IF NEW.played_on = undated THEN NEW.played_on := coalesce(NEW.started_on, private.local_today()); END IF;
@@ -177,6 +178,7 @@ BEGIN
      OR (NEW.rating IS NOT NULL AND was.rating IS NULL) OR (NEW.review IS NOT NULL AND was.review IS NULL)) THEN
   NEW.feed_at := now();
  END IF;
+ IF mode = 'on' AND TG_OP = 'UPDATE' AND to_jsonb(NEW) - 'updated_at' = to_jsonb(OLD) - 'updated_at' THEN RETURN NULL; END IF;
  RETURN NEW;
 END $$;
 DROP TRIGGER IF EXISTS shape_log ON public.game_logs;
@@ -384,8 +386,8 @@ BEGIN
  IF found_log AND (saved.user_id, saved.game_id) IS DISTINCT FROM (me, target_game) THEN
   RAISE EXCEPTION 'Action not permitted' USING ERRCODE = '42501';
  END IF;
- IF expected_status IS NOT NULL AND saved.status_after IS DISTINCT FROM expected_status THEN
-  IF saved.status_after = registro->>'status_after' THEN RETURN private.game_answer(me, target_game); END IF;
+ IF expected_status IS NOT NULL AND saved.status_after IS DISTINCT FROM expected_status
+    AND saved.status_after IS DISTINCT FROM registro->>'status_after' THEN
   RAISE EXCEPTION 'registro_changed' USING ERRCODE = 'P0001', HINT = 'Este jogo mudou em outro lugar. Confira e tente de novo.';
  END IF;
  IF NOT found_log THEN
@@ -542,15 +544,42 @@ BEGIN
     ORDER BY l.created_at DESC, l.id LIMIT 8) r));
 END $$;
 
+CREATE OR REPLACE FUNCTION public.explore_home() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path = public AS $$
+BEGIN
+ PERFORM private.assure_reader();
+ RETURN jsonb_build_object(
+  'posts', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', s.id, 'title', s.title, 'summary', s.summary, 'cover_url', s.cover_url,
+     'link', s.link, 'published_at', s.published_at) ORDER BY s.published_at DESC, s.id), '[]'::jsonb)
+    FROM (SELECT * FROM staff_posts WHERE published_at <= now() ORDER BY published_at DESC, id LIMIT 5) s),
+  'trending', trending_games(12),
+  'reviews', (SELECT coalesce(jsonb_agg(private.log_card(r.l) ORDER BY (r.l).feed_at DESC, (r.l).id), '[]'::jsonb) FROM (
+    SELECT x.l FROM (
+     SELECT c.l, row_number() OVER (PARTITION BY (c.l).user_id ORDER BY (c.l).feed_at DESC) AS turn FROM (
+      SELECT l FROM game_logs l JOIN games g ON g.id = l.game_id AND g.custom_club_id IS NULL
+      WHERE l.visibility = 'public' AND l.review IS NOT NULL AND l.feed_at IS NOT NULL AND char_length(l.review) >= 40
+      ORDER BY l.feed_at DESC LIMIT 100) c) x
+    WHERE x.turn <= 2 ORDER BY (x.l).feed_at DESC, (x.l).id LIMIT 8) r),
+  'lists', (SELECT coalesce(jsonb_agg(private.list_card(r.l) ORDER BY (r.l).updated_at DESC, (r.l).id), '[]'::jsonb) FROM (
+    SELECT x.l FROM (
+     SELECT c.l, row_number() OVER (PARTITION BY (c.l).owner_id ORDER BY (c.l).updated_at DESC) AS turn FROM (
+      SELECT l FROM game_lists l WHERE l.visibility = 'public' AND private.list_has_games(l.id, 3)
+      ORDER BY l.updated_at DESC LIMIT 100) c) x
+    WHERE x.turn <= 2 ORDER BY (x.l).updated_at DESC, (x.l).id LIMIT 8) r),
+  'people', search_people(sort => 'suggested', page_size => 12)->'items');
+END $$;
+
 SELECT set_config('clube.registro', 'restore', true);
 
 UPDATE public.game_logs l SET feed_at = l.created_at
-WHERE l.rating IS NOT NULL OR l.review IS NOT NULL OR l.status_after IN ('finished', 'completed', 'abandoned');
+WHERE l.feed_at IS NULL AND NOT l.implied AND (l.rating IS NOT NULL OR l.review IS NOT NULL OR l.status_after IN ('finished', 'completed', 'abandoned'));
 
 UPDATE public.game_logs l SET status_after = NULL
 WHERE l.status_after IN ('playing', 'paused') AND EXISTS (SELECT 1 FROM public.game_logs later
   WHERE later.user_id = l.user_id AND later.game_id = l.game_id AND later.status_after IS NOT NULL
    AND (later.played_on, later.created_at, later.id) > (l.played_on, l.created_at, l.id));
+
+UPDATE public.game_logs l SET ended_precision = NULL WHERE l.played_on = '1900-01-01';
 
 UPDATE public.game_logs l SET started_on = l.played_on, started_precision = 'day', ended_precision = NULL
 WHERE l.status_after IN ('playing', 'paused');

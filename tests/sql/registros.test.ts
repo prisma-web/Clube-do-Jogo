@@ -105,6 +105,9 @@ step('double taps and a second device do not duplicate or undo what happened', a
   assert.equal((await save(G1, { id, status_after: 'paused' }, 'playing')).undo, null);
   await save(G1, { id, status_after: 'finished', played_on: '2026-12-01', ended_precision: 'day' });
   assert.equal(await failure('save_registro($1, $2, $3)', [G1, JSON.stringify({ id, status_after: 'playing' }), 'paused']), 'registro_changed');
+  const form = { id, status_after: 'finished', played_on: '2026-12-01', ended_precision: 'day', rating: 8, visibility: 'public' };
+  assert.equal((await save(G1, form, 'playing')).logs[0].rating, 8, 'a form opened before another device finished the game is not lost');
+  assert.equal((await save(G1, form, 'playing')).undo, null, 'the same form twice');
   const past = { id: randomUUID(), status_after: 'finished', ended_precision: null };
   await save(G2, past);
   assert.equal((await save(G2, past)).logs.length, 1, 'saving the same form twice');
@@ -216,6 +219,8 @@ step('dates: partial, unknown, future and an end before the start', async () => 
   await save(G1, { id: forgotten, status_after: 'abandoned', ended_precision: null });
   assert.deepEqual((await logs('C', G1)).map((log) => log.played_on), ['2026-03-10', '1900-01-01'], 'old apps get a date, and it comes last');
   assert.equal(await status('C', G1), 'finished', 'an undated registro added later does not change the status');
+  await save(G1, { id, started_on: '2026-03-20', started_precision: 'month', played_on: '2026-03-10', ended_precision: 'day' });
+  assert.deepEqual((await logs('C', G1)).map((log) => [log.started_on, log.played_on])[0], ['2026-03-01', '2026-03-10'], 'a month contains the days in it');
   assert.equal(await failure('save_registro($1, $2)', [G1, JSON.stringify({ id, started_on: '2999-01-01', started_precision: 'day' })]), 'log_date_future');
   const playing = randomUUID();
   await save(G1, { id: playing, status_after: 'playing' });
@@ -348,6 +353,25 @@ step('the feed joins a day of registros without review, before the limit, and le
   ].sort());
   const group = activity.find((item) => item.group)!.group!;
   assert.equal(new Set(group.items.map((item) => item.game.id)).size, 20);
+});
+
+step('a review is news when it is written, however old its registro is', async () => {
+  const review = (name: string) => `${name}: uma resenha pública com tamanho suficiente para a tela inicial.`;
+  await signIn('B');
+  const id = randomUUID();
+  await start(G1, id);
+  await age('B');
+  await signIn('D');
+  await save(G2, { id: randomUUID(), status_after: 'finished', ended_precision: null, review: review('Antes'), visibility: 'public' });
+  await inspect(async () => {
+    await db.query("SELECT set_config('clube.registro', 'restore', true)");
+    await db.query("UPDATE game_logs SET feed_at = feed_at - interval '1 hour' WHERE user_id = $1", [w.U.D]);
+    await db.query("SELECT set_config('clube.registro', '', true)");
+  });
+  await signIn('B');
+  await save(G1, { id, status_after: 'finished', ended_precision: null, review: review('Depois'), visibility: 'public' });
+  const { reviews } = await call<{ reviews: Array<{ user: { id: string } }> }>('explore_home()');
+  assert.deepEqual(reviews.map((item) => item.user.id).filter((author) => author === w.U.B || author === w.U.D), [w.U.B, w.U.D]);
 });
 
 step('the migration gives each status a private, undated registro and changes nothing else', async () => {
