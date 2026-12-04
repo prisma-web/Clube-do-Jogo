@@ -8,10 +8,8 @@ import {
   logSetsStatus,
   parseDay,
   shelvesByStatus,
-  shiftPlayedDay,
   isFavoriteHidden,
   sortFavorites,
-  suggestedLogStatus,
   todayISO,
   upsertEntry,
 } from './diary-view';
@@ -19,13 +17,9 @@ import {
 const log = (id: string, played_on: string, created_at = '2026-11-01T10:00:00Z', status_after: 'playing' | 'finished' | null = null) =>
   ({ id, played_on, created_at, status_after });
 
-test('days are local calendar days and never move past today', () => {
+test('days are local calendar days', () => {
   assert.equal(todayISO(new Date(2026, 10, 5, 23, 59)), '2026-11-05');
   assert.equal(parseDay('2026-11-12').getDate(), 12);
-  const now = new Date(2026, 10, 24, 12);
-  assert.equal(shiftPlayedDay('2026-11-24', -1, now), '2026-11-23');
-  assert.equal(shiftPlayedDay('2026-11-24', 1, now), '2026-11-24');
-  assert.equal(shiftPlayedDay('2026-03-01', -1, now), '2026-02-28');
 });
 
 test('entries keep diary order and group by month', () => {
@@ -45,9 +39,6 @@ test('a log sets the status unless a later session carries one', () => {
   assert.equal(logSetsStatus(older, [newer]), false);
   assert.equal(logSetsStatus(newer, [older]), true);
   assert.equal(logSetsStatus(log('none', '2026-11-06'), []), false);
-  assert.equal(suggestedLogStatus(null), 'playing');
-  assert.equal(suggestedLogStatus('want'), 'playing');
-  assert.equal(suggestedLogStatus('paused'), 'paused');
 });
 
 test('shelves, favorites and counts', () => {

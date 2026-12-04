@@ -30,7 +30,7 @@ export interface LibraryEntry<G> {
   game: G;
   status: GameStatus | null;
   rating: number | null;
-  liked: boolean;
+  liked?: boolean;
   updated_at: string;
 }
 
