@@ -113,6 +113,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   useModalCloseFallback();
 
   useEffect(() => {
+    const root = document.documentElement;
+    root.dataset.phoneTabbar = String(phoneTabBar);
+    return () => {
+      delete root.dataset.phoneTabbar;
+    };
+  }, [phoneTabBar]);
+
+  useEffect(() => {
     if (!backgroundOnly) return;
     document
       .querySelector<HTMLButtonElement>("button[aria-label='Fechar novidades']")

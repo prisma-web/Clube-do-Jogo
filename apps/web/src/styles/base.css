@@ -356,3 +356,13 @@ img[data-arrival="late"],
 :root[data-reduce-motion="true"] .ui-skeleton {
   animation: ui-fade-in 160ms ease-out 400ms both;
 }
+@supports (overflow-clip-margin: 2rem) {
+  :root:not([data-restoring-scroll])
+    main
+    :is(ul, ol):not(.overflow-x-auto, .flex:not(.flex-col))
+    > li:not(:focus-within) {
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto 10rem;
+    overflow-clip-margin: 2rem;
+  }
+}

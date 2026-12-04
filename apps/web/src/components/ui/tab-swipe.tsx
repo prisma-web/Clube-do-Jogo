@@ -140,7 +140,7 @@ function play(el: HTMLElement, frames: Keyframe[], options: KeyframeAnimationOpt
   return animation;
 }
 
-function glide(el: HTMLElement | null, x: number, opacity: number, velocity = 0) {
+function glide(el: HTMLElement | null, x: number, opacity: number) {
   stopRunning();
   if (!el) return;
   if (prefersReducedMotion() || !x) {
@@ -148,7 +148,7 @@ function glide(el: HTMLElement | null, x: number, opacity: number, velocity = 0)
     else place(el, 0, 1);
     return;
   }
-  const xs = [...sampleSpring(spring(x, velocity, 0, SETTLE, { overshoot: false }), (value) => Math.abs(value) < 0.5), 0];
+  const xs = [...sampleSpring(spring(x, 0, 0, SETTLE, { overshoot: false }), (value) => Math.abs(value) < 0.5), 0];
   play(
     el,
     xs.map((value) => frame(value, Math.min(1, opacity + (1 - opacity) * (1 - value / x)))),
