@@ -3,6 +3,7 @@ import { Alert, Text, TextInput, View } from 'react-native';
 import { Button } from '@/components/Button';
 import { Sheet, SheetScrollView } from '@/components/Sheet';
 import { SheetRow } from '@/components/SheetRow';
+import { useSheetLayer } from '@/hooks/use-sheet-layer';
 import { radii, spacing, themedStyles, useThemeColors } from '@/theme';
 import { shareProfile } from './share-profile';
 import { useBlock, useReport, useSharedClub } from './use-profile-safety';
@@ -14,7 +15,7 @@ export function ProfileMenu({ profileId, name, onClose }: { profileId: string; n
   const styles = useStyles();
   const block = useBlock(profileId);
   const club = useSharedClub(profileId);
-  const [reporting, setReporting] = useState(false);
+  const { layer, open } = useSheetLayer<'menu' | 'report'>('menu');
 
   function confirmBlock() {
     Alert.alert(`Bloquear ${name}?`, 'Vocês deixam de se seguir e de ver o perfil um do outro.', [
@@ -30,13 +31,14 @@ export function ProfileMenu({ profileId, name, onClose }: { profileId: string; n
     ]);
   }
 
-  if (reporting && club.data) return <ReportSheet profileId={profileId} clubId={club.data} name={name} onClose={onClose} />;
+  if (layer === 'report' && club.data) return <ReportSheet profileId={profileId} clubId={club.data} name={name} onClose={onClose} />;
+  if (layer !== 'menu') return null;
   return (
     <Sheet visible title={name} onClose={onClose}>
       <View style={styles.rows}>
         <SheetRow icon="share-outline" label="Compartilhar perfil" onPress={() => void shareProfile(profileId)} />
         <SheetRow icon="ban-outline" label="Bloquear" disabled={block.isPending} onPress={confirmBlock} />
-        {club.data ? <SheetRow icon="flag-outline" label="Denunciar" onPress={() => setReporting(true)} /> : null}
+        {club.data ? <SheetRow icon="flag-outline" label="Denunciar" onPress={() => open('report')} /> : null}
       </View>
     </Sheet>
   );

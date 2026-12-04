@@ -43,7 +43,7 @@ export function GotyScreen() {
   const edition = useGotyEdition();
   return (
     <Page width="lg" className="space-y-4">
-      <BackLink fallbackHref="/" />
+      <BackLink fallbackHref="/inicio" />
       <QueryState
         query={edition}
         skeleton={<Skeleton className="h-[27rem] rounded-[calc(var(--r-card)+6px)]" />}

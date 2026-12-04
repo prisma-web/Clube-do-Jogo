@@ -1,5 +1,5 @@
 import { Tabs } from 'expo-router';
-import { MainHeader } from '@/components/AppHeader';
+import { MainHeader } from '@/components/MainHeader';
 import { MainTabBar } from '@/components/TabBar';
 import { useUiSignal } from '@/features/themes/scene-context';
 import { MAIN_TABS } from '@/lib/main-tabs';

@@ -2,9 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { Animated, Easing, FlatList, Pressable, Text, TextInput, View } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { Stack, useRouter } from 'expo-router';
 import { Screen } from '@/components/Screen';
-import { AppHeader } from '@/components/AppHeader';
 import { AddGameToVoteSheet } from '@/components/AddGameToVoteSheet';
 import { Chip } from '@/components/Chip';
 import { PlacementMedal } from '@/components/PlacementMedal';
@@ -21,7 +20,7 @@ import { NoClubState } from '@/features/clubs';
 import { VotingDeckGate } from '@/features/voting/VotingDeckGate';
 import { useBacklog, useRanking, useVote } from '@/state/queries';
 import { usePersistentState } from '@/hooks/use-persistent-state';
-import { decorInk, decorPanel, decorSquare, themedStyles, useThemeColors, useThemeDecor, radii, spacing, typography } from '@/theme';
+import { decorPanel, decorSquare, pressedStyle, themedStyles, useThemeColors, radii, spacing, typography } from '@/theme';
 import { AvatarStack } from '@/features/club/CycleHero';
 import {
   emptyChoiceProfiles,
@@ -82,7 +81,6 @@ export default function RankingScreen() {
 
 function RankingContent() {
   const colors = useThemeColors();
-  const decor = useThemeDecor();
   const styles = useStyles();
   const router = useRouter();
   const { userId, clubId, isAdmin, isHistorical, selectedMonth } = useApp();
@@ -226,6 +224,16 @@ function RankingContent() {
 
   return (
     <>
+      <Stack.Screen
+        options={{
+          title: `Votação para ${formatMonth(voteMonth, { includeYear: isHistorical })}`,
+          headerRight: isHistorical ? undefined : () => (
+            <Pressable onPress={() => setAddSheetOpen(true)} accessibilityRole="button" accessibilityLabel="Adicionar jogo à votação" style={pressedStyle(styles.addButton)}>
+              <Ionicons name="add" size={26} color={colors.foreground} />
+            </Pressable>
+          ),
+        }}
+      />
       <Screen scroll={false} edges={[]}>
         <FlatList
           style={styles.flatList}
@@ -251,21 +259,7 @@ function RankingContent() {
           keyboardShouldPersistTaps="handled"
           ListHeaderComponent={
             <View>
-              <AppHeader
-                title={`Votação para ${formatMonth(voteMonth, { includeYear: isHistorical })}`}
-                subtitle={isHistorical ? 'Resultado preservado do ciclo encerrado' : 'Vote nos jogos do próximo ciclo'}
-                right={!isHistorical ? (
-                  <Pressable
-                    onPress={() => setAddSheetOpen(true)}
-                    accessibilityRole="button"
-                    accessibilityLabel="Adicionar jogo à votação"
-                    style={styles.addButton}
-                  >
-                    <Ionicons name="add" size={20} color={decor?.onInk ?? colors.violet300} />
-                  </Pressable>
-                ) : undefined}
-              />
-
+              {isHistorical ? <Text style={styles.preserved}>Resultado preservado do ciclo encerrado</Text> : null}
               {showFilters ? (
                 <>
                   <View style={styles.searchField}>
@@ -399,17 +393,8 @@ function RankingContent() {
 }
 
 const useStyles = themedStyles((colors, { decor }) => ({
-  addButton: {
-    width: 48,
-    height: 48,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: colors.hairline,
-    backgroundColor: colors.surfaceSoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-    ...decorInk(decor, 'control'),
-  },
+  addButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  preserved: { ...typography.small, color: colors.zinc400, marginBottom: spacing.md },
   errorBanner: {
     position: 'absolute',
     left: spacing.lg,

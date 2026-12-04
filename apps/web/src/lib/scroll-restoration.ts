@@ -1,6 +1,7 @@
 import { prefersReducedMotion } from "./motion";
 
 const KEY_FIELD = "__clubeScrollKey";
+const APP_BACK_FIELD = "__clubeHasAppBack";
 const STORAGE_KEY = "clube-do-jogo:scroll-positions";
 const MAX_ENTRIES = 150;
 const GIVE_UP_MS = 3_000;
@@ -12,7 +13,6 @@ type Pending = { goal: Goal; path: string; until: number; reachedAt: number | nu
 type Visit = { search: string; y: number };
 
 let installed = false;
-let landingKey: string | null = null;
 let positions: Map<string, number> | null = null;
 let pending: Pending | null = null;
 let renderedPath: string | null = null;
@@ -194,18 +194,27 @@ function onPopState(event: PopStateEvent) {
   restore({ y: saved ?? 0, keepRoom: true });
 }
 
-function wrapPushState() {
+function withAppBack(data: unknown): Record<string, unknown> {
+  return { ...(data as Record<string, unknown> | null), [APP_BACK_FIELD]: true };
+}
+
+export function hasAppBack() {
+  return Boolean((window.history.state as Record<string, unknown> | null)?.[APP_BACK_FIELD]);
+}
+
+function wrapHistory() {
   const original = window.history.pushState;
+  const originalReplace = window.history.replaceState;
+  window.history.replaceState = function replaceState(this: History, data: unknown, unused: string, url?: string | URL | null) {
+    return originalReplace.call(this, hasAppBack() ? withAppBack(data) : data, unused, url);
+  };
   window.history.pushState = function pushState(this: History, data: unknown, unused: string, url?: string | URL | null) {
     if (pending) stopRestoring();
     else if (!currentKey(false)) save(currentKey(true), lastY);
     remember();
     persist();
-    let next = data;
-    if (next && typeof next === "object" && KEY_FIELD in next) {
-      next = { ...(next as Record<string, unknown>) };
-      delete (next as Record<string, unknown>)[KEY_FIELD];
-    }
+    const next = withAppBack(data);
+    delete next[KEY_FIELD];
     return original.call(this, next, unused, url);
   };
 }
@@ -216,13 +225,12 @@ export function installScrollRestoration() {
   if (installed) return;
   installed = true;
   window.history.scrollRestoration = "manual";
-  wrapPushState();
+  wrapHistory();
   window.addEventListener("scroll", onScroll, { passive: true });
   window.addEventListener("popstate", onPopState);
   window.addEventListener("pagehide", persist);
   for (const type of INTERACTIONS) window.addEventListener(type, onInteraction, { capture: true, passive: true });
   const key = currentKey(true);
-  landingKey = key;
   lastY = window.scrollY;
   const saved = store().get(key);
   const section = hashSection();
@@ -293,8 +301,4 @@ export function revealElement(element: Element | null | undefined, block: Scroll
 export function holdPageScroll() {
   const y = window.scrollY;
   queueMicrotask(() => moveWithinPage(y));
-}
-
-export function isLandingEntry() {
-  return landingKey !== null && currentKey(false) === landingKey;
 }

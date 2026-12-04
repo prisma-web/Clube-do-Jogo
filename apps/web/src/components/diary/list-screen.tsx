@@ -31,6 +31,7 @@ import { PersonalScope, useDiary } from "./scope";
 import { useDiaryActions } from "./use-diary-actions";
 
 const LISTS_HREF = "/biblioteca/listas";
+const COMMUNITY_LISTS_HREF = "/jogos?em=listas";
 
 function ListSkeleton() {
   return (
@@ -305,7 +306,7 @@ function Detail({ detail }: { detail: ListDetail }) {
 }
 
 function Screen({ listId }: { listId: string }) {
-  const { supabase, isDemo } = useDiary();
+  const { supabase, userId, isDemo } = useDiary();
   const query = useStaleQuery<ListDetail | null>(
     diaryKeys.list(listId),
     () => (isDemo ? Promise.resolve(null) : fetchListDetail(supabase, listId)),
@@ -314,7 +315,7 @@ function Screen({ listId }: { listId: string }) {
   );
   return (
     <div className="mx-auto w-full max-w-3xl">
-      <BackLink fallbackHref={LISTS_HREF} label="Listas" />
+      <BackLink fallbackHref={userId && query.data?.list.owner_id === userId ? LISTS_HREF : COMMUNITY_LISTS_HREF} label="Listas" />
       <div className="mt-1">
         {query.data === null ? (
           <EmptyState
@@ -322,8 +323,8 @@ function Screen({ listId }: { listId: string }) {
             title="Lista não encontrada"
             message="Ela pode ser privada, só para seguidores, ou ter sido excluída."
             action={
-              <ButtonLink href={LISTS_HREF} variant="tinted">
-                Ver suas listas
+              <ButtonLink href={COMMUNITY_LISTS_HREF} variant="tinted">
+                Ver listas
               </ButtonLink>
             }
           />

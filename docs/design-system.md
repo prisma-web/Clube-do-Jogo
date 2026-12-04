@@ -262,7 +262,7 @@ mesmo padrão apareça, de preferência no componente compartilhado.
 | `components/meetings` | encontros: `useMeetings`, folhas de criar/editar e as peças (`DateTile`, `RsvpButtons`, `RsvpMenu` para trocar a resposta no lugar, `MeetingFacts`, pílulas de estado). |
 | `components/conversation` | conversa do clube, do ciclo e do encontro: `Conversation`, `MessageBubble`, `MessageRow` + `MessageFrame` (o balão e o ritmo, também na prévia do clube), `Composer`, `useThread`. Agrupamento: `groupThreadMessages`. |
 | `components/notifications` | central de notificações (o sino). |
-| `components/goty` | GOTY da conta (docs/goty.md): `GotyScreen` (herói, Bolão e Seu GOTY), `GotyHero`, `GotyGuessSheet` (uma categoria por vez), `GotyClubCard` (cartão da página do clube), `GotyAudienceFilter` (Meus clubes / Quem eu sigo), `GotyPickerSheet` e `NomineeArt` (capa do indicado ou, sem capa, ícone do tipo e nome sobre o fill; `compact` só o ícone). Só tokens do tema, sem dourado próprio. |
+| `components/goty` | GOTY da conta (docs/goty.md): `GotyScreen` (herói, Bolão e Seu GOTY), `GotyHero`, `GotyGuessSheet` (uma categoria por vez), `GotyClubCard` (cartão do Início), `GotyAudienceFilter` (Meus clubes / Quem eu sigo), `GotyPickerSheet` e `NomineeArt` (capa do indicado ou, sem capa, ícone do tipo e nome sobre o fill; `compact` só o ícone). Só tokens do tema, sem dourado próprio. |
 
 ### Imagem do clube
 
@@ -335,9 +335,9 @@ mesmo padrão apareça, de preferência no componente compartilhado.
 - **Perfil e ajustes:** a foto abre Ajustes, cujo primeiro item é o cartão do perfil (`/perfil`); depois
   Aparência, Notificações, Meus consoles, Privacidade e conta.
 - **Página do clube (`/c/[slug]`):** quatro abas (`TabBar`, `?aba=`, nomes em `clubTabLabels`). **Agora**: jogo do
-  ciclo, GOTY, próximo encontro e conversa. **Votação**: a votação inteira. **Membros**: quem é do clube, como
+  ciclo, próximo encontro e conversa. **Votação**: a votação inteira. **Membros**: quem é do clube, como
   está no jogo do ciclo, convidar e administrar. **Estante**: meses fechados e selos. Só a aba aberta busca
-  dados. Trocar de clube mantém a aba. Encontros, conversa, convites, ajustes, GOTY e um ciclo passado são
+  dados. Trocar de clube mantém a aba. Encontros, conversa, convites, ajustes e um ciclo passado são
   páginas próprias.
 - **Desktop (≥ 900 px):** sidebar flutuante de vidro: sino no topo, Início, "Clubes" (badges e "+"), Buscar,
   Biblioteca; menu da conta no rodapé.

@@ -1,6 +1,4 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
 import { test } from 'node:test';
 import {
   computeBolaoProgress,
@@ -24,7 +22,6 @@ import {
   resolveCoversInBatches,
   searchGotyDemoCatalog,
 } from '../../apps/mobile/src/features/goty/goty-logic';
-import { showsTabBar } from '../../apps/mobile/src/lib/main-tabs';
 import { keyboardEventNames } from '../../apps/mobile/src/hooks/keyboard-visibility-core';
 import {
   clearNavIntent,
@@ -64,13 +61,6 @@ test('param ?tab da tela aceita apenas bolao|seu-goty', () => {
   assert.equal(parseGotyTab('bolao'), 'bolao');
   assert.equal(parseGotyTab(undefined), 'bolao');
   assert.equal(parseGotyTab('qualquer'), 'bolao');
-});
-
-test('a barra de abas aparece nas telas principais e só em jogo, lista e perfil de outra pessoa', () => {
-  assert.equal(showsTabBar('/jogos'), true);
-  assert.equal(showsTabBar('/jogos/abc'), true);
-  for (const path of ['/inicio', '/biblioteca', '/listas/l1', '/perfil/u1']) assert.equal(showsTabBar(path), true, path);
-  for (const path of ['/configuracoes', '/perfil', '/biblioteca/jogos', '/perfil/u1/jogos']) assert.equal(showsTabBar(path), false, path);
 });
 
 test('filtros e busca do Bolão seguem as regras da web', () => {

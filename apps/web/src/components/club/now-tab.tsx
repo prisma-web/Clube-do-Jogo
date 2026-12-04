@@ -8,7 +8,6 @@ import { ConversationCard, NextMeetingCard } from "@/components/club/club-cards"
 import { CycleActions, CycleHero } from "@/components/club/cycle-hero";
 import { useClub } from "@/components/club-provider";
 import { useThread } from "@/components/conversation/use-thread";
-import { GotyClubCard } from "@/components/goty/goty-club-card";
 import { MeetingCreateSheet } from "@/components/meetings/meeting-sheets";
 import { useMeetings } from "@/components/meetings/use-meetings";
 import { useClassProgress, type ClassProgressRow } from "@/components/progress-list";
@@ -85,10 +84,7 @@ export function NowTab({ onOpenMembers }: { onOpenMembers: () => void }) {
         <div className="order-2 min-w-0 min-[900px]:order-none">
           <ConversationCard base={base} thread={thread} open={Boolean(activeCycle)} />
         </div>
-        <div className="flex min-w-0 flex-col gap-4 min-[900px]:gap-5">
-          <GotyClubCard />
-          <NextMeetingCard base={base} meetings={meetings} onCreate={() => setCreateOpen(true)} />
-        </div>
+        <NextMeetingCard base={base} meetings={meetings} onCreate={() => setCreateOpen(true)} />
       </div>
 
       {clubId && (

@@ -26,7 +26,6 @@ import { prefetchStaleQuery, queryKey } from "@/hooks/use-stale-query";
 import { useLastClub } from "@/hooks/use-last-club";
 import { useNotificationBadges } from "@/hooks/use-notification-badges";
 import { useModalCloseFallback } from "@/hooks/use-close-request";
-import { isLandingEntry } from "@/lib/scroll-restoration";
 import { CosmicAmbienceController } from "./cosmic-ambience-controller";
 import { CosmicBackdrop } from "./cosmic-backdrop";
 import { CosmicInteractionSounds } from "./cosmic-interaction-sounds";
@@ -111,11 +110,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const sideMenus = useTabMenus(menuSpecs, "menu");
   const retap = useTabRetap();
   useModalCloseFallback();
-
-  useEffect(() => {
-    if (isLandingEntry() || window.history.state?.__clubeHasAppBack) return;
-    window.history.replaceState({ ...window.history.state, __clubeHasAppBack: true }, "");
-  }, [pathname]);
 
   useEffect(() => {
     if (!backgroundOnly) return;
