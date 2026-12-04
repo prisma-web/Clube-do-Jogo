@@ -4,21 +4,38 @@ import { GameCollection, GameViewToggle, useGameHandlers } from '@/components/Ga
 import { Screen } from '@/components/Screen';
 import { EmptyState, ErrorState, LoadingState } from '@/components/StateViews';
 import { ListCard } from '@/features/diary/ListCard';
+import { ProfileTheme } from '@/features/profile/ProfileTheme';
 import { PROFILE_SECTIONS, parseProfileSection, publicLists } from '@/features/profile/profile-sections';
 import { ReviewCard } from '@/features/profile/ReviewCard';
 import { useRecentGames, useReviews } from '@/features/profile/use-public-logs';
 import { useLists } from '@/state/diary-queries';
-import { spacing, themedStyles } from '@/theme';
+import { spacing, themedStyles, themeFontStyle, useNativeTheme } from '@/theme';
 
 export default function ProfileSectionScreen() {
-  const styles = useStyles();
   const { id, ver } = useLocalSearchParams<{ id: string; ver?: string }>();
+  return (
+    <ProfileTheme profileId={String(id)}>
+      <ProfileSection userId={String(id)} ver={ver} />
+    </ProfileTheme>
+  );
+}
+
+function ProfileSection({ userId, ver }: { userId: string; ver?: string }) {
+  const styles = useStyles();
+  const { colors, shape } = useNativeTheme();
   const section = parseProfileSection(ver);
   const Content = { jogos: Games, resenhas: Reviews, listas: Lists }[section];
   return (
     <Screen scroll={false} edges={[]} contentContainerStyle={styles.noPad}>
-      <Stack.Screen options={{ title: PROFILE_SECTIONS[section] }} />
-      <Content userId={String(id)} />
+      <Stack.Screen
+        options={{
+          title: PROFILE_SECTIONS[section],
+          headerStyle: { backgroundColor: colors.background },
+          headerTintColor: colors.foreground,
+          headerTitleStyle: { fontWeight: '800', fontSize: 17, ...themeFontStyle(shape) },
+        }}
+      />
+      <Content userId={userId} />
     </Screen>
   );
 }

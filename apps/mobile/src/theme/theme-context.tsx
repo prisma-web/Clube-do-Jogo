@@ -28,6 +28,16 @@ const scenes: Partial<Record<ThemeId, ThemeSceneId>> = {
   'cosmic-campfire': 'cosmic',
 };
 
+function themeLook(id: ThemeId) {
+  return {
+    id,
+    colors: themePalettes[id],
+    shape: themeShapes[id],
+    isLight: lightThemeIds.includes(id),
+    scene: scenes[id] || 'none',
+  } satisfies Partial<NativeTheme>;
+}
+
 function buildTheme(
   id: ThemeId,
   options: { userReduceMotion: boolean; systemReduceMotion: boolean; audioEnabled: boolean; appActive: boolean },
@@ -35,11 +45,7 @@ function buildTheme(
   const reduceMotion = options.userReduceMotion || options.systemReduceMotion;
   const usesAudio = id === 'cosmic-campfire';
   return {
-    id,
-    colors: themePalettes[id],
-    shape: themeShapes[id],
-    isLight: lightThemeIds.includes(id),
-    scene: scenes[id] || 'none',
+    ...themeLook(id),
     usesAudio,
     appActive: options.appActive,
     systemReduceMotion: options.systemReduceMotion,
@@ -72,6 +78,16 @@ export function ThemeProvider({ children }: { children: React.ReactNode }): Reac
     }),
     [appActive, preferences.audioEnabled, preferences.reduceMotion, preferences.themeId, systemReduceMotion],
   );
+  return <ThemeContexts theme={theme}>{children}</ThemeContexts>;
+}
+
+export function ThemeScope({ themeId, children }: { themeId: ThemeId; children: React.ReactNode }): React.ReactElement {
+  const outer = useNativeTheme();
+  const theme = React.useMemo(() => ({ ...outer, ...themeLook(themeId) }), [outer, themeId]);
+  return <ThemeContexts theme={theme}>{children}</ThemeContexts>;
+}
+
+function ThemeContexts({ theme, children }: { theme: NativeTheme; children: React.ReactNode }) {
   return (
     <ThemeIdContext.Provider value={theme.id}>
       <ThemeContext.Provider value={theme}>{children}</ThemeContext.Provider>

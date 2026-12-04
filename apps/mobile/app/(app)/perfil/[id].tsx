@@ -1,6 +1,7 @@
 import { useLocalSearchParams } from 'expo-router';
 import { WithTabBar } from '@/components/TabBar';
 import { ProfileScreen } from '@/features/profile/ProfileScreen';
+import { ProfileTheme } from '@/features/profile/ProfileTheme';
 import { useApp } from '@/state/app-provider';
 
 export default function MemberProfileScreen() {
@@ -8,5 +9,9 @@ export default function MemberProfileScreen() {
   const { userId } = useApp();
   const profileId = String(id);
   const screen = <ProfileScreen key={profileId} profileId={profileId} />;
-  return profileId === userId ? screen : <WithTabBar>{screen}</WithTabBar>;
+  return (
+    <ProfileTheme profileId={profileId}>
+      {profileId === userId ? screen : <WithTabBar>{screen}</WithTabBar>}
+    </ProfileTheme>
+  );
 }
