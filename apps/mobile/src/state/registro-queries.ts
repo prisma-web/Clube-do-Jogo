@@ -1,12 +1,14 @@
 import { useCallback, useMemo } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import {
+  fetchFollowedRegistros,
   fetchRegistros,
   removeRegistro,
   saveRegistro,
   saveWant,
   undoRegistro,
   type DataSupabaseClient,
+  type FollowedRegistro,
   type RegistroResult,
   type RegistroTarget,
 } from '@clube-do-jogo/data';
@@ -52,6 +54,15 @@ export function useGameRegistros(gameId: string | null | undefined) {
     queryFn: () => (context.isDemo
       ? context.queryClient.getQueryData<GameRegistros>(queryKey) ?? NOTHING
       : fetchRegistros(account(), { userId: context.userId!, gameId: gameId! })),
+  });
+}
+
+export function useFollowedRegistros(gameId: string) {
+  const { ready, userId, isDemo, sessionEpoch } = useAppInternal();
+  return useQuery<FollowedRegistro[], Error>({
+    queryKey: ['diary', sessionEpoch, userId, 'followed', gameId],
+    enabled: ready && Boolean(userId) && !isDemo,
+    queryFn: () => fetchFollowedRegistros(account(), gameId),
   });
 }
 

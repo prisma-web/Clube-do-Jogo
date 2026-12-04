@@ -75,6 +75,7 @@ export const ratingScaleLabels: Readonly<Record<RatingScale, string>> = {
 export const registroLabels = {
   section: 'Seus registros',
   all: 'Ver todos',
+  followed: 'Quem você segue',
   add: 'Adicionar',
   edit: 'Editar registro',
   remove: 'Apagar registro',

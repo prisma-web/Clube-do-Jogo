@@ -29,7 +29,7 @@ import {
   useGameClubRelations,
   type GameClubRelation,
 } from '@/state/diary-queries';
-import { useGameRegistros } from '@/state/registro-queries';
+import { useFollowedRegistros, useGameRegistros } from '@/state/registro-queries';
 import { ScreenshotsCarousel } from '@/features/media/ScreenshotsCarousel';
 import { ImageGalleryModal } from '@/features/media/ImageGalleryModal';
 import { MugshotsGrid } from '@/features/media/MugshotsGrid';
@@ -41,7 +41,7 @@ import { getCanonicalGameUrl } from '@/features/media/canonical-url';
 import { useGameActions } from '@/features/diary/game-actions-context';
 import { GameTiles } from '@/features/diary/GameTiles';
 import { RegistroActions } from '@/features/diary/RegistroActions';
-import { RegistroRow } from '@/features/diary/RegistroRow';
+import { FollowedRegistroRow, RegistroRow } from '@/features/diary/RegistroRow';
 import { gameStatusMeta } from '@/features/diary/status-meta';
 import { pressedStyle, radii, spacing, themedStyles, typography, useThemeColors } from '@/theme';
 
@@ -70,6 +70,7 @@ function GameDetail() {
   const libraryQuery = useLibrary();
   const mugshotsQuery = useGameMugshots(gameId);
   const registros = useGameRegistros(gameId);
+  const followed = useFollowedRegistros(gameId);
   const relations = useGameClubRelations(gameId);
   const updateProfile = useUpdateProfile();
 
@@ -97,7 +98,7 @@ function GameDetail() {
     return [...byLabel.values()].sort((a, b) => Number(b.owned) - Number(a.owned) || a.index - b.index);
   }, [game?.platforms, game?.platform_ids, ownedPlatformIds]);
 
-  const detailsPending = mediaQuery.isLoading || registros.isLoading || relations.isLoading;
+  const detailsPending = mediaQuery.isLoading || registros.isLoading || followed.isLoading || relations.isLoading;
   const detailsLate = useLoaderVisible(detailsPending);
   const [openedId, setOpenedId] = useState<string | null>(null);
   if (openedId !== gameId && !gameQuery.isLoading && (!detailsPending || detailsLate)) setOpenedId(gameId);
@@ -259,6 +260,22 @@ function GameDetail() {
               </Pressable>
               <View style={styles.card}>
                 <RegistroRow registro={latest} onPress={() => actions.edit(diaryGame, latest)} />
+              </View>
+            </View>
+          ) : null}
+
+          {followed.data?.length ? (
+            <View style={styles.section}>
+              <Text style={styles.sectionTitle}>{registroLabels.followed}</Text>
+              <View style={styles.card}>
+                {followed.data.map((item, index) => (
+                  <FollowedRegistroRow
+                    key={item.registro.id}
+                    followed={item}
+                    separated={index > 0}
+                    onPress={() => router.push({ pathname: '/(app)/perfil/[id]', params: { id: item.user.id } })}
+                  />
+                ))}
               </View>
             </View>
           ) : null}

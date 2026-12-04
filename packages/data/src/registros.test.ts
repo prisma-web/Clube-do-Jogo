@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { RegistroChange } from '@clube-do-jogo/domain';
 import { DataError } from './errors';
-import { fetchRatingScale, removeRegistro, saveRegistro, saveWant } from './registros';
+import { fetchFollowedRegistros, fetchRatingScale, removeRegistro, saveRegistro, saveWant } from './registros';
 import type { DataSupabaseClient } from './supabase';
 
 type Answer = { data?: unknown; error?: { code: string; message?: string; hint?: string } };
@@ -69,4 +69,14 @@ test('"Quero jogar" never replaces a game already played', async () => {
 test('ratings are in stars unless the person chose otherwise', async () => {
   for (const [row, scale] of [[null, 5], [{}, 5], [{ rating_scale: 10 }, 10]] as const)
     assert.equal(await fetchRatingScale(fake({}, { account_preferences: [{ data: row }] }).supabase, 'u'), scale);
+});
+
+test('a game shows the latest registro of each person the reader follows', async () => {
+  const log = (id: string, user_id: string) => ({ id, user_id, status_after: 'finished', played_on: '2026-12-01', rating: 8, review: null, spoiler: false, created_at: '' });
+  const { supabase } = fake({ data: ['ana', 'bia'] }, {
+    game_logs: [{ data: [log('2', 'bia'), log('1', 'bia'), log('3', 'ana')] }],
+    profiles: [{ data: [{ id: 'ana', name: 'Ana', avatar_url: null, avatar_crop: null }, { id: 'bia', name: null, avatar_url: null, avatar_crop: null }] }],
+  });
+  assert.deepEqual((await fetchFollowedRegistros(supabase, 'g')).map(({ user, registro }) => [user.name, registro.id]), [['Membro', '2'], ['Ana', '3']]);
+  assert.deepEqual(await fetchFollowedRegistros(fake({ data: [] }).supabase, 'g'), []);
 });

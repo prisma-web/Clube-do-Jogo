@@ -1,4 +1,4 @@
-import { DEFAULT_RATING_SCALE, sortRegistros, UNDATED_DAY, type GameLog, type GameRegistros, type GameStatus, type RatingScale, type RegistroChange } from '@clube-do-jogo/domain';
+import { DEFAULT_RATING_SCALE, normalizeAvatarCrop, sortRegistros, UNDATED_DAY, type AvatarCrop, type GameLog, type GameRegistros, type GameStatus, type RatingScale, type RegistroChange } from '@clube-do-jogo/domain';
 import { withDataErrors } from './errors';
 import type { DataSupabaseClient, Json } from './supabase';
 
@@ -14,6 +14,12 @@ export interface RegistroTarget {
   gameId: string;
 }
 
+export interface FollowedRegistro {
+  user: { id: string; name: string; avatar_url: string | null; avatar_crop: AvatarCrop };
+  registro: Pick<GameLog, 'id' | 'user_id' | 'status_after' | 'played_on' | 'rating' | 'review' | 'spoiler' | 'created_at'>;
+}
+
+const FOLLOWED_LIMIT = 5;
 const SAVE_FAILED = 'Não foi possível salvar o registro.';
 const isMissing = (error: { code?: string } | null) => error?.code === 'PGRST202';
 
@@ -31,6 +37,29 @@ export function fetchRegistros(supabase: DataSupabaseClient, { userId, gameId }:
     if (status.error) throw status.error;
     if (logs.error) throw logs.error;
     return { status: (status.data?.status as GameStatus | undefined) ?? null, registros: sortRegistros(logs.data as unknown as GameLog[]) };
+  });
+}
+
+export function fetchFollowedRegistros(supabase: DataSupabaseClient, gameId: string): Promise<FollowedRegistro[]> {
+  return withDataErrors('ler registros de quem você segue', 'Não foi possível carregar os registros de quem você segue.', async () => {
+    const followees = await supabase.rpc('my_followee_ids');
+    if (followees.error) throw followees.error;
+    if (!followees.data?.length) return [];
+    const logs = await supabase.from('game_logs')
+      .select('id,user_id,status_after,played_on,rating,review,spoiler,created_at')
+      .eq('game_id', gameId).in('user_id', followees.data).not('status_after', 'is', null)
+      .order('created_at', { ascending: false }).limit(50);
+    if (logs.error) throw logs.error;
+    const latest = new Map<string, FollowedRegistro['registro']>();
+    for (const log of logs.data as FollowedRegistro['registro'][]) if (!latest.has(log.user_id)) latest.set(log.user_id, log);
+    const shown = [...latest.values()].slice(0, FOLLOWED_LIMIT);
+    if (!shown.length) return [];
+    const people = await supabase.from('profiles').select('id,name,avatar_url,avatar_crop').in('id', shown.map(({ user_id }) => user_id));
+    if (people.error) throw people.error;
+    return shown.flatMap(registro => {
+      const person = people.data.find(({ id }) => id === registro.user_id);
+      return person ? [{ user: { ...person, name: person.name ?? 'Membro', avatar_crop: normalizeAvatarCrop(person.avatar_crop as Partial<AvatarCrop> | null) }, registro }] : [];
+    });
   });
 }
 
