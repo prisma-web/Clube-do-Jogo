@@ -12,6 +12,7 @@ import {
   formatStarsNumber,
   shelfFacets,
   type GameStatus,
+  type LibraryEntry,
   type ShelfFilters,
   type ShelfOrder,
 } from "@clube-do-jogo/domain";
@@ -34,7 +35,7 @@ import { SearchField } from "@/components/ui/search-field";
 import { RowSelect, type SelectOption } from "@/components/ui/select";
 import { Sheet } from "@/components/ui/sheet";
 import { replaceUrlParams, useUrlParams } from "@/hooks/use-url-state";
-import { countGames, type ShelfEntry } from "@/lib/diary";
+import { countGames, type DiaryGame } from "@/lib/diary";
 import { useLibrary } from "./use-library";
 
 const ORDERS = Object.entries(SHELF_ORDER_LABELS) as Array<[ShelfOrder, string]>;
@@ -74,7 +75,7 @@ function useFilters() {
   };
 }
 
-function shelfEntry({ game, rating, liked }: ShelfEntry): GameEntry {
+function shelfEntry({ game, rating, liked }: LibraryEntry<DiaryGame>): GameEntry {
   return {
     game,
     meta: (rating || liked) && (
@@ -112,7 +113,7 @@ function FilterSheet({
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  entries: readonly ShelfEntry[];
+  entries: readonly LibraryEntry<DiaryGame>[];
   filters: ShelfFilters;
   onClear: () => void;
   onEditConsoles: () => void;
@@ -169,8 +170,7 @@ export const LibraryGames = personal(function LibraryGames() {
   const [adding, setAdding] = useState(false);
   const [organizing, setOrganizing] = useState(false);
 
-  const pool = filters.status ? entries : everything;
-  const games = useMemo(() => filterShelf(pool, filters, favoriteIds).map(shelfEntry), [favoriteIds, filters, pool]);
+  const games = useMemo(() => filterShelf(everything, filters, favoriteIds).map(shelfEntry), [everything, favoriteIds, filters]);
   const statusOf = useMemo(() => new Map(entries.map((entry) => [entry.game.id, entry.status])), [entries]);
   const counts = useMemo(() => {
     const totals = new Map<GameStatus, number>();

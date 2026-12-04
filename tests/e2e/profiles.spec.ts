@@ -142,7 +142,7 @@ test("my profile shows what others see, and Privacidade previews it for anyone a
 });
 
 test.describe("signed out", () => {
-  test("a visitor opens a profile, a game page and Explorar, but a club asks to sign in", async ({
+  test("a visitor opens a profile, a game page and Buscar, but a club asks to sign in", async ({
     page,
   }) => {
     const { person, reviews, games } = await diarist(page);
@@ -196,7 +196,7 @@ test.describe("signed out", () => {
     await page.goto("/jogos");
     await settle(page);
     await expect(
-      page.getByRole("heading", { level: 1, name: "Explorar" }),
+      page.getByRole("heading", { level: 1, name: "Buscar" }),
     ).toBeVisible();
     await page.getByRole("searchbox", { name: "Buscar jogos" }).fill("Port");
     await expect(
@@ -253,7 +253,7 @@ test("signing in from a game page returns to it, and signing out ends the sessio
       ),
     )
     .toBe(false);
-  await page.goto("/diario");
+  await page.goto("/biblioteca");
   await expect(
     page.getByRole("textbox", { name: "E-mail", exact: true }),
   ).toBeVisible();

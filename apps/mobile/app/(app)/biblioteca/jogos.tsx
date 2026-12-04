@@ -8,6 +8,7 @@ import {
   activeShelfFilters,
   filterShelf,
   isGameStatus,
+  libraryEntries,
   shelfFacets,
   shelvesByStatus,
   type FilterableShelfEntry,
@@ -61,35 +62,18 @@ function Games() {
   const meta = gameStatusMeta(colors);
 
   const entries = useMemo(
-    () => (shelves.data ?? []).map(entry => ({ ...entry, onShelf: true, game: filterableGame(entry.game) })),
-    [shelves.data],
+    () => libraryEntries(shelves.data ?? [], favorites.data ?? []).map(entry => ({ ...entry, game: filterableGame(entry.game) })),
+    [favorites.data, shelves.data],
   );
-
   const favoriteIds = useMemo(() => new Set((favorites.data ?? []).map(({ game }) => game.id)), [favorites.data]);
-
-  const favoritesOffShelf = useMemo(() => {
-    const shelved = new Set(entries.map(({ game }) => game.id));
-    return (favorites.data ?? []).filter(({ game }) => !shelved.has(game.id)).map(({ game, created_at }) => ({
-      game: filterableGame(game),
-      status: 'want' as const,
-      updated_at: created_at,
-      rating: null,
-      liked: false,
-      onShelf: false,
-    }));
-  }, [entries, favorites.data]);
-
-  const matching = useMemo(
-    () => filterShelf(applied.favorites ? [...entries, ...favoritesOffShelf] : entries, { ...applied, status: null }, favoriteIds),
-    [applied, entries, favoriteIds, favoritesOffShelf],
-  );
-  const byStatus = useMemo(() => shelvesByStatus(matching.filter(entry => entry.onShelf)), [matching]);
+  const matching = useMemo(() => filterShelf(entries, { ...applied, status: null }, favoriteIds), [applied, entries, favoriteIds]);
+  const byStatus = useMemo(() => shelvesByStatus(matching), [matching]);
   const items = useMemo<GameItem[]>(
-    () => (applied.status ? byStatus[applied.status] : matching).map(({ game, rating, liked, status, onShelf }) => ({
+    () => (applied.status ? byStatus[applied.status] : matching).map(({ game, rating, liked, status }) => ({
       game,
       rating,
       liked,
-      status: applied.status || !onShelf ? null : status,
+      status: applied.status ? null : status,
     })),
     [applied.status, byStatus, matching],
   );

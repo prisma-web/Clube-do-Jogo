@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import { readNotedGames, type NotedGame } from "@clube-do-jogo/data";
-import { genreLabels } from "@clube-do-jogo/domain";
+import { genreLabels, libraryEntries } from "@clube-do-jogo/domain";
 import { gamePlatformIds } from "@clube-do-jogo/domain/catalog-taxonomy";
 import { useFavorites } from "@/components/diary/favorites-editor";
 import { useDiary } from "@/components/diary/scope";
@@ -24,19 +24,10 @@ export function useLibrary() {
 
   const entries = useMemo(() => (shelves.data || []).map((entry) => ({ ...entry, game: withFacets(entry.game) })), [shelves.data]);
   const favoriteIds = useMemo(() => new Set((favorites.data || []).map((entry) => entry.game.id)), [favorites.data]);
-  const everything = useMemo(() => {
-    const shelved = new Set(entries.map((entry) => entry.game.id));
-    const onlyFavorites = (favorites.data || [])
-      .filter((entry) => !shelved.has(entry.game.id))
-      .map<ShelfEntry>((entry) => ({
-        game: withFacets(entry.game),
-        status: "want",
-        updated_at: entry.created_at,
-        rating: null,
-        liked: false,
-      }));
-    return [...entries, ...onlyFavorites];
-  }, [entries, favorites.data]);
+  const everything = useMemo(
+    () => libraryEntries<DiaryGame>(entries, (favorites.data || []).map((entry) => ({ ...entry, game: withFacets(entry.game) }))),
+    [entries, favorites.data],
+  );
 
   return { shelves, favorites, entries, everything, favoriteIds };
 }

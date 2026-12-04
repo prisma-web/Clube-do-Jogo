@@ -1,7 +1,6 @@
 import { type TablesInsert } from "@clube-do-jogo/data";
 import type { DataSupabaseClient } from "@clube-do-jogo/data";
 import {
-  GAME_STATUSES,
   sortFavorites,
   stableError,
   type DiaryVisibility,
@@ -256,12 +255,6 @@ export function upsertEntry<T extends GameLog>(entries: readonly T[], entry: T):
 export function logSetsStatus(log: Pick<GameLog, "id" | "played_on" | "created_at" | "status_after">, others: readonly GameLog[]): boolean {
   if (!log.status_after) return false;
   return !others.some((other) => other.id !== log.id && other.status_after && compareEntries(other, log) < 0);
-}
-
-export function shelvesByStatus(entries: readonly ShelfEntry[]): Record<GameStatus, ShelfEntry[]> {
-  const shelves = Object.fromEntries(GAME_STATUSES.map((status) => [status, [] as ShelfEntry[]])) as Record<GameStatus, ShelfEntry[]>;
-  for (const entry of entries) shelves[entry.status]?.push(entry);
-  return shelves;
 }
 
 export function audienceCode(audience: ProfileAudience): string {

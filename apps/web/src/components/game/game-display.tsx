@@ -3,34 +3,12 @@
 import { Check, LayoutGrid, List, SlidersHorizontal } from "lucide-react";
 import { IconButton } from "@/components/ui/button";
 import { Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
-import { Segmented } from "@/components/ui/segmented";
 import { useGameView, type GameView } from "@/hooks/use-game-view";
 
 const views: ReadonlyArray<{ value: GameView; label: string; Icon: typeof List }> = [
   { value: "grid", label: "Grade", Icon: LayoutGrid },
   { value: "list", label: "Lista", Icon: List },
 ];
-
-export function GameViewSwitch() {
-  const [view, setView] = useGameView();
-  return (
-    <Segmented
-      label="Ver como"
-      value={view}
-      onChange={setView}
-      className="flex w-full"
-      options={views.map(({ value, label, Icon }) => ({
-        value,
-        label: (
-          <>
-            <Icon aria-hidden className="size-4" />
-            {label}
-          </>
-        ),
-      }))}
-    />
-  );
-}
 
 function Choice({ selected, onSelect, icon, children }: { selected: boolean; onSelect: () => void; icon?: React.ReactNode; children: React.ReactNode }) {
   return (

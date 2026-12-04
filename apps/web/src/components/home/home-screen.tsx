@@ -16,11 +16,13 @@ export function HomeScreen() {
   if (!user)
     return (
       <div className="mx-auto w-full max-w-5xl">
+        <h1 className="sr-only">Início</h1>
         <EveryoneFeed />
       </div>
     );
   return (
     <div className="mx-auto w-full max-w-5xl space-y-4">
+      <h1 className="sr-only">Início</h1>
       <TabBar
         id="inicio"
         label="De quem"

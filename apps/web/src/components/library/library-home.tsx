@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { BookOpen, ChevronRight, Gamepad2, LayoutList, NotebookPen, Plus } from "lucide-react";
-import { GAME_STATUS_LABELS, type GameStatus } from "@clube-do-jogo/domain";
+import { GAME_STATUS_LABELS, shelvesByStatus, type GameStatus, type LibraryEntry } from "@clube-do-jogo/domain";
 import Link from "@/components/app-link";
 import { ListEditorSheet, useLists } from "@/components/diary/lists";
 import { LogDetailSheet, useLogDetailUrl } from "@/components/diary/log-detail-sheet";
@@ -17,7 +17,7 @@ import { HorizontalScroller } from "@/components/ui/horizontal-scroller";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { Page } from "@/components/ui/page";
 import { Skeleton } from "@/components/ui/skeleton";
-import { listPath, shelvesByStatus, type ShelfEntry } from "@/lib/diary";
+import { listPath, type DiaryGame } from "@/lib/diary";
 import { useLibrary, useNotedGames } from "./use-library";
 
 const SHELF_PREVIEW = 12;
@@ -55,7 +55,7 @@ function SectionTitle({ href, children }: { href: string; children: string }) {
   );
 }
 
-function Shelf({ status, title, entries }: { status: GameStatus; title: string; entries: readonly ShelfEntry[] }) {
+function Shelf({ status, title, entries }: { status: GameStatus; title: string; entries: readonly LibraryEntry<DiaryGame>[] }) {
   return (
     <section aria-label={title}>
       <SectionTitle href={`/biblioteca/jogos?status=${status}`}>{title}</SectionTitle>

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { EMPTY_SHELF_FILTERS, activeShelfFilters, filterShelf, shelfFacets } from './shelf-filters';
+import { EMPTY_SHELF_FILTERS, activeShelfFilters, filterShelf, libraryEntries, shelfFacets } from './shelf-filters';
 
 const shelf = [
   { status: 'playing' as const, rating: 8, updated_at: '2026-12-01', game: { id: 'a', title: 'Pokémon Pokopia', release_year: 2026, genres: ['Simulação'], platform_ids: [508] } },
@@ -24,4 +24,11 @@ test('each filter narrows the shelf and they combine', () => {
 test('facets list only what the shelf has', () => {
   assert.deepEqual(shelfFacets(shelf), { genres: ['RPG', 'Simulação'], years: [2026, 1995], platformIds: [508, 19, 6] });
   assert.equal(activeShelfFilters({ ...EMPTY_SHELF_FILTERS, genre: 'RPG', year: 2026, status: 'want' }), 2);
+});
+
+test('a favourite without a status belongs to the library but to no status', () => {
+  const playing = { game: { id: 'a', title: 'A' }, status: 'playing' as const, rating: 8, liked: false, updated_at: '2026-12-01' };
+  const entries = libraryEntries([playing], [{ game: playing.game, created_at: '2026-01-01' }, { game: { id: 'b', title: 'B' }, created_at: '2026-01-02' }]);
+  assert.deepEqual(entries.map(({ game, status }) => [game.id, status]), [['a', 'playing'], ['b', null]]);
+  assert.deepEqual(filterShelf(entries, { ...EMPTY_SHELF_FILTERS, status: 'want' }, new Set()), []);
 });

@@ -18,7 +18,7 @@ export default defineConfig({
   outputDir: `.local/e2e-results/${runId}`,
   reporter: "list",
   use: {
-    baseURL: "http://127.0.0.1:43122",
+    baseURL: process.env.CLUBE_E2E_URL || "http://127.0.0.1:43122",
     headless: true,
     launchOptions: { executablePath: chrome },
     trace: "retain-on-failure",

@@ -14,7 +14,7 @@ export interface ShelfFilters {
 }
 
 export interface FilterableShelfEntry {
-  status: GameStatus;
+  status: GameStatus | null;
   rating: number | null;
   updated_at: string;
   game: {
@@ -24,6 +24,27 @@ export interface FilterableShelfEntry {
     genres?: string[] | null;
     platform_ids?: number[] | null;
   };
+}
+
+export interface LibraryEntry<G> {
+  game: G;
+  status: GameStatus | null;
+  rating: number | null;
+  liked: boolean;
+  updated_at: string;
+}
+
+export function libraryEntries<G extends { id: string }>(
+  shelf: readonly LibraryEntry<G>[],
+  favorites: ReadonlyArray<{ game: G; created_at: string }>,
+): LibraryEntry<G>[] {
+  const shelved = new Set(shelf.map(({ game }) => game.id));
+  return [
+    ...shelf,
+    ...favorites
+      .filter(({ game }) => !shelved.has(game.id))
+      .map(({ game, created_at }) => ({ game, status: null, rating: null, liked: false, updated_at: created_at })),
+  ];
 }
 
 export const EMPTY_SHELF_FILTERS: ShelfFilters = {

@@ -49,7 +49,7 @@ test("Back closes the top layer (sheet, menu, hold menu) before navigating; URL 
   await page.goForward();
   await expect(page).toHaveURL(/[?&]modal=gallery/, NAVIGATION);
   await expect(viewer).toBeVisible();
-  await page.goto("/diario");
+  await page.goto("/biblioteca/diario");
   await settle(page);
   await page.goBack();
   await expect(page).toHaveURL(/[?&]modal=gallery/, NAVIGATION);

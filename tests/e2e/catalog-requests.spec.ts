@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { catalogGame, createAccount, settle, signIn } from "./support";
 
-test("a pending catalog request polls until published and refreshes Explorar without resubmitting", async ({
+test("a pending catalog request polls until published and refreshes Buscar without resubmitting", async ({
   page,
 }) => {
   const person = await createAccount("Pedinte");

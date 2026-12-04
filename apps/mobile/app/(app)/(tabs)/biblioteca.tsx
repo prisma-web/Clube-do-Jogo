@@ -2,7 +2,7 @@ import { useMemo, type ComponentProps, type ReactNode } from 'react';
 import { FlatList, Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Tabs, useRouter, type Href } from 'expo-router';
-import { shelvesByStatus, type GameStatus } from '@clube-do-jogo/domain';
+import { libraryEntries, shelvesByStatus, type GameStatus } from '@clube-do-jogo/domain';
 import { GameCard } from '@/components/GameCard';
 import { useGameHandlers } from '@/components/GameCollection';
 import { Screen } from '@/components/Screen';
@@ -16,7 +16,7 @@ import { useNotedGames } from '@/features/library/use-noted-games';
 import { useLoadingHold } from '@/hooks/use-loader-visible';
 import { useSheetLayer } from '@/hooks/use-sheet-layer';
 import { useApp } from '@/state/app-provider';
-import { useDiaryLogs, useLists, useProfileStats, useShelves, type ShelfEntry } from '@/state/diary-queries';
+import { useDiaryLogs, useFavorites, useLists, useProfileStats, useShelves, type ShelfEntry } from '@/state/diary-queries';
 import { pressedStyle, radii, spacing, themedStyles, typography, useThemeColors } from '@/theme';
 
 const SHELF_LIMIT = 12;
@@ -29,6 +29,7 @@ export default function LibraryScreen() {
   const { isDemo } = useApp();
   const { layer, open, close } = useSheetLayer<'menu' | 'register' | 'list'>();
   const shelves = useShelves();
+  const favorites = useFavorites();
   const logs = useDiaryLogs();
   const lists = useLists();
   const stats = useProfileStats();
@@ -57,10 +58,10 @@ export default function LibraryScreen() {
       />
       <Screen
         refreshing={shelves.isRefetching || (logs.isRefetching && !logs.isFetchingNextPage)}
-        onRefresh={() => void Promise.all([shelves.refetch(), logs.refetch(), lists.refetch(), stats.refetch()])}
+        onRefresh={() => void Promise.all([shelves.refetch(), favorites.refetch(), logs.refetch(), lists.refetch(), stats.refetch()])}
       >
         <View style={styles.tiles}>
-          <Tile icon="game-controller-outline" label="Jogos" count={shelves.data?.length} href="/(app)/biblioteca/jogos" />
+          <Tile icon="game-controller-outline" label="Jogos" count={shelves.data && libraryEntries(shelves.data, favorites.data ?? []).length} href="/(app)/biblioteca/jogos" />
           <Tile icon="book-outline" label="Diário" count={stats.data?.visible ? stats.data.logs : undefined} href="/(app)/biblioteca/diario" />
           <Tile icon="list-outline" label="Listas" count={lists.data?.length} href="/(app)/biblioteca/listas" />
           <Tile icon="document-text-outline" label="Anotações" count={noted.data?.length} href="/(app)/biblioteca/anotacoes" />
