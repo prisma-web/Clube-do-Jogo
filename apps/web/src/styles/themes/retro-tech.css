@@ -20,7 +20,7 @@
   --r-card: 2px;
   --r-sheet: 4px;
   --r-button: 2px;
-  --bubble-mine: color-mix(in srgb, var(--accent) 42%, var(--bg-2));
+  --bubble-mine: color-mix(in srgb, var(--accent) 34%, var(--bg-2));
   --button-fill: #4b413d;
   --button-ink: #f4efdc;
   --button-shadow: 3px 3px 0 rgb(75 65 61 / 26%);

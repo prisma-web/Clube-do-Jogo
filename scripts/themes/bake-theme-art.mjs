@@ -10,7 +10,6 @@ const root = fileURLToPath(new URL('../..', import.meta.url));
 const sourceArt = resolve(root, 'scripts/themes/source-art');
 const publicThemes = resolve(root, 'apps/web/public/themes');
 const cosmicOut = resolve(publicThemes, 'cosmic-campfire/baked');
-const islandOut = resolve(publicThemes, 'peaceful-island');
 
 const sources = {
   'giant.webp': resolve(sourceArt, 'hearth-planet-v3.webp'),
@@ -42,30 +41,6 @@ function flameHtml(flame) {
   return `<div id="art" style="width:${flame.width * FLAME_SCALE}px;height:${flame.height * FLAME_SCALE}px;background:${flame.background};opacity:${flame.opacity};clip-path:${flamePolygon}"></div>`;
 }
 
-function mulberry32(seed) {
-  let state = seed >>> 0;
-  return () => {
-    state = (state + 0x6d2b79f5) >>> 0;
-    let value = Math.imul(state ^ (state >>> 15), 1 | state);
-    value = (value + Math.imul(value ^ (value >>> 7), 61 | value)) ^ value;
-    return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-function grainTile(size = 160) {
-  const random = mulberry32(7);
-  const out = Buffer.alloc(size * size * 4);
-  for (let index = 0; index < out.length; index += 4) {
-    const light = random() < 0.5;
-    const value = light ? 255 : 120;
-    out[index] = value;
-    out[index + 1] = light ? 250 : 92;
-    out[index + 2] = light ? 236 : 54;
-    out[index + 3] = Math.round(random() * random() * 0.07 * 255);
-  }
-  return sharp(out, { raw: { width: size, height: size, channels: 4 } });
-}
-
 function serve() {
   const server = createServer((request, response) => {
     const name = decodeURIComponent((request.url || '/').slice(1).split('?')[0]);
@@ -91,7 +66,6 @@ async function render(page, origin, html) {
 
 async function main() {
   mkdirSync(cosmicOut, { recursive: true });
-  mkdirSync(islandOut, { recursive: true });
   const server = await serve();
   const origin = `http://127.0.0.1:${server.address().port}`;
   const browser = await chromium.launch();
@@ -111,8 +85,6 @@ async function main() {
     await browser.close();
     server.close();
   }
-  await grainTile().webp({ quality: 70, alphaQuality: 70, effort: 6 }).toFile(resolve(islandOut, 'paper-grain.webp'));
-  console.log('baked paper-grain');
 }
 
 await main();
