@@ -6,6 +6,7 @@ import { Stack, useRouter } from 'expo-router';
 import { Screen } from '@/components/Screen';
 import { AddGameToVoteSheet } from '@/components/AddGameToVoteSheet';
 import { Chip } from '@/components/Chip';
+import { SwipePanels } from '@/components/SwipeTabs';
 import { PlacementMedal } from '@/components/PlacementMedal';
 import { PreferenceButtons } from '@/components/PreferenceButtons';
 import { Sheet } from '@/components/Sheet';
@@ -40,6 +41,8 @@ const rankingViews: Array<{ value: RankingView; label: string; icon: keyof typeo
   { value: 'ranking', label: 'Ranking atual', icon: 'reorder-four-outline' },
   { value: 'recent', label: 'Adicionados recentemente', icon: 'calendar-outline' },
 ];
+
+const RANKING_VIEWS = rankingViews.map(({ value }) => value);
 
 const rankingFormula = getRankingFormula();
 
@@ -99,8 +102,10 @@ function RankingContent() {
   const [showAll, setShowAll] = useState(false);
 
   const ranking = useMemo(() => rankingQuery.data ?? [], [rankingQuery.data]);
-  const groups = useMemo(() => rankingGroups(ranking, rankingView, rankingSearch), [ranking, rankingSearch, rankingView]);
-  const visibleGroups = showAll ? groups : groups.slice(0, 10);
+  const groupsByView = useMemo<Record<RankingView, RankingGroup[]>>(() => ({
+    ranking: rankingGroups(ranking, 'ranking', rankingSearch),
+    recent: rankingGroups(ranking, 'recent', rankingSearch),
+  }), [ranking, rankingSearch]);
 
   function changeSearch(value: string) {
     setRankingSearch(value);
@@ -158,7 +163,7 @@ function RankingContent() {
     backlog.mutate({ gameId: item.game.id, inBacklog: true });
   }
 
-  function renderGame(item: RankingItem, index: number) {
+  function renderGame(view: RankingView, item: RankingItem, index: number) {
     return (
       <View key={item.game.id} style={[styles.game, index > 0 && styles.gameDivider]}>
         <View style={styles.row}>
@@ -190,7 +195,7 @@ function RankingContent() {
               ) : null}
             </View>
             <View style={styles.metaRow}>
-              {rankingView === 'recent' ? <AnimatedPoints value={item.totalPoints} style={styles.gamePoints} /> : null}
+              {view === 'recent' ? <AnimatedPoints value={item.totalPoints} style={styles.gamePoints} /> : null}
               <Pressable
                 onPress={() => setParticipantsTarget({ item, choice: voteChoices.findLast(choice => item.choiceCounts[choice]) ?? 'would_play' })}
                 accessibilityRole="button"
@@ -218,9 +223,63 @@ function RankingContent() {
     );
   }
 
+  function renderView(view: RankingView) {
+    const groups = groupsByView[view];
+    return (
+      <FlatList
+        style={styles.flatList}
+        data={showAll ? groups : groups.slice(0, 10)}
+        keyExtractor={group => group.key}
+        renderItem={({ item: group }: { item: RankingGroup }) => (
+          <View>
+            {group.placement !== null && group.points !== null ? (
+              <View style={styles.groupHeader}>
+                <PlacementMedal value={group.placement} />
+                <AnimatedPoints value={group.points} style={styles.groupPoints} />
+                {group.items.length > 1 ? <Text style={styles.groupCount}>{group.items.length} jogos</Text> : null}
+              </View>
+            ) : (
+              <Text style={styles.dayLabel}>{group.label}</Text>
+            )}
+            <View style={styles.card}>{group.items.map((item, index) => renderGame(view, item, index))}</View>
+          </View>
+        )}
+        contentContainerStyle={styles.list}
+        refreshing={rankingQuery.isRefetching}
+        onRefresh={() => rankingQuery.refetch()}
+        keyboardShouldPersistTaps="handled"
+        ListEmptyComponent={
+          rankingQuery.isLoading ? (
+            <LoadingState label="Carregando ranking…" />
+          ) : rankingQuery.isError ? (
+            <ErrorState message={rankingQuery.error.message} onRetry={() => rankingQuery.refetch()} />
+          ) : ranking.length > 0 ? (
+            <EmptyState icon="search-outline" title="Nenhum jogo encontrado" />
+          ) : (
+            <EmptyState icon="trophy-outline" title="A votação está vazia" description="Ainda não há jogos votados neste ciclo." />
+          )
+        }
+        ListFooterComponent={
+          groups.length > 10 ? (
+            <Pressable
+              onPress={() => setShowAll(value => !value)}
+              accessibilityRole="button"
+              accessibilityLabel={showAll ? `Mostrar 10 ${view === 'recent' ? 'dias' : 'colocações'}` : `Ver todos os ${groups.length} ${view === 'recent' ? 'dias' : 'colocações'}`}
+              style={styles.pagination}
+            >
+              <Ionicons name={showAll ? 'chevron-up' : 'chevron-down'} size={16} color={colors.zinc300} />
+              <Text style={styles.paginationLabel}>
+                {showAll ? `Mostrar 10 ${view === 'recent' ? 'dias' : 'colocações'}` : `Ver todos os ${groups.length} ${view === 'recent' ? 'dias' : 'colocações'}`}
+              </Text>
+            </Pressable>
+          ) : null
+        }
+      />
+    );
+  }
+
   const actionError = vote.error ?? backlog.error;
   const showFilters = ranking.length > 0;
-  const searchedEmpty = ranking.length > 0 && groups.length === 0;
 
   return (
     <>
@@ -235,80 +294,32 @@ function RankingContent() {
         }}
       />
       <Screen scroll={false} edges={[]}>
-        <FlatList
-          style={styles.flatList}
-          data={visibleGroups}
-          keyExtractor={group => `${rankingView}-${group.key}`}
-          renderItem={({ item: group }: { item: RankingGroup }) => (
-            <View>
-              {group.placement !== null && group.points !== null ? (
-                <View style={styles.groupHeader}>
-                  <PlacementMedal value={group.placement} />
-                  <AnimatedPoints value={group.points} style={styles.groupPoints} />
-                  {group.items.length > 1 ? <Text style={styles.groupCount}>{group.items.length} jogos</Text> : null}
-                </View>
-              ) : (
-                <Text style={styles.dayLabel}>{group.label}</Text>
-              )}
-              <View style={styles.card}>{group.items.map(renderGame)}</View>
-            </View>
-          )}
-          contentContainerStyle={styles.list}
-          refreshing={rankingQuery.isRefetching}
-          onRefresh={() => rankingQuery.refetch()}
-          keyboardShouldPersistTaps="handled"
-          ListHeaderComponent={
-            <View>
-              {isHistorical ? <Text style={styles.preserved}>Resultado preservado do ciclo encerrado</Text> : null}
-              {showFilters ? (
-                <>
-                  <View style={styles.searchField}>
-                    <Ionicons name="search" size={16} color={colors.zinc600} />
-                    <TextInput
-                      value={rankingSearch}
-                      onChangeText={changeSearch}
-                      placeholder="Buscar no ranking"
-                      placeholderTextColor={colors.zinc600}
-                      style={styles.searchInput}
-                      accessibilityLabel="Buscar no ranking"
-                    />
-                  </View>
-                  <View style={styles.chipsRow}>
-                    {rankingViews.map(item => (
-                      <Chip key={item.value} label={item.label} icon={item.icon} selected={rankingView === item.value} onPress={() => changeView(item.value)} />
-                    ))}
-                  </View>
-                </>
-              ) : null}
-            </View>
-          }
-          ListEmptyComponent={
-            rankingQuery.isLoading ? (
-              <LoadingState label="Carregando ranking…" />
-            ) : rankingQuery.isError ? (
-              <ErrorState message={rankingQuery.error.message} onRetry={() => rankingQuery.refetch()} />
-            ) : searchedEmpty ? (
-              <EmptyState icon="search-outline" title="Nenhum jogo encontrado" />
-            ) : (
-              <EmptyState icon="trophy-outline" title="A votação está vazia" description="Ainda não há jogos votados neste ciclo." />
-            )
-          }
-          ListFooterComponent={
-            groups.length > 10 ? (
-              <Pressable
-                onPress={() => setShowAll(value => !value)}
-                accessibilityRole="button"
-                accessibilityLabel={showAll ? `Mostrar 10 ${rankingView === 'recent' ? 'dias' : 'colocações'}` : `Ver todos os ${groups.length} ${rankingView === 'recent' ? 'dias' : 'colocações'}`}
-                style={styles.pagination}
-              >
-                <Ionicons name={showAll ? 'chevron-up' : 'chevron-down'} size={16} color={colors.zinc300} />
-                <Text style={styles.paginationLabel}>
-                  {showAll ? `Mostrar 10 ${rankingView === 'recent' ? 'dias' : 'colocações'}` : `Ver todos os ${groups.length} ${rankingView === 'recent' ? 'dias' : 'colocações'}`}
-                </Text>
-              </Pressable>
-            ) : null
-          }
-        />
+        <View>
+          {isHistorical ? <Text style={styles.preserved}>Resultado preservado do ciclo encerrado</Text> : null}
+          {showFilters ? (
+            <>
+              <View style={styles.searchField}>
+                <Ionicons name="search" size={16} color={colors.zinc600} />
+                <TextInput
+                  value={rankingSearch}
+                  onChangeText={changeSearch}
+                  placeholder="Buscar no ranking"
+                  placeholderTextColor={colors.zinc600}
+                  style={styles.searchInput}
+                  accessibilityLabel="Buscar no ranking"
+                />
+              </View>
+              <View style={styles.chipsRow}>
+                {rankingViews.map(item => (
+                  <Chip key={item.value} label={item.label} icon={item.icon} selected={rankingView === item.value} onPress={() => changeView(item.value)} />
+                ))}
+              </View>
+            </>
+          ) : null}
+        </View>
+        <SwipePanels fill tabs={showFilters ? RANKING_VIEWS : [rankingView]} value={rankingView} onChange={changeView}>
+          {renderView}
+        </SwipePanels>
 
         {actionError ? (
           <Pressable

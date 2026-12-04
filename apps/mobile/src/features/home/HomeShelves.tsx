@@ -1,5 +1,6 @@
 import type { ReactElement } from 'react';
-import { FlatList, Pressable, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
+import { FlatList } from 'react-native-gesture-handler';
 import { useRouter } from 'expo-router';
 import type { CommunityList, CommunityPerson } from '@clube-do-jogo/domain';
 import { Avatar } from '@/components/Avatar';

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, type ComponentProps, type ReactNode } from 'react';
 import { FlatList, Pressable, RefreshControl, ScrollView, Text, View, type ListRenderItem } from 'react-native';
+import { ScrollView as SidewaysScrollView } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import type { UseInfiniteQueryResult } from '@tanstack/react-query';
 import type { ListSort } from '@clube-do-jogo/data';
@@ -52,9 +53,9 @@ function FilterRow({ children, end }: { children: ReactNode; end?: ReactNode }) 
   const styles = useStyles();
   return (
     <View style={styles.filterRow}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={styles.filterScroll} contentContainerStyle={styles.filters}>
+      <SidewaysScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={styles.filterScroll} contentContainerStyle={styles.filters}>
         {children}
-      </ScrollView>
+      </SidewaysScrollView>
       {end}
     </View>
   );

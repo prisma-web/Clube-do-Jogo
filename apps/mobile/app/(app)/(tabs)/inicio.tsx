@@ -4,7 +4,7 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Button } from '@/components/Button';
 import { Screen } from '@/components/Screen';
 import { EmptyState, ErrorState } from '@/components/StateViews';
-import { SegmentedTabs, type SwipeTabOption } from '@/components/SwipeTabs';
+import { SwipeTabs, type SwipeTabOption } from '@/components/SwipeTabs';
 import { ClubStrip, GotyCard, LogCard, PostCard } from '@/features/home/HomeCards';
 import { SectionSkeleton, SectionTitle } from '@/features/home/HomeSection';
 import { GamesShelf, ListsShelf, PeopleShelf } from '@/features/home/HomeShelves';
@@ -24,10 +24,29 @@ const FILTERS: ReadonlyArray<SwipeTabOption<HomeFilter>> = [
 export default function HomeScreen() {
   const styles = useStyles();
   const router = useRouter();
-  const paddingBottom = useScrollBottomSpace();
   const { ver } = useLocalSearchParams<{ ver?: string }>();
-  const { isDemo } = useApp();
   const [filter, setFilter] = useSectionTab<HomeFilter>('todos');
+
+  useFocusEffect(useCallback(() => {
+    if (ver !== 'amigos') return;
+    setFilter('amigos');
+    router.setParams({ ver: undefined });
+  }, [router, setFilter, ver]));
+
+  return (
+    <Screen scroll={false} contentContainerStyle={styles.noPad}>
+      <SwipeTabs fill options={FILTERS} value={filter} onChange={setFilter} accessibilityLabel="De quem" barStyle={styles.filter}>
+        {tab => <HomeFeed filter={tab} />}
+      </SwipeTabs>
+    </Screen>
+  );
+}
+
+function HomeFeed({ filter }: { filter: HomeFilter }) {
+  const styles = useStyles();
+  const router = useRouter();
+  const paddingBottom = useScrollBottomSpace();
+  const { isDemo } = useApp();
   const [pulling, setPulling] = useState(false);
   const follow = useFollowSuggestion();
   const listRef = useTabScrollToTop<FlatList<HomeRow>>();
@@ -35,12 +54,6 @@ export default function HomeScreen() {
   const home = useHome({ enabled: !showingFriends });
   const friends = useFriends({ enabled: showingFriends });
   const query = showingFriends ? friends : home;
-
-  useFocusEffect(useCallback(() => {
-    if (ver !== 'amigos') return;
-    setFilter('amigos');
-    router.setParams({ ver: undefined });
-  }, [router, setFilter, ver]));
 
   const rows = useMemo(
     () => (showingFriends
@@ -73,39 +86,34 @@ export default function HomeScreen() {
   const followsNobody = friends.data?.friends === 0;
 
   return (
-    <Screen scroll={false} contentContainerStyle={styles.noPad}>
-      <FlatList
-        ref={listRef}
-        data={rows}
-        keyExtractor={item => `${filter}:${item.key}`}
-        renderItem={renderRow}
-        initialNumToRender={5}
-        windowSize={7}
-        refreshing={pulling}
-        onRefresh={isDemo ? undefined : () => void refresh()}
-        contentContainerStyle={[styles.list, { paddingBottom }]}
-        ListHeaderComponent={
-          <SegmentedTabs options={FILTERS} value={filter} onChange={setFilter} accessibilityLabel="De quem" style={styles.filter} />
-        }
-        ListEmptyComponent={failed ? null : (
-          <View style={styles.empty}>
-            <EmptyState
-              icon="people-outline"
-              title={followsNobody ? 'Você ainda não segue ninguém' : 'Nada novo dos seus amigos'}
-              description="Siga pessoas para ver o que elas jogam, as notas e as listas."
-            />
-            <Button label="Encontrar pessoas" onPress={() => router.navigate({ pathname: '/(app)/(tabs)/jogos', params: { em: 'pessoas' } })} />
-          </View>
-        )}
-        ListFooterComponent={failed ? <ErrorState message={query.error.message} onRetry={() => void query.refetch()} /> : null}
-      />
-    </Screen>
+    <FlatList
+      ref={listRef}
+      data={rows}
+      keyExtractor={item => item.key}
+      renderItem={renderRow}
+      initialNumToRender={5}
+      windowSize={7}
+      refreshing={pulling}
+      onRefresh={isDemo ? undefined : () => void refresh()}
+      contentContainerStyle={[styles.list, { paddingBottom }]}
+      ListEmptyComponent={failed ? null : (
+        <View style={styles.empty}>
+          <EmptyState
+            icon="people-outline"
+            title={followsNobody ? 'Você ainda não segue ninguém' : 'Nada novo dos seus amigos'}
+            description="Siga pessoas para ver o que elas jogam, as notas e as listas."
+          />
+          <Button label="Encontrar pessoas" onPress={() => router.navigate({ pathname: '/(app)/(tabs)/jogos', params: { em: 'pessoas' } })} />
+        </View>
+      )}
+      ListFooterComponent={failed ? <ErrorState message={query.error.message} onRetry={() => void query.refetch()} /> : null}
+    />
   );
 }
 
 const useStyles = themedStyles(() => ({
   noPad: { paddingHorizontal: 0, paddingTop: 0 },
-  list: { paddingHorizontal: spacing.lg, paddingTop: spacing.lg },
-  filter: { marginBottom: spacing.lg },
+  list: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm },
+  filter: { marginHorizontal: spacing.lg, marginTop: spacing.lg, marginBottom: spacing.sm },
   empty: { gap: spacing.lg },
 }));
