@@ -20,7 +20,7 @@ import { Notice } from "@/components/ui/form";
 import { Poster } from "@/components/ui/poster";
 import { Sheet } from "@/components/ui/sheet";
 import { Grip, useSortable } from "@/components/ui/sortable";
-import type { ProfileShowcase, ShowcaseGame } from "@clube-do-jogo/data";
+import type { ProfileCover, ShowcaseGame } from "@clube-do-jogo/data";
 import { cn } from "@/lib/utils";
 import { userErrorMessage } from "@/lib/user-errors";
 import { AfterFreshRead } from "./after-fresh-read";
@@ -36,7 +36,7 @@ function showcaseOf(
   tone: string,
   intensity: number,
   framing: Readonly<Record<string, BackdropFraming>>,
-): ProfileShowcase {
+): ProfileCover {
   const ids = games.map((game) => game.id);
   return {
     gameIds: ids.length ? ids : null,
@@ -117,9 +117,9 @@ function Editor({
   identity: ReactNode;
   startingGames: readonly ShowcaseGame[];
   options: readonly ShowcaseGame[];
-  initial: ProfileShowcase;
-  onSave: (showcase: ProfileShowcase) => Promise<void>;
-  onRestore: (showcase: ProfileShowcase) => Promise<void>;
+  initial: ProfileCover;
+  onSave: (showcase: ProfileCover) => Promise<void>;
+  onRestore: (showcase: ProfileCover) => Promise<void>;
   onDirtyChange: (dirty: boolean) => void;
 }) {
   const [games, setGames] = useState(startingGames);
@@ -337,10 +337,10 @@ export function ShowcaseEditor({
   identity: ReactNode;
   games: readonly ShowcaseGame[];
   options: readonly ShowcaseGame[] | undefined;
-  showcase: ProfileShowcase | undefined;
+  showcase: ProfileCover | undefined;
   read: () => Promise<boolean>;
-  onSave: (showcase: ProfileShowcase) => Promise<void>;
-  onRestore: (showcase: ProfileShowcase) => Promise<void>;
+  onSave: (showcase: ProfileCover) => Promise<void>;
+  onRestore: (showcase: ProfileCover) => Promise<void>;
 }) {
   const [dirty, setDirty] = useState(false);
   return (

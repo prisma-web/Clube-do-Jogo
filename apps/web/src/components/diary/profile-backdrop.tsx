@@ -18,7 +18,17 @@ import { cn } from "@/lib/utils";
 const GRAIN =
   "url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.5 0 0 0 0 0.5 0 0 0 0 0.5 0 0 0 0.9 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>\")";
 
-const DISSOLVE = "linear-gradient(to bottom, #000 calc(100% - 5rem), transparent 100%)";
+const DISSOLVE_LAYERS = [
+  "linear-gradient(to bottom, #000 calc(100% - 52px), transparent 100%)",
+  "radial-gradient(var(--dissolve-rx) var(--dissolve-ry) at 50% 100%, transparent 52%, rgb(0 0 0 / 0.5) 76%, #000 100%)",
+].join(", ");
+const DISSOLVE: React.CSSProperties = {
+  maskImage: DISSOLVE_LAYERS,
+  maskComposite: "intersect",
+  WebkitMaskImage: DISSOLVE_LAYERS,
+  WebkitMaskComposite: "source-in",
+};
+const DISSOLVE_ARC = "[--dissolve-rx:230px] [--dissolve-ry:94px] sm:[--dissolve-rx:250px] sm:[--dissolve-ry:123px]";
 
 export const BACKDROP_CUT = "[--cut:3rem] sm:[--cut:5rem]";
 export const BACKDROP_OVERHANG = "h-[calc(100%+3rem)] sm:h-[calc(100%+4rem)]";
@@ -116,9 +126,10 @@ export function ProfileBackdrop({
       className={cn(
         "pointer-events-none absolute isolate overflow-hidden",
         BACKDROP_CUT,
+        DISSOLVE_ARC,
         className,
       )}
-      style={{ maskImage: DISSOLVE, WebkitMaskImage: DISSOLVE }}
+      style={DISSOLVE}
     >
       {slots.map(({ id, url, framing = DEFAULT_FRAMING }, index) => {
         const sample = tones[index];

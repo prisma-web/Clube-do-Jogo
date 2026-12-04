@@ -118,7 +118,7 @@ const RECENT_GAMES = 10;
 const RECENT_REVIEWS = 3;
 const RECENT_LISTS = 4;
 
-function latestPerGame(entries: readonly DiaryEntry[]) {
+export function latestPerGame(entries: readonly DiaryEntry[]) {
   const seen = new Set<string>();
   return entries.filter((entry) => !seen.has(entry.game.id) && Boolean(seen.add(entry.game.id)));
 }

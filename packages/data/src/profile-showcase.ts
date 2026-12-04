@@ -16,6 +16,8 @@ export interface ProfileShowcase {
   genres: ProfileGenre[];
 }
 
+export type ProfileCover = Omit<ProfileShowcase, 'genres'>;
+
 export const DEFAULT_SHOWCASE: ProfileShowcase = { gameIds: null, games: [], tone: null, framing: null, intensity: null, genres: [] };
 
 const UNDEFINED_COLUMN = '42703';
@@ -58,7 +60,7 @@ function showcaseOf(data: unknown): ProfileShowcase {
   };
 }
 
-export async function saveProfileShowcase(supabase: DataSupabaseClient, userId: string, showcase: ProfileShowcase): Promise<void> {
+export async function saveProfileShowcase(supabase: DataSupabaseClient, userId: string, showcase: ProfileCover): Promise<void> {
   const { error } = await supabase
     .from('profiles')
     .update({

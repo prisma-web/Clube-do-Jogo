@@ -2,7 +2,7 @@
 import { useClub } from "@/components/club-provider";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, CloudOff, Crop, ImagePlus, Plus, UserRound } from "lucide-react";
+import { CloudOff, Crop, ImagePlus, UserRound } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { fetchProfileWithGames } from "@/lib/data";
@@ -19,11 +19,9 @@ import { Sheet } from "./ui/sheet";
 import { DelayedSkeleton, Skeleton } from "./ui/skeleton";
 import { TextField } from "./ui/text-field";
 import { FavoritesShowcaseSkeleton } from "./diary/favorites-showcase";
-import { FollowButton } from "./diary/follow-button";
 import { ProfileSections } from "./diary/profile-diary-sections";
 import { ProfileHero } from "./diary/profile-hero";
 import { ProfileAudienceProvider, SharedView, parseAudience } from "./diary/profile-audience";
-import { ProfileNumbers } from "./diary/profile-numbers";
 import { ProfilePreviewBanner } from "./diary/profile-preview-banner";
 import { useUrlDialog } from "@/hooks/use-url-state";
 import { AVATAR_IMAGE, MEDIA_IMAGE_TYPES } from "@/lib/media-image";
@@ -211,13 +209,14 @@ function ProfileScreen({ profileId, own, audience }: { profileId: string; own: b
   const person = data.profile;
   const displayName = person.name?.trim() || "Membro do clube";
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-4 sm:space-y-6">
+    <div className="mx-auto w-full max-w-3xl space-y-8">
       {banner}
       <ProfileHero
         profileId={profileId}
         mine={own && !preview}
         name={displayName}
         library={data.library}
+        platforms={data.platforms}
         backHref={own ? "/conta" : "/inicio"}
         onEditProfile={() => editDialog.show()}
         identity={
@@ -236,22 +235,10 @@ function ProfileScreen({ profileId, own, audience }: { profileId: string; own: b
                 {person.bio}
               </p>
             )}
-            {!own && (
-              <div className="mt-3 flex min-h-11 justify-center">
-                <FollowButton userId={profileId} name={person.name} />
-              </div>
-            )}
-            {preview && (
-              <Button className="mt-3 w-[8.25rem] px-0" variant={audience?.follower ? "gray" : "filled"} disabled aria-disabled>
-                {audience?.follower ? <Check aria-hidden /> : <Plus aria-hidden />}
-                {audience?.follower ? "Seguindo" : "Seguir"}
-              </Button>
-            )}
           </header>
         }
       />
 
-      <ProfileNumbers profileId={profileId} />
       <SharedView profileId={profileId}>
         <ProfileSections profileId={profileId} name={displayName} linked={!preview} />
       </SharedView>
@@ -376,7 +363,7 @@ export function ProfileSkeleton() {
   return (
     <div className="mx-auto w-full max-w-3xl space-y-6" aria-label="Carregando perfil">
       <div className="flex flex-col items-center">
-        <Skeleton className="-mx-4 -mt-[calc(0.75rem+var(--page-header-safe,0px))] h-[clamp(9rem,calc(28*var(--svh)),16rem)] w-[calc(100%+2rem)] rounded-none sm:-mx-8 sm:h-56 sm:w-[calc(100%+4rem)] min-[900px]:mx-0 min-[900px]:mt-0 min-[900px]:h-64 min-[900px]:w-full min-[900px]:rounded-t-card" />
+        <Skeleton className="-mx-4 -mt-[calc(0.75rem+var(--page-header-safe,0px))] h-[clamp(9rem,calc(22*var(--svh)),13rem)] w-[calc(100%+2rem)] rounded-none sm:-mx-8 sm:h-56 sm:w-[calc(100%+4rem)] min-[900px]:mx-0 min-[900px]:mt-0 min-[900px]:h-64 min-[900px]:w-full min-[900px]:rounded-t-card" />
         <Skeleton className="-mt-11 size-[5.5rem] rounded-full ring-4 ring-[var(--bg)] sm:-mt-14 sm:size-28" />
         <Skeleton className="mt-3 h-7 w-44 sm:h-8 sm:w-52" />
         <Skeleton className="mt-2 h-4 w-56 max-w-full" />
