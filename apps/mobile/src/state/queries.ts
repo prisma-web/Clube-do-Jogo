@@ -1,4 +1,4 @@
-import { useEffect, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useSyncExternalStore } from 'react';
 import {
   useMutation,
   useQueries,
@@ -37,6 +37,7 @@ import { createMobileApiTransport, getMobileClubSupabaseClient, getMobileSupabas
 import { useAppInternal } from './app-provider';
 import { isNewVote, optimisticRanking } from './optimistic-ranking';
 import { voteLedgerStore } from './vote-ledger';
+import { batchById } from './batch-by-id';
 
 function notifyRankingLeaderPush(clubId: string, voteMonth: string, previousLeaderId: string | null, leaderId: string | null) {
   const transport = createMobileApiTransport(getMobileSupabaseClient());
@@ -239,13 +240,17 @@ const SCREENSHOTS_STALE_MS = 60 * 60 * 1000;
 
 export function useGameScreenshots(gameIds: readonly string[]): ReadonlyMap<string, readonly string[] | null> {
   const context = useAppInternal();
-  const userId = context.userId;
+  const { dataClient, isDemo } = context;
+  const read = useMemo(
+    () => batchById<readonly string[]>(ids => dataClient.readGameScreenshots({ isDemo, gameIds: ids }), []),
+    [dataClient, isDemo],
+  );
   return useQueries({
     queries: gameIds.map(gameId => ({
-      queryKey: ['game-screenshots', context.sessionEpoch, gameId, context.isDemo],
-      enabled: context.ready && Boolean(userId),
+      queryKey: ['game-screenshots', context.sessionEpoch, gameId, isDemo],
+      enabled: context.ready && Boolean(context.userId),
       staleTime: SCREENSHOTS_STALE_MS,
-      queryFn: () => context.dataClient.readGameScreenshots({ userId: requireUser(userId), isDemo: context.isDemo, gameId }),
+      queryFn: () => read(gameId),
     })),
     combine: results => new Map(gameIds.map((gameId, index) => {
       const result = results[index];
@@ -320,7 +325,7 @@ export function useVote(): UseMutationResult<void, Error, VoteVariables> {
         ? previous
         : optimisticRanking(previous, input, profileForVote(context.profile, input), context.dataClient.rankingFormula, { keepEmpty: hidden });
       context.queryClient.setQueryData(key, next);
-      voteLedgerStore.update(ballot, ledger => voteStarted(ledger, input.gameId));
+      voteLedgerStore.update(ballot, ledger => voteStarted(ledger, input.gameId, input.choice));
       return {
         previous,
         queryKey: key,

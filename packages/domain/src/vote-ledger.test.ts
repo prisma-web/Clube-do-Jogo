@@ -11,19 +11,19 @@ const stale = [item('a', '2026-12-03'), item('b', '2026-12-02'), item('c', '2026
 const ids = (ledger: VoteLedger, options?: Parameters<typeof quickDeckCards>[2]) => quickDeckCards(stale, ledger, options).map(card => card.game.id);
 
 test('a saved vote stays out of the deck even when a stale ranking still lists the game as unvoted', () => {
-  const saving = voteStarted(emptyVoteLedger, 'a');
+  const saving = voteStarted(emptyVoteLedger, 'a', 'neutral');
   assert.deepEqual(ids(saving), ['b', 'c']);
   assert.deepEqual(ids(voteSaved(saving, 'a', 'would_play')), ['b', 'c']);
 });
 
 test('a failed save puts the card back', () => {
-  const failed = voteFailed(voteStarted(emptyVoteLedger, 'a'), 'a');
+  const failed = voteFailed(voteStarted(emptyVoteLedger, 'a', 'neutral'), 'a');
   assert.equal(failed.size, 0);
   assert.deepEqual(ids(failed), ['a', 'b', 'c']);
 });
 
 test('two overlapping saves that both fail, first failing first, leave nothing behind', () => {
-  let ledger = voteStarted(voteStarted(emptyVoteLedger, 'a'), 'a');
+  let ledger = voteStarted(voteStarted(emptyVoteLedger, 'a', 'neutral'), 'a', 'neutral');
   ledger = voteFailed(ledger, 'a');
   assert.ok(voteLedgerExcludes(ledger, 'a'), 'the second save is still in flight');
   ledger = voteFailed(ledger, 'a');
@@ -32,29 +32,29 @@ test('two overlapping saves that both fail, first failing first, leave nothing b
 });
 
 test('two overlapping saves that both fail, second failing first, leave nothing behind', () => {
-  let ledger = voteStarted(voteStarted(emptyVoteLedger, 'a'), 'a');
+  let ledger = voteStarted(voteStarted(emptyVoteLedger, 'a', 'neutral'), 'a', 'neutral');
   ledger = voteFailed(ledger, 'a');
   ledger = voteFailed(ledger, 'a');
   assert.equal(ledger.get('a'), undefined);
 });
 
 test('the first save failing while the second is in flight keeps the game out, and the second success saves it', () => {
-  let ledger = voteStarted(voteStarted(emptyVoteLedger, 'a'), 'a');
+  let ledger = voteStarted(voteStarted(emptyVoteLedger, 'a', 'neutral'), 'a', 'neutral');
   ledger = voteFailed(ledger, 'a');
   assert.deepEqual(ids(ledger), ['b', 'c']);
   ledger = voteSaved(ledger, 'a', 'neutral');
-  assert.deepEqual(ledger.get('a'), { inFlight: 0, saved: 'neutral' });
+  assert.deepEqual(ledger.get('a'), { inFlight: 0, pending: null, saved: 'neutral' });
 });
 
 test('a failed change of an already saved vote keeps the game saved', () => {
-  const saved = voteSaved(voteStarted(emptyVoteLedger, 'a'), 'a', 'would_play');
-  const failed = voteFailed(voteStarted(saved, 'a'), 'a');
-  assert.deepEqual(failed.get('a'), { inFlight: 0, saved: 'would_play' });
+  const saved = voteSaved(voteStarted(emptyVoteLedger, 'a', 'would_play'), 'a', 'would_play');
+  const failed = voteFailed(voteStarted(saved, 'a', 'neutral'), 'a');
+  assert.deepEqual(failed.get('a'), { inFlight: 0, pending: null, saved: 'would_play' });
 });
 
 test('removing a vote lets the game come back to the deck', () => {
-  const saved = voteSaved(voteStarted(emptyVoteLedger, 'a'), 'a', 'would_play');
-  const removed = voteSaved(voteStarted(saved, 'a'), 'a', null);
+  const saved = voteSaved(voteStarted(emptyVoteLedger, 'a', 'would_play'), 'a', 'would_play');
+  const removed = voteSaved(voteStarted(saved, 'a', null), 'a', null);
   assert.equal(removed.size, 0);
   assert.deepEqual(ids(removed), ['a', 'b', 'c']);
 });
@@ -62,7 +62,7 @@ test('removing a vote lets the game come back to the deck', () => {
 test('the deck skips reviewed games and keeps the held card first', () => {
   assert.deepEqual(ids(emptyVoteLedger, { reviewed: ['a'] }), ['b', 'c']);
   assert.deepEqual(ids(emptyVoteLedger, { held: 'c' }), ['c', 'a', 'b']);
-  assert.deepEqual(ids(voteStarted(emptyVoteLedger, 'c'), { held: 'c' }), ['a', 'b'], 'a held card that is being saved is not shown');
+  assert.deepEqual(ids(voteStarted(emptyVoteLedger, 'c', 'neutral'), { held: 'c' }), ['a', 'b'], 'a held card that is being saved is not shown');
 });
 
 test('games the server already counts as voted never enter the deck', () => {

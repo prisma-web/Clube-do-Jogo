@@ -9,7 +9,7 @@ import { Check, Crown, Ellipsis, Library, Lock, Plus, Search, Trophy, Users, Zap
 import { createClient } from "@/lib/supabase/client";
 import { apiFetch } from "@/lib/api-client";
 import { useGameSearch } from "@/hooks/use-game-search";
-import { fetchRankingData, usedWouldPlayVotes } from "@/lib/data";
+import { fetchRankingData } from "@/lib/data";
 import { motionTokens } from "@/lib/motion";
 import {
   ACTIVE_RANKING_FORMULA,
@@ -39,6 +39,7 @@ import {
   votingProgressLabels,
   type RankingGroup,
   type RankingView,
+  wouldPlayUsed,
 } from "@clube-do-jogo/domain";
 import { SecretVotingBanner } from "@/components/club/secret-voting";
 import { useVotePrivacy } from "@/hooks/use-vote-privacy";
@@ -310,7 +311,7 @@ export function VotingTab() {
     { revision: `${clubRevision}:${privacy.state}`, keepPrevious: true },
   );
   const ranking = useMemo(() => rankingQuery.data || [], [rankingQuery.data]);
-  const usedVotes = usedWouldPlayVotes(ranking);
+  const usedVotes = wouldPlayUsed(ranking);
   const wouldPlayBlocked =
     !isHistorical && voteLimit !== null && usedVotes >= voteLimit;
   const voteDialog = useUrlDialog("vote-game");

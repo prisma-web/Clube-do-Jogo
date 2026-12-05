@@ -495,3 +495,37 @@ test('live readMonthClosing reads snapshots, falls back to game_progress, and re
   assert.equal(fallbackClosing?.averageRating, 8);
   assert.equal(fallbackClosing?.next, null);
 });
+
+test('screenshots of several games come in one query, keyed by game, with an empty list for a game without them', async () => {
+  const calls: unknown[][] = [];
+  const supabase = {
+    from(table: string) {
+      calls.push(['from', table]);
+      return {
+        select(columns: string) {
+          calls.push(['select', columns]);
+          return {
+            in(column: string, values: string[]) {
+              calls.push(['in', column, values]);
+              return Promise.resolve({ data: [{ id: 'a', screenshot_urls: ['https://cdn/a.jpg'] }, { id: 'b', screenshot_urls: null }], error: null });
+            },
+          };
+        },
+      };
+    },
+  } as unknown as DataSupabaseClient;
+  const client = createDataClient({ supabase, clubId });
+  const screenshots = await client.readGameScreenshots({ isDemo: false, gameIds: ['a', 'b', 'c', 'a', ''] });
+  assert.deepEqual([...screenshots], [['a', ['https://cdn/a.jpg']], ['b', []], ['c', []]]);
+  assert.deepEqual(calls, [['from', 'games'], ['select', 'id, screenshot_urls'], ['in', 'id', ['a', 'b', 'c']]]);
+  assert.equal((await client.readGameScreenshots({ isDemo: false, gameIds: [] })).size, 0);
+  assert.equal(calls.length, 3, 'no ids, no query');
+});
+
+test('demo screenshots come from the demo catalog', async () => {
+  const client = createDataClient();
+  const game = await client.readGame({ userId, isDemo: true, gameId: demoGames[1].id });
+  assert.ok(game?.screenshot_urls?.length);
+  const screenshots = await client.readGameScreenshots({ isDemo: true, gameIds: [game.id] });
+  assert.deepEqual(screenshots.get(game.id), game.screenshot_urls);
+});

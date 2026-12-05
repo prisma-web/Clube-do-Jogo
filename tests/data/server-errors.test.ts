@@ -10,6 +10,7 @@ import {
   isNoteImageRejection,
   noteImageRejection,
   toDataError,
+  voteLimitCap,
 } from '@clube-do-jogo/data';
 
 const raised = (message: string, extra: { details?: string; hint?: string } = {}) => ({ code: 'P0001', message, details: extra.details ?? null, hint: extra.hint ?? null });
@@ -120,4 +121,13 @@ test('perfil com identificador malformado é "indisponível", sem consultar o ba
   const library = await client.readLibrary({ userId: 'u', profileId: 'nao-e-um-uuid', isDemo: false });
   assert.equal(library.profile, null);
   assert.deepEqual([library.favorites.length, library.backlog.length, library.platforms.length], [0, 0, 0]);
+});
+
+test('o limite de "Jogaria" vem do detalhe do erro, cru ou já traduzido', () => {
+  assert.equal(voteLimitCap(raised('vote_limit_reached', { details: '3' })), 3);
+  assert.equal(voteLimitCap(toDataError('votar', 'x', raised('vote_limit_reached', { details: '1' }))), 1);
+  assert.equal(voteLimitCap(raised('vote_limit_reached')), null);
+  assert.equal(voteLimitCap(raised('vote_limit_reached', { details: '0' })), null);
+  assert.equal(voteLimitCap(raised('cycle_closed', { details: '3' })), null);
+  assert.equal(voteLimitCap(null), null);
 });

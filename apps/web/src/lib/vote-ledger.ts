@@ -27,7 +27,7 @@ export async function trackVote<T extends { error: unknown }>(
   choice: VoteChoice | null,
   save: () => PromiseLike<T>,
 ): Promise<T> {
-  store.update(ballot, (ledger) => voteStarted(ledger, gameId));
+  store.update(ballot, (ledger) => voteStarted(ledger, gameId, choice));
   try {
     const result = await save();
     store.update(ballot, (ledger) => (result.error ? voteFailed(ledger, gameId) : voteSaved(ledger, gameId, choice)));

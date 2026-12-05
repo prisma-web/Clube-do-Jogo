@@ -21,7 +21,6 @@ import type { RankingItem, VoteChoice, VoteReason } from "@/lib/types";
 import {
   answerInRound,
   gameCardFacts,
-  ledgerWouldPlayPending,
   quickDeckCards,
   quickVotingLimitMessage,
   quickVotingPosition,
@@ -31,12 +30,13 @@ import {
   voteChoiceLabels,
   votesLocked,
   votingProgressLabels,
+  wouldPlayUsed,
   type QuickVotingRound,
 } from "@clube-do-jogo/domain";
 import { useVotePrivacy } from "@/hooks/use-vote-privacy";
 import { useBackDismiss } from "@/hooks/use-back-dismiss";
 import { createClient } from "@/lib/supabase/client";
-import { fetchRankingData, usedWouldPlayVotes } from "@/lib/data";
+import { fetchRankingData } from "@/lib/data";
 import { onQuickVotingRequest, setQuickVotingOpen } from "@/lib/quick-voting";
 import { trackVote, useVoteLedger, voteBallot } from "@/lib/vote-ledger";
 import { upsertVote } from "@/lib/votes";
@@ -219,7 +219,7 @@ export function QuickVotingDeck() {
   const candidate = dismissed || privacyLoading || locked ? undefined : cards[0];
   const card = candidate && cardScreenshot(candidate.game) !== undefined ? candidate : undefined;
   const cardId = card?.game.id;
-  const usedVotes = usedWouldPlayVotes(rankingQuery.data || []) + ledgerWouldPlayPending(ledger, rankingQuery.data || []);
+  const usedVotes = wouldPlayUsed(rankingQuery.data || [], ledger);
   const wouldPlayBlocked = voteLimit !== null && usedVotes >= voteLimit;
 
   useEffect(() => {
