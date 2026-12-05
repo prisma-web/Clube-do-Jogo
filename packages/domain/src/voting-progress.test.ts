@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { allVoted, everyoneVoted, parseVoteParticipation, pendingVotingItems, unvotedItems, votingProgress } from './voting-progress';
+import { allVoted, everyoneVoted, parsePendingVotes, parseVoteParticipation, pendingVotingItems, unvotedItems, votingProgress } from './voting-progress';
 
 const item = (id: string, votedByMe: boolean, addedAt: string) => ({ game: { id }, votedByMe, addedAt });
 
@@ -36,4 +36,19 @@ test('parseVoteParticipation reads club_vote_participation', () => {
   assert.equal(everyoneVoted(participation), false);
   assert.equal(everyoneVoted({ ...participation, members: participation.members.slice(1) }), true);
   assert.deepEqual(parseVoteParticipation(null), { voteMonth: null, games: [], members: [] });
+});
+
+test('parsePendingVotes keeps clubs with games left to vote and drops broken rows', () => {
+  const rows = parsePendingVotes([
+    { club_id: 'c1', club_name: 'Clube indie', club_slug: 'indie', vote_month: '2026-12', pending: 2, total: 5 },
+    { club_id: 'c2', club_name: 'Clube retrô', club_slug: 'retro', vote_month: '2026-12', pending: 0, total: 7 },
+    { club_id: 'c3', club_slug: 'sem-nome', vote_month: '2026-12', pending: 1, total: 1 },
+    { club_name: 'Sem id', club_slug: 'x', vote_month: '2026-12', pending: 3, total: 3 },
+    'lixo',
+  ]);
+  assert.deepEqual(rows, [
+    { clubId: 'c1', clubName: 'Clube indie', clubSlug: 'indie', voteMonth: '2026-12', pending: 2, total: 5 },
+    { clubId: 'c3', clubName: 'Clube', clubSlug: 'sem-nome', voteMonth: '2026-12', pending: 1, total: 1 },
+  ]);
+  assert.deepEqual(parsePendingVotes(null), []);
 });

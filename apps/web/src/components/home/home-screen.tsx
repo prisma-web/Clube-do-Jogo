@@ -7,6 +7,7 @@ import { useTabParam } from "@/components/ui/use-tab-param";
 import { ClubStrip } from "./club-strip";
 import { EveryoneFeed } from "./everyone-feed";
 import { FriendsFeed } from "./friends-feed";
+import { PendingVotesCard } from "./pending-votes-card";
 
 const TABS = ["todos", "amigos"] as const;
 
@@ -38,6 +39,7 @@ export function HomeScreen() {
         {tab === "todos" ? (
           <div className="space-y-4">
             <ClubStrip />
+            <PendingVotesCard />
             <EveryoneFeed />
           </div>
         ) : (
