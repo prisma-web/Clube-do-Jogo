@@ -59,3 +59,9 @@ test('gameCardFacts keeps the first genres and short platform names, counting th
   );
   assert.deepEqual(gameCardFacts({}), { genres: [], platforms: [], morePlatforms: 0, year: null, hours: null });
 });
+
+test('English catalog genres and long platform names read short in Portuguese', () => {
+  assert.deepEqual(genreLabels(['Adventure', 'Puzzle', "Hack and slash/Beat 'em up"]), ['Aventura', 'Quebra-cabeça', 'Hack and slash']);
+  assert.equal(platformLabel('PC (Microsoft Windows)'), 'Windows');
+  assert.deepEqual(gameCardFacts({ platforms: ['Nintendo Switch', 'PC (Microsoft Windows)', 'Microsoft Windows'] }).platforms, ['Switch', 'Windows']);
+});
