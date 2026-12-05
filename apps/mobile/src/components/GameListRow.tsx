@@ -8,8 +8,9 @@ import { HOLD_MS } from '@/lib/motion';
 import { GameCoverImage, GameInfoButton } from './GameCoverImage';
 import { GameMeta } from './GameMeta';
 
-export const GameListRow = memo(function GameListRow({ game, status, rating, rank, note, leading, meta, trailing, onPress, onMenu, info = false, accessibilityLabel, testID }: Omit<GameItem, 'key'> & GameItemHandlers & {
+export const GameListRow = memo(function GameListRow({ game, status, rating, rank, note, leading, meta, trailing, onPress, onMenu, info = false, coverOpens = !onPress, accessibilityLabel, testID }: Omit<GameItem, 'key'> & GameItemHandlers & {
   info?: boolean;
+  coverOpens?: boolean;
   leading?: ReactNode;
   meta?: ReactNode;
   trailing?: ReactNode;
@@ -23,7 +24,7 @@ export const GameListRow = memo(function GameListRow({ game, status, rating, ran
     <>
       {leading}
       {rank ? <Text style={styles.rank}>{rank}</Text> : null}
-      <GameCoverImage game={game} opens={!onPress} arrival recycle style={styles.cover} />
+      <GameCoverImage game={game} opens={coverOpens} arrival recycle style={styles.cover} />
       <View style={styles.text}>
         <Text style={styles.title} numberOfLines={1}>{game.title}</Text>
         {meta ?? <GameMeta year={game.release_year} rating={rating} note={note} />}
