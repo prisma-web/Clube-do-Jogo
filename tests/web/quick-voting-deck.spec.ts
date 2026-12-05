@@ -101,7 +101,7 @@ test('the deck shows no helper text and a blocked "Jogaria" explains the limit i
   await expect(wouldPlay).toHaveAttribute('aria-disabled', 'true');
 
   await wouldPlay.click({ force: true });
-  await expect(page.getByText(/Você já usou \d+ “Jogaria”/)).toBeVisible();
+  await expect(page.getByText(/Limite de \d+ “Jogaria”/)).toBeVisible();
   await expect(cardTitle(page)).toHaveText(first);
 
   await dragCard(page, 180, 0);

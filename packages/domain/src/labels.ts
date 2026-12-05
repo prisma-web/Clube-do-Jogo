@@ -370,7 +370,7 @@ export const votingProgressLabels = {
 } as const;
 
 export function quickVotingLimitMessage(limit: number): string {
-  return `Você já usou ${limit} “Jogaria”. Remova um no ranking.`;
+  return `Limite de ${limit} “Jogaria”. Troque no ranking.`;
 }
 
 export function pendingVotesLabel(count: number): string {
