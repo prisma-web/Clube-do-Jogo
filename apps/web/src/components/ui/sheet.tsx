@@ -26,7 +26,7 @@ export function useSheetOpen() {
   );
 }
 
-function useOpenSheetCount(open: boolean) {
+export function useOpenSheetCount(open: boolean) {
   useEffect(() => {
     if (!open) return;
     openSheets += 1;

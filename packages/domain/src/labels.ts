@@ -369,6 +369,10 @@ export const votingProgressLabels = {
   memberDone: 'Votou em todos',
 } as const;
 
+export function quickVotingLimitMessage(limit: number): string {
+  return `Você já usou ${limit} “Jogaria”. Remova um no ranking.`;
+}
+
 export function pendingVotesLabel(count: number): string {
   return count === 1 ? 'Falta 1 jogo' : `Faltam ${count} jogos`;
 }
