@@ -1,18 +1,8 @@
-import { CalendarDays, Gamepad2, NotebookPen, Vote } from "lucide-react";
+import { CalendarDays, NotebookPen, Vote } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-export function BrandMark({ className = "size-16 rounded-[22%]" }: { className?: string }) {
-  return (
-    <span
-      aria-hidden
-      className={cn(
-        "theme-logo inline-grid shrink-0 place-items-center bg-accent text-accent-fg",
-        className,
-      )}
-    >
-      <Gamepad2 className="size-1/2" />
-    </span>
-  );
+export function BrandMark({ className = "size-16" }: { className?: string }) {
+  return <img src="/brand/logo.svg" alt="" draggable={false} className={cn("inline-block shrink-0", className)} />;
 }
 
 const features = [
@@ -26,7 +16,7 @@ function Showcase() {
     <aside className="relative isolate m-3 hidden overflow-hidden rounded-[calc(var(--r-card)+10px)] bg-bg-2 min-[900px]:flex min-[900px]:flex-col min-[900px]:justify-between min-[900px]:p-12">
       <div aria-hidden className="theme-pattern absolute inset-0 -z-10" />
       <div className="flex items-center gap-3">
-        <BrandMark className="size-10 rounded-[calc(var(--r-control)-1px)]" />
+        <BrandMark className="size-10" />
         <span className="font-display text-title3 text-label">Clube do Jogo</span>
       </div>
       <div className="my-auto max-w-md">
@@ -70,7 +60,7 @@ export function AuthFrame({
       <div className="relative flex min-h-svh flex-col items-center justify-center px-5 py-[max(2.5rem,env(safe-area-inset-top))]">
         <div className="w-full max-w-sm">
           <div className="mb-8 flex flex-col items-center text-center">
-            <BrandMark className="size-[4.5rem] rounded-[22%] min-[900px]:hidden" />
+            <BrandMark className="size-[4.5rem] min-[900px]:hidden" />
             <h1 className="font-display mt-5 text-large-title text-label min-[900px]:mt-0">{title}</h1>
             {subtitle && <p className="mt-2 max-w-xs text-body text-label-2">{subtitle}</p>}
           </div>

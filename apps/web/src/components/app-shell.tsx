@@ -8,7 +8,6 @@ import { useAppRouter } from "@/hooks/use-app-router";
 import {
   ArrowLeft,
   Bell,
-  Gamepad2,
   House,
   LibraryBig,
   Plus,
@@ -37,6 +36,7 @@ import { ClubMark, ClubSwitcherSheet } from "./club-switcher";
 import { QuickVotingDeck } from "./quick-voting-deck";
 import { clubHomeHref, isClubHome, isMainScreen, sectionOf, showsPhoneTabBar } from "@/lib/sections";
 import { SlidingIndicator } from "./ui/indicator";
+import { BrandMark } from "./ui/auth-frame";
 import { Badge } from "./ui/badge";
 import { TitleMenu } from "./ui/title-menu";
 import { Skeleton } from "./ui/skeleton";
@@ -266,9 +266,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <aside className="shell-sidebar glass fixed bottom-3 left-3 top-3 z-50 hidden w-[var(--sidebar-w)] flex-col overflow-hidden rounded-[calc(var(--r-control)+12px)] min-[900px]:flex">
         <div className="flex h-16 shrink-0 items-center gap-1 pl-5 pr-3">
           <NextLink href="/inicio" scroll={false} className="flex min-w-0 flex-1 items-center gap-2.5">
-            <span className="theme-logo grid size-8 shrink-0 place-items-center rounded-[calc(var(--r-control)-2px)] bg-accent text-accent-fg">
-              <Gamepad2 className="size-[18px]" />
-            </span>
+            <BrandMark className="size-8" />
             <strong className="font-display truncate text-headline">Clube do Jogo</strong>
           </NextLink>
           <NotificationsLink count={badges.total} />

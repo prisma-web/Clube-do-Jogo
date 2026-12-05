@@ -73,3 +73,4 @@
 @layer base {
   :root[data-theme='retro-tech'] :focus-visible { outline-style: dashed; }
 }
+:root[data-theme='retro-tech'] .shell-sidebar strong { letter-spacing: -.06em; }

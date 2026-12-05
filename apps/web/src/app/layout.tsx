@@ -47,10 +47,6 @@ export const metadata: Metadata = {
   description: "Vote, jogue e compartilhe cada mês com o Clube do Jogo.",
   applicationName: "Clube do Jogo",
   manifest: "/manifest.webmanifest",
-  icons: {
-    icon: [{ url: "/icon.png", type: "image/png", sizes: "512x512" }],
-    apple: [{ url: "/icon.png", type: "image/png", sizes: "512x512" }],
-  },
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",

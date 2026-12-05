@@ -54,7 +54,6 @@
   color: var(--accent-fg);
   box-shadow: none !important;
 }
-:root[data-theme='cosmic-campfire'] .theme-logo svg { width: 17px; height: 17px; }
 :root[data-theme='cosmic-campfire'] :where(h1, h2) {
   font-family: var(--font-nunito), var(--font-geist-sans), sans-serif;
   letter-spacing: -.025em;

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'clube-do-jogo-v6';
+const CACHE_NAME = 'clube-do-jogo-v7';
 const APP_SHELL = ['/offline.html', '/manifest.webmanifest', '/icons/club-do-jogo-192.png', '/icons/club-do-jogo-512.png'];
 
 self.addEventListener('install', event => {
@@ -56,7 +56,7 @@ self.addEventListener('push', event => {
   const options = {
     body: payload.body || 'Ha uma novidade no clube.',
     icon: '/icons/club-do-jogo-192.png',
-    badge: '/icons/club-do-jogo-192.png',
+    badge: '/icons/club-do-jogo-badge.png',
     tag: payload.tag || 'clube-do-jogo',
     renotify: true,
     data: { url: payload.url || '/jogo-do-mes?section=timeline' },
