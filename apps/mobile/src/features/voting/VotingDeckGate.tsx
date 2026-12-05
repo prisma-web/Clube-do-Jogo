@@ -16,7 +16,7 @@ import type { VoteChoice } from '@clube-do-jogo/domain';
 import { PreferenceButtons } from '@/components/PreferenceButtons';
 import { gameCoverUrl } from '@/lib/media';
 import { useApp } from '@/state/app-provider';
-import { useRanking, useVote } from '@/state/queries';
+import { useRanking, useVote, useVotePrivacy } from '@/state/queries';
 import { decorPanel, radii, spacing, themedStyles, typography, useThemeColors } from '@/theme';
 import { apiRoutes, type ApiRequestBody } from '@clube-do-jogo/data';
 import { createMobileApiTransport, getMobileSupabaseClient } from '@/platform';
@@ -33,13 +33,15 @@ export function VotingDeckGate() {
   const { clubId, isDemo, isHistorical, selectedMonth } = useApp();
   const ranking = useRanking();
   const vote = useVote();
+  const privacy = useVotePrivacy();
+  const unavailable = privacy.isLoading || privacy.locked;
   const [closed, setClosed] = useState(false);
   const [dismissedGameIds, setDismissedGameIds] = useState<ReadonlySet<string>>(() => new Set());
   const [translateX] = useState(() => new Animated.Value(0));
 
   const cards = useMemo(
-    () => recentVotingItems(ranking.data ?? [], dismissedGameIds),
-    [dismissedGameIds, ranking.data],
+    () => (unavailable ? [] : recentVotingItems(ranking.data ?? [], dismissedGameIds)),
+    [dismissedGameIds, ranking.data, unavailable],
   );
   const card = cards[0];
   const visible = useAutoModalTurn('voting-deck', !closed && !isHistorical && ranking.isSuccess && Boolean(card));

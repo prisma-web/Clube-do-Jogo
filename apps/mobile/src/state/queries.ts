@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import {
   useMutation,
   useQuery,
@@ -5,7 +6,11 @@ import {
   type UseQueryResult,
 } from '@tanstack/react-query';
 import {
+  OPEN_VOTE_PRIVACY,
+  privacyForMonth,
   shiftMonth,
+  votesHidden,
+  votesLocked,
 } from '@clube-do-jogo/domain';
 import type {
   DiscoverItem,
@@ -18,10 +23,11 @@ import type {
   RankingItem,
   VoteChoice,
   VoteParticipant,
+  VotePrivacy,
   VoteReason,
 } from '@clube-do-jogo/domain';
-import { apiRoutes, normalizeSearchQuery, type ApiRequestBody } from '@clube-do-jogo/data';
-import { createMobileApiTransport, getMobileSupabaseClient } from '@/platform';
+import { apiRoutes, normalizeSearchQuery, uniqueTopic, type ApiRequestBody } from '@clube-do-jogo/data';
+import { createMobileApiTransport, getMobileClubSupabaseClient, getMobileSupabaseClient } from '@/platform';
 import { useAppInternal } from './app-provider';
 import { isNewVote, optimisticRanking } from './optimistic-ranking';
 
@@ -70,6 +76,20 @@ function rankingKey(context: ReturnType<typeof useAppInternal>) {
   return ['ranking', context.sessionEpoch, context.userId, context.selectedMonth, context.isDemo, context.isHistorical] as const;
 }
 
+function votePrivacyKey(context: ReturnType<typeof useAppInternal>) {
+  return ['vote-privacy', context.sessionEpoch, context.userId, context.clubId, context.isDemo] as const;
+}
+
+function currentPrivacy(context: ReturnType<typeof useAppInternal>) {
+  const data = context.queryClient.getQueryData<VotePrivacy>(votePrivacyKey(context)) ?? OPEN_VOTE_PRIVACY;
+  return privacyForMonth(data, shiftMonth(context.selectedMonth, 1));
+}
+
+function invalidateVoting(context: ReturnType<typeof useAppInternal>) {
+  void context.queryClient.invalidateQueries({ queryKey: ['vote-privacy', context.sessionEpoch] });
+  void context.queryClient.invalidateQueries({ queryKey: ['ranking', context.sessionEpoch] });
+}
+
 function libraryKey(context: ReturnType<typeof useAppInternal>, profileId: string) {
   return ['library', context.sessionEpoch, context.userId, profileId, shiftMonth(context.selectedMonth, 1), context.isDemo] as const;
 }
@@ -108,6 +128,57 @@ export function useRanking(): UseQueryResult<RankingItem[], Error> {
       month: context.selectedMonth,
       historical: context.isHistorical,
     }),
+  });
+}
+
+export function useVotePrivacy() {
+  const context = useAppInternal();
+  const { clubId, isDemo, sessionEpoch, queryClient } = context;
+  const enabled = context.ready && Boolean(context.userId) && hasClub(context);
+  const query = useQuery<VotePrivacy, Error>({
+    queryKey: votePrivacyKey(context),
+    enabled,
+    queryFn: () => context.dataClient.readVotePrivacy(isDemo),
+  });
+
+  useEffect(() => {
+    if (!enabled || isDemo || !clubId) return undefined;
+    const supabase = getMobileClubSupabaseClient(clubId);
+    if (!supabase) return undefined;
+    const channel = supabase
+      .channel(uniqueTopic(`vote-privacy:${clubId}`))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'club_settings', filter: `club_id=eq.${clubId}` }, () => {
+        void queryClient.invalidateQueries({ queryKey: ['vote-privacy', sessionEpoch] });
+        void queryClient.invalidateQueries({ queryKey: ['ranking', sessionEpoch] });
+      })
+      .subscribe();
+    return () => void supabase.removeChannel(channel);
+  }, [clubId, enabled, isDemo, queryClient, sessionEpoch]);
+
+  const privacy = privacyForMonth(query.data ?? OPEN_VOTE_PRIVACY, shiftMonth(context.selectedMonth, 1));
+  return {
+    secret: query.data?.secret ?? false,
+    hidden: votesHidden(privacy),
+    locked: votesLocked(privacy),
+    isLoading: query.isLoading,
+    refetch: query.refetch,
+  };
+}
+
+export function useSetVotesRevealed(): UseMutationResult<VotePrivacy, Error, boolean> {
+  const context = useAppInternal();
+  return useMutation<VotePrivacy, Error, boolean>({
+    mutationFn: revealed => context.dataClient.setVotesRevealed(revealed),
+    onSuccess: privacy => context.queryClient.setQueryData(votePrivacyKey(context), privacy),
+    onSettled: () => invalidateVoting(context),
+  });
+}
+
+export function useSetSecretVoting(): UseMutationResult<void, Error, boolean> {
+  const context = useAppInternal();
+  return useMutation<void, Error, boolean>({
+    mutationFn: enabled => context.dataClient.setSecretVoting(enabled),
+    onSettled: () => invalidateVoting(context),
   });
 }
 
@@ -195,13 +266,17 @@ export function useVote(): UseMutationResult<void, Error, VoteVariables> {
       await context.queryClient.cancelQueries({ queryKey: key });
       if (!context.isSessionCurrent(epoch)) throw new Error('Sua sessão mudou. Tente novamente.');
       const previous = context.queryClient.getQueryData<RankingItem[]>(key);
-      const next = optimisticRanking(previous, input, profileForVote(context.profile, input), context.dataClient.rankingFormula);
+      const privacy = currentPrivacy(context);
+      const hidden = votesHidden(privacy);
+      const next = votesLocked(privacy)
+        ? previous
+        : optimisticRanking(previous, input, profileForVote(context.profile, input), context.dataClient.rankingFormula, { keepEmpty: hidden });
       context.queryClient.setQueryData(key, next);
       return {
         previous,
         queryKey: key,
-        previousLeaderId: previous?.[0]?.game.id || null,
-        nextLeaderId: next?.[0]?.game.id || null,
+        previousLeaderId: hidden ? null : previous?.[0]?.game.id || null,
+        nextLeaderId: hidden ? null : next?.[0]?.game.id || null,
         newVote: isNewVote(previous, input),
       };
     },
@@ -217,7 +292,7 @@ export function useVote(): UseMutationResult<void, Error, VoteVariables> {
     },
     onSettled: () => {
       if (!context.isSessionCurrent(epoch)) return;
-      void context.queryClient.invalidateQueries({ queryKey: ['ranking', context.sessionEpoch] });
+      invalidateVoting(context);
       void context.queryClient.invalidateQueries({ queryKey: ['library', context.sessionEpoch] });
     },
   });

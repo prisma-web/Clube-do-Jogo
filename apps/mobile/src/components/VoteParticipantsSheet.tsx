@@ -1,18 +1,21 @@
 import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, Text, View, useWindowDimensions } from 'react-native';
+import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { Avatar } from './Avatar';
 import { Sheet, SheetScrollView } from './Sheet';
 import { SwipeTabs } from './SwipeTabs';
 import { voteReasonLabel } from './VoteReasonSheet';
-import { radii, spacing, themedStyles, typography, useThemeColors } from '@/theme';
-import type { ClubBadge, VoteChoice, VoteParticipant } from '@clube-do-jogo/domain';
+import { decorSquare, radii, spacing, themedStyles, typography, useThemeColors } from '@/theme';
+import type { ClubBadge, Game, VoteChoice, VoteParticipant } from '@clube-do-jogo/domain';
 import { BadgeMedal, badgeMedalLabel } from '@/features/badges/ClubBadges';
 import { useClubBadges } from '@/state/badge-queries';
 import { voteChoiceOptions } from './vote-choice-options';
+import { gameCoverUrl } from '@/lib/media';
 
 const reasonPreviewLength = 72;
+const listHeightRatio = 0.4;
 
 function personLabel(name: string, badge: ClubBadge | undefined): string {
   return badge ? `Ver perfil de ${name}. Selo: ${badgeMedalLabel(badge)}` : `Ver perfil de ${name}`;
@@ -39,8 +42,9 @@ function OtherReason({ text }: { text: string }) {
   );
 }
 
-export function VoteParticipantsSheet({ visible, onClose, profiles, initialChoice }: {
+export function VoteParticipantsSheet({ visible, game, onClose, profiles, initialChoice }: {
   visible: boolean;
+  game: Game | null;
   onClose: () => void;
   profiles: Record<VoteChoice, VoteParticipant[]>;
   initialChoice: VoteChoice;
@@ -48,6 +52,8 @@ export function VoteParticipantsSheet({ visible, onClose, profiles, initialChoic
   const router = useRouter();
   const colors = useThemeColors();
   const styles = useStyles();
+  const { height } = useWindowDimensions();
+  const listHeight = Math.round(height * listHeightRatio);
   const [active, setActive] = useState<VoteChoice>(initialChoice);
   const badges = useClubBadges().data;
   const options = voteChoiceOptions.map(option => ({
@@ -65,9 +71,18 @@ export function VoteParticipantsSheet({ visible, onClose, profiles, initialChoic
   return (
     <Sheet visible={visible} title="Escolhas do clube" onClose={onClose}>
       <View style={styles.body}>
+        {game ? (
+          <View style={styles.subject}>
+            <Image source={{ uri: gameCoverUrl(game.image_url) }} style={styles.subjectCover} contentFit="cover" accessibilityLabel={`Capa de ${game.title}`} />
+            <View style={styles.subjectInfo}>
+              <Text style={styles.subjectTitle} numberOfLines={2}>{game.title}</Text>
+              {game.release_year ? <Text style={styles.subjectYear}>{game.release_year}</Text> : null}
+            </View>
+          </View>
+        ) : null}
         <SwipeTabs options={options} value={active} onChange={setActive} accessibilityLabel="Escolhas">
           {choice => (
-            <SheetScrollView style={styles.list} contentContainerStyle={styles.listContent}>
+            <SheetScrollView style={{ height: listHeight }} contentContainerStyle={styles.listContent}>
               {profiles[choice].length === 0 ? (
                 <Text style={styles.emptyText}>Ninguém escolheu esta opção.</Text>
               ) : (
@@ -106,9 +121,13 @@ export function VoteParticipantsSheet({ visible, onClose, profiles, initialChoic
   );
 }
 
-const useStyles = themedStyles(colors => ({
+const useStyles = themedStyles((colors, { decor }) => ({
   body: { padding: spacing.lg, gap: spacing.md },
-  list: { maxHeight: 420 },
+  subject: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  subjectCover: { width: 48, height: 64, borderRadius: radii.sm, backgroundColor: colors.zinc900, ...decorSquare(decor) },
+  subjectInfo: { flex: 1, minWidth: 0, gap: 2 },
+  subjectTitle: { ...typography.h3, color: colors.foreground },
+  subjectYear: { ...typography.small, color: colors.zinc400 },
   listContent: { gap: spacing.sm },
   emptyText: { ...typography.small, color: colors.zinc500, textAlign: 'center', paddingVertical: spacing.xxl },
   personRow: {

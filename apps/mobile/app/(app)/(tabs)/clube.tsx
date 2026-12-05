@@ -8,7 +8,9 @@ import {
   clubTabLabels,
   currentRating,
   projectedProgress,
+  rankingGroups,
   rankingPlacements,
+  secretVotingLabels,
   rankingPointsUnit,
   spoilerTagLabel,
   startsPlacement,
@@ -34,7 +36,7 @@ import { useSectionTab } from '@/hooks/use-section-tab';
 import { useApp } from '@/state/app-provider';
 import { nextMeeting, useClubCycles, useClubMeetings } from '@/state/club-queries';
 import { useComments } from '@/state/discussion-queries';
-import { useProgress, useRanking } from '@/state/queries';
+import { useProgress, useRanking, useVotePrivacy } from '@/state/queries';
 import { useGameRegistros } from '@/state/registro-queries';
 import { radii, spacing, themedStyles, typography, useThemeColors, pressedStyle } from '@/theme';
 
@@ -76,11 +78,13 @@ function ClubPage() {
   const registros = useGameRegistros(game?.id).data;
   const meeting = nextMeeting(useClubMeetings().data);
   const ranking = useRanking();
+  const { hidden, isLoading: privacyLoading } = useVotePrivacy();
   const leaders = useMemo(() => {
     const items = ranking.data ?? [];
+    if (hidden) return (rankingGroups(items, 'ranking', '', { secret: true })[0]?.items ?? []).slice(0, 3).map(item => ({ ...item, rank: 0 }));
     const placements = rankingPlacements(items);
     return items.slice(0, 3).map(item => ({ ...item, rank: placements.get(item.game.id)! }));
-  }, [ranking.data]);
+  }, [hidden, ranking.data]);
   const comments = useComments(game?.id ?? '', activeMonth);
 
   const mine = projectedProgress(registros?.status);
@@ -144,8 +148,9 @@ function ClubPage() {
     );
     if (current === 'votacao') return (
       <Section title="Votação do próximo jogo" onPress={() => router.push('/(app)/clube/votacao')}>
-        {ranking.data?.length ? (
+        {ranking.data?.length && !privacyLoading ? (
           <>
+            {hidden ? <Text style={styles.footnote}>{secretVotingLabels.hiddenMessage}</Text> : null}
             {leaders.map((item, index) => (
               <Pressable
                 key={item.game.id}
@@ -153,9 +158,9 @@ function ClubPage() {
                 accessibilityRole="button"
                 style={pressedStyle(styles.row, index > 0 && styles.separated)}
               >
-                <PlacementMedal size={32} value={item.rank} hidden={!startsPlacement(leaders, index)} />
+                {hidden ? null : <PlacementMedal size={32} value={item.rank} hidden={!startsPlacement(leaders, index)} />}
                 <Text style={styles.rowTitle} numberOfLines={1}>{item.game.title}</Text>
-                <Text style={styles.rowMeta}>{item.totalPoints} {rankingPointsUnit(item.totalPoints)}</Text>
+                {hidden ? null : <Text style={styles.rowMeta}>{item.totalPoints} {rankingPointsUnit(item.totalPoints)}</Text>}
               </Pressable>
             ))}
             <Text style={styles.footnote}>
@@ -165,7 +170,7 @@ function ClubPage() {
               })()}
             </Text>
           </>
-        ) : ranking.isLoading ? (
+        ) : ranking.isLoading || privacyLoading ? (
           <LoadingState label="Carregando votação…" />
         ) : (
           <Text style={styles.muted}>Nenhum jogo na votação ainda.</Text>

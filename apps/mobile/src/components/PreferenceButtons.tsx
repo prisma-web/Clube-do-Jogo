@@ -5,9 +5,10 @@ import { controlTextStyle, decorInk, decorOutline, radii, themedStyles, useTheme
 import type { VoteChoice } from '@clube-do-jogo/domain';
 import { voteChoiceOptions } from './vote-choice-options';
 
-export function PreferenceButtons({ value, counts, closed = false, tinted = false, disabled, onChange }: {
+export function PreferenceButtons({ value, counts, hideCounts = false, closed = false, tinted = false, disabled, onChange }: {
   value: VoteChoice | null;
   counts?: Record<VoteChoice, number>;
+  hideCounts?: boolean;
   closed?: boolean;
   tinted?: boolean;
   disabled?: boolean;
@@ -23,7 +24,7 @@ export function PreferenceButtons({ value, counts, closed = false, tinted = fals
       {voteChoiceOptions.map(option => {
         const active = value === option.value;
         const color = active ? decor?.onInk ?? option.selected(colors) : tinted ? option.accent(colors) : colors.zinc400;
-        const votes = counts ? `: ${counts[option.value]} ${counts[option.value] === 1 ? 'voto' : 'votos'}` : '';
+        const votes = counts && !hideCounts ? `: ${counts[option.value]} ${counts[option.value] === 1 ? 'voto' : 'votos'}` : '';
         return (
           <Pressable
             key={option.value}
@@ -46,7 +47,8 @@ export function PreferenceButtons({ value, counts, closed = false, tinted = fals
               ]}
             >
               <Ionicons name={option.icon} size={16} color={color} />
-              {counts ? <Text style={[styles.count, { color }]}>{counts[option.value]}</Text> : <Text style={[styles.label, { color }]} numberOfLines={1}>{option.label}</Text>}
+              {!counts ? <Text style={[styles.label, { color }]} numberOfLines={1}>{option.label}</Text> : null}
+              {counts && !hideCounts ? <Text style={[styles.count, { color }]}>{counts[option.value]}</Text> : null}
             </View>
           </Pressable>
         );
