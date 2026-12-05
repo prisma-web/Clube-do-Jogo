@@ -34,20 +34,22 @@ function Byline({ item, verb }: { item: FriendActivityItem; verb: string }) {
 
 export function ListPreview({ list, owner, className }: { list: ListItem["list"]; owner?: string | null; className?: string }) {
   return (
-    <Link href={listPath(list.id)} className={cn("block p-3 transition-colors", className)}>
+    <div className={cn("relative p-3 transition-colors", className)}>
       <CoverStrip covers={list.covers.map((cover) => ({ id: cover.game_id, title: cover.title, image_url: cover.image_url }))} className="max-w-64" />
-      <span className="mt-2.5 block truncate text-headline text-label">{list.title}</span>
-      <span className="mt-0.5 flex min-w-0 items-center gap-2 text-footnote text-label-2">
-        {owner && <span className="truncate">{owner}</span>}
-        <span className="tabular shrink-0">{countGames(list.item_count)}</span>
-        {list.ranked && (
-          <span className="inline-flex shrink-0 items-center gap-1">
-            <ListOrdered aria-hidden className="size-3.5" />
-            Ranqueada
-          </span>
-        )}
-      </span>
-    </Link>
+      <Link href={listPath(list.id)} className="mt-2.5 block after:absolute after:inset-0 after:rounded-[inherit]">
+        <span className="block truncate text-headline text-label">{list.title}</span>
+        <span className="mt-0.5 flex min-w-0 items-center gap-2 text-footnote text-label-2">
+          {owner && <span className="truncate">{owner}</span>}
+          <span className="tabular shrink-0">{countGames(list.item_count)}</span>
+          {list.ranked && (
+            <span className="inline-flex shrink-0 items-center gap-1">
+              <ListOrdered aria-hidden className="size-3.5" />
+              Ranqueada
+            </span>
+          )}
+        </span>
+      </Link>
+    </div>
   );
 }
 
@@ -139,9 +141,7 @@ export function ActivityCard({ item, viewerId }: { item: FriendActivityItem; vie
               {log.platform && <span className="truncate text-footnote text-label-2">{log.platform}</span>}
             </span>
           </div>
-          <Link href={gameHref(game.id)} aria-hidden tabIndex={-1} className="shrink-0 self-start">
-            <Poster src={game.image_url} title={game.title} thumb className="w-14" />
-          </Link>
+          <Poster src={game.image_url} title={game.title} gameId={game.id} hiddenLink thumb className="w-14 self-start" />
         </div>
         {log.review && <ReviewText text={log.review} masked={log.spoiler && item.user.id !== viewerId} clamp className="mt-2.5" />}
       </div>

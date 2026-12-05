@@ -9,6 +9,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { GameCollection } from "@/components/game/game-card";
 import { HorizontalScroller } from "@/components/ui/horizontal-scroller";
 import { SectionHeader } from "@/components/ui/page";
+import { GameInfoLink } from "@/components/game/game-info-link";
 import { Poster } from "@/components/ui/poster";
 import { Skeleton } from "@/components/ui/skeleton";
 import { demoDiary } from "@/lib/demo-registros";
@@ -90,19 +91,22 @@ export function ReviewCards({ entries, onOpen }: { entries: readonly DiaryEntry[
     <ul className="card divide-y divide-separator overflow-hidden">
       {entries.map((entry) => (
         <li key={entry.id} className="px-4 py-3">
-          <button type="button" onClick={() => onOpen(entry)} className="flex w-full min-w-0 items-center gap-3 text-left">
-            <Poster src={entry.game.image_url} title={entry.game.title} thumb className="w-10" />
-            <span className="min-w-0 flex-1">
-              <span className="flex min-w-0 items-baseline gap-1.5">
-                <span className="truncate text-headline text-label">{entry.game.title}</span>
-                {entry.game.release_year ? <span className="tabular shrink-0 text-footnote text-label-2">{entry.game.release_year}</span> : null}
+          <div className="flex min-w-0 items-center gap-1">
+            <button type="button" onClick={() => onOpen(entry)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+              <Poster src={entry.game.image_url} title={entry.game.title} thumb className="w-10" />
+              <span className="min-w-0 flex-1">
+                <span className="flex min-w-0 items-baseline gap-1.5">
+                  <span className="truncate text-headline text-label">{entry.game.title}</span>
+                  {entry.game.release_year ? <span className="tabular shrink-0 text-footnote text-label-2">{entry.game.release_year}</span> : null}
+                </span>
+                <span className="mt-0.5 flex min-w-0 items-center gap-2 text-footnote text-label-2">
+                  <LogMarks log={{ ...entry, review: null }} />
+                  <span className="tabular">{formatRegistroDay(entry)}</span>
+                </span>
               </span>
-              <span className="mt-0.5 flex min-w-0 items-center gap-2 text-footnote text-label-2">
-                <LogMarks log={{ ...entry, review: null }} />
-                <span className="tabular">{formatRegistroDay(entry)}</span>
-              </span>
-            </span>
-          </button>
+            </button>
+            <GameInfoLink gameId={entry.game.id} title={entry.game.title} className="-mr-3" />
+          </div>
           <ReviewText
             text={entry.review!}
             masked={audience ? entry.spoiler : shouldHideReview(entry, userId)}

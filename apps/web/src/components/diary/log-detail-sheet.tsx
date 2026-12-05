@@ -57,7 +57,7 @@ export const LogDetailSheet = personal(function LogDetailSheet({
       {shown && (
         <div className="space-y-5">
           <div className="flex min-w-0 gap-4">
-            <Poster src={shown.game.image_url} title={shown.game.title} className="w-24" />
+            <Poster src={shown.game.image_url} title={shown.game.title} gameId={shown.game.id} className="w-24" />
             <div className="min-w-0 flex-1 space-y-1.5">
               <h3 className="font-display text-title3 text-label [overflow-wrap:anywhere]">{shown.game.title}</h3>
               <p className="text-subhead text-label-2">{registroDateLabel(shown, todayISO())}</p>

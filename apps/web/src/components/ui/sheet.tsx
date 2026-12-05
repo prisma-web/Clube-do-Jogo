@@ -4,6 +4,7 @@ import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useBackDismiss } from "@/hooks/use-back-dismiss";
+import { useOverlayScroll } from "@/hooks/use-overlay-scroll";
 import { TEXT_FIELD_SELECTOR, lastPointerWasTouch } from "@/lib/keyboard";
 import { holdPageScroll } from "@/lib/scroll-restoration";
 import { cn } from "@/lib/utils";
@@ -110,6 +111,8 @@ export function Sheet({
     else onOpenChange(false);
   }, [onOpenChange]);
   const content = useRef<HTMLDivElement>(null);
+  const body = useRef<HTMLDivElement>(null);
+  useOverlayScroll(open, body, title);
   const keyboard = usePutKeyboardAway(content);
   const { forceMount, sheetRef, scrimRef, moves } = useSheetMotion(open, requestClose);
   const attachContent = useCallback(
@@ -178,6 +181,7 @@ export function Sheet({
               )}
             </header>
             <div
+              ref={body}
               data-kb-pad=""
               data-sheet-body=""
               {...keyboard}

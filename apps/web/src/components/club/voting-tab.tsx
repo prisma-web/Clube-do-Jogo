@@ -51,7 +51,8 @@ import { useApp } from "@/components/app-provider";
 import { PreferenceParticipantsDialog } from "@/components/preference-participants-dialog";
 import { PlacementMedal } from "@/components/placement-medal";
 import { VoteButtons } from "@/components/vote-buttons";
-import { useUrlDialog } from "@/hooks/use-url-state";
+import { useUrlDialog, useUrlText } from "@/hooks/use-url-state";
+import { gameHref } from "@/lib/sections";
 import { ClubGameAdminDialog } from "@/components/club-game-admin-dialog";
 import { CustomGameBadge } from "@/components/custom-game/custom-game-badge";
 import { CustomGameSheet } from "@/components/custom-game/custom-game-sheet";
@@ -154,12 +155,17 @@ function RankingRow({
       <PreferenceParticipantsDialog game={item.game} profiles={item.choiceProfiles} disabled={secret}>
         {(openAt) => (
           <div className="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-x-3 @2xl:grid-cols-[4.5rem_minmax(0,1fr)_13.5rem] @2xl:items-center">
-            <Link href={`/jogos/${item.game.id}`} tabIndex={-1} aria-hidden className="row-span-2 self-start @2xl:row-span-1">
-              <Poster thumb src={item.game.image_url} title={item.game.title} className="w-full" />
-            </Link>
+            <Poster
+              thumb
+              src={item.game.image_url}
+              title={item.game.title}
+              gameId={item.game.id}
+              hiddenLink
+              className="row-span-2 w-full self-start @2xl:row-span-1"
+            />
             <div className="flex min-w-0 items-start gap-1">
               <div className="min-w-0 flex-1">
-                <Link href={`/jogos/${item.game.id}`} className="line-clamp-2 text-headline text-label [overflow-wrap:anywhere]">
+                <Link href={gameHref(item.game.id)} className="line-clamp-2 text-headline text-label [overflow-wrap:anywhere]">
                   {item.game.title}
                 </Link>
                 {customClubId && <CustomGameBadge compact game={{ custom_club_id: customClubId }} className="mt-1" />}
@@ -259,8 +265,8 @@ export function VotingTab() {
     "ranking",
   );
   const [onlyUnvoted, setOnlyUnvoted] = useState(false);
-  const [participationOpen, setParticipationOpen] = useState(false);
-  const [searchQuery, setSearchQuery] = useState("");
+  const participation = useUrlDialog("quem-falta-votar");
+  const [searchQuery, setSearchQuery] = useUrlText("modalQuery");
   const { search, waiting: searching, busy: searchBusy } = useGameSearch(searchQuery, { isDemo, clubId: clubId ?? undefined });
   const [createdGames, setCreatedGames] = useState<readonly Game[]>([]);
   const searchedQuery = search?.term ?? "";
@@ -682,7 +688,7 @@ export function VotingTab() {
                 <span className="tabular">· {progress.pending}</span>
               </Chip>
               {isAdmin && !isDemo && (
-                <Button size="sm" variant="plain" className="-mr-2 h-9" onClick={() => setParticipationOpen(true)}>
+                <Button size="sm" variant="plain" className="-mr-2 h-9" onClick={() => participation.show()}>
                   <Users aria-hidden className="size-4" />
                   {votingProgressLabels.participation}
                 </Button>
@@ -805,7 +811,7 @@ export function VotingTab() {
                   return (
                     <li key={game.id} className="px-4 py-3">
                       <div className="flex min-w-0 items-center gap-3">
-                        <Poster thumb src={game.image_url} title={game.title} className="w-12" />
+                        <Poster thumb src={game.image_url} title={game.title} gameId={game.id} className="w-12" />
                         <div className="min-w-0">
                           <div className="line-clamp-2 text-headline text-label">{game.title}</div>
                           <CustomGameBadge compact game={game} className="mt-1" />
@@ -872,7 +878,11 @@ export function VotingTab() {
       )}
 
       {isAdmin && !isDemo && !isHistorical && !noCycleYet && (
-        <VoteParticipationSheet open={participationOpen} onOpenChange={setParticipationOpen} voteMonth={voteMonth} />
+        <VoteParticipationSheet
+          open={participation.open}
+          onOpenChange={(open) => (open ? participation.show() : participation.close())}
+          voteMonth={voteMonth}
+        />
       )}
 
       <VoteReasonDialog

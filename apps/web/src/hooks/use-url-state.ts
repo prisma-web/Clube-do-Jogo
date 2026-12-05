@@ -3,7 +3,7 @@
 import { useCallback, useMemo, useSyncExternalStore } from 'react';
 
 const URL_CHANGE_EVENT = 'clube-do-jogo:url-change';
-const OVERLAY_KEYS = ['modal', 'item', 'action', 'modalTab', 'source', 'image'] as const;
+const OVERLAY_KEYS = ['modal', 'item', 'action', 'modalTab', 'source', 'image', 'modalQuery', 'modalCollapsed'] as const;
 
 type UrlPatch = Record<string, string | number | null | undefined>;
 type OverlayHistoryState = {
@@ -61,6 +61,12 @@ export function useUrlParams() {
     if (!href) return new URLSearchParams();
     return new URL(href).searchParams;
   }, [href]);
+}
+
+export function useUrlText(key: string) {
+  const value = useUrlParams().get(key) ?? '';
+  const setValue = useCallback((next: string) => replaceUrl({ [key]: next }), [key]);
+  return [value, setValue] as const;
 }
 
 export function useUrlQuery() {

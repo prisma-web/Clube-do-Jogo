@@ -260,7 +260,7 @@ function Detail({ detail }: { detail: ListDetail }) {
               if (!entry) return null;
               return (
                 <li key={id} ref={sort.itemRef(id)} className="flex min-h-[67px] items-center gap-3 py-[6px] pl-4 pr-1">
-                  <GameRowBody game={entry.game} note={entry.note} rank={list.ranked ? index + 1 : undefined} />
+                  <GameRowBody game={entry.game} note={entry.note} rank={list.ranked ? index + 1 : undefined} coverLink />
                   <span className="flex shrink-0 items-center">
                     <IconButton label={`Remover ${entry.game.title} da lista`} variant="plain" onClick={() => void actions.removeListItem(list, entry)}>
                       <X />

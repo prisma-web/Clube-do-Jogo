@@ -12,6 +12,7 @@ import {
   type GameLog,
 } from "@clube-do-jogo/domain";
 import Link from "@/components/app-link";
+import { GameInfoLink } from "@/components/game/game-info-link";
 import { Bubble } from "@/components/ui/bubble";
 import { Poster } from "@/components/ui/poster";
 import { Segmented } from "@/components/ui/segmented";
@@ -146,11 +147,14 @@ export function DiaryRow({
   );
   const className = "flex min-h-[4.25rem] w-full items-center gap-3 px-4 py-2 text-left transition-colors duration-100 hover:bg-fill-4 active:bg-fill-3";
   return (
-    <li>
+    <li className={onOpen ? "flex items-center" : undefined}>
       {onOpen ? (
-        <button type="button" onClick={onOpen} className={className}>
-          {body}
-        </button>
+        <>
+          <button type="button" onClick={onOpen} className={cn(className, "min-w-0 flex-1")}>
+            {body}
+          </button>
+          <GameInfoLink gameId={entry.game.id} title={entry.game.title} className="mr-1" />
+        </>
       ) : href ? (
         <Link href={href} className={className}>
           {body}

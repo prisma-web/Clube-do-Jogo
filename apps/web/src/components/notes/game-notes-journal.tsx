@@ -51,9 +51,7 @@ export function NotesJournalHeader({ gameId, game, count }: { gameId: string; ga
       </button>
       <div className="mt-2 flex items-center gap-4">
         {game ? (
-          <Link href={`/jogos/${gameId}`} aria-label={`Abrir ${game.title}`} className="shrink-0">
-            <Poster src={game.image_url} title={game.title} thumb eager className="w-14 sm:w-16" />
-          </Link>
+          <Poster src={game.image_url} title={game.title} gameId={gameId} thumb eager className="w-14 sm:w-16" />
         ) : (
           <Skeleton className="aspect-[3/4] w-14 shrink-0 rounded-[8px] sm:w-16" />
         )}

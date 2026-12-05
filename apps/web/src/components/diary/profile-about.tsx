@@ -36,9 +36,9 @@ export const ProfileFinished = personal(function ProfileFinished({ profileId }: 
           </span>
         )}
       </span>
-      <span aria-hidden className="flex shrink-0 -space-x-2.5">
+      <span className="flex shrink-0 -space-x-2.5">
         {covers.map((entry) => (
-          <Poster key={entry.id} src={entry.game.image_url} title="" thumb className="w-9 shadow-[0_0_0_2px_var(--bg-2)]" />
+          <Poster key={entry.id} src={entry.game.image_url} title={entry.game.title} gameId={entry.game.id} thumb className="w-9 shadow-[0_0_0_2px_var(--bg-2)]" />
         ))}
       </span>
     </section>
