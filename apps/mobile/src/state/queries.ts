@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 import {
   useMutation,
   useQuery,
@@ -31,6 +31,7 @@ import { apiRoutes, normalizeSearchQuery, uniqueTopic, type ApiRequestBody } fro
 import { createMobileApiTransport, getMobileClubSupabaseClient, getMobileSupabaseClient } from '@/platform';
 import { useAppInternal } from './app-provider';
 import { isNewVote, optimisticRanking } from './optimistic-ranking';
+import { voteFailed, voteLedgerStore, voteSaved, voteStarted, type VoteLedger, type VoteLedgerEntry } from './vote-ledger';
 
 function notifyRankingLeaderPush(clubId: string, voteMonth: string, previousLeaderId: string | null, leaderId: string | null) {
   const transport = createMobileApiTransport(getMobileSupabaseClient());
@@ -75,6 +76,16 @@ function requireLive(isHistorical: boolean) {
 
 function rankingKey(context: ReturnType<typeof useAppInternal>) {
   return ['ranking', context.sessionEpoch, context.userId, context.selectedMonth, context.isDemo, context.isHistorical] as const;
+}
+
+function voteBallot(context: ReturnType<typeof useAppInternal>) {
+  return [context.sessionEpoch, context.userId, context.clubId, context.selectedMonth, context.isDemo].join(':');
+}
+
+export function useVoteLedger(): VoteLedger {
+  const ballot = voteBallot(useAppInternal());
+  const getSnapshot = () => voteLedgerStore.get(ballot);
+  return useSyncExternalStore(voteLedgerStore.subscribe, getSnapshot, getSnapshot);
 }
 
 function votePrivacyKey(context: ReturnType<typeof useAppInternal>) {
@@ -255,7 +266,8 @@ export function useVote(): UseMutationResult<void, Error, VoteVariables> {
   const context = useAppInternal();
   const epoch = context.sessionEpoch;
   const key = rankingKey(context);
-  return useMutation<void, Error, VoteVariables, { previous?: RankingItem[]; queryKey: ReturnType<typeof rankingKey>; previousLeaderId: string | null; nextLeaderId: string | null; newVote: boolean }>({
+  const ballot = voteBallot(context);
+  return useMutation<void, Error, VoteVariables, { previous?: RankingItem[]; queryKey: ReturnType<typeof rankingKey>; previousLeaderId: string | null; nextLeaderId: string | null; newVote: boolean; ledgerBefore: VoteLedgerEntry | undefined }>({
     mutationFn: input => {
       if (!context.isSessionCurrent(epoch)) throw new Error('Sua sessão mudou. Tente novamente.');
       const userId = requireUser(context.userId);
@@ -277,6 +289,8 @@ export function useVote(): UseMutationResult<void, Error, VoteVariables> {
       requireLive(context.isHistorical);
       await context.queryClient.cancelQueries({ queryKey: key });
       if (!context.isSessionCurrent(epoch)) throw new Error('Sua sessão mudou. Tente novamente.');
+      const ledgerBefore = voteLedgerStore.get(ballot).get(input.gameId);
+      voteLedgerStore.update(ballot, ledger => voteStarted(ledger, input.gameId, input.choice));
       const previous = context.queryClient.getQueryData<RankingItem[]>(key);
       const privacy = currentPrivacy(context);
       const hidden = votesHidden(privacy);
@@ -290,16 +304,19 @@ export function useVote(): UseMutationResult<void, Error, VoteVariables> {
         previousLeaderId: hidden ? null : previous?.[0]?.game.id || null,
         nextLeaderId: hidden ? null : next?.[0]?.game.id || null,
         newVote: isNewVote(previous, input),
+        ledgerBefore,
       };
     },
     onSuccess: (_data, input, mutationContext) => {
+      voteLedgerStore.update(ballot, ledger => voteSaved(ledger, input.gameId, input.choice));
       if (!context.isSessionCurrent(epoch) || !mutationContext || context.isDemo || !context.clubId) return;
       if (mutationContext.newVote) notifyVotingThreshold(context.clubId, shiftMonth(context.selectedMonth, 1), input.gameId);
       const { previousLeaderId, nextLeaderId } = mutationContext;
       if (previousLeaderId === nextLeaderId) return;
       notifyRankingLeaderPush(context.clubId, shiftMonth(context.selectedMonth, 1), previousLeaderId, nextLeaderId);
     },
-    onError: (_error, _input, rollback) => {
+    onError: (_error, input, rollback) => {
+      if (rollback) voteLedgerStore.update(ballot, ledger => voteFailed(ledger, input.gameId, rollback.ledgerBefore));
       if (context.isSessionCurrent(epoch) && rollback?.previous) context.queryClient.setQueryData(rollback.queryKey, rollback.previous);
     },
     onSettled: () => {
