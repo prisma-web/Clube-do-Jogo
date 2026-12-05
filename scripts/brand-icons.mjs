@@ -5,6 +5,7 @@ import sharp from 'sharp';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const ink = '#201f2d';
+const ground = '#36354c';
 const buttons = [
   { x: 0, y: -1, color: '#9b87ff' },
   { x: 1, y: 0, color: '#23aaa1' },
@@ -39,7 +40,7 @@ const backdrop = (scale = 1) => {
     }
   }
   return (
-    `<rect x="-256" y="-256" width="512" height="512" fill="${ink}"/><g opacity=".05" transform="scale(${scale})">${clusters.join('')}</g>`
+    `<rect x="-256" y="-256" width="512" height="512" fill="${ground}"/><g opacity=".1" transform="scale(${scale})">${clusters.join('')}</g>`
   );
 };
 
