@@ -1,4 +1,5 @@
 import { dayKey, shiftDay } from './dates';
+import { secretVotingLabels } from './labels';
 import { compareRankingItems } from './ranking';
 import { normalizeSearch } from './search';
 import type { RankingItem } from './types';
@@ -75,9 +76,21 @@ export function groupRankingByDay(items: readonly RankingItem[], now: Date = new
   }));
 }
 
-export function rankingGroups(ranking: readonly RankingItem[], view: RankingView, search = ''): RankingGroup[] {
+export function groupRankingAlphabetically(items: readonly RankingItem[]): RankingGroup[] {
+  if (!items.length) return [];
+  const sorted = [...items].sort((a, b) => a.game.title.localeCompare(b.game.title, 'pt-BR', { sensitivity: 'base' }) || a.game.id.localeCompare(b.game.id));
+  return [{ key: 'alphabetical', label: secretVotingLabels.listTitle, placement: null, points: null, items: sorted }];
+}
+
+export function rankingGroups(
+  ranking: readonly RankingItem[],
+  view: RankingView,
+  search = '',
+  options: { secret?: boolean } = {},
+): RankingGroup[] {
   const found = filterRankingBySearch(ranking, search);
-  return view === 'recent' ? groupRankingByDay(found) : groupRankingByPlacement(found, rankingPlacements(ranking));
+  if (view === 'recent') return groupRankingByDay(found);
+  return options.secret ? groupRankingAlphabetically(found) : groupRankingByPlacement(found, rankingPlacements(ranking));
 }
 
 export function takeRankingGroups(groups: readonly RankingGroup[], minimumGames: number): RankingGroup[] {

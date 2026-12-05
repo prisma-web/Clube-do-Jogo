@@ -163,3 +163,19 @@ test('startsPlacement marks only the first row of each tie', () => {
   const rows = [1, 1, 3, 4, 4].map(rank => ({ rank }));
   assert.deepEqual(rows.map((_, index) => startsPlacement(rows, index)), [true, false, true, true, false]);
 });
+
+test('a secret ballot lists the games A–Z in one group, with no placement or points', () => {
+  const items = [
+    makeItem({ id: 'z', title: 'Zelda', totalPoints: 5 }),
+    makeItem({ id: 'a', title: 'Ábzu', totalPoints: 0 }),
+    makeItem({ id: 'c', title: 'celeste', totalPoints: 9 }),
+  ];
+  const groups = rankingGroups(items, 'ranking', '', { secret: true });
+  assert.equal(groups.length, 1);
+  assert.deepEqual(groups[0].items.map(item => item.game.id), ['a', 'c', 'z']);
+  assert.equal(groups[0].placement, null);
+  assert.equal(groups[0].points, null);
+  assert.equal(groups[0].label, 'Jogos na votação');
+  assert.deepEqual(rankingGroups([], 'ranking', '', { secret: true }), []);
+  assert.equal(rankingGroups(items, 'recent', '', { secret: true })[0].placement, null);
+});
