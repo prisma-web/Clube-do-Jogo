@@ -3736,6 +3736,7 @@ export type Database = {
       my_club_ids: { Args: { roles?: string[] }; Returns: string[] }
       my_follow_requests: { Args: never; Returns: Json }
       my_followee_ids: { Args: never; Returns: string[] }
+      my_pending_votes: { Args: never; Returns: Json }
       normalize_invite_code: { Args: { raw: string }; Returns: string }
       normalized_spoiler_hint: {
         Args: { hint: string; is_spoiler: boolean }

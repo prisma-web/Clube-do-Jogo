@@ -21,8 +21,11 @@ import type { RankingItem, VoteChoice, VoteReason } from "@/lib/types";
 import {
   answerInRound,
   gameCardFacts,
+  parseQuickVotingClosedAt,
   quickDeckCards,
+  quickVotingClosedKey,
   quickVotingLimitMessage,
+  quickVotingOpensOnArrival,
   quickVotingPosition,
   quickVotingRound,
   roundForKey,
@@ -110,6 +113,23 @@ function writeIds(key: string, ids: string[]) {
 
 const roundStorageKey = (key: string) => `quick-deck-round:${key}`;
 
+function readClosedAt(key: string | null): number | null {
+  if (!key) return null;
+  try {
+    return parseQuickVotingClosedAt(window.localStorage.getItem(key));
+  } catch {
+    return null;
+  }
+}
+
+function writeClosedAt(key: string | null, at: number) {
+  if (!key) return;
+  try {
+    window.localStorage.setItem(key, String(at));
+  } catch {
+  }
+}
+
 function restoredRound(key: string): QuickVotingRound {
   return { key, reviewed: new Set(readIds(roundStorageKey(key))) };
 }
@@ -140,6 +160,7 @@ export function QuickVotingDeck() {
   const optimistic = useQuietOptimistic();
   const voteMonth = shiftMonth(selectedMonth, 1);
   const dismissedKey = `quick-deck-dismissed:${clubId}:${voteMonth}`;
+  const closedKey = user && clubId ? quickVotingClosedKey(user.id, clubId) : null;
   const [storedRound, setRound] = useState(() => quickVotingRound(dismissedKey));
   const round = roundForKey(storedRound, dismissedKey);
   const [resume, setResume] = useState<string | null>(null);
@@ -148,10 +169,7 @@ export function QuickVotingDeck() {
   const [learnedLimit, setLearnedLimit] = useState<{ key: string; limit: number } | null>(null);
   const ballot = voteBallot(clubId, user?.id, voteMonth);
   const ledger = useVoteLedger(ballot);
-  const [hiddenIds, setHiddenIds] = useState<{
-    key: string;
-    dismissed: ReadonlySet<string>;
-  } | null>(null);
+  const [arrival, setArrival] = useState<{ key: string; open: boolean | null } | null>(null);
   const pendingRefresh = useRef(false);
   const enabled = Boolean(user) && Boolean(clubId) && !isHistorical;
   const { privacy, loading: privacyLoading } = useVotePrivacy(voteMonth, enabled);
@@ -184,7 +202,7 @@ export function QuickVotingDeck() {
         setEngaged(true);
       }
       roundLoaded.current = dismissedKey;
-      setHiddenIds({ key: dismissedKey, dismissed: new Set(readIds(dismissedKey)) });
+      setArrival({ key: dismissedKey, open: resumed ? true : null });
     });
   }, [dismissedKey, enabled]);
 
@@ -192,7 +210,7 @@ export function QuickVotingDeck() {
     if (enabled && roundLoaded.current === round.key) writeIds(roundStorageKey(round.key), Array.from(round.reviewed));
   }, [enabled, round]);
 
-  const hidden = hiddenIds?.key === dismissedKey ? hiddenIds : null;
+  const arrived = arrival?.key === dismissedKey ? arrival : null;
   const [finished, setFinished] = useState(false);
   const [held, setHeld] = useState<string | null>(null);
   const [flights, setFlights] = useState<Flight[]>([]);
@@ -207,8 +225,7 @@ export function QuickVotingDeck() {
   useEffect(() => {
     if (!enabled) return;
     return onQuickVotingRequest(() => {
-      writeIds(dismissedKey, []);
-      setHiddenIds({ key: dismissedKey, dismissed: new Set() });
+      setArrival({ key: dismissedKey, open: true });
       setFinished(false);
       setResume(null);
       setReturning(null);
@@ -227,11 +244,18 @@ export function QuickVotingDeck() {
     for (const item of upcoming) preloadImage(cardScreenshot(item.game) ?? usableImageUrl(item.game.image_url));
   }, [artVersion, upcoming]);
 
-  const dismissed =
-    !hidden ||
-    (hidden.dismissed.size > 0 &&
-      cards.every((item) => hidden.dismissed.has(item.game.id)));
-  const candidate = dismissed || privacyLoading || locked ? undefined : live[0];
+  const pendingOnArrival = arrived?.open === null && rankingQuery.data && !privacyLoading ? cards.length : null;
+  useEffect(() => {
+    if (pendingOnArrival === null) return;
+    queueMicrotask(() =>
+      setArrival((current) =>
+        current?.key === dismissedKey && current.open === null
+          ? { key: dismissedKey, open: quickVotingOpensOnArrival(pendingOnArrival, readClosedAt(closedKey), Date.now()) }
+          : current,
+      ),
+    );
+  }, [closedKey, dismissedKey, pendingOnArrival]);
+  const candidate = arrived?.open !== true || privacyLoading || locked ? undefined : live[0];
   const [deckUp, setDeckUp] = useState(false);
   const [artWaitOver, setArtWaitOver] = useState(false);
   const artReady = !candidate || cardScreenshot(candidate.game) !== undefined;
@@ -239,6 +263,8 @@ export function QuickVotingDeck() {
   const cardId = card?.game.id;
   const showing = Boolean(card) || (deckUp && flights.length > 0);
   if (showing !== deckUp) setDeckUp(showing);
+  if (arrived?.open && rankingQuery.data && !rankingQuery.isRefreshing && !privacyLoading && !showing && !finished && live.length === 0)
+    setArrival({ key: dismissedKey, open: false });
   if (!candidate && artWaitOver) setArtWaitOver(false);
   const waitingForArt = Boolean(candidate) && !artReady && !deckUp;
   useEffect(() => {
@@ -334,11 +360,8 @@ export function QuickVotingDeck() {
   }, [leanX, leanY, topValues]);
 
   function close() {
-    const ids = [
-      ...(hidden ? Array.from(hidden.dismissed) : []),
-      ...cards.map((item) => item.game.id),
-    ];
-    dismiss(ids);
+    writeClosedAt(closedKey, Date.now());
+    setArrival({ key: dismissedKey, open: false });
     setFinished(false);
     setFlights([]);
     setHeld(null);
@@ -346,11 +369,6 @@ export function QuickVotingDeck() {
     setReturning(null);
     setEngaged(false);
     replaceUrlParams({ [QUICK_VOTING_PARAM]: null });
-  }
-
-  function dismiss(ids: string[]) {
-    writeIds(dismissedKey, ids);
-    setHiddenIds({ key: dismissedKey, dismissed: new Set(ids) });
   }
 
   const visible = Boolean(clubId && showing && !isHistorical);
@@ -366,8 +384,8 @@ export function QuickVotingDeck() {
     if (onVotingPage && visible && cardId && engaged) replaceUrlParams({ [QUICK_VOTING_PARAM]: cardId });
   }, [cardId, engaged, onVotingPage, visible]);
   useEffect(() => {
-    if (!visible && hidden && roundLoaded.current === dismissedKey && deckParam()) replaceUrlParams({ [QUICK_VOTING_PARAM]: null });
-  }, [dismissedKey, hidden, visible]);
+    if (!visible && arrived && roundLoaded.current === dismissedKey && deckParam()) replaceUrlParams({ [QUICK_VOTING_PARAM]: null });
+  }, [arrived, dismissedKey, visible]);
   const [shown, setShown] = useState(card);
   if (visible && card && card !== shown) setShown(card);
   useBackDismiss(open, close);
@@ -392,12 +410,6 @@ export function QuickVotingDeck() {
         setRound((current) => undoInRound(roundForKey(current, limitKey), gameId));
         if (last) setFinished(false);
         if (openNow.current) setReturning(gameId);
-        else setHiddenIds((current) => {
-          if (current?.key !== limitKey) return current;
-          const ids = [...current.dismissed, gameId];
-          writeIds(limitKey, ids);
-          return { key: limitKey, dismissed: new Set(ids) };
-        });
       },
       async () => {
         const result = await trackVote(ballot, gameId, choice, () =>

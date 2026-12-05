@@ -19,9 +19,9 @@ const quietFriends: ExploreFriends = { friends: 0, playing: [], activity: [], li
 
 test('the club and GOTY stay in place while the rest of Início loads', () => {
   const loading = homeRows(undefined, true).map(row => row.kind);
-  assert.deepEqual(loading.slice(0, 2), ['club', 'goty']);
-  assert.ok(loading.slice(2).every(kind => kind === 'skeleton') && loading.length > 2);
-  assert.deepEqual(homeRows(quietHome, false).map(row => row.kind), ['club', 'goty']);
+  assert.deepEqual(loading.slice(0, 3), ['club', 'votes', 'goty']);
+  assert.ok(loading.slice(3).every(kind => kind === 'skeleton') && loading.length > 3);
+  assert.deepEqual(homeRows(quietHome, false).map(row => row.kind), ['club', 'votes', 'goty']);
 });
 
 test('Início sections follow the approved order and open the matching search', () => {
@@ -33,7 +33,7 @@ test('Início sections follow the approved order and open the matching search', 
     recent: [{ ...game, duration_hours: null, description: null }],
     upcoming: [{ ...game, duration_hours: null, description: null }],
   }, false);
-  assert.deepEqual(rows.map(row => row.key), ['club', 'goty', 'post:p1', 'recent', 'trending', 'title:Resenhas', 'log:l1', 'upcoming']);
+  assert.deepEqual(rows.map(row => row.key), ['club', 'votes', 'goty', 'post:p1', 'recent', 'trending', 'title:Resenhas', 'log:l1', 'upcoming']);
   assert.deepEqual(rows.flatMap(row => (row.kind === 'games' ? [row.target] : [])), [{ ordem: 'recent' }, undefined, { ordem: 'anticipated' }]);
 });
 

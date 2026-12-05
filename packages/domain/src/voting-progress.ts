@@ -58,6 +58,27 @@ const text = (value: unknown): string | null => (typeof value === 'string' ? val
 const record = (value: unknown): Record<string, unknown> => (value && typeof value === 'object' ? (value as Record<string, unknown>) : {});
 const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
 
+export interface PendingClubVotes {
+  readonly clubId: string;
+  readonly clubName: string;
+  readonly clubSlug: string;
+  readonly voteMonth: string;
+  readonly pending: number;
+  readonly total: number;
+}
+
+export function parsePendingVotes(value: unknown): PendingClubVotes[] {
+  return list(value).map(record).flatMap(row => {
+    const clubId = text(row.club_id);
+    const clubSlug = text(row.club_slug);
+    const voteMonth = text(row.vote_month);
+    const pending = typeof row.pending === 'number' ? row.pending : 0;
+    const total = typeof row.total === 'number' ? row.total : 0;
+    if (!clubId || !clubSlug || !voteMonth || pending <= 0) return [];
+    return [{ clubId, clubName: text(row.club_name) ?? 'Clube', clubSlug, voteMonth, pending, total }];
+  });
+}
+
 export function parseVoteParticipation(value: unknown): VoteParticipation {
   const raw = record(value);
   return {

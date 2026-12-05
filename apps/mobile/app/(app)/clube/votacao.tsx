@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, Animated, Easing, FlatList, Pressable, Text, TextInput, View } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
-import { Stack, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { Screen } from '@/components/Screen';
 import { AddGameToVoteSheet } from '@/components/AddGameToVoteSheet';
 import { Button } from '@/components/Button';
@@ -106,7 +106,8 @@ function RankingContent() {
   const closed = isHistorical || locked;
   const canManagePrivacy = isAdmin && !isDemo && !isHistorical;
   const [participationOpen, setParticipationOpen] = useState(false);
-  const [deckRun, setDeckRun] = useState(0);
+  const { rapida } = useLocalSearchParams<{ rapida?: string }>();
+  const [deckRun, setDeckRun] = useState(rapida ? 1 : 0);
   const [onlyUnvoted, setOnlyUnvoted] = useState(false);
   const [seenProgress, setSeenProgress] = useState<BallotProgress | null>(null);
   const [feedback, setFeedback] = useState<{ text: string } | null>(null);
@@ -501,7 +502,7 @@ function RankingContent() {
         {clubGameAdmin.sheet}
         {feedback ? <Snackbar message={feedback} onClose={closeFeedback} /> : null}
       </Screen>
-      <VotingDeckGate key={`voting-deck-${userId ?? 'anonymous'}:${clubId ?? 'none'}:${deckRun}`} />
+      <VotingDeckGate key={`voting-deck-${userId ?? 'anonymous'}:${clubId ?? 'none'}:${deckRun}`} requested={deckRun > 0} />
     </>
   );
 }

@@ -23,6 +23,7 @@ import type {
   Game,
   GameProgress,
   LibraryGame,
+  PendingClubVotes,
   Profile,
   ProfileWithGames,
   RankingItem,
@@ -106,6 +107,7 @@ function currentPrivacy(context: ReturnType<typeof useAppInternal>) {
 function invalidateVoting(context: ReturnType<typeof useAppInternal>) {
   void context.queryClient.invalidateQueries({ queryKey: ['vote-privacy', context.sessionEpoch] });
   void context.queryClient.invalidateQueries({ queryKey: ['ranking', context.sessionEpoch] });
+  void context.queryClient.invalidateQueries({ queryKey: ['pending-votes', context.sessionEpoch] });
 }
 
 function libraryKey(context: ReturnType<typeof useAppInternal>, profileId: string) {
@@ -208,6 +210,16 @@ export function useVoteParticipation(): UseQueryResult<VoteParticipation, Error>
     queryFn: () => context.dataClient.readVoteParticipation(context.isDemo),
     staleTime: 0,
     refetchOnMount: 'always',
+  });
+}
+
+export function usePendingVotes(): UseQueryResult<PendingClubVotes[], Error> {
+  const context = useAppInternal();
+  return useQuery<PendingClubVotes[], Error>({
+    queryKey: ['pending-votes', context.sessionEpoch, context.userId, context.isDemo],
+    enabled: context.ready && Boolean(context.userId),
+    queryFn: () => context.dataClient.readPendingVotes(context.isDemo),
+    staleTime: 30_000,
   });
 }
 
