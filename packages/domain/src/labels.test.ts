@@ -35,6 +35,7 @@ import {
   spoilerTagLabel,
   spoilerVeilLabel,
   pendingVotesLabel,
+  pendingVotesMessage,
   secretVotingLabels,
   votingProgressLabels,
   voteChoiceLabels,
@@ -203,4 +204,7 @@ test('voting progress wording', () => {
   assert.equal(votingProgressLabels.allVotedTitle, 'Você votou em todos os jogos');
   assert.equal(pendingVotesLabel(1), 'Falta 1 jogo');
   assert.equal(pendingVotesLabel(3), 'Faltam 3 jogos');
+  assert.equal(pendingVotesMessage(1), 'Falta 1 jogo para você votar');
+  assert.equal(pendingVotesMessage(2), 'Faltam 2 jogos para você votar');
+  assert.equal(votingProgressLabels.quickVotingAction, 'Votar rápido');
 });
