@@ -51,7 +51,7 @@ import { useApp } from "@/components/app-provider";
 import { PreferenceParticipantsDialog } from "@/components/preference-participants-dialog";
 import { PlacementMedal } from "@/components/placement-medal";
 import { VoteButtons } from "@/components/vote-buttons";
-import { useUrlDialog, useUrlText } from "@/hooks/use-url-state";
+import { replaceUrlParams, useUrlDialog, useUrlParams, useUrlText } from "@/hooks/use-url-state";
 import { gameHref } from "@/lib/sections";
 import { ClubGameAdminDialog } from "@/components/club-game-admin-dialog";
 import { CustomGameBadge } from "@/components/custom-game/custom-game-badge";
@@ -256,15 +256,17 @@ export function VotingTab() {
   const isHistorical = activeCycle ? false : chosenIsHistorical;
   const voteMonth = shiftMonth(selectedMonth, 1);
   const ballot = voteBallot(clubId, user?.id, voteMonth);
-  const [limit, setLimit] = useState(PAGE_SIZE);
+  const listParams = useUrlParams();
+  const limit = Math.max(PAGE_SIZE, Number(listParams.get("mostrar")) || PAGE_SIZE);
+  const rankingSearch = listParams.get("busca") ?? "";
+  const onlyUnvoted = listParams.get("pendentes") === "1";
+  const setListParams = (patch: Record<string, string | null>) => replaceUrlParams({ mostrar: null, ...patch });
   const toast = useToast();
   const optimistic = useQuietOptimistic();
-  const [rankingSearch, setRankingSearch] = useState("");
   const [rankingView, setRankingView] = usePersistentState<RankingView>(
     "ranking:view",
     "ranking",
   );
-  const [onlyUnvoted, setOnlyUnvoted] = useState(false);
   const participation = useUrlDialog("quem-falta-votar");
   const [searchQuery, setSearchQuery] = useUrlText("modalQuery");
   const { search, waiting: searching, busy: searchBusy } = useGameSearch(searchQuery, { isDemo, clubId: clubId ?? undefined });
@@ -657,17 +659,14 @@ export function VotingTab() {
             label="Buscar na votação"
             placeholder="Buscar na votação"
             value={rankingSearch}
-            onValueChange={(value) => {
-              setRankingSearch(value);
-              setLimit(PAGE_SIZE);
-            }}
+            onValueChange={(value) => setListParams({ busca: value || null })}
           />
           <Segmented
             label="Ordem da lista"
             value={rankingView}
             onChange={(value) => {
               setRankingView(value);
-              setLimit(PAGE_SIZE);
+              setListParams({});
             }}
             options={[
               { value: "ranking", label: secretHidden ? secretVotingLabels.alphabeticalView : "Ranking" },
@@ -679,10 +678,7 @@ export function VotingTab() {
             <div className="flex items-center justify-between gap-2">
               <Chip
                 selected={onlyUnvoted}
-                onClick={() => {
-                  setOnlyUnvoted((value) => !value);
-                  setLimit(PAGE_SIZE);
-                }}
+                onClick={() => setListParams({ pendentes: onlyUnvoted ? null : "1" })}
               >
                 {votingProgressLabels.unvotedFilter}
                 <span className="tabular">· {progress.pending}</span>
@@ -769,7 +765,7 @@ export function VotingTab() {
                   </section>
                 ))}
                 {hiddenGames > 0 && (
-                  <Button key="more" variant="gray" block onClick={() => setLimit((value) => value + PAGE_SIZE)}>
+                  <Button key="more" variant="gray" block onClick={() => replaceUrlParams({ mostrar: limit + PAGE_SIZE })}>
                     Mostrar mais ({hiddenGames})
                   </Button>
                 )}

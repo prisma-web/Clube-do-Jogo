@@ -22,7 +22,7 @@ import { Disclosure } from "@/components/ui/disclosure";
 import { ListRow, ListSection } from "@/components/ui/list";
 import { Poster } from "@/components/ui/poster";
 import { Sheet } from "@/components/ui/sheet";
-import { useUrlDialog } from "@/hooks/use-url-state";
+import { useUrlDialog, useUrlText } from "@/hooks/use-url-state";
 import { gameHref } from "@/lib/sections";
 import { cn } from "@/lib/utils";
 import { GotyPickerSheet } from "./goty-picker";
@@ -218,7 +218,9 @@ function Wall({
   myPicks: GotyPersonalPick[];
   onChoose?: () => void;
 }) {
-  const [category, setCategory] = useState("all");
+  const [categoryParam, setCategoryParam] = useUrlText("categoria");
+  const category = state.personalCategories.some((item) => item.id === categoryParam) ? categoryParam : "all";
+  const setCategory = (next: string) => setCategoryParam(next === "all" ? "" : next);
   const gameDialog = useUrlDialog("goty-jogo");
   const memberDialog = useUrlDialog("goty-membro");
   const myTitles = useMemo(() => new Set(myPicks.map((pick) => titleKey(pick.game_title))), [myPicks]);
@@ -252,27 +254,31 @@ function Wall({
   const head = wall.topGames.slice(0, TOP_GAMES);
   const rest = wall.topGames.slice(TOP_GAMES);
 
-  const gameCard = (summary: GotyCommunityGameSummary, index: number) => (
-    <li key={summary.key} className="min-w-0">
-      <button type="button" onClick={() => gameDialog.show({ item: summary.key })} className="group block w-full min-w-0 whitespace-normal text-left">
-        <span aria-hidden className="relative block">
-          <Poster src={cover(summary)} title={summary.title} className="w-full" />
-          <span className="tabular absolute left-1.5 top-1.5 inline-flex min-w-6 items-center justify-center gap-1 rounded-button bg-black/65 px-1.5 py-0.5 text-caption font-semibold text-white">
-            {index === 0 && category === "all" && summary.uniqueMembersCount > 1 && <Crown aria-hidden className="size-3" />}
-            {summary.uniqueMembersCount}
+  const gameCard = (summary: GotyCommunityGameSummary, index: number) => {
+    const pageId = gotyGamePageId(summary.game_id);
+    return (
+      <li key={summary.key} className="relative min-w-0">
+        <button type="button" onClick={() => gameDialog.show({ item: summary.key })} className="group block w-full min-w-0 whitespace-normal text-left">
+          <span aria-hidden className="relative block">
+            <Poster src={cover(summary)} title={summary.title} className="w-full" />
+            <span className="tabular absolute left-1.5 top-1.5 inline-flex min-w-6 items-center justify-center gap-1 rounded-button bg-black/65 px-1.5 py-0.5 text-caption font-semibold text-white">
+              {index === 0 && category === "all" && summary.uniqueMembersCount > 1 && <Crown aria-hidden className="size-3" />}
+              {summary.uniqueMembersCount}
+            </span>
           </span>
-        </span>
-        <span className="mt-2 line-clamp-2 text-footnote font-medium text-label [overflow-wrap:anywhere] group-hover:underline">
-          {summary.title}
-          <span className="sr-only">, {people(summary.uniqueMembersCount)}</span>
-        </span>
-        <span className="mt-1 flex min-h-5 items-center gap-1.5">
-          <AvatarStack people={summary.members} max={3} size="size-5" ring="var(--bg)" />
-          {myTitles.has(titleKey(summary.title)) && <span className="truncate text-caption text-accent-text">você também</span>}
-        </span>
-      </button>
-    </li>
-  );
+          <span className="mt-2 line-clamp-2 text-footnote font-medium text-label [overflow-wrap:anywhere] group-hover:underline">
+            {summary.title}
+            <span className="sr-only">, {people(summary.uniqueMembersCount)}</span>
+          </span>
+          <span className="mt-1 flex min-h-5 items-center gap-1.5">
+            <AvatarStack people={summary.members} max={3} size="size-5" ring="var(--bg)" />
+            {myTitles.has(titleKey(summary.title)) && <span className="truncate text-caption text-accent-text">você também</span>}
+          </span>
+        </button>
+        {pageId && <GameInfoLink gameId={pageId} title={summary.title} variant="glass" size="sm" className="absolute right-1.5 top-1.5" />}
+      </li>
+    );
+  };
 
   return (
     <section aria-labelledby="goty-wall" className="space-y-4">

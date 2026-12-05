@@ -1,7 +1,7 @@
 "use client";
 
 import { ListOrdered } from "lucide-react";
-import { activityGroupLabel, GAME_STATUS_LABELS, type FriendActivityItem } from "@clube-do-jogo/domain";
+import { activityGroupLabel, GAME_STATUS_LABELS, toggleId, type FriendActivityItem } from "@clube-do-jogo/domain";
 import Link from "@/components/app-link";
 import { CoverStrip } from "@/components/diary/lists";
 import { LogMarks, ReviewText, profileHref } from "@/components/diary/parts";
@@ -10,6 +10,7 @@ import { GameRowBody } from "@/components/game/game-card";
 import { Avatar } from "@/components/ui/avatar";
 import { Disclosure } from "@/components/ui/disclosure";
 import { Poster } from "@/components/ui/poster";
+import { useUrlIdSet } from "@/hooks/use-url-state";
 import { countGames, formatAgo, listPath } from "@/lib/diary";
 import { cn } from "@/lib/utils";
 
@@ -55,11 +56,14 @@ export function ListPreview({ list, owner, className }: { list: ListItem["list"]
 
 const GROUP_COVERS = 4;
 
-function RegistroGroup({ group }: { group: NonNullable<LogItem["group"]> }) {
+function RegistroGroup({ id, group }: { id: string; group: NonNullable<LogItem["group"]> }) {
   const rest = group.count - Math.min(GROUP_COVERS, group.items.length);
   const hidden = group.count - group.items.length;
+  const [opened, setOpened] = useUrlIdSet("grupos");
   return (
     <Disclosure
+      open={opened.has(id)}
+      onOpenChange={() => setOpened(toggleId(opened, id))}
       triggerClassName="mt-1.5 rounded-control"
       contentClassName="pt-1"
       summary={
@@ -119,7 +123,7 @@ export function ActivityCard({ item, viewerId }: { item: FriendActivityItem; vie
         {avatar}
         <div className="min-w-0 flex-1">
           <Byline item={item} verb={activityGroupLabel(item.group)} />
-          <RegistroGroup group={item.group} />
+          <RegistroGroup id={item.id} group={item.group} />
         </div>
       </li>
     );

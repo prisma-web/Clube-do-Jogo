@@ -2,8 +2,6 @@
 
 import { ChevronDown, Users } from "lucide-react";
 import {
-  collapsedMembersFromParam,
-  collapsedMembersParam,
   everyMemberCollapsed,
   everyoneVoted,
   participationSections,
@@ -23,7 +21,7 @@ import { Poster } from "@/components/ui/poster";
 import { Sheet } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useStaleQuery } from "@/hooks/use-stale-query";
-import { useUrlText } from "@/hooks/use-url-state";
+import { useUrlIdSet } from "@/hooks/use-url-state";
 import { cn } from "@/lib/utils";
 
 function MemberName({ member, note }: { member: ParticipationMember; note: string }) {
@@ -84,9 +82,7 @@ function Participation({ voteMonth }: { voteMonth: string }) {
     { staleTime: 0 },
   );
   const data = query.data;
-  const [collapsedParam, setCollapsedParam] = useUrlText("modalCollapsed");
-  const collapsed = collapsedMembersFromParam(collapsedParam);
-  const setCollapsed = (next: ReadonlySet<string>) => setCollapsedParam(collapsedMembersParam(next) ?? "");
+  const [collapsed, setCollapsed] = useUrlIdSet("modalCollapsed");
   if (!data)
     return query.status === "error" ? (
       <EmptyState
