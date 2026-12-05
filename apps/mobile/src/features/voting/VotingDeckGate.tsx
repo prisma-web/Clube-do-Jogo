@@ -156,7 +156,9 @@ export function VotingDeckGate() {
   });
 
   const onRelease = useCallback((choice: VoteChoice, gameId: string) => {
+    const before = machine.current;
     dispatchRef.current({ type: 'choose', gameId, choice });
+    return machine.current !== before;
   }, []);
   const onGone = useCallback((gameId: string) => dispatchRef.current({ type: 'gone', gameId }), []);
   const onBlocked = useCallback((gameId: string) => dispatchRef.current({ type: 'choose', gameId, choice: 'would_play' }), []);
@@ -295,7 +297,7 @@ export function VotingDeckGate() {
                 <ActionButton
                   key={option.value}
                   choice={option.value}
-                  disabled={busy || !card}
+                  disabled={!card}
                   blocked={option.value === 'would_play' && deck.wouldPlayBlocked}
                   dragX={dragX}
                   dragY={dragY}
@@ -380,7 +382,7 @@ function DeckCard({ item, art, depth, role, held, exit, interactive, allowRight,
   dragX: SharedValue<number>;
   dragY: SharedValue<number>;
   nudge: SharedValue<number>;
-  onRelease: (choice: VoteChoice, gameId: string) => void;
+  onRelease: (choice: VoteChoice, gameId: string) => boolean;
   onGone: (gameId: string) => void;
   onBlocked: (gameId: string) => void;
   onOpen: (gameId: string) => void;
@@ -393,6 +395,8 @@ function DeckCard({ item, art, depth, role, held, exit, interactive, allowRight,
   const startX = useSharedValue(0);
   const startY = useSharedValue(0);
   const fade = useSharedValue(reduceMotion || depth === 0 ? 1 : 0);
+  const launched = useSharedValue(false);
+  const heading = useSharedValue(0);
   const level = useSharedValue(depth);
   const gameId = item.game.id;
   const isTop = role === 'top';
@@ -405,12 +409,13 @@ function DeckCard({ item, art, depth, role, held, exit, interactive, allowRight,
     if (role === 'outgoing') return;
     const target = role === 'top' && held ? -width * HELD_RATIO : 0;
     if (fade.get() !== 1) fade.set(reduceMotion ? 1 : withTiming(1, FADE_TIMING));
-    if (x.get() !== target) x.set(reduceMotion ? target : withSpring(target, RELEASE_SPRING));
+    if (x.get() !== target && heading.get() !== target) x.set(reduceMotion ? target : withSpring(target, RELEASE_SPRING));
+    heading.set(target);
     if (y.get() !== 0) y.set(reduceMotion ? 0 : withSpring(0, RELEASE_SPRING));
-  }, [fade, held, reduceMotion, role, width, x, y]);
+  }, [fade, heading, held, reduceMotion, role, width, x, y]);
 
   useEffect(() => {
-    if (role !== 'outgoing') return;
+    if (role !== 'outgoing' || launched.get()) return;
     const done = () => {
       'worklet';
       scheduleOnRN(onGone, gameId);
@@ -421,17 +426,27 @@ function DeckCard({ item, art, depth, role, held, exit, interactive, allowRight,
     }
     if (exit === 'neutral') {
       x.set(withTiming(x.get() * 1.3, EXIT_TIMING));
-      y.set(withTiming(height * 1.8, EXIT_TIMING, done));
+      fade.set(withTiming(0, EXIT_TIMING));
+      y.set(withTiming(height * 1.2, EXIT_TIMING, done));
       return;
     }
     const target = (exit === 'would_play' ? 1 : -1) * width * 1.9;
     const travel = Math.abs(target - x.get());
     y.set(withTiming(y.get() + travel * 0.22, EXIT_TIMING));
     x.set(withTiming(target, EXIT_TIMING, done));
-  }, [exit, fade, gameId, height, onGone, reduceMotion, role, width, x, y]);
+  }, [exit, fade, gameId, height, launched, onGone, reduceMotion, role, width, x, y]);
+
+  const release = useCallback((choice: VoteChoice) => {
+    if (onRelease(choice, gameId)) return;
+    launched.set(false);
+    heading.set(0);
+    fade.set(reduceMotion ? 1 : withTiming(1, FADE_TIMING));
+    x.set(reduceMotion ? 0 : withSpring(0, RELEASE_SPRING));
+    y.set(reduceMotion ? 0 : withSpring(0, RELEASE_SPRING));
+  }, [fade, gameId, heading, launched, onRelease, reduceMotion, x, y]);
 
   useAnimatedReaction(
-    () => (isTop ? [x.get(), y.get()] : null),
+    () => (isTop ? (launched.get() ? [0, 0] : [x.get(), y.get()]) : null),
     value => {
       if (!value) return;
       dragX.set(value[0]);
@@ -443,6 +458,7 @@ function DeckCard({ item, art, depth, role, held, exit, interactive, allowRight,
   const gesture = useMemo(() => {
     const settle = () => {
       'worklet';
+      heading.set(0);
       x.set(reduceMotion ? 0 : withSpring(0, RELEASE_SPRING));
       y.set(reduceMotion ? 0 : withSpring(0, RELEASE_SPRING));
     };
@@ -467,7 +483,31 @@ function DeckCard({ item, art, depth, role, held, exit, interactive, allowRight,
           if (choice === 'would_play') scheduleOnRN(onBlocked, gameId);
           return;
         }
-        scheduleOnRN(onRelease, choice, gameId);
+        scheduleOnRN(release, choice);
+        if (choice === 'would_not_play') {
+          if (reduceMotion) return;
+          heading.set(-width * HELD_RATIO);
+          x.set(withSpring(-width * HELD_RATIO, RELEASE_SPRING));
+          y.set(withSpring(0, RELEASE_SPRING));
+          return;
+        }
+        const done = () => {
+          'worklet';
+          scheduleOnRN(onGone, gameId);
+        };
+        launched.set(true);
+        if (reduceMotion) {
+          fade.set(withTiming(0, FADE_TIMING, done));
+          return;
+        }
+        if (choice === 'neutral') {
+          fade.set(withTiming(0, EXIT_TIMING));
+          y.set(withTiming(height * 1.2, EXIT_TIMING, done));
+          return;
+        }
+        const target = width * 1.9;
+        y.set(withTiming(y.get() + Math.abs(target - x.get()) * 0.22, EXIT_TIMING));
+        x.set(withTiming(target, EXIT_TIMING, done));
       })
       .onFinalize((_event, success) => {
         'worklet';
@@ -481,7 +521,7 @@ function DeckCard({ item, art, depth, role, held, exit, interactive, allowRight,
         if (success) scheduleOnRN(onOpen, gameId);
       });
     return Gesture.Race(pan, tap);
-  }, [allowRight, gameId, interactive, isTop, onBlocked, onOpen, onRelease, reduceMotion, startX, startY, x, y]);
+  }, [allowRight, fade, gameId, heading, height, interactive, isTop, launched, onBlocked, onGone, onOpen, release, reduceMotion, startX, startY, width, x, y]);
 
   const cardStyle = useAnimatedStyle(() => {
     const stack = level.get();
@@ -498,7 +538,7 @@ function DeckCard({ item, art, depth, role, held, exit, interactive, allowRight,
     };
   });
   const dimStyle = useAnimatedStyle(() => ({ opacity: interpolate(level.get(), [0, 2], [0, 0.55], 'clamp') }));
-  const yesStyle = useAnimatedStyle(() => ({ opacity: leanFor('would_play', x.get(), y.get()) }));
+  const yesStyle = useAnimatedStyle(() => ({ opacity: allowRight ? leanFor('would_play', x.get(), y.get()) : 0 }));
   const noStyle = useAnimatedStyle(() => ({ opacity: leanFor('would_not_play', x.get(), y.get()) }));
   const neutralStyle = useAnimatedStyle(() => ({ opacity: leanFor('neutral', x.get(), y.get()) }));
 
