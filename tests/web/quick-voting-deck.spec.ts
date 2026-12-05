@@ -39,7 +39,7 @@ test('a neutral answer stays answered when the tab regains focus', async ({ page
   await expect(cardTitle(page)).not.toHaveText(neutral);
 });
 
-test('"Não" waits for a reason: closing the reason sheet puts the card back, confirming moves on', async ({ page }) => {
+test('"Não" waits for a reason: closing the reason sheet puts the card back, tapping a reason votes and moves on', async ({ page }) => {
   await page.goto('/c/clube-do-jogo?aba=votacao');
   const first = await currentTitle(page);
   const position = deck(page).getByLabel(/^Jogo \d+ de \d+$/);
@@ -57,9 +57,40 @@ test('"Não" waits for a reason: closing the reason sheet puts the card back, co
   await deck(page).getByRole('button', { name: 'Não' }).click();
   await expect(reason).toBeVisible();
   await reason.getByRole('button', { name: 'Longo demais para o ciclo' }).click();
-  await reason.getByRole('button', { name: 'Confirmar Não' }).click();
+  await expect(reason.getByRole('button', { name: 'Enviar' })).toHaveCount(0);
+  await reason.getByRole('button', { name: 'Longo demais para o ciclo' }).click();
   await expect(reason).toBeHidden();
   await expect(deck(page)).toBeVisible();
+  await expect(cardTitle(page)).not.toHaveText(first);
+});
+
+for (const key of ['Enter', 'Space']) {
+  test(`${key} on a reason saves it`, async ({ page }) => {
+    await page.goto('/c/clube-do-jogo?aba=votacao');
+    const first = await currentTitle(page);
+    await deck(page).getByRole('button', { name: 'Não' }).click();
+    const reason = page.getByRole('dialog', { name: 'Por que você não jogaria?' });
+    await reason.getByRole('button', { name: 'Longo demais para o ciclo' }).focus();
+    await page.keyboard.press(key);
+    await expect(reason).toBeHidden();
+    await expect(cardTitle(page)).not.toHaveText(first);
+  });
+}
+
+test('"Outro" asks for text and votes only with its send button', async ({ page }) => {
+  await page.goto('/c/clube-do-jogo?aba=votacao');
+  const first = await currentTitle(page);
+  await deck(page).getByRole('button', { name: 'Não' }).click();
+  const reason = page.getByRole('dialog', { name: 'Por que você não jogaria?' });
+  await reason.getByRole('button', { name: 'Outro' }).click();
+  const send = reason.getByRole('button', { name: 'Enviar' });
+  await expect(send).toBeDisabled();
+  await reason.getByLabel('Conte o motivo').fill('   ');
+  await expect(send).toBeDisabled();
+  await reason.getByLabel('Conte o motivo').fill('Cansei do gênero');
+  await expect(cardTitle(page)).toHaveText(first);
+  await send.click();
+  await expect(reason).toBeHidden();
   await expect(cardTitle(page)).not.toHaveText(first);
 });
 
