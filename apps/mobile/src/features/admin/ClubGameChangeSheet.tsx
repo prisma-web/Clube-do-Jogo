@@ -1,11 +1,10 @@
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, Text, TextInput, View } from 'react-native';
-import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import type { UseMutationResult } from '@tanstack/react-query';
 import type { ClubGameChangePreview, ClubGameChangeResult } from '@clube-do-jogo/data';
 import { type Game } from '@clube-do-jogo/domain';
-import { gameCoverUrl } from '@/lib/media';
+import { GameCoverImage } from '@/components/GameCoverImage';
 import { formatMonth } from '@/lib/format';
 import { Button } from '@/components/Button';
 import { GameListRow } from '@/components/GameListRow';
@@ -29,6 +28,7 @@ export function ClubGameChangeSheet({ visible, initialGame, onClose, onDecision 
   const [phase, setPhase] = useState<Phase>(() => initialPhaseFor(initialGame));
   const [decision, setDecision] = useState<RecentDecision | null>(null);
   const [flowBusy, setFlowBusy] = useState(false);
+  const [query, setQuery] = useState('');
   const setClubGame = useSetClubGame();
   const committing = phase.step === 'confirm' && setClubGame.isPending;
 
@@ -51,7 +51,7 @@ export function ClubGameChangeSheet({ visible, initialGame, onClose, onDecision 
       {decision ? (
         <ClubGameDecisionFlow decision={decision} onDecision={record} onClose={guardedClose} onBusyChange={setFlowBusy} />
       ) : phase.step === 'pick-game' ? (
-        <GamePicker onSelect={game => setPhase({ step: 'choose-mode', game })} />
+        <GamePicker query={query} onQueryChange={setQuery} onSelect={game => setPhase({ step: 'choose-mode', game })} />
       ) : phase.step === 'choose-mode' ? (
         <ModeChoice
           game={phase.game}
@@ -71,10 +71,9 @@ export function ClubGameChangeSheet({ visible, initialGame, onClose, onDecision 
   );
 }
 
-function GamePicker({ onSelect }: { onSelect: (game: Game) => void }) {
+function GamePicker({ query, onQueryChange, onSelect }: { query: string; onQueryChange: (query: string) => void; onSelect: (game: Game) => void }) {
   const colors = useThemeColors();
   const styles = useStyles();
-  const [query, setQuery] = useState('');
   const debouncedQuery = useDebouncedValue(query, 350);
   const catalog = useAdminGameOptions(debouncedQuery);
   const results = catalog.data || [];
@@ -83,7 +82,7 @@ function GamePicker({ onSelect }: { onSelect: (game: Game) => void }) {
     <View style={styles.pickerBody}>
       <TextInput
         value={query}
-        onChangeText={setQuery}
+        onChangeText={onQueryChange}
         placeholder="Buscar jogo…"
         placeholderTextColor={colors.zinc600}
         style={styles.search}
@@ -106,6 +105,7 @@ function GamePicker({ onSelect }: { onSelect: (game: Game) => void }) {
               onPress={() => onSelect(item)}
               accessibilityLabel={`Selecionar ${item.title} como jogo do clube`}
               testID={`admin-club-game-${item.id}`}
+              info
               trailing={<Ionicons name="chevron-forward" size={18} color={colors.zinc600} />}
             />
           ))
@@ -130,7 +130,7 @@ function ModeChoice({ game, onBack, onPreviewed }: {
   return (
     <View style={styles.modeBody}>
       <View style={styles.selectedGameRow}>
-        <Image source={{ uri: gameCoverUrl(game.image_url) }} style={styles.gameCover} contentFit="cover" />
+        <GameCoverImage game={game} style={styles.gameCover} />
         <Text style={styles.selectedGameTitle} numberOfLines={2}>{game.title}</Text>
       </View>
 
@@ -221,7 +221,7 @@ function ConfirmChange({ game, preview, setClubGame, onBack, onApplied }: {
   return (
     <SheetScrollView contentContainerStyle={styles.confirmBody} keyboardShouldPersistTaps="handled">
       <View style={styles.selectedGameRow}>
-        <Image source={{ uri: gameCoverUrl(game.image_url) }} style={styles.gameCover} contentFit="cover" />
+        <GameCoverImage game={game} style={styles.gameCover} />
         <Text style={styles.selectedGameTitle} numberOfLines={2}>{game.title}</Text>
       </View>
 

@@ -2,6 +2,7 @@ import { useCallback } from 'react';
 import { FlatList } from 'react-native';
 import { Stack, useRouter } from 'expo-router';
 import { formatAgo } from '@clube-do-jogo/domain';
+import { useGameHandlers } from '@/components/GameCollection';
 import { GameListRow } from '@/components/GameListRow';
 import { Screen } from '@/components/Screen';
 import { EmptyState, ErrorState, LoadingState } from '@/components/StateViews';
@@ -28,6 +29,7 @@ function NotedGames() {
   const styles = useStyles();
   const router = useRouter();
   const noted = useNotedGames();
+  const { onMenu } = useGameHandlers();
   const loading = useLoadingHold(noted.isLoading);
   const open = useCallback(
     (game: DiaryGame) => router.push({ pathname: '/(app)/anotacoes/[id]', params: { id: game.id, title: game.title } }),
@@ -47,7 +49,7 @@ function NotedGames() {
       onRefresh={() => void noted.refetch()}
       ListEmptyComponent={<EmptyState icon="document-text-outline" title="Nenhuma anotação" description="Abra um jogo e toque em Anotações para escrever a primeira." />}
       renderItem={({ item }) => (
-        <GameListRow game={item.game} onPress={open} note={`${item.count} ${item.count === 1 ? 'anotação' : 'anotações'}, ${formatAgo(item.latest)}`} />
+        <GameListRow game={item.game} onPress={open} onMenu={onMenu} note={`${item.count} ${item.count === 1 ? 'anotação' : 'anotações'}, ${formatAgo(item.latest)}`} />
       )}
     />
   );

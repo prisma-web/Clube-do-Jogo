@@ -1,6 +1,5 @@
 'use client';
 
-import { useState } from 'react';
 import { motion } from 'motion/react';
 import { ChevronRight } from 'lucide-react';
 import {
@@ -12,11 +11,13 @@ import {
   type RetrospectiveYearData,
 } from '@clube-do-jogo/domain';
 import { Sheet } from '@/components/ui/sheet';
+import { useUrlDialog } from '@/hooks/use-url-state';
 import { revealTransition, useRetrospectiveReducedMotion } from './retrospective-motion';
 import { formatCount, GameRowButton, memberName, type RetrospectiveView } from './retrospective-shared';
 
 interface KpiRow {
   month: string;
+  gameId: string;
   title: string;
   coverUrl: string | null;
   value: string;
@@ -37,7 +38,7 @@ function plural(count: number, singular: string, pluralForm: string): string {
 }
 
 function clubKpis(data: RetrospectiveYearData): KpiDefinition[] {
-  const row = (stage: RetrospectiveYearData['stages'][number], value: string): KpiRow => ({ month: stage.month, title: stage.game.title, coverUrl: stage.game.image_url, value });
+  const row = (stage: RetrospectiveYearData['stages'][number], value: string): KpiRow => ({ month: stage.month, gameId: stage.game.id, title: stage.game.title, coverUrl: stage.game.image_url, value });
   return [
     {
       id: 'cycles',
@@ -76,7 +77,7 @@ function clubKpis(data: RetrospectiveYearData): KpiDefinition[] {
 
 function personalKpis(personal: RetrospectivePersonalSummary, scale: RatingScale): KpiDefinition[] {
   const who = personal.isSelf ? 'você' : memberName(personal.profile);
-  const row = (stage: RetrospectivePersonalSummary['stages'][number], value: string, caption?: string): KpiRow => ({ month: stage.month, title: stage.game.title, coverUrl: stage.game.image_url, value, caption });
+  const row = (stage: RetrospectivePersonalSummary['stages'][number], value: string, caption?: string): KpiRow => ({ month: stage.month, gameId: stage.game.id, title: stage.game.title, coverUrl: stage.game.image_url, value, caption });
   return [
     {
       id: 'finished',
@@ -117,7 +118,7 @@ function personalKpis(personal: RetrospectivePersonalSummary, scale: RatingScale
   ];
 }
 
-function KpiDialog({ kpi, onClose, onSelectStage }: { kpi: KpiDefinition; onClose: () => void; onSelectStage: (month: string) => void }) {
+function KpiDialog({ kpi, onClose, onPick }: { kpi: KpiDefinition; onClose: () => void; onPick: (month: string) => void }) {
   return (
     <Sheet open onOpenChange={next => { if (!next) onClose(); }} title={`${kpi.label} · ${kpi.value}`} description={kpi.explanation}>
       <div className="max-h-[min(64dvh,560px)] overflow-y-auto px-6 py-4">
@@ -125,7 +126,7 @@ function KpiDialog({ kpi, onClose, onSelectStage }: { kpi: KpiDefinition; onClos
           <ul className="space-y-0.5">
             {kpi.rows.map(row => (
               <li key={row.month}>
-                <GameRowButton month={row.month} title={row.title} coverUrl={row.coverUrl} onClick={() => { onClose(); onSelectStage(row.month); }}>
+                <GameRowButton month={row.month} gameId={row.gameId} title={row.title} coverUrl={row.coverUrl} onClick={() => onPick(row.month)}>
                   <span className="shrink-0 text-right">
                     <strong className="tabular block text-subhead font-semibold text-label">{row.value}</strong>
                     {row.caption && <span className="tabular block text-footnote text-label-2">{row.caption}</span>}
@@ -142,7 +143,8 @@ function KpiDialog({ kpi, onClose, onSelectStage }: { kpi: KpiDefinition; onClos
 
 export function KpiStrip({ data, personal, view, scale, onSelectStage }: { data: RetrospectiveYearData; personal: RetrospectivePersonalSummary | null; view: RetrospectiveView; scale: RatingScale; onSelectStage: (month: string) => void }) {
   const reduced = useRetrospectiveReducedMotion();
-  const [openId, setOpenId] = useState<string | null>(null);
+  const dialog = useUrlDialog('retro-kpi');
+  const openId = dialog.open ? dialog.getParam('item') : null;
   const personalView = view === 'personal' && personal;
   const kpis = personalView ? personalKpis(personal, scale) : clubKpis(data);
   const open = kpis.find(kpi => kpi.id === openId) ?? null;
@@ -153,7 +155,7 @@ export function KpiStrip({ data, personal, view, scale, onSelectStage }: { data:
           <motion.button
             key={`${personalView ? 'personal' : 'club'}-${kpi.id}`}
             type="button"
-            onClick={() => setOpenId(kpi.id)}
+            onClick={() => dialog.show({ item: kpi.id })}
             aria-label={`${kpi.label}: ${kpi.value}. Ver detalhes`}
             initial={reduced ? false : { opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -165,7 +167,7 @@ export function KpiStrip({ data, personal, view, scale, onSelectStage }: { data:
           </motion.button>
         ))}
       </div>
-      {open && <KpiDialog kpi={open} onClose={() => setOpenId(null)} onSelectStage={onSelectStage} />}
+      {open && <KpiDialog kpi={open} onClose={dialog.close} onPick={month => dialog.closeThen(() => onSelectStage(month))} />}
     </>
   );
 }

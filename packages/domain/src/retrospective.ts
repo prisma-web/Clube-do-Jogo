@@ -54,6 +54,7 @@ export interface RetrospectiveStage {
 export interface RetrospectiveHighlight {
   kind: RetrospectiveHighlightKind;
   month: string;
+  gameId: string;
   gameTitle: string;
   coverUrl: string | null;
   valueLabel: string;
@@ -115,7 +116,7 @@ export interface RetrospectivePersonalSummary {
   favoritesCount: number;
   voteCounts: Record<VoteChoice, number>;
   votedWinnerCount: number;
-  gotyPersonalPicks: Array<{ categoryName: string; gameTitle: string; imageUrl: string | null }>;
+  gotyPersonalPicks: Array<{ categoryName: string; gameId: string | null; gameTitle: string; imageUrl: string | null }>;
   biggestOutlier: { month: string; gameTitle: string; myRating: number; clubAverage: number; delta: number } | null;
   affinities: RetrospectiveAffinity[];
   tasteTwin: RetrospectiveAffinity | null;
@@ -225,6 +226,7 @@ export interface RetrospectiveGotyCategoryRow {
 export interface RetrospectiveGotyPickRow {
   user_id: string;
   category_id: string;
+  game_id: string | null;
   game_title: string;
   game_image_url: string | null;
 }
@@ -687,6 +689,7 @@ function buildHighlights(stages: readonly RetrospectiveStage[]): RetrospectiveHi
     return [{
       kind,
       month: best.stage.month,
+      gameId: best.stage.game.id,
       gameTitle: best.stage.game.title,
       coverUrl: best.stage.game.image_url,
       valueLabel: best.value.valueLabel,
@@ -837,7 +840,7 @@ function buildPersonalSummary(
       .filter(pick => pick.user_id === profile.id && context.gotyCategoriesById.has(pick.category_id))
       .map(pick => ({ pick, category: context.gotyCategoriesById.get(pick.category_id) as RetrospectiveGotyCategoryRow }))
       .sort((left, right) => left.category.display_order - right.category.display_order)
-      .map(({ pick, category }) => ({ categoryName: category.name, gameTitle: pick.game_title, imageUrl: pick.game_image_url })),
+      .map(({ pick, category }) => ({ categoryName: category.name, gameId: pick.game_id, gameTitle: pick.game_title, imageUrl: pick.game_image_url })),
     biggestOutlier,
     privateNotesCount: isSelf ? stages.reduce((sum, stage) => sum + (stage.notesCount ?? 0), 0) : null,
     privateRewardsUnlocked: isSelf

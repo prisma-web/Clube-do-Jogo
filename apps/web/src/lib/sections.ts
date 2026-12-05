@@ -2,6 +2,10 @@ import { CLUB_TABS, type ClubTab } from "@clube-do-jogo/domain";
 
 export type Section = "inicio" | "clube" | "buscar" | "biblioteca";
 
+export function gameHref(gameId: string) {
+  return `/jogos/${gameId}`;
+}
+
 export function clubHomeHref(slug: string) {
   return `/c/${slug}`;
 }

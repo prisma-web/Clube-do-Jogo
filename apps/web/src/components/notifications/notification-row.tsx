@@ -46,10 +46,16 @@ const ICONS: Partial<Record<NotificationKind, typeof Bell>> = {
   vote_threshold: Trophy,
 };
 
+function gameCover(notification: NotificationEntry, startsAt: string | null) {
+  const { cover, payload } = notification;
+  return !startsAt && cover ? { src: cover, title: payload.game_title || "", gameId: payload.game_id ?? null } : null;
+}
+
 function Leading({ notification, startsAt }: { notification: NotificationEntry; startsAt: string | null }) {
-  const { kind, actor, cover, payload } = notification;
+  const { kind, actor, payload } = notification;
   if (startsAt) return <DateTile date={startsAt} className="size-11" />;
-  if (cover) return <Poster src={cover} title={payload.game_title || ""} thumb className="w-11" />;
+  const cover = gameCover(notification, startsAt);
+  if (cover) return <Poster src={cover.src} title={cover.title} thumb className="w-11" />;
   if (actor && (kind.startsWith("message_") || kind === "invite_accepted" || kind === "follow_accepted"))
     return <Avatar src={actor.avatar_url} crop={actor.avatar_crop} name={payload.actor_name} className="size-11" />;
   const Icon = ICONS[kind] ?? Bell;
@@ -85,14 +91,19 @@ export function NotificationRow({
   const card = notificationCard(notification);
   const unread = !notification.read_at;
   const clubName = club && notification.payload.club_name;
+  const cover = gameCover(notification, card.startsAt);
+  const linkedCover = cover?.gameId ? cover : null;
   return (
-    <li>
+    <li className="relative flex items-center transition-colors duration-100 hover:bg-fill-4">
+      {linkedCover && (
+        <Poster src={linkedCover.src} title={linkedCover.title} gameId={linkedCover.gameId} linkProps={{ onClick: onOpen }} thumb className="z-[1] ml-3 w-11" />
+      )}
       <Link
         href={href}
         onClick={onOpen}
-        className="flex min-h-[4.25rem] w-full items-center gap-3 px-3 py-2.5 text-left transition-colors duration-100 hover:bg-fill-4 active:bg-fill-3"
+        className="flex min-h-[4.25rem] w-full min-w-0 flex-1 items-center gap-3 px-3 py-2.5 text-left transition-colors duration-100 after:absolute after:inset-0 active:bg-fill-3"
       >
-        <Leading notification={notification} startsAt={card.startsAt} />
+        {!linkedCover && <Leading notification={notification} startsAt={card.startsAt} />}
         <span className="min-w-0 flex-1">
           <span className="flex items-baseline gap-2">
             <span className={cn("min-w-0 flex-1 text-callout text-label [overflow-wrap:anywhere]", unread ? "font-semibold" : "font-medium")}>

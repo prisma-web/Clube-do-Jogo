@@ -1,9 +1,10 @@
 'use client';
 
 import { useCallback, useMemo, useSyncExternalStore } from 'react';
+import { idSetFromParam, idSetParam } from '@clube-do-jogo/domain';
 
 const URL_CHANGE_EVENT = 'clube-do-jogo:url-change';
-const OVERLAY_KEYS = ['modal', 'item', 'action', 'modalTab', 'source', 'image'] as const;
+const OVERLAY_KEYS = ['modal', 'item', 'action', 'modalTab', 'source', 'image', 'modalQuery', 'modalCollapsed'] as const;
 
 type UrlPatch = Record<string, string | number | null | undefined>;
 type OverlayHistoryState = {
@@ -63,6 +64,19 @@ export function useUrlParams() {
   }, [href]);
 }
 
+export function useUrlText(key: string) {
+  const value = useUrlParams().get(key) ?? '';
+  const setValue = useCallback((next: string) => replaceUrl({ [key]: next }), [key]);
+  return [value, setValue] as const;
+}
+
+export function useUrlIdSet(key: string) {
+  const [param, setParam] = useUrlText(key);
+  const ids = useMemo(() => idSetFromParam(param), [param]);
+  const setIds = useCallback((next: ReadonlySet<string>) => setParam(idSetParam(next) ?? ''), [setParam]);
+  return [ids, setIds] as const;
+}
+
 export function useUrlQuery() {
   const params = useUrlParams();
   const setParams = useCallback((patch: UrlPatch) => {
@@ -81,14 +95,18 @@ export function useUrlDialog(id: string, match: Record<string, string> = {}) {
     pushUrl({ ...clean, modal: id, ...match, ...extra }, { __clubeOverlayId: overlayId, __clubeOverlayDepth: 1, __clubeAppNavigation: true });
   }, [id, match]);
 
-  const close = useCallback(() => {
+  const closeThen = useCallback((then: () => void) => {
     const state = window.history.state as OverlayHistoryState | null;
     if (state?.__clubeOverlayId && state.__clubeOverlayDepth) {
+      window.addEventListener('popstate', then, { once: true });
       window.history.go(-state.__clubeOverlayDepth);
       return;
     }
     replaceUrl(Object.fromEntries(OVERLAY_KEYS.map(key => [key, null])));
+    then();
   }, []);
+
+  const close = useCallback(() => closeThen(() => undefined), [closeThen]);
 
   const setParam = useCallback((key: string, value: string | number | null, options: { push?: boolean } = {}) => {
     if (!options.push) {
@@ -107,6 +125,7 @@ export function useUrlDialog(id: string, match: Record<string, string> = {}) {
     open: matches,
     show,
     close,
+    closeThen,
     getParam: (key: string) => params.get(key),
     setParam,
   };

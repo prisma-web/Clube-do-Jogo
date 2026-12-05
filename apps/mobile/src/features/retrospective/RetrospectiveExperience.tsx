@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { Pressable, Share, Text, View, type LayoutChangeEvent } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
 import {
   computeRetrospectiveClubComparison,
   computeRetrospectiveMemberComparison,
@@ -96,7 +95,6 @@ function resolveComparison(
 
 function RetrospectiveJourney({ initialYear, initialScope, initialMemberId, initialCompare, defaultYear }: ExperienceProps & { defaultYear: number }) {
   const styles = useStyles();
-  const router = useRouter();
   const { userId } = useApp();
   const [scale] = useRatingScale();
   const [year, setYear] = useState(() => initialYear ?? defaultYear);
@@ -166,11 +164,6 @@ function RetrospectiveJourney({ initialYear, initialScope, initialMemberId, init
 
   function changeStage(index: number) {
     setOverlays(current => [...current.slice(0, -1), { kind: 'stage', index }]);
-  }
-
-  function openGame(gameId: string) {
-    closeOverlays();
-    router.push({ pathname: '/(app)/jogos/[id]', params: { id: gameId } });
   }
 
   function showMember(id: string) {
@@ -289,7 +282,6 @@ function RetrospectiveJourney({ initialYear, initialScope, initialMemberId, init
             member={sheetMember}
             scale={scale}
             onChangeIndex={changeStage}
-            onOpenGame={openGame}
             onSelectMember={showMember}
           />
         ) : top?.kind === 'detail' ? (

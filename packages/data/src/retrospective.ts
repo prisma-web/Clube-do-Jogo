@@ -186,8 +186,8 @@ export class RetrospectiveDataClient {
       client.from('club_rewards').select('id, club_month, code, name, description, theme_id').eq('club_id', clubId).gte('club_month', first).lte('club_month', last),
       hasGoty ? client.from('goty_personal_categories').select('id, name, display_order').eq('edition_year', year) : noRows<{ id: string; name: string; display_order: number }>(),
       hasGoty
-        ? whenIds(memberIds, () => client.from('goty_personal_picks').select('user_id, category_id, game_title, game_image_url').eq('edition_year', year).in('user_id', memberIds))
-        : noRows<{ user_id: string; category_id: string; game_title: string; game_image_url: string | null }>(),
+        ? whenIds(memberIds, () => client.from('goty_personal_picks').select('user_id, category_id, game_id, game_title, game_image_url').eq('edition_year', year).in('user_id', memberIds))
+        : noRows<{ user_id: string; category_id: string; game_id: string | null; game_title: string; game_image_url: string | null }>(),
       whenViewer(userId, viewerId => client.from('cycle_note_snapshots')
         .select('note_id, cycle_month, game_id, user_id')
         .eq('club_id', clubId)

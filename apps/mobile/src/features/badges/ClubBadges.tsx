@@ -1,18 +1,16 @@
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import {
   clubBadgeDescription,
   clubBadgesEmptyLabel,
   clubBadgeTitle,
-  gameCoverUrl,
   type ClubBadge,
   type ClubBadgeKind,
 } from '@clube-do-jogo/domain';
+import { GameCoverImage } from '@/components/GameCoverImage';
 import { formatMonth } from '@/lib/format';
 import { useClubBadges } from '@/state/badge-queries';
-import { imageArrival } from '@/lib/image-arrival';
 import { badgeInk, badgeTones, radii, spacing, themedStyles, typography } from '@/theme';
 
 const badgeIcon: Readonly<Record<ClubBadgeKind, keyof typeof Ionicons.glyphMap>> = {
@@ -56,19 +54,18 @@ export function BadgeMedal({ userId }: { userId: string }) {
 function BadgeCard({ badge }: { badge: ClubBadge }) {
   const styles = useStyles();
   return (
-    <View
-      style={styles.card}
-      accessible
-      accessibilityLabel={`${clubBadgeTitle(badge)}, ${badge.game.title}. ${clubBadgeDescription(badge)}`}
-      testID={`badge-card-${badge.id}`}
-    >
+    <View style={styles.card} testID={`badge-card-${badge.id}`}>
       <View>
-        <Image source={{ uri: gameCoverUrl(badge.game.image_url) }} style={styles.cover} contentFit="cover" {...imageArrival(gameCoverUrl(badge.game.image_url))} />
-        <View style={[styles.cornerMedal, { backgroundColor: badgeTones[badge.kind] }]}>
+        <GameCoverImage game={badge.game} arrival style={styles.cover} />
+        <View style={[styles.cornerMedal, { backgroundColor: badgeTones[badge.kind] }]} pointerEvents="none">
           <Ionicons name={badgeIcon[badge.kind]} size={14} color={badgeInk} />
         </View>
       </View>
-      <View style={styles.cardText}>
+      <View
+        style={styles.cardText}
+        accessible
+        accessibilityLabel={`${clubBadgeTitle(badge)}, ${badge.game.title}. ${clubBadgeDescription(badge)}`}
+      >
         <Text style={styles.cardTitle} numberOfLines={1}>{clubBadgeTitle(badge)}</Text>
         <Text style={styles.cardGame} numberOfLines={1}>{badge.game.title}</Text>
         <Text style={styles.cardMonth}>{formatMonth(badge.month)}</Text>

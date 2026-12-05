@@ -12,18 +12,22 @@ import { useDiscoveryPages } from '@/state/library-queries';
 import { radii, spacing, themedStyles, useThemeColors } from '@/theme';
 
 export function RegisterGameSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+  const [draft, setDraft] = useState('');
+  function close() {
+    setDraft('');
+    onClose();
+  }
   return (
-    <Sheet visible={visible} title="Registrar um jogo" onClose={onClose} fullHeight>
-      <GamePicker onPick={onClose} />
+    <Sheet visible={visible} title="Registrar um jogo" onClose={close} fullHeight>
+      <GamePicker draft={draft} setDraft={setDraft} onPick={close} />
     </Sheet>
   );
 }
 
-function GamePicker({ onPick }: { onPick: () => void }) {
+function GamePicker({ draft, setDraft, onPick }: { draft: string; setDraft: (value: string) => void; onPick: () => void }) {
   const colors = useThemeColors();
   const styles = useStyles();
   const actions = useGameActions();
-  const [draft, setDraft] = useState('');
   const search = useDebouncedValue(draft.trim(), 300);
   const results = useDiscoveryPages('popular', { search: search || undefined });
   const items = results.data?.pages.flatMap(page => page.items).slice(0, 30) ?? [];
@@ -52,7 +56,7 @@ function GamePicker({ onPick }: { onPick: () => void }) {
         keyboardShouldPersistTaps="handled"
         keyExtractor={item => item.game.id}
         style={styles.results}
-        renderItem={({ item }) => <GameListRow game={item.game} onPress={pick} />}
+        renderItem={({ item }) => <GameListRow game={item.game} onPress={pick} info />}
       />
     </View>
   );

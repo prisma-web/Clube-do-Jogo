@@ -1,7 +1,6 @@
 import { useCallback, type Ref } from 'react';
 import { FlatList, Pressable, View, useWindowDimensions, type FlatListProps } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
 import { useGameActions } from '@/features/diary/game-actions-context';
 import { useScrollBottomSpace } from '@/hooks/use-scroll-bottom-space';
 import { useGameView } from '@/hooks/use-game-view';
@@ -9,12 +8,13 @@ import type { DiaryGame } from '@/state/diary-queries';
 import { pressedStyle, radii, spacing, themedStyles, useThemeColors } from '@/theme';
 import { GameCard, type GameItem, type GameItemHandlers } from './GameCard';
 import { GameListRow } from './GameListRow';
+import { useOpenGame } from './game-link';
 import { gameCardWidth, gameColumns } from './game-grid-core';
 
 export function useGameHandlers(): Required<GameItemHandlers> {
-  const { push } = useRouter();
+  const openGame = useOpenGame();
   const { openMenu } = useGameActions();
-  const onPress = useCallback((game: DiaryGame) => push({ pathname: '/(app)/jogos/[id]', params: { id: game.id } }), [push]);
+  const onPress = useCallback((game: DiaryGame) => openGame(game.id), [openGame]);
   const onMenu = useCallback((game: DiaryGame) => openMenu(game), [openMenu]);
   return { onPress, onMenu };
 }

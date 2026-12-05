@@ -4,7 +4,7 @@ import { Settings2 } from "lucide-react";
 import { cycleGameName } from "@clube-do-jogo/domain";
 import Link from "@/components/app-link";
 import type { Club } from "@/components/club-context";
-import { GameCover } from "@/components/game-cover";
+import { Poster } from "@/components/ui/poster";
 import { ProgressCounts } from "@/components/progress-list";
 import { AvatarStack } from "@/components/ui/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -59,10 +59,12 @@ function CycleLine({ summary }: { summary: ClubCardSummary | undefined }) {
   return (
     <div className="flex min-h-[6.75rem] items-center gap-3 px-4 py-3">
       {game ? (
-        <GameCover
-          src={game.image_url || undefined}
-          alt={`Capa de ${game.title}`}
-          className="aspect-[3/4] w-10 shrink-0 rounded-[6px] object-cover shadow-[0_0_0_0.5px_var(--separator)]"
+        <Poster
+          src={game.image_url}
+          title={game.title}
+          gameId={game.id}
+          thumb
+          className="z-[2] w-10 rounded-[6px] shadow-[0_0_0_0.5px_var(--separator)]"
         />
       ) : null}
       <div className="min-w-0 flex-1">

@@ -52,7 +52,8 @@ export function ListRow({
   href,
   onClick,
   selected,
-}: RowBase & { href?: string; onClick?: () => void; selected?: boolean }) {
+  aside,
+}: RowBase & { href?: string; onClick?: () => void; selected?: boolean; aside?: React.ReactNode }) {
   const content = (
     <>
       {leading && <span className="flex shrink-0 items-center text-label-2">{leading}</span>}
@@ -70,21 +71,30 @@ export function ListRow({
     className,
   );
   const interactive = "transition-colors duration-100 hover:bg-fill-4 active:bg-fill-3 focus-visible:rounded-card";
+  const withAside = aside ? "min-w-0 flex-1 pr-1" : undefined;
+  const sideBySide = aside ? "flex items-center pr-2" : undefined;
   if (href)
     return (
-      <li>
-        <Link href={href} aria-current={selected ? "page" : undefined} className={cn(base, interactive)}>
+      <li className={sideBySide}>
+        <Link href={href} aria-current={selected ? "page" : undefined} className={cn(base, interactive, withAside)}>
           {content}
         </Link>
+        {aside}
       </li>
     );
   if (onClick)
     return (
-      <li>
-        <button type="button" onClick={onClick} aria-pressed={selected} className={cn(base, interactive)}>
+      <li className={sideBySide}>
+        <button type="button" onClick={onClick} aria-pressed={selected} className={cn(base, interactive, withAside)}>
           {content}
         </button>
+        {aside}
       </li>
     );
-  return <li className={base}>{content}</li>;
+  return (
+    <li className={cn(base, aside && "pr-2")}>
+      {content}
+      {aside}
+    </li>
+  );
 }

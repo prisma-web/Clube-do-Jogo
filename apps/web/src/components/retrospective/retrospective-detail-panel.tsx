@@ -22,9 +22,11 @@ import {
   type RetrospectiveYearData,
   type VoteChoice,
 } from '@clube-do-jogo/domain';
+import { GameInfoLink } from '@/components/game/game-info-link';
 import { Avatar } from '@/components/ui/avatar';
 import { Button, ButtonLink } from '@/components/ui/button';
 import { Notice } from '@/components/ui/form';
+import { gameHref } from '@/lib/sections';
 import { cn } from '@/lib/utils';
 import { CompareSection } from './retrospective-compare';
 import { EASE_OUT, useRetrospectiveReducedMotion } from './retrospective-motion';
@@ -95,14 +97,17 @@ function HighlightsSection({ data, scale, onSelectStage }: { data: Retrospective
         {data.highlights.map(highlight => {
           const text = highlightText(highlight, stagesByMonth.get(highlight.month), scale);
           return (
-            <button key={highlight.kind} type="button" onClick={() => onSelectStage(highlight.month)} className="flex min-w-0 items-center gap-3 -mx-2 rounded-control p-2 text-left transition-colors hover:bg-fill-4">
-              <span className="block h-16 w-12 shrink-0 overflow-hidden rounded-lg bg-fill-3"><CoverImage src={gameCoverUrl(highlight.coverUrl)} alt="" /></span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-footnote text-label-2">{retrospectiveHighlightLabels[highlight.kind]}</span>
-                <span className="mt-0.5 block truncate text-subhead font-semibold text-label">{highlight.gameTitle}</span>
-                <span className="mt-0.5 block truncate text-footnote text-label-2"><strong className="text-label">{text.value}</strong> · {text.detail}</span>
-              </span>
-            </button>
+            <div key={highlight.kind} className="-mx-2 flex min-w-0 items-center gap-1">
+              <button type="button" onClick={() => onSelectStage(highlight.month)} className="flex min-w-0 flex-1 items-center gap-3 rounded-control p-2 text-left transition-colors hover:bg-fill-4">
+                <span className="block h-16 w-12 shrink-0 overflow-hidden rounded-lg bg-fill-3"><CoverImage src={gameCoverUrl(highlight.coverUrl)} alt="" /></span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-footnote text-label-2">{retrospectiveHighlightLabels[highlight.kind]}</span>
+                  <span className="mt-0.5 block truncate text-subhead font-semibold text-label">{highlight.gameTitle}</span>
+                  <span className="mt-0.5 block truncate text-footnote text-label-2"><strong className="text-label">{text.value}</strong> · {text.detail}</span>
+                </span>
+              </button>
+              <GameInfoLink gameId={highlight.gameId} title={highlight.gameTitle} size="sm" />
+            </div>
           );
         })}
       </div>
@@ -192,7 +197,7 @@ function PersonalOverview({ data, personal, comparison, scale, onSelectStage, on
             <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-1">
               {personal.gotyPersonalPicks.slice(0, 6).map(pick => (
                 <li key={pick.categoryName} className="flex min-w-0 items-center gap-2.5">
-                  <span className="block h-11 w-8 shrink-0 overflow-hidden rounded-md bg-fill-3"><CoverImage src={gameCoverUrl(pick.imageUrl)} alt="" /></span>
+                  <span className="block h-11 w-8 shrink-0 overflow-hidden rounded-md bg-fill-3"><CoverImage src={gameCoverUrl(pick.imageUrl)} alt={pick.gameId ? pick.gameTitle : ''} gameId={pick.gameId ?? undefined} /></span>
                   <span className="min-w-0"><span className="block truncate text-footnote text-label-2">{pick.categoryName}</span><span className="block truncate text-footnote font-semibold text-label">{pick.gameTitle}</span></span>
                 </li>
               ))}
@@ -215,11 +220,11 @@ function PersonalOverview({ data, personal, comparison, scale, onSelectStage, on
 function StageHero({ stage }: { stage: RetrospectiveStage }) {
   return (
     <div className="card flex items-center gap-4 p-4 sm:p-5">
-      <span className="block aspect-[3/4] w-20 shrink-0 overflow-hidden rounded-lg sm:w-24"><CoverImage src={gameCoverUrl(stage.game.image_url)} alt={stage.game.title} /></span>
+      <span className="block aspect-[3/4] w-20 shrink-0 overflow-hidden rounded-lg sm:w-24"><CoverImage src={gameCoverUrl(stage.game.image_url)} alt={stage.game.title} gameId={stage.game.id} hiddenLink /></span>
       <div className="min-w-0 flex-1">
         <p className="text-footnote text-label-2">{stage.label}{stage.status === 'active' && <span className="text-accent-text"> · em andamento</span>}</p>
         <h2 className="font-display mt-0.5 line-clamp-2 text-title2 text-label">{stage.game.title}</h2>
-        <ButtonLink href={`/jogos/${stage.game.id}`} variant="gray" size="sm" className="mt-3">Ver jogo</ButtonLink>
+        <ButtonLink href={gameHref(stage.game.id)} variant="gray" size="sm" className="mt-3">Ver jogo</ButtonLink>
       </div>
     </div>
   );

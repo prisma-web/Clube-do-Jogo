@@ -15,6 +15,7 @@ import { useGameRegistros } from "@/components/registros/use-registros";
 import { Avatar } from "@/components/ui/avatar";
 import { Poster } from "@/components/ui/poster";
 import type { DiaryGame } from "@/lib/diary";
+import { gameHref } from "@/lib/sections";
 import type { ClubCycle, Game } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import {
@@ -174,32 +175,33 @@ export function CycleHero({
     >
       {(art || game.image_url) && <ArtGlow src={art || gameCoverUrl(game.image_url)} />}
       {art && (
-        <div className="relative aspect-[5/2] bg-fill-3 min-[720px]:order-2 min-[720px]:aspect-auto">
+        <Link
+          href={gameHref(game.id)}
+          aria-hidden
+          tabIndex={-1}
+          draggable={false}
+          className="relative block aspect-[5/2] bg-fill-3 min-[720px]:order-2 min-[720px]:aspect-auto"
+        >
           <img
             src={art}
             alt=""
             onError={() => setBrokenArt(art)}
             className="absolute inset-0 size-full object-cover"
           />
-        </div>
+        </Link>
       )}
       <div className="relative space-y-4 p-4 sm:p-6">
         <div className="flex gap-4 sm:gap-6">
-          <Link
-            href={`/jogos/${game.id}`}
-            aria-label={`Ficha de ${game.title}`}
-            className={cn("block w-28 shrink-0 self-start sm:w-36", art && "-mt-14 min-[720px]:mt-0")}
-          >
-            <Poster
-              src={game.image_url}
-              title={game.title}
-              className={cn("w-full", art && "shadow-[0_0_0_3px_var(--bg-2)] min-[720px]:shadow-none")}
-            />
-          </Link>
+          <Poster
+            src={game.image_url}
+            title={game.title}
+            gameId={game.id}
+            className={cn("w-28 self-start sm:w-36", art && "-mt-14 shadow-[0_0_0_3px_var(--bg-2)] min-[720px]:mt-0 min-[720px]:shadow-none")}
+          />
           <div className="min-w-0 flex-1">
             <p className="text-subhead text-label-2">{name}</p>
             <Heading className="font-display mt-0.5 text-title1 text-label [overflow-wrap:anywhere] sm:text-large-title">
-              <Link href={`/jogos/${game.id}`} className="hover:underline hover:decoration-2 hover:underline-offset-4">
+              <Link href={gameHref(game.id)} className="hover:underline hover:decoration-2 hover:underline-offset-4">
                 {game.title}
               </Link>
             </Heading>

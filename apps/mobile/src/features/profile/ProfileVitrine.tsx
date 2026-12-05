@@ -1,7 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { Pressable, Text, View, useWindowDimensions } from 'react-native';
-import { Image } from 'expo-image';
-import { useRouter } from 'expo-router';
+import { Text, View, useWindowDimensions } from 'react-native';
 import Animated, { useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import {
   backdropIntensity,
@@ -10,8 +8,7 @@ import {
   type AvatarCrop,
 } from '@clube-do-jogo/domain';
 import { ImageGalleryModal } from '@/features/media/ImageGalleryModal';
-import { imageArrival } from '@/lib/image-arrival';
-import { gameCoverUrl } from '@/lib/media';
+import { GameCoverImage } from '@/components/GameCoverImage';
 import { useProfileStats } from '@/state/diary-queries';
 import { radii, spacing, themedStyles } from '@/theme';
 import { FollowNumbers } from './FollowNumbers';
@@ -146,8 +143,6 @@ function HandCard({ game, center, step, cardWidth, viewport, scrollX }: {
   scrollX: SharedValue<number>;
 }) {
   const styles = useStyles();
-  const router = useRouter();
-  const url = gameCoverUrl(game.image_url);
   const lean = useAnimatedStyle(() => {
     const offset = Math.max(-1.2, Math.min(1.2, (center - scrollX.get()) / (viewport / 2) - 1));
     return { transform: [{ translateY: offset * offset * 14 }, { rotate: `${offset * 5}deg` }] };
@@ -155,14 +150,7 @@ function HandCard({ game, center, step, cardWidth, viewport, scrollX }: {
   return (
     <View style={{ width: step }}>
       <Animated.View style={[{ width: cardWidth }, lean]}>
-        <Pressable
-          onPress={() => router.push({ pathname: '/(app)/jogos/[id]', params: { id: game.id } })}
-          accessibilityRole="button"
-          accessibilityLabel={game.title}
-          style={styles.card}
-        >
-          <Image source={{ uri: url }} style={styles.cardImage} contentFit="cover" {...imageArrival(url)} />
-        </Pressable>
+        <GameCoverImage game={game} arrival style={[styles.card, styles.cardImage]} />
       </Animated.View>
     </View>
   );

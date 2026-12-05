@@ -7,6 +7,7 @@ import { LIST_ITEM_NOTE_MAX_LENGTH } from "@clube-do-jogo/domain";
 import Link from "@/components/app-link";
 import { profileLabel, profilePath } from "@/components/person-link";
 import { useStaleQuery } from "@/hooks/use-stale-query";
+import { useUrlDialog, useUrlText } from "@/hooks/use-url-state";
 import { Avatar } from "@/components/ui/avatar";
 import { Button, ButtonLink, IconButton } from "@/components/ui/button";
 import { Confirm } from "@/components/ui/confirm";
@@ -108,6 +109,8 @@ function NoteSheet({
   );
 }
 
+const REORDERING = "editar";
+
 function Detail({ detail }: { detail: ListDetail }) {
   const { list, owner, items } = detail;
   const { userId } = useDiary();
@@ -115,14 +118,16 @@ function Detail({ detail }: { detail: ListDetail }) {
   const router = useAppRouter();
   const { show } = useToast();
   const own = list.owner_id === userId;
-  const [ordering, setOrdering] = useState(false);
+  const [orderParam, setOrderParam] = useUrlText("ordem");
+  const ordering = orderParam === REORDERING;
+  const setOrdering = (next: boolean) => setOrderParam(next ? REORDERING : "");
   const [pending, setPending] = useState<string[] | null>(null);
   const [seen, setSeen] = useState(items);
   if (seen !== items) {
     setSeen(items);
     setPending(null);
   }
-  const [adding, setAdding] = useState(false);
+  const adding = useUrlDialog("adicionar-a-lista");
   const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [noteFor, setNoteFor] = useState<ListEntry | null>(null);
@@ -228,7 +233,7 @@ function Detail({ detail }: { detail: ListDetail }) {
           </>
         ) : own ? (
           <>
-            <Button variant="tinted" onClick={() => setAdding(true)}>
+            <Button variant="tinted" onClick={() => adding.show()}>
               <Plus aria-hidden />
               Adicionar jogo
             </Button>
@@ -260,7 +265,7 @@ function Detail({ detail }: { detail: ListDetail }) {
               if (!entry) return null;
               return (
                 <li key={id} ref={sort.itemRef(id)} className="flex min-h-[67px] items-center gap-3 py-[6px] pl-4 pr-1">
-                  <GameRowBody game={entry.game} note={entry.note} rank={list.ranked ? index + 1 : undefined} />
+                  <GameRowBody game={entry.game} note={entry.note} rank={list.ranked ? index + 1 : undefined} coverLink />
                   <span className="flex shrink-0 items-center">
                     <IconButton label={`Remover ${entry.game.title} da lista`} variant="plain" onClick={() => void actions.removeListItem(list, entry)}>
                       <X />
@@ -285,8 +290,14 @@ function Detail({ detail }: { detail: ListDetail }) {
         </div>
       )}
 
-      <Sheet open={adding} onOpenChange={setAdding} title="Adicionar à lista" description={list.title}>
+      <Sheet
+        open={own && adding.open}
+        onOpenChange={(open) => (open ? adding.show() : adding.close())}
+        title="Adicionar à lista"
+        description={list.title}
+      >
         <GamePicker
+          restorable
           taken={taken}
           onPick={(game) => actions.addListItem(list, game, { quiet: true })}
           onRemove={(game) => {

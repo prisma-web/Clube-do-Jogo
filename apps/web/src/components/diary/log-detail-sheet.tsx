@@ -10,7 +10,8 @@ import { Sheet } from "@/components/ui/sheet";
 import { useToast } from "@/components/ui/toast";
 import { replaceUrlParams, useUrlDialog } from "@/hooks/use-url-state";
 import type { DiaryEntry } from "@/lib/diary";
-import { ReviewText, gameHref } from "./parts";
+import { gameHref } from "@/lib/sections";
+import { ReviewText } from "./parts";
 import { useProfileAudience } from "./profile-audience";
 import { personal, useDiary } from "./scope";
 import { Stars } from "./stars";
@@ -56,7 +57,7 @@ export const LogDetailSheet = personal(function LogDetailSheet({
       {shown && (
         <div className="space-y-5">
           <div className="flex min-w-0 gap-4">
-            <Poster src={shown.game.image_url} title={shown.game.title} className="w-24" />
+            <Poster src={shown.game.image_url} title={shown.game.title} gameId={shown.game.id} className="w-24" />
             <div className="min-w-0 flex-1 space-y-1.5">
               <h3 className="font-display text-title3 text-label [overflow-wrap:anywhere]">{shown.game.title}</h3>
               <p className="text-subhead text-label-2">{registroDateLabel(shown, todayISO())}</p>

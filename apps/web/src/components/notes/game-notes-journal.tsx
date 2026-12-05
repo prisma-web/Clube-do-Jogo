@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, CloudOff, Crown, NotebookPen } from "lucide-react";
 import { formatPartialDate, todayISO, type NoteSeparator } from "@clube-do-jogo/domain";
-import Link from "@/components/app-link";
 import { useApp } from "@/components/app-provider";
 import { ComposerDock } from "@/components/conversation/composer";
 import { personal } from "@/components/diary/scope";
@@ -51,9 +50,7 @@ export function NotesJournalHeader({ gameId, game, count }: { gameId: string; ga
       </button>
       <div className="mt-2 flex items-center gap-4">
         {game ? (
-          <Link href={`/jogos/${gameId}`} aria-label={`Abrir ${game.title}`} className="shrink-0">
-            <Poster src={game.image_url} title={game.title} thumb eager className="w-14 sm:w-16" />
-          </Link>
+          <Poster src={game.image_url} title={game.title} gameId={gameId} thumb eager className="w-14 sm:w-16" />
         ) : (
           <Skeleton className="aspect-[3/4] w-14 shrink-0 rounded-[8px] sm:w-16" />
         )}

@@ -2,7 +2,6 @@ import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
 import {
   CLUB_PROGRESS_LABELS,
   cycleGameName,
@@ -11,9 +10,12 @@ import {
   type ClubCycle,
   type Game,
   type ProgressStatus,
+  openGameLabel,
 } from '@clube-do-jogo/domain';
 import { gameCoverUrl } from '@/lib/media';
 import { Avatar } from '@/components/Avatar';
+import { GameCoverImage } from '@/components/GameCoverImage';
+import { useOpenGame } from '@/components/game-link';
 import { decorPanel, decorSquare, pressedStyle, radii, spacing, themedStyles, typography, useThemeColors, useThemeFinish } from '@/theme';
 
 export interface ProgressRow {
@@ -85,11 +87,11 @@ export function CycleHero({ game, cycle, past = false, rows, onPressProgress, ac
 }) {
   const styles = useStyles();
   const finish = useThemeFinish();
-  const router = useRouter();
   const cover = game.image_url?.trim() || null;
   const name = cycleGameName(cycle, { withYear: past });
   const timing = cycleTiming(cycle, past);
-  const openGame = () => router.push({ pathname: '/(app)/jogos/[id]', params: { id: game.id } });
+  const open = useOpenGame();
+  const openGame = () => open(game.id);
 
   return (
     <View style={styles.hero} accessibilityLabel={`${name}: ${game.title}`}>
@@ -99,9 +101,9 @@ export function CycleHero({ game, cycle, past = false, rows, onPressProgress, ac
         <View style={[StyleSheet.absoluteFill, finish.card]} />
       </View>
       <View style={styles.top}>
-        <Pressable onPress={openGame} accessibilityRole="button" accessibilityLabel={`Ficha de ${game.title}`} style={styles.coverWrap}>
+        <Pressable onPress={openGame} accessibilityRole="button" accessibilityLabel={openGameLabel(game.title)} style={styles.coverWrap}>
           {cover ? (
-            <Image source={{ uri: gameCoverUrl(cover) }} style={styles.cover} contentFit="cover" />
+            <GameCoverImage game={game} opens={false} style={styles.cover} />
           ) : (
             <View style={[styles.cover, styles.coverEmpty]}><Text style={styles.coverEmptyText}>{game.title}</Text></View>
           )}

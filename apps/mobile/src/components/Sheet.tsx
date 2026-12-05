@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, type ReactNode, type RefObject } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import {
   Alert,
   FlatList,
@@ -23,10 +23,12 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Button, type ButtonProps } from '@/components/Button';
+import { GameDetourProvider, useGameDetour } from '@/components/game-link';
 import { useUiSignal } from '@/features/themes/scene-context';
 import { revealOffset } from '@/hooks/keyboard-core';
 import { KeyboardState, useModalKeyboardHeight } from '@/hooks/use-keyboard-height';
 import { RELEASE_SPRING } from '@/lib/motion';
+import { createSheetScrollMemory, type SheetScrollMemory } from '@/lib/sheet-scroll-memory';
 import { SHEET_CONTENT_ACTIVATE, contentDragsSheet, sheetDragOffset, shouldDismissSheet } from '@/hooks/sheet-drag';
 import { decorPanel, decorSquare, radii, spacing, themedStyles, typography, useNativeTheme } from '@/theme';
 
@@ -61,6 +63,16 @@ type SheetDrag = {
 
 const SheetDragContext = createContext<SheetDrag | null>(null);
 
+const SheetScrollMemoryContext = createContext<SheetScrollMemory | null>(null);
+
+function useRememberedScroll(key: string) {
+  const memory = useContext(SheetScrollMemoryContext);
+  const [initial] = useState(() => memory?.initial(key) ?? 0);
+  useEffect(() => () => memory?.leave(key), [key, memory]);
+  const remember = useCallback((y: number) => memory?.record(key, y), [key, memory]);
+  return { initial, remember };
+}
+
 function useSheetPan(sheet: SheetDrag | null) {
   const start = useSharedValue(0);
   const pan = Gesture.Pan();
@@ -85,10 +97,10 @@ function useSheetPan(sheet: SheetDrag | null) {
     });
 }
 
-function useSheetContentDrag(enabled = true) {
+function useSheetContentDrag(enabled = true, initialOffset = 0) {
   const sheet = useContext(SheetDragContext);
   const keyboardHeight = sheet?.keyboardHeight;
-  const offset = useSharedValue(0);
+  const offset = useSharedValue(initialOffset);
   const pan = useSheetPan(sheet)
     .enabled(enabled && sheet !== null)
     .activeOffsetY(SHEET_CONTENT_ACTIVATE)
@@ -135,6 +147,13 @@ export function Sheet({
   const drag = useSharedValue(0);
   const sheetHeight = useSharedValue(0);
   const wasVisible = useRef(visible);
+  const [scrollMemory] = useState(createSheetScrollMemory);
+  const detour = useGameDetour(onClose);
+  const detourOpenGame = detour.openGame;
+  const openGame = useCallback((gameId: string) => {
+    scrollMemory.hold();
+    detourOpenGame(gameId);
+  }, [detourOpenGame, scrollMemory]);
   const iconColor = appearance?.iconColor ?? theme.colors.zinc400;
   const bottomInset = insets.bottom;
 
@@ -143,7 +162,12 @@ export function Sheet({
     wasVisible.current = visible;
     playSignal(visible ? 'open' : 'close');
     if (visible) drag.set(0);
-  }, [drag, playSignal, visible]);
+    else scrollMemory.clear();
+  }, [drag, playSignal, scrollMemory, visible]);
+
+  useEffect(() => {
+    if (!detour.away) scrollMemory.settle();
+  }, [detour.away, scrollMemory]);
 
   const requestClose = useCallback(() => {
     if (!dirty) {
@@ -167,66 +191,71 @@ export function Sheet({
   const dragStyle = useAnimatedStyle(() => ({ transform: [{ translateY: drag.get() }] }));
 
   return (
-    <Modal visible={visible} animationType="slide" transparent statusBarTranslucent navigationBarTranslucent onRequestClose={onBack ?? requestClose}>
-      <GestureHandlerRootView style={styles.flex}>
-        <Animated.View style={[styles.backdrop, theme.isLight && styles.backdropLight, appearance?.backdrop, keyboardStyle]}>
-          <Pressable style={StyleSheet.absoluteFill} onPress={requestClose} accessible={false} />
-          <Animated.View
-            onLayout={event => sheetHeight.set(event.nativeEvent.layout.height)}
-            style={[
-              styles.sheet,
-              fullHeight && styles.sheetFull,
-              { paddingBottom: footer ? 0 : Math.max(spacing.xxl, insets.bottom + spacing.sm) },
-              appearance?.sheet,
-              dragStyle,
-            ]}
-          >
-            <GestureDetector gesture={pan}>
-              <View collapsable={false}>
-                <View style={styles.handleArea} accessible={false}>
-                  <View style={[styles.handle, appearance?.handle]} />
-                </View>
-                <View style={[styles.header, appearance?.header]}>
-                  {onBack ? (
-                    <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel="Voltar" hitSlop={12} style={styles.iconButton}>
-                      <Ionicons name="chevron-back" size={22} color={iconColor} />
-                    </Pressable>
-                  ) : null}
-                  {action ? (
-                    <Pressable onPress={requestClose} accessibilityRole="button" hitSlop={12} style={styles.cancel}>
-                      <Text style={styles.cancelLabel}>Cancelar</Text>
-                    </Pressable>
-                  ) : null}
-                  <View style={styles.titleBlock}>
-                    <Text style={[styles.title, action && styles.titleCentered, appearance?.title]} numberOfLines={action ? 1 : undefined} accessibilityRole="header">{title}</Text>
-                    {description ? <Text style={[styles.description, appearance?.description]}>{description}</Text> : null}
+    <Modal visible={visible && !detour.away} animationType="slide" transparent statusBarTranslucent navigationBarTranslucent onRequestClose={onBack ?? requestClose}>
+      <GameDetourProvider openGame={openGame}>
+        <SheetScrollMemoryContext.Provider value={scrollMemory}>
+          <GestureHandlerRootView style={styles.flex}>
+            <Animated.View style={[styles.backdrop, theme.isLight && styles.backdropLight, appearance?.backdrop, keyboardStyle]}>
+              <Pressable style={StyleSheet.absoluteFill} onPress={requestClose} accessible={false} />
+              <Animated.View
+                onLayout={event => sheetHeight.set(event.nativeEvent.layout.height)}
+                style={[
+                  styles.sheet,
+                  fullHeight && styles.sheetFull,
+                  { paddingBottom: footer ? 0 : Math.max(spacing.xxl, insets.bottom + spacing.sm) },
+                  appearance?.sheet,
+                  dragStyle,
+                ]}
+              >
+                <GestureDetector gesture={pan}>
+                  <View collapsable={false}>
+                    <View style={styles.handleArea} accessible={false}>
+                      <View style={[styles.handle, appearance?.handle]} />
+                    </View>
+                    <View style={[styles.header, appearance?.header]}>
+                      {onBack ? (
+                        <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel="Voltar" hitSlop={12} style={styles.iconButton}>
+                          <Ionicons name="chevron-back" size={22} color={iconColor} />
+                        </Pressable>
+                      ) : null}
+                      {action ? (
+                        <Pressable onPress={requestClose} accessibilityRole="button" hitSlop={12} style={styles.cancel}>
+                          <Text style={styles.cancelLabel}>Cancelar</Text>
+                        </Pressable>
+                      ) : null}
+                      <View style={styles.titleBlock}>
+                        <Text style={[styles.title, action && styles.titleCentered, appearance?.title]} numberOfLines={action ? 1 : undefined} accessibilityRole="header">{title}</Text>
+                        {description ? <Text style={[styles.description, appearance?.description]}>{description}</Text> : null}
+                      </View>
+                      {action ? <Button {...action} style={styles.action} /> : (
+                        <Pressable onPress={requestClose} accessibilityRole="button" accessibilityLabel="Fechar" hitSlop={12} style={[styles.iconButton, appearance?.close]}>
+                          <Ionicons name="close" size={22} color={iconColor} />
+                        </Pressable>
+                      )}
+                    </View>
                   </View>
-                  {action ? <Button {...action} style={styles.action} /> : (
-                    <Pressable onPress={requestClose} accessibilityRole="button" accessibilityLabel="Fechar" hitSlop={12} style={[styles.iconButton, appearance?.close]}>
-                      <Ionicons name="close" size={22} color={iconColor} />
-                    </Pressable>
-                  )}
+                </GestureDetector>
+                <View style={fullHeight ? styles.flex : styles.body}>
+                  <SheetDragContext.Provider value={sheetDrag}>{children}</SheetDragContext.Provider>
                 </View>
-              </View>
-            </GestureDetector>
-            <View style={fullHeight ? styles.flex : styles.body}>
-              <SheetDragContext.Provider value={sheetDrag}>{children}</SheetDragContext.Provider>
-            </View>
-            {footer ? (
-              <View style={[styles.footer, { paddingBottom: Math.max(spacing.md, insets.bottom + spacing.xs) }, appearance?.footer]}>{footer}</View>
-            ) : null}
-          </Animated.View>
-        </Animated.View>
-      </GestureHandlerRootView>
+                {footer ? (
+                  <View style={[styles.footer, { paddingBottom: Math.max(spacing.md, insets.bottom + spacing.xs) }, appearance?.footer]}>{footer}</View>
+                ) : null}
+              </Animated.View>
+            </Animated.View>
+          </GestureHandlerRootView>
+        </SheetScrollMemoryContext.Provider>
+      </GameDetourProvider>
     </Modal>
   );
 }
 
-export function SheetScrollView({ children, style, ...props }: Omit<ScrollViewProps, 'children'> & { children: ReactNode }) {
+export function SheetScrollView({ children, style, scrollKey = 'main', ...props }: Omit<ScrollViewProps, 'children'> & { children: ReactNode; scrollKey?: string }) {
   const keyboard = useModalKeyboardHeight();
   const scrollRef = useRef<ScrollView>(null);
   const contentRef = useRef<View>(null) as RefObject<View>;
-  const { pan, offset, onScroll } = useSheetContentDrag(props.scrollEnabled !== false);
+  const scroll = useRememberedScroll(scrollKey);
+  const { pan, offset, onScroll } = useSheetContentDrag(props.scrollEnabled !== false, scroll.initial);
 
   const reveal = useCallback(() => {
     requestAnimationFrame(() => requestAnimationFrame(() => {
@@ -260,12 +289,14 @@ export function SheetScrollView({ children, style, ...props }: Omit<ScrollViewPr
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         scrollEventThrottle={16}
+        contentOffset={{ x: 0, y: scroll.initial }}
         {...props}
         ref={scrollRef}
         innerViewRef={contentRef}
         style={[sheetScrollStyles.shrink, style]}
         onScroll={event => {
           onScroll(event);
+          scroll.remember(event.nativeEvent.contentOffset.y);
           props.onScroll?.(event);
         }}
         onLayout={event => {
@@ -283,11 +314,22 @@ export function SheetScrollView({ children, style, ...props }: Omit<ScrollViewPr
   );
 }
 
-export function SheetFlatList<T>(props: FlatListProps<T>) {
-  const { pan, onScroll } = useSheetContentDrag();
+export function SheetFlatList<T>({ scrollKey = 'main', ...props }: FlatListProps<T> & { scrollKey?: string }) {
+  const scroll = useRememberedScroll(scrollKey);
+  const { pan, onScroll } = useSheetContentDrag(true, scroll.initial);
   return (
     <GestureDetector gesture={pan}>
-      <FlatList keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" scrollEventThrottle={16} {...props} onScroll={onScroll} />
+      <FlatList
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        scrollEventThrottle={16}
+        contentOffset={{ x: 0, y: scroll.initial }}
+        {...props}
+        onScroll={event => {
+          onScroll(event);
+          scroll.remember(event.nativeEvent.contentOffset.y);
+        }}
+      />
     </GestureDetector>
   );
 }

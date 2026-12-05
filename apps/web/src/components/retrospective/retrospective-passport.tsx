@@ -23,6 +23,7 @@ type PassportSubject = 'member' | 'club';
 interface PassportCover {
   title: string;
   url: string;
+  gameId: string;
 }
 
 interface PassportStat {
@@ -90,7 +91,7 @@ function buildModel(data: RetrospectiveYearData, personal: RetrospectivePersonal
       avatarUrl: personal.profile.avatar_url,
       avatarCrop: personal.profile.avatar_crop ?? null,
       isClub: false,
-      covers: played.slice(0, COVER_LIMIT).map(stage => ({ title: stage.game.title, url: gameCoverUrl(stage.game.image_url) })),
+      covers: played.slice(0, COVER_LIMIT).map(stage => ({ title: stage.game.title, url: gameCoverUrl(stage.game.image_url), gameId: stage.game.id })),
       stats,
       shareText: `${name} na Retrospectiva ${data.year} do Clube do Jogo: ${personal.finishedCount} de ${personal.totalCycles} jogos finalizados, ${formatCount(personal.estimatedHours)} h de jornada${showRating && personal.averageRating !== null ? ` e nota média ${formatAverageRating(personal.averageRating, scale)}` : ''}.`,
       fileName: `retrospectiva-${data.year}-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'membro'}.png`,
@@ -112,7 +113,7 @@ function buildModel(data: RetrospectiveYearData, personal: RetrospectivePersonal
     avatarUrl: null,
     avatarCrop: null,
     isClub: true,
-    covers: ranked.slice(0, COVER_LIMIT).map(stage => ({ title: stage.game.title, url: gameCoverUrl(stage.game.image_url) })),
+    covers: ranked.slice(0, COVER_LIMIT).map(stage => ({ title: stage.game.title, url: gameCoverUrl(stage.game.image_url), gameId: stage.game.id })),
     stats,
     shareText: `Retrospectiva ${data.year} do Clube do Jogo: ${data.stages.length} ciclos, ${formatCount(data.totalFinishes)} zeradas e ${formatCount(data.totalEstimatedHours)} h de jornada juntos.`,
     fileName: `retrospectiva-${data.year}-clube.png`,
@@ -328,7 +329,7 @@ function PassportPreview({ model }: { model: PassportModel }) {
         </div>
       </div>
       <div className="grid min-h-0 flex-1 grid-cols-3 content-center justify-center gap-2.5 py-3">
-        {model.covers.map(cover => <span key={cover.title} className="block aspect-[3/4] overflow-hidden rounded-lg bg-bg-2"><CoverImage src={cover.url} alt={cover.title} /></span>)}
+        {model.covers.map(cover => <span key={cover.title} className="block aspect-[3/4] overflow-hidden rounded-lg bg-bg-2"><CoverImage src={cover.url} alt={cover.title} gameId={cover.gameId} /></span>)}
       </div>
       <div className="flex flex-wrap justify-between gap-x-1.5 gap-y-2">
         {model.stats.map(stat => (

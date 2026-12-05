@@ -802,3 +802,9 @@ export function computePersonalCommunityWall(
     totalPicks: picks.length,
   };
 }
+
+const CATALOG_GAME_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function gotyGamePageId(gameId: string | null | undefined): string | null {
+  return gameId && CATALOG_GAME_ID.test(gameId) ? gameId : null;
+}

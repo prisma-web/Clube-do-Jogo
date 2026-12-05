@@ -1,6 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { Alert, Pressable, Text, TextInput, View } from 'react-native';
-import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import {
   DIARY_VISIBILITY_LABELS,
@@ -25,7 +24,8 @@ import {
 import { Chip } from '@/components/Chip';
 import { Sheet, SheetScrollView } from '@/components/Sheet';
 import { SheetRow } from '@/components/SheetRow';
-import { gameCoverUrl } from '@/lib/media';
+import { GameCoverImage } from '@/components/GameCoverImage';
+import { useGameIsOnScreen } from '@/components/game-link';
 import { useIsFavorite, type DiaryGame } from '@/state/diary-queries';
 import { useNotes } from '@/state/discussion-queries';
 import { useGameRegistros } from '@/state/registro-queries';
@@ -64,6 +64,7 @@ export function RegistroSheet({ visible, draft, onSave, onRemove, onClose }: {
   const [today] = useState(() => todayISO());
   const saved = useGameRegistros(game.id).data;
   const savedFavorite = useIsFavorite(game.id).data ?? false;
+  const gameOnScreen = useGameIsOnScreen(game.id);
 
   const field = (name: Field) => ({
     open: opened.includes(name),
@@ -115,7 +116,7 @@ export function RegistroSheet({ visible, draft, onSave, onRemove, onClose }: {
     >
       <SheetScrollView contentContainerStyle={styles.body}>
         <View style={styles.game}>
-          <Image source={{ uri: gameCoverUrl(game.image_url) }} style={styles.cover} contentFit="cover" />
+          <GameCoverImage game={game} opens={!gameOnScreen} style={styles.cover} />
           <View style={styles.gameText}>
             <Text style={styles.gameTitle} numberOfLines={2}>{game.title}</Text>
             {game.release_year ? <Text style={styles.gameYear}>{game.release_year}</Text> : null}

@@ -274,7 +274,7 @@ export function createDemoRetrospectiveInput(year: number, viewerUserId: string 
     gotyCategories: GOTY_2026_PERSONAL_CATEGORIES.map(category => ({ id: category.id, name: category.name, display_order: category.display_order })),
     gotyPicks: demoGotyPicks.map(([member, categoryId, gameId]) => {
       const game = demoGames.find(item => item.id === gameId);
-      return { user_id: idOf(member), category_id: categoryId, game_title: game?.title ?? gameId, game_image_url: game?.image_url ?? null };
+      return { user_id: idOf(member), category_id: categoryId, game_id: game?.id ?? null, game_title: game?.title ?? gameId, game_image_url: game?.image_url ?? null };
     }),
     ...(viewerUserId === null ? {} : demoPrivateRows(viewerUserId)),
   };

@@ -4,6 +4,7 @@ import { startsPlacement } from '@clube-do-jogo/domain';
 import { ScrollView as GestureScrollView } from 'react-native-gesture-handler';
 import { SwipePanels } from '@/components/SwipeTabs';
 import { Ionicons } from '@expo/vector-icons';
+import { GameInfoButton } from '@/components/GameCoverImage';
 import { SheetScrollView } from '@/components/Sheet';
 import {
   computeBolaoLeaderboard,
@@ -22,6 +23,7 @@ import {
   ballotFilterCount,
   filterBallotCategories,
   formatDateTimePt,
+  isUuid,
   type BallotFilter,
   type BolaoView,
 } from './goty-logic';
@@ -446,45 +448,44 @@ function NomineeCard({
   disabled: boolean;
   onPress: () => void;
 }) {
+  const gameId = nominee.nominee_kind === 'game' && isUuid(nominee.game_id) ? nominee.game_id : null;
   return (
-    <Pressable
-      onPress={onPress}
-      disabled={disabled}
-      accessibilityRole="radio"
-      accessibilityState={{ checked: selected, disabled }}
-      accessibilityLabel={`${nominee.title}${nominee.subtitle ? `, ${nominee.subtitle}` : ''}${winner ? ', vencedor oficial' : ''}`}
-      style={({ pressed }) => [
-        styles.nominee,
-        selected && styles.nomineeSelected,
-        winner && styles.nomineeWinner,
-        pressed && !disabled && gotyShared.pressed,
-      ]}
-    >
-      <View style={styles.posterWrap}>
-        <GotyPosterArt
-          title={nominee.title}
-          subtitle={nominee.subtitle}
-          imageUrl={nominee.image_url}
-          kind={nominee.nominee_kind}
-          style={StyleSheet.absoluteFill}
-        />
-        {winner ? (
-          <View style={styles.winnerBadge}>
-            <Ionicons name="ribbon" size={10} color="#022c22" />
-            <Text style={styles.winnerBadgeText}>Vencedor</Text>
-          </View>
-        ) : null}
-        {selected ? (
-          <View style={styles.checkBadge}>
-            <Ionicons name="checkmark" size={14} color={gotyColors.onGold} />
-          </View>
-        ) : null}
-      </View>
-      <View style={styles.nomineeBody}>
-        <Text style={styles.nomineeTitle} numberOfLines={2}>{nominee.title}</Text>
-        {nominee.subtitle ? <Text style={styles.nomineeSubtitle} numberOfLines={1}>{nominee.subtitle}</Text> : null}
-      </View>
-    </Pressable>
+    <View style={[styles.nominee, selected && styles.nomineeSelected, winner && styles.nomineeWinner]}>
+      <Pressable
+        onPress={onPress}
+        disabled={disabled}
+        accessibilityRole="radio"
+        accessibilityState={{ checked: selected, disabled }}
+        accessibilityLabel={`${nominee.title}${nominee.subtitle ? `, ${nominee.subtitle}` : ''}${winner ? ', vencedor oficial' : ''}`}
+        style={({ pressed }) => [pressed && !disabled && gotyShared.pressed]}
+      >
+        <View style={styles.posterWrap}>
+          <GotyPosterArt
+            title={nominee.title}
+            subtitle={nominee.subtitle}
+            imageUrl={nominee.image_url}
+            kind={nominee.nominee_kind}
+            style={StyleSheet.absoluteFill}
+          />
+          {winner ? (
+            <View style={styles.winnerBadge}>
+              <Ionicons name="ribbon" size={10} color="#022c22" />
+              <Text style={styles.winnerBadgeText}>Vencedor</Text>
+            </View>
+          ) : null}
+          {selected ? (
+            <View style={styles.checkBadge}>
+              <Ionicons name="checkmark" size={14} color={gotyColors.onGold} />
+            </View>
+          ) : null}
+        </View>
+        <View style={[styles.nomineeBody, gameId && styles.nomineeBodyWithInfo]}>
+          <Text style={styles.nomineeTitle} numberOfLines={2}>{nominee.title}</Text>
+          {nominee.subtitle ? <Text style={styles.nomineeSubtitle} numberOfLines={1}>{nominee.subtitle}</Text> : null}
+        </View>
+      </Pressable>
+      {gameId ? <GameInfoButton game={{ id: gameId, title: nominee.title }} color={gotyColors.goldText} style={styles.nomineeInfo} /> : null}
+    </View>
   );
 }
 
@@ -759,6 +760,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   nomineeBody: { padding: 9, gap: 3 },
+  nomineeBodyWithInfo: { paddingRight: 40 },
+  nomineeInfo: { position: 'absolute', right: 0, bottom: 0 },
   nomineeTitle: { color: gotyColors.text, fontSize: 12, fontWeight: '800', lineHeight: 15 },
   nomineeSubtitle: { color: gotyColors.textSubtle, fontSize: 10, fontWeight: '500' },
   sheetList: { padding: 14, gap: 8 },
