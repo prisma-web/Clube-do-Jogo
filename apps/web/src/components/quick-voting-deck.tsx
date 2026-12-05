@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent } from "react";
 import { usePathname } from "next/navigation";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import {
@@ -9,20 +9,22 @@ import {
   motion,
   motionValue,
   useMotionValue,
+  useSpring,
   useTransform,
   type MotionValue,
   type PanInfo,
 } from "motion/react";
-import { CircleCheck, Clock3, Gamepad2, X } from "lucide-react";
+import { CircleCheck, X } from "lucide-react";
 import { replaceUrlParams, useUrlParams } from "@/hooks/use-url-state";
 import { isClubHome } from "@/lib/sections";
 import Link from "./app-link";
 import type { RankingItem, VoteChoice, VoteReason } from "@/lib/types";
 import {
   answerInRound,
-  gameCardFacts,
   parseQuickVotingClosedAt,
+  quickCardLayout,
   quickDeckCards,
+  quickDeckEntranceCards,
   quickVotingClosedKey,
   quickVotingLimitMessage,
   quickVotingOpensOnArrival,
@@ -38,6 +40,7 @@ import {
   usableImageUrl,
   votingProgressLabels,
   wouldPlayUsed,
+  type QuickCardLayout,
   type QuickVotingRound,
 } from "@clube-do-jogo/domain";
 import { voteLimitCap } from "@clube-do-jogo/data";
@@ -49,7 +52,7 @@ import { onQuickVotingRequest, QUICK_VOTING_PARAM, setQuickVotingOpen } from "@/
 import { trackVote, useVoteLedger, voteBallot } from "@/lib/vote-ledger";
 import { upsertVote } from "@/lib/votes";
 import { isVoteLimitError } from "@/lib/club-errors";
-import { cardScreenshot, loadCardScreenshots, preloadImage, useCardScreenshotsVersion } from "@/lib/card-art";
+import { coverRatio, measureCovers, useCoverRatiosVersion } from "@/lib/card-art";
 import { useStaleQuery } from "@/hooks/use-stale-query";
 import { useApp } from "./app-provider";
 import { useClub } from "./club-provider";
@@ -60,7 +63,8 @@ import { useToast } from "./ui/toast";
 import { keepOpenOnToast } from "./ui/toast-swipe";
 import { useOpenSheetCount } from "./ui/sheet";
 import { Button, IconButton } from "./ui/button";
-import { GameCover } from "./game-cover";
+import { QuickCardFront, type CardTilt } from "./quick-card/quick-card";
+import { QuickDeckOpening } from "./quick-card/quick-deck-opening";
 import { VoteButtons } from "@/components/vote-buttons";
 import { VoteReasonDialog } from "@/components/vote-reason-dialog";
 import { motionTokens, prefersReducedMotion } from "@/lib/motion";
@@ -71,6 +75,8 @@ const ARC_RADIUS = 720;
 const HOLD_X = -120;
 const STACK_DEPTH = 3;
 const PRELOAD_AHEAD = 6;
+const TILT_X = 19;
+const TILT_Y = 15;
 const STACK = [
   { x: 0, y: 0, rotate: 0, scale: 1 },
   { x: -8, y: 12, rotate: -3.5, scale: 0.95 },
@@ -83,14 +89,30 @@ const STALE_AFTER_HIDDEN_MS = 60_000;
 const CARD_WIDTH = "min(calc(100vw - 56px), 360px, calc((100dvh - 236px) * 63 / 88))";
 
 type Direction = "left" | "right" | "down";
-type CardValues = { key: string; x: MotionValue<number>; y: MotionValue<number>; fade: MotionValue<number> };
+type CardValues = {
+  key: string;
+  x: MotionValue<number>;
+  y: MotionValue<number>;
+  fade: MotionValue<number>;
+  hoverX: MotionValue<number>;
+  hoverY: MotionValue<number>;
+};
+type CardArt = ReturnType<typeof cardArt>;
+type Opening = { ids: readonly string[]; reduced: boolean };
 type Flight = { item: RankingItem; values: CardValues };
 
 let generation = 0;
 
 function freshValues(id: string): CardValues {
   generation += 1;
-  return { key: `${id}:${generation}`, x: motionValue(0), y: motionValue(0), fade: motionValue(1) };
+  return {
+    key: `${id}:${generation}`,
+    x: motionValue(0),
+    y: motionValue(0),
+    fade: motionValue(1),
+    hoverX: motionValue(0),
+    hoverY: motionValue(0),
+  };
 }
 
 function readIds(key: string): string[] {
@@ -135,6 +157,22 @@ function restoredRound(key: string): QuickVotingRound {
   return { key, reviewed: new Set(readIds(roundStorageKey(key))) };
 }
 
+function cardCover(item: RankingItem) {
+  return usableImageUrl(item.game.image_url);
+}
+
+function cardArt(item: RankingItem, frozen?: QuickCardLayout) {
+  const src = cardCover(item);
+  const ratio = coverRatio(src);
+  return {
+    cover: ratio === null ? null : src,
+    ratio: ratio ?? null,
+    layout: frozen ?? (ratio ? quickCardLayout(ratio) : "full"),
+  };
+}
+
+const clampUnit = (value: number) => Math.max(-1, Math.min(1, value));
+
 function deckParam() {
   return new URL(window.location.href).searchParams.get(QUICK_VOTING_PARAM);
 }
@@ -154,7 +192,6 @@ export function QuickVotingDeck() {
     activeCycle,
     clubRevision,
     voteLimit,
-    dataClient,
   } = useApp();
   const selectedMonth = activeCycle?.month ?? chosenMonth;
   const isHistorical = activeCycle ? false : chosenIsHistorical;
@@ -236,14 +273,11 @@ export function QuickVotingDeck() {
     });
   }, [dismissedKey, enabled, refreshRanking]);
 
-  const artVersion = useCardScreenshotsVersion();
+  useCoverRatiosVersion();
   const upcoming = useMemo(() => cards.slice(0, PRELOAD_AHEAD), [cards]);
   useEffect(() => {
-    if (enabled && upcoming.length > 0) void loadCardScreenshots(dataClient, isDemo, upcoming.map((item) => item.game));
-  }, [dataClient, enabled, isDemo, upcoming]);
-  useEffect(() => {
-    for (const item of upcoming) preloadImage(cardScreenshot(item.game) ?? usableImageUrl(item.game.image_url));
-  }, [artVersion, upcoming]);
+    if (enabled) measureCovers(upcoming.map(cardCover));
+  }, [enabled, upcoming]);
 
   const pendingOnArrival = arrived?.open === null && rankingQuery.data && !privacyLoading ? cards.length : null;
   useEffect(() => {
@@ -259,7 +293,7 @@ export function QuickVotingDeck() {
   const candidate = arrived?.open !== true || privacyLoading || locked ? undefined : live[0];
   const [deckUp, setDeckUp] = useState(false);
   const [artWaitOver, setArtWaitOver] = useState(false);
-  const artReady = !candidate || cardScreenshot(candidate.game) !== undefined;
+  const artReady = !candidate || live.slice(0, Math.max(1, quickDeckEntranceCards(live.length))).every((item) => coverRatio(cardCover(item)) !== undefined);
   const card = candidate && (artReady || artWaitOver || deckUp) ? candidate : undefined;
   const cardId = card?.game.id;
   const showing = Boolean(card) || (deckUp && flights.length > 0);
@@ -340,6 +374,13 @@ export function QuickVotingDeck() {
     }
     return values;
   }
+  const [frozenLayouts] = useState(() => new Map<string, QuickCardLayout>());
+  function artFor(item: RankingItem, freeze: boolean) {
+    const id = item.game.id;
+    const art = cardArt(item, frozenLayouts.get(id));
+    if (freeze && !frozenLayouts.has(id)) frozenLayouts.set(id, art.layout);
+    return art;
+  }
   const opener = useRef<HTMLElement | null>(null);
 
   const leanX = useMotionValue(0);
@@ -387,6 +428,20 @@ export function QuickVotingDeck() {
   useEffect(() => {
     if (!visible && arrived && roundLoaded.current === dismissedKey && deckParam()) replaceUrlParams({ [QUICK_VOTING_PARAM]: null });
   }, [arrived, dismissedKey, visible]);
+  const [opening, setOpening] = useState<Opening | null>(null);
+  const [wasVisible, setWasVisible] = useState(false);
+  if (visible !== wasVisible) {
+    setWasVisible(visible);
+    setOpening(
+      visible && !resume
+        ? { ids: live.slice(0, quickDeckEntranceCards(live.length)).map((item) => item.game.id), reduced: prefersReducedMotion() }
+        : null,
+    );
+  }
+  const endOpening = useCallback(() => setOpening(null), []);
+  const stackRef = useRef<HTMLDivElement>(null);
+  const headerRef = useRef<HTMLElement>(null);
+  const controlsRef = useRef<HTMLDivElement>(null);
   const [shown, setShown] = useState(card);
   if (visible && card && card !== shown) setShown(card);
   useBackDismiss(open, close);
@@ -566,7 +621,7 @@ export function QuickVotingDeck() {
                   transition={motionTokens.fade}
                   className="fixed inset-y-0 left-0 z-[200] flex w-screen flex-col items-center text-label outline-none [padding:env(safe-area-inset-top)_env(safe-area-inset-right)_env(safe-area-inset-bottom)_env(safe-area-inset-left)]"
                 >
-                  <header className="flex h-14 w-full max-w-xl shrink-0 items-center gap-3 px-4">
+                  <header ref={headerRef} className="flex h-14 w-full max-w-xl shrink-0 items-center gap-3 px-4">
                     <DialogPrimitive.Close asChild>
                       <IconButton label="Fechar" variant="glass">
                         <X />
@@ -586,11 +641,13 @@ export function QuickVotingDeck() {
                     <>
                       <div className="grid w-full flex-1 place-items-center px-6 py-4">
                         <div className="relative aspect-[63/88]" style={{ width: CARD_WIDTH }}>
+                          <div ref={stackRef} className="absolute inset-0" style={opening && !opening.reduced ? { visibility: "hidden" } : undefined}>
                           {[
                             ...flights.map((entry, index) => (
                               <DeckCard
                                 key={entry.values.key}
                                 item={entry.item}
+                                art={artFor(entry.item, true)}
                                 depth={-1}
                                 layer={STACK_DEPTH + 1 + index}
                                 values={entry.values}
@@ -600,18 +657,37 @@ export function QuickVotingDeck() {
                               <DeckCard
                                 key={valuesFor(item.game.id).key}
                                 item={item}
+                                art={artFor(item, depth === 0)}
                                 depth={depth}
                                 layer={STACK_DEPTH - depth}
                                 values={valuesFor(item.game.id)}
-                                draggable={depth === 0 && !holding}
+                                draggable={depth === 0 && !holding && !opening}
                                 onDragEnd={onDragEnd}
                                 onOpen={openGame}
                               />
                             )),
                           ]}
+                          </div>
+                          {opening && (
+                            <QuickDeckOpening
+                              ids={opening.ids}
+                              renderFront={(id) => {
+                                const item = cards.find((entry) => entry.game.id === id);
+                                if (!item) return null;
+                                return <QuickCardFront game={item.game} {...artFor(item, id === opening.ids[0])} />;
+                              }}
+                              stack={STACK}
+                              dim={DIM}
+                              reduced={opening.reduced}
+                              stackRef={stackRef}
+                              headerRef={headerRef}
+                              controlsRef={controlsRef}
+                              onDone={endOpening}
+                            />
+                          )}
                         </div>
                       </div>
-                      <motion.div style={lean} className="w-full max-w-md shrink-0 px-4 pb-5">
+                      <motion.div ref={controlsRef} style={lean} inert={Boolean(opening)} className="w-full max-w-md shrink-0 px-4 pb-5">
                         <VoteButtons deck value={null} wouldPlayBlocked={wouldPlayBlocked} onChange={(choice) => cardId && choose(cardId, choice)} />
                       </motion.div>
                     </>
@@ -667,6 +743,7 @@ function Stamp({ label, tone, opacity, className }: { label: string; tone: strin
 
 function DeckCard({
   item,
+  art,
   depth,
   layer,
   values,
@@ -675,6 +752,7 @@ function DeckCard({
   onOpen,
 }: {
   item: RankingItem;
+  art: CardArt;
   depth: number;
   layer: number;
   values: CardValues;
@@ -686,18 +764,20 @@ function DeckCard({
   const top = depth === 0;
   const flying = depth < 0;
   const place = STACK[Math.max(0, Math.min(depth, STACK.length - 1))];
+  const still = prefersReducedMotion();
   const rotate = useTransform(values.x, (value) => (value / ARC_RADIUS) * (180 / Math.PI));
   const leanNo = useTransform(values.x, [-SWIPE_X, 0], [1, 0]);
   const leanYes = useTransform(values.x, [0, SWIPE_X], [0, 1]);
   const leanDown = useTransform([values.x, values.y], ([dx, dy]: number[]) => downLean(dx, dy));
-  const foilX = useTransform(values.x, (value) => value * -0.45);
-  const foilY = useTransform(values.y, (value) => value * -0.3);
+  const hoverX = useSpring(values.hoverX, { stiffness: 260, damping: 30 });
+  const hoverY = useSpring(values.hoverY, { stiffness: 260, damping: 30 });
+  const nx = useTransform([values.x, hoverX], ([x, hover]: number[]) => (still ? 0.22 : clampUnit(x / 180 + hover)));
+  const ny = useTransform([values.y, hoverY], ([y, hover]: number[]) => (still ? -0.16 : clampUnit(y / 260 + hover)));
+  const mag = useTransform([nx, ny], ([a, b]: number[]) => Math.min(1, Math.hypot(a, b) * 1.25));
+  const rotateY = useTransform(nx, (value) => (still ? 0 : value * TILT_X));
+  const rotateX = useTransform(ny, (value) => (still ? 0 : -value * TILT_Y));
+  const tilt = useMemo<CardTilt>(() => ({ nx, ny, mag }), [mag, nx, ny]);
   const dragged = useRef(false);
-  const screenshot = cardScreenshot(game);
-  const cover = usableImageUrl(game.image_url);
-  const fullArt = !screenshot && Boolean(cover);
-  const facts = gameCardFacts(game);
-  const foil = <motion.div aria-hidden style={{ x: foilX, y: foilY }} className="deck-foil" />;
 
   function onClick(event: MouseEvent<HTMLAnchorElement>) {
     if (dragged.current || !top) event.preventDefault();
@@ -705,40 +785,23 @@ function DeckCard({
     dragged.current = false;
   }
 
-  const title = (
-    <h3 className="font-display line-clamp-2 min-w-0 flex-1 text-headline leading-tight text-label [overflow-wrap:anywhere]">{game.title}</h3>
-  );
-  const year = facts.year ? <span className="tabular shrink-0 text-subhead font-semibold text-label-2">{facts.year}</span> : null;
-  const tags = facts.genres.length > 0 && (
-    <ul className="flex flex-wrap gap-1.5" aria-label="Gêneros">
-      {facts.genres.map((genre) => (
-        <li key={genre} className="deck-card-tag rounded-full px-2 py-0.5 text-caption1 font-medium">
-          {genre}
-        </li>
-      ))}
-    </ul>
-  );
-  const platforms = facts.platforms.length > 0 && (
-    <p className="flex min-w-0 items-center gap-2 text-footnote text-label">
-      <Gamepad2 aria-hidden className="size-4 shrink-0 text-label-2" />
-      <span className="min-w-0 truncate">{facts.platforms.join(" · ")}</span>
-      {facts.morePlatforms > 0 && <span className="tabular shrink-0 text-label-2">+{facts.morePlatforms}</span>}
-    </p>
-  );
-  const hours = facts.hours ? (
-    <p className="flex items-center gap-2 text-footnote text-label">
-      <Clock3 aria-hidden className="size-4 shrink-0 text-label-2" />
-      <span className="flex-1">Duração</span>
-      <span className="tabular font-semibold">~{Math.round(facts.hours)} h</span>
-    </p>
-  ) : null;
-  const details = tags || platforms || hours;
+  function onHover(event: PointerEvent<HTMLDivElement>) {
+    if (!top || event.pointerType !== "mouse" || event.buttons !== 0) return;
+    const box = event.currentTarget.getBoundingClientRect();
+    values.hoverX.set(clampUnit(((event.clientX - box.left) / box.width - 0.5) * 2));
+    values.hoverY.set(clampUnit(((event.clientY - box.top) / box.height - 0.5) * 2));
+  }
+
+  function rest() {
+    values.hoverX.set(0);
+    values.hoverY.set(0);
+  }
 
   return (
     <motion.div
       initial={depth > 0 ? { ...STACK[STACK.length - 1], scale: 0.84, opacity: 0 } : false}
       animate={{ ...place, opacity: 1 }}
-      transition={prefersReducedMotion() ? { duration: 0 } : settle}
+      transition={still ? { duration: 0 } : settle}
       style={{ zIndex: layer, transformOrigin: "50% 100%" }}
       className={cn("absolute inset-0", flying && "pointer-events-none")}
       aria-hidden={top ? undefined : true}
@@ -750,74 +813,35 @@ function DeckCard({
         dragMomentum={false}
         onPointerDown={() => {
           dragged.current = false;
+          rest();
         }}
+        onPointerMove={onHover}
+        onPointerLeave={rest}
         onDragStart={() => {
           dragged.current = true;
         }}
         onDragEnd={(_event, info) => onDragEnd?.(game.id, info)}
         style={{ x: values.x, y: values.y, rotate, opacity: values.fade, transformOrigin: "50% 100%" }}
-        className={cn(
-          "deck-card relative h-full touch-none select-none rounded-[20px] p-[6px]",
-          top && "cursor-grab active:cursor-grabbing",
-        )}
+        className={cn("relative h-full touch-none select-none", top && "cursor-grab active:cursor-grabbing")}
       >
-        {fullArt ? (
-          <div className="deck-card-face relative flex h-full flex-col justify-between overflow-hidden rounded-[15px]">
-            <div className="deck-card-art absolute inset-0 overflow-hidden rounded-[15px]">
-              <GameCover src={cover ?? undefined} alt="" draggable={false} loading="eager" decoding="async" className="pointer-events-none size-full object-cover" />
-              {foil}
-            </div>
-            <div className="deck-card-plate relative m-2 flex items-start gap-3 rounded-[11px] px-3 py-2">
-              {title}
-              {year}
-            </div>
-            {details && (
-              <div className="deck-card-plate relative m-2 space-y-2 rounded-[11px] px-3 py-2.5">
-                {tags}
-                {platforms}
-                {hours}
-              </div>
-            )}
-          </div>
-        ) : (
-          <div className="deck-card-face flex h-full flex-col overflow-hidden rounded-[15px]">
-            <div className="flex items-start gap-3 px-3 pb-2 pt-2.5">
-              {title}
-              {year}
-            </div>
-            <div className={cn("deck-card-art relative mx-2 overflow-hidden rounded-[9px] bg-fill-3", details ? "aspect-[4/3] flex-[1_0_auto]" : "flex-1")}>
-              {screenshot ? (
-                <img src={screenshot} alt="" draggable={false} decoding="async" className="pointer-events-none size-full object-cover" />
-              ) : (
-                <span aria-hidden className="grid size-full place-items-center bg-[radial-gradient(circle_at_30%_20%,color-mix(in_srgb,var(--accent)_38%,transparent),transparent_70%)] font-display text-[96px] font-black text-label-3">
-                  {game.title.trim().charAt(0).toUpperCase()}
-                </span>
-              )}
-              {foil}
-            </div>
-            {details && (
-              <div className="flex shrink-0 flex-col gap-2.5 px-3 pb-3.5 pt-3">
-                {tags}
-                {platforms && <div className="border-t border-separator pt-2.5">{platforms}</div>}
-                {hours && <div className="border-t border-separator pt-2.5">{hours}</div>}
-              </div>
-            )}
-          </div>
-        )}
-        <motion.div
-          aria-hidden
-          initial={false}
-          animate={{ opacity: DIM[Math.max(0, Math.min(depth, DIM.length - 1))] }}
-          transition={motionTokens.fade}
-          className="pointer-events-none absolute inset-[6px] rounded-[15px] bg-bg"
-        />
+        <motion.div style={{ rotateX, rotateY, transformPerspective: 900 }} className="relative h-full will-change-transform">
+          <QuickCardFront game={game} {...art} tilt={top || flying ? tilt : undefined} />
+          <motion.div
+            aria-hidden
+            initial={false}
+            animate={{ opacity: DIM[Math.max(0, Math.min(depth, DIM.length - 1))] }}
+            transition={motionTokens.fade}
+            className="qc-dimmer"
+          />
+        </motion.div>
         <Link
           href={`/jogos/${game.id}`}
           draggable={false}
           onClick={onClick}
           aria-label={game.title}
           tabIndex={top ? undefined : -1}
-          className="absolute inset-0 z-[5] rounded-[20px] outline-none [-webkit-touch-callout:none] focus-visible:shadow-[inset_0_0_0_3px_var(--accent)]"
+          style={{ borderRadius: "4.6% / 3.293%" }}
+          className="absolute inset-0 z-[5] outline-none [-webkit-touch-callout:none] focus-visible:shadow-[inset_0_0_0_3px_var(--accent)]"
         />
         {(top || flying) && (
           <>
