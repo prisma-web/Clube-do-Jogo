@@ -7,7 +7,6 @@ import { Screen } from '@/components/Screen';
 import { AddGameToVoteSheet } from '@/components/AddGameToVoteSheet';
 import { Button } from '@/components/Button';
 import { Chip } from '@/components/Chip';
-import { SheetRow } from '@/components/SheetRow';
 import { Snackbar } from '@/components/Snackbar';
 import { SwipePanels } from '@/components/SwipeTabs';
 import { PlacementMedal } from '@/components/PlacementMedal';
@@ -22,16 +21,22 @@ import { useClubGameAdminAction } from '@/features/admin';
 import { useApp } from '@/state/app-provider';
 import { NoClubState } from '@/features/clubs';
 import { VotingDeckGate } from '@/features/voting/VotingDeckGate';
-import { useBacklog, useRanking, useSetSecretVoting, useSetVotesRevealed, useVote, useVotePrivacy } from '@/state/queries';
+import { VoteParticipationSheet } from '@/features/voting/VoteParticipationSheet';
+import { justFinishedVoting, unvotedGroups, type BallotProgress } from '@/features/voting/voting-screen';
+import { useBacklog, useRanking, useSetVotesRevealed, useVote, useVotePrivacy } from '@/state/queries';
 import { usePersistentState } from '@/hooks/use-persistent-state';
 import { decorPanel, decorSquare, pressedStyle, themedStyles, useThemeColors, radii, spacing, typography } from '@/theme';
 import { AvatarStack } from '@/features/club/CycleHero';
 import {
+  allVoted,
   emptyChoiceProfiles,
+  pendingVotesLabel,
   rankingGroups,
   rankingPointsUnit,
   secretVotingLabels,
   voteChoices,
+  votingProgress,
+  votingProgressLabels,
   type Game,
   type RankingGroup,
   type RankingItem,
@@ -98,11 +103,13 @@ function RankingContent() {
   const clubGameAdmin = useClubGameAdminAction();
   const privacy = useVotePrivacy();
   const setRevealed = useSetVotesRevealed();
-  const setSecret = useSetSecretVoting();
   const { hidden, locked } = privacy;
   const closed = isHistorical || locked;
   const canManagePrivacy = isAdmin && !isDemo && !isHistorical;
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [participationOpen, setParticipationOpen] = useState(false);
+  const [deckRun, setDeckRun] = useState(0);
+  const [onlyUnvoted, setOnlyUnvoted] = useState(false);
+  const [seenProgress, setSeenProgress] = useState<BallotProgress | null>(null);
   const [feedback, setFeedback] = useState<{ text: string } | null>(null);
   const closeFeedback = useCallback(() => setFeedback(null), []);
   const [reasonTarget, setReasonTarget] = useState<{ item?: RankingItem; game?: Game } | null>(null);
@@ -115,6 +122,20 @@ function RankingContent() {
   const [showAll, setShowAll] = useState(false);
 
   const ranking = useMemo(() => rankingQuery.data ?? [], [rankingQuery.data]);
+  const progress = useMemo(() => votingProgress(ranking), [ranking]);
+  const openBallot = !isHistorical && !locked && !privacy.isLoading;
+  const filtering = onlyUnvoted && !isHistorical;
+  const completed = openBallot && allVoted(progress);
+  const canSeeParticipation = isAdmin && !isDemo && !isHistorical;
+
+  if (rankingQuery.data && !isHistorical) {
+    const current = { ...progress, ballot: `${clubId}:${selectedMonth}` };
+    if (current.ballot !== seenProgress?.ballot || current.pending !== seenProgress.pending || current.voted !== seenProgress.voted) {
+      setSeenProgress(current);
+      if (justFinishedVoting(seenProgress, current)) setFeedback({ text: votingProgressLabels.allVotedTitle });
+    }
+  }
+
   const groupsByView = useMemo<Record<RankingView, RankingGroup[]>>(() => ({
     ranking: rankingGroups(ranking, 'ranking', rankingSearch, { secret: hidden }),
     recent: rankingGroups(ranking, 'recent', rankingSearch, { secret: hidden }),
@@ -127,6 +148,11 @@ function RankingContent() {
 
   function changeView(value: RankingView) {
     setRankingView(value);
+    setShowAll(false);
+  }
+
+  function toggleUnvoted() {
+    setOnlyUnvoted(value => !value);
     setShowAll(false);
   }
 
@@ -144,14 +170,6 @@ function RankingContent() {
         },
       ],
     );
-  }
-
-  function toggleSecret() {
-    const enabled = !privacy.secret;
-    setSettingsOpen(false);
-    setSecret.mutate(enabled, {
-      onSuccess: () => setFeedback({ text: enabled ? secretVotingLabels.enabled : secretVotingLabels.disabled }),
-    });
   }
 
   function choose(item: RankingItem, choice: VoteChoice) {
@@ -267,7 +285,7 @@ function RankingContent() {
   }
 
   function renderView(view: RankingView) {
-    const groups = groupsByView[view];
+    const groups = filtering ? unvotedGroups(groupsByView[view]) : groupsByView[view];
     return (
       <FlatList
         style={styles.flatList}
@@ -296,6 +314,8 @@ function RankingContent() {
             <LoadingState label="Carregando ranking…" />
           ) : rankingQuery.isError ? (
             <ErrorState message={rankingQuery.error.message} onRetry={() => rankingQuery.refetch()} />
+          ) : filtering && ranking.length > 0 && progress.pending === 0 ? (
+            <EmptyState icon="checkmark-circle-outline" title={votingProgressLabels.noneUnvoted} />
           ) : ranking.length > 0 ? (
             <EmptyState icon="search-outline" title="Nenhum jogo encontrado" />
           ) : (
@@ -321,7 +341,7 @@ function RankingContent() {
     );
   }
 
-  const actionError = vote.error ?? backlog.error ?? setRevealed.error ?? setSecret.error;
+  const actionError = vote.error ?? backlog.error ?? setRevealed.error;
   const showFilters = ranking.length > 0;
 
   return (
@@ -329,19 +349,10 @@ function RankingContent() {
       <Stack.Screen
         options={{
           title: `Votação para ${formatMonth(voteMonth, { includeYear: isHistorical })}`,
-          headerRight: isHistorical ? undefined : () => (
-            <View style={styles.headerActions}>
-              {canManagePrivacy ? (
-                <Pressable onPress={() => setSettingsOpen(true)} accessibilityRole="button" accessibilityLabel="Opções da votação" style={pressedStyle(styles.addButton)}>
-                  <Ionicons name="ellipsis-horizontal" size={22} color={colors.foreground} />
-                </Pressable>
-              ) : null}
-              {!locked ? (
-                <Pressable onPress={() => setAddSheetOpen(true)} accessibilityRole="button" accessibilityLabel="Adicionar jogo à votação" style={pressedStyle(styles.addButton)}>
-                  <Ionicons name="add" size={26} color={colors.foreground} />
-                </Pressable>
-              ) : null}
-            </View>
+          headerRight: isHistorical || locked ? undefined : () => (
+            <Pressable onPress={() => setAddSheetOpen(true)} accessibilityRole="button" accessibilityLabel="Adicionar jogo à votação" style={pressedStyle(styles.addButton)}>
+              <Ionicons name="add" size={26} color={colors.foreground} />
+            </Pressable>
           ),
         }}
       />
@@ -362,6 +373,28 @@ function RankingContent() {
                   loading={setRevealed.isPending}
                   onPress={() => changeRevealed(hidden)}
                 />
+              ) : null}
+            </View>
+          ) : null}
+          {completed ? (
+            <View style={styles.completedNotice}>
+              <Ionicons name="checkmark-circle" size={20} color={colors.emerald400} />
+              <View style={styles.completedText}>
+                <Text style={styles.completedTitle}>{votingProgressLabels.allVotedTitle}</Text>
+                <Text style={styles.privacyMessage}>{votingProgressLabels.allVotedMessage}</Text>
+              </View>
+            </View>
+          ) : null}
+          {(openBallot && progress.pending > 0) || canSeeParticipation ? (
+            <View style={styles.ballotActions}>
+              {openBallot && progress.pending > 0 ? (
+                <Button
+                  label={`${votingProgressLabels.quickVoting} · ${pendingVotesLabel(progress.pending)}`}
+                  onPress={() => setDeckRun(run => run + 1)}
+                />
+              ) : null}
+              {canSeeParticipation ? (
+                <Button variant="secondary" label={votingProgressLabels.participation} onPress={() => setParticipationOpen(true)} />
               ) : null}
             </View>
           ) : null}
@@ -388,6 +421,14 @@ function RankingContent() {
                     onPress={() => changeView(item.value)}
                   />
                 ))}
+                {!isHistorical ? (
+                  <Chip
+                    label={`${votingProgressLabels.unvotedFilter} · ${progress.pending}`}
+                    icon="ellipse-outline"
+                    selected={onlyUnvoted}
+                    onPress={toggleUnvoted}
+                  />
+                ) : null}
               </View>
             </>
           ) : null}
@@ -398,7 +439,7 @@ function RankingContent() {
 
         {actionError ? (
           <Pressable
-            onPress={() => { vote.reset(); backlog.reset(); setRevealed.reset(); setSecret.reset(); }}
+            onPress={() => { vote.reset(); backlog.reset(); setRevealed.reset(); }}
             accessibilityRole="alert"
             accessibilityLabel={`${actionError.message} Toque para dispensar.`}
             style={styles.errorBanner}
@@ -471,32 +512,28 @@ function RankingContent() {
           ) : null}
         </Sheet>
 
-
-        <Sheet visible={settingsOpen} title="Opções da votação" onClose={() => setSettingsOpen(false)}>
-          <SheetScrollView contentContainerStyle={styles.sheetBody}>
-            <SheetRow icon="lock-closed-outline" label={secretVotingLabels.setting} selected={privacy.secret} disabled={privacy.isLoading || setSecret.isPending} onPress={toggleSecret} />
-            <Text style={styles.settingDescription}>{secretVotingLabels.settingDescription}</Text>
-          </SheetScrollView>
-        </Sheet>
+        <VoteParticipationSheet visible={participationOpen && canSeeParticipation} onClose={() => setParticipationOpen(false)} />
 
         {clubGameAdmin.sheet}
         {feedback ? <Snackbar message={feedback} onClose={closeFeedback} /> : null}
       </Screen>
-      <VotingDeckGate key={`voting-deck-${userId ?? 'anonymous'}:${clubId ?? 'none'}`} />
+      <VotingDeckGate key={`voting-deck-${userId ?? 'anonymous'}:${clubId ?? 'none'}:${deckRun}`} />
     </>
   );
 }
 
 const useStyles = themedStyles((colors, { decor }) => ({
   addButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  headerActions: { flexDirection: 'row', alignItems: 'center' },
+  completedNotice: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm, padding: spacing.md, marginBottom: spacing.md, borderRadius: radii.lg, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.surfaceSoft },
+  completedText: { flex: 1, gap: 2 },
+  completedTitle: { ...typography.h3, color: colors.foreground },
+  ballotActions: { gap: spacing.sm, marginBottom: spacing.md },
   privacyBanner: { gap: spacing.sm, padding: spacing.md, marginBottom: spacing.md, borderRadius: radii.lg, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.surfaceSoft },
   privacyHeading: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   privacyTitle: { ...typography.h3, flex: 1, color: colors.foreground },
   privacyMessage: { ...typography.small, color: colors.zinc400, lineHeight: 18 },
   hiddenVotes: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, minHeight: 28 },
   hiddenVotesLabel: { fontSize: 12, fontWeight: '600', color: colors.zinc500 },
-  settingDescription: { ...typography.small, color: colors.zinc400, lineHeight: 18, paddingHorizontal: spacing.sm },
   preserved: { ...typography.small, color: colors.zinc400, marginBottom: spacing.md },
   errorBanner: {
     position: 'absolute',

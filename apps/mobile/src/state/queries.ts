@@ -23,6 +23,7 @@ import type {
   RankingItem,
   VoteChoice,
   VoteParticipant,
+  VoteParticipation,
   VotePrivacy,
   VoteReason,
 } from '@clube-do-jogo/domain';
@@ -179,6 +180,17 @@ export function useSetSecretVoting(): UseMutationResult<void, Error, boolean> {
   return useMutation<void, Error, boolean>({
     mutationFn: enabled => context.dataClient.setSecretVoting(enabled),
     onSettled: () => invalidateVoting(context),
+  });
+}
+
+export function useVoteParticipation(): UseQueryResult<VoteParticipation, Error> {
+  const context = useAppInternal();
+  return useQuery<VoteParticipation, Error>({
+    queryKey: ['vote-participation', context.sessionEpoch, context.userId, context.clubId, context.selectedMonth, context.isDemo],
+    enabled: context.ready && Boolean(context.userId) && hasClub(context),
+    queryFn: () => context.dataClient.readVoteParticipation(context.isDemo),
+    staleTime: 0,
+    refetchOnMount: 'always',
   });
 }
 

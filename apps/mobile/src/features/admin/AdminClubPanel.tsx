@@ -9,6 +9,7 @@ import { useGameOfMonth } from '@/state/queries';
 import { usePreviewClubGameUndo, useRedoClubGameChange } from '@/state/admin-queries';
 import { useApp } from '@/state/app-provider';
 import { themedStyles, radii, spacing, typography } from '@/theme';
+import { SecretVotingSetting } from './SecretVotingSetting';
 import { ClubGameChangeSheet } from './ClubGameChangeSheet';
 import { UndoConfirmSheet } from './UndoConfirmSheet';
 import { usePersistedClubDecision, type RecentDecision } from './use-persisted-club-decision';
@@ -88,6 +89,8 @@ export function AdminClubPanel() {
           onDismiss={() => setRecentDecision(null)}
         />
       ) : null}
+
+      {isDemo ? null : <SecretVotingSetting />}
 
       {changeSheetOpen ? (
         <ClubGameChangeSheet

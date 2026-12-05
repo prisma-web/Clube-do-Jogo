@@ -12,7 +12,7 @@ import {
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import type { VoteChoice } from '@clube-do-jogo/domain';
+import { pendingVotingItems, type VoteChoice } from '@clube-do-jogo/domain';
 import { PreferenceButtons } from '@/components/PreferenceButtons';
 import { gameCoverUrl } from '@/lib/media';
 import { useApp } from '@/state/app-provider';
@@ -22,7 +22,6 @@ import { apiRoutes, type ApiRequestBody } from '@clube-do-jogo/data';
 import { createMobileApiTransport, getMobileSupabaseClient } from '@/platform';
 import { shiftMonth } from '@/lib/format';
 import { useAutoModalTurn } from '@/features/auto-modal-turn';
-import { recentVotingItems } from './voting-deck';
 
 const swipeThreshold = 88;
 
@@ -40,7 +39,7 @@ export function VotingDeckGate() {
   const [translateX] = useState(() => new Animated.Value(0));
 
   const cards = useMemo(
-    () => (unavailable ? [] : recentVotingItems(ranking.data ?? [], dismissedGameIds)),
+    () => (unavailable ? [] : pendingVotingItems(ranking.data ?? [], dismissedGameIds)),
     [dismissedGameIds, ranking.data, unavailable],
   );
   const card = cards[0];

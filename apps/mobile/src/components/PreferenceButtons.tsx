@@ -46,7 +46,7 @@ export function PreferenceButtons({ value, counts, hideCounts = false, closed = 
                 active && choiceHalo && { boxShadow: `0px 0px 10px ${option.accent(colors)}40` },
               ]}
             >
-              <Ionicons name={option.icon} size={16} color={color} />
+              <Ionicons name={option.icon} size={16} color={color} style={{ transform: [{ rotate: option.rotation }] }} />
               {!counts ? <Text style={[styles.label, { color }]} numberOfLines={1}>{option.label}</Text> : null}
               {counts && !hideCounts ? <Text style={[styles.count, { color }]}>{counts[option.value]}</Text> : null}
             </View>
