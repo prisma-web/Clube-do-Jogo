@@ -56,7 +56,6 @@ test('"Não" waits for a reason: closing the reason sheet puts the card back, ta
 
   await deck(page).getByRole('button', { name: 'Não' }).click();
   await expect(reason).toBeVisible();
-  await reason.getByRole('button', { name: 'Longo demais para o ciclo' }).click();
   await expect(reason.getByRole('button', { name: 'Enviar' })).toHaveCount(0);
   await reason.getByRole('button', { name: 'Longo demais para o ciclo' }).click();
   await expect(reason).toBeHidden();
@@ -88,7 +87,7 @@ test('"Outro" asks for text and votes only with its send button', async ({ page 
   await reason.getByLabel('Conte o motivo').fill('   ');
   await expect(send).toBeDisabled();
   await reason.getByLabel('Conte o motivo').fill('Cansei do gênero');
-  await expect(cardTitle(page)).toHaveText(first);
+  await expect(reason).toBeVisible();
   await send.click();
   await expect(reason).toBeHidden();
   await expect(cardTitle(page)).not.toHaveText(first);

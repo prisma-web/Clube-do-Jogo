@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import { Button, IconButton } from "./button";
 import { Confirm } from "./confirm";
 import { useSheetMotion } from "./sheet-motion";
+import { keepOpenOnToast } from "./toast-swipe";
 
 let openSheets = 0;
 const sheetListeners = new Set<() => void>();
@@ -133,6 +134,7 @@ export function Sheet({
             ref={attachContent}
             data-moves={moves}
             onCloseAutoFocus={holdPageScroll}
+            onInteractOutside={keepOpenOnToast}
             onOpenAutoFocus={(event) => {
               const surface = content.current;
               if (!surface || !lastPointerWasTouch()) return;

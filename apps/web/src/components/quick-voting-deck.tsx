@@ -54,6 +54,7 @@ import { shiftMonth } from "@/lib/utils";
 import { apiFetch } from "@/lib/api-client";
 import { useQuietOptimistic } from "./ui/optimistic";
 import { useToast } from "./ui/toast";
+import { keepOpenOnToast } from "./ui/toast-swipe";
 import { useOpenSheetCount } from "./ui/sheet";
 import { Button, IconButton } from "./ui/button";
 import { GameCover } from "./game-cover";
@@ -535,6 +536,7 @@ export function QuickVotingDeck() {
                 asChild
                 forceMount
                 aria-describedby={undefined}
+                onInteractOutside={keepOpenOnToast}
                 onOpenAutoFocus={() => {
                   opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
                 }}
