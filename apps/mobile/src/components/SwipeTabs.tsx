@@ -27,7 +27,6 @@ export type SwipeTabOption<T extends string> = {
   value: T;
   label: string;
   icon?: IconName;
-  iconRotation?: '0deg' | '90deg';
   count?: number;
   accessibilityLabel?: string;
 };
@@ -88,7 +87,7 @@ export function SegmentedTabs<T extends string>({ options, value, onChange, acce
             accessibilityState={{ selected: active }}
             style={({ pressed }) => [styles.segment, pressed && !active && styles.segmentPressed]}
           >
-            {option.icon ? <Ionicons name={option.icon} size={14} color={active ? colors.violet300 : colors.zinc500} style={option.iconRotation ? { transform: [{ rotate: option.iconRotation }] } : undefined} /> : null}
+            {option.icon ? <Ionicons name={option.icon} size={14} color={active ? colors.violet300 : colors.zinc500} /> : null}
             <Text style={[styles.label, active && styles.labelActive]} numberOfLines={1}>{option.label}</Text>
             {option.count ? <Text style={[styles.count, active && styles.countActive]}>{option.count}</Text> : null}
           </Pressable>
