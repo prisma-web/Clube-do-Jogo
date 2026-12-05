@@ -22,7 +22,7 @@ import { useApp } from '@/state/app-provider';
 import { NoClubState } from '@/features/clubs';
 import { VotingDeckGate } from '@/features/voting/VotingDeckGate';
 import { VoteParticipationSheet } from '@/features/voting/VoteParticipationSheet';
-import { justFinishedVoting, unvotedGroups, type BallotProgress } from '@/features/voting/voting-screen';
+import { justFinishedVoting, unvotedGroups, type BallotProgress } from '@clube-do-jogo/domain';
 import { useBacklog, useRanking, useSetVotesRevealed, useVote, useVotePrivacy } from '@/state/queries';
 import { usePersistentState } from '@/hooks/use-persistent-state';
 import { decorPanel, decorSquare, pressedStyle, themedStyles, useThemeColors, radii, spacing, typography } from '@/theme';

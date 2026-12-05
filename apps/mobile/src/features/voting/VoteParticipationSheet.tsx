@@ -7,7 +7,7 @@ import { EmptyState, ErrorState, LoadingState } from '@/components/StateViews';
 import { gameCoverUrl } from '@/lib/media';
 import { useVoteParticipation } from '@/state/queries';
 import { decorSquare, radii, spacing, themedStyles, typography } from '@/theme';
-import { participationSections } from './voting-screen';
+import { participationSections } from '@clube-do-jogo/domain';
 
 export function VoteParticipationSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   return (

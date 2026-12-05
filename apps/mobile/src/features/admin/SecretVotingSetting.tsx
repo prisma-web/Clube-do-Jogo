@@ -15,9 +15,9 @@ export function SecretVotingSetting() {
       save.mutate(true);
       return;
     }
-    Alert.alert('Desativar o voto secreto?', 'Os votos e o ranking voltam a aparecer para todo o clube.', [
+    Alert.alert(secretVotingLabels.disableConfirmTitle, secretVotingLabels.disableConfirmMessage, [
       { text: 'Cancelar', style: 'cancel' },
-      { text: 'Desativar', style: 'destructive', onPress: () => save.mutate(false) },
+      { text: secretVotingLabels.disable, style: 'destructive', onPress: () => save.mutate(false) },
     ]);
   }
 

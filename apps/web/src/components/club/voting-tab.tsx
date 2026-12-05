@@ -30,7 +30,9 @@ import {
   rankingPointsUnit,
   secretVotingLabels,
   takeRankingGroups,
-  unvotedItems,
+  justFinishedVoting,
+  unvotedGroups,
+  type BallotProgress,
   votesHidden,
   votesLocked,
   votingProgress,
@@ -313,10 +315,7 @@ export function VotingTab() {
   const filterUnvoted = onlyUnvoted && !isHistorical;
   const groups = useMemo(() => {
     const all = rankingGroups(ranking, rankingView, rankingSearch, { secret: secretHidden });
-    if (!filterUnvoted) return all;
-    return all
-      .map((group) => ({ ...group, items: unvotedItems(group.items) }))
-      .filter((group) => group.items.length > 0);
+    return filterUnvoted ? unvotedGroups(all) : all;
   }, [filterUnvoted, ranking, rankingSearch, rankingView, secretHidden]);
   const visibleGroups = takeRankingGroups(groups, limit);
   const lastVote = useRef<{ gameId: string; choice: VoteChoice } | null>(null);
@@ -585,16 +584,15 @@ export function VotingTab() {
     return () => window.clearTimeout(timer);
   }, [enableListAnimation, stale]);
   const progressKey = `${clubId}:${selectedMonth}:${user?.id}`;
-  const lastProgress = useRef<{ key: string; voted: number; pending: number } | null>(null);
+  const lastProgress = useRef<BallotProgress | null>(null);
   const loaded = rankingQuery.data !== undefined && !stale && !isHistorical;
   useEffect(() => {
     if (!loaded) return;
     const previous = lastProgress.current;
-    lastProgress.current = { key: progressKey, voted: progress.voted, pending: progress.pending };
-    if (previous?.key !== progressKey) return;
-    if (previous.pending > 0 && progress.pending === 0 && progress.voted > previous.voted)
-      toast.show({ message: votingProgressLabels.allVotedTitle });
-  }, [loaded, progress.pending, progress.voted, progressKey, toast]);
+    const current = { ballot: progressKey, total: progress.total, voted: progress.voted, pending: progress.pending };
+    lastProgress.current = current;
+    if (justFinishedVoting(previous, current)) toast.show({ message: votingProgressLabels.allVotedTitle });
+  }, [loaded, progress.pending, progress.total, progress.voted, progressKey, toast]);
   const onBallot = !noCycleYet && loaded && ranking.length > 0;
   const cycleLabel = formatCycle(cycles, selectedMonth);
   return (

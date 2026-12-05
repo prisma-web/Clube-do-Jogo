@@ -3,6 +3,7 @@
 import { Users } from "lucide-react";
 import {
   everyoneVoted,
+  participationSections,
   pendingVotesLabel,
   votingProgressLabels,
   type ParticipationGame,
@@ -28,19 +29,16 @@ function MemberName({ member, note }: { member: ParticipationMember; note: strin
   );
 }
 
-function PendingMember({ member, games }: { member: ParticipationMember; games: ReadonlyMap<string, ParticipationGame> }) {
+function PendingMember({ member, games }: { member: ParticipationMember; games: readonly ParticipationGame[] }) {
   return (
     <li className="space-y-2 px-4 py-3">
-      <MemberName member={member} note={pendingVotesLabel(member.missingGameIds.length)} />
+      <MemberName member={member} note={pendingVotesLabel(games.length)} />
       <ul className="flex flex-wrap gap-1.5 pl-12">
-        {member.missingGameIds.map((id) => {
-          const game = games.get(id);
-          return game ? (
-            <li key={id} title={game.title} className="w-10">
-              <Poster thumb src={game.image_url} title={game.title} className="w-full" />
-            </li>
-          ) : null;
-        })}
+        {games.map((game) => (
+          <li key={game.id} title={game.title} className="w-10">
+            <Poster thumb src={game.image_url} title={game.title} className="w-full" />
+          </li>
+        ))}
       </ul>
     </li>
   );
@@ -74,17 +72,13 @@ function Participation({ voteMonth }: { voteMonth: string }) {
         ))}
       </div>
     );
-  const games = new Map(data.games.map((game) => [game.id, game]));
-  const pending = data.members
-    .filter((member) => member.missingGameIds.length > 0)
-    .sort((left, right) => right.missingGameIds.length - left.missingGameIds.length);
-  const done = data.members.filter((member) => member.missingGameIds.length === 0);
+  const { pending, done } = participationSections(data);
   return (
     <div className="space-y-4">
       {everyoneVoted(data) && <Notice tone="success" title={votingProgressLabels.everyoneVoted} />}
       {pending.length > 0 && (
         <ul className="card divide-y divide-separator overflow-hidden">
-          {pending.map((member) => (
+          {pending.map(({ member, games }) => (
             <PendingMember key={member.id} member={member} games={games} />
           ))}
         </ul>

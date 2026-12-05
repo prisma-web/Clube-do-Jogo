@@ -230,9 +230,9 @@ export default function ClubSettings() {
       <Confirm
         open={askingOpenVotes}
         onOpenChange={setAskingOpenVotes}
-        title="Desligar o voto secreto?"
-        message="Os votos de todos, inclusive os já feitos, ficam visíveis para o clube. A mudança vale quando você salvar."
-        confirmLabel="Desligar"
+        title={secretVotingLabels.disableConfirmTitle}
+        message={`${secretVotingLabels.disableConfirmMessage} A mudança vale quando você salvar.`}
+        confirmLabel={secretVotingLabels.disable}
         destructive
         onConfirm={() => patch({ secret: false })}
       />

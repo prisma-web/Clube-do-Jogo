@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { justFinishedVoting, participationSections, unvotedGroups } from '../../apps/mobile/src/features/voting/voting-screen';
-import { parseVoteParticipation, rankingGroups, type RankingItem } from '@clube-do-jogo/domain';
+import { rankingGroups } from './ranking-view';
+import type { RankingItem } from './types';
+import { justFinishedVoting, parseVoteParticipation, participationSections, unvotedGroups } from './voting-progress';
 
 function item(id: string, votedByMe: boolean, totalPoints: number): RankingItem {
   return {
