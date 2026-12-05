@@ -353,7 +353,7 @@ function GameDetail() {
                 {relations.data.map((relation, index) => (
                   <SummaryRow
                     key={`${relation.kind}:${relation.club_id}:${relation.month}`}
-                    icon={relation.kind === 'current' ? 'ribbon-outline' : relation.kind === 'voting' ? 'thumbs-up-outline' : 'time-outline'}
+                    icon={relation.kind === 'current' ? 'ribbon-outline' : relation.kind === 'voting' ? 'checkmark-circle-outline' : 'time-outline'}
                     label={relationTitle(relation)}
                     detail={relationDetail(relation)}
                     onPress={() => void openRelation(relation)}

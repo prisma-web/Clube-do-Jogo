@@ -25,6 +25,7 @@ import {
   type RetrospectiveYearData,
 } from '@clube-do-jogo/domain';
 import { Avatar } from '@/components/Avatar';
+import { voteChoiceIcon } from '@/components/vote-choice-options';
 import { radii, spacing, themedStyles, typography, useThemeColors } from '@/theme';
 import {
   barPercent,
@@ -545,6 +546,7 @@ export function PersonalOverview({ member, comparison, scale, onOpenMonth, onOpe
         <View style={styles.voteGrid}>
           {voteChoices.map(choice => (
             <View key={choice} style={styles.voteCell}>
+              <Ionicons name={voteChoiceIcon(choice)} size={16} color={colors.zinc400} />
               <Text style={styles.voteValue}>{member.voteCounts[choice]}</Text>
               <Text style={styles.voteLabel}>{voteChoiceLabels[choice]}</Text>
             </View>
