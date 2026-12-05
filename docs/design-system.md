@@ -111,9 +111,21 @@ palpites estão abertos.
 alinhados: Status (linha de pop-up `GameStatusMenu row`: "Status ··· Pausado ⇅", ou "Definir"), o último
 registro (data, "Último registro", estrelas e ♥) e Anotações · N. O status não se repete em outro lugar.
 
+### Logo
+
+Balão de fala escuro com quatro bolas como os botões de um controle: roxo em cima, verde-azulado à direita,
+vermelho embaixo, amarelo à esquerda. `scripts/brand-icons.mjs` guarda o desenho e gera todos os arquivos
+(`node scripts/brand-icons.mjs`); nenhum é editado à mão.
+
+- Fundo transparente e contorno branco em tudo que aceita transparência: site, favicon, PWA no computador, entrada do app.
+  O contorno faz o balão aparecer no escuro e some no claro.
+- Ícone de celular (Android, iPhone, PWA instalado) é sempre um quadro cheio: ciano da marca com um padrão discreto
+  de botões.
+- O favicon e o ícone de notificação usam bolas um pouco maiores, para lerem a 16 px.
+
 ### Cor da marca
 
-O acento do Clube Neon, e a cor da marca (ladrilho `BrandMark`, ícones do app, cor das notificações no
+O acento do Clube Neon, e a cor da marca (fundo dos ícones do app, cor das notificações no
 Android), é um **ciano elétrico**, `#18e0ff`, usado chapado: HUD de jogo, fliperama, fósforo de CRT.
 
 - Escolhido em duas rodadas, comparando nas telas reais. Rodada 1: vermelhão, âmbar e limão (o limão ganhou,

@@ -125,7 +125,7 @@ export default function InvitePage({ params }: { params: Promise<{ token: string
           ) : input && input.kind === "code" && !signedIn ? (
             <EmptyState
               compact
-              icon={<BrandMark className="size-14 rounded-[22%]" />}
+              icon={<BrandMark className="size-14" />}
               title="Entre para usar o código"
               message="Convites por código são conferidos com a sua conta. Depois de entrar, você volta para cá."
               action={<ButtonLink href={login}>Entrar ou criar conta</ButtonLink>}
@@ -145,7 +145,7 @@ export default function InvitePage({ params }: { params: Promise<{ token: string
           )}
         </div>
         <p className="mt-5 flex items-center justify-center gap-2 text-footnote text-label-2">
-          <BrandMark className="size-5 rounded-[26%]" />
+          <BrandMark className="size-5" />
           Clube do Jogo
         </p>
       </div>

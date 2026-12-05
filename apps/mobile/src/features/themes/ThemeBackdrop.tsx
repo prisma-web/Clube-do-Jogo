@@ -1,8 +1,8 @@
-import { StyleSheet, View } from 'react-native';
+import { Image, StyleSheet, View } from 'react-native';
 import { backdropScrimImage } from '@/theme/backdrop';
 import { themedStyles, useNativeTheme } from '@/theme';
+import { themeImages } from './assets';
 import { CosmicScene } from './scenes/CosmicScene';
-import { CrossingScene } from './scenes/CrossingScene';
 import { OriScene } from './scenes/OriScene';
 
 export function ThemeBackdrop() {
@@ -18,15 +18,17 @@ export function ThemeBackdrop() {
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
     >
-      {scene === 'crossing' ? <CrossingScene live={false} /> : null}
       {scene === 'ori' ? <OriScene live={false} /> : null}
       {scene === 'cosmic' ? <CosmicScene live={false} /> : null}
-      <View style={styles.scrim} />
+      {scene === 'crossing'
+        ? <Image source={themeImages.islandLeaf} resizeMode="repeat" style={styles.pattern} />
+        : <View style={styles.scrim} />}
     </View>
   );
 }
 
 const useStyles = themedStyles(colors => ({
+  pattern: { ...StyleSheet.absoluteFill, width: '100%', height: '100%' },
   scrim: {
     ...StyleSheet.absoluteFill,
     experimental_backgroundImage: backdropScrimImage(colors.background),

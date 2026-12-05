@@ -20,7 +20,7 @@ export default function manifest(): MetadataRoute.Manifest {
         purpose: "any",
       },
       {
-        src: "/icons/club-do-jogo-192.png",
+        src: "/icons/club-do-jogo-maskable-192.png",
         sizes: "192x192",
         type: "image/png",
         purpose: "maskable",
@@ -32,7 +32,7 @@ export default function manifest(): MetadataRoute.Manifest {
         purpose: "any",
       },
       {
-        src: "/icons/club-do-jogo-512.png",
+        src: "/icons/club-do-jogo-maskable-512.png",
         sizes: "512x512",
         type: "image/png",
         purpose: "maskable",

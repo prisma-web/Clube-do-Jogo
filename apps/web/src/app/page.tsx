@@ -50,7 +50,7 @@ export default function Home() {
     <main className="relative isolate mx-auto min-h-svh max-w-5xl overflow-x-clip px-5 pb-10 pt-[max(1rem,env(safe-area-inset-top))] sm:px-8">
       <nav aria-label="Clube do Jogo" className="flex h-14 items-center justify-between gap-3">
         <span className="flex min-w-0 items-center gap-2.5">
-          <BrandMark className="size-8 rounded-[10px] shadow-none" />
+          <BrandMark className="size-8" />
           <strong className="font-display truncate text-headline">Clube do Jogo</strong>
         </span>
         <ButtonLink href="/entrar" variant="gray" size="sm" className="h-9 px-4">

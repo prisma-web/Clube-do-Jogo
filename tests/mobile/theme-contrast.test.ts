@@ -11,7 +11,7 @@ type Token = keyof ThemeColors;
 
 const bases: readonly Token[] = ['background', 'surface', 'card'];
 const layers: readonly Token[] = ['surfaceSoft', 'surfaceSofter', 'surfaceDeep'];
-const scenicThemes = new Set(['peaceful-island', 'luminous-grove', 'cosmic-campfire']);
+const scenicThemes = new Set(['luminous-grove', 'cosmic-campfire']);
 const bodyText: readonly Token[] = ['foreground', 'zinc300', 'zinc400', 'zinc500', 'violet300', 'amber300', 'emerald300', 'sky400', 'red300'];
 const largeTextAndIcons: readonly Token[] = ['zinc600', 'violet400', 'amber400', 'emerald400', 'red400', 'pink400'];
 const filledControls: readonly [Token, Token][] = [

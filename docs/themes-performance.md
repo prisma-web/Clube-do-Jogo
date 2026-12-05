@@ -29,8 +29,7 @@
 
 | Tema | Fundo |
 |---|---|
-| Clube Neon, Deluxe, Retro Tech | Padrão estático discreto |
-| Ilha Pacífica | Praia desfocada em um webp de 5 KB (`scripts/themes/bake-island-scene.mjs`) |
+| Clube Neon, Deluxe, Retro Tech, Ilha Pacífica | Padrão estático discreto |
 | Bosque Luminoso | Floresta estática e seis vaga-lumes azuis nas bordas |
 | Fogueira Cósmica | Arte pronta; chamas, brasas e planetas movidos por `transform` e `opacity` |
 

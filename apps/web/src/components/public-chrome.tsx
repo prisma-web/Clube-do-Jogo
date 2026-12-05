@@ -36,7 +36,7 @@ export function PublicChrome({ children }: { children: React.ReactNode }) {
       <header className="glass sticky top-0 z-40 border-b border-separator pt-[env(safe-area-inset-top)]">
         <div className="mx-auto flex h-14 max-w-5xl items-center gap-3 px-4 sm:px-8">
           <NextLink scroll={false} href="/" aria-label="Clube do Jogo" className="flex min-w-0 items-center gap-2.5">
-            <BrandMark className="size-8 rounded-[calc(var(--r-control)-2px)]" />
+            <BrandMark className="size-8" />
             <strong className="font-display hidden truncate text-headline sm:block">Clube do Jogo</strong>
           </NextLink>
           <nav aria-label="Navegação pública" className="ml-auto flex shrink-0 items-center gap-1">

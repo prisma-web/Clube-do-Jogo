@@ -225,13 +225,13 @@ const nier: ThemeColors = {
 };
 
 const crossing: ThemeColors = {
-  background: '#e9f3dc',
+  background: '#bfe8e4',
   foreground: '#4a3726',
   surface: '#fff8e7',
   surfaceSoft: '#fcf3dc',
   surfaceSofter: '#fffbef',
   surfaceDeep: '#f5e9c8',
-  bubble: '#d7e9c6',
+  bubble: '#e2f4c6',
   selected: '#fff8e7',
   card: '#fff8e7',
   hairline: 'rgba(138,90,52,0.22)',
@@ -253,7 +253,7 @@ const crossing: ThemeColors = {
   zinc950: '#fffbef',
 
   amber200: '#6b4423',
-  amber300: '#8a5a34',
+  amber300: '#80532e',
   amber400: '#946508',
   amber950: '#fff8e7',
 
@@ -261,7 +261,7 @@ const crossing: ThemeColors = {
   emerald400: '#2f7d32',
   emerald500: '#4f9a3a',
 
-  sky400: '#1d6f8a',
+  sky400: '#1a6580',
 
   red300: '#a92f35',
   red400: '#b93a3f',

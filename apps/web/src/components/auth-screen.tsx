@@ -128,7 +128,7 @@ export function AuthScreen({ loading = false }: { loading?: boolean }) {
         aria-label="Abrindo o Clube do Jogo"
         className="grid min-h-svh place-items-center bg-bg"
       >
-        <BrandMark className="ui-skeleton size-16 rounded-[22%]" />
+        <BrandMark className="size-16 animate-pulse" />
       </main>
     );
   }
