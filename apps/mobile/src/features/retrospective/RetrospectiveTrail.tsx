@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import {
   formatRating,
   gameCoverUrl,
+  gameLinkLabels,
   progressStatusLabels,
   type ProgressStatus,
   type RatingScale,
@@ -12,6 +13,7 @@ import {
   type RetrospectiveStage,
 } from '@clube-do-jogo/domain';
 import { Avatar } from '@/components/Avatar';
+import { useOpenGame } from '@/components/game-link';
 import { radii, spacing, themedStyles, typography, useThemeColors, type ThemeColors } from '@/theme';
 import { formatScore, stageMonthTag, trailNodes, trailSegment, type TrailNodeLayout } from './retrospective-format';
 import { AnimatedPressable, PulseHalo, useStaggeredEntrance } from './retrospective-motion';
@@ -115,6 +117,7 @@ function TrailStop({ index, stage, point, width, member, compare, scale, onPress
   const compareSummary = compare.kind === 'member' ? compare.compare : null;
   const theirs = compareSummary?.stages.find(item => item.month === stage.month) ?? null;
   const entering = useStaggeredEntrance(index);
+  const openGame = useOpenGame();
   const score = member ? mine?.rating ?? null : stage.averageRating;
   const scoreText = score === null ? null : member ? formatRating(score, scale) : formatScore(score, scale);
   const ringColor = mine
@@ -138,8 +141,13 @@ function TrailStop({ index, stage, point, width, member, compare, scale, onPress
       <AnimatedPressable
         entering={entering}
         onPress={onPress}
+        onLongPress={() => openGame(stage.game.id)}
         accessibilityRole="button"
         accessibilityLabel={accessibility}
+        accessibilityActions={[{ name: 'longpress', label: gameLinkLabels.view }]}
+        onAccessibilityAction={event => {
+          if (event.nativeEvent.actionName === 'longpress') openGame(stage.game.id);
+        }}
         style={[styles.medallion, { left: point.x - MEDALLION / 2, top: point.y - MEDALLION / 2, borderColor: ringColor }, mine?.status === 'not_started' && styles.dimmed]}
       >
         <Image source={{ uri: gameCoverUrl(stage.game.image_url) }} style={styles.cover} contentFit="cover" accessible={false} />

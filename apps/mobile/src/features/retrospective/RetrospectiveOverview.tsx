@@ -182,27 +182,33 @@ function GameCompareRow({ month, gameId, title, coverUrl, left, right, delta, on
 export function ClubOverview({ data, scale, onOpenMonth }: { data: RetrospectiveYearData; scale: RatingScale; onOpenMonth: (month: string) => void }) {
   const colors = useThemeColors();
   const styles = useStyles();
+  const gameIdByMonth = new Map(data.stages.map(stage => [stage.month, stage.game.id]));
   return (
     <>
       {data.highlights.length ? (
         <OverviewCard icon="trophy-outline" title="Destaques do ano" index={0}>
-          {data.highlights.map(highlight => (
-            <AnimatedPressable
-              key={`${highlight.kind}-${highlight.month}`}
-              onPress={() => onOpenMonth(highlight.month)}
-              accessibilityRole="button"
-              accessibilityLabel={`${retrospectiveHighlightLabels[highlight.kind]}: ${highlight.gameTitle}`}
-              style={styles.row}
-            >
-              <Image source={{ uri: gameCoverUrl(highlight.coverUrl) }} style={styles.thumb} contentFit="cover" accessible={false} />
-              <View style={styles.rowText}>
-                <Text style={styles.rowKicker}>{retrospectiveHighlightLabels[highlight.kind]}</Text>
-                <Text style={styles.rowTitle} numberOfLines={1}>{highlight.gameTitle}</Text>
-                <Text style={styles.rowMeta} numberOfLines={2}>{highlight.valueLabel} · {highlight.detail}</Text>
+          {data.highlights.map(highlight => {
+            const gameId = gameIdByMonth.get(highlight.month);
+            return (
+              <View key={`${highlight.kind}-${highlight.month}`} style={styles.row}>
+                <AnimatedPressable
+                  onPress={() => onOpenMonth(highlight.month)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${retrospectiveHighlightLabels[highlight.kind]}: ${highlight.gameTitle}`}
+                  style={styles.rowPress}
+                >
+                  <Image source={{ uri: gameCoverUrl(highlight.coverUrl) }} style={styles.thumb} contentFit="cover" accessible={false} />
+                  <View style={styles.rowText}>
+                    <Text style={styles.rowKicker}>{retrospectiveHighlightLabels[highlight.kind]}</Text>
+                    <Text style={styles.rowTitle} numberOfLines={1}>{highlight.gameTitle}</Text>
+                    <Text style={styles.rowMeta} numberOfLines={2}>{highlight.valueLabel} · {highlight.detail}</Text>
+                  </View>
+                  <Ionicons name="chevron-forward" size={16} color={colors.zinc600} />
+                </AnimatedPressable>
+                {gameId ? <GameInfoButton game={{ id: gameId, title: highlight.gameTitle }} /> : null}
               </View>
-              <Ionicons name="chevron-forward" size={16} color={colors.zinc600} />
-            </AnimatedPressable>
-          ))}
+            );
+          })}
         </OverviewCard>
       ) : null}
       {data.criteriaLeaders.length ? (

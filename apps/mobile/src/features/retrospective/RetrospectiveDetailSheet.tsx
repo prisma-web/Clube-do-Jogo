@@ -75,6 +75,7 @@ function KpiDetail({ kpi, onOpenMonth }: { kpi: RetrospectiveKpi; onOpenMonth: (
             key={`${entry.month}-${entry.gameTitle}`}
             index={index}
             month={entry.month}
+            gameId={entry.gameId}
             title={entry.gameTitle}
             coverUrl={entry.coverUrl}
             onPress={() => onOpenMonth(entry.month)}
