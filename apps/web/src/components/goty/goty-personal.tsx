@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { BookOpen, Crown, Flame, Gamepad2, Heart, Music, Palette, ThumbsDown, Users, Zap } from "lucide-react";
 import {
   computePersonalCommunityWall,
+  gotyGamePageId,
   type GotyCommunityGameSummary,
   type GotyFullState,
   type GotyPersonalCategory,
@@ -11,6 +12,7 @@ import {
   type GotySearchGameResult,
 } from "@clube-do-jogo/domain";
 import Link from "@/components/app-link";
+import { GameInfoLink } from "@/components/game/game-info-link";
 import { PersonAvatar, PersonLink } from "@/components/person-link";
 import { Avatar, AvatarStack } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -21,6 +23,7 @@ import { ListRow, ListSection } from "@/components/ui/list";
 import { Poster } from "@/components/ui/poster";
 import { Sheet } from "@/components/ui/sheet";
 import { useUrlDialog } from "@/hooks/use-url-state";
+import { gameHref } from "@/lib/sections";
 import { cn } from "@/lib/utils";
 import { GotyPickerSheet } from "./goty-picker";
 import { coverIndex } from "./use-goty";
@@ -42,8 +45,6 @@ function Glyph({ slug, className }: { slug: string; className?: string }) {
   return <Icon aria-hidden className={className} />;
 }
 
-const isUuid = (value: string | null | undefined): value is string =>
-  Boolean(value && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value));
 const titleKey = (title: string) => title.trim().toLocaleLowerCase("pt-BR");
 const facts = (year: number | null, genres: string[], platforms: string[]) =>
   [year ? String(year) : null, ...genres.slice(0, 2), ...platforms.slice(0, 1)].filter(Boolean).join(" · ");
@@ -66,13 +67,17 @@ export function GotyPersonal({
   onSavePick: (categoryId: string, game: GotySearchGameResult) => Promise<boolean>;
   onClearPick: (categoryId: string) => Promise<void>;
 }) {
-  const [picking, setPicking] = useState<GotyPersonalCategory | null>(null);
   const open = state.event.personal_voting_open;
+  const pickerDialog = useUrlDialog("goty-escolha");
+  const pickingId = pickerDialog.open ? pickerDialog.getParam("item") : null;
+  const picking = (open && state.personalCategories.find((category) => category.id === pickingId)) || null;
+  const setPicking = (category: GotyPersonalCategory | null) => (category ? pickerDialog.show({ item: category.id }) : pickerDialog.close());
   const cover = useMemo(() => coverIndex(state.categories), [state.categories]);
   const myPicks = useMemo(() => state.personalPicks.filter((pick) => pick.user_id === userId), [state.personalPicks, userId]);
   const myPick = useMemo(() => new Map(myPicks.map((pick) => [pick.category_id, pick])), [myPicks]);
   const [main, ...others] = state.personalCategories;
   const mainPick = main ? myPick.get(main.id) ?? null : null;
+  const mainGameId = gotyGamePageId(mainPick?.game_id);
   const choose = open ? setPicking : undefined;
 
   return (
@@ -114,11 +119,14 @@ export function GotyPersonal({
               <p className="mt-1 line-clamp-3 text-subhead text-label-2">
                 {mainPick ? facts(mainPick.game_release_year, mainPick.game_genres, mainPick.game_platforms) : main.description}
               </p>
-              {open && (
-                <Button size="sm" variant={mainPick ? "gray" : "filled"} className="mt-3" onClick={() => setPicking(main)}>
-                  {mainPick ? "Trocar" : "Escolher"}
-                </Button>
-              )}
+              <div className="mt-3 flex items-center gap-1 empty:hidden">
+                {open && (
+                  <Button size="sm" variant={mainPick ? "gray" : "filled"} onClick={() => setPicking(main)}>
+                    {mainPick ? "Trocar" : "Escolher"}
+                  </Button>
+                )}
+                {mainPick && mainGameId && <GameInfoLink gameId={mainGameId} title={mainPick.game_title} />}
+              </div>
             </div>
           </div>
         )}
@@ -126,8 +134,9 @@ export function GotyPersonal({
         <ul className="grid grid-cols-2 gap-x-3 gap-y-5 pt-2 sm:grid-cols-4 lg:grid-cols-8">
           {others.map((category) => {
             const pick = myPick.get(category.id) ?? null;
+            const pickGameId = gotyGamePageId(pick?.game_id);
             return (
-              <li key={category.id} className="min-w-0">
+              <li key={category.id} className="relative min-w-0">
                 <button
                   type="button"
                   disabled={!open}
@@ -150,6 +159,9 @@ export function GotyPersonal({
                     {pick ? pick.game_title : open ? "Escolher" : "Sem escolha"}
                   </span>
                 </button>
+                {pick && pickGameId && (
+                  <GameInfoLink gameId={pickGameId} title={pick.game_title} variant="glass" size="sm" className="absolute left-1.5 top-1.5" />
+                )}
               </li>
             );
           })}
@@ -384,6 +396,7 @@ function GameSheet({
   const [shown, setShown] = useState<GotyCommunityGameSummary | null>(null);
   if (game && game !== shown) setShown(game);
   const current = game ?? shown;
+  const pageId = gotyGamePageId(current?.game_id);
   return (
     <Sheet
       open={Boolean(game)}
@@ -393,8 +406,8 @@ function GameSheet({
     >
       {current && (
         <div className="space-y-4 pb-2 pt-1">
-          {isUuid(current.game_id) && (
-            <Link href={`/jogos/${current.game_id}`} className="card flex items-center gap-3 p-3 transition-colors hover:bg-fill-4">
+          {pageId && (
+            <Link href={gameHref(pageId)} className="card flex items-center gap-3 p-3 transition-colors hover:bg-fill-4">
               <Poster thumb src={cover(current)} title={current.title} className="w-12" />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-headline text-label">{current.title}</span>
@@ -460,7 +473,7 @@ function MemberSheet({
               return (
                 <ListRow
                   key={category.id}
-                  leading={<Poster thumb src={cover(pick)} title={pick.game_title} className="my-1.5 w-10" />}
+                  leading={<Poster thumb src={cover(pick)} title={pick.game_title} gameId={gotyGamePageId(pick.game_id)} className="my-1.5 w-10" />}
                   title={pick.game_title}
                   subtitle={
                     <span className="inline-flex items-center gap-1">

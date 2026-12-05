@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, CloudOff, Crown, NotebookPen } from "lucide-react";
 import { formatPartialDate, todayISO, type NoteSeparator } from "@clube-do-jogo/domain";
-import Link from "@/components/app-link";
 import { useApp } from "@/components/app-provider";
 import { ComposerDock } from "@/components/conversation/composer";
 import { personal } from "@/components/diary/scope";

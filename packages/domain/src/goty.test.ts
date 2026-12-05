@@ -7,6 +7,7 @@ import {
   evaluate2026ReleaseEligibility,
   evaluateCatalogGotyEligibility,
   gotyAudiences,
+  gotyGamePageId,
   gotyAudienceView,
   isBolaoVotingOpen,
   withGotyPerson,
@@ -219,4 +220,13 @@ test("someone outside the circle joins the state with their own answers, once", 
   assert.equal(twice.profiles.filter(profile => profile.id === 'visitante').length, 1);
   assert.equal(twice.bolaoVotes.length, state.bolaoVotes.length + 1);
   assert.equal(withGotyPerson(state, null), state);
+});
+
+test('only catalog games of a GOTY pick or nominee open a game page', () => {
+  const pick = createDemoGotyState().personalPicks[0];
+  assert.equal(gotyGamePageId(pick.game_id), null);
+  assert.equal(gotyGamePageId('3f2c8a8e-5a4b-4c1d-9e7f-0a1b2c3d4e5f'), '3f2c8a8e-5a4b-4c1d-9e7f-0a1b2c3d4e5f');
+  assert.equal(gotyGamePageId(null), null);
+  assert.equal(gotyGamePageId(undefined), null);
+  assert.equal(gotyGamePageId(''), null);
 });

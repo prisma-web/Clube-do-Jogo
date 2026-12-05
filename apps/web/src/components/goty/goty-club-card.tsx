@@ -1,6 +1,6 @@
 "use client";
 
-import { GOTY_2026_OFFICIAL_CATEGORIES, type GotyNominee } from "@clube-do-jogo/domain";
+import { GOTY_2026_OFFICIAL_CATEGORIES, gotyGamePageId, type GotyNominee } from "@clube-do-jogo/domain";
 import Link from "@/components/app-link";
 import { useApp } from "@/components/app-provider";
 import { ButtonLink } from "@/components/ui/button";
@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 import { NomineeArt } from "./goty-art";
 import { GOTY_MAIN_CATEGORY, GOTY_PATH, gotyPhase, gotyTiming, useGotyClient, useGotyEdition } from "./use-goty";
 
-type CardData = { answered: number; nominees: Pick<GotyNominee, "id" | "title" | "image_url" | "nominee_kind">[] };
+type CardData = { answered: number; nominees: Pick<GotyNominee, "id" | "title" | "image_url" | "nominee_kind" | "game_id">[] };
 
 export function GotyClubCard() {
   const { user, isDemo } = useApp();
@@ -35,7 +35,7 @@ export function GotyClubCard() {
           .eq("user_id", user!.id),
         supabase
           .from("goty_nominees")
-          .select("id, title, image_url, nominee_kind, display_order")
+          .select("id, title, image_url, nominee_kind, game_id, display_order")
           .eq("category_id", `tga${year}:${GOTY_MAIN_CATEGORY}`)
           .order("display_order"),
       ]);
@@ -54,20 +54,31 @@ export function GotyClubCard() {
       aria-label={event.title}
       className={cn("card flex min-w-0 flex-col overflow-hidden", phase !== "open" && "order-last")}
     >
-      <Link href={GOTY_PATH} className="block px-4 pb-3 pt-4 transition-colors hover:bg-fill-4">
-        <span className="flex items-center justify-between gap-3">
+      <div className="relative px-4 pb-3 pt-4 transition-colors hover:bg-fill-4">
+        <Link href={GOTY_PATH} className="flex items-center justify-between gap-3 after:absolute after:inset-0">
           <span className="text-headline text-label">{event.title}</span>
           <span className="text-footnote text-label-2">The Game Awards</span>
-        </span>
-        <span aria-hidden className="mt-3 grid grid-cols-6 gap-1.5">
+          <span className="sr-only">Abrir o GOTY</span>
+        </Link>
+        <span className="mt-3 grid grid-cols-6 gap-1.5">
           {lineup.length
-            ? lineup.map((nominee) => (
-                <NomineeArt key={nominee.id} title={nominee.title} imageUrl={nominee.image_url} kind={nominee.nominee_kind} compact className="rounded-[6px]" />
-              ))
-            : Array.from({ length: 6 }).map((_, index) => <span key={index} className="aspect-[3/4] rounded-[6px] bg-fill-4" />)}
+            ? lineup.map((nominee) => {
+                const gameId = gotyGamePageId(nominee.game_id);
+                return (
+                  <NomineeArt
+                    key={nominee.id}
+                    title={nominee.title}
+                    imageUrl={nominee.image_url}
+                    kind={nominee.nominee_kind}
+                    gameId={gameId}
+                    compact
+                    className={cn("rounded-[6px]", gameId ? "relative z-[1]" : "pointer-events-none")}
+                  />
+                );
+              })
+            : Array.from({ length: 6 }).map((_, index) => <span key={index} aria-hidden className="aspect-[3/4] rounded-[6px] bg-fill-4" />)}
         </span>
-        <span className="sr-only">Abrir o GOTY</span>
-      </Link>
+      </div>
       <div className="flex items-center gap-4 px-4 pb-4">
         <div className="min-w-0 flex-1">
           <p className="tabular text-body font-medium text-label">
