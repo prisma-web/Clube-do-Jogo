@@ -227,6 +227,12 @@ export const clubBadgesEmptyLabel = 'Nenhum selo ainda. Termine o jogo do mês, 
 
 export const gameDescriptionFallback = 'Sem descrição disponível.';
 
+export const openGameShortLabel = 'Ver jogo';
+
+export function openGameLabel(title: string): string {
+  return `Ver o jogo ${title}`;
+}
+
 export const spoilerLabels = {
   toggle: 'Contém spoiler',
   hintPlaceholder: 'Até onde? (opcional)',

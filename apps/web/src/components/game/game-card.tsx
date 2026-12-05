@@ -1,26 +1,28 @@
 "use client";
 
 import { memo } from "react";
-import { Ellipsis } from "lucide-react";
-import { GAME_STATUS_LABELS, type GameStatus } from "@clube-do-jogo/domain";
+import { Ellipsis, Info } from "lucide-react";
+import { GAME_STATUS_LABELS, openGameShortLabel, type GameStatus } from "@clube-do-jogo/domain";
 import Link from "@/components/app-link";
 import { statusIcons } from "@/components/diary/game-icons";
-import { gameHref } from "@/components/diary/parts";
 import { personal, useDiary } from "@/components/diary/scope";
 import { holdList } from "@/components/ui/hold-list";
 import { holdTriggerClass, type QuickMenu } from "@/components/ui/hold-press";
 import { Poster } from "@/components/ui/poster";
 import { useQuickMenu } from "@/components/ui/quick-menu";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useAppRouter } from "@/hooks/use-app-router";
 import { useGameView, type GameView } from "@/hooks/use-game-view";
 import { useGradualList } from "@/hooks/use-gradual-list";
 import type { DiaryGame } from "@/lib/diary";
+import { gameHref } from "@/lib/sections";
 import { cn } from "@/lib/utils";
 import { useGameMarks, useGameMenu, type ExtraGameAction, type GameMenuSubject } from "./game-wheel";
 
 export interface GameEntry {
   game: DiaryGame;
   href?: string;
+  coverOpensGame?: boolean;
   hideYear?: boolean;
   meta?: React.ReactNode;
   note?: string | null;
@@ -44,7 +46,14 @@ type ItemProps = {
 };
 
 function useItem({ entry, status, favorite, menu }: ItemProps) {
-  const { game, actions } = entry;
+  const { game } = entry;
+  const router = useAppRouter();
+  const actions: readonly ExtraGameAction[] | undefined = entry.href
+    ? [
+        ...(entry.actions ?? []),
+        { key: "open-game", label: openGameShortLabel, icon: <Info aria-hidden strokeWidth={2.1} />, onPick: () => router.push(gameHref(game.id)) },
+      ]
+    : entry.actions;
   const spec = () => (menu ? menu({ game, status, favorite, extra: actions }) : null);
   const hold = useQuickMenu(spec, { hold: "wheel", anchor: "pointer", key: "menu" });
   return {
@@ -84,17 +93,22 @@ const GameCard = memo(function GameCard(props: ItemProps) {
   const { entry, status, showStatus } = props;
   const { game, hideYear, meta, note, rank } = entry;
   const { link, more } = useItem(props);
+  const poster = (
+    <Poster
+      src={game.image_url}
+      title={game.title}
+      gameId={entry.coverOpensGame ? game.id : undefined}
+      className={cn(
+        "aspect-[264/374] w-full shadow-[0_10px_22px_-12px_rgb(0_0_0/0.7),inset_0_0_0_0.5px_var(--separator)] transition-transform duration-200 press:scale-[0.97] [@media(hover:hover)]:motion-safe:group-hover:-translate-y-0.5",
+        coverRadius,
+      )}
+    />
+  );
   return (
     <li className="@container group relative min-w-0">
+      {entry.coverOpensGame && poster}
       <Link {...link} className={cn(holdTriggerClass, "block", coverRadius)}>
-        <Poster
-          src={game.image_url}
-          title={game.title}
-          className={cn(
-            "aspect-[264/374] w-full shadow-[0_10px_22px_-12px_rgb(0_0_0/0.7),inset_0_0_0_0.5px_var(--separator)] transition-transform duration-200 press:scale-[0.97] [@media(hover:hover)]:motion-safe:group-hover:-translate-y-0.5",
-            coverRadius,
-          )}
-        />
+        {!entry.coverOpensGame && poster}
         <span className="block pr-8 pt-2">
           <span className="line-clamp-2 text-footnote font-semibold leading-tight text-label [overflow-wrap:anywhere]">{game.title}</span>
           <span className="mt-0.5 flex min-h-4 min-w-0 items-center gap-2 text-caption text-label-2">
@@ -115,7 +129,9 @@ const GameCard = memo(function GameCard(props: ItemProps) {
   );
 });
 
-export function GameRowBody({ game, hideYear, meta, note, rank }: Omit<GameEntry, "href" | "actions">) {
+type RowParts = Omit<GameEntry, "href" | "actions" | "coverOpensGame">;
+
+function GameRowCover({ game, rank, coverLink }: Pick<RowParts, "game" | "rank"> & { coverLink?: boolean }) {
   return (
     <>
       {rank && (
@@ -123,15 +139,29 @@ export function GameRowBody({ game, hideYear, meta, note, rank }: Omit<GameEntry
           {rank}
         </span>
       )}
-      <Poster src={game.image_url} title={game.title} thumb className="w-[40px]" />
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-subhead font-medium text-label">{game.title}</span>
-        <span className="mt-0.5 flex h-[1.125rem] min-w-0 items-center gap-2 text-footnote text-label-2">
-          {!hideYear && game.release_year ? <span className="tabular">{game.release_year}</span> : null}
-          {meta}
-        </span>
-        {note && <span className="mt-0.5 line-clamp-2 text-footnote text-label-2 [overflow-wrap:anywhere]">{note}</span>}
+      <Poster src={game.image_url} title={game.title} thumb gameId={coverLink ? game.id : undefined} className="w-[40px]" />
+    </>
+  );
+}
+
+function GameRowText({ game, hideYear, meta, note }: Omit<RowParts, "rank">) {
+  return (
+    <span className="min-w-0 flex-1">
+      <span className="block truncate text-subhead font-medium text-label">{game.title}</span>
+      <span className="mt-0.5 flex h-[1.125rem] min-w-0 items-center gap-2 text-footnote text-label-2">
+        {!hideYear && game.release_year ? <span className="tabular">{game.release_year}</span> : null}
+        {meta}
       </span>
+      {note && <span className="mt-0.5 line-clamp-2 text-footnote text-label-2 [overflow-wrap:anywhere]">{note}</span>}
+    </span>
+  );
+}
+
+export function GameRowBody({ coverLink, ...parts }: RowParts & { coverLink?: boolean }) {
+  return (
+    <>
+      <GameRowCover game={parts.game} rank={parts.rank} coverLink={coverLink} />
+      <GameRowText game={parts.game} hideYear={parts.hideYear} meta={parts.meta} note={parts.note} />
     </>
   );
 }
@@ -139,16 +169,19 @@ export function GameRowBody({ game, hideYear, meta, note, rank }: Omit<GameEntry
 const GameRow = memo(function GameRow(props: ItemProps) {
   const { entry, status, showStatus } = props;
   const { link, more } = useItem(props);
+  const split = entry.coverOpensGame;
+  const cover = <GameRowCover game={entry.game} rank={entry.rank} coverLink={split} />;
   return (
-    <li className="group relative flex items-center">
+    <li className={cn("group relative flex items-center", split && "gap-3 pl-4 transition-colors duration-100 hover:bg-fill-4")}>
+      {split && cover}
       <Link
         {...link}
-        className={cn(holdTriggerClass, rowClass, "pr-12 outline-offset-[-2px] transition-colors duration-100 hover:bg-fill-4 active:bg-fill-3")}
+        className={cn(holdTriggerClass, rowClass, split && "pl-0", "pr-12 outline-offset-[-2px] transition-colors duration-100 hover:bg-fill-4 active:bg-fill-3")}
       >
-        <GameRowBody
+        {!split && cover}
+        <GameRowText
           game={entry.game}
           hideYear={entry.hideYear}
-          rank={entry.rank}
           note={entry.note}
           meta={
             <>

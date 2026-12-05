@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import { History, Plus } from "lucide-react";
 import { gameActionLabels, registroLabels, sortRegistros } from "@clube-do-jogo/domain";
-import { gameHref } from "@/components/diary/parts";
+import { gameHref } from "@/lib/sections";
 import { personal, useDiary } from "@/components/diary/scope";
 import { Button, IconButton } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";

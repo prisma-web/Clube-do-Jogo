@@ -17,6 +17,7 @@ import { Poster } from "@/components/ui/poster";
 import { Segmented } from "@/components/ui/segmented";
 import { useGradualList } from "@/hooks/use-gradual-list";
 import { dayParts, type DiaryEntry } from "@/lib/diary";
+import { gameHref } from "@/lib/sections";
 import { cn } from "@/lib/utils";
 import { Stars } from "./stars";
 
@@ -182,10 +183,6 @@ export function DiaryMonths({ entries, onOpen }: { entries: readonly DiaryEntry[
       </section>
     );
   });
-}
-
-export function gameHref(gameId: string) {
-  return `/jogos/${gameId}`;
 }
 
 export function notesHref(gameId: string) {

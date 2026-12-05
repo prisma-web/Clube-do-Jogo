@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { rankingGroups } from './ranking-view';
 import type { RankingItem } from './types';
-import { everyMemberCollapsed, justFinishedVoting, parseVoteParticipation, participationSections, toggleAllMembersCollapsed, toggleMemberCollapsed, unvotedGroups } from './voting-progress';
+import { collapsedMembersFromParam, collapsedMembersParam, everyMemberCollapsed, justFinishedVoting, parseVoteParticipation, participationSections, toggleAllMembersCollapsed, toggleMemberCollapsed, unvotedGroups } from './voting-progress';
 
 function item(id: string, votedByMe: boolean, totalPoints: number): RankingItem {
   return {
@@ -74,4 +74,14 @@ test('members collapse one by one, and the shared toggle collapses all until eve
   assert.equal(collapsed.size, 0);
   assert.equal(toggleMemberCollapsed(toggleMemberCollapsed(collapsed, 'u2'), 'u2').size, 0);
   assert.equal(everyMemberCollapsed([], new Set()), false);
+});
+
+test('collapsed members survive a round trip through the address', () => {
+  assert.equal(collapsedMembersParam(new Set()), null);
+  const param = collapsedMembersParam(new Set(['u2', 'u1']));
+  assert.equal(param, 'u1,u2');
+  assert.deepEqual([...collapsedMembersFromParam(param)], ['u1', 'u2']);
+  assert.equal(collapsedMembersFromParam(null).size, 0);
+  assert.equal(collapsedMembersFromParam('').size, 0);
+  assert.deepEqual([...collapsedMembersFromParam('u1,,u3,')], ['u1', 'u3']);
 });
