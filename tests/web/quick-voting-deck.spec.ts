@@ -68,3 +68,58 @@ test('swiping left past the threshold asks for the reason before voting', async 
   await expect(deck(page)).toBeVisible();
   await expect(cardTitle(page)).toHaveText(first);
 });
+
+test('swiping up answers Neutro', async ({ page }) => {
+  await page.goto('/c/clube-do-jogo?aba=votacao');
+  const first = await currentTitle(page);
+  const box = (await cardTitle(page).boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  for (let step = 1; step <= 10; step++) await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 - step * 18);
+  await page.mouse.up();
+  await expect(cardTitle(page)).not.toHaveText(first);
+  await expect(page.getByRole('dialog', { name: 'Por que você não jogaria?' })).toBeHidden();
+});
+
+for (const viewport of [{ width: 390, height: 844 }, { width: 1280, height: 800 }]) {
+  test(`at ${viewport.width}px the deck covers the viewport and nothing can clip the card`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await page.goto('/c/clube-do-jogo?aba=votacao');
+    await currentTitle(page);
+    const overlay = await deck(page).boundingBox();
+    const layout = await page.evaluate(() => ({ width: window.innerWidth, height: window.innerHeight }));
+    expect(overlay).toEqual({ x: 0, y: 0, ...layout });
+    const clipping = await page.locator('[data-deck-card="top"]').evaluate(card => {
+      const found: string[] = [];
+      let fixed = false;
+      for (let node = card.parentElement; node && node !== document.documentElement; node = node.parentElement) {
+        const style = getComputedStyle(node);
+        const name = `${node.tagName}.${node.className}`;
+        if (fixed) {
+          if (style.transform !== 'none' || style.filter !== 'none' || style.backdropFilter !== 'none' || style.contain !== 'none' || style.perspective !== 'none')
+            found.push(`contains the overlay: ${name}`);
+          continue;
+        }
+        if (style.overflowX !== 'visible' || style.overflowY !== 'visible' || style.clipPath !== 'none' || style.contain !== 'none')
+          found.push(`clips: ${name}`);
+        if (style.position === 'fixed') fixed = true;
+      }
+      return fixed ? found : ['no fixed overlay'];
+    });
+    expect(clipping).toEqual([]);
+  });
+}
+
+test('Escape closes the deck and gives focus back to the page', async ({ page }) => {
+  await page.goto('/c/clube-do-jogo?aba=votacao');
+  await currentTitle(page);
+  await page.keyboard.press('Escape');
+  await expect(deck(page)).toBeHidden();
+  await page.getByRole('button', { name: 'Votar rápido' }).focus();
+  await page.keyboard.press('Enter');
+  await currentTitle(page);
+  await expect(deck(page).getByRole('button', { name: 'Fechar' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(deck(page)).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Votar rápido' })).toBeFocused();
+});

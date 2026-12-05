@@ -2,27 +2,32 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { usePathname } from "next/navigation";
+import * as DialogPrimitive from "@radix-ui/react-dialog";
+import { AnimatePresence, animate, motion, useMotionValue, useTransform, type MotionValue, type PanInfo } from "motion/react";
+import { CircleCheck, Info, X } from "lucide-react";
 import { useUrlParams } from "@/hooks/use-url-state";
 import { isClubHome } from "@/lib/sections";
 import Link from "./app-link";
-import { animate, motion, useMotionValue, useTransform, type PanInfo } from "motion/react";
 import type { RankingItem, VoteChoice, VoteReason } from "@/lib/types";
 import {
   answerQuickVotingGame,
   quickVotingCards,
   quickVotingPosition,
   quickVotingSession,
+  quickVotingWouldPlayInFlight,
   recordServerVotes,
   restartQuickVoting,
   sessionForKey,
   undoQuickVotingAnswer,
+  voteChoiceLabels,
   votesLocked,
   votingProgressLabels,
 } from "@clube-do-jogo/domain";
 import { useVotePrivacy } from "@/hooks/use-vote-privacy";
+import { useBackDismiss } from "@/hooks/use-back-dismiss";
 import { createClient } from "@/lib/supabase/client";
 import { fetchRankingData, usedWouldPlayVotes } from "@/lib/data";
-import { onQuickVotingRequest } from "@/lib/quick-voting";
+import { onQuickVotingRequest, saveQuickVote } from "@/lib/quick-voting";
 import { isVoteLimitError } from "@/lib/club-errors";
 import { useStaleQuery } from "@/hooks/use-stale-query";
 import { useApp } from "./app-provider";
@@ -31,26 +36,26 @@ import { shiftMonth } from "@/lib/utils";
 import { apiFetch } from "@/lib/api-client";
 import { useQuietOptimistic } from "./ui/optimistic";
 import { Poster } from "./ui/poster";
-import { Sheet } from "./ui/sheet";
+import { Button, IconButton } from "./ui/button";
 import { VoteButtons } from "@/components/vote-buttons";
 import { VoteReasonDialog } from "@/components/vote-reason-dialog";
 import { motionTokens, prefersReducedMotion } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
-const SWIPE_THRESHOLD = 90;
-const FLICK_VELOCITY = 500;
-const ARC_RADIUS = 640;
-const HOLD_X = -128;
-const FLING_X = 560;
+const SWIPE_THRESHOLD = 100;
+const FLICK_VELOCITY = 600;
+const ARC_RADIUS = 720;
+const HOLD_X = -120;
 const STACK_DEPTH = 3;
 const STACK = [
-  { scale: 1, y: 0 },
-  { scale: 0.94, y: 12 },
-  { scale: 0.88, y: 24 },
+  { x: 0, y: 0, rotate: 0, scale: 1 },
+  { x: -8, y: 12, rotate: -3.5, scale: 0.95 },
+  { x: 10, y: 22, rotate: 4, scale: 0.9 },
 ] as const;
-const DIM = [0, 0.32, 0.56] as const;
-const settle = { type: "spring", visualDuration: 0.34, bounce: 0.18 } as const;
+const DIM = [0, 0.38, 0.6] as const;
+const settle = { type: "spring", visualDuration: 0.36, bounce: 0.2 } as const;
 const STALE_AFTER_HIDDEN_MS = 60_000;
+const CARD_WIDTH = "min(calc(100vw - 56px), 340px, calc((100dvh - 290px) * 63 / 88))";
 
 function readIds(key: string): string[] {
   try {
@@ -97,9 +102,6 @@ export function QuickVotingDeck() {
     key: string;
     dismissed: ReadonlySet<string>;
   } | null>(null);
-  const [deckWouldPlay, setDeckWouldPlay] = useState<ReadonlySet<string>>(
-    () => new Set(),
-  );
   const pendingRefresh = useRef(false);
   const enabled = Boolean(user) && Boolean(clubId) && !isHistorical;
   const { privacy, loading: privacyLoading } = useVotePrivacy(voteMonth, enabled);
@@ -129,6 +131,7 @@ export function QuickVotingDeck() {
   }, [dismissedKey, enabled]);
 
   const hidden = hiddenIds?.key === dismissedKey ? hiddenIds : null;
+  const [finished, setFinished] = useState(false);
   useEffect(() => {
     const items = rankingQuery.data || [];
     queueMicrotask(() =>
@@ -139,15 +142,17 @@ export function QuickVotingDeck() {
       }),
     );
   }, [dismissedKey, rankingQuery.data]);
+  const [held, setHeld] = useState<string | null>(null);
   const cards = useMemo(
-    () => quickVotingCards(session, rankingQuery.data || []),
-    [rankingQuery.data, session],
+    () => quickVotingCards(session, rankingQuery.data || [], { held }),
+    [held, rankingQuery.data, session],
   );
   useEffect(() => {
     if (!enabled) return;
     return onQuickVotingRequest(() => {
       writeIds(dismissedKey, []);
       setHiddenIds({ key: dismissedKey, dismissed: new Set() });
+      setFinished(false);
       setSession((current) =>
         restartQuickVoting(sessionForKey(current, dismissedKey), rankingQuery.data || []),
       );
@@ -161,14 +166,7 @@ export function QuickVotingDeck() {
       cards.every((item) => hidden.dismissed.has(item.game.id)));
   const card = dismissed || privacyLoading || locked ? undefined : cards[0];
   const cardId = card?.game.id;
-  const usedVotes =
-    usedWouldPlayVotes(rankingQuery.data || []) +
-    Array.from(deckWouldPlay).filter(
-      (gameId) =>
-        !rankingQuery.data?.some(
-          (item) => item.game.id === gameId && item.myChoice === "would_play",
-        ),
-    ).length;
+  const usedVotes = usedWouldPlayVotes(rankingQuery.data || []) + quickVotingWouldPlayInFlight(session);
   const wouldPlayBlocked = voteLimit !== null && usedVotes >= voteLimit;
 
   useEffect(() => {
@@ -226,20 +224,25 @@ export function QuickVotingDeck() {
   }, [clubId, deckVisible, isDemo, voteMonth]);
 
   const x = useMotionValue(0);
+  const y = useMotionValue(0);
   const fade = useMotionValue(1);
   const rotate = useTransform(x, (value) => (value / ARC_RADIUS) * (180 / Math.PI));
-  const arc = useTransform(x, (value) => (value * value) / (2 * ARC_RADIUS));
   const leanNo = useTransform(x, [-SWIPE_THRESHOLD, 0], [1, 0]);
   const leanYes = useTransform(x, [0, SWIPE_THRESHOLD], [0, 1]);
+  const leanUp = useTransform([x, y], ([dx, dy]: number[]) =>
+    Math.max(0, Math.min(1, (-dy - Math.abs(dx) * 0.6) / SWIPE_THRESHOLD)),
+  );
+  const sheen = useTransform([x, y], ([dx, dy]: number[]) => `${50 - dx / 5}% ${50 - dy / 5}%`);
   const moving = useRef(false);
-  const [held, setHeld] = useState<string | null>(null);
+  const opener = useRef<HTMLElement | null>(null);
 
   useLayoutEffect(() => {
     if (!cardId) return;
     moving.current = false;
     x.jump(0);
+    y.jump(0);
     fade.jump(1);
-  }, [cardId, fade, x]);
+  }, [cardId, fade, x, y]);
 
   function close() {
     const ids = [
@@ -248,20 +251,26 @@ export function QuickVotingDeck() {
     ];
     writeIds(dismissedKey, ids);
     setHiddenIds({ key: dismissedKey, dismissed: new Set(ids) });
+    setFinished(false);
+    setHeld(null);
   }
 
   const visible = Boolean(clubId && card && !isHistorical);
+  const done = Boolean(clubId && !card && finished && !isHistorical);
+  const open = visible || done;
   const [shown, setShown] = useState(card);
   if (visible && card !== shown) setShown(card);
+  useBackDismiss(open, close);
 
-  if (!clubId || !shown) return null;
-  const current = shown;
-  const holding = held === current.game.id;
-  const stack = card ? cards.slice(0, STACK_DEPTH) : [current];
+  const holding = Boolean(card && held === card.game.id);
+  if (held && !holding) setHeld(null);
+  const stack = card ? cards.slice(0, STACK_DEPTH) : [];
 
   function commit(gameId: string, choice: VoteChoice, reason: VoteReason | null = null, reasonText: string | null = null) {
+    const last = cards.length <= 1;
     const answer = (saved: boolean) =>
-      setSession((scoped) => answerQuickVotingGame(sessionForKey(scoped, dismissedKey), gameId, { saved }));
+      setSession((scoped) => answerQuickVotingGame(sessionForKey(scoped, dismissedKey), gameId, { saved, choice }));
+    if (last) setFinished(true);
     if (isDemo) {
       answer(false);
       return;
@@ -269,34 +278,21 @@ export function QuickVotingDeck() {
     answer(true);
     let limitReached = false;
     void optimistic(
-      () => {
-        if (choice === "would_play")
-          setDeckWouldPlay((ids) => new Set([...ids, gameId]));
-      },
-      () => {
-        if (choice === "would_play")
-          setDeckWouldPlay((ids) => {
-            const next = new Set(ids);
-            next.delete(gameId);
-            return next;
-          });
+      () => {},
+      () =>
         setSession((scoped) =>
           undoQuickVotingAnswer(sessionForKey(scoped, dismissedKey), gameId, { keepReviewed: limitReached }),
-        );
-      },
+        ),
       async () => {
-        const result = await supabase.from("votes").upsert(
-          {
-            club_id: clubId!,
-            user_id: user!.id,
-            game_id: gameId,
-            vote_month: voteMonth,
-            choice,
-            reason,
-            reason_text: reasonText,
-          },
-          { onConflict: "user_id,game_id,vote_month" },
-        );
+        const result = await saveQuickVote(supabase, {
+          clubId: clubId!,
+          userId: user!.id,
+          gameId,
+          voteMonth,
+          choice,
+          reason,
+          reasonText,
+        });
         limitReached = isVoteLimitError(result.error);
         if (!result.error) {
           if (deckOpen.current) pendingRefresh.current = true;
@@ -307,23 +303,39 @@ export function QuickVotingDeck() {
     );
   }
 
-  function leave(direction: -1 | 0 | 1, then: () => void) {
+  function leave(direction: "left" | "right" | "up", then: () => void) {
     moving.current = true;
-    const reduce = prefersReducedMotion() || direction === 0;
-    const flight = reduce
-      ? animate(fade, 0, { duration: 0.18, ease: "easeOut" })
-      : animate(x, direction * FLING_X, { type: "tween", duration: 0.34, ease: [0.4, 0, 0.9, 0.6] });
-    void flight.then(then);
+    const landed = () => then();
+    if (prefersReducedMotion()) {
+      void animate(fade, 0, { duration: 0.18, ease: "easeOut" }).then(landed);
+      return;
+    }
+    const width = window.innerWidth;
+    const height = window.innerHeight;
+    const flight = { type: "tween", duration: 0.42, ease: [0.3, 0.1, 0.7, 1] } as const;
+    if (direction === "up") {
+      void animate(x, x.get() * 1.6, flight);
+      void animate(y, -height, flight).then(landed);
+      return;
+    }
+    const sign = direction === "right" ? 1 : -1;
+    const targetX = sign * (width / 2 + 420);
+    void animate(y, y.get() + (targetX * targetX) / (2 * ARC_RADIUS) / 3, flight);
+    void animate(x, targetX, flight).then(landed);
   }
 
   function springBack() {
-    void animate(x, 0, prefersReducedMotion() ? { duration: 0 } : settle);
+    const motion = prefersReducedMotion() ? { duration: 0 } : settle;
+    void animate(x, 0, motion);
+    void animate(y, 0, motion);
   }
 
   function hold(gameId: string) {
     moving.current = true;
     setHeld(gameId);
-    void animate(x, HOLD_X, prefersReducedMotion() ? { duration: 0 } : settle);
+    const motion = prefersReducedMotion() ? { duration: 0 } : settle;
+    void animate(x, HOLD_X, motion);
+    void animate(y, 0, motion);
   }
 
   function release() {
@@ -335,76 +347,151 @@ export function QuickVotingDeck() {
   function confirmNo(reason: VoteReason, reasonText: string | null) {
     const gameId = held;
     setHeld(null);
-    if (!gameId || gameId !== current.game.id) return;
-    leave(-1, () => commit(gameId, "would_not_play", reason, reasonText));
+    if (!gameId || !card || gameId !== card.game.id) {
+      moving.current = false;
+      springBack();
+      return;
+    }
+    leave("left", () => commit(gameId, "would_not_play", reason, reasonText));
   }
 
   function choose(choice: VoteChoice) {
-    if (moving.current || holding) return;
+    if (!card || moving.current || holding) return;
     if (choice === "would_play" && wouldPlayBlocked) return;
-    const gameId = current.game.id;
+    const gameId = card.game.id;
     if (choice === "would_not_play") {
       hold(gameId);
       return;
     }
-    leave(choice === "would_play" ? 1 : 0, () => commit(gameId, choice));
+    leave(choice === "would_play" ? "right" : "up", () => commit(gameId, choice));
   }
 
   function onDragEnd(_event: unknown, info: PanInfo) {
     if (moving.current || holding) return;
-    const flick = Math.abs(info.velocity.x) > FLICK_VELOCITY && Math.abs(info.offset.x) > SWIPE_THRESHOLD / 3;
-    const past = Math.abs(info.offset.x) >= SWIPE_THRESHOLD || flick;
-    const direction = Math.sign(info.offset.x);
-    if (past && direction < 0) choose("would_not_play");
-    else if (past && direction > 0 && !wouldPlayBlocked) choose("would_play");
+    const { offset, velocity } = info;
+    const up = -offset.y > Math.abs(offset.x) && (-offset.y >= SWIPE_THRESHOLD || (-velocity.y > FLICK_VELOCITY && -offset.y > SWIPE_THRESHOLD / 3));
+    const sideways =
+      Math.abs(offset.x) >= SWIPE_THRESHOLD ||
+      (Math.abs(velocity.x) > FLICK_VELOCITY && Math.abs(offset.x) > SWIPE_THRESHOLD / 3);
+    if (up) choose("neutral");
+    else if (sideways && offset.x < 0) choose("would_not_play");
+    else if (sideways && offset.x > 0 && !wouldPlayBlocked) choose("would_play");
     else springBack();
   }
 
+  if (!clubId || (!shown && !done)) return null;
+
   const { position, total } = quickVotingPosition(session, cards.length);
-  const lean = { "--lean-no": leanNo, "--lean-yes": leanYes } as unknown as CSSProperties;
+  const lean = { "--lean-no": leanNo, "--lean-yes": leanYes, "--lean-mid": leanUp } as unknown as CSSProperties;
 
   return (
     <>
-      <Sheet
-        open={visible}
-        onOpenChange={(open) => {
-          if (!open) close();
+      <DialogPrimitive.Root
+        open={open}
+        onOpenChange={(next) => {
+          if (!next) close();
         }}
-        title={votingProgressLabels.quickVoting}
-        className="sm:w-[min(24rem,calc(100vw-2rem))]"
       >
-        <motion.div style={lean}>
-          <div className="grid pb-6 pt-1">
-            {stack.map((item, depth) => (
-              <DeckCard
-                key={item.game.id}
-                item={item}
-                depth={depth}
-                top={depth === 0}
-                dragging={!holding}
-                motionStyle={depth === 0 ? { x, rotate, y: arc, opacity: fade } : undefined}
-                onDragEnd={onDragEnd}
-                onOpen={close}
-              />
-            ))}
-          </div>
-          <VoteButtons deck value={null} wouldPlayBlocked={wouldPlayBlocked} onChange={choose} className="mt-3" />
-        </motion.div>
-        <p className="mt-3 min-h-[1.125rem] text-center text-footnote text-label-2">
-          {voteLimit === null
-            ? "Deslize o cartão ou toque para votar."
-            : wouldPlayBlocked
-              ? `Você já usou seus ${voteLimit} votos “Jogaria”. Remova um no ranking para escolher outro jogo.`
-              : `${Math.min(usedVotes, voteLimit)} de ${voteLimit} votos “Jogaria” usados`}
-        </p>
-        <p className="tabular mt-1 text-center text-caption text-label-3" aria-label={`Jogo ${position} de ${total}`}>
-          {position} de {total}
-        </p>
-      </Sheet>
+        <AnimatePresence>
+          {open && (
+            <DialogPrimitive.Portal forceMount>
+              <DialogPrimitive.Overlay asChild forceMount>
+                <motion.div
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={motionTokens.fade}
+                  className="fixed inset-y-0 left-0 z-[200] w-screen bg-[color-mix(in_srgb,var(--bg)_86%,transparent)] backdrop-blur-xl"
+                />
+              </DialogPrimitive.Overlay>
+              <DialogPrimitive.Content
+                asChild
+                forceMount
+                aria-describedby={undefined}
+                onOpenAutoFocus={() => {
+                  opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+                }}
+                onCloseAutoFocus={(event) => {
+                  event.preventDefault();
+                  const target = opener.current;
+                  opener.current = null;
+                  if (target?.isConnected) target.focus({ preventScroll: true });
+                }}
+              >
+                <motion.div
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={motionTokens.fade}
+                  style={lean}
+                  className="fixed inset-y-0 left-0 z-[200] flex w-screen flex-col items-center text-label outline-none [padding:env(safe-area-inset-top)_env(safe-area-inset-right)_env(safe-area-inset-bottom)_env(safe-area-inset-left)]"
+                >
+                  <header className="flex h-14 w-full max-w-xl shrink-0 items-center gap-3 px-4">
+                    <DialogPrimitive.Close asChild>
+                      <IconButton label="Fechar" variant="glass">
+                        <X />
+                      </IconButton>
+                    </DialogPrimitive.Close>
+                    <DialogPrimitive.Title className="min-w-0 flex-1 truncate text-center text-headline">
+                      {votingProgressLabels.quickVoting}
+                    </DialogPrimitive.Title>
+                    <p
+                      className={cn("tabular w-11 text-right text-subhead text-label-2", !card && "invisible")}
+                      aria-label={`Jogo ${position} de ${total}`}
+                    >
+                      {position} de {total}
+                    </p>
+                  </header>
+                  {card ? (
+                    <>
+                      <div className="grid w-full flex-1 place-items-center px-6 py-4">
+                        <div className="relative aspect-[63/88]" style={{ width: CARD_WIDTH }}>
+                          {stack.map((item, depth) => (
+                            <DeckCard
+                              key={item.game.id}
+                              item={item}
+                              depth={depth}
+                              draggable={!holding}
+                              motion={depth === 0 ? { x, y, rotate, fade, leanNo, leanYes, leanUp, sheen } : undefined}
+                              onDragEnd={onDragEnd}
+                              onOpen={close}
+                            />
+                          ))}
+                        </div>
+                      </div>
+                      <div className="w-full max-w-md shrink-0 px-4 pb-4">
+                        <VoteButtons deck value={null} wouldPlayBlocked={wouldPlayBlocked} onChange={choose} />
+                        <p className="mt-3 min-h-[1.125rem] text-center text-footnote text-label-2">
+                          {voteLimit === null
+                            ? "Arraste para os lados ou para cima, ou toque num botão."
+                            : wouldPlayBlocked
+                              ? `Você já usou seus ${voteLimit} votos “Jogaria”. Remova um no ranking para escolher outro jogo.`
+                              : `${Math.min(usedVotes, voteLimit)} de ${voteLimit} votos “Jogaria” usados`}
+                        </p>
+                      </div>
+                    </>
+                  ) : (
+                    <div role="status" className="flex w-full max-w-sm flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
+                      <CircleCheck aria-hidden className="tone-positive tone-text size-16" strokeWidth={1.5} />
+                      <p className="text-title2 font-semibold">{votingProgressLabels.allVotedTitle}</p>
+                      <p className="text-subhead text-label-2">{votingProgressLabels.allVotedMessage}</p>
+                      <DialogPrimitive.Close asChild>
+                        <Button size="lg" className="mt-4 min-w-40">
+                          Fechar
+                        </Button>
+                      </DialogPrimitive.Close>
+                    </div>
+                  )}
+                </motion.div>
+              </DialogPrimitive.Content>
+            </DialogPrimitive.Portal>
+          )}
+        </AnimatePresence>
+      </DialogPrimitive.Root>
       <VoteReasonDialog
         open={holding && visible}
-        onOpenChange={(open) => {
-          if (!open) release();
+        onOpenChange={(next) => {
+          if (!next) release();
         }}
         onConfirm={confirmNo}
       />
@@ -412,67 +499,128 @@ export function QuickVotingDeck() {
   );
 }
 
+type CardMotion = {
+  x: MotionValue<number>;
+  y: MotionValue<number>;
+  rotate: MotionValue<number>;
+  fade: MotionValue<number>;
+  leanNo: MotionValue<number>;
+  leanYes: MotionValue<number>;
+  leanUp: MotionValue<number>;
+  sheen: MotionValue<string>;
+};
+
+function Stamp({ label, tone, opacity, className }: { label: string; tone: string; opacity: MotionValue<number>; className: string }) {
+  return (
+    <motion.span
+      aria-hidden
+      style={{ opacity }}
+      className={cn(
+        "pointer-events-none absolute z-10 rounded-[10px] border-[3px] border-current bg-[color-mix(in_srgb,var(--bg)_35%,transparent)] px-3 py-1 font-display text-title2 font-black uppercase tracking-wider",
+        tone,
+        "tone-text",
+        className,
+      )}
+    >
+      {label}
+    </motion.span>
+  );
+}
+
 function DeckCard({
   item,
   depth,
-  top,
-  dragging,
-  motionStyle,
+  draggable,
+  motion: values,
   onDragEnd,
   onOpen,
 }: {
   item: RankingItem;
   depth: number;
-  top: boolean;
-  dragging: boolean;
-  motionStyle?: Parameters<typeof motion.div>[0]["style"];
+  draggable: boolean;
+  motion?: CardMotion;
   onDragEnd: (event: unknown, info: PanInfo) => void;
   onOpen: () => void;
 }) {
   const { game } = item;
-  const facts = [game.release_year, game.duration_hours ? `${game.duration_hours} h` : null].filter(Boolean);
+  const top = depth === 0;
+  const art = game.image_url?.trim() || game.screenshot_urls?.find((url) => url.trim()) || null;
+  const typeLine = [
+    game.release_year,
+    game.duration_hours ? `${game.duration_hours} h` : null,
+    game.genres?.[0],
+  ].filter(Boolean);
   const place = STACK[Math.min(depth, STACK.length - 1)];
   return (
     <motion.div
-      initial={depth > 0 ? { scale: 0.82, y: 36, opacity: 0 } : false}
+      initial={depth > 0 ? { ...STACK[STACK.length - 1], scale: 0.84, opacity: 0 } : false}
       animate={{ ...place, opacity: 1 }}
       transition={prefersReducedMotion() ? { duration: 0 } : settle}
-      style={{ zIndex: STACK_DEPTH - depth, transformOrigin: "50% 100%", gridArea: "1 / 1" }}
+      style={{ zIndex: STACK_DEPTH - depth, transformOrigin: "50% 100%" }}
+      className="absolute inset-0"
       aria-hidden={top ? undefined : true}
       inert={!top}
     >
       <motion.div
-        drag={top && dragging ? "x" : false}
+        data-deck-card={top ? "top" : "behind"}
+        drag={top && draggable}
         dragMomentum={false}
         onDragEnd={onDragEnd}
-        style={{ ...motionStyle, transformOrigin: "50% 100%" }}
-        className={cn("card relative flex h-full touch-pan-y items-center gap-4 overflow-hidden p-3", top && "cursor-grab active:cursor-grabbing")}
+        style={values ? { x: values.x, y: values.y, rotate: values.rotate, opacity: values.fade, transformOrigin: "50% 100%" } : undefined}
+        className={cn(
+          "relative h-full touch-none select-none rounded-[20px] p-[5px] shadow-[0_22px_48px_-16px_rgb(0_0_0/0.6),0_2px_6px_rgb(0_0_0/0.25)]",
+          "bg-[linear-gradient(150deg,color-mix(in_srgb,var(--accent)_60%,var(--surface-card)),var(--surface-card)_42%,var(--surface-card)_60%,color-mix(in_srgb,var(--accent)_40%,var(--surface-card)))]",
+          top && "cursor-grab active:cursor-grabbing",
+        )}
       >
-        <Link href={`/jogos/${game.id}`} onClick={onOpen} draggable={false} className="shrink-0" aria-label={`Abrir ${game.title}`}>
-          <Poster eager src={game.image_url} title={game.title} className="w-28" />
-        </Link>
-        <div className="min-w-0 flex-1">
-          <h3 className="font-display line-clamp-3 text-title3 text-label [overflow-wrap:anywhere]">{game.title}</h3>
-          {facts.length > 0 && <p className="tabular mt-1 text-subhead text-label-2">{facts.join(" · ")}</p>}
-          <Link
-            href={`/jogos/${game.id}`}
-            onClick={onOpen}
-            draggable={false}
-            className="mt-1 inline-flex min-h-11 items-center text-subhead font-medium text-accent-text"
-          >
-            Saber mais
-          </Link>
-        </div>
-        {top ? (
-          <div aria-hidden className="vote-deck-edge pointer-events-none absolute inset-0 rounded-[inherit]" />
-        ) : (
+        <div className="relative h-full overflow-hidden rounded-[15px] bg-fill-3">
+          {art ? (
+            <img src={art} alt="" draggable={false} className="pointer-events-none size-full object-cover" />
+          ) : (
+            <Poster src={null} title={game.title} className="!aspect-auto size-full" />
+          )}
           <motion.div
             aria-hidden
-            initial={false}
-            animate={{ opacity: DIM[Math.min(depth, DIM.length - 1)] }}
-            transition={motionTokens.fade}
-            className="pointer-events-none absolute inset-0 bg-bg"
+            style={{ backgroundPosition: values?.sheen ?? "50% 50%" }}
+            className="pointer-events-none absolute inset-0 bg-[linear-gradient(115deg,transparent_30%,rgb(255_255_255/0.22)_45%,rgb(255_255_255/0.05)_52%,transparent_62%)] bg-[length:260%_260%] mix-blend-soft-light"
           />
+          <div aria-hidden className="pointer-events-none absolute inset-[3px] rounded-[12px] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--accent)_45%,rgb(255_255_255/0.35))]" />
+          <div className="absolute inset-x-2 bottom-2 rounded-[11px] bg-[color-mix(in_srgb,var(--bg)_74%,transparent)] px-3 py-2.5 shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--accent)_30%,transparent)] backdrop-blur-md">
+            <h3 className="font-display line-clamp-2 text-title3 leading-tight text-label [overflow-wrap:anywhere]">{game.title}</h3>
+            {typeLine.length > 0 && (
+              <p className="tabular mt-1 truncate text-footnote text-label-2">{typeLine.join(" · ")}</p>
+            )}
+          </div>
+          {!top && (
+            <motion.div
+              aria-hidden
+              initial={false}
+              animate={{ opacity: DIM[Math.min(depth, DIM.length - 1)] }}
+              transition={motionTokens.fade}
+              className="pointer-events-none absolute inset-0 bg-bg"
+            />
+          )}
+        </div>
+        {top && (
+          <>
+            <Link
+              href={`/jogos/${game.id}`}
+              onClick={onOpen}
+              draggable={false}
+              aria-label={`Saber mais sobre ${game.title}`}
+              title="Saber mais"
+              className="glass absolute right-3 top-3 z-10 grid size-11 place-items-center rounded-full text-label"
+            >
+              <Info aria-hidden className="size-5" />
+            </Link>
+            {values && (
+              <>
+                <Stamp label={voteChoiceLabels.would_play} tone="tone-positive" opacity={values.leanYes} className="left-5 top-8 -rotate-[14deg]" />
+                <Stamp label={voteChoiceLabels.would_not_play} tone="tone-negative" opacity={values.leanNo} className="right-5 top-16 rotate-[14deg]" />
+                <Stamp label={voteChoiceLabels.neutral} tone="tone-neutral" opacity={values.leanUp} className="left-1/2 top-[38%] -translate-x-1/2 -rotate-[6deg]" />
+              </>
+            )}
+          </>
         )}
       </motion.div>
     </motion.div>

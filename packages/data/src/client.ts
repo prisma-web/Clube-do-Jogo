@@ -151,6 +151,29 @@ export interface VoteInput extends DataScope {
   reasonText?: string;
 }
 
+export interface VoteRowInput {
+  clubId: string;
+  userId: string;
+  gameId: string;
+  voteMonth: string;
+  choice: VoteChoice;
+  reason?: VoteReason | null;
+  reasonText?: string | null;
+}
+
+export function voteRow(input: VoteRowInput) {
+  const negative = input.choice === 'would_not_play';
+  return {
+    club_id: input.clubId,
+    user_id: input.userId,
+    game_id: input.gameId,
+    vote_month: input.voteMonth,
+    choice: input.choice,
+    reason: negative ? input.reason || null : null,
+    reason_text: negative ? input.reasonText?.trim() || null : null,
+  };
+}
+
 export interface ProgressInput extends DataScope {
   gameId: string;
   status: ProgressStatus;
@@ -1221,15 +1244,10 @@ export class DataClient {
         if (error) throw error;
         return;
       }
-      const { error } = await client.from('votes').upsert({
-        club_id: clubId,
-        user_id: input.userId,
-        game_id: input.gameId,
-        vote_month: voteMonth,
-        choice: input.choice,
-        reason,
-        reason_text: reasonText,
-      }, { onConflict: VOTE_CONFLICT_KEY });
+      const { error } = await client.from('votes').upsert(
+        voteRow({ clubId, userId: input.userId, gameId: input.gameId, voteMonth, choice: input.choice, reason, reasonText }),
+        { onConflict: VOTE_CONFLICT_KEY },
+      );
       if (error) throw error;
     });
   }
