@@ -20,10 +20,13 @@ import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import {
+  parseQuickVotingClosedAt,
   QUICK_DECK_ENTRANCE,
   quickCardLayout,
   quickDeckCards,
   quickDeckEntranceCards,
+  quickVotingClosedKey,
+  quickVotingOpensOnArrival,
   releaseChoice,
   SWIPE_DOWN,
   SWIPE_X,
@@ -43,6 +46,7 @@ import { useApp } from '@/state/app-provider';
 import { useRanking, useVote, useVoteLedger, useVotePrivacy } from '@/state/queries';
 import { radii, spacing, themedStyles, typography, useNativeTheme, useThemeColors } from '@/theme';
 import { createMobileApiTransport, getMobileSupabaseClient } from '@/platform';
+import { nativeStorage } from '@/platform/storage';
 import { shiftMonth } from '@/lib/format';
 import { useAutoModalTurn } from '@/features/auto-modal-turn';
 import { useVoteReasonPrompt } from './use-vote-reason';
@@ -84,6 +88,7 @@ const topEasing = Easing.bezierFn(0, 0, 0.58, 1);
 const FALLBACK_ART: CardArt = { kind: 'ready', layout: 'full', ratio: 0 };
 
 type Role = 'top' | 'behind' | 'outgoing';
+type Arrival = { phase: 'deciding' | 'open' | 'quiet'; at: number };
 type Leaving = { item: RankingItem; art: CardArt };
 
 function leanFor(choice: VoteChoice, x: number, y: number): number {
@@ -93,19 +98,22 @@ function leanFor(choice: VoteChoice, x: number, y: number): number {
   return Math.abs(x) > y ? 0 : interpolate(y, [16, SWIPE_DOWN], [0, 1], 'clamp');
 }
 
-export function VotingDeckGate() {
+export function VotingDeckGate({ requested = false }: { requested?: boolean }) {
   const router = useRouter();
   const colors = useThemeColors();
   const styles = useStyles();
   const insets = useSafeAreaInsets();
   const { reduceMotion } = useNativeTheme();
-  const { clubId, isDemo, isHistorical, selectedMonth } = useApp();
+  const { clubId, userId, isDemo, isHistorical, selectedMonth } = useApp();
   const ranking = useRanking();
   const vote = useVote();
   const ledger = useVoteLedger();
   const privacy = useVotePrivacy();
   const unavailable = privacy.isLoading || privacy.locked;
-  const [closed, setClosed] = useState(false);
+  const [arrival, setArrival] = useState<Arrival>(() => ({ phase: requested ? 'open' : 'deciding', at: Date.now() }));
+  const [stored, setStored] = useState<{ key: string; at: number | null } | null>(null);
+  const closedKey = userId && clubId ? quickVotingClosedKey(userId, clubId) : null;
+  const closedAt = !closedKey ? null : stored?.key === closedKey ? stored.at : undefined;
   const [deck, setDeck] = useState<DeckState>(initialDeckState);
   const machine = useRef<DeckState>(initialDeckState);
   const [leaving, setLeaving] = useState<Leaving | null>(null);
@@ -145,7 +153,7 @@ export function VotingDeckGate() {
   const hasCard = Boolean(card);
   const visible = useAutoModalTurn(
     'voting-deck',
-    !closed && !deck.away && topArtReady && !isHistorical && ranking.isSuccess && !unavailable && Boolean(card ?? outgoing ?? finished),
+    arrival.phase === 'open' && !deck.away && topArtReady && !isHistorical && ranking.isSuccess && !unavailable && Boolean(card ?? outgoing ?? finished),
   );
 
   const cardWidth = Math.max(0, Math.min(MAX_CARD_WIDTH, stage.width - spacing.xl * 2, (stage.height - 40) / CARD_RATIO));
@@ -200,6 +208,30 @@ export function VotingDeckGate() {
   }, []));
 
   useEffect(() => {
+    if (!closedKey) return;
+    let current = true;
+    nativeStorage.getItem(closedKey)
+      .then(raw => { if (current) setStored({ key: closedKey, at: parseQuickVotingClosedAt(raw) }); })
+      .catch(() => { if (current) setStored({ key: closedKey, at: null }); });
+    return () => { current = false; };
+  }, [closedKey]);
+
+  const settled = ranking.isSuccess && !unavailable;
+  if (arrival.phase === 'deciding' && settled && closedAt !== undefined) {
+    setArrival({ ...arrival, phase: quickVotingOpensOnArrival(cards.length, closedAt, arrival.at) ? 'open' : 'quiet' });
+  }
+  if (arrival.phase === 'open' && settled && !ranking.isFetching && !card && !outgoing && !finished) setArrival({ ...arrival, phase: 'quiet' });
+
+  function closeDeck() {
+    const now = Date.now();
+    dispatchRef.current({ type: 'closed' });
+    setArrival({ phase: 'quiet', at: now });
+    if (!closedKey) return;
+    setStored({ key: closedKey, at: now });
+    void nativeStorage.setItem(closedKey, String(now)).catch(() => {});
+  }
+
+  useEffect(() => {
     if (topArtReady) return;
     const timer = setTimeout(() => setArtWaitOver(true), ART_WAIT_MS);
     return () => clearTimeout(timer);
@@ -248,7 +280,8 @@ export function VotingDeckGate() {
   useEffect(() => {
     const subscription = AppState.addEventListener('change', state => {
       if (state !== 'active') return;
-      setClosed(false);
+      const now = Date.now();
+      setArrival(current => (current.phase === 'quiet' ? { phase: 'deciding', at: now } : current));
       void ranking.refetch();
     });
     return () => subscription.remove();
@@ -272,11 +305,6 @@ export function VotingDeckGate() {
   }, [hasCard, clubId, isDemo, selectedMonth]);
 
   if (!card && !outgoing && !finished) return null;
-
-  function close() {
-    setClosed(true);
-    dispatch({ type: 'closed' });
-  }
 
   function skipEntrance() {
     cancelAnimation(clock);
@@ -306,13 +334,13 @@ export function VotingDeckGate() {
       statusBarTranslucent
       navigationBarTranslucent
       animationType="fade"
-      onRequestClose={close}
+      onRequestClose={closeDeck}
     >
       <GestureHandlerRootView style={styles.root}>
         <View style={[styles.screen, { paddingTop: insets.top + spacing.xs, paddingBottom: insets.bottom + spacing.lg }]} accessibilityViewIsModal>
           <Animated.View style={[styles.topBar, topBarStyle]}>
             <Pressable
-              onPress={close}
+              onPress={closeDeck}
               accessibilityRole="button"
               accessibilityLabel="Fechar votação rápida"
               hitSlop={8}
@@ -331,7 +359,7 @@ export function VotingDeckGate() {
                 <Ionicons name="checkmark-circle" size={56} color={colors.emerald400} />
                 <Text style={styles.doneTitle} accessibilityRole="header">{votingProgressLabels.allVotedTitle}</Text>
                 <Text style={styles.doneMessage}>{votingProgressLabels.allVotedMessage}</Text>
-                <Button label="Fechar" onPress={close} style={styles.doneButton} />
+                <Button label="Fechar" onPress={closeDeck} style={styles.doneButton} />
               </View>
             ) : cardWidth > 0 ? (
               <View style={{ width: cardWidth, height: cardHeight }}>

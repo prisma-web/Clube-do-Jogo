@@ -6,6 +6,7 @@ import { Screen } from '@/components/Screen';
 import { EmptyState, ErrorState } from '@/components/StateViews';
 import { SwipeTabs, type SwipeTabOption } from '@/components/SwipeTabs';
 import { ClubStrip, GotyCard, LogCard, PostCard } from '@/features/home/HomeCards';
+import { PendingVotesCard } from '@/features/home/PendingVotesCard';
 import { SectionSkeleton, SectionTitle } from '@/features/home/HomeSection';
 import { GamesShelf, ListsShelf, PeopleShelf } from '@/features/home/HomeShelves';
 import { friendRows, homeRows, type HomeFilter, type HomeRow } from '@/features/home/home-rows';
@@ -71,6 +72,7 @@ function HomeFeed({ filter }: { filter: HomeFilter }) {
   const renderRow = useCallback(({ item }: { item: HomeRow }) => {
     switch (item.kind) {
       case 'club': return <ClubStrip />;
+      case 'votes': return <PendingVotesCard />;
       case 'goty': return <GotyCard />;
       case 'post': return <PostCard post={item.post} />;
       case 'title': return <SectionTitle title={item.title} />;
