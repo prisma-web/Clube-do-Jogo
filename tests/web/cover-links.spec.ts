@@ -90,9 +90,16 @@ test('a cover on the scrolled shelf opens the game and Back keeps the scroll; th
 
   const month = item.getByRole('link', { name: new RegExp(`^${title} `) });
   await expect(month).toHaveAttribute('href', /aba=estante&mes=\d{4}-\d{2}$/);
+
+  await cover.click({ button: 'right' });
+  const quick = page.getByRole('menu', { name: title });
+  await expect(quick).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(quick).toBeHidden();
+  await expect(page).toHaveURL(/aba=estante/);
 });
 
-test('a picker keeps choosing on tap, opens the game from "Ver jogo" and Back reopens it with the same search', async ({ page }) => {
+test('a picker keeps choosing on tap, opens the game from "Ver jogo" and Back reopens it with the same search and choice', async ({ page }) => {
   await page.goto('/biblioteca/jogos');
   await page.getByRole('button', { name: 'Adicionar jogo' }).first().click();
   const sheet = page.getByRole('dialog', { name: /^Adicionar a / });
@@ -101,8 +108,20 @@ test('a picker keeps choosing on tap, opens the game from "Ver jogo" and Back re
   await search.fill('ni');
   await expect(page).toHaveURL(/modal=adicionar-jogo/);
   const choice = sheet.getByRole('button', { name: /Tunic 2022/ });
-  await expect(choice).toHaveAttribute('aria-pressed', 'false');
   const info = sheet.getByRole('link', { name: openGameLabel('Tunic') });
+  await expect(choice).toHaveAttribute('aria-pressed', 'false');
+  await expect(choice.getByRole('link')).toHaveCount(0);
+  await expect(info.locator('xpath=ancestor::button')).toHaveCount(0);
+  await expect(
+    sheet
+      .getByRole('listitem')
+      .filter({ has: page.getByRole('button', { name: /Tunic 2022/ }) })
+      .filter({ has: page.getByRole('link', { name: openGameLabel('Tunic') }) }),
+  ).toHaveCount(1);
+
+  await choice.click();
+  await expect(choice).toHaveAttribute('aria-pressed', 'true');
+  await expect(page).toHaveURL(/modal=adicionar-jogo/);
   await expect(info).toHaveAttribute('href', /^\/jogos\//);
 
   await info.click();
@@ -112,5 +131,96 @@ test('a picker keeps choosing on tap, opens the game from "Ver jogo" and Back re
   await page.goBack();
   await expect(sheet).toBeVisible();
   await expect(search).toHaveValue('ni');
-  await expect(sheet.getByRole('button', { name: /Tunic 2022/ })).toHaveAttribute('aria-pressed', 'false');
+  await expect(choice).toHaveAttribute('aria-pressed', 'true');
+
+  await choice.click();
+  await expect(choice).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('the voting search and "Não votei" survive a trip to a game and Back', async ({ page }) => {
+  await page.goto('/c/clube-do-jogo?aba=votacao');
+  await closeQuickVoting(page);
+  const search = page.getByRole('searchbox', { name: 'Buscar na votação' });
+  await search.fill('Tunic');
+  await expect(page).toHaveURL(/[?&]busca=Tunic/);
+  const list = page.getByRole('tabpanel', { name: 'Votação' });
+  await expect(list.getByRole('link', { name: 'Celeste', exact: true })).toHaveCount(0);
+  await list.getByRole('link', { name: 'Tunic', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Tunic' })).toBeVisible();
+  await page.goBack();
+  await expect(search).toHaveValue('Tunic');
+  await expect(list.getByRole('link', { name: 'Tunic', exact: true })).toBeVisible();
+  await expect(list.getByRole('link', { name: 'Celeste', exact: true })).toHaveCount(0);
+
+  await search.fill('');
+  await expect(page).not.toHaveURL(/busca=/);
+  const unvoted = list.getByRole('button', { name: /^Não votei/ });
+  await unvoted.click();
+  await expect(page).toHaveURL(/[?&]pendentes=1/);
+  await expect(list.getByRole('link', { name: 'Hollow Knight', exact: true })).toHaveCount(0);
+  const first = list.getByRole('listitem').first().getByRole('link').first();
+  const title = (await first.textContent())?.trim() ?? '';
+  expect(title).not.toBe('');
+  await first.click();
+  await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(/[?&]pendentes=1/);
+  await expect(list.getByRole('link', { name: title, exact: true })).toBeVisible();
+  await expect(list.getByRole('link', { name: 'Hollow Knight', exact: true })).toHaveCount(0);
+});
+
+test('the GOTY wall keeps its category after leaving and coming Back', async ({ page }) => {
+  await page.goto('/goty-2026?aba=seu-goty');
+  const categories = page.getByRole('radiogroup', { name: 'Categoria do mural' });
+  await categories.getByRole('radio', { name: 'Melhor narrativa' }).click();
+  await expect(page).toHaveURL(/[?&]categoria=/);
+  await expect(categories.getByRole('radio', { name: 'Melhor narrativa' })).toBeChecked();
+  await page.getByRole('link', { name: /^Perfil de / }).first().click();
+  await expect(page).toHaveURL(/\/perfil\//);
+  await page.goBack();
+  await expect(categories.getByRole('radio', { name: 'Melhor narrativa' })).toBeChecked();
+  await categories.getByRole('radio', { name: 'Todas' }).click();
+  await expect(page).not.toHaveURL(/categoria=/);
+  await page.goto('/goty-2026?aba=seu-goty&categoria=nao-existe');
+  await expect(categories.getByRole('radio', { name: 'Todas' })).toBeChecked();
+});
+
+test('retrospective rows keep choosing a cycle, offer "Ver jogo" and the indicator sheet comes Back open', async ({ page }) => {
+  await page.goto('/c/clube-do-jogo/retrospectiva/2026');
+  await page.getByRole('button', { name: 'Pular' }).click();
+  const main = page.getByRole('main');
+  const highlight = main.getByRole('link', { name: openGameLabel('Hollow Knight') }).first();
+  await expect(highlight.locator('xpath=ancestor::button')).toHaveCount(0);
+  await highlight.click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Hollow Knight' })).toBeVisible();
+  await page.goBack();
+  await expect(main.getByRole('heading', { name: 'Destaques do ano' })).toBeVisible();
+
+  await main.getByRole('button', { name: /^Zeradas: \d+\. Ver detalhes$/ }).click();
+  await expect(page).toHaveURL(/[?&]modal=retro-kpi/);
+  const sheet = page.getByRole('dialog', { name: /^Zeradas · / });
+  await expect(sheet).toBeVisible();
+  const info = sheet.getByRole('link', { name: openGameLabel('Hades') });
+  await expect(info).toHaveAttribute('href', /^\/jogos\//);
+  await expect(info.locator('xpath=ancestor::button')).toHaveCount(0);
+
+  await info.click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Hades' })).toBeVisible();
+  await page.goBack();
+  await expect(sheet).toBeVisible();
+  await expect(page).toHaveURL(/[?&]modal=retro-kpi/);
+
+  await sheet.getByRole('button', { name: /Hades/ }).click();
+  await expect(sheet).toBeHidden();
+  await expect(page).toHaveURL(/[?&]ciclo=2026-09/);
+  await expect(page).not.toHaveURL(/modal=/);
+  const stage = main.getByRole('heading', { level: 2, name: 'Hades' });
+  await expect(stage).toBeVisible();
+
+  await main.getByRole('link', { name: 'Ver jogo', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Hades' })).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(/[?&]ciclo=2026-09/);
+  await expect(stage).toBeVisible();
+  await expect(sheet).toBeHidden();
 });
