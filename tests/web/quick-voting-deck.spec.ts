@@ -271,3 +271,28 @@ test('closing while the last card flies away keeps the deck closed', async ({ pa
   await page.waitForTimeout(800);
   await expect(deck(page)).toBeHidden();
 });
+
+test('a closed deck stays closed when a vote is removed and after a reload, but "Votar rápido" still opens it', async ({ page }) => {
+  await page.goto('/c/clube-do-jogo?aba=votacao');
+  const first = await currentTitle(page);
+  await deck(page).getByRole('button', { name: 'Neutro' }).click();
+  await expect(cardTitle(page)).not.toHaveText(first);
+  await page.keyboard.press('Escape');
+  await expect(deck(page)).toBeHidden();
+
+  const myVotes = page.locator('[data-choice][aria-pressed="true"]');
+  const before = await myVotes.count();
+  expect(before).toBeGreaterThan(0);
+  await myVotes.first().click();
+  await expect(myVotes).toHaveCount(before - 1);
+  await page.waitForTimeout(800);
+  await expect(deck(page)).toBeHidden();
+
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Votar rápido' })).toBeVisible();
+  await page.waitForTimeout(800);
+  await expect(deck(page)).toBeHidden();
+
+  await page.getByRole('button', { name: 'Votar rápido' }).click();
+  await currentTitle(page);
+});

@@ -11,6 +11,7 @@ import {
   legacyPlaytimePoints,
   normalizeAvatarCrop,
   OPEN_VOTE_PRIVACY,
+  parsePendingVotes,
   parseVoteParticipation,
   parseVotePrivacy,
   rankingScore,
@@ -28,6 +29,7 @@ import type {
   GameProgress,
   GameMugshot,
   LibraryGame,
+  PendingClubVotes,
   Profile,
   ProfileWithGames,
   ProgressStatus,
@@ -805,6 +807,15 @@ export class DataClient {
         .rpc('club_vote_participation', { target_club: this.requireClub('ler quem falta votar') });
       if (error) throw error;
       return parseVoteParticipation(data);
+    });
+  }
+
+  async readPendingVotes(isDemo: boolean): Promise<PendingClubVotes[]> {
+    if (isDemo) return [];
+    return withDataErrors('ler votos pendentes', 'Não foi possível carregar os jogos sem voto.', async () => {
+      const { data, error } = await this.client('ler votos pendentes').rpc('my_pending_votes');
+      if (error) throw error;
+      return parsePendingVotes(data);
     });
   }
 
