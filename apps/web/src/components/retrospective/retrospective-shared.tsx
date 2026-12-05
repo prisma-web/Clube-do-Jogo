@@ -5,6 +5,7 @@ import {
   computeRetrospectiveMemberComparison,
   formatMonth,
   gameCoverUrl,
+  openGameLabel,
   parseRetrospectiveCompareParam,
   formatAverageRating,
   type Profile,
@@ -16,7 +17,9 @@ import {
   type RetrospectiveStage,
   type RetrospectiveYearData,
 } from '@clube-do-jogo/domain';
+import Link from '@/components/app-link';
 import { Avatar } from '@/components/ui/avatar';
+import { gameHref } from '@/lib/sections';
 import { cn } from '@/lib/utils';
 import { revealTransition, useRetrospectiveReducedMotion } from './retrospective-motion';
 
@@ -73,8 +76,20 @@ export function stageTone(status: ProgressStatus): StageTone {
   return 'skipped';
 }
 
-export function CoverImage({ src, alt, className }: { src: string; alt: string; className?: string }) {
-  return <img src={src} alt={alt} loading="lazy" decoding="async" draggable={false} className={cn('size-full object-cover', className)} />;
+export function CoverImage({ src, alt, gameId, hiddenLink, className }: { src: string; alt: string; gameId?: string; hiddenLink?: boolean; className?: string }) {
+  const image = <img src={src} alt={gameId ? '' : alt} loading="lazy" decoding="async" draggable={false} className={cn('size-full object-cover', className)} />;
+  if (!gameId) return image;
+  return (
+    <Link
+      href={gameHref(gameId)}
+      aria-label={openGameLabel(alt)}
+      draggable={false}
+      {...(hiddenLink && { 'aria-hidden': true, tabIndex: -1 })}
+      className="block size-full transition-transform duration-150 press:scale-[0.97]"
+    >
+      {image}
+    </Link>
+  );
 }
 
 const toneRingClass: Record<StageTone, string> = {

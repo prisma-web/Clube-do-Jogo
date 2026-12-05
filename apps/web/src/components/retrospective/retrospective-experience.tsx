@@ -18,7 +18,7 @@ import { TabPanel } from '@/components/ui/tab-swipe';
 import { useRatingScale } from '@/hooks/use-rating-scale';
 import { useStaleQuery } from '@/hooks/use-stale-query';
 import { useStoredFlag } from '@/hooks/use-stored-flag';
-import { useUrlQuery } from '@/hooks/use-url-state';
+import { replaceUrlParams, useUrlQuery } from '@/hooks/use-url-state';
 import { RetrospectiveDetailPanel } from './retrospective-detail-panel';
 import { KpiStrip } from './retrospective-kpis';
 import { RetrospectiveMap } from './retrospective-map';
@@ -113,11 +113,11 @@ export function RetrospectiveExperience({ initialYear }: { initialYear: number }
   const [onboardingSeen, markOnboardingSeen] = useStoredFlag(ONBOARDING_SEEN_KEY, true);
   const [helpOpen, setHelpOpen] = useState(false);
   const data = query.data;
-  const [selectedMonth, setSelectedMonth] = useState<string | null>(null);
   const [journeyActive, setJourneyActive] = useState(false);
   const [journeyPlaying, setJourneyPlaying] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
 
+  const selectedMonth = params.get('ciclo');
   const view = viewFromParam(params.get('modo'));
   const memberParam = params.get('membro');
   const compareParam = params.get('comparar');
@@ -139,7 +139,7 @@ export function RetrospectiveExperience({ initialYear }: { initialYear: number }
   }, []);
 
   const selectStage = useCallback((month: string | null) => {
-    setSelectedMonth(month);
+    replaceUrlParams({ ciclo: month });
     if (month) revealPanel();
   }, [revealPanel]);
 

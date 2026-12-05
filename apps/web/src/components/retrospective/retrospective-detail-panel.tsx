@@ -25,6 +25,7 @@ import {
 import { Avatar } from '@/components/ui/avatar';
 import { Button, ButtonLink } from '@/components/ui/button';
 import { Notice } from '@/components/ui/form';
+import { gameHref } from '@/lib/sections';
 import { cn } from '@/lib/utils';
 import { CompareSection } from './retrospective-compare';
 import { EASE_OUT, useRetrospectiveReducedMotion } from './retrospective-motion';
@@ -215,11 +216,11 @@ function PersonalOverview({ data, personal, comparison, scale, onSelectStage, on
 function StageHero({ stage }: { stage: RetrospectiveStage }) {
   return (
     <div className="card flex items-center gap-4 p-4 sm:p-5">
-      <span className="block aspect-[3/4] w-20 shrink-0 overflow-hidden rounded-lg sm:w-24"><CoverImage src={gameCoverUrl(stage.game.image_url)} alt={stage.game.title} /></span>
+      <span className="block aspect-[3/4] w-20 shrink-0 overflow-hidden rounded-lg sm:w-24"><CoverImage src={gameCoverUrl(stage.game.image_url)} alt={stage.game.title} gameId={stage.game.id} hiddenLink /></span>
       <div className="min-w-0 flex-1">
         <p className="text-footnote text-label-2">{stage.label}{stage.status === 'active' && <span className="text-accent-text"> · em andamento</span>}</p>
         <h2 className="font-display mt-0.5 line-clamp-2 text-title2 text-label">{stage.game.title}</h2>
-        <ButtonLink href={`/jogos/${stage.game.id}`} variant="gray" size="sm" className="mt-3">Ver jogo</ButtonLink>
+        <ButtonLink href={gameHref(stage.game.id)} variant="gray" size="sm" className="mt-3">Ver jogo</ButtonLink>
       </div>
     </div>
   );
