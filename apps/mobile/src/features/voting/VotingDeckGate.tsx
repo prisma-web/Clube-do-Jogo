@@ -93,7 +93,7 @@ export function VotingDeckGate() {
   const dragY = useSharedValue(0);
 
   const cards = useMemo(
-    () => (unavailable ? [] : quickDeckCards(ranking.data ?? [], ledger, { reviewed: deck.outgoing ? [deck.outgoing.gameId] : [], held: deck.held })),
+    () => (unavailable ? [] : quickDeckCards(ranking.data ?? [], ledger, { reviewed: deck.outgoing ? [deck.outgoing.gameId] : [], held: deck.held, limit: Number.POSITIVE_INFINITY })),
     [deck.held, deck.outgoing, ledger, ranking.data, unavailable],
   );
   const card = cards[0];
@@ -280,26 +280,28 @@ function ActionButton({ choice, disabled, dragX, dragY, onPress }: {
   const glowStyle = useAnimatedStyle(() => ({ opacity: leanFor(choice, dragX.get(), dragY.get()) }));
   return (
     <View style={styles.actionColumn}>
-      <Pressable
-        disabled={disabled}
-        onPress={onPress}
-        accessibilityRole="button"
-        accessibilityLabel={option.accessibilityName}
-        accessibilityState={{ disabled }}
-        style={[styles.action, { width: size, height: size }, disabled && styles.actionDisabled]}
-      >
-        {({ pressed }) => (
-          <>
-            <Ionicons name={option.icon} size={big ? 32 : 26} color={colors.zinc300} />
-            <Animated.View
-              pointerEvents="none"
-              style={[styles.actionGlow, { borderColor: accent, backgroundColor: `${accent}2e` }, pressed && !disabled ? styles.on : glowStyle]}
-            >
-              <Ionicons name={option.selectedIcon} size={big ? 32 : 26} color={accent} />
-            </Animated.View>
-          </>
-        )}
-      </Pressable>
+      <View style={styles.actionSlot}>
+        <Pressable
+          disabled={disabled}
+          onPress={onPress}
+          accessibilityRole="button"
+          accessibilityLabel={option.accessibilityName}
+          accessibilityState={{ disabled }}
+          style={[styles.action, { width: size, height: size }, disabled && styles.actionDisabled]}
+        >
+          {({ pressed }) => (
+            <>
+              <Ionicons name={option.icon} size={big ? 32 : 26} color={colors.zinc300} />
+              <Animated.View
+                pointerEvents="none"
+                style={[styles.actionGlow, { borderColor: accent, backgroundColor: `${accent}2e` }, pressed && !disabled ? styles.on : glowStyle]}
+              >
+                <Ionicons name={option.selectedIcon} size={big ? 32 : 26} color={accent} />
+              </Animated.View>
+            </>
+          )}
+        </Pressable>
+      </View>
       <Text style={styles.actionLabel}>{voteChoiceLabels[choice]}</Text>
     </View>
   );
@@ -489,7 +491,7 @@ function DeckCard({ item, depth, role, held, exit, interactive, allowRight, widt
 
 const useStyles = themedStyles((colors, { decor }) => ({
   root: { flex: 1 },
-  screen: { flex: 1, backgroundColor: 'rgba(6,6,10,0.92)', paddingHorizontal: spacing.lg },
+  screen: { flex: 1, backgroundColor: 'rgba(6,6,10,0.97)', paddingHorizontal: spacing.lg },
   topBar: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 48 },
   close: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: radii.full, backgroundColor: 'rgba(255,255,255,0.08)' },
   topTitle: { ...typography.small, flex: 1, textAlign: 'center', color: colors.zinc300, fontWeight: '700' },
@@ -543,6 +545,7 @@ const useStyles = themedStyles((colors, { decor }) => ({
   notice: { ...typography.small, minHeight: 36, textAlign: 'center', color: colors.amber400, marginTop: spacing.sm },
   actions: { flexDirection: 'row', justifyContent: 'center', alignItems: 'flex-start', gap: spacing.xl },
   actionColumn: { alignItems: 'center', gap: spacing.xs, minWidth: 72 },
+  actionSlot: { width: 66, height: 66, alignItems: 'center', justifyContent: 'center' },
   action: {
     alignItems: 'center',
     justifyContent: 'center',
