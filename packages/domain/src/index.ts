@@ -49,4 +49,6 @@ export * from './profile-genres';
 export * from './profile-view';
 export * from './club-view';
 export * from './vote-privacy';
+export * from './quick-voting';
 export * from './voting-progress';
+export * from './vote-ledger';

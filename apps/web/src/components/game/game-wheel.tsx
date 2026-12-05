@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
-import { Bookmark, Gamepad2, Heart, History, ListPlus, NotebookPen, ThumbsUp } from "lucide-react";
+import { Bookmark, CircleCheck, Gamepad2, Heart, History, ListPlus, NotebookPen } from "lucide-react";
 import {
   canWant,
   GAME_STATUS_LABELS,
@@ -31,6 +31,8 @@ import { useStaleQuery } from "@/hooks/use-stale-query";
 import { apiFetch } from "@/lib/api-client";
 import { diaryKeys, fetchFavorites, type DiaryGame, type FavoriteEntry } from "@/lib/diary";
 import { createClient } from "@/lib/supabase/client";
+import { trackVote, voteBallot } from "@/lib/vote-ledger";
+import { upsertVote } from "@/lib/votes";
 import { shiftMonth } from "@/lib/utils";
 
 type ListRequest = { game: DiaryGame | null; open: boolean };
@@ -178,12 +180,10 @@ function gameMenu(
   async function vote(club: Club, month: string) {
     const voteMonth = shiftMonth(month, 1);
     const supabase = createClient(club.id);
-    const { error } = await supabase
-      .from("votes")
-      .upsert(
-        { club_id: club.id, user_id: userId!, game_id: game.id, vote_month: voteMonth, choice: "would_play" },
-        { onConflict: "user_id,game_id,vote_month" },
-      );
+    const ballot = voteBallot(club.id, userId, voteMonth);
+    const { error } = await trackVote(ballot, game.id, "would_play", () =>
+      upsertVote(supabase, { clubId: club.id, userId: userId!, gameId: game.id, voteMonth, choice: "would_play" }),
+    );
     if (error) return showError(error);
     void apiFetch("/api/push/voting-threshold", {
       method: "POST",
@@ -193,13 +193,9 @@ function gameMenu(
     show({
       message: `“Jogaria” em ${game.title} · ${club.name}`,
       undo: () =>
-        void supabase
-          .from("votes")
-          .delete()
-          .eq("user_id", userId!)
-          .eq("game_id", game.id)
-          .eq("vote_month", voteMonth)
-          .then(({ error: undoError }) => undoError && showError(undoError)),
+        void trackVote(ballot, game.id, null, () =>
+          supabase.from("votes").delete().eq("user_id", userId!).eq("game_id", game.id).eq("vote_month", voteMonth),
+        ).then(({ error: undoError }) => undoError && showError(undoError)),
     });
   }
 
@@ -217,7 +213,7 @@ function gameMenu(
     next({
       shape: "full",
       title: "Jogaria em qual clube?",
-      hub: icon(ThumbsUp),
+      hub: icon(CircleCheck),
       items: open.slice(0, 8).map(({ club }) => ({
         key: club.id,
         label: club.name,
@@ -248,7 +244,7 @@ function gameMenu(
       },
       { key: "list", label: "Adicionar a uma lista", short: "Lista", icon: icon(ListPlus) },
       ...(clubs.length
-        ? [{ key: "vote", label: "Jogaria na votação", short: "Votação", icon: icon(ThumbsUp) }]
+        ? [{ key: "vote", label: "Jogaria na votação", short: "Votação", icon: icon(CircleCheck) }]
         : []),
       ...extra.map(({ key, label, short, icon: node }) => ({ key, label, short, icon: node })),
     ],

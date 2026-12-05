@@ -1,6 +1,6 @@
 "use client";
 
-import { Crown, History, ThumbsUp } from "lucide-react";
+import { CircleCheck, Crown, History } from "lucide-react";
 import { cycleGameName, cyclePeriod } from "@clube-do-jogo/domain";
 import { ListRow, ListSection } from "@/components/ui/list";
 import { parseDay, type GameClubRelation } from "@/lib/diary";
@@ -23,7 +23,7 @@ function describe(relation: GameClubRelation) {
     return { title: cycleGameName(relation), detail: "Ciclo atual", Icon: Crown };
   if (relation.kind === "voting") {
     const count = relation.would_play || 0;
-    return { title: "Na votação", detail: `${count} ${count === 1 ? "jogaria" : "jogariam"}`, Icon: ThumbsUp };
+    return { title: "Na votação", detail: `${count} ${count === 1 ? "jogaria" : "jogariam"}`, Icon: CircleCheck };
   }
   const monthly = cyclePeriod(relation.started_at, relation.ends_at) === "month";
   return { title: cycleGameName(relation, { withYear: true }), detail: monthly ? "Ciclo encerrado" : shortMonth(relation.month), Icon: History };

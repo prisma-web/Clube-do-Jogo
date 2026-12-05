@@ -359,6 +359,7 @@ export const secretVotingLabels = {
 export const votingProgressLabels = {
   unvotedFilter: 'Não votei',
   quickVoting: 'Votação rápida',
+  quickVotingAction: 'Votar rápido',
   allVotedTitle: 'Você votou em todos os jogos',
   allVotedMessage: 'Quando entrar um jogo novo na votação, ele aparece aqui.',
   noneUnvoted: 'Você já votou em todos os jogos.',
@@ -370,4 +371,8 @@ export const votingProgressLabels = {
 
 export function pendingVotesLabel(count: number): string {
   return count === 1 ? 'Falta 1 jogo' : `Faltam ${count} jogos`;
+}
+
+export function pendingVotesMessage(count: number): string {
+  return `${pendingVotesLabel(count)} para você votar`;
 }

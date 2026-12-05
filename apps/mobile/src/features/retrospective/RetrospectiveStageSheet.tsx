@@ -20,6 +20,7 @@ import {
   type VoteChoice,
 } from '@clube-do-jogo/domain';
 import { Avatar } from '@/components/Avatar';
+import { voteChoiceIcon } from '@/components/vote-choice-options';
 import { radii, spacing, themedStyles, typography, useThemeColors, type ThemeColors } from '@/theme';
 import {
   barPercent,
@@ -160,7 +161,7 @@ function VoteEraBar({ stage }: { stage: RetrospectiveStage }) {
           <View style={styles.legend}>
             {choices.filter(choice => stage.voteCounts[choice] > 0).map(choice => (
               <View key={choice} style={styles.legendItem}>
-                <View style={[styles.legendDot, { backgroundColor: choiceColor(choice, colors) }]} />
+                <Ionicons name={voteChoiceIcon(choice)} size={14} color={choiceColor(choice, colors)} />
                 <Text style={styles.legendLabel}>{voteChoiceLabels[choice]} <Text style={styles.legendCount}>{stage.voteCounts[choice]}</Text></Text>
               </View>
             ))}
@@ -199,7 +200,7 @@ function PersonalDetails({ member, stage, scale }: { member: RetrospectivePerson
           ? 'Sem nota'
           : `${formatRating(stage.rating, scale)}${stage.ratingDelta !== null ? ` (${formatSignedScore(stage.ratingDelta, scale)} vs clube)` : ''}`}
       />
-      <DetailRow icon="checkbox-outline" label="Voto" value={showReason ? `${voteLabel} · ${voteReasonLabel(stage.myVoteReason)}` : voteLabel} />
+      <DetailRow icon={stage.myVote ? voteChoiceIcon(stage.myVote) : 'ellipse-outline'} label="Voto" value={showReason ? `${voteLabel} · ${voteReasonLabel(stage.myVoteReason)}` : voteLabel} />
       {member.isSelf ? (
         <DetailRow icon="lock-closed-outline" label="Anotações privadas" value={String(stage.notesCount ?? 0)} />
       ) : (
@@ -419,8 +420,8 @@ const useStyles = themedStyles(colors => ({
   voteTrack: { height: 10, borderRadius: radii.full, overflow: 'hidden', backgroundColor: colors.zinc800 },
   voteBar: { flexDirection: 'row', height: 10, gap: 2 },
   legend: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
-  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   legendDot: { width: 8, height: 8, borderRadius: radii.full },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   legendCount: { fontWeight: '800', color: colors.foreground },
   legendLabel: { ...typography.small, color: colors.zinc400 },
   runnerUp: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },

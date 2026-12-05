@@ -121,3 +121,25 @@ body,
   color: rgb(20 17 10);
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.4), 0 0 0 2px var(--bg-2);
 }
+
+.vote-deck-choice {
+  --lean: 0;
+  --touch: 0;
+  --lit: max(var(--lean), var(--touch));
+  --ink: light-dark(color-mix(in srgb, var(--tone) 26%, var(--label)), color-mix(in srgb, var(--tone) 70%, var(--label)));
+}
+.vote-deck-choice[data-choice='would_not_play'] { --lean: var(--lean-no, 0); }
+.vote-deck-choice[data-choice='neutral'] { --lean: var(--lean-mid, 0); }
+.vote-deck-choice[data-choice='would_play'] { --lean: var(--lean-yes, 0); }
+.vote-deck-disc {
+  background: color-mix(in srgb, var(--tone) calc(var(--lit) * 20%), var(--surface-card));
+  color: color-mix(in srgb, var(--ink) calc(var(--lit) * 100%), var(--label));
+  box-shadow:
+    0 10px 24px -10px rgb(0 0 0 / 0.45),
+    inset 0 0 0 1px color-mix(in srgb, var(--tone) calc(var(--lit) * 60%), var(--separator));
+}
+.vote-deck-choice:disabled .vote-deck-disc { color: var(--label-3); box-shadow: inset 0 0 0 1px var(--separator); }
+@media (hover: hover) {
+  .vote-deck-choice:enabled:hover { --touch: 0.6; }
+}
+.vote-deck-choice:enabled:active { --touch: 1; }

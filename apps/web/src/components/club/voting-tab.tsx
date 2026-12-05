@@ -25,7 +25,7 @@ import { cn, formatCycle, shiftMonth } from "@/lib/utils";
 import { useStaleQuery } from "@/hooks/use-stale-query";
 import {
   allVoted,
-  pendingVotesLabel,
+  pendingVotesMessage,
   rankingGroups,
   rankingPointsUnit,
   secretVotingLabels,
@@ -43,7 +43,9 @@ import {
 import { SecretVotingBanner } from "@/components/club/secret-voting";
 import { useVotePrivacy } from "@/hooks/use-vote-privacy";
 import { VoteParticipationSheet } from "@/components/club/vote-participation";
-import { requestQuickVoting } from "@/lib/quick-voting";
+import { isQuickVotingOpen, requestQuickVoting } from "@/lib/quick-voting";
+import { trackVote, voteBallot } from "@/lib/vote-ledger";
+import { upsertVote } from "@/lib/votes";
 import { useApp } from "@/components/app-provider";
 import { PreferenceParticipantsDialog } from "@/components/preference-participants-dialog";
 import { PlacementMedal } from "@/components/placement-medal";
@@ -246,6 +248,7 @@ export function VotingTab() {
   const selectedMonth = activeCycle?.month ?? chosenMonth;
   const isHistorical = activeCycle ? false : chosenIsHistorical;
   const voteMonth = shiftMonth(selectedMonth, 1);
+  const ballot = voteBallot(clubId, user?.id, voteMonth);
   const [limit, setLimit] = useState(PAGE_SIZE);
   const toast = useToast();
   const optimistic = useQuietOptimistic();
@@ -397,17 +400,16 @@ export function VotingTab() {
             () => rankingQuery.setData(revertChange),
             () => rankingQuery.setData(applyChange),
             () =>
-              supabase.from("votes").upsert(
-                {
-                  club_id: clubId!,
-                  user_id: user!.id,
-                  game_id: item.game.id,
-                  vote_month: voteMonth,
+              trackVote(ballot, item.game.id, restored, () =>
+                upsertVote(supabase, {
+                  clubId: clubId!,
+                  userId: user!.id,
+                  gameId: item.game.id,
+                  voteMonth,
                   choice: restored,
-                  reason: restored === "would_not_play" ? previousRow.myReason : null,
-                  reason_text: restored === "would_not_play" ? previousRow.myReasonText : null,
-                },
-                { onConflict: "user_id,game_id,vote_month" },
+                  reason: previousRow.myReason,
+                  reasonText: previousRow.myReasonText,
+                }),
               ),
           );
         },
@@ -418,29 +420,19 @@ export function VotingTab() {
       offerUndo();
       return;
     }
-    const request = choice
-      ? supabase.from("votes").upsert(
-          {
-            club_id: clubId!,
-            user_id: user!.id,
-            game_id: item.game.id,
-            vote_month: voteMonth,
-            choice,
-            reason: choice === "would_not_play" ? reason : null,
-            reason_text: choice === "would_not_play" ? reasonText : null,
-          },
-          { onConflict: "user_id,game_id,vote_month" },
-        )
-      : supabase
-          .from("votes")
-          .delete()
-          .eq("user_id", user!.id)
-          .eq("game_id", item.game.id)
-          .eq("vote_month", voteMonth);
+    const request = () =>
+      choice
+        ? upsertVote(supabase, { clubId: clubId!, userId: user!.id, gameId: item.game.id, voteMonth, choice, reason, reasonText })
+        : supabase
+            .from("votes")
+            .delete()
+            .eq("user_id", user!.id)
+            .eq("game_id", item.game.id)
+            .eq("vote_month", voteMonth);
     const saved = await optimistic(
       () => rankingQuery.setData(applyChange),
       () => rankingQuery.setData(revertChange),
-      () => request,
+      () => trackVote(ballot, item.game.id, choice, request),
     );
     if (saved) {
       if (secretHidden) void rankingQuery.refresh();
@@ -497,17 +489,8 @@ export function VotingTab() {
       () => rankingQuery.setData(addItem),
       () => rankingQuery.setData(removeItem),
       () =>
-        supabase.from("votes").upsert(
-          {
-            club_id: clubId!,
-            user_id: user!.id,
-            game_id: game.id,
-            vote_month: voteMonth,
-            choice,
-            reason: choice === "would_not_play" ? reason : null,
-            reason_text: choice === "would_not_play" ? reasonText : null,
-          },
-          { onConflict: "user_id,game_id,vote_month" },
+        trackVote(ballot, game.id, choice, () =>
+          upsertVote(supabase, { clubId: clubId!, userId: user!.id, gameId: game.id, voteMonth, choice, reason, reasonText }),
         ),
     );
     if (saved) {
@@ -591,7 +574,7 @@ export function VotingTab() {
     const previous = lastProgress.current;
     const current = { ballot: progressKey, total: progress.total, voted: progress.voted, pending: progress.pending };
     lastProgress.current = current;
-    if (justFinishedVoting(previous, current)) toast.show({ message: votingProgressLabels.allVotedTitle });
+    if (justFinishedVoting(previous, current) && !isQuickVotingOpen()) toast.show({ message: votingProgressLabels.allVotedTitle });
   }, [loaded, progress.pending, progress.total, progress.voted, progressKey, toast]);
   const onBallot = !noCycleYet && loaded && ranking.length > 0;
   const cycleLabel = formatCycle(cycles, selectedMonth);
@@ -636,11 +619,30 @@ export function VotingTab() {
         <SecretVotingBanner state={privacy.state} onChanged={votePrivacy.setData} />
       )}
 
-      {onBallot && !locked && !votePrivacy.loading && allVoted(progress) && (
+      {onBallot && !locked && !votePrivacy.loading && (allVoted(progress) ? (
         <Notice tone="success" title={votingProgressLabels.allVotedTitle}>
           {votingProgressLabels.allVotedMessage}
         </Notice>
-      )}
+      ) : progress.pending > 0 && (
+        <div role="status" className="card flex items-center gap-3 py-3 pl-4 pr-3">
+          <div className="min-w-0 flex-1">
+            <p className="text-subhead font-semibold text-label">{pendingVotesMessage(progress.pending)}</p>
+            <div
+              aria-hidden
+              className="mt-2 h-1 overflow-hidden rounded-full bg-fill-3"
+            >
+              <div
+                className="h-full rounded-full bg-accent transition-[width] duration-300"
+                style={{ width: `${(progress.voted / progress.total) * 100}%` }}
+              />
+            </div>
+          </div>
+          <Button size="sm" onClick={requestQuickVoting} className="h-9 shrink-0">
+            <Zap aria-hidden className="size-4" />
+            {votingProgressLabels.quickVotingAction}
+          </Button>
+        </div>
+      ))}
 
       {!noCycleYet && !(rankingQuery.data && !ranking.length) && (
         <div className="space-y-3">
@@ -667,7 +669,7 @@ export function VotingTab() {
             className="flex w-full"
           />
           {onBallot && (
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center justify-between gap-2">
               <Chip
                 selected={onlyUnvoted}
                 onClick={() => {
@@ -678,15 +680,8 @@ export function VotingTab() {
                 {votingProgressLabels.unvotedFilter}
                 <span className="tabular">· {progress.pending}</span>
               </Chip>
-              {!locked && progress.pending > 0 && (
-                <Button size="sm" variant="tinted" onClick={requestQuickVoting}>
-                  <Zap aria-hidden className="size-4" />
-                  {votingProgressLabels.quickVoting}
-                  <span className="tabular font-normal">· {pendingVotesLabel(progress.pending)}</span>
-                </Button>
-              )}
               {isAdmin && !isDemo && (
-                <Button size="sm" variant="plain" className="ml-auto" onClick={() => setParticipationOpen(true)}>
+                <Button size="sm" variant="plain" className="-mr-2 h-9" onClick={() => setParticipationOpen(true)}>
                   <Users aria-hidden className="size-4" />
                   {votingProgressLabels.participation}
                 </Button>

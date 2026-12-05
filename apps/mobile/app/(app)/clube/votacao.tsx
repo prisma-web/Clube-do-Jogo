@@ -13,7 +13,7 @@ import { PlacementMedal } from '@/components/PlacementMedal';
 import { PreferenceButtons } from '@/components/PreferenceButtons';
 import { Sheet, SheetScrollView } from '@/components/Sheet';
 import { VoteParticipantsSheet } from '@/components/VoteParticipantsSheet';
-import { VoteReasonSheet, voteReasonLabel } from '@/components/VoteReasonSheet';
+import { voteReasonLabel } from '@/components/VoteReasonSheet';
 import { EmptyState, ErrorState, LoadingState } from '@/components/StateViews';
 import { formatMonth, shiftMonth } from '@/lib/format';
 import { getRankingFormula } from '@/platform/config';
@@ -22,7 +22,8 @@ import { useApp } from '@/state/app-provider';
 import { NoClubState } from '@/features/clubs';
 import { VotingDeckGate } from '@/features/voting/VotingDeckGate';
 import { VoteParticipationSheet } from '@/features/voting/VoteParticipationSheet';
-import { justFinishedVoting, unvotedGroups, type BallotProgress } from '@clube-do-jogo/domain';
+import { useVoteReasonPrompt } from '@/features/voting/use-vote-reason';
+import { justFinishedVoting, pendingVotesMessage, unvotedGroups, type BallotProgress } from '@clube-do-jogo/domain';
 import { useBacklog, useRanking, useSetVotesRevealed, useVote, useVotePrivacy } from '@/state/queries';
 import { usePersistentState } from '@/hooks/use-persistent-state';
 import { decorPanel, decorSquare, pressedStyle, themedStyles, useThemeColors, radii, spacing, typography } from '@/theme';
@@ -30,7 +31,6 @@ import { AvatarStack } from '@/features/club/CycleHero';
 import {
   allVoted,
   emptyChoiceProfiles,
-  pendingVotesLabel,
   rankingGroups,
   rankingPointsUnit,
   secretVotingLabels,
@@ -42,7 +42,6 @@ import {
   type RankingItem,
   type RankingView,
   type VoteChoice,
-  type VoteReason,
 } from '@clube-do-jogo/domain';
 import { gameCoverUrl } from '@/lib/media';
 
@@ -112,8 +111,13 @@ function RankingContent() {
   const [seenProgress, setSeenProgress] = useState<BallotProgress | null>(null);
   const [feedback, setFeedback] = useState<{ text: string } | null>(null);
   const closeFeedback = useCallback(() => setFeedback(null), []);
-  const [reasonTarget, setReasonTarget] = useState<{ item?: RankingItem; game?: Game } | null>(null);
-  const [reasonToken, setReasonToken] = useState(0);
+  const reasonPrompt = useVoteReasonPrompt<{ item?: RankingItem; game?: Game }>({
+    initial: target => ({ reason: target.item?.myReason, text: target.item?.myReasonText }),
+    onConfirm: (target, answer) => {
+      if (target.item) vote.mutate({ gameId: target.item.game.id, choice: 'would_not_play', ...answer });
+      else if (target.game) vote.mutate({ gameId: target.game.id, game: target.game, choice: 'would_not_play', ...answer });
+    },
+  });
   const [addSheetOpen, setAddSheetOpen] = useState(false);
   const [participantsTarget, setParticipantsTarget] = useState<{ item: RankingItem; choice: VoteChoice } | null>(null);
   const [actionsTarget, setActionsTarget] = useState<RankingItem | null>(null);
@@ -179,8 +183,7 @@ function RankingContent() {
         vote.mutate({ gameId: item.game.id, choice: null });
         return;
       }
-      setReasonToken(token => token + 1);
-      setReasonTarget({ item });
+      reasonPrompt.ask({ item });
       return;
     }
     vote.mutate({ gameId: item.game.id, choice: item.myChoice === choice ? null : choice });
@@ -194,22 +197,10 @@ function RankingContent() {
       return;
     }
     if (choice === 'would_not_play') {
-      setReasonToken(token => token + 1);
-      setReasonTarget({ game });
+      reasonPrompt.ask({ game });
       return;
     }
     vote.mutate({ gameId: game.id, game, choice });
-  }
-
-  function confirmReason(reason: VoteReason, reasonText: string | null) {
-    if (!reasonTarget) return;
-    const target = reasonTarget;
-    setReasonTarget(null);
-    if (target.item) {
-      vote.mutate({ gameId: target.item.game.id, choice: 'would_not_play', reason, reasonText: reasonText ?? undefined });
-    } else if (target.game) {
-      vote.mutate({ gameId: target.game.id, game: target.game, choice: 'would_not_play', reason, reasonText: reasonText ?? undefined });
-    }
   }
 
   function addToLibrary(item: RankingItem) {
@@ -376,6 +367,12 @@ function RankingContent() {
               ) : null}
             </View>
           ) : null}
+          {openBallot && progress.pending > 0 ? (
+            <View style={styles.statusCard}>
+              <Text style={[styles.completedTitle, styles.statusText]}>{pendingVotesMessage(progress.pending)}</Text>
+              <Button label={votingProgressLabels.quickVotingAction} onPress={() => setDeckRun(run => run + 1)} />
+            </View>
+          ) : null}
           {completed ? (
             <View style={styles.completedNotice}>
               <Ionicons name="checkmark-circle" size={20} color={colors.emerald400} />
@@ -385,16 +382,18 @@ function RankingContent() {
               </View>
             </View>
           ) : null}
-          {(openBallot && progress.pending > 0) || canSeeParticipation ? (
-            <View style={styles.ballotActions}>
-              {openBallot && progress.pending > 0 ? (
-                <Button
-                  label={`${votingProgressLabels.quickVoting} · ${pendingVotesLabel(progress.pending)}`}
-                  onPress={() => setDeckRun(run => run + 1)}
+          {(showFilters && !isHistorical) || canSeeParticipation ? (
+            <View style={styles.ballotRow}>
+              {showFilters && !isHistorical ? (
+                <Chip
+                  label={votingProgressLabels.unvotedFilter}
+                  icon="ellipse-outline"
+                  selected={onlyUnvoted}
+                  onPress={toggleUnvoted}
                 />
-              ) : null}
+              ) : <View />}
               {canSeeParticipation ? (
-                <Button variant="secondary" label={votingProgressLabels.participation} onPress={() => setParticipationOpen(true)} />
+                <Chip label={votingProgressLabels.participation} icon="people-outline" selected={false} onPress={() => setParticipationOpen(true)} />
               ) : null}
             </View>
           ) : null}
@@ -421,14 +420,6 @@ function RankingContent() {
                     onPress={() => changeView(item.value)}
                   />
                 ))}
-                {!isHistorical ? (
-                  <Chip
-                    label={`${votingProgressLabels.unvotedFilter} · ${progress.pending}`}
-                    icon="ellipse-outline"
-                    selected={onlyUnvoted}
-                    onPress={toggleUnvoted}
-                  />
-                ) : null}
               </View>
             </>
           ) : null}
@@ -451,14 +442,7 @@ function RankingContent() {
           </Pressable>
         ) : null}
 
-        <VoteReasonSheet
-          key={reasonToken}
-          visible={Boolean(reasonTarget)}
-          initialReason={reasonTarget?.item?.myReason}
-          initialText={reasonTarget?.item?.myReasonText}
-          onClose={() => setReasonTarget(null)}
-          onConfirm={confirmReason}
-        />
+        {reasonPrompt.sheet}
 
         <AddGameToVoteSheet
           visible={addSheetOpen && !locked}
@@ -527,7 +511,9 @@ const useStyles = themedStyles((colors, { decor }) => ({
   completedNotice: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm, padding: spacing.md, marginBottom: spacing.md, borderRadius: radii.lg, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.surfaceSoft },
   completedText: { flex: 1, gap: 2 },
   completedTitle: { ...typography.h3, color: colors.foreground },
-  ballotActions: { gap: spacing.sm, marginBottom: spacing.md },
+  statusCard: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.md, marginBottom: spacing.md, borderRadius: radii.lg, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.surfaceSoft },
+  statusText: { flex: 1 },
+  ballotRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, marginBottom: spacing.md },
   privacyBanner: { gap: spacing.sm, padding: spacing.md, marginBottom: spacing.md, borderRadius: radii.lg, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.surfaceSoft },
   privacyHeading: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   privacyTitle: { ...typography.h3, flex: 1, color: colors.foreground },
