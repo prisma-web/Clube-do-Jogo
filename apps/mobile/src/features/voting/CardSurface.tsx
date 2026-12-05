@@ -126,14 +126,14 @@ export function Lettered({ children, size, style, numberOfLines, color = '#fffff
   return (
     <View>
       <Text
-        style={[base, styles.copy, { color: DROP, top: size * 0.075 + d * 0.5, left: 0, textShadowColor: 'rgba(0,0,0,0.62)', textShadowOffset: { width: 0, height: size * 0.08 }, textShadowRadius: size * 0.4 }]}
+        style={[base, styles.copy, { color: DROP, top: size * 0.075 + d * 0.5, left: 0, right: 0, textShadowColor: 'rgba(0,0,0,0.62)', textShadowOffset: { width: 0, height: size * 0.08 }, textShadowRadius: size * 0.4 }]}
         numberOfLines={numberOfLines}
         aria-hidden
       >
         {children}
       </Text>
       {OUTLINE_DIRECTIONS.map(([x, y]) => (
-        <Text key={`${x}:${y}`} style={[base, styles.copy, { color: INK, left: x * d, top: y * d }]} numberOfLines={numberOfLines} aria-hidden>
+        <Text key={`${x}:${y}`} style={[base, styles.copy, { color: INK, left: x * d, right: -x * d, top: y * d }]} numberOfLines={numberOfLines} aria-hidden>
           {children}
         </Text>
       ))}
@@ -148,5 +148,5 @@ const styles = StyleSheet.create({
   face: { position: 'absolute', left: CARD_EDGE, top: CARD_EDGE, right: CARD_EDGE, bottom: CARD_EDGE, overflow: 'hidden', backgroundColor: '#0c0c11' },
   rim: { boxShadow: 'inset 0 0 0 1px rgba(255,255,255,0.09), inset 0 1px 0 rgba(255,255,255,0.16)' },
   hatchB: { opacity: 0.3 },
-  copy: { position: 'absolute', width: '100%' },
+  copy: { position: 'absolute' },
 });

@@ -52,7 +52,7 @@ import { useAutoModalTurn } from '@/features/auto-modal-turn';
 import { useVoteReasonPrompt } from './use-vote-reason';
 import { gameCoverUrl } from '@/lib/media';
 import { cardAccessibilityLabel, QuickVoteCardFace, type CardArt } from './QuickVoteCardFace';
-import { cardRadius } from './CardSurface';
+import { cardRadius, cardTextures } from './CardSurface';
 import { cardTilt } from './card-paint';
 import { DeckEntrance } from './DeckEntrance';
 import { entranceTotal, phase, stackDim, STACK_DROP, STACK_SHRINK, STACK_TILT } from './deck-entrance';
@@ -85,6 +85,7 @@ const MAX_TILT_Y = 19;
 const CARD_PERSPECTIVE = 900;
 const buttonEasing = Easing.bezierFn(0.2, 0.8, 0.2, 1);
 const topEasing = Easing.bezierFn(0, 0, 0.58, 1);
+const CARD_WARMUP = [cardTextures.back, cardTextures.stars, cardTextures.gemRimSilver, cardTextures.gemFill];
 const FALLBACK_ART: CardArt = { kind: 'ready', layout: 'full', ratio: 0 };
 
 type Role = 'top' | 'behind' | 'outgoing';
@@ -265,10 +266,19 @@ export function VotingDeckGate({ requested = false }: { requested?: boolean }) {
       return;
     }
     clock.set(0);
-    clock.set(withTiming(total, { duration: total, easing: Easing.linear }, finished => {
-      if (finished) scheduleOnRN(onDealt);
-    }));
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => {
+        clock.set(withTiming(total, { duration: total, easing: Easing.linear }, finished => {
+          if (finished) scheduleOnRN(onDealt);
+        }));
+      });
+    });
+    return () => cancelAnimationFrame(frame);
   }, [clock, deck.entrance, onDealt, reduceMotion]);
+
+  useEffect(() => {
+    void Promise.all(CARD_WARMUP.map(asset => Image.loadAsync(asset))).catch(() => {});
+  }, []);
 
   const topBarStyle = useAnimatedStyle(() => {
     const t = clock.get();
@@ -363,7 +373,7 @@ export function VotingDeckGate({ requested = false }: { requested?: boolean }) {
               </View>
             ) : cardWidth > 0 ? (
               <View style={{ width: cardWidth, height: cardHeight }}>
-                <View style={[StyleSheet.absoluteFill, dealing && styles.waiting]}>
+                <View style={[StyleSheet.absoluteFill, deck.entrance !== 'dealt' && styles.waiting]}>
                 {layers.map(layer => (
                   <DeckCard
                     key={layer.item.game.id}
@@ -689,7 +699,7 @@ function DeckCard({ item, art, depth, role, held, exit, interactive, allowRight,
         }}
         testID={isTop ? 'voting-deck-card' : undefined}
       >
-        <QuickVoteCardFace item={item} layout={art.kind === 'ready' ? art.layout : 'full'} ratio={art.kind === 'ready' ? art.ratio : 0} width={width} tilt={tilt} />
+        <QuickVoteCardFace item={item} layout={art.kind === 'ready' ? art.layout : 'full'} ratio={art.kind === 'ready' ? art.ratio : 0} width={width} tilt={tilt} foil={front} />
         <Animated.View pointerEvents="none" style={[styles.dim, { borderRadius: radius }, dimStyle]} />
         {front ? (
           <>

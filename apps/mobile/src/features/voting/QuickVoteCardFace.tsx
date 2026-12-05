@@ -42,7 +42,7 @@ function YearGem({ year, hue, gold, unit }: { year: number; hue: number; gold: b
       <Image source={cardTextures.gemFill} style={box} contentFit="fill" tintColor={paint.low} transition={0} />
       <Image source={cardTextures.gemGlow} style={box} contentFit="fill" tintColor={paint.high} transition={0} />
       <Image source={cardTextures.gemShine} style={box} contentFit="fill" transition={0} />
-      <Lettered size={unit * 5.5} style={styles.year}>{String(year)}</Lettered>
+      <Lettered size={unit * 5.5} numberOfLines={1} style={styles.year}>{String(year)}</Lettered>
     </View>
   );
 }
@@ -93,7 +93,7 @@ function ConsoleLine({ facts, gold, unit }: { facts: GameCardFacts; gold: boolea
               ]}
             />
           ) : null}
-          <Lettered size={size} style={styles.console}>{platform.toUpperCase()}</Lettered>
+          <Lettered size={size} numberOfLines={1} style={styles.console}>{platform.toUpperCase()}</Lettered>
         </View>
       ))}
       {facts.morePlatforms ? (
@@ -198,12 +198,13 @@ function Window({ uri, ratio, bleed, stage, unit }: { uri: string; ratio: number
   );
 }
 
-export const QuickVoteCardFace = memo(function QuickVoteCardFace({ item, layout, ratio, width, tilt }: {
+export const QuickVoteCardFace = memo(function QuickVoteCardFace({ item, layout, ratio, width, tilt, foil = true }: {
   item: RankingItem;
   layout: QuickCardLayout;
   ratio: number;
   width: number;
   tilt: Tilt | null;
+  foil?: boolean;
 }) {
   const height = width * QUICK_CARD_HEIGHT_RATIO;
   const unit = width / 100;
@@ -222,20 +223,20 @@ export const QuickVoteCardFace = memo(function QuickVoteCardFace({ item, layout,
       {layout === 'full' ? (
         <>
           <Image source={{ uri: cover }} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition={{ left: '50%', top: '40%' }} transition={0} />
-          {paint.band.length ? <FrameBand layers={paint.band} width={width} height={height} unit={unit} tilt={tilt} /> : null}
+          {foil && paint.band.length ? <FrameBand layers={paint.band} width={width} height={height} unit={unit} tilt={tilt} /> : null}
           <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.shadeA]} />
         </>
       ) : (
         <>
           <Image source={{ uri: cover }} style={[StyleSheet.absoluteFill, styles.blurred]} contentFit="cover" blurRadius={unit * 5} transition={0} />
           <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.dimB]} />
-          <FoilStack layers={paint.under} width={width} height={height} tilt={tilt} />
+          {foil ? <FoilStack layers={paint.under} width={width} height={height} tilt={tilt} /> : null}
           {stage ? <Window uri={cover} ratio={ratio} bleed={layout === 'bleed'} stage={stage} unit={unit} /> : null}
         </>
       )}
-      <FoilStack layers={paint.art} width={width} height={height} tilt={tilt} />
+      {foil ? <FoilStack layers={paint.art} width={width} height={height} tilt={tilt} /> : null}
       <Lettering item={item} facts={facts} gold={paint.gold} hue={style.hue} unit={unit} onStage={onStage} />
-      <Glare width={width} height={height} tilt={tilt} />
+      {foil ? <Glare width={width} height={height} tilt={tilt} /> : null}
     </CardShell>
   );
 });

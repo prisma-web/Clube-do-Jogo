@@ -1,7 +1,9 @@
-import { StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 import { QUICK_DECK_ENTRANCE as E, quickCardSeed, type RankingItem } from '@clube-do-jogo/domain';
-import { cardRadius } from './CardSurface';
+import { Image } from 'expo-image';
+import { gameCoverUrl } from '@/lib/media';
+import { cardRadius, CARD_EDGE } from './CardSurface';
 import { QuickVoteCardBack } from './QuickVoteCardBack';
 import { QuickVoteCardFace, type CardArt } from './QuickVoteCardFace';
 import {
@@ -20,6 +22,7 @@ import {
 
 const dealEasing = Easing.bezierFn(0.18, 0.9, 0.28, 1.04);
 const fanEasing = Easing.bezierFn(0.3, 1.25, 0.5, 1);
+const FULL_FACES = 3;
 const fadeEasing = Easing.bezierFn(0, 0, 0.58, 1);
 
 export interface EntranceCard {
@@ -83,7 +86,11 @@ function PileSide({ card, depth, index, side, width, height, clock, reduced }: {
   const radius = cardRadius(width);
   return (
     <Animated.View pointerEvents="none" style={[styles.side, sideStyle]}>
-      {side === 'front' ? (
+      {side === 'front' && depth >= FULL_FACES ? (
+        <View style={[styles.plain, { borderRadius: radius }]}>
+          <Image source={{ uri: gameCoverUrl(card.item.game.image_url) }} style={[styles.plainCover, { borderRadius: radius - CARD_EDGE }]} contentFit="cover" transition={0} />
+        </View>
+      ) : side === 'front' ? (
         <>
           <QuickVoteCardFace
             item={card.item}
@@ -91,11 +98,12 @@ function PileSide({ card, depth, index, side, width, height, clock, reduced }: {
             ratio={card.art.kind === 'ready' ? card.art.ratio : 0}
             width={width}
             tilt={null}
+            foil={depth === 0}
           />
           {depth > 0 ? <Animated.View style={[styles.dim, { borderRadius: radius }, dimStyle]} /> : null}
         </>
       ) : (
-        <QuickVoteCardBack width={width} tilt={null} />
+        <QuickVoteCardBack width={width} tilt={null} foil={false} />
       )}
     </Animated.View>
   );
@@ -128,4 +136,6 @@ export function DeckEntrance({ cards, width, height, clock, reduced }: {
 const styles = StyleSheet.create({
   side: { ...StyleSheet.absoluteFill, backfaceVisibility: 'hidden' },
   dim: { ...StyleSheet.absoluteFill, backgroundColor: '#000000' },
+  plain: { flex: 1, backgroundColor: '#8d929c', overflow: 'hidden' },
+  plainCover: { ...StyleSheet.absoluteFill, margin: CARD_EDGE },
 });
