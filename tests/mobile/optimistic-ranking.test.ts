@@ -50,3 +50,10 @@ test('only a brand-new vote counts as new for the threshold push', () => {
   assert.equal(isNewVote([mine, unvoted], { gameId: 'outside', choice: 'neutral' }), true);
   assert.equal(isNewVote([mine], { gameId: mine.game.id, choice: null }), false);
 });
+
+test('in a secret ballot, removing my only visible vote keeps the game listed', () => {
+  const mine = row(1, me);
+  const next = optimisticRanking([mine], { gameId: mine.game.id, choice: null }, me, 'preference', { keepEmpty: true });
+  assert.deepEqual(next?.map(item => item.game.id), [mine.game.id]);
+  assert.equal(next?.[0].myChoice, null);
+});

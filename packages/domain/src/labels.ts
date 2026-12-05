@@ -327,3 +327,26 @@ export const libraryVisibilityLabels: Readonly<Record<'private' | 'club_members'
   club_members: 'Meus clubes',
   private: 'Só eu',
 };
+
+export const secretVotingLabels = {
+  setting: 'Voto secreto',
+  settingDescription:
+    'Cada pessoa vê só os próprios votos. A colocação e os votos dos outros aparecem quando um administrador revelar, e aí os votos ficam trancados.',
+  hiddenTitle: 'Votação secreta',
+  hiddenMessage: 'Você vê só os seus votos. O ranking aparece quando um administrador revelar.',
+  revealedTitle: 'Votos revelados',
+  revealedMessage: 'Os votos estão trancados. Um administrador pode escondê-los de novo para liberar mudanças.',
+  hiddenVotes: 'Votos secretos',
+  alphabeticalView: 'A–Z',
+  listTitle: 'Jogos na votação',
+  reveal: 'Revelar votos',
+  hide: 'Esconder e destrancar',
+  revealConfirmTitle: 'Revelar os votos?',
+  revealConfirmMessage: 'Todos passam a ver o ranking e os votos, que ficam trancados até você esconder de novo. O clube recebe um aviso.',
+  hideConfirmTitle: 'Esconder os votos?',
+  hideConfirmMessage: 'O ranking volta a ficar secreto e todos podem mudar o voto de novo.',
+  revealed: 'Votos revelados. O clube foi avisado.',
+  hidden: 'Votos escondidos. A votação está aberta de novo.',
+  enabled: 'Voto secreto ativado.',
+  disabled: 'Voto aberto ativado.',
+} as const;

@@ -10,6 +10,8 @@ import {
   isVoteChoice,
   legacyPlaytimePoints,
   normalizeAvatarCrop,
+  OPEN_VOTE_PRIVACY,
+  parseVotePrivacy,
   rankingScore,
   shiftMonth,
   transitionProgress,
@@ -36,6 +38,7 @@ import type {
   UserPlatform,
   VoteChoice,
   VoteParticipant,
+  VotePrivacy,
   VoteReason,
 } from '@clube-do-jogo/domain';
 import { readApiJson, type ApiTransport } from './api';
@@ -742,6 +745,38 @@ export class DataClient {
       const cycles = (data || []) as unknown as ClubCycle[];
       const activeMonth = cycles.find(cycle => cycle.status === 'active')?.month || cycles[0]?.month || '';
       return { cycles, months: cycles.map(cycle => cycle.month), activeMonth };
+    });
+  }
+
+  async readVotePrivacy(isDemo: boolean): Promise<VotePrivacy> {
+    if (isDemo) return OPEN_VOTE_PRIVACY;
+    return withDataErrors('ler voto secreto', 'Não foi possível carregar a privacidade da votação.', async () => {
+      const { data, error } = await this.client('ler voto secreto')
+        .rpc('club_vote_privacy', { target_club: this.requireClub('ler voto secreto') });
+      if (error) throw error;
+      return parseVotePrivacy(data);
+    });
+  }
+
+  async setVotesRevealed(revealed: boolean): Promise<VotePrivacy> {
+    return withDataErrors(revealed ? 'revelar votos' : 'esconder votos', revealed ? 'Não foi possível revelar os votos.' : 'Não foi possível esconder os votos.', async () => {
+      const operation = revealed ? 'revelar votos' : 'esconder votos';
+      const { data, error } = await this.client(operation)
+        .rpc('set_club_votes_revealed', { target_club: this.requireClub(operation), revealed });
+      if (error) throw error;
+      return parseVotePrivacy(data);
+    });
+  }
+
+  async setSecretVoting(enabled: boolean): Promise<void> {
+    await withDataErrors('mudar voto secreto', 'Não foi possível mudar o voto secreto.', async () => {
+      const { data, error } = await this.client('mudar voto secreto')
+        .from('club_settings')
+        .update({ secret_voting: enabled })
+        .eq('club_id', this.requireClub('mudar voto secreto'))
+        .select('club_id');
+      if (error) throw error;
+      if (!data?.length) throw new DataError('mudar voto secreto', 'Só administradores mudam o voto secreto.');
     });
   }
 

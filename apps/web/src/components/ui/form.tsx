@@ -138,14 +138,17 @@ export function Notice({
   children,
   action,
   className,
+  icon,
 }: {
+  icon?: React.ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
   tone?: keyof typeof noticeTones;
   title?: React.ReactNode;
   children?: React.ReactNode;
   action?: React.ReactNode;
   className?: string;
 }) {
-  const { Icon, color } = noticeTones[tone];
+  const { Icon: ToneIcon, color } = noticeTones[tone];
+  const Icon = icon ?? ToneIcon;
   return (
     <div
       role={tone === "error" ? "alert" : "status"}

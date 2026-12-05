@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 export function VoteButtons({
   value,
   counts,
+  hideCounts = false,
   closed = false,
   tinted = false,
   wouldPlayBlocked = false,
@@ -13,6 +14,7 @@ export function VoteButtons({
 }: {
   value: VoteChoice | null;
   counts?: Record<VoteChoice, number>;
+  hideCounts?: boolean;
   closed?: boolean;
   tinted?: boolean;
   wouldPlayBlocked?: boolean;
@@ -24,7 +26,7 @@ export function VoteButtons({
       {voteChoiceOptions.map((option) => {
         const active = value === option.value;
         const blocked = option.value === "would_play" && wouldPlayBlocked && !active;
-        const count = counts?.[option.value];
+        const count = hideCounts ? undefined : counts?.[option.value];
         return (
           <button
             key={option.value}
@@ -45,7 +47,7 @@ export function VoteButtons({
               active || (tinted && !blocked) ? "tone-soft tone-text" : "bg-fill-4 text-label-2 hover:bg-fill-3 hover:text-label",
             )}
           >
-            <option.Icon aria-hidden className={cn("size-4 shrink-0", active && "fill-current/20", blocked && "opacity-70")} />
+            <option.Icon aria-hidden className={cn("size-4 shrink-0", hideCounts && "max-[420px]:hidden", active && "fill-current/20", blocked && "opacity-70")} />
             <span
               className={cn(
                 "truncate leading-4",

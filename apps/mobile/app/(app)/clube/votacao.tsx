@@ -1,11 +1,14 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Animated, Easing, FlatList, Pressable, Text, TextInput, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Alert, Animated, Easing, FlatList, Pressable, Text, TextInput, View } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { Stack, useRouter } from 'expo-router';
 import { Screen } from '@/components/Screen';
 import { AddGameToVoteSheet } from '@/components/AddGameToVoteSheet';
+import { Button } from '@/components/Button';
 import { Chip } from '@/components/Chip';
+import { SheetRow } from '@/components/SheetRow';
+import { Snackbar } from '@/components/Snackbar';
 import { SwipePanels } from '@/components/SwipeTabs';
 import { PlacementMedal } from '@/components/PlacementMedal';
 import { PreferenceButtons } from '@/components/PreferenceButtons';
@@ -19,7 +22,7 @@ import { useClubGameAdminAction } from '@/features/admin';
 import { useApp } from '@/state/app-provider';
 import { NoClubState } from '@/features/clubs';
 import { VotingDeckGate } from '@/features/voting/VotingDeckGate';
-import { useBacklog, useRanking, useVote } from '@/state/queries';
+import { useBacklog, useRanking, useSetSecretVoting, useSetVotesRevealed, useVote, useVotePrivacy } from '@/state/queries';
 import { usePersistentState } from '@/hooks/use-persistent-state';
 import { decorPanel, decorSquare, pressedStyle, themedStyles, useThemeColors, radii, spacing, typography } from '@/theme';
 import { AvatarStack } from '@/features/club/CycleHero';
@@ -27,6 +30,7 @@ import {
   emptyChoiceProfiles,
   rankingGroups,
   rankingPointsUnit,
+  secretVotingLabels,
   voteChoices,
   type Game,
   type RankingGroup,
@@ -86,12 +90,21 @@ function RankingContent() {
   const colors = useThemeColors();
   const styles = useStyles();
   const router = useRouter();
-  const { userId, clubId, isAdmin, isHistorical, selectedMonth } = useApp();
+  const { userId, clubId, isAdmin, isDemo, isHistorical, selectedMonth } = useApp();
   const voteMonth = shiftMonth(selectedMonth, 1);
   const rankingQuery = useRanking();
   const vote = useVote();
   const backlog = useBacklog();
   const clubGameAdmin = useClubGameAdminAction();
+  const privacy = useVotePrivacy();
+  const setRevealed = useSetVotesRevealed();
+  const setSecret = useSetSecretVoting();
+  const { hidden, locked } = privacy;
+  const closed = isHistorical || locked;
+  const canManagePrivacy = isAdmin && !isDemo && !isHistorical;
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [feedback, setFeedback] = useState<{ text: string } | null>(null);
+  const closeFeedback = useCallback(() => setFeedback(null), []);
   const [reasonTarget, setReasonTarget] = useState<{ item?: RankingItem; game?: Game } | null>(null);
   const [reasonToken, setReasonToken] = useState(0);
   const [addSheetOpen, setAddSheetOpen] = useState(false);
@@ -103,9 +116,9 @@ function RankingContent() {
 
   const ranking = useMemo(() => rankingQuery.data ?? [], [rankingQuery.data]);
   const groupsByView = useMemo<Record<RankingView, RankingGroup[]>>(() => ({
-    ranking: rankingGroups(ranking, 'ranking', rankingSearch),
-    recent: rankingGroups(ranking, 'recent', rankingSearch),
-  }), [ranking, rankingSearch]);
+    ranking: rankingGroups(ranking, 'ranking', rankingSearch, { secret: hidden }),
+    recent: rankingGroups(ranking, 'recent', rankingSearch, { secret: hidden }),
+  }), [hidden, ranking, rankingSearch]);
 
   function changeSearch(value: string) {
     setRankingSearch(value);
@@ -117,8 +130,32 @@ function RankingContent() {
     setShowAll(false);
   }
 
+  function changeRevealed(revealed: boolean) {
+    Alert.alert(
+      revealed ? secretVotingLabels.revealConfirmTitle : secretVotingLabels.hideConfirmTitle,
+      revealed ? secretVotingLabels.revealConfirmMessage : secretVotingLabels.hideConfirmMessage,
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: revealed ? secretVotingLabels.reveal : secretVotingLabels.hide,
+          onPress: () => setRevealed.mutate(revealed, {
+            onSuccess: () => setFeedback({ text: revealed ? secretVotingLabels.revealed : secretVotingLabels.hidden }),
+          }),
+        },
+      ],
+    );
+  }
+
+  function toggleSecret() {
+    const enabled = !privacy.secret;
+    setSettingsOpen(false);
+    setSecret.mutate(enabled, {
+      onSuccess: () => setFeedback({ text: enabled ? secretVotingLabels.enabled : secretVotingLabels.disabled }),
+    });
+  }
+
   function choose(item: RankingItem, choice: VoteChoice) {
-    if (isHistorical) return;
+    if (closed) return;
     if (choice === 'would_not_play') {
       if (item.myChoice === 'would_not_play') {
         vote.mutate({ gameId: item.game.id, choice: null });
@@ -132,7 +169,7 @@ function RankingContent() {
   }
 
   function chooseSearch(game: Game, choice: VoteChoice) {
-    if (isHistorical) return;
+    if (closed) return;
     const existing = ranking.find(item => item.game.id === game.id);
     if (existing) {
       choose(existing, choice);
@@ -195,8 +232,13 @@ function RankingContent() {
               ) : null}
             </View>
             <View style={styles.metaRow}>
-              {view === 'recent' ? <AnimatedPoints value={item.totalPoints} style={styles.gamePoints} /> : null}
-              <Pressable
+              {view === 'recent' && !hidden ? <AnimatedPoints value={item.totalPoints} style={styles.gamePoints} /> : null}
+              {hidden ? (
+                <View style={styles.hiddenVotes}>
+                  <Ionicons name="lock-closed-outline" size={13} color={colors.zinc500} />
+                  <Text style={styles.hiddenVotesLabel}>{secretVotingLabels.hiddenVotes}</Text>
+                </View>
+              ) : <Pressable
                 onPress={() => setParticipantsTarget({ item, choice: voteChoices.findLast(choice => item.choiceCounts[choice]) ?? 'would_play' })}
                 accessibilityRole="button"
                 accessibilityLabel={`Ver quem votou em ${item.game.title}`}
@@ -204,14 +246,15 @@ function RankingContent() {
                 style={styles.voters}
               >
                 <AvatarStack people={item.voters} max={4} size={24} />
-              </Pressable>
+              </Pressable>}
             </View>
             <PreferenceButtons
               value={item.myChoice}
               counts={item.choiceCounts}
-              closed={isHistorical}
-              disabled={!isHistorical && vote.isPending}
-              onChange={choice => (isHistorical ? setParticipantsTarget({ item, choice }) : choose(item, choice))}
+              hideCounts={hidden}
+              closed={closed}
+              disabled={!closed && vote.isPending}
+              onChange={choice => (closed ? setParticipantsTarget({ item, choice }) : choose(item, choice))}
             />
           </View>
         </View>
@@ -228,7 +271,7 @@ function RankingContent() {
     return (
       <FlatList
         style={styles.flatList}
-        data={showAll ? groups : groups.slice(0, 10)}
+        data={privacy.isLoading ? [] : showAll ? groups : groups.slice(0, 10)}
         keyExtractor={group => group.key}
         renderItem={({ item: group }: { item: RankingGroup }) => (
           <View>
@@ -246,10 +289,10 @@ function RankingContent() {
         )}
         contentContainerStyle={styles.list}
         refreshing={rankingQuery.isRefetching}
-        onRefresh={() => rankingQuery.refetch()}
+        onRefresh={() => { void privacy.refetch(); void rankingQuery.refetch(); }}
         keyboardShouldPersistTaps="handled"
         ListEmptyComponent={
-          rankingQuery.isLoading ? (
+          rankingQuery.isLoading || privacy.isLoading ? (
             <LoadingState label="Carregando ranking…" />
           ) : rankingQuery.isError ? (
             <ErrorState message={rankingQuery.error.message} onRetry={() => rankingQuery.refetch()} />
@@ -278,7 +321,7 @@ function RankingContent() {
     );
   }
 
-  const actionError = vote.error ?? backlog.error;
+  const actionError = vote.error ?? backlog.error ?? setRevealed.error ?? setSecret.error;
   const showFilters = ranking.length > 0;
 
   return (
@@ -287,15 +330,41 @@ function RankingContent() {
         options={{
           title: `Votação para ${formatMonth(voteMonth, { includeYear: isHistorical })}`,
           headerRight: isHistorical ? undefined : () => (
-            <Pressable onPress={() => setAddSheetOpen(true)} accessibilityRole="button" accessibilityLabel="Adicionar jogo à votação" style={pressedStyle(styles.addButton)}>
-              <Ionicons name="add" size={26} color={colors.foreground} />
-            </Pressable>
+            <View style={styles.headerActions}>
+              {canManagePrivacy ? (
+                <Pressable onPress={() => setSettingsOpen(true)} accessibilityRole="button" accessibilityLabel="Opções da votação" style={pressedStyle(styles.addButton)}>
+                  <Ionicons name="ellipsis-horizontal" size={22} color={colors.foreground} />
+                </Pressable>
+              ) : null}
+              {!locked ? (
+                <Pressable onPress={() => setAddSheetOpen(true)} accessibilityRole="button" accessibilityLabel="Adicionar jogo à votação" style={pressedStyle(styles.addButton)}>
+                  <Ionicons name="add" size={26} color={colors.foreground} />
+                </Pressable>
+              ) : null}
+            </View>
           ),
         }}
       />
       <Screen scroll={false} edges={[]}>
         <View>
           {isHistorical ? <Text style={styles.preserved}>Resultado preservado do ciclo encerrado</Text> : null}
+          {hidden || locked ? (
+            <View style={styles.privacyBanner}>
+              <View style={styles.privacyHeading}>
+                <Ionicons name={hidden ? 'lock-closed-outline' : 'eye-outline'} size={18} color={colors.violet300} />
+                <Text style={styles.privacyTitle}>{hidden ? secretVotingLabels.hiddenTitle : secretVotingLabels.revealedTitle}</Text>
+              </View>
+              <Text style={styles.privacyMessage}>{hidden ? secretVotingLabels.hiddenMessage : secretVotingLabels.revealedMessage}</Text>
+              {canManagePrivacy ? (
+                <Button
+                  variant="secondary"
+                  label={hidden ? secretVotingLabels.reveal : secretVotingLabels.hide}
+                  loading={setRevealed.isPending}
+                  onPress={() => changeRevealed(hidden)}
+                />
+              ) : null}
+            </View>
+          ) : null}
           {showFilters ? (
             <>
               <View style={styles.searchField}>
@@ -311,7 +380,13 @@ function RankingContent() {
               </View>
               <View style={styles.chipsRow}>
                 {rankingViews.map(item => (
-                  <Chip key={item.value} label={item.label} icon={item.icon} selected={rankingView === item.value} onPress={() => changeView(item.value)} />
+                  <Chip
+                    key={item.value}
+                    label={hidden && item.value === 'ranking' ? secretVotingLabels.alphabeticalView : item.label}
+                    icon={item.icon}
+                    selected={rankingView === item.value}
+                    onPress={() => changeView(item.value)}
+                  />
                 ))}
               </View>
             </>
@@ -323,7 +398,7 @@ function RankingContent() {
 
         {actionError ? (
           <Pressable
-            onPress={() => { vote.reset(); backlog.reset(); }}
+            onPress={() => { vote.reset(); backlog.reset(); setRevealed.reset(); setSecret.reset(); }}
             accessibilityRole="alert"
             accessibilityLabel={`${actionError.message} Toque para dispensar.`}
             style={styles.errorBanner}
@@ -345,7 +420,7 @@ function RankingContent() {
         />
 
         <AddGameToVoteSheet
-          visible={addSheetOpen}
+          visible={addSheetOpen && !locked}
           onClose={() => setAddSheetOpen(false)}
           ranking={ranking}
           onChoose={chooseSearch}
@@ -353,7 +428,8 @@ function RankingContent() {
 
         <VoteParticipantsSheet
           key={participantsTarget ? `${participantsTarget.item.game.id}:${participantsTarget.choice}` : 'closed'}
-          visible={Boolean(participantsTarget)}
+          visible={Boolean(participantsTarget) && !hidden}
+          game={participantsTarget?.item.game ?? null}
           onClose={() => setParticipantsTarget(null)}
           profiles={participantsTarget?.item.choiceProfiles ?? emptyChoiceProfiles()}
           initialChoice={participantsTarget?.choice ?? 'would_play'}
@@ -396,7 +472,15 @@ function RankingContent() {
         </Sheet>
 
 
+        <Sheet visible={settingsOpen} title="Opções da votação" onClose={() => setSettingsOpen(false)}>
+          <SheetScrollView contentContainerStyle={styles.sheetBody}>
+            <SheetRow icon="lock-closed-outline" label={secretVotingLabels.setting} selected={privacy.secret} disabled={privacy.isLoading || setSecret.isPending} onPress={toggleSecret} />
+            <Text style={styles.settingDescription}>{secretVotingLabels.settingDescription}</Text>
+          </SheetScrollView>
+        </Sheet>
+
         {clubGameAdmin.sheet}
+        {feedback ? <Snackbar message={feedback} onClose={closeFeedback} /> : null}
       </Screen>
       <VotingDeckGate key={`voting-deck-${userId ?? 'anonymous'}:${clubId ?? 'none'}`} />
     </>
@@ -405,6 +489,14 @@ function RankingContent() {
 
 const useStyles = themedStyles((colors, { decor }) => ({
   addButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  headerActions: { flexDirection: 'row', alignItems: 'center' },
+  privacyBanner: { gap: spacing.sm, padding: spacing.md, marginBottom: spacing.md, borderRadius: radii.lg, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.surfaceSoft },
+  privacyHeading: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  privacyTitle: { ...typography.h3, flex: 1, color: colors.foreground },
+  privacyMessage: { ...typography.small, color: colors.zinc400, lineHeight: 18 },
+  hiddenVotes: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, minHeight: 28 },
+  hiddenVotesLabel: { fontSize: 12, fontWeight: '600', color: colors.zinc500 },
+  settingDescription: { ...typography.small, color: colors.zinc400, lineHeight: 18, paddingHorizontal: spacing.sm },
   preserved: { ...typography.small, color: colors.zinc400, marginBottom: spacing.md },
   errorBanner: {
     position: 'absolute',

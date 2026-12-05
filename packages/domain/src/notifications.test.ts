@@ -31,6 +31,7 @@ test('kinds, groups and the Atividade line', () => {
   assert.equal(notificationText({ kind: 'invite_accepted', payload: {} }), 'Alguém entrou no clube');
   assert.equal(notificationText({ kind: 'follow_request', payload: { actor_name: 'Ana Lima' } }), 'Ana quer seguir você');
   assert.equal(notificationText({ kind: 'follow_accepted', payload: { actor_name: 'Ana Lima' } }), 'Ana aceitou seu pedido');
+  assert.equal(notificationText({ kind: 'votes_revealed', payload: { actor_name: 'Ana Lima', club_name: 'Indie' } }), 'Votos revelados');
   for (const kind of NOTIFICATION_KINDS) assert.ok(notificationText({ kind, payload: {} }).length > 5, kind);
   assert.equal(unreadCount([{ read_at: null }, { read_at: '2026-11-24T00:00:00Z' }, { read_at: null }]), 2);
 });

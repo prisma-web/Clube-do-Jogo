@@ -24,6 +24,7 @@ const ICONS: Partial<Record<NotificationKind, IconName>> = {
   cycle_started: 'game-controller-outline',
   invite_accepted: 'person-add-outline',
   follow_accepted: 'person-add-outline',
+  votes_revealed: 'eye-outline',
   ranking_leader: 'trophy-outline',
   vote_threshold: 'trophy-outline',
 };

@@ -9,6 +9,7 @@ import {
   CalendarX2,
   Clock,
   CornerUpLeft,
+  Eye,
   Gamepad2,
   MapPin,
   MessageCircle,
@@ -40,6 +41,7 @@ const ICONS: Partial<Record<NotificationKind, typeof Bell>> = {
   cycle_started: Gamepad2,
   invite_accepted: UserPlus,
   follow_accepted: UserPlus,
+  votes_revealed: Eye,
   ranking_leader: Trophy,
   vote_threshold: Trophy,
 };

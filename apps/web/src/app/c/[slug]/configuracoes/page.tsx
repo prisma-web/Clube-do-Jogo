@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { secretVotingLabels } from "@clube-do-jogo/domain";
 import { Flag, ShoppingBag } from "lucide-react";
 import { useClub } from "@/components/club-provider";
 import { useApp } from "@/components/app-provider";
@@ -25,8 +26,8 @@ const TIMEZONES = [
 
 const TIMEZONE_OPTIONS = TIMEZONES.map((zone) => ({ value: zone, label: (zone.split("/").pop() || zone).replace("_", " ") }));
 
-type Settings = { votes: number; custom: boolean; days: number; timezone: string; invites: boolean };
-const DEFAULTS: Settings = { votes: 3, custom: false, days: 30, timezone: "America/Fortaleza", invites: true };
+type Settings = { votes: number; custom: boolean; days: number; timezone: string; invites: boolean; secret: boolean };
+const DEFAULTS: Settings = { votes: 3, custom: false, days: 30, timezone: "America/Fortaleza", invites: true, secret: false };
 
 export default function ClubSettings() {
   const { club } = useClub();
@@ -57,6 +58,7 @@ export default function ClubSettings() {
             days: data.cycle_days,
             timezone: data.timezone,
             invites: data.member_invites,
+            secret: data.secret_voting,
           };
           setForm(stored);
           setSaved(stored);
@@ -91,6 +93,7 @@ export default function ClubSettings() {
           cycle_days: form.days,
           timezone: form.timezone,
           member_invites: form.invites,
+          ...(form.secret !== saved?.secret && { secret_voting: form.secret }),
         })
         .eq("club_id", club!.id);
       if (error) throw new Error("Não foi possível salvar as configurações.");
@@ -151,6 +154,18 @@ export default function ClubSettings() {
               value={form.votes}
               disabled={locked || !form.custom}
               onChange={(votes) => patch({ votes })}
+            />
+          }
+        />
+        <ListRow
+          title={secretVotingLabels.setting}
+          subtitle={<span className="block whitespace-normal">{secretVotingLabels.settingDescription}</span>}
+          trailing={
+            <Switch
+              label={secretVotingLabels.setting}
+              checked={form.secret}
+              disabled={locked}
+              onCheckedChange={(secret) => patch({ secret })}
             />
           }
         />

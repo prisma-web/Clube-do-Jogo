@@ -42,6 +42,7 @@ export function optimisticRanking(
   input: OptimisticVote,
   me: VoteParticipant,
   formula: RankingFormula,
+  { keepEmpty = false }: { keepEmpty?: boolean } = {},
 ): RankingItem[] | undefined {
   if (!items) return items;
   const exists = items.some(item => item.game.id === input.gameId);
@@ -50,7 +51,7 @@ export function optimisticRanking(
     next = [...next, applyMyVote(unvotedRankingItem(input.game), me, input.choice, formula)];
   }
   return next
-    .filter(item => item.game.id !== input.gameId || item.votesCount > 0)
+    .filter(item => keepEmpty || item.game.id !== input.gameId || item.votesCount > 0)
     .sort(compareRankingItems);
 }
 

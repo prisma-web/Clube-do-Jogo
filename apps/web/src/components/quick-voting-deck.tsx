@@ -7,6 +7,8 @@ import { isClubHome } from "@/lib/sections";
 import Link from "./app-link";
 import { motion } from "motion/react";
 import type { VoteChoice } from "@/lib/types";
+import { votesLocked } from "@clube-do-jogo/domain";
+import { useVotePrivacy } from "@/hooks/use-vote-privacy";
 import { createClient } from "@/lib/supabase/client";
 import { fetchRankingData, usedWouldPlayVotes } from "@/lib/data";
 import { pendingGames } from "@/lib/quick-voting";
@@ -75,6 +77,8 @@ export function QuickVotingDeck() {
   );
   const pendingRefresh = useRef(false);
   const enabled = Boolean(user) && Boolean(clubId) && !isHistorical;
+  const { privacy, loading: privacyLoading } = useVotePrivacy(voteMonth, enabled);
+  const locked = votesLocked(privacy);
   const rankingQuery = useStaleQuery(
     `ranking:${selectedMonth}:${isHistorical}:${user?.id}`,
     () =>
@@ -87,7 +91,7 @@ export function QuickVotingDeck() {
         clubId,
       ),
     enabled,
-    { revision: clubRevision },
+    { revision: `${clubRevision}:${privacy.state}` },
   );
 
   useEffect(() => {
@@ -124,7 +128,7 @@ export function QuickVotingDeck() {
     !hidden ||
     (hidden.dismissed.size > 0 &&
       cards.every((item) => hidden.dismissed.has(item.game.id)));
-  const card = dismissed ? undefined : cards[0];
+  const card = dismissed || privacyLoading || locked ? undefined : cards[0];
   const cardId = card?.game.id;
   const usedVotes =
     usedWouldPlayVotes(rankingQuery.data || []) +

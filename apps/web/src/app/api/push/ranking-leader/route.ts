@@ -1,4 +1,5 @@
 import { rpcArgsWithNulls } from "@clube-do-jogo/data";
+import { parseVotePrivacy } from "@clube-do-jogo/domain";
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -49,6 +50,10 @@ export async function POST(request: Request) {
   const club = await resolvePushClub(supabase, user.id, body.clubId);
   if (!club)
     return NextResponse.json({ error: "Clube indisponível." }, { status: 403 });
+
+  const { data: privacy } = await supabase.rpc("club_vote_privacy", { target_club: club.id });
+  if (parseVotePrivacy(privacy).secret)
+    return NextResponse.json({ sent: 0, changed: false, secret: true });
 
   const admin = createAdminClient();
   if (!admin) return NextResponse.json({ sent: 0, configured: false });
