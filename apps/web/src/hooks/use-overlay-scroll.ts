@@ -6,7 +6,7 @@ const FIELD = "__clubeSheetScroll";
 const SAVE_MS = 120;
 const GIVE_UP_MS = 3_000;
 
-type Saved = { key: string; top: number };
+type Saved = Record<string, number>;
 type OverlayState = Record<string, unknown> & { __clubeOverlayId?: string };
 
 function overlayKey(name: string) {
@@ -14,9 +14,14 @@ function overlayKey(name: string) {
   return id ? `${id}:${name}` : null;
 }
 
+function savedTops(): Saved {
+  const saved = (window.history.state as Record<string, unknown> | null)?.[FIELD];
+  return saved && typeof saved === "object" ? (saved as Saved) : {};
+}
+
 function savedTop(key: string) {
-  const saved = (window.history.state as Record<string, unknown> | null)?.[FIELD] as Saved | undefined;
-  return saved?.key === key ? saved.top : null;
+  const top = savedTops()[key];
+  return typeof top === "number" ? top : null;
 }
 
 export function useOverlayScroll(open: boolean, element: HTMLElement | null, name: string) {
@@ -24,24 +29,30 @@ export function useOverlayScroll(open: boolean, element: HTMLElement | null, nam
     const key = open && element ? overlayKey(name) : null;
     if (!element || !key) return;
     let frame = 0;
+    let restoring = false;
     const goal = savedTop(key);
     if (goal) {
       const until = performance.now() + GIVE_UP_MS;
       const restore = () => {
         element.scrollTop = goal;
-        if (Math.abs(element.scrollTop - goal) > 1 && performance.now() < until) frame = requestAnimationFrame(restore);
+        restoring = Math.abs(element.scrollTop - goal) > 1 && performance.now() < until;
+        if (restoring) frame = requestAnimationFrame(restore);
       };
       restore();
     }
     let timer: number | undefined;
     const save = () => {
       window.clearTimeout(timer);
+      if (restoring) return;
       timer = window.setTimeout(() => {
         if (overlayKey(name) !== key) return;
-        window.history.replaceState({ ...window.history.state, [FIELD]: { key, top: Math.round(element.scrollTop) } }, "");
+        window.history.replaceState({ ...window.history.state, [FIELD]: { ...savedTops(), [key]: Math.round(element.scrollTop) } }, "");
       }, SAVE_MS);
     };
-    const stop = () => cancelAnimationFrame(frame);
+    const stop = () => {
+      cancelAnimationFrame(frame);
+      restoring = false;
+    };
     element.addEventListener("scroll", save, { passive: true });
     element.addEventListener("pointerdown", stop, { passive: true });
     element.addEventListener("wheel", stop, { passive: true });
