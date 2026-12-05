@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import type { NotificationEntry } from '@clube-do-jogo/data';
 import { dayKey, formatAgo, formatDayMonth, formatTime, notificationCard, type NotificationKind } from '@clube-do-jogo/domain';
 import { Avatar } from '@/components/Avatar';
+import { GameCoverImage } from '@/components/GameCoverImage';
 import { gameCoverUrl } from '@/lib/media';
 import { decorSquare, pressedStyle, radii, spacing, themedStyles, useThemeColors } from '@/theme';
 
@@ -39,22 +40,28 @@ export function NotificationRow({ notification, showClub, onPress }: {
   const card = notificationCard(notification);
   const unread = !notification.read_at;
   const club = showClub ? notification.payload.club_name : null;
+  const gameId = !card.startsAt && notification.cover ? notification.payload.game_id : null;
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" style={pressedStyle(styles.row, unread && styles.rowUnread)}>
-      <Leading notification={notification} startsAt={card.startsAt} />
-      <View style={styles.text}>
-        <View style={styles.heading}>
-          <Text style={[styles.title, unread && styles.titleUnread]}>{card.title}</Text>
-          <Text style={styles.when}>{formatAgo(notification.created_at)}</Text>
-          {unread ? <View style={styles.dot} accessible accessibilityLabel="Não lida" /> : null}
+    <View style={[styles.row, unread && styles.rowUnread]}>
+      {gameId ? (
+        <GameCoverImage game={{ id: gameId, title: notification.payload.game_title ?? card.title, image_url: notification.cover ?? null }} style={styles.cover} />
+      ) : null}
+      <Pressable onPress={onPress} accessibilityRole="button" style={pressedStyle(styles.body)}>
+        {gameId ? null : <Leading notification={notification} startsAt={card.startsAt} />}
+        <View style={styles.text}>
+          <View style={styles.heading}>
+            <Text style={[styles.title, unread && styles.titleUnread]}>{card.title}</Text>
+            <Text style={styles.when}>{formatAgo(notification.created_at)}</Text>
+            {unread ? <View style={styles.dot} accessible accessibilityLabel="Não lida" /> : null}
+          </View>
+          {card.subject ? <Text style={styles.subject}>{card.subject}</Text> : null}
+          {card.startsAt ? <Fact icon="time-outline" text={`${weekday.format(new Date(card.startsAt)).replace('.', '')}, ${formatTime(card.startsAt)}`} /> : null}
+          {card.place ? <Fact icon="location-outline" text={card.place} /> : null}
+          {card.quote ? <Text style={styles.quote} numberOfLines={3}>{card.quote}</Text> : null}
+          {club ? <Text style={styles.club} numberOfLines={1}>{club}</Text> : null}
         </View>
-        {card.subject ? <Text style={styles.subject}>{card.subject}</Text> : null}
-        {card.startsAt ? <Fact icon="time-outline" text={`${weekday.format(new Date(card.startsAt)).replace('.', '')}, ${formatTime(card.startsAt)}`} /> : null}
-        {card.place ? <Fact icon="location-outline" text={card.place} /> : null}
-        {card.quote ? <Text style={styles.quote} numberOfLines={3}>{card.quote}</Text> : null}
-        {club ? <Text style={styles.club} numberOfLines={1}>{club}</Text> : null}
-      </View>
-    </Pressable>
+      </Pressable>
+    </View>
   );
 }
 
@@ -96,6 +103,7 @@ function Leading({ notification, startsAt }: { notification: NotificationEntry; 
 const useStyles = themedStyles((colors, { decor }) => ({
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, borderRadius: radii.lg, backgroundColor: colors.card, padding: spacing.md, ...decorSquare(decor) },
   rowUnread: { backgroundColor: colors.surfaceSoft },
+  body: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   tile: { width: LEAD, height: LEAD, borderRadius: radii.md, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.selected, ...decorSquare(decor) },
   icon: { borderRadius: radii.full },
   day: { fontSize: 18, lineHeight: 20, fontWeight: '800', color: colors.foreground, fontVariant: ['tabular-nums'] },

@@ -2,7 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ScrollView as GestureScrollView } from 'react-native-gesture-handler';
 import { SwipePanels } from '@/components/SwipeTabs';
-import { useRouter } from 'expo-router';
+import { useOpenGame } from '@/components/game-link';
 import { Ionicons } from '@expo/vector-icons';
 import { SheetScrollView } from '@/components/Sheet';
 import {
@@ -52,7 +52,6 @@ function categoryIcon(slug: string): IconName {
 }
 
 export function GotyPersonalTab({ state, audienceFilter, userId }: { state: GotyFullState; audienceFilter: ReactNode; userId: string }) {
-  const router = useRouter();
   const notify = useGotyNotify();
   const savePick = useSavePersonalPick();
   const clearPick = useClearPersonalPick();
@@ -105,11 +104,6 @@ export function GotyPersonalTab({ state, audienceFilter, userId }: { state: Goty
     }
   }
 
-  function openGamePage(gameId: string) {
-    setSelectedGame(null);
-    router.push({ pathname: '/(app)/jogos/[id]', params: { id: gameId } });
-  }
-
   return (
     <View style={styles.stack}>
       <GotySegmented
@@ -132,7 +126,7 @@ export function GotyPersonalTab({ state, audienceFilter, userId }: { state: Goty
             {mainCategory ? (
               <View style={styles.mainCard}>
                 {mainPick ? (
-                  <GotyPosterArt title={mainPick.game_title} imageUrl={mainPick.game_image_url} style={styles.mainPoster} />
+                  <GotyPosterArt title={mainPick.game_title} imageUrl={mainPick.game_image_url} gameId={mainPick.game_id} style={styles.mainPoster} />
                 ) : (
                   <Pressable
                     onPress={() => setPickerCategory(mainCategory)}
@@ -174,7 +168,7 @@ export function GotyPersonalTab({ state, audienceFilter, userId }: { state: Goty
                 <View key={category.id} style={[styles.secondaryCard, pick && styles.secondaryCardFilled]}>
                   <View style={styles.secondaryRow}>
                     {pick ? (
-                      <GotyPosterArt title={pick.game_title} imageUrl={pick.game_image_url} compact style={styles.smallPoster} />
+                      <GotyPosterArt title={pick.game_title} imageUrl={pick.game_image_url} gameId={pick.game_id} compact style={styles.smallPoster} />
                     ) : (
                       <Pressable
                         onPress={() => setPickerCategory(category)}
@@ -405,7 +399,7 @@ export function GotyPersonalTab({ state, audienceFilter, userId }: { state: Goty
         {selectedGame ? (
           <SheetScrollView contentContainerStyle={styles.sheetList}>
             <View style={styles.gameHeader}>
-              <GotyPosterArt title={selectedGame.title} imageUrl={selectedGame.image_url} compact style={styles.smallPoster} />
+              <GotyPosterArt title={selectedGame.title} imageUrl={selectedGame.image_url} gameId={selectedGame.game_id} compact style={styles.smallPoster} />
               <View style={styles.flex1}>
                 <Text style={styles.gameHeaderTitle}>{selectedGame.title}</Text>
                 <Text style={styles.secondaryMeta}>
@@ -413,16 +407,7 @@ export function GotyPersonalTab({ state, audienceFilter, userId }: { state: Goty
                     .filter(Boolean)
                     .join(' · ')}
                 </Text>
-                {isUuid(selectedGame.game_id) ? (
-                  <Pressable
-                    onPress={() => openGamePage(selectedGame.game_id as string)}
-                    accessibilityRole="link"
-                    style={({ pressed }) => [styles.linkRow, pressed && gotyShared.pressed]}
-                  >
-                    <Text style={styles.linkText}>Ver página do jogo</Text>
-                    <Ionicons name="arrow-forward" size={13} color="#f2d687" />
-                  </Pressable>
-                ) : null}
+                {isUuid(selectedGame.game_id) ? <GamePageLink gameId={selectedGame.game_id} /> : null}
               </View>
             </View>
             {selectedGame.picks.map((detail, index) => (
@@ -451,7 +436,7 @@ export function GotyPersonalTab({ state, audienceFilter, userId }: { state: Goty
               const shared = selectedMember.user_id !== userId && myTitles.has(titleKey(pick.game_title));
               return (
                 <View key={category.id} style={styles.detailRow}>
-                  <GotyPosterArt title={pick.game_title} imageUrl={pick.game_image_url} compact style={styles.tinyPoster} />
+                  <GotyPosterArt title={pick.game_title} imageUrl={pick.game_image_url} gameId={pick.game_id} compact style={styles.tinyPoster} />
                   <View style={styles.flex1}>
                     <View style={styles.rowGap}>
                       <Ionicons name={categoryIcon(category.slug)} size={11} color={gotyColors.goldStrong} />
@@ -467,6 +452,20 @@ export function GotyPersonalTab({ state, audienceFilter, userId }: { state: Goty
         ) : null}
       </GotySheet>
     </View>
+  );
+}
+
+function GamePageLink({ gameId }: { gameId: string }) {
+  const openGame = useOpenGame();
+  return (
+    <Pressable
+      onPress={() => openGame(gameId)}
+      accessibilityRole="link"
+      style={({ pressed }) => [styles.linkRow, pressed && gotyShared.pressed]}
+    >
+      <Text style={styles.linkText}>Ver página do jogo</Text>
+      <Ionicons name="arrow-forward" size={13} color="#f2d687" />
+    </Pressable>
   );
 }
 

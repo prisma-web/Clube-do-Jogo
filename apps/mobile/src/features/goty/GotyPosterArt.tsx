@@ -1,10 +1,12 @@
-import { memo, useState } from 'react';
-import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { memo, useState, type ReactNode } from 'react';
+import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
-import type { GotyNomineeKind } from '@clube-do-jogo/domain';
+import { gameLinkLabels, type GotyNomineeKind } from '@clube-do-jogo/domain';
+import { useOpenGame } from '@/components/game-link';
 import { imageArrival } from '@/lib/image-arrival';
-import { hashString, monogram } from './goty-logic';
+import { pressedStyle } from '@/theme';
+import { hashString, isUuid, monogram } from './goty-logic';
 import { gotyColors } from './goty-theme';
 import { TgaEmblem } from './TgaEmblem';
 
@@ -26,8 +28,10 @@ export const GotyPosterArt = memo(function GotyPosterArt({
   imageUrl,
   kind = 'game',
   compact = false,
+  gameId,
   style,
 }: {
+  gameId?: string | null;
   title: string;
   subtitle?: string | null;
   imageUrl?: string | null;
@@ -40,7 +44,7 @@ export const GotyPosterArt = memo(function GotyPosterArt({
 
   if (showImage && imageUrl) {
     return (
-      <View style={[styles.frame, style]}>
+      <PosterFrame gameId={gameId} title={title} style={[styles.frame, style]}>
         <Image
           source={{ uri: imageUrl }}
           style={StyleSheet.absoluteFill}
@@ -50,17 +54,18 @@ export const GotyPosterArt = memo(function GotyPosterArt({
           accessibilityLabel={title}
         />
         <View style={styles.imageShade} pointerEvents="none" />
-      </View>
+      </PosterFrame>
     );
   }
 
   const background = POSTER_PALETTES[hashString(title) % POSTER_PALETTES.length];
 
   return (
-    <View
+    <PosterFrame
+      gameId={gameId}
+      title={title}
       style={[styles.frame, styles.editorial, { backgroundColor: background }, compact && styles.editorialCompact, style]}
-      accessible
-      accessibilityLabel={title}
+      describe
     >
       <View style={styles.glow} pointerEvents="none" />
       <View style={styles.innerBorder} pointerEvents="none" />
@@ -92,9 +97,25 @@ export const GotyPosterArt = memo(function GotyPosterArt({
           </Text>
         ) : null}
       </View>
-    </View>
+    </PosterFrame>
   );
 });
+
+function PosterFrame({ gameId, title, style, describe = false, children }: {
+  gameId?: string | null;
+  title: string;
+  style: StyleProp<ViewStyle>;
+  describe?: boolean;
+  children: ReactNode;
+}) {
+  const openGame = useOpenGame();
+  if (!isUuid(gameId)) return <View style={style} accessible={describe} accessibilityLabel={describe ? title : undefined}>{children}</View>;
+  return (
+    <Pressable onPress={() => openGame(gameId)} accessibilityRole="link" accessibilityLabel={gameLinkLabels.cover(title)} style={pressedStyle(style)}>
+      {children}
+    </Pressable>
+  );
+}
 
 const styles = StyleSheet.create({
   frame: { overflow: 'hidden', backgroundColor: gotyColors.stageRaised },

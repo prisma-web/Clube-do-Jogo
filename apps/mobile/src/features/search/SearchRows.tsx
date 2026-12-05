@@ -1,12 +1,10 @@
 import { memo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { countGames, followActionLabel, followLabels, isFollowActive, personDetail, type CommunityList, type CommunityPerson } from '@clube-do-jogo/domain';
 import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/Button';
-import { imageArrival } from '@/lib/image-arrival';
-import { gameCoverUrl } from '@/lib/media';
+import { GameCoverImage } from '@/components/GameCoverImage';
 import { useFollowPerson } from '@/state/search-queries';
 import { pressedStyle, radii, spacing, themedStyles } from '@/theme';
 
@@ -47,23 +45,29 @@ export const CommunityListRow = memo(function CommunityListRow({ item }: { item:
   const { push } = useRouter();
   const { list, user } = item;
   return (
-    <Pressable
-      onPress={() => push({ pathname: '/(app)/listas/[id]', params: { id: list.id } })}
-      accessibilityRole="button"
-      accessibilityLabel={`${list.title}, lista de ${user.name}, ${countGames(list.item_count)}`}
-      style={pressedStyle(styles.row)}
-    >
+    <View style={styles.row}>
       <View style={styles.covers}>
-        {list.covers.slice(0, 3).map((game, index) => {
-          const cover = gameCoverUrl(game.image_url);
-          return <Image key={game.game_id} source={{ uri: cover }} style={[styles.cover, { left: index * COVER_STEP, zIndex: 3 - index }]} contentFit="cover" {...imageArrival(cover)} />;
-        })}
+        {list.covers.slice(0, 3).map((game, index) => (
+          <GameCoverImage
+            key={game.game_id}
+            game={{ id: game.game_id, title: game.title, image_url: game.image_url }}
+            arrival
+            style={[styles.cover, { left: index * COVER_STEP, zIndex: 3 - index }]}
+          />
+        ))}
       </View>
-      <View style={styles.text}>
-        <Text style={styles.title} numberOfLines={2}>{list.title}</Text>
-        <Text style={styles.detail} numberOfLines={1}>{countGames(list.item_count)}, por {user.name}</Text>
-      </View>
-    </Pressable>
+      <Pressable
+        onPress={() => push({ pathname: '/(app)/listas/[id]', params: { id: list.id } })}
+        accessibilityRole="button"
+        accessibilityLabel={`${list.title}, lista de ${user.name}, ${countGames(list.item_count)}`}
+        style={pressedStyle(styles.listLink)}
+      >
+        <View style={styles.text}>
+          <Text style={styles.title} numberOfLines={2}>{list.title}</Text>
+          <Text style={styles.detail} numberOfLines={1}>{countGames(list.item_count)}, por {user.name}</Text>
+        </View>
+      </Pressable>
+    </View>
   );
 });
 
@@ -74,6 +78,7 @@ const useStyles = themedStyles(colors => ({
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 80, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.hairline },
   details: { flex: 1, minWidth: 0, minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   text: { flex: 1, minWidth: 0, gap: 2 },
+  listLink: { flex: 1, alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center' },
   title: { fontSize: 15, lineHeight: 20, fontWeight: '600', color: colors.foreground },
   detail: { fontSize: 13, lineHeight: 17, color: colors.zinc400 },
   failed: { color: colors.red300 },
