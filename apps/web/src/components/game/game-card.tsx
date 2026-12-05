@@ -55,12 +55,16 @@ function useItem({ entry, status, favorite, menu }: ItemProps) {
       ]
     : entry.actions;
   const spec = () => (menu ? menu({ game, status, favorite, extra: actions }) : null);
-  const hold = useQuickMenu(spec, { hold: "wheel", anchor: "pointer", key: "menu" });
+  const options = { hold: "wheel", anchor: "pointer", key: "menu" } as const;
+  const quick = useQuickMenu(spec, options);
+  const coverQuick = useQuickMenu(spec, options);
+  const hold = menu ? { ...quick, "aria-keyshortcuts": "Shift+F10" } : undefined;
   return {
+    coverHold: menu ? { ...coverQuick, "aria-keyshortcuts": "Shift+F10" } : undefined,
     link: {
       href: entry.href ?? gameHref(game.id),
       draggable: false,
-      ...(menu && { ...hold, "aria-keyshortcuts": "Shift+F10" }),
+      ...hold,
     },
     more: (className: string) =>
       menu && (
@@ -92,13 +96,15 @@ function StatusMark({ status, className, iconClassName }: { status: GameStatus; 
 const GameCard = memo(function GameCard(props: ItemProps) {
   const { entry, status, showStatus } = props;
   const { game, hideYear, meta, note, rank } = entry;
-  const { link, more } = useItem(props);
+  const { link, more, coverHold } = useItem(props);
   const poster = (
     <Poster
       src={game.image_url}
       title={game.title}
       gameId={entry.coverOpensGame ? game.id : undefined}
+      linkProps={coverHold}
       className={cn(
+        entry.coverOpensGame && holdTriggerClass,
         "aspect-[264/374] w-full shadow-[0_10px_22px_-12px_rgb(0_0_0/0.7),inset_0_0_0_0.5px_var(--separator)] transition-transform duration-200 press:scale-[0.97] [@media(hover:hover)]:motion-safe:group-hover:-translate-y-0.5",
         coverRadius,
       )}
@@ -131,7 +137,12 @@ const GameCard = memo(function GameCard(props: ItemProps) {
 
 type RowParts = Omit<GameEntry, "href" | "actions" | "coverOpensGame">;
 
-function GameRowCover({ game, rank, coverLink }: Pick<RowParts, "game" | "rank"> & { coverLink?: boolean }) {
+function GameRowCover({
+  game,
+  rank,
+  coverLink,
+  hold,
+}: Pick<RowParts, "game" | "rank"> & { coverLink?: boolean; hold?: React.ComponentProps<typeof Poster>["linkProps"] }) {
   return (
     <>
       {rank && (
@@ -139,7 +150,14 @@ function GameRowCover({ game, rank, coverLink }: Pick<RowParts, "game" | "rank">
           {rank}
         </span>
       )}
-      <Poster src={game.image_url} title={game.title} thumb gameId={coverLink ? game.id : undefined} className="w-[40px]" />
+      <Poster
+        src={game.image_url}
+        title={game.title}
+        thumb
+        gameId={coverLink ? game.id : undefined}
+        linkProps={hold}
+        className={cn("w-[40px]", coverLink && holdTriggerClass)}
+      />
     </>
   );
 }
@@ -168,9 +186,9 @@ export function GameRowBody({ coverLink, ...parts }: RowParts & { coverLink?: bo
 
 const GameRow = memo(function GameRow(props: ItemProps) {
   const { entry, status, showStatus } = props;
-  const { link, more } = useItem(props);
+  const { link, more, coverHold } = useItem(props);
   const split = entry.coverOpensGame;
-  const cover = <GameRowCover game={entry.game} rank={entry.rank} coverLink={split} />;
+  const cover = <GameRowCover game={entry.game} rank={entry.rank} coverLink={split} hold={split ? coverHold : undefined} />;
   return (
     <li className={cn("group relative flex items-center", split && "gap-3 pl-4 transition-colors duration-100 hover:bg-fill-4")}>
       {split && cover}

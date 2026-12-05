@@ -96,7 +96,7 @@ export function NotificationRow({
   return (
     <li className="relative flex items-center transition-colors duration-100 hover:bg-fill-4">
       {linkedCover && (
-        <Poster src={linkedCover.src} title={linkedCover.title} gameId={linkedCover.gameId} thumb className="z-[1] ml-3 w-11" />
+        <Poster src={linkedCover.src} title={linkedCover.title} gameId={linkedCover.gameId} linkProps={{ onClick: onOpen }} thumb className="z-[1] ml-3 w-11" />
       )}
       <Link
         href={href}

@@ -1,8 +1,28 @@
+import type { ComponentProps } from "react";
 import { openGameLabel } from "@clube-do-jogo/domain";
 import Link from "@/components/app-link";
 import { GameCover } from "@/components/game-cover";
 import { gameHref } from "@/lib/sections";
 import { cn } from "@/lib/utils";
+
+export type CoverLinkProps = Omit<ComponentProps<typeof Link>, "href" | "aria-label" | "draggable"> & {
+  gameId: string;
+  title: string;
+  hidden?: boolean;
+};
+
+export function CoverLink({ gameId, title, hidden, className, ...props }: CoverLinkProps) {
+  return (
+    <Link
+      {...props}
+      href={gameHref(gameId)}
+      aria-label={openGameLabel(title)}
+      draggable={false}
+      {...(hidden && { "aria-hidden": true, tabIndex: -1 })}
+      className={cn("transition-transform duration-150 press:scale-[0.97]", className)}
+    />
+  );
+}
 
 export function Poster({
   src,
@@ -12,6 +32,7 @@ export function Poster({
   eager,
   gameId,
   hiddenLink,
+  linkProps,
 }: {
   src?: string | null;
   title: string;
@@ -20,6 +41,7 @@ export function Poster({
   eager?: boolean;
   gameId?: string | null;
   hiddenLink?: boolean;
+  linkProps?: Omit<CoverLinkProps, "gameId" | "title" | "hidden" | "className" | "children">;
 }) {
   const frame = cn(
     "relative block aspect-[3/4] shrink-0 overflow-hidden bg-fill-3 shadow-[inset_0_0_0_0.5px_var(--separator)]",
@@ -43,15 +65,9 @@ export function Poster({
   );
   if (gameId)
     return (
-      <Link
-        href={gameHref(gameId)}
-        aria-label={openGameLabel(title)}
-        draggable={false}
-        {...(hiddenLink && { "aria-hidden": true, tabIndex: -1 })}
-        className={cn(frame, empty && "grid place-items-center", "transition-transform duration-150 press:scale-[0.97]")}
-      >
+      <CoverLink {...linkProps} gameId={gameId} title={title} hidden={hiddenLink} className={cn(frame, empty && "grid place-items-center")}>
         {image}
-      </Link>
+      </CoverLink>
     );
   if (empty)
     return (

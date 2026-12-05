@@ -1,8 +1,6 @@
 import { Award, Film, Gamepad2, Mic2, Trophy, Users, Video } from "lucide-react";
-import { openGameLabel, type GotyNomineeKind } from "@clube-do-jogo/domain";
-import Link from "@/components/app-link";
-import { Poster } from "@/components/ui/poster";
-import { gameHref } from "@/lib/sections";
+import type { GotyNomineeKind } from "@clube-do-jogo/domain";
+import { CoverLink, Poster } from "@/components/ui/poster";
 import { cn } from "@/lib/utils";
 
 const kindIcon: Record<GotyNomineeKind, typeof Award> = {
@@ -54,9 +52,9 @@ export function NomineeArt({
   );
   if (gameId)
     return (
-      <Link href={gameHref(gameId)} aria-label={openGameLabel(title)} draggable={false} className={frame}>
+      <CoverLink gameId={gameId} title={title} className={frame}>
         {art}
-      </Link>
+      </CoverLink>
     );
   return (
     <span role="img" aria-label={subtitle ? `${title}, ${subtitle}` : title} className={frame}>
