@@ -3,7 +3,7 @@ import type { VoteChoice, VoteReason } from '@clube-do-jogo/domain';
 export interface DeckState {
   readonly held: string | null;
   readonly outgoing: { readonly gameId: string; readonly choice: VoteChoice } | null;
-  readonly wouldPlayBlocked: boolean;
+  readonly wouldPlayLimit: number | null;
   readonly away: boolean;
   readonly resume: string | null;
 }
@@ -20,7 +20,7 @@ export type DeckEvent =
   | { type: 'confirmReason'; gameId: string; reason: VoteReason; reasonText?: string }
   | { type: 'dismissReason' }
   | { type: 'gone'; gameId: string }
-  | { type: 'failed'; limitReached: boolean }
+  | { type: 'failed'; limit: number | null }
   | { type: 'open'; gameId: string }
   | { type: 'return' };
 
@@ -32,21 +32,10 @@ export interface DeckStep {
   open: string | null;
 }
 
-export const initialDeckState: DeckState = { held: null, outgoing: null, wouldPlayBlocked: false, away: false, resume: null };
+export const initialDeckState: DeckState = { held: null, outgoing: null, wouldPlayLimit: null, away: false, resume: null };
 
-export const SWIPE_X = 96;
-export const SWIPE_DOWN = 110;
-export const FLING_VELOCITY = 900;
-const FLING_MIN = 32;
-
-export function releaseChoice(dx: number, dy: number, vx: number, vy: number): VoteChoice | null {
-  'worklet';
-  if (Math.abs(dy) > Math.abs(dx)) {
-    return dy > SWIPE_DOWN || (vy > FLING_VELOCITY && dy > FLING_MIN) ? 'neutral' : null;
-  }
-  if (dx > SWIPE_X || (vx > FLING_VELOCITY && dx > FLING_MIN)) return 'would_play';
-  if (dx < -SWIPE_X || (vx < -FLING_VELOCITY && dx < -FLING_MIN)) return 'would_not_play';
-  return null;
+export function deckWouldPlayBlocked(state: DeckState, wouldPlayUsed: number): boolean {
+  return state.wouldPlayLimit !== null && wouldPlayUsed >= state.wouldPlayLimit;
 }
 
 export function deckOrderPin(state: DeckState): string | null {
@@ -59,12 +48,12 @@ export function deckBusy(state: DeckState): boolean {
 
 const still = (state: DeckState): DeckStep => ({ state, vote: null, askReason: null, blocked: false, open: null });
 
-export function deckStep(state: DeckState, event: DeckEvent, topId: string | null): DeckStep {
+export function deckStep(state: DeckState, event: DeckEvent, topId: string | null, wouldPlayUsed = 0): DeckStep {
   switch (event.type) {
     case 'choose': {
       if (deckBusy(state) || state.away || event.gameId !== topId) return still(state);
       if (event.choice === 'would_not_play') return { ...still({ ...state, held: event.gameId }), askReason: event.gameId };
-      if (event.choice === 'would_play' && state.wouldPlayBlocked) return { ...still(state), blocked: true };
+      if (event.choice === 'would_play' && deckWouldPlayBlocked(state, wouldPlayUsed)) return { ...still(state), blocked: true };
       return { ...still({ ...state, outgoing: { gameId: event.gameId, choice: event.choice } }), vote: { gameId: event.gameId, choice: event.choice } };
     }
     case 'confirmReason': {
@@ -78,7 +67,7 @@ export function deckStep(state: DeckState, event: DeckEvent, topId: string | nul
     case 'gone':
       return state.outgoing?.gameId === event.gameId ? still({ ...state, outgoing: null }) : still(state);
     case 'failed':
-      return event.limitReached && !state.wouldPlayBlocked ? still({ ...state, wouldPlayBlocked: true }) : still(state);
+      return event.limit === null || event.limit === state.wouldPlayLimit ? still(state) : still({ ...state, wouldPlayLimit: event.limit });
     case 'open':
       if (deckBusy(state) || state.away || event.gameId !== topId) return still(state);
       return { ...still({ ...state, away: true, resume: event.gameId }), open: event.gameId };

@@ -1,15 +1,15 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { deckBusy, deckOrderPin, deckStep, initialDeckState, releaseChoice, type DeckEvent, type DeckState } from '../../apps/mobile/src/features/voting/deck-machine';
+import { deckBusy, deckOrderPin, deckStep, deckWouldPlayBlocked, initialDeckState, type DeckEvent, type DeckState } from '../../apps/mobile/src/features/voting/deck-machine';
 
-function run(events: Array<[DeckEvent, string | null]>, start: DeckState = initialDeckState) {
+function run(events: Array<[DeckEvent, string | null, number?]>, start: DeckState = initialDeckState) {
   let state = start;
   const votes: unknown[] = [];
   const asked: string[] = [];
   const opened: string[] = [];
   let blocked = 0;
-  for (const [event, top] of events) {
-    const step = deckStep(state, event, top);
+  for (const [event, top, used] of events) {
+    const step = deckStep(state, event, top, used);
     state = step.state;
     if (step.vote) votes.push(step.vote);
     if (step.askReason) asked.push(step.askReason);
@@ -73,36 +73,32 @@ test('a gesture released on a card that is no longer on top is ignored', () => {
   assert.equal(deckBusy(state), false);
 });
 
-test('after the vote limit error Jogaria is blocked, the other choices still vote', () => {
+test('after the vote limit error Jogaria is blocked while the slots are used, the other choices still vote', () => {
   const { state, votes, blocked } = run([
-    [{ type: 'choose', gameId: 'a', choice: 'would_play' }, 'a'],
-    [{ type: 'failed', limitReached: true }, 'a'],
-    [{ type: 'gone', gameId: 'a' }, 'a'],
-    [{ type: 'choose', gameId: 'a', choice: 'would_play' }, 'a'],
-    [{ type: 'choose', gameId: 'a', choice: 'neutral' }, 'a'],
+    [{ type: 'choose', gameId: 'a', choice: 'would_play' }, 'a', 2],
+    [{ type: 'failed', limit: 3 }, 'a', 3],
+    [{ type: 'gone', gameId: 'a' }, 'a', 3],
+    [{ type: 'choose', gameId: 'a', choice: 'would_play' }, 'a', 3],
+    [{ type: 'choose', gameId: 'a', choice: 'neutral' }, 'a', 3],
   ]);
-  assert.equal(state.wouldPlayBlocked, true);
+  assert.equal(state.wouldPlayLimit, 3);
   assert.equal(blocked, 1);
   assert.deepEqual(votes, [{ gameId: 'a', choice: 'would_play' }, { gameId: 'a', choice: 'neutral' }]);
 });
 
+test('Jogaria comes back once the ranking or the ledger shows a free slot again', () => {
+  const limited = deckStep(initialDeckState, { type: 'failed', limit: 3 }, 'a', 3).state;
+  assert.equal(deckWouldPlayBlocked(limited, 3), true);
+  assert.equal(deckWouldPlayBlocked(limited, 2), false);
+  const { votes, blocked } = run([[{ type: 'choose', gameId: 'a', choice: 'would_play' }, 'a', 2]], limited);
+  assert.equal(blocked, 0);
+  assert.deepEqual(votes, [{ gameId: 'a', choice: 'would_play' }]);
+});
+
 test('another failure does not block Jogaria', () => {
-  assert.equal(deckStep(initialDeckState, { type: 'failed', limitReached: false }, 'a').state.wouldPlayBlocked, false);
-});
-
-test('dragging down votes Neutro, dragging up springs back', () => {
-  assert.equal(releaseChoice(10, 140, 0, 0), 'neutral');
-  assert.equal(releaseChoice(0, 40, 0, 1200), 'neutral');
-  assert.equal(releaseChoice(0, -200, 0, -1500), null);
-  assert.equal(releaseChoice(5, 60, 0, 0), null);
-});
-
-test('dragging sideways votes Jogaria to the right and Não to the left', () => {
-  assert.equal(releaseChoice(120, 30, 0, 0), 'would_play');
-  assert.equal(releaseChoice(-120, 30, 0, 0), 'would_not_play');
-  assert.equal(releaseChoice(40, 10, 1200, 0), 'would_play');
-  assert.equal(releaseChoice(-40, 10, -1200, 0), 'would_not_play');
-  assert.equal(releaseChoice(60, 10, 0, 0), null);
+  const state = deckStep(initialDeckState, { type: 'failed', limit: null }, 'a', 10).state;
+  assert.equal(state, initialDeckState);
+  assert.equal(deckWouldPlayBlocked(state, 10), false);
 });
 
 test('tapping the top card opens the game and returning brings the same card back', () => {

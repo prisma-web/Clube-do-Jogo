@@ -19,13 +19,17 @@ import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import {
   quickDeckCards,
+  releaseChoice,
+  SWIPE_DOWN,
+  SWIPE_X,
   voteChoiceLabels,
   voteLedgerExcludes,
   votingProgressLabels,
+  wouldPlayUsed,
   type RankingItem,
   type VoteChoice,
 } from '@clube-do-jogo/domain';
-import { apiRoutes, dataErrorCode, SERVER_RULE_MESSAGES, type ApiRequestBody } from '@clube-do-jogo/data';
+import { apiRoutes, dataErrorCode, SERVER_RULE_MESSAGES, voteLimitCap, type ApiRequestBody } from '@clube-do-jogo/data';
 import { voteChoiceOptions } from '@/components/vote-choice-options';
 import { Button } from '@/components/Button';
 import { Snackbar, type SnackbarMessage } from '@/components/Snackbar';
@@ -42,10 +46,8 @@ import {
   deckBusy,
   deckOrderPin,
   deckStep,
+  deckWouldPlayBlocked,
   initialDeckState,
-  releaseChoice,
-  SWIPE_DOWN,
-  SWIPE_X,
   type DeckEvent,
   type DeckState,
 } from './deck-machine';
@@ -113,6 +115,8 @@ export function VotingDeckGate() {
   const topArtReady = !card || arts.get(card.game.id)?.kind !== 'pending' || artWaitOver;
   const outgoing = deck.outgoing && leaving?.item.game.id === deck.outgoing.gameId ? leaving : null;
   const busy = deckBusy(deck);
+  const used = wouldPlayUsed(ranking.data ?? [], ledger);
+  const wouldPlayBlocked = deckWouldPlayBlocked(deck, used);
   const answered = runIds.filter(id => voteLedgerExcludes(ledger, id)).length;
   const finished = !card && !outgoing && runIds.length > 0;
   const visible = useAutoModalTurn(
@@ -129,7 +133,7 @@ export function VotingDeckGate() {
   });
 
   function dispatch(event: DeckEvent) {
-    const step = deckStep(machine.current, event, topId);
+    const step = deckStep(machine.current, event, topId, used);
     machine.current = step.state;
     setDeck(step.state);
     if (step.blocked) setNotice({ text: limitMessage });
@@ -145,14 +149,16 @@ export function VotingDeckGate() {
       onError: error => {
         const limitReached = dataErrorCode(error) === 'vote_limit_reached';
         if (limitReached) setLimitMessage(error.message);
-        dispatchRef.current({ type: 'failed', limitReached });
+        dispatchRef.current({ type: 'failed', limit: limitReached ? voteLimitCap(error) ?? Math.max(1, usedRef.current) : null });
         setNotice({ text: error.message });
       },
     });
   }
   const dispatchRef = useRef(dispatch);
+  const usedRef = useRef(used);
   useLayoutEffect(() => {
     dispatchRef.current = dispatch;
+    usedRef.current = used;
   });
 
   const onRelease = useCallback((choice: VoteChoice, gameId: string) => {
@@ -217,7 +223,7 @@ export function VotingDeckGate() {
 
   function pressChoice(choice: VoteChoice) {
     if (!topId) return;
-    if (choice === 'would_play' && deck.wouldPlayBlocked && !busy && !reduceMotion) {
+    if (choice === 'would_play' && wouldPlayBlocked && !busy && !reduceMotion) {
       nudge.set(withSequence(withTiming(24, NUDGE_TIMING), withSpring(0, RELEASE_SPRING)));
     }
     dispatch({ type: 'choose', gameId: topId, choice });
@@ -274,7 +280,7 @@ export function VotingDeckGate() {
                     held={layer.item.game.id === deck.held}
                     exit={layer.role === 'outgoing' ? deck.outgoing?.choice ?? 'neutral' : 'neutral'}
                     interactive={!busy}
-                    allowRight={!deck.wouldPlayBlocked}
+                    allowRight={!wouldPlayBlocked}
                     width={cardWidth}
                     height={cardHeight}
                     reduceMotion={reduceMotion}
@@ -298,7 +304,7 @@ export function VotingDeckGate() {
                   key={option.value}
                   choice={option.value}
                   disabled={!card}
-                  blocked={option.value === 'would_play' && deck.wouldPlayBlocked}
+                  blocked={option.value === 'would_play' && wouldPlayBlocked}
                   dragX={dragX}
                   dragY={dragY}
                   onPress={() => pressChoice(option.value)}

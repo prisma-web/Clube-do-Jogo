@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import Animated, { useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
-import { gameCardFacts, type GameCardFacts, type RankingItem } from '@clube-do-jogo/domain';
+import { firstUsableScreenshot, gameCardFacts, type GameCardFacts, type RankingItem } from '@clube-do-jogo/domain';
 import { gameCoverUrl, mediaUrl } from '@/lib/media';
 import { radii, spacing, themedStyles, useThemeColors, useThemeDecor } from '@/theme';
 
@@ -14,7 +14,7 @@ export type CardArt = { kind: 'window'; uri: string } | { kind: 'full' } | { kin
 
 export function cardArt(screenshots: readonly string[] | null | undefined): CardArt {
   if (screenshots == null) return { kind: 'pending' };
-  const uri = mediaUrl(screenshots.find(url => url?.trim()));
+  const uri = mediaUrl(firstUsableScreenshot(screenshots));
   return uri ? { kind: 'window', uri } : { kind: 'full' };
 }
 
