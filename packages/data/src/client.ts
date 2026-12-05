@@ -997,6 +997,15 @@ export class DataClient {
     });
   }
 
+  async readGameScreenshots(input: GameQuery): Promise<string[]> {
+    if (input.isDemo) return this.demo.readGame(input.gameId)?.screenshot_urls ?? [];
+    return withDataErrors('ler capturas do jogo', 'Não foi possível carregar as imagens do jogo.', async () => {
+      const { data, error } = await this.client('ler capturas do jogo').from('games').select('screenshot_urls').eq('id', input.gameId).maybeSingle();
+      if (error) throw error;
+      return data?.screenshot_urls ?? [];
+    });
+  }
+
   async readGameMedia(input: GameMediaQuery): Promise<Game | null> {
     if (!input.gameId.trim()) throw new DataError('carregar mídia', 'O jogo não foi informado.');
     if (input.isDemo) return this.demo.readGame(input.gameId);

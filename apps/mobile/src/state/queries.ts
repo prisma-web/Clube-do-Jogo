@@ -1,6 +1,7 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import {
   useMutation,
+  useQueries,
   useQuery,
   type UseMutationResult,
   type UseQueryResult,
@@ -231,6 +232,25 @@ export function useGame(gameId: string): UseQueryResult<Game | null, Error> {
     queryKey: ['game', context.sessionEpoch, userId, gameId, context.isDemo],
     enabled: context.ready && Boolean(userId) && Boolean(gameId),
     queryFn: () => context.dataClient.readGame({ userId: requireUser(userId), isDemo: context.isDemo, gameId }),
+  });
+}
+
+const SCREENSHOTS_STALE_MS = 60 * 60 * 1000;
+
+export function useGameScreenshots(gameIds: readonly string[]): ReadonlyMap<string, readonly string[] | null> {
+  const context = useAppInternal();
+  const userId = context.userId;
+  return useQueries({
+    queries: gameIds.map(gameId => ({
+      queryKey: ['game-screenshots', context.sessionEpoch, gameId, context.isDemo],
+      enabled: context.ready && Boolean(userId),
+      staleTime: SCREENSHOTS_STALE_MS,
+      queryFn: () => context.dataClient.readGameScreenshots({ userId: requireUser(userId), isDemo: context.isDemo, gameId }),
+    })),
+    combine: results => new Map(gameIds.map((gameId, index) => {
+      const result = results[index];
+      return [gameId, result?.isError ? [] : result?.data ?? null] as const;
+    })),
   });
 }
 
