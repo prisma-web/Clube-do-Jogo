@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, type RefObject } from "react";
+import { useEffect } from "react";
 
 const FIELD = "__clubeSheetScroll";
 const SAVE_MS = 120;
@@ -19,9 +19,8 @@ function savedTop(key: string) {
   return saved?.key === key ? saved.top : null;
 }
 
-export function useOverlayScroll(open: boolean, body: RefObject<HTMLElement | null>, name: string) {
+export function useOverlayScroll(open: boolean, element: HTMLElement | null, name: string) {
   useEffect(() => {
-    const element = body.current;
     const key = open && element ? overlayKey(name) : null;
     if (!element || !key) return;
     let frame = 0;
@@ -53,5 +52,5 @@ export function useOverlayScroll(open: boolean, body: RefObject<HTMLElement | nu
       element.removeEventListener("pointerdown", stop);
       element.removeEventListener("wheel", stop);
     };
-  }, [body, name, open]);
+  }, [element, name, open]);
 }

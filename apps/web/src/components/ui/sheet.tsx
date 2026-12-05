@@ -111,7 +111,7 @@ export function Sheet({
     else onOpenChange(false);
   }, [onOpenChange]);
   const content = useRef<HTMLDivElement>(null);
-  const body = useRef<HTMLDivElement>(null);
+  const [body, setBody] = useState<HTMLDivElement | null>(null);
   useOverlayScroll(open, body, title);
   const keyboard = usePutKeyboardAway(content);
   const { forceMount, sheetRef, scrimRef, moves } = useSheetMotion(open, requestClose);
@@ -181,7 +181,7 @@ export function Sheet({
               )}
             </header>
             <div
-              ref={body}
+              ref={setBody}
               data-kb-pad=""
               data-sheet-body=""
               {...keyboard}
