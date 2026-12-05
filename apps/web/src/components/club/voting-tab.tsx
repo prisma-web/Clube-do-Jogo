@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "@/components/app-link";
 import { useAutoAnimate } from "@formkit/auto-animate/react";
 import { animate, motion, useMotionValue, useTransform } from "motion/react";
-import { Check, Crown, Ellipsis, EyeOff, Library, Lock, Plus, Search, Trophy } from "lucide-react";
+import { Check, Crown, Ellipsis, Library, Lock, Plus, Search, Trophy, Users, Zap } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { apiFetch } from "@/lib/api-client";
 import { useGameSearch } from "@/hooks/use-game-search";
@@ -23,9 +23,25 @@ import {
 import type { Game, RankingItem, VoteChoice, VoteParticipant, VoteReason } from "@/lib/types";
 import { cn, formatCycle, shiftMonth } from "@/lib/utils";
 import { useStaleQuery } from "@/hooks/use-stale-query";
-import { rankingGroups, rankingPointsUnit, secretVotingLabels, takeRankingGroups, votesHidden, votesLocked, type RankingGroup, type RankingView } from "@clube-do-jogo/domain";
-import { readableDataError, SecretVotingBanner } from "@/components/club/secret-voting";
+import {
+  allVoted,
+  pendingVotesLabel,
+  rankingGroups,
+  rankingPointsUnit,
+  secretVotingLabels,
+  takeRankingGroups,
+  unvotedItems,
+  votesHidden,
+  votesLocked,
+  votingProgress,
+  votingProgressLabels,
+  type RankingGroup,
+  type RankingView,
+} from "@clube-do-jogo/domain";
+import { SecretVotingBanner } from "@/components/club/secret-voting";
 import { useVotePrivacy } from "@/hooks/use-vote-privacy";
+import { VoteParticipationSheet } from "@/components/club/vote-participation";
+import { requestQuickVoting } from "@/lib/quick-voting";
 import { useApp } from "@/components/app-provider";
 import { PreferenceParticipantsDialog } from "@/components/preference-participants-dialog";
 import { PlacementMedal } from "@/components/placement-medal";
@@ -38,6 +54,7 @@ import { matchesSearch, withCustomGames } from "@/lib/custom-games";
 import { VoteReasonDialog } from "@/components/vote-reason-dialog";
 import { usePersistentState } from "@/hooks/use-persistent-state";
 import { Button, ButtonLink, IconButton } from "@/components/ui/button";
+import { Chip } from "@/components/ui/chip";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Notice } from "@/components/ui/form";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
@@ -223,8 +240,6 @@ export function VotingTab() {
     clubRevision,
     cycles,
     voteLimit,
-    dataClient,
-    showError,
   } = useApp();
   const selectedMonth = activeCycle?.month ?? chosenMonth;
   const isHistorical = activeCycle ? false : chosenIsHistorical;
@@ -237,6 +252,8 @@ export function VotingTab() {
     "ranking:view",
     "ranking",
   );
+  const [onlyUnvoted, setOnlyUnvoted] = useState(false);
+  const [participationOpen, setParticipationOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const { search, waiting: searching, busy: searchBusy } = useGameSearch(searchQuery, { isDemo, clubId: clubId ?? undefined });
   const [createdGames, setCreatedGames] = useState<readonly Game[]>([]);
@@ -292,10 +309,15 @@ export function VotingTab() {
   const wouldPlayBlocked =
     !isHistorical && voteLimit !== null && usedVotes >= voteLimit;
   const voteDialog = useUrlDialog("vote-game");
-  const groups = useMemo(
-    () => rankingGroups(ranking, rankingView, rankingSearch, { secret: secretHidden }),
-    [ranking, rankingSearch, rankingView, secretHidden],
-  );
+  const progress = votingProgress(ranking);
+  const filterUnvoted = onlyUnvoted && !isHistorical;
+  const groups = useMemo(() => {
+    const all = rankingGroups(ranking, rankingView, rankingSearch, { secret: secretHidden });
+    if (!filterUnvoted) return all;
+    return all
+      .map((group) => ({ ...group, items: unvotedItems(group.items) }))
+      .filter((group) => group.items.length > 0);
+  }, [filterUnvoted, ranking, rankingSearch, rankingView, secretHidden]);
   const visibleGroups = takeRankingGroups(groups, limit);
   const lastVote = useRef<{ gameId: string; choice: VoteChoice } | null>(null);
   useEffect(() => {
@@ -521,17 +543,6 @@ export function VotingTab() {
     else void chooseSearchGame(game, choice);
   }
 
-  async function toggleSecretVoting() {
-    const enabled = !privacy.secret;
-    try {
-      await dataClient.setSecretVoting(enabled);
-      toast.show({ message: enabled ? secretVotingLabels.enabled : secretVotingLabels.disabled });
-      await votePrivacy.refresh();
-    } catch (error) {
-      showError(readableDataError(error));
-    }
-  }
-
   async function addToMyGames(item: RankingItem) {
     if (item.inBacklog || isHistorical) return;
     const setInBacklog =
@@ -573,6 +584,18 @@ export function VotingTab() {
     const timer = window.setTimeout(() => enableListAnimation(true), 300);
     return () => window.clearTimeout(timer);
   }, [enableListAnimation, stale]);
+  const progressKey = `${clubId}:${selectedMonth}:${user?.id}`;
+  const lastProgress = useRef<{ key: string; voted: number; pending: number } | null>(null);
+  const loaded = rankingQuery.data !== undefined && !stale && !isHistorical;
+  useEffect(() => {
+    if (!loaded) return;
+    const previous = lastProgress.current;
+    lastProgress.current = { key: progressKey, voted: progress.voted, pending: progress.pending };
+    if (previous?.key !== progressKey) return;
+    if (previous.pending > 0 && progress.pending === 0 && progress.voted > previous.voted)
+      toast.show({ message: votingProgressLabels.allVotedTitle });
+  }, [loaded, progress.pending, progress.voted, progressKey, toast]);
+  const onBallot = !noCycleYet && loaded && ranking.length > 0;
   const cycleLabel = formatCycle(cycles, selectedMonth);
   return (
     <div className="@container mx-auto w-full max-w-3xl space-y-4">
@@ -591,25 +614,6 @@ export function VotingTab() {
             </p>
           )}
         </div>
-        {isAdmin && !isDemo && !isHistorical && !noCycleYet && (
-          <Menu>
-            <MenuTrigger asChild>
-              <IconButton label="Opções da votação" variant="plain">
-                <Ellipsis />
-              </IconButton>
-            </MenuTrigger>
-            <MenuContent>
-              <MenuItem
-                role="menuitemcheckbox"
-                aria-checked={privacy.secret}
-                onSelect={() => void toggleSecretVoting()}
-                icon={privacy.secret ? <Check /> : <EyeOff />}
-              >
-                {secretVotingLabels.setting}
-              </MenuItem>
-            </MenuContent>
-          </Menu>
-        )}
         {!isHistorical && !noCycleYet && !locked && (
           <Button onClick={() => voteDialog.show()} aria-label="Adicionar jogo à votação">
             <Plus aria-hidden />
@@ -632,6 +636,12 @@ export function VotingTab() {
 
       {!noCycleYet && !isHistorical && (
         <SecretVotingBanner state={privacy.state} onChanged={votePrivacy.setData} />
+      )}
+
+      {onBallot && !locked && !votePrivacy.loading && allVoted(progress) && (
+        <Notice tone="success" title={votingProgressLabels.allVotedTitle}>
+          {votingProgressLabels.allVotedMessage}
+        </Notice>
       )}
 
       {!noCycleYet && !(rankingQuery.data && !ranking.length) && (
@@ -658,6 +668,33 @@ export function VotingTab() {
             ]}
             className="flex w-full"
           />
+          {onBallot && (
+            <div className="flex flex-wrap items-center gap-2">
+              <Chip
+                selected={onlyUnvoted}
+                onClick={() => {
+                  setOnlyUnvoted((value) => !value);
+                  setLimit(PAGE_SIZE);
+                }}
+              >
+                {votingProgressLabels.unvotedFilter}
+                <span className="tabular">· {progress.pending}</span>
+              </Chip>
+              {!locked && progress.pending > 0 && (
+                <Button size="sm" variant="tinted" onClick={requestQuickVoting}>
+                  <Zap aria-hidden className="size-4" />
+                  {votingProgressLabels.quickVoting}
+                  <span className="tabular font-normal">· {pendingVotesLabel(progress.pending)}</span>
+                </Button>
+              )}
+              {isAdmin && !isDemo && (
+                <Button size="sm" variant="plain" className="ml-auto" onClick={() => setParticipationOpen(true)}>
+                  <Users aria-hidden className="size-4" />
+                  {votingProgressLabels.participation}
+                </Button>
+              )}
+            </div>
+          )}
         </div>
       )}
 
@@ -699,6 +736,8 @@ export function VotingTab() {
                   )
                 }
               />
+            ) : filterUnvoted && progress.pending === 0 ? (
+              <EmptyState icon={<Check />} title={votingProgressLabels.noneUnvoted} />
             ) : !groups.length ? (
               <EmptyState icon={<Search />} title="Nenhum jogo encontrado" message="Confira o nome ou limpe a busca." />
             ) : (
@@ -836,6 +875,10 @@ export function VotingTab() {
             setCreatedGames((current) => [game, ...current]);
           }}
         />
+      )}
+
+      {isAdmin && !isDemo && !isHistorical && !noCycleYet && (
+        <VoteParticipationSheet open={participationOpen} onOpenChange={setParticipationOpen} voteMonth={voteMonth} />
       )}
 
       <VoteReasonDialog

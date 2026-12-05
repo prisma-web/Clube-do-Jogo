@@ -8,6 +8,7 @@ import { createClient } from "@/lib/supabase/client";
 import { ArchiveClub } from "@/components/club-operations";
 import { ClubPictureSettings } from "@/components/club/club-picture-settings";
 import { Button } from "@/components/ui/button";
+import { Confirm } from "@/components/ui/confirm";
 import { Notice, RowNumber, Stepper } from "@/components/ui/form";
 import { RowSelect } from "@/components/ui/select";
 import { ListRow, ListSection } from "@/components/ui/list";
@@ -37,6 +38,7 @@ export default function ClubSettings() {
   const [saved, setSaved] = useState<Settings | null>(isDemo ? DEFAULTS : null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [askingOpenVotes, setAskingOpenVotes] = useState(false);
   const dirty = useRef(false);
   const clubId = club?.id;
 
@@ -165,7 +167,10 @@ export default function ClubSettings() {
               label={secretVotingLabels.setting}
               checked={form.secret}
               disabled={locked}
-              onCheckedChange={(secret) => patch({ secret })}
+              onCheckedChange={(secret) => {
+                if (!secret && saved?.secret) setAskingOpenVotes(true);
+                else patch({ secret });
+              }}
             />
           }
         />
@@ -221,6 +226,16 @@ export default function ClubSettings() {
       </ListSection>
 
       <ArchiveClub />
+
+      <Confirm
+        open={askingOpenVotes}
+        onOpenChange={setAskingOpenVotes}
+        title="Desligar o voto secreto?"
+        message="Os votos de todos, inclusive os já feitos, ficam visíveis para o clube. A mudança vale quando você salvar."
+        confirmLabel="Desligar"
+        destructive
+        onConfirm={() => patch({ secret: false })}
+      />
     </Page>
   );
 }

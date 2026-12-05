@@ -7,11 +7,11 @@ import { isClubHome } from "@/lib/sections";
 import Link from "./app-link";
 import { motion } from "motion/react";
 import type { VoteChoice } from "@/lib/types";
-import { votesLocked } from "@clube-do-jogo/domain";
+import { pendingVotingItems, votesLocked, votingProgressLabels } from "@clube-do-jogo/domain";
 import { useVotePrivacy } from "@/hooks/use-vote-privacy";
 import { createClient } from "@/lib/supabase/client";
 import { fetchRankingData, usedWouldPlayVotes } from "@/lib/data";
-import { pendingGames } from "@/lib/quick-voting";
+import { onQuickVotingRequest } from "@/lib/quick-voting";
 import { isVoteLimitError } from "@/lib/club-errors";
 import { useStaleQuery } from "@/hooks/use-stale-query";
 import { useApp } from "./app-provider";
@@ -94,6 +94,8 @@ export function QuickVotingDeck() {
     { revision: `${clubRevision}:${privacy.state}` },
   );
 
+  const refreshRanking = rankingQuery.refresh;
+
   useEffect(() => {
     if (!enabled) return;
     queueMicrotask(() =>
@@ -118,12 +120,26 @@ export function QuickVotingDeck() {
   }, [dismissedKey, rankingQuery.data]);
   const cards = useMemo(
     () =>
-      pendingGames(rankingQuery.data || [], [
+      pendingVotingItems(rankingQuery.data || [], [
         ...reviewedGameIds,
         ...(votedOnce.key === dismissedKey ? votedOnce.ids : []),
       ]),
     [dismissedKey, rankingQuery.data, reviewedGameIds, votedOnce],
   );
+  useEffect(() => {
+    if (!enabled) return;
+    return onQuickVotingRequest(() => {
+      writeIds(dismissedKey, []);
+      setHiddenIds({ key: dismissedKey, dismissed: new Set() });
+      setReviewedGameIds(new Set());
+      setVotedOnce({
+        key: dismissedKey,
+        ids: new Set((rankingQuery.data || []).filter((item) => item.votedByMe).map((item) => item.game.id)),
+      });
+      void refreshRanking();
+    });
+  }, [dismissedKey, enabled, rankingQuery.data, refreshRanking]);
+
   const dismissed =
     !hidden ||
     (hidden.dismissed.size > 0 &&
@@ -140,7 +156,6 @@ export function QuickVotingDeck() {
     ).length;
   const wouldPlayBlocked = voteLimit !== null && usedVotes >= voteLimit;
 
-  const refreshRanking = rankingQuery.refresh;
   useEffect(() => {
     if (!enabled) return;
     let hiddenAt = 0;
@@ -275,7 +290,7 @@ export function QuickVotingDeck() {
       onOpenChange={(open) => {
         if (!open) close();
       }}
-      title="Votação rápida"
+      title={votingProgressLabels.quickVoting}
       className="sm:w-[min(24rem,calc(100vw-2rem))]"
     >
         <motion.div
