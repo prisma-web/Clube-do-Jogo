@@ -42,7 +42,7 @@ const PEOPLE = {
 };
 
 const GAMES = {
-  hades: "Hades", hollow: "Hollow Knight", outer: "Outer Wilds", disco: "Disco Elysium",
+  hades: "Hades", hollow: "Hollow Knight", outer: "Outer Wilds", planescape: "Planescape: Torment",
   celeste: "Celeste", stardew: "Stardew Valley", bg3: "Baldur’s Gate 3", witcher: "The Witcher 3: Wild Hunt",
   elden: "Elden Ring", portal2: "Portal 2", obra: "Return of the Obra Dinn", deadcells: "Dead Cells",
   sekiro: "Sekiro: Shadows Die Twice", cyberpunk: "Cyberpunk 2077", hl2: "Half-Life 2",
@@ -63,13 +63,13 @@ const CLUBS = [
         carla: "+witcher +outer -hollow:other:Não curto plataforma difícil", diego: "+hollow +stardew", elisa: "+celeste +hollow -witcher:cannot_run",
         fabio: "+hollow +celeste", gabi: "+stardew -outer:too_expensive" } },
       { month: "2026-09", game: "hollow", votes: {
-        catalogo: "+outer +disco +portal2", ana: "+outer +obra", bruno: "+outer +portal2 -disco:other:Muito texto pra mim",
-        carla: "+disco +outer +bg3", diego: "+outer +portal2", elisa: "+outer -bg3:cannot_run +obra", fabio: "+portal2 +outer" } },
+        catalogo: "+outer +planescape +portal2", ana: "+outer +obra", bruno: "+outer +portal2 -planescape:other:Muito texto pra mim",
+        carla: "+planescape +outer +bg3", diego: "+outer +portal2", elisa: "+outer -bg3:cannot_run +obra", fabio: "+portal2 +outer" } },
       { month: "2026-10", game: "outer", votes: {
-        catalogo: "+disco +bg3 +elden", ana: "+disco +obra -elden:other:Já tenho jogo difícil demais na fila",
-        bruno: "+elden +disco", carla: "+disco +bg3 +witcher", diego: "+disco +sekiro -bg3:too_expensive", elisa: "+disco +celeste" } },
+        catalogo: "+planescape +bg3 +elden", ana: "+planescape +obra -elden:other:Já tenho jogo difícil demais na fila",
+        bruno: "+elden +planescape", carla: "+planescape +bg3 +witcher", diego: "+planescape +sekiro -bg3:too_expensive", elisa: "+planescape +celeste" } },
     ],
-    current: { month: "2026-11", game: "disco", votes: {
+    current: { month: "2026-11", game: "planescape", votes: {
       catalogo: "+celeste +bg3 +portal2 -sekiro:played_before", ana: "+celeste +obra +stardew -cyberpunk:cannot_run",
       bruno: "+bg3 +elden -stardew:played_before", carla: "+bg3 +witcher +celeste -deadcells:other:Roguelike não é minha praia",
       diego: "+sekiro +elden +portal2 -bg3:too_expensive", elisa: "+celeste +stardew -elden:cannot_run -cyberpunk:too_expensive" } },
@@ -128,12 +128,12 @@ const COMMENTS = {
     ["c5", "bruno", 27, 22, "Terminei. Melhor final que eu já vi num jogo.", null, "ana:❤️ carla:❤️ catalogo:🔥"],
   ],
   "catalogo-local:2026-11": [
-    ["c1", "ana", 2, 19, "Disco Elysium começou! Quem vai de Pensador e quem vai de Físico?", null, "carla:🔥 elisa:👍 catalogo:🎮"],
-    ["c2", "carla", 2, 21, "Psique alta sempre. Quero conversar com a gravata.", "c1", "ana:😂 diego:😂"],
-    ["c3", "bruno", 4, 22, "Falhei no teste de pegar a gravata no ventilador três vezes 😭", null, "ana:😂 elisa:😂 diego:😂"],
+    ["c1", "ana", 2, 19, "Planescape: Torment começou! Quem vai de Sabedoria alta e quem vai de Força?", null, "carla:🔥 elisa:👍 catalogo:🎮"],
+    ["c2", "carla", 2, 21, "Sabedoria alta sempre. Quero ouvir tudo que o Morte tem a dizer.", "c1", "ana:😂 diego:😂"],
+    ["c3", "bruno", 4, 22, "Morri três vezes no Mortuário antes de entender que dava pra conversar com os zumbis 😭", null, "ana:😂 elisa:😂 diego:😂"],
     ["c4", "diego", 8, 20, "Joguei com legendas em português e a tradução está ótima.", null, "catalogo:👍"],
-    ["c5", "elisa", 10, 7, "Alguém mais ficou com dó do Cuno?", null, null],
-    ["c6", "catalogo", 10, 9, "Cuno não quer sua pena, Cuno quer sua obediência.", "c5", "elisa:😂 bruno:🔥"],
+    ["c5", "elisa", 10, 7, "Alguém mais ficou com dó da Deionarra?", null, null],
+    ["c6", "catalogo", 10, 9, "O que pode mudar a natureza de um homem? Ainda estou pensando nisso.", "c5", "elisa:😂 bruno:🔥"],
     ["c7", "ana", 18, 23, "Lembrete: o ciclo fecha no fim do mês. Votem no próximo jogo no ranking!", null, "bruno:👍 carla:👍"],
   ],
   "retro-local:2026-09": [
@@ -165,19 +165,19 @@ const COMMENTS = {
 };
 
 const LIBRARIES = {
-  catalogo: { progress: "hades:finished:9 hollow:finished:9.5 outer:finished:10 disco:started ff9:finished:8.5 sotn:finished:9 fusion:started undertale:finished:9 obra:started celeste:finished:8", backlog: "bg3 portal2 chrono ocarina hades2", favorites: "outer sotn hollow" },
-  ana: { progress: "hades:finished:9 hollow:finished:10 outer:finished:9.5 disco:started undertale:finished:10 obra:finished:9 celeste:finished:9.5", backlog: "stardew papers hades2 obra", favorites: "hollow celeste undertale" },
-  bruno: { progress: "hades:finished:8.5 hollow:finished:10 outer:finished:10 disco:started ff9:finished:9 sotn:started fusion:started elden:finished:9.5 portal2:finished:9", backlog: "bg3 goldeneye ocarina", favorites: "elden hollow" },
-  carla: { progress: "hades:finished:8 hollow:started outer:finished:10 disco:finished:10 undertale:finished:9 obra:started witcher:finished:10", backlog: "bg3 celeste papers", favorites: "disco witcher outer" },
-  diego: { progress: "hades:finished:9 hollow:finished:9 outer:started disco:started ff9:finished:10 sotn:finished:10 fusion:finished:9 sekiro:finished:9.5", backlog: "elden portal2 chrono fft shenmue2", favorites: "sotn ff9 fusion" },
-  elisa: { progress: "hades:started hollow:finished:8.5 outer:finished:9 disco:started undertale:finished:8 obra:started stardew:finished:9", backlog: "celeste papers", favorites: "stardew" },
+  catalogo: { progress: "hades:finished:9 hollow:finished:9.5 outer:finished:10 planescape:started ff9:finished:8.5 sotn:finished:9 fusion:started undertale:finished:9 obra:started celeste:finished:8", backlog: "bg3 portal2 chrono ocarina hades2", favorites: "outer sotn hollow" },
+  ana: { progress: "hades:finished:9 hollow:finished:10 outer:finished:9.5 planescape:started undertale:finished:10 obra:finished:9 celeste:finished:9.5", backlog: "stardew papers hades2 obra", favorites: "hollow celeste undertale" },
+  bruno: { progress: "hades:finished:8.5 hollow:finished:10 outer:finished:10 planescape:started ff9:finished:9 sotn:started fusion:started elden:finished:9.5 portal2:finished:9", backlog: "bg3 goldeneye ocarina", favorites: "elden hollow" },
+  carla: { progress: "hades:finished:8 hollow:started outer:finished:10 planescape:finished:10 undertale:finished:9 obra:started witcher:finished:10", backlog: "bg3 celeste papers", favorites: "planescape witcher outer" },
+  diego: { progress: "hades:finished:9 hollow:finished:9 outer:started planescape:started ff9:finished:10 sotn:finished:10 fusion:finished:9 sekiro:finished:9.5", backlog: "elden portal2 chrono fft shenmue2", favorites: "sotn ff9 fusion" },
+  elisa: { progress: "hades:started hollow:finished:8.5 outer:finished:9 planescape:started undertale:finished:8 obra:started stardew:finished:9", backlog: "celeste papers", favorites: "stardew" },
   fabio: { progress: "hades:finished:9.5 hollow:finished:9 ff9:started sotn:finished:9.5 fusion:finished:10 obra:finished:10 supermetroid:finished:10 hades2:started", backlog: "deadcells terraria chrono", favorites: "supermetroid sotn" },
   gabi: { progress: "ff9:finished:7.5 sotn:finished:8 chrono:finished:9", backlog: "jsr", favorites: "chrono" },
 };
 const NOTES = [
-  ["catalogo", "disco", "Pensamentos para equipar: Vermelho Volumétrico. Lembrar de falar com a Joyce de novo."],
+  ["catalogo", "planescape", "Diário de Sigil: falar com a Pharod de novo e descobrir quem tatuou minhas costas."],
   ["ana", "hollow", "Rota: Greenpath → Fog Canyon → City of Tears. Comprar Wayward Compass."],
-  ["carla", "disco", "A gravata fala. Eu deveria me preocupar?"],
+  ["carla", "planescape", "O crânio flutuante fala mais que eu. Eu deveria me preocupar?"],
   ["diego", "fusion", "Itens perdidos: setor 3 (PYR), 2 tanques de míssil depois do elevador."],
 ];
 
@@ -263,22 +263,22 @@ const INVITES = [
 
 const DIARY = {
   catalogo: {
-    logs: ["outer:2026-10-28:10:finished:public:l", "hollow:2026-09-27:9:finished:public:l", "hades:2026-08-30:9:finished:public", "disco:2026-11-12:-:playing:public",
+    logs: ["outer:2026-10-28:10:finished:public:l", "hollow:2026-09-27:9:finished:public:l", "hades:2026-08-30:9:finished:public", "planescape:2026-11-12:-:playing:public",
       "sotn:2026-10-20:9:completed:followers:lr", "celeste:2026-07-14:8:finished:public", "undertale:2026-06-20:9:finished:followers:s", "fusion:2026-11-05:-:playing:private"],
     reviews: { outer: "Um jogo que só pode ser jogado uma vez. Guardo cada descoberta.", sotn: "Rejoguei até os 200,6%. O castelo invertido continua genial.", undertale: "O final verdadeiro muda tudo o que você achava do Flowey." },
-    platform: { outer: "PC", sotn: "PlayStation", disco: "Steam Deck" },
+    platform: { outer: "PC", sotn: "PlayStation", planescape: "Steam Deck" },
     statuses: "elden:paused cyberpunk:abandoned",
     lists: [
       { key: "metroidvanias", title: "Metroidvanias essenciais", description: "Do clássico ao moderno, na ordem em que eu recomendaria.", ranked: true, visibility: "public",
         items: [["hollow", "O melhor mapa do gênero."], ["sotn", "Onde tudo começou para mim."], ["supermetroid", null], ["fusion", "Mais linear, mais tenso."], ["deadcells", "Entra pela movimentação."]] },
       { key: "clube", title: "Já passaram pelo clube", description: null, ranked: false, visibility: "followers",
-        items: [["hades", null], ["hollow", null], ["outer", "O favorito do clube até agora."], ["disco", null]] },
+        items: [["hades", null], ["hollow", null], ["outer", "O favorito do clube até agora."], ["planescape", null]] },
     ],
     follows: "ana bruno carla diego",
   },
   ana: {
     logs: ["hollow:2026-09-25:10:completed:public:l", "celeste:2026-07-02:10:finished:public:l", "undertale:2026-10-30:10:finished:public:l", "outer:2026-10-26:9:finished:followers",
-      "obra:2026-11-09:9:finished:public", "hades:2026-08-22:9:finished:public", "disco:2026-11-15:-:playing:followers"],
+      "obra:2026-11-09:9:finished:public", "hades:2026-08-22:9:finished:public", "planescape:2026-11-15:-:playing:followers"],
     reviews: { hollow: "112% e ainda quero mais. Obrigada, Team Cherry.", obra: "Façam anotações em papel. É outro jogo assim." },
     platform: { celeste: "Nintendo Switch" },
     statuses: "stardew:paused",
@@ -292,8 +292,8 @@ const DIARY = {
     platform: { elden: "PlayStation 5" }, statuses: "bg3:playing", lists: [], follows: "catalogo diego",
   },
   carla: {
-    logs: ["disco:2026-11-14:10:finished:public:l", "witcher:2026-05-30:10:finished:public:l", "outer:2026-10-13:10:finished:followers:l", "undertale:2026-10-22:9:finished:public", "hades:2026-08-19:8:finished:private"],
-    reviews: { disco: "Nunca um jogo me fez rir e doer tanto na mesma conversa.", witcher: "A Baronesa Sanguinária ainda é a melhor missão de RPG que já joguei." },
+    logs: ["planescape:2026-11-14:10:finished:public:l", "witcher:2026-05-30:10:finished:public:l", "outer:2026-10-13:10:finished:followers:l", "undertale:2026-10-22:9:finished:public", "hades:2026-08-19:8:finished:private"],
+    reviews: { planescape: "Nunca um jogo me fez pensar tanto numa única pergunta.", witcher: "A Baronesa Sanguinária ainda é a melhor missão de RPG que já joguei." },
     platform: {}, statuses: "celeste:paused",
     lists: [{ key: "vergonhas", title: "Vergonhas do backlog", description: "Um dia eu jogo.", ranked: false, visibility: "private", items: [["bg3", null], ["celeste", null], ["papers", null]] }],
     follows: "ana catalogo",
