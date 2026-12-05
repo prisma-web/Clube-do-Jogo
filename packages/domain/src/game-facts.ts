@@ -142,3 +142,25 @@ export function platformLabel(platform: string): string {
   const name = platform.trim();
   return PLATFORM_NAMES[key(name)] || name;
 }
+
+export interface GameCardFacts {
+  readonly genres: string[];
+  readonly platforms: string[];
+  readonly morePlatforms: number;
+  readonly year: number | null;
+  readonly hours: number | null;
+}
+
+export function gameCardFacts(
+  game: { genres?: readonly string[] | null; platforms?: readonly string[] | null; release_year?: number | null; duration_hours?: number | null },
+  { genres = 2, platforms = 3 }: { genres?: number; platforms?: number } = {},
+): GameCardFacts {
+  const platformNames = Array.from(new Set((game.platforms || []).filter(name => name?.trim()).map(platformLabel)));
+  return {
+    genres: genreLabels(game.genres).slice(0, genres),
+    platforms: platformNames.slice(0, platforms),
+    morePlatforms: Math.max(0, platformNames.length - platforms),
+    year: game.release_year ?? null,
+    hours: game.duration_hours ?? null,
+  };
+}

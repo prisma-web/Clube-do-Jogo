@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { genreLabel, genreLabels, platformLabel } from './game-facts';
+import { gameCardFacts, genreLabel, genreLabels, platformLabel } from './game-facts';
 
 test('Portuguese Wikidata genres lose the "jogo eletrônico de" wrapping', () => {
   assert.equal(genreLabel('jogo eletrônico de ação-aventura'), 'Ação-aventura');
@@ -45,4 +45,17 @@ test('platforms use the short names people say', () => {
     ['Windows', 'macOS', 'PS4', 'Xbox One', 'Switch', 'PS5', 'Xbox Series X|S', 'Android', 'Mega Drive', 'Super Nintendo'],
   );
   assert.equal(platformLabel('Game Boy Advance'), 'Game Boy Advance');
+});
+
+test('gameCardFacts keeps the first genres and short platform names, counting the rest', () => {
+  assert.deepEqual(
+    gameCardFacts({
+      genres: ['Jogo eletrônico de RPG', 'RPG', 'Aventura', 'Estratégia'],
+      platforms: ['PlayStation 5', 'Microsoft Windows', 'PC', 'Nintendo Switch', 'Xbox Series X|S', 'Windows'],
+      release_year: 2023,
+      duration_hours: 75,
+    }),
+    { genres: ['RPG', 'Aventura'], platforms: ['PS5', 'Windows', 'PC'], morePlatforms: 2, year: 2023, hours: 75 },
+  );
+  assert.deepEqual(gameCardFacts({}), { genres: [], platforms: [], morePlatforms: 0, year: null, hours: null });
 });
