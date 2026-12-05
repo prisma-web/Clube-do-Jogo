@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
-import { Bookmark, Gamepad2, Heart, History, ListPlus, NotebookPen, ThumbsUp } from "lucide-react";
+import { Bookmark, CircleCheck, Gamepad2, Heart, History, ListPlus, NotebookPen } from "lucide-react";
 import {
   canWant,
   GAME_STATUS_LABELS,
@@ -217,7 +217,7 @@ function gameMenu(
     next({
       shape: "full",
       title: "Jogaria em qual clube?",
-      hub: icon(ThumbsUp),
+      hub: icon(CircleCheck),
       items: open.slice(0, 8).map(({ club }) => ({
         key: club.id,
         label: club.name,
@@ -248,7 +248,7 @@ function gameMenu(
       },
       { key: "list", label: "Adicionar a uma lista", short: "Lista", icon: icon(ListPlus) },
       ...(clubs.length
-        ? [{ key: "vote", label: "Jogaria na votação", short: "Votação", icon: icon(ThumbsUp) }]
+        ? [{ key: "vote", label: "Jogaria na votação", short: "Votação", icon: icon(CircleCheck) }]
         : []),
       ...extra.map(({ key, label, short, icon: node }) => ({ key, label, short, icon: node })),
     ],
