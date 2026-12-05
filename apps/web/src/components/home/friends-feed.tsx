@@ -1,7 +1,7 @@
 "use client";
 
 import { UserRoundPlus, UsersRound } from "lucide-react";
-import type { PlayingNow } from "@clube-do-jogo/domain";
+import { GAME_STATUS_LABELS, type PlayingNow } from "@clube-do-jogo/domain";
 import { useApp } from "@/components/app-provider";
 import type { GameEntry } from "@/components/game/game-card";
 import { ButtonLink } from "@/components/ui/button";
@@ -34,8 +34,8 @@ export function FriendsFeed() {
         playing.length || activity.length || lists.length ? (
           <div className="space-y-5">
             {playing.length > 0 && (
-              <HomeSection title="Jogando agora">
-                <GameShelf label="Jogando agora" entries={playingEntries(playing)} />
+              <HomeSection title={GAME_STATUS_LABELS.playing}>
+                <GameShelf label={GAME_STATUS_LABELS.playing} entries={playingEntries(playing)} />
               </HomeSection>
             )}
             {activity.length > 0 && (

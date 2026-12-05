@@ -84,7 +84,7 @@ const config: ExpoConfig = {
       foregroundImage: './assets/brand/adaptive-foreground.png',
       backgroundImage: './assets/brand/adaptive-background.png',
       monochromeImage: './assets/brand/adaptive-monochrome.png',
-      backgroundColor: '#201f2d',
+      backgroundColor: '#36354c',
     },
     softwareKeyboardLayoutMode: 'resize',
     ...(apkUpdates && { permissions: ['android.permission.REQUEST_INSTALL_PACKAGES'] }),

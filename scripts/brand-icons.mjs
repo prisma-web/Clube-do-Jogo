@@ -5,6 +5,7 @@ import sharp from 'sharp';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const ink = '#201f2d';
+const ground = ['#3d3c56', '#2c2b3f'];
 const buttons = [
   { x: 0, y: -1, color: '#9b87ff' },
   { x: 1, y: 0, color: '#23aaa1' },
@@ -30,18 +31,10 @@ const silhouette = shape =>
 
 const scaled = (content, scale) => `<g transform="scale(${scale})">${content}</g>`;
 
-const backdrop = (scale = 1) => {
-  const clusters = [];
-  for (let row = -5; row <= 5; row += 1) {
-    for (let column = -4; column <= 4; column += 1) {
-      const x = column * 128 + (row % 2 ? 64 : 0);
-      clusters.push(`<g transform="translate(${x} ${row * 92})">${circles({ radius: 9, offset: 19 }, '#fff')}</g>`);
-    }
-  }
-  return (
-    `<rect x="-256" y="-256" width="512" height="512" fill="${ink}"/><g opacity=".05" transform="scale(${scale})">${clusters.join('')}</g>`
-  );
-};
+const backdrop = () =>
+  `<defs><linearGradient id="ground" x1="0" y1="0" x2="0" y2="1">` +
+  `<stop offset="0" stop-color="${ground[0]}"/><stop offset="1" stop-color="${ground[1]}"/></linearGradient></defs>` +
+  `<rect x="-256" y="-256" width="512" height="512" fill="url(#ground)"/>`;
 
 const square = (content, half = 256) =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-half} ${-half} ${half * 2} ${half * 2}">${content}</svg>\n`;
@@ -87,7 +80,7 @@ const files = {
   'apps/mobile/assets/icon.png': await png(tile(0.9), 1024, true),
   'apps/mobile/assets/brand/logo.png': await png(logo, 512),
   'apps/mobile/assets/brand/adaptive-foreground.png': await png(square(scaled(mark(regular), 0.6)), 1024),
-  'apps/mobile/assets/brand/adaptive-background.png': await png(square(backdrop(2 / 3)), 1024, true),
+  'apps/mobile/assets/brand/adaptive-background.png': await png(square(backdrop()), 1024, true),
   'apps/mobile/assets/brand/adaptive-monochrome.png': await png(square(scaled(silhouette(regular), 0.6)), 1024),
   'apps/mobile/assets/brand/notification.png': await png(square(silhouette(small), 222), 96),
 };

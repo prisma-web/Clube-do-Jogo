@@ -1,3 +1,4 @@
+import { GAME_STATUS_LABELS } from '@clube-do-jogo/domain';
 import type { CatalogDiscoverSource, CommunityList, CommunityLog, CommunityPerson, ExploreFriends, ExploreHome, StaffPostCard } from '@clube-do-jogo/domain';
 import type { GameItem } from '@/components/GameCard';
 
@@ -53,7 +54,7 @@ export function homeRows(home: ExploreHome | undefined, loading: boolean): HomeR
 export function friendRows(friends: ExploreFriends | undefined, loading: boolean): HomeRow[] {
   if (!friends) return loading ? skeletons : [];
   return [
-    ...games('playing', 'Jogando agora', friends.playing.map(({ user, game }) => ({ key: `${user.id}:${game.id}`, game, note: user.name }))),
+    ...games('playing', GAME_STATUS_LABELS.playing, friends.playing.map(({ user, game }) => ({ key: `${user.id}:${game.id}`, game, note: user.name }))),
     ...logs('Notas e resenhas', friends.activity),
     ...lists('Listas novas', friends.lists),
   ];
