@@ -6,7 +6,10 @@ export interface DeckState {
   readonly wouldPlayLimit: number | null;
   readonly away: boolean;
   readonly resume: string | null;
+  readonly entrance: DeckEntrance;
 }
+
+export type DeckEntrance = 'waiting' | 'dealing' | 'dealt';
 
 export interface DeckVote {
   gameId: string;
@@ -22,7 +25,10 @@ export type DeckEvent =
   | { type: 'gone'; gameId: string }
   | { type: 'failed'; limit: number | null }
   | { type: 'open'; gameId: string }
-  | { type: 'return' };
+  | { type: 'return' }
+  | { type: 'shown' }
+  | { type: 'dealt' }
+  | { type: 'closed' };
 
 export interface DeckStep {
   state: DeckState;
@@ -32,7 +38,7 @@ export interface DeckStep {
   open: string | null;
 }
 
-export const initialDeckState: DeckState = { held: null, outgoing: null, wouldPlayLimit: null, away: false, resume: null };
+export const initialDeckState: DeckState = { held: null, outgoing: null, wouldPlayLimit: null, away: false, resume: null, entrance: 'waiting' };
 
 export function deckWouldPlayBlocked(state: DeckState, wouldPlayUsed: number): boolean {
   return state.wouldPlayLimit !== null && wouldPlayUsed >= state.wouldPlayLimit;
@@ -40,6 +46,10 @@ export function deckWouldPlayBlocked(state: DeckState, wouldPlayUsed: number): b
 
 export function deckOrderPin(state: DeckState): string | null {
   return state.held ?? state.resume;
+}
+
+export function deckDealing(state: DeckState): boolean {
+  return state.entrance === 'dealing';
 }
 
 export function deckBusy(state: DeckState): boolean {
@@ -51,7 +61,7 @@ const still = (state: DeckState): DeckStep => ({ state, vote: null, askReason: n
 export function deckStep(state: DeckState, event: DeckEvent, topId: string | null, wouldPlayUsed = 0): DeckStep {
   switch (event.type) {
     case 'choose': {
-      if (deckBusy(state) || state.away || event.gameId !== topId) return still(state);
+      if (deckBusy(state) || deckDealing(state) || state.away || event.gameId !== topId) return still(state);
       if (event.choice === 'would_not_play') return { ...still({ ...state, held: event.gameId }), askReason: event.gameId };
       if (event.choice === 'would_play' && deckWouldPlayBlocked(state, wouldPlayUsed)) return { ...still(state), blocked: true };
       return { ...still({ ...state, outgoing: { gameId: event.gameId, choice: event.choice } }), vote: { gameId: event.gameId, choice: event.choice } };
@@ -69,9 +79,15 @@ export function deckStep(state: DeckState, event: DeckEvent, topId: string | nul
     case 'failed':
       return event.limit === null || event.limit === state.wouldPlayLimit ? still(state) : still({ ...state, wouldPlayLimit: event.limit });
     case 'open':
-      if (deckBusy(state) || state.away || event.gameId !== topId) return still(state);
+      if (deckBusy(state) || deckDealing(state) || state.away || event.gameId !== topId) return still(state);
       return { ...still({ ...state, away: true, resume: event.gameId }), open: event.gameId };
     case 'return':
       return state.away ? still({ ...state, away: false }) : still(state);
+    case 'shown':
+      return state.entrance === 'waiting' ? still({ ...state, entrance: 'dealing' }) : still(state);
+    case 'dealt':
+      return state.entrance === 'dealing' ? still({ ...state, entrance: 'dealt' }) : still(state);
+    case 'closed':
+      return state.entrance === 'waiting' ? still(state) : still({ ...state, entrance: 'waiting' });
   }
 }

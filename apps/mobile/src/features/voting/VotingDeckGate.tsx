@@ -2,10 +2,12 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { AppState, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, {
+  cancelAnimation,
   Easing,
   interpolate,
   useAnimatedReaction,
   useAnimatedStyle,
+  useDerivedValue,
   useSharedValue,
   withSequence,
   withSpring,
@@ -19,7 +21,10 @@ import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import {
   parseQuickVotingClosedAt,
+  QUICK_DECK_ENTRANCE,
+  quickCardLayout,
   quickDeckCards,
+  quickDeckEntranceCards,
   quickVotingClosedKey,
   quickVotingOpensOnArrival,
   releaseChoice,
@@ -38,16 +43,23 @@ import { Button } from '@/components/Button';
 import { Snackbar, type SnackbarMessage } from '@/components/Snackbar';
 import { RELEASE_SPRING } from '@/lib/motion';
 import { useApp } from '@/state/app-provider';
-import { useGameScreenshots, useRanking, useVote, useVoteLedger, useVotePrivacy } from '@/state/queries';
-import { radii, spacing, themedStyles, typography, useNativeTheme, useThemeColors, useThemeDecor } from '@/theme';
+import { useRanking, useVote, useVoteLedger, useVotePrivacy } from '@/state/queries';
+import { radii, spacing, themedStyles, typography, useNativeTheme, useThemeColors } from '@/theme';
 import { createMobileApiTransport, getMobileSupabaseClient } from '@/platform';
 import { nativeStorage } from '@/platform/storage';
 import { shiftMonth } from '@/lib/format';
 import { useAutoModalTurn } from '@/features/auto-modal-turn';
 import { useVoteReasonPrompt } from './use-vote-reason';
-import { cardAccessibilityLabel, cardArt, QuickVoteCardFace, type CardArt } from './QuickVoteCardFace';
+import { gameCoverUrl } from '@/lib/media';
+import { cardAccessibilityLabel, QuickVoteCardFace, type CardArt } from './QuickVoteCardFace';
+import { cardRadius, cardTextures } from './CardSurface';
+import { cardTilt } from './card-paint';
+import { DeckEntrance } from './DeckEntrance';
+import { entranceTotal, phase, stackDim, STACK_DROP, STACK_SHRINK, STACK_TILT } from './deck-entrance';
+import { useCoverRatios } from './use-cover-ratios';
 import {
   deckBusy,
+  deckDealing,
   deckOrderPin,
   deckStep,
   deckWouldPlayBlocked,
@@ -59,16 +71,22 @@ import {
 const MAX_TILT_DEG = 16;
 const HELD_RATIO = 0.55;
 const STACK_DEPTH = 3;
-const ART_AHEAD = 5;
+const ART_AHEAD = QUICK_DECK_ENTRANCE.maxCards;
 const ART_WAIT_MS = 1200;
 const CARD_RATIO = 88 / 63;
 const MAX_CARD_WIDTH = 360;
-const STACK_TILT = [0, -3, 2.5];
 const STACK_SPRING = { duration: 380, dampingRatio: 0.85 } as const;
 const EXIT_TIMING = { duration: 320, easing: Easing.out(Easing.quad) } as const;
 const FADE_TIMING = { duration: 220 } as const;
 const NUDGE_TIMING = { duration: 110, easing: Easing.out(Easing.quad) } as const;
 const ACTIONS_HEIGHT = 96;
+const MAX_TILT_X = 15;
+const MAX_TILT_Y = 19;
+const CARD_PERSPECTIVE = 900;
+const buttonEasing = Easing.bezierFn(0.2, 0.8, 0.2, 1);
+const topEasing = Easing.bezierFn(0, 0, 0.58, 1);
+const CARD_WARMUP = [cardTextures.back, cardTextures.stars, cardTextures.gemRimSilver, cardTextures.gemFill];
+const FALLBACK_ART: CardArt = { kind: 'ready', layout: 'full', ratio: 0 };
 
 type Role = 'top' | 'behind' | 'outgoing';
 type Arrival = { phase: 'deciding' | 'open' | 'quiet'; at: number };
@@ -108,25 +126,32 @@ export function VotingDeckGate({ requested = false }: { requested?: boolean }) {
   const dragX = useSharedValue(0);
   const dragY = useSharedValue(0);
   const nudge = useSharedValue(0);
+  const clock = useSharedValue(0);
 
   const cards = useMemo(
     () => (unavailable ? [] : quickDeckCards(ranking.data ?? [], ledger, { reviewed: deck.outgoing ? [deck.outgoing.gameId] : [], held: deckOrderPin(deck), limit: Number.POSITIVE_INFINITY })),
     [deck, ledger, ranking.data, unavailable],
   );
   const ahead = cards.slice(0, ART_AHEAD);
-  const screenshots = useGameScreenshots(ahead.filter(item => item.game.screenshot_urls === undefined).map(item => item.game.id));
-  const artFor = (item: RankingItem): CardArt =>
-    cardArt(item.game.screenshot_urls === undefined ? screenshots.get(item.game.id) : item.game.screenshot_urls ?? []);
+  const coverUris = ahead.map(item => gameCoverUrl(item.game.image_url));
+  const ratios = useCoverRatios(coverUris);
+  const artFor = (item: RankingItem): CardArt => {
+    const ratio = ratios.get(gameCoverUrl(item.game.image_url));
+    if (ratio === undefined) return artWaitOver ? FALLBACK_ART : { kind: 'pending' };
+    return { kind: 'ready', layout: quickCardLayout(ratio), ratio };
+  };
   const arts = new Map(ahead.map(item => [item.game.id, artFor(item)] as const));
   const card = cards[0];
   const topId = card?.game.id ?? null;
-  const topArtReady = !card || arts.get(card.game.id)?.kind !== 'pending' || artWaitOver;
+  const topArtReady = !card || arts.get(card.game.id)?.kind !== 'pending';
+  const dealing = deckDealing(deck);
   const outgoing = deck.outgoing && leaving?.item.game.id === deck.outgoing.gameId ? leaving : null;
   const busy = deckBusy(deck);
   const used = wouldPlayUsed(ranking.data ?? [], ledger);
   const wouldPlayBlocked = deckWouldPlayBlocked(deck, used);
   const answered = runIds.filter(id => voteLedgerExcludes(ledger, id)).length;
   const finished = !card && !outgoing && runIds.length > 0;
+  const hasCard = Boolean(card);
   const visible = useAutoModalTurn(
     'voting-deck',
     arrival.phase === 'open' && !deck.away && topArtReady && !isHistorical && ranking.isSuccess && !unavailable && Boolean(card ?? outgoing ?? finished),
@@ -200,6 +225,7 @@ export function VotingDeckGate({ requested = false }: { requested?: boolean }) {
 
   function closeDeck() {
     const now = Date.now();
+    dispatchRef.current({ type: 'closed' });
     setArrival({ phase: 'quiet', at: now });
     if (!closedKey) return;
     setStored({ key: closedKey, at: now });
@@ -212,16 +238,54 @@ export function VotingDeckGate({ requested = false }: { requested?: boolean }) {
     return () => clearTimeout(timer);
   }, [topArtReady]);
 
-  const upcomingArt = ahead
-    .map(item => {
-      const art = arts.get(item.game.id);
-      return art?.kind === 'window' ? art.uri : null;
-    })
-    .filter((uri): uri is string => uri !== null)
-    .join('\n');
+  const upcomingArt = coverUris.join('\n');
   useEffect(() => {
-    if (upcomingArt) void Image.prefetch(upcomingArt.split('\n')).catch(() => {});
+    if (upcomingArt) void Image.prefetch(upcomingArt.split('\n'), 'memory-disk').catch(() => {});
   }, [upcomingArt]);
+
+  const showing = visible && cardWidth > 0;
+  useEffect(() => {
+    if (!showing) return;
+    dispatchRef.current({ type: 'shown' });
+    if (!hasCard) dispatchRef.current({ type: 'dealt' });
+  }, [hasCard, showing]);
+
+  const onDealt = useCallback(() => dispatchRef.current({ type: 'dealt' }), []);
+  useEffect(() => {
+    if (deck.entrance === 'waiting') {
+      cancelAnimation(clock);
+      clock.set(0);
+      return;
+    }
+    const total = entranceTotal(reduceMotion);
+    if (deck.entrance === 'dealt') {
+      if (clock.get() < total) {
+        cancelAnimation(clock);
+        clock.set(total);
+      }
+      return;
+    }
+    clock.set(0);
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => {
+        clock.set(withTiming(total, { duration: total, easing: Easing.linear }, finished => {
+          if (finished) scheduleOnRN(onDealt);
+        }));
+      });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [clock, deck.entrance, onDealt, reduceMotion]);
+
+  useEffect(() => {
+    void Promise.all(CARD_WARMUP.map(asset => Image.loadAsync(asset))).catch(() => {});
+  }, []);
+
+  const topBarStyle = useAnimatedStyle(() => {
+    const t = clock.get();
+    if (reduceMotion) return { opacity: phase(t, 0, QUICK_DECK_ENTRANCE.reducedDuration), transform: [{ translateY: 0 }] };
+    const p = topEasing(phase(t, QUICK_DECK_ENTRANCE.topAt, QUICK_DECK_ENTRANCE.topDuration));
+    return { opacity: p, transform: [{ translateY: -8 * (1 - p) }] };
+  });
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', state => {
@@ -233,7 +297,6 @@ export function VotingDeckGate({ requested = false }: { requested?: boolean }) {
     return () => subscription.remove();
   }, [ranking.refetch]);
 
-  const hasCard = Boolean(card);
   useEffect(() => {
     if (!hasCard || isDemo || !clubId) return;
     const transport = createMobileApiTransport(getMobileSupabaseClient());
@@ -252,6 +315,14 @@ export function VotingDeckGate({ requested = false }: { requested?: boolean }) {
   }, [hasCard, clubId, isDemo, selectedMonth]);
 
   if (!card && !outgoing && !finished) return null;
+
+  function skipEntrance() {
+    cancelAnimation(clock);
+    clock.set(entranceTotal(reduceMotion));
+    dispatch({ type: 'dealt' });
+  }
+
+  const pile = dealing ? cards.slice(0, quickDeckEntranceCards(cards.length)).map(item => ({ item, art: arts.get(item.game.id) ?? FALLBACK_ART })) : [];
 
   function pressChoice(choice: VoteChoice) {
     if (!topId) return;
@@ -277,7 +348,7 @@ export function VotingDeckGate({ requested = false }: { requested?: boolean }) {
     >
       <GestureHandlerRootView style={styles.root}>
         <View style={[styles.screen, { paddingTop: insets.top + spacing.xs, paddingBottom: insets.bottom + spacing.lg }]} accessibilityViewIsModal>
-          <View style={styles.topBar}>
+          <Animated.View style={[styles.topBar, topBarStyle]}>
             <Pressable
               onPress={closeDeck}
               accessibilityRole="button"
@@ -290,7 +361,7 @@ export function VotingDeckGate({ requested = false }: { requested?: boolean }) {
             </Pressable>
             <Text style={styles.topTitle} accessibilityRole="header">{votingProgressLabels.quickVoting}</Text>
             <Text style={styles.progress}>{card ? `${answered + 1} de ${answered + cards.length}` : ''}</Text>
-          </View>
+          </Animated.View>
 
           <View style={styles.stage} onLayout={event => setStage({ width: event.nativeEvent.layout.width, height: event.nativeEvent.layout.height })}>
             {finished ? (
@@ -302,6 +373,7 @@ export function VotingDeckGate({ requested = false }: { requested?: boolean }) {
               </View>
             ) : cardWidth > 0 ? (
               <View style={{ width: cardWidth, height: cardHeight }}>
+                <View style={[StyleSheet.absoluteFill, deck.entrance !== 'dealt' && styles.waiting]}>
                 {layers.map(layer => (
                   <DeckCard
                     key={layer.item.game.id}
@@ -325,15 +397,20 @@ export function VotingDeckGate({ requested = false }: { requested?: boolean }) {
                     onOpen={onOpen}
                   />
                 ))}
+                </View>
+                {pile.length ? <DeckEntrance cards={pile} width={cardWidth} height={cardHeight} clock={clock} reduced={reduceMotion} /> : null}
               </View>
             ) : null}
           </View>
 
           {!finished ? (
             <View style={styles.actions}>
-              {voteChoiceOptions.map(option => (
+              {voteChoiceOptions.map((option, index) => (
                 <ActionButton
                   key={option.value}
+                  index={index}
+                  clock={clock}
+                  reduceMotion={reduceMotion}
                   choice={option.value}
                   disabled={!card}
                   blocked={option.value === 'would_play' && wouldPlayBlocked}
@@ -345,6 +422,15 @@ export function VotingDeckGate({ requested = false }: { requested?: boolean }) {
             </View>
           ) : null}
         </View>
+        {dealing ? (
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={skipEntrance}
+            accessibilityRole="button"
+            accessibilityLabel="Pular abertura do baralho"
+            testID="voting-deck-skip"
+          />
+        ) : null}
         {notice ? <Snackbar message={notice} onClose={closeNotice} bottom={insets.bottom + spacing.lg + ACTIONS_HEIGHT} /> : null}
         {reasonPrompt.sheet}
       </GestureHandlerRootView>
@@ -352,8 +438,11 @@ export function VotingDeckGate({ requested = false }: { requested?: boolean }) {
   );
 }
 
-function ActionButton({ choice, disabled, blocked, dragX, dragY, onPress }: {
+function ActionButton({ choice, index, clock, reduceMotion, disabled, blocked, dragX, dragY, onPress }: {
   choice: VoteChoice;
+  index: number;
+  clock: SharedValue<number>;
+  reduceMotion: boolean;
   disabled: boolean;
   blocked: boolean;
   dragX: SharedValue<number>;
@@ -367,8 +456,14 @@ function ActionButton({ choice, disabled, blocked, dragX, dragY, onPress }: {
   const big = choice !== 'neutral';
   const size = big ? 66 : 54;
   const glowStyle = useAnimatedStyle(() => ({ opacity: blocked ? 0 : leanFor(choice, dragX.get(), dragY.get()) }));
+  const enterStyle = useAnimatedStyle(() => {
+    const t = clock.get();
+    if (reduceMotion) return { opacity: phase(t, 0, QUICK_DECK_ENTRANCE.reducedDuration), transform: [{ translateY: 0 }] };
+    const p = buttonEasing(phase(t, QUICK_DECK_ENTRANCE.buttonsAt + index * QUICK_DECK_ENTRANCE.buttonsStagger, QUICK_DECK_ENTRANCE.buttonsDuration));
+    return { opacity: p, transform: [{ translateY: 16 * (1 - p) }] };
+  });
   return (
-    <View style={styles.actionColumn}>
+    <Animated.View style={[styles.actionColumn, enterStyle]}>
       <View style={styles.actionSlot}>
         <Pressable
           disabled={disabled}
@@ -392,7 +487,7 @@ function ActionButton({ choice, disabled, blocked, dragX, dragY, onPress }: {
         </Pressable>
       </View>
       <Text style={[styles.actionLabel, blocked && styles.actionDisabled]}>{voteChoiceLabels[choice]}</Text>
-    </View>
+    </Animated.View>
   );
 }
 
@@ -426,7 +521,6 @@ function DeckCard({ item, art, depth, role, held, exit, interactive, allowRight,
   onOpen: (gameId: string) => void;
 }) {
   const colors = useThemeColors();
-  const decor = useThemeDecor();
   const styles = useStyles();
   const x = useSharedValue(0);
   const y = useSharedValue(0);
@@ -561,6 +655,10 @@ function DeckCard({ item, art, depth, role, held, exit, interactive, allowRight,
     return Gesture.Race(pan, tap);
   }, [allowRight, fade, gameId, heading, height, interactive, isTop, launched, onBlocked, onGone, onOpen, release, reduceMotion, startX, startY, width, x, y]);
 
+  const front = role !== 'behind';
+  const nx = useDerivedValue(() => (front && !reduceMotion ? cardTilt(x.get(), y.get(), width, height).nx : 0));
+  const ny = useDerivedValue(() => (front && !reduceMotion ? cardTilt(x.get(), y.get(), width, height).ny : 0));
+  const tilt = useMemo(() => (front ? { nx, ny } : null), [front, nx, ny]);
   const cardStyle = useAnimatedStyle(() => {
     const stack = level.get();
     const rest = interpolate(stack, [0, 1, 2], STACK_TILT, 'clamp');
@@ -568,23 +666,26 @@ function DeckCard({ item, art, depth, role, held, exit, interactive, allowRight,
     return {
       opacity: fade.get(),
       transform: [
+        { perspective: CARD_PERSPECTIVE },
         { translateX: tx },
-        { translateY: y.get() + stack * 12 },
+        { translateY: y.get() + stack * STACK_DROP },
         { rotate: `${(tx / Math.max(width, 1)) * MAX_TILT_DEG + rest}deg` },
-        { scale: 1 - stack * 0.045 },
+        { rotateX: `${-ny.get() * MAX_TILT_X}deg` },
+        { rotateY: `${nx.get() * MAX_TILT_Y}deg` },
+        { scale: 1 - stack * STACK_SHRINK },
       ],
     };
   });
-  const dimStyle = useAnimatedStyle(() => ({ opacity: interpolate(level.get(), [0, 2], [0, 0.55], 'clamp') }));
+  const dimStyle = useAnimatedStyle(() => ({ opacity: interpolate(level.get(), [0, 2], [0, stackDim(2)], 'clamp') }));
   const yesStyle = useAnimatedStyle(() => ({ opacity: allowRight ? leanFor('would_play', x.get(), y.get()) : 0 }));
   const noStyle = useAnimatedStyle(() => ({ opacity: leanFor('would_not_play', x.get(), y.get()) }));
   const neutralStyle = useAnimatedStyle(() => ({ opacity: leanFor('neutral', x.get(), y.get()) }));
 
-  const front = role !== 'behind';
+  const radius = cardRadius(width);
   return (
     <GestureDetector gesture={gesture}>
       <Animated.View
-        style={[styles.card, { borderColor: decor?.ink ?? colors.hairline }, cardStyle]}
+        style={[styles.card, cardStyle]}
         pointerEvents={isTop ? 'auto' : 'none'}
         accessible={isTop}
         accessibilityElementsHidden={!isTop}
@@ -598,8 +699,8 @@ function DeckCard({ item, art, depth, role, held, exit, interactive, allowRight,
         }}
         testID={isTop ? 'voting-deck-card' : undefined}
       >
-        <QuickVoteCardFace item={item} art={art} width={width} dragX={front ? x : null} dragY={front ? y : null} />
-        <Animated.View pointerEvents="none" style={[styles.dim, dimStyle]} />
+        <QuickVoteCardFace item={item} layout={art.kind === 'ready' ? art.layout : 'full'} ratio={art.kind === 'ready' ? art.ratio : 0} width={width} tilt={tilt} foil={front} />
+        <Animated.View pointerEvents="none" style={[styles.dim, { borderRadius: radius }, dimStyle]} />
         {front ? (
           <>
             <Stamp label={voteChoiceLabels.would_play.toUpperCase()} color={colors.emerald400} tilt="-14deg" style={[styles.stampLeft, yesStyle]} />
@@ -612,7 +713,7 @@ function DeckCard({ item, art, depth, role, held, exit, interactive, allowRight,
   );
 }
 
-const useStyles = themedStyles((colors, { decor }) => ({
+const useStyles = themedStyles(colors => ({
   root: { flex: 1 },
   screen: { flex: 1, backgroundColor: 'rgba(6,6,10,0.97)', paddingHorizontal: spacing.lg },
   topBar: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 48 },
@@ -620,24 +721,9 @@ const useStyles = themedStyles((colors, { decor }) => ({
   topTitle: { ...typography.small, flex: 1, textAlign: 'center', color: colors.zinc300, fontWeight: '700' },
   progress: { ...typography.small, minWidth: 44, textAlign: 'right', color: colors.zinc300, fontWeight: '700', fontVariant: ['tabular-nums'] },
   stage: { flex: 1, alignItems: 'center', justifyContent: 'center', marginBottom: spacing.md },
-  card: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    padding: 7,
-    transformOrigin: '50% 90%',
-    borderRadius: radii.xl,
-    borderWidth: decor ? 2 : 1,
-    backgroundColor: colors.card,
-    shadowColor: colors.black,
-    shadowOpacity: 0.45,
-    shadowRadius: 18,
-    shadowOffset: { width: 0, height: 10 },
-    elevation: 10,
-  },
-  dim: { ...StyleSheet.absoluteFill, borderRadius: radii.xl, backgroundColor: colors.black },
+  card: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, transformOrigin: '50% 90%' },
+  dim: { ...StyleSheet.absoluteFill, backgroundColor: colors.black },
+  waiting: { opacity: 0 },
   stamp: { position: 'absolute', paddingHorizontal: spacing.md, paddingVertical: 4, borderWidth: 3, borderRadius: radii.sm, backgroundColor: 'rgba(0,0,0,0.45)' },
   stampLabel: { fontSize: 28, fontWeight: '900', letterSpacing: 2 },
   stampLeft: { top: 56, left: 22 },
