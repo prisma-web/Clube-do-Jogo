@@ -191,3 +191,53 @@ test('Escape closes the deck and gives focus back to the page', async ({ page })
   await expect(deck(page)).toBeHidden();
   await expect(page.getByRole('button', { name: 'Votar rápido' })).toBeFocused();
 });
+
+test('the deck that opens by itself leaves the URL alone; voting records the card and closing clears it', async ({ page }) => {
+  await page.goto('/c/clube-do-jogo?aba=votacao');
+  await currentTitle(page);
+  await page.waitForTimeout(500);
+  expect(new URL(page.url()).searchParams.has('rapida')).toBe(false);
+
+  const first = await currentTitle(page);
+  await deck(page).getByRole('button', { name: 'Neutro' }).click();
+  await expect(cardTitle(page)).not.toHaveText(first);
+  await expect.poll(() => new URL(page.url()).searchParams.get('rapida')).not.toBeNull();
+
+  await page.keyboard.press('Escape');
+  await expect(deck(page)).toBeHidden();
+  await expect(page).toHaveURL(/\/c\/clube-do-jogo\?aba=votacao$/);
+});
+
+test('two quick answers vote two different cards', async ({ page }) => {
+  await page.goto('/c/clube-do-jogo?aba=votacao');
+  const first = await currentTitle(page);
+  const position = deck(page).getByLabel(/^Jogo \d+ de \d+$/);
+  const start = Number((await position.innerText()).split(' ')[0]);
+  const neutral = deck(page).getByRole('button', { name: 'Neutro' });
+  await neutral.click();
+  await expect(cardTitle(page)).not.toHaveText(first);
+  const second = await cardTitle(page).innerText();
+  await neutral.click();
+  await expect(position).toHaveText(new RegExp(`^${start + 2} de`));
+  await expect(cardTitle(page)).not.toHaveText(first);
+  await expect(cardTitle(page)).not.toHaveText(second);
+});
+
+test('closing while the last card flies away keeps the deck closed', async ({ page }) => {
+  await page.goto('/c/clube-do-jogo?aba=votacao');
+  await currentTitle(page);
+  const position = deck(page).getByLabel(/^Jogo \d+ de \d+$/);
+  const neutral = deck(page).getByRole('button', { name: 'Neutro' });
+  for (;;) {
+    const [current, total] = (await position.innerText()).split(' de ').map(Number);
+    if (current === total) break;
+    const shown = await cardTitle(page).innerText();
+    await neutral.click();
+    await expect(cardTitle(page)).not.toHaveText(shown);
+  }
+  await neutral.click();
+  await page.keyboard.press('Escape');
+  await expect(deck(page)).toBeHidden();
+  await page.waitForTimeout(800);
+  await expect(deck(page)).toBeHidden();
+});

@@ -1,3 +1,5 @@
+export const QUICK_VOTING_PARAM = "rapida";
+
 const QUICK_VOTING_EVENT = "clube:quick-voting";
 
 export function requestQuickVoting() {
