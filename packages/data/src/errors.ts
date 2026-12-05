@@ -51,9 +51,14 @@ export const CONSTRAINT_MESSAGES: Record<string, string> = {
 
 export type ServerRuleKey = keyof typeof SERVER_RULE_MESSAGES;
 
-function voteLimitMessage(details: string | undefined) {
+function parsedCap(details: string | undefined): number | null {
   const cap = Number.parseInt(details ?? '', 10);
-  if (!Number.isInteger(cap) || cap <= 0) return SERVER_RULE_MESSAGES.vote_limit_reached;
+  return Number.isInteger(cap) && cap > 0 ? cap : null;
+}
+
+function voteLimitMessage(details: string | undefined) {
+  const cap = parsedCap(details);
+  if (cap === null) return SERVER_RULE_MESSAGES.vote_limit_reached;
   return cap === 1
     ? 'Você já usou seu voto "Jogaria" neste ciclo. Remova-o para votar neste jogo.'
     : `Você já usou seus ${cap} votos "Jogaria" neste ciclo. Remova um para votar neste jogo.`;
@@ -84,6 +89,12 @@ export function describeServerError(value: unknown): { code: string; message: st
 export function dataErrorCode(value: unknown): string | undefined {
   if (value instanceof DataError) return value.code ?? describeServerError(value.cause)?.code;
   return describeServerError(value)?.code;
+}
+
+export function voteLimitCap(value: unknown): number | null {
+  const error = serverError(value instanceof DataError ? value.cause : value);
+  if (error?.code !== 'P0001' || error.message?.trim() !== 'vote_limit_reached') return null;
+  return parsedCap(error.details);
 }
 
 export function isNoteImageRejection(value: unknown): boolean {

@@ -12,7 +12,7 @@ export interface SnackbarMessage {
   action?: { label: string; onPress: () => void };
 }
 
-export function Snackbar({ message, onClose }: { message: SnackbarMessage; onClose: () => void }) {
+export function Snackbar({ message, onClose, bottom }: { message: SnackbarMessage; onClose: () => void; bottom?: number }) {
   const styles = useStyles();
   const { reduceMotion } = useNativeTheme();
   const insets = useSafeAreaInsets();
@@ -24,7 +24,7 @@ export function Snackbar({ message, onClose }: { message: SnackbarMessage; onClo
   }, [message, onClose]);
 
   return (
-    <View pointerEvents="box-none" style={[styles.dock, { bottom: tabBarSpace(insets.bottom) + spacing.md }]}>
+    <View pointerEvents="box-none" style={[styles.dock, { bottom: bottom ?? tabBarSpace(insets.bottom) + spacing.md }]}>
       <Animated.View entering={reduceMotion ? undefined : FadeInDown.duration(180)} style={styles.bar}>
         <Text style={styles.text} numberOfLines={3} accessibilityRole="alert" accessibilityLiveRegion="polite">{text}</Text>
         {action ? (

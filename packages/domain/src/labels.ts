@@ -367,7 +367,13 @@ export const votingProgressLabels = {
   participationDescription: 'Só administradores veem. Mostra quem ainda não votou em cada jogo, não o voto.',
   everyoneVoted: 'Todo mundo votou em todos os jogos.',
   memberDone: 'Votou em todos',
+  expandAll: 'Expandir todos',
+  collapseAll: 'Recolher todos',
 } as const;
+
+export function quickVotingLimitMessage(limit: number): string {
+  return `Limite de ${limit} “Jogaria”. Troque no ranking.`;
+}
 
 export function pendingVotesLabel(count: number): string {
   return count === 1 ? 'Falta 1 jogo' : `Faltam ${count} jogos`;

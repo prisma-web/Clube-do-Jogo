@@ -3,6 +3,7 @@ import { pendingVotingItems } from './voting-progress';
 
 export interface VoteLedgerEntry {
   readonly inFlight: number;
+  readonly pending: VoteChoice | null;
   readonly saved: VoteChoice | null;
 }
 
@@ -10,7 +11,7 @@ export type VoteLedger = ReadonlyMap<string, VoteLedgerEntry>;
 
 export const emptyVoteLedger: VoteLedger = new Map();
 
-const idle: VoteLedgerEntry = { inFlight: 0, saved: null };
+const idle: VoteLedgerEntry = { inFlight: 0, pending: null, saved: null };
 
 function withEntry(ledger: VoteLedger, gameId: string, entry: VoteLedgerEntry): VoteLedger {
   const next = new Map(ledger);
@@ -19,20 +20,25 @@ function withEntry(ledger: VoteLedger, gameId: string, entry: VoteLedgerEntry): 
   return next;
 }
 
-export function voteStarted(ledger: VoteLedger, gameId: string): VoteLedger {
+function settled(entry: VoteLedgerEntry): Pick<VoteLedgerEntry, 'inFlight' | 'pending'> {
+  const inFlight = Math.max(0, entry.inFlight - 1);
+  return { inFlight, pending: inFlight > 0 ? entry.pending : null };
+}
+
+export function voteStarted(ledger: VoteLedger, gameId: string, choice: VoteChoice | null): VoteLedger {
   const entry = ledger.get(gameId) ?? idle;
-  return withEntry(ledger, gameId, { ...entry, inFlight: entry.inFlight + 1 });
+  return withEntry(ledger, gameId, { ...entry, inFlight: entry.inFlight + 1, pending: choice });
 }
 
 export function voteSaved(ledger: VoteLedger, gameId: string, choice: VoteChoice | null): VoteLedger {
   const entry = ledger.get(gameId) ?? idle;
-  return withEntry(ledger, gameId, { inFlight: Math.max(0, entry.inFlight - 1), saved: choice });
+  return withEntry(ledger, gameId, { ...settled(entry), saved: choice });
 }
 
 export function voteFailed(ledger: VoteLedger, gameId: string): VoteLedger {
   const entry = ledger.get(gameId);
   if (!entry) return ledger;
-  return withEntry(ledger, gameId, { ...entry, inFlight: Math.max(0, entry.inFlight - 1) });
+  return withEntry(ledger, gameId, { ...entry, ...settled(entry) });
 }
 
 export function voteLedgerExcludes(ledger: VoteLedger, gameId: string): boolean {
@@ -54,14 +60,23 @@ export function quickDeckCards<T extends DeckItem>(
   return heldItem ? [heldItem, ...pending.filter(item => item !== heldItem)] : pending;
 }
 
-export function ledgerWouldPlayPending(
-  ledger: VoteLedger,
+function ledgerChoice(entry: VoteLedgerEntry): VoteChoice | null {
+  return entry.inFlight > 0 ? entry.pending : entry.saved;
+}
+
+export function wouldPlayUsed(
   items: readonly { game: { id: string }; myChoice?: VoteChoice | null }[],
+  ledger: VoteLedger = emptyVoteLedger,
 ): number {
-  const confirmed = new Set(items.filter(item => item.myChoice === 'would_play').map(item => item.game.id));
-  let pending = 0;
-  for (const [gameId, entry] of ledger) if (entry.saved === 'would_play' && !confirmed.has(gameId)) pending++;
-  return pending;
+  let used = 0;
+  const listed = new Set<string>();
+  for (const item of items) {
+    listed.add(item.game.id);
+    const entry = ledger.get(item.game.id);
+    if ((entry ? ledgerChoice(entry) : item.myChoice) === 'would_play') used++;
+  }
+  for (const [gameId, entry] of ledger) if (!listed.has(gameId) && ledgerChoice(entry) === 'would_play') used++;
+  return used;
 }
 
 export function createVoteLedgerStore() {

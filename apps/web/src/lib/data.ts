@@ -424,10 +424,6 @@ export async function fetchRankingFromTables(
     .sort(compareRankingItems);
 }
 
-export function usedWouldPlayVotes(items: readonly RankingItem[]) {
-  return items.filter((item) => item.myChoice === "would_play").length;
-}
-
 export async function fetchGame(
   supabase: DataSupabaseClient,
   gameId: string,

@@ -13,7 +13,7 @@ function staleRanking(): RankingItem[] {
 test('a vote saved before the deck remounts stays out of the new deck, whatever the ranking says', () => {
   const store = createVoteLedgerStore();
   const voted = demoGames[3].id;
-  store.update(ballot, ledger => voteSaved(voteStarted(ledger, voted), voted, 'would_play'));
+  store.update(ballot, ledger => voteSaved(voteStarted(ledger, voted, 'would_play'), voted, 'would_play'));
   const remounted = quickDeckCards(staleRanking(), store.get(ballot)).map(item => item.game.id);
   assert.ok(!remounted.includes(voted));
   assert.equal(store.get('1:me:club:2026-12:false').size, 0, 'another session epoch starts empty');
@@ -23,7 +23,7 @@ test('subscribers hear each change once and nothing when the ledger is unchanged
   const store = createVoteLedgerStore();
   let calls = 0;
   const stop = store.subscribe(() => calls++);
-  store.update(ballot, ledger => voteStarted(ledger, 'g'));
+  store.update(ballot, ledger => voteStarted(ledger, 'g', 'would_play'));
   store.update(ballot, ledger => ledger);
   stop();
   store.update(ballot, ledger => voteSaved(ledger, 'g', 'would_play'));

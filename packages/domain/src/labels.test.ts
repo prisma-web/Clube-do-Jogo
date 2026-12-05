@@ -36,6 +36,7 @@ import {
   spoilerVeilLabel,
   pendingVotesLabel,
   pendingVotesMessage,
+  quickVotingLimitMessage,
   secretVotingLabels,
   votingProgressLabels,
   voteChoiceLabels,
@@ -207,4 +208,7 @@ test('voting progress wording', () => {
   assert.equal(pendingVotesMessage(1), 'Falta 1 jogo para você votar');
   assert.equal(pendingVotesMessage(2), 'Faltam 2 jogos para você votar');
   assert.equal(votingProgressLabels.quickVotingAction, 'Votar rápido');
+  assert.equal(votingProgressLabels.expandAll, 'Expandir todos');
+  assert.equal(votingProgressLabels.collapseAll, 'Recolher todos');
+  assert.equal(quickVotingLimitMessage(3), 'Limite de 3 “Jogaria”. Troque no ranking.');
 });

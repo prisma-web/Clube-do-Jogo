@@ -138,8 +138,37 @@ body,
     0 10px 24px -10px rgb(0 0 0 / 0.45),
     inset 0 0 0 1px color-mix(in srgb, var(--tone) calc(var(--lit) * 60%), var(--separator));
 }
-.vote-deck-choice:disabled .vote-deck-disc { color: var(--label-3); box-shadow: inset 0 0 0 1px var(--separator); }
+.vote-deck-choice[aria-disabled='true'] { --lean: 0; --touch: 0; opacity: 0.42; }
+.vote-deck-choice[aria-disabled='true'] .vote-deck-disc { box-shadow: inset 0 0 0 1px var(--separator); }
 @media (hover: hover) {
-  .vote-deck-choice:enabled:hover { --touch: 0.6; }
+  .vote-deck-choice:not([aria-disabled='true']):hover { --touch: 0.6; }
 }
-.vote-deck-choice:enabled:active { --touch: 1; }
+.vote-deck-choice:not([aria-disabled='true']):active { --touch: 1; }
+
+.deck-card {
+  background: linear-gradient(150deg, color-mix(in srgb, var(--accent) 70%, var(--bg-3)), color-mix(in srgb, var(--accent) 24%, var(--bg-3)) 46%, color-mix(in srgb, var(--accent) 58%, var(--bg-3)));
+  box-shadow: 0 22px 44px -18px rgb(0 0 0 / 0.6), 0 2px 6px rgb(0 0 0 / 0.25);
+  will-change: transform;
+}
+.deck-card-face { background: color-mix(in srgb, var(--accent) 7%, var(--bg-2)); }
+.deck-card-art {
+  isolation: isolate;
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 55%, rgb(255 255 255 / 0.3));
+}
+.deck-card-plate { background: color-mix(in srgb, var(--bg) 80%, transparent); }
+.deck-card-tag { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--label); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 34%, transparent); }
+.deck-foil {
+  position: absolute;
+  left: -80%;
+  top: -60%;
+  width: 260%;
+  height: 220%;
+  pointer-events: none;
+  background:
+    linear-gradient(115deg, transparent 47%, rgb(255 255 255 / 0.45) 50%, transparent 53%),
+    linear-gradient(115deg, transparent 36%, var(--pink) 41%, var(--yellow) 45%, var(--green) 49%, var(--teal) 53%, var(--blue) 57%, transparent 63%);
+  mix-blend-mode: overlay;
+  opacity: 0.3;
+  will-change: transform;
+}
+.deck-stamp { will-change: opacity; }
