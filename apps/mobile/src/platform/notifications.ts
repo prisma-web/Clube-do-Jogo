@@ -43,7 +43,7 @@ async function ensureChannel() {
     name: 'Clube do Jogo',
     importance: Notifications.AndroidImportance.MAX,
     vibrationPattern: [0, 250, 250, 250],
-    lightColor: '#18e0ff',
+    lightColor: '#f5f5f7',
   });
 }
 
