@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "@/components/app-link";
 import { useAutoAnimate } from "@formkit/auto-animate/react";
 import { animate, motion, useMotionValue, useTransform } from "motion/react";
-import { Check, Crown, Ellipsis, Library, Plus, Search, Trophy } from "lucide-react";
+import { Check, Crown, Ellipsis, EyeOff, Library, Lock, Plus, Search, Trophy } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { apiFetch } from "@/lib/api-client";
 import { useGameSearch } from "@/hooks/use-game-search";
@@ -23,7 +23,9 @@ import {
 import type { Game, RankingItem, VoteChoice, VoteParticipant, VoteReason } from "@/lib/types";
 import { cn, formatCycle, shiftMonth } from "@/lib/utils";
 import { useStaleQuery } from "@/hooks/use-stale-query";
-import { rankingGroups, rankingPointsUnit, takeRankingGroups, type RankingGroup, type RankingView } from "@clube-do-jogo/domain";
+import { rankingGroups, rankingPointsUnit, secretVotingLabels, takeRankingGroups, votesHidden, votesLocked, type RankingGroup, type RankingView } from "@clube-do-jogo/domain";
+import { readableDataError, SecretVotingBanner } from "@/components/club/secret-voting";
+import { useVotePrivacy } from "@/hooks/use-vote-privacy";
 import { useApp } from "@/components/app-provider";
 import { PreferenceParticipantsDialog } from "@/components/preference-participants-dialog";
 import { PlacementMedal } from "@/components/placement-medal";
@@ -105,6 +107,8 @@ function RankingRow({
   item,
   showPoints,
   historical,
+  secret,
+  locked,
   wouldPlayBlocked,
   onChoose,
   onAddToMyGames,
@@ -114,6 +118,8 @@ function RankingRow({
   customClubId?: string | null;
   showPoints: boolean;
   historical: boolean;
+  secret: boolean;
+  locked: boolean;
   wouldPlayBlocked: boolean;
   onChoose: (choice: VoteChoice) => void;
   onAddToMyGames: () => void;
@@ -123,7 +129,7 @@ function RankingRow({
   const hasMenu = !historical || isAdmin;
   return (
     <li data-game={item.game.id} data-my-choice={item.myChoice || undefined} className="p-3">
-      <PreferenceParticipantsDialog id={item.game.id} profiles={item.choiceProfiles}>
+      <PreferenceParticipantsDialog game={item.game} profiles={item.choiceProfiles} disabled={secret}>
         {(openAt) => (
           <div className="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-x-3 @2xl:grid-cols-[4.5rem_minmax(0,1fr)_13.5rem] @2xl:items-center">
             <Link href={`/jogos/${item.game.id}`} tabIndex={-1} aria-hidden className="row-span-2 self-start @2xl:row-span-1">
@@ -136,15 +142,24 @@ function RankingRow({
                 </Link>
                 {customClubId && <CustomGameBadge compact game={{ custom_club_id: customClubId }} className="mt-1" />}
                 <div className="flex h-9 items-center gap-3">
-                  {showPoints && <Points value={item.totalPoints} className="text-subhead font-semibold text-label" />}
-                  <button
-                    type="button"
-                    onClick={() => openAt(voteChoices.findLast((choice) => item.choiceCounts[choice]) ?? "would_play")}
-                    aria-label={`${item.votesCount} ${item.votesCount === 1 ? "voto" : "votos"}. Ver quem votou`}
-                    className="hit flex h-7 min-w-7 items-center rounded-button transition-opacity hover:opacity-80"
-                  >
-                    <AvatarStack people={item.voters} max={showPoints ? 3 : 5} size="size-6" avatarClassName="text-[9px]" />
-                  </button>
+                  {secret ? (
+                    <span className="flex items-center gap-1.5 text-footnote text-label-2">
+                      <Lock aria-hidden className="size-3.5" />
+                      {secretVotingLabels.hiddenVotes}
+                    </span>
+                  ) : (
+                    <>
+                      {showPoints && <Points value={item.totalPoints} className="text-subhead font-semibold text-label" />}
+                      <button
+                        type="button"
+                        onClick={() => openAt(voteChoices.findLast((choice) => item.choiceCounts[choice]) ?? "would_play")}
+                        aria-label={`${item.votesCount} ${item.votesCount === 1 ? "voto" : "votos"}. Ver quem votou`}
+                        className="hit flex h-7 min-w-7 items-center rounded-button transition-opacity hover:opacity-80"
+                      >
+                        <AvatarStack people={item.voters} max={showPoints ? 3 : 5} size="size-6" avatarClassName="text-[9px]" />
+                      </button>
+                    </>
+                  )}
                 </div>
               </div>
               {hasMenu && (
@@ -176,9 +191,10 @@ function RankingRow({
             <VoteButtons
               value={item.myChoice}
               counts={item.choiceCounts}
-              closed={historical}
-              wouldPlayBlocked={wouldPlayBlocked}
-              onChange={historical ? openAt : onChoose}
+              hideCounts={secret}
+              closed={historical || locked}
+              wouldPlayBlocked={!locked && wouldPlayBlocked}
+              onChange={historical || locked ? openAt : onChoose}
               className="col-start-2 self-end @2xl:col-start-3 @2xl:self-auto"
             />
           </div>
@@ -207,6 +223,8 @@ export function VotingTab() {
     clubRevision,
     cycles,
     voteLimit,
+    dataClient,
+    showError,
   } = useApp();
   const selectedMonth = activeCycle?.month ?? chosenMonth;
   const isHistorical = activeCycle ? false : chosenIsHistorical;
@@ -251,6 +269,10 @@ export function VotingTab() {
   }, [clubId, clubRevision, isDemo, supabase]);
 
   const noCycleYet = Boolean(clubId) && cycles.length === 0;
+  const votePrivacy = useVotePrivacy(voteMonth, !noCycleYet && !isHistorical);
+  const { privacy } = votePrivacy;
+  const secretHidden = votesHidden(privacy);
+  const locked = !isHistorical && votesLocked(privacy);
   const rankingQuery = useStaleQuery(
     `ranking:${selectedMonth}:${isHistorical}:${user?.id}`,
     () =>
@@ -263,7 +285,7 @@ export function VotingTab() {
         clubId,
       ),
     Boolean(user) && !noCycleYet,
-    { revision: clubRevision, keepPrevious: true },
+    { revision: `${clubRevision}:${privacy.state}`, keepPrevious: true },
   );
   const ranking = useMemo(() => rankingQuery.data || [], [rankingQuery.data]);
   const usedVotes = usedWouldPlayVotes(ranking);
@@ -271,8 +293,8 @@ export function VotingTab() {
     !isHistorical && voteLimit !== null && usedVotes >= voteLimit;
   const voteDialog = useUrlDialog("vote-game");
   const groups = useMemo(
-    () => rankingGroups(ranking, rankingView, rankingSearch),
-    [ranking, rankingSearch, rankingView],
+    () => rankingGroups(ranking, rankingView, rankingSearch, { secret: secretHidden }),
+    [ranking, rankingSearch, rankingView, secretHidden],
   );
   const visibleGroups = takeRankingGroups(groups, limit);
   const lastVote = useRef<{ gameId: string; choice: VoteChoice } | null>(null);
@@ -319,7 +341,7 @@ export function VotingTab() {
     reason?: VoteReason | null,
     reasonText?: string | null,
   ) {
-    if (isHistorical) return;
+    if (isHistorical || locked) return;
     const previous = ranking;
     const previousRow = ranking.find((row) => row.game.id === item.game.id);
     const applyChange = (current: RankingItem[] | undefined) =>
@@ -329,7 +351,7 @@ export function VotingTab() {
             ? applyMyVote(row, me(reason, reasonText), choice, ACTIVE_RANKING_FORMULA)
             : row,
         )
-        .filter((row) => row.votesCount > 0)
+        .filter((row) => secretHidden || row.votesCount > 0)
         .sort(compareRankingItems);
     const revertChange = (current: RankingItem[] | undefined) => {
       const others = (current || []).filter(
@@ -400,6 +422,7 @@ export function VotingTab() {
       () => request,
     );
     if (saved) {
+      if (secretHidden) void rankingQuery.refresh();
       offerUndo();
       notifyRankingLeader(leaderOf(previous), leaderOf(next));
       if (choice && !item.myChoice) notifyVotingThreshold(item.game.id);
@@ -412,6 +435,7 @@ export function VotingTab() {
     reason?: VoteReason | null,
     reasonText?: string | null,
   ) {
+    if (locked) return;
     const existing = ranking.find((item) => item.game.id === game.id);
     if (existing) {
       await setPreference(existing, choice, reason, reasonText);
@@ -497,6 +521,17 @@ export function VotingTab() {
     else void chooseSearchGame(game, choice);
   }
 
+  async function toggleSecretVoting() {
+    const enabled = !privacy.secret;
+    try {
+      await dataClient.setSecretVoting(enabled);
+      toast.show({ message: enabled ? secretVotingLabels.enabled : secretVotingLabels.disabled });
+      await votePrivacy.refresh();
+    } catch (error) {
+      showError(readableDataError(error));
+    }
+  }
+
   async function addToMyGames(item: RankingItem) {
     if (item.inBacklog || isHistorical) return;
     const setInBacklog =
@@ -528,7 +563,7 @@ export function VotingTab() {
     if (saved) toast.show({ message: "Adicionado a Meus Jogos", undo });
   }
 
-  const loading = !noCycleYet && rankingQuery.data === undefined && rankingQuery.status === "loading";
+  const loading = !noCycleYet && (votePrivacy.loading || (rankingQuery.data === undefined && rankingQuery.status === "loading"));
   const stale = rankingQuery.isPlaceholder;
   useEffect(() => {
     if (stale) {
@@ -556,13 +591,32 @@ export function VotingTab() {
             </p>
           )}
         </div>
-        {!isHistorical && !noCycleYet && (
+        {isAdmin && !isDemo && !isHistorical && !noCycleYet && (
+          <Menu>
+            <MenuTrigger asChild>
+              <IconButton label="Opções da votação" variant="plain">
+                <Ellipsis />
+              </IconButton>
+            </MenuTrigger>
+            <MenuContent>
+              <MenuItem
+                role="menuitemcheckbox"
+                aria-checked={privacy.secret}
+                onSelect={() => void toggleSecretVoting()}
+                icon={privacy.secret ? <Check /> : <EyeOff />}
+              >
+                {secretVotingLabels.setting}
+              </MenuItem>
+            </MenuContent>
+          </Menu>
+        )}
+        {!isHistorical && !noCycleYet && !locked && (
           <Button onClick={() => voteDialog.show()} aria-label="Adicionar jogo à votação">
             <Plus aria-hidden />
             Adicionar
           </Button>
         )}
-        {!isHistorical && !noCycleYet && voteLimit !== null && (
+        {!isHistorical && !noCycleYet && !locked && voteLimit !== null && (
           <p
             role="status"
             className={cn(
@@ -575,6 +629,10 @@ export function VotingTab() {
           </p>
         )}
       </div>
+
+      {!noCycleYet && !isHistorical && (
+        <SecretVotingBanner state={privacy.state} onChanged={votePrivacy.setData} />
+      )}
 
       {!noCycleYet && !(rankingQuery.data && !ranking.length) && (
         <div className="space-y-3">
@@ -595,7 +653,7 @@ export function VotingTab() {
               setLimit(PAGE_SIZE);
             }}
             options={[
-              { value: "ranking", label: "Ranking" },
+              { value: "ranking", label: secretHidden ? secretVotingLabels.alphabeticalView : "Ranking" },
               { value: "recent", label: "Recém-adicionados" },
             ]}
             className="flex w-full"
@@ -631,9 +689,9 @@ export function VotingTab() {
               <EmptyState
                 icon={<Trophy />}
                 title="A votação está vazia"
-                message={isHistorical ? "Ninguém votou neste ciclo." : "Adicione o primeiro jogo para o clube votar."}
+                message={isHistorical || locked ? "Ninguém votou neste ciclo." : "Adicione o primeiro jogo para o clube votar."}
                 action={
-                  !isHistorical && (
+                  !isHistorical && !locked && (
                     <Button onClick={() => voteDialog.show()}>
                       <Plus aria-hidden />
                       Adicionar jogo
@@ -660,6 +718,8 @@ export function VotingTab() {
                           item={item}
                           showPoints={group.points === null}
                           historical={isHistorical}
+                          secret={secretHidden}
+                          locked={locked}
                           wouldPlayBlocked={wouldPlayBlocked}
                           onChoose={(choice) => choose(item, choice)}
                           onAddToMyGames={() => void addToMyGames(item)}
@@ -681,7 +741,7 @@ export function VotingTab() {
       </div>
 
       <Sheet
-        open={voteDialog.open}
+        open={voteDialog.open && !locked}
         onOpenChange={(open) => (open ? voteDialog.show() : voteDialog.close())}
         title="Adicionar jogo à votação"
       >

@@ -1,12 +1,13 @@
 "use client";
 
 import { replaceUrlParams, useUrlDialog } from "@/hooks/use-url-state";
-import type { VoteChoice, VoteParticipant } from "@/lib/types";
+import type { Game, VoteChoice, VoteParticipant } from "@/lib/types";
 import { BadgeMedal, useClubBadges } from "./club-badges";
 import { useProfileLink } from "./person-link";
 import { Avatar } from "./ui/avatar";
 import { EmptyState } from "./ui/empty-state";
 import { ListRow, ListSection } from "./ui/list";
+import { Poster } from "./ui/poster";
 import { TabBar } from "./ui/segmented";
 import { Sheet } from "./ui/sheet";
 import { TabPanel } from "./ui/tab-swipe";
@@ -21,7 +22,7 @@ function reasonLine(person: VoteParticipant) {
 }
 
 function People({ people, showReason = false }: { people: VoteParticipant[]; showReason?: boolean }) {
-  if (!people.length) return <EmptyState compact title="Ninguém escolheu esta opção" className="min-h-44 justify-center" />;
+  if (!people.length) return <EmptyState compact title="Ninguém escolheu esta opção" className="h-full justify-center" />;
   return (
     <ListSection>
       {people.map((person) => (
@@ -52,16 +53,19 @@ function PersonRow({ person, showReason }: { person: VoteParticipant; showReason
 const isChoice = (value: string | null): value is VoteChoice => voteChoiceOptions.some((choice) => choice.value === value);
 
 export function PreferenceParticipantsDialog({
-  id,
+  game,
   profiles,
+  disabled = false,
   children,
   initialTab = "would_play",
 }: {
-  id: string;
+  game: Game;
+  disabled?: boolean;
   profiles: Record<VoteChoice, VoteParticipant[]>;
   children: (openAt: (choice: VoteChoice) => void) => React.ReactNode;
   initialTab?: VoteChoice;
 }) {
+  const id = game.id;
   const dialog = useUrlDialog("escolhas", { item: id });
   const tab = dialog.getParam("modalTab");
   const active = isChoice(tab) ? tab : initialTab;
@@ -70,8 +74,15 @@ export function PreferenceParticipantsDialog({
   return (
     <>
       {children(openAt)}
-      <Sheet open={dialog.open} onOpenChange={(open) => (open ? dialog.show({ modalTab: active }) : dialog.close())} title="Escolhas do clube">
+      <Sheet open={dialog.open && !disabled} onOpenChange={(open) => (open ? dialog.show({ modalTab: active }) : dialog.close())} title="Escolhas do clube">
         <div className="space-y-4 pt-1">
+          <div className="flex min-w-0 items-center gap-3">
+            <Poster thumb eager src={game.image_url} title={game.title} className="w-12" />
+            <div className="min-w-0">
+              <h3 className="line-clamp-2 text-headline text-label [overflow-wrap:anywhere]">{game.title}</h3>
+              {game.release_year && <p className="tabular text-footnote text-label-2">{game.release_year}</p>}
+            </div>
+          </div>
           <TabBar
             id={`escolhas-${id}`}
             label="Escolha"
@@ -88,7 +99,7 @@ export function PreferenceParticipantsDialog({
               ),
             }))}
           />
-          <TabPanel id={`escolhas-${id}`} tabs={choiceValues} value={active} className="min-h-44">
+          <TabPanel id={`escolhas-${id}`} tabs={choiceValues} value={active} className="h-[min(40svh,20rem)] overflow-y-auto overscroll-contain">
             <People people={profiles[active]} showReason={active === "would_not_play"} />
           </TabPanel>
         </div>
