@@ -10,6 +10,7 @@ import {
   type ClubCycle,
   type Game,
   type ProgressStatus,
+  openGameLabel,
 } from '@clube-do-jogo/domain';
 import { gameCoverUrl } from '@/lib/media';
 import { Avatar } from '@/components/Avatar';
@@ -100,7 +101,7 @@ export function CycleHero({ game, cycle, past = false, rows, onPressProgress, ac
         <View style={[StyleSheet.absoluteFill, finish.card]} />
       </View>
       <View style={styles.top}>
-        <Pressable onPress={openGame} accessibilityRole="button" accessibilityLabel={`Ficha de ${game.title}`} style={styles.coverWrap}>
+        <Pressable onPress={openGame} accessibilityRole="button" accessibilityLabel={openGameLabel(game.title)} style={styles.coverWrap}>
           {cover ? (
             <GameCoverImage game={game} opens={false} style={styles.cover} />
           ) : (
