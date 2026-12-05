@@ -11,12 +11,13 @@ import { HorizontalScroller } from "@/components/ui/horizontal-scroller";
 import { SectionHeader } from "@/components/ui/page";
 import { Poster } from "@/components/ui/poster";
 import { Skeleton } from "@/components/ui/skeleton";
+import { demoDiary } from "@/lib/demo-registros";
 import {
   DIARY_PAGE_SIZE,
   diaryKeys,
   fetchDiaryPage,
   fetchProfileStats,
-  formatShortDay,
+  formatRegistroDay,
   type DiaryEntry,
   type DiaryPage,
 } from "@/lib/diary";
@@ -51,7 +52,7 @@ export function useDiaryLogs(profileId: string | null) {
     key(diaryKeys.logs(profileId || "")),
     () =>
       isDemo
-        ? Promise.resolve({ entries: [], hasMore: false })
+        ? Promise.resolve(demoDiary())
         : fetchDiaryPage(supabase, profileId!, { limit: DIARY_PAGE_SIZE }, audience),
     Boolean(profileId),
     { isEmpty: (page) => page.entries.length === 0, merge: keepOlderEntries },
@@ -98,7 +99,7 @@ export function ReviewCards({ entries, onOpen }: { entries: readonly DiaryEntry[
               </span>
               <span className="mt-0.5 flex min-w-0 items-center gap-2 text-footnote text-label-2">
                 <LogMarks log={{ ...entry, review: null }} />
-                <span className="tabular">{formatShortDay(entry.played_on)}</span>
+                <span className="tabular">{formatRegistroDay(entry)}</span>
               </span>
             </span>
           </button>
@@ -146,7 +147,7 @@ export const ProfileSections = personal(function ProfileSections({ profileId, na
               entries={games.slice(0, RECENT_GAMES).map((entry) => ({
                 game: entry.game,
                 hideYear: true,
-                meta: entry.rating || entry.liked ? <LogMarks log={{ ...entry, review: null }} /> : <span className="tabular">{formatShortDay(entry.played_on)}</span>,
+                meta: entry.rating ? <LogMarks log={{ ...entry, review: null }} /> : <span className="tabular">{formatRegistroDay(entry)}</span>,
               }))}
               view="grid"
               showStatus={false}

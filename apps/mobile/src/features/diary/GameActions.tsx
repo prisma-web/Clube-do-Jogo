@@ -1,115 +1,142 @@
-import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, Text, TextInput, Vibration, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
-import { GAME_STATUSES, countGames, type GameLog, type GameStatus } from '@clube-do-jogo/domain';
+import { usePathname, useRouter } from 'expo-router';
+import { randomUUID } from 'expo-crypto';
+import {
+  GAME_STATUS_LABELS,
+  actionForm,
+  countGames,
+  editForm,
+  formChange,
+  gameActionLabels,
+  instantChange,
+  latestRegistro,
+  registroLabels,
+  registroMessages,
+  todayISO,
+  type DiaryVisibility,
+  type GameLog,
+  type RegistroForm,
+} from '@clube-do-jogo/domain';
 import { Sheet, SheetScrollView } from '@/components/Sheet';
 import { SheetRow } from '@/components/SheetRow';
+import { Snackbar, type SnackbarMessage } from '@/components/Snackbar';
 import { useLoadingHold } from '@/hooks/use-loader-visible';
 import { useSheetLayer } from '@/hooks/use-sheet-layer';
 import { radii, spacing, themedStyles, typography, useThemeColors } from '@/theme';
-import {
-  useCreateList,
-  useGameDiary,
-  useIsFavorite,
-  useListMemberships,
-  useLists,
-  useSetFavorite,
-  useSetGameStatus,
-  useToggleListItem,
-  type DiaryGame,
-} from '@/state/diary-queries';
-import { LogGameSheet } from './LogGameSheet';
-import { gameStatusMeta, type IconName } from './status-meta';
-
-interface MenuExtra {
-  label: string;
-  icon: IconName;
-  onPress: () => void;
-}
-
-interface GameActions {
-  openLog(game: DiaryGame, entry?: GameLog | null): void;
-  openStatus(game: DiaryGame): void;
-  openList(game: DiaryGame): void;
-  openMenu(game: DiaryGame, extra?: MenuExtra): void;
-}
-
-const GameActionsContext = createContext<GameActions | null>(null);
+import { useApp } from '@/state/app-provider';
+import { useCreateList, useDiaryVisibility, useListMemberships, useLists, useSetFavorite, useToggleListItem, type DiaryGame } from '@/state/diary-queries';
+import { useGameRegistros, useRegistroWrites, type WrittenRegistro } from '@/state/registro-queries';
+import { GameTiles } from './GameTiles';
+import { RegistroActions } from './RegistroActions';
+import { RegistroSheet, type RegistroDraft } from './RegistroSheet';
+import { GameActionsContext, type GameActions, type MenuExtra } from './game-actions-context';
 
 type Layer =
-  | { kind: 'log'; game: DiaryGame; entry?: GameLog | null; opened: number }
-  | { kind: 'status'; game: DiaryGame }
+  | { kind: 'form'; draft: RegistroDraft; opened: string }
   | { kind: 'list'; game: DiaryGame }
   | { kind: 'menu'; game: DiaryGame; extra?: MenuExtra };
 
-export function GameActionsProvider({ children }: { children: ReactNode }) {
-  const { layer, open, close } = useSheetLayer<Layer>();
-  const [lastLog, setLastLog] = useState<Extract<Layer, { kind: 'log' }> | null>(null);
-  if (layer?.kind === 'log' && layer !== lastLog) setLastLog(layer);
-  const value = useMemo<GameActions>(() => ({
-    openLog: (game, entry) => open({ kind: 'log', game, entry, opened: Date.now() }),
-    openStatus: game => open({ kind: 'status', game }),
-    openList: game => open({ kind: 'list', game }),
-    openMenu: (game, extra) => {
-      Vibration.vibrate(12);
-      open({ kind: 'menu', game, extra });
-    },
-  }), [open]);
+function reason(error: unknown): string {
+  return error instanceof Error ? error.message : 'Não foi possível concluir. Tente de novo.';
+}
 
+export function GameActionsProvider({ children }: { children: ReactNode }) {
+  const { isDemo } = useApp();
+  const { layer, open, close } = useSheetLayer<Layer>();
+  const { read, save, remove, want } = useRegistroWrites();
+  const { mutate: setFavorite } = useSetFavorite();
+  const preferred = useDiaryVisibility().data;
+  const visibility: DiaryVisibility = isDemo ? 'public' : preferred ?? 'private';
+  const [form, setForm] = useState<Extract<Layer, { kind: 'form' }> | null>(null);
+  const [message, setMessage] = useState<SnackbarMessage | null>(null);
+  const pathname = usePathname();
+  const [messagePath, setMessagePath] = useState(pathname);
+  const closeMessage = useCallback(() => setMessage(null), []);
+  if (layer?.kind === 'form' && layer !== form) setForm(layer);
+  if (pathname !== messagePath) {
+    setMessagePath(pathname);
+    setMessage(null);
+  }
+
+  const value = useMemo<GameActions>(() => {
+    const openForm = (draft: RegistroDraft) => open({ kind: 'form', draft, opened: randomUUID() });
+    return {
+      run: (game, action) => {
+        const latest = latestRegistro(read(game.id)?.registros ?? []);
+        const today = todayISO();
+        if (action.opensForm) {
+          openForm({
+            game,
+            title: gameActionLabels[action.id],
+            closing: action.id !== 'rate',
+            form: actionForm(action.id, { latest, newId: randomUUID(), today, visibility }),
+          });
+          return;
+        }
+        const change = instantChange(action.id, { latest, newId: randomUUID(), today });
+        const written = save(game.id, change, change.id === latest?.id ? latest.status_after : null, visibility);
+        setMessage(undoable(registroMessages[action.id], written, setMessage));
+        written.done.catch(error => setMessage({ text: reason(error) }));
+      },
+      edit: (game, registro) => openForm({ game, title: registroLabels.edit, closing: false, form: editForm(registro) }),
+      want: (game, wanted) => {
+        want(game.id, wanted).done.catch(error => setMessage({ text: reason(error) }));
+      },
+      openList: game => open({ kind: 'list', game }),
+      openMenu: (game, extra) => {
+        Vibration.vibrate(12);
+        open({ kind: 'menu', game, extra });
+      },
+    };
+  }, [open, read, save, visibility, want]);
+
+  async function saveForm(game: DiaryGame, next: RegistroForm, favorite: boolean | null) {
+    const written = save(game.id, formChange(next), next.expectedStatus, next.visibility);
+    try {
+      await written.done;
+    } catch (error) {
+      setMessage({ text: reason(error) });
+      throw error;
+    }
+    if (favorite !== null) setFavorite({ gameId: game.id, favorite });
+    close();
+    setMessage(undoable(registroMessages.saved, written, setMessage));
+  }
+
+  function removeRegistro(game: DiaryGame, registro: GameLog) {
+    close();
+    const written = remove(game.id, registro.id);
+    setMessage(undoable(registroMessages.removed, written, setMessage));
+    written.done.catch(error => setMessage({ text: reason(error) }));
+  }
 
   return (
     <GameActionsContext.Provider value={value}>
       {children}
-      <LogGameSheet
-        visible={layer?.kind === 'log'}
-        game={lastLog?.game ?? null}
-        entry={lastLog?.entry ?? null}
-        formKey={lastLog?.opened}
-        onClose={close}
-      />
-      {layer?.kind === 'status' ? <StatusSheet game={layer.game} onClose={close} /> : null}
+      {message ? <Snackbar message={message} onClose={closeMessage} /> : null}
+      {form ? (
+        <RegistroSheet
+          key={form.opened}
+          visible={layer === form}
+          draft={form.draft}
+          onSave={saveForm}
+          onRemove={removeRegistro}
+          onClose={close}
+        />
+      ) : null}
       {layer?.kind === 'list' ? <ListSheet game={layer.game} onClose={close} /> : null}
-      {layer?.kind === 'menu' ? <MenuSheet game={layer.game} extra={layer.extra} actions={value} onClose={close} /> : null}
+      {layer?.kind === 'menu' ? <MenuSheet game={layer.game} extra={layer.extra} onClose={close} /> : null}
     </GameActionsContext.Provider>
   );
 }
 
-export function useGameActions(): GameActions {
-  const value = useContext(GameActionsContext);
-  if (!value) throw new Error('useGameActions precisa estar dentro de GameActionsProvider.');
-  return value;
-}
-
-function StatusSheet({ game, onClose }: { game: DiaryGame; onClose: () => void }) {
-  const colors = useThemeColors();
-  const styles = useStyles();
-  const meta = gameStatusMeta(colors);
-  const diary = useGameDiary(game.id);
-  const setStatus = useSetGameStatus();
-  const current = diary.data?.status ?? null;
-  const choose = (status: GameStatus | null) => {
-    if (status !== current) setStatus.mutate({ gameId: game.id, status });
-    onClose();
+function undoable(text: string, written: WrittenRegistro, show: (message: SnackbarMessage) => void): SnackbarMessage {
+  return {
+    text,
+    action: { label: registroLabels.undo, onPress: () => void written.undo().catch(error => show({ text: reason(error) })) },
   };
-  return (
-    <Sheet visible title="Status" onClose={onClose}>
-      <SheetScrollView contentContainerStyle={styles.list}>
-        <Text style={styles.subtitle} numberOfLines={1}>{game.title}</Text>
-        {GAME_STATUSES.map(status => (
-          <SheetRow
-            key={status}
-            icon={meta[status].icon}
-            iconColor={meta[status].color}
-            label={meta[status].label}
-            selected={current === status}
-            onPress={() => choose(status)}
-          />
-        ))}
-        {current ? <SheetRow icon="remove-circle-outline" iconColor={colors.red400} label="Remover status" onPress={() => choose(null)} /> : null}
-      </SheetScrollView>
-    </Sheet>
-  );
 }
 
 function ListSheet({ game, onClose }: { game: DiaryGame; onClose: () => void }) {
@@ -119,6 +146,7 @@ function ListSheet({ game, onClose }: { game: DiaryGame; onClose: () => void }) 
   const memberships = useListMemberships(game.id);
   const toggle = useToggleListItem();
   const create = useCreateList();
+  const visibility = useDiaryVisibility().data ?? 'followers';
   const [title, setTitle] = useState('');
   const loading = useLoadingHold(lists.isLoading || memberships.isLoading);
   const inList = new Set(memberships.data ?? []);
@@ -126,7 +154,7 @@ function ListSheet({ game, onClose }: { game: DiaryGame; onClose: () => void }) 
   function addNew() {
     const name = title.trim();
     if (!name) return;
-    create.mutate({ title: name, visibility: 'followers' }, {
+    create.mutate({ title: name, visibility }, {
       onSuccess: list => {
         setTitle('');
         toggle.mutate({ listId: list.id, gameId: game.id, add: true });
@@ -184,56 +212,48 @@ function ListSheet({ game, onClose }: { game: DiaryGame; onClose: () => void }) 
   );
 }
 
-function MenuSheet({ game, extra, actions, onClose }: { game: DiaryGame; extra?: MenuExtra; actions: GameActions; onClose: () => void }) {
-  const colors = useThemeColors();
+function MenuSheet({ game, extra, onClose }: { game: DiaryGame; extra?: MenuExtra; onClose: () => void }) {
   const styles = useStyles();
   const router = useRouter();
-  const meta = gameStatusMeta(colors);
-  const diary = useGameDiary(game.id);
-  const favorite = useIsFavorite(game.id);
-  const setFavorite = useSetFavorite();
-  const status = diary.data?.status ?? null;
-  const isFavorite = favorite.data ?? false;
+  const { data } = useGameRegistros(game.id);
+  const count = data?.registros.length ?? 0;
+  const status = data?.status;
   return (
-    <Sheet visible title={game.title} onClose={onClose}>
-      <SheetScrollView contentContainerStyle={styles.list}>
-        <SheetRow icon="create-outline" label="Registrar" onPress={() => actions.openLog(game)} />
-        <SheetRow
-          icon={status ? meta[status].icon : 'ellipse-outline'}
-          iconColor={status ? meta[status].color : undefined}
-          label="Status"
-          detail={status ? meta[status].label : diary.isLoading ? undefined : 'Definir'}
-          onPress={() => actions.openStatus(game)}
-        />
-        <SheetRow
-          icon={isFavorite ? 'heart' : 'heart-outline'}
-          iconColor={isFavorite ? colors.pink400 : undefined}
-          label={isFavorite ? 'Remover dos favoritos' : 'Favorito'}
-          disabled={favorite.data === undefined}
-          onPress={() => {
-            setFavorite.mutate({ gameId: game.id, favorite: !isFavorite });
-            onClose();
-          }}
-        />
-        <SheetRow icon="list-outline" label="Adicionar a uma lista" onPress={() => actions.openList(game)} />
-        {extra ? (
+    <Sheet visible title={game.title} description={status ? GAME_STATUS_LABELS[status] : ' '} onClose={onClose}>
+      <SheetScrollView contentContainerStyle={styles.menu}>
+        {count ? (
           <SheetRow
-            icon={extra.icon}
-            label={extra.label}
+            icon="time-outline"
+            label={registroLabels.section}
+            detail={String(count)}
             onPress={() => {
-              extra.onPress();
               onClose();
+              router.push({ pathname: '/(app)/jogos/[id]/registros', params: { id: game.id } });
             }}
           />
         ) : null}
-        <SheetRow
-          icon="information-circle-outline"
-          label="Abrir ficha"
-          onPress={() => {
-            onClose();
-            router.push({ pathname: '/(app)/jogos/[id]', params: { id: game.id } });
-          }}
-        />
+        <RegistroActions game={game} onInstant={onClose} />
+        <GameTiles game={game} onLeave={onClose} />
+        <View>
+          {extra ? (
+            <SheetRow
+              icon={extra.icon}
+              label={extra.label}
+              onPress={() => {
+                extra.onPress();
+                onClose();
+              }}
+            />
+          ) : null}
+          <SheetRow
+            icon="information-circle-outline"
+            label="Abrir ficha"
+            onPress={() => {
+              onClose();
+              router.push({ pathname: '/(app)/jogos/[id]', params: { id: game.id } });
+            }}
+          />
+        </View>
       </SheetScrollView>
     </Sheet>
   );
@@ -241,6 +261,7 @@ function MenuSheet({ game, extra, actions, onClose }: { game: DiaryGame; extra?:
 
 const useStyles = themedStyles(colors => ({
   list: { paddingHorizontal: spacing.sm, paddingVertical: spacing.sm },
+  menu: { paddingHorizontal: spacing.lg, paddingVertical: spacing.md, gap: spacing.md },
   subtitle: { ...typography.small, color: colors.zinc500, paddingHorizontal: spacing.md, paddingBottom: spacing.sm },
   loading: { height: 144, alignItems: 'center', justifyContent: 'center' },
   newList: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, padding: spacing.md },

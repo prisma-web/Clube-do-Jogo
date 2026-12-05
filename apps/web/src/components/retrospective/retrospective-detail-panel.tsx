@@ -3,6 +3,8 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { ArrowLeft, CheckCircle2, Heart, Lock, Star } from 'lucide-react';
 import {
+  formatAverageRating,
+  formatRating,
   gameCoverUrl,
   progressStatusLabels,
   ratingCriterionLabels,
@@ -26,7 +28,7 @@ import { Notice } from '@/components/ui/form';
 import { cn } from '@/lib/utils';
 import { CompareSection } from './retrospective-compare';
 import { EASE_OUT, useRetrospectiveReducedMotion } from './retrospective-motion';
-import { AnimatedBar, comparisonMember, CoverImage, formatCount, formatRating, memberName, MemberPicker, SectionTitle, type ResolvedComparison } from './retrospective-shared';
+import { AnimatedBar, comparisonMember, CoverImage, formatCount, memberName, MemberPicker, SectionTitle, type ResolvedComparison } from './retrospective-shared';
 
 interface RetrospectiveDetailPanelProps {
   data: RetrospectiveYearData;
@@ -50,12 +52,12 @@ const voteBarClass: Record<VoteChoice, string> = {
 function highlightText(highlight: RetrospectiveHighlight, stage: RetrospectiveStage | undefined, scale: RatingScale) {
   if (!stage) return { value: highlight.valueLabel, detail: highlight.detail };
   if (highlight.kind === 'top_rated' && stage.averageRating !== null) {
-    return { value: formatRating(stage.averageRating, scale), detail: highlight.detail };
+    return { value: formatAverageRating(stage.averageRating, scale), detail: highlight.detail };
   }
   if (highlight.kind === 'most_divisive' && stage.ratingStdDev !== null) {
     const ratings = stage.members.flatMap(member => member.rating === null ? [] : [member.rating]);
     return {
-      value: `±${formatRating(stage.ratingStdDev, scale)}`,
+      value: `±${formatAverageRating(stage.ratingStdDev, scale)}`,
       detail: ratings.length ? `Notas de ${formatRating(Math.min(...ratings), scale)} a ${formatRating(Math.max(...ratings), scale)}` : highlight.detail,
     };
   }
@@ -119,7 +121,7 @@ function CriteriaLeadersSection({ data, scale, onSelectStage }: { data: Retrospe
             <button type="button" onClick={() => onSelectStage(leader.month)} className="w-full rounded-control py-1.5 text-left">
               <span className="flex items-baseline justify-between gap-3 text-footnote">
                 <span className="min-w-0 truncate"><strong className="font-semibold text-label">{ratingCriterionLabels[leader.criterion]}</strong><span className="text-label-2"> · {leader.gameTitle}</span></span>
-                <strong className="shrink-0 tabular text-accent-text">{formatRating(leader.average, scale)}</strong>
+                <strong className="shrink-0 tabular text-accent-text">{formatAverageRating(leader.average, scale)}</strong>
               </span>
               <AnimatedBar percent={leader.average * 10} className="bg-accent" index={index} />
             </button>
@@ -182,7 +184,7 @@ function PersonalOverview({ data, personal, comparison, scale, onSelectStage, on
           <StatTile label="Finalizados" value={`${personal.finishedCount}/${personal.totalCycles}`} />
           <StatTile label="Maior sequência" value={`${personal.longestStreak} ${personal.longestStreak === 1 ? 'ciclo' : 'ciclos'}`} />
           <StatTile label="Horas estimadas" value={`${formatCount(personal.estimatedHours)} h`} />
-          <StatTile label="Nota média" value={personal.averageRating === null ? '–' : formatRating(personal.averageRating, scale)} />
+          <StatTile label="Nota média" value={personal.averageRating === null ? '–' : formatAverageRating(personal.averageRating, scale)} />
         </div>
         {personal.gotyPersonalPicks.length > 0 && (
           <div className="mt-4">
@@ -202,7 +204,7 @@ function PersonalOverview({ data, personal, comparison, scale, onSelectStage, on
         <button type="button" onClick={() => onSelectStage(outlier.month)} className="card block w-full p-4 text-left transition-colors hover:bg-bg-3 sm:p-5">
           <span className="block text-headline text-label">Onde mais discordou do clube</span>
           <span className="mt-2 block truncate text-body text-label">{outlier.gameTitle}</span>
-          <span className="mt-0.5 block text-subhead text-label-2">Nota {formatRating(outlier.myRating, scale)} contra média {formatRating(outlier.clubAverage, scale)} do clube ({outlier.delta > 0 ? '+' : '−'}{formatRating(Math.abs(outlier.delta), scale)})</span>
+          <span className="mt-0.5 block text-subhead text-label-2">Nota {formatRating(outlier.myRating, scale)} contra média {formatAverageRating(outlier.clubAverage, scale)} do clube ({outlier.delta > 0 ? '+' : '−'}{formatAverageRating(Math.abs(outlier.delta), scale)})</span>
         </button>
       )}
       <PrivateSection personal={personal} />
@@ -293,7 +295,7 @@ function CriteriaBlock({ stage, personalDetails, personalName, scale }: { stage:
                     <span className="tabular text-label-2">
                       {mine !== undefined && <span className="text-accent-text">{formatRating(mine, scale)}</span>}
                       {mine !== undefined && club !== undefined && ' · '}
-                      {club !== undefined && <span>{formatRating(club, scale)}</span>}
+                      {club !== undefined && <span>{formatAverageRating(club, scale)}</span>}
                     </span>
                   </span>
                   {mine !== undefined && <AnimatedBar percent={mine * 10} className="bg-accent" index={index} />}
@@ -341,7 +343,7 @@ function PersonalStageBlock({ stage, personal, comparison, scale }: { stage: Ret
       <dl className="divide-y divide-separator text-subhead [&>div]:flex [&>div]:items-baseline [&>div]:justify-between [&>div]:gap-4 [&>div]:py-2.5 [&_dd]:text-right [&_dd]:text-label [&_dt]:min-w-0 [&_dt]:text-label-2">
         <div><dt>Progresso</dt><dd>{progressStatusLabels[mine?.status ?? 'not_started']}</dd></div>
         <div><dt>Nota</dt><dd className="tabular">{mine?.rating == null ? '–' : formatRating(mine.rating, scale)}</dd></div>
-        {mine?.clubAverageRating != null && <div><dt>Nota do clube</dt><dd className="tabular">{formatRating(mine.clubAverageRating, scale)}</dd></div>}
+        {mine?.clubAverageRating != null && <div><dt>Nota do clube</dt><dd className="tabular">{formatAverageRating(mine.clubAverageRating, scale)}</dd></div>}
         <div><dt>Voto</dt><dd>{mine?.myVote ? voteChoiceLabels[mine.myVote] : 'Sem voto registrado'}{mine?.myVote === 'would_not_play' && <span className="text-label-2"> · {voteReasonLabel(mine.myVoteReason)}</span>}</dd></div>
         {comparison.kind === 'club' && <div><dt>Clube</dt><dd className="tabular">{stage.finishersCount} de {stage.memberCount} zeraram</dd></div>}
         {compare && <div><dt className="truncate">{memberName(compare.profile)}</dt><dd className="tabular">{progressStatusLabels[theirs?.status ?? 'not_started']} · {theirs?.rating == null ? '–' : formatRating(theirs.rating, scale)}</dd></div>}

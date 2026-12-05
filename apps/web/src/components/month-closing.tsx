@@ -6,6 +6,7 @@ import { ArrowRight, ChevronRight, Flag, Lock, MessageCircle, type LucideIcon } 
 import {
   buildClubShelf,
   formatClosingScore,
+  formatRating,
   gameCoverUrl,
   monthClosingHighlightText,
   monthClosingLabels,
@@ -71,7 +72,7 @@ export function MonthClosingPost({ month }: { month: string }) {
             {closing.finishers.map(finisher => (
               <li key={finisher.profile.id} className="tabular inline-flex items-center gap-1.5 text-footnote font-semibold text-label-2">
                 <Avatar src={finisher.profile.avatar_url} crop={finisher.profile.avatar_crop} name={finisher.profile.name} className="size-6 text-[9px]" />
-                {finisher.rating === null ? monthClosingLabels.noRatings : formatClosingScore(finisher.rating, scale)}
+                {finisher.rating === null ? monthClosingLabels.noRatings : formatRating(finisher.rating, scale)}
               </li>
             ))}
           </ul>

@@ -4,9 +4,7 @@ import { useSyncExternalStore } from "react";
 import { ThemeSelector } from "@/components/theme-selector";
 import { ListRow, ListSection } from "@/components/ui/list";
 import { Page, PageHeader } from "@/components/ui/page";
-import { Segmented } from "@/components/ui/segmented";
 import { Switch } from "@/components/ui/switch";
-import { useRatingScale } from "@/hooks/use-rating-scale";
 
 const motionEvent = "clube-reduce-motion";
 function useReduceMotion() {
@@ -27,28 +25,12 @@ function useReduceMotion() {
 }
 
 export default function AppearanceSettings() {
-  const [scale, setScale] = useRatingScale();
   const [reduceMotion, setReduceMotion] = useReduceMotion();
   return (
     <Page width="sm">
       <PageHeader back="/conta" backLabel="Ajustes" title="Aparência" />
       <ThemeSelector />
       <ListSection title="Exibição">
-        <ListRow
-          title="Escala das notas"
-          trailing={
-            <Segmented
-              label="Escala das notas"
-              size="sm"
-              value={String(scale) as "10" | "5"}
-              onChange={(value) => setScale(value === "5" ? 5 : 10)}
-              options={[
-                { value: "10", label: "0–10" },
-                { value: "5", label: "5 estrelas" },
-              ]}
-            />
-          }
-        />
         <ListRow
           title="Reduzir movimento"
           subtitle="Menos deslizes e zooms"

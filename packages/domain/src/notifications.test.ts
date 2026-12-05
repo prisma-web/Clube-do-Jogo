@@ -23,12 +23,14 @@ test('kinds, groups and the Atividade line', () => {
   assert.equal(NOTIFICATION_KINDS.length, new Set(NOTIFICATION_KINDS).size);
   assert.equal(isNotificationKind('meeting_scheduled'), true);
   assert.equal(isNotificationKind('email_sent'), false);
-  assert.deepEqual([notificationGroup('meeting_reminder'), notificationGroup('message_mention'), notificationGroup('cycle_started'), notificationGroup('invite_accepted')],
-    ['meetings', 'conversation', 'club', 'club']);
+  assert.deepEqual([notificationGroup('meeting_reminder'), notificationGroup('message_mention'), notificationGroup('cycle_started'), notificationGroup('invite_accepted'), notificationGroup('follow_request')],
+    ['meetings', 'conversation', 'club', 'club', 'people']);
   assert.equal(notificationText({ kind: 'message_mention', payload: { actor_name: 'Ana' } }), 'Ana mencionou você');
   assert.equal(notificationText({ kind: 'meeting_scheduled', payload: { title: 'Encontro de Hades' } }), 'Encontro marcado: Encontro de Hades');
   assert.equal(notificationText({ kind: 'cycle_started', payload: { game_title: 'Celeste' } }), 'Novo jogo do ciclo: Celeste');
   assert.equal(notificationText({ kind: 'invite_accepted', payload: {} }), 'Alguém entrou no clube');
+  assert.equal(notificationText({ kind: 'follow_request', payload: { actor_name: 'Ana Lima' } }), 'Ana quer seguir você');
+  assert.equal(notificationText({ kind: 'follow_accepted', payload: { actor_name: 'Ana Lima' } }), 'Ana aceitou seu pedido');
   for (const kind of NOTIFICATION_KINDS) assert.ok(notificationText({ kind, payload: {} }).length > 5, kind);
   assert.equal(unreadCount([{ read_at: null }, { read_at: '2026-11-24T00:00:00Z' }, { read_at: null }]), 2);
 });

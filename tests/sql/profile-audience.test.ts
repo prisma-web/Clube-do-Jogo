@@ -127,7 +127,7 @@ step('the library keeps its own setting: club members when open, nobody else', a
   await owner('club_members');
   const member = await realView('D');
   assert.equal(member.library, true);
-  assert.deepEqual(member.favorites, [G0, G1, G2, G3].sort(), 'an open library shows every favorite to club members');
+  assert.deepEqual(member.favorites, [G0, G2, G3].sort(), 'an open library does not show a hidden favorite');
   for (const reader of [null, 'F', 'H'] as const) {
     const real = await realView(reader);
     assert.equal(real.library, false, `${reader ?? 'anon'}: no library outside the clubs`);
@@ -144,7 +144,7 @@ step('profiles cannot be listed; the card is read by id; club data stays with me
   assert.match((await attempt('SELECT name FROM profiles')).error?.message || '', /permission denied/, 'signed out: no table access');
   const card = await call<Record<string, unknown>>('public_profile($1)', [w.U.C]);
   assert.deepEqual(Object.keys(card).sort(), ['avatar_crop', 'avatar_url', 'backdrop_cuts', 'backdrop_framing', 'backdrop_game_ids', 'backdrop_intensity',
-    'backdrop_tone', 'bio', 'created_at', 'favorite_genres', 'id', 'name', 'profile_theme', 'profile_themes'], 'never the e-mail or anything else');
+    'backdrop_tone', 'bio', 'can_view', 'created_at', 'favorite_genres', 'follow_requested', 'id', 'name', 'profile_locked', 'profile_theme', 'profile_themes'], 'never the e-mail or anything else');
   assert.equal(await call('public_profile($1)', [w.id(999)]), null);
   for (const table of ['clubs', 'club_memberships', 'club_cycles', 'votes', 'club_comments', 'user_follows', 'account_preferences'])
     assert.match((await attempt(`SELECT 1 FROM ${table} LIMIT 1`)).error?.message || '', /permission denied/, `${table} signed out`);

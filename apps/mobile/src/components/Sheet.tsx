@@ -22,12 +22,13 @@ import Animated, { useAnimatedReaction, useAnimatedStyle, useSharedValue, withDe
 import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { Button, type ButtonProps } from '@/components/Button';
 import { useUiSignal } from '@/features/themes/scene-context';
 import { revealOffset } from '@/hooks/keyboard-core';
 import { KeyboardState, useModalKeyboardHeight } from '@/hooks/use-keyboard-height';
 import { RELEASE_SPRING } from '@/lib/motion';
 import { SHEET_CONTENT_ACTIVATE, contentDragsSheet, sheetDragOffset, shouldDismissSheet } from '@/hooks/sheet-drag';
-import { decorPanel, radii, spacing, themedStyles, typography, useNativeTheme } from '@/theme';
+import { decorPanel, decorSquare, radii, spacing, themedStyles, typography, useNativeTheme } from '@/theme';
 
 const CLOSE_MS = 400;
 
@@ -107,6 +108,7 @@ export function Sheet({
   description,
   onClose,
   onBack,
+  action,
   children,
   footer,
   dirty = false,
@@ -118,6 +120,7 @@ export function Sheet({
   description?: string;
   onClose: () => void;
   onBack?: () => void;
+  action?: Pick<ButtonProps, 'label' | 'onPress' | 'loading' | 'disabled'>;
   children: ReactNode;
   footer?: ReactNode;
   dirty?: boolean;
@@ -189,13 +192,20 @@ export function Sheet({
                       <Ionicons name="chevron-back" size={22} color={iconColor} />
                     </Pressable>
                   ) : null}
+                  {action ? (
+                    <Pressable onPress={requestClose} accessibilityRole="button" hitSlop={12} style={styles.cancel}>
+                      <Text style={styles.cancelLabel}>Cancelar</Text>
+                    </Pressable>
+                  ) : null}
                   <View style={styles.titleBlock}>
-                    <Text style={[styles.title, appearance?.title]} accessibilityRole="header">{title}</Text>
+                    <Text style={[styles.title, action && styles.titleCentered, appearance?.title]} numberOfLines={action ? 1 : undefined} accessibilityRole="header">{title}</Text>
                     {description ? <Text style={[styles.description, appearance?.description]}>{description}</Text> : null}
                   </View>
-                  <Pressable onPress={requestClose} accessibilityRole="button" accessibilityLabel="Fechar" hitSlop={12} style={[styles.iconButton, appearance?.close]}>
-                    <Ionicons name="close" size={22} color={iconColor} />
-                  </Pressable>
+                  {action ? <Button {...action} style={styles.action} /> : (
+                    <Pressable onPress={requestClose} accessibilityRole="button" accessibilityLabel="Fechar" hitSlop={12} style={[styles.iconButton, appearance?.close]}>
+                      <Ionicons name="close" size={22} color={iconColor} />
+                    </Pressable>
+                  )}
                 </View>
               </View>
             </GestureDetector>
@@ -316,6 +326,10 @@ const useStyles = themedStyles((colors, { decor }) => ({
   titleBlock: { flex: 1, minWidth: 0 },
   title: { ...typography.h3, color: colors.foreground },
   description: { ...typography.small, color: colors.zinc500, marginTop: 2 },
+  titleCentered: { fontSize: 16, textAlign: 'center' },
+  cancel: { width: 84, height: 40, justifyContent: 'center' },
+  cancelLabel: { fontSize: 15, color: colors.violet300 },
+  action: { minWidth: 84, height: 40, paddingHorizontal: spacing.sm, borderRadius: radii.full, ...decorSquare(decor) },
   iconButton: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
   footer: { borderTopWidth: 1, borderTopColor: colors.hairline, paddingHorizontal: spacing.lg, paddingTop: spacing.md },
 }));

@@ -6,7 +6,6 @@ import {
 } from '@tanstack/react-query';
 import {
   shiftMonth,
-  transitionProgress,
 } from '@clube-do-jogo/domain';
 import type {
   DiscoverItem,
@@ -16,7 +15,6 @@ import type {
   LibraryGame,
   Profile,
   ProfileWithGames,
-  ProgressStatus,
   RankingItem,
   VoteChoice,
   VoteParticipant,
@@ -53,9 +51,7 @@ type VoteVariables = {
   reasonText?: string;
 };
 
-type ProgressVariables = { gameId: string; status: ProgressStatus };
 type BacklogVariables = { gameId: string; inBacklog: boolean };
-type FavoriteVariables = { gameId: string; favorite: boolean };
 
 function requireUser(userId: string | null) {
   if (!userId) throw new Error('Entre na sua conta para continuar.');
@@ -82,30 +78,12 @@ export function progressQueryKey(context: Pick<ReturnType<typeof useAppInternal>
   return ['progress', context.sessionEpoch, context.userId, snapshotMonth, gameId, context.isDemo] as const;
 }
 
-function progressKey(context: ReturnType<typeof useAppInternal>, gameId: string) {
-  return progressQueryKey(context, gameId, null);
-}
-
 function profileForVote(profile: Profile | null, input: VoteVariables): VoteParticipant {
   return {
     ...(profile || { id: 'current-user', name: 'Você', avatar_url: null }),
     reason: input.reason || null,
     reasonText: input.reasonText?.trim() || null,
   };
-}
-
-function optimisticProgress(items: GameProgress[] | undefined, userId: string, gameId: string, status: ProgressStatus, profile: Profile | null) {
-  if (!items) return items;
-  const current = items.find(item => item.user_id === userId && item.game_id === gameId);
-  const nextValues = transitionProgress(current, status);
-  const next: GameProgress = {
-    id: current?.id || `new-${userId}-${gameId}`,
-    user_id: userId,
-    game_id: gameId,
-    ...nextValues,
-    profile: current?.profile || profile || undefined,
-  };
-  return current ? items.map(item => item === current ? next : item) : [next, ...items];
 }
 
 function rebuildLibrary(data: ProfileWithGames, library: LibraryGame[]) {
@@ -245,38 +223,6 @@ export function useVote(): UseMutationResult<void, Error, VoteVariables> {
   });
 }
 
-export function useSetProgress(): UseMutationResult<void, Error, ProgressVariables> {
-  const context = useAppInternal();
-  const epoch = context.sessionEpoch;
-  return useMutation<void, Error, ProgressVariables, { previous?: GameProgress[]; queryKey: ReturnType<typeof progressKey> }>({
-    mutationFn: input => {
-      if (!context.isSessionCurrent(epoch)) throw new Error('Sua sessão mudou. Tente novamente.');
-      const userId = requireUser(context.userId);
-      return context.dataClient.setProgress({ userId, isDemo: context.isDemo, ...input, historical: false });
-    },
-    onMutate: async input => {
-      if (!context.isSessionCurrent(epoch)) throw new Error('Sua sessão mudou. Tente novamente.');
-      const userId = requireUser(context.userId);
-      const key = progressKey(context, input.gameId);
-      await context.queryClient.cancelQueries({ queryKey: key });
-      if (!context.isSessionCurrent(epoch)) throw new Error('Sua sessão mudou. Tente novamente.');
-      const previous = context.queryClient.getQueryData<GameProgress[]>(key);
-      context.queryClient.setQueryData(key, optimisticProgress(previous, userId, input.gameId, input.status, context.profile));
-      return { previous, queryKey: key };
-    },
-    onError: (_error, input, rollback) => {
-      if (context.isSessionCurrent(epoch) && rollback?.previous) context.queryClient.setQueryData(rollback.queryKey, rollback.previous);
-    },
-    onSettled: (_data, _error, input) => {
-      if (!context.isSessionCurrent(epoch)) return;
-      void context.queryClient.invalidateQueries({ queryKey: progressKey(context, input.gameId) });
-      void context.queryClient.invalidateQueries({ queryKey: ['library', context.sessionEpoch] });
-      void context.queryClient.invalidateQueries({ queryKey: ['ranking', context.sessionEpoch] });
-      void context.queryClient.invalidateQueries({ queryKey: ['club-badges', context.sessionEpoch] });
-    },
-  });
-}
-
 export function useBacklog(): UseMutationResult<void, Error, BacklogVariables> {
   const context = useAppInternal();
   const epoch = context.sessionEpoch;
@@ -307,39 +253,6 @@ export function useBacklog(): UseMutationResult<void, Error, BacklogVariables> {
       if (!context.isSessionCurrent(epoch)) return;
       void context.queryClient.invalidateQueries({ queryKey: key });
       void context.queryClient.invalidateQueries({ queryKey: ['ranking', context.sessionEpoch] });
-    },
-  });
-}
-
-export function useFavorite(): UseMutationResult<void, Error, FavoriteVariables> {
-  const context = useAppInternal();
-  const epoch = context.sessionEpoch;
-  const targetId = context.userId;
-  const key = libraryKey(context, targetId || 'anonymous');
-  return useMutation<void, Error, FavoriteVariables, { previous?: ProfileWithGames; queryKey: ReturnType<typeof libraryKey> }>({
-    mutationFn: input => {
-      if (!context.isSessionCurrent(epoch)) throw new Error('Sua sessão mudou. Tente novamente.');
-      return context.dataClient.setFavorite({ userId: requireUser(context.userId), isDemo: context.isDemo, ...input });
-    },
-    onMutate: async input => {
-      if (!context.isSessionCurrent(epoch)) throw new Error('Sua sessão mudou. Tente novamente.');
-      requireUser(context.userId);
-      await context.queryClient.cancelQueries({ queryKey: key });
-      if (!context.isSessionCurrent(epoch)) throw new Error('Sua sessão mudou. Tente novamente.');
-      const previous = context.queryClient.getQueryData<ProfileWithGames>(key);
-      if (previous) {
-        const now = new Date().toISOString();
-        const library = previous.library.map(item => item.game.id === input.gameId ? { ...item, favorite: input.favorite, updatedAt: now } : item);
-        context.queryClient.setQueryData(key, rebuildLibrary(previous, library));
-      }
-      return { previous, queryKey: key };
-    },
-    onError: (_error, _input, rollback) => {
-      if (context.isSessionCurrent(epoch) && rollback?.previous) context.queryClient.setQueryData(rollback.queryKey, rollback.previous);
-    },
-    onSettled: () => {
-      if (!context.isSessionCurrent(epoch)) return;
-      void context.queryClient.invalidateQueries({ queryKey: key });
     },
   });
 }

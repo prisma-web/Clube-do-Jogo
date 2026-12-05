@@ -6,15 +6,18 @@ import { cn } from "@/lib/utils";
 
 export const TextArea = forwardRef<
   HTMLTextAreaElement,
-  React.TextareaHTMLAttributes<HTMLTextAreaElement> & { label: string; hint?: React.ReactNode; containerClassName?: string }
->(function TextArea({ label, hint, className, containerClassName, id, ...props }, ref) {
+  React.TextareaHTMLAttributes<HTMLTextAreaElement> & { label: string; action?: React.ReactNode; hint?: React.ReactNode; containerClassName?: string }
+>(function TextArea({ label, action, hint, className, containerClassName, id, ...props }, ref) {
   const autoId = useId();
   const areaId = id || autoId;
   return (
     <div className={cn("min-w-0", containerClassName)}>
-      <label htmlFor={areaId} className="mb-1.5 block px-4 text-footnote font-medium text-label-2">
-        {label}
-      </label>
+      <div className="mb-1.5 flex items-center justify-between gap-3 pl-4">
+        <label htmlFor={areaId} className="text-footnote font-medium text-label-2">
+          {label}
+        </label>
+        {action}
+      </div>
       <textarea
         ref={ref}
         id={areaId}

@@ -2,7 +2,7 @@ import type { ReactElement } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { FlatList } from 'react-native-gesture-handler';
 import { useRouter } from 'expo-router';
-import type { CommunityList, CommunityPerson } from '@clube-do-jogo/domain';
+import { followActionLabel, followLabels, isFollowActive, personFollowState, type CommunityList, type CommunityPerson } from '@clube-do-jogo/domain';
 import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/Button';
 import { GameCard, type GameItem } from '@/components/GameCard';
@@ -88,7 +88,7 @@ function PersonLink({ person }: { person: CommunityList['user'] }) {
   );
 }
 
-export function PeopleShelf({ people, onFollow }: { people: CommunityPerson[]; onFollow: (personId: string, follow: boolean) => void }) {
+export function PeopleShelf({ people, onFollow }: { people: CommunityPerson[]; onFollow: (person: CommunityPerson) => void }) {
   const styles = useStyles();
   const { push } = useRouter();
   return (
@@ -109,10 +109,10 @@ export function PeopleShelf({ people, onFollow }: { people: CommunityPerson[]; o
             </Pressable>
             {person.is_self ? null : (
               <Button
-                label={person.i_follow ? 'Seguindo' : 'Seguir'}
-                variant={person.i_follow ? 'secondary' : 'primary'}
-                accessibilityLabel={person.i_follow ? `Deixar de seguir ${person.name}` : `Seguir ${person.name}`}
-                onPress={() => onFollow(person.id, !person.i_follow)}
+                label={followLabels[personFollowState(person)]}
+                variant={isFollowActive(personFollowState(person)) ? 'secondary' : 'primary'}
+                accessibilityLabel={followActionLabel(personFollowState(person), person.name)}
+                onPress={() => onFollow(person)}
               />
             )}
           </View>

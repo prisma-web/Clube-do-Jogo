@@ -285,7 +285,7 @@ for (const [name, device] of Object.entries(devices)) {
       await open(page, '/jogos/hades', '.game-detail-page');
       const before = await scrollTo(page, 4);
       await record(page);
-      await page.getByRole('button', { name: 'Registrar', exact: true }).click();
+      await page.getByRole('button', { name: 'Já joguei', exact: true }).click();
       await expect(page.getByRole('dialog')).toBeVisible();
       await page.waitForTimeout(500);
       await page.keyboard.press('Escape');

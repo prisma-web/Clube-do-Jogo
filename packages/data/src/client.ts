@@ -808,8 +808,16 @@ export class DataClient {
         .eq('id', profileId)
         .maybeSingle();
       if (error) throw error;
-      return data as Profile | null;
+      return (data as Profile | null) ?? this.readProfileCard(profileId);
     });
+  }
+
+  private async readProfileCard(profileId: string): Promise<Profile | null> {
+    const { data, error } = await this.client('ler perfil').rpc('public_profile', { target_user: profileId });
+    if (error) throw error;
+    if (!data) return null;
+    const { id, name, avatar_url, avatar_crop, bio, created_at } = data as unknown as Profile;
+    return { id, name, avatar_url, avatar_crop, bio, created_at };
   }
 
   async updateProfile(input: ProfileUpdateInput): Promise<Profile> {
@@ -1046,7 +1054,7 @@ export class DataClient {
       if (favoritesError) throw favoritesError;
       if (votesResponse.error) throw votesResponse.error;
       return libraryFromRows(
-        profile as Profile | null,
+        (profile as Profile | null) ?? await this.readProfileCard(input.profileId),
         (backlog || []) as unknown as Array<{ created_at: string; games: Game | null }>,
         (progress || []) as unknown as Array<RawProgress & { games: Game | null }>,
         (favorites || []) as unknown as Array<{ created_at: string; games: Game | null }>,

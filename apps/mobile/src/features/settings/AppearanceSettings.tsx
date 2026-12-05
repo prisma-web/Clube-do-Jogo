@@ -85,11 +85,9 @@ export function AppearanceSettings() {
         <PreferencesPanel
           reduceMotion={preferences.reduceMotion}
           audioEnabled={preferences.audioEnabled}
-          ratingScale={preferences.ratingScale}
           saving={preferences.saving || preferences.loading}
           onReduceMotion={preferences.setReduceMotion}
           onAudioEnabled={preferences.setAudioEnabled}
-          onRatingScale={preferences.setRatingScale}
         />
       </View>
     </>

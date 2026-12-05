@@ -65,17 +65,6 @@ export async function openGame(
   });
 }
 
-export async function hideQuickVoting(page: Page) {
-  await page.addInitScript(() => {
-    const style = document.createElement("style");
-    style.textContent =
-      '[aria-labelledby="quick-voting-title"]{display:none!important}';
-    document.addEventListener("DOMContentLoaded", () =>
-      document.head.appendChild(style),
-    );
-  });
-}
-
 export async function fillLogin(page: Page, email: string) {
   await page.getByRole("textbox", { name: "E-mail", exact: true }).fill(email);
   await page.getByLabel("Senha", { exact: true }).fill(PASSWORD);

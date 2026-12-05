@@ -31,21 +31,27 @@ export type Database = {
         Row: {
           diary_visibility: string
           library_visibility: string
+          profile_locked: boolean
           push_enabled: boolean
+          rating_scale: number
           use_club_theme: boolean
           user_id: string
         }
         Insert: {
           diary_visibility?: string
           library_visibility?: string
+          profile_locked?: boolean
           push_enabled?: boolean
+          rating_scale?: number
           use_club_theme?: boolean
           user_id: string
         }
         Update: {
           diary_visibility?: string
           library_visibility?: string
+          profile_locked?: boolean
           push_enabled?: boolean
+          rating_scale?: number
           use_club_theme?: boolean
           user_id?: string
         }
@@ -1556,6 +1562,24 @@ export type Database = {
           },
         ]
       }
+      follow_requests: {
+        Row: {
+          created_at: string
+          requester_id: string
+          target_id: string
+        }
+        Insert: {
+          created_at?: string
+          requester_id: string
+          target_id: string
+        }
+        Update: {
+          created_at?: string
+          requester_id?: string
+          target_id?: string
+        }
+        Relationships: []
+      }
       game_list_items: {
         Row: {
           added_at: string
@@ -1631,8 +1655,11 @@ export type Database = {
       game_logs: {
         Row: {
           created_at: string
+          ended_precision: string | null
+          feed_at: string | null
           game_id: string
           id: string
+          implied: boolean
           liked: boolean
           platform: string | null
           played_on: string
@@ -1641,6 +1668,8 @@ export type Database = {
           replay: boolean
           review: string | null
           spoiler: boolean
+          started_on: string | null
+          started_precision: string | null
           status_after: string | null
           updated_at: string
           user_id: string
@@ -1648,8 +1677,11 @@ export type Database = {
         }
         Insert: {
           created_at?: string
+          ended_precision?: string | null
+          feed_at?: string | null
           game_id: string
           id?: string
+          implied?: boolean
           liked?: boolean
           platform?: string | null
           played_on?: string
@@ -1658,6 +1690,8 @@ export type Database = {
           replay?: boolean
           review?: string | null
           spoiler?: boolean
+          started_on?: string | null
+          started_precision?: string | null
           status_after?: string | null
           updated_at?: string
           user_id?: string
@@ -1665,8 +1699,11 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          ended_precision?: string | null
+          feed_at?: string | null
           game_id?: string
           id?: string
+          implied?: boolean
           liked?: boolean
           platform?: string | null
           played_on?: string
@@ -1675,6 +1712,8 @@ export type Database = {
           replay?: boolean
           review?: string | null
           spoiler?: boolean
+          started_on?: string | null
+          started_precision?: string | null
           status_after?: string | null
           updated_at?: string
           user_id?: string
@@ -3326,6 +3365,10 @@ export type Database = {
         }
         Returns: Json
       }
+      answer_follow_request: {
+        Args: { accept: boolean; requester: string }
+        Returns: boolean
+      }
       api_gate: { Args: { bucket_name?: string }; Returns: string }
       approve_club_meeting: { Args: { target_meeting: string }; Returns: Json }
       archive_club: { Args: { target_club: string }; Returns: undefined }
@@ -3544,6 +3587,10 @@ export type Database = {
         Returns: Json
       }
       delete_custom_game: { Args: { target_game: string }; Returns: undefined }
+      delete_registro: {
+        Args: { target_game: string; target_registro: string }
+        Returns: Json
+      }
       delete_thread_message: {
         Args: { message_id: string; thread_kind: string }
         Returns: undefined
@@ -3672,6 +3719,7 @@ export type Database = {
       }
       my_club_cards: { Args: never; Returns: Json }
       my_club_ids: { Args: { roles?: string[] }; Returns: string[] }
+      my_follow_requests: { Args: never; Returns: Json }
       my_followee_ids: { Args: never; Returns: string[] }
       normalize_invite_code: { Args: { raw: string }; Returns: string }
       normalized_spoiler_hint: {
@@ -3775,8 +3823,11 @@ export type Database = {
         Args: { as_follower?: boolean }
         Returns: {
           created_at: string
+          ended_precision: string | null
+          feed_at: string | null
           game_id: string
           id: string
+          implied: boolean
           liked: boolean
           platform: string | null
           played_on: string
@@ -3785,6 +3836,8 @@ export type Database = {
           replay: boolean
           review: string | null
           spoiler: boolean
+          started_on: string | null
+          started_precision: string | null
           status_after: string | null
           updated_at: string
           user_id: string
@@ -3904,6 +3957,10 @@ export type Database = {
       revoke_club_invite: {
         Args: { target_invite: string }
         Returns: undefined
+      }
+      save_registro: {
+        Args: { expected_status?: string; registro: Json; target_game: string }
+        Returns: Json
       }
       scoped_cycle_redo: { Args: { change_event_id: string }; Returns: Json }
       scoped_cycle_undo: {
@@ -4057,6 +4114,7 @@ export type Database = {
         Args: { change_event_id: string; force_delete?: boolean }
         Returns: Json
       }
+      undo_registro: { Args: { undo: Json }; Returns: Json }
       unfollow_user: { Args: { target_user: string }; Returns: boolean }
       unlink_native_push_installation: {
         Args: {

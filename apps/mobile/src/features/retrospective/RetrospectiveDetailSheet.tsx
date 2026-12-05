@@ -4,6 +4,7 @@ import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { SheetScrollView } from '@/components/Sheet';
 import {
+  formatRating,
   formatMonth,
   gameCoverUrl,
   RETROSPECTIVE_AFFINITY_EXPLANATION,
@@ -142,7 +143,7 @@ function AffinityDetail({ detail, scale, onOpenMonth, onCompare }: {
           title={game.gameTitle}
           coverUrl={game.coverUrl}
           onPress={() => onOpenMonth(game.month)}
-          subtitle={`${leftName} ${formatScore(game.leftRating, scale)} · ${rightName} ${formatScore(game.rightRating, scale)}`}
+          subtitle={`${leftName} ${formatRating(game.leftRating, scale)} · ${rightName} ${formatRating(game.rightRating, scale)}`}
           trailing={<Text style={[styles.metric, game.absDelta === 0 && styles.metricEven]}>{game.delta === 0 ? 'Igual' : formatSignedScore(game.delta, scale)}</Text>}
         />
       ))}

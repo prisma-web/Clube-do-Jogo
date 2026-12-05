@@ -1,16 +1,19 @@
 "use client";
 
 import { ListOrdered } from "lucide-react";
-import { GAME_STATUS_LABELS, type FriendActivityItem } from "@clube-do-jogo/domain";
+import { activityGroupLabel, GAME_STATUS_LABELS, type FriendActivityItem } from "@clube-do-jogo/domain";
 import Link from "@/components/app-link";
 import { CoverStrip } from "@/components/diary/lists";
 import { LogMarks, ReviewText, gameHref, profileHref } from "@/components/diary/parts";
+import { GameRowBody } from "@/components/game/game-card";
 import { Avatar } from "@/components/ui/avatar";
+import { Disclosure } from "@/components/ui/disclosure";
 import { Poster } from "@/components/ui/poster";
 import { countGames, formatAgo, listPath } from "@/lib/diary";
 import { cn } from "@/lib/utils";
 
 type ListItem = Extract<FriendActivityItem, { kind: "list" }>;
+type LogItem = Extract<FriendActivityItem, { kind: "log" }>;
 
 function Byline({ item, verb }: { item: FriendActivityItem; verb: string }) {
   return (
@@ -47,6 +50,50 @@ export function ListPreview({ list, owner, className }: { list: ListItem["list"]
   );
 }
 
+const GROUP_COVERS = 4;
+
+function RegistroGroup({ group }: { group: NonNullable<LogItem["group"]> }) {
+  const rest = group.count - Math.min(GROUP_COVERS, group.items.length);
+  const hidden = group.count - group.items.length;
+  return (
+    <Disclosure
+      triggerClassName="mt-1.5 rounded-control"
+      contentClassName="pt-1"
+      summary={
+        <span className="grid max-w-64 grid-cols-5 gap-1.5">
+          <span className="sr-only">Ver os jogos</span>
+          {group.items.slice(0, GROUP_COVERS).map(({ game }) => (
+            <Poster key={game.id} src={game.image_url} title={game.title} thumb className="w-full" />
+          ))}
+          {rest > 0 && (
+            <span className="tabular grid aspect-[3/4] place-items-center rounded-[8px] bg-fill-3 text-subhead font-semibold text-label">+{rest}</span>
+          )}
+        </span>
+      }
+    >
+      <ul className="-mx-1">
+        {group.items.map(({ id, game, log }) => (
+          <li key={id}>
+            <Link href={gameHref(game.id)} className="flex min-h-[3.75rem] items-center gap-3 rounded-control px-1 transition-colors hover:bg-fill-4">
+              <GameRowBody
+                game={game}
+                hideYear
+                meta={
+                  <>
+                    <LogMarks log={log} />
+                    {log.status_after && <span className="truncate">{GAME_STATUS_LABELS[log.status_after]}</span>}
+                  </>
+                }
+              />
+            </Link>
+          </li>
+        ))}
+      </ul>
+      {hidden > 0 && <p className="px-1 py-2 text-footnote text-label-2">e mais {countGames(hidden)}</p>}
+    </Disclosure>
+  );
+}
+
 export function ActivityCard({ item, viewerId }: { item: FriendActivityItem; viewerId: string | null }) {
   const avatar = (
     <Link href={profileHref(item.user.id)} aria-hidden tabIndex={-1} className="shrink-0">
@@ -63,12 +110,22 @@ export function ActivityCard({ item, viewerId }: { item: FriendActivityItem; vie
         </div>
       </li>
     );
+  if (item.group)
+    return (
+      <li className="flex gap-3 px-4 py-3.5">
+        {avatar}
+        <div className="min-w-0 flex-1">
+          <Byline item={item} verb={activityGroupLabel(item.group)} />
+          <RegistroGroup group={item.group} />
+        </div>
+      </li>
+    );
   const { log, game } = item;
   return (
     <li className="flex gap-3 px-4 py-3.5">
       {avatar}
       <div className="min-w-0 flex-1">
-        <Byline item={item} verb={log.replay ? "rejogou" : log.review ? "resenhou" : "registrou"} />
+        <Byline item={item} verb={log.review ? "resenhou" : "registrou"} />
         <div className="mt-1.5 flex min-w-0 gap-3">
           <div className="min-w-0 flex-1">
             <Link href={gameHref(game.id)} className="block text-headline text-label [overflow-wrap:anywhere]">

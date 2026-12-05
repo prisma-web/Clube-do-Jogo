@@ -18,7 +18,7 @@ const SuggestedPeople = personal(function SuggestedPeople() {
   const { dataClient } = useApp();
   const { userId, isDemo } = useDiary();
   const graph = useFollowGraph();
-  const [followedBefore] = useState(() => new Set(graph.data?.following));
+  const [followedBefore] = useState(() => new Set(graph.data && [...graph.data.following, ...graph.data.requested]));
   const { title, limit } = userId ? PEOPLE_SUGGESTIONS : ACTIVE_PEOPLE;
   const query = usePagedQuery<CommunityPerson>("suggested-people", async () => {
     if (isDemo) return { items: [], hasMore: false };

@@ -4,6 +4,7 @@ import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import {
+  formatRating,
   buildClubShelf,
   formatClosingScore,
   gameCoverUrl,
@@ -52,7 +53,7 @@ export function MonthClosingPost({ month }: { month: string }) {
             {closing.finishers.map(finisher => (
               <View key={finisher.profile.id} style={styles.chip}>
                 <Avatar uri={finisher.profile.avatar_url} crop={finisher.profile.avatar_crop} name={finisher.profile.name} size={20} />
-                <Text style={styles.chipText}>{finisher.rating === null ? monthClosingLabels.noRatings : formatClosingScore(finisher.rating, scale)}</Text>
+                <Text style={styles.chipText}>{finisher.rating === null ? monthClosingLabels.noRatings : formatRating(finisher.rating, scale)}</Text>
               </View>
             ))}
           </View>

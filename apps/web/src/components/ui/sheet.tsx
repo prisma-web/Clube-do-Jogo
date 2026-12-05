@@ -7,7 +7,7 @@ import { useBackDismiss } from "@/hooks/use-back-dismiss";
 import { TEXT_FIELD_SELECTOR, lastPointerWasTouch } from "@/lib/keyboard";
 import { holdPageScroll } from "@/lib/scroll-restoration";
 import { cn } from "@/lib/utils";
-import { IconButton } from "./button";
+import { Button, IconButton } from "./button";
 import { Confirm } from "./confirm";
 import { useSheetMotion } from "./sheet-motion";
 
@@ -77,6 +77,7 @@ export function Sheet({
   trailing,
   footer,
   dirty,
+  cancel,
   children,
   className,
   trigger,
@@ -89,6 +90,7 @@ export function Sheet({
   trailing?: React.ReactNode;
   footer?: React.ReactNode;
   dirty?: boolean;
+  cancel?: boolean;
   children: React.ReactNode;
   className?: string;
   trigger?: React.ReactNode;
@@ -149,7 +151,16 @@ export function Sheet({
           >
             <SheetHandle />
             <header className={cn("flex min-h-14 shrink-0 items-center gap-3 px-4", hideTitle && "sr-only")}>
-              <div className="min-w-0 flex-1">
+              {cancel && (
+                <div className="flex flex-1 justify-start">
+                  <DialogPrimitive.Close asChild>
+                    <Button variant="plain" size="sm" className="-ml-3">
+                      Cancelar
+                    </Button>
+                  </DialogPrimitive.Close>
+                </div>
+              )}
+              <div className={cn("min-w-0", !cancel && "flex-1")}>
                 <DialogPrimitive.Title className="truncate text-headline text-label">{title}</DialogPrimitive.Title>
                 {description && (
                   <DialogPrimitive.Description className="truncate text-footnote text-label-2">
@@ -157,12 +168,14 @@ export function Sheet({
                   </DialogPrimitive.Description>
                 )}
               </div>
-              {trailing}
-              <DialogPrimitive.Close asChild>
-                <IconButton label="Fechar" size="sm">
-                  <X />
-                </IconButton>
-              </DialogPrimitive.Close>
+              {cancel ? <div className="flex flex-1 justify-end">{trailing}</div> : trailing}
+              {!cancel && (
+                <DialogPrimitive.Close asChild>
+                  <IconButton label="Fechar" size="sm">
+                    <X />
+                  </IconButton>
+                </DialogPrimitive.Close>
+              )}
             </header>
             <div
               data-kb-pad=""

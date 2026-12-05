@@ -39,6 +39,7 @@ const ICONS: Partial<Record<NotificationKind, typeof Bell>> = {
   message_new: MessageCircle,
   cycle_started: Gamepad2,
   invite_accepted: UserPlus,
+  follow_accepted: UserPlus,
   ranking_leader: Trophy,
   vote_threshold: Trophy,
 };
@@ -47,7 +48,7 @@ function Leading({ notification, startsAt }: { notification: NotificationEntry; 
   const { kind, actor, cover, payload } = notification;
   if (startsAt) return <DateTile date={startsAt} className="size-11" />;
   if (cover) return <Poster src={cover} title={payload.game_title || ""} thumb className="w-11" />;
-  if (actor && (kind.startsWith("message_") || kind === "invite_accepted"))
+  if (actor && (kind.startsWith("message_") || kind === "invite_accepted" || kind === "follow_accepted"))
     return <Avatar src={actor.avatar_url} crop={actor.avatar_crop} name={payload.actor_name} className="size-11" />;
   const Icon = ICONS[kind] ?? Bell;
   return (

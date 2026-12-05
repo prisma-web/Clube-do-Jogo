@@ -23,6 +23,7 @@ const ICONS: Partial<Record<NotificationKind, IconName>> = {
   message_new: 'chatbubble-outline',
   cycle_started: 'game-controller-outline',
   invite_accepted: 'person-add-outline',
+  follow_accepted: 'person-add-outline',
   ranking_leader: 'trophy-outline',
   vote_threshold: 'trophy-outline',
 };
@@ -81,7 +82,7 @@ function Leading({ notification, startsAt }: { notification: NotificationEntry; 
     );
   }
   if (cover) return <Image source={{ uri: gameCoverUrl(cover) }} style={styles.cover} contentFit="cover" />;
-  if (actor && (kind.startsWith('message_') || kind === 'invite_accepted')) {
+  if (actor && (kind.startsWith('message_') || kind === 'invite_accepted' || kind === 'follow_accepted')) {
     return <Avatar uri={actor.avatar_url} crop={actor.avatar_crop} name={payload.actor_name} size={LEAD} />;
   }
   return (

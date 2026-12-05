@@ -2,7 +2,7 @@ import { useCallback, type Ref } from 'react';
 import { FlatList, Pressable, View, useWindowDimensions, type FlatListProps } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { useGameActions } from '@/features/diary/GameActions';
+import { useGameActions } from '@/features/diary/game-actions-context';
 import { useScrollBottomSpace } from '@/hooks/use-scroll-bottom-space';
 import { useGameView } from '@/hooks/use-game-view';
 import type { DiaryGame } from '@/state/diary-queries';

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
@@ -5,6 +6,8 @@ import { useRouter } from 'expo-router';
 import {
   GAME_STATUS_LABELS,
   GOTY_2026_SOURCE,
+  activityGroupLabel,
+  countGames,
   dayKey,
   formatAgo,
   formatDayMonth,
@@ -13,7 +16,9 @@ import {
   type StaffPostCard,
 } from '@clube-do-jogo/domain';
 import { Avatar } from '@/components/Avatar';
-import { Stars } from '@/features/diary/Stars';
+import { GameListRow } from '@/components/GameListRow';
+import { Sheet, SheetFlatList } from '@/components/Sheet';
+import { Stars } from '@/features/diary/Rating';
 import { TgaEmblem, gotyColors } from '@/features/goty';
 import { formatCeremonyDate } from '@/features/goty/goty-logic';
 import { imageArrival } from '@/lib/image-arrival';
@@ -22,6 +27,8 @@ import { GOTY_ROUTE } from '@/lib/nav-intent';
 import { useApp } from '@/state/app-provider';
 import { nextMeeting, useClubCycles, useClubMeetings } from '@/state/club-queries';
 import { decorSquare, pressedStyle, radii, spacing, themedStyles, typography, useThemeColors } from '@/theme';
+
+const GROUP_COVERS = 4;
 
 export function ClubStrip() {
   const colors = useThemeColors();
@@ -82,22 +89,85 @@ export function PostCard({ post }: { post: StaffPostCard }) {
   );
 }
 
+function UserAvatar({ user }: { user: CommunityLog['user'] }) {
+  const { push } = useRouter();
+  return (
+    <Pressable
+      onPress={() => push({ pathname: '/(app)/perfil/[id]', params: { id: user.id } })}
+      accessibilityRole="link"
+      accessibilityLabel={`Perfil de ${user.name}`}
+      hitSlop={4}
+      style={pressedStyle()}
+    >
+      <Avatar uri={user.avatar_url} crop={user.avatar_crop} name={user.name} size={36} />
+    </Pressable>
+  );
+}
+
+function GroupCard({ item, group }: { item: CommunityLog; group: NonNullable<CommunityLog['group']> }) {
+  const styles = useStyles();
+  const { push } = useRouter();
+  const [open, setOpen] = useState<boolean | null>(null);
+  const { user } = item;
+  const label = activityGroupLabel(group);
+  const covers = group.items.slice(0, GROUP_COVERS);
+  const hidden = group.count - covers.length;
+  const unlisted = group.count - group.items.length;
+  return (
+    <View style={styles.log}>
+      <UserAvatar user={user} />
+      <Pressable
+        onPress={() => setOpen(true)}
+        accessibilityRole="button"
+        accessibilityLabel={`${user.name} ${label}. Ver a lista`}
+        style={pressedStyle(styles.group)}
+      >
+        <Text style={styles.detail} numberOfLines={2}>
+          <Text style={styles.name}>{user.name}</Text>
+          {` ${label}`}
+        </Text>
+        <View style={styles.covers}>
+          {covers.map(({ id, game }) => (
+            <Image key={id} source={{ uri: gameCoverUrl(game.image_url) }} recyclingKey={game.id} style={styles.logCover} contentFit="cover" />
+          ))}
+          {hidden > 0 ? <Text style={styles.strong}>{`+${hidden}`}</Text> : null}
+        </View>
+        <Text style={styles.detail}>{formatAgo(item.created_at)}</Text>
+      </Pressable>
+      {open === null ? null : <Sheet visible={open} title={user.name} description={label} onClose={() => setOpen(false)} fullHeight>
+        <SheetFlatList
+          data={group.items}
+          keyExtractor={entry => entry.id}
+          contentContainerStyle={styles.groupList}
+          renderItem={({ item: { game, log } }) => (
+            <GameListRow
+              game={game}
+              status={log.status_after}
+              rating={log.rating}
+              onPress={() => {
+                setOpen(false);
+                push({ pathname: '/(app)/jogos/[id]', params: { id: game.id } });
+              }}
+            />
+          )}
+          ListFooterComponent={unlisted > 0 ? <Text style={styles.groupRest}>{`e mais ${countGames(unlisted)}`}</Text> : null}
+        />
+      </Sheet>}
+    </View>
+  );
+}
+
 export function LogCard({ item }: { item: CommunityLog }) {
-  const colors = useThemeColors();
+  return item.group ? <GroupCard item={item} group={item.group} /> : <SingleLogCard item={item} />;
+}
+
+function SingleLogCard({ item }: { item: CommunityLog }) {
   const styles = useStyles();
   const { push } = useRouter();
   const { user, game, log } = item;
   return (
     <View style={styles.log}>
-      <Pressable
-        onPress={() => push({ pathname: '/(app)/perfil/[id]', params: { id: user.id } })}
-        accessibilityRole="link"
-        accessibilityLabel={`Perfil de ${user.name}`}
-        hitSlop={4}
-        style={pressedStyle()}
-      >
-        <Avatar uri={user.avatar_url} crop={user.avatar_crop} name={user.name} size={36} />
-      </Pressable>
+      <UserAvatar user={user} />
       <Pressable onPress={() => push({ pathname: '/(app)/jogos/[id]', params: { id: game.id } })} accessibilityRole="link" style={pressedStyle(styles.logBody)}>
         <View style={styles.text}>
           <Text style={styles.detail} numberOfLines={1}>
@@ -105,12 +175,7 @@ export function LogCard({ item }: { item: CommunityLog }) {
             {log.status_after ? `  ${GAME_STATUS_LABELS[log.status_after]}` : null}
           </Text>
           <Text style={styles.strong} numberOfLines={1}>{game.title}</Text>
-          {log.rating || log.liked ? (
-            <View style={styles.marks}>
-              <Stars rating={log.rating} size={12} />
-              {log.liked ? <Ionicons name="heart" size={12} color={colors.pink400} accessibilityLabel="Curtiu" /> : null}
-            </View>
-          ) : null}
+          <Stars rating={log.rating} size={12} />
           {log.review ? (
             log.spoiler
               ? <Text style={styles.detail}>Resenha com spoilers</Text>
@@ -154,7 +219,10 @@ const useStyles = themedStyles((colors, { decor }) => ({
   postTitle: { fontSize: 17, lineHeight: 22, fontWeight: '800', color: colors.foreground },
   log: { flexDirection: 'row', gap: spacing.md, padding: spacing.md, marginBottom: spacing.sm, borderRadius: radii.lg, backgroundColor: colors.card, ...decorSquare(decor) },
   logBody: { flex: 1, flexDirection: 'row', gap: spacing.md },
-  marks: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  group: { flex: 1, minWidth: 0, gap: spacing.sm },
+  covers: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  groupList: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xxl },
+  groupRest: { paddingVertical: spacing.lg, fontSize: 14, textAlign: 'center', color: colors.zinc400 },
   review: { fontSize: 14, lineHeight: 20, color: colors.zinc300 },
   logCover: { width: 48, height: 64, borderRadius: radii.sm, backgroundColor: colors.zinc900 },
 }));

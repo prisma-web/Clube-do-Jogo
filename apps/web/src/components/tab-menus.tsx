@@ -20,7 +20,7 @@ import {
 import { ClubMark } from "./club/club-mark";
 import { clubHref } from "./club-switcher";
 import type { Club } from "./club-provider";
-import { openGameSheet } from "./game/game-wheel";
+import { openRegistroSheet } from "./registros/registro-store";
 import type { QuickItem, QuickMenu } from "./ui/hold-press";
 import { useQuickMenu } from "./ui/quick-menu";
 import { clubHomeHref, clubTabHref, type Section } from "@/lib/sections";
@@ -108,7 +108,7 @@ export function useTabMenuSpecs({
         { key: "/biblioteca/listas", label: "Listas", icon: icon(ListOrdered) },
         { key: "/biblioteca/anotacoes", label: "Anotações", icon: icon(StickyNote) },
       ],
-      onPick: (key) => (key === "log" ? openGameSheet("log", null) : go(key)),
+      onPick: (key) => (key === "log" ? openRegistroSheet({ kind: "pick" }) : go(key)),
     }),
   };
 }

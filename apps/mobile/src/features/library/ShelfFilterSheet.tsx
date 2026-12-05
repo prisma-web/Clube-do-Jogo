@@ -4,7 +4,7 @@ import {
   EMPTY_SHELF_FILTERS,
   SHELF_ORDER_LABELS,
   countGames,
-  ratingForScale,
+  formatRating,
   type ShelfFilters,
   type ShelfOrder,
 } from '@clube-do-jogo/domain';
@@ -12,7 +12,6 @@ import { ButtonPair } from '@/components/Button';
 import { Chip } from '@/components/Chip';
 import { Sheet, SheetScrollView } from '@/components/Sheet';
 import { useRatingScale } from '@/hooks/use-rating-scale';
-import { formatRatingValue } from '@/lib/format';
 import { pressedStyle, spacing, themedStyles } from '@/theme';
 
 const ORDERS = Object.keys(SHELF_ORDER_LABELS) as ShelfOrder[];
@@ -75,7 +74,7 @@ export function ShelfFilterSheet({ visible, filters, onChange, platforms, genres
             <Chip
               key={value}
               icon="star"
-              label={`${formatRatingValue(ratingForScale(value, scale))}${value < 10 ? '+' : ''}`}
+              label={`${formatRating(value, scale)}${value < 10 ? '+' : ''}`}
               selected={filters.minRating === value}
               onPress={() => onChange({ minRating: filters.minRating === value ? null : value })}
             />

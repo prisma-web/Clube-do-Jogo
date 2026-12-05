@@ -4,8 +4,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { GameListRow } from '@/components/GameListRow';
 import { Sheet, SheetFlatList } from '@/components/Sheet';
 import { LoadingState } from '@/components/StateViews';
-import { useGameActions } from '@/features/diary/GameActions';
+import { useGameActions } from '@/features/diary/game-actions-context';
 import { useDebouncedValue } from '@/hooks/use-debounced-value';
+import { SHEET_SWITCH_MS } from '@/hooks/use-sheet-layer';
 import type { DiaryGame } from '@/state/diary-queries';
 import { useDiscoveryPages } from '@/state/library-queries';
 import { radii, spacing, themedStyles, useThemeColors } from '@/theme';
@@ -28,7 +29,7 @@ function GamePicker({ onPick }: { onPick: () => void }) {
   const items = results.data?.pages.flatMap(page => page.items).slice(0, 30) ?? [];
   const pick = (game: DiaryGame) => {
     onPick();
-    actions.openLog(game);
+    setTimeout(() => actions.openMenu(game), SHEET_SWITCH_MS);
   };
   return (
     <View style={styles.picker}>

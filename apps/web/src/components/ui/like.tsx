@@ -6,13 +6,13 @@ import { Heart } from "lucide-react";
 import { easeOutExpo, prefersReducedMotion } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
-export const heartColor = "text-[color-mix(in_srgb,var(--pink)_70%,var(--label))]";
+const heartColor = "text-[color-mix(in_srgb,var(--pink)_70%,var(--label))]";
 
 const pop = { duration: 0.32, ease: easeOutExpo } as const;
 const fly = { duration: 0.5, ease: easeOutExpo } as const;
 const SPARKS = [0, 60, 120, 180, 240, 300];
 
-export function useLikeBurst() {
+function useLikeBurst() {
   const [burst, setBurst] = useState(0);
   const celebrate = () => {
     if (!prefersReducedMotion()) setBurst((count) => count + 1);
@@ -24,7 +24,7 @@ export function useLikeBurst() {
   return { burst, celebrate };
 }
 
-export function LikeHeart({ liked, burst = 0, className }: { liked: boolean; burst?: number; className?: string }) {
+function LikeHeart({ liked, burst = 0, className }: { liked: boolean; burst?: number; className?: string }) {
   return (
     <span aria-hidden className={cn("relative inline-grid shrink-0 place-items-center transition-colors duration-150", liked && heartColor, className)}>
       <motion.span

@@ -14,14 +14,14 @@ import { pressedStyle, spacing, themedStyles } from '@/theme';
 
 const TITLES: Record<ProfileNumber, string> = { followers: 'Seguidores', following: 'Seguindo' };
 
-export function FollowNumbers({ userId }: { userId: string }) {
+export function FollowNumbers({ userId, linked = true }: { userId: string; linked?: boolean }) {
   const styles = useStyles();
   const stats = useProfileStats(userId);
   const [open, setOpen] = useState<ProfileNumber | null>(null);
   if (!stats.data?.visible && !stats.isLoading) return null;
   return (
     <View style={styles.numbers}>
-      <CountColumns counts={stats.data?.visible ? profileNumbers(stats.data) : []} onPress={setOpen} />
+      <CountColumns counts={stats.data?.visible ? profileNumbers(stats.data) : []} onPress={linked ? setOpen : undefined} />
       {open ? <PeopleSheet userId={userId} direction={open} onClose={() => setOpen(null)} /> : null}
     </View>
   );

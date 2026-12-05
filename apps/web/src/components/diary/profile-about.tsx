@@ -1,10 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { isFinishedStatus, profileGenreLabel, profileHighlights, type ProfileGenre } from "@clube-do-jogo/domain";
+import { formatAverageRating, isFinishedStatus, profileGenreLabel, profileHighlights, type ProfileGenre } from "@clube-do-jogo/domain";
 import { Star } from "lucide-react";
 import { Chip } from "@/components/ui/chip";
 import { Poster } from "@/components/ui/poster";
+import { useRatingScale } from "@/hooks/use-rating-scale";
 import type { UserPlatform } from "@/lib/types";
 import { latestPerGame, useDiaryLogs, useProfileStats } from "./profile-diary-sections";
 import { personal } from "./scope";
@@ -15,8 +16,10 @@ const CHIPS_SHOWN = 6;
 export const ProfileFinished = personal(function ProfileFinished({ profileId }: { profileId: string }) {
   const stats = useProfileStats(profileId);
   const diary = useDiaryLogs(profileId);
+  const [scale] = useRatingScale();
   if (!stats.data?.visible) return null;
-  const { finished, averageStars } = profileHighlights(stats.data);
+  const { finished } = profileHighlights(stats.data);
+  const average = stats.data.average_rating;
   if (!finished) return null;
   const covers = latestPerGame((diary.data?.entries ?? []).filter((entry) => isFinishedStatus(entry.status_after)))
     .filter((entry) => entry.game.image_url)
@@ -26,10 +29,10 @@ export const ProfileFinished = personal(function ProfileFinished({ profileId }: 
       <span className="font-display tabular text-large-title leading-none text-label">{finished.value}</span>
       <span className="min-w-0 flex-1">
         <span className="block text-subhead font-medium text-label">{finished.label}</span>
-        {averageStars && (
+        {average !== null && (
           <span className="tabular flex items-center gap-1 text-footnote text-label-2">
             <Star aria-hidden className="size-3 fill-current text-accent-text" strokeWidth={0} />
-            {averageStars} de média
+            {formatAverageRating(average, scale)} de média
           </span>
         )}
       </span>

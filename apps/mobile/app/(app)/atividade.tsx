@@ -3,11 +3,13 @@ import { parsePushDestination, pushDestinationClubSlug } from '@/platform/push-n
 import type { NotificationEntry } from '@clube-do-jogo/data';
 import { Screen } from '@/components/Screen';
 import { EmptyState, ErrorState, LoadingState } from '@/components/StateViews';
+import { FollowRequests } from '@/features/notifications/FollowRequests';
 import { NotificationRow } from '@/features/notifications/NotificationRow';
 import { useLoadingHold } from '@/hooks/use-loader-visible';
 import { useOpenRoute } from '@/hooks/use-open-route';
 import { useApp } from '@/state/app-provider';
 import { useMarkNotificationsRead, useNotifications } from '@/state/diary-queries';
+import { useFollowRequests } from '@/state/follow-queries';
 import { spacing, themedStyles } from '@/theme';
 
 export default function NotificationsScreen() {
@@ -26,8 +28,9 @@ function Notifications() {
   const { clubs, clubId, selectClub } = useApp();
   const query = useNotifications();
   const markRead = useMarkNotificationsRead();
-  const items = query.data ?? [];
-  const unread = items.some(item => !item.read_at);
+  const requests = useFollowRequests().data ?? [];
+  const unread = (query.data ?? []).some(item => !item.read_at);
+  const items = (query.data ?? []).filter(item => item.kind !== 'follow_request');
 
   async function open(notification: NotificationEntry) {
     if (!notification.read_at) markRead.mutate([notification.id]);
@@ -42,7 +45,7 @@ function Notifications() {
   const loading = useLoadingHold(query.isLoading);
   if (loading.hold) return <LoadingState label="Carregando notificações…" visible={loading.visible} />;
   if (query.isError) return <ErrorState message={query.error.message} onRetry={() => void query.refetch()} />;
-  if (!items.length) return <EmptyState icon="notifications-outline" title="Nenhuma notificação" />;
+  if (!items.length && !requests.length) return <EmptyState icon="notifications-outline" title="Nenhuma notificação" />;
   return (
     <FlatList
       data={items}
@@ -50,10 +53,15 @@ function Notifications() {
       contentContainerStyle={styles.list}
       refreshing={query.isRefetching}
       onRefresh={() => void query.refetch()}
-      ListHeaderComponent={unread ? (
-        <Pressable onPress={() => markRead.mutate(undefined)} accessibilityRole="button" style={styles.markAll} hitSlop={8}>
-          <Text style={styles.markAllLabel}>Marcar todas como lidas</Text>
-        </Pressable>
+      ListHeaderComponent={unread || requests.length ? (
+        <>
+          {unread ? (
+            <Pressable onPress={() => markRead.mutate(undefined)} accessibilityRole="button" style={styles.markAll} hitSlop={8}>
+              <Text style={styles.markAllLabel}>Marcar todas como lidas</Text>
+            </Pressable>
+          ) : null}
+          <FollowRequests requests={requests} />
+        </>
       ) : null}
       renderItem={({ item }) => <NotificationRow notification={item} showClub={clubs.length > 1} onPress={() => void open(item)} />}
     />

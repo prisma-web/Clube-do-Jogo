@@ -236,6 +236,19 @@ Código novo com esquema antigo: as telas de clube não abrem (faltam `clubs`, `
 `club_settings`). Ambos se resolvem sozinhos quando o outro lado termina. Para encurtar, faça o merge
 com pouca gente usando e avise antes no grupo.
 
+### Versão 2.6: registros (`20261205010000_registros.sql`)
+
+A migração cria um registro privado e sem data para cada status sem registro. Ela não apaga linhas, mas
+altera `game_logs`.
+
+- [ ] Antes do merge, faça o backup do passo 1 e guarde o resultado de
+      `psql "$SUPABASE_DB_URL" -f infra/app-db/verify-registros.sql`.
+- [ ] Depois que a migração terminar, rode o mesmo arquivo e compare. As linhas "same before and after"
+      ficam iguais (salvo o que as pessoas fizeram nesse intervalo) e as linhas "0 after" ficam em zero. O
+      valor de "registros created by the migration" é quantos foram criados.
+- [ ] Este arquivo precisa chegar à `master` antes de qualquer migração de data posterior, ou junto com ela:
+      o portão recusa um arquivo mais antigo que o histórico.
+
 ## 3. Painel do Supabase
 
 **Authentication → URL Configuration**

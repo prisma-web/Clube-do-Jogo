@@ -4,6 +4,8 @@ import { useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { ChevronRight } from 'lucide-react';
 import {
+  formatAverageRating,
+  formatRating,
   progressStatusLabels,
   RETROSPECTIVE_AFFINITY_EXPLANATION,
   ratingCriterionLabels,
@@ -28,7 +30,6 @@ import {
   CLUB_COMPARE_PARAM,
   formatCount,
   formatDecimal,
-  formatRating,
   formatSignedRating,
   GameRowButton,
   memberName,
@@ -68,7 +69,7 @@ function AffinityNumbers({ affinity, scale }: { affinity: RetrospectiveAffinity;
   return (
     <>
       <span className="block whitespace-normal text-subhead font-semibold text-label"><strong className="text-title3 font-semibold tabular text-accent-text">{affinity.affinityPercent}%</strong> de afinidade de notas</span>
-      <span className="block whitespace-normal text-footnote text-label-2">{affinity.commonGames} jogos avaliados em comum · diferença média de {formatRating(affinity.meanDelta, scale)}</span>
+      <span className="block whitespace-normal text-footnote text-label-2">{affinity.commonGames} jogos avaliados em comum · diferença média de {formatAverageRating(affinity.meanDelta, scale)}</span>
     </>
   );
 }
@@ -133,7 +134,7 @@ function AllAffinities({ affinities, scale, onOpen }: { affinities: Retrospectiv
               <Avatar src={affinity.profile.avatar_url} crop={affinity.profile.avatar_crop} name={affinity.profile.name} className="size-9 text-[10px]" />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-subhead font-semibold text-label">{memberName(affinity.profile)}</span>
-                <span className="block truncate text-footnote text-label-2">{affinity.commonGames} jogos em comum · diferença média de {formatRating(affinity.meanDelta, scale)}</span>
+                <span className="block truncate text-footnote text-label-2">{affinity.commonGames} jogos em comum · diferença média de {formatAverageRating(affinity.meanDelta, scale)}</span>
               </span>
               <strong className="shrink-0 text-headline font-semibold tabular text-accent-text">{affinity.affinityPercent}%</strong>
               <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-label-3 transition group-hover:translate-x-0.5" />
@@ -213,7 +214,7 @@ function ClubComparisonBlock({ personal, club, scale, onSelectStage }: { persona
                 <li key={criterion}>
                   <span className="flex items-baseline justify-between gap-2 text-footnote font-semibold">
                     <span className="text-label">{ratingCriterionLabels[criterion]}</span>
-                    <span className="tabular"><span className="text-accent-text">{mine === undefined ? '–' : formatRating(mine, scale)}</span><span className="text-label-3"> · </span><span className="text-label-2">{theirs === undefined ? '–' : formatRating(theirs, scale)}</span></span>
+                    <span className="tabular"><span className="text-accent-text">{mine === undefined ? '–' : formatAverageRating(mine, scale)}</span><span className="text-label-3"> · </span><span className="text-label-2">{theirs === undefined ? '–' : formatAverageRating(theirs, scale)}</span></span>
                   </span>
                   {mine !== undefined && <AnimatedBar percent={mine * 10} className="bg-accent" index={index} />}
                   {theirs !== undefined && <AnimatedBar percent={theirs * 10} className="bg-label-3" index={index} />}

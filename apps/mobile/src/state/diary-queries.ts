@@ -5,22 +5,17 @@ import {
   type InfiniteData,
   type QueryClient,
 } from '@tanstack/react-query';
-import { randomUUID } from 'expo-crypto';
-import { DEFAULT_SHOWCASE, fetchProfileShowcase, saveFavoriteArrangement, saveFavoriteGenres, saveProfileShowcase, saveProfileTheme, type NotificationEntry, type ProfileCover, type ProfileShowcase } from '@clube-do-jogo/data';
-import type { DiaryVisibility, GameStatus, ProfileGenre, ProfileStats, ThemeId } from '@clube-do-jogo/domain';
+import { DEFAULT_SHOWCASE, fetchAccountPreferences, fetchProfileShowcase, saveFavoriteArrangement, saveFavoriteGenres, saveProfileShowcase, saveProfileTheme, type NotificationEntry, type ProfileCover, type ProfileShowcase } from '@clube-do-jogo/data';
+import type { DiaryVisibility, ProfileGenre, ProfileStats, ThemeId } from '@clube-do-jogo/domain';
 import { getMobileSupabaseClient } from '@/platform';
 import { useAppInternal } from './app-provider';
-import { exploreKey, markHomeFollow } from './explore-cache';
 import {
   createList,
   deleteListItem,
-  deleteLog,
   diaryErrorMessage,
   fetchDiaryPage,
-  fetchDiaryVisibility,
   fetchFavorites,
   fetchGameClubRelations,
-  fetchGameDiary,
   fetchGameNotesCount,
   fetchIsFavorite,
   fetchListDetail,
@@ -30,25 +25,19 @@ import {
   fetchProfileStats,
   fetchShelves,
   insertListItem,
-  insertLog,
   markNotificationsRead,
   saveFavorite,
-  saveFollow,
-  saveStatus,
-  updateLog,
   type DiaryEntry,
   type DiaryGame,
   type DiaryPage,
   type FavoriteEntry,
   type GameClubRelation,
-  type GameDiary,
   type ListDetail,
   type ListSummary,
-  type LogInput,
   type ShelfEntry,
 } from './diary-data';
 
-export type { DiaryEntry, DiaryGame, FavoriteEntry, GameClubRelation, GameDiary, ListDetail, ListSummary, LogInput, ShelfEntry };
+export type { DiaryEntry, DiaryGame, FavoriteEntry, GameClubRelation, ListDetail, ListSummary, ShelfEntry };
 
 type Context = ReturnType<typeof useAppInternal>;
 
@@ -73,18 +62,9 @@ function me(context: Context) {
   return context.userId;
 }
 
-function refreshAfterWrite(queryClient: QueryClient) {
+export function refreshAfterWrite(queryClient: QueryClient) {
   void queryClient.invalidateQueries({ queryKey: [DIARY] });
   setTimeout(() => void queryClient.invalidateQueries({ queryKey: ['progress'] }), 800);
-}
-
-export function useGameDiary(gameId: string | null | undefined) {
-  const context = useAppInternal();
-  return useQuery<GameDiary, Error>({
-    queryKey: diaryKey(context, 'game', gameId),
-    enabled: context.ready && Boolean(context.userId) && Boolean(gameId),
-    queryFn: () => (context.isDemo ? { status: null, logs: [] } : fetchGameDiary(account(), me(context), gameId!)),
-  });
 }
 
 export function useDiaryLogs(userId?: string) {
@@ -181,7 +161,7 @@ export function useDiaryVisibility() {
     queryKey: diaryKey(context, 'visibility'),
     enabled: live(context),
     staleTime: 5 * 60_000,
-    queryFn: () => fetchDiaryVisibility(account(), me(context)),
+    queryFn: async () => (await fetchAccountPreferences(account(), me(context))).diary_visibility,
   });
 }
 
@@ -199,63 +179,6 @@ export function useMarkNotificationsRead() {
   return useMutation<void, Error, string[] | undefined>({
     mutationFn: ids => markNotificationsRead(account(), ids),
     onSuccess: () => void context.queryClient.invalidateQueries({ queryKey: ['notifications'] }),
-  });
-}
-
-export type SaveLogVariables =
-  | { kind: 'create'; game: DiaryGame; input: LogInput }
-  | { kind: 'edit'; entry: { id: string; game_id: string }; input: LogInput };
-
-export function useSaveLog() {
-  const context = useAppInternal();
-  return useMutation<void, Error, SaveLogVariables>({
-    mutationFn: async variables => {
-      if (context.isDemo) return;
-      const supabase = account();
-      if (variables.kind === 'create') {
-        const now = new Date().toISOString();
-        await insertLog(supabase, {
-          id: randomUUID(),
-          user_id: me(context),
-          game_id: variables.game.id,
-          created_at: now,
-          ...variables.input,
-        });
-      } else {
-        await updateLog(supabase, variables.entry.id, variables.input);
-      }
-    },
-    onSuccess: () => refreshAfterWrite(context.queryClient),
-  });
-}
-
-export function useDeleteLog() {
-  const context = useAppInternal();
-  return useMutation<void, Error, { id: string }>({
-    mutationFn: async ({ id }) => {
-      if (!context.isDemo) await deleteLog(account(), id);
-    },
-    onSuccess: () => refreshAfterWrite(context.queryClient),
-  });
-}
-
-export function useSetGameStatus() {
-  const context = useAppInternal();
-  return useMutation<void, Error, { gameId: string; status: GameStatus | null }, { previous?: GameDiary }>({
-    mutationFn: async ({ gameId, status }) => {
-      if (!context.isDemo) await saveStatus(account(), me(context), gameId, status);
-    },
-    onMutate: async ({ gameId, status }) => {
-      const key = diaryKey(context, 'game', gameId);
-      await context.queryClient.cancelQueries({ queryKey: key });
-      const previous = context.queryClient.getQueryData<GameDiary>(key);
-      context.queryClient.setQueryData<GameDiary>(key, current => ({ logs: current?.logs ?? [], status }));
-      return { previous };
-    },
-    onError: (_error, { gameId }, rollback) => {
-      if (rollback?.previous) context.queryClient.setQueryData(diaryKey(context, 'game', gameId), rollback.previous);
-    },
-    onSettled: () => refreshAfterWrite(context.queryClient),
   });
 }
 
@@ -308,7 +231,7 @@ export function useProfileShowcase(userId?: string) {
   return useQuery<ProfileShowcase, Error>({
     queryKey: diaryKey(context, 'showcase', target),
     enabled: live(context) && Boolean(target),
-    staleTime: 5 * 60_000,
+    staleTime: query => (query.state.data?.canView === false ? 0 : 5 * 60_000),
     queryFn: () => fetchProfileShowcase(account(), target!),
   });
 }
@@ -366,18 +289,6 @@ export function useArrangeFavorites() {
         throw new Error(diaryErrorMessage(error));
       }),
     onSuccess: () => context.queryClient.invalidateQueries({ queryKey: diaryKey(context, 'favorites', me(context)) }),
-  });
-}
-
-export function useFollow() {
-  const context = useAppInternal();
-  return useMutation<void, Error, { userId: string; follow: boolean }>({
-    mutationFn: ({ userId, follow }) => saveFollow(account(), userId, follow),
-    onSuccess: (_result, { userId, follow }) => markHomeFollow(context.queryClient, context, userId, follow),
-    onSettled: () => {
-      void context.queryClient.invalidateQueries({ queryKey: [DIARY] });
-      void context.queryClient.invalidateQueries({ queryKey: exploreKey(context, 'friends') });
-    },
   });
 }
 

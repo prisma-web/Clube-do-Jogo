@@ -53,7 +53,7 @@ function PersonRow({ person }: { person: CommunityPerson }) {
           {detail && <span className="block truncate text-footnote text-label-2">{detail}</span>}
         </span>
       </Link>
-      {user && <FollowButton userId={person.id} name={person.name} size="sm" />}
+      {user && <FollowButton userId={person.id} name={person.name} locked={person.profile_locked} size="sm" />}
     </li>
   );
 }

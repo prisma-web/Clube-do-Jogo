@@ -33,7 +33,7 @@ test("Neutro from the quick deck is stored, counted, and the game is not asked a
 
   const memberPage = await signedInPage(browser, member);
   await memberPage.goto(`/c/${club.slug}?aba=votacao`, NAVIGATION);
-  const deck = memberPage.locator('[aria-labelledby="quick-voting-title"]');
+  const deck = memberPage.getByRole("dialog", { name: "Votação rápida" });
   await expect(deck.getByRole("heading", { name: "Hades" })).toBeVisible({ timeout: 30000 });
   await deck.getByRole("button", { name: "Neutro" }).click();
   await expect(deck).toBeHidden();

@@ -7,7 +7,7 @@ import { Avatar } from '@/components/Avatar';
 import { SwipeTabs, type SwipeTabOption } from '@/components/SwipeTabs';
 import { EmptyState, ErrorState, LoadingState } from '@/components/StateViews';
 import { CycleHero } from '@/features/club/CycleHero';
-import { Stars } from '@/features/diary/Stars';
+import { Stars } from '@/features/diary/Rating';
 import { PrivateNotes } from '@/features/notes/PrivateNotes';
 import { Timeline } from '@/features/timeline/Timeline';
 import { useApp } from '@/state/app-provider';
@@ -78,7 +78,7 @@ function PastCycle({ cycle, gameId }: { cycle: NonNullable<ReturnType<typeof use
                   >
                     <Avatar uri={row.profile?.avatar_url} crop={row.profile?.avatar_crop} name={row.profile?.name} size={32} />
                     <Text style={styles.rowTitle} numberOfLines={1}>{row.profile?.name || 'Membro'}</Text>
-                    {row.rating ? <Stars rating={Math.max(1, Math.round(Number(row.rating)))} size={11} /> : null}
+                    <Stars rating={row.rating} size={11} />
                     <Text style={[styles.status, { color: row.status === 'finished' ? colors.emerald400 : row.status === 'started' ? colors.sky400 : colors.zinc500 }]}>
                       {CLUB_PROGRESS_LABELS[row.status]}
                     </Text>

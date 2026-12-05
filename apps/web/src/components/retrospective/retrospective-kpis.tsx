@@ -4,6 +4,8 @@ import { useState } from 'react';
 import { motion } from 'motion/react';
 import { ChevronRight } from 'lucide-react';
 import {
+  formatAverageRating,
+  formatRating,
   progressStatusLabels,
   type RatingScale,
   type RetrospectivePersonalSummary,
@@ -11,7 +13,7 @@ import {
 } from '@clube-do-jogo/domain';
 import { Sheet } from '@/components/ui/sheet';
 import { revealTransition, useRetrospectiveReducedMotion } from './retrospective-motion';
-import { formatCount, formatRating, GameRowButton, memberName, type RetrospectiveView } from './retrospective-shared';
+import { formatCount, GameRowButton, memberName, type RetrospectiveView } from './retrospective-shared';
 
 interface KpiRow {
   month: string;
@@ -103,12 +105,12 @@ function personalKpis(personal: RetrospectivePersonalSummary, scale: RatingScale
     {
       id: 'rating',
       label: 'Nota média',
-      value: personal.averageRating === null ? '–' : formatRating(personal.averageRating, scale),
+      value: personal.averageRating === null ? '–' : formatAverageRating(personal.averageRating, scale),
       explanation: `Média das notas que ${who} deu aos jogos do ano. Ao lado, a média do clube no mesmo jogo.`,
       rows: personal.stages.flatMap(stage => stage.rating === null ? [] : [row(
         stage,
         formatRating(stage.rating, scale),
-        stage.clubAverageRating === null ? undefined : `clube ${formatRating(stage.clubAverageRating, scale)}`,
+        stage.clubAverageRating === null ? undefined : `clube ${formatAverageRating(stage.clubAverageRating, scale)}`,
       )]),
       emptyText: 'Nenhuma nota registrada neste ano.',
     },

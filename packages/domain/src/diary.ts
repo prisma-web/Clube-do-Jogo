@@ -1,6 +1,7 @@
 import type { RatingCriterion, RatingDetails } from './types';
 
 export type GameStatus = 'want' | 'playing' | 'paused' | 'finished' | 'completed' | 'abandoned';
+export type DatePrecision = 'day' | 'month' | 'year';
 export type DiaryVisibility = 'public' | 'followers' | 'private';
 
 export const GAME_STATUSES: readonly GameStatus[] = ['want', 'playing', 'paused', 'finished', 'completed', 'abandoned'];
@@ -15,9 +16,9 @@ export const GAME_STATUS_LABELS: Record<GameStatus, string> = {
 };
 
 export const DIARY_VISIBILITY_LABELS: Record<DiaryVisibility, string> = {
-  public: 'Pública',
+  public: 'Todos',
   followers: 'Seguidores',
-  private: 'Privada',
+  private: 'Só eu',
 };
 
 export function isGameStatus(value: unknown): value is GameStatus {
@@ -135,6 +136,17 @@ export interface GameLog {
   visibility: DiaryVisibility;
   created_at: string;
   updated_at: string;
+  started_on?: string | null;
+  started_precision?: DatePrecision | null;
+  ended_precision?: DatePrecision | null;
+  feed_at?: string | null;
+  implied?: boolean;
+}
+
+export const UNDATED_DAY = '1900-01-01';
+
+export function isUndated(log: Pick<GameLog, 'played_on'>): boolean {
+  return log.played_on === UNDATED_DAY;
 }
 
 export interface GameStatusRow {
@@ -171,15 +183,20 @@ export interface PersonCard {
   avatar_crop?: { x: number; y: number; zoom: number } | null;
 }
 
+export interface LogActivity {
+  id: string;
+  created_at: string;
+  game: { id: string; title: string; image_url: string | null; release_year: number | null };
+  log: Pick<GameLog, 'played_on' | 'status_after' | 'rating' | 'liked' | 'review' | 'spoiler' | 'platform' | 'replay' | 'visibility'
+    | 'started_on' | 'started_precision' | 'ended_precision'>;
+}
+
 export type FriendActivityItem =
-  | {
+  | (LogActivity & {
       kind: 'log';
-      id: string;
-      created_at: string;
       user: PersonCard;
-      game: { id: string; title: string; image_url: string | null; release_year: number | null };
-      log: Pick<GameLog, 'played_on' | 'status_after' | 'rating' | 'liked' | 'review' | 'spoiler' | 'platform' | 'replay' | 'visibility'>;
-    }
+      group?: { count: number; items: LogActivity[] };
+    })
   | {
       kind: 'list';
       id: string;

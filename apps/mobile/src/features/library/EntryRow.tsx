@@ -1,38 +1,34 @@
 import { memo } from 'react';
 import { Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { parseDay } from '@clube-do-jogo/domain';
+import { registroDateLabel, todayISO } from '@clube-do-jogo/domain';
 import { GameListRow } from '@/components/GameListRow';
-import { useGameActions } from '@/features/diary/GameActions';
-import { Stars } from '@/features/diary/Stars';
+import { useGameActions } from '@/features/diary/game-actions-context';
+import { Stars } from '@/features/diary/Rating';
+import { entryDay } from '@/features/diary/registro-core';
 import type { DiaryEntry } from '@/state/diary-queries';
 import { spacing, themedStyles, useThemeColors } from '@/theme';
-
-const weekday = new Intl.DateTimeFormat('pt-BR', { weekday: 'short' });
-const shortMonth = new Intl.DateTimeFormat('pt-BR', { month: 'short' });
 
 export const EntryRow = memo(function EntryRow({ entry, caption = 'weekday' }: { entry: DiaryEntry; caption?: 'weekday' | 'month' }) {
   const colors = useThemeColors();
   const styles = useStyles();
   const actions = useGameActions();
-  const day = parseDay(entry.played_on);
+  const day = entryDay(entry, caption);
   return (
     <GameListRow
       game={entry.game}
-      onPress={game => actions.openLog(game, entry)}
+      onPress={game => actions.edit(game, entry)}
       onMenu={actions.openMenu}
-      accessibilityLabel={`${entry.game.title}, ${day.getDate()} ${shortMonth.format(day)}`}
+      accessibilityLabel={`${entry.game.title}, ${registroDateLabel(entry, todayISO())}`}
       leading={
         <View style={styles.day}>
-          <Text style={styles.dayNumber}>{day.getDate()}</Text>
-          <Text style={styles.dayCaption}>{(caption === 'month' ? shortMonth : weekday).format(day).replace('.', '')}</Text>
+          <Text style={styles.dayNumber}>{day.number}</Text>
+          <Text style={styles.dayCaption}>{day.caption}</Text>
         </View>
       }
       meta={
         <View style={styles.marks}>
           <Stars rating={entry.rating} size={12} />
-          {entry.liked ? <Ionicons name="heart" size={12} color={colors.pink400} accessibilityLabel="Curti" /> : null}
-          {entry.replay ? <Ionicons name="repeat" size={13} color={colors.zinc400} accessibilityLabel="Rejogando" /> : null}
           {entry.review ? <Ionicons name="reader-outline" size={13} color={colors.zinc400} accessibilityLabel="Com resenha" /> : null}
         </View>
       }

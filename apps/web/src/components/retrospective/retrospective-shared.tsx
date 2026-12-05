@@ -6,7 +6,7 @@ import {
   formatMonth,
   gameCoverUrl,
   parseRetrospectiveCompareParam,
-  ratingForScale,
+  formatAverageRating,
   type Profile,
   type ProgressStatus,
   type RatingScale,
@@ -24,13 +24,9 @@ export type RetrospectiveView = 'club' | 'personal' | 'card';
 
 export type StageTone = 'finished' | 'started' | 'skipped';
 
-export function formatRating(value: number, scale: RatingScale): string {
-  return ratingForScale(value, scale).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-}
-
 export function formatSignedRating(delta: number, scale: RatingScale): string {
   const sign = delta > 0 ? '+' : delta < 0 ? '−' : '';
-  return `${sign}${formatRating(Math.abs(delta), scale)}`;
+  return `${sign}${formatAverageRating(Math.abs(delta), scale)}`;
 }
 
 export function formatCount(value: number): string {

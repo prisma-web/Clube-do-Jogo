@@ -4,7 +4,7 @@ import { memo } from "react";
 import { Ellipsis } from "lucide-react";
 import { GAME_STATUS_LABELS, type GameStatus } from "@clube-do-jogo/domain";
 import Link from "@/components/app-link";
-import { statusIcons } from "@/components/diary/game-status-menu";
+import { statusIcons } from "@/components/diary/game-icons";
 import { gameHref } from "@/components/diary/parts";
 import { personal, useDiary } from "@/components/diary/scope";
 import { holdList } from "@/components/ui/hold-list";
@@ -16,7 +16,7 @@ import { useGameView, type GameView } from "@/hooks/use-game-view";
 import { useGradualList } from "@/hooks/use-gradual-list";
 import type { DiaryGame } from "@/lib/diary";
 import { cn } from "@/lib/utils";
-import { useGameMarks, useGameMenu, type GameAction, type GameMenuSubject } from "./game-wheel";
+import { useGameMarks, useGameMenu, type ExtraGameAction, type GameMenuSubject } from "./game-wheel";
 
 export interface GameEntry {
   game: DiaryGame;
@@ -25,7 +25,7 @@ export interface GameEntry {
   meta?: React.ReactNode;
   note?: string | null;
   rank?: number;
-  actions?: readonly GameAction[];
+  actions?: readonly ExtraGameAction[];
 }
 
 const FIRST_PAINT = { grid: 8, list: 14 } as const;

@@ -6,6 +6,7 @@ import { formatMonth } from '@clube-do-jogo/domain';
 import { PrivateNotes, type NoteCycleMarker } from '@/features/notes/PrivateNotes';
 import { useGame } from '@/state/queries';
 import { useGameClubRelations } from '@/state/diary-queries';
+import { useGameRegistros } from '@/state/registro-queries';
 import { spacing, themedStyles } from '@/theme';
 
 export default function GameNotesScreen() {
@@ -13,6 +14,7 @@ export default function GameNotesScreen() {
   const { id, title } = useLocalSearchParams<{ id: string; title?: string }>();
   const gameId = String(id);
   const game = useGame(gameId);
+  const registros = useGameRegistros(gameId).data?.registros;
   const relations = useGameClubRelations(gameId);
   const markers = useMemo<NoteCycleMarker[]>(
     () => (relations.data ?? [])
@@ -30,7 +32,7 @@ export default function GameNotesScreen() {
     <SafeAreaView edges={['bottom']} style={styles.page}>
       <Stack.Screen options={{ title: gameTitle ? `Anotações · ${gameTitle}` : 'Anotações' }} />
       <View style={styles.content}>
-        <PrivateNotes gameId={gameId} personal markers={markers} />
+        <PrivateNotes gameId={gameId} personal markers={markers} registros={registros} />
       </View>
     </SafeAreaView>
   );
