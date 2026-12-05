@@ -60,6 +60,7 @@ export function VoteParticipantsSheet({ visible, game, onClose, profiles, initia
     value: option.value,
     label: `${option.label} · ${profiles[option.value].length}`,
     icon: option.icon,
+    iconRotation: option.rotation,
     accessibilityLabel: option.accessibilityName,
   }));
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check, MonitorX, RotateCcw, Tag, TextCursorInput } from "lucide-react";
+import { Check, Copy, Hourglass, MonitorX, RotateCcw, Tag, TextCursorInput } from "lucide-react";
 import { voteReasonLabel as sharedVoteReasonLabel, voteReasonLabels } from "@clube-do-jogo/domain";
 import type { VoteReason } from "@/lib/types";
 import { Button } from "./ui/button";
@@ -11,6 +11,8 @@ import { Sheet } from "./ui/sheet";
 
 export const voteReasons = [
   { value: "played_before", label: voteReasonLabels.played_before, Icon: RotateCcw },
+  { value: "played_similar", label: voteReasonLabels.played_similar, Icon: Copy },
+  { value: "too_long", label: voteReasonLabels.too_long, Icon: Hourglass },
   { value: "cannot_run", label: voteReasonLabels.cannot_run, Icon: MonitorX },
   { value: "too_expensive", label: voteReasonLabels.too_expensive, Icon: Tag },
   { value: "other", label: voteReasonLabels.other, Icon: TextCursorInput },

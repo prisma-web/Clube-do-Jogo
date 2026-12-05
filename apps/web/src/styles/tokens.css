@@ -15,9 +15,9 @@
   --bg-3: #272731;
   --bg-raised: #222229;
   --label: #f5f5f7;
-  --accent: #18e0ff;
+  --accent: #f5f5f7;
   --accent-fg: #0a0a0e;
-  --accent-text: light-dark(#006b85, #18e0ff);
+  --accent-text: light-dark(#1c1c1e, #f5f5f7);
   --font-body: var(--font-geist-sans), -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
   --theme-font-display: var(--font-body);
   --display-tracking: -0.022em;
@@ -57,9 +57,9 @@
   --surface-card: var(--bg-2);
   --bubble-mine: color-mix(in srgb, var(--accent) 26%, var(--bg-2));
 
-  --button-fill: linear-gradient(180deg, #6feeff, #18e0ff 45%, #10c3e2) #18e0ff;
+  --button-fill: linear-gradient(180deg, #ffffff, #f5f5f7 45%, #dcdce2) #f5f5f7;
   --button-ink: var(--accent-fg);
-  --button-shadow: inset 0 1px 0 rgb(255 255 255 / 55%), 0 0 14px rgb(24 224 255 / 22%);
+  --button-shadow: inset 0 1px 0 rgb(255 255 255 / 55%), 0 0 14px rgb(255 255 255 / 22%);
   --button-soft-shadow: inset 0 1px 0 rgb(255 255 255 / 9%);
   --choice-shadow: none;
   --choice-on-edge: 0px;

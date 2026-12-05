@@ -84,7 +84,7 @@ const config: ExpoConfig = {
       foregroundImage: './assets/brand/adaptive-foreground.png',
       backgroundImage: './assets/brand/adaptive-background.png',
       monochromeImage: './assets/brand/adaptive-monochrome.png',
-      backgroundColor: '#18e0ff',
+      backgroundColor: '#201f2d',
     },
     softwareKeyboardLayoutMode: 'resize',
     ...(apkUpdates && { permissions: ['android.permission.REQUEST_INSTALL_PACKAGES'] }),
@@ -97,7 +97,7 @@ const config: ExpoConfig = {
     './plugins/withNetworkTimeouts',
     ['expo-build-properties', { android: { usesCleartextTraffic: localHttp } }],
     ['expo-audio', { microphonePermission: false, recordAudioAndroid: false, enableBackgroundPlayback: false, enableBackgroundRecording: false }],
-    ['expo-notifications', { icon: './assets/brand/notification.png', defaultChannel: 'default', color: '#18e0ff', enableBackgroundRemoteNotifications: false }],
+    ['expo-notifications', { icon: './assets/brand/notification.png', defaultChannel: 'default', color: '#f5f5f7', enableBackgroundRemoteNotifications: false }],
     ['expo-image-picker', { photosPermission: 'Escolha imagens para suas anotações privadas.', cameraPermission: false, microphonePermission: false }],
     ['expo-font', {
       ios: { fonts: geistMonoFiles.map(file => file.path) },

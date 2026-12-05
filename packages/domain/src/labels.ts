@@ -17,9 +17,11 @@ export const voteChoiceLabels: Readonly<Record<VoteChoice, string>> = {
 };
 
 export const voteReasonLabels: Readonly<Record<VoteReason, string>> = {
-  played_before: 'Já joguei e não quero de novo',
+  played_before: 'Já joguei e prefiro não repetir',
   cannot_run: 'Não consigo rodar',
   too_expensive: 'Muito caro',
+  too_long: 'Longo demais para o ciclo',
+  played_similar: 'Jogamos um parecido há pouco tempo',
   other: 'Outro',
 };
 
@@ -345,8 +347,27 @@ export const secretVotingLabels = {
   revealConfirmMessage: 'Todos passam a ver o ranking e os votos, que ficam trancados até você esconder de novo. O clube recebe um aviso.',
   hideConfirmTitle: 'Esconder os votos?',
   hideConfirmMessage: 'O ranking volta a ficar secreto e todos podem mudar o voto de novo.',
+  disableConfirmTitle: 'Desligar o voto secreto?',
+  disableConfirmMessage: 'Os votos de todos, inclusive os já feitos, ficam visíveis para o clube.',
+  disable: 'Desligar',
   revealed: 'Votos revelados. O clube foi avisado.',
   hidden: 'Votos escondidos. A votação está aberta de novo.',
   enabled: 'Voto secreto ativado.',
   disabled: 'Voto aberto ativado.',
 } as const;
+
+export const votingProgressLabels = {
+  unvotedFilter: 'Não votei',
+  quickVoting: 'Votação rápida',
+  allVotedTitle: 'Você votou em todos os jogos',
+  allVotedMessage: 'Quando entrar um jogo novo na votação, ele aparece aqui.',
+  noneUnvoted: 'Você já votou em todos os jogos.',
+  participation: 'Quem falta votar',
+  participationDescription: 'Só administradores veem. Mostra quem ainda não votou em cada jogo, não o voto.',
+  everyoneVoted: 'Todo mundo votou em todos os jogos.',
+  memberDone: 'Votou em todos',
+} as const;
+
+export function pendingVotesLabel(count: number): string {
+  return count === 1 ? 'Falta 1 jogo' : `Faltam ${count} jogos`;
+}

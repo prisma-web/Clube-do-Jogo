@@ -37,8 +37,8 @@ export const themeFinishes: Record<ThemeId, ThemeFinish> = {
   original: {
     card: null,
     primary: {
-      experimental_backgroundImage: 'linear-gradient(180deg, #6feeff, #18e0ff 45%, #10c3e2)',
-      boxShadow: 'inset 0px 1px 0px rgba(255, 255, 255, 0.55), 0px 0px 14px rgba(24, 224, 255, 0.22)',
+      experimental_backgroundImage: 'linear-gradient(180deg, #ffffff, #f5f5f7 45%, #dcdce2)',
+      boxShadow: 'inset 0px 1px 0px rgba(255, 255, 255, 0.55), 0px 0px 14px rgba(255, 255, 255, 0.22)',
     },
     choiceHalo: false,
     medals: {

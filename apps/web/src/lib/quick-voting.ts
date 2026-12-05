@@ -1,11 +1,10 @@
-import type { RankingItem } from "./types";
+const QUICK_VOTING_EVENT = "clube:quick-voting";
 
-const CARD_LIMIT = 8;
+export function requestQuickVoting() {
+  window.dispatchEvent(new CustomEvent(QUICK_VOTING_EVENT));
+}
 
-export function pendingGames(items: readonly RankingItem[], reviewedGameIds: Iterable<string>) {
-  const reviewed = new Set(reviewedGameIds);
-  return [...items]
-    .filter((item) => !item.votedByMe && !reviewed.has(item.game.id))
-    .sort((left, right) => right.addedAt.localeCompare(left.addedAt))
-    .slice(0, CARD_LIMIT);
+export function onQuickVotingRequest(listener: () => void) {
+  window.addEventListener(QUICK_VOTING_EVENT, listener);
+  return () => window.removeEventListener(QUICK_VOTING_EVENT, listener);
 }

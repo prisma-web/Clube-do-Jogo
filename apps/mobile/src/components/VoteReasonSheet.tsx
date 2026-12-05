@@ -10,6 +10,8 @@ export const voteReasons: Array<{ value: VoteReason; label: string; icon: keyof 
   { value: 'played_before', label: voteReasonLabels.played_before, icon: 'refresh-outline' },
   { value: 'cannot_run', label: voteReasonLabels.cannot_run, icon: 'desktop-outline' },
   { value: 'too_expensive', label: voteReasonLabels.too_expensive, icon: 'pricetag-outline' },
+  { value: 'too_long', label: voteReasonLabels.too_long, icon: 'hourglass-outline' },
+  { value: 'played_similar', label: voteReasonLabels.played_similar, icon: 'copy-outline' },
   { value: 'other', label: voteReasonLabels.other, icon: 'create-outline' },
 ];
 

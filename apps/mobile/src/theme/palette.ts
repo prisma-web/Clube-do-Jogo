@@ -69,11 +69,11 @@ const original: ThemeColors = {
   hairline: 'rgba(255,255,255,0.08)',
   hairlineSoft: 'rgba(255,255,255,0.07)',
 
-  violet300: '#7aeeff',
-  violet400: '#18e0ff',
-  violet500: '#10d0f0',
-  violet600: '#0bbcdc',
-  fuchsia600: '#0a9fbb',
+  violet300: '#ffffff',
+  violet400: '#f5f5f7',
+  violet500: '#e4e4e7',
+  violet600: '#d4d4d8',
+  fuchsia600: '#a1a1aa',
 
   zinc300: '#d4d4d8',
   zinc400: '#a1a1aa',
@@ -102,7 +102,7 @@ const original: ThemeColors = {
 
   pink400: '#f472b6',
 
-  supportVote: '#18e0ff',
+  supportVote: '#f5f5f7',
   supportCompleted: '#10b981',
   supportBacklog: '#38bdf8',
   supportDanger: '#ef4444',

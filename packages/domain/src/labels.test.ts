@@ -34,7 +34,9 @@ import {
   spoilerNotificationLabel,
   spoilerTagLabel,
   spoilerVeilLabel,
+  pendingVotesLabel,
   secretVotingLabels,
+  votingProgressLabels,
   voteChoiceLabels,
   voteReasonLabel,
   voteReasonLabels,
@@ -46,9 +48,11 @@ import type { VoteReason } from './types';
 test('pins the visible names of domain concepts', () => {
   assert.deepEqual(voteChoiceLabels, { would_play: 'Jogaria', neutral: 'Neutro', would_not_play: 'Não' });
   assert.deepEqual(voteReasonLabels, {
-    played_before: 'Já joguei e não quero de novo',
+    played_before: 'Já joguei e prefiro não repetir',
     cannot_run: 'Não consigo rodar',
     too_expensive: 'Muito caro',
+    too_long: 'Longo demais para o ciclo',
+    played_similar: 'Jogamos um parecido há pouco tempo',
     other: 'Outro',
   });
   assert.equal(missingVoteReasonLabel, 'Sem motivo informado');
@@ -192,4 +196,11 @@ test('secret voting wording', () => {
   assert.equal(secretVotingLabels.hide, 'Esconder e destrancar');
   assert.equal(secretVotingLabels.hiddenTitle, 'Votação secreta');
   assert.equal(secretVotingLabels.revealedTitle, 'Votos revelados');
+});
+
+test('voting progress wording', () => {
+  assert.equal(votingProgressLabels.unvotedFilter, 'Não votei');
+  assert.equal(votingProgressLabels.allVotedTitle, 'Você votou em todos os jogos');
+  assert.equal(pendingVotesLabel(1), 'Falta 1 jogo');
+  assert.equal(pendingVotesLabel(3), 'Faltam 3 jogos');
 });

@@ -3478,6 +3478,7 @@ export type Database = {
         Returns: Json
       }
       club_role: { Args: { target_club: string }; Returns: string }
+      club_vote_participation: { Args: { target_club: string }; Returns: Json }
       club_vote_privacy: { Args: { target_club: string }; Returns: Json }
       complete_club_meeting: { Args: { target_meeting: string }; Returns: Json }
       complete_user_push_job: {
