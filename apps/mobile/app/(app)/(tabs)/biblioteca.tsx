@@ -2,7 +2,7 @@ import { useMemo, type ComponentProps, type ReactNode } from 'react';
 import { FlatList, Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Tabs, useRouter, type Href } from 'expo-router';
-import { libraryEntries, shelvesByStatus, type GameStatus } from '@clube-do-jogo/domain';
+import { GAME_STATUS_LABELS, libraryEntries, shelvesByStatus, type GameStatus } from '@clube-do-jogo/domain';
 import { GameCard } from '@/components/GameCard';
 import { useGameHandlers } from '@/components/GameCollection';
 import { Screen } from '@/components/Screen';
@@ -70,8 +70,8 @@ export default function LibraryScreen() {
           <ErrorState message={shelves.error.message} onRetry={() => void shelves.refetch()} />
         ) : (
           <>
-            <Shelf title="Jogando agora" status="playing" entries={grouped.playing} />
-            <Shelf title="Quero jogar" status="want" entries={grouped.want} />
+            <Shelf title={GAME_STATUS_LABELS.playing} status="playing" entries={grouped.playing} />
+            <Shelf title={GAME_STATUS_LABELS.want} status="want" entries={grouped.want} />
             {latest.length ? (
               <Section title="Últimos registros" href="/(app)/biblioteca/diario">
                 {latest.map(entry => <EntryRow key={entry.id} entry={entry} caption="month" />)}

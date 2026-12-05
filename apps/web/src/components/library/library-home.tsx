@@ -23,7 +23,7 @@ import { useLibrary, useNotedGames } from "./use-library";
 const SHELF_PREVIEW = 12;
 const DIARY_PREVIEW = 5;
 const HOME_SHELVES: ReadonlyArray<{ status: GameStatus; title: string }> = [
-  { status: "playing", title: "Jogando agora" },
+  { status: "playing", title: GAME_STATUS_LABELS.playing },
   { status: "want", title: GAME_STATUS_LABELS.want },
 ];
 

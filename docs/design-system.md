@@ -338,7 +338,7 @@ mesmo padrão apareça, de preferência no componente compartilhado.
   - **Buscar** (`/jogos`): Jogos (padrão), Tudo, Listas, Pessoas (`?em=`). Sem texto, navega com filtros;
     digitando, filtra a mesma tela.
   - **Biblioteca** (`/biblioteca`): o que é meu, privado. Em cima, Jogos, Diário (com os números do ano e a
-    retrospectiva), Listas e Anotações (`/biblioteca/<página>`); abaixo, Jogando agora, Quero jogar e últimos
+    retrospectiva), Listas e Anotações (`/biblioteca/<página>`); abaixo, Jogando, Quero jogar e últimos
     registros. "Adicionar" registra um jogo ou cria uma lista.
 - **Celular (< 900 px):** nas telas principais, barra superior com o título, o sino (badge; `/atividade`,
   Notificações) e a foto (`/conta`, Ajustes); na página do clube, também a engrenagem "Ajustes do clube". Tab bar
