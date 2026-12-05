@@ -25,6 +25,7 @@
   --surface-card: linear-gradient(180deg, rgb(40 124 160 / 27%), transparent) 0 0 / 100% 72px no-repeat, rgb(7 33 55 / 84%);
   --button-fill: radial-gradient(ellipse 72% 130% at 50% 36%, #c2f2ff, #62d0f7 46%, #2b9fe2) #62d0f7;
   --button-ink: #03192c;
+  --button-soft-shadow: inset 0 1px 1px rgb(190 244 255 / 24%), 0 0 0 1px rgb(120 225 250 / 12%);
   --button-shadow: inset 0 1px 1px rgb(255 255 255 / 80%), 0 0 0 1px rgb(120 225 250 / 35%), 0 0 18px rgb(56 182 240 / 48%);
   --choice-shadow: inset 0 0 0 1px rgb(137 224 240 / 12%);
   --choice-on-edge: 1px;

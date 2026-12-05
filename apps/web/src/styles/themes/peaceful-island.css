@@ -1,6 +1,6 @@
 :root[data-theme='peaceful-island'] {
   color-scheme: light;
-  --bg: #bfe8e4;
+  --bg: #dff1e2;
   --bg-2: #fff8e7;
   --bg-3: #f5e9c8;
   --bg-raised: #fffbf0;
@@ -12,7 +12,7 @@
   --accent-solid: #17766c;
   --accent-fg: #ffffff;
   --accent-text: #0c574e;
-  --accent-soft: #d3e8da;
+  --accent-soft: #c6e4d4;
   --fill: #e8d8c0;
   --fill-2: #eee0c9;
   --fill-3: #f2e7d3;
@@ -40,11 +40,11 @@
   --section: #8ed6d3;
   --section-deep: #0f5e55;
 
-  --bubble-mine: #e2f4c6;
+  --bubble-mine: #cdeaa9;
   --theme-shadow: var(--island-step);
-  --theme-pattern: url('/patterns/peaceful-island-leaf.svg');
-  --theme-pattern-size: 96px 48px;
-  --theme-pattern-opacity: .34;
+  --theme-pattern: url('/patterns/peaceful-island-waves.svg');
+  --theme-pattern-size: 200px 64px;
+  --theme-pattern-opacity: .3;
   --theme-ambient: none;
   --card-shadow: var(--island-step);
   --glass-bg: var(--bg-raised);
@@ -54,7 +54,7 @@
   --glass-highlight: inset 0 0 0 0 transparent;
   --glass-shadow: 0 4px 0 rgb(142 112 66 / 18%), 0 14px 24px -14px rgb(46 92 70 / 30%);
   --glass-shadow-lg: 0 5px 0 rgb(142 112 66 / 18%), 0 22px 40px -18px rgb(46 92 70 / 34%);
-  --scrim: rgb(54 80 64 / 30%);
+  --scrim: rgb(74 55 38 / 38%);
 
   --button-fill: repeating-linear-gradient(135deg, #f7d154 0 10px, #f9d965 10px 20px) #f7d154;
   --button-ink: var(--island-ink);
@@ -97,6 +97,17 @@
   text-transform: none;
 }
 
+:root[data-theme='peaceful-island'] .ui-button-soft {
+  --stripe: #fdf3dc;
+  --stripe-light: #fffaf0;
+  --button-step: #d8c7a3;
+  --button-soft-shadow: 0 3px 0 var(--button-step);
+  background: repeating-linear-gradient(135deg, var(--stripe) 0 10px, var(--stripe-light) 10px 20px);
+  color: var(--island-ink);
+}
+:root[data-theme='peaceful-island'] .ui-button-tinted { --stripe: #a5dcda; --stripe-light: #b4e4e2; --button-step: #72b8b5; }
+:root[data-theme='peaceful-island'] .ui-button-destructive { --stripe: #f6c0b1; --stripe-light: #f9cdc1; --button-step: #d6907f; color: #7a1f1a; }
+:root[data-theme='peaceful-island'] .ui-button-soft:enabled:active { box-shadow: 0 1px 0 var(--button-step); transform: translateY(2px); }
 :root[data-theme='peaceful-island'] .ui-button-filled:active { box-shadow: 0 1px 0 var(--island-nook-step); transform: translateY(2px); }
 :root[data-theme='peaceful-island'] :is(.rating-star, .rating-star svg) { color: var(--island-bell); fill: var(--island-bell); stroke: var(--island-bell-edge); }
 
@@ -138,3 +149,4 @@
 @layer base {
   :root[data-theme='peaceful-island'] :focus-visible { outline-style: dashed; }
 }
+:root[data-theme='peaceful-island'] .ui-sheet { --bg: #fbf1da; }
