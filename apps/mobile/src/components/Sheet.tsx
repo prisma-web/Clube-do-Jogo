@@ -28,6 +28,7 @@ import { useUiSignal } from '@/features/themes/scene-context';
 import { revealOffset } from '@/hooks/keyboard-core';
 import { KeyboardState, useModalKeyboardHeight } from '@/hooks/use-keyboard-height';
 import { RELEASE_SPRING } from '@/lib/motion';
+import { createSheetScrollMemory, type SheetScrollMemory } from '@/lib/sheet-scroll-memory';
 import { SHEET_CONTENT_ACTIVATE, contentDragsSheet, sheetDragOffset, shouldDismissSheet } from '@/hooks/sheet-drag';
 import { decorPanel, decorSquare, radii, spacing, themedStyles, typography, useNativeTheme } from '@/theme';
 
@@ -62,12 +63,13 @@ type SheetDrag = {
 
 const SheetDragContext = createContext<SheetDrag | null>(null);
 
-const SheetScrollMemory = createContext<Map<string, number> | null>(null);
+const SheetScrollMemoryContext = createContext<SheetScrollMemory | null>(null);
 
 function useRememberedScroll(key: string) {
-  const memory = useContext(SheetScrollMemory);
-  const [initial] = useState(() => memory?.get(key) ?? 0);
-  const remember = useCallback((y: number) => memory?.set(key, y), [key, memory]);
+  const memory = useContext(SheetScrollMemoryContext);
+  const [initial] = useState(() => memory?.initial(key) ?? 0);
+  useEffect(() => () => memory?.leave(key), [key, memory]);
+  const remember = useCallback((y: number) => memory?.record(key, y), [key, memory]);
   return { initial, remember };
 }
 
@@ -145,8 +147,13 @@ export function Sheet({
   const drag = useSharedValue(0);
   const sheetHeight = useSharedValue(0);
   const wasVisible = useRef(visible);
-  const [scrollMemory] = useState(() => new Map<string, number>());
+  const [scrollMemory] = useState(createSheetScrollMemory);
   const detour = useGameDetour(onClose);
+  const detourOpenGame = detour.openGame;
+  const openGame = useCallback((gameId: string) => {
+    scrollMemory.hold();
+    detourOpenGame(gameId);
+  }, [detourOpenGame, scrollMemory]);
   const iconColor = appearance?.iconColor ?? theme.colors.zinc400;
   const bottomInset = insets.bottom;
 
@@ -157,6 +164,10 @@ export function Sheet({
     if (visible) drag.set(0);
     else scrollMemory.clear();
   }, [drag, playSignal, scrollMemory, visible]);
+
+  useEffect(() => {
+    if (!detour.away) scrollMemory.settle();
+  }, [detour.away, scrollMemory]);
 
   const requestClose = useCallback(() => {
     if (!dirty) {
@@ -181,8 +192,8 @@ export function Sheet({
 
   return (
     <Modal visible={visible && !detour.away} animationType="slide" transparent statusBarTranslucent navigationBarTranslucent onRequestClose={onBack ?? requestClose}>
-      <GameDetourProvider openGame={detour.openGame}>
-        <SheetScrollMemory.Provider value={scrollMemory}>
+      <GameDetourProvider openGame={openGame}>
+        <SheetScrollMemoryContext.Provider value={scrollMemory}>
           <GestureHandlerRootView style={styles.flex}>
             <Animated.View style={[styles.backdrop, theme.isLight && styles.backdropLight, appearance?.backdrop, keyboardStyle]}>
               <Pressable style={StyleSheet.absoluteFill} onPress={requestClose} accessible={false} />
@@ -233,7 +244,7 @@ export function Sheet({
               </Animated.View>
             </Animated.View>
           </GestureHandlerRootView>
-        </SheetScrollMemory.Provider>
+        </SheetScrollMemoryContext.Provider>
       </GameDetourProvider>
     </Modal>
   );
