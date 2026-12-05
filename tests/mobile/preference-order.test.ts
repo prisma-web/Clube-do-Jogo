@@ -18,5 +18,7 @@ test('as três escolhas usam a mesma família de ícones em círculo, sem rotaç
     ['remove-circle-outline', 'remove-circle'],
     ['checkmark-circle-outline', 'checkmark-circle'],
   ]);
-  assert.ok(voteChoiceOptions.every(option => !('rotation' in option)));
+  for (const option of voteChoiceOptions) {
+    assert.deepEqual(Object.keys(option).sort(), ['accent', 'accessibilityName', 'icon', 'label', 'selected', 'selectedIcon', 'value']);
+  }
 });
