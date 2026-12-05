@@ -71,6 +71,7 @@ export function FavoritesSheet({ onClose }: { onClose: () => void }) {
         <SortableGames
           games={games}
           dimmed={hidden}
+          opensGames
           onReorder={order => setGames(order.flatMap(id => games.find(game => game.id === id) ?? []))}
           onDragging={setDragging}
           renderAction={game => {

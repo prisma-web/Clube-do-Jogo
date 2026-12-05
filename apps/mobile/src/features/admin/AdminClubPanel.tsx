@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { Image, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import type { ClubGameUndoPreview } from '@clube-do-jogo/data';
-import { gameCoverUrl } from '@/lib/media';
+import { GameCoverImage } from '@/components/GameCoverImage';
 import { formatMonth, formatShortDate } from '@/lib/format';
 import { Button } from '@/components/Button';
 import { EmptyState, ErrorState, LoadingState } from '@/components/StateViews';
@@ -41,7 +41,7 @@ export function AdminClubPanel() {
           <ErrorState message={gameOfMonthQuery.error.message} onRetry={() => void gameOfMonthQuery.refetch()} />
         ) : gameOfMonthQuery.data ? (
           <View style={styles.currentGameRow}>
-            <Image source={{ uri: gameCoverUrl(gameOfMonthQuery.data.image_url) }} style={styles.currentGameCover} />
+            <GameCoverImage game={gameOfMonthQuery.data} style={styles.currentGameCover} />
             <View style={styles.currentGameInfo}>
               <Text style={styles.currentGameTitle} numberOfLines={2}>{gameOfMonthQuery.data.title}</Text>
               <Text style={styles.currentGameMeta}>Ciclo de {formatMonth(activeMonth)}</Text>

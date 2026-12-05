@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { Pressable, Text, View, useWindowDimensions } from 'react-native';
-import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { Avatar } from './Avatar';
+import { GameCoverImage } from './GameCoverImage';
 import { Sheet, SheetScrollView } from './Sheet';
 import { SwipeTabs } from './SwipeTabs';
 import { voteReasonLabel } from './VoteReasonSheet';
@@ -12,7 +12,6 @@ import type { ClubBadge, Game, VoteChoice, VoteParticipant } from '@clube-do-jog
 import { BadgeMedal, badgeMedalLabel } from '@/features/badges/ClubBadges';
 import { useClubBadges } from '@/state/badge-queries';
 import { voteChoiceOptions } from './vote-choice-options';
-import { gameCoverUrl } from '@/lib/media';
 
 const reasonPreviewLength = 72;
 const listHeightRatio = 0.4;
@@ -73,7 +72,7 @@ export function VoteParticipantsSheet({ visible, game, onClose, profiles, initia
       <View style={styles.body}>
         {game ? (
           <View style={styles.subject}>
-            <Image source={{ uri: gameCoverUrl(game.image_url) }} style={styles.subjectCover} contentFit="cover" accessibilityLabel={`Capa de ${game.title}`} />
+            <GameCoverImage game={game} style={styles.subjectCover} />
             <View style={styles.subjectInfo}>
               <Text style={styles.subjectTitle} numberOfLines={2}>{game.title}</Text>
               {game.release_year ? <Text style={styles.subjectYear}>{game.release_year}</Text> : null}
@@ -82,7 +81,7 @@ export function VoteParticipantsSheet({ visible, game, onClose, profiles, initia
         ) : null}
         <SwipeTabs options={options} value={active} onChange={setActive} accessibilityLabel="Escolhas">
           {choice => (
-            <SheetScrollView style={{ height: listHeight }} contentContainerStyle={styles.listContent}>
+            <SheetScrollView scrollKey={choice} style={{ height: listHeight }} contentContainerStyle={styles.listContent}>
               {profiles[choice].length === 0 ? (
                 <Text style={styles.emptyText}>Ninguém escolheu esta opção.</Text>
               ) : (

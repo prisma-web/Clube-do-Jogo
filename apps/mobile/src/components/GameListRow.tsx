@@ -1,16 +1,15 @@
 import { memo, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { gameStatusMeta } from '@/features/diary/status-meta';
-import { imageArrival } from '@/lib/image-arrival';
-import { gameCoverUrl } from '@/lib/media';
 import { pressedStyle, radii, spacing, themedStyles, useThemeColors } from '@/theme';
 import type { GameItem, GameItemHandlers } from './GameCard';
 import { HOLD_MS } from '@/lib/motion';
+import { GameCoverImage, GameInfoButton } from './GameCoverImage';
 import { GameMeta } from './GameMeta';
 
-export const GameListRow = memo(function GameListRow({ game, status, rating, rank, note, leading, meta, trailing, onPress, onMenu, accessibilityLabel, testID }: Omit<GameItem, 'key'> & GameItemHandlers & {
+export const GameListRow = memo(function GameListRow({ game, status, rating, rank, note, leading, meta, trailing, onPress, onMenu, info = false, accessibilityLabel, testID }: Omit<GameItem, 'key'> & GameItemHandlers & {
+  info?: boolean;
   leading?: ReactNode;
   meta?: ReactNode;
   trailing?: ReactNode;
@@ -20,12 +19,11 @@ export const GameListRow = memo(function GameListRow({ game, status, rating, ran
   const colors = useThemeColors();
   const styles = useStyles();
   const state = status ? gameStatusMeta(colors)[status] : null;
-  const cover = gameCoverUrl(game.image_url);
   const details = (
     <>
       {leading}
       {rank ? <Text style={styles.rank}>{rank}</Text> : null}
-      <Image source={{ uri: cover }} recyclingKey={game.id} style={styles.cover} contentFit="cover" {...imageArrival(cover)} />
+      <GameCoverImage game={game} opens={!onPress} arrival recycle style={styles.cover} />
       <View style={styles.text}>
         <Text style={styles.title} numberOfLines={1}>{game.title}</Text>
         {meta ?? <GameMeta year={game.release_year} rating={rating} note={note} />}
@@ -49,6 +47,7 @@ export const GameListRow = memo(function GameListRow({ game, status, rating, ran
           {details}
         </Pressable>
       ) : <View style={styles.details}>{details}</View>}
+      {info ? <GameInfoButton game={game} style={styles.info} /> : null}
       {onMenu ? (
         <Pressable onPress={() => onMenu(game)} accessibilityRole="button" accessibilityLabel={`Ações de ${game.title}`} style={pressedStyle(styles.menu)}>
           <Ionicons name="ellipsis-horizontal" size={18} color={colors.zinc400} />
@@ -66,4 +65,5 @@ const useStyles = themedStyles(colors => ({
   text: { flex: 1, minWidth: 0, gap: 2 },
   title: { fontSize: 15, lineHeight: 20, fontWeight: '600', color: colors.foreground },
   menu: { width: 44, height: 44, marginRight: -spacing.sm, alignItems: 'center', justifyContent: 'center' },
+  info: { marginRight: -spacing.sm },
 }));
