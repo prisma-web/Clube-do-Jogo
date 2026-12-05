@@ -10,15 +10,13 @@ import { isClubHome } from "@/lib/sections";
 import Link from "./app-link";
 import type { RankingItem, VoteChoice, VoteReason } from "@/lib/types";
 import {
-  answerQuickVotingGame,
-  quickVotingCards,
+  answerInRound,
+  ledgerWouldPlayPending,
+  quickDeckCards,
   quickVotingPosition,
-  quickVotingSession,
-  quickVotingWouldPlayInFlight,
-  recordServerVotes,
-  restartQuickVoting,
-  sessionForKey,
-  undoQuickVotingAnswer,
+  quickVotingRound,
+  roundForKey,
+  undoInRound,
   voteChoiceLabels,
   votesLocked,
   votingProgressLabels,
@@ -27,7 +25,9 @@ import { useVotePrivacy } from "@/hooks/use-vote-privacy";
 import { useBackDismiss } from "@/hooks/use-back-dismiss";
 import { createClient } from "@/lib/supabase/client";
 import { fetchRankingData, usedWouldPlayVotes } from "@/lib/data";
-import { onQuickVotingRequest, saveQuickVote } from "@/lib/quick-voting";
+import { onQuickVotingRequest } from "@/lib/quick-voting";
+import { trackVote, useVoteLedger, voteBallot } from "@/lib/vote-ledger";
+import { upsertVote } from "@/lib/votes";
 import { isVoteLimitError } from "@/lib/club-errors";
 import { useStaleQuery } from "@/hooks/use-stale-query";
 import { useApp } from "./app-provider";
@@ -96,8 +96,10 @@ export function QuickVotingDeck() {
   const optimistic = useQuietOptimistic();
   const voteMonth = shiftMonth(selectedMonth, 1);
   const dismissedKey = `quick-deck-dismissed:${clubId}:${voteMonth}`;
-  const [storedSession, setSession] = useState(() => quickVotingSession(dismissedKey));
-  const session = sessionForKey(storedSession, dismissedKey);
+  const [storedRound, setRound] = useState(() => quickVotingRound(dismissedKey));
+  const round = roundForKey(storedRound, dismissedKey);
+  const ballot = voteBallot(clubId, user?.id, voteMonth);
+  const ledger = useVoteLedger(ballot);
   const [hiddenIds, setHiddenIds] = useState<{
     key: string;
     dismissed: ReadonlySet<string>;
@@ -132,20 +134,10 @@ export function QuickVotingDeck() {
 
   const hidden = hiddenIds?.key === dismissedKey ? hiddenIds : null;
   const [finished, setFinished] = useState(false);
-  useEffect(() => {
-    const items = rankingQuery.data || [];
-    queueMicrotask(() =>
-      setSession((current) => {
-        const scoped = sessionForKey(current, dismissedKey);
-        const next = recordServerVotes(scoped, items);
-        return next === scoped && scoped === current ? current : next;
-      }),
-    );
-  }, [dismissedKey, rankingQuery.data]);
   const [held, setHeld] = useState<string | null>(null);
   const cards = useMemo(
-    () => quickVotingCards(session, rankingQuery.data || [], { held }),
-    [held, rankingQuery.data, session],
+    () => quickDeckCards(rankingQuery.data || [], ledger, { reviewed: round.reviewed, held }),
+    [held, ledger, rankingQuery.data, round],
   );
   useEffect(() => {
     if (!enabled) return;
@@ -153,12 +145,10 @@ export function QuickVotingDeck() {
       writeIds(dismissedKey, []);
       setHiddenIds({ key: dismissedKey, dismissed: new Set() });
       setFinished(false);
-      setSession((current) =>
-        restartQuickVoting(sessionForKey(current, dismissedKey), rankingQuery.data || []),
-      );
+      setRound(quickVotingRound(dismissedKey));
       void refreshRanking();
     });
-  }, [dismissedKey, enabled, rankingQuery.data, refreshRanking]);
+  }, [dismissedKey, enabled, refreshRanking]);
 
   const dismissed =
     !hidden ||
@@ -166,7 +156,7 @@ export function QuickVotingDeck() {
       cards.every((item) => hidden.dismissed.has(item.game.id)));
   const card = dismissed || privacyLoading || locked ? undefined : cards[0];
   const cardId = card?.game.id;
-  const usedVotes = usedWouldPlayVotes(rankingQuery.data || []) + quickVotingWouldPlayInFlight(session);
+  const usedVotes = usedWouldPlayVotes(rankingQuery.data || []) + ledgerWouldPlayPending(ledger, rankingQuery.data || []);
   const wouldPlayBlocked = voteLimit !== null && usedVotes >= voteLimit;
 
   useEffect(() => {
@@ -268,31 +258,19 @@ export function QuickVotingDeck() {
 
   function commit(gameId: string, choice: VoteChoice, reason: VoteReason | null = null, reasonText: string | null = null) {
     const last = cards.length <= 1;
-    const answer = (saved: boolean) =>
-      setSession((scoped) => answerQuickVotingGame(sessionForKey(scoped, dismissedKey), gameId, { saved, choice }));
     if (last) setFinished(true);
-    if (isDemo) {
-      answer(false);
-      return;
-    }
-    answer(true);
+    setRound((current) => answerInRound(roundForKey(current, dismissedKey), gameId));
+    if (isDemo) return;
     let limitReached = false;
     void optimistic(
       () => {},
-      () =>
-        setSession((scoped) =>
-          undoQuickVotingAnswer(sessionForKey(scoped, dismissedKey), gameId, { keepReviewed: limitReached }),
-        ),
+      () => {
+        if (!limitReached) setRound((current) => undoInRound(roundForKey(current, dismissedKey), gameId));
+      },
       async () => {
-        const result = await saveQuickVote(supabase, {
-          clubId: clubId!,
-          userId: user!.id,
-          gameId,
-          voteMonth,
-          choice,
-          reason,
-          reasonText,
-        });
+        const result = await trackVote(ballot, gameId, choice, () =>
+          upsertVote(supabase, { clubId: clubId!, userId: user!.id, gameId, voteMonth, choice, reason, reasonText }),
+        );
         limitReached = isVoteLimitError(result.error);
         if (!result.error) {
           if (deckOpen.current) pendingRefresh.current = true;
@@ -381,7 +359,7 @@ export function QuickVotingDeck() {
 
   if (!clubId || (!shown && !done)) return null;
 
-  const { position, total } = quickVotingPosition(session, cards.length);
+  const { position, total } = quickVotingPosition(round, cards.length);
   const lean = { "--lean-no": leanNo, "--lean-yes": leanYes, "--lean-mid": leanUp } as unknown as CSSProperties;
 
   return (

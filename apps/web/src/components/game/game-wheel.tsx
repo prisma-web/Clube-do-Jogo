@@ -31,6 +31,8 @@ import { useStaleQuery } from "@/hooks/use-stale-query";
 import { apiFetch } from "@/lib/api-client";
 import { diaryKeys, fetchFavorites, type DiaryGame, type FavoriteEntry } from "@/lib/diary";
 import { createClient } from "@/lib/supabase/client";
+import { trackVote, voteBallot } from "@/lib/vote-ledger";
+import { upsertVote } from "@/lib/votes";
 import { shiftMonth } from "@/lib/utils";
 
 type ListRequest = { game: DiaryGame | null; open: boolean };
@@ -178,12 +180,10 @@ function gameMenu(
   async function vote(club: Club, month: string) {
     const voteMonth = shiftMonth(month, 1);
     const supabase = createClient(club.id);
-    const { error } = await supabase
-      .from("votes")
-      .upsert(
-        { club_id: club.id, user_id: userId!, game_id: game.id, vote_month: voteMonth, choice: "would_play" },
-        { onConflict: "user_id,game_id,vote_month" },
-      );
+    const ballot = voteBallot(club.id, userId, voteMonth);
+    const { error } = await trackVote(ballot, game.id, "would_play", () =>
+      upsertVote(supabase, { clubId: club.id, userId: userId!, gameId: game.id, voteMonth, choice: "would_play" }),
+    );
     if (error) return showError(error);
     void apiFetch("/api/push/voting-threshold", {
       method: "POST",
@@ -193,13 +193,9 @@ function gameMenu(
     show({
       message: `“Jogaria” em ${game.title} · ${club.name}`,
       undo: () =>
-        void supabase
-          .from("votes")
-          .delete()
-          .eq("user_id", userId!)
-          .eq("game_id", game.id)
-          .eq("vote_month", voteMonth)
-          .then(({ error: undoError }) => undoError && showError(undoError)),
+        void trackVote(ballot, game.id, null, () =>
+          supabase.from("votes").delete().eq("user_id", userId!).eq("game_id", game.id).eq("vote_month", voteMonth),
+        ).then(({ error: undoError }) => undoError && showError(undoError)),
     });
   }
 

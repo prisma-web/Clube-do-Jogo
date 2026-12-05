@@ -44,6 +44,8 @@ import { SecretVotingBanner } from "@/components/club/secret-voting";
 import { useVotePrivacy } from "@/hooks/use-vote-privacy";
 import { VoteParticipationSheet } from "@/components/club/vote-participation";
 import { requestQuickVoting } from "@/lib/quick-voting";
+import { trackVote, voteBallot } from "@/lib/vote-ledger";
+import { upsertVote } from "@/lib/votes";
 import { useApp } from "@/components/app-provider";
 import { PreferenceParticipantsDialog } from "@/components/preference-participants-dialog";
 import { PlacementMedal } from "@/components/placement-medal";
@@ -246,6 +248,7 @@ export function VotingTab() {
   const selectedMonth = activeCycle?.month ?? chosenMonth;
   const isHistorical = activeCycle ? false : chosenIsHistorical;
   const voteMonth = shiftMonth(selectedMonth, 1);
+  const ballot = voteBallot(clubId, user?.id, voteMonth);
   const [limit, setLimit] = useState(PAGE_SIZE);
   const toast = useToast();
   const optimistic = useQuietOptimistic();
@@ -397,17 +400,16 @@ export function VotingTab() {
             () => rankingQuery.setData(revertChange),
             () => rankingQuery.setData(applyChange),
             () =>
-              supabase.from("votes").upsert(
-                {
-                  club_id: clubId!,
-                  user_id: user!.id,
-                  game_id: item.game.id,
-                  vote_month: voteMonth,
+              trackVote(ballot, item.game.id, restored, () =>
+                upsertVote(supabase, {
+                  clubId: clubId!,
+                  userId: user!.id,
+                  gameId: item.game.id,
+                  voteMonth,
                   choice: restored,
-                  reason: restored === "would_not_play" ? previousRow.myReason : null,
-                  reason_text: restored === "would_not_play" ? previousRow.myReasonText : null,
-                },
-                { onConflict: "user_id,game_id,vote_month" },
+                  reason: previousRow.myReason,
+                  reasonText: previousRow.myReasonText,
+                }),
               ),
           );
         },
@@ -418,29 +420,19 @@ export function VotingTab() {
       offerUndo();
       return;
     }
-    const request = choice
-      ? supabase.from("votes").upsert(
-          {
-            club_id: clubId!,
-            user_id: user!.id,
-            game_id: item.game.id,
-            vote_month: voteMonth,
-            choice,
-            reason: choice === "would_not_play" ? reason : null,
-            reason_text: choice === "would_not_play" ? reasonText : null,
-          },
-          { onConflict: "user_id,game_id,vote_month" },
-        )
-      : supabase
-          .from("votes")
-          .delete()
-          .eq("user_id", user!.id)
-          .eq("game_id", item.game.id)
-          .eq("vote_month", voteMonth);
+    const request = () =>
+      choice
+        ? upsertVote(supabase, { clubId: clubId!, userId: user!.id, gameId: item.game.id, voteMonth, choice, reason, reasonText })
+        : supabase
+            .from("votes")
+            .delete()
+            .eq("user_id", user!.id)
+            .eq("game_id", item.game.id)
+            .eq("vote_month", voteMonth);
     const saved = await optimistic(
       () => rankingQuery.setData(applyChange),
       () => rankingQuery.setData(revertChange),
-      () => request,
+      () => trackVote(ballot, item.game.id, choice, request),
     );
     if (saved) {
       if (secretHidden) void rankingQuery.refresh();
@@ -497,17 +489,8 @@ export function VotingTab() {
       () => rankingQuery.setData(addItem),
       () => rankingQuery.setData(removeItem),
       () =>
-        supabase.from("votes").upsert(
-          {
-            club_id: clubId!,
-            user_id: user!.id,
-            game_id: game.id,
-            vote_month: voteMonth,
-            choice,
-            reason: choice === "would_not_play" ? reason : null,
-            reason_text: choice === "would_not_play" ? reasonText : null,
-          },
-          { onConflict: "user_id,game_id,vote_month" },
+        trackVote(ballot, game.id, choice, () =>
+          upsertVote(supabase, { clubId: clubId!, userId: user!.id, gameId: game.id, voteMonth, choice, reason, reasonText }),
         ),
     );
     if (saved) {

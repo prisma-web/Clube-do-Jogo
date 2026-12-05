@@ -1,9 +1,10 @@
 {
   "eyebrow": "VOTAÇÃO",
-  "title": "A votação rápida virou um baralho",
-  "body": "Os jogos que faltam aparecem como cartas empilhadas: deslize para a direita para Jogaria, para a esquerda para Não, ou toque nos botões. Abra pelo “Votar rápido” na aba Votação.",
+  "title": "A votação rápida virou um baralho em tela cheia",
+  "body": "Os jogos que faltam aparecem como cartas de colecionar, uma por jogo: arraste para a direita para Jogaria, para a esquerda para Não, para cima para Neutro, ou toque nos botões. Abra pelo “Votar rápido” na aba Votação.",
   "highlights": [
     "O “Não” pede o motivo, como no voto normal; se você fechar sem escolher, a carta volta.",
-    "Os botões só ganham cor quando você escolhe ou arrasta para um dos lados."
+    "Os botões só ganham cor quando você toca ou arrasta a carta para um lado.",
+    "Quando acabar, a tela avisa que você votou em todos os jogos."
   ]
 }

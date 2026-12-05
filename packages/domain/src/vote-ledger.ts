@@ -53,3 +53,36 @@ export function quickDeckCards<T extends DeckItem>(
   const heldItem = held === null ? undefined : pending.find(item => item.game.id === held);
   return heldItem ? [heldItem, ...pending.filter(item => item !== heldItem)] : pending;
 }
+
+export function ledgerWouldPlayPending(
+  ledger: VoteLedger,
+  items: readonly { game: { id: string }; myChoice?: VoteChoice | null }[],
+): number {
+  const confirmed = new Set(items.filter(item => item.myChoice === 'would_play').map(item => item.game.id));
+  let pending = 0;
+  for (const [gameId, entry] of ledger) if (entry.saved === 'would_play' && !confirmed.has(gameId)) pending++;
+  return pending;
+}
+
+export function createVoteLedgerStore() {
+  const ledgers = new Map<string, VoteLedger>();
+  const listeners = new Set<() => void>();
+  return {
+    get(ballot: string): VoteLedger {
+      return ledgers.get(ballot) ?? emptyVoteLedger;
+    },
+    update(ballot: string, change: (ledger: VoteLedger) => VoteLedger) {
+      const current = ledgers.get(ballot) ?? emptyVoteLedger;
+      const next = change(current);
+      if (next === current) return;
+      ledgers.set(ballot, next);
+      listeners.forEach(listener => listener());
+    },
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+  };
+}
