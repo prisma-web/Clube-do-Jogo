@@ -7,6 +7,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { SheetScrollView } from '@/components/Sheet';
 import {
   computePersonalCommunityWall,
+  gameLinkLabels,
   type GotyCommunityGameSummary,
   type GotyCommunityMemberShowcase,
   type GotyFullState,
@@ -14,6 +15,7 @@ import {
   type GotySearchGameResult,
 } from '@clube-do-jogo/domain';
 import { Avatar } from '@/components/Avatar';
+import { GameInfoButton } from '@/components/GameCoverImage';
 import { useClearPersonalPick, useSavePersonalPick } from '@/state/goty-queries';
 import { isUuid, pickMetaLine, titleKey, type PersonalSubView } from './goty-logic';
 import { gotyColors, gotyShared } from './goty-theme';
@@ -268,54 +270,57 @@ export function GotyPersonalTab({ state, audienceFilter, userId }: { state: Goty
                   {wall.topGames.map((summary, index) => {
                     const spotlight = index === 0 && wall.topGames.length >= 3;
                     const shared = myTitles.has(titleKey(summary.title));
+                    const gameId = isUuid(summary.game_id) ? summary.game_id : null;
                     return (
-                      <Pressable
-                        key={summary.key}
-                        onPress={() => setSelectedGame(summary)}
-                        accessibilityRole="button"
-                        accessibilityLabel={`${summary.title}, escolhido por ${summary.uniqueMembersCount} ${summary.uniqueMembersCount === 1 ? 'pessoa' : 'pessoas'}`}
-                        style={({ pressed }) => [styles.mosaicCard, spotlight && styles.mosaicSpotlight, pressed && gotyShared.pressed]}
-                      >
-                        <View style={spotlight ? styles.posterWide : styles.posterTall}>
-                          <GotyPosterArt
-                            title={summary.title}
-                            subtitle={summary.genres.slice(0, 2).join(' · ')}
-                            imageUrl={summary.image_url}
-                            style={StyleSheet.absoluteFill}
-                          />
-                          <View style={styles.mosaicBadges}>
-                            <View style={styles.countBadge}>
-                              {index === 0 ? <Ionicons name="ribbon" size={11} color={gotyColors.onGold} /> : null}
-                              <Text style={styles.countBadgeText}>
-                                {summary.uniqueMembersCount} {summary.uniqueMembersCount === 1 ? 'pessoa' : 'pessoas'}
-                              </Text>
+                      <View key={summary.key} style={[styles.mosaicCard, spotlight && styles.mosaicSpotlight]}>
+                        <Pressable
+                          onPress={() => setSelectedGame(summary)}
+                          accessibilityRole="button"
+                          accessibilityLabel={`${summary.title}, escolhido por ${summary.uniqueMembersCount} ${summary.uniqueMembersCount === 1 ? 'pessoa' : 'pessoas'}`}
+                          style={({ pressed }) => pressed && gotyShared.pressed}
+                        >
+                          <View style={spotlight ? styles.posterWide : styles.posterTall}>
+                            <GotyPosterArt
+                              title={summary.title}
+                              subtitle={summary.genres.slice(0, 2).join(' · ')}
+                              imageUrl={summary.image_url}
+                              style={StyleSheet.absoluteFill}
+                            />
+                            <View style={styles.mosaicBadges}>
+                              <View style={styles.countBadge}>
+                                {index === 0 ? <Ionicons name="ribbon" size={11} color={gotyColors.onGold} /> : null}
+                                <Text style={styles.countBadgeText}>
+                                  {summary.uniqueMembersCount} {summary.uniqueMembersCount === 1 ? 'pessoa' : 'pessoas'}
+                                </Text>
+                              </View>
+                              {shared ? <GotyPill tone="emerald" label="Você também" /> : null}
                             </View>
-                            {shared ? <GotyPill tone="emerald" label="Você também" /> : null}
+                            <View style={styles.avatarStack}>
+                              {summary.members.slice(0, 4).map((member, memberIndex) => (
+                                <View key={member.id} style={[styles.stackedAvatar, memberIndex > 0 && styles.stackedOverlap]}>
+                                  <Avatar uri={member.avatar_url} crop={member.avatar_crop} name={member.name} size={26} />
+                                </View>
+                              ))}
+                              {summary.members.length > 4 ? (
+                                <View style={[styles.stackedAvatar, styles.stackedOverlap, styles.moreAvatar]}>
+                                  <Text style={styles.moreAvatarText}>+{summary.members.length - 4}</Text>
+                                </View>
+                              ) : null}
+                              {summary.totalPicks > summary.uniqueMembersCount ? (
+                                <Text style={styles.citations}>{summary.totalPicks} citações</Text>
+                              ) : null}
+                            </View>
                           </View>
-                          <View style={styles.avatarStack}>
-                            {summary.members.slice(0, 4).map((member, memberIndex) => (
-                              <View key={member.id} style={[styles.stackedAvatar, memberIndex > 0 && styles.stackedOverlap]}>
-                                <Avatar uri={member.avatar_url} crop={member.avatar_crop} name={member.name} size={26} />
-                              </View>
-                            ))}
-                            {summary.members.length > 4 ? (
-                              <View style={[styles.stackedAvatar, styles.stackedOverlap, styles.moreAvatar]}>
-                                <Text style={styles.moreAvatarText}>+{summary.members.length - 4}</Text>
-                              </View>
-                            ) : null}
-                            {summary.totalPicks > summary.uniqueMembersCount ? (
-                              <Text style={styles.citations}>{summary.totalPicks} citações</Text>
-                            ) : null}
+                          <View style={[styles.mosaicBody, gameId !== null && styles.mosaicBodyWithInfo]}>
+                            <Text style={[styles.mosaicTitle, spotlight && styles.mosaicTitleLarge]} numberOfLines={2}>{summary.title}</Text>
+                            <Text style={styles.mosaicMeta} numberOfLines={1}>
+                              {summary.categoryNames.slice(0, 3).join(' · ')}
+                              {summary.categoryNames.length > 3 ? ` +${summary.categoryNames.length - 3}` : ''}
+                            </Text>
                           </View>
-                        </View>
-                        <View style={styles.mosaicBody}>
-                          <Text style={[styles.mosaicTitle, spotlight && styles.mosaicTitleLarge]} numberOfLines={2}>{summary.title}</Text>
-                          <Text style={styles.mosaicMeta} numberOfLines={1}>
-                            {summary.categoryNames.slice(0, 3).join(' · ')}
-                            {summary.categoryNames.length > 3 ? ` +${summary.categoryNames.length - 3}` : ''}
-                          </Text>
-                        </View>
-                      </Pressable>
+                        </Pressable>
+                        {gameId !== null ? <GameInfoButton game={{ id: gameId, title: summary.title }} color={gotyColors.goldText} style={styles.mosaicInfo} /> : null}
+                      </View>
                     );
                   })}
                 </View>
@@ -337,20 +342,20 @@ export function GotyPersonalTab({ state, audienceFilter, userId }: { state: Goty
                     : new Set(member.picks.map(item => titleKey(item.pick.game_title)).filter(title => myTitles.has(title))).size;
                   const posterPick = member.mainGotyPick ?? member.picks[0]?.pick ?? null;
                   return (
-                    <Pressable
-                      key={member.user_id}
-                      onPress={() => setSelectedMember(member)}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Ver GOTYs de ${member.profile.name || 'Membro'}`}
-                      style={({ pressed }) => [styles.memberCard, pressed && gotyShared.pressed]}
-                    >
+                    <View key={member.user_id} style={styles.memberCard}>
                       <GotyPosterArt
                         title={posterPick?.game_title || 'GOTY 2026'}
                         imageUrl={posterPick?.game_image_url}
+                        gameId={posterPick?.game_id}
                         compact
                         style={styles.smallPoster}
                       />
-                      <View style={styles.flex1}>
+                      <Pressable
+                        onPress={() => setSelectedMember(member)}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Ver GOTYs de ${member.profile.name || 'Membro'}`}
+                        style={({ pressed }) => [styles.memberBody, pressed && gotyShared.pressed]}
+                      >
                         <View style={styles.rowGap}>
                           <Avatar uri={member.profile.avatar_url} crop={member.profile.avatar_crop} name={member.profile.name} size={26} />
                           <Text style={styles.memberName} numberOfLines={1}>{member.profile.name || 'Membro'}</Text>
@@ -371,8 +376,8 @@ export function GotyPersonalTab({ state, audienceFilter, userId }: { state: Goty
                             <GotyPill tone="emerald" label={`${sharedCount} ${sharedCount === 1 ? 'jogo em comum' : 'jogos em comum'}`} />
                           ) : null}
                         </View>
-                      </View>
-                    </Pressable>
+                      </Pressable>
+                    </View>
                   );
                 })
               )}
@@ -463,7 +468,7 @@ function GamePageLink({ gameId }: { gameId: string }) {
       accessibilityRole="link"
       style={({ pressed }) => [styles.linkRow, pressed && gotyShared.pressed]}
     >
-      <Text style={styles.linkText}>Ver página do jogo</Text>
+      <Text style={styles.linkText}>{gameLinkLabels.view}</Text>
       <Ionicons name="arrow-forward" size={13} color="#f2d687" />
     </Pressable>
   );
@@ -641,19 +646,21 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   mosaicBody: { padding: 10, gap: 4 },
+  mosaicBodyWithInfo: { paddingRight: 54 },
+  mosaicInfo: { position: 'absolute', right: 4, bottom: 4 },
   mosaicTitle: { color: gotyColors.textStrong, fontSize: 13, fontWeight: '900', letterSpacing: -0.2 },
   mosaicTitleLarge: { fontSize: 17 },
   mosaicMeta: { color: '#b8aa8c', fontSize: 10, fontWeight: '600' },
   memberCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
     borderRadius: 22,
     borderWidth: 1,
     borderColor: 'rgba(223,192,108,0.2)',
     backgroundColor: '#100f16',
     padding: 14,
   },
+  memberBody: { flex: 1, minWidth: 0, alignSelf: 'stretch', justifyContent: 'center', paddingLeft: 12 },
   memberName: { color: gotyColors.textStrong, fontSize: 14, fontWeight: '900', flexShrink: 1 },
   memberGoty: { color: '#efd68e', fontSize: 12, fontWeight: '700', marginVertical: 6 },
   memberGotyTitle: { color: gotyColors.textStrong },
