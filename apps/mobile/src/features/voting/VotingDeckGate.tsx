@@ -28,8 +28,7 @@ import {
   quickVotingClosedKey,
   quickVotingOpensOnArrival,
   releaseChoice,
-  SWIPE_DOWN,
-  SWIPE_X,
+  quickVoteLean,
   voteChoiceLabels,
   voteLedgerExcludes,
   votingProgressLabels,
@@ -91,13 +90,6 @@ const FALLBACK_ART: CardArt = { kind: 'ready', layout: 'full', ratio: 0 };
 type Role = 'top' | 'behind' | 'outgoing';
 type Arrival = { phase: 'deciding' | 'open' | 'quiet'; at: number };
 type Leaving = { item: RankingItem; art: CardArt };
-
-function leanFor(choice: VoteChoice, x: number, y: number): number {
-  'worklet';
-  if (choice === 'would_play') return interpolate(x, [16, SWIPE_X], [0, 1], 'clamp');
-  if (choice === 'would_not_play') return interpolate(-x, [16, SWIPE_X], [0, 1], 'clamp');
-  return Math.abs(x) > y ? 0 : interpolate(y, [16, SWIPE_DOWN], [0, 1], 'clamp');
-}
 
 export function VotingDeckGate({ requested = false }: { requested?: boolean }) {
   const router = useRouter();
@@ -455,7 +447,7 @@ function ActionButton({ choice, index, clock, reduceMotion, disabled, blocked, d
   const accent = option.accent(colors);
   const big = choice !== 'neutral';
   const size = big ? 66 : 54;
-  const glowStyle = useAnimatedStyle(() => ({ opacity: blocked ? 0 : leanFor(choice, dragX.get(), dragY.get()) }));
+  const glowStyle = useAnimatedStyle(() => ({ opacity: blocked ? 0 : quickVoteLean(choice, dragX.get(), dragY.get()) }));
   const enterStyle = useAnimatedStyle(() => {
     const t = clock.get();
     if (reduceMotion) return { opacity: phase(t, 0, QUICK_DECK_ENTRANCE.reducedDuration), transform: [{ translateY: 0 }] };
@@ -677,9 +669,9 @@ function DeckCard({ item, art, depth, role, held, exit, interactive, allowRight,
     };
   });
   const dimStyle = useAnimatedStyle(() => ({ opacity: interpolate(level.get(), [0, 2], [0, stackDim(2)], 'clamp') }));
-  const yesStyle = useAnimatedStyle(() => ({ opacity: allowRight ? leanFor('would_play', x.get(), y.get()) : 0 }));
-  const noStyle = useAnimatedStyle(() => ({ opacity: leanFor('would_not_play', x.get(), y.get()) }));
-  const neutralStyle = useAnimatedStyle(() => ({ opacity: leanFor('neutral', x.get(), y.get()) }));
+  const yesStyle = useAnimatedStyle(() => ({ opacity: allowRight ? quickVoteLean('would_play', x.get(), y.get()) : 0 }));
+  const noStyle = useAnimatedStyle(() => ({ opacity: quickVoteLean('would_not_play', x.get(), y.get()) }));
+  const neutralStyle = useAnimatedStyle(() => ({ opacity: quickVoteLean('neutral', x.get(), y.get()) }));
 
   const radius = cardRadius(width);
   return (

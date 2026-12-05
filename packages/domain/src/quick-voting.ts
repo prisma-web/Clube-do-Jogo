@@ -43,6 +43,21 @@ export function releaseChoice(dx: number, dy: number, vx: number, vy: number): V
   return null;
 }
 
+const LEAN_START = 16;
+
+function ramp(distance: number, full: number): number {
+  'worklet';
+  return Math.max(0, Math.min(1, (distance - LEAN_START) / (full - LEAN_START)));
+}
+
+export function quickVoteLean(choice: VoteChoice, dx: number, dy: number): number {
+  'worklet';
+  if (Math.abs(dy) > Math.abs(dx)) return choice === 'neutral' ? ramp(dy, SWIPE_DOWN) : 0;
+  if (choice === 'would_play') return ramp(dx, SWIPE_X);
+  if (choice === 'would_not_play') return ramp(-dx, SWIPE_X);
+  return 0;
+}
+
 export const QUICK_VOTING_REST_MS = 6 * 60 * 60 * 1000;
 
 export function quickVotingClosedKey(userId: string, clubId: string): string {

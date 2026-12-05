@@ -35,8 +35,7 @@ import {
   voteChoiceLabels,
   votesLocked,
   releaseChoice,
-  SWIPE_DOWN,
-  SWIPE_X,
+  quickVoteLean,
   usableImageUrl,
   votingProgressLabels,
   wouldPlayUsed,
@@ -385,9 +384,9 @@ export function QuickVotingDeck() {
 
   const leanX = useMotionValue(0);
   const leanY = useMotionValue(0);
-  const leanNo = useTransform(leanX, [-SWIPE_X, 0], [1, 0]);
-  const leanYes = useTransform(leanX, [0, SWIPE_X], [0, 1]);
-  const leanDown = useTransform([leanX, leanY], ([dx, dy]: number[]) => downLean(dx, dy));
+  const leanNo = useTransform([leanX, leanY], ([dx, dy]: number[]) => quickVoteLean("would_not_play", dx, dy));
+  const leanYes = useTransform([leanX, leanY], ([dx, dy]: number[]) => quickVoteLean("would_play", dx, dy));
+  const leanDown = useTransform([leanX, leanY], ([dx, dy]: number[]) => quickVoteLean("neutral", dx, dy));
   const topValues = cardId ? valuesFor(cardId) : null;
   useEffect(() => {
     if (!topValues) return;
@@ -720,10 +719,6 @@ export function QuickVotingDeck() {
   );
 }
 
-function downLean(dx: number, dy: number) {
-  return Math.max(0, Math.min(1, (dy - Math.abs(dx) * 0.6) / SWIPE_DOWN));
-}
-
 function Stamp({ label, tone, opacity, className }: { label: string; tone: string; opacity: MotionValue<number>; className: string }) {
   return (
     <motion.span
@@ -766,9 +761,9 @@ function DeckCard({
   const place = STACK[Math.max(0, Math.min(depth, STACK.length - 1))];
   const still = prefersReducedMotion();
   const rotate = useTransform(values.x, (value) => (value / ARC_RADIUS) * (180 / Math.PI));
-  const leanNo = useTransform(values.x, [-SWIPE_X, 0], [1, 0]);
-  const leanYes = useTransform(values.x, [0, SWIPE_X], [0, 1]);
-  const leanDown = useTransform([values.x, values.y], ([dx, dy]: number[]) => downLean(dx, dy));
+  const leanNo = useTransform([values.x, values.y], ([dx, dy]: number[]) => quickVoteLean("would_not_play", dx, dy));
+  const leanYes = useTransform([values.x, values.y], ([dx, dy]: number[]) => quickVoteLean("would_play", dx, dy));
+  const leanDown = useTransform([values.x, values.y], ([dx, dy]: number[]) => quickVoteLean("neutral", dx, dy));
   const hoverX = useSpring(values.hoverX, { stiffness: 260, damping: 30 });
   const hoverY = useSpring(values.hoverY, { stiffness: 260, damping: 30 });
   const nx = useTransform([values.x, hoverX], ([x, hover]: number[]) => (still ? 0.22 : clampUnit(x / 180 + hover)));

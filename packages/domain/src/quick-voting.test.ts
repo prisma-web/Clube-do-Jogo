@@ -8,6 +8,7 @@ import {
   quickVotingPosition,
   quickVotingResting,
   quickVotingRound,
+  quickVoteLean,
   releaseChoice,
   roundForKey,
   undoInRound,
@@ -125,4 +126,15 @@ test('a stored closing time is read back or ignored when unusable', () => {
   assert.equal(parseQuickVotingClosedAt(''), null);
   assert.equal(parseQuickVotingClosedAt('ontem'), null);
   assert.equal(parseQuickVotingClosedAt('-5'), null);
+});
+
+test('only the stamp of the direction that wins shows while dragging', () => {
+  assert.equal(quickVoteLean('would_play', 120, 10), 1);
+  assert.equal(quickVoteLean('would_not_play', 120, 10), 0);
+  assert.equal(quickVoteLean('neutral', 120, 10), 0);
+  assert.equal(quickVoteLean('would_not_play', -60, 80), 0);
+  assert.ok(quickVoteLean('neutral', -60, 80) > 0);
+  assert.equal(quickVoteLean('neutral', 0, -200), 0);
+  assert.equal(quickVoteLean('would_play', 10, 0), 0);
+  assert.equal(quickVoteLean('neutral', 0, 400), 1);
 });
