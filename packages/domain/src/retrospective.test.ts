@@ -279,6 +279,7 @@ test('highlights pick the strongest stage for each kind', () => {
     ['game_changed', '2026-09', 'Dredge → Hades', 'Dredge saiu da rota e Hades assumiu o ciclo'],
   ]);
   assert.equal(demo.highlights[0].coverUrl, demoGames.find(item => item.id === 'hollow-knight')?.image_url);
+  assert.equal(demo.highlights[0].gameId, 'hollow-knight');
 });
 
 test('highlights without enough data are omitted', () => {
@@ -398,7 +399,7 @@ test('personal summary counts streaks, hours, votes, outliers and GOTY picks', (
   assert.deepEqual(me.voteCounts, { would_play: 5, neutral: 1, would_not_play: 2 });
   assert.equal(me.votedWinnerCount, 5);
   assert.deepEqual(me.biggestOutlier, { month: '2026-08', gameTitle: 'Outer Wilds', myRating: 10, clubAverage: 9, delta: 1 });
-  assert.deepEqual(me.gotyPersonalPicks.map(pick => [pick.categoryName, pick.gameTitle]), [['Meu GOTY', 'Outer Wilds'], ['Melhor narrativa', 'Hades']]);
+  assert.deepEqual(me.gotyPersonalPicks.map(pick => [pick.categoryName, pick.gameId, pick.gameTitle]), [['Meu GOTY', 'outer-wilds', 'Outer Wilds'], ['Melhor narrativa', 'hades', 'Hades']]);
   assert.deepEqual(me.stages.map(stage => stage.ratingDelta), [0, 1, 0.8, null, 0.5]);
   assert.equal(demo.personalByUserId.bia.longestStreak, 4);
   assert.deepEqual(demo.personalByUserId.leo.biggestOutlier, { month: '2026-09', gameTitle: 'Hades', myRating: 4, clubAverage: 7.2, delta: -3.2 });

@@ -5,7 +5,6 @@ import {
   computeRetrospectiveMemberComparison,
   formatMonth,
   gameCoverUrl,
-  openGameLabel,
   parseRetrospectiveCompareParam,
   formatAverageRating,
   type Profile,
@@ -17,9 +16,9 @@ import {
   type RetrospectiveStage,
   type RetrospectiveYearData,
 } from '@clube-do-jogo/domain';
-import Link from '@/components/app-link';
+import { GameInfoLink } from '@/components/game/game-info-link';
 import { Avatar } from '@/components/ui/avatar';
-import { gameHref } from '@/lib/sections';
+import { CoverLink } from '@/components/ui/poster';
 import { cn } from '@/lib/utils';
 import { revealTransition, useRetrospectiveReducedMotion } from './retrospective-motion';
 
@@ -80,15 +79,9 @@ export function CoverImage({ src, alt, gameId, hiddenLink, className }: { src: s
   const image = <img src={src} alt={gameId ? '' : alt} loading="lazy" decoding="async" draggable={false} className={cn('size-full object-cover', className)} />;
   if (!gameId) return image;
   return (
-    <Link
-      href={gameHref(gameId)}
-      aria-label={openGameLabel(alt)}
-      draggable={false}
-      {...(hiddenLink && { 'aria-hidden': true, tabIndex: -1 })}
-      className="block size-full transition-transform duration-150 press:scale-[0.97]"
-    >
+    <CoverLink gameId={gameId} title={alt} hidden={hiddenLink} className="block size-full">
       {image}
-    </Link>
+    </CoverLink>
   );
 }
 
@@ -156,16 +149,19 @@ export function AnimatedBar({ percent, className, index = 0 }: { percent: number
   );
 }
 
-export function GameRowButton({ month, title, coverUrl, onClick, children }: { month: string; title: string; coverUrl: string | null; onClick: () => void; children?: React.ReactNode }) {
+export function GameRowButton({ month, gameId, title, coverUrl, onClick, children }: { month: string; gameId: string; title: string; coverUrl: string | null; onClick: () => void; children?: React.ReactNode }) {
   return (
-    <button type="button" onClick={onClick} className="-mx-2 flex w-[calc(100%+1rem)] min-w-0 items-center gap-3 rounded-control px-2 py-1.5 text-left transition-colors hover:bg-fill-4">
-      <span className="block h-12 w-9 shrink-0 overflow-hidden rounded-md bg-fill-3"><CoverImage src={gameCoverUrl(coverUrl)} alt="" /></span>
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-footnote text-label-2">{shortMonthLabel(month)}</span>
-        <span className="block truncate text-body text-label">{title}</span>
-      </span>
-      {children}
-      <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-label-4" />
-    </button>
+    <div className="-mx-2 flex w-[calc(100%+1rem)] min-w-0 items-center gap-1">
+      <button type="button" onClick={onClick} className="flex min-w-0 flex-1 items-center gap-3 rounded-control px-2 py-1.5 text-left transition-colors hover:bg-fill-4">
+        <span className="block h-12 w-9 shrink-0 overflow-hidden rounded-md bg-fill-3"><CoverImage src={gameCoverUrl(coverUrl)} alt="" /></span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-footnote text-label-2">{shortMonthLabel(month)}</span>
+          <span className="block truncate text-body text-label">{title}</span>
+        </span>
+        {children}
+        <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-label-4" />
+      </button>
+      <GameInfoLink gameId={gameId} title={title} size="sm" />
+    </div>
   );
 }

@@ -107,7 +107,7 @@ function AffinityDetail({ personal, affinity, scale, onCompare, onSelectStage }:
       <ul className="mt-1.5 space-y-2">
         {affinity.sharedGames.map(game => (
           <li key={`${game.month}-${game.gameId}`}>
-            <GameRowButton month={game.month} title={game.gameTitle} coverUrl={game.coverUrl} onClick={() => onSelectStage(game.month)}>
+            <GameRowButton month={game.month} gameId={game.gameId} title={game.gameTitle} coverUrl={game.coverUrl} onClick={() => onSelectStage(game.month)}>
               <span className="grid shrink-0 grid-cols-[3rem_3rem_3.25rem] gap-2 text-right text-footnote font-semibold tabular">
                 <span className="text-accent-text">{formatRating(game.leftRating, scale)}</span>
                 <span className="text-label">{formatRating(game.rightRating, scale)}</span>
@@ -227,7 +227,7 @@ function ClubComparisonBlock({ personal, club, scale, onSelectStage }: { persona
       <GameByGame count={club.stageComparisons.length}>
         {club.stageComparisons.map(stage => (
           <li key={`${stage.month}-${stage.gameId}`}>
-            <GameRowButton month={stage.month} title={stage.gameTitle} coverUrl={stage.coverUrl} onClick={() => onSelectStage(stage.month)}>
+            <GameRowButton month={stage.month} gameId={stage.gameId} title={stage.gameTitle} coverUrl={stage.coverUrl} onClick={() => onSelectStage(stage.month)}>
               <span className="shrink-0 text-right text-footnote">
                 <span className={cn('block', statusTone(stage.myStatus))}>{progressStatusLabels[stage.myStatus]} · <strong className="tabular text-accent-text">{ratingOrDash(stage.myRating, scale)}</strong></span>
                 <span className="block text-label-2">Clube <strong className="tabular text-label">{ratingOrDash(stage.clubAverageRating, scale)}</strong></span>
@@ -281,7 +281,7 @@ function MemberComparisonBlock({ personal, member, result, scale, onOpenAffinity
         <GameByGame count={result.stageComparisons.length}>
           {result.stageComparisons.map(stage => (
             <li key={`${stage.month}-${stage.gameId}`}>
-              <GameRowButton month={stage.month} title={stage.gameTitle} coverUrl={stage.coverUrl} onClick={() => onSelectStage(stage.month)}>
+              <GameRowButton month={stage.month} gameId={stage.gameId} title={stage.gameTitle} coverUrl={stage.coverUrl} onClick={() => onSelectStage(stage.month)}>
                 <span className="shrink-0 text-right text-footnote">
                   <span className={cn('block', statusTone(stage.leftStatus))}><span className="text-accent-text">{left}</span> · {progressStatusLabels[stage.leftStatus]} · <strong className="tabular text-accent-text">{ratingOrDash(stage.leftRating, scale)}</strong></span>
                   <span className={cn('block', statusTone(stage.rightStatus))}><span className="text-label-2">{right}</span> · {progressStatusLabels[stage.rightStatus]} · <strong className="tabular text-label">{ratingOrDash(stage.rightRating, scale)}</strong></span>
