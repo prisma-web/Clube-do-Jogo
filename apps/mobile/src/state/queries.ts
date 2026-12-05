@@ -11,6 +11,10 @@ import {
   shiftMonth,
   votesHidden,
   votesLocked,
+  voteFailed,
+  voteSaved,
+  voteStarted,
+  type VoteLedger,
 } from '@clube-do-jogo/domain';
 import type {
   DiscoverItem,
@@ -31,7 +35,7 @@ import { apiRoutes, normalizeSearchQuery, uniqueTopic, type ApiRequestBody } fro
 import { createMobileApiTransport, getMobileClubSupabaseClient, getMobileSupabaseClient } from '@/platform';
 import { useAppInternal } from './app-provider';
 import { isNewVote, optimisticRanking } from './optimistic-ranking';
-import { voteFailed, voteLedgerStore, voteSaved, voteStarted, type VoteLedger, type VoteLedgerEntry } from './vote-ledger';
+import { voteLedgerStore } from './vote-ledger';
 
 function notifyRankingLeaderPush(clubId: string, voteMonth: string, previousLeaderId: string | null, leaderId: string | null) {
   const transport = createMobileApiTransport(getMobileSupabaseClient());
@@ -267,7 +271,7 @@ export function useVote(): UseMutationResult<void, Error, VoteVariables> {
   const epoch = context.sessionEpoch;
   const key = rankingKey(context);
   const ballot = voteBallot(context);
-  return useMutation<void, Error, VoteVariables, { previous?: RankingItem[]; queryKey: ReturnType<typeof rankingKey>; previousLeaderId: string | null; nextLeaderId: string | null; newVote: boolean; ledgerBefore: VoteLedgerEntry | undefined }>({
+  return useMutation<void, Error, VoteVariables, { previous?: RankingItem[]; queryKey: ReturnType<typeof rankingKey>; previousLeaderId: string | null; nextLeaderId: string | null; newVote: boolean }>({
     mutationFn: input => {
       if (!context.isSessionCurrent(epoch)) throw new Error('Sua sessão mudou. Tente novamente.');
       const userId = requireUser(context.userId);
@@ -289,8 +293,6 @@ export function useVote(): UseMutationResult<void, Error, VoteVariables> {
       requireLive(context.isHistorical);
       await context.queryClient.cancelQueries({ queryKey: key });
       if (!context.isSessionCurrent(epoch)) throw new Error('Sua sessão mudou. Tente novamente.');
-      const ledgerBefore = voteLedgerStore.get(ballot).get(input.gameId);
-      voteLedgerStore.update(ballot, ledger => voteStarted(ledger, input.gameId, input.choice));
       const previous = context.queryClient.getQueryData<RankingItem[]>(key);
       const privacy = currentPrivacy(context);
       const hidden = votesHidden(privacy);
@@ -298,13 +300,13 @@ export function useVote(): UseMutationResult<void, Error, VoteVariables> {
         ? previous
         : optimisticRanking(previous, input, profileForVote(context.profile, input), context.dataClient.rankingFormula, { keepEmpty: hidden });
       context.queryClient.setQueryData(key, next);
+      voteLedgerStore.update(ballot, ledger => voteStarted(ledger, input.gameId));
       return {
         previous,
         queryKey: key,
         previousLeaderId: hidden ? null : previous?.[0]?.game.id || null,
         nextLeaderId: hidden ? null : next?.[0]?.game.id || null,
         newVote: isNewVote(previous, input),
-        ledgerBefore,
       };
     },
     onSuccess: (_data, input, mutationContext) => {
@@ -316,7 +318,7 @@ export function useVote(): UseMutationResult<void, Error, VoteVariables> {
       notifyRankingLeaderPush(context.clubId, shiftMonth(context.selectedMonth, 1), previousLeaderId, nextLeaderId);
     },
     onError: (_error, input, rollback) => {
-      if (rollback) voteLedgerStore.update(ballot, ledger => voteFailed(ledger, input.gameId, rollback.ledgerBefore));
+      if (rollback) voteLedgerStore.update(ballot, ledger => voteFailed(ledger, input.gameId));
       if (context.isSessionCurrent(epoch) && rollback?.previous) context.queryClient.setQueryData(rollback.queryKey, rollback.previous);
     },
     onSettled: () => {

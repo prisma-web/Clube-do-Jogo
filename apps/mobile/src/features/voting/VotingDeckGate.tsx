@@ -15,7 +15,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { pendingVotingItems, type RankingItem, type VoteChoice, type VoteReason } from '@clube-do-jogo/domain';
+import { quickDeckCards, voteLedgerExcludes, type RankingItem, type VoteChoice, type VoteReason } from '@clube-do-jogo/domain';
 import { PreferenceButtons } from '@/components/PreferenceButtons';
 import { gameCoverUrl } from '@/lib/media';
 import { RELEASE_SPRING } from '@/lib/motion';
@@ -67,15 +67,11 @@ export function VotingDeckGate() {
 
   const cards = useMemo(() => {
     if (unavailable) return [];
-    const excluded = new Set(ledger.keys());
-    if (outgoing) excluded.add(outgoing.item.game.id);
-    const pending = pendingVotingItems(ranking.data ?? [], excluded);
-    const held = pending.find(item => item.game.id === heldId);
-    return held ? [held, ...pending.filter(item => item !== held)] : pending;
+    return quickDeckCards(ranking.data ?? [], ledger, { reviewed: outgoing ? [outgoing.item.game.id] : [], held: heldId });
   }, [heldId, ledger, outgoing, ranking.data, unavailable]);
   const card = cards[0];
   const busy = Boolean(outgoing) || heldId !== null;
-  const answered = runIds.filter(id => ledger.has(id)).length;
+  const answered = runIds.filter(id => voteLedgerExcludes(ledger, id)).length;
   const visible = useAutoModalTurn('voting-deck', !closed && !isHistorical && ranking.isSuccess && Boolean(card ?? outgoing));
 
   const reasonPrompt = useVoteReasonPrompt<RankingItem>({
