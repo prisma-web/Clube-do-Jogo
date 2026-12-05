@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigationContainerRef, usePathname, useRouter } from 'expo-router';
-import { detourStatus, focusedRouteKey, isGamePath } from '@/lib/game-detour';
+import { followDetour, focusedRouteKey, isGamePath, type Detour } from '@/lib/game-detour';
 
 type OpenGame = (gameId: string) => void;
 
@@ -22,11 +22,14 @@ export function useGameDetour(onGone?: () => void): { away: boolean; openGame: O
 
   useEffect(() => {
     if (origin === null) return;
+    const pushed = followDetour({ origin }, navigation.getRootState());
+    let detour: Detour = pushed.status === 'away' ? pushed.detour : { origin };
     return navigation.addListener('state', () => {
-      const status = detourStatus(origin, navigation.getRootState());
-      if (status === 'away') return;
+      const next = followDetour(detour, navigation.getRootState());
+      detour = next.detour;
+      if (next.status === 'away') return;
       setOrigin(null);
-      if (status === 'gone') gone.current?.();
+      if (next.status === 'gone') gone.current?.();
     });
   }, [navigation, origin]);
 

@@ -1,10 +1,7 @@
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
 import { test } from 'node:test';
-import { detourStatus, focusedRouteKey, isGamePath, routeKeyPresent, type NavigationTree } from '../../apps/mobile/src/lib/game-detour';
-
-const require = createRequire(import.meta.url);
-const { StackActions, StackRouter, TabRouter, TabActions } = require('expo-router/build/react-navigation/routers/index.js') as typeof import('expo-router/build/react-navigation/routers');
+import { StackActions, StackRouter, TabActions, TabRouter } from 'expo-router/build/react-navigation/routers/index.js';
+import { followDetour, focusedRouteKey, isGamePath, routeKeyPresent, type Detour, type DetourStatus, type NavigationTree } from '../../apps/mobile/src/lib/game-detour';
 
 const stackNames = ['(tabs)', 'jogos/[id]', 'perfil/[id]'];
 const tabNames = ['inicio', 'clube', 'biblioteca'];
@@ -19,31 +16,65 @@ function appTree() {
   const appState = stack.getInitialState(stackOptions);
   const app = { ...appState, routes: appState.routes.map(route => ({ ...route, state: tabState })) };
   const origin = tabState.routes[tabState.index].key;
-  return { app, origin };
+  return { app, origin, tabState };
 }
 
 function root(app: NavigationTree): NavigationTree {
   return { index: 0, routes: [{ key: 'app-group', state: app }] };
 }
 
+function pushGame(app: ReturnType<typeof appTree>['app']) {
+  const pushed = stack.getStateForAction(app, StackActions.push('jogos/[id]', { id: 'hades' }), stackOptions);
+  assert.ok(pushed);
+  return pushed;
+}
+
+function walk(origin: string, trees: NavigationTree[]): DetourStatus[] {
+  let detour: Detour = { origin };
+  return trees.map(tree => {
+    const next = followDetour(detour, root(tree));
+    detour = next.detour;
+    return next.status;
+  });
+}
+
 test('a sheet stays hidden while the game it opened is on top, and comes back when that game is popped', () => {
   const { app, origin } = appTree();
   assert.equal(focusedRouteKey(root(app)), origin);
-  const pushed = stack.getStateForAction(app, StackActions.push('jogos/[id]', { id: 'hades' }), stackOptions);
-  assert.ok(pushed);
-  assert.equal(detourStatus(origin, root(pushed)), 'away');
+  const pushed = pushGame(app);
   const deeper = stack.getStateForAction(pushed, StackActions.push('perfil/[id]', { id: 'bia' }), stackOptions);
   assert.ok(deeper);
-  assert.equal(detourStatus(origin, root(deeper)), 'away');
-  const popped = stack.getStateForAction(stack.getStateForAction(deeper, StackActions.pop(), stackOptions) ?? deeper, StackActions.pop(), stackOptions);
+  const backToGame = stack.getStateForAction(deeper, StackActions.pop(), stackOptions);
+  assert.ok(backToGame);
+  const popped = stack.getStateForAction(backToGame, StackActions.pop(), stackOptions);
   assert.ok(popped);
-  assert.equal(detourStatus(origin, root(popped)), 'back');
+  assert.deepEqual(walk(origin, [pushed, deeper, backToGame, popped]), ['away', 'away', 'away', 'back']);
+});
+
+test('a sheet on a tab is gone when the game page leaves for another tab, so it does not pop up later', () => {
+  const { app, origin, tabState } = appTree();
+  const pushed = pushGame(app);
+  const popped = stack.getStateForAction(pushed, StackActions.pop(), stackOptions);
+  assert.ok(popped);
+  const otherTab = tabs.getStateForAction(tabState, TabActions.jumpTo('inicio'), tabOptions);
+  assert.ok(otherTab);
+  const dismissed = { ...popped, routes: popped.routes.map(route => ({ ...route, state: otherTab })) };
+  assert.equal(routeKeyPresent(root(dismissed), origin), true);
+  assert.deepEqual(walk(origin, [pushed, dismissed]), ['away', 'gone']);
+});
+
+test('the game page is taken as the target even when the first state seen is already the pushed one', () => {
+  const { app, origin } = appTree();
+  const pushed = pushGame(app);
+  const first = followDetour({ origin }, root(pushed));
+  assert.equal(first.status, 'away');
+  assert.equal(first.detour.target, pushed.routes[1].key);
 });
 
 test('a sheet whose screen left the stack is reported gone so it can close', () => {
   const { app, origin } = appTree();
   const replaced = { ...app, routes: [{ key: 'other-tabs', name: '(tabs)', state: { routes: [{ key: 'inicio-2' }] } }] };
-  assert.equal(detourStatus(origin, root(replaced)), 'gone');
+  assert.equal(walk(origin, [replaced])[0], 'gone');
   assert.equal(routeKeyPresent(root(app), origin), true);
   assert.equal(routeKeyPresent(undefined, origin), false);
 });

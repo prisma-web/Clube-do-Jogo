@@ -16,9 +16,14 @@ export function routeKeyPresent(tree: NavigationTree | undefined, key: string): 
   return Boolean(tree?.routes.some(route => route.key === key || routeKeyPresent(route.state, key)));
 }
 
-export function detourStatus(origin: string, tree: NavigationTree | undefined): DetourStatus {
-  if (focusedRouteKey(tree) === origin) return 'back';
-  return routeKeyPresent(tree, origin) ? 'away' : 'gone';
+export type Detour = { readonly origin: string; readonly target?: string };
+
+export function followDetour(detour: Detour, tree: NavigationTree | undefined): { status: DetourStatus; detour: Detour } {
+  const focused = focusedRouteKey(tree);
+  if (focused === detour.origin) return { status: 'back', detour };
+  const target = detour.target ?? focused;
+  const away = routeKeyPresent(tree, detour.origin) && target !== undefined && routeKeyPresent(tree, target);
+  return { status: away ? 'away' : 'gone', detour: { origin: detour.origin, target } };
 }
 
 export function isGamePath(pathname: string, gameId: string): boolean {
