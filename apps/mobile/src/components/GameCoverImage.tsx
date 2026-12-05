@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { gameLinkLabels } from '@clube-do-jogo/domain';
@@ -47,6 +47,7 @@ export const GameCoverImage = memo(function GameCoverImage({ game, style, opens 
 export function GameInfoButton({ game, style, color }: { game: Pick<CoverGame, 'id' | 'title'>; style?: StyleProp<ViewStyle>; color?: string }) {
   const colors = useThemeColors();
   const openGame = useOpenGame();
+  const tint = color ?? colors.zinc400;
   return (
     <Pressable
       onPress={() => openGame(game.id)}
@@ -55,7 +56,8 @@ export function GameInfoButton({ game, style, color }: { game: Pick<CoverGame, '
       hitSlop={6}
       style={pressedStyle(styles.info, style)}
     >
-      <Ionicons name="information-circle-outline" size={22} color={color ?? colors.zinc400} />
+      <Ionicons name="information-circle-outline" size={18} color={tint} />
+      <Text style={[styles.infoLabel, { color: tint }]} numberOfLines={1}>{gameLinkLabels.view}</Text>
     </Pressable>
   );
 }
@@ -63,5 +65,6 @@ export function GameInfoButton({ game, style, color }: { game: Pick<CoverGame, '
 const styles = StyleSheet.create({
   frame: { overflow: 'hidden' },
   fill: { width: '100%', height: '100%' },
-  info: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  info: { minWidth: 44, minHeight: 44, paddingHorizontal: 2, alignItems: 'center', justifyContent: 'center', gap: 1 },
+  infoLabel: { fontSize: 10, lineHeight: 12, fontWeight: '700' },
 });
