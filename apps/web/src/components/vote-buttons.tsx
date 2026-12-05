@@ -7,7 +7,7 @@ export function VoteButtons({
   counts,
   hideCounts = false,
   closed = false,
-  tinted = false,
+  deck = false,
   wouldPlayBlocked = false,
   onChange,
   className,
@@ -16,7 +16,7 @@ export function VoteButtons({
   counts?: Record<VoteChoice, number>;
   hideCounts?: boolean;
   closed?: boolean;
-  tinted?: boolean;
+  deck?: boolean;
   wouldPlayBlocked?: boolean;
   onChange: (choice: VoteChoice) => void;
   className?: string;
@@ -38,13 +38,13 @@ export function VoteButtons({
               count === undefined ? option.label : `${option.label}: ${count} ${count === 1 ? "voto" : "votos"}`,
               closed && "Ver quem votou",
             ].filter(Boolean).join(". ")}
-            aria-pressed={closed || tinted ? undefined : active}
+            aria-pressed={closed || deck ? undefined : active}
             onClick={() => onChange(option.value)}
             className={cn(
               "flex min-w-0 items-center justify-center rounded-button transition-[background-color,color,transform] duration-150 press:scale-[0.96]",
-              tinted ? "h-14 flex-col gap-0.5 rounded-control" : "hit h-9 gap-1.5 px-1",
+              deck ? "vote-deck-choice h-14 flex-col gap-0.5 rounded-control" : "hit h-9 gap-1.5 px-1",
               option.tone,
-              active || (tinted && !blocked) ? "tone-soft tone-text" : "bg-fill-4 text-label-2 hover:bg-fill-3 hover:text-label",
+              deck ? undefined : active ? "tone-soft tone-text" : "bg-fill-4 text-label-2 hover:bg-fill-3 hover:text-label",
             )}
           >
             <option.Icon aria-hidden className={cn("size-4 shrink-0", hideCounts && "max-[420px]:hidden", active && "fill-current/20", blocked && "opacity-70")} />

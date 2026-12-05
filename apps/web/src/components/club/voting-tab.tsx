@@ -25,7 +25,7 @@ import { cn, formatCycle, shiftMonth } from "@/lib/utils";
 import { useStaleQuery } from "@/hooks/use-stale-query";
 import {
   allVoted,
-  pendingVotesLabel,
+  pendingVotesMessage,
   rankingGroups,
   rankingPointsUnit,
   secretVotingLabels,
@@ -636,11 +636,30 @@ export function VotingTab() {
         <SecretVotingBanner state={privacy.state} onChanged={votePrivacy.setData} />
       )}
 
-      {onBallot && !locked && !votePrivacy.loading && allVoted(progress) && (
+      {onBallot && !locked && !votePrivacy.loading && (allVoted(progress) ? (
         <Notice tone="success" title={votingProgressLabels.allVotedTitle}>
           {votingProgressLabels.allVotedMessage}
         </Notice>
-      )}
+      ) : progress.pending > 0 && (
+        <div role="status" className="card flex items-center gap-3 py-3 pl-4 pr-3">
+          <div className="min-w-0 flex-1">
+            <p className="text-subhead font-semibold text-label">{pendingVotesMessage(progress.pending)}</p>
+            <div
+              aria-hidden
+              className="mt-2 h-1 overflow-hidden rounded-full bg-fill-3"
+            >
+              <div
+                className="h-full rounded-full bg-accent transition-[width] duration-300"
+                style={{ width: `${(progress.voted / progress.total) * 100}%` }}
+              />
+            </div>
+          </div>
+          <Button size="sm" onClick={requestQuickVoting} className="h-9 shrink-0">
+            <Zap aria-hidden className="size-4" />
+            {votingProgressLabels.quickVotingAction}
+          </Button>
+        </div>
+      ))}
 
       {!noCycleYet && !(rankingQuery.data && !ranking.length) && (
         <div className="space-y-3">
@@ -667,7 +686,7 @@ export function VotingTab() {
             className="flex w-full"
           />
           {onBallot && (
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center justify-between gap-2">
               <Chip
                 selected={onlyUnvoted}
                 onClick={() => {
@@ -678,15 +697,8 @@ export function VotingTab() {
                 {votingProgressLabels.unvotedFilter}
                 <span className="tabular">· {progress.pending}</span>
               </Chip>
-              {!locked && progress.pending > 0 && (
-                <Button size="sm" variant="tinted" onClick={requestQuickVoting}>
-                  <Zap aria-hidden className="size-4" />
-                  {votingProgressLabels.quickVoting}
-                  <span className="tabular font-normal">· {pendingVotesLabel(progress.pending)}</span>
-                </Button>
-              )}
               {isAdmin && !isDemo && (
-                <Button size="sm" variant="plain" className="ml-auto" onClick={() => setParticipationOpen(true)}>
+                <Button size="sm" variant="plain" className="-mr-2 h-9" onClick={() => setParticipationOpen(true)}>
                   <Users aria-hidden className="size-4" />
                   {votingProgressLabels.participation}
                 </Button>
