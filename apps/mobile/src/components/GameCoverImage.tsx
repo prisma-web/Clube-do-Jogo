@@ -1,0 +1,67 @@
+import { memo } from 'react';
+import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Image } from 'expo-image';
+import { Ionicons } from '@expo/vector-icons';
+import { gameLinkLabels } from '@clube-do-jogo/domain';
+import { imageArrival } from '@/lib/image-arrival';
+import { gameCoverUrl } from '@/lib/media';
+import { pressedStyle, useThemeColors } from '@/theme';
+import { useOpenGame } from './game-link';
+
+export type CoverGame = { id: string; title: string; image_url: string | null };
+
+export const GameCoverImage = memo(function GameCoverImage({ game, style, opens = true, arrival = false, recycle = false, testID }: {
+  game: CoverGame;
+  style?: StyleProp<ViewStyle>;
+  opens?: boolean;
+  arrival?: boolean;
+  recycle?: boolean;
+  testID?: string;
+}) {
+  const openGame = useOpenGame();
+  const uri = gameCoverUrl(game.image_url);
+  const image = (
+    <Image
+      source={{ uri }}
+      recyclingKey={recycle ? game.id : undefined}
+      style={styles.fill}
+      contentFit="cover"
+      accessible={false}
+      {...(arrival ? imageArrival(uri) : null)}
+    />
+  );
+  if (!opens) return <View style={[styles.frame, style]} testID={testID}>{image}</View>;
+  return (
+    <Pressable
+      onPress={() => openGame(game.id)}
+      accessibilityRole="link"
+      accessibilityLabel={gameLinkLabels.cover(game.title)}
+      testID={testID}
+      style={pressedStyle(styles.frame, style)}
+    >
+      {image}
+    </Pressable>
+  );
+});
+
+export function GameInfoButton({ game, style, color }: { game: Pick<CoverGame, 'id' | 'title'>; style?: StyleProp<ViewStyle>; color?: string }) {
+  const colors = useThemeColors();
+  const openGame = useOpenGame();
+  return (
+    <Pressable
+      onPress={() => openGame(game.id)}
+      accessibilityRole="link"
+      accessibilityLabel={gameLinkLabels.info(game.title)}
+      hitSlop={6}
+      style={pressedStyle(styles.info, style)}
+    >
+      <Ionicons name="information-circle-outline" size={22} color={color ?? colors.zinc400} />
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  frame: { overflow: 'hidden' },
+  fill: { width: '100%', height: '100%' },
+  info: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+});

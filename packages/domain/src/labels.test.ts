@@ -15,6 +15,7 @@ import {
   followResultLabel,
   gameActionLabels,
   gameDescriptionFallback,
+  gameLinkLabels,
   gotyAudienceLabels,
   gotyCategorySectionLabels,
   gotyEventStatusLabels,
@@ -211,4 +212,10 @@ test('voting progress wording', () => {
   assert.equal(votingProgressLabels.expandAll, 'Expandir todos');
   assert.equal(votingProgressLabels.collapseAll, 'Recolher todos');
   assert.equal(quickVotingLimitMessage(3), 'Limite de 3 “Jogaria”. Troque no ranking.');
+});
+
+test('game link wording', () => {
+  assert.equal(gameLinkLabels.view, 'Ver jogo');
+  assert.equal(gameLinkLabels.cover('Hades'), 'Ficha de Hades');
+  assert.equal(gameLinkLabels.info('Hades'), 'Ver jogo: Hades');
 });

@@ -382,3 +382,9 @@ export function pendingVotesLabel(count: number): string {
 export function pendingVotesMessage(count: number): string {
   return `${pendingVotesLabel(count)} para você votar`;
 }
+
+export const gameLinkLabels = {
+  view: 'Ver jogo',
+  cover: (title: string) => `Ficha de ${title}`,
+  info: (title: string) => `Ver jogo: ${title}`,
+} as const;
