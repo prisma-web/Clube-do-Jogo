@@ -25,6 +25,7 @@ import {
   type RetrospectiveYearData,
 } from '@clube-do-jogo/domain';
 import { Avatar } from '@/components/Avatar';
+import { GameInfoButton } from '@/components/GameCoverImage';
 import { voteChoiceIcon } from '@/components/vote-choice-options';
 import { radii, spacing, themedStyles, typography, useThemeColors } from '@/theme';
 import {
@@ -142,8 +143,9 @@ function OverviewCard({ icon, title, index, children }: { icon: keyof typeof Ion
   );
 }
 
-function GameCompareRow({ month, title, coverUrl, left, right, delta, onPress }: {
+function GameCompareRow({ month, gameId, title, coverUrl, left, right, delta, onPress }: {
   month: string;
+  gameId: string;
   title: string;
   coverUrl: string | null;
   left: string;
@@ -155,49 +157,58 @@ function GameCompareRow({ month, title, coverUrl, left, right, delta, onPress }:
   const styles = useStyles();
   const monthLabel = formatMonth(month, { includeYear: false });
   return (
-    <AnimatedPressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={`${title}, ${monthLabel}. ${left}. ${right}${delta ? `. Diferença ${delta}` : ''}. Abrir o ciclo`}
-      style={styles.row}
-    >
-      <Image source={{ uri: gameCoverUrl(coverUrl) }} style={styles.thumbSmall} contentFit="cover" accessible={false} />
-      <View style={styles.rowText}>
-        <Text style={styles.rowKicker}>{monthLabel}</Text>
-        <Text style={styles.rowTitleSmall} numberOfLines={1}>{title}</Text>
-        <Text style={styles.rowMeta} numberOfLines={1}>{left}</Text>
-        <Text style={styles.rowMetaCompare} numberOfLines={1}>{right}</Text>
-      </View>
-      {delta ? <Text style={styles.delta}>{delta}</Text> : null}
-      <Ionicons name="chevron-forward" size={16} color={colors.zinc600} />
-    </AnimatedPressable>
+    <View style={styles.row}>
+      <AnimatedPressable
+        onPress={onPress}
+        accessibilityRole="button"
+        accessibilityLabel={`${title}, ${monthLabel}. ${left}. ${right}${delta ? `. Diferença ${delta}` : ''}. Abrir o ciclo`}
+        style={styles.rowPress}
+      >
+        <Image source={{ uri: gameCoverUrl(coverUrl) }} style={styles.thumbSmall} contentFit="cover" accessible={false} />
+        <View style={styles.rowText}>
+          <Text style={styles.rowKicker}>{monthLabel}</Text>
+          <Text style={styles.rowTitleSmall} numberOfLines={1}>{title}</Text>
+          <Text style={styles.rowMeta} numberOfLines={1}>{left}</Text>
+          <Text style={styles.rowMetaCompare} numberOfLines={1}>{right}</Text>
+        </View>
+        {delta ? <Text style={styles.delta}>{delta}</Text> : null}
+        <Ionicons name="chevron-forward" size={16} color={colors.zinc600} />
+      </AnimatedPressable>
+      <GameInfoButton game={{ id: gameId, title }} />
+    </View>
   );
 }
 
 export function ClubOverview({ data, scale, onOpenMonth }: { data: RetrospectiveYearData; scale: RatingScale; onOpenMonth: (month: string) => void }) {
   const colors = useThemeColors();
   const styles = useStyles();
+  const gameIdByMonth = new Map(data.stages.map(stage => [stage.month, stage.game.id]));
   return (
     <>
       {data.highlights.length ? (
         <OverviewCard icon="trophy-outline" title="Destaques do ano" index={0}>
-          {data.highlights.map(highlight => (
-            <AnimatedPressable
-              key={`${highlight.kind}-${highlight.month}`}
-              onPress={() => onOpenMonth(highlight.month)}
-              accessibilityRole="button"
-              accessibilityLabel={`${retrospectiveHighlightLabels[highlight.kind]}: ${highlight.gameTitle}`}
-              style={styles.row}
-            >
-              <Image source={{ uri: gameCoverUrl(highlight.coverUrl) }} style={styles.thumb} contentFit="cover" accessible={false} />
-              <View style={styles.rowText}>
-                <Text style={styles.rowKicker}>{retrospectiveHighlightLabels[highlight.kind]}</Text>
-                <Text style={styles.rowTitle} numberOfLines={1}>{highlight.gameTitle}</Text>
-                <Text style={styles.rowMeta} numberOfLines={2}>{highlight.valueLabel} · {highlight.detail}</Text>
+          {data.highlights.map(highlight => {
+            const gameId = gameIdByMonth.get(highlight.month);
+            return (
+              <View key={`${highlight.kind}-${highlight.month}`} style={styles.row}>
+                <AnimatedPressable
+                  onPress={() => onOpenMonth(highlight.month)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${retrospectiveHighlightLabels[highlight.kind]}: ${highlight.gameTitle}`}
+                  style={styles.rowPress}
+                >
+                  <Image source={{ uri: gameCoverUrl(highlight.coverUrl) }} style={styles.thumb} contentFit="cover" accessible={false} />
+                  <View style={styles.rowText}>
+                    <Text style={styles.rowKicker}>{retrospectiveHighlightLabels[highlight.kind]}</Text>
+                    <Text style={styles.rowTitle} numberOfLines={1}>{highlight.gameTitle}</Text>
+                    <Text style={styles.rowMeta} numberOfLines={2}>{highlight.valueLabel} · {highlight.detail}</Text>
+                  </View>
+                  <Ionicons name="chevron-forward" size={16} color={colors.zinc600} />
+                </AnimatedPressable>
+                {gameId ? <GameInfoButton game={{ id: gameId, title: highlight.gameTitle }} /> : null}
               </View>
-              <Ionicons name="chevron-forward" size={16} color={colors.zinc600} />
-            </AnimatedPressable>
-          ))}
+            );
+          })}
         </OverviewCard>
       ) : null}
       {data.criteriaLeaders.length ? (
@@ -343,6 +354,7 @@ function ClubCompareCard({ member, club, scale, onOpenMonth }: {
             <GameCompareRow
               key={stage.month}
               month={stage.month}
+              gameId={stage.gameId}
               title={stage.gameTitle}
               coverUrl={stage.coverUrl}
               left={`${subject}: ${progressStatusLabels[stage.myStatus]}${stage.myRating !== null ? ` · ${formatRating(stage.myRating, scale)}` : ''}`}
@@ -435,6 +447,7 @@ function MemberCompareCard({ member, compare, comparison, scale, onOpenMonth, on
             <GameCompareRow
               key={stage.month}
               month={stage.month}
+              gameId={stage.gameId}
               title={stage.gameTitle}
               coverUrl={stage.coverUrl}
               left={`${leftName}: ${progressStatusLabels[stage.leftStatus]}${stage.leftRating !== null ? ` · ${formatRating(stage.leftRating, scale)}` : ''}`}
@@ -630,6 +643,7 @@ const useStyles = themedStyles(colors => ({
   cardHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   cardTitle: { ...typography.h3, color: colors.foreground },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 52 },
+  rowPress: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 52 },
   rowText: { flex: 1, gap: 2 },
   rowKicker: { ...typography.tiny, color: colors.violet300 },
   rowTitle: { ...typography.h3, color: colors.foreground },

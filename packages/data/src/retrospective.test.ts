@@ -72,7 +72,7 @@ const liveRows: Record<string, Result> = {
   club_cycle_events: { data: [{ cycle_month: '2026-10', action: 'game_changed', game_id: 'g-active', previous_game_id: 'g-old', reverted_at: null, created_at: '2026-10-02T00:00:00Z' }] },
   club_rewards: { data: [{ id: 'r1', club_month: '2026-09', code: 'theme-ori', name: 'Floresta de Nibel', description: null, theme_id: 'ori' }] },
   goty_personal_categories: { data: [] },
-  goty_personal_picks: { data: [{ user_id: 'u1', category_id: 'personal2026:meu-goty', game_title: 'Hades', game_image_url: null }] },
+  goty_personal_picks: { data: [{ user_id: 'u1', category_id: 'personal2026:meu-goty', game_id: null, game_title: 'Hades', game_image_url: null }] },
   cycle_note_snapshots: { data: [{ note_id: 'n1', cycle_month: '2026-09', game_id: 'g-closed', user_id: 'u1' }] },
   user_reward_grants: { data: [{ reward_id: 'r1', granted_at: '2026-09-30T00:00:00Z', user_id: 'u1' }] },
   games: {
@@ -137,7 +137,7 @@ test('readYear scopes every query to the year and private tables to the viewer',
   ]]);
   assert.deepEqual(chainOf(calls, 'ranking_snapshots')[0].slice(1), [club, ...range('target_month')]);
   assert.deepEqual(chainOf(calls, 'goty_personal_categories'), [[['select', 'id, name, display_order'], ['eq', 'edition_year', 2026]]]);
-  assert.deepEqual(chainOf(calls, 'goty_personal_picks'), [[['select', 'user_id, category_id, game_title, game_image_url'], ['eq', 'edition_year', 2026], ['in', 'user_id', members]]]);
+  assert.deepEqual(chainOf(calls, 'goty_personal_picks'), [[['select', 'user_id, category_id, game_id, game_title, game_image_url'], ['eq', 'edition_year', 2026], ['in', 'user_id', members]]]);
 
   assert.deepEqual(chainOf(calls, 'cycle_note_snapshots'), [[['select', 'note_id, cycle_month, game_id, user_id'], club, ['eq', 'user_id', 'u1'], ...range('cycle_month')]]);
   assert.deepEqual(chainOf(calls, 'user_reward_grants'), [[['select', 'reward_id, granted_at, user_id'], ['eq', 'user_id', 'u1']]]);
@@ -209,7 +209,7 @@ test('readYear normalizes rows before building the year', async () => {
   assert.deepEqual(me.stages.map(stage => stage.notesCount), [1, 2]);
   assert.equal(me.privateNotesCount, 3);
   assert.deepEqual(me.privateRewardsUnlocked, [{ id: 'r1', name: 'Floresta de Nibel', theme_id: 'ori', club_month: '2026-09' }]);
-  assert.deepEqual(me.gotyPersonalPicks, [{ categoryName: 'Meu GOTY', gameTitle: 'Hades', imageUrl: null }]);
+  assert.deepEqual(me.gotyPersonalPicks, [{ categoryName: 'Meu GOTY', gameId: null, gameTitle: 'Hades', imageUrl: null }]);
   assert.equal(year.personalByUserId.u2.privateNotesCount, null);
   assert.equal(year.personalByUserId.u2.stages[1].myVoteReason, null);
 });
@@ -276,7 +276,7 @@ test('a public read never queries private tables and returns no private fields',
     assert.equal(summary.privateRewardsUnlocked, null);
     assert.ok(summary.stages.every(stage => stage.notesCount === null));
   }
-  assert.deepEqual(year.personalByUserId.u1.gotyPersonalPicks, [{ categoryName: 'Meu GOTY', gameTitle: 'Hades', imageUrl: null }]);
+  assert.deepEqual(year.personalByUserId.u1.gotyPersonalPicks, [{ categoryName: 'Meu GOTY', gameId: null, gameTitle: 'Hades', imageUrl: null }]);
 });
 
 test('a public demo read has no viewer and no private fields', async () => {

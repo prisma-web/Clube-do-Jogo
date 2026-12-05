@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, Animated, Easing, FlatList, Pressable, Text, TextInput, View } from 'react-native';
-import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { Screen } from '@/components/Screen';
@@ -15,6 +14,7 @@ import { Sheet, SheetScrollView } from '@/components/Sheet';
 import { VoteParticipantsSheet } from '@/components/VoteParticipantsSheet';
 import { voteReasonLabel } from '@/components/VoteReasonSheet';
 import { EmptyState, ErrorState, LoadingState } from '@/components/StateViews';
+import { GameCoverImage } from '@/components/GameCoverImage';
 import { formatMonth, shiftMonth } from '@/lib/format';
 import { getRankingFormula } from '@/platform/config';
 import { useClubGameAdminAction } from '@/features/admin';
@@ -43,7 +43,6 @@ import {
   type RankingView,
   type VoteChoice,
 } from '@clube-do-jogo/domain';
-import { gameCoverUrl } from '@/lib/media';
 
 const rankingViews: Array<{ value: RankingView; label: string; icon: keyof typeof Ionicons.glyphMap }> = [
   { value: 'ranking', label: 'Ranking atual', icon: 'reorder-four-outline' },
@@ -214,13 +213,7 @@ function RankingContent() {
     return (
       <View key={item.game.id} style={[styles.game, index > 0 && styles.gameDivider]}>
         <View style={styles.row}>
-          <Pressable
-            onPress={() => router.push({ pathname: '/(app)/jogos/[id]', params: { id: item.game.id } })}
-            accessibilityRole="button"
-            accessibilityLabel={`Ver detalhes de ${item.game.title}`}
-          >
-            <Image source={{ uri: gameCoverUrl(item.game.image_url) }} style={styles.cover} contentFit="cover" accessibilityLabel={`Capa de ${item.game.title}`} />
-          </Pressable>
+          <GameCoverImage game={item.game} style={styles.cover} />
           <View style={styles.info}>
             <View style={styles.titleRow}>
               <Text

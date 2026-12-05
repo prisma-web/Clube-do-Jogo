@@ -142,6 +142,7 @@ export type RetrospectiveKpiId = 'cycles' | 'finished' | 'hours' | 'comments';
 
 export interface RetrospectiveKpiEntry {
   month: string;
+  gameId: string;
   gameTitle: string;
   coverUrl: string | null;
   value: string;
@@ -164,6 +165,7 @@ export function retrospectiveKpis(data: RetrospectiveYearData, member: Retrospec
     const subject = member.isSelf ? 'você' : firstName(member.profile);
     const entry = (stage: RetrospectivePersonalSummary['stages'][number], value: string): RetrospectiveKpiEntry => ({
       month: stage.month,
+      gameId: stage.game.id,
       gameTitle: stage.game.title,
       coverUrl: stage.game.image_url,
       value,
@@ -202,6 +204,7 @@ export function retrospectiveKpis(data: RetrospectiveYearData, member: Retrospec
   }
   const entry = (stage: RetrospectiveStage, value: string): RetrospectiveKpiEntry => ({
     month: stage.month,
+    gameId: stage.game.id,
     gameTitle: stage.game.title,
     coverUrl: stage.game.image_url,
     value,

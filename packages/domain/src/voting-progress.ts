@@ -1,4 +1,5 @@
 import { normalizeAvatarCrop } from './avatar';
+import { toggleId } from './id-set';
 import type { RankingGroup } from './ranking-view';
 import type { AvatarCrop, RankingItem } from './types';
 
@@ -147,10 +148,7 @@ export function everyMemberCollapsed(pending: readonly PendingMember[], collapse
 }
 
 export function toggleMemberCollapsed(collapsed: ReadonlySet<string>, memberId: string): ReadonlySet<string> {
-  const next = new Set(collapsed);
-  if (next.has(memberId)) next.delete(memberId);
-  else next.add(memberId);
-  return next;
+  return toggleId(collapsed, memberId);
 }
 
 export function toggleAllMembersCollapsed(pending: readonly PendingMember[], collapsed: ReadonlySet<string>): ReadonlySet<string> {

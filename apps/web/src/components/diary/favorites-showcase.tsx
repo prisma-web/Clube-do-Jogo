@@ -5,8 +5,8 @@ import { HorizontalScroller } from "@/components/ui/horizontal-scroller";
 import { Poster } from "@/components/ui/poster";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { DiaryGame } from "@/lib/diary";
+import { gameHref } from "@/lib/sections";
 import { cn } from "@/lib/utils";
-import { gameHref } from "./parts";
 
 const FAN_MAX = 3;
 const coverRadius = "rounded-[calc(var(--r-card)-4px)]";

@@ -9,7 +9,8 @@ import {
   type GotyFullState,
   type GotyLeaderboardEntry,
 } from "@clube-do-jogo/domain";
-import { startsPlacement } from "@clube-do-jogo/domain";
+import { gotyGamePageId, startsPlacement } from "@clube-do-jogo/domain";
+import { GameInfoLink } from "@/components/game/game-info-link";
 import { PlacementMedal } from "@/components/placement-medal";
 import { PersonAvatar, PersonLink } from "@/components/person-link";
 import { Avatar } from "@/components/ui/avatar";
@@ -484,8 +485,9 @@ export function GotyGuessSheet({
           {current.nominees.map((nominee) => {
             const chosen = nominee.id === chosenId;
             const isWinner = nominee.id === current.winner_nominee_id;
+            const gameId = gotyGamePageId(nominee.game_id);
             return (
-              <li key={nominee.id} className="min-w-0">
+              <li key={nominee.id} className="relative min-w-0">
                 <button
                   type="button"
                   role="radio"
@@ -526,6 +528,7 @@ export function GotyGuessSheet({
                   </span>
                   {nominee.subtitle && <span className="mt-0.5 line-clamp-1 text-caption text-label-3">{nominee.subtitle}</span>}
                 </button>
+                {gameId && <GameInfoLink gameId={gameId} title={nominee.title} variant="glass" size="sm" className="absolute left-1.5 top-1.5" />}
               </li>
             );
           })}
@@ -694,7 +697,7 @@ function InspectSheet({
                   key={category.id}
                   leading={
                     pick ? (
-                      <NomineeArt title={pick.title} imageUrl={pick.image_url} kind={pick.nominee_kind} compact className="my-1.5 w-9" />
+                      <NomineeArt title={pick.title} imageUrl={pick.image_url} kind={pick.nominee_kind} gameId={gotyGamePageId(pick.game_id)} compact className="my-1.5 w-9" />
                     ) : (
                       <EmptySlot className="my-1.5 w-9" />
                     )

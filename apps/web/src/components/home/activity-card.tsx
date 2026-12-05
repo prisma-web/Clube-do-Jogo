@@ -1,14 +1,16 @@
 "use client";
 
 import { ListOrdered } from "lucide-react";
-import { activityGroupLabel, GAME_STATUS_LABELS, type FriendActivityItem } from "@clube-do-jogo/domain";
+import { activityGroupLabel, GAME_STATUS_LABELS, toggleId, type FriendActivityItem } from "@clube-do-jogo/domain";
 import Link from "@/components/app-link";
 import { CoverStrip } from "@/components/diary/lists";
-import { LogMarks, ReviewText, gameHref, profileHref } from "@/components/diary/parts";
+import { LogMarks, ReviewText, profileHref } from "@/components/diary/parts";
+import { gameHref } from "@/lib/sections";
 import { GameRowBody } from "@/components/game/game-card";
 import { Avatar } from "@/components/ui/avatar";
 import { Disclosure } from "@/components/ui/disclosure";
 import { Poster } from "@/components/ui/poster";
+import { useUrlIdSet } from "@/hooks/use-url-state";
 import { countGames, formatAgo, listPath } from "@/lib/diary";
 import { cn } from "@/lib/utils";
 
@@ -33,30 +35,35 @@ function Byline({ item, verb }: { item: FriendActivityItem; verb: string }) {
 
 export function ListPreview({ list, owner, className }: { list: ListItem["list"]; owner?: string | null; className?: string }) {
   return (
-    <Link href={listPath(list.id)} className={cn("block p-3 transition-colors", className)}>
+    <div className={cn("relative p-3 transition-colors", className)}>
       <CoverStrip covers={list.covers.map((cover) => ({ id: cover.game_id, title: cover.title, image_url: cover.image_url }))} className="max-w-64" />
-      <span className="mt-2.5 block truncate text-headline text-label">{list.title}</span>
-      <span className="mt-0.5 flex min-w-0 items-center gap-2 text-footnote text-label-2">
-        {owner && <span className="truncate">{owner}</span>}
-        <span className="tabular shrink-0">{countGames(list.item_count)}</span>
-        {list.ranked && (
-          <span className="inline-flex shrink-0 items-center gap-1">
-            <ListOrdered aria-hidden className="size-3.5" />
-            Ranqueada
-          </span>
-        )}
-      </span>
-    </Link>
+      <Link href={listPath(list.id)} className="mt-2.5 block after:absolute after:inset-0 after:rounded-[inherit]">
+        <span className="block truncate text-headline text-label">{list.title}</span>
+        <span className="mt-0.5 flex min-w-0 items-center gap-2 text-footnote text-label-2">
+          {owner && <span className="truncate">{owner}</span>}
+          <span className="tabular shrink-0">{countGames(list.item_count)}</span>
+          {list.ranked && (
+            <span className="inline-flex shrink-0 items-center gap-1">
+              <ListOrdered aria-hidden className="size-3.5" />
+              Ranqueada
+            </span>
+          )}
+        </span>
+      </Link>
+    </div>
   );
 }
 
 const GROUP_COVERS = 4;
 
-function RegistroGroup({ group }: { group: NonNullable<LogItem["group"]> }) {
+function RegistroGroup({ id, group }: { id: string; group: NonNullable<LogItem["group"]> }) {
   const rest = group.count - Math.min(GROUP_COVERS, group.items.length);
   const hidden = group.count - group.items.length;
+  const [opened, setOpened] = useUrlIdSet("grupos");
   return (
     <Disclosure
+      open={opened.has(id)}
+      onOpenChange={() => setOpened(toggleId(opened, id))}
       triggerClassName="mt-1.5 rounded-control"
       contentClassName="pt-1"
       summary={
@@ -116,7 +123,7 @@ export function ActivityCard({ item, viewerId }: { item: FriendActivityItem; vie
         {avatar}
         <div className="min-w-0 flex-1">
           <Byline item={item} verb={activityGroupLabel(item.group)} />
-          <RegistroGroup group={item.group} />
+          <RegistroGroup id={item.id} group={item.group} />
         </div>
       </li>
     );
@@ -138,9 +145,7 @@ export function ActivityCard({ item, viewerId }: { item: FriendActivityItem; vie
               {log.platform && <span className="truncate text-footnote text-label-2">{log.platform}</span>}
             </span>
           </div>
-          <Link href={gameHref(game.id)} aria-hidden tabIndex={-1} className="shrink-0 self-start">
-            <Poster src={game.image_url} title={game.title} thumb className="w-14" />
-          </Link>
+          <Poster src={game.image_url} title={game.title} gameId={game.id} hiddenLink thumb className="w-14 self-start" />
         </div>
         {log.review && <ReviewText text={log.review} masked={log.spoiler && item.user.id !== viewerId} clamp className="mt-2.5" />}
       </div>

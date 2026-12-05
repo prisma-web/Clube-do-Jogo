@@ -1,7 +1,5 @@
 "use client";
 
-import { useState } from "react";
-import Link from "@/components/app-link";
 import { ChevronDown, Users } from "lucide-react";
 import {
   everyMemberCollapsed,
@@ -23,6 +21,7 @@ import { Poster } from "@/components/ui/poster";
 import { Sheet } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useStaleQuery } from "@/hooks/use-stale-query";
+import { useUrlIdSet } from "@/hooks/use-url-state";
 import { cn } from "@/lib/utils";
 
 function MemberName({ member, note }: { member: ParticipationMember; note: string }) {
@@ -40,13 +39,11 @@ function PendingMember({
   games,
   collapsed,
   onToggle,
-  onOpenGame,
 }: {
   member: ParticipationMember;
   games: readonly ParticipationGame[];
   collapsed: boolean;
   onToggle: () => void;
-  onOpenGame: () => void;
 }) {
   const listId = `participation-${member.id}`;
   return (
@@ -67,9 +64,7 @@ function PendingMember({
         <ul id={listId} className="flex flex-wrap gap-1.5 pb-3 pl-16 pr-4">
           {games.map((game) => (
             <li key={game.id} className="w-10">
-              <Link href={`/jogos/${game.id}`} onClick={onOpenGame} title={game.title} aria-label={game.title} className="block rounded-[0.375rem] focus-visible:outline-2 focus-visible:outline-accent">
-                <Poster thumb src={game.image_url} title={game.title} className="w-full" />
-              </Link>
+              <Poster thumb src={game.image_url} title={game.title} gameId={game.id} className="w-full" />
             </li>
           ))}
         </ul>
@@ -78,7 +73,7 @@ function PendingMember({
   );
 }
 
-function Participation({ voteMonth, onOpenGame }: { voteMonth: string; onOpenGame: () => void }) {
+function Participation({ voteMonth }: { voteMonth: string }) {
   const { dataClient, user, isDemo } = useApp();
   const query = useStaleQuery(
     `vote-participation:${voteMonth}:${user?.id}`,
@@ -87,7 +82,7 @@ function Participation({ voteMonth, onOpenGame }: { voteMonth: string; onOpenGam
     { staleTime: 0 },
   );
   const data = query.data;
-  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
+  const [collapsed, setCollapsed] = useUrlIdSet("modalCollapsed");
   if (!data)
     return query.status === "error" ? (
       <EmptyState
@@ -114,7 +109,7 @@ function Participation({ voteMonth, onOpenGame }: { voteMonth: string; onOpenGam
       {everyoneVoted(data) && <Notice tone="success" title={votingProgressLabels.everyoneVoted} />}
       {pending.length > 1 && (
         <div className="-mt-1 flex justify-end">
-          <Button size="sm" variant="plain" onClick={() => setCollapsed((current) => toggleAllMembersCollapsed(pending, current))}>
+          <Button size="sm" variant="plain" onClick={() => setCollapsed(toggleAllMembersCollapsed(pending, collapsed))}>
             {allCollapsed ? votingProgressLabels.expandAll : votingProgressLabels.collapseAll}
           </Button>
         </div>
@@ -127,8 +122,7 @@ function Participation({ voteMonth, onOpenGame }: { voteMonth: string; onOpenGam
               member={member}
               games={games}
               collapsed={collapsed.has(member.id)}
-              onToggle={() => setCollapsed((current) => toggleMemberCollapsed(current, member.id))}
-              onOpenGame={onOpenGame}
+              onToggle={() => setCollapsed(toggleMemberCollapsed(collapsed, member.id))}
             />
           ))}
         </ul>
@@ -158,7 +152,7 @@ export function VoteParticipationSheet({
   return (
     <Sheet open={open} onOpenChange={onOpenChange} title={votingProgressLabels.participation}>
       <p className="mb-3 text-footnote text-label-2">{votingProgressLabels.participationDescription}</p>
-      {open && <Participation voteMonth={voteMonth} onOpenGame={() => onOpenChange(false)} />}
+      {open && <Participation voteMonth={voteMonth} />}
     </Sheet>
   );
 }

@@ -41,17 +41,18 @@ export function useLists(ownerId: string | null) {
 
 export function CoverStrip({ covers, className }: { covers: readonly DiaryGame[]; className?: string }) {
   return (
-    <span aria-hidden className={cn("flex", className)}>
+    <span className={cn("flex", className)}>
       {Array.from({ length: 5 }).map((_, index) => {
         const game = covers[index];
         return (
           <span
             key={game?.id || index}
+            aria-hidden={!game || undefined}
             style={{ zIndex: 5 - index }}
-            className={cn("relative block w-[22%] shrink-0 rounded-[8px] ring-2 ring-[var(--bg-2)]", index > 0 && "-ml-[2.5%]")}
+            className={cn("relative block w-[22%] shrink-0 rounded-[8px] ring-2 ring-[var(--bg-2)]", index > 0 && "-ml-[2.5%]", !game && "pointer-events-none")}
           >
             {game ? (
-              <Poster src={game.image_url} title={game.title} thumb className="w-full" />
+              <Poster src={game.image_url} title={game.title} gameId={game.id} thumb className="w-full" />
             ) : (
               <span className="block aspect-[3/4] w-full rounded-[8px] bg-bg-3 shadow-[inset_0_0_0_0.5px_var(--separator)]" />
             )}
@@ -65,24 +66,23 @@ export function CoverStrip({ covers, className }: { covers: readonly DiaryGame[]
 export function ListCard({ list, owner }: { list: ListSummary; owner?: string | null }) {
   return (
     <li className="min-w-0">
-      <Link
-        href={listPath(list.id)}
-        className="card block p-3 transition-[box-shadow,transform] duration-150 hover:shadow-[var(--glass-shadow)] press:scale-[0.99]"
-      >
+      <div className="card relative p-3 transition-[box-shadow,transform] duration-150 hover:shadow-[var(--glass-shadow)] press:scale-[0.99]">
         <CoverStrip covers={list.covers} />
-        <span className="mt-3 block truncate text-headline text-label">{list.title}</span>
-        <span className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-0.5 text-footnote text-label-2">
-          {owner && <span className="truncate">{owner}</span>}
-          <span className="tabular">{countGames(list.item_count)}</span>
-          {list.ranked && (
-            <span className="inline-flex items-center gap-1">
-              <ListOrdered aria-hidden className="size-3.5" />
-              Ranqueada
-            </span>
-          )}
-          <VisibilityTag visibility={list.visibility} />
-        </span>
-      </Link>
+        <Link href={listPath(list.id)} className="mt-3 block after:absolute after:inset-0 after:rounded-[inherit]">
+          <span className="block truncate text-headline text-label">{list.title}</span>
+          <span className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-0.5 text-footnote text-label-2">
+            {owner && <span className="truncate">{owner}</span>}
+            <span className="tabular">{countGames(list.item_count)}</span>
+            {list.ranked && (
+              <span className="inline-flex items-center gap-1">
+                <ListOrdered aria-hidden className="size-3.5" />
+                Ranqueada
+              </span>
+            )}
+            <VisibilityTag visibility={list.visibility} />
+          </span>
+        </Link>
+      </div>
     </li>
   );
 }

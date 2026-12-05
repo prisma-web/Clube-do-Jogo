@@ -4,11 +4,13 @@ import { useEffect, useState } from "react";
 import { Check } from "lucide-react";
 import {
   GOTY_2026_CURATED_CATALOG,
+  gotyGamePageId,
   type GotyPersonalCategory,
   type GotyPersonalPick,
   type GotySearchGameResult,
 } from "@clube-do-jogo/domain";
 import { useApp } from "@/components/app-provider";
+import { GameInfoLink } from "@/components/game/game-info-link";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Notice } from "@/components/ui/form";
@@ -20,6 +22,7 @@ import { ListSkeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useDelayedFlag } from "@/hooks/use-delayed-flag";
+import { useUrlText } from "@/hooks/use-url-state";
 import { apiFetch } from "@/lib/api-client";
 
 const fold = (value: string) => value.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().trim();
@@ -28,6 +31,8 @@ function demoSearch(query: string) {
   const needle = fold(query);
   return GOTY_2026_CURATED_CATALOG.filter((game) => !needle || fold(game.title).includes(needle)).slice(0, 18);
 }
+
+const ALL_YEARS = "todos-os-anos";
 
 type Results = { key: string; items: GotySearchGameResult[]; error: string | null };
 
@@ -47,8 +52,10 @@ export function GotyPickerSheet({
   onClear: () => Promise<void>;
 }) {
   const { isDemo } = useApp();
-  const [query, setQuery] = useState("");
-  const [allYears, setAllYears] = useState(false);
+  const [query, setQuery] = useUrlText("modalQuery");
+  const [yearsParam, setYearsParam] = useUrlText("modalTab");
+  const allYears = yearsParam === ALL_YEARS;
+  const setAllYears = (next: boolean) => setYearsParam(next ? ALL_YEARS : "");
   const [results, setResults] = useState<Results | null>(null);
   const [saving, setSaving] = useState<string | null>(null);
   const debounced = useDebouncedValue(query.trim(), 260);
@@ -82,8 +89,6 @@ export function GotyPickerSheet({
   const searching = useDelayedFlag(open && loading);
 
   function close() {
-    setQuery("");
-    setAllYears(false);
     setResults(null);
     onClose();
   }
@@ -112,7 +117,15 @@ export function GotyPickerSheet({
         {!query && current && (
           <ListSection title="Sua escolha">
             <ListRow
-              leading={<Poster thumb src={currentCover ?? current.game_image_url} title={current.game_title} className="my-1.5 w-10" />}
+              leading={
+                <Poster
+                  thumb
+                  src={currentCover ?? current.game_image_url}
+                  title={current.game_title}
+                  gameId={gotyGamePageId(current.game_id)}
+                  className="my-1.5 w-10"
+                />
+              }
               title={current.game_title}
               trailing={
                 <Button size="sm" variant="destructive" onClick={() => void onClear()}>
@@ -135,10 +148,12 @@ export function GotyPickerSheet({
           <ListSection>
             {results.items.map((game) => {
               const chosen = current?.game_title.toLowerCase() === game.title.toLowerCase();
+              const gameId = gotyGamePageId(game.id);
               return (
                 <ListRow
                   key={`${game.id}:${game.igdb_id ?? ""}`}
                   onClick={saving ? undefined : () => void choose(game)}
+                  aside={gameId && <GameInfoLink gameId={gameId} title={game.title} />}
                   leading={<Poster thumb src={game.image_url} title={game.title} className="my-1.5 w-10" />}
                   title={<span className="line-clamp-2 whitespace-normal">{game.title}</span>}
                   subtitle={[game.eligibility_label, ...(game.genres || []).slice(0, 2)].filter(Boolean).join(" · ")}

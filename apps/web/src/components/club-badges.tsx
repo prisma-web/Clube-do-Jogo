@@ -7,12 +7,12 @@ import {
   clubBadgesEmptyLabel,
   clubBadgeTitle,
   formatMonth,
-  gameCoverUrl,
   type ClubBadge,
   type ClubBadgeKind,
   type ClubBadgesByMember,
 } from '@clube-do-jogo/domain';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Poster } from '@/components/ui/poster';
 import { DelayedSkeleton, Skeleton } from '@/components/ui/skeleton';
 import { useStaleQuery } from '@/hooks/use-stale-query';
 import { useApp } from './app-provider';
@@ -99,7 +99,7 @@ function BadgeCard({ badge }: { badge: ClubBadge }) {
       className="club-badge-card card flex min-w-0 items-center gap-4 p-3"
     >
       <span className="relative shrink-0">
-        <img src={gameCoverUrl(badge.game.image_url)} alt={`Capa de ${badge.game.title}`} className="club-badge-cover h-14 w-[42px] rounded-lg object-cover" />
+        <Poster src={badge.game.image_url} title={badge.game.title} gameId={badge.game.id} thumb className="club-badge-cover w-[42px] rounded-lg" />
         <span aria-hidden className="club-badge-medal absolute -bottom-1.5 -right-2.5 grid size-7 place-items-center rounded-full"><MedalIcon kind={badge.kind} /></span>
       </span>
       <span className="min-w-0 flex-1">

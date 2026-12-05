@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { openGameLabel } from "@clube-do-jogo/domain";
 import {
   admin,
   catalogGame,
@@ -244,8 +245,10 @@ test("the cycle is named by its length: week, any other length, month", async ({
   await page.goto(`/c/${club.slug}?aba=estante`);
   await settle(page);
   const shelf = page.getByRole("tabpanel", { name: "Estante" });
-  await expect(shelf.getByRole("link", { name: /^Capa de Hades/ })).toBeVisible();
-  await expect(shelf.getByRole("link", { name: /^Capa de Portal/ })).toBeVisible();
+  for (const title of ["Hades", "Portal"]) {
+    await expect(shelf.getByRole("link", { name: openGameLabel(title), exact: true })).toHaveAttribute("href", /^\/jogos\//);
+    await expect(shelf.getByRole("link", { name: new RegExp(`^${title} `) })).toHaveAttribute("href", /aba=estante&mes=\d{4}-\d{2}$/);
+  }
 });
 
 test("voting: add a game, vote 'Jogaria', and another member votes from the quick deck", async ({
@@ -306,6 +309,86 @@ test("voting: add a game, vote 'Jogaria', and another member votes from the quic
     memberPage.getByText("1 de 3 votos"),
   ).toBeVisible();
   await memberPage.context().close();
+});
+
+test("'Quem falta votar': a cover opens the game and Back reopens the sheet as it was", async ({
+  page,
+}) => {
+  test.setTimeout(180000);
+  const owner = await createAccount("Apuradora");
+  const first = await createAccount("Votante A");
+  const second = await createAccount("Votante B");
+  await signIn(page, owner);
+  const portal = await catalogGame(page, "Portal");
+  const club = await clubFixture(owner, `Clube Apuracao ${Date.now().toString(36)}`, {
+    members: [first, second],
+    game: portal,
+  });
+
+  await page.goto(`/c/${club.slug}?aba=votacao`);
+  await settle(page);
+  await page.getByRole("button", { name: "Adicionar jogo à votação" }).click();
+  const add = page.getByRole("dialog", { name: "Adicionar jogo à votação" });
+  for (const title of ["Hades", "Celeste"]) {
+    await add.getByRole("searchbox", { name: "Nome do jogo" }).fill(title);
+    await add
+      .getByRole("listitem")
+      .filter({ hasText: new RegExp(`^${title}\\s*\\d{4}`) })
+      .getByRole("button", { name: "Jogaria" })
+      .click();
+    await expect(page.getByRole("main").getByText(title, { exact: true })).toBeVisible();
+  }
+  await add.getByRole("button", { name: "Fechar" }).click();
+  await expect(add).toBeHidden();
+
+  await page.setViewportSize({ width: 390, height: 420 });
+  await page.getByRole("button", { name: "Quem falta votar" }).click();
+  await expect(page).toHaveURL(/[?&]modal=quem-falta-votar/, NAVIGATION);
+  const sheet = page.getByRole("dialog", { name: "Quem falta votar" });
+  const memberA = sheet.getByRole("button", { name: /^Votante A/ });
+  const memberB = sheet.getByRole("button", { name: /^Votante B/ });
+  await expect(memberA).toHaveAttribute("aria-expanded", "true");
+  await memberA.click();
+  await expect(memberA).toHaveAttribute("aria-expanded", "false");
+  await expect(page).toHaveURL(new RegExp(`[?&]modalCollapsed=${first.id}`));
+  await expect(memberB).toHaveAttribute("aria-expanded", "true");
+
+  const body = sheet.locator("[data-sheet-body]");
+  await expect.poll(() => body.evaluate((element) => element.scrollHeight - element.clientHeight)).toBeGreaterThan(20);
+  await body.evaluate((element) => element.scrollTo({ top: element.scrollHeight }));
+  await page.waitForTimeout(400);
+  const inner = await body.evaluate((element) => Math.round(element.scrollTop));
+  expect(inner).toBeGreaterThan(20);
+
+  const cover = sheet.getByRole("link", { name: openGameLabel("Celeste"), exact: true });
+  await expect(cover).toHaveCount(1);
+  await cover.click();
+  await expect(page).toHaveURL(/\/jogos\/[^/?]+$/, NAVIGATION);
+  await expect(page.getByRole("heading", { level: 1, name: "Celeste" })).toBeVisible(NAVIGATION);
+
+  await page.goBack();
+  await expect(sheet).toBeVisible(NAVIGATION);
+  await expect(memberA).toHaveAttribute("aria-expanded", "false");
+  await expect(memberB).toHaveAttribute("aria-expanded", "true");
+  await expect.poll(() => body.evaluate((element) => Math.round(element.scrollTop))).toBe(inner);
+
+  await page.keyboard.press("Escape");
+  await expect(sheet).toBeHidden();
+  await expect(page).not.toHaveURL(/modal=|modalCollapsed=/, NAVIGATION);
+  await page.getByRole("main").getByRole("link", { name: "Hades", exact: true }).click();
+  await expect(page).toHaveURL(/\/jogos\/[^/?]+$/, NAVIGATION);
+  await page.goBack();
+  await expect(page).toHaveURL(new RegExp(`/c/${club.slug}\\?aba=votacao$`), NAVIGATION);
+  await expect(sheet).toBeHidden();
+
+  await page.goto(`/c/${club.slug}?aba=votacao&modalCollapsed=${first.id}`);
+  await settle(page);
+  await expect(sheet).toBeHidden();
+  await page.goto(`/c/${club.slug}?aba=votacao&modal=quem-falta-votar&modalCollapsed=someone-who-left`);
+  await settle(page);
+  await expect(sheet).toBeVisible();
+  await expect(memberA).toHaveAttribute("aria-expanded", "true");
+  await expect(memberB).toHaveAttribute("aria-expanded", "true");
 });
 
 test("conversation: a message reaches the other member and the club preview", async ({

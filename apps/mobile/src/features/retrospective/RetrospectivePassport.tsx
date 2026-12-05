@@ -1,15 +1,14 @@
 import { useState } from 'react';
 import { Pressable, Share, Switch, Text, View } from 'react-native';
-import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import {
-  gameCoverUrl,
   type Game,
   type RatingScale,
   type RetrospectivePersonalSummary,
   type RetrospectiveYearData,
 } from '@clube-do-jogo/domain';
 import { Avatar } from '@/components/Avatar';
+import { GameCoverImage } from '@/components/GameCoverImage';
 import { getCanonicalRetrospectiveUrl } from '@/features/media/canonical-url';
 import { radii, spacing, themedStyles, typography, useThemeColors } from '@/theme';
 import { formatHours, formatScore } from './retrospective-format';
@@ -105,7 +104,7 @@ export function RetrospectivePassport({ data, member, scale }: {
         {games.length ? (
           <View style={styles.covers}>
             {games.map(game => (
-              <Image key={game.id} source={{ uri: gameCoverUrl(game.image_url) }} style={styles.cover} contentFit="cover" accessibilityLabel={`Capa de ${game.title}`} />
+              <GameCoverImage key={game.id} game={game} style={styles.cover} />
             ))}
           </View>
         ) : null}

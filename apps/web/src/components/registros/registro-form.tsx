@@ -24,7 +24,7 @@ import {
   type RegistroForm,
 } from "@clube-do-jogo/domain";
 import Link from "@/components/app-link";
-import { gameHref } from "@/components/diary/parts";
+import { gameHref } from "@/lib/sections";
 import { useMyPlatforms } from "@/components/diary/platforms-sheet";
 import { RatingInput, Stars } from "@/components/diary/stars";
 import { useFavorite } from "@/components/diary/use-favorite";

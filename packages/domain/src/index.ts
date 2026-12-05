@@ -54,4 +54,5 @@ export * from './quick-voting-card';
 export * from './vote-reason';
 export * from './swipe-dismiss';
 export * from './voting-progress';
+export * from './id-set';
 export * from './vote-ledger';

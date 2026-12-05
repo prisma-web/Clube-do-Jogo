@@ -22,6 +22,8 @@ import {
   librarySortModeLabels,
   missingVoteReasonLabel,
   monthClosingLabels,
+  openGameLabel,
+  openGameShortLabel,
   progressStatusLabels,
   ratingCriterionLabels,
   ratingScaleLabels,
@@ -211,4 +213,9 @@ test('voting progress wording', () => {
   assert.equal(votingProgressLabels.expandAll, 'Expandir todos');
   assert.equal(votingProgressLabels.collapseAll, 'Recolher todos');
   assert.equal(quickVotingLimitMessage(3), 'Limite de 3 “Jogaria”. Troque no ranking.');
+});
+
+test('cover link wording', () => {
+  assert.equal(openGameShortLabel, 'Ver jogo');
+  assert.equal(openGameLabel('Hades'), 'Ver o jogo Hades');
 });

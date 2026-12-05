@@ -76,9 +76,24 @@ export function ButtonLink({
   return <Link className={buttonClass({ variant, size, block, className })} {...props} />;
 }
 
+type IconLook = "gray" | "plain" | "tinted" | "glass" | "filled";
+
+function iconButtonClass(look: IconLook, size: "sm" | "md", className?: string) {
+  return cn(
+    "hit grid shrink-0 place-items-center rounded-button transition-[background-color,color,transform] duration-150 press:scale-[0.92] disabled:pointer-events-none disabled:opacity-70",
+    size === "sm" ? "size-8 [&_svg]:size-4" : "size-11 [&_svg]:size-5",
+    look === "gray" && "bg-fill-3 text-label-2 hover:bg-fill-2 hover:text-label",
+    look === "plain" && "text-label-2 hover:bg-fill-4 hover:text-label",
+    look === "tinted" && "bg-accent-soft text-accent-text",
+    look === "filled" && "ui-button-filled",
+    look === "glass" && "glass text-label",
+    className,
+  );
+}
+
 type IconButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {
   label: string;
-  variant?: "gray" | "plain" | "tinted" | "glass" | "filled";
+  variant?: IconLook;
   size?: "sm" | "md";
 };
 
@@ -93,17 +108,19 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(functio
       type={type}
       aria-label={label}
       title={label}
-      className={cn(
-        "hit grid shrink-0 place-items-center rounded-button transition-[background-color,color,transform] duration-150 press:scale-[0.92] disabled:pointer-events-none disabled:opacity-70",
-        size === "sm" ? "size-8 [&_svg]:size-4" : "size-11 [&_svg]:size-5",
-        look === "gray" && "bg-fill-3 text-label-2 hover:bg-fill-2 hover:text-label",
-        look === "plain" && "text-label-2 hover:bg-fill-4 hover:text-label",
-        look === "tinted" && "bg-accent-soft text-accent-text",
-        look === "filled" && "ui-button-filled",
-        look === "glass" && "glass text-label",
-        className,
-      )}
+      className={iconButtonClass(look, size, className)}
       {...props}
     />
   );
 });
+
+export function IconLink({
+  label,
+  hint,
+  variant = "plain",
+  size = "md",
+  className,
+  ...props
+}: React.ComponentProps<typeof Link> & { label: string; hint?: string; variant?: IconLook; size?: "sm" | "md" }) {
+  return <Link aria-label={label} title={hint ?? label} className={iconButtonClass(variant, size, className)} {...props} />;
+}

@@ -37,7 +37,7 @@ import { RowSelect, type SelectOption } from "@/components/ui/select";
 import { Sheet } from "@/components/ui/sheet";
 import { TabPanel } from "@/components/ui/tab-swipe";
 import { useRatingScale } from "@/hooks/use-rating-scale";
-import { replaceUrlParams, useUrlParams } from "@/hooks/use-url-state";
+import { replaceUrlParams, useUrlDialog, useUrlParams } from "@/hooks/use-url-state";
 import { countGames, type DiaryGame } from "@/lib/diary";
 import { useLibrary } from "./use-library";
 
@@ -165,11 +165,12 @@ export const LibraryGames = personal(function LibraryGames() {
   const { filters, setText, keepText, clear } = useFilters();
   const [filtering, setFiltering] = useState(false);
   const [consolesOpen, setConsolesOpen] = useState(false);
-  const [adding, setAdding] = useState(false);
+  const adding = useUrlDialog("adicionar-jogo");
   const shelf = useShelfMove();
   const openAdding = (open: boolean) => {
     shelf.start();
-    setAdding(open);
+    if (open) adding.show();
+    else adding.close();
   };
   const [organizing, setOrganizing] = useState(false);
 
@@ -296,8 +297,9 @@ export const LibraryGames = personal(function LibraryGames() {
       />
       <PlatformsSheet open={consolesOpen} onOpenChange={setConsolesOpen} />
       <FavoritesEditor open={organizing} onOpenChange={setOrganizing} />
-      <Sheet open={adding} onOpenChange={openAdding} title={addTitle}>
+      <Sheet open={adding.open} onOpenChange={openAdding} title={addTitle}>
         <GamePicker
+          restorable
           taken={taken}
           suggestions={filters.favorites ? undefined : []}
           onPick={(game) => (filters.favorites ? actions.setFavorite(game, true) : shelf.add(game, target))}
