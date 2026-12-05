@@ -7,6 +7,7 @@ import darkBramble from '../../../assets/themes/cosmic-campfire/dark-bramble-v1.
 import giantsDeep from '../../../assets/themes/cosmic-campfire/giants-deep-v1.webp';
 import hourglassTwins from '../../../assets/themes/cosmic-campfire/hourglass-twins-v1.webp';
 import quantumMoon from '../../../assets/themes/cosmic-campfire/quantum-moon-v1.webp';
+import islandLeaf from '../../../assets/themes/peaceful-island/leaf.png';
 import retroTechGrid from '../../../assets/themes/retro-tech/retro-tech-grid.png';
 
 import ambienceHearth from '../../../assets/audio/ambience-hearth.m4a';
@@ -27,6 +28,7 @@ export const themeImages = {
   giantsDeep,
   hourglassTwins,
   quantumMoon,
+  islandLeaf,
   retroTechGrid,
 } as const;
 

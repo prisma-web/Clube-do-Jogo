@@ -40,9 +40,11 @@
   --section: #8ed6d3;
   --section-deep: #0f5e55;
 
-  --bubble-mine: #d3ecbd;
+  --bubble-mine: #e2f4c6;
   --theme-shadow: var(--island-step);
-  --theme-pattern: none;
+  --theme-pattern: url('/patterns/peaceful-island-leaf.svg');
+  --theme-pattern-size: 96px 48px;
+  --theme-pattern-opacity: .34;
   --theme-ambient: none;
   --card-shadow: var(--island-step);
   --glass-bg: var(--bg-raised);
@@ -74,16 +76,6 @@
 :root[data-theme='peaceful-island'] .theme-shell[data-section='buscar'] { --section: #a9d97a; --section-deep: #2c5f1f; }
 :root[data-theme='peaceful-island'] .theme-shell[data-section='biblioteca'] { --section: #f7b96a; --section-deep: #7a3d08; }
 :root[data-theme='peaceful-island'] .theme-shell[data-section='inicio'] { --section: #f7d154; --section-deep: #654703; }
-
-:root[data-theme='peaceful-island'] .theme-pattern {
-  opacity: 1;
-  background: #bfe8e4 url('/themes/peaceful-island/shore-mobile.webp') center bottom / cover no-repeat;
-}
-@media (min-aspect-ratio: 1) {
-  :root[data-theme='peaceful-island'] .theme-pattern {
-    background-image: url('/themes/peaceful-island/shore-desktop.webp');
-  }
-}
 
 :root[data-theme='peaceful-island'] :where(.rounded-\[30px\], .rounded-\[32px\], .rounded-\[28px\]) { border-radius: 28px !important; }
 :root[data-theme='peaceful-island'] :where(h1, h2, h3, .font-display) { font-family: var(--theme-font-display); font-weight: 600; }
