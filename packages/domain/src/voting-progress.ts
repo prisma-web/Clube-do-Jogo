@@ -120,3 +120,18 @@ export function participationSections(participation: VoteParticipation): { pendi
     done: members.filter(entry => entry.games.length === 0).map(entry => entry.member),
   };
 }
+
+export function everyMemberCollapsed(pending: readonly PendingMember[], collapsed: ReadonlySet<string>): boolean {
+  return pending.length > 0 && pending.every(entry => collapsed.has(entry.member.id));
+}
+
+export function toggleMemberCollapsed(collapsed: ReadonlySet<string>, memberId: string): ReadonlySet<string> {
+  const next = new Set(collapsed);
+  if (next.has(memberId)) next.delete(memberId);
+  else next.add(memberId);
+  return next;
+}
+
+export function toggleAllMembersCollapsed(pending: readonly PendingMember[], collapsed: ReadonlySet<string>): ReadonlySet<string> {
+  return everyMemberCollapsed(pending, collapsed) ? new Set() : new Set(pending.map(entry => entry.member.id));
+}

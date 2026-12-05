@@ -1,10 +1,15 @@
 "use client";
 
-import { Users } from "lucide-react";
+import { useState } from "react";
+import Link from "next/link";
+import { ChevronDown, Users } from "lucide-react";
 import {
+  everyMemberCollapsed,
   everyoneVoted,
   participationSections,
   pendingVotesLabel,
+  toggleAllMembersCollapsed,
+  toggleMemberCollapsed,
   votingProgressLabels,
   type ParticipationGame,
   type ParticipationMember,
@@ -18,6 +23,7 @@ import { Poster } from "@/components/ui/poster";
 import { Sheet } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useStaleQuery } from "@/hooks/use-stale-query";
+import { cn } from "@/lib/utils";
 
 function MemberName({ member, note }: { member: ParticipationMember; note: string }) {
   return (
@@ -29,22 +35,50 @@ function MemberName({ member, note }: { member: ParticipationMember; note: strin
   );
 }
 
-function PendingMember({ member, games }: { member: ParticipationMember; games: readonly ParticipationGame[] }) {
+function PendingMember({
+  member,
+  games,
+  collapsed,
+  onToggle,
+  onOpenGame,
+}: {
+  member: ParticipationMember;
+  games: readonly ParticipationGame[];
+  collapsed: boolean;
+  onToggle: () => void;
+  onOpenGame: () => void;
+}) {
+  const listId = `participation-${member.id}`;
   return (
-    <li className="space-y-2 px-4 py-3">
-      <MemberName member={member} note={pendingVotesLabel(games.length)} />
-      <ul className="flex flex-wrap gap-1.5 pl-12">
-        {games.map((game) => (
-          <li key={game.id} title={game.title} className="w-10">
-            <Poster thumb src={game.image_url} title={game.title} className="w-full" />
-          </li>
-        ))}
-      </ul>
+    <li>
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={!collapsed}
+        aria-controls={listId}
+        className="flex w-full items-center gap-2 px-4 py-3 text-left transition-colors hover:bg-fill-4 focus-visible:bg-fill-4 focus-visible:outline-none"
+      >
+        <span className="min-w-0 flex-1">
+          <MemberName member={member} note={pendingVotesLabel(games.length)} />
+        </span>
+        <ChevronDown aria-hidden className={cn("size-4 shrink-0 text-label-3 transition-transform", collapsed && "-rotate-90")} />
+      </button>
+      {!collapsed && (
+        <ul id={listId} className="flex flex-wrap gap-1.5 pb-3 pl-16 pr-4">
+          {games.map((game) => (
+            <li key={game.id} className="w-10">
+              <Link href={`/jogos/${game.id}`} onClick={onOpenGame} title={game.title} aria-label={game.title} className="block rounded-[0.375rem] focus-visible:outline-2 focus-visible:outline-accent">
+                <Poster thumb src={game.image_url} title={game.title} className="w-full" />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
     </li>
   );
 }
 
-function Participation({ voteMonth }: { voteMonth: string }) {
+function Participation({ voteMonth, onOpenGame }: { voteMonth: string; onOpenGame: () => void }) {
   const { dataClient, user, isDemo } = useApp();
   const query = useStaleQuery(
     `vote-participation:${voteMonth}:${user?.id}`,
@@ -53,6 +87,7 @@ function Participation({ voteMonth }: { voteMonth: string }) {
     { staleTime: 0 },
   );
   const data = query.data;
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
   if (!data)
     return query.status === "error" ? (
       <EmptyState
@@ -73,13 +108,28 @@ function Participation({ voteMonth }: { voteMonth: string }) {
       </div>
     );
   const { pending, done } = participationSections(data);
+  const allCollapsed = everyMemberCollapsed(pending, collapsed);
   return (
     <div className="space-y-4">
       {everyoneVoted(data) && <Notice tone="success" title={votingProgressLabels.everyoneVoted} />}
+      {pending.length > 1 && (
+        <div className="-mt-1 flex justify-end">
+          <Button size="sm" variant="plain" onClick={() => setCollapsed((current) => toggleAllMembersCollapsed(pending, current))}>
+            {allCollapsed ? votingProgressLabels.expandAll : votingProgressLabels.collapseAll}
+          </Button>
+        </div>
+      )}
       {pending.length > 0 && (
         <ul className="card divide-y divide-separator overflow-hidden">
           {pending.map(({ member, games }) => (
-            <PendingMember key={member.id} member={member} games={games} />
+            <PendingMember
+              key={member.id}
+              member={member}
+              games={games}
+              collapsed={collapsed.has(member.id)}
+              onToggle={() => setCollapsed((current) => toggleMemberCollapsed(current, member.id))}
+              onOpenGame={onOpenGame}
+            />
           ))}
         </ul>
       )}
@@ -108,7 +158,7 @@ export function VoteParticipationSheet({
   return (
     <Sheet open={open} onOpenChange={onOpenChange} title={votingProgressLabels.participation}>
       <p className="mb-3 text-footnote text-label-2">{votingProgressLabels.participationDescription}</p>
-      {open && <Participation voteMonth={voteMonth} />}
+      {open && <Participation voteMonth={voteMonth} onOpenGame={() => onOpenChange(false)} />}
     </Sheet>
   );
 }
