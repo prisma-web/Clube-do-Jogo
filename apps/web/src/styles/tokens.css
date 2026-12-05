@@ -53,6 +53,7 @@
   --accent-solid: var(--accent);
   --accent-soft: color-mix(in srgb, var(--accent) 18%, transparent);
 
+  --sheet: var(--bg);
   --surface-card: var(--bg-2);
   --bubble-mine: color-mix(in srgb, var(--accent) 26%, var(--bg-2));
 

@@ -1,6 +1,7 @@
 :root[data-theme='peaceful-island'] {
   color-scheme: light;
   --bg: #dff1e2;
+  --sheet: #f8ecd2;
   --bg-2: #fff8e7;
   --bg-3: #f5e9c8;
   --bg-raised: #fffbf0;
@@ -149,4 +150,4 @@
 @layer base {
   :root[data-theme='peaceful-island'] :focus-visible { outline-style: dashed; }
 }
-:root[data-theme='peaceful-island'] .ui-sheet { --bg: #fbf1da; }
+:root[data-theme='peaceful-island'] .ui-sheet { --fill: #e0cca3; --fill-2: #e6d4ae; --fill-3: #ecdcb9; --fill-4: #f1e3c4; }
