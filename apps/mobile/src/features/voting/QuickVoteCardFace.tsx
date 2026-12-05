@@ -48,7 +48,7 @@ function Facts({ facts, onArt }: { facts: GameCardFacts; onArt: boolean }) {
   const styles = useStyles();
   const strong = onArt ? colors.white : colors.foreground;
   const soft = onArt ? 'rgba(255,255,255,0.78)' : colors.zinc300;
-  const hasStats = facts.year !== null || facts.hours !== null;
+  const hasStats = facts.hours !== null;
   return (
     <>
       {facts.genres.length ? (
@@ -73,12 +73,6 @@ function Facts({ facts, onArt }: { facts: GameCardFacts; onArt: boolean }) {
       ) : null}
       {hasStats ? (
         <View style={[styles.stats, { borderTopColor: onArt ? 'rgba(255,255,255,0.18)' : colors.hairline }]}>
-          {facts.year !== null ? (
-            <View style={styles.stat}>
-              <Ionicons name="calendar-outline" size={15} color={soft} />
-              <Text style={[styles.statText, { color: strong }]}>{facts.year}</Text>
-            </View>
-          ) : null}
           {facts.hours !== null ? (
             <View style={styles.stat}>
               <Ionicons name="time-outline" size={15} color={soft} />
