@@ -71,3 +71,16 @@ ok("religar o voto secreto começa escondido", (await privacy(member)).state ===
 await owner.c.from("club_settings").update({ secret_voting: false }).eq("club_id", club.id);
 ok("desligado: volta ao aberto", (await privacy(member)).state === "open" && (await others(member)) > 0);
 await svc.from("user_notifications").delete().eq("club_id", club.id).eq("kind", "votes_revealed");
+const participation = await owner.c.rpc("club_vote_participation", { target_club: club.id });
+const ballotGames = new Set((await svc.from("votes").select("game_id").eq("club_id", club.id).eq("vote_month", voteMonth)).data.map((v) => v.game_id));
+ok("participação: admin lê", !participation.error && participation.data.vote_month === voteMonth, participation.error?.message);
+ok("participação: todos os jogos e membros", participation.data?.games.length === ballotGames.size && participation.data?.members.length === members.length);
+const carlaRow = participation.data?.members.find((m) => m.id === member.id);
+const carlaVoted = new Set((await svc.from("votes").select("game_id").eq("club_id", club.id).eq("vote_month", voteMonth).eq("user_id", member.id)).data.map((v) => v.game_id));
+ok("participação: faltas de um membro batem com os votos", carlaRow && carlaRow.missing_game_ids.length === ballotGames.size - carlaVoted.size && carlaRow.missing_game_ids.every((id) => !carlaVoted.has(id)));
+ok("participação: não traz a escolha", !JSON.stringify(participation.data).includes("would_play"));
+const memberParticipation = await member.c.rpc("club_vote_participation", { target_club: club.id });
+ok("participação: membro não lê", Boolean(memberParticipation.error));
+const reason = await member.c.from("votes").upsert({ club_id: club.id, user_id: member.id, game_id: target.game.id, vote_month: voteMonth, choice: "would_not_play", reason: "too_long" }, { onConflict: "club_id,user_id,game_id,vote_month" });
+ok("motivo novo aceito", !reason.error, reason.error?.message);
+await member.c.from("votes").delete().eq("user_id", member.id).eq("game_id", target.game.id).eq("vote_month", voteMonth);

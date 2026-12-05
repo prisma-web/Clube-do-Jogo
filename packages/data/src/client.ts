@@ -11,6 +11,7 @@ import {
   legacyPlaytimePoints,
   normalizeAvatarCrop,
   OPEN_VOTE_PRIVACY,
+  parseVoteParticipation,
   parseVotePrivacy,
   rankingScore,
   shiftMonth,
@@ -38,6 +39,7 @@ import type {
   UserPlatform,
   VoteChoice,
   VoteParticipant,
+  VoteParticipation,
   VotePrivacy,
   VoteReason,
 } from '@clube-do-jogo/domain';
@@ -765,6 +767,16 @@ export class DataClient {
         .rpc('set_club_votes_revealed', { target_club: this.requireClub(operation), revealed });
       if (error) throw error;
       return parseVotePrivacy(data);
+    });
+  }
+
+  async readVoteParticipation(isDemo: boolean): Promise<VoteParticipation> {
+    if (isDemo) return parseVoteParticipation(null);
+    return withDataErrors('ler quem falta votar', 'Não foi possível carregar quem falta votar.', async () => {
+      const { data, error } = await this.client('ler quem falta votar')
+        .rpc('club_vote_participation', { target_club: this.requireClub('ler quem falta votar') });
+      if (error) throw error;
+      return parseVoteParticipation(data);
     });
   }
 

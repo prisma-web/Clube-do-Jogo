@@ -6,12 +6,12 @@ import sharp from 'sharp';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const ink = '#201f2d';
 const buttons = [
-  { x: 0, y: -1, color: '#7a61f8' },
+  { x: 0, y: -1, color: '#9b87ff' },
   { x: 1, y: 0, color: '#23aaa1' },
   { x: 0, y: 1, color: '#fa6b5d' },
   { x: -1, y: 0, color: '#fbb23f' },
 ];
-const regular = { outline: 16, radius: 40, offset: 87 };
+const regular = { outline: 26, radius: 40, offset: 87 };
 const small = { outline: 20, radius: 47, offset: 92 };
 
 const bubble =
@@ -39,15 +39,14 @@ const backdrop = (scale = 1) => {
     }
   }
   return (
-    '<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#4be8ff"/><stop offset="1" stop-color="#12b4e4"/></linearGradient>' +
-    `<rect x="-256" y="-256" width="512" height="512" fill="url(#sky)"/><g opacity=".22" transform="scale(${scale})">${clusters.join('')}</g>`
+    `<rect x="-256" y="-256" width="512" height="512" fill="${ink}"/><g opacity=".05" transform="scale(${scale})">${clusters.join('')}</g>`
   );
 };
 
 const square = (content, half = 256) =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-half} ${-half} ${half * 2} ${half * 2}">${content}</svg>\n`;
 
-const logo = square(mark(regular), 222);
+const logo = square(mark(regular), 232);
 const favicon = square(mark(small), 226);
 const tile = scale => square(backdrop() + scaled(mark(regular), scale));
 
@@ -87,9 +86,9 @@ const files = {
   'apps/web/public/icons/club-do-jogo-badge.png': await png(square(silhouette(small), 222), 96),
   'apps/mobile/assets/icon.png': await png(tile(0.9), 1024, true),
   'apps/mobile/assets/brand/logo.png': await png(logo, 512),
-  'apps/mobile/assets/brand/adaptive-foreground.png': await png(square(scaled(mark(regular), 0.54)), 1024),
+  'apps/mobile/assets/brand/adaptive-foreground.png': await png(square(scaled(mark(regular), 0.6)), 1024),
   'apps/mobile/assets/brand/adaptive-background.png': await png(square(backdrop(2 / 3)), 1024, true),
-  'apps/mobile/assets/brand/adaptive-monochrome.png': await png(square(scaled(silhouette(regular), 0.54)), 1024),
+  'apps/mobile/assets/brand/adaptive-monochrome.png': await png(square(scaled(silhouette(regular), 0.6)), 1024),
   'apps/mobile/assets/brand/notification.png': await png(square(silhouette(small), 222), 96),
 };
 
