@@ -14,13 +14,14 @@ export type NotificationKind =
   | 'ranking_leader'
   | 'vote_threshold'
   | 'follow_request'
-  | 'follow_accepted';
+  | 'follow_accepted'
+  | 'votes_revealed';
 
 export const NOTIFICATION_KINDS: readonly NotificationKind[] = [
   'meeting_proposed', 'meeting_created', 'meeting_scheduled', 'meeting_changed', 'meeting_cancelled',
   'meeting_rsvp_reminder', 'meeting_reminder', 'message_reply', 'message_mention', 'message_new',
   'cycle_started', 'invite_accepted', 'ranking_leader', 'vote_threshold',
-  'follow_request', 'follow_accepted',
+  'follow_request', 'follow_accepted', 'votes_revealed',
 ];
 
 export function isNotificationKind(value: unknown): value is NotificationKind {
@@ -112,6 +113,7 @@ function notificationCardTitle({ kind, payload }: Pick<UserNotification, 'kind' 
     case 'vote_threshold': return 'Novos jogos na votação';
     case 'follow_request': return `${who} quer seguir você`;
     case 'follow_accepted': return `${who} aceitou seu pedido`;
+    case 'votes_revealed': return 'Votos revelados';
     default: return 'Novidade no clube';
   }
 }

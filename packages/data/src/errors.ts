@@ -32,6 +32,8 @@ function errorCode(value: unknown) {
 export const SERVER_RULE_MESSAGES = {
   vote_limit_reached: 'Você já usou todos os seus votos "Jogaria" neste ciclo. Remova um para votar neste jogo.',
   cycle_closed: 'Este ciclo já foi encerrado. Atualize para ver o ciclo atual.',
+  votes_revealed: 'Os votos foram revelados e estão trancados. Um administrador pode escondê-los de novo para liberar mudanças.',
+  secret_voting_off: 'Ative o voto secreto nas configurações do clube primeiro.',
   platform_limit_reached: 'Limite de 100 consoles por conta.',
   note_image_invalid: 'Use uma imagem PNG, JPEG, WebP ou GIF.',
   note_image_too_large: 'A imagem é grande demais. Use uma imagem de até 1 MB.',

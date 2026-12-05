@@ -34,6 +34,7 @@ import {
   spoilerNotificationLabel,
   spoilerTagLabel,
   spoilerVeilLabel,
+  secretVotingLabels,
   voteChoiceLabels,
   voteReasonLabel,
   voteReasonLabels,
@@ -183,4 +184,12 @@ test('pins how following and asking to follow are named', () => {
 
 test('pins who can see a record or a list', () => {
   assert.deepEqual(DIARY_VISIBILITY_LABELS, { public: 'Todos', followers: 'Seguidores', private: 'Só eu' });
+});
+
+test('secret voting wording', () => {
+  assert.equal(secretVotingLabels.setting, 'Voto secreto');
+  assert.equal(secretVotingLabels.reveal, 'Revelar votos');
+  assert.equal(secretVotingLabels.hide, 'Esconder e destrancar');
+  assert.equal(secretVotingLabels.hiddenTitle, 'Votação secreta');
+  assert.equal(secretVotingLabels.revealedTitle, 'Votos revelados');
 });

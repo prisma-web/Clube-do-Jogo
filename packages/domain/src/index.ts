@@ -48,3 +48,4 @@ export * from './registros';
 export * from './profile-genres';
 export * from './profile-view';
 export * from './club-view';
+export * from './vote-privacy';

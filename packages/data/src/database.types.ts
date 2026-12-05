@@ -1190,9 +1190,11 @@ export type Database = {
           default_thread_level: string
           member_invites: boolean
           picture_updated_at: string | null
+          secret_voting: boolean
           timezone: string
           vote_limit: number
           vote_limit_custom: boolean
+          votes_revealed_cycle: string | null
         }
         Insert: {
           active_theme?: string
@@ -1202,9 +1204,11 @@ export type Database = {
           default_thread_level?: string
           member_invites?: boolean
           picture_updated_at?: string | null
+          secret_voting?: boolean
           timezone?: string
           vote_limit?: number
           vote_limit_custom?: boolean
+          votes_revealed_cycle?: string | null
         }
         Update: {
           active_theme?: string
@@ -1214,9 +1218,11 @@ export type Database = {
           default_thread_level?: string
           member_invites?: boolean
           picture_updated_at?: string | null
+          secret_voting?: boolean
           timezone?: string
           vote_limit?: number
           vote_limit_custom?: boolean
+          votes_revealed_cycle?: string | null
         }
         Relationships: [
           {
@@ -1224,6 +1230,13 @@ export type Database = {
             columns: ["club_id"]
             isOneToOne: true
             referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "club_settings_votes_revealed_cycle_fkey"
+            columns: ["votes_revealed_cycle"]
+            isOneToOne: false
+            referencedRelation: "club_cycles"
             referencedColumns: ["id"]
           },
         ]
@@ -3465,6 +3478,7 @@ export type Database = {
         Returns: Json
       }
       club_role: { Args: { target_club: string }; Returns: string }
+      club_vote_privacy: { Args: { target_club: string }; Returns: Json }
       complete_club_meeting: { Args: { target_meeting: string }; Returns: Json }
       complete_user_push_job: {
         Args: { delivered: boolean; error_code?: string; target_job: string }
@@ -4010,6 +4024,10 @@ export type Database = {
       set_club_picture_url: {
         Args: { picture_url: string; target_club: string }
         Returns: string
+      }
+      set_club_votes_revealed: {
+        Args: { revealed: boolean; target_club: string }
+        Returns: Json
       }
       set_favorite_games: { Args: { game_ids: string[] }; Returns: Json }
       set_goty_category_winner: {
