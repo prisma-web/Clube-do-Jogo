@@ -70,6 +70,7 @@ test.describe('touch', () => {
 test('swiping a toast over the quick voting deck closes only the toast', async ({ page }) => {
   await page.goto('/c/clube-do-jogo?aba=votacao');
   const deck = page.getByRole('dialog', { name: 'Votação rápida' });
+  await expect(deck.getByRole('heading', { level: 3 })).toBeVisible();
   await deck.getByRole('button', { name: 'Jogaria' }).click({ force: true });
   const toast = page.locator('.ui-toast');
   await expect(toast).toContainText('Limite de');
