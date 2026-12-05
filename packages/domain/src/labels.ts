@@ -388,3 +388,4 @@ export function pendingVotesLabel(count: number): string {
 export function pendingVotesMessage(count: number): string {
   return `${pendingVotesLabel(count)} para você votar`;
 }
+

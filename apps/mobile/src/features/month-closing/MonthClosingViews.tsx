@@ -1,13 +1,11 @@
 import { useMemo } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
-import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import {
   formatRating,
   buildClubShelf,
   formatClosingScore,
-  gameCoverUrl,
   monthClosingHighlightText,
   monthClosingLabels,
   monthClosingNextText,
@@ -21,6 +19,7 @@ import {
   type MonthStoryMilestoneKind,
 } from '@clube-do-jogo/domain';
 import { Avatar } from '@/components/Avatar';
+import { GameCoverImage } from '@/components/GameCoverImage';
 import { useRatingScale } from '@/hooks/use-rating-scale';
 import { useApp } from '@/state/app-provider';
 import { useClubCycles } from '@/state/club-queries';
@@ -41,7 +40,7 @@ export function MonthClosingPost({ month }: { month: string }) {
     <View accessibilityLabel={`Fechamento de ${closing.label}`} testID="month-closing-post">
       <View style={styles.post}>
         <View style={styles.postHeader}>
-          <Image source={{ uri: gameCoverUrl(closing.game.image_url) }} style={styles.postCover} contentFit="cover" />
+          <GameCoverImage game={closing.game} style={styles.postCover} />
           <View style={styles.flex}>
             <Text style={styles.postAuthor}>{closing.monthName} fechou</Text>
             <Text style={styles.muted}>{closing.game.title}</Text>
@@ -85,7 +84,7 @@ export function ClubShelfEntry() {
         <Text style={styles.muted} numberOfLines={1}>Último: {last.game!.title}</Text>
       </View>
       <View style={styles.entryCovers}>
-        {closed.slice(-3).map((box, index) => <Image key={box.month} source={{ uri: gameCoverUrl(box.game!.image_url) }} style={[styles.entryCover, index > 0 && styles.entryCoverOverlap]} contentFit="cover" />)}
+        {closed.slice(-3).map((box, index) => <GameCoverImage key={box.month} game={box.game!} opens={false} style={[styles.entryCover, index > 0 && styles.entryCoverOverlap]} />)}
       </View>
       <Ionicons name="chevron-forward" size={16} color={colors.zinc500} />
     </Pressable>
@@ -104,7 +103,7 @@ export function ClubShelf({ boxes, selectedMonth, onSelect }: { boxes: ClubShelf
             <View key={box.month} style={styles.shelfSlot}>
               {box.closed && box.game ? (
                 <Pressable onPress={() => onSelect(box.month)} accessibilityRole="button" accessibilityState={{ selected }} accessibilityLabel={`${box.label}: ${box.game.title}`} testID={`shelf-box-${box.month}`} style={[styles.shelfBox, selected && styles.shelfBoxSelected]}>
-                  <Image source={{ uri: gameCoverUrl(box.game.image_url) }} style={styles.fill} contentFit="cover" />
+                  <GameCoverImage game={box.game} opens={false} style={styles.fill} />
                 </Pressable>
               ) : (
                 <View accessible accessibilityLabel={`${box.label}: em andamento`} style={[styles.shelfBox, styles.shelfBoxOpen]}>
@@ -139,7 +138,7 @@ export function MonthBackCover({ closing }: { closing: MonthClosing }) {
   return (
     <View accessibilityLabel={`Contracapa de ${closing.label}`} testID="month-back-cover" style={styles.backCover}>
       <View style={styles.backTop}>
-        <Image source={{ uri: gameCoverUrl(closing.game.image_url) }} style={styles.backImage} contentFit="cover" />
+        <GameCoverImage game={closing.game} style={styles.backImage} testID="month-back-cover-game" />
         <View style={[styles.flex, styles.backInfo]}>
           <Text style={styles.muted}>{monthClosingSubtitle(closing)}</Text>
           <Text style={styles.backTitle}>{closing.game.title}</Text>

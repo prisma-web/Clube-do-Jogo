@@ -1,8 +1,6 @@
-import { useState } from 'react';
+import { useState, type Dispatch, type SetStateAction } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
-import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
 import {
   everyMemberCollapsed,
   everyoneVoted,
@@ -13,30 +11,31 @@ import {
   votingProgressLabels,
 } from '@clube-do-jogo/domain';
 import { Avatar } from '@/components/Avatar';
+import { GameCoverImage } from '@/components/GameCoverImage';
 import { Sheet, SheetScrollView } from '@/components/Sheet';
 import { EmptyState, ErrorState, LoadingState } from '@/components/StateViews';
-import { gameCoverUrl } from '@/lib/media';
 import { useVoteParticipation } from '@/state/queries';
 import { decorSquare, radii, spacing, themedStyles, typography } from '@/theme';
 
 export function VoteParticipationSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
+  function close() {
+    setCollapsed(new Set());
+    onClose();
+  }
   return (
-    <Sheet visible={visible} title={votingProgressLabels.participation} description={votingProgressLabels.participationDescription} onClose={onClose}>
-      {visible ? <Participation onClose={onClose} /> : null}
+    <Sheet visible={visible} title={votingProgressLabels.participation} description={votingProgressLabels.participationDescription} onClose={close}>
+      {visible ? <Participation collapsed={collapsed} setCollapsed={setCollapsed} /> : null}
     </Sheet>
   );
 }
 
-function Participation({ onClose }: { onClose: () => void }) {
+function Participation({ collapsed, setCollapsed }: {
+  collapsed: ReadonlySet<string>;
+  setCollapsed: Dispatch<SetStateAction<ReadonlySet<string>>>;
+}) {
   const styles = useStyles();
-  const router = useRouter();
   const query = useVoteParticipation();
-  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
-
-  function openGame(gameId: string) {
-    onClose();
-    router.push({ pathname: '/(app)/jogos/[id]', params: { id: gameId } });
-  }
 
   function content() {
     if (query.isPending) return <LoadingState />;
@@ -77,11 +76,7 @@ function Participation({ onClose }: { onClose: () => void }) {
               </Pressable>
               {isCollapsed ? null : (
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.covers}>
-                  {games.map(game => (
-                    <Pressable key={game.id} onPress={() => openGame(game.id)} accessibilityRole="link" accessibilityLabel={game.title}>
-                      <Image source={{ uri: gameCoverUrl(game.image_url) }} style={styles.cover} contentFit="cover" />
-                    </Pressable>
-                  ))}
+                  {games.map(game => <GameCoverImage key={game.id} game={game} style={styles.cover} />)}
                 </ScrollView>
               )}
             </View>

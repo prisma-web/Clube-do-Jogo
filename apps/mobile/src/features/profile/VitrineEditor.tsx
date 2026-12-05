@@ -428,6 +428,7 @@ function EditorBody({ ref, userId, options, suggested, made, followsFavorites, i
                 key={game.id}
                 game={game}
                 onPress={full ? undefined : () => add(game.id)}
+                coverOpens={false}
                 accessibilityLabel={`Adicionar ${game.title} à capa`}
                 trailing={<Ionicons name="add-circle-outline" size={24} color={full ? colors.zinc600 : colors.violet400} />}
               />

@@ -16,13 +16,15 @@ import {
   type StaffPostCard,
 } from '@clube-do-jogo/domain';
 import { Avatar } from '@/components/Avatar';
+import { GameCoverImage } from '@/components/GameCoverImage';
 import { GameListRow } from '@/components/GameListRow';
+import { useOpenGame } from '@/components/game-link';
 import { Sheet, SheetFlatList } from '@/components/Sheet';
 import { Stars } from '@/features/diary/Rating';
 import { TgaEmblem, gotyColors } from '@/features/goty';
 import { formatCeremonyDate } from '@/features/goty/goty-logic';
 import { imageArrival } from '@/lib/image-arrival';
-import { gameCoverUrl, mediaUrl } from '@/lib/media';
+import { mediaUrl } from '@/lib/media';
 import { GOTY_ROUTE } from '@/lib/nav-intent';
 import { useApp } from '@/state/app-provider';
 import { nextMeeting, useClubCycles, useClubMeetings } from '@/state/club-queries';
@@ -42,16 +44,16 @@ export function ClubStrip() {
     ? `Encontro ${formatDayMonth(dayKey(meeting.starts_at))}, ${formatTime(meeting.starts_at)}`
     : meeting ? 'Encontro com data em votação' : game?.title;
   return (
-    <Pressable onPress={() => navigate('/(app)/(tabs)/clube')} accessibilityRole="link" style={pressedStyle(styles.strip)}>
-      {game
-        ? <Image source={{ uri: gameCoverUrl(game.image_url) }} style={styles.stripCover} contentFit="cover" accessibilityLabel={game.title} />
-        : <View style={styles.stripCover} />}
-      <View style={styles.text}>
-        <Text style={styles.strong} numberOfLines={1}>{club?.name ?? 'Meu clube'}</Text>
-        <Text style={styles.detail} numberOfLines={1}>{when ?? ' '}</Text>
-      </View>
-      <Ionicons name="chevron-forward" size={18} color={colors.zinc400} />
-    </Pressable>
+    <View style={styles.strip}>
+      {game ? <GameCoverImage game={game} style={styles.stripCover} /> : <View style={styles.stripCover} />}
+      <Pressable onPress={() => navigate('/(app)/(tabs)/clube')} accessibilityRole="link" style={pressedStyle(styles.stripLink)}>
+        <View style={styles.text}>
+          <Text style={styles.strong} numberOfLines={1}>{club?.name ?? 'Meu clube'}</Text>
+          <Text style={styles.detail} numberOfLines={1}>{when ?? ' '}</Text>
+        </View>
+        <Ionicons name="chevron-forward" size={18} color={colors.zinc400} />
+      </Pressable>
+    </View>
   );
 }
 
@@ -106,54 +108,55 @@ function UserAvatar({ user }: { user: CommunityLog['user'] }) {
 
 function GroupCard({ item, group }: { item: CommunityLog; group: NonNullable<CommunityLog['group']> }) {
   const styles = useStyles();
-  const { push } = useRouter();
   const [open, setOpen] = useState<boolean | null>(null);
   const { user } = item;
   const label = activityGroupLabel(group);
   const covers = group.items.slice(0, GROUP_COVERS);
   const hidden = group.count - covers.length;
   const unlisted = group.count - group.items.length;
+  const openList = () => setOpen(true);
   return (
     <View style={styles.log}>
       <UserAvatar user={user} />
-      <Pressable
-        onPress={() => setOpen(true)}
-        accessibilityRole="button"
-        accessibilityLabel={`${user.name} ${label}. Ver a lista`}
-        style={pressedStyle(styles.group)}
-      >
-        <Text style={styles.detail} numberOfLines={2}>
-          <Text style={styles.name}>{user.name}</Text>
-          {` ${label}`}
-        </Text>
+      <View style={styles.group}>
+        <Pressable onPress={openList} accessibilityRole="button" accessibilityLabel={`${user.name} ${label}. Ver a lista`} style={pressedStyle()}>
+          <Text style={styles.detail} numberOfLines={2}>
+            <Text style={styles.name}>{user.name}</Text>
+            {` ${label}`}
+          </Text>
+        </Pressable>
         <View style={styles.covers}>
-          {covers.map(({ id, game }) => (
-            <Image key={id} source={{ uri: gameCoverUrl(game.image_url) }} recyclingKey={game.id} style={styles.logCover} contentFit="cover" />
-          ))}
-          {hidden > 0 ? <Text style={styles.strong}>{`+${hidden}`}</Text> : null}
+          {covers.map(({ id, game }) => <GameCoverImage key={id} game={game} recycle style={styles.logCover} />)}
+          {hidden > 0 ? (
+            <Pressable onPress={openList} accessibilityRole="button" accessibilityLabel={`Ver os outros ${countGames(hidden)}`} hitSlop={8} style={pressedStyle()}>
+              <Text style={styles.strong}>{`+${hidden}`}</Text>
+            </Pressable>
+          ) : null}
         </View>
-        <Text style={styles.detail}>{formatAgo(item.created_at)}</Text>
-      </Pressable>
+        <Pressable onPress={openList} accessible={false} style={pressedStyle()}>
+          <Text style={styles.detail}>{formatAgo(item.created_at)}</Text>
+        </Pressable>
+      </View>
       {open === null ? null : <Sheet visible={open} title={user.name} description={label} onClose={() => setOpen(false)} fullHeight>
-        <SheetFlatList
-          data={group.items}
-          keyExtractor={entry => entry.id}
-          contentContainerStyle={styles.groupList}
-          renderItem={({ item: { game, log } }) => (
-            <GameListRow
-              game={game}
-              status={log.status_after}
-              rating={log.rating}
-              onPress={() => {
-                setOpen(false);
-                push({ pathname: '/(app)/jogos/[id]', params: { id: game.id } });
-              }}
-            />
-          )}
-          ListFooterComponent={unlisted > 0 ? <Text style={styles.groupRest}>{`e mais ${countGames(unlisted)}`}</Text> : null}
-        />
+        <GroupList items={group.items} unlisted={unlisted} />
       </Sheet>}
     </View>
+  );
+}
+
+function GroupList({ items, unlisted }: { items: NonNullable<CommunityLog['group']>['items']; unlisted: number }) {
+  const styles = useStyles();
+  const openGame = useOpenGame();
+  return (
+    <SheetFlatList
+      data={items}
+      keyExtractor={entry => entry.id}
+      contentContainerStyle={styles.groupList}
+      renderItem={({ item: { game, log } }) => (
+        <GameListRow game={game} status={log.status_after} rating={log.rating} onPress={() => openGame(game.id)} />
+      )}
+      ListFooterComponent={unlisted > 0 ? <Text style={styles.groupRest}>{`e mais ${countGames(unlisted)}`}</Text> : null}
+    />
   );
 }
 
@@ -183,7 +186,7 @@ function SingleLogCard({ item }: { item: CommunityLog }) {
           ) : null}
           <Text style={styles.detail}>{formatAgo(item.created_at)}</Text>
         </View>
-        <Image source={{ uri: gameCoverUrl(game.image_url) }} recyclingKey={game.id} style={styles.logCover} contentFit="cover" />
+        <GameCoverImage game={game} opens={false} recycle style={styles.logCover} />
       </Pressable>
     </View>
   );
@@ -208,6 +211,7 @@ const gotyStyles = StyleSheet.create({
 
 const useStyles = themedStyles((colors, { decor }) => ({
   strip: { height: 68, flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.md, marginBottom: spacing.md, borderRadius: radii.lg, backgroundColor: colors.card, ...decorSquare(decor) },
+  stripLink: { flex: 1, alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   stripCover: { width: 36, height: 48, borderRadius: radii.sm, backgroundColor: colors.zinc900 },
   text: { flex: 1, minWidth: 0, gap: 2 },
   strong: { fontSize: 15, fontWeight: '700', color: colors.foreground },

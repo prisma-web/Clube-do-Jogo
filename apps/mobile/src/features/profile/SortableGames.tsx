@@ -1,11 +1,10 @@
 import { useCallback, useEffect, type ReactNode } from 'react';
 import { Text, View, type AccessibilityActionEvent } from 'react-native';
-import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { runOnJS, useAnimatedStyle, useSharedValue, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
 import { moveItem } from '@clube-do-jogo/domain';
-import { gameCoverUrl } from '@/lib/media';
+import { GameCoverImage } from '@/components/GameCoverImage';
 import { radii, spacing, themedStyles, useNativeTheme, useThemeColors } from '@/theme';
 import type { VitrineGame } from './VitrineBand';
 import { movePositions, orderFromPositions, reorderSlot } from './vitrine-geometry';
@@ -14,8 +13,9 @@ const ROW_HEIGHT = 66;
 const GRIP_SLOP = 3;
 const SETTLE = { damping: 28, stiffness: 300, overshootClamping: true } as const;
 
-export function SortableGames({ games, selectedId = null, dimmed, onReorder, renderAction, onDragging }: {
+export function SortableGames({ games, selectedId = null, dimmed, opensGames = false, onReorder, renderAction, onDragging }: {
   games: VitrineGame[];
+  opensGames?: boolean;
   selectedId?: string | null;
   dimmed?: ReadonlySet<string>;
   onReorder: (ids: string[]) => void;
@@ -63,6 +63,7 @@ export function SortableGames({ games, selectedId = null, dimmed, onReorder, ren
           onDrop={drop}
           onMove={direction => onReorder(moveItem(ids, index, index + direction))}
           dimmed={dimmed?.has(game.id) ?? false}
+          opens={opensGames}
           action={renderAction(game)}
         />
       ))}
@@ -70,7 +71,7 @@ export function SortableGames({ games, selectedId = null, dimmed, onReorder, ren
   );
 }
 
-function SortableRow({ game, index, count, selected, positions, animate, dragId, dragY, startSlot, onLift, onDrop, onMove, dimmed, action }: {
+function SortableRow({ game, index, count, selected, positions, animate, dragId, dragY, startSlot, onLift, onDrop, onMove, dimmed, opens, action }: {
   game: VitrineGame;
   index: number;
   count: number;
@@ -84,6 +85,7 @@ function SortableRow({ game, index, count, selected, positions, animate, dragId,
   onDrop: (ids: string[]) => void;
   onMove: (direction: -1 | 1) => void;
   dimmed: boolean;
+  opens: boolean;
   action: ReactNode;
 }) {
   const styles = useGameRowStyles();
@@ -148,7 +150,7 @@ function SortableRow({ game, index, count, selected, positions, animate, dragId,
           <Ionicons name="reorder-three" size={22} color={colors.zinc500} />
         </View>
       </GestureDetector>
-      <Image source={{ uri: gameCoverUrl(game.image_url) }} style={[styles.cover, selected && styles.coverSelected, dimmed && styles.dimmed]} contentFit="cover" />
+      <GameCoverImage game={game} opens={opens} style={[styles.cover, selected && styles.coverSelected, dimmed && styles.dimmed]} />
       <Text style={[styles.rowTitle, dimmed && styles.dimmed]} numberOfLines={1}>{game.title}</Text>
       {action}
     </Animated.View>

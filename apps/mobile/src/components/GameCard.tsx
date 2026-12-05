@@ -1,14 +1,12 @@
 import { memo } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import type { GameStatus } from '@clube-do-jogo/domain';
 import { gameStatusMeta } from '@/features/diary/status-meta';
-import { imageArrival } from '@/lib/image-arrival';
-import { gameCoverUrl } from '@/lib/media';
 import type { DiaryGame } from '@/state/diary-queries';
 import { pressedStyle, radii, spacing, themedStyles, useThemeColors } from '@/theme';
 import { HOLD_MS } from '@/lib/motion';
+import { GameCoverImage } from './GameCoverImage';
 import { GameMeta } from './GameMeta';
 
 export interface GameItem {
@@ -29,7 +27,6 @@ export const GameCard = memo(function GameCard({ game, status, rating, rank, not
   const colors = useThemeColors();
   const styles = useStyles();
   const meta = status ? gameStatusMeta(colors)[status] : null;
-  const cover = gameCoverUrl(game.image_url);
   return (
     <View style={{ width }}>
       <Pressable
@@ -41,7 +38,7 @@ export const GameCard = memo(function GameCard({ game, status, rating, rank, not
         style={pressedStyle(styles.press)}
       >
         <View style={styles.cover}>
-          <Image source={{ uri: cover }} recyclingKey={game.id} style={styles.image} contentFit="cover" {...imageArrival(cover)} />
+          <GameCoverImage game={game} opens={false} arrival recycle style={styles.image} />
           {meta ? (
             <View style={[styles.badge, styles.status]}>
               <Ionicons name={meta.icon} size={14} color={meta.color} />
