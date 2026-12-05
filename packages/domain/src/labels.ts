@@ -371,6 +371,10 @@ export const votingProgressLabels = {
   collapseAll: 'Recolher todos',
 } as const;
 
+export function quickVotingLimitMessage(limit: number): string {
+  return `Limite de ${limit} “Jogaria”. Troque no ranking.`;
+}
+
 export function pendingVotesLabel(count: number): string {
   return count === 1 ? 'Falta 1 jogo' : `Faltam ${count} jogos`;
 }

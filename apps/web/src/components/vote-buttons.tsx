@@ -31,13 +31,12 @@ export function VoteButtons({
               key={option.value}
               type="button"
               data-choice={option.value}
-              disabled={blocked}
-              title={blocked ? "Você já usou todos os seus votos “Jogaria” neste ciclo." : undefined}
+              aria-disabled={blocked || undefined}
               aria-label={option.label}
               onClick={() => onChange(option.value)}
               className={cn("vote-deck-choice group flex w-16 flex-col items-center gap-1.5", option.tone)}
             >
-              <span className="vote-deck-disc grid size-16 place-items-center rounded-full transition-[background-color,color,transform,box-shadow] duration-150 group-enabled:group-active:scale-[0.92]">
+              <span className="vote-deck-disc grid size-16 place-items-center rounded-full transition-[background-color,color,transform,box-shadow] duration-150 group-active:scale-[0.92]">
                 <option.Icon aria-hidden className="size-7" strokeWidth={1.75} />
               </span>
               <span className="text-footnote text-label-2">{option.label}</span>
