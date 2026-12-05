@@ -16,6 +16,7 @@ export interface ThemeMedals {
 export interface ThemeFinish {
   card: ViewStyle | null;
   primary: ViewStyle | null;
+  secondaryButton?: ViewStyle;
   choiceHalo: boolean;
   medals: ThemeMedals;
 }
@@ -90,6 +91,7 @@ export const themeFinishes: Record<ThemeId, ThemeFinish> = {
   'peaceful-island': {
     card: null,
     primary: null,
+    secondaryButton: { borderWidth: 0, backgroundColor: '#a5dcda', boxShadow: '0px 3px 0px #72b8b5' },
     choiceHalo: false,
     medals: {
       frame: {

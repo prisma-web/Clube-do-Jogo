@@ -19,6 +19,7 @@
   --surface-card: linear-gradient(180deg, rgb(211 181 99 / 6%), transparent) 0 0 / 100% 72px no-repeat, var(--bg-2);
   --button-fill: linear-gradient(106deg, transparent 34%, rgb(255 252 230 / 36%) 45%, transparent 56%), linear-gradient(180deg, #f3dc94, #d9b254 42%, #bb8a31) #d9b254;
   --button-ink: #1f1404;
+  --button-soft-shadow: inset 0 0 0 1px rgb(216 186 105 / 30%), inset 0 1px 0 rgb(255 248 214 / 14%);
   --button-shadow: inset 0 0 0 1px #8f661f, inset 0 2px 0 rgb(255 248 214 / 72%), inset 0 -2px 0 rgb(104 69 14 / 45%);
   --choice-shadow: inset 0 0 0 1px rgb(211 181 99 / 16%);
   --choice-on-edge: 1px;

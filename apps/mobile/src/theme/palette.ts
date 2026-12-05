@@ -225,13 +225,13 @@ const nier: ThemeColors = {
 };
 
 const crossing: ThemeColors = {
-  background: '#bfe8e4',
+  background: '#dff1e2',
   foreground: '#4a3726',
   surface: '#fff8e7',
   surfaceSoft: '#fcf3dc',
   surfaceSofter: '#fffbef',
   surfaceDeep: '#f5e9c8',
-  bubble: '#e2f4c6',
+  bubble: '#cdeaa9',
   selected: '#fff8e7',
   card: '#fff8e7',
   hairline: 'rgba(138,90,52,0.22)',

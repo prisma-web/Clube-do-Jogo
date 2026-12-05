@@ -9,10 +9,10 @@ export type ButtonSize = "sm" | "md" | "lg";
 
 const variants: Record<ButtonVariant, string> = {
   filled: "ui-button-filled",
-  tinted: "bg-accent-soft text-accent-text hover:bg-[color-mix(in_srgb,var(--accent)_26%,transparent)]",
-  gray: "bg-fill-3 text-label hover:bg-fill-2",
+  tinted: "ui-button-soft ui-button-tinted bg-accent-soft text-accent-text hover:bg-[color-mix(in_srgb,var(--accent)_26%,transparent)]",
+  gray: "ui-button-soft bg-fill-3 text-label hover:bg-fill-2",
   plain: "bg-transparent text-accent-text hover:bg-fill-4",
-  destructive: "tone-negative tone-text bg-[color-mix(in_srgb,var(--red)_16%,transparent)] hover:bg-[color-mix(in_srgb,var(--red)_24%,transparent)]",
+  destructive: "ui-button-soft ui-button-destructive tone-negative tone-text bg-[color-mix(in_srgb,var(--red)_16%,transparent)] hover:bg-[color-mix(in_srgb,var(--red)_24%,transparent)]",
   glass: "glass text-label",
 };
 

@@ -254,6 +254,9 @@
     }
   }
 }
+.ui-sheet {
+  --bg: var(--sheet);
+}
 .ui-sheet[data-state="open"] {
   animation: ui-sheet-in 400ms var(--ease-sheet);
 }

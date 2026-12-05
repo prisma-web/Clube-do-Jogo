@@ -73,7 +73,7 @@ Cada arquivo tem: (1) bloco de sementes (inclui os ajustes de contraste), (2) va
 | Clube Neon (`original`, padrão) | escuro | preto profundo, verde-limão de sinal chapado (a cor da marca), grade neutra sutil, vidro limpo. Sementes em `:root`. |
 | Deluxe | escuro | preto de colecionador, ouro, serifa Georgia nos títulos, raios contidos, treliça art déco contínua (losangos com estrela) no fundo. |
 | Retro Tech | claro | papel técnico, Geist Mono, raios de 2 px, sombras duras, caixa alta no conteúdo. |
-| Ilha Pacífica | claro | vida tranquila numa ilha: praia desfocada ao fundo, cadernetas creme com "degrau" chapado embaixo (sem vidro nem brilho), tinta marrom, verde-água e sol, Fredoka nos títulos, títulos e aba ativa na cor de cada seção, tab bar e sidebar como placas creme com bolha de sol na aba ativa. Original: nenhum nome, logo, personagem ou asset de franquia. |
+| Ilha Pacífica | claro | vida tranquila numa ilha: fundo verde claro com ondas abstratas, gavetas creme, cadernetas creme com "degrau" chapado embaixo (sem vidro nem brilho), tinta marrom, verde-água e sol, Fredoka nos títulos, títulos e aba ativa na cor de cada seção, tab bar e sidebar como placas creme com bolha de sol na aba ativa. Original: nenhum nome, logo, personagem ou asset de franquia. |
 | Bosque Luminoso | escuro | noite azul, floresta pintada, vaga-lumes, luz ciano, títulos em Palatino. |
 | Fogueira Cósmica | escuro | observatório de campo: fogueira laranja contra o cosmos, ciano de sinal, Nunito nos títulos, cenas animadas (`cosmic-*`). Ver [theme-cosmic-campfire.md](theme-cosmic-campfire.md). |
 

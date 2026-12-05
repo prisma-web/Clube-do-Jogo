@@ -21,7 +21,7 @@ export function ThemeBackdrop() {
       {scene === 'ori' ? <OriScene live={false} /> : null}
       {scene === 'cosmic' ? <CosmicScene live={false} /> : null}
       {scene === 'crossing'
-        ? <Image source={themeImages.islandLeaf} resizeMode="repeat" style={styles.pattern} />
+        ? <Image source={themeImages.islandWaves} resizeMode="repeat" style={styles.pattern} />
         : <View style={styles.scrim} />}
     </View>
   );

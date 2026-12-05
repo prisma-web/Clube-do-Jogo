@@ -9,7 +9,7 @@ const CARD_SEPARATION = 1.1;
 
 function declarations(file: string) {
   const css = readFileSync(new URL(file, styles), 'utf8');
-  const blocks = css.matchAll(/^:root[^{]*\{([^}]*)\}/gm);
+  const blocks = css.matchAll(/^:root(?:\([^{]*\)|[^\s{(])*\s*\{([^}]*)\}/gm);
   return Object.fromEntries(Array.from(blocks).flatMap(([, body]) => Array.from(body.matchAll(/(--[\w-]+):\s*([^;]+);/g), ([, name, value]) => [name, value])));
 }
 
@@ -60,12 +60,12 @@ for (const theme of themes) {
       const ratio = contrastRatio(color(front), color(back));
       if (ratio < minimum) failures.push(`${front} on ${back}: ${ratio.toFixed(2)} < ${minimum}`);
     };
-    for (const surface of ['--bg', '--bg-2', '--bg-3', '--bg-raised']) {
+    for (const surface of ['--bg', '--sheet', '--bg-2', '--bg-3', '--bg-raised']) {
       for (const text of ['--label', '--label-2', '--label-3', '--accent-text']) check(text, surface, CONTRAST_BODY_TEXT);
     }
     for (const surface of ['--bg-2', '--bg-raised']) check('--label-4', surface, CONTRAST_LARGE_TEXT);
     check('--accent-fg', '--accent-solid', CONTRAST_BODY_TEXT);
-    check('--bg-2', '--bg', CARD_SEPARATION);
+    for (const surface of ['--bg', '--sheet']) check('--bg-2', surface, CARD_SEPARATION);
     assert.deepEqual(failures, []);
   });
 }

@@ -2,6 +2,8 @@ import type { ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useUiSignal } from '@/features/themes/scene-context';
 import { controlTextStyle, decorInk, decorInkText, decorOutline, decorSquare, radii, spacing, themedStyles, useThemeColors, type ThemeColors } from '@/theme';
+import { themeFinishes } from '@/theme/finish';
+import { useThemeId } from '@/theme/theme-context';
 
 type Variant = 'primary' | 'secondary' | 'danger' | 'ghost';
 
@@ -38,6 +40,7 @@ const pairStyles = StyleSheet.create({
 export function Button({ label, onPress, variant = 'primary', disabled, loading, icon, accessibilityLabel, style }: ButtonProps) {
   const colors = useThemeColors();
   const styles = useStyles();
+  const { secondaryButton } = themeFinishes[useThemeId()];
   const isDisabled = disabled || loading;
   const look = disabled && !loading && variant !== 'ghost' ? 'secondary' : variant;
   const playSignal = useUiSignal();
@@ -54,6 +57,7 @@ export function Button({ label, onPress, variant = 'primary', disabled, loading,
       style={({ pressed }) => [
         styles.base,
         styles[look],
+        variant === 'secondary' && !isDisabled && secondaryButton,
         isDisabled && styles.disabled,
         pressed && !isDisabled && styles.pressed,
         style,
