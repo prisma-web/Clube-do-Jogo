@@ -25,7 +25,7 @@ import { useVotePrivacy } from "@/hooks/use-vote-privacy";
 import { useBackDismiss } from "@/hooks/use-back-dismiss";
 import { createClient } from "@/lib/supabase/client";
 import { fetchRankingData, usedWouldPlayVotes } from "@/lib/data";
-import { onQuickVotingRequest } from "@/lib/quick-voting";
+import { onQuickVotingRequest, setQuickVotingOpen } from "@/lib/quick-voting";
 import { trackVote, useVoteLedger, voteBallot } from "@/lib/vote-ledger";
 import { upsertVote } from "@/lib/votes";
 import { isVoteLimitError } from "@/lib/club-errors";
@@ -248,6 +248,10 @@ export function QuickVotingDeck() {
   const visible = Boolean(clubId && card && !isHistorical);
   const done = Boolean(clubId && !card && finished && !isHistorical);
   const open = visible || done;
+  useEffect(() => {
+    setQuickVotingOpen(open);
+    return () => setQuickVotingOpen(false);
+  }, [open]);
   const [shown, setShown] = useState(card);
   if (visible && card !== shown) setShown(card);
   useBackDismiss(open, close);

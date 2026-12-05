@@ -43,7 +43,7 @@ import {
 import { SecretVotingBanner } from "@/components/club/secret-voting";
 import { useVotePrivacy } from "@/hooks/use-vote-privacy";
 import { VoteParticipationSheet } from "@/components/club/vote-participation";
-import { requestQuickVoting } from "@/lib/quick-voting";
+import { isQuickVotingOpen, requestQuickVoting } from "@/lib/quick-voting";
 import { trackVote, voteBallot } from "@/lib/vote-ledger";
 import { upsertVote } from "@/lib/votes";
 import { useApp } from "@/components/app-provider";
@@ -574,7 +574,7 @@ export function VotingTab() {
     const previous = lastProgress.current;
     const current = { ballot: progressKey, total: progress.total, voted: progress.voted, pending: progress.pending };
     lastProgress.current = current;
-    if (justFinishedVoting(previous, current)) toast.show({ message: votingProgressLabels.allVotedTitle });
+    if (justFinishedVoting(previous, current) && !isQuickVotingOpen()) toast.show({ message: votingProgressLabels.allVotedTitle });
   }, [loaded, progress.pending, progress.total, progress.voted, progressKey, toast]);
   const onBallot = !noCycleYet && loaded && ranking.length > 0;
   const cycleLabel = formatCycle(cycles, selectedMonth);

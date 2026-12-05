@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { quickDeckCards, voteSaved, voteStarted, type RankingItem } from '@clube-do-jogo/domain';
+import { createVoteLedgerStore, quickDeckCards, voteSaved, voteStarted, type RankingItem } from '@clube-do-jogo/domain';
 import { demoGames } from '@clube-do-jogo/domain/demo';
 import { unvotedRankingItem } from '../../apps/mobile/src/state/optimistic-ranking';
-import { createVoteLedgerStore } from '../../apps/mobile/src/state/vote-ledger';
 
 const ballot = '0:me:club:2026-12:false';
 

@@ -8,3 +8,13 @@ export function onQuickVotingRequest(listener: () => void) {
   window.addEventListener(QUICK_VOTING_EVENT, listener);
   return () => window.removeEventListener(QUICK_VOTING_EVENT, listener);
 }
+
+let quickVotingOpen = false;
+
+export function setQuickVotingOpen(open: boolean) {
+  quickVotingOpen = open;
+}
+
+export function isQuickVotingOpen() {
+  return quickVotingOpen;
+}
