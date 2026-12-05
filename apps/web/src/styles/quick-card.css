@@ -49,6 +49,7 @@
   will-change: transform, opacity;
 }
 .qc-under { z-index: 1; }
+.qc-still { will-change: auto; }
 .qc-fx.qc-hot,
 .qc-band.qc-hot .qc-layer {
   -webkit-mask-image: radial-gradient(ellipse 36% 32% at 50% 50%, #000 0%, rgb(0 0 0 / 0.6) 42%, rgb(0 0 0 / 0.22) 100%);

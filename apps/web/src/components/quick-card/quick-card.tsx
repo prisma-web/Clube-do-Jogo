@@ -1,7 +1,7 @@
 "use client";
 
 import type { CSSProperties, ReactNode } from "react";
-import { motion, motionValue, useTransform, type MotionValue } from "motion/react";
+import { motion, useTransform, type MotionValue } from "motion/react";
 import { Gamepad2 } from "lucide-react";
 import {
   gameCardFacts,
@@ -21,9 +21,20 @@ export type CardTilt = {
   readonly mag: MotionValue<number>;
 };
 
-export const RESTING_TILT: CardTilt = { nx: motionValue(0), ny: motionValue(0), mag: motionValue(0) };
+function layerStyle(spec: FoilLayer): CSSProperties {
+  return {
+    background: spec.background || undefined,
+    mixBlendMode: spec.blend as CSSProperties["mixBlendMode"],
+    backgroundBlendMode: spec.backgroundBlend,
+  };
+}
 
-function Moving({ spec, tilt, className, style }: { spec: FoilLayer; tilt: CardTilt; className: string; style?: CSSProperties }) {
+function Moving({ spec, tilt, className }: { spec: FoilLayer; tilt?: CardTilt; className: string }) {
+  if (!tilt) return <div aria-hidden className={cn(className, "qc-still")} style={{ ...layerStyle(spec), opacity: spec.o0 }} />;
+  return <LiveLayer spec={spec} tilt={tilt} className={className} />;
+}
+
+function LiveLayer({ spec, tilt, className }: { spec: FoilLayer; tilt: CardTilt; className: string }) {
   const x = useTransform(tilt.nx, (v) => `${(spec.mx * v).toFixed(2)}%`);
   const y = useTransform(tilt.ny, (v) => `${(spec.my * v).toFixed(2)}%`);
   const opacity = useTransform(tilt.mag, (m) => spec.o0 + (spec.o1 - spec.o0) * m);
@@ -32,10 +43,7 @@ function Moving({ spec, tilt, className, style }: { spec: FoilLayer; tilt: CardT
       aria-hidden
       className={className}
       style={{
-        ...style,
-        background: spec.background || undefined,
-        mixBlendMode: spec.blend as CSSProperties["mixBlendMode"],
-        backgroundBlendMode: spec.backgroundBlend,
+        ...layerStyle(spec),
         x,
         y,
         opacity,
@@ -47,7 +55,7 @@ function Moving({ spec, tilt, className, style }: { spec: FoilLayer; tilt: CardT
 function Shell({ edge, edgeBoost, tilt, className, children }: {
   edge: string;
   edgeBoost?: boolean;
-  tilt: CardTilt;
+  tilt?: CardTilt;
   className?: string;
   children: ReactNode;
 }) {
@@ -62,7 +70,7 @@ function Shell({ edge, edgeBoost, tilt, className, children }: {
   );
 }
 
-function Glare({ tilt }: { tilt: CardTilt }) {
+function Glare({ tilt }: { tilt?: CardTilt }) {
   return GLARE_LAYERS.map((spec) => <Moving key={spec.className} spec={spec} tilt={tilt} className={cn("qc-fx", spec.className)} />);
 }
 
@@ -73,7 +81,7 @@ export function QuickCardFront({
   cover,
   layout,
   ratio,
-  tilt = RESTING_TILT,
+  tilt,
 }: {
   game: CardGame;
   cover: string | null;
@@ -208,7 +216,7 @@ export function QuickCardFront({
   );
 }
 
-export function QuickCardBack({ tilt = RESTING_TILT }: { tilt?: CardTilt }) {
+export function QuickCardBack({ tilt }: { tilt?: CardTilt }) {
   return (
     <Shell edge={holoEdge(250, 125)} tilt={tilt}>
       <div className="qc-face qc-back" aria-hidden>

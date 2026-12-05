@@ -825,7 +825,7 @@ function DeckCard({
         className={cn("relative h-full touch-none select-none", top && "cursor-grab active:cursor-grabbing")}
       >
         <motion.div style={{ rotateX, rotateY, transformPerspective: 900 }} className="relative h-full will-change-transform">
-          <QuickCardFront game={game} {...art} tilt={tilt} />
+          <QuickCardFront game={game} {...art} tilt={top || flying ? tilt : undefined} />
           <motion.div
             aria-hidden
             initial={false}
