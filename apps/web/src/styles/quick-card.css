@@ -98,6 +98,10 @@
   paint-order: stroke fill;
   text-shadow: 0 0.075em 0 #06060b, 0 0.15em 0.4em rgb(0 0 0 / 0.62);
 }
+.qc-title.qc-l {
+  -webkit-text-stroke: 0;
+  text-shadow: 0 0.04em 0.03em rgb(0 0 0 / 0.6), 0 0.1em 0.3em rgb(0 0 0 / 0.55), 0 0.2em 0.8em rgb(0 0 0 / 0.5);
+}
 .qc-gold .qc-title { color: #fff1c4; }
 
 .qc-content {

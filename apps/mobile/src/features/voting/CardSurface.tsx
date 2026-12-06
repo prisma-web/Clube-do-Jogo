@@ -121,7 +121,7 @@ export function Lettered({ children, size, style, numberOfLines, color = '#fffff
   color?: string;
   outline?: number;
 }) {
-  const d = Math.max(0.6, size * outline);
+  const d = outline === 0 ? 0 : Math.max(0.6, size * outline);
   const base = [style, { fontSize: size }];
   return (
     <View>
@@ -132,7 +132,7 @@ export function Lettered({ children, size, style, numberOfLines, color = '#fffff
       >
         {children}
       </Text>
-      {OUTLINE_DIRECTIONS.map(([x, y]) => (
+      {d === 0 ? null : OUTLINE_DIRECTIONS.map(([x, y]) => (
         <Text key={`${x}:${y}`} style={[base, styles.copy, { color: INK, left: x * d, right: -x * d, top: y * d }]} numberOfLines={numberOfLines} aria-hidden>
           {children}
         </Text>
