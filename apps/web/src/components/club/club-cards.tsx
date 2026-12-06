@@ -4,7 +4,7 @@ import { CalendarDays, ChevronRight, MessageCircle } from "lucide-react";
 import { groupThreadMessages, spoilerTagLabel } from "@clube-do-jogo/domain";
 import Link from "@/components/app-link";
 import { useApp } from "@/components/app-provider";
-import { MessageFrame, MessageRow } from "@/components/conversation/message-row";
+import { MessageFrame, MessageQuote, MessageRow } from "@/components/conversation/message-row";
 import type { useThread } from "@/components/conversation/use-thread";
 import {
   ChangedPill,
@@ -185,6 +185,7 @@ export function ConversationCard({
                       timeLabel={formatRelative(message.created_at)}
                       className="max-w-[80%]"
                     >
+                      {message.parent && <MessageQuote parent={message.parent} myId={profile?.id} inCard mine={mine} />}
                       <Link
                         href={`${base}/conversa`}
                         className="[overflow-wrap:anywhere] after:absolute after:inset-0 after:content-['']"

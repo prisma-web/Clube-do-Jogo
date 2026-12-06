@@ -12,7 +12,6 @@ import {
   rankingPlacements,
   secretVotingLabels,
   rankingPointsUnit,
-  spoilerTagLabel,
   startsPlacement,
   type ClubComment,
   type ClubTab,
@@ -32,6 +31,7 @@ import { CycleHero, type ProgressRow } from '@/features/club/CycleHero';
 import { NextMeeting } from '@/features/club/NextMeeting';
 import { Stars } from '@/features/diary/Rating';
 import { MessageBubble } from '@/features/timeline/MessageBubble';
+import { commentQuote, previewMessageRows, previewText } from '@/features/timeline/message-rows';
 import { useSectionTab } from '@/hooks/use-section-tab';
 import { useApp } from '@/state/app-provider';
 import { nextMeeting, useClubCycles, useClubMeetings } from '@/state/club-queries';
@@ -261,17 +261,18 @@ function ConversationPreview({ comments, loading }: { comments: ClubComment[] | 
   const styles = useStyles();
   const { userId } = useApp();
   if (loading && !comments) return <LoadingState label="Carregando conversa…" />;
-  const latest = [...(comments ?? [])].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 3).reverse();
+  const latest = previewMessageRows(comments ?? [], 3);
   if (!latest.length) return <Text style={styles.muted}>Ninguém escreveu ainda.</Text>;
   return (
     <View>
-      {latest.map(comment => (
+      {latest.map(({ key, comment, parent, first }) => (
         <MessageBubble
-          key={comment.id}
+          key={key}
           mine={comment.user_id === userId}
-          first
+          first={first}
           author={comment.profile}
-          body={comment.spoiler ? spoilerTagLabel(comment.spoiler.hint) : comment.body}
+          quote={commentQuote(parent)}
+          body={previewText(comment)}
           time={comment.created_at}
           lines={2}
         />

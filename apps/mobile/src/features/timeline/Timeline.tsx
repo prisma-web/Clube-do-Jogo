@@ -30,7 +30,7 @@ import { useProgress } from '@/state/queries';
 import { pressedStyle, radii, spacing, themedStyles, typography, useThemeColors } from '@/theme';
 import { MessageBubble } from './MessageBubble';
 import { MessageComposer, type SpoilerDraft } from './MessageComposer';
-import { messageRows, type MessageRowItem } from './message-rows';
+import { authorName, commentQuote, messageRows, previewText, type MessageRowItem } from './message-rows';
 import { ReactionPickerSheet, ReactionsListSheet } from './ReactionSheets';
 
 const REACTION_LIMIT = 10;
@@ -42,9 +42,6 @@ type Layer = { kind: 'menu' | 'react' | 'reactions' | 'delete'; comment: ClubCom
 type Draft = { kind: 'reply' | 'edit'; comment: ClubComment };
 
 const rowKey = (item: MessageRowItem) => item.key;
-const authorName = (comment: ClubComment) => comment.profile?.name || 'Membro';
-const previewText = (comment: ClubComment) => (comment.spoiler ? spoilerTagLabel(comment.spoiler.hint) : comment.body);
-
 export function Timeline(props: TimelineProps) {
   const { sessionEpoch, selectedMonth } = useAppInternal();
   return <Discussion key={`${sessionEpoch}:${props.gameId}:${props.clubMonth || selectedMonth}`} {...props} />;
@@ -284,7 +281,7 @@ const Message = memo(function Message({ comment, parent, first, mine, visibility
       first={first}
       author={comment.profile}
       badge={first && !mine ? <BadgeMedal userId={comment.user_id} /> : null}
-      quote={parent ? { name: authorName(parent), text: previewText(parent) } : null}
+      quote={commentQuote(parent)}
       body={comment.body}
       veil={visibility === 'hidden' ? (
         <Pressable onPress={() => onReveal(comment.id)} accessibilityRole="button" accessibilityLabel={spoilerVeilLabel(hint)} testID={`comment-spoiler-${comment.id}`} style={pressedStyle(styles.veil)}>
