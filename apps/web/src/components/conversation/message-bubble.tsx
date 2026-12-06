@@ -10,7 +10,7 @@ import { PersonLink } from "@/components/person-link";
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
 import { isPendingMessage, type ThreadMessage } from "@/lib/conversation";
 import { cn } from "@/lib/utils";
-import { MessageFrame, MessageRow } from "./message-row";
+import { MessageFrame, MessageQuote, MessageRow } from "./message-row";
 
 export const QUICK_REACTIONS = ["👍", "❤️", "😂", "😮", "😢", "🔥"] as const;
 
@@ -100,24 +100,7 @@ export const MessageBubble = memo(function MessageBubble({
             }}
             className={cn("transition-shadow duration-300", highlighted && "shadow-[inset_0_0_0_2px_var(--accent)]")}
           >
-            {message.parent && !deleted && (
-              <a
-                href={`#message-${message.parent.id}`}
-                onClick={(event) => {
-                  event.preventDefault();
-                  event.stopPropagation();
-                  actions.onJump(message.parent!.id);
-                }}
-                className="mb-1.5 mt-0.5 block min-w-0 whitespace-normal rounded-[min(var(--r-card),0.625rem)] bg-fill-3 px-2.5 py-1.5 text-left"
-              >
-                <span className="block truncate text-footnote font-medium text-accent-text">
-                  {message.parent.user_id === myId ? "Você" : message.parent.name}
-                </span>
-                <span className="line-clamp-2 text-footnote text-label [overflow-wrap:anywhere]">
-                  {message.parent.deleted ? "Mensagem apagada" : message.parent.preview}
-                </span>
-              </a>
-            )}
+            {message.parent && !deleted && <MessageQuote parent={message.parent} myId={myId} mine={mine} onJump={actions.onJump} />}
             {deleted ? (
               <span className="text-callout italic text-label-2">Mensagem apagada</span>
             ) : spoiler === "hidden" ? (

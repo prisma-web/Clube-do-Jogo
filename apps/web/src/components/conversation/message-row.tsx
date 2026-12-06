@@ -1,6 +1,7 @@
 import { Clock3 } from "lucide-react";
 import { PersonAvatar, PersonLink, type PersonRef } from "@/components/person-link";
 import { Bubble } from "@/components/ui/bubble";
+import type { ThreadMessage } from "@/lib/conversation";
 import { formatClock } from "@/lib/when";
 import { cn } from "@/lib/utils";
 
@@ -71,5 +72,48 @@ export function MessageFrame({
         </span>
       </span>
     </Bubble>
+  );
+}
+
+export function MessageQuote({
+  parent,
+  myId,
+  inCard = false,
+  mine = false,
+  onJump,
+}: {
+  parent: NonNullable<ThreadMessage["parent"]>;
+  myId?: string | null;
+  inCard?: boolean;
+  mine?: boolean;
+  onJump?: (id: string) => void;
+}) {
+  const className = cn(
+    "mb-1.5 mt-0.5 block min-w-0 whitespace-normal rounded-[min(var(--r-card),0.625rem)] px-2.5 py-1.5 text-left",
+    inCard && !mine ? "bg-fill-2" : "bg-fill-3",
+  );
+  const content = (
+    <>
+      <span className="block truncate text-footnote font-medium text-accent-text">
+        {parent.user_id === myId ? "Você" : parent.name}
+      </span>
+      <span className={cn(inCard ? "line-clamp-1" : "line-clamp-2", "text-footnote text-label [overflow-wrap:anywhere]")}>
+        {parent.deleted ? "Mensagem apagada" : parent.preview}
+      </span>
+    </>
+  );
+  if (!onJump) return <span className={className}>{content}</span>;
+  return (
+    <a
+      href={`#message-${parent.id}`}
+      onClick={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        onJump(parent.id);
+      }}
+      className={className}
+    >
+      {content}
+    </a>
   );
 }
