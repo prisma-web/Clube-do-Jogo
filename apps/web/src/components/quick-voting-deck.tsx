@@ -60,7 +60,7 @@ import { apiFetch } from "@/lib/api-client";
 import { useQuietOptimistic } from "./ui/optimistic";
 import { useToast } from "./ui/toast";
 import { keepOpenOnToast } from "./ui/toast-swipe";
-import { useOpenSheetCount } from "./ui/sheet";
+import { useOpenSheetCount, useSheetOpen } from "./ui/sheet";
 import { Button, IconButton } from "./ui/button";
 import { QuickCardFront, type CardTilt } from "./quick-card/quick-card";
 import { QuickDeckOpening } from "./quick-card/quick-deck-opening";
@@ -295,7 +295,9 @@ export function QuickVotingDeck() {
   const artReady = !candidate || live.slice(0, Math.max(1, quickDeckEntranceCards(live.length))).every((item) => coverRatio(cardCover(item)) !== undefined);
   const card = candidate && (artReady || artWaitOver || deckUp) ? candidate : undefined;
   const cardId = card?.game.id;
-  const showing = Boolean(card) || (deckUp && flights.length > 0);
+  const otherSheetOpen = useSheetOpen() && !deckUp;
+  const showing = !otherSheetOpen && (Boolean(card) || (deckUp && flights.length > 0));
+  if (otherSheetOpen && arrived?.open) setArrival({ key: dismissedKey, open: false });
   if (showing !== deckUp) setDeckUp(showing);
   if (arrived?.open && rankingQuery.data && !rankingQuery.isRefreshing && !privacyLoading && !showing && !finished && live.length === 0)
     setArrival({ key: dismissedKey, open: false });
