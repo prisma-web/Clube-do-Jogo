@@ -121,6 +121,7 @@ function Lettering({ item, facts, gold, hue, unit, onStage }: {
           <Lettered
             size={unit * 100 * TITLE_SIZE[title.size]}
             numberOfLines={3}
+            outline={0}
             color={gold ? '#fff1c4' : '#ffffff'}
             style={[styles.title, { lineHeight: unit * 100 * TITLE_SIZE[title.size] * (title.size === 'xl' ? 1.1 : 1.07) }]}
           >
