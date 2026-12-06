@@ -42,3 +42,37 @@ export function releaseChoice(dx: number, dy: number, vx: number, vy: number): V
   if (dx < -SWIPE_X || (vx < -FLING_VELOCITY && dx < -FLING_MIN)) return 'would_not_play';
   return null;
 }
+
+const LEAN_START = 16;
+
+function ramp(distance: number, full: number): number {
+  'worklet';
+  return Math.max(0, Math.min(1, (distance - LEAN_START) / (full - LEAN_START)));
+}
+
+export function quickVoteLean(choice: VoteChoice, dx: number, dy: number): number {
+  'worklet';
+  if (Math.abs(dy) > Math.abs(dx)) return choice === 'neutral' ? ramp(dy, SWIPE_DOWN) : 0;
+  if (choice === 'would_play') return ramp(dx, SWIPE_X);
+  if (choice === 'would_not_play') return ramp(-dx, SWIPE_X);
+  return 0;
+}
+
+export const QUICK_VOTING_REST_MS = 6 * 60 * 60 * 1000;
+
+export function quickVotingClosedKey(userId: string, clubId: string): string {
+  return `clube-do-jogo:quick-voting-closed:${userId}:${clubId}`;
+}
+
+export function parseQuickVotingClosedAt(raw: string | null | undefined): number | null {
+  const value = raw ? Number(raw) : Number.NaN;
+  return Number.isFinite(value) && value > 0 ? value : null;
+}
+
+export function quickVotingResting(closedAt: number | null, now: number): boolean {
+  return closedAt !== null && Math.abs(now - closedAt) < QUICK_VOTING_REST_MS;
+}
+
+export function quickVotingOpensOnArrival(pending: number, closedAt: number | null, now: number): boolean {
+  return pending > 0 && !quickVotingResting(closedAt, now);
+}

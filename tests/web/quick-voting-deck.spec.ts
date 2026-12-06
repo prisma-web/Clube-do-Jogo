@@ -13,6 +13,30 @@ async function currentTitle(page: Page) {
   return cardTitle(page).innerText();
 }
 
+const COVER_SHAPES: Record<string, readonly [number, number]> = {
+  co4v2z: [460, 215],
+  co3byy: [300, 300],
+};
+
+test.beforeEach(async ({ page }) => {
+  await page.route('https://images.igdb.com/**', (route) => {
+    const name = new URL(route.request().url()).pathname.split('/').pop()!.replace(/\.\w+$/, '');
+    const [width, height] = COVER_SHAPES[name] ?? [264, 352];
+    return route.fulfill({
+      contentType: 'image/svg+xml',
+      body: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="#456"/></svg>`,
+    });
+  });
+});
+
+function opening(page: Page) {
+  return page.locator('[data-quick-deck-opening]');
+}
+
+function topFace(page: Page) {
+  return deck(page).locator('[data-deck-card="top"] .qc-face');
+}
+
 async function dragCard(page: Page, dx: number, dy: number) {
   const box = (await deck(page).locator('[data-deck-card="top"]').boundingBox())!;
   const x = box.x + box.width / 2;
@@ -39,7 +63,7 @@ test('a neutral answer stays answered when the tab regains focus', async ({ page
   await expect(cardTitle(page)).not.toHaveText(neutral);
 });
 
-test('"Não" waits for a reason: closing the reason sheet puts the card back, confirming moves on', async ({ page }) => {
+test('"Não" waits for a reason: closing the reason sheet puts the card back, tapping a reason votes and moves on', async ({ page }) => {
   await page.goto('/c/clube-do-jogo?aba=votacao');
   const first = await currentTitle(page);
   const position = deck(page).getByLabel(/^Jogo \d+ de \d+$/);
@@ -56,10 +80,40 @@ test('"Não" waits for a reason: closing the reason sheet puts the card back, co
 
   await deck(page).getByRole('button', { name: 'Não' }).click();
   await expect(reason).toBeVisible();
+  await expect(reason.getByRole('button', { name: 'Enviar' })).toHaveCount(0);
   await reason.getByRole('button', { name: 'Longo demais para o ciclo' }).click();
-  await reason.getByRole('button', { name: 'Confirmar Não' }).click();
   await expect(reason).toBeHidden();
   await expect(deck(page)).toBeVisible();
+  await expect(cardTitle(page)).not.toHaveText(first);
+});
+
+for (const key of ['Enter', 'Space']) {
+  test(`${key} on a reason saves it`, async ({ page }) => {
+    await page.goto('/c/clube-do-jogo?aba=votacao');
+    const first = await currentTitle(page);
+    await deck(page).getByRole('button', { name: 'Não' }).click();
+    const reason = page.getByRole('dialog', { name: 'Por que você não jogaria?' });
+    await reason.getByRole('button', { name: 'Longo demais para o ciclo' }).focus();
+    await page.keyboard.press(key);
+    await expect(reason).toBeHidden();
+    await expect(cardTitle(page)).not.toHaveText(first);
+  });
+}
+
+test('"Outro" asks for text and votes only with its send button', async ({ page }) => {
+  await page.goto('/c/clube-do-jogo?aba=votacao');
+  const first = await currentTitle(page);
+  await deck(page).getByRole('button', { name: 'Não' }).click();
+  const reason = page.getByRole('dialog', { name: 'Por que você não jogaria?' });
+  await reason.getByRole('button', { name: 'Outro' }).click();
+  const send = reason.getByRole('button', { name: 'Enviar' });
+  await expect(send).toBeDisabled();
+  await reason.getByLabel('Conte o motivo').fill('   ');
+  await expect(send).toBeDisabled();
+  await reason.getByLabel('Conte o motivo').fill('Cansei do gênero');
+  await expect(reason).toBeVisible();
+  await send.click();
+  await expect(reason).toBeHidden();
   await expect(cardTitle(page)).not.toHaveText(first);
 });
 
@@ -135,6 +189,7 @@ test('tapping the card opens the game, and Back returns to the same card, counte
 
   await page.goBack();
   await expect(deck(page)).toBeVisible();
+  expect(await opening(page).count()).toBe(0);
   await expect(cardTitle(page)).toHaveText(title);
   await expect(deck(page).getByLabel(/^Jogo \d+ de \d+$/)).toHaveText(counter);
   await expect.poll(() => page.evaluate(() => Math.round(window.scrollY))).toBe(scrollY);
@@ -240,4 +295,102 @@ test('closing while the last card flies away keeps the deck closed', async ({ pa
   await expect(deck(page)).toBeHidden();
   await page.waitForTimeout(800);
   await expect(deck(page)).toBeHidden();
+});
+
+test('a closed deck stays closed when a vote is removed and after a reload, but "Votar rápido" still opens it', async ({ page }) => {
+  await page.goto('/c/clube-do-jogo?aba=votacao');
+  const first = await currentTitle(page);
+  await deck(page).getByRole('button', { name: 'Neutro' }).click();
+  await expect(cardTitle(page)).not.toHaveText(first);
+  await page.keyboard.press('Escape');
+  await expect(deck(page)).toBeHidden();
+
+  const myVotes = page.locator('[data-choice][aria-pressed="true"]');
+  const before = await myVotes.count();
+  expect(before).toBeGreaterThan(0);
+  await myVotes.first().click();
+  await expect(myVotes).toHaveCount(before - 1);
+  await page.waitForTimeout(800);
+  await expect(deck(page)).toBeHidden();
+
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Votar rápido' })).toBeVisible();
+  await page.waitForTimeout(800);
+  await expect(deck(page)).toBeHidden();
+
+  await page.getByRole('button', { name: 'Votar rápido' }).click();
+  await currentTitle(page);
+});
+
+test('each card takes its layout from the shape of its cover', async ({ page }) => {
+  await page.goto('/c/clube-do-jogo?aba=votacao');
+  await expect(cardTitle(page)).toHaveText('Cocoon');
+  await expect(topFace(page)).toHaveAttribute('data-layout', 'bleed');
+  await expect(topFace(page).locator('img.qc-art')).toHaveAttribute('src', /images\.igdb\.com\/.*co4v2z/);
+
+  await deck(page).getByRole('button', { name: 'Neutro' }).click();
+  await expect(cardTitle(page)).toHaveText('Celeste');
+  await expect(topFace(page)).toHaveAttribute('data-layout', 'window');
+
+  await deck(page).getByRole('button', { name: 'Neutro' }).click();
+  await expect(cardTitle(page)).toHaveText('Tunic');
+  await expect(topFace(page)).toHaveAttribute('data-layout', 'full');
+  await expect(topFace(page).locator('img.qc-cover')).toHaveAttribute('src', /images\.igdb\.com\//);
+  await expect(deck(page).locator('img[src*="ctfassets"]')).toHaveCount(0);
+});
+
+test('the card shows the hours alone, without labels', async ({ page }) => {
+  await page.goto('/c/clube-do-jogo?aba=votacao');
+  await expect(cardTitle(page)).toHaveText('Cocoon');
+  const card = deck(page).locator('[data-deck-card="top"]');
+  await expect(card.locator('.qc-hours')).toHaveText('5 h');
+  await expect(card.locator('.qc-gem')).toHaveText('2023');
+  await expect(card).not.toContainText('Duração');
+  await expect(card).not.toContainText(/\bano\b/i);
+  await expect(card).not.toContainText('~');
+});
+
+test('the opening blocks the votes until it ends, and any key skips it', async ({ page }) => {
+  await page.goto('/c/clube-do-jogo?aba=votacao');
+  await expect(opening(page)).toBeVisible();
+  await expect(page.locator('[inert] [data-choice="neutral"]')).toHaveCount(1);
+  await expect(cardTitle(page)).toBeHidden();
+  await page.keyboard.press('Shift');
+  await expect(opening(page)).toHaveCount(0, { timeout: 500 });
+  await expect(page.locator('[inert] [data-choice="neutral"]')).toHaveCount(0);
+  const first = await currentTitle(page);
+  await deck(page).getByRole('button', { name: 'Neutro' }).click({ timeout: 1000 });
+  await expect(cardTitle(page)).not.toHaveText(first);
+});
+
+test('a tap skips the opening without opening the game, and left alone it ends by itself', async ({ page }) => {
+  await page.goto('/c/clube-do-jogo?aba=votacao');
+  await expect(opening(page)).toBeVisible();
+  const box = (await opening(page).boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(opening(page)).toHaveCount(0, { timeout: 500 });
+  await page.waitForTimeout(300);
+  expect(new URL(page.url()).pathname).toBe('/c/clube-do-jogo');
+
+  await page.keyboard.press('Escape');
+  await expect(deck(page)).toBeHidden();
+  await page.getByRole('button', { name: 'Votar rápido' }).click();
+  await expect(opening(page)).toBeVisible();
+  await expect(opening(page)).toHaveCount(0, { timeout: 2500 });
+  await currentTitle(page);
+});
+
+test('with reduced motion the deck fades in without dealing or flipping cards', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.addInitScript(() => {
+    (window as unknown as { openings: number }).openings = 0;
+    new MutationObserver(() => {
+      if (document.querySelector('[data-quick-deck-opening]')) (window as unknown as { openings: number }).openings++;
+    }).observe(document, { childList: true, subtree: true });
+  });
+  await page.goto('/c/clube-do-jogo?aba=votacao');
+  const first = await currentTitle(page);
+  await deck(page).getByRole('button', { name: 'Neutro' }).click({ timeout: 1000 });
+  await expect(cardTitle(page)).not.toHaveText(first);
+  expect(await page.evaluate(() => (window as unknown as { openings: number }).openings)).toBe(0);
 });

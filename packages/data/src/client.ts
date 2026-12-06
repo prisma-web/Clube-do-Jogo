@@ -11,6 +11,7 @@ import {
   legacyPlaytimePoints,
   normalizeAvatarCrop,
   OPEN_VOTE_PRIVACY,
+  parsePendingVotes,
   parseVoteParticipation,
   parseVotePrivacy,
   rankingScore,
@@ -28,6 +29,7 @@ import type {
   GameProgress,
   GameMugshot,
   LibraryGame,
+  PendingClubVotes,
   Profile,
   ProfileWithGames,
   ProgressStatus,
@@ -89,10 +91,6 @@ export interface GameQuery extends DataScope {
   gameId: string;
 }
 
-export interface GameScreenshotsQuery {
-  isDemo: boolean;
-  gameIds: readonly string[];
-}
 
 export interface GameOfMonthQuery extends DataScope {
   month: string;
@@ -808,6 +806,15 @@ export class DataClient {
     });
   }
 
+  async readPendingVotes(isDemo: boolean): Promise<PendingClubVotes[]> {
+    if (isDemo) return [];
+    return withDataErrors('ler votos pendentes', 'Não foi possível carregar os jogos sem voto.', async () => {
+      const { data, error } = await this.client('ler votos pendentes').rpc('my_pending_votes');
+      if (error) throw error;
+      return parsePendingVotes(data);
+    });
+  }
+
   async setSecretVoting(enabled: boolean): Promise<void> {
     await withDataErrors('mudar voto secreto', 'Não foi possível mudar o voto secreto.', async () => {
       const { data, error } = await this.client('mudar voto secreto')
@@ -1002,17 +1009,6 @@ export class DataClient {
     });
   }
 
-  async readGameScreenshots(input: GameScreenshotsQuery): Promise<Map<string, string[]>> {
-    const ids = [...new Set(input.gameIds.filter(id => id.trim()))];
-    if (ids.length === 0) return new Map();
-    if (input.isDemo) return new Map(ids.map(id => [id, this.demo.readGame(id)?.screenshot_urls ?? []]));
-    return withDataErrors('ler capturas dos jogos', 'Não foi possível carregar as imagens dos jogos.', async () => {
-      const { data, error } = await this.client('ler capturas dos jogos').from('games').select('id, screenshot_urls').in('id', ids);
-      if (error) throw error;
-      const rows = new Map((data ?? []).map(row => [row.id, row.screenshot_urls ?? []]));
-      return new Map(ids.map(id => [id, rows.get(id) ?? []]));
-    });
-  }
 
   async readGameMedia(input: GameMediaQuery): Promise<Game | null> {
     if (!input.gameId.trim()) throw new DataError('carregar mídia', 'O jogo não foi informado.');

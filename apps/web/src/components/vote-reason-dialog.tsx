@@ -2,7 +2,13 @@
 
 import { useState } from "react";
 import { Check, Copy, Hourglass, MonitorX, RotateCcw, Tag, TextCursorInput } from "lucide-react";
-import { voteReasonLabel as sharedVoteReasonLabel, voteReasonLabels } from "@clube-do-jogo/domain";
+import {
+  VOTE_REASON_TEXT_MAX,
+  voteReasonAnswer,
+  voteReasonLabel as sharedVoteReasonLabel,
+  voteReasonLabels,
+  voteReasonNeedsText,
+} from "@clube-do-jogo/domain";
 import type { VoteReason } from "@/lib/types";
 import { Button } from "./ui/button";
 import { TextArea } from "./ui/form";
@@ -33,7 +39,13 @@ function ReasonForm({
 }) {
   const [reason, setReason] = useState<VoteReason | null>(initialReason || null);
   const [text, setText] = useState(initialText || "");
-  const valid = Boolean(reason) && (reason !== "other" || Boolean(text.trim()));
+  const answer = reason && voteReasonNeedsText(reason) ? voteReasonAnswer(reason, text) : null;
+
+  function pick(value: VoteReason) {
+    setReason(value);
+    if (!voteReasonNeedsText(value)) onConfirm(value, null);
+  }
+
   return (
     <div className="space-y-4 pt-1">
       <ListSection footer="O clube vê o motivo ao abrir as escolhas do jogo.">
@@ -44,32 +56,34 @@ function ReasonForm({
             title={option.label}
             selected={reason === option.value}
             trailing={reason === option.value ? <Check aria-hidden className="size-5 text-accent-text" /> : undefined}
-            onClick={() => setReason(option.value)}
+            onClick={() => pick(option.value)}
           />
         ))}
       </ListSection>
-      {reason === "other" && (
-        <TextArea
-          label="Conte o motivo"
-          autoFocus
-          maxLength={150}
-          rows={3}
-          className="min-h-20 resize-none"
-          value={text}
-          onChange={(event) => setText(event.target.value)}
-          hint={`${text.length}/150`}
-        />
+      {reason && voteReasonNeedsText(reason) && (
+        <>
+          <TextArea
+            label="Conte o motivo"
+            autoFocus
+            maxLength={VOTE_REASON_TEXT_MAX}
+            rows={3}
+            className="min-h-20 resize-none"
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+            hint={`${text.length}/${VOTE_REASON_TEXT_MAX}`}
+          />
+          <Button
+            block
+            size="lg"
+            variant="destructive"
+            className="tone-negative tone-text"
+            disabled={!answer}
+            onClick={() => answer && onConfirm(answer.reason, answer.text)}
+          >
+            Enviar
+          </Button>
+        </>
       )}
-      <Button
-        block
-        size="lg"
-        variant="destructive"
-        className="tone-negative tone-text"
-        disabled={!valid}
-        onClick={() => reason && onConfirm(reason, reason === "other" ? text.trim() : null)}
-      >
-        Confirmar Não
-      </Button>
     </div>
   );
 }

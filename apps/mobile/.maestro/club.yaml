@@ -35,7 +35,6 @@ appId: com.clubedojogo.mobile.dev
     enabled: true
 - assertVisible: Por que você não jogaria?
 - tapOn: Não consigo rodar
-- tapOn: Confirmar Não
 - assertVisible: 'Meu motivo: Não consigo rodar'
 - takeScreenshot: ranking-voto-negativo
 - tapOn:

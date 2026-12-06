@@ -58,7 +58,7 @@ export const demoGames: Game[] = [
     duration_hours: 22,
     average_rating: 93,
     release_year: 2020,
-    image_url: "/game-placeholder.svg",
+    image_url: "https://images.igdb.com/igdb/image/upload/t_cover_big/co39vc.jpg",
     description:
       "Desafie o deus dos mortos enquanto batalha para sair do submundo neste roguelike de ação dos criadores de Bastion e Transistor.",
     screenshot_urls: [
@@ -86,7 +86,7 @@ export const demoGames: Game[] = [
     duration_hours: 27,
     average_rating: 91,
     release_year: 2017,
-    image_url: "/game-placeholder.svg",
+    image_url: "https://images.igdb.com/igdb/image/upload/t_cover_big/co93cr.jpg",
     description:
       "Explore cavernas sinuosas, cidades antigas e ermos mortais em um reino vasto e interligado, cheio de criaturas e segredos.",
     screenshot_urls: ["/game-placeholder.svg"],
@@ -98,7 +98,7 @@ export const demoGames: Game[] = [
     duration_hours: 5,
     average_rating: 88,
     release_year: 2023,
-    image_url: "/game-placeholder.svg",
+    image_url: "https://images.igdb.com/igdb/image/upload/t_cover_big/co4v2z.jpg",
     description:
       "Uma aventura de quebra-cabeças sobre mundos dentro de mundos, criada pelo designer de Limbo e Inside.",
     screenshot_urls: [],
@@ -110,7 +110,7 @@ export const demoGames: Game[] = [
     duration_hours: 17,
     average_rating: 92,
     release_year: 2019,
-    image_url: "/game-placeholder.svg",
+    image_url: "https://images.igdb.com/igdb/image/upload/t_cover_big/co65ac.jpg",
     description:
       "Um mistério de mundo aberto sobre um sistema solar preso em um loop temporal infinito.",
     screenshot_urls: [],
@@ -130,7 +130,7 @@ export const demoGames: Game[] = [
     duration_hours: 8,
     average_rating: 91,
     release_year: 2018,
-    image_url: "/game-placeholder.svg",
+    image_url: "https://images.igdb.com/igdb/image/upload/t_cover_big/co3byy.jpg",
     description:
       "Ajude Madeline a enfrentar seus demônios interiores em sua jornada até o topo da Montanha Celeste.",
     screenshot_urls: [],
@@ -142,7 +142,7 @@ export const demoGames: Game[] = [
     duration_hours: 12,
     average_rating: 87,
     release_year: 2021,
-    image_url: "/game-placeholder.svg",
+    image_url: "https://images.igdb.com/igdb/image/upload/t_cover_big/co401c.jpg",
     description:
       "Uma odisseia sombria baseada em cartas que mistura roguelike, puzzles e terror psicológico.",
     screenshot_urls: [],
@@ -154,7 +154,7 @@ export const demoGames: Game[] = [
     duration_hours: 13,
     average_rating: 85,
     release_year: 2022,
-    image_url: "/game-placeholder.svg",
+    image_url: "https://images.igdb.com/igdb/image/upload/t_cover_big/td1t8kb33gyo8mvhl2pc.jpg",
     description:
       "Explore uma terra repleta de lendas perdidas, poderes ancestrais e monstros ferozes.",
     screenshot_urls: [],
@@ -166,7 +166,7 @@ export const demoGames: Game[] = [
     duration_hours: 10,
     average_rating: 82,
     release_year: 2023,
-    image_url: "/game-placeholder.svg",
+    image_url: "https://images.igdb.com/igdb/image/upload/t_cover_big/co9kyk.jpg",
     description:
       "Pesque em um arquipélago remoto e descubra por que algumas coisas deveriam permanecer esquecidas.",
     screenshot_urls: [],
@@ -178,7 +178,7 @@ export const demoGames: Game[] = [
     duration_hours: 28,
     average_rating: 86,
     release_year: 2023,
-    image_url: "/game-placeholder.svg",
+    image_url: "https://images.igdb.com/igdb/image/upload/t_cover_big/co215b.jpg",
     description:
       "Um RPG por turnos inspirado nos clássicos, com exploração, combate e uma história cheia de coração.",
     screenshot_urls: [],
@@ -190,7 +190,7 @@ export const demoGames: Game[] = [
     duration_hours: 7,
     average_rating: 88,
     release_year: 2024,
-    image_url: "/game-placeholder.svg",
+    image_url: "https://images.igdb.com/igdb/image/upload/t_cover_big/co4hdh.jpg",
     description:
       "Explore um labirinto surreal e denso em segredos, iluminando velas e resolvendo mistérios.",
     screenshot_urls: [],
@@ -202,7 +202,7 @@ export const demoGames: Game[] = [
     duration_hours: 14,
     average_rating: 90,
     release_year: 2024,
-    image_url: "/game-placeholder.svg",
+    image_url: "https://images.igdb.com/igdb/image/upload/t_cover_big/co9f4g.jpg",
     description:
       "Um construtor de baralho hipnótico inspirado em pôquer, cheio de combos e possibilidades.",
     screenshot_urls: [],
@@ -214,7 +214,7 @@ export const demoGames: Game[] = [
     duration_hours: 4,
     average_rating: 84,
     release_year: 2018,
-    image_url: "/game-placeholder.svg",
+    image_url: "https://images.igdb.com/igdb/image/upload/t_cover_big/co1qv5.jpg",
     description:
       "Uma experiência serena e evocativa sobre esperança, perda e um mundo que recupera suas cores.",
     screenshot_urls: [],

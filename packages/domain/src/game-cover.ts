@@ -10,11 +10,3 @@ export function usableImageUrl(url: string | null | undefined): string | null {
   const value = url?.trim();
   return value && !value.endsWith(PLACEHOLDER_IMAGE) ? value : null;
 }
-
-export function firstUsableScreenshot(urls: readonly (string | null | undefined)[] | null | undefined): string | null {
-  for (const url of urls ?? []) {
-    const value = usableImageUrl(url);
-    if (value) return value;
-  }
-  return null;
-}

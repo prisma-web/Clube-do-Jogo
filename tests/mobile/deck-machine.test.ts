@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { deckBusy, deckOrderPin, deckStep, deckWouldPlayBlocked, initialDeckState, type DeckEvent, type DeckState } from '../../apps/mobile/src/features/voting/deck-machine';
+import { deckBusy, deckDealing, deckOrderPin, deckStep, deckWouldPlayBlocked, initialDeckState, type DeckEvent, type DeckState } from '../../apps/mobile/src/features/voting/deck-machine';
 
 function run(events: Array<[DeckEvent, string | null, number?]>, start: DeckState = initialDeckState) {
   let state = start;
@@ -132,4 +132,63 @@ test('a tap on a card that is not on top, or while a card is busy, opens nothing
 
 test('returning without having left changes nothing', () => {
   assert.equal(deckStep(initialDeckState, { type: 'return' }, 'a').state, initialDeckState);
+});
+
+test('showing the deck starts the opening once and blocks votes and the game page until it is dealt', () => {
+  const { state, votes, asked, opened } = run([
+    [{ type: 'shown' }, 'a'],
+    [{ type: 'shown' }, 'a'],
+    [{ type: 'choose', gameId: 'a', choice: 'would_play' }, 'a'],
+    [{ type: 'choose', gameId: 'a', choice: 'would_not_play' }, 'a'],
+    [{ type: 'open', gameId: 'a' }, 'a'],
+  ]);
+  assert.equal(state.entrance, 'dealing');
+  assert.equal(deckDealing(state), true);
+  assert.deepEqual(votes, []);
+  assert.deepEqual(asked, []);
+  assert.deepEqual(opened, []);
+  assert.equal(state.held, null);
+});
+
+test('after the opening is dealt, or skipped, the top card takes votes', () => {
+  const { state, votes } = run([
+    [{ type: 'shown' }, 'a'],
+    [{ type: 'dealt' }, 'a'],
+    [{ type: 'dealt' }, 'a'],
+    [{ type: 'choose', gameId: 'a', choice: 'would_play' }, 'a'],
+  ]);
+  assert.equal(state.entrance, 'dealt');
+  assert.deepEqual(votes, [{ gameId: 'a', choice: 'would_play' }]);
+});
+
+test('a dealt signal before the deck is shown does not skip the next opening', () => {
+  const { state } = run([
+    [{ type: 'dealt' }, 'a'],
+    [{ type: 'shown' }, 'a'],
+  ]);
+  assert.equal(state.entrance, 'dealing');
+});
+
+test('returning from the game page keeps the deck dealt and the same card on top', () => {
+  const { state, opened } = run([
+    [{ type: 'shown' }, 'a'],
+    [{ type: 'dealt' }, 'a'],
+    [{ type: 'open', gameId: 'a' }, 'a'],
+    [{ type: 'return' }, 'a'],
+    [{ type: 'shown' }, 'a'],
+  ]);
+  assert.deepEqual(opened, ['a']);
+  assert.equal(state.entrance, 'dealt');
+  assert.equal(deckOrderPin(state), 'a');
+});
+
+test('closing the deck replays the opening the next time it is shown', () => {
+  const { state } = run([
+    [{ type: 'shown' }, 'a'],
+    [{ type: 'dealt' }, 'a'],
+    [{ type: 'closed' }, 'a'],
+  ]);
+  assert.equal(state.entrance, 'waiting');
+  assert.equal(deckStep(state, { type: 'shown' }, 'a').state.entrance, 'dealing');
+  assert.equal(deckStep(initialDeckState, { type: 'closed' }, 'a').state, initialDeckState);
 });

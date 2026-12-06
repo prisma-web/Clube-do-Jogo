@@ -8,6 +8,7 @@ export type SearchTarget = { em: 'listas' | 'pessoas' } | { ordem: CatalogDiscov
 
 export type HomeRow = { key: string } & (
   | { kind: 'club' }
+  | { kind: 'votes' }
   | { kind: 'goty' }
   | { kind: 'post'; post: StaffPostCard }
   | { kind: 'title'; title: string }
@@ -20,7 +21,7 @@ export type HomeRow = { key: string } & (
 
 const HOME_REVIEWS = 4;
 
-const entries: HomeRow[] = [{ key: 'club', kind: 'club' }, { key: 'goty', kind: 'goty' }];
+const entries: HomeRow[] = [{ key: 'club', kind: 'club' }, { key: 'votes', kind: 'votes' }, { key: 'goty', kind: 'goty' }];
 const skeletons: HomeRow[] = ['a', 'b', 'c'].map(key => ({ key: `skeleton:${key}`, kind: 'skeleton' }));
 
 function games(key: string, title: string, items: GameItem[], target?: SearchTarget): HomeRow[] {
