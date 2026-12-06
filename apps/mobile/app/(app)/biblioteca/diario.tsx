@@ -63,7 +63,7 @@ function Entries() {
       ListHeaderComponent={<YearSummary />}
       ListEmptyComponent={<EmptyState icon="book-outline" title="Seu diário está vazio" description="Toque em + para registrar um jogo." />}
       renderSectionHeader={({ section }) => <Text style={styles.month}>{section.title}</Text>}
-      ListFooterComponent={logs.isFetchingNextPage ? <ActivityIndicator color={colors.violet400} style={styles.footer} /> : null}
+      ListFooterComponent={logs.isFetchingNextPage ? <ActivityIndicator color={colors.violet400} style={styles.footer} /> : undefined}
       renderItem={({ item }) => <EntryRow entry={item} />}
     />
   );

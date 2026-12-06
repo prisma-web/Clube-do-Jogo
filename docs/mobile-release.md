@@ -111,7 +111,7 @@ Localmente, `plugins/withReleaseSigning.js` assina o release com a keystore de `
 
 ## Release iOS no TestFlight
 
-O mesmo push da tag `vX.Y.Z` dispara `.github/workflows/ios-release.yml`, separado do workflow do Android. Uma falha no iOS não afeta o APK nem o GitHub Release. O job roda na imagem `xcode-27` com o Xcode 27.1. O App Store Connect aceita builds de Xcode 26 ou mais novo, e o Expo SDK 57 pede Xcode 26.4 ou mais novo. Para trocar de Xcode, mude `XCODE_APP` e a imagem do runner no workflow.
+O mesmo push da tag `vX.Y.Z` dispara `.github/workflows/ios-release.yml`, separado do workflow do Android. Uma falha no iOS não afeta o APK nem o GitHub Release. O job roda na imagem `xcode-27` com o Xcode 27.1. O App Store Connect aceita builds de Xcode 26 ou mais novo, e o React Native 0.88 do Expo SDK 58 exige Xcode 16.1 ou mais novo (`min_xcode_version_supported` em `react-native/scripts/cocoapods/helpers.rb`). Para trocar de Xcode, mude `XCODE_APP` e a imagem do runner no workflow.
 
 O job confere a tag e as credenciais, instala Node e Ruby e roda `bundle exec fastlane ios beta` em `apps/mobile`. A lane está em `apps/mobile/fastlane/Fastfile`, com fastlane e CocoaPods fixados em `apps/mobile/Gemfile.lock`. Ela:
 

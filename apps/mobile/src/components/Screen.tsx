@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode, type Ref, type RefObject } from 'react';
 import { useScrollToTop } from 'expo-router';
 import { HeaderShownContext } from 'expo-router/react-navigation';
-import { RefreshControl, ScrollView, TextInput, View, type ScrollViewProps } from 'react-native';
+import { RefreshControl, TextInput, View, type ScrollViewProps, type ScrollViewInstance, type ViewInstance } from 'react-native';
 import Animated, {
   scrollTo,
   useAnimatedReaction,
@@ -22,8 +22,8 @@ import { useScrollBottomSpace } from '@/hooks/use-scroll-bottom-space';
 import { usePressCancelledByDrag } from '@/hooks/use-press-cancelled-by-drag';
 import { KeyboardState, useKeyboardHeight } from '@/hooks/use-keyboard-height';
 
-type FormTarget = RefObject<View | null>;
-type Measurable = Pick<View, 'measureLayout'>;
+type FormTarget = RefObject<ViewInstance | null>;
+type Measurable = Pick<ViewInstance, 'measureLayout'>;
 
 const KeyboardFormContext = createContext<(form: FormTarget | null) => void>(() => {});
 
@@ -31,7 +31,7 @@ export type ScreenScroll = {
   offset: SharedValue<number>;
   viewportHeight: SharedValue<number>;
   scrollTo: (y: number) => void;
-  revealPanel: (panel: View | null) => void;
+  revealPanel: (panel: ViewInstance | null) => void;
   setFocusScrollPaused: (paused: boolean) => void;
 };
 
@@ -89,7 +89,7 @@ function ScreenScrollBody({ children, contentContainerStyle, onRefresh, refreshi
 }) {
   const theme = useNativeTheme();
   const styles = useStyles();
-  const scrollRef = useRef<ScrollView | null>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
   const paddingBottom = useScrollBottomSpace();
   useScrollToTop(scrollRef);
   return (
@@ -104,14 +104,14 @@ function ScreenScrollBody({ children, contentContainerStyle, onRefresh, refreshi
 }
 
 export function KeyboardAwareScrollView({ ref, children, ...props }: Omit<ScrollViewProps, 'children'> & {
-  ref?: Ref<ScrollView | null>;
+  ref?: Ref<ScrollViewInstance | null>;
   children: ReactNode;
 }) {
   const frame = useSafeAreaFrame();
   const keyboard = useKeyboardHeight();
   const animatedRef = useAnimatedRef<Animated.ScrollView>();
   const scrollRef = useRef<Animated.ScrollView | null>(null);
-  const contentRef = useRef<View>(null) as RefObject<View>;
+  const contentRef = useRef<ViewInstance>(null) as RefObject<ViewInstance>;
   const offset = useScrollOffset(animatedRef);
   const viewportHeight = useSharedValue(0);
   const viewBottom = useSharedValue(0);
@@ -127,12 +127,12 @@ export function KeyboardAwareScrollView({ ref, children, ...props }: Omit<Scroll
   const attachScroll = useCallback((node: Animated.ScrollView | null) => {
     scrollRef.current = node;
     animatedRef(node);
-    if (typeof ref === 'function') ref(node as unknown as ScrollView | null);
-    else if (ref) ref.current = node as unknown as ScrollView | null;
+    if (typeof ref === 'function') ref(node as unknown as ScrollViewInstance | null);
+    else if (ref) ref.current = node as unknown as ScrollViewInstance | null;
   }, [animatedRef, ref]);
 
   const measureViewport = useCallback(() => {
-    const node = scrollRef.current as unknown as View | null;
+    const node = scrollRef.current;
     node?.measureInWindow((_x, y, _width, height) => {
       viewportHeight.set(height);
       viewBottom.set(y + height);

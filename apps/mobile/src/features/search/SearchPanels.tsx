@@ -1,5 +1,5 @@
 import { useEffect, useMemo, type ComponentProps, type ReactNode } from 'react';
-import { FlatList, Pressable, RefreshControl, ScrollView, Text, View, type ListRenderItem } from 'react-native';
+import { FlatList, Pressable, RefreshControl, ScrollView, Text, View, type ListRenderItem, type ScrollViewInstance } from 'react-native';
 import { ScrollView as SidewaysScrollView } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import type { UseInfiniteQueryResult } from '@tanstack/react-query';
@@ -229,7 +229,7 @@ function SuggestedPeoplePanel() {
       renderItem={renderPerson}
       loading="Carregando sugestões…"
       empty={<EmptyState icon="people-outline" title="Nenhuma sugestão agora" description="Busque pelo nome para encontrar alguém." />}
-      header={query.data?.length ? <Text style={styles.sectionTitle} accessibilityRole="header">{PEOPLE_SUGGESTIONS.title}</Text> : null}
+      header={query.data?.length ? <Text style={styles.sectionTitle} accessibilityRole="header">{PEOPLE_SUGGESTIONS.title}</Text> : undefined}
     />
   );
 }
@@ -264,7 +264,7 @@ export function OverviewPanel({ search, onKind }: { search: string; onKind: Open
   const colors = useThemeColors();
   const styles = useStyles();
   const paddingBottom = useScrollBottomSpace();
-  const scrollRef = useTabScrollToTop<ScrollView>();
+  const scrollRef = useTabScrollToTop<ScrollViewInstance>();
   const handlers = useGameHandlers();
   const query = useSearchOverview(search);
   const games = useGameItems(query.data?.games.items ?? NO_GAMES);

@@ -45,7 +45,7 @@ function TabBar({ active, onPress }: { active: string | undefined; onPress: (nam
   );
 }
 
-export function MainTabBar({ state, navigation }: MainTabBarProps) {
+export function MainTabBar({ state, emitter, navigateToTab }: MainTabBarProps) {
   return (
     <TabBar
       active={state.routes[state.index]?.name}
@@ -53,8 +53,8 @@ export function MainTabBar({ state, navigation }: MainTabBarProps) {
         const index = state.routes.findIndex(route => route.name === name);
         const route = state.routes[index];
         if (!route) return;
-        const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
-        if (index !== state.index && !event.defaultPrevented) navigation.navigate(route.name);
+        const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
+        if (index !== state.index && !event.defaultPrevented) navigateToTab(route.key);
       }}
     />
   );

@@ -322,7 +322,7 @@ function RankingContent() {
                 {showAll ? `Mostrar 10 ${view === 'recent' ? 'dias' : 'colocações'}` : `Ver todos os ${groups.length} ${view === 'recent' ? 'dias' : 'colocações'}`}
               </Text>
             </Pressable>
-          ) : null
+          ) : undefined
         }
       />
     );

@@ -62,7 +62,7 @@ function Notifications() {
           ) : null}
           <FollowRequests requests={requests} />
         </>
-      ) : null}
+      ) : undefined}
       renderItem={({ item }) => <NotificationRow notification={item} showClub={clubs.length > 1} onPress={() => void open(item)} />}
     />
   );

@@ -98,7 +98,7 @@ function HomeFeed({ filter }: { filter: HomeFilter }) {
       refreshing={pulling}
       onRefresh={isDemo ? undefined : () => void refresh()}
       contentContainerStyle={[styles.list, { paddingBottom }]}
-      ListEmptyComponent={failed ? null : (
+      ListEmptyComponent={failed ? undefined : (
         <View style={styles.empty}>
           <EmptyState
             icon="people-outline"
@@ -108,7 +108,7 @@ function HomeFeed({ filter }: { filter: HomeFilter }) {
           <Button label="Encontrar pessoas" onPress={() => router.navigate({ pathname: '/(app)/(tabs)/jogos', params: { em: 'pessoas' } })} />
         </View>
       )}
-      ListFooterComponent={failed ? <ErrorState message={query.error.message} onRetry={() => void query.refetch()} /> : null}
+      ListFooterComponent={failed ? <ErrorState message={query.error.message} onRetry={() => void query.refetch()} /> : undefined}
     />
   );
 }

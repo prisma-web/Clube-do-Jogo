@@ -1,5 +1,5 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { Pressable, ScrollView, Text, TextInput, View, useWindowDimensions, type ScrollViewInstance } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import {
@@ -154,7 +154,7 @@ function SectionChips({ section, sections, onChange }: {
   const styles = useStyles();
   const meta = gameStatusMeta(useThemeColors());
   const { width } = useWindowDimensions();
-  const bar = useRef<ScrollView>(null);
+  const bar = useRef<ScrollViewInstance>(null);
   const places = useRef(new Map<LibrarySection, { x: number; width: number }>());
   const reveal = useCallback((animated: boolean) => {
     const chip = places.current.get(section);

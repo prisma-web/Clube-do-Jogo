@@ -1,9 +1,9 @@
 import { forwardRef } from 'react';
-import { Platform, TextInput } from 'react-native';
+import { Platform, TextInput, type TextInputInstance } from 'react-native';
 import { normalizeTotpCode } from '@clube-do-jogo/data';
 import { radii, spacing, themedStyles, useThemeColors } from '@/theme';
 
-export const TotpCodeInput = forwardRef<TextInput, {
+export const TotpCodeInput = forwardRef<TextInputInstance, {
   value: string;
   onChange(code: string): void;
   onComplete?(code: string): void;

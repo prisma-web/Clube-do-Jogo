@@ -1,5 +1,5 @@
 import { createContext, memo, useContext, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View, useWindowDimensions, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, Text, View, useWindowDimensions, type LayoutChangeEvent, type StyleProp, type ViewStyle, type ViewInstance } from 'react-native';
 import { Gesture, GestureDetector, type GestureType } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, withDelay, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
@@ -132,7 +132,7 @@ export function SwipePanels<T extends string>({ tabs, value, onChange, fill = fa
   const opacity = useSharedValue(1);
   const entrance = useSharedValue(0);
   const screenScroll = useScreenScroll();
-  const panelsRef = useRef<View>(null);
+  const panelsRef = useRef<ViewInstance>(null);
   const placed = useRef(shown);
   const pressGuard = usePressCancelledByDrag();
 

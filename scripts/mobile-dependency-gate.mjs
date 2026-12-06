@@ -2,19 +2,19 @@ import { createHash } from 'node:crypto';
 import { lstatSync, readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-const expectedDoctorOutput = `Running 21 checks on your project...
-20/21 checks passed. 1 checks failed. Possible issues detected:
+const expectedDoctorOutput = `Running 20 checks on your project...
+19/20 checks passed. 1 checks failed. Possible issues detected:
 Use the --verbose flag to see more details about passed checks.
 
 ✖ Check that no duplicate dependencies are installed
 Your project contains duplicate native module dependencies, which should be de-duplicated.
 Native builds may only contain one version of any given native module, and having multiple versions of a single Native module installed may lead to unexpected build errors.
 Found duplicates for react:
-  ├─ react@19.2.3 (at: node_modules/react)
-  └─ react@19.2.4 (at: ../../node_modules/react)
+  ├─ react@19.3.0 (at: node_modules/react)
+  └─ react@19.3.1 (at: ../../node_modules/react)
 Found duplicates for react-dom:
-  ├─ react-dom@19.2.3 (at: node_modules/react-dom)
-  └─ react-dom@19.2.4 (at: ../../node_modules/react-dom)
+  ├─ react-dom@19.3.0 (at: node_modules/react-dom)
+  └─ react-dom@19.3.1 (at: ../../node_modules/react-dom)
 Advice:
 Resolve your dependency issues and deduplicate your dependencies. Learn more: https://expo.fyi/resolving-dependency-issues
 
@@ -50,14 +50,14 @@ function checkDoctor(options) {
   const exitCode = Number(options.get('--exit-code'));
   if (!Number.isInteger(exitCode) || exitCode !== 1) fail(`Expo Doctor must exit 1 for the classified exception, received ${options.get('--exit-code')}`);
   const output = cleanTerminalOutput(readFileSync(resolve(options.get('--log')), 'utf8'));
-  if (output !== expectedDoctorOutput) fail('Expo Doctor output differs from the sole accepted 20/21 React split diagnostic');
+  if (output !== expectedDoctorOutput) fail('Expo Doctor output differs from the sole accepted 19/20 React split diagnostic');
   return {
     status: 'passed',
-    checks: { passed: 20, total: 21, failed: 1 },
+    checks: { passed: 19, total: 20, failed: 1 },
     acceptedFailure: {
       check: 'duplicate dependencies',
-      mobile: { react: '19.2.3', reactDom: '19.2.3' },
-      workspaceRoot: { react: '19.2.4', reactDom: '19.2.4' },
+      mobile: { react: '19.3.0', reactDom: '19.3.0' },
+      workspaceRoot: { react: '19.3.1', reactDom: '19.3.1' },
     },
   };
 }
@@ -142,7 +142,7 @@ function checkSourceMaps(options) {
     rootReact: packageVersion(projectRoot, 'node_modules/react'),
     rootReactDom: packageVersion(projectRoot, 'node_modules/react-dom'),
   };
-  const expected = { mobileReact: '19.2.3', mobileReactDom: '19.2.3', rootReact: '19.2.4', rootReactDom: '19.2.4' };
+  const expected = { mobileReact: '19.3.0', mobileReactDom: '19.3.0', rootReact: '19.3.1', rootReactDom: '19.3.1' };
   if (JSON.stringify(installed) !== JSON.stringify(expected)) fail(`installed React versions differ from the accepted split: ${JSON.stringify(installed)}`);
   return {
     status: 'passed',

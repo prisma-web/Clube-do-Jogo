@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Text, View, type TextInputInstance } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { listChallengeFactors, mfaError, verifyTotpChallenge, type TotpFactorSummary } from '@clube-do-jogo/data';
 import { Screen } from '@/components/Screen';
@@ -21,7 +21,7 @@ export default function VerifyScreen() {
   const styles = useStyles();
   const { mfaChallenge, signOut, recheckSession } = useApp();
   const accountId = mfaChallenge?.userId ?? null;
-  const input = useRef<TextInput>(null);
+  const input = useRef<TextInputInstance>(null);
   const [factors, setFactors] = useState<Factors>({ status: 'loading' });
   const [factorId, setFactorId] = useState<string | null>(null);
   const [code, setCode] = useState('');

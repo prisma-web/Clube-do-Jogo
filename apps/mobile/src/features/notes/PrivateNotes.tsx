@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { Keyboard, Pressable, Text, TextInput, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
+import { Keyboard, Pressable, Text, TextInput, View, useWindowDimensions, type LayoutChangeEvent, type ViewInstance } from 'react-native';
 import { Image } from 'expo-image';
 import Animated, {
   scrollTo,
@@ -99,7 +99,7 @@ function NotesEditor({ gameId, snapshotMonth, personal, markers, registros }: Pr
   const contentHeight = useSharedValue(0);
   const viewportBase = useSharedValue(0);
   const keyboardLift = useSharedValue(0);
-  const composerRef = useRef<View>(null);
+  const composerRef = useRef<ViewInstance>(null);
   const keepComposerAboveKeyboard = useKeepFormAboveKeyboard(composerRef);
   const listMaxHeight = Math.min(window.height * LIST_HEIGHT_SHARE, LIST_HEIGHT_CAP);
   const bubbleMaxWidth = (window.width - spacing.lg * 2) * BUBBLE_WIDTH_SHARE - 2;
@@ -474,7 +474,7 @@ function KeyboardSpacer({ lift, listRef, atEnd, contentHeight, viewportBase }: {
   const keyboard = useKeyboardHeight();
   const frame = useSafeAreaFrame();
   const windowHeight = frame.y + frame.height;
-  const spacerRef = useRef<View>(null);
+  const spacerRef = useRef<ViewInstance>(null);
   const viewBottom = useSharedValue(-1);
   useAnimatedReaction(
     () => (viewBottom.get() < 0 ? 0 : keyboardOverlap(keyboard.height.get(), windowHeight, viewBottom.get())),

@@ -6,23 +6,27 @@ import test from 'node:test';
 
 const require = createRequire(import.meta.url);
 const pluginPath = fileURLToPath(new URL('../../apps/mobile/plugins/withReleaseSigning.js', import.meta.url));
-const templatePath = fileURLToPath(new URL('./fixtures/app-build.sdk57.gradle', import.meta.url));
+const templatePath = fileURLToPath(new URL('./fixtures/app-build.sdk58.gradle', import.meta.url));
 
 type BuildGradleConfig = { modResults: { language: string; contents: string } };
 
 function loadBuildGradleMod() {
-  const configPlugins = require('expo/config-plugins') as Record<string, unknown>;
-  const original = configPlugins.withAppBuildGradle;
+  require('expo/config-plugins');
+  const configPlugins = require.cache[require.resolve('expo/config-plugins')]!;
+  const original = configPlugins.exports;
   let mod: ((config: BuildGradleConfig) => BuildGradleConfig) | undefined;
-  configPlugins.withAppBuildGradle = (config: unknown, action: (config: BuildGradleConfig) => BuildGradleConfig) => {
-    mod = action;
-    return config;
+  configPlugins.exports = {
+    ...original,
+    withAppBuildGradle: (config: unknown, action: (config: BuildGradleConfig) => BuildGradleConfig) => {
+      mod = action;
+      return config;
+    },
   };
   try {
     delete require.cache[require.resolve(pluginPath)];
     (require(pluginPath) as (config: unknown) => unknown)({});
   } finally {
-    configPlugins.withAppBuildGradle = original;
+    configPlugins.exports = original;
   }
   assert.ok(mod, 'plugin não registrou um mod de app/build.gradle');
   return mod;

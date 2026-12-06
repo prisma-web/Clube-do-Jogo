@@ -1,4 +1,5 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
+import type { ScrollViewInstance, ViewInstance } from 'react-native';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   Alert,
   FlatList,
@@ -252,16 +253,16 @@ export function Sheet({
 
 export function SheetScrollView({ children, style, scrollKey = 'main', ...props }: Omit<ScrollViewProps, 'children'> & { children: ReactNode; scrollKey?: string }) {
   const keyboard = useModalKeyboardHeight();
-  const scrollRef = useRef<ScrollView>(null);
-  const contentRef = useRef<View>(null) as RefObject<View>;
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const contentRef = useRef<ViewInstance>(null);
   const scroll = useRememberedScroll(scrollKey);
   const { pan, offset, onScroll } = useSheetContentDrag(props.scrollEnabled !== false, scroll.initial);
 
   const reveal = useCallback(() => {
     requestAnimationFrame(() => requestAnimationFrame(() => {
-      const scroll = scrollRef.current as unknown as View | null;
+      const scroll = scrollRef.current;
       const content = contentRef.current;
-      const target = TextInput.State.currentlyFocusedInput() as Pick<View, 'measureLayout'> | null;
+      const target = TextInput.State.currentlyFocusedInput() as Pick<ViewInstance, 'measureLayout'> | null;
       if (!scroll || !content || !target) return;
       scroll.measureInWindow((_left, _top, _scrollWidth, viewport) => {
         target.measureLayout(content, (_x, y, _width, height) => {

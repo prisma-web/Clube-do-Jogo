@@ -1,5 +1,5 @@
 import { memo, useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View, type ViewInstance } from 'react-native';
 import { startsPlacement } from '@clube-do-jogo/domain';
 import { ScrollView as GestureScrollView } from 'react-native-gesture-handler';
 import { SwipePanels } from '@/components/SwipeTabs';
@@ -54,7 +54,7 @@ export interface GotyBolaoTabProps {
   onViewChange: (view: BolaoView) => void;
   reviewOpen: boolean;
   onReviewOpenChange: (open: boolean) => void;
-  scrollToNode: (node: View | null) => void;
+  scrollToNode: (node: ViewInstance | null) => void;
 }
 
 export function useBolaoSummary(state: GotyFullState, userId: string) {
@@ -97,7 +97,7 @@ export function GotyBolaoTab({
   const setConfirmation = useSetBolaoConfirmation();
   const [filter, setFilter] = useState<BallotFilter>('all');
   const [search, setSearch] = useState('');
-  const categoryRefs = useRef(new Map<string, View | null>());
+  const categoryRefs = useRef(new Map<string, ViewInstance | null>());
 
   const { myVotesByCategory, mySubmission, isConfirmed, progress, votingOpen } = useBolaoSummary(state, userId);
   const announcedCount = useMemo(

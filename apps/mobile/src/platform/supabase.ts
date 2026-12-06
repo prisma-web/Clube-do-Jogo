@@ -2,7 +2,7 @@ import { setupNativeUrlPolyfill } from './url-polyfill';
 
 setupNativeUrlPolyfill();
 
-import { AppState, type AppStateStatus } from 'react-native';
+import { AppState } from 'react-native';
 import { createClient } from '@supabase/supabase-js';
 import { createClubScopedClient, scopedFetch, type Database, type DataSupabaseClient } from '@clube-do-jogo/data';
 import { getSupabaseConfig } from './config';
@@ -42,14 +42,14 @@ export function getMobileClubSupabaseClient(clubId: string | null): DataSupabase
   return scoped;
 }
 
-function refreshForState(client: DataSupabaseClient, state: AppStateStatus) {
-  if (state === 'active') client.auth.startAutoRefresh();
+function refreshForState(client: DataSupabaseClient, active: boolean) {
+  if (active) client.auth.startAutoRefresh();
   else client.auth.stopAutoRefresh();
 }
 
 export function bindSupabaseAppState(client: DataSupabaseClient) {
-  refreshForState(client, AppState.currentState);
-  const subscription = AppState.addEventListener('change', state => refreshForState(client, state));
+  refreshForState(client, AppState.currentState === 'active');
+  const subscription = AppState.addEventListener('change', state => refreshForState(client, state === 'active'));
   return () => {
     subscription.remove();
     client.auth.stopAutoRefresh();

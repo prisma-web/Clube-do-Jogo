@@ -74,7 +74,7 @@
     "@playwright/test": "^1.63.0",
     "@types/node": "^20.19.43",
     "esbuild": "^0.27.0",
-    "expo-router": "~57.0.21",
+    "expo-router": "~58.0.33",
     "prettier": "^3.6.2",
     "tsx": "^4.23.13",
     "vercel": "^58.4.4"

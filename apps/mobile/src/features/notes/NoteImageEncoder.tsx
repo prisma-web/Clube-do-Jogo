@@ -13,7 +13,7 @@ type Job = { id: string; source: string; resolve: (value: string | null) => void
 
 export function useNoteImageEncoder(): { encoder: ReactElement | null; encode(source: string): Promise<string | null> } {
   const [jobCount, setJobCount] = useState(0);
-  const webViewRef = useRef<WebView | null>(null);
+  const webViewRef = useRef<WebView<object> | null>(null);
   const readyRef = useRef(false);
   const jobsRef = useRef(new Map<string, Job>());
   const sequenceRef = useRef(0);
@@ -36,7 +36,7 @@ export function useNoteImageEncoder(): { encoder: ReactElement | null; encode(so
     if (readyRef.current) webViewRef.current?.injectJavaScript(noteImageEncodeCall(id, source));
   }), [finish]);
 
-  const attachWebView = useCallback((instance: WebView | null) => {
+  const attachWebView = useCallback((instance: WebView<object> | null) => {
     webViewRef.current = instance;
     if (!instance) readyRef.current = false;
   }, []);
@@ -66,7 +66,7 @@ export function useNoteImageEncoder(): { encoder: ReactElement | null; encode(so
 
   const encoder = jobCount > 0 ? (
     <View pointerEvents="none" style={styles.host} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <WebView
+      <WebView<object>
         ref={attachWebView}
         source={{ html: NOTE_IMAGE_ENCODER_HTML }}
         originWhitelist={['*']}

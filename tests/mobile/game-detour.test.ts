@@ -1,19 +1,25 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { StackActions, StackRouter, TabActions, TabRouter } from 'expo-router/build/react-navigation/routers/index.js';
+import { createInitialState } from 'expo-router/build/react-navigation/core/createInitialState.js';
+import { StackActions, StackRouter, TabActions, TabRouter, isActionHandled, type NavigationAction, type NavigationState, type Router, type RouterConfigOptions } from 'expo-router/build/react-navigation/routers/index.js';
 import { followDetour, focusedRouteKey, isGamePath, routeKeyPresent, type Detour, type DetourStatus, type NavigationTree } from '../../apps/mobile/src/lib/game-detour';
 
 const stackNames = ['(tabs)', 'jogos/[id]', 'perfil/[id]'];
 const tabNames = ['inicio', 'clube', 'biblioteca'];
 const stack = StackRouter({});
 const tabs = TabRouter({});
-const stackOptions = { routeNames: stackNames, routeParamList: {}, routeGetIdList: {} };
-const tabOptions = { routeNames: tabNames, routeParamList: {}, routeGetIdList: {} };
+const stackOptions = { routeNames: stackNames, routeGetIdList: {} };
+const tabOptions = { routeNames: tabNames, routeGetIdList: {} };
+
+function act<State extends NavigationState>(router: Router<State, NavigationAction>, state: State, action: NavigationAction, options: RouterConfigOptions): State {
+  const result = router.getStateForAction(state, action, options);
+  assert.ok(isActionHandled(result));
+  return result.state;
+}
 
 function appTree() {
-  const tabState = tabs.getStateForAction(tabs.getInitialState(tabOptions), TabActions.jumpTo('clube'), tabOptions);
-  assert.ok(tabState);
-  const appState = stack.getInitialState(stackOptions);
+  const tabState = act(tabs, createInitialState({ routeNames: tabNames, parentChain: 'tabs' }), TabActions.jumpTo('clube'), tabOptions);
+  const appState = createInitialState({ routeNames: stackNames, parentChain: 'app' });
   const app = { ...appState, routes: appState.routes.map(route => ({ ...route, state: tabState })) };
   const origin = tabState.routes[tabState.index].key;
   return { app, origin, tabState };
@@ -24,9 +30,7 @@ function root(app: NavigationTree): NavigationTree {
 }
 
 function pushGame(app: ReturnType<typeof appTree>['app']) {
-  const pushed = stack.getStateForAction(app, StackActions.push('jogos/[id]', { id: 'hades' }), stackOptions);
-  assert.ok(pushed);
-  return pushed;
+  return act(stack, app, StackActions.push('jogos/[id]', { id: 'hades' }), stackOptions);
 }
 
 function walk(origin: string, trees: NavigationTree[]): DetourStatus[] {
@@ -42,22 +46,17 @@ test('a sheet stays hidden while the game it opened is on top, and comes back wh
   const { app, origin } = appTree();
   assert.equal(focusedRouteKey(root(app)), origin);
   const pushed = pushGame(app);
-  const deeper = stack.getStateForAction(pushed, StackActions.push('perfil/[id]', { id: 'bia' }), stackOptions);
-  assert.ok(deeper);
-  const backToGame = stack.getStateForAction(deeper, StackActions.pop(), stackOptions);
-  assert.ok(backToGame);
-  const popped = stack.getStateForAction(backToGame, StackActions.pop(), stackOptions);
-  assert.ok(popped);
+  const deeper = act(stack, pushed, StackActions.push('perfil/[id]', { id: 'bia' }), stackOptions);
+  const backToGame = act(stack, deeper, StackActions.pop(), stackOptions);
+  const popped = act(stack, backToGame, StackActions.pop(), stackOptions);
   assert.deepEqual(walk(origin, [pushed, deeper, backToGame, popped]), ['away', 'away', 'away', 'back']);
 });
 
 test('a sheet on a tab is gone when the game page leaves for another tab, so it does not pop up later', () => {
   const { app, origin, tabState } = appTree();
   const pushed = pushGame(app);
-  const popped = stack.getStateForAction(pushed, StackActions.pop(), stackOptions);
-  assert.ok(popped);
-  const otherTab = tabs.getStateForAction(tabState, TabActions.jumpTo('inicio'), tabOptions);
-  assert.ok(otherTab);
+  const popped = act(stack, pushed, StackActions.pop(), stackOptions);
+  const otherTab = act(tabs, tabState, TabActions.jumpTo('inicio'), tabOptions);
   const dismissed = { ...popped, routes: popped.routes.map(route => ({ ...route, state: otherTab })) };
   assert.equal(routeKeyPresent(root(dismissed), origin), true);
   assert.deepEqual(walk(origin, [pushed, dismissed]), ['away', 'gone']);

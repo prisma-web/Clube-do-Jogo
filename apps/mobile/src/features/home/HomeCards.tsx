@@ -155,7 +155,7 @@ function GroupList({ items, unlisted }: { items: NonNullable<CommunityLog['group
       renderItem={({ item: { game, log } }) => (
         <GameListRow game={game} status={log.status_after} rating={log.rating} onPress={() => openGame(game.id)} />
       )}
-      ListFooterComponent={unlisted > 0 ? <Text style={styles.groupRest}>{`e mais ${countGames(unlisted)}`}</Text> : null}
+      ListFooterComponent={unlisted > 0 ? <Text style={styles.groupRest}>{`e mais ${countGames(unlisted)}`}</Text> : undefined}
     />
   );
 }

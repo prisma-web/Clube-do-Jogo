@@ -1,5 +1,5 @@
 import type { Ref } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { Pressable, Text, TextInput, View, type TextInputInstance } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { SPOILER_HINT_MAX_LENGTH, spoilerLabels } from '@clube-do-jogo/domain';
 import { pressedStyle, radii, spacing, themedStyles, useThemeColors } from '@/theme';
@@ -7,7 +7,7 @@ import { pressedStyle, radii, spacing, themedStyles, useThemeColors } from '@/th
 export type SpoilerDraft = { enabled: boolean; hint: string };
 
 export function MessageComposer({ ref, body, onBody, spoiler, onSpoiler, context, onCancelContext, sending, error, onSend }: {
-  ref?: Ref<TextInput>;
+  ref?: Ref<TextInputInstance>;
   body: string;
   onBody: (value: string) => void;
   spoiler: SpoilerDraft;

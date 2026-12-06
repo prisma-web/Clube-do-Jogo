@@ -1,5 +1,5 @@
 import { memo, useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
-import { FlatList, Pressable, Text, View, type TextInput } from 'react-native';
+import { FlatList, Pressable, Text, View, type TextInputInstance } from 'react-native';
 import { useRouter } from 'expo-router';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -59,7 +59,7 @@ function Discussion({ gameId, clubMonth, fill = false }: TimelineProps) {
   const setReaction = useSetCommentReaction();
   const progress = useProgress(gameId).data;
   const { layer, open, close } = useSheetLayer<Layer>();
-  const input = useRef<TextInput>(null);
+  const input = useRef<TextInputInstance>(null);
   const list = useRef<FlatList<MessageRowItem>>(null);
 
   const [body, setBody] = useState('');
